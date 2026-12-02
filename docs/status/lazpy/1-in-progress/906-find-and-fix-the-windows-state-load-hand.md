@@ -25,3 +25,5 @@ none yet
 ## Lessons and notes
 Read this part only when you work on this item.
 - Step name in the plan: leak9.
+- Part 1 evidence (2026-12-03, PC, v1.3.0 Windows core + host): baseline 440 -> 566 handles over 60 loads after 10 warm-up = 2.10 per load, OVER the 5 % bound (462). Growth is Semaphore +126 (88 -> 214), Event +2, Thread +1; every other type flat. L2 on the test app's state: 0 of 6 restore boots crashed (3 rounds x 2 copies). Tools: `tools/leak_baseline.py`, `tools/restore_probe.py`, `tools/pc-leak906.sh`.
+- Rerun on another DLL (PC, lock taken inside): ship the repo files by tar, then `bash tools/pc-leak906.sh <lane-dir> baseline <dll>`; it prints the baseline lines and the by-type table.
