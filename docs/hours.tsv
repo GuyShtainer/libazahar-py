@@ -286,3 +286,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-03	laz-901 preflight lane pre9 (sonnet)	phase-9	a16dc067bd4a142a8	sonnet	build	build	01:20	01:28	0.13	transcript
 2026-12-03	laz-906 leak9 part 1 (sonnet; PC baseline 2.10 Semaphore handles per load on v1.3.0, L2 restore crash 0 of 6)	phase-9	a79c69452fc1a6fb6	sonnet	measure	build	01:32	01:38	0.10	transcript
 2026-12-03	laz-905 probeapp lane probe9 (sonnet; testapp-probe built on the PC with r67.1, sha256 match Mac)	phase-9	ad6d7517b29bff7fe	sonnet	build	build	01:32	01:39	0.12	transcript
+2026-12-03	laz-902 design lane design9 (opus; 902a public shapes, 902b core design and leak rung 1)	phase-9	ae2acf1066215d996	opus	plan	process	01:32	01:51	0.32	transcript
+2026-12-03	laz-900 main: wave 0 dispatch, Mac dev tree setup, lane closes, the 902a USING check	phase-9	main	opus	main	process	01:28	01:53	0.42	transcript
