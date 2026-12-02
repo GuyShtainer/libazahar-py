@@ -12,7 +12,9 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - Wave 0 of phase 9 (plan section 4), lanes under .claude/worktrees/<lane>, reports /tmp/libazahar-py-<lane>-report.md:
   - laz-902 design9 (agent ae2acf1066215d996, opus): 902a API file first, then 902b design.
   - laz-905 probe9 (agent ad6d7517b29bff7fe, sonnet): the probe app, built on the PC with r67.1.
-  - laz-906 leak9 part 1 (agent a79c69452fc1a6fb6, sonnet): PC handle baseline and the restore-crash probe.
+  - laz-906 leak9 (main): part 1 done 01:38 on lane leak9 (5a2d0c1, unmerged): 2.10 handles per load, all
+    Semaphore (+126 in 60 loads); restore crash 0 of 6. Part 2 waits for 902b's rung 1. Rerun on a DLL:
+    `bash tools/pc-leak906.sh /d/lazpy/p9/<lane> baseline <dll>` (report /tmp/libazahar-py-leak9-report.md).
   - laz-908 wincore9 (agent ac347774808c233d6, sonnet): native MSYS2 dev core on the PC, boxed at 3 h.
   - laz-903 part 0 (main): Mac dev core, LTO off, in runs/p9/devcore-mac (own dl/, core/, tools/ copies), under
     the Mac lock; log runs/p9/devcore-mac/build-core/base-build.log. Started 01:31 (first try failed: no tools/).
