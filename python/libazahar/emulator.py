@@ -7,11 +7,12 @@ import shutil
 import struct
 import sys
 import weakref
+from types import MappingProxyType
 from array import array
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import _abi, _paths
+from . import _abi, _paths, elf as _elf
 from ._client import Wait, WorkerClient, reap_process
 from .errors import ArgumentError, BootError, GuestError, HostError
 from .inputs import Buttons, Circle, Held, Item, Touch, _TouchUp, apply_item, check_buttons, fold, held_after
@@ -195,7 +196,8 @@ class Emulator:
 
     ``workdir`` holds ``sys/`` (the SD folder is ``sys/Azahar/sdmc/``), ``shots/``, ``host.log``, ``host.map`` and
     ``worker.err``. ``sd_seed`` (a folder, never named ``sdmc``) is copied into the SD folder before a normal boot,
-    and after a state boot (so seed files land on top of the state's snapshot). ``fresh_sd=True`` empties
+    and after a state boot (so seed files land on top of the state's snapshot). ``elf`` is the app's ELF (default: the app itself when it is an ``.elf``): its symbols are ``emu.symbols`` and
+    may be used as addresses in ``watch`` and ``memory``. ``fresh_sd=True`` empties
     the SD folder first and keeps the rest of ``sys/`` (the warm shader cache). ``timeout`` is how long the heartbeat
     may stand still during a ``run`` (no new frame), not a bound on the batch; ``boot_timeout`` covers ``start`` and
     the first frames (shader compiles). ``app`` and ``workdir`` are read-only; ``timeout`` and
@@ -205,13 +207,15 @@ class Emulator:
 
     def __init__(self, app: Union[str, Path], workdir: Union[str, Path], *, sd_seed: Union[str, Path, None] = None,
                  state: Union[str, Path, None] = None, core: Union[str, Path, None] = None, options: Options = None,
-                 timeout: float = 30.0, boot_timeout: float = 300.0, fresh_sd: bool = False) -> None:
+                 timeout: float = 30.0, boot_timeout: float = 300.0, fresh_sd: bool = False,
+                 elf: Union[str, Path, None] = None) -> None:
         self.timeout = _seconds(timeout, "timeout")
         self.boot_timeout = _seconds(boot_timeout, "boot_timeout")
         self._app = Path(app).resolve()
         self._workdir = Path(workdir).resolve()
         if not self._app.is_file():
             raise ArgumentError(f"app {self._app} is not a file")
+        self._symbols: Mapping[str, _elf.Symbol] = MappingProxyType(self._load_symbols(elf))
         _check_sd_seed(sd_seed)
         self._held = Held()
         self._is_lazpy = False
@@ -242,6 +246,24 @@ class Emulator:
             self._client.annotate(exc)
             raise
 
+    def _load_symbols(self, elf: Union[str, Path, None]) -> Dict[str, _elf.Symbol]:
+        """The ELF symbol table: from ``elf=``, else from the app when it is an ``.elf`` (a stripped one gives an
+        empty table). An explicit ``elf=`` that cannot be read or parsed raises before anything is made."""
+        if elf is not None:
+            return _elf.symbols(elf)
+        if self._app.suffix.lower() == ".elf":
+            try:
+                return _elf.symbols(self._app)
+            except _elf.NoSymbolTable:
+                return {}
+        return {}
+
+    def _address(self, spec: Union[int, str]) -> int:
+        """An address or an ELF symbol ``NAME[+OFFSET]`` as an int; a name with no ELF is an ArgumentError."""
+        if isinstance(spec, str) and not self._symbols and not _elf.is_number(spec.strip()):
+            raise ArgumentError(f"symbol {spec}: no ELF given (Emulator(elf=...))")
+        return _elf.resolve(self._symbols, spec)
+
     def _boot(self, core: Union[str, Path, None], options: Options, sd_seed: Union[str, Path, None],
               state: Union[str, Path, None]) -> None:
         core_file = _paths.core_path(None if core is None else str(core))
@@ -264,6 +286,11 @@ class Emulator:
             shutil.copytree(sd_seed, self._sd, symlinks=False, dirs_exist_ok=True)
 
     # ---- properties ----
+    @property
+    def symbols(self) -> Mapping[str, _elf.Symbol]:
+        """The ELF symbols by name (read-only); empty when no ELF was given."""
+        return self._symbols
+
     @property
     def app(self) -> Path:
         """The app file, resolved. Read-only."""
@@ -299,7 +326,7 @@ class Emulator:
     def memory(self) -> Memory:
         """Guest memory by virtual address (our core only): ``read``, ``write``, ``u32(addr)``, ``raw_read``."""
         if self._memory is None:
-            self._memory = Memory(self._memory_request)
+            self._memory = Memory(self._memory_request, self._address)
         return self._memory
 
     def _memory_request(self, op: str, args: tuple) -> object:
@@ -315,7 +342,7 @@ class Emulator:
     def run(self, frames: int, *, inputs: Iterable[Tuple[int, Item]] = (), shots: Iterable[int] = (),
             stop_file: Optional[str] = None, stop_text: Optional[str] = None, stop_every: int = 30,
             stop_new: bool = False, debug_text: Optional[str] = None, wall_limit: Optional[float] = None,
-            timeout: Optional[float] = None, watch: Optional[Sequence[Tuple[int, int]]] = None,
+            timeout: Optional[float] = None, watch: Optional[Sequence[Tuple[Union[int, str], int]]] = None,
             watch_every: int = 1, audio: bool = False) -> RunResult:
         """Run ``frames`` guest frames (one frame = one guest VBlank, 1-based within the batch).
 
@@ -325,7 +352,8 @@ class Emulator:
         ``shots`` are batch frames to save as PNG (``result.shots[f]``). ``stop_file`` (relative to the SD folder) with
         ``stop_text`` stops the batch when the file holds the text, checked every ``stop_every`` frames and after the
         last; ``stop_new`` looks only at text written after the batch starts. ``inputs``, ``shots`` and the rest are keyword-only. ``debug_text`` needs our core.
-        ``wall_limit`` is in seconds. ``watch`` (our core only) is a list of ``(addr, words)`` pairs: after every
+        ``wall_limit`` is in seconds. ``watch`` (our core only) is a list of ``(addr, words)`` pairs (``addr`` may be an ELF symbol name, ``NAME`` or
+        ``NAME+OFFSET``, with ``elf=``): after every
         ``watch_every``-th frame (and after the last frame run) the host reads each entry (``words`` u32 words at guest
         address ``addr``) into ``result.watch``, a tuple of ``WatchRow``; the host refuses a batch whose rows do not
         fit and says the largest frame count that does. The guest may be part-way into a frame at each read.
@@ -345,7 +373,7 @@ class Emulator:
         self._live()
         batch, shot_frames = self._build_batch(frames, shots, stop_file, stop_text, stop_every, stop_new,
                                                debug_text, wall_limit)
-        watch_sizes = self._fill_watch(batch, watch, watch_every)
+        watch_sizes = self._fill_watch(batch, watch, watch_every, self._address)
         audio_file = self._workdir / "audio.raw" if audio else None
         prev = self._held
         records, _ = fold(inputs, frames, prev)
@@ -432,7 +460,8 @@ class Emulator:
             batch.wall_limit_ms = max(1, int(wall_limit * 1000))
 
     @staticmethod
-    def _fill_watch(batch: _abi.Batch, watch: Optional[Sequence[Tuple[int, int]]], every: int) -> List[int]:
+    def _fill_watch(batch: _abi.Batch, watch: Optional[Sequence[Tuple[Union[int, str], int]]], every: int,
+                    resolve: Optional[Callable[[str], int]] = None) -> List[int]:
         """Shape checks only (the host's plan checks the rest); returns the words of each entry."""
         entries = [] if watch is None else list(watch)
         if len(entries) > _abi.AZH_MAX_WATCH:
@@ -441,17 +470,27 @@ class Emulator:
         if not 1 <= every <= MAX_EVERY:
             raise ArgumentError(f"watch_every must be an integer 1..{MAX_EVERY}")
         words: List[int] = []
+        resolved: List[Tuple[int, int]] = []
         for entry in entries:
-            if (not isinstance(entry, (tuple, list)) or len(entry) != 2
-                    or any(isinstance(v, bool) or not isinstance(v, int) for v in entry)):
-                raise ArgumentError(f"watch entry {entry!r} must be an (addr, words) pair of integers")
+            if (not isinstance(entry, (tuple, list)) or len(entry) != 2 or isinstance(entry[1], bool)
+                    or not isinstance(entry[1], int) or isinstance(entry[0], bool)
+                    or not isinstance(entry[0], (int, str))):
+                raise ArgumentError(f"watch entry {entry!r} must be an (addr or symbol name, words) pair")
             addr, count = entry
+            if isinstance(addr, str):
+                try:
+                    if resolve is None:
+                        raise ArgumentError("a symbol name needs an Emulator")
+                    addr = resolve(addr)
+                except ArgumentError as exc:
+                    raise ArgumentError(f"watch entry {entry!r}: {exc}") from None
+            resolved.append((addr, count))
             if not 0 <= addr < (1 << 32) or not 0 <= count < (1 << 32):
                 raise ArgumentError(f"watch entry {entry!r}: addr and words must fit an unsigned 32-bit integer")
             words.append(count)
         batch.n_watch = len(entries)
         batch.watch_every = min(every, 0x7FFFFFFF)
-        for index, (addr, count) in enumerate(entries):
+        for index, (addr, count) in enumerate(resolved):
             batch.watch[index].addr = addr
             batch.watch[index].words = count
         return words
@@ -487,7 +526,7 @@ class Emulator:
     def run_until(self, file: str, text: str, max_frames: int, *, stop_every: int = 30, stop_new: bool = False,
                   inputs: Iterable[Tuple[int, Item]] = (), shots: Iterable[int] = (),
                   wall_limit: Optional[float] = None, debug_text: Optional[str] = None,
-                  timeout: Optional[float] = None, watch: Optional[Sequence[Tuple[int, int]]] = None,
+                  timeout: Optional[float] = None, watch: Optional[Sequence[Tuple[Union[int, str], int]]] = None,
                   watch_every: int = 1, audio: bool = False) -> RunResult:
         """Run until ``text`` appears in the SD file ``file`` (checked every ``stop_every`` frames) or ``max_frames``.
 
