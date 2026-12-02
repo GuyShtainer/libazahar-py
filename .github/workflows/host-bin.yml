@@ -70,7 +70,14 @@ jobs:
             echo "What the files are: libazhost.dll and azhost.exe, the libazahar-py host for Windows x64, built with mingw-w64 (MSYS2 MINGW64) on a GitHub-hosted runner. Version $version."
             echo
             echo "Built at repository commit $GITHUB_SHA of https://github.com/GuyShtainer/libazahar-py. The corresponding source is that commit: the host is host/*.c with the Makefile, and it links zlib, winpthreads, the mingw-w64 C runtime and libgcc statically (NOTICES.md holds their licence texts). This zip holds no core: the core is a separate release asset."
+            echo
+            echo "## The MSYS2 packages it was built with"
+            echo
+            echo "From \`pacman -Q\` on the build runner (the compiler and the statically linked parts):"
+            echo
+            pacman -Q | grep -E '^mingw-w64-x86_64-(gcc|gcc-libs|zlib|crt|crt-git|headers|headers-git|winpthreads|winpthreads-git|libwinpthread|libwinpthread-git|binutils) ' | sed 's/^/- /' || echo "- (pacman listed none of them)"
           } > stage/SOURCE.md
+          grep -q '^- mingw-w64-x86_64-gcc ' stage/SOURCE.md   # the versions really landed
           (cd stage && zip -X -9 -q "../$name" libazhost.dll azhost.exe NOTICES.md LICENSE SOURCE.md)
           unzip -l "$name"
           sha=$(sha256sum "$name" | cut -d' ' -f1)

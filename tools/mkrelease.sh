@@ -230,6 +230,10 @@ top_source_md() {
     echo "## \`$(basename "$_h")\`"
     echo
     echo "The prebuilt host (libazhost and azhost, no core). Source: this repository at the tag $TAG; the zip's own \`SOURCE.md\` names the commit it was built from. Built by the \`host-bin\` workflow and attested there."
+    case "$(basename "$_h")" in
+      *windows*) echo "It carries its own \`NOTICES.md\` (zlib, winpthreads, the mingw-w64 runtime, libgcc)." ;;
+      *macos*) echo "It links system libraries only, so it carries no notices file." ;;
+    esac
   done
 }
 
