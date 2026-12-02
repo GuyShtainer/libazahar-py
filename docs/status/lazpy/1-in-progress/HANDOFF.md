@@ -13,6 +13,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
   - laz-905 probe9 (main): built 01:39 on lane probe9 (af6212f, unmerged; merges at 909). .3dsx/.elf in
     runs/p9/905/, sha256 equal on both machines; ring at symbol g_probe_ring; settings sdmc:/probe/control.txt.
     Unproven until 904's live runs: IR_RST period change, svc 0x11's value, the fault at address 4, the timing.
+  - laz-907 extras9 (agent a5a94e40c14740c07, sonnet): ELF reader, image stats, CLI --elf/--watch; started 01:55.
+  - laz-910 rel9 (agent aa820629ad3de9f72, sonnet): release tooling for a new Mac core, audit-fu merged in; 01:55.
   - laz-906 leak9 (main): part 1 done 01:38 on lane leak9 (5a2d0c1, unmerged): 2.10 handles per load, all
     Semaphore (+126 in 60 loads); restore crash 0 of 6. Part 2 waits for 902b's rung 1. Rerun on a DLL:
     bash pc-leak906.sh (lane leak9 tools folder), args: PC lane dir, baseline, DLL (report /tmp/libazahar-py-leak9-report.md).
