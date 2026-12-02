@@ -90,7 +90,7 @@ python3 -I tools/mknotices.py --link <link.txt> --deps build-core/build --tree <
 LAZ_STOCK_CORE=<Azahar's own core> .venv/bin/python -m pytest -q tests/python   # adds the core-comparison tests; unset, they skip
 ```
 
-## On the Windows PC (phase 7 on; every 3DS build, test and emulator run since the Mac went other-only)
+## On the Windows PC (phase 7 on; every 3DS build, test and emulator run while the Mac was busy with other work)
 
 The PC is shared with other projects. Before each emulator start: free RAM >= 2 GB + 0.6 GB per copy, at most two
 copies, one job of ours at a time. Access, toolchains and the shared runners: the toolkit's docs/pc-worker/HANDOFF.md.
