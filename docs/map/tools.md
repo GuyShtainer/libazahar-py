@@ -10,6 +10,12 @@
   applies `core/patches/` with `--fuzz 0`, configures, and with `--build` or `--detach` builds
   `build-core/azahar_lazpy_libretro.dylib`. `tools/untar_checked.py` pre-scans a tar.xz, refuses unsafe members,
   then extracts with `filter="data"` (Python 3.12+).
+- `tools/maclock.sh take|release <lane>|status`: phase 9's Mac lock (a `mkdir` lock in the main checkout's
+  `runs/p9/mac.lock`, holder lane and time inside); `tests/maclock_test.sh` tests it (planted RED: `MACLOCK_PLANT_RED=1`).
+- `tools/pushcheck.py --needles -`: the p9 push check: stop-list files, commits `base..head` scanned for home paths,
+  other emails, MAC and private IPv4 addresses and the private words (read from stdin only, never echoed), the
+  no-reply identity, `status_check --strict-handoff`; prints PASS, FAIL or MANUAL per part; tested by
+  `tests/python/test_pushcheck.py`.
 - `tools/fetch.sh`: MoltenVK and headers (no flag), or the parts named (`--moltenvk --headers --lazpy-core --testapp
   --host`), sha256-pinned; our core, the test app and the prebuilt host come from the release (`LAZ_RELEASE_BASE`
   overrides its URL). `tools/fetch-mesa.sh`: the pinned MSYS2 Mesa (lavapipe) packages for the Windows emulator CI.

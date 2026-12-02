@@ -90,12 +90,32 @@ python3 -I tools/mknotices.py --link <link.txt> --deps build-core/build --tree <
 LAZ_STOCK_CORE=<Azahar's own core> .venv/bin/python -m pytest -q tests/python   # adds the core-comparison tests; unset, they skip
 ```
 
+## On the Mac in phase 9 (one job at a time, shared with other sessions)
+
+- The Mac lock: `sh tools/maclock.sh take <lane>` before any Mac emulator run, core build or G gate; `release <lane>`
+  after; `status` shows the holder. The lock is the folder `runs/p9/mac.lock` in the MAIN checkout (found through
+  `git rev-parse --git-common-dir`, so every worktree shares it); the holder's lane and time are in `holder`. A held lock
+  makes `take` exit 1 and print the holder. Test: `sh tests/maclock_test.sh` ("maclock_test: 10 cases passed";
+  `MACLOCK_PLANT_RED=1` must fail).
+- Where Mac runs go: builds and tests in the lane's worktree (link MAIN's `build-core/` dylib in, as above); the dev core
+  tree is `runs/p9/devcore-mac` in the main checkout (one owner at a time); records under `runs/p9/<step>/` (ignored).
+- Pins for the phase: `openssl@3` 3.6.5 is `brew pin`ned until 911.7's last pre-push check (`brew list --pinned`);
+  `brew unpin openssl@3` only after it. devkitARM on the Mac is recorded in `runs/p9/901/preflight.txt`; the probe app
+  is built on the PC (r67.1), not here.
+- The push check before every `git push origin p9` (plan section 4), private words on stdin only, never in a file:
+  `<list-on-stdout> | python3 -I tools/pushcheck.py --needles - --base origin/main --out runs/p9/push-<n>.txt`.
+  Its tests: `python3 -m pytest -q tests/python/test_pushcheck.py` ("13 passed").
+
 ## On the Windows PC (phase 7 on; every 3DS build, test and emulator run while the Mac was busy with other work)
 
 The PC is shared with other projects. Before each emulator start: free RAM >= 2 GB + 0.6 GB per copy, at most two
 copies, one job of ours at a time. Access, toolchains and the shared runners: the toolkit's docs/pc-worker/HANDOFF.md.
 - MSYS2 lives at D:\lazpy\tools\msys64. A lane's clone gets a `cenv.sh` wrapper that starts every command with a
   clean environment: Python 3.10 first in PATH, then MINGW64, and `LAZ_STOCK_CORE` set.
+- Phase 9 lanes live under D:\lazpy\p9\<step>\ (901's preflight under D:\lazpy\p9\901\), shipped the same way (tar over ssh,
+  the script run with MSYS2 `bash -l`, never inline bash through PowerShell; the PC has no `cmp`). Every PC job of phase 9
+  still takes the one shared lock D:/lazpy/p8/pc.lock; read-only checks do not. Phase 9's push check and the Mac lock are
+  in the Mac section below.
 - Phase 8 lanes live under D:\lazpy\p8\<step>\. The helper `runs/p8/bin/pc <dir> <step> <script>` is outside git. It
   uploads a folder with tar over ssh and runs its script in MSYS2 bash -l.
 - In a lane: `make check && make && make test-version && make test-host` (llvm-mingw host cc). For the test app, use
