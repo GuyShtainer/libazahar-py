@@ -21,6 +21,9 @@ and test-windows-live passed on the published core (laz-840 Evidence). All PC jo
 (D:/lazpy/p8/pc.lock).
 
 ## Next steps, in order
+0. Before any push of branch p9: commits 6eb43e0 (plan rev 0) and b23ef78 (the review) carry a private project
+   name. They are local and unpushed (origin/main is 7c03fb0). Rewrite them to drop the word, then scan every commit
+   since 7c03fb0 with the private needles.
 1. Nothing is planned past phase 8. The next core phase (laz-833 exact-frame inputs, with laz-829's leak fix) is
    parked and needs a plan (opus: plan, two review loops) and Guy's go. Asks from Gen3D and 3DPlatinum go to laz-500.
 2. The v1.3.0 audit's follow-ups (laz-845): N6 and N4 are done on lane `audit-fu`; merge with the next release.

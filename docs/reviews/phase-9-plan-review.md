@@ -277,7 +277,7 @@ builders without another review.
 - Fix: mark both "needs a p9 push (Q1)".
 
 ### m11. minor: privacy wording
-- Plan: line 21 names Guy's other private work ("other work comes first").
+- Plan: line 21 names Guy's other private work.
 - Evidence: the file is tracked in a public repo (`git ls-files docs/plans/phase-9.md`).
 - Fix: say "other work on the Mac comes first". The `D:` paths already appear in runners.md and are low risk.
 
