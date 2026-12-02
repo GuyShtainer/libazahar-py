@@ -15,10 +15,9 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
     Unproven until 904's live runs: IR_RST period change, svc 0x11's value, the fault at address 4, the timing.
   - laz-907 extras9 (agent a5a94e40c14740c07, sonnet): ELF reader, image stats, CLI --elf/--watch; started 01:55.
   - laz-910 rel9 (agent aa820629ad3de9f72, sonnet): release tooling for a new Mac core, audit-fu merged in; 01:55.
-  - laz-906 leak9 (main): part 1 done 01:38 on lane leak9 (5a2d0c1, unmerged): 2.10 handles per load, all
-    Semaphore (+126 in 60 loads); restore crash 0 of 6. Part 2 waits for 902b's rung 1. Rerun on a DLL:
-    bash pc-leak906.sh (lane leak9 tools folder), args: PC lane dir, baseline, DLL (report /tmp/libazahar-py-leak9-report.md).
-  - laz-908 wincore9 (agent ac347774808c233d6, sonnet): native MSYS2 dev core on the PC, boxed at 3 h.
+  - laz-906 leak9 part 2 (agent a67bfd3793ff7fdca, sonnet, box 2.5 h, started 01:57): renderer A/B, then the PC
+    semaphore stack log, then patch 0013. Part 1 (5a2d0c1): 2.10 Semaphore handles per load on v1.3.0. The 4 h
+    checkpoint for Guy counts from 906's hours (0.10 so far); at night it is parked as a (night) question.
   - laz-903 part 0 (main): Mac dev core, LTO off, in runs/p9/devcore-mac (own dl/, core/, tools/ copies), under
     the Mac lock; log runs/p9/devcore-mac/build-core/base-build.log. Started 01:31 (first try failed: no tools/).
   (Guy 2026-12-03 ~00:5x via the goodnight round: "if there are more ways of improving it, so my other sessions would
