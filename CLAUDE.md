@@ -29,4 +29,4 @@ Named after libmgba-py (the prebuilt mGBA Python bindings gba-toolkit uses). Bor
 always publish-ready. It lives in its own repo at `3ds-toolkit/projects/libazahar-py/` (the toolkit ignores projects/).
 
 Hard rules: `docs/map/rules.md`. Commands: `docs/map/runners.md`. Research so far: `docs/research/`.
-Plans and reviews: opus only; plan, two review loops, then execute (global rule).
+Plans and reviews: opus only; plan, one review loop, then execute (global rule since 2026-12-01).
