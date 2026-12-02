@@ -39,12 +39,40 @@ def read_docs(base: Path) -> dict[str, str]:
     return out
 
 
-def repo_files(root: Path) -> set[str]:
-    """Tracked files plus untracked new ones (git), and every parent folder of them."""
+NOT_REPO_DIRS = frozenset((".git", ".claude", ".venv", ".pytest_cache", "__pycache__", "runs", "dl", "vendor",
+                           "build", "build-core", "roms", "sdmc"))  # the ignored folders, for a copy with no .git
+
+
+def git_listed_files(root: Path) -> set[str] | None:
+    """Tracked files plus untracked new ones, or None when root is not a git checkout (the PC's lane copy)."""
     names: set[str] = set()
     for args in (["ls-files"], ["ls-files", "-o", "--exclude-standard"]):
         done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, check=False)
+        if done.returncode != 0:
+            return None
         names.update(line for line in done.stdout.splitlines() if line)
+    return names
+
+
+def disk_files(root: Path) -> set[str]:
+    """Every file under root outside the ignored folders, as posix paths relative to root."""
+    names: set[str] = set()
+    pending = [root]
+    while pending:
+        folder = pending.pop()
+        for entry in folder.iterdir():
+            if entry.is_dir() and not entry.is_symlink():
+                if entry.name not in NOT_REPO_DIRS:
+                    pending.append(entry)
+            else:
+                names.add(entry.relative_to(root).as_posix())
+    return names
+
+
+def repo_files(root: Path) -> set[str]:
+    """Tracked files plus untracked new ones (git; the files on disk without git), and every parent folder of them."""
+    listed = git_listed_files(root)
+    names = disk_files(root) if listed is None else listed
     for name in list(names):
         names.update(str(p) for p in Path(name).parents if str(p) != ".")
     return names

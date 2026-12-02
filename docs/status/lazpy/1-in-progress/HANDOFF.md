@@ -25,7 +25,7 @@ and test-windows-live passed on the published core (laz-840 Evidence). All PC jo
    only core/options-lazpy.txt's drift hash changed. The full redeploy (deploy_py.py + deploy_win.py with the new
    profile) waits for a quiet PC moment. Tell Gen3D and 3DP the new deploy ids a little BEFORE it (Gen3D's lanes
    remake their savestate checkpoints after it).
-4. docs_check's links check fails on the PC lane only (no .git there); it runs on the Mac.
+4. Done 2026-12-03: docs_check now walks the files on disk when there is no .git (the PC lane copy).
 5. History rewrite leftovers (private): the commit map runs/p8/c6/commit-map-private.txt and the deleted CI run list
    runs/p8/c6/deleted-ci-runs-private.txt stay out of git. Old ids survive only inside GitHub's cached objects until
    its own clean-up; Guy may ask GitHub Support for a purge.
