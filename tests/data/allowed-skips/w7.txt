@@ -15,6 +15,10 @@ test_threads_live.py::test_k_threads => ^no build/testapp.elf
 test_audio_live.py::test_tone_is_captured => ^needs .*testapp-tone\.3dsx: run make testapp-tone
 test_audio_live.py::test_no_component_file_gives_silence => ^needs .*testapp-tone\.3dsx: run make testapp-tone
 
+# a clone check does not build the probe app (make testapp-probe needs devkitARM) and no release ships it; it was built
+# once on the PC with r67.1 (item 905, lane probe9, evidence runs/p9/905/build.txt, git-ignored)
+test_probe_ring.py::test_built_app_names_the_fault_function => ^needs .*testapp-probe\.elf: run make testapp-probe
+
 # by design on Windows (the twin test runs in its place)
 test_slots.py::test_s5_load_warning => ^no load average on Windows
 test_lazpy_profile.py::test_worker_nice_floor => ^no nice values on Windows
