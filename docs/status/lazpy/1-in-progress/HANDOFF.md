@@ -9,8 +9,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 - laz-845 (main): the v1.3.0 audit's follow-ups on lane `audit-fu` (.claude/worktrees/audit-fu), commit 56904d1,
   unmerged; it lands with the next release.
-- laz-900 (agent aa7f3551657c39df8, opus reviewer): reviews docs/plans/phase-9.md (rev 0) into
-  docs/reviews/phase-9-plan-review.md. Next: the revision (with Guy's answers in the laz-900 notes), then build
+- laz-900 (agent a9e4f920570461788, opus reviser): writes rev 1 of docs/plans/phase-9.md from the review (BLOCK;
+  docs/reviews/phase-9-plan-review.md) and Guy's answers. Next: dispatch the first build lanes, no second review
   (Guy 2026-12-03 ~00:5x via the goodnight round: "if there are more ways of improving it, so my other sessions would
   benefit than sure, plan these features and build them"). Push/release still need his word.
 

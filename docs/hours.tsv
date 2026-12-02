@@ -281,3 +281,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-03	laz-845 main loop: the v1.3.0 audit follow-ups N6 and N4 on lane audit-fu, item, handoff (night)	phase-8d	main	opus	main	build	00:46	00:50	0.07	session clock
 2026-12-03	laz-845 main loop: docs_check walks the disk when there is no .git (PC lane), checked in a no-git copy (night)	phase-8d	main	opus	main	build	00:48	00:50	0.03	session clock
 2026-12-03	laz-900 phase 9 plan rev 0 (opus planner)	phase-9	a94e1935d52e1449d	opus	plan	process	00:50	01:02	0.20	transcript
+2026-12-03	laz-900 phase 9 plan review (BLOCK: B1 jitter window, B2 contradicts Guy's answers, M1-M8)	phase-9	aa7f3551657c39df8	opus	review	process	01:03	01:13	0.17	transcript

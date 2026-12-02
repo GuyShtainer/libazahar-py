@@ -20,12 +20,14 @@ applied; then the builds per the plan (push and release still need Guy's word).
 
 ## Evidence
 - 2026-12-03 01:02: plan rev 0 written (docs/plans/phase-9.md, 200 lines; 12 steps 901-912, 12.9 h estimated to a
-  staged v1.4.0). The one opus review is running.
+  staged v1.4.0).
+- 2026-12-03: the one opus review: BLOCK (B1: the per-frame lookup's zero-jitter claim holds only for reads near
+  VBlank; B2: rev 0 contradicts Guy's answers; majors M1-M8), docs/reviews/phase-9-plan-review.md. Rev 1 is being written.
 
 ## Pointers
 - The parked step and its findings: `docs/status/lazpy/6-parked/833-c3-exact-inputs.md`
 - The leak: `docs/status/lazpy/5-done/829-b9-load-handle-leak.md`
-- Review: none yet
+- Review: `docs/reviews/phase-9-plan-review.md`
 
 ## Lessons and notes
 Read this part only when you work on this item.
