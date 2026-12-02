@@ -11,8 +11,8 @@ trap 'rm -rf "$T"' EXIT
 if command -v shasum >/dev/null 2>&1; then sha() { shasum -a 256 "$1" | cut -d' ' -f1; }; else sha() { sha256sum "$1" | cut -d' ' -f1; }; fi
 
 CUR="$T/cur"; PREV="$T/prev"; mkdir -p "$CUR" "$PREV" "$T/pack"
-MAC_ZIP=azahar_lazpy_libretro-2126.2-lazpy.2-macos-arm64.zip
-WIN_ZIP=azahar_lazpy_libretro-2126.2-lazpy.2-windows-x64.zip
+MAC_ZIP=azahar_lazpy_libretro-2126.2-lazpy.3-macos-arm64.zip
+WIN_ZIP=azahar_lazpy_libretro-2126.2-lazpy.3-windows-x64.zip
 
 # stand-in assets: harmless text, never a real core
 pack() {  # pack ZIP CORE_FILE TEXT DEST
@@ -68,11 +68,14 @@ run_fetch() {
 }
 has() { grep -q "$1" "$T/out"; }
 
-# 1: the macOS zip and the test app are missing from the current page: both fall back and print the notice
-PREV_ON=1; run_fetch Darwin --lazpy-core --testapp
-if [ "$RC" -eq 0 ] && has "fell back to v1.0.0 for $MAC_ZIP" && has "fell back to v1.0.0 for testapp.3dsx" \
-   && [ -f "$T/root/dl/lazpy-core/azahar_lazpy_libretro.dylib" ] && [ -f "$T/root/build/testapp.3dsx" ]; then
-  pass "missing from current: falls back to v1.0.0 and prints the notice"; else fail "fallback"; cat "$T/out"; fi
+# 1: the test app is missing from the current page: it falls back and prints the notice; the macOS zip (lazpy.3, only in
+# the current release) never falls back, even though the previous page holds a file of that name here
+PREV_ON=1; run_fetch Darwin --testapp
+if [ "$RC" -eq 0 ] && has "fell back to v1.0.0 for testapp.3dsx" && [ -f "$T/root/build/testapp.3dsx" ]; then
+  pass "test app missing from current: falls back to v1.0.0 and prints the notice"; else fail "fallback"; cat "$T/out"; fi
+PREV_ON=1; run_fetch Darwin --lazpy-core
+if [ "$RC" -ne 0 ] && has "v1.1.0 is not published yet" && ! has "fell back" && [ ! -e "$T/root/dl/lazpy-core/azahar_lazpy_libretro.dylib" ]; then
+  pass "macOS zip missing from current: dies with 'v1.1.0 is not published yet', no fallback"; else fail "mac no fallback"; cat "$T/out"; fi
 
 # 2: the asset is on the current page: no fallback line (LAZ_FETCH_OS=Darwin picks the Mac zip on any host)
 cp "$PREV/$MAC_ZIP" "$PREV/testapp.3dsx" "$CUR/"
