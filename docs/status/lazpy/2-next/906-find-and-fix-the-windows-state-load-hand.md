@@ -1,0 +1,27 @@
+---
+id: laz-906
+title: lazpy
+order: 906
+kind: step
+parent: laz-900
+page: Phase 9: find and fix the Windows state-load handle leak
+hours: -
+---
+# Phase 9: find and fix the Windows state-load handle leak
+
+## What it is
+Part 1 (PC): the baseline handles per load, the L2 probe. Part 2: rungs 2-4, patch 0013 with the owner in its header, the strict xfail removed when it passes. Checkpoint with Guy at 4 h.
+
+## Exit gate
+PC: 60 loads within the 5 % bound on the dev DLL with 0013, XPASS turned pass; Mac: the descriptor variant passes; every fixture still loads. Final proof on the attested DLL in 909b. Plan: `docs/plans/phase-9.md:174`.
+
+## Evidence
+none yet
+
+## Pointers
+- Plan section: `docs/plans/phase-9.md:174`
+- Review: `docs/reviews/phase-9-plan-review.md`
+
+## Lessons and notes
+Read this part only when you work on this item.
+- Step name in the plan: leak9.
