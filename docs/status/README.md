@@ -23,10 +23,11 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 - in-progress: `docs/status/lazpy/1-in-progress/845-audit-follow-ups.md`
 - in-progress: `docs/status/lazpy/1-in-progress/900-phase-9-plan.md`
 - in-progress: `docs/status/lazpy/1-in-progress/902-design-the-new-api-and-the-core-changes.md`
+- in-progress: `docs/status/lazpy/1-in-progress/903-build-the-new-core-patches-on-the-mac.md`
 - in-progress: `docs/status/lazpy/1-in-progress/905-a-small-test-app-that-probes-input-timin.md`
 - in-progress: `docs/status/lazpy/1-in-progress/906-find-and-fix-the-windows-state-load-hand.md`
 - in-progress: `docs/status/lazpy/1-in-progress/908-a-native-windows-dev-build-of-the-core-o.md`
-- files: 0 in `3-waiting-on-guy/`, 7 in `4-not-started/`, 77 in `5-done/`, 1 in `6-parked/`
+- files: 0 in `3-waiting-on-guy/`, 6 in `4-not-started/`, 77 in `5-done/`, 1 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)

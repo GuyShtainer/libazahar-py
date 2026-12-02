@@ -10,8 +10,12 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - laz-845 (main): the v1.3.0 audit's follow-ups on lane `audit-fu` (.claude/worktrees/audit-fu), commit 56904d1,
   unmerged; it lands with the next release.
 - Wave 0 of phase 9 (plan section 4), lanes under .claude/worktrees/<lane>, reports /tmp/libazahar-py-<lane>-report.md:
-  laz-902 design9 (opus), laz-905 probe9, laz-906 leak9, laz-908 wincore9 (sonnet; PC jobs one at a time under
-  the PC lock). Agent ids: see the next commit.
+  - laz-902 design9 (agent ae2acf1066215d996, opus): 902a API file first, then 902b design.
+  - laz-905 probe9 (agent ad6d7517b29bff7fe, sonnet): the probe app, built on the PC with r67.1.
+  - laz-906 leak9 part 1 (agent a79c69452fc1a6fb6, sonnet): PC handle baseline and the restore-crash probe.
+  - laz-908 wincore9 (agent ac347774808c233d6, sonnet): native MSYS2 dev core on the PC, boxed at 3 h.
+  - laz-903 part 0 (main): Mac dev core, LTO off, in runs/p9/devcore-mac (own dl/, core/, tools/ copies), under
+    the Mac lock; log runs/p9/devcore-mac/build-core/base-build.log. Started 01:31 (first try failed: no tools/).
   (Guy 2026-12-03 ~00:5x via the goodnight round: "if there are more ways of improving it, so my other sessions would
   benefit than sure, plan these features and build them"). Push/release still need his word.
 
