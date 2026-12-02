@@ -11,7 +11,9 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
   unmerged; it lands with the next release.
 - Wave 0 of phase 9 (plan section 4), lanes under .claude/worktrees/<lane>, reports /tmp/libazahar-py-<lane>-report.md:
   - laz-902 design9 (agent ae2acf1066215d996, opus): 902a API file first, then 902b design.
-  - laz-905 probe9 (agent ad6d7517b29bff7fe, sonnet): the probe app, built on the PC with r67.1.
+  - laz-905 probe9 (main): built 01:39 on lane probe9 (af6212f, unmerged; merges at 909). .3dsx/.elf in
+    runs/p9/905/, sha256 equal on both machines; ring at symbol g_probe_ring; settings sdmc:/probe/control.txt.
+    Unproven until 904's live runs: IR_RST period change, svc 0x11's value, the fault at address 4, the timing.
   - laz-906 leak9 (main): part 1 done 01:38 on lane leak9 (5a2d0c1, unmerged): 2.10 handles per load, all
     Semaphore (+126 in 60 loads); restore crash 0 of 6. Part 2 waits for 902b's rung 1. Rerun on a DLL:
     `bash tools/pc-leak906.sh /d/lazpy/p9/<lane> baseline <dll>` (report /tmp/libazahar-py-leak9-report.md).
