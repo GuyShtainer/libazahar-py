@@ -18,7 +18,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from . import __version__, _host, _paths, _slots
+from . import __version__, _abi, _host, _paths, _slots, elf as _elf
 from .emulator import Emulator
 from .errors import ArgumentError, BootError, GuestError, HostTimeout, LibAzaharError
 from .inputs import Buttons, Circle, Item, Touch
@@ -85,6 +85,60 @@ def parse_script(path: Path) -> List[Tuple[int, Item]]:
     return pairs
 
 
+# ---- --watch (USING section 2a) ----
+class UsageError(ArgumentError):
+    """A bad ``--watch`` or ``--elf`` value; exit 2 like every ArgumentError, printed as ``UsageError: ...``."""
+
+
+def _watch_entry(text: str, table: Dict[str, _elf.Symbol], has_elf: bool) -> Tuple[int, int]:
+    """One ``--watch TARGET:WORDS`` as ``(address, words)``; every failure is a UsageError naming the entry."""
+    def fail(reason: str) -> UsageError:
+        return UsageError(f"--watch {text!r}: {reason}")
+
+    target, colon, count = text.rpartition(":")
+    if not colon or not target:
+        raise fail("expected TARGET:WORDS")
+    if not re.fullmatch(r"[0-9]+", count) or not 1 <= int(count) <= _abi.AZH_WATCH_MAX_WORDS:
+        raise fail(f"WORDS must be a decimal number 1..{_abi.AZH_WATCH_MAX_WORDS}, not {count!r}")
+    if not _elf.is_number(target) and not has_elf:
+        raise fail(f"{target} is a name: --watch NAME needs --elf or an .elf APP")
+    try:
+        return _elf.resolve(table, target), int(count)
+    except ArgumentError as exc:
+        raise fail(str(exc)) from None
+
+
+def _check_watch(args: argparse.Namespace) -> List[Tuple[int, int]]:
+    """The ``--watch`` entries as ``(address, words)``, with the ELF read; before the folder is made or anything boots."""
+    if not args.watch:
+        return []
+    if len(args.watch) > _abi.AZH_MAX_WATCH:
+        raise UsageError(f"--watch: {len(args.watch)} entries, at most {_abi.AZH_MAX_WATCH}")
+    source = args.elf if args.elf is not None else (Path(args.app) if str(args.app).lower().endswith(".elf") else None)
+    table: Dict[str, _elf.Symbol] = {}
+    if source is not None:
+        try:
+            table = _elf.symbols(source)
+        except _elf.NoSymbolTable:
+            if args.elf is not None:
+                raise
+    return [_watch_entry(text, table, source is not None) for text in args.watch]
+
+
+def _watch_json(result: RunResult) -> List[Dict[str, Any]]:
+    """The watch rows of a result for ``--json``: frame, status and one hex string per entry."""
+    return [{"frame": row.frame, "status": row.status, "data": [part.hex() for part in row.data]} for row in result.watch]
+
+
+def _print_watch(result: RunResult, args: argparse.Namespace) -> None:
+    """The batch's last watch row as one line, each TARGET as typed."""
+    if not result.watch:
+        return
+    row = result.watch[-1]
+    fields = [f"{text.rpartition(':')[0]}={part.hex()}" for text, part in zip(args.watch, row.data)]
+    print(" ".join([f"watch frame={row.frame} status={row.status}"] + fields))
+
+
 # ---- JSON ----
 def to_jsonable(value: Any) -> Any:
     """``value`` as plain JSON data: dataclasses by their fields, paths as text, tuples as lists, dict keys as text.
@@ -135,23 +189,29 @@ def _check_batch(frames: int, shots: Sequence[int], inputs: Sequence[Tuple[int, 
             raise ArgumentError(f"the input script has frame {frame}, outside the batch frames 1..{frames}")
 
 
-def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir: Path) -> Tuple[RunResult, Optional[Any]]:
+def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir: Path,
+              watch: List[Tuple[int, int]]) -> Tuple[RunResult, Optional[Any]]:
     """Boot, run, save; returns the result and the SaveInfo (None unless ``--save`` and the guest did not exit)."""
     kwargs: Dict[str, Any] = {"state": args.state, "sd_seed": args.sd_seed}
     if args.timeout is not None:
         kwargs["timeout"] = args.timeout
+    if args.elf is not None:
+        kwargs["elf"] = args.elf
+    run_kwargs: Dict[str, Any] = {"watch": watch, "watch_every": args.watch_every} if watch else {}
     with Emulator(args.app, workdir, **kwargs) as emu:
-        result = emu.run(args.frames, inputs=inputs, shots=args.shot)
+        result = emu.run(args.frames, inputs=inputs, shots=args.shot, **run_kwargs)
         saved = emu.save_state(args.save) if args.save and not emu.closed else None
     return result, saved
 
 
-def _print_result(result: RunResult, saved: Optional[Any], workdir: Path) -> None:
+def _print_result(result: RunResult, saved: Optional[Any], workdir: Path, args: argparse.Namespace) -> None:
     print(f"frames={result.frames} stop={result.stopped_by} first={result.first_frame} last={result.last_frame} "
           f"vblanks={result.vblanks} wall={result.wall_s:.3f}")
     for frame in sorted(result.shots):
         shot = result.shots[frame]
         print(f"shot {frame}: {shot.top} {shot.bottom}")
+    if args.watch:
+        _print_watch(result, args)
     if saved is not None:
         print(f"saved k={saved.k} frame={saved.frame_total} path={saved.path}")
     print(f"workdir: {workdir}")
@@ -162,7 +222,10 @@ def _report_failure(args: argparse.Namespace, exc: BaseException, workdir: Optio
     code = exit_code_of(exc)
     shown = None if workdir is None else str(workdir.resolve())
     if args.json:
-        print(json.dumps({"ok": False, "exit_code": code, "workdir": shown, "error": _error_json(exc)}))
+        body = {"ok": False, "exit_code": code, "workdir": shown, "error": _error_json(exc)}
+        if getattr(args, "watch", None):
+            body["watch"] = None
+        print(json.dumps(body))
     else:
         print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
         if shown is not None:
@@ -180,18 +243,22 @@ def command_run(args: argparse.Namespace) -> int:
     try:
         inputs = parse_script(args.inputs) if args.inputs else []
         _check_batch(args.frames, args.shot, inputs)
+        watch = _check_watch(args)
         workdir = Path(args.workdir) if args.workdir is not None else Path(tempfile.mkdtemp(prefix="libazahar-run-"))
-        result, saved = _run_once(args, inputs, workdir)
+        result, saved = _run_once(args, inputs, workdir, watch)
     except LibAzaharError as exc:
         return _report_failure(args, exc, workdir)
     except OSError as exc:
         return _report_failure(args, exc, workdir)
     code = EXIT_GUEST_EXITED if result.stopped_by == "guest_exited" else EXIT_OK
     if args.json:
-        print(json.dumps({"ok": code == EXIT_OK, "exit_code": code, "workdir": str(workdir.resolve()),
-                          "result": to_jsonable(result), "saved": to_jsonable(saved)}))
+        body = {"ok": code == EXIT_OK, "exit_code": code, "workdir": str(workdir.resolve()),
+                "result": to_jsonable(result), "saved": to_jsonable(saved)}
+        if args.watch:
+            body["watch"] = _watch_json(result)
+        print(json.dumps(body))
     else:
-        _print_result(result, saved, workdir.resolve())
+        _print_result(result, saved, workdir.resolve(), args)
     return code
 
 
@@ -341,6 +408,16 @@ def _positive_int(text: str) -> int:
     return value
 
 
+def _bounded(top: int):
+    """argparse type: a whole number from 1 to ``top``."""
+    def parse(text: str) -> int:
+        value = _positive_int(text)
+        if value > top:
+            raise argparse.ArgumentTypeError(f"{value} is over {top}")
+        return value
+    return parse
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The argument parser: ``doctor`` and ``run``."""
     parser = argparse.ArgumentParser(prog="python -m libazahar", description="A headless, scriptable Azahar (docs/USING.md).")
@@ -360,6 +437,12 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--json", action="store_true", help="print one JSON object instead of the summary")
     run.add_argument("--workdir", type=Path, metavar="DIR", help="the working folder (default: a new temporary one, kept)")
     run.add_argument("--sd-seed", type=Path, metavar="DIR", help="a folder copied onto the emulated SD card")
+    run.add_argument("--elf", type=Path, metavar="PATH", help="the app's ELF, for symbol names in --watch (default: APP when it is an .elf)")
+    run.add_argument("--watch", action="append", default=[], metavar="TARGET:WORDS",
+                     help="read WORDS u32 words at TARGET (0x hex or decimal address, or NAME[+OFFSET] from the ELF) after "
+                          "every --watch-every frames; repeatable, at most 32; our core only")
+    run.add_argument("--watch-every", type=_bounded(100000), default=1, metavar="N",
+                     help="read the --watch entries after every N-th frame (1..100000, default 1)")
     run.add_argument("--timeout", type=float, metavar="S", help="no-progress limit in seconds (default 30)")
     return parser
 
