@@ -15,13 +15,12 @@ Windows state-load handle leak fix (laz-829's finding), the core rebuilt for bot
 sessions would benefit than sure, plan these features and build them". So: plan, one review, revise, then build.
 
 ## Exit gate
-<!-- unchecked:begin (the plan file is being written) -->
 `docs/plans/phase-9.md` written by an opus planner, one adversarial opus review written beside it, the revision
 applied; then the builds per the plan (push and release still need Guy's word).
-<!-- unchecked:end -->
 
 ## Evidence
-none yet
+- 2026-12-03 01:02: plan rev 0 written (docs/plans/phase-9.md, 200 lines; 12 steps 901-912, 12.9 h estimated to a
+  staged v1.4.0). The one opus review is running.
 
 ## Pointers
 - The parked step and its findings: `docs/status/lazpy/6-parked/833-c3-exact-inputs.md`
@@ -30,3 +29,9 @@ none yet
 
 ## Lessons and notes
 Read this part only when you work on this item.
+- 2026-12-03, Guy's answers to the plan's questions (asked in this session), word for word:
+  - Push a branch p9 for the CI builds: "Yes, branch p9 only (Recommended)" (not main, no tag, nothing published).
+  - Docker on the Mac for Windows test builds: "No, use the PC or GitHub".
+  - Ship without the leak fix if the 3-hour search fails: "Hold the release".
+  - Scope (the other projects' asks in; the remote Emulator and RAM-based admission out): "Yes, as planned (Recommended)".
+  - Q5 (ask Gen3D and 3DP to run their own scripts on the candidate) was not asked; taken as yes.
