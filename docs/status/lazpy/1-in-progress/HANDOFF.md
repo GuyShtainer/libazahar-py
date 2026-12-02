@@ -18,8 +18,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
   - laz-906 leak9 part 2 (agent a67bfd3793ff7fdca, sonnet, box 2.5 h, started 01:57): renderer A/B, then the PC
     semaphore stack log, then patch 0013. Part 1 (5a2d0c1): 2.10 Semaphore handles per load on v1.3.0. The 4 h
     checkpoint for Guy counts from 906's hours (0.10 so far); at night it is parked as a (night) question.
-  - laz-903 part 0 (main): Mac dev core, LTO off, in runs/p9/devcore-mac (own dl/, core/, tools/ copies), under
-    the Mac lock; log runs/p9/devcore-mac/build-core/base-build.log. Started 01:31 (first try failed: no tools/).
+  - laz-903 core9 (agent a175fc404b8852dc7, sonnet, started 02:00): patches 0012, 0014, 0015 and lazpy.3 in the
+    Mac dev tree runs/p9/devcore-mac (core9 owns it). Its base build (0000-0011, LTO off) finished 01:58.
   (Guy 2026-12-03 ~00:5x via the goodnight round: "if there are more ways of improving it, so my other sessions would
   benefit than sure, plan these features and build them"). Push/release still need his word.
 
