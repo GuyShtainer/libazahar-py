@@ -9,9 +9,9 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 - laz-845 (main): the v1.3.0 audit's follow-ups on lane `audit-fu` (.claude/worktrees/audit-fu), commit 56904d1,
   unmerged; it lands with the next release.
-- laz-900 (agent a16dc067bd4a142a8, sonnet): step 901 preflight on lane pre9 (.claude/worktrees/pre9): items
-  901-912, the Mac lock, the p9 push check, preflight record; report /tmp/libazahar-py-pre9-report.md. Then merge
-  it and dispatch wave 0 (plan section 4; the plan rev 1 is the green light, no second review)
+- Wave 0 of phase 9 (plan section 4), lanes under .claude/worktrees/<lane>, reports /tmp/libazahar-py-<lane>-report.md:
+  laz-902 design9 (opus), laz-905 probe9, laz-906 leak9, laz-908 wincore9 (sonnet; PC jobs one at a time under
+  the PC lock). Agent ids: see the next commit.
   (Guy 2026-12-03 ~00:5x via the goodnight round: "if there are more ways of improving it, so my other sessions would
   benefit than sure, plan these features and build them"). Push/release still need his word.
 

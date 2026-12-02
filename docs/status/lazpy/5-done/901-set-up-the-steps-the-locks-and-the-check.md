@@ -16,7 +16,11 @@ Items 901-912 made; runs/p9/; the Mac lock helper; the push check as a script; t
 A preflight record in `runs/p9/901/`, a line per check; a missing piece named with its fallback. Plan: `docs/plans/phase-9.md:168`.
 
 ## Evidence
-- 2026-12-03: items 901-912 made; tools/maclock.sh and tools/pushcheck.py with tests (planted REDs shown); runners.md Mac section and p9 PC line; preflight record in runs/p9/901/preflight.txt (git-ignored). Missing: PC MSYS2 cmake, ninja, python, pkgconf, nasm, patch, diffutils (908a installs them); Mac fixtures older than v1.0.0.
+- 2026-12-03 01:29: lane pre9 merged (601cd0f; dd4568d, a7693c5, e648786). tests/maclock_test.sh GREEN 10 cases, planted second take
+  RED; test_pushcheck.py 13 passed, needle matching off RED (3 failed); mkmap, map_check, status_check, docs_check pass.
+  Preflight (runs/p9/901/preflight.txt): Mac openssl@3 3.6.5 pinned, devkitARM r68-1; PC reachable, lock free,
+  7.3 of 15.9 GB RAM free. Missing: PC MSYS2 cmake, ninja, python, pkgconf, nasm, patch, diffutils for 908a
+  (fallback: pacman under the PC lock, else CI); fixtures: Mac only v1.0.0, PC only v1.2.0 (911.2 makes the rest).
 
 ## Pointers
 - Plan section: `docs/plans/phase-9.md:168`

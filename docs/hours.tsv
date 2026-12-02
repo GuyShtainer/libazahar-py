@@ -283,3 +283,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-03	laz-900 phase 9 plan rev 0 (opus planner)	phase-9	a94e1935d52e1449d	opus	plan	process	00:50	01:02	0.20	transcript
 2026-12-03	laz-900 phase 9 plan review (BLOCK: B1 jitter window, B2 contradicts Guy's answers, M1-M8)	phase-9	aa7f3551657c39df8	opus	review	process	01:03	01:13	0.17	transcript
 2026-12-03	laz-900 phase 9 plan rev 1 (opus reviser; all 21 findings applied, 21.1 h estimate)	phase-9	a9e4f920570461788	opus	plan	process	01:13	01:20	0.11	transcript
+2026-12-03	laz-901 preflight lane pre9 (sonnet)	phase-9	a16dc067bd4a142a8	sonnet	build	build	01:20	01:28	0.13	transcript
