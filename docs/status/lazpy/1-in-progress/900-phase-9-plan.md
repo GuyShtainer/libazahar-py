@@ -35,3 +35,8 @@ Read this part only when you work on this item.
   - Ship without the leak fix if the 3-hour search fails: "Hold the release".
   - Scope (the other projects' asks in; the remote Emulator and RAM-based admission out): "Yes, as planned (Recommended)".
   - Q5 (ask Gen3D and 3DP to run their own scripts on the candidate) was not asked; taken as yes.
+- 2026-12-03: what the revision must apply from Guy's answers: no Docker (Windows test builds on the PC's MSYS2 or CI
+  on branch p9); the leak search is not boxed to 3 h for shipping (the release is held until it is fixed); CI may
+  push branch p9 only (expected-green pushes; main, tags and releases need his word).
+- map_check fails on a pointer to a file not yet written (an item naming its future plan file); wrap the line in
+  `<!-- unchecked:begin` / `<!-- unchecked:end -->` until the file exists.
