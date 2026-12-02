@@ -278,3 +278,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-11-20	phase 8 D v1.3.0 release-legal-audit (shippable; two wording fixes, notes)	phase-8d	a86ab729607f17d77	opus	reviewer	review	21:55	22:05	0.17	transcript
 2026-11-20	phase 8 D main loop: the audit's fixes, restage, release_check, tag and publish v1.3.0, digests, the clone check from GitHub, the macOS no-compiler dispatch input and run, test-windows-live, laz-840 closed	phase-8d	main	opus	main	build	21:56	22:27	0.52	session clock
 2026-11-20	phase 8 D main loop: SlowStop wrap-up (peers told, task checkup run and its cron removed, learn into the toolkit playbook, handoff)	phase-8d	main	opus	main	build	22:53	22:55	0.03	session clock
+2026-12-03	laz-845 main loop: the v1.3.0 audit follow-ups N6 and N4 on lane audit-fu, item, handoff (night)	phase-8d	main	opus	main	build	00:46	00:50	0.07	session clock

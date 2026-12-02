@@ -1,13 +1,14 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-11-20 22:55 (session 3ds-toolkit-d6; SLOWSTOP DONE)
+As of: 2026-12-03 00:50 (session 3ds-toolkit-d6; night mode, Guy asleep)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-Nothing.
+- laz-845 (main): the v1.3.0 audit's follow-ups on lane `audit-fu` (.claude/worktrees/audit-fu), commit 56904d1,
+  unmerged; it lands with the next release.
 
 Phase 8 is finished. v1.3.0 is published (2026-11-20 ~22:08, tag at c2b0bb1, 15 files, digests equal SHA256SUMS);
 the legal audit said shippable (runs/reviews/release-legal-audit-v1.3.0.md, private). After publishing, the
@@ -18,9 +19,8 @@ and test-windows-live passed on the published core (laz-840 Evidence). All PC jo
 ## Next steps, in order
 1. Nothing is planned past phase 8. The next core phase (laz-833 exact-frame inputs, with laz-829's leak fix) is
    parked and needs a plan (opus: plan, two review loops) and Guy's go. Asks from Gen3D and 3DPlatinum go to laz-500.
-2. Small follow-ups from the v1.3.0 audit, for the next release (none blocks): write `pacman -Q` into the Windows
-   host zip in host-bin.yml (the linked MSYS2 versions are recorded nowhere permanent); the loose SOURCE.md's Notices
-   could name the Windows host zip's own NOTICES.md; the never-commit list gaps the audit's N5 names.
+2. The v1.3.0 audit's follow-ups (laz-845): N6 and N4 are done on lane `audit-fu`; merge with the next release.
+   N5 waits for Guy (the item's notes say why).
 3. The PC STAMP (C:\lazpy\STAMP.json) got a quick refresh about 11:00 on Guy's word ("Quick refresh, redeploy later"):
    only core/options-lazpy.txt's drift hash changed. The full redeploy (deploy_py.py + deploy_win.py with the new
    profile) waits for a quiet PC moment. Tell Gen3D and 3DP the new deploy ids a little BEFORE it (Gen3D's lanes
@@ -31,6 +31,11 @@ and test-windows-live passed on the published core (laz-840 Evidence). All PC jo
    its own clean-up; Guy may ask GitHub Support for a purge.
 
 ## Waiting on Guy (only what blocks a step above)
+- (night) Plan exact-frame inputs tonight (laz-833; plan + one review, nothing built)? Asked via the goodnight round
+  at 00:47; recommended: yes, plan only.
+- NIGHT DECISION 2026-12-03 00:48: do the audit's follow-ups tonight on a side branch? | took: yes, on a branch,
+  unmerged (recommended) | others: wait for morning | switch costs: drop branch audit-fu (1 commit) | work: lane/audit-fu, 56904d1
+- laz-845's N5 (two never-commit patterns that a project rule keeps out of the repo).
 - Pushes: each one needs his word, and after a red CI run he is asked again before the next push.
 - The PC install of diffutils and actionlint: the classifier denied it; Guy was asked and has not answered.
 The full list is generated into `docs/status/README.md`.

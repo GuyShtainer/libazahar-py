@@ -1,0 +1,34 @@
+---
+id: laz-845
+title: lazpy
+order: 845
+kind: step
+parent: laz-840
+page: The v1.3.0 legal audit's small follow-ups, for the next release
+hours: -
+---
+# The v1.3.0 audit's follow-ups
+
+## What it is
+Three notes from the v1.3.0 legal audit, none of which blocked that release:
+- N6: the Windows host zip's SOURCE.md should record the MSYS2 package versions that were linked in.
+- N4: the release's loose SOURCE.md should say which host zip carries its own notices.
+- N5: the never-commit list gaps.
+They land with the next release, on the side branch `audit-fu` until then.
+
+## Exit gate
+The next release's host-bin run prints the package list into the Windows zip's SOURCE.md (the workflow's own
+`grep -q '^- mingw-w64-x86_64-gcc '` check). The staged SOURCE.md carries the two new sentences. release_check passes.
+
+## Evidence
+- 2026-12-03 00:48: lane `audit-fu` commit 56904d1 (N6 in host-bin.yml, N4 in mkrelease.sh). Checks run: `sh -n` and
+  shellcheck on mkrelease.sh pass; the package filter and its gate line were tried on a sample `pacman -Q` list. The
+  workflow itself runs only after a push, so that check waits for the next release.
+
+## Pointers
+- Audit: the private v1.3.0 audit report, notes N4 to N6.
+- Lane: `.claude/worktrees/audit-fu` (branch audit-fu, unmerged).
+
+## Lessons and notes
+- N5 is left for Guy. It asks for two file patterns in .gitignore and release_check's forbidden list, but a project
+  rule keeps those names out of the repo. Adding them needs Guy's word.

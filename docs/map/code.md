@@ -25,7 +25,7 @@
 - Ignored, never committed: `dl/` (the downloaded Azahar libretro core and MoltenVK), `vendor/` (libretro and Vulkan
   headers), `runs/`, `.pytest_cache/`, `.venv/` (the editable-install venv), `roms/`, `sdmc/`, `build/` (host and
   test app output), `build-core/` (our core's build: `build.log`, `build.pid`, `build.exit`,
-  `azahar_lazpy_libretro.dylib`).
+  `azahar_lazpy_libretro.dylib`), `.claude/` (lane worktrees under `.claude/worktrees/<lane>`).
 - `examples/`: runnable examples (`quickstart.py`, the README's block; `pool_shots.py`; `memory_watch.py`, our core
   only); `examples/README.md`.
 - `.github/`: CI, `.github/workflows/test.yml` (started by hand): the host build, `make test-host` and the fast
