@@ -35,3 +35,4 @@ The next release's host-bin run prints the package list into the Windows zip's S
 ## Lessons and notes
 - N5 is left for Guy. It asks for two file patterns in .gitignore and release_check's forbidden list, but a project
   rule keeps those names out of the repo. Adding them needs Guy's word.
+- 2026-12-03 (goodnight round): Guy chose "Yes, on a branch (Recommended)" for doing these tonight.

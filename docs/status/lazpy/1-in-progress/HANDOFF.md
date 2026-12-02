@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-03 00:50 (session 3ds-toolkit-d6; night mode, Guy asleep)
+As of: 2026-12-03 00:51 (session 3ds-toolkit-d6; night mode, Guy asleep)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,6 +9,10 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 - laz-845 (main): the v1.3.0 audit's follow-ups on lane `audit-fu` (.claude/worktrees/audit-fu), commit 56904d1,
   unmerged; it lands with the next release.
+- laz-900 (agent a94e1935d52e1449d, opus planner): writes docs/plans/phase-9.md and the report
+  /tmp/libazahar-py-phase9-plan-report.md. Next: one opus review, the revision, then build
+  (Guy 2026-12-03 ~00:5x via the goodnight round: "if there are more ways of improving it, so my other sessions would
+  benefit than sure, plan these features and build them"). Push/release still need his word.
 
 Phase 8 is finished. v1.3.0 is published (2026-11-20 ~22:08, tag at c2b0bb1, 15 files, digests equal SHA256SUMS);
 the legal audit said shippable (runs/reviews/release-legal-audit-v1.3.0.md, private). After publishing, the
@@ -31,10 +35,6 @@ and test-windows-live passed on the published core (laz-840 Evidence). All PC jo
    its own clean-up; Guy may ask GitHub Support for a purge.
 
 ## Waiting on Guy (only what blocks a step above)
-- (night) Plan exact-frame inputs tonight (laz-833; plan + one review, nothing built)? Asked via the goodnight round
-  at 00:47; recommended: yes, plan only.
-- NIGHT DECISION 2026-12-03 00:48: do the audit's follow-ups tonight on a side branch? | took: yes, on a branch,
-  unmerged (recommended) | others: wait for morning | switch costs: drop branch audit-fu (1 commit) | work: lane/audit-fu, 56904d1
 - laz-845's N5 (two never-commit patterns that a project rule keeps out of the repo).
 - Pushes: each one needs his word, and after a red CI run he is asked again before the next push.
 - The PC install of diffutils and actionlint: the classifier denied it; Guy was asked and has not answered.
