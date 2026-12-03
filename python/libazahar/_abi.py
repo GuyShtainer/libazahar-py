@@ -1,4 +1,4 @@
-"""ctypes mirrors of host/azhost.h (ABI 5) and the layout check against ``azh_abi_layout()``.
+"""ctypes mirrors of host/azhost.h (ABI 6) and the layout check against ``azh_abi_layout()``.
 
 The constants below are plain module integers on purpose: ``check_layout`` reads them by name at call time, so a
 changed value is caught by its ``const.<NAME>`` row of the host's table.
@@ -47,12 +47,15 @@ AZH_STOP_GUEST_BREAK = 3
 AZH_STOP_GUEST_EXITED = 4
 AZH_STOP_GUEST_ERROR = 5
 AZH_STOP_WALL_LIMIT = 6
-AZH_ABI_VERSION = 5
+AZH_STOP_FAULT = 7
+AZH_FAULT_LOAD = 1
+AZH_FAULT_STORE = 2
+AZH_ABI_VERSION = 6
 AZH_STATE_META_ABI = 3
 AZH_THREAD_CURRENT = 1
 AZH_MAX_SHOTS = 64
 AZH_PATH_MAX = 1024
-AZH_INPUT_INTS = 7
+AZH_INPUT_INTS = 9
 AZH_IN_FRAME = 0
 AZH_IN_BUTTONS = 1
 AZH_IN_TOUCH_X = 2
@@ -60,12 +63,14 @@ AZH_IN_TOUCH_Y = 3
 AZH_IN_TOUCH_DOWN = 4
 AZH_IN_CIRCLE_X = 5
 AZH_IN_CIRCLE_Y = 6
+AZH_IN_CSTICK_X = 7
+AZH_IN_CSTICK_Y = 8
 AZH_MAX_INPUTS = 1000000
 AZH_BUTTONS_MASK = 0x0000CFFF
 AZH_CIRCLE_MAX = 32767
 AZH_SD_EVERY_DEFAULT = 30
 AZH_MSG_MAX = 256
-AZH_MAX_FIELDS = 160
+AZH_MAX_FIELDS = 192
 AZH_MEM_MAX_LEN = 0x4000000
 AZH_MAX_WATCH = 32
 AZH_WATCH_MAX_WORDS = 256
@@ -79,6 +84,7 @@ STOP_NAMES: Dict[int, str] = {
     AZH_STOP_FRAMES: "frames", AZH_STOP_SD_TEXT: "sd_text", AZH_STOP_DEBUG_TEXT: "debug_text",
     AZH_STOP_GUEST_BREAK: "guest_break", AZH_STOP_GUEST_EXITED: "guest_exited",
     AZH_STOP_GUEST_ERROR: "guest_error", AZH_STOP_WALL_LIMIT: "wall_limit",
+    AZH_STOP_FAULT: "fault",
 }
 
 
@@ -102,7 +108,7 @@ class Batch(ctypes.Structure):
                 ("sd_text", ctypes.c_char * 256), ("sd_every", ctypes.c_int32),
                 ("debug_text", ctypes.c_char * 256), ("wall_limit_ms", ctypes.c_int32),
                 ("sd_from_end", ctypes.c_int32), ("n_watch", ctypes.c_int32), ("watch_every", ctypes.c_int32),
-                ("watch", Watch * AZH_MAX_WATCH)]
+                ("watch", Watch * AZH_MAX_WATCH), ("exact_inputs", ctypes.c_int32), ("stop_on_fault", ctypes.c_int32)]
 
 
 class Result(ctypes.Structure):
@@ -111,7 +117,9 @@ class Result(ctypes.Structure):
     _fields_ = [("frames_run", ctypes.c_int64), ("first_frame", ctypes.c_int64), ("last_frame", ctypes.c_int64),
                 ("stop_reason", ctypes.c_int32), ("shots_done", ctypes.c_int32), ("wall_s", ctypes.c_double),
                 ("vblanks", ctypes.c_int64), ("message", ctypes.c_char * AZH_MSG_MAX),
-                ("watch_rows", ctypes.c_int32), ("watch_status", ctypes.c_int32)]
+                ("watch_rows", ctypes.c_int32), ("watch_status", ctypes.c_int32), ("fault_frame", ctypes.c_int64),
+                ("fault_count", ctypes.c_int32), ("fault_addr", ctypes.c_uint32), ("fault_pc", ctypes.c_uint32),
+                ("fault_kind", ctypes.c_int32), ("fault_size", ctypes.c_int32)]
 
 
 class Stats(ctypes.Structure):

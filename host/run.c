@@ -228,6 +228,7 @@ typedef struct {
     azh_matcher sd;
     char sd_path[AZH_PATH_MAX + 64];
     int debug_on;
+    int fault_seen;                     /* ABI 6: stop_on_fault saw an unmapped access in the last frame */
     double t0;
     int64_t core_ns;                    /* sum of the retro_run walls (callbacks from inside retro_run count here) */
     int64_t shot_ns;                    /* sum of the PNG and RAW shot walls */
@@ -312,6 +313,9 @@ static int stop_after(batch_t *c, int32_t i, int *sd_error)
     if (azh_msgs.brk != 0) {
         return AZH_STOP_GUEST_BREAK;
     }
+    if (c->fault_seen != 0) {
+        return AZH_STOP_FAULT;
+    }
     if (c->debug_on != 0 && azh__log_debug_hit() != 0) {
         return AZH_STOP_DEBUG_TEXT;
     }
@@ -350,7 +354,7 @@ static void log_png_level_once(void)
 static const char *stop_name(int reason)
 {
     static const char *const names[] = { "frames", "sd_text", "debug_text", "guest_break", "guest_exited",
-                                         "guest_error", "wall_limit" };
+                                         "guest_error", "wall_limit", "fault" };
 
     return (reason >= 0 && reason < (int)(sizeof names / sizeof names[0])) ? names[reason] : "unknown";
 }
@@ -384,6 +388,7 @@ static int run_frames(batch_t *c)
         c->out->frames_run = i;
         c->out->vblanks = azh__vblanks_total() - v0;
         if (rc == AZH_OK) {
+            c->fault_seen = azh__fault_poll();
             azh__watch_row(b, i);
         }
         if (rc == AZH_OK && i >= c->lo && i <= c->hi) {
@@ -418,7 +423,13 @@ int azh_run_batch_inputs(const int32_t *inputs, int32_t n, const azh_batch *b, a
     if (rc != AZH_OK) {
         return rc;
     }
+    rc = azh__core_flags_begin(b);
+    if (rc != AZH_OK) {
+        azh__log_set_debug_stop(NULL);
+        return rc;
+    }
     rc = run_frames(&c);
+    azh__core_flags_end(b, out);
     azh__log_set_debug_stop(NULL);
     out->last_frame = azh_g.abs_frames;
     if (out->stop_reason >= AZH_STOP_GUEST_BREAK && out->stop_reason <= AZH_STOP_GUEST_ERROR) {

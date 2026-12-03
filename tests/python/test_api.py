@@ -111,7 +111,7 @@ def test_long_batch_outlives_a_short_timeout(host_paths, workdir):
 
 
 PUBLIC_NAMES = [
-    "Emulator", "Buttons", "Touch", "Circle", "RunResult", "Shot", "WatchRow", "Memory", "GuestMemoryError",
+    "Emulator", "Buttons", "Touch", "Circle", "CStick", "RunResult", "MemoryFault", "Shot", "WatchRow", "Memory", "GuestMemoryError",
     "SaveInfo", "Stats", "ThreadInfo", "LibAzaharError", "ArgumentError", "BootError", "GuestError", "HostTimeout",
     "HostCrashed", "StateError", "NeedsLazpyCore", "HostError", "Pool", "LoadWarning", "SlotTimeout", "__version__"]
 
@@ -125,7 +125,7 @@ def test_all_snapshot():
 
 def test_submodule_exports_are_trimmed():
     from libazahar import errors, inputs
-    assert sorted(inputs.__all__) == ["Buttons", "Circle", "Touch"]
+    assert sorted(inputs.__all__) == ["Buttons", "CStick", "Circle", "Touch"]
     assert "HostCallError" not in errors.__all__ and "from_code" not in errors.__all__
     assert errors.SlotTimeout is libazahar.SlotTimeout and errors.LoadWarning is libazahar.LoadWarning
     assert libazahar.SlotTimeout.__module__ == "libazahar.errors" == libazahar.LoadWarning.__module__

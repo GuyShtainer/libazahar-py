@@ -227,6 +227,12 @@ void azh__watch_begin(const azh_batch *b);                  /* batch start: map 
 void azh__watch_row(const azh_batch *b, int32_t i);         /* after batch frame i (1-based): a row when i % every == 0 */
 void azh__watch_finish(const azh_batch *b, int32_t frames_run, azh_result *out);  /* last-frame row, result fields */
 
+/* ABI 6 (mem.c): exact inputs and the fault hook, per batch */
+int azh__core_flags_ok(const azh_batch *b);                 /* before the batch: NEEDS_LAZPY_CORE or ARG, text set */
+int azh__core_flags_begin(const azh_batch *b);              /* batch start: exact mode on, fault hook armed */
+int azh__fault_poll(void);                                  /* after each retro_run: 1 when a fault was seen this frame */
+void azh__core_flags_end(const azh_batch *b, azh_result *out);   /* batch end: both off, the fault fields filled */
+
 /* options.c */
 void azh_opts_register(const struct retro_variable *vars);
 int azh_opts_set(const char *key, const char *value);

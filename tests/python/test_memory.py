@@ -180,10 +180,10 @@ def row_of(layout, name):
     raise KeyError(name)
 
 
-def test_layout_is_abi_5(layout):
+def test_layout_is_abi_6(layout):
     _abi.check_layout(layout)
-    assert layout.abi == 5 and layout.size_batch == 3612 and layout.size_result == 312
-    assert layout.n_fields == 151 and layout.map_size == 4890624
+    assert layout.abi == 6 and layout.size_batch == 3620 and layout.size_result == 344
+    assert layout.n_fields == 164 and layout.map_size == 4890624
 
 
 def test_smaller_watch_area_with_matching_map_size_is_accepted(layout):

@@ -131,7 +131,7 @@ frozen too. The `Class: text` line on stderr is for people and is outside the pr
 ## 4. Inputs
 
 `inputs` is a movie: `(frame, item)` pairs, held across batches. A `Buttons` value (libctru `KEY_*` names, also
-`UP/DOWN/LEFT/RIGHT`) replaces the whole held mask; `Touch` and `Circle` change only their part. Several changes in
+`UP/DOWN/LEFT/RIGHT`) replaces the whole held mask; `Touch`, `Circle` and `CStick` change only their part. Several changes in
 one frame fold into one. `set_input` and `set_keys(raw=...)` set held state for the next run.
 
 Measured offsets (step C, test app on our host): a change made at batch frame f shows in the guest's log line of host
@@ -146,13 +146,17 @@ example `(f, Buttons.A), (f + 6, Buttons(0)), (f + 7, Buttons.A)`. Two items for
 one, so a press-release-press needs separate frames. Inputs are applied by the host at frame boundaries, so a change lands a frame or two after the frame you name (the
 offsets above). A movie that fixes the input at every poll of the guest, from boot, is not available: the
 Azahar movie format stores the pad, touch and extra-pad (ZL, ZR, C-stick) records in one stream, and the order of the
-extra-pad records depends on when the app starts that service, which a caller cannot know. Our core exports a movie
-call, but the host does not use it and a correct movie needs a change to the core first; there is no `exact_inputs`
-option.
+extra-pad records depends on when the app starts that service, which a caller cannot know.
+
+Exact inputs (our lazpy.3 core): `run(..., exact_inputs=True)` makes the core write the pad entry for batch frame N just
+before the VBlank of frame N, so a change shows on the frame the rule predicts, at any read offset from 0 to 15 ms
+after the VBlank, for buttons, ZL/ZR, circle pad, C-stick and touch. The default is `False` (the offsets above). A lazpy.2
+core, or the stock core, raises `NeedsLazpyCore`. The flag lasts for that batch only and is refused while a movie plays
+or records. `CStick(x, y)` takes -32767..32767, up positive, like `Circle`; `set_input(cstick=...)` sets it now.
 
 ## 4a. The input script (`azhost --inputs FILE`)
 
-One record per line: `frame buttons touch_x touch_y touch_down circle_x circle_y`. That is 7 int32 fields separated by
+One record per line: `frame buttons touch_x touch_y touch_down circle_x circle_y`. That is 7 int32 fields (the C-stick is not in the script; it is 0) separated by
 spaces, tabs or commas. Each field is decimal (with an optional `-`) or `0x` / `0X` hex. A leading `0` does not mean
 octal: `010` is 10 and `0x10` is 16; `0x0x10` is an error.
 
@@ -175,11 +179,22 @@ Azahar: y 63 -> 62, 125 -> 124, 126 -> 125, 127 -> 126. No cursor is drawn.
 `Circle(x, y)` takes -32767..32767; up is positive; 32767 gives 154 in the guest. The guest averages 3 polls, so a
 change shows with one in-between frame.
 
+## 6a. C-stick
+
+`CStick(x, y)` takes -32767..32767; up is positive, as for the circle pad. It is the New 3DS extra stick. Changes show
+on the offsets of the ZL/ZR path (section 4), or on the exact frame with `exact_inputs=True`.
+
 ## 7. Stops
 
 `RunResult.stopped_by` is one of: `frames` (the batch ran out), `sd_text` (the SD text rule matched), `debug_text`
-(our core only), `guest_break`, `guest_exited`, `guest_error`, `wall_limit`. A guest crash is `guest_error`; a
+(our core only), `guest_break`, `guest_exited`, `guest_error`, `wall_limit`, `fault` (our lazpy.3 core, with `stop_on_fault=True`). A guest crash is `guest_error`; a
 `svcBreak` or `bkpt` is `guest_break` and the guest runs on after it.
+
+Fault stop: `run(..., stop_on_fault=True)` stops the batch on the first CPU load or store (a data access) of the guest that
+touches an unmapped address. `result.fault` is then a `MemoryFault(addr, pc, kind, size, frame, count)`: `kind` is
+`"load"` or `"store"` as the host reports it, `count` the faults seen that batch (the first is kept). The `pc` is
+approximate: it is the PC of the JIT block that faulted, not of the exact instruction. Without the flag, or when no
+fault happens, `result.fault` is `None`. A lazpy.2 core raises `NeedsLazpyCore`. The guest is not told of the fault.
 
 SD text rule: every `stop_every` frames (and after the last) the file is read from the SD folder; `stop_new` looks
 only at text written after the batch began; matches split across reads are found; a file that shrinks is read again
@@ -279,6 +294,7 @@ named here so a test does not lean on it. The last column of the table says, for
 | Random bytes from the process and SSL services | Not fixed. They come from the host's own randomness; fixing them needs a core change | `PS_GenerateRandomBytes`, `SSLC_GenerateRandomData` | from the code |
 | Console ID and Wi-Fi MAC | A fresh working folder draws them at random, so they are not fixed there. A reused folder keeps the ones it drew | the services that return the console's unique ID and MAC | from the code |
 | Working folder reuse (SD, NAND, config, shader cache) | Fixed only if the folder is the same. Use a new folder for each run you want to repeat (`fresh_sd=True` clears just the SD) | every file the app reads or writes | measured (fresh folders repeat); the rest from the code |
+| Exact inputs and fault stop | Per batch: both flags are off at the start of each batch and are not kept in a savestate. After `load_state` pass them again | `run` | measured (`test_exact_inputs_live.py`, `test_fault_live.py`) |
 | Held input across `load_state` | Kept: `load_state` does not change the held buttons, touch or circle pad, and does not restore the ones in the state. A new `Emulator(state=...)` starts with nothing held | `run` inputs, `set_input` | measured |
 
 The host's time zone: the core counts the guest clock from its fixed start time minus 2000-01-01 00:00 in the
@@ -330,6 +346,9 @@ entry's address and every `memory` address may be a symbol name: `("counter", 4)
 Names resolve in the parent. A string that reads as a number (`"0x1F000000"`) is an address. A name with no ELF, an unknown
 name or a name defined twice at different addresses is an `ArgumentError`; `emu.symbols` is the read-only name table. A
 `Symbol` has `name`, `addr` (bit 0 cleared for a Thumb function), `size`, `kind` and `thumb`.
+
+**Exit watch.** A watch list on our core is read once more on the frame the guest exits, so a final row written just
+before `exit` reads back: `result.watch[-1]` with `stopped_by == "guest_exited"`.
 
 **Threads (core lazpy.2).** `emu.threads()` returns a tuple of `ThreadInfo(tid, pid, status, status_name, core,
 priority, is_current, pc, lr, sp, cpsr)` for every guest thread on every core, read between batches. A core's current
@@ -616,13 +635,13 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `app`, `workdir`: read-only `Path` properties. `timeout` (no-progress limit, default 30 s) and `boot_timeout` (default 300 s) may be set at any time.
   - `sd`: the emulated SD folder. `pid`: the worker's process id. `closed`: True after `close()`, a dead worker or a guest exit. `frame_total`: frames since boot. `memory`: guest memory (our core only). `symbols`: the ELF's symbols by name (read-only, empty without an ELF); `elf=` is a path, and an explicit one that cannot be read raises `ArgumentError` before the worker starts. `watch=` entries and `memory` addresses take a symbol name (section 12a).
   - `run(frames, *, ...)`, `run_until(file, text, max_frames, *, ...)`, `run_frame()` (one frame): return a `RunResult`.
-  - `set_input(buttons, touch, circle)`, `set_keys(raw)`: change the held input now.
+  - `set_input(buttons, touch, circle, cstick)`, `set_keys(raw)`: change the held input now.
   - `screens()`: both screens as read-only arrays (or `bytes`). `shot(prefix)`: save both screens as PNG, returns two `Path`.
   - `save_state(path)` returns a `SaveInfo`; `load_state(path)`; `threads()` returns a tuple of `ThreadInfo` (our core only).
   - `stats()`: a `Stats` snapshot. `close()`: stop the worker.
 - `Pool(n, app, root, **emulator_kwargs)`: `submit`, `map`, `close`; section 13.
-- `Buttons`: the button bits (libctru names plus `UP`, `DOWN`, `LEFT`, `RIGHT`); a value is the whole held mask. `Touch(x, y)` and `Touch.up`: the touch point; `Circle(x, y)`: the circle pad.
-- `RunResult`: what one batch did (`frames`, `stopped_by`, `first_frame`, `last_frame`, `frame_total`, `vblanks`, `wall_s` in seconds, `message`, `shots`, `watch`, `audio` and `audio_rate` (section 12b; `audio` is not compared)). New `stopped_by` values may be added; callers must accept unknown ones.
+- `Buttons`: the button bits (libctru names plus `UP`, `DOWN`, `LEFT`, `RIGHT`); a value is the whole held mask. `Touch(x, y)` and `Touch.up`: the touch point; `Circle(x, y)`: the circle pad; `CStick(x, y)`: the C-stick; `MemoryFault`: `addr`, `pc` (approximate), `kind`, `size`, `frame`, `count`.
+- `RunResult`: what one batch did (`frames`, `stopped_by`, `first_frame`, `last_frame`, `frame_total`, `vblanks`, `wall_s` in seconds, `message`, `shots`, `watch`, `fault` (a `MemoryFault` or None), `audio` and `audio_rate` (section 12b; `audio` is not compared)). New `stopped_by` values may be added; callers must accept unknown ones.
 - `Shot`: `frame` (batch frame), `top` and `bottom` (`Path`), `frame_total` (frames since boot).
 - `WatchRow`: one row of a watch list: `frame`, `status`, `data` (one `bytes` per entry), and `u32(entry, word)`.
 - `Memory`: the type of `Emulator.memory`, exported for type hints; users never construct it. `read`, `write`, `u8` to `u64`, `s8` to `s64`, `write_u8` to `write_u64`, `raw_read`, `raw_write`.

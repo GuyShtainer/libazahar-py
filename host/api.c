@@ -71,6 +71,8 @@ static const struct { const char *name; int32_t offset; int32_t size; } field_ro
     { "watch.addr", offsetof(azh_watch, addr), sizeof(((azh_watch *)0)->addr) },
     { "watch.words", offsetof(azh_watch, words), sizeof(((azh_watch *)0)->words) },
     { "watch.__size__", 0, sizeof(azh_watch) },
+    { "batch.exact_inputs", offsetof(azh_batch, exact_inputs), sizeof(((azh_batch *)0)->exact_inputs) },
+    { "batch.stop_on_fault", offsetof(azh_batch, stop_on_fault), sizeof(((azh_batch *)0)->stop_on_fault) },
     { "batch.__size__", 0, sizeof(azh_batch) },
     { "result.frames_run", offsetof(azh_result, frames_run), sizeof(((azh_result *)0)->frames_run) },
     { "result.first_frame", offsetof(azh_result, first_frame), sizeof(((azh_result *)0)->first_frame) },
@@ -82,6 +84,12 @@ static const struct { const char *name; int32_t offset; int32_t size; } field_ro
     { "result.message", offsetof(azh_result, message), sizeof(((azh_result *)0)->message) },
     { "result.watch_rows", offsetof(azh_result, watch_rows), sizeof(((azh_result *)0)->watch_rows) },
     { "result.watch_status", offsetof(azh_result, watch_status), sizeof(((azh_result *)0)->watch_status) },
+    { "result.fault_frame", offsetof(azh_result, fault_frame), sizeof(((azh_result *)0)->fault_frame) },
+    { "result.fault_count", offsetof(azh_result, fault_count), sizeof(((azh_result *)0)->fault_count) },
+    { "result.fault_addr", offsetof(azh_result, fault_addr), sizeof(((azh_result *)0)->fault_addr) },
+    { "result.fault_pc", offsetof(azh_result, fault_pc), sizeof(((azh_result *)0)->fault_pc) },
+    { "result.fault_kind", offsetof(azh_result, fault_kind), sizeof(((azh_result *)0)->fault_kind) },
+    { "result.fault_size", offsetof(azh_result, fault_size), sizeof(((azh_result *)0)->fault_size) },
     { "result.__size__", 0, sizeof(azh_result) },
     { "stats.frames", offsetof(struct azh_stats, frames), sizeof(((struct azh_stats *)0)->frames) },
     { "stats.wall_s", offsetof(struct azh_stats, wall_s), sizeof(((struct azh_stats *)0)->wall_s) },
@@ -175,6 +183,11 @@ static const struct { const char *name; int32_t offset; int32_t size; } field_ro
     { "const.AZH_STOP_GUEST_EXITED", (int32_t)AZH_STOP_GUEST_EXITED, 0 },
     { "const.AZH_STOP_GUEST_ERROR", (int32_t)AZH_STOP_GUEST_ERROR, 0 },
     { "const.AZH_STOP_WALL_LIMIT", (int32_t)AZH_STOP_WALL_LIMIT, 0 },
+    { "const.AZH_STOP_FAULT", (int32_t)AZH_STOP_FAULT, 0 },
+    { "const.AZH_FAULT_LOAD", (int32_t)AZH_FAULT_LOAD, 0 },
+    { "const.AZH_FAULT_STORE", (int32_t)AZH_FAULT_STORE, 0 },
+    { "const.AZH_IN_CSTICK_X", (int32_t)AZH_IN_CSTICK_X, 0 },
+    { "const.AZH_IN_CSTICK_Y", (int32_t)AZH_IN_CSTICK_Y, 0 },
     { "const.AZH_ABI_VERSION", (int32_t)AZH_ABI_VERSION, 0 },
     { "const.AZH_STATE_META_ABI", (int32_t)AZH_STATE_META_ABI, 0 },
     { "const.AZH_THREAD_CURRENT", (int32_t)AZH_THREAD_CURRENT, 0 },
@@ -518,7 +531,10 @@ static int check_batch(const azh_batch *b)
         return AZH_E_ARG;
     }
     rc = check_stop_rules(b);
-    return (rc != AZH_OK) ? rc : azh__watch_check(b);
+    if (rc == AZH_OK) {
+        rc = azh__watch_check(b);
+    }
+    return (rc != AZH_OK) ? rc : azh__core_flags_ok(b);
 }
 
 int azh_run(const int32_t *inputs, int32_t n, const azh_batch *b, azh_result *out)

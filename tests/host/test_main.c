@@ -40,6 +40,7 @@ int main(void)
     test_statemeta();
     test_watch();
     test_profile();
+    test_abi6();
     printf("test-host: %ld checks, %ld failed\n", checks, failed);
     return failed == 0 ? 0 : 1;
 }
