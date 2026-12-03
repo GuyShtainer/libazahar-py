@@ -192,11 +192,11 @@ def test_k_threads_stock_core(host_paths, stock_core, workdir):
 
 
 def test_k_threads_lazpy1_core(host_paths, workdir):
-    """The lazpy.1 core (LAZ_CORE_OLD) still boots under this host; only threads() needs lazpy.2."""
+    """The lazpy.1 core (LAZ_CORE_LAZPY1) still boots under this host; only threads() needs lazpy.2."""
     import os
-    old = os.environ.get("LAZ_CORE_OLD")
+    old = os.environ.get("LAZ_CORE_LAZPY1")
     if not old:
-        pytest.skip("set LAZ_CORE_OLD to a lazpy.1 core")
+        pytest.skip("set LAZ_CORE_LAZPY1 to a lazpy.1 core")
     with dh.boot(host_paths, workdir / "a", core=Path(old)) as emu:
         assert emu.run(30).stopped_by == "frames"
         assert emu.stats().core_version.endswith("-lazpy.1")
@@ -205,12 +205,12 @@ def test_k_threads_lazpy1_core(host_paths, workdir):
 
 
 def test_k_states_both_ways(host_paths, lazpy_core, workdir):
-    """States cross between lazpy.1 (LAZ_CORE_OLD) and lazpy.2 in both directions; the meta says abi=3."""
+    """States cross between lazpy.1 (LAZ_CORE_LAZPY1) and lazpy.2 in both directions; the meta says abi=3."""
     import os
     needs_rev2(lazpy_core)
-    old = os.environ.get("LAZ_CORE_OLD")
+    old = os.environ.get("LAZ_CORE_LAZPY1")
     if not old:
-        pytest.skip("set LAZ_CORE_OLD to a lazpy.1 core")
+        pytest.skip("set LAZ_CORE_LAZPY1 to a lazpy.1 core")
     for name, made_by, loaded_by in (("old-new", Path(old), lazpy_core), ("new-old", lazpy_core, Path(old))):
         state = workdir / name / "st" / "state"
         with dh.boot(host_paths, workdir / name / "a", core=made_by) as emu:

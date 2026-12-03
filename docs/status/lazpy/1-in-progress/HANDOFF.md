@@ -1,17 +1,14 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-03 03:03 (session 3ds-toolkit-a2; night mode since 01:05, Guy: no questions)
+As of: 2026-12-03 03:12 (session 3ds-toolkit-a2; night mode since 01:05, Guy: no questions)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-- laz-904 part B (agent a789e4e692e7e91f8, sonnet, started 02:56): PC G of host9 on the lazpy.3 dev DLL (brief
-  docs/briefs/904b-pc-gate.md). Part A merged 664bc07: Mac G 531 passed, 1 failed (test_state_boot 5.43 s vs 2.5 s at
-  load 45-95); the A/B shows the v1.3.0 core fails alike under load, so the bound stays and 909b reruns it quiet.
 - laz-909 (agent ae6125fc978129d81, opus, started 03:02): as-built review of v1.3.0..125d091, patches first (brief
-  docs/briefs/909-review.md); part B's commits are checked by the main loop after.
+  docs/briefs/909-review.md); after it, the main loop adds the LAZ_CORE_LAZPY1 test fix to its scope.
 - laz-906 (main): fixed by patch 0013 on both PC dev DLLs (0.07 and 0.03 handles per load). Open: 909b's attested
   DLL, the Mac descriptor variant, the strict xfail. Booked 0.53 h, far from the 4 h checkpoint.
 - laz-900 (main): phase 9 runs (plan docs/plans/phase-9.md rev 1). On main: 902, 905, 907, 910, 903, 906's patch,
@@ -19,8 +16,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - laz-845 (main): N6 and N4 on main via rel9; the item closes when the next release's host-bin run passes.
 
 ## Next steps, in order
-1. When 904 part B and the A/B are back: merge host9pc, close 904 (a timing failure from load is rerun quiet,
-   not loosened).
+1. Done 03:12: 904 closed (Mac G and PC G match; LAZ_CORE_LAZPY1 split from LAZ_CORE_OLD on main). 909b carries:
+   the state-boot bound rerun on a quiet Mac, the PC's missing clang pass, test-host 308011 vs 308012.
 2. 909: when the review is back, ip-legal reads the patch headers 0012-0015 (one opus at a time); sonnet fixes; freeze core/; 909b release cores (P1 push of p9 only, after the push check).
 3. Before P1: rewrite commits 6eb43e0 (plan rev 0) and b23ef78 (review) to drop a private project name (local,
    unpushed; origin/main is 7c03fb0), after all lanes are merged; then the push check with the needles on stdin.

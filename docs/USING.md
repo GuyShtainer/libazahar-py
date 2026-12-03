@@ -503,8 +503,8 @@ the case ignored. No match is an `AZH_E_VULKAN` error at boot that names every d
 choice goes to `host.log`, and to stderr when the variable is set or when more than one device exists.
 
 Tests only: `LAZ_REQUIRE_EMULATOR=1` (a missing emulator fails instead of skipping) and `LAZ_STOCK_CORE` (a stock core
-you downloaded; unset, the comparison tests skip), `LAZ_CORE_OLD` (a lazpy.1 core, for the test that it still
-boots). `LAZ_CORE` is the only variable the library reads to find a core.
+you downloaded; unset, the comparison tests skip), `LAZ_CORE_LAZPY1` (a lazpy.1 core, for the test that it still
+boots), `LAZ_CORE_OLD` (a lazpy.2 core, for the tests that the lazpy.3 calls are refused on it). `LAZ_CORE` is the only variable the library reads to find a core.
 
 Build and fetch time (the scripts' header comments are the reference):
 

@@ -4,8 +4,8 @@
 # and pass (skips_check.py checks that itself).
 
 # no lazpy.1 Windows core exists
-test_threads_live.py::test_k_threads_lazpy1_core => ^set LAZ_CORE_OLD to a lazpy.1 core
-test_threads_live.py::test_k_states_both_ways => ^set LAZ_CORE_OLD to a lazpy.1 core
+test_threads_live.py::test_k_threads_lazpy1_core => ^set LAZ_CORE_LAZPY1 to a lazpy.1 core
+test_threads_live.py::test_k_states_both_ways => ^set LAZ_CORE_LAZPY1 to a lazpy.1 core
 
 # a clone fetches the release test app, which ships no ELF for the symbol and .text lookups
 test_threads_live.py::test_k_threads => ^no build/testapp.elf

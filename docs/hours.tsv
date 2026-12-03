@@ -296,3 +296,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-03	laz-906 leak9 part 2 (sonnet; owner named by a CreateSemaphore IAT hook: VMA shared_mutex; patch 0013, 0.07 handles per load)	phase-9	a67bfd3793ff7fdca	sonnet	measure	build	01:57	02:23	0.43	transcript
 2026-12-03	laz-904 host9 part A (sonnet; host ABI 6, Python, docs, live X1/E1/E2/E3 tests; Mac G 531 passed, 1 timing fail under load)	phase-9	a32cab66ced3a229f	sonnet	build	build	02:20	02:53	0.56	transcript
 2026-12-03	laz-908 wincore9 part 2 (sonnet; PC dev DLL on 0000-0015, lazpy.3, leak baseline 0.03 per load)	phase-9	aeca109027c66d3dc	sonnet	build	build	02:19	02:53	0.56	transcript
+2026-12-03	laz-904 host9 part B (sonnet; PC G on the lazpy.3 dev DLL, numbers match the Mac)	phase-9	a789e4e692e7e91f8	sonnet	measure	build	02:54	03:07	0.21	transcript

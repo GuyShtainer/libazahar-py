@@ -137,7 +137,7 @@ def self_test() -> int:
         ("w7: clean with the two files run", "w7", good_w7, 0),
         ("w7: a core skip is refused", "w7", good_w7 + [(py + "test_x", "test_a", "skipped", "needs_core: no core")], 1),
         ("w7: the lazpy.1 skip is allowed", "w7",
-         good_w7 + [(py + "test_threads_live", "test_k_threads_lazpy1_core", "skipped", "set LAZ_CORE_OLD to a lazpy.1 core")], 0),
+         good_w7 + [(py + "test_threads_live", "test_k_threads_lazpy1_core", "skipped", "set LAZ_CORE_LAZPY1 to a lazpy.1 core")], 0),
         ("w7: a parametrized by-design skip", "w7",
          good_w7 + [(py + "test_lazpy_profile", "test_worker_nice_floor[5-10]", "skipped", "no nice values on Windows: x")], 0),
         ("w7: the release fixture skipped", "w7",
