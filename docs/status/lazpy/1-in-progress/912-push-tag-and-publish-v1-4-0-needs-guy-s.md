@@ -16,7 +16,10 @@ Push main, CI green, tag, publish; post-publish checks; STATUS and notes updated
 As phase 8's D5; needs Guy's word first. Plan: `docs/plans/phase-9.md:181`.
 
 ## Evidence
-none yet
+- 2026-12-03 10:06 started on Guy's word (asked "Publish it: tag, push main and the tag, and make the GitHub release?"; answer
+  "Publish now (Recommended)"). Order: restage from this commit, pre-push check in a fresh clone (runs/p9/911/pre2.sh
+  runs/p9/911/pre3), push main, CI green, tag v1.4.0 at this commit, publish the 14 staged files with
+  docs/release-notes/v1.4.0.md.
 
 ## Pointers
 - Plan section: `docs/plans/phase-9.md:181`

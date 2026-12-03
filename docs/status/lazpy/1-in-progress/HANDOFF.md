@@ -7,6 +7,7 @@ This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It h
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
+- laz-912 (main): publishing v1.4.0 on Guy's word (10:06): restage, pre3 check, push main, CI, tag, release.
 - laz-911 (main): staged and audited. Audit (opus) SHIPPABLE; its S1/S2/N1 are fixed (254098b, 188acba, 60943a3, 07f5df9);
   restaged from 07f5df9: runs/release/v1.4.0 (14 files, SHA256SUMS sha256 8f76beac...). Trial pre-push on 188acba
   (runs/p9/911/pre2.sh, needles on stdin): 21 PASS, only the 37 accepted history hits. 3DP's trial job passed (911.6).
@@ -29,7 +30,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 
 ## Waiting on Guy (only what blocks a step above)
 - laz-845's N5 (two never-commit patterns that a project rule keeps out of the repo).
-- 912: tag, push and publish v1.4.0 (the staged and audited candidate; asked 10:04).
 - Pushes: P2 on branch p9 is granted (after the push check); main, tags and publishing need his word. After a red
   CI run he is asked again before the next push (asked 08:4x for the skip fix: "Push main and p9", done).
 - GitHub Support purge of the pre-rewrite commits (audit N2; still fetchable by id): outward-facing, Guy's call.

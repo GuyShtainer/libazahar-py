@@ -23,8 +23,9 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 - in-progress: `docs/status/lazpy/1-in-progress/900-phase-9-plan.md`
 - in-progress: `docs/status/lazpy/1-in-progress/909-merge-the-lanes-review-freeze-the-core-b.md`
 - in-progress: `docs/status/lazpy/1-in-progress/911-stage-release-v1-4-0-up-to-the-audited-c.md`
+- in-progress: `docs/status/lazpy/1-in-progress/912-push-tag-and-publish-v1-4-0-needs-guy-s.md`
 - waiting on Guy: `docs/status/lazpy/3-waiting-on-guy/845-audit-follow-ups.md`
-- files: 1 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 85 in `5-done/`, 1 in `6-parked/`
+- files: 1 in `3-waiting-on-guy/`, 0 in `4-not-started/`, 85 in `5-done/`, 1 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)
