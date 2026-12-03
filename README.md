@@ -7,10 +7,10 @@ Unofficial: not affiliated with or endorsed by the Azahar project. Report libaza
 
 ## Status
 
-v1.3.0, with semantic versioning from 1.0.0 (`docs/USING.md` says what is covered). v1.1.0 added Windows; v1.2.0 added
+v1.4.0 (staged, not yet published; the latest published release is v1.3.0), with semantic versioning from 1.0.0 (`docs/USING.md` says what is covered). v1.1.0 added Windows; v1.2.0 added
 a command line (`python -m libazahar doctor` and `run`), audio capture, image compare with a pass/fail example, and
 errors that name their log; v1.3.0 adds the host prebuilt (no compiler needed), a recipe for running your own app in
-GitHub Actions (`docs/CI.md`) and a gymnasium-style example. It runs 3DS homebrew headless, with inputs, shots, SD files, savestates, many instances at
+GitHub Actions (`docs/CI.md`) and a gymnasium-style example; v1.4.0 adds exact-frame inputs, a guest fault record, a guest-exit watch, an ELF symbol reader, new cores (lazpy.3 on both systems) and host ABI 6 (`docs/USING.md` and `STATUS.md` list them). It runs 3DS homebrew headless, with inputs, shots, SD files, savestates, many instances at
 once and guest memory reads on our core; `STATUS.md` lists each item with the work that proved it. What does not work:
 macOS before 15 and Intel Macs, audio playback (capture works on Windows, not yet tested on macOS: `docs/USING.md` section 12b), anything with a window,
 and anything that is not homebrew.
