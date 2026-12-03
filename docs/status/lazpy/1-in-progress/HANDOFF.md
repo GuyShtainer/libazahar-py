@@ -1,14 +1,15 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-03 03:20 (session 3ds-toolkit-a2; night mode since 01:05, Guy: no questions)
+As of: 2026-12-03 03:10 (session 3ds-toolkit-a2; night mode since 01:05, Guy: no questions)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-- laz-909 (agent ae6125fc978129d81, opus, started 03:02): as-built review of v1.3.0..125d091, patches first (brief
-  docs/briefs/909-review.md); after it, the main loop adds the LAZ_CORE_LAZPY1 test fix to its scope.
+- laz-909 fixes (lane fix9, sonnet, brief docs/briefs/909-fix9.md): the review (docs/reviews/p9-as-built.md, SHIP
+  WITH CHANGES, 0 blockers) S1-S6 and nits; S4's PC half and old states on lazpy.3 run in 909b/911.
+- laz-909 legal (ip-legal, opus): reads the new patch headers 0012-0015 and the 0000 notices.
 - laz-906 (main): fixed by patch 0013 on both PC dev DLLs (0.07 and 0.03 handles per load). Open: 909b's attested
   DLL, the Mac descriptor variant, the strict xfail. Booked 0.53 h, far from the 4 h checkpoint.
 - laz-900 (main): phase 9 runs (plan docs/plans/phase-9.md rev 1). On main: 902, 905, 907, 910, 903, 906's patch,
@@ -16,9 +17,9 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - laz-845 (main): N6 and N4 on main via rel9; the item closes when the next release's host-bin run passes.
 
 ## Next steps, in order
-1. Done 03:12: 904 closed (Mac G and PC G match; LAZ_CORE_LAZPY1 split from LAZ_CORE_OLD on main). 909b carries:
+1. Done 03:09: 904 closed (Mac G and PC G match; LAZ_CORE_LAZPY1 split from LAZ_CORE_OLD on main). 909b carries:
    the state-boot bound rerun on a quiet Mac, the PC's missing clang pass, test-host 308011 vs 308012.
-2. 909: when the review is back, ip-legal reads the patch headers 0012-0015 (one opus at a time); sonnet fixes; freeze core/; 909b release cores (P1 push of p9 only, after the push check).
+2. 909: when fix9 and ip-legal are back: merge fix9; freeze core/; 909b release cores (P1 push of p9 only, after the push check).
 3. Before P1: the push check with the needles on stdin. The history question below decides whether the three local
    commits (6eb43e0, b23ef78, cd16c7c) are rewritten first; no answer by P1: leave history, logged as a NIGHT DECISION.
 4. 910-911 staging v1.4.0 per plan section 6; 912 only on Guy's word.
@@ -27,7 +28,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 
 ## Waiting on Guy (only what blocks a step above)
 - (night) The private project name is already public: pushed commits (from a551d5f on) and origin/main's runners.md
-  heading carry it; main's files are clean since 03:20. Options: leave history as it is (recommended: no force
+  heading carry it; main's files are clean since 03:09. Options: leave history as it is (recommended: no force
   push, Evidence hashes stay valid); rewrite only the three local commits; rewrite all of main (force push).
 - laz-845's N5 (two never-commit patterns that a project rule keeps out of the repo).
 - Pushes: P1 and P2 on branch p9 are granted (expected-green, after the push check); main, tags and publishing need
