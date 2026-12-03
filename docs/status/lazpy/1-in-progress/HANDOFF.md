@@ -9,8 +9,9 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 - laz-911 (main): 911.1 merged 04:14; 911.2's Mac half passed 04:15 (v1.0.0 and new v1.4.0 fixtures load); the quiet state-boot rerun is stopped for the rewrite (load stayed 47 overnight)
   (runs/p9/909b/quiet-stateboot.sh, result in quiet-stateboot.txt).
-- laz-909 core-win64 run 47047057862 on p9 (GitHub Actions, since 08:03); test-windows on p9 and on the moved
-  tags runs too.
+- laz-909 (main): PC G on the attested DLL (core-win64 run 47047057862 green, attestation verified, sha cf1319aa),
+  leak xfail dropped in the tree; runs/p9/909b/pcG/run.sh on the PC since 08:33, result in runs/p9/909b/pcG.out.
+  test-windows on p9 and main red on one skip message only, fixed in 2a45ce2 (unpushed: red-run rule, ask Guy).
 - laz-909 (main): Mac G on the release core done 04:01, 545 passed, 1 failed (state boot, load; A/B alike); the PC
   dev DLL passes fix9's live tests and the old-state fixture (04:09); 909 item Evidence. Next needs P1. The old lazpy.2 dylib is kept at runs/p9/core-lazpy2/.
 - laz-906 (main): fixed by patch 0013 on both PC dev DLLs (0.07 and 0.03 handles per load). Open: 909b's attested
