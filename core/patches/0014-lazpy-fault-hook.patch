@@ -11,7 +11,7 @@
      if (Core::System::GetInstance().IsPoweredOn()) {
          Core::System::GetInstance().Shutdown();
      }
-@@ -979,6 +983,57 @@ extern "C" int lazpy_exact_inputs(int on) {
+@@ -979,6 +983,55 @@ extern "C" int lazpy_exact_inputs(int on) {
      }
  }
  
