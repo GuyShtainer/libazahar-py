@@ -299,3 +299,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-03	laz-904 host9 part B (sonnet; PC G on the lazpy.3 dev DLL, numbers match the Mac)	phase-9	a789e4e692e7e91f8	sonnet	measure	build	02:54	03:07	0.21	transcript
 2026-12-03	laz-909 as-built review (opus; SHIP WITH CHANGES: 0 blockers, 6 should, 12 nits; docs/reviews/p9-as-built.md)	phase-9	ae6125fc978129d81	opus	review	process	03:03	03:10	0.12	transcript
 2026-12-03	laz-909 legal read of patches 0012-0015 (ip-legal opus; clear with one change: credit VMA for the SRW-lock class in 0013)	phase-9	aab6512eb4da08267	opus	consult	process	03:11	03:14	0.05	transcript
+2026-12-03	laz-909 fix9 (sonnet; S1-S6, N1-N12, R1; live digest and state-crossing tests; 449 passed)	phase-9	a1d18bab99e9ac575	sonnet	build	build	03:11	03:30	0.32	transcript
+2026-12-03	laz-900 main: merges host9, wincore9, fix9; A/B of the state-boot timing; 904 close; 909 review and legal dispatch; core freeze	phase-9	main	opus	main	process	02:53	03:33	0.67	transcript

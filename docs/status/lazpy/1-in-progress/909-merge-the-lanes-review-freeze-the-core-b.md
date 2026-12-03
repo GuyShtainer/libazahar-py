@@ -16,7 +16,9 @@ hours: -
 909: the review's findings closed; the freeze commit named. 909b: both G pass with no laz-829 xfail; the attested artifact's exports include every new name. Plan: `docs/plans/phase-9.md:177` (909) and `docs/plans/phase-9.md:178` (909b).
 
 ## Evidence
-- 2026-12-03 lane fix9 (branch fix9, not merged): the as-built review's shoulds and nits fixed (S1-S6, N1-N12, R1). Gate: fast suite 449 passed, 11 skipped; make test-host 308016 checks, 0 failed; docs_check PASS; live files 12 passed. Report: /tmp/libazahar-py-fix9-report.md.
+- 2026-12-03 03:30 lane fix9 (agent a1d18bab99e9ac575, merged afe0801): the as-built review's shoulds and nits fixed (S1-S6, N1-N12, R1). Gate: fast suite 449 passed, 11 skipped; make test-host 308016 checks, 0 failed; docs_check PASS; live files 12 passed. Report: /tmp/libazahar-py-fix9-report.md.
+- 2026-12-03 03:10 As-built review (agent ae6125fc978129d81, opus): SHIP WITH CHANGES, 0 blockers, 6 should, 12 nits; docs/reviews/p9-as-built.md. Legal read (agent aab6512eb4da08267): clear with one change (R1, credit VMA's MIT SRW-lock class in 0013); docs/reviews/p9-legal-patches.md. All fixed in fix9.
+- 2026-12-03 03:33 Merged main afe0801: fast tests "449 passed, 11 skipped, 110 deselected" (after make), release_check self-test 66 of 66, docs_check PASS. core/ FROZEN at afe0801 (sha256 of the 16 patches + PIN + PIN-nokeys, first 16 hex: b708253c98fce145); any later change under core/ rebuilds both release cores and reruns 909b's gates.
 
 ## Pointers
 - Plan section: `docs/plans/phase-9.md:177`
@@ -25,3 +27,11 @@ hours: -
 ## Lessons and notes
 Read this part only when you work on this item.
 - Step name in the plan: merge, review, freeze, release cores (909, 909b).
+
+- Lessons 2026-12-03 (main loop, measured): after merging a lane that adds a layout row, the main checkout's fast
+  test_layout_is_abi_6 fails (164 vs 165) until `make` rebuilds the host library there. Under load 45-95 from other
+  sessions the 2.5 s state-boot bound fails on the v1.3.0 core too (4.5-5.3 s), so it is load, not code. The legal
+  read found 0013's lock class is VMA's own (MIT, AMD): copied code gets its origin credited in the patch header and
+  tools/mknotices.py's SRC_NOTICES. release_check.py:203 needs the release tag to descend from the CI build commit,
+  so a squashed p9 branch would not avoid the history choice. The main tree's old lazpy.2 dylib is kept at
+  runs/p9/core-lazpy2/ before the release build overwrites build-core/ (LAZ_CORE_OLD for refusal tests).
