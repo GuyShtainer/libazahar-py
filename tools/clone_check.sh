@@ -153,14 +153,15 @@ run_step() {
 note() { if [ "$DRY" -eq 1 ]; then echo "note: $*"; else echo "== note: $*" >> "$LOG"; fi; }
 
 # step 4 rule: the suite fails unless it passes. On macOS only a failure of the named time-bound tests (TIMED, a grep
-# pattern; today D'"'"'s state-boot bound) is re-run once, on the failed tests only; any other failure, or a second one,
+# -E pattern; D's state-boot bound and the crash test's 1 s kill-to-raise bound) is re-run once, on the failed
+# tests only; any other failure, or a second one,
 # fails. On Windows there is no re-run: the junit file must describe the run that passed (skips_check reads it).
-TIMED="::test_state_boot"
+TIMED="::test_state_boot|::test_sigsegv_raises_host_crashed_fast"
 LOADSH="$OUT/load.sh"
 export CENV PYTEST OUT TIMED LOADSH WIN
 PYSTEP='eval "$CENV $PYTEST -rfs" > "$OUT/pytest1.log" 2>&1; rc=$?; cat "$OUT/pytest1.log"; [ "$rc" -eq 0 ] && exit 0
 [ "$WIN" -eq 0 ] || { echo "pytest failed (no re-run on Windows)"; exit 1; }
-n=$(grep -c "^FAILED" "$OUT/pytest1.log"); o=$(grep "^FAILED" "$OUT/pytest1.log" | grep -vc "$TIMED")
+n=$(grep -c "^FAILED" "$OUT/pytest1.log"); o=$(grep "^FAILED" "$OUT/pytest1.log" | grep -Evc "$TIMED")
 { [ "$n" -gt 0 ] && [ "$o" -eq 0 ]; } || { echo "failure outside the time-bound tests"; exit 1; }
 echo "time-bound failure; load: $(sh "$LOADSH")"; eval "$CENV $PYTEST --lf" && echo "time-bound rerun passed (load $(sh "$LOADSH"))"'
 

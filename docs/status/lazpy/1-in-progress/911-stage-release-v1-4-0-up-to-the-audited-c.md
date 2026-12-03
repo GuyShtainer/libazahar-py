@@ -28,6 +28,15 @@ Section 6's list in order: version and docs, fixtures on both machines, the cand
   build/testapp-probe.3dsx, 3 (Mac 6) a lazpy.2 old core (LAZ_CORE_OLD); under LAZ_REQUIRE_EMULATOR=1 they fail by
   design. Named deviation: clone_check.sh gains --old-core PATH (LAZ_CORE_OLD in cenv) and --probe-app DIR (copies
   testapp-probe.3dsx and .elf into the clone's build/), like --stock-core and --fixture. Logs runs/p9/911/clone/.
+- 2026-12-03 09:34 911.4 PC PASSED (Windows 10, bundle of 6067c1a, candidate restaged there, SHA256SUMS d268142f...):
+  clone_check rc 0, 559 passed, 14 skipped, skips_check --list w7 0 problems, clone ok 566 s (runs/p9/911/clone/
+  pc-clone5.log). Run 4 (no --stock-core) had 4 stock-core skips the list refuses; the PC's stock core is
+  C:/lazpy/probe/azahar_libretro.dll. mkfixture v1.4.0 in the clone rc 0: win32, core 2126.2-lazpy.3 cf1319aa...,
+  app ba106998..., 600 frames (copy runs/p9/911/fixture-win/v1.4.0).
+- 2026-12-03 09:40 911.4 Mac run 2 (6067c1a, load 53-65, another session's VM at ~280 % CPU): 548 passed, 23 skipped,
+  2 failed, both time bounds: test_state_boot 5.01 s (2.5 s) and test_sigsegv_raises_host_crashed_fast kill-to-raise
+  1.02 s (1.0 s); the old core and probe app options worked (0 errors). clone_check's TIMED now names the crash test
+  too (a -E pattern). A quiet Mac rerun (load under ~10) is still needed.
 
 ## Pointers
 - Plan section: `docs/plans/phase-9.md:180`
