@@ -16,7 +16,7 @@ Section 6's list in order: version and docs, fixtures on both machines, the cand
 `release_check.py --pre-push` PASS (check 13 PASS on the Mac); both fresh-clone runs pass; the audit says shippable. Plan: `docs/plans/phase-9.md:180`.
 
 ## Evidence
-none yet
+- 2026-12-03 04:11 started: 911.1 (version 1.4.0 and the release docs) dispatched in lane rel14docs from ba508be, brief `docs/briefs/911-docs.md`; 911.2's PC half and 911.3 wait for P1.
 
 ## Pointers
 - Plan section: `docs/plans/phase-9.md:180`
