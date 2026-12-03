@@ -42,6 +42,9 @@ HOME_RES = (re.compile(r"/Users/([^/\s'\"`:]+)/"), re.compile(r"/home/([^/\s'\"`
             re.compile(r"[A-Za-z]:[\\/]+Users[\\/]+([^\\/\s'\"`:]+)[\\/]", re.IGNORECASE))
 MAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
 MAC_RE = re.compile(r"\b[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}\b")
+# This tool and its tests hold made-up paths, addresses and the patterns themselves, so the built-in patterns skip
+# their added lines; the private words still apply there.
+SELF_FILES = {"tools/pushcheck.py", "tests/python/test_pushcheck.py"}
 IPV4_RE = re.compile(r"\b(?:192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))"
                      r"\.\d{1,3}\.\d{1,3}\b")
 
@@ -91,8 +94,17 @@ def stop_listed(path: str) -> str | None:
     return None
 
 
-def scan_line(line: str, needles: list[Needle]) -> list[str]:
-    """Return the kinds of finding in one line of text (never the text itself)."""
+def scan_line(line: str, needles: list[Needle], builtin: bool = True) -> list[str]:
+    """Return the kinds of finding in one line of text (never the text itself); ``builtin=False`` checks only the
+    private words."""
+    kinds = [f"private word {n.number}" for n in needles if n.hits(line)]
+    if builtin:
+        kinds.extend(builtin_kinds(line))
+    return sorted(set(kinds))
+
+
+def builtin_kinds(line: str) -> list[str]:
+    """Return the built-in pattern kinds in one line: home paths, emails, MAC-like and private IPv4 addresses."""
     kinds: list[str] = []
     for regex in HOME_RES:
         for match in regex.finditer(line):
@@ -105,8 +117,7 @@ def scan_line(line: str, needles: list[Needle]) -> list[str]:
         kinds.append("MAC-like address")
     if IPV4_RE.search(line):
         kinds.append("private IPv4 address")
-    kinds.extend(f"private word {n.number}" for n in needles if n.hits(line))
-    return sorted(set(kinds))
+    return kinds
 
 
 def commit_findings(repo: Path, sha: str, needles: list[Needle]) -> list[str]:
@@ -132,7 +143,7 @@ def commit_findings(repo: Path, sha: str, needles: list[Needle]) -> list[str]:
             line_no = int(hunk.group(1)) - 1 if hunk else 0
         elif line.startswith("+"):
             line_no += 1
-            for kind in scan_line(line[1:], needles):
+            for kind in scan_line(line[1:], needles, builtin=path not in SELF_FILES):
                 found.append(f"{kind} in {short} {path}:{line_no}")
     return found
 
