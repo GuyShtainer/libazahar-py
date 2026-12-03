@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-03 03:12 (session 3ds-toolkit-a2; night mode since 01:05, Guy: no questions)
+As of: 2026-12-03 03:20 (session 3ds-toolkit-a2; night mode since 01:05, Guy: no questions)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -19,13 +19,16 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 1. Done 03:12: 904 closed (Mac G and PC G match; LAZ_CORE_LAZPY1 split from LAZ_CORE_OLD on main). 909b carries:
    the state-boot bound rerun on a quiet Mac, the PC's missing clang pass, test-host 308011 vs 308012.
 2. 909: when the review is back, ip-legal reads the patch headers 0012-0015 (one opus at a time); sonnet fixes; freeze core/; 909b release cores (P1 push of p9 only, after the push check).
-3. Before P1: rewrite commits 6eb43e0 (plan rev 0) and b23ef78 (review) to drop a private project name (local,
-   unpushed; origin/main is 7c03fb0), after all lanes are merged; then the push check with the needles on stdin.
+3. Before P1: the push check with the needles on stdin. The history question below decides whether the three local
+   commits (6eb43e0, b23ef78, cd16c7c) are rewritten first; no answer by P1: leave history, logged as a NIGHT DECISION.
 4. 910-911 staging v1.4.0 per plan section 6; 912 only on Guy's word.
 5. The PC STAMP full redeploy (deploy_py.py + deploy_win.py) waits for a quiet PC; tell Gen3D and 3DP first.
 6. Morning note for Guy: /tmp/p9-apply.rcXt is a leftover unpack (its removal was blocked); ClearCache can take it.
 
 ## Waiting on Guy (only what blocks a step above)
+- (night) The private project name is already public: pushed commits (from a551d5f on) and origin/main's runners.md
+  heading carry it; main's files are clean since 03:20. Options: leave history as it is (recommended: no force
+  push, Evidence hashes stay valid); rewrite only the three local commits; rewrite all of main (force push).
 - laz-845's N5 (two never-commit patterns that a project rule keeps out of the repo).
 - Pushes: P1 and P2 on branch p9 are granted (expected-green, after the push check); main, tags and publishing need
   his word. After a red CI run he is asked again before the next push.
