@@ -27,6 +27,7 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0009-lazpy-thread-regs.patch` | `lazpy_threads(out, max, count)`: every guest thread's tid, pid, status, core, priority, pc, lr, sp and cpsr (the current thread of a core from the live CPU) |
 | `0010-lazpy-ds-barriers.patch` | Depth and stencil surfaces always carry attachment stages and access in their barriers, and the depth-stencil readback waits for transfer writes (exact stencil readback on MoltenVK) |
 | `0011-lazpy-shader-cache-switch.patch` | The Vulkan shader-cache switch also runs when no cache is selected yet, so a state load (or a boot with the disk shader cache off) of a program with id 0 no longer crashes on its first draw; the driver cache is saved only from a selected cache |
+| `0013-lazpy-vma-srw-lock.patch` | On Windows with libstdc++ the Vulkan memory allocator's read-write locks are SRW locks instead of `std::shared_mutex` (whose winpthreads rwlock keeps two semaphores per renderer, one renderer per state load: the laz-906 leak) |
 
 ## Dropped from the tree
 
