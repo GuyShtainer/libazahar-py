@@ -7,10 +7,9 @@ This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It h
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-- laz-906 leak9 part 2 (agent a67bfd3793ff7fdca, sonnet, box 2.5 h from 01:57): renderer A/B, the PC semaphore
-  stack log on the dev DLL, then patch 0013 (number reserved). Part 1 (5a2d0c1, unmerged): 2.10 handles per load on
-  v1.3.0, all Semaphore. On the PC dev DLL judge Semaphores only (it adds a dev-only Event leak). The 4 h checkpoint
-  for Guy counts 906's booked hours (0.10 so far); at night it goes into Waiting on Guy as a (night) question.
+- laz-906 (main): fixed on the PC dev DLL by patch 0013 (merged 9928b97): the VMA allocator's shared_mutex kept 2
+  winpthreads semaphores per renderer; with 0013, 0.07 handles per load. Open: 909b's attested DLL, the Mac
+  descriptor variant, the strict xfail. Booked 0.53 h, far from the 4 h checkpoint.
 - laz-900 (main): phase 9 runs (plan docs/plans/phase-9.md rev 1). Merged on main at 02:18: design (902), probe
   app (905), extras (907), release tooling (910, with audit-fu's N6+N4), core patches (903: 0012, 0014, 0015,
   lazpy.3). Fast tests on merged main: "416 passed, 11 skipped, 92 deselected"; the 4 items are in 5-done.
@@ -24,7 +23,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 1. Done 02:19: the merge commit, 4 items to 5-done, hours rows (core9 02:00-02:18
    0.31; main 01:53-02:19). Main is merged from extras9, probe9, rel9, core9; delete nothing.
 2. When 908 part 2 and 904 part A are back: dispatch 904 part B (PC G on the new PC dev DLL).
-3. When 906 has its fix: merge leak9 and wincore9, then 909 (opus as-built review of the whole p9 diff, patches
+3. After 904 (both parts) merges: 909 (opus as-built review of the whole p9 diff, patches
    first; finding to give it: a savestate byte flip mid-file loads silently, no checksum, pre-existing; ip-legal
    reads the new patch headers), freeze core/, 909b release cores (P1 push of p9 only, after the push check).
 4. Before P1: rewrite commits 6eb43e0 (plan rev 0) and b23ef78 (review) to drop a private project name (local,

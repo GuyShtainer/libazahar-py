@@ -17,6 +17,16 @@ PC: 60 loads within the 5 % bound on the dev DLL with 0013, XPASS turned pass; M
 
 ## Evidence
 none yet
+- 2026-12-03 02:23 (main): lane leak9 merged (9928b97; d02b47a, with wincore9 merged in as 320eef2). Owner named:
+  the Vulkan Memory Allocator's `VmaRWMutex` (a `std::shared_mutex`); MinGW libstdc++ defaults its destructor, so the
+  winpthreads rwlock built lazily on first `wrlock` is never destroyed: 2 semaphores per renderer, one renderer per
+  load. Stack (IAT hook on CreateSemaphore, 71 identical pairs): pthread_cond_init <- pthread_rwlock_init <-
+  rwlock_static_init <- pthread_rwlock_wrlock <- VmaAllocator_T::AllocateMemoryOfType <- vmaCreateImage <-
+  RendererVulkan / System::Load. Patch 0013 (`_WIN32` + libstdc++ only: `VMA_RW_MUTEX` as an SRW lock). PC dev DLL
+  with 0013, 60 loads: handles 526 -> 530, 0.07 per load, within the 5 % bound (552); Semaphore +4, Event +2 (before:
+  4.07 per load, +124 / +122). All 16 patches 0000-0015 apply at fuzz 0 in order on a fresh unpack (main, 02:23).
+  Software-renderer A/B impossible (host stops: "the core did not ask for a Vulkan render context", host/api.c:378).
+  Open: the attested release DLL in 909b, the Mac descriptor variant, the strict xfail removed on XPASS.
 
 ## Pointers
 - Plan section: `docs/plans/phase-9.md:174`
