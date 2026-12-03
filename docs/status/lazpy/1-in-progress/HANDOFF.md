@@ -7,9 +7,10 @@ This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It h
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-- laz-909 fixes (lane fix9, sonnet, brief docs/briefs/909-fix9.md): the review (docs/reviews/p9-as-built.md, SHIP
-  WITH CHANGES, 0 blockers) S1-S6 and nits; S4's PC half and old states on lazpy.3 run in 909b/911.
-- laz-909 legal (ip-legal, opus): reads the new patch headers 0012-0015 and the 0000 notices.
+- laz-909 fixes (agent a1d18bab99e9ac575, sonnet, started 03:11, lane fix9, brief docs/briefs/909-fix9.md):
+  the review's S1-S6 and nits (docs/reviews/p9-as-built.md, SHIP WITH CHANGES, 0 blockers); S4's PC half in 909b/911.
+- laz-909 legal (agent aab6512eb4da08267, ip-legal opus, started 03:11): reads the new patch headers 0012-0015
+  and the 0000 notices.
 - laz-906 (main): fixed by patch 0013 on both PC dev DLLs (0.07 and 0.03 handles per load). Open: 909b's attested
   DLL, the Mac descriptor variant, the strict xfail. Booked 0.53 h, far from the 4 h checkpoint.
 - laz-900 (main): phase 9 runs (plan docs/plans/phase-9.md rev 1). On main: 902, 905, 907, 910, 903, 906's patch,
