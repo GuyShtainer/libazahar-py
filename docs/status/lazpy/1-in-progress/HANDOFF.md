@@ -14,27 +14,23 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - laz-900 (main): phase 9 runs (plan docs/plans/phase-9.md rev 1). Merged on main at 02:18: design (902), probe
   app (905), extras (907), release tooling (910, with audit-fu's N6+N4), core patches (903: 0012, 0014, 0015,
   lazpy.3). Fast tests on merged main: "416 passed, 11 skipped, 92 deselected"; the 4 items are in 5-done.
-- laz-908 (main): part 1 done (lane wincore9 67df3d1, unmerged; tools/pc/devcore-win64.sh): PC dev DLL
-  D:\lazpy\p9\908\build-dev\azahar_lazpy_dev.dll + core-dev.map, on 0000-0011.
+- laz-908 part 2 (agent aeca109027c66d3dc, sonnet, started 02:20): the PC dev DLL with 0012, 0014, 0015, lazpy.3
+  (part 1: lane wincore9 67df3d1; D:\lazpy\p9\908\build-dev\azahar_lazpy_dev.dll on 0000-0011, kept as -0011).
+- laz-904 host9 part A (agent a32cab66ced3a229f, sonnet, started 02:20): host + Python + live tests, Mac G on the dev
+  core. Part B (PC G) after 908 part 2.
 - laz-845 (main): N6 and N4 now on main via rel9; the item closes when the next release's host-bin run passes.
 
 ## Next steps, in order
 1. Done 02:19: the merge commit, 4 items to 5-done, hours rows (core9 02:00-02:18
    0.31; main 01:53-02:19). Main is merged from extras9, probe9, rel9, core9; delete nothing.
-2. Dispatch 908 part 2 (sonnet): apply 0012, 0014, 0015 + lazpy.3 to the PC dev tree D:\lazpy\p9\908 (incremental,
-   PC lock; leak9 works on its own copy D:\lazpy\p9\906\tree). Gives host9 its PC DLL.
-3. Dispatch 904 host9 (sonnet, worktree from main): ABI 6 host side, exact table flag, CStick, stop_on_fault,
-   RunResult.fault, exit watch row, NeedsLazpyCore, host/pins.h accepting lazpy.3 (core9 needed LAZ_ANY_CORE=1),
-   USING 4/7/10a/12a; fake-worker tests; live tests on the Mac dev core
-   (runs/p9/devcore-mac/build-core/build/bin/Release/azahar_libretro.dylib) with the probe app (runs/p9/905/);
-   Mac G first, PC G after 908 part 2. Plan section 5 row 904 is the gate. Split into two parts if over ~100 calls.
-4. When 906 has its fix: merge leak9 and wincore9, then 909 (opus as-built review of the whole p9 diff, patches
+2. When 908 part 2 and 904 part A are back: dispatch 904 part B (PC G on the new PC dev DLL).
+3. When 906 has its fix: merge leak9 and wincore9, then 909 (opus as-built review of the whole p9 diff, patches
    first; finding to give it: a savestate byte flip mid-file loads silently, no checksum, pre-existing; ip-legal
    reads the new patch headers), freeze core/, 909b release cores (P1 push of p9 only, after the push check).
-5. Before P1: rewrite commits 6eb43e0 (plan rev 0) and b23ef78 (review) to drop a private project name (local,
+4. Before P1: rewrite commits 6eb43e0 (plan rev 0) and b23ef78 (review) to drop a private project name (local,
    unpushed; origin/main is 7c03fb0), after all lanes are merged; then the push check with the needles on stdin.
-6. 910-911 staging v1.4.0 per plan section 6; 912 only on Guy's word.
-7. The PC STAMP full redeploy (deploy_py.py + deploy_win.py) waits for a quiet PC; tell Gen3D and 3DP first.
+5. 910-911 staging v1.4.0 per plan section 6; 912 only on Guy's word.
+6. The PC STAMP full redeploy (deploy_py.py + deploy_win.py) waits for a quiet PC; tell Gen3D and 3DP first.
 
 ## Waiting on Guy (only what blocks a step above)
 - laz-845's N5 (two never-commit patterns that a project rule keeps out of the repo).
