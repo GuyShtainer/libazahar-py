@@ -55,20 +55,20 @@ Evidence, in `docs/status/lazpy/5-done/`, proves it. Nothing is listed as workin
   instead of paths inside the build's own prefix; the same source and patches as v1.1.0's (laz-835)
 - New in 1.4.0 (staged): exact-frame inputs on core lazpy.3: `run(..., exact_inputs=True)` (patch 0012), checked on the
   Mac and on the PC's dev core; the C-stick as `CStick` and `set_input(cstick=...)`; a lazpy.2 or stock core raises
-  `NeedsLazpyCore` (laz-902, laz-903, laz-904)
+  `NeedsLazpyCore` (laz-904)
 - New in 1.4.0 (staged): the guest fault record: `run(..., stop_on_fault=True)` stops on a guest memory fault with
-  `RunResult.fault` (patch 0014, the `pc` approximate), and svc 0x11 returns the processor number (patch 0015) (laz-903, laz-904)
+  `RunResult.fault` (patch 0014, the `pc` approximate), and svc 0x11 returns the processor number (patch 0015) (laz-904)
 - New in 1.4.0 (staged): a watch list is read once more on the frame the guest exits (USING section 12a); `--elf`,
   `--watch` and `--watch-every` on the command line; `libazahar.elf` (ELF32 symbols) and `libazahar.images.stats`; the
-  small probe test app `testapp-probe/` (laz-904, laz-905, laz-907)
+  small probe test app `testapp-probe/` (laz-907)
 - New in 1.4.0 (staged): host ABI 6 (the state meta ABI stays 3, so v1.3.0 states load); guest memory and thread
   calls are as in lazpy.2 (laz-904)
 - New in 1.4.0 (staged): the Windows state-load handle leak is fixed in the core (patch 0013, a `std::shared_mutex`
   replaced by an SRW lock in the Vulkan memory allocator class; credit Advanced Micro Devices, MIT, as in `NOTICES.md`):
-  0.07 handles per load on the PC's dev DLL against 2.10 before. Not yet run on the attested release DLL (laz-906, laz-909)
+  0.07 handles per load on the PC's dev DLL against 2.10 before; not yet run on the attested release DLL (laz-908)
 - New in 1.4.0 (staged): the macOS core is built fresh for the first time since v1.0.0 (version `-lazpy.3`); the release
-  tooling expects both cores new (laz-909, laz-910). Not yet run on the published release: the no-compiler route,
-  `macos-live` with `host: release`, the attested Windows DLL's PC run
+  tooling expects both cores new; not yet run on the published release: the no-compiler route, `macos-live` with
+  `host: release`, the attested Windows DLL's PC run (laz-910)
 - New in 1.3.0: the host, prebuilt: two release zips (macOS arm64, Windows x64) built by `host-bin.yml`, and
   `fetch.sh --host`, which fetches the one for your system against its sha256 pin; no compiler needed (README, "No
   compiler"); run on Windows (a fresh-clone check on the PC) and on macOS (a hosted runner from the published release) (laz-841)
