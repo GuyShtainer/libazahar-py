@@ -17,14 +17,12 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
   DLL, the strict xfail (Mac descriptor variant passed 04:17). Booked 0.53 h, far from the 4 h checkpoint.
 - laz-900 (main): phase 9 runs (plan docs/plans/phase-9.md rev 1). On main: 902-908 done; 909's review (SHIP WITH
   CHANGES) and legal read fixed by fix9 (merged 81854d9); core/ frozen at 81854d9 (909 item Evidence).
-- laz-845 (main): N6 and N4 on main via rel9; the item closes when the next release's host-bin run passes.
 
 ## Next steps, in order
 1. Done 04:09: the PC check. The state-boot test gets one rerun alone when the Mac is quiet (load under ~10).
 2. P1 pushed 08:03 (main, tags v1.1.0-v1.3.0 forced; p9 at 9afcc38; 909 Evidence). Next: when core-win64 run
    47047057862 is green, PC G on its attested DLL with the strict leak xfail removed (test_handles_live.py); S4's PC
-   half (old states on lazpy.3); 911.2's PC half. A red run: ask Guy before any next push. Lane audit-fu (845) sits
-   on the old history: cherry-pick its 2 commits onto the new main before merging.
+   half (old states on lazpy.3); 911.2's PC half. A red run: ask Guy before any next push.
 3. 911 per plan section 6: 911.1 done 04:14; the rest (911.2's PC half on, 911.3-911.8) after P1. 912 only on Guy's word.
 4. The PC STAMP full redeploy (deploy_py.py + deploy_win.py) waits for a quiet PC; tell Gen3D and 3DP first.
 5. Morning note for Guy: /tmp/p9-apply.rcXt is a leftover unpack (its removal was blocked); ClearCache can take it.

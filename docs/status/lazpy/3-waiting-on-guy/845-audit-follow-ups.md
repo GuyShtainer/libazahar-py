@@ -27,10 +27,11 @@ The next release's host-bin run prints the package list into the Windows zip's S
 - 2026-12-03 00:50 (main, same night, from the handoff's list): docs_check's links and numbers checks walk the
   files on disk when the copy has no .git (the PC lane). In a copy with no .git: all checks PASS, and --plant-red
   catches 9 of 9 plants, the same as in the checkout. The disk walk finds the same 495 files as git ls-files.
+- 2026-12-03 08:05 N6 and N4 are on main as 36652ea (the history rewrite carried them; a cherry-pick onto the new main came out empty) and went public with the P1 push; the old lane and branch are removed. Only N5 is left, and it waits for Guy, so the item moves to waiting. N6 and N4 count as proven once the v1.4.0 host-bin run passes (911.3).
 
 ## Pointers
 - Audit: the private v1.3.0 audit report, notes N4 to N6.
-- Lane: `.claude/worktrees/audit-fu` (branch audit-fu, unmerged).
+- Lane: none now (audit-fu removed 2026-12-03; its commit is 36652ea on main).
 
 ## Lessons and notes
 - N5 is left for Guy. It asks for two file patterns in .gitignore and release_check's forbidden list, but a project
