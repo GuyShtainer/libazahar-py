@@ -34,8 +34,16 @@ int azh__mem_code(int core_rc);              /* the core's 0/-1/-2/-3 to 0/AZH_E
 int azh__watch_plan(const azh_watch *w, int32_t n, int32_t frames, int32_t every,
                     uint32_t *row_bytes, uint32_t *total_words, uint32_t *rows_max, char *err, size_t cap);
 
+/* watch.c (ABI 6): the batch's exact_inputs / stop_on_fault flags, and the fault record the run loop keeps.
+ * azh__core_flags_check: 0, AZH_E_ARG (a flag not 0 or 1) or AZH_E_NEEDS_LAZPY_CORE, err set. has_exact and has_fault
+ * say whether the core exports lazpy_exact_inputs and lazpy_fault (core lazpy.3); is_lazpy is 0 for the stock core. */
+int azh__core_flags_check(const azh_batch *b, int is_lazpy, int has_exact, int has_fault, char *err, size_t cap);
+/* one fault accumulator per batch: the first fault's record and frame are kept, the counts add up */
+typedef struct { int64_t frame; int32_t count; uint32_t addr, pc; int32_t kind, size; } azh_fault_acc;
+void azh__fault_add(azh_fault_acc *a, int64_t frame, uint32_t addr, uint32_t pc, uint32_t kind, uint32_t size,
+                    uint32_t count);          /* count 0: nothing happened */
 /* input.c */
-typedef struct { uint32_t buttons; int32_t touch_x, touch_y, touch_down, circle_x, circle_y;
+typedef struct { uint32_t buttons; int32_t touch_x, touch_y, touch_down, circle_x, circle_y, cstick_x, cstick_y;
                  uint16_t retro_mask; int16_t ptr_x, ptr_y; } azh_held;
 int azh__input_validate(const int32_t *rec, int32_t n, int32_t frames, char *err, size_t errcap);
 void azh__held_from_record(azh_held *h, const int32_t rec[AZH_INPUT_INTS]);
@@ -74,9 +82,9 @@ int azh__profile_pair(const char *line, size_t len, char *key, size_t keycap, co
  * 1-based line); or cb's code with err empty and *err_line the line cb refused. */
 int azh__profile_parse(const char *path, int (*cb)(const char *key, const char *value, void *ud), void *ud,
                        int *err_line, char *err, size_t cap);
-/* input.c: one line of an --inputs script, '#' comment already cut. 7 int32 fields separated by spaces, tabs or
+/* input.c: one line of an --inputs script, '#' comment already cut. AZH_SCRIPT_INTS (7) int32 fields separated by spaces, tabs or
  * commas, each decimal (optional '-') or 0x hex; a leading 0 is decimal. Returns the count parsed (0 for a blank
- * line) or -1 for a bad token, a range error or trailing junk. */
+ * line) or -1 for a bad token, a range error or trailing junk. rec[7] and rec[8] (the C-stick) are set to 0. */
 int azh__script_line(const char *line, int32_t rec[AZH_INPUT_INTS]);
 /* rawcopy.c: one screen's rectangle (as azh_crop_rects returns it) from the RGBA readback into the map */
 void azh__raw_copy(const uint8_t *src, int32_t src_stride, int32_t x, int32_t y, int32_t w, int32_t h,

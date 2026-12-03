@@ -57,6 +57,12 @@ static int validate_one(const int32_t *r, int32_t i, int32_t frames, int32_t pre
     if (r[AZH_IN_CIRCLE_Y] < -AZH_CIRCLE_MAX || r[AZH_IN_CIRCLE_Y] > AZH_CIRCLE_MAX) {
         return fail(err, cap, i, "circle_y", "must be -32767..32767");
     }
+    if (r[AZH_IN_CSTICK_X] < -AZH_CIRCLE_MAX || r[AZH_IN_CSTICK_X] > AZH_CIRCLE_MAX) {
+        return fail(err, cap, i, "cstick_x", "must be -32767..32767");
+    }
+    if (r[AZH_IN_CSTICK_Y] < -AZH_CIRCLE_MAX || r[AZH_IN_CSTICK_Y] > AZH_CIRCLE_MAX) {
+        return fail(err, cap, i, "cstick_y", "must be -32767..32767");
+    }
     return AZH_OK;
 }
 
@@ -109,6 +115,8 @@ void azh__held_from_record(azh_held *h, const int32_t rec[AZH_INPUT_INTS])
     h->touch_down = rec[AZH_IN_TOUCH_DOWN];
     h->circle_x = rec[AZH_IN_CIRCLE_X];
     h->circle_y = rec[AZH_IN_CIRCLE_Y];
+    h->cstick_x = rec[AZH_IN_CSTICK_X];
+    h->cstick_y = rec[AZH_IN_CSTICK_Y];
     for (i = 0; i < KEYMAP_N; i++) {
         if ((h->buttons >> keymap[i].bit & 1u) != 0u) {
             h->retro_mask = (uint16_t)(h->retro_mask | (1u << keymap[i].id));
@@ -124,8 +132,14 @@ void azh__held_from_record(azh_held *h, const int32_t rec[AZH_INPUT_INTS])
 
 static int16_t query_analog(const azh_held *h, unsigned index, unsigned id)
 {
+    if (index == 1u) {          /* the right stick is the C-stick (ABI 6); y is negated like the circle pad's */
+        if (id == 0u) {
+            return (int16_t)h->cstick_x;
+        }
+        return (id == 1u) ? (int16_t)(-h->cstick_y) : 0;
+    }
     if (index != 0u) {
-        return 0;               /* the right stick is the C-stick; nothing drives it */
+        return 0;
     }
     if (id == 0u) {
         return (int16_t)h->circle_x;
@@ -246,7 +260,9 @@ int azh__script_line(const char *line, int32_t rec[AZH_INPUT_INTS])
     int k;
 
     assert(line != NULL && rec != NULL);
-    for (k = 0; k < AZH_INPUT_INTS; k++) {
+    rec[AZH_IN_CSTICK_X] = 0;               /* a script has 7 fields; the C-stick is 0 (p9-api C5) */
+    rec[AZH_IN_CSTICK_Y] = 0;
+    for (k = 0; k < AZH_SCRIPT_INTS; k++) {
         while (*p == ' ' || *p == ',' || *p == '\t') {
             p++;
         }

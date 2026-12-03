@@ -442,12 +442,12 @@ static int load_inputs(const char *path, int32_t **recs, int32_t *n)
         if (k == 0) {
             continue;       /* blank or comment */
         }
-        if (k != AZH_INPUT_INTS || *n >= AZH_MAX_INPUTS) {
-            if (k == AZH_INPUT_INTS) {
+        if (k != AZH_SCRIPT_INTS || *n >= AZH_MAX_INPUTS) {
+            if (k == AZH_SCRIPT_INTS) {
                 fprintf(stderr, "UsageError: %s line %ld: more than %d records\n", path, lines + 1, AZH_MAX_INPUTS);
             } else {
                 fprintf(stderr, "UsageError: %s line %ld: want %d integers (decimal or 0x hex)\n", path, lines + 1,
-                        AZH_INPUT_INTS);
+                        AZH_SCRIPT_INTS);
             }
             printed = 1;
             (void)fclose(f);
@@ -562,10 +562,10 @@ static int open_and_configure(const args_t *a)
 
 static const char *stop_name(int32_t reason)
 {
-    static const char *const names[7] = { "frames", "sd_text", "debug_text", "guest_break", "guest_exited",
-                                          "guest_error", "wall_limit" };
+    static const char *const names[8] = { "frames", "sd_text", "debug_text", "guest_break", "guest_exited",
+                                          "guest_error", "wall_limit", "fault" };
 
-    return (reason >= 0 && reason < 7) ? names[reason] : "unknown";
+    return (reason >= 0 && reason < 8) ? names[reason] : "unknown";
 }
 
 /* "last <j>: <last complete line of <sys>/Azahar/sdmc/REL>" */

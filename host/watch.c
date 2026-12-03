@@ -121,3 +121,38 @@ int azh__watch_plan(const azh_watch *w, int32_t n, int32_t frames, int32_t every
     }
     return 0;
 }
+
+int azh__core_flags_check(const azh_batch *b, int is_lazpy, int has_exact, int has_fault, char *err, size_t cap)
+{
+    if ((b->exact_inputs != 0 && b->exact_inputs != 1) || (b->stop_on_fault != 0 && b->stop_on_fault != 1)) {
+        put_err(err, cap, "exact_inputs and stop_on_fault must be 0 or 1");
+        return AZH_E_ARG;
+    }
+    if (b->exact_inputs == 1 && (is_lazpy == 0 || has_exact == 0)) {
+        put_err(err, cap, is_lazpy == 0 ? "exact_inputs needs the libazahar core (this core is stock)" :
+                          "exact_inputs needs our core lazpy.3 or later (this core lacks lazpy_exact_inputs)");
+        return AZH_E_NEEDS_LAZPY_CORE;
+    }
+    if (b->stop_on_fault == 1 && (is_lazpy == 0 || has_fault == 0)) {
+        put_err(err, cap, is_lazpy == 0 ? "stop_on_fault needs the libazahar core (this core is stock)" :
+                          "stop_on_fault needs our core lazpy.3 or later (this core lacks lazpy_fault)");
+        return AZH_E_NEEDS_LAZPY_CORE;
+    }
+    return 0;
+}
+
+void azh__fault_add(azh_fault_acc *a, int64_t frame, uint32_t addr, uint32_t pc, uint32_t kind, uint32_t size,
+                    uint32_t count)
+{
+    if (count == 0u) {
+        return;
+    }
+    if (a->count == 0) {
+        a->frame = frame;
+        a->addr = addr;
+        a->pc = pc;
+        a->kind = (int32_t)kind;
+        a->size = (int32_t)size;
+    }
+    a->count = (count > (uint32_t)INT32_MAX - (uint32_t)a->count) ? INT32_MAX : a->count + (int32_t)count;
+}

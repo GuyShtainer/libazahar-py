@@ -17,12 +17,21 @@
 typedef int (*mem_rd_fn)(uint32_t vaddr, void *buf, uint32_t len);
 typedef int (*mem_wr_fn)(uint32_t vaddr, const void *buf, uint32_t len);
 typedef int (*thr_fn)(azh_thread *out, uint32_t max, uint32_t *count);
+typedef int (*exact_fn)(int on);                /* patch 0012: returns the previous mode, or -1 when refused */
+/* patch 0014's struct lazpy_fault: five u32, 20 bytes */
+typedef struct { uint32_t addr, pc, kind, size, count; } core_fault_rec;
+typedef int (*fault_fn)(int arm, core_fault_rec *out);
+_Static_assert(sizeof(core_fault_rec) == 20, "core_fault must match the core's 20-byte lazpy_fault");
 
 _Static_assert(sizeof(azh_thread) == 40, "azh_thread must match the core's 40-byte lazpy_thread");
 
 static mem_rd_fn core_read;
 static mem_wr_fn core_write;
 static thr_fn core_threads;                     /* NULL on a lazpy.1 core */
+static exact_fn core_exact;                     /* NULL before lazpy.3 */
+static fault_fn core_fault;                     /* NULL before lazpy.3 */
+static azh_fault_acc fl;                        /* the running batch's faults */
+static int fl_on;
 
 /* the watch plan of the running batch */
 static struct {
@@ -37,14 +46,20 @@ int azh__mem_bind(void *core_handle)
     void *rd;
     void *wr;
     void *th;
+    void *ex;
+    void *ft;
 
     assert(core_handle != NULL);
     rd = dlsym(core_handle, "lazpy_read_memory");
     wr = dlsym(core_handle, "lazpy_write_memory");
     th = dlsym(core_handle, "lazpy_threads");
+    ex = dlsym(core_handle, "lazpy_exact_inputs");
+    ft = dlsym(core_handle, "lazpy_fault");
     core_read = NULL;
     core_write = NULL;
     core_threads = NULL;
+    core_exact = NULL;
+    core_fault = NULL;
     if (rd == NULL && wr == NULL) {
         return 0;
     }
@@ -56,7 +71,72 @@ int azh__mem_bind(void *core_handle)
     if (th != NULL) {
         memcpy(&core_threads, &th, sizeof th);
     }
+    if (ex != NULL) {
+        memcpy(&core_exact, &ex, sizeof ex);
+    }
+    if (ft != NULL) {
+        memcpy(&core_fault, &ft, sizeof ft);
+    }
     return 1;
+}
+
+/* ---- ABI 6: exact inputs and the fault record (core lazpy.3) ---- */
+
+int azh__core_flags_ok(const azh_batch *b)
+{
+    char err[200];
+    int rc = azh__core_flags_check(b, azh_g.is_lazpy, core_exact != NULL, core_fault != NULL, err, sizeof err);
+
+    return rc == 0 ? AZH_OK : azh_fail(rc, "azh_run: %s (core: %s %s)", err, azh_g.core_name, azh_g.core_version);
+}
+
+/* batch start: exact mode on and the fault hook armed, as the batch asks; both off again by azh__core_flags_end */
+int azh__core_flags_begin(const azh_batch *b)
+{
+    memset(&fl, 0, sizeof fl);
+    fl_on = 0;
+    if (b->exact_inputs == 1) {
+        if (core_exact(1) < 0) {
+            return azh_fail(AZH_E_ARG, "azh_run: exact_inputs is refused while a movie plays or records");
+        }
+    }
+    if (b->stop_on_fault == 1) {
+        (void)core_fault(1, NULL);              /* arms, and clears a record left from before */
+        fl_on = 1;
+    }
+    return AZH_OK;
+}
+
+/* after one retro_run: 1 when a fault was seen in this frame (and so far in the batch) */
+int azh__fault_poll(void)
+{
+    core_fault_rec f;
+    int n;
+
+    if (fl_on == 0) {
+        return 0;
+    }
+    memset(&f, 0, sizeof f);
+    n = core_fault(1, &f);
+    azh__fault_add(&fl, azh_g.abs_frames, f.addr, f.pc, f.kind, f.size, n > 0 ? (uint32_t)n : 0u);
+    return n > 0 ? 1 : 0;
+}
+
+void azh__core_flags_end(const azh_batch *b, azh_result *out)
+{
+    if (b->exact_inputs == 1 && core_exact != NULL) {
+        (void)core_exact(0);
+    }
+    if (fl_on != 0) {
+        (void)core_fault(0, NULL);
+        out->fault_frame = fl.count > 0 ? fl.frame : 0;
+        out->fault_count = fl.count;
+        out->fault_addr = fl.addr;
+        out->fault_pc = fl.pc;
+        out->fault_kind = fl.kind;
+        out->fault_size = fl.size;
+    }
+    fl_on = 0;
 }
 
 /* the texts of the core's failure codes */

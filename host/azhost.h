@@ -6,7 +6,8 @@
 
 #include <stdint.h>
 
-#define AZH_ABI_VERSION 5                       /* 5: audio capture; 4: azh_threads (core lazpy.2) */
+#define AZH_ABI_VERSION 6                       /* 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
+                                                   4: azh_threads (core lazpy.2) */
 #define AZH_STATE_META_ABI 3                    /* the abi= of a state's meta file: states did not change in 4 or 5 */
 
 enum { AZH_OK = 0, AZH_E_ARG = -1, AZH_E_ORDER = -2 /* call order */, AZH_E_CORE = -3, AZH_E_BOOT = -4,
@@ -21,11 +22,13 @@ enum { AZH_EXIT_OK = 0, AZH_EXIT_USAGE = 2, AZH_EXIT_BOOT = 3, AZH_EXIT_CORE = 4
 enum { AZH_SCREEN_TOP = 1, AZH_SCREEN_BOTTOM = 2, AZH_SCREEN_BOTH = 3 };
 enum { AZH_FMT_PNG = 0, AZH_FMT_RAW = 1 };    /* RAW = RGBA8 into the map's pixel area (factor 1 only) */
 enum { AZH_STOP_FRAMES = 0, AZH_STOP_SD_TEXT = 1, AZH_STOP_DEBUG_TEXT = 2, AZH_STOP_GUEST_BREAK = 3,
-       AZH_STOP_GUEST_EXITED = 4, AZH_STOP_GUEST_ERROR = 5, AZH_STOP_WALL_LIMIT = 6 };
+       AZH_STOP_GUEST_EXITED = 4, AZH_STOP_GUEST_ERROR = 5, AZH_STOP_WALL_LIMIT = 6, AZH_STOP_FAULT = 7 /* ABI 6: stop_on_fault */ };
+enum { AZH_FAULT_LOAD = 1, AZH_FAULT_STORE = 2 };      /* azh_result.fault_kind (the core's lazpy_fault kind) */
 
 #define AZH_MAX_SHOTS 64
 #define AZH_PATH_MAX 1024
-#define AZH_INPUT_INTS 7                       /* one input record = 7 int32 (PLAN 2.3) */
+#define AZH_INPUT_INTS 9                       /* one input record = 9 int32 from ABI 6 (7 before; PLAN 2.3) */
+#define AZH_SCRIPT_INTS 7                      /* an --inputs script line keeps 7 fields; fields 7-8 read as 0 (p9-api C5) */
 #define AZH_IN_FRAME 0                         /* field indices inside one AZH_INPUT_INTS record */
 #define AZH_IN_BUTTONS 1
 #define AZH_IN_TOUCH_X 2
@@ -33,12 +36,14 @@ enum { AZH_STOP_FRAMES = 0, AZH_STOP_SD_TEXT = 1, AZH_STOP_DEBUG_TEXT = 2, AZH_S
 #define AZH_IN_TOUCH_DOWN 4
 #define AZH_IN_CIRCLE_X 5
 #define AZH_IN_CIRCLE_Y 6
+#define AZH_IN_CSTICK_X 7                      /* ABI 6: -32767..32767, right positive */
+#define AZH_IN_CSTICK_Y 8                      /* up positive, as the circle pad */
 #define AZH_MAX_INPUTS 1000000                 /* records per batch */
 #define AZH_BUTTONS_MASK 0x0000CFFFu           /* libctru KEY_* bits the host accepts */
 #define AZH_CIRCLE_MAX 32767
 #define AZH_SD_EVERY_DEFAULT 30
 #define AZH_MSG_MAX 256
-#define AZH_MAX_FIELDS 160
+#define AZH_MAX_FIELDS 192
 #define AZH_MEM_MAX_LEN 0x4000000u             /* the core's cap on one guest read or write (patch 0001) */
 #define AZH_MAX_WATCH 32                       /* watch entries per batch (ABI 3) */
 #define AZH_WATCH_MAX_WORDS 256                /* u32 words per entry */
@@ -67,6 +72,8 @@ typedef struct {
     int32_t n_watch;                       /* ABI 3: watch entries (0: no rows); our core only */
     int32_t watch_every;                   /* one row every this many batch frames (0 means 1) */
     azh_watch watch[AZH_MAX_WATCH];
+    int32_t exact_inputs;                  /* ABI 6: 1: every guest read between VBlank N and N+1 sees record N; core lazpy.3 */
+    int32_t stop_on_fault;                 /* ABI 6: 1: stop at the end of the frame of the first unmapped CPU load/store */
 } azh_batch;
 
 typedef struct { int64_t frames_run, first_frame, last_frame; int32_t stop_reason, shots_done; double wall_s;
@@ -74,6 +81,10 @@ typedef struct { int64_t frames_run, first_frame, last_frame; int32_t stop_reaso
                  char message[AZH_MSG_MAX];        /* the message that caused a guest stop; empty otherwise */
                  int32_t watch_rows;               /* ABI 3: watch rows written in this batch */
                  int32_t watch_status;             /* 0, or the first non-zero row status */
+                 int64_t fault_frame;              /* ABI 6: absolute frame of the first fault; 0 when none */
+                 int32_t fault_count;              /* faults seen in the batch up to the stop (0: none, or stop_on_fault off) */
+                 uint32_t fault_addr, fault_pc;    /* the first fault's address and the JIT block's PC (approximate) */
+                 int32_t fault_kind, fault_size;   /* AZH_FAULT_LOAD or _STORE; width in bytes */
                } azh_result;
 
 /* the function azh_stats and a type azh_stats cannot share one C name, so the struct is "struct azh_stats" (plus the
