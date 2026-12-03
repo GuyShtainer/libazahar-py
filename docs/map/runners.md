@@ -122,5 +122,5 @@ copies, one job of ours at a time. Access, toolchains and the shared runners: th
   devkitARM r67.1 at C:\devkitPro-r67.1, never D:\devkitPro (r68). Then
   `sh <lane>/cenv.sh .venv/Scripts/python.exe -m pytest -q -rs tests/python` with `LAZ_REQUIRE_EMULATOR=1`.
 - Our Windows core: dl/lazpy-core/azahar_lazpy_libretro.dll, from `tools/fetch.sh --lazpy-core`. Its exports:
-  lazpy_libretro, lazpy_movie_play, lazpy_read_memory, lazpy_threads, lazpy_write_memory.
+  lazpy_exact_inputs, lazpy_fault, lazpy_libretro, lazpy_movie_play, lazpy_read_memory, lazpy_threads, lazpy_write_memory.
 - CI: test-windows.yml runs on push. test.yml, macos-live.yml and core-win64.yml run only on manual dispatch.

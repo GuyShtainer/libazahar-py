@@ -7,7 +7,7 @@ into our own `azahar_lazpy_libretro.dylib`.
 ## Pin
 
 `core/PIN` (plain `KEY=value` lines, read with `sed`, never sourced): Azahar tag 2126.2, commit
-`219d743a1e698101fe1ab8bef43e6563126c3c27`, the unified source tarball URL, its size and sha256, and `LAZPY_REV=2`.
+`219d743a1e698101fe1ab8bef43e6563126c3c27`, the unified source tarball URL, its size and sha256, and `LAZPY_REV=3`.
 `core/PIN-nokeys` (the build's default) is the same pin with our stripped source asset as the tarball.
 The tarball is verified (size and sha256) before anything is unpacked; a present file that fails is refused and kept.
 
@@ -20,13 +20,16 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0002-lazpy-options.patch` | seven core options: deterministic async operations, async FS operations, instant debug log, init clock, init time, init ticks type, init ticks override (0 to 4294967295; defaults equal stock) |
 | `0003-lazpy-run-returns-on-error.patch` | `retro_run` returns after a fatal-error message instead of looping |
 | `0004-lazpy-log-filter.patch` | log level Info, with the emulated program's debug output (`Debug_Emulated`) at Debug |
-| `0005-lazpy-version.patch` | library version string gets the suffix `-lazpy.2` (`build-core.sh` checks it equals the pin's `LAZPY_REV`) |
+| `0005-lazpy-version.patch` | library version string gets the suffix `-lazpy.3` (`build-core.sh` checks it equals the pin's `LAZPY_REV`) |
 | `0006-lazpy-movie-play.patch` | `lazpy_movie_play(path)` plays a `.ctm` movie from the next boot |
 | `0007-lazpy-no-default-clcert.patch` | the HTTP service no longer falls back to a built-in ClCertA certificate and key; a missing console file is an error |
 | `0008-lazpy-no-key-loading.patch` | `GetKeysStream()` returns an empty stream: no AES, RSA or ECC keys are ever loaded (Azahar's `sysdata/keys.txt` is never read, and there is no built-in blob). |
 | `0009-lazpy-thread-regs.patch` | `lazpy_threads(out, max, count)`: every guest thread's tid, pid, status, core, priority, pc, lr, sp and cpsr (the current thread of a core from the live CPU) |
 | `0010-lazpy-ds-barriers.patch` | Depth and stencil surfaces always carry attachment stages and access in their barriers, and the depth-stencil readback waits for transfer writes (exact stencil readback on MoltenVK) |
 | `0011-lazpy-shader-cache-switch.patch` | The Vulkan shader-cache switch also runs when no cache is selected yet, so a state load (or a boot with the disk shader cache off) of a program with id 0 no longer crashes on its first draw; the driver cache is saved only from a selected cache |
+| `0012-lazpy-exact-inputs.patch` | `lazpy_exact_inputs(on)`: a VBlank hook (`g_vblank_hook`) latches the host's input and writes one HID and (once the app has initialised it) one IR_RST entry before PDC0, so every guest read in a frame sees that frame's record; refused while a movie plays or records; off = stock |
+| `0014-lazpy-fault-hook.patch` | `lazpy_fault(arm, out)`: the first unmapped CPU load or store (never a code fetch) since the last call, and a count; the access itself behaves as stock |
+| `0015-lazpy-svc-0x11.patch` | svc 0x11 `GetCurrentProcessorNumber` returns the running core's id (0 for the app core) |
 
 ## Dropped from the tree
 
