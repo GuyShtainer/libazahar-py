@@ -99,6 +99,12 @@ LAZ_STOCK_CORE=<Azahar's own core> .venv/bin/python -m pytest -q tests/python   
   `MACLOCK_PLANT_RED=1` must fail).
 - Where Mac runs go: builds and tests in the lane's worktree (link MAIN's `build-core/` dylib in, as above); the dev core
   tree is `runs/p9/devcore-mac` in the main checkout (one owner at a time); records under `runs/p9/<step>/` (ignored).
+- The Mac dev core tree (`runs/p9/devcore-mac`) needs its own copies of `dl/azahar-src/src-nokeys.tar.xz` (`cp -c`),
+  `core/` and `tools/` (build-core.sh runs `tools/untar_checked.py` from LAZ_ROOT; without it the unpack is refused).
+  Build: `LAZ_ROOT=<tree> LAZ_CORE_PIN=<tree>/core/PIN-nokeys LAZ_CORE_PATCHES=<tree>/core/patches LAZ_CORE_LTO=OFF
+  sh <tree>/tools/build-core.sh --build` under the Mac lock: about 27 minutes (2026-12-03); the unstripped dylib is
+  `build-core/build/bin/Release/azahar_libretro.dylib`. Incremental: `cmake --build <tree>/build-core/build --target
+  citra_libretro -j 4`.
 - Pins for the phase: `openssl@3` 3.6.5 is `brew pin`ned until 911.7's last pre-push check (`brew list --pinned`);
   `brew unpin openssl@3` only after it. devkitARM on the Mac is recorded in `runs/p9/901/preflight.txt`; the probe app
   is built on the PC (r67.1), not here.

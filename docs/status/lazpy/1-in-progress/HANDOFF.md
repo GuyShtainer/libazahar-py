@@ -19,8 +19,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - laz-845 (main): N6 and N4 now on main via rel9; the item closes when the next release's host-bin run passes.
 
 ## Next steps, in order
-1. Done 02:2x: the merge commit, 4 items to 5-done, hours rows (core9 02:00-02:18
-   0.31; main 01:53-02:20). Main is merged from extras9, probe9, rel9, core9; delete nothing.
+1. Done 02:19: the merge commit, 4 items to 5-done, hours rows (core9 02:00-02:18
+   0.31; main 01:53-02:19). Main is merged from extras9, probe9, rel9, core9; delete nothing.
 2. Dispatch 908 part 2 (sonnet): apply 0012, 0014, 0015 + lazpy.3 to the PC dev tree D:\lazpy\p9\908 (incremental,
    PC lock; leak9 works on its own copy D:\lazpy\p9\906\tree). Gives host9 its PC DLL.
 3. Dispatch 904 host9 (sonnet, worktree from main): ABI 6 host side, exact table flag, CStick, stop_on_fault,
