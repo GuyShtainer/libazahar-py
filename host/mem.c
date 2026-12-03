@@ -118,8 +118,7 @@ int azh__fault_poll(void)
     }
     memset(&f, 0, sizeof f);
     n = core_fault(1, &f);
-    azh__fault_add(&fl, azh_g.abs_frames, f.addr, f.pc, f.kind, f.size, n > 0 ? (uint32_t)n : 0u);
-    return n > 0 ? 1 : 0;
+    return azh__fault_note(&fl, azh_g.abs_frames, n, f.addr, f.pc, f.kind, f.size);
 }
 
 void azh__core_flags_end(const azh_batch *b, azh_result *out)

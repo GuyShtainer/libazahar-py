@@ -16,7 +16,7 @@ hours: -
 909: the review's findings closed; the freeze commit named. 909b: both G pass with no laz-829 xfail; the attested artifact's exports include every new name. Plan: `docs/plans/phase-9.md:177` (909) and `docs/plans/phase-9.md:178` (909b).
 
 ## Evidence
-none yet
+- 2026-12-03 lane fix9 (branch fix9, not merged): the as-built review's shoulds and nits fixed (S1-S6, N1-N12, R1). Gate: fast suite 449 passed, 11 skipped; make test-host 308016 checks, 0 failed; docs_check PASS; live files 12 passed. Report: /tmp/libazahar-py-fix9-report.md.
 
 ## Pointers
 - Plan section: `docs/plans/phase-9.md:177`

@@ -105,6 +105,7 @@ def test_a_notype_symbol_is_kind_other(tmp_path):
     ({"table_type": 1}, "no symbol table"),
     ({"symtab_offset_delta": 10000}, "truncated at byte"),
     ({"strtab_link": 9}, "does not exist"),
+    ({"strtab_link": 1}, "not a string table"),
     ({"shentsize": 32}, "bad section header size"),
     ({"cut": 40}, "truncated at byte"),
     ({"cut": 200}, "truncated at byte"),
@@ -220,6 +221,28 @@ def test_emulator_explicit_elf_errors_before_anything_is_made(tmp_path):
     with pytest.raises(ArgumentError, match="cannot read"):
         Emulator(app, work, elf=tmp_path / "gone.elf")
     assert not work.exists()
+
+
+BAD_IMPLICIT = [make_elf(GOOD, strtab_link=9), make_elf(GOOD, cut=200), b"not an elf", make_elf(GOOD, strtab_link=1)]
+
+
+@pytest.mark.parametrize("data", BAD_IMPLICIT, ids=["link", "cut", "not-elf", "strtab-type"])
+def test_emulator_implicit_elf_that_does_not_parse_warns_and_goes_empty(tmp_path, data):
+    """S5: an ``.elf`` app whose symbols do not parse still boots (as in v1.3.0): empty table plus a warning."""
+    with pytest.warns(RuntimeWarning, match="the app runs with no symbol names"):
+        emu = make_emu(tmp_path, data)
+    assert dict(emu.symbols) == {}
+
+
+@pytest.mark.parametrize("data", BAD_IMPLICIT, ids=["link", "cut", "not-elf", "strtab-type"])
+def test_emulator_explicit_elf_that_does_not_parse_keeps_raising(tmp_path, data):
+    with pytest.raises(ArgumentError):
+        make_emu(tmp_path, data, elf_arg=True)
+
+
+def test_emulator_implicit_elf_without_a_symbol_table_stays_silent(tmp_path, recwarn):
+    assert dict(make_emu(tmp_path, make_elf(GOOD, table_type=1)).symbols) == {}
+    assert not [w for w in recwarn if issubclass(w.category, RuntimeWarning)]
 
 
 def test_watch_entries_take_names(tmp_path):

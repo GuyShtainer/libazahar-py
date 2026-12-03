@@ -82,3 +82,52 @@ def test_lazpy2_core_refuses_the_new_flags(old_core, host_paths, workdir):
             with pytest.raises(NeedsLazpyCore, match="lazpy.3"):
                 emu.run(5, **flags)
         assert emu.run(5).stopped_by == "frames"
+
+
+def _ring_view(ring) -> tuple:
+    """What the guest read, frame by frame, with the two tick stamps left out of the frame on which the probe calls SVC
+    0x11 (it is the one frame whose length differs by 1000 ticks between lazpy.2 and lazpy.3: patch 0015 implements that
+    call, lazpy.2 does not). Every other frame, every sample and the header are compared whole."""
+    skip = ring.header.svc11_frame
+    return (ring.header, tuple((f.frame, f.flags, f.samples) + (() if f.frame == skip else (f.t_vblank, f.t_end))
+                               for f in ring.frames))
+
+
+def _digest_run(probe_app, core, folder, *, exact: bool):
+    """Boot the probe app on ``core``, run the five per-kind input scripts back to back with ``exact_inputs=exact``, one
+    shot on every frame. Returns (per-frame digest of the two screens, the probe ring after each kind as ``_ring_view``)."""
+    from libazahar import images
+    frames, rings = [], []
+    with pp.boot_probe(probe_app, core, folder) as emu:
+        emu.run(60)
+        for kind in pp.KINDS:
+            make, _extract, reset = pp.KINDS[kind]
+            items = [(1, reset)] + [(f, make(i)) for i, f in enumerate(pp.change_frames())]
+            for start in range(0, pp.BATCH, 64):            # a batch takes at most 64 shot frames; the held state carries over
+                size = min(64, pp.BATCH - start)
+                part = [(f - start, item) for f, item in items if start < f <= start + size]
+                result = emu.run(size, inputs=part, shots=range(1, size + 1), exact_inputs=exact)
+                assert sorted(result.shots) == list(range(1, size + 1)), f"{kind}: a shot is missing"
+                for frame in sorted(result.shots):
+                    shot = result.shots[frame]
+                    frames.append(images.stats(shot.top).digest + images.stats(shot.bottom).digest)
+            rings.append(_ring_view(pp.read_ring(emu)))
+    return frames, rings
+
+
+def test_s1_flag_off_is_bit_exact_with_lazpy2(lazpy3_core, old_core, probe_app, workdir):
+    """S1 (docs/reviews/p9-as-built.md): one input script on the probe app, ``exact_inputs=False`` on the lazpy.3 core and
+    on a lazpy.2 core: every per-frame screen digest, and the probe ring (what the guest read on each frame), are equal.
+    The plant (LAZ_TEST_PLANT_RED=1) turns the flag on for the lazpy.3 run and must fail."""
+    import os
+    plant = os.environ.get("LAZ_TEST_PLANT_RED") == "1"
+    (workdir / "new").mkdir()
+    (workdir / "old").mkdir()
+    new_frames, new_rings = _digest_run(probe_app, lazpy3_core, workdir / "new", exact=plant)
+    old_frames, old_rings = _digest_run(probe_app, old_core, workdir / "old", exact=False)
+    distinct = len(set(new_frames))
+    pp.note(f"s1 frames={len(new_frames)} distinct screen digests={distinct} plant={plant}")
+    assert len(new_frames) == len(old_frames) == len(pp.KINDS) * pp.BATCH
+    first = next((i for i, (a, b) in enumerate(zip(new_frames, old_frames)) if a != b), None)
+    assert first is None, f"screen digests differ first at script frame {first}"
+    assert new_rings == old_rings, "the probe ring (what the guest read per frame) differs between lazpy.3 and lazpy.2"

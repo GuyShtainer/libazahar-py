@@ -143,3 +143,18 @@ def test_the_worker_builds_a_nine_int_record():
 def test_abi_structs_carry_the_new_fields():
     assert _abi.Batch.stop_on_fault.offset == _abi.Batch.exact_inputs.offset + 4
     assert _abi.Result.fault_frame.offset % 8 == 0 and _abi.STOP_NAMES[_abi.AZH_STOP_FAULT] == "fault"
+
+
+def test_fault_kind_unknown_is_not_mislabelled():
+    """N4: kind 1 is a load, 2 a store, any other code is "unknown" (never silently a load)."""
+    import types
+    from libazahar import _abi
+    from libazahar.emulator import Emulator
+
+    def raw(kind):
+        return types.SimpleNamespace(fault_count=1, fault_kind=kind, fault_addr=4, fault_pc=8, fault_size=4,
+                                     fault_frame=3)
+    assert Emulator._fault(raw(_abi.AZH_FAULT_LOAD)).kind == "load"
+    assert Emulator._fault(raw(_abi.AZH_FAULT_STORE)).kind == "store"
+    assert Emulator._fault(raw(0)).kind == "unknown" and Emulator._fault(raw(9)).kind == "unknown"
+    assert Emulator._fault(types.SimpleNamespace(fault_count=0)) is None

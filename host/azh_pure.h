@@ -42,6 +42,9 @@ int azh__core_flags_check(const azh_batch *b, int is_lazpy, int has_exact, int h
 typedef struct { int64_t frame; int32_t count; uint32_t addr, pc; int32_t kind, size; } azh_fault_acc;
 void azh__fault_add(azh_fault_acc *a, int64_t frame, uint32_t addr, uint32_t pc, uint32_t kind, uint32_t size,
                     uint32_t count);          /* count 0: nothing happened */
+/* one frame's poll result (n < 0: the hook reports none): adds it to the accumulator, returns 1 when a fault was seen.
+ * The caller polls after every frame, also one whose run failed, so that frame's fault is not dropped (laz-909 N9). */
+int azh__fault_note(azh_fault_acc *a, int64_t frame, int n, uint32_t addr, uint32_t pc, uint32_t kind, uint32_t size);
 /* input.c */
 typedef struct { uint32_t buttons; int32_t touch_x, touch_y, touch_down, circle_x, circle_y, cstick_x, cstick_y;
                  uint16_t retro_mask; int16_t ptr_x, ptr_y; } azh_held;

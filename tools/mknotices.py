@@ -90,6 +90,7 @@ SRC_NOTICES = [
     (r"bloc97", "bloc97", "MIT", True),
     (r"BreadFish64", "BreadFish64", "MIT", True),
     (r"Pixellizer", "The Pixellizer Group", "MIT", True),
+    (r"Advanced Micro Devices", "Advanced Micro Devices, Inc. (the VMA SRW-lock class in vk_common.cpp, patch 0013)", "MIT", True),
 ]
 # COPYING.NEWLIB of newlib 4.6.0 (sourceware newlib-cygwin.git, tag newlib-4.6.0; equal to devkitPro/newlib at b14e2e7)
 NEWLIB_SHA256 = "f3afe48e4bc6ed8466a42e9dacb6be1d8f9cbf5aac15cb8e474a5ccde8b40ef6"

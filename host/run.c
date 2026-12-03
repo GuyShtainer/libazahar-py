@@ -387,8 +387,8 @@ static int run_frames(batch_t *c)
         c->core_ns += run_ns;
         c->out->frames_run = i;
         c->out->vblanks = azh__vblanks_total() - v0;
+        c->fault_seen = azh__fault_poll();      /* also after a failed frame: its fault record is not dropped */
         if (rc == AZH_OK) {
-            c->fault_seen = azh__fault_poll();
             azh__watch_row(b, i);
         }
         if (rc == AZH_OK && i >= c->lo && i <= c->hi) {
