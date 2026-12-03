@@ -289,3 +289,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-03	laz-902 design lane design9 (opus; 902a public shapes, 902b core design and leak rung 1)	phase-9	ae2acf1066215d996	opus	plan	process	01:32	01:51	0.32	transcript
 2026-12-03	laz-900 main: wave 0 dispatch, Mac dev tree setup, lane closes, the 902a USING check	phase-9	main	opus	main	process	01:28	01:53	0.42	transcript
 2026-12-03	laz-908 wincore9 part 1 (sonnet; native MSYS2 dev DLL on 0000-0011, leak reproduced: Semaphore +124, plus a dev-only Event +122)	phase-9	ac347774808c233d6	sonnet	build	build	01:32	01:55	0.39	transcript
+2026-12-03	laz-910 rel9 (sonnet; new-core release model, audit-fu merged in, self-test 66 of 66, 31 plants RED)	phase-9	aa820629ad3de9f72	sonnet	build	build	01:52	02:02	0.16	transcript
