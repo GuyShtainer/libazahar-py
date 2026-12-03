@@ -23,6 +23,11 @@ Section 6's list in order: version and docs, fixtures on both machines, the cand
 - 2026-12-03 08:50 911.3 part 1: `tools/mkrelease.sh --inherit v1.0.0 --win-artifact runs/p9/909b/attested --out runs/release/v1.4.0` rc 0 in 31 s (runs/p9/911/mkrelease-1.log): 12 assets, both lazpy.3 core zips, SHA256SUMS f45dbc1c... Push check on origin/p9..50047bc (runs/p9/push-3.txt) parts 1, 3, 4, 5 PASS; check 13 2647 blobs 0 hits; part 6 = PC G 08:47 on the same code. P2: p9 f702d3e..50047bc; host-bin.yml run 47053076455 dispatched; test-windows 47053076277 on p9.
 - 2026-12-03 08:58 911.3 part 2: host-bin run 47053076455 green (and test-windows 47053076277 on p9); both host zips attested, SOURCE.md names 50047bc, the Windows one lists 7 MSYS2 packages (845 N6 proven). Restaged with --host-artifact-win/-mac (runs/p9/911/mkrelease-2.log): 14 assets, SHA256SUMS 0927dc71...; only SOURCE.md and the two host zips differ from stage 1. release_check in inherit mode (`--inherit v1.0.0 --gate-f2 runs/p9/909b/attested/gate_f2.txt --skip-pins`, needles on stdin; runs/p9/911/relcheck-4.log): all PASS but 12, after one fix: the v1.4.0 notes had extended a sentence check 16 wants word for word (split in two). Check 12 in a clean bundle clone of main and tags (relcheck-5.log): refs clean; history needles 37 hits, all the Mac user name in old plan docs public since v1.0.0, the same 37 as v1.2.0 and v1.3.0 (830 notes), no new line.
 - 2026-12-03 08:59 pins: tools/fetch.sh's four TBD pins set from the staged SHA256SUMS (both lazpy.3 core zips bcf4c683... / 5c90d56b..., both host zips 7017b941... / c380ff68...); the core zips are byte-identical across restages.
+- 2026-12-03 09:12 911.4 first runs (bundle 56d9147): PC 537 passed, 19 skipped, 17 errors, Mac 28+6 errors and test_state_boot
+  2.88 s / 2.60 s over 2.5 s (load ~40). Every error is a phase-9 prerequisite a release does not ship: 14 need
+  build/testapp-probe.3dsx, 3 (Mac 6) a lazpy.2 old core (LAZ_CORE_OLD); under LAZ_REQUIRE_EMULATOR=1 they fail by
+  design. Named deviation: clone_check.sh gains --old-core PATH (LAZ_CORE_OLD in cenv) and --probe-app DIR (copies
+  testapp-probe.3dsx and .elf into the clone's build/), like --stock-core and --fixture. Logs runs/p9/911/clone/.
 
 ## Pointers
 - Plan section: `docs/plans/phase-9.md:180`
