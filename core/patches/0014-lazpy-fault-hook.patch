@@ -1,14 +1,17 @@
 --- a/src/citra_libretro/citra_libretro.cpp
 +++ b/src/citra_libretro/citra_libretro.cpp
-@@ -106,6 +106,7 @@ void retro_deinit() {
+@@ -106,6 +106,10 @@ void retro_deinit() {
      // libazahar-py: exact inputs never outlive the core.
      LibRetro::SetExactInputs(false);
      VideoCore::g_vblank_hook = nullptr;
++    if (Memory::g_fault_hook != nullptr) {
++        Memory::g_fault_hook(0, 0, 0, 0); // kind 0: clear the fault record (see lazpy_fault_hook)
++    }
 +    Memory::g_fault_hook = nullptr;
      if (Core::System::GetInstance().IsPoweredOn()) {
          Core::System::GetInstance().Shutdown();
      }
-@@ -979,6 +980,48 @@ extern "C" int lazpy_exact_inputs(int on) {
+@@ -979,6 +983,57 @@ extern "C" int lazpy_exact_inputs(int on) {
      }
  }
  
@@ -24,10 +27,17 @@
 +};
 +static_assert(sizeof(lazpy_fault) == 20, "lazpy_fault is 20 bytes");
 +
++// N2: these two statics are plain, not atomic. Only the CPU thread writes them (from the hook, inside a frame) and
++// the host reads and clears them between frames through lazpy_fault, so nothing runs at the same time.
 +static lazpy_fault lazpy_fault_first{};
 +static uint32_t lazpy_fault_count = 0;
 +
 +static void lazpy_fault_hook(u32 addr, u32 pc, int kind, int size) {
++    if (kind == 0) { // retro_deinit: forget a record nobody collected
++        lazpy_fault_first = {};
++        lazpy_fault_count = 0;
++        return;
++    }
 +    if (lazpy_fault_count == 0) {
 +        lazpy_fault_first.addr = addr;
 +        lazpy_fault_first.pc = pc;

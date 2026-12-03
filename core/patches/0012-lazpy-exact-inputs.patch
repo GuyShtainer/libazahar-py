@@ -69,7 +69,7 @@
 +        }
 +        return previous;
 +    } catch (...) {
-+        return -1;
++        return -1; // -1 also covers an exception, not only a refusal: the host words it as a movie refusal
 +    }
 +}
 +

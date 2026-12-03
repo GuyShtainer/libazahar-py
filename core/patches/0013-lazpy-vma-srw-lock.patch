@@ -4,18 +4,19 @@ std::shared_mutex's destructor is defaulted (shared_mutex header, ~__shared_mute
 statically initialised rwlock at its first lock (rwlock_static_init -> pthread_rwlock_init -> pthread_cond_init, two
 CreateSemaphore calls) and only pthread_rwlock_destroy frees them. Each state load builds a new RendererVulkan, so a new
 VmaAllocator, whose dedicated-allocation list locks first in VmaAllocator_T::AllocateMemoryOfType (via vmaCreateImage).
-Evidence: IAT-hooked CreateSemaphore stacks (D:\lazpy\p9\906, record in the report): 71 live pairs created at pthread_cond_init
+Evidence: IAT-hooked CreateSemaphore stacks (item laz-906, record in its report): 71 live pairs created at pthread_cond_init
 <- pthread_rwlock_init <- rwlock_static_init <- rwl_ref <- pthread_rwlock_wrlock <- AllocateMemoryOfType <- AllocateMemory <-
 vmaCreateImage <- RendererVulkan, for 71 renderers (10 warm + 60 loads + the boot); no other creation site survives per load.
 Fix: on _WIN32 + libstdc++, predefine VMA_RW_MUTEX as an SRW-lock class (no kernel object, no destroy). Other platforms
-and libc++ are untouched. Applies on top of 0000-0011.
+and libc++ are untouched. The VmaRWMutex class is VMA's SRW-lock class from vk_mem_alloc.h (Copyright Advanced Micro
+Devices, Inc., MIT, see externals/vma/LICENSE.txt), reformatted; our changes are GPLv2 or later. Applies on top of 0000-0011.
 --- a/src/video_core/renderer_vulkan/vk_common.cpp
 +++ b/src/video_core/renderer_vulkan/vk_common.cpp
-@@ -1,9 +1,56 @@
+@@ -1,9 +1,58 @@
  // Copyright 2023 Citra Emulator Project
  // Licensed under GPLv2 or any later version
  // Refer to the license.txt file included.
-+// Modified by libazahar-py, 2026: on MinGW with libstdc++ the allocator's read-write locks are SRW locks, not std::shared_mutex (see below). Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: on MinGW with libstdc++ the allocator's read-write locks are SRW locks, not std::shared_mutex (see below). The VmaRWMutex class below is VMA's SRW-lock class from vk_mem_alloc.h (Copyright Advanced Micro Devices, Inc., MIT, see externals/vma/LICENSE.txt), reformatted; our changes are GPLv2 or later, as this file.
  
  #include "video_core/renderer_vulkan/vk_common.h"
  
@@ -24,6 +25,8 @@ and libc++ are untouched. Applies on top of 0000-0011.
 +// condition variables and their Windows semaphores at the first lock, and nothing frees them
 +// without pthread_rwlock_destroy, so every VmaAllocator (one per renderer, so one per state
 +// load) leaked two semaphores. An SRW lock owns no kernel object and needs no destroy.
++// The class below is VMA's own SRW-lock class from vk_mem_alloc.h (Copyright Advanced Micro Devices, Inc., MIT, see
++// externals/vma/LICENSE.txt), reformatted; our changes are GPLv2 or later.
 +#if defined(_WIN32) && defined(__GLIBCXX__)
 +#ifndef WIN32_LEAN_AND_MEAN
 +#define WIN32_LEAN_AND_MEAN
