@@ -84,10 +84,18 @@ def test_lazpy2_core_refuses_the_new_flags(old_core, host_paths, workdir):
         assert emu.run(5).stopped_by == "frames"
 
 
+def _ring_view(ring) -> tuple:
+    """What the guest read, frame by frame, with the two tick stamps left out of the frame on which the probe calls SVC
+    0x11 (it is the one frame whose length differs by 1000 ticks between lazpy.2 and lazpy.3: patch 0015 implements that
+    call, lazpy.2 does not). Every other frame, every sample and the header are compared whole."""
+    skip = ring.header.svc11_frame
+    return (ring.header, tuple((f.frame, f.flags, f.samples) + (() if f.frame == skip else (f.t_vblank, f.t_end))
+                               for f in ring.frames))
+
+
 def _digest_run(probe_app, core, folder, *, exact: bool):
     """Boot the probe app on ``core``, run the five per-kind input scripts back to back with ``exact_inputs=exact``, one
-    shot on every frame. Returns (per-frame digest of the two screens, one digest of the probe ring after each kind)."""
-    import hashlib
+    shot on every frame. Returns (per-frame digest of the two screens, the probe ring after each kind as ``_ring_view``)."""
     from libazahar import images
     frames, rings = [], []
     with pp.boot_probe(probe_app, core, folder) as emu:
@@ -95,12 +103,15 @@ def _digest_run(probe_app, core, folder, *, exact: bool):
         for kind in pp.KINDS:
             make, _extract, reset = pp.KINDS[kind]
             items = [(1, reset)] + [(f, make(i)) for i, f in enumerate(pp.change_frames())]
-            result = emu.run(pp.BATCH, inputs=items, shots=range(1, pp.BATCH + 1), exact_inputs=exact)
-            assert sorted(result.shots) == list(range(1, pp.BATCH + 1)), f"{kind}: a shot is missing"
-            for frame in sorted(result.shots):
-                shot = result.shots[frame]
-                frames.append(images.stats(shot.top).digest + images.stats(shot.bottom).digest)
-            rings.append(hashlib.sha256(emu.memory.read("g_probe_ring", pp.RING_BYTES)).hexdigest())
+            for start in range(0, pp.BATCH, 64):            # a batch takes at most 64 shot frames; the held state carries over
+                size = min(64, pp.BATCH - start)
+                part = [(f - start, item) for f, item in items if start < f <= start + size]
+                result = emu.run(size, inputs=part, shots=range(1, size + 1), exact_inputs=exact)
+                assert sorted(result.shots) == list(range(1, size + 1)), f"{kind}: a shot is missing"
+                for frame in sorted(result.shots):
+                    shot = result.shots[frame]
+                    frames.append(images.stats(shot.top).digest + images.stats(shot.bottom).digest)
+            rings.append(_ring_view(pp.read_ring(emu)))
     return frames, rings
 
 
