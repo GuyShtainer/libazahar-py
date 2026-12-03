@@ -91,6 +91,10 @@ def main(argv: Optional[list] = None) -> int:
     ap.add_argument("--warm", type=int, default=10)
     ap.add_argument("--option", action="append", default=[], metavar="KEY=VALUE", help="a core option override (repeatable)")
     args = ap.parse_args(argv)
+    bad_option = [o for o in args.option if "=" not in o]
+    if bad_option:
+        print(f"leak_baseline: --option needs KEY=VALUE, got {bad_option[0]!r}", file=sys.stderr)
+        return 2
     if args.loads < 1 or args.warm < 0 or not args.core.is_file() or not args.app.is_file():
         print("leak_baseline: bad argument (--loads >= 1, --warm >= 0, --core and --app must be files)", file=sys.stderr)
         return 2

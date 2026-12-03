@@ -550,7 +550,8 @@ class Emulator:
         """The batch's first fault, or None."""
         if raw.fault_count <= 0:
             return None
-        kind = "store" if raw.fault_kind == _abi.AZH_FAULT_STORE else "load"
+        kinds = {_abi.AZH_FAULT_LOAD: "load", _abi.AZH_FAULT_STORE: "store"}
+        kind = kinds.get(raw.fault_kind, "unknown")        # a kind this package does not know is said so, not mislabelled
         return MemoryFault(addr=raw.fault_addr, pc=raw.fault_pc, kind=kind, size=raw.fault_size,
                            frame=raw.fault_frame, count=raw.fault_count)
 

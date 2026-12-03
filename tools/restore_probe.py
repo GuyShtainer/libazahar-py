@@ -4,7 +4,7 @@
 
 One emulator boots the app and saves a state; then each round starts ``--copies`` emulators at once from it (``state=``),
 runs ``--frames`` frames and closes. A copy that dies prints ``CRASH`` with the exit code and the last log lines. Keep
-``--copies`` at 2 or below on the shared PC. Exit code 0 when every copy survived, 1 when one crashed, 2 on a bad argument.
+``--copies`` at 2 or below on the shared PC. Exit code 0 when every copy survived, 1 when one crashed (or the one that makes the state failed), 2 on a bad argument.
 """
 from __future__ import annotations
 
@@ -50,9 +50,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     os.environ.setdefault("LAZ_MAX_INSTANCES", str(args.copies))
     args.workdir.mkdir(parents=True, exist_ok=True)
     state = args.workdir / "probe.state"
-    with Emulator(args.app, args.workdir / "maker") as emu:
-        emu.run(60)
-        emu.save_state(state)
+    try:
+        with Emulator(args.app, args.workdir / "maker") as emu:
+            emu.run(60)
+            emu.save_state(state)
+    except LibAzaharError as exc:
+        print(f"restore_probe: the emulator that makes the state failed: {type(exc).__name__}: {str(exc)[:600]}",
+              file=sys.stderr)
+        return 1
     print(f"core={args.core} copies={args.copies} frames={args.frames} state={state.stat().st_size} bytes")
     bad = 0
     for rnd in range(1, args.rounds + 1):

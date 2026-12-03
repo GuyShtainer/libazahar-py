@@ -206,7 +206,7 @@ on the offsets of the ZL/ZR path (section 4), or on the exact frame with `exact_
 
 Fault stop: `run(..., stop_on_fault=True)` stops the batch on the first CPU load or store (a data access) of the guest that
 touches an unmapped address. `result.fault` is then a `MemoryFault(addr, pc, kind, size, frame, count)`: `kind` is
-`"load"` or `"store"` as the host reports it, `count` the faults seen that batch (the first is kept). The `pc` is
+`"load"` or `"store"` as the host reports it (`"unknown"` for a kind code a later core adds), `count` the faults seen that batch (the first is kept). The `pc` is
 approximate: it is the PC of the JIT block that faulted, not of the exact instruction. Without the flag, or when no
 fault happens, `result.fault` is `None`. What is counted: the guest's CPU loads and stores, and single-word pointer
 accesses that the kernel or an SVC makes for the guest, at an unmapped address. What is not: HLE block copies (the
