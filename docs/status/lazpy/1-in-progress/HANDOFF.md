@@ -1,13 +1,13 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-03 07:12 (session 3ds-toolkit-a2; night mode since 01:05, Guy: no questions)
+As of: 2026-12-03 07:58 (session 3ds-toolkit-a2; night mode since 01:05, Guy: no questions)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-- laz-911 (main): 911.1 merged 04:14; 911.2's Mac half passed 04:15 (v1.0.0 and new v1.4.0 fixtures load); a waiter (restarted 07:12, load stayed 47 overnight) reruns the state-boot test alone once the Mac's load is under 10
+- laz-911 (main): 911.1 merged 04:14; 911.2's Mac half passed 04:15 (v1.0.0 and new v1.4.0 fixtures load); the quiet state-boot rerun is stopped for the rewrite (load stayed 47 overnight)
   (runs/p9/909b/quiet-stateboot.sh, result in quiet-stateboot.txt).
 - laz-909 (main): Mac G on the release core done 04:01, 545 passed, 1 failed (state boot, load; A/B alike); the PC
   dev DLL passes fix9's live tests and the old-state fixture (04:09); 909 item Evidence. Next needs P1. The old lazpy.2 dylib is kept at runs/p9/core-lazpy2/.
@@ -19,7 +19,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 
 ## Next steps, in order
 1. Done 04:09: the PC check. The state-boot test gets one rerun alone when the Mac is quiet (load under ~10).
-2. P1 waits for Guy's history answer below. Option 1 is ready: `runs/p9/p1-rewrite.sh WORDS OUT` (WORDS: a
+2. Guy 07:58: rewrite all of main, force-push main and tags v1.1.0-v1.3.0 (909 Evidence); running now. Option 1 is ready: `runs/p9/p1-rewrite.sh WORDS OUT` (WORDS: a
    replace-text file outside the repo, the word to "other"; dry run PASS, apply steps in its header); push check
    parts 2 and 6 passed on 7e140ba (909 Evidence), rerun on the pushed commit. After it: the push check (runners.md), `git push origin p9`, one core-win64.yml release dispatch; then PC G on the
    attested DLL with the strict leak xfail removed; S4's PC half (old states on lazpy.3).
@@ -28,10 +28,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 5. Morning note for Guy: /tmp/p9-apply.rcXt is a leftover unpack (its removal was blocked); ClearCache can take it.
 
 ## Waiting on Guy (only what blocks a step above)
-- (night) P1 is blocked on this: the private project name is in 4 local commits (6eb43e0, b23ef78, cd16c7c, 91b1357's brief; all
-  removed) and already in pushed history (from a551d5f on) and origin/main's runners.md heading; main's files are
-  clean since 03:09. Options: rewrite the commits from 6eb43e0 on, locally (recommended: no force push; Evidence
-  hashes after it need a map); rewrite all of main (force push, cleans the public history); push as is.
 - laz-845's N5 (two never-commit patterns that a project rule keeps out of the repo).
 - Pushes: P1 and P2 on branch p9 are granted (expected-green, after the push check); main, tags and publishing need
   his word. After a red CI run he is asked again before the next push.
