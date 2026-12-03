@@ -1,13 +1,13 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-03 04:24 (session 3ds-toolkit-a2; night mode since 01:05, Guy: no questions)
+As of: 2026-12-03 07:12 (session 3ds-toolkit-a2; night mode since 01:05, Guy: no questions)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-- laz-911 (main): 911.1 merged 04:14; 911.2's Mac half passed 04:15 (v1.0.0 and new v1.4.0 fixtures load); a waiter reruns the state-boot test alone once the Mac's load is under 10
+- laz-911 (main): 911.1 merged 04:14; 911.2's Mac half passed 04:15 (v1.0.0 and new v1.4.0 fixtures load); a waiter (restarted 07:12, load stayed 47 overnight) reruns the state-boot test alone once the Mac's load is under 10
   (runs/p9/909b/quiet-stateboot.sh, result in quiet-stateboot.txt).
 - laz-909 (main): Mac G on the release core done 04:01, 545 passed, 1 failed (state boot, load; A/B alike); the PC
   dev DLL passes fix9's live tests and the old-state fixture (04:09); 909 item Evidence. Next needs P1. The old lazpy.2 dylib is kept at runs/p9/core-lazpy2/.
