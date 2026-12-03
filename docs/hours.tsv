@@ -298,3 +298,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-03	laz-908 wincore9 part 2 (sonnet; PC dev DLL on 0000-0015, lazpy.3, leak baseline 0.03 per load)	phase-9	aeca109027c66d3dc	sonnet	build	build	02:19	02:53	0.56	transcript
 2026-12-03	laz-904 host9 part B (sonnet; PC G on the lazpy.3 dev DLL, numbers match the Mac)	phase-9	a789e4e692e7e91f8	sonnet	measure	build	02:54	03:07	0.21	transcript
 2026-12-03	laz-909 as-built review (opus; SHIP WITH CHANGES: 0 blockers, 6 should, 12 nits; docs/reviews/p9-as-built.md)	phase-9	ae6125fc978129d81	opus	review	process	03:03	03:10	0.12	transcript
+2026-12-03	laz-909 legal read of patches 0012-0015 (ip-legal opus; clear with one change: credit VMA for the SRW-lock class in 0013)	phase-9	aab6512eb4da08267	opus	consult	process	03:11	03:14	0.05	transcript
