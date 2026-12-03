@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-03 09:46 (session 3ds-toolkit-a2; Guy is back, night mode off)
+As of: 2026-12-03 09:48 (session 3ds-toolkit-a2; Guy is back, night mode off)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,9 +10,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - laz-911 (abdb1ec22c9104dd1): 911.7 release-legal-audit (opus) on candidate 19bae47, staged copy runs/p9/911/staged-audit
   (SHA256SUMS d1fc1e53...), brief runs/p9/911/audit-brief-v1.4.0.md; report runs/reviews/release-legal-audit-v1.4.0.md.
 - laz-911 (main): done 911.4 PC (559 passed, Windows v1.4.0 fixture in runs/p9/911/fixture-win), 911.5 (21 PASS, only the
-  37 accepted history hits); 911.6 on Guy's yes: build opt-in PC deploy folders (toolkit deploy_win.py DRY=1,
-  deploy_py.py DRY=1 from the PC clone D:/lazpy/p9/clone911/out/repo + attested DLL), then message Gen3D and 3DP for one
-  job each with LAZPY_DEPLOY. Left: the Mac clone rerun (runs/p9/911/clone/mac.sh) when the Mac load is under ~10
+  37 accepted history hits); 911.6: 3DP asked (09:48) for one job on opt-in folders deploy-py-0bc0268abc /
+  deploy-win-7e660cc307 (Gen3D when a session runs). Left: the Mac clone rerun (runs/p9/911/clone/mac.sh) when the Mac load is under ~10
   (run 2 failed only two time bounds at load 53-65); after the audit: fixes, restage,
   compare sums, last pre-push (relcheck-7 recipe: runs/p9/911/pre), stop and report (911.8).
 - laz-909 (main): 909b nearly done. PC G on the attested DLL passed 08:47 (561 passed, no leak xfail; 909 Evidence);

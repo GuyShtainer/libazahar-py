@@ -46,6 +46,11 @@ Section 6's list in order: version and docs, fixtures on both machines, the cand
 - 2026-12-03 09:46 911.6 started on Guy's word ("Yes, message them (Recommended)", asked whether to message Gen3D and 3DP
   directly for one normal job each on the candidate). Toolkit deploy_win.py gains DRY=1 (build and verify a
   deploy-win folder; no runner upload, no STAMP write) for the candidate's opt-in folder.
+- 2026-12-03 09:48 911.6 opt-in PC folders built (toolkit 269c407 deploy_win DRY=1, 2d1476c deploy_py INPUTS=): C:\lazpy\
+  deploy-win-7e660cc307 (attested DLL cf1319aa... + host-bin zip's azhost.exe/libazhost.dll) and deploy-py-0bc0268abc
+  (PC clone 6067c1a, core from that folder, inputs = the attested build.inputs; lazfp Mac = PC 504f8ab23118); STAMP and
+  runner untouched. A first try with the live STAMP's core inputs gave a different fp (folder removed). 3DP asked for one
+  job (LAZPY_DEPLOY / job.json deploy); no Gen3D session is running (3DP passes it on if one appears).
 
 ## Pointers
 - Plan section: `docs/plans/phase-9.md:180`
