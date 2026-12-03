@@ -91,7 +91,7 @@ def test_a_slot_with_the_wrong_frame_number_is_refused():
 
 def test_built_app_names_the_fault_function():
     if not PROBE_ELF.is_file():
-        pytest.skip(f"needs {PROBE_ELF}: run make testapp-probe")
+        pytest.skip(f"needs_core: no {PROBE_ELF.name} (run make testapp-probe; needs devkitARM)")
     data = PROBE_ELF.read_bytes()
     assert b"probe_fault_here" in data and b"g_probe_ring" in data
     assert PROBE.is_file()
