@@ -17,7 +17,10 @@ test_audio_live.py::test_no_component_file_gives_silence => ^needs .*testapp-ton
 
 # a clone check does not build the probe app (make testapp-probe needs devkitARM) and no release ships it; it was built
 # once on the PC with r67.1 (item 905, lane probe9, evidence runs/p9/905/build.txt, git-ignored)
-test_probe_ring.py::test_built_app_names_the_fault_function => ^needs .*testapp-probe\.elf: run make testapp-probe
+test_probe_ring.py::test_built_app_names_the_fault_function => ^needs_core: no testapp-probe\.elf \(run make testapp-probe
+
+# a clone check has no devkitARM, so no arm-none-eabi-nm to compare the ELF reader with (it ran in Mac G, item 909)
+test_elf.py::test_stats_of_a_real_arm_elf_match_nm => ^needs_core: no build/probe\.elf or build/testapp\.elf, or no arm-none-eabi-nm
 
 # by design on Windows (the twin test runs in its place)
 test_slots.py::test_s5_load_warning => ^no load average on Windows

@@ -1,37 +1,33 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-03 08:03 (session 3ds-toolkit-a2; night mode since 01:05, Guy: no questions)
+As of: 2026-12-03 08:48 (session 3ds-toolkit-a2; Guy is back, night mode off)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-- laz-911 (main): 911.1 merged 04:14; 911.2's Mac half passed 04:15 (v1.0.0 and new v1.4.0 fixtures load); the quiet state-boot rerun is stopped for the rewrite (load stayed 47 overnight)
-  (runs/p9/909b/quiet-stateboot.sh, result in quiet-stateboot.txt).
-- laz-909 (main): PC G on the attested DLL (core-win64 run 47047057862 green, attestation verified, sha cf1319aa),
-  leak xfail dropped in the tree; runs/p9/909b/pcG/run.sh on the PC since 08:33, result in runs/p9/909b/pcG.out.
-  test-windows on p9 and main red on one skip message only, fixed in 2a45ce2 (unpushed: red-run rule, ask Guy).
-- laz-909 (main): Mac G on the release core done 04:01, 545 passed, 1 failed (state boot, load; A/B alike); the PC
-  dev DLL passes fix9's live tests and the old-state fixture (04:09); 909 item Evidence. Next needs P1. The old lazpy.2 dylib is kept at runs/p9/core-lazpy2/.
-- laz-906 (main): fixed by patch 0013 on both PC dev DLLs (0.07 and 0.03 handles per load). Open: 909b's attested
-  DLL, the strict xfail (Mac descriptor variant passed 04:17). Booked 0.53 h, far from the 4 h checkpoint.
-- laz-900 (main): phase 9 runs (plan docs/plans/phase-9.md rev 1). On main: 902-908 done; 909's review (SHIP WITH
-  CHANGES) and legal read fixed by fix9 (merged 81854d9); core/ frozen at 81854d9 (909 item Evidence).
+- laz-911 (main): 911.1 merged 04:14; 911.2 done on both machines (Mac 04:15, PC in PC G 08:47). Next: 911.3.
+- laz-909 (main): 909b nearly done. PC G on the attested DLL passed 08:47 (561 passed, no leak xfail; 909 Evidence);
+  Mac G 04:01 545 passed, 1 failed (state boot 4.9 s vs 2.5 s under load 58; A/B alike). Left: one quiet rerun of
+  test_state_boot alone (runs/p9/909b/ab-stateboot.sh pattern) when the Mac load is under ~10; then 909 to done.
+- laz-900 (main): phase 9 runs (plan docs/plans/phase-9.md rev 1). 902-908 and 906 done; core/ frozen at 81854d9.
+  main = p9 = f702d3e on GitHub (history rewritten 08:03, Guy's word; tests green on both).
 
 ## Next steps, in order
-1. Done 04:09: the PC check. The state-boot test gets one rerun alone when the Mac is quiet (load under ~10).
-2. P1 pushed 08:03 (main, tags v1.1.0-v1.3.0 forced; p9 at 9afcc38; 909 Evidence). Next: when core-win64 run
-   47047057862 is green, PC G on its attested DLL with the strict leak xfail removed (test_handles_live.py); S4's PC
-   half (old states on lazpy.3); 911.2's PC half. A red run: ask Guy before any next push.
-3. 911 per plan section 6: 911.1 done 04:14; the rest (911.2's PC half on, 911.3-911.8) after P1. 912 only on Guy's word.
-4. The PC STAMP full redeploy (deploy_py.py + deploy_win.py) waits for a quiet PC; tell Gen3D and 3DP first.
-5. Morning note for Guy: /tmp/p9-apply.rcXt is a leftover unpack (its removal was blocked); ClearCache can take it.
+1. 911.3: the candidate with `tools/mkrelease.sh v1.4.0` (Mac core build-core/, sha a9eed52e...; Windows core from
+   core-win64 run 47047057862, sha cf1319aa..., kept in runs/p9/909b/attested/), the push check, P2 on p9, one
+   host-bin.yml dispatch. Then 911.4-911.8 per plan section 6 (fresh-clone runs on both machines, --pre-push,
+   Gen3D and 3DP runs through Guy, release-legal-audit), stop and report. 912 only on Guy's word.
+2. The quiet state-boot rerun (step above). The old lazpy.2 dylib stays at runs/p9/core-lazpy2/.
+3. The PC STAMP full redeploy (deploy_py.py + deploy_win.py) waits for a quiet PC; tell Gen3D and 3DP first.
+4. /tmp/p9-apply.rcXt is a leftover unpack (its removal was blocked); ClearCache can take it.
+5. Old clones: 3DP and 3DS-MCP were told of the rewrite 08:2x (3DP passes it to Gen3D).
 
 ## Waiting on Guy (only what blocks a step above)
 - laz-845's N5 (two never-commit patterns that a project rule keeps out of the repo).
-- Pushes: P1 and P2 on branch p9 are granted (expected-green, after the push check); main, tags and publishing need
-  his word. After a red CI run he is asked again before the next push.
+- Pushes: P2 on branch p9 is granted (after the push check); main, tags and publishing need his word. After a red
+  CI run he is asked again before the next push (asked 08:4x for the skip fix: "Push main and p9", done).
 - actionlint on the PC: the classifier denied the install earlier (diffutils got installed by 908a's pacman run).
 The full list is generated into `docs/status/README.md`.
 
