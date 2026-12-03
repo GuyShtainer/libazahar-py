@@ -30,7 +30,7 @@ Setup: `git worktree add -b rel14docs .claude/worktrees/rel14docs main`.
    phase-9 name is "coming" or name ABI 5; CI.md and `examples/ci/macos.yml:27` stay at v1.3.0 until publish (add
    nothing that points at an unpublished tag) — report them as 912 follow-ups instead.
 4. Nothing private: no local paths, machine names, project names other than this repo's, game names, dumps or
-   firmware. `git grep -n -i -e other -e onedrive -e '/Users/'` on your diff must be empty.
+   firmware. `git grep -n -i -e onedrive -e '/Users/'` on your diff must be empty (the main loop also checks its private word list).
 5. **Gate**, once: `python3 -I tools/docs_check.py`, `nice -n 10 python3 -m pytest -q -m "not slow" tests/python`
    (no emulator; under nice one profile test skips by design), `python3 -I tools/release_check.py --self-test`.
    Full output to `runs/p9/911/docs-*.log`; read only on failure.

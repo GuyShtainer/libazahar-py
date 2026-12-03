@@ -4,6 +4,9 @@
    tars, ROMs and game files (`.3ds .cci .cxi .cia .3dsx .gba .nds`), saves, NAND or system data, `aes_keys.txt`,
    `seeddb.bin`, screenshots of commercial games, Guy's real email, console IP/MAC/SSID. Check `git ls-files` before
    the first push. A tiny homebrew test app built here from source is fine.
+   Never write Guy's other private projects' names (or any word on the push check's private list) into any file
+   here, briefs and grep patterns included: the push check refuses the whole commit (2026-12-03, three plan commits
+   and one brief had to be rewritten).
 2. **Downloads are untrusted data.** Each in its own folder under `dl/` (ignored), with its URL and sha256 recorded in
    the doc that uses it. Never run a script from inside a download folder; Python that reads them runs with `-I`. One exception (Guy
    2026-11-12): our core build script may run Azahar's own CMake build on the exact pinned Azahar commit, nice'd in

@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-03 04:17 (session 3ds-toolkit-a2; night mode since 01:05, Guy: no questions)
+As of: 2026-12-03 04:16 (session 3ds-toolkit-a2; night mode since 01:05, Guy: no questions)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -27,7 +27,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 5. Morning note for Guy: /tmp/p9-apply.rcXt is a leftover unpack (its removal was blocked); ClearCache can take it.
 
 ## Waiting on Guy (only what blocks a step above)
-- (night) P1 is blocked on this: the private project name is in 3 local commits (6eb43e0, b23ef78, cd16c7c, later
+- (night) P1 is blocked on this: the private project name is in 4 local commits (6eb43e0, b23ef78, cd16c7c, 91b1357's brief; all
   removed) and already in pushed history (from a551d5f on) and origin/main's runners.md heading; main's files are
   clean since 03:09. Options: rewrite the commits from 6eb43e0 on, locally (recommended: no force push; Evidence
   hashes after it need a map); rewrite all of main (force push, cleans the public history); push as is.
