@@ -7,8 +7,8 @@ This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It h
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-- laz-911 (main): 911.3: candidate staged in runs/release/v1.4.0 (cores only); P2 pushed (p9 50047bc); host-bin.yml
-  run 47053076455 on GitHub since 08:50; then mkrelease again with --host-artifact-win/-mac, 911.4 fresh clones.
+- laz-911 (main): 911.3 done (candidate with both host zips in runs/release/v1.4.0, SHA256SUMS 0927dc71; release
+  checks green but the known 37 history hits; 911 Evidence). Next: 911.4 fresh-clone runs on both machines.
 - laz-909 (main): 909b nearly done. PC G on the attested DLL passed 08:47 (561 passed, no leak xfail; 909 Evidence);
   Mac G 04:01 545 passed, 1 failed (state boot 4.9 s vs 2.5 s under load 58; A/B alike). Left: one quiet rerun of
   test_state_boot alone (runs/p9/909b/ab-stateboot.sh pattern) when the Mac load is under ~10; then 909 to done.
@@ -16,9 +16,9 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
   main = p9 = f702d3e on GitHub (history rewritten 08:03, Guy's word; tests green on both).
 
 ## Next steps, in order
-1. 911.3: the candidate with `tools/mkrelease.sh v1.4.0` (Mac core build-core/, sha a9eed52e...; Windows core from
-   core-win64 run 47047057862, sha cf1319aa..., kept in runs/p9/909b/attested/), the push check, P2 on p9, one
-   host-bin.yml dispatch. Then 911.4-911.8 per plan section 6 (fresh-clone runs on both machines, --pre-push,
+1. 911.4: `tools/clone_check.sh` from a local bundle on the Mac and the PC (full suite, emulator required, --list w7;
+   runners.md). Restage after every commit (build-files embeds HEAD). Windows core: runs/p9/909b/attested/; host
+   zips: runs/p9/911/host/. Then 911.5-911.8 per plan section 6 (fresh-clone runs on both machines, --pre-push,
    Gen3D and 3DP runs through Guy, release-legal-audit), stop and report. 912 only on Guy's word.
 2. The quiet state-boot rerun (step above). The old lazpy.2 dylib stays at runs/p9/core-lazpy2/.
 3. The PC STAMP full redeploy (deploy_py.py + deploy_win.py) waits for a quiet PC; tell Gen3D and 3DP first.
