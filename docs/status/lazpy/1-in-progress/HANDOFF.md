@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-03 04:21 (session 3ds-toolkit-a2; night mode since 01:05, Guy: no questions)
+As of: 2026-12-03 04:24 (session 3ds-toolkit-a2; night mode since 01:05, Guy: no questions)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -20,7 +20,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Next steps, in order
 1. Done 04:09: the PC check. The state-boot test gets one rerun alone when the Mac is quiet (load under ~10).
 2. P1 waits for Guy's history answer below. Option 1 is ready: `runs/p9/p1-rewrite.sh WORDS OUT` (WORDS: a
-   replace-text file outside the repo, the word to "other"; dry run PASS, apply steps in its header). After it: the push check (runners.md), `git push origin p9`, one core-win64.yml release dispatch; then PC G on the
+   replace-text file outside the repo, the word to "other"; dry run PASS, apply steps in its header); push check
+   parts 2 and 6 passed on 7e140ba (909 Evidence), rerun on the pushed commit. After it: the push check (runners.md), `git push origin p9`, one core-win64.yml release dispatch; then PC G on the
    attested DLL with the strict leak xfail removed; S4's PC half (old states on lazpy.3).
 3. 911 per plan section 6: 911.1 done 04:14; the rest (911.2's PC half on, 911.3-911.8) after P1. 912 only on Guy's word.
 4. The PC STAMP full redeploy (deploy_py.py + deploy_win.py) waits for a quiet PC; tell Gen3D and 3DP first.
