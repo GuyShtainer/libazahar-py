@@ -64,16 +64,16 @@ if [ -n "${LAZ_RELEASE_BASE_PREV:-}" ]; then REL_BASE_PREV=$LAZ_RELEASE_BASE_PRE
 elif [ -z "${LAZ_RELEASE_BASE:-}" ]; then REL_BASE_PREV="https://github.com/GuyShtainer/libazahar-py/releases/download/$REL_TAG_PREV"
 else REL_BASE_PREV=""; fi
 LAZPY_CORE_ZIP=azahar_lazpy_libretro-2126.2-lazpy.3-macos-arm64.zip
-LAZPY_CORE_SHA=TBD-lazpy3-mac-zip-sha256-set-at-911
+LAZPY_CORE_SHA=bcf4c683b098354d52a3ad0d67929e6df50bcdd5b8325f724af5a9e811de1426
 # the test app is v1.0.0's, byte for byte (inherited by v1.4.0)
 TESTAPP_SHA=ba10699831f2a1c88b56de119bd2f8caab465e051eb350954b7be1cd7b027ccd
 # the Windows core zip (in the release only; no fallback). Pins that start with TBD are placeholders: the flag dies on them,
 # and release_check refuses them (check 11) until 911 sets the real sha256.
 LAZPY_CORE_ZIP_WIN=azahar_lazpy_libretro-2126.2-lazpy.3-windows-x64.zip
-LAZPY_CORE_SHA_WIN=TBD-lazpy3-win-zip-sha256-set-at-911
+LAZPY_CORE_SHA_WIN=5c90d56bc33a07f9de4572c14b5831e075ddaef9fc26321995e5b9a5ea248996
 # the prebuilt host zips (filled at release time; TBD makes --host die). No fallback: each release carries its own.
-LAZPY_HOST_SHA_WIN=TBD-v1.4.0-host-win-sha256-set-at-911
-LAZPY_HOST_SHA_MAC=TBD-v1.4.0-host-mac-sha256-set-at-911
+LAZPY_HOST_SHA_WIN=c380ff6837a8cedb492cacec81e3b1b25d7ccedf99648bbfb875b98d13f5975b
+LAZPY_HOST_SHA_MAC=7017b941af846dfe15b7e5b8dfb5979408e9fd3caf30186b39cd84f50523ecd1
 # ------------------------------------------------------------------------------------------------------------------
 
 FORCE=0; DO_MVK=0; DO_HEADERS=0; DO_CORE=0; DO_APP=0; DO_HOST=0
