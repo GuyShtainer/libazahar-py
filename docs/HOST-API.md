@@ -3,7 +3,7 @@
 For C users, and for anyone reading the Python layer's worker. The Python layer (`python/libazahar/`) calls this
 library through `ctypes`; `docs/USING.md` is the guide to the Python side. The promise: the host and the Python layer
 are one unit and ship together, so the layout and the Python-to-host calls are checked at load time and may change in a
-1.x release (each change bumps `AZH_ABI_VERSION`, now 5); the C promise is at source level: the names, argument orders
+1.x release (each change bumps `AZH_ABI_VERSION`, now 6); the C promise is at source level: the names, argument orders
 and meanings of the `azh_*` functions and `AZH_*` constants in `host/azhost.h` do not change in 1.x, and struct
 layouts may grow.
 
@@ -15,7 +15,7 @@ pass to `azh_open`), MoltenVK, and the headers `tools/fetch.sh` puts in `vendor/
 
 ## The ABI version and the layout
 
-`AZH_ABI_VERSION` is 5 (`host/azhost.h` line 9). `azh_abi_layout()` fills an `azh_layout` with the size of every
+`AZH_ABI_VERSION` is 6 (`host/azhost.h` line 9). `azh_abi_layout()` fills an `azh_layout` with the size of every
 struct, the map's size and offsets, and one `fields[]` row (name, offset, size) per struct member. A caller checks
 these against its own view at load time, as `python/libazahar/_abi.py` does, and refuses a host whose layout differs.
 `build/azhost layout` prints the same rows (the full output is at the end of this page).
@@ -104,15 +104,25 @@ batch. A summary line per batch looks like `frames= wall= fps= shots= stop= firs
 msg=` (see `docs/USING.md` section 3); `msg=` is always last, so new keys go before it.
 The default core of `azhost` is the one `LAZ_CORE` names, else the path in section 15 of `docs/USING.md`.
 
+## ABI 6: exact inputs, fault stop
+
+`azh_batch.exact_inputs` (0 or 1) makes the core write each pad entry just before the VBlank it is named for, so a
+change lands on the frame the design predicts, not a frame or two later. `azh_batch.stop_on_fault` (0 or 1) arms the
+core's CPU load and store fault hook; the first fault ends the batch with `stop=fault` and fills `azh_result.fault_*`
+(`fault_frame`, `fault_count`, `fault_addr`, `fault_pc`, `fault_kind` 1 load or 2 store, `fault_size`). The `pc` is
+approximate: it is the PC of the JIT block that faulted. Both flags need a lazpy.3 core (exports `lazpy_exact_inputs`
+and `lazpy_fault`); on another core the batch is refused with `AZH_E_NEEDS_LAZPY_CORE`. An input record is 9 int32
+fields: frame, buttons, touch x, y, down, circle x, y, C-stick x, y.
+
 ## `azhost layout`
 
-Taken 2026-11-19 from a build of ABI 5 (the struct rows are those of ABI 4; ABI 5 adds calls only). Each row is `name offset size`.
+Taken 2026-12-03 from a build of ABI 6 (ABI 6 adds `batch.exact_inputs`, `batch.stop_on_fault`, the six `result.fault_*` rows, the stop reason `AZH_STOP_FAULT` and a 9-int input record with the C-stick in fields 7 and 8; the script reader of `azhost` still reads 7 fields). Each row is `name offset size`.
 
 <details>
-<summary>The full output of <code>build/azhost layout</code> (152 lines)</summary>
+<summary>The full output of <code>build/azhost layout</code> (165 lines)</summary>
 
 ```
-abi=5
+abi=6
 shot.frame 0 4
 shot.screens 4 4
 shot.format 8 4
@@ -133,7 +143,9 @@ batch.watch 3356 256
 watch.addr 0 4
 watch.words 4 4
 watch.__size__ 0 8
-batch.__size__ 0 3612
+batch.exact_inputs 3612 4
+batch.stop_on_fault 3616 4
+batch.__size__ 0 3620
 result.frames_run 0 8
 result.first_frame 8 8
 result.last_frame 16 8
@@ -144,7 +156,13 @@ result.vblanks 40 8
 result.message 48 256
 result.watch_rows 304 4
 result.watch_status 308 4
-result.__size__ 0 312
+result.fault_frame 312 8
+result.fault_count 320 4
+result.fault_addr 324 4
+result.fault_pc 328 4
+result.fault_kind 332 4
+result.fault_size 336 4
+result.__size__ 0 344
 stats.frames 0 8
 stats.wall_s 8 8
 stats.user_s 16 8
@@ -178,8 +196,8 @@ layout.off_stop 36 4
 layout.off_msg 40 4
 layout.off_px_frame 44 4
 layout.n_fields 48 4
-layout.fields 52 6400
-layout.__size__ 0 6452
+layout.fields 52 7680
+layout.__size__ 0 7732
 map.magic 0 8
 map.version 8 4
 map.header_size 12 4
@@ -237,12 +255,17 @@ const.AZH_STOP_GUEST_BREAK 3 0
 const.AZH_STOP_GUEST_EXITED 4 0
 const.AZH_STOP_GUEST_ERROR 5 0
 const.AZH_STOP_WALL_LIMIT 6 0
-const.AZH_ABI_VERSION 5 0
+const.AZH_STOP_FAULT 7 0
+const.AZH_FAULT_LOAD 1 0
+const.AZH_FAULT_STORE 2 0
+const.AZH_IN_CSTICK_X 7 0
+const.AZH_IN_CSTICK_Y 8 0
+const.AZH_ABI_VERSION 6 0
 const.AZH_STATE_META_ABI 3 0
 const.AZH_THREAD_CURRENT 1 0
 const.AZH_MAX_SHOTS 64 0
 const.AZH_PATH_MAX 1024 0
-const.AZH_INPUT_INTS 7 0
+const.AZH_INPUT_INTS 9 0
 const.AZH_IN_FRAME 0 0
 const.AZH_IN_BUTTONS 1 0
 const.AZH_IN_TOUCH_X 2 0
@@ -255,7 +278,7 @@ const.AZH_BUTTONS_MASK 53247 0
 const.AZH_CIRCLE_MAX 32767 0
 const.AZH_SD_EVERY_DEFAULT 30 0
 const.AZH_MSG_MAX 256 0
-const.AZH_MAX_FIELDS 160 0
+const.AZH_MAX_FIELDS 192 0
 const.AZH_MEM_MAX_LEN 67108864 0
 const.AZH_MAX_WATCH 32 0
 const.AZH_WATCH_MAX_WORDS 256 0
