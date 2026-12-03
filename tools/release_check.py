@@ -7,11 +7,13 @@ Usage: python3 -I tools/release_check.py runs/release/<tag> (for example runs/re
        $LAZ_WIN_PY -I tools/release_check.py <dir> --inherit v1.0.0 --gate-f2 FILE [--inherit-sums FILE]
            [--no-runtime-source] [--skip-pins] [--pre-push] [--plant-red] [--fetch F] [--repo DIR]
 
---inherit v1.0.0 checks a v1.1.0 release staged by `mkrelease.sh --inherit` (the PC, the Windows Python, MSYS2): the
-macOS side is the v1.0.0 bytes, checked against the pinned digest of v1.0.0's SHA256SUMS (downloaded from the v1.0.0
-page, or --inherit-sums FILE; either way it must match the pin); the Windows zip is checked from --gate-f2 (the CI
-artifact's gate_f2.txt: shared contract 1) instead of the live tree. --plant-red exits 0 when every plant failed on
-its own reason, 2 when one did not.
+--inherit v1.0.0 checks a release staged by `mkrelease.sh --inherit` (v1.4.0 and later): both cores, both notices, the
+build tarball and SOURCE.md are this release's; the source, OpenSSL and system-archive tarballs and testapp.3dsx are
+v1.0.0's bytes, checked against the pinned digest of v1.0.0's SHA256SUMS (downloaded from the v1.0.0 page, or
+--inherit-sums FILE; either way it must match the pin), and neither core may be v1.0.0's. The Windows zip is checked from
+--gate-f2 (the CI artifact's gate_f2.txt: shared contract 1). The macOS checks (keyblob, exports, linkage, notices,
+OpenSSL keg) run on the Mac, where build-core/ holds the core; without it each is a SKIP (a FAIL under --pre-push).
+--plant-red exits 0 when every plant failed on its own reason, 2 when one did not.
 
 python3 -I tools/release_check.py --self-test checks check 13 with the reading copy absent (SKIP, PEND under --pre-push),
 and the "1c host zips" row on staged stand-ins (including a throwaway git repo for the commit rule).
@@ -66,7 +68,10 @@ FORBIDDEN_DIRS = ("dl", "vendor", "runs", "sdmc", "nand", "sysdata")
 KEY_WORDS = ("keys.txt", "aes_keys", "seeddb", "boot9", "title.keys")
 LONG_HEX_RUN = re.compile(r"(0x[0-9a-fA-F]{1,2}[\s,]+){7}0x[0-9a-fA-F]{1,2}")
 ZIP_NAMES = ["COPYING-azahar.txt", "LICENSE", "NOTICES.md", "SOURCE.md", "azahar_lazpy_libretro.dylib", "build.inputs"]
-EXPORT_EXTRA = {"_lazpy_read_memory", "_lazpy_write_memory", "_lazpy_movie_play", "_lazpy_threads"}
+# the six lazpy_ exports of lazpy.3 (docs/research/p9-design.md item 1): 0006, 0009, 0012 (exact inputs), 0014 (fault)
+EXPORT_EXTRA = {"_lazpy_read_memory", "_lazpy_write_memory", "_lazpy_movie_play", "_lazpy_threads", "_lazpy_exact_inputs",
+                "_lazpy_fault"}
+RELEASE_REV = "3"  # the lazpy revision of the cores a v1.4.0 release carries (core/PIN LAZPY_REV, the zip names, fetch.sh)
 OSSL_EXPECTED = ("/opt/homebrew/etc/openssl@3", "/opt/homebrew/Cellar/openssl@3/")
 # devkitPro's newlib is built on its maintainer's machine; its assert strings (dtoa.c, mprec.c) carry that build
 # path into every devkitARM program, the test app included. A third-party toolchain path, not ours: a NOTE, not a FAIL.
@@ -77,7 +82,7 @@ class AssetError(Exception):
     """An asset the checks need is missing, or more than one file matches it."""
 
 
-# the build-files asset's tag per platform: "*" until main() knows the release tag (and, with --inherit, v1.0.0's)
+# the build-files asset's tag per platform: "*" until main() knows the release tag (the same for both since v1.4.0)
 BUILD_TAG = {"mac": "*", "win": "*"}
 
 
@@ -295,6 +300,16 @@ def exports_findings(nm_text: str) -> Items:
     if names - retro != EXPORT_EXTRA:
         out.append(("FAIL", f"other exports are {sorted(names - retro)}"))
     return out
+
+
+def win_def_count_findings(script_text: str) -> Items:
+    """tools/build-core-win64.sh counts the lazpy_ lines of the Windows .def; the count must be the number of lazpy_ exports."""
+    found = re.search(r'lazpy_ build-core/libretro\.win\.def\)" -eq (\d+) \]', script_text)
+    if found is None:
+        return [("FAIL", "tools/build-core-win64.sh has no lazpy_ export count for libretro.win.def")]
+    if int(found.group(1)) != len(EXPORT_EXTRA):
+        return [("FAIL", f"tools/build-core-win64.sh counts {found.group(1)} lazpy_ exports, the release has {len(EXPORT_EXTRA)}")]
+    return []
 
 
 def version_findings(strings_text: str) -> Items:
@@ -879,7 +894,7 @@ V1_0_0_SHA256SUMS = "288c2a257948498bb5c0f4e56a582ee311fd6654aa523b51fc85876e5ce
 INHERIT_BASE = "https://github.com/GuyShtainer/libazahar-py/releases/download/{tag}"
 ZIP_NAMES_WIN = ["COPYING-azahar.txt", "LICENSE", "NOTICES.md", "SOURCE.md", "azahar_lazpy_libretro.dll", "build.inputs"]
 RT_ASSET = "mingw-w64-runtime-source.tar"
-BUILD_FILES_REQUIRED = {"core", "tools/build-core-win64.sh", "tools/toolchain-win64.cmake", "tools/untar_checked.py",
+BUILD_FILES_REQUIRED = {"core", "tools/build-core.sh", "tools/build-core-win64.sh", "tools/toolchain-win64.cmake", "tools/untar_checked.py",
                         ".github/workflows/core-win64.yml", "tools/build-files.txt"}
 GATE_F2_LINES = [r"gate_f2 1 target=win64", r"head=[0-9a-f]{40}", r"image=ubuntu:26\.04@sha256:[0-9a-f]{64}",
                  r"core=azahar_lazpy_libretro\.dll", r"core_sha256=[0-9a-f]{64}", r"PASS droplist cmake",
@@ -902,15 +917,21 @@ WIN_NOTICE_FETCH_RE = re.compile(r"fetch\.sh[^\n]{0,80}Vulkan|Vulkan[^\n]{0,80}f
 
 
 def inherited_names(pin: dict[str, str]) -> list[str]:
-    """The seven assets re-uploaded byte for byte from v1.0.0."""
-    return [f"azahar_lazpy_libretro-{pin['AZAHAR_TAG']}-lazpy.{pin['LAZPY_REV']}-macos-arm64.zip", "NOTICES.md",
-            f"azahar-unified-source-{pin['AZAHAR_TAG']}-lazpy-nokeys.tar.xz", f"openssl-{pin['OPENSSL_VERSION']}.tar.gz",
-            "citra_system_archives-f470e0c.tar.gz", "testapp.3dsx", f"libazahar-py-core-build-{INHERIT_TAG}.tar.gz"]
+    """The four assets re-uploaded byte for byte from v1.0.0 (both cores, both notices, the build tarball and SOURCE.md are new)."""
+    return [f"azahar-unified-source-{pin['AZAHAR_TAG']}-lazpy-nokeys.tar.xz", f"openssl-{pin['OPENSSL_VERSION']}.tar.gz",
+            "citra_system_archives-f470e0c.tar.gz", "testapp.3dsx"]
+
+
+def core_zip_names(pin: dict[str, str]) -> tuple[str, str]:
+    """(macOS zip, Windows zip) names of this release's cores."""
+    stem = f"azahar_lazpy_libretro-{pin['AZAHAR_TAG']}-lazpy.{pin['LAZPY_REV']}"
+    return f"{stem}-macos-arm64.zip", f"{stem}-windows-x64.zip"
 
 
 def expected_assets_v11(pin: dict[str, str], tag: str, runtime: bool) -> list[str]:
-    names = inherited_names(pin) + [f"azahar_lazpy_libretro-{pin['AZAHAR_TAG']}-lazpy.{pin['LAZPY_REV']}-windows-x64.zip",
-                                    "NOTICES-windows-x64.md", f"libazahar-py-core-build-{tag}.tar.gz", "SOURCE.md", "SHA256SUMS"]
+    mac, win = core_zip_names(pin)
+    names = inherited_names(pin) + [mac, win, "NOTICES.md", "NOTICES-windows-x64.md", f"libazahar-py-core-build-{tag}.tar.gz",
+                                    "SOURCE.md", "SHA256SUMS"]
     return sorted(names + ([RT_ASSET] if runtime else []))
 
 
@@ -932,29 +953,68 @@ def parse_sums(text: str) -> dict[str, str]:
     return out
 
 
-def inherit_findings(sums: bytes, rel: Path, pin: dict[str, str], repo: Path) -> Items:
-    """The seven inherited assets are v1.0.0's bytes: SHA256SUMS against the pin, each asset against its line, five of
-    them against the pins this repo already holds."""
-    if sha256_bytes(sums) != V1_0_0_SHA256SUMS:
+def inherit_findings(sums: bytes, rel: Path, pin: dict[str, str], repo: Path, anchor: str = V1_0_0_SHA256SUMS) -> Items:
+    """The four inherited assets are v1.0.0's bytes: SHA256SUMS against the pin, each asset against its line and against
+    the pin this repo already holds. The two cores are this release's: neither name nor bytes may be a v1.0.0 asset."""
+    if sha256_bytes(sums) != anchor:
         return [("FAIL", "v1.0.0's SHA256SUMS does not match the pinned digest V1_0_0_SHA256SUMS")]
     lines = parse_sums(sums.decode(errors="replace"))
     out: Items = []
-    for name in inherited_names(pin):
+    names = inherited_names(pin)
+    for name in names:
         if name not in lines:
             out.append(("FAIL", f"v1.0.0's SHA256SUMS has no line for {name}"))
         elif not (rel / name).is_file() or sha256_file(rel / name) != lines[name]:
             out.append(("FAIL", f"{name} differs from v1.0.0's SHA256SUMS line (not the v1.0.0 bytes)"))
     nokeys = read_kv(repo / "core" / "PIN-nokeys")
-    names = inherited_names(pin)
-    pins = [(names[2], nokeys.get("SRC_SHA256", ""), "core/PIN-nokeys"), (names[3], md_sha(read_text(repo / "core" / "OPENSSL.md")), "core/OPENSSL.md"),
-            (names[4], mkrelease_pin(repo, "SNAP_SHA"), "mkrelease.sh SNAP_SHA"),
-            (names[1], sha256_file(repo / "NOTICES.md") if (repo / "NOTICES.md").is_file() else "", "the repo's NOTICES.md")]
     fetch = read_text(repo / "tools" / "fetch.sh")
     values = dict(re.findall(r"^([A-Z_]+)=(\S+)$", fetch, re.M))
-    pins += [(names[0], values.get("LAZPY_CORE_SHA", ""), "fetch.sh LAZPY_CORE_SHA"), (names[5], values.get("TESTAPP_SHA", ""), "fetch.sh TESTAPP_SHA")]
+    pins = [(names[0], nokeys.get("SRC_SHA256", ""), "core/PIN-nokeys"), (names[1], md_sha(read_text(repo / "core" / "OPENSSL.md")), "core/OPENSSL.md"),
+            (names[2], mkrelease_pin(repo, "SNAP_SHA"), "mkrelease.sh SNAP_SHA"), (names[3], values.get("TESTAPP_SHA", ""), "fetch.sh TESTAPP_SHA")]
     for name, want, label in pins:
         if not (rel / name).is_file() or not want or sha256_file(rel / name) != want:
             out.append(("FAIL", f"{name} does not match {label}"))
+    return out + new_core_findings(lines, [asset(rel, "mac", "zip"), asset(rel, "win", "zip")], pin)
+
+
+def new_core_findings(lines: dict[str, str], zips: list[Path], pin: dict[str, str]) -> Items:
+    """Both core zips are this release's: the revision is RELEASE_REV, and no zip has a v1.0.0 name or v1.0.0 bytes."""
+    out: Items = []
+    if pin.get("LAZPY_REV") != RELEASE_REV:
+        out.append(("FAIL", f"core/PIN LAZPY_REV is {pin.get('LAZPY_REV')}, this release's cores are lazpy.{RELEASE_REV}"))
+    digests = {digest: name for name, digest in lines.items()}
+    for path in zips:
+        if f"-lazpy.{RELEASE_REV}-" not in path.name:
+            out.append(("FAIL", f"{path.name} is not a lazpy.{RELEASE_REV} zip"))
+        if path.name in lines:
+            out.append(("FAIL", f"{path.name} has a name that v1.0.0's SHA256SUMS lists (an inherited core)"))
+        found = digests.get(sha256_file(path))
+        if found:
+            out.append(("FAIL", f"{path.name} has the bytes of v1.0.0's {found} (a stale core)"))
+    return out
+
+
+def notices_bytes_findings(mac_zip: bytes, mac_staged: bytes, repo_notices: bytes, win_zip: bytes, win_staged: bytes) -> Items:
+    """Both notices are this release's: the repo's NOTICES.md (from mknotices) is the staged one and the one in the zip."""
+    out: Items = []
+    if mac_staged != repo_notices:
+        out.append(("FAIL", "the staged NOTICES.md is not the repo's"))
+    if mac_zip != mac_staged:
+        out.append(("FAIL", "the macOS zip's NOTICES.md differs from the staged NOTICES.md"))
+    if win_zip != win_staged:
+        out.append(("FAIL", "the Windows zip's NOTICES.md differs from NOTICES-windows-x64.md"))
+    return out
+
+
+SOURCE_MD_NEW = ("new in this release", "The same bytes as release v1.0.0 (inherited, not rebuilt)")
+SOURCE_MD_OLD = ("unchanged: the same bytes", "(the same bytes as release v1.0.0)")
+
+
+def source_md_v14_findings(text: str, names: list[str]) -> Items:
+    """SOURCE.md names every asset, says the macOS core is new, and says only the test app is v1.0.0's."""
+    out = source_md_v11_findings(text, names)
+    out += [("FAIL", f"SOURCE.md lacks '{piece}'") for piece in SOURCE_MD_NEW if piece not in text]
+    out += [("FAIL", f"SOURCE.md still says '{piece}' (the v1.1.0 to v1.3.0 inherited-core wording)") for piece in SOURCE_MD_OLD if piece in text]
     return out
 
 
@@ -1139,11 +1199,10 @@ def private_texts_v11(rel: Path, repo: Path, pin: dict[str, str]) -> dict[str, s
                 data = archive.read(name)
                 texts[f"zip-{platform}:{name}" if name != dll else f"{platform} core strings"] = (
                     strings_py(data) if name == dll else data.decode(errors="replace"))
-    for platform in ("mac", "win"):
-        with tarfile.open(asset(rel, platform, "build")) as build:
-            for member in build.getmembers():
-                if member.isfile():
-                    texts[f"build-files-{platform}:{member.name}"] = build.extractfile(member).read().decode(errors="replace")  # type: ignore[union-attr]
+    with tarfile.open(asset(rel, "mac", "build")) as build:  # one tarball for both builds since v1.4.0
+        for member in build.getmembers():
+            if member.isfile():
+                texts[f"build-files:{member.name}"] = build.extractfile(member).read().decode(errors="replace")  # type: ignore[union-attr]
     texts["testapp strings"] = strings_py((rel / "testapp.3dsx").read_bytes())
     for name in ("NOTICES.md", "NOTICES-windows-x64.md", "SOURCE.md"):
         texts[name] = (rel / name).read_text(errors="replace")
@@ -1171,7 +1230,7 @@ def pins_v11_findings(fetch_text: str, win_zip: str, win_sha: str, inherit: str,
 
 
 def run_checks_v11(ctx: "Ctx", tmp: Path) -> list[tuple[str, Items]]:
-    """Every check of a v1.1.0 release, each guarded so a missing or doubled asset is a FAIL of that check."""
+    """Every check of a release with both cores new (v1.4.0), each guarded so a missing or doubled asset is a FAIL of that check."""
     args, repo, rel, pin = ctx.args, ctx.repo, ctx.rel, ctx.pin
     runtime = not args.no_runtime_source
     results: list[tuple[str, Items]] = []
@@ -1192,7 +1251,9 @@ def run_checks_v11(ctx: "Ctx", tmp: Path) -> list[tuple[str, Items]]:
     texts = private_texts_v11(rel, repo, pin)
     needles = load_needles(os.environ.get("LAZ_PRIVATE_NEEDLES"))
     mac_notices = texts["NOTICES.md"]
-    allowed = frozenset(a for a in EMAIL_RE.findall(mac_notices) if a.lower().endswith("@gmail.com"))
+    live = (repo / "build-core" / "azahar_lazpy_libretro.dylib").is_file() or bool(args.nm_output)
+    allowed = allowed_addresses(repo, mac_notices) if live else frozenset(
+        a for a in EMAIL_RE.findall(mac_notices) if a.lower().endswith("@gmail.com"))
     names = sorted(expected_assets_v11(pin, rel.name, runtime) + host_names_present(rel))
 
     guard("1 assets", lambda: assets_findings_v11(rel, names, pin))
@@ -1206,21 +1267,33 @@ def run_checks_v11(ctx: "Ctx", tmp: Path) -> list[tuple[str, Items]]:
     else:
         results.append(("2 gate_f2", [("SKIP", "--gate-f2 FILE not given: the Windows keyblob check did not run")]))
     results.append(("1c host zips", host_findings(rel, rel.name, ctx.fetch_text, args.skip_pins, repo)))
-    results.append(("2 keyblob (macOS)", [("NOTE", "inherited from v1.0.0: the macOS core is the v1.0.0 bytes (see 1b)")]))
+    mac_strings = ""
+    if live:
+        mac_strings = prepare_binary(ctx, tmp)
+        results.append(("2 keyblob (macOS)", keyblob_check(rel, repo, ctx.inputs_path)))
+        results.append(("3 exports (macOS)", exports_findings(ctx.nm_text)))
+        results.append(("4 version (macOS)", version_findings(mac_strings)))
+        results.append(("5 linkage (macOS)", linkage_findings(ctx.otool_text, mac_strings)))
+    else:
+        skip = [("SKIP", "build-core/ holds no core on this machine: the macOS binary checks did not run (run on the Mac)")]
+        results += [(name, skip) for name in ("2 keyblob (macOS)", "3 exports (macOS)", "4 version (macOS)", "5 linkage (macOS)")]
     dll_strings = texts["win core strings"]
-    results.append(("3-5 binary", ([("NOTE", "macOS exports, version and linkage: inherited from v1.0.0 (see 1b)")]
-                                   + version_findings(dll_strings))))
+    results.append(("4 version (Windows)", version_findings(dll_strings)))
+    results.append(("3 exports (Windows .def count)", win_def_count_findings(read_text(repo / "tools" / "build-core-win64.sh"))))
+    mac_openssl = (openssl_findings(repo / f"dl/openssl-src/openssl-{pin['OPENSSL_VERSION']}.tar.gz", rel / f"openssl-{pin['OPENSSL_VERSION']}.tar.gz",
+                                    ctx.openssl_md, sbom_sha(Path(ctx.inputs.get("openssl_prefix", "/nonexistent"))), ctx.inputs.get("openssl_version", "?"),
+                                    pin["OPENSSL_VERSION"], args.pre_push) + keg_findings(ctx.inputs, args.pre_push)) if live else []
     guard("6 openssl", lambda: openssl_v11_findings(rel / f"openssl-{pin['OPENSSL_VERSION']}.tar.gz", ctx.openssl_md,
                                                     pin["OPENSSL_VERSION"], pin["OPENSSL_VERSION"])
-          + windows_openssl_findings(inputs, ctx.openssl_md, rel / f"openssl-{pin['OPENSSL_VERSION']}.tar.gz"))
+          + windows_openssl_findings(inputs, ctx.openssl_md, rel / f"openssl-{pin['OPENSSL_VERSION']}.tar.gz") + mac_openssl)
     results.append(("7 private", private_findings(texts, needles, True, allowed)))
     win_notices = (rel / "NOTICES-windows-x64.md").read_bytes()
-    guard("8 notices", lambda: ([] if zip_member(asset(rel, "win", "zip"), "NOTICES.md") == win_notices
-                                else [("FAIL", "the Windows zip's NOTICES.md differs from NOTICES-windows-x64.md")])
+    repo_notices = (repo / "NOTICES.md").read_bytes() if (repo / "NOTICES.md").is_file() else b""
+    guard("8 notices", lambda: notices_bytes_findings(zip_member(asset(rel, "mac", "zip"), "NOTICES.md"), (rel / "NOTICES.md").read_bytes(),
+                                                      repo_notices, zip_member(asset(rel, "win", "zip"), "NOTICES.md"), win_notices)
           + windows_notices_findings(win_notices.decode(errors="replace"))
-          + ([] if sha256_file(rel / "NOTICES.md") == sha256_file(repo / "NOTICES.md")
-             else [("FAIL", "NOTICES.md is not the repo's (the v1.0.0 bytes)")]))
-    results.append(("9 source", source_md_v11_findings(texts["SOURCE.md"], names)))
+          + (notices_check(rel, repo, args.pre_push, Path(args.link) if args.link else repo / LINK_REL, ctx.inputs_path) if live else []))
+    results.append(("9 source", source_md_v14_findings(texts["SOURCE.md"], names)))
     guard("10 build-files", lambda: build_files_v11_check(rel, repo))
     fetch = ctx.fetch_text
     zip_name = asset(rel, "mac", "zip").name
@@ -1235,8 +1308,11 @@ def run_checks_v11(ctx: "Ctx", tmp: Path) -> list[tuple[str, Items]]:
     if args.pre_push:
         results.append(("15 pre-push", pre_push_findings(repo, texts.get("release notes", ""))))
     readme = read_text(repo / "README.md")
-    results.append(("16 macos", [("NOTE", "binary parts (minos, arch of the dylibs): inherited from v1.0.0 (see 1b)")] + wording_findings(texts)
-                    + ([] if "macOS 15 or later" in readme else [("FAIL" if args.pre_push else "NOTE", "README.md lacks 'macOS 15 or later'")])))
+    if live:
+        results.append(("16 macos", macos_check(tmp / "azahar_lazpy_libretro.dylib", repo, texts, args.pre_push)))
+    else:
+        results.append(("16 macos", [("SKIP", "minos and arch of the dylibs: no core on this machine")] + wording_findings(texts)
+                        + ([] if "macOS 15 or later" in readme else [("FAIL" if args.pre_push else "NOTE", "README.md lacks 'macOS 15 or later'")])))
     results.append(("16 windows", windows_wording_findings(read_text(repo / "STATUS.md"), texts.get("release notes", ""), readme,
                                                                 read_text(repo / "docs" / "USING.md"), ctx.openssl_md)))
     return results
@@ -1712,6 +1788,171 @@ def host_self_test() -> tuple[int, int]:
     return len(cases), bad
 
 
+STAND_PIN = {"AZAHAR_TAG": "2126.2", "LAZPY_REV": "3", "OPENSSL_VERSION": "3.6.5"}
+STAND_TAG = "v9.9.9"
+
+
+def _write_zip(path: Path, members: dict[str, bytes]) -> None:
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, data in members.items():
+            archive.writestr(name, data)
+
+
+def stand_in_release(root: Path) -> tuple[Path, Path, bytes]:
+    """A staged release of stand-in bytes (both cores new, four inherited assets), a stand-in repo whose pins agree with it,
+    and v1.0.0's SHA256SUMS text (it lists the four inherited assets, the lazpy.2 macOS zip, NOTICES.md and the build tarball)."""
+    rel, repo = root / "rel", root / "repo"
+    for folder in (rel, repo / "core", repo / "tools"):
+        folder.mkdir(parents=True)
+    names = inherited_names(STAND_PIN)
+    for name in names:
+        (rel / name).write_bytes(f"v1.0.0 bytes of {name}".encode())
+    mac, win = core_zip_names(STAND_PIN)
+    licence = HOST_LICENCE.encode()
+    notices, win_notices = b"notices for this release\n", b"win notices\n"
+    (rel / "NOTICES.md").write_bytes(notices)
+    (rel / "NOTICES-windows-x64.md").write_bytes(win_notices)
+    _write_zip(rel / mac, {n: licence if n == "LICENSE" else notices if n == "NOTICES.md" else b"mac " + n.encode() for n in ZIP_NAMES})
+    _write_zip(rel / win, {n: licence if n == "LICENSE" else win_notices if n == "NOTICES.md" else b"win " + n.encode()
+                           for n in ZIP_NAMES_WIN})
+    (rel / f"libazahar-py-core-build-{STAND_TAG}.tar.gz").write_bytes(b"build tarball of this release")
+    source = ["SOURCE.md names every asset:", *[n for n in expected_assets_v11(STAND_PIN, STAND_TAG, True) if n != "SHA256SUMS"],
+              "The macOS core is new in this release.", "testapp.3dsx: The same bytes as release v1.0.0 (inherited, not rebuilt)."]
+    (rel / "SOURCE.md").write_text("\n".join(source) + "\n")
+    (rel / RT_ASSET).write_bytes(b"runtime source")
+    (rel / "SHA256SUMS").write_text("".join(f"{sha256_file(rel / p.name)}  {p.name}\n" for p in sorted(rel.iterdir())))
+    old = {n: sha256_file(rel / n) for n in names}
+    old["azahar_lazpy_libretro-2126.2-lazpy.2-macos-arm64.zip"] = sha256_bytes(b"the lazpy.2 macOS core")
+    old["NOTICES.md"] = sha256_bytes(b"v1.0.0 notices")
+    old["libazahar-py-core-build-v1.0.0.tar.gz"] = sha256_bytes(b"v1.0.0 build tarball")
+    sums = "".join(f"{digest}  {name}\n" for name, digest in sorted(old.items())).encode()
+    (repo / "core" / "PIN-nokeys").write_text(f"SRC_SHA256={sha256_file(rel / names[0])}\n")
+    (repo / "core" / "OPENSSL.md").write_text(f"- Source: https://example.invalid/o.tar.gz\n  {sha256_file(rel / names[1])}\n")
+    (repo / "tools" / "mkrelease.sh").write_text(f"SNAP_SHA={sha256_file(rel / names[2])}\n")
+    (repo / "tools" / "fetch.sh").write_text(f"TESTAPP_SHA={sha256_file(rel / names[3])}\n")
+    return rel, repo, sums
+
+
+def inherit_self_test() -> tuple[int, int]:
+    """The checks of a release with both cores new, on stand-in bytes: the baseline passes, then one plant per check, each
+    of which must fail on its own reason. Returns (cases, failed)."""
+    import contextlib
+    cases: list[bool] = []
+
+    def record(name: str, ok: bool) -> None:
+        print(f"{'ok  ' if ok else 'FAIL'} {name}")
+        cases.append(ok)
+
+    def red(name: str, items: Items, expect: str) -> None:
+        record(f"{name} goes RED", planted(name, items, expect)[1])
+
+    def green(name: str, items: Items) -> None:
+        bad = [m for k, m in items if k == "FAIL"]
+        record(f"{name} baseline passes" + (f" (got {bad[0]})" if bad else ""), not bad)
+
+    root = Path(__file__).resolve().parents[1]
+    with tempfile.TemporaryDirectory(prefix="release_check.inherit.") as name:
+        tmp = Path(name)
+        rel, repo, sums = stand_in_release(tmp / "base")
+        anchor = sha256_bytes(sums)
+        names = expected_assets_v11(STAND_PIN, STAND_TAG, True)
+        mac, win = core_zip_names(STAND_PIN)
+        inh = inherited_names(STAND_PIN)
+        listed = [line for line in read_text(root / "tools" / "build-files.txt").split("\n") if line]
+
+        def variant(label: str, change) -> tuple[Path, Path, bytes]:  # type: ignore[no-untyped-def]
+            """A fresh stand-in release; change(rel, repo) may return new v1.0.0 sums bytes."""
+            new_rel, new_repo, new_sums = stand_in_release(tmp / label)
+            result = change(new_rel, new_repo)
+            return new_rel, new_repo, result if isinstance(result, bytes) else new_sums
+
+        green("1 assets (both cores new)", assets_findings_v11(rel, names, STAND_PIN))
+        green("1b inherit (four assets, two new cores)", inherit_findings(sums, rel, STAND_PIN, repo, anchor))
+        # 1b: the four inherited assets
+        red("1b inherit (SHA256SUMS digest)", inherit_findings(sums + b"x", rel, STAND_PIN, repo, anchor), "pinned digest")
+        for i, label in enumerate(("source tarball", "OpenSSL tarball", "system archives", "testapp.3dsx")):
+            r, p, s = variant(f"alt{i}", lambda r, p, v=inh[i]: (r / v).write_bytes(b"rebuilt, not v1.0.0's"))
+            red(f"1b inherit ({label} not v1.0.0's bytes)", inherit_findings(s, r, STAND_PIN, p, sha256_bytes(s)), "not the v1.0.0 bytes")
+        short = b"".join(line + b"\n" for line in sums.splitlines() if not line.endswith(inh[3].encode()))
+        red("1b inherit (no line for testapp.3dsx)", inherit_findings(short, rel, STAND_PIN, repo, sha256_bytes(short)), "has no line for")
+        r, p, s = variant("pin-app", lambda r, p: (p / "tools" / "fetch.sh").write_text("TESTAPP_SHA=" + "0" * 64 + "\n"))
+        red("1b inherit (fetch.sh TESTAPP_SHA differs)", inherit_findings(s, r, STAND_PIN, p, sha256_bytes(s)), "fetch.sh TESTAPP_SHA")
+        # 1b: both cores are this release's
+        r, p, s = variant("stale", lambda r, p: (r / mac).write_bytes(b"the lazpy.2 macOS core"))
+        red("1b inherit (macOS zip holding v1.0.0's bytes)", inherit_findings(s, r, STAND_PIN, p, sha256_bytes(s)), "a stale core")
+        named = sums + f"{sha256_bytes(b'x')}  {win}\n".encode()
+        red("1b inherit (Windows zip named in v1.0.0's sums)", inherit_findings(named, rel, STAND_PIN, repo, sha256_bytes(named)),
+            "an inherited core")
+        red("1b inherit (core/PIN LAZPY_REV is 2)", inherit_findings(sums, rel, {**STAND_PIN, "LAZPY_REV": "2"}, repo, anchor), "LAZPY_REV is 2")
+        old_zip = rel / "azahar_lazpy_libretro-2126.2-lazpy.2-macos-arm64.zip"
+        r, p, s = variant("rev2", lambda r, p: (r / mac).rename(r / old_zip.name))
+        red("1b inherit (a lazpy.2 macOS zip)", new_core_findings(parse_sums(s.decode()), [r / old_zip.name], STAND_PIN), "is not a lazpy.3 zip")
+        # 1: the asset set
+        r, p, s = variant("oldbuild", lambda r, p: (r / f"libazahar-py-core-build-{STAND_TAG}.tar.gz").rename(r / "libazahar-py-core-build-v1.0.0.tar.gz"))
+        red("1 assets (v1.0.0's build tarball instead of this release's)", assets_findings_v11(r, names, STAND_PIN), "asset set differs")
+        r, p, s = variant("nowin", lambda r, p: (r / win).unlink())
+        red("1 assets (no Windows zip)", assets_findings_v11(r, names, STAND_PIN), "asset set differs")
+        r, p, s = variant("stray", lambda r, p: (r / "stray.txt").write_text("x"))
+        red("1 assets (a stray file)", assets_findings_v11(r, names, STAND_PIN), "asset set differs")
+        # 8: notices
+        green("8 notices (this release's, both)", notices_bytes_findings(b"n", b"n", b"n", b"w", b"w"))
+        red("8 notices (staged NOTICES.md is not the repo's)", notices_bytes_findings(b"n", b"n", b"old", b"w", b"w"), "not the repo's")
+        red("8 notices (macOS zip's NOTICES.md differs)", notices_bytes_findings(b"old", b"n", b"n", b"w", b"w"), "macOS zip's NOTICES.md")
+        red("8 notices (Windows zip's NOTICES.md differs)", notices_bytes_findings(b"n", b"n", b"n", b"old", b"w"), "Windows zip's NOTICES.md")
+        # 9: SOURCE.md
+        text = (rel / "SOURCE.md").read_text()
+        green("9 source (new macOS core, inherited test app)", source_md_v14_findings(text, names))
+        red("9 source (v1.1.0 wording: macOS core unchanged)", source_md_v14_findings(text + "The macOS core is unchanged: the same bytes.\n", names),
+            "unchanged: the same bytes")
+        red("9 source (no 'new in this release')", source_md_v14_findings(text.replace("new in this release", "as before"), names), "new in this release")
+        red("9 source (test app not marked inherited)", source_md_v14_findings(text.replace("(inherited, not rebuilt)", ""), names), "inherited, not rebuilt")
+        red("9 source (an asset not named)", source_md_v14_findings(text.replace(mac, "x"), names), f"does not name {mac}")
+        # 3: exports, 25 retro and the six lazpy_ names
+        nm = "".join(f"0000 T _retro_f{i}\n" for i in range(25)) + "".join(f"0000 T {n}\n" for n in sorted(EXPORT_EXTRA))
+        green("3 exports (25 retro and 6 lazpy_)", exports_findings(nm))
+        red("3 exports (_lazpy_fault missing)", exports_findings(nm.replace("0000 T _lazpy_fault\n", "")), "other exports")
+        red("3 exports (the four lazpy.2 names only)", exports_findings(nm.replace("0000 T _lazpy_fault\n", "").replace("0000 T _lazpy_exact_inputs\n", "")),
+            "other exports")
+        red("3 exports (a stray symbol)", exports_findings(nm + "0000 T _extra_symbol\n"), "other exports")
+        script = read_text(root / "tools" / "build-core-win64.sh")
+        green("3 exports (Windows .def count equals the export list)", win_def_count_findings(script))
+        red("3 exports (Windows .def count still 4)", win_def_count_findings(script.replace("-eq 6 ]", "-eq 4 ]")), "counts 4 lazpy_ exports")
+        # 10: the build tarball carries both build scripts
+        members = [f"libazahar-py-core-build/{path}" for path in listed]
+        green("10 build-files (both build scripts)", build_member_findings(members, listed))
+        red("10 build-files (tools/build-core.sh not in the tarball)", build_member_findings([m for m in members if not m.endswith("/tools/build-core.sh")], listed),
+            "lacks tools/build-core.sh")
+        red("10 build-files (tools/build-core.sh not listed)", build_member_findings(members, [p for p in listed if p != "tools/build-core.sh"]),
+            "lacks ['tools/build-core.sh']")
+        # 11: pins, and the placeholders that must be refused
+        fetch = ("https://github.com/GuyShtainer/libazahar-py/releases/download/\n"
+                 f"REL_TAG={STAND_TAG}\nREL_TAG_PREV=v1.0.0\nLAZPY_CORE_ZIP={mac}\nLAZPY_CORE_SHA={'a' * 64}\nTESTAPP_SHA={'b' * 64}\n"
+                 f"LAZPY_CORE_ZIP_WIN={win}\nLAZPY_CORE_SHA_WIN={'c' * 64}\n")
+        green("11 pins (lazpy.3 names and pins)", pins_findings(fetch, mac, "a" * 64, "b" * 64, STAND_TAG, False)
+              + pins_v11_findings(fetch, win, "c" * 64, "v1.0.0", False))
+        red("11 pins (fetch.sh names a lazpy.2 macOS zip)", pins_findings(fetch.replace("lazpy.3-macos", "lazpy.2-macos"), mac, "a" * 64, "b" * 64, STAND_TAG, False),
+            "another core zip")
+        red("11 pins (fetch.sh REL_TAG is the old tag)", pins_findings(fetch.replace(f"REL_TAG={STAND_TAG}", "REL_TAG=v1.3.0"), mac, "a" * 64, "b" * 64, STAND_TAG, False),
+            "REL_TAG is v1.3.0")
+        ph = fetch.replace("a" * 64, "TBD-lazpy3-mac-zip-sha256-set-at-911")
+        red("11 pins (placeholder macOS core sha)", pins_findings(ph, mac, "a" * 64, "b" * 64, STAND_TAG, False), "pins differ")
+        red("11 pins (the repo's own fetch.sh, placeholders still in)",
+            pins_findings(read_text(root / "tools" / "fetch.sh"), mac, "a" * 64, "b" * 64, "v1.4.0", False), "pins differ")
+        out = io.StringIO()
+        win_items = pins_v11_findings(fetch.replace("c" * 64, "TBD-lazpy3-win-zip-sha256-set-at-911"), win, "c" * 64, "v1.0.0", False)
+        with contextlib.redirect_stdout(out):
+            plain, push = report([("11 pins", win_items)], False), report([("11 pins", win_items)], True)
+        record("11 pins (placeholder Windows sha) is PEND, and --pre-push refuses it", [k for k, _m in win_items] == ["PEND"] and (plain, push) == (0, 1))
+        with tempfile.TemporaryDirectory(prefix="release_check.hostph.") as hostdir:
+            host_rel = Path(hostdir)
+            host_stage(host_rel, "win", tag=STAND_TAG)
+            host_items = host_findings(host_rel, STAND_TAG, "LAZPY_HOST_SHA_WIN=TBD-v1.4.0-host-win-sha256-set-at-911\n", False, None)
+            with contextlib.redirect_stdout(out):
+                push = report([("1c host zips", host_items)], True)
+        record("1c host zips (placeholder host pin) is PEND, and --pre-push refuses it", any(k == "PEND" for k, _m in host_items) and push == 1)
+    return len(cases), cases.count(False)
+
+
 def self_test() -> int:
     """Check 13 with the reading copy absent must report SKIP (PEND under --pre-push), with no NOTE and no PASS."""
     import contextlib
@@ -1733,6 +1974,9 @@ def self_test() -> int:
     total, bad = host_self_test()
     failed += bad
     total += 2
+    more, bad = inherit_self_test()
+    failed += bad
+    total += more
     print(f"release_check self-test: {total - failed} of {total} cases passed")
     return 1 if failed else 0
 
@@ -1756,7 +2000,7 @@ def main(argv: list[str]) -> int:
     with tempfile.TemporaryDirectory(prefix="release_check.") as name:
         tmp = Path(name)
         if args.inherit:
-            BUILD_TAG.update(mac=args.inherit, win=Path(args.dir).resolve().name)
+            BUILD_TAG.update(mac=Path(args.dir).resolve().name, win=Path(args.dir).resolve().name)  # one build tarball since v1.4.0
         try:
             try:
                 ctx = Ctx(args)  # the asset lookups and the testapp hash live here: a missing or doubled file is a FAIL line

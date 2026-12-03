@@ -8,13 +8,19 @@
 # LAZ_REL_SNAP LAZ_REL_NEWLIB LAZ_REL_BUILD (the cmake build folder). Run twice, the assets are byte-identical (compare SHA256SUMS
 # minus the build-files line, which embeds HEAD's commit id). Needs bsdtar, zip, shasum, git.
 #
-# Windows mode (v1.1.0 and later, run in the MSYS2 MINGW64 shell on the PC; needs tar, xz, zip, git, curl, sha256sum):
+# Inherit mode (v1.4.0 and later; run where the macOS core is built, with the Windows CI artifact at hand; needs tar, xz,
+# zip, git, curl, shasum or sha256sum):
 #   mkrelease.sh --inherit v1.0.0 --win-artifact DIR --out DIR
-# stages a release whose macOS side is inherited, byte for byte, from v1.0.0: SHA256SUMS is downloaded from the v1.0.0
-# page and checked against the pinned digest V1_0_0_SHA256SUMS first, then each of the seven inherited assets against
-# its line, then five of them against the pins this repo already holds. DIR of --win-artifact holds the CI artifact:
+# stages a release with BOTH cores new (lazpy.<LAZPY_REV> of core/PIN): the macOS zip is made here from LAZ_REL_CORE
+# (default build-core/azahar_lazpy_libretro.dylib), LAZ_REL_INPUTS (build-core/build.inputs) and LAZ_REL_BUILD
+# (build-core/build); the Windows zip from DIR of --win-artifact, the CI artifact:
 # azahar_lazpy_libretro.dll, build.inputs, NOTICES-windows-x64.md, gate_f2.txt, mingw-w64-runtime-source.tar
-# (--no-runtime-source drops the last). The tag is the name of the --out folder; it must be v<pyproject version>.
+# (--no-runtime-source drops the last). The repo's NOTICES.md (from mknotices) goes with the macOS zip. One build tarball
+# (tools/build-files.txt, both builds) and SOURCE.md are this release's. Four assets stay byte for byte v1.0.0's:
+# the source, OpenSSL and system-archive tarballs and testapp.3dsx. SHA256SUMS is downloaded from the v1.0.0 page and
+# checked against the pinned digest V1_0_0_SHA256SUMS first, then each of the four against its line, then against the pins
+# this repo already holds. The macOS core must not be v1.0.0's: its name and its bytes are refused if v1.0.0's SHA256SUMS
+# lists them. The tag is the name of the --out folder; it must be v<pyproject version>.
 # LAZ_INHERIT_BASE=<url> replaces the v1.0.0 page (tests, file://); the pinned digests still apply.
 #
 # The prebuilt host zips (v1.3.0 and later; both modes): --host-artifact-win DIR and --host-artifact-mac DIR each name the
@@ -92,9 +98,14 @@ add_host_zips() {
   done
 }
 
-# ---- Windows mode: the v1.1.0 release, the macOS side inherited from v1.0.0 by checksum -------------------------------
+# ---- inherit mode: both cores new, four assets inherited from v1.0.0 by checksum -------------------------------------
 win_release() {
   [ "$INHERIT" = v1.0.0 ] || die "--inherit supports v1.0.0 only"
+  CORE="${LAZ_REL_CORE:-build-core/azahar_lazpy_libretro.dylib}"
+  MAC_INPUTS="${LAZ_REL_INPUTS:-build-core/build.inputs}"
+  BUILD="${LAZ_REL_BUILD:-build-core/build}"
+  for f in "$CORE" "$MAC_INPUTS" NOTICES.md LICENSE; do [ -f "$f" ] || die "missing input $f"; done
+  [ -d "$BUILD" ] || die "missing the cmake build folder $BUILD"
   case "$WOUT" in /*|?:*) OUT=$WOUT ;; *) OUT="$ROOT/$WOUT" ;; esac
   case "$WINART" in /*|?:*) ART=$WINART ;; *) ART="$ROOT/$WINART" ;; esac
   TAG=$(basename "$OUT")
@@ -117,11 +128,13 @@ win_release() {
   SRC_ASSET="azahar-unified-source-$AZTAG-lazpy-nokeys.tar.xz"
   OSSL_ASSET="openssl-$OSV.tar.gz"
   SNAP_ASSET="citra_system_archives-f470e0c.tar.gz"
-  OLD_BUILD="libazahar-py-core-build-$INHERIT.tar.gz"
   NEW_BUILD="libazahar-py-core-build-$TAG.tar.gz"
-  SEVEN="$MAC_ZIP NOTICES.md $SRC_ASSET $OSSL_ASSET $SNAP_ASSET testapp.3dsx $OLD_BUILD"
+  BUILD_ASSET=$NEW_BUILD; CORE_ZIP=$MAC_ZIP
+  SRC_SHA=$(pin SRC_SHA256)
+  OSSL_SHA=$(grep -A1 '^- Source:' core/OPENSSL.md | grep -o '[0-9a-f]\{64\}' | head -1)
+  FOUR="$SRC_ASSET $OSSL_ASSET $SNAP_ASSET testapp.3dsx"
 
-  # 1: v1.0.0's SHA256SUMS against the pinned digest, then each of the seven assets against its line
+  # 1: v1.0.0's SHA256SUMS against the pinned digest, then each of the four assets against its line
   BASE="${LAZ_INHERIT_BASE:-https://github.com/GuyShtainer/libazahar-py/releases/download/$INHERIT}"
   INH="$OUT.inherit"
   if [ -z "${LAZ_INHERIT_BASE:-}" ]; then echo "note   inherited assets come from the live $INHERIT release page"; else echo "note   LAZ_INHERIT_BASE is set: a stand-in page, not the live release (a real run leaves it unset)"; fi
@@ -132,7 +145,7 @@ win_release() {
   curl -fsSL --retry 2 -o "$INH/SHA256SUMS" "$BASE/SHA256SUMS" || die "download failed: $BASE/SHA256SUMS"
   [ "$(sha_of "$INH/SHA256SUMS")" = "$V1_0_0_SHA256SUMS" ] || die "v1.0.0's SHA256SUMS does not match V1_0_0_SHA256SUMS"
   echo "ok     v1.0.0 SHA256SUMS matches the pin"
-  for name in $SEVEN; do
+  for name in $FOUR; do
     _line=$(grep -c "^[0-9a-f]\{64\}  $name\$" "$INH/SHA256SUMS" || true)
     [ "$_line" -eq 1 ] || die "v1.0.0's SHA256SUMS has $_line line(s) for $name"
     _want=$(sed -n "s/^\([0-9a-f]\{64\}\)  $name\$/\1/p" "$INH/SHA256SUMS")
@@ -140,21 +153,32 @@ win_release() {
     [ "$(sha_of "$INH/$name")" = "$_want" ] || die "$name does not match v1.0.0's SHA256SUMS line"
     echo "ok     $name"
   done
-  # 2: five of them against the pins this repo already holds
+  # 2: the four against the pins this repo already holds
   _nokeys=$(sed -n 's/^SRC_SHA256=//p' core/PIN-nokeys)
   [ "$(sha_of "$INH/$SRC_ASSET")" = "$_nokeys" ] || die "$SRC_ASSET does not match core/PIN-nokeys"
-  _ossl=$(grep -A1 '^- Source:' core/OPENSSL.md | grep -o '[0-9a-f]\{64\}' | head -1)
-  [ -n "$_ossl" ] && [ "$(sha_of "$INH/$OSSL_ASSET")" = "$_ossl" ] || die "$OSSL_ASSET does not match core/OPENSSL.md"
+  [ -n "$OSSL_SHA" ] && [ "$(sha_of "$INH/$OSSL_ASSET")" = "$OSSL_SHA" ] || die "$OSSL_ASSET does not match core/OPENSSL.md"
   [ "$(sha_of "$INH/$SNAP_ASSET")" = "$SNAP_SHA" ] || die "$SNAP_ASSET does not match this script's SNAP_SHA"
-  [ "$(sha_of "$INH/NOTICES.md")" = "$(sha_of NOTICES.md)" ] || die "NOTICES.md does not match the repo's NOTICES.md"
   _fetch() { sed -n "s/^$1=//p" tools/fetch.sh | head -1; }
-  [ "$(sha_of "$INH/$MAC_ZIP")" = "$(_fetch LAZPY_CORE_SHA)" ] || die "$MAC_ZIP does not match fetch.sh's LAZPY_CORE_SHA"
   [ "$(sha_of "$INH/testapp.3dsx")" = "$(_fetch TESTAPP_SHA)" ] || die "testapp.3dsx does not match fetch.sh's TESTAPP_SHA"
-  echo "ok     five repo pins agree with the inherited bytes"
-  for name in $SEVEN; do cp "$INH/$name" "$OUT/$name"; done
+  echo "ok     four repo pins agree with the inherited bytes"
+  # the macOS core must be new: v1.0.0's page may list neither its name nor its bytes
+  if grep -q "  $MAC_ZIP\$" "$INH/SHA256SUMS"; then die "$MAC_ZIP is v1.0.0's macOS zip name: LAZPY_REV in core/PIN was not raised"; fi
+  _coresha=$(sha_of "$CORE")
+  if grep -q "^$_coresha  " "$INH/SHA256SUMS"; then die "$CORE has the bytes of an asset of v1.0.0 (a stale core)"; fi
+  for name in $FOUR; do cp "$INH/$name" "$OUT/$name"; done
+  cp NOTICES.md "$OUT/NOTICES.md"
+
+  # 3a: the macOS zip, made here from this machine's core (SOURCE.md inside it is the macOS one)
+  STG="$OUT.stage"; rm -rf "$STG"; mkdir -p "$STG"
+  TARBALL="$OUT/$SRC_ASSET"
+  _win_inputs=$INPUTS; INPUTS=$MAC_INPUTS
+  make_source_md
+  make_core_zip
+  INPUTS=$_win_inputs
+  rm -f "$OUT/SOURCE.md"
 
   # 3: the Windows zip
-  STG="$OUT.stage"; rm -rf "$STG"; mkdir -p "$STG/zip"
+  rm -rf "$STG"; mkdir -p "$STG/zip"
   cp "$ART/azahar_lazpy_libretro.dll" "$STG/zip/azahar_lazpy_libretro.dll"
   cp "$ART/NOTICES-windows-x64.md" "$STG/zip/NOTICES.md"
   cp LICENSE "$STG/zip/LICENSE"
@@ -211,7 +235,7 @@ top_source_md() {
   echo
   echo "## \`$MAC_ZIP\` (macOS 15 or later, arm64)"
   echo
-  echo "The macOS core is the build of release $INHERIT, unchanged: the same bytes. Source: \`$OLD_BUILD\` (the patches, pins, options and build script of that build), \`$SRC_ASSET\`, \`$OSSL_ASSET\` and \`$SNAP_ASSET\`. Its notices are \`NOTICES.md\`, which is also inside this zip."
+  echo "The macOS core is new in this release: it is not release $INHERIT's build. Source: \`$NEW_BUILD\` (the patches, pins, options and build script of both builds), \`$SRC_ASSET\`, \`$OSSL_ASSET\` and \`$SNAP_ASSET\`. The zip's own \`SOURCE.md\` and \`build.inputs\` say how it was built. Its notices are \`NOTICES.md\`, which is also inside this zip."
   echo
   echo "## \`$WIN_ZIP\` (Windows, x64)"
   echo
@@ -219,52 +243,23 @@ top_source_md() {
   echo
   echo "## \`testapp.3dsx\`"
   echo
-  echo "The same bytes as release $INHERIT. Source: the \`testapp/\` folder of this repository at the tag $APP_SRC_TAG."
+  echo "The same bytes as release $INHERIT (inherited, not rebuilt). Source: the \`testapp/\` folder of this repository at the tag $APP_SRC_TAG."
   echo
   echo "## Notices"
   echo
-  echo "\`NOTICES.md\` goes with the macOS zip (the same bytes as release $INHERIT). \`NOTICES-windows-x64.md\` goes with the Windows zip."
+  echo "\`NOTICES.md\` goes with the macOS zip (written for this release's macOS core, not release $INHERIT's). \`NOTICES-windows-x64.md\` goes with the Windows zip."
   for _h in "$OUT"/libazahar-py-host-*.zip; do
     [ -f "$_h" ] || continue
     echo
     echo "## \`$(basename "$_h")\`"
     echo
     echo "The prebuilt host (libazhost and azhost, no core). Source: this repository at the tag $TAG; the zip's own \`SOURCE.md\` names the commit it was built from. Built by the \`host-bin\` workflow and attested there."
+    case "$(basename "$_h")" in
+      *windows*) echo "It carries its own \`NOTICES.md\` (zlib, winpthreads, the mingw-w64 runtime, libgcc)." ;;
+      *macos*) echo "It links system libraries only, so it carries no notices file." ;;
+    esac
   done
 }
-
-if [ -n "$INHERIT" ]; then win_release; exit 0; fi
-
-CORE="${LAZ_REL_CORE:-build-core/azahar_lazpy_libretro.dylib}"
-INPUTS="${LAZ_REL_INPUTS:-build-core/build.inputs}"
-APP="${LAZ_REL_APP:-build/testapp.3dsx}"
-TARBALL="${LAZ_REL_TARBALL:-$(pin SRC_FILE)}"
-OSSL="${LAZ_REL_OSSL:-dl/openssl-src/openssl-$(pin OPENSSL_VERSION).tar.gz}"
-SNAP="${LAZ_REL_SNAP:-dl/sysarch-src/citra_system_archives-f470e0c.tar.gz}"
-BUILD="${LAZ_REL_BUILD:-build-core/build}"
-NEWLIB="${LAZ_REL_NEWLIB:-dl/newlib-licence/COPYING.NEWLIB-4.6.0}"
-for f in "$CORE" "$INPUTS" "$APP" "$TARBALL" "$OSSL" "$SNAP" "$NEWLIB" NOTICES.md LICENSE; do
-  [ -f "$f" ] || die "missing input $f"
-done
-
-AZTAG=$(pin AZAHAR_TAG); REV=$(pin LAZPY_REV); TOP=$(pin SRC_TOP); DROP=$(pin LAZ_CORE_DROP); OSV=$(pin OPENSSL_VERSION)
-SRC_SHA=$(pin SRC_SHA256)
-[ "$(sha_of "$TARBALL")" = "$SRC_SHA" ] || die "$TARBALL does not match core/PIN's SRC_SHA256"
-OSSL_SHA=$(grep -A1 '^- Source:' core/OPENSSL.md | grep -o '[0-9a-f]\{64\}' | head -1)
-[ -n "$OSSL_SHA" ] && [ "$(sha_of "$OSSL")" = "$OSSL_SHA" ] || die "$OSSL does not match core/OPENSSL.md's sha256"
-[ "$(sha_of "$SNAP")" = "$SNAP_SHA" ] || die "$SNAP does not match this script's SNAP_SHA"
-[ "$(sha_of "$NEWLIB")" = "$NEWLIB_SHA" ] || die "$NEWLIB does not match this script's NEWLIB_SHA"
-[ "$DROP" = "src/core/hw/default_keys.h src/core/hle/service/http/ctr-common-1-cert.h src/core/hle/service/http/ctr-common-1-key.h externals/libressl" ] \
-  || die "core/PIN's LAZ_CORE_DROP differs from the one the note text describes"
-
-CORE_ZIP="azahar_lazpy_libretro-$AZTAG-lazpy.$REV-macos-arm64.zip"
-SRC_ASSET="azahar-unified-source-$AZTAG-lazpy-nokeys.tar.xz"
-OSSL_ASSET="openssl-$OSV.tar.gz"
-SNAP_ASSET="citra_system_archives-f470e0c.tar.gz"
-BUILD_ASSET="libazahar-py-core-build-$TAG.tar.gz"
-OUT="runs/release/$TAG"; STG="runs/release/$TAG.stage"
-rm -rf "$OUT" "$STG"; mkdir -p "$OUT" "$STG"
-STAMP=202601010000
 
 # ---- the source asset: Azahar's tarball minus the drop list, plus a note member (first) ----------------------------
 make_source_asset() {
@@ -333,9 +328,42 @@ make_core_zip() {
   cp "$OUT/SOURCE.md" "$STG/zip/SOURCE.md"
   cp "$INPUTS" "$STG/zip/build.inputs"
   for f in "$STG"/zip/*; do touch -t "$STAMP" "$f"; done
-  _abs="$ROOT/$OUT/$CORE_ZIP"
+  case "$OUT" in /*|?:*) _abs="$OUT/$CORE_ZIP" ;; *) _abs="$ROOT/$OUT/$CORE_ZIP" ;; esac
   (cd "$STG/zip" && zip -X -9 -q "$_abs" COPYING-azahar.txt LICENSE NOTICES.md SOURCE.md azahar_lazpy_libretro.dylib build.inputs)
 }
+
+if [ -n "$INHERIT" ]; then win_release; exit 0; fi
+
+CORE="${LAZ_REL_CORE:-build-core/azahar_lazpy_libretro.dylib}"
+INPUTS="${LAZ_REL_INPUTS:-build-core/build.inputs}"
+APP="${LAZ_REL_APP:-build/testapp.3dsx}"
+TARBALL="${LAZ_REL_TARBALL:-$(pin SRC_FILE)}"
+OSSL="${LAZ_REL_OSSL:-dl/openssl-src/openssl-$(pin OPENSSL_VERSION).tar.gz}"
+SNAP="${LAZ_REL_SNAP:-dl/sysarch-src/citra_system_archives-f470e0c.tar.gz}"
+BUILD="${LAZ_REL_BUILD:-build-core/build}"
+NEWLIB="${LAZ_REL_NEWLIB:-dl/newlib-licence/COPYING.NEWLIB-4.6.0}"
+for f in "$CORE" "$INPUTS" "$APP" "$TARBALL" "$OSSL" "$SNAP" "$NEWLIB" NOTICES.md LICENSE; do
+  [ -f "$f" ] || die "missing input $f"
+done
+
+AZTAG=$(pin AZAHAR_TAG); REV=$(pin LAZPY_REV); TOP=$(pin SRC_TOP); DROP=$(pin LAZ_CORE_DROP); OSV=$(pin OPENSSL_VERSION)
+SRC_SHA=$(pin SRC_SHA256)
+[ "$(sha_of "$TARBALL")" = "$SRC_SHA" ] || die "$TARBALL does not match core/PIN's SRC_SHA256"
+OSSL_SHA=$(grep -A1 '^- Source:' core/OPENSSL.md | grep -o '[0-9a-f]\{64\}' | head -1)
+[ -n "$OSSL_SHA" ] && [ "$(sha_of "$OSSL")" = "$OSSL_SHA" ] || die "$OSSL does not match core/OPENSSL.md's sha256"
+[ "$(sha_of "$SNAP")" = "$SNAP_SHA" ] || die "$SNAP does not match this script's SNAP_SHA"
+[ "$(sha_of "$NEWLIB")" = "$NEWLIB_SHA" ] || die "$NEWLIB does not match this script's NEWLIB_SHA"
+[ "$DROP" = "src/core/hw/default_keys.h src/core/hle/service/http/ctr-common-1-cert.h src/core/hle/service/http/ctr-common-1-key.h externals/libressl" ] \
+  || die "core/PIN's LAZ_CORE_DROP differs from the one the note text describes"
+
+CORE_ZIP="azahar_lazpy_libretro-$AZTAG-lazpy.$REV-macos-arm64.zip"
+SRC_ASSET="azahar-unified-source-$AZTAG-lazpy-nokeys.tar.xz"
+OSSL_ASSET="openssl-$OSV.tar.gz"
+SNAP_ASSET="citra_system_archives-f470e0c.tar.gz"
+BUILD_ASSET="libazahar-py-core-build-$TAG.tar.gz"
+OUT="runs/release/$TAG"; STG="runs/release/$TAG.stage"
+rm -rf "$OUT" "$STG"; mkdir -p "$OUT" "$STG"
+STAMP=202601010000
 
 make_source_asset
 make_source_md

@@ -24,10 +24,11 @@
 # The host zip, libazahar-py-host-<version>-windows-x64.zip or -macos-arm64.zip (<version> is REL_TAG without the v),
 # exists in the release that built it and has no fallback to an older release.
 #
-# The fallback: the macOS core zip and the test app have the same bytes in the previous release. When one of them
+# The fallback: the test app has the same bytes in the previous release (v1.4.0 carries v1.0.0's testapp.3dsx). When it
 # cannot be downloaded from the current release (any curl failure), it is fetched once from the previous release
 # and checked against the same pinned sha256, and "fell back to <tag> for <asset>" goes to stderr. A sha256 mismatch
-# never falls back. The Windows zip has no fallback: before its release is published, fetch says so.
+# never falls back. Neither core zip has a fallback (v1.4.0's lazpy.3 cores exist only in this release): before its
+# release is published, fetch says so.
 #
 # Downloads are untrusted data (docs/map/rules.md rule 2): each lives in its own folder under dl/, is hashed BEFORE
 # it is unpacked, and nothing from a download is ever run here. dl/ and vendor/ are git-ignored. Needs only the macOS
@@ -54,22 +55,25 @@ VKH_VER=1.4.368
 VKH_URL="https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/v$VKH_VER.tar.gz"
 VKH_SHA=5c5c6f64fcce28a24cc934143a048707af036a858e4ed11d7f71fe016006ecda
 # our release: the tag, the base URL and the two assets' sha256 (filled at release time; TBD makes the flag die)
-REL_TAG=v1.3.0
+REL_TAG=v1.4.0
+# REL_TAG_PREV is the page the inherited test app falls back to; no core falls back to it
 REL_TAG_PREV=v1.0.0
 REL_BASE="${LAZ_RELEASE_BASE:-https://github.com/GuyShtainer/libazahar-py/releases/download/$REL_TAG}"
 # the previous release's page: LAZ_RELEASE_BASE_PREV, else (only when LAZ_RELEASE_BASE is not set) the GitHub page
 if [ -n "${LAZ_RELEASE_BASE_PREV:-}" ]; then REL_BASE_PREV=$LAZ_RELEASE_BASE_PREV
 elif [ -z "${LAZ_RELEASE_BASE:-}" ]; then REL_BASE_PREV="https://github.com/GuyShtainer/libazahar-py/releases/download/$REL_TAG_PREV"
 else REL_BASE_PREV=""; fi
-LAZPY_CORE_ZIP=azahar_lazpy_libretro-2126.2-lazpy.2-macos-arm64.zip
-LAZPY_CORE_SHA=ced9a36283ec72318b20f9686601335a2e57699ffb9278f31885697161bb609e
+LAZPY_CORE_ZIP=azahar_lazpy_libretro-2126.2-lazpy.3-macos-arm64.zip
+LAZPY_CORE_SHA=TBD-lazpy3-mac-zip-sha256-set-at-911
+# the test app is v1.0.0's, byte for byte (inherited by v1.4.0)
 TESTAPP_SHA=ba10699831f2a1c88b56de119bd2f8caab465e051eb350954b7be1cd7b027ccd
-# the Windows core zip (in the release only; no fallback)
-LAZPY_CORE_ZIP_WIN=azahar_lazpy_libretro-2126.2-lazpy.2-windows-x64.zip
-LAZPY_CORE_SHA_WIN=9ac64cb8ce7e6e93ea8aff3589bc28961a7974de9979abee0d53bc7d4d084346
+# the Windows core zip (in the release only; no fallback). Pins that start with TBD are placeholders: the flag dies on them,
+# and release_check refuses them (check 11) until 911 sets the real sha256.
+LAZPY_CORE_ZIP_WIN=azahar_lazpy_libretro-2126.2-lazpy.3-windows-x64.zip
+LAZPY_CORE_SHA_WIN=TBD-lazpy3-win-zip-sha256-set-at-911
 # the prebuilt host zips (filled at release time; TBD makes --host die). No fallback: each release carries its own.
-LAZPY_HOST_SHA_WIN=3d86da7321004070eca7d4c4a35596252fd9d0212d8e9a764d6bcf7b41ee640d
-LAZPY_HOST_SHA_MAC=6e62f7e7a83a603bf48fd1d032faa3f0df27d5ee562b7ca55a6f0a05cef8c4db
+LAZPY_HOST_SHA_WIN=TBD-v1.4.0-host-win-sha256-set-at-911
+LAZPY_HOST_SHA_MAC=TBD-v1.4.0-host-mac-sha256-set-at-911
 # ------------------------------------------------------------------------------------------------------------------
 
 FORCE=0; DO_MVK=0; DO_HEADERS=0; DO_CORE=0; DO_APP=0; DO_HOST=0
@@ -209,16 +213,10 @@ if [ "$DO_CORE" -eq 1 ]; then
   esac
   pin_set "$CORE_SHA" --lazpy-core
   [ "$FORCE" -eq 0 ] || rm -f "$LAZPY_DIR/$CORE_FILE" "$LAZPY_DIR/NOTICES.md" "$LAZPY_DIR/SOURCE.md"
-  if [ "$OS_KIND" = mac ]; then
-    # the macOS zip has the same bytes in the previous release: fall back to it when the current page lacks it
-    _fb=""; [ -z "$REL_BASE_PREV" ] || _fb="$REL_BASE_PREV/$CORE_ZIP"
-    get "$REL_BASE/$CORE_ZIP" "$CORE_SHA" "$LAZPY_DIR/$CORE_ZIP" "$_fb"
-  else
-    # no fallback for the Windows zip: it exists only in this release
-    MISSING_HINT="$REL_TAG is not published yet"
-    get "$REL_BASE/$CORE_ZIP" "$CORE_SHA" "$LAZPY_DIR/$CORE_ZIP"
-    MISSING_HINT=""   # the hint belongs to this download only
-  fi
+  # no fallback for either zip: the lazpy.3 cores exist only in this release
+  MISSING_HINT="$REL_TAG is not published yet"
+  get "$REL_BASE/$CORE_ZIP" "$CORE_SHA" "$LAZPY_DIR/$CORE_ZIP"
+  MISSING_HINT=""   # the hint belongs to this download only
   if [ ! -f "$LAZPY_DIR/$CORE_FILE" ] || [ "$(cat "$LAZPY_DIR/.unpacked-sha256" 2>/dev/null)" != "$CORE_SHA" ]; then
     verify "$LAZPY_DIR/$CORE_ZIP" "$CORE_SHA"
     unzip -q -o "$LAZPY_DIR/$CORE_ZIP" "$CORE_FILE" NOTICES.md SOURCE.md -d "$LAZPY_DIR"
