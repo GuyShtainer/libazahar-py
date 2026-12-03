@@ -277,7 +277,7 @@ jobs:
           print("retro_api_version", version)
           if version != 1:
               bad.append(f"retro_api_version is {version}, want 1")
-          for name in ("lazpy_read_memory", "lazpy_write_memory", "lazpy_movie_play", "lazpy_threads"):
+          for name in ("lazpy_read_memory", "lazpy_write_memory", "lazpy_movie_play", "lazpy_threads", "lazpy_exact_inputs", "lazpy_fault"):
               getattr(lib, name)
               print("export ok", name)
           if bad:

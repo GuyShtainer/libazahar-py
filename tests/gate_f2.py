@@ -252,7 +252,8 @@ def exported(core: Path) -> set[str]:
     return {x.split()[-1] for x in run_text([NM, "-gU", str(core)]).splitlines() if x.strip()}
 
 
-LAZPY_EXTRA = ["_lazpy_read_memory", "_lazpy_write_memory", "_lazpy_movie_play", "_lazpy_threads"]
+LAZPY_EXTRA = ["_lazpy_read_memory", "_lazpy_write_memory", "_lazpy_movie_play", "_lazpy_threads",
+               "_lazpy_exact_inputs", "_lazpy_fault"]
 
 
 def symbol_findings(ours: Path, stock: Path, src_root: Path) -> tuple[list[str], list[str]]:
