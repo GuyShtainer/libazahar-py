@@ -26,7 +26,8 @@ none yet
   with 0013, 60 loads: handles 526 -> 530, 0.07 per load, within the 5 % bound (552); Semaphore +4, Event +2 (before:
   4.07 per load, +124 / +122). All 16 patches 0000-0015 apply at fuzz 0 in order on a fresh unpack (main, 02:23).
   Software-renderer A/B impossible (host stops: "the core did not ask for a Vulkan render context", host/api.c:378).
-  Open: the attested release DLL in 909b, the Mac descriptor variant, the strict xfail removed on XPASS.
+  Open: the attested release DLL in 909b, the strict xfail removed on XPASS.
+- 2026-12-03 04:17 Mac: the descriptor variant passes on the Mac release lazpy.3 core (sha a9eed52e...): `test_descriptors_flat_over_loads` passed in Mac G (runs/p9/909b/macG.log; its one failure was the state-boot time under load). Every Mac fixture loads (911 item, 04:15).
 
 ## Pointers
 - Plan section: `docs/plans/phase-9.md:174`
