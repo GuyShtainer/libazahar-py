@@ -4,20 +4,24 @@ This file covers the core `azahar_lazpy_libretro.dylib` and the test app `testap
 
 ## libazahar-py's changes to Azahar
 
-- `0000-lazpy-notices.patch` sha256 c02644c76373dd0e5765a6df5e5bd08b84bddc413d873dca77c54df183414523
+- `0000-lazpy-notices.patch` sha256 5a856750c57c3185eb4978efffba1b1c9df79a6c16b797215d1c651aa2523d65
 - `0001-lazpy-memory-exports.patch` sha256 03f3854c2aa355ec97b42c8d2d77cb0f7d12c6ce19db41c9cff136862f1c869e
 - `0002-lazpy-options.patch` sha256 8af03320ad8d5ddc98a1d022281295ba015bf80e81ddce53a0f9b11e17588ca9
 - `0003-lazpy-run-returns-on-error.patch` sha256 368d51a5f60efd58d5ce53393c33f5d285bd16d495b5d23c5bbc0e228d75c0b2
 - `0004-lazpy-log-filter.patch` sha256 3d82964983bf4f2017f554c2e0510c75dc7fd29ddba2c6c3428c3acd7a079bcc
-- `0005-lazpy-version.patch` sha256 53db282300733927a9c34eaa939cbc7ea49274678b49cf0f023ce3da51574036
+- `0005-lazpy-version.patch` sha256 1b2857013c7cad3468826b5c54c11374ef6f36935fcb4bebb272acfba0a3360d
 - `0006-lazpy-movie-play.patch` sha256 9f88010a9bb55bb517069691b5aa01862b374bbc8ee2e3f54f7f647427cae373
 - `0007-lazpy-no-default-clcert.patch` sha256 7eb5907673a8cfec279a77d6f1cc4a01425f93cea5accf7a0b09a95efd215110
 - `0008-lazpy-no-key-loading.patch` sha256 30cbf8fe8bbe2fd088aba3d66c324ca7a6166126f4e1e6d90f897c7c296687bf
 - `0009-lazpy-thread-regs.patch` sha256 6c09e3b1e2f202428b86f4109234d9d8bda40a9f143236960b86eb445e4db4cf
 - `0010-lazpy-ds-barriers.patch` sha256 7a443f32337ba19f7b8f08b7125a5fa4e6ca376380b75cefc55254acaf323603
 - `0011-lazpy-shader-cache-switch.patch` sha256 64dc6cbf56f8bba45081c0b5802b6587a4b5b5a12493a0bc3fd75927731b1ae5
+- `0012-lazpy-exact-inputs.patch` sha256 859ae5d5d430a3bd012ff6eea19cdd7c389d297ae8337a3bff548b03fa4b8b5d
+- `0013-lazpy-vma-srw-lock.patch` sha256 f630d422884c0f7e9b7353b3749080a1dc68db7740170697d62d63e40b8d4fd9
+- `0014-lazpy-fault-hook.patch` sha256 00f8d45d3fdb2ef99154f357e5497fdf75333acbb79eb87f661b1547c6299d92
+- `0015-lazpy-svc-0x11.patch` sha256 c9b7cf7a6b75c0c4627c7481e0904eb8c8c75deab3ca99593213cebb42982d3d
 
-Each changed file carries a 'Modified by libazahar-py' notice (patch 0000; patches 0007, 0008, 0010 and 0011 add their own for the files they change). Removed before the build: three header files (`src/core/hw/default_keys.h` and the two `src/core/hle/service/http/ctr-common-1-*.h` headers; console key and certificate data, not used by this build) and `externals/libressl/`, the bundled LibreSSL, not used: this build links OpenSSL 3.
+Each changed file carries a 'Modified by libazahar-py' notice (patch 0000; patches 0007, 0008, 0010, 0011 and 0013 add their own for the files they change). Removed before the build: three header files (`src/core/hw/default_keys.h` and the two `src/core/hle/service/http/ctr-common-1-*.h` headers; console key and certificate data, not used by this build) and `externals/libressl/`, the bundled LibreSSL, not used: this build links OpenSSL 3.
 
 ## Azahar
 
@@ -26,6 +30,18 @@ Azahar 2126.2, commit 219d743a1e698101fe1ab8bef43e6563126c3c27, GPLv2 or later, 
 ## Inside Azahar's tree
 
 Files of Azahar's own source that carry another project's notice (listed by holder; the MIT, BSD and Boost notices are quoted verbatim, the GPL-family ones are covered by the GPL text that travels with the binary).
+
+### Advanced Micro Devices, Inc. (the VMA SRW-lock class in vk_common.cpp, patch 0013) (MIT)
+
+Files:
+- `src/video_core/renderer_vulkan/vk_common.cpp`
+
+```text
+// Copyright 2023 Citra Emulator Project
+// Licensed under GPLv2 or any later version
+// Refer to the license.txt file included.
+// Modified by libazahar-py, 2026: on MinGW with libstdc++ the allocator's read-write locks are SRW locks, not std::shared_mutex (see below). The VmaRWMutex class below is VMA's SRW-lock class from vk_mem_alloc.h (Copyright Advanced Micro Devices, Inc., MIT, see externals/vma/LICENSE.txt), reformatted; our changes are GPLv2 or later, as this file.
+```
 
 ### BreadFish64 (MIT)
 
