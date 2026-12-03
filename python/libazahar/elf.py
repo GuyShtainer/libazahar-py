@@ -21,7 +21,7 @@ _EHDR = struct.Struct("<16sHHIIIIIHHHHHH")        # the 52-byte ELF32 header
 _SHDR = struct.Struct("<10I")                     # a 40-byte section header
 _SYM = struct.Struct("<IIIBBH")                   # a 16-byte symbol: name, value, size, info, other, shndx
 EM_ARM = 40
-SHT_SYMTAB, SHT_DYNSYM, SHT_NOBITS = 2, 11, 8
+SHT_SYMTAB, SHT_STRTAB, SHT_DYNSYM, SHT_NOBITS = 2, 3, 11, 8
 STT_NOTYPE, STT_OBJECT, STT_FUNC = 0, 1, 2
 STB_LOCAL, STB_GLOBAL, STB_WEAK = 0, 1, 2
 _KINDS = {STT_NOTYPE: "other", STT_OBJECT: "object", STT_FUNC: "func"}
@@ -101,6 +101,8 @@ def _parse(data: bytes, path: object) -> Dict[str, Symbol]:
         raise ArgumentError(f"{path}: the symbol table has no data in the file")
     if header[9] != _SYM.size and header[9] != 0:
         raise ArgumentError(f"{path}: bad symbol size {header[9]}")
+    if strings[1] != SHT_STRTAB:
+        raise ArgumentError(f"{path}: the symbol table links to a section that is not a string table")
     raw = _slice(data, header[4], header[5], path, "the symbol table")
     names = _slice(data, strings[4], strings[5], path, "the string table")
     found: Dict[str, List[Tuple[int, Symbol]]] = {}

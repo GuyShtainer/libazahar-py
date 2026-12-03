@@ -6,6 +6,7 @@ import os
 import shutil
 import struct
 import sys
+import warnings
 import weakref
 from types import MappingProxyType
 from array import array
@@ -255,13 +256,18 @@ class Emulator:
 
     def _load_symbols(self, elf: Union[str, Path, None]) -> Dict[str, _elf.Symbol]:
         """The ELF symbol table: from ``elf=``, else from the app when it is an ``.elf`` (a stripped one gives an
-        empty table). An explicit ``elf=`` that cannot be read or parsed raises before anything is made."""
+        empty table; one whose symbols do not parse also gives an empty table, with a warning: v1.3.0 ran such an app).
+        An explicit ``elf=`` that cannot be read or parsed raises before anything is made."""
         if elf is not None:
             return _elf.symbols(elf)
         if self._app.suffix.lower() == ".elf":
             try:
                 return _elf.symbols(self._app)
             except _elf.NoSymbolTable:
+                return {}
+            except ArgumentError as exc:
+                warnings.warn(f"{exc}; the app runs with no symbol names (pass elf= to see this as an error)",
+                              RuntimeWarning, stacklevel=3)
                 return {}
         return {}
 
