@@ -16,7 +16,7 @@ ABI 6 (host, `_abi.py`, `HOST-API.md`); the exact table and flag; `CStick`; `sto
 Mac G on the dev lazpy.3 core, then PC G on 908a's DLL; X1, E1, E2, E3 checks and their planted REDs exactly as the plan's row 904 lists. Plan: `docs/plans/phase-9.md:172`.
 
 ## Evidence
-none yet
+- 2026-12-03 02:53 Part A (lane host9 b5460d2..a093adc, merged 664bc07): host ABI 6, Python, docs, live tests. Fast "439 passed, 10 skipped, 108 deselected"; Mac G on the dev core "1 failed, 531 passed, 25 skipped" (the one failure: test_state_boot 5.43 s vs the 2.5 s bound at load 45-95, an A/B against the release core runs); "test-host: 308012 checks, 0 failed". X1 every change on the predicted frame at 0, 8, 15 ms and IR_RST 20 ms, after load_state too; E1 store size 4 at address 4, pc in probe_fault_here, batch ends frame 83; E2 svc 0x11 returns 0; E3 exit row read back. All plants RED. Report /tmp/libazahar-py-host9-report.md. Part B (PC G) running.
 
 ## Pointers
 - Plan section: `docs/plans/phase-9.md:172`

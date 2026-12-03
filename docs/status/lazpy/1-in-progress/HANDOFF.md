@@ -1,35 +1,31 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-03 02:19 (session 3ds-toolkit-a2; night mode since 01:05, Guy: no questions)
+As of: 2026-12-03 02:55 (session 3ds-toolkit-a2; night mode since 01:05, Guy: no questions)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-- laz-906 (main): fixed on the PC dev DLL by patch 0013 (merged 9928b97): the VMA allocator's shared_mutex kept 2
-  winpthreads semaphores per renderer; with 0013, 0.07 handles per load. Open: 909b's attested DLL, the Mac
-  descriptor variant, the strict xfail. Booked 0.53 h, far from the 4 h checkpoint.
-- laz-900 (main): phase 9 runs (plan docs/plans/phase-9.md rev 1). Merged on main at 02:18: design (902), probe
-  app (905), extras (907), release tooling (910, with audit-fu's N6+N4), core patches (903: 0012, 0014, 0015,
-  lazpy.3). Fast tests on merged main: "416 passed, 11 skipped, 92 deselected"; the 4 items are in 5-done.
-- laz-908 part 2 (agent aeca109027c66d3dc, sonnet, started 02:20): the PC dev DLL with 0012, 0014, 0015, lazpy.3
-  (part 1: lane wincore9 67df3d1; D:\lazpy\p9\908\build-dev\azahar_lazpy_dev.dll on 0000-0011, kept as -0011).
-- laz-904 host9 part A (agent a32cab66ced3a229f, sonnet, started 02:20): host + Python + live tests, Mac G on the dev
-  core. Part B (PC G) after 908 part 2.
-- laz-845 (main): N6 and N4 now on main via rel9; the item closes when the next release's host-bin run passes.
+- laz-904 part B (agent a789e4e692e7e91f8, sonnet, started 02:56): PC G of host9 on the lazpy.3 dev DLL (brief
+  docs/briefs/904b-pc-gate.md). Part A merged 664bc07: Mac G 531 passed, 1 failed (test_state_boot 5.43 s vs 2.5 s at
+  load 45-95); main's A/B of that test, dev core vs release core, runs (runs/p9/904/ab-stateboot.txt).
+- laz-906 (main): fixed by patch 0013 on both PC dev DLLs (0.07 and 0.03 handles per load). Open: 909b's attested
+  DLL, the Mac descriptor variant, the strict xfail. Booked 0.53 h, far from the 4 h checkpoint.
+- laz-900 (main): phase 9 runs (plan docs/plans/phase-9.md rev 1). On main: 902, 905, 907, 910, 903, 906's patch,
+  908 (PC dev DLL D:\lazpy\p9\908\build-dev-r3, 0000-0015), 904 part A.
+- laz-845 (main): N6 and N4 on main via rel9; the item closes when the next release's host-bin run passes.
 
 ## Next steps, in order
-1. Done 02:19: the merge commit, 4 items to 5-done, hours rows (core9 02:00-02:18
-   0.31; main 01:53-02:19). Main is merged from extras9, probe9, rel9, core9; delete nothing.
-2. When 908 part 2 and 904 part A are back: dispatch 904 part B (PC G on the new PC dev DLL).
-3. After 904 (both parts) merges: 909 (opus as-built review of the whole p9 diff, patches
-   first; finding to give it: a savestate byte flip mid-file loads silently, no checksum, pre-existing; ip-legal
-   reads the new patch headers), freeze core/, 909b release cores (P1 push of p9 only, after the push check).
-4. Before P1: rewrite commits 6eb43e0 (plan rev 0) and b23ef78 (review) to drop a private project name (local,
+1. When 904 part B and the A/B are back: merge host9pc, close 904 (a timing failure from load is rerun quiet,
+   not loosened).
+2. 909: dispatch the opus review from docs/briefs/909-review.md (set its main sha); ip-legal reads the patch
+   headers 0012-0015; sonnet fixes; freeze core/; 909b release cores (P1 push of p9 only, after the push check).
+3. Before P1: rewrite commits 6eb43e0 (plan rev 0) and b23ef78 (review) to drop a private project name (local,
    unpushed; origin/main is 7c03fb0), after all lanes are merged; then the push check with the needles on stdin.
-5. 910-911 staging v1.4.0 per plan section 6; 912 only on Guy's word.
-6. The PC STAMP full redeploy (deploy_py.py + deploy_win.py) waits for a quiet PC; tell Gen3D and 3DP first.
+4. 910-911 staging v1.4.0 per plan section 6; 912 only on Guy's word.
+5. The PC STAMP full redeploy (deploy_py.py + deploy_win.py) waits for a quiet PC; tell Gen3D and 3DP first.
+6. Morning note for Guy: /tmp/p9-apply.rcXt is a leftover unpack (its removal was blocked); ClearCache can take it.
 
 ## Waiting on Guy (only what blocks a step above)
 - laz-845's N5 (two never-commit patterns that a project rule keeps out of the repo).
