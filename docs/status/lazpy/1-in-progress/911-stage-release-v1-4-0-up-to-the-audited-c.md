@@ -20,6 +20,7 @@ Section 6's list in order: version and docs, fixtures on both machines, the cand
 - 2026-12-03 04:14 911.1 merged a8ceecd (lane rel14docs 49f04ba..046170c): version 1.4.0, `docs/release-notes/v1.4.0.md`, README and STATUS (staged, not published); docs_check rc 0; release_check self-test 66 of 66; fast suite on main after merge 450 passed, 10 skipped. Report `/tmp/libazahar-py-rel14docs-report.md`. 912 follow-ups: CI.md and `examples/ci/macos.yml:27` to v1.4.0 at publish; STATUS's pending claims and head after publish.
 - 2026-12-03 04:15 911.2 Mac half: on the Mac release core (sha a9eed52e...), v1.0.0's fixture loads (1 passed); the v1.4.0 fixture made (`tools/mkfixture.py v1.4.0`: core 2126.2-lazpy.3, app ba106998..., 600 frames); both load (2 passed). Script and lines: `runs/p9/911/mac-fixtures.sh`, `mac-fixtures.txt`. The PC half waits for the attested DLL (P1).
 - 2026-12-03 08:48 911.2's PC half: both release fixtures (v1.0.0 and v1.4.0) load on the attested Windows DLL in PC G (pass, 1.3 s and 1.5 s; 909 Evidence).
+- 2026-12-03 08:50 911.3 part 1: `tools/mkrelease.sh --inherit v1.0.0 --win-artifact runs/p9/909b/attested --out runs/release/v1.4.0` rc 0 in 31 s (runs/p9/911/mkrelease-1.log): 12 assets, both lazpy.3 core zips, SHA256SUMS f45dbc1c... Push check on origin/p9..50047bc (runs/p9/push-3.txt) parts 1, 3, 4, 5 PASS; check 13 2647 blobs 0 hits; part 6 = PC G 08:47 on the same code. P2: p9 f702d3e..50047bc; host-bin.yml run 47053076455 dispatched; test-windows 47053076277 on p9.
 
 ## Pointers
 - Plan section: `docs/plans/phase-9.md:180`
