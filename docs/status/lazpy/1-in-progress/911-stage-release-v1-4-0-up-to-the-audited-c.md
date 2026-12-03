@@ -70,6 +70,9 @@ Section 6's list in order: version and docs, fixtures on both machines, the cand
   line named only the g8 maps; both now name docs/commit-map-g9.tsv too (also the map index), which covers the audit's
   optional S1 sentence in SOURCE.md. Self-test 66 of 66. Restage after this commit; sums changed only in the build-files
   archive (it embeds the commit).
+- 2026-12-03 10:01 the macOS core zip holds that SOURCE.md, so its sha256 moved (bcf4c683... -> 6092d50c...; the dylib inside is
+  unchanged, and the line names the build commit, not HEAD, so it stays fixed now). tools/fetch.sh's LAZPY_CORE_SHA
+  moved with it. Restaged after this commit.
 
 ## Pointers
 - Plan section: `docs/plans/phase-9.md:180`

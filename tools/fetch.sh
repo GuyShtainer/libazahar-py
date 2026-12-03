@@ -64,7 +64,7 @@ if [ -n "${LAZ_RELEASE_BASE_PREV:-}" ]; then REL_BASE_PREV=$LAZ_RELEASE_BASE_PRE
 elif [ -z "${LAZ_RELEASE_BASE:-}" ]; then REL_BASE_PREV="https://github.com/GuyShtainer/libazahar-py/releases/download/$REL_TAG_PREV"
 else REL_BASE_PREV=""; fi
 LAZPY_CORE_ZIP=azahar_lazpy_libretro-2126.2-lazpy.3-macos-arm64.zip
-LAZPY_CORE_SHA=bcf4c683b098354d52a3ad0d67929e6df50bcdd5b8325f724af5a9e811de1426
+LAZPY_CORE_SHA=6092d50c12dbd958ac96d440224323a0d9617708d62f4db0aa87f44f4b82199b
 # the test app is v1.0.0's, byte for byte (inherited by v1.4.0)
 TESTAPP_SHA=ba10699831f2a1c88b56de119bd2f8caab465e051eb350954b7be1cd7b027ccd
 # the Windows core zip (in the release only; no fallback). Pins that start with TBD are placeholders: the flag dies on them,
