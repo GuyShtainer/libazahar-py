@@ -7,7 +7,7 @@ Unofficial: not affiliated with or endorsed by the Azahar project. Report libaza
 
 ## Status
 
-v1.4.0 (staged, not yet published; the latest published release is v1.3.0), with semantic versioning from 1.0.0 (`docs/USING.md` says what is covered). v1.1.0 added Windows; v1.2.0 added
+v1.4.0, with semantic versioning from 1.0.0 (`docs/USING.md` says what is covered). v1.1.0 added Windows; v1.2.0 added
 a command line (`python -m libazahar doctor` and `run`), audio capture, image compare with a pass/fail example, and
 errors that name their log; v1.3.0 adds the host prebuilt (no compiler needed), a recipe for running your own app in
 GitHub Actions (`docs/CI.md`) and a gymnasium-style example; v1.4.0 adds exact-frame inputs, a guest fault record, a guest-exit watch, an ELF symbol reader, new cores (lazpy.3 on both systems) and host ABI 6 (`docs/USING.md` and `STATUS.md` list them). It runs 3DS homebrew headless, with inputs, shots, SD files, savestates, many instances at
@@ -84,8 +84,7 @@ On a stock Mac, `git` and `python3` are shims for the command-line tools (the fi
 and their Python is 3.9, too old): get git from Homebrew or take the repository as a GitHub source zip, and Python 3.10+
 from python.org or Homebrew. On Windows this route passed a fresh-clone check of the full suite on the PC named below (a machine that also has a
 compiler, so it shows that no build step runs, not that none is installed). On macOS it passed on a hosted runner from the
-published v1.3.0 release (the full emulator suite, no `make`; `STATUS.md` has the run; v1.4.0's runs after it is
-published). A checkout from before v1.3.0 has no pins for
+published v1.3.0 and v1.4.0 releases (the full emulator suite, no `make`; `STATUS.md` has the runs). A checkout from before v1.3.0 has no pins for
 it: `--host` stops with one line saying so, and the build routes above still work.
 
 macOS 15 or later on Apple silicon, from the repository folder:

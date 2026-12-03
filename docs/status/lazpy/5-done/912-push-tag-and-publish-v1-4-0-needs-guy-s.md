@@ -34,6 +34,12 @@ As phase 8's D5; needs Guy's word first. Plan: `docs/plans/phase-9.md:181`.
   runner). Not a release defect (the PC ran them all). Fix: LAZ_OPTIONAL_INPUTS (conftest; both live workflows set
   "probe_app old_core"; USING documents it): listed inputs skip with their reason, unlisted still fail; test_paths +3
   cases, fast tests 456 passed. The next push waits for Guy (a red CI run).
+- 2026-12-03 10:49 the CI fix pushed on Guy's word ("Push and rerun (Recommended)"), main 6e9aaec: test-windows 47067687638
+  green; dispatched reruns on the published release: macos-live 47067687361 (host: release) success, pytest 532 passed,
+  44 skipped, 0 errors; test-windows-live 47067692972 success, 78 passed, 28 skipped, RESULT: PASS (lavapipe).
+  STATUS, README and docs/release-notes/v1.4.0.md now say published, with these runs; examples/ci/macos.yml pins v1.4.0.
+  Left as next steps, not this item's exit: the release page's notes still say "Not yet run" for macOS (a `gh release
+  edit` is outward-facing, Guy's word); the PC STAMP redeploy and telling Gen3D, 3DP and 3DS-MCP first.
 
 ## Pointers
 - Plan section: `docs/plans/phase-9.md:181`

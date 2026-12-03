@@ -1,5 +1,5 @@
 ---
-asof: 2026-11-20 22:55
+asof: 2026-12-03 10:51
 ---
 # libazahar-py status: read this first
 
@@ -7,14 +7,15 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md`.
 
 ## Now
-- v1.3.0 (for outside users: the prebuilt host, a CI recipe for your own app, a gymnasium-style example) was
-  published 2026-11-20 ~22:08. Its files matched their checksums on GitHub; after publishing, the no-compiler route
-  passed on both systems (a fresh clone from GitHub on the PC; a hosted macOS runner) and the Windows emulator CI
-  passed on the published core. Phase 8 is done (v1.1.0 to v1.3.0).
-- Nothing runs.
+- v1.4.0 (exact-frame inputs, the guest fault record, ELF symbols and image stats, the Windows state-load leak fix,
+  a fresh macOS core) was published 2026-12-03 10:14. Its files matched their checksums on GitHub; after publishing,
+  the no-compiler route passed on the PC (fresh clone from GitHub) and on a hosted macOS runner, and the Windows
+  emulator CI passed on the published core. Phase 9 is nearly closed.
+- Nothing runs (SlowStop done 2026-12-03 10:51).
 
 ## Next
-- A new phase only on Guy's word: the parked exact-frame inputs (laz-833) needs an opus plan and two review loops.
+- One quiet Mac rerun (state boot alone, and the Mac fresh clone), then phase 9 closes; the PC redeploy for v1.4.0
+  after telling the other projects. See the handoff.
 
 ## Where each item is
 <!-- generated:begin (python3 -I tools/mkprogress.py; do not edit by hand) -->
@@ -23,9 +24,8 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 - in-progress: `docs/status/lazpy/1-in-progress/900-phase-9-plan.md`
 - in-progress: `docs/status/lazpy/1-in-progress/909-merge-the-lanes-review-freeze-the-core-b.md`
 - in-progress: `docs/status/lazpy/1-in-progress/911-stage-release-v1-4-0-up-to-the-audited-c.md`
-- in-progress: `docs/status/lazpy/1-in-progress/912-push-tag-and-publish-v1-4-0-needs-guy-s.md`
 - waiting on Guy: `docs/status/lazpy/3-waiting-on-guy/845-audit-follow-ups.md`
-- files: 1 in `3-waiting-on-guy/`, 0 in `4-not-started/`, 85 in `5-done/`, 1 in `6-parked/`
+- files: 1 in `3-waiting-on-guy/`, 0 in `4-not-started/`, 86 in `5-done/`, 1 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)
