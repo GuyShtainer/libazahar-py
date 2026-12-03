@@ -26,7 +26,7 @@ class HostPaths(NamedTuple):
 # The skip messages of every core, host or emulator fixture start with this, and the tests that use those fixtures carry
 # the needs_core marker (set below). tools/skips_check.py allows exactly such skips in the fast tier.
 NEEDS_CORE = "needs_core: "
-CORE_FIXTURES = {"host_lib", "host_paths", "stock_core", "lazpy_core"}
+CORE_FIXTURES = {"host_lib", "host_paths", "stock_core", "lazpy_core", "lazpy3_core", "old_core", "probe_app"}
 
 
 def pytest_collection_modifyitems(items: list) -> None:
@@ -108,6 +108,48 @@ def lazpy_core() -> Path:
     if not core.is_file():
         _missing(core, "run tools/fetch.sh --lazpy-core, build our core or set LAZ_CORE")
     return core
+
+
+def _exports(core: Path, *names: str) -> bool:
+    """True when the core file holds every name (a byte search of the Mach-O export trie or the PE export names)."""
+    import mmap
+    with open(core, "rb") as handle, mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ) as blob:
+        return all(blob.find(name.encode()) >= 0 for name in names)
+
+
+@pytest.fixture(scope="session")
+def lazpy3_core() -> Path:
+    """The core the tests use (``LAZ_CORE``), which must export lazpy_exact_inputs and lazpy_fault (core lazpy.3)."""
+    from libazahar import _paths
+    core = _paths.core_path()
+    if not core.is_file():
+        _missing(core, "set LAZ_CORE to a lazpy.3 core")
+    if not _exports(core, "lazpy_exact_inputs", "lazpy_fault"):
+        _missing(core, "this core has no lazpy_exact_inputs / lazpy_fault: it is older than lazpy.3")
+    return core
+
+
+@pytest.fixture(scope="session")
+def old_core() -> Path:
+    """A lazpy.2 core for the refusal tests: ``LAZ_CORE_OLD``, else ``build-core/azahar_lazpy_libretro<suffix>``."""
+    from libazahar import _paths
+    env = os.environ.get("LAZ_CORE_OLD")
+    core = Path(env) if env else REPO / "build-core" / f"azahar_lazpy_libretro{_paths.SUFFIX}"
+    if not core.is_file():
+        _missing(core, "set LAZ_CORE_OLD to a lazpy.2 core")
+    if _exports(core, "lazpy_exact_inputs", "lazpy_fault"):
+        pytest.fail(f"{core} already exports the lazpy.3 names: LAZ_CORE_OLD must name a lazpy.2 core")
+    return core
+
+
+@pytest.fixture(scope="session")
+def probe_app() -> tuple:
+    """(the probe app's .3dsx, its .elf): ``build/testapp-probe.*`` (``make testapp-probe`` or runs/p9/905/)."""
+    app, elf = REPO / "build" / "testapp-probe.3dsx", REPO / "build" / "testapp-probe.elf"
+    for path in (app, elf):
+        if not path.is_file():
+            _missing(path, "build the probe app (make testapp-probe) or copy it from runs/p9/905/")
+    return app, elf
 
 
 @pytest.fixture
