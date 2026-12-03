@@ -174,7 +174,7 @@ def test_guest_exit_is_code_10(tmp_path, capsys):
     code, out, _ = run_cli(capsys, "run", "a", "--frames", "9", "--json", "--workdir", str(tmp_path), "--save", "st")
     body = json.loads(out)
     assert code == 10 and body["result"]["stopped_by"] == "guest_exited"
-    assert body["ok"] is False and body["exit_code"] == 10 and body["saved"] is None and "error" not in body
+    assert body["result"] is not None and body["ok"] is False and body["exit_code"] == 10 and body["saved"] is None and "error" not in body
     assert FakeEmu.last.closed
 
 

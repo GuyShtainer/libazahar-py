@@ -73,7 +73,7 @@ boots cold: pass `--workdir` to reuse a warm cache.
 
 `--json` prints one object. On success: `ok`, `exit_code`, `workdir`, `result` (every field of `RunResult`, with the
 paths of the shots; arrays and bytes are left out) and `saved` (or `null`). After a guest exit: `ok` false, `exit_code`
-10, `result` and `saved` `null`, with no `error`. On an error: `ok` false, `exit_code`, `workdir` (`null` when the error
+10, `result` filled (`stopped_by` is `guest_exited`) and `saved` `null`, with no `error`. On an error: `ok` false, `exit_code`, `workdir` (`null` when the error
 came before the folder was made) and `error` with `class`, `message`, `workdir` and `log_path` (the last two are `null`
 when the error has no instance behind it). The exit codes are those of section 3: 0, 2 (a bad argument or flag), 3 (boot failed), 10 (the guest
 exited), 11 (a guest error), 12 (timed out), 13 (the worker or host crashed or could not run, including an
