@@ -6,6 +6,7 @@
 #   devcore-win64.sh src               verify the nokeys tarball, unpack it, apply core/patches (patch -p1 --fuzz 0)
 #   devcore-win64.sh configure         cmake + ninja configure into build-dev/build
 #   devcore-win64.sh build [JOBS]      incremental compile (default -j4); output build-dev/azahar_lazpy_dev.dll
+# LAZ_VARIANT=r3 puts source and build into build-src-r3 / build-dev-r3 (a fresh tree for a newer patch set).
 # Layout (ROOT = two levels above this file): core/PIN-nokeys, core/patches/, dl/azahar-src/src-nokeys.tar.xz,
 # tools/untar_checked.py. Every job takes the shared PC lock LAZ_PC_LOCK (default /d/lazpy/p8/pc.lock) and releases it
 # on exit; a held lock is waited for (45 min), never broken.
@@ -34,10 +35,12 @@ cd "$ROOT"
 PIN=core/PIN-nokeys
 pin() { sed -n "s/^$1=//p" "$PIN"; }
 sha_of() { sha256sum "$1" | cut -d' ' -f1; }
-BUILD_SRC="$ROOT/dl/azahar-src/build-src"
+# LAZ_VARIANT (e.g. r3) gives a second source and build folder side by side: build-src-r3 and build-dev-r3
+V="${LAZ_VARIANT:+-$LAZ_VARIANT}"
+BUILD_SRC="$ROOT/dl/azahar-src/build-src$V"
 TOP="$(pin SRC_TOP)"
 TREE="$BUILD_SRC/$TOP"
-OUT="$ROOT/build-dev"
+OUT="$ROOT/build-dev$V"
 case "$MODE" in
   pkgs)
     take_lock
