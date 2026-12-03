@@ -13,7 +13,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
   - laz-905 probe9 (main): built 01:39 on lane probe9 (af6212f, unmerged; merges at 909). .3dsx/.elf in
     runs/p9/905/, sha256 equal on both machines; ring at symbol g_probe_ring; settings sdmc:/probe/control.txt.
     Unproven until 904's live runs: IR_RST period change, svc 0x11's value, the fault at address 4, the timing.
-  - laz-907 extras9 (agent a5a94e40c14740c07, sonnet): ELF reader, image stats, CLI --elf/--watch; started 01:55.
+  - laz-907 extras9 (main): built 02:04 on lane extras9 (6 commits to 59d6775; unmerged): fast tests 407 passed;
+    live CLI --elf/--watch on Mac and PC. USING 2a now says `result` is filled after a guest exit (shipped behaviour).
   - laz-910 rel9 (main): built 02:02 on lane rel9 (8bf9b13 audit-fu merge, 1bcc25f, 3b9640f; unmerged): self-test
     66 of 66. Placeholders for 911: the core and host sha pins (FAIL/PEND until filled). Live Mac checks unproven.
   - laz-906 leak9 part 2 (agent a67bfd3793ff7fdca, sonnet, box 2.5 h, started 01:57): renderer A/B, then the PC
