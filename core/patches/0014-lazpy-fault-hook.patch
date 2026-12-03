@@ -1,0 +1,122 @@
+--- a/src/citra_libretro/citra_libretro.cpp
++++ b/src/citra_libretro/citra_libretro.cpp
+@@ -106,6 +106,7 @@ void retro_deinit() {
+     // libazahar-py: exact inputs never outlive the core.
+     LibRetro::SetExactInputs(false);
+     VideoCore::g_vblank_hook = nullptr;
++    Memory::g_fault_hook = nullptr;
+     if (Core::System::GetInstance().IsPoweredOn()) {
+         Core::System::GetInstance().Shutdown();
+     }
+@@ -979,6 +980,48 @@ extern "C" int lazpy_exact_inputs(int on) {
+     }
+ }
+ 
++// libazahar-py: the first unmapped CPU load or store since the last call, and how many there were. Plain C, five
++// little-endian u32 fields, 20 bytes. kind: 1 load, 2 store. Statics of this frontend: nothing is allocated, and a
++// state load keeps them. The access itself behaves as stock (a load reads 0, a store is dropped).
++struct lazpy_fault {
++    uint32_t addr;
++    uint32_t pc; // the JIT's PC when the access ran: approximate, not always the faulting instruction
++    uint32_t kind;
++    uint32_t size;
++    uint32_t count;
++};
++static_assert(sizeof(lazpy_fault) == 20, "lazpy_fault is 20 bytes");
++
++static lazpy_fault lazpy_fault_first{};
++static uint32_t lazpy_fault_count = 0;
++
++static void lazpy_fault_hook(u32 addr, u32 pc, int kind, int size) {
++    if (lazpy_fault_count == 0) {
++        lazpy_fault_first.addr = addr;
++        lazpy_fault_first.pc = pc;
++        lazpy_fault_first.kind = static_cast<uint32_t>(kind);
++        lazpy_fault_first.size = static_cast<uint32_t>(size);
++    }
++    if (lazpy_fault_count != UINT32_MAX) {
++        lazpy_fault_count++;
++    }
++}
++
++// Returns the number of unmapped accesses seen since the last call; copies the first one to *out when out is not
++// null (count included, 0 fields when none); clears the record; arms the hook when arm is non-zero, else disarms it.
++// Call between frames.
++extern "C" int lazpy_fault(int arm, struct lazpy_fault* out) {
++    const uint32_t count = lazpy_fault_count;
++    if (out != nullptr) {
++        *out = lazpy_fault_first;
++        out->count = count;
++    }
++    lazpy_fault_first = {};
++    lazpy_fault_count = 0;
++    Memory::g_fault_hook = (arm != 0) ? &lazpy_fault_hook : nullptr;
++    return static_cast<int>(count > static_cast<uint32_t>(INT32_MAX) ? INT32_MAX : count);
++}
++
+ void retro_cheat_reset() {}
+ 
+ void retro_cheat_set(unsigned index, bool enabled, const char* code) {}
+--- a/src/citra_libretro/libretro.osx.def
++++ b/src/citra_libretro/libretro.osx.def
+@@ -31,3 +31,4 @@ _lazpy_write_memory
+ _lazpy_movie_play
+ _lazpy_threads
+ _lazpy_exact_inputs
++_lazpy_fault
+--- a/src/core/memory.cpp
++++ b/src/core/memory.cpp
+@@ -565,6 +565,8 @@ void MemorySystem::UnregisterPageTable(std::shared_ptr<PageTable> page_table) {
+     }
+ }
+ 
++void (*g_fault_hook)(u32 addr, u32 pc, int kind, int size) = nullptr;
++
+ template <typename T>
+ void MemorySystem::UnmappedAccess(const VAddr vaddr, const T value, bool read) {
+     const std::string mode = (read ? "Read" : "Write");
+@@ -624,6 +626,11 @@ T MemorySystem::Read(const std::shared_ptr<PageTable>& page_table, const VAddr v
+     case PageType::Unmapped: {
+ 
+         UnmappedAccess<ReadType>(vaddr, 0, true);
++        if constexpr (!is_optional) {
++            if (g_fault_hook != nullptr) {
++                g_fault_hook(vaddr, impl->GetPC(), 1, static_cast<int>(read_size));
++            }
++        }
+ 
+         if constexpr (is_optional) {
+             return std::nullopt;
+@@ -719,6 +726,9 @@ void MemorySystem::Write(const std::shared_ptr<PageTable>& page_table, const VAd
+     switch (type) {
+     case PageType::Unmapped:
+         (void)UnmappedAccess<T>(vaddr, data, false);
++        if (g_fault_hook != nullptr) {
++            g_fault_hook(vaddr, impl->GetPC(), 2, static_cast<int>(sizeof(T)));
++        }
+         return;
+     case PageType::Memory:
+         ASSERT_MSG(false, "Mapped memory page without a pointer @ {:08X}", vaddr);
+@@ -774,6 +784,9 @@ bool MemorySystem::WriteExclusive(const VAddr vaddr, const T data, const T expec
+     switch (type) {
+     case PageType::Unmapped:
+         (void)UnmappedAccess<T>(vaddr, data, false);
++        if (g_fault_hook != nullptr) {
++            g_fault_hook(vaddr, impl->GetPC(), 2, static_cast<int>(sizeof(T)));
++        }
+         return true;
+     case PageType::Memory:
+         ASSERT_MSG(false, "Mapped memory page without a pointer @ {:08X}", vaddr);
+--- a/src/core/memory.h
++++ b/src/core/memory.h
+@@ -264,6 +264,10 @@ enum class FlushMode {
+     FlushAndInvalidate,
+ };
+ 
++/// libazahar-py: called for every unmapped CPU load or store (and single-word kernel access), after the stock
++/// handling, never for code fetches. kind: 1 load, 2 store. Null: stock behaviour.
++extern void (*g_fault_hook)(u32 addr, u32 pc, int kind, int size);
++
+ class MemorySystem {
+ public:
+     explicit MemorySystem(Core::System& system);
