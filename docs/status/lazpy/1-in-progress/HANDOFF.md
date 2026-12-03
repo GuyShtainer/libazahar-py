@@ -1,67 +1,56 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-03 01:05 (session 3ds-toolkit-a2; night mode from 01:05, Guy: no questions)
+As of: 2026-12-03 02:19 (session 3ds-toolkit-a2; night mode since 01:05, Guy: no questions)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-- laz-845 (main): the v1.3.0 audit's follow-ups on lane `audit-fu` (.claude/worktrees/audit-fu), commit 56904d1,
-  unmerged; it lands with the next release.
-- Wave 0 of phase 9 (plan section 4), lanes under .claude/worktrees/<lane>, reports /tmp/libazahar-py-<lane>-report.md:
-  - laz-905 probe9 (main): built 01:39 on lane probe9 (af6212f, unmerged; merges at 909). .3dsx/.elf in
-    runs/p9/905/, sha256 equal on both machines; ring at symbol g_probe_ring; settings sdmc:/probe/control.txt.
-    Unproven until 904's live runs: IR_RST period change, svc 0x11's value, the fault at address 4, the timing.
-  - laz-907 extras9 (main): built 02:02 on lane extras9 (6 commits to 59d6775; unmerged): fast tests 407 passed;
-    live CLI --elf/--watch on Mac and PC. USING 2a now says `result` is filled after a guest exit (shipped behaviour).
-  - laz-910 rel9 (main): built 02:02 on lane rel9 (8bf9b13 audit-fu merge, 1bcc25f, 3b9640f; unmerged): self-test
-    66 of 66. Placeholders for 911: the core and host sha pins (FAIL/PEND until filled). Live Mac checks unproven.
-  - laz-906 leak9 part 2 (agent a67bfd3793ff7fdca, sonnet, box 2.5 h, started 01:57): renderer A/B, then the PC
-    semaphore stack log, then patch 0013. Part 1 (5a2d0c1): 2.10 Semaphore handles per load on v1.3.0. The 4 h
-    checkpoint for Guy counts from 906's hours (0.10 so far); at night it is parked as a (night) question.
-  - laz-903 core9 (agent a175fc404b8852dc7, sonnet, started 02:00): patches 0012, 0014, 0015 and lazpy.3 in the
-    Mac dev tree runs/p9/devcore-mac (core9 owns it). Its base build (0000-0011, LTO off) finished 01:58.
-  (Guy 2026-12-03 ~00:5x via the goodnight round: "if there are more ways of improving it, so my other sessions would
-  benefit than sure, plan these features and build them"). Push/release still need his word.
-
-Phase 8 is finished. v1.3.0 is published (2026-11-20 ~22:08, tag at c2b0bb1, 15 files, digests equal SHA256SUMS);
-the legal audit said shippable (runs/reviews/release-legal-audit-v1.3.0.md, private). After publishing, the
-no-compiler route passed on both systems (a fresh clone from GitHub on the PC; macos-live with `host: release`)
-and test-windows-live passed on the published core (laz-840 Evidence). All PC jobs go through one shared PC lock
-(D:/lazpy/p8/pc.lock).
+- laz-906 leak9 part 2 (agent a67bfd3793ff7fdca, sonnet, box 2.5 h from 01:57): renderer A/B, the PC semaphore
+  stack log on the dev DLL, then patch 0013 (number reserved). Part 1 (5a2d0c1, unmerged): 2.10 handles per load on
+  v1.3.0, all Semaphore. On the PC dev DLL judge Semaphores only (it adds a dev-only Event leak). The 4 h checkpoint
+  for Guy counts 906's booked hours (0.10 so far); at night it goes into Waiting on Guy as a (night) question.
+- laz-900 (main): phase 9 runs (plan docs/plans/phase-9.md rev 1). Merged on main at 02:18: design (902), probe
+  app (905), extras (907), release tooling (910, with audit-fu's N6+N4), core patches (903: 0012, 0014, 0015,
+  lazpy.3). Fast tests on merged main: "416 passed, 11 skipped, 92 deselected"; the 4 items are in 5-done.
+- laz-908 (main): part 1 done (lane wincore9 67df3d1, unmerged; tools/pc/devcore-win64.sh): PC dev DLL
+  D:\lazpy\p9\908\build-dev\azahar_lazpy_dev.dll + core-dev.map, on 0000-0011.
+- laz-845 (main): N6 and N4 now on main via rel9; the item closes when the next release's host-bin run passes.
 
 ## Next steps, in order
-0. Before any push of branch p9: commits 6eb43e0 (plan rev 0) and b23ef78 (the review) carry a private project
-   name. They are local and unpushed (origin/main is 7c03fb0). Rewrite them to drop the word, then scan every commit
-   since 7c03fb0 with the private needles.
-1. Nothing is planned past phase 8. The next core phase (laz-833 exact-frame inputs, with laz-829's leak fix) is
-   parked and needs a plan (opus: plan, two review loops) and Guy's go. Asks from Gen3D and 3DPlatinum go to laz-500.
-2. The v1.3.0 audit's follow-ups (laz-845): N6 and N4 are done on lane `audit-fu`; merge with the next release.
-   N5 waits for Guy (the item's notes say why).
-3. The PC STAMP (C:\lazpy\STAMP.json) got a quick refresh about 11:00 on Guy's word ("Quick refresh, redeploy later"):
-   only core/options-lazpy.txt's drift hash changed. The full redeploy (deploy_py.py + deploy_win.py with the new
-   profile) waits for a quiet PC moment. Tell Gen3D and 3DP the new deploy ids a little BEFORE it (Gen3D's lanes
-   remake their savestate checkpoints after it).
-4. Done 2026-12-03: docs_check now walks the files on disk when there is no .git (the PC lane copy).
-5. History rewrite leftovers (private): the commit map runs/p8/c6/commit-map-private.txt and the deleted CI run list
-   runs/p8/c6/deleted-ci-runs-private.txt stay out of git. Old ids survive only inside GitHub's cached objects until
-   its own clean-up; Guy may ask GitHub Support for a purge.
+1. Done 02:2x: the merge commit, 4 items to 5-done, hours rows (core9 02:00-02:18
+   0.31; main 01:53-02:20). Main is merged from extras9, probe9, rel9, core9; delete nothing.
+2. Dispatch 908 part 2 (sonnet): apply 0012, 0014, 0015 + lazpy.3 to the PC dev tree D:\lazpy\p9\908 (incremental,
+   PC lock; leak9 works on its own copy D:\lazpy\p9\906\tree). Gives host9 its PC DLL.
+3. Dispatch 904 host9 (sonnet, worktree from main): ABI 6 host side, exact table flag, CStick, stop_on_fault,
+   RunResult.fault, exit watch row, NeedsLazpyCore, host/pins.h accepting lazpy.3 (core9 needed LAZ_ANY_CORE=1),
+   USING 4/7/10a/12a; fake-worker tests; live tests on the Mac dev core
+   (runs/p9/devcore-mac/build-core/build/bin/Release/azahar_libretro.dylib) with the probe app (runs/p9/905/);
+   Mac G first, PC G after 908 part 2. Plan section 5 row 904 is the gate. Split into two parts if over ~100 calls.
+4. When 906 has its fix: merge leak9 and wincore9, then 909 (opus as-built review of the whole p9 diff, patches
+   first; finding to give it: a savestate byte flip mid-file loads silently, no checksum, pre-existing; ip-legal
+   reads the new patch headers), freeze core/, 909b release cores (P1 push of p9 only, after the push check).
+5. Before P1: rewrite commits 6eb43e0 (plan rev 0) and b23ef78 (review) to drop a private project name (local,
+   unpushed; origin/main is 7c03fb0), after all lanes are merged; then the push check with the needles on stdin.
+6. 910-911 staging v1.4.0 per plan section 6; 912 only on Guy's word.
+7. The PC STAMP full redeploy (deploy_py.py + deploy_win.py) waits for a quiet PC; tell Gen3D and 3DP first.
 
 ## Waiting on Guy (only what blocks a step above)
 - laz-845's N5 (two never-commit patterns that a project rule keeps out of the repo).
-- Pushes: each one needs his word, and after a red CI run he is asked again before the next push.
-- The PC install of diffutils and actionlint: the classifier denied it; Guy was asked and has not answered.
+- Pushes: P1 and P2 on branch p9 are granted (expected-green, after the push check); main, tags and publishing need
+  his word. After a red CI run he is asked again before the next push.
+- actionlint on the PC: the classifier denied the install earlier (diffutils got installed by 908a's pacman run).
 The full list is generated into `docs/status/README.md`.
 
 ## Pointers
-- Plan: `docs/plans/phase-8.md` (rev 1; phase D at line 208, Q4 at line 314).
-- Items: 830, 835 and 840 in 5-done; 833 parked (next core phase, with laz-829's leak fix).
-- PC commands: `docs/map/runners.md` (Windows PC section); the release staging dir D:/lazpy/p8/c6 (art = the
-  v1.2.0 Windows core's CI artifact, rel/v1.2.0 = the published files).
-- Progress page: https://claude.ai/artifact/TFaGBKNbr5pDFZGDCNJUgH. Republish it only inside the progress command
-  or when Guy asks.
-- Rules that bite every turn, and the stop list's place: `docs/map/rules.md`. Everything else: `docs/map/README.md`.
-- Lean startup (shift step 8, 2026-12-03): before = 32.0k at startup, about 48k oriented (the 2026-11-16 session). The
-  next fresh session runs `python3 -I ~/.claude/skills/shift/ctxmeasure.py ~/VSCodeProjects/3ds-toolkit` and writes
-  before -> after into ~/.claude/CLAUDE-plan.md.
+- Plan: `docs/plans/phase-9.md` rev 1 (section 4 lanes and pushes, 5 steps, 6 staging); review
+  `docs/reviews/phase-9-plan-review.md`; design `docs/research/p9-design.md`, shapes `docs/research/p9-api.md`.
+- Lane reports: /tmp/libazahar-py-<lane>-report.md. Briefs from docs/briefs/TEMPLATE.md. Worktrees .claude/worktrees/.
+- Mac dev core tree: runs/p9/devcore-mac (own dl/, core/, tools/ copies; build with LAZ_ROOT, LAZ_CORE_PIN,
+  LAZ_CORE_PATCHES set to it and LAZ_CORE_LTO=OFF, under tools/maclock.sh).
+- PC commands: `docs/map/runners.md`; leak rerun: lane leak9's pc-leak906.sh (args: PC lane dir, baseline, DLL).
+- Progress page: https://claude.ai/artifact/TFaGBKNbr5pDFZGDCNJUgH (republish only in /progress or on Guy's ask).
+- Rules: `docs/map/rules.md`. Everything else: `docs/map/README.md`.
+- Lean startup: before = 32.0k at startup, about 48k oriented; the next fresh session runs
+  `python3 -I ~/.claude/skills/shift/ctxmeasure.py ~/VSCodeProjects/3ds-toolkit` and records before -> after.
