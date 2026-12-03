@@ -194,6 +194,7 @@ static const struct { const char *name; int32_t offset; int32_t size; } field_ro
     { "const.AZH_MAX_SHOTS", (int32_t)AZH_MAX_SHOTS, 0 },
     { "const.AZH_PATH_MAX", (int32_t)AZH_PATH_MAX, 0 },
     { "const.AZH_INPUT_INTS", (int32_t)AZH_INPUT_INTS, 0 },
+    { "const.AZH_SCRIPT_INTS", (int32_t)AZH_SCRIPT_INTS, 0 },
     { "const.AZH_IN_FRAME", (int32_t)AZH_IN_FRAME, 0 },
     { "const.AZH_IN_BUTTONS", (int32_t)AZH_IN_BUTTONS, 0 },
     { "const.AZH_IN_TOUCH_X", (int32_t)AZH_IN_TOUCH_X, 0 },

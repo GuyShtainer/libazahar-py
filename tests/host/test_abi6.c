@@ -93,10 +93,25 @@ static void test_fault(void)
     check(a.count == INT32_MAX, "fault: the count saturates");
 }
 
+static void test_fault_note(void)
+{
+    azh_fault_acc a;
+
+    memset(&a, 0, sizeof a);
+    check(azh__fault_note(&a, 4, 0, 0u, 0u, 0u, 0u) == 0 && a.count == 0, "note: no fault in a frame");
+    check(azh__fault_note(&a, 5, -1, 9u, 9u, 1u, 4u) == 0 && a.count == 0, "note: a negative count is no fault");
+    /* the frame whose run failed is polled like any other: its fault is the first and is kept */
+    check(azh__fault_note(&a, 6, 1, 0x40u, 0x00100010u, AZH_FAULT_LOAD, 4u) == 1 && a.count == 1 && a.frame == 6 &&
+          a.addr == 0x40u && a.kind == AZH_FAULT_LOAD, "note: a fault in a frame that failed is recorded");
+    check(azh__fault_note(&a, 7, 2, 0x50u, 0x00100020u, AZH_FAULT_STORE, 4u) == 1 && a.count == 3 && a.frame == 6,
+          "note: a later frame adds to the count and keeps the first");
+}
+
 void test_abi6(void)
 {
     test_cstick();
     test_script();
     test_flags();
     test_fault();
+    test_fault_note();
 }

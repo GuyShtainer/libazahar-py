@@ -141,6 +141,14 @@ int azh__core_flags_check(const azh_batch *b, int is_lazpy, int has_exact, int h
     return 0;
 }
 
+int azh__fault_note(azh_fault_acc *a, int64_t frame, int n, uint32_t addr, uint32_t pc, uint32_t kind, uint32_t size)
+{
+    uint32_t count = (n > 0) ? (uint32_t)n : 0u;
+
+    azh__fault_add(a, frame, addr, pc, kind, size, count);
+    return (count > 0u) ? 1 : 0;
+}
+
 void azh__fault_add(azh_fault_acc *a, int64_t frame, uint32_t addr, uint32_t pc, uint32_t kind, uint32_t size,
                     uint32_t count)
 {
