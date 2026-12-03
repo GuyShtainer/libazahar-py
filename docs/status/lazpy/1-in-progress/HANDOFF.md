@@ -1,19 +1,17 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-03 09:48 (session 3ds-toolkit-a2; Guy is back, night mode off)
+As of: 2026-12-03 10:03 (session 3ds-toolkit-a2; Guy is back, night mode off)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-- laz-911 (abdb1ec22c9104dd1): 911.7 release-legal-audit (opus) on candidate 19bae47, staged copy runs/p9/911/staged-audit
-  (SHA256SUMS d1fc1e53...), brief runs/p9/911/audit-brief-v1.4.0.md; report runs/reviews/release-legal-audit-v1.4.0.md.
-- laz-911 (main): done 911.4 PC (559 passed, Windows v1.4.0 fixture in runs/p9/911/fixture-win), 911.5 (21 PASS, only the
-  37 accepted history hits); 911.6: 3DP asked (09:48) for one job on opt-in folders deploy-py-0bc0268abc /
-  deploy-win-7e660cc307 (Gen3D when a session runs). Left: the Mac clone rerun (runs/p9/911/clone/mac.sh) when the Mac load is under ~10
-  (run 2 failed only two time bounds at load 53-65); after the audit: fixes, restage,
-  compare sums, last pre-push (relcheck-7 recipe: runs/p9/911/pre), stop and report (911.8).
+- laz-911 (main): staged and audited. Audit (opus) SHIPPABLE; its S1/S2/N1 are fixed (254098b, 188acba, 60943a3, 07f5df9);
+  restaged from 07f5df9: runs/release/v1.4.0 (14 files, SHA256SUMS sha256 8f76beac...). Trial pre-push on 188acba
+  (runs/p9/911/pre2.sh, needles on stdin): 21 PASS, only the 37 accepted history hits. 3DP's trial job passed (911.6).
+  911.8 reported to Guy 10:04. Left: the Mac quiet rerun (runs/p9/911/quiet.sh, background, waits for load < 10) and,
+  on Guy's word for 912: restage, `sh runs/p9/911/pre2.sh runs/p9/911/pre3` on the final HEAD, tag that commit.
 - laz-909 (main): 909b nearly done. PC G on the attested DLL passed 08:47 (561 passed, no leak xfail; 909 Evidence);
   Mac G 04:01 545 passed, 1 failed (state boot 4.9 s vs 2.5 s under load 58; A/B alike). Left: one quiet rerun of
   test_state_boot alone (runs/p9/909b/ab-stateboot.sh pattern) when the Mac load is under ~10; then 909 to done.
@@ -21,10 +19,9 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
   main = p9 = f702d3e on GitHub (history rewritten 08:03, Guy's word; tests green on both).
 
 ## Next steps, in order
-1. 911.4: `tools/clone_check.sh` from a local bundle on the Mac and the PC (full suite, emulator required, --list w7;
-   runners.md). Restage after every commit (build-files embeds HEAD). Windows core: runs/p9/909b/attested/; host
-   zips: runs/p9/911/host/. Then 911.5-911.8 per plan section 6 (fresh-clone runs on both machines, --pre-push,
-   Gen3D and 3DP runs through Guy, release-legal-audit), stop and report. 912 only on Guy's word.
+1. 912, on Guy's word only: restage; `sh runs/p9/911/pre2.sh runs/p9/911/pre3` (needles on stdin) on the final HEAD;
+   tag v1.4.0 on that commit; push main and the tag; publish the page from runs/release/v1.4.0 (plan section 6); then
+   CI.md and examples/ci/macos.yml move to v1.4.0, and the published-release runs (macos-live host: release) follow.
 2. The quiet state-boot rerun (step above). The old lazpy.2 dylib stays at runs/p9/core-lazpy2/.
 3. The PC STAMP full redeploy (deploy_py.py + deploy_win.py) waits for a quiet PC; tell Gen3D and 3DP first.
 4. /tmp/p9-apply.rcXt is a leftover unpack (its removal was blocked); ClearCache can take it.
@@ -32,6 +29,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 
 ## Waiting on Guy (only what blocks a step above)
 - laz-845's N5 (two never-commit patterns that a project rule keeps out of the repo).
+- 912: tag, push and publish v1.4.0 (the staged and audited candidate; asked 10:04).
 - Pushes: P2 on branch p9 is granted (after the push check); main, tags and publishing need his word. After a red
   CI run he is asked again before the next push (asked 08:4x for the skip fix: "Push main and p9", done).
 - GitHub Support purge of the pre-rewrite commits (audit N2; still fetchable by id): outward-facing, Guy's call.

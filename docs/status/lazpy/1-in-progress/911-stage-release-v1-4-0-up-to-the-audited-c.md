@@ -73,6 +73,9 @@ Section 6's list in order: version and docs, fixtures on both machines, the cand
 - 2026-12-03 10:01 the macOS core zip holds that SOURCE.md, so its sha256 moved (bcf4c683... -> 6092d50c...; the dylib inside is
   unchanged, and the line names the build commit, not HEAD, so it stays fixed now). tools/fetch.sh's LAZPY_CORE_SHA
   moved with it. Restaged after this commit.
+- 2026-12-03 10:04 911.8: restaged from 07f5df9 (runs/release/v1.4.0, 14 files, SHA256SUMS sha256 8f76beac...; pins PASS, the
+  macOS core zip held 6092d50c... across the restage). Stopped and reported to Guy; 912 waits for his word. The Mac
+  quiet rerun (state boot, the Mac fresh clone) still waits for the load (59 at 10:03).
 
 ## Pointers
 - Plan section: `docs/plans/phase-9.md:180`
