@@ -65,6 +65,11 @@ Section 6's list in order: version and docs, fixtures on both machines, the cand
   the exploit framing (now "a debugger-class observer: it gates and decrypts nothing"). N2 (ask GitHub Support to purge
   the pre-rewrite commits, outward-facing) goes to Guy; N4 (the macOS host binaries are not run after signing in
   host-bin.yml) and N5 (two never-commit name patterns) stay as notes; the KB entries the audit proposed go in at /learn.
+- 2026-12-03 09:59 trial pre-push check on 188acba (fresh clone, runs/p9/911/pre2.sh, needles on stdin): 21 PASS, FAIL 12 = the same
+  37 accepted history hits, check 13 0 hits in 2667 blobs. Its build.inputs note and the staged SOURCE.md's commit-map
+  line named only the g8 maps; both now name docs/commit-map-g9.tsv too (also the map index), which covers the audit's
+  optional S1 sentence in SOURCE.md. Self-test 66 of 66. Restage after this commit; sums changed only in the build-files
+  archive (it embeds the commit).
 
 ## Pointers
 - Plan section: `docs/plans/phase-9.md:180`
