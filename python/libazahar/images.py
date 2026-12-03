@@ -1,6 +1,6 @@
 """Pictures: a stable digest of the two screens, and a compare of two pictures with a diff image.
 
-Needs nothing but the standard library for ``digest``. ``compare`` needs numpy (``pip install 'libazahar-py[numpy]'``),
+Needs nothing but the standard library for ``digest`` and ``stats``. ``compare`` needs numpy (``pip install 'libazahar-py[numpy]'``),
 which is imported only when it is called. The PNG reader accepts only the host's own files (8-bit RGBA, filter 0 on
 every row, one IDAT chunk) and refuses every other PNG with an ``ArgumentError``.
 """
@@ -11,11 +11,11 @@ import struct
 import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Sequence, Union
+from typing import Any, Sequence, Tuple, Union
 
 from .errors import ArgumentError
 
-__all__ = ["digest", "compare", "CompareResult"]
+__all__ = ["digest", "compare", "CompareResult", "stats", "ImageStats"]
 
 Picture = Union[str, Path, Any]         # a PNG path, or an (H, W, 4) uint8 array
 _SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -68,9 +68,9 @@ def _chunks(data: bytes) -> list:
     return chunks
 
 
-def _read_png(path: Union[str, Path]) -> Any:
-    """Read a PNG written by the host as an ``(H, W, 4)`` uint8 array. Any other PNG raises ``ArgumentError``."""
-    numpy = _numpy()
+def _decode_png(path: Union[str, Path]) -> Tuple[int, int, bytes]:
+    """Read a PNG written by the host: ``(width, height, rgba)`` with the RGBA bytes of every row, top to bottom. Standard
+    library only. Any other PNG raises ``ArgumentError``."""
     try:
         data = Path(path).read_bytes()
     except OSError as exc:
@@ -95,10 +95,16 @@ def _read_png(path: Union[str, Path]) -> Any:
         raise ArgumentError(f"{path}: damaged pixel data ({exc})") from exc
     if len(raw) != row * height:
         raise ArgumentError(f"{path}: pixel data has the wrong size")
-    rows = numpy.frombuffer(raw, dtype=numpy.uint8).reshape(height, row)
-    if rows[:, 0].any():
+    if any(raw[0::row]):
         raise ArgumentError(f"{path}: only filter 0 on every row is accepted")
-    return rows[:, 1:].reshape(height, width, 4)
+    return width, height, b"".join(raw[y * row + 1:(y + 1) * row] for y in range(height))
+
+
+def _read_png(path: Union[str, Path]) -> Any:
+    """Read a PNG written by the host as an ``(H, W, 4)`` uint8 array. Any other PNG raises ``ArgumentError``."""
+    numpy = _numpy()
+    width, height, rgba = _decode_png(path)
+    return numpy.frombuffer(rgba, dtype=numpy.uint8).reshape(height, width, 4)
 
 
 def _write_png(path: Path, pixels: Any) -> None:
@@ -186,3 +192,50 @@ def compare(a: Picture, b: Picture, *, max_delta: int = 0, max_pixels: int = 0) 
     over_mask = delta > max_delta
     over = int(over_mask.sum())
     return _make_result(int(delta.max()), int((delta > 0).sum()), over, over <= max_pixels, delta > 0, over_mask)
+
+
+_SCREEN_WIDTHS = {400 * 240 * 4: 400, 320 * 240 * 4: 320}
+
+
+@dataclass(frozen=True)
+class ImageStats:
+    """What ``stats`` found in one picture. ``colours``: distinct RGB values (alpha ignored). ``mean_luma``: the mean of
+    0.299 R + 0.587 G + 0.114 B over all pixels, 0.0 to 255.0. ``digest``: SHA-256 hex of the RGBA bytes, rows top to
+    bottom (one picture, so it is not ``digest((top, bottom))`` of two screens)."""
+
+    width: int
+    height: int
+    colours: int
+    mean_luma: float
+    digest: str
+
+
+def _stats_pixels(picture: Any) -> Tuple[int, int, bytes]:
+    """``(width, height, rgba)`` of a PNG path, one screen of bytes, or an (H, W, 4) uint8 array (duck-typed)."""
+    if isinstance(picture, (str, Path)):
+        return _decode_png(picture)
+    if isinstance(picture, (bytes, bytearray, memoryview)):
+        data = bytes(picture)
+        width = _SCREEN_WIDTHS.get(len(data))
+        if width is None:
+            raise ArgumentError(f"a screen is {400 * 240 * 4} or {320 * 240 * 4} bytes, got {len(data)}")
+        return width, 240, data
+    shape, dtype = getattr(picture, "shape", None), getattr(picture, "dtype", None)
+    if (shape is None or dtype is None or len(shape) != 3 or shape[2] != 4 or str(dtype) != "uint8"
+            or shape[0] == 0 or shape[1] == 0):
+        raise ArgumentError(f"stats takes a PNG path, one screen of bytes or an (H, W, 4) uint8 array, not "
+                            f"{type(picture).__name__} {shape} {dtype}")
+    return int(shape[1]), int(shape[0]), picture.tobytes()
+
+
+def stats(picture: Union[str, Path, bytes, bytearray, memoryview, Any]) -> ImageStats:
+    """Size, distinct colours, mean luma and a digest of one picture; needs no numpy.
+
+    ``picture`` is a PNG path written by the host, one screen as ``screens()`` gives it without numpy (400x240x4 or
+    320x240x4 bytes), or an ``(H, W, 4)`` uint8 array. Raises ``ArgumentError`` for any other PNG, size or array.
+    """
+    width, height, rgba = _stats_pixels(picture)
+    red, green, blue = rgba[0::4], rgba[1::4], rgba[2::4]
+    count = width * height
+    luma = (0.299 * sum(red) + 0.587 * sum(green) + 0.114 * sum(blue)) / count
+    return ImageStats(width, height, len(set(zip(red, green, blue))), luma, hashlib.sha256(rgba).hexdigest())

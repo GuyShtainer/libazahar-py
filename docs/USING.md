@@ -11,6 +11,8 @@ minor releases. They are `libazahar.__all__` (names, arguments, return types, er
 the `azhost` command line with its exit codes and summary keys (section 3), the input-script format (section 4a), the
 option-profile format (section 14) and the first table of section 15. The host library and the Python package are one
 unit: use both from one checkout or one release. A savestate loads in later 1.x releases on the same core revision.
+The modules `libazahar.images` and `libazahar.elf` are outside `__all__`, yet the names listed under them in section 20
+are promised too, from 1.4.0.
 
 ## 1. Install
 
@@ -54,14 +56,24 @@ working folder. `--inputs` reads the script of section 4a; its records are the w
 button mask, a touch or a lift, and the circle pad on that frame. `--shot` is a batch frame and may repeat. `--state`
 boots from a savestate and `--save` writes one after the run (not after a guest exit). `--frames` and `--shot` must be 1 or
 more, and a shot or input frame beyond `--frames` is a bad argument; all of that, and the script, is checked before the
-working folder is made or anything boots. `--workdir DIR`, `--sd-seed DIR` and `--timeout S` set the working folder
+working folder is made or anything boots. `--elf PATH`, `--watch TARGET:WORDS` and `--watch-every N` read guest memory
+(our core only; on the stock core the run exits 13 with `NeedsLazpyCore`). `--elf` names the app's ELF, the source of symbol
+names (default: `APP` itself when it ends in `.elf`). `--watch` may repeat, at most 32 times: `TARGET` is an address (`0x`
+hex or decimal) or `NAME` or `NAME+OFFSET` from the ELF, and `WORDS` is 1 to 256 u32 words; the split is at the last `:`.
+`--watch-every N` (1 to 100000, default 1) reads after every N-th frame and after the last; a long run with one row per
+frame does not fit the 4 MiB row area, so raise it. The summary then ends with the last row on one line,
+`watch frame=F status=S TARGET=<hex bytes> ...`, each TARGET as typed. With `--json` the object gains the key `watch`
+(only when `--watch` was given): a list of `{"frame", "status", "data"}` rows, `data` one little-endian hex string per
+entry, also after a guest exit (exit 10); on an error it is `null`. A bad entry (no `:`, WORDS outside 1 to 256, an address
+past `0xFFFFFFFF`, a name with no ELF, an unknown or ambiguous name, an ELF that cannot be read) prints `UsageError:
+--watch 'ENTRY': <reason>` and exits 2 before the folder is made or anything boots. `--workdir DIR`, `--sd-seed DIR` and `--timeout S` set the working folder
 (default: a new temporary one, which is kept), the SD seed and the no-progress limit. A default folder holds the shots
 and also the instance files (a 4.9 MB `host.map`, the SD and the shader cache), and every run without `--workdir`
 boots cold: pass `--workdir` to reuse a warm cache.
 
 `--json` prints one object. On success: `ok`, `exit_code`, `workdir`, `result` (every field of `RunResult`, with the
 paths of the shots; arrays and bytes are left out) and `saved` (or `null`). After a guest exit: `ok` false, `exit_code`
-10, `result` and `saved` `null`, with no `error`. On an error: `ok` false, `exit_code`, `workdir` (`null` when the error
+10, `result` filled (`stopped_by` is `guest_exited`) and `saved` `null`, with no `error`. On an error: `ok` false, `exit_code`, `workdir` (`null` when the error
 came before the folder was made) and `error` with `class`, `message`, `workdir` and `log_path` (the last two are `null`
 when the error has no instance behind it). The exit codes are those of section 3: 0, 2 (a bad argument or flag), 3 (boot failed), 10 (the guest
 exited), 11 (a guest error), 12 (timed out), 13 (the worker or host crashed or could not run, including an
@@ -312,6 +324,12 @@ of `WatchRow(frame, status, data)` (`frame` absolute, `data` one `bytes` per ent
 unmapped entry reads as zeros and sets the row status (`AZH_E_UNMAPPED`), the batch goes on. Rows live in a 4 MiB area
 of `host.map`; a batch that needs more rows is refused with an `ArgumentError` naming the largest frame count that fits at
 that `watch_every`. States saved under ABI 2 still load.
+
+**Names from the ELF.** With `Emulator(app, workdir, elf="app.elf")` (or an `.elf` app, which is its own ELF), a `watch`
+entry's address and every `memory` address may be a symbol name: `("counter", 4)`, `"counter+0x10"`, `emu.memory.u32("counter")`.
+Names resolve in the parent. A string that reads as a number (`"0x1F000000"`) is an address. A name with no ELF, an unknown
+name or a name defined twice at different addresses is an `ArgumentError`; `emu.symbols` is the read-only name table. A
+`Symbol` has `name`, `addr` (bit 0 cleared for a Thumb function), `size`, `kind` and `thumb`.
 
 **Threads (core lazpy.2).** `emu.threads()` returns a tuple of `ThreadInfo(tid, pid, status, status_name, core,
 priority, is_current, pc, lr, sp, cpsr)` for every guest thread on every core, read between batches. A core's current
@@ -594,9 +612,9 @@ Errors by their opening text. Each line is the start of `str(error)`; every erro
 
 One line per name in `libazahar.__all__`. Units: seconds in Python, frames are guest VBlanks.
 
-- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd)`: one headless instance in its own worker process. Context manager; `close()` may be called twice.
+- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf)`: one headless instance in its own worker process. Context manager; `close()` may be called twice.
   - `app`, `workdir`: read-only `Path` properties. `timeout` (no-progress limit, default 30 s) and `boot_timeout` (default 300 s) may be set at any time.
-  - `sd`: the emulated SD folder. `pid`: the worker's process id. `closed`: True after `close()`, a dead worker or a guest exit. `frame_total`: frames since boot. `memory`: guest memory (our core only).
+  - `sd`: the emulated SD folder. `pid`: the worker's process id. `closed`: True after `close()`, a dead worker or a guest exit. `frame_total`: frames since boot. `memory`: guest memory (our core only). `symbols`: the ELF's symbols by name (read-only, empty without an ELF); `elf=` is a path, and an explicit one that cannot be read raises `ArgumentError` before the worker starts. `watch=` entries and `memory` addresses take a symbol name (section 12a).
   - `run(frames, *, ...)`, `run_until(file, text, max_frames, *, ...)`, `run_frame()` (one frame): return a `RunResult`.
   - `set_input(buttons, touch, circle)`, `set_keys(raw)`: change the held input now.
   - `screens()`: both screens as read-only arrays (or `bytes`). `shot(prefix)`: save both screens as PNG, returns two `Path`.
@@ -618,9 +636,13 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
 - `StateError`: a savestate could not be saved, read or restored. `NeedsLazpyCore`: the call needs our core. `GuestMemoryError`: an unmapped guest address; `.addr`, `.length`. `HostError`: wrong call order, I/O, memory, an unsupported call, an ABI mismatch or a missing host.
 - `LoadWarning`: the machine's load average is above twice its core count.
 - `__version__`: the package version string.
+- `libazahar.elf` (import it with `from libazahar import elf`; it is not in `__all__`; standard library only):
+  - `elf.symbols(path)`: a dict of `Symbol` by name from an ELF32 little-endian ARM file (`.symtab`, else `.dynsym`; defined functions, objects and untyped symbols; section, file and `$a`/`$t`/`$d` symbols dropped; a global definition beats a local one, and a name defined only as several locals at different addresses is left out). `ArgumentError` names the path for a file that is not that kind of ELF, has no symbol table or is truncated.
+  - `elf.resolve(table, spec)`: an address from an `int`, a number string, `NAME` or `NAME+OFFSET`.
 - `libazahar.images` (import it with `from libazahar import images`; it is not in `__all__`):
   - `images.digest((top, bottom))`: a SHA-256 hex string of the two screens from `screens()` (arrays or `bytes`); it needs no numpy.
   - `images.compare(a, b, *, max_delta=0, max_pixels=0)`: each side is a `(H, W, 4)` uint8 array or the path of a PNG the host wrote. Returns a `CompareResult`: `largest_delta` (the measured largest single-channel difference; the `max_delta` argument is the limit), `pixels` (pixels that differ at all), `over` (pixels with a channel off by more than the `max_delta` limit), `within` (`over <= max_pixels`). `result.write_diff(path, *, over_only=False)` saves a PNG of the same size, white for every differing pixel and black elsewhere; with `over_only=True` only the pixels over the limit are white. A `CompareResult` is made by `compare`; one built by hand has no picture, and `write_diff` raises `ArgumentError`. Needs numpy (`pip install 'libazahar-py[numpy]'`), else an `ImportError` names the extra.
+  - `images.stats(picture)`: an `ImageStats(width, height, colours, mean_luma, digest)` of one picture, with no numpy. `picture` is a PNG path the host wrote, one screen as `bytes` (384000 or 307200 bytes) or an `(H, W, 4)` uint8 array. `colours` counts distinct RGB values (alpha ignored), `mean_luma` is the mean of 0.299 R + 0.587 G + 0.114 B (0.0 to 255.0), `digest` is the SHA-256 hex of the RGBA bytes. It is not equal to `images.digest((top, bottom))`, which covers two screens.
   - The PNG reader takes only the host's own files (8-bit RGBA, filter 0 on every row, one IDAT) and raises `ArgumentError` for any other PNG, a bad CRC or a different picture size.
 
 Evidence on failure and parent death:
@@ -630,4 +652,4 @@ Audio (section 12b):
 - `run(frames, *, ..., audio=False)` and `run_until(file, text, max_frames, *, ..., audio=False)`: with `audio=True` the batch's audio is kept in `RunResult.audio` and `RunResult.audio_rate`. Both are keyword-only argument and field names new in 1.2.0; the host's `azh_audio_capture` and `azh_audio_info` are in `docs/HOST-API.md`.
 
 Command line (section 2a):
-- `python -m libazahar doctor` and `python -m libazahar run APP --frames N [--inputs FILE] [--shot F ...] [--state P] [--save P] [--json] [--workdir DIR] [--sd-seed DIR] [--timeout S]`. Both take `--help`. The module `libazahar._cli` is private; the commands, their flags, the `--json` keys (`ok`, `exit_code`, `workdir`, `result`, `saved`, `error`) and the exit codes of section 3 are the promise.
+- `python -m libazahar doctor` and `python -m libazahar run APP --frames N [--inputs FILE] [--shot F ...] [--state P] [--save P] [--json] [--workdir DIR] [--sd-seed DIR] [--timeout S] [--elf PATH] [--watch TARGET:WORDS ...] [--watch-every N]`. Both take `--help`. The module `libazahar._cli` is private; the commands, their flags, the `--json` keys (`ok`, `exit_code`, `workdir`, `result`, `saved`, `error`) and the exit codes of section 3 are the promise.

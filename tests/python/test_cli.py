@@ -174,7 +174,7 @@ def test_guest_exit_is_code_10(tmp_path, capsys):
     code, out, _ = run_cli(capsys, "run", "a", "--frames", "9", "--json", "--workdir", str(tmp_path), "--save", "st")
     body = json.loads(out)
     assert code == 10 and body["result"]["stopped_by"] == "guest_exited"
-    assert body["ok"] is False and body["exit_code"] == 10 and body["saved"] is None and "error" not in body
+    assert body["result"] is not None and body["ok"] is False and body["exit_code"] == 10 and body["saved"] is None and "error" not in body
     assert FakeEmu.last.closed
 
 
@@ -317,6 +317,109 @@ def test_vulkan_lines(tmp_path):
                    '[info] vulkan device ready, queue family 0\n')
     assert _cli.vulkan_lines(log) == ['vulkan device: index=0 of 2 name="GPU A" type=2']
     assert _cli.vulkan_lines(tmp_path / "none.log") == []
+
+
+# ---- --elf and --watch (E6) ----
+def elf_file(tmp_path, name="app.elf"):
+    from test_elf import GOOD, make_elf
+    path = tmp_path / name
+    path.write_bytes(make_elf(GOOD))
+    return path
+
+
+def watch_result(frames=3, stopped_by="frames"):
+    from libazahar import WatchRow
+    rows = (WatchRow(1, 0, (b"\x01\x00\x00\x00", b"\xaa\xbb\xcc\xdd\x00\x00\x00\x00")),
+            WatchRow(3, 0, (b"\x02\x00\x00\x00", b"\x11\x22\x33\x44\x55\x66\x77\x88")))
+    return RunResult(frames=frames, stopped_by=stopped_by, first_frame=1, last_frame=frames, frame_total=frames,
+                     vblanks=frames, wall_s=0.1, watch=rows)
+
+
+def test_watch_passes_resolved_entries_and_prints_the_last_row(tmp_path, capsys):
+    FakeEmu.outcome = watch_result()
+    code, out, _ = run_cli(capsys, "run", str(elf_file(tmp_path)), "--frames", "3", "--workdir", str(tmp_path / "w"),
+                           "--watch", "counter:1", "--watch", "0x1F000000:2", "--watch-every", "2")
+    frames, kwargs = FakeEmu.last.ran
+    assert code == 0 and kwargs["watch"] == [(0x08000000, 1), (0x1F000000, 2)] and kwargs["watch_every"] == 2
+    assert "watch frame=3 status=0 counter=02000000 0x1F000000=1122334455667788" in out
+    assert "frame=1 " not in out.split("watch frame=")[1]
+
+
+def test_watch_names_use_the_elf_option_and_offsets(tmp_path, capsys):
+    FakeEmu.outcome = watch_result()
+    code, _, _ = run_cli(capsys, "run", "a.3dsx", "--elf", str(elf_file(tmp_path, "x.elf")), "--frames", "3",
+                         "--workdir", str(tmp_path / "w"), "--watch", "main+0x10:4")
+    assert code == 0 and FakeEmu.last.ran[1]["watch"] == [(0x100010, 4)]
+    assert FakeEmu.last.kwargs["elf"] == tmp_path / "x.elf"
+
+
+def test_watch_json_key_on_success_and_guest_exit(tmp_path, capsys):
+    FakeEmu.outcome = watch_result()
+    code, out, _ = run_cli(capsys, "run", "a.3dsx", "--frames", "3", "--json", "--workdir", str(tmp_path / "w"),
+                           "--watch", "0x100:1", "--watch", "0x200:2")
+    body = json.loads(out)
+    assert code == 0 and body["watch"][-1] == {"frame": 3, "status": 0, "data": ["02000000", "1122334455667788"]}
+    FakeEmu.outcome = watch_result(stopped_by="guest_exited")
+    code, out, _ = run_cli(capsys, "run", "a.3dsx", "--frames", "3", "--json", "--workdir", str(tmp_path / "w2"),
+                           "--watch", "0x100:1", "--watch", "0x200:2")
+    body = json.loads(out)
+    assert code == 10 and body["watch"][0]["frame"] == 1
+    FakeEmu.outcome = None
+    code, out, _ = run_cli(capsys, "run", "a.3dsx", "--frames", "3", "--json", "--workdir", str(tmp_path / "w3"))
+    assert "watch" not in json.loads(out)
+
+
+def test_watch_on_an_error_is_null_in_json(tmp_path, capsys):
+    from libazahar import NeedsLazpyCore
+    FakeEmu.outcome = NeedsLazpyCore("needs our core")
+    code, out, _ = run_cli(capsys, "run", "a.3dsx", "--frames", "3", "--json", "--workdir", str(tmp_path / "w"),
+                           "--watch", "0x100:1")
+    body = json.loads(out)
+    assert code == 13 and body["watch"] is None and body["error"]["class"] == "NeedsLazpyCore"
+
+
+@pytest.mark.parametrize("watch,match", [
+    (["0x100"], "expected TARGET:WORDS"),
+    ([":4"], "expected TARGET:WORDS"),
+    (["0x100:0"], "WORDS must be a decimal number 1..256"),
+    (["0x100:257"], "WORDS must be a decimal number 1..256"),
+    (["0x100:x"], "WORDS must be a decimal number"),
+    (["0x100000000:1"], "0xFFFFFFFF"),
+    (["main:1"], "needs --elf or an .elf APP"),
+    (["0x100:1"] * 33, "at most 32"),
+])
+def test_watch_errors_exit_2_before_any_boot(tmp_path, capsys, watch, match):
+    argv = ["run", "a.3dsx", "--frames", "3", "--workdir", str(tmp_path / "w")]
+    for entry in watch:
+        argv += ["--watch", entry]
+    code, _, errtext = run_cli(capsys, *argv)
+    assert code == 2 and errtext.startswith("UsageError: ") and match in errtext
+    assert FakeEmu.last is None and not (tmp_path / "w").exists()
+
+
+def test_watch_unknown_name_and_bad_elf_exit_2(tmp_path, capsys):
+    code, _, errtext = run_cli(capsys, "run", "a.3dsx", "--elf", str(elf_file(tmp_path)), "--frames", "3",
+                               "--watch", "nope:1", "--workdir", str(tmp_path / "w"))
+    assert code == 2 and "--watch 'nope:1'" in errtext and "unknown or ambiguous symbol nope" in errtext
+    (tmp_path / "bad.elf").write_bytes(b"junk")
+    code, _, errtext = run_cli(capsys, "run", "a.3dsx", "--elf", str(tmp_path / "bad.elf"), "--frames", "3",
+                               "--watch", "0x1:1", "--workdir", str(tmp_path / "w"))
+    assert code == 2 and "not an ELF file" in errtext and FakeEmu.last is None
+
+
+def test_watch_splits_at_the_last_colon(tmp_path, capsys):
+    from test_elf import make_elf
+    path = tmp_path / "c.elf"
+    path.write_bytes(make_elf([("ns:var", 0x08000010, 4, (1 << 4) | 1, 0, 2)]))
+    FakeEmu.outcome = watch_result()
+    code, _, _ = run_cli(capsys, "run", str(path), "--frames", "3", "--workdir", str(tmp_path / "w"), "--watch", "ns:var:2")
+    assert code == 0 and FakeEmu.last.ran[1]["watch"] == [(0x08000010, 2)]
+
+
+def test_watch_every_is_bounded(capsys):
+    with pytest.raises(SystemExit) as info:
+        _cli.main(["run", "a", "--frames", "3", "--watch-every", "100001"])
+    assert info.value.code == 2
 
 
 # ---- live (needs the host, a core and the test app) ----

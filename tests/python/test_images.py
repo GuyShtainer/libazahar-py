@@ -194,3 +194,65 @@ def test_result_is_frozen_and_small():
     assert "_differs" not in repr(result)
     with pytest.raises(AttributeError):
         result.within = False                                        # type: ignore[misc]
+
+
+# ---- stats (E5): no numpy needed ----
+def test_stats_of_array_bytes_and_png_agree(tmp_path):
+    top = pic(0, 400, 240)
+    top[:120, :, :3] = (255, 0, 0)
+    top[120:, :, :3] = (0, 0, 255)
+    top[0, 0] = (10, 20, 30, 7)                        # alpha is ignored by colours, kept by the digest
+    result = images.stats(top)
+    assert (result.width, result.height, result.colours) == (400, 240, 3)
+    red_pixels, blue_pixels = 120 * 400 - 1, 120 * 400
+    total = 0.299 * 255 * red_pixels + 0.114 * 255 * blue_pixels + (0.299 * 10 + 0.587 * 20 + 0.114 * 30)
+    assert result.mean_luma == pytest.approx(total / (400 * 240))
+    assert images.stats(top.tobytes()) == result
+    assert images.stats(bytearray(top.tobytes())) == result
+    assert images.stats(memoryview(top.tobytes())) == result
+    assert images.stats(write(tmp_path, "t.png", png_bytes(top))) == result
+    assert result.digest != images.digest((top, top))
+    changed = top.copy()
+    changed[0, 0, 3] ^= 1
+    assert images.stats(changed).digest != result.digest and images.stats(changed).colours == 3
+    assert images.stats(pic(0, 320, 240).tobytes()).width == 320
+
+
+def test_stats_refusals(tmp_path):
+    with pytest.raises(ArgumentError, match="a screen is 384000 or 307200 bytes, got 12"):
+        images.stats(bytes(12))
+    with pytest.raises(ArgumentError):
+        images.stats(np.zeros((4, 4, 3), dtype=np.uint8))
+    with pytest.raises(ArgumentError):
+        images.stats(np.zeros((4, 4, 4), dtype=np.float32))
+    with pytest.raises(ArgumentError):
+        images.stats(42)
+    with pytest.raises(ArgumentError, match="filter 0"):
+        images.stats(write(tmp_path, "f.png", png_bytes(pic(1), filt=1)))
+    with pytest.raises(ArgumentError, match="cannot read"):
+        images.stats(tmp_path / "gone.png")
+
+
+def test_stats_and_decode_work_with_numpy_blocked(tmp_path):
+    """The stdlib forms import no numpy: a fresh interpreter with numpy made unimportable still runs stats on a PNG,
+    bytes, and the split-out decode; compare names the numpy extra."""
+    png = write(tmp_path, "s.png", png_bytes(pic(9, 400, 240)))
+    code = (
+        "import sys; sys.modules['numpy'] = None\n"
+        f"sys.path.insert(0, {str(Path(images.__file__).resolve().parents[1])!r})\n"
+        "from libazahar import images\n"
+        f"a = images.stats({str(png)!r}); b = images.stats(bytes(a.width * a.height * 4))\n"
+        "assert (a.width, a.height) == (400, 240) and b.colours == 1, (a, b)\n"
+        f"w, h, rgba = images._decode_png({str(png)!r}); assert len(rgba) == 400 * 240 * 4\n"
+        "try:\n    images.compare(b'', b'')\nexcept ImportError as e:\n    assert 'numpy' in str(e)\nelse:\n    raise SystemExit('no ImportError')\n"
+        "print('blocked ok')\n")
+    import subprocess
+    done = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, check=False)
+    assert done.stdout.strip() == "blocked ok", done.stderr
+
+
+def test_compare_still_reads_through_decode(tmp_path):
+    one, two = pic(5), pic(5)
+    two[0, 0, 0] = 9
+    result = images.compare(write(tmp_path, "a.png", png_bytes(one)), write(tmp_path, "b.png", png_bytes(two)))
+    assert (result.pixels, result.largest_delta) == (1, 4)
