@@ -1,14 +1,15 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-03 08:48 (session 3ds-toolkit-a2; Guy is back, night mode off)
+As of: 2026-12-03 09:13 (session 3ds-toolkit-a2; Guy is back, night mode off)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-- laz-911 (main): 911.4 fresh-clone runs from the bundle of 56d9147 (pins set) since 09:02: Mac runs/p9/911/clone/mac.sh
-  (result mac.out), PC run.sh (pc.out; then mkfixture v1.4.0 in the PC clone). Candidate restaged at 56d9147.
+- laz-911 (main): 911.4 fresh-clone reruns from the bundle of 6067c1a since 09:13 (clone_check now takes --old-core and
+  --probe-app; the first runs failed only on those). Mac runs/p9/911/clone/mac.sh (mac.out), PC pc/run.sh (pc.out;
+  then mkfixture v1.4.0 in the PC clone). Candidate restaged at 6067c1a (SHA256SUMS d268142f...).
 - laz-909 (main): 909b nearly done. PC G on the attested DLL passed 08:47 (561 passed, no leak xfail; 909 Evidence);
   Mac G 04:01 545 passed, 1 failed (state boot 4.9 s vs 2.5 s under load 58; A/B alike). Left: one quiet rerun of
   test_state_boot alone (runs/p9/909b/ab-stateboot.sh pattern) when the Mac load is under ~10; then 909 to done.

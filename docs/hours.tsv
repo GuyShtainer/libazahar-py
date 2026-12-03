@@ -309,3 +309,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-03	laz-900 main: push check parts 2 and 6 ahead of P1 (Mac key-bytes scan, PC make check and fast suite), records	phase-9	main	opus	main	process	04:21	04:24	0.07	transcript
 2026-12-03	laz-900 main: the history rewrite (Guy: all of main), push check, forced push of main and three tags, p9, the core-win64 dispatch, records	phase-9	main	opus	main	process	07:55	08:03	0.13	transcript
 2026-12-03	laz-900 main: CI watch, the skip fix and its push (Guy: push main and p9), PC G on the attested DLL (two runs), 906 closed, records	phase-9	main	opus	main	process	08:03	08:48	0.75	transcript
+2026-12-03	laz-900 main: release check, candidate staged and pinned, first fresh-clone runs, clone_check --old-core/--probe-app, restage, reruns	phase-9	main	opus	main	process	08:48	09:13	0.42	transcript
