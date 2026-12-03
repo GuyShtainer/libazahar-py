@@ -78,6 +78,28 @@ def test_builtin_patterns_are_red(repo: Path, text: str) -> None:
     assert "someone" not in out and "example.org" not in out
 
 
+def test_own_files_skip_builtin_patterns(repo: Path) -> None:
+    """The tool and its tests hold made-up paths and addresses: the built-in patterns skip them there."""
+    commit(repo, "tests/python/test_pushcheck.py", "/Users/someone/proj a.b@example.org 192.168.1.20\n")
+    commit(repo, "tools/pushcheck.py", "aa:bb:cc:dd:ee:ff C:\\Users\\someone\\x\n")
+    code, out = check(repo)
+    assert code == 0 and "PASS 3" in out, out
+
+
+def test_own_files_still_check_private_words(repo: Path) -> None:
+    """A private word in the tool's own files stays RED."""
+    commit(repo, "tests/python/test_pushcheck.py", f"see {NEEDLE} here\n")
+    code, out = check(repo)
+    assert code == 1 and "FAIL 3" in out and "private word 1" in out, out
+
+
+def test_same_name_elsewhere_is_red(repo: Path) -> None:
+    """Only the two exact paths are exempt: a file of the same name in another folder is scanned."""
+    commit(repo, "docs/test_pushcheck.py", "/Users/someone/proj\n")
+    code, out = check(repo)
+    assert code == 1 and "FAIL 3" in out, out
+
+
 def test_wrong_identity_is_red(repo: Path) -> None:
     commit(repo, "a.md", "ok\n", email="someone@example.org")
     code, out = check(repo)
