@@ -6,6 +6,8 @@
 - `tools/check-obinary.sh`: every `open(` in `host/` must carry `O_BINARY` (0 on POSIX; Windows CRLF-translates without
   it); prints `check-obinary: ok N open() sites` or the offending lines and exits 1. Run by `make check` and
   `make test-host` on Windows.
+- `tools/pc/` (`devcore-win64.sh pkgs|src|configure|build`): the native MSYS2 MINGW64 dev build of the core on the PC (laz-908a;
+  LTO off, no strip, link map, MSYS2's OpenSSL; a dev helper, never the release path). Takes the PC lock per job.
 - `tools/build-core.sh`: verifies (or fetches) the pinned Azahar tarball, unpacks it with `tools/untar_checked.py`,
   applies `core/patches/` with `--fuzz 0`, configures, and with `--build` or `--detach` builds
   `build-core/azahar_lazpy_libretro.dylib`. `tools/untar_checked.py` pre-scans a tar.xz, refuses unsafe members,
