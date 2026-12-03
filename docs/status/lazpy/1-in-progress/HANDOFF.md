@@ -7,8 +7,8 @@ This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It h
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-- laz-911 (main): 911.3 done (candidate with both host zips in runs/release/v1.4.0, SHA256SUMS 0927dc71; release
-  checks green but the known 37 history hits; 911 Evidence). Next: 911.4 fresh-clone runs on both machines.
+- laz-911 (main): 911.4 fresh-clone runs from the bundle of 56d9147 (pins set) since 09:02: Mac runs/p9/911/clone/mac.sh
+  (result mac.out), PC run.sh (pc.out; then mkfixture v1.4.0 in the PC clone). Candidate restaged at 56d9147.
 - laz-909 (main): 909b nearly done. PC G on the attested DLL passed 08:47 (561 passed, no leak xfail; 909 Evidence);
   Mac G 04:01 545 passed, 1 failed (state boot 4.9 s vs 2.5 s under load 58; A/B alike). Left: one quiet rerun of
   test_state_boot alone (runs/p9/909b/ab-stateboot.sh pattern) when the Mac load is under ~10; then 909 to done.
