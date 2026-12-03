@@ -1,0 +1,381 @@
+--- a/src/citra_libretro/citra_libretro.cpp
++++ b/src/citra_libretro/citra_libretro.cpp
+@@ -51,9 +51,13 @@
+ #include "core/hle/kernel/memory.h"
+ #include "core/hle/kernel/process.h"
+ #include "core/hle/kernel/thread.h"
++#include "core/hle/service/hid/hid.h"
++#include "core/hle/service/ir/ir_rst.h"
++#include "core/hle/service/sm/sm.h"
+ #include "core/loader/loader.h"
+ #include "core/memory.h"
+ #include "core/movie.h"
++#include "video_core/gpu.h"
+ 
+ #ifdef HAVE_LIBRETRO_VFS
+ #include <streams/file_stream_transforms.h>
+@@ -99,6 +103,9 @@ void retro_init() {
+ 
+ void retro_deinit() {
+     LOG_DEBUG(Frontend, "Shutting down core...");
++    // libazahar-py: exact inputs never outlive the core.
++    LibRetro::SetExactInputs(false);
++    VideoCore::g_vblank_hook = nullptr;
+     if (Core::System::GetInstance().IsPoweredOn()) {
+         Core::System::GetInstance().Shutdown();
+     }
+@@ -927,6 +934,51 @@ extern "C" int lazpy_threads(lazpy_thread* out, uint32_t max, uint32_t* count) {
+     }
+ }
+ 
++// libazahar-py: exact inputs. In this mode the VBlank hook latches the host's held record, runs the touch tracker and
++// writes one HID entry (circle pad unaveraged) and, once the app has initialised it, one IR_RST entry, all before
++// the VBlank interrupt that signals PDC0 (design rule b'). The periodic HID and IR events still run and read the same
++// latch. The latch and the flag are statics of this frontend, so a state load keeps them.
++static void lazpy_vblank_hook() {
++    try {
++        Core::System& system = Core::System::GetInstance();
++        LibRetro::LatchInputs();
++        if (emu_instance != nullptr && emu_instance->emu_window) {
++            emu_instance->emu_window->UpdateTouch();
++        }
++        if (auto hid = Service::HID::GetModule(system)) {
++            hid->WritePadEntry(true);
++        }
++        if (auto ir_rst = system.ServiceManager().GetService<Service::IR::IR_RST>("ir:rst")) {
++            ir_rst->WriteEntryIfInitialised();
++        }
++    } catch (...) {
++    }
++}
++
++// Turn exact inputs on (non-zero) or off (0). Returns the previous mode (0 or 1), or -1 and refuses to turn it on
++// while a movie plays or records, or is set to play at the next boot (the movie hooks would see another write count).
++extern "C" int lazpy_exact_inputs(int on) {
++    try {
++        const int previous = LibRetro::ExactInputs() ? 1 : 0;
++        if (on != 0) {
++            const Core::Movie::PlayMode mode = Core::System::GetInstance().Movie().GetPlayMode();
++            if (mode == Core::Movie::PlayMode::Playing || mode == Core::Movie::PlayMode::Recording ||
++                !lazpy_movie_path.empty()) {
++                return -1;
++            }
++            LibRetro::LatchInputs();
++            LibRetro::SetExactInputs(true);
++            VideoCore::g_vblank_hook = &lazpy_vblank_hook;
++        } else {
++            LibRetro::SetExactInputs(false);
++            VideoCore::g_vblank_hook = nullptr;
++        }
++        return previous;
++    } catch (...) {
++        return -1;
++    }
++}
++
+ void retro_cheat_reset() {}
+ 
+ void retro_cheat_set(unsigned index, bool enabled, const char* code) {}
+--- a/src/citra_libretro/emu_window/libretro_window.cpp
++++ b/src/citra_libretro/emu_window/libretro_window.cpp
+@@ -203,6 +203,13 @@ void EmuWindow_LibRetro::PollEvents() {
+ 
+     LibRetro::PollInput();
+ 
++    // libazahar-py: in exact-inputs mode the VBlank hook runs the touch tracker, before PDC0.
++    if (!LibRetro::ExactInputs()) {
++        UpdateTouch();
++    }
++}
++
++void EmuWindow_LibRetro::UpdateTouch() {
+     // TODO: Poll for right click for motion emu
+ 
+     if (enableEmulatedPointer && tracker) {
+--- a/src/citra_libretro/emu_window/libretro_window.h
++++ b/src/citra_libretro/emu_window/libretro_window.h
+@@ -31,6 +31,9 @@ public:
+     /// Polls window events
+     void PollEvents() override;
+ 
++    /// libazahar-py: runs the emulated-pointer touch tracker (PollEvents' touch block, once per call)
++    void UpdateTouch();
++
+     /// Makes the graphics context current for the caller thread
+     void MakeCurrent() override;
+ 
+--- a/src/citra_libretro/environment.cpp
++++ b/src/citra_libretro/environment.cpp
+@@ -217,7 +217,64 @@ retro_log_printf_t GetLoggingBackend() {
+     return callback.log;
+ }
+ 
++// libazahar-py: exact inputs. While on, port 0's joypad ids 0-15, analog sticks (index 0 and 1, ids 0 and 1) and the
++// pointer (x, y, pressed) answer from a latch that LatchInputs fills once per VBlank, so every guest read between two
++// VBlanks sees the same record. These are frontend statics: they survive a state load's core shutdown and init.
++namespace {
++bool lazpy_exact_inputs_on = false;
++struct LazpyLatch {
++    int16_t joy[16];
++    int16_t analog[2][2];
++    int16_t pointer[3]; // x, y, pressed
++} lazpy_latch;
++} // namespace
++
++bool ExactInputs() {
++    return lazpy_exact_inputs_on;
++}
++
++void SetExactInputs(bool on) {
++    lazpy_exact_inputs_on = on;
++}
++
++void LatchInputs() {
++    if (input_state_cb == nullptr) {
++        return;
++    }
++    for (unsigned id = 0; id < 16; id++) {
++        lazpy_latch.joy[id] = input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, id);
++    }
++    for (unsigned idx = 0; idx < 2; idx++) {
++        for (unsigned id = 0; id < 2; id++) {
++            lazpy_latch.analog[idx][id] = input_state_cb(0, RETRO_DEVICE_ANALOG, idx, id);
++        }
++    }
++    lazpy_latch.pointer[0] = input_state_cb(0, RETRO_DEVICE_POINTER, 0, RETRO_DEVICE_ID_POINTER_X);
++    lazpy_latch.pointer[1] = input_state_cb(0, RETRO_DEVICE_POINTER, 0, RETRO_DEVICE_ID_POINTER_Y);
++    lazpy_latch.pointer[2] =
++        input_state_cb(0, RETRO_DEVICE_POINTER, 0, RETRO_DEVICE_ID_POINTER_PRESSED);
++}
++
+ int16_t CheckInput(unsigned port, unsigned device, unsigned index, unsigned id) {
++    if (lazpy_exact_inputs_on && port == 0) {
++        if (device == RETRO_DEVICE_JOYPAD && index == 0 && id < 16) {
++            return lazpy_latch.joy[id];
++        }
++        if (device == RETRO_DEVICE_ANALOG && index < 2 && id < 2) {
++            return lazpy_latch.analog[index][id];
++        }
++        if (device == RETRO_DEVICE_POINTER && index == 0) {
++            if (id == RETRO_DEVICE_ID_POINTER_X) {
++                return lazpy_latch.pointer[0];
++            }
++            if (id == RETRO_DEVICE_ID_POINTER_Y) {
++                return lazpy_latch.pointer[1];
++            }
++            if (id == RETRO_DEVICE_ID_POINTER_PRESSED) {
++                return lazpy_latch.pointer[2];
++            }
++        }
++    }
+     return input_state_cb(port, device, index, id);
+ }
+ 
+--- a/src/citra_libretro/environment.h
++++ b/src/citra_libretro/environment.h
+@@ -96,6 +96,11 @@ bool SetInputDescriptors(const retro_input_descriptor desc[]);
+ /// Returns the current status of a input.
+ int16_t CheckInput(unsigned port, unsigned device, unsigned index, unsigned id);
+ 
++/// libazahar-py: exact inputs mode (CheckInput answers from a latch, filled by LatchInputs once per VBlank).
++bool ExactInputs();
++void SetExactInputs(bool on);
++void LatchInputs();
++
+ /// Called when the emulator environment is ready to be configured.
+ void OnConfigureEnvironment();
+ 
+--- a/src/citra_libretro/libretro.osx.def
++++ b/src/citra_libretro/libretro.osx.def
+@@ -30,3 +30,4 @@ _lazpy_read_memory
+ _lazpy_write_memory
+ _lazpy_movie_play
+ _lazpy_threads
++_lazpy_exact_inputs
+--- a/src/core/core_timing.cpp
++++ b/src/core/core_timing.cpp
+@@ -120,6 +120,17 @@ void Timing::UnscheduleEvent(const TimingEventType* event_type, std::uintptr_t u
+     // TODO:remove events from ts_queue
+ }
+ 
++bool Timing::IsEventScheduled(const TimingEventType* event_type) const {
++    for (const auto& timer : timers) {
++        for (const Event& e : timer->event_queue) {
++            if (e.type == event_type) {
++                return true;
++            }
++        }
++    }
++    return false;
++}
++
+ void Timing::RemoveEvent(const TimingEventType* event_type) {
+     if (event_queue_locked) {
+         return;
+--- a/src/core/core_timing.h
++++ b/src/core/core_timing.h
+@@ -267,6 +267,9 @@ public:
+ 
+     void UnscheduleEvent(const TimingEventType* event_type, std::uintptr_t user_data);
+ 
++    /// libazahar-py: true when an event of this type is in any timer's queue (nothing is stored).
++    bool IsEventScheduled(const TimingEventType* event_type) const;
++
+     /// We only permit one event of each type in the queue at a time.
+     void RemoveEvent(const TimingEventType* event_type);
+ 
+--- a/src/core/hle/service/hid/hid.cpp
++++ b/src/core/hle/service/hid/hid.cpp
+@@ -142,6 +142,22 @@ void Module::LoadInputDevices() {
+ }
+ 
+ void Module::UpdatePadCallback(std::uintptr_t user_data, s64 cycles_late) {
++    WritePadEntry(false);
++
++    // TODO(xperia64): How the 3D Slider is updated by the HID module needs to be RE'd
++    // and possibly moved to its own Core::Timing event.
++    SharedMem* mem = reinterpret_cast<SharedMem*>(shared_mem->GetPointer());
++    mem->pad.sliderstate_3d = (Settings::values.factor_3d.GetValue() / 100.0f);
++    system.Kernel().GetSharedPageHandler().Set3DSlider(Settings::values.factor_3d.GetValue() /
++                                                       100.0f);
++
++    // Reschedule recurrent event
++    system.CoreTiming().ScheduleEvent(pad_update_ticks - cycles_late, pad_update_event);
++}
++
++// libazahar-py: the body of the periodic pad update, so the frontend can also run it once per VBlank. With
++// exact_circle the circle pad's averaging history is flushed to the new value, so the entry holds it unaveraged.
++void Module::WritePadEntry(bool exact_circle) {
+     SharedMem* mem = reinterpret_cast<SharedMem*>(shared_mem->GetPointer());
+ 
+     if (is_device_reload_pending.exchange(false))
+@@ -229,6 +245,10 @@ void Module::UpdatePadCallback(std::uintptr_t user_data, s64 cycles_late) {
+         // These are rounded rather than truncated on actual hardware
+         s16 circle_pad_new_x = static_cast<s16>(std::roundf(circle_pad_x_f * MAX_CIRCLEPAD_POS));
+         s16 circle_pad_new_y = static_cast<s16>(std::roundf(circle_pad_y_f * MAX_CIRCLEPAD_POS));
++        if (exact_circle) {
++            std::fill(circle_pad_old_x.begin(), circle_pad_old_x.end(), circle_pad_new_x);
++            std::fill(circle_pad_old_y.begin(), circle_pad_old_y.end(), circle_pad_new_y);
++        }
+         s16 circle_pad_x = (circle_pad_new_x +
+                             std::accumulate(circle_pad_old_x.begin(), circle_pad_old_x.end(), 0)) /
+                            CIRCLE_PAD_AVERAGING;
+@@ -309,15 +329,6 @@ void Module::UpdatePadCallback(std::uintptr_t user_data, s64 cycles_late) {
+     // Signal both handles when there's an update to Pad or touch
+     event_pad_or_touch_1->Signal();
+     event_pad_or_touch_2->Signal();
+-
+-    // TODO(xperia64): How the 3D Slider is updated by the HID module needs to be RE'd
+-    // and possibly moved to its own Core::Timing event.
+-    mem->pad.sliderstate_3d = (Settings::values.factor_3d.GetValue() / 100.0f);
+-    system.Kernel().GetSharedPageHandler().Set3DSlider(Settings::values.factor_3d.GetValue() /
+-                                                       100.0f);
+-
+-    // Reschedule recurrent event
+-    system.CoreTiming().ScheduleEvent(pad_update_ticks - cycles_late, pad_update_event);
+ }
+ 
+ void Module::UpdateAccelerometerCallback(std::uintptr_t user_data, s64 cycles_late) {
+--- a/src/core/hle/service/hid/hid.h
++++ b/src/core/hle/service/hid/hid.h
+@@ -338,6 +338,10 @@ public:
+ 
+     const PadState& GetState() const;
+ 
++    /// libazahar-py: writes one pad and touch entry now (the periodic update's body, without the slider and the
++    /// reschedule). exact_circle flushes the circle pad's averaging history to the new value.
++    void WritePadEntry(bool exact_circle);
++
+     // Updating period for each HID device. These empirical values are measured from a 11.2 3DS.
+     static constexpr u64 pad_update_ticks = BASE_CLOCK_RATE_ARM11 / 234;
+     static constexpr u64 accelerometer_update_ticks = BASE_CLOCK_RATE_ARM11 / 104;
+--- a/src/core/hle/service/ir/ir_rst.cpp
++++ b/src/core/hle/service/ir/ir_rst.cpp
+@@ -68,6 +68,22 @@ void IR_RST::UnloadInputDevices() {
+ }
+ 
+ void IR_RST::UpdateCallback(std::uintptr_t user_data, s64 cycles_late) {
++    WriteEntry();
++
++    // Reschedule recurrent event
++    system.CoreTiming().ScheduleEvent(msToCycles(update_period) - cycles_late, update_callback_id);
++}
++
++// libazahar-py: writes the entry only while the app has initialised IR_RST (its periodic event is scheduled), so the
++// frontend can run it once per VBlank. Nothing is stored here: the answer is right after a state load too.
++void IR_RST::WriteEntryIfInitialised() {
++    if (system.CoreTiming().IsEventScheduled(update_callback_id)) {
++        WriteEntry();
++    }
++}
++
++// libazahar-py: the body of the periodic update (without the reschedule).
++void IR_RST::WriteEntry() {
+     SharedMem* mem = reinterpret_cast<SharedMem*>(shared_memory->GetPointer());
+ 
+     if (is_device_reload_pending.exchange(false))
+@@ -139,9 +155,6 @@ void IR_RST::UpdateCallback(std::uintptr_t user_data, s64 cycles_late) {
+     }
+ 
+     update_event->Signal();
+-
+-    // Reschedule recurrent event
+-    system.CoreTiming().ScheduleEvent(msToCycles(update_period) - cycles_late, update_callback_id);
+ }
+ 
+ void IR_RST::GetHandles(Kernel::HLERequestContext& ctx) {
+--- a/src/core/hle/service/ir/ir_rst.h
++++ b/src/core/hle/service/ir/ir_rst.h
+@@ -46,6 +46,9 @@ public:
+     ~IR_RST();
+     void ReloadInputDevices();
+ 
++    /// libazahar-py: one entry now, only when the app has initialised IR_RST.
++    void WriteEntryIfInitialised();
++
+     void UseArticController(const std::shared_ptr<Service::HID::ArticBaseController>& ac) {
+         artic_controller = ac;
+     }
+@@ -83,6 +86,7 @@ private:
+     void LoadInputDevices();
+     void UnloadInputDevices();
+     void UpdateCallback(std::uintptr_t user_data, s64 cycles_late);
++    void WriteEntry();
+ 
+     Core::System& system;
+     std::shared_ptr<Kernel::Event> update_event;
+--- a/src/video_core/gpu.cpp
++++ b/src/video_core/gpu.cpp
+@@ -23,6 +23,8 @@
+ 
+ namespace VideoCore {
+ 
++void (*g_vblank_hook)() = nullptr;
++
+ constexpr VAddr VADDR_LCD = 0x1ED02000;
+ constexpr VAddr VADDR_GPU = 0x1EF00000;
+ 
+@@ -486,6 +488,11 @@ void GPU::MemoryTransfer() {
+ }
+ 
+ void GPU::VBlankCallback(std::uintptr_t user_data, s64 cycles_late) {
++    // libazahar-py: the frontend writes this frame's input record before the guest can see the VBlank.
++    if (g_vblank_hook != nullptr) {
++        g_vblank_hook();
++    }
++
+     // Signal to GSP that GPU interrupt has occurred
+     impl->signal_interrupt(Service::GSP::InterruptId::PDC0, 0);
+     impl->signal_interrupt(Service::GSP::InterruptId::PDC1, 0);
+--- a/src/video_core/gpu.h
++++ b/src/video_core/gpu.h
+@@ -35,6 +35,9 @@ namespace VideoCore {
+ /// Measured on hardware to be 2240568 timer cycles or 4481136 ARM11 cycles
+ constexpr u64 FRAME_TICKS = 4481136ull;
+ 
++/// libazahar-py: called at the top of every VBlank, before PDC0 is signalled (null: stock behaviour).
++extern void (*g_vblank_hook)();
++
+ class GraphicsDebugger;
+ class RendererBase;
+ class RightEyeDisabler;
