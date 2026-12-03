@@ -17,6 +17,7 @@ Section 6's list in order: version and docs, fixtures on both machines, the cand
 
 ## Evidence
 - 2026-12-03 04:11 started: 911.1 (version 1.4.0 and the release docs) dispatched in lane rel14docs from ba508be, brief `docs/briefs/911-docs.md`; 911.2's PC half and 911.3 wait for P1.
+- 2026-12-03 04:14 911.1 merged 1c5b2f3 (lane rel14docs 82ac590..779192b): version 1.4.0, `docs/release-notes/v1.4.0.md`, README and STATUS (staged, not published); docs_check rc 0; release_check self-test 66 of 66; fast suite on main after merge 450 passed, 10 skipped. Report `/tmp/libazahar-py-rel14docs-report.md`. 912 follow-ups: CI.md and `examples/ci/macos.yml:27` to v1.4.0 at publish; STATUS's pending claims and head after publish.
 
 ## Pointers
 - Plan section: `docs/plans/phase-9.md:180`
@@ -24,4 +25,5 @@ Section 6's list in order: version and docs, fixtures on both machines, the cand
 
 ## Lessons and notes
 Read this part only when you work on this item.
+- The 911.1 brief listed movie play as new; it is not (`lazpy_movie_play` unused by host and Python), so the notes say "Not new".
 - Step name in the plan: stage v1.4.0 (911, with sub-steps 911.1-911.8).

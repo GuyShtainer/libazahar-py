@@ -303,3 +303,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-03	laz-900 main: merges host9, wincore9, fix9; A/B of the state-boot timing; 904 close; 909 review and legal dispatch; core freeze	phase-9	main	opus	main	process	02:53	03:33	0.67	transcript
 2026-12-03	laz-909 PC check of fix9 live tests on the dev DLL (sonnet; 12 passed)	phase-9	a0f11e6cb3a87052b	sonnet	measure	build	04:04	04:08	0.07	transcript
 2026-12-03	laz-900 main: Mac release core, Mac G and its A/B, the PC fixture run, records	phase-9	main	opus	main	process	03:33	04:09	0.60	transcript
+2026-12-03	laz-911.1 version 1.4.0 and release docs (sonnet)	phase-9	a8b59eae2ecaa0f0a	sonnet	build	build	04:11	04:14	0.05	transcript
+2026-12-03	laz-900 main: 911 start, docs lane brief and merge, quiet-rerun waiter, records	phase-9	main	opus	main	process	04:09	04:15	0.10	transcript

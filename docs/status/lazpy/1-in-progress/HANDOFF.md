@@ -1,14 +1,14 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-03 04:12 (session 3ds-toolkit-a2; night mode since 01:05, Guy: no questions)
+As of: 2026-12-03 04:15 (session 3ds-toolkit-a2; night mode since 01:05, Guy: no questions)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-- laz-911 911.1 version and docs (agent a8b59eae2ecaa0f0a, sonnet, lane rel14docs from ba508be, since 04:11):
-  report /tmp/libazahar-py-rel14docs-report.md.
+- laz-911 (main): 911.1 merged 04:14; a waiter reruns the state-boot test alone once the Mac's load is under 10
+  (runs/p9/909b/quiet-stateboot.sh, result in quiet-stateboot.txt).
 - laz-909 (main): Mac G on the release core done 04:01, 545 passed, 1 failed (state boot, load; A/B alike); the PC
   dev DLL passes fix9's live tests and the old-state fixture (04:09); 909 item Evidence. Next needs P1. The old lazpy.2 dylib is kept at runs/p9/core-lazpy2/.
 - laz-906 (main): fixed by patch 0013 on both PC dev DLLs (0.07 and 0.03 handles per load). Open: 909b's attested
@@ -22,7 +22,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 2. P1 waits for Guy's history answer below (the push check's private words would refuse the 3 local commits). After
    it: the push check (runners.md), `git push origin p9`, one core-win64.yml release dispatch; then PC G on the
    attested DLL with the strict leak xfail removed; S4's PC half (old states on lazpy.3).
-3. 911 per plan section 6: 911.1 running; then 911.2's Mac half (old fixtures on the Mac release core, v1.4.0
+3. 911 per plan section 6: 911.1 done 04:14; next 911.2's Mac half (old fixtures on the Mac release core, v1.4.0
    fixtures) on a quiet Mac; the rest after P1. 912 only on Guy's word.
 4. The PC STAMP full redeploy (deploy_py.py + deploy_win.py) waits for a quiet PC; tell Gen3D and 3DP first.
 5. Morning note for Guy: /tmp/p9-apply.rcXt is a leftover unpack (its removal was blocked); ClearCache can take it.
