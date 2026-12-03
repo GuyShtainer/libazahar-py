@@ -19,6 +19,7 @@ hours: -
 - 2026-12-03 03:30 lane fix9 (agent a1d18bab99e9ac575, merged afe0801): the as-built review's shoulds and nits fixed (S1-S6, N1-N12, R1). Gate: fast suite 449 passed, 11 skipped; make test-host 308016 checks, 0 failed; docs_check PASS; live files 12 passed. Report: /tmp/libazahar-py-fix9-report.md.
 - 2026-12-03 03:10 As-built review (agent ae6125fc978129d81, opus): SHIP WITH CHANGES, 0 blockers, 6 should, 12 nits; docs/reviews/p9-as-built.md. Legal read (agent aab6512eb4da08267): clear with one change (R1, credit VMA's MIT SRW-lock class in 0013); docs/reviews/p9-legal-patches.md. All fixed in fix9.
 - 2026-12-03 03:33 Merged main afe0801: fast tests "449 passed, 11 skipped, 110 deselected" (after make), release_check self-test 66 of 66, docs_check PASS. core/ FROZEN at afe0801 (sha256 of the 16 patches + PIN + PIN-nokeys, first 16 hex: b708253c98fce145); any later change under core/ rebuilds both release cores and reruns 909b's gates.
+- 2026-12-03 03:46 909b Mac release core: tools/build-core.sh --build in the main tree from frozen core/ (afe0801), 16 patches 0 rejects, ENABLE_LTO ON, 249 objects built, 03:33-03:46 under the Mac lock; version -lazpy.3, 6 _lazpy_ exports; build-core/azahar_lazpy_libretro.dylib sha256 a9eed52e899c3f07406bcc26966eb29175d3631279179b8bd6678b52c4c16f8e. Mac G on it runs (runs/p9/909b/macG.log).
 
 ## Pointers
 - Plan section: `docs/plans/phase-9.md:177`

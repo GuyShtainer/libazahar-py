@@ -7,9 +7,9 @@ This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It h
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-- laz-909 (main, background job): the Mac release core (LTO on) in the main tree from frozen core/ (afe0801), started
-  03:33 under the Mac lock (script runs/p9/909b/mac-release-core.sh; log runs/p9/909b/mac-release-core.log). The old
-  lazpy.2 dylib is kept at runs/p9/core-lazpy2/.
+- laz-909 (main, background job): Mac G (full live suite, runs/p9/909b/macG.sh, log macG.log) on the Mac release
+  core (frozen core/ afe0801, LTO on, built 03:33-03:46, lazpy.3, 6 exports), started 03:47 under the Mac lock.
+  The old lazpy.2 dylib is kept at runs/p9/core-lazpy2/.
 - laz-906 (main): fixed by patch 0013 on both PC dev DLLs (0.07 and 0.03 handles per load). Open: 909b's attested
   DLL, the Mac descriptor variant, the strict xfail. Booked 0.53 h, far from the 4 h checkpoint.
 - laz-900 (main): phase 9 runs (plan docs/plans/phase-9.md rev 1). On main: 902-908 done; 909's review (SHIP WITH
@@ -17,8 +17,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - laz-845 (main): N6 and N4 on main via rel9; the item closes when the next release's host-bin run passes.
 
 ## Next steps, in order
-1. When the Mac release core is back: check its version (lazpy.3) and 6 exports; Mac G on it on a quiet Mac
-   (full live suite, LAZ_CORE_OLD=runs/p9/core-lazpy2/azahar_lazpy_libretro.dylib), the state-boot bound included.
+1. When Mac G is back: record it in 909; a state-boot failure under load is rerun alone on a quieter Mac.
 2. P1 waits for Guy's history answer below (the push check's private words would refuse the 3 local commits). After
    it: the push check (runners.md), `git push origin p9`, one core-win64.yml release dispatch; then PC G on the
    attested DLL with the strict leak xfail removed; S4's PC half (old states on lazpy.3).
