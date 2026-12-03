@@ -28,6 +28,7 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0010-lazpy-ds-barriers.patch` | Depth and stencil surfaces always carry attachment stages and access in their barriers, and the depth-stencil readback waits for transfer writes (exact stencil readback on MoltenVK) |
 | `0011-lazpy-shader-cache-switch.patch` | The Vulkan shader-cache switch also runs when no cache is selected yet, so a state load (or a boot with the disk shader cache off) of a program with id 0 no longer crashes on its first draw; the driver cache is saved only from a selected cache |
 | `0012-lazpy-exact-inputs.patch` | `lazpy_exact_inputs(on)`: a VBlank hook (`g_vblank_hook`) latches the host's input and writes one HID and (once the app has initialised it) one IR_RST entry before PDC0, so every guest read in a frame sees that frame's record; refused while a movie plays or records; off = stock |
+| `0013-lazpy-vma-srw-lock.patch` | On Windows with libstdc++ the Vulkan memory allocator's read-write locks are SRW locks instead of `std::shared_mutex` (whose winpthreads rwlock keeps two semaphores per renderer, one renderer per state load: the laz-906 leak) |
 | `0014-lazpy-fault-hook.patch` | `lazpy_fault(arm, out)`: the first unmapped CPU load or store (never a code fetch) since the last call, and a count; the access itself behaves as stock |
 | `0015-lazpy-svc-0x11.patch` | svc 0x11 `GetCurrentProcessorNumber` returns the running core's id (0 for the app core) |
 

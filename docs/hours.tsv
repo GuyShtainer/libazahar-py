@@ -293,3 +293,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-03	laz-907 extras9 (sonnet; ELF reader, image stats, CLI --elf/--watch; live CLI on Mac and PC; USING 2a fixed to shipped behaviour)	phase-9	a5a94e40c14740c07	sonnet	build	build	01:52	02:02	0.17	transcript
 2026-12-03	laz-903 core9 (sonnet; patches 0012, 0014, 0015, lazpy.3 on the Mac dev core; gate_c 28 passed)	phase-9	a175fc404b8852dc7	sonnet	build	build	02:00	02:18	0.31	transcript
 2026-12-03	laz-900 main: lane closes, the four-lane merge to main, fast tests, handoff rewrite	phase-9	main	opus	main	process	01:53	02:19	0.43	transcript
+2026-12-03	laz-906 leak9 part 2 (sonnet; owner named by a CreateSemaphore IAT hook: VMA shared_mutex; patch 0013, 0.07 handles per load)	phase-9	a67bfd3793ff7fdca	sonnet	measure	build	01:57	02:23	0.43	transcript
