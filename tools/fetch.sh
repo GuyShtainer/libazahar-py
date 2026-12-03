@@ -56,7 +56,8 @@ VKH_URL="https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/v$VKH_
 VKH_SHA=5c5c6f64fcce28a24cc934143a048707af036a858e4ed11d7f71fe016006ecda
 # our release: the tag, the base URL and the two assets' sha256 (filled at release time; TBD makes the flag die)
 REL_TAG=v1.4.0
-REL_TAG_PREV=v1.0.0   # the page the inherited test app falls back to; no core falls back to it
+# REL_TAG_PREV is the page the inherited test app falls back to; no core falls back to it
+REL_TAG_PREV=v1.0.0
 REL_BASE="${LAZ_RELEASE_BASE:-https://github.com/GuyShtainer/libazahar-py/releases/download/$REL_TAG}"
 # the previous release's page: LAZ_RELEASE_BASE_PREV, else (only when LAZ_RELEASE_BASE is not set) the GitHub page
 if [ -n "${LAZ_RELEASE_BASE_PREV:-}" ]; then REL_BASE_PREV=$LAZ_RELEASE_BASE_PREV
@@ -64,7 +65,8 @@ elif [ -z "${LAZ_RELEASE_BASE:-}" ]; then REL_BASE_PREV="https://github.com/GuyS
 else REL_BASE_PREV=""; fi
 LAZPY_CORE_ZIP=azahar_lazpy_libretro-2126.2-lazpy.3-macos-arm64.zip
 LAZPY_CORE_SHA=TBD-lazpy3-mac-zip-sha256-set-at-911
-TESTAPP_SHA=ba10699831f2a1c88b56de119bd2f8caab465e051eb350954b7be1cd7b027ccd   # v1.0.0's test app, byte for byte (inherited by v1.4.0)
+# the test app is v1.0.0's, byte for byte (inherited by v1.4.0)
+TESTAPP_SHA=ba10699831f2a1c88b56de119bd2f8caab465e051eb350954b7be1cd7b027ccd
 # the Windows core zip (in the release only; no fallback). Pins that start with TBD are placeholders: the flag dies on them,
 # and release_check refuses them (check 11) until 911 sets the real sha256.
 LAZPY_CORE_ZIP_WIN=azahar_lazpy_libretro-2126.2-lazpy.3-windows-x64.zip

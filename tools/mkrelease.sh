@@ -158,7 +158,7 @@ win_release() {
   [ "$(sha_of "$INH/$SRC_ASSET")" = "$_nokeys" ] || die "$SRC_ASSET does not match core/PIN-nokeys"
   [ -n "$OSSL_SHA" ] && [ "$(sha_of "$INH/$OSSL_ASSET")" = "$OSSL_SHA" ] || die "$OSSL_ASSET does not match core/OPENSSL.md"
   [ "$(sha_of "$INH/$SNAP_ASSET")" = "$SNAP_SHA" ] || die "$SNAP_ASSET does not match this script's SNAP_SHA"
-  _fetch() { sed -n "s/^$1=//p" tools/fetch.sh | head -1 | sed 's/ *#.*//'; }
+  _fetch() { sed -n "s/^$1=//p" tools/fetch.sh | head -1; }
   [ "$(sha_of "$INH/testapp.3dsx")" = "$(_fetch TESTAPP_SHA)" ] || die "testapp.3dsx does not match fetch.sh's TESTAPP_SHA"
   echo "ok     four repo pins agree with the inherited bytes"
   # the macOS core must be new: v1.0.0's page may list neither its name nor its bytes
