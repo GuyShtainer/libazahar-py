@@ -306,3 +306,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-03	laz-911.1 version 1.4.0 and release docs (sonnet)	phase-9	a8b59eae2ecaa0f0a	sonnet	build	build	04:11	04:14	0.05	transcript
 2026-12-03	laz-900 main: 911 start, docs lane brief and merge, quiet-rerun waiter, records	phase-9	main	opus	main	process	04:09	04:15	0.10	transcript
 2026-12-03	laz-900 main: 911.2 Mac fixtures, 906 Mac variant, the brief privacy fix, the push check self-scan fix (pc9), the P1 rewrite script and dry run, records	phase-9	main	opus	main	process	04:15	04:21	0.1	transcript
+2026-12-03	laz-900 main: push check parts 2 and 6 ahead of P1 (Mac key-bytes scan, PC make check and fast suite), records	phase-9	main	opus	main	process	04:21	04:24	0.07	transcript
