@@ -51,6 +51,16 @@ Section 6's list in order: version and docs, fixtures on both machines, the cand
   (PC clone 6067c1a, core from that folder, inputs = the attested build.inputs; lazfp Mac = PC 504f8ab23118); STAMP and
   runner untouched. A first try with the live STAMP's core inputs gave a different fp (folder removed). 3DP asked for one
   job (LAZPY_DEPLOY / job.json deploy); no Gen3D session is running (3DP passes it on if one appears).
+- 2026-12-03 09:51 911.7 release-legal-audit (opus, abdb1ec22c9104dd1) on candidate 19bae47 and the staged copy: SHIPPABLE, no
+  blocker (recorded 09:57). Should-fix S1 (the notes and STATUS say nothing of the 08:03 history rewrite; the v1.4.0 macOS core's
+  build.inputs and SOURCE.md name pre-rewrite bdc622c = 9a6c196 now) and S2 (notes and STATUS still said "not yet run"
+  for PC runs that have passed); fixed: docs/commit-map-g9.tsv (306 pairs, tags v1.1.0-v1.3.0 checked), a
+  "History rewritten" section in the notes, a STATUS line, the run results in the notes and STATUS, README's no-compiler
+  sentence tied to v1.3.0 (fixed by 09:57). Notes N1-N7 in the report (runs/reviews/release-legal-audit-v1.4.0.md, private); check 13: 0 hits.
+- 2026-12-03 09:57 911.6 3DP: one normal job (emu-boot-title-menu) on the opt-in folders deploy-py-0bc0268abc /
+  deploy-win-7e660cc307: PASS (DETERMINISM all 167 CPU count lines identical + PICA delta 0, ENGINE GATE PASS 13.505
+  ms/frame <= 15.6, TIMING GATE PASS 15.0 ms/frame <= 24). Gen3D: no session running, not asked. 3DP's note: boot
+  jobs refuse a deploy-py-* name (a deploy-win-* name is needed), as designed.
 
 ## Pointers
 - Plan section: `docs/plans/phase-9.md:180`

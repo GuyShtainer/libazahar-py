@@ -1,0 +1,307 @@
+old	new	subject
+a551d5f	62d4555	docs: v1.0.0 published; Windows marked work in progress, not proven; phase 7 (Windows proven) opened
+a5f56dc	2d7c94b	probe-win: Windows (mingw-w64) host for azhost.exe run: plat shims, stubs, win64 make target
+f059949	5bc86a9	build-core: LAZ_CORE_TARGET=win64 (mingw-w64 cross build to .dll, toolchain file, .def from the patched tree)
+7b789b8	8eb6c14	build-core win64: -D_FILE_OFFSET_BITS=64 so mingw struct stat is _stat64 (file_util.cpp fstat, no source patch)
+b2a2557	a878350	build-core win64: -Dfstat=_fstat64 for C++ instead of _FILE_OFFSET_BITS (mingw fstat vs _stat64 in file_util.cpp)
+768de0d	99648e9	build-core win64: force-include a C++ fstat(int, _stat64*) overload instead of -Dfstat (which broke fmt and boost)
+86e5877	0a8f828	build-core win64: link-line check reads linkLibs.rsp as well (mingw keeps the libraries there)
+7a18f2b	62cddbc	host: O_BINARY at every open() via one plat header, plus tools/check-obinary.sh
+09829ad	f3a764c	host/vk.c: LAZ_VK_DEVICE picks the physical device by index or name; chosen device is reported
+8cb2aef	c80e8ba	host: state files on Windows: azh_replace (MoveFileExA write-through), _commit, BCrypt SHA-256
+ecef199	c6dbbc2	host/plat/win_sdcopy.c: azh__copy_tree/azh__clear_tree on Windows (replaces win_stubs.c)
+927213b	8286350	Makefile: win64 builds libazhost.dll (+.def from libazhost.exports), azhost.exe, test-host.exe, test-version.exe
+2258d47	a9c60c4	tests/host: plat_test.h shims (mkdtemp, mkstemp, symlink, /tmp) so test-host builds with mingw-w64
+3b3fe64	d99cd6e	host/input.c: script tokens parse with strtoll (long is 32 bits on Windows, so INT32_MIN and 0x80000000 hit ERANGE)
+80b1100	57fcceb	tests/host: tmpfile() shim for test_msg (Windows tmpfile needs the drive root)
+2eb0841	75ef564	python: native Windows layer (share-0 slot handle via PROC_THREAD_ATTRIBUTE_HANDLE_LIST, PipeConnection, base python.exe, TerminateProcess after the close reply, -X utf8, BELOW_NORMAL)
+76d5b6d	4158767	tests/tools: Windows twins and skips (proc_helpers, W8 hard-kill test, hold_slot Job Object, speed_table typeperf/nvidia-smi, suffix-aware conftest)
+9cca64d	16324db	vk.c: LAZ_VK_DEVICE digits-only is always an index; device line to stderr also when unset and >1 device; test_input: INT32 range neighbours; make check runs check-obinary
+bd609d7	e4c96ef	docs: USING LAZ_VK_DEVICE row (digits-only rule), check-obinary in map/tools and map/runners
+9125fde	6b46cf8	vk.c: zero the device-name table (clang analyzer: make check failed on contains_nocase)
+8ba753b	a452797	host: SD log size from an open handle on Windows (stat reports the directory entry, stale while the guest holds the file; sd_text never matched)
+ca7a665	f3316f3	tests: live-suite fixes for Windows (ELF parser for nm/objdump, GetCompressedFileSizeW for du, byte-exact state.meta edits)
+1c8650f	4a064c8	state.c: join_path returns AZH_E_ARG on a NULL base (gcc 16 format-truncation: azh_g.sysdir may be NULL)
+c55a52b	64c9da7	docs: v1.1.0 Windows docs, version bump, release notes (phase-7 W6)
+9eab645	4e23891	docs: tested-on wording rule (full product name, trademark footnote) per the W1b licence check
+0d7475e	21c6924	docs: Windows venv paths in examples and USING, clang for make check (phase-7 W6, from W2a)
+e84f670	d2ddb64	docs: curl in the Windows pacman line (P7-R3-8)
+55a4ff4	e9b6bfe	host: Windows fixes from the W1 review (phase-7 W2a)
+f7cd84f	3fd9e25	merge p7-w2a into p7-int (phase-7 W3 input)
+edfb145	1fc69b7	core: Windows core build route in CI (phase-7 W2b1)
+f0605d4	75300a9	merge p7-w2b1 into p7-int (phase-7 W3 input)
+e72b1ae	e816579	WIP w2b2: windows release tools
+e3d839f	39dcebc	WIP w2b2: clone_check headers rewrite
+9bb34ef	e7aef52	merge p7-w2b2 into p7-int (phase-7 W3 input)
+421e55b	092caf5	review: phase 7 W3 fix check (0 blockers open; 1 major, 7 minor, 13 nits)
+e978820	d1f89bf	release tools: W3 fix-check findings (P7-R3-1..7, nits 9-12, 15, 17-19)
+772109d	490fab4	merge p7-int into p7-docs (phase-7 D14)
+9069e95	fd0d8bc	docs_check: links compare as posix paths (os.path.normpath gave backslashes on Windows; W6 gate on the PC)
+7c067ca	65802e6	docs: phase 7 rebased + planning; Mac closed to 3DS work, I5 part 2 moves to the PC
+b0dddba	dcfcf1b	docs: phase-7 plan revision 0 and review 1 (needs replan: 5 blockers)
+5dc0a34	532d8e9	docs: phase-7 plan revision 1 (answers review 1)
+08938a9	2caa69c	docs: phase-7 review 2 (ready after fixes: 3 blockers)
+34b508c	053e698	docs: phase-7 plan revision 2 (answers review 2) + execution briefs
+f235f29	2a97bf4	status: phase-7 step items 701-714; handoff rewritten for execution
+1b64ea0	96c328d	status: W0 done (items, PC pre-flight, zip/unzip, worktrees); W1 diff review starts
+aea7d93	3afe37d	status: W1a passes (macOS-visible diffs made on the PC); W1 review running
+5983223	cb2d169	docs: phase-7 W1 diff review (fix then merge: 1 blocker, 8 should, 10 nit); W1b and W2 start
+2b9bd39	4fc1e33	status: W6 docs done on p7-docs (64c9da7); its docs_check gate waits for W4
+0c9c45a	aabf769	docs: phase-7 W1b licence delta (one blocker: verbatim mingw runtime notices)
+275c7e9	59daef2	status: W2b1 local gates pass (p7-w2b1 1fc69b7); CI run is W5
+2bc2f85	ce4a256	status: phase 7 W2a done on branch p7-w2a (item 704), W2b1 time fix
+0c9e81a	60b7326	status: phase 7 W2b2 done on branch p7-w2b2 (item 706)
+1ed9860	952d5be	status: phase 7 W2a/W2b1/W2b2 done, W3 fix check started (item 708)
+8fa25cf	4fbea2e	status: phase 7 W3 fix check passed (item 708), fixes running
+5f19635	10badd4	status: W3-fix dispatch time from date (13:31)
+361fef5	f30dc48	merge p7-int: the Windows port, reviewed and fixed (phase-7 W4)
+33378db	5ccac64	status: phase 7 W3 done (item 708), W4 merge and PC tests started (item 709); map after the merge
+9026e0b	54c5d6c	make check (Windows): _assert is noreturn for the analyzer; analyse every file before failing
+660d44b	0cf3ed7	frame.c: guard a NULL frame after frame_pixels (clang core.NullPointerArithm on Windows CI)
+1442a84	4895a1a	.gitattributes: LF checkouts on Windows (CI's autocrlf turned the profile cases into CRLF)
+49c81ed	5b7ffc8	status: W4 CI fixes (item 709)
+e6ec7d9	632884f	status: W4 done (main 5b7ffc8, CI green), W5 started (core-win64 run 44084612822)
+6ba3816	a1edb64	status: W6 done (docs_check passes on the PC after the posix-path fix, p7-docs fd0d8bc)
+015fe3f	26db5c1	win64: the dependency files of the mingw build are *.obj.d (gate_f2_pe deps, mknotices, the drop-list grep)
+7b861d8	b834cce	core-win64: runtime source falls back to the exact gcc source package on Launchpad, verified
+cb4db2b	33f8694	core-win64: the mingw-w64 licence loop skips the upstream .asc signature
+14c2687	79f7d05	mknotices: the win64 fstat shim the build writes is our own file, not unclassified
+05acacd	f60dbad	mknotices: the win64 x86-64 dynarmic components (xbyak, zydis, zycore); report every missing one at once
+1b660f6	170f4bf	mknotices: glad, the OpenGL loader the Windows core builds (no licence file; glad's stated terms + Khronos notice)
+8404fa3	d4176fb	mknotices: the win64 link line's own objects archive and import library are not libraries to list
+6000112	e0b1cc2	mknotices: the OpenSSL check names which half failed and what it saw
+e3cc3f5	ad710ab	mknotices: read quoted words of mingw's linkLibs.rsp; list every orphan library at once
+642acb5	86dd660	core-win64: the leak check fetches the job log with curl (newer gh refuses escape sequences)
+6345b83	883d849	build-core-win64: name the build by the pinned tag in CI too
+d525cb3	94f175a	status: W5 done (Windows core built in CI, checked on the PC), W7 started
+cadcc30	2d6415b	merge main into p7-docs (W5 done, phase-7 W7 staging)
+ff847d6	3b44d75	release pins for v1.1.0 and the real Windows OPENSSLDIR (phase-7 W7)
+9bf51ee	540e2d7	release_check: devkitPro's newlib build path in the test app is a NOTE
+015fd8a	87e75bd	status: W7 staged and release_check green on the PC (phase-7)
+9fe82b8	6cd73bd	W7 clone fixes: stock core may name itself 219d743; cross-OS state refusal is the documented limit; no-ELF skip
+d79be8a	c803eed	release notes: fill the savestate line (macOS and Windows states do not carry)
+0913489	262b129	fixture test: the cross-OS refusal is StateError, its reason (size of long) is in host.log
+d6b9793	80f9f6a	memory test: boot until the app's start line is logged (30 frames, up to 300)
+309fd0e	46f5e6a	status: 711 clone_check runs 2-3 evidence, PC crash hold; handoff rewritten; hours 19:32-20:51
+b60741b	05b6e4c	status: W7 gate passed (clone_check run 5 clean, release_check rc 0); 712 W8 audit started
+a083dea	2d5c032	status: 711 W7c release-candidate deploys built (deploy-win-99d843c8c2, deploy-py-04f977e97f), peer jobs asked; hours 20:51-22:42
+3543987	389eb53	W8 audit fixes: SOURCE.md names the system-archive snapshot for Windows, wording (219d743, savestates, skips), .gitignore
+31fecd9	9d6e7a6	status: 712 re-staged from 389eb53, release_check rc 0; publish word next
+dfe3e8d	9055dec	CI: macOS workflows started by hand only (Guy); status: 712 W8 done with Guy's publish word
+e742bb9	90a54ea	status: 711 W7c 3DP job PASS on deploy-py-04f977e97f (fp fb0def44); Gen3D open
+2f0853c	25f0399	W9 starts: STATUS macOS section from the CI record, 711 done (Gen3D PASS)
+cec470d	14ee1f9	STATUS: macOS section from the release candidate's own CI runs; 713 steps 1-5
+e0addc0	723e06f	status: phase 7 closed after v1.1.0 (post-publish checks passed); handoff, progress page, hours
+3eb5ab7	c7fcb77	phase 8 starts: research what this kind of tool must get right, then plan, review, one revision
+35296c5	d7074bf	phase 8: plan, review and revision briefs on disk
+18e35b4	c0c0316	phase 8: research done (six topic files in docs/research/p8), plan started
+4307048	a78e54c	phase 8: plan rev 0 (docs/plans/phase-8.md), review started
+6a79acb	32ecdf9	phase 8: plan review (1 blocker, 10 major, 11 minor), revision started
+6512db1	9898add	phase 8: plan rev 1 (the single revision); planning done, waiting for Guy's go
+637d911	74d7890	phase 8 A: items 810-840, PC preflight done (811), soak under way (812); runners map PC section
+5397da0	6e62578	phase 8: A done (soak, two copies, audio probe, software Vulkan trial; decisions), B under way: briefs, steps 821-829, five lanes
+9f25c8c	8e229ec	release_check: check 13 is SKIP (PEND under --pre-push) without the reading copy, never a NOTE inside a PASS; --self-test
+b98ea06	dd8a62c	merge p8-rel: release check 13 SKIP/PEND (laz-821)
+8222de1	69e01e1	laz-821: evidence (lane rel merged), hours
+67d1c55	4b6b80c	handoff: lane rel merged
+73dc824	2813113	tests: re-press (1-frame release is enough), no windows on Windows (with a positive control), pool at 2 live copies; USING 4, 15a
+a2f4645	dc1dd91	merge p8-live: re-press, window test, pool at two (laz-825, 827, 828)
+bab1a77	55b08a7	laz-825/827/828: evidence (lane live merged), handoff, hours
+39f9212	f3a00f5	images: digest, compare, write_diff (host PNGs only); determinism test; verdict example; USING 3 (verdict codes), 10a (what repeats), 20
+3d063e9	2f921c1	merge p8-images: determinism, compare, verdict (laz-822, 824)
+b42c49b	90ac58e	laz-822/824: evidence (lane images merged), handoff, hours
+02868fb	44f8ac5	errors carry .workdir/.log_path and name the log and newest shot; workers die with their caller (Windows Job object, macOS kqueue watch); USING 8, 19, 20
+9292c82	5a0df53	merge p8-life: error evidence, parent death (laz-823, 826)
+b8987e8	cfd1027	laz-823/826: evidence (lane life merged), handoff, hours
+e75e66f	52187eb	tests: worker handles/fds stay flat over state loads (Windows xfail strict: the core leaks a semaphore pair per load, item 829)
+6540a30	0b70761	merge p8-leak: handle-leak guard, cause traced to the core (laz-829)
+ee6b04d	1c7886e	laz-829: evidence (lane leak merged, cause in the core); handoff: the full PC gate runs
+bbfa44e	2b62d64	handoff: the phase B review runs
+07522d0	91ba2f3	laz-820: full PC gate green (357 passed, 1 xfail: the core leak); leak test points at the item, not a deleted file
+5d77984	9a2551f	laz-820: drop the stale 'none yet'
+5f9ed48	96d42be	review: phase 8 B as built (ready with changes: 7 major, 18 minor)
+610a6ab	95695ab	phase 8 B: fix briefs for the as-built review, three fix lanes running; hours
+4ed4a64	471c81e	review fixes 3, 5, 22, 25: leak xfail only on its assert; window test runs azhost.exe and watches during a batch; CI runs the release check self-test
+8af88be	9d78f69	merge p8-fmisc: review fixes 3, 5, 22, 25
+b785c2d	c4ac5af	handoff: fix lane fmisc merged; hours
+df3bd01	e74ad5d	handoff: fix lane flife done, waits for fimg; hours
+2dc8f5d	b8621a7	review fixes 1, 4, 12, 17, 19, 23-25: verdict exits by the table (live test of 0/1/12/13), clock field repeats, held input kept not restored, images names settled (largest_delta, over_only, _read_png), host PNG compared live, bounded inflate, 10a basis column
+1154bb7	a8b4838	merge p8-fimg: review fixes (images, verdict, determinism)
+cdccdaa	4424f2c	review fixes 2, 6-11, 13-16, 18, 20, 21, 24, 25: newest shot pair, watch wiring test, own-job check, no-job fallback, slot held before kill, lazy shot lookup, API freeze, USING 8/19/20
+8326f1a	855b078	merge p8-flife: review fixes (evidence, parent death, API freeze)
+011a2a2	ab2f0b7	test_api: freeze CompareResult's public fields only (fimg added a second private mask)
+3dd09c1	c14a412	handoff: review fixes merged, second PC gate runs; hours
+16c900a	bd44b39	phase 8 C: start the command line and audio + exact inputs lanes (briefs, items 831-833)
+5355972	74d094c	phase 8 B done: steps 821-829 to done after the second PC gate; the m5 boot retry doubled (a load flake)
+2cb3f7d	c13adb4	C1: the command line, python -m libazahar doctor and run (USING 2a, 20)
+eaa814d	6175362	merge lane cli (C1 the command line)
+ac3671f	8d2807b	phase 8 B: the Evidence lines of steps 821-829 (the second gate, the review)
+1ad80b8	a4bc544	C2: audio capture, run(audio=True), host ABI 5, the tone test app; the movie call plumbed for C3 (core patch first)
+c40fda5	a11b8d9	merge lane hostav (C2 audio; C3 waits on a core patch)
+48dd3db	fb0cc2f	phase 8 C: lanes merged (command line, audio); exact inputs waits on a core patch (C6a); the gate runs
+5bbe68a	ec4c262	map: testapp-tone named, targets regenerated
+1a52086	4760d4b	handoff: the phase C review runs
+555a6ed	a046344	verdict test: run the repo's package, not an installed release (-I ignores PYTHONPATH); phase C PC gate green
+ac04c34	c655750	status: the movie patch and the leak fix wait for the next core phase (C6a stays one CI rebuild); C3 parked
+d8ad009	3a3481a	phase 8 C: the as-built review (ready with changes, 4 major, 19 minor); fix briefs; two fix lanes run
+95f4e84	c7b778e	C5 fixes, lane fcli: review findings 11-18 (one-slot probe, exit codes, early argument checks, workdir only when needed, guest-exit JSON)
+985b313	f55c8bc	merge fix lane fcli
+69f9b5a	ef83d5b	status: fix lane fcli merged
+1466444	393567a	C5 fixes, lane fav: review findings 1-10, 19-23 (the movie call out, stricter audio checks with two-channel tone, audio.raw cleanup, capture edge cases, asserts, ABI 4 refusal tests)
+fe364c7	8817af2	merge fix lane fav
+24946c1	0188cb2	status: fix lane fav merged; the phase C gate runs again
+99e0e0a	5168d20	v1.2.0 drafts: version, README, STATUS; command line and audio capture done
+8e20b17	8341ba4	CI guards for phase 8, and the Windows core's OpenSSL folder fix (C6a)
+2275ef7	f998941	handoff: Guy holds the push after CI round 1
+3379da0	e144101	status: the macOS live run on pushed main, 2 failures noted (the state-boot bound; the tick seed's clock shift)
+0e46186	b3b13c2	status: laz-834, the guest clock depends on the host's time zone (cause of the macOS clock failure); the night decision on its fix
+e400d57	09764a2	handoff: Guy's relayed answers (push and rebuild; v1.2.0 waits for the clock cause); the push waits on the permission check
+3749ea3	4732d2b	status: laz-834's fix proven on the PC lane (440 passed), unmerged for the morning; hours
+00d5782	3ceef75	handoff: laz-834's as-built review running
+cc6777e	3bfc745	status: laz-834 reviewed and fixed in lane p8-tz, ready to merge on Guy's word; hours
+7877ef0	709d2e6	laz-834: the guest clock no longer depends on the host's time zone
+71abcfb	66288cc	laz-834: review fixes (runs/p8/reviews/tz-as-built.md)
+638f2a8	86f3179	merge lane p8-tz: the guest clock no longer depends on the host's time zone (laz-834 done)
+5ef1b68	84e6a79	handoff: CI round 2 running on pushed main; hours
+26b46b1	99e30e7	CI: the macOS Makefile guard drops audio.o from the link line only
+ff8a6f8	1050f1b	merge lane p8-ci2: the macOS Makefile guard fix
+82bf289	1f0048a	handoff: CI round 2 read (clock fix proven on a UTC host, core-win64 green), the guard fix pushed; hours
+934dd94	8d44d28	CI: the macOS fast list allows the three Windows-only parent-death skips
+5d42b5d	0959ea7	status: phase B closed (laz-820): test and test-windows green on pushed 8d44d28, the 3-copy pool tests passed in macos-live; handoff on C6 step 1 and the PC stamp refresh
+f65a746	268e552	v1.2.0 staging docs (C6 step 1): release notes, the Windows core's OpenSSL folders, the v1.1.0 Windows state note, REL_TAG v1.2.0
+2ea7720	e23fc3a	fetch.sh: the v1.2.0 Windows zip's sha256 (404583fa..., from the staging run on 268e552)
+a526b24	5615a72	clone_check: --deselect NODEID (repeatable, logged), for the 3-copy pool tests on the 2-copy PC
+b1f18d0	e99a424	status: C6 steps 1-2 staged and checked on the PC (laz-830); steps 3-4 running
+b873858	b75b6b1	docs: the Mac home folder's user name out of the current files (Guy, 2026-11-20: scrub before v1.2.0)
+a0ca779	cd53e89	skips: a clone cannot run the two tone-app audio tests (no devkitARM, no release asset), allowed in the w7 list (laz-830 C6 step 3)
+845f6a4	5e6e250	status: C6 steps 3-4 (clone_check rc 0 on cd53e89, fixture v1.2.0) and step 6 done (laz-830)
+3b548e9	01615f1	release notes, STATUS: the macOS results of v1.2.0's candidate (CI green on 5e6e250; audio capture untested on macOS); C6 steps 5 and 7 done (laz-830)
+0257fcd	d27f675	docs: the v1.2.0 release audit's fixes (the private test named by its label only; macOS and Windows skip lists complete; the macOS parent-watch live check recorded; audio capture's platform said) (laz-830 C6 step 8)
+2f959c0	c0d9d82	release v1.2.0: pin the Windows core rebuilt on the current main (core-win64 run 44737890394), update commit ids in the docs
+7721d34	c8daf4b	release v1.2.0: the macOS CI runs on the pinned candidate c0d9d82 in STATUS, the notes and USING; C6 evidence
+ffdea5a	f1cf2a7	STATUS: v1.2.0 at the tag
+7ef4b75	1bf6741	status: v1.2.0 published and checked from GitHub (laz-830 done); phase D starts (laz-840), its four lane briefs
+2379132	2285d0b	status: laz-830's publish evidence, laz-840 started
+7331109	9596536	handoff: the four phase D lanes running
+66b8fd5	1f31204	phase D lanes merged (laz-840): prebuilt host workflow and fetch.sh --host, the macOS CI recipe, Windows emulator CI, gym-style example
+4df1241	a29ebc2	plans: the D5 review brief, written at merge time; handoff: the review running (laz-840)
+1cafcec	4cb96d6	plans: the D5 fix lanes' briefs (release tools; CI, docs and example); hours: the D5 review (laz-840)
+da90a6a	c505b1b	phase D review fixes merged (laz-840): macOS host stripped before signing, Windows host notices, host zip tied to the tag, pinned Vulkan loader
+fdeaa4c	b8cb353	ci: test-windows-live leaves out the stencil readback test on lavapipe (cleared depth reads back differently; the stencil matches); laz-840: the first runs read
+1426bd1	18c9ef7	ci: test-windows-live's result counts only "N failed" or "N errors" (it took "1 xfailed" for a failure); three of three on lavapipe, so it runs on pushes to main; laz-840: D3 evidence
+c831405	ed0a00c	laz-840: the push run of test-windows-live passed on lavapipe
+8607c2a	ff0d33e	v1.3.0: version 1.3.0, release tag v1.3.0 in fetch.sh, release notes, STATUS and README (CI results and the no-compiler route still to fill); laz-841..844: phase D's four steps done
+c646f66	bd9d6de	v1.3.0: pin the prebuilt host zips from host-bin run 44802712717 (built at ff0d33e)
+db83f99	124dc56	v1.3.0: pin the restaged Windows core zip (v1.2.0's DLL; its SOURCE.md names v1.3.0's assets); release_check: check 1 no longer counts the host zips twice (self-test case added, 25 of 25)
+f1cc46f	71b2341	v1.3.0: the candidate's CI and PC clone-check results in the release notes, STATUS and README; laz-840: candidate evidence
+d3f0fef	a339c86	laz-840: handoff (the v1.3.0 audit running) and hours
+c2b0bb1	2490904	v1.3.0: the legal audit's wording fixes (our binaries are GPLv3, third-party sources keep their licences; the macOS no-compiler route not yet run, recorded after publishing); gym example: the 1.0 promise; laz-844: the live check in Evidence
+7900501	2df37cd	macos-live: a host input (build: make; release: the release's prebuilt host via fetch.sh --host, no make), for the macOS no-compiler check of v1.3.0
+128c0e2	2c446bd	laz-840 done: v1.3.0 published; the no-compiler route passed on both systems from the release (a fresh clone from GitHub on the PC; macos-live run 44809085327 with host: release, 432 passed, no make); test-windows-live passed on the published core; STATUS, README and the notes record it; handoff and hours
+00489b1	11f4d7f	handoff: SlowStop done (phase 8 finished, nothing running); hours
+7c03fb0	f8fe602	progress: v1.3.0 published, phase 8 done (page republished, version 11)
+ce12c55	e9607f4	laz-845 started: the v1.3.0 audit follow-ups N6 and N4 on lane audit-fu (unmerged, night decision), N5 waits for Guy; .claude/ worktrees ignored and mapped; handoff and hours
+3db26ea	33def17	docs_check: walk the files on disk when the copy has no .git (the PC lane), so the links check passes there; checked in a no-git copy (all PASS, plant-red 9 of 9); handoff, laz-845 Evidence, hours
+5318771	11a6c44	laz-900 started: phase 9 plan (exact-frame inputs, the Windows load leak, improvements for the other sessions; Guy's go to plan and build, Windows 10 PC gates); handoff
+83f1cbd	4a1e6ac	shift step 8 (lean startup): the fill-in brief template and the short hand-back rule; one review loop (global since 2026-12-01); startup files already within budget; before numbers in the handoff
+6eb43e0	0533838	laz-900: phase 9 plan rev 0 (exact-frame inputs, the Windows load leak, the other projects' asks; Mac and Windows 10 PC gates); Guy's answers recorded; the review runs; hours
+da34838	2c6f8e5	laz-900: save point before compaction (what the revision applies from Guy's answers; night mode); handoff
+b23ef78	a9c2d1d	laz-900: the phase 9 plan review (BLOCK: jitter window, Guy's answers, M1-M8); rev 1 being written; hours
+32f90bc	08c598f	review: drop a private project name; handoff: rewrite the two earlier commits before any push
+cd16c7c	c774c79	laz-900: phase 9 plan rev 1 (all 21 review findings applied; no Docker, the release held for the leak fix, VBlank-tick inputs with a read-window probe); runners heading reworded; hours
+3ff7397	6c6df3b	handoff: step 901 preflight lane running
+dd4568d	9e8a7f8	laz-901: item files 901-912 (901 in progress, wave 0 next, the rest not started); page regenerated
+a7693c5	17e7880	laz-901: Mac lock helper (tools/maclock.sh) and the p9 push check (tools/pushcheck.py), each with a planted-RED test; runners.md gains the Mac section and the p9 PC line
+e648786	3b2907d	laz-901: preflight evidence (record kept in runs/p9/901, git-ignored)
+601cd0f	9b80630	Merge branch 'pre9'
+a00a031	9a9da72	laz-901 done (preflight merged); wave 0 items 902, 905, 906, 908 in progress; hours
+24a938e	e69e8e7	laz-902/905/906/908 wave 0 dispatched (agent ids in the handoff); laz-903 part 0 (Mac dev core) started
+8a45e69	b1683be	laz-906 part 1 back: 2.10 Semaphore handles per load on v1.3.0's Windows core; hours
+85d725a	f005bc2	laz-905 probe app built on lane probe9 (af6212f); hours
+375277f	bd1ecfe	laz-902a: p9 public shapes
+42f98fc	8f1e078	laz-902b: p9 core design
+d5ebedc	2639293	Merge branch 'design9'
+6b91946	11963a3	laz-902 done: design merged (X1 rule b' holds; leak rung 1 ranked); USING check recorded; hours
+44f657f	3f40f58	laz-907 and laz-910 dispatched (wave 1; agent ids in the handoff)
+ae12f68	cc55c57	laz-908 part 1 back (dev DLL built, leak reproduced); laz-906 part 2 dispatched; hours
+3191df3	8bfeff7	laz-903 Mac dev core built (01:58); core9 dispatched
+bdc363b	80c23a4	laz-910 release tooling built on lane rel9; hours
+2cbb6cb	b078d28	laz-907 extras built on lane extras9; hours
+cb97742	f408d45	hours: laz-907 times from date (01:52-02:02)
+361445d	63925e0	laz-907 E4: libazahar.elf symbol reader, Emulator(elf=), names in watch and Memory
+90f475d	052afb9	laz-907 E5: images.stats and ImageStats, stdlib PNG decode split out of _read_png
+2d9d81d	fb965fc	laz-907 E6: run --elf, --watch, --watch-every and the watch key in --json
+60d04e0	42b8398	laz-907: USING for elf, images.stats and run --elf/--watch (names promised from 1.4.0)
+56e063b	3215dbb	laz-907: images.__all__ test names stats and ImageStats
+59d6775	fe292fd	laz-907: USING 2a and p9-api C4 say result is filled after a guest exit (shipped behaviour)
+aec1f55	05f0bfb	Merge branch 'extras9'
+af6212f	be65dd7	laz-905: testapp-probe (input timing, fault and svc 0x11 ring), make target, ring reader and host test, w7 skip
+30174aa	1f3ae77	Merge branch 'probe9'
+56904d1	36652ea	laz-845: the Windows host zip's SOURCE.md lists the MSYS2 package versions it was built with; the release SOURCE.md says which host zip carries notices (v1.3.0 audit N6, N4)
+8bf9b13	470116e	Merge branch 'audit-fu' into rel9
+1bcc25f	b58139d	laz-910: staging for a release with both cores new (v1.4.0)
+3b9640f	c1c28e4	laz-910: release_check model for a release with both cores new, with planted-fault self-test
+90a3e6c	913560b	Merge branch 'rel9'
+115695c	d990f91	laz-903: core patch 0012, exact inputs (lazpy_exact_inputs: VBlank hook, latch, HID and IR_RST entry before PDC0); notices for the new touched files
+4181c31	e5e2be0	laz-903: core patch 0014, fault hook (lazpy_fault: first unmapped CPU load or store, count)
+e066e69	cafb127	laz-903: core patch 0015, svc 0x11 GetCurrentProcessorNumber
+2603f02	2f536a6	laz-903: lazpy.3 (0005 suffix, LAZPY_REV=3, the new export names in gate_f2, release_check, core-win64.yml, runners.md, build-core-win64.sh count 6, core/README.md)
+02f83d6	5bd256b	Merge branch 'core9'
+23af23c	5e7cf6c	laz-903, 905, 907, 910 done (merged; fast tests 416 passed on main); handoff rewritten; hours
+7154019	53e2f7b	handoff: times from date; runners: the Mac dev core tree recipe
+f683604	81a0f9a	laz-908 part 2 and laz-904 part A dispatched (agent ids in the handoff)
+5a2d0c1	8e127c6	laz-906 part 1: handle baseline (2.10 Semaphore handles per load on v1.3.0) and restore-boot probe tools
+67df3d1	2d40602	laz-908a: tools/pc/devcore-win64.sh, a native MSYS2 MINGW64 dev build of the core on the PC (LTO off, unstripped, link map)
+320eef2	9cfcab3	Merge branch 'wincore9' into leak9
+d02b47a	0e8684e	laz-906 part 2: patch 0013 (VMA read-write lock as an SRW lock on Windows) fixes the state-load Semaphore leak; owner named by a CreateSemaphore stack hook
+9928b97	cdb7666	Merge branch 'leak9'
+d63180c	20d699a	laz-906: leak owner named (VMA shared_mutex) and fixed by patch 0013 on the PC dev DLL; hours
+b5460d2	ce17a8c	host: ABI 6 (exact_inputs, stop_on_fault, C-stick record fields, fault record, lazpy.3 pin) with host C tests
+e10f062	3b039f8	python: run(exact_inputs=, stop_on_fault=), CStick, RunResult.fault, MemoryFault, ABI 6 mirrors, fake-worker tests
+66a9604	737cc06	docs: ABI 6 (exact inputs, C-stick, fault stop, exit watch) in USING and HOST-API
+a093adc	e0b2d0a	tests: live X1 exact inputs, E1 fault stop, E2 svc 0x11, E3 exit watch on the probe app; lazpy.2 refusal
+4f851da	d8a47a1	Merge branch 'host9'
+b31d1cb	c2c8491	Merge branch 'main' into wincore9
+a11a964	870c450	Merge branch 'main' into wincore9
+ea6fae3	10b30d7	devcore-win64.sh: LAZ_VARIANT gives a side-by-side source and build folder (dev DLL on patches 0000-0015, lazpy.3)
+664bc07	5dd9986	Merge branch 'wincore9'
+9d2aca4	057822c	laz-908 done (PC dev DLL on 0000-0015, leak 0.03 per load); laz-904 part A merged, part B dispatched; 909 brief; hours
+176721f	f3e5086	laz-908 Evidence, laz-904 part A Evidence, handoff, 909 and 904b briefs, hours
+125d091	f12f93b	laz-904: state-boot timing A/B shows the failure is machine load (the v1.3.0 core fails alike)
+650f4ec	f7fbb43	laz-909 started: opus as-built review dispatched; handoff
+6329df7	a7e69d7	laz-904 done: PC G matches the Mac; the lazpy.1 tests get LAZ_CORE_LAZPY1 (LAZ_CORE_OLD stays the lazpy.2 core); hours
+dae2726	a2a40b6	Drop a private project name from a done item; handoff: the history question for Guy (the name is already in pushed history)
+32c4209	bcb4bad	laz-909: as-built review (SHIP WITH CHANGES, 0 blockers); fix9 brief; handoff; hours
+9ece905	9fd85d5	handoff: 909 fix lane and legal read running
+897b4bd	b53a2cb	laz-909: legal read of the new patches (clear with one change, R1 to fix9); hours
+96780d3	6c042b3	laz-909 S5, N7: an implicit .elf that does not parse warns and goes empty; the linked string table must be SHT_STRTAB
+f6d5aea	6f2bfee	laz-909 S2, S3, S6, N5, N8: USING exact-inputs effects, fault scope, states not integrity-checked, elf.Symbol; runners.md core exports
+fad2129	90f9196	laz-909 N6, N9: AZH_SCRIPT_INTS layout row; the fault record is polled after a failed frame too (host C test)
+72428a0	d2e9cd3	laz-909 R1, N1, N2, N3: patch 0013 credits VMA's SRW-lock class (MIT) and drops the PC path; 0012 comment; 0014 statics comment and the deinit record reset
+ab15ab9	f547f1e	laz-909 N4, N10, N11, N12: unknown fault kind is said so; pc-leak906 names and lane path; leak_baseline and restore_probe exit codes
+3617283	683bd14	laz-909 N3: fix the hunk line count of patch 0014
+ee177bd	144a1d4	laz-909 S1, S4: live tests for flag-off equality with lazpy.2 and state crossing between lazpy.2 and lazpy.3; layout row count 165
+ed3a1d1	96c98bc	laz-909 S1, S4: ring compared with the SVC 0x11 frame's tick stamps left out; the S4 plant flips 100 bytes before the end of the state
+6b1fc07	734981b	R1: notices credit VMA's SRW-lock class (AMD, MIT) in patch 0013; NOTICES.md regenerated
+5692572	7fd9055	laz-909 fix9: evidence line
+afe0801	81854d9	Merge branch 'fix9'
+bdc622c	9a6c196	laz-909: fix9 merged, core/ frozen at 81854d9; Mac release core building; P1 waits for the history answer; lessons; hours
+292cbf7	6a772a8	laz-909b: Mac release core built (frozen core, LTO on, lazpy.3); Mac G running
+a609e97	eec2cef	laz-909b: Mac G on the release core (545 passed; state boot is load, A/B alike); PC check of the new live tests dispatched
+ba508be	9754c0a	laz-909: PC dev DLL passes fix9's live tests and the old-state fixture; hours
+91b1357	ffbb7b3	laz-911: started; 911.1 (version and docs) dispatched in lane rel14docs
+82ac590	49f04ba	laz-911: version 1.4.0
+e1d9ec6	cd4e7b2	laz-911: v1.4.0 release notes
+f4f3041	0e51136	laz-911: README and STATUS for v1.4.0 (staged, not published)
+779192b	046170c	laz-911: STATUS 1.4.0 lines close with done items
+1c5b2f3	a8ceecd	Merge lane rel14docs: laz-911.1 version 1.4.0 and the release docs
+5d3c090	22079a7	laz-911: 911.1 merged (version 1.4.0, release notes, README, STATUS); hours
+7419290	4ea12ab	laz-911: 911.2 Mac half (v1.0.0 and v1.4.0 fixtures load on the release core); laz-906: Mac descriptor variant passes
+a3170bf	5b8d1a0	Drop a private project name from the 911.1 brief; rules: no private names in any file, briefs included
+1cb8d7b	60e53d3	pushcheck: the built-in patterns skip the tool's own two files (their made-up paths, addresses and regexes failed every full-range run); private words still apply there; 3 tests, plant RED
+e5b1739	9d2a1b2	Merge lane pc9: the push check skips its own files for the built-in patterns
+7e140ba	4b3edd4	laz-909: the push check fix and the prepared P1 history rewrite (dry run passes); hours
+8e8f6eb	b77de0a	laz-909: push check parts 2 and 6 pass ahead of P1 (key-bytes scan 0 hits; PC make check with llvm-mingw clang, fast suite); runners: PC make check needs that clang
+7ae6b9d	d7cb46a	hours: push check parts 2 and 6
+a922b95	909c799	laz-909: the quiet state-boot rerun found no quiet Mac overnight; waiter restarted
+e003eef	ac96e7e	laz-909: Guy's history answer, rewrite all of main and force-push main and tags v1.1.0-v1.3.0

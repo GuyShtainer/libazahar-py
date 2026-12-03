@@ -65,10 +65,11 @@ Evidence, in `docs/status/lazpy/5-done/`, proves it. Nothing is listed as workin
   calls are as in lazpy.2 (laz-904)
 - New in 1.4.0 (staged): the Windows state-load handle leak is fixed in the core (patch 0013, a `std::shared_mutex`
   replaced by an SRW lock in the Vulkan memory allocator class; credit Advanced Micro Devices, MIT, as in `NOTICES.md`):
-  0.07 handles per load on the PC's dev DLL against 2.10 before; not yet run on the attested release DLL (laz-908)
+  0.07 handles per load on the PC's dev DLL against 2.10 before; the strict leak test passes on the attested release
+  DLL too (laz-906)
 - New in 1.4.0 (staged): the macOS core is built fresh for the first time since v1.0.0 (version `-lazpy.3`); the release
-  tooling expects both cores new; not yet run on the published release: the no-compiler route, `macos-live` with
-  `host: release`, the attested Windows DLL's PC run (laz-910)
+  tooling expects both cores new; the attested Windows DLL passed the full suite and a fresh clone on the PC; not yet
+  run on the published release: the no-compiler route, `macos-live` with `host: release` (laz-910)
 - New in 1.3.0: the host, prebuilt: two release zips (macOS arm64, Windows x64) built by `host-bin.yml`, and
   `fetch.sh --host`, which fetches the one for your system against its sha256 pin; no compiler needed (README, "No
   compiler"); run on Windows (a fresh-clone check on the PC) and on macOS (a hosted runner from the published release) (laz-841)
@@ -148,6 +149,8 @@ skip when there is no test-app ELF, a longer boot wait, and the cross-system sta
 
 ## Known limits
 
+- 2026-12-03: history rewritten (one word removed from every commit and tag; `main` and tags v1.1.0-v1.3.0 moved;
+  re-clone). Old ids to new: `docs/commit-map-g9.tsv`
 - Runs on Azahar's own core do not repeat exactly; exact repeats are gated on our core only.
 - Touch rows 63, 125, 126 and 127 reach the guest one pixel off (HID truncates a float, as in Azahar's Qt build);
   `docs/USING.md` section 5 has the table.
