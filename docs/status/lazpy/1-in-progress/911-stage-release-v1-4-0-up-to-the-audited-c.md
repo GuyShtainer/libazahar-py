@@ -37,6 +37,12 @@ Section 6's list in order: version and docs, fixtures on both machines, the cand
   2 failed, both time bounds: test_state_boot 5.01 s (2.5 s) and test_sigsegv_raises_host_crashed_fast kill-to-raise
   1.02 s (1.0 s); the old core and probe app options worked (0 errors). clone_check's TIMED now names the crash test
   too (a -E pattern). A quiet Mac rerun (load under ~10) is still needed.
+- 2026-12-03 09:40 911.5: release_check --inherit v1.0.0 --gate-f2 runs/p9/909b/attested/gate_f2.txt --pre-push (needles on
+  stdin) on the candidate restaged at bd72e3b (SHA256SUMS d883b85a...), from a bundle clone of main with origin removed,
+  the main checkout's build-core/ and dl/ linked in, `fetch.sh --headers` + `make` for the host binaries check 16
+  reads, and the no-reply identity in the clone's config: 21 PASS, check 13 PASS (2645 blobs, 0 hits), FAIL only 12 =
+  the 37 history-only path hits accepted since v1.2.0 (runs/p9/911/relcheck-7.log). Found: a missing
+  dl/openssl-src tarball is a traceback in openssl_findings, not a FAIL row (run 6).
 
 ## Pointers
 - Plan section: `docs/plans/phase-9.md:180`
