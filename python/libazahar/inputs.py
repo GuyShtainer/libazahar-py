@@ -1,4 +1,4 @@
-"""Inputs: buttons (libctru names and bits), touch, circle pad, and the movie fold of docs/plans/phase-c.md 3.4."""
+"""Inputs: buttons (libctru names and bits), touch, circle pad, C-stick, and the movie fold of docs/plans/phase-c.md 3.4."""
 from __future__ import annotations
 
 import enum
@@ -9,7 +9,7 @@ from typing import ClassVar, Iterable, Tuple, Union
 from . import _abi
 from .errors import ArgumentError
 
-__all__ = ["Buttons", "Touch", "Circle"]
+__all__ = ["Buttons", "Touch", "Circle", "CStick"]
 
 TOUCH_W = 320
 TOUCH_H = 240
@@ -66,6 +66,14 @@ class Circle:
 
 
 @dataclass(frozen=True)
+class CStick:
+    """C-stick position (the New 3DS right stick), -32767..32767 each, y positive is up. Holds until changed."""
+
+    x: int
+    y: int
+
+
+@dataclass(frozen=True)
 class Held:
     """The whole held input state (what one record carries)."""
 
@@ -75,13 +83,16 @@ class Held:
     touch_down: int = 0
     circle_x: int = 0
     circle_y: int = 0
+    cstick_x: int = 0
+    cstick_y: int = 0
 
     def as_record(self, frame: int) -> Tuple[int, ...]:
-        """The 7-int record for ``frame`` (order of AZH_IN_*)."""
-        return (frame, self.buttons, self.touch_x, self.touch_y, self.touch_down, self.circle_x, self.circle_y)
+        """The 9-int record for ``frame`` (order of AZH_IN_*)."""
+        return (frame, self.buttons, self.touch_x, self.touch_y, self.touch_down, self.circle_x, self.circle_y,
+                self.cstick_x, self.cstick_y)
 
 
-Item = Union[Buttons, int, Touch, Circle, _TouchUp]
+Item = Union[Buttons, int, Touch, Circle, CStick, _TouchUp]
 
 
 def _check_int(value: object, name: str) -> int:
@@ -117,6 +128,15 @@ def check_circle(x: int, y: int) -> Tuple[int, int]:
     return xi, yi
 
 
+def check_cstick(x: int, y: int) -> Tuple[int, int]:
+    """Validate a C-stick position (the circle pad's range)."""
+    lim = _abi.AZH_CIRCLE_MAX
+    xi, yi = _check_int(x, "cstick x"), _check_int(y, "cstick y")
+    if not -lim <= xi <= lim or not -lim <= yi <= lim:
+        raise ArgumentError(f"cstick ({xi}, {yi}) must be within -{lim}..{lim}")
+    return xi, yi
+
+
 def apply_item(held: Held, item: Item) -> Held:
     """The held state after one input item; each kind changes only its own part."""
     if isinstance(item, Touch):
@@ -127,6 +147,9 @@ def apply_item(held: Held, item: Item) -> Held:
     if isinstance(item, Circle):
         x, y = check_circle(item.x, item.y)
         return replace(held, circle_x=x, circle_y=y)
+    if isinstance(item, CStick):
+        x, y = check_cstick(item.x, item.y)
+        return replace(held, cstick_x=x, cstick_y=y)
     if isinstance(item, (int, Buttons)):
         return replace(held, buttons=check_buttons(int(item)))
     raise ArgumentError(f"unknown input item {item!r}")

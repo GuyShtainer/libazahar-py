@@ -15,9 +15,9 @@ from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Seque
 from . import _abi, _paths, elf as _elf
 from ._client import Wait, WorkerClient, reap_process
 from .errors import ArgumentError, BootError, GuestError, HostError
-from .inputs import Buttons, Circle, Held, Item, Touch, _TouchUp, apply_item, check_buttons, fold, held_after
+from .inputs import Buttons, Circle, CStick, Held, Item, Touch, _TouchUp, apply_item, check_buttons, fold, held_after
 from .memory import Memory
-from .results import RunResult, SaveInfo, Shot, Stats, ThreadInfo, WatchRow
+from .results import MemoryFault, RunResult, SaveInfo, Shot, Stats, ThreadInfo, WatchRow
 
 __all__ = ["Emulator"]
 
@@ -101,6 +101,13 @@ def _pairs(options: Options) -> List[Tuple[str, str]]:
             raise ArgumentError(f"options: bad pair for key {key!r}: {str(exc).split(': ', 2)[-1]}") from None
         out.append((key, value))
     return out
+
+
+def _flag(value: object, name: str) -> bool:
+    """A batch switch: True or False only (like ``audio``)."""
+    if not isinstance(value, bool):
+        raise ArgumentError(f"{name} must be True or False, got {value!r}")
+    return value
 
 
 def _index(value: object, message: str) -> int:
@@ -343,7 +350,8 @@ class Emulator:
             stop_file: Optional[str] = None, stop_text: Optional[str] = None, stop_every: int = 30,
             stop_new: bool = False, debug_text: Optional[str] = None, wall_limit: Optional[float] = None,
             timeout: Optional[float] = None, watch: Optional[Sequence[Tuple[Union[int, str], int]]] = None,
-            watch_every: int = 1, audio: bool = False) -> RunResult:
+            watch_every: int = 1, audio: bool = False, exact_inputs: bool = False,
+            stop_on_fault: bool = False) -> RunResult:
         """Run ``frames`` guest frames (one frame = one guest VBlank, 1-based within the batch).
 
         ``inputs`` are ``(frame, item)`` pairs; an item is Buttons/int (the whole button mask), ``Touch(x, y)``,
@@ -361,6 +369,12 @@ class Emulator:
         numpy is present, else an ``array.array('h')`` of interleaved left, right values) and its rate in
         ``result.audio_rate``; without it nothing is captured and nothing is paid. After a guest exit the audio may be empty with
         ``audio_rate`` 0 (always on the stock core).
+        ``exact_inputs=True`` (our core lazpy.3 or later) makes every guest read of HID or IR_RST (buttons, ZL/ZR, circle
+        pad, C-stick, touch) between VBlank N and VBlank N+1 see input record N, whatever the read time; it is on for
+        this batch only, and it is not stock timing (USING section 4). ``stop_on_fault=True`` (lazpy.3 or later) ends the
+        batch at the end of the frame of the first unmapped CPU load or store: ``stopped_by == "fault"`` and
+        ``result.fault`` is that first access (a ``MemoryFault``; its ``pc`` is approximate); the Emulator stays open.
+        Either flag on another core raises NeedsLazpyCore before the batch runs; a non-bool is an ArgumentError.
         ``timeout`` replaces the heartbeat timeout for this call: seconds with no new frame, not the batch's wall
         time, so a long batch needs no big value (``wall_limit`` bounds the wall time). Returns a RunResult;
         a guest exit gives ``stopped_by == "guest_exited"`` and a closed Emulator on both cores (on our core the
@@ -373,6 +387,8 @@ class Emulator:
         self._live()
         batch, shot_frames = self._build_batch(frames, shots, stop_file, stop_text, stop_every, stop_new,
                                                debug_text, wall_limit)
+        batch.exact_inputs = 1 if _flag(exact_inputs, "exact_inputs") else 0
+        batch.stop_on_fault = 1 if _flag(stop_on_fault, "stop_on_fault") else 0
         watch_sizes = self._fill_watch(batch, watch, watch_every, self._address)
         audio_file = self._workdir / "audio.raw" if audio else None
         prev = self._held
@@ -521,20 +537,31 @@ class Emulator:
                          first_frame=raw.first_frame, last_frame=raw.last_frame, frame_total=self.frame_total,
                          vblanks=raw.vblanks, wall_s=raw.wall_s, message=raw.message.decode("utf-8", "replace"),
                          shots=done, watch=self._watch_rows(raw.watch_rows, watch_sizes or []), audio=audio,
-                         audio_rate=audio_rate)
+                         audio_rate=audio_rate, fault=self._fault(raw))
+
+    @staticmethod
+    def _fault(raw: _abi.Result) -> Optional[MemoryFault]:
+        """The batch's first fault, or None."""
+        if raw.fault_count <= 0:
+            return None
+        kind = "store" if raw.fault_kind == _abi.AZH_FAULT_STORE else "load"
+        return MemoryFault(addr=raw.fault_addr, pc=raw.fault_pc, kind=kind, size=raw.fault_size,
+                           frame=raw.fault_frame, count=raw.fault_count)
 
     def run_until(self, file: str, text: str, max_frames: int, *, stop_every: int = 30, stop_new: bool = False,
                   inputs: Iterable[Tuple[int, Item]] = (), shots: Iterable[int] = (),
                   wall_limit: Optional[float] = None, debug_text: Optional[str] = None,
                   timeout: Optional[float] = None, watch: Optional[Sequence[Tuple[Union[int, str], int]]] = None,
-                  watch_every: int = 1, audio: bool = False) -> RunResult:
+                  watch_every: int = 1, audio: bool = False, exact_inputs: bool = False,
+                  stop_on_fault: bool = False) -> RunResult:
         """Run until ``text`` appears in the SD file ``file`` (checked every ``stop_every`` frames) or ``max_frames``.
 
         Takes the same options as :meth:`run` under the same names. The caller checks ``result.stopped_by == "sd_text"``.
         """
         return self.run(max_frames, inputs=inputs, shots=shots, stop_file=file, stop_text=text, stop_every=stop_every,
                         stop_new=stop_new, debug_text=debug_text, wall_limit=wall_limit, timeout=timeout,
-                        watch=watch, watch_every=watch_every, audio=audio)
+                        watch=watch, watch_every=watch_every, audio=audio, exact_inputs=exact_inputs,
+                        stop_on_fault=stop_on_fault)
 
     def run_frame(self) -> RunResult:
         """Run exactly one frame."""
@@ -542,11 +569,11 @@ class Emulator:
 
     # ---- input now ----
     def set_input(self, buttons: Union[Buttons, int, None] = None, touch: Union[Touch, _TouchUp, None] = None,
-                  circle: Optional[Circle] = None) -> None:
+                  circle: Optional[Circle] = None, cstick: Optional[CStick] = None) -> None:
         """Change the held input now; an argument left as None keeps its part of the held state."""
         self._live()
         held = self._held
-        for item in (buttons, touch, circle):
+        for item in (buttons, touch, circle, cstick):
             if item is not None:
                 held = apply_item(held, item)
         kind, _ = self._client.request("set_input", (held.as_record(RECORD_FRAME_IGNORED),),

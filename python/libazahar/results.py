@@ -4,9 +4,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import struct
 from pathlib import Path
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, Optional, Tuple
 
-__all__ = ["Shot", "WatchRow", "RunResult", "SaveInfo", "Stats", "ThreadInfo"]
+__all__ = ["Shot", "WatchRow", "MemoryFault", "RunResult", "SaveInfo", "Stats", "ThreadInfo"]
 
 
 @dataclass(frozen=True)
@@ -36,12 +36,29 @@ class WatchRow:
 
 
 @dataclass(frozen=True)
+class MemoryFault:
+    """The first unmapped CPU load or store of a ``stop_on_fault`` batch (core lazpy.3). ``addr`` is the guest virtual
+    address; ``pc`` is approximate: the JIT block's PC when the access ran, not always the faulting instruction's;
+    ``kind`` is ``"load"`` or ``"store"``; ``size`` the access width in bytes; ``frame`` the frames since boot of the
+    frame that made the access (``WatchRow.frame``'s numbering); ``count`` the unmapped accesses seen in the batch up to
+    the stop (at least 1). The access itself behaved as stock: a load read 0, a store was dropped."""
+
+    addr: int
+    pc: int
+    kind: str
+    size: int
+    frame: int
+    count: int
+
+
+@dataclass(frozen=True)
 class RunResult:
     """What one batch did. ``frames`` counts the frame that triggered a stop; ``first_frame`` and ``last_frame`` are
     absolute (1-based since boot); ``shots`` maps a batch frame to its Shot. ``audio`` and ``audio_rate`` are filled
     only by ``run(..., audio=True)``: ``audio`` is the batch's int16 stereo samples (a numpy array of shape
     ``(n, 2)`` when numpy is present, else an ``array.array('h')`` of interleaved left, right values) and
-    ``audio_rate`` the core's rate in Hz; otherwise ``None`` and 0."""
+    ``audio_rate`` the core's rate in Hz; otherwise ``None`` and 0. ``fault`` is a MemoryFault when a ``stop_on_fault``
+    batch stopped on one (``stopped_by == "fault"``), else ``None``."""
 
     frames: int
     stopped_by: str
@@ -55,6 +72,7 @@ class RunResult:
     watch: Tuple[WatchRow, ...] = ()
     audio: Any = field(default=None, compare=False, repr=False)     # an array: left out of ==, hash and repr
     audio_rate: int = 0
+    fault: Optional[MemoryFault] = None                     # set only when ``stop_on_fault`` saw an unmapped access
 
 
 @dataclass(frozen=True)
