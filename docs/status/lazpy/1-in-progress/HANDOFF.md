@@ -1,15 +1,18 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-03 09:13 (session 3ds-toolkit-a2; Guy is back, night mode off)
+As of: 2026-12-03 09:42 (session 3ds-toolkit-a2; Guy is back, night mode off)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-- laz-911 (main): 911.4 fresh-clone reruns from the bundle of 6067c1a since 09:13 (clone_check now takes --old-core and
-  --probe-app; the first runs failed only on those). Mac runs/p9/911/clone/mac.sh (mac.out), PC pc/run.sh (pc.out;
-  then mkfixture v1.4.0 in the PC clone). Candidate restaged at 6067c1a (SHA256SUMS d268142f...).
+- laz-911 (abdb1ec22c9104dd1): 911.7 release-legal-audit (opus) on candidate 19bae47, staged copy runs/p9/911/staged-audit
+  (SHA256SUMS d1fc1e53...), brief runs/p9/911/audit-brief-v1.4.0.md; report runs/reviews/release-legal-audit-v1.4.0.md.
+- laz-911 (main): done 911.4 PC (559 passed, Windows v1.4.0 fixture in runs/p9/911/fixture-win), 911.5 (21 PASS, only the
+  37 accepted history hits). Left: the Mac clone rerun (runs/p9/911/clone/mac.sh) when the Mac load is under ~10
+  (run 2 failed only two time bounds at load 53-65); 911.6 Gen3D/3DP through Guy; after the audit: fixes, restage,
+  compare sums, last pre-push (relcheck-7 recipe: runs/p9/911/pre), stop and report (911.8).
 - laz-909 (main): 909b nearly done. PC G on the attested DLL passed 08:47 (561 passed, no leak xfail; 909 Evidence);
   Mac G 04:01 545 passed, 1 failed (state boot 4.9 s vs 2.5 s under load 58; A/B alike). Left: one quiet rerun of
   test_state_boot alone (runs/p9/909b/ab-stateboot.sh pattern) when the Mac load is under ~10; then 909 to done.
