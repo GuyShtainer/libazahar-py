@@ -100,3 +100,9 @@ Read this part only when you work on this item.
 - Getting files back from the PC: scp with a user name holding a space fails ("keyword user extra arguments"); ship a
   tiny script with runs/p8/bin/pc that prints `tar -cf - ... | base64 -w0`, decode on the Mac. A wait loop on
   `pgrep -f <text>` is blocked by a hook (it matches itself): wait on a PID with `kill -0`.
+- Lesson (measured 2026-12-03): mkrelease.sh writes SOURCE.md into the macOS core zip, so any change to that text
+  changes the zip's sha256 and fetch.sh's LAZPY_CORE_SHA must move with it (the line names the build commit, not
+  HEAD, so the zip is stable across later restages). The Windows core zip comes from the attested artifact.
+- The pre-push recipe as a script: runs/p9/911/pre2.sh <outdir> (bundle clone of main, links build-core and dl,
+  fetch.sh --headers, make, release_check --pre-push), private needles piped on stdin; pass an absolute or
+  repo-relative outdir (it absolutises it).

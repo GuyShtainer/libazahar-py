@@ -42,3 +42,10 @@ As phase 8's D5; needs Guy's word first. Plan: `docs/plans/phase-9.md:181`.
 ## Lessons and notes
 Read this part only when you work on this item.
 - Step name in the plan: after Guy's word.
+- Lesson (measured 2026-12-03): push-time runs of test-windows-live skip its live job; only a dispatch runs the
+  emulator tests, and macos-live is dispatch-only. So new tests that need inputs a runner cannot make (the probe app
+  needs devkitARM; a lazpy.2 core) went unseen until after publishing. Next release: dispatch both live workflows on
+  the candidate commit before tagging (with host: build), and read their summary line, not the run's conclusion.
+- Lesson: macos-live's "verdict ok" comes from the recipe step only; the pytest step's summary line is the result.
+- `brew unpin openssl@3` is refused by the permission check (classed destructive); give Guy the command instead.
+- `gh release view --json` has no isLatest field (use name, isDraft, isPrerelease, assets).
