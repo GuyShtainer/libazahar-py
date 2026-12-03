@@ -1,5 +1,5 @@
 # laz-909: opus as-built review of phase 9 (read-only, on main after host9 merges)
-<!-- Filled from docs/briefs/TEMPLATE.md. The main loop sets <MAIN_SHA> at dispatch. -->
+<!-- Filled from docs/briefs/TEMPLATE.md. Main sha 125d091 (904 part B, PC-only test fixes if any, lands after and is checked by the main loop). -->
 
 Standing rules: `docs/map/rules.md` (read it first: privacy, what never leaves the repo, identity). Read
 `~/.claude/c-golden-rules.md` and `~/.claude/python-golden-rules.md` before judging code.
@@ -7,12 +7,12 @@ Commands: `docs/map/runners.md`. Plan: `docs/plans/phase-9.md` (section 3 freeze
 Design it answers: `docs/research/p9-design.md`, `docs/research/p9-api.md`. Item:
 `docs/status/lazpy/1-in-progress/909-*.md` (if absent, the main loop moves it before dispatch).
 Read-only: edit nothing, commit nothing, run no emulator and no machine job (no Mac or PC lock taken).
-Diff under review: `git diff v1.3.0..<MAIN_SHA>`.
+Diff under review: `git diff v1.3.0..125d091`.
 
 ## What to review, in this order
 1. **The patches first:** `core/patches/0012`-`0015` and the changed 0000/0005, against p9-design.md item 1:
    - the source archive is untouched (patches only; PIN and PIN-nokeys hashes unchanged apart from LAZPY_REV=3);
-   - the libretro ABI stays at 6; AZH_STATE_META_ABI stays 3; old states still load (states written by v1.3.0);
+   - the host ABI is 6 (host/, `_abi.py`, HOST-API.md agree); AZH_STATE_META_ABI stays 3; old states still load (states written by v1.3.0);
    - the six exports' names and signatures match the promise in USING and `tools/release_check.py` EXPORT_EXTRA;
    - 0012: the pad, touch and IR_RST writes sit at the top of the VBlank callback, before PDC0, only while
      `lazpy_exact_inputs` is on; off means v1.3.0 behaviour byte for byte;
