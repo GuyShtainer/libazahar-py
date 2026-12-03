@@ -61,6 +61,10 @@ Section 6's list in order: version and docs, fixtures on both machines, the cand
   deploy-win-7e660cc307: PASS (DETERMINISM all 167 CPU count lines identical + PICA delta 0, ENGINE GATE PASS 13.505
   ms/frame <= 15.6, TIMING GATE PASS 15.0 ms/frame <= 24). Gen3D: no session running, not asked. 3DP's note: boot
   jobs refuse a deploy-py-* name (a deploy-win-* name is needed), as designed.
+- 2026-12-03 09:56 audit note N1 done: docs/reviews/p9-legal-patches.md drops the sibling-name list, the private KB pointers, and
+  the exploit framing (now "a debugger-class observer: it gates and decrypts nothing"). N2 (ask GitHub Support to purge
+  the pre-rewrite commits, outward-facing) goes to Guy; N4 (the macOS host binaries are not run after signing in
+  host-bin.yml) and N5 (two never-commit name patterns) stay as notes; the KB entries the audit proposed go in at /learn.
 
 ## Pointers
 - Plan section: `docs/plans/phase-9.md:180`

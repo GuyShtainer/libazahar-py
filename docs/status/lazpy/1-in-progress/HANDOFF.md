@@ -34,6 +34,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - laz-845's N5 (two never-commit patterns that a project rule keeps out of the repo).
 - Pushes: P2 on branch p9 is granted (after the push check); main, tags and publishing need his word. After a red
   CI run he is asked again before the next push (asked 08:4x for the skip fix: "Push main and p9", done).
+- GitHub Support purge of the pre-rewrite commits (audit N2; still fetchable by id): outward-facing, Guy's call.
 - actionlint on the PC: the classifier denied the install earlier (diffutils got installed by 908a's pacman run).
 The full list is generated into `docs/status/README.md`.
 

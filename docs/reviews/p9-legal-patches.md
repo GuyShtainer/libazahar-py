@@ -32,8 +32,8 @@ says the change is "Licensed GPLv2 or later, as this file" without noting the MI
   is a single Win32 call (merger and scènes à faire; US 102(b); EU Software Directive recital 11 / SAS C-406/10:
   interfaces and functionality are not protected). Whether it is "substantial" is [unresolved: no case law construes
   MIT's "substantial portions"; my judgment is that it is probably not substantial]. The house rule ("copied code
-  keeps its notice") and our honest-provenance rule make naming the source cheap and correct either way. See the KB
-  entry "Adapting an MIT skill text" (2026-11-17): crediting by name is harmless belt-and-braces.
+  keeps its notice") and our honest-provenance rule make naming the source cheap and correct either way. Crediting by
+  name is harmless belt-and-braces.
   Zero-copy alternative (an engineering choice, needs a Windows retest): on `_WIN32 && __GLIBCXX__`, include
   <windows.h> and `#define VMA_USE_STL_SHARED_MUTEX 0` before the VMA include. VMA then selects its own SRWLOCK branch
   inside its own file (upstream condition `defined(_WIN32) && defined(WINVER) && defined(SRWLOCK_INIT) && WINVER >=
@@ -79,8 +79,7 @@ GREEN.
   material appears (grep of 0012-0015 for aes/keyX/keyY/seeddb/boot9/boot11/nand/otp/movable: no hits). The
   constants that do appear (the HID update rates, FRAME_TICKS "measured on hardware", VADDR_LCD/GPU) are upstream
   Azahar context lines. They are hardware facts and outside copyright (JP Art. 10(3); US 102(b)) [settled law].
-- Game names: none. Private project names (Gen3D, 3DGBA, 3DPlatinum, 3DS-MCP): none in the patches or the new
-  README rows.
+- Game names: none. No sibling-project names in the patches or the new README rows.
 - Personal data: no email, user name or /Users path.
 - Private path: 0013 line 7 has `D:\lazpy\p9\906`. It shows no user name, and `D:\lazpy\...` paths were already
   public at v1.3.0 (docs/map/runners.md:97-99 and several status/plan docs). Not a new disclosure; optional cosmetic
@@ -115,14 +114,11 @@ analysed at all: both patches change GPL emulator code using Azahar's own intern
   LAZ_CORE_DROP list are unchanged, so the core still cannot decrypt encrypted titles. The EU Art. 5(3) observation
   right and JP Art. 30-4 (analysis, per Bunka-cho Q12) cover the user observing a program's behaviour in an emulator
   [settled law in EU; JP per agency guidance].
-- Theoretical concern, noted honestly: a fault observer plus the existing lazpy_read/write_memory exports could help
-  someone hunting crash bugs, the first step toward a console exploit. That is a property of every debugger. Liability
-  would attach to a shipped exploit or circumvention device, not to a general-purpose emulator debugging hook. No
-  enforcement has ever targeted emulator debug facilities: the Yuzu/Ryujinx and 2026 Switch-emulator actions all
-  turned on prod.keys/decryption and piracy facilitation (KB lines ~249-252, ~260) [persuasive precedent: enforcement
-  pattern, not a safe harbour]. Keep the README framing as testing/debugging of homebrew. Do not add exploit payloads
-  or console-exploit write-ups to this repo (standing tripwire: TPM/key-shaped work, especially for the 3DS, goes to
-  an attorney).
+- A debugger-class observer: it gates and decrypts nothing. No enforcement has targeted emulator debug facilities:
+  the Yuzu/Ryujinx and 2026 Switch-emulator actions turned on prod.keys/decryption and piracy facilitation
+  [persuasive precedent: enforcement pattern, not a safe harbour]. Keep the README framing as testing/debugging of
+  homebrew. Do not add exploit payloads or console-exploit write-ups to this repo (standing tripwire: TPM/key-shaped
+  work, especially for the 3DS, goes to an attorney).
 
 ## Other checks (no action)
 - 0012 (exact inputs) is original glue over Azahar's HID/IR_RST/GPU code. GREEN.
