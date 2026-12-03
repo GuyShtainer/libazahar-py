@@ -10,6 +10,9 @@
   boot; builds `build/testapp.3dsx`; `testapp/README.md`.
 - `testapp-tone/`: a second 3DS test app (GPLv3): a 440 Hz tone from frame 60, for the audio capture test; `make
   testapp-tone` builds `build/testapp-tone.3dsx`; `testapp-tone/README.md`.
+- `testapp-probe/`: a third 3DS test app (GPLv3): reads HID and IR_RST at about 0, 8 and 15 ms after VBlank, an
+  unmapped store in `probe_fault_here`, svc 0x11, all in a fixed ring the host reads; `make testapp-probe`;
+  reader `tests/python/probe_ring.py`; `testapp-probe/README.md`.
 - `core/`: our patched Azahar libretro core: `core/PIN` (the pinned 2126.2 source), `core/patches/` 0000-0006
   (notices, memory exports, repeatable-run options, retro_run returns on error, log filter, version suffix,
   movie play), `core/options-lazpy.txt`, `core/README.md`.
