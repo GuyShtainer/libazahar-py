@@ -21,7 +21,7 @@ The next release's host-bin run prints the package list into the Windows zip's S
 `grep -q '^- mingw-w64-x86_64-gcc '` check). The staged SOURCE.md carries the two new sentences. release_check passes.
 
 ## Evidence
-- 2026-12-03 00:48: lane `audit-fu` commit 56904d1 (N6 in host-bin.yml, N4 in mkrelease.sh). Checks run: `sh -n` and
+- 2026-12-03 00:48: lane `audit-fu` commit 36652ea (N6 in host-bin.yml, N4 in mkrelease.sh). Checks run: `sh -n` and
   shellcheck on mkrelease.sh pass; the package filter and its gate line were tried on a sample `pacman -Q` list. The
   workflow itself runs only after a push, so that check waits for the next release.
 - 2026-12-03 00:50 (main, same night, from the handoff's list): docs_check's links and numbers checks walk the

@@ -16,8 +16,8 @@ hours: -
 902a: every shape has a signature, a default and its errors; the main loop's USING check recorded. 902b: each question answered with `file:line`; the export list complete; the X1 rule and its decision stated. Plan: `docs/plans/phase-9.md:169` (902a) and `docs/plans/phase-9.md:170` (902b).
 
 ## Evidence
-- 2026-12-03 01:51: lane design9 merged (d5ebedc): 375277f `docs/research/p9-api.md` (902a, public shapes) and
-  42f98fc `docs/research/p9-design.md` (902b). X1: rule (b') holds (a hook at the top of `GPU::VBlankCallback`,
+- 2026-12-03 01:51: lane design9 merged (2639293): bd1ecfe `docs/research/p9-api.md` (902a, public shapes) and
+  8f1e078 `docs/research/p9-design.md` (902b). X1: rule (b') holds (a hook at the top of `GPU::VBlankCallback`,
   before the first VBlank interrupt, `gpu.cpp:490`; switched by a new export `lazpy_exact_inputs`); no fallback.
   Leak rung 1, ranked: a condition variable destroyed while busy keeps its winpthreads semaphores (libstdc++ ignores
   EBUSY; per-load owners: the Vulkan renderer stack, or the IPC Recorder's `shared_mutex`), then a leaked timer

@@ -103,10 +103,10 @@ Read the D4 row (line 215) and do what it says.
 
 The main loop writes this brief at merge time from the four lanes' final messages, as `phase-8c-briefs.md` did.
 
-Written at merge time (main 66b8fd5, the four lanes merged on 7331109). Review only: you never commit, push or
+Written at merge time (main 1f31204, the four lanes merged on 9596536). Review only: you never commit, push or
 dispatch, and you edit no tracked file. Your findings go to `runs/p8/d/d5-review.md` (gitignored), saved as you go,
 each with file:line, what fails, a concrete case, and a fix; severity high / medium / low.
-- Scope: `git diff 7331109 66b8fd5`. Read the D1-D4 rows (plan line 212-215) and the lane sections above.
+- Scope: `git diff 9596536 1f31204`. Read the D1-D4 rows (plan line 212-215) and the lane sections above.
 - Check the rules: every new workflow is `workflow_dispatch` only (macos-live keeps its triggers); every action pinned
   by full sha with the version comment our other workflows use; every download sha256-checked; no secret, token or
   machine path in a workflow; `continue-on-error` and how results are read, as briefed; the v1.2.0 promise unchanged
@@ -126,7 +126,7 @@ each with file:line, what fails, a concrete case, and a fix; severity high / med
 ## D5 fixes: two sonnet lanes
 
 The review's findings are in `runs/p8/d/d5-review.md` (gitignored; read it whole first). Two lanes, worktrees made at
-main 4df1241, the phase D rules above unchanged. Each lane saves notes in `runs/p8/d/<lane>-notes.md` as it goes.
+main a29ebc2, the phase D rules above unchanged. Each lane saves notes in `runs/p8/d/<lane>-notes.md` as it goes.
 
 ### Lane `relfix` (the release tools and the host workflow)
 - HIGH: `strip -S` both macOS host files in `host-bin.yml` before the codesign step; a `release_check.py --self-test`

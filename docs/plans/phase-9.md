@@ -84,7 +84,7 @@ change at periods >= 16.7 ms. Rev 1's rule:
 - **Decision rule.** (b') unless the VBlank-tick write cannot be ordered before PDC0; then the poll rule alone, and
   the promise names the read window ("reads at least N ms after VBlank", N from the note), not "every read". (a) only
   if neither holds: the parked boot-only movie route (per-type cursors in `Movie::Play`, `movie.cpp:237-346`, kept out
-  of the archive, `:154`; host code from 1ad80b8), `ArgumentError` after the first batch. Patch 0006 stays exported.
+  of the archive, `:154`; host code from a4bc544), `ArgumentError` after the first batch. Patch 0006 stays exported.
 
 **902b, the rest**, to `docs/research/p9-design.md`, each answer with `file:line`. (1) **Every new `lazpy_*` export**
 and every list of them: `tests/gate_f2.py:255`, `tools/release_check.py:69`, `core-win64.yml:280`, `libretro.osx.def`

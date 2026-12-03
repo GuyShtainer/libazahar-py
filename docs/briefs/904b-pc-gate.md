@@ -1,4 +1,4 @@
-# laz-904 part B: the PC gate of host9 on the lazpy.3 dev DLL (lane host9pc, worktree .claude/worktrees/host9pc, branch host9pc from main 664bc07)
+# laz-904 part B: the PC gate of host9 on the lazpy.3 dev DLL (lane host9pc, worktree .claude/worktrees/host9pc, branch host9pc from main 5dd9986)
 
 Standing rules: `docs/map/rules.md` (read it first: privacy, what never leaves the repo, identity). Before editing,
 read `~/.claude/c-golden-rules.md` and `~/.claude/python-golden-rules.md`.
@@ -13,7 +13,7 @@ through PowerShell. Never kill another session's processes. Lane folder on the P
 Setup: `git worktree add -b host9pc .claude/worktrees/host9pc main`.
 
 ## Steps
-1. **Ship and build.** A fresh lane clone of main 664bc07 at D:\lazpy\p9\904\ with its `cenv.sh`; `make check && make
+1. **Ship and build.** A fresh lane clone of main 5dd9986 at D:\lazpy\p9\904\ with its `cenv.sh`; `make check && make
    && make test-version && make test-host` (llvm-mingw host cc). This host accepts lazpy.3, so no `LAZ_ANY_CORE`.
    Test app: devkitARM r67.1 at C:\devkitPro-r67.1, never D:\devkitPro.
 2. **Core.** `LAZ_CORE=D:\lazpy\p9\908\build-dev-r3\azahar_lazpy_dev.dll` (sha256 07eb8988...41c8fb6, 6 lazpy_

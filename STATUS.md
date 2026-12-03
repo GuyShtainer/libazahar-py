@@ -116,7 +116,7 @@ copies); they passed in the macOS CI emulator suite.
 
 ## macOS in v1.3.0
 
-macOS uses the same core as v1.0.0, v1.1.0 and v1.2.0. On the release candidate (commit db83f99) the hosted CI jobs passed: the fast tests on Python 3.10 and 3.14 (356
+macOS uses the same core as v1.0.0, v1.1.0 and v1.2.0. On the release candidate (commit 124dc56) the hosted CI jobs passed: the fast tests on Python 3.10 and 3.14 (356
 passed, 9 skipped each, `test.yml` run 44803599115), and the emulator suite (`macos-live.yml` run 44803605270) had 432
 passed, 25 skipped and 0 failed, with the state-boot bound only recording its time on that shared runner; the
 recipe's run-and-verdict part printed `verdict ok` on our test app. The skips are Windows-only tests, the comparisons
@@ -129,7 +129,7 @@ On Windows, the no-compiler route passed the full suite from a fresh clone on th
 ## macOS in v1.2.0
 
 macOS uses the same core as v1.0.0 and v1.1.0. The v1.2.0 changes were built and tested on the Windows PC. On macOS
-they ran in the hosted CI jobs on the release candidate (commit 2f959c0): the fast tests passed on Python 3.10 and
+they ran in the hosted CI jobs on the release candidate (commit c0d9d82): the fast tests passed on Python 3.10 and
 3.14 (354 passed, 9 skipped each, `test.yml` run 44741219449), and the emulator suite (`macos-live.yml` run
 44741224096) had 429 passed, 25 skipped and 1 failed in both attempts, `test_state_boot` (3.3 and 3.4 s against its
 2.5 s bound on that shared runner, as at v1.1.0). The kqueue parent watch and the `lsof` slot lookup passed there. Its skips are Windows-only tests, the comparisons with Azahar's own core (not given to that job), four inputs that

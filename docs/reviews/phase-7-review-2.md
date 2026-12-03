@@ -1,13 +1,13 @@
 # Phase 7 ("Windows proven", v1.1.0): review 2 of 2
 
-Reviewer: opus, fresh (review loop 2). Plan: `docs/plans/phase-7.md` revision 1 (5dc0a34). Checked against main,
-port-win-v1 (1c8650f), the v1.0.0 release page, the toolkit's PC records and the PC itself (read-only). Nothing was
+Reviewer: opus, fresh (review loop 2). Plan: `docs/plans/phase-7.md` revision 1 (532d8e9). Checked against main,
+port-win-v1 (4a064c8), the v1.0.0 release page, the toolkit's PC records and the PC itself (read-only). Nothing was
 built or run on the Mac. Tags: [R2-B] blocker, [R2-S] should, [R2-N] nit.
 
 ## 0. Facts measured for this review
 
 - `gh api repos/GuyShtainer/libazahar-py`: public, default branch main, Actions on, artifact and log retention 90
-  days, default workflow token read-only. Local main is 3 docs commits ahead of origin/main (a551d5f).
+  days, default workflow token read-only. Local main is 3 docs commits ahead of origin/main (62d4555).
 - v1.0.0 is published (2026-11-17 09:08Z) with 9 assets, each with a GitHub `digest`:
   SHA256SUMS `288c2a257948498bb5c0f4e56a582ee311fd6654aa523b51fc85876e5ce19bec`,
   core-build-v1.0.0 `7a4d9c529586275f74af6ac43eb3a24c5fba738eb76eed8bb53ea72f43914857`,

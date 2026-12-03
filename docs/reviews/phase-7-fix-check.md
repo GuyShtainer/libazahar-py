@@ -2,8 +2,8 @@ Zero blockers not fixed: yes
 
 # Phase 7 fix check (W3, item laz-708)
 
-Reviewed: `p7-int` at 9bb34ef. It is port-win-v1 (1c8650f) with merges of p7-w2a (55a4ff4), p7-w2b1 (edfb145) and
-p7-w2b2 (e3d839f). The W6 docs branch `p7-docs` (0d7475e, also based on 1c8650f) was reviewed separately, since it
+Reviewed: `p7-int` at e7aef52. It is port-win-v1 (4a064c8) with merges of p7-w2a (e9b6bfe), p7-w2b1 (1fc69b7) and
+p7-w2b2 (39dcebc). The W6 docs branch `p7-docs` (21c6924, also based on 4a064c8) was reviewed separately, since it
 merges at W4. This was a read-only review: no build, test or CI run on the Mac or the PC. The only run evidence is the
 main loop's W1a re-run in `runs/p7/w3/`.
 
@@ -19,15 +19,15 @@ Line numbers refer to `p7-int` unless the text says `p7-docs`.
 
 | Finding | Sev | State | Where (commit or file:line) |
 | --- | --- | --- | --- |
-| P7-R1-1 | blocker | fixed | `git diff v1.0.0 -- tools/build-core.sh` is empty. The win64 route lives in the new `tools/build-core-win64.sh` and `tools/toolchain-win64.cmake` (edfb145) |
-| P7-R1-2 | should | fixed | `Makefile:91`, `:100`, `:105`: `build/libazhost.dll` and `build/azhost.exe`, with objects in `build/win64/` (55a4ff4) |
+| P7-R1-1 | blocker | fixed | `git diff v1.0.0 -- tools/build-core.sh` is empty. The win64 route lives in the new `tools/build-core-win64.sh` and `tools/toolchain-win64.cmake` (1fc69b7) |
+| P7-R1-2 | should | fixed | `Makefile:91`, `:100`, `:105`: `build/libazhost.dll` and `build/azhost.exe`, with objects in `build/win64/` (e9b6bfe) |
 | P7-R1-3 | should | fixed | `Makefile:80-81`: `WIN_CC ?= gcc`, `ZLIB_PREFIX ?= /mingw64`. The MSYS2 comment is at `:67`, and the MINGW64 guard at `:75-77` |
 | P7-R1-4 | should | fixed | `host/plat/win_compat.c:34-36`: `GetFullPathNameA` runs before the load. The new test is `tests/python/test_windows_cli.py` |
-| P7-R1-5 | should | fixed | `.github/workflows/test-windows.yml` (55a4ff4) and `.github/workflows/core-win64.yml` (edfb145) |
-| P7-R1-6 | should | fixed | `tests/gate_f2.py` takes a target, plus the new `tests/gate_f2_pe.py` (edfb145). fetch, mknotices, mkrelease, release_check and clone_check are ported (e3d839f) |
-| P7-R1-7 | should | fixed | `LAZ_WIN_PY` in `tools/clone_check.sh:9`, `:58`, with a 3.10 guard in the Python tools (e3d839f) |
+| P7-R1-5 | should | fixed | `.github/workflows/test-windows.yml` (e9b6bfe) and `.github/workflows/core-win64.yml` (1fc69b7) |
+| P7-R1-6 | should | fixed | `tests/gate_f2.py` takes a target, plus the new `tests/gate_f2_pe.py` (1fc69b7). fetch, mknotices, mkrelease, release_check and clone_check are ported (39dcebc) |
+| P7-R1-7 | should | fixed | `LAZ_WIN_PY` in `tools/clone_check.sh:9`, `:58`, with a 3.10 guard in the Python tools (39dcebc) |
 | P7-R1-8 | should | moved to W4 | The first real macOS compile is the `test.yml` run on p7-int. Pushing it is Guy's call |
-| P7-R1-9 | should | fixed on p7-docs, merges at W4 | README, STATUS, USING (Windows defaults, table 15a), release notes, and the 1.1.0 bump (0d7475e and earlier p7-docs commits) |
+| P7-R1-9 | should | fixed on p7-docs, merges at W4 | README, STATUS, USING (Windows defaults, table 15a), release notes, and the 1.1.0 bump (21c6924 and earlier p7-docs commits) |
 | P7-R1-10 | nit | fixed | `host/plat/win_compat.h:2` scope rewritten. The TerminateProcess note now sits on `azh_win_exit`, at `:27` |
 | P7-R1-11 | nit | fixed | `host/plat/win_compat.c:60-62`: `err_text` is set on a missing symbol |
 | P7-R1-12 | nit | fixed | `host/plat/win_sdcopy.c:153`: `FILE_ATTRIBUTE_NORMAL` alone |
@@ -129,7 +129,7 @@ Line numbers refer to `p7-int` unless the text says `p7-docs`.
 | P7-R3-13 | nit | `Makefile:63` | The Darwin `.PHONY` still names `win64`, `test-version-win`, `test-host-win` and `check-obinary`. They are harmless, but the names are stale. | Drop the names the Darwin half no longer defines. Otherwise W1a's `make -n` diff stays as it is. |
 | P7-R3-14 | nit | `Makefile:4` | `HOST_OS ?= $(shell uname -s)` also takes `HOST_OS` from the environment, so a stray export switches the half that is built. | Keep `?=` for the `make HOST_OS=Darwin -n` check, and say in the comment that the environment can set it, or read it only from the command line. |
 | P7-R3-15 | nit | `tools/release_check.py:951` | `windows_notices_findings` takes `mac_text` and never uses it. | Drop the parameter, or use it for the "shared font notices" comparison it seems meant for. |
-| P7-R3-16 | nit | `examples/README.md` (p7-docs, 0d7475e) | W6 edited a file outside its listed files. The edit itself is correct (Windows venv paths). | Record it in W6's evidence, or list the file in the brief. |
+| P7-R3-16 | nit | `examples/README.md` (p7-docs, 21c6924) | W6 edited a file outside its listed files. The edit itself is correct (Windows venv paths). | Record it in W6's evidence, or list the file in the brief. |
 | P7-R3-17 | nit | `tools/fetch.sh:77`, `:206` | `MISSING_HINT` is set globally for the Windows zip and never cleared. A later testapp download failure prints "not published yet". | Clear it after the core download, or make it local to that call. |
 | P7-R3-18 | nit | `tools/fetch.sh:114` | "fell back to v1.0.0 for <asset>" is printed before the fallback download runs. If the fallback also fails, the log says it fell back. | Print it after the fallback download and its sha check pass. |
 | P7-R3-19 | nit | `tools/mkrelease.sh:133`; no `.gitattributes` | `$(cat tools/build-files.txt)` breaks if a Windows checkout gives the file CRLF line ends, because each path then ends in `\r`. | Add `.gitattributes` with `tools/build-files.txt text eol=lf` (or `* text=auto eol=lf` for shell scripts), or strip `\r` when reading. |

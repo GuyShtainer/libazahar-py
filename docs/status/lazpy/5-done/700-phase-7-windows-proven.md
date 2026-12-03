@@ -21,7 +21,7 @@ release-legal audit is clean; a release with a Windows asset is published on Guy
 
 ## Evidence
 - 2026-11-18 01:52 done: v1.1.0 with the Windows x64 core published 2026-11-18 00:07 on Guy's word ("Yes, publish
-  after the jobs"); fresh clone from GitHub passes the full suite on the PC (item 714); test-windows green on cec470d;
+  after the jobs"); fresh clone from GitHub passes the full suite on the PC (item 714); test-windows green on 14ee1f9;
   release-legal audit shippable (item 712). Steps 701-714 in 5-done.
 
 ## Pointers
@@ -31,7 +31,7 @@ release-legal audit is clean; a release with a Windows asset is published on Guy
 
 ## Lessons and notes
 - 2026-11-17 11:09: README and STATUS say "Windows: work in progress, not proven" (Guy's ask).
-- 2026-11-17 11:13: port-win rebased on the PC onto main a551d5f as port-win-v1 (1c8650f, 22 commits, clean; port-win
+- 2026-11-17 11:13: port-win rebased on the PC onto main 62d4555 as port-win-v1 (4a064c8, 22 commits, clean; port-win
   kept); bundle runs/p7/port-win-v1.bundle (sha256 4669d8a4…) fetched to the Mac as local branch port-win-v1. Opus
   plan agent writing docs/plans/phase-7.md (notes in runs/p7/notes.md).
 - 2026-11-17 11:14: Guy, verbatim: "moev forward doesnt include push to github. but this time you can push to github". So

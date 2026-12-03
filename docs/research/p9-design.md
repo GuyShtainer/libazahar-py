@@ -213,7 +213,7 @@ Constraints:
 
 ## Item 6: L1 rung 1, Windows leak candidates
 
-PC baseline (lane leak9 5a2d0c1, `runs/p9/906/baseline.txt` in the main checkout): 2.10 handles per `load_state`
+PC baseline (lane leak9 8e127c6, `runs/p9/906/baseline.txt` in the main checkout): 2.10 handles per `load_state`
 over 60 loads. By type: Semaphore +126, Event +2, Thread +1, the rest flat. That is about 2 semaphores per load. In
 winpthreads, one `pthread_cond` holds 2 semaphores (cited by the coordinator). So the leak is about **one condition
 variable per load**, with no thread and no Win32 event.

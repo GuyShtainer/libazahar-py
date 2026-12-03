@@ -17,7 +17,7 @@ PC: 60 loads within the 5 % bound on the dev DLL with 0013, XPASS turned pass; M
 
 ## Evidence
 none yet
-- 2026-12-03 02:23 (main): lane leak9 merged (9928b97; d02b47a, with wincore9 merged in as 320eef2). Owner named:
+- 2026-12-03 02:23 (main): lane leak9 merged (cdb7666; 0e8684e, with wincore9 merged in as 9cfcab3). Owner named:
   the Vulkan Memory Allocator's `VmaRWMutex` (a `std::shared_mutex`); MinGW libstdc++ defaults its destructor, so the
   winpthreads rwlock built lazily on first `wrlock` is never destroyed: 2 semaphores per renderer, one renderer per
   load. Stack (IAT hook on CreateSemaphore, 71 identical pairs): pthread_cond_init <- pthread_rwlock_init <-

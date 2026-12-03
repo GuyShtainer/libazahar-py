@@ -16,8 +16,8 @@ Section 6's list in order: version and docs, fixtures on both machines, the cand
 `release_check.py --pre-push` PASS (check 13 PASS on the Mac); both fresh-clone runs pass; the audit says shippable. Plan: `docs/plans/phase-9.md:180`.
 
 ## Evidence
-- 2026-12-03 04:11 started: 911.1 (version 1.4.0 and the release docs) dispatched in lane rel14docs from ba508be, brief `docs/briefs/911-docs.md`; 911.2's PC half and 911.3 wait for P1.
-- 2026-12-03 04:14 911.1 merged 1c5b2f3 (lane rel14docs 82ac590..779192b): version 1.4.0, `docs/release-notes/v1.4.0.md`, README and STATUS (staged, not published); docs_check rc 0; release_check self-test 66 of 66; fast suite on main after merge 450 passed, 10 skipped. Report `/tmp/libazahar-py-rel14docs-report.md`. 912 follow-ups: CI.md and `examples/ci/macos.yml:27` to v1.4.0 at publish; STATUS's pending claims and head after publish.
+- 2026-12-03 04:11 started: 911.1 (version 1.4.0 and the release docs) dispatched in lane rel14docs from 9754c0a, brief `docs/briefs/911-docs.md`; 911.2's PC half and 911.3 wait for P1.
+- 2026-12-03 04:14 911.1 merged a8ceecd (lane rel14docs 49f04ba..046170c): version 1.4.0, `docs/release-notes/v1.4.0.md`, README and STATUS (staged, not published); docs_check rc 0; release_check self-test 66 of 66; fast suite on main after merge 450 passed, 10 skipped. Report `/tmp/libazahar-py-rel14docs-report.md`. 912 follow-ups: CI.md and `examples/ci/macos.yml:27` to v1.4.0 at publish; STATUS's pending claims and head after publish.
 - 2026-12-03 04:15 911.2 Mac half: on the Mac release core (sha a9eed52e...), v1.0.0's fixture loads (1 passed); the v1.4.0 fixture made (`tools/mkfixture.py v1.4.0`: core 2126.2-lazpy.3, app ba106998..., 600 frames); both load (2 passed). Script and lines: `runs/p9/911/mac-fixtures.sh`, `mac-fixtures.txt`. The PC half waits for the attested DLL (P1).
 
 ## Pointers

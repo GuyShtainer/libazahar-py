@@ -1,5 +1,5 @@
 # laz-909: opus as-built review of phase 9 (read-only, on main after host9 merges)
-<!-- Filled from docs/briefs/TEMPLATE.md. Main sha 125d091 (904 part B, PC-only test fixes if any, lands after and is checked by the main loop). -->
+<!-- Filled from docs/briefs/TEMPLATE.md. Main sha f12f93b (904 part B, PC-only test fixes if any, lands after and is checked by the main loop). -->
 
 Standing rules: `docs/map/rules.md` (read it first: privacy, what never leaves the repo, identity). Read
 `~/.claude/c-golden-rules.md` and `~/.claude/python-golden-rules.md` before judging code.
@@ -7,7 +7,7 @@ Commands: `docs/map/runners.md`. Plan: `docs/plans/phase-9.md` (section 3 freeze
 Design it answers: `docs/research/p9-design.md`, `docs/research/p9-api.md`. Item:
 `docs/status/lazpy/1-in-progress/909-*.md` (if absent, the main loop moves it before dispatch).
 Read-only: edit nothing, commit nothing, run no emulator and no machine job (no Mac or PC lock taken).
-Diff under review: `git diff v1.3.0..125d091`.
+Diff under review: `git diff v1.3.0..f12f93b`.
 
 ## What to review, in this order
 1. **The patches first:** `core/patches/0012`-`0015` and the changed 0000/0005, against p9-design.md item 1:

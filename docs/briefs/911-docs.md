@@ -1,4 +1,4 @@
-# laz-911.1: version 1.4.0 and the release docs (lane rel14docs, worktree .claude/worktrees/rel14docs, branch rel14docs from main ba508be)
+# laz-911.1: version 1.4.0 and the release docs (lane rel14docs, worktree .claude/worktrees/rel14docs, branch rel14docs from main 9754c0a)
 
 Standing rules: `docs/map/rules.md` (read it first: privacy, what never leaves the repo, identity). Before editing,
 read `~/.claude/python-golden-rules.md`.

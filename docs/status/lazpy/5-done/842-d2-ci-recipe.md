@@ -17,7 +17,7 @@ The plan row's gate, run on the PC through runs/p8/bin/pclane and in its CI work
 
 ## Evidence
 2026-11-20 16:34: lane merged on main: `examples/ci/macos.yml`, `docs/CI.md`, and the state-boot bound that only records on a GitHub-hosted runner (test_state_bound.py); test_state live 4 passed on the PC.
-2026-11-20 20:24: macos-live run 44789222255 on da90a6a: 432 passed, 25 skipped, 0 failed, and its recipe step printed "verdict ok". Done.
+2026-11-20 20:24: macos-live run 44789222255 on c505b1b: 432 passed, 25 skipped, 0 failed, and its recipe step printed "verdict ok". Done.
 
 ## Pointers
 - Plan section: `docs/plans/phase-8.md:208`

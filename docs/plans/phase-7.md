@@ -5,11 +5,11 @@ Revision 2, 2026-11-17 12:10 IST, opus planner for the main loop (eb). This revi
   execute after fixes").
 - The main loop's decisions on review 2.
 
-Revision 1 (5dc0a34) answered review 1 (tags [R1-*]); revision 0 is in git before it. Two reviews are done, so work
+Revision 1 (532d8e9) answered review 1 (tags [R1-*]); revision 0 is in git before it. Two reviews are done, so work
 starts from this revision. The agent briefs are in `docs/plans/phase-7-briefs.md`. Item laz-700.
 
 Guy, 2026-11-17: "update the repo so it says windows is ot proven and its a WIP. / and move forward so its windows
-proven". The first half is done (a551d5f, pushed). This plan is the second half.
+proven". The first half is done (62d4555, pushed). This plan is the second half.
 
 Guy, 2026-11-17, on pushing: "moev forward doesnt include push to github. but this time you can push to github".
 - Pushes in this phase are main and the v1.1.0 tag only, never a scratch branch [R1-B5].

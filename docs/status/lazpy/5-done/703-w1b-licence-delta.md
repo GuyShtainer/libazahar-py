@@ -20,7 +20,7 @@ The W1b gate in the plan. Plan: `docs/plans/phase-7.md` line 244.
   One v1.1.0 blocker (1b): the Windows NOTICES must carry winpthreads COPYING and COPYING.MinGW-w64-runtime.txt
   verbatim, from the linked version (relayed to W2b1 mknotices, W2b2 release_check). Others: keep the D13 source
   tar (libquadmath check via a link map, W2b1/W5); no Vulkan or zlib notice; inherited assets checked against the
-  live v1.0.0 page (W2b2); tested-on wording rule applied on p7-docs (9eab645); attest only after the key search,
+  live v1.0.0 page (W2b2); tested-on wording rule applied on p7-docs (4e23891); attest only after the key search,
   permissions on the attest step only (W2b1). Knowledge base: toolkit 7625227.
 
 ## Pointers

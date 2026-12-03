@@ -14,14 +14,14 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - laz-906 (main): fixed by patch 0013 on both PC dev DLLs (0.07 and 0.03 handles per load). Open: 909b's attested
   DLL, the strict xfail (Mac descriptor variant passed 04:17). Booked 0.53 h, far from the 4 h checkpoint.
 - laz-900 (main): phase 9 runs (plan docs/plans/phase-9.md rev 1). On main: 902-908 done; 909's review (SHIP WITH
-  CHANGES) and legal read fixed by fix9 (merged afe0801); core/ frozen at afe0801 (909 item Evidence).
+  CHANGES) and legal read fixed by fix9 (merged 81854d9); core/ frozen at 81854d9 (909 item Evidence).
 - laz-845 (main): N6 and N4 on main via rel9; the item closes when the next release's host-bin run passes.
 
 ## Next steps, in order
 1. Done 04:09: the PC check. The state-boot test gets one rerun alone when the Mac is quiet (load under ~10).
 2. Guy 07:58: rewrite all of main, force-push main and tags v1.1.0-v1.3.0 (909 Evidence); running now. Option 1 is ready: `runs/p9/p1-rewrite.sh WORDS OUT` (WORDS: a
    replace-text file outside the repo, the word to "other"; dry run PASS, apply steps in its header); push check
-   parts 2 and 6 passed on 7e140ba (909 Evidence), rerun on the pushed commit. After it: the push check (runners.md), `git push origin p9`, one core-win64.yml release dispatch; then PC G on the
+   parts 2 and 6 passed on 4b3edd4 (909 Evidence), rerun on the pushed commit. After it: the push check (runners.md), `git push origin p9`, one core-win64.yml release dispatch; then PC G on the
    attested DLL with the strict leak xfail removed; S4's PC half (old states on lazpy.3).
 3. 911 per plan section 6: 911.1 done 04:14; the rest (911.2's PC half on, 911.3-911.8) after P1. 912 only on Guy's word.
 4. The PC STAMP full redeploy (deploy_py.py + deploy_win.py) waits for a quiet PC; tell Gen3D and 3DP first.

@@ -1,6 +1,6 @@
 # libazahar-py phase 9: as-built review (laz-909)
 
-Reviewer: opus, read-only, adversarial. Scope: `git diff v1.3.0..125d091` (main HEAD 650f4ec only adds the dispatch
+Reviewer: opus, read-only, adversarial. Scope: `git diff v1.3.0..f12f93b` (main HEAD f7fbb43 only adds the dispatch
 commit). Brief: docs/briefs/909-review.md. Date 2026-12-03.
 
 ## Verdict: SHIP WITH CHANGES

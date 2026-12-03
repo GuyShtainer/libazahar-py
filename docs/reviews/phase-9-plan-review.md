@@ -1,7 +1,7 @@
 # Phase 9 plan review (rev 0)
 
 Reviewer: opus, adversarial, read-only, 2026-12-03. Reviewed `docs/plans/phase-9.md` rev 0 against the repo at
-da34838, the laz-900/833/829 item files, and the pinned core source. Source line numbers below are from our unpacked
+2c6f8e5, the laz-900/833/829 item files, and the pinned core source. Source line numbers below are from our unpacked
 build tree `dl/azahar-src/build-src/azahar-unified-source-2126.2/src/` (written `src/` below). That tree has patches
 0000-0011 applied, but none of them touch the files cited here. Nothing was built or run, and no key-bearing file was
 opened.

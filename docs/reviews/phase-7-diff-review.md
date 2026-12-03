@@ -2,11 +2,11 @@
 
 Reviewed 2026-11-17, 12:26 to 12:39. Read-only: nothing was built or run.
 
-- Diff: `git diff v1.0.0 port-win-v1`. The two ends are tag v1.0.0 (6f1a713) and branch port-win-v1 (1c8650f). The
+- Diff: `git diff v1.0.0 port-win-v1`. The two ends are tag v1.0.0 (6f1a713) and branch port-win-v1 (4a064c8). The
   diff touches 65 files, +1738 / -166.
-- 9 of those 65 files come from main's own commits, v1.0.0..a551d5f, where a551d5f is the merge base: docs/status/*,
+- 9 of those 65 files come from main's own commits, v1.0.0..62d4555, where 62d4555 is the merge base: docs/status/*,
   docs/hours.tsv, docs/progress.html, README.md, STATUS.md and some others. The branch's own work is 24 commits
-  (a5f56dc..1c8650f) over 56 files.
+  (2d7c94b..4a064c8) over 56 files.
 - Inputs: `runs/p7/w1a/darwin-pp.diff` and `runs/p7/w1a/make-n.diff`, both made on the PC in W1a. Also the plan
   `docs/plans/phase-7.md` (section 9, D2, D3, D6, D9) and the owner conditions in
   `docs/status/lazpy/1-in-progress/500-phase-5-user-asks.md`.
@@ -77,7 +77,7 @@ order given there, which matches the plan's D12. The answer quoted in full, verb
 
 | # | Condition (verbatim) | Holds? | Evidence |
 |---|---|---|---|
-| 1 | "it merges after v1.0.0 as 1.1.0, rebased only after our push" | Yes, in timing. The 1.1.0 part is still open. | v1.0.0 is tagged (6f1a713), and the branch was cut on main after it (merge base a551d5f). The branch does not bump the version: STATUS.md:3 still says v1.0.0. That is W6 (P7-R1-9). |
+| 1 | "it merges after v1.0.0 as 1.1.0, rebased only after our push" | Yes, in timing. The 1.1.0 part is still open. | v1.0.0 is tagged (6f1a713), and the branch was cut on main after it (merge base 62d4555). The branch does not bump the version: STATUS.md:3 still says v1.0.0. That is W6 (P7-R1-9). |
 | 3 | "the Darwin Makefile block stays verbatim" | Yes | `runs/p7/w1a/make-n.diff` has 1 hunk with 1 added line, `tools/check-obinary.sh` under `check:`, and no removed line. That line is the one the plan allows. The win64 block (`Makefile:57-107`) adds only new targets and variables, and `make -n` on Darwin does not read them. |
 | 5 | "`DEFAULT_CAP` stays (the PC sets `LAZ_MAX_INSTANCES`)" | Yes | `python/libazahar/_slots.py` keeps `DEFAULT_CAP = 4`. No hunk touches it or the cap rule. |
 | 7 | "no Linux release asset without Guy and the legal audit" | Yes | The branch adds no release tooling, no workflow and no Linux build target. The new win64 route is Windows only. |

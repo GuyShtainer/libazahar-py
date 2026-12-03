@@ -5,7 +5,7 @@ Desk only, 2026-12-03. The exact names, signatures, defaults and errors that pha
 against the promise before a brief uses it. Everything is **keyword-only and additive**: nothing is removed, renamed
 or reordered, and each new field has a default. Section 7 lists every point where a shape touches the promise.
 
-Anchors are to this tree (`python/libazahar/...`, `host/...`) at a00a031.
+Anchors are to this tree (`python/libazahar/...`, `host/...`) at 9a9da72.
 
 ## 1. E4: where the ELF comes in, and the reader
 

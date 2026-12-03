@@ -1,6 +1,6 @@
 # Phase 7 plan, review 1 (opus, read-only)
 
-Reviews `docs/plans/phase-7.md` revision 0 (11:25) against branch `port-win-v1` (1c8650f), main's tools, Makefile and
+Reviews `docs/plans/phase-7.md` revision 0 (11:25) against branch `port-win-v1` (4a064c8), main's tools, Makefile and
 `.github/workflows/test.yml`, `docs/map/rules.md`, phase-v1 and phase-i, and the toolkit's pc-worker files. Started
 2026-11-17 11:44 IST. Nothing was edited apart from this file. Nothing ran on the Mac except git, gh and file reads.
 Read-only PowerShell queries on the PC: `wsl -l -v`, `wsl --status/--version`, the Lxss registry key, `.wslconfig`,

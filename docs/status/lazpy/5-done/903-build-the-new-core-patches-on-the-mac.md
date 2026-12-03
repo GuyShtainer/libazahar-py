@@ -16,8 +16,8 @@ In the Mac dev tree: patches 0012 (X1), 0014 (E1), 0015 (E2), 0005's suffix to `
 Mac, dev core: `gate_f2 --only keyblob,symbols` PASS with the new names; planted: a missing `.def` line makes `symbols.ours` RED; `tests/gate_c.py` "28 passed, 0 failed"; every listed fixture loads; planted (m7): a fixture copy with one archive byte flipped after the zstd header is refused. Plan: `docs/plans/phase-9.md:171`.
 
 ## Evidence
-- 2026-12-03 02:18: lane core9 merged (02f83d6): 115695c patch 0012 exact inputs (+14 notices in 0000), 4181c31
-  0014 fault hook, e066e69 0015 svc 0x11 (GetCurrentProcessorNumber), 2603f02 lazpy.3 (0005 suffix, LAZPY_REV=3, six
+- 2026-12-03 02:18: lane core9 merged (5bd256b): d990f91 patch 0012 exact inputs (+14 notices in 0000), e5e2be0
+  0014 fault hook, cafb127 0015 svc 0x11 (GetCurrentProcessorNumber), 2f536a6 lazpy.3 (0005 suffix, LAZPY_REV=3, six
   export names everywhere, build-core-win64.sh:182 count 6). Gate on the Mac dev core: "PASS keyblob all f1 checks
   hold", "PASS symbols.ours the 25 retro_* names plus the 6 lazpy_* names", "PASS symbols.stock exactly the 25 retro_*
   names", gate_c "28 passed, 0 failed", v1.0.0 fixture "1 passed" (with LAZ_ANY_CORE=1 until host9 pins lazpy.3).
