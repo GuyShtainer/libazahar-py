@@ -154,6 +154,16 @@ after the VBlank, for buttons, ZL/ZR, circle pad, C-stick and touch. The default
 core, or the stock core, raises `NeedsLazpyCore`. The flag lasts for that batch only and is refused while a movie plays
 or records. `CStick(x, y)` takes -32767..32767, up positive, like `Circle`; `set_input(cstick=...)` sets it now.
 
+What exact mode changes besides the frame (it is not the stock timing):
+- Circle pad values differ during a ramp, not only in timing. Stock rounds the value and averages the last 3 polls, so a
+  step from old to new passes through (new + 2 old)/3 and (2 new + old)/3; in exact mode the averaging history is
+  flushed and the step is immediate. The C-stick is not averaged in either mode.
+- Touch loses its one-frame lag.
+- The core writes one extra HID ring entry and signals the pad/touch event one extra time per frame, on top of the
+  guest's own periodic updates (about 4.9 pad entries per frame instead of about 3.9). A guest that counts ring entries
+  or events sees more of them.
+- With `exact_inputs=False` the core behaves as lazpy.2 (the run is the same, frame for frame).
+
 ## 4a. The input script (`azhost --inputs FILE`)
 
 One record per line: `frame buttons touch_x touch_y touch_down circle_x circle_y`. That is 7 int32 fields (the C-stick is not in the script; it is 0) separated by
@@ -177,12 +187,16 @@ Azahar: y 63 -> 62, 125 -> 124, 126 -> 125, 127 -> 126. No cursor is drawn.
 ## 6. Circle pad
 
 `Circle(x, y)` takes -32767..32767; up is positive; 32767 gives 154 in the guest. The guest averages 3 polls, so a
-change shows with one in-between frame.
+change shows with one in-between frame. With `exact_inputs=True` (our lazpy.3 core) the averaging history is flushed and
+the step is immediate (section 4).
 
 ## 6a. C-stick
 
 `CStick(x, y)` takes -32767..32767; up is positive, as for the circle pad. It is the New 3DS extra stick. Changes show
-on the offsets of the ZL/ZR path (section 4), or on the exact frame with `exact_inputs=True`.
+on the offsets of the ZL/ZR path (section 4), or on the exact frame with `exact_inputs=True`. It works on both cores
+(the host answers the libretro right analog stick). Caveat for the stock core: its default `citra_analog_function`,
+`c_stick_and_touchscreen`, also moves its touch pointer with the right stick; our profile sets `c_stick`
+(`host/options-default.txt`), so there the stick moves only the C-stick.
 
 ## 7. Stops
 
@@ -194,7 +208,9 @@ Fault stop: `run(..., stop_on_fault=True)` stops the batch on the first CPU load
 touches an unmapped address. `result.fault` is then a `MemoryFault(addr, pc, kind, size, frame, count)`: `kind` is
 `"load"` or `"store"` as the host reports it, `count` the faults seen that batch (the first is kept). The `pc` is
 approximate: it is the PC of the JIT block that faulted, not of the exact instruction. Without the flag, or when no
-fault happens, `result.fault` is `None`. A lazpy.2 core raises `NeedsLazpyCore`. The guest is not told of the fault.
+fault happens, `result.fault` is `None`. What is counted: the guest's CPU loads and stores, and single-word pointer
+accesses that the kernel or an SVC makes for the guest, at an unmapped address. What is not: HLE block copies (the
+emulator's `ReadBlock` / `WriteBlock`, for example a service copying a buffer) and code fetches from unmapped pages. A lazpy.2 core raises `NeedsLazpyCore`. The guest is not told of the fault.
 
 SD text rule: every `stop_every` frames (and after the last) the file is read from the SD folder; `stop_new` looks
 only at text written after the batch began; matches split across reads are found; a file that shrinks is read again
@@ -278,6 +294,12 @@ leaves the instance unusable (later calls raise HostError); close it and boot ag
 app path, so a shared state carries it. An I/O failure while saving is a HostError, not a StateError.
 
 `SaveInfo.path` is a `pathlib.Path` (resolved, absolute).
+
+States are not integrity-checked. The state body is Azahar's own archive with no checksum, and our meta file does not
+hold one either. A state file with changed bytes may load and run wrongly instead of being refused (a few changed
+bytes in tests loaded and ran; a change in a field the loader validates is refused with a `StateError`). Keep your
+states as you saved them and copy them with a checksum. A later minor version may add a checksum to the meta (with a
+meta version bump) and will still read states saved without one.
 
 ## 10a. What repeats
 
@@ -655,6 +677,7 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
 - `StateError`: a savestate could not be saved, read or restored. `NeedsLazpyCore`: the call needs our core. `GuestMemoryError`: an unmapped guest address; `.addr`, `.length`. `HostError`: wrong call order, I/O, memory, an unsupported call, an ABI mismatch or a missing host.
 - `LoadWarning`: the machine's load average is above twice its core count.
 - `__version__`: the package version string.
+- `elf.Symbol` (a frozen dataclass, `libazahar.elf.Symbol`): `name`, `addr`, `size`, `kind` (`"func"`, `"object"` or `"other"`) and `thumb`; it is frozen by the 1.x promise with the rest of this section.
 - `libazahar.elf` (import it with `from libazahar import elf`; it is not in `__all__`; standard library only):
   - `elf.symbols(path)`: a dict of `Symbol` by name from an ELF32 little-endian ARM file (`.symtab`, else `.dynsym`; defined functions, objects and untyped symbols; section, file and `$a`/`$t`/`$d` symbols dropped; a global definition beats a local one, and a name defined only as several locals at different addresses is left out). `ArgumentError` names the path for a file that is not that kind of ELF, has no symbol table or is truncated.
   - `elf.resolve(table, spec)`: an address from an `int`, a number string, `NAME` or `NAME+OFFSET`.
