@@ -315,3 +315,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-03	laz-911 release-legal-audit of v1.4.0 (candidate 19bae47, staged copy)	phase-9	abdb1ec22c9104dd1	opus	review	process	09:42	09:51	0.16	transcript
 2026-12-03	laz-900 main: audit fixes (commit map, history note, run results), docs check fix, 3DP trial recorded	phase-9	main	opus	main	process	09:48	09:57	0.15	transcript
 2026-12-03	laz-900 main: N1 trim, trial pre-push, commit-map hints in the release tools, macOS core pin, restage, KB lessons, report	phase-9	main	opus	main	process	09:57	10:04	0.12	transcript
+2026-12-03	laz-900 main: publish v1.4.0 (restage, final pre-push, push, CI, tag, release, digests), PC published clone, live CI errors and the LAZ_OPTIONAL_INPUTS fix	phase-9	main	opus	main	process	10:04	10:34	0.5	transcript

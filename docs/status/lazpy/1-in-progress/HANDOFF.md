@@ -1,13 +1,18 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-03 10:03 (session 3ds-toolkit-a2; Guy is back, night mode off)
+As of: 2026-12-03 10:34 (session 3ds-toolkit-a2; Guy is back, night mode off)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-- laz-912 (main): publishing v1.4.0 on Guy's word (10:06): restage, pre3 check, push main, CI, tag, release.
+- laz-912 (main): v1.4.0 PUBLISHED 10:14 (tag at 24c47b2, 14 files, digests checked). PC no-compiler clone from GitHub
+  passed (559). Both live CI runs had 17 setup errors (probe app / lazpy.2 core missing on runners); the fix
+  (LAZ_OPTIONAL_INPUTS) is committed, its push waits for Guy. Then: dispatch macos-live host: release and
+  test-windows-live again; README/STATUS/notes "not yet run" -> results (page notes too); CI.md and
+  examples/ci/macos.yml to v1.4.0; tell Gen3D, 3DP, 3DS-MCP before any PC STAMP redeploy. `brew unpin openssl@3` was
+  refused by the permission check (Guy runs it, or it stays pinned).
 - laz-911 (main): staged and audited. Audit (opus) SHIPPABLE; its S1/S2/N1 are fixed (254098b, 188acba, 60943a3, 07f5df9);
   restaged from 07f5df9: runs/release/v1.4.0 (14 files, SHA256SUMS sha256 8f76beac...). Trial pre-push on 188acba
   (runs/p9/911/pre2.sh, needles on stdin): 21 PASS, only the 37 accepted history hits. 3DP's trial job passed (911.6).
@@ -30,6 +35,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 
 ## Waiting on Guy (only what blocks a step above)
 - laz-845's N5 (two never-commit patterns that a project rule keeps out of the repo).
+- The push of the CI fix (both live runs on the published release red on missing test inputs): asked 10:34.
 - Pushes: P2 on branch p9 is granted (after the push check); main, tags and publishing need his word. After a red
   CI run he is asked again before the next push (asked 08:4x for the skip fix: "Push main and p9", done).
 - GitHub Support purge of the pre-rewrite commits (audit N2; still fetchable by id): outward-facing, Guy's call.

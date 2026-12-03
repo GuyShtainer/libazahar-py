@@ -36,8 +36,16 @@ def pytest_collection_modifyitems(items: list) -> None:
             item.add_marker(pytest.mark.needs_core)
 
 
-def _missing(what: Path, why: str) -> None:
+def _optional_inputs() -> set:
+    """The fixture names in ``LAZ_OPTIONAL_INPUTS`` (space or comma separated): inputs a runner cannot make, such as
+    the probe app (needs devkitARM) or a lazpy.2 core on a CI runner. They skip even under LAZ_REQUIRE_EMULATOR=1."""
+    return set(re.split(r"[\s,]+", os.environ.get("LAZ_OPTIONAL_INPUTS", "").strip())) - {""}
+
+
+def _missing(what: Path, why: str, fixture: str = "") -> None:
     text = f"{what} is missing ({why})"
+    if fixture in _optional_inputs():
+        pytest.skip(f"{NEEDS_CORE}{text}; optional here (LAZ_OPTIONAL_INPUTS names {fixture})")
     if os.environ.get("LAZ_REQUIRE_EMULATOR") == "1":
         pytest.fail(text)
     pytest.skip(NEEDS_CORE + text)
@@ -136,7 +144,7 @@ def old_core() -> Path:
     env = os.environ.get("LAZ_CORE_OLD")
     core = Path(env) if env else REPO / "build-core" / f"azahar_lazpy_libretro{_paths.SUFFIX}"
     if not core.is_file():
-        _missing(core, "set LAZ_CORE_OLD to a lazpy.2 core")
+        _missing(core, "set LAZ_CORE_OLD to a lazpy.2 core", "old_core")
     if _exports(core, "lazpy_exact_inputs", "lazpy_fault"):
         pytest.fail(f"{core} already exports the lazpy.3 names: LAZ_CORE_OLD must name a lazpy.2 core")
     return core
@@ -148,7 +156,7 @@ def probe_app() -> tuple:
     app, elf = REPO / "build" / "testapp-probe.3dsx", REPO / "build" / "testapp-probe.elf"
     for path in (app, elf):
         if not path.is_file():
-            _missing(path, "build the probe app (make testapp-probe) or copy it from runs/p9/905/")
+            _missing(path, "build the probe app (make testapp-probe) or copy it from runs/p9/905/", "probe_app")
     return app, elf
 
 

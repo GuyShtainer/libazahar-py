@@ -20,6 +20,20 @@ As phase 8's D5; needs Guy's word first. Plan: `docs/plans/phase-9.md:181`.
   "Publish now (Recommended)"). Order: restage from this commit, pre-push check in a fresh clone (runs/p9/911/pre2.sh
   runs/p9/911/pre3), push main, CI green, tag v1.4.0 at this commit, publish the 14 staged files with
   docs/release-notes/v1.4.0.md.
+- 2026-12-03 10:14 final pre-push (10:09) on 24c47b2 in a fresh clone (runs/p9/911/pre3): 21 PASS, FAIL 12 = the 37 accepted
+  history hits, check 13: 2681 blobs, 0 hits. Push check PASS (19 commits, no-reply, 0 findings); make check and fast
+  tests (453 passed) on the Mac. Pushed main f702d3e..24c47b2; test-windows 47064098719 and test-windows-live
+  47064098706 green. Tag v1.4.0 (annotated) at 24c47b2, pushed; release published
+  (https://github.com/GuyShtainer/libazahar-py/releases/tag/v1.4.0), 14 files; downloaded back: the 13 digests match
+  and SHA256SUMS equals the staged one.
+- 2026-12-03 10:32 after publishing: PC (Windows 10) fresh clone from GitHub at v1.4.0, the no-compiler route (--no-build, no make
+  step): 559 passed, 14 skipped, skips_check 0 problems (list w7). macos-live 47064832609 with host: release: recipe
+  "verdict ok", but its pytest step 529 passed, 27 skipped, 17 errors; test-windows-live 47064873819 (dispatch, on the
+  published core): 78 passed, 17 errors, RESULT: NOT A PASS. All 17 are setup errors of the new phase-9 tests under
+  LAZ_REQUIRE_EMULATOR=1: 14 need the probe app (devkitARM; no runner has it), 3 a lazpy.2 core (none fetched on a
+  runner). Not a release defect (the PC ran them all). Fix: LAZ_OPTIONAL_INPUTS (conftest; both live workflows set
+  "probe_app old_core"; USING documents it): listed inputs skip with their reason, unlisted still fail; test_paths +3
+  cases, fast tests 456 passed. The next push waits for Guy (a red CI run).
 
 ## Pointers
 - Plan section: `docs/plans/phase-9.md:181`

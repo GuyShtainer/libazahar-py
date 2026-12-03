@@ -47,6 +47,9 @@ jobs:
         id: pytest
         env:
           LAZ_REQUIRE_EMULATOR: "1"
+          # a runner cannot make these two: the probe app needs devkitARM and no lazpy.2 core is fetched here. Their
+          # tests skip with that reason; the fresh-clone checks on the PC and the Mac run them in full.
+          LAZ_OPTIONAL_INPUTS: "probe_app old_core"
         run: .venv/bin/python -m pytest -q -rs tests/python
       # The recipe of docs/CI.md (examples/ci/macos.yml), run on our test app, with the host the input chose: made by
       # "build the host", or with host: release the release's prebuilt one, fetched with `fetch.sh --host` as the

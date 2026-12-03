@@ -74,6 +74,9 @@ jobs:
         id: pytest
         env:
           LAZ_REQUIRE_EMULATOR: "1"
+          # a runner cannot make these two: the probe app needs devkitARM and no lazpy.2 core is fetched here. Their
+          # tests skip with that reason; the fresh-clone checks on the PC and the Mac run them in full.
+          LAZ_OPTIONAL_INPUTS: "probe_app old_core"
         run: |
           $env:PATH = "$env:MESA_BIN;$env:PATH"
           $env:LAZ_MVK = $env:MESA_LOADER

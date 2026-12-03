@@ -41,3 +41,12 @@ def test_stock_core_path_when_set(monkeypatch, tmp_path):
     core.write_bytes(b"x")
     monkeypatch.setenv("LAZ_STOCK_CORE", str(core))
     assert conftest._stock_core_path() == core
+
+
+@pytest.mark.parametrize("listed, outcome", [("probe_app old_core", pytest.skip.Exception),
+                                             ("old_core", pytest.fail.Exception), ("", pytest.fail.Exception)])
+def test_optional_inputs_skip_even_when_required(monkeypatch, tmp_path, listed, outcome):
+    monkeypatch.setenv("LAZ_REQUIRE_EMULATOR", "1")
+    monkeypatch.setenv("LAZ_OPTIONAL_INPUTS", listed)
+    with pytest.raises(outcome):
+        conftest._missing(tmp_path / "testapp-probe.3dsx", "build the probe app", "probe_app")
