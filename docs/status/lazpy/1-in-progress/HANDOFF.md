@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-03 07:58 (session 3ds-toolkit-a2; night mode since 01:05, Guy: no questions)
+As of: 2026-12-03 08:03 (session 3ds-toolkit-a2; night mode since 01:05, Guy: no questions)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,6 +9,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 - laz-911 (main): 911.1 merged 04:14; 911.2's Mac half passed 04:15 (v1.0.0 and new v1.4.0 fixtures load); the quiet state-boot rerun is stopped for the rewrite (load stayed 47 overnight)
   (runs/p9/909b/quiet-stateboot.sh, result in quiet-stateboot.txt).
+- laz-909 core-win64 run 47047057862 on p9 (GitHub Actions, since 08:03); test-windows on p9 and on the moved
+  tags runs too.
 - laz-909 (main): Mac G on the release core done 04:01, 545 passed, 1 failed (state boot, load; A/B alike); the PC
   dev DLL passes fix9's live tests and the old-state fixture (04:09); 909 item Evidence. Next needs P1. The old lazpy.2 dylib is kept at runs/p9/core-lazpy2/.
 - laz-906 (main): fixed by patch 0013 on both PC dev DLLs (0.07 and 0.03 handles per load). Open: 909b's attested
@@ -19,10 +21,10 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 
 ## Next steps, in order
 1. Done 04:09: the PC check. The state-boot test gets one rerun alone when the Mac is quiet (load under ~10).
-2. Guy 07:58: rewrite all of main, force-push main and tags v1.1.0-v1.3.0 (909 Evidence); running now. Option 1 is ready: `runs/p9/p1-rewrite.sh WORDS OUT` (WORDS: a
-   replace-text file outside the repo, the word to "other"; dry run PASS, apply steps in its header); push check
-   parts 2 and 6 passed on 4b3edd4 (909 Evidence), rerun on the pushed commit. After it: the push check (runners.md), `git push origin p9`, one core-win64.yml release dispatch; then PC G on the
-   attested DLL with the strict leak xfail removed; S4's PC half (old states on lazpy.3).
+2. P1 pushed 08:03 (main, tags v1.1.0-v1.3.0 forced; p9 at 9afcc38; 909 Evidence). Next: when core-win64 run
+   47047057862 is green, PC G on its attested DLL with the strict leak xfail removed (test_handles_live.py); S4's PC
+   half (old states on lazpy.3); 911.2's PC half. A red run: ask Guy before any next push. Lane audit-fu (845) sits
+   on the old history: cherry-pick its 2 commits onto the new main before merging.
 3. 911 per plan section 6: 911.1 done 04:14; the rest (911.2's PC half on, 911.3-911.8) after P1. 912 only on Guy's word.
 4. The PC STAMP full redeploy (deploy_py.py + deploy_win.py) waits for a quiet PC; tell Gen3D and 3DP first.
 5. Morning note for Guy: /tmp/p9-apply.rcXt is a leftover unpack (its removal was blocked); ClearCache can take it.
