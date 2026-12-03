@@ -133,7 +133,7 @@ def test_submodule_exports_are_trimmed():
 
 def test_images_module_exports():
     from libazahar import images
-    assert sorted(images.__all__) == ["CompareResult", "compare", "digest"]
+    assert sorted(images.__all__) == ["CompareResult", "ImageStats", "compare", "digest", "stats"]
 
 
 def test_images_names_are_frozen():

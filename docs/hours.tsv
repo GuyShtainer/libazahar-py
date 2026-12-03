@@ -284,3 +284,12 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-03	laz-900 phase 9 plan review (BLOCK: B1 jitter window, B2 contradicts Guy's answers, M1-M8)	phase-9	aa7f3551657c39df8	opus	review	process	01:03	01:13	0.17	transcript
 2026-12-03	laz-900 phase 9 plan rev 1 (opus reviser; all 21 findings applied, 21.1 h estimate)	phase-9	a9e4f920570461788	opus	plan	process	01:13	01:20	0.11	transcript
 2026-12-03	laz-901 preflight lane pre9 (sonnet)	phase-9	a16dc067bd4a142a8	sonnet	build	build	01:20	01:28	0.13	transcript
+2026-12-03	laz-906 leak9 part 1 (sonnet; PC baseline 2.10 Semaphore handles per load on v1.3.0, L2 restore crash 0 of 6)	phase-9	a79c69452fc1a6fb6	sonnet	measure	build	01:32	01:38	0.10	transcript
+2026-12-03	laz-905 probeapp lane probe9 (sonnet; testapp-probe built on the PC with r67.1, sha256 match Mac)	phase-9	ad6d7517b29bff7fe	sonnet	build	build	01:32	01:39	0.12	transcript
+2026-12-03	laz-902 design lane design9 (opus; 902a public shapes, 902b core design and leak rung 1)	phase-9	ae2acf1066215d996	opus	plan	process	01:32	01:51	0.32	transcript
+2026-12-03	laz-900 main: wave 0 dispatch, Mac dev tree setup, lane closes, the 902a USING check	phase-9	main	opus	main	process	01:28	01:53	0.42	transcript
+2026-12-03	laz-908 wincore9 part 1 (sonnet; native MSYS2 dev DLL on 0000-0011, leak reproduced: Semaphore +124, plus a dev-only Event +122)	phase-9	ac347774808c233d6	sonnet	build	build	01:32	01:55	0.39	transcript
+2026-12-03	laz-910 rel9 (sonnet; new-core release model, audit-fu merged in, self-test 66 of 66, 31 plants RED)	phase-9	aa820629ad3de9f72	sonnet	build	build	01:52	02:02	0.16	transcript
+2026-12-03	laz-907 extras9 (sonnet; ELF reader, image stats, CLI --elf/--watch; live CLI on Mac and PC; USING 2a fixed to shipped behaviour)	phase-9	a5a94e40c14740c07	sonnet	build	build	01:52	02:02	0.17	transcript
+2026-12-03	laz-903 core9 (sonnet; patches 0012, 0014, 0015, lazpy.3 on the Mac dev core; gate_c 28 passed)	phase-9	a175fc404b8852dc7	sonnet	build	build	02:00	02:18	0.31	transcript
+2026-12-03	laz-900 main: lane closes, the four-lane merge to main, fast tests, handoff rewrite	phase-9	main	opus	main	process	01:53	02:19	0.43	transcript

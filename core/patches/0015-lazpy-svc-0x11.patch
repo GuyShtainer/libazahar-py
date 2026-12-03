@@ -1,0 +1,31 @@
+--- a/src/core/hle/kernel/svc.cpp
++++ b/src/core/hle/kernel/svc.cpp
+@@ -479,6 +479,7 @@ private:
+     Result CancelTimer(Handle handle);
+     void SleepThread(s64 nanoseconds);
+     s64 GetSystemTick();
++    u32 GetCurrentProcessorNumber();
+     Result GetHandleInfo(s64* out, Handle handle, u32 type);
+     Result CreateMemoryBlock(Handle* out_handle, u32 addr, u32 size, u32 my_permission,
+                              u32 other_permission);
+@@ -1662,6 +1663,11 @@ s64 SVC::GetSystemTick() {
+     return system.GetRunningCore().GetTimer().GetTicks();
+ }
+ 
++/// libazahar-py: the id of the core running the calling thread (0 for the app core)
++u32 SVC::GetCurrentProcessorNumber() {
++    return system.GetRunningCore().GetID();
++}
++
+ // Returns information of the specified handle
+ Result SVC::GetHandleInfo(s64* out, Handle handle, u32 type) {
+     std::shared_ptr<Object> object = kernel.GetCurrentProcess()->handle_table.GetGeneric(handle);
+@@ -2255,7 +2261,7 @@ const std::array<SVC::FunctionDef, 180> SVC::SVC_Table{{
+     {0x0E, nullptr, "SetThreadAffinityMask", 1000},
+     {0x0F, nullptr, "GetThreadIdealProcessor", 1000},
+     {0x10, nullptr, "SetThreadIdealProcessor", 1000},
+-    {0x11, nullptr, "GetCurrentProcessorNumber", 1000},
++    {0x11, &SVC::Wrap<&SVC::GetCurrentProcessorNumber, 0x11>, "GetCurrentProcessorNumber", 1000},
+     {0x12, nullptr, "Run", 1000},
+     {0x13, &SVC::Wrap<&SVC::CreateMutex, 0x13>, "CreateMutex", 1000},
+     {0x14, &SVC::Wrap<&SVC::ReleaseMutex, 0x14>, "ReleaseMutex", 1324},
