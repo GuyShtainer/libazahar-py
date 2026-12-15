@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-15 05:53
+As of: 2026-12-15 05:54
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -13,8 +13,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - laz-900 / 909 / 911 (main): paused; phase 9 left only the quiet Mac reruns (step 6). laz-500: paused.
 
 ## Next steps, in order
-1. Message the sibling session the PC commands (tools/live_remote.py from this checkout, config runs/p10/l2/remote.json;
-   report /tmp/libazahar-py-p10-pc2-report.md "Mac commands"). Their first use: walk Guy's save to a gym.
+1. (done 05:54: the sibling session has the PC commands and runs one live session on the PC; it sends any failing
+   verb's JSON error here. Answer those first.)
 2. laz-1006 hands back: fix round on a lane from its findings (opus re-check only if a blocker), then the end-to-end
    proof of plan section 6 on Mac and PC (runs/p10/e2e-<mac|pc>.txt), then phase 10 close; v1.5.0 only on Guy's word.
 5. Old phase-9 steps below (renumbered from here on).
