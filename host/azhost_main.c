@@ -442,12 +442,12 @@ static int load_inputs(const char *path, int32_t **recs, int32_t *n)
         if (k == 0) {
             continue;       /* blank or comment */
         }
-        if (k != AZH_SCRIPT_INTS || *n >= AZH_MAX_INPUTS) {
-            if (k == AZH_SCRIPT_INTS) {
+        if (azh__script_count_ok(k) == 0 || *n >= AZH_MAX_INPUTS) {
+            if (azh__script_count_ok(k) != 0) {
                 fprintf(stderr, "UsageError: %s line %ld: more than %d records\n", path, lines + 1, AZH_MAX_INPUTS);
             } else {
-                fprintf(stderr, "UsageError: %s line %ld: want %d integers (decimal or 0x hex)\n", path, lines + 1,
-                        AZH_SCRIPT_INTS);
+                fprintf(stderr, "UsageError: %s line %ld: want %d, %d or %d integers (decimal or 0x hex)\n", path,
+                        lines + 1, AZH_SCRIPT_INTS, AZH_SCRIPT_INTS_CSTICK, AZH_SCRIPT_INTS_MOTION);
             }
             printed = 1;
             (void)fclose(f);

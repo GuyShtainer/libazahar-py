@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define AZH_ABI_VERSION 7                       /* 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
+#define AZH_ABI_VERSION 8                       /* 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
                                                    4: azh_threads (core lazpy.2) */
 #define AZH_STATE_META_ABI 3                    /* the abi= of a state's meta file: states did not change in 4 or 5 */
 
@@ -28,8 +28,10 @@ enum { AZH_FAULT_LOAD = 1, AZH_FAULT_STORE = 2 };      /* azh_result.fault_kind 
 
 #define AZH_MAX_SHOTS 64
 #define AZH_PATH_MAX 1024
-#define AZH_INPUT_INTS 9                       /* one input record = 9 int32 from ABI 6 (7 before; PLAN 2.3) */
-#define AZH_SCRIPT_INTS 7                      /* an --inputs script line keeps 7 fields; fields 7-8 read as 0 (p9-api C5) */
+#define AZH_INPUT_INTS 15                      /* one input record = 15 int32 from ABI 8 (9 from ABI 6, 7 before; PLAN 2.3) */
+#define AZH_SCRIPT_INTS 7                      /* an --inputs script line has 7, 9 or 15 fields; the missing ones read as neutral */
+#define AZH_SCRIPT_INTS_CSTICK 9               /* 7 fields + the C-stick */
+#define AZH_SCRIPT_INTS_MOTION 15              /* 9 fields + accel and gyro (ABI 8) */
 #define AZH_IN_FRAME 0                         /* field indices inside one AZH_INPUT_INTS record */
 #define AZH_IN_BUTTONS 1
 #define AZH_IN_TOUCH_X 2
@@ -39,6 +41,15 @@ enum { AZH_FAULT_LOAD = 1, AZH_FAULT_STORE = 2 };      /* azh_result.fault_kind 
 #define AZH_IN_CIRCLE_Y 6
 #define AZH_IN_CSTICK_X 7                      /* ABI 6: -32767..32767, right positive */
 #define AZH_IN_CSTICK_Y 8                      /* up positive, as the circle pad */
+#define AZH_IN_ACCEL_X 9                       /* ABI 8: milli-g (1000 = 1 g), 3DS axes; neutral (0, 0, -1000) */
+#define AZH_IN_ACCEL_Y 10
+#define AZH_IN_ACCEL_Z 11
+#define AZH_IN_GYRO_X 12                       /* ABI 8: milli-degrees per second; neutral 0 */
+#define AZH_IN_GYRO_Y 13
+#define AZH_IN_GYRO_Z 14
+#define AZH_ACCEL_NEUTRAL_Z (-1000)            /* the held record before any input: the 3DS lying flat */
+#define AZH_ACCEL_MAX 16000                    /* |accel| limit in milli-g (16 g) */
+#define AZH_GYRO_MAX 1000000                   /* |gyro| limit in milli-degrees per second (1000 deg/s) */
 #define AZH_MAX_INPUTS 1000000                 /* records per batch */
 #define AZH_BUTTONS_MASK 0x0000CFFFu           /* libctru KEY_* bits the host accepts */
 #define AZH_CIRCLE_MAX 32767
