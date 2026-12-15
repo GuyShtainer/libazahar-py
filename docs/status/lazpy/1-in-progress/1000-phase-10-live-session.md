@@ -20,6 +20,7 @@ Section 1 of `docs/plans/phase-10.md` rev 1.
 
 ## Evidence
 - 2026-12-15 03:54 plan rev 0 86f3ba7 (opus); review 4788c04 SHIP WITH CHANGES, 9 majors; rev 1 answers every finding (section 12).
+- 2026-12-15 18:29 M4 (end-to-end proof, plan-10 section 6) launched on Mac and PC from main 1d86197: one sonnet (afdbda7d48923b707), brief docs/briefs/p10-m4.md, output runs/p10/e2e-<mac|pc>.txt.
 
 ## Pointers
 - Plan section: `docs/plans/phase-10.md` rev 1 (revised after the review; the green light)
