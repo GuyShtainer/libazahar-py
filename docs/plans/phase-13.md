@@ -70,6 +70,8 @@ docs/reviews/phase-13-plan-review.md (the finding the lane carries).
    HOME presses; `home=2` logs `suspend` then `restore` for each of two presses and keeps drawing (frame counter +60
    after the second). With the option off (default) Python refuses HOME with a plain error, L3 swaps screens as
    before, and the power button stays gated.
+   *(Rev 1.1, S3: with the option on, `AppletManager::IsRegistered(HomeMenu)` answers true, or libctru's
+   post-Prepare poll hangs the app; host/input.c lets id 14 through; `citra_lazpy_home` is in the option list.)*
 4. **Registers and step (1111):** `regs()` returns 16 GPRs + CPSR + FPSCR + FPEXC + 64 VFP words. After a stop,
    `regs()` with no tid returns the **stopped** thread (the record's tid), else the current thread of core 0.
    `step(1)` advances PC by the instruction's size (or to the branch target) on 3 hand-checked sites (ARM, Thumb
@@ -84,12 +86,21 @@ docs/reviews/phase-13-plan-review.md (the finding the lane carries).
    wall limit. Same after `load_state` and `reset` with a different list.
    5c. **Continue progresses:** the loop-body breakpoint hits 5 times in 5 continues, the loop counter advancing by
    one each time. If S1 takes a fallback, section 5's fallback line replaces lines 5-5c.
+   *(Rev 1.1, S1 SHIP (a): the interpreter (`citra_use_cpu_jit=disabled`) never fires breakpoints, so breakpoint
+   calls there return AZH_E_UNSUPPORTED while step works; a guest BKPT at an unlisted pc reaches the guest as before
+   while breakpoints are listed (C2a uses a distinct marker); RED (a) for 5b survives on arm64, so 5b's guard is the
+   PC (x64) run. Mac cost 16 bps 1.11x is within noise; the 5 % line is measured on the PC in B.)*
 6. **Watchpoints (1112):** a write watch on `watch_word` stops with reason `watchpoint`, right address, value and
    size, in the frame of the store; a read watch likewise. With the exact route (D3a) PC = the accessing
    instruction (`pc_exact=1`); with the approximate route (D3b) the stop lands before the current slice ends, in the
    same frame, `pc_exact=0` (no instruction-count claim).
+   *(Rev 1.1, S2 SHIP (a), `pc_exact=1`, behind a boot option off by default: watches cost in proportion to
+   accesses on the watched pages (~11x with 4 hot-page watches, ~0 cold or with 0 watches); USING says so.)*
    6b. **States carry no debug data:** `save_state` with 4 breakpoints and 4 watches set (not stopped) is byte
    identical to the same state with none set, and loads on a session with none set.
+   *(Rev 1.1, S2: FAILS today (+3281 bytes with 4 watches, +3 after add and clear). NIGHT DECISION (00:46): C2b
+   finds and removes the residue; if it cannot within its lane, 6b narrows to "loads on a session with none set and
+   the guest RAM after load equals" with the residue named in USING. Flip: keep byte identity as a blocker.)*
 7. **Gyro pin (1115):** with exact inputs on, 600 frames of fixed gyro input give byte-identical guest gyro logs
    (`motion=1`) across 3 runs on a loaded Mac (load > 40) and on the PC; exact inputs off: unchanged from phase 12.
 8. **Mic (left-over):** with `mic_feed` at 48 kHz, the guest receives 545 +- 3 samples per frame (the guest's

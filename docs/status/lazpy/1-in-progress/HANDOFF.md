@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-16 00:35 (main loop, night mode, SlowStop at 05:00)
+As of: 2026-12-16 00:47 (main loop, night mode, SlowStop at 05:00)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,8 +10,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | Phase 12 F fix lane (review S1-S4, N1-N5), brief docs/briefs/p12-F.md (laz-1200) | Mac worktree .claude/worktrees/p12-fix | a7aa9117774b0a61f | hands back; report /tmp/libazahar-py-p12-fix-report.md |
-| Phase 13 S3 HOME spike on dev tree runs/p9/devcore-mac, brief docs/briefs/p13-s3.md (laz-1300) | Mac | a18880a02c608cfbb | hands back; report /tmp/libazahar-py-p13-s3-report.md; then C1 |
-| Phase 13 D1 gate after the p13-app merge: fast, golden, app live, E2E --phase 12 (laz-1300) | Mac | main | log runs/p13/d1/gate.log |
+| Phase 13 D1 rerun after the golden re-record: golden, app live, E2E --phase 12 (laz-1300) | Mac | main | log runs/p13/d1/gate2.log |
 - laz-1100: DONE 23:16 (phase 11 closed).
 - laz-1300: Guy 22:49 via 3DP goodnight round: start phase 13 once phase 12 closes, "Yes, all four (Recommended)". Night mode on from 22:49.
 - SLOWSTOP AT 05:00 2026-12-16 (Guy 23:04 via 3DP: "tell all other agents to slowstop at 5am cuz i gotta leave at 8am"): start nothing new from 05:00, let running work finish, /learn, /handoff, /progress, commit, never push; wrapped well before 08:00.
@@ -20,15 +19,15 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - laz-900 and 909: DONE 19:27 (phase 9 closed). laz-500: paused.
 
 ## Next steps, in order
-1. L0 merged cbe6cbd (hook failures were a stale build). D1 gate running; then PC rerun of the hook lines from a
-   clean test-app build (runs/p13/l0pc: ship no testapp/build).
+1. L0 merged cbe6cbd. Golden re-recorded for the clean test app (f=1 s=4764812; PC green). Mac D1 rerun running;
+   if green, commit stays as is. Next: C1 brief (plan C1 + Rev 1.1 notes + docs/reviews/p13-s3-report.md), M0 gate_c count.
 2. Phase 12 wave 4: E merged d45e692, L4 merged 70d12ff (main fast `940 passed`). PC run green (E2E 10/10,
    25 passed). D2b green (set_mic x100 0 MB, stereo cost ~1.0x on the PC).
    R SHIP WITH CHANGES (docs/reviews/phase-12-as-built.md); F running. Then D3 (full PC
    suite, restage the PC live install, tell 3DP first); close 1113, 1114, 1200. PC scratch D:\lazpy\p8\p12-d2,
    p12-d2-c4, p12-pc2, p13-l0pc to clear at phase end.
 3. Phase 13 (plan docs/plans/phase-13.md Rev 1): S1 SHIP (a) (docs/reviews/p13-s1-report.md); S2 SHIP (a) off by default, save-identity FAIL and
-   C2b changes listed in 1300 Evidence (docs/reviews/p13-s2-report.md); S3 running; then edit exit lines 5-5c from S1, C1 (needs p12-golden.json),
+   C2b changes listed in 1300 Evidence (docs/reviews/p13-s2-report.md); S3 SHIP with the IsRegistered fix (docs/reviews/p13-s3-report.md); exit lines got Rev 1.1 notes; then edit exit lines 5-5c from S1, C1 (needs p12-golden.json),
    C2a, C2b, B, H, P/LV, E, R, F, D1-D3. Dev tree runs/p9/devcore-mac: a "incremental" build is a ~17 min full rebuild.
 4. The release page's notes edit, PC STAMP redeploy, ClearCache of phase 9 leftovers: Guy's word (below).
 

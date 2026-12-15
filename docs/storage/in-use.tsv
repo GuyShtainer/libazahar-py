@@ -123,4 +123,3 @@ runs/p13/s2	laz-1300 S2 watchpoint spike: patch, logs	2026-12-16	phase 13 closed
 .claude/worktrees/p12-fix	laz-1200 F fix lane worktree	2026-12-16	the lane merges
 runs/p13/d1	laz-1300 D1 post-merge gate of p13-app: fast, live, E2E logs	2026-12-16	phase 13 closed
 runs/p13/s3	laz-1300 S3 HOME spike: patch, logs	2026-12-16	phase 13 closed
-/tmp/libazahar-py-p13-s3-report.md	laz-1300 S3 report (moves to docs/reviews at hand-back)	2026-12-16	S3 hands back
