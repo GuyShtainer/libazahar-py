@@ -1,12 +1,14 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-03 10:51 SLOWSTOP DONE (session 3ds-toolkit-a2; nothing of this project is running)
+As of: 2026-12-15 03:25 NIGHT (session libazahar-py live-session; phase 10 planning)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
+- laz-1000 (agent a0f158fdce96b0bd4, opus): writing docs/plans/phase-10.md (live session, asked by a sibling
+  project; request runs/p10/request.md). Next: one opus review, revise, build; first usable cut goes to the asker first.
 - laz-900 (main): paused. Phase 9 (plan docs/plans/phase-9.md rev 1); v1.4.0 PUBLISHED 10:14 (laz-912 done: tag at
   24c47b2, 14 files, digests checked; PC fresh clone from GitHub 559 passed; after the CI fix (6e9aaec, pushed on
   Guy's word) macos-live host: release 532 passed / 44 skipped and test-windows-live 78 passed, RESULT: PASS).
