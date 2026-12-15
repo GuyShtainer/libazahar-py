@@ -57,7 +57,8 @@ class FakeEmu:
 
     def __init__(self, app: Any, workdir: Any, *, sd_seed: Any = None, state: Any = None, core: Any = None,
                  options: Any = None, timeout: float = 60, boot_timeout: float = 300, fresh_sd: bool = False,
-                 elf: Any = None, **_: Any) -> None:
+                 elf: Any = None, cheats: Any = None, keyboard_text: Any = None, motion: bool = False,
+                 **_: Any) -> None:
         time.sleep(float(os.environ.get("LAZ_FAKE_BOOT_S", "0")))
         if os.environ.get("LAZ_FAKE_BOOT_FAIL") == "1":
             raise BootError("fake boot failure")
@@ -68,6 +69,10 @@ class FakeEmu:
         self.memory = FakeMemory(self)
         self._log = self.workdir / "host.log"
         self._log.write_text("fake boot\n")
+        seen = {"cheats": None if cheats is None else str(cheats), "keyboard_text": keyboard_text, "motion": bool(motion)}
+        if cheats is not None:                                  # what the real Emulator does at boot: read the file now
+            seen["cheats_text"] = Path(cheats).read_text() if Path(cheats).is_file() else None
+        (self.workdir / "fake-boot.json").write_text(json.dumps(seen))
         (self.workdir / "env.json").write_text(json.dumps(sorted(os.environ)))     # what the holder's environment holds
         if state is not None:
             self.load_state(state)

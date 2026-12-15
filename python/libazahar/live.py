@@ -26,7 +26,7 @@ from multiprocessing.connection import AuthenticationError, Client
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
-from . import _slots
+from . import _cfg, _slots
 from . import elf as _elf
 from ._live_proto import LIVE_PROTOCOL, require as _require_protocol, restart_message
 from ._live_sd import DEFAULT_LINK_MIN, check_rel, copy_out
@@ -221,7 +221,8 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
           link_min: Optional[int] = None, state: Any = None, idle_min: float = 30, exact: Optional[bool] = None,
           fault: str = "die", log: Optional[str] = None, max_sessions: Optional[int] = None, slot_wait: float = 60,
           boot_timeout: float = 300, wait: bool = True, elf: Any = None,
-          watch: Sequence[str] = ()) -> "LiveSession":
+          watch: Sequence[str] = (), motion: bool = False, cheats: Any = None,
+          keyboard_text: Optional[str] = None) -> "LiveSession":
     """Start a live session ``name`` on ``app`` and return it (after ``ready`` unless ``wait=False``).
 
     ``sd_seed`` is a folder for the SD card; ``sd_files`` ``SRC=REL`` entries always copied (they replace the seed's
@@ -229,7 +230,9 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     seed file is linked. ``exact=False`` and ``fault="off"`` turn the exact inputs and stop-on-fault off; ``log`` is an
     SD file whose new bytes each ``do`` reports. ``watch`` is ``TARGET:BYTES`` entries (TARGET a symbol of ``elf`` or a
     ``0x`` address, BYTES 1..4096, at most 32), resolved here before boot; each ``do`` reply then carries their bytes.
-    Raises ArgumentError (exit 2), BootError (3), HostTimeout (12) and
+    ``motion=True`` lets the guest read the ``motion`` step's accel and gyro; ``cheats`` is a Gateway cheat file, copied into
+    the session folder and placed before boot; ``keyboard_text`` is the text the app's keyboard returns (1 to 10
+    characters, one line; not with ``state``). Raises ArgumentError (exit 2), BootError (3), HostTimeout (12) and
     HostError (13: cap full, ALONE, host crash).
     """
     _check_name(name)
@@ -245,6 +248,8 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     if log is not None:
         check_rel(log)
     files, links = _pairs(sd_files, "sd-file"), _pairs(sd_links, "sd-link")
+    cheats_src = _check_cheats(cheats)
+    _check_keyboard_text(keyboard_text, state)
     watches = resolve_watch(watch, elf)
     limit = _max_sessions(max_sessions)
     route = route_name()
@@ -270,7 +275,10 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
                   "state": str(Path(state).resolve()) if state else None, "idle_min": idle_min, "exact": exact,
                   "fault": fault, "log": log, "max": limit, "slot_wait": slot_wait, "boot_timeout": boot_timeout,
                   "live_root": str(root), "env": allowed_env(dict(os.environ)), "created": time.time(),
-                  "route": route, "protocol": LIVE_PROTOCOL, "title": _title_of(app_path)}
+                  "route": route, "protocol": LIVE_PROTOCOL, "title": _title_of(app_path), "motion": bool(motion),
+                  "cheats": str(folder / CHEATS_COPY) if cheats_src else None, "keyboard_text": keyboard_text}
+        if cheats_src is not None:                  # before the holder boots: the emulator reads the file at boot
+            _write_private(folder / CHEATS_COPY, cheats_src.read_bytes())
         _write_private(folder / "session.json", json.dumps(config, ensure_ascii=True).encode("ascii"))
         _write_private(folder / "authkey", os.urandom(32))
         pid = spawn_holder(folder)
@@ -278,6 +286,32 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     finally:
         start_lock.release()
     return LiveSession(name, folder, ready)
+
+
+CHEATS_COPY = "cheats.txt"          # the session folder's copy of ``--cheats FILE``; the recipe's replay reads it
+
+
+def _check_cheats(cheats: Any) -> Optional[Path]:
+    """The resolved cheat file, or None; ArgumentError for a path that is not a readable file."""
+    if cheats is None:
+        return None
+    path = Path(cheats).resolve()
+    try:
+        path.read_bytes()
+    except OSError as exc:
+        raise ArgumentError(f"cheats file {cheats} cannot be read: {exc.strerror or exc}") from exc
+    return path
+
+
+def _check_keyboard_text(text: Optional[str], state: Any) -> None:
+    """ArgumentError for keyboard text the console name cannot hold, a line break (the recipe header is lines) or a state."""
+    if text is None:
+        return
+    if state is not None:
+        raise ArgumentError("keyboard_text cannot be combined with a state: the state carries its own console name")
+    _cfg.encode(text)
+    if "\n" in text or "\r" in text:
+        raise ArgumentError("keyboard_text must be one line")
 
 
 def _title_of(app: Path) -> Dict[str, Any]:
@@ -547,7 +581,9 @@ class LiveSession:
         args: Dict[str, Any] = {"steps": steps, "no_shot": no_shot}
         if audio:
             args["audio"] = True
-        new = [w for w in (words[0].lower() for words in map(str.split, _split_steps(steps))) if w in ("until", "drag")]
+        new = [w for w in (words[0].lower() for words in map(str.split, _split_steps(steps))) if w in ("until", "drag", "motion")]
+        if "motion" in new:
+            return self._new_op("do", args, "step motion", wait, timeout, needed=4)
         if audio or new:
             return self._new_op("do", args, "audio" if audio else f"step {new[0]}", wait, timeout)
         return self.call("do", args, wait, timeout)
@@ -884,7 +920,8 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
                         link_min=None if args.link_min is None else int(args.link_min * 1024 * 1024), state=args.state,
                         idle_min=args.idle, exact=False if args.no_exact else None, fault=args.fault, log=args.log,
                         max_sessions=args.max, slot_wait=args.slot_wait, boot_timeout=args.boot_timeout,
-                        wait=not args.no_wait, elf=args.elf, watch=args.watch)
+                        wait=not args.no_wait, elf=args.elf, watch=args.watch, motion=args.motion, cheats=args.cheats,
+                        keyboard_text=args.keyboard_text)
         return {"ok": True, "exit_code": 0, "op": "start", **{"name": args.name}, **session.ready}
     if verb == "list":
         return {"ok": True, "exit_code": 0, "op": "list",
@@ -1010,6 +1047,9 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--elf", type=Path, metavar="PATH", help="the app's ELF (symbols for --watch and peek)")
     p.add_argument("--watch", action="append", default=[], metavar="TARGET:BYTES",
                    help="read BYTES (1..4096) at TARGET (a symbol of --elf, or a 0x address) after every do; at most 32 (repeatable)")
+    p.add_argument("--motion", action="store_true", help="let the guest read the motion step's accel and gyro (protocol 4; USING 6b)")
+    p.add_argument("--cheats", type=Path, metavar="FILE", help="a Gateway cheat file, copied into the session and placed before boot (USING 14a)")
+    p.add_argument("--keyboard-text", metavar="TEXT", help="the text the app's keyboard returns, 1 to 10 characters (not with --state)")
     p = verb("wait", "wait until a session is ready")
     p.add_argument("--timeout", type=float, metavar="S", help="give up after S seconds (exit 12)")
     p = verb("do", "run steps: press A 6; hold B 30; wait 10; touch 100 80; shot (docs/USING.md 2b)")
