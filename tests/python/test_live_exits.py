@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from pathlib import Path
 from typing import Any, List
 
@@ -85,3 +86,30 @@ def test_g_a_generic_holder_exception_is_exit_13_crashed(cli, monkeypatch: pytes
     got, reply = cli("live", "do", "e7", "wait 3")
     assert got == 13 and "kaboom" in reply["error"]["message"]
     assert _end("e7")["reason"] == "crashed" and _end("e7")["exit_code"] == 13
+
+
+def _address(name: str) -> str:
+    return json.loads((_folder(name) / "holder.json").read_text())["address"]
+
+
+@pytest.mark.parametrize("answer_challenge_first", [False, True])
+def test_h_a_silent_client_cannot_block_the_holder(cli, monkeypatch: pytest.MonkeyPatch,
+                                                   answer_challenge_first: bool) -> None:
+    """m1: one client that connects and sends nothing (before or after the key challenge) delays a normal do by at most the wait."""
+    import socket
+    from multiprocessing.connection import Client
+    monkeypatch.setenv("LAZ_LIVE_CLIENT_WAIT_S", "1")
+    assert cli("live", "start", "m1", cli.app)[0] == 0
+    silent: Any
+    if answer_challenge_first:
+        silent = Client(_address("m1"), family="AF_UNIX", authkey=(_folder("m1") / "authkey").read_bytes())
+    else:
+        silent = socket.socket(socket.AF_UNIX)
+        silent.connect(_address("m1"))
+    try:
+        began = time.monotonic()
+        got, reply = cli("live", "do", "m1", "wait 2", "--embed", "none")
+        assert got == 0 and reply["frames"] == 2
+        assert time.monotonic() - began < 6
+    finally:
+        silent.close()

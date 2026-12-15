@@ -17,7 +17,8 @@ import sys
 import threading
 import time
 from array import array
-from multiprocessing.connection import AuthenticationError, Connection, Listener
+from multiprocessing.connection import (AuthenticationError, Connection, Listener, answer_challenge,
+                                        deliver_challenge)
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -34,7 +35,13 @@ __all__ = ["main", "serve", "Holder", "EXIT_OF_REASON"]
 
 HOLDER_LOCK_TRIES = 50
 HOLDER_LOCK_SLEEP_S = 0.02
-REQUEST_WAIT_S = 30.0
+CLIENT_WAIT_S = 5.0                         # m1: the authkey challenge and the first request each get this long
+
+
+def client_wait_s() -> float:
+    """``CLIENT_WAIT_S``; the test seam ``LAZ_LIVE_CLIENT_WAIT_S`` counts only with ``LAZ_LIVE_TESTING=1``."""
+    env = os.environ.get("LAZ_LIVE_CLIENT_WAIT_S")
+    return float(env) if env and os.environ.get("LAZ_LIVE_TESTING") == "1" else CLIENT_WAIT_S
 LOG_LINES = 40
 SOCKET_PATH_LIMIT = 100                     # sun_path is 104 bytes on macOS
 EXIT_OF_REASON = {"stopped": 0, "idle": 0, "alone": 0, "exited": 10, "fault": 11, "guest-error": 11, "timeout": 12,
@@ -56,7 +63,8 @@ PIPE_PREFIX = "\\\\.\\pipe\\"
 
 def socket_address(session_dir: Path) -> str:
     """The control address. Windows (D2): a named pipe ``\\\\.\\pipe\\libazahar-live-<NAME>-<16 hex>``, the hex random so
-    no other process can guess the name. POSIX: the AF_UNIX path ``<session>/ctl.sock``, or
+    the hex only makes the name hard to guess (any local
+    account can still connect: the authkey challenge, with a deadline, is the guard). POSIX: the AF_UNIX path ``<session>/ctl.sock``, or
     ``$TMPDIR/laz-<sha8 of the session path>.sock`` when that would be over 100 bytes."""
     if sys.platform == "win32":
         return f"{PIPE_PREFIX}libazahar-live-{session_dir.name}-{secrets.token_hex(8)}"
@@ -257,12 +265,12 @@ class Holder:
 
     def _listen(self) -> Listener:
         if sys.platform == "win32":
-            return Listener(self.address, family="AF_PIPE", backlog=1, authkey=self.authkey)
+            return Listener(self.address, family="AF_PIPE", backlog=1)
         try:
             os.unlink(self.address)
         except FileNotFoundError:
             pass
-        return Listener(self.address, family="AF_UNIX", backlog=1, authkey=self.authkey)
+        return Listener(self.address, family="AF_UNIX", backlog=1)       # the challenge is ours, with a deadline
 
     # ---- recipe ----
     def _new_segment(self, base: int, state: Optional[str], first: bool = False) -> None:
@@ -301,6 +309,8 @@ class Holder:
                 if self.ended:
                     return
                 continue
+            if not self._authenticate(conn):
+                continue
             with self.serve_lock:
                 if self.ended:
                     conn.close()
@@ -309,6 +319,29 @@ class Holder:
                     self._handle(conn)
                 finally:
                     self.idle_since = time.monotonic()
+
+    def _authenticate(self, conn: Connection) -> bool:
+        """The authkey challenge with a deadline (m1): a client that connects and says nothing is dropped, not waited for."""
+        outcome: List[bool] = []
+
+        def challenge() -> None:
+            try:
+                deliver_challenge(conn, self.authkey)
+                answer_challenge(conn, self.authkey)
+                outcome.append(True)
+            except (AuthenticationError, EOFError, OSError):
+                outcome.append(False)
+
+        worker = threading.Thread(target=challenge, daemon=True)
+        worker.start()
+        worker.join(client_wait_s())
+        if worker.is_alive() or not outcome or not outcome[0]:
+            try:
+                conn.close()
+            except OSError:
+                pass
+            return False
+        return True
 
     def _watch(self) -> None:
         """The idle watchdog and the ALONE check (D10, D15): acts only when it can take ``serve_lock`` without waiting."""
@@ -351,7 +384,7 @@ class Holder:
     # ---- one request ----
     def _handle(self, conn: Connection) -> None:
         try:
-            if not conn.poll(REQUEST_WAIT_S):
+            if not conn.poll(client_wait_s()):
                 conn.close()
                 return
             raw = conn.recv_bytes()
