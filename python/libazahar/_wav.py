@@ -92,17 +92,23 @@ def _chunks(data: bytes) -> "tuple[bytes, bytes]":
     return fmt, pcm
 
 
-def _mono(pcm: bytes, channels: int, bits: int) -> "array[int]":
-    """The samples of ``pcm`` as one signed 16-bit channel: 8-bit is unsigned and re-centred, stereo is averaged."""
-    frame = channels * bits // 8
-    pcm = pcm[: len(pcm) // frame * frame]
+_RECENTRE_8 = bytes(value ^ 0x80 for value in range(256))      # unsigned 8-bit -> two's complement, as one table
+
+
+def _mono_block(pcm: "memoryview", channels: int, bits: int, start: int, stop: int) -> "array[int]":
+    """Input frames ``start`` to ``stop`` of ``pcm`` as one signed 16-bit channel: 8-bit is unsigned and re-centred
+    (``(byte - 128) << 8``), stereo is averaged (``(left + right) >> 1``). Only that slice is decoded."""
+    width = bits // 8
+    raw = pcm[start * channels * width:stop * channels * width]
+    wide = array("h")
     if bits == 8:
-        wide = array("h", [(byte - 128) << 8 for byte in pcm])
+        buf = bytearray(2 * len(raw))
+        buf[1::2] = bytes(raw).translate(_RECENTRE_8)          # low byte 0, high byte the re-centred sample
+        wide.frombytes(bytes(buf))
     else:
-        wide = array("h")
-        wide.frombytes(pcm)
-        if sys.byteorder == "big":
-            wide.byteswap()
+        wide.frombytes(bytes(raw))
+    if sys.byteorder == "big":
+        wide.byteswap()
     if channels == 1:
         return wide
     return array("h", [(left + right) >> 1 for left, right in zip(wide[0::2], wide[1::2])])
@@ -114,23 +120,31 @@ def _out_count(frames: int, rate: int) -> int:
     return ((frames - 1) * MIC_RATE + rate - 1) // rate + 1
 
 
-def _resample(mono: "array[int]", rate: int) -> "array[int]":
-    """Linear resample to 48000 Hz in exact integer arithmetic (the same bytes on every machine); the last output
-    sample is the last input sample, so no tail is lost."""
-    if rate == MIC_RATE:
-        return mono
-    last = len(mono) - 1
-    out_count = _out_count(len(mono), rate)
+def _convert(pcm: bytes, channels: int, bits: int, rate: int, frames: int) -> "array[int]":
+    """The 48000 Hz mono feed, made block by block: each block of ``BLOCK`` output samples decodes only the input
+    frames it reads (one more than it spans, the interpolation neighbour), so no whole-file list ever exists. Linear
+    resample in exact integer arithmetic (the same bytes on every machine); the last output sample is the last input
+    sample, so no tail is lost."""
+    view = memoryview(pcm)
+    last = frames - 1
+    out_count = _out_count(frames, rate)
     out = array("h")
     for start in range(0, out_count, BLOCK):
+        stop = min(start + BLOCK, out_count)
+        if rate == MIC_RATE:
+            out.extend(_mono_block(view, channels, bits, start, stop))
+            continue
+        low_in = min(start * rate // MIC_RATE, last)
+        high_in = min((stop - 1) * rate // MIC_RATE + 1, last)
+        mono = _mono_block(view, channels, bits, low_in, high_in + 1)
         block = []
-        for i in range(start, min(start + BLOCK, out_count)):
+        for i in range(start, stop):
             index, frac = divmod(i * rate, MIC_RATE)
             if index >= last:
-                block.append(mono[last])
+                block.append(mono[last - low_in])
             else:
-                low = mono[index]
-                block.append(low + (mono[index + 1] - low) * frac // MIC_RATE)
+                low = mono[index - low_in]
+                block.append(low + (mono[index + 1 - low_in] - low) * frac // MIC_RATE)
         out.extend(block)
     return out
 
@@ -158,8 +172,7 @@ def read_wav_48k_mono(source: Union[str, Path, bytes]) -> bytes:
     if _out_count(frames, rate) * 2 > MIC_MAX_BYTES:      # before any decoding: a huge file costs nothing
         raise ArgumentError(f"WAV: {_out_count(frames, rate) * 2} bytes of 48 kHz audio are over the "
                             f"{MIC_MAX_BYTES} byte (87 s) limit")
-    mono = _mono(pcm, channels, bits)
-    out = _resample(mono, rate)
+    out = _convert(pcm, channels, bits, rate, frames)
     if sys.byteorder == "big":
         out = array("h", out)
         out.byteswap()

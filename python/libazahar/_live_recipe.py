@@ -88,7 +88,8 @@ def _argv(lines: List[str], segment: int, top: int, trimmed: Path) -> List[str]:
     if state.startswith("none"):                                    # a state carries its own console name: no --keyboard-text with it
         argv += _pair_flags(lines, "keyboard-text", "--keyboard-text")
     argv += ["--stereo"] * ("on" in _values(lines, "stereo"))       # live start --stereo: the right eye is saved too
-    argv += _pair_flags(lines, "mic", "--mic")                      # live start --mic: the session's copy of the WAV
+    for text in _values(lines, "mic"):                              # live start --mic: the session's copy of the WAV
+        argv += ["--mic", text.rpartition(" sha256=")[0] or text]
     argv += ["--motion"] * ("on" in _values(lines, "motion"))       # live start --motion: the 15-field records reach the guest
     if segment == 1:
         seed = (_values(lines, "seed") or ["none"])[0].split(" (a replay")[0]
@@ -101,10 +102,11 @@ def _argv(lines: List[str], segment: int, top: int, trimmed: Path) -> List[str]:
     return argv
 
 
-def _app_caveat(lines: List[str]) -> List[str]:
-    """m11: a caveat when the app file now differs from the sha256 the recipe's header recorded (or is gone)."""
-    apps = _values(lines, "app")
-    path, sep, want = apps[0].rpartition(" sha256=") if apps else ("", "", "")
+def _hash_caveat(lines: List[str], key: str, what: str) -> List[str]:
+    """m11: a caveat when the file a header line names (``# key: PATH sha256=HEX``) now differs from the recorded
+    sha256, or is gone. ``what`` names it in the message."""
+    values = _values(lines, key)
+    path, sep, want = values[0].rpartition(" sha256=") if values else ("", "", "")
     if not sep:
         return []
     try:
@@ -113,11 +115,15 @@ def _app_caveat(lines: List[str]) -> List[str]:
             for chunk in iter(lambda: handle.read(1 << 20), b""):
                 digest.update(chunk)
     except OSError:
-        return [f"the app {path} cannot be read now: the replay will not run until it is back"]
+        return [f"the {what} {path} cannot be read now: the replay will not run until it is back"]
     if digest.hexdigest() != want:
-        return [f"the app {path} has changed since the session (sha256 {digest.hexdigest()[:12]}.. now, "
-                f"{want[:12]}.. recorded): the replay runs a different build"]
+        return [f"the {what} {path} has changed since the session (sha256 {digest.hexdigest()[:12]}.. now, "
+                f"{want[:12]}.. recorded): the replay runs a different {'build' if key == 'app' else 'feed'}"]
     return []
+
+
+def _app_caveat(lines: List[str]) -> List[str]:
+    return _hash_caveat(lines, "app", "app")
 
 
 def _text(argv: List[str]) -> str:
@@ -145,6 +151,6 @@ def recipe_reply(name: str, segment: Optional[int] = None, out: Optional[Path] =
     path = path.resolve() if out is not None else path
     path.write_text("\n".join(_trim(lines, top)) + "\n", encoding="utf-8")
     argv = _argv(lines, chosen, top, path)
-    caveats = _values(lines, "caveat") + ([_DRAIN_NOTE] if drained else []) + _app_caveat(lines)
+    caveats = _values(lines, "caveat") + ([_DRAIN_NOTE] if drained else []) + _app_caveat(lines) + _hash_caveat(lines, "mic", "mic file")
     return {"ok": True, "exit_code": 0, "op": "recipe", "session": name, "segment": chosen, "frames": top,
             "path": str(path), "command": argv, "command_text": _text(argv), "caveats": caveats}

@@ -50,7 +50,9 @@ def test_the_right_eye_colour_through_python(host_paths, folder):
         shot = result.shots[FRAMES]
         assert shot.right is not None and shot.right.is_file() and shot.right.name.endswith("_right.png")
         screens_before = tuple(a.copy() for a in emu.screens())
+        uncopied_top = emu.screens()[0]
         eye = emu.right_eye()
+        assert (uncopied_top == eye).all(), "documented: an earlier screens() array shows the right eye"
         assert eye.shape == (240, 400, 4)
         paths = emu.shot(folder / "p")
         assert [q.name for q in paths] == ["p_top.png", "p_bottom.png", "p_right.png"] and all(q.is_file() for q in paths)

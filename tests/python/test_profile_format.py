@@ -215,3 +215,40 @@ def test_cli_load_failure_exits_9(host_paths, tmp_path: Path):
     res = azhost(*run_args(tmp_path, "--core", str(host_paths.core), "--state", str(bad)))
     assert res.returncode == 9, res.stderr
     assert "StateError" in res.stderr, res.stderr
+
+
+def _stereo_run(host_paths, tmp_path: Path, *more: str):
+    args = ["run", str(host_paths.app), "--sys", str(tmp_path / "sys"), "--out", str(tmp_path / "out"), "--frames", "2",
+            "--shot", "2", "--core", str(host_paths.core), *more]
+    return azhost(*args)
+
+
+@pytest.mark.slow
+def test_n4_a_profile_that_sets_stereo_writes_the_right_eye_too(host_paths, tmp_path: Path):
+    profile = tmp_path / "stereo.txt"
+    profile.write_text("citra_render_3d=side-by-side-full\ncitra_resolution_factor=2\n")
+    res = _stereo_run(host_paths, tmp_path, "--profile", str(profile))
+    assert res.returncode == 0, res.stderr
+    assert sorted(p.name.rpartition("_")[2] for p in (tmp_path / "out").glob("*.png")) == ["bottom.png", "right.png", "top.png"]
+
+
+@pytest.mark.slow
+def test_n4_no_stereo_means_no_right_eye(host_paths, tmp_path: Path):
+    res = _stereo_run(host_paths, tmp_path)
+    assert res.returncode == 0, res.stderr
+    assert sorted(p.name.rpartition("_")[2] for p in (tmp_path / "out").glob("*.png")) == ["bottom.png", "top.png"]
+
+
+@pytest.mark.slow
+def test_n4_mic_without_frontend_warns_and_with_it_does_not(host_paths, tmp_path: Path):
+    feed = tmp_path / "feed.raw"
+    feed.write_bytes(b"\0\0" * 480)
+    res = _stereo_run(host_paths, tmp_path, "--mic", str(feed))
+    assert res.returncode == 0, res.stderr
+    assert "warning: --mic needs citra_input_type=frontend" in res.stderr, res.stderr
+    profile = tmp_path / "fe.txt"                                 # a profile counts the same as --opt
+    profile.write_text("citra_input_type=frontend\n")
+    for more in (["--opt", "citra_input_type=frontend"], ["--profile", str(profile)]):
+        res = _stereo_run(host_paths, tmp_path, "--mic", str(feed), *more)
+        assert res.returncode == 0, res.stderr
+        assert "--mic needs" not in res.stderr, res.stderr

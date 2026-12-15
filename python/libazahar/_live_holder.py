@@ -60,6 +60,15 @@ FIXED_INPUT_CAVEAT = ("the console ID, MAC and random bytes differ in a fresh fo
                       "(USING section 10a)")
 
 
+def _file_sha256(path: Any) -> str:
+    """The sha256 of a file, read in 1 MiB chunks."""
+    sha = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            sha.update(chunk)
+    return sha.hexdigest()
+
+
 def _write_json(path: Path, data: Any) -> None:
     """Write ``data`` as JSON (ASCII only) through a temporary file, so a reader never sees half of it."""
     tmp = path.with_name(path.name + ".tmp")
@@ -332,19 +341,15 @@ class Holder:
         from that SD, so its ``# reset-sd:`` line makes ``live recipe`` pass it as ``--sd-seed``."""
         self.segment += 1
         cfg = self.session
-        sha = hashlib.sha256()
-        with open(cfg["app"], "rb") as handle:
-            for chunk in iter(lambda: handle.read(1 << 20), b""):
-                sha.update(chunk)
         header = [f"# libazahar live recipe, session {self.name}, segment {self.segment}",
-                  f"# app: {cfg['app']} sha256={sha.hexdigest()}",
+                  f"# app: {cfg['app']} sha256={_file_sha256(cfg['app'])}",
                   *([f"# elf: {cfg['elf']}"] if cfg.get("elf") else []),
                   f"# seed: {cfg.get('sd_seed') or 'none'}" + ("" if first else " (a replay of this segment drops --sd-seed)"),
                   *self._watch_header(),
                   *([f"# cheats: {cfg['cheats']}"] if cfg.get("cheats") else []),
                   *([f"# keyboard-text: {cfg['keyboard_text']}"] if cfg.get("keyboard_text") is not None else []),
                   *(["# stereo: on"] if cfg.get("stereo") else []),
-                  *([f"# mic: {cfg['mic']}"] if cfg.get("mic") else []),
+                  *([f"# mic: {cfg['mic']} sha256={_file_sha256(cfg['mic'])}"] if cfg.get("mic") else []),
                   *(["# motion: on", f"# caveat: {GYRO_CAVEAT}"] if cfg.get("motion") else []),
                   *[f"# sd-file: {s}={r}" for s, r in cfg["sd_files"]],
                   *[f"# sd-link: {s}={r}" for s, r in cfg["sd_links"]],

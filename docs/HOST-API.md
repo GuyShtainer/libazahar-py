@@ -15,7 +15,7 @@ pass to `azh_open`), MoltenVK, and the headers `tools/fetch.sh` puts in `vendor/
 
 ## The ABI version and the layout
 
-`AZH_ABI_VERSION` is 9 (`host/azhost.h` line 9). `azh_abi_layout()` fills an `azh_layout` with the size of every
+`AZH_ABI_VERSION` is 9 (`host/azhost.h`). `azh_abi_layout()` fills an `azh_layout` with the size of every
 struct, the map's size and offsets, and one `fields[]` row (name, offset, size) per struct member. A caller checks
 these against its own view at load time, as `python/libazahar/_abi.py` does, and refuses a host whose layout differs.
 `build/azhost layout` prints the same rows (the full output is at the end of this page).
@@ -33,30 +33,30 @@ error.
 
 | Function | What it does | Header |
 |---|---|---|
-| `azh_open` | loads the core, starts Vulkan, opens the log and the map file | `host/azhost.h` line 89 |
-| `azh_close` | stops the core and closes the files | `host/azhost.h` line 90 |
-| `azh_set_option` | sets one core option, after open and before boot; a later call for a key wins; an unknown key or value returns `AZH_E_ARG` | `host/azhost.h` line 91 |
-| `azh_boot` | loads the app, and a savestate when one is given | `host/azhost.h` line 93 |
-| `azh_run` | runs a batch of frames with input records, shots, stop rules and a watch list; fills an `azh_result` | `host/azhost.h` line 94 |
-| `azh_shot` | saves the current frame of the chosen screens (top, bottom, right eye) as PNG or raw RGBA | `host/azhost.h` line 96 |
-| `azh_save_state` | writes a savestate; returns the VBlanks the drain ran | `host/azhost.h` line 97 |
-| `azh_load_state` | restores a savestate | `host/azhost.h` line 98 |
+| `azh_open` | loads the core, starts Vulkan, opens the log and the map file | `host/azhost.h` |
+| `azh_close` | stops the core and closes the files | `host/azhost.h` |
+| `azh_set_option` | sets one core option, after open and before boot; a later call for a key wins; an unknown key or value returns `AZH_E_ARG` | `host/azhost.h` |
+| `azh_boot` | loads the app, and a savestate when one is given | `host/azhost.h` |
+| `azh_run` | runs a batch of frames with input records, shots, stop rules and a watch list; fills an `azh_result` | `host/azhost.h` |
+| `azh_shot` | saves the current frame of the chosen screens (top, bottom, right eye) as PNG or raw RGBA | `host/azhost.h` |
+| `azh_save_state` | writes a savestate; returns the VBlanks the drain ran | `host/azhost.h` |
+| `azh_load_state` | restores a savestate | `host/azhost.h` |
 | `azh_state_mem_save` | (ABI 7, laz-1104) an in-memory state: `*buf_out` gets a malloc'ed buffer of `*len_out` bytes (a 104-byte header, then the core's state), `*k_out` the VBlanks the drain ran. No SD folder, no files. One drain per save | `host/azhost.h` |
 | `azh_state_mem_free` | frees a buffer `azh_state_mem_save` returned (NULL is fine) | `host/azhost.h` |
 | `azh_state_mem_load` | restores an in-memory state: the same app only (sha256 in the header; `LAZ_STATE_ANY_APP=1` overrides), the SD folder is not touched, the frame and vblank counters go back to the saved ones. A cut, damaged or foreign buffer returns `AZH_E_SAVESTATE` before anything changes; a failure inside the core ends the instance | `host/azhost.h` |
-| `azh_read` | reads guest memory (our core; `AZH_E_NEEDS_LAZPY_CORE` on the stock core) | `host/azhost.h` line 99 |
-| `azh_write` | writes guest memory (our core) | `host/azhost.h` line 100 |
-| `azh_threads` | lists the guest's threads (our core, ABI 4); `*count` is the total even when it is above `max` | `host/azhost.h` line 101 |
-| `azh_set_input` | sets the held input now | `host/azhost.h` line 103 |
-| `azh_audio_capture` | (ABI 5) writes the core's audio to a file as raw interleaved 16-bit stereo; off by default; NULL stops it | `host/azhost.h` line 104 |
-| `azh_audio_info` | (ABI 5) stereo frames written so far and the core's sample rate | `host/azhost.h` line 107 |
+| `azh_read` | reads guest memory (our core; `AZH_E_NEEDS_LAZPY_CORE` on the stock core) | `host/azhost.h` |
+| `azh_write` | writes guest memory (our core) | `host/azhost.h` |
+| `azh_threads` | lists the guest's threads (our core, ABI 4); `*count` is the total even when it is above `max` | `host/azhost.h` |
+| `azh_set_input` | sets the held input now | `host/azhost.h` |
+| `azh_audio_capture` | (ABI 5) writes the core's audio to a file as raw interleaved 16-bit stereo; off by default; NULL stops it | `host/azhost.h` |
+| `azh_audio_info` | (ABI 5) stereo frames written so far and the core's sample rate | `host/azhost.h` |
 | `azh_reset` | (ABI 7) the core's own reset after boot; frame counters keep going; `AZH_E_BOOT` and a dead host when the reload fails | `host/azhost.h` |
 | `azh_mem_probe` | (ABI 7, our core) a bitmap of which 4 KiB guest pages are mapped; unmapped pages are not logged | `host/azhost.h` |
 | `azh_mic_feed` | (ABI 9) the microphone feed, raw 48 kHz mono s16le; given before `azh_boot` it makes the host answer the core's microphone request; after the boot it swaps the feed | `host/azhost.h` |
 | `azh_mic_info` | (ABI 9) samples delivered, samples due by frame count, the sampling state and the live feed bytes | `host/azhost.h` |
-| `azh_stats` | frames, wall and CPU time, peak memory, the core's name and version, whether it is our core | `host/azhost.h` line 110 |
-| `azh_abi_layout` | fills the layout record | `host/azhost.h` line 111 |
-| `azh_error` | the last error text | `host/azhost.h` line 112 |
+| `azh_stats` | frames, wall and CPU time, peak memory, the core's name and version, whether it is our core | `host/azhost.h` |
+| `azh_abi_layout` | fills the layout record | `host/azhost.h` |
+| `azh_error` | the last error text | `host/azhost.h` |
 
 ## Errors
 
@@ -75,7 +75,7 @@ error.
 | -10 | `AZH_E_SAVESTATE` | `StateError` |
 | -11 | `AZH_E_UNMAPPED` | `GuestMemoryError` |
 
-The stop reasons of a batch (`AZH_STOP_*`) are in the header line 23; the Python names are in `docs/USING.md`
+The stop reasons of a batch (`AZH_STOP_*`) are in `host/azhost.h` (the `AZH_STOP_*` enum); the Python names are in `docs/USING.md`
 section 7.
 
 ## The map file

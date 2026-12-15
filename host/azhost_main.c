@@ -35,7 +35,8 @@ typedef struct {
     const char *inputs_file, *sd_seed, *stop_file, *stop_text, *debug_stop, *print_last, *save, *mic;
     long stop_every, wall_limit_ms, raw_shot;
     int stop_new;
-    int stereo;                         /* an --opt citra_render_3d=side-by-side-full was given: shots add the right eye */
+    int stereo;                         /* the last citra_render_3d set (--opt or a profile) is side-by-side-full: shots add the right eye */
+    int frontend;                       /* the last citra_input_type set is frontend: the core asks for the microphone feed */
     const char *opts[MAX_OPTS];
     int n_opts;
 } args_t;
@@ -152,9 +153,6 @@ static int set_flag(args_t *a, const char *flag, const char *val)
             return -1;
         }
         a->opts[a->n_opts++] = val;
-        if (strcmp(val, "citra_render_3d=side-by-side-full") == 0) {
-            a->stereo = 1;
-        }
     } else {
         return -1;
     }
@@ -256,8 +254,21 @@ static int report(int rc)
     return code;
 }
 
+/* azh_set_option, plus what main needs to know about the result: the host reads the crop mode and the input type from the
+ * options, so a --profile that sets them counts the same as an --opt (the last value wins, as in the host) */
+static int set_option(args_t *a, const char *key, const char *value)
+{
+    assert(a != NULL && key != NULL && value != NULL);
+    if (strcmp(key, "citra_render_3d") == 0) {
+        a->stereo = strcmp(value, "side-by-side-full") == 0;
+    } else if (strcmp(key, "citra_input_type") == 0) {
+        a->frontend = strcmp(value, "frontend") == 0;
+    }
+    return azh_set_option(key, value);
+}
+
 /* one "key=value" into azh_set_option: the profile format's pair rule (docs/USING.md section 14) */
-static int apply_pair(const char *pair)
+static int apply_pair(args_t *a, const char *pair)
 {
     char key[LINE_MAX_LEN];
     char err[160];
@@ -271,25 +282,24 @@ static int apply_pair(const char *pair)
         printed = 1;
         return AZH_E_ARG;
     }
-    return azh_set_option(key, value);
+    return set_option(a, key, value);
 }
 
 static int profile_pair_cb(const char *key, const char *value, void *ud)
 {
-    assert(key != NULL && value != NULL);
-    (void)ud;
-    return azh_set_option(key, value);
+    assert(key != NULL && value != NULL && ud != NULL);
+    return set_option((args_t *)ud, key, value);
 }
 
 /* a profile file: a format error or an option the host refuses names the file and the line */
-static int apply_profile(const char *path)
+static int apply_profile(args_t *a, const char *path)
 {
     char err[160];
     int line = 0;
     int rc;
 
     assert(path != NULL);
-    rc = azh__profile_parse(path, profile_pair_cb, NULL, &line, err, sizeof err);
+    rc = azh__profile_parse(path, profile_pair_cb, a, &line, err, sizeof err);
     if (rc == AZH_OK) {
         return rc;
     }
@@ -509,7 +519,7 @@ static int seed_sd(const args_t *a)
 }
 
 /* our core only: its profile first (the six lazpy keys exist only there), then --profile, then each --opt */
-static int apply_lazpy_profile(const args_t *a)
+static int apply_lazpy_profile(args_t *a)
 {
     struct azh_stats st;
     int rc;
@@ -519,10 +529,10 @@ static int apply_lazpy_profile(const args_t *a)
     if (rc != AZH_OK || !st.is_lazpy_core || strcmp(a->lazpy_profile, "none") == 0) {
         return rc;
     }
-    return apply_profile(a->lazpy_profile);
+    return apply_profile(a, a->lazpy_profile);
 }
 
-static int open_and_configure(const args_t *a)
+static int open_and_configure(args_t *a)
 {
     char log[AZH_PATH_MAX];
     char map[AZH_PATH_MAX];
@@ -559,10 +569,14 @@ static int open_and_configure(const args_t *a)
     }
     rc = apply_lazpy_profile(a);
     if (rc == AZH_OK) {
-        rc = apply_profile(a->profile);
+        rc = apply_profile(a, a->profile);
     }
     for (i = 0; i < a->n_opts && rc == AZH_OK; i++) {
-        rc = apply_pair(a->opts[i]);
+        rc = apply_pair(a, a->opts[i]);
+    }
+    if (rc == AZH_OK && a->mic != NULL && !a->frontend) {
+        fprintf(stderr, "warning: --mic needs citra_input_type=frontend (--opt or a profile); without it the core never asks "
+                        "for the feed and the guest hears silence\n");
     }
     if (rc == AZH_OK && a->mic != NULL) {
         rc = azh_mic_feed(a->mic);              /* ABI 9: before the boot, so the core's microphone request is answered */
@@ -673,7 +687,7 @@ static int run_batches(const args_t *a, const int32_t *recs, int32_t n_recs)
     return a->save != NULL ? save_state(a->save) : AZH_OK;
 }
 
-static int run_it(const args_t *a)
+static int run_it(args_t *a)
 {
     int32_t *recs = NULL;
     int32_t n_recs = 0;
