@@ -371,8 +371,9 @@ class Emulator:
 
     def _drop_domains(self) -> None:
         """The guest is about to change its map (run, load, reset): forget the cached domain list."""
-        if self._memory is not None:
-            self._memory.invalidate()
+        memory = getattr(self, "_memory", None)      # test doubles built without __init__ have none
+        if memory is not None:
+            memory.invalidate()
 
     def _live(self) -> None:
         if self._client.closed:
