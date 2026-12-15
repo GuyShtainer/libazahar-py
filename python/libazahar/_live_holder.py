@@ -249,6 +249,12 @@ class Holder:
             raise _Cap(f"cap {self.session['max']} of {self.session['max']}")
         self.slot = found
 
+    def _release_live_slot(self) -> None:
+        """Close the live slot's handle the way ``_slots.Slot.release`` does: CloseHandle on win32, close elsewhere."""
+        if self.slot is None:
+            return
+        _slots.Slot(self.slot[0], self.slot[1], self.slot[2], 0.0).release()
+
     def _listen(self) -> Listener:
         if sys.platform == "win32":
             return Listener(self.address, family="AF_PIPE", backlog=1, authkey=self.authkey)
@@ -638,7 +644,7 @@ class Holder:
         self._quietly(lambda: self.emu is not None and self.emu.close())    # 3
         self._quietly(self._close_listener)                                 # 4
         if self.slot is not None:                                           # 5
-            self._quietly(lambda: os.close(self.slot[1]))
+            self._quietly(self._release_live_slot)
         self._quietly(self._slim)                                           # 6
         if self.lock is not None:                                           # 7
             self.lock.release()

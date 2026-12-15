@@ -208,3 +208,26 @@ def test_one_gb_free_is_exit_13_and_spawns_nothing(env: Path, monkeypatch: pytes
     assert live.exit_code_of(info.value) == 13
     assert not (live.live_root() / "ram").exists()
     assert live.sessions() == [] or all(row.state not in ("alive", "booting") for row in live.sessions())
+
+
+def test_the_holder_closes_its_slot_with_closehandle_on_windows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """``_end`` releases the live slot the way ``_slots`` does: CloseHandle on win32, never ``os.close`` on a HANDLE."""
+    from libazahar import _live_holder, _slots
+
+    closed: List[Any] = []
+
+    class _Api:
+        @staticmethod
+        def CloseHandle(handle: int) -> None:  # noqa: N802  (the Windows API name)
+            closed.append(("handle", handle))
+
+    def _no_os_close(fd: int) -> None:
+        closed.append(("os.close", fd))
+
+    monkeypatch.setattr(_slots, "_WIN", True)
+    monkeypatch.setattr(_slots, "_winapi", _Api, raising=False)
+    monkeypatch.setattr(os, "close", _no_os_close)
+    holder = _live_holder.Holder.__new__(_live_holder.Holder)
+    holder.slot = (1, 777, tmp_path / "slot-1.lock")
+    holder._release_live_slot()
+    assert closed == [("handle", 777)]
