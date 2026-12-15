@@ -9,18 +9,19 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| PC restage (ABI 8 DLL + protocol 4 code) then D4 Windows check of L7b (laz-1110) | PC D:\lazpy\live | main | restaged; D4 launched |
+| PC check of L7b + --narrow fix, brief docs/briefs/p11-d4.md (laz-1110) | PC D:\lazpy\p8\p11-d4 | a2599d8eb330b0251 | hands back; report /tmp/libazahar-py-p11-d4-report.md |
+| R: opus as-built review of phase 11, brief docs/briefs/p11-R.md (laz-1100) | read-only, Mac | ad407ae8e44cb7261 | hands back; report /tmp/libazahar-py-p11-R-report.md |
 - laz-1100 (main): phase 11 parity, plan Rev 1 (docs/plans/phase-11.md). Waves 1-2 merged, wave 3: L7a and motion (L5a+L5b, c224336) merged; D2 done, D3 running.
 - laz-1110 (main): live parity; L4, L7a merged; L7b green, merge after D3 (live protocol 3 -> 4).
 - laz-1000 and laz-1006: DONE (phase 10 closed); v1.5.0 only on Guy's word.
 - laz-900 / 909 (main): 911 done (Mac clone passed); 909 left only the quiet state boot (step 6). laz-500: paused.
 
 ## Next steps, in order
-1. PC restage once (main loop): runs/p10/l2/stageup/install.sh --host-dll D:\lazpy\live\host\c2243364d8\libazhost.dll
-   --host-sha 193b6947ed54c6a29aedce968d4c850c15c13f4a2fc820feed5bb7d5daed233b; move the old stage/ out first; stage from
-   main; then tell 3DP (ABI 8, run --motion, live protocol 4: step motion, start --motion/--cheats/--keyboard-text).
-2. D4 (sonnet, PC): the L7b test files + test_p11_live2a*.py on Windows (the --narrow fix). Then R (opus as-built
-   review of phase 11), F, E2E: plan section 5 and section 7. laz-1110 done after D4.
+1. PC restaged 19:23 (7028228308, ABI 8, protocol 4; 3DP told). The pc runner sub-folder for a restage must be
+   p10-pc-stage (install.sh hard-codes it).
+2. When the PC check and R hand back: records; move R's report to docs/reviews/phase-11-as-built.md; brief lane F
+   (sonnet, worktree p11-fix) from R's findings + the notes in 3; then the plan's final D4 (restage + full suite on
+   both machines), E2E (plan section 6), close laz-1110 and laz-1100.
    Deferred: 1108, 1111, 1112, 1115 (one core wave); 1113, 1114 (phase 12).
 3. Notes for lane F (fixes): test_p11_app_live and test_p11_motion_live write to runs/p11-app, runs/p11-motion by default (use a tmp dir; the storage check refuses commits until cleared); L2a gate.py does not
    assert AZH_E_ORDER; the AZH_TEST_RESET_MESSAGE test-only env var; the 10-reset RSS gate has no test (D2 used

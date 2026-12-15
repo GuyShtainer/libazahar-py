@@ -59,4 +59,5 @@ An opus plan and one review loop pick and order the steps; each step's gate is s
   in the main checkout by default (LAZ_P11_RUN_DIR overrides); the storage check then refuses every commit until they
   are cleared: set LAZ_P11_RUN_DIR to a scratch folder in main-loop gates (lane F fixes the default).
 - 2026-12-15 (storage map, measured): a row for a path not made yet fails the check ("in-use path gone"): add the
+- 2026-12-15 19:25 R (opus as-built review of phase 11, 2bdfb6a..7028228308) launched: ad407ae8e44cb7261, brief docs/briefs/p11-R.md, report /tmp/libazahar-py-p11-R-report.md (moves to docs/reviews/phase-11-as-built.md).
   /tmp report row when the report exists, make runs/<phase>/<lane> before mapping it.

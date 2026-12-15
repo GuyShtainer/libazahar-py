@@ -92,3 +92,4 @@ runs/p11	laz-1100 phase 11 run output (one folder per lane)	2026-12-15	phase 11 
 /tmp/libazahar-py-p11-d3-report.md	laz-1105 D3 PC report	2026-12-15	phase 11 R done
 runs/p11/d3	laz-1105 D3 PC logs and scripts	2026-12-15	phase 11 R done
 /tmp/libazahar-py-p11-live2b-report.md	laz-1110 L7b report	2026-12-15	phase 11 R done
+runs/p11/d4	laz-1110 D4 PC logs and scripts	2026-12-15	phase 11 R done
