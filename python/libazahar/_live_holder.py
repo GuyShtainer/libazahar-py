@@ -460,6 +460,11 @@ class Holder:
             f = result.fault
             reply["fault"] = {"addr": f.addr, "pc": f.pc, "kind": f.kind, "size": f.size, "frame": f.frame, "count": f.count}
             reply.update(ok=False, exit_code=11)
+            if not self.emu.closed and not shots:
+                try:
+                    reply["shots"].append(self._take_shot())     # the frame it stopped on, kept in end.json
+                except Exception as exc:                        # a dead worker must not hide the fault
+                    print(f"holder: no shot at the fault: {type(exc).__name__}: {exc}", flush=True)
             self.end_req = ("fault", {"fault": reply["fault"]})
         elif stopped == "guest_exited":
             reply.update(ok=False, exit_code=10)
