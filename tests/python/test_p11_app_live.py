@@ -26,9 +26,10 @@ CHEAT_WORD = 0x1A2B3C4D
 
 
 @pytest.fixture
-def workdir(request: pytest.FixtureRequest) -> Path:
-    """A fresh folder under ``$LAZ_P11_RUN_DIR`` (the lane's run folder in the main checkout), else ``runs/p11-app``."""
-    base = Path(os.environ.get("LAZ_P11_RUN_DIR", REPO / "runs" / "p11-app"))
+def workdir(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A fresh folder under ``$LAZ_P11_RUN_DIR`` (the lane's run folder in the main checkout), else a pytest temp folder."""
+    env = os.environ.get("LAZ_P11_RUN_DIR")
+    base = Path(env) if env else tmp_path_factory.mktemp("p11-app")
     path = base / re.sub(r"[^A-Za-z0-9_.-]", "_", request.node.name)
     shutil.rmtree(path, ignore_errors=True)
     path.mkdir(parents=True)

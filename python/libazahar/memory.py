@@ -22,7 +22,8 @@ __all__ = ["Memory", "Domain", "SearchResults"]
 _Bytes = Union[bytes, bytearray, memoryview]
 _TOP = 1 << 32
 _PAGE = 4096
-_CHUNK = _abi.AZH_MEM_MAX_LEN - 16       # search chunk size: chunk plus overlap always fits one read
+_CHUNK = _abi.AZH_MEM_MAX_LEN - 4096     # search chunk size; _scan shrinks it so chunk plus overlap fits one read
+_MAX_PATTERN = 4096                      # longest bytes pattern a search takes (the overlap must leave room in a read)
 _NARROW_GAP = 256                        # narrow() reads one span for addresses closer than this
 _MODES = ("changed", "unchanged", "increased", "decreased", "equal")
 # (name, first address, end address): the guest windows of src/core/memory.h. The IPC mapping, the plugin framebuffer
@@ -32,7 +33,7 @@ _WINDOWS = (("image", 0x00100000, 0x04000000), ("heap", 0x08000000, 0x10000000),
             ("dsp", 0x1FF00000, 0x1FF80000), ("config", 0x1FF80000, 0x1FF81000), ("sharedpage", 0x1FF81000, 0x1FF82000),
             ("tls", 0x1FF82000, 0x20000000))
 _STACK_ADDR = 0x0FFFC000                 # the main thread's stack run sits inside the heap window and is named "stack"
-_DEFAULT_WINDOWS = ("image", "heap", "shared", "linear", "tls")     # VRAM, DSP, config, shared page: IO-like (D3)
+_DEFAULT_WINDOWS = ("image", "heap", "stack", "shared", "linear", "tls")     # VRAM, DSP, config, shared page: IO-like (D3)
 
 
 class Domain(NamedTuple):
@@ -66,6 +67,8 @@ def _pattern(value: Union[int, bytes, bytearray], width: Optional[int]) -> Tuple
     if isinstance(value, (bytes, bytearray)):
         if not value:
             raise ArgumentError("search: an empty byte pattern")
+        if len(value) > _MAX_PATTERN:
+            raise ArgumentError(f"search: a byte pattern of {len(value)} bytes is over the {_MAX_PATTERN} byte limit")
         return bytes(value), 1
     if isinstance(value, bool) or not isinstance(value, int):
         raise ArgumentError(f"search: value {value!r} must be an int or bytes")
@@ -323,7 +326,7 @@ class Memory:
                domain: Union[None, str, Domain, Sequence[Union[str, Domain]]] = None, limit: int = 10000,
                align: Optional[int] = None) -> SearchResults:
         """Find ``value`` in guest memory: an int (``width`` 1, 2, 4 or 8 bytes, little-endian; default 4) or a bytes
-        pattern. ``domain`` is a name, a ``Domain`` or a list of them; the default is image, heap, stack, shared,
+        pattern of at most 4096 bytes (ArgumentError beyond). ``domain`` is a name, a ``Domain`` or a list of them; the default is image, heap, stack, shared,
         linear and TLS (VRAM, DSP, config and the shared page only when named). ``align`` is the address step a match
         must have: the width for an int, 1 for bytes. At most ``limit`` addresses come back; ``truncated`` says there
         were more. Reads run in chunks that overlap by the pattern length minus one, so a match across a chunk edge is
@@ -354,32 +357,33 @@ class Memory:
         hits: List[int] = []
         read = 0
         offset = 0
+        chunk = min(_CHUNK, _abi.AZH_MEM_MAX_LEN - overlap)     # chunk plus overlap never passes the host read cap
         while offset < dom.size and len(hits) < room:
-            length = min(_CHUNK + overlap, dom.size - offset)
+            length = min(chunk + overlap, dom.size - offset)
             if length < len(pattern):
                 break
             data = self.read(dom.base + offset, length)
             read += length
-            own = min(_CHUNK, dom.size - offset)          # a match must start in this chunk's own part
-            for rel in self._find(data, pattern, step, dom.base + offset, own):
+            own = min(chunk, dom.size - offset)           # a match must start in this chunk's own part
+            for rel in self._find(data, pattern, step, dom.base + offset, own, room - len(hits)):
                 hits.append(dom.base + offset + rel)
-                if len(hits) >= room:
-                    break
-            offset += _CHUNK
+            offset += chunk
         return hits, read
 
     @staticmethod
-    def _find(data: bytes, pattern: bytes, step: int, base: int, own: int) -> List[int]:
-        """Offsets in ``data`` below ``own`` where ``pattern`` starts at an address that is a multiple of ``step``."""
+    def _find(data: bytes, pattern: bytes, step: int, base: int, own: int, room: int) -> List[int]:
+        """The first ``room`` offsets in ``data`` below ``own`` where ``pattern`` starts at an address that is a
+        multiple of ``step``; the scan stops there, so a huge match count is never built."""
         width = len(pattern)
         if _np is not None and width in (1, 2, 4, 8) and step == width and base % width == 0:
             count = len(data) // width
             words = _np.frombuffer(data, dtype=f"<u{width}", count=count)
             want = int.from_bytes(pattern, "little")
-            return [int(i) * width for i in _np.flatnonzero(words == want) if int(i) * width < own]
+            starts = _np.flatnonzero(words[:(own + width - 1) // width] == want)[:room]
+            return [int(i) * width for i in starts if int(i) * width < own]
         out: List[int] = []
         at = data.find(pattern)
-        while 0 <= at < own:
+        while 0 <= at < own and len(out) < room:
             if (base + at) % step == 0:
                 out.append(at)
             at = data.find(pattern, at + 1)

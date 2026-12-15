@@ -56,9 +56,10 @@ def parse_script(path: Path) -> List[Tuple[int, Item]]:
     ``cstick_x cstick_y`` and then ``accel_x accel_y accel_z gyro_x gyro_y gyro_z`` in milli-g and milli-degrees per
     second (7, 9 or 15 int32 fields, nothing between), split on spaces, tabs or commas; ``#`` starts a
     comment. A record is the whole held state, so it becomes up to four items on its frame: the button mask,
-    ``Touch(x, y)`` or ``Touch.up``, ``Circle(x, y)`` and, for a 9-field record, ``CStick(x, y)`` (a 7-field record
-    leaves the C-stick as it was) and, for a 15-field record, ``Motion(...)`` (a shorter record leaves motion as it
-    was: neutral until a 15-field one). Raises ArgumentError
+    ``Touch(x, y)`` or ``Touch.up``, ``Circle(x, y)`` and, for a 9-field record, ``CStick(x, y)`` and, for a 15-field
+    record, ``Motion(...)``. Fields a line does not give are neutral, as azhost reads them: once a 9 or 15-field
+    record has been seen, a shorter one also emits ``CStick(0, 0)``, and once a 15-field one has, a shorter one emits
+    a neutral ``Motion()``. Raises ArgumentError
     ``<file> line N: ...`` for a bad line or a file that cannot be read.
     """
     try:
@@ -66,6 +67,7 @@ def parse_script(path: Path) -> List[Tuple[int, Item]]:
     except OSError as exc:
         raise ArgumentError(f"cannot read the input script {path}: {exc.strerror or exc}") from exc
     pairs: List[Tuple[int, Item]] = []
+    seen_stick = seen_motion = False        # a later line that omits the fields returns them to neutral (host/input.c)
     for number, line in enumerate(raw.split(b"\n"), 1):
         where = f"{path} line {number}"
         if line.endswith(b"\r"):
@@ -86,8 +88,14 @@ def parse_script(path: Path) -> List[Tuple[int, Item]]:
         pairs.append((frame, Circle(circle_x, circle_y)))
         if stick:
             pairs.append((frame, CStick(stick[0], stick[1])))
+            seen_stick = True
+        elif seen_stick:
+            pairs.append((frame, CStick(0, 0)))
         if len(stick) == 8:
             pairs.append((frame, Motion(*stick[2:])))
+            seen_motion = True
+        elif seen_motion:
+            pairs.append((frame, Motion()))
     return pairs
 
 

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from libazahar import (BootError, Buttons, Circle, CStick, GuestError, HostCrashed, HostError, HostTimeout, RunResult, Shot,
+from libazahar import (BootError, Buttons, Circle, CStick, Motion, GuestError, HostCrashed, HostError, HostTimeout, RunResult, Shot,
                        SlotTimeout, StateError, Touch, _cli, errors)
 from libazahar.results import SaveInfo
 
@@ -86,11 +86,26 @@ def test_script_whole_state_becomes_items(tmp_path):
         (30, Buttons(0)), (30, Touch(10, 20)), (30, Circle(-5, 0x7FFF))]
 
 
-def test_script_nine_fields_add_a_cstick_and_seven_do_not(tmp_path):
+def test_script_nine_fields_add_a_cstick_and_a_later_seven_centres_it(tmp_path):
     path = script(tmp_path, "1 0 0 0 0 0 0 100 -200\n5 0 0 0 0 0 0\n")
     assert _cli.parse_script(path) == [
         (1, Buttons(0)), (1, Touch.up), (1, Circle(0, 0)), (1, CStick(100, -200)),
-        (5, Buttons(0)), (5, Touch.up), (5, Circle(0, 0))]
+        (5, Buttons(0)), (5, Touch.up), (5, Circle(0, 0)), (5, CStick(0, 0))]      # host/input.c:309 resets it too
+
+
+def test_script_a_seven_field_line_alone_emits_no_cstick_or_motion(tmp_path):
+    pairs = _cli.parse_script(script(tmp_path, "5 0 0 0 0 0 0\n"))
+    assert not [item for _, item in pairs if isinstance(item, (CStick, Motion))]
+
+
+def test_script_a_short_line_after_fifteen_fields_returns_motion_and_cstick_to_neutral(tmp_path):
+    tilt = Motion(500, -250, -750, 20000, -30000, 40000)
+    path = script(tmp_path, "1 0 0 0 0 0 0 7 8 500 -250 -750 20000 -30000 40000\n2 0 0 0 0 0 0\n")
+    pairs = _cli.parse_script(path)
+    assert (1, tilt) in pairs and (1, CStick(7, 8)) in pairs
+    assert [item for frame, item in pairs if frame == 2 and isinstance(item, (CStick, Motion))] == [CStick(0, 0), Motion()]
+    nine = _cli.parse_script(script(tmp_path, "1 0 0 0 0 0 0 7 8 500 -250 -750 20000 -30000 40000\n2 0 0 0 0 0 0 3 4\n"))
+    assert [item for frame, item in nine if frame == 2 and isinstance(item, (CStick, Motion))] == [CStick(3, 4), Motion()]
 
 
 def test_script_leading_zero_is_decimal_and_hex_is_hex(tmp_path):

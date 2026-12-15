@@ -56,15 +56,21 @@ testapp-probe:
 TEST_SRC = host/input.c host/match.c host/msg.c host/rawcopy.c host/crop.c host/png.c host/sdcopy.c host/statemeta.c host/rawstate.c host/watch.c host/profile.c \
            $(wildcard tests/host/*.c)
 
-test-host: build/test-host
+test-host: build/test-host build/test-savedrain
 	build/test-host
+	build/test-savedrain
+
+# host/state.c against a fake core (the drain count of a raw save and load); stubs stand in for the rest of the host
+build/test-savedrain: host/state.c host/statemeta.c host/rawstate.c tests/hostfake/test_savedrain.c $(HEADERS)
+	@mkdir -p build
+	$(CC) $(CFLAGS) -o $@ host/state.c host/statemeta.c host/rawstate.c tests/hostfake/test_savedrain.c -lz -lm
 
 build/test-host: $(TEST_SRC) $(HEADERS) $(wildcard tests/host/*.h)
 	@mkdir -p build
 	$(CC) $(CFLAGS) -ffp-contract=off -Itests/host -o $@ $(TEST_SRC) -lz -lm
 
 clean:
-	rm -rf build/libazhost.dylib build/azhost build/test-version build/test-host build/obj
+	rm -rf build/libazhost.dylib build/azhost build/test-version build/test-host build/test-savedrain build/obj
 
 .PHONY: all check test-version test-host testapp testapp-tone testapp-probe clean win64 test-version-win test-host-win check-obinary
 

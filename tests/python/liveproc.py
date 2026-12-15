@@ -9,7 +9,7 @@ import os
 import signal
 import subprocess
 import sys
-from typing import Dict, List
+from typing import Dict, Iterable, List
 
 _WIN = sys.platform == "win32"
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
@@ -67,3 +67,21 @@ def descendants(pid: int) -> List[int]:
             out.append(kid)
             todo.append(kid)
     return out
+
+
+def reap(pids: Iterable[int]) -> List[int]:
+    """Kill every process in ``pids`` that still runs, whatever state its session file says, and its descendants.
+    The descendants are listed before any kill (a dead parent hides them). Returns the pids it signalled."""
+    todo: List[int] = []
+    for pid in pids:
+        if pid and alive(pid):
+            todo.append(pid)
+            todo.extend(descendants(pid))
+    signalled: List[int] = []
+    for pid in dict.fromkeys(todo):
+        try:
+            kill(pid)
+            signalled.append(pid)
+        except OSError:
+            pass                                       # it ended between the check and the kill
+    return signalled

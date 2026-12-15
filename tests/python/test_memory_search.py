@@ -225,3 +225,48 @@ def test_bytes_pattern():
     mem = make({0x08000000: bytearray(PAGE)})
     mem.write(0x08000003, b"HELLO")
     assert list(mem.search(b"HELLO")) == [0x08000003]
+
+
+def test_default_search_covers_the_stack():
+    mem = standard()
+    mem.write(0x0FFFC010, struct.pack("<I", 0x1A2B3C4D))     # only in the stack run
+    assert list(mem.search(0x1A2B3C4D)) == [0x0FFFC010]
+    assert list(mem.search(0x1A2B3C4D, domain="stack")) == [0x0FFFC010]
+
+
+@pytest.mark.parametrize("numpy_on", [True, False])
+def test_search_stops_at_the_limit_without_building_every_hit(monkeypatch, numpy_on):
+    if not numpy_on:
+        monkeypatch.setattr(memmod, "_np", None)
+    elif memmod._np is None:
+        pytest.skip("numpy is not installed")
+    sizes = []
+    real = Memory._find
+
+    def counting(data, pattern, step, base, own, room):
+        out = real(data, pattern, step, base, own, room)
+        sizes.append(len(out))
+        return out
+    monkeypatch.setattr(Memory, "_find", staticmethod(counting))
+    mem = make({0x08000000: bytearray(32 << 20)})            # 8 Mi zero words, every one a hit
+    found = mem.search(0, limit=10)
+    assert len(found) == 10 and found.truncated
+    assert list(found) == [0x08000000 + 4 * k for k in range(10)]
+    assert sizes and max(sizes) <= 11                        # never the 8 million hits of the whole chunk
+
+
+def test_long_pattern_on_a_big_domain_never_reads_over_the_host_cap():
+    cap = memmod._abi.AZH_MEM_MAX_LEN
+    pattern = bytes(range(1, 65))
+    edge = cap - 4096                                       # where the first chunk's own part ends
+    data = bytearray(cap + (cap >> 6))                      # a domain of 1.02 chunks (inside the 128 MiB linear window)
+    data[edge - 30:edge + 34] = pattern                     # across the chunk edge
+    mem = make({0x14000000: data})
+    found = mem.search(pattern, domain="linear")
+    assert list(found) == [0x14000000 + edge - 30]
+    assert mem.guest.reads and max(length for _, length in mem.guest.reads) <= cap
+
+
+def test_a_pattern_over_the_length_limit_is_refused():
+    with pytest.raises(ArgumentError):
+        standard().search(bytes(memmod._MAX_PATTERN + 1))
