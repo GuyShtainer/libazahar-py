@@ -69,7 +69,14 @@ past `0xFFFFFFFF`, a name with no ELF, an unknown or ambiguous name, an ELF that
 --watch 'ENTRY': <reason>` and exits 2 before the folder is made or anything boots. `--workdir DIR`, `--sd-seed DIR` and `--timeout S` set the working folder
 (default: a new temporary one, which is kept), the SD seed and the no-progress limit. A default folder holds the shots
 and also the instance files (a 4.9 MB `host.map`, the SD and the shader cache), and every run without `--workdir`
-boots cold: pass `--workdir` to reuse a warm cache.
+boots cold: pass `--workdir` to reuse a warm cache. The replay flags (our core only, from core lazpy.3) are the ones `live recipe` prints (section 10a):
+`--exact-inputs` applies each input on its own frame, `--stop-on-fault` ends the batch at the first unmapped CPU access
+and exits 11 (the summary gains a line `fault <kind> addr=0x.. pc=0x.. size= frame= count=`, and with `--json` the object
+gains a top-level `fault`, the `MemoryFault` as an object or `null`), and `--sd-file SRC=REL` and `--sd-link SRC=REL`
+(each may repeat, as in `live start`) build the SD card by the same order as a live session: the `--sd-seed` tree first
+(big seed files cloned or hard-linked), then the links, then the files, which replace whatever is at their path. With
+either of the last two, `run` builds the SD itself before it boots (after the boot when `--state` is given) and the seed
+is not passed to the emulator. A pair with no `=` or a bad `REL` exits 2 before the working folder is made.
 
 `--json` prints one object. On success: `ok`, `exit_code`, `workdir`, `result` (every field of `RunResult`, with the
 paths of the shots; arrays and bytes are left out) and `saved` (or `null`). After a guest exit: `ok` false, `exit_code`
@@ -411,6 +418,21 @@ only the SD. Run the first time in that folder to draw the ID, then boot each re
 Held input in practice: input is held "across batches" (section 4). Holding A, saving, loading the state and running
 on leaves A down; booting a second instance from that state leaves A up. Release everything with `set_input` before a
 reset so the next run starts clean.
+
+Replaying a live session: `python -m libazahar live recipe NAME [--segment N] [--out FILE]` (NAME may be a plain session
+or `_ended/<name>-<stamp>`, and works while the session lives, after `stop` and after `live clean`) reads the session's
+recipe file, writes `recipe-<segment>-T<T>.txt` beside it (T is the last frame the segment ran) holding only the records of
+frames 1..T, so the trailing release never puts a record past `--frames`, and prints the `run` command that replays it
+(`command` as a list, `command_text` as one line, `caveats`): `run APP --frames T --inputs FILE --exact-inputs
+--stop-on-fault --shot T`, plus on segment 1 the `--sd-seed`, `--sd-link`, `--sd-file` and `--state` the session started
+with, and on a later segment `--state P` only. Measured on the real core with the test app (`test_live_recipe_live.py`):
+one segment with no save-state (`wait 30; press A 6; hold UP 10; touch; circle; down B; ...; hold R 12`, T = 82)
+replays exit 0 with every field of every frame equal for frames 1..81 (the live log copy lacks its last line, so frame 82
+is compared by shot: both screens equal, max delta 0). A save-state in the middle (T = 72; this app's drain was 0 frames)
+replayed equal before and after it. Segment 2 after a `load-state` (T = 16) replayed equal on every frame and its last shot.
+Do not read those as promises. A save-state with a non-zero drain runs frames the recipe does not hold, so the replay can
+differ from the drain on (the recipe says `not exact`), and segment 2 is reported, not promised. The fixed-input caveat
+stays: a replay in a fresh folder gets a new console ID, MAC and random bytes, so an app that reads them can differ.
 
 ## 11. Stock core and our core
 

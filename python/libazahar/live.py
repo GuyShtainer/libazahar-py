@@ -651,6 +651,9 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
     if verb == "clean":
         return {"ok": True, "exit_code": 0, "op": "clean",
                 "removed": clean(args.all, args.older_than or 0.0)}
+    if verb == "recipe":
+        from ._live_recipe import recipe_reply
+        return recipe_reply(args.name, args.segment, args.out)
     _check_name(args.name)
     if verb in ("copy-sd", "last"):
         folder = live_root() / args.name
@@ -774,3 +777,6 @@ def add_parser(sub: Any) -> None:
     p = verb("clean", "remove ended sessions (not recipes or end records, unless --all)", session=False)
     p.add_argument("--all", action="store_true", help="remove everything of an ended session")
     p.add_argument("--older-than", type=float, metavar="H", help="only sessions idle for H hours or more")
+    p = verb("recipe", "write a session's input script trimmed to the frames that ran, and print the run command that replays it")
+    p.add_argument("--segment", type=int, metavar="N", help="the segment (default: the highest)")
+    p.add_argument("--out", type=Path, metavar="FILE", help="write the trimmed script here (default: beside the recipe)")
