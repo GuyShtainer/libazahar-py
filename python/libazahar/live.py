@@ -208,11 +208,16 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     root = live_root()
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     _check_alone()
-    _check_cap(root, limit)
-    if sys.platform == "win32":
-        from ._live_win import check_ram
-        check_ram(_held_live_slots(root, limit))
-    folder, start_lock = _claim(root, name)
+    folder, start_lock = _claim(root, name)         # the name first: a running name is 2, a full cap 13 (m6)
+    try:
+        _check_cap(root, limit)
+        if sys.platform == "win32":
+            from ._live_win import check_ram
+            check_ram(_held_live_slots(root, limit))
+    except BaseException:
+        start_lock.release()
+        shutil.rmtree(folder, ignore_errors=True)   # nothing spawned: the empty folder goes
+        raise
     try:
         if sys.platform == "win32":
             _protect_or_retire(root, folder, name, start_lock)

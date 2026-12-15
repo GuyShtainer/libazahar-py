@@ -221,3 +221,14 @@ def test_o_an_unexpected_exception_is_one_json_object_exit_13(monkeypatch: pytes
     assert code == 13 and len(out) == 1
     reply = json.loads(out[0])
     assert reply["ok"] is False and reply["exit_code"] == 13 and reply["error"]["class"] == "KeyError"
+
+
+def test_p_a_running_name_is_2_even_when_the_cap_is_full(cli) -> None:
+    """m6: the name is checked before the cap."""
+    assert cli("live", "start", "p1", cli.app)[0] == 0
+    assert cli("live", "start", "p2", cli.app)[0] == 0
+    code, reply = cli("live", "start", "p1", cli.app)
+    assert code == 2 and "already running" in reply["error"]["message"]
+    code, reply = cli("live", "start", "p3", cli.app)
+    assert code == 13 and "cap 2 of 2" in reply["error"]["message"]
+    assert not _folder("p3").exists()
