@@ -133,3 +133,55 @@ def test_drag_runs_in_a_live_do(env):
         assert r.frames == 10 and r.stopped_by == "frames"
     finally:
         s.stop()
+
+
+# ---- do --audio, threads ----
+import json                                                  # noqa: E402
+import wave                                                  # noqa: E402
+from array import array                                      # noqa: E402
+
+from libazahar._wav import wav_bytes                         # noqa: E402
+from test_live_cli import cli                                # noqa: E402,F401
+
+
+def test_wav_header_sizes_count_only_the_samples():
+    samples = array("h", [1, -1, 2, -2, 3, -3])             # 3 stereo frames
+    data = wav_bytes(samples, 32000)
+    assert data[:4] == b"RIFF" and data[8:16] == b"WAVEfmt "
+    assert int.from_bytes(data[40:44], "little") == 12                    # the data chunk: samples only
+    assert int.from_bytes(data[4:8], "little") == len(data) - 8           # RIFF: the file minus its first 8 bytes
+    assert len(data) == 44 + 12
+
+
+def test_do_audio_saves_a_wav_beside_the_shots(env):
+    s = live.start("a1", env)
+    try:
+        r = s.do("wait 6", audio=True)
+        assert r.audio["rate"] == 32000 and r.audio["frames"] == 60
+        path = Path(r.audio["path"])
+        assert path.parent == Path(r.shots[-1]["top"]).parent and path.suffix == ".wav"
+        with wave.open(str(path)) as handle:
+            assert (handle.getnchannels(), handle.getsampwidth(), handle.getframerate(), handle.getnframes()) == (2, 2, 32000, 60)
+        assert s.do("wait 2").audio is None                              # no flag, no capture
+    finally:
+        s.stop()
+
+
+def test_threads_lists_the_guest_threads(env):
+    s = live.start("t1", env)
+    try:
+        rows = s.threads()
+        assert len(rows) == 1 and rows[0].pc == 0x100000 and rows[0].is_current
+    finally:
+        s.stop()
+
+
+def test_cli_do_audio_and_threads(cli):
+    assert cli("live", "start", "c1", cli.app)[0] == 0
+    try:
+        code, reply = cli("live", "do", "c1", "wait 3", "--audio", "--embed", "none")
+        assert code == 0 and reply["audio"]["frames"] == 30
+        code, reply = cli("live", "threads", "c1")
+        assert code == 0 and reply["op"] == "threads" and reply["threads"][0]["tid"] == 1
+    finally:
+        cli("live", "stop", "c1")

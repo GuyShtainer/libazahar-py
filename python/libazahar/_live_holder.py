@@ -32,6 +32,7 @@ from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, Hos
                      NeedsLazpyCore, SlotTimeout, StateError, newest_shots)
 from .inputs import Circle, CStick, Held, Touch, fold, _TouchUp
 from ._client import tail_lines
+from ._wav import write_wav
 
 __all__ = ["main", "serve", "Holder", "EXIT_OF_REASON"]
 
@@ -489,7 +490,7 @@ class Holder:
 
     def _dispatch(self, op: str, args: Dict[str, Any]) -> Dict[str, Any]:
         handlers = {"do": self._do, "shot": self._shot, "save_state": self._save_state, "load_state": self._load_state,
-                    "peek": self._peek, "copy_sd": self._copy_sd, "status": self._status, "last": self._last, "stop": self._stop}
+                    "peek": self._peek, "threads": self._threads, "copy_sd": self._copy_sd, "status": self._status, "last": self._last, "stop": self._stop}
         if op not in handlers:
             raise ArgumentError(f"unknown op {op!r}")
         return handlers[op](args)
@@ -511,7 +512,7 @@ class Holder:
         top, bottom = self.emu.shot(self.dir / "shots" / f"tmp-{number:04d}")
         return self._rename_pair(top, bottom, total, f"do-{number:04d}-f{total:06d}")
 
-    def _run_steps(self, text: str, auto_shot: bool, label: Optional[str] = None) -> Dict[str, Any]:
+    def _run_steps(self, text: str, auto_shot: bool, label: Optional[str] = None, audio: bool = False) -> Dict[str, Any]:
         """Compile and run one ``do`` and build its reply (D8). Raises what the emulator raises."""
         comp = compile_steps(text, held=self.held, auto_shot=auto_shot)
         if comp.shot_at_start and not self.have_frame:
@@ -530,7 +531,7 @@ class Holder:
             if comp.frames:
                 stop = {"stop_file": comp.until.file, "stop_text": comp.until.text} if comp.until else {}
                 result = self.emu.run(comp.frames, inputs=list(comp.items), shots=list(comp.shots),
-                                      exact_inputs=self.exact, stop_on_fault=self.fault_on, **stop)
+                                      exact_inputs=self.exact, stop_on_fault=self.fault_on, audio=audio, **stop)
                 ran = result.frames
         except (GuestError, HostTimeout) as exc:
             ran = self._frames_before_error(exc, comp.frames, start_s)    # M1: the inputs that ran stay in the recipe
@@ -544,6 +545,7 @@ class Holder:
                 shot = result.shots[frame]
                 shots.append(self._rename_pair(shot.top, shot.bottom, shot.frame_total,
                                                f"do-{number:04d}-f{shot.frame_total:06d}"))
+        wav = self._save_wav(result, number) if audio and result is not None else None
         until_hit = comp.until is not None and stopped == "sd_text"     # an until that found its text is a whole do
         complete = result is None or ((frames == comp.frames or until_hit) and stopped not in ("fault", "guest_exited"))
         if until_hit and frames < comp.frames:
@@ -565,6 +567,8 @@ class Holder:
                  "shots": shots, "log": lines, "log_more": more,
                  "recipe": {"segment": self.segment, "frames": [start_s + 1, start_s + frames]},
                  "fault": None, "end": None}
+        if audio:
+            reply["audio"] = wav
         if stopped == "fault" and result is not None and result.fault is not None:
             f = result.fault
             reply["fault"] = {"addr": f.addr, "pc": f.pc, "kind": f.kind, "size": f.size, "frame": f.frame, "count": f.count}
@@ -674,7 +678,23 @@ class Holder:
         text = args.get("steps")
         if not isinstance(text, str):
             raise ArgumentError("do needs steps")
-        return self._run_steps(text, auto_shot=not args.get("no_shot"))
+        return self._run_steps(text, auto_shot=not args.get("no_shot"), audio=bool(args.get("audio")))
+
+    def _save_wav(self, result: Any, number: int) -> Optional[Dict[str, Any]]:
+        """The batch's audio as ``shots/do-NNNN.wav`` (None when the core gave no samples, e.g. after a guest exit)."""
+        samples = result.audio
+        if samples is None or len(samples) == 0 or not result.audio_rate:
+            return None
+        path = self.dir / "shots" / f"do-{number:04d}.wav"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        return {"path": str(path), "frames": write_wav(path, samples, result.audio_rate), "rate": result.audio_rate}
+
+    def _threads(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        rows = [{"tid": t.tid, "pid": t.pid, "status": t.status, "status_name": t.status_name, "core": t.core,
+                 "priority": t.priority, "is_current": t.is_current, "pc": t.pc, "lr": t.lr, "sp": t.sp, "cpsr": t.cpsr}
+                for t in self.emu.threads()]
+        return {"ok": True, "exit_code": 0, "op": "threads", "session": self.name, "frame_total": self.emu.frame_total,
+                "threads": rows}
 
     def _shot(self, args: Dict[str, Any]) -> Dict[str, Any]:
         if not self.have_frame:
