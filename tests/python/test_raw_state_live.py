@@ -76,7 +76,17 @@ def test_raw_cycles_do_not_leak(host_paths, workdir):
         pytest.skip(f"deferred to deploy: 1-minute load {load:.0f} is not under 10 (RSS gate)")
     with Emulator(host_paths.app, workdir / "c") as emu:
         emu.run(60)
-        emu.load_raw_state(emu.save_raw_state())     # warm up the buffers
+        # Warm up until the peak RSS holds still for 3 cycles (at most 30). The core grows its own memory over the
+        # first 2 to 10 loads (laz-1100 probe: 531 -> 1476 MB, then flat for 100 cycles), so one warm-up cycle
+        # counted that one-time step as a leak. A real per-cycle leak never settles, and the 100 cycles then fail.
+        settled, last = 0, 0
+        for _ in range(30):
+            emu.load_raw_state(emu.save_raw_state())
+            peak = emu.stats().peak_rss
+            settled = settled + 1 if peak == last else 0
+            last = peak
+            if settled >= 3:
+                break
         base = emu.stats().peak_rss
         for _ in range(100):
             emu.load_raw_state(emu.save_raw_state())
