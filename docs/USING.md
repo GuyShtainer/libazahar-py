@@ -92,7 +92,9 @@ A live session keeps one emulator open between calls, so a caller can drive it s
 decide, press again. `python -m libazahar live VERB NAME ...` (or `from libazahar import live`). Every call opens one
 connection to the session's holder, sends one request and closes; any number of processes can talk to one session, and
 calls are served one at a time. The output is one JSON object (it always has `ok` and `exit_code`); `--plain` prints
-lines instead and refuses `--embed`. For replaying a session's recorded inputs see section 10a (`recipe`).
+lines instead and refuses `--embed`. A bad flag or argument (and `LAZ_LIVE_MAX` that is not a number) also prints one
+JSON object with exit 2, and a bug inside a verb prints one with exit 13: never usage text or a traceback (`--plain`
+keeps lines). For replaying a session's recorded inputs see section 10a (`recipe`).
 
 Verbs: `start NAME APP [--sd-seed DIR] [--sd-file SRC=REL]... [--sd-link SRC=REL]... [--link-min MB] [--state P]
 [--idle MIN] [--log REL] [--no-exact] [--fault die|off] [--max N] [--slot-wait S] [--boot-timeout S] [--no-wait]
@@ -124,7 +126,10 @@ picture as `load-state` followed by `wait 4`.
 
 The SD card is built in this order: the seed tree, then the `--sd-link` files, then the `--sd-file` copies (they replace
 the seed's file of that name). A file of `--link-min` MB or more (default 16) is cloned on macOS (APFS) or hard-linked on
-Windows instead of copied; a guard ends the session (reason `sd-link-modified`, exit 13) if a linked file's source changed while it ran. `--log REL` names an
+Windows instead of copied; a guard ends the session (reason `sd-link-modified`, exit 13) if a linked file's source changed
+while it ran. It looks at the end of the SD build (a start whose source changed fails with exit 13), after every `do`,
+`save-state` and `load-state`, and at `stop` (which then exits 13 and keeps the SD card). A symlink loop in a seed folder is
+walked once, not followed again. `--log REL` names an
 SD file whose new lines each `do` reports. `copy-sd` copies a file out of a running session, or of an ended one.
 
 **`copy-sd` and `stop`.** A plain `stop` removes the session's SD card to free the disk, so `copy-sd` after it exits 2
@@ -133,23 +138,33 @@ SD file whose new lines each `do` reports. `copy-sd` copies a file out of a runn
 
 Exit codes of the live verbs (section 3 lists the others): 0 done; 2 a bad argument (a bad name, steps or path, `--max`
 over 4, a `shot` before any frame, `copy-sd` of a missing file, or of a card a plain stop removed); 3 the app failed to
-boot; 10 the guest exited; 11 a guest memory fault ended the session (`--fault die`, the default); 12 a timeout (`wait`,
-`--timeout`, the boot); 13 the live cap is full (`cap N of N`), the PC is reserved (`PC reserved (ALONE)`), the call
+boot; 10 the guest exited; 11 a guest memory fault or a guest error ended the session (`--fault die`, the default); 12 a timeout (`wait`,
+`--timeout`, the boot, or the emulator timing out in the middle of a `do`, which ends the session); 13 the live cap is full (`cap N of N`), the PC is reserved (`PC reserved (ALONE)`), the call
 found the session `busy`, or the holder or worker crashed; 14 the session does not exist or is not running (the reply
 carries its end record under `end`).
 
 Folder: `<live root>/<NAME>/` holds `session.json`, `ready.json`, `holder.json`, `last.json` (the last reply), `end.json`,
-`recipe-N.txt`, `host.log`, `holder.log`, the shots and `sys/` (the SD card is `sys/Azahar/sdmc`). The live root is
+`activity.json` (the holder's own idle clock), `recipe-N.txt`, `host.log`, `holder.log`, the shots and `sys/` (the SD card is `sys/Azahar/sdmc`). The live root is
 `LAZ_LIVE_DIR`, else `~/Library/Caches/libazahar-py/live`. `list` shows `alive`, `booting`, `dead` (the holder is gone and
 left no end record) or `ended:<reason>`. A new `start` of the name of a dead or ended session moves the old folder to
 `_ended/<NAME>-<stamp>` (`list --all` shows it). `clean` removes ended sessions but keeps their `recipe-*.txt` and
-`end.json`; `clean --all` removes the whole folder; neither touches a running session.
+`end.json`; `clean --all` removes the whole folder; neither touches a running session. `list`'s `idle_s` is the holder's own
+idle clock (any call resets it, `status` and `stop` probes included) and `size_mb` counts a hard-linked file once, not at
+the size of its source.
 
 Limits and ends. At most 2 live sessions run at once; `--max N` (1 to 4) or `LAZ_LIVE_MAX` raises or lowers that, and
-the third `start` exits 13 without starting anything. A session with no call for `--idle` minutes (default 30; 0 turns it
+the third `start` exits 13 without starting anything. The name is checked first: starting a name that is already
+running exits 2 even when the cap is full. A session with no call for `--idle` minutes (default 30; 0 turns it
 off) ends with reason `idle` and exit code 0; a call that is still running is never cut off. A dead holder shows as
 `dead`, and the next call gets exit 14 with the reason `holder-died`. A worker killed in the middle of a `do` ends the
 session with reason `crashed` and the call exits 13.
+
+A client that connects to the holder and sends nothing is dropped after 5 s (the key challenge and the first request
+each get that long), so it cannot hold up the other calls. The holder runs with the allowlisted environment only (`LAZ_*`,
+`VK_*`, `MVK_*`, `PROCESSOR_*` and a short list of system names), not the caller's whole environment; the test seams
+(`LAZ_LIVE_TESTING` and what it unlocks) pass only when the caller sets `LAZ_LIVE_TESTING=1`. A session that a guest
+error or a timeout ended still has its recipe: the `do` that crashed keeps the frames that ran, so `live recipe` replays
+up to the crash.
 
 `--fault off` lets guest memory faults pass instead of ending the session. On the probe app with a store to address 4 at
 frame 80, a `do "wait 200"` under `--fault off` ran all 200 frames, stopped by `frames`, exited 0, reported no `fault`,
