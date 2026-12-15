@@ -22,7 +22,7 @@ Set by docs/plans/phase-10.md after its one opus review.
 none yet
 
 ## Pointers
-- Plan section: docs/plans/phase-10.md, being written
+- Plan section: `docs/plans/phase-10.md` rev 0 (in review)
 - Review: none yet
 
 ## Lessons and notes
