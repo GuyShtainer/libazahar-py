@@ -14,7 +14,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - laz-1100 (main): phase 11 parity, plan Rev 1 (docs/plans/phase-11.md). Waves 1-2 merged, wave 3: L7a and motion (L5a+L5b, c224336) merged; D2 done, D3 running.
 - laz-1110 (main): live parity; L4, L7a merged; L7b green, merge after D3 (live protocol 3 -> 4).
 - laz-1000 and laz-1006: DONE (phase 10 closed); v1.5.0 only on Guy's word.
-- laz-900 / 909 (main): 911 done (Mac clone passed); 909 left only the quiet state boot (step 6). laz-500: paused.
+- laz-900 and 909: DONE 19:27 (phase 9 closed). laz-500: paused.
 
 ## Next steps, in order
 1. PC restaged 19:23 (7028228308, ABI 8, protocol 4; 3DP told). The pc runner sub-folder for a restage must be
@@ -28,8 +28,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
    runs/p11/d2/up/rss.py); a Windows test leaked two fake holders in D2 (/tmp/libazahar-py-p11-d2-report.md); live_ssh_check gone() looks
    the instant stop returns (poll ~10 s; laz-1000 Evidence 19:14); docs_check FAIL 'sysdata' in USING (since 68509d2).
 4. The 3DP session was told of the new PC install at 18:24 (77c560abb8, ABI 7, protocol 3): answer its failing verbs first.
-6. Quiet state boot (909's last check) when load < 10: LAZ_CORE=<v1.4.0 macOS zip unpacked> pytest test_state.py
-   -k test_state_boot, twice, under the Mac lock (2.5 s bound; fails at load 37+). Pass -> 909 and 900 to done.
 7. The release page's notes edit (`gh release edit v1.4.0 --notes-file docs/release-notes/v1.4.0.md`): ask Guy.
 8. The PC STAMP full redeploy for v1.4.0, when quiet; tell the dependent projects the new deploy ids first.
 9. ClearCache ASK (Guy's yes): 11 phase-9 lane worktrees (0.8 GB), spent run folders runs/p9/* (1.5 GB),

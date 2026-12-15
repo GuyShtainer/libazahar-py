@@ -25,6 +25,7 @@ applied; then the builds per the plan (push and release still need Guy's word).
   VBlank; B2: rev 0 contradicts Guy's answers; majors M1-M8), docs/reviews/phase-9-plan-review.md.
 - 2026-12-03 01:20: rev 1 written: all 21 findings applied, none declined (its Review response table); 21.1 h
   estimated to a staged v1.4.0 (range 17-30). The revision is the green light: build lanes next (step 901 first).
+- 2026-12-15 19:27: every phase 9 step done (909 last: the quiet state boot passed twice at load ~10). v1.4.0 is published; its notes edit and the PC STAMP redeploy wait on Guy (handoff). DONE.
 
 ## Pointers
 - The parked step and its findings: `docs/status/lazpy/6-parked/833-c3-exact-inputs.md`
