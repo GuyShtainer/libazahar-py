@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Phase 11 end-to-end proof (docs/plans/phase-11.md section 6): eight checks on the test app, one line each.
+"""End-to-end proof on the test app, one line per check (phase 11: docs/plans/phase-11.md section 6; phase 12:
+docs/plans/phase-12.md section 7). ``--phase 11`` (the default) runs checks 1 to 8, ``--phase 12`` runs checks 1 to 10
+(9 right eye, 10 mic) and records ``tests/data/p12-golden.json`` from check 8's default run when check 8 passes.
 
-Every check prints ``E2E <n> <name>: PASS|FAIL <numbers>``; the last line is ``E2E: <k>/8 PASS``; the exit code is 0
-only when all eight pass (2 for a bad command line or a missing input). Output goes to ``--out`` (default
-``runs/p11-e2e/<mac|pc|machine>/`` in the repo). Plain Python 3.10, pathlib only, so the PC can run it too.
+Every check prints ``E2E <n> <name>: PASS|FAIL <numbers>``; the last line is ``E2E: <k>/<N> PASS``, N being the number
+of checks run (all of the phase's, or those picked with ``--only``); the exit code is 0 only when all of them pass (2
+for a bad command line or a missing input). Output goes to ``--out`` (default ``runs/p<phase>-e2e/<mac|pc|machine>/``
+in the repo). Plain Python 3.10, pathlib only, so the PC can run it too.
 
 The checks reuse what the live tests do (tests/python/test_p11_*_live.py, test_reset_live.py, test_live_recipe_live.py,
-test_p11_golden.py, tests/data/p11-golden.json); nothing here is new emulator logic.
+test_p11_golden.py, test_p12_*_live.py, tests/data/p11-golden.json); nothing here is new emulator logic.
 """
 from __future__ import annotations
 
@@ -31,6 +34,15 @@ KEYBOARD_TEXT = "LAZPY"
 TILT = (500, -250, -750, 20000, -30000, 40000)       # accel mg x3, gyro mdps x3 (as test_p11_motion_live)
 TILT_ACCEL = (256, -128, -384)                       # accel * 512 / 1000
 GOLDEN = REPO / "tests" / "data" / "p11-golden.json"
+GOLDEN_P12 = REPO / "tests" / "data" / "p12-golden.json"    # written by --phase 12 from check 8's run
+GOLDEN_TICKS = "0"
+STEREO_FRAMES = 120
+STEREO_SIZES = {"left": (400, 240), "right": (400, 240), "bottom": (320, 240)}
+MIC_FRAMES = 300
+MIC_STEADY_FROM = 40                                 # the guest's mic rows before this frame are the warm-up
+MIC_PER_FRAME = (86.0, 88.0)                         # samples per frame in the guest buffer (87 measured, p12-mic-host)
+PLANT_RED = "LAZ_E2E_PLANT_RED"                      # =1: check 10's second run hears a ramp shifted by one sample
+PHASES = (11, 12)
 GOLDEN_INPUTS = [(40, "A"), (90, ""), (150, "X|L"), (200, "")]      # as test_p11_golden
 GOLDEN_FRAMES = 600
 GOLDEN_SHOTS = (300, 600)
@@ -76,7 +88,8 @@ class Context:
         self.symbols = _elf.symbols(self.elf) if self.elf.is_file() else {}
         self.work = out / "work"
         self.emu = None                 # the shared emulator of checks 2 to 5
-        self.word_addr = 0
+        self.word_addr = self.symbols["g_cheat_word"].addr if "g_cheat_word" in self.symbols else 0
+        self.golden: Optional[dict] = None      # check 8's default run, in the golden file's shape
         self.record_addrs: Tuple[int, int] = (0, 0)
 
     def emulator(self, workdir: Path, seed: Optional[Path] = None, **kwargs):
@@ -300,14 +313,16 @@ def check_live(ctx: Context) -> str:
 def check_golden(ctx: Context) -> str:
     """8. A default run in the same workdir afterwards matches the golden digests (tests/data/p11-golden.json)."""
     from libazahar import Buttons
-    ctx.emu.close()
+    if ctx.emu is not None:
+        ctx.emu.close()
+        ctx.emu = None
     inputs = []
     for frame, spec in GOLDEN_INPUTS:
         buttons = Buttons(0)
         for part in filter(None, spec.split("|")):
             buttons |= getattr(Buttons, part)
         inputs.append((frame, buttons))
-    emu = ctx.emulator(ctx.work, None, fresh_sd=True, options={"citra_init_ticks_override": "0"})   # cheats/keyboard off
+    emu = ctx.emulator(ctx.work, None, fresh_sd=True, options={"citra_init_ticks_override": GOLDEN_TICKS})   # cheats/keyboard off
     with emu:
         result = emu.run(GOLDEN_FRAMES, inputs=inputs, shots=list(GOLDEN_SHOTS))
         text = (emu.sd / "testapp" / "log.txt").read_text(errors="replace")
@@ -319,7 +334,107 @@ def check_golden(ctx: Context) -> str:
     want = json.loads(GOLDEN.read_text())
     need(pngs == want["png_sha256"], f"png digests differ: {pngs}")
     need(lines == want["log"], f"log differs: {len(lines)} lines vs {len(want['log'])}")
+    ctx.golden = {"frames": GOLDEN_FRAMES, "shots": list(GOLDEN_SHOTS), "ticks": GOLDEN_TICKS, "log": lines, "png_sha256": pngs}
     return f"{len(lines)} log lines and {len(pngs)} png digests equal the golden"
+
+
+def write_golden(path: Path, golden: dict) -> None:
+    """Write a golden record the way tests/python/test_p11_golden.py does (sorted keys, indent 1, a final newline)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(golden, indent=1, sort_keys=True) + "\n")
+
+
+def read_png(path: Path) -> Tuple[int, int, bytes]:
+    """A PNG as ``(width, height, RGBA bytes)``."""
+    import check_testapp
+    return check_testapp.read_png_rgba(str(path))
+
+
+def stereo_verdict(images: Dict[str, Tuple[int, int, bytes]], factor1_bottom: Tuple[int, int, bytes]) -> str:
+    """Check 9's judgement on the three stereo images (left, right, bottom) and the factor 1 run's bottom image.
+
+    Raises CheckFailed on a wrong size, a wrong eye colour or marker corner, or a bottom screen that differs from the
+    factor 1 run's; returns the numbers for the PASS line."""
+    import stereo_check
+    for name, want in STEREO_SIZES.items():
+        got = images[name][:2]
+        need(got == want, f"{name} image is {got[0]}x{got[1]}, expected {want[0]}x{want[1]}")
+    problems = stereo_check.check_eye(images["left"], "left") + stereo_check.check_eye(images["right"], "right")
+    need(not problems, "; ".join(problems[:3]))
+    need(images["left"][2] != images["right"][2], "the right eye equals the left eye")
+    same = images["bottom"] == factor1_bottom
+    need(same, "the stereo run's bottom screen differs from the factor 1 run's")
+    return "left 0x202020 and right 0x203060 with 4 marker corners each, bottom equals factor 1"
+
+
+def check_right_eye(ctx: Context) -> str:
+    """9. Boot stereo=True: the right eye's colour and marker corners, the bottom screen equal to a factor 1 run."""
+    options = {"citra_init_ticks_override": GOLDEN_TICKS}
+    with ctx.emulator(ctx.out / "stereo", ctx.seed("stereo", stereo=1), stereo=True, options=options) as emu:
+        shot = emu.run(STEREO_FRAMES, shots=[STEREO_FRAMES]).shots[STEREO_FRAMES]
+        need(shot.right is not None and Path(shot.right).is_file(), "no right-eye shot")
+        images = {"left": read_png(shot.top), "right": read_png(shot.right), "bottom": read_png(shot.bottom)}
+    with ctx.emulator(ctx.out / "factor1", ctx.seed("factor1", stereo=1), options=options) as emu:
+        flat = emu.run(STEREO_FRAMES, shots=[STEREO_FRAMES]).shots[STEREO_FRAMES]
+        need(flat.right is None, "a default run produced a right-eye shot")
+        bottom = read_png(flat.bottom)
+    return stereo_verdict(images, bottom)
+
+
+def ramp_wav(path: Path, count: int = 200000, start: int = 0) -> Path:
+    """A 48 kHz mono 16-bit WAV whose sample i is (start + i) mod 32768."""
+    import struct
+    pcm = struct.pack("<%dh" % count, *[(start + i) % 32768 for i in range(count)])
+    header = (b"RIFF" + struct.pack("<I", 36 + len(pcm)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, 48000, 96000, 2, 16)
+              + b"data" + struct.pack("<I", len(pcm)))
+    path.write_bytes(header + pcm)
+    return path
+
+
+def mic_rows(emu) -> List[dict]:
+    """The test app's ``mic f= off= first= last= n=`` rows from the guest log, as dicts (rows that do not parse are dropped)."""
+    import testapp_log
+    rows = (testapp_log.parse_mic(line) for line in log_lines(emu))
+    return [row for row in rows if row is not None]
+
+
+def mic_run(ctx: Context, name: str, wav: Path) -> List[dict]:
+    """Boot with mic=wav and the app's mic hook, run MIC_FRAMES frames, return the guest's mic rows."""
+    with ctx.emulator(ctx.out / name, ctx.seed(name, mic=1), mic=wav) as emu:
+        emu.run(MIC_FRAMES)
+        return mic_rows(emu)
+
+
+def mic_verdict(first: List[dict], second: List[dict]) -> str:
+    """Check 10's judgement on two runs' mic rows: the slope shows in each, the two runs are equal row for row.
+
+    The slope is the growth per frame of the guest buffer's write offset (in samples) and of its count of non-zero
+    samples, from the first to the last row at frame MIC_STEADY_FROM or later. Raises CheckFailed on a flat or wrong
+    slope, a repeated ``last`` value only, or any difference between the runs; returns the numbers for the PASS line."""
+    steady = [row for row in first if row["f"] >= MIC_STEADY_FROM]
+    need(len(steady) >= 10, f"only {len(steady)} steady mic rows")
+    span = steady[-1]["f"] - steady[0]["f"]
+    per_frame_off = (steady[-1]["off"] - steady[0]["off"]) / 2 / span
+    per_frame_n = (steady[-1]["n"] - steady[0]["n"]) / span
+    low, high = MIC_PER_FRAME
+    need(low <= per_frame_off <= high, f"write offset grows {per_frame_off:.2f} samples/frame, want {low}-{high}")
+    need(low <= per_frame_n <= high, f"non-zero samples grow {per_frame_n:.2f}/frame, want {low}-{high}")
+    need(len({row["last"] for row in steady}) > 10, "the newest sample does not move")
+    need(len(first) == len(second), f"run 2 logged {len(second)} mic rows, run 1 {len(first)}")
+    for one, two in zip(first, second):
+        need(one == two, f"the runs differ at frame {one['f']}: {one} vs {two}")
+    return f"{per_frame_off:.2f} samples/frame (offset), {per_frame_n:.2f} (non-zero count), {len(first)} rows equal in two runs"
+
+
+def check_mic(ctx: Context) -> str:
+    """10. mic= with a generated ramp WAV, two runs: the guest rows show the slope and the two runs are equal."""
+    wav = ramp_wav(ctx.out / "ramp.wav")
+    second_wav = wav
+    if os.environ.get(PLANT_RED) == "1":            # the RED: a real difference in the second run must fail the check
+        second_wav = ramp_wav(ctx.out / "ramp-shifted.wav", start=1)
+    first = mic_run(ctx, "mic-a", wav)
+    second = mic_run(ctx, "mic-b", second_wav)
+    return mic_verdict(first, second)
 
 
 CHECKS: List[Tuple[str, Callable[[Context], str]]] = [
@@ -332,26 +447,63 @@ CHECKS: List[Tuple[str, Callable[[Context], str]]] = [
     ("live+recipe", check_live),
     ("default run golden", check_golden),
 ]
+PHASE12_CHECKS: List[Tuple[str, Callable[[Context], str]]] = CHECKS + [
+    ("right eye", check_right_eye),
+    ("mic", check_mic),
+]
+NEEDS_CHECK_2 = {3, 4, 5}       # these use the emulator that check 2 boots and the addresses it reads
 
 
-def default_out() -> Path:
-    """runs/p11-e2e/<machine>/ in the repo."""
+def default_out(phase: int = 11) -> Path:
+    """runs/p<phase>-e2e/<machine>/ in the repo."""
     machine = {"darwin": "mac", "win32": "pc"}.get(sys.platform, sys.platform)
-    return REPO / "runs" / "p11-e2e" / machine
+    return REPO / "runs" / f"p{phase}-e2e" / machine
+
+
+def checks_for(phase: int) -> List[Tuple[str, Callable[[Context], str]]]:
+    """The numbered checks of a phase: phase 11 has checks 1 to 8, phase 12 adds 9 (right eye) and 10 (mic)."""
+    if phase not in PHASES:
+        raise ValueError(f"phase must be one of {PHASES}, not {phase}")
+    return PHASE12_CHECKS if phase == 12 else CHECKS
+
+
+def parse_only(text: str, count: int) -> List[int]:
+    """``--only 1,3,9`` as a sorted list of check numbers; ValueError when one is not a number from 1 to ``count``,
+    or when a check that needs check 2's emulator (3, 4, 5) is picked without 2."""
+    try:
+        picked = sorted({int(part) for part in text.split(",") if part.strip()})
+    except ValueError:
+        raise ValueError(f"--only wants numbers like 1,3,9, not {text!r}") from None
+    if not picked:
+        raise ValueError("--only names no check")
+    for number in picked:
+        if not 1 <= number <= count:
+            raise ValueError(f"--only {number}: this phase has checks 1 to {count}")
+        if number in NEEDS_CHECK_2 and 2 not in picked:
+            raise ValueError(f"--only {number}: check {number} uses check 2's emulator, add 2 to --only")
+    return picked
 
 
 def parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
-    """The command line: --out, --core, --host, --app."""
-    parser = argparse.ArgumentParser(prog="p11_e2e.py", description="Phase 11 end-to-end proof: eight checks on the test app.")
-    parser.add_argument("--out", type=Path, default=None, help="output folder (default runs/p11-e2e/<machine>/ in the repo)")
+    """The command line: --phase, --only, --out, --core, --host, --app. Errors in --phase/--only exit 2 (argparse)."""
+    parser = argparse.ArgumentParser(prog="p11_e2e.py", description="End-to-end proof on the test app: phase 11 runs checks 1 to 8, "
+                                     "phase 12 runs checks 1 to 10 (9 right eye, 10 mic).")
+    parser.add_argument("--phase", type=int, choices=PHASES, default=11, help="11 (default): checks 1-8; 12: checks 1-10 and writes tests/data/p12-golden.json")
+    parser.add_argument("--only", default=None, metavar="N,...", help="run only these check numbers (3, 4 and 5 need 2)")
+    parser.add_argument("--out", type=Path, default=None, help="output folder (default runs/p<phase>-e2e/<machine>/ in the repo)")
     parser.add_argument("--core", type=Path, default=None, help="our core (default: LAZ_CORE, else the repo's lazpy core)")
     parser.add_argument("--host", type=Path, default=None, help="the host library (default: LAZ_HOST, else build/libazhost)")
     parser.add_argument("--app", type=Path, default=None, help="the test app .3dsx (default: LAZ_TESTAPP, else build/testapp.3dsx)")
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    try:
+        args.numbers = parse_only(args.only, len(checks_for(args.phase))) if args.only else list(range(1, len(checks_for(args.phase)) + 1))
+    except ValueError as error:
+        parser.error(str(error))
+    return args
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    """Run the eight checks; 0 when all pass, 1 when any fails, 2 for a bad command line or a missing input."""
+    """Run the phase's checks (or the ``--only`` ones); 0 when all pass, 1 when any fails, 2 for a bad command line or a missing input."""
     args = parse_args(argv)
     app = args.app or Path(os.environ.get("LAZ_TESTAPP") or REPO / "build" / "testapp.3dsx")
     if args.host:
@@ -365,12 +517,14 @@ def main(argv: Optional[List[str]] = None) -> int:
         if not Path(path).is_file():
             print(f"p11_e2e: {label} not found: {path} (pass --{option} or build it)", file=sys.stderr)
             return 2
-    out = (args.out or default_out()).resolve()
+    out = (args.out or default_out(args.phase)).resolve()
     out.mkdir(parents=True, exist_ok=True)
     ctx = Context(Path(app).resolve(), core, out)
+    checks = checks_for(args.phase)
     passed = 0
     try:
-        for number, (name, check) in enumerate(CHECKS, start=1):
+        for number in args.numbers:
+            name, check = checks[number - 1]
             try:
                 numbers = check(ctx)
                 verdict = "PASS"
@@ -378,11 +532,14 @@ def main(argv: Optional[List[str]] = None) -> int:
             except Exception as error:      # a check's failure must not stop the next ones; the line carries the error
                 verdict, numbers = "FAIL", f"{type(error).__name__}: {error}"
             print(f"E2E {number} {name}: {verdict} {numbers}", flush=True)
+            if number == 8 and verdict == "PASS" and args.phase == 12 and ctx.golden is not None:
+                write_golden(GOLDEN_P12, ctx.golden)
+                print(f"E2E golden: wrote {GOLDEN_P12.relative_to(REPO)} ({len(ctx.golden['log'])} log lines)", flush=True)
     finally:
         if ctx.emu is not None:
             ctx.emu.close()
-    print(f"E2E: {passed}/{len(CHECKS)} PASS", flush=True)
-    return 0 if passed == len(CHECKS) else 1
+    print(f"E2E: {passed}/{len(args.numbers)} PASS", flush=True)
+    return 0 if passed == len(args.numbers) else 1
 
 
 if __name__ == "__main__":

@@ -1,0 +1,123 @@
+"""Phase 12 end-to-end script (tests/p11_e2e.py): the command line, the check list and the pure verdicts of checks 9 and 10.
+No emulator: the checks themselves run in the script (the gate in docs/briefs/p12-E.md)."""
+from __future__ import annotations
+
+import importlib.util
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parents[1] / "p11_e2e.py"
+_spec = importlib.util.spec_from_file_location("p11_e2e_under_test", SCRIPT)
+e2e = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(e2e)
+
+
+def run(*args: object) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True, timeout=60)
+
+
+def test_help_names_the_phase_and_only_and_no_longer_says_eight():
+    done = run("--help")
+    assert done.returncode == 0
+    for option in ("--phase", "--only", "--out"):
+        assert option in done.stdout
+    assert "eight" not in done.stdout.lower() and "eight" not in e2e.__doc__.lower()
+
+
+def test_the_check_lists_of_both_phases():
+    eleven, twelve = e2e.checks_for(11), e2e.checks_for(12)
+    assert len(eleven) == 8 and len(twelve) == 10
+    assert [name for name, _ in twelve[8:]] == ["right eye", "mic"] and twelve[:8] == eleven
+    with pytest.raises(ValueError):
+        e2e.checks_for(13)
+
+
+def test_default_out_follows_the_phase():
+    assert e2e.default_out(12).parts[-2] == "p12-e2e" and e2e.default_out().parts[-2] == "p11-e2e"
+
+
+@pytest.mark.parametrize("text,count,want", [("9,10", 10, [9, 10]), ("10, 9 ,9", 10, [9, 10]), ("2,3,4,5", 10, [2, 3, 4, 5]), ("1", 8, [1])])
+def test_only_accepts_numbers(text, count, want):
+    assert e2e.parse_only(text, count) == want
+
+
+@pytest.mark.parametrize("text,count", [("0", 10), ("11", 10), ("9", 8), ("x", 10), (",", 10), ("3", 10), ("1,5", 10)])
+def test_only_refuses_bad_numbers_and_missing_check_2(text, count):
+    with pytest.raises(ValueError):
+        e2e.parse_only(text, count)
+
+
+def test_the_command_line_refuses_a_bad_only_and_a_bad_phase(tmp_path):
+    done = run("--phase", 12, "--only", "11", "--out", tmp_path / "o")
+    assert done.returncode == 2 and "checks 1 to 10" in done.stderr
+    done = run("--phase", 13)
+    assert done.returncode == 2 and "invalid choice" in done.stderr
+    done = run("--only", "9", "--out", tmp_path / "o")          # phase 11 has no check 9
+    assert done.returncode == 2 and "checks 1 to 8" in done.stderr
+
+
+def test_a_missing_app_still_exits_2_in_phase_12(tmp_path):
+    done = run("--phase", 12, "--app", tmp_path / "nope.3dsx", "--out", tmp_path / "out")
+    assert done.returncode == 2 and "p11_e2e: app not found:" in done.stderr and "E2E" not in done.stdout
+
+
+def test_write_golden_matches_the_phase_11_format(tmp_path):
+    golden = {"frames": 600, "shots": [300, 600], "ticks": "0", "log": ["a b"], "png_sha256": {"300-top": "ff"}}
+    path = tmp_path / "data" / "g.json"
+    e2e.write_golden(path, golden)
+    text = path.read_text()
+    assert text == json.dumps(golden, indent=1, sort_keys=True) + "\n" and json.loads(text) == golden
+    p11 = json.loads((Path(__file__).resolve().parents[1] / "data" / "p11-golden.json").read_text())
+    assert set(p11) == set(golden)
+
+
+def mic_rows(shift: int = 0, step: int = 10, frames: int = 300):
+    """Rows as the guest writes them: 87 samples per frame, the newest sample on the ramp (1.4666 per sample)."""
+    rows = []
+    for f in range(step, frames + 1, step):
+        samples = max(0, f - 25) * 87
+        rows.append({"kind": "mic", "f": f, "off": samples * 2, "first": 0, "last": (int(samples * 1.4666) + shift) % 32768, "n": max(0, samples - 1)})
+    return rows
+
+
+def test_mic_verdict_passes_two_equal_runs_and_reports_the_slope():
+    text = e2e.mic_verdict(mic_rows(), mic_rows())
+    assert "87.00 samples/frame" in text and "30 rows equal" in text
+
+
+def test_mic_verdict_fails_a_planted_second_run_difference():            # the RED of the brief (a run compared with itself passes)
+    second = mic_rows()
+    second[12] = dict(second[12], last=second[12]["last"] + 1)
+    with pytest.raises(e2e.CheckFailed, match="the runs differ at frame 130"):
+        e2e.mic_verdict(mic_rows(), second)
+    with pytest.raises(e2e.CheckFailed, match="run 2 logged 29 mic rows, run 1 30"):
+        e2e.mic_verdict(mic_rows(), mic_rows()[:-1])
+
+
+def test_mic_verdict_fails_a_flat_or_wrong_slope():
+    flat = [dict(row, off=0, n=0) for row in mic_rows()]
+    with pytest.raises(e2e.CheckFailed, match="write offset grows"):
+        e2e.mic_verdict(flat, flat)
+    fast = [dict(row, off=row["off"] * 2, n=row["n"] * 2) for row in mic_rows()]
+    with pytest.raises(e2e.CheckFailed, match="write offset grows"):
+        e2e.mic_verdict(fast, fast)
+    with pytest.raises(e2e.CheckFailed, match="only 0 steady"):
+        e2e.mic_verdict([], [])
+
+
+def image(color, size=(400, 240)):
+    return (size[0], size[1], bytes(color) * (size[0] * size[1]))
+
+
+def test_stereo_verdict_sizes_and_bottom_equality_fail():
+    good_bottom = image((1, 2, 3, 255), (320, 240))
+    images = {"left": image((0x20, 0x20, 0x20, 255)), "right": image((0x20, 0x30, 0x60, 255)), "bottom": good_bottom}
+    # no marker corners are drawn in these flat images, so the verdict stops at the marker check: that is a failure too
+    with pytest.raises(e2e.CheckFailed, match="marker"):
+        e2e.stereo_verdict(images, good_bottom)
+    with pytest.raises(e2e.CheckFailed, match="right image is 800x960"):
+        e2e.stereo_verdict(dict(images, right=image((0, 0, 0, 255), (800, 960))), good_bottom)
