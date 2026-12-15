@@ -330,3 +330,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-15	laz-1005 L4 build: hardening + docs	phase-10	a004dcf4705061e09	sonnet	build	build	04:25	04:34	0.15	transcript
 2026-12-15	laz-1000 plan rev 1.2 + L2 brief	phase-10	a0f158fdce96b0bd4	opus	plan	process	04:31	04:43	0.20	transcript
 2026-12-15	laz-1000 main: L0 record, save point (handoff, learn), L4 + L3 merges, fast tier, worktree cleanup, L2 launch	phase-10	main	opus	main	process	04:25	04:44	0.32	transcript
+2026-12-15	laz-1003 L2 build part 1: PC half (Mac side, stage, live_remote; PARTIAL)	phase-10	acd3fbd30230d41b9	sonnet	build	build	04:44	05:00	0.27	transcript
+2026-12-15	laz-1000 main: L2 part-1 review, L2b brief, storage map row, L2 part-2 launch, save point	phase-10	main	opus	main	process	04:44	05:02	0.30	transcript

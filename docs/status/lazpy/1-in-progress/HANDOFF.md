@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-15 04:32 NIGHT (session libazahar-py live-session; L2 brief, L3 + L4 running)
+As of: 2026-12-15 05:02
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,7 +9,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 - laz-1000 (main): phase 10 live session, plan rev 1.1 (docs/plans/phase-10.md). Mac cut merged d1a1ebd + 6c24ea7
   (laz-1002 done); PC probe done (laz-1001). The asking sibling session waits for the PC version (it said so 04:2x).
-- laz-1003 (agent acd3fbd30230d41b9, sonnet): PC half, brief docs/briefs/p10-L2.md, worktree .claude/worktrees/p10-pc
+- laz-1003 (agent a0385407c1279e785, sonnet): PC half part 2, brief docs/briefs/p10-L2b.md (spec p10-L2.md), worktree .claude/worktrees/p10-pc at 08d4b66; part 1 (acd3fbd30230d41b9) PARTIAL, report /tmp/libazahar-py-p10-pc-report.md; hands back to /tmp/libazahar-py-p10-pc2-report.md
   (includes a 35-min survival check of a real holder).
 - laz-900 / 909 / 911 (main): paused; phase 9 left only the quiet Mac reruns (step 6). laz-500: paused.
 
