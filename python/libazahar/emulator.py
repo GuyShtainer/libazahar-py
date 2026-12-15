@@ -269,6 +269,7 @@ class Emulator:
                 folder.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
             raise HostError(f"cannot make the working folder {folder}: {exc.strerror or exc}") from exc
+        fresh_config = not _cfg.config_file(self._workdir).is_file()     # a first boot must make it (see _second_boot)
         self._prepare_files(cheats, keyboard_text)
         host = _paths.host_path()
         env = dict(os.environ)
@@ -282,7 +283,7 @@ class Emulator:
         self._finalizer: Optional[weakref.finalize] = None
         try:
             self._boot(core, options, sd_seed, state)
-            if keyboard_text is not None and not _cfg.config_file(self._workdir).is_file():
+            if keyboard_text is not None and fresh_config:
                 self._second_boot(core, options, sd_seed, keyboard_text)
         except BaseException as exc:
             self.close()
