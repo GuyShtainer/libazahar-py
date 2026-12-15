@@ -23,6 +23,7 @@ Set by the phase 11 plan.
 - 2026-12-16 00:11 L3b emulator tier on the PC: test_p12_mic_py_live.py passed in the two 41-test runs (only the 2 L3a test bugs failed). Mac rerun of test_p12_mic_host.py after the Windows fix "3 passed in 18.83s".
 - 2026-12-16 00:18 E end-to-end merged (lane a6df12e87f8f0c1be, 00:04-00:11, report docs/reviews/p12-e2e-report.md): tests/p11_e2e.py --phase 12 adds check 9 right eye and check 10 mic, tests/data/p12-golden.json. Lane: Mac `E2E: 10/10 PASS`, RED fires; main fast after merge `929 passed, 18 skipped, 176 deselected`. PC run pending.
 - 2026-12-16 00:23 L4 live protocol 5 merged (lane aaa86e45a1810e78d, 00:04-00:17, report docs/reviews/p12-live-report.md): live start --stereo / --mic FILE, shot replies carry right when stereo, status shows stereo and mic, mic.wav copied into the session, recipe and replay carry both flags. Lane: fast `920 passed`, live gate tests/python/test_p12_live_live.py passed (replayed right PNG sha equal, 12/12 mic rows), 7 planted faults RED. Main fast after merge `940 passed, 18 skipped, 177 deselected`. PC run pending.
+- 2026-12-16 00:25 PC run of E and L4 (runs/p12/pc2/run.log, PC core lazpy.3, DLL built from 70d12ff): `E2E: 10/10 PASS` (9 right eye left 0x202020 right 0x203060, 10 mic 87.00 samples/frame, 29 rows equal in two runs); test_p12_live_live.py + test_p12_e2e_cli.py + test_p12_stereo_py_live.py `25 passed in 9.28s`.
 
 ## Pointers
 - docs/research/feature-gap.md (rank 15 and its area table, with citations).
