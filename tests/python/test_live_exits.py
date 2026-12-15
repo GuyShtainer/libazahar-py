@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 from pathlib import Path
 from typing import Any, List
@@ -97,12 +98,16 @@ def test_h_a_silent_client_cannot_block_the_holder(cli, monkeypatch: pytest.Monk
                                                    answer_challenge_first: bool) -> None:
     """m1: one client that connects and sends nothing (before or after the key challenge) delays a normal do by at most the wait."""
     import socket
+    import sys
     from multiprocessing.connection import Client
+    win = sys.platform == "win32"                      # the PC: a named pipe, the same challenge with the same deadline
     monkeypatch.setenv("LAZ_LIVE_CLIENT_WAIT_S", "1")
     assert cli("live", "start", "m1", cli.app)[0] == 0
     silent: Any
     if answer_challenge_first:
-        silent = Client(_address("m1"), family="AF_UNIX", authkey=(_folder("m1") / "authkey").read_bytes())
+        silent = Client(_address("m1"), family="AF_PIPE" if win else "AF_UNIX", authkey=(_folder("m1") / "authkey").read_bytes())
+    elif win:
+        silent = open(_address("m1"), "r+b", buffering=0)      # connects to the pipe, answers nothing
     else:
         silent = socket.socket(socket.AF_UNIX)
         silent.connect(_address("m1"))
@@ -297,3 +302,22 @@ def test_u_a_symlink_loop_in_the_seed_ends(tmp_path: Path) -> None:
     assert done, "populate did not return: the loop was followed"
     assert (tmp_path / "sd" / "a" / "f.txt").read_text() == "f"
     assert not (tmp_path / "sd" / "a" / "up" / "a").exists()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows only: route a, the holder's own environment")
+def test_m8_route_a_holder_boots_under_a_stripped_caller_environment(cli, monkeypatch: pytest.MonkeyPatch) -> None:
+    """m8 on the PC: the caller has only what a bare service has; the holder still boots (it finds python, its DLLs
+    and a temp folder from the allowlisted names) and the unrelated names never reach it."""
+    keep = {"PATH", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "TEMP", "TMP", "LOCALAPPDATA", "APPDATA",
+            "USERPROFILE", "USERNAME", "HOME"}
+    for key in list(os.environ):
+        if key.upper() not in keep and not key.startswith(("LAZ_", "PYTEST")):
+            monkeypatch.delenv(key)
+    monkeypatch.setenv("SECRET_TOKEN_W", "x")
+    monkeypatch.setenv("LAZ_LIVE_ROUTE", "a")
+    got, ready = cli("live", "start", "m8w", cli.app)
+    assert got == 0 and ready["route"] == "win-a-breakaway", ready
+    names = json.loads((_folder("m8w") / "env.json").read_text())
+    assert "SECRET_TOKEN_W" not in names and {"PATH", "TEMP", "SYSTEMROOT"} <= {n.upper() for n in names}, names
+    got, done = cli("live", "do", "m8w", "wait 2", "--embed", "none")
+    assert got == 0 and done["frames"] == 2, done
