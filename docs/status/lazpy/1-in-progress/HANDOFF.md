@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-15 10:18
+As of: 2026-12-15 10:27
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,15 +10,16 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - laz-1100 (main): phase 11 feature parity, plan Rev 1 (docs/plans/phase-11.md; review docs/reviews/phase-11-plan-review.md
   go-with-fixes, all fixed in Rev 1). Wave 1 from briefs docs/briefs/p11-*.md, base 773860621f.
 - laz-1104 (agent main): L2b merged e608d66 (in-memory states); 100-cycle RSS waits for D2.
-- laz-1101 (agent a9d0f04ac69b0feeb, sonnet): L1 p11-mem, memory domains + search (1101, 1102).
+- laz-1101 (agent main): L1 merged 35a65ef (memory domains, search; 1101, 1102); Windows run waits for D2.
 - laz-1106 (agent main): L3b merged c26107f (cheats, keyboard text); its Windows paths wait for D2 (1106, 1107).
+- laz-1110 (agent ad482af69c569ee22, sonnet): L7a p11-live2, live verbs domains, search, reset, title (brief docs/briefs/p11-live2a.md).
 - laz-1000 (main): phase 10 live sessions. All lanes merged; PC install 8778ea7b68, host DLL D:\lazpy\live\host\fadead6103
   (stage: runs/p10/l2/stageup + locked-install.sh via runs/p8/bin/pc). Left: Mac gate rerun and M4 (steps 4-5).
 - laz-900 / 909 / 911 (main): paused; phase 9 left only the quiet Mac reruns (step 6). laz-500: paused.
 
 ## Next steps, in order
 1. Wave 1 hands back (L2a p11-host7, L3a p11-app, L4 p11-live, step-0 golden p11-gold): all merged (L3a 96ea34e); D1 done (main's build/testapp.3dsx has the hooks; golden re-recorded). Book hours; 1103, 1109 and 1110 to done after D2's PC tests.
-2. Wave 2: L1, L2b, L3b running. Then D2:
+2. Wave 2 all merged (L3b c26107f, L2b e608d66, L1 35a65ef; main fast tier 756 passed). L7a running (wave 3). Then D2:
    DLL from main on the PC, PC tests, restage the live install, tell the requester (ABI 7).
 3. Waves 3-5, R, F, D3/D4, E2E as plan section 7. Deferred: 1108, 1111, 1112, 1115 (one core wave), 1113, 1114 (phase 12).
 4. The requester (in SlowStop since 08:49; lanes WD2/WK1b may still run live sessions on the PC: never touch them)
