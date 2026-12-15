@@ -671,11 +671,35 @@ The 1.0 promise holds on Windows. These are the differences from macOS; nothing 
 | Savestates between macOS and Windows | a Windows state is refused (expected; not run) | a macOS state is refused (checked on Windows): `StateError` "the core refused the state", and `host.log` gives the reason, "incompatible native format - size of long" (Azahar's boost archives store `long`, 8 bytes on macOS and 4 on Windows). Make states on the system that loads them |
 | The guest's HTTPS (CA file) | Homebrew's `openssl@3` paths | the compiled-in OPENSSLDIR is `C:/Program Files/Common Files/SSL` (since v1.2.0; v1.1.0's was not a usable Windows path); nothing is installed there, so none unless you put `cert.pem` there (not tested) |
 | States from the v1.1.0 Windows core | n/a (the macOS core is unchanged) | may not load: v1.2.0's Windows core is a new build. Make new states |
+| Live session: how the holder starts (section 2b) | a double spawn: a short helper starts the holder in its own session, then exits (`posix-double-spawn`) | route a (`win-a-breakaway`, the default): the base `python.exe` with breakaway-from-job, detached, new process group and below-normal priority, so the holder leaves the job an ssh login puts its children in and has no console. `LAZ_LIVE_ROUTE=b` (`win-b-wmi`) starts `pythonw.exe` through WMI instead, as a child of the WMI service. No fallback on an error: if route a is refused, the error says to set `LAZ_LIVE_ROUTE=b`. The route used is `route` in `ready.json` and `live list` |
+| Live session: the control channel | an AF_UNIX socket in the session folder | a named pipe `\\.\pipe\libazahar-live-<NAME>-<16 random hex>`, opened as the first instance (a squatted name fails the boot) and guarded by the session's key |
+| Live session folder access | mode 0700 | `icacls` removes inheritance and grants full control to the current user alone (by SID); if that fails the start is exit 13 and the folder is moved to `_ended/` |
+| Live session memory check | none | a start needs free RAM of at least 2 GB plus 0.6 GB per live session (those running and this one); otherwise exit 13 "free RAM x GB, need y GB" |
+| Live session SD files | a file above `--link-min` is cloned (copy-on-write) | the file is a hard link (the report says `linked`); change the source while the session runs and the session ends with `sd-link-modified`. Keep the seed on the same drive as the session folder |
+| `LAZ_LIVE_ALONE_FILE` (a reserved machine) | the file ends and refuses sessions | the same; a deployment sets it in its launcher's environment file |
 
 No windows: the worker and `azhost.exe` create no top-level window, hidden ones included. A live test on Windows lists
 every top-level window of the desktop during a run and finds none that belongs to the worker. The test first makes a
 hidden window of its own and requires the list to hold it, so an empty list cannot pass. Whether a run can take the
 focus is not yet checked: that test needs a logged-in desktop, and over SSH it skips.
+
+### From a Mac over ssh
+
+A Windows machine that runs live sessions can be driven from another computer with `tools/live_remote.py` (standard
+library only; run it as `python3 -I tools/live_remote.py`). It reads a JSON config (`--config FILE` or the
+`LAZ_LIVE_REMOTE` variable) with the ssh and scp command lines, the Windows machine's `python.exe`, the launcher
+`live_pc.py` and the live folder. Each verb is one ssh call that runs `live VERB ...` there and ends with
+`exit $LASTEXITCODE`; the program prints the one JSON object the call returned and exits with its `exit_code`. The
+code comes from the JSON because a bare exit code reaches the caller as 1 through PowerShell. `do NAME STEPS` sends
+the steps base64-encoded (`--b64`), never on stdin (PowerShell adds a byte-order mark and a newline to piped text). The
+shots come back inside the JSON; the tool writes them to `--out/NAME/` and puts those paths in the reply. `--route b`
+sets `LAZ_LIVE_ROUTE=b` for that call. A reply with no JSON is exit 13 with class `RemoteError` and the tail of
+ssh's output. `put LOCAL...` uploads files or folders (an app, an `--sd-seed` folder) into the live folder's `inbox/`
+under a content-hash name and prints their paths on the Windows machine, to use in `start`. `copy-sd NAME REL DEST`
+copies a file out of the session's SD card to the Windows machine's `pull/NAME/` and then to DEST here. An argument
+may not hold a double quote (it cannot cross the ssh shell); steps are exempt because they travel as base64.
+`tools/win/stage_live.py` makes and installs the code folder the launcher runs from (`stage`, then `install` with the
+two DLLs' hashes; a mismatch changes nothing and is exit 13).
 
 Windows has no lazpy.1 core: the Windows core is lazpy.2. The limits of what was tested are in `STATUS.md`: one PC,
 Windows 10, an NVIDIA GPU. Windows 11 and AMD and Intel GPUs are untested.

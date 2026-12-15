@@ -13,11 +13,16 @@ from pathlib import Path
 
 from .errors import HostError
 
-__all__ = ["pythonw_path", "protect", "free_gb", "check_ram", "RAM_BASE_GB", "RAM_PER_COPY_GB"]
+__all__ = ["powershell_path", "pythonw_path", "protect", "free_gb", "check_ram", "RAM_BASE_GB", "RAM_PER_COPY_GB"]
 
 CREATE_NO_WINDOW = 0x08000000
 RAM_BASE_GB = 2.0
 RAM_PER_COPY_GB = 0.6
+
+
+def powershell_path() -> str:
+    """Windows PowerShell by its full path: a clean ``PATH`` (the tests' ``env -i``) has no System32 on it."""
+    return str(_system32() / "WindowsPowerShell" / "v1.0" / "powershell.exe")
 
 
 def pythonw_path(python: str) -> str:

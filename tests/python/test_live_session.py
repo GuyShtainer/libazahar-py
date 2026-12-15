@@ -117,7 +117,10 @@ def test_c_start_killed_during_boot_leaves_the_holder_running(env: Path) -> None
     while time.monotonic() < end and not (live._held(folder / "holder.lock")):
         time.sleep(0.05)
     assert live._held(folder / "holder.lock")
-    for pid in _descendants(proc.pid) + [proc.pid]:
+    # POSIX: the holder was reparented, so a tree kill finds nothing of it. Windows keeps the parent link, so only the
+    # driver is ended (the ssh job kill is checked end to end in tests/live_ssh_check.py).
+    victims = [proc.pid] if sys.platform == "win32" else _descendants(proc.pid) + [proc.pid]
+    for pid in victims:
         try:
             liveproc.kill(pid)
         except OSError:
@@ -202,7 +205,10 @@ def test_k_a_client_killed_mid_do_leaves_the_session_alive(env: Path, monkeypatc
     monkeypatch.setenv("LAZ_FAKE_RUN_S", "2")
     s = live.start("k1", env)
     proc = subprocess.Popen([sys.executable, "-I", "-c", DO_DRIVER, "k1", "wait 4"], env=dict(os.environ))
-    time.sleep(0.7)
+    connected = time.monotonic() + 30                   # the driver holds call.lock while its request is open
+    while time.monotonic() < connected and not live._held(s.folder / "call.lock"):
+        time.sleep(0.02)
+    time.sleep(0.3)
     proc.kill()
     proc.wait(timeout=5)
     end = time.monotonic() + 15

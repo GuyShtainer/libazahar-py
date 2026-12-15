@@ -97,13 +97,13 @@ def _spawn_route_a(session_dir: Path) -> int:
 
 
 def _spawn_route_b(session_dir: Path) -> int:
-    from ._live_win import pythonw_path
+    from ._live_win import powershell_path, pythonw_path
     argv = holder_argv(session_dir)
     argv[0] = pythonw_path(argv[0])
     script = wmi_script(argv, str(session_dir))
     encoded = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
     try:
-        done = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
+        done = subprocess.run([powershell_path(), "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
                               creationflags=CREATE_NO_WINDOW, capture_output=True, check=False, timeout=SPAWN_LIMIT_S,
                               stdin=subprocess.DEVNULL)
     except (subprocess.TimeoutExpired, OSError) as exc:

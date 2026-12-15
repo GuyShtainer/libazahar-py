@@ -86,7 +86,8 @@ def test_route_b_runs_powershell_hidden_with_the_encoded_script(tmp_path: Path, 
 
     monkeypatch.setattr(subprocess, "run", fake_run)
     assert _live_spawn.spawn_holder(tmp_path) == 777
-    assert seen["argv"][:4] == ["powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand"]
+    assert seen["argv"][0].lower().endswith("powershell.exe")
+    assert seen["argv"][1:4] == ["-NoProfile", "-NonInteractive", "-EncodedCommand"]
     assert seen["creationflags"] == 0x08000000 and seen["timeout"] == _live_spawn.SPAWN_LIMIT_S
     script = base64.b64decode(seen["argv"][4]).decode("utf-16-le")
     assert str(fake_dir / "pythonw.exe") in script and "python.exe" not in script.replace("pythonw.exe", "")
