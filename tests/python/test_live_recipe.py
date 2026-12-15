@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import time
 from pathlib import Path
 from typing import Any
 
@@ -197,7 +198,13 @@ def test_m11_copy_sd_and_last_take_an_ended_name(cli, tmp_path) -> None:
     (seed / "testapp" / "log.txt").write_text("hello\n")
     session(cli, "r13", "--sd-seed", seed)
     assert cli("live", "stop", "r13", "--keep")[0] == 0
-    session(cli, "r13")                                 # the second start retires the first into _ended/
+    for _ in range(20):                                 # the second start retires the first into _ended/ (Windows: once its files are closed)
+        code, ready = cli("live", "start", "r13", cli.app)
+        if code == 0:
+            break
+        time.sleep(0.5)
+    assert code == 0, ready
+    assert cli("live", "do", "r13", "press A 3; hold B 5", "--embed", "none")[0] == 0
     code, listing = cli("live", "list", "--all")
     ended = [r["name"] for r in listing["sessions"] if r["name"].startswith("_ended/r13-")]
     assert ended
