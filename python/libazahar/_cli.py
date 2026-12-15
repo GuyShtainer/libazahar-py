@@ -231,6 +231,8 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         kwargs["keyboard_text"] = args.keyboard_text
     if args.motion:
         kwargs["motion"] = True
+    if args.stereo:
+        kwargs["stereo"] = True
     run_kwargs: Dict[str, Any] = {"watch": watch, "watch_every": args.watch_every} if watch else {}
     run_kwargs.update(exact_inputs=args.exact_inputs, stop_on_fault=args.stop_on_fault)
     sd = sd_folder(workdir)
@@ -258,7 +260,7 @@ def _print_result(result: RunResult, saved: Optional[Any], workdir: Path, args: 
           f"vblanks={result.vblanks} wall={result.wall_s:.3f}")
     for frame in sorted(result.shots):
         shot = result.shots[frame]
-        print(f"shot {frame}: {shot.top} {shot.bottom}")
+        print(f"shot {frame}: {shot.top} {shot.bottom}" + (f" {shot.right}" if shot.right is not None else ""))
     if args.watch:
         _print_watch(result, args)
     if result.fault is not None:
@@ -502,6 +504,8 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--keyboard-text", metavar="TEXT", help="the text the software keyboard returns, 1 to 10 characters (not with --state)")
     run.add_argument("--motion", action="store_true",
                      help="let the guest read the script's accel and gyro fields (citra_enable_motion=enabled; USING 6b)")
+    run.add_argument("--stereo", action="store_true",
+                     help="render both eyes (side-by-side-full, factor 2): each --shot also saves <prefix>_right.png; touch is refused (USING 9)")
     run.add_argument("--domains", action="store_true",
                      help="after the run, list the guest's memory domains (name, base, size; our core only)")
     run.add_argument("--timeout", type=float, metavar="S", help="no-progress limit in seconds (default 30)")

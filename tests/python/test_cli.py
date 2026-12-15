@@ -487,3 +487,22 @@ def test_live_doctor(host_paths, tmp_path):
     assert done.returncode == 0, done.stdout + done.stderr
     assert "boot: 60 frames" in done.stdout and "doctor: ok" in done.stdout
     print(done.stdout)
+
+
+def test_run_stereo_reaches_the_emulator_and_prints_the_right_path(tmp_path, capsys, monkeypatch):
+    import libazahar._cli as cli
+
+    class StereoEmu(FakeEmu):
+        def run(self, frames, **kwargs):
+            if not self.kwargs.get("stereo"):
+                return super().run(frames, **kwargs)
+            shots = {f: Shot(f, Path(f"s/a{f}_top.png"), Path(f"s/a{f}_bottom.png"), f, Path(f"s/a{f}_right.png"))
+                     for f in kwargs["shots"]}
+            return RunResult(frames=frames, stopped_by="frames", first_frame=1, last_frame=frames, frame_total=frames,
+                             vblanks=frames, wall_s=0.5, shots=shots)
+    monkeypatch.setattr(cli, "Emulator", StereoEmu)
+    code, out, _ = run_cli(capsys, "run", "a.3dsx", "--frames", "3", "--shot", "2", "--stereo", "--workdir", str(tmp_path / "w"))
+    assert code == 0 and StereoEmu.last.kwargs["stereo"] is True
+    assert f"shot 2: {Path('s/a2_top.png')} {Path('s/a2_bottom.png')} {Path('s/a2_right.png')}" in out
+    code, out, _ = run_cli(capsys, "run", "a.3dsx", "--frames", "3", "--shot", "2", "--workdir", str(tmp_path / "w2"))
+    assert "stereo" not in StereoEmu.last.kwargs and "_right" not in out
