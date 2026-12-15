@@ -1,0 +1,29 @@
+---
+id: laz-1300
+title: lazpy
+order: 1300
+kind: phase
+page: Core wave: HOME button, CPU registers and single step, breakpoints and watchpoints, pinned gyro scale, all needing patches to the Azahar core
+hours: phase-13
+---
+# Phase 13: core wave (HOME, registers and step, breakpoints, gyro pin)
+
+## What it is
+The last deferred items, each needing a patch to the Azahar libretro core and a core rebuild on the Mac and the PC:
+HOME button (laz-1108, parked from phase 12), CPU registers and single step (laz-1111), breakpoints and watchpoints
+(laz-1112), pinned gyro scale (laz-1115), plus phase 12's left-overs for the core (a larger mic read size, the
+stereo touch fix). Guy 2026-12-15 22:49 (via the 3DP goodnight round), to "start phase 13 once phase 12 closes":
+"Yes, all four (Recommended)".
+
+## Exit gate
+docs/plans/phase-13.md section 1, once written and revised.
+
+## Evidence
+- 2026-12-15 22:57 item filed; opus planner launched (a502e78e39672e419) while phase 12 lanes run, plan to /tmp/libazahar-py-phase-13-plan.md (plan only, nothing built before the revision).
+
+## Pointers
+- Phase 12 notes for phase 13: docs/plans/phase-12.md section 11 (:466)
+- Items: docs/status/lazpy/4-not-started/1108-home-button.md, 1111-registers-step.md, 1112-breakpoints.md, 1115-gyro-scale-pin.md
+
+## Lessons and notes
+- The core's fast mode gives breakpoints only to a debugger part that may not build into the libretro core (1112 risk, noted 2026-12-15).

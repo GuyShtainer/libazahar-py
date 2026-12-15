@@ -10,9 +10,11 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | Phase 12 L1 stereo host lane: brief docs/briefs/p12-L1.md (laz-1113) | Mac worktree .claude/worktrees/p12-stereo-host | a68ffdbdb07337c76 | hands back; report /tmp/libazahar-py-p12-stereo-host-report.md |
+| Phase 13 plan Rev 0, opus planner (laz-1300) | Mac, read-only | a502e78e39672e419 | hands back; plan /tmp/libazahar-py-phase-13-plan.md -> docs/plans/phase-13.md, then one opus review |
 | Phase 11 Mac full suite at 32f7ee4 (runs/p11/close/mac-full.sh, worktree .claude/worktrees/p11-full; delete it after) (laz-1100) | Mac | main | writes runs/p11/close/mac-full.log |
 | Leak lane's quiet-Mac gate job runs/p11/rawleak/gate1.sh (waits up to 3 h for load < 10; then delete worktree p11-rawleak) (laz-1100) | Mac | main | writes runs/p11/rawleak/gate1.txt |
 - laz-1100 (main): phase 11 parity. E2E 8/8 on Mac and PC (32f7ee4), PC live restaged to DLL 05b43d3157; left: Mac full suite, gate1, then move to 5-done.
+- laz-1300: Guy 22:49 via 3DP goodnight round: start phase 13 once phase 12 closes, "Yes, all four (Recommended)". Night mode on from 22:49.
 - laz-1110: DONE 20:42 (PC check green but one load-sensitive phase 10 test, rerun in final D4).
 - laz-1000 and laz-1006: DONE (phase 10 closed); v1.5.0 only on Guy's word.
 - laz-900 and 909: DONE 19:27 (phase 9 closed). laz-500: paused.
