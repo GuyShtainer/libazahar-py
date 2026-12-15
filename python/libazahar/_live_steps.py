@@ -1,0 +1,218 @@
+"""The live-session step language (docs/plans/phase-10.md D7): ``press A 6; wait 30; shot`` compiled to the pieces of
+one ``Emulator.run`` batch. Pure: no I/O, only the standard library and ``inputs``.
+
+Steps are separated by ``;`` or a newline, ``#`` starts a comment, verbs and keys are case-insensitive and keys join
+with ``+``. Frames are batch frames, 1-based.
+
+| Step                  | Frames used | Items                                                              |
+| ``press KEYS [N=6]``  | N + 1       | KEYS down at f, released at f+N (one release frame)                |
+| ``hold KEYS N``       | N           | down at f, released at f+N (the next step's first frame)           |
+| ``down KEYS``         | 0           | the held mask changes at f and stays; ``up KEYS`` / ``up all``     |
+| ``touch X Y [N=4]``   | N + 1       | Touch at f, lifted at f+N                                          |
+| ``circle X Y N``      | N           | Circle at f, centred at f+N                                        |
+| ``wait N``            | N           | none                                                               |
+| ``shot``              | 0           | a shot of the last frame run so far                                |
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import List, Optional, Tuple
+
+from .errors import ArgumentError
+from .inputs import Buttons, Circle, Held, Item, Touch, check_circle, check_touch
+
+__all__ = ["Compiled", "compile_steps", "MAX_FRAMES", "MAX_STEPS", "MAX_SHOTS", "KEY_NAMES"]
+
+MAX_FRAMES = 36_000
+MAX_STEPS = 4_096
+MAX_SHOTS = 64                  # AZH_MAX_SHOTS, counting the automatic last shot
+DEFAULT_PRESS = 6
+DEFAULT_TOUCH = 4
+KEY_NAMES = ("A", "B", "X", "Y", "L", "R", "ZL", "ZR", "START", "SELECT", "UP", "DOWN", "LEFT", "RIGHT")
+_INT = re.compile(r"^-?[0-9]+$")
+
+
+@dataclass(frozen=True)
+class Compiled:
+    """One ``do``, compiled.
+
+    ``frames`` is the batch length (0 when the steps only change the held input), ``items`` the ``(batch_frame, item)``
+    pairs for ``run(inputs=...)`` (a Buttons item is the whole mask), ``shots`` the batch frames to shoot (sorted,
+    each 1..frames), ``shot_at_start`` is True when a ``shot`` came before any frame of this batch (the holder takes it
+    with ``emu.shot``), ``trailing`` the held changes due at frame ``frames + 1``, which no item can carry (the holder
+    applies them with ``set_input`` after the batch), ``steps`` the normalised text of each step and ``held_after`` the
+    held input once everything, trailing included, has happened.
+    """
+
+    frames: int
+    items: Tuple[Tuple[int, Item], ...]
+    shots: Tuple[int, ...]
+    shot_at_start: bool
+    trailing: Tuple[Item, ...]
+    steps: Tuple[str, ...]
+    held_after: Held
+
+
+def _split(text: str) -> List[str]:
+    """The non-empty steps of ``text``: ``#`` ends a line's content, ``;`` and a newline separate steps."""
+    out: List[str] = []
+    for line in text.replace("\r", "\n").split("\n"):
+        for part in line.split("#", 1)[0].split(";"):
+            part = part.strip()
+            if part:
+                out.append(part)
+    return out
+
+
+def _number(word: str, what: str, low: int = 1, high: Optional[int] = None) -> int:
+    if not _INT.match(word):
+        raise ArgumentError(f"{what} {word!r} is not a whole number")
+    value = int(word)
+    if value < low or (high is not None and value > high):
+        raise ArgumentError(f"{what} {value} must be {low}.." + (str(high) if high is not None else "up"))
+    return value
+
+
+def _keys(word: str) -> int:
+    """``A+B`` as a button mask; an unknown name is an error."""
+    mask = 0
+    for name in word.upper().split("+"):
+        if name not in KEY_NAMES:
+            raise ArgumentError(f"unknown key {name!r} (keys: {' '.join(KEY_NAMES)})")
+        mask |= int(Buttons[name])
+    return mask
+
+
+def _arity(words: List[str], low: int, high: int, usage: str) -> None:
+    if not low <= len(words) - 1 <= high:
+        raise ArgumentError(f"{words[0].lower()} takes {usage}")
+
+
+class _Builder:
+    """The state of one compile: the frame cursor, the items so far and the held mask."""
+
+    def __init__(self, held: Held) -> None:
+        self.frame = 1                              # the next frame a step would use
+        self.held = held
+        self.items: List[Tuple[int, Item]] = []
+        self.shots: List[int] = []
+        self.shot_at_start = False
+
+    def mask(self, frame: int, mask: int) -> None:
+        """The whole held button mask becomes ``mask`` at ``frame`` (nothing when it already is)."""
+        if mask == self.held.buttons:
+            return
+        self.held = Held(mask, *self.held.as_record(0)[2:])
+        if self.items and self.items[-1][0] == frame and isinstance(self.items[-1][1], Buttons):
+            self.items.pop()                        # two changes on one frame fold into the last one
+        self.items.append((frame, Buttons(mask)))
+
+    def touch(self, frame: int, item: Item) -> None:
+        self.items.append((frame, item))
+
+    def shoot(self) -> None:
+        last = self.frame - 1
+        if last == 0:
+            self.shot_at_start = True
+        elif last not in self.shots:
+            self.shots.append(last)
+
+
+def _step(build: _Builder, words: List[str]) -> int:
+    """Apply one step; returns the frames it uses."""
+    verb, frame = words[0].lower(), build.frame
+    held = build.held
+    if verb == "press":
+        _arity(words, 1, 2, "KEYS [N]")
+        keys = _keys(words[1])
+        length = _number(words[2], "frame count") if len(words) > 2 else DEFAULT_PRESS
+        build.mask(frame, held.buttons | keys)
+        build.mask(frame + length, held.buttons)
+        return length + 1
+    if verb == "hold":
+        _arity(words, 2, 2, "KEYS N")
+        keys = _keys(words[1])
+        length = _number(words[2], "frame count")
+        build.mask(frame, held.buttons | keys)
+        build.mask(frame + length, held.buttons)
+        return length
+    if verb in ("down", "up"):
+        _arity(words, 1, 1, "KEYS" + (" or all" if verb == "up" else ""))
+        if verb == "up" and words[1].lower() == "all":
+            build.mask(frame, 0)
+        else:
+            keys = _keys(words[1])
+            build.mask(frame, held.buttons | keys if verb == "down" else held.buttons & ~keys)
+        return 0
+    if verb == "touch":
+        _arity(words, 2, 3, "X Y [N]")
+        x, y = (_number(words[i], name, 0) for i, name in ((1, "touch x"), (2, "touch y")))
+        check_touch(x, y)
+        length = _number(words[3], "frame count") if len(words) > 3 else DEFAULT_TOUCH
+        build.touch(frame, Touch(x, y))
+        build.touch(frame + length, Touch.up)
+        return length + 1
+    if verb == "circle":
+        _arity(words, 3, 3, "X Y N")
+        x, y = (_number(words[i], name, -32767, 32767) for i, name in ((1, "circle x"), (2, "circle y")))
+        check_circle(x, y)
+        length = _number(words[3], "frame count")
+        build.touch(frame, Circle(x, y))
+        build.touch(frame + length, Circle(0, 0))
+        return length
+    if verb == "wait":
+        _arity(words, 1, 1, "N")
+        return _number(words[1], "frame count")
+    if verb == "shot":
+        _arity(words, 0, 0, "no arguments")
+        build.shoot()
+        return 0
+    raise ArgumentError(f"unknown step {words[0]!r} (press, hold, down, up, touch, circle, wait, shot)")
+
+
+def _held_by(held: Held, items: List[Tuple[int, Item]]) -> Held:
+    from .inputs import apply_item
+    for _, item in items:
+        held = apply_item(held, item)
+    return held
+
+
+def compile_steps(text: str, held: Optional[Held] = None, auto_shot: bool = True) -> Compiled:
+    """Compile ``text`` for one batch that starts with ``held`` input already held (default: nothing).
+
+    ``auto_shot`` adds a shot of the last frame, unless the last step shot that frame already. Raises ArgumentError
+    ``step N: <reason>`` for a bad step, and for a limit passed (36,000 frames, 4,096 steps, 64 shots counting the
+    automatic one); ``no steps`` for empty text.
+    """
+    steps = _split(text)
+    if not steps:
+        raise ArgumentError("no steps")
+    start = Held() if held is None else held
+    build = _Builder(start)
+    used = 0
+    done: List[str] = []
+    for number, step in enumerate(steps, 1):
+        if number > MAX_STEPS:
+            raise ArgumentError(f"step {number}: more than {MAX_STEPS} steps")
+        words = step.split()
+        try:
+            used += _step(build, words)
+        except ArgumentError as exc:
+            raise ArgumentError(f"step {number}: {exc}") from None
+        if used > MAX_FRAMES:
+            raise ArgumentError(f"step {number}: the steps run {used} frames, over the limit of {MAX_FRAMES}")
+        build.frame = 1 + used
+        done.append(" ".join([words[0].lower(), *words[1:]]))
+        if len(build.shots) + build.shot_at_start > MAX_SHOTS:
+            raise ArgumentError(f"step {number}: more than {MAX_SHOTS} shots")
+    frames = used
+    if auto_shot and frames > 0 and frames not in build.shots:
+        if len(build.shots) + build.shot_at_start + 1 > MAX_SHOTS:
+            raise ArgumentError(f"step {len(steps)}: more than {MAX_SHOTS} shots (the automatic last shot counts)")
+        build.shots.append(frames)
+    inside = [pair for pair in build.items if pair[0] <= frames]
+    trailing = tuple(item for frame, item in build.items if frame > frames)
+    return Compiled(frames=frames, items=tuple(inside), shots=tuple(sorted(build.shots)),
+                    shot_at_start=build.shot_at_start, trailing=trailing, steps=tuple(done),
+                    held_after=_held_by(start, build.items))
