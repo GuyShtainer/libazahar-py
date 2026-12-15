@@ -1,0 +1,706 @@
+"""The live-session holder (docs/plans/phase-10.md D1, D5, D8-D11, D14, D15): one plain Python process that owns one
+``Emulator`` and answers requests on a socket until it ends. It loads no native code itself; its worker does.
+
+``main(session_dir)`` is what ``_live_spawn`` starts. ``serve(session_dir, emu_factory)`` is the same with a stand-in
+emulator for the tests. Every end goes through ``Holder._end``, which keeps the D9 order: ``end.json`` first, then the
+pending reply, the emulator, the socket, the live slot, the slim-down, and ``holder.lock`` last.
+"""
+from __future__ import annotations
+
+import faulthandler
+import hashlib
+import json
+import os
+import shutil
+import sys
+import threading
+import time
+from array import array
+from multiprocessing.connection import AuthenticationError, Connection, Listener
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+from . import _slots
+from ._live_sd import SdReport, check_rel, copy_out, guard, populate
+from ._live_steps import Compiled, compile_steps
+from .emulator import Emulator, sd_folder
+from .errors import (ArgumentError, BootError, GuestError, HostTimeout, LibAzaharError, NeedsLazpyCore, SlotTimeout,
+                     StateError, newest_shots)
+from .inputs import Circle, Held, Touch, fold, _TouchUp
+from ._client import tail_lines
+
+__all__ = ["main", "serve", "Holder", "EXIT_OF_REASON"]
+
+HOLDER_LOCK_TRIES = 50
+HOLDER_LOCK_SLEEP_S = 0.02
+REQUEST_WAIT_S = 30.0
+LOG_LINES = 40
+SOCKET_PATH_LIMIT = 100                     # sun_path is 104 bytes on macOS
+EXIT_OF_REASON = {"stopped": 0, "idle": 0, "alone": 0, "exited": 10, "fault": 11, "guest-error": 11, "timeout": 12,
+                  "boot-timeout": 12, "crashed": 13, "cap": 13, "slot-timeout": 13, "sd-link-modified": 13,
+                  "console": 13, "boot-failed": 3, "bad-argument": 2}
+FIXED_INPUT_CAVEAT = ("the console ID, MAC and random bytes differ in a fresh folder, so a replay can differ "
+                      "(USING section 10a)")
+
+
+def _write_json(path: Path, data: Any) -> None:
+    """Write ``data`` as JSON (ASCII only) through a temporary file, so a reader never sees half of it."""
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=True), encoding="ascii")
+    os.replace(tmp, path)
+
+
+def socket_address(session_dir: Path) -> str:
+    """The AF_UNIX path: ``<session>/ctl.sock``, or ``$TMPDIR/laz-<sha8 of the session path>.sock`` when that would be
+    over 100 bytes."""
+    path = session_dir / "ctl.sock"
+    if len(os.fsencode(str(path))) <= SOCKET_PATH_LIMIT:
+        return str(path)
+    tag = hashlib.sha256(os.fsencode(str(session_dir))).hexdigest()[:8]
+    import tempfile
+    return str(Path(tempfile.gettempdir()) / f"laz-{tag}.sock")
+
+
+def _core_n(version: str) -> int:
+    """N of a ``...-lazpy.N`` core version, else 0."""
+    head, sep, tail = version.rpartition("-lazpy.")
+    return int(tail) if sep and tail.isdigit() else 0
+
+
+def _item_kwargs(item: Any) -> Dict[str, Any]:
+    """``Emulator.set_input`` keyword for one trailing item."""
+    if isinstance(item, (Touch, _TouchUp)):
+        return {"touch": item}
+    if isinstance(item, Circle):
+        return {"circle": item}
+    return {"buttons": item}
+
+
+class Recipe:
+    """The input script of one segment (D11): header comments, ``# do`` comments and one 7-field record per change."""
+
+    def __init__(self, path: Path, header: List[str], base: int) -> None:
+        self.path = path
+        self.header = header
+        self.base = base                                    # frame_total at the segment's frame 0
+        self.entries: List[Tuple[Any, ...]] = []            # ("c", text) or ("r", frame, held)
+        self.last: Optional[Held] = None
+
+    def comment(self, text: str) -> None:
+        self.entries.append(("c", text))
+        self.flush()
+
+    def record(self, frame: int, held: Held, force: bool = False) -> None:
+        """Note the whole held state at session frame ``frame``; nothing is written when it did not change."""
+        if self.entries and self.entries[-1][0] == "r" and self.entries[-1][1] == frame:
+            self.entries.pop()                               # the later state on one frame wins
+            self.last = self._previous()
+        if force or held != (self.last if self.last is not None else Held()):
+            self.entries.append(("r", frame, held))
+            self.last = held
+
+    def _previous(self) -> Optional[Held]:
+        for entry in reversed(self.entries):
+            if entry[0] == "r":
+                return entry[2]
+        return None
+
+    def flush(self) -> None:
+        lines = list(self.header)
+        for entry in self.entries:
+            if entry[0] == "c":
+                lines.append(f"# {entry[1]}")
+            else:
+                lines.append(" ".join(str(v) for v in entry[2].as_record(entry[1])[:7]))
+        tmp = self.path.with_name(self.path.name + ".tmp")
+        tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        os.replace(tmp, self.path)
+
+
+class Holder:
+    """One live session: boot, serve requests, end."""
+
+    def __init__(self, session_dir: Path, emu_factory: Callable[..., Any]) -> None:
+        self.dir = Path(session_dir)
+        self.session: Dict[str, Any] = json.loads((self.dir / "session.json").read_text(encoding="utf-8"))
+        self.name: str = self.session["name"]
+        self.factory = emu_factory
+        self.authkey = (self.dir / "authkey").read_bytes()
+        self.live_root = Path(self.session["live_root"])
+        self.began = time.time()
+        self.emu: Any = None
+        self.listener: Optional[Listener] = None
+        self.address = ""
+        self.lock: Optional[_slots.Slot] = None
+        self.slot: Optional[Tuple[int, int, Path]] = None
+        self.sd_report: Optional[SdReport] = None
+        self.exact = False
+        self.fault_on = False
+        self.core = ""
+        self.held = Held()
+        self.have_frame = False
+        self.stale = False
+        self.seq = 0
+        self.segment = 0
+        self.recipe: Optional[Recipe] = None
+        self.host_off = 0
+        self.sd_off = 0
+        self.last_total = 0
+        self.ended = False
+        self.base_total = 0
+        self.keep = False
+        self.end_req: Optional[Tuple[str, Dict[str, Any]]] = None
+        self.serve_lock = threading.Lock()
+        self.idle_since = time.monotonic()
+
+    # ---- boot ----
+    def run(self) -> int:
+        """Boot and serve; returns the process exit code."""
+        if not self._take_holder_lock():
+            print(f"holder: {self.dir} is held by another holder", flush=True)
+            return 1
+        try:
+            self._boot()
+        except BaseException as exc:                         # any boot failure is an end with a reason
+            reason, extra = self._boot_reason(exc)
+            self._end(reason, error=f"{type(exc).__name__}: {exc}", **extra)
+            return 0
+        threading.Thread(target=self._watch, daemon=True, name="live-watchdog").start()
+        self._loop()
+        return 0
+
+    def _take_holder_lock(self) -> bool:
+        for _ in range(HOLDER_LOCK_TRIES):
+            self.lock = _slots.try_lock(self.dir / "holder.lock")
+            if self.lock is not None:
+                return True
+            time.sleep(HOLDER_LOCK_SLEEP_S)
+        return False
+
+    @staticmethod
+    def _boot_reason(exc: BaseException) -> Tuple[str, Dict[str, Any]]:
+        if isinstance(exc, _Cap):
+            return "cap", {}
+        if isinstance(exc, _Console):
+            return "console", {}
+        if isinstance(exc, SlotTimeout):
+            return "slot-timeout", {}
+        if isinstance(exc, HostTimeout):
+            return "boot-timeout", {}
+        if isinstance(exc, BootError):
+            return "boot-failed", {}
+        if isinstance(exc, ArgumentError):
+            return "bad-argument", {}
+        return "crashed", {}
+
+    def _boot(self) -> None:
+        cfg = self.session
+        if sys.platform == "win32":
+            import ctypes
+            if ctypes.windll.kernel32.GetConsoleWindow():
+                raise _Console("the holder has a console window")
+        self._take_live_slot()
+        os.environ["LAZ_SLOT_TIMEOUT"] = str(cfg["slot_wait"])
+        sd = sd_folder(self.dir)
+        seed = Path(cfg["sd_seed"]) if cfg.get("sd_seed") else None
+        args = dict(sd_files=[(Path(s), r) for s, r in cfg["sd_files"]], sd_links=[(Path(s), r) for s, r in cfg["sd_links"]],
+                    link_min=cfg["link_min"])
+        state = cfg.get("state")
+        if state is None:
+            self.sd_report = populate(sd, seed, **args)
+        self.emu = self.factory(cfg["app"], self.dir, sd_seed=None, state=state, elf=cfg.get("elf"),
+                                boot_timeout=float(cfg["boot_timeout"]))
+        if state is not None:
+            self.sd_report = populate(sd, seed, **args)
+        stats = self.emu.stats()
+        self.core = stats.core_version
+        modern = _core_n(self.core) >= 3
+        self.exact = modern and cfg.get("exact") is not False
+        self.fault_on = modern and cfg.get("fault", "die") != "off"
+        self.address = socket_address(self.dir)
+        self.listener = self._listen()
+        self.base_total = self.emu.frame_total
+        self._new_segment(self.base_total, cfg.get("state"), first=True)
+        self.host_off = self._size(self.dir / "host.log")
+        self.sd_off = 0
+        self.idle_since = time.monotonic()
+        _write_json(self.dir / "holder.json", {"pid": os.getpid(), "address": self.address, "route": "posix-double-spawn",
+                                               "started": self.began, "slot": self.slot[0] if self.slot else None,
+                                               "worker_pid": getattr(self.emu, "pid", None)})
+        ready = {"name": self.name, "pid": os.getpid(), "frame_total": self.base_total, "exact": self.exact,
+                 "fault": self.fault_on, "core": self.core, "session": str(self.dir), "route": "posix-double-spawn",
+                 "sd": self.sd_report.to_json() if self.sd_report else None,
+                 "worker_pid": getattr(self.emu, "pid", None)}
+        _write_json(self.dir / "ready.json", ready)
+
+    def _take_live_slot(self) -> None:
+        folder = self.live_root / "slots"
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        found = _slots._try_round(folder, int(self.session["max"]))
+        if found is None:
+            raise _Cap(f"cap {self.session['max']} of {self.session['max']}")
+        self.slot = found
+
+    def _listen(self) -> Listener:
+        if sys.platform == "win32":
+            raise NotImplementedError("L2")
+        try:
+            os.unlink(self.address)
+        except FileNotFoundError:
+            pass
+        return Listener(self.address, family="AF_UNIX", backlog=1, authkey=self.authkey)
+
+    # ---- recipe ----
+    def _new_segment(self, base: int, state: Optional[str], first: bool = False) -> None:
+        self.segment += 1
+        cfg = self.session
+        sha = hashlib.sha256()
+        with open(cfg["app"], "rb") as handle:
+            for chunk in iter(lambda: handle.read(1 << 20), b""):
+                sha.update(chunk)
+        header = [f"# libazahar live recipe, session {self.name}, segment {self.segment}",
+                  f"# app: {cfg['app']} sha256={sha.hexdigest()}",
+                  f"# seed: {cfg.get('sd_seed') or 'none'}" + ("" if first else " (a replay of this segment drops --sd-seed)"),
+                  *[f"# sd-file: {s}={r}" for s, r in cfg["sd_files"]],
+                  *[f"# sd-link: {s}={r}" for s, r in cfg["sd_links"]],
+                  f"# state: {state or 'none (a boot)'}",
+                  f"# exact-inputs: {'on' if self.exact else 'off'}; stop-on-fault: {'on' if self.fault_on else 'off'}; "
+                  f"core: {self.core}",
+                  f"# caveat: {FIXED_INPUT_CAVEAT}",
+                  "# frame buttons touch_x touch_y touch_down circle_x circle_y"]
+        self.recipe = Recipe(self.dir / f"recipe-{self.segment}.txt", header, base)
+        if not first:
+            self.recipe.record(1, self.held, force=True)
+        self.recipe.flush()
+
+    def _session_frame(self) -> int:
+        assert self.recipe is not None
+        return self.emu.frame_total - self.recipe.base
+
+    # ---- the loop ----
+    def _loop(self) -> None:
+        assert self.listener is not None
+        while not self.ended:
+            try:
+                conn = self.listener.accept()
+            except (EOFError, OSError, AuthenticationError):
+                if self.ended:
+                    return
+                continue
+            with self.serve_lock:
+                if self.ended:
+                    conn.close()
+                    return
+                try:
+                    self._handle(conn)
+                finally:
+                    self.idle_since = time.monotonic()
+
+    def _watch(self) -> None:
+        """The idle watchdog and the ALONE check (D10, D15): acts only when it can take ``serve_lock`` without waiting."""
+        idle_s = self._idle_seconds()
+        alone_file = os.environ.get("LAZ_LIVE_ALONE_FILE")
+        alone_every = float(os.environ.get("LAZ_LIVE_ALONE_S", "30"))
+        tick = min(5.0, max(idle_s / 4, 0.05)) if idle_s else 5.0
+        tick = min(tick, alone_every) if alone_file else tick
+        last_alone = time.monotonic()
+        while not self.ended:
+            time.sleep(tick)
+            if not self.serve_lock.acquire(blocking=False):
+                continue
+            reason = None
+            try:
+                if self.ended:
+                    return
+                now = time.monotonic()
+                if idle_s and now - self.idle_since >= idle_s:
+                    reason = "idle"
+                elif alone_file and now - last_alone >= alone_every:
+                    last_alone = now
+                    if os.path.exists(alone_file):
+                        reason = "alone"
+                if reason:
+                    self._end(reason)
+                    os._exit(0)
+            finally:
+                if reason is None:
+                    self.serve_lock.release()
+
+    def _idle_seconds(self) -> float:
+        env = os.environ.get("LAZ_LIVE_IDLE_S")
+        if env:
+            return float(env)
+        return float(self.session.get("idle_min", 30)) * 60.0
+
+    # ---- one request ----
+    def _handle(self, conn: Connection) -> None:
+        try:
+            if not conn.poll(REQUEST_WAIT_S):
+                conn.close()
+                return
+            raw = conn.recv_bytes()
+        except (EOFError, OSError):
+            conn.close()
+            return
+        self.end_req = None
+        try:
+            request = json.loads(raw)
+            op, args = request["op"], request.get("args") or {}
+            if not isinstance(op, str) or not isinstance(args, dict):
+                raise ValueError("bad request")
+        except (ValueError, KeyError, TypeError):
+            self._send(conn, self._error_reply(ArgumentError("malformed request"), 2))
+            return
+        try:
+            reply = self._dispatch(op, args)
+        except ArgumentError as exc:
+            reply = self._error_reply(exc, 2)
+        except (StateError, NeedsLazpyCore) as exc:
+            reply = self._error_reply(exc, 13)
+            if self.emu.closed:
+                self.end_req = ("crashed", {"error": f"{type(exc).__name__}: {exc}"})
+        except GuestError as exc:
+            reply = self._error_reply(exc, 11)
+            self.end_req = ("guest-error", {"error": str(exc)})
+        except HostTimeout as exc:
+            reply = self._error_reply(exc, 12)
+            self.end_req = ("timeout", {"error": str(exc)})
+        except Exception as exc:                            # HostCrashed, HostError and anything else ends the session
+            reply = self._error_reply(exc, 13)
+            self.end_req = ("crashed", {"error": f"{type(exc).__name__}: {exc}"})
+        if self.end_req is not None:
+            reason, fields = self.end_req
+            self._end(reason, conn=conn, reply=reply, **fields)
+            return
+        if op in ("do", "shot", "save_state", "load_state"):
+            _write_json(self.dir / "last.json", reply)
+        self._send(conn, reply)
+
+    @staticmethod
+    def _error_reply(exc: BaseException, code: int) -> Dict[str, Any]:
+        return {"ok": False, "exit_code": code, "error": {"class": type(exc).__name__, "message": str(exc)}}
+
+    @staticmethod
+    def _send(conn: Connection, reply: Dict[str, Any]) -> None:
+        try:
+            conn.send_bytes(json.dumps(reply, ensure_ascii=True).encode("ascii"))
+        except (BrokenPipeError, ConnectionError, EOFError, OSError):
+            pass                                            # the caller went away; last.json has the reply
+        finally:
+            conn.close()
+
+    def _dispatch(self, op: str, args: Dict[str, Any]) -> Dict[str, Any]:
+        handlers = {"do": self._do, "shot": self._shot, "save_state": self._save_state, "load_state": self._load_state,
+                    "copy_sd": self._copy_sd, "status": self._status, "last": self._last, "stop": self._stop}
+        if op not in handlers:
+            raise ArgumentError(f"unknown op {op!r}")
+        return handlers[op](args)
+
+    # ---- ops ----
+    def _rename_pair(self, top: Path, bottom: Path, total: int, prefix: str) -> Dict[str, Any]:
+        shots = self.dir / "shots"
+        new_top, new_bottom = shots / f"{prefix}-top.png", shots / f"{prefix}-bottom.png"
+        os.replace(top, new_top)
+        os.replace(bottom, new_bottom)
+        return {"frame_total": total, "top": str(new_top), "bottom": str(new_bottom)}
+
+    def _take_shot(self, number: Optional[int] = None) -> Dict[str, Any]:
+        """A shot of the frame now, named for ``number`` (a new sequence number when None)."""
+        total = self.emu.frame_total
+        if number is None:
+            self.seq += 1
+            number = self.seq
+        top, bottom = self.emu.shot(self.dir / "shots" / f"tmp-{number:04d}")
+        return self._rename_pair(top, bottom, total, f"do-{number:04d}-f{total:06d}")
+
+    def _run_steps(self, text: str, auto_shot: bool, label: Optional[str] = None) -> Dict[str, Any]:
+        """Compile and run one ``do`` and build its reply (D8). Raises what the emulator raises."""
+        comp = compile_steps(text, held=self.held, auto_shot=auto_shot)
+        if comp.shot_at_start and not self.have_frame:
+            raise ArgumentError("no frame yet: run a do first")
+        began = time.monotonic()
+        start_s = self._session_frame()
+        held_before = self.held
+        shots: List[Dict[str, Any]] = []
+        self.seq += 1
+        number = self.seq
+        if comp.shot_at_start:
+            shots.append(self._take_shot(number))
+        result = None
+        try:
+            if comp.frames:
+                result = self.emu.run(comp.frames, inputs=list(comp.items), shots=list(comp.shots),
+                                      exact_inputs=self.exact, stop_on_fault=self.fault_on)
+        finally:
+            self._after_run(result, comp, held_before, start_s, label or text, number)
+        frames = result.frames if result is not None else 0
+        stopped = result.stopped_by if result is not None else "frames"
+        if result is not None:
+            for frame in sorted(result.shots):
+                shot = result.shots[frame]
+                shots.append(self._rename_pair(shot.top, shot.bottom, shot.frame_total,
+                                               f"do-{number:04d}-f{shot.frame_total:06d}"))
+        complete = result is None or (frames == comp.frames and stopped not in ("fault", "guest_exited"))
+        if complete:
+            for item in comp.trailing:
+                self.emu.set_input(**_item_kwargs(item))
+            self.held = comp.held_after
+        if frames:
+            self.have_frame = True
+            self.stale = False
+        total = result.frame_total if result is not None and self.emu.closed else self.emu.frame_total
+        self.last_total = total
+        lines, more = self._log_delta()
+        reply = {"ok": True, "exit_code": 0, "op": "do", "session": self.name, "do": number, "frames": frames,
+                 "frame_total": total, "stopped_by": stopped, "wall_s": round(time.monotonic() - began, 3),
+                 "shots": shots, "log": lines, "log_more": more,
+                 "recipe": {"segment": self.segment, "frames": [start_s + 1, start_s + frames]},
+                 "fault": None, "end": None}
+        if stopped == "fault" and result is not None and result.fault is not None:
+            f = result.fault
+            reply["fault"] = {"addr": f.addr, "pc": f.pc, "kind": f.kind, "size": f.size, "frame": f.frame, "count": f.count}
+            reply.update(ok=False, exit_code=11)
+            if not self.emu.closed and not shots:
+                try:
+                    reply["shots"].append(self._take_shot())     # the frame it stopped on, kept in end.json
+                except Exception as exc:                        # a dead worker must not hide the fault
+                    print(f"holder: no shot at the fault: {type(exc).__name__}: {exc}", flush=True)
+            self.end_req = ("fault", {"fault": reply["fault"]})
+        elif stopped == "guest_exited":
+            reply.update(ok=False, exit_code=10)
+            self.end_req = ("exited", {"message": result.message if result is not None else ""})
+        elif self.sd_report is not None and guard(self.sd_report):
+            changed = guard(self.sd_report)
+            reply.update(ok=False, exit_code=13)
+            reply["sd_link_modified"] = changed
+            self.end_req = ("sd-link-modified", {"files": changed})
+        return reply
+
+    def _after_run(self, result: Any, comp: Compiled, held_before: Held, start_s: int, text: str, number: int) -> None:
+        """The recipe's part of a ``do``: its comment and the records of the frames that ran."""
+        assert self.recipe is not None
+        frames = result.frames if result is not None else 0
+        shown = " ".join(text.split())
+        self.recipe.comment(f"do {number} frames {start_s + 1}..{start_s + frames}: {shown}")
+        records, _ = fold(list(comp.items), max(comp.frames, 1), held_before) if comp.items else (array("i"), None)
+        for index in range(0, len(records), 9):
+            frame = records[index]
+            if frame <= frames:
+                self.recipe.record(start_s + frame, Held(*records[index + 1:index + 9]))
+        if frames == comp.frames and comp.trailing:
+            self.recipe.record(start_s + frames + 1, comp.held_after)
+        self.recipe.flush()
+
+    def _do(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        text = args.get("steps")
+        if not isinstance(text, str):
+            raise ArgumentError("do needs steps")
+        return self._run_steps(text, auto_shot=not args.get("no_shot"))
+
+    def _shot(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        if not self.have_frame:
+            raise ArgumentError("no frame yet: run a do first")
+        shot = self._take_shot()
+        return {"ok": True, "exit_code": 0, "op": "shot", "session": self.name, "frame_total": shot["frame_total"],
+                "shots": [shot], "stale": self.stale}
+
+    def _save_state(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        path = args.get("path")
+        if not isinstance(path, str) or not path:
+            raise ArgumentError("save-state needs a path")
+        assert self.recipe is not None
+        before = self._session_frame()
+        info = self.emu.save_state(path)
+        self.recipe.comment(f"save-state {info.path} k={info.k} drain frames {before + 1}..{before + info.k} not exact")
+        if info.k:
+            self.have_frame = True
+            self.stale = False
+        shot = self._take_shot() if self.have_frame else None
+        return {"ok": True, "exit_code": 0, "op": "save_state", "session": self.name, "path": str(info.path),
+                "k": info.k, "frame_total": info.frame_total, "shots": [shot] if shot else [],
+                "sd_bytes": _tree_bytes(Path(str(info.path) + ".sd"))}
+
+    def _load_state(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        path = args.get("path")
+        if not isinstance(path, str) or not path:
+            raise ArgumentError("load-state needs a path")
+        self.emu.load_state(path)
+        self.have_frame = True
+        self.stale = True
+        self.host_off = self._size(self.dir / "host.log")
+        self.sd_off = self._size(self._sd_log()) if self._sd_log() else 0
+        self._new_segment(self.emu.frame_total, path)
+        reply = {"ok": True, "exit_code": 0, "op": "load_state", "session": self.name, "path": path,
+                 "segment": self.segment, "frame_total": self.emu.frame_total, "shots": [], "stale": True}
+        if not args.get("no_show"):
+            shown = self._run_steps("wait 1", auto_shot=True)
+            for key in ("frames", "frame_total", "shots", "stopped_by", "fault", "ok", "exit_code", "log", "log_more"):
+                reply[key] = shown[key]
+            reply["stale"] = False
+        return reply
+
+    def _copy_sd(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        rel, dest = args.get("rel"), args.get("dest")
+        if not isinstance(rel, str) or not isinstance(dest, str):
+            raise ArgumentError("copy-sd needs rel and dest")
+        size = copy_out(sd_folder(self.dir), rel, Path(dest))
+        return {"ok": True, "exit_code": 0, "op": "copy_sd", "session": self.name, "dest": dest, "bytes": size,
+                "note": "a guest may not have flushed a file it still has open"}
+
+    def _status(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        return {"ok": True, "exit_code": 0, "op": "status", "session": self.name, "frame_total": self.emu.frame_total,
+                "idle_s": round(time.monotonic() - self.idle_since, 1), "segment": self.segment}
+
+    def _last(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        try:
+            return json.loads((self.dir / "last.json").read_text(encoding="ascii"))
+        except FileNotFoundError:
+            raise ArgumentError("no reply yet: run a do first") from None
+
+    def _stop(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        self.keep = bool(args.get("keep"))
+        self.end_req = ("stopped", {})
+        return {"ok": True, "exit_code": 0, "op": "stop", "session": self.name}
+
+    # ---- the log deltas (D8) ----
+    def _sd_log(self) -> Optional[Path]:
+        rel = self.session.get("log")
+        return sd_folder(self.dir) / check_rel(rel) if rel else None
+
+    @staticmethod
+    def _size(path: Path) -> int:
+        try:
+            return path.stat().st_size
+        except OSError:
+            return 0
+
+    @staticmethod
+    def _new_lines(path: Optional[Path], offset: int) -> Tuple[List[str], int]:
+        """The complete lines ``path`` gained after ``offset`` and the new offset (a shorter file starts from 0)."""
+        if path is None:
+            return [], offset
+        try:
+            with open(path, "rb") as handle:
+                size = os.fstat(handle.fileno()).st_size
+                if size < offset:
+                    offset = 0
+                handle.seek(offset)
+                data = handle.read()
+        except OSError:
+            return [], offset
+        cut = data.rfind(b"\n") + 1
+        text = data[:cut].decode("utf-8", "replace")
+        return text.splitlines(), offset + cut
+
+    def _log_delta(self) -> Tuple[List[str], int]:
+        host, self.host_off = self._new_lines(self.dir / "host.log", self.host_off)
+        sdl, self.sd_off = self._new_lines(self._sd_log(), self.sd_off)
+        more = 0
+        out: List[str] = []
+        for prefix, lines in (("host: ", host), ("sd: ", sdl)):
+            more += max(0, len(lines) - LOG_LINES)
+            out.extend(prefix + line for line in lines[-LOG_LINES:])
+        return out, more
+
+    # ---- the end (D9) ----
+    def _end(self, reason: str, conn: Optional[Connection] = None, reply: Optional[Dict[str, Any]] = None,
+             **fields: Any) -> None:
+        """End the session in the fixed order of D9; ``holder.lock`` is released last."""
+        if self.ended:
+            return
+        self.ended = True
+        try:
+            total = self.emu.frame_total if self.emu is not None else self.last_total
+        except Exception:
+            total = self.last_total
+        record: Dict[str, Any] = {"reason": reason, "exit_code": EXIT_OF_REASON.get(reason, 13), "session": self.name,
+                                  "frame_total": total, "wall_s": round(time.time() - self.began, 1),
+                                  "ended_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                                  "shots": [str(p) for p in newest_shots(self.dir)],
+                                  "host_log_tail": tail_lines(self.dir / "host.log"),
+                                  "worker_err_tail": tail_lines(self.dir / "worker.err"),
+                                  "holder_log_tail": tail_lines(self.dir / "holder.log"), **fields}
+        _write_json(self.dir / "end.json", record)                          # 1
+        if conn is not None and reply is not None:                          # 2
+            reply["end"] = record
+            self._send(conn, reply)
+        self._quietly(lambda: self.emu is not None and self.emu.close())    # 3
+        self._quietly(self._close_listener)                                 # 4
+        if self.slot is not None:                                           # 5
+            self._quietly(lambda: os.close(self.slot[1]))
+        self._quietly(self._slim)                                           # 6
+        if self.lock is not None:                                           # 7
+            self.lock.release()
+
+    @staticmethod
+    def _quietly(action: Callable[[], Any]) -> None:
+        try:
+            action()
+        except Exception as exc:                            # an end must finish: say what failed in holder.log
+            print(f"holder: end step failed: {type(exc).__name__}: {exc}", flush=True)
+
+    def _close_listener(self) -> None:
+        if self.listener is not None:
+            self.listener.close()
+        try:
+            os.unlink(self.address)
+        except (FileNotFoundError, TypeError):
+            pass
+
+    def _slim(self) -> None:
+        stopped = (self.dir / "end.json").exists() and json.loads((self.dir / "end.json").read_text())["reason"] == "stopped"
+        sd = sd_folder(self.dir)
+        targets = [self.dir / "host.map"]
+        sys_dir = self.dir / "sys"
+        if stopped and not self.keep:
+            targets.append(sys_dir)
+        elif sys_dir.is_dir():                              # everything but sys/Azahar/sdmc, so copy-sd still works
+            targets.extend(p for p in sys_dir.iterdir() if p.name != sd.parent.name)
+            azahar = sd.parent
+            if azahar.is_dir():
+                targets.extend(p for p in azahar.iterdir() if p.name != sd.name)
+        for target in targets:
+            for attempt in range(5):
+                try:
+                    if target.is_dir() and not target.is_symlink():
+                        shutil.rmtree(target)
+                    elif target.exists() or target.is_symlink():
+                        target.unlink()
+                    break
+                except OSError:
+                    time.sleep(0.2)
+
+
+class _Cap(RuntimeError):
+    """The live cap was full when the holder took its slot."""
+
+
+class _Console(RuntimeError):
+    """The holder found a console window (Windows): a loud failure, never a silent window."""
+
+
+def _tree_bytes(folder: Path) -> int:
+    total = 0
+    for base, _, files in os.walk(folder):
+        total += sum((Path(base) / name).stat().st_size for name in files if (Path(base) / name).exists())
+    return total
+
+
+def main(session_dir: str, emu_factory: Optional[Callable[..., Any]] = None) -> int:
+    """The holder process: send stdout, stderr and faulthandler to ``holder.log``, apply the saved environment
+    allowlist and serve."""
+    folder = Path(session_dir)
+    log = open(folder / "holder.log", "a", buffering=1, encoding="utf-8")
+    sys.stdout = sys.stderr = log
+    if sys.platform != "win32":
+        os.dup2(log.fileno(), 1)
+        os.dup2(log.fileno(), 2)
+    faulthandler.enable(file=log)
+    session = json.loads((folder / "session.json").read_text(encoding="utf-8"))
+    os.environ.update(session.get("env", {}))
+    return serve(folder, emu_factory or Emulator)
+
+
+def serve(session_dir: Path, emu_factory: Callable[..., Any] = Emulator) -> int:
+    """Run one session in ``session_dir`` (it holds ``session.json`` and ``authkey``) until it ends; returns 0."""
+    return Holder(Path(session_dir), emu_factory).run()

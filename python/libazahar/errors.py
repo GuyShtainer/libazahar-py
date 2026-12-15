@@ -8,7 +8,8 @@ from typing import List, Optional
 from . import _abi
 
 __all__ = ["LibAzaharError", "ArgumentError", "BootError", "GuestError", "HostTimeout", "HostCrashed", "StateError",
-           "NeedsLazpyCore", "GuestMemoryError", "HostError", "SlotTimeout", "LoadWarning"]
+           "NeedsLazpyCore", "GuestMemoryError", "HostError", "SlotTimeout", "LoadWarning", "SessionNotFound",
+           "SessionEnded"]
 
 
 class LibAzaharError(Exception):
@@ -185,6 +186,23 @@ class SlotTimeout(HostTimeout):
 
     def __str__(self) -> str:
         return f"no libazahar slot free after {self.seconds:g} s: all {self.slots} are held; see {self.folder}"
+
+
+class SessionNotFound(LibAzaharError):
+    """A live session name that does not exist (exit 14 on the command line)."""
+
+
+class SessionEnded(LibAzaharError):
+    """A live session that is no longer running (exit 14). ``end`` is its end record (``end.json``) as a dict."""
+
+    def __init__(self, name: str, end: Optional[dict] = None) -> None:
+        end = dict(end or {})
+        super().__init__(f"live session {name} is not running (ended: {end.get('reason', 'unknown')})")
+        self.name = name
+        self.end = end
+
+    def __reduce__(self):  # type: ignore[no-untyped-def]
+        return (SessionEnded, (self.name, self.end))
 
 
 EVIDENCE_TYPES = (BootError, GuestError, HostTimeout, HostCrashed, StateError, HostError, GuestMemoryError)

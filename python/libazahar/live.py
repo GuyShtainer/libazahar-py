@@ -1,0 +1,773 @@
+"""Live sessions: an emulator that stays open between calls (docs/plans/phase-10.md D2, D5, D6, D17).
+
+``start`` makes a holder process (``_live_holder``) that owns one ``Emulator`` and outlives the caller; every other
+call opens one connection to it, sends one request and closes. The command line (``python -m libazahar live ...``) is a
+thin printer over this module.
+
+    from libazahar import live
+    s = live.start("s1", "game.3dsx", log="testapp/log.txt")
+    r = s.do("press A 6; wait 30; shot")
+    s.stop()
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import os
+import re
+import shutil
+import signal
+import sys
+import time
+from dataclasses import dataclass, field
+from multiprocessing.connection import AuthenticationError, Client
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+from . import _slots
+from ._live_sd import DEFAULT_LINK_MIN, check_rel, copy_out
+from ._live_spawn import spawn_holder
+from .emulator import sd_folder
+from .errors import (ArgumentError, BootError, HostError, HostTimeout, LibAzaharError, SessionEnded, SessionNotFound,
+                     SlotTimeout)
+from .results import SaveInfo
+
+__all__ = ["start", "attach", "LiveSession", "DoResult", "SessionInfo", "sessions", "clean", "live_root", "command_live"]
+
+NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
+DEFAULT_MAX = 2
+MAX_LIVE = 4
+POLL_S = 0.05
+CLAIM_TRIES = 200
+ENV_EXACT = frozenset(["PATH", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "TEMP", "TMP", "LOCALAPPDATA",
+                       "APPDATA", "USERPROFILE", "USERNAME", "HOME", "NUMBER_OF_PROCESSORS", "TMPDIR"])
+ENV_PREFIXES = ("LAZ_", "VK_", "MVK_", "PROCESSOR_")
+CALL_WAIT_S = 600.0
+EXIT_BUSY = 13
+EXIT_GONE = 14
+
+
+def live_root() -> Path:
+    """The folder of all sessions: ``LAZ_LIVE_DIR``, else ``~/Library/Caches/libazahar-py/live`` (Windows:
+    ``%LOCALAPPDATA%\\libazahar-py\\live``)."""
+    text = os.environ.get("LAZ_LIVE_DIR")
+    if text:
+        return Path(text).resolve()
+    if sys.platform == "win32":
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "libazahar-py" / "live"
+    return Path.home() / "Library" / "Caches" / "libazahar-py" / "live"
+
+
+def allowed_env(environ: Dict[str, str]) -> Dict[str, str]:
+    """The part of ``environ`` a session may keep (D16): ``LAZ_*``, ``VK_*``, ``MVK_*``, ``PROCESSOR_*`` and a short list
+    of system names. Never ``SSH_*``, never tokens."""
+    return {k: v for k, v in environ.items() if k.upper() in ENV_EXACT or k.startswith(ENV_PREFIXES)}
+
+
+def _check_name(name: str) -> str:
+    if not isinstance(name, str) or not NAME_RE.match(name):
+        raise ArgumentError(f"session name {name!r} must match [A-Za-z0-9_-]{{1,32}}")
+    return name
+
+
+def _read_json(path: Path) -> Optional[Dict[str, Any]]:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _held(path: Path) -> bool:
+    """True when the lock file ``path`` exists and somebody holds it (never creates it)."""
+    return path.exists() and not _slots.probe_free(path)
+
+
+def _alive(folder: Path) -> bool:
+    """A session is alive while ``holder.lock`` or ``start.lock`` is held (D5)."""
+    return _held(folder / "holder.lock") or _held(folder / "start.lock")
+
+
+def _stamp() -> str:
+    return time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+
+
+# ---- start ----
+def _max_sessions(value: Optional[int]) -> int:
+    text = os.environ.get("LAZ_LIVE_MAX")
+    chosen = value if value is not None else int(text) if text else DEFAULT_MAX
+    if not 1 <= chosen <= MAX_LIVE:
+        raise ArgumentError(f"the live session cap {chosen} must be 1..{MAX_LIVE}")
+    return chosen
+
+
+def _check_cap(root: Path, limit: int) -> None:
+    folder = root / "slots"
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if all(not _slots.probe_free(folder / f"slot-{k}.lock") for k in range(limit)):
+        raise HostError(f"cap {limit} of {limit}: stop a live session first (live list)")
+
+
+def _check_alone() -> None:
+    alone = os.environ.get("LAZ_LIVE_ALONE_FILE")
+    if alone and os.path.exists(alone) and os.environ.get("LAZ_LIVE_ALONE_OK") != "1":
+        raise HostError("PC reserved (ALONE)")
+
+
+def _claim(root: Path, name: str) -> Tuple[Path, _slots.Slot]:
+    """Make ``<root>/<name>`` and hold its ``start.lock``. The check, the move of a dead folder and the lock are done
+    under one short ``<name>.claim`` lock, so two ``start`` calls for one name cannot both win."""
+    claim = None
+    for _ in range(CLAIM_TRIES):
+        claim = _slots.try_lock(root / f".{name}.claim")
+        if claim is not None:
+            break
+        time.sleep(0.02)
+    if claim is None:
+        raise HostError(f"cannot claim the name {name}: another start holds the claim")
+    try:
+        folder = root / name
+        for _ in range(3):
+            try:
+                folder.mkdir(mode=0o700)
+                break
+            except FileExistsError:
+                if _alive(folder):
+                    raise ArgumentError(f"session {name} is already running") from None
+                _retire(root, folder, name)
+        else:
+            raise HostError(f"cannot make the session folder {folder}")
+        os.chmod(folder, 0o700)
+        lock = _slots.try_lock(folder / "start.lock")
+        if lock is None:
+            raise ArgumentError(f"session {name} is already running")
+        return folder, lock
+    finally:
+        claim.release()
+
+
+def _retire(root: Path, folder: Path, name: str) -> None:
+    """Move a dead session's folder to ``_ended/<name>-<UTC stamp>``."""
+    ended = root / "_ended"
+    ended.mkdir(mode=0o700, exist_ok=True)
+    target = ended / f"{name}-{_stamp()}"
+    count = 1
+    while target.exists():
+        count += 1
+        target = ended / f"{name}-{_stamp()}-{count}"
+    os.rename(folder, target)
+
+
+def _pairs(items: Sequence[Any], what: str) -> List[List[str]]:
+    """``SRC=REL`` strings (or ``(src, rel)`` pairs) as ``[absolute src, clean rel]``."""
+    out = []
+    for item in items:
+        if isinstance(item, str):
+            src, sep, rel = item.rpartition("=")
+            if not sep or not src:
+                raise ArgumentError(f"{what} {item!r} must be SRC=REL")
+        else:
+            src, rel = item
+        path = Path(src).resolve()
+        if not path.is_file():
+            raise ArgumentError(f"{what} source {src} is not a file")
+        out.append([str(path), check_rel(str(rel))])
+    return out
+
+
+def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] = (), sd_links: Sequence[Any] = (),
+          link_min: Optional[int] = None, state: Any = None, idle_min: float = 30, exact: Optional[bool] = None,
+          fault: str = "die", log: Optional[str] = None, max_sessions: Optional[int] = None, slot_wait: float = 60,
+          boot_timeout: float = 300, wait: bool = True, elf: Any = None) -> "LiveSession":
+    """Start a live session ``name`` on ``app`` and return it (after ``ready`` unless ``wait=False``).
+
+    ``sd_seed`` is a folder for the SD card; ``sd_files`` ``SRC=REL`` entries always copied (they replace the seed's
+    file), ``sd_links`` ``SRC=REL`` entries placed by clone or hard link; ``link_min`` the size in bytes from which a
+    seed file is linked. ``exact=False`` and ``fault="off"`` turn the exact inputs and stop-on-fault off; ``log`` is an
+    SD file whose new bytes each ``do`` reports. Raises ArgumentError (exit 2), BootError (3), HostTimeout (12) and
+    HostError (13: cap full, ALONE, host crash).
+    """
+    _check_name(name)
+    app_path = Path(app).resolve()
+    if not app_path.is_file():
+        raise ArgumentError(f"app {app} is not a file")
+    if fault not in ("die", "off"):
+        raise ArgumentError("fault must be die or off")
+    if sd_seed is not None and not Path(sd_seed).is_dir():
+        raise ArgumentError(f"sd_seed {sd_seed} is not a folder")
+    if state is not None and not Path(state).exists():
+        raise ArgumentError(f"state {state} does not exist")
+    if log is not None:
+        check_rel(log)
+    files, links = _pairs(sd_files, "sd-file"), _pairs(sd_links, "sd-link")
+    limit = _max_sessions(max_sessions)
+    root = live_root()
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    _check_alone()
+    _check_cap(root, limit)
+    folder, start_lock = _claim(root, name)
+    try:
+        config = {"name": name, "app": str(app_path), "elf": str(Path(elf).resolve()) if elf else None,
+                  "sd_seed": str(Path(sd_seed).resolve()) if sd_seed else None, "sd_files": files, "sd_links": links,
+                  "link_min": DEFAULT_LINK_MIN if link_min is None else int(link_min),
+                  "state": str(Path(state).resolve()) if state else None, "idle_min": idle_min, "exact": exact,
+                  "fault": fault, "log": log, "max": limit, "slot_wait": slot_wait, "boot_timeout": boot_timeout,
+                  "live_root": str(root), "env": allowed_env(dict(os.environ)), "created": time.time()}
+        _write_private(folder / "session.json", json.dumps(config, ensure_ascii=True).encode("ascii"))
+        _write_private(folder / "authkey", os.urandom(32))
+        pid = spawn_holder(folder)
+        ready = _wait_ready(folder, pid, slot_wait + boot_timeout + 10, wait)
+    finally:
+        start_lock.release()
+    return LiveSession(name, folder, ready)
+
+
+def _write_private(path: Path, data: bytes) -> None:
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as handle:
+        handle.write(data)
+
+
+def _raise_for_end(name: str, end: Dict[str, Any]) -> None:
+    """The error a ``start`` or ``wait`` raises when the session ended instead of getting ready."""
+    code, text = int(end.get("exit_code") or 0), f"session {name} ended during boot: {end.get('reason')}"
+    if end.get("error"):
+        text += f" ({end['error']})"
+    tail = end.get("holder_log_tail")
+    if tail:
+        text += f"\n--- holder.log tail ---\n{tail}"
+    if code == 2:
+        raise ArgumentError(text)
+    if code == 3:
+        raise BootError(text)
+    if code == 12:
+        raise HostTimeout("start", 0.0, text)
+    raise HostError(text)
+
+
+def _wait_ready(folder: Path, pid: Optional[int], limit: float, wait: bool) -> Dict[str, Any]:
+    """Wait for ``ready.json`` (or, with ``wait=False``, for ``holder.lock`` to be held). On ``end.json`` raise by its
+    exit code; on the time limit end the holder if ``pid`` is ours (a start's own spawn) and raise HostTimeout."""
+    name = folder.name
+    began = time.monotonic()
+    seen_held = False
+    while True:
+        end = _read_json(folder / "end.json")
+        if end is not None:
+            _raise_for_end(name, end)
+        ready = _read_json(folder / "ready.json")
+        if ready is not None:
+            return ready
+        held = _held(folder / "holder.lock")
+        if not wait and held:
+            return {"state": "booting", "name": name, "pid": pid}
+        if held:
+            seen_held = True
+        elif seen_held and _read_json(folder / "ready.json") is None and _read_json(folder / "end.json") is None:
+            _write_json_file(folder / "end.json", {"reason": "crashed", "exit_code": 13, "error": "the holder died",
+                                                   "holder_log_tail": _tail(folder / "holder.log")})
+            continue
+        if time.monotonic() - began > limit:
+            if pid is not None:
+                _kill_own(pid)
+                _write_json_file(folder / "end.json", {"reason": "boot-timeout", "exit_code": 12,
+                                                       "error": f"not ready after {limit:g} s",
+                                                       "holder_log_tail": _tail(folder / "holder.log")})
+            raise HostTimeout("start", limit)
+        time.sleep(POLL_S)
+
+
+def _kill_own(pid: int) -> None:
+    """End a holder this call started, by its pid."""
+    try:
+        os.kill(pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError, OSError):
+        pass
+
+
+def _write_json_file(path: Path, data: Any) -> None:
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=True), encoding="ascii")
+    os.replace(tmp, path)
+
+
+def _tail(path: Path, lines: int = 20) -> str:
+    try:
+        return "\n".join(path.read_bytes()[-65536:].decode("utf-8", "replace").splitlines()[-lines:])
+    except OSError:
+        return ""
+
+
+# ---- results ----
+@dataclass(frozen=True)
+class DoResult:
+    """What one ``do`` did (the reply of D8, minus the end record). ``fault`` is a dict (addr, pc, kind, size, frame,
+    count) when the batch ended on a memory fault; ``end`` is the end record when this call ended the session."""
+
+    frames: int
+    frame_total: int
+    stopped_by: str
+    wall_s: float
+    shots: Tuple[Dict[str, Any], ...]
+    log: Tuple[str, ...]
+    log_more: int
+    recipe: Dict[str, Any]
+    fault: Optional[Dict[str, Any]] = None
+    end: Optional[Dict[str, Any]] = None
+    exit_code: int = 0
+
+
+@dataclass(frozen=True)
+class SessionInfo:
+    """One row of ``sessions()``."""
+
+    name: str
+    state: str
+    pid: Optional[int]
+    frames: int
+    idle_s: Optional[float]
+    app: str
+    size_mb: float
+    route: str
+    folder: Path = field(default=Path("."))
+
+
+# ---- a connection to one holder ----
+class LiveSession:
+    """A handle on one session. Each method opens one connection, sends one request and closes it, so any number of
+    processes can attach to the same session; calls are serialised by ``call.lock``."""
+
+    def __init__(self, name: str, folder: Path, ready: Optional[Dict[str, Any]] = None) -> None:
+        self.name = name
+        self.folder = Path(folder)
+        self.ready = ready or {}
+
+    # -- plumbing --
+    def _end_record(self) -> Optional[Dict[str, Any]]:
+        return _read_json(self.folder / "end.json")
+
+    def _gone(self) -> LibAzaharError:
+        """The error for a holder that is not there: SessionEnded with its end record, or with a note."""
+        end = self._end_record()
+        if end is None:
+            end = {"reason": "holder-died", "exit_code": 13, "holder_log_tail": _tail(self.folder / "holder.log")}
+        return SessionEnded(self.name, end)
+
+    def call(self, op: str, args: Optional[Dict[str, Any]] = None, wait: float = CALL_WAIT_S,
+             timeout: Optional[float] = None) -> Dict[str, Any]:
+        """Send one request and return the holder's reply dict (``ok``, ``exit_code``, ...). Raises SessionEnded when
+        the session is not running, HostError (13) for ``busy`` or a holder that died mid-call, HostTimeout (12)."""
+        if self._end_record() is not None:
+            raise self._gone()
+        info = _read_json(self.folder / "holder.json")
+        if info is None:
+            if _alive(self.folder):
+                raise HostError(f"session {self.name} is still booting: live wait {self.name}")
+            raise self._gone()
+        lock = self._take_call_lock(wait)
+        try:
+            return self._exchange(info, op, args or {}, timeout)
+        finally:
+            lock.release()
+
+    def _take_call_lock(self, wait: float) -> _slots.Slot:
+        deadline = time.monotonic() + wait
+        while True:
+            lock = _slots.try_lock(self.folder / "call.lock")
+            if lock is not None:
+                return lock
+            if time.monotonic() >= deadline:
+                raise HostError(f"busy: another call to {self.name} is running (waited {wait:g} s)")
+            time.sleep(POLL_S)
+
+    def _exchange(self, info: Dict[str, Any], op: str, args: Dict[str, Any], timeout: Optional[float]) -> Dict[str, Any]:
+        key = (self.folder / "authkey").read_bytes()
+        try:
+            conn = Client(info["address"], family="AF_UNIX", authkey=key)
+        except AuthenticationError as exc:
+            raise HostError(f"the holder refused the key: {exc}") from exc
+        except (OSError, EOFError):
+            raise self._gone() from None
+        try:
+            conn.send_bytes(json.dumps({"op": op, "args": args}, ensure_ascii=True).encode("ascii"))
+            if timeout is not None and not conn.poll(timeout):
+                raise HostTimeout(op, timeout)
+            return json.loads(conn.recv_bytes())
+        except (EOFError, ConnectionError, OSError):
+            time.sleep(0.2)                         # the holder writes end.json before it closes the connection
+            raise self._gone() from None
+        finally:
+            conn.close()
+
+    # -- the verbs --
+    def wait(self, timeout: Optional[float] = None) -> Dict[str, Any]:
+        """Wait until the session is ready; returns the ready record. Raises HostTimeout, SessionEnded."""
+        limit = float("inf") if timeout is None else float(timeout)
+        began = time.monotonic()
+        while True:
+            end = self._end_record()
+            if end is not None:
+                raise SessionEnded(self.name, end)
+            ready = _read_json(self.folder / "ready.json")
+            if ready is not None:
+                self.ready = ready
+                return ready
+            if not _alive(self.folder):
+                raise self._gone()
+            if time.monotonic() - began > limit:
+                raise HostTimeout("wait", limit)
+            time.sleep(POLL_S)
+
+    def do(self, steps: str, *, no_shot: bool = False, wait: float = CALL_WAIT_S,
+           timeout: Optional[float] = None) -> DoResult:
+        """Run steps (``press A 6; wait 30; shot``, USING 2b) and return a DoResult. A fault or a guest exit is a
+        result with ``stopped_by`` ``fault`` / ``guest_exited`` and ``exit_code`` 11 / 10, not an exception."""
+        reply = self.call("do", {"steps": steps, "no_shot": no_shot}, wait, timeout)
+        _raise_for_error(reply)
+        return DoResult(frames=reply["frames"], frame_total=reply["frame_total"], stopped_by=reply["stopped_by"],
+                        wall_s=reply["wall_s"], shots=tuple(reply["shots"]), log=tuple(reply["log"]),
+                        log_more=reply["log_more"], recipe=reply["recipe"], fault=reply.get("fault"),
+                        end=reply.get("end"), exit_code=reply["exit_code"])
+
+    def shot(self) -> Dict[str, Any]:
+        """A shot of the frame now (exit 2 before any frame ran)."""
+        reply = self.call("shot")
+        _raise_for_error(reply)
+        return reply
+
+    def save_state(self, path: Any) -> SaveInfo:
+        """Save a state at ``path``; returns its SaveInfo."""
+        reply = self.call("save_state", {"path": str(Path(path).resolve())})
+        _raise_for_error(reply)
+        return SaveInfo(path=Path(reply["path"]), k=reply["k"], frame_total=reply["frame_total"])
+
+    def load_state(self, path: Any, show: bool = True) -> Dict[str, Any]:
+        """Load a state; by default runs one frame and returns its shot in the reply."""
+        reply = self.call("load_state", {"path": str(Path(path).resolve()), "no_show": not show})
+        _raise_for_error(reply)
+        return reply
+
+    def copy_sd(self, rel: str, dest: Any) -> Dict[str, Any]:
+        """Copy an SD file out (on an ended session, from the kept SD folder, with no holder)."""
+        if self._end_record() is not None or _read_json(self.folder / "holder.json") is None:
+            size = copy_out(sd_folder(self.folder), rel, Path(dest))
+            return {"ok": True, "exit_code": 0, "op": "copy_sd", "session": self.name, "dest": str(dest), "bytes": size,
+                    "note": "a guest may not have flushed a file it still has open"}
+        reply = self.call("copy_sd", {"rel": rel, "dest": str(Path(dest).resolve())})
+        _raise_for_error(reply)
+        return reply
+
+    def last(self) -> Dict[str, Any]:
+        """The last reply (``last.json``), also of an ended session."""
+        data = _read_json(self.folder / "last.json")
+        if data is None:
+            raise ArgumentError("no reply yet: run a do first")
+        return data
+
+    def stop(self, keep: bool = False) -> Dict[str, Any]:
+        """End the session; returns the end record."""
+        reply = self.call("stop", {"keep": keep})
+        _raise_for_error(reply)
+        return reply["end"]
+
+
+def _raise_for_error(reply: Dict[str, Any]) -> None:
+    """A reply that is an error (it has ``error`` and no result) raises: ArgumentError for exit 2, else HostError."""
+    error = reply.get("error")
+    if not error:
+        return
+    text = f"{error.get('class')}: {error.get('message')}"
+    raise (ArgumentError(error["message"]) if reply.get("exit_code") == 2 else HostError(text))
+
+
+def attach(name: str) -> LiveSession:
+    """A handle on session ``name``. Raises SessionNotFound, or SessionEnded (with the end record) when it has ended."""
+    _check_name(name)
+    folder = live_root() / name
+    if not folder.is_dir():
+        raise SessionNotFound(f"no live session named {name}")
+    session = LiveSession(name, folder, _read_json(folder / "ready.json"))
+    end = session._end_record()
+    if end is not None:
+        raise SessionEnded(name, end)
+    if not _alive(folder):
+        raise session._gone()
+    return session
+
+
+# ---- list and clean ----
+def _is_session(folder: Path) -> bool:
+    """A session folder, not ``slots`` or a stray folder: it has a ``session.json`` or an ``end.json``."""
+    return folder.is_dir() and NAME_RE.match(folder.name) is not None and (
+        (folder / "session.json").exists() or (folder / "end.json").exists() or (folder / "start.lock").exists())
+
+
+def _info(folder: Path, label: str) -> SessionInfo:
+    holder = _read_json(folder / "holder.json") or {}
+    config = _read_json(folder / "session.json") or {}
+    end, last = _read_json(folder / "end.json"), _read_json(folder / "last.json")
+    ready = _read_json(folder / "ready.json")
+    if end is not None:
+        state = f"ended:{end.get('reason')}"
+    elif _alive(folder):
+        state = "alive" if ready is not None else "booting"
+    else:
+        state = "dead"
+    frames = (end or last or ready or {}).get("frame_total", 0)
+    stamp = folder / ("last.json" if last is not None else "ready.json")
+    idle = round(time.time() - stamp.stat().st_mtime, 1) if state == "alive" and stamp.exists() else None
+    size = sum(f.stat().st_size for f in folder.rglob("*") if f.is_file() and not f.is_symlink()) / 1e6
+    return SessionInfo(label, state, holder.get("pid"), int(frames or 0), idle, Path(config.get("app", "")).name,
+                       round(size, 1), holder.get("route", ""), folder)
+
+
+def sessions(all: bool = False) -> List[SessionInfo]:
+    """The sessions under the live root (``all`` adds the moved ones in ``_ended/``)."""
+    root = live_root()
+    if not root.is_dir():
+        return []
+    found = [_info(p, p.name) for p in sorted(root.iterdir()) if _is_session(p)]
+    if all and (root / "_ended").is_dir():
+        found += [_info(p, f"_ended/{p.name}") for p in sorted((root / "_ended").iterdir()) if p.is_dir()]
+    return found
+
+
+def clean(all: bool = False, older_than_h: float = 0.0) -> List[str]:
+    """Remove ended sessions that are not alive and older than ``older_than_h`` hours; returns what was removed.
+
+    Without ``all`` the files ``recipe-*.txt`` and ``end.json`` stay; with it the whole folder goes. A session whose
+    ``holder.lock`` or ``start.lock`` is held is never touched.
+    """
+    root = live_root()
+    removed: List[str] = []
+    if not root.is_dir():
+        return removed
+    folders = [p for p in sorted(root.iterdir()) if _is_session(p)]
+    if (root / "_ended").is_dir():
+        folders += [p for p in sorted((root / "_ended").iterdir()) if p.is_dir()]
+    for folder in folders:
+        if _alive(folder) or time.time() - folder.stat().st_mtime < older_than_h * 3600:
+            continue
+        if all:
+            shutil.rmtree(folder, ignore_errors=True)
+        else:
+            keep = [f for f in folder.iterdir() if f.name == "end.json" or re.match(r"recipe-.*\.txt$", f.name)]
+            if not keep and not (folder / "end.json").exists() and _read_json(folder / "ready.json") is None \
+                    and _read_json(folder / "session.json") is None:
+                continue
+            for item in folder.iterdir():
+                if item in keep:
+                    continue
+                shutil.rmtree(item, ignore_errors=True) if item.is_dir() else item.unlink(missing_ok=True)
+        removed.append(str(folder.relative_to(root)))
+    return removed
+
+
+# ---- the command line ----
+def exit_code_of(exc: BaseException) -> int:
+    """The exit code of an error: 14 for a missing or ended session, else the table of ``libazahar._cli``."""
+    from . import _cli
+    if isinstance(exc, (SessionNotFound, SessionEnded)):
+        return EXIT_GONE
+    return _cli.exit_code_of(exc)
+
+
+def _embed(reply: Dict[str, Any], mode: str) -> None:
+    """Add ``top_b64`` and ``bottom_b64`` to the shots of ``reply`` (all of them, or the last one)."""
+    shots = reply.get("shots") or []
+    chosen = shots if mode == "all" else shots[-1:] if mode == "last" else []
+    for shot in chosen:
+        for side in ("top", "bottom"):
+            try:
+                shot[f"{side}_b64"] = base64.b64encode(Path(shot[side]).read_bytes()).decode("ascii")
+            except OSError:
+                shot[f"{side}_b64"] = None
+
+
+def _plain(reply: Dict[str, Any]) -> str:
+    """The reply as lines: ``key=value`` facts, one line per shot and log line, then ``exit_code``."""
+    lines: List[str] = []
+    for key, value in reply.items():
+        if key in ("shots", "log", "end", "error", "fault", "exit_code", "recipe"):
+            continue
+        if isinstance(value, (dict, list)):
+            value = json.dumps(value, ensure_ascii=True)
+        lines.append(f"{key}={value}")
+    for shot in reply.get("shots") or []:
+        lines.append(f"shot {shot['frame_total']}: {shot['top']} {shot['bottom']}")
+    lines.extend(reply.get("log") or [])
+    if reply.get("recipe"):
+        lines.append(f"recipe segment={reply['recipe']['segment']} frames={reply['recipe']['frames'][0]}..{reply['recipe']['frames'][1]}")
+    if reply.get("fault"):
+        f = reply["fault"]
+        lines.append(f"fault {f['kind']} addr={f['addr']:#x} pc={f['pc']:#x} size={f['size']} frame={f['frame']} count={f['count']}")
+    if reply.get("error"):
+        lines.append(f"error {reply['error']['class']}: {reply['error']['message']}")
+    if reply.get("end"):
+        end = reply["end"]
+        lines.append(f"end reason={end.get('reason')} frame_total={end.get('frame_total')}")
+    lines.append(f"exit_code={reply['exit_code']}")
+    return "\n".join(lines)
+
+
+def _failure(exc: BaseException) -> Dict[str, Any]:
+    reply: Dict[str, Any] = {"ok": False, "exit_code": exit_code_of(exc),
+                             "error": {"class": type(exc).__name__, "message": str(exc)}}
+    if isinstance(exc, SessionEnded):
+        reply["end"] = exc.end
+    return reply
+
+
+def _steps_text(args: argparse.Namespace) -> str:
+    if args.b64 is not None:
+        try:
+            return base64.b64decode(args.b64, validate=True).decode("utf-8")
+        except (ValueError, UnicodeDecodeError):
+            raise ArgumentError("--b64 is not base64 of UTF-8 text") from None
+    if args.steps == "-":
+        return sys.stdin.read()
+    if args.steps is None:
+        raise ArgumentError("do needs STEPS, - (stdin) or --b64 TEXT")
+    return args.steps
+
+
+def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
+    """Run one verb and return its reply dict (with ``exit_code``)."""
+    verb = args.verb
+    if verb == "start":
+        session = start(args.name, args.app, sd_seed=args.sd_seed, sd_files=args.sd_file, sd_links=args.sd_link,
+                        link_min=None if args.link_min is None else int(args.link_min * 1024 * 1024), state=args.state,
+                        idle_min=args.idle, exact=False if args.no_exact else None, fault=args.fault, log=args.log,
+                        max_sessions=args.max, slot_wait=args.slot_wait, boot_timeout=args.boot_timeout,
+                        wait=not args.no_wait, elf=args.elf)
+        return {"ok": True, "exit_code": 0, "op": "start", **{"name": args.name}, **session.ready}
+    if verb == "list":
+        return {"ok": True, "exit_code": 0, "op": "list",
+                "sessions": [{"name": i.name, "state": i.state, "pid": i.pid, "frames": i.frames, "idle_s": i.idle_s,
+                              "app": i.app, "size_mb": i.size_mb, "route": i.route} for i in sessions(args.all)]}
+    if verb == "clean":
+        return {"ok": True, "exit_code": 0, "op": "clean",
+                "removed": clean(args.all, args.older_than or 0.0)}
+    _check_name(args.name)
+    if verb in ("copy-sd", "last"):
+        folder = live_root() / args.name
+        if not folder.is_dir():
+            raise SessionNotFound(f"no live session named {args.name}")
+        session = LiveSession(args.name, folder)
+        if verb == "last":
+            return session.last() if _read_json(folder / "last.json") else _raise(ArgumentError("no reply yet: run a do first"))
+        return session.copy_sd(args.rel, args.dest)
+    session = attach(args.name) if verb != "wait" else _attach_any(args.name)
+    if verb == "wait":
+        return {"ok": True, "exit_code": 0, "op": "wait", **session.wait(args.timeout)}
+    if verb == "do":
+        return session.call("do", {"steps": _steps_text(args), "no_shot": args.no_shot}, args.wait, args.timeout)
+    if verb == "shot":
+        return session.call("shot")
+    if verb == "save-state":
+        return session.call("save_state", {"path": str(args.path.resolve())})
+    if verb == "load-state":
+        return session.call("load_state", {"path": str(args.path.resolve()), "no_show": args.no_show})
+    if verb == "stop":
+        return session.call("stop", {"keep": args.keep})
+    raise ArgumentError(f"unknown verb {verb}")
+
+
+def _raise(exc: BaseException) -> Dict[str, Any]:
+    raise exc
+
+
+def _attach_any(name: str) -> LiveSession:
+    """``wait`` may attach to a session that is still booting."""
+    folder = live_root() / name
+    if not folder.is_dir():
+        raise SessionNotFound(f"no live session named {name}")
+    return LiveSession(name, folder)
+
+
+def command_live(args: argparse.Namespace) -> int:
+    """``python -m libazahar live VERB ...``: print one JSON object (or lines with ``--plain``); returns its exit code."""
+    plain = getattr(args, "plain", False)
+    embed = getattr(args, "embed", None)
+    if plain and embed is not None:
+        print(json.dumps({"ok": False, "exit_code": 2, "error": {"class": "ArgumentError",
+                                                                   "message": "--plain refuses --embed"}}))
+        return 2
+    try:
+        reply = _run_verb(args)
+    except LibAzaharError as exc:
+        reply = _failure(exc)
+    except OSError as exc:
+        reply = {"ok": False, "exit_code": 13, "error": {"class": type(exc).__name__, "message": str(exc)}}
+    if embed != "none" and not plain and "shots" in reply and getattr(args, "verb", "") in ("do", "shot", "last",
+                                                                                           "save-state", "load-state"):
+        _embed(reply, embed or "all")
+    print(_plain(reply) if plain else json.dumps(reply, ensure_ascii=True))
+    return int(reply["exit_code"])
+
+
+def add_parser(sub: Any) -> None:
+    """Add the ``live`` subparser tree to ``sub`` (the subparsers action of ``_cli.build_parser``)."""
+    from ._cli import _bounded, _positive_int
+    live = sub.add_parser("live", help="live sessions: an emulator that stays open between calls",
+                          description="Live sessions (docs/USING.md section 2b). JSON by default; --plain prints lines.")
+    verbs = live.add_subparsers(dest="verb", required=True, metavar="VERB")
+
+    def verb(name: str, help_text: str, session: bool = True, output: bool = True) -> argparse.ArgumentParser:
+        p = verbs.add_parser(name, help=help_text, description=help_text)
+        if session:
+            p.add_argument("name", metavar="NAME", help="the session name ([A-Za-z0-9_-], 1 to 32 characters)")
+        if output:
+            p.add_argument("--plain", action="store_true", help="print lines instead of one JSON object")
+        return p
+
+    def embed_flag(p: argparse.ArgumentParser) -> None:
+        p.add_argument("--embed", choices=("all", "last", "none"), default=None,
+                       help="embed the shots as base64 in the JSON: all (default), last or none")
+
+    p = verb("start", "start a session (it keeps running after this call ends)")
+    p.add_argument("app", metavar="APP", help="the .3dsx / .cia / .elf file")
+    p.add_argument("--sd-seed", type=Path, metavar="DIR", help="a folder placed on the SD card")
+    p.add_argument("--sd-file", action="append", default=[], metavar="SRC=REL", help="copy SRC to SD path REL, replacing the seed's file (repeatable)")
+    p.add_argument("--sd-link", action="append", default=[], metavar="SRC=REL", help="clone or hard-link SRC to SD path REL (repeatable)")
+    p.add_argument("--link-min", type=float, metavar="MB", help="seed files of this many MB or more are cloned or linked (default 16)")
+    p.add_argument("--state", type=Path, metavar="P", help="boot from this savestate")
+    p.add_argument("--idle", type=float, default=30, metavar="MIN", help="end after this many idle minutes (default 30, 0 = never)")
+    p.add_argument("--log", metavar="REL", help="an SD file whose new lines each do reports")
+    p.add_argument("--no-exact", action="store_true", help="turn exact inputs off")
+    p.add_argument("--fault", choices=("die", "off"), default="die", help="a memory fault ends the session (die, default) or is ignored (off)")
+    p.add_argument("--max", type=_bounded(MAX_LIVE), metavar="N", help="live sessions allowed (1..4, default LAZ_LIVE_MAX or 2)")
+    p.add_argument("--slot-wait", type=float, default=60, metavar="S", help="seconds to wait for a machine slot (default 60)")
+    p.add_argument("--boot-timeout", type=float, default=300, metavar="S", help="boot limit in seconds (default 300)")
+    p.add_argument("--no-wait", action="store_true", help="return as soon as the holder runs; then use live wait")
+    p.add_argument("--elf", type=Path, metavar="PATH", help="the app's ELF")
+    p = verb("wait", "wait until a session is ready")
+    p.add_argument("--timeout", type=float, metavar="S", help="give up after S seconds (exit 12)")
+    p = verb("do", "run steps: press A 6; hold B 30; wait 10; touch 100 80; shot (docs/USING.md 2b)")
+    p.add_argument("steps", nargs="?", metavar="STEPS", help="the steps, or - to read them from stdin")
+    p.add_argument("--b64", metavar="TEXT", help="the steps, base64-encoded")
+    p.add_argument("--no-shot", action="store_true", help="no automatic shot of the last frame")
+    p.add_argument("--wait", type=float, default=CALL_WAIT_S, metavar="S", help="wait up to S seconds for a call in progress (default 600; exit 13 busy)")
+    p.add_argument("--timeout", type=float, metavar="S", help="give up on the reply after S seconds (exit 12; the session goes on)")
+    embed_flag(p)
+    p = verb("shot", "a shot of the frame now (exit 2 before any frame)")
+    embed_flag(p)
+    p = verb("save-state", "save a state")
+    p.add_argument("path", type=Path, metavar="P")
+    embed_flag(p)
+    p = verb("load-state", "load a state; runs one frame and shoots it unless --no-show")
+    p.add_argument("path", type=Path, metavar="P")
+    p.add_argument("--no-show", action="store_true", help="no frame and no shot after the load")
+    embed_flag(p)
+    p = verb("copy-sd", "copy a file out of the session's SD card (also after it ended)")
+    p.add_argument("rel", metavar="REL", help="the path under the SD root")
+    p.add_argument("dest", metavar="DEST", help="where to put the copy")
+    p = verb("last", "the last reply of the session")
+    embed_flag(p)
+    p = verb("stop", "end the session")
+    p.add_argument("--keep", action="store_true", help="keep sys/ (the SD card and caches)")
+    p = verb("list", "the sessions", session=False)
+    p.add_argument("--all", action="store_true", help="include the ended ones moved to _ended/")
+    p = verb("clean", "remove ended sessions (not recipes or end records, unless --all)", session=False)
+    p.add_argument("--all", action="store_true", help="remove everything of an ended session")
+    p.add_argument("--older-than", type=float, metavar="H", help="only sessions idle for H hours or more")

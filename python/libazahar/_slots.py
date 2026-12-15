@@ -32,7 +32,8 @@ if _WIN:
 else:
     import fcntl
 
-__all__ = ["DEFAULT_CAP", "Slot", "SlotTimeout", "LoadWarning", "slot_dir", "cap", "acquire", "warn_if_loaded", "waited_in"]
+__all__ = ["DEFAULT_CAP", "Slot", "SlotTimeout", "LoadWarning", "slot_dir", "cap", "acquire", "warn_if_loaded", "waited_in",
+           "probe_free", "try_lock"]
 
 DEFAULT_CAP = 4                 # tools/speed_table.py cap_rule on a real 3D scene, docs/research/real-scene-v3.md
 MAX_CAP = 64
@@ -163,6 +164,48 @@ def _try_round(folder: Path, slots: int) -> Optional[tuple]:
             raise
         return index, fd, path
     return None
+
+
+def _win_try(path: Path) -> Optional[int]:
+    """Windows: open ``path`` with share mode 0 (OPEN_ALWAYS); the handle, or None on a sharing violation."""
+    try:
+        return int(_winapi.CreateFile(str(path), _winapi.GENERIC_READ | _winapi.GENERIC_WRITE, 0, 0,
+                                      OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0))
+    except OSError as exc:
+        if getattr(exc, "winerror", None) in (ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION):
+            return None
+        raise
+
+
+def try_lock(path: Path) -> Optional[Slot]:
+    """One non-blocking take of the lock file ``path`` (flock on POSIX, share mode 0 on Windows).
+
+    Returns a Slot (``index`` -1) that holds it until ``release()``, or None when another holder has it. The file is
+    made when missing.
+    """
+    path = Path(path)
+    if _WIN:
+        handle = _win_try(path)
+        return None if handle is None else Slot(-1, handle, path, 0.0)
+    fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(fd)
+        return None
+    except BaseException:
+        os.close(fd)
+        raise
+    return Slot(-1, fd, path, 0.0)
+
+
+def probe_free(path: Path) -> bool:
+    """True when nobody holds the lock file ``path``. Takes it for a moment and lets go at once."""
+    lock = try_lock(path)
+    if lock is None:
+        return False
+    lock.release()
+    return True
 
 
 def acquire(timeout: Optional[float] = None) -> Slot:
