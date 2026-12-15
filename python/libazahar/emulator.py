@@ -667,6 +667,22 @@ class Emulator:
         target = str(Path(path).resolve())
         self._client.request("load_state", (target,), self._state_wait(Path(target + ".sd"), timeout))
 
+    def reset(self) -> None:
+        """Reset the guest as the console's reset does: the core reloads the app (the SD card is left as it is, the
+        frame counters keep going). A shot before the next frame raises HostError. The wait is ``boot_timeout``, not
+        ``timeout``, because a reset is a boot. Raises BootError when the reload fails: the emulator is then dead and
+        only ``close()`` works."""
+        self._live()
+        self._client.request("reset", (), Wait(total=self.boot_timeout))
+
+    def _probe(self, addr: int, pages: int) -> bytes:
+        """The mapped-page bitmap of ``pages`` pages from the page-aligned ``addr`` (our core only; quiet on unmapped
+        pages). Bit ``i % 8`` of byte ``i // 8`` is 1 when page ``i`` is mapped. The domain list is built on this."""
+        self._live()
+        _, raw = self._client.request("probe", (int(addr), int(pages)), Wait(total=self.timeout))
+        assert isinstance(raw, bytes) and len(raw) == (pages + 7) // 8
+        return raw
+
     def threads(self) -> Tuple[ThreadInfo, ...]:
         """Every guest thread on every core, with its pc, lr, sp and cpsr, read between batches (core lazpy.2).
         System-module threads are listed too: filter by ``pid``. Raises NeedsLazpyCore on the stock core and on a
