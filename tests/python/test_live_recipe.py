@@ -129,7 +129,7 @@ def test_cstick_step_gives_nine_field_records_and_the_same_held_stick_per_frame(
     assert rows[2][-2:] == ["1000", "-500"] and rows[3][-2:] == ["0", "0"]
     pairs = _cli.parse_script(folder / "recipe-1.txt")
     records, _ = fold(pairs, 11, Held())
-    changes = {records[i]: (records[i + 7], records[i + 8]) for i in range(0, len(records), 9)}
+    changes = {records[i]: (records[i + 7], records[i + 8]) for i in range(0, len(records), 15)}
     held, per_frame = (0, 0), {}
     for frame in range(1, 12):                                   # the stick the replay holds on each frame
         held = changes.get(frame, held)
@@ -150,7 +150,7 @@ def test_a_duplicate_frame_line_parses_to_the_later_state(tmp_path) -> None:
     script.write_text("5 1 0 0 0 0 0\n# do 2 frames 5..9: next\n5 2 0 0 0 0 0\n9 0 0 0 0 0 0\n")
     pairs = _cli.parse_script(script)
     records, _ = fold(pairs, 9, Held())
-    on_five = [records[i + 1] for i in range(0, len(records), 9) if records[i] == 5]
+    on_five = [records[i + 1] for i in range(0, len(records), 15) if records[i] == 5]
     assert on_five == [2], on_five                               # one record on frame 5, the later one (buttons 2)
 
 

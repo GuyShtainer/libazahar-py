@@ -100,11 +100,11 @@ def test_script_leading_zero_is_decimal_and_hex_is_hex(tmp_path):
 
 
 @pytest.mark.parametrize("text, match", [
-    ("1 2 3\n", r"line 1: expected 7 or 9 fields, got 3"),
+    ("1 2 3\n", r"line 1: expected 7, 9 or 15 fields, got 3"),
     ("\n1 0x0x10 0 0 0 0 0\n", r"line 2: .*0x0x10"),
     ("1 0 0 0 0 0 99999999999\n", r"line 1: .*int32"),
-    ("1 0 0 0 0 0 0 0\n", r"line 1: expected 7 or 9 fields, got 8"),
-    ("1 0 0 0 0 0 0 0 0 0\n", r"line 1: expected 7 or 9 fields, got 10"),
+    ("1 0 0 0 0 0 0 0\n", r"line 1: expected 7, 9 or 15 fields, got 8"),
+    ("1 0 0 0 0 0 0 0 0 0\n", r"line 1: expected 7, 9 or 15 fields, got 10"),
     ("1 0 0 0 0 0 0\x00\n", r"line 1: NUL"),
     ("1 0 0 0 0 0 0 #" + "x" * 520 + "\n", r"line 1: the line is .* over the 511"),
 ])
@@ -208,7 +208,7 @@ def test_guest_exit_is_code_10(tmp_path, capsys):
 
 def test_bad_script_exits_2(tmp_path, capsys):
     code, _, errtext = run_cli(capsys, "run", "a", "--frames", "2", "--inputs", str(script(tmp_path, "1 2\n")), "--workdir", str(tmp_path))
-    assert code == 2 and "expected 7 or 9 fields" in errtext and FakeEmu.last is None
+    assert code == 2 and "expected 7, 9 or 15 fields" in errtext and FakeEmu.last is None
 
 
 def test_missing_script_exits_2_and_makes_no_folder(tmp_path, monkeypatch, capsys):

@@ -29,7 +29,7 @@ static int exported(const char *name)
 
 static void test_exports(void)
 {
-    check(AZH_ABI_VERSION == 7, "abi 7 number");
+    check(AZH_ABI_VERSION >= 7, "abi 7 or later");
     check(exported("azh_reset") == 1, "azh_reset is exported");
     check(exported("azh_mem_probe") == 1, "azh_mem_probe is exported");
     check(exported("azh_read") == 1 && exported("azh_boot") == 1, "older exports stay");

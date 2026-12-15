@@ -14,7 +14,7 @@ static void test_cstick(void)
     azh_held h;
     char err[200];
 
-    check(AZH_INPUT_INTS == 9 && AZH_IN_CSTICK_X == 7 && AZH_IN_CSTICK_Y == 8 && AZH_STOP_FAULT == 7 &&
+    check(AZH_INPUT_INTS >= 9 && AZH_IN_CSTICK_X == 7 && AZH_IN_CSTICK_Y == 8 && AZH_STOP_FAULT == 7 &&
           AZH_ABI_VERSION >= 6, "abi 6 constants");
     memset(r, 0, sizeof r);
     r[AZH_IN_FRAME] = 1;
@@ -48,7 +48,7 @@ static void test_script(void)
     check(azh__script_line("3 0x8 10 20 1 100 -100", rec) == AZH_SCRIPT_INTS, "script: 7 fields parse");
     check(rec[AZH_IN_FRAME] == 3 && rec[AZH_IN_BUTTONS] == 8 && rec[AZH_IN_CIRCLE_Y] == -100, "script: fields");
     check(rec[AZH_IN_CSTICK_X] == 0 && rec[AZH_IN_CSTICK_Y] == 0, "script: fields 7-8 read as 0");
-    check(azh__script_line("3 0 0 0 0 0 0 5 5", rec) == -1, "script: 9 fields are trailing junk");
+    check(azh__script_line("3 0 0 0 0 0 0 5 5", rec) == 9, "script: 9 fields parse (ABI 8; the C-stick)");
     check(azh__script_line("3 0 0 0 0 0", rec) == 6, "script: 6 fields count 6 (the caller refuses it)");
 }
 

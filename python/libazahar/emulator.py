@@ -17,7 +17,7 @@ from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Seque
 from . import _abi, _cfg, _cheats, _paths, elf as _elf
 from ._client import Wait, WorkerClient, reap_process
 from .errors import ArgumentError, BootError, GuestError, HostError
-from .inputs import Buttons, Circle, CStick, Held, Item, Touch, _TouchUp, apply_item, check_buttons, fold, held_after
+from .inputs import Buttons, Circle, CStick, Held, Motion, Item, Touch, _TouchUp, apply_item, check_buttons, fold, held_after
 from .memory import Memory
 from .results import MemoryFault, RunResult, SaveInfo, Shot, Stats, ThreadInfo, WatchRow
 from .title import TitleInfo, title_info
@@ -29,6 +29,7 @@ MAX_EVERY = 100_000
 STATE_EXTRA_S = 10.0
 STATE_COPY_BPS = 20 * 1024 * 1024    # a slow-disk floor for the SD copy a state save or load makes (bytes per second)
 RECORD_FRAME_IGNORED = 1
+MOTION_OPTION = ("citra_enable_motion", "enabled")
 Options = Union[Mapping[str, str], Sequence[Tuple[str, str]], None]
 
 
@@ -232,7 +233,9 @@ class Emulator:
     the SD folder first and keeps the rest of ``sys/`` (the warm shader cache). ``timeout`` is how long the heartbeat
     may stand still during a ``run`` (no new frame), not a bound on the batch; ``boot_timeout`` covers ``start`` and
     the first frames (shader compiles). ``app`` and ``workdir`` are read-only; ``timeout`` and
-    ``boot_timeout`` (seconds) may be set at any time. Raises ArgumentError (also a ValueError; includes a missing
+    ``boot_timeout`` (seconds) may be set at any time. ``motion=True`` adds ``citra_enable_motion=enabled`` so the guest
+    reads the held :class:`Motion` (accel exact; gyro scaled by the core from the host's frame time, not repeatable);
+    without it the core keeps its own emulated motion. Raises ArgumentError (also a ValueError; includes a missing
     ``sd_seed`` folder), BootError, HostError (includes an unreadable profile), SlotTimeout, HostTimeout, HostCrashed.
     """
 
@@ -240,7 +243,7 @@ class Emulator:
                  state: Union[str, Path, None] = None, core: Union[str, Path, None] = None, options: Options = None,
                  timeout: float = 30.0, boot_timeout: float = 300.0, fresh_sd: bool = False,
                  elf: Union[str, Path, None] = None, cheats: _cheats.Cheats = None,
-                 keyboard_text: Optional[str] = None) -> None:
+                 keyboard_text: Optional[str] = None, motion: bool = False) -> None:
         self.timeout = _seconds(timeout, "timeout")
         self.boot_timeout = _seconds(boot_timeout, "boot_timeout")
         self._app = Path(app).resolve()
@@ -255,6 +258,7 @@ class Emulator:
             _cfg.encode(keyboard_text)
         if isinstance(cheats, os.PathLike):
             cheats = Path(cheats)
+        self._motion = bool(motion)
         self._held = Held()
         self._is_lazpy = False
         self._title: Optional[TitleInfo] = None
@@ -351,6 +355,8 @@ class Emulator:
         if sd_seed is not None and state is None:
             shutil.copytree(sd_seed, self._sd, symlinks=False, dirs_exist_ok=True)
         pairs = _read_profile(_paths.profile_path()) + _pairs(options)
+        if self._motion:
+            pairs.append(MOTION_OPTION)         # the profile has it disabled: the core then keeps its own motion
         lazpy_file = _paths.lazpy_profile()
         lazpy_pairs = _read_profile(lazpy_file) if lazpy_file is not None else []
         self._client.spawn(self.boot_timeout)
@@ -659,11 +665,14 @@ class Emulator:
 
     # ---- input now ----
     def set_input(self, buttons: Union[Buttons, int, None] = None, touch: Union[Touch, _TouchUp, None] = None,
-                  circle: Optional[Circle] = None, cstick: Optional[CStick] = None) -> None:
-        """Change the held input now; an argument left as None keeps its part of the held state."""
+                  circle: Optional[Circle] = None, cstick: Optional[CStick] = None,
+                  motion: Optional[Motion] = None) -> None:
+        """Change the held input now; an argument left as None keeps its part of the held state.
+
+        ``motion`` reaches the guest only when the Emulator was made with ``motion=True``."""
         self._live()
         held = self._held
-        for item in (buttons, touch, circle, cstick):
+        for item in (buttons, touch, circle, cstick, motion):
             if item is not None:
                 held = apply_item(held, item)
         kind, _ = self._client.request("set_input", (held.as_record(RECORD_FRAME_IGNORED),),
