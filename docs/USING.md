@@ -105,7 +105,7 @@ keeps lines). For replaying a session's recorded inputs see section 10a (`recipe
 
 Verbs: `start NAME APP [--sd-seed DIR] [--sd-file SRC=REL]... [--sd-link SRC=REL]... [--link-min MB] [--state P]
 [--idle MIN] [--log REL] [--no-exact] [--fault die|off] [--max N] [--slot-wait S] [--boot-timeout S] [--no-wait]
-[--elf P] [--watch TARGET:BYTES]...`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
+[--elf P] [--watch TARGET:BYTES]... [--motion] [--cheats FILE] [--keyboard-text TEXT]`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
 [--timeout S]`; `shot NAME`; `peek NAME TARGET LEN`; `threads NAME`; `domains NAME`; `search NAME VALUE [--width W] [--domain D]... [--limit N]`
 and `search NAME --narrow OP [VALUE]`; `reset NAME [--shot]`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `copy-sd NAME REL DEST`; `last
 NAME`; `stop NAME [--keep]`; `list [--all]`; `clean [--all] [--older-than H]`; and `recipe`, which section 10a
@@ -123,6 +123,7 @@ Steps for `do` (joined by `;` or newlines):
 | `until FILE TEXT N` | up to N | runs until the SD file FILE (relative, no `..`) holds TEXT (1..255 bytes, spaces allowed; checked every 30 frames), at most N frames. Last step only: a step after it is an error. The reply's `stopped_by` is `sd_text` when it hit, and the automatic last shot is taken where it stopped |
 | `circle X Y N` | N | the circle pad is held at X Y for N frames, then returns to centre |
 | `cstick X Y N` | N | the C-stick is held at X Y (-32767..32767, up is positive) for N frames, then returns to centre; ZL and ZR are keys (`press ZR 6`, `hold ZL 10`) |
+| `motion AX AY AZ GX GY GZ N` | N | the accelerometer (milli-g, 3DS axes, limit 16000, lying flat is `0 0 -1000`) and gyro (milli-degrees per second, limit 1000000) are held for N frames, then return to neutral. Needs a session started with `--motion` (exit 2 otherwise) and live protocol 4. Accel reaches the guest exactly; the gyro only roughly (section 6b) |
 | `wait N` | N | run N frames with the input as it is |
 | `shot` | 0 | a shot of the frame now |
 
@@ -137,11 +138,22 @@ Limits per `do`: 36,000 frames, 4,096 steps and 64 shots, the automatic one incl
 `threads`, one object per guest thread (`tid`, `pid`, `status`, `status_name`, `core`, `priority`, `is_current`, `pc`,
 `lr`, `sp`, `cpsr`); it needs our core lazpy.2 or later (exit 13 otherwise).
 
-Live protocol number: `session.json`, `ready.json` and the `status` reply carry `protocol` (3 now; a session of an
-older version has none, which counts as 1). `until`, `drag`, `--audio` and `threads` need 2, and `domains`, `search` and
-`reset` need 3: on an older session they fail at once with exit 2, "<verb> needs live protocol N: restart the session: it
+Live protocol number: `session.json`, `ready.json` and the `status` reply carry `protocol` (4 now; a session of an
+older version has none, which counts as 1). `until`, `drag`, `--audio` and `threads` need 2, `domains`, `search` and
+`reset` need 3, and the `motion` step needs 4: on an older session they fail at once with exit 2, "<verb> needs live protocol N: restart the session: it
 runs older code" (stop it and start it again). A session keeps the code it started with, so this happens after an
 upgrade of a session that was already running.
+
+**`start --motion`, `--cheats FILE`, `--keyboard-text TEXT` (protocol 4).** `--motion` lets the guest read the `motion`
+step (the same core option as `run --motion`, section 6b). `--cheats FILE` copies the Gateway cheat file into the
+session folder (`cheats.txt`) before the holder boots and places it as `run --cheats` does (section 14a); a file that
+cannot be read is exit 2 and no session. `--keyboard-text TEXT` is the text the app's software keyboard returns: 1 to
+10 characters on one line, not with `--state` (exit 2). The recipe header records them (`# motion: on`,
+`# cheats: PATH` pointing at the session's copy, `# keyboard-text: TEXT`), so `live recipe` replays with `--motion`,
+`--cheats` and `--keyboard-text` (a segment that boots from a state leaves the text out: the state carries the name).
+Once a session has held motion, every recipe line is the 15-field record (a short line keeps motion in the Python
+script reader but resets it in the C one), and the recipe's caveats say the gyro replays only roughly: compare accel
+lines exactly and gyro lines by sign.
 
 **`domains`, `search` and `reset` (protocol 3; our core only for the first two).** `domains NAME` returns `domains`,
 one `{"name", "base", "size"}` per run of mapped guest pages (the same list as `emu.memory.domains()`, section 12a).

@@ -118,12 +118,12 @@ def test_cli_search_and_narrow(cli):
         cli("live", "stop", "c2")
 
 
-# ---- protocol 3 ----
+# ---- protocol 3 (the number is now 4) ----
 def test_protocol_three_is_in_session_json(env):
     s = live.start("p1", env)
     try:
-        assert json.loads((s.folder / "session.json").read_text())["protocol"] == 3
-        assert s.call("status")["protocol"] == 3
+        assert json.loads((s.folder / "session.json").read_text())["protocol"] == 4
+        assert s.call("status")["protocol"] == 4
     finally:
         s.stop()
 
