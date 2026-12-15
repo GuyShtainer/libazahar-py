@@ -27,3 +27,5 @@ Set by the phase 11 plan.
 
 ## Lessons and notes
 - None yet.
+- 2026-12-15 (L7a): a `changed` narrow after frames where the searched value did not change empties the kept set; a test
+  must search again before the next narrow. Reset equals a fresh boot is proven only on the test app.

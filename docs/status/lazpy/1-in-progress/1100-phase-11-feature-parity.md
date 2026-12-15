@@ -40,4 +40,11 @@ An opus plan and one review loop pick and order the steps; each step's gate is s
   while a merge is staged blocks the merge commit. Map each lane report as soon as the lane hands back.
 - 2026-12-15 09:41 (measured) A worktree without the dl/ link fails every boot with BootError "cannot load MoltenVK" (runners.md).
 - 2026-12-15 09:52 (measured) The test app's guest tick field s= depends on the app's own code, not only the host: any test app change shifts it. A golden baseline must pair the old host with the new app.
-
+- 2026-12-15 (waves 2-3, D2): a lane that covers several items moves ALL of them to in-progress at launch (1102 sat in
+  not-started while L1 built it). The storage check refuses a commit while a new /tmp report is unmapped, and also
+  refuses a row whose file does not exist yet ("in-use path gone"): map a report when it lands, never ahead.
+  `storage_check.py --unuse` needs the path in in-use.tsv first (add the row, then unuse, delete, drop). Never merge into
+  the main checkout while its fast tier runs there: wait, then merge. Merging is not deploying: D2 built the ABI 7 DLL
+  (D:\lazpy\live\host\ebbb875f34, sha 824639442c313053e86430f1fa8351c24cbd04390b4e0fa7cad66d791e2d698f), but the live
+  install still runs 8778ea7b68 until the restage. L7a raised the live protocol to 3, which is Python only (the DLL is
+  unchanged since ebbb875f34), so the restage stages current main with that DLL.

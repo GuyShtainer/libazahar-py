@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-03 10:51
+asof: 2026-12-15 11:05
 ---
 # libazahar-py status: read this first
 
@@ -7,16 +7,13 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md`.
 
 ## Now
-- v1.4.0 (exact-frame inputs, the guest fault record, ELF symbols and image stats, the Windows state-load leak fix,
-  a fresh macOS core) was published 2026-12-03 10:14. Its files matched their checksums on GitHub; after publishing,
-  the no-compiler route passed on the PC (fresh clone from GitHub) and on a hosted macOS runner, and the Windows
-  emulator CI passed on the published core. Phase 9 is nearly closed.
-- Nothing runs (SlowStop done 2026-12-03 10:51).
-
+- Phase 11 (feature parity with libmgba-py plus 3DS extras): reset, title info, memory domains and search, in-memory
+  states, cheats and keyboard text are done (Mac and PC tests passed; the ABI 7 host DLL is built on the PC). Live
+  sessions gained search, reset and the title (live protocol 3). Nothing runs (SlowStop done 2026-12-15 11:05).
+- v1.4.0 is the published release; phase 10 (live sessions) waits for its end-to-end proof; phase 9 for a quiet rerun.
 ## Next
-- One quiet Mac rerun (state boot alone, and the Mac fresh clone), then phase 9 closes; the PC redeploy for v1.4.0
-  after telling the other projects. See the handoff.
-
+- Restage the PC live install with the new host DLL and tell the requester; then motion (tilt and gyro), the rest of
+  live parity, the as-built review and fixes. See the handoff.
 ## Where each item is
 <!-- generated:begin (python3 -I tools/mkprogress.py; do not edit by hand) -->
 ### libazahar-py (`docs/status/lazpy/`)

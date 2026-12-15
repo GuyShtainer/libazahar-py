@@ -26,3 +26,6 @@ Set by the phase 11 plan.
 
 ## Lessons and notes
 - None yet.
+- 2026-12-15: the "save drains twice" planted fault SURVIVED: the test app's drain runs 0 frames (file route k is 0 too),
+  so a second drain changes nothing visible. Catching it needs an app whose drain runs frames. The app hash is taken once
+  at boot; an app file rewritten after boot is not rehashed.
