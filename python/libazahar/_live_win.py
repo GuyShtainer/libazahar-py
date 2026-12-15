@@ -28,18 +28,37 @@ def pythonw_path(python: str) -> str:
     return str(wide)
 
 
-def protect(folder: Path) -> None:
-    """Give ``folder`` to the current user alone (D16): no inheritance, one full-control grant for the user.
+def _system32() -> Path:
+    return Path(os.environ.get("SYSTEMROOT") or "C:\\Windows") / "System32"
 
-    HostError (exit 13) when ``USERNAME`` is missing or ``icacls`` fails; the caller then retires the folder.
-    """
-    user = os.environ.get("USERNAME")
-    if not user:
-        raise HostError("cannot protect the session folder: USERNAME is not set")
-    domain = os.environ.get("USERDOMAIN")
-    who = f"{domain}\\{user}" if domain else user
+
+def _user_sid() -> str:
+    """The SID of the current user from ``whoami /user`` (System32's, never an MSYS ``whoami`` that comes first on a
+    PATH). A SID needs no account-name lookup: ``USERDOMAIN\\USERNAME`` does not resolve on a machine whose domain
+    variable names a workgroup."""
+    exe = _system32() / "whoami.exe"
     try:
-        done = subprocess.run(["icacls", str(folder), "/inheritance:r", "/grant:r", f"{who}:(OI)(CI)F"],
+        done = subprocess.run([str(exe), "/user", "/fo", "csv", "/nh"], capture_output=True, text=True,
+                              creationflags=CREATE_NO_WINDOW, check=False, timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise HostError(f"cannot protect the session folder: whoami: {exc}") from exc
+    found = [part.strip('"') for part in done.stdout.strip().split(",")]
+    if done.returncode != 0 or len(found) != 2 or not found[1].startswith("S-1-"):
+        raise HostError(f"cannot protect the session folder: whoami gave {done.stdout.strip()[:80]!r}")
+    return found[1]
+
+
+def protect(folder: Path) -> None:
+    """Give ``folder`` to the current user alone (D16): no inheritance, one full-control grant for the user's SID.
+
+    HostError (exit 13) when ``USERNAME`` is missing, the SID cannot be read or ``icacls`` fails; the caller then
+    retires the folder.
+    """
+    if not os.environ.get("USERNAME"):
+        raise HostError("cannot protect the session folder: USERNAME is not set")
+    sid = _user_sid()
+    try:
+        done = subprocess.run([str(_system32() / "icacls.exe"), str(folder), "/inheritance:r", "/grant:r", f"*{sid}:(OI)(CI)F"],
                               capture_output=True, text=True, creationflags=CREATE_NO_WINDOW, check=False, timeout=30)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise HostError(f"cannot protect the session folder: icacls: {exc}") from exc
