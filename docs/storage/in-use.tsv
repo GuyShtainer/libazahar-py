@@ -97,3 +97,5 @@ runs/p11/d4	laz-1110 D4 PC logs and scripts	2026-12-15	phase 11 R done
 /tmp/libazahar-py-p11-fix-b-report.md	laz-1100 lane F part b report	2026-12-15	phase 11 closed
 runs/p11/d4f	laz-1100 final D4 PC logs	2026-12-15	phase 11 closed
 /tmp/libazahar-py-p11-d4-report.md	laz-1110 PC check report	2026-12-15	phase 11 closed
+.claude/worktrees/p11-e2e	laz-1100 E2E script lane worktree	2026-12-15	lane merged
+runs/p11/p11-e2e	laz-1100 E2E script lane output	2026-12-15	lane merged
