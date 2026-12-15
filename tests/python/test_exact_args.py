@@ -107,25 +107,25 @@ def test_cstick_validation():
     assert held.cstick_x == -32767 and held.cstick_y == 32767 and held.circle_x == 0
 
 
-def test_records_are_nine_ints_and_each_item_changes_only_its_part():
+def test_records_are_fifteen_ints_and_each_item_changes_only_its_part():
     out, held = fold([(1, Circle(5, 6)), (1, CStick(7, 8)), (2, Touch(1, 2))], 3, Held())
-    assert len(out) == 2 * _abi.AZH_INPUT_INTS == 18
-    assert tuple(out[:9]) == (1, 0, 0, 0, 0, 5, 6, 7, 8)
-    assert tuple(out[9:]) == (2, 0, 1, 2, 1, 5, 6, 7, 8)
+    assert len(out) == 2 * _abi.AZH_INPUT_INTS == 30
+    assert tuple(out[:15]) == (1, 0, 0, 0, 0, 5, 6, 7, 8, 0, 0, -1000, 0, 0, 0)
+    assert tuple(out[15:]) == (2, 0, 1, 2, 1, 5, 6, 7, 8, 0, 0, -1000, 0, 0, 0)
     assert held_after(out, 1, Held()) == Held(circle_x=5, circle_y=6, cstick_x=7, cstick_y=8)
 
 
-def test_set_input_sends_the_cstick_in_a_nine_int_record(tmp_path):
+def test_set_input_sends_the_cstick_in_a_fifteen_int_record(tmp_path):
     client = FakeClient()
     emu = make(tmp_path, client)
     emu.set_input(cstick=CStick(100, -200))
     (op, args), = client.requests
-    assert op == "set_input" and args[0] == (1, 0, 0, 0, 0, 0, 0, 100, -200)
+    assert op == "set_input" and args[0] == (1, 0, 0, 0, 0, 0, 0, 100, -200, 0, 0, -1000, 0, 0, 0)
     emu.set_input(buttons=1)
-    assert client.requests[1][1][0] == (1, 1, 0, 0, 0, 0, 0, 100, -200)       # the C-stick stays held
+    assert client.requests[1][1][0] == (1, 1, 0, 0, 0, 0, 0, 100, -200, 0, 0, -1000, 0, 0, 0)       # the C-stick stays held
 
 
-def test_the_worker_builds_a_nine_int_record():
+def test_the_worker_builds_a_fifteen_int_record():
     calls = []
 
     class Lib:
@@ -135,9 +135,9 @@ def test_the_worker_builds_a_nine_int_record():
                 return 0
             return call
 
-    _worker._op_set_input(Lib(), ((1, 0, 0, 0, 0, 0, 0, 3, 4),))
+    _worker._op_set_input(Lib(), ((1, 0, 0, 0, 0, 0, 0, 3, 4, 0, 0, -1000, 0, 0, 0),))
     (name, (rec,)), = calls
-    assert name == "azh_set_input" and list(rec) == [1, 0, 0, 0, 0, 0, 0, 3, 4] and len(rec) == 9
+    assert name == "azh_set_input" and list(rec) == [1, 0, 0, 0, 0, 0, 0, 3, 4, 0, 0, -1000, 0, 0, 0] and len(rec) == 15
 
 
 def test_abi_structs_carry_the_new_fields():

@@ -9,10 +9,12 @@ from typing import ClassVar, Iterable, Tuple, Union
 from . import _abi
 from .errors import ArgumentError
 
-__all__ = ["Buttons", "Touch", "Circle", "CStick"]
+__all__ = ["Buttons", "Touch", "Circle", "CStick", "Motion"]
 
 TOUCH_W = 320
 TOUCH_H = 240
+ACCEL_MAX = 16000          # |accel| limit in milli-g per axis (host/azhost.h AZH_ACCEL_MAX)
+GYRO_MAX = 1000000         # |gyro| limit in milli-degrees per second per axis (host/azhost.h AZH_GYRO_MAX)
 
 
 class Buttons(enum.IntFlag):
@@ -74,6 +76,20 @@ class CStick:
 
 
 @dataclass(frozen=True)
+class Motion:
+    """The accelerometer and gyroscope, held until changed. Accel in milli-g (1000 = 1 g, 3DS axes, lying flat is
+    ``accel_z=-1000``, the default), gyro in milli-degrees per second. Needs ``Emulator(motion=True)`` to reach the guest.
+    The guest's accel is exact; its gyro is scaled by the core from the host's frame time and is not repeatable."""
+
+    accel_x: int = 0
+    accel_y: int = 0
+    accel_z: int = _abi.AZH_ACCEL_NEUTRAL_Z
+    gyro_x: int = 0
+    gyro_y: int = 0
+    gyro_z: int = 0
+
+
+@dataclass(frozen=True)
 class Held:
     """The whole held input state (what one record carries)."""
 
@@ -85,14 +101,21 @@ class Held:
     circle_y: int = 0
     cstick_x: int = 0
     cstick_y: int = 0
+    accel_x: int = 0
+    accel_y: int = 0
+    accel_z: int = _abi.AZH_ACCEL_NEUTRAL_Z
+    gyro_x: int = 0
+    gyro_y: int = 0
+    gyro_z: int = 0
 
     def as_record(self, frame: int) -> Tuple[int, ...]:
-        """The 9-int record for ``frame`` (order of AZH_IN_*)."""
+        """The 15-int record for ``frame`` (order of AZH_IN_*)."""
         return (frame, self.buttons, self.touch_x, self.touch_y, self.touch_down, self.circle_x, self.circle_y,
-                self.cstick_x, self.cstick_y)
+                self.cstick_x, self.cstick_y, self.accel_x, self.accel_y, self.accel_z,
+                self.gyro_x, self.gyro_y, self.gyro_z)
 
 
-Item = Union[Buttons, int, Touch, Circle, CStick, _TouchUp]
+Item = Union[Buttons, int, Touch, Circle, CStick, Motion, _TouchUp]
 
 
 def _check_int(value: object, name: str) -> int:
@@ -137,6 +160,16 @@ def check_cstick(x: int, y: int) -> Tuple[int, int]:
     return xi, yi
 
 
+def check_motion(item: Motion) -> Motion:
+    """Validate a motion item: accel within +-16000 mg, gyro within +-1000000 mdps, all integers."""
+    for name, limit in (("accel_x", ACCEL_MAX), ("accel_y", ACCEL_MAX), ("accel_z", ACCEL_MAX),
+                        ("gyro_x", GYRO_MAX), ("gyro_y", GYRO_MAX), ("gyro_z", GYRO_MAX)):
+        value = _check_int(getattr(item, name), name)
+        if not -limit <= value <= limit:
+            raise ArgumentError(f"{name} {value} must be within -{limit}..{limit}")
+    return item
+
+
 def apply_item(held: Held, item: Item) -> Held:
     """The held state after one input item; each kind changes only its own part."""
     if isinstance(item, Touch):
@@ -150,6 +183,10 @@ def apply_item(held: Held, item: Item) -> Held:
     if isinstance(item, CStick):
         x, y = check_cstick(item.x, item.y)
         return replace(held, cstick_x=x, cstick_y=y)
+    if isinstance(item, Motion):
+        check_motion(item)
+        return replace(held, accel_x=item.accel_x, accel_y=item.accel_y, accel_z=item.accel_z,
+                       gyro_x=item.gyro_x, gyro_y=item.gyro_y, gyro_z=item.gyro_z)
     if isinstance(item, (int, Buttons)):
         return replace(held, buttons=check_buttons(int(item)))
     raise ArgumentError(f"unknown input item {item!r}")
@@ -159,7 +196,7 @@ def fold(inputs: Iterable[Tuple[int, Item]], frames: int, held: Held) -> Tuple["
     """Fold (frame, item) pairs into one full record per frame that has an item.
 
     Frames are 1-based within the batch and sorted stably; several items on one frame fold into one record.
-    Returns the flat ``array('i')`` of 7-int records and the held state after the last one. Raises ArgumentError for a
+    Returns the flat ``array('i')`` of 15-int records and the held state after the last one. Raises ArgumentError for a
     frame outside 1..frames or an invalid item.
     """
     pairs = []
