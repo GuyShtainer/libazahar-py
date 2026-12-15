@@ -9,7 +9,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| Final D4 on the PC: brief docs/briefs/p11-d4-final.md (laz-1100) | PC D:\lazpy\p8\p11-d4f | a17379b53c3e277ef | hands back; report /tmp/libazahar-py-p11-d4f-report.md |
+| Windows teardown lane: brief docs/briefs/p11-winreap.md, descendants() lists extra pids on the PC (laz-1100) | PC D:\lazpy\p8\p11-winreap | a6301d155e29aadbe | hands back; report /tmp/libazahar-py-p11-winreap-report.md |
 | Raw-state leak lane: brief docs/briefs/p11-rawleak.md, bisect e608d66..main and fix (laz-1100) | Mac worktree .claude/worktrees/p11-rawleak | af634420f0a12b421 | hands back; report /tmp/libazahar-py-p11-rawleak-report.md |
 - laz-1100 (main): phase 11 parity, plan Rev 1. All lanes merged (L7b 7028228308, lane F c00a7c2); R SHIP WITH CHANGES -> fixed; left: final D4, E2E.
 - laz-1110: DONE 20:42 (PC check green but one load-sensitive phase 10 test, rerun in final D4).
@@ -19,10 +19,13 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Next steps, in order
 1. PC restaged 19:23 (7028228308, ABI 8, protocol 4; 3DP told). The pc runner sub-folder for a restage must be
    p10-pc-stage (install.sh hard-codes it).
-2. Lane F merged and gated (c00a7c2). Next, the plan's final D4 once the running PC check hands back: build the DLL
-   from main on the PC (C changed: LAZ_TEST_RESET_MESSAGE, Y rows, savedrain test), layout check, full suite on Mac and
-   PC with LAZ_REQUIRE_EMULATOR=1 (the RSS gates need load < 10), restage the PC live install (pc sub-folder
-   p10-pc-stage; new DLL folder and sha in install.sh), tell 3DP; then E2E (plan section 6); close laz-1110, laz-1100.
+2. Final D4 done 21:15 (DLL D:\lazpy\live\host\05b43d3157\, sha 2a5b5bda...; full PC suite 1 real failure). When BOTH
+   lanes hand back (raw-state leak on the Mac, Windows teardown on the PC): merge each, gate; if the leak fix touches
+   C, rebuild the PC DLL. Then set install.sh's --host-dll/--host-sha to the newest DLL, restage the PC (sub-folder
+   p10-pc-stage), tell 3DP; E2E on the PC (`tests/p11_e2e.py --out runs/p11-e2e/pc`); Mac full suite with
+   LAZ_CORE_OLD=runs/p9/core-lazpy2/azahar_lazpy_libretro.dylib at load < 10; close laz-1100.
+3. After phase 11: phase 12 host wave (1108 HOME, 1113 right eye, 1114 mic; plan + one opus review first), then
+   phase 13 core wave (1111, 1112, 1115). Guy asked 21:0x for a full-finish estimate: ~24 work hours.
 4. The 3DP session was told of the PC install at 19:23 (7028228308, ABI 8, protocol 4): answer its failing verbs first.
 7. The release page's notes edit (`gh release edit v1.4.0 --notes-file docs/release-notes/v1.4.0.md`): ask Guy.
 8. The PC STAMP full redeploy for v1.4.0, when quiet; tell the dependent projects the new deploy ids first.
