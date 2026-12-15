@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-15 19:14 (main loop)
+As of: 2026-12-15 19:50 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,9 +10,9 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | PC check of L7b + --narrow fix, brief docs/briefs/p11-d4.md (laz-1110) | PC D:\lazpy\p8\p11-d4 | a2599d8eb330b0251 | hands back; report /tmp/libazahar-py-p11-d4-report.md |
-| Final D4 on the PC: DLL from main c00a7c2, layout check, full suite, restage (laz-1100) | PC | main | next; waits for the running PC check |
-- laz-1100 (main): phase 11 parity, plan Rev 1 (docs/plans/phase-11.md). Waves 1-2 merged, wave 3: L7a and motion (L5a+L5b, c224336) merged; D2 done, D3 running.
-- laz-1110 (main): live parity; L4, L7a merged; L7b green, merge after D3 (live protocol 3 -> 4).
+| Final D4 on the PC: brief docs/briefs/p11-d4-final.md (main a4f499f), launch when the PC check hands back (laz-1100) | PC | main | launched |
+- laz-1100 (main): phase 11 parity, plan Rev 1. All lanes merged (L7b 7028228308, lane F c00a7c2); R SHIP WITH CHANGES -> fixed; left: final D4, E2E.
+- laz-1110 (main): live parity; all merged (protocol 4); PC restaged 19:23; left: the PC check (D4 brief) then done.
 - laz-1000 and laz-1006: DONE (phase 10 closed); v1.5.0 only on Guy's word.
 - laz-900 and 909: DONE 19:27 (phase 9 closed). laz-500: paused.
 
@@ -23,8 +23,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
    from main on the PC (C changed: LAZ_TEST_RESET_MESSAGE, Y rows, savedrain test), layout check, full suite on Mac and
    PC with LAZ_REQUIRE_EMULATOR=1 (the RSS gates need load < 10), restage the PC live install (pc sub-folder
    p10-pc-stage; new DLL folder and sha in install.sh), tell 3DP; then E2E (plan section 6); close laz-1110, laz-1100.
-3. Lane F notes: all now briefed to the F lanes (review F1-F15).
-4. The 3DP session was told of the new PC install at 18:24 (77c560abb8, ABI 7, protocol 3): answer its failing verbs first.
+4. The 3DP session was told of the PC install at 19:23 (7028228308, ABI 8, protocol 4): answer its failing verbs first.
 7. The release page's notes edit (`gh release edit v1.4.0 --notes-file docs/release-notes/v1.4.0.md`): ask Guy.
 8. The PC STAMP full redeploy for v1.4.0, when quiet; tell the dependent projects the new deploy ids first.
 9. ClearCache ASK (Guy's yes): 11 phase-9 lane worktrees (0.8 GB), spent run folders runs/p9/* (1.5 GB),
