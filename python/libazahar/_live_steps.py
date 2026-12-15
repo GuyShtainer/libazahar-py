@@ -9,6 +9,8 @@ with ``+``. Frames are batch frames, 1-based.
 | ``hold KEYS N``       | N           | down at f, released at f+N (the next step's first frame)           |
 | ``down KEYS``         | 0           | the held mask changes at f and stays; ``up KEYS`` / ``up all``     |
 | ``touch X Y [N=4]``   | N + 1       | Touch at f, lifted at f+N                                          |
+| ``drag X1 Y1 X2 Y2 N``| N + 2       | Touch at (X1,Y1) on f, a straight line to (X2,Y2) at f+N, lifted at f+N+1 |
+| ``until FILE TEXT N`` | up to N     | runs until the SD FILE holds TEXT (checked every 30 frames), at most N; last step only |
 | ``circle X Y N``      | N           | Circle at f, centred at f+N                                        |
 | ``cstick X Y N``      | N           | C-stick at f, centred at f+N (ZL / ZR are keys: ``hold ZR 10``)    |
 | ``wait N``            | N           | none                                                               |
@@ -16,14 +18,16 @@ with ``+``. Frames are batch frames, 1-based.
 """
 from __future__ import annotations
 
+import os
 import re
+from pathlib import Path
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
 from .errors import ArgumentError
 from .inputs import Buttons, CStick, Circle, Held, Item, Touch, check_circle, check_cstick, check_touch
 
-__all__ = ["Compiled", "compile_steps", "MAX_FRAMES", "MAX_STEPS", "MAX_SHOTS", "KEY_NAMES"]
+__all__ = ["Until", "Compiled", "compile_steps", "MAX_FRAMES", "MAX_STEPS", "MAX_SHOTS", "KEY_NAMES"]
 
 MAX_FRAMES = 36_000
 MAX_STEPS = 4_096
@@ -35,6 +39,15 @@ _INT = re.compile(r"^-?[0-9]+$")
 
 
 @dataclass(frozen=True)
+class Until:
+    """The ``until FILE TEXT N`` step: stop when the SD file ``file`` holds ``text``, after at most ``frames`` frames."""
+
+    file: str
+    text: str
+    frames: int
+
+
+@dataclass(frozen=True)
 class Compiled:
     """One ``do``, compiled.
 
@@ -43,7 +56,7 @@ class Compiled:
     each 1..frames), ``shot_at_start`` is True when a ``shot`` came before any frame of this batch (the holder takes it
     with ``emu.shot``), ``trailing`` the held changes due at frame ``frames + 1``, which no item can carry (the holder
     applies them with ``set_input`` after the batch), ``steps`` the normalised text of each step and ``held_after`` the
-    held input once everything, trailing included, has happened.
+    held input once everything, trailing included, has happened. ``until`` is the last step's stop rule, or None.
     """
 
     frames: int
@@ -53,6 +66,7 @@ class Compiled:
     trailing: Tuple[Item, ...]
     steps: Tuple[str, ...]
     held_after: Held
+    until: Optional[Until] = None
 
 
 def _split(text: str) -> List[str]:
@@ -99,6 +113,7 @@ class _Builder:
         self.items: List[Tuple[int, Item]] = []
         self.shots: List[int] = []
         self.shot_at_start = False
+        self.until: Optional[Until] = None
 
     def mask(self, frame: int, mask: int) -> None:
         """The whole held button mask becomes ``mask`` at ``frame`` (nothing when it already is)."""
@@ -124,6 +139,8 @@ def _step(build: _Builder, words: List[str]) -> int:
     """Apply one step; returns the frames it uses."""
     verb, frame = words[0].lower(), build.frame
     held = build.held
+    if build.until is not None:
+        raise ArgumentError("until must be the last step")
     if verb == "press":
         _arity(words, 1, 2, "KEYS [N]")
         keys = _keys(words[1])
@@ -154,6 +171,28 @@ def _step(build: _Builder, words: List[str]) -> int:
         build.touch(frame, Touch(x, y))
         build.touch(frame + length, Touch.up)
         return length + 1
+    if verb == "drag":
+        _arity(words, 5, 5, "X1 Y1 X2 Y2 N")
+        x1, y1, x2, y2 = (_number(words[i], name, 0) for i, name in
+                          ((1, "drag x1"), (2, "drag y1"), (3, "drag x2"), (4, "drag y2")))
+        check_touch(x1, y1)
+        check_touch(x2, y2)
+        length = _number(words[5], "frame count")
+        for step in range(length + 1):              # N + 1 points: the first is the start, the last the end
+            build.touch(frame + step, Touch(_lerp(x1, x2, step, length), _lerp(y1, y2, step, length)))
+        build.touch(frame + length + 1, Touch.up)
+        return length + 2
+    if verb == "until":
+        if len(words) < 4:
+            raise ArgumentError("until takes FILE TEXT N")
+        name, text = words[1], " ".join(words[2:-1])
+        if os.path.isabs(name) or ".." in Path(name).parts:
+            raise ArgumentError(f"until file {name!r} must be a relative path inside the SD folder, without '..'")
+        if not 1 <= len(text.encode()) <= 255:
+            raise ArgumentError("until text must be 1..255 bytes")
+        length = _number(words[-1], "frame count")
+        build.until = Until(name, text, length)
+        return length
     if verb == "circle":
         _arity(words, 3, 3, "X Y N")
         x, y = (_number(words[i], name, -32767, 32767) for i, name in ((1, "circle x"), (2, "circle y")))
@@ -177,7 +216,12 @@ def _step(build: _Builder, words: List[str]) -> int:
         _arity(words, 0, 0, "no arguments")
         build.shoot()
         return 0
-    raise ArgumentError(f"unknown step {words[0]!r} (press, hold, down, up, touch, circle, cstick, wait, shot)")
+    raise ArgumentError(f"unknown step {words[0]!r} (press, hold, down, up, touch, drag, until, circle, cstick, wait, shot)")
+
+
+def _lerp(start: int, end: int, step: int, length: int) -> int:
+    """``start`` to ``end`` in ``length`` steps, rounded half up; step 0 is ``start`` and step ``length`` is ``end``."""
+    return (start * (length - step) + end * step + length // 2) // length
 
 
 def _held_by(held: Held, items: List[Tuple[int, Item]]) -> Held:
@@ -224,4 +268,4 @@ def compile_steps(text: str, held: Optional[Held] = None, auto_shot: bool = True
     trailing = tuple(item for frame, item in build.items if frame > frames)
     return Compiled(frames=frames, items=tuple(inside), shots=tuple(sorted(build.shots)),
                     shot_at_start=build.shot_at_start, trailing=trailing, steps=tuple(done),
-                    held_after=_held_by(start, build.items))
+                    held_after=_held_by(start, build.items), until=build.until)

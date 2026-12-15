@@ -1,0 +1,31 @@
+"""The live protocol number (phase 11 L4). A holder runs the code it started with, so a session that outlives an upgrade
+answers only the ops it knew; ``session.json`` and the ``status`` reply carry the number, and a client that needs a newer
+op than the session has says so instead of letting the holder answer "unknown op".
+
+Protocol 1: the phase 10 ops. Protocol 2: ``do`` steps ``until`` and ``drag``, ``do`` with ``audio``, the ``threads`` op.
+"""
+from __future__ import annotations
+
+from typing import Any, Dict
+
+from .errors import ArgumentError
+
+__all__ = ["LIVE_PROTOCOL", "session_protocol", "require", "restart_message"]
+
+LIVE_PROTOCOL = 2
+
+
+def session_protocol(config: Dict[str, Any]) -> int:
+    """The protocol a session runs: the ``protocol`` of its ``session.json`` (a session of the first version has none: 1)."""
+    value = config.get("protocol", 1)
+    return value if isinstance(value, int) and not isinstance(value, bool) else 1
+
+
+def restart_message(what: str) -> str:
+    return f"{what} needs live protocol {LIVE_PROTOCOL}: restart the session: it runs older code"
+
+
+def require(config: Dict[str, Any], what: str, needed: int = 2) -> None:
+    """Raise ArgumentError (exit 2) when the session's protocol is below ``needed``."""
+    if session_protocol(config) < needed:
+        raise ArgumentError(restart_message(what))

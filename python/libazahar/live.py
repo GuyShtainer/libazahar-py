@@ -28,12 +28,14 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from . import _slots
 from . import elf as _elf
+from ._live_proto import LIVE_PROTOCOL, require as _require_protocol, restart_message
 from ._live_sd import DEFAULT_LINK_MIN, check_rel, copy_out
 from ._live_spawn import route_name, spawn_holder
 from .emulator import sd_folder
 from .errors import (ArgumentError, BootError, HostError, HostTimeout, LibAzaharError, SessionEnded, SessionNotFound,
                      SlotTimeout)
-from .results import SaveInfo
+from ._live_steps import _split as _split_steps
+from .results import SaveInfo, ThreadInfo
 
 __all__ = ["start", "attach", "LiveSession", "DoResult", "SessionInfo", "sessions", "clean", "live_root", "command_live"]
 
@@ -266,7 +268,7 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
                   "state": str(Path(state).resolve()) if state else None, "idle_min": idle_min, "exact": exact,
                   "fault": fault, "log": log, "max": limit, "slot_wait": slot_wait, "boot_timeout": boot_timeout,
                   "live_root": str(root), "env": allowed_env(dict(os.environ)), "created": time.time(),
-                  "route": route}
+                  "route": route, "protocol": LIVE_PROTOCOL}
         _write_private(folder / "session.json", json.dumps(config, ensure_ascii=True).encode("ascii"))
         _write_private(folder / "authkey", os.urandom(32))
         pid = spawn_holder(folder)
@@ -397,6 +399,7 @@ class DoResult:
     fault: Optional[Dict[str, Any]] = None
     end: Optional[Dict[str, Any]] = None
     exit_code: int = 0
+    audio: Optional[Dict[str, Any]] = None      # {"path", "frames", "rate"} of the WAV when ``audio=True`` gave samples
 
 
 @dataclass(frozen=True)
@@ -501,16 +504,48 @@ class LiveSession:
                 raise HostTimeout("wait", limit)
             time.sleep(POLL_S)
 
-    def do(self, steps: str, *, no_shot: bool = False, wait: float = CALL_WAIT_S,
+    def need_protocol(self, what: str) -> None:
+        """Raise ArgumentError "restart the session: it runs older code" when this session's ``session.json`` has a
+        protocol below 2 (``what`` names the feature, USING 2b)."""
+        _require_protocol(_read_json(self.folder / "session.json") or {}, what)
+
+    def _new_op(self, op: str, args: Dict[str, Any], what: str, wait: float = CALL_WAIT_S,
+                timeout: Optional[float] = None) -> Dict[str, Any]:
+        """``call`` for an op of protocol 2: the restart message instead of a holder's "unknown op"."""
+        self.need_protocol(what)
+        reply = self.call(op, args, wait, timeout)
+        message = str((reply.get("error") or {}).get("message", ""))
+        if not reply.get("ok") and message.startswith("unknown op"):
+            raise ArgumentError(restart_message(what))
+        return reply
+
+    def do(self, steps: str, *, no_shot: bool = False, audio: bool = False, wait: float = CALL_WAIT_S,
            timeout: Optional[float] = None) -> DoResult:
         """Run steps (``press A 6; wait 30; shot``, USING 2b) and return a DoResult. A fault or a guest exit is a
-        result with ``stopped_by`` ``fault`` / ``guest_exited`` and ``exit_code`` 11 / 10, not an exception."""
-        reply = self.call("do", {"steps": steps, "no_shot": no_shot}, wait, timeout)
+        result with ``stopped_by`` ``fault`` / ``guest_exited`` and ``exit_code`` 11 / 10, not an exception.
+        ``audio=True`` saves the segment's WAV (``shots/do-NNNN.wav``; the reply's ``audio``, in ``DoResult.audio``)."""
+        reply = self._do_reply(steps, no_shot, audio, wait, timeout)
         _raise_for_error(reply)
         return DoResult(frames=reply["frames"], frame_total=reply["frame_total"], stopped_by=reply["stopped_by"],
                         wall_s=reply["wall_s"], shots=tuple(reply["shots"]), log=tuple(reply["log"]),
                         log_more=reply["log_more"], recipe=reply["recipe"], fault=reply.get("fault"),
-                        end=reply.get("end"), exit_code=reply["exit_code"])
+                        end=reply.get("end"), exit_code=reply["exit_code"], audio=reply.get("audio"))
+
+    def _do_reply(self, steps: str, no_shot: bool, audio: bool, wait: float, timeout: Optional[float]) -> Dict[str, Any]:
+        """The ``do`` call; a step or flag of protocol 2 on an older session is refused with the restart message."""
+        args: Dict[str, Any] = {"steps": steps, "no_shot": no_shot}
+        if audio:
+            args["audio"] = True
+        new = [w for w in (words[0].lower() for words in map(str.split, _split_steps(steps))) if w in ("until", "drag")]
+        if audio or new:
+            return self._new_op("do", args, "audio" if audio else f"step {new[0]}", wait, timeout)
+        return self.call("do", args, wait, timeout)
+
+    def threads(self) -> Tuple[ThreadInfo, ...]:
+        """Every guest thread of the session's emulator (``Emulator.threads()``; core lazpy.2 or later)."""
+        reply = self._new_op("threads", {}, "threads")
+        _raise_for_error(reply)
+        return tuple(ThreadInfo(**row) for row in reply["threads"])
 
     def shot(self) -> Dict[str, Any]:
         """A shot of the frame now (exit 2 before any frame ran)."""
@@ -803,7 +838,9 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
     if verb == "wait":
         return {"ok": True, "exit_code": 0, "op": "wait", **session.wait(args.timeout)}
     if verb == "do":
-        return session.call("do", {"steps": _steps_text(args), "no_shot": args.no_shot}, args.wait, args.timeout)
+        return session._do_reply(_steps_text(args), args.no_shot, args.audio, args.wait, args.timeout)
+    if verb == "threads":
+        return session._new_op("threads", {}, "threads")
     if verb == "shot":
         return session.call("shot")
     if verb == "peek":
@@ -902,12 +939,14 @@ def add_parser(sub: Any) -> None:
     p.add_argument("steps", nargs="?", metavar="STEPS", help="the steps, or - to read them from stdin")
     p.add_argument("--b64", metavar="TEXT", help="the steps, base64-encoded")
     p.add_argument("--no-shot", action="store_true", help="no automatic shot of the last frame")
+    p.add_argument("--audio", action="store_true", help="save the call's audio as a WAV beside its shots (reply key audio)")
     p.add_argument("--wait", type=float, default=CALL_WAIT_S, metavar="S", help="wait up to S seconds for a call in progress (default 600; exit 13 busy)")
     p.add_argument("--timeout", type=float, metavar="S", help="give up on the reply after S seconds (exit 12; the session goes on)")
     embed_flag(p)
     p = verb("peek", "read LEN guest bytes at TARGET (a symbol of the session's --elf, or an address) as hex")
     p.add_argument("target", metavar="TARGET", help="a symbol NAME[+OFFSET] (needs the session's --elf) or a 0x address")
     p.add_argument("len", type=_bounded(_elf.MAX_PEEK_BYTES), metavar="LEN", help="bytes to read, 1..4096")
+    p = verb("threads", "every guest thread with its pc, lr, sp and cpsr (our core lazpy.2 or later)")
     p = verb("shot", "a shot of the frame now (exit 2 before any frame)")
     embed_flag(p)
     p = verb("save-state", "save a state")

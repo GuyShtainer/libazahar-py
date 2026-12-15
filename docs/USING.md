@@ -98,8 +98,8 @@ keeps lines). For replaying a session's recorded inputs see section 10a (`recipe
 
 Verbs: `start NAME APP [--sd-seed DIR] [--sd-file SRC=REL]... [--sd-link SRC=REL]... [--link-min MB] [--state P]
 [--idle MIN] [--log REL] [--no-exact] [--fault die|off] [--max N] [--slot-wait S] [--boot-timeout S] [--no-wait]
-[--elf P] [--watch TARGET:BYTES]...`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--embed all|last|none] [--wait S]
-[--timeout S]`; `shot NAME`; `peek NAME TARGET LEN`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `copy-sd NAME REL DEST`; `last
+[--elf P] [--watch TARGET:BYTES]...`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
+[--timeout S]`; `shot NAME`; `peek NAME TARGET LEN`; `threads NAME`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `copy-sd NAME REL DEST`; `last
 NAME`; `stop NAME [--keep]`; `list [--all]`; `clean [--all] [--older-than H]`; and `recipe`, which section 10a
 describes. `NAME` is 1 to 32 characters of `A-Z a-z 0-9 _ -`.
 
@@ -111,6 +111,8 @@ Steps for `do` (joined by `;` or newlines):
 | `hold KEYS N` | N | the keys are down for N frames (they come up at f + N) |
 | `down KEYS`, `up KEYS` or `up all` | 0 | change the held keys now, for the steps after it |
 | `touch X Y [N]` | N + 1 (default N 4) | the touch is down for N frames and lifts at f + N |
+| `drag X1 Y1 X2 Y2 N` | N + 2 | the touch goes down at X1 Y1 on the first frame, moves in a straight line (N + 1 points, the last exactly X2 Y2 on frame f + N) and lifts on f + N + 1 |
+| `until FILE TEXT N` | up to N | runs until the SD file FILE (relative, no `..`) holds TEXT (1..255 bytes, spaces allowed; checked every 30 frames), at most N frames. Last step only: a step after it is an error. The reply's `stopped_by` is `sd_text` when it hit, and the automatic last shot is taken where it stopped |
 | `circle X Y N` | N | the circle pad is held at X Y for N frames, then returns to centre |
 | `cstick X Y N` | N | the C-stick is held at X Y (-32767..32767, up is positive) for N frames, then returns to centre; ZL and ZR are keys (`press ZR 6`, `hold ZL 10`) |
 | `wait N` | N | run N frames with the input as it is |
@@ -121,6 +123,16 @@ Limits per `do`: 36,000 frames, 4,096 steps and 64 shots, the automatic one incl
 `wall_s`, `shots` (`frame_total`, `top`, `bottom` as paths, and `top_b64` and `bottom_b64` unless `--embed none`),
 `log` (new `host:` and `sd:` lines, 40 each) and `log_more` (how many were left out), `recipe` (`segment` and `frames`),
 `fault` when a guest memory fault stopped the call, and `end` when the call ended the session.
+
+`do --audio` also saves the call's audio as `shots/do-NNNN.wav` (16-bit stereo PCM at the core's rate) and adds
+`audio` (`path`, `frames`, `rate`) to the reply; `null` when the core gave no samples. `threads NAME` returns
+`threads`, one object per guest thread (`tid`, `pid`, `status`, `status_name`, `core`, `priority`, `is_current`, `pc`,
+`lr`, `sp`, `cpsr`); it needs our core lazpy.2 or later (exit 13 otherwise).
+
+Live protocol number: `session.json`, `ready.json` and the `status` reply carry `protocol` (2 now; a session of an
+older version has none, which counts as 1). `until`, `drag`, `--audio` and `threads` need 2: on an older session they
+fail at once with exit 2, "restart the session: it runs older code" (stop it and start it again). A session keeps the
+code it started with, so this happens after an upgrade of a session that was already running.
 
 `load-state` runs one frame and shoots it unless `--no-show`, so `save-state` followed by `wait 5` gives the same
 picture as `load-state` followed by `wait 4`.
@@ -895,7 +907,7 @@ Live sessions (section 2b; `from libazahar import live`, a lazy import; `Session
 `libazahar.__all__`):
 - `live.start(name, app, *, sd_seed, sd_files, sd_links, link_min, state, idle_min=30, exact, fault="die", log, max_sessions, slot_wait=60, boot_timeout=300, wait=True, elf)`: start a session and return a `LiveSession`; the holder keeps running after your process ends. Raises `ArgumentError` (exit 2), `BootError` (3), `HostTimeout` (12) and `HostError` (13: cap full, ALONE, a host crash).
 - `live.attach(name)`: a `LiveSession` for a running session. Raises `SessionNotFound`, or `SessionEnded` (with `.end`, the end record) when it has ended.
-- `LiveSession`: `name`, `folder`, `ready` (the ready record: `pid`, `worker_pid`, `session`, `exact`, `fault`, `core`, `sd`). `do(steps, *, no_shot=False, wait, timeout)` returns a `DoResult` (a fault or a guest exit is a result with `exit_code` 11 or 10, not an exception); `shot()`; `save_state(path)` returns a `SaveInfo`; `load_state(path, show=True)`; `copy_sd(rel, dest)`; `last()`; `wait(timeout=None)`; `stop(keep=False)` returns the end record; `call(op, args)` sends one raw request and returns the reply dict. A call on a session that is not running raises `SessionEnded`; a busy session or a holder that died in the call raises `HostError`.
+- `LiveSession`: `name`, `folder`, `ready` (the ready record: `pid`, `worker_pid`, `session`, `exact`, `fault`, `core`, `sd`). `do(steps, *, no_shot=False, audio=False, wait, timeout)` returns a `DoResult` (a fault or a guest exit is a result with `exit_code` 11 or 10, not an exception; `audio=True` fills `DoResult.audio` with the segment's WAV path, frames and rate; steps include `drag` and a last `until`, section 2b); `shot()`; `save_state(path)` returns a `SaveInfo`; `load_state(path, show=True)`; `copy_sd(rel, dest)`; `threads()` returns a tuple of `ThreadInfo` (live protocol 2, core lazpy.2 or later); `last()`; `wait(timeout=None)`; `stop(keep=False)` returns the end record; `call(op, args)` sends one raw request and returns the reply dict. A call on a session that is not running raises `SessionEnded`; a busy session or a holder that died in the call raises `HostError`.
 - `live.sessions(all=False)`: a list of `SessionInfo` (`name`, `state`, `pid`, `frames`, `idle_s`, `app`, `size_mb`, `route`, `folder`). `live.clean(all=False, older_than_h=0.0)`: the names removed. `live.exit_code_of(exc)`: the exit code of an error, 14 for `SessionNotFound` and `SessionEnded`.
 - `SessionEnded`: the session is not running; `.name`, `.end`. `SessionNotFound`: no session of that name.
 

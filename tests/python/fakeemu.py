@@ -1,7 +1,7 @@
 """A stand-in for ``libazahar.Emulator`` that the holder tests run without a core.
 
 It keeps a frame counter, writes tiny PNGs, remembers ``frame_total`` in saved states and appends a line to
-``host.log`` per run. Environment (read at run time): ``LAZ_FAKE_STOP`` = ``fault`` | ``guest_exited`` (the run stops
+``host.log`` per run. Environment (read at run time): ``LAZ_FAKE_STOP`` = ``fault`` | ``guest_exited`` | ``sd_text`` (only with a stop file) (the run stops
 there) | ``guest_error`` | ``host_timeout`` (the run advances to ``LAZ_FAKE_AT``, then raises GuestError, carrying its
 RunResult, or HostTimeout) | ``raise:TEXT`` (a plain RuntimeError), ``LAZ_FAKE_BOOT_FAIL`` = 1 (the boot raises BootError), ``LAZ_FAKE_AT`` = the batch frame it stops at (default 1), ``LAZ_FAKE_BOOT_S`` = boot delay seconds,
 ``LAZ_FAKE_RUN_S`` = seconds each run takes, ``LAZ_FAKE_DRAIN`` = the k (frames) a save-state drains. ``memory.read`` is a stub (see FakeMemory).
@@ -60,7 +60,7 @@ class FakeEmu:
                      core_version="fake-lazpy.3", is_lazpy_core=True)
 
     def run(self, frames: int, inputs: Any = (), shots: Any = (), exact_inputs: bool = False,
-            stop_on_fault: bool = False, **_: Any) -> RunResult:
+            stop_on_fault: bool = False, stop_file: Any = None, stop_text: Any = None, audio: bool = False, **_: Any) -> RunResult:
         time.sleep(float(os.environ.get("LAZ_FAKE_RUN_S", "0")))
         stop = os.environ.get("LAZ_FAKE_STOP", "")
         at = int(os.environ.get("LAZ_FAKE_AT", "1"))
@@ -75,6 +75,8 @@ class FakeEmu:
                 frames=min(at, frames), stopped_by="guest_error", first_frame=first, last_frame=self.frame_total,
                 frame_total=self.frame_total, vblanks=min(at, frames), wall_s=0.0, message="", shots={}, fault=None))
         count, stopped, fault = frames, "frames", None
+        if stop == "sd_text" and stop_file is not None and at <= frames:     # the text shows up at frame ``at``
+            count, stopped = at, "sd_text"
         if stop in ("fault", "guest_exited") and at <= frames and (stop != "fault" or stop_on_fault):
             count, stopped = at, stop
             if stop == "fault":
@@ -87,10 +89,18 @@ class FakeEmu:
                 made[frame] = self._write(self.workdir / "shots" / f"shot_{first - 1 + frame:06d}", first - 1 + frame)
         with open(self._log, "a") as handle:
             handle.write(f"run {first}..{self.frame_total} {stopped}\n")
+            if stop_file is not None:
+                handle.write(f"stop {stop_file}:{stop_text}\n")
         if stopped == "guest_exited":
             self.closed = True
         return RunResult(frames=count, stopped_by=stopped, first_frame=first, last_frame=self.frame_total,
-                         frame_total=self.frame_total, vblanks=count, wall_s=0.0, message="", shots=made, fault=fault)
+                         frame_total=self.frame_total, vblanks=count, wall_s=0.0, message="", shots=made, fault=fault,
+                         audio=self._audio(count) if audio else None, audio_rate=32000 if audio else 0)
+
+    @staticmethod
+    def _audio(count: int) -> Any:
+        from array import array
+        return array("h", [(i % 200) - 100 for i in range(count * 20)])      # 10 stereo frames per run frame
 
     def _write(self, stem: Path, total: int) -> Shot:
         stem.parent.mkdir(parents=True, exist_ok=True)
@@ -102,6 +112,11 @@ class FakeEmu:
     def shot(self, stem: Any) -> "tuple[Path, Path]":
         made = self._write(Path(stem), self.frame_total)
         return made.top, made.bottom
+
+    def threads(self) -> Any:
+        from libazahar.results import ThreadInfo
+        return (ThreadInfo(tid=1, pid=0xFFFFFFFF, status=1, status_name="running", core=0, priority=48, is_current=True,
+                           pc=0x100000, lr=0x100004, sp=0x0FFFF000, cpsr=0x30),)
 
     def set_input(self, **_: Any) -> None:
         return None
