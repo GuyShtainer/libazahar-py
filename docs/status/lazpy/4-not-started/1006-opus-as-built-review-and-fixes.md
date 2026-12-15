@@ -20,7 +20,7 @@ none yet
 
 ## Pointers
 - Plan section: `docs/plans/phase-10.md` section 5 R and F
-- Brief: to be written
+- Brief: `docs/briefs/p10-R.md`
 - Review: `docs/reviews/phase-10-plan-review.md`
 
 ## Lessons and notes
