@@ -107,6 +107,28 @@ static void test_buttons(void)
     check(azh__held_query(&h, 0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_LEFT) == 0, "mouse left is 0");
 }
 
+/* HOME (core lazpy.4, citra_lazpy_home=on): record bit 12 becomes libretro id 14; with the option off it is refused */
+static void test_home(void)
+{
+    int32_t r[AZH_INPUT_INTS];
+    azh_held h;
+    char err[128];
+
+    rec_set(r, 1, 0x1000u);
+    check(azh__input_validate(r, 1, 10, err, sizeof err) == AZH_E_ARG, "bit 12 is refused with the option off");
+    azh__input_set_home(1);
+    check(azh__input_validate(r, 1, 10, err, sizeof err) == AZH_OK, "bit 12 is HOME with the option on");
+    azh__held_from_record(&h, r);
+    check(azh__held_query(&h, 0, RETRO_DEVICE_JOYPAD, 0, 14) == 1 && azh__held_query(&h, 0, RETRO_DEVICE_JOYPAD, 0, 15) == 0,
+          "id 14 reads 1, id 15 stays 0");
+    check(azh__held_query(&h, 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_MASK) == (1 << 14), "mask holds bit 14");
+    rec_set(r, 1, 0x2000u);
+    check(azh__input_validate(r, 1, 10, err, sizeof err) == AZH_E_ARG, "bit 13 stays refused");
+    azh__input_set_home(0);
+    rec_set(r, 1, 0x1000u);
+    check(azh__input_validate(r, 1, 10, err, sizeof err) == AZH_E_ARG, "option off again refuses bit 12");
+}
+
 static void test_analog_pointer(void)
 {
     int32_t r[AZH_INPUT_INTS];
@@ -184,6 +206,7 @@ void test_input(void)
     test_script_line();
     test_validation();
     test_buttons();
+    test_home();
     test_analog_pointer();
     test_circle_model();
 }

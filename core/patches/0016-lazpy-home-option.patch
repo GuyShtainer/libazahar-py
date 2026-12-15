@@ -1,0 +1,175 @@
+--- a/src/core/hle/service/apt/applet_manager.cpp
++++ b/src/core/hle/service/apt/applet_manager.cpp
+@@ -1,6 +1,7 @@
+ // Copyright 2018-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: an option-gated HOME button that needs no Home Menu (citra_lazpy_home). Licensed GPLv2 or later, as this file.
+ 
+ #include "common/archives.h"
+ #include "common/file_util.h"
+@@ -22,6 +23,10 @@
+ 
+ SERVICE_CONSTRUCT_IMPL(Service::APT::AppletManager)
+ 
++// libazahar-py: 1 when the boot option citra_lazpy_home is on (patch 0016). HOME then reaches the guest without a
++// registered Home Menu; the power button stays gated.
++extern "C" int lazpy_home_on = 0;
++
+ namespace Service::APT {
+ 
+ /// The interval at which the home button update callback will be called, 16.6ms
+@@ -500,6 +505,10 @@
+ }
+ 
+ bool AppletManager::IsRegistered(AppletId app_id) {
++    if (lazpy_home_on != 0 && app_id == AppletId::HomeMenu) {
++        // libazahar-py: libctru's jump to HOME polls this after PrepareToJumpToHomeMenu and never returns without it
++        return true;
++    }
+     auto slot = GetAppletSlotFromId(app_id);
+     return slot != AppletSlot::Error && GetAppletSlot(slot)->registered;
+ }
+@@ -985,7 +994,10 @@
+ 
+     capture_info.reset();
+ 
+-    if (last_jump_to_home_slot == AppletSlot::Application) {
++    // libazahar-py: with the HOME option on and no Home Menu registered, nothing is loaded (JumpToHomeMenu keeps
++    // the application active)
++    if (last_jump_to_home_slot == AppletSlot::Application &&
++        !(lazpy_home_on != 0 && !GetAppletSlot(AppletSlot::HomeMenu)->registered)) {
+         EnsureHomeMenuLoaded();
+     }
+ 
+@@ -1003,6 +1015,16 @@
+ 
+             switch (slot_data->attributes.applet_pos) {
+             case AppletPos::Application:
++                if (lazpy_home_on != 0 && !GetAppletSlot(AppletSlot::HomeMenu)->registered) {
++                    // libazahar-py: no Home Menu to run. The application stays active and gets the shape a
++                    // LeaveHomeMenu sends, so it suspends, restores and keeps drawing.
++                    active_slot = AppletSlot::Application;
++                    param.destination_id = AppletId::Application;
++                    param.sender_id = AppletId::HomeMenu;
++                    param.signal = SignalType::WakeupByPause;
++                    SendParameter(param);
++                    break;
++                }
+                 active_slot = AppletSlot::HomeMenu;
+ 
+                 param.destination_id = AppletId::HomeMenu;
+@@ -1745,13 +1767,16 @@
+     // button binding and freezing their game, so for now, gate it to only environments
+     // where the home menu was already loaded by the user (last condition).
+ 
+-    if (GetAppletSlot(AppletSlot::HomeMenu)->registered) {
++    // libazahar-py: the home button is open when the boot option is on; the power button keeps the old gate.
++    const bool home_menu_registered = GetAppletSlot(AppletSlot::HomeMenu)->registered;
++    if (home_menu_registered || lazpy_home_on != 0) {
+         const bool home_state = home_button->GetStatus();
+         if (home_state && !last_home_button_state) {
+             SendNotification(Notification::HomeButtonSingle);
+         }
+         last_home_button_state = home_state;
+-
++    }
++    if (home_menu_registered) {
+         const bool power_state = power_button->GetStatus();
+         if (power_state && !last_power_button_state) {
+             SendNotificationToAll(Notification::PowerButtonClick);
+--- a/src/citra_libretro/citra_libretro.cpp
++++ b/src/citra_libretro/citra_libretro.cpp
+@@ -1,7 +1,7 @@
+ // Copyright 2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+-// Modified by libazahar-py, 2026: adds the lazpy_read_memory and lazpy_write_memory exports, a lazpy_movie_play export, a lazpy_threads export of every guest thread's registers, a lazpy_exact_inputs export with its VBlank hook, a lazpy_fault export with its unmapped-access hook, a break after a fatal-error message in retro_run, and the Info log filter with Debug_Emulated at Debug. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: adds the lazpy_read_memory and lazpy_write_memory exports, a lazpy_movie_play export, a lazpy_threads export of every guest thread's registers, a lazpy_exact_inputs export with its VBlank hook, a lazpy_fault export with its unmapped-access hook, a break after a fatal-error message in retro_run, the Info log filter with Debug_Emulated at Debug, and no L3 screen swap while citra_lazpy_home is on. Licensed GPLv2 or later, as this file.
+ 
+ #include <list>
+ #include <numeric>
+@@ -229,6 +229,8 @@
+ 
+     Core::System::GetInstance().ApplySettings();
+ }
++
++extern "C" int lazpy_home_on; // applet_manager.cpp
+ 
+ /**
+  * libretro callback; Called every game tick.
+@@ -258,7 +260,9 @@
+     // Check if the screen swap button is pressed
+     static bool screen_swap_button_state = false;
+     static bool screens_swapped = false;
++    // libazahar-py: with citra_lazpy_home on, id 14 is HOME (patch 0016) and never swaps the screens.
+     bool screen_swap_btn =
++        lazpy_home_on == 0 &&
+         !!LibRetro::CheckInput(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L3);
+     if (screen_swap_btn != screen_swap_button_state) {
+         if (LibRetro::settings.swap_screen_mode == "Toggle") {
+--- a/src/citra_libretro/core_settings.cpp
++++ b/src/citra_libretro/core_settings.cpp
+@@ -1,7 +1,7 @@
+ // Copyright 2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+-// Modified by libazahar-py, 2026: adds seven core options for repeatable runs (deterministic async operations, async FS operations, instant debug log, init clock, init time, init ticks type, init ticks override). Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: adds seven core options for repeatable runs (deterministic async operations, async FS operations, instant debug log, init clock, init time, init ticks type, init ticks override) and the citra_lazpy_home boot option. Licensed GPLv2 or later, as this file.
+ 
+ #include <boost/hana/string.hpp>
+ 
+@@ -10,6 +10,7 @@
+ 
+ #include "common/file_util.h"
+ #include "common/settings.h"
++#include "core/core.h"
+ #include "core/hle/service/cfg/cfg.h"
+ 
+ namespace BaseKeys = Settings::HKeys;
+@@ -55,6 +56,7 @@
+ static constexpr const char* init_time = citra_setting(BaseKeys::init_time);
+ static constexpr const char* init_ticks_type = citra_setting(BaseKeys::init_ticks_type);
+ static constexpr const char* init_ticks_override = citra_setting(BaseKeys::init_ticks_override);
++static constexpr const char* lazpy_home = "citra_lazpy_home"; // libazahar-py patch 0016, not an Azahar setting
+ } // namespace system
+ 
+ namespace audio {
+@@ -818,6 +820,21 @@
+             { nullptr, nullptr }
+         },
+         "0"
++    },
++    {
++        config::system::lazpy_home,
++        "HOME Button (libazahar-py)",
++        "HOME Button",
++        "Boot option, off or on. On: libretro joypad id 14 is the HOME button (the L3 screen swap is off) and HOME reaches the "
++        "guest without a Home Menu. Off: stock behaviour. The power button stays gated either way.",
++        nullptr,
++        config::category::system,
++        {
++            { "off", "Off" },
++            { "on", "On" },
++            { nullptr, nullptr }
++        },
++        "off"
+     },
+ 
+     // Terminator
+@@ -1236,8 +1253,15 @@
+         Settings::values.current_input_profile.motion_device = "engine:motion_emu";
+     }
+ }
++
++extern "C" int lazpy_home_on; // applet_manager.cpp
+ 
+ static void ParseLazpyOptions(void) {
++    // A boot option: read only while the core is off, so a later option change cannot flip HOME mid-run.
++    if (!Core::System::GetInstance().IsPoweredOn()) {
++        lazpy_home_on =
++            LibRetro::FetchVariable(config::system::lazpy_home, "off") == "on" ? 1 : 0;
++    }
+     Settings::values.deterministic_async_operations =
+         LibRetro::FetchVariable(config::system::deterministic_async_operations, config::disabled) ==
+         config::enabled;
