@@ -92,16 +92,19 @@ class UsageError(ArgumentError):
     """A bad ``--watch`` or ``--elf`` value; exit 2 like every ArgumentError, printed as ``UsageError: ...``."""
 
 
-def _watch_entry(text: str, table: Dict[str, _elf.Symbol], has_elf: bool) -> Tuple[int, int]:
-    """One ``--watch TARGET:WORDS`` as ``(address, words)``; every failure is a UsageError naming the entry."""
+def _watch_entry(text: str, table: Dict[str, _elf.Symbol], has_elf: bool, unit: str = "WORDS",
+                 max_count: int = _abi.AZH_WATCH_MAX_WORDS) -> Tuple[int, int]:
+    """One ``--watch TARGET:<unit>`` as ``(address, count)``; every failure is a UsageError naming the entry.
+
+    ``run`` counts u32 WORDS (1..256); ``live start`` shares this parser and counts BYTES (1..``max_count``)."""
     def fail(reason: str) -> UsageError:
         return UsageError(f"--watch {text!r}: {reason}")
 
     target, colon, count = text.rpartition(":")
     if not colon or not target:
-        raise fail("expected TARGET:WORDS")
-    if not re.fullmatch(r"[0-9]+", count) or not 1 <= int(count) <= _abi.AZH_WATCH_MAX_WORDS:
-        raise fail(f"WORDS must be a decimal number 1..{_abi.AZH_WATCH_MAX_WORDS}, not {count!r}")
+        raise fail(f"expected TARGET:{unit}")
+    if not re.fullmatch(r"[0-9]+", count) or not 1 <= int(count) <= max_count:
+        raise fail(f"{unit} must be a decimal number 1..{max_count}, not {count!r}")
     if not _elf.is_number(target) and not has_elf:
         raise fail(f"{target} is a name: --watch NAME needs --elf or an .elf APP")
     try:

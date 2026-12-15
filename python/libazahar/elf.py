@@ -26,6 +26,7 @@ STT_NOTYPE, STT_OBJECT, STT_FUNC = 0, 1, 2
 STB_LOCAL, STB_GLOBAL, STB_WEAK = 0, 1, 2
 _KINDS = {STT_NOTYPE: "other", STT_OBJECT: "object", STT_FUNC: "func"}
 _MAPPING = re.compile(r"^\$[atdx](\.|$)")         # ARM mapping symbols: $a, $t, $d and their $x.n forms
+MAX_PEEK_BYTES = 4096        # the most bytes one ``live peek`` or one ``live start --watch`` entry reads
 _NUMBER = re.compile(r"^(0[xX][0-9a-fA-F]+|[0-9]+)$")
 _NAME_PLUS = re.compile(r"^([^+]+)(?:\+(0[xX][0-9a-fA-F]+|[0-9]+))?$")
 

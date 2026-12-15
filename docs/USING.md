@@ -98,8 +98,8 @@ keeps lines). For replaying a session's recorded inputs see section 10a (`recipe
 
 Verbs: `start NAME APP [--sd-seed DIR] [--sd-file SRC=REL]... [--sd-link SRC=REL]... [--link-min MB] [--state P]
 [--idle MIN] [--log REL] [--no-exact] [--fault die|off] [--max N] [--slot-wait S] [--boot-timeout S] [--no-wait]
-[--elf P]`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--embed all|last|none] [--wait S]
-[--timeout S]`; `shot NAME`; `save-state NAME P`; `load-state NAME P [--no-show]`; `copy-sd NAME REL DEST`; `last
+[--elf P] [--watch TARGET:BYTES]...`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--embed all|last|none] [--wait S]
+[--timeout S]`; `shot NAME`; `peek NAME TARGET LEN`; `save-state NAME P`; `load-state NAME P [--no-show]`; `copy-sd NAME REL DEST`; `last
 NAME`; `stop NAME [--keep]`; `list [--all]`; `clean [--all] [--older-than H]`; and `recipe`, which section 10a
 describes. `NAME` is 1 to 32 characters of `A-Z a-z 0-9 _ -`.
 
@@ -133,12 +133,31 @@ while it ran. It looks at the end of the SD build (a start whose source changed 
 walked once, not followed again. `--log REL` names an
 SD file whose new lines each `do` reports. `copy-sd` copies a file out of a running session, or of an ended one; like `last` and `recipe` it takes a plain name or `_ended/<name>-<stamp>`.
 
+**`peek` and `--watch` (guest memory, our core only).** `start --elf P` gives the session the app's symbols. `peek NAME
+TARGET LEN` reads LEN bytes (1..4096) of guest memory now and prints `{"ok": true, "exit_code": 0, "op": "peek", "session":
+NAME, "target": TARGET, "addr": N, "len": LEN, "hex": "..."}` (`--plain` prints `key=value` lines). TARGET is a `0x`
+address, or a symbol `NAME` / `NAME+OFFSET` of the session's `--elf` (a symbol without `--elf` is exit 2). A range with an
+unmapped page, a symbol the ELF lacks, or a range past 4 GiB is exit 2 with one error object (`error.class` is
+`GuestMemoryError` for the unmapped page; the reply also carries `addr` and `len`) and the session goes on. Reads see the
+frame the session is at; the bytes are what the guest wrote, whatever its writes were doing mid-frame (a `do` ends on a
+frame boundary, so a block the guest fills each frame reads whole). `start --watch TARGET:BYTES` (repeatable, at most 32; BYTES
+1..4096; the same TARGET words as `peek`) is resolved before the emulator boots, so a bad entry is exit 2 with one JSON
+object and no session folder; the resolved `[{"target", "addr", "len"}]` is in `session.json`. Every `do` reply (and `last`)
+then carries `"watch": [{"target": "...", "addr": N, "len": N, "hex": "..."}]`, read after the batch's last frame, also
+when the `do` stopped on a fault (exit 11) because the emulator still answers. A range that cannot be read gives
+`{"target", "addr", "len", "error": "..."}` for that row and the `do` still succeeds. When the emulator no longer
+answers (the guest exited, or a worker error or timeout ended the session) `watch` is left out: a guest-exit reply says
+`"watch_note"` and an error reply (exit 11 by a guest error, 12, 13) carries neither. `--plain` prints one `watch=` line
+holding the JSON rows. The reads are the `peek` reads, not `run`'s in-batch `--watch` (which is per frame and counts
+4-byte words): `live recipe` replays an entry whose BYTES is a multiple of 4 and at most 1024 as `run --watch TARGET:WORDS`
+(with the recipe's `--elf`), and lists any other entry in `caveats` as not replayed.
+
 **`copy-sd` and `stop`.** A plain `stop` removes the session's SD card to free the disk, so `copy-sd` after it exits 2
 ("the SD card was removed by a plain stop; use stop --keep to keep it"). Copy what you need before stopping, or use
 `stop --keep`. An idle, ALONE, fault, guest-exit or crash end keeps the SD card, and the end record says `sd_kept`.
 
 Exit codes of the live verbs (section 3 lists the others): 0 done; 2 a bad argument (a bad name, steps or path, `--max`
-over 4, a `shot` before any frame, `copy-sd` of a missing file, or of a card a plain stop removed); 3 the app failed to
+over 4, a `shot` before any frame, a bad `peek` or `--watch` target or length, `copy-sd` of a missing file, or of a card a plain stop removed); 3 the app failed to
 boot; 10 the guest exited; 11 a guest memory fault or a guest error ended the session (`--fault die`, the default); 12 a timeout (`wait`,
 `--timeout`, the boot, or the emulator timing out in the middle of a `do`, which ends the session); 13 the live cap is full (`cap N of N`), the PC is reserved (`PC reserved (ALONE)`), the call
 found the session `busy`, or the holder or worker crashed; 14 the session does not exist or is not running (the reply

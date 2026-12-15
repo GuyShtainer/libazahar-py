@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from . import _slots
+from . import elf as _elf
 from ._live_sd import DEFAULT_LINK_MIN, check_rel, copy_out
 from ._live_spawn import route_name, spawn_holder
 from .emulator import sd_folder
@@ -193,16 +194,38 @@ def _pairs(items: Sequence[Any], what: str) -> List[List[str]]:
     return out
 
 
+def resolve_watch(entries: Sequence[str], elf: Any) -> List[Dict[str, Any]]:
+    """``TARGET:BYTES`` entries as ``[{"target", "addr", "len"}]``; ArgumentError (exit 2) for a bad entry, a symbol
+    without ``elf``, more than ``AZH_MAX_WATCH`` entries or a range past the end of the address space."""
+    from . import _abi
+    from ._cli import _watch_entry
+    if not entries:
+        return []
+    if len(entries) > _abi.AZH_MAX_WATCH:
+        raise ArgumentError(f"--watch: {len(entries)} entries, at most {_abi.AZH_MAX_WATCH}")
+    table = _elf.symbols(elf) if elf else {}
+    rows = []
+    for text in entries:
+        addr, count = _watch_entry(text, table, bool(elf), "BYTES", _elf.MAX_PEEK_BYTES)
+        if addr + count > 1 << 32:
+            raise ArgumentError(f"--watch {text!r}: 0x{addr:08x}+{count} passes the end of the 4 GiB address space")
+        rows.append({"target": text.rpartition(":")[0], "addr": addr, "len": count})
+    return rows
+
+
 def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] = (), sd_links: Sequence[Any] = (),
           link_min: Optional[int] = None, state: Any = None, idle_min: float = 30, exact: Optional[bool] = None,
           fault: str = "die", log: Optional[str] = None, max_sessions: Optional[int] = None, slot_wait: float = 60,
-          boot_timeout: float = 300, wait: bool = True, elf: Any = None) -> "LiveSession":
+          boot_timeout: float = 300, wait: bool = True, elf: Any = None,
+          watch: Sequence[str] = ()) -> "LiveSession":
     """Start a live session ``name`` on ``app`` and return it (after ``ready`` unless ``wait=False``).
 
     ``sd_seed`` is a folder for the SD card; ``sd_files`` ``SRC=REL`` entries always copied (they replace the seed's
     file), ``sd_links`` ``SRC=REL`` entries placed by clone or hard link; ``link_min`` the size in bytes from which a
     seed file is linked. ``exact=False`` and ``fault="off"`` turn the exact inputs and stop-on-fault off; ``log`` is an
-    SD file whose new bytes each ``do`` reports. Raises ArgumentError (exit 2), BootError (3), HostTimeout (12) and
+    SD file whose new bytes each ``do`` reports. ``watch`` is ``TARGET:BYTES`` entries (TARGET a symbol of ``elf`` or a
+    ``0x`` address, BYTES 1..4096, at most 32), resolved here before boot; each ``do`` reply then carries their bytes.
+    Raises ArgumentError (exit 2), BootError (3), HostTimeout (12) and
     HostError (13: cap full, ALONE, host crash).
     """
     _check_name(name)
@@ -218,6 +241,7 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     if log is not None:
         check_rel(log)
     files, links = _pairs(sd_files, "sd-file"), _pairs(sd_links, "sd-link")
+    watches = resolve_watch(watch, elf)
     limit = _max_sessions(max_sessions)
     route = route_name()
     root = live_root()
@@ -238,7 +262,7 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     try:
         config = {"name": name, "app": str(app_path), "elf": str(Path(elf).resolve()) if elf else None,
                   "sd_seed": str(Path(sd_seed).resolve()) if sd_seed else None, "sd_files": files, "sd_links": links,
-                  "link_min": DEFAULT_LINK_MIN if link_min is None else int(link_min),
+                  "watch": watches, "link_min": DEFAULT_LINK_MIN if link_min is None else int(link_min),
                   "state": str(Path(state).resolve()) if state else None, "idle_min": idle_min, "exact": exact,
                   "fault": fault, "log": log, "max": limit, "slot_wait": slot_wait, "boot_timeout": boot_timeout,
                   "live_root": str(root), "env": allowed_env(dict(os.environ)), "created": time.time(),
@@ -736,7 +760,7 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
                         link_min=None if args.link_min is None else int(args.link_min * 1024 * 1024), state=args.state,
                         idle_min=args.idle, exact=False if args.no_exact else None, fault=args.fault, log=args.log,
                         max_sessions=args.max, slot_wait=args.slot_wait, boot_timeout=args.boot_timeout,
-                        wait=not args.no_wait, elf=args.elf)
+                        wait=not args.no_wait, elf=args.elf, watch=args.watch)
         return {"ok": True, "exit_code": 0, "op": "start", **{"name": args.name}, **session.ready}
     if verb == "list":
         return {"ok": True, "exit_code": 0, "op": "list",
@@ -763,6 +787,8 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
         return session.call("do", {"steps": _steps_text(args), "no_shot": args.no_shot}, args.wait, args.timeout)
     if verb == "shot":
         return session.call("shot")
+    if verb == "peek":
+        return session.call("peek", {"target": args.target, "len": args.len})
     if verb == "save-state":
         return session.call("save_state", {"path": str(args.path.resolve())})
     if verb == "load-state":
@@ -848,7 +874,9 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--slot-wait", type=float, default=60, metavar="S", help="seconds to wait for a machine slot (default 60)")
     p.add_argument("--boot-timeout", type=float, default=300, metavar="S", help="boot limit in seconds (default 300)")
     p.add_argument("--no-wait", action="store_true", help="return as soon as the holder runs; then use live wait")
-    p.add_argument("--elf", type=Path, metavar="PATH", help="the app's ELF")
+    p.add_argument("--elf", type=Path, metavar="PATH", help="the app's ELF (symbols for --watch and peek)")
+    p.add_argument("--watch", action="append", default=[], metavar="TARGET:BYTES",
+                   help="read BYTES (1..4096) at TARGET (a symbol of --elf, or a 0x address) after every do; at most 32 (repeatable)")
     p = verb("wait", "wait until a session is ready")
     p.add_argument("--timeout", type=float, metavar="S", help="give up after S seconds (exit 12)")
     p = verb("do", "run steps: press A 6; hold B 30; wait 10; touch 100 80; shot (docs/USING.md 2b)")
@@ -858,6 +886,9 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--wait", type=float, default=CALL_WAIT_S, metavar="S", help="wait up to S seconds for a call in progress (default 600; exit 13 busy)")
     p.add_argument("--timeout", type=float, metavar="S", help="give up on the reply after S seconds (exit 12; the session goes on)")
     embed_flag(p)
+    p = verb("peek", "read LEN guest bytes at TARGET (a symbol of the session's --elf, or an address) as hex")
+    p.add_argument("target", metavar="TARGET", help="a symbol NAME[+OFFSET] (needs the session's --elf) or a 0x address")
+    p.add_argument("len", type=_bounded(_elf.MAX_PEEK_BYTES), metavar="LEN", help="bytes to read, 1..4096")
     p = verb("shot", "a shot of the frame now (exit 2 before any frame)")
     embed_flag(p)
     p = verb("save-state", "save a state")
