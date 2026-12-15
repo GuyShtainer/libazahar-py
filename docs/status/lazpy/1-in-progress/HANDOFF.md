@@ -9,7 +9,9 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| Phase 12 L0 test-app hooks stereo/mic, hooks= field, golden re-record: brief docs/briefs/p12-L0.md (laz-1200) | Mac worktree .claude/worktrees/p12-app | a4d1f26756603bdb4 | hands back; report /tmp/libazahar-py-p12-app-report.md |
+| Phase 12 spike S2 right eye: brief docs/briefs/p12-s2.md (laz-1200) | Mac worktree .claude/worktrees/p12-s2 | af0ed1c5dcbfa1ed5 | hands back; report /tmp/libazahar-py-p12-s2-report.md |
+| Phase 12 spike S3 microphone: brief docs/briefs/p12-s3.md (laz-1200) | Mac worktree .claude/worktrees/p12-s3 | aeb5e6d9d57d80b36 | hands back; report /tmp/libazahar-py-p12-s3-report.md |
+| L0 merge gate: runs/p12/l0-gate.sh (test-host, fast, golden) (laz-1200) | Mac | main | prints three lines |
 | Raw-state leak lane: brief docs/briefs/p11-rawleak.md, bisect e608d66..main and fix (laz-1100) | Mac worktree .claude/worktrees/p11-rawleak | af634420f0a12b421 | hands back; report /tmp/libazahar-py-p11-rawleak-report.md |
 - laz-1100 (main): phase 11 parity, plan Rev 1. All lanes merged (L7b 7028228308, lane F c00a7c2); R SHIP WITH CHANGES -> fixed; left: final D4, E2E.
 - laz-1110: DONE 20:42 (PC check green but one load-sensitive phase 10 test, rerun in final D4).
