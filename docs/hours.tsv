@@ -411,3 +411,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-15	laz-1200 main: L1 merge with L2 joins, D2 L3a L3b briefs, phase 13 review to Rev 1	phase-12	main	opus	main	process	23:16	23:24	0.13	transcript
 2026-12-15	laz-1300 phase 13 plan Rev 1	phase-13	a502e78e39672e419	opus	plan	process	23:22	23:25	0.05	transcript
 2026-12-15	laz-1300 main: Rev 1 accepted, dev tree reuse, S1 and L0 briefs	phase-13	main	opus	main	process	23:25	23:27	0.03	transcript
+2026-12-15	laz-1200 main: merge gate, mic-gate rerun, wave 3 launch	phase-12	main	opus	main	process	23:27	23:29	0.03	transcript

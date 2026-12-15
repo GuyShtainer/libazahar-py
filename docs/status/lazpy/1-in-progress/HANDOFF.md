@@ -9,10 +9,11 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| Main gate after L1+L2 merge eddc960: make, check, test-host, fast, mic/stereo/golden/app emulator tests (runs/p12/merge-gate.sh) (laz-1200) | Mac | main | prints emu rc |
 | Phase 13 spike S1 breakpoints/step/registers on dev tree runs/p9/devcore-mac, brief docs/briefs/p13-s1.md (laz-1300) | Mac | aa94682aa987de42f | hands back; report /tmp/libazahar-py-p13-s1-report.md; then S2 |
 | Phase 13 L0 test app hooks, brief docs/briefs/p13-L0.md (laz-1300) | Mac worktree .claude/worktrees/p13-app | a7c0bd039982f9304 | hands back; report /tmp/libazahar-py-p13-app-report.md |
-| Phase 12 L3a/L3b/D2 launch when the merge gate is green (briefs p12-L3a.md, p12-L3b.md, p12-d2.md; fill <SHA>) (laz-1200) | Mac / PC | main | three sonnet lanes launched |
+| Phase 12 L3a stereo Python, brief docs/briefs/p12-L3a.md (laz-1113) | Mac worktree .claude/worktrees/p12-stereo-py | a948bb906cd8fdf88 | hands back; report /tmp/libazahar-py-p12-stereo-py-report.md |
+| Phase 12 L3b mic Python, brief docs/briefs/p12-L3b.md (laz-1114) | Mac worktree .claude/worktrees/p12-mic-py | ab769f99ac7ea2f43 | hands back; report /tmp/libazahar-py-p12-mic-py-report.md |
+| Phase 12 D2 PC deploy of the ABI 9 DLL, brief docs/briefs/p12-d2.md (laz-1200) | PC D:\lazpy\p8\p12-d2 | afb2c7bd57a69dc13 | hands back; report /tmp/libazahar-py-p12-d2-report.md |
 - laz-1100: DONE 23:16 (phase 11 closed).
 - laz-1300: Guy 22:49 via 3DP goodnight round: start phase 13 once phase 12 closes, "Yes, all four (Recommended)". Night mode on from 22:49.
 - SLOWSTOP AT 05:00 2026-12-16 (Guy 23:04 via 3DP: "tell all other agents to slowstop at 5am cuz i gotta leave at 8am"): start nothing new from 05:00, let running work finish, /learn, /handoff, /progress, commit, never push; wrapped well before 08:00.
