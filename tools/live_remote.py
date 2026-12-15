@@ -3,7 +3,7 @@
 
     python3 -I tools/live_remote.py [--config FILE] [--route a|b] [--out DIR] VERB ARGS...
 
-VERB is any ``live`` verb (start, wait, do, shot, save-state, load-state, last, stop, list, clean, recipe), or ``put``
+VERB is any ``live`` verb (start, wait, do, shot, peek, save-state, load-state, last, stop, list, clean, recipe), or ``put``
 and ``copy-sd``, which also use scp. The config (``--config``, else the ``LAZ_LIVE_REMOTE`` variable) is one JSON file::
 
     {"ssh": [ssh argv ending with the host], "scp": [scp argv without the host], "host": "user@host",
