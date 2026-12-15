@@ -280,6 +280,13 @@ void azh__input_get(azh_held *h);
 void azh__sensor_interface(struct retro_sensor_interface *out);   /* ABI 8: the GET_SENSOR_INTERFACE answer */
 void azh__input_install(void);                          /* api.c calls it at the end of azh_open */
 int64_t azh__vblanks_total(void);
+/* mic_cb.c (ABI 9): the microphone interface over mic.c's feed */
+bool azh__mic_interface(struct retro_microphone_interface *out);   /* env.c: false until azh_mic_feed ran */
+int azh__mic_feed(const char *path, int booted);        /* api.c: AZH_E_ORDER for a swap with no feed given before boot */
+void azh__mic_tick_run(void);                           /* run.c: once before every retro_run */
+void azh__mic_rewind_all(void);                         /* api.c: the cursor to 0 at boot, reset and every state load */
+void azh__mic_info_get(int64_t *delivered, int64_t *due, int32_t *state, int64_t *bytes);
+void azh__mic_close(void);                              /* api.c teardown */
 /* sdcopy.c (POSIX only) */
 int azh__copy_tree(const char *src, const char *dst);   /* dst must not exist; regular files and dirs only */
 int azh__clear_tree(const char *dir);                   /* removes dir's contents, keeps dir */

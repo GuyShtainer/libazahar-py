@@ -273,6 +273,7 @@ static void teardown(void)
     azh_vk_close();
     azh_frame_free();
     azh__audio_close();
+    azh__mic_close();
     azh_opts_free();
     if (azh_g.vk.qmx_ready != 0) {
         (void)pthread_mutex_destroy(&azh_g.vk.qmx);
@@ -440,6 +441,7 @@ int azh_boot(const char *app, const char *state_or_null)
             return rc;
         }
     }
+    azh__mic_rewind_all();              /* ABI 9: the feed starts at sample 0 at boot, with or without a state */
     return AZH_OK;
 }
 
@@ -470,6 +472,7 @@ int azh_reset(void)
         azh_g.phase = AZH_PH_DEAD;
         return azh_fail(AZH_E_BOOT, "azh_reset: the reload failed: %s", azh_g.last_msg);
     }
+    azh__mic_rewind_all();              /* ABI 9 */
     azh_log(AZH_LOG_INFO, "reset at frame %lld", (long long)azh_g.abs_frames);
     return AZH_OK;
 }
@@ -624,7 +627,12 @@ int azh_save_state(const char *path, int32_t *k_out)
 
 int azh_load_state(const char *path)
 {
-    return azh__state_load(path);
+    int rc = azh__state_load(path);
+
+    if (rc == AZH_OK) {
+        azh__mic_rewind_all();          /* ABI 9: the core re-created the mic; the feed restarts at 0 */
+    }
+    return rc;
 }
 
 int azh_state_mem_save(void **buf_out, size_t *len_out, int32_t *k_out)
@@ -639,7 +647,12 @@ void azh_state_mem_free(void *buf)
 
 int azh_state_mem_load(const void *buf, size_t len)
 {
-    return azh__state_mem_load(buf, len);
+    int rc = azh__state_mem_load(buf, len);
+
+    if (rc == AZH_OK) {
+        azh__mic_rewind_all();          /* ABI 9 */
+    }
+    return rc;
 }
 
 /* the order and core checks of a memory call: after boot like azh_shot, and our core only */
