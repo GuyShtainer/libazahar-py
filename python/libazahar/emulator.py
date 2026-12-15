@@ -199,6 +199,11 @@ def _samples(data: bytes) -> Any:
     return numpy.frombuffer(data, dtype="<i2").reshape(-1, 2).astype("=i2")
 
 
+def sd_folder(workdir: Union[str, Path]) -> Path:
+    """The emulated SD card's folder inside a working folder: ``<workdir>/sys/Azahar/sdmc``."""
+    return Path(workdir) / "sys" / "Azahar" / "sdmc"
+
+
 class Emulator:
     """One emulator instance. Use as a context manager, or call :meth:`close`.
 
@@ -229,7 +234,7 @@ class Emulator:
         self._is_lazpy = False
         self._memory: Optional[Memory] = None
         self._shots_dir = self._workdir / "shots"
-        self._sd = self._workdir / "sys" / "Azahar" / "sdmc"
+        self._sd = sd_folder(self._workdir)
         folder = self._workdir
         try:
             if fresh_sd:
