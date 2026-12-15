@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-15 18:26 (main loop)
+As of: 2026-12-15 19:00 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,22 +10,20 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | PC 35-min survive rerun after m2 (laz-1000/1006 last gate) | main (runs/p10/m4/ssh35) | main | prints ssh-check: ok/FAIL (~40 min); log runs/p10/m4/ssh35/ssh-check.log |
-| Motion, Python and CLI (L5b, laz-1105) on top of L5a's host side (branch p11-motion af8c696) | .claude/worktrees/p11-motion | ab148537288b08794 | its gate ran; report /tmp/libazahar-py-p11-motion-b-report.md |
-- laz-1100 (main): phase 11 parity, plan Rev 1 (docs/plans/phase-11.md). Waves 1-2 merged, wave 3: L7a merged, L5a running. D2 done.
+| Deploy D3: ABI 8 (motion) DLL on the PC + PC tests of wave 3 (laz-1100, laz-1105) | PC D:\lazpy\p8\p11-d3 | a6a619085f56b2074 | hands back; report /tmp/libazahar-py-p11-d3-report.md |
+- laz-1100 (main): phase 11 parity, plan Rev 1 (docs/plans/phase-11.md). Waves 1-2 merged, wave 3: L7a and motion (L5a+L5b, c224336) merged; D2 done, D3 running.
 - laz-1110 (main): live parity; L4 and L7a merged (live protocol 3); L7b still to come.
 - laz-1000 (main): phase 10 live sessions; Mac live gate passed 18:26, M4 PASS on Mac and PC; left: the 35-min rerun.
 - laz-900 / 909 (main): 911 done (Mac clone passed); 909 left only the quiet state boot (step 6). laz-500: paused.
 
 ## Next steps, in order
-1. When L5b hands back: if green, merge p11-motion (L5a + L5b) into main (MERGE IN PROGRESS line first), main fast
-   tier + test_p11_golden, 1105 Evidence and to done, storage rows (worktree, both reports), hours. L5a alone is red on
-   main (Python 9-int records vs ABI 8), so it never merges alone (1105 DECISION 18:41).
-2. Then D3
-   (ABI 8 on the PC, same as D2 + motion tests; D2 brief docs/briefs/p11-d2.md is the pattern; restage the PC live
-   install as in D2: runs/p10/l2/stageup/install.sh --host-dll/--host-sha, move the old stage/ out first, stage_live.py
-   refuses a non-empty --out), wave 5 L7b, R (opus as-built review), F, D4, E2E: plan section 5 and section 7.
+1. When D3 hands back: restage the PC live install as in D2 (runs/p10/l2/stageup/install.sh --host-dll
+   D:\lazpy\live\host\c2243364d8\libazhost.dll + the sha D3 prints; move the old stage/ out first, stage_live.py
+   refuses a non-empty --out), tell the 3DP session (ABI 8, run --motion), 1105 to done, D3 report row in storage.
+2. Then wave 5 L7b (live motion step, start flags, recipe keys: plan section L7b; brief from docs/briefs/TEMPLATE.md),
+   R (opus as-built review), F, D4, E2E: plan section 5 and section 7.
    Deferred: 1108, 1111, 1112, 1115 (one core wave); 1113, 1114 (phase 12).
-3. Notes for lane F (fixes): test_p11_app_live writes to runs/p11-app by default (use a tmp dir); L2a gate.py does not
+3. Notes for lane F (fixes): test_p11_app_live and test_p11_motion_live write to runs/p11-app, runs/p11-motion by default (use a tmp dir; the storage check refuses commits until cleared); L2a gate.py does not
    assert AZH_E_ORDER; the AZH_TEST_RESET_MESSAGE test-only env var; the 10-reset RSS gate has no test (D2 used
    runs/p11/d2/up/rss.py); a Windows test leaked two fake holders in D2 (/tmp/libazahar-py-p11-d2-report.md).
 4. The 3DP session was told of the new PC install at 18:24 (77c560abb8, ABI 7, protocol 3): answer its failing verbs first.
