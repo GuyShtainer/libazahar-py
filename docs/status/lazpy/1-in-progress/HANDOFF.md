@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-15 03:25 NIGHT (session libazahar-py live-session; phase 10 planning)
+As of: 2026-12-15 03:21 NIGHT (session libazahar-py live-session; phase 10 planning)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -53,4 +53,4 @@ The full list is generated into `docs/status/README.md`.
 - Progress page: https://claude.ai/artifact/TFaGBKNbr5pDFZGDCNJUgH (republish only in /progress or on Guy's ask).
 - Rules: `docs/map/rules.md`. Everything else: `docs/map/README.md`.
 - Lean startup (/shift 2026-12-15): measured 40.5k at startup, oriented ~48.5k (fresh session de7b4471), under budget,
-  nothing cut. Storage map set up: docs/storage/ (14 GB cap, night decision), storage_check in the pre-commit hook.
+  nothing cut. Storage map set up: docs/storage/ (30 GB cap, Guy 12-15), storage_check in the pre-commit hook.

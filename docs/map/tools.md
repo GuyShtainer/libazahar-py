@@ -2,7 +2,7 @@
 
 - `tools/`: `mkprogress.py` (writes `docs/progress.html` and the lists in `docs/status/README.md`), `status_check.py`
   (items, handoff rows, hours rows), `mkmap.py` (writes `docs/map/gen/`), `map_check.py` (paths in docs exist, every
-  top-level entry and script folder is mapped), `storage_check.py` (every scratch path in `docs/storage/` maps, 14 GB
+  top-level entry and script folder is mapped), `storage_check.py` (every scratch path in `docs/storage/` maps, 30 GB
   cap; in the pre-commit hook).
 - `tools/check-obinary.sh`: every `open(` in `host/` must carry `O_BINARY` (0 on POSIX; Windows CRLF-translates without
   it); prints `check-obinary: ok N open() sites` or the offending lines and exits 1. Run by `make check` and

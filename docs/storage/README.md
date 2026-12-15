@@ -4,9 +4,9 @@ Guy: "i demand that you take control over the volumes of storage you take. keep 
 map of files which are being used currently but will not be used later, move their path to another map of unused
 files. the 'goal' is to keep the map empty are dont let it pile up so much."
 
-Budget: warn 12 GB, hard cap 14 GB. NIGHT DECISION 2026-12-15 (Guy asleep; cheap to flip in tools/storage_check.py):
-measured 10.58 GB at setup, of which about 9 GB is old run output and phase-9 worktrees kept until Guy says delete;
-the cap leaves room for one phase of lanes (phase 9 peaked at 11 worktrees, 0.85 GB, plus their runs/ output).
+Budget: warn 25 GB, hard cap 30 GB. Guy 2026-12-15 03:21: "And you get 30GB srorage cap to keep stuff clean" (replaced the
+night decision of 14 GB). Measured 10.58 GB at setup, about 9 GB of it old run output and phase-9 worktrees kept until
+Guy says delete.
 
 - in-use.tsv: every entry directly under runs/ and .claude/worktrees/, every /tmp/libazahar-py-* path, and the
   standing caches (dl/, build-core/, build/), each with its owner and the event that frees it. A lane's worktree and
@@ -15,6 +15,6 @@ the cap leaves room for one phase of lanes (phase 9 peaked at 11 worktrees, 0.85
   (`python3 -I tools/storage_check.py --unuse <path> "<why>"`) and is deleted in the same step (git worktree remove,
   or ClearCache scan.py --apply --only); then `--drop <path>`. Goal: this map stays empty.
 - `tools/storage_check.py` runs in the pre-commit hook on main: an unmapped entry, a missing in-use path or a project
-  over 14 GB refuses the commit. `--list` prints sizes.
+  over 30 GB refuses the commit. `--list` prints sizes.
 - Rows owned "older runs, kept pending Guy's word" and the phase-9 worktrees are old leftovers; delete only on his
   word (handoff "Waiting on Guy"). Auto mode refuses `git worktree remove --force` on unmerged branches anyway.

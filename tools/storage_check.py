@@ -32,8 +32,8 @@ IN_USE_HEADER = "path\towner\tmade\tfrees_when"
 UNUSED_HEADER = "path\tsince\twhy"
 # Budget (Guy 2026-12-14). Peak = main checkout ~1.5 GB + docs/states ~1 GB + up to 7 live lane worktrees with their
 # emulator outputs at ~0.8 GB each. Idle steady state is ~2.5 GB.
-BUDGET_WARN_GB = 12.0
-BUDGET_HARD_GB = 14.0
+BUDGET_WARN_GB = 25.0
+BUDGET_HARD_GB = 30.0
 # Small files the scratch folder always holds; mapping them adds nothing.
 IGNORED_NAMES = {".DS_Store"}
 # Scratch folders whose direct entries must each be mapped (libazahar-py: run output and lane worktrees).

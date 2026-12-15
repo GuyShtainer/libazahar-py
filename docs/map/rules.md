@@ -34,4 +34,4 @@
 10. **Storage maps** (Guy 2026-12-14; `docs/storage/README.md`). Every new entry under `runs/` or
     `.claude/worktrees/`, and every `/tmp/libazahar-py-*` file, gets a row in `docs/storage/in-use.tsv` when it is
     made; at its freeing event it moves to `unused.tsv` and is deleted in the same step. `tools/storage_check.py` runs
-    in the pre-commit hook (14 GB cap).
+    in the pre-commit hook (30 GB cap, Guy 2026-12-15).
