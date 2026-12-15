@@ -21,6 +21,8 @@ The lane's gate in `docs/plans/phase-10.md` section 5 R and F (rev 1).
 - 2026-12-15 06:19 F1 (a10cd570e8b23b969) DONE, merged into main (tip 61bdfb2, 11 commits): M1, M3, m1, m3, m4, m5, m6, m8, m9, m10, m12, docs. Lane fast tier `579 passed, 43 skipped, 121 deselected` (bare worktree: 27 more skips), slow live files 4 passed + the idle test after its fix `1 passed`. Planted faults RED except: m1's first-request wait has no plant; the three 12 sources have no separate plants. Report /tmp/libazahar-py-p10-f1-report.md.
 - 2026-12-15 06:22 on merged main after F1: fast tier `621 passed, 15 skipped, 122 deselected`, live slow files (session_live, harden_live) `5 passed`. F2 launched (af651e68b531ba829), brief docs/briefs/p10-F2.md (24d586f).
 
+- 2026-12-15 07:22 F2 merged dbb9095 (agent af651e68b531ba829): M2 replay proof (fast + slow), m2, m7, m11, m13, m14, docs. Merged main: fast `632 passed, 17 skipped, 123 deselected`, live slow files `5 passed in 36.47s`, map_check OK. PC (lane): route a `2 failed, 592 passed, 55 skipped`, route b `4 failed, 590 passed, 55 skipped`, slow `8 passed in 170.97s`; two timing failures fixed (test_s, m11 ended-name WinError 32), left: test_k_a_source_changed_while_the_sd_was_built (m4 guard, Windows, exit 0 not 14) -> laz-1009 brief step 5b; route-b flake test_k_a_client_killed_mid_do. Unproven: live_ssh_check 35-min survive after m2 ACL change; real-core drain k>0.
+
 ## Pointers
 - Plan section: `docs/plans/phase-10.md` section 5 R and F
 - Brief: `docs/briefs/p10-R.md`; fixes `docs/briefs/p10-F1.md`, `docs/briefs/p10-F2.md`

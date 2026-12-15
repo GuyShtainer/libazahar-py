@@ -22,6 +22,8 @@ docs/research/feature-gap.md written and cited; the top gaps filed as items.
   3D. And we have wireless, mic, touch etc etc. And i see you missed memory reading, so comon, conduct a research to
   see what more was missed". Opus research agent launched (a86c1298a1eeac283).
 
+- 2026-12-15 07:23 docs/research/feature-gap.md written (agent a86c1298a1eeac283): 132 features in 15 areas, 58 have, 25 partial, 43 missing, 4 not possible on this core (firmware keys/system titles, Home Menu, libretro-API cheats, online services), 2 n/a. Top gaps filed: phase 11 (laz-1100) with steps laz-1101..1114 in 4-not-started.
+
 ## Pointers
 - docs/USING.md headings (what we have), docs/PLAN.md section 2.5 (API shape from libmgba-py), docs/research/prior-art.md.
 

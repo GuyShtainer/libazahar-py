@@ -1,0 +1,27 @@
+---
+id: laz-1100
+title: lazpy
+order: 1100
+kind: phase
+page: Feature parity: everything libmgba-py has, plus the 3DS extras (memory search, reset, motion, mic, 3D eye, HOME, keyboard)
+hours: -
+---
+# Phase 11: feature parity with libmgba-py and the 3DS extras
+
+## What it is
+The gaps found by the feature inventory (docs/research/feature-gap.md, laz-1010): 132 features, 58 have, 25 partial,
+43 missing, 4 not possible on this core. Ranks 2-15 are the steps below (rank 1, live memory, is laz-1008 in phase 10).
+After them, in order: camera still image, local wireless between copies, GDB stub, .ctm movies (laz-833), NFC/amiibo,
+disassembly helper, IPC log.
+
+## Exit gate
+An opus plan and one review loop pick and order the steps; each step's gate is set in that plan.
+
+## Evidence
+- 2026-12-15 07:23 filed from docs/research/feature-gap.md (Guy's ask 2026-12-15, laz-1010).
+
+## Pointers
+- docs/research/feature-gap.md "Top 15 gaps to build, ranked" and the per-area tables.
+
+## Lessons and notes
+- Cheats through the libretro API are a no-op in this core; only the cheat file can work (cited in the research).
