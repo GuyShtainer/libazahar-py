@@ -15,6 +15,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | Leak lane's quiet-Mac gate job runs/p11/rawleak/gate1.sh (waits up to 3 h for load < 10; then delete worktree p11-rawleak) (laz-1100) | Mac | main | writes runs/p11/rawleak/gate1.txt |
 - laz-1100 (main): phase 11 parity. E2E 8/8 on Mac and PC (32f7ee4), PC live restaged to DLL 05b43d3157; left: Mac full suite, gate1, then move to 5-done.
 - laz-1300: Guy 22:49 via 3DP goodnight round: start phase 13 once phase 12 closes, "Yes, all four (Recommended)". Night mode on from 22:49.
+- SLOWSTOP AT 05:00 2026-12-16 (Guy 23:04 via 3DP: "tell all other agents to slowstop at 5am cuz i gotta leave at 8am"): start nothing new from 05:00, let running work finish, /learn, /handoff, /progress, commit, never push; wrapped well before 08:00.
 - laz-1110: DONE 20:42 (PC check green but one load-sensitive phase 10 test, rerun in final D4).
 - laz-1000 and laz-1006: DONE (phase 10 closed); v1.5.0 only on Guy's word.
 - laz-900 and 909: DONE 19:27 (phase 9 closed). laz-500: paused.
