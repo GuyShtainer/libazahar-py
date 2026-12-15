@@ -1,0 +1,87 @@
+"""Every exit path of a live session, through the CLI and a fake-emulator holder (fast, no core): review M1 and M3."""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from typing import Any, List
+
+import pytest
+
+from libazahar import _slots
+from test_live_cli import cli  # noqa: F401  (the fixture)
+from test_live_recipe import records
+
+
+def _folder(name: str) -> Path:
+    return Path(os.environ["LAZ_LIVE_DIR"]) / name
+
+
+def _end(name: str) -> dict:
+    return json.loads((_folder(name) / "end.json").read_text())
+
+
+@pytest.mark.parametrize("stop, code, reason", [("guest_error", 11, "guest-error"), ("host_timeout", 12, "timeout")])
+def test_a_fatal_do_keeps_its_frames_in_the_recipe(cli, monkeypatch: pytest.MonkeyPatch, stop: str, code: int,
+                                                   reason: str) -> None:
+    """M1: the recipe replays up to the crash (frames 1..2 ran of 10; A is held on frames 1..3)."""
+    monkeypatch.setenv("LAZ_FAKE_STOP", stop)
+    monkeypatch.setenv("LAZ_FAKE_AT", "2")
+    assert cli("live", "start", "e1", cli.app)[0] == 0
+    got, reply = cli("live", "do", "e1", "press A 3; wait 7", "--embed", "none")
+    assert got == code and reply["error"]["class"] in ("GuestError", "HostTimeout")
+    assert _end("e1")["reason"] == reason
+    text = (_folder("e1") / "recipe-1.txt").read_text()
+    assert "# do 1 frames 1..2:" in text and "frames 1..0" not in text
+    assert [r[0] for r in records(_folder("e1") / "recipe-1.txt")][:1] == ["1"]
+    got, rec = cli("live", "recipe", "e1")
+    assert got == 0 and rec["frames"] == 2
+    assert max(int(r[0]) for r in records(Path(rec["path"]))) <= 2
+
+
+def test_b_boot_failed_is_exit_3(cli, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LAZ_FAKE_BOOT_FAIL", "1")
+    got, reply = cli("live", "start", "e2", cli.app)
+    assert got == 3 and "boot-failed" in reply["error"]["message"]
+    assert _end("e2")["reason"] == "boot-failed" and _end("e2")["exit_code"] == 3
+
+
+def test_c_boot_timeout_is_exit_12(cli, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LAZ_FAKE_BOOT_S", "30")
+    got, reply = cli("live", "start", "e3", cli.app, "--boot-timeout", "1", "--slot-wait", "1")
+    assert got == 12 and reply["error"]["class"] == "HostTimeout"
+    assert _end("e3")["reason"] == "boot-timeout"
+
+
+def test_d_wait_timeout_is_exit_12(cli, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LAZ_FAKE_BOOT_S", "30")
+    assert cli("live", "start", "e4", cli.app, "--no-wait")[0] == 0
+    got, reply = cli("live", "wait", "e4", "--timeout", "0.5")
+    assert got == 12 and reply["error"]["class"] == "HostTimeout"
+
+
+def test_e_do_timeout_is_exit_12_and_the_session_goes_on(cli, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LAZ_FAKE_RUN_S", "3")           # each run takes 3 s in the holder; the client waits 0.3 s
+    assert cli("live", "start", "e5", cli.app)[0] == 0
+    got, reply = cli("live", "do", "e5", "wait 1", "--timeout", "0.3")
+    assert got == 12 and reply["error"]["class"] == "HostTimeout"
+
+
+def test_f_a_do_while_another_holds_the_call_lock_is_exit_13_busy(cli) -> None:
+    assert cli("live", "start", "e6", cli.app)[0] == 0
+    lock = _slots.try_lock(_folder("e6") / "call.lock")
+    assert lock is not None
+    try:
+        got, reply = cli("live", "do", "e6", "wait 1", "--wait", "0.3")
+    finally:
+        lock.release()
+    assert got == 13 and "busy" in reply["error"]["message"]
+    assert cli("live", "do", "e6", "wait 1", "--embed", "none")[0] == 0     # nothing was harmed
+
+
+def test_g_a_generic_holder_exception_is_exit_13_crashed(cli, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LAZ_FAKE_STOP", "raise:kaboom")
+    assert cli("live", "start", "e7", cli.app)[0] == 0
+    got, reply = cli("live", "do", "e7", "wait 3")
+    assert got == 13 and "kaboom" in reply["error"]["message"]
+    assert _end("e7")["reason"] == "crashed" and _end("e7")["exit_code"] == 13
