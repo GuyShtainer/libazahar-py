@@ -24,7 +24,7 @@ import time
 from dataclasses import dataclass, field
 from multiprocessing.connection import AuthenticationError, Client
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 from . import _slots
 from . import elf as _elf
@@ -35,6 +35,7 @@ from .emulator import sd_folder
 from .errors import (ArgumentError, BootError, HostError, HostTimeout, LibAzaharError, SessionEnded, SessionNotFound,
                      SlotTimeout)
 from ._live_steps import _split as _split_steps
+from .memory import Domain
 from .results import SaveInfo, ThreadInfo
 
 __all__ = ["start", "attach", "LiveSession", "DoResult", "SessionInfo", "sessions", "clean", "live_root", "command_live"]
@@ -504,19 +505,19 @@ class LiveSession:
                 raise HostTimeout("wait", limit)
             time.sleep(POLL_S)
 
-    def need_protocol(self, what: str) -> None:
+    def need_protocol(self, what: str, needed: int = 2) -> None:
         """Raise ArgumentError "restart the session: it runs older code" when this session's ``session.json`` has a
-        protocol below 2 (``what`` names the feature, USING 2b)."""
-        _require_protocol(_read_json(self.folder / "session.json") or {}, what)
+        protocol below ``needed`` (``what`` names the feature, USING 2b)."""
+        _require_protocol(_read_json(self.folder / "session.json") or {}, what, needed)
 
     def _new_op(self, op: str, args: Dict[str, Any], what: str, wait: float = CALL_WAIT_S,
-                timeout: Optional[float] = None) -> Dict[str, Any]:
-        """``call`` for an op of protocol 2: the restart message instead of a holder's "unknown op"."""
-        self.need_protocol(what)
+                timeout: Optional[float] = None, needed: int = 2) -> Dict[str, Any]:
+        """``call`` for an op of protocol ``needed``: the restart message instead of a holder's "unknown op"."""
+        self.need_protocol(what, needed)
         reply = self.call(op, args, wait, timeout)
         message = str((reply.get("error") or {}).get("message", ""))
         if not reply.get("ok") and message.startswith("unknown op"):
-            raise ArgumentError(restart_message(what))
+            raise ArgumentError(restart_message(what, needed))
         return reply
 
     def do(self, steps: str, *, no_shot: bool = False, audio: bool = False, wait: float = CALL_WAIT_S,
@@ -546,6 +547,37 @@ class LiveSession:
         reply = self._new_op("threads", {}, "threads")
         _raise_for_error(reply)
         return tuple(ThreadInfo(**row) for row in reply["threads"])
+
+    def domains(self) -> Tuple[Domain, ...]:
+        """The guest's mapped memory as ``Domain(name, base, size)`` (``Memory.domains()``; our core only: NeedsLazpyCore
+        otherwise). Protocol 3."""
+        reply = self._new_op("domains", {}, "domains", needed=3)
+        _raise_for_error(reply)
+        return tuple(Domain(row["name"], row["base"], row["size"]) for row in reply["domains"])
+
+    def search(self, value: int, *, width: Optional[int] = None,
+               domain: Union[None, str, Sequence[str]] = None, limit: int = 10000) -> Dict[str, Any]:
+        """Search guest memory for ``value`` (``Memory.search``); the holder keeps the results for ``narrow``. Returns
+        the reply: ``count``, ``addresses`` and ``values`` (the first ``SEARCH_SHOW`` of ``_live_proto``), ``more``, ``width``,
+        ``truncated``, ``bytes_scanned``. Protocol 3."""
+        args: Dict[str, Any] = {"value": value, "limit": limit}
+        if width is not None:
+            args["width"] = width
+        if domain is not None:
+            args["domain"] = domain if isinstance(domain, str) else list(domain)
+        reply = self._new_op("search", args, "search", needed=3)
+        _raise_for_error(reply)
+        return reply
+
+    def narrow(self, mode: str, value: Optional[int] = None) -> Dict[str, Any]:
+        """Narrow the kept results (``SearchResults.narrow``: changed, unchanged, increased, decreased, or equal with a
+        ``value``). ArgumentError when no search ran yet. Protocol 3."""
+        args: Dict[str, Any] = {"narrow": mode}
+        if value is not None:
+            args["value"] = value
+        reply = self._new_op("search", args, "search", needed=3)
+        _raise_for_error(reply)
+        return reply
 
     def shot(self) -> Dict[str, Any]:
         """A shot of the frame now (exit 2 before any frame ran)."""
@@ -806,6 +838,25 @@ def _state_args(args: argparse.Namespace) -> Dict[str, Any]:
     return out
 
 
+def _search_args(args: argparse.Namespace) -> Dict[str, Any]:
+    """The holder's arguments of ``live search``: a new search (VALUE, ``--width``, ``--domain``, ``--limit``) or ``--narrow``."""
+    if args.narrow is not None:
+        if args.width is not None or args.domain or args.limit is not None:
+            raise ArgumentError("--narrow takes only OP and, for equal, VALUE (not --width, --domain or --limit)")
+        out: Dict[str, Any] = {"narrow": args.narrow}
+    else:
+        if args.value is None:
+            raise ArgumentError("search needs VALUE (or --narrow OP)")
+        out = {"limit": 10000 if args.limit is None else args.limit}
+        if args.width is not None:
+            out["width"] = args.width
+        if args.domain:
+            out["domain"] = args.domain[0] if len(args.domain) == 1 else args.domain
+    if args.value is not None:
+        out["value"] = args.value
+    return out
+
+
 def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
     """Run one verb and return its reply dict (with ``exit_code``)."""
     verb = args.verb
@@ -841,6 +892,10 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
         return session._do_reply(_steps_text(args), args.no_shot, args.audio, args.wait, args.timeout)
     if verb == "threads":
         return session._new_op("threads", {}, "threads")
+    if verb == "domains":
+        return session._new_op("domains", {}, "domains", needed=3)
+    if verb == "search":
+        return session._new_op("search", _search_args(args), "search", needed=3)
     if verb == "shot":
         return session.call("shot")
     if verb == "peek":
@@ -947,6 +1002,14 @@ def add_parser(sub: Any) -> None:
     p.add_argument("target", metavar="TARGET", help="a symbol NAME[+OFFSET] (needs the session's --elf) or a 0x address")
     p.add_argument("len", type=_bounded(_elf.MAX_PEEK_BYTES), metavar="LEN", help="bytes to read, 1..4096")
     p = verb("threads", "every guest thread with its pc, lr, sp and cpsr (our core lazpy.2 or later)")
+    p = verb("domains", "the guest's mapped memory as named runs: name, base, size (our core; needs protocol 3)")
+    p = verb("search", "search guest memory for VALUE; the session keeps the results for --narrow (protocol 3)")
+    p.add_argument("value", nargs="?", type=lambda t: int(t, 0), metavar="VALUE", help="an integer (0x.. allowed)")
+    p.add_argument("--width", type=int, choices=(1, 2, 4, 8), help="the value's width in bytes (default 4)")
+    p.add_argument("--domain", action="append", default=[], metavar="D", help="a domain or window name (repeatable; default image, heap, stack, shared, linear, tls)")
+    p.add_argument("--limit", type=_bounded(1 << 20), metavar="N", help="at most N addresses (default 10000)")
+    p.add_argument("--narrow", choices=("changed", "unchanged", "increased", "decreased", "equal"), metavar="OP",
+                   help="keep the results whose value is OP against the last snapshot (equal takes VALUE)")
     p = verb("shot", "a shot of the frame now (exit 2 before any frame)")
     embed_flag(p)
     p = verb("save-state", "save a state")

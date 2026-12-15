@@ -26,7 +26,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from . import _abi, _slots
 from . import elf as _elf
 from ._live_sd import SdReport, check_rel, copy_out, guard, populate
-from ._live_proto import LIVE_PROTOCOL
+from ._live_proto import LIVE_PROTOCOL, SEARCH_SHOW
 from ._live_steps import Compiled, _held_by, compile_steps
 from .emulator import Emulator, sd_folder
 from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostError, HostTimeout, LibAzaharError,
@@ -179,6 +179,7 @@ class Holder:
         self.end_req: Optional[Tuple[str, Dict[str, Any]]] = None
         self.serve_lock = threading.Lock()
         self._table: Optional[Dict[str, Any]] = None       # the ELF's symbols, read at the first peek
+        self.results: Any = None                            # the last ``search``'s SearchResults, kept for ``narrow``
         self.idle_since = time.monotonic()
 
     # ---- boot ----
@@ -491,7 +492,7 @@ class Holder:
 
     def _dispatch(self, op: str, args: Dict[str, Any]) -> Dict[str, Any]:
         handlers = {"do": self._do, "shot": self._shot, "save_state": self._save_state, "load_state": self._load_state,
-                    "peek": self._peek, "threads": self._threads, "copy_sd": self._copy_sd, "status": self._status, "last": self._last, "stop": self._stop}
+                    "peek": self._peek, "domains": self._domains, "search": self._search, "threads": self._threads, "copy_sd": self._copy_sd, "status": self._status, "last": self._last, "stop": self._stop}
         if op not in handlers:
             raise ArgumentError(f"unknown op {op!r}")
         return handlers[op](args)
@@ -626,6 +627,42 @@ class Holder:
                     "len": length}
         return {"ok": True, "exit_code": 0, "op": "peek", "session": self.name, "target": target, "addr": addr,
                 "len": length, "hex": data.hex()}
+
+    def _domains(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live domains``: the mapped guest memory as named runs (``Memory.domains``; NeedsLazpyCore is exit 13)."""
+        rows = [{"name": d.name, "base": d.base, "size": d.size} for d in self.emu.memory.domains()]
+        return {"ok": True, "exit_code": 0, "op": "domains", "session": self.name, "frame_total": self.emu.frame_total,
+                "domains": rows}
+
+    def _search(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live search``: a new search (``value``, ``width``, ``domain``, ``limit``) replaces the kept results; ``narrow``
+        (an op name, with ``value`` for ``equal``) keeps the addresses that pass. The holder keeps every address; the
+        reply lists the first ``SEARCH_SHOW``."""
+        value = args.get("value")
+        if value is not None and (isinstance(value, bool) or not isinstance(value, int)):
+            raise ArgumentError("search: value must be an integer")
+        mode = args.get("narrow")
+        if mode is not None:
+            if self.results is None:
+                raise ArgumentError("no search results: run live search VALUE first")
+            if not isinstance(mode, str):
+                raise ArgumentError("search: narrow must be an op name")
+            self.results.narrow(mode, value)
+        else:
+            if value is None:
+                raise ArgumentError("search needs a value (or narrow)")
+            domain = args.get("domain")
+            if domain is not None and not isinstance(domain, str) and not (
+                    isinstance(domain, list) and all(isinstance(item, str) for item in domain)):
+                raise ArgumentError("search: domain must be a name or a list of names")
+            limit = args.get("limit", 10000)
+            self.results = self.emu.memory.search(value, width=args.get("width"), domain=domain, limit=limit)
+        found = self.results
+        shown = found.addresses[:SEARCH_SHOW]
+        return {"ok": True, "exit_code": 0, "op": "search", "session": self.name, "frame_total": self.emu.frame_total,
+                "count": len(found), "addresses": shown, "values": found.values[:SEARCH_SHOW],
+                "more": len(found) - len(shown), "width": found.width, "truncated": found.truncated,
+                "bytes_scanned": found.bytes_scanned}
 
     def _watch_rows(self) -> List[Dict[str, Any]]:
         """The ``--watch`` entries read now: ``target``, ``addr``, ``len`` and ``hex`` (``error`` instead of ``hex`` for
