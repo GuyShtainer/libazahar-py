@@ -31,8 +31,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Waiting on Guy (only what blocks a step above)
 - 6 orphan fake-holder python processes from L2 part 1 may still be on the PC (2 entries in D:\lazpy\p8\p10-pc\tmp);
   the permission check refused the builder's kill; Guy ends them or says to (laz-1003 notes). Lanes since killed only their own.
-- NIGHT DECISION 2026-12-15 03:54 (laz-1000): live sessions on the PC count against the requester's RAM check, not our
-  two-copies rule; keep or flip (LAZ_LIVE_MAX=1).
 - The release page notes edit (step 2) and the ClearCache trash (step 4).
 - `brew unpin openssl@3`: the permission check refused it; Guy runs it, or it stays pinned.
 - laz-845's N5 (two never-commit patterns that a project rule keeps out of the repo).

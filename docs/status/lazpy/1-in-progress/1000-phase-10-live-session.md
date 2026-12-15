@@ -35,6 +35,6 @@ Transport to the PC: ssh (lane-pc upload route); `live do` must work as one ssh 
 or write them to a folder lane-pc already syncs. Mac first is fine if it ships sooner.
 Started at night (goodnight flag 2026-12-14 23:17) on Guy's own "Work on libazahar-py. Ask the [sibling] session what
 feature it needs built".
-NIGHT DECISION 2026-12-15 03:54: live sessions count against the requester's own RAM check; our two-copies-on-the-PC rule
-binds our lanes only (planner's proposal; flip with LAZ_LIVE_MAX=1 in live.cmd). Guy to keep or flip.
+Decision 2026-12-15 03:54 (night), kept by Guy at good morning (relayed by the good-morning session, 2026-12-15 08:41): live sessions count against the requester's own RAM check; our two-copies-on-the-PC rule
+binds our lanes only (planner's proposal; flip with LAZ_LIVE_MAX=1 in live.cmd).
 Requester's answers to the rev 0 questions: runs/p10/answers.md (ignored).
