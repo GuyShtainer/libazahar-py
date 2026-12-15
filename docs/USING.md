@@ -343,6 +343,21 @@ Held input in practice: input is held "across batches" (section 4). Holding A, s
 on leaves A down; booting a second instance from that state leaves A up. Release everything with `set_input` before a
 reset so the next run starts clean.
 
+Replaying a live session: `python -m libazahar live recipe NAME [--segment N] [--out FILE]` (NAME may be a plain session
+or `_ended/<name>-<stamp>`, and works while the session lives, after `stop` and after `live clean`) reads the session's
+recipe file, writes `recipe-<segment>-T<T>.txt` beside it (T is the last frame the segment ran) holding only the records of
+frames 1..T, so the trailing release never puts a record past `--frames`, and prints the `run` command that replays it
+(`command` as a list, `command_text` as one line, `caveats`): `run APP --frames T --inputs FILE --exact-inputs
+--stop-on-fault --shot T`, plus on segment 1 the `--sd-seed`, `--sd-link`, `--sd-file` and `--state` the session started
+with, and on a later segment `--state P` only. Measured on the real core with the test app (`test_live_recipe_live.py`):
+one segment with no save-state (`wait 30; press A 6; hold UP 10; touch; circle; down B; ...; hold R 12`, T = 82)
+replays exit 0 with every field of every frame equal for frames 1..81 (the live log copy lacks its last line, so frame 82
+is compared by shot: both screens equal, max delta 0). A save-state in the middle (T = 72; this app's drain was 0 frames)
+replayed equal before and after it. Segment 2 after a `load-state` (T = 16) replayed equal on every frame and its last shot.
+Do not read those as promises. A save-state with a non-zero drain runs frames the recipe does not hold, so the replay can
+differ from the drain on (the recipe says `not exact`), and segment 2 is reported, not promised. The fixed-input caveat
+stays: a replay in a fresh folder gets a new console ID, MAC and random bytes, so an app that reads them can differ.
+
 ## 11. Stock core and our core
 
 Stock: SD text stops, guest errors, savestates (the same log fields after a state restore, gated on the test app).
