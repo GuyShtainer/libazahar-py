@@ -8,7 +8,7 @@ import check_testapp  # noqa: E402  (B's PNG decoder, imported, never copied)
 FRAME_KEYS = ("f", "v", "s", "t", "k", "tx", "ty", "td", "cx", "cy")
 MIC_BUF = 0x30000          # the test app's mic shared buffer (testapp/source/main.c LAZ_MIC_BUF)
 MIC_KEYS = ("f", "off", "first", "last", "n")
-HOOK_NAMES = ("cheatword", "kbd", "motion", "stereo", "mic")
+HOOK_NAMES = ("cheatword", "kbd", "motion", "stereo", "mic", "home", "bp", "watch")
 
 
 def write_control(seed_dir: Path, **keys: object) -> Path:

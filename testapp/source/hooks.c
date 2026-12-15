@@ -1,0 +1,197 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Phase 13 opt-in hooks (laz-1300). Plan: docs/plans/phase-13.md section 6 "L0 test app".
+#include "hooks.h"
+
+#include <3ds.h>
+#include <assert.h>
+#include <stddef.h>
+
+#include "record.h"
+#include "sdlog.h"
+
+enum {
+    LAZ_CORE1_STACK = 0x4000,
+    LAZ_LOOP_ITERATIONS = 5,
+    LAZ_SLEEP_NS = 1000000,
+};
+
+volatile uint32_t watch_word;
+static volatile uint32_t bp_counter;
+static volatile uint32_t g_loop_counter;
+static volatile uint32_t g_core1_counter;
+static volatile uint32_t g_frame_pub;   // the main thread's frame, read by the core-1 thread
+static volatile uint32_t g_core1_calls;
+static volatile uint32_t g_core1_value;
+static volatile int g_core1_stop;
+static uint32_t g_core1_logged;
+static Thread g_core1_thread;
+static aptHookCookie g_cookie;
+static int g_hook_on;
+static volatile uint32_t g_apt_frame;
+
+static void put(const char *line, int len)
+{
+    if (len > 0) {
+        (void)sdlog_line(line, len);  // a failed log write must not stop the app
+    }
+}
+
+__attribute__((noinline, target("arm"))) uint32_t bp_target(uint32_t x)
+{
+    bp_counter = bp_counter + x;
+    return bp_counter * 3u + 1u;
+}
+
+// The Thumb targets are assembly: the hard-float ABI of this build cannot compile Thumb-1 C ("sorry, unimplemented:
+// Thumb-1 'hard-float' VFP ABI"). bp_thumb: a BL to bp_thumb_leaf, then a conditional branch (ARMv6K has no Thumb-2
+// IT block). Both are global symbols; they interwork with the ARM callers through BLX and POP {PC}.
+__asm__(
+    ".section .text.bp_thumb,\"ax\",%progbits\n"
+    ".syntax unified\n"
+    ".thumb\n"
+    ".balign 4\n"
+    ".type bp_thumb_leaf,%function\n"
+    ".thumb_func\n"
+    "bp_thumb_leaf:\n"
+    "    movs r1, #0x55\n"
+    "    eors r0, r1\n"
+    "    adds r0, #1\n"
+    "    bx lr\n"
+    ".size bp_thumb_leaf, .-bp_thumb_leaf\n"
+    ".balign 4\n"
+    ".global bp_thumb\n"
+    ".type bp_thumb,%function\n"
+    ".thumb_func\n"
+    "bp_thumb:\n"
+    "    push {lr}\n"
+    "    bl bp_thumb_leaf\n"
+    "    movs r1, #1\n"
+    "    tst r0, r1\n"
+    "    beq 1f\n"
+    "    adds r0, #7\n"
+    "    b 2f\n"
+    "1:  subs r0, #3\n"
+    "2:  pop {pc}\n"
+    ".size bp_thumb, .-bp_thumb\n"
+    ".arm\n"
+    ".syntax divided\n"
+    ".previous\n");
+
+__attribute__((noinline, target("arm"))) uint32_t bp_loop(void)
+{
+    for (int i = 0; i < LAZ_LOOP_ITERATIONS; i++) {
+        if ((i & 1) != 0) {
+            g_loop_counter = g_loop_counter + (uint32_t)i;
+        }
+        g_loop_counter = g_loop_counter + 1u;
+    }
+    return g_loop_counter;
+}
+
+__attribute__((noinline, target("arm"))) uint32_t bp_core1(uint32_t x)
+{
+    g_core1_counter = g_core1_counter + x + 1u;
+    return g_core1_counter;
+}
+
+__attribute__((noinline)) void bp_svc_site(void)
+{
+    svcSleepThread(LAZ_SLEEP_NS);
+}
+
+// The core-1 thread: whenever the main thread's frame enters a new multiple of 10, call bp_core1.
+static void core1_main(void *arg)
+{
+    uint32_t seen = 0;
+    (void)arg;
+    while (!g_core1_stop) {
+        const uint32_t block = g_frame_pub / LAZ_CORE1_EVERY;
+        if (block != seen && block > 0u) {
+            seen = block;
+            g_core1_value = bp_core1(g_frame_pub);
+            g_core1_calls = g_core1_calls + 1u;
+        } else {
+            svcSleepThread(LAZ_SLEEP_NS);
+        }
+    }
+}
+
+static void on_apt(APT_HookType hook, void *param)
+{
+    char buf[LAZ_LOG_LINE_MAX];
+    (void)param;
+    if (hook == APTHOOK_ONSUSPEND) {
+        put(buf, record_fmt_apt(buf, sizeof(buf), "suspend", g_apt_frame));
+    } else if (hook == APTHOOK_ONRESTORE) {
+        put(buf, record_fmt_apt(buf, sizeof(buf), "restore", g_apt_frame));
+    }
+}
+
+void hooks_init(uint32_t home, uint32_t bp)
+{
+    char buf[LAZ_LOG_LINE_MAX];
+    assert(home <= 2u && bp <= 2u);
+    if (home == 1u) {
+        aptSetHomeAllowed(false);
+    } else if (home == 2u) {
+        aptHook(&g_cookie, on_apt, NULL);
+        g_hook_on = 1;
+    }
+    if (bp == 2u) {
+        s32 prio = 0x30;
+        (void)svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
+        (void)APT_SetAppCpuTimeLimit(30);
+        g_core1_thread = threadCreate(core1_main, NULL, LAZ_CORE1_STACK, prio, 1, false);
+        if (g_core1_thread == NULL) {
+            put(buf, record_fmt_apt(buf, sizeof(buf), "bp_core1 thread failed", 0));
+        }
+    }
+}
+
+static void bp_frame(uint32_t f)
+{
+    char buf[LAZ_LOG_LINE_MAX];
+    const uint32_t a = bp_target(f);
+    bp_svc_site();
+    const uint32_t b = bp_thumb(f);
+    const uint32_t c = bp_loop();
+    put(buf, record_fmt_bp(buf, sizeof(buf), f, a, b, c));
+}
+
+void hooks_frame(uint32_t f, uint32_t home, uint32_t bp, uint32_t watch)
+{
+    char buf[LAZ_LOG_LINE_MAX];
+    g_apt_frame = f;
+    g_frame_pub = f;
+    if (home == 1u && aptCheckHomePressRejected()) {
+        put(buf, record_fmt_home_rejected(buf, sizeof(buf), f));
+    }
+    if (bp != 0u && f == LAZ_BP_FRAME) {
+        bp_frame(f);
+    }
+    if (bp == 2u && g_core1_calls != g_core1_logged) {
+        g_core1_logged = g_core1_calls;
+        put(buf, record_fmt_core1(buf, sizeof(buf), f, g_core1_logged, g_core1_value));
+    }
+    if (watch != 0u && f == LAZ_WATCH_STORE_FRAME) {
+        watch_word = 0xC0FFEE00u + f;
+        put(buf, record_fmt_watch(buf, sizeof(buf), f, 0xC0FFEE00u + f));
+    }
+    if (watch != 0u && f == LAZ_WATCH_READ_FRAME) {
+        put(buf, record_fmt_watch(buf, sizeof(buf), f, watch_word));
+    }
+}
+
+void hooks_exit(void)
+{
+    if (g_core1_thread != NULL) {
+        g_core1_stop = 1;
+        threadJoin(g_core1_thread, U64_MAX);
+        threadFree(g_core1_thread);
+        g_core1_thread = NULL;
+    }
+    if (g_hook_on) {
+        aptUnhook(&g_cookie);
+        g_hook_on = 0;
+    }
+}

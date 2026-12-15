@@ -70,6 +70,25 @@ static void test_hooks(void)
           "hooks list in fixed order");
     check(parse("mic=1\n", &c) == 0 && control_hooks(&c, buf, sizeof(buf)) == 3 && strcmp(buf, "mic") == 0,
           "hooks list, one key");
+    check(parse("home=2\nbp=2\nwatch=1\n", &c) == 0 && c.home == 2 && c.bp == 2 && c.watch == 1 &&
+              control_hooks(&c, buf, sizeof(buf)) == 13 && strcmp(buf, "home,bp,watch") == 0,
+          "phase 13 hook keys and list");
+    check(parse("home=3\nbp=0\nwatch=2\n", &c) == 3 && c.home == 0 && c.bp == 0 && c.watch == 0,
+          "bad phase 13 hook values");
+    check(parse("cheatword=1\nkbd=1\nmotion=1\nstereo=1\nmic=1\nhome=1\nbp=1\nwatch=1\n", &c) == 0 &&
+              control_hooks(&c, buf, sizeof(buf)) == 45 && strlen(buf) == 45 &&
+              strcmp(buf, "cheatword,kbd,motion,stereo,mic,home,bp,watch") == 0,
+          "all eight hooks fit in 64 bytes");
+    check(record_fmt_home_rejected(buf, sizeof(buf), 7) > 0 && strcmp(buf, "home_rejected=1 frame=7\n") == 0,
+          "home line format");
+    check(record_fmt_apt(buf, sizeof(buf), "suspend", 9) > 0 && strcmp(buf, "suspend frame=9\n") == 0,
+          "apt line format");
+    check(record_fmt_bp(buf, sizeof(buf), 120, 1, 2, 3) > 0 && strcmp(buf, "bp f=120 target=1 thumb=2 loop=3\n") == 0,
+          "bp line format");
+    check(record_fmt_core1(buf, sizeof(buf), 130, 2, 9) > 0 && strcmp(buf, "bp_core1 f=130 calls=2 value=9\n") == 0,
+          "core1 line format");
+    check(record_fmt_watch(buf, sizeof(buf), 150, 0xC0FFEE96u) > 0 && strcmp(buf, "watch f=150 word=c0ffee96\n") == 0,
+          "watch line format");
     check(parse("draw=3d\n", &c) == 0 && control_hooks(&c, buf, sizeof(buf)) == 0 && buf[0] == '\0',
           "hooks list empty when none");
     check(parse("stereo=1\nmic=1\n", &c) == 0 && control_hooks(&c, buf, 6) == 0 && buf[0] == '\0',

@@ -146,3 +146,50 @@ int record_fmt_mic(char *buf, size_t cap, uint32_t frame, uint32_t off, int firs
     return finish(snprintf(buf, cap, "mic f=%lu off=%lu first=%d last=%d n=%lu\n", (unsigned long)frame,
                            (unsigned long)off, first, last, (unsigned long)n), cap);
 }
+
+int record_fmt_home_rejected(char *buf, size_t cap, uint32_t frame)
+{
+    if (buf == NULL || cap == 0) {
+        return 0;
+    }
+    assert(cap > 0);
+    return finish(snprintf(buf, cap, "home_rejected=1 frame=%lu\n", (unsigned long)frame), cap);
+}
+
+int record_fmt_apt(char *buf, size_t cap, const char *kind, uint32_t frame)
+{
+    if (buf == NULL || cap == 0 || kind == NULL) {
+        return 0;
+    }
+    assert(cap > 0);
+    return finish(snprintf(buf, cap, "%s frame=%lu\n", kind, (unsigned long)frame), cap);
+}
+
+int record_fmt_bp(char *buf, size_t cap, uint32_t frame, uint32_t target, uint32_t thumb, uint32_t loop)
+{
+    if (buf == NULL || cap == 0) {
+        return 0;
+    }
+    assert(cap > 0);
+    return finish(snprintf(buf, cap, "bp f=%lu target=%lu thumb=%lu loop=%lu\n", (unsigned long)frame,
+                           (unsigned long)target, (unsigned long)thumb, (unsigned long)loop), cap);
+}
+
+int record_fmt_core1(char *buf, size_t cap, uint32_t frame, uint32_t calls, uint32_t value)
+{
+    if (buf == NULL || cap == 0) {
+        return 0;
+    }
+    assert(cap > 0);
+    return finish(snprintf(buf, cap, "bp_core1 f=%lu calls=%lu value=%lu\n", (unsigned long)frame,
+                           (unsigned long)calls, (unsigned long)value), cap);
+}
+
+int record_fmt_watch(char *buf, size_t cap, uint32_t frame, uint32_t word)
+{
+    if (buf == NULL || cap == 0) {
+        return 0;
+    }
+    assert(cap > 0);
+    return finish(snprintf(buf, cap, "watch f=%lu word=%08lx\n", (unsigned long)frame, (unsigned long)word), cap);
+}
