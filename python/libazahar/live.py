@@ -291,9 +291,17 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
         ready = _wait_ready(folder, pid, slot_wait + boot_timeout + 10, wait)
     finally:
         start_lock.release()
+    session = LiveSession(name, folder, ready)
     if (stereo or mic_src is not None) and wait:
-        _require_protocol(ready, "--stereo and --mic", 5)   # a holder of older code ignores both keys: say so
-    return LiveSession(name, folder, ready)
+        try:
+            _require_protocol(ready, "--stereo and --mic", 5)   # a holder of older code ignores both keys: say so
+        except ArgumentError:
+            try:
+                session.stop()                                   # the refused start leaves no running session in the slot
+            except (LibAzaharError, OSError):
+                pass
+            raise
+    return session
 
 
 CHEATS_COPY = "cheats.txt"          # the session folder's copy of ``--cheats FILE``; the recipe's replay reads it
@@ -578,10 +586,12 @@ class LiveSession:
         _require_protocol(_read_json(self.folder / "session.json") or {}, what, needed)
 
     def _need_flag_protocol(self) -> None:
-        """A session started with ``--stereo`` or ``--mic`` whose ``session.json`` has a protocol below 5 gets the restart message."""
+        """A session started with ``--stereo`` or ``--mic`` whose HOLDER reports a protocol below 5 gets the restart
+        message. The holder's own ``ready.json`` is read (``session.json`` is written by the new client and always says
+        5); a holder still booting has no ``ready.json`` yet, and ``start`` has already checked a waited start."""
         config = _read_json(self.folder / "session.json") or {}
         if config.get("stereo") or config.get("mic"):
-            _require_protocol(config, "--stereo and --mic", 5)
+            _require_protocol(_read_json(self.folder / "ready.json") or config, "--stereo and --mic", 5)
 
     def _new_op(self, op: str, args: Dict[str, Any], what: str, wait: float = CALL_WAIT_S,
                 timeout: Optional[float] = None, needed: int = 2) -> Dict[str, Any]:

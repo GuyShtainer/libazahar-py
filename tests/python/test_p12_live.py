@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import json
 import struct
+import time
 from pathlib import Path
 
 import pytest
@@ -110,9 +111,10 @@ def test_a_protocol_four_session_gets_the_restart_message(env, tmp_path, kwargs)
     kwargs = {k: make_wav(tmp_path / "a.wav") if v == "wav" else v for k, v in kwargs.items()}
     s = live.start("p4", env, **kwargs)
     try:
-        config = json.loads((s.folder / "session.json").read_text())
-        config["protocol"] = 4
-        (s.folder / "session.json").write_text(json.dumps(config))
+        ready = json.loads((s.folder / "ready.json").read_text())      # the holder's own word: it runs older code
+        assert json.loads((s.folder / "session.json").read_text())["protocol"] == 5     # the new client wrote 5 either way
+        ready["protocol"] = 4
+        (s.folder / "ready.json").write_text(json.dumps(ready))
         for call in (lambda: s.do("wait 2"), s.shot):
             with pytest.raises(ArgumentError, match="--stereo and --mic needs live protocol 5: restart the session: it runs older code"):
                 call()
@@ -146,3 +148,40 @@ def test_n1_mic_recipe_has_a_sha_a_drift_caveat_and_a_clean_keeps_the_wav(env, t
     assert mic.is_file() and (s.folder / "recipe-1.txt").is_file()
     mic.unlink()
     assert any("the mic file" in c and "cannot be read" in c for c in recipe_reply("n1")["caveats"])
+
+
+OLD_HOLDER = ("import sys;sys.path.insert(0,sys.argv[2]);sys.path.insert(0,%r);import libazahar._live_holder as h;"
+              "h.LIVE_PROTOCOL=4;from fakeholder import main;sys.exit(main(sys.argv[1]))")
+
+
+def _old_holder(monkeypatch):
+    from test_live_session import HERE
+    monkeypatch.setenv("LAZ_LIVE_HOLDER_SNIPPET", OLD_HOLDER % str(HERE))
+
+
+def test_n2_an_old_holder_with_stereo_is_refused_on_do_and_shot_without_waiting(env, monkeypatch):
+    _old_holder(monkeypatch)
+    s = live.start("n2a", env, stereo=True, wait=False)
+    try:
+        for _ in range(100):
+            if (s.folder / "ready.json").exists():
+                break
+            time.sleep(0.1)
+        assert json.loads((s.folder / "ready.json").read_text())["protocol"] == 4
+        for call in (lambda: s.do("wait 2"), s.shot):
+            with pytest.raises(ArgumentError, match="needs live protocol 5: restart the session"):
+                call()
+    finally:
+        s.stop()
+
+
+def test_n2_start_with_an_old_holder_stops_the_session_before_raising(env, monkeypatch):
+    _old_holder(monkeypatch)
+    with pytest.raises(ArgumentError, match="needs live protocol 5"):
+        live.start("n2b", env, stereo=True)
+    for _ in range(100):                                    # the holder lets go of its lock a moment after the stop reply
+        running = [i for i in live.sessions() if i.name == "n2b" and i.state in ("alive", "booting")]
+        if not running:
+            break
+        time.sleep(0.1)
+    assert running == [], "the refused start left its holder running in the slot"
