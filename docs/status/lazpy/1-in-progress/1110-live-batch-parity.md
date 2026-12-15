@@ -18,6 +18,7 @@ Set by the phase 11 plan.
 ## Evidence
 - 2026-12-15 07:23 filed from docs/research/feature-gap.md (laz-1010).
 - 2026-12-15 09:03 wave 1 lane started from plan Rev 1 (docs/plans/phase-11.md section 5).
+- 2026-12-15 09:40 merged 374a7a4 (lane p11-live 43bc1a0..b529fcb): steps until/drag, live do --audio, live threads, LIVE_PROTOCOL 2 with the restart message. Gate: test_p11_live_steps.py 31 passed (fake holder); live under the Mac lock 2 passed in 15.00s (drag rows (20,30)..(220,200), 11 rows; until stopped by sd_text on 'ready f='); planted REDs all 5 RED (drag one short, mid-list until, WAV size counts header, no protocol check, no restart message). After merge: 63 passed (live steps + reset + abi). Left: threads and --audio against the real core, and the PC run in deploy D2. Report /tmp/libazahar-py-p11-live-report.md.
 
 ## Pointers
 - docs/research/feature-gap.md (rank 11 and its area table, with citations).
