@@ -49,8 +49,8 @@ def test_domains_and_search(host_paths, lazpy_core, workdir, seed):
         frame2 = emu.memory.u32(glob + 4)
         found.narrow("equal", frame2)
         note(f"frame counter {frame0} -> {frame1} -> {frame2}: {[hex(a) for a in found]}")
-        # the exact two-address set needs an app whose only frame-tracking words are those two; the current app has
-        # other counters (stack/heap temporaries) that track the frame too: the gate here is "both in, few extras"
+        # The phase 11 test app's hook bookkeeping adds frame-tracking words, so the gate can't be an exact set any
+        # more: both record addresses must be present, with at most 8 results.
         extras = sorted(set(found) - {glob + 4, heap + 4})
         note(f"extras beyond the two record addresses: {[hex(a) for a in extras]}")
         assert {glob + 4, heap + 4} <= set(found) and len(found) <= 8
@@ -62,11 +62,12 @@ def test_domains_and_search(host_paths, lazpy_core, workdir, seed):
 
 
 def test_cheatword(host_paths, lazpy_core, workdir, seed):
-    elf = REPO / "build" / "testapp.elf"
-    table = symbols(elf)
+    table = symbols(host_paths.app.with_suffix(".elf"))
     if "g_cheat_word" not in table:
-        pytest.skip("test app without phase 11 hooks (no g_cheat_word): pending D1")
-    emu, glob, heap = boot(host_paths, lazpy_core, workdir, seed)
+        pytest.skip("test app without phase 11 hooks (no g_cheat_word)")
+    emu, glob, heap = boot(host_paths, lazpy_core, workdir, seed, cheatword=1)
     with emu:
+        emu.run(30)
         found = emu.memory.search(0x1A2B3C4D)
+        note(f"cheatword: {[hex(a) for a in found]} vs g_cheat_word {table['g_cheat_word'].addr:#x}")
         assert list(found) == [table["g_cheat_word"].addr]
