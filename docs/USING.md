@@ -131,7 +131,7 @@ Windows instead of copied; a guard ends the session (reason `sd-link-modified`, 
 while it ran. It looks at the end of the SD build (a start whose source changed fails with exit 13), after every `do`,
 `save-state` and `load-state`, and at `stop` (which then exits 13 and keeps the SD card). A symlink loop in a seed folder is
 walked once, not followed again. `--log REL` names an
-SD file whose new lines each `do` reports. `copy-sd` copies a file out of a running session, or of an ended one.
+SD file whose new lines each `do` reports. `copy-sd` copies a file out of a running session, or of an ended one; like `last` and `recipe` it takes a plain name or `_ended/<name>-<stamp>`.
 
 **`copy-sd` and `stop`.** A plain `stop` removes the session's SD card to free the disk, so `copy-sd` after it exits 2
 ("the SD card was removed by a plain stop; use stop --keep to keep it"). Copy what you need before stopping, or use
@@ -445,12 +445,12 @@ recipe file, writes `recipe-<segment>-T<T>.txt` beside it (T is the last frame t
 frames 1..T, so the trailing release never puts a record past `--frames`, and prints the `run` command that replays it
 (`command` as a list, `command_text` as one line, `caveats`): `run APP --frames T --inputs FILE --exact-inputs
 --stop-on-fault --shot T`, plus on segment 1 the `--sd-seed`, `--sd-link`, `--sd-file` and `--state` the session started
-with, and on a later segment `--state P` only. Measured on the real core with the test app (`test_live_recipe_live.py`):
+with (and `--elf` when the session had one), and on a later segment `--state P` only. The recipe header holds the app's sha256: when the app file differs now (or cannot be read) the reply's `caveats` say so, and the replay runs that other build. Measured on the real core with the test app (`test_live_recipe_live.py`):
 one segment with no save-state (`wait 30; press A 6; hold UP 10; touch; circle; down B; ...; hold R 12`, T = 82)
 replays exit 0 with every field of every frame equal for frames 1..81 (the live log copy lacks its last line, so frame 82
 is compared by shot: both screens equal, max delta 0). A save-state in the middle (T = 72; this app's drain was 0 frames)
 replayed equal before and after it. Segment 2 after a `load-state` (T = 16) replayed equal on every frame and its last shot.
-Do not read those as promises. A save-state with a non-zero drain runs frames the recipe does not hold, so the replay can
+A three-`do` session (a held button and a `down B` crossing a `do` boundary, zero-frame `down X` / `up X`, a save-state, a load-state, then `down A; hold R 4` and `up A; press B 3; wait 4`) replays equal on segment 1 up to the drain and on every segment-2 frame and both final shots (`test_live_recipe_live.py`, `-k m2`). Two records on one frame across a `do` boundary are written once (the later state wins). Do not read those as promises. A save-state with a non-zero drain runs frames the recipe does not hold, so the replay can
 differ from the drain on (the recipe says `not exact`), and segment 2 is reported, not promised. The fixed-input caveat
 stays: a replay in a fresh folder gets a new console ID, MAC and random bytes, so an app that reads them can differ.
 
@@ -693,7 +693,7 @@ The 1.0 promise holds on Windows. These are the differences from macOS; nothing 
 | States from the v1.1.0 Windows core | n/a (the macOS core is unchanged) | may not load: v1.2.0's Windows core is a new build. Make new states |
 | Live session: how the holder starts (section 2b) | a double spawn: a short helper starts the holder in its own session, then exits (`posix-double-spawn`) | route a (`win-a-breakaway`, the default): the base `python.exe` with breakaway-from-job, detached, new process group and below-normal priority, so the holder leaves the job an ssh login puts its children in and has no console. `LAZ_LIVE_ROUTE=b` (`win-b-wmi`) starts `pythonw.exe` through WMI instead, as a child of the WMI service. No fallback on an error: if route a is refused, the error says to set `LAZ_LIVE_ROUTE=b`. The route used is `route` in `ready.json` and `live list` |
 | Live session: the control channel | an AF_UNIX socket in the session folder | a named pipe `\\.\pipe\libazahar-live-<NAME>-<16 random hex>`, opened as the first instance (a squatted name fails the boot) and guarded by the session's key |
-| Live session folder access | mode 0700 | `icacls` removes inheritance and grants full control to the current user alone (by SID); if that fails the start is exit 13 and the folder is moved to `_ended/` |
+| Live session folder access | mode 0700 | `icacls` removes inheritance and grants full control to the current user alone (by SID); the live root is protected once (marker `.protected`) so `slots/`, the claim and lock files and every new folder inherit it, and each session folder is protected while still empty, before any file is made in it; if that fails the start is exit 13 and the empty folder is removed |
 | Live session memory check | none | a start needs free RAM of at least 2 GB plus 0.6 GB per live session (those running and this one); otherwise exit 13 "free RAM x GB, need y GB" |
 | Live session SD files | a file above `--link-min` is cloned (copy-on-write) | the file is a hard link (the report says `linked`); change the source while the session runs and the session ends with `sd-link-modified`. Keep the seed on the same drive as the session folder |
 | `LAZ_LIVE_ALONE_FILE` (a reserved machine) | the file ends and refuses sessions | the same; a deployment sets it in its launcher's environment file |
@@ -720,7 +720,7 @@ PC's own help text and exits 0. A reply with no JSON is exit 13 with class `Remo
 ssh's output. `put LOCAL...` uploads files or folders (an app, an `--sd-seed` folder) into the live folder's `inbox/`
 under a content-hash name and prints their paths on the Windows machine, to use in `start`. `copy-sd NAME REL DEST`
 copies a file out of the session's SD card to the Windows machine's `pull/NAME/` and then to DEST here. An argument
-may not hold a double quote (it cannot cross the ssh shell); steps are exempt because they travel as base64.
+may not hold a double quote (it cannot cross the ssh shell), may not be empty, and may not hold a space and end in a backslash (PowerShell 5.1 drops or mangles those; exit 2 before any ssh call); steps are exempt because they travel as base64.
 `tools/win/stage_live.py` makes and installs the code folder the launcher runs from (`stage`, then `install` with the
 two DLLs' hashes; a mismatch changes nothing and is exit 13).
 
