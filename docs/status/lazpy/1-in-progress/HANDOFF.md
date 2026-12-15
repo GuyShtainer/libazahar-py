@@ -9,7 +9,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| Windows teardown lane: brief docs/briefs/p11-winreap.md, descendants() lists extra pids on the PC (laz-1100) | PC D:\lazpy\p8\p11-winreap | a6301d155e29aadbe | hands back; report /tmp/libazahar-py-p11-winreap-report.md |
 | Phase 12 L0 test-app hooks stereo/mic, hooks= field, golden re-record: brief docs/briefs/p12-L0.md (laz-1200) | Mac worktree .claude/worktrees/p12-app | a4d1f26756603bdb4 | hands back; report /tmp/libazahar-py-p12-app-report.md |
 | Raw-state leak lane: brief docs/briefs/p11-rawleak.md, bisect e608d66..main and fix (laz-1100) | Mac worktree .claude/worktrees/p11-rawleak | af634420f0a12b421 | hands back; report /tmp/libazahar-py-p11-rawleak-report.md |
 - laz-1100 (main): phase 11 parity, plan Rev 1. All lanes merged (L7b 7028228308, lane F c00a7c2); R SHIP WITH CHANGES -> fixed; left: final D4, E2E.
