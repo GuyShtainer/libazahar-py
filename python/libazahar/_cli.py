@@ -22,7 +22,7 @@ from . import __version__, _abi, _host, _paths, _slots, elf as _elf
 from . import _live_sd
 from .emulator import Emulator, sd_folder
 from .errors import ArgumentError, BootError, GuestError, HostTimeout, LibAzaharError
-from .inputs import Buttons, Circle, CStick, Item, Touch
+from .inputs import Buttons, Circle, CStick, Item, Motion, Touch
 from .results import RunResult
 
 __all__ = ["main", "parse_script", "to_jsonable"]
@@ -53,10 +53,12 @@ def parse_script(path: Path) -> List[Tuple[int, Item]]:
     """Read an ``azhost --inputs`` script as ``(frame, item)`` pairs for ``Emulator.run(inputs=...)``.
 
     One record per line, ``frame buttons touch_x touch_y touch_down circle_x circle_y`` plus an optional
-    ``cstick_x cstick_y`` (7 or 9 int32 fields, nothing between), split on spaces, tabs or commas; ``#`` starts a
+    ``cstick_x cstick_y`` and then ``accel_x accel_y accel_z gyro_x gyro_y gyro_z`` in milli-g and milli-degrees per
+    second (7, 9 or 15 int32 fields, nothing between), split on spaces, tabs or commas; ``#`` starts a
     comment. A record is the whole held state, so it becomes up to four items on its frame: the button mask,
     ``Touch(x, y)`` or ``Touch.up``, ``Circle(x, y)`` and, for a 9-field record, ``CStick(x, y)`` (a 7-field record
-    leaves the C-stick as it was). Raises ArgumentError
+    leaves the C-stick as it was) and, for a 15-field record, ``Motion(...)`` (a shorter record leaves motion as it
+    was: neutral until a 15-field one). Raises ArgumentError
     ``<file> line N: ...`` for a bad line or a file that cannot be read.
     """
     try:
@@ -76,14 +78,16 @@ def parse_script(path: Path) -> List[Tuple[int, Item]]:
         fields = [part for part in re.split(r"[ \t,]+", text) if part]
         if not fields:
             continue
-        if len(fields) not in (7, 9):
-            raise ArgumentError(f"{where}: expected 7 or 9 fields, got {len(fields)}")
+        if len(fields) not in (7, 9, 15):
+            raise ArgumentError(f"{where}: expected 7, 9 or 15 fields, got {len(fields)}")
         frame, buttons, touch_x, touch_y, touch_down, circle_x, circle_y, *stick = (_script_int(f, where) for f in fields)
         pairs.append((frame, Buttons(buttons)))
         pairs.append((frame, Touch(touch_x, touch_y) if touch_down else Touch.up))
         pairs.append((frame, Circle(circle_x, circle_y)))
         if stick:
             pairs.append((frame, CStick(stick[0], stick[1])))
+        if len(stick) == 8:
+            pairs.append((frame, Motion(*stick[2:])))
     return pairs
 
 
@@ -217,6 +221,8 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         kwargs["cheats"] = args.cheats
     if args.keyboard_text is not None:
         kwargs["keyboard_text"] = args.keyboard_text
+    if args.motion:
+        kwargs["motion"] = True
     run_kwargs: Dict[str, Any] = {"watch": watch, "watch_every": args.watch_every} if watch else {}
     run_kwargs.update(exact_inputs=args.exact_inputs, stop_on_fault=args.stop_on_fault)
     sd = sd_folder(workdir)
@@ -486,6 +492,8 @@ def build_parser() -> argparse.ArgumentParser:
                      help="read the --watch entries after every N-th frame (1..100000, default 1)")
     run.add_argument("--cheats", type=Path, metavar="FILE", help="a Gateway cheat file placed for this app (USING 14a)")
     run.add_argument("--keyboard-text", metavar="TEXT", help="the text the software keyboard returns, 1 to 10 characters (not with --state)")
+    run.add_argument("--motion", action="store_true",
+                     help="let the guest read the script's accel and gyro fields (citra_enable_motion=enabled; USING 6b)")
     run.add_argument("--domains", action="store_true",
                      help="after the run, list the guest's memory domains (name, base, size; our core only)")
     run.add_argument("--timeout", type=float, metavar="S", help="no-progress limit in seconds (default 30)")
