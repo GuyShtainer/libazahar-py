@@ -6,7 +6,7 @@ import struct
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
-__all__ = ["Shot", "WatchRow", "MemoryFault", "RunResult", "SaveInfo", "Stats", "ThreadInfo"]
+__all__ = ["Shot", "WatchRow", "MemoryFault", "RunResult", "SaveInfo", "Stats", "ThreadInfo", "MicInfo"]
 
 
 @dataclass(frozen=True)
@@ -116,3 +116,15 @@ class ThreadInfo:
     lr: int
     sp: int
     cpsr: int
+
+
+@dataclass(frozen=True)
+class MicInfo:
+    """The microphone feed's counters (``Emulator.mic_info``): ``delivered`` samples handed to the core since the feed
+    last restarted at sample 0, ``due`` samples available by frame count (the host's pacing, 802.257 per frame), ``state``
+    1 while the guest samples and 0 otherwise, and ``bytes`` the live allocated feed size (0 with no feed)."""
+
+    delivered: int
+    due: int
+    state: int
+    bytes: int

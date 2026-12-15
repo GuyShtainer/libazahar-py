@@ -14,12 +14,12 @@ from array import array
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import _abi, _cfg, _cheats, _paths, elf as _elf
+from . import _abi, _cfg, _cheats, _paths, _wav, elf as _elf
 from ._client import Wait, WorkerClient, reap_process
 from .errors import ArgumentError, BootError, GuestError, HostError
 from .inputs import Buttons, Circle, CStick, Held, Motion, Item, Touch, _TouchUp, apply_item, check_buttons, fold, held_after
 from .memory import Memory
-from .results import MemoryFault, RunResult, SaveInfo, Shot, Stats, ThreadInfo, WatchRow
+from .results import MemoryFault, MicInfo, RunResult, SaveInfo, Shot, Stats, ThreadInfo, WatchRow
 from .title import TitleInfo, title_info
 
 __all__ = ["Emulator"]
@@ -30,6 +30,7 @@ STATE_EXTRA_S = 10.0
 STATE_COPY_BPS = 20 * 1024 * 1024    # a slow-disk floor for the SD copy a state save or load makes (bytes per second)
 RECORD_FRAME_IGNORED = 1
 MOTION_OPTION = ("citra_enable_motion", "enabled")
+MIC_OPTION = ("citra_input_type", "frontend")      # the core asks for the microphone only with this input type
 Options = Union[Mapping[str, str], Sequence[Tuple[str, str]], None]
 
 
@@ -235,15 +236,22 @@ class Emulator:
     the first frames (shader compiles). ``app`` and ``workdir`` are read-only; ``timeout`` and
     ``boot_timeout`` (seconds) may be set at any time. ``motion=True`` adds ``citra_enable_motion=enabled`` so the guest
     reads the held :class:`Motion` (accel exact; gyro scaled by the core from the host's frame time, not repeatable);
-    without it the core keeps its own emulated motion. Raises ArgumentError (also a ValueError; includes a missing
+    without it the core keeps its own emulated motion. ``mic`` is a WAV file the guest hears as the microphone (8 or
+    16 bit PCM, mono or stereo, 8000-192000 Hz; converted to 48 kHz mono in ``<workdir>/mic.raw``, at most 87 s after
+    the conversion); it adds ``citra_input_type=frontend``. The guest hears the file about 6.3 times slower than real
+    time, in order and the same on every run; swap it later with :meth:`set_mic` (USING 12c). Raises ArgumentError (also a ValueError; includes a missing
     ``sd_seed`` folder), BootError, HostError (includes an unreadable profile), SlotTimeout, HostTimeout, HostCrashed.
     """
+
+    _mic = False                # True when booted with mic= (the host then answers the core's microphone request)
+    _mic_boot: Optional[Path] = None
 
     def __init__(self, app: Union[str, Path], workdir: Union[str, Path], *, sd_seed: Union[str, Path, None] = None,
                  state: Union[str, Path, None] = None, core: Union[str, Path, None] = None, options: Options = None,
                  timeout: float = 30.0, boot_timeout: float = 300.0, fresh_sd: bool = False,
                  elf: Union[str, Path, None] = None, cheats: _cheats.Cheats = None,
-                 keyboard_text: Optional[str] = None, motion: bool = False) -> None:
+                 keyboard_text: Optional[str] = None, motion: bool = False,
+                 mic: Union[str, Path, None] = None) -> None:
         self.timeout = _seconds(timeout, "timeout")
         self.boot_timeout = _seconds(boot_timeout, "boot_timeout")
         self._app = Path(app).resolve()
@@ -259,6 +267,8 @@ class Emulator:
         if isinstance(cheats, os.PathLike):
             cheats = Path(cheats)
         self._motion = bool(motion)
+        self._mic = mic is not None
+        self._mic_check(mic)
         self._held = Held()
         self._is_lazpy = False
         self._title: Optional[TitleInfo] = None
@@ -273,6 +283,8 @@ class Emulator:
                 folder.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
             raise HostError(f"cannot make the working folder {folder}: {exc.strerror or exc}") from exc
+        self._mic_raw = self._workdir / "mic.raw"
+        mic_feed = self._mic_make(mic) if mic is not None else None
         fresh_config = not _cfg.config_file(self._workdir).is_file()     # a first boot must make it (see _second_boot)
         self._prepare_files(cheats, keyboard_text)
         host = _paths.host_path()
@@ -286,6 +298,7 @@ class Emulator:
         self._client = self._new_client()
         self._finalizer: Optional[weakref.finalize] = None
         try:
+            self._mic_boot = mic_feed
             self._boot(core, options, sd_seed, state)
             if keyboard_text is not None and fresh_config:
                 self._second_boot(core, options, sd_seed, keyboard_text)
@@ -340,6 +353,21 @@ class Emulator:
                 return {}
         return {}
 
+    @staticmethod
+    def _mic_check(source: Any) -> None:
+        """A ``mic=`` or ``set_mic`` argument must be a path (ArgumentError otherwise), before anything is read."""
+        if source is not None and not isinstance(source, (str, os.PathLike)):
+            raise ArgumentError(f"mic must be a path to a WAV file or None, not {type(source).__name__}")
+
+    def _mic_make(self, source: Union[str, Path]) -> Path:
+        """Convert the WAV ``source`` into ``<workdir>/mic.raw`` (48 kHz mono s16le) and return that path."""
+        raw = _wav.read_wav_48k_mono(Path(source))
+        try:
+            self._mic_raw.write_bytes(raw)
+        except OSError as exc:
+            raise HostError(f"cannot write {self._mic_raw}: {exc.strerror or exc}") from exc
+        return self._mic_raw
+
     def _address(self, spec: Union[int, str]) -> int:
         """An address or an ELF symbol ``NAME[+OFFSET]`` as an int; a name with no ELF is an ArgumentError."""
         if isinstance(spec, str) and not self._symbols and not _elf.is_number(spec.strip()):
@@ -357,13 +385,16 @@ class Emulator:
         pairs = _read_profile(_paths.profile_path()) + _pairs(options)
         if self._motion:
             pairs.append(MOTION_OPTION)         # the profile has it disabled: the core then keeps its own motion
+        if self._mic:
+            pairs.append(MIC_OPTION)            # the profile has "none": the core would never ask for a microphone
         lazpy_file = _paths.lazpy_profile()
         lazpy_pairs = _read_profile(lazpy_file) if lazpy_file is not None else []
         self._client.spawn(self.boot_timeout)
         self._finalizer = weakref.finalize(self, reap_process, self._client.proc)
         args = (str(core_file), str(self._workdir / "sys"),
                 str(self._workdir / "host.log"), str(self._workdir / "host.map"), pairs, str(self.app),
-                str(Path(state).resolve()) if state is not None else None, lazpy_pairs)
+                str(Path(state).resolve()) if state is not None else None, lazpy_pairs,
+                str(self._mic_boot) if self._mic_boot is not None else None)
         _, stats = self._client.request("start", args, Wait(total=self.boot_timeout))
         self._is_lazpy = bool(stats["is_lazpy_core"])
         if sd_seed is not None and state is not None:
@@ -768,6 +799,26 @@ class Emulator:
         self._live()
         self._drop_domains()
         self._client.request("reset", (), Wait(total=self.boot_timeout))
+
+    def set_mic(self, wav: Union[str, Path, None]) -> None:
+        """Swap the microphone feed to the WAV ``wav`` (the same formats as ``mic=``), restarting it at sample 0; ``None``
+        gives silence. ArgumentError when the emulator was booted without ``mic=`` (the core was refused the interface at
+        boot: boot with mic= to swap feeds) and for a file that cannot be read as a WAV (the old feed then stays).
+        The guest may keep playing the part it has already buffered."""
+        self._live()
+        self._mic_check(wav)
+        if not self._mic:
+            raise ArgumentError("this emulator was booted without mic=: boot with mic= to swap feeds")
+        path = self._mic_make(wav) if wav is not None else None
+        self._client.request("mic_feed", (str(path) if path is not None else None,), Wait(total=self.timeout))
+
+    def mic_info(self) -> MicInfo:
+        """The microphone feed's counters: samples delivered to the core, samples due by frame count, 1 while the guest
+        samples (else 0) and the live feed bytes (0 with no feed or after ``set_mic(None)``)."""
+        self._live()
+        _, raw = self._client.request("mic_info", (), Wait(total=self.timeout))
+        delivered, due, state, live = raw
+        return MicInfo(delivered=delivered, due=due, state=state, bytes=live)
 
     def _probe(self, addr: int, pages: int) -> bytes:
         """The mapped-page bitmap of ``pages`` pages from the page-aligned ``addr`` (our core only; quiet on unmapped

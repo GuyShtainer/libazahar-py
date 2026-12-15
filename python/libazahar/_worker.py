@@ -39,9 +39,12 @@ def option_plan(is_lazpy: bool, lazpy_options: Sequence[Tuple[str, str]],
 
 def _op_start(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Any:
     core, sysdir, log, mapfile, options, app, state, lazpy_options = args[:8]
+    mic_raw = args[8] if len(args) > 8 else None        # a 48 kHz mono s16le file: given before the boot, the host answers the core's mic request
     _host.call(lib, "azh_open", _c_str(core), _c_str(sysdir), _c_str(log), _c_str(mapfile))
     for key, value in option_plan(_stats(lib)["is_lazpy_core"], lazpy_options, options):
         _host.call(lib, "azh_set_option", _c_str(key), _c_str(value))
+    if mic_raw is not None:
+        _host.call(lib, "azh_mic_feed", _c_str(mic_raw))
     _host.call(lib, "azh_boot", _c_str(app), _c_str(state) if state else None)
     return _stats(lib)
 
@@ -154,6 +157,19 @@ def _op_probe(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> bytes:
     return buf.raw[: (pages + 7) // 8]
 
 
+def _op_mic_feed(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    """Swap the microphone feed to the raw file ``args[0]``; None gives silence. The host copies the file."""
+    (path,) = args
+    _host.call(lib, "azh_mic_feed", _c_str(path) if path else None)
+
+
+def _op_mic_info(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, int, int, int]:
+    """``(delivered, due, state, bytes)`` of the microphone feed."""
+    delivered, due, state, live = ctypes.c_int64(0), ctypes.c_int64(0), ctypes.c_int32(0), ctypes.c_int64(0)
+    _host.call(lib, "azh_mic_info", ctypes.byref(delivered), ctypes.byref(due), ctypes.byref(state), ctypes.byref(live))
+    return int(delivered.value), int(due.value), int(state.value), int(live.value)
+
+
 def _op_stats(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Dict[str, Any]:
     return _stats(lib)
 
@@ -165,7 +181,7 @@ def _op_close(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
 _OPS = {"start": _op_start, "run": _op_run, "set_input": _op_set_input, "shot": _op_shot,
         "save_state": _op_save_state, "load_state": _op_load_state, "raw_save": _op_raw_save,
         "raw_load": _op_raw_load, "read": _op_read, "write": _op_write,
-        "threads": _op_threads, "reset": _op_reset, "probe": _op_probe, "stats": _op_stats, "close": _op_close}
+        "threads": _op_threads, "mic_feed": _op_mic_feed, "mic_info": _op_mic_info, "reset": _op_reset, "probe": _op_probe, "stats": _op_stats, "close": _op_close}
 
 
 def _leave(code: int = 0) -> int:
