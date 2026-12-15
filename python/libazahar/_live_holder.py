@@ -369,11 +369,21 @@ class Holder:
                     if os.path.exists(alone_file):
                         reason = "alone"
                 if reason:
-                    self._end(reason)
-                    os._exit(0)
+                    self._end_from_watchdog(reason)
             finally:
-                if reason is None:
-                    self.serve_lock.release()
+                self.serve_lock.release()
+                if reason:
+                    os._exit(0)
+
+    def _end_from_watchdog(self, reason: str) -> None:
+        """End the session for the watchdog; an ``_end`` that raises is logged and never keeps the serve lock (m3)."""
+        try:
+            self._end(reason)
+        except Exception as exc:
+            print(f"holder: end for {reason} failed: {type(exc).__name__}: {exc}", flush=True)
+            self.ended = True
+            if self.lock is not None:
+                self._quietly(self.lock.release)
 
     def _idle_seconds(self) -> float:
         env = os.environ.get("LAZ_LIVE_IDLE_S")

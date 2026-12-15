@@ -113,3 +113,28 @@ def test_h_a_silent_client_cannot_block_the_holder(cli, monkeypatch: pytest.Monk
         assert time.monotonic() - began < 6
     finally:
         silent.close()
+
+
+def test_i_an_end_that_raises_in_the_watchdog_still_frees_the_lock_and_exits(tmp_path: Path,
+                                                                           monkeypatch: pytest.MonkeyPatch) -> None:
+    """m3: the watchdog's ``_end`` raises: the serve lock is released and the process exit is still asked for."""
+    import threading
+    from libazahar import _live_holder
+    holder = object.__new__(_live_holder.Holder)
+    holder.ended, holder.serve_lock, holder.lock = False, threading.Lock(), None
+    holder.idle_since, holder.session = time.monotonic() - 100, {"idle_min": 1}
+    monkeypatch.setenv("LAZ_LIVE_IDLE_S", "0.2")
+    monkeypatch.delenv("LAZ_LIVE_ALONE_FILE", raising=False)
+    exits: List[int] = []
+    monkeypatch.setattr(_live_holder.os, "_exit", exits.append)
+
+    def boom(reason: str, **_: Any) -> None:
+        raise RuntimeError("end blew up")
+
+    monkeypatch.setattr(holder, "_end", boom)
+    watch = threading.Thread(target=holder._watch, daemon=True)
+    watch.start()
+    watch.join(5)
+    assert exits == [0] and not watch.is_alive()
+    assert holder.serve_lock.acquire(blocking=False), "the serve lock stayed held"
+    assert holder.ended
