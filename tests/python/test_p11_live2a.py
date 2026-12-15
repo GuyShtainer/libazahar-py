@@ -129,7 +129,8 @@ def test_protocol_three_is_in_session_json(env):
 
 
 @pytest.mark.parametrize("call, what", [(lambda s: s.domains(), "domains"), (lambda s: s.search(5), "search"),
-                                        (lambda s: s.narrow("changed"), "search")])
+                                        (lambda s: s.narrow("changed"), "search"),
+                                        (lambda s: s.reset(), "reset")])
 def test_protocol_two_session_gets_the_restart_message(env, call, what):
     s = live.start("o1", env)
     try:
@@ -142,3 +143,114 @@ def test_protocol_two_session_gets_the_restart_message(env, call, what):
         assert s.do("wait 2").frames == 2                        # protocol 2 features still work on it
     finally:
         s.stop()
+
+
+# ---- reset ----
+def _recipe(name, *extra):
+    from libazahar._live_recipe import recipe_reply
+    return recipe_reply(name, *extra)
+
+
+def _sd(s) -> Path:
+    from libazahar.emulator import sd_folder
+    return sd_folder(s.folder)
+
+
+def test_reset_starts_a_segment_that_replays_the_frames_after_it(env):
+    s = live.start("r1", env)
+    try:
+        s.do("press A 2; wait 5")
+        r = s.reset()
+        assert r["segment"] == 2 and r["frame_total"] == 8 and r["shots"] == []     # the counters keep going
+        s.do("wait 3")
+        reply = _recipe("r1")
+        assert reply["segment"] == 2 and reply["frames"] == 3                       # the replay ends at the frame after the reset
+        assert any("starts at a reset" in c for c in reply["caveats"])
+        assert "--frames" in reply["command"] and reply["command"][reply["command"].index("--frames") + 1] == "3"
+        assert "# do 2 frames 1..3: wait 3" in (s.folder / "recipe-2.txt").read_text()
+        first = _recipe("r1", 1)                                                    # the first segment still replays the boot
+        assert first["frames"] == 8 and "--sd-seed" not in first["command"]
+    finally:
+        s.stop()
+
+
+def test_reset_snapshots_the_sd_and_the_replay_boots_from_it(env):
+    s = live.start("r2", env)
+    try:
+        written = _sd(s) / "out" / "save.bin"
+        written.parent.mkdir(parents=True, exist_ok=True)
+        written.write_bytes(b"written before the reset")
+        s.do("wait 2")
+        snapshot = Path(s.reset()["sd_snapshot"])
+        written.write_bytes(b"written after the reset")
+        assert (snapshot / "out" / "save.bin").read_bytes() == b"written before the reset"
+        s.do("wait 2")
+        argv = _recipe("r2")["command"]
+        assert argv[argv.index("--sd-seed") + 1] == str(snapshot)
+        assert "--state" not in argv and snapshot.name == "reset-2-sd"
+    finally:
+        s.stop()
+
+
+def test_a_second_reset_snapshots_again_and_replays_from_its_own_snapshot(env):
+    s = live.start("r3", env)
+    try:
+        s.do("wait 1")
+        first = Path(s.reset()["sd_snapshot"])
+        (_sd(s) / "later.txt").write_text("later")
+        s.do("wait 1")
+        second = Path(s.reset()["sd_snapshot"])
+        s.do("wait 1")
+        assert first != second and not (first / "later.txt").exists() and (second / "later.txt").exists()
+        argv = _recipe("r3")["command"]
+        assert argv[argv.index("--sd-seed") + 1] == str(second)
+    finally:
+        s.stop()
+
+
+def test_reset_shot_runs_one_frame_and_shoots_it(env):
+    s = live.start("r4", env)
+    try:
+        s.do("wait 3")
+        r = s.reset(shot=True)
+        assert r["frames"] == 1 and len(r["shots"]) == 1 and r["shots"][0]["frame_total"] == 4
+        assert _recipe("r4")["frames"] == 1                                         # that frame is frame 1 of the new segment
+    finally:
+        s.stop()
+
+
+def test_a_shot_after_reset_waits_for_a_frame(env):
+    s = live.start("r5", env)
+    try:
+        s.do("wait 3")
+        s.reset()
+        with pytest.raises(ArgumentError, match="no frame yet"):
+            s.shot()
+        s.do("wait 1")
+        assert s.shot()["ok"]
+    finally:
+        s.stop()
+
+
+def test_reset_keeps_the_held_buttons_in_the_new_segment(env):
+    s = live.start("r6", env)
+    try:
+        s.do("hold B 4")
+        s.reset()
+        s.do("wait 2")
+        lines = [ln for ln in (s.folder / "recipe-2.txt").read_text().splitlines() if ln and not ln.startswith("#")]
+        assert lines[0].split()[0] == "1"                                           # a record at frame 1 sets the held state
+    finally:
+        s.stop()
+
+
+def test_cli_reset(cli):
+    assert cli("live", "start", "c3", cli.app)[0] == 0
+    try:
+        assert cli("live", "do", "c3", "wait 4", "--embed", "none")[0] == 0
+        code, reply = cli("live", "reset", "c3", "--shot", "--embed", "none")
+        assert code == 0 and reply["op"] == "reset" and reply["segment"] == 2 and reply["frames"] == 1
+        code, reply = cli("live", "recipe", "c3")
+        assert code == 0 and reply["segment"] == 2 and "--sd-seed" in reply["command"]
+    finally:
+        cli("live", "stop", "c3")

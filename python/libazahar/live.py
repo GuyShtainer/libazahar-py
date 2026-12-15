@@ -579,6 +579,14 @@ class LiveSession:
         _raise_for_error(reply)
         return reply
 
+    def reset(self, shot: bool = False) -> Dict[str, Any]:
+        """Reset the guest (``Emulator.reset``): the SD card is snapshotted first and a new recipe segment starts, so
+        ``live recipe`` replays from the reset. ``shot=True`` runs one frame and shoots it (a shot before the next frame
+        is refused). Returns the reply (``segment``, ``sd_snapshot``, ``shots``). Protocol 3."""
+        reply = self._new_op("reset", {"shot": shot}, "reset", needed=3)
+        _raise_for_error(reply)
+        return reply
+
     def shot(self) -> Dict[str, Any]:
         """A shot of the frame now (exit 2 before any frame ran)."""
         reply = self.call("shot")
@@ -896,6 +904,8 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
         return session._new_op("domains", {}, "domains", needed=3)
     if verb == "search":
         return session._new_op("search", _search_args(args), "search", needed=3)
+    if verb == "reset":
+        return session._new_op("reset", {"shot": args.shot}, "reset", needed=3)
     if verb == "shot":
         return session.call("shot")
     if verb == "peek":
@@ -936,7 +946,7 @@ def command_live(args: argparse.Namespace) -> int:
     except Exception as exc:                # m5: one JSON object also for an OSError or a bug, never a traceback
         reply = {"ok": False, "exit_code": 13, "error": {"class": type(exc).__name__, "message": str(exc)}}
     if embed != "none" and not plain and "shots" in reply and getattr(args, "verb", "") in ("do", "shot", "last",
-                                                                                           "save-state", "load-state"):
+                                                                                           "save-state", "load-state", "reset"):
         _embed(reply, embed or "all")
     print(_plain(reply) if plain else json.dumps(reply, ensure_ascii=True))
     return int(reply["exit_code"])
@@ -1010,6 +1020,9 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--limit", type=_bounded(1 << 20), metavar="N", help="at most N addresses (default 10000)")
     p.add_argument("--narrow", choices=("changed", "unchanged", "increased", "decreased", "equal"), metavar="OP",
                    help="keep the results whose value is OP against the last snapshot (equal takes VALUE)")
+    p = verb("reset", "reset the guest (the SD card is snapshotted and a new recipe segment starts; protocol 3)")
+    p.add_argument("--shot", action="store_true", help="run one frame after the reset and shoot it")
+    embed_flag(p)
     p = verb("shot", "a shot of the frame now (exit 2 before any frame)")
     embed_flag(p)
     p = verb("save-state", "save a state")
