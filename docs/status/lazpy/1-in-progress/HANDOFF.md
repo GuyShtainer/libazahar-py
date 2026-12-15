@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-15 08:43
+As of: 2026-12-15 08:55
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,7 +9,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 - laz-1000 (main): phase 10 live session, plan rev 1.2 (docs/plans/phase-10.md). Lanes, fix rounds F1+F2, C-stick,
   peek (laz-1008) all merged. PC install 8778ea7b68, host DLL D:\lazpy\live\host\fadead6103 (stage: runs/p10/l2/stageup + locked-install.sh via runs/p8/bin/pc).
-- laz-1100 (agent a53c7f6d77c6ebb64, opus): phase 11 plan REVIEW -> docs/reviews/phase-11-plan-review.md (plan done: docs/plans/phase-11.md); then opus
+- laz-1100 (agent a6026199841ff8c44, opus): phase 11 plan Rev 1 from docs/reviews/phase-11-plan-review.md (go-with-fixes, 1 blocker); then
   review loop, revise, execute.
 - laz-900 / 909 / 911 (main): paused; phase 9 left only the quiet Mac reruns (step 6). laz-500: paused.
 

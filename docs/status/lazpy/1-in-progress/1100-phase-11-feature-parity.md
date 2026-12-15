@@ -22,6 +22,7 @@ An opus plan and one review loop pick and order the steps; each step's gate is s
 
 - 2026-12-15 08:28 opus plan launched (agent a6026199841ff8c44): docs/plans/phase-11.md; then one opus review, revise, execute.
 - 2026-12-15 08:43 plan written: docs/plans/phase-11.md (7 lanes in 3 waves; 1108/1111/1112 deferred to one core revision, 1113/1114 to phase 12). Opus adversarial review launched (agent a53c7f6d77c6ebb64): docs/reviews/phase-11-plan-review.md.
+- 2026-12-15 08:55 review: docs/reviews/phase-11-plan-review.md go-with-fixes (1 blocker: gyro scaled by host wall-clock frame time, not deterministic; 11 majors; 22 minors). Rev 1 by the plan agent (a6026199841ff8c44) launched.
 
 ## Pointers
 - docs/research/feature-gap.md "Top 15 gaps to build, ranked" and the per-area tables.

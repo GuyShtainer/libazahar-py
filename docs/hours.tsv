@@ -348,3 +348,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-15	laz-1000 main: state merge (USING conflict), save point	phase-10	main	opus	main	process	07:58	08:13	0.25	transcript
 2026-12-15	laz-1009 D build: host DLL on the PC + 1 GB proof	phase-10	ac75d7a73d394a85b	sonnet	build	build	08:13	08:17	0.06	transcript
 2026-12-15	laz-1100 plan: phase 11 feature parity (opus)	phase-11	a6026199841ff8c44	opus	plan	process	08:28	08:41	0.22	transcript
+2026-12-15	laz-1100 review: phase 11 plan adversarial review (opus)	phase-11	a53c7f6d77c6ebb64	opus	review	process	08:43	08:55	0.20	transcript
