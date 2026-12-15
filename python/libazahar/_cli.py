@@ -19,7 +19,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from . import __version__, _abi, _host, _paths, _slots, elf as _elf
-from .emulator import Emulator
+from . import _live_sd
+from .emulator import Emulator, sd_folder
 from .errors import ArgumentError, BootError, GuestError, HostTimeout, LibAzaharError
 from .inputs import Buttons, Circle, Item, Touch
 from .results import RunResult
@@ -186,16 +187,32 @@ def _check_batch(frames: int, shots: Sequence[int], inputs: Sequence[Tuple[int, 
             raise ArgumentError(f"the input script has frame {frame}, outside the batch frames 1..{frames}")
 
 
+def _sd_pairs(args: argparse.Namespace) -> Tuple[List[Tuple[Path, str]], List[Tuple[Path, str]]]:
+    """The ``--sd-file`` and ``--sd-link`` pairs as ``(Path, rel)`` lists; ArgumentError for a bad pair."""
+    from . import live
+    files = [(Path(src), rel) for src, rel in live._pairs(args.sd_file, "--sd-file")]
+    links = [(Path(src), rel) for src, rel in live._pairs(args.sd_link, "--sd-link")]
+    return files, links
+
+
 def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir: Path,
               watch: List[Tuple[int, int]]) -> Tuple[RunResult, Optional[Any]]:
     """Boot, run, save; returns the result and the SaveInfo (None unless ``--save`` and the guest did not exit)."""
-    kwargs: Dict[str, Any] = {"state": args.state, "sd_seed": args.sd_seed}
+    files, links = _sd_pairs(args)
+    placed = bool(files or links)           # --sd-file / --sd-link: the SD is built here, as the live holder builds it
+    kwargs: Dict[str, Any] = {"state": args.state, "sd_seed": None if placed else args.sd_seed}
     if args.timeout is not None:
         kwargs["timeout"] = args.timeout
     if args.elf is not None:
         kwargs["elf"] = args.elf
     run_kwargs: Dict[str, Any] = {"watch": watch, "watch_every": args.watch_every} if watch else {}
+    run_kwargs.update(exact_inputs=args.exact_inputs, stop_on_fault=args.stop_on_fault)
+    sd = sd_folder(workdir)
+    if placed and args.state is None:
+        _live_sd.populate(sd, args.sd_seed, files, links)
     with Emulator(args.app, workdir, **kwargs) as emu:
+        if placed and args.state is not None:
+            _live_sd.populate(sd, args.sd_seed, files, links)
         result = emu.run(args.frames, inputs=inputs, shots=args.shot, **run_kwargs)
         saved = emu.save_state(args.save) if args.save and not emu.closed else None
     return result, saved
@@ -209,6 +226,9 @@ def _print_result(result: RunResult, saved: Optional[Any], workdir: Path, args: 
         print(f"shot {frame}: {shot.top} {shot.bottom}")
     if args.watch:
         _print_watch(result, args)
+    if result.fault is not None:
+        f = result.fault
+        print(f"fault {f.kind} addr={f.addr:#x} pc={f.pc:#x} size={f.size} frame={f.frame} count={f.count}")
     if saved is not None:
         print(f"saved k={saved.k} frame={saved.frame_total} path={saved.path}")
     print(f"workdir: {workdir}")
@@ -241,6 +261,7 @@ def command_run(args: argparse.Namespace) -> int:
         inputs = parse_script(args.inputs) if args.inputs else []
         _check_batch(args.frames, args.shot, inputs)
         watch = _check_watch(args)
+        _sd_pairs(args)
         workdir = Path(args.workdir) if args.workdir is not None else Path(tempfile.mkdtemp(prefix="libazahar-run-"))
         result, saved = _run_once(args, inputs, workdir, watch)
     except LibAzaharError as exc:
@@ -248,9 +269,11 @@ def command_run(args: argparse.Namespace) -> int:
     except OSError as exc:
         return _report_failure(args, exc, workdir)
     code = EXIT_GUEST_EXITED if result.stopped_by == "guest_exited" else EXIT_OK
+    if result.stopped_by == "fault":
+        code = EXIT_GUEST_ERROR
     if args.json:
         body = {"ok": code == EXIT_OK, "exit_code": code, "workdir": str(workdir.resolve()),
-                "result": to_jsonable(result), "saved": to_jsonable(saved)}
+                "result": to_jsonable(result), "saved": to_jsonable(saved), "fault": to_jsonable(result.fault)}
         if args.watch:
             body["watch"] = _watch_json(result)
         print(json.dumps(body))
@@ -415,6 +438,13 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--watch-every", type=_bounded(100000), default=1, metavar="N",
                      help="read the --watch entries after every N-th frame (1..100000, default 1)")
     run.add_argument("--timeout", type=float, metavar="S", help="no-progress limit in seconds (default 30)")
+    run.add_argument("--exact-inputs", action="store_true", help="apply each input on its own frame (our core only)")
+    run.add_argument("--stop-on-fault", action="store_true",
+                     help="stop at the first unmapped CPU access and exit 11 (our core only)")
+    run.add_argument("--sd-file", action="append", default=[], metavar="SRC=REL",
+                     help="copy SRC to SD path REL, replacing the seed's file (repeatable)")
+    run.add_argument("--sd-link", action="append", default=[], metavar="SRC=REL",
+                     help="clone or hard-link SRC to SD path REL (repeatable)")
     from . import live
     live.add_parser(sub)
     return parser
