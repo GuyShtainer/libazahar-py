@@ -1,0 +1,88 @@
+"""A stand-in for ``libazahar.Emulator`` that the holder tests run without a core.
+
+It keeps a frame counter, writes tiny PNGs, remembers ``frame_total`` in saved states and appends a line to
+``host.log`` per run. Environment (read at run time): ``LAZ_FAKE_STOP`` = ``fault`` | ``guest_exited`` (the run stops
+there), ``LAZ_FAKE_AT`` = the batch frame it stops at (default 1), ``LAZ_FAKE_BOOT_S`` = boot delay seconds,
+``LAZ_FAKE_RUN_S`` = seconds each run takes.
+"""
+from __future__ import annotations
+
+import base64
+import os
+import time
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from libazahar.results import MemoryFault, RunResult, SaveInfo, Shot, Stats
+
+_PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==")
+
+
+class FakeEmu:
+    """Same constructor keywords as ``Emulator``; no process, no core."""
+
+    def __init__(self, app: Any, workdir: Any, *, sd_seed: Any = None, state: Any = None, core: Any = None,
+                 options: Any = None, timeout: float = 60, boot_timeout: float = 300, fresh_sd: bool = False,
+                 elf: Any = None, **_: Any) -> None:
+        time.sleep(float(os.environ.get("LAZ_FAKE_BOOT_S", "0")))
+        self.workdir = Path(workdir)
+        self.pid = os.getpid()
+        self.closed = False
+        self.frame_total = 0
+        self._log = self.workdir / "host.log"
+        self._log.write_text("fake boot\n")
+        if state is not None:
+            self.load_state(state)
+
+    def stats(self) -> Stats:
+        return Stats(frames=self.frame_total, wall_s=0.0, user_s=0.0, sys_s=0.0, peak_rss=0, core_name="fake",
+                     core_version="fake-lazpy.3", is_lazpy_core=True)
+
+    def run(self, frames: int, inputs: Any = (), shots: Any = (), exact_inputs: bool = False,
+            stop_on_fault: bool = False, **_: Any) -> RunResult:
+        time.sleep(float(os.environ.get("LAZ_FAKE_RUN_S", "0")))
+        stop = os.environ.get("LAZ_FAKE_STOP", "")
+        at = int(os.environ.get("LAZ_FAKE_AT", "1"))
+        if stop.startswith("raise:"):
+            raise RuntimeError(stop[6:])
+        count, stopped, fault = frames, "frames", None
+        if stop in ("fault", "guest_exited") and at <= frames and (stop != "fault" or stop_on_fault):
+            count, stopped = at, stop
+            if stop == "fault":
+                fault = MemoryFault(addr=4, pc=0x100000, kind="load", size=4, frame=self.frame_total + at, count=1)
+        first = self.frame_total + 1
+        self.frame_total += count
+        made: Dict[int, Shot] = {}
+        for frame in shots:
+            if frame <= count:
+                made[frame] = self._write(self.workdir / "shots" / f"shot_{first - 1 + frame:06d}", first - 1 + frame)
+        with open(self._log, "a") as handle:
+            handle.write(f"run {first}..{self.frame_total} {stopped}\n")
+        if stopped == "guest_exited":
+            self.closed = True
+        return RunResult(frames=count, stopped_by=stopped, first_frame=first, last_frame=self.frame_total,
+                         frame_total=self.frame_total, vblanks=count, wall_s=0.0, message="", shots=made, fault=fault)
+
+    def _write(self, stem: Path, total: int) -> Shot:
+        stem.parent.mkdir(parents=True, exist_ok=True)
+        top, bottom = Path(f"{stem}_top.png"), Path(f"{stem}_bottom.png")
+        top.write_bytes(_PNG)
+        bottom.write_bytes(_PNG)
+        return Shot(frame=0, top=top, bottom=bottom, frame_total=total)
+
+    def shot(self, stem: Any) -> "tuple[Path, Path]":
+        made = self._write(Path(stem), self.frame_total)
+        return made.top, made.bottom
+
+    def set_input(self, **_: Any) -> None:
+        return None
+
+    def save_state(self, path: Any) -> SaveInfo:
+        Path(path).write_text(str(self.frame_total))
+        return SaveInfo(path=Path(path), k=0, frame_total=self.frame_total)
+
+    def load_state(self, path: Any) -> None:
+        self.frame_total = int(Path(path).read_text())
+
+    def close(self) -> None:
+        self.closed = True

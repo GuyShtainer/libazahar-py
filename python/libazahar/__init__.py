@@ -1,7 +1,7 @@
 """libazahar: a headless, scriptable Azahar (libretro core) for testing 3DS homebrew. See docs/USING.md."""
 from .emulator import Emulator
 from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostCrashed, HostError, HostTimeout, LibAzaharError,
-                     NeedsLazpyCore, StateError, LoadWarning, SlotTimeout)
+                     NeedsLazpyCore, SessionEnded, SessionNotFound, StateError, LoadWarning, SlotTimeout)
 from .inputs import Buttons, Circle, CStick, Touch
 from .pool import Pool
 from .memory import Memory
@@ -11,4 +11,12 @@ __version__ = "1.4.0"
 
 __all__ = ["Emulator", "Buttons", "Touch", "Circle", "CStick", "RunResult", "MemoryFault", "Shot", "WatchRow", "Memory", "GuestMemoryError",
            "SaveInfo", "Stats", "ThreadInfo", "LibAzaharError", "ArgumentError", "BootError", "GuestError", "HostTimeout", "HostCrashed", "StateError",
-           "NeedsLazpyCore", "HostError", "Pool", "LoadWarning", "SlotTimeout", "__version__"]
+           "NeedsLazpyCore", "SessionEnded", "SessionNotFound", "HostError", "Pool", "LoadWarning", "SlotTimeout", "__version__"]
+
+
+def __getattr__(name: str):
+    """``libazahar.live`` is imported on first use, so ``import libazahar`` costs what it did."""
+    if name == "live":
+        import importlib
+        return importlib.import_module(".live", __name__)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

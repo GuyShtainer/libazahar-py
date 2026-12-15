@@ -17,7 +17,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 from .errors import ArgumentError
 
-__all__ = ["SdReport", "populate", "check_rel", "guard", "default_mode", "DEFAULT_LINK_MIN"]
+__all__ = ["SdReport", "populate", "check_rel", "guard", "copy_out", "default_mode", "DEFAULT_LINK_MIN"]
 
 DEFAULT_LINK_MIN = 16 * 1024 * 1024
 MODES = ("clone", "link")
@@ -173,3 +173,16 @@ def guard(report: SdReport) -> List[str]:
         if info.st_size != size or info.st_mtime_ns != mtime_ns:
             changed.append(rel)
     return changed
+
+
+def copy_out(sd: Path, rel: str, dest: Path) -> int:
+    """Copy the SD file ``rel`` (checked by :func:`check_rel`) to ``dest``; returns its size. ArgumentError when the
+    path is bad or names no file."""
+    clean = check_rel(rel, sd)
+    src = Path(sd) / clean
+    if not src.is_file():
+        raise ArgumentError(f"SD file {clean} does not exist")
+    dest = Path(dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(src, dest)
+    return dest.stat().st_size
