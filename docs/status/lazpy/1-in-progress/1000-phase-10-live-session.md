@@ -23,7 +23,7 @@ none yet
 
 ## Pointers
 - Plan section: `docs/plans/phase-10.md` rev 0 (in review)
-- Review: none yet
+- Review: `docs/reviews/phase-10-plan-review.md` (SHIP WITH CHANGES, 9 majors)
 
 ## Lessons and notes
 Asked 2026-12-15 03:1x by a sibling 3DS project's session, after Guy asked this session to ask it what it needs (full request: runs/p10/request.md, ignored).
