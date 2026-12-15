@@ -3,7 +3,7 @@ id: laz-1114
 title: lazpy
 order: 1114
 kind: step
-parent: laz-1100
+parent: laz-1200
 page: -
 hours: -
 ---
@@ -17,6 +17,7 @@ Set by the phase 11 plan.
 
 ## Evidence
 - 2026-12-15 07:23 filed from docs/research/feature-gap.md (laz-1010).
+- 2026-12-15 22:15 Spike S3 (aeb5e6d9d57d80b36, 22:09-22:14): SHIP with the rate documented. Interface asked once per boot and per state load; read_mic(128) once per frame from frame 12; samples in order, steps 1-2 mean 1.4712 (expected 1.4666), one wrap at 32768; two runs md5-identical (59 rows); guest gets 86.998 samples/frame vs ~545 needed at 32.7 kHz (~6.3x slow); all callbacks on the run thread; a load closes and reopens the mic outside retro_run (10-frame gap). Hack e1dc00f, branch deleted. Report docs/reviews/p12-s3-report.md. Design frozen (brief docs/briefs/p12-L2.md); L2 launched (a2aefe505a8a45f8e). Read-size patch filed for phase 13.
 
 ## Pointers
 - docs/research/feature-gap.md (rank 15 and its area table, with citations).

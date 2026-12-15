@@ -3,7 +3,7 @@ id: laz-1113
 title: lazpy
 order: 1113
 kind: step
-parent: laz-1100
+parent: laz-1200
 page: -
 hours: -
 ---
