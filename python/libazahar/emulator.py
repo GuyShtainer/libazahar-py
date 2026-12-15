@@ -361,13 +361,18 @@ class Emulator:
     def memory(self) -> Memory:
         """Guest memory by virtual address (our core only): ``read``, ``write``, ``u32(addr)``, ``raw_read``."""
         if self._memory is None:
-            self._memory = Memory(self._memory_request, self._address)
+            self._memory = Memory(self._memory_request, self._address, self._probe)
         return self._memory
 
     def _memory_request(self, op: str, args: tuple) -> object:
         self._live()
         _, payload = self._client.request(op, args, Wait(total=self.timeout))
         return payload
+
+    def _drop_domains(self) -> None:
+        """The guest is about to change its map (run, load, reset): forget the cached domain list."""
+        if self._memory is not None:
+            self._memory.invalidate()
 
     def _live(self) -> None:
         if self._client.closed:
@@ -413,6 +418,7 @@ class Emulator:
         HostTimeout, HostCrashed.
         """
         self._live()
+        self._drop_domains()
         batch, shot_frames = self._build_batch(frames, shots, stop_file, stop_text, stop_every, stop_new,
                                                debug_text, wall_limit)
         batch.exact_inputs = 1 if _flag(exact_inputs, "exact_inputs") else 0
@@ -664,6 +670,7 @@ class Emulator:
         """Restore a state made by the same app; the SD folder becomes the snapshot's. The wait grows with the
         state's copied SD bytes (``timeout`` seconds, if given, replaces it). Raises StateError."""
         self._live()
+        self._drop_domains()
         target = str(Path(path).resolve())
         self._client.request("load_state", (target,), self._state_wait(Path(target + ".sd"), timeout))
 
@@ -673,6 +680,7 @@ class Emulator:
         ``timeout``, because a reset is a boot. Raises BootError when the reload fails: the emulator is then dead and
         only ``close()`` works."""
         self._live()
+        self._drop_domains()
         self._client.request("reset", (), Wait(total=self.boot_timeout))
 
     def _probe(self, addr: int, pages: int) -> bytes:
