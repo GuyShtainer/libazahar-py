@@ -20,6 +20,8 @@ An opus plan and one review loop pick and order the steps; each step's gate is s
 ## Evidence
 - 2026-12-15 07:23 filed from docs/research/feature-gap.md (Guy's ask 2026-12-15, laz-1010).
 
+- 2026-12-15 08:28 opus plan launched (agent a6026199841ff8c44): docs/plans/phase-11.md; then one opus review, revise, execute.
+
 ## Pointers
 - docs/research/feature-gap.md "Top 15 gaps to build, ranked" and the per-area tables.
 

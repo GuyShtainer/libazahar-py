@@ -9,6 +9,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 - laz-1000 (main): phase 10 live session, plan rev 1.2 (docs/plans/phase-10.md). Lanes, fix rounds F1+F2, C-stick,
   peek (laz-1008) all merged. PC install 8778ea7b68, host DLL D:\lazpy\live\host\fadead6103 (stage: runs/p10/l2/stageup + locked-install.sh via runs/p8/bin/pc).
+- laz-1100 (agent a6026199841ff8c44, opus): phase 11 plan (feature parity) -> docs/plans/phase-11.md; then one opus
+  review loop, revise, execute.
 - laz-900 / 909 / 911 (main): paused; phase 9 left only the quiet Mac reruns (step 6). laz-500: paused.
 
 ## Next steps, in order
@@ -18,7 +20,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
    main's fast tier + live slow files when load < 30 (baseline: fast 649 passed + known load flakes).
 4. M4: the end-to-end proof of plan section 6 on Mac and PC (runs/p10/e2e-<mac|pc>.txt), then phase 10 close
    (laz-1006 to done); v1.5.0 only on Guy's word.
-5. Phase 11 (laz-1100, feature parity, 14 steps filed from docs/research/feature-gap.md): opus plan + one review.
+5. Phase 11 plan hands back: one fresh opus adversarial review (docs/reviews/phase-11-plan-review.md), opus revision, execute.
 6. Quiet Mac rerun (phase 9, under `sh tools/maclock.sh take p9`): runs/p9/909b/ab-stateboot.sh pattern and
    runs/p9/911/quiet.sh (waits for load < 10). Then 909, 911, 900 to done.
 7. The release page's notes edit (`gh release edit v1.4.0 --notes-file docs/release-notes/v1.4.0.md`): ask Guy.
