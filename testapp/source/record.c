@@ -100,3 +100,38 @@ int record_fmt_spin_cap(char *buf, size_t cap, uint32_t frame)
     assert(cap > 0);
     return finish(snprintf(buf, cap, "boot spin cap f=%lu\n", (unsigned long)frame), cap);
 }
+
+int record_fmt_cheat(char *buf, size_t cap, uint32_t frame, uint32_t word)
+{
+    if (buf == NULL || cap == 0) {
+        return 0;
+    }
+    assert(cap > 0);
+    return finish(snprintf(buf, cap, "cheat f=%lu word=%08lx\n", (unsigned long)frame, (unsigned long)word), cap);
+}
+
+int record_fmt_kbd(char *buf, size_t cap, uint32_t frame, int button, const char *text)
+{
+    char clean[LAZ_KBD_TEXT_MAX + 1];
+    size_t n = 0;
+    if (buf == NULL || cap == 0 || text == NULL) {
+        return 0;
+    }
+    assert(cap > 0);
+    while (n < LAZ_KBD_TEXT_MAX && text[n] >= 0x20 && text[n] <= 0x7E) {
+        clean[n] = text[n];
+        n++;
+    }
+    clean[n] = '\0';
+    return finish(snprintf(buf, cap, "kbd f=%lu button=%d text=%s\n", (unsigned long)frame, button, clean), cap);
+}
+
+int record_fmt_motion(char *buf, size_t cap, uint32_t frame, int ax, int ay, int az, int gx, int gy, int gz)
+{
+    if (buf == NULL || cap == 0) {
+        return 0;
+    }
+    assert(cap > 0);
+    return finish(snprintf(buf, cap, "motion f=%lu ax=%d ay=%d az=%d gx=%d gy=%d gz=%d\n", (unsigned long)frame, ax, ay,
+                           az, gx, gy, gz), cap);
+}
