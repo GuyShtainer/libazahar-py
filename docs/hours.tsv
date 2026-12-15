@@ -390,3 +390,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-15	laz-1100 main: D4 triage, Windows teardown brief and launch	phase-11	main	opus	main	process	21:15	21:18	0.05	transcript
 2026-12-15	laz-1200 phase 12 plan	phase-12	adf327d25fcd6097b	opus	plan	process	21:18	21:32	0.25	transcript
 2026-12-15	laz-1200 phase 12 plan review	phase-12	ae0a85e600344b879	opus	review	process	21:33	21:44	0.18	transcript
+2026-12-15	laz-1200 phase 12 plan Rev 1	phase-12	adf327d25fcd6097b	opus	plan	process	21:45	21:47	0.06	transcript
+2026-12-15	laz-1200 main: plan review triage, Rev 1, L0 brief and launch	phase-12	main	opus	main	process	21:32	21:49	0.28	transcript

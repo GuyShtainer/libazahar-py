@@ -14,12 +14,13 @@ right-eye image (laz-1113), microphone fed from a WAV file (laz-1114). Guy 2026-
 finish, so the deferred waves continue after phase 11.
 
 ## Exit gate
-Defined by docs/plans/phase-12.md once the plan and its one opus review are done.
+docs/plans/phase-12.md section 1 (Rev 1).
 
 ## Evidence
 - 2026-12-15 21:20 opus planner launched (adf327d25fcd6097b), plan to /tmp/libazahar-py-phase-12-plan.md.
 - 2026-12-15 21:32 Plan Rev 0 in docs/plans/phase-12.md (419 lines; lanes L0, spikes S1-S3, L1-L5, E, R, F, D1-D3; ~13.5 agent h). Stale item anchors corrected in the plan (1108 input.c:148/:220, 1114 env.c:232). Opus review launched (ae0a85e600344b879).
 - 2026-12-15 21:44 Plan review (ae0a85e600344b879, 21:33-21:44): APPROVE WITH CHANGES, 1 blocker (touch under side-by-side is broken in the core: refuse touch under stereo), 10 majors (allow-list modes, factor 2 only, GFX_RIGHT in the app, exact mic calls, unit-test pacing, no load-gated RSS, hooks= start line, golden re-record, D2b deploy, park HOME by desk check), 15 minors; no second review needed if Rev 1 takes them. Q1-Q4 decided as the reviewer recommends. docs/reviews/phase-12-plan-review.md. Rev 1 by the planner.
+- 2026-12-15 21:48 Plan Rev 1 (planner, 21:45-21:47; 503 lines, Rev 1 changes table maps B1, M1-M10, m1-m15; all taken but m8, an eye flag in the shared-memory map, with its reason) is the green light. HOME (1108) parked to phase 13 by desk check (applet_manager.cpp:1742-1748). Lanes: L0, D1, spikes S2/S3, L1, L2, D2, L3a, L3b, D2b, L4, E, R, F, D3; ~11.75 agent h + ~4.5 h main loop. L0 launched (a4d1f26756603bdb4).
 
 ## Pointers
 - Plan section: docs/plans/phase-12.md; deferral reasons docs/plans/phase-11.md:109-115, :704-719
