@@ -89,8 +89,6 @@ runs/p11	laz-1100 phase 11 run output (one folder per lane)	2026-12-15	phase 11 
 /tmp/libazahar-py-p10-m4-report.md	laz-1000 M4 end-to-end proof report	2026-12-15	phase 10 closes
 /tmp/libazahar-py-p11-motion-a-report.md	laz-1105 L5a lane report	2026-12-15	lane merged and its findings recorded
 /tmp/libazahar-py-p11-motion-b-report.md	laz-1105 L5b lane report	2026-12-15	D3 done and 1105 closed
-.claude/worktrees/p11-live2b	laz-1110 L7b live motion/flags/recipe lane worktree	2026-12-15	lane merged
 /tmp/libazahar-py-p11-d3-report.md	laz-1105 D3 PC report	2026-12-15	phase 11 R done
 runs/p11/d3	laz-1105 D3 PC logs and scripts	2026-12-15	phase 11 R done
 /tmp/libazahar-py-p11-live2b-report.md	laz-1110 L7b report	2026-12-15	phase 11 R done
-runs/p11/p11-live2b	laz-1110 L7b live test output	2026-12-15	lane merged

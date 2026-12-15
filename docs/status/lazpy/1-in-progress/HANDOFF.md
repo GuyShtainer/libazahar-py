@@ -9,20 +9,18 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| Merge L7b (laz-1110): branch p11-live2b 6fc397f, handed back green; main gate next | .claude/worktrees/p11-live2b | main | merged and gated |
+| PC restage (ABI 8 DLL + protocol 4 code) then D4 Windows check of L7b (laz-1110) | PC D:\lazpy\live | main | restaged; D4 launched |
 - laz-1100 (main): phase 11 parity, plan Rev 1 (docs/plans/phase-11.md). Waves 1-2 merged, wave 3: L7a and motion (L5a+L5b, c224336) merged; D2 done, D3 running.
 - laz-1110 (main): live parity; L4, L7a merged; L7b green, merge after D3 (live protocol 3 -> 4).
 - laz-1000 and laz-1006: DONE (phase 10 closed); v1.5.0 only on Guy's word.
 - laz-900 / 909 (main): 911 done (Mac clone passed); 909 left only the quiet state boot (step 6). laz-500: paused.
 
 ## Next steps, in order
-1. D3 done (laz-1105 done; motion green on the PC). PC bug: live search --narrow equal VALUE exits 2 on Python 3.10
-   (laz-1110 Evidence 19:16); fix on main after the L7b merge. The restage waits for the L7b merge
-   (install.sh --host-dll D:\lazpy\live\host\c2243364d8\libazhost.dll + D3's sha; move the old stage/ out first).
-2. After D3: merge p11-live2b (MERGE IN PROGRESS first), main gate with LAZ_P11_RUN_DIR set to scratch, records,
-   remove the worktree; restage the PC live install ONCE after this merge (ABI 8 DLL + protocol 4 code) and tell 3DP
-   (ABI 8, run --motion, live protocol 4: step motion, start --motion/--cheats/--keyboard-text). USING section 20 rows
-   for any new live API names (L7b report: /tmp/libazahar-py-p11-live2b-report.md). Then R (opus as-built review), F, D4, E2E: plan section 5 and section 7.
+1. PC restage once (main loop): runs/p10/l2/stageup/install.sh --host-dll D:\lazpy\live\host\c2243364d8\libazhost.dll
+   --host-sha 193b6947ed54c6a29aedce968d4c850c15c13f4a2fc820feed5bb7d5daed233b; move the old stage/ out first; stage from
+   main; then tell 3DP (ABI 8, run --motion, live protocol 4: step motion, start --motion/--cheats/--keyboard-text).
+2. D4 (sonnet, PC): the L7b test files + test_p11_live2a*.py on Windows (the --narrow fix). Then R (opus as-built
+   review of phase 11), F, E2E: plan section 5 and section 7. laz-1110 done after D4.
    Deferred: 1108, 1111, 1112, 1115 (one core wave); 1113, 1114 (phase 12).
 3. Notes for lane F (fixes): test_p11_app_live and test_p11_motion_live write to runs/p11-app, runs/p11-motion by default (use a tmp dir; the storage check refuses commits until cleared); L2a gate.py does not
    assert AZH_E_ORDER; the AZH_TEST_RESET_MESSAGE test-only env var; the 10-reset RSS gate has no test (D2 used

@@ -292,3 +292,18 @@ def test_cli_list_has_the_title(cli, tmp_path):
         assert code == 0 and [r["title"] for r in reply["sessions"] if r["name"] == "c4"] == ["listed"]
     finally:
         cli("live", "stop", "c4")
+
+
+def test_narrow_value_parses_on_every_python():
+    # PC bug (laz-1110 19:16): on Python < 3.12 an optional VALUE positional after NAME was filled empty, so
+    # "search NAME --narrow equal VALUE" exited 2 "unrecognized arguments". --narrow now carries VALUE itself.
+    from libazahar import _cli
+    parser = _cli.build_parser()
+    args = lambda *a: live._search_args(parser.parse_args(["live", "search", "n", *a]))  # noqa: E731
+    assert args("--narrow", "equal", "0x10") == {"narrow": "equal", "value": 16}
+    assert args("--narrow", "changed") == {"narrow": "changed"}
+    assert args("0x10")["value"] == 16
+    for bad in (("--narrow", "sideways"), ("--narrow", "equal", "1", "2"), ("--narrow", "equal", "zz"),
+                ("5", "--narrow", "equal", "6"), ("--narrow", "changed", "--limit", "3")):
+        with pytest.raises(ArgumentError):
+            args(*bad)

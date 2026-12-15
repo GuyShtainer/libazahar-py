@@ -893,12 +893,25 @@ def _state_args(args: argparse.Namespace) -> Dict[str, Any]:
     return out
 
 
+_NARROW_OPS = ("changed", "unchanged", "increased", "decreased", "equal")
+
+
 def _search_args(args: argparse.Namespace) -> Dict[str, Any]:
     """The holder's arguments of ``live search``: a new search (VALUE, ``--width``, ``--domain``, ``--limit``) or ``--narrow``."""
     if args.narrow is not None:
         if args.width is not None or args.domain or args.limit is not None:
             raise ArgumentError("--narrow takes only OP and, for equal, VALUE (not --width, --domain or --limit)")
-        out: Dict[str, Any] = {"narrow": args.narrow}
+        op, rest = args.narrow[0], args.narrow[1:]
+        if op not in _NARROW_OPS:
+            raise ArgumentError(f"--narrow OP must be one of {', '.join(_NARROW_OPS)}, not {op!r}")
+        if len(rest) > 1 or (rest and args.value is not None):
+            raise ArgumentError("--narrow takes one VALUE at most")
+        if rest:
+            try:
+                args.value = int(rest[0], 0)
+            except ValueError:
+                raise ArgumentError(f"--narrow VALUE must be an integer (0x.. allowed), not {rest[0]!r}") from None
+        out: Dict[str, Any] = {"narrow": op}
     else:
         if args.value is None:
             raise ArgumentError("search needs VALUE (or --narrow OP)")
@@ -1070,8 +1083,11 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--width", type=int, choices=(1, 2, 4, 8), help="the value's width in bytes (default 4)")
     p.add_argument("--domain", action="append", default=[], metavar="D", help="a domain or window name (repeatable; default image, heap, stack, shared, linear, tls)")
     p.add_argument("--limit", type=_bounded(1 << 20), metavar="N", help="at most N addresses (default 10000)")
-    p.add_argument("--narrow", choices=("changed", "unchanged", "increased", "decreased", "equal"), metavar="OP",
-                   help="keep the results whose value is OP against the last snapshot (equal takes VALUE)")
+    # --narrow takes OP and, for equal, VALUE itself: on Python < 3.12 argparse fills the optional VALUE positional
+    # (empty) together with NAME, so a VALUE after "--narrow equal" was "unrecognized" (PC bug, laz-1110 19:16).
+    p.add_argument("--narrow", nargs="+", metavar="OP",
+                   help="keep the results whose value is OP (changed, unchanged, increased, decreased, equal VALUE) "
+                        "against the last snapshot")
     p = verb("reset", "reset the guest (the SD card is snapshotted and a new recipe segment starts; protocol 3)")
     p.add_argument("--shot", action="store_true", help="run one frame after the reset and shoot it")
     embed_flag(p)
