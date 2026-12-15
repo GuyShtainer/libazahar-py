@@ -187,3 +187,39 @@ def seed(workdir: Path) -> Callable[..., Path]:
 def repo_root() -> Path:
     """The repo root."""
     return REPO
+
+
+def _stop_leaked_holders(root: Path) -> None:
+    """Stop every live session whose ``holder.json`` sits under ``root``: the live stop path, then a kill of the pid if it
+    is still alive after 5 s (laz-1009 step 5: test runs left 176 holders)."""
+    import json
+    import time
+    import liveproc
+    from libazahar import live
+    for info_file in sorted(root.rglob("holder.json")):
+        try:
+            pid = int(json.loads(info_file.read_text(encoding="utf-8"))["pid"])
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if not liveproc.alive(pid):
+            continue
+        folder = info_file.parent
+        try:
+            live.LiveSession(folder.name, folder).call("stop", {"keep": False}, wait=2, timeout=5)
+        except Exception:                                   # a busy, ended or broken session: the kill below ends it
+            pass
+        deadline = time.monotonic() + 5
+        while liveproc.alive(pid) and time.monotonic() < deadline:
+            time.sleep(0.1)
+        if liveproc.alive(pid):
+            try:
+                liveproc.kill(pid)
+            except OSError:
+                pass
+
+
+@pytest.fixture(autouse=True)
+def _no_leaked_holders(tmp_path: Path):
+    """After each test, stop the live sessions under that test's ``tmp_path`` (asking for it here makes it outlive us)."""
+    yield
+    _stop_leaked_holders(tmp_path)

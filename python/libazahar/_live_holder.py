@@ -615,7 +615,7 @@ class Holder:
             raise ArgumentError("save-state needs a path")
         assert self.recipe is not None
         before = self._session_frame()
-        before_links = _tree_link_bytes(self.emu.sd)
+        before_links = _tree_link_bytes(sd_folder(self.dir))
         info = self.emu.save_state(path, timeout=_state_timeout(args))
         self.recipe.comment(f"save-state {info.path} k={info.k} drain frames {before + 1}..{before + info.k} not exact")
         if info.k:
