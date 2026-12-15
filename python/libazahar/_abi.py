@@ -1,4 +1,4 @@
-"""ctypes mirrors of host/azhost.h (ABI 6) and the layout check against ``azh_abi_layout()``.
+"""ctypes mirrors of host/azhost.h (ABI 7) and the layout check against ``azh_abi_layout()``.
 
 The constants below are plain module integers on purpose: ``check_layout`` reads them by name at call time, so a
 changed value is caught by its ``const.<NAME>`` row of the host's table.
@@ -50,7 +50,7 @@ AZH_STOP_WALL_LIMIT = 6
 AZH_STOP_FAULT = 7
 AZH_FAULT_LOAD = 1
 AZH_FAULT_STORE = 2
-AZH_ABI_VERSION = 6
+AZH_ABI_VERSION = 7
 AZH_STATE_META_ABI = 3
 AZH_THREAD_CURRENT = 1
 AZH_MAX_SHOTS = 64

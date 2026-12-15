@@ -15,6 +15,23 @@ static void put_err(char *err, size_t cap, const char *text)
     }
 }
 
+int azh__probe_check(uint32_t addr, uint32_t pages, char *err, size_t cap)
+{
+    if ((addr & (AZH_PAGE - 1u)) != 0u) {
+        put_err(err, cap, "azh_mem_probe: the address is not page aligned");
+        return AZH_E_ARG;
+    }
+    if (pages < 1u || pages > AZH_PROBE_MAX_PAGES) {
+        put_err(err, cap, "azh_mem_probe: pages must be 1 to 1048576");
+        return AZH_E_ARG;
+    }
+    if ((uint64_t)(addr / AZH_PAGE) + (uint64_t)pages > (uint64_t)AZH_PROBE_MAX_PAGES) {
+        put_err(err, cap, "azh_mem_probe: the range passes the end of the 4 GiB address space");
+        return AZH_E_ARG;
+    }
+    return 0;
+}
+
 int azh__mem_check(uint32_t addr, uint32_t len, char *err, size_t cap)
 {
     if (len < 1u || len > AZH_MEM_MAX_LEN) {

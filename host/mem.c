@@ -188,6 +188,26 @@ int azh__mem_write(uint32_t addr, uint32_t len, const void *buf)
     return rc == 0 ? AZH_OK : mem_fail(rc, addr, len);
 }
 
+/* one byte per page through the core's read; an unmapped page (-2) is a 0 bit and is not logged */
+int azh__mem_probe(uint32_t addr, uint32_t pages, uint8_t *bitmap)
+{
+    uint8_t b;
+    uint32_t i;
+    int rc;
+
+    assert(core_read != NULL && bitmap != NULL);
+    memset(bitmap, 0, ((size_t)pages + 7u) / 8u);
+    for (i = 0; i < pages; i++) {
+        rc = core_read(addr + i * AZH_PAGE, &b, 1u);
+        if (rc == 0) {
+            bitmap[i / 8u] = (uint8_t)(bitmap[i / 8u] | (1u << (i % 8u)));
+        } else if (rc != -2) {
+            return mem_fail(rc, addr + i * AZH_PAGE, 1u);
+        }
+    }
+    return AZH_OK;
+}
+
 int azh__mem_threads(azh_thread *out, int32_t max, int32_t *count)
 {
     uint32_t n = 0;

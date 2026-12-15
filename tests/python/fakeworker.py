@@ -114,6 +114,8 @@ def main():
         elif op == "save_state" and MODE == "exit10":
             message(view, "exiting during the drain")
             os._exit(10)
+        elif op == "probe":
+            reply = bytes((args[1] + 7) // 8)
         elif op == "echo":
             reply = args
         else:

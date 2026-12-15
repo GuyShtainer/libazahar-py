@@ -125,6 +125,18 @@ def _op_threads(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> bytes:
     raise ValueError("the guest's thread count kept growing between calls")
 
 
+def _op_reset(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    _host.call(lib, "azh_reset")
+
+
+def _op_probe(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> bytes:
+    """The page bitmap of ``pages`` guest pages from ``addr`` (bit i of byte i // 8: page i is mapped)."""
+    addr, pages = args
+    buf = ctypes.create_string_buffer(max((pages + 7) // 8, 1))
+    _host.call(lib, "azh_mem_probe", addr, pages, ctypes.cast(buf, ctypes.c_void_p))
+    return buf.raw[: (pages + 7) // 8]
+
+
 def _op_stats(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Dict[str, Any]:
     return _stats(lib)
 
@@ -135,7 +147,7 @@ def _op_close(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
 
 _OPS = {"start": _op_start, "run": _op_run, "set_input": _op_set_input, "shot": _op_shot,
         "save_state": _op_save_state, "load_state": _op_load_state, "read": _op_read, "write": _op_write,
-        "threads": _op_threads, "stats": _op_stats, "close": _op_close}
+        "threads": _op_threads, "reset": _op_reset, "probe": _op_probe, "stats": _op_stats, "close": _op_close}
 
 
 def _leave(code: int = 0) -> int:

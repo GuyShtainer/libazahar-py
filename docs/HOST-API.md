@@ -3,7 +3,7 @@
 For C users, and for anyone reading the Python layer's worker. The Python layer (`python/libazahar/`) calls this
 library through `ctypes`; `docs/USING.md` is the guide to the Python side. The promise: the host and the Python layer
 are one unit and ship together, so the layout and the Python-to-host calls are checked at load time and may change in a
-1.x release (each change bumps `AZH_ABI_VERSION`, now 6); the C promise is at source level: the names, argument orders
+1.x release (each change bumps `AZH_ABI_VERSION`, now 7); the C promise is at source level: the names, argument orders
 and meanings of the `azh_*` functions and `AZH_*` constants in `host/azhost.h` do not change in 1.x, and struct
 layouts may grow.
 
@@ -15,7 +15,7 @@ pass to `azh_open`), MoltenVK, and the headers `tools/fetch.sh` puts in `vendor/
 
 ## The ABI version and the layout
 
-`AZH_ABI_VERSION` is 6 (`host/azhost.h` line 9). `azh_abi_layout()` fills an `azh_layout` with the size of every
+`AZH_ABI_VERSION` is 7 (`host/azhost.h` line 9). `azh_abi_layout()` fills an `azh_layout` with the size of every
 struct, the map's size and offsets, and one `fields[]` row (name, offset, size) per struct member. A caller checks
 these against its own view at load time, as `python/libazahar/_abi.py` does, and refuses a host whose layout differs.
 `build/azhost layout` prints the same rows (the full output is at the end of this page).
@@ -47,6 +47,8 @@ error.
 | `azh_set_input` | sets the held input now | `host/azhost.h` line 103 |
 | `azh_audio_capture` | (ABI 5) writes the core's audio to a file as raw interleaved 16-bit stereo; off by default; NULL stops it | `host/azhost.h` line 104 |
 | `azh_audio_info` | (ABI 5) stereo frames written so far and the core's sample rate | `host/azhost.h` line 107 |
+| `azh_reset` | (ABI 7) the core's own reset after boot; frame counters keep going; `AZH_E_BOOT` and a dead host when the reload fails | `host/azhost.h` |
+| `azh_mem_probe` | (ABI 7, our core) a bitmap of which 4 KiB guest pages are mapped; unmapped pages are not logged | `host/azhost.h` |
 | `azh_stats` | frames, wall and CPU time, peak memory, the core's name and version, whether it is our core | `host/azhost.h` line 110 |
 | `azh_abi_layout` | fills the layout record | `host/azhost.h` line 111 |
 | `azh_error` | the last error text | `host/azhost.h` line 112 |
@@ -114,6 +116,21 @@ approximate: it is the PC of the JIT block that faulted. Both flags need a lazpy
 and `lazpy_fault`); on another core the batch is refused with `AZH_E_NEEDS_LAZPY_CORE`. An input record is 9 int32
 fields: frame, buttons, touch x, y, down, circle x, y, C-stick x, y.
 
+## ABI 7: reset and the page probe
+
+`azh_reset()` calls the core's `retro_reset` (it shuts the system down, loads the app again and makes a new renderer).
+It works only after a successful boot (`AZH_E_ORDER` otherwise). The old image is dropped first, so a shot before the
+next frame returns `AZH_E_ORDER`; one frame later it works. The frame counters keep going and `host.log` gets a
+`reset at frame N` line. The reload runs under the same guard as boot: a core message during it is a boot failure,
+`azh_reset` returns `AZH_E_BOOT`, the phase becomes dead and every later call except `azh_close` returns
+`AZH_E_ORDER`. The SD card is left as it is. The environment variable `AZH_TEST_RESET_MESSAGE` (tests only) makes the
+host feed the guard one message during the reload.
+
+`azh_mem_probe(addr, pages, bitmap)` (our core only) tests one byte of each 4 KiB page from the page-aligned `addr`;
+`bitmap` holds `(pages + 7) / 8` bytes and bit `i % 8` of byte `i / 8` is 1 when page `i` is mapped. `pages` is 1 to
+`AZH_PROBE_MAX_PAGES` (1048576, the whole space) and the range may not pass 4 GiB. An unmapped page is a 0 bit and
+writes nothing to `host.log`, so a full probe adds a few lines, not a million. Layout rows did not change in ABI 7.
+
 ## `azhost layout`
 
 Taken 2026-12-03 from a build of ABI 6 (ABI 6 adds `batch.exact_inputs`, `batch.stop_on_fault`, the six `result.fault_*` rows, the stop reason `AZH_STOP_FAULT` and a 9-int input record with the C-stick in fields 7 and 8; the script reader of `azhost` still reads 7 fields). Each row is `name offset size`.
@@ -122,7 +139,7 @@ Taken 2026-12-03 from a build of ABI 6 (ABI 6 adds `batch.exact_inputs`, `batch.
 <summary>The full output of <code>build/azhost layout</code> (165 lines)</summary>
 
 ```
-abi=6
+abi=7
 shot.frame 0 4
 shot.screens 4 4
 shot.format 8 4
@@ -260,7 +277,7 @@ const.AZH_FAULT_LOAD 1 0
 const.AZH_FAULT_STORE 2 0
 const.AZH_IN_CSTICK_X 7 0
 const.AZH_IN_CSTICK_Y 8 0
-const.AZH_ABI_VERSION 6 0
+const.AZH_ABI_VERSION 7 0
 const.AZH_STATE_META_ABI 3 0
 const.AZH_THREAD_CURRENT 1 0
 const.AZH_MAX_SHOTS 64 0

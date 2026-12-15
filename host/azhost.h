@@ -6,7 +6,7 @@
 
 #include <stdint.h>
 
-#define AZH_ABI_VERSION 6                       /* 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
+#define AZH_ABI_VERSION 7                       /* 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
                                                    4: azh_threads (core lazpy.2) */
 #define AZH_STATE_META_ABI 3                    /* the abi= of a state's meta file: states did not change in 4 or 5 */
 
@@ -45,6 +45,8 @@ enum { AZH_FAULT_LOAD = 1, AZH_FAULT_STORE = 2 };      /* azh_result.fault_kind 
 #define AZH_MSG_MAX 256
 #define AZH_MAX_FIELDS 192
 #define AZH_MEM_MAX_LEN 0x4000000u             /* the core's cap on one guest read or write (patch 0001) */
+#define AZH_PAGE 4096u                         /* the guest page size azh_mem_probe steps by */
+#define AZH_PROBE_MAX_PAGES 0x100000u          /* the whole 4 GiB space */
 #define AZH_MAX_WATCH 32                       /* watch entries per batch (ABI 3) */
 #define AZH_WATCH_MAX_WORDS 256                /* u32 words per entry */
 #define AZH_WATCH_EVERY_MAX 100000
@@ -118,6 +120,12 @@ int azh_audio_capture(const char *path_or_null);
 int azh_audio_info(int64_t *frames_out, int32_t *rate_out);
         /* ABI 5. After azh_boot: stereo frames written since the last azh_audio_capture(path) and the core's sample
            rate in Hz; flushes the file. AZH_E_IO if a write failed. */
+int azh_reset(void);
+        /* ABI 7. After azh_boot: the core's own reset. Frame counters keep going; a shot before the next frame is
+           AZH_E_ORDER; a failed reload (AZH_E_BOOT) leaves the host dead: only azh_close works. */
+int azh_mem_probe(uint32_t addr, uint32_t pages, void *bitmap);
+        /* ABI 7, our core only. addr is page aligned; bitmap holds (pages + 7) / 8 bytes: bit i (byte i/8, bit i%8) is 1
+           when the guest page at addr + i * AZH_PAGE is mapped. An unmapped page is a 0 bit and logs nothing. */
 int azh_stats(struct azh_stats *out);
 int azh_abi_layout(azh_layout *out);
 const char *azh_error(void);

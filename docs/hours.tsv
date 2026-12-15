@@ -352,3 +352,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-15	laz-1100 plan Rev 1: phase 11 revision from the review (opus)	phase-11	a6026199841ff8c44	opus	plan	process	08:56	09:01	0.09	transcript
 2026-12-15	laz-1100 main: phase 11 review handling, Rev 1 intake, step 0 (maclock wait), wave 1 briefs and launch	phase-11	main	opus	main	process	08:42	09:04	0.37	transcript
 2026-12-15	laz-1100 step 0 build: golden digests of a phase 10 default run	phase-11	acbc38ce9f22ee0fb	sonnet	build	build	09:04	09:16	0.20	transcript
+2026-12-15	laz-1103 L2a build: reset + quiet probe, ABI 7	phase-11	a353de210020e2e31	sonnet	build	build	09:04	09:37	0.55	transcript

@@ -115,5 +115,10 @@ class FakeEmu:
     def load_state(self, path: Any, timeout: Any = None) -> None:
         self.frame_total = int(Path(path).read_text())
 
+    def reset(self) -> None:
+        """The core's reset: the frame counter keeps going, the log gets a line."""
+        with self._log.open("a") as handle:
+            handle.write(f"reset at frame {self.frame_total}\n")
+
     def close(self) -> None:
         self.closed = True
