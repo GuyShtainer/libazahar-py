@@ -253,6 +253,7 @@ class Holder:
                  "sd": self.sd_report.to_json() if self.sd_report else None,
                  "worker_pid": getattr(self.emu, "pid", None)}
         _write_json(self.dir / "ready.json", ready)
+        self._touch_idle()
 
     def _take_live_slot(self) -> None:
         folder = self.live_root / "slots"
@@ -323,7 +324,15 @@ class Holder:
                 try:
                     self._handle(conn)
                 finally:
-                    self.idle_since = time.monotonic()
+                    self._touch_idle()
+
+    def _touch_idle(self) -> None:
+        """Restart the idle clock and write its wall-clock time to ``activity.json`` for ``live list`` (m9)."""
+        self.idle_since = time.monotonic()
+        try:
+            _write_json(self.dir / "activity.json", {"t": time.time()})
+        except OSError as exc:                              # a full disk must not end a call
+            print(f"holder: activity.json: {exc}", flush=True)
 
     def _authenticate(self, conn: Connection) -> bool:
         """The authkey challenge with a deadline (m1): a client that connects and says nothing is dropped, not waited for."""

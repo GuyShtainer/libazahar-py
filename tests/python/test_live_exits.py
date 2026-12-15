@@ -254,3 +254,46 @@ def test_r_the_test_seams_pass_only_while_the_caller_is_testing() -> None:
     seams.pop("LAZ_LIVE_TESTING")
     kept = allowed_env(dict(seams))
     assert set(kept) == {"LAZ_LIVE_ALONE_FILE", "LAZ_CORE", "PATH"}
+
+
+def test_s_list_idle_comes_from_the_holders_own_clock(cli) -> None:
+    """m9: a status call (which resets the holder's clock, not last.json's mtime) shows in ``list``."""
+    from libazahar import live
+    assert cli("live", "start", "s1", cli.app)[0] == 0
+    assert cli("live", "do", "s1", "wait 1", "--embed", "none")[0] == 0
+    time.sleep(2.5)
+    assert cli("live", "list")[1]["sessions"][0]["idle_s"] >= 2.0
+    live.attach("s1").call("status")
+    idle = cli("live", "list")[1]["sessions"][0]["idle_s"]
+    assert idle < 1.5, idle
+
+
+def test_t_size_counts_a_hard_linked_file_once(cli, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """m10: the 3 MB linked game is not counted in the session's size."""
+    monkeypatch.setenv("LAZ_LIVE_SD_MODE", "link")
+    big = tmp_path / "big.bin"
+    big.write_bytes(b"b" * 3_000_000)
+    assert cli("live", "start", "t1", cli.app, "--sd-link", f"{big}=g/big.bin")[0] == 0
+    linked = _folder("t1") / "sys" / "Azahar" / "sdmc" / "g" / "big.bin"
+    assert linked.stat().st_nlink == 2 or not linked.exists()
+    assert cli("live", "list")[1]["sessions"][0]["size_mb"] < 1.0
+
+
+def test_u_a_symlink_loop_in_the_seed_ends(tmp_path: Path) -> None:
+    """m12: a link back to the seed, and a two-folder cycle, are each walked once and populate returns."""
+    from libazahar._live_sd import populate
+    seed = tmp_path / "seed"
+    (seed / "a").mkdir(parents=True)
+    (seed / "z").mkdir()
+    (seed / "a" / "f.txt").write_text("f")
+    (seed / "a" / "up").symlink_to(seed, target_is_directory=True)
+    (seed / "a" / "to_z").symlink_to(seed / "z", target_is_directory=True)
+    (seed / "z" / "to_a").symlink_to(seed / "a", target_is_directory=True)
+    done: List[Any] = []
+    import threading
+    worker = threading.Thread(target=lambda: done.append(populate(tmp_path / "sd", seed)), daemon=True)
+    worker.start()
+    worker.join(20)
+    assert done, "populate did not return: the loop was followed"
+    assert (tmp_path / "sd" / "a" / "f.txt").read_text() == "f"
+    assert not (tmp_path / "sd" / "a" / "up" / "a").exists()

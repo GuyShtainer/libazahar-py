@@ -18,6 +18,7 @@ import os
 import re
 import shutil
 import signal
+import stat
 import sys
 import time
 from dataclasses import dataclass, field
@@ -544,6 +545,28 @@ def _is_session(folder: Path) -> bool:
         (folder / "session.json").exists() or (folder / "end.json").exists() or (folder / "start.lock").exists())
 
 
+def _idle_seconds(folder: Path, has_last: bool) -> Optional[float]:
+    """The holder's own idle clock (``activity.json``, m9); older holders: the mtime of ``last.json`` / ``ready.json``."""
+    stamp = (_read_json(folder / "activity.json") or {}).get("t")
+    if isinstance(stamp, (int, float)):
+        return round(max(0.0, time.time() - stamp), 1)
+    mark = folder / ("last.json" if has_last else "ready.json")
+    return round(time.time() - mark.stat().st_mtime, 1) if mark.exists() else None
+
+
+def _own_bytes(folder: Path) -> int:
+    """The bytes in ``folder`` that belong to it: a hard-linked file (``st_nlink`` above 1) is shared, so not counted (m10)."""
+    total = 0
+    for item in folder.rglob("*"):
+        try:
+            info = item.lstat()
+        except OSError:
+            continue
+        if stat.S_ISREG(info.st_mode) and info.st_nlink <= 1:
+            total += info.st_size
+    return total
+
+
 def _info(folder: Path, label: str) -> SessionInfo:
     holder = _read_json(folder / "holder.json") or {}
     config = _read_json(folder / "session.json") or {}
@@ -556,9 +579,8 @@ def _info(folder: Path, label: str) -> SessionInfo:
     else:
         state = "dead"
     frames = (end or last or ready or {}).get("frame_total", 0)
-    stamp = folder / ("last.json" if last is not None else "ready.json")
-    idle = round(time.time() - stamp.stat().st_mtime, 1) if state == "alive" and stamp.exists() else None
-    size = sum(f.stat().st_size for f in folder.rglob("*") if f.is_file() and not f.is_symlink()) / 1e6
+    idle = _idle_seconds(folder, last is not None) if state == "alive" else None
+    size = _own_bytes(folder) / 1e6
     return SessionInfo(label, state, holder.get("pid"), int(frames or 0), idle, Path(config.get("app", "")).name,
                        round(size, 1), holder.get("route", ""), folder)
 
