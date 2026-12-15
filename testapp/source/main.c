@@ -9,6 +9,7 @@
 
 #include "control.h"
 #include "draw2d.h"
+#include "hooks.h"
 #include "record.h"
 #include "scene3d.h"
 #include "sdlog.h"
@@ -24,7 +25,7 @@ enum {
     LAZ_MOTION_EVERY = 10,
     LAZ_MIC_EVERY = 10,
     LAZ_MIC_BUF = 0x30000,            // the shared buffer: 0x1000-aligned, as micInit requires
-    LAZ_HOOKS_MAX = 48,
+    LAZ_HOOKS_MAX = 64,
 };
 
 static laz_control g_ctl;
@@ -132,6 +133,7 @@ static int app_init(void)
     if (g_ctl.stereo) {
         gfxSet3D(true);
     }
+    hooks_init(g_ctl.home, g_ctl.bp);
     if (g_ctl.mic) {
         mic_start();
     }
@@ -297,6 +299,9 @@ static void run_hooks(uint32_t f)
     if (g_ctl.mic && g_mic_buf != NULL && f % LAZ_MIC_EVERY == 0) {
         hook_mic(f);
     }
+    if ((g_ctl.home | g_ctl.bp | g_ctl.watch) != 0) {
+        hooks_frame(f, g_ctl.home, g_ctl.bp, g_ctl.watch);
+    }
 }
 
 static void main_loop(void)
@@ -355,6 +360,7 @@ int main(void)
         (void)HIDUSER_DisableAccelerometer();
     }
     mic_stop();
+    hooks_exit();
     sdlog_close();
     free(g_heap_record);
     gfxExit();

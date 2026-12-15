@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Phase 13 opt-in hooks (laz-1300): HOME, breakpoint targets with a core-1 thread, a watched word.
+// Every symbol below is global and kept in the ELF so a script can find its address (tests look them up by name).
+#ifndef LAZ_HOOKS_H
+#define LAZ_HOOKS_H
+
+#include <stdint.h>
+
+#define LAZ_BP_FRAME 120u
+#define LAZ_WATCH_STORE_FRAME 150u
+#define LAZ_WATCH_READ_FRAME 160u
+#define LAZ_CORE1_EVERY 10u
+
+// Breakpoint targets, all noinline: ARM, Thumb (with a BL and a conditional branch), a 5-iteration loop, and the
+// function the core-1 thread calls. bp_svc_site holds the one svcSleepThread(1000000) call.
+uint32_t bp_target(uint32_t x);
+uint32_t bp_thumb(uint32_t x);
+uint32_t bp_loop(void);
+uint32_t bp_core1(uint32_t x);
+void bp_svc_site(void);
+
+extern volatile uint32_t watch_word;  // stored at frame 150 (0xC0FFEE00 + frame), read back at frame 160
+
+// Called once after the control file is parsed: home 1/2 and bp 2 need setup (0 = off).
+void hooks_init(uint32_t home, uint32_t bp);
+// Called every frame f when any of the three keys is on.
+void hooks_frame(uint32_t f, uint32_t home, uint32_t bp, uint32_t watch);
+// Stop the core-1 thread and drop the apt hook. Safe when nothing was started.
+void hooks_exit(void);
+
+#endif

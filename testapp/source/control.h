@@ -20,6 +20,9 @@ typedef struct {
     uint32_t motion;       // 0 = off; 1 = enable accelerometer + gyroscope, log raw values every 10 frames
     uint32_t stereo;       // 0 = off; 1 = gfxSet3D(true) and draw the right eye too (laz-1200)
     uint32_t mic;          // 0 = off; 1 = start the microphone and log its buffer every 10 frames (laz-1200)
+    uint32_t home;         // 0 = off; 1 = HOME presses are rejected and logged; 2 = aptHook logs suspend/restore (laz-1300)
+    uint32_t bp;           // 0 = off; 1 = call the breakpoint targets at frame 120; 2 = also a core-1 thread (laz-1300)
+    uint32_t watch;        // 0 = off; 1 = store watch_word at frame 150, read it back at frame 160 (laz-1300)
     uint32_t error_count;  // number of bad lines (recorded in error_line)
     uint32_t error_line[LAZ_CONTROL_MAX_LINES + 1];  // 1-based line numbers
 } laz_control;
@@ -32,7 +35,7 @@ void control_defaults(laz_control *ctl);
 // keeps the default for that line.
 uint32_t control_parse(const char *text, uint32_t len, laz_control *ctl);
 
-// The enabled hook keys of `ctl` as a comma list in fixed order (cheatword,kbd,motion,stereo,mic) into buf;
+// The enabled hook keys of `ctl` as a comma list in fixed order (cheatword,kbd,motion,stereo,mic,home,bp,watch) into buf;
 // "" when none. Returns the length, or 0 when buf is NULL or cap is too small (buf then holds "" if cap > 0).
 uint32_t control_hooks(const laz_control *ctl, char *buf, uint32_t cap);
 

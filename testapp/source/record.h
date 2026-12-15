@@ -44,4 +44,11 @@ int record_fmt_kbd(char *buf, size_t cap, uint32_t frame, int button, const char
 int record_fmt_mic(char *buf, size_t cap, uint32_t frame, uint32_t off, int first, int last, uint32_t n);
 int record_fmt_motion(char *buf, size_t cap, uint32_t frame, int ax, int ay, int az, int gx, int gy, int gz);
 
+// Phase 13 hook lines (laz-1300). Written only when their control key is set.
+int record_fmt_home_rejected(char *buf, size_t cap, uint32_t frame);          // "home_rejected=1 frame=N"
+int record_fmt_apt(char *buf, size_t cap, const char *kind, uint32_t frame);  // "<kind> frame=N" (suspend, restore)
+int record_fmt_bp(char *buf, size_t cap, uint32_t frame, uint32_t target, uint32_t thumb, uint32_t loop);
+int record_fmt_core1(char *buf, size_t cap, uint32_t frame, uint32_t calls, uint32_t value);
+int record_fmt_watch(char *buf, size_t cap, uint32_t frame, uint32_t word);   // "watch f=N word=XXXXXXXX"
+
 #endif
