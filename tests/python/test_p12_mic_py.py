@@ -60,7 +60,7 @@ def test_resample_keeps_the_last_sample_and_the_length(rate):
     samples = [(i * 37) % 2000 - 1000 for i in range(101)]
     out = s16(read_wav_48k_mono(make_wav(samples, rate=rate)))
     assert out[0] == samples[0] and out[-1] == samples[-1], "the tail must not be dropped"
-    assert abs(len(out) - 101 * 48000 / rate) <= 2
+    assert abs(len(out) - 1 - 100 * 48000 / rate) <= 1
     assert max(out) <= max(samples) and min(out) >= min(samples)      # linear: never overshoots
 
 

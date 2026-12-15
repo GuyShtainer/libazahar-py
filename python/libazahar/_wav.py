@@ -108,22 +108,24 @@ def _mono(pcm: bytes, channels: int, bits: int) -> "array[int]":
     return array("h", [(left + right) >> 1 for left, right in zip(wide[0::2], wide[1::2])])
 
 
+def _out_count(frames: int, rate: int) -> int:
+    """Samples at 48000 Hz for ``frames`` input samples: ``ceil((frames - 1) * 48000 / rate) + 1``, so the last input
+    sample is always the last output sample."""
+    return ((frames - 1) * MIC_RATE + rate - 1) // rate + 1
+
+
 def _resample(mono: "array[int]", rate: int) -> "array[int]":
-    """Linear resample to 48000 Hz in exact integer arithmetic (the same bytes on every machine). The last output
-    sample is always the last input sample, so no tail is lost."""
-    count = len(mono)
+    """Linear resample to 48000 Hz in exact integer arithmetic (the same bytes on every machine); the last output
+    sample is the last input sample, so no tail is lost."""
     if rate == MIC_RATE:
         return mono
-    out_count = ((count - 1) * MIC_RATE + rate - 1) // rate + 1       # ceil((count - 1) * 48000 / rate) + 1
-    if out_count * 2 > MIC_MAX_BYTES:
-        raise ArgumentError(f"WAV: {out_count * 2} bytes of 48 kHz audio are over the {MIC_MAX_BYTES} byte (87 s) limit")
+    last = len(mono) - 1
+    out_count = _out_count(len(mono), rate)
     out = array("h")
-    last = count - 1
     for start in range(0, out_count, BLOCK):
         block = []
         for i in range(start, min(start + BLOCK, out_count)):
-            num = i * rate
-            index, frac = divmod(num, MIC_RATE)
+            index, frac = divmod(i * rate, MIC_RATE)
             if index >= last:
                 block.append(mono[last])
             else:
@@ -153,8 +155,8 @@ def read_wav_48k_mono(source: Union[str, Path, bytes]) -> bytes:
     frames = len(pcm) // (channels * bits // 8)
     if frames == 0:
         raise ArgumentError("WAV: the file holds no audio samples")
-    if frames * MIC_RATE // rate * 2 > MIC_MAX_BYTES:      # before any decoding: a huge file costs nothing
-        raise ArgumentError(f"WAV: about {frames * MIC_RATE // rate * 2} bytes of 48 kHz audio are over the "
+    if _out_count(frames, rate) * 2 > MIC_MAX_BYTES:      # before any decoding: a huge file costs nothing
+        raise ArgumentError(f"WAV: {_out_count(frames, rate) * 2} bytes of 48 kHz audio are over the "
                             f"{MIC_MAX_BYTES} byte (87 s) limit")
     mono = _mono(pcm, channels, bits)
     out = _resample(mono, rate)
