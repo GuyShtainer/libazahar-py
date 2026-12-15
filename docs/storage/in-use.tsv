@@ -117,3 +117,6 @@ runs/p13	laz-1300 phase 13 lane logs (spikes, app, core, deploys)	2026-12-15	pha
 runs/p12/d2	laz-1200 D2 PC deploy scripts, repo snapshot for the PC, logs	2026-12-15	phase 12 closed
 .claude/worktrees/p13-s1	laz-1300 S1 spike worktree (aa94682aa987de42f)	2026-12-15	S1 merged or dropped
 runs/p12/stereo-py	laz-1113 L3a gate logs and shots	2026-12-15	phase 12 closed
+runs/p12/e2e-lane	laz-1113/1114 E end-to-end run: mac logs, stereo/mic work folders, RED log	2026-12-16	phase 12 closed
+.claude/worktrees/p12-e2e	laz-1113/1114 E lane worktree	2026-12-16	the lane merges
+/tmp/libazahar-py-p12-e2e-report.md	p12-e2e lane report	2026-12-16	the main loop reads it
