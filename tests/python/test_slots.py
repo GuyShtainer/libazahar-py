@@ -220,3 +220,42 @@ def test_w8_hard_killed_worker_gives_the_slot_back(tmp_path, monkeypatch):
         again.release()
     finally:
         client.close()
+
+
+# ---- probe_free and try_lock (phase 10: the live session's liveness probes) ----
+_HOLD_CHILD = ("import sys,time;sys.path.insert(0,sys.argv[2]);from libazahar import _slots;"
+               "s=_slots.try_lock(sys.argv[1]);print('held' if s else 'busy',flush=True);time.sleep(60)")
+
+
+def _hold_in_child(path, repo):
+    child = subprocess.Popen([sys.executable, "-I", "-c", _HOLD_CHILD, str(path), str(repo / "python")],
+                             stdout=subprocess.PIPE, text=True)
+    assert child.stdout.readline().strip() == "held"
+    return child
+
+
+def test_probe_free_reads_a_lock_held_by_a_child_as_not_free(tmp_path):
+    path = tmp_path / "x.lock"
+    assert _slots.probe_free(path) is True
+    child = _hold_in_child(path, REPO)
+    try:
+        assert _slots.probe_free(path) is False
+    finally:
+        child.kill()
+        child.wait()
+        child.stdout.close()
+    deadline = time.monotonic() + 5
+    while not _slots.probe_free(path) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert _slots.probe_free(path) is True
+
+
+def test_try_lock_on_a_held_file_returns_none_and_takes_a_free_one(tmp_path):
+    path = tmp_path / "y.lock"
+    first = _slots.try_lock(path)
+    assert first is not None and _slots.try_lock(path) is None
+    assert _slots.probe_free(path) is False
+    first.release()
+    second = _slots.try_lock(path)
+    assert second is not None
+    second.release()

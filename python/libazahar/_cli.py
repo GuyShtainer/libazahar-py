@@ -24,9 +24,6 @@ from .errors import ArgumentError, BootError, GuestError, HostTimeout, LibAzahar
 from .inputs import Buttons, Circle, Item, Touch
 from .results import RunResult
 
-if sys.platform != "win32":
-    import fcntl
-
 __all__ = ["main", "parse_script", "to_jsonable"]
 
 EXIT_OK, EXIT_FAILED, EXIT_USAGE, EXIT_BOOT = 0, 1, 2, 3
@@ -273,35 +270,9 @@ def vulkan_lines(log: Path) -> List[str]:
             and "ready" not in line]
 
 
-def _win_slot_is_free(path: Path) -> bool:
-    """Windows probe: open the lock file with share mode 0, as ``_slots`` does; a sharing violation means held."""
-    import _winapi
-    try:
-        handle = _winapi.CreateFile(str(path), _winapi.GENERIC_READ | _winapi.GENERIC_WRITE, 0, 0,
-                                    _slots.OPEN_ALWAYS, _slots.FILE_ATTRIBUTE_NORMAL, 0)
-    except OSError as exc:
-        if getattr(exc, "winerror", None) in (_slots.ERROR_SHARING_VIOLATION, _slots.ERROR_LOCK_VIOLATION):
-            return False
-        raise
-    _winapi.CloseHandle(handle)
-    return True
-
-
 def _slot_is_free(folder: Path, index: int) -> bool:
     """Try slot ``index`` and let go at once: True when it was free. At most this one slot is held, for a moment."""
-    path = folder / f"slot-{index}.lock"
-    if sys.platform == "win32":
-        free = _win_slot_is_free(path)
-    else:
-        fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            free = True
-        except BlockingIOError:
-            free = False
-        finally:
-            os.close(fd)
-    return free
+    return _slots.probe_free(folder / f"slot-{index}.lock")
 
 
 def slot_report() -> Tuple[str, bool]:
