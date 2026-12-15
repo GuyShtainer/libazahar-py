@@ -12,6 +12,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - laz-1009 (main): big-SD save-state merged fd327b4 (lane agent a12fea138fe58593a; PC proof 1 GB --sd-link: save
   24.7 s -> 0.7 s, load 47.7 s -> 1.3 s, 0 MB per state). Left: the PC live install still points at the OLD host DLL
   (C:\lazpy\deploy-py-0bc0268abc\build\libazhost.dll, sha 8194f28b, in runs/p10/l2/stageup/install.sh).
+- laz-1009 (agent ac75d7a73d394a85b, sonnet): builds the new libazhost.dll on the PC into D:\lazpy\live\host\<sha>\,
+  brief docs/briefs/p10-D.md, report /tmp/libazahar-py-p10-dll-report.md; then next step 1's install + smoke.
 - laz-900 / 909 / 911 (main): paused; phase 9 left only the quiet Mac reruns (step 6). laz-500: paused.
 
 ## Next steps, in order
