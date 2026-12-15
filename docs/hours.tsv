@@ -406,3 +406,6 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-15	laz-1300 main: L2 gate record, phase 13 item and planner launch	phase-13	main	opus	main	process	22:53	22:58	0.08	transcript
 2026-12-15	laz-1300 phase 13 plan Rev 0	phase-13	a502e78e39672e419	opus	plan	process	22:58	23:09	0.18	transcript
 2026-12-15	laz-1100 main: Mac full suite at 32f7ee4, two app-pinned tests fixed, phase 11 closed	phase-11	main	opus	main	process	22:44	23:16	0.53	transcript
+2026-12-15	laz-1113 L1 stereo host lane	phase-12	a68ffdbdb07337c76	sonnet	build	build	22:18	23:21	1.05	transcript
+2026-12-15	laz-1300 phase 13 plan review	phase-13	a23250e8be1058a43	opus	review	process	23:09	23:22	0.22	transcript
+2026-12-15	laz-1200 main: L1 merge with L2 joins, D2 L3a L3b briefs, phase 13 review to Rev 1	phase-12	main	opus	main	process	23:16	23:24	0.13	transcript

@@ -9,8 +9,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| Phase 12 L1 stereo host lane: brief docs/briefs/p12-L1.md (laz-1113) | Mac worktree .claude/worktrees/p12-stereo-host | a68ffdbdb07337c76 | hands back; report /tmp/libazahar-py-p12-stereo-host-report.md |
-| Phase 13 plan review, opus (laz-1300) | Mac, read-only | a23250e8be1058a43 | hands back; review /tmp/libazahar-py-phase-13-review.md -> docs/reviews/phase-13-plan-review.md, then Rev 1 |
+| Main gate after L1+L2 merge eddc960: make, check, test-host, fast, mic/stereo/golden/app emulator tests (runs/p12/merge-gate.sh) (laz-1200) | Mac | main | prints emu rc |
+| Phase 13 plan Rev 1 by the planner, review docs/reviews/phase-13-plan-review.md (laz-1300) | Mac, read-only | a502e78e39672e419 | edits docs/plans/phase-13.md, hands back; then execution starts (M0, S1-S3, L0) |
 - laz-1100: DONE 23:16 (phase 11 closed).
 - laz-1300: Guy 22:49 via 3DP goodnight round: start phase 13 once phase 12 closes, "Yes, all four (Recommended)". Night mode on from 22:49.
 - SLOWSTOP AT 05:00 2026-12-16 (Guy 23:04 via 3DP: "tell all other agents to slowstop at 5am cuz i gotta leave at 8am"): start nothing new from 05:00, let running work finish, /learn, /handoff, /progress, commit, never push; wrapped well before 08:00.
