@@ -460,6 +460,18 @@ not `timeout`, because it is a boot. If the reload fails it raises `BootError`, 
 `close()` works. Python methods that are not yet exported by `libazahar/__init__.py` are reached through
 `libazahar.emulator.Emulator`.
 
+### In-memory states
+
+`emu.save_raw_state()` returns the state as `bytes`; `emu.load_raw_state(data)` restores it. There is no SD folder and
+no file: the SD card is left as it is (a file the guest wrote after the save stays), so use `save_state` when the SD
+must go back too. The save drains the guest as `save_state` does (`k` frames run, and the frame counters move on by
+`k`); the load puts the frame counters back to the saved ones, so 60 frames after a raw load give the same PNG hashes,
+log lines and `frames_run` as 60 frames after a `load_state` of a file saved at the same frame. The bytes are the
+core's whole state (hundreds of MB on a real game), so keep few of them. A buffer made by another app (its sha256 is in
+the header; `LAZ_STATE_ANY_APP=1` overrides), cut, or damaged raises `StateError` and the guest keeps running as it was.
+The `bytes` are not checksummed beyond the header's length check, the same as file states. Like the other new methods,
+these are reached through `libazahar.emulator.Emulator` until `__init__.py` exports them.
+
 ## 10a. What repeats
 
 A run is repeatable when every input in this table is fixed. Same app, same options, same inputs and a fresh working

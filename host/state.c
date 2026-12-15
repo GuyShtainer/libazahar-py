@@ -40,11 +40,18 @@ typedef struct {
 } restore_t;
 
 static char noted_app[AZH_PATH_MAX];
+static char noted_sha[65];                       /* the booted app's sha256, hashed once at boot; "" when it failed */
+
+static int app_sha256(const char *path, char *hex);
 
 void azh__state_note_app(const char *app)
 {
     assert(app != NULL);
     (void)snprintf(noted_app, sizeof noted_app, "%s", app);
+    noted_sha[0] = '\0';
+    if (app_sha256(app, noted_sha) != AZH_OK) {
+        noted_sha[0] = '\0';                      /* a save or load says so when it needs the hash */
+    }
     assert(noted_app[0] != '\0' || app[0] == '\0');
 }
 
@@ -301,6 +308,9 @@ static int write_meta(const char *path, int32_t k, double *ms_sha)
     int rc;
 
     assert(path != NULL && ms_sha != NULL && noted_app[0] != '\0');
+    if (noted_sha[0] == '\0') {
+        return azh_fail(AZH_E_IO, "cannot hash the app %s", noted_app);
+    }
     memset(&m, 0, sizeof m);
     m.abi = AZH_STATE_META_ABI;
     m.k = k;
@@ -308,11 +318,8 @@ static int write_meta(const char *path, int32_t k, double *ms_sha)
     m.created = (int64_t)time(NULL);
     (void)snprintf(m.core_version, sizeof m.core_version, "%s", azh_g.core_version);
     (void)snprintf(m.app, sizeof m.app, "%s", noted_app);
-    rc = app_sha256(noted_app, m.app_sha256);
+    (void)snprintf(m.app_sha256, sizeof m.app_sha256, "%s", noted_sha);    /* hashed at boot, not per save */
     *ms_sha = now_ms() - t0;
-    if (rc != AZH_OK) {
-        return azh_fail(AZH_E_IO, "cannot hash the app %s", noted_app);
-    }
     if (join_path(mpath, sizeof mpath, path, ".meta") != AZH_OK) {
         return azh_fail(AZH_E_ARG, "state path too long");
     }
@@ -379,7 +386,12 @@ static int check_app(const char *app, const restore_t *r, double *ms_sha)
     int rc;
 
     assert(app != NULL && r != NULL && ms_sha != NULL);
-    rc = app_sha256(app, hex);
+    if (noted_sha[0] != '\0' && strcmp(app, noted_app) == 0) {
+        (void)snprintf(hex, sizeof hex, "%s", noted_sha);       /* the booted app: the hash from boot */
+        rc = AZH_OK;
+    } else {
+        rc = app_sha256(app, hex);
+    }
     *ms_sha = now_ms() - t0;
     if (rc != AZH_OK) {
         return azh_fail(AZH_E_IO, "cannot hash the app %s", app);
@@ -545,4 +557,109 @@ int azh__state_load(const char *path)
         azh_log(AZH_LOG_ERROR, "load_state failed after the SD folder was replaced; the instance is closed");
     }
     return rc;
+}
+
+/* ---- in-memory states (laz-1104): the core's buffer behind a small header, no SD folder ---- */
+
+/* the booted instance, or the reason it is not */
+static int mem_ready(const char *who)
+{
+    assert(who != NULL);
+    if (azh_g.phase != AZH_PH_BOOTED) {
+        return azh_fail(AZH_E_ORDER, "%s: needs a successful azh_boot", who);
+    }
+    return AZH_OK;
+}
+
+int azh__state_mem_save(void **buf_out, size_t *len_out, int32_t *k_out)
+{
+    azh_raw_hdr h;
+    uint8_t *buf;
+    int64_t v0, dv, frame_total, vblanks;
+    size_t size;
+    int rc = mem_ready("azh_state_mem_save");
+
+    if (rc != AZH_OK) {
+        return rc;
+    }
+    if (buf_out == NULL || len_out == NULL || k_out == NULL) {
+        return azh_fail(AZH_E_ARG, "azh_state_mem_save: buf_out, len_out and k_out are required");
+    }
+    *buf_out = NULL;
+    memset(&h, 0, sizeof h);
+    if (noted_sha[0] == '\0') {
+        return azh_fail(AZH_E_IO, "cannot hash the app %s", noted_app);
+    }
+    v0 = azh__vblanks_total();
+    size = azh_g.core.serialize_size();                /* the one drain of this save */
+    dv = azh__vblanks_total() - v0;
+    if (size == 0u || (int64_t)size > STATE_SIZE_CAP) {
+        return azh_fail(AZH_E_SAVESTATE, "the core could not save (drain timeout or error; see host.log)");
+    }
+    if (dv < 0 || dv > 0x7fffffffLL) {
+        return azh_fail(AZH_E_SAVESTATE, "the vblank counter moved by %lld during the save", (long long)dv);
+    }
+    buf = malloc(AZH_RAW_HDR_BYTES + size);
+    if (buf == NULL) {
+        return azh_fail(AZH_E_NOMEM, "cannot allocate %zu bytes for the state", size);
+    }
+    if (!azh_g.core.serialize(buf + AZH_RAW_HDR_BYTES, size)) {
+        free(buf);
+        return azh_fail(AZH_E_SAVESTATE, "retro_serialize failed after a size of %zu bytes", size);
+    }
+    azh__counters_get(&frame_total, &vblanks);
+    azh__counters_set(frame_total + dv, vblanks);      /* a state "at frame N" is at N + k, as the file route */
+    azh__counters_get(&h.frame_total, &h.vblanks_total);
+    h.k = (int32_t)dv;
+    h.payload = (uint64_t)size;
+    (void)snprintf(h.app_sha256, sizeof h.app_sha256, "%s", noted_sha);
+    if (azh__raw_encode(&h, buf, AZH_RAW_HDR_BYTES) != AZH_OK) {
+        free(buf);
+        return azh_fail(AZH_E_SAVESTATE, "cannot encode the raw state header");
+    }
+    *buf_out = buf;
+    *len_out = AZH_RAW_HDR_BYTES + size;
+    *k_out = (int32_t)dv;
+    azh_log(AZH_LOG_INFO, "raw state save k=%d bytes=%zu", (int)dv, size);
+    return AZH_OK;
+}
+
+void azh__state_mem_free(void *buf)
+{
+    free(buf);
+}
+
+int azh__state_mem_load(const void *buf, size_t len)
+{
+    azh_raw_hdr h;
+    const char *any;
+    int rc = mem_ready("azh_state_mem_load");
+
+    if (rc != AZH_OK) {
+        return rc;
+    }
+    if (buf == NULL || len == 0u) {
+        return azh_fail(AZH_E_ARG, "azh_state_mem_load: a buffer and its length are required");
+    }
+    if (azh__raw_decode(buf, len, &h) != AZH_OK) {
+        return azh_fail(AZH_E_SAVESTATE, "not a raw state (cut, damaged, or another version)");
+    }
+    if (azh__raw_app_ok(&h, noted_sha) != AZH_OK) {
+        any = getenv("LAZ_STATE_ANY_APP");
+        if (any == NULL || strcmp(any, "1") != 0) {
+            return azh_fail(AZH_E_SAVESTATE, "state is for another app");
+        }
+        azh_log(AZH_LOG_WARN, "raw state is for another app; going on because LAZ_STATE_ANY_APP=1");
+    }
+    if (azh_g.core.serialize_size() == 0u) {
+        return azh_fail(AZH_E_SAVESTATE, "drain timed out (the guest kept async work pending; see host.log)");
+    }
+    if (!azh_g.core.unserialize((const uint8_t *)buf + AZH_RAW_HDR_BYTES, (size_t)h.payload)) {
+        azh_g.phase = AZH_PH_DEAD;          /* the core may be half restored */
+        azh_log(AZH_LOG_ERROR, "raw load failed inside the core; the instance is closed");
+        return azh_fail(AZH_E_SAVESTATE, "the core refused the state (another core build; see host.log)");
+    }
+    azh__counters_set(h.frame_total, h.vblanks_total);
+    azh_log(AZH_LOG_INFO, "raw state load bytes=%llu", (unsigned long long)h.payload);
+    return AZH_OK;
 }

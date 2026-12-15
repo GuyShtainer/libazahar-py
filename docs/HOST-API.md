@@ -41,6 +41,9 @@ error.
 | `azh_shot` | saves the current frame of one or both screens as PNG or raw RGBA | `host/azhost.h` line 96 |
 | `azh_save_state` | writes a savestate; returns the VBlanks the drain ran | `host/azhost.h` line 97 |
 | `azh_load_state` | restores a savestate | `host/azhost.h` line 98 |
+| `azh_state_mem_save` | (ABI 7, laz-1104) an in-memory state: `*buf_out` gets a malloc'ed buffer of `*len_out` bytes (a 104-byte header, then the core's state), `*k_out` the VBlanks the drain ran. No SD folder, no files. One drain per save | `host/azhost.h` |
+| `azh_state_mem_free` | frees a buffer `azh_state_mem_save` returned (NULL is fine) | `host/azhost.h` |
+| `azh_state_mem_load` | restores an in-memory state: the same app only (sha256 in the header; `LAZ_STATE_ANY_APP=1` overrides), the SD folder is not touched, the frame and vblank counters go back to the saved ones. A cut, damaged or foreign buffer returns `AZH_E_SAVESTATE` before anything changes; a failure inside the core ends the instance | `host/azhost.h` |
 | `azh_read` | reads guest memory (our core; `AZH_E_NEEDS_LAZPY_CORE` on the stock core) | `host/azhost.h` line 99 |
 | `azh_write` | writes guest memory (our core) | `host/azhost.h` line 100 |
 | `azh_threads` | lists the guest's threads (our core, ABI 4); `*count` is the total even when it is above `max` | `host/azhost.h` line 101 |
@@ -308,3 +311,11 @@ const.AZH_WATCH_ROW_HDR 16 0
 ```
 
 </details>
+
+## In-memory state header (laz-1104)
+
+`host/rawstate.c` (pure) encodes and decodes the 104-byte header, little endian: `AZRS`, version u32 (`AZH_RAW_STATE_VERSION`, 1),
+`k` u32, 0 u32, `frame_total` u64, `vblanks_total` u64, the app's sha256 (64 lowercase hex digits), payload length u64.
+The payload length must be exactly the rest of the buffer. The header holds no `AZH_ABI_VERSION`, so a host ABI bump
+does not refuse an old raw state; only the raw version and the core can. The app hash is taken once at boot and reused
+by every save and load check.

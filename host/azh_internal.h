@@ -300,5 +300,8 @@ void azh__state_note_app(const char *app);              /* api.c's azh_boot call
 int azh__state_boot(const char *app, const char *state_path);
 int azh__state_save(const char *path, int32_t *k_out);
 int azh__state_load(const char *path);
+int azh__state_mem_save(void **buf_out, size_t *len_out, int32_t *k_out);
+void azh__state_mem_free(void *buf);
+int azh__state_mem_load(const void *buf, size_t len);
 
 #endif

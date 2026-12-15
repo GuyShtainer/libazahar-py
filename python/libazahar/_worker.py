@@ -99,6 +99,23 @@ def _op_load_state(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
     _host.call(lib, "azh_load_state", _c_str(args[0]))
 
 
+def _op_raw_save(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> bytes:
+    """An in-memory state as bytes (no SD folder); the host's buffer is copied, then freed."""
+    ptr, size, k = ctypes.c_void_p(None), ctypes.c_size_t(0), ctypes.c_int32(0)
+    _host.call(lib, "azh_state_mem_save", ctypes.byref(ptr), ctypes.byref(size), ctypes.byref(k))
+    try:
+        return ctypes.string_at(ptr.value, size.value)
+    finally:
+        lib.azh_state_mem_free(ptr)
+
+
+def _op_raw_load(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    (data,) = args
+    if not isinstance(data, (bytes, bytearray, memoryview)):
+        raise TypeError("raw_load: a bytes object is required")
+    _host.call(lib, "azh_state_mem_load", bytes(data), len(data))
+
+
 def _op_read(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> bytes:
     addr, length = args
     buf = ctypes.create_string_buffer(length)
@@ -146,7 +163,8 @@ def _op_close(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
 
 
 _OPS = {"start": _op_start, "run": _op_run, "set_input": _op_set_input, "shot": _op_shot,
-        "save_state": _op_save_state, "load_state": _op_load_state, "read": _op_read, "write": _op_write,
+        "save_state": _op_save_state, "load_state": _op_load_state, "raw_save": _op_raw_save,
+        "raw_load": _op_raw_load, "read": _op_read, "write": _op_write,
         "threads": _op_threads, "reset": _op_reset, "probe": _op_probe, "stats": _op_stats, "close": _op_close}
 
 
