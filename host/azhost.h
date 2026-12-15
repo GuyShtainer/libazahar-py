@@ -118,6 +118,9 @@ int azh_audio_capture(const char *path_or_null);
 int azh_audio_info(int64_t *frames_out, int32_t *rate_out);
         /* ABI 5. After azh_boot: stereo frames written since the last azh_audio_capture(path) and the core's sample
            rate in Hz; flushes the file. AZH_E_IO if a write failed. */
+int azh_reset(void);
+        /* ABI 7. After azh_boot: the core's own reset. Frame counters keep going; a shot before the next frame is
+           AZH_E_ORDER; a failed reload (AZH_E_BOOT) leaves the host dead: only azh_close works. */
 int azh_stats(struct azh_stats *out);
 int azh_abi_layout(azh_layout *out);
 const char *azh_error(void);

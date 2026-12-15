@@ -436,6 +436,37 @@ int azh_boot(const char *app, const char *state_or_null)
     return AZH_OK;
 }
 
+/* ABI 7: the core's own reset (shutdown, reload, a new renderer). The old image and frame copy are dropped first, so a
+ * shot before the next frame is AZH_E_ORDER; the frame counters keep going. A message from the core while it reloads
+ * (in_reset, as at boot) is a boot failure and ends the host's life (phase DEAD). */
+int azh_reset(void)
+{
+    assert(azh_g.phase >= AZH_PH_NONE && azh_g.phase <= AZH_PH_DEAD);
+    if (azh_g.phase != AZH_PH_BOOTED || azh_g.game_loaded == 0 || azh_g.core.reset == NULL) {
+        return azh_fail(AZH_E_ORDER, "azh_reset: needs a successful azh_boot");
+    }
+    azh_g.vk.img_valid = 0;
+    azh_g.frame_kind = 0;
+    azh_g.cb_calls = 0;
+    azh_g.cb_null = 0;
+    azh_g.in_reset = 1;
+    azh_g.boot_failed = 0;
+    azh_g.last_msg[0] = '\0';
+    azh_g.core.reset();
+    if (getenv("AZH_TEST_RESET_MESSAGE") != NULL) {          /* test hook: the core says something while it reloads */
+        struct retro_message m = { "planted reset failure", 60 };
+
+        (void)azh_env(RETRO_ENVIRONMENT_SET_MESSAGE, &m);
+    }
+    azh_g.in_reset = 0;
+    if (azh_g.boot_failed != 0) {
+        azh_g.phase = AZH_PH_DEAD;
+        return azh_fail(AZH_E_BOOT, "azh_reset: the reload failed: %s", azh_g.last_msg);
+    }
+    azh_log(AZH_LOG_INFO, "reset at frame %lld", (long long)azh_g.abs_frames);
+    return AZH_OK;
+}
+
 /* 1 when a path has a ".." component (a bare "..", or between slashes, or at either end) */
 static int has_dotdot(const char *path)
 {
