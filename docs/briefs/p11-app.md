@@ -1,4 +1,4 @@
-# laz-1109 + test app hooks: title info and the opt-in test app hooks (L3a) (lane p11-app, worktree .claude/worktrees/p11-app, branch p11-app from main BASE)
+# laz-1109 + test app hooks: title info and the opt-in test app hooks (L3a) (lane p11-app, worktree .claude/worktrees/p11-app, branch p11-app from main 773860621f)
 
 Standing rules: `docs/map/rules.md` (read it first: privacy, what never leaves the repo, identity). Before editing,
 read the golden rules for the language you touch (`~/.claude/c-golden-rules.md`, `~/.claude/python-golden-rules.md`).

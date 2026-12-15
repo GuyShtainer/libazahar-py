@@ -1,4 +1,4 @@
-# laz-1110: live batch parity: until, drag, do --audio, threads, live protocol number (L4) (lane p11-live, worktree .claude/worktrees/p11-live, branch p11-live from main BASE)
+# laz-1110: live batch parity: until, drag, do --audio, threads, live protocol number (L4) (lane p11-live, worktree .claude/worktrees/p11-live, branch p11-live from main 773860621f)
 
 Standing rules: `docs/map/rules.md` (read it first: privacy, what never leaves the repo, identity). Before editing,
 read the golden rules for the language you touch (`~/.claude/c-golden-rules.md`, `~/.claude/python-golden-rules.md`).

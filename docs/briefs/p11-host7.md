@@ -1,4 +1,4 @@
-# laz-1103 + laz-1101 (probe): reset and the quiet memory probe, host ABI 7 (L2a, part 1) (lane p11-host7, worktree .claude/worktrees/p11-host7, branch p11-host7 from main BASE)
+# laz-1103 + laz-1101 (probe): reset and the quiet memory probe, host ABI 7 (L2a, part 1) (lane p11-host7, worktree .claude/worktrees/p11-host7, branch p11-host7 from main 773860621f)
 
 Standing rules: `docs/map/rules.md` (read it first: privacy, what never leaves the repo, identity). Before editing,
 read the golden rules for the language you touch (`~/.claude/c-golden-rules.md`, `~/.claude/python-golden-rules.md`).

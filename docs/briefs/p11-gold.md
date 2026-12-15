@@ -1,4 +1,4 @@
-# laz-1100 step 0: golden digests of a default run from the phase 10 build (exit gate 4) (lane p11-gold, worktree .claude/worktrees/p11-gold, branch p11-gold from main BASE)
+# laz-1100 step 0: golden digests of a default run from the phase 10 build (exit gate 4) (lane p11-gold, worktree .claude/worktrees/p11-gold, branch p11-gold from main 773860621f)
 
 Standing rules: `docs/map/rules.md` (read it first: privacy, what never leaves the repo, identity). Before editing,
 read the golden rules for the language you touch (`~/.claude/c-golden-rules.md`, `~/.claude/python-golden-rules.md`).
