@@ -128,3 +128,10 @@ def test_put_skips_what_is_there_and_uploads_the_rest(fake: Tuple[Path, Path]) -
 def test_no_config_is_exit_2() -> None:
     done = subprocess.run([sys.executable, "-I", str(TOOL), "list"], capture_output=True, text=True, env={"PATH": "/usr/bin"})
     assert done.returncode == 2 and json.loads(done.stdout)["error"]["class"] == "RemoteError"
+
+
+def test_a_leading_live_word_is_accepted(fake: Tuple[Path, Path]) -> None:
+    config, folder = fake
+    (folder / "reply.json").write_text(json.dumps({"ok": True, "exit_code": 0, "sessions": []}))
+    assert _tool(config, "live", "list", cwd=folder).returncode == 0
+    assert _calls(folder)[0][1].endswith(f"live 'list'; exit $LASTEXITCODE")

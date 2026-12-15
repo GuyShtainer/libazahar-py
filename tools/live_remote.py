@@ -192,16 +192,18 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(json.dumps(reply))
         return 2
     out = Path(args.out).resolve()
-    rest = list(args.rest)
-    if args.verb == "put":
+    verb, rest = args.verb, list(args.rest)
+    if verb == "live" and rest:                         # `live_remote.py live list` reads like the PC's own command line
+        verb, rest = rest[0], rest[1:]
+    if verb == "put":
         reply = put(config, rest)
-    elif args.verb == "copy-sd" and len(rest) == 3:
+    elif verb == "copy-sd" and len(rest) == 3:
         reply = copy_sd(config, rest[0], rest[1], rest[2], args.route, out)
-    elif args.verb == "do" and len(rest) >= 2 and not rest[1].startswith("-"):
+    elif verb == "do" and len(rest) >= 2 and not rest[1].startswith("-"):
         encoded = base64.b64encode(rest[1].encode("utf-8")).decode("ascii")
         reply = call_verb(config, ["do", rest[0], "--b64", encoded, *rest[2:]], args.route, out)
     else:
-        reply = call_verb(config, [args.verb, *rest], args.route, out)
+        reply = call_verb(config, [verb, *rest], args.route, out)
     print(json.dumps(reply, ensure_ascii=True))
     return int(reply.get("exit_code", EXIT_REMOTE))
 
