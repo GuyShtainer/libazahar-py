@@ -79,5 +79,5 @@ build	standing host build	2026-12-08	never (rebuildable cache)
 .claude/worktrees/p11-host7	laz-1100 wave 1 lane p11-host7	2026-12-15	lane merges
 .claude/worktrees/p11-app	laz-1100 wave 1 lane p11-app	2026-12-15	lane merges
 .claude/worktrees/p11-live	laz-1100 wave 1 lane p11-live	2026-12-15	lane merges
-.claude/worktrees/p11-gold	laz-1100 wave 1 lane p11-gold	2026-12-15	lane merges
 runs/p11	laz-1100 phase 11 run output (one folder per lane)	2026-12-15	phase 11 closes
+/tmp/libazahar-py-p11-gold-report.md	laz-1100 step 0 golden report	2026-12-15	phase 11 closes

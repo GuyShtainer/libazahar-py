@@ -24,6 +24,7 @@ An opus plan and one review loop pick and order the steps; each step's gate is s
 - 2026-12-15 08:43 plan written: docs/plans/phase-11.md (7 lanes in 3 waves; 1108/1111/1112 deferred to one core revision, 1113/1114 to phase 12). Opus adversarial review launched (agent a53c7f6d77c6ebb64): docs/reviews/phase-11-plan-review.md.
 - 2026-12-15 08:55 review: docs/reviews/phase-11-plan-review.md go-with-fixes (1 blocker: gyro scaled by host wall-clock frame time, not deterministic; 11 majors; 22 minors). Rev 1 by the plan agent (a6026199841ff8c44) launched.
 - 2026-12-15 09:02 plan Rev 1 (docs/plans/phase-11.md, Rev 1 changes table) fixes B1, M1-M11 and the 22 minors; 5 waves, 10 sonnet lanes, deploy steps D1-D4 on the PC, 19.5 agent h + ~6 main h. Revision is the green light. Gyro scale pin filed as laz-1115. Step 0: maclock.sh wait added (maclock_test: 15 cases passed, planted fault rc=1).
+- 2026-12-15 09:16 step 0 golden digests merged 892110e (lane p11-gold b0e3a80): tests/python/test_p11_golden.py + tests/data/p11-golden.json; golden test 1 passed twice (9.62 s, 8.28 s), two records byte-identical; planted log-line and PNG-hash faults RED; Mac fast tier 658 passed, 19 skipped at load ~76. Strips t= and the start line's addr_global/addr_heap/size (build-specific).
 
 ## Pointers
 - docs/research/feature-gap.md "Top 15 gaps to build, ranked" and the per-area tables.

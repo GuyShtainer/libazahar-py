@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-15 09:04
+As of: 2026-12-15 09:16
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -12,14 +12,12 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - laz-1103 (agent a353de210020e2e31, sonnet): L2a p11-host7, reset + quiet probe, ABI 7.
 - laz-1109 (agent ac48f584945de239b, sonnet): L3a p11-app, title info + opt-in test app hooks.
 - laz-1110 (agent aeba7012d4d067bb1, sonnet): L4 p11-live, live batch parity + live protocol number.
-- laz-1100 (agent acbc38ce9f22ee0fb, sonnet): step 0 p11-gold, golden digests of a phase 10 default run.
 - laz-1000 (main): phase 10 live sessions. All lanes merged; PC install 8778ea7b68, host DLL D:\lazpy\live\host\fadead6103
   (stage: runs/p10/l2/stageup + locked-install.sh via runs/p8/bin/pc). Left: Mac gate rerun and M4 (steps 4-5).
 - laz-900 / 909 / 911 (main): paused; phase 9 left only the quiet Mac reruns (step 6). laz-500: paused.
 
 ## Next steps, in order
-1. Wave 1 hands back (L2a p11-host7, L3a p11-app, L4 p11-live, step-0 golden p11-gold): merge p11-gold first, then
-   L3a, then D1 (plan section 5 "Deploy steps"), then L2a and L4 (join the _worker.py op-table lines, add __init__
+1. Wave 1 hands back (L2a p11-host7, L3a p11-app, L4 p11-live, step-0 golden p11-gold): (p11-gold merged 09:1x) merge L3a first, then D1 (plan section 5 "Deploy steps"), then L2a and L4 (join the _worker.py op-table lines, add __init__
    exports and USING section 20 rows). Book hours; move items 1103/1109/1110 by evidence.
 2. Wave 2 briefs: L1 p11-mem (after L2a), L2b p11-host7 part 2 (after L2a), L3b p11-bootx (after L3a + D1). Then D2:
    DLL from main on the PC, PC tests, restage the live install, tell the requester (ABI 7).
