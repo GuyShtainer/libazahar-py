@@ -18,7 +18,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 
 ## Next steps, in order
 1. Wave 1 hands back (L2a p11-host7, L3a p11-app, L4 p11-live, step-0 golden p11-gold): all merged (L3a 96ea34e); D1 done (main's build/testapp.3dsx has the hooks; golden re-recorded). Book hours; 1103, 1109 and 1110 to done after D2's PC tests.
-2. Wave 2: L1 and L2b running; L3b p11-bootx brief next (L3a + D1 done). Then D2:
+2. Wave 2: L1, L2b, L3b running. Then D2:
    DLL from main on the PC, PC tests, restage the live install, tell the requester (ABI 7).
 3. Waves 3-5, R, F, D3/D4, E2E as plan section 7. Deferred: 1108, 1111, 1112, 1115 (one core wave), 1113, 1114 (phase 12).
 4. The requester (in SlowStop since 08:49; lanes WD2/WK1b may still run live sessions on the PC: never touch them)
