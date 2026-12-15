@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-16 01:17 (main loop, night mode, SlowStop at 05:00)
+As of: 2026-12-16 01:25 (main loop, night mode, SlowStop at 05:00)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,7 +9,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| Phase 12 D3 on the PC: full suite, E2E phase 12, D2b, new DLL D:\lazpy\live\host\1b6337f (laz-1200), brief docs/briefs/p12-D3.md | PC, runs/p12/d3 | a6fcabe386b807be9 | hands back; report /tmp/libazahar-py-p12-d3-report.md; restage live HELD until 3DP sends "BW2 clear" (their protocol 4 series end by 04:30; after 05:00 it waits for morning) |
 | Phase 13 C2a core patch 0020 part 1 (regs, step, breakpoints) on dev tree runs/p9/devcore-mac, brief docs/briefs/p13-c2a.md (laz-1111, laz-1112) | Mac worktree .claude/worktrees/p13-c2a | a070c07076119209b | hands back; report /tmp/libazahar-py-p13-c2a-report.md; then C2b |
 - laz-1100: DONE 23:16 (phase 11 closed).
 - laz-1300: Guy 22:49 via 3DP goodnight round: start phase 13 once phase 12 closes, "Yes, all four (Recommended)". Night mode on from 22:49.
@@ -23,8 +22,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
    (brief docs/briefs/p13-c2b.md, fill the SHA), B. gate_c with our core `28 passed` (exit line 2 holds).
 2. Phase 12 wave 4: E merged d45e692, L4 merged 70d12ff (main fast `940 passed`). PC run green (E2E 10/10,
    25 passed). D2b green (set_mic x100 0 MB, stereo cost ~1.0x on the PC).
-   R SHIP WITH CHANGES (docs/reviews/phase-12-as-built.md); F merged 1b6337f. Next D3 (full PC
-   suite, restage the PC live install, tell 3DP first); close 1113, 1114, 1200. PC scratch D:\lazpy\p8\p12-d2,
+   R SHIP WITH CHANGES (docs/reviews/phase-12-as-built.md); F merged 1b6337f. D3 PC green (1200 Evidence; n1 test fixed). Left: Mac full suite + E2E at load < 10; the PC
+   live restage (stage_live.py, p10-pc-stage) after 3DP's "BW2 clear", DLL 1b6337f; close 1113, 1114, 1200. PC scratch D:\lazpy\p8\p12-d2,
    p12-d2-c4, p12-pc2, p13-l0pc to clear at phase end.
 3. Phase 13 (plan docs/plans/phase-13.md Rev 1): S1 SHIP (a) (docs/reviews/p13-s1-report.md); S2 SHIP (a) off by default, save-identity FAIL and
    C2b changes listed in 1300 Evidence (docs/reviews/p13-s2-report.md); S3 SHIP with the IsRegistered fix (docs/reviews/p13-s3-report.md); exit lines got Rev 1.1 notes; then edit exit lines 5-5c from S1, C1 (needs p12-golden.json),

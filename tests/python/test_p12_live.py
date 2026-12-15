@@ -15,7 +15,8 @@ from libazahar import ArgumentError, live
 from libazahar._live_proto import LIVE_PROTOCOL
 from libazahar._live_recipe import recipe_reply
 from test_live_cli import cli  # noqa: F401  (the fixture)
-from test_live_session import env  # noqa: F401  (the private live root and the fake holder)
+import liveproc
+from test_live_session import _gone, env  # noqa: F401  (the private live root and the fake holder)
 
 
 def make_wav(path: Path, samples: int = 800) -> Path:
@@ -134,6 +135,7 @@ def test_start_with_an_old_holder_says_restart(env, monkeypatch):
 def test_n1_mic_recipe_has_a_sha_a_drift_caveat_and_a_clean_keeps_the_wav(env, tmp_path):
     s = live.start("n1", env, mic=make_wav(tmp_path / "a.wav"))
     mic = s.folder / "mic.wav"
+    pid = next(info.pid for info in live.sessions() if info.name == "n1")
     try:
         s.do("press A 2; wait 3")
         reply = recipe_reply("n1")
@@ -143,6 +145,8 @@ def test_n1_mic_recipe_has_a_sha_a_drift_caveat_and_a_clean_keeps_the_wav(env, t
         assert any("the mic file" in c and "has changed" in c for c in recipe_reply("n1")["caveats"])
     finally:
         s.stop()
+    if not _gone(pid):                                          # Windows: a holder still running keeps holder.log open
+        liveproc.reap([pid])
     live._clean_one(s.folder.parent, s.folder, False, [])      # live.clean() skips this folder: its fake holder's lock is held
     assert not (s.folder / "session.json").exists()
     assert mic.is_file() and (s.folder / "recipe-1.txt").is_file()

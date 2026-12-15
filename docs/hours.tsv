@@ -438,3 +438,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-16	laz-1300 C1 core patches 0016-0019, 0021	phase-13	a77fa36d337a6aada	sonnet	build	build	00:48	01:16	0.46	transcript
 2026-12-16	laz-1300 main: D3 brief and launch, 3DP hold, C2a/C2b briefs, C1 merge, C2a and mic desk-check launch	phase-13	main	opus	main	build	00:52	01:17	0.42	transcript
 2026-12-16	laz-1300 mic rate desk check	phase-13	a973cbb623c2c95e4	sonnet	consult	build	01:17	01:18	0.02	transcript
+2026-12-16	laz-1200 D3 PC full suite, E2E, D2b	phase-12	a6fcabe386b807be9	sonnet	measure	build	00:53	01:21	0.47	transcript
+2026-12-16	laz-1300 main: mic test fix, n1 Windows test fix and PC proof, D3 records	phase-12	main	opus	main	build	01:17	01:25	0.13	transcript
