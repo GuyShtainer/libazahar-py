@@ -4,6 +4,7 @@ op than the session has says so instead of letting the holder answer "unknown op
 
 Protocol 1: the phase 10 ops. Protocol 2: ``do`` steps ``until`` and ``drag``, ``do`` with ``audio``, the ``threads`` op.
 Protocol 3: the ``domains``, ``search`` and ``reset`` ops (and the ``title`` in ``session.json``).
+Protocol 4: the ``motion`` step, and the ``motion``, ``cheats`` and ``keyboard_text`` keys of ``session.json``.
 """
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ from .errors import ArgumentError
 
 __all__ = ["LIVE_PROTOCOL", "SEARCH_SHOW", "session_protocol", "require", "restart_message"]
 
-LIVE_PROTOCOL = 3
+LIVE_PROTOCOL = 4
 SEARCH_SHOW = 200            # the addresses a ``search`` reply lists; the holder keeps them all for ``narrow``
 
 

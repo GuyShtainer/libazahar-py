@@ -193,9 +193,9 @@ def test_cli_do_audio_and_threads(cli):
 def test_protocol_number_is_in_session_json_ready_and_status(env):
     s = live.start("p1", env)
     try:
-        assert json.loads((s.folder / "session.json").read_text())["protocol"] == 3
-        assert s.ready["protocol"] == 3
-        assert s.call("status")["protocol"] == 3
+        assert json.loads((s.folder / "session.json").read_text())["protocol"] == 4
+        assert s.ready["protocol"] == 4
+        assert s.call("status")["protocol"] == 4
     finally:
         s.stop()
 

@@ -31,7 +31,7 @@ from ._live_steps import Compiled, _held_by, compile_steps
 from .emulator import Emulator, sd_folder
 from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostError, HostTimeout, LibAzaharError,
                      NeedsLazpyCore, SlotTimeout, StateError, newest_shots)
-from .inputs import Circle, CStick, Held, Touch, fold, _TouchUp
+from .inputs import Circle, CStick, Held, Motion, Touch, fold, _TouchUp
 from ._client import tail_lines
 from ._wav import write_wav
 
@@ -53,6 +53,9 @@ EXIT_OF_REASON = {"stopped": 0, "idle": 0, "alone": 0, "exited": 10, "fault": 11
                   "console": 13, "boot-failed": 3, "bad-argument": 2}
 RESET_CAVEAT = ("this segment starts at a reset: the replay is a fresh boot with the SD card the reset copied, so it "
                 "matches only where a reset equals a boot from that SD")
+MOTION_FIELDS = ("accel_x", "accel_y", "accel_z", "gyro_x", "gyro_y", "gyro_z")
+GYRO_CAVEAT = ("the gyro replays only roughly (the core scales it by wall-clock frame time): compare gyro lines by sign, "
+               "accel lines exactly (USING section 6b)")
 FIXED_INPUT_CAVEAT = ("the console ID, MAC and random bytes differ in a fresh folder, so a replay can differ "
                       "(USING section 10a)")
 
@@ -96,11 +99,13 @@ def _item_kwargs(item: Any) -> Dict[str, Any]:
         return {"circle": item}
     if isinstance(item, CStick):
         return {"cstick": item}
+    if isinstance(item, Motion):
+        return {"motion": item}
     return {"buttons": item}
 
 
 class Recipe:
-    """The input script of one segment (D11): header comments, ``# do`` comments and one record per change (7 fields, 9 when the C-stick is or was off centre)."""
+    """The input script of one segment (D11): header comments, ``# do`` comments and one record per change (7 fields, 9 when the C-stick is or was off centre, 15 from the first off-neutral motion on)."""
 
     def __init__(self, path: Path, header: List[str], base: int) -> None:
         self.path = path
@@ -134,12 +139,16 @@ class Recipe:
     def flush(self) -> None:
         lines = list(self.header)
         wide = False                                        # the record after an off-centre C-stick is 9 fields too, so it centres
+        moved = False                                       # from the first off-neutral motion every record has 15 fields:
+        neutral = Held()                                    # a short record keeps motion in Python but resets it in the C reader
         for entry in self.entries:
             if entry[0] == "c":
                 lines.append(f"# {entry[1]}")
             else:
-                off = bool(entry[2].cstick_x or entry[2].cstick_y)
-                lines.append(" ".join(str(v) for v in entry[2].as_record(entry[1])[:9 if off or wide else 7]))
+                held = entry[2]
+                off = bool(held.cstick_x or held.cstick_y)
+                moved = moved or any(getattr(held, name) != getattr(neutral, name) for name in MOTION_FIELDS)
+                lines.append(" ".join(str(v) for v in held.as_record(entry[1])[:15 if moved else 9 if off or wide else 7]))
                 wide = off
         tmp = self.path.with_name(self.path.name + ".tmp")
         tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -241,8 +250,15 @@ class Holder:
         state = cfg.get("state")
         if state is None:
             self.sd_report = populate(sd, seed, **args)
+        extra: Dict[str, Any] = {}                          # only what the session asked for: the factory's defaults stay
+        if cfg.get("cheats"):
+            extra["cheats"] = Path(cfg["cheats"])
+        if cfg.get("keyboard_text") is not None:
+            extra["keyboard_text"] = cfg["keyboard_text"]
+        if cfg.get("motion"):
+            extra["motion"] = True
         self.emu = self.factory(cfg["app"], self.dir, sd_seed=None, state=state, elf=cfg.get("elf"),
-                                boot_timeout=float(cfg["boot_timeout"]))
+                                boot_timeout=float(cfg["boot_timeout"]), **extra)
         if state is not None:
             self.sd_report = populate(sd, seed, **args)
         changed = guard(self.sd_report) if self.sd_report is not None else []
@@ -321,6 +337,9 @@ class Holder:
                   *([f"# elf: {cfg['elf']}"] if cfg.get("elf") else []),
                   f"# seed: {cfg.get('sd_seed') or 'none'}" + ("" if first else " (a replay of this segment drops --sd-seed)"),
                   *self._watch_header(),
+                  *([f"# cheats: {cfg['cheats']}"] if cfg.get("cheats") else []),
+                  *([f"# keyboard-text: {cfg['keyboard_text']}"] if cfg.get("keyboard_text") is not None else []),
+                  *(["# motion: on", f"# caveat: {GYRO_CAVEAT}"] if cfg.get("motion") else []),
                   *[f"# sd-file: {s}={r}" for s, r in cfg["sd_files"]],
                   *[f"# sd-link: {s}={r}" for s, r in cfg["sd_links"]],
                   *([f"# reset-sd: {reset_sd}"] if reset_sd is not None else []),
@@ -329,7 +348,8 @@ class Holder:
                   f"core: {self.core}",
                   f"# caveat: {FIXED_INPUT_CAVEAT}",
                   *([f"# caveat: {RESET_CAVEAT}"] if reset_sd is not None else []),
-                  "# frame buttons touch_x touch_y touch_down circle_x circle_y [cstick_x cstick_y]"]
+                  "# frame buttons touch_x touch_y touch_down circle_x circle_y [cstick_x cstick_y [accel_x accel_y accel_z "
+                  "gyro_x gyro_y gyro_z]]"]
         self.recipe = Recipe(self.dir / f"recipe-{self.segment}.txt", header, base)
         if not first:
             self.recipe.record(1, self.held, force=True)
@@ -523,6 +543,8 @@ class Holder:
     def _run_steps(self, text: str, auto_shot: bool, label: Optional[str] = None, audio: bool = False) -> Dict[str, Any]:
         """Compile and run one ``do`` and build its reply (D8). Raises what the emulator raises."""
         comp = compile_steps(text, held=self.held, auto_shot=auto_shot)
+        if not self.session.get("motion") and any(isinstance(item, Motion) for _, item in comp.items):
+            raise ArgumentError("the motion step needs a session started with --motion: the guest ignores it otherwise")
         if comp.shot_at_start and not self.have_frame:
             raise ArgumentError("no frame yet: run a do first")
         began = time.monotonic()

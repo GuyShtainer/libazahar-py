@@ -84,6 +84,10 @@ def _argv(lines: List[str], segment: int, top: int, trimmed: Path) -> List[str]:
     argv += ["--shot", str(top)]
     argv += _pair_flags(lines, "elf", "--elf")                      # m11: the symbol file the session was started with
     argv += _pair_flags(lines, "watch", "--watch")                  # live start --watch, whole words only
+    argv += _pair_flags(lines, "cheats", "--cheats")
+    if state.startswith("none"):                                    # a state carries its own console name: no --keyboard-text with it
+        argv += _pair_flags(lines, "keyboard-text", "--keyboard-text")
+    argv += ["--motion"] * ("on" in _values(lines, "motion"))       # live start --motion: the 15-field records reach the guest
     if segment == 1:
         seed = (_values(lines, "seed") or ["none"])[0].split(" (a replay")[0]
         argv += ["--sd-seed", seed] if seed != "none" else []

@@ -13,6 +13,7 @@ with ``+``. Frames are batch frames, 1-based.
 | ``until FILE TEXT N`` | up to N     | runs until the SD FILE holds TEXT (checked every 30 frames), at most N; last step only |
 | ``circle X Y N``      | N           | Circle at f, centred at f+N                                        |
 | ``cstick X Y N``      | N           | C-stick at f, centred at f+N (ZL / ZR are keys: ``hold ZR 10``)    |
+| ``motion AX AY AZ GX GY GZ N`` | N  | Motion at f (accel in milli-g, gyro in milli-degrees per second), neutral at f+N |
 | ``wait N``            | N           | none                                                               |
 | ``shot``              | 0           | a shot of the last frame run so far                                |
 """
@@ -25,7 +26,8 @@ from dataclasses import dataclass, replace
 from typing import List, Optional, Tuple
 
 from .errors import ArgumentError
-from .inputs import Buttons, CStick, Circle, Held, Item, Touch, check_circle, check_cstick, check_touch
+from .inputs import (Buttons, CStick, Circle, Held, Item, Motion, Touch, check_circle, check_cstick, check_motion,
+                     check_touch)
 
 __all__ = ["Until", "Compiled", "compile_steps", "MAX_FRAMES", "MAX_STEPS", "MAX_SHOTS", "KEY_NAMES"]
 
@@ -209,6 +211,14 @@ def _step(build: _Builder, words: List[str]) -> int:
         build.touch(frame, CStick(x, y))
         build.touch(frame + length, CStick(0, 0))
         return length
+    if verb == "motion":
+        _arity(words, 7, 7, "AX AY AZ GX GY GZ N")
+        values = [_number(words[i], name, -10**9, 10**9) for i, name in
+                  enumerate(("accel x", "accel y", "accel z", "gyro x", "gyro y", "gyro z"), 1)]
+        length = _number(words[7], "frame count")
+        build.touch(frame, check_motion(Motion(*values)))
+        build.touch(frame + length, Motion())
+        return length
     if verb == "wait":
         _arity(words, 1, 1, "N")
         return _number(words[1], "frame count")
@@ -216,7 +226,7 @@ def _step(build: _Builder, words: List[str]) -> int:
         _arity(words, 0, 0, "no arguments")
         build.shoot()
         return 0
-    raise ArgumentError(f"unknown step {words[0]!r} (press, hold, down, up, touch, drag, until, circle, cstick, wait, shot)")
+    raise ArgumentError(f"unknown step {words[0]!r} (press, hold, down, up, touch, drag, until, circle, cstick, motion, wait, shot)")
 
 
 def _lerp(start: int, end: int, step: int, length: int) -> int:
