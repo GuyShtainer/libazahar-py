@@ -4,7 +4,7 @@ title: lazpy
 order: 1100
 kind: phase
 page: Feature parity: everything libmgba-py has, plus the 3DS extras (memory search, reset, motion, mic, 3D eye, HOME, keyboard)
-hours: -
+hours: phase-11
 ---
 # Phase 11: feature parity with libmgba-py and the 3DS extras
 
@@ -21,6 +21,7 @@ An opus plan and one review loop pick and order the steps; each step's gate is s
 - 2026-12-15 07:23 filed from docs/research/feature-gap.md (Guy's ask 2026-12-15, laz-1010).
 
 - 2026-12-15 08:28 opus plan launched (agent a6026199841ff8c44): docs/plans/phase-11.md; then one opus review, revise, execute.
+- 2026-12-15 08:43 plan written: docs/plans/phase-11.md (7 lanes in 3 waves; 1108/1111/1112 deferred to one core revision, 1113/1114 to phase 12). Opus adversarial review launched (agent a53c7f6d77c6ebb64): docs/reviews/phase-11-plan-review.md.
 
 ## Pointers
 - docs/research/feature-gap.md "Top 15 gaps to build, ranked" and the per-area tables.
