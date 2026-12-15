@@ -758,6 +758,7 @@ class Emulator:
             raise ArgumentError("load_raw_state needs bytes")
         wait = Wait(total=float(timeout) if timeout is not None else self.timeout + STATE_EXTRA_S)
         self._client.request("raw_load", (bytes(data),), wait)
+        self._drop_domains()                 # the saved layout can differ from the live one
 
     def reset(self) -> None:
         """Reset the guest as the console's reset does: the core reloads the app (the SD card is left as it is, the
