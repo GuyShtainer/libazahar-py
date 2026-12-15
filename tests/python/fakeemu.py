@@ -58,7 +58,7 @@ class FakeEmu:
     def __init__(self, app: Any, workdir: Any, *, sd_seed: Any = None, state: Any = None, core: Any = None,
                  options: Any = None, timeout: float = 60, boot_timeout: float = 300, fresh_sd: bool = False,
                  elf: Any = None, cheats: Any = None, keyboard_text: Any = None, motion: bool = False,
-                 **_: Any) -> None:
+                 stereo: bool = False, mic: Any = None, **_: Any) -> None:
         time.sleep(float(os.environ.get("LAZ_FAKE_BOOT_S", "0")))
         if os.environ.get("LAZ_FAKE_BOOT_FAIL") == "1":
             raise BootError("fake boot failure")
@@ -69,7 +69,11 @@ class FakeEmu:
         self.memory = FakeMemory(self)
         self._log = self.workdir / "host.log"
         self._log.write_text("fake boot\n")
-        seen = {"cheats": None if cheats is None else str(cheats), "keyboard_text": keyboard_text, "motion": bool(motion)}
+        seen = {"cheats": None if cheats is None else str(cheats), "keyboard_text": keyboard_text, "motion": bool(motion),
+                "stereo": bool(stereo), "mic": None if mic is None else str(mic)}
+        self.stereo = bool(stereo)
+        if mic is not None:                                     # the real Emulator converts the WAV at boot: read it now
+            seen["mic_bytes"] = Path(mic).stat().st_size
         if cheats is not None:                                  # what the real Emulator does at boot: read the file now
             seen["cheats_text"] = Path(cheats).read_text() if Path(cheats).is_file() else None
         (self.workdir / "fake-boot.json").write_text(json.dumps(seen))
@@ -129,11 +133,14 @@ class FakeEmu:
         top, bottom = Path(f"{stem}_top.png"), Path(f"{stem}_bottom.png")
         top.write_bytes(_PNG)
         bottom.write_bytes(_PNG)
-        return Shot(frame=0, top=top, bottom=bottom, frame_total=total)
+        right = Path(f"{stem}_right.png") if self.stereo else None
+        if right is not None:
+            right.write_bytes(_PNG + b"right")
+        return Shot(frame=0, top=top, bottom=bottom, frame_total=total, right=right)
 
-    def shot(self, stem: Any) -> "tuple[Path, Path]":
+    def shot(self, stem: Any) -> "tuple[Path, ...]":
         made = self._write(Path(stem), self.frame_total)
-        return made.top, made.bottom
+        return (made.top, made.bottom) + ((made.right,) if made.right is not None else ())
 
     def threads(self) -> Any:
         from libazahar.results import ThreadInfo
