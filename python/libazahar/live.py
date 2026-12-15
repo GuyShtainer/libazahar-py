@@ -43,6 +43,8 @@ CLAIM_TRIES = 200
 ENV_EXACT = frozenset(["PATH", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "TEMP", "TMP", "LOCALAPPDATA",
                        "APPDATA", "USERPROFILE", "USERNAME", "HOME", "NUMBER_OF_PROCESSORS", "TMPDIR"])
 ENV_PREFIXES = ("LAZ_", "VK_", "MVK_", "PROCESSOR_")
+TEST_SEAMS = ("LAZ_LIVE_TESTING", "LAZ_LIVE_HOLDER_SNIPPET", "LAZ_LIVE_IDLE_S", "LAZ_LIVE_CLIENT_WAIT_S",
+              "LAZ_LIVE_SD_MODE", "LAZ_FAKE_")          # kept only while the caller itself has LAZ_LIVE_TESTING=1
 CALL_WAIT_S = 600.0
 EXIT_BUSY = 13
 EXIT_GONE = 14
@@ -61,8 +63,11 @@ def live_root() -> Path:
 
 def allowed_env(environ: Dict[str, str]) -> Dict[str, str]:
     """The part of ``environ`` a session may keep (D16): ``LAZ_*``, ``VK_*``, ``MVK_*``, ``PROCESSOR_*`` and a short list
-    of system names. Never ``SSH_*``, never tokens."""
-    return {k: v for k, v in environ.items() if k.upper() in ENV_EXACT or k.startswith(ENV_PREFIXES)}
+    of system names. Never ``SSH_*``, never tokens. The test seams (``TEST_SEAMS``) pass only when the caller has
+    ``LAZ_LIVE_TESTING=1``. The holder is started with exactly this environment (m8)."""
+    testing = environ.get("LAZ_LIVE_TESTING") == "1"
+    return {k: v for k, v in environ.items()
+            if (k.upper() in ENV_EXACT or k.startswith(ENV_PREFIXES)) and (testing or not k.startswith(TEST_SEAMS))}
 
 
 def _check_name(name: str) -> str:

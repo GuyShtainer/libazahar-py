@@ -9,6 +9,7 @@ RunResult, or HostTimeout) | ``raise:TEXT`` (a plain RuntimeError), ``LAZ_FAKE_B
 from __future__ import annotations
 
 import base64
+import json
 import os
 import time
 from pathlib import Path
@@ -35,6 +36,7 @@ class FakeEmu:
         self.frame_total = 0
         self._log = self.workdir / "host.log"
         self._log.write_text("fake boot\n")
+        (self.workdir / "env.json").write_text(json.dumps(sorted(os.environ)))     # what the holder's environment holds
         if state is not None:
             self.load_state(state)
 

@@ -232,3 +232,25 @@ def test_p_a_running_name_is_2_even_when_the_cap_is_full(cli) -> None:
     code, reply = cli("live", "start", "p3", cli.app)
     assert code == 13 and "cap 2 of 2" in reply["error"]["message"]
     assert not _folder("p3").exists()
+
+
+def test_q_the_holder_environment_is_the_allowlist_not_the_callers(cli, monkeypatch: pytest.MonkeyPatch) -> None:
+    """m8: a caller's secrets and unrelated names never reach the holder (the fake emulator lists its environment)."""
+    monkeypatch.setenv("SECRET_TOKEN_Q", "x")
+    monkeypatch.setenv("SSH_AUTH_SOCK", "/nowhere")
+    monkeypatch.setenv("LAZ_KEEP_ME", "1")
+    assert cli("live", "start", "q1", cli.app)[0] == 0
+    names = json.loads((_folder("q1") / "env.json").read_text())
+    assert "SECRET_TOKEN_Q" not in names and "SSH_AUTH_SOCK" not in names
+    assert "LAZ_KEEP_ME" in names and "PATH" in names
+
+
+def test_r_the_test_seams_pass_only_while_the_caller_is_testing() -> None:
+    from libazahar.live import allowed_env
+    seams = {"LAZ_LIVE_TESTING": "1", "LAZ_LIVE_HOLDER_SNIPPET": "x", "LAZ_LIVE_IDLE_S": "1", "LAZ_FAKE_STOP": "fault",
+             "LAZ_LIVE_ALONE_FILE": "/a", "LAZ_CORE": "c", "SSH_AUTH_SOCK": "s", "PATH": "/bin"}
+    kept = allowed_env(dict(seams))
+    assert set(kept) == set(seams) - {"SSH_AUTH_SOCK"}
+    seams.pop("LAZ_LIVE_TESTING")
+    kept = allowed_env(dict(seams))
+    assert set(kept) == {"LAZ_LIVE_ALONE_FILE", "LAZ_CORE", "PATH"}
