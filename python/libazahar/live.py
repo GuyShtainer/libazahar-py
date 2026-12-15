@@ -449,7 +449,10 @@ class LiveSession:
 
     def copy_sd(self, rel: str, dest: Any) -> Dict[str, Any]:
         """Copy an SD file out (on an ended session, from the kept SD folder, with no holder)."""
-        if self._end_record() is not None or _read_json(self.folder / "holder.json") is None:
+        ended = self._end_record()
+        if ended is not None or _read_json(self.folder / "holder.json") is None:
+            if ended is not None and ended.get("sd_kept") is False:
+                raise ArgumentError("the SD card was removed by a plain stop; use stop --keep to keep it")
             size = copy_out(sd_folder(self.folder), rel, Path(dest))
             return {"ok": True, "exit_code": 0, "op": "copy_sd", "session": self.name, "dest": str(dest), "bytes": size,
                     "note": "a guest may not have flushed a file it still has open"}

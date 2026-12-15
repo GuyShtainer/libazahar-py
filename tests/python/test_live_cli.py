@@ -121,7 +121,7 @@ def test_copy_sd_works_on_an_ended_session(cli, tmp_path: Path) -> None:
     cli("live", "start", "c9", cli.app, "--sd-seed", seed)
     cli("live", "stop", "c9")
     code, dropped = cli("live", "copy-sd", "c9", "testapp/log.txt", dest2)
-    assert code == 2 and "does not exist" in dropped["error"]["message"]      # a plain stop drops the SD card
+    assert code == 2 and "removed by a plain stop" in dropped["error"]["message"]   # a plain stop drops the SD card
 
 
 def test_save_and_load_state_verbs(cli, tmp_path: Path) -> None:
