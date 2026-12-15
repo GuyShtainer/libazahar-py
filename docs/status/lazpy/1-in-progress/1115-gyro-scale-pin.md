@@ -20,6 +20,7 @@ states stay byte-identical.
 
 ## Evidence
 - 2026-12-15 09:02 filed from the phase 11 plan review blocker B1 (docs/reviews/phase-11-plan-review.md) and plan Rev 1 section 10.
+- 2026-12-16 00:48 started: phase 13 lane C1 (a77fa36d337a6aada, brief docs/briefs/p13-c1.md).
 
 ## Pointers
 - docs/plans/phase-11.md D6 and section 10; docs/reviews/phase-11-plan-review.md B1.

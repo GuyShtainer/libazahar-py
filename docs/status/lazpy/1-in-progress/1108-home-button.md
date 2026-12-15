@@ -18,6 +18,7 @@ Set by the phase 11 plan.
 ## Evidence
 - 2026-12-15 07:23 filed from docs/research/feature-gap.md (laz-1010).
 - 2026-12-16 00:47 S3 SHIP (see laz-1300 Evidence, docs/reviews/p13-s3-report.md).
+- 2026-12-16 00:48 started: phase 13 lane C1 (a77fa36d337a6aada, brief docs/briefs/p13-c1.md).
 
 ## Pointers
 - docs/research/feature-gap.md (rank 9 and its area table, with citations).
