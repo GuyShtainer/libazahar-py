@@ -234,13 +234,10 @@ def _stop_leaked_holders(root: Path) -> None:
             while liveproc.alive(pids[0]) and time.monotonic() < deadline:
                 time.sleep(0.1)
         else:
-            pids = _pids_naming(folder) if (folder / "holder.lock").exists() else []
-        for pid in pids:
-            if liveproc.alive(pid):
-                try:
-                    liveproc.kill(pid)
-                except OSError:
-                    pass
+            # a holder still booting has no holder.json yet, and (a fast test) maybe no holder.lock either: ask by its
+            # command line unless the session ended (laz-1100 winreap: test_d's booting holder was left running)
+            pids = [] if (folder / "end.json").exists() else _pids_naming(folder)
+        liveproc.reap(pids)
 
 
 @pytest.fixture(autouse=True)
