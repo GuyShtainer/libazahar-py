@@ -1,14 +1,18 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-15 09:03
+As of: 2026-12-15 09:04
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
 - laz-1100 (main): phase 11 feature parity, plan Rev 1 (docs/plans/phase-11.md; review docs/reviews/phase-11-plan-review.md
-  go-with-fixes, all fixed in Rev 1). Wave 1 lanes from briefs docs/briefs/p11-{host7,app,live,gold}.md (agent ids below).
+  go-with-fixes, all fixed in Rev 1). Wave 1 from briefs docs/briefs/p11-*.md, base 773860621f.
+- laz-1103 (agent a353de210020e2e31, sonnet): L2a p11-host7, reset + quiet probe, ABI 7.
+- laz-1109 (agent ac48f584945de239b, sonnet): L3a p11-app, title info + opt-in test app hooks.
+- laz-1110 (agent aeba7012d4d067bb1, sonnet): L4 p11-live, live batch parity + live protocol number.
+- laz-1100 (agent acbc38ce9f22ee0fb, sonnet): step 0 p11-gold, golden digests of a phase 10 default run.
 - laz-1000 (main): phase 10 live sessions. All lanes merged; PC install 8778ea7b68, host DLL D:\lazpy\live\host\fadead6103
   (stage: runs/p10/l2/stageup + locked-install.sh via runs/p8/bin/pc). Left: Mac gate rerun and M4 (steps 4-5).
 - laz-900 / 909 / 911 (main): paused; phase 9 left only the quiet Mac reruns (step 6). laz-500: paused.
