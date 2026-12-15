@@ -99,3 +99,5 @@ runs/p11/d4f	laz-1100 final D4 PC logs	2026-12-15	phase 11 closed
 /tmp/libazahar-py-p11-d4-report.md	laz-1110 PC check report	2026-12-15	phase 11 closed
 runs/p11-e2e	laz-1100 E2E proof outputs (mac, pc)	2026-12-15	the phase 11 release ships
 /tmp/libazahar-py-p11-e2e-report.md	laz-1100 E2E lane report	2026-12-15	phase 11 closed
+runs/p11/rawleak	laz-1100 raw-state leak lane logs and probe	2026-12-15	phase 11 closed
+.claude/worktrees/p11-rawleak	laz-1100 raw-state leak lane worktree	2026-12-15	the lane merges
