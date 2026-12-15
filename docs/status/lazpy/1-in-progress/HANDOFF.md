@@ -1,25 +1,18 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-15 08:12
+As of: 2026-12-15 08:18
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
 - laz-1000 (main): phase 10 live session, plan rev 1.2 (docs/plans/phase-10.md). Lanes, fix rounds F1+F2, C-stick,
-  peek (laz-1008) all merged. PC install a8b13cf719 (stage: runs/p10/l2/stageup + locked-install.sh via runs/p8/bin/pc).
-- laz-1009 (main): big-SD save-state merged fd327b4 (lane agent a12fea138fe58593a; PC proof 1 GB --sd-link: save
-  24.7 s -> 0.7 s, load 47.7 s -> 1.3 s, 0 MB per state). Left: the PC live install still points at the OLD host DLL
-  (C:\lazpy\deploy-py-0bc0268abc\build\libazhost.dll, sha 8194f28b, in runs/p10/l2/stageup/install.sh).
-- laz-1009 (agent ac75d7a73d394a85b, sonnet): builds the new libazhost.dll on the PC into D:\lazpy\live\host\<sha>\,
-  brief docs/briefs/p10-D.md, report /tmp/libazahar-py-p10-dll-report.md; then next step 1's install + smoke.
+  peek (laz-1008) all merged. PC install 8778ea7b68, host DLL D:\lazpy\live\host\fadead6103 (stage: runs/p10/l2/stageup + locked-install.sh via runs/p8/bin/pc).
 - laz-900 / 909 / 911 (main): paused; phase 9 left only the quiet Mac reruns (step 6). laz-500: paused.
 
 ## Next steps, in order
-1. laz-1009 deploy: build libazhost.dll from main on the PC (llvm-mingw, runners.md ~127; lane dir D:\lazpy\p8\p10-dll,
-   `make test-host`), copy it to a NEW folder D:\lazpy\live\host\<sha>\, point install.sh's --host-dll/--host-sha at
-   it, re-stage, smoke a save-state with a big --sd-link file, tell the requester the new id; 1009 to done.
+1. (done 08:17: laz-1009 deployed, PC live install 8778ea7b68 with host DLL 5de13678; requester told.)
 2. The requester sends failing verbs' JSON errors here (it runs live sessions on the PC): answer those first.
 3. Mac gates are load-blocked (load ~120 at 08:1x): live slow files BootError at baseline too. Rerun the merged
    main's fast tier + live slow files when load < 30 (baseline: fast 649 passed + known load flakes).

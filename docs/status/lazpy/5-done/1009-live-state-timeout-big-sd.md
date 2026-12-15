@@ -30,6 +30,8 @@ load-state restores it; USING updated.
 
 - 2026-12-15 08:12 merged fd327b4 (lane agent a12fea138fe58593a, 7 commits): Windows hard link of multi-link files in SD snapshot/restore (win_sdcopy.c), wait = timeout + 10 s + one-link bytes / 20 MB/s, `--timeout` on live save-state/load-state, `sd_linked_bytes`, relative paths in `put`, an autouse fixture that stops each test's holders, m4 test timing (the guard was right). Gate: Mac `test-host: 308016 checks, 0 failed`; PC `test-host: 308025 checks, 0 failed`; PC fast `633 passed, 26 skipped, 122 deselected`; Mac fast `1 failed, 641 passed` (test_a_do_longer_than_the_idle_limit, fails at baseline under load too); Mac live slow files BootError at load >100 (baseline too, unproven). PC proof, 1 GB --sd-link: OLD DLL save 24.7 s / load 47.7 s / 1024 MB per state; NEW DLL save 0.7 s / load 1.3 s / 0 MB. 6 planted faults RED. Left: deploy the new host DLL to the PC live install (it still points at deploy-py-0bc0268abc's DLL).
 
+- 2026-12-15 08:18 PC deploy (lane agent ac75d7a73d394a85b): fadead6103 built on the PC, `test-host: 308025 checks, 0 failed`, DLL D:\lazpy\live\host\fadead6103\libazhost.dll sha256 5de136789fa324178cf439dd36b4149715ad3cf88db2267beb07291ac618f7ab; 1 GB --sd-link proof on it: start 4.1 s, save-state 1.4 s, load-state 2.2 s, all exit 0. Live install restaged 8778ea7b68 host=5de13678 (install.sh repointed); smoke with a 20 MB --sd-link file put by a relative path: save-state 0 with sd_linked_bytes 20971520 of sd_bytes 20973735, load-state 0, stop 0.
+
 ## Pointers
 - Plan risk R9 (`docs/plans/phase-10.md` section 8): states on the PC copy linked files.
 - Later, a host change (not this step): the snapshot hard-links the SD's linked read-only files instead of copying them.

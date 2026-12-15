@@ -342,7 +342,8 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-15	laz-1006 F2 build: fix round part 2 (M2 replay proof, m2/m7/m11/m13/m14, PC run)	phase-10	af651e68b531ba829	sonnet	build	build	06:22	07:17	0.92	transcript
 2026-12-15	laz-1000 main: save-state timeout diagnosis, 1009 item + brief, leaked test holders, research launch, F2 merge + gate	phase-10	main	opus	main	process	06:31	07:25	0.90	transcript
 2026-12-15	laz-1010 research: feature inventory vs libmgba-py, mGBA scripting and the 3DS	phase-10	a86c1298a1eeac283	opus	consult	process	07:06	07:23	0.28	transcript
-2026-12-15	laz-1008 P build: live memory peek and per-do watch	phase-10	a701c5cf0d493ac40	sonnet	build	build	07:26	07:46	0.33	transcript
+2026-12-15	laz-1008 P build: live memory peek and per-do watch	phase-10	a701c5cf0d493ac40	sonnet	build	build	07:22	07:42	0.33	transcript
 2026-12-15	laz-1000 main: research filing, peek merge + gate, PC stage + peek smoke, records	phase-10	main	opus	main	process	07:25	07:58	0.55	transcript
-2026-12-15	laz-1009 S build: save-state on a big SD (hard link, scaled wait, --timeout, put, fixture, m4)	phase-10	a12fea138fe58593a	sonnet	build	build	07:26	08:14	0.80	transcript
-2026-12-15	laz-1000 main: state merge (USING conflict), save point	phase-10	main	opus	main	process	07:58	08:20	0.37	transcript
+2026-12-15	laz-1009 S build: save-state on a big SD (hard link, scaled wait, --timeout, put, fixture, m4)	phase-10	a12fea138fe58593a	sonnet	build	build	07:22	08:10	0.80	transcript
+2026-12-15	laz-1000 main: state merge (USING conflict), save point	phase-10	main	opus	main	process	07:58	08:13	0.25	transcript
+2026-12-15	laz-1009 D build: host DLL on the PC + 1 GB proof	phase-10	ac75d7a73d394a85b	sonnet	build	build	08:13	08:17	0.06	transcript
