@@ -425,3 +425,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-16	laz-1200 E end-to-end checks 9-10	phase-12	a6df12e87f8f0c1be	sonnet	build	build	00:04	00:11	0.12	transcript
 2026-12-16	laz-1200 L4 live protocol 5 (stereo, mic)	phase-12	aaa86e45a1810e78d	sonnet	build	build	00:04	00:17	0.22	transcript
 2026-12-16	laz-1200 main: E merge, fast gate, records	phase-12	main	opus	main	build	00:12	00:18	0.10	transcript
+2026-12-16	laz-1200 main: L4 merge, PC E2E and live gate run, D2b on the PC, R brief and launch	phase-12	main	opus	main	build	00:18	00:26	0.13	transcript

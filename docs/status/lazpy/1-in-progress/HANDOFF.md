@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-16 00:24 (main loop, night mode, SlowStop at 05:00)
+As of: 2026-12-16 00:26 (main loop, night mode, SlowStop at 05:00)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,7 +10,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | Phase 13 spike S2 watchpoints on dev tree runs/p9/devcore-mac, brief docs/briefs/p13-s2.md (laz-1300) | Mac | a6c7761f54d29b4ad | hands back; report /tmp/libazahar-py-p13-s2-report.md; then S3 |
-| Phase 12 PC run: E2E --phase 12 + L4 live gate, runs/p12/pc2/run.sh (laz-1113) | PC | main | log runs/p12/pc2/run.log |
+| Phase 12 R as-built review (opus, read-only), brief docs/briefs/p12-R.md (laz-1200) | Mac | adda5dc45303b7efd | hands back; report /tmp/libazahar-py-p12-R-report.md |
 | Phase 13 L0 hook-line fix + test_p13_app_live.py, branch p13-app (laz-1300) | Mac worktree .claude/worktrees/p13-app | a7c0bd039982f9304 | hands back |
 - laz-1100: DONE 23:16 (phase 11 closed).
 - laz-1300: Guy 22:49 via 3DP goodnight round: start phase 13 once phase 12 closes, "Yes, all four (Recommended)". Night mode on from 22:49.
@@ -24,8 +24,9 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
    get the same content at merge). Hook lines FAILED on the PC (runs/p13/l0pc/run4.log): any home= run logs 0 lines,
    watch=1 logs no watch lines, hooks= empty; sent back to lane a7c0bd039982f9304. Then merge p13-app, D1 (`make
    testapp` on main), PC hook rerun (sh runs/p8/bin/pc runs/p13/l0pc p13-l0pc run.sh).
-2. Phase 12 wave 4: E merged d45e692, L4 merged 70d12ff (main fast `940 passed`). PC run of both in flight
-   (runs/p12/pc2). Then D2b (set_mic x100 RSS, S2 cost pair on the PC), R (opus as-built review), F, D3 (full PC
+2. Phase 12 wave 4: E merged d45e692, L4 merged 70d12ff (main fast `940 passed`). PC run green (E2E 10/10,
+   25 passed). D2b green (set_mic x100 0 MB, stereo cost ~1.0x on the PC).
+   R running. Then F, D3 (full PC
    suite, restage the PC live install, tell 3DP first); close 1113, 1114, 1200. PC scratch D:\lazpy\p8\p12-d2,
    p12-d2-c4, p12-pc2, p13-l0pc to clear at phase end.
 3. Phase 13 (plan docs/plans/phase-13.md Rev 1): S1 SHIP (a) (docs/reviews/p13-s1-report.md); S2 running; then S3

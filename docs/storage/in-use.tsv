@@ -120,3 +120,4 @@ runs/p12/e2e-lane	laz-1113/1114 E end-to-end run: mac logs, stereo/mic work fold
 .claude/worktrees/p13-s2	laz-1300 S2 watchpoint spike worktree	2026-12-16	the spike hands back
 runs/p12/live	laz-1113/1114 L4 gate logs (fast, live-gate)	2026-12-16	phase 12 closed
 runs/p12/pc2	laz-1113/1114 PC run of E2E phase 12 and the L4 live gate: repo snapshot, scripts, logs	2026-12-16	phase 12 closed
+runs/p12/d2b	laz-1200 D2b PC run: set_mic x100 RSS loop, stereo cost pair; repo snapshot, scripts, logs	2026-12-16	phase 12 closed
