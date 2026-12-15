@@ -114,8 +114,6 @@ runs/p11/close	laz-1100 phase 11 PC close logs	2026-12-15	phase 11 closed
 /tmp/libazahar-py-p11-close-report.md	laz-1100 PC close report, copied to docs/reviews	2026-12-15	phase 11 closed
 runs/p13	laz-1300 phase 13 lane logs (spikes, app, core, deploys)	2026-12-15	phase 13 closed
 .claude/worktrees/p13-app	laz-1300 L0 test app lane worktree	2026-12-15	the lane merges
-.claude/worktrees/p12-mic-py	laz-1114 L3b mic Python lane worktree	2026-12-15	the lane merges
-.claude/worktrees/p12-stereo-py	laz-1113 L3a stereo Python lane worktree	2026-12-15	the lane merges
 runs/p12/d2	laz-1200 D2 PC deploy scripts, repo snapshot for the PC, logs	2026-12-15	phase 12 closed
 .claude/worktrees/p13-s1	laz-1300 S1 spike worktree (aa94682aa987de42f)	2026-12-15	S1 merged or dropped
 runs/p12/stereo-py	laz-1113 L3a gate logs and shots	2026-12-15	phase 12 closed

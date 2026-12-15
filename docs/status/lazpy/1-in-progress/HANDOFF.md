@@ -11,8 +11,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 |---|---|---|---|
 | Phase 13 spike S1 breakpoints/step/registers on dev tree runs/p9/devcore-mac, brief docs/briefs/p13-s1.md (laz-1300) | Mac | aa94682aa987de42f | hands back; report /tmp/libazahar-py-p13-s1-report.md; then S2 |
 | Phase 13 L0 test app hooks, brief docs/briefs/p13-L0.md (laz-1300) | Mac worktree .claude/worktrees/p13-app | a7c0bd039982f9304 | hands back; report /tmp/libazahar-py-p13-app-report.md |
-| Phase 12 L3a stereo Python, brief docs/briefs/p12-L3a.md (laz-1113) | Mac worktree .claude/worktrees/p12-stereo-py | a948bb906cd8fdf88 | hands back; report /tmp/libazahar-py-p12-stereo-py-report.md |
-| Phase 12 L3b mic Python, brief docs/briefs/p12-L3b.md (laz-1114) | Mac worktree .claude/worktrees/p12-mic-py | ab769f99ac7ea2f43 | hands back; report /tmp/libazahar-py-p12-mic-py-report.md |
+| Phase 12 L3a/L3b emulator tests on the PC (2 runs) and the Mac fast suite after both merges (laz-1113, laz-1114) | PC D:\lazpy\p8\p12-d2, Mac | main (b2gpmi1si) | logs runs/p12/d2/l3.log, runs/p12/fast-l3.log |
 - laz-1100: DONE 23:16 (phase 11 closed).
 - laz-1300: Guy 22:49 via 3DP goodnight round: start phase 13 once phase 12 closes, "Yes, all four (Recommended)". Night mode on from 22:49.
 - SLOWSTOP AT 05:00 2026-12-16 (Guy 23:04 via 3DP: "tell all other agents to slowstop at 5am cuz i gotta leave at 8am"): start nothing new from 05:00, let running work finish, /learn, /handoff, /progress, commit, never push; wrapped well before 08:00.

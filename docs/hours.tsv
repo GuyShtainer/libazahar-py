@@ -415,3 +415,6 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-15	laz-1200 D2 PC deploy of the ABI 9 DLL	phase-12	afb2c7bd57a69dc13	sonnet	measure	build	23:29	23:43	0.23	transcript
 2026-12-15	laz-1200 main: Windows mic gate (Makefile rule, no shell mkdir), PC rerun 3 passed x2	phase-12	main	opus	main	build	23:43	23:58	0.25	transcript
 2026-12-16	laz-1200 main: tests/host/test_abi9.c	phase-12	main	opus	main	build	23:58	00:00	0.03	transcript
+2026-12-16	laz-1113 L3a stereo Python	phase-12	a948bb906cd8fdf88	sonnet	build	build	23:29	00:02	0.55	transcript
+2026-12-16	laz-1114 L3b mic Python	phase-12	ab769f99ac7ea2f43	sonnet	build	build	23:29	00:02	0.55	transcript
+2026-12-16	laz-1200 main: lock relief, S2/S3 briefs, L3a/L3b merges and joins, PC L3 run	phase-12	main	opus	main	build	00:00	00:03	0.05	transcript
