@@ -11,6 +11,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
   d1a1ebd, hardening 6a3c963, recipe 57efb08, PC half 835c27a (fast tier on main 580 passed). PC install 6884e3cfff (stage: runs/p10/l2/stageup + locked-install.sh via runs/p8/bin/pc).
 - laz-1006 (agent af651e68b531ba829, sonnet): fix round part 2 (review M2 replay proof, m2/m7/m11/m13/m14, PC run),
   brief docs/briefs/p10-F2.md, worktree .claude/worktrees/p10-f2 from 24d586f; report /tmp/libazahar-py-p10-f2-report.md.
+- laz-1010 (agent a86c1298a1eeac283, opus): feature inventory vs libmgba-py, mGBA scripting and the 3DS (Guy's ask);
+  writes docs/research/feature-gap.md; then file the top gaps as items.
 - laz-900 / 909 / 911 (main): paused; phase 9 left only the quiet Mac reruns (step 6). laz-500: paused.
 
 ## Next steps, in order
