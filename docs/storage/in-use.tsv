@@ -118,3 +118,4 @@ runs/p13	laz-1300 phase 13 lane logs (spikes, app, core, deploys)	2026-12-15	pha
 .claude/worktrees/p12-stereo-py	laz-1113 L3a stereo Python lane worktree	2026-12-15	the lane merges
 runs/p12/d2	laz-1200 D2 PC deploy scripts, repo snapshot for the PC, logs	2026-12-15	phase 12 closed
 .claude/worktrees/p13-s1	laz-1300 S1 spike worktree (aa94682aa987de42f)	2026-12-15	S1 merged or dropped
+runs/p12/stereo-py	laz-1113 L3a gate logs and shots	2026-12-15	phase 12 closed

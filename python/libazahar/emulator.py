@@ -30,6 +30,7 @@ STATE_EXTRA_S = 10.0
 STATE_COPY_BPS = 20 * 1024 * 1024    # a slow-disk floor for the SD copy a state save or load makes (bytes per second)
 RECORD_FRAME_IGNORED = 1
 MOTION_OPTION = ("citra_enable_motion", "enabled")
+STEREO_OPTIONS = (("citra_render_3d", "side-by-side-full"), ("citra_resolution_factor", "2"))
 Options = Union[Mapping[str, str], Sequence[Tuple[str, str]], None]
 
 
@@ -235,15 +236,20 @@ class Emulator:
     the first frames (shader compiles). ``app`` and ``workdir`` are read-only; ``timeout`` and
     ``boot_timeout`` (seconds) may be set at any time. ``motion=True`` adds ``citra_enable_motion=enabled`` so the guest
     reads the held :class:`Motion` (accel exact; gyro scaled by the core from the host's frame time, not repeatable);
-    without it the core keeps its own emulated motion. Raises ArgumentError (also a ValueError; includes a missing
+    without it the core keeps its own emulated motion. ``stereo=True`` adds ``citra_render_3d=side-by-side-full`` and
+    ``citra_resolution_factor=2`` (a clash with the same keys in ``options=`` is an ArgumentError): :meth:`shot` and
+    batch shots then also save the right eye (``<prefix>_right.png``, ``Shot.right``), :meth:`right_eye` returns it as
+    an array, and touch is refused (the core reports a stale touch position there; USING 9). Raises ArgumentError (also a ValueError; includes a missing
     ``sd_seed`` folder), BootError, HostError (includes an unreadable profile), SlotTimeout, HostTimeout, HostCrashed.
     """
+
+    _stereo = False         # the class default: test doubles built without __init__ read it
 
     def __init__(self, app: Union[str, Path], workdir: Union[str, Path], *, sd_seed: Union[str, Path, None] = None,
                  state: Union[str, Path, None] = None, core: Union[str, Path, None] = None, options: Options = None,
                  timeout: float = 30.0, boot_timeout: float = 300.0, fresh_sd: bool = False,
                  elf: Union[str, Path, None] = None, cheats: _cheats.Cheats = None,
-                 keyboard_text: Optional[str] = None, motion: bool = False) -> None:
+                 keyboard_text: Optional[str] = None, motion: bool = False, stereo: bool = False) -> None:
         self.timeout = _seconds(timeout, "timeout")
         self.boot_timeout = _seconds(boot_timeout, "boot_timeout")
         self._app = Path(app).resolve()
@@ -259,6 +265,11 @@ class Emulator:
         if isinstance(cheats, os.PathLike):
             cheats = Path(cheats)
         self._motion = bool(motion)
+        self._stereo = _flag(stereo, "stereo")
+        if self._stereo:
+            clash = {key for key, _ in _pairs(options)} & {key for key, _ in STEREO_OPTIONS}
+            if clash:
+                raise ArgumentError(f"stereo=True sets {', '.join(sorted(clash))}: remove it from options=")
         self._held = Held()
         self._is_lazpy = False
         self._title: Optional[TitleInfo] = None
@@ -357,6 +368,8 @@ class Emulator:
         pairs = _read_profile(_paths.profile_path()) + _pairs(options)
         if self._motion:
             pairs.append(MOTION_OPTION)         # the profile has it disabled: the core then keeps its own motion
+        if self._stereo:
+            pairs.extend(STEREO_OPTIONS)        # after the profile, so a profile's render mode or factor loses
         lazpy_file = _paths.lazpy_profile()
         lazpy_pairs = _read_profile(lazpy_file) if lazpy_file is not None else []
         self._client.spawn(self.boot_timeout)
@@ -479,6 +492,8 @@ class Emulator:
         HostTimeout, HostCrashed.
         """
         self._live()
+        inputs = list(inputs)
+        self._check_touch(item for _, item in inputs)
         self._drop_domains()
         batch, shot_frames = self._build_batch(frames, shots, stop_file, stop_text, stop_every, stop_new,
                                                debug_text, wall_limit)
@@ -539,7 +554,7 @@ class Emulator:
         batch.n_shots = len(shot_frames)
         for index, frame in enumerate(shot_frames):
             batch.shots[index].frame = frame
-            batch.shots[index].screens = _abi.AZH_SCREEN_BOTH
+            batch.shots[index].screens = self._shot_screens()
             batch.shots[index].format = _abi.AZH_FMT_PNG
         batch.shot_dir = str(self._shots_dir).encode()
         self._fill_stops(batch, stop_file, stop_text, stop_every, stop_new, debug_text, wall_limit)
@@ -627,7 +642,8 @@ class Emulator:
         done: Dict[int, Shot] = {}
         for frame in shot_frames[:raw.shots_done]:
             stem = self._shots_dir / f"shot_{before + frame:06d}"
-            done[frame] = Shot(frame, Path(f"{stem}_top.png"), Path(f"{stem}_bottom.png"), before + frame)
+            done[frame] = Shot(frame, Path(f"{stem}_top.png"), Path(f"{stem}_bottom.png"), before + frame,
+                               Path(f"{stem}_right.png") if self._stereo else None)
         return RunResult(frames=raw.frames_run, stopped_by=_abi.STOP_NAMES.get(raw.stop_reason, str(raw.stop_reason)),
                          first_frame=raw.first_frame, last_frame=raw.last_frame, frame_total=self.frame_total,
                          vblanks=raw.vblanks, wall_s=raw.wall_s, message=raw.message.decode("utf-8", "replace"),
@@ -671,6 +687,7 @@ class Emulator:
 
         ``motion`` reaches the guest only when the Emulator was made with ``motion=True``."""
         self._live()
+        self._check_touch((touch,))
         held = self._held
         for item in (buttons, touch, circle, cstick, motion):
             if item is not None:
@@ -705,12 +722,42 @@ class Emulator:
         return (numpy.frombuffer(top, dtype=numpy.uint8).reshape(240, 400, 4),
                 numpy.frombuffer(bottom, dtype=numpy.uint8).reshape(240, 320, 4))
 
-    def shot(self, path_prefix: Union[str, Path]) -> Tuple[Path, Path]:
-        """Save the current frame as ``<prefix>_top.png`` and ``<prefix>_bottom.png``; returns the two paths."""
+    def right_eye(self) -> Any:
+        """The current right eye (400x240) as an RGBA ``(240, 400, 4)`` uint8 array (``bytes`` when numpy is absent).
+
+        Needs ``stereo=True`` (else ArgumentError). Unlike :meth:`screens` the result is a copy, so it stays valid
+        after later shots. Raises HostError if the map does not show this frame."""
+        self._live()
+        if not self._stereo:
+            raise ArgumentError("right_eye() needs Emulator(stereo=True)")
+        self._client.request("shot", (_abi.AZH_SCREEN_RIGHT, _abi.AZH_FMT_RAW, None), Wait(total=self.timeout))
+        hostmap = self._client.host_map()
+        if hostmap is None or hostmap.px_frame() != hostmap.frame_total():
+            raise self._client.annotate(HostError("the map's pixel frame does not match frame_total after a raw shot"))
+        raw = bytes(hostmap.pixels(_abi.AZH_SCREEN_TOP))        # the right eye sits in the map's top slot
+        try:
+            import numpy
+        except ImportError:
+            return raw
+        return numpy.frombuffer(raw, dtype=numpy.uint8).reshape(240, 400, 4)
+
+    def _shot_screens(self) -> int:
+        """The screen mask of a PNG shot: both screens, plus the right eye under stereo."""
+        return _abi.AZH_SCREEN_ALL if self._stereo else _abi.AZH_SCREEN_BOTH
+
+    def _check_touch(self, items: Iterable[Any]) -> None:
+        """Under stereo the core reports a stale touch position (x >= 140), so a touch is refused up front."""
+        if self._stereo and any(isinstance(item, Touch) for item in items):
+            raise ArgumentError("touch is refused under stereo=True: the core reports a stale position there (USING 9)")
+
+    def shot(self, path_prefix: Union[str, Path]) -> Tuple[Path, ...]:
+        """Save the current frame as ``<prefix>_top.png`` and ``<prefix>_bottom.png``; returns the two paths. Under
+        ``stereo=True`` (``top`` is the left eye) it also saves ``<prefix>_right.png`` and returns three paths."""
         self._live()
         prefix = str(Path(path_prefix).resolve())
-        self._client.request("shot", (_abi.AZH_SCREEN_BOTH, _abi.AZH_FMT_PNG, prefix), Wait(total=self.timeout))
-        return Path(f"{prefix}_top.png"), Path(f"{prefix}_bottom.png")
+        self._client.request("shot", (self._shot_screens(), _abi.AZH_FMT_PNG, prefix), Wait(total=self.timeout))
+        paths = (Path(f"{prefix}_top.png"), Path(f"{prefix}_bottom.png"))
+        return paths + (Path(f"{prefix}_right.png"),) if self._stereo else paths
 
     # ---- states ----
     def _state_wait(self, folder: Path, timeout: Optional[float]) -> Wait:

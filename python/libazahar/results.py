@@ -11,13 +11,15 @@ __all__ = ["Shot", "WatchRow", "MemoryFault", "RunResult", "SaveInfo", "Stats", 
 
 @dataclass(frozen=True)
 class Shot:
-    """Paths of the two PNGs of one shot frame. ``frame`` is the batch frame (the key in ``RunResult.shots``);
-    ``frame_total`` is the frame counted since boot, the number in the file names."""
+    """Paths of the PNGs of one shot frame. ``frame`` is the batch frame (the key in ``RunResult.shots``);
+    ``frame_total`` is the frame counted since boot, the number in the file names. ``top`` is the left eye under
+    ``stereo=True``, where ``right`` is the right eye's PNG; otherwise ``right`` is None."""
 
     frame: int
     top: Path
     bottom: Path
     frame_total: int
+    right: Optional[Path] = None
 
 
 @dataclass(frozen=True)
