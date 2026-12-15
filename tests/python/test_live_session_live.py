@@ -7,7 +7,6 @@ from __future__ import annotations
 import base64
 import json
 import os
-import signal
 import subprocess
 import sys
 import time
@@ -15,6 +14,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 import pytest
+
+import liveproc
 
 import testapp_log
 from libazahar import images
@@ -62,13 +63,13 @@ def cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lazpy3_core: Path):
     for row in listing["sessions"]:
         if row["state"] in ("alive", "booting") and row["pid"]:
             try:
-                os.kill(row["pid"], signal.SIGKILL)
+                liveproc.kill(row["pid"])
             except OSError:
                 pass
 
 
 def alive(pid: int) -> bool:
-    return subprocess.run(["ps", "-p", str(pid)], capture_output=True).returncode == 0
+    return liveproc.alive(pid)
 
 
 def gone_within(pids: List[int], seconds: float = 5.0) -> bool:

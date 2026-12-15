@@ -11,6 +11,7 @@ import faulthandler
 import hashlib
 import json
 import os
+import secrets
 import shutil
 import sys
 import threading
@@ -50,9 +51,15 @@ def _write_json(path: Path, data: Any) -> None:
     os.replace(tmp, path)
 
 
+PIPE_PREFIX = "\\\\.\\pipe\\"
+
+
 def socket_address(session_dir: Path) -> str:
-    """The AF_UNIX path: ``<session>/ctl.sock``, or ``$TMPDIR/laz-<sha8 of the session path>.sock`` when that would be
-    over 100 bytes."""
+    """The control address. Windows (D2): a named pipe ``\\\\.\\pipe\\libazahar-live-<NAME>-<16 hex>``, the hex random so
+    no other process can guess the name. POSIX: the AF_UNIX path ``<session>/ctl.sock``, or
+    ``$TMPDIR/laz-<sha8 of the session path>.sock`` when that would be over 100 bytes."""
+    if sys.platform == "win32":
+        return f"{PIPE_PREFIX}libazahar-live-{session_dir.name}-{secrets.token_hex(8)}"
     path = session_dir / "ctl.sock"
     if len(os.fsencode(str(path))) <= SOCKET_PATH_LIMIT:
         return str(path)
@@ -224,11 +231,12 @@ class Holder:
         self.host_off = self._size(self.dir / "host.log")
         self.sd_off = 0
         self.idle_since = time.monotonic()
-        _write_json(self.dir / "holder.json", {"pid": os.getpid(), "address": self.address, "route": "posix-double-spawn",
+        route = self.session.get("route", "posix-double-spawn")
+        _write_json(self.dir / "holder.json", {"pid": os.getpid(), "address": self.address, "route": route,
                                                "started": self.began, "slot": self.slot[0] if self.slot else None,
                                                "worker_pid": getattr(self.emu, "pid", None)})
         ready = {"name": self.name, "pid": os.getpid(), "frame_total": self.base_total, "exact": self.exact,
-                 "fault": self.fault_on, "core": self.core, "session": str(self.dir), "route": "posix-double-spawn",
+                 "fault": self.fault_on, "core": self.core, "session": str(self.dir), "route": route,
                  "sd": self.sd_report.to_json() if self.sd_report else None,
                  "worker_pid": getattr(self.emu, "pid", None)}
         _write_json(self.dir / "ready.json", ready)
@@ -241,9 +249,15 @@ class Holder:
             raise _Cap(f"cap {self.session['max']} of {self.session['max']}")
         self.slot = found
 
+    def _release_live_slot(self) -> None:
+        """Close the live slot's handle the way ``_slots.Slot.release`` does: CloseHandle on win32, close elsewhere."""
+        if self.slot is None:
+            return
+        _slots.Slot(self.slot[0], self.slot[1], self.slot[2], 0.0).release()
+
     def _listen(self) -> Listener:
         if sys.platform == "win32":
-            raise NotImplementedError("L2")
+            return Listener(self.address, family="AF_PIPE", backlog=1, authkey=self.authkey)
         try:
             os.unlink(self.address)
         except FileNotFoundError:
@@ -630,7 +644,7 @@ class Holder:
         self._quietly(lambda: self.emu is not None and self.emu.close())    # 3
         self._quietly(self._close_listener)                                 # 4
         if self.slot is not None:                                           # 5
-            self._quietly(lambda: os.close(self.slot[1]))
+            self._quietly(self._release_live_slot)
         self._quietly(self._slim)                                           # 6
         if self.lock is not None:                                           # 7
             self.lock.release()
@@ -645,6 +659,8 @@ class Holder:
     def _close_listener(self) -> None:
         if self.listener is not None:
             self.listener.close()
+        if sys.platform == "win32":
+            return                                          # a pipe name goes away with its last handle
         try:
             os.unlink(self.address)
         except (FileNotFoundError, TypeError):

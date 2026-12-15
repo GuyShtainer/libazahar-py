@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import json
 import os
-import signal
 import subprocess
 import sys
 import time
@@ -14,6 +13,8 @@ from pathlib import Path
 from typing import Any, List, Tuple
 
 import pytest
+
+import liveproc
 
 from test_live_session import PKG
 from test_live_session_live import MAIN, alive, b64, cli, gone_within, note  # noqa: F401  (cli is a fixture)
@@ -67,7 +68,7 @@ def test_a_worker_killed_mid_do_ends_the_session_crashed(cli, tmp_path: Path, pr
                           env=dict(os.environ))
     time.sleep(2)
     assert do.poll() is None, "the do ended before the worker was killed"
-    os.kill(ready["worker_pid"], signal.SIGKILL)
+    liveproc.kill(ready["worker_pid"])
     out, err = do.communicate(timeout=60)
     assert do.returncode == 13, (do.returncode, out[-600:], err[-600:])
     end = json.loads((Path(ready["session"]) / "end.json").read_text())
