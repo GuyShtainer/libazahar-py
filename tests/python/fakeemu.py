@@ -2,7 +2,8 @@
 
 It keeps a frame counter, writes tiny PNGs, remembers ``frame_total`` in saved states and appends a line to
 ``host.log`` per run. Environment (read at run time): ``LAZ_FAKE_STOP`` = ``fault`` | ``guest_exited`` (the run stops
-there), ``LAZ_FAKE_AT`` = the batch frame it stops at (default 1), ``LAZ_FAKE_BOOT_S`` = boot delay seconds,
+there) | ``guest_error`` | ``host_timeout`` (the run advances to ``LAZ_FAKE_AT``, then raises GuestError, carrying its
+RunResult, or HostTimeout) | ``raise:TEXT`` (a plain RuntimeError), ``LAZ_FAKE_BOOT_FAIL`` = 1 (the boot raises BootError), ``LAZ_FAKE_AT`` = the batch frame it stops at (default 1), ``LAZ_FAKE_BOOT_S`` = boot delay seconds,
 ``LAZ_FAKE_RUN_S`` = seconds each run takes.
 """
 from __future__ import annotations
@@ -13,6 +14,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from libazahar.errors import BootError, GuestError, HostTimeout
 from libazahar.results import MemoryFault, RunResult, SaveInfo, Shot, Stats
 
 _PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==")
@@ -25,6 +27,8 @@ class FakeEmu:
                  options: Any = None, timeout: float = 60, boot_timeout: float = 300, fresh_sd: bool = False,
                  elf: Any = None, **_: Any) -> None:
         time.sleep(float(os.environ.get("LAZ_FAKE_BOOT_S", "0")))
+        if os.environ.get("LAZ_FAKE_BOOT_FAIL") == "1":
+            raise BootError("fake boot failure")
         self.workdir = Path(workdir)
         self.pid = os.getpid()
         self.closed = False
@@ -45,6 +49,14 @@ class FakeEmu:
         at = int(os.environ.get("LAZ_FAKE_AT", "1"))
         if stop.startswith("raise:"):
             raise RuntimeError(stop[6:])
+        if stop in ("guest_error", "host_timeout"):
+            first = self.frame_total + 1
+            self.frame_total += min(at, frames)
+            if stop == "host_timeout":
+                raise HostTimeout("run", 1.0)
+            raise GuestError("fake guest error", RunResult(
+                frames=min(at, frames), stopped_by="guest_error", first_frame=first, last_frame=self.frame_total,
+                frame_total=self.frame_total, vblanks=min(at, frames), wall_s=0.0, message="", shots={}, fault=None))
         count, stopped, fault = frames, "frames", None
         if stop in ("fault", "guest_exited") and at <= frames and (stop != "fault" or stop_on_fault):
             count, stopped = at, stop

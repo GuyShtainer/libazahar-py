@@ -443,12 +443,17 @@ class Holder:
         if comp.shot_at_start:
             shots.append(self._take_shot(number))
         result = None
+        ran = 0
         try:
             if comp.frames:
                 result = self.emu.run(comp.frames, inputs=list(comp.items), shots=list(comp.shots),
                                       exact_inputs=self.exact, stop_on_fault=self.fault_on)
+                ran = result.frames
+        except (GuestError, HostTimeout) as exc:
+            ran = self._frames_before_error(exc, comp.frames, start_s)    # M1: the inputs that ran stay in the recipe
+            raise
         finally:
-            self._after_run(result, comp, held_before, start_s, label or text, number)
+            self._after_run(ran, comp, held_before, start_s, label or text, number)
         frames = result.frames if result is not None else 0
         stopped = result.stopped_by if result is not None else "frames"
         if result is not None:
@@ -492,10 +497,19 @@ class Holder:
             self.end_req = ("sd-link-modified", {"files": changed})
         return reply
 
-    def _after_run(self, result: Any, comp: Compiled, held_before: Held, start_s: int, text: str, number: int) -> None:
-        """The recipe's part of a ``do``: its comment and the records of the frames that ran."""
+    def _frames_before_error(self, exc: BaseException, wanted: int, start_s: int) -> int:
+        """The frames of a ``do`` that ran before ``exc``: the GuestError's own result, else what the emulator reached."""
+        result = getattr(exc, "result", None)
+        if result is not None and isinstance(getattr(result, "frames", None), int):
+            return max(0, min(wanted, result.frames))
+        try:
+            return max(0, min(wanted, self._session_frame() - start_s))
+        except Exception:                                   # a dead worker: nothing is known
+            return 0
+
+    def _after_run(self, frames: int, comp: Compiled, held_before: Held, start_s: int, text: str, number: int) -> None:
+        """The recipe's part of a ``do``: its comment and the records of the ``frames`` that ran."""
         assert self.recipe is not None
-        frames = result.frames if result is not None else 0
         shown = " ".join(text.split())
         self.recipe.comment(f"do {number} frames {start_s + 1}..{start_s + frames}: {shown}")
         records, _ = fold(list(comp.items), max(comp.frames, 1), held_before) if comp.items else (array("i"), None)
