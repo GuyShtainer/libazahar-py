@@ -486,8 +486,8 @@ an `ArgumentError`. Then `top` is the left eye and:
   without `stereo`);
 - every batch shot has `Shot.right`, the right eye's PNG (None without `stereo`); `run --stereo` prints it as a third
   path on each `shot F:` line;
-- `right_eye()` returns the right eye as a `(240, 400, 4)` uint8 array, a copy (an earlier `screens()` array does not
-  change); without `stereo=True` it is an `ArgumentError`. `screens()` still returns only the left eye and the bottom;
+- `right_eye()` returns the right eye as a `(240, 400, 4)` uint8 array, a copy; an earlier `screens()` array then shows the
+  right eye (the arrays are views of one shared slot), so `.copy()` it first; without `stereo=True` it is an `ArgumentError`. `screens()` still returns only the left eye and the bottom;
 - touch is refused with an `ArgumentError` (`set_input(touch=Touch(...))`, a `Touch(x, y)` in `run` inputs, a script
   line with a touch): the core reports a stale touch position for x >= 140 under stereo. `Touch.up` is accepted.
 
@@ -698,7 +698,7 @@ microphone); without `mic=` nothing changes and the guest sees no microphone.
 - The guest hears the file about 6.3 times slower than real time (about 87 samples per frame at the guest's 32.7 kHz;
   the core reads 128 samples per frame): the samples arrive in order and are the same on every run. Pacing is by frame
   count, never by the clock.
-- Live sessions do not take `--mic` yet (a later step).
+- Live sessions take `--mic FILE` too (section 2b).
 
 ## 12. The Gen3D mapping
 
@@ -1024,7 +1024,8 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `sd`: the emulated SD folder. `pid`: the worker's process id. `closed`: True after `close()`, a dead worker or a guest exit. `frame_total`: frames since boot. `memory`: guest memory (our core only). `symbols`: the ELF's symbols by name (read-only, empty without an ELF); `elf=` is a path, and an explicit one that cannot be read raises `ArgumentError` before the worker starts. `watch=` entries and `memory` addresses take a symbol name (section 12a).
   - `run(frames, *, ...)`, `run_until(file, text, max_frames, *, ...)`, `run_frame()` (one frame): return a `RunResult`.
   - `set_input(buttons, touch, circle, cstick, motion)`, `set_keys(raw)`: change the held input now. `motion=Motion(...)` sets the held sensors (section 6b).
-  - `screens()`: both screens as read-only arrays (or `bytes`). `shot(prefix)`: save both screens as PNG, returns two `Path`.
+  - `screens()`: both screens as read-only arrays (or `bytes`). `shot(prefix)`: save both screens as PNG, returns two `Path` (three under `stereo=True`, the third is `<prefix>_right.png`).
+  - `right_eye()`: the right eye as a `(240, 400, 4)` uint8 copy; `stereo=True` only, else `ArgumentError`. An earlier `screens()` array then shows the right eye; copy it first.
   - `save_raw_state(timeout=None)` returns the state as `bytes` (no files, no SD copy); `load_raw_state(data, timeout=None)` restores it: the same app only, frame counters back to the saved ones, a refused buffer raises `StateError` and leaves the guest as it was (section 10b).
   - `save_state(path)` returns a `SaveInfo`; `load_state(path)`; `threads()` returns a tuple of `ThreadInfo` (our core only).
   - `set_mic(wav)`, `mic_info()`: swap the microphone feed (`None` is silence) and read its counters; both need `mic=` at boot to do anything (section 12c). `MicInfo`: `delivered`, `due`, `state`, `bytes`.
