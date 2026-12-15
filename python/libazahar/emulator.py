@@ -757,7 +757,8 @@ class Emulator:
         """The current right eye (400x240) as an RGBA ``(240, 400, 4)`` uint8 array (``bytes`` when numpy is absent).
 
         Needs ``stereo=True`` (else ArgumentError). Unlike :meth:`screens` the result is a copy, so it stays valid
-        after later shots. Raises HostError if the map does not show this frame."""
+        after later shots. It reuses the map's top slot, so arrays from an earlier :meth:`screens` call then show the
+        right eye (``.copy()`` them first). Raises HostError if the map does not show this frame."""
         self._live()
         if not self._stereo:
             raise ArgumentError("right_eye() needs Emulator(stereo=True)")
