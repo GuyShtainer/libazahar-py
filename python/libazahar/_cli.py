@@ -454,9 +454,31 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _parse_live(words: List[str]) -> Any:
+    """Parse a ``live`` command line; a usage error prints one JSON object (``--plain``: lines) and returns 2 (m5)."""
+    import contextlib
+    import io
+    from . import live
+    captured = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(captured):
+            return build_parser().parse_args(words)
+    except SystemExit as stop:
+        if stop.code in (0, None):
+            raise
+        print(live.usage_error_reply(captured.getvalue(), "--plain" in words))
+        return 2
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     """Run the command line; returns the exit code."""
-    args = build_parser().parse_args(argv)
+    words = list(sys.argv[1:] if argv is None else argv)
+    if words[:1] == ["live"]:
+        args = _parse_live(words)
+        if isinstance(args, int):
+            return args
+    else:
+        args = build_parser().parse_args(argv)
     if args.command == "live":
         from . import live
         return live.command_live(args)

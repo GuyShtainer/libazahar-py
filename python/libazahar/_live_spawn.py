@@ -24,7 +24,7 @@ from typing import List
 from ._client import worker_python
 from .errors import ArgumentError, HostError
 
-__all__ = ["HOLDER_SNIPPET", "ROUTE_A_FLAGS", "holder_argv", "route_name", "spawn_holder", "wmi_script"]
+__all__ = ["HOLDER_SNIPPET", "ROUTE_A_FLAGS", "holder_argv", "holder_env", "route_name", "spawn_holder", "wmi_script"]
 
 _WIN = sys.platform == "win32"
 SPAWN_LIMIT_S = 30.0
@@ -90,7 +90,7 @@ def _spawn_route_a(session_dir: Path) -> int:
     try:
         proc = subprocess.Popen(holder_argv(session_dir), creationflags=ROUTE_A_FLAGS, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
-                                cwd=str(session_dir))
+                                cwd=str(session_dir), env=holder_env())
     except OSError as exc:
         raise HostError(f"route a refused ({exc}): set LAZ_LIVE_ROUTE=b") from exc
     return proc.pid
@@ -115,6 +115,12 @@ def _spawn_route_b(session_dir: Path) -> int:
     return int(text)
 
 
+def holder_env() -> dict:
+    """The holder's environment (m8): the caller's allowlisted part only, not its whole environment."""
+    from .live import allowed_env
+    return allowed_env(dict(os.environ))
+
+
 def spawn_holder(session_dir: Path) -> int:
     """Start the holder for ``session_dir`` outside this process's tree; returns its pid.
 
@@ -126,7 +132,7 @@ def spawn_holder(session_dir: Path) -> int:
     try:
         done = subprocess.run([sys.executable, "-I", "-c", _INTERMEDIATE, json.dumps(argv), str(session_dir)],
                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                              check=False, timeout=SPAWN_LIMIT_S)
+                              check=False, timeout=SPAWN_LIMIT_S, env=holder_env())
     except (subprocess.TimeoutExpired, OSError) as exc:
         raise HostError(f"cannot start the live holder: {exc}") from exc
     text = done.stdout.decode("utf-8", "replace").strip()

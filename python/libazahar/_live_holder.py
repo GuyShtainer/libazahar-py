@@ -17,7 +17,8 @@ import sys
 import threading
 import time
 from array import array
-from multiprocessing.connection import AuthenticationError, Connection, Listener
+from multiprocessing.connection import (AuthenticationError, Connection, Listener, answer_challenge,
+                                        deliver_challenge)
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -34,7 +35,13 @@ __all__ = ["main", "serve", "Holder", "EXIT_OF_REASON"]
 
 HOLDER_LOCK_TRIES = 50
 HOLDER_LOCK_SLEEP_S = 0.02
-REQUEST_WAIT_S = 30.0
+CLIENT_WAIT_S = 5.0                         # m1: the authkey challenge and the first request each get this long
+
+
+def client_wait_s() -> float:
+    """``CLIENT_WAIT_S``; the test seam ``LAZ_LIVE_CLIENT_WAIT_S`` counts only with ``LAZ_LIVE_TESTING=1``."""
+    env = os.environ.get("LAZ_LIVE_CLIENT_WAIT_S")
+    return float(env) if env and os.environ.get("LAZ_LIVE_TESTING") == "1" else CLIENT_WAIT_S
 LOG_LINES = 40
 SOCKET_PATH_LIMIT = 100                     # sun_path is 104 bytes on macOS
 EXIT_OF_REASON = {"stopped": 0, "idle": 0, "alone": 0, "exited": 10, "fault": 11, "guest-error": 11, "timeout": 12,
@@ -56,7 +63,8 @@ PIPE_PREFIX = "\\\\.\\pipe\\"
 
 def socket_address(session_dir: Path) -> str:
     """The control address. Windows (D2): a named pipe ``\\\\.\\pipe\\libazahar-live-<NAME>-<16 hex>``, the hex random so
-    no other process can guess the name. POSIX: the AF_UNIX path ``<session>/ctl.sock``, or
+    the hex only makes the name hard to guess (any local
+    account can still connect: the authkey challenge, with a deadline, is the guard). POSIX: the AF_UNIX path ``<session>/ctl.sock``, or
     ``$TMPDIR/laz-<sha8 of the session path>.sock`` when that would be over 100 bytes."""
     if sys.platform == "win32":
         return f"{PIPE_PREFIX}libazahar-live-{session_dir.name}-{secrets.token_hex(8)}"
@@ -195,6 +203,8 @@ class Holder:
             return "cap", {}
         if isinstance(exc, _Console):
             return "console", {}
+        if isinstance(exc, _SdLinkModified):
+            return "sd-link-modified", {"files": exc.files}
         if isinstance(exc, SlotTimeout):
             return "slot-timeout", {}
         if isinstance(exc, HostTimeout):
@@ -224,6 +234,9 @@ class Holder:
                                 boot_timeout=float(cfg["boot_timeout"]))
         if state is not None:
             self.sd_report = populate(sd, seed, **args)
+        changed = guard(self.sd_report) if self.sd_report is not None else []
+        if changed:                                         # m4: a linked source changed while the SD was built
+            raise _SdLinkModified(changed)
         stats = self.emu.stats()
         self.core = stats.core_version
         modern = _core_n(self.core) >= 3
@@ -245,6 +258,7 @@ class Holder:
                  "sd": self.sd_report.to_json() if self.sd_report else None,
                  "worker_pid": getattr(self.emu, "pid", None)}
         _write_json(self.dir / "ready.json", ready)
+        self._touch_idle()
 
     def _take_live_slot(self) -> None:
         folder = self.live_root / "slots"
@@ -262,12 +276,12 @@ class Holder:
 
     def _listen(self) -> Listener:
         if sys.platform == "win32":
-            return Listener(self.address, family="AF_PIPE", backlog=1, authkey=self.authkey)
+            return Listener(self.address, family="AF_PIPE", backlog=1)
         try:
             os.unlink(self.address)
         except FileNotFoundError:
             pass
-        return Listener(self.address, family="AF_UNIX", backlog=1, authkey=self.authkey)
+        return Listener(self.address, family="AF_UNIX", backlog=1)       # the challenge is ours, with a deadline
 
     # ---- recipe ----
     def _new_segment(self, base: int, state: Optional[str], first: bool = False) -> None:
@@ -306,6 +320,8 @@ class Holder:
                 if self.ended:
                     return
                 continue
+            if not self._authenticate(conn):
+                continue
             with self.serve_lock:
                 if self.ended:
                     conn.close()
@@ -313,7 +329,38 @@ class Holder:
                 try:
                     self._handle(conn)
                 finally:
-                    self.idle_since = time.monotonic()
+                    self._touch_idle()
+
+    def _touch_idle(self) -> None:
+        """Restart the idle clock and write its wall-clock time to ``activity.json`` for ``live list`` (m9)."""
+        self.idle_since = time.monotonic()
+        try:
+            _write_json(self.dir / "activity.json", {"t": time.time()})
+        except OSError as exc:                              # a full disk must not end a call
+            print(f"holder: activity.json: {exc}", flush=True)
+
+    def _authenticate(self, conn: Connection) -> bool:
+        """The authkey challenge with a deadline (m1): a client that connects and says nothing is dropped, not waited for."""
+        outcome: List[bool] = []
+
+        def challenge() -> None:
+            try:
+                deliver_challenge(conn, self.authkey)
+                answer_challenge(conn, self.authkey)
+                outcome.append(True)
+            except (AuthenticationError, EOFError, OSError):
+                outcome.append(False)
+
+        worker = threading.Thread(target=challenge, daemon=True)
+        worker.start()
+        worker.join(client_wait_s())
+        if worker.is_alive() or not outcome or not outcome[0]:
+            try:
+                conn.close()
+            except OSError:
+                pass
+            return False
+        return True
 
     def _watch(self) -> None:
         """The idle watchdog and the ALONE check (D10, D15): acts only when it can take ``serve_lock`` without waiting."""
@@ -341,11 +388,21 @@ class Holder:
                     if os.path.exists(alone_file):
                         reason = "alone"
                 if reason:
-                    self._end(reason)
-                    os._exit(0)
+                    self._end_from_watchdog(reason)
             finally:
-                if reason is None:
-                    self.serve_lock.release()
+                self.serve_lock.release()
+                if reason:
+                    os._exit(0)
+
+    def _end_from_watchdog(self, reason: str) -> None:
+        """End the session for the watchdog; an ``_end`` that raises is logged and never keeps the serve lock (m3)."""
+        try:
+            self._end(reason)
+        except Exception as exc:
+            print(f"holder: end for {reason} failed: {type(exc).__name__}: {exc}", flush=True)
+            self.ended = True
+            if self.lock is not None:
+                self._quietly(self.lock.release)
 
     def _idle_seconds(self) -> float:
         env = os.environ.get("LAZ_LIVE_IDLE_S")
@@ -356,7 +413,7 @@ class Holder:
     # ---- one request ----
     def _handle(self, conn: Connection) -> None:
         try:
-            if not conn.poll(REQUEST_WAIT_S):
+            if not conn.poll(client_wait_s()):
                 conn.close()
                 return
             raw = conn.recv_bytes()
@@ -448,12 +505,17 @@ class Holder:
         if comp.shot_at_start:
             shots.append(self._take_shot(number))
         result = None
+        ran = 0
         try:
             if comp.frames:
                 result = self.emu.run(comp.frames, inputs=list(comp.items), shots=list(comp.shots),
                                       exact_inputs=self.exact, stop_on_fault=self.fault_on)
+                ran = result.frames
+        except (GuestError, HostTimeout) as exc:
+            ran = self._frames_before_error(exc, comp.frames, start_s)    # M1: the inputs that ran stay in the recipe
+            raise
         finally:
-            self._after_run(result, comp, held_before, start_s, label or text, number)
+            self._after_run(ran, comp, held_before, start_s, label or text, number)
         frames = result.frames if result is not None else 0
         stopped = result.stopped_by if result is not None else "frames"
         if result is not None:
@@ -490,17 +552,34 @@ class Holder:
         elif stopped == "guest_exited":
             reply.update(ok=False, exit_code=10)
             self.end_req = ("exited", {"message": result.message if result is not None else ""})
-        elif self.sd_report is not None and guard(self.sd_report):
-            changed = guard(self.sd_report)
+        else:
+            self._guard_sd(reply)
+        return reply
+
+    def _guard_sd(self, reply: Dict[str, Any]) -> None:
+        """The sd-link guard (m4), once per op that ran frames or ends the session: a hard-linked source that changed
+        turns ``reply`` into exit 13 and ends the session (a pending ``stop`` too, so its end record says why)."""
+        if self.sd_report is None or (self.end_req is not None and self.end_req[0] != "stopped"):
+            return
+        changed = guard(self.sd_report)
+        if changed:
             reply.update(ok=False, exit_code=13)
             reply["sd_link_modified"] = changed
             self.end_req = ("sd-link-modified", {"files": changed})
-        return reply
 
-    def _after_run(self, result: Any, comp: Compiled, held_before: Held, start_s: int, text: str, number: int) -> None:
-        """The recipe's part of a ``do``: its comment and the records of the frames that ran."""
+    def _frames_before_error(self, exc: BaseException, wanted: int, start_s: int) -> int:
+        """The frames of a ``do`` that ran before ``exc``: the GuestError's own result, else what the emulator reached."""
+        result = getattr(exc, "result", None)
+        if result is not None and isinstance(getattr(result, "frames", None), int):
+            return max(0, min(wanted, result.frames))
+        try:
+            return max(0, min(wanted, self._session_frame() - start_s))
+        except Exception:                                   # a dead worker: nothing is known
+            return 0
+
+    def _after_run(self, frames: int, comp: Compiled, held_before: Held, start_s: int, text: str, number: int) -> None:
+        """The recipe's part of a ``do``: its comment and the records of the ``frames`` that ran."""
         assert self.recipe is not None
-        frames = result.frames if result is not None else 0
         shown = " ".join(text.split())
         self.recipe.comment(f"do {number} frames {start_s + 1}..{start_s + frames}: {shown}")
         records, _ = fold(list(comp.items), max(comp.frames, 1), held_before) if comp.items else (array("i"), None)
@@ -537,9 +616,11 @@ class Holder:
             self.have_frame = True
             self.stale = False
         shot = self._take_shot() if self.have_frame else None
-        return {"ok": True, "exit_code": 0, "op": "save_state", "session": self.name, "path": str(info.path),
-                "k": info.k, "frame_total": info.frame_total, "shots": [shot] if shot else [],
-                "sd_bytes": _tree_bytes(Path(str(info.path) + ".sd"))}
+        reply = {"ok": True, "exit_code": 0, "op": "save_state", "session": self.name, "path": str(info.path),
+                 "k": info.k, "frame_total": info.frame_total, "shots": [shot] if shot else [],
+                 "sd_bytes": _tree_bytes(Path(str(info.path) + ".sd"))}
+        self._guard_sd(reply)                               # the drain runs guest frames
+        return reply
 
     def _load_state(self, args: Dict[str, Any]) -> Dict[str, Any]:
         path = args.get("path")
@@ -558,6 +639,8 @@ class Holder:
             for key in ("frames", "frame_total", "shots", "stopped_by", "fault", "ok", "exit_code", "log", "log_more"):
                 reply[key] = shown[key]
             reply["stale"] = False
+        else:
+            self._guard_sd(reply)
         return reply
 
     def _copy_sd(self, args: Dict[str, Any]) -> Dict[str, Any]:
@@ -581,7 +664,9 @@ class Holder:
     def _stop(self, args: Dict[str, Any]) -> Dict[str, Any]:
         self.keep = bool(args.get("keep"))
         self.end_req = ("stopped", {})
-        return {"ok": True, "exit_code": 0, "op": "stop", "session": self.name}
+        reply = {"ok": True, "exit_code": 0, "op": "stop", "session": self.name}
+        self._guard_sd(reply)
+        return reply
 
     # ---- the log deltas (D8) ----
     def _sd_log(self) -> Optional[Path]:
@@ -697,6 +782,14 @@ class Holder:
 
 class _Cap(RuntimeError):
     """The live cap was full when the holder took its slot."""
+
+
+class _SdLinkModified(RuntimeError):
+    """A hard-linked SD file's source changed (m4)."""
+
+    def __init__(self, files: List[str]) -> None:
+        super().__init__("a hard-linked SD source changed: " + ", ".join(files))
+        self.files = files
 
 
 class _Console(RuntimeError):

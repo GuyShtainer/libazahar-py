@@ -47,7 +47,10 @@ class SdReport:
 
 
 def default_mode() -> str:
-    """``clone`` on macOS, ``link`` elsewhere."""
+    """``clone`` on macOS, ``link`` elsewhere. The tests force ``LAZ_LIVE_SD_MODE`` (honoured only with ``LAZ_LIVE_TESTING=1``)."""
+    forced = os.environ.get("LAZ_LIVE_SD_MODE")
+    if forced in MODES and os.environ.get("LAZ_LIVE_TESTING") == "1":
+        return forced
     return "clone" if sys.platform == "darwin" else "link"
 
 
@@ -146,9 +149,18 @@ def populate(sd: Path, seed: Optional[Path], sd_files: Sequence[Pair] = (), sd_l
 
 def _seed_tree(sd: Path, seed: Path, report: SdReport) -> None:
     """The seed's folders and files, in sorted order; a symlink in the seed is read through (as ``copytree`` did)."""
+    chains: Dict[str, frozenset] = {}                       # walk path -> the (device, inode) of it and all its parents
     for folder, dirs, files in os.walk(seed, followlinks=True):
         dirs.sort()
         here = Path(folder)
+        info = os.stat(folder)
+        chain = chains.pop(folder, frozenset()) | {(info.st_dev, info.st_ino)}
+        for name in list(dirs):                             # m12: a link back to a folder on the way here is a loop
+            child = os.stat(here / name)
+            if (child.st_dev, child.st_ino) in chain:
+                dirs.remove(name)
+            else:
+                chains[str(here / name)] = chain
         (sd / here.relative_to(seed)).mkdir(parents=True, exist_ok=True)
         for name in sorted(files):
             src = (here / name).resolve()

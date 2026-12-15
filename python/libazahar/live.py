@@ -18,6 +18,7 @@ import os
 import re
 import shutil
 import signal
+import stat
 import sys
 import time
 from dataclasses import dataclass, field
@@ -43,6 +44,8 @@ CLAIM_TRIES = 200
 ENV_EXACT = frozenset(["PATH", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "TEMP", "TMP", "LOCALAPPDATA",
                        "APPDATA", "USERPROFILE", "USERNAME", "HOME", "NUMBER_OF_PROCESSORS", "TMPDIR"])
 ENV_PREFIXES = ("LAZ_", "VK_", "MVK_", "PROCESSOR_")
+TEST_SEAMS = ("LAZ_LIVE_TESTING", "LAZ_LIVE_HOLDER_SNIPPET", "LAZ_LIVE_IDLE_S", "LAZ_LIVE_CLIENT_WAIT_S",
+              "LAZ_LIVE_SD_MODE", "LAZ_FAKE_")          # kept only while the caller itself has LAZ_LIVE_TESTING=1
 CALL_WAIT_S = 600.0
 EXIT_BUSY = 13
 EXIT_GONE = 14
@@ -61,8 +64,11 @@ def live_root() -> Path:
 
 def allowed_env(environ: Dict[str, str]) -> Dict[str, str]:
     """The part of ``environ`` a session may keep (D16): ``LAZ_*``, ``VK_*``, ``MVK_*``, ``PROCESSOR_*`` and a short list
-    of system names. Never ``SSH_*``, never tokens."""
-    return {k: v for k, v in environ.items() if k.upper() in ENV_EXACT or k.startswith(ENV_PREFIXES)}
+    of system names. Never ``SSH_*``, never tokens. The test seams (``TEST_SEAMS``) pass only when the caller has
+    ``LAZ_LIVE_TESTING=1``. The holder is started with exactly this environment (m8)."""
+    testing = environ.get("LAZ_LIVE_TESTING") == "1"
+    return {k: v for k, v in environ.items()
+            if (k.upper() in ENV_EXACT or k.startswith(ENV_PREFIXES)) and (testing or not k.startswith(TEST_SEAMS))}
 
 
 def _check_name(name: str) -> str:
@@ -95,7 +101,10 @@ def _stamp() -> str:
 # ---- start ----
 def _max_sessions(value: Optional[int]) -> int:
     text = os.environ.get("LAZ_LIVE_MAX")
-    chosen = value if value is not None else int(text) if text else DEFAULT_MAX
+    try:
+        chosen = value if value is not None else int(text) if text else DEFAULT_MAX
+    except ValueError:
+        raise ArgumentError(f"LAZ_LIVE_MAX={text!r} must be a whole number 1..{MAX_LIVE}") from None
     if not 1 <= chosen <= MAX_LIVE:
         raise ArgumentError(f"the live session cap {chosen} must be 1..{MAX_LIVE}")
     return chosen
@@ -205,11 +214,16 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     root = live_root()
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     _check_alone()
-    _check_cap(root, limit)
-    if sys.platform == "win32":
-        from ._live_win import check_ram
-        check_ram(_held_live_slots(root, limit))
-    folder, start_lock = _claim(root, name)
+    folder, start_lock = _claim(root, name)         # the name first: a running name is 2, a full cap 13 (m6)
+    try:
+        _check_cap(root, limit)
+        if sys.platform == "win32":
+            from ._live_win import check_ram
+            check_ram(_held_live_slots(root, limit))
+    except BaseException:
+        start_lock.release()
+        shutil.rmtree(folder, ignore_errors=True)   # nothing spawned: the empty folder goes
+        raise
     try:
         if sys.platform == "win32":
             _protect_or_retire(root, folder, name, start_lock)
@@ -531,6 +545,28 @@ def _is_session(folder: Path) -> bool:
         (folder / "session.json").exists() or (folder / "end.json").exists() or (folder / "start.lock").exists())
 
 
+def _idle_seconds(folder: Path, has_last: bool) -> Optional[float]:
+    """The holder's own idle clock (``activity.json``, m9); older holders: the mtime of ``last.json`` / ``ready.json``."""
+    stamp = (_read_json(folder / "activity.json") or {}).get("t")
+    if isinstance(stamp, (int, float)):
+        return round(max(0.0, time.time() - stamp), 1)
+    mark = folder / ("last.json" if has_last else "ready.json")
+    return round(time.time() - mark.stat().st_mtime, 1) if mark.exists() else None
+
+
+def _own_bytes(folder: Path) -> int:
+    """The bytes in ``folder`` that belong to it: a hard-linked file (``st_nlink`` above 1) is shared, so not counted (m10)."""
+    total = 0
+    for item in folder.rglob("*"):
+        try:
+            info = item.lstat()
+        except OSError:
+            continue
+        if stat.S_ISREG(info.st_mode) and info.st_nlink <= 1:
+            total += info.st_size
+    return total
+
+
 def _info(folder: Path, label: str) -> SessionInfo:
     holder = _read_json(folder / "holder.json") or {}
     config = _read_json(folder / "session.json") or {}
@@ -543,9 +579,8 @@ def _info(folder: Path, label: str) -> SessionInfo:
     else:
         state = "dead"
     frames = (end or last or ready or {}).get("frame_total", 0)
-    stamp = folder / ("last.json" if last is not None else "ready.json")
-    idle = round(time.time() - stamp.stat().st_mtime, 1) if state == "alive" and stamp.exists() else None
-    size = sum(f.stat().st_size for f in folder.rglob("*") if f.is_file() and not f.is_symlink()) / 1e6
+    idle = _idle_seconds(folder, last is not None) if state == "alive" else None
+    size = _own_bytes(folder) / 1e6
     return SessionInfo(label, state, holder.get("pid"), int(frames or 0), idle, Path(config.get("app", "")).name,
                        round(size, 1), holder.get("route", ""), folder)
 
@@ -729,13 +764,22 @@ def command_live(args: argparse.Namespace) -> int:
         reply = _run_verb(args)
     except LibAzaharError as exc:
         reply = _failure(exc)
-    except OSError as exc:
+    except Exception as exc:                # m5: one JSON object also for an OSError or a bug, never a traceback
         reply = {"ok": False, "exit_code": 13, "error": {"class": type(exc).__name__, "message": str(exc)}}
     if embed != "none" and not plain and "shots" in reply and getattr(args, "verb", "") in ("do", "shot", "last",
                                                                                            "save-state", "load-state"):
         _embed(reply, embed or "all")
     print(_plain(reply) if plain else json.dumps(reply, ensure_ascii=True))
     return int(reply["exit_code"])
+
+
+def usage_error_reply(text: str, plain: bool) -> str:
+    """A usage error (argparse's message ``text``) as the one JSON object (or the ``--plain`` lines) every verb prints."""
+    message = (text.strip().splitlines() or ["bad usage"])[-1].partition("error: ")[2] or text.strip()
+    if plain:
+        return f"error ArgumentError: {message}\nexit_code=2"
+    return json.dumps({"ok": False, "exit_code": 2, "error": {"class": "ArgumentError", "message": message}},
+                      ensure_ascii=True)
 
 
 def add_parser(sub: Any) -> None:

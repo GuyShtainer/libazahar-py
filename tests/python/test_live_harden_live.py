@@ -44,6 +44,7 @@ def _state_of(cli, name: str) -> str:
 
 def test_idle_ends_a_real_session_and_leaves_no_process(cli, tmp_path: Path, probe_app: Tuple[Path, Path],
                                                         monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LAZ_LIVE_TESTING", "1")           # m8: the idle seam reaches the holder only while testing
     monkeypatch.setenv("LAZ_LIVE_IDLE_S", "5")
     code, ready, _ = _start(cli, probe_app, tmp_path, "idl")
     assert code == 0, ready
