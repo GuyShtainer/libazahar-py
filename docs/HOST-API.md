@@ -3,7 +3,7 @@
 For C users, and for anyone reading the Python layer's worker. The Python layer (`python/libazahar/`) calls this
 library through `ctypes`; `docs/USING.md` is the guide to the Python side. The promise: the host and the Python layer
 are one unit and ship together, so the layout and the Python-to-host calls are checked at load time and may change in a
-1.x release (each change bumps `AZH_ABI_VERSION`, now 7); the C promise is at source level: the names, argument orders
+1.x release (each change bumps `AZH_ABI_VERSION`, now 8); the C promise is at source level: the names, argument orders
 and meanings of the `azh_*` functions and `AZH_*` constants in `host/azhost.h` do not change in 1.x, and struct
 layouts may grow.
 
@@ -15,7 +15,7 @@ pass to `azh_open`), MoltenVK, and the headers `tools/fetch.sh` puts in `vendor/
 
 ## The ABI version and the layout
 
-`AZH_ABI_VERSION` is 7 (`host/azhost.h` line 9). `azh_abi_layout()` fills an `azh_layout` with the size of every
+`AZH_ABI_VERSION` is 8 (`host/azhost.h` line 9). `azh_abi_layout()` fills an `azh_layout` with the size of every
 struct, the map's size and offsets, and one `fields[]` row (name, offset, size) per struct member. A caller checks
 these against its own view at load time, as `python/libazahar/_abi.py` does, and refuses a host whose layout differs.
 `build/azhost layout` prints the same rows (the full output is at the end of this page).
@@ -134,9 +134,25 @@ host feed the guard one message during the reload.
 `AZH_PROBE_MAX_PAGES` (1048576, the whole space) and the range may not pass 4 GiB. An unmapped page is a 0 bit and
 writes nothing to `host.log`, so a full probe adds a few lines, not a million. Layout rows did not change in ABI 7.
 
+## ABI 8: motion (laz-1105)
+
+The input record grows from 9 to 15 int32 (`AZH_INPUT_INTS` 15): fields 9-11 are accel x, y, z in milli-g (1000 = 1 g,
+3DS axes; limit 16000) and fields 12-14 gyro x, y, z in milli-degrees per second (limit 1000000). The neutral value is
+accel `(0, 0, -1000)` and gyro 0; the host's held state starts there at `azh_open` (before ABI 8 a zeroed record
+would have meant 0 g). The host answers the libretro `GET_SENSOR_INTERFACE` call (it was refused before): accel and
+gyro on port 0 can be enabled, illuminance cannot. `get_sensor_input` returns accel in g and gyro in radians per
+second (the core converts back to degrees itself) from a copy of the held state taken in the input-poll callback, the
+moment the core latches the rest, so the values hold across a frame. The core asks only when the option
+`citra_enable_motion` is `enabled`; the default profile has it disabled, so default runs keep the core's own motion.
+The guest's accel is exact (milli-g times 512 / 1000, cast to s16); the guest's gyro is scaled by the core from the
+wall clock, so it is not repeatable (docs/plans/phase-11.md D6): gate it by sign, non-zero and a band.
+
+An `--inputs` script line of `azhost` has 7 fields (frame to circle y), 9 (plus the C-stick) or 15 (plus accel and
+gyro); any other count is refused. Fields not given are neutral: C-stick 0, accel `(0, 0, -1000)`, gyro 0.
+
 ## `azhost layout`
 
-Taken 2026-12-03 from a build of ABI 6 (ABI 6 adds `batch.exact_inputs`, `batch.stop_on_fault`, the six `result.fault_*` rows, the stop reason `AZH_STOP_FAULT` and a 9-int input record with the C-stick in fields 7 and 8; the script reader of `azhost` still reads 7 fields). Each row is `name offset size`.
+Taken 2026-12-03 from a build of ABI 6 (ABI 6 adds `batch.exact_inputs`, `batch.stop_on_fault`, the six `result.fault_*` rows, the stop reason `AZH_STOP_FAULT` and a 9-int input record with the C-stick in fields 7 and 8; the script reader of `azhost` read 7 fields then; ABI 8 reads 7, 9 or 15; the ABI 8 rows are below). Each row is `name offset size`.
 
 <details>
 <summary>The full output of <code>build/azhost layout</code> (165 lines)</summary>
@@ -280,13 +296,18 @@ const.AZH_FAULT_LOAD 1 0
 const.AZH_FAULT_STORE 2 0
 const.AZH_IN_CSTICK_X 7 0
 const.AZH_IN_CSTICK_Y 8 0
-const.AZH_ABI_VERSION 7 0
+const.AZH_ABI_VERSION 8 0
 const.AZH_STATE_META_ABI 3 0
 const.AZH_THREAD_CURRENT 1 0
 const.AZH_MAX_SHOTS 64 0
 const.AZH_PATH_MAX 1024 0
-const.AZH_INPUT_INTS 9 0
+const.AZH_INPUT_INTS 15 0
 const.AZH_SCRIPT_INTS 7 0
+const.AZH_IN_ACCEL_X 9 0
+const.AZH_IN_ACCEL_Z 11 0
+const.AZH_IN_GYRO_X 12 0
+const.AZH_IN_GYRO_Z 14 0
+const.AZH_ACCEL_NEUTRAL_Z -1000 0
 const.AZH_IN_FRAME 0 0
 const.AZH_IN_BUTTONS 1 0
 const.AZH_IN_TOUCH_X 2 0
