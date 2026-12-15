@@ -54,8 +54,10 @@ def test_a_route_a_holder_shows_no_window_and_no_console(cli, seed) -> None:  # 
     table = process_table()
     ours = _session_id(os.getpid())
     assert _session_id(holder) == ours and _session_id(worker) == ours
-    assert not [pid for pid in family if table.get(pid, (0, ""))[1].lower() == "conhost.exe"], \
-        "a conhost.exe belongs to the holder's family"
+    # The holder itself has no console, so no conhost.exe is its child. The worker is started with CREATE_NO_WINDOW,
+    # which makes Windows give it a hidden conhost.exe: that one is allowed (the window watch above found no window).
+    assert not [pid for pid, (parent, exe) in table.items() if parent == holder and exe.lower() == "conhost.exe"], \
+        "a conhost.exe is a child of the holder"
     assert cli("live", "stop", "win1")[0] == 0
 
 
