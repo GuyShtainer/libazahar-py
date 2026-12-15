@@ -67,6 +67,6 @@ dl	standing download cache (tools/fetch.sh; ClearCache ASK)	2026-12-08	never (re
 build-core	standing core build (ClearCache ASK)	2026-12-08	never (rebuildable cache)
 build	standing host build	2026-12-08	never (rebuildable cache)
 /tmp/libazahar-py-p10-live-report.md	laz-1002 lane report (L1)	2026-12-15	R as-built review reads it
-.claude/worktrees/p10-recipe	laz-1004 lane p10-recipe	2026-12-15	lane merged
 /tmp/libazahar-py-p10-l0-report.md	laz-1001 lane report (L0)	2026-12-15	L2 brief written
 /tmp/libazahar-py-p10-harden-report.md	laz-1005 lane report (L4)	2026-12-15	R as-built review reads it
+/tmp/libazahar-py-p10-recipe-report.md	laz-1004 lane report (L3)	2026-12-15	R as-built review reads it
