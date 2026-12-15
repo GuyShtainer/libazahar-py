@@ -196,8 +196,10 @@ static const struct { const char *name; int32_t offset; int32_t size; } field_ro
     { "const.AZH_INPUT_INTS", (int32_t)AZH_INPUT_INTS, 0 },
     { "const.AZH_SCRIPT_INTS", (int32_t)AZH_SCRIPT_INTS, 0 },
     { "const.AZH_IN_ACCEL_X", (int32_t)AZH_IN_ACCEL_X, 0 },
+    { "const.AZH_IN_ACCEL_Y", (int32_t)AZH_IN_ACCEL_Y, 0 },
     { "const.AZH_IN_ACCEL_Z", (int32_t)AZH_IN_ACCEL_Z, 0 },
     { "const.AZH_IN_GYRO_X", (int32_t)AZH_IN_GYRO_X, 0 },
+    { "const.AZH_IN_GYRO_Y", (int32_t)AZH_IN_GYRO_Y, 0 },
     { "const.AZH_IN_GYRO_Z", (int32_t)AZH_IN_GYRO_Z, 0 },
     { "const.AZH_ACCEL_NEUTRAL_Z", (int32_t)AZH_ACCEL_NEUTRAL_Z, 0 },
     { "const.AZH_IN_FRAME", (int32_t)AZH_IN_FRAME, 0 },
@@ -458,7 +460,7 @@ int azh_reset(void)
     azh_g.boot_failed = 0;
     azh_g.last_msg[0] = '\0';
     azh_g.core.reset();
-    if (getenv("AZH_TEST_RESET_MESSAGE") != NULL) {          /* test hook: the core says something while it reloads */
+    if (getenv("LAZ_TEST_RESET_MESSAGE") != NULL) {          /* test hook: the core says something while it reloads */
         struct retro_message m = { "planted reset failure", 60 };
 
         (void)azh_env(RETRO_ENVIRONMENT_SET_MESSAGE, &m);

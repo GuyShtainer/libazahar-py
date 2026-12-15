@@ -126,7 +126,7 @@ It works only after a successful boot (`AZH_E_ORDER` otherwise). The old image i
 next frame returns `AZH_E_ORDER`; one frame later it works. The frame counters keep going and `host.log` gets a
 `reset at frame N` line. The reload runs under the same guard as boot: a core message during it is a boot failure,
 `azh_reset` returns `AZH_E_BOOT`, the phase becomes dead and every later call except `azh_close` returns
-`AZH_E_ORDER`. The SD card is left as it is. The environment variable `AZH_TEST_RESET_MESSAGE` (tests only) makes the
+`AZH_E_ORDER`. The SD card is left as it is. The environment variable `LAZ_TEST_RESET_MESSAGE` (tests only) makes the
 host feed the guard one message during the reload.
 
 `azh_mem_probe(addr, pages, bitmap)` (our core only) tests one byte of each 4 KiB page from the page-aligned `addr`;
