@@ -27,9 +27,8 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 - in-progress: `docs/status/lazpy/1-in-progress/1000-phase-10-live-session.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1003-windows-half-and-pc-cut.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1004-recipe-replay-lane-p10-recipe-l3.md`
-- in-progress: `docs/status/lazpy/1-in-progress/1005-hardening-and-docs-lane-p10-harden.md`
 - waiting on Guy: `docs/status/lazpy/3-waiting-on-guy/845-audit-follow-ups.md`
-- files: 1 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 88 in `5-done/`, 1 in `6-parked/`
+- files: 1 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 89 in `5-done/`, 1 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)

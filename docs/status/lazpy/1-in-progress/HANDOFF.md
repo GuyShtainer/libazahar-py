@@ -11,13 +11,12 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
   (laz-1002 done); PC probe done (laz-1001). The asking sibling session waits for the PC version (it said so 04:2x).
 - laz-1003 (agent a0f158fdce96b0bd4, opus planner): writing docs/briefs/p10-L2.md (PC half) from L0's verdict.
 - laz-1004 (agent abcafcebf6c3215d8, sonnet): recipe replay, brief docs/briefs/p10-L3.md, worktree .claude/worktrees/p10-recipe.
-- laz-1005 (agent a004dcf4705061e09, sonnet): hardening + docs, brief docs/briefs/p10-L4.md, worktree .claude/worktrees/p10-harden.
 - laz-900 / 909 / 911 (main): paused; phase 9 left only the quiet Mac reruns (step 6). laz-500: paused.
 
 ## Next steps, in order
 1. L2 brief in: commit it, move laz-1003 to 1-in-progress, worktree p10-pc from main, map it in docs/storage/in-use.tsv,
    launch a sonnet builder. L2 owns _listen, socket_address, _boot, main, the Windows spawn module and USING 15a.
-2. L3 / L4 hand back: read the 15-line reply only, merge each (main loop merges the shared live.py/_live_holder.py
+2. L3 hands back (L4 merged 6a3c963): read the 15-line reply only, merge each (main loop merges the shared live.py/_live_holder.py
    split), run the fast suite once after both, move items to done, remove worktrees via storage_check --unuse/--drop
    (delete the build/dl links inside a worktree first, or `git worktree remove` refuses).
 3. L2 merged + PC end-to-end over ssh: message the sibling session the PC commands (how APP and --sd-seed reach the PC,
