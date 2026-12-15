@@ -1,5 +1,6 @@
 /* plat/win_sdcopy.c: copy and clear a folder tree on Windows, the contract of sdcopy.c (Win32 only, no libretro).
  * Regular files and folders only: a reparse point (symlink or junction) or anything else is refused as AZH_E_ARG.
+ * A file with more than one hard link is hard linked into the copy (CopyFileA when that fails).
  * At most AZH_TREE_MAX entries; the destination of a copy must not exist; clear keeps the folder itself. */
 #ifdef _WIN32
 #include <assert.h>
@@ -69,6 +70,35 @@ static int dots(const char *name)
 
 static int copy_dir(const char *src, const char *dst, int depth, walk_t *w);
 
+/* 1 when the file has more than one hard link (a file placed by --sd-link): such a file is linked, not copied */
+static int has_links(const char *p)
+{
+    BY_HANDLE_FILE_INFORMATION info;
+    HANDLE h;
+    int many = 0;
+
+    assert(p != NULL);
+    h = CreateFileA(p, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                    FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    if (GetFileInformationByHandle(h, &info) != 0) {
+        many = info.nNumberOfLinks > 1u;
+    }
+    (void)CloseHandle(h);
+    return many;
+}
+
+/* a file of more than one link is hard linked (no bytes move); on any failure (other volume, FAT) it is copied */
+static int copy_file(const char *from, const char *to)
+{
+    if (has_links(from) && CreateHardLinkA(to, from, NULL) != 0) {
+        return AZH_OK;
+    }
+    return CopyFileA(from, to, TRUE) != 0 ? AZH_OK : AZH_E_IO;
+}
+
 static int copy_entry(const WIN32_FIND_DATAA *fd, const char *src, const char *dst, int depth, walk_t *w)
 {
     char from[AZH_PATH_MAX];
@@ -87,7 +117,7 @@ static int copy_entry(const WIN32_FIND_DATAA *fd, const char *src, const char *d
     if ((fd->dwFileAttributes & (FILE_ATTRIBUTE_DEVICE)) != 0u) {
         return AZH_E_ARG;
     }
-    return CopyFileA(from, to, TRUE) != 0 ? AZH_OK : AZH_E_IO;
+    return copy_file(from, to);
 }
 
 static int copy_dir(const char *src, const char *dst, int depth, walk_t *w)
