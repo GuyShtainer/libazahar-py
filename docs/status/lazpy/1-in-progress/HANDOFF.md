@@ -2,7 +2,6 @@
 # libazahar-py handoff
 
 As of: 2026-12-15 19:14 (main loop)
-MERGE IN PROGRESS p11-fix, p11-fix2 (laz-1100)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -11,8 +10,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | PC check of L7b + --narrow fix, brief docs/briefs/p11-d4.md (laz-1110) | PC D:\lazpy\p8\p11-d4 | a2599d8eb330b0251 | hands back; report /tmp/libazahar-py-p11-d4-report.md |
-| Lane F part a: Python/docs fixes from R, brief docs/briefs/p11-fix-a.md (laz-1100) | .claude/worktrees/p11-fix | a4fe280799c2b156a | hands back; report /tmp/libazahar-py-p11-fix-a-report.md |
-| Lane F part b: reset live test, hook rename, ABI Y rows, ssh poll, brief docs/briefs/p11-fix-b.md (laz-1100) | .claude/worktrees/p11-fix2 | a18a7e7eb665ff7df | hands back; report /tmp/libazahar-py-p11-fix-b-report.md |
+| Final D4 on the PC: DLL from main c00a7c2, layout check, full suite, restage (laz-1100) | PC | main | next; waits for the running PC check |
 - laz-1100 (main): phase 11 parity, plan Rev 1 (docs/plans/phase-11.md). Waves 1-2 merged, wave 3: L7a and motion (L5a+L5b, c224336) merged; D2 done, D3 running.
 - laz-1110 (main): live parity; L4, L7a merged; L7b green, merge after D3 (live protocol 3 -> 4).
 - laz-1000 and laz-1006: DONE (phase 10 closed); v1.5.0 only on Guy's word.
@@ -21,10 +19,10 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Next steps, in order
 1. PC restaged 19:23 (7028228308, ABI 8, protocol 4; 3DP told). The pc runner sub-folder for a restage must be
    p10-pc-stage (install.sh hard-codes it).
-2. R done (SHIP WITH CHANGES, docs/reviews/phase-11-as-built.md). When the F lanes hand back: merge part a, then part b
-   (MERGE IN PROGRESS first, LAZ_P11_RUN_DIR scratch), one main gate; add part b's USING line; then the plan's final
-   D4: build the DLL from main on the PC (C changed in part b), layout check, full suite on Mac and PC, restage the PC
-   live install (sub-folder p10-pc-stage), tell 3DP; then E2E (plan section 6); close laz-1110 and laz-1100.
+2. Lane F merged and gated (c00a7c2). Next, the plan's final D4 once the running PC check hands back: build the DLL
+   from main on the PC (C changed: LAZ_TEST_RESET_MESSAGE, Y rows, savedrain test), layout check, full suite on Mac and
+   PC with LAZ_REQUIRE_EMULATOR=1 (the RSS gates need load < 10), restage the PC live install (pc sub-folder
+   p10-pc-stage; new DLL folder and sha in install.sh), tell 3DP; then E2E (plan section 6); close laz-1110, laz-1100.
 3. Lane F notes: all now briefed to the F lanes (review F1-F15).
 4. The 3DP session was told of the new PC install at 18:24 (77c560abb8, ABI 7, protocol 3): answer its failing verbs first.
 7. The release page's notes edit (`gh release edit v1.4.0 --notes-file docs/release-notes/v1.4.0.md`): ask Guy.

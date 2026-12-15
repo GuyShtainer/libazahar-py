@@ -379,3 +379,6 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-15	laz-909 main: quiet state boot rerun, phase 9 close	phase-9	main	opus	main	process	19:25	19:26	0.05	transcript
 2026-12-15	laz-1100 R phase 11 as-built review	phase-11	ad407ae8e44cb7261	opus	review	process	19:25	19:32	0.12	transcript
 2026-12-15	laz-1100 main: R verdict, lane F briefs (two parts) and launches	phase-11	main	opus	main	process	19:32	19:33	0.10	transcript
+2026-12-15	laz-1100 lane F part a Python/docs fixes	phase-11	a4fe280799c2b156a	sonnet	build	build	19:33	19:43	0.17	transcript
+2026-12-15	laz-1100 lane F part b reset test, hook, Y rows, ssh poll	phase-11	a18a7e7eb665ff7df	sonnet	build	build	19:33	19:40	0.11	transcript
+2026-12-15	laz-1100 main: lane F merges, gate, cleanup	phase-11	main	opus	main	process	19:41	19:49	0.15	transcript
