@@ -66,3 +66,4 @@ runs/wt-m	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy 
 dl	standing download cache (tools/fetch.sh; ClearCache ASK)	2026-12-08	never (rebuildable cache)
 build-core	standing core build (ClearCache ASK)	2026-12-08	never (rebuildable cache)
 build	standing host build	2026-12-08	never (rebuildable cache)
+.claude/worktrees/p10-live	laz-1002 lane p10-live (Mac live core)	2026-12-15	lane merged

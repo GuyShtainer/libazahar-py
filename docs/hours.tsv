@@ -318,3 +318,7 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-03	laz-900 main: publish v1.4.0 (restage, final pre-push, push, CI, tag, release, digests), PC published clone, live CI errors and the LAZ_OPTIONAL_INPUTS fix	phase-9	main	opus	main	process	10:04	10:34	0.5	transcript
 2026-12-03	laz-900 main: SlowStop: CI rerun results (all green), docs to published, 912 to done, ClearCache scan, lane check, learn, handoff, progress	phase-9	main	opus	main	process	10:34	10:51	0.28	transcript
 2026-12-15	laz-1000 main: ask the sibling session, phase 10 item, plan dispatch; /shift lean-startup measure (no cuts) and storage map (storage_check, maps, hook, rules, brief)	phase-10	main	opus	main	process	03:12	03:21	0.15	transcript
+2026-12-15	laz-1000 plan rev 0 (live session)	phase-10	a0f158fdce96b0bd4	opus	plan	process	03:15	03:31	0.27	transcript
+2026-12-15	laz-1000 adversarial plan review	phase-10	a164ccae96093afa0	opus	review	process	03:31	03:43	0.20	transcript
+2026-12-15	laz-1000 plan rev 1 + L0/L1 briefs	phase-10	a0f158fdce96b0bd4	opus	plan	process	03:43	03:53	0.17	transcript
+2026-12-15	laz-1000 main: shift cap 30 GB, questions to the requester, review and revision commits, items 1001-1006, L0 + L1 launch	phase-10	main	opus	main	process	03:21	03:54	0.55	transcript

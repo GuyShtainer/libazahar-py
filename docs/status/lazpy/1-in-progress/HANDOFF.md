@@ -8,8 +8,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 
 ## Running now
 - laz-1000 (main): phase 10 plan rev 1 (green light). Lanes running: laz-1001 PC probe and laz-1002 Mac cut.
-- laz-1001 (agent pending): PC detach probe, brief docs/briefs/p10-L0.md, output runs/p10/l0.
-- laz-1002 (agent pending): Mac live core, brief docs/briefs/p10-L1.md, worktree .claude/worktrees/p10-live.
+- laz-1001 (agent aeabfc374cfb57a24, sonnet): PC detach probe, brief docs/briefs/p10-L0.md, output runs/p10/l0.
+- laz-1002 (agent a6c9057de0af74d70, sonnet): Mac live core, brief docs/briefs/p10-L1.md, worktree .claude/worktrees/p10-live.
 - laz-900 (main): paused. Phase 9 (plan docs/plans/phase-9.md rev 1); v1.4.0 PUBLISHED 10:14 (laz-912 done: tag at
   24c47b2, 14 files, digests checked; PC fresh clone from GitHub 559 passed; after the CI fix (6e9aaec, pushed on
   Guy's word) macos-live host: release 532 passed / 44 skipped and test-windows-live 78 passed, RESULT: PASS).
