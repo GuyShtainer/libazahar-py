@@ -18,6 +18,7 @@ Set by the phase 11 plan.
 ## Evidence
 - 2026-12-15 07:23 filed from docs/research/feature-gap.md (laz-1010).
 - 2026-12-15 22:15 Spike S3 (aeb5e6d9d57d80b36, 22:09-22:14): SHIP with the rate documented. Interface asked once per boot and per state load; read_mic(128) once per frame from frame 12; samples in order, steps 1-2 mean 1.4712 (expected 1.4666), one wrap at 32768; two runs md5-identical (59 rows); guest gets 86.998 samples/frame vs ~545 needed at 32.7 kHz (~6.3x slow); all callbacks on the run thread; a load closes and reopens the mic outside retro_run (10-frame gap). Hack e1dc00f, branch deleted. Report docs/reviews/p12-s3-report.md. Design frozen (brief docs/briefs/p12-L2.md); L2 launched (a2aefe505a8a45f8e). Read-size patch filed for phase 13.
+- 2026-12-15 22:53 L2 host side merged f92a79c (lane a2aefe505a8a45f8e, 22:15-22:43, report docs/reviews/p12-mic-host-report.md): ABI 9 azh_mic_feed / azh_mic_info, host/mic.c (exact int64 due(n), 8 MiB cap) + host/mic_cb.c, `azhost run --mic RAW`. Lane: emulator gate `4 passed` (87.000 samples per frame, slope 1.471, two runs identical, file and raw loads restart at 0, no feed no interface), 7 planted faults RED. Main gate after merge: `test-host: 308234 checks, 0 failed`, `check-obinary: ok 11 open() sites`, `test-version ok`, fast `864 passed, 18 skipped, 159 deselected`. Left: L3b Python/CLI WAV side, the emulator gate on main, PC D2.
 
 ## Pointers
 - docs/research/feature-gap.md (rank 15 and its area table, with citations).
