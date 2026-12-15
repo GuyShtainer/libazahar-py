@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-15 05:54
+As of: 2026-12-15 06:01
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,14 +9,19 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 - laz-1000 (main): phase 10 live session, plan rev 1.2 (docs/plans/phase-10.md). All four lanes merged: Mac cut
   d1a1ebd, hardening 6a3c963, recipe 57efb08, PC half 835c27a (fast tier on main 580 passed). PC install 6a58f6856e.
-- laz-1006 (agent a89d43abb2108fe9e, opus): as-built review of phase 10, brief docs/briefs/p10-R.md, writes docs/reviews/phase-10-as-built.md
+- laz-1006 (agent a10cd570e8b23b969, sonnet): fix round part 1 (Mac side), brief docs/briefs/p10-F1.md, worktree
+  .claude/worktrees/p10-f1 from c3006b2; hands back to /tmp/libazahar-py-p10-f1-report.md. Review 646c482: SHIP WITH CHANGES.
 - laz-900 / 909 / 911 (main): paused; phase 9 left only the quiet Mac reruns (step 6). laz-500: paused.
 
 ## Next steps, in order
 1. (done 05:54: the sibling session has the PC commands and runs one live session on the PC; it sends any failing
    verb's JSON error here. Answer those first.)
-2. laz-1006 hands back: fix round on a lane from its findings (opus re-check only if a blocker), then the end-to-end
-   proof of plan section 6 on Mac and PC (runs/p10/e2e-<mac|pc>.txt), then phase 10 close; v1.5.0 only on Guy's word.
+2. F1 hands back: merge, fast tier, remove worktree. Then write F2 (docs/briefs/p10-F2.md from TEMPLATE): review M2
+   (multi-do / save-state / load-state replay tests, k>0 drain), m2 icacls before the folder is used + root/slot ACLs,
+   m7, m11, m13, m14; PC run of the live suites and re-stage (the requester's live session on the PC counts toward
+   the cap of 2 and the two-copies rule; never touch it).
+3. M4: the end-to-end proof of plan section 6 on Mac and PC (runs/p10/e2e-<mac|pc>.txt), then phase 10 close;
+   v1.5.0 only on Guy's word.
 5. Old phase-9 steps below (renumbered from here on).
 6. Quiet Mac rerun (background, under `sh tools/maclock.sh take p9`): test_state_boot alone
    (runs/p9/909b/ab-stateboot.sh pattern) and the Mac fresh clone (runs/p9/911/quiet.sh, waits for load < 10). Then
