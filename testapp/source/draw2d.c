@@ -43,6 +43,11 @@ void draw_background(uint8_t *fb, int width)
     draw_fill(fb, width, 0, 0, width, LAZ_SCREEN_H, LAZ_BG_RGB);
 }
 
+void draw_background_right(uint8_t *fb, int width)
+{
+    draw_fill(fb, width, 0, 0, width, LAZ_SCREEN_H, LAZ_BG_RIGHT_RGB);
+}
+
 void draw_markers_on(uint8_t *fb, int width, int top)
 {
     assert(width == LAZ_TOP_W || width == LAZ_BOTTOM_W);

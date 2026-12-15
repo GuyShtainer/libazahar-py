@@ -9,6 +9,7 @@
 #define LAZ_TOP_W 400
 #define LAZ_BOTTOM_W 320
 #define LAZ_BG_RGB 0x202020u
+#define LAZ_BG_RIGHT_RGB 0x203060u  // the right eye's background (stereo hook)
 #define LAZ_MARKER_SIZE 8
 #define LAZ_MARKER_COUNT 4
 // The frame counter: 8 digits, 4 pixels apart, at the top screen's centre (at least 16 px from every marker).
@@ -28,6 +29,7 @@ const laz_marker *draw_markers(int top);
 // All drawing takes the framebuffer, its width (400 or 320), and clips to the screen.
 void draw_fill(uint8_t *fb, int width, int x, int y, int w, int h, uint32_t rgb);
 void draw_background(uint8_t *fb, int width);
+void draw_background_right(uint8_t *fb, int width);  // LAZ_BG_RIGHT_RGB
 void draw_markers_on(uint8_t *fb, int width, int top);
 // Redraw the counter area with value mod 10^8 (background first).
 void draw_counter(uint8_t *fb, int width, uint32_t value);

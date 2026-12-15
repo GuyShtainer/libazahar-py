@@ -25,8 +25,10 @@ void record_fill(laz_record *rec, uint32_t frame, uint32_t vblank, uint32_t keys
                  uint16_t tx, uint16_t ty, int16_t cx, int16_t cy, uint64_t tick);
 
 // Each formatter writes one line ending in "\n" into buf and returns its length, or 0 on error.
+// hooks is the comma list of the enabled hook keys ("" when none); the line ends "hooks=<list>".
 int record_fmt_start(char *buf, size_t cap, uintptr_t addr_global, uintptr_t addr_heap, unsigned size,
-                     int mode3d, uint32_t break_at, uint32_t exit_at, uint32_t ready_at, uint32_t boot_frames);
+                     int mode3d, uint32_t break_at, uint32_t exit_at, uint32_t ready_at, uint32_t boot_frames,
+                     const char *hooks);
 int record_fmt_frame(char *buf, size_t cap, const laz_record *rec, uint64_t time_ms);
 // kind is "ready", "break" or "exit".
 int record_fmt_event(char *buf, size_t cap, const char *kind, uint32_t frame, uint32_t vblank);
@@ -38,6 +40,8 @@ int record_fmt_spin_cap(char *buf, size_t cap, uint32_t frame);
 int record_fmt_cheat(char *buf, size_t cap, uint32_t frame, uint32_t word);
 // text is cut at the first byte outside 0x20..0x7E and capped at 60 bytes.
 int record_fmt_kbd(char *buf, size_t cap, uint32_t frame, int button, const char *text);
+// first, last: PCM16 samples; n: how many samples of the data area are non-zero; off: micGetLastSampleOffset().
+int record_fmt_mic(char *buf, size_t cap, uint32_t frame, uint32_t off, int first, int last, uint32_t n);
 int record_fmt_motion(char *buf, size_t cap, uint32_t frame, int ax, int ay, int az, int gx, int gy, int gz);
 
 #endif
