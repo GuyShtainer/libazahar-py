@@ -667,6 +667,27 @@ class Emulator:
         target = str(Path(path).resolve())
         self._client.request("load_state", (target,), self._state_wait(Path(target + ".sd"), timeout))
 
+    def save_raw_state(self, timeout: Optional[float] = None) -> bytes:
+        """An in-memory state: the core's state as ``bytes`` behind a small header (frame counters, the app's sha256).
+        No SD folder and no files; the save drains the guest as ``save_state`` does. ``timeout`` seconds, if given,
+        replaces the default wait (this instance's timeout plus STATE_EXTRA_S). Raises StateError."""
+        self._live()
+        wait = Wait(total=float(timeout) if timeout is not None else self.timeout + STATE_EXTRA_S)
+        _, data = self._client.request("raw_save", (), wait)
+        assert isinstance(data, bytes)
+        return data
+
+    def load_raw_state(self, data: Union[bytes, bytearray, memoryview], timeout: Optional[float] = None) -> None:
+        """Restore a state from ``save_raw_state``: the same app only (``LAZ_STATE_ANY_APP=1`` overrides), the SD
+        folder is not touched, and the frame counters go back to the saved ones. A refused buffer (cut, damaged, another
+        app) raises StateError and leaves the guest as it was; a failure inside the core ends the instance. Raises
+        ArgumentError for a non-bytes ``data``."""
+        self._live()
+        if not isinstance(data, (bytes, bytearray, memoryview)):
+            raise ArgumentError("load_raw_state needs bytes")
+        wait = Wait(total=float(timeout) if timeout is not None else self.timeout + STATE_EXTRA_S)
+        self._client.request("raw_load", (bytes(data),), wait)
+
     def reset(self) -> None:
         """Reset the guest as the console's reset does: the core reloads the app (the SD card is left as it is, the
         frame counters keep going). A shot before the next frame raises HostError. The wait is ``boot_timeout``, not
