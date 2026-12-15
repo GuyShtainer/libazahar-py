@@ -10,7 +10,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | Phase 12 L1 stereo host lane: brief docs/briefs/p12-L1.md (laz-1113) | Mac worktree .claude/worktrees/p12-stereo-host | a68ffdbdb07337c76 | hands back; report /tmp/libazahar-py-p12-stereo-host-report.md |
-| Phase 13 plan Rev 0, opus planner (laz-1300) | Mac, read-only | a502e78e39672e419 | hands back; plan /tmp/libazahar-py-phase-13-plan.md -> docs/plans/phase-13.md, then one opus review |
+| Phase 13 plan review, opus (laz-1300) | Mac, read-only | a23250e8be1058a43 | hands back; review /tmp/libazahar-py-phase-13-review.md -> docs/reviews/phase-13-plan-review.md, then Rev 1 |
 | Phase 11 Mac full suite at 32f7ee4 (runs/p11/close/mac-full.sh, worktree .claude/worktrees/p11-full; delete it after) (laz-1100) | Mac | main | writes runs/p11/close/mac-full.log |
 | Leak lane's quiet-Mac gate job runs/p11/rawleak/gate1.sh (waits up to 3 h for load < 10; then delete worktree p11-rawleak) (laz-1100) | Mac | main | writes runs/p11/rawleak/gate1.txt |
 - laz-1100 (main): phase 11 parity. E2E 8/8 on Mac and PC (32f7ee4), PC live restaged to DLL 05b43d3157; left: Mac full suite, gate1, then move to 5-done.

@@ -20,6 +20,7 @@ docs/plans/phase-13.md section 1, once written and revised.
 
 ## Evidence
 - 2026-12-15 22:57 item filed; opus planner launched (a502e78e39672e419) while phase 12 lanes run, plan to /tmp/libazahar-py-phase-13-plan.md (plan only, nothing built before the revision).
+- 2026-12-15 23:09 Plan Rev 0 in docs/plans/phase-13.md (planner a502e78e39672e419, 22:58-23:09; 364 lines): ABI 10, live protocol 6, core lazpy.4; M0 dev core tree, spikes S1-S3 (breakpoints/step/registers, watchpoints, HOME), L0 app hooks, C1 core patches 0016-0019+0021, C2 patch 0020 debug, B one rebuild per machine, H, P, LV, E, R, F, D1-D3; ~18 agent h + 5.5 main h. Desk check: breakpoints via dynarmic PreCodeReadHook look feasible (GDB stub is a fatal error for libretro, CMakeLists.txt:108-111); watchpoints via RegisterWatchpoint plus two upstream bug fixes; HOME needs a fake round trip (applet_manager.cpp:1745, :1609-1627). Opus review launched (a23250e8be1058a43).
 
 ## Pointers
 - Phase 12 notes for phase 13: docs/plans/phase-12.md section 11 (:466)
