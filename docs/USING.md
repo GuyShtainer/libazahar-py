@@ -671,6 +671,33 @@ by the same rules. `options=` pairs and `--opt` pass the same rule for one `key=
 
 The tests in `tests/data/profile-cases/` (one `.txt` and one `.expect` per case) run through both parsers.
 
+## 14a. Cheats and keyboard text
+
+`Emulator(cheats=...)` and `run --cheats FILE` place a Gateway cheat file before boot. The core loads
+`<workdir>/sys/Azahar/cheats/<title id, 16 upper-case hex digits>.txt` when the game loads; a `.3dsx` has no program
+id, so its file is `0000000000000000.txt` (a `.cia` or `.cxi` uses the title id of its NCCH header). `cheats=` is a
+`Path` to a cheat file (copied as is behind our marker line, so it holds its own `[name]` and `*citra_enabled`
+lines) or a list of code lines (one enabled cheat is written around them: `["0XXXXXXX YYYYYYYY"]` writes the word
+`YYYYYYYY` at `XXXXXXXX`). A bare string is an `ArgumentError`.
+
+- Our file starts with the comment `* libazahar-py cheats`. `<workdir>/sys/` is kept between runs, so with
+  `cheats=None` (the default) our file from an earlier run is removed; a file without the marker is never touched, and
+  a `RuntimeWarning` says so when it would have been replaced or removed.
+- Cheats run about every 0.19 s of guest time (50,000,000 ticks), not every frame. With `state=`, a state load
+  reconnects the cheat engine, so the cheat applies within a few frames after the load.
+- After `reset()` an edited cheat file is not read again: the core keeps the loaded cheats for the same title id.
+- The cheat folder is under the PC's `sys/` too; the Windows paths are run in the phase 11 PC deploy step.
+
+`Emulator(keyboard_text=...)` and `run --keyboard-text TEXT` set the text the app's software keyboard returns. The
+core answers every keyboard with the console's user name, so this sets that name: 1 to 10 characters (UTF-16 units),
+else `ArgumentError`; it is refused together with `state=` (the state carries its own name). Python patches the name
+block `0xA0000` of the config file (`sys/Azahar/nand/data/000...0/sysdata/00010017/00000000/config`) in place; the
+file is never deleted, because the core would draw a new random console id. In a fresh workdir the file does not
+exist yet: Python boots once, closes, patches the file, and boots again. The first patch saves the original name
+beside the file as `config.lazpy-orig`; a later run with `keyboard_text=None` restores it, so a default run sees
+`AZAHAR` again. One text per boot; text the app's keyboard rejects leaves the app waiting, and the run's frame timeout
+ends it.
+
 ## 15. Environment
 
 Library and host (the last column says who reads it). Only this first table is part of the promise; the test and
