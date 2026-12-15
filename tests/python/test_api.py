@@ -111,7 +111,7 @@ def test_long_batch_outlives_a_short_timeout(host_paths, workdir):
 
 
 PUBLIC_NAMES = [
-    "Emulator", "Buttons", "Touch", "Circle", "CStick", "RunResult", "MemoryFault", "Shot", "WatchRow", "Memory", "GuestMemoryError",
+    "Emulator", "Buttons", "Touch", "Circle", "CStick", "RunResult", "MemoryFault", "Shot", "WatchRow", "Memory", "Domain", "SearchResults", "GuestMemoryError",
     "SaveInfo", "Stats", "ThreadInfo", "LibAzaharError", "ArgumentError", "BootError", "GuestError", "HostTimeout",
     "HostCrashed", "StateError", "NeedsLazpyCore", "HostError", "Pool", "LoadWarning", "SlotTimeout", "SessionEnded", "SessionNotFound", "TitleInfo", "title_info", "__version__"]
 

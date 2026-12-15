@@ -4,13 +4,13 @@ from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, Hos
                      NeedsLazpyCore, SessionEnded, SessionNotFound, StateError, LoadWarning, SlotTimeout)
 from .inputs import Buttons, Circle, CStick, Touch
 from .pool import Pool
-from .memory import Memory
+from .memory import Domain, Memory, SearchResults
 from .title import TitleInfo, title_info
 from .results import MemoryFault, RunResult, SaveInfo, Shot, Stats, ThreadInfo, WatchRow
 
 __version__ = "1.4.0"
 
-__all__ = ["Emulator", "Buttons", "Touch", "Circle", "CStick", "RunResult", "MemoryFault", "Shot", "WatchRow", "Memory", "GuestMemoryError",
+__all__ = ["Emulator", "Buttons", "Touch", "Circle", "CStick", "RunResult", "MemoryFault", "Shot", "WatchRow", "Memory", "Domain", "SearchResults", "GuestMemoryError",
            "SaveInfo", "Stats", "ThreadInfo", "LibAzaharError", "ArgumentError", "BootError", "GuestError", "HostTimeout", "HostCrashed", "StateError",
            "NeedsLazpyCore", "SessionEnded", "SessionNotFound", "HostError", "Pool", "LoadWarning", "SlotTimeout", "TitleInfo", "title_info", "__version__"]
 

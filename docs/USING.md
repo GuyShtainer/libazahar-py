@@ -555,6 +555,22 @@ Names resolve in the parent. A string that reads as a number (`"0x1F000000"`) is
 name or a name defined twice at different addresses is an `ArgumentError`; `emu.symbols` is the read-only name table. A
 `Symbol` has `name`, `addr` (bit 0 cleared for a Thumb function), `size`, `kind` and `thumb`.
 
+**Domains.** `emu.memory.domains()` returns the mapped guest memory as `Domain(name, base, size)` runs, by address;
+`emu.memory.domain("heap")` returns one. A window with several runs gets `heap`, `heap.2`, ...; the main thread's stack is
+`stack`. The names are `image`, `heap`, `stack`, `shared`, `linear`, `extra`, `vram`, `dsp`, `config`, `sharedpage`, `tls`.
+The list comes from a quiet page probe (no host.log lines) and skips alias windows, so no address appears twice. It is
+cached and dropped on `run`, `load_state` and `reset`. The stock core raises `NeedsLazpyCore`. `run --domains` prints
+`domain NAME base=0x... size=0x...` after the run (and `"domains"` in `--json`; absent after a guest exit).
+
+**Search.** `emu.memory.search(value, width=4, domain=None, limit=10000, align=None)` finds an int (1, 2, 4 or 8 bytes,
+little-endian) or a bytes pattern and returns `SearchResults`: iterate it for addresses, `.values`, `.truncated` (more than
+`limit` matches), `.bytes_scanned`. The default covers `image`, `heap`, `stack`, `shared`, `linear` and `tls`; `vram`, `dsp`,
+`config` and `sharedpage` only when named in `domain=` (a name, a `Domain` or a list; a window name covers its runs).
+`align` defaults to the width for an int and 1 for bytes. Reads are chunked with overlap, so a value across a chunk edge is
+found once. `results.narrow("changed" | "unchanged" | "increased" | "decreased")` or `narrow("equal", value)` re-reads only
+the result addresses, compares with the last snapshot (unsigned), keeps those that pass and returns the same object.
+Plain Python (numpy is used when installed); judge the cost by `bytes_scanned`.
+
 **Exit watch.** A watch list on our core is read once more on the frame the guest exits, so a final row written just
 before `exit` reads back: `result.watch[-1]` with `stopped_by == "guest_exited"`.
 
@@ -924,7 +940,9 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
 - `Shot`: `frame` (batch frame), `top` and `bottom` (`Path`), `frame_total` (frames since boot).
 - `WatchRow`: one row of a watch list: `frame`, `status`, `data` (one `bytes` per entry), and `u32(entry, word)`.
 - `title_info(app)` returns a `TitleInfo` (`path`, `kind` 3dsx/cia/ncch/ncsd, `short_title`, `long_title`, `publisher`, `title_id`, `product_code`; `as_dict()`) read from the file alone, no boot (section 2a "info"). `Emulator.title` gives the same for the running app.
-- `Memory`: the type of `Emulator.memory`, exported for type hints; users never construct it. `read`, `write`, `u8` to `u64`, `s8` to `s64`, `write_u8` to `write_u64`, `raw_read`, `raw_write`.
+- `Memory`: the type of `Emulator.memory`, exported for type hints; users never construct it. `read`, `write`, `u8` to `u64`, `s8` to `s64`, `write_u8` to `write_u64`, `raw_read`, `raw_write`; `domains()` (a tuple of `Domain`), `domain(name)`, `search(value, *, width, domain, limit, align)` returns `SearchResults` (section 12a).
+- `Domain`: one guest memory domain (a named tuple): `name`, `base`, `size`.
+- `SearchResults`: what `Memory.search` found: `addresses`, `values()`, `width`, `truncated`, `bytes_scanned`, `len()` and iteration; `narrow(mode, value=None)` keeps the addresses that are `changed`, `unchanged`, `increased`, `decreased` or `equal` to `value` and returns itself.
 - `SaveInfo`: `path` (`Path`), `k` (guest VBlanks the save's drain ran; a state "at frame N" is at N + k), `frame_total`.
 - `Stats`: `frames` (since boot), `wall_s`, `user_s`, `sys_s` (seconds), `peak_rss` (bytes), `core_name`, `core_version`, `is_lazpy_core`.
 - `ThreadInfo`: one guest thread: `tid`, `pid`, `status`, `status_name`, `core`, `priority`, `is_current`, `pc`, `lr`, `sp`, `cpsr`.
