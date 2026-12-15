@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define AZH_ABI_VERSION 8                       /* 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
+#define AZH_ABI_VERSION 9                       /* 9: azh_mic_feed, azh_mic_info; 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
                                                    4: azh_threads (core lazpy.2) */
 #define AZH_STATE_META_ABI 3                    /* the abi= of a state's meta file: states did not change in 4 or 5 */
 
@@ -57,6 +57,7 @@ enum { AZH_FAULT_LOAD = 1, AZH_FAULT_STORE = 2 };      /* azh_result.fault_kind 
 #define AZH_MSG_MAX 256
 #define AZH_MAX_FIELDS 192
 #define AZH_MEM_MAX_LEN 0x4000000u             /* the core's cap on one guest read or write (patch 0001) */
+#define AZH_MIC_MAX_BYTES (8u * 1024u * 1024u)  /* ABI 9: the largest mic feed, 87 s of 48 kHz mono s16 */
 #define AZH_PAGE 4096u                         /* the guest page size azh_mem_probe steps by */
 #define AZH_PROBE_MAX_PAGES 0x100000u          /* the whole 4 GiB space */
 #define AZH_MAX_WATCH 32                       /* watch entries per batch (ABI 3) */
@@ -141,6 +142,16 @@ int azh_reset(void);
 int azh_mem_probe(uint32_t addr, uint32_t pages, void *bitmap);
         /* ABI 7, our core only. addr is page aligned; bitmap holds (pages + 7) / 8 bytes: bit i (byte i/8, bit i%8) is 1
            when the guest page at addr + i * AZH_PAGE is mapped. An unmapped page is a 0 bit and logs nothing. */
+int azh_mic_feed(const char *raw_path_or_null);
+        /* ABI 9. Raw 48 kHz mono s16le, at most AZH_MIC_MAX_BYTES, an even size (AZH_E_ARG otherwise, AZH_E_IO on a read
+           failure). After azh_open and before azh_boot it also makes the host answer the core's microphone request
+           (without a feed the request is refused, as before). NULL or "" is silence. After azh_boot it swaps the feed
+           and restarts the cursor at 0; it is AZH_E_ORDER when no feed was given before the boot. The guest hears the
+           feed about 6.3 times slower than real time (the core reads 128 samples per frame): in order, run to run
+           identical. The cursor also restarts at boot, azh_reset and every state load. */
+int azh_mic_info(int64_t *delivered, int64_t *due, int32_t *state, int64_t *bytes);
+        /* ABI 9. Samples handed to the core since the cursor restarted, samples due by frame count, 1 while the guest
+           samples, and the live allocated feed bytes (0 with no feed). Any pointer may be NULL. */
 int azh_stats(struct azh_stats *out);
 int azh_abi_layout(azh_layout *out);
 const char *azh_error(void);

@@ -221,6 +221,8 @@ bool azh_env(unsigned cmd, void *data)
     case RETRO_ENVIRONMENT_GET_SENSOR_INTERFACE:        /* ABI 8: the core asks only when citra_enable_motion is on */
         azh__sensor_interface((struct retro_sensor_interface *)data);
         return true;
+    case RETRO_ENVIRONMENT_GET_MICROPHONE_INTERFACE:    /* ABI 9: answered only after azh_mic_feed; no prompt can ever appear */
+        return azh__mic_interface((struct retro_microphone_interface *)data);
     case RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS:
     case RETRO_ENVIRONMENT_SET_CONTROLLER_INFO:
     case RETRO_ENVIRONMENT_SET_SERIALIZATION_QUIRKS:
@@ -229,7 +231,6 @@ bool azh_env(unsigned cmd, void *data)
         return true;
     case RETRO_ENVIRONMENT_GET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE_SUPPORT:
     case RETRO_ENVIRONMENT_SET_HW_SHARED_CONTEXT:
-    case RETRO_ENVIRONMENT_GET_MICROPHONE_INTERFACE:     /* refused: no permission prompt can ever appear */
     case RETRO_ENVIRONMENT_GET_VFS_INTERFACE:
     case RETRO_ENVIRONMENT_GET_JIT_CAPABLE:
     case RETRO_ENVIRONMENT_GET_CURRENT_SOFTWARE_FRAMEBUFFER:

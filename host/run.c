@@ -148,6 +148,7 @@ int azh__run_one_frame(int64_t *run_ns)
     azh__msg_begin_run(&azh_msgs);
     run_thread = pthread_self();
     run_active = 1;
+    azh__mic_tick_run();                /* ABI 9: the mic's clock is this count of retro_run calls */
     t_run = now_ns();
     azh_g.core.run();
     if (run_ns != NULL) {

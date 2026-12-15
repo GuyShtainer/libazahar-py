@@ -121,4 +121,20 @@ int azh__raw_decode(const uint8_t *buf, size_t n, azh_raw_hdr *h);
 /* AZH_OK when the header's app sha equals hex (64 lowercase digits, the booted app's), else AZH_E_SAVESTATE */
 int azh__raw_app_ok(const azh_raw_hdr *h, const char *hex);
 
+/* mic.c (ABI 9, laz-1114): the microphone feed and its pacing, pure (no libretro). The feed is raw 48000 Hz mono s16le
+ * (AZH_MIC_RATE). Frames are counted by the host (azh__mic_tick once per retro_run while sampling), never by a clock:
+ * due(n) = floor(n * 13443408000 / 16756991) = n * 48000 * 4481136 / 268111856 reduced, the samples the guest has
+ * heard after n frames of 268111856 / 4481136 ticks each. `live` counts the bytes allocated and not yet freed. */
+#define AZH_MIC_RATE 48000
+typedef struct { uint8_t *buf; size_t len; int64_t live; int64_t delivered; int64_t frames; int sampling; } azh_mic;
+int64_t azh__mic_due(int64_t frames);                              /* exact for any frames >= 0 (quotient split, no overflow) */
+int azh__mic_set(azh_mic *m, const void *data, size_t bytes);      /* copy the feed in, cursor to 0; AZH_E_ARG (odd, over AZH_MIC_MAX_BYTES, NULL data) or AZH_E_NOMEM keeps the old feed */
+int azh__mic_set_file(azh_mic *m, const char *path_or_null);       /* the file's bytes; NULL or "" is silence; AZH_E_IO */
+void azh__mic_free(azh_mic *m);                                    /* the feed and the cursor; live is 0 after */
+void azh__mic_state(azh_mic *m, int on);                           /* on: cursor and frame count to 0, sampling on; off: sampling off */
+void azh__mic_rewind(azh_mic *m);                                  /* cursor and frame count to 0, sampling unchanged */
+void azh__mic_tick(azh_mic *m);                                    /* one retro_run: frames + 1 while sampling */
+int azh__mic_read(azh_mic *m, int16_t *out, size_t num);           /* min(num, due - delivered) samples of the feed, zeros past its end; -1 when not sampling */
+void azh__mic_info(const azh_mic *m, int64_t *delivered, int64_t *due, int32_t *state, int64_t *bytes);
+
 #endif

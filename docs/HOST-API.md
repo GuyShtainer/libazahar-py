@@ -15,7 +15,7 @@ pass to `azh_open`), MoltenVK, and the headers `tools/fetch.sh` puts in `vendor/
 
 ## The ABI version and the layout
 
-`AZH_ABI_VERSION` is 8 (`host/azhost.h` line 9). `azh_abi_layout()` fills an `azh_layout` with the size of every
+`AZH_ABI_VERSION` is 9 (`host/azhost.h` line 9). `azh_abi_layout()` fills an `azh_layout` with the size of every
 struct, the map's size and offsets, and one `fields[]` row (name, offset, size) per struct member. A caller checks
 these against its own view at load time, as `python/libazahar/_abi.py` does, and refuses a host whose layout differs.
 `build/azhost layout` prints the same rows (the full output is at the end of this page).
@@ -52,6 +52,8 @@ error.
 | `azh_audio_info` | (ABI 5) stereo frames written so far and the core's sample rate | `host/azhost.h` line 107 |
 | `azh_reset` | (ABI 7) the core's own reset after boot; frame counters keep going; `AZH_E_BOOT` and a dead host when the reload fails | `host/azhost.h` |
 | `azh_mem_probe` | (ABI 7, our core) a bitmap of which 4 KiB guest pages are mapped; unmapped pages are not logged | `host/azhost.h` |
+| `azh_mic_feed` | (ABI 9) the microphone feed, raw 48 kHz mono s16le; given before `azh_boot` it makes the host answer the core's microphone request; after the boot it swaps the feed | `host/azhost.h` |
+| `azh_mic_info` | (ABI 9) samples delivered, samples due by frame count, the sampling state and the live feed bytes | `host/azhost.h` |
 | `azh_stats` | frames, wall and CPU time, peak memory, the core's name and version, whether it is our core | `host/azhost.h` line 110 |
 | `azh_abi_layout` | fills the layout record | `host/azhost.h` line 111 |
 | `azh_error` | the last error text | `host/azhost.h` line 112 |
@@ -97,6 +99,7 @@ usage: azhost run <app> --sys <dir> --out <dir> --frames N[,N2,...] [--shot f1,f
               [--opt key=value]... [--profile file] [--lazpy-profile file|none] [--core path] [--mvk path] [--state file]
               [--inputs file] [--sd-seed dir] [--stop-file rel --stop-text t [--stop-every k] [--stop-new]]
               [--debug-stop t] [--wall-limit-ms ms] [--raw-shot f] [--print-last-line rel] [--save file]
+              [--mic raw48k-mono-s16le-file]
        azhost layout
 ```
 
@@ -149,6 +152,27 @@ wall clock, so it is not repeatable (docs/plans/phase-11.md D6): gate it by sign
 
 An `--inputs` script line of `azhost` has 7 fields (frame to circle y), 9 (plus the C-stick) or 15 (plus accel and
 gyro); any other count is refused. Fields not given are neutral: C-stick 0, accel `(0, 0, -1000)`, gyro 0.
+
+## ABI 9: the microphone (laz-1114)
+
+Until ABI 9 the host refused the core's `GET_MICROPHONE_INTERFACE`. It now answers it only after `azh_mic_feed(path)`
+ran (between `azh_open` and `azh_boot`; `azhost run ... --mic RAW`); with no feed nothing changes. The feed is raw
+48000 Hz mono signed 16-bit little endian, an even size of at most `AZH_MIC_MAX_BYTES` (8 MiB, 87 s); the host copies it
+(`azh_mic_feed(NULL)` or `""` is silence). The core also needs `citra_input_type=frontend` (the profile default is
+`none`), which the caller sets.
+- Pacing is by frame count, never by a clock: after n `retro_run` calls since the guest started sampling,
+  `due(n) = floor(n * 13443408000 / 16756991)` samples (802.257 per frame) are available, and `read_mic(num)` returns
+  `min(num, due - delivered)` samples of the feed, then zeros once the file ends. Two runs give the same samples.
+- The core reads only 128 samples per `retro_run` and resamples them to the guest's rate, so the guest receives about
+  87 samples per frame, about 6.3 times slower than real time (spike S3, `docs/reviews/p12-s3-report.md`). The
+  host's pacing is dormant under this core (due always exceeds 128); a core change that reads more per frame wakes it.
+- The cursor restarts at sample 0 at every `set_mic_state(true)` (also the guest's rate change), at `azh_boot` (with or
+  without a state), `azh_reset`, `azh_load_state` and `azh_state_mem_load`. After a load the core reopens the mic
+  between batches (the callbacks answer there too); a repeated interface request or `open_mic` is a reopen, not an error.
+- `azh_mic_feed` after the boot swaps the feed and restarts the cursor; `AZH_E_ORDER` if no feed was given before the
+  boot (the core asked for no mic). `azh_mic_info(&delivered, &due, &state, &bytes)`: `bytes` is the live feed
+  allocation, 0 with no feed (the leak test reads it).
+- Every callback runs on the thread that calls `retro_run`, so there is no lock.
 
 ## `azhost layout`
 

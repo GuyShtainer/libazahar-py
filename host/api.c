@@ -273,6 +273,7 @@ static void teardown(void)
     azh_vk_close();
     azh_frame_free();
     azh__audio_close();
+    azh__mic_close();
     azh_opts_free();
     if (azh_g.vk.qmx_ready != 0) {
         (void)pthread_mutex_destroy(&azh_g.vk.qmx);
@@ -440,6 +441,7 @@ int azh_boot(const char *app, const char *state_or_null)
             return rc;
         }
     }
+    azh__mic_rewind_all();              /* ABI 9: the feed starts at sample 0 at boot, with or without a state */
     return AZH_OK;
 }
 
@@ -470,6 +472,7 @@ int azh_reset(void)
         azh_g.phase = AZH_PH_DEAD;
         return azh_fail(AZH_E_BOOT, "azh_reset: the reload failed: %s", azh_g.last_msg);
     }
+    azh__mic_rewind_all();              /* ABI 9 */
     azh_log(AZH_LOG_INFO, "reset at frame %lld", (long long)azh_g.abs_frames);
     return AZH_OK;
 }
@@ -624,7 +627,12 @@ int azh_save_state(const char *path, int32_t *k_out)
 
 int azh_load_state(const char *path)
 {
-    return azh__state_load(path);
+    int rc = azh__state_load(path);
+
+    if (rc == AZH_OK) {
+        azh__mic_rewind_all();          /* ABI 9: the core re-created the mic; the feed restarts at 0 */
+    }
+    return rc;
 }
 
 int azh_state_mem_save(void **buf_out, size_t *len_out, int32_t *k_out)
@@ -639,7 +647,12 @@ void azh_state_mem_free(void *buf)
 
 int azh_state_mem_load(const void *buf, size_t len)
 {
-    return azh__state_mem_load(buf, len);
+    int rc = azh__state_mem_load(buf, len);
+
+    if (rc == AZH_OK) {
+        azh__mic_rewind_all();          /* ABI 9 */
+    }
+    return rc;
 }
 
 /* the order and core checks of a memory call: after boot like azh_shot, and our core only */
@@ -713,6 +726,34 @@ int azh_set_input(const int32_t rec[AZH_INPUT_INTS])
     }
     azh__held_from_record(&h, one);
     azh__input_set(&h);
+    return AZH_OK;
+}
+
+int azh_mic_feed(const char *raw_path_or_null)
+{
+    assert(azh_g.phase >= AZH_PH_NONE && azh_g.phase <= AZH_PH_DEAD);
+    if (azh_g.phase != AZH_PH_OPEN && azh_g.phase != AZH_PH_BOOTED) {
+        return azh_fail(AZH_E_ORDER, "azh_mic_feed: needs azh_open first and a live host");
+    }
+    switch (azh__mic_feed(raw_path_or_null, azh_g.phase == AZH_PH_BOOTED ? 1 : 0)) {
+    case AZH_OK:
+        return AZH_OK;
+    case AZH_E_ORDER:
+        return azh_fail(AZH_E_ORDER, "azh_mic_feed: give a feed before azh_boot to swap it later (the core asked for no mic)");
+    case AZH_E_IO:
+        return azh_fail(AZH_E_IO, "azh_mic_feed: cannot read %s", raw_path_or_null);
+    case AZH_E_NOMEM:
+        return azh_fail(AZH_E_NOMEM, "azh_mic_feed: out of memory");
+    default:
+        return azh_fail(AZH_E_ARG, "azh_mic_feed: %s must be an even size of at most %u bytes (48 kHz mono s16le)",
+                        raw_path_or_null, (unsigned)AZH_MIC_MAX_BYTES);
+    }
+}
+
+int azh_mic_info(int64_t *delivered, int64_t *due, int32_t *state, int64_t *bytes)
+{
+    assert(azh_g.phase >= AZH_PH_NONE && azh_g.phase <= AZH_PH_DEAD);
+    azh__mic_info_get(delivered, due, state, bytes);
     return AZH_OK;
 }
 

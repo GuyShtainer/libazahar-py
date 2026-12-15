@@ -27,6 +27,10 @@ build/libazhost.dylib: $(LIB_OBJ) host/libazhost.exports
 build/azhost: build/obj/azhost_main.o build/obj/sdcopy.o build/obj/profile.o build/obj/input.o build/obj/msg.o build/libazhost.dylib
 	$(CC) -o $@ build/obj/azhost_main.o build/obj/sdcopy.o build/obj/profile.o build/obj/input.o build/obj/msg.o -lm -Lbuild -lazhost -Wl,-rpath,@loader_path
 
+# ABI 9 (laz-1114): the mic gate's driver over the library, run by tests/python/test_p12_mic_host.py
+build/mic-gate: tests/mic_gate.c build/libazhost.dylib build/obj/profile.o $(HEADERS)
+	$(CC) $(CFLAGS) -o $@ tests/mic_gate.c build/obj/profile.o -Lbuild -lazhost -Wl,-rpath,@loader_path
+
 # static analysis: one pass per host source, no .plist output
 check:
 	tools/check-obinary.sh
@@ -53,7 +57,7 @@ testapp-probe:
 	$(MAKE) -C testapp-probe
 
 # step C's pure-C unit tests: no core, no Vulkan. -ffp-contract=off keeps the float32 touch model exact.
-TEST_SRC = host/input.c host/match.c host/msg.c host/rawcopy.c host/crop.c host/png.c host/sdcopy.c host/statemeta.c host/rawstate.c host/watch.c host/profile.c \
+TEST_SRC = host/input.c host/match.c host/msg.c host/rawcopy.c host/crop.c host/png.c host/sdcopy.c host/statemeta.c host/rawstate.c host/watch.c host/profile.c host/mic.c \
            $(wildcard tests/host/*.c)
 
 test-host: build/test-host build/test-savedrain
@@ -123,7 +127,7 @@ build/test-version.exe: tests/test_version.c host/version.c $(WIN_HEADERS)
 	$(WIN_CC) $(WIN_CFLAGS) -o $@ tests/test_version.c host/version.c $(WIN_LDFLAGS)
 
 WIN_TEST_SRC = host/input.c host/match.c host/msg.c host/rawcopy.c host/crop.c host/png.c host/statemeta.c host/rawstate.c host/watch.c \
-               host/profile.c $(WIN_PLAT) $(wildcard tests/host/*.c)
+               host/profile.c host/mic.c $(WIN_PLAT) $(wildcard tests/host/*.c)
 
 build/test-host.exe: $(WIN_TEST_SRC) $(WIN_HEADERS) $(wildcard tests/host/*.h)
 	@mkdir -p build

@@ -44,6 +44,7 @@ int main(void)
     test_abi6();
     test_abi7();
     test_motion();
+    test_mic();
     printf("test-host: %ld checks, %ld failed\n", checks, failed);
     return failed == 0 ? 0 : 1;
 }
