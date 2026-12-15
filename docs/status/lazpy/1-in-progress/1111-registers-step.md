@@ -18,6 +18,8 @@ Set by the phase 11 plan.
 ## Evidence
 - 2026-12-15 07:23 filed from docs/research/feature-gap.md (laz-1010).
 
+- 2026-12-16 01:36 C2a lane p13-c2a started: core patch 0020 (core/patches/0020-lazpy-debug.patch: registers, step, breakpoints, continue, stop record); builds in the dev tree, driver runs/p13/c2a/drv.py; gate and REDs follow in this lane.
+
 ## Pointers
 - docs/research/feature-gap.md (rank 12 and its area table, with citations).
 

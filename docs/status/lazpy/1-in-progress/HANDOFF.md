@@ -11,6 +11,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 |---|---|---|---|
 | Phase 12 D3 on the PC: full suite, E2E phase 12, D2b, new DLL D:\lazpy\live\host\1b6337f (laz-1200), brief docs/briefs/p12-D3.md | PC, runs/p12/d3 | a6fcabe386b807be9 | hands back; report /tmp/libazahar-py-p12-d3-report.md; restage live HELD until 3DP sends "BW2 clear" (their protocol 4 series end by 04:30; after 05:00 it waits for morning) |
 | Phase 13 C1 core patches 0016-0019, 0021 on dev tree runs/p9/devcore-mac, brief docs/briefs/p13-c1.md (laz-1108, laz-1115) | Mac worktree .claude/worktrees/p13-c1 | a77fa36d337a6aada | hands back; report /tmp/libazahar-py-p13-c1-report.md; then C2a |
+| Phase 13 C2a core patch 0020 part 1 (registers, step, breakpoints, continue; laz-1111), brief docs/briefs/p13-c2a.md | Mac worktree .claude/worktrees/p13-c2a | a070c07076119209b | hands back; report /tmp/libazahar-py-p13-c2a-report.md; then C2b |
 - laz-1100: DONE 23:16 (phase 11 closed).
 - laz-1300: Guy 22:49 via 3DP goodnight round: start phase 13 once phase 12 closes, "Yes, all four (Recommended)". Night mode on from 22:49.
 - SLOWSTOP AT 05:00 2026-12-16 (Guy 23:04 via 3DP: "tell all other agents to slowstop at 5am cuz i gotta leave at 8am"): start nothing new from 05:00, let running work finish, /learn, /handoff, /progress, commit, never push; wrapped well before 08:00.

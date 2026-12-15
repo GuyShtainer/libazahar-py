@@ -19,13 +19,14 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 ### libazahar-py (`docs/status/lazpy/`)
 - in-progress: `docs/status/lazpy/1-in-progress/500-phase-5-user-asks.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1108-home-button.md`
+- in-progress: `docs/status/lazpy/1-in-progress/1111-registers-step.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1113-right-eye.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1114-mic-wav.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1115-gyro-scale-pin.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1200-phase-12-host-wave.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1300-phase-13-core-wave.md`
 - waiting on Guy: `docs/status/lazpy/3-waiting-on-guy/845-audit-follow-ups.md`
-- files: 1 in `3-waiting-on-guy/`, 2 in `4-not-started/`, 110 in `5-done/`, 1 in `6-parked/`
+- files: 1 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 110 in `5-done/`, 1 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)

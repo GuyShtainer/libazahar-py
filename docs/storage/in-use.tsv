@@ -129,3 +129,5 @@ runs/p12/fix	laz-1200 F fix lane gate logs	2026-12-16	phase 12 closed
 runs/p12/d3	laz-1200 D3 PC full suite scripts and logs	2026-12-16	phase 12 closed
 /tmp/libazahar-py-p12-d3-report.md	laz-1200 D3 report (moves to docs/reviews)	2026-12-16	moved into docs/reviews
 runs/p12-e2e	laz-1200 D3 PC E2E phase 12 output (pc/)	2026-12-16	phase 12 closed
+runs/p13/c2a	laz-1300 C2a driver, orig files, fresh tree, build and run logs	2026-12-16	phase 13 core wave merged
+/tmp/libazahar-py-p13-c2a-report.md	laz-1300 C2a report (moves to docs/reviews)	2026-12-16	moved into docs/reviews
