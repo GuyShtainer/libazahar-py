@@ -207,3 +207,21 @@ def test_m11_copy_sd_and_last_take_an_ended_name(cli, tmp_path) -> None:
     code, last = cli("live", "last", ended[0])
     assert code == 0 and last.get("op") == "do", last
     cli("live", "stop", "r13")
+
+
+def test_m2_a_save_state_with_a_drain_keeps_frame_numbers_and_says_not_exact(cli, tmp_path, monkeypatch) -> None:
+    """M2: k > 0 (a fake drain of 3 frames): the drain comment holds its frame range, the next do continues after it,
+    T covers the drain and the recipe says it is not exact."""
+    monkeypatch.setenv("LAZ_LIVE_TESTING", "1")
+    monkeypatch.setenv("LAZ_FAKE_DRAIN", "3")
+    folder = session(cli, "r14", steps="wait 4; hold A 2")
+    code, saved = cli("live", "save-state", "r14", tmp_path / "d.state", "--embed", "none")
+    assert code == 0 and saved["k"] == 3, saved
+    code, done = cli("live", "do", "r14", "press B 2; wait 2", "--embed", "none")
+    assert code == 0 and done["recipe"]["frames"] == [10, 14], done["recipe"]        # 6 frames + 3 drained, then 5
+    text = (folder / "recipe-1.txt").read_text()
+    assert "drain frames 7..9 not exact" in text, text
+    code, reply = cli("live", "recipe", "r14")
+    assert code == 0 and reply["frames"] == 14 and any("drain" in c for c in reply["caveats"]), reply
+    frames = [int(r[0]) for r in records(folder / "recipe-1.txt")]
+    assert frames == sorted(frames) and len(frames) == len(set(frames)) and min(f for f in frames if f > 7) >= 10, frames
