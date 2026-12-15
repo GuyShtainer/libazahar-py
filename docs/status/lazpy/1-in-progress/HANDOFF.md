@@ -10,16 +10,17 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | Motion, host side (L5a, laz-1105, ABI 7 to 8) | .claude/worktrees/p11-motion | a006f1f9c2bd2b680 | its gate ran; report /tmp/libazahar-py-p11-motion-a-report.md |
-| Mac rerun of main's live slow files (laz-1006 gate, load was 2-3) | main | main | pytest ends; log /private/tmp/claude-501/s/701338857676/scratchpad/macgate.log |
+| Quiet phase 9 Mac rerun, fixed recipe (laz-909/911: state boot x2 on the v1.4.0 release core, then the fresh-clone suite from a bundle of tag v1.4.0) | main | main | its script prints quiet.txt; results runs/p9/911/quiet.txt, clone/mac.out |
 - laz-1100 (main): phase 11 parity, plan Rev 1 (docs/plans/phase-11.md). Waves 1-2 merged, wave 3: L7a merged, L5a running. D2 done.
 - laz-1110 (main): live parity; L4 and L7a merged (live protocol 3); L7b still to come.
-- laz-1000 (main): phase 10 live sessions; left: Mac gate rerun (running) and M4 (steps 6-7).
-- laz-900 / 909 / 911 (main): paused; phase 9 left only the quiet Mac reruns (step 8). laz-500: paused.
+- laz-1000 (main): phase 10 live sessions; Mac live gate passed 18:26 (laz-1006 Evidence); left: M4 (step 5).
+- laz-900 / 909 / 911 (main): phase 9's quiet Mac rerun is running (step 6 then only records). laz-500: paused.
 
 ## Next steps, in order
 1. When L5a hands back: read its report's verdict, merge p11-motion into main (MERGE IN PROGRESS line first), main
    fast tier, records (1105 Evidence; it stays in progress until L5b), storage rows, hours.
-2. Wave 4 L5b (motion Python and CLI, needs a brief from docs/briefs/TEMPLATE.md + plan section L5b), then D3
+2. Wave 4 L5b (motion Python and CLI): brief docs/briefs/p11-motion-b.md is ready (replace BASE with main after the
+   L5a merge; worktree p11-motion-b, map it, Evidence line on 1105, one sonnet). Then D3
    (ABI 8 on the PC, same as D2 + motion tests; D2 brief docs/briefs/p11-d2.md is the pattern; restage the PC live
    install as in D2: runs/p10/l2/stageup/install.sh --host-dll/--host-sha, move the old stage/ out first, stage_live.py
    refuses a non-empty --out), wave 5 L7b, R (opus as-built review), F, D4, E2E: plan section 5 and section 7.
@@ -30,8 +31,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 4. The 3DP session was told of the new PC install at 18:24 (77c560abb8, ABI 7, protocol 3): answer its failing verbs first.
 5. M4: phase 10 end-to-end proof (plan-10 section 6) on Mac and PC (runs/p10/e2e-<mac|pc>.txt), then phase 10
    close (laz-1006, laz-1000 to done); v1.5.0 only on Guy's word.
-6. Quiet Mac rerun (phase 9, under the Mac lock): runs/p9/909b/ab-stateboot.sh pattern and runs/p9/911/quiet.sh
-   (waits for load < 10). Then 909, 911, 900 to done.
+6. Quiet Mac rerun (running, scratch copy of runs/p9/911/quiet.sh with queueing locks): read quiet.txt and clone/mac.out,
+   Evidence on 909 and 911; if both pass, 909, 911, 900 to done (911's release step 912 still waits on Guy).
 7. The release page's notes edit (`gh release edit v1.4.0 --notes-file docs/release-notes/v1.4.0.md`): ask Guy.
 8. The PC STAMP full redeploy for v1.4.0, when quiet; tell the dependent projects the new deploy ids first.
 9. ClearCache ASK (Guy's yes): 11 phase-9 lane worktrees (0.8 GB), spent run folders runs/p9/* (1.5 GB),
