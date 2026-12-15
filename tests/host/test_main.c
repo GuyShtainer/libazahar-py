@@ -38,6 +38,7 @@ int main(void)
     test_png();
     test_sdcopy();
     test_statemeta();
+    test_rawstate();
     test_watch();
     test_profile();
     test_abi6();

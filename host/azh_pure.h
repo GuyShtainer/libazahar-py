@@ -1,5 +1,5 @@
 /* azh_pure.h: prototypes of the pure modules (version.c, crop.c, png.c, input.c, match.c, msg.c, rawcopy.c,
- * statemeta.c, watch.c, profile.c). They include only this header, azhost.h and <stdint.h>/<string.h>/zlib, never libretro or Vulkan,
+ * statemeta.c, rawstate.c, watch.c, profile.c). They include only this header, azhost.h and <stdint.h>/<string.h>/zlib, never libretro or Vulkan,
  * so the unit tests can link them alone. */
 #ifndef AZH_PURE_H
 #define AZH_PURE_H
@@ -100,5 +100,18 @@ int azh__meta_format(const azh_state_meta *m, char *buf, size_t cap);    /* byte
 int azh__meta_parse(const char *text, size_t len, azh_state_meta *m);    /* 0 or AZH_E_SAVESTATE */
 int azh__meta_write(const char *path, const azh_state_meta *m);          /* <path>.tmp then rename */
 int azh__meta_read(const char *path, azh_state_meta *m);
+/* rawstate.c (pure): the header of an in-memory state (laz-1104). Layout, little endian: "AZRS", version u32, k u32,
+ * 0 u32, frame_total u64, vblanks_total u64, app_sha256 (64 hex digits), payload length u64; then the core's buffer.
+ * The header holds no ABI number: the host's ABI changing must not refuse an old raw state. */
+#define AZH_RAW_STATE_VERSION 1
+#define AZH_RAW_HDR_BYTES 104u
+typedef struct { int32_t k; int64_t frame_total, vblanks_total; char app_sha256[65]; uint64_t payload; } azh_raw_hdr;
+/* out gets AZH_RAW_HDR_BYTES bytes (cap checked); AZH_OK or AZH_E_ARG (negative counters, bad sha, cap too small) */
+int azh__raw_encode(const azh_raw_hdr *h, uint8_t *out, size_t cap);
+/* buf of n bytes: AZH_OK, or AZH_E_SAVESTATE (short, wrong magic or version, bad sha, empty payload, a payload length
+ * that is not exactly the rest of the buffer). The payload starts at AZH_RAW_HDR_BYTES. */
+int azh__raw_decode(const uint8_t *buf, size_t n, azh_raw_hdr *h);
+/* AZH_OK when the header's app sha equals hex (64 lowercase digits, the booted app's), else AZH_E_SAVESTATE */
+int azh__raw_app_ok(const azh_raw_hdr *h, const char *hex);
 
 #endif
