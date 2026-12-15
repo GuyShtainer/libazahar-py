@@ -729,6 +729,34 @@ int azh_set_input(const int32_t rec[AZH_INPUT_INTS])
     return AZH_OK;
 }
 
+int azh_mic_feed(const char *raw_path_or_null)
+{
+    assert(azh_g.phase >= AZH_PH_NONE && azh_g.phase <= AZH_PH_DEAD);
+    if (azh_g.phase != AZH_PH_OPEN && azh_g.phase != AZH_PH_BOOTED) {
+        return azh_fail(AZH_E_ORDER, "azh_mic_feed: needs azh_open first and a live host");
+    }
+    switch (azh__mic_feed(raw_path_or_null, azh_g.phase == AZH_PH_BOOTED ? 1 : 0)) {
+    case AZH_OK:
+        return AZH_OK;
+    case AZH_E_ORDER:
+        return azh_fail(AZH_E_ORDER, "azh_mic_feed: give a feed before azh_boot to swap it later (the core asked for no mic)");
+    case AZH_E_IO:
+        return azh_fail(AZH_E_IO, "azh_mic_feed: cannot read %s", raw_path_or_null);
+    case AZH_E_NOMEM:
+        return azh_fail(AZH_E_NOMEM, "azh_mic_feed: out of memory");
+    default:
+        return azh_fail(AZH_E_ARG, "azh_mic_feed: %s must be an even size of at most %u bytes (48 kHz mono s16le)",
+                        raw_path_or_null, (unsigned)AZH_MIC_MAX_BYTES);
+    }
+}
+
+int azh_mic_info(int64_t *delivered, int64_t *due, int32_t *state, int64_t *bytes)
+{
+    assert(azh_g.phase >= AZH_PH_NONE && azh_g.phase <= AZH_PH_DEAD);
+    azh__mic_info_get(delivered, due, state, bytes);
+    return AZH_OK;
+}
+
 int azh_stats(struct azh_stats *out)
 {
 #ifdef _WIN32

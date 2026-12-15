@@ -32,7 +32,7 @@ typedef struct {
     long frames[MAX_BATCHES];
     int n_batches;
     const char *shot_list;
-    const char *inputs_file, *sd_seed, *stop_file, *stop_text, *debug_stop, *print_last, *save;
+    const char *inputs_file, *sd_seed, *stop_file, *stop_text, *debug_stop, *print_last, *save, *mic;
     long stop_every, wall_limit_ms, raw_shot;
     int stop_new;
     const char *opts[MAX_OPTS];
@@ -48,6 +48,7 @@ static int usage_error(const char *what)
                     "              [--opt key=value]... [--profile file] [--lazpy-profile file|none] [--core path] [--mvk path] [--state file]\n"
                     "              [--inputs file] [--sd-seed dir] [--stop-file rel --stop-text t [--stop-every k] [--stop-new]]\n"
                     "              [--debug-stop t] [--wall-limit-ms ms] [--raw-shot f] [--print-last-line rel] [--save file]\n"
+                    "              [--mic raw48k-mono-s16le-file]\n"
                     "       azhost layout\n");
     return AZH_EXIT_USAGE;
 }
@@ -143,6 +144,8 @@ static int set_flag(args_t *a, const char *flag, const char *val)
         return parse_long(val, 1, 2000000000L, &a->wall_limit_ms);
     } else if (strcmp(flag, "--raw-shot") == 0) {
         return parse_long(val, 1, 100000000L, &a->raw_shot);
+    } else if (strcmp(flag, "--mic") == 0) {
+        a->mic = val;
     } else if (strcmp(flag, "--opt") == 0) {
         if (a->n_opts >= MAX_OPTS) {
             return -1;
@@ -556,6 +559,9 @@ static int open_and_configure(const args_t *a)
     }
     for (i = 0; i < a->n_opts && rc == AZH_OK; i++) {
         rc = apply_pair(a->opts[i]);
+    }
+    if (rc == AZH_OK && a->mic != NULL) {
+        rc = azh_mic_feed(a->mic);              /* ABI 9: before the boot, so the core's microphone request is answered */
     }
     return rc;
 }
