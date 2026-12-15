@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 import struct
 import subprocess
+import sys
 from pathlib import Path
 from typing import Dict
 
@@ -22,11 +23,11 @@ REPO = Path(__file__).resolve().parents[2]
 
 
 def _run(host_paths, workdir: Path, scenario: str, feed: Path = None) -> str:
-    gate = REPO / "build" / "mic-gate"
+    gate = REPO / "build" / ("mic-gate.exe" if sys.platform == "win32" else "mic-gate")
     if not gate.is_file():
-        pytest.fail(f"{gate} is missing: run make build/mic-gate")
+        pytest.fail(f"{gate} is missing: run make {gate.relative_to(REPO).as_posix()}")
     folder = workdir / scenario
-    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "sys" / "Azahar" / "sdmc" / "testapp").mkdir(parents=True, exist_ok=True)   # mic_gate writes control.txt there
     argv = [str(gate), str(host_paths.app), str(host_paths.core), str(folder), scenario]
     if feed is not None:
         argv.append(str(feed))

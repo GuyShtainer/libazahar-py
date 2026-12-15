@@ -133,6 +133,11 @@ build/test-host.exe: $(WIN_TEST_SRC) $(WIN_HEADERS) $(wildcard tests/host/*.h)
 	@mkdir -p build
 	$(WIN_CC) $(WIN_CFLAGS) -ffp-contract=off -Itests/host -o $@ $(WIN_TEST_SRC) $(WIN_LDFLAGS) -lz -lpsapi -lbcrypt -lm
 
+# ABI 9 (laz-1114): the mic gate's driver over the DLL, run by tests/python/test_p12_mic_host.py (it finds the DLL beside it)
+build/mic-gate.exe: tests/mic_gate.c host/profile.c $(WIN_PLAT) build/libazhost.dll $(WIN_HEADERS)
+	$(WIN_CC) $(WIN_CFLAGS) -o $@ tests/mic_gate.c host/profile.c $(WIN_PLAT) \
+	    $(WIN_LDFLAGS) -L$(WIN_DIR) -lazhost -lpsapi -lbcrypt -lm
+
 test-version: build/test-version.exe
 	build/test-version.exe
 

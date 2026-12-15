@@ -13,7 +13,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | Phase 13 L0 test app hooks, brief docs/briefs/p13-L0.md (laz-1300) | Mac worktree .claude/worktrees/p13-app | a7c0bd039982f9304 | hands back; report /tmp/libazahar-py-p13-app-report.md |
 | Phase 12 L3a stereo Python, brief docs/briefs/p12-L3a.md (laz-1113) | Mac worktree .claude/worktrees/p12-stereo-py | a948bb906cd8fdf88 | hands back; report /tmp/libazahar-py-p12-stereo-py-report.md |
 | Phase 12 L3b mic Python, brief docs/briefs/p12-L3b.md (laz-1114) | Mac worktree .claude/worktrees/p12-mic-py | ab769f99ac7ea2f43 | hands back; report /tmp/libazahar-py-p12-mic-py-report.md |
-| Phase 12 D2 PC deploy of the ABI 9 DLL, brief docs/briefs/p12-d2.md (laz-1200) | PC D:\lazpy\p8\p12-d2 | afb2c7bd57a69dc13 | hands back; report /tmp/libazahar-py-p12-d2-report.md |
 - laz-1100: DONE 23:16 (phase 11 closed).
 - laz-1300: Guy 22:49 via 3DP goodnight round: start phase 13 once phase 12 closes, "Yes, all four (Recommended)". Night mode on from 22:49.
 - SLOWSTOP AT 05:00 2026-12-16 (Guy 23:04 via 3DP: "tell all other agents to slowstop at 5am cuz i gotta leave at 8am"): start nothing new from 05:00, let running work finish, /learn, /handoff, /progress, commit, never push; wrapped well before 08:00.
@@ -31,7 +30,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
    and LAZ_CORE_OLD=runs/p9/core-lazpy2/azahar_lazpy_libretro.dylib at load < 10; close laz-1100.
 3. Phase 12 (laz-1200, plan docs/plans/phase-12.md Rev 1, section 6/8 staging): L0 merged 9e417be; spikes both SHIP;
    L1 (right eye host) and L2 (mic host) running. Next: merge L1 and L2 (join the ABI 9 line and D5's one-line
-   conflicts), write tests/host/test_abi9.c, D2 on the PC (brief from p11-d4-final.md), then wave 3 L3a/L3b, D2b, wave 4
+   conflicts), write tests/host/test_abi9.c; D2 done 23:58 (Windows mic gate fixed; PC scratch D:\lazpy\p8\p12-d2 and p12-d2-c4 to clear at phase end), then wave 3 L3a/L3b, D2b, wave 4
    L4/E, R (opus), F, D3. HOME (1108) parked to phase 13. Then phase 13 core wave (1108 HOME patch, 1111, 1112, 1115,
    mic read size, touch fix under stereo). Guy asked 21:0x for a full-finish estimate: ~24 work hours.
 4. The 3DP session was told of the PC install at 19:23 (7028228308, ABI 8, protocol 4): answer its failing verbs first.

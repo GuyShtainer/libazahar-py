@@ -33,11 +33,7 @@ static int write_control(const char *work)
     char dir[1024];
     FILE *f;
 
-    (void)snprintf(dir, sizeof dir, "%s/sys/Azahar/sdmc/testapp", work);
-    (void)snprintf(dir, sizeof dir, "mkdir -p '%s/sys/Azahar/sdmc/testapp'", work);
-    if (system(dir) != 0) {
-        return -1;
-    }
+    /* the caller (tests/python/test_p12_mic_host.py) makes WORKDIR/sys/Azahar/sdmc/testapp: no shell, so it runs on Windows */
     (void)snprintf(dir, sizeof dir, "%s/sys/Azahar/sdmc/testapp/control.txt", work);
     f = fopen(dir, "w");
     if (f == NULL) {
