@@ -28,3 +28,9 @@ Set by the phase 11 plan.
 
 ## Lessons and notes
 - None yet.
+- 2026-12-15 (L5a/L5b, measured): the core scales gyro by wall-clock frame time: unpaced (~96 fps) the guest sees
+  0.01-0.09x of the 60 Hz value, paced 16 ms/frame 1.0-1.5x; at that pace a deg/s-for-mdps (57x) fault also lands near
+  1x, so the band catches nothing until the scale is pinned (1115). Accel: mg*512/1000 exact; neutral az -512.
+  Gyro axes in the test app: gx<-x, gy<-z, gz<-y, same signs. A host ABI bump that changes the input record size
+  cannot merge without the Python packing (main goes red: "input record 1: frame is outside 1..frames"): host and
+  Python halves of a record change merge together.

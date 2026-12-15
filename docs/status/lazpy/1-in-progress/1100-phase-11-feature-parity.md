@@ -50,3 +50,13 @@ An opus plan and one review loop pick and order the steps; each step's gate is s
   (D:\lazpy\live\host\ebbb875f34, sha 824639442c313053e86430f1fa8351c24cbd04390b4e0fa7cad66d791e2d698f), but the live
   install still runs 8778ea7b68 until the restage. L7a raised the live protocol to 3, which is Python only (the DLL is
   unchanged since ebbb875f34), so the restage stages current main with that DLL.
+- 2026-12-15 (D2 restage, measured): `stage_live.py stage --out DIR` refuses a non-empty DIR ("is not empty"), and a
+  chained `&& ... locked-install.sh` does not run, but a `;`-chained one re-uploads and installs the OLD stage
+  ("ok sha=<old>"): move the old stage/ out first and check the installed sha against main. Read back
+  D:\lazpy\live\live.env.json to confirm. Over ssh from PowerShell, `cmd /c "...live.cmd live list 2>&1"` returns 101 with
+  no output (quoting); `cmd.exe /d /c D:\lazpy\live\live.cmd live list` works; the verb needs the `live` prefix.
+- 2026-12-15 (merge gate, measured): test_p11_app_live and test_p11_motion_live write runs/p11-app and runs/p11-motion
+  in the main checkout by default (LAZ_P11_RUN_DIR overrides); the storage check then refuses every commit until they
+  are cleared: set LAZ_P11_RUN_DIR to a scratch folder in main-loop gates (lane F fixes the default).
+- 2026-12-15 (storage map, measured): a row for a path not made yet fails the check ("in-use path gone"): add the
+  /tmp report row when the report exists, make runs/<phase>/<lane> before mapping it.

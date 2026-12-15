@@ -46,3 +46,7 @@ Read this part only when you work on this item.
   tools/mknotices.py's SRC_NOTICES. release_check.py:203 needs the release tag to descend from the CI build commit,
   so a squashed p9 branch would not avoid the history choice. The main tree's old lazpy.2 dylib is kept at
   runs/p9/core-lazpy2/ before the release build overwrites build-core/ (LAZ_CORE_OLD for refusal tests).
+- 2026-12-15 (quiet rerun, measured): dl/lazpy-core/ no longer exists in main, so the default-core state-boot run fails
+  at conftest ("is missing"); the release core comes from unzipping runs/release/v1.4.0/*-macos-arm64.zip into a scratch
+  folder (LAZ_CORE). The Mac's load rose from 9 to 43 within two minutes once other jobs started: a "load < 10" wait
+  must hold through the run, or the result is load-bound again.

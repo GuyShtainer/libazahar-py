@@ -107,3 +107,6 @@ Read this part only when you work on this item.
 - The pre-push recipe as a script: runs/p9/911/pre2.sh <outdir> (bundle clone of main, links build-core and dl,
   fetch.sh --headers, make, release_check --pre-push), private needles piped on stdin; pass an absolute or
   repo-relative outdir (it absolutises it).
+- 2026-12-15 (Mac clone, measured): a clone bundle made before a restage pins the old asset hashes (fetch.sh SHA256
+  MISMATCH bcf4c683 vs 6092d50c); the right source is the published tag: `git bundle create X refs/tags/v1.4.0`,
+  clone_check --repo X --branch v1.4.0 (git clone --branch takes a tag). 550 passed, 23 skipped, rc 0 in 373 s.
