@@ -72,5 +72,7 @@ build	standing host build	2026-12-08	never (rebuildable cache)
 /tmp/libazahar-py-p10-recipe-report.md	laz-1004 lane report (L3)	2026-12-15	R as-built review reads it
 /tmp/libazahar-py-p10-pc-report.md	laz-1003 lane report (L2 part 1)	2026-12-15	R as-built review reads it
 /tmp/libazahar-py-p10-pc2-report.md	laz-1003 lane report (L2 part 2)	2026-12-15	R as-built review reads it
-.claude/worktrees/p10-f1	laz-1006 F1 lane	2026-12-15	p10-f1 merges
 /tmp/libazahar-py-p10-cstick-report.md	laz-1007 lane report	2026-12-15	phase 10 close
+/tmp/libazahar-py-p10-f1-report.md	laz-1006 F1 report	2026-12-15	phase 10 close
+/tmp/libazahar-py-p10-f1-gate.log	laz-1006 F1 gate log	2026-12-15	phase 10 close
+.claude/worktrees/p10-f2	laz-1006 F2 lane	2026-12-15	p10-f2 merges

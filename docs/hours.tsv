@@ -337,3 +337,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-15	laz-1006 R: phase 10 as-built review	phase-10	a89d43abb2108fe9e	opus	review	process	05:55	06:03	0.12	transcript
 2026-12-15	laz-1007 C build: C-stick live step	phase-10	a488b0fd43b7ac987	sonnet	build	build	06:14	06:21	0.12	transcript
 2026-12-15	laz-1000 main: review records, F1 brief + launch, C brief + launch, C merge, PC stage + smoke, records	phase-10	main	opus	main	process	06:00	06:15	0.25	transcript
+2026-12-15	laz-1006 F1 build: fix round part 1 (Mac side)	phase-10	a10cd570e8b23b969	sonnet	build	build	06:05	06:23	0.30	transcript
+2026-12-15	laz-1000 main: F1 merge + tests, F2 brief + launch, requester PASS, save point	phase-10	main	opus	main	process	06:24	06:22	-0.03	transcript
