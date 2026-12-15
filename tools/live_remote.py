@@ -189,7 +189,7 @@ def put(config: Dict[str, Any], locals_: List[str]) -> Dict[str, Any]:
     live = config["live"]
     targets = []
     for item in locals_:
-        path = Path(item)
+        path = Path(item).resolve()          # a relative path is taken against the current directory
         if not path.exists():
             return failure(f"{item} does not exist", 2)
         targets.append((path, f"{live}\\inbox\\{tree_digest(path)[:12]}-{path.name}"))

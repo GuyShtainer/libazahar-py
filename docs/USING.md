@@ -99,7 +99,7 @@ keeps lines). For replaying a session's recorded inputs see section 10a (`recipe
 Verbs: `start NAME APP [--sd-seed DIR] [--sd-file SRC=REL]... [--sd-link SRC=REL]... [--link-min MB] [--state P]
 [--idle MIN] [--log REL] [--no-exact] [--fault die|off] [--max N] [--slot-wait S] [--boot-timeout S] [--no-wait]
 [--elf P]`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--embed all|last|none] [--wait S]
-[--timeout S]`; `shot NAME`; `save-state NAME P`; `load-state NAME P [--no-show]`; `copy-sd NAME REL DEST`; `last
+[--timeout S]`; `shot NAME`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `copy-sd NAME REL DEST`; `last
 NAME`; `stop NAME [--keep]`; `list [--all]`; `clean [--all] [--older-than H]`; and `recipe`, which section 10a
 describes. `NAME` is 1 to 32 characters of `A-Z a-z 0-9 _ -`.
 
@@ -124,6 +124,12 @@ Limits per `do`: 36,000 frames, 4,096 steps and 64 shots, the automatic one incl
 
 `load-state` runs one frame and shoots it unless `--no-show`, so `save-state` followed by `wait 5` gives the same
 picture as `load-state` followed by `wait 4`.
+
+A state costs the SD's copied bytes on disk: `save-state` copies the SD into `<P>.sd/`, and the reply's `sd_bytes` is
+that folder's size and `sd_linked_bytes` the bytes of the SD's files with more than one link (best effort), which are
+hard-linked (Windows) or cloned (Mac) instead of copied. A `--sd-link` file therefore costs nothing on NTFS and APFS.
+The wait for `save-state` and `load-state` is the session's timeout plus 10 s plus the copied one-link bytes at 20 MB/s;
+`--timeout S` replaces it.
 
 The SD card is built in this order: the seed tree, then the `--sd-link` files, then the `--sd-file` copies (they replace
 the seed's file of that name). A file of `--link-min` MB or more (default 16) is cloned on macOS (APFS) or hard-linked on

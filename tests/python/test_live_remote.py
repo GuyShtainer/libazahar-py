@@ -33,6 +33,8 @@ elif mode == "help":
     sys.stdout.write("usage: libazahar live do NAME STEPS\\r\\n\\r\\noptions:\\r\\n")
 elif mode == "probe":
     sys.stdout.write("1\\r\\n0\\r\\n")
+elif mode == "probe1":
+    sys.stdout.write("0\\r\\n")
 else:
     sys.stdout.write("warming up\\r\\n" + (base / "reply.json").read_text() + "\\r\\n")
 sys.exit(0 if sys.argv[1] == "-r" else 1)
@@ -142,6 +144,18 @@ def test_put_skips_what_is_there_and_uploads_the_rest(fake: Tuple[Path, Path]) -
     assert reply["paths"][0].endswith("-one.bin") and reply["paths"][1].endswith("-two.bin")
     scps = [c for c in _calls(folder) if c[0] == "-r"]
     assert len(scps) == 1 and scps[0][1] == str(two) and scps[0][2].startswith("pc:D:/lazpy/live/inbox/")
+
+
+def test_put_takes_a_relative_path_and_a_missing_one_is_exit_2(fake: Tuple[Path, Path]) -> None:
+    config, folder = fake
+    (folder / "mode").write_text("probe1")
+    (folder / "rel.bin").write_bytes(b"1")
+    done = _tool(config, "put", "rel.bin", cwd=folder)
+    assert done.returncode == 0, done.stdout
+    scps = [c for c in _calls(folder) if c[0] == "-r"]
+    assert len(scps) == 1 and scps[0][1] == str(folder / "rel.bin")        # the local path is absolute by then
+    gone = _tool(config, "put", "nothere.bin", cwd=folder)
+    assert gone.returncode == 2 and "nothere.bin" in gone.stdout
 
 
 def test_no_config_is_exit_2() -> None:

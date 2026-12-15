@@ -728,6 +728,25 @@ def _steps_text(args: argparse.Namespace) -> str:
     return args.steps
 
 
+def _positive(text: str) -> float:
+    """argparse type: seconds above 0."""
+    try:
+        value = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a number: {text}") from None
+    if not value > 0 or value != value or value == float("inf"):
+        raise argparse.ArgumentTypeError("must be above 0")
+    return value
+
+
+def _state_args(args: argparse.Namespace) -> Dict[str, Any]:
+    """The holder's arguments of save-state and load-state: the path, and ``--timeout`` when given."""
+    out: Dict[str, Any] = {"path": str(args.path.resolve())}
+    if args.timeout is not None:
+        out["timeout"] = args.timeout
+    return out
+
+
 def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
     """Run one verb and return its reply dict (with ``exit_code``)."""
     verb = args.verb
@@ -764,9 +783,9 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
     if verb == "shot":
         return session.call("shot")
     if verb == "save-state":
-        return session.call("save_state", {"path": str(args.path.resolve())})
+        return session.call("save_state", _state_args(args))
     if verb == "load-state":
-        return session.call("load_state", {"path": str(args.path.resolve()), "no_show": args.no_show})
+        return session.call("load_state", {**_state_args(args), "no_show": args.no_show})
     if verb == "stop":
         return session.call("stop", {"keep": args.keep})
     raise ArgumentError(f"unknown verb {verb}")
@@ -862,10 +881,12 @@ def add_parser(sub: Any) -> None:
     embed_flag(p)
     p = verb("save-state", "save a state")
     p.add_argument("path", type=Path, metavar="P")
+    p.add_argument("--timeout", type=_positive, metavar="S", help="the wait for the SD copy, in seconds (default grows with the SD's copied bytes)")
     embed_flag(p)
     p = verb("load-state", "load a state; runs one frame and shoots it unless --no-show")
     p.add_argument("path", type=Path, metavar="P")
     p.add_argument("--no-show", action="store_true", help="no frame and no shot after the load")
+    p.add_argument("--timeout", type=_positive, metavar="S", help="the wait for the SD copy, in seconds (default grows with the state's copied bytes)")
     embed_flag(p)
     p = verb("copy-sd", "copy a file out of the session's SD card (also after it ended)")
     p.add_argument("rel", metavar="REL", help="the path under the SD root")

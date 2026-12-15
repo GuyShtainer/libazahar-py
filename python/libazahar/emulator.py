@@ -4,6 +4,7 @@ from __future__ import annotations
 import operator
 import os
 import shutil
+import stat
 import struct
 import sys
 import warnings
@@ -25,6 +26,7 @@ __all__ = ["Emulator"]
 MAX_FRAMES = 100_000_000
 MAX_EVERY = 100_000
 STATE_EXTRA_S = 10.0
+STATE_COPY_BPS = 20 * 1024 * 1024    # a slow-disk floor for the SD copy a state save or load makes (bytes per second)
 RECORD_FRAME_IGNORED = 1
 Options = Union[Mapping[str, str], Sequence[Tuple[str, str]], None]
 
@@ -197,6 +199,21 @@ def _samples(data: bytes) -> Any:
             out.byteswap()
         return out
     return numpy.frombuffer(data, dtype="<i2").reshape(-1, 2).astype("=i2")
+
+
+def copy_bytes(folder: Path) -> int:
+    """The bytes a state copy of ``folder`` moves: its regular files with one link (a file of more links is linked or
+    cloned by the host, so it costs nothing; best effort, 0 for a missing folder)."""
+    total = 0
+    for base, _, files in os.walk(folder):
+        for name in files:
+            try:
+                st = os.lstat(os.path.join(base, name))
+            except OSError:
+                continue
+            if stat.S_ISREG(st.st_mode) and st.st_nlink <= 1:
+                total += st.st_size
+    return total
 
 
 def sd_folder(workdir: Union[str, Path]) -> Path:
@@ -626,19 +643,29 @@ class Emulator:
         return Path(f"{prefix}_top.png"), Path(f"{prefix}_bottom.png")
 
     # ---- states ----
-    def save_state(self, path: Union[str, Path]) -> SaveInfo:
+    def _state_wait(self, folder: Path, timeout: Optional[float]) -> Wait:
+        """The wait of a state save or load: ``timeout`` if given, else this instance's timeout plus STATE_EXTRA_S plus
+        the time to copy ``folder``'s regular files of one link at STATE_COPY_BPS (hard-linked files cost nothing)."""
+        if timeout is not None:
+            return Wait(total=float(timeout))
+        return Wait(total=self.timeout + STATE_EXTRA_S + copy_bytes(folder) / STATE_COPY_BPS)
+
+    def save_state(self, path: Union[str, Path], timeout: Optional[float] = None) -> SaveInfo:
         """Save a state at ``path`` (plus ``<path>.sd/`` and ``<path>.meta``). ``SaveInfo.k`` is the number of guest
-        VBlanks the save's drain ran; a state "at frame N" is at N + k. Raises StateError."""
+        VBlanks the save's drain ran; a state "at frame N" is at N + k. The wait grows with the SD's bytes that are
+        copied (``timeout`` seconds, if given, replaces it). Raises StateError."""
         self._live()
         target = str(Path(path).resolve())
         Path(target).parent.mkdir(parents=True, exist_ok=True)
-        _, k = self._client.request("save_state", (target,), Wait(total=self.timeout + STATE_EXTRA_S))
+        _, k = self._client.request("save_state", (target,), self._state_wait(self._sd, timeout))
         return SaveInfo(path=Path(target), k=int(k), frame_total=self.frame_total)
 
-    def load_state(self, path: Union[str, Path]) -> None:
-        """Restore a state made by the same app; the SD folder becomes the snapshot's. Raises StateError."""
+    def load_state(self, path: Union[str, Path], timeout: Optional[float] = None) -> None:
+        """Restore a state made by the same app; the SD folder becomes the snapshot's. The wait grows with the
+        state's copied SD bytes (``timeout`` seconds, if given, replaces it). Raises StateError."""
         self._live()
-        self._client.request("load_state", (str(Path(path).resolve()),), Wait(total=self.timeout + STATE_EXTRA_S))
+        target = str(Path(path).resolve())
+        self._client.request("load_state", (target,), self._state_wait(Path(target + ".sd"), timeout))
 
     def threads(self) -> Tuple[ThreadInfo, ...]:
         """Every guest thread on every core, with its pc, lr, sp and cpsr, read between batches (core lazpy.2).
