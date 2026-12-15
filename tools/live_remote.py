@@ -46,6 +46,11 @@ def remote_command(config: Dict[str, Any], argv: Sequence[str], route: Optional[
     for item in argv:
         if '"' in item:
             raise ValueError("a double quote in an argument cannot cross the ssh shell (use --b64 for steps)")
+        if item == "":
+            raise ValueError("an empty argument is dropped by PowerShell 5.1 on its way to the program: give it a value")
+        if item.endswith("\\") and (" " in item or "\t" in item):
+            raise ValueError(f"an argument with a space that ends in a backslash is mangled by PowerShell 5.1: {item!r} "
+                             "(drop the trailing backslash)")
     head = f"$env:LAZ_LIVE_ROUTE={ps_quote(route)}; " if route else ""
     words = " ".join(ps_quote(item) for item in argv)
     return f"{head}& {ps_quote(config['python'])} -X utf8 -I {ps_quote(config['launcher'])} live {words}; exit $LASTEXITCODE"

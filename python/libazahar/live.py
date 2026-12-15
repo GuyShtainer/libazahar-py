@@ -41,6 +41,8 @@ DEFAULT_MAX = 2
 MAX_LIVE = 4
 POLL_S = 0.05
 CLAIM_TRIES = 200
+LOCK_TRIES = 10
+LOCK_TRY_S = 0.02
 ENV_EXACT = frozenset(["PATH", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "TEMP", "TMP", "LOCALAPPDATA",
                        "APPDATA", "USERPROFILE", "USERNAME", "HOME", "NUMBER_OF_PROCESSORS", "TMPDIR"])
 ENV_PREFIXES = ("LAZ_", "VK_", "MVK_", "PROCESSOR_")
@@ -149,7 +151,12 @@ def _claim(root: Path, name: str) -> Tuple[Path, _slots.Slot]:
         os.chmod(folder, 0o700)
         if sys.platform == "win32":                 # m2: the folder is the user's alone before any file is made in it
             _protect_folder(folder)
-        lock = _slots.try_lock(folder / "start.lock")
+        lock = None
+        for _ in range(LOCK_TRIES):                 # m7: a list or clean probe holds the lock for a moment: retry ~200 ms
+            lock = _slots.try_lock(folder / "start.lock")
+            if lock is not None:
+                break
+            time.sleep(LOCK_TRY_S)
         if lock is None:
             raise ArgumentError(f"session {name} is already running")
         return folder, lock
@@ -622,21 +629,35 @@ def clean(all: bool = False, older_than_h: float = 0.0) -> List[str]:
     if (root / "_ended").is_dir():
         folders += [p for p in sorted((root / "_ended").iterdir()) if p.is_dir()]
     for folder in folders:
-        if _alive(folder) or time.time() - folder.stat().st_mtime < older_than_h * 3600:
-            continue
-        if all:
-            shutil.rmtree(folder, ignore_errors=True)
-        else:
-            keep = [f for f in folder.iterdir() if f.name == "end.json" or re.match(r"recipe-.*\.txt$", f.name)]
-            if not keep and not (folder / "end.json").exists() and _read_json(folder / "ready.json") is None \
-                    and _read_json(folder / "session.json") is None:
+        claim = None
+        if folder.parent == root:                   # m7: a start for this name holds .NAME.claim while it makes its folder
+            claim = _slots.try_lock(root / f".{folder.name}.claim")
+            if claim is None:
                 continue
-            for item in folder.iterdir():
-                if item in keep:
-                    continue
-                shutil.rmtree(item, ignore_errors=True) if item.is_dir() else item.unlink(missing_ok=True)
-        removed.append(str(folder.relative_to(root)))
+        try:
+            if _alive(folder) or time.time() - folder.stat().st_mtime < older_than_h * 3600:
+                continue
+            _clean_one(root, folder, all, removed)
+        finally:
+            if claim is not None:
+                claim.release()
     return removed
+
+
+def _clean_one(root: Path, folder: Path, all: bool, removed: List[str]) -> None:
+    """The body of ``clean`` for one dead session folder."""
+    if all:
+        shutil.rmtree(folder, ignore_errors=True)
+    else:
+        keep = [f for f in folder.iterdir() if f.name == "end.json" or re.match(r"recipe-.*\.txt$", f.name)]
+        if not keep and not (folder / "end.json").exists() and _read_json(folder / "ready.json") is None \
+                and _read_json(folder / "session.json") is None:
+            return
+        for item in folder.iterdir():
+            if item in keep:
+                continue
+            shutil.rmtree(item, ignore_errors=True) if item.is_dir() else item.unlink(missing_ok=True)
+    removed.append(str(folder.relative_to(root)))
 
 
 # ---- the command line ----
@@ -727,15 +748,14 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
     if verb == "recipe":
         from ._live_recipe import recipe_reply
         return recipe_reply(args.name, args.segment, args.out)
-    _check_name(args.name)
     if verb in ("copy-sd", "last"):
-        folder = live_root() / args.name
-        if not folder.is_dir():
-            raise SessionNotFound(f"no live session named {args.name}")
+        from ._live_recipe import session_folder     # m11: a plain name or _ended/<name>-<stamp>, as ``recipe`` takes
+        folder = session_folder(args.name)
         session = LiveSession(args.name, folder)
         if verb == "last":
             return session.last() if _read_json(folder / "last.json") else _raise(ArgumentError("no reply yet: run a do first"))
         return session.copy_sd(args.rel, args.dest)
+    _check_name(args.name)
     session = attach(args.name) if verb != "wait" else _attach_any(args.name)
     if verb == "wait":
         return {"ok": True, "exit_code": 0, "op": "wait", **session.wait(args.timeout)}

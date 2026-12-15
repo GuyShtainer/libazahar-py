@@ -217,3 +217,38 @@ def test_clean_keeps_end_json_of_a_stopped_session(cli) -> None:
     code, cleaned = cli("live", "clean")
     assert code == 0 and "k2" in cleaned["removed"]
     assert (_folder("k2") / "end.json").is_file() and (_folder("k2") / "recipe-1.txt").is_file()
+
+
+def test_m7_a_start_survives_a_probe_holding_start_lock(env, monkeypatch) -> None:  # noqa: F811
+    """m7: ``list``/``clean`` take ``start.lock`` for a moment; a start that meets it retries instead of failing."""
+    import threading
+    from libazahar import _slots, live
+    real = _slots.try_lock
+    seen = {"misses": 0}
+
+    def flaky(path):
+        if path.name == "start.lock" and seen["misses"] < 3:
+            seen["misses"] += 1
+            return None                                        # a probe holds it
+        return real(path)
+
+    monkeypatch.setattr(live._slots, "try_lock", flaky)
+    session = live.start("m7a", env)
+    try:
+        assert seen["misses"] == 3
+    finally:
+        session.stop()
+
+
+def test_m7_clean_skips_a_name_whose_claim_is_held(env) -> None:  # noqa: F811
+    from libazahar import _slots, live
+    root = live.live_root()
+    (root / "m7b").mkdir(parents=True)
+    (root / "m7b" / "end.json").write_text("{}")
+    claim = _slots.try_lock(root / ".m7b.claim")
+    try:
+        assert live.clean(all=True) == []
+        assert (root / "m7b").exists()
+    finally:
+        claim.release()
+    assert live.clean(all=True) == ["m7b"]

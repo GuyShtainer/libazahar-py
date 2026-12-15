@@ -296,6 +296,7 @@ class Holder:
                 sha.update(chunk)
         header = [f"# libazahar live recipe, session {self.name}, segment {self.segment}",
                   f"# app: {cfg['app']} sha256={sha.hexdigest()}",
+                  *([f"# elf: {cfg['elf']}"] if cfg.get("elf") else []),
                   f"# seed: {cfg.get('sd_seed') or 'none'}" + ("" if first else " (a replay of this segment drops --sd-seed)"),
                   *[f"# sd-file: {s}={r}" for s, r in cfg["sd_files"]],
                   *[f"# sd-link: {s}={r}" for s, r in cfg["sd_links"]],

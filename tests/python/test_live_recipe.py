@@ -173,3 +173,37 @@ def test_a_zero_frame_do_records_its_inputs_once(cli, tmp_path) -> None:
     frames = [int(r[0]) for r in rows]
     assert frames == sorted(frames) and len(frames) == len(set(frames)), rows
     assert rows[-1][0] == "4" and rows[-1][1] != "0", rows       # B is held from frame 4 (the state at the do's start)
+
+
+def test_m11_the_replay_carries_elf_and_warns_when_the_app_changed(cli, tmp_path) -> None:
+    elf = tmp_path / "app.elf"
+    elf.write_bytes(b"e")
+    session(cli, "r12", "--elf", elf)
+    code, reply = cli("live", "recipe", "r12")
+    argv = reply["command"]
+    assert code == 0 and argv[argv.index("--elf") + 1] == str(elf.resolve()), argv
+    assert not any("has changed" in c for c in reply["caveats"])
+    cli.app.write_bytes(b"another build")
+    code, reply = cli("live", "recipe", "r12")
+    assert code == 0 and any("has changed since the session" in c for c in reply["caveats"]), reply["caveats"]
+    cli.app.unlink()
+    code, reply = cli("live", "recipe", "r12")
+    assert code == 0 and any("cannot be read now" in c for c in reply["caveats"]), reply["caveats"]
+
+
+def test_m11_copy_sd_and_last_take_an_ended_name(cli, tmp_path) -> None:
+    seed = tmp_path / "seed"
+    (seed / "testapp").mkdir(parents=True)
+    (seed / "testapp" / "log.txt").write_text("hello\n")
+    session(cli, "r13", "--sd-seed", seed)
+    assert cli("live", "stop", "r13", "--keep")[0] == 0
+    session(cli, "r13")                                 # the second start retires the first into _ended/
+    code, listing = cli("live", "list", "--all")
+    ended = [r["name"] for r in listing["sessions"] if r["name"].startswith("_ended/r13-")]
+    assert ended
+    dest = tmp_path / "out.txt"
+    code, got = cli("live", "copy-sd", ended[0], "testapp/log.txt", dest)
+    assert code == 0 and dest.read_text() == "hello\n", got
+    code, last = cli("live", "last", ended[0])
+    assert code == 0 and last.get("op") == "do", last
+    cli("live", "stop", "r13")
