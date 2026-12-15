@@ -27,6 +27,10 @@ build/libazhost.dylib: $(LIB_OBJ) host/libazhost.exports
 build/azhost: build/obj/azhost_main.o build/obj/sdcopy.o build/obj/profile.o build/obj/input.o build/obj/msg.o build/libazhost.dylib
 	$(CC) -o $@ build/obj/azhost_main.o build/obj/sdcopy.o build/obj/profile.o build/obj/input.o build/obj/msg.o -lm -Lbuild -lazhost -Wl,-rpath,@loader_path
 
+# ABI 9 (laz-1114): the mic gate's driver over the library, run by tests/python/test_p12_mic_host.py
+build/mic-gate: tests/mic_gate.c build/libazhost.dylib build/obj/profile.o $(HEADERS)
+	$(CC) $(CFLAGS) -o $@ tests/mic_gate.c build/obj/profile.o -Lbuild -lazhost -Wl,-rpath,@loader_path
+
 # static analysis: one pass per host source, no .plist output
 check:
 	tools/check-obinary.sh
