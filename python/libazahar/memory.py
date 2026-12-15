@@ -326,7 +326,7 @@ class Memory:
                domain: Union[None, str, Domain, Sequence[Union[str, Domain]]] = None, limit: int = 10000,
                align: Optional[int] = None) -> SearchResults:
         """Find ``value`` in guest memory: an int (``width`` 1, 2, 4 or 8 bytes, little-endian; default 4) or a bytes
-        pattern. ``domain`` is a name, a ``Domain`` or a list of them; the default is image, heap, stack, shared,
+        pattern of at most 4096 bytes (ArgumentError beyond). ``domain`` is a name, a ``Domain`` or a list of them; the default is image, heap, stack, shared,
         linear and TLS (VRAM, DSP, config and the shared page only when named). ``align`` is the address step a match
         must have: the width for an int, 1 for bytes. At most ``limit`` addresses come back; ``truncated`` says there
         were more. Reads run in chunks that overlap by the pattern length minus one, so a match across a chunk edge is

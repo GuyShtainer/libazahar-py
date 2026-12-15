@@ -345,7 +345,8 @@ One record per line: `frame buttons touch_x touch_y touch_down circle_x circle_y
 `python -m libazahar run` optionally `cstick_x cstick_y` after them (9 fields) and then `accel_x accel_y accel_z gyro_x
 gyro_y gyro_z` (15 fields; milli-g and milli-degrees per second, section 6b). Any other count is an error. `azhost
 --inputs` reads 7, 9 or 15 fields too. In a 9-field record the C-stick is part of the whole held state; a 7-field
-record leaves it as it was; a 7 or 9-field record leaves motion as it was (neutral until a 15-field one). A live session's recipe writes 9 fields from the first record whose
+record gives none: once a 9 or 15-field record has been read, a later shorter one returns the C-stick to centre, and once a
+15-field one has, a later shorter one returns motion to neutral (the same as `azhost --inputs`). A live session's recipe writes 9 fields from the first record whose
 C-stick is off centre, and on the record that centres it, and 7 otherwise. Fields are separated by
 spaces, tabs or commas. Each field is decimal (with an optional `-`) or `0x` / `0X` hex. A leading `0` does not mean
 octal: `010` is 10 and `0x10` is 16; `0x0x10` is an error.
@@ -605,7 +606,7 @@ name or a name defined twice at different addresses is an `ArgumentError`; `emu.
 `emu.memory.domain("heap")` returns one. A window with several runs gets `heap`, `heap.2`, ...; the main thread's stack is
 `stack`. The names are `image`, `heap`, `stack`, `shared`, `linear`, `extra`, `vram`, `dsp`, `config`, `sharedpage`, `tls`.
 The list comes from a quiet page probe (no host.log lines) and skips alias windows, so no address appears twice. It is
-cached and dropped on `run`, `load_state` and `reset`. The stock core raises `NeedsLazpyCore`. `run --domains` prints
+cached and dropped on `run`, `load_state`, `load_raw_state` and `reset`. The stock core raises `NeedsLazpyCore`. `run --domains` prints
 `domain NAME base=0x... size=0x...` after the run (and `"domains"` in `--json`; absent after a guest exit).
 
 **Search.** `emu.memory.search(value, width=4, domain=None, limit=10000, align=None)` finds an int (1, 2, 4 or 8 bytes,
@@ -765,7 +766,7 @@ lines) or a list of code lines (one enabled cheat is written around them: `["0XX
 `Emulator(keyboard_text=...)` and `run --keyboard-text TEXT` set the text the app's software keyboard returns. The
 core answers every keyboard with the console's user name, so this sets that name: 1 to 10 characters (UTF-16 units),
 else `ArgumentError`; it is refused together with `state=` (the state carries its own name). Python patches the name
-block `0xA0000` of the config file (`sys/Azahar/nand/data/000...0/sysdata/00010017/00000000/config`) in place; the
+block `0xA0000` of the config file (the system settings file `config` in the NAND's `00010017` save folder) in place; the
 file is never deleted, because the core would draw a new random console id. In a fresh workdir the file does not
 exist yet: Python boots once, closes, patches the file, and boots again. The first patch saves the original name
 beside the file as `config.lazpy-orig`; a later run with `keyboard_text=None` restores it, so a default run sees
