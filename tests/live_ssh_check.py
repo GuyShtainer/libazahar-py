@@ -24,6 +24,7 @@ import live_remote as remote  # noqa: E402
 NAMES = ("p10chk-a", "p10chk-b", "p10chk-i")
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 START_LIMIT_S = 60.0
+GONE_LIMIT_S = 15.0
 
 
 class Fail(Exception):
@@ -71,6 +72,17 @@ class Check:
         parts = "; ".join(f"tasklist /FI 'PID eq {pid}'" for pid in pids)
         text = remote.run_ssh(self.config, parts).stdout
         return text.count("No tasks are running") == len(pids)
+
+    def wait_gone(self, pids: List[int], limit_s: float = GONE_LIMIT_S, step_s: float = 1.0) -> bool:
+        """``gone`` polled every ``step_s`` for up to ``limit_s``: the holder and worker exit after ``stop`` replies
+        (review F10), so the instant after it a process may still be listed. True as soon as none is."""
+        deadline = time.monotonic() + limit_s
+        while True:
+            if self.gone(pids):
+                return True
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(step_s)
 
 
 def check_shots(reply: Dict[str, Any]) -> None:
@@ -123,8 +135,8 @@ def run(check: Check, survive_min: float, short_wait_min: float) -> str:
         raise Fail(f"do a at {survive_min:g} min failed")
     if not check.verb("stop", "p10chk-a").get("ok"):
         raise Fail("stop a failed")
-    if not check.gone(pids):
-        raise Fail(f"processes left of {pids}")
+    if not check.wait_gone(pids):
+        raise Fail(f"processes left of {pids} after {GONE_LIMIT_S:g} s")
     start_i = check.verb("start", "p10chk-i", app, "--idle", "1", route="a")
     if not start_i.get("ok"):
         raise Fail(f"start i: {json.dumps(start_i)[:300]}")
