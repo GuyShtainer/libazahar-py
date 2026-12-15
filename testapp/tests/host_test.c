@@ -62,6 +62,20 @@ static void test_hooks(void)
     check(parse("cheatword=0\nkbd=2\nmotion=x\n", &c) == 3 && c.cheatword == 0 && c.kbd == 0 && c.motion == 0,
           "bad hook values keep the hooks off");
     char buf[LAZ_LOG_LINE_MAX];
+    check(parse("stereo=1\nmic=1\n", &c) == 0 && c.stereo == 1 && c.mic == 1 && c.motion == 0, "stereo and mic keys");
+    check(parse("stereo=2\nmic=x\n", &c) == 2 && c.stereo == 0 && c.mic == 0, "bad stereo and mic values");
+    check(parse("", &c) == 0 && c.stereo == 0 && c.mic == 0, "stereo and mic off by default");
+    check(parse("mic=1\nkbd=1\nstereo=1\ncheatword=1\nmotion=1\n", &c) == 0 &&
+              control_hooks(&c, buf, sizeof(buf)) == 31 && strcmp(buf, "cheatword,kbd,motion,stereo,mic") == 0,
+          "hooks list in fixed order");
+    check(parse("mic=1\n", &c) == 0 && control_hooks(&c, buf, sizeof(buf)) == 3 && strcmp(buf, "mic") == 0,
+          "hooks list, one key");
+    check(parse("draw=3d\n", &c) == 0 && control_hooks(&c, buf, sizeof(buf)) == 0 && buf[0] == '\0',
+          "hooks list empty when none");
+    check(parse("stereo=1\nmic=1\n", &c) == 0 && control_hooks(&c, buf, 6) == 0 && buf[0] == '\0',
+          "hooks list too small");
+    check(record_fmt_mic(buf, sizeof(buf), 10, 4096, -3, 7, 120) > 0 &&
+              strcmp(buf, "mic f=10 off=4096 first=-3 last=7 n=120\n") == 0, "mic line format");
     check(record_fmt_cheat(buf, sizeof(buf), 30, 0x1A2B3C4Du) > 0 && strcmp(buf, "cheat f=30 word=1a2b3c4d\n") == 0,
           "cheat line format");
     check(record_fmt_kbd(buf, sizeof(buf), 2, 1, "hi\x01zz") > 0 && strcmp(buf, "kbd f=2 button=1 text=hi\n") == 0,
@@ -78,9 +92,12 @@ static void test_record(void)
     check(sizeof(r) == 32 && r.magic == 0x4C415A52u, "record size and magic");
     check(record_fmt_frame(buf, sizeof(buf), &r, 1234) > 0, "frame line fits");
     check(strcmp(buf, "f=7 v=8 s=99 t=1234 k=00100001 tx=12 ty=34 td=1 cx=-5 cy=6\n") == 0, "frame line format");
-    check(record_fmt_start(buf, sizeof(buf), 0x1000, 0x2000, 32, 1, 1, 2, 3, 4) > 0, "start fits");
+    check(record_fmt_start(buf, sizeof(buf), 0x1000, 0x2000, 32, 1, 1, 2, 3, 4, "") > 0, "start fits");
     check(strcmp(buf, "start addr_global=0x00001000 addr_heap=0x00002000 size=32 mode=3d break_at=1 exit_at=2 "
-                      "ready_at=3 boot_frames=4\n") == 0, "start line format");
+                      "ready_at=3 boot_frames=4 hooks=\n") == 0, "start line format, no hooks");
+    check(record_fmt_start(buf, sizeof(buf), 0x1000, 0x2000, 32, 0, 0, 0, 0, 0, "stereo,mic") > 0 &&
+              strstr(buf, "boot_frames=0 hooks=stereo,mic\n") != NULL, "start line with hooks");
+    check(record_fmt_start(buf, sizeof(buf), 0, 0, 0, 0, 0, 0, 0, 0, NULL) == 0, "start line needs a hooks string");
     check(record_fmt_event(buf, sizeof(buf), "break", 120, 121) > 0 && strcmp(buf, "break f=120 v=121\n") == 0,
           "event line format");
     check(record_fmt_booted(buf, sizeof(buf), 90, 91, 0xBEEF) > 0 && strcmp(buf, "booted f=90 v=91 sum=0000beef\n") == 0,

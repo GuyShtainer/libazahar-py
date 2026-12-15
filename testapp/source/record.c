@@ -34,18 +34,19 @@ void record_fill(laz_record *rec, uint32_t frame, uint32_t vblank, uint32_t keys
 }
 
 int record_fmt_start(char *buf, size_t cap, uintptr_t addr_global, uintptr_t addr_heap, unsigned size,
-                     int mode3d, uint32_t break_at, uint32_t exit_at, uint32_t ready_at, uint32_t boot_frames)
+                     int mode3d, uint32_t break_at, uint32_t exit_at, uint32_t ready_at, uint32_t boot_frames,
+                     const char *hooks)
 {
-    if (buf == NULL || cap == 0) {
+    if (buf == NULL || cap == 0 || hooks == NULL) {
         return 0;
     }
     assert(cap > 0);
     int n = snprintf(buf, cap,
                      "start addr_global=0x%08lx addr_heap=0x%08lx size=%u mode=%s break_at=%lu exit_at=%lu "
-                     "ready_at=%lu boot_frames=%lu\n",
+                     "ready_at=%lu boot_frames=%lu hooks=%s\n",
                      (unsigned long)addr_global, (unsigned long)addr_heap, size, mode3d ? "3d" : "2d",
                      (unsigned long)break_at, (unsigned long)exit_at, (unsigned long)ready_at,
-                     (unsigned long)boot_frames);
+                     (unsigned long)boot_frames, hooks);
     return finish(n, cap);
 }
 
@@ -134,4 +135,14 @@ int record_fmt_motion(char *buf, size_t cap, uint32_t frame, int ax, int ay, int
     assert(cap > 0);
     return finish(snprintf(buf, cap, "motion f=%lu ax=%d ay=%d az=%d gx=%d gy=%d gz=%d\n", (unsigned long)frame, ax, ay,
                            az, gx, gy, gz), cap);
+}
+
+int record_fmt_mic(char *buf, size_t cap, uint32_t frame, uint32_t off, int first, int last, uint32_t n)
+{
+    if (buf == NULL || cap == 0) {
+        return 0;
+    }
+    assert(cap > 0);
+    return finish(snprintf(buf, cap, "mic f=%lu off=%lu first=%d last=%d n=%lu\n", (unsigned long)frame,
+                           (unsigned long)off, first, last, (unsigned long)n), cap);
 }

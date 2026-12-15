@@ -3,6 +3,7 @@
 // The app never exits on a button (START included): it leaves on aptMainLoop() false, at exit_at, or at the frame cap.
 #include <3ds.h>
 #include <assert.h>
+#include <malloc.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -21,6 +22,9 @@ enum {
     LAZ_CONTROL_BUF = 1100,
     LAZ_CHEAT_EVERY = 30,
     LAZ_MOTION_EVERY = 10,
+    LAZ_MIC_EVERY = 10,
+    LAZ_MIC_BUF = 0x30000,            // the shared buffer: 0x1000-aligned, as micInit requires
+    LAZ_HOOKS_MAX = 48,
 };
 
 static laz_control g_ctl;
@@ -30,6 +34,7 @@ static volatile uint32_t g_cheat_word = 0x1A2B3C4Du;  // opt-in hook "cheatword"
 static volatile uint32_t g_vblank;
 static uint32_t g_spin_buf[LAZ_SPIN_WORDS];
 static uint32_t g_xorshift = 2463534242u;
+static u8 *g_mic_buf;  // opt-in hook "mic" (laz-1200): NULL unless micInit succeeded
 
 // The one function pointer the app passes: libctru's GSP event thread calls this on every VBlank0.
 // It is registered once at start, before citro3d exists (citro3d owns the single VBlank0 slot after C3D_Init).
@@ -57,12 +62,58 @@ static void put_event(const char *kind, uint32_t f, uint32_t v)
     put(buf, record_fmt_event(buf, sizeof(buf), kind, f, v));
 }
 
+// Opt-in hook "mic": a 0x1000-aligned shared buffer, micInit, then looped PCM16 sampling at 32730 Hz.
+static void mic_start(void)
+{
+    char buf[LAZ_LOG_LINE_MAX];
+    g_mic_buf = memalign(0x1000, LAZ_MIC_BUF);
+    if (g_mic_buf == NULL) {
+        return;
+    }
+    memset(g_mic_buf, 0, LAZ_MIC_BUF);
+    if (R_FAILED(micInit(g_mic_buf, LAZ_MIC_BUF))) {
+        free(g_mic_buf);
+        g_mic_buf = NULL;
+        put(buf, record_fmt_event(buf, sizeof(buf), "mic init failed", 0, 0));
+        return;
+    }
+    (void)MICU_StartSampling(MICU_ENCODING_PCM16_SIGNED, MICU_SAMPLE_RATE_32730, 0, micGetSampleDataSize(), true);
+}
+
+static void mic_stop(void)
+{
+    if (g_mic_buf != NULL) {
+        (void)MICU_StopSampling();
+        micExit();
+        free(g_mic_buf);
+        g_mic_buf = NULL;
+    }
+}
+
+// The mic row: the last-sample offset, the first and the newest PCM16 sample, and the count of non-zero samples.
+static void hook_mic(uint32_t f)
+{
+    char buf[LAZ_LOG_LINE_MAX];
+    const uint32_t size = micGetSampleDataSize();
+    const uint32_t count = size / 2u;
+    const uint32_t off = micGetLastSampleOffset();
+    const int16_t *s = (const int16_t *)(const void *)g_mic_buf;
+    uint32_t n = 0;
+    for (uint32_t i = 0; i < count; i++) {
+        n += s[i] != 0;
+    }
+    const uint32_t newest = (off / 2u) % (count > 0 ? count : 1u);
+    put(buf, record_fmt_mic(buf, sizeof(buf), f, off, count > 0 ? s[0] : 0, count > 0 ? s[newest] : 0, n));
+}
+
 static int app_init(void)
 {
     char text[LAZ_CONTROL_BUF];
     char buf[LAZ_LOG_LINE_MAX];
 
     gfxInitDefault();
+    // The right eye is only drawn when the stereo hook asks, so the control file is read first (control.txt needs
+    // no graphics); gfxSet3D only has to come before the first frame is swapped.
     gspSetEventCallback(GSPGPU_EVENT_VBlank0, on_vblank, NULL, false);
     if (sdlog_init() != 0) {
         (void)svcOutputDebugString("testapp: SD archive failed", 26);
@@ -78,15 +129,23 @@ static int app_init(void)
         (void)HIDUSER_EnableAccelerometer();
         (void)HIDUSER_EnableGyroscope();
     }
+    if (g_ctl.stereo) {
+        gfxSet3D(true);
+    }
+    if (g_ctl.mic) {
+        mic_start();
+    }
     g_heap_record = malloc(sizeof(*g_heap_record));
     if (g_heap_record == NULL) {
         return -1;
     }
     memset(g_heap_record, 0, sizeof(*g_heap_record));
     memset(&g_record, 0, sizeof(g_record));
+    char hooks[LAZ_HOOKS_MAX];
+    (void)control_hooks(&g_ctl, hooks, sizeof(hooks));
     put(buf, record_fmt_start(buf, sizeof(buf), (uintptr_t)&g_record, (uintptr_t)g_heap_record,
                               (unsigned)sizeof(laz_record), g_ctl.mode3d, g_ctl.break_at, g_ctl.exit_at,
-                              g_ctl.ready_at, g_ctl.boot_frames));
+                              g_ctl.ready_at, g_ctl.boot_frames, hooks));
     for (uint32_t i = 0; i < g_ctl.error_count && i < LAZ_CONTROL_MAX_LINES + 1u; i++) {
         put(buf, record_fmt_control_error(buf, sizeof(buf), g_ctl.error_line[i]));
     }
@@ -187,12 +246,17 @@ static void draw_frame_2d(uint32_t f)
     assert(f > g_ctl.boot_frames);
     uint8_t *top = gfxGetFramebuffer(GFX_TOP, GFX_LEFT, NULL, NULL);
     uint8_t *bottom = gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, NULL, NULL);
-    if (top == NULL || bottom == NULL) {
+    uint8_t *right = g_ctl.stereo ? gfxGetFramebuffer(GFX_TOP, GFX_RIGHT, NULL, NULL) : NULL;
+    if (top == NULL || bottom == NULL || (g_ctl.stereo && right == NULL)) {
         return;
     }
     if (f == g_ctl.boot_frames + 1u || f == g_ctl.boot_frames + 2u) {
         draw_background(top, LAZ_TOP_W);
         draw_markers_on(top, LAZ_TOP_W, 1);
+        if (right != NULL) {
+            draw_background_right(right, LAZ_TOP_W);
+            draw_markers_on(right, LAZ_TOP_W, 1);
+        }
         draw_background(bottom, LAZ_BOTTOM_W);
         draw_markers_on(bottom, LAZ_BOTTOM_W, 0);
     }
@@ -229,6 +293,9 @@ static void run_hooks(uint32_t f)
         hidAccelRead(&accel);
         hidGyroRead(&gyro);
         put(buf, record_fmt_motion(buf, sizeof(buf), f, accel.x, accel.y, accel.z, gyro.x, gyro.y, gyro.z));
+    }
+    if (g_ctl.mic && g_mic_buf != NULL && f % LAZ_MIC_EVERY == 0) {
+        hook_mic(f);
     }
 }
 
@@ -273,7 +340,7 @@ int main(void)
                 stencil_idle_frame();
             }
             stencil_exit();
-        } else if (g_ctl.mode3d && scene3d_init() != 0) {
+        } else if (g_ctl.mode3d && scene3d_init((int)g_ctl.stereo) != 0) {
             put_event("scene3d init failed", 0, 0);
             rc = 1;
         } else {
@@ -287,6 +354,7 @@ int main(void)
         (void)HIDUSER_DisableGyroscope();
         (void)HIDUSER_DisableAccelerometer();
     }
+    mic_stop();
     sdlog_close();
     free(g_heap_record);
     gfxExit();

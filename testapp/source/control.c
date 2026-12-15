@@ -85,6 +85,12 @@ static int apply_line(const char *line, uint32_t n, laz_control *ctl)
     if (key_is(line, klen, "motion")) {
         return parse_number(val, vlen, 1, 1, &ctl->motion);
     }
+    if (key_is(line, klen, "stereo")) {
+        return parse_number(val, vlen, 1, 1, &ctl->stereo);
+    }
+    if (key_is(line, klen, "mic")) {
+        return parse_number(val, vlen, 1, 1, &ctl->mic);
+    }
     return 0;
 }
 
@@ -133,4 +139,38 @@ uint32_t control_parse(const char *text, uint32_t len, laz_control *ctl)
         }
     }
     return ctl->error_count;
+}
+
+uint32_t control_hooks(const laz_control *ctl, char *buf, uint32_t cap)
+{
+    if (buf == NULL || cap == 0) {
+        return 0;
+    }
+    buf[0] = '\0';
+    if (ctl == NULL) {
+        return 0;
+    }
+    const struct {
+        uint32_t on;
+        const char *name;
+    } hooks[] = {{ctl->cheatword, "cheatword"}, {ctl->kbd, "kbd"}, {ctl->motion, "motion"},
+                 {ctl->stereo, "stereo"}, {ctl->mic, "mic"}};
+    uint32_t len = 0;
+    for (uint32_t i = 0; i < sizeof(hooks) / sizeof(hooks[0]); i++) {
+        if (!hooks[i].on) {
+            continue;
+        }
+        const uint32_t add = (uint32_t)strlen(hooks[i].name) + (len > 0 ? 1u : 0u);
+        if (len + add + 1u > cap) {
+            buf[0] = '\0';
+            return 0;
+        }
+        if (len > 0) {
+            buf[len++] = ',';
+        }
+        memcpy(buf + len, hooks[i].name, strlen(hooks[i].name));
+        len += (uint32_t)strlen(hooks[i].name);
+        buf[len] = '\0';
+    }
+    return len;
 }

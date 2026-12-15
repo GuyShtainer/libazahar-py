@@ -6,7 +6,8 @@
 #include <stdint.h>
 
 // Start citro3d and citro2d, create both screen targets and load the shader. Returns 0 on success.
-int scene3d_init(void);
+// stereo = 1 also creates the right-eye top target.
+int scene3d_init(int stereo);
 // Wait for the VBlank and open the frame (C3D_FrameBegin with SYNCDRAW, which blocks and cannot fail).
 void scene3d_begin(void);
 // citro3d's VBlank counter (our `v` in 3D mode).

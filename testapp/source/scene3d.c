@@ -19,6 +19,7 @@ typedef struct {
 enum { LAZ_TRI_VERTS = 3, LAZ_VBO_COUNT = 2 };
 
 static C3D_RenderTarget *g_top;
+static C3D_RenderTarget *g_top_right;  // stereo hook only; cleared to the right-eye colour
 static C3D_RenderTarget *g_bottom;
 static DVLB_s *g_dvlb;
 static shaderProgram_s g_program;
@@ -53,7 +54,7 @@ static int shader_init(void)
     return g_vbo == NULL ? -1 : 0;
 }
 
-int scene3d_init(void)
+int scene3d_init(int stereo)
 {
     if (!C3D_Init(C3D_DEFAULT_CMDBUF_SIZE)) {
         return -1;
@@ -67,6 +68,12 @@ int scene3d_init(void)
     g_bottom = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
     if (g_top == NULL || g_bottom == NULL) {
         return -1;
+    }
+    if (stereo) {
+        g_top_right = C2D_CreateScreenTarget(GFX_TOP, GFX_RIGHT);
+        if (g_top_right == NULL) {
+            return -1;
+        }
     }
     return shader_init();
 }
@@ -152,6 +159,10 @@ void scene3d_draw(uint32_t frame)
     const u32 bg = rgb32(LAZ_BG_RGB);
     C2D_TargetClear(g_top, bg);
     C2D_TargetClear(g_bottom, bg);
+    if (g_top_right != NULL) {
+        C2D_TargetClear(g_top_right, rgb32(LAZ_BG_RIGHT_RGB));
+        C3D_FrameDrawOn(g_top_right);  // marks the target for this frame's transfer
+    }
     C3D_FrameDrawOn(g_top);
     draw_triangle(frame);
     C2D_Prepare();
@@ -174,6 +185,7 @@ void scene3d_exit(void)
         DVLB_Free(g_dvlb);
         g_shader_up = 0;
     }
+    g_top_right = NULL;
     if (g_c2d_up) {
         C2D_Fini();
         g_c2d_up = 0;

@@ -18,6 +18,8 @@ typedef struct {
     uint32_t cheatword;    // 0 = off; 1 = log g_cheat_word every 30 frames (opt-in hook, laz-1109)
     uint32_t kbd;          // 0 = off; 1 = open the software keyboard once and log the text
     uint32_t motion;       // 0 = off; 1 = enable accelerometer + gyroscope, log raw values every 10 frames
+    uint32_t stereo;       // 0 = off; 1 = gfxSet3D(true) and draw the right eye too (laz-1200)
+    uint32_t mic;          // 0 = off; 1 = start the microphone and log its buffer every 10 frames (laz-1200)
     uint32_t error_count;  // number of bad lines (recorded in error_line)
     uint32_t error_line[LAZ_CONTROL_MAX_LINES + 1];  // 1-based line numbers
 } laz_control;
@@ -29,5 +31,9 @@ void control_defaults(laz_control *ctl);
 // Returns the number of bad lines. A bad line (unknown key, bad value, too long, past line 16)
 // keeps the default for that line.
 uint32_t control_parse(const char *text, uint32_t len, laz_control *ctl);
+
+// The enabled hook keys of `ctl` as a comma list in fixed order (cheatword,kbd,motion,stereo,mic) into buf;
+// "" when none. Returns the length, or 0 when buf is NULL or cap is too small (buf then holds "" if cap > 0).
+uint32_t control_hooks(const laz_control *ctl, char *buf, uint32_t cap);
 
 #endif
