@@ -8,8 +8,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 
 ## Running now
 - laz-1000 (main): phase 10 plan rev 1.1. Mac cut merged (laz-1002 done); the requester waits for the PC version.
-- laz-1004 (agent pending): recipe replay, brief docs/briefs/p10-L3.md, worktree .claude/worktrees/p10-recipe.
-- laz-1005 (agent pending): hardening + docs, brief docs/briefs/p10-L4.md, worktree .claude/worktrees/p10-harden.
+- laz-1004 (agent abcafcebf6c3215d8, sonnet): recipe replay, brief docs/briefs/p10-L3.md, worktree .claude/worktrees/p10-recipe.
+- laz-1005 (agent a004dcf4705061e09, sonnet): hardening + docs, brief docs/briefs/p10-L4.md, worktree .claude/worktrees/p10-harden.
 - laz-1001 (agent aeabfc374cfb57a24, sonnet): PC detach probe, brief docs/briefs/p10-L0.md, output runs/p10/l0.
 - laz-900 (main): paused. Phase 9 (plan docs/plans/phase-9.md rev 1); v1.4.0 PUBLISHED 10:14 (laz-912 done: tag at
   24c47b2, 14 files, digests checked; PC fresh clone from GitHub 559 passed; after the CI fix (6e9aaec, pushed on
