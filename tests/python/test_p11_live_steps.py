@@ -185,3 +185,62 @@ def test_cli_do_audio_and_threads(cli):
         assert code == 0 and reply["op"] == "threads" and reply["threads"][0]["tid"] == 1
     finally:
         cli("live", "stop", "c1")
+
+
+# ---- the live protocol number ----
+
+
+def test_protocol_two_is_in_session_json_ready_and_status(env):
+    s = live.start("p1", env)
+    try:
+        assert json.loads((s.folder / "session.json").read_text())["protocol"] == 2
+        assert s.ready["protocol"] == 2
+        assert s.call("status")["protocol"] == 2
+    finally:
+        s.stop()
+
+
+def _make_protocol_one(session):
+    config = json.loads((session.folder / "session.json").read_text())
+    del config["protocol"]                                   # a session of the first version has no number
+    (session.folder / "session.json").write_text(json.dumps(config))
+
+
+@pytest.mark.parametrize("call, what", [(lambda s: s.threads(), "threads"),
+                                        (lambda s: s.do("wait 2", audio=True), "audio"),
+                                        (lambda s: s.do("drag 1 1 5 5 2"), "step drag"),
+                                        (lambda s: s.do("wait 1; until a.txt X 5"), "step until")])
+def test_older_session_gets_the_restart_message(env, call, what):
+    s = live.start("o1", env)
+    try:
+        _make_protocol_one(s)
+        with pytest.raises(ArgumentError, match=r"restart the session: it runs older code") as err:
+            call(s)
+        assert what in str(err.value)
+        assert "unknown op" not in str(err.value)
+        assert s.do("wait 2").frames == 2                    # the old steps still work on it
+    finally:
+        s.stop()
+
+
+def test_unknown_op_from_an_older_holder_becomes_the_restart_message(env):
+    s = live.start("o2", env)
+    try:
+        # the holder here is new; a request of an op it does not know gives "unknown op", which the client rewrites
+        with pytest.raises(ArgumentError, match="restart the session: it runs older code"):
+            s._new_op("no_such_op", {}, "threads")
+    finally:
+        s.stop()
+
+
+def test_cli_older_session_is_exit_2_with_the_message(cli):
+    assert cli("live", "start", "c2", cli.app)[0] == 0
+    try:
+        folder = Path(os.environ["LAZ_LIVE_DIR"]) / "c2"
+        config = json.loads((folder / "session.json").read_text())
+        del config["protocol"]
+        (folder / "session.json").write_text(json.dumps(config))
+        code, reply = cli("live", "threads", "c2")
+        assert code == 2 and "restart the session: it runs older code" in reply["error"]["message"]
+    finally:
+        cli("live", "stop", "c2")

@@ -26,6 +26,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from . import _abi, _slots
 from . import elf as _elf
 from ._live_sd import SdReport, check_rel, copy_out, guard, populate
+from ._live_proto import LIVE_PROTOCOL
 from ._live_steps import Compiled, _held_by, compile_steps
 from .emulator import Emulator, sd_folder
 from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostError, HostTimeout, LibAzaharError,
@@ -261,7 +262,7 @@ class Holder:
                                                "started": self.began, "slot": self.slot[0] if self.slot else None,
                                                "worker_pid": getattr(self.emu, "pid", None)})
         ready = {"name": self.name, "pid": os.getpid(), "frame_total": self.base_total, "exact": self.exact,
-                 "fault": self.fault_on, "core": self.core, "session": str(self.dir), "route": route,
+                 "fault": self.fault_on, "protocol": LIVE_PROTOCOL, "core": self.core, "session": str(self.dir), "route": route,
                  "sd": self.sd_report.to_json() if self.sd_report else None,
                  "worker_pid": getattr(self.emu, "pid", None)}
         _write_json(self.dir / "ready.json", ready)
@@ -753,7 +754,7 @@ class Holder:
 
     def _status(self, args: Dict[str, Any]) -> Dict[str, Any]:
         return {"ok": True, "exit_code": 0, "op": "status", "session": self.name, "frame_total": self.emu.frame_total,
-                "idle_s": round(time.monotonic() - self.idle_since, 1), "segment": self.segment}
+                "idle_s": round(time.monotonic() - self.idle_since, 1), "segment": self.segment, "protocol": LIVE_PROTOCOL}
 
     def _last(self, args: Dict[str, Any]) -> Dict[str, Any]:
         try:

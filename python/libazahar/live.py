@@ -28,6 +28,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from . import _slots
 from . import elf as _elf
+from ._live_proto import LIVE_PROTOCOL, require as _require_protocol, restart_message
 from ._live_sd import DEFAULT_LINK_MIN, check_rel, copy_out
 from ._live_spawn import route_name, spawn_holder
 from .emulator import sd_folder
@@ -267,7 +268,7 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
                   "state": str(Path(state).resolve()) if state else None, "idle_min": idle_min, "exact": exact,
                   "fault": fault, "log": log, "max": limit, "slot_wait": slot_wait, "boot_timeout": boot_timeout,
                   "live_root": str(root), "env": allowed_env(dict(os.environ)), "created": time.time(),
-                  "route": route}
+                  "route": route, "protocol": LIVE_PROTOCOL}
         _write_private(folder / "session.json", json.dumps(config, ensure_ascii=True).encode("ascii"))
         _write_private(folder / "authkey", os.urandom(32))
         pid = spawn_holder(folder)
@@ -503,10 +504,20 @@ class LiveSession:
                 raise HostTimeout("wait", limit)
             time.sleep(POLL_S)
 
+    def need_protocol(self, what: str) -> None:
+        """Raise ArgumentError "restart the session: it runs older code" when this session's ``session.json`` has a
+        protocol below 2 (``what`` names the feature, USING 2b)."""
+        _require_protocol(_read_json(self.folder / "session.json") or {}, what)
+
     def _new_op(self, op: str, args: Dict[str, Any], what: str, wait: float = CALL_WAIT_S,
                 timeout: Optional[float] = None) -> Dict[str, Any]:
-        """``call`` for an op added in phase 11."""
-        return self.call(op, args, wait, timeout)
+        """``call`` for an op of protocol 2: the restart message instead of a holder's "unknown op"."""
+        self.need_protocol(what)
+        reply = self.call(op, args, wait, timeout)
+        message = str((reply.get("error") or {}).get("message", ""))
+        if not reply.get("ok") and message.startswith("unknown op"):
+            raise ArgumentError(restart_message(what))
+        return reply
 
     def do(self, steps: str, *, no_shot: bool = False, audio: bool = False, wait: float = CALL_WAIT_S,
            timeout: Optional[float] = None) -> DoResult:
