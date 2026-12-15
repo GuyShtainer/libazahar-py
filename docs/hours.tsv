@@ -427,3 +427,6 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-16	laz-1200 main: E merge, fast gate, records	phase-12	main	opus	main	build	00:12	00:18	0.10	transcript
 2026-12-16	laz-1200 main: L4 merge, PC E2E and live gate run, D2b on the PC, R brief and launch	phase-12	main	opus	main	build	00:18	00:26	0.13	transcript
 2026-12-16	laz-1300 S2 watchpoint spike	phase-13	a6c7761f54d29b4ad	sonnet	measure	build	00:07	00:32	0.43	transcript
+2026-12-16	laz-1200 R phase 12 as-built review	phase-12	adda5dc45303b7efd	opus	review	process	00:26	00:33	0.12	transcript
+2026-12-16	laz-1300 L0 follow-up: stale-build diagnosis, test_p13_app_live.py	phase-13	a7c0bd039982f9304	sonnet	build	build	00:06	00:33	0.45	transcript
+2026-12-16	laz-1300 main: S2 records, L0 merge, D1 gate, S3 launch	phase-13	main	opus	main	build	00:28	00:35	0.12	transcript

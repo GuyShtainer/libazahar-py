@@ -113,7 +113,6 @@ runs/p11/close	laz-1100 phase 11 PC close logs	2026-12-15	phase 11 closed
 /tmp/libazahar-py-p11-rawleak-report.md	laz-1100 leak lane report, copied to docs/reviews	2026-12-15	phase 11 closed
 /tmp/libazahar-py-p11-close-report.md	laz-1100 PC close report, copied to docs/reviews	2026-12-15	phase 11 closed
 runs/p13	laz-1300 phase 13 lane logs (spikes, app, core, deploys)	2026-12-15	phase 13 closed
-.claude/worktrees/p13-app	laz-1300 L0 test app lane worktree	2026-12-15	the lane merges
 runs/p12/d2	laz-1200 D2 PC deploy scripts, repo snapshot for the PC, logs	2026-12-15	phase 12 closed
 runs/p12/stereo-py	laz-1113 L3a gate logs and shots	2026-12-15	phase 12 closed
 runs/p12/e2e-lane	laz-1113/1114 E end-to-end run: mac logs, stereo/mic work folders, RED log	2026-12-16	phase 12 closed
@@ -121,4 +120,7 @@ runs/p12/live	laz-1113/1114 L4 gate logs (fast, live-gate)	2026-12-16	phase 12 c
 runs/p12/pc2	laz-1113/1114 PC run of E2E phase 12 and the L4 live gate: repo snapshot, scripts, logs	2026-12-16	phase 12 closed
 runs/p12/d2b	laz-1200 D2b PC run: set_mic x100 RSS loop, stereo cost pair; repo snapshot, scripts, logs	2026-12-16	phase 12 closed
 runs/p13/s2	laz-1300 S2 watchpoint spike: patch, logs	2026-12-16	phase 13 closed
-/tmp/libazahar-py-p12-R-report.md	laz-1200 R as-built review report (moves to docs/reviews at hand-back)	2026-12-16	R hands back
+.claude/worktrees/p12-fix	laz-1200 F fix lane worktree	2026-12-16	the lane merges
+runs/p13/d1	laz-1300 D1 post-merge gate of p13-app: fast, live, E2E logs	2026-12-16	phase 13 closed
+runs/p13/s3	laz-1300 S3 HOME spike: patch, logs	2026-12-16	phase 13 closed
+/tmp/libazahar-py-p13-s3-report.md	laz-1300 S3 report (moves to docs/reviews at hand-back)	2026-12-16	S3 hands back
