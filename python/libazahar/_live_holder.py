@@ -26,7 +26,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from . import _abi, _slots
 from . import elf as _elf
 from ._live_sd import SdReport, check_rel, copy_out, guard, populate
-from ._live_steps import Compiled, compile_steps
+from ._live_steps import Compiled, _held_by, compile_steps
 from .emulator import Emulator, sd_folder
 from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostError, HostTimeout, LibAzaharError,
                      NeedsLazpyCore, SlotTimeout, StateError, newest_shots)
@@ -528,8 +528,9 @@ class Holder:
         ran = 0
         try:
             if comp.frames:
+                stop = {"stop_file": comp.until.file, "stop_text": comp.until.text} if comp.until else {}
                 result = self.emu.run(comp.frames, inputs=list(comp.items), shots=list(comp.shots),
-                                      exact_inputs=self.exact, stop_on_fault=self.fault_on)
+                                      exact_inputs=self.exact, stop_on_fault=self.fault_on, **stop)
                 ran = result.frames
         except (GuestError, HostTimeout) as exc:
             ran = self._frames_before_error(exc, comp.frames, start_s)    # M1: the inputs that ran stay in the recipe
@@ -543,8 +544,13 @@ class Holder:
                 shot = result.shots[frame]
                 shots.append(self._rename_pair(shot.top, shot.bottom, shot.frame_total,
                                                f"do-{number:04d}-f{shot.frame_total:06d}"))
-        complete = result is None or (frames == comp.frames and stopped not in ("fault", "guest_exited"))
-        if complete:
+        until_hit = comp.until is not None and stopped == "sd_text"     # an until that found its text is a whole do
+        complete = result is None or ((frames == comp.frames or until_hit) and stopped not in ("fault", "guest_exited"))
+        if until_hit and frames < comp.frames:
+            self.held = _held_by(held_before, [pair for pair in comp.items if pair[0] <= frames])
+            if comp.shots and comp.shots[-1] > frames:      # the automatic last shot was past the stop: shoot where it stopped
+                shots.append(self._take_shot(number))
+        elif complete:
             for item in comp.trailing:
                 self.emu.set_input(**_item_kwargs(item))
             self.held = comp.held_after
