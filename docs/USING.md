@@ -79,6 +79,79 @@ when the error has no instance behind it). The exit codes are those of section 3
 exited), 11 (a guest error), 12 (timed out), 13 (the worker or host crashed or could not run, including an
 `OSError` such as a folder that cannot be made). `run` exits 1 only for a bug (a Python traceback).
 
+## 2b. Live sessions
+
+A live session keeps one emulator open between calls, so a caller can drive it step by step: press, look at a shot,
+decide, press again. `python -m libazahar live VERB NAME ...` (or `from libazahar import live`). Every call opens one
+connection to the session's holder, sends one request and closes; any number of processes can talk to one session, and
+calls are served one at a time. The output is one JSON object (it always has `ok` and `exit_code`); `--plain` prints
+lines instead and refuses `--embed`. For replaying a session's recorded inputs see section 10a (`recipe`).
+
+Verbs: `start NAME APP [--sd-seed DIR] [--sd-file SRC=REL]... [--sd-link SRC=REL]... [--link-min MB] [--state P]
+[--idle MIN] [--log REL] [--no-exact] [--fault die|off] [--max N] [--slot-wait S] [--boot-timeout S] [--no-wait]
+[--elf P]`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--embed all|last|none] [--wait S]
+[--timeout S]`; `shot NAME`; `save-state NAME P`; `load-state NAME P [--no-show]`; `copy-sd NAME REL DEST`; `last
+NAME`; `stop NAME [--keep]`; `list [--all]`; `clean [--all] [--older-than H]`; and `recipe`, which section 10a
+describes. `NAME` is 1 to 32 characters of `A-Z a-z 0-9 _ -`.
+
+Steps for `do` (joined by `;` or newlines):
+
+| Step | Frames it costs | What it does |
+|---|---|---|
+| `press KEYS [N]` | N + 1 (default N 6) | the keys go down on the next frame and come up at frame f + N |
+| `hold KEYS N` | N | the keys are down for N frames (they come up at f + N) |
+| `down KEYS`, `up KEYS` or `up all` | 0 | change the held keys now, for the steps after it |
+| `touch X Y [N]` | N + 1 (default N 4) | the touch is down for N frames and lifts at f + N |
+| `circle X Y N` | N | the circle pad is held at X Y for N frames, then returns to centre |
+| `wait N` | N | run N frames with the input as it is |
+| `shot` | 0 | a shot of the frame now |
+
+Limits per `do`: 36,000 frames, 4,096 steps and 64 shots, the automatic one included. A final shot is added unless
+`--no-shot`. The reply keys are `ok`, `exit_code`, `frames` (this call), `frame_total` (since start), `stopped_by`,
+`wall_s`, `shots` (`frame_total`, `top`, `bottom` as paths, and `top_b64` and `bottom_b64` unless `--embed none`),
+`log` (new `host:` and `sd:` lines, 40 each) and `log_more` (how many were left out), `recipe` (`segment` and `frames`),
+`fault` when a guest memory fault stopped the call, and `end` when the call ended the session.
+
+`load-state` runs one frame and shoots it unless `--no-show`, so `save-state` followed by `wait 5` gives the same
+picture as `load-state` followed by `wait 4`.
+
+The SD card is built in this order: the seed tree, then the `--sd-link` files, then the `--sd-file` copies (they replace
+the seed's file of that name). A file of `--link-min` MB or more (default 16) is cloned on macOS (APFS) or hard-linked on
+Windows instead of copied; a guard ends the session (reason `sd-link-modified`, exit 13) if a linked file's source changed while it ran. `--log REL` names an
+SD file whose new lines each `do` reports. `copy-sd` copies a file out of a running session, or of an ended one.
+
+**`copy-sd` and `stop`.** A plain `stop` removes the session's SD card to free the disk, so `copy-sd` after it exits 2
+("the SD card was removed by a plain stop; use stop --keep to keep it"). Copy what you need before stopping, or use
+`stop --keep`. An idle, ALONE, fault, guest-exit or crash end keeps the SD card, and the end record says `sd_kept`.
+
+Exit codes of the live verbs (section 3 lists the others): 0 done; 2 a bad argument (a bad name, steps or path, `--max`
+over 4, a `shot` before any frame, `copy-sd` of a missing file, or of a card a plain stop removed); 3 the app failed to
+boot; 10 the guest exited; 11 a guest memory fault ended the session (`--fault die`, the default); 12 a timeout (`wait`,
+`--timeout`, the boot); 13 the live cap is full (`cap N of N`), the PC is reserved (`PC reserved (ALONE)`), the call
+found the session `busy`, or the holder or worker crashed; 14 the session does not exist or is not running (the reply
+carries its end record under `end`).
+
+Folder: `<live root>/<NAME>/` holds `session.json`, `ready.json`, `holder.json`, `last.json` (the last reply), `end.json`,
+`recipe-N.txt`, `host.log`, `holder.log`, the shots and `sys/` (the SD card is `sys/Azahar/sdmc`). The live root is
+`LAZ_LIVE_DIR`, else `~/Library/Caches/libazahar-py/live`. `list` shows `alive`, `booting`, `dead` (the holder is gone and
+left no end record) or `ended:<reason>`. A new `start` of the name of a dead or ended session moves the old folder to
+`_ended/<NAME>-<stamp>` (`list --all` shows it). `clean` removes ended sessions but keeps their `recipe-*.txt` and
+`end.json`; `clean --all` removes the whole folder; neither touches a running session.
+
+Limits and ends. At most 2 live sessions run at once; `--max N` (1 to 4) or `LAZ_LIVE_MAX` raises or lowers that, and
+the third `start` exits 13 without starting anything. A session with no call for `--idle` minutes (default 30; 0 turns it
+off) ends with reason `idle` and exit code 0; a call that is still running is never cut off. A dead holder shows as
+`dead`, and the next call gets exit 14 with the reason `holder-died`. A worker killed in the middle of a `do` ends the
+session with reason `crashed` and the call exits 13.
+
+`--fault off` lets guest memory faults pass instead of ending the session. On the probe app with a store to address 4 at
+frame 80, a `do "wait 200"` under `--fault off` ran all 200 frames, stopped by `frames`, exited 0, reported no `fault`,
+and the session stayed alive. Without the flag the same call exits 11 and the session ends.
+
+Over ssh (or any remote shell): one call per verb, so each is one command and one JSON object. Send the steps as
+`--b64` (base64 of UTF-8 text) so no shell quoting touches them, read `exit_code` from the JSON (not only the process
+status, which has it too), and decode `top_b64` and `bottom_b64` on your side to get the PNGs. Windows: see section 15a.
+
 ## 3. Frames
 
 One `run` frame is one guest VBlank. Frames are 1-based inside a batch (`run(10, inputs=[(1, ...)])` acts on the
@@ -117,6 +190,9 @@ The `azhost` exit codes:
 | 128+n | Killed by signal n (shown by the shell; azhost never returns it itself). |
 
 Codes 1, 12 and 13 are the verdict codes of scripts built on the package; `azhost` itself does not return them.
+The live verbs (section 2b) use 12 and 13 as well, and add 14: 12 a timeout, 13 a full cap, a reserved PC, a busy call or
+a crash, and 14 a session that is not running or does not exist (the end record is in the reply). Which verb gives
+which code is listed in section 2b.
 `examples/verdict.py` exits by this one table: 1 the test failed (the app reported a failure, or never reported a
 pass), 12 timed out and the worker was killed (`HostTimeout`), 13 the worker or host crashed (`HostCrashed`), or the
 host could not run at all (`HostError`, `StateError`, or no instance slot free), and 2, 3, 10 and 11 as above for a bad
@@ -524,7 +600,20 @@ build variables below may change in a minor release:
 the case ignored. No match is an `AZH_E_VULKAN` error at boot that names every device, never a silent fallback. The
 choice goes to `host.log`, and to stderr when the variable is set or when more than one device exists.
 
-Tests only: `LAZ_REQUIRE_EMULATOR=1` (a missing emulator fails instead of skipping) and `LAZ_STOCK_CORE` (a stock core
+Live sessions (section 2b), read by Python and by the holder (a session keeps the `LAZ_*` variables it was started
+with):
+
+| Variable | What it does | Default |
+|---|---|---|
+| `LAZ_LIVE_DIR` | the folder of all live sessions | macOS: `~/Library/Caches/libazahar-py/live`; Windows: `%LOCALAPPDATA%\libazahar-py\live` |
+| `LAZ_LIVE_MAX` | live sessions allowed at once, 1 to 4 (`--max` wins) | 2 |
+| `LAZ_LIVE_ALONE_FILE` | a path: while that file exists, `start` exits 13 (`PC reserved (ALONE)`) and a running session ends with reason `alone` once no call is running | unset |
+| `LAZ_LIVE_ALONE_OK` | `1` lets the owner of the reservation in: `start` is allowed and the session is not ended for it | unset |
+| `LAZ_LIVE_ALONE_S` | seconds between the holder's looks for the ALONE file | 30 |
+| `LAZ_LIVE_IDLE_S` | idle seconds before a session ends; replaces `--idle` (a test seam) | unset |
+
+Tests only: `LAZ_LIVE_TESTING=1` and `LAZ_LIVE_HOLDER_SNIPPET` (Python source that starts a stand-in holder), used by the
+fast live tests. `LAZ_REQUIRE_EMULATOR=1` (a missing emulator fails instead of skipping) and `LAZ_STOCK_CORE` (a stock core
 you downloaded; unset, the comparison tests skip), `LAZ_CORE_LAZPY1` (a lazpy.1 core, for the test that it still
 boots), `LAZ_CORE_OLD` (a lazpy.2 core, for the tests that the lazpy.3 calls are refused on it), `LAZ_OPTIONAL_INPUTS`
 (fixture names, such as `probe_app old_core`, whose tests skip even under `LAZ_REQUIRE_EMULATOR=1`; the CI runners set
@@ -694,6 +783,14 @@ Evidence on failure and parent death:
 
 Audio (section 12b):
 - `run(frames, *, ..., audio=False)` and `run_until(file, text, max_frames, *, ..., audio=False)`: with `audio=True` the batch's audio is kept in `RunResult.audio` and `RunResult.audio_rate`. Both are keyword-only argument and field names new in 1.2.0; the host's `azh_audio_capture` and `azh_audio_info` are in `docs/HOST-API.md`.
+
+Live sessions (section 2b; `from libazahar import live`, a lazy import; `SessionEnded` and `SessionNotFound` are in
+`libazahar.__all__`):
+- `live.start(name, app, *, sd_seed, sd_files, sd_links, link_min, state, idle_min=30, exact, fault="die", log, max_sessions, slot_wait=60, boot_timeout=300, wait=True, elf)`: start a session and return a `LiveSession`; the holder keeps running after your process ends. Raises `ArgumentError` (exit 2), `BootError` (3), `HostTimeout` (12) and `HostError` (13: cap full, ALONE, a host crash).
+- `live.attach(name)`: a `LiveSession` for a running session. Raises `SessionNotFound`, or `SessionEnded` (with `.end`, the end record) when it has ended.
+- `LiveSession`: `name`, `folder`, `ready` (the ready record: `pid`, `worker_pid`, `session`, `exact`, `fault`, `core`, `sd`). `do(steps, *, no_shot=False, wait, timeout)` returns a `DoResult` (a fault or a guest exit is a result with `exit_code` 11 or 10, not an exception); `shot()`; `save_state(path)` returns a `SaveInfo`; `load_state(path, show=True)`; `copy_sd(rel, dest)`; `last()`; `wait(timeout=None)`; `stop(keep=False)` returns the end record; `call(op, args)` sends one raw request and returns the reply dict. A call on a session that is not running raises `SessionEnded`; a busy session or a holder that died in the call raises `HostError`.
+- `live.sessions(all=False)`: a list of `SessionInfo` (`name`, `state`, `pid`, `frames`, `idle_s`, `app`, `size_mb`, `route`, `folder`). `live.clean(all=False, older_than_h=0.0)`: the names removed. `live.exit_code_of(exc)`: the exit code of an error, 14 for `SessionNotFound` and `SessionEnded`.
+- `SessionEnded`: the session is not running; `.name`, `.end`. `SessionNotFound`: no session of that name.
 
 Command line (section 2a):
 - `python -m libazahar doctor` and `python -m libazahar run APP --frames N [--inputs FILE] [--shot F ...] [--state P] [--save P] [--json] [--workdir DIR] [--sd-seed DIR] [--timeout S] [--elf PATH] [--watch TARGET:WORDS ...] [--watch-every N]`. Both take `--help`. The module `libazahar._cli` is private; the commands, their flags, the `--json` keys (`ok`, `exit_code`, `workdir`, `result`, `saved`, `error`) and the exit codes of section 3 are the promise.

@@ -300,6 +300,8 @@ class Holder:
         """The idle watchdog and the ALONE check (D10, D15): acts only when it can take ``serve_lock`` without waiting."""
         idle_s = self._idle_seconds()
         alone_file = os.environ.get("LAZ_LIVE_ALONE_FILE")
+        if os.environ.get("LAZ_LIVE_ALONE_OK") == "1":      # the ALONE owner's own session (D15) is never ended
+            alone_file = None
         alone_every = float(os.environ.get("LAZ_LIVE_ALONE_S", "30"))
         tick = min(5.0, max(idle_s / 4, 0.05)) if idle_s else 5.0
         tick = min(tick, alone_every) if alone_file else tick
@@ -614,6 +616,7 @@ class Holder:
         except Exception:
             total = self.last_total
         record: Dict[str, Any] = {"reason": reason, "exit_code": EXIT_OF_REASON.get(reason, 13), "session": self.name,
+                                  "sd_kept": not (reason == "stopped" and not self.keep),
                                   "frame_total": total, "wall_s": round(time.time() - self.began, 1),
                                   "ended_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                                   "shots": [str(p) for p in newest_shots(self.dir)],
