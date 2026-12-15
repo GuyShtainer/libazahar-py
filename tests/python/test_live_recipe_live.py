@@ -124,13 +124,13 @@ def test_case3_segment_2_after_a_load_state(cli, seed, tmp_path: Path) -> None:
     note(f"p10 recipe case3: segment={reply['segment']} T={top} exit={body['returncode']} command={reply['command_text']}")
     assert reply["segment"] == 2 and "--state" in reply["command"] and "--sd-seed" not in reply["command"]
     assert body["returncode"] == 0 and body["result"]["frames"] == top, body
-    # The live frames of segment 2 follow the load: its frame S is the log line f = base + S, so compare by fields
-    # of the replay's frame S against the live line S frames after the loaded state's frame count.
+    # Segment frame S is the log line f = base + S in both runs: the guest's counter continues from the state.
     base = loaded["frame_total"] - loaded["frames"]
     differs = [(s, k) for s in range(1, top + 1) for k in ("k", "tx", "ty", "td", "cx", "cy")
-               if s + base in live and s in rep and live[s + base][k] != rep[s][k]]
+               if s + base in live and s + base in rep and live[s + base][k] != rep[s + base][k]]
     note(f"p10 recipe case3: base={base} differing (segment frame, field) pairs: {differs[:6]} (of {len(differs)})")
     cmp = images.compare(last["shots"][-1]["top"], body["result"]["shots"][str(top)]["top"], max_delta=0)
     note("p10 recipe case3: (segment frame: live k, replay k) " + ", ".join(
-        f"{s}: {live[s + base]['k']:#x},{rep[s]['k']:#x}" for s in range(1, min(top, 8) + 1) if s + base in live))
+        f"{s}: {live[s + base]['k']:#x},{rep[s + base]['k']:#x}" for s in range(1, min(top, 8) + 1)
+        if s + base in live and s + base in rep))
     note(f"p10 recipe case3: last shot top equal={cmp.within and cmp.pixels == 0}")
