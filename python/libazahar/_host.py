@@ -26,6 +26,8 @@ _PROTOTYPES = {
     "azh_set_input": (_C.c_int, [_C.POINTER(_C.c_int32)]),
     "azh_audio_capture": (_C.c_int, [_C.c_char_p]),
     "azh_audio_info": (_C.c_int, [_C.POINTER(_C.c_int64), _C.POINTER(_C.c_int32)]),
+    "azh_reset": (_C.c_int, []),
+    "azh_mem_probe": (_C.c_int, [_C.c_uint32, _C.c_uint32, _C.c_void_p]),
     "azh_stats": (_C.c_int, [_C.POINTER(_abi.Stats)]),
     "azh_abi_layout": (_C.c_int, [_C.POINTER(_abi.Layout)]),
     "azh_error": (_C.c_char_p, []),

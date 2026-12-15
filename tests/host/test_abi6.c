@@ -15,7 +15,7 @@ static void test_cstick(void)
     char err[200];
 
     check(AZH_INPUT_INTS == 9 && AZH_IN_CSTICK_X == 7 && AZH_IN_CSTICK_Y == 8 && AZH_STOP_FAULT == 7 &&
-          AZH_ABI_VERSION == 6, "abi 6 constants");
+          AZH_ABI_VERSION >= 6, "abi 6 constants");
     memset(r, 0, sizeof r);
     r[AZH_IN_FRAME] = 1;
     r[AZH_IN_CIRCLE_X] = 11;

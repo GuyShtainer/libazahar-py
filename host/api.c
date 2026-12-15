@@ -648,6 +648,23 @@ int azh_write(uint32_t addr, uint32_t len, const void *buf)
     return (rc != AZH_OK) ? rc : azh__mem_write(addr, len, buf);
 }
 
+int azh_mem_probe(uint32_t addr, uint32_t pages, void *bitmap)
+{
+    char err[160];
+    int rc = memory_gate("azh_mem_probe");
+
+    if (rc != AZH_OK) {
+        return rc;
+    }
+    if (bitmap == NULL) {
+        return azh_fail(AZH_E_ARG, "azh_mem_probe: NULL bitmap");
+    }
+    if (azh__probe_check(addr, pages, err, sizeof err) != 0) {
+        return azh_fail(AZH_E_ARG, "%s", err);
+    }
+    return azh__mem_probe(addr, pages, bitmap);
+}
+
 int azh_threads(azh_thread *out, int32_t max, int32_t *count)
 {
     int rc = memory_gate("azh_threads");

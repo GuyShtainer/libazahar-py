@@ -30,6 +30,7 @@ const char *azh_png_level_bad(void);
 
 /* watch.c (step G): guest memory and watch-list checks */
 int azh__mem_check(uint32_t addr, uint32_t len, char *err, size_t cap);      /* 0, or AZH_E_ARG with a reason */
+int azh__probe_check(uint32_t addr, uint32_t pages, char *err, size_t cap);   /* 0, or AZH_E_ARG with a reason */
 int azh__mem_code(int core_rc);              /* the core's 0/-1/-2/-3 to 0/AZH_E_ORDER/AZH_E_UNMAPPED/AZH_E_ARG/AZH_E_CORE */
 int azh__watch_plan(const azh_watch *w, int32_t n, int32_t frames, int32_t every,
                     uint32_t *row_bytes, uint32_t *total_words, uint32_t *rows_max, char *err, size_t cap);

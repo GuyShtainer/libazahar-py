@@ -16,3 +16,4 @@ _azh_error
 _azh_audio_capture
 _azh_audio_info
 _azh_reset
+_azh_mem_probe
