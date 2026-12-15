@@ -195,7 +195,7 @@ def _pids_naming(folder: Path) -> list:
     want = str(folder).replace("/", "\\").lower()
     if sys.platform == "win32":
         cmd = ["powershell", "-NoProfile", "-Command",
-               "Get-CimInstance Win32_Process | ForEach-Object { \"$($_.ProcessId)`t$($_.CommandLine)\" }"]
+               "Get-CimInstance Win32_Process | ForEach-Object { '{0}|{1}' -f $_.ProcessId, $_.CommandLine }"]
     else:
         cmd = ["ps", "-axo", "pid=,command="]
     try:
@@ -204,7 +204,7 @@ def _pids_naming(folder: Path) -> list:
         return []
     found = []
     for line in text.splitlines():
-        head, _, rest = line.strip().partition("\t" if sys.platform == "win32" else " ")
+        head, _, rest = line.strip().partition("|" if sys.platform == "win32" else " ")
         if head.isdigit() and int(head) != os.getpid() and want in rest.replace("/", "\\").lower():
             found.append(int(head))
     return found
