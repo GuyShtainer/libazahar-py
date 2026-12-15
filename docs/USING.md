@@ -472,6 +472,23 @@ are defined in `libazahar.errors`. The promise is `libazahar.__all__`; `libazaha
 `shot(prefix)` returns the two PNG paths as a tuple of `pathlib.Path`, and `result.shots[f].top` / `.bottom` are
 `Path` values too. Code that needs a string calls `str(path)`.
 
+**The right eye (`stereo=True`, ABI 9).** `Emulator(app, workdir, stereo=True)` (CLI: `run --stereo`) sets the core
+options `citra_render_3d=side-by-side-full` and `citra_resolution_factor=2`; passing either key in `options=` as well is
+an `ArgumentError`. Then `top` is the left eye and:
+- `shot(prefix)` returns three paths: `<prefix>_top.png`, `<prefix>_bottom.png`, `<prefix>_right.png` (two paths
+  without `stereo`);
+- every batch shot has `Shot.right`, the right eye's PNG (None without `stereo`); `run --stereo` prints it as a third
+  path on each `shot F:` line;
+- `right_eye()` returns the right eye as a `(240, 400, 4)` uint8 array, a copy (an earlier `screens()` array does not
+  change); without `stereo=True` it is an `ArgumentError`. `screens()` still returns only the left eye and the bottom;
+- touch is refused with an `ArgumentError` (`set_input(touch=Touch(...))`, a `Touch(x, y)` in `run` inputs, a script
+  line with a touch): the core reports a stale touch position for x >= 140 under stereo. `Touch.up` is accepted.
+
+Stereo shots equal the factor-1 shots of a 2D app except the right eye's colours (host rules and measured rectangles:
+`docs/HOST-API.md` "ABI 9: the right eye"). GPU content is decimated at factor 2 (91 of 96000 top pixels differed from
+factor 1 on the test app's 3D scene). Cost, measured on the test app's 3D scene at a loaded Mac: about 12% more frame
+time at factor 2 stereo; no RSS premium could be told from the run-to-run swing.
+
 ## 10. Savestates
 
 `save_state(path)` writes three files: the state, its meta and an SD snapshot (`<path>.sd`); it makes the parent
@@ -971,7 +988,7 @@ Errors by their opening text. Each line is the start of `str(error)`; every erro
 
 One line per name in `libazahar.__all__`. Units: seconds in Python, frames are guest VBlanks.
 
-- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a).
+- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a).
   - `app`, `workdir`: read-only `Path` properties. `timeout` (no-progress limit, default 30 s) and `boot_timeout` (default 300 s) may be set at any time.
   - `sd`: the emulated SD folder. `pid`: the worker's process id. `closed`: True after `close()`, a dead worker or a guest exit. `frame_total`: frames since boot. `memory`: guest memory (our core only). `symbols`: the ELF's symbols by name (read-only, empty without an ELF); `elf=` is a path, and an explicit one that cannot be read raises `ArgumentError` before the worker starts. `watch=` entries and `memory` addresses take a symbol name (section 12a).
   - `run(frames, *, ...)`, `run_until(file, text, max_frames, *, ...)`, `run_frame()` (one frame): return a `RunResult`.
@@ -984,7 +1001,7 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
 - `Pool(n, app, root, **emulator_kwargs)`: `submit`, `map`, `close`; section 13.
 - `Buttons`: the button bits (libctru names plus `UP`, `DOWN`, `LEFT`, `RIGHT`); a value is the whole held mask. `Touch(x, y)` and `Touch.up`: the touch point; `Circle(x, y)`: the circle pad; `CStick(x, y)`: the C-stick; `Motion(accel_x, accel_y, accel_z, gyro_x, gyro_y, gyro_z)`: accelerometer in milli-g (lying flat `accel_z=-1000`, the default) and gyroscope in milli-degrees per second, held until changed, reaches the guest only with `Emulator(motion=True)`; the accel is exact, the gyro is scaled by the core from the host's frame time (section 6b); `MemoryFault`: `addr`, `pc` (approximate), `kind`, `size`, `frame`, `count`.
 - `RunResult`: what one batch did (`frames`, `stopped_by`, `first_frame`, `last_frame`, `frame_total`, `vblanks`, `wall_s` in seconds, `message`, `shots`, `watch`, `fault` (a `MemoryFault` or None), `audio` and `audio_rate` (section 12b; `audio` is not compared)). New `stopped_by` values may be added; callers must accept unknown ones.
-- `Shot`: `frame` (batch frame), `top` and `bottom` (`Path`), `frame_total` (frames since boot).
+- `Shot`: `frame` (batch frame), `top` and `bottom` (`Path`), `frame_total` (frames since boot), `right` (`Path` of the right eye under `stereo=True`, else None).
 - `WatchRow`: one row of a watch list: `frame`, `status`, `data` (one `bytes` per entry), and `u32(entry, word)`.
 - `title_info(app)` returns a `TitleInfo` (`path`, `kind` 3dsx/cia/ncch/ncsd, `short_title`, `long_title`, `publisher`, `title_id`, `product_code`; `as_dict()`) read from the file alone, no boot (section 2a "info"). `Emulator.title` gives the same for the running app.
 - `Memory`: the type of `Emulator.memory`, exported for type hints; users never construct it. `read`, `write`, `u8` to `u64`, `s8` to `s64`, `write_u8` to `write_u64`, `raw_read`, `raw_write`; `domains()` (a tuple of `Domain`), `domain(name)`, `search(value, *, width, domain, limit, align)` returns `SearchResults` (section 12a).
