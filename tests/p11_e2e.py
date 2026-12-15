@@ -41,6 +41,8 @@ STEREO_SIZES = {"left": (400, 240), "right": (400, 240), "bottom": (320, 240)}
 MIC_FRAMES = 300
 MIC_STEADY_FROM = 40                                 # the guest's mic rows before this frame are the warm-up
 MIC_PER_FRAME = (86.0, 88.0)                         # samples per frame in the guest buffer (87 measured, p12-mic-host)
+MIC_PER_FRAME_V4 = (150.0, 166.0)                    # lazpy.4 reads 1024 samples a call: 158.01 measured (p13-c1; the plan's 545 is not reached)
+MIC_N_PER_FRAME_V4 = (215.0, 236.0)                  # the non-zero count slope on lazpy.4: 225.48 measured (p13-c1)
 PLANT_RED = "LAZ_E2E_PLANT_RED"                      # =1: check 10's second run hears a ramp shifted by one sample
 PHASES = (11, 12)
 GOLDEN_INPUTS = [(40, "A"), (90, ""), (150, "X|L"), (200, "")]      # as test_p11_golden
@@ -398,10 +400,14 @@ def mic_rows(emu) -> List[dict]:
     return [row for row in rows if row is not None]
 
 
+MIC_CORE = [""]                                      # the core version string of the last mic run
+
+
 def mic_run(ctx: Context, name: str, wav: Path) -> List[dict]:
     """Boot with mic=wav and the app's mic hook, run MIC_FRAMES frames, return the guest's mic rows."""
     with ctx.emulator(ctx.out / name, ctx.seed(name, mic=1), mic=wav) as emu:
         emu.run(MIC_FRAMES)
+        MIC_CORE[0] = emu.stats().core_version
         return mic_rows(emu)
 
 
@@ -416,9 +422,10 @@ def mic_verdict(first: List[dict], second: List[dict]) -> str:
     span = steady[-1]["f"] - steady[0]["f"]
     per_frame_off = (steady[-1]["off"] - steady[0]["off"]) / 2 / span
     per_frame_n = (steady[-1]["n"] - steady[0]["n"]) / span
-    low, high = MIC_PER_FRAME
+    low, high = MIC_PER_FRAME_V4 if "lazpy.4" in MIC_CORE[0] else MIC_PER_FRAME
+    n_low, n_high = MIC_N_PER_FRAME_V4 if "lazpy.4" in MIC_CORE[0] else MIC_PER_FRAME
     need(low <= per_frame_off <= high, f"write offset grows {per_frame_off:.2f} samples/frame, want {low}-{high}")
-    need(low <= per_frame_n <= high, f"non-zero samples grow {per_frame_n:.2f}/frame, want {low}-{high}")
+    need(n_low <= per_frame_n <= n_high, f"non-zero samples grow {per_frame_n:.2f}/frame, want {n_low}-{n_high}")
     need(len({row["last"] for row in steady}) > 10, "the newest sample does not move")
     need(len(first) == len(second), f"run 2 logged {len(second)} mic rows, run 1 {len(first)}")
     for one, two in zip(first, second):

@@ -58,6 +58,7 @@ typedef struct { uint32_t buttons; int32_t touch_x, touch_y, touch_down, circle_
                  uint16_t retro_mask; int16_t ptr_x, ptr_y; } azh_held;
 int azh__input_validate(const int32_t *rec, int32_t n, int32_t frames, char *err, size_t errcap);
 void azh__held_from_record(azh_held *h, const int32_t rec[AZH_INPUT_INTS]);
+void azh__input_set_home(int on);                            /* citra_lazpy_home=on: button bit 12 is HOME, libretro id 14 (lazpy.4 core) */
 void azh__held_neutral(azh_held *h);                         /* nothing held, accel (0, 0, -1000), gyro 0 */
 /* the libretro sensor query (ABI 8): ids 0-2 accel in g, 3-5 gyro in radians per second (the core converts back to
  * degrees), anything else 0.0. */

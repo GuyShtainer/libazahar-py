@@ -14,6 +14,19 @@ enum { DEV_JOYPAD = 1, DEV_MOUSE = 2, DEV_ANALOG = 5, DEV_POINTER = 6 };
 enum { ID_MASK = 256, ID_PTR_X = 0, ID_PTR_Y = 1, ID_PTR_PRESSED = 2, ID_JOY_L3 = 14, ID_JOY_R3 = 15 };
 enum { FRAME_W = 400, FRAME_H = 480, BOT_X = 40, BOT_Y = 240, BOT_W = 320, BOT_H = 240, PTR_MAX = 32767 };
 #define KEYMAP_N 14
+#define HOME_BIT 0x1000u    /* record button bit 12 (unused by libctru) is HOME; accepted only after azh__input_set_home(1) */
+
+static int home_allowed;    /* 1 when the core was booted with citra_lazpy_home=on (core lazpy.4): libretro id 14 is HOME */
+
+void azh__input_set_home(int on)
+{
+    home_allowed = (on != 0) ? 1 : 0;
+}
+
+static uint32_t buttons_mask(void)
+{
+    return AZH_BUTTONS_MASK | (home_allowed != 0 ? HOME_BIT : 0u);
+}
 
 /* libctru KEY_* bit -> libretro joypad id (docs/plans/phase-c.md section 2) */
 static const struct { uint8_t bit, id; } keymap[KEYMAP_N] = {
@@ -41,8 +54,8 @@ static int validate_one(const int32_t *r, int32_t i, int32_t frames, int32_t pre
     if (r[AZH_IN_FRAME] < prev) {
         return fail(err, cap, i, "frame", "is lower than the previous record's");
     }
-    if (((uint32_t)r[AZH_IN_BUTTONS] & ~AZH_BUTTONS_MASK) != 0u) {
-        return fail(err, cap, i, "buttons", "has a bit outside the mask 0xCFFF");
+    if (((uint32_t)r[AZH_IN_BUTTONS] & ~buttons_mask()) != 0u) {
+        return fail(err, cap, i, "buttons", home_allowed != 0 ? "has a bit outside the mask 0xDFFF" : "has a bit outside the mask 0xCFFF");
     }
     if (r[AZH_IN_TOUCH_DOWN] != 0 && r[AZH_IN_TOUCH_DOWN] != 1) {
         return fail(err, cap, i, "touch_down", "must be 0 or 1");
@@ -123,7 +136,7 @@ void azh__held_from_record(azh_held *h, const int32_t rec[AZH_INPUT_INTS])
 
     assert(h != NULL && rec != NULL);
     memset(h, 0, sizeof *h);
-    h->buttons = (uint32_t)rec[AZH_IN_BUTTONS] & AZH_BUTTONS_MASK;
+    h->buttons = (uint32_t)rec[AZH_IN_BUTTONS] & buttons_mask();
     h->touch_down = rec[AZH_IN_TOUCH_DOWN];
     h->circle_x = rec[AZH_IN_CIRCLE_X];
     h->circle_y = rec[AZH_IN_CIRCLE_Y];
@@ -140,12 +153,15 @@ void azh__held_from_record(azh_held *h, const int32_t rec[AZH_INPUT_INTS])
             h->retro_mask = (uint16_t)(h->retro_mask | (1u << keymap[i].id));
         }
     }
+    if (home_allowed != 0 && (h->buttons & HOME_BIT) != 0u) {
+        h->retro_mask = (uint16_t)(h->retro_mask | (1u << ID_JOY_L3));        /* id 14 is HOME on core lazpy.4 */
+    }
     if (h->touch_down == 1) {
         h->touch_x = rec[AZH_IN_TOUCH_X];
         h->touch_y = rec[AZH_IN_TOUCH_Y];
         azh__touch_pointer(h->touch_x, h->touch_y, &h->ptr_x, &h->ptr_y);
     }
-    assert((h->retro_mask & ((1u << ID_JOY_L3) | (1u << ID_JOY_R3))) == 0u);
+    assert((h->retro_mask & (1u << ID_JOY_R3)) == 0u && (home_allowed != 0 || (h->retro_mask & (1u << ID_JOY_L3)) == 0u));
 }
 
 void azh__held_neutral(azh_held *h)
@@ -217,7 +233,7 @@ int16_t azh__held_query(const azh_held *h, unsigned port, unsigned device, unsig
         if (id == ID_MASK) {
             return (int16_t)h->retro_mask;
         }
-        return (id < 14u) ? (int16_t)((h->retro_mask >> id) & 1u) : 0;     /* 14 (L3, HOME) and 15 never */
+        return (id < 14u || (id == ID_JOY_L3 && home_allowed != 0)) ? (int16_t)((h->retro_mask >> id) & 1u) : 0;     /* 14 only as HOME with the option on; 15 never */
     }
     if (device == DEV_ANALOG) {
         return query_analog(h, index, id);

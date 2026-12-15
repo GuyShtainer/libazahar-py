@@ -20,7 +20,7 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0002-lazpy-options.patch` | seven core options: deterministic async operations, async FS operations, instant debug log, init clock, init time, init ticks type, init ticks override (0 to 4294967295; defaults equal stock) |
 | `0003-lazpy-run-returns-on-error.patch` | `retro_run` returns after a fatal-error message instead of looping |
 | `0004-lazpy-log-filter.patch` | log level Info, with the emulated program's debug output (`Debug_Emulated`) at Debug |
-| `0005-lazpy-version.patch` | library version string gets the suffix `-lazpy.3` (`build-core.sh` checks it equals the pin's `LAZPY_REV`) |
+| `0005-lazpy-version.patch` | library version string gets the suffix `-lazpy.4` (`build-core.sh` checks it equals the pin's `LAZPY_REV`) |
 | `0006-lazpy-movie-play.patch` | `lazpy_movie_play(path)` plays a `.ctm` movie from the next boot |
 | `0007-lazpy-no-default-clcert.patch` | the HTTP service no longer falls back to a built-in ClCertA certificate and key; a missing console file is an error |
 | `0008-lazpy-no-key-loading.patch` | `GetKeysStream()` returns an empty stream: no AES, RSA or ECC keys are ever loaded (Azahar's `sysdata/keys.txt` is never read, and there is no built-in blob). |
