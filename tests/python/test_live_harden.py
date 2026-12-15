@@ -7,13 +7,14 @@ from __future__ import annotations
 
 import json
 import os
-import signal
 import threading
 import time
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
 import pytest
+
+import liveproc
 
 from libazahar import live
 from test_live_cli import cli  # noqa: F401  (fixture)
@@ -187,7 +188,7 @@ def test_alone_appearing_during_a_do_ends_the_session_after_it(cli, tmp_path: Pa
 def test_a_killed_holder_is_dead_then_holder_died_then_moved_and_cleaned(cli, tmp_path: Path) -> None:
     code, ready = cli("live", "start", "k1", cli.app)
     assert code == 0 and cli("live", "do", "k1", "wait 3", "--embed", "none")[0] == 0
-    os.kill(ready["pid"], signal.SIGKILL)
+    liveproc.kill(ready["pid"])
     assert _gone(ready["pid"], 5)
     code, listing = cli("live", "list")
     assert {r["name"]: r["state"] for r in listing["sessions"]}["k1"] == "dead"

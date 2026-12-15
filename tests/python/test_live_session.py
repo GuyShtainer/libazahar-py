@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 import os
-import signal
 import subprocess
 import sys
 import threading
@@ -14,6 +13,7 @@ from typing import Any, Dict, List
 
 import pytest
 
+import liveproc
 from libazahar import SessionEnded, SessionNotFound, live
 from libazahar.errors import ArgumentError, HostError
 
@@ -44,32 +44,19 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         pid = info.pid
         if info.state in ("alive", "booting") and pid:
             try:
-                os.kill(pid, signal.SIGKILL)
+                liveproc.kill(pid)
             except OSError:
                 pass
 
 
 def _descendants(pid: int) -> List[int]:
-    rows = subprocess.run(["ps", "-A", "-o", "pid=,ppid="], capture_output=True, text=True).stdout.split("\n")
-    kids: Dict[int, List[int]] = {}
-    for row in rows:
-        parts = row.split()
-        if len(parts) == 2:
-            kids.setdefault(int(parts[1]), []).append(int(parts[0]))
-    out, todo = [], [pid]
-    while todo:
-        for kid in kids.get(todo.pop(), []):
-            out.append(kid)
-            todo.append(kid)
-    return out
+    return liveproc.descendants(pid)
 
 
 def _gone(pid: int, within: float = 5.0) -> bool:
     end = time.monotonic() + within
     while time.monotonic() < end:
-        try:
-            os.kill(pid, 0)
-        except OSError:
+        if not liveproc.alive(pid):
             return True
         time.sleep(0.05)
     return False
@@ -118,9 +105,9 @@ def test_b2_spawn_returns_at_once_though_the_holder_keeps_running(env: Path, tmp
     pid = _live_spawn.spawn_holder(folder)
     try:
         assert time.monotonic() - began < 3
-        os.kill(pid, 0)                                 # still running, though the spawn call returned
+        assert liveproc.alive(pid)                      # still running, though the spawn call returned
     finally:
-        os.kill(pid, signal.SIGKILL)
+        liveproc.kill(pid)
 
 
 def test_c_start_killed_during_boot_leaves_the_holder_running(env: Path) -> None:
@@ -132,7 +119,7 @@ def test_c_start_killed_during_boot_leaves_the_holder_running(env: Path) -> None
     assert live._held(folder / "holder.lock")
     for pid in _descendants(proc.pid) + [proc.pid]:
         try:
-            os.kill(pid, signal.SIGKILL)
+            liveproc.kill(pid)
         except OSError:
             pass
     proc.wait(timeout=5)
@@ -162,7 +149,7 @@ def test_f_a_wrong_authkey_is_refused_and_the_session_lives(env: Path) -> None:
     s = live.start("f1", env)
     info = json.loads((s.folder / "holder.json").read_text())
     with pytest.raises(AuthenticationError):
-        Client(info["address"], family="AF_UNIX", authkey=b"wrong-key")
+        Client(info["address"], family="AF_PIPE" if sys.platform == "win32" else "AF_UNIX", authkey=b"wrong-key")
     assert s.do("wait 2").frames == 2
     s.stop()
 

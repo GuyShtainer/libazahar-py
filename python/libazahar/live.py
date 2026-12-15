@@ -27,7 +27,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from . import _slots
 from ._live_sd import DEFAULT_LINK_MIN, check_rel, copy_out
-from ._live_spawn import spawn_holder
+from ._live_spawn import route_name, spawn_holder
 from .emulator import sd_folder
 from .errors import (ArgumentError, BootError, HostError, HostTimeout, LibAzaharError, SessionEnded, SessionNotFound,
                      SlotTimeout)
@@ -201,18 +201,25 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
         check_rel(log)
     files, links = _pairs(sd_files, "sd-file"), _pairs(sd_links, "sd-link")
     limit = _max_sessions(max_sessions)
+    route = route_name()
     root = live_root()
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     _check_alone()
     _check_cap(root, limit)
+    if sys.platform == "win32":
+        from ._live_win import check_ram
+        check_ram(_held_live_slots(root, limit))
     folder, start_lock = _claim(root, name)
     try:
+        if sys.platform == "win32":
+            _protect_or_retire(root, folder, name, start_lock)
         config = {"name": name, "app": str(app_path), "elf": str(Path(elf).resolve()) if elf else None,
                   "sd_seed": str(Path(sd_seed).resolve()) if sd_seed else None, "sd_files": files, "sd_links": links,
                   "link_min": DEFAULT_LINK_MIN if link_min is None else int(link_min),
                   "state": str(Path(state).resolve()) if state else None, "idle_min": idle_min, "exact": exact,
                   "fault": fault, "log": log, "max": limit, "slot_wait": slot_wait, "boot_timeout": boot_timeout,
-                  "live_root": str(root), "env": allowed_env(dict(os.environ)), "created": time.time()}
+                  "live_root": str(root), "env": allowed_env(dict(os.environ)), "created": time.time(),
+                  "route": route}
         _write_private(folder / "session.json", json.dumps(config, ensure_ascii=True).encode("ascii"))
         _write_private(folder / "authkey", os.urandom(32))
         pid = spawn_holder(folder)
@@ -220,6 +227,24 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     finally:
         start_lock.release()
     return LiveSession(name, folder, ready)
+
+
+def _held_live_slots(root: Path, limit: int) -> int:
+    """How many of the ``limit`` live slots are held now."""
+    folder = root / "slots"
+    return sum(1 for k in range(limit) if not _slots.probe_free(folder / f"slot-{k}.lock"))
+
+
+def _protect_or_retire(root: Path, folder: Path, name: str, start_lock: _slots.Slot) -> None:
+    """Windows (D16): the session folder to the current user alone; when that fails the folder is retired (the lock is
+    let go first, Windows will not rename a folder with an open file in it) and the HostError goes on."""
+    from ._live_win import protect
+    try:
+        protect(folder)
+    except HostError:
+        start_lock.release()
+        _retire(root, folder, name)
+        raise
 
 
 def _write_private(path: Path, data: bytes) -> None:
@@ -280,7 +305,7 @@ def _wait_ready(folder: Path, pid: Optional[int], limit: float, wait: bool) -> D
 def _kill_own(pid: int) -> None:
     """End a holder this call started, by its pid."""
     try:
-        os.kill(pid, signal.SIGKILL)
+        os.kill(pid, signal.SIGTERM if sys.platform == "win32" else signal.SIGKILL)   # Windows: TerminateProcess
     except (ProcessLookupError, PermissionError, OSError):
         pass
 
@@ -383,7 +408,8 @@ class LiveSession:
     def _exchange(self, info: Dict[str, Any], op: str, args: Dict[str, Any], timeout: Optional[float]) -> Dict[str, Any]:
         key = (self.folder / "authkey").read_bytes()
         try:
-            conn = Client(info["address"], family="AF_UNIX", authkey=key)
+            family = "AF_PIPE" if str(info["address"]).startswith("\\\\.\\pipe\\") else "AF_UNIX"
+            conn = Client(info["address"], family=family, authkey=key)
         except AuthenticationError as exc:
             raise HostError(f"the holder refused the key: {exc}") from exc
         except (OSError, EOFError):

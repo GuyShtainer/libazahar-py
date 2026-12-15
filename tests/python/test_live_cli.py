@@ -4,13 +4,14 @@ from __future__ import annotations
 import base64
 import json
 import os
-import signal
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Optional, Tuple
 
 import pytest
+
+import liveproc
 
 from test_live_session import PKG, SNIPPET
 
@@ -42,7 +43,7 @@ def cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     for row in listing.get("sessions", []) if isinstance(listing, dict) else []:
         if row["state"] in ("alive", "booting") and row["pid"]:
             try:
-                os.kill(row["pid"], signal.SIGKILL)
+                liveproc.kill(row["pid"])
             except OSError:
                 pass
 
