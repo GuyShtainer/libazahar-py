@@ -31,3 +31,9 @@ An opus plan and one review loop pick and order the steps; each step's gate is s
 
 ## Lessons and notes
 - Cheats through the libretro API are a no-op in this core; only the cheat file can work (cited in the research).
+- 2026-12-15 09:41 (measured) A lane that hands back while its own background gate still runs gets its second hand-back
+  refused; the result reaches the main loop only through its report file. Briefs now say: hand back once, after the gate.
+- 2026-12-15 09:41 (measured) The pre-commit storage check also runs on merge commits: a lane report that appears in /tmp
+  while a merge is staged blocks the merge commit. Map each lane report as soon as the lane hands back.
+- 2026-12-15 09:41 (measured) A worktree without the dl/ link fails every boot with BootError "cannot load MoltenVK" (runners.md).
+
