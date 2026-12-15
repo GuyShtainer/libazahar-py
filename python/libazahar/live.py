@@ -826,7 +826,7 @@ def _clean_one(root: Path, folder: Path, all: bool, removed: List[str]) -> None:
     if all:
         shutil.rmtree(folder, ignore_errors=True)
     else:
-        keep = [f for f in folder.iterdir() if f.name == "end.json" or re.match(r"recipe-.*\.txt$", f.name)]
+        keep = [f for f in folder.iterdir() if f.name in ("end.json", MIC_COPY) or re.match(r"recipe-.*\.txt$", f.name)]
         if not keep and not (folder / "end.json").exists() and _read_json(folder / "ready.json") is None \
                 and _read_json(folder / "session.json") is None:
             return

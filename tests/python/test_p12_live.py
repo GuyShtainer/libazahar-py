@@ -3,6 +3,7 @@
 (tests/python/fakeholder.py); no core. The emulator test is in test_p12_live_live.py."""
 from __future__ import annotations
 
+import hashlib
 import json
 import struct
 from pathlib import Path
@@ -85,7 +86,9 @@ def test_recipe_records_both_flags_and_the_replay_command_has_them(env, tmp_path
     try:
         s.do("press A 2; wait 3")
         header = (s.folder / "recipe-1.txt").read_text().splitlines()
-        assert "# stereo: on" in header and f"# mic: {s.folder / 'mic.wav'}" in header
+        assert "# stereo: on" in header
+        mic = s.folder / "mic.wav"
+        assert f"# mic: {mic} sha256={hashlib.sha256(mic.read_bytes()).hexdigest()}" in header
         argv = recipe_reply("r1")["command"]
         assert "--stereo" in argv and argv[argv.index("--mic") + 1] == str(s.folder / "mic.wav")
     finally:
@@ -124,3 +127,22 @@ def test_start_with_an_old_holder_says_restart(env, monkeypatch):
     with pytest.raises(ArgumentError, match="needs live protocol 5"):
         live.start("old", env, stereo=True)
 
+
+
+def test_n1_mic_recipe_has_a_sha_a_drift_caveat_and_a_clean_keeps_the_wav(env, tmp_path):
+    s = live.start("n1", env, mic=make_wav(tmp_path / "a.wav"))
+    mic = s.folder / "mic.wav"
+    try:
+        s.do("press A 2; wait 3")
+        reply = recipe_reply("n1")
+        assert reply["command"][reply["command"].index("--mic") + 1] == str(mic)     # the sha is not part of the path
+        assert not [c for c in reply["caveats"] if "mic file" in c]
+        mic.write_bytes(mic.read_bytes() + b"\0\0")
+        assert any("the mic file" in c and "has changed" in c for c in recipe_reply("n1")["caveats"])
+    finally:
+        s.stop()
+    live._clean_one(s.folder.parent, s.folder, False, [])      # live.clean() skips this folder: its fake holder's lock is held
+    assert not (s.folder / "session.json").exists()
+    assert mic.is_file() and (s.folder / "recipe-1.txt").is_file()
+    mic.unlink()
+    assert any("the mic file" in c and "cannot be read" in c for c in recipe_reply("n1")["caveats"])
