@@ -357,3 +357,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-15	laz-1100 main: wave 1 merges (gold, L2a, L4), wave 2 briefs and launch, save point	phase-11	main	opus	main	process	09:16	09:41	0.42	transcript
 2026-12-15	laz-1109 L3a build: title info + opt-in test app hooks	phase-11	ac48f584945de239b	sonnet	build	build	09:04	09:48	0.73	transcript
 2026-12-15	laz-1100 main: L3a merge, deploy D1 (golden re-record), L3b brief and launch	phase-11	main	opus	main	process	09:45	09:52	0.12	transcript
+2026-12-15	laz-1106 L3b build: cheats + keyboard text at boot	phase-11	a7913f4819c02e75a	sonnet	build	build	09:51	10:06	0.25	transcript
+2026-12-15	laz-1100 main: L1 resume, L3b merge, API reference row	phase-11	main	opus	main	process	09:52	10:09	0.28	transcript

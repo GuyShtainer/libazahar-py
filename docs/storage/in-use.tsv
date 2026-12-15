@@ -83,6 +83,5 @@ runs/p11	laz-1100 phase 11 run output (one folder per lane)	2026-12-15	phase 11 
 /tmp/libazahar-py-p11-live-report.md	laz-1110 L4 report	2026-12-15	phase 11 closes
 .claude/worktrees/p11-mem	laz-1101 wave 2 lane p11-mem	2026-12-15	lane merges
 /tmp/libazahar-py-p11-app-report.md	laz-1109 L3a report	2026-12-15	phase 11 closes
-.claude/worktrees/p11-bootx	laz-1106 wave 2 lane p11-bootx	2026-12-15	lane merges
 /tmp/libazahar-py-p11-bootx-report.md	laz-1106 L3b report	2026-12-15	phase 11 closes
 /tmp/libazahar-py-p11-mem-report.md	laz-1101 L1 report	2026-12-15	phase 11 closes
