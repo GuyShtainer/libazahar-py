@@ -40,23 +40,24 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     app = tmp_path / "app.3dsx"
     app.write_bytes(b"x")
     yield app
-    for info in _sessions_settled():
-        pid = info.pid
-        if info.state in ("alive", "booting") and pid:
-            try:
-                liveproc.kill(pid)
-            except OSError:
-                pass
+    _reap_sessions(_sessions_settled())
+
+
+def _reap_sessions(infos: List[Any]) -> List[int]:
+    """Kill every listed holder that still runs, whatever its state (a stopping holder holds files too), with its
+    descendants."""
+    return liveproc.reap(info.pid for info in infos if info.pid)
 
 
 def _sessions_settled() -> List[Any]:
-    """``live.sessions()``, tried again when a holder's slim-down removes a folder under the listing (Windows)."""
+    """``live.sessions()``, tried again when a holder's slim-down removes a folder under the listing (Windows).
+    A listing that keeps failing raises: a holder it hid would leak, so the teardown says so."""
     for _ in range(20):
         try:
             return list(live.sessions())
         except FileNotFoundError:
             time.sleep(0.2)
-    return []
+    raise RuntimeError("live.sessions() kept failing with FileNotFoundError: holders may be left running")
 
 
 def _descendants(pid: int) -> List[int]:

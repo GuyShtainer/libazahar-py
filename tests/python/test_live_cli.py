@@ -39,13 +39,10 @@ def cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
     run.app = app
     yield run
-    code, listing = run("list")
-    for row in listing.get("sessions", []) if isinstance(listing, dict) else []:
-        if row["state"] in ("alive", "booting") and row["pid"]:
-            try:
-                liveproc.kill(row["pid"])
-            except OSError:
-                pass
+    code, listing = run("live", "list", "--all")
+    if code != 0 or not isinstance(listing, dict):
+        raise RuntimeError(f"live list failed at teardown (rc {code}): holders may be left running: {listing!r}")
+    liveproc.reap(row["pid"] for row in listing.get("sessions", []) if row.get("pid"))
 
 
 def test_start_do_shot_last_stop_json_shapes(cli) -> None:
