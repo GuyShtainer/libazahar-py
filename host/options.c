@@ -158,6 +158,15 @@ int azh_opts_get(struct retro_variable *var)
     return 0;
 }
 
+const char *azh_opts_peek(const char *key)
+{
+    const azh_opt *o;
+
+    assert(key != NULL);
+    o = find_opt(key);
+    return (o != NULL && o->is_set != 0) ? o->value : NULL;
+}
+
 void azh_opts_log(void)
 {
     int i;

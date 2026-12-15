@@ -132,15 +132,34 @@ static int write_one(const char *prefix, const char *name, const uint8_t *px, co
     return AZH_OK;
 }
 
+int azh_screens_check(int32_t screens, int raw)
+{
+    if (screens < AZH_SCREEN_TOP || screens > AZH_SCREEN_ALL) {
+        return azh_fail(AZH_E_ARG, "screens must be 1 to 7 (TOP 1, BOTTOM 2, RIGHT 4, or a sum)");
+    }
+    if ((screens & AZH_SCREEN_RIGHT) != 0 && azh_g.crop_mode != AZH_CROP_SBS_FULL) {
+        return azh_fail(AZH_E_ARG, "the right eye needs stereo: citra_render_3d=side-by-side-full at citra_resolution_factor=2");
+    }
+    if (raw != 0 && (screens & AZH_SCREEN_RIGHT) != 0 && screens != AZH_SCREEN_RIGHT) {
+        return azh_fail(AZH_E_ARG, "a raw shot of the right eye cannot be combined with TOP or BOTTOM (it takes the map's top slot)");
+    }
+    return AZH_OK;
+}
+
 int azh_frame_write(int32_t screens, const char *prefix)
 {
     const uint8_t *px = NULL;
     azh_rect top;
     azh_rect bottom;
+    azh_rect right;
     int rc;
 
     assert(prefix != NULL);
-    assert(screens >= AZH_SCREEN_TOP && screens <= AZH_SCREEN_BOTH);
+    assert(screens >= AZH_SCREEN_TOP && screens <= AZH_SCREEN_ALL);
+    rc = azh_screens_check(screens, 0);
+    if (rc != AZH_OK) {
+        return rc;
+    }
     rc = frame_pixels(&px);
     if (rc != AZH_OK) {
         return rc;
@@ -148,8 +167,9 @@ int azh_frame_write(int32_t screens, const char *prefix)
     if (px == NULL) { /* never on success; spelled out for clang's analyzer, which cannot see azh_fail's result */
         return azh_fail(AZH_E_ORDER, "no frame has been delivered yet");
     }
-    if (azh_crop_rects(azh_g.fw, azh_g.fh, AZH_CROP_DEFAULT, &top, &bottom, NULL) != 0) {
-        return azh_fail(AZH_E_CORE, "unexpected frame size %ux%u (want 400f x 480f)", azh_g.fw, azh_g.fh);
+    if (azh_crop_rects(azh_g.fw, azh_g.fh, azh_g.crop_mode, &top, &bottom, &right) != 0) {
+        return azh_fail(AZH_E_CORE, "unexpected frame size %ux%u (want %s)", azh_g.fw, azh_g.fh,
+                        azh_g.crop_mode == AZH_CROP_SBS_FULL ? "800x960 for stereo" : "400f x 480f");
     }
     if ((screens & AZH_SCREEN_TOP) != 0) {
         rc = write_one(prefix, "top", px, &top);
@@ -159,6 +179,12 @@ int azh_frame_write(int32_t screens, const char *prefix)
     }
     if ((screens & AZH_SCREEN_BOTTOM) != 0) {
         rc = write_one(prefix, "bottom", px, &bottom);
+        if (rc != AZH_OK) {
+            return rc;
+        }
+    }
+    if ((screens & AZH_SCREEN_RIGHT) != 0) {
+        rc = write_one(prefix, "right", px, &right);
     }
     return rc;
 }

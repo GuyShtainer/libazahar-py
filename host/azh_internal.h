@@ -175,6 +175,7 @@ typedef struct {
     int cb_null;                                /* the last video callback carried no frame */
     int frame_kind;                             /* 0 none, 1 HW image (Vulkan), 2 software copy */
     unsigned fw, fh;
+    int crop_mode;                              /* AZH_CROP_DEFAULT or AZH_CROP_SBS_FULL, read once at azh_boot (ABI 9) */
     uint8_t *sw;
     size_t sw_cap;
     /* libretro state */
@@ -238,6 +239,7 @@ void azh__core_flags_end(const azh_batch *b, azh_result *out);   /* batch end: b
 void azh_opts_register(const struct retro_variable *vars);
 int azh_opts_set(const char *key, const char *value);
 int azh_opts_get(struct retro_variable *var);
+const char *azh_opts_peek(const char *key);          /* the set value of a key, or NULL; never logs */
 void azh_opts_log(void);
 void azh_opts_free(void);
 
@@ -256,6 +258,7 @@ size_t azh_audio_batch_cb(const int16_t *data, size_t frames);
 void azh_input_poll_cb(void);
 int16_t azh_input_state_cb(unsigned port, unsigned device, unsigned index, unsigned id);
 int azh_frame_write(int32_t screens, const char *prefix);
+int azh_screens_check(int32_t screens, int raw);   /* AZH_OK or AZH_E_ARG: 1..7, RIGHT only in stereo, a raw RIGHT alone */
 void azh_frame_free(void);
 
 /* audio.c (ABI 5): the capture the two audio callbacks feed */
