@@ -40,13 +40,23 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     app = tmp_path / "app.3dsx"
     app.write_bytes(b"x")
     yield app
-    for info in live.sessions():
+    for info in _sessions_settled():
         pid = info.pid
         if info.state in ("alive", "booting") and pid:
             try:
                 liveproc.kill(pid)
             except OSError:
                 pass
+
+
+def _sessions_settled() -> List[Any]:
+    """``live.sessions()``, tried again when a holder's slim-down removes a folder under the listing (Windows)."""
+    for _ in range(20):
+        try:
+            return list(live.sessions())
+        except FileNotFoundError:
+            time.sleep(0.2)
+    return []
 
 
 def _descendants(pid: int) -> List[int]:

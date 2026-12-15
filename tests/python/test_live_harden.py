@@ -204,7 +204,7 @@ def test_a_killed_holder_is_dead_then_holder_died_then_moved_and_cleaned(cli, tm
     assert (old / "recipe-1.txt").is_file()
     cli("live", "stop", "k1")
     code, cleaned = cli("live", "clean")
-    assert code == 0 and moved[0] in cleaned["removed"]
+    assert code == 0 and moved[0] in [r.replace("\\", "/") for r in cleaned["removed"]]
     assert (old / "recipe-1.txt").is_file() and not (old / "session.json").exists()
     code, cleaned = cli("live", "clean", "--all")
     assert code == 0 and not old.exists() and not _folder("k1").exists()

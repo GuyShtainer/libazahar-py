@@ -11,6 +11,8 @@ from typing import Any, Dict, List, Tuple
 
 import pytest
 
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="macOS-side tool: needs git, a shell-script ssh and POSIX env")
+
 REPO = Path(__file__).resolve().parents[2]
 TOOL = REPO / "tools" / "live_remote.py"
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")

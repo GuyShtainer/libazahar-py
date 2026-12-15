@@ -10,6 +10,8 @@ from typing import Any, Dict, Tuple
 
 import pytest
 
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="macOS-side tool: needs git, a shell-script ssh and POSIX env")
+
 REPO = Path(__file__).resolve().parents[2]
 STAGER = REPO / "tools" / "win" / "stage_live.py"
 
