@@ -36,7 +36,7 @@ class FakeLib:
 
 
 def test_abi_is_7():
-    assert _abi.AZH_ABI_VERSION == 8
+    assert _abi.AZH_ABI_VERSION == 9
     assert "reset" in _worker._OPS and "probe" in _worker._OPS
 
 

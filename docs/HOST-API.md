@@ -3,7 +3,7 @@
 For C users, and for anyone reading the Python layer's worker. The Python layer (`python/libazahar/`) calls this
 library through `ctypes`; `docs/USING.md` is the guide to the Python side. The promise: the host and the Python layer
 are one unit and ship together, so the layout and the Python-to-host calls are checked at load time and may change in a
-1.x release (each change bumps `AZH_ABI_VERSION`, now 8); the C promise is at source level: the names, argument orders
+1.x release (each change bumps `AZH_ABI_VERSION`, now 9); the C promise is at source level: the names, argument orders
 and meanings of the `azh_*` functions and `AZH_*` constants in `host/azhost.h` do not change in 1.x, and struct
 layouts may grow.
 
@@ -15,7 +15,7 @@ pass to `azh_open`), MoltenVK, and the headers `tools/fetch.sh` puts in `vendor/
 
 ## The ABI version and the layout
 
-`AZH_ABI_VERSION` is 8 (`host/azhost.h` line 9). `azh_abi_layout()` fills an `azh_layout` with the size of every
+`AZH_ABI_VERSION` is 9 (`host/azhost.h` line 9). `azh_abi_layout()` fills an `azh_layout` with the size of every
 struct, the map's size and offsets, and one `fields[]` row (name, offset, size) per struct member. A caller checks
 these against its own view at load time, as `python/libazahar/_abi.py` does, and refuses a host whose layout differs.
 `build/azhost layout` prints the same rows (the full output is at the end of this page).
@@ -38,7 +38,7 @@ error.
 | `azh_set_option` | sets one core option, after open and before boot; a later call for a key wins; an unknown key or value returns `AZH_E_ARG` | `host/azhost.h` line 91 |
 | `azh_boot` | loads the app, and a savestate when one is given | `host/azhost.h` line 93 |
 | `azh_run` | runs a batch of frames with input records, shots, stop rules and a watch list; fills an `azh_result` | `host/azhost.h` line 94 |
-| `azh_shot` | saves the current frame of one or both screens as PNG or raw RGBA | `host/azhost.h` line 96 |
+| `azh_shot` | saves the current frame of the chosen screens (top, bottom, right eye) as PNG or raw RGBA | `host/azhost.h` line 96 |
 | `azh_save_state` | writes a savestate; returns the VBlanks the drain ran | `host/azhost.h` line 97 |
 | `azh_load_state` | restores a savestate | `host/azhost.h` line 98 |
 | `azh_state_mem_save` | (ABI 7, laz-1104) an in-memory state: `*buf_out` gets a malloc'ed buffer of `*len_out` bytes (a 104-byte header, then the core's state), `*k_out` the VBlanks the drain ran. No SD folder, no files. One drain per save | `host/azhost.h` |
@@ -149,6 +149,29 @@ wall clock, so it is not repeatable (docs/plans/phase-11.md D6): gate it by sign
 
 An `--inputs` script line of `azhost` has 7 fields (frame to circle y), 9 (plus the C-stick) or 15 (plus accel and
 gyro); any other count is refused. Fields not given are neutral: C-stick 0, accel `(0, 0, -1000)`, gyro 0.
+
+## ABI 9: the right eye (laz-1113)
+
+`AZH_SCREEN_RIGHT` is 4 and `AZH_SCREEN_ALL` is 7 (`screens` is a bit mask: TOP 1, BOTTOM 2, RIGHT 4). The host reads
+`citra_render_3d` once, in `azh_boot`, with an allow-list: absent or `off` keeps the default crop, `side-by-side-full`
+selects the stereo crop, and every other value (`side-by-side`, `anaglyph`, `interlaced`, `reverse-interlaced`,
+`cardboard`) makes `azh_boot` return `AZH_E_ARG` naming the two allowed values, because those modes keep the frame size
+and change only its pixels. Stereo needs `citra_resolution_factor=2` (refused with `AZH_E_ARG` otherwise); the frame is
+then 800x960 and content fills rows 240 to 719 only (measured, `docs/reviews/p12-s2-report.md`):
+
+| Screen | Rectangle in the frame (x, y, w, h) |
+|---|---|
+| left eye (`TOP`) | 0, 240, 400, 240 |
+| right eye (`RIGHT`) | 400, 240, 400, 240 |
+| bottom (`BOTTOM`) | 40, 480, 320, 240 (a second copy sits at x 440 and is not used) |
+
+PNG shots add `<prefix>_right.png` (in a batch `shot_<frame>_right.png`). `RIGHT` without stereo is `AZH_E_ARG`.
+A raw shot needs a 400x240 top rectangle, so it works at factor 1 and under stereo (left eye and bottom as before). A
+raw shot of `RIGHT` alone copies the right eye into the map's top slot, so the map and `AZH_WATCH_AREA_OFF` stay put;
+`RIGHT` together with `TOP` or `BOTTOM` in a raw shot is `AZH_E_ARG`. The host does no touch work under stereo: the core
+reports a stale position for x >= 140 there (`mouse_tracker.cpp:74-81`), so the Python layer refuses touch. `azhost run`
+adds the right PNG to each `--shot` when `--opt citra_render_3d=side-by-side-full` is on its command line. No function
+was added: the new calls are the existing ones with the wider mask.
 
 ## `azhost layout`
 
@@ -282,6 +305,8 @@ const.AZH_EXIT_GUEST_ERROR 11 0
 const.AZH_SCREEN_TOP 1 0
 const.AZH_SCREEN_BOTTOM 2 0
 const.AZH_SCREEN_BOTH 3 0
+const.AZH_SCREEN_RIGHT 4 0
+const.AZH_SCREEN_ALL 7 0
 const.AZH_FMT_PNG 0 0
 const.AZH_FMT_RAW 1 0
 const.AZH_STOP_FRAMES 0 0
@@ -296,7 +321,7 @@ const.AZH_FAULT_LOAD 1 0
 const.AZH_FAULT_STORE 2 0
 const.AZH_IN_CSTICK_X 7 0
 const.AZH_IN_CSTICK_Y 8 0
-const.AZH_ABI_VERSION 8 0
+const.AZH_ABI_VERSION 9 0
 const.AZH_STATE_META_ABI 3 0
 const.AZH_THREAD_CURRENT 1 0
 const.AZH_MAX_SHOTS 64 0

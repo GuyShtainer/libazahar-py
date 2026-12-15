@@ -17,7 +17,7 @@ static int near(float a, float b)
 
 static void test_layout(void)
 {
-    check(AZH_ABI_VERSION == 8, "abi 8 number");
+    check(AZH_ABI_VERSION == 9, "abi 9 number (the motion record is ABI 8, unchanged)");
     check(AZH_INPUT_INTS == 15 && AZH_IN_ACCEL_X == 9 && AZH_IN_ACCEL_Z == 11 && AZH_IN_GYRO_X == 12 &&
           AZH_IN_GYRO_Z == 14, "record layout: accel 9-11, gyro 12-14");
     check(AZH_ACCEL_NEUTRAL_Z == -1000, "neutral accel z");
