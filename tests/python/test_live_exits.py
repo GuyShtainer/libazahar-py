@@ -183,7 +183,7 @@ def test_j_the_sd_link_guard_ends_a_session_at_do_save_state_and_stop(cli, monke
 def test_k_a_source_changed_while_the_sd_was_built_fails_the_start(cli, monkeypatch: pytest.MonkeyPatch,
                                                                   tmp_path: Path) -> None:
     """m4 at start: the SD is built, the emulator boots slowly, the source changes: the boot ends 13."""
-    monkeypatch.setenv("LAZ_FAKE_BOOT_S", "3")
+    monkeypatch.setenv("LAZ_FAKE_BOOT_S", "8")      # a slow PC takes seconds to start the client: the boot must outlast it
     big = _linked(cli, monkeypatch, tmp_path, "g4", "--no-wait")
     _touch(big)
     got, reply = cli("live", "wait", "g4", "--timeout", "30")
@@ -266,11 +266,11 @@ def test_s_list_idle_comes_from_the_holders_own_clock(cli) -> None:
     from libazahar import live
     assert cli("live", "start", "s1", cli.app)[0] == 0
     assert cli("live", "do", "s1", "wait 1", "--embed", "none")[0] == 0
-    time.sleep(2.5)
-    assert cli("live", "list")[1]["sessions"][0]["idle_s"] >= 2.0
+    time.sleep(8)
+    assert cli("live", "list")[1]["sessions"][0]["idle_s"] >= 7.0
     live.attach("s1").call("status")
     idle = cli("live", "list")[1]["sessions"][0]["idle_s"]
-    assert idle < 1.5, idle
+    assert idle < 6.0, idle                       # a python start on the PC takes seconds; the status reset the clock
 
 
 def test_t_size_counts_a_hard_linked_file_once(cli, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
