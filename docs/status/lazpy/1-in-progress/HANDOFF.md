@@ -9,12 +9,13 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 - laz-1000 (main): phase 10 live session, plan rev 1.1 (docs/plans/phase-10.md). Mac cut merged d1a1ebd + 6c24ea7
   (laz-1002 done); PC probe done (laz-1001). The asking sibling session waits for the PC version (it said so 04:2x).
-- laz-1003 (agent a0f158fdce96b0bd4, opus planner): writing docs/briefs/p10-L2.md (PC half) from L0's verdict.
+- laz-1003 (agent acd3fbd30230d41b9, sonnet): PC half, brief docs/briefs/p10-L2.md, worktree .claude/worktrees/p10-pc
+  (includes a 35-min survival check of a real holder).
 - laz-900 / 909 / 911 (main): paused; phase 9 left only the quiet Mac reruns (step 6). laz-500: paused.
 
 ## Next steps, in order
-1. L2 brief in: commit it, move laz-1003 to 1-in-progress, worktree p10-pc from main, map it in docs/storage/in-use.tsv,
-   launch a sonnet builder. L2 owns _listen, socket_address, _boot, main, the Windows spawn module and USING 15a.
+1. L2 hands back: merge, run mkmap (new files), fast tier, remove the worktree via storage_check; re-stage the PC
+   folder from merged main (tools/win/stage_live.py).
 2. (done: L3 and L4 merged; fast tier on main 556 passed.)
 3. L2 merged + PC end-to-end over ssh: message the sibling session the PC commands (how APP and --sd-seed reach the PC,
    one ssh call per `live do`, `; exit $LASTEXITCODE`, --b64 steps). Their first use: walk Guy's save to a gym.
