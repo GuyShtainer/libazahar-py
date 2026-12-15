@@ -67,7 +67,7 @@ working folder is made or anything boots. `--elf PATH`, `--watch TARGET:WORDS` a
 (our core only; on the stock core the run exits 13 with `NeedsLazpyCore`). `--elf` names the app's ELF, the source of symbol
 names (default: `APP` itself when it ends in `.elf`). `--watch` may repeat, at most 32 times: `TARGET` is an address (`0x`
 hex or decimal) or `NAME` or `NAME+OFFSET` from the ELF, and `WORDS` is 1 to 256 u32 words; the split is at the last `:`.
-`--watch-every N` (1 to 100000, default 1) reads after every N-th frame and after the last; a long run with one row per
+`--mic FILE` feeds a WAV as the microphone (section 12c). `--watch-every N` (1 to 100000, default 1) reads after every N-th frame and after the last; a long run with one row per
 frame does not fit the 4 MiB row area, so raise it. The summary then ends with the last row on one line,
 `watch frame=F status=S TARGET=<hex bytes> ...`, each TARGET as typed. With `--json` the object gains the key `watch`
 (only when `--watch` was given): a list of `{"frame", "status", "data"}` rows, `data` one little-endian hex string per
@@ -669,6 +669,30 @@ The app's audio library looks for a component file on the SD card; the tests see
 `tests/python/test_audio_live.py` runs it. No release ships the tone app, so in a clone without devkitARM those two
 tests skip.
 
+## 12c. Microphone
+
+`Emulator(app, workdir, mic="voice.wav")` (CLI: `run APP --frames N --mic voice.wav`) lets the guest record from a file.
+The file is a WAV of integer PCM, 8-bit (unsigned) or 16-bit, mono or stereo (the two channels are averaged), at 8000 to
+192000 Hz; `WAVE_FORMAT_EXTENSIBLE` with the PCM subformat is accepted. 24-bit, 32-bit, float and compressed files are
+refused with an `ArgumentError`, as is a file with no samples. Python converts it with the standard library only (linear
+resampling in integer arithmetic, so the bytes are the same on every machine and every Python from 3.10) to
+`<workdir>/mic.raw`, 48000 Hz mono signed 16-bit, and the last sample of the file stays the last sample of the feed. The
+converted feed may be at most 8 MiB, 87 seconds; a longer file is an `ArgumentError`, before anything boots. `mic=`
+also sets the core option `citra_input_type=frontend` (the profile has `none`, and the core then never asks for a
+microphone); without `mic=` nothing changes and the guest sees no microphone.
+
+- `emu.set_mic(wav)` swaps the feed and restarts it at sample 0; `emu.set_mic(None)` gives silence and frees the feed.
+  On an `Emulator` booted without `mic=` it raises `ArgumentError` ("boot with mic= to swap feeds"): the core was refused
+  the microphone at boot and cannot be given it later. A file that cannot be read leaves the old feed in place.
+- `emu.mic_info()` returns `MicInfo(delivered, due, state, bytes)`: samples handed to the core since the feed last
+  restarted, samples due by frame count, 1 while the guest is sampling, and the live feed size in bytes (0 with no feed).
+- The feed restarts at sample 0 at boot (with or without a state), `reset()`, `load_state`, `load_raw_state` and whenever
+  the guest restarts its sampling (a rate change included).
+- The guest hears the file about 6.3 times slower than real time (about 87 samples per frame at the guest's 32.7 kHz;
+  the core reads 128 samples per frame): the samples arrive in order and are the same on every run. Pacing is by frame
+  count, never by the clock.
+- Live sessions do not take `--mic` yet (a later step).
+
 ## 12. The Gen3D mapping
 
 Rows 1-17 of docs/research/gen3d-harness-needs.md:
@@ -988,7 +1012,7 @@ Errors by their opening text. Each line is the start of `str(error)`; every erro
 
 One line per name in `libazahar.__all__`. Units: seconds in Python, frames are guest VBlanks.
 
-- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a).
+- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a).
   - `app`, `workdir`: read-only `Path` properties. `timeout` (no-progress limit, default 30 s) and `boot_timeout` (default 300 s) may be set at any time.
   - `sd`: the emulated SD folder. `pid`: the worker's process id. `closed`: True after `close()`, a dead worker or a guest exit. `frame_total`: frames since boot. `memory`: guest memory (our core only). `symbols`: the ELF's symbols by name (read-only, empty without an ELF); `elf=` is a path, and an explicit one that cannot be read raises `ArgumentError` before the worker starts. `watch=` entries and `memory` addresses take a symbol name (section 12a).
   - `run(frames, *, ...)`, `run_until(file, text, max_frames, *, ...)`, `run_frame()` (one frame): return a `RunResult`.
@@ -996,6 +1020,7 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `screens()`: both screens as read-only arrays (or `bytes`). `shot(prefix)`: save both screens as PNG, returns two `Path`.
   - `save_raw_state(timeout=None)` returns the state as `bytes` (no files, no SD copy); `load_raw_state(data, timeout=None)` restores it: the same app only, frame counters back to the saved ones, a refused buffer raises `StateError` and leaves the guest as it was (section 10b).
   - `save_state(path)` returns a `SaveInfo`; `load_state(path)`; `threads()` returns a tuple of `ThreadInfo` (our core only).
+  - `set_mic(wav)`, `mic_info()`: swap the microphone feed (`None` is silence) and read its counters; both need `mic=` at boot to do anything (section 12c). `MicInfo`: `delivered`, `due`, `state`, `bytes`.
   - `reset()`: the core's own reset (section 10b); waits up to `boot_timeout`; frame counters keep counting; a shot before the next frame raises `HostError`; a failed reload raises `BootError` and ends the instance.
   - `stats()`: a `Stats` snapshot. `close()`: stop the worker.
 - `Pool(n, app, root, **emulator_kwargs)`: `submit`, `map`, `close`; section 13.

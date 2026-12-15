@@ -233,6 +233,8 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         kwargs["motion"] = True
     if args.stereo:
         kwargs["stereo"] = True
+    if args.mic is not None:
+        kwargs["mic"] = args.mic
     run_kwargs: Dict[str, Any] = {"watch": watch, "watch_every": args.watch_every} if watch else {}
     run_kwargs.update(exact_inputs=args.exact_inputs, stop_on_fault=args.stop_on_fault)
     sd = sd_folder(workdir)
@@ -506,6 +508,8 @@ def build_parser() -> argparse.ArgumentParser:
                      help="let the guest read the script's accel and gyro fields (citra_enable_motion=enabled; USING 6b)")
     run.add_argument("--stereo", action="store_true",
                      help="render both eyes (side-by-side-full, factor 2): each --shot also saves <prefix>_right.png; touch is refused (USING 9)")
+    run.add_argument("--mic", type=Path, metavar="FILE",
+                     help="a WAV the guest hears as the microphone (8 or 16 bit PCM, mono or stereo, 8-192 kHz, at most 87 s at 48 kHz; USING 12c)")
     run.add_argument("--domains", action="store_true",
                      help="after the run, list the guest's memory domains (name, base, size; our core only)")
     run.add_argument("--timeout", type=float, metavar="S", help="no-progress limit in seconds (default 30)")
