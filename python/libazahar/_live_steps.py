@@ -9,6 +9,7 @@ with ``+``. Frames are batch frames, 1-based.
 | ``hold KEYS N``       | N           | down at f, released at f+N (the next step's first frame)           |
 | ``down KEYS``         | 0           | the held mask changes at f and stays; ``up KEYS`` / ``up all``     |
 | ``touch X Y [N=4]``   | N + 1       | Touch at f, lifted at f+N                                          |
+| ``drag X1 Y1 X2 Y2 N``| N + 2       | Touch at (X1,Y1) on f, a straight line to (X2,Y2) at f+N, lifted at f+N+1 |
 | ``until FILE TEXT N`` | up to N     | runs until the SD FILE holds TEXT (checked every 30 frames), at most N; last step only |
 | ``circle X Y N``      | N           | Circle at f, centred at f+N                                        |
 | ``cstick X Y N``      | N           | C-stick at f, centred at f+N (ZL / ZR are keys: ``hold ZR 10``)    |
@@ -170,6 +171,17 @@ def _step(build: _Builder, words: List[str]) -> int:
         build.touch(frame, Touch(x, y))
         build.touch(frame + length, Touch.up)
         return length + 1
+    if verb == "drag":
+        _arity(words, 5, 5, "X1 Y1 X2 Y2 N")
+        x1, y1, x2, y2 = (_number(words[i], name, 0) for i, name in
+                          ((1, "drag x1"), (2, "drag y1"), (3, "drag x2"), (4, "drag y2")))
+        check_touch(x1, y1)
+        check_touch(x2, y2)
+        length = _number(words[5], "frame count")
+        for step in range(length + 1):              # N + 1 points: the first is the start, the last the end
+            build.touch(frame + step, Touch(_lerp(x1, x2, step, length), _lerp(y1, y2, step, length)))
+        build.touch(frame + length + 1, Touch.up)
+        return length + 2
     if verb == "until":
         if len(words) < 4:
             raise ArgumentError("until takes FILE TEXT N")
@@ -204,7 +216,12 @@ def _step(build: _Builder, words: List[str]) -> int:
         _arity(words, 0, 0, "no arguments")
         build.shoot()
         return 0
-    raise ArgumentError(f"unknown step {words[0]!r} (press, hold, down, up, touch, until, circle, cstick, wait, shot)")
+    raise ArgumentError(f"unknown step {words[0]!r} (press, hold, down, up, touch, drag, until, circle, cstick, wait, shot)")
+
+
+def _lerp(start: int, end: int, step: int, length: int) -> int:
+    """``start`` to ``end`` in ``length`` steps, rounded half up; step 0 is ``start`` and step ``length`` is ``end``."""
+    return (start * (length - step) + end * step + length // 2) // length
 
 
 def _held_by(held: Held, items: List[Tuple[int, Item]]) -> Held:

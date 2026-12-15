@@ -43,6 +43,47 @@ def test_no_until_means_no_stop_rule():
     assert compile_steps("wait 3").until is None
 
 
+# ---- drag ----
+
+
+def _touches(c):
+    return [(f, i) for f, i in c.items if isinstance(i, Touch)]
+
+
+def test_drag_runs_a_straight_line_and_ends_on_the_end_point():
+    c = compile_steps("drag 10 20 50 100 4")
+    points = _touches(c)
+    assert points[0] == (1, Touch(10, 20))
+    assert points[4] == (5, Touch(50, 100))              # f + N is exactly the end point
+    assert [t.x for _, t in points[:5]] == [10, 20, 30, 40, 50]
+    assert [t.y for _, t in points[:5]] == [20, 40, 60, 80, 100]
+    assert c.items[5] == (6, Touch.up) and c.frames == 6
+
+
+def test_drag_one_pixel_steps_never_overshoot():
+    xs = [t.x for _, t in _touches(compile_steps("drag 0 0 3 0 7"))[:8]]
+    assert xs[0] == 0 and xs[-1] == 3 and xs == sorted(xs)
+
+
+def test_drag_backwards():
+    points = _touches(compile_steps("drag 100 100 0 0 2"))
+    assert [t.x for _, t in points[:3]] == [100, 50, 0]
+
+
+def test_drag_checks_the_touch_area():
+    with pytest.raises(ArgumentError):
+        compile_steps("drag 0 0 320 10 3")
+
+
+def test_drag_arity():
+    with pytest.raises(ArgumentError, match="drag takes X1 Y1 X2 Y2 N"):
+        compile_steps("drag 1 2 3 4")
+
+
+def test_drag_then_until_is_fine():
+    assert compile_steps("drag 1 1 9 9 2; until a.txt X 10").frames == 4 + 10
+
+
 # ---- through the fake holder ----
 from libazahar import live                                   # noqa: E402
 from test_live_session import env                            # noqa: E402,F401  (the private live root and the fake holder)
@@ -81,5 +122,14 @@ def test_until_in_the_middle_is_an_argument_error_from_the_session(env):
     try:
         with pytest.raises(ArgumentError, match="until must be the last step"):
             s.do("until a.txt X 5; wait 2")
+    finally:
+        s.stop()
+
+
+def test_drag_runs_in_a_live_do(env):
+    s = live.start("d1", env)
+    try:
+        r = s.do("drag 10 10 90 90 8")
+        assert r.frames == 10 and r.stopped_by == "frames"
     finally:
         s.stop()
