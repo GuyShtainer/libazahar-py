@@ -38,7 +38,7 @@ copied and keeps the rest of `sys/` (it refuses an SD folder that is a symlink).
 
 ## 2a. The command line
 
-`python -m libazahar --help` lists two commands, and each has its own `--help`. Nothing here needs more than the
+`python -m libazahar --help` lists these commands (`doctor`, `run`, `info`, `live`), and each has its own `--help`. Nothing here needs more than the
 standard library. The package declares no console script, so use `python -m libazahar`.
 
 `python -m libazahar doctor` prints the OS, Python, the host library (path and ABI number), the core (path), the slots
@@ -49,6 +49,13 @@ line reads `doctor: ok (boot skipped: no test app)`. The slot check tries one sl
 so at most one is held, for a moment; an acquirer with a zero timeout can still lose that moment. The PIDs of the
 holders come from `lsof` where it exists and read `unknown` elsewhere (Windows included, and when `lsof` fails or is
 slow).
+
+`python -m libazahar info APP [--json]` prints the title information of a `.3dsx`, `.cia`, `.cxi` or `.3ds` file without
+booting anything: `path`, `kind`, `short_title`, `long_title`, `publisher` (the SMDH, English first, else the first
+language that has a title), `title_id` and `product_code` (an NCCH header; a `.3dsx` has neither, a `.cia` gives
+names only). A file without an SMDH gives empty names. `--json` prints `{"ok", "exit_code", "title"}`. A missing file or
+one that is none of those four formats exits 2 with `ArgumentError: ...` (with `--json`, the error object of `run`).
+The same data is `libazahar.title.title_info(path)` and `Emulator.title`.
 
 `python -m libazahar run APP --frames N [--inputs FILE] [--shot F ...] [--state P] [--save P] [--json]` boots `APP`,
 runs `N` frames and prints one summary line (`frames= stop= first= last= vblanks= wall=`), the shot paths, and the
