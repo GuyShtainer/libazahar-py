@@ -1,25 +1,30 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-15 04:15 NIGHT (session libazahar-py live-session; Mac cut merged, L0 running)
+As of: 2026-12-15 04:32 NIGHT (session libazahar-py live-session; L2 brief, L3 + L4 running)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-- laz-1000 (main): phase 10 plan rev 1.1. Mac cut merged (laz-1002 done); the requester waits for the PC version.
+- laz-1000 (main): phase 10 live session, plan rev 1.1 (docs/plans/phase-10.md). Mac cut merged d1a1ebd + 6c24ea7
+  (laz-1002 done); PC probe done (laz-1001). The asking sibling session waits for the PC version (it said so 04:2x).
+- laz-1003 (agent a0f158fdce96b0bd4, opus planner): writing docs/briefs/p10-L2.md (PC half) from L0's verdict.
 - laz-1004 (agent abcafcebf6c3215d8, sonnet): recipe replay, brief docs/briefs/p10-L3.md, worktree .claude/worktrees/p10-recipe.
 - laz-1005 (agent a004dcf4705061e09, sonnet): hardening + docs, brief docs/briefs/p10-L4.md, worktree .claude/worktrees/p10-harden.
-- laz-900 (main): paused. Phase 9 (plan docs/plans/phase-9.md rev 1); v1.4.0 PUBLISHED 10:14 (laz-912 done: tag at
-  24c47b2, 14 files, digests checked; PC fresh clone from GitHub 559 passed; after the CI fix (6e9aaec, pushed on
-  Guy's word) macos-live host: release 532 passed / 44 skipped and test-windows-live 78 passed, RESULT: PASS).
-- laz-911 (main): paused. Staged, audited and published; left only the Mac quiet rerun (step 1 below).
-- laz-909 (main): paused. Left: one quiet rerun of test_state_boot alone when the Mac load is under ~10 (step 1).
-  PC G on the attested DLL passed (561); Mac G 545 passed, 1 failed (state boot 4.9 s vs 2.5 s under load 58).
-- laz-500 (main): paused (phase 5 user asks; see its item).
+- laz-900 / 909 / 911 (main): paused; phase 9 left only the quiet Mac reruns (step 6). laz-500: paused.
 
 ## Next steps, in order
-1. Quiet Mac rerun (background, under `sh tools/maclock.sh take p9`): test_state_boot alone
+1. L2 brief in: commit it, move laz-1003 to 1-in-progress, worktree p10-pc from main, map it in docs/storage/in-use.tsv,
+   launch a sonnet builder. L2 owns _listen, socket_address, _boot, main, the Windows spawn module and USING 15a.
+2. L3 / L4 hand back: read the 15-line reply only, merge each (main loop merges the shared live.py/_live_holder.py
+   split), run the fast suite once after both, move items to done, remove worktrees via storage_check --unuse/--drop
+   (delete the build/dl links inside a worktree first, or `git worktree remove` refuses).
+3. L2 merged + PC end-to-end over ssh: message the sibling session the PC commands (how APP and --sd-seed reach the PC,
+   one ssh call per `live do`, `; exit $LASTEXITCODE`, --b64 steps). Their first use: walk Guy's save to a gym.
+4. laz-1006: one opus as-built review of L1-L4, then fixes; then phase 10 close (release v1.5.0 only on Guy's word).
+5. Old phase-9 steps below (renumbered from here on).
+6. Quiet Mac rerun (background, under `sh tools/maclock.sh take p9`): test_state_boot alone
    (runs/p9/909b/ab-stateboot.sh pattern) and the Mac fresh clone (runs/p9/911/quiet.sh, waits for load < 10). Then
    909 and 911 to done; 900 to done with phase 9's close.
 2. The release page's notes still say "Not yet run" for macOS; docs/release-notes/v1.4.0.md now has the results.

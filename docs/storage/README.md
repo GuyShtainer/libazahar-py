@@ -18,3 +18,11 @@ Guy says delete.
   over 30 GB refuses the commit. `--list` prints sizes.
 - Rows owned "older runs, kept pending Guy's word" and the phase-9 worktrees are old leftovers; delete only on his
   word (handoff "Waiting on Guy"). Auto mode refuses `git worktree remove --force` on unmerged branches anyway.
+
+Lessons (measured 2026-12-15):
+- A lane worktree may hold untracked `build` and `dl` symlinks into the main checkout; `git worktree remove` refuses
+  ("contains modified or untracked files") until those links are deleted (`rm` the links only, never with a trailing
+  slash). Then remove the worktree, `git branch -d`, `--drop`.
+- The ClearCache scan with `--project libazahar-py` listed a game copy inside another project's worktree
+  (`projects/.wt-*`) as this project's SAFE row. Scope it by path before applying anything; never apply a row
+  outside this repo.
