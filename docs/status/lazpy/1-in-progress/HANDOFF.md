@@ -10,7 +10,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | PC check of L7b + --narrow fix, brief docs/briefs/p11-d4.md (laz-1110) | PC D:\lazpy\p8\p11-d4 | a2599d8eb330b0251 | hands back; report /tmp/libazahar-py-p11-d4-report.md |
-| R: opus as-built review of phase 11, brief docs/briefs/p11-R.md (laz-1100) | read-only, Mac | ad407ae8e44cb7261 | hands back; report /tmp/libazahar-py-p11-R-report.md |
+| Lane F part a: Python/docs fixes from R, brief docs/briefs/p11-fix-a.md (laz-1100) | .claude/worktrees/p11-fix | a4fe280799c2b156a | hands back; report /tmp/libazahar-py-p11-fix-a-report.md |
+| Lane F part b: reset live test, hook rename, ABI Y rows, ssh poll, brief docs/briefs/p11-fix-b.md (laz-1100) | .claude/worktrees/p11-fix2 | a18a7e7eb665ff7df | hands back; report /tmp/libazahar-py-p11-fix-b-report.md |
 - laz-1100 (main): phase 11 parity, plan Rev 1 (docs/plans/phase-11.md). Waves 1-2 merged, wave 3: L7a and motion (L5a+L5b, c224336) merged; D2 done, D3 running.
 - laz-1110 (main): live parity; L4, L7a merged; L7b green, merge after D3 (live protocol 3 -> 4).
 - laz-1000 and laz-1006: DONE (phase 10 closed); v1.5.0 only on Guy's word.
@@ -19,14 +20,11 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Next steps, in order
 1. PC restaged 19:23 (7028228308, ABI 8, protocol 4; 3DP told). The pc runner sub-folder for a restage must be
    p10-pc-stage (install.sh hard-codes it).
-2. When the PC check and R hand back: records; move R's report to docs/reviews/phase-11-as-built.md; brief lane F
-   (sonnet, worktree p11-fix) from R's findings + the notes in 3; then the plan's final D4 (restage + full suite on
-   both machines), E2E (plan section 6), close laz-1110 and laz-1100.
-   Deferred: 1108, 1111, 1112, 1115 (one core wave); 1113, 1114 (phase 12).
-3. Notes for lane F (fixes): test_p11_app_live and test_p11_motion_live write to runs/p11-app, runs/p11-motion by default (use a tmp dir; the storage check refuses commits until cleared); L2a gate.py does not
-   assert AZH_E_ORDER; the AZH_TEST_RESET_MESSAGE test-only env var; the 10-reset RSS gate has no test (D2 used
-   runs/p11/d2/up/rss.py); a Windows test leaked two fake holders in D2 (/tmp/libazahar-py-p11-d2-report.md); live_ssh_check gone() looks
-   the instant stop returns (poll ~10 s; laz-1000 Evidence 19:14); docs_check FAIL 'sysdata' in USING (since 68509d2).
+2. R done (SHIP WITH CHANGES, docs/reviews/phase-11-as-built.md). When the F lanes hand back: merge part a, then part b
+   (MERGE IN PROGRESS first, LAZ_P11_RUN_DIR scratch), one main gate; add part b's USING line; then the plan's final
+   D4: build the DLL from main on the PC (C changed in part b), layout check, full suite on Mac and PC, restage the PC
+   live install (sub-folder p10-pc-stage), tell 3DP; then E2E (plan section 6); close laz-1110 and laz-1100.
+3. Lane F notes: all now briefed to the F lanes (review F1-F15).
 4. The 3DP session was told of the new PC install at 18:24 (77c560abb8, ABI 7, protocol 3): answer its failing verbs first.
 7. The release page's notes edit (`gh release edit v1.4.0 --notes-file docs/release-notes/v1.4.0.md`): ask Guy.
 8. The PC STAMP full redeploy for v1.4.0, when quiet; tell the dependent projects the new deploy ids first.

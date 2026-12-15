@@ -377,3 +377,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-15	laz-1110 main: D3 review, --narrow PC fix, L7b merge + gate, lane cleanup	phase-11	main	opus	main	process	19:16	19:23	0.15	transcript
 2026-12-15	laz-1110 main: PC restage, 3DP told, D4 and R briefs and launches	phase-11	main	opus	main	process	19:21	19:25	0.08	transcript
 2026-12-15	laz-909 main: quiet state boot rerun, phase 9 close	phase-9	main	opus	main	process	19:25	19:26	0.05	transcript
+2026-12-15	laz-1100 R phase 11 as-built review	phase-11	ad407ae8e44cb7261	opus	review	process	19:25	19:32	0.12	transcript
+2026-12-15	laz-1100 main: R verdict, lane F briefs (two parts) and launches	phase-11	main	opus	main	process	19:32	19:33	0.10	transcript
