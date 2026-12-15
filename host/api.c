@@ -174,6 +174,8 @@ static const struct { const char *name; int32_t offset; int32_t size; } field_ro
     { "const.AZH_SCREEN_TOP", (int32_t)AZH_SCREEN_TOP, 0 },
     { "const.AZH_SCREEN_BOTTOM", (int32_t)AZH_SCREEN_BOTTOM, 0 },
     { "const.AZH_SCREEN_BOTH", (int32_t)AZH_SCREEN_BOTH, 0 },
+    { "const.AZH_SCREEN_RIGHT", (int32_t)AZH_SCREEN_RIGHT, 0 },
+    { "const.AZH_SCREEN_ALL", (int32_t)AZH_SCREEN_ALL, 0 },
     { "const.AZH_FMT_PNG", (int32_t)AZH_FMT_PNG, 0 },
     { "const.AZH_FMT_RAW", (int32_t)AZH_FMT_RAW, 0 },
     { "const.AZH_STOP_FRAMES", (int32_t)AZH_STOP_FRAMES, 0 },
@@ -413,6 +415,27 @@ static int boot_game(const char *app)
     return AZH_OK;
 }
 
+/* ABI 9: the crop mode comes from citra_render_3d, read once here (options cannot change after azh_open). An allow-list:
+ * absent or off is the default layout, side-by-side-full is stereo and needs resolution factor 2 (the only measured
+ * layout); the core's other modes (side-by-side, anaglyph, interlaced, reverse-interlaced, cardboard) keep the frame
+ * size and change only its pixels, so the crop would cut them wrongly and silently. */
+static int read_crop_mode(void)
+{
+    const char *v = azh_opts_peek("citra_render_3d");
+    const char *f = azh_opts_peek("citra_resolution_factor");
+    int mode = AZH_CROP_DEFAULT;
+
+    if (azh_crop_mode_parse(v, &mode) != 0) {
+        return azh_fail(AZH_E_ARG, "option citra_render_3d=%s: the host supports only off and side-by-side-full", v);
+    }
+    if (mode == AZH_CROP_SBS_FULL && (f == NULL || strcmp(f, "2") != 0)) {
+        return azh_fail(AZH_E_ARG, "citra_render_3d=side-by-side-full needs citra_resolution_factor=2 (got %s)",
+                        f != NULL ? f : "the default");
+    }
+    azh_g.crop_mode = mode;
+    return AZH_OK;
+}
+
 int azh_boot(const char *app, const char *state_or_null)
 {
     int rc;
@@ -423,6 +446,10 @@ int azh_boot(const char *app, const char *state_or_null)
     }
     if (app == NULL || *app == '\0') {
         return azh_fail(AZH_E_ARG, "azh_boot: no app path");
+    }
+    rc = read_crop_mode();
+    if (rc != AZH_OK) {
+        return rc;
     }
     azh__state_note_app(app);
     azh_opts_log();
@@ -535,6 +562,7 @@ static int check_shots(const azh_batch *b)
 {
     int32_t i;
     int png = 0;
+    int rc;
 
     assert(b != NULL);
     if (b->n_shots < 0 || b->n_shots > AZH_MAX_SHOTS) {
@@ -544,8 +572,9 @@ static int check_shots(const azh_batch *b)
         if (b->shots[i].frame < 1 || b->shots[i].frame > b->frames) {
             return azh_fail(AZH_E_ARG, "azh_run: shot frame %d is outside 1..%d", b->shots[i].frame, b->frames);
         }
-        if (b->shots[i].screens < AZH_SCREEN_TOP || b->shots[i].screens > AZH_SCREEN_BOTH) {
-            return azh_fail(AZH_E_ARG, "azh_run: shot screens must be 1, 2 or 3");
+        rc = azh_screens_check(b->shots[i].screens, b->shots[i].format == AZH_FMT_RAW);
+        if (rc != AZH_OK) {
+            return rc;
         }
         if (b->shots[i].format != AZH_FMT_PNG && b->shots[i].format != AZH_FMT_RAW) {
             return azh_fail(AZH_E_ARG, "azh_run: shot format must be PNG (0) or RAW (1)");
@@ -604,12 +633,15 @@ int azh_run(const int32_t *inputs, int32_t n, const azh_batch *b, azh_result *ou
 
 int azh_shot(int32_t screens, int32_t format, const char *path_prefix)
 {
+    int rc;
+
     assert(azh_g.phase >= AZH_PH_NONE && azh_g.phase <= AZH_PH_DEAD);
     if (azh_g.phase != AZH_PH_BOOTED) {
         return azh_fail(AZH_E_ORDER, "azh_shot: needs a successful azh_boot");
     }
-    if (screens < AZH_SCREEN_TOP || screens > AZH_SCREEN_BOTH) {
-        return azh_fail(AZH_E_ARG, "azh_shot: screens must be 1, 2 or 3");
+    rc = azh_screens_check(screens, format == AZH_FMT_RAW);
+    if (rc != AZH_OK) {
+        return rc;
     }
     if (format == AZH_FMT_RAW) {
         return azh_run_raw_shot(screens);        /* the prefix is ignored */

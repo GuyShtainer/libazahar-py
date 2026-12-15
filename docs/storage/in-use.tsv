@@ -108,7 +108,6 @@ runs/p12	laz-1200 phase 12 lane logs (app, spikes, deploys)	2026-12-15	phase 12 
 /tmp/libazahar-py-p11-winreap-report.md	laz-1100 Windows teardown report, copied to docs/reviews	2026-12-15	phase 11 closed
 /tmp/libazahar-py-p12-app-report.md	laz-1200 L0 report, copied to docs/reviews	2026-12-15	phase 12 closed
 /tmp/libazahar-py-p12-s3-report.md	laz-1114 spike S3 report, copied to docs/reviews	2026-12-15	phase 12 closed
-.claude/worktrees/p12-stereo-host	laz-1113 L1 stereo host lane worktree	2026-12-15	the lane merges
 /tmp/libazahar-py-p12-s2-report.md	laz-1113 spike S2 report, copied to docs/reviews	2026-12-15	phase 12 closed
 runs/p11/close	laz-1100 phase 11 PC close logs	2026-12-15	phase 11 closed
 /tmp/libazahar-py-p11-rawleak-report.md	laz-1100 leak lane report, copied to docs/reviews	2026-12-15	phase 11 closed

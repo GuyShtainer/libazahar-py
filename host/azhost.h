@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define AZH_ABI_VERSION 9                       /* 9: azh_mic_feed, azh_mic_info; 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
+#define AZH_ABI_VERSION 9                       /* 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
                                                    4: azh_threads (core lazpy.2) */
 #define AZH_STATE_META_ABI 3                    /* the abi= of a state's meta file: states did not change in 4 or 5 */
 
@@ -20,8 +20,9 @@ enum { AZH_EXIT_OK = 0, AZH_EXIT_USAGE = 2, AZH_EXIT_BOOT = 3, AZH_EXIT_CORE = 4
        AZH_EXIT_UNSUPPORTED = 8 /* azhost: an entry point returns AZH_E_UNSUPPORTED */,
        AZH_EXIT_STATE = 9 /* azhost: a --state load or --save failed (AZH_E_SAVESTATE) */,
        AZH_EXIT_GUEST_EXITED = 10, AZH_EXIT_GUEST_ERROR = 11 };     /* azhost and worker exits */
-enum { AZH_SCREEN_TOP = 1, AZH_SCREEN_BOTTOM = 2, AZH_SCREEN_BOTH = 3 };
-enum { AZH_FMT_PNG = 0, AZH_FMT_RAW = 1 };    /* RAW = RGBA8 into the map's pixel area (factor 1 only) */
+enum { AZH_SCREEN_TOP = 1, AZH_SCREEN_BOTTOM = 2, AZH_SCREEN_BOTH = 3,
+       AZH_SCREEN_RIGHT = 4 /* ABI 9: the right eye, only with citra_render_3d=side-by-side-full */, AZH_SCREEN_ALL = 7 };
+enum { AZH_FMT_PNG = 0, AZH_FMT_RAW = 1 };    /* RAW = RGBA8 into the map's pixel area (the top rect must be 400x240: factor 1, or stereo) */
 enum { AZH_STOP_FRAMES = 0, AZH_STOP_SD_TEXT = 1, AZH_STOP_DEBUG_TEXT = 2, AZH_STOP_GUEST_BREAK = 3,
        AZH_STOP_GUEST_EXITED = 4, AZH_STOP_GUEST_ERROR = 5, AZH_STOP_WALL_LIMIT = 6, AZH_STOP_FAULT = 7 /* ABI 6: stop_on_fault */ };
 enum { AZH_FAULT_LOAD = 1, AZH_FAULT_STORE = 2 };      /* azh_result.fault_kind (the core's lazpy_fault kind) */
@@ -119,7 +120,7 @@ int azh_set_option(const char *key, const char *value);
 int azh_boot(const char *app, const char *state_or_null); /* state: a savestate to load, or NULL */
 int azh_run(const int32_t *inputs, int32_t n, const azh_batch *b, azh_result *out);
         /* n = number of input records (AZH_INPUT_INTS int32 each), not of ints; see docs/plans/phase-c.md 3.4 */
-int azh_shot(int32_t screens, int32_t format, const char *path_prefix);  /* PNG: <prefix>_top.png / _bottom.png */
+int azh_shot(int32_t screens, int32_t format, const char *path_prefix);  /* PNG: <prefix>_top.png / _bottom.png / _right.png (ABI 9: screens 1..7, a bit mask; RIGHT needs stereo) */
 int azh_save_state(const char *path, int32_t *k_out);    /* k_out: VBlanks the save's drain ran */
 int azh_load_state(const char *path);
 int azh_state_mem_save(void **buf_out, size_t *len_out, int32_t *k_out);  /* an in-memory state (no SD); free it with azh_state_mem_free */

@@ -65,7 +65,7 @@ static void run_stride(int stride)
         return;
     }
     fill_frame(frame, stride);
-    check(azh_crop_rects(FW, FH, &top, &bottom) == 0, "azh_crop_rects 400x480");
+    check(azh_crop_rects(FW, FH, AZH_CROP_DEFAULT, &top, &bottom, NULL) == 0, "azh_crop_rects 400x480");
     memset(dst, 0x55, 400u * 240u * 4u);
     azh__raw_copy(frame, stride, (int32_t)top.x, (int32_t)top.y, (int32_t)top.w, (int32_t)top.h, dst);
     check_rect(dst, top, "top");

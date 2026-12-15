@@ -184,26 +184,33 @@ int azh_run_raw_shot(int32_t screens)
     uint32_t dims[4] = { 400u, 240u, 320u, 240u };
     azh_rect top;
     azh_rect bottom;
+    azh_rect right;
     uint8_t *dst = azh_map_pixels();
     int32_t stride;
     int rc;
 
-    assert(screens >= AZH_SCREEN_TOP && screens <= AZH_SCREEN_BOTH);
+    assert(screens >= AZH_SCREEN_TOP && screens <= AZH_SCREEN_ALL);
+    rc = azh_screens_check(screens, 1);
+    if (rc != AZH_OK) {
+        return rc;
+    }
     if (dst == NULL) {
         return azh_fail(AZH_E_ORDER, "no map to write raw pixels into");
     }
-    if (azh_g.fw != 400u || azh_g.fh != 480u) {
-        return azh_fail(AZH_E_UNSUPPORTED, "raw shots need resolution factor 1 (frame %ux%u)", azh_g.fw, azh_g.fh);
+    if (azh_crop_rects(azh_g.fw, azh_g.fh, azh_g.crop_mode, &top, &bottom, &right) != 0 || top.w != 400u ||
+        top.h != 240u) {
+        return azh_fail(AZH_E_UNSUPPORTED, "raw shots need a 400x240 top screen (resolution factor 1, or stereo; frame %ux%u)",
+                        azh_g.fw, azh_g.fh);
     }
     rc = frame_pixels(&px);
     if (rc != AZH_OK) {
         return rc;
     }
-    if (azh_crop_rects(azh_g.fw, azh_g.fh, &top, &bottom) != 0) {
-        return azh_fail(AZH_E_CORE, "unexpected frame size %ux%u", azh_g.fw, azh_g.fh);
-    }
     stride = (int32_t)(azh_g.fw * 4u);
     azh_map_raw_begin(dims);
+    if (screens == AZH_SCREEN_RIGHT) {          /* the right eye goes into the map's top slot; nothing else moves */
+        azh__raw_copy(px, stride, (int32_t)right.x, (int32_t)right.y, (int32_t)right.w, (int32_t)right.h, dst);
+    }
     if ((screens & AZH_SCREEN_TOP) != 0) {
         azh__raw_copy(px, stride, (int32_t)top.x, (int32_t)top.y, (int32_t)top.w, (int32_t)top.h, dst);
     }

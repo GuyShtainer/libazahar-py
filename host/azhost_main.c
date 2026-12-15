@@ -35,6 +35,7 @@ typedef struct {
     const char *inputs_file, *sd_seed, *stop_file, *stop_text, *debug_stop, *print_last, *save, *mic;
     long stop_every, wall_limit_ms, raw_shot;
     int stop_new;
+    int stereo;                         /* an --opt citra_render_3d=side-by-side-full was given: shots add the right eye */
     const char *opts[MAX_OPTS];
     int n_opts;
 } args_t;
@@ -151,6 +152,9 @@ static int set_flag(args_t *a, const char *flag, const char *val)
             return -1;
         }
         a->opts[a->n_opts++] = val;
+        if (strcmp(val, "citra_render_3d=side-by-side-full") == 0) {
+            a->stereo = 1;
+        }
     } else {
         return -1;
     }
@@ -353,7 +357,7 @@ static int build_batch(const args_t *a, int j, azh_batch *b)
             return -1;
         }
         b->shots[b->n_shots].frame = (int32_t)f;
-        b->shots[b->n_shots].screens = AZH_SCREEN_BOTH;
+        b->shots[b->n_shots].screens = a->stereo != 0 ? AZH_SCREEN_ALL : AZH_SCREEN_BOTH;
         b->shots[b->n_shots].format = AZH_FMT_PNG;
         b->n_shots++;
     }

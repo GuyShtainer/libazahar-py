@@ -14,10 +14,16 @@
 /* version.c: 1 when v is the pinned stock version, the stock version plus one of AZH_LAZPY_SUFFIXES exactly, or any_core. */
 int azh_version_ok(const char *v, int any_core);
 
-/* crop.c: where the two screens sit in a core frame (default layout at resolution factor f: the frame is
- * 400f x 480f, top at (0,0) 400f x 240f, bottom at (40f,240f) 320f x 240f). Returns 0, or -1 for any other size. */
+/* crop.c: where the screens sit in a core frame. AZH_CROP_DEFAULT: the frame is 400f x 480f, top at (0,0) 400f x 240f,
+ * bottom at (40f,240f) 320f x 240f (resolution factor f). AZH_CROP_SBS_FULL (citra_render_3d=side-by-side-full at factor 2,
+ * measured): the frame is 800x960, left eye (0,240,400,240), bottom (40,480,320,240), right eye (400,240,400,240).
+ * azh_crop_rects returns 0, or -1 for any other size or mode; right may be NULL and is zeroed in the default mode. */
 typedef struct { uint32_t x, y, w, h; } azh_rect;
-int azh_crop_rects(uint32_t fw, uint32_t fh, azh_rect *top, azh_rect *bottom);
+enum { AZH_CROP_DEFAULT = 0, AZH_CROP_SBS_FULL = 1 };
+int azh_crop_rects(uint32_t fw, uint32_t fh, int mode, azh_rect *top, azh_rect *bottom, azh_rect *right);
+/* The allow-list for citra_render_3d: NULL or "off" gives AZH_CROP_DEFAULT, "side-by-side-full" AZH_CROP_SBS_FULL; any
+ * other value returns -1 (the core's other modes keep the frame size and change only its pixels). */
+int azh_crop_mode_parse(const char *render_3d, int *mode);
 
 /* png.c: 8-bit RGBA PNG, filter 0, zlib level from azh_png_level() (default 1). azh_png_init() builds the CRC table once and must come first.
  * px points at the first pixel, stride is the byte distance between rows. Returns 0, -1 (bad argument), -2 (I/O). */

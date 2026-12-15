@@ -35,6 +35,7 @@ int main(void)
     test_match();
     test_msg();
     test_rawcopy();
+    test_crop();
     test_png();
     test_sdcopy();
     test_statemeta();
