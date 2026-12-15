@@ -14,7 +14,9 @@ A user name with a space cannot go in ``host`` (scp refuses it): put the bare ho
 
 The program prints one JSON object and exits with its ``exit_code`` (through PowerShell a bare exit code arrives as 1,
 so the PC side ends with ``exit $LASTEXITCODE`` and the reply carries the code too). Shots come back as files in
-``--out/<NAME>/``; the base64 fields are dropped. Standard library only.
+``--out/<NAME>/``; the base64 fields are dropped. With ``--embed none`` the reply holds only the PC's shot paths, so
+one scp call fetches them into the same ``--out/<NAME>/`` and the reply's paths become the local files. ``-h`` or
+``--help`` among ARGS (``live_remote.py do -h``) prints the PC's own help text and exits 0. Standard library only.
 """
 from __future__ import annotations
 
@@ -88,6 +90,56 @@ def save_shots(reply: Dict[str, Any], out: Path, name: str) -> None:
                 shot[side] = str(target)
 
 
+def embeds_none(argv: Sequence[str]) -> bool:
+    """True when the verb's arguments say ``--embed none`` (or ``--embed=none``)."""
+    for index, word in enumerate(argv):
+        if word == "--embed=none" or (word == "--embed" and argv[index + 1:index + 2] == ["none"]):
+            return True
+    return False
+
+
+def fetch_shots(config: Dict[str, Any], reply: Dict[str, Any], out: Path, name: str) -> None:
+    """``--embed none``: scp every shot path of the reply from the PC into ``out/name/`` (one call) and point the
+    reply at the local files. A failed scp leaves the PC paths and adds ``fetch_error``."""
+    shots = [shot for shot in reply.get("shots") or [] if isinstance(shot, dict)]
+    wanted = []
+    for shot in shots:
+        for side in ("top", "bottom"):
+            if shot.get(side):
+                wanted.append((shot, side, str(shot[side])))
+    if not wanted:
+        return
+    folder = out / name
+    folder.mkdir(parents=True, exist_ok=True)
+    try:
+        done = subprocess.run([*config["scp"], *[scp_arg(config, path) for _, _, path in wanted], str(folder)],
+                              capture_output=True, text=True, timeout=SSH_LIMIT_S, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        reply["fetch_error"] = f"scp of the shots did not finish: {exc}"
+        return
+    if done.returncode != 0:
+        reply["fetch_error"] = f"scp of the shots failed (exit {done.returncode}): {done.stderr[-300:]}"
+        return
+    for shot, side, path in wanted:
+        shot[f"{side}_remote"] = path
+        shot[side] = str(folder / ntpath.basename(path.replace("/", "\\")))
+
+
+def help_text(config: Dict[str, Any], argv: List[str], route: Optional[str]) -> Dict[str, Any]:
+    """The PC's help for ``argv`` (it holds -h/--help): ``{"exit_code": 0, "text": ...}``, or a failure reply."""
+    try:
+        done = run_ssh(config, remote_command(config, argv, route))
+    except ValueError as exc:
+        return failure(str(exc), 2)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return failure(f"ssh did not finish: {exc}")
+    text = done.stdout.replace("\r", "")
+    if not text.strip():
+        return failure(f"no help text from the PC (ssh exit {done.returncode})", ssh_exit=done.returncode,
+                       stderr_tail=done.stderr.replace("\r", "")[-500:])
+    return {"exit_code": 0, "text": text}
+
+
 def call_verb(config: Dict[str, Any], argv: List[str], route: Optional[str], out: Path) -> Dict[str, Any]:
     """Run one ``live`` verb on the PC and return its reply (shots saved under ``out``)."""
     try:
@@ -102,6 +154,8 @@ def call_verb(config: Dict[str, Any], argv: List[str], route: Optional[str], out
                        stdout_tail=done.stdout.replace("\r", "")[-500:], stderr_tail=done.stderr.replace("\r", "")[-500:])
     session = argv[1] if len(argv) > 1 and not argv[1].startswith("-") else "session"
     save_shots(reply, out, session)
+    if embeds_none(argv):
+        fetch_shots(config, reply, out, session)
     reply.setdefault("exit_code", 0 if reply.get("ok") else EXIT_REMOTE)
     return reply
 
@@ -198,7 +252,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     verb, rest = args.verb, list(args.rest)
     if verb == "live" and rest:                         # `live_remote.py live list` reads like the PC's own command line
         verb, rest = rest[0], rest[1:]
-    if verb == "put":
+    if verb not in ("put", "copy-sd") and any(word in ("-h", "--help") for word in rest):
+        reply = help_text(config, [verb, *rest], args.route)
+        if "text" in reply:
+            sys.stdout.write(reply["text"])
+            return 0
+    elif verb == "put":
         reply = put(config, rest)
     elif verb == "copy-sd" and len(rest) == 3:
         reply = copy_sd(config, rest[0], rest[1], rest[2], args.route, out)
