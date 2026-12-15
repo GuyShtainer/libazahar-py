@@ -26,7 +26,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from . import _abi, _slots
 from . import elf as _elf
 from ._live_sd import SdReport, check_rel, copy_out, guard, populate
-from ._live_proto import LIVE_PROTOCOL
+from ._live_proto import LIVE_PROTOCOL, SEARCH_SHOW
 from ._live_steps import Compiled, _held_by, compile_steps
 from .emulator import Emulator, sd_folder
 from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostError, HostTimeout, LibAzaharError,
@@ -51,6 +51,8 @@ SOCKET_PATH_LIMIT = 100                     # sun_path is 104 bytes on macOS
 EXIT_OF_REASON = {"stopped": 0, "idle": 0, "alone": 0, "exited": 10, "fault": 11, "guest-error": 11, "timeout": 12,
                   "boot-timeout": 12, "crashed": 13, "cap": 13, "slot-timeout": 13, "sd-link-modified": 13,
                   "console": 13, "boot-failed": 3, "bad-argument": 2}
+RESET_CAVEAT = ("this segment starts at a reset: the replay is a fresh boot with the SD card the reset copied, so it "
+                "matches only where a reset equals a boot from that SD")
 FIXED_INPUT_CAVEAT = ("the console ID, MAC and random bytes differ in a fresh folder, so a replay can differ "
                       "(USING section 10a)")
 
@@ -179,6 +181,7 @@ class Holder:
         self.end_req: Optional[Tuple[str, Dict[str, Any]]] = None
         self.serve_lock = threading.Lock()
         self._table: Optional[Dict[str, Any]] = None       # the ELF's symbols, read at the first peek
+        self.results: Any = None                            # the last ``search``'s SearchResults, kept for ``narrow``
         self.idle_since = time.monotonic()
 
     # ---- boot ----
@@ -304,7 +307,9 @@ class Holder:
                              f"words (1..{_abi.AZH_WATCH_MAX_WORDS}), and this entry is {entry['len']} bytes")
         return lines
 
-    def _new_segment(self, base: int, state: Optional[str], first: bool = False) -> None:
+    def _new_segment(self, base: int, state: Optional[str], first: bool = False, reset_sd: Optional[Path] = None) -> None:
+        """Start the next recipe file. ``reset_sd`` is the SD snapshot a reset took (D4): the segment replays as a boot
+        from that SD, so its ``# reset-sd:`` line makes ``live recipe`` pass it as ``--sd-seed``."""
         self.segment += 1
         cfg = self.session
         sha = hashlib.sha256()
@@ -318,10 +323,12 @@ class Holder:
                   *self._watch_header(),
                   *[f"# sd-file: {s}={r}" for s, r in cfg["sd_files"]],
                   *[f"# sd-link: {s}={r}" for s, r in cfg["sd_links"]],
-                  f"# state: {state or 'none (a boot)'}",
+                  *([f"# reset-sd: {reset_sd}"] if reset_sd is not None else []),
+                  f"# state: {state or ('none (a boot after a reset)' if reset_sd is not None else 'none (a boot)')}",
                   f"# exact-inputs: {'on' if self.exact else 'off'}; stop-on-fault: {'on' if self.fault_on else 'off'}; "
                   f"core: {self.core}",
                   f"# caveat: {FIXED_INPUT_CAVEAT}",
+                  *([f"# caveat: {RESET_CAVEAT}"] if reset_sd is not None else []),
                   "# frame buttons touch_x touch_y touch_down circle_x circle_y [cstick_x cstick_y]"]
         self.recipe = Recipe(self.dir / f"recipe-{self.segment}.txt", header, base)
         if not first:
@@ -472,7 +479,7 @@ class Holder:
             reason, fields = self.end_req
             self._end(reason, conn=conn, reply=reply, **fields)
             return
-        if op in ("do", "shot", "save_state", "load_state"):
+        if op in ("do", "shot", "save_state", "load_state", "reset"):
             _write_json(self.dir / "last.json", reply)
         self._send(conn, reply)
 
@@ -491,7 +498,7 @@ class Holder:
 
     def _dispatch(self, op: str, args: Dict[str, Any]) -> Dict[str, Any]:
         handlers = {"do": self._do, "shot": self._shot, "save_state": self._save_state, "load_state": self._load_state,
-                    "peek": self._peek, "threads": self._threads, "copy_sd": self._copy_sd, "status": self._status, "last": self._last, "stop": self._stop}
+                    "peek": self._peek, "domains": self._domains, "search": self._search, "reset": self._reset, "threads": self._threads, "copy_sd": self._copy_sd, "status": self._status, "last": self._last, "stop": self._stop}
         if op not in handlers:
             raise ArgumentError(f"unknown op {op!r}")
         return handlers[op](args)
@@ -627,6 +634,42 @@ class Holder:
         return {"ok": True, "exit_code": 0, "op": "peek", "session": self.name, "target": target, "addr": addr,
                 "len": length, "hex": data.hex()}
 
+    def _domains(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live domains``: the mapped guest memory as named runs (``Memory.domains``; NeedsLazpyCore is exit 13)."""
+        rows = [{"name": d.name, "base": d.base, "size": d.size} for d in self.emu.memory.domains()]
+        return {"ok": True, "exit_code": 0, "op": "domains", "session": self.name, "frame_total": self.emu.frame_total,
+                "domains": rows}
+
+    def _search(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live search``: a new search (``value``, ``width``, ``domain``, ``limit``) replaces the kept results; ``narrow``
+        (an op name, with ``value`` for ``equal``) keeps the addresses that pass. The holder keeps every address; the
+        reply lists the first ``SEARCH_SHOW``."""
+        value = args.get("value")
+        if value is not None and (isinstance(value, bool) or not isinstance(value, int)):
+            raise ArgumentError("search: value must be an integer")
+        mode = args.get("narrow")
+        if mode is not None:
+            if self.results is None:
+                raise ArgumentError("no search results: run live search VALUE first")
+            if not isinstance(mode, str):
+                raise ArgumentError("search: narrow must be an op name")
+            self.results.narrow(mode, value)
+        else:
+            if value is None:
+                raise ArgumentError("search needs a value (or narrow)")
+            domain = args.get("domain")
+            if domain is not None and not isinstance(domain, str) and not (
+                    isinstance(domain, list) and all(isinstance(item, str) for item in domain)):
+                raise ArgumentError("search: domain must be a name or a list of names")
+            limit = args.get("limit", 10000)
+            self.results = self.emu.memory.search(value, width=args.get("width"), domain=domain, limit=limit)
+        found = self.results
+        shown = found.addresses[:SEARCH_SHOW]
+        return {"ok": True, "exit_code": 0, "op": "search", "session": self.name, "frame_total": self.emu.frame_total,
+                "count": len(found), "addresses": shown, "values": found.values[:SEARCH_SHOW],
+                "more": len(found) - len(shown), "width": found.width, "truncated": found.truncated,
+                "bytes_scanned": found.bytes_scanned}
+
     def _watch_rows(self) -> List[Dict[str, Any]]:
         """The ``--watch`` entries read now: ``target``, ``addr``, ``len`` and ``hex`` (``error`` instead of ``hex`` for
         a range that cannot be read). A dead or silent emulator gives ``[]`` and the caller says so."""
@@ -736,10 +779,42 @@ class Holder:
         reply = {"ok": True, "exit_code": 0, "op": "load_state", "session": self.name, "path": path,
                  "segment": self.segment, "frame_total": self.emu.frame_total, "shots": [], "stale": True}
         if not args.get("no_show"):
-            shown = self._run_steps("wait 1", auto_shot=True)
-            for key in ("frames", "frame_total", "shots", "stopped_by", "fault", "ok", "exit_code", "log", "log_more"):
-                reply[key] = shown[key]
+            self._show_one_frame(reply)
             reply["stale"] = False
+        else:
+            self._guard_sd(reply)
+        return reply
+
+    def _show_one_frame(self, reply: Dict[str, Any]) -> None:
+        """Run one frame with its shot and copy that ``do``'s fields into ``reply`` (after a load or a reset)."""
+        shown = self._run_steps("wait 1", auto_shot=True)
+        for key in ("frames", "frame_total", "shots", "stopped_by", "fault", "ok", "exit_code", "log", "log_more"):
+            reply[key] = shown[key]
+
+    def _reset(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live reset``: snapshot the SD the way a state does, reset the guest, start a new recipe segment that replays
+        as a boot from that snapshot. ``shot`` runs one frame and shoots it (a shot before the next frame is refused by
+        the host, D4). The frame counters keep going; the kept search results stay (addresses of the old run)."""
+        shot = args.get("shot", False)
+        if not isinstance(shot, bool):
+            raise ArgumentError("reset: shot must be true or false")
+        snapshot = self.dir / f"reset-{self.segment + 1}-sd"
+        try:
+            shutil.rmtree(snapshot, ignore_errors=True)
+            shutil.copytree(sd_folder(self.dir), snapshot, symlinks=False)
+        except OSError as exc:
+            shutil.rmtree(snapshot, ignore_errors=True)
+            raise StateError(f"reset: cannot snapshot the SD card: {exc}") from exc
+        self.emu.reset()
+        self.have_frame = False
+        self.stale = False
+        self.host_off = self._size(self.dir / "host.log")
+        self.sd_off = self._size(self._sd_log()) if self._sd_log() else 0
+        self._new_segment(self.emu.frame_total, None, reset_sd=snapshot)
+        reply = {"ok": True, "exit_code": 0, "op": "reset", "session": self.name, "segment": self.segment,
+                 "frame_total": self.emu.frame_total, "sd_snapshot": str(snapshot), "shots": []}
+        if shot:
+            self._show_one_frame(reply)
         else:
             self._guard_sd(reply)
         return reply

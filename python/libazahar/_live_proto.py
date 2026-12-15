@@ -3,6 +3,7 @@ answers only the ops it knew; ``session.json`` and the ``status`` reply carry th
 op than the session has says so instead of letting the holder answer "unknown op".
 
 Protocol 1: the phase 10 ops. Protocol 2: ``do`` steps ``until`` and ``drag``, ``do`` with ``audio``, the ``threads`` op.
+Protocol 3: the ``domains``, ``search`` and ``reset`` ops (and the ``title`` in ``session.json``).
 """
 from __future__ import annotations
 
@@ -10,9 +11,10 @@ from typing import Any, Dict
 
 from .errors import ArgumentError
 
-__all__ = ["LIVE_PROTOCOL", "session_protocol", "require", "restart_message"]
+__all__ = ["LIVE_PROTOCOL", "SEARCH_SHOW", "session_protocol", "require", "restart_message"]
 
-LIVE_PROTOCOL = 2
+LIVE_PROTOCOL = 3
+SEARCH_SHOW = 200            # the addresses a ``search`` reply lists; the holder keeps them all for ``narrow``
 
 
 def session_protocol(config: Dict[str, Any]) -> int:
@@ -21,11 +23,12 @@ def session_protocol(config: Dict[str, Any]) -> int:
     return value if isinstance(value, int) and not isinstance(value, bool) else 1
 
 
-def restart_message(what: str) -> str:
-    return f"{what} needs live protocol {LIVE_PROTOCOL}: restart the session: it runs older code"
+def restart_message(what: str, needed: int = 2) -> str:
+    """The refusal text: ``what`` needs live protocol ``needed`` (the protocol that first had it)."""
+    return f"{what} needs live protocol {needed}: restart the session: it runs older code"
 
 
 def require(config: Dict[str, Any], what: str, needed: int = 2) -> None:
     """Raise ArgumentError (exit 2) when the session's protocol is below ``needed``."""
     if session_protocol(config) < needed:
-        raise ArgumentError(restart_message(what))
+        raise ArgumentError(restart_message(what, needed))

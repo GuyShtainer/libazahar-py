@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from libazahar.memory import Memory
 from libazahar.errors import BootError, GuestError, GuestMemoryError, HostTimeout
 from libazahar.results import MemoryFault, RunResult, SaveInfo, Shot, Stats
 
@@ -28,6 +29,22 @@ class FakeMemory:
 
     def __init__(self, emu: Any) -> None:
         self._emu = emu
+        # domains() and search() are the real Memory's, over this fake's read and a probe of the one mapped run
+        self._real = Memory(lambda op, args: self.read(*args), None, self._probe)
+
+    @staticmethod
+    def _probe(addr: int, pages: int) -> bytes:
+        bits = bytearray((pages + 7) // 8)
+        for i in range(pages):
+            if 0x10000000 <= addr + i * 4096 < 0x10010000:
+                bits[i // 8] |= 1 << (i % 8)
+        return bytes(bits)
+
+    def domains(self) -> Any:
+        return self._real.domains()
+
+    def search(self, value: Any, **kwargs: Any) -> Any:
+        return self._real.search(value, **kwargs)
 
     def read(self, addr: int, length: int) -> bytes:
         if not (0x10000000 <= addr and addr + length <= 0x10010000):

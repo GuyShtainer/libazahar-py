@@ -106,7 +106,8 @@ keeps lines). For replaying a session's recorded inputs see section 10a (`recipe
 Verbs: `start NAME APP [--sd-seed DIR] [--sd-file SRC=REL]... [--sd-link SRC=REL]... [--link-min MB] [--state P]
 [--idle MIN] [--log REL] [--no-exact] [--fault die|off] [--max N] [--slot-wait S] [--boot-timeout S] [--no-wait]
 [--elf P] [--watch TARGET:BYTES]...`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
-[--timeout S]`; `shot NAME`; `peek NAME TARGET LEN`; `threads NAME`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `copy-sd NAME REL DEST`; `last
+[--timeout S]`; `shot NAME`; `peek NAME TARGET LEN`; `threads NAME`; `domains NAME`; `search NAME VALUE [--width W] [--domain D]... [--limit N]`
+and `search NAME --narrow OP [VALUE]`; `reset NAME [--shot]`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `copy-sd NAME REL DEST`; `last
 NAME`; `stop NAME [--keep]`; `list [--all]`; `clean [--all] [--older-than H]`; and `recipe`, which section 10a
 describes. `NAME` is 1 to 32 characters of `A-Z a-z 0-9 _ -`.
 
@@ -136,10 +137,28 @@ Limits per `do`: 36,000 frames, 4,096 steps and 64 shots, the automatic one incl
 `threads`, one object per guest thread (`tid`, `pid`, `status`, `status_name`, `core`, `priority`, `is_current`, `pc`,
 `lr`, `sp`, `cpsr`); it needs our core lazpy.2 or later (exit 13 otherwise).
 
-Live protocol number: `session.json`, `ready.json` and the `status` reply carry `protocol` (2 now; a session of an
-older version has none, which counts as 1). `until`, `drag`, `--audio` and `threads` need 2: on an older session they
-fail at once with exit 2, "restart the session: it runs older code" (stop it and start it again). A session keeps the
-code it started with, so this happens after an upgrade of a session that was already running.
+Live protocol number: `session.json`, `ready.json` and the `status` reply carry `protocol` (3 now; a session of an
+older version has none, which counts as 1). `until`, `drag`, `--audio` and `threads` need 2, and `domains`, `search` and
+`reset` need 3: on an older session they fail at once with exit 2, "<verb> needs live protocol N: restart the session: it
+runs older code" (stop it and start it again). A session keeps the code it started with, so this happens after an
+upgrade of a session that was already running.
+
+**`domains`, `search` and `reset` (protocol 3; our core only for the first two).** `domains NAME` returns `domains`,
+one `{"name", "base", "size"}` per run of mapped guest pages (the same list as `emu.memory.domains()`, section 12a).
+`search NAME VALUE` runs `emu.memory.search` (VALUE an integer, `0x` allowed; `--width 1|2|4|8`, default 4; `--domain D`
+repeatable, default the image, heap, stack, shared, linear and TLS windows; `--limit N`, default 10000) and keeps the
+whole result list in the session until the next search. The reply has `count`, `addresses` and `values` (the first 200),
+`more` (how many were left out), `width`, `truncated` and `bytes_scanned`. `search NAME --narrow OP [VALUE]` keeps the
+addresses that pass against the last snapshot (`changed`, `unchanged`, `increased`, `decreased`, or `equal` with a
+VALUE; the snapshot then becomes the narrowed values) and returns the same reply; before any search it is exit 2 ("no
+search results"). Results are plain addresses: they stay across a `reset` and a `load-state`, and an address that went
+unmapped drops out at the next narrow. `reset NAME [--shot]` resets the guest as the console's reset does (section 10b):
+the SD card is copied to `<session>/reset-N-sd/` first, then a new recipe segment N starts, so `live recipe` writes a
+replay of the frames after the reset that boots from that SD copy (`--sd-seed`). The frame counters keep going, the held
+keys carry into the new segment, and a `shot` is refused until a frame has run; `--shot` runs one frame and shoots it. The
+reply has `segment`, `frame_total` and `sd_snapshot`. A replay of a reset segment is a fresh boot with that SD, so it
+matches the live session only when a reset is equivalent to a boot from the same SD (true for the test app; the
+recipe's caveat line says so).
 
 `load-state` runs one frame and shoots it unless `--no-show`, so `save-state` followed by `wait 5` gives the same
 picture as `load-state` followed by `wait 4`.
@@ -191,7 +210,8 @@ carries its end record under `end`).
 Folder: `<live root>/<NAME>/` holds `session.json`, `ready.json`, `holder.json`, `last.json` (the last reply), `end.json`,
 `activity.json` (the holder's own idle clock), `recipe-N.txt`, `host.log`, `holder.log`, the shots and `sys/` (the SD card is `sys/Azahar/sdmc`). The live root is
 `LAZ_LIVE_DIR`, else `~/Library/Caches/libazahar-py/live`. `list` shows `alive`, `booting`, `dead` (the holder is gone and
-left no end record) or `ended:<reason>`. A new `start` of the name of a dead or ended session moves the old folder to
+left no end record) or `ended:<reason>`, and each row carries `title`, the app's short title from its SMDH (`session.json`
+has the full `title` block: the `Emulator.title` fields; an ELF gives `kind: "unknown"` and an empty title). A new `start` of the name of a dead or ended session moves the old folder to
 `_ended/<NAME>-<stamp>` (`list --all` shows it). `clean` removes ended sessions but keeps their `recipe-*.txt` and
 `end.json`; `clean --all` removes the whole folder; neither touches a running session. `list`'s `idle_s` is the holder's own
 idle clock (any call resets it, `status` and `stop` probes included) and `size_mb` counts a hard-linked file once, not at

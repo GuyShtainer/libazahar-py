@@ -90,6 +90,8 @@ def _argv(lines: List[str], segment: int, top: int, trimmed: Path) -> List[str]:
         argv += _pair_flags(lines, "sd-link", "--sd-link") + _pair_flags(lines, "sd-file", "--sd-file")
     if not state.startswith("none"):
         argv += ["--state", state]
+    elif segment > 1:                                               # after a reset: a boot from the SD the reset snapshotted
+        argv += _pair_flags(lines, "reset-sd", "--sd-seed")
     return argv
 
 
