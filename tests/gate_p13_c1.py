@@ -44,7 +44,7 @@ class Ctx:
     def __init__(self, core: Path, app: Path, out: Path) -> None:
         self.core, self.app, self.out = core, app, out
 
-    def emulator(self, name: str, options: Dict[str, str], **control: object):
+    def emulator(self, name: str, options: Dict[str, str], emu_motion: bool = False, **control: object):
         """An Emulator on the test app with a control file; ``options`` are core options."""
         import testapp_log
         from libazahar import Emulator
@@ -53,7 +53,7 @@ class Ctx:
         testapp_log.write_control(seed, **control)
         work = self.out / name
         shutil.rmtree(work, ignore_errors=True)
-        return Emulator(self.app, work, sd_seed=seed, core=self.core, options=options)
+        return Emulator(self.app, work, sd_seed=seed, core=self.core, options=options, motion=emu_motion)
 
 
 def lines(emu) -> List[str]:
@@ -111,6 +111,9 @@ def check_home2(ctx: Ctx) -> str:
         after = last_frame(emu)
         sus, res = event_frames(emu, "suspend"), event_frames(emu, "restore")
         need(len(sus) == 2 and len(res) == 2, f"suspend {sus} restore {res}")
+        host_log = (emu.workdir / "host.log").read_text(errors="replace")
+        need("Home Menu failed to launch" not in host_log,
+             "the core tried to load the Home Menu (the round trip is back in PrepareToJumpToHomeMenu)")
         need(after - before >= 55, f"frame counter {before} -> {after} after the second trip: the app stopped drawing")
         return f"presses {p1},{p2} -> suspend {sus} restore {res}, frames {before} -> {after}"
 
@@ -145,7 +148,7 @@ def motion_rows(emu) -> List[List[int]]:
 def check_gyro(ctx: Ctx) -> str:
     """exact_inputs=True with a held gyro: every steady row shows the same value (the frame-time stretch is gone)."""
     from libazahar import Motion
-    with ctx.emulator("gyro", {}, motion=1) as emu:
+    with ctx.emulator("gyro", {}, emu_motion=True, motion=1) as emu:
         emu.run(300, inputs=[(1, Motion(*TILT))], exact_inputs=True)
         rows = motion_rows(emu)
     need(len(rows) >= 10, f"only {len(rows)} steady motion rows")
@@ -157,7 +160,7 @@ def check_gyro(ctx: Ctx) -> str:
 
 
 def check_touch(ctx: Ctx) -> str:
-    """Under side-by-side-full stereo a touch at x=200 (right-eye copy with the current host mapping) reads 40, not 320."""
+    """Under side-by-side-full stereo a touch at x=200 (right-eye copy with the current host mapping) reads 40, not 320 (the host's present mapping)."""
     from libazahar import Emulator, Touch
     Emulator._check_touch = lambda self, items: None            # the refusal is lane P's to lift
     results = []
@@ -175,7 +178,8 @@ def check_touch(ctx: Ctx) -> str:
         need(len(frames) >= 10, f"touch ({x},{y}): only {len(frames)} touched rows")
         seen = {(r["tx"], r["ty"]) for r in frames[10:]}
         results.append(((x, y), sorted(seen)))
-    want = {(200, 100): [(40, 100)], (250, 60): [(90, 60)]}
+    # x: the right-eye copy minus width / 2 (200 -> 40, 250 -> 140); y is the host's present 400x480 mapping doubled
+    want = {(200, 100): [(40, 200)], (250, 60): [(140, 120)]}
     for point, seen in results:
         need(seen == want[point], f"touch {point}: guest read {seen}, want {want[point]}")
     return "; ".join(f"touch {p} -> {s}" for p, s in results)
