@@ -388,3 +388,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-15	laz-1100 main: leak triage, leak lane brief and launch	phase-11	main	opus	main	process	20:56	21:00	0.07	transcript
 2026-12-15	laz-1100 final D4 on the PC	phase-11	a17379b53c3e277ef	sonnet	measure	build	20:42	21:15	0.55	transcript
 2026-12-15	laz-1100 main: D4 triage, Windows teardown brief and launch	phase-11	main	opus	main	process	21:15	21:18	0.05	transcript
+2026-12-15	laz-1200 phase 12 plan	phase-12	adf327d25fcd6097b	opus	plan	process	21:18	21:32	0.25	transcript

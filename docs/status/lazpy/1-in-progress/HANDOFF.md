@@ -10,7 +10,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | Windows teardown lane: brief docs/briefs/p11-winreap.md, descendants() lists extra pids on the PC (laz-1100) | PC D:\lazpy\p8\p11-winreap | a6301d155e29aadbe | hands back; report /tmp/libazahar-py-p11-winreap-report.md |
-| Phase 12 plan (opus planner; one opus review follows) (laz-1200) | Mac, read-only | adf327d25fcd6097b | hands back; plan /tmp/libazahar-py-phase-12-plan.md |
+| Phase 12 plan review (one fresh opus, read-only; plan docs/plans/phase-12.md, Rev 0) (laz-1200) | Mac, read-only | ae0a85e600344b879 | hands back; review /tmp/libazahar-py-phase-12-review.md |
 | Raw-state leak lane: brief docs/briefs/p11-rawleak.md, bisect e608d66..main and fix (laz-1100) | Mac worktree .claude/worktrees/p11-rawleak | af634420f0a12b421 | hands back; report /tmp/libazahar-py-p11-rawleak-report.md |
 - laz-1100 (main): phase 11 parity, plan Rev 1. All lanes merged (L7b 7028228308, lane F c00a7c2); R SHIP WITH CHANGES -> fixed; left: final D4, E2E.
 - laz-1110: DONE 20:42 (PC check green but one load-sensitive phase 10 test, rerun in final D4).

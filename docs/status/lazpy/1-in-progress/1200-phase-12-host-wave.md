@@ -18,9 +18,10 @@ Defined by docs/plans/phase-12.md once the plan and its one opus review are done
 
 ## Evidence
 - 2026-12-15 21:20 opus planner launched (adf327d25fcd6097b), plan to /tmp/libazahar-py-phase-12-plan.md.
+- 2026-12-15 21:32 Plan Rev 0 in docs/plans/phase-12.md (419 lines; lanes L0, spikes S1-S3, L1-L5, E, R, F, D1-D3; ~13.5 agent h). Stale item anchors corrected in the plan (1108 input.c:148/:220, 1114 env.c:232). Opus review launched (ae0a85e600344b879).
 
 ## Pointers
-- Plan section: docs/plans/phase-12.md (to come); deferral reasons docs/plans/phase-11.md:109-115, :704-719
+- Plan section: docs/plans/phase-12.md; deferral reasons docs/plans/phase-11.md:109-115, :704-719
 - Review: none yet
 
 ## Lessons and notes
