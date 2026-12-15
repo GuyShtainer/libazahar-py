@@ -20,7 +20,6 @@ from test_live_session_live import MAIN, REPO, b64, cli, note  # noqa: F401  (cl
 pytestmark = pytest.mark.slow
 
 WORD = 0x1A2B3C4D                      # g_cheat_word's initial value
-WORD_ADDR = 0x00122000
 
 
 def _app() -> Path:
@@ -60,7 +59,8 @@ def _same(live_shot: Dict[str, Any], replay: Dict[str, Any], label: str) -> None
 
 def test_search_narrow_reset_and_recipe_across_the_reset(cli, seed, tmp_path: Path) -> None:
     app = _app()
-    assert _elf.symbols(app.with_suffix(".elf"))["g_cheat_word"].addr == WORD_ADDR
+    # the symbol moves with the test app (0x122000 with the phase 11 app, 0x123000 with the phase 12 one)
+    word_addr = _elf.symbols(app.with_suffix(".elf"))["g_cheat_word"].addr
     code, ready, _ = cli("live", "start", "l7", app, "--sd-seed", seed(marker=1), "--log", "testapp/log.txt")
     assert code == 0 and ready["protocol"] == 4, ready
     session = json.loads((Path(os.environ["LAZ_LIVE_DIR"]) / "l7" / "session.json").read_text())
@@ -68,19 +68,19 @@ def test_search_narrow_reset_and_recipe_across_the_reset(cli, seed, tmp_path: Pa
     _do(cli, "l7", "wait 40")
 
     code, listed, _ = cli("live", "domains", "l7")
-    assert code == 0 and any(d["base"] <= WORD_ADDR < d["base"] + d["size"] for d in listed["domains"]), listed
+    assert code == 0 and any(d["base"] <= word_addr < d["base"] + d["size"] for d in listed["domains"]), listed
     code, found, _ = cli("live", "search", "l7", hex(WORD), "--width", "4")
-    assert code == 0 and WORD_ADDR in found["addresses"], found
+    assert code == 0 and word_addr in found["addresses"], found
     note(f"p11 L7a search {WORD:#x}: {found['count']} hits, {found['bytes_scanned']} bytes, g_cheat_word found")
     code, kept, _ = cli("live", "search", "l7", "--narrow", "equal", hex(WORD))
-    assert code == 0 and WORD_ADDR in kept["addresses"], kept
+    assert code == 0 and word_addr in kept["addresses"], kept
     _do(cli, "l7", "wait 10")
     code, kept, _ = cli("live", "search", "l7", "--narrow", "unchanged")
-    assert code == 0 and WORD_ADDR in kept["addresses"] and kept["count"] <= found["count"], kept
+    assert code == 0 and word_addr in kept["addresses"] and kept["count"] <= found["count"], kept
     code, none, _ = cli("live", "search", "l7", "--narrow", "changed")
-    assert code == 0 and WORD_ADDR not in none["addresses"], none     # nothing wrote it
+    assert code == 0 and word_addr not in none["addresses"], none     # nothing wrote it
     code, found, _ = cli("live", "search", "l7", hex(WORD), "--width", "4")   # "changed" emptied the kept set: search again
-    assert code == 0 and WORD_ADDR in found["addresses"], found
+    assert code == 0 and word_addr in found["addresses"], found
 
     before = _do(cli, "l7", "press A 6; wait 20")
     code, reset, _ = cli("live", "reset", "l7", "--embed", "none")
@@ -91,7 +91,7 @@ def test_search_narrow_reset_and_recipe_across_the_reset(cli, seed, tmp_path: Pa
     after = _do(cli, "l7", "wait 3; press B 6; wait 20")
 
     code, again, _ = cli("live", "search", "l7", "--narrow", "equal", hex(WORD))   # results survive the reset
-    assert code == 0 and WORD_ADDR in again["addresses"], again
+    assert code == 0 and word_addr in again["addresses"], again
 
     one = _replay(cli, "l7", 1, tmp_path)
     two = _replay(cli, "l7", 2, tmp_path)
