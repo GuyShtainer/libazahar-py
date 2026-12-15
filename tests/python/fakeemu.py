@@ -4,7 +4,7 @@ It keeps a frame counter, writes tiny PNGs, remembers ``frame_total`` in saved s
 ``host.log`` per run. Environment (read at run time): ``LAZ_FAKE_STOP`` = ``fault`` | ``guest_exited`` (the run stops
 there) | ``guest_error`` | ``host_timeout`` (the run advances to ``LAZ_FAKE_AT``, then raises GuestError, carrying its
 RunResult, or HostTimeout) | ``raise:TEXT`` (a plain RuntimeError), ``LAZ_FAKE_BOOT_FAIL`` = 1 (the boot raises BootError), ``LAZ_FAKE_AT`` = the batch frame it stops at (default 1), ``LAZ_FAKE_BOOT_S`` = boot delay seconds,
-``LAZ_FAKE_RUN_S`` = seconds each run takes, ``LAZ_FAKE_DRAIN`` = the k (frames) a save-state drains.
+``LAZ_FAKE_RUN_S`` = seconds each run takes, ``LAZ_FAKE_DRAIN`` = the k (frames) a save-state drains. ``memory.read`` is a stub (see FakeMemory).
 """
 from __future__ import annotations
 
@@ -15,10 +15,24 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from libazahar.errors import BootError, GuestError, HostTimeout
+from libazahar.errors import BootError, GuestError, GuestMemoryError, HostTimeout
 from libazahar.results import MemoryFault, RunResult, SaveInfo, Shot, Stats
 
 _PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==")
+
+
+class FakeMemory:
+    """``Emulator.memory`` for the holder tests: the byte at address A is ``(A + frame_total) & 0xFF`` (so a watch row
+    changes between two ``do``s); pages from 0x10000000 to 0x10010000 are mapped, any other range raises
+    GuestMemoryError."""
+
+    def __init__(self, emu: Any) -> None:
+        self._emu = emu
+
+    def read(self, addr: int, length: int) -> bytes:
+        if not (0x10000000 <= addr and addr + length <= 0x10010000):
+            raise GuestMemoryError(f"unmapped page in 0x{addr:08x}+{length}", addr, length)
+        return bytes((addr + i + self._emu.frame_total) & 0xFF for i in range(length))
 
 
 class FakeEmu:
@@ -34,6 +48,7 @@ class FakeEmu:
         self.pid = os.getpid()
         self.closed = False
         self.frame_total = 0
+        self.memory = FakeMemory(self)
         self._log = self.workdir / "host.log"
         self._log.write_text("fake boot\n")
         (self.workdir / "env.json").write_text(json.dumps(sorted(os.environ)))     # what the holder's environment holds

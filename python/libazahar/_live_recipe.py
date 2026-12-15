@@ -83,6 +83,7 @@ def _argv(lines: List[str], segment: int, top: int, trimmed: Path) -> List[str]:
     argv += ["--exact-inputs"] * (exact.group(1) == "on") + ["--stop-on-fault"] * (exact.group(2) == "on")
     argv += ["--shot", str(top)]
     argv += _pair_flags(lines, "elf", "--elf")                      # m11: the symbol file the session was started with
+    argv += _pair_flags(lines, "watch", "--watch")                  # live start --watch, whole words only
     if segment == 1:
         seed = (_values(lines, "seed") or ["none"])[0].split(" (a replay")[0]
         argv += ["--sd-seed", seed] if seed != "none" else []

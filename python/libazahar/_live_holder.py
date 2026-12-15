@@ -22,12 +22,13 @@ from multiprocessing.connection import (AuthenticationError, Connection, Listene
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from . import _slots
+from . import _abi, _slots
+from . import elf as _elf
 from ._live_sd import SdReport, check_rel, copy_out, guard, populate
 from ._live_steps import Compiled, compile_steps
 from .emulator import Emulator, sd_folder
-from .errors import (ArgumentError, BootError, GuestError, HostTimeout, LibAzaharError, NeedsLazpyCore, SlotTimeout,
-                     StateError, newest_shots)
+from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostError, HostTimeout, LibAzaharError,
+                     NeedsLazpyCore, SlotTimeout, StateError, newest_shots)
 from .inputs import Circle, CStick, Held, Touch, fold, _TouchUp
 from ._client import tail_lines
 
@@ -174,6 +175,7 @@ class Holder:
         self.keep = False
         self.end_req: Optional[Tuple[str, Dict[str, Any]]] = None
         self.serve_lock = threading.Lock()
+        self._table: Optional[Dict[str, Any]] = None       # the ELF's symbols, read at the first peek
         self.idle_since = time.monotonic()
 
     # ---- boot ----
@@ -287,6 +289,18 @@ class Holder:
         return Listener(self.address, family="AF_UNIX", backlog=1)       # the challenge is ours, with a deadline
 
     # ---- recipe ----
+    def _watch_header(self) -> List[str]:
+        """The recipe's ``# watch:`` lines: an entry whose BYTES are whole u32 words (up to ``run``'s 256) replays as
+        ``run --watch TARGET:WORDS``; any other entry gets a caveat, because ``run`` reads whole words."""
+        lines = []
+        for entry in self.session.get("watch") or []:
+            if entry["len"] % 4 == 0 and entry["len"] // 4 <= _abi.AZH_WATCH_MAX_WORDS:
+                lines.append(f"# watch: {entry['target']}:{entry['len'] // 4}")
+            else:
+                lines.append(f"# caveat: --watch {entry['target']}:{entry['len']} is not replayed: run reads whole 4-byte "
+                             f"words (1..{_abi.AZH_WATCH_MAX_WORDS}), and this entry is {entry['len']} bytes")
+        return lines
+
     def _new_segment(self, base: int, state: Optional[str], first: bool = False) -> None:
         self.segment += 1
         cfg = self.session
@@ -298,6 +312,7 @@ class Holder:
                   f"# app: {cfg['app']} sha256={sha.hexdigest()}",
                   *([f"# elf: {cfg['elf']}"] if cfg.get("elf") else []),
                   f"# seed: {cfg.get('sd_seed') or 'none'}" + ("" if first else " (a replay of this segment drops --sd-seed)"),
+                  *self._watch_header(),
                   *[f"# sd-file: {s}={r}" for s, r in cfg["sd_files"]],
                   *[f"# sd-link: {s}={r}" for s, r in cfg["sd_links"]],
                   f"# state: {state or 'none (a boot)'}",
@@ -473,7 +488,7 @@ class Holder:
 
     def _dispatch(self, op: str, args: Dict[str, Any]) -> Dict[str, Any]:
         handlers = {"do": self._do, "shot": self._shot, "save_state": self._save_state, "load_state": self._load_state,
-                    "copy_sd": self._copy_sd, "status": self._status, "last": self._last, "stop": self._stop}
+                    "peek": self._peek, "copy_sd": self._copy_sd, "status": self._status, "last": self._last, "stop": self._stop}
         if op not in handlers:
             raise ArgumentError(f"unknown op {op!r}")
         return handlers[op](args)
@@ -558,7 +573,60 @@ class Holder:
             self.end_req = ("exited", {"message": result.message if result is not None else ""})
         else:
             self._guard_sd(reply)
+        self._add_watch(reply)
         return reply
+
+    def _add_watch(self, reply: Dict[str, Any]) -> None:
+        """Add ``watch`` (the ``--watch`` rows, read after the batch's last frame) to a ``do`` reply that has frames to
+        read from; when the emulator no longer answers, ``watch`` is left out and ``watch_note`` says why."""
+        if not self.session.get("watch"):
+            return
+        try:
+            if self.emu.closed:
+                raise HostError("the emulator is closed")
+            reply["watch"] = self._watch_rows()
+        except (HostError, HostTimeout, StateError, NeedsLazpyCore, OSError) as exc:
+            reply["watch_note"] = f"watch not read: {type(exc).__name__}: {exc}"
+
+    def _symbols(self) -> Dict[str, Any]:
+        """The symbol table of the session's ELF, read once; empty without ``--elf``."""
+        if self._table is None:
+            self._table = _elf.symbols(self.session["elf"]) if self.session.get("elf") else {}
+        return self._table
+
+    def _peek(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live peek``: ``len`` bytes at ``target`` (an address or a symbol of the session's ELF) as hex. An unmapped
+        range is exit 2 (a bad argument) and the session lives; a symbol without ``--elf`` is exit 2 too."""
+        target, length = args.get("target"), args.get("len")
+        if not isinstance(target, str) or not target:
+            raise ArgumentError("peek needs a target")
+        if isinstance(length, bool) or not isinstance(length, int) or not 1 <= length <= _elf.MAX_PEEK_BYTES:
+            raise ArgumentError(f"peek LEN must be an integer 1..{_elf.MAX_PEEK_BYTES}")
+        if not _elf.is_number(target) and not self.session.get("elf"):
+            raise ArgumentError(f"{target} is a name: peek needs the session's --elf (live start ... --elf PATH)")
+        addr = _elf.resolve(self._symbols(), target)
+        if addr + length > 1 << 32:
+            raise ArgumentError(f"0x{addr:08x}+{length} passes the end of the 4 GiB address space")
+        try:
+            data = self.emu.memory.read(addr, length)
+        except GuestMemoryError as exc:
+            return {**self._error_reply(exc, 2), "op": "peek", "session": self.name, "target": target, "addr": addr,
+                    "len": length}
+        return {"ok": True, "exit_code": 0, "op": "peek", "session": self.name, "target": target, "addr": addr,
+                "len": length, "hex": data.hex()}
+
+    def _watch_rows(self) -> List[Dict[str, Any]]:
+        """The ``--watch`` entries read now: ``target``, ``addr``, ``len`` and ``hex`` (``error`` instead of ``hex`` for
+        a range that cannot be read). A dead or silent emulator gives ``[]`` and the caller says so."""
+        rows: List[Dict[str, Any]] = []
+        for entry in self.session.get("watch") or []:
+            row = {"target": entry["target"], "addr": entry["addr"], "len": entry["len"]}
+            try:
+                row["hex"] = self.emu.memory.read(entry["addr"], entry["len"]).hex()
+            except GuestMemoryError as exc:
+                row["error"] = str(exc)
+            rows.append(row)
+        return rows
 
     def _guard_sd(self, reply: Dict[str, Any]) -> None:
         """The sd-link guard (m4), once per op that ran frames or ends the session: a hard-linked source that changed
