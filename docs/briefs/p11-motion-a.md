@@ -1,4 +1,4 @@
-# laz-1105: motion, host side (L5a) (lane p11-motion, worktree .claude/worktrees/p11-motion, branch p11-motion from main BASE)
+# laz-1105: motion, host side (L5a) (lane p11-motion, worktree .claude/worktrees/p11-motion, branch p11-motion from main 77c560abb8)
 
 Standing rules: `docs/map/rules.md` (read it first: privacy, what never leaves the repo, identity). Before editing,
 read `~/.claude/c-golden-rules.md`.
@@ -12,7 +12,7 @@ and if the layout check needs those, say so in the report.
 Stop rule: if the code contradicts an anchor in the lane section, stop and report. Never commit on main; commit in the
 lane per step, always before the gate. The main checkout is read-only: every path you edit is under the worktree.
 Machines: Mac only. Emulator runs take the lock with `sh tools/maclock.sh wait p11-motion 3600` and `release p11-motion`
-right after; the Mac is near load 60-90 from other sessions, so do unit-test work first and the emulator gates last in
+right after; the Mac was at load 2-3 at launch (18:3x) but other sessions load it, so do unit-test work first and the emulator gates last in
 one batch. No PC work (deploy D3 builds the DLL). Never kill another session's processes.
 Disk: `df -h /System/Volumes/Data` before each build; stop and report below 8 GB free. All run output in ONE folder
 /Users/<user>/VSCodeProjects/3ds-toolkit/projects/libazahar-py/runs/p11/p11-motion/; delete working dirs and SD images when done. The main loop mapped your worktree.
