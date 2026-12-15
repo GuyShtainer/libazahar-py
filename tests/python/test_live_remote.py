@@ -27,6 +27,10 @@ mode = (base / "mode").read_text()
 sys.stderr.write("Unable to create process using conda-script.py shell.powershell hook\\r\\n")
 if mode == "none":
     sys.stdout.write("garbage\\r\\n")
+elif mode == "empty":
+    pass
+elif mode == "help":
+    sys.stdout.write("usage: libazahar live do NAME STEPS\\r\\n\\r\\noptions:\\r\\n")
 elif mode == "probe":
     sys.stdout.write("1\\r\\n0\\r\\n")
 else:
@@ -137,3 +141,63 @@ def test_a_leading_live_word_is_accepted(fake: Tuple[Path, Path]) -> None:
     (folder / "reply.json").write_text(json.dumps({"ok": True, "exit_code": 0, "sessions": []}))
     assert _tool(config, "live", "list", cwd=folder).returncode == 0
     assert _calls(folder)[0][1].endswith(f"live 'list'; exit $LASTEXITCODE")
+
+
+def test_help_goes_through_and_prints_the_pcs_text_with_exit_0(fake: Tuple[Path, Path]) -> None:
+    config, folder = fake
+    (folder / "mode").write_text("help")
+    for args in (("do", "-h"), ("live", "do", "--help"), ("start", "--help")):
+        done = _tool(config, *args, cwd=folder)
+        assert done.returncode == 0, done.stdout + done.stderr
+        assert done.stdout.startswith("usage: libazahar live") and "RemoteError" not in done.stdout
+    assert "'-h'" in _calls(folder)[0][1] and "'--help'" in _calls(folder)[1][1]
+
+
+def test_help_with_no_text_is_still_a_remote_error(fake: Tuple[Path, Path]) -> None:
+    config, folder = fake
+    (folder / "mode").write_text("empty")
+    done = _tool(config, "do", "-h", cwd=folder)
+    assert done.returncode == 13 and json.loads(done.stdout)["error"]["class"] == "RemoteError"
+
+
+FAKE_SCP = """#!{python}
+import json, sys, pathlib
+base = pathlib.Path(__file__).parent
+(base / "scp-calls.jsonl").open("a").write(json.dumps(sys.argv[1:]) + "\\n")
+if (base / "scp-fail").exists():
+    sys.stderr.write("lost connection")
+    sys.exit(1)
+dest = pathlib.Path(sys.argv[-1])
+for src in sys.argv[1:-1]:
+    (dest / src.rsplit("/", 1)[1]).write_bytes(b"PNG:" + src.encode())
+"""
+
+
+def test_embed_none_fetches_the_shots_with_one_scp_and_rewrites_the_paths(fake: Tuple[Path, Path]) -> None:
+    config, folder = fake
+    scp = folder / "fakescp"
+    scp.write_text(FAKE_SCP.format(python=sys.executable))
+    scp.chmod(scp.stat().st_mode | stat.S_IXUSR)
+    settings = json.loads(config.read_text())
+    settings.update(scp=[str(scp)])
+    config.write_text(json.dumps(settings))
+    shots = [{"top": f"D:\\lazpy\\live\\sessions\\n1\\shots\\t-{n}-top.png", "bottom": f"D:\\lazpy\\live\\sessions\\n1\\shots\\t-{n}-bottom.png"}
+             for n in (1, 2)]
+    (folder / "reply.json").write_text(json.dumps({"ok": True, "exit_code": 0, "op": "do", "shots": shots}))
+    done = _tool(config, "--out", "shots", "do", "n1", "wait 2", "--embed", "none", cwd=folder)
+    assert done.returncode == 0, done.stdout + done.stderr
+    scps = [json.loads(line) for line in (folder / "scp-calls.jsonl").read_text().splitlines()]
+    assert len(scps) == 1 and len(scps[0]) == 5 and scps[0][0] == "pc:D:/lazpy/live/sessions/n1/shots/t-1-top.png"
+    assert scps[0][-1] == str(folder / "shots" / "n1")
+    reply = json.loads(done.stdout)
+    assert reply["shots"][1]["bottom"] == str(folder / "shots" / "n1" / "t-2-bottom.png")
+    assert Path(reply["shots"][0]["top"]).read_bytes().startswith(b"PNG:pc:D:/lazpy")
+    assert reply["shots"][0]["top_remote"].startswith("D:\\lazpy")
+    (folder / "scp-fail").write_text("")                      # a failed scp keeps the PC paths and says so
+    done = _tool(config, "--out", "shots2", "do", "n1", "wait 2", "--embed=none", cwd=folder)
+    reply = json.loads(done.stdout)
+    assert reply["shots"][0]["top"].startswith("D:\\lazpy") and "scp of the shots failed" in reply["fetch_error"]
+    (folder / "scp-calls.jsonl").unlink()                     # without --embed none nothing is fetched
+    (folder / "scp-fail").unlink()
+    _tool(config, "do", "n1", "wait 2", cwd=folder)
+    assert not (folder / "scp-calls.jsonl").exists()

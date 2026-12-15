@@ -10,6 +10,7 @@ with ``+``. Frames are batch frames, 1-based.
 | ``down KEYS``         | 0           | the held mask changes at f and stays; ``up KEYS`` / ``up all``     |
 | ``touch X Y [N=4]``   | N + 1       | Touch at f, lifted at f+N                                          |
 | ``circle X Y N``      | N           | Circle at f, centred at f+N                                        |
+| ``cstick X Y N``      | N           | C-stick at f, centred at f+N (ZL / ZR are keys: ``hold ZR 10``)    |
 | ``wait N``            | N           | none                                                               |
 | ``shot``              | 0           | a shot of the last frame run so far                                |
 """
@@ -20,7 +21,7 @@ from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
 from .errors import ArgumentError
-from .inputs import Buttons, Circle, Held, Item, Touch, check_circle, check_touch
+from .inputs import Buttons, CStick, Circle, Held, Item, Touch, check_circle, check_cstick, check_touch
 
 __all__ = ["Compiled", "compile_steps", "MAX_FRAMES", "MAX_STEPS", "MAX_SHOTS", "KEY_NAMES"]
 
@@ -161,6 +162,14 @@ def _step(build: _Builder, words: List[str]) -> int:
         build.touch(frame, Circle(x, y))
         build.touch(frame + length, Circle(0, 0))
         return length
+    if verb == "cstick":
+        _arity(words, 3, 3, "X Y N")
+        x, y = (_number(words[i], name, -32767, 32767) for i, name in ((1, "cstick x"), (2, "cstick y")))
+        check_cstick(x, y)
+        length = _number(words[3], "frame count")
+        build.touch(frame, CStick(x, y))
+        build.touch(frame + length, CStick(0, 0))
+        return length
     if verb == "wait":
         _arity(words, 1, 1, "N")
         return _number(words[1], "frame count")
@@ -168,7 +177,7 @@ def _step(build: _Builder, words: List[str]) -> int:
         _arity(words, 0, 0, "no arguments")
         build.shoot()
         return 0
-    raise ArgumentError(f"unknown step {words[0]!r} (press, hold, down, up, touch, circle, wait, shot)")
+    raise ArgumentError(f"unknown step {words[0]!r} (press, hold, down, up, touch, circle, cstick, wait, shot)")
 
 
 def _held_by(held: Held, items: List[Tuple[int, Item]]) -> Held:

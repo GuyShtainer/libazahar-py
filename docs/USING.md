@@ -53,7 +53,7 @@ slow).
 `python -m libazahar run APP --frames N [--inputs FILE] [--shot F ...] [--state P] [--save P] [--json]` boots `APP`,
 runs `N` frames and prints one summary line (`frames= stop= first= last= vblanks= wall=`), the shot paths, and the
 working folder. `--inputs` reads the script of section 4a; its records are the whole held state, so each becomes the
-button mask, a touch or a lift, and the circle pad on that frame. `--shot` is a batch frame and may repeat. `--state`
+button mask, a touch or a lift, the circle pad and (a 9-field record) the C-stick on that frame. `--shot` is a batch frame and may repeat. `--state`
 boots from a savestate and `--save` writes one after the run (not after a guest exit). `--frames` and `--shot` must be 1 or
 more, and a shot or input frame beyond `--frames` is a bad argument; all of that, and the script, is checked before the
 working folder is made or anything boots. `--elf PATH`, `--watch TARGET:WORDS` and `--watch-every N` read guest memory
@@ -110,6 +110,7 @@ Steps for `do` (joined by `;` or newlines):
 | `down KEYS`, `up KEYS` or `up all` | 0 | change the held keys now, for the steps after it |
 | `touch X Y [N]` | N + 1 (default N 4) | the touch is down for N frames and lifts at f + N |
 | `circle X Y N` | N | the circle pad is held at X Y for N frames, then returns to centre |
+| `cstick X Y N` | N | the C-stick is held at X Y (-32767..32767, up is positive) for N frames, then returns to centre; ZL and ZR are keys (`press ZR 6`, `hold ZL 10`) |
 | `wait N` | N | run N frames with the input as it is |
 | `shot` | 0 | a shot of the frame now |
 
@@ -249,7 +250,11 @@ What exact mode changes besides the frame (it is not the stock timing):
 
 ## 4a. The input script (`azhost --inputs FILE`)
 
-One record per line: `frame buttons touch_x touch_y touch_down circle_x circle_y`. That is 7 int32 fields (the C-stick is not in the script; it is 0) separated by
+One record per line: `frame buttons touch_x touch_y touch_down circle_x circle_y`, 7 int32 fields, and for
+`python -m libazahar run` optionally `cstick_x cstick_y` after them, 9 fields in all (an 8-field line is an error). The C
+`azhost --inputs` reads 7 fields only, so the C-stick is 0 there. In a 9-field record the C-stick is part of the whole
+held state; a 7-field record leaves it as it was. A live session's recipe writes 9 fields from the first record whose
+C-stick is off centre, and on the record that centres it, and 7 otherwise. Fields are separated by
 spaces, tabs or commas. Each field is decimal (with an optional `-`) or `0x` / `0X` hex. A leading `0` does not mean
 octal: `010` is 10 and `0x10` is 16; `0x0x10` is an error.
 
@@ -693,7 +698,10 @@ library only; run it as `python3 -I tools/live_remote.py`). It reads a JSON conf
 code comes from the JSON because a bare exit code reaches the caller as 1 through PowerShell. `do NAME STEPS` sends
 the steps base64-encoded (`--b64`), never on stdin (PowerShell adds a byte-order mark and a newline to piped text). The
 shots come back inside the JSON; the tool writes them to `--out/NAME/` and puts those paths in the reply. `--route b`
-sets `LAZ_LIVE_ROUTE=b` for that call. A reply with no JSON is exit 13 with class `RemoteError` and the tail of
+sets `LAZ_LIVE_ROUTE=b` for that call. With `--embed none` the reply has no image data, so one scp call fetches the
+shots into `--out/NAME/` and the reply's `top` / `bottom` become those local paths (`top_remote` / `bottom_remote` keep
+the PC paths; a failed scp keeps the PC paths and adds `fetch_error`). `-h` or `--help` among the arguments prints the
+PC's own help text and exits 0. A reply with no JSON is exit 13 with class `RemoteError` and the tail of
 ssh's output. `put LOCAL...` uploads files or folders (an app, an `--sd-seed` folder) into the live folder's `inbox/`
 under a content-hash name and prints their paths on the Windows machine, to use in `start`. `copy-sd NAME REL DEST`
 copies a file out of the session's SD card to the Windows machine's `pull/NAME/` and then to DEST here. An argument

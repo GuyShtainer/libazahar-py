@@ -1,7 +1,7 @@
 """The live step language (docs/plans/phase-10.md D7): every table row, masks, limits and error texts."""
 import pytest
 
-from libazahar import ArgumentError, Buttons, Circle, Touch
+from libazahar import ArgumentError, Buttons, Circle, CStick, Touch
 from libazahar._live_steps import MAX_FRAMES, MAX_SHOTS, MAX_STEPS, compile_steps
 from libazahar.inputs import Held
 
@@ -81,6 +81,20 @@ def test_circle_as_last_step_centres_in_trailing():
     assert c.trailing == (Circle(0, 0),)
 
 
+def test_cstick_centres_at_f_plus_n():
+    c = compile_steps("cstick 100 -50 3; wait 1")
+    assert c.items == ((1, CStick(100, -50)), (4, CStick(0, 0))) and c.frames == 4
+    assert compile_steps("cstick 1 2 3").trailing == (CStick(0, 0),)
+    assert compile_steps("wait 2; cstick -32767 32767 5").items[0] == (3, CStick(-32767, 32767))
+
+
+def test_zr_and_zl_masks():
+    c = compile_steps("press ZR 6; hold ZL 10")
+    assert masks(c) == [(1, int(Buttons.ZR)), (7, 0), (8, int(Buttons.ZL))]
+    assert c.frames == 17 and c.trailing == (Buttons(0),)      # the ZL release is due at frame 18, after the batch
+    assert int(Buttons.ZR) == 1 << 15 and int(Buttons.ZL) == 1 << 14
+
+
 def test_wait_has_no_items():
     c = compile_steps("wait 30")
     assert c.items == () and c.frames == 30 and c.shots == (30,)
@@ -114,6 +128,11 @@ def test_parsing_case_plus_separators_and_comments():
     ("touch 320 0", "step 1: touch x 320"),
     ("wait 2; touch 1 240", "step 2: touch y 240"),
     ("circle 40000 0 1", "step 1: circle x 40000"),
+    ("cstick 32768 0 1", "step 1: cstick x 32768"),
+    ("cstick 0 -32768 1", "step 1: cstick y -32768"),
+    ("cstick 1 2", "step 1: cstick takes"),
+    ("cstick 1 2 0", "step 1: frame count 0"),
+    ("cstick 1 x 3", "step 1: cstick y 'x'"),
     ("shot 3", "step 1: shot takes"),
     ("up", "step 1: up takes"),
 ])

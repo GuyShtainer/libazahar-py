@@ -27,7 +27,7 @@ from ._live_steps import Compiled, compile_steps
 from .emulator import Emulator, sd_folder
 from .errors import (ArgumentError, BootError, GuestError, HostTimeout, LibAzaharError, NeedsLazpyCore, SlotTimeout,
                      StateError, newest_shots)
-from .inputs import Circle, Held, Touch, fold, _TouchUp
+from .inputs import Circle, CStick, Held, Touch, fold, _TouchUp
 from ._client import tail_lines
 
 __all__ = ["main", "serve", "Holder", "EXIT_OF_REASON"]
@@ -80,11 +80,13 @@ def _item_kwargs(item: Any) -> Dict[str, Any]:
         return {"touch": item}
     if isinstance(item, Circle):
         return {"circle": item}
+    if isinstance(item, CStick):
+        return {"cstick": item}
     return {"buttons": item}
 
 
 class Recipe:
-    """The input script of one segment (D11): header comments, ``# do`` comments and one 7-field record per change."""
+    """The input script of one segment (D11): header comments, ``# do`` comments and one record per change (7 fields, 9 when the C-stick is or was off centre)."""
 
     def __init__(self, path: Path, header: List[str], base: int) -> None:
         self.path = path
@@ -114,11 +116,14 @@ class Recipe:
 
     def flush(self) -> None:
         lines = list(self.header)
+        wide = False                                        # the record after an off-centre C-stick is 9 fields too, so it centres
         for entry in self.entries:
             if entry[0] == "c":
                 lines.append(f"# {entry[1]}")
             else:
-                lines.append(" ".join(str(v) for v in entry[2].as_record(entry[1])[:7]))
+                off = bool(entry[2].cstick_x or entry[2].cstick_y)
+                lines.append(" ".join(str(v) for v in entry[2].as_record(entry[1])[:9 if off or wide else 7]))
+                wide = off
         tmp = self.path.with_name(self.path.name + ".tmp")
         tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
         os.replace(tmp, self.path)
@@ -281,7 +286,7 @@ class Holder:
                   f"# exact-inputs: {'on' if self.exact else 'off'}; stop-on-fault: {'on' if self.fault_on else 'off'}; "
                   f"core: {self.core}",
                   f"# caveat: {FIXED_INPUT_CAVEAT}",
-                  "# frame buttons touch_x touch_y touch_down circle_x circle_y"]
+                  "# frame buttons touch_x touch_y touch_down circle_x circle_y [cstick_x cstick_y]"]
         self.recipe = Recipe(self.dir / f"recipe-{self.segment}.txt", header, base)
         if not first:
             self.recipe.record(1, self.held, force=True)
