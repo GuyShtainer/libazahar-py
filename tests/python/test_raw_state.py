@@ -98,3 +98,16 @@ def test_emulator_methods_send_the_ops_with_the_call_timeout():
 def test_emulator_load_refuses_non_bytes():
     with pytest.raises(ArgumentError):
         stub_emulator().load_raw_state("not bytes")
+
+
+def test_load_raw_state_drops_the_domain_cache():
+    from libazahar.memory import Memory
+    emu = stub_emulator()
+    emu._memory = Memory(lambda op, args: None, None, lambda addr, pages: bytes((pages + 7) // 8))
+    emu._memory.domains()
+    assert emu._memory._domains is not None
+    emu.load_raw_state(PAYLOAD)
+    assert emu._memory._domains is None            # the saved layout can differ from the live one
+    emu._memory.domains()
+    emu.save_raw_state()
+    assert emu._memory._domains is not None        # a save changes nothing
