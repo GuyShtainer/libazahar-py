@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from libazahar import (BootError, Buttons, Circle, GuestError, HostCrashed, HostError, HostTimeout, RunResult, Shot,
+from libazahar import (BootError, Buttons, Circle, CStick, GuestError, HostCrashed, HostError, HostTimeout, RunResult, Shot,
                        SlotTimeout, StateError, Touch, _cli, errors)
 from libazahar.results import SaveInfo
 
@@ -76,6 +76,13 @@ def test_script_whole_state_becomes_items(tmp_path):
         (30, Buttons(0)), (30, Touch(10, 20)), (30, Circle(-5, 0x7FFF))]
 
 
+def test_script_nine_fields_add_a_cstick_and_seven_do_not(tmp_path):
+    path = script(tmp_path, "1 0 0 0 0 0 0 100 -200\n5 0 0 0 0 0 0\n")
+    assert _cli.parse_script(path) == [
+        (1, Buttons(0)), (1, Touch.up), (1, Circle(0, 0)), (1, CStick(100, -200)),
+        (5, Buttons(0)), (5, Touch.up), (5, Circle(0, 0))]
+
+
 def test_script_leading_zero_is_decimal_and_hex_is_hex(tmp_path):
     (_, first), = [p for p in _cli.parse_script(script(tmp_path, "5 010 0 0 0 0 0\n")) if isinstance(p[1], Buttons)]
     (_, second), = [p for p in _cli.parse_script(script(tmp_path, "5 0x10 0 0 0 0 0\n")) if isinstance(p[1], Buttons)]
@@ -83,10 +90,11 @@ def test_script_leading_zero_is_decimal_and_hex_is_hex(tmp_path):
 
 
 @pytest.mark.parametrize("text, match", [
-    ("1 2 3\n", r"line 1: expected 7 fields, got 3"),
+    ("1 2 3\n", r"line 1: expected 7 or 9 fields, got 3"),
     ("\n1 0x0x10 0 0 0 0 0\n", r"line 2: .*0x0x10"),
     ("1 0 0 0 0 0 99999999999\n", r"line 1: .*int32"),
-    ("1 0 0 0 0 0 0 0\n", r"line 1: expected 7 fields"),
+    ("1 0 0 0 0 0 0 0\n", r"line 1: expected 7 or 9 fields, got 8"),
+    ("1 0 0 0 0 0 0 0 0 0\n", r"line 1: expected 7 or 9 fields, got 10"),
     ("1 0 0 0 0 0 0\x00\n", r"line 1: NUL"),
     ("1 0 0 0 0 0 0 #" + "x" * 520 + "\n", r"line 1: the line is .* over the 511"),
 ])
@@ -180,7 +188,7 @@ def test_guest_exit_is_code_10(tmp_path, capsys):
 
 def test_bad_script_exits_2(tmp_path, capsys):
     code, _, errtext = run_cli(capsys, "run", "a", "--frames", "2", "--inputs", str(script(tmp_path, "1 2\n")), "--workdir", str(tmp_path))
-    assert code == 2 and "expected 7 fields" in errtext and FakeEmu.last is None
+    assert code == 2 and "expected 7 or 9 fields" in errtext and FakeEmu.last is None
 
 
 def test_missing_script_exits_2_and_makes_no_folder(tmp_path, monkeypatch, capsys):

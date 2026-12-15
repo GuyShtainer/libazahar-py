@@ -115,3 +115,27 @@ def test_a_segment_with_no_frames_is_exit_2(cli, tmp_path) -> None:
     assert code == 0
     code, bad = cli("live", "recipe", "r7")
     assert code == 2 and "ran no frames" in bad["error"]["message"]
+
+
+def test_cstick_step_gives_nine_field_records_and_the_same_held_stick_per_frame(cli, tmp_path) -> None:
+    from array import array
+    from libazahar import _cli
+    from libazahar.inputs import Held, fold
+    folder = session(cli, "r8", steps="press A 2; cstick 1000 -500 4; wait 3")
+    text = (folder / "recipe-1.txt").read_text()
+    rows = [line.split() for line in text.splitlines() if line and not line.startswith("#")]
+    assert [len(r) for r in rows] == [7, 7, 9, 9]                # the press, its release, the stick on, the stick off
+    assert rows[2][-2:] == ["1000", "-500"] and rows[3][-2:] == ["0", "0"]
+    pairs = _cli.parse_script(folder / "recipe-1.txt")
+    records, _ = fold(pairs, 11, Held())
+    changes = {records[i]: (records[i + 7], records[i + 8]) for i in range(0, len(records), 9)}
+    held, per_frame = (0, 0), {}
+    for frame in range(1, 12):                                   # the stick the replay holds on each frame
+        held = changes.get(frame, held)
+        per_frame[frame] = held
+    assert per_frame[3] == (0, 0) and per_frame[4] == per_frame[7] == (1000, -500) and per_frame[8] == (0, 0)
+
+
+def test_a_session_without_a_cstick_keeps_seven_field_records(cli, tmp_path) -> None:
+    folder = session(cli, "r9")
+    assert {len(r) for r in records(folder / "recipe-1.txt")} == {7}

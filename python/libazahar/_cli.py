@@ -22,7 +22,7 @@ from . import __version__, _abi, _host, _paths, _slots, elf as _elf
 from . import _live_sd
 from .emulator import Emulator, sd_folder
 from .errors import ArgumentError, BootError, GuestError, HostTimeout, LibAzaharError
-from .inputs import Buttons, Circle, Item, Touch
+from .inputs import Buttons, Circle, CStick, Item, Touch
 from .results import RunResult
 
 __all__ = ["main", "parse_script", "to_jsonable"]
@@ -52,9 +52,11 @@ def _script_int(text: str, where: str) -> int:
 def parse_script(path: Path) -> List[Tuple[int, Item]]:
     """Read an ``azhost --inputs`` script as ``(frame, item)`` pairs for ``Emulator.run(inputs=...)``.
 
-    One record per line, ``frame buttons touch_x touch_y touch_down circle_x circle_y``, 7 int32 fields split on spaces,
-    tabs or commas; ``#`` starts a comment. A record is the whole held state, so it becomes up to three items on its
-    frame: the button mask, ``Touch(x, y)`` or ``Touch.up``, and ``Circle(x, y)``. Raises ArgumentError
+    One record per line, ``frame buttons touch_x touch_y touch_down circle_x circle_y`` plus an optional
+    ``cstick_x cstick_y`` (7 or 9 int32 fields, nothing between), split on spaces, tabs or commas; ``#`` starts a
+    comment. A record is the whole held state, so it becomes up to four items on its frame: the button mask,
+    ``Touch(x, y)`` or ``Touch.up``, ``Circle(x, y)`` and, for a 9-field record, ``CStick(x, y)`` (a 7-field record
+    leaves the C-stick as it was). Raises ArgumentError
     ``<file> line N: ...`` for a bad line or a file that cannot be read.
     """
     try:
@@ -74,12 +76,14 @@ def parse_script(path: Path) -> List[Tuple[int, Item]]:
         fields = [part for part in re.split(r"[ \t,]+", text) if part]
         if not fields:
             continue
-        if len(fields) != 7:
-            raise ArgumentError(f"{where}: expected 7 fields, got {len(fields)}")
-        frame, buttons, touch_x, touch_y, touch_down, circle_x, circle_y = (_script_int(f, where) for f in fields)
+        if len(fields) not in (7, 9):
+            raise ArgumentError(f"{where}: expected 7 or 9 fields, got {len(fields)}")
+        frame, buttons, touch_x, touch_y, touch_down, circle_x, circle_y, *stick = (_script_int(f, where) for f in fields)
         pairs.append((frame, Buttons(buttons)))
         pairs.append((frame, Touch(touch_x, touch_y) if touch_down else Touch.up))
         pairs.append((frame, Circle(circle_x, circle_y)))
+        if stick:
+            pairs.append((frame, CStick(stick[0], stick[1])))
     return pairs
 
 
