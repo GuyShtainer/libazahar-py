@@ -328,5 +328,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-15	laz-1001 L0 PC detach probe	phase-10	aeabfc374cfb57a24	sonnet	measure	build	03:54	04:31	0.62	transcript
 2026-12-15	laz-1004 L3 build: recipe replay	phase-10	abcafcebf6c3215d8	sonnet	build	build	04:25	04:39	0.23	transcript
 2026-12-15	laz-1005 L4 build: hardening + docs	phase-10	a004dcf4705061e09	sonnet	build	build	04:25	04:34	0.15	transcript
-2026-12-15	laz-1000 plan rev 1.2 + L2 brief	phase-10	a0f158fdce96b0bd4	opus	plan	process	04:40	04:43	0.05	transcript
+2026-12-15	laz-1000 plan rev 1.2 + L2 brief	phase-10	a0f158fdce96b0bd4	opus	plan	process	04:31	04:43	0.20	transcript
 2026-12-15	laz-1000 main: L0 record, save point (handoff, learn), L4 + L3 merges, fast tier, worktree cleanup, L2 launch	phase-10	main	opus	main	process	04:25	04:44	0.32	transcript
