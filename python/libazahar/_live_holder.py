@@ -198,6 +198,8 @@ class Holder:
             return "cap", {}
         if isinstance(exc, _Console):
             return "console", {}
+        if isinstance(exc, _SdLinkModified):
+            return "sd-link-modified", {"files": exc.files}
         if isinstance(exc, SlotTimeout):
             return "slot-timeout", {}
         if isinstance(exc, HostTimeout):
@@ -227,6 +229,9 @@ class Holder:
                                 boot_timeout=float(cfg["boot_timeout"]))
         if state is not None:
             self.sd_report = populate(sd, seed, **args)
+        changed = guard(self.sd_report) if self.sd_report is not None else []
+        if changed:                                         # m4: a linked source changed while the SD was built
+            raise _SdLinkModified(changed)
         stats = self.emu.stats()
         self.core = stats.core_version
         modern = _core_n(self.core) >= 3
@@ -533,12 +538,20 @@ class Holder:
         elif stopped == "guest_exited":
             reply.update(ok=False, exit_code=10)
             self.end_req = ("exited", {"message": result.message if result is not None else ""})
-        elif self.sd_report is not None and guard(self.sd_report):
-            changed = guard(self.sd_report)
+        else:
+            self._guard_sd(reply)
+        return reply
+
+    def _guard_sd(self, reply: Dict[str, Any]) -> None:
+        """The sd-link guard (m4), once per op that ran frames or ends the session: a hard-linked source that changed
+        turns ``reply`` into exit 13 and ends the session (a pending ``stop`` too, so its end record says why)."""
+        if self.sd_report is None or (self.end_req is not None and self.end_req[0] != "stopped"):
+            return
+        changed = guard(self.sd_report)
+        if changed:
             reply.update(ok=False, exit_code=13)
             reply["sd_link_modified"] = changed
             self.end_req = ("sd-link-modified", {"files": changed})
-        return reply
 
     def _frames_before_error(self, exc: BaseException, wanted: int, start_s: int) -> int:
         """The frames of a ``do`` that ran before ``exc``: the GuestError's own result, else what the emulator reached."""
@@ -589,9 +602,11 @@ class Holder:
             self.have_frame = True
             self.stale = False
         shot = self._take_shot() if self.have_frame else None
-        return {"ok": True, "exit_code": 0, "op": "save_state", "session": self.name, "path": str(info.path),
-                "k": info.k, "frame_total": info.frame_total, "shots": [shot] if shot else [],
-                "sd_bytes": _tree_bytes(Path(str(info.path) + ".sd"))}
+        reply = {"ok": True, "exit_code": 0, "op": "save_state", "session": self.name, "path": str(info.path),
+                 "k": info.k, "frame_total": info.frame_total, "shots": [shot] if shot else [],
+                 "sd_bytes": _tree_bytes(Path(str(info.path) + ".sd"))}
+        self._guard_sd(reply)                               # the drain runs guest frames
+        return reply
 
     def _load_state(self, args: Dict[str, Any]) -> Dict[str, Any]:
         path = args.get("path")
@@ -610,6 +625,8 @@ class Holder:
             for key in ("frames", "frame_total", "shots", "stopped_by", "fault", "ok", "exit_code", "log", "log_more"):
                 reply[key] = shown[key]
             reply["stale"] = False
+        else:
+            self._guard_sd(reply)
         return reply
 
     def _copy_sd(self, args: Dict[str, Any]) -> Dict[str, Any]:
@@ -633,7 +650,9 @@ class Holder:
     def _stop(self, args: Dict[str, Any]) -> Dict[str, Any]:
         self.keep = bool(args.get("keep"))
         self.end_req = ("stopped", {})
-        return {"ok": True, "exit_code": 0, "op": "stop", "session": self.name}
+        reply = {"ok": True, "exit_code": 0, "op": "stop", "session": self.name}
+        self._guard_sd(reply)
+        return reply
 
     # ---- the log deltas (D8) ----
     def _sd_log(self) -> Optional[Path]:
@@ -749,6 +768,14 @@ class Holder:
 
 class _Cap(RuntimeError):
     """The live cap was full when the holder took its slot."""
+
+
+class _SdLinkModified(RuntimeError):
+    """A hard-linked SD file's source changed (m4)."""
+
+    def __init__(self, files: List[str]) -> None:
+        super().__init__("a hard-linked SD source changed: " + ", ".join(files))
+        self.files = files
 
 
 class _Console(RuntimeError):

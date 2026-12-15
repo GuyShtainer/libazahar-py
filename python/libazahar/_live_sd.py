@@ -47,7 +47,10 @@ class SdReport:
 
 
 def default_mode() -> str:
-    """``clone`` on macOS, ``link`` elsewhere."""
+    """``clone`` on macOS, ``link`` elsewhere. The tests force ``LAZ_LIVE_SD_MODE`` (honoured only with ``LAZ_LIVE_TESTING=1``)."""
+    forced = os.environ.get("LAZ_LIVE_SD_MODE")
+    if forced in MODES and os.environ.get("LAZ_LIVE_TESTING") == "1":
+        return forced
     return "clone" if sys.platform == "darwin" else "link"
 
 

@@ -138,3 +138,48 @@ def test_i_an_end_that_raises_in_the_watchdog_still_frees_the_lock_and_exits(tmp
     assert exits == [0] and not watch.is_alive()
     assert holder.serve_lock.acquire(blocking=False), "the serve lock stayed held"
     assert holder.ended
+
+
+def _linked(cli, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, name: str, *extra: Any) -> Path:
+    """Start ``name`` with one hard-linked SD file (link mode forced on every host); returns the source file."""
+    monkeypatch.setenv("LAZ_LIVE_SD_MODE", "link")
+    big = tmp_path / "big.bin"
+    big.write_bytes(b"b" * 100)
+    code, ready = cli("live", "start", name, cli.app, "--sd-link", f"{big}=g/big.bin", *extra)
+    assert code == 0, ready
+    return big
+
+
+def _touch(big: Path) -> None:
+    big.write_bytes(b"c" * 200)
+
+
+def test_j_the_sd_link_guard_ends_a_session_at_do_save_state_and_stop(cli, monkeypatch: pytest.MonkeyPatch,
+                                                                   tmp_path: Path) -> None:
+    """m4: the guard runs after a do (once), a save-state drain and a stop, in link mode."""
+    big = _linked(cli, monkeypatch, tmp_path, "g1")
+    assert cli("live", "do", "g1", "wait 1", "--embed", "none")[0] == 0
+    _touch(big)
+    got, reply = cli("live", "do", "g1", "wait 1", "--embed", "none")
+    assert got == 13 and reply["sd_link_modified"] == ["g/big.bin"] and _end("g1")["reason"] == "sd-link-modified"
+    big = _linked(cli, monkeypatch, tmp_path, "g2")
+    assert cli("live", "do", "g2", "wait 1", "--embed", "none")[0] == 0
+    _touch(big)
+    got, reply = cli("live", "save-state", "g2", tmp_path / "s.state", "--embed", "none")
+    assert got == 13 and reply["sd_link_modified"] == ["g/big.bin"] and _end("g2")["reason"] == "sd-link-modified"
+    big = _linked(cli, monkeypatch, tmp_path, "g3")
+    assert cli("live", "do", "g3", "wait 1", "--embed", "none")[0] == 0
+    _touch(big)
+    got, reply = cli("live", "stop", "g3")
+    assert got == 13 and reply["sd_link_modified"] == ["g/big.bin"] and _end("g3")["reason"] == "sd-link-modified"
+    assert _end("g3")["sd_kept"] is True
+
+
+def test_k_a_source_changed_while_the_sd_was_built_fails_the_start(cli, monkeypatch: pytest.MonkeyPatch,
+                                                                  tmp_path: Path) -> None:
+    """m4 at start: the SD is built, the emulator boots slowly, the source changes: the boot ends 13."""
+    monkeypatch.setenv("LAZ_FAKE_BOOT_S", "3")
+    big = _linked(cli, monkeypatch, tmp_path, "g4", "--no-wait")
+    _touch(big)
+    got, reply = cli("live", "wait", "g4", "--timeout", "30")
+    assert got == 14 and reply["end"]["reason"] == "sd-link-modified" and reply["end"]["exit_code"] == 13
