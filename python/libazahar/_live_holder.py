@@ -13,6 +13,7 @@ import json
 import os
 import secrets
 import shutil
+import stat
 import sys
 import threading
 import time
@@ -682,7 +683,8 @@ class Holder:
             raise ArgumentError("save-state needs a path")
         assert self.recipe is not None
         before = self._session_frame()
-        info = self.emu.save_state(path)
+        before_links = _tree_link_bytes(sd_folder(self.dir))
+        info = self.emu.save_state(path, timeout=_state_timeout(args))
         self.recipe.comment(f"save-state {info.path} k={info.k} drain frames {before + 1}..{before + info.k} not exact")
         if info.k:
             self.have_frame = True
@@ -690,7 +692,7 @@ class Holder:
         shot = self._take_shot() if self.have_frame else None
         reply = {"ok": True, "exit_code": 0, "op": "save_state", "session": self.name, "path": str(info.path),
                  "k": info.k, "frame_total": info.frame_total, "shots": [shot] if shot else [],
-                 "sd_bytes": _tree_bytes(Path(str(info.path) + ".sd"))}
+                 "sd_bytes": _tree_bytes(Path(str(info.path) + ".sd")), "sd_linked_bytes": before_links}
         self._guard_sd(reply)                               # the drain runs guest frames
         return reply
 
@@ -698,7 +700,7 @@ class Holder:
         path = args.get("path")
         if not isinstance(path, str) or not path:
             raise ArgumentError("load-state needs a path")
-        self.emu.load_state(path)
+        self.emu.load_state(path, timeout=_state_timeout(args))
         self.have_frame = True
         self.stale = True
         self.host_off = self._size(self.dir / "host.log")
@@ -866,6 +868,31 @@ class _SdLinkModified(RuntimeError):
 
 class _Console(RuntimeError):
     """The holder found a console window (Windows): a loud failure, never a silent window."""
+
+
+def _tree_link_bytes(folder: Path) -> int:
+    """The bytes of regular files under ``folder`` with more than one link: a state save hard-links or clones them
+    instead of copying (best effort; the count is taken just before the save)."""
+    total = 0
+    for base, _, files in os.walk(folder):
+        for name in files:
+            try:
+                st = os.lstat(os.path.join(base, name))
+            except OSError:
+                continue
+            if stat.S_ISREG(st.st_mode) and st.st_nlink > 1:
+                total += st.st_size
+    return total
+
+
+def _state_timeout(args: Dict[str, Any]) -> Optional[float]:
+    """The ``timeout`` of a save-state or load-state request: None, or seconds above 0 (anything else is exit 2)."""
+    value = args.get("timeout")
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not value > 0:
+        raise ArgumentError("timeout must be a number of seconds above 0")
+    return float(value)
 
 
 def _tree_bytes(folder: Path) -> int:

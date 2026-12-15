@@ -106,13 +106,13 @@ class FakeEmu:
     def set_input(self, **_: Any) -> None:
         return None
 
-    def save_state(self, path: Any) -> SaveInfo:
+    def save_state(self, path: Any, timeout: Any = None) -> SaveInfo:
         k = int(os.environ.get("LAZ_FAKE_DRAIN", "0"))        # the frames a real save-state drains (k)
         self.frame_total += k
         Path(path).write_text(str(self.frame_total))
         return SaveInfo(path=Path(path), k=k, frame_total=self.frame_total)
 
-    def load_state(self, path: Any) -> None:
+    def load_state(self, path: Any, timeout: Any = None) -> None:
         self.frame_total = int(Path(path).read_text())
 
     def close(self) -> None:

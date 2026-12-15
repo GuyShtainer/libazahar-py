@@ -84,6 +84,52 @@ static void rm_all(void)
 }
 #endif
 
+#ifdef _WIN32
+/* the hard-link count of a file, 0 when it cannot be read (stat's st_nlink is always 1 on Windows) */
+static unsigned long link_count(const char *p)
+{
+    BY_HANDLE_FILE_INFORMATION info;
+    HANDLE h = CreateFileA(p, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                           FILE_ATTRIBUTE_NORMAL, NULL);
+    unsigned long n = 0;
+
+    if (h == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    if (GetFileInformationByHandle(h, &info) != 0) {
+        n = info.nNumberOfLinks;
+    }
+    (void)CloseHandle(h);
+    return n;
+}
+
+/* a 2-link file in a tree comes out as a link (3 links after), a 1-link file as a copy (1 link) */
+static void test_sdcopy_links(void)
+{
+    char src[600], dst[600], p[700], q[700], twin[700];
+
+    path(src, sizeof src, root, "lseed");
+    path(dst, sizeof dst, root, "lout");
+    check(mkdir(src, 0755) == 0, "mkdir lseed");
+    path(p, sizeof p, src, "single.bin");
+    check(put(p, "one link") == 0, "write single");
+    path(p, sizeof p, src, "linked.bin");
+    check(put(p, "two links") == 0, "write linked");
+    path(twin, sizeof twin, root, "twin.bin");
+    check(CreateHardLinkA(twin, p, NULL) != 0, "hard link the twin");
+    check(link_count(p) == 2u, "the source has 2 links");
+    check(azh__copy_tree(src, dst) == AZH_OK, "copy_tree of a tree with a linked file");
+    path(q, sizeof q, dst, "linked.bin");
+    check(same(p, q), "the linked file matches");
+    check(link_count(p) == 3u && link_count(q) == 3u, "the 2-link file comes out as a link (3 links after)");
+    path(p, sizeof p, src, "single.bin");
+    path(q, sizeof q, dst, "single.bin");
+    check(same(p, q), "the single file matches");
+    check(link_count(p) == 1u && link_count(q) == 1u, "the 1-link file comes out as a copy");
+    (void)unlink(twin);
+}
+#endif
+
 void test_sdcopy(void)
 {
     const char *tmp = getenv("TMPDIR");
@@ -136,6 +182,9 @@ void test_sdcopy(void)
     path(q, sizeof q, dst, "a");
     check(stat(q, &st) != 0, "clear_tree removed the contents");
     check(azh__clear_tree("/") == AZH_E_ARG, "clear_tree refuses /");
+#ifdef _WIN32
+    test_sdcopy_links();
+#endif
     rm_all();
     (void)rmdir(root);
 }

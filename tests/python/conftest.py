@@ -187,3 +187,64 @@ def seed(workdir: Path) -> Callable[..., Path]:
 def repo_root() -> Path:
     """The repo root."""
     return REPO
+
+
+def _pids_naming(folder: Path) -> list:
+    """Pids of processes whose command line names ``folder`` (a holder still booting has no holder.json yet)."""
+    import subprocess
+    want = str(folder).replace("/", "\\").lower()
+    if sys.platform == "win32":
+        cmd = ["powershell", "-NoProfile", "-Command",
+               "Get-CimInstance Win32_Process | ForEach-Object { '{0}|{1}' -f $_.ProcessId, $_.CommandLine }"]
+    else:
+        cmd = ["ps", "-axo", "pid=,command="]
+    try:
+        text = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=60).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    found = []
+    for line in text.splitlines():
+        head, _, rest = line.strip().partition("|" if sys.platform == "win32" else " ")
+        if head.isdigit() and int(head) != os.getpid() and want in rest.replace("/", "\\").lower():
+            found.append(int(head))
+    return found
+
+
+def _stop_leaked_holders(root: Path) -> None:
+    """Stop every live session under ``root``: the live stop path for one with a ``holder.json``, then a kill of its pid if
+    still alive after 5 s; a session still booting is killed by the pid of the process that names its folder
+    (laz-1009 step 5: test runs left 176 holders)."""
+    import json
+    import time
+    import liveproc
+    from libazahar import live
+    for config in sorted(root.rglob("session.json")):
+        folder = config.parent
+        pids = []
+        try:
+            pids.append(int(json.loads((folder / "holder.json").read_text(encoding="utf-8"))["pid"]))
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        if pids and liveproc.alive(pids[0]):
+            try:
+                live.LiveSession(folder.name, folder).call("stop", {"keep": False}, wait=2, timeout=5)
+            except Exception:                               # a busy, ended or broken session: the kill below ends it
+                pass
+            deadline = time.monotonic() + 5
+            while liveproc.alive(pids[0]) and time.monotonic() < deadline:
+                time.sleep(0.1)
+        else:
+            pids = _pids_naming(folder) if (folder / "holder.lock").exists() else []
+        for pid in pids:
+            if liveproc.alive(pid):
+                try:
+                    liveproc.kill(pid)
+                except OSError:
+                    pass
+
+
+@pytest.fixture(autouse=True)
+def _no_leaked_holders(tmp_path: Path):
+    """After each test, stop the live sessions under that test's ``tmp_path`` (asking for it here makes it outlive us)."""
+    yield
+    _stop_leaked_holders(tmp_path)
