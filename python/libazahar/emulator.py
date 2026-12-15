@@ -14,7 +14,7 @@ from array import array
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import _abi, _paths, elf as _elf
+from . import _abi, _cfg, _cheats, _paths, elf as _elf
 from ._client import Wait, WorkerClient, reap_process
 from .errors import ArgumentError, BootError, GuestError, HostError
 from .inputs import Buttons, Circle, CStick, Held, Item, Touch, _TouchUp, apply_item, check_buttons, fold, held_after
@@ -239,7 +239,8 @@ class Emulator:
     def __init__(self, app: Union[str, Path], workdir: Union[str, Path], *, sd_seed: Union[str, Path, None] = None,
                  state: Union[str, Path, None] = None, core: Union[str, Path, None] = None, options: Options = None,
                  timeout: float = 30.0, boot_timeout: float = 300.0, fresh_sd: bool = False,
-                 elf: Union[str, Path, None] = None) -> None:
+                 elf: Union[str, Path, None] = None, cheats: _cheats.Cheats = None,
+                 keyboard_text: Optional[str] = None) -> None:
         self.timeout = _seconds(timeout, "timeout")
         self.boot_timeout = _seconds(boot_timeout, "boot_timeout")
         self._app = Path(app).resolve()
@@ -248,6 +249,12 @@ class Emulator:
             raise ArgumentError(f"app {self._app} is not a file")
         self._symbols: Mapping[str, _elf.Symbol] = MappingProxyType(self._load_symbols(elf))
         _check_sd_seed(sd_seed)
+        if keyboard_text is not None:
+            if state is not None:
+                raise ArgumentError("keyboard_text cannot be combined with state=: the state carries its own console name")
+            _cfg.encode(keyboard_text)
+        if isinstance(cheats, os.PathLike):
+            cheats = Path(cheats)
         self._held = Held()
         self._is_lazpy = False
         self._title: Optional[TitleInfo] = None
@@ -262,6 +269,7 @@ class Emulator:
                 folder.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
             raise HostError(f"cannot make the working folder {folder}: {exc.strerror or exc}") from exc
+        self._prepare_files(cheats, keyboard_text)
         host = _paths.host_path()
         env = dict(os.environ)
         # The core measures its fixed start time against 2000-01-01 in the host's local zone (std::mktime), so the
@@ -269,14 +277,46 @@ class Emulator:
         env["TZ"] = "UTC0"
         env["LAZ_HOST"] = str(host)
         env["LAZ_MVK"] = str(_paths.mvk_path())
-        self._client = WorkerClient(self._workdir, self._workdir / "host.map", self._workdir / "host.log", env)
+        self._env = env
+        self._client = self._new_client()
         self._finalizer: Optional[weakref.finalize] = None
         try:
             self._boot(core, options, sd_seed, state)
+            if keyboard_text is not None and not _cfg.config_file(self._workdir).is_file():
+                self._second_boot(core, options, sd_seed, keyboard_text)
         except BaseException as exc:
             self.close()
             self._client.annotate(exc)
             raise
+
+    def _new_client(self) -> WorkerClient:
+        return WorkerClient(self._workdir, self._workdir / "host.map", self._workdir / "host.log", self._env)
+
+    def _prepare_files(self, cheats: _cheats.Cheats, keyboard_text: Optional[str]) -> None:
+        """Before boot: our cheat file placed (or removed when ``cheats`` is None) and the console name patched, or the
+        original name restored when ``keyboard_text`` is None. A fresh workdir has no config file yet: see _second_boot."""
+        try:
+            title_id = title_info(self._app).title_id or 0
+        except ArgumentError:
+            title_id = 0            # a .3dsx or .elf has no program id: the core uses 0
+        _cheats.place(self._workdir, title_id, cheats)
+        config = _cfg.config_file(self._workdir)
+        if keyboard_text is None:
+            _cfg.restore(config)
+        elif config.is_file():
+            _cfg.patch(config, keyboard_text)
+
+    def _second_boot(self, core: Union[str, Path, None], options: Options, sd_seed: Union[str, Path, None],
+                     keyboard_text: str) -> None:
+        """A fresh workdir: the first boot made the config file; stop it, patch the name, boot again."""
+        self._close(self.timeout)
+        config = _cfg.config_file(self._workdir)
+        if not config.is_file():
+            raise HostError(f"the first boot left no config file at {config}; cannot set keyboard_text")
+        _cfg.patch(config, keyboard_text)
+        self._client = self._new_client()
+        self._finalizer = None
+        self._boot(core, options, sd_seed, None)
 
     def _load_symbols(self, elf: Union[str, Path, None]) -> Dict[str, _elf.Symbol]:
         """The ELF symbol table: from ``elf=``, else from the app when it is an ``.elf`` (a stripped one gives an
