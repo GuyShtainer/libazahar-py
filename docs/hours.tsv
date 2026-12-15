@@ -367,3 +367,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-15	laz-1100 main: L7a merge, D2 brief, L5a brief, records	phase-11	main	opus	main	process	10:29	11:04	0.58	transcript
 2026-12-15	laz-1100 main: D2 records, SlowStop wrap-up (learn, handoff, progress)	phase-11	main	opus	main	process	11:04	11:06	0.03	transcript
 2026-12-15	laz-1100 main: D2 restage on the PC, L5a launch, Mac live gate, L5b brief, phase 9 quiet rerun start	phase-11	main	opus	main	process	18:23	18:26	0.15	transcript
+2026-12-15	laz-1000 M4 end-to-end proof, Mac and PC	phase-10	afdbda7d48923b707	sonnet	measure	build	18:29	18:38	0.15	transcript

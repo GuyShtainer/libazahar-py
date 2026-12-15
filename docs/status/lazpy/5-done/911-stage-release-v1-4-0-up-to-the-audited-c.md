@@ -76,6 +76,7 @@ Section 6's list in order: version and docs, fixtures on both machines, the cand
 - 2026-12-03 10:04 911.8: restaged from 07f5df9 (runs/release/v1.4.0, 14 files, SHA256SUMS sha256 8f76beac...; pins PASS, the
   macOS core zip held 6092d50c... across the restage). Stopped and reported to Guy; 912 waits for his word. The Mac
   quiet rerun (state boot, the Mac fresh clone) still waits for the load (59 at 10:03).
+- 2026-12-15 18:39 911.4 Mac PASSED (quiet-rerun recipe fixed: the 12-03 bundle of 9e5aac2 pinned the pre-restage macOS zip bcf4c683.., the restaged asset is 6092d50c..; the clone now comes from a bundle of the published tag v1.4.0, 24c47b2): clone_check rc 0, 550 passed, 23 skipped, clone ok 373 s, load 50 at start (runs/p9/911/clone/mac.out, mac/clone.log). With the PC clone (09:34), the pre-push check and the SHIPPABLE audit, the exit gate holds: done.
 
 ## Pointers
 - Plan section: `docs/plans/phase-9.md:180`

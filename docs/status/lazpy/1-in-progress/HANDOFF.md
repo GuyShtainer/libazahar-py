@@ -9,13 +9,12 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
+| PC 35-min survive rerun after m2 (laz-1000/1006 last gate) | main (runs/p10/m4/ssh35) | main | prints ssh-check: ok/FAIL (~40 min); log runs/p10/m4/ssh35/ssh-check.log |
 | Motion, host side (L5a, laz-1105, ABI 7 to 8) | .claude/worktrees/p11-motion | a006f1f9c2bd2b680 | its gate ran; report /tmp/libazahar-py-p11-motion-a-report.md |
-| Phase 10 end-to-end proof M4 on Mac and PC (laz-1000) | main (runs/p10/m4) | afdbda7d48923b707 | both machines ran; report /tmp/libazahar-py-p10-m4-report.md |
-| Quiet phase 9 Mac rerun, fixed recipe (laz-909/911: state boot x2 on the v1.4.0 release core, then the fresh-clone suite from a bundle of tag v1.4.0) | main | main | its script prints quiet.txt; results runs/p9/911/quiet.txt, clone/mac.out |
 - laz-1100 (main): phase 11 parity, plan Rev 1 (docs/plans/phase-11.md). Waves 1-2 merged, wave 3: L7a merged, L5a running. D2 done.
 - laz-1110 (main): live parity; L4 and L7a merged (live protocol 3); L7b still to come.
-- laz-1000 (main): phase 10 live sessions; Mac live gate passed 18:26 (laz-1006 Evidence); left: M4 (running, step 5).
-- laz-900 / 909 / 911 (main): phase 9's quiet Mac rerun is running (step 6 then only records). laz-500: paused.
+- laz-1000 (main): phase 10 live sessions; Mac live gate passed 18:26, M4 PASS on Mac and PC; left: the 35-min rerun.
+- laz-900 / 909 (main): 911 done (Mac clone passed); 909 left only the quiet state boot (step 6). laz-500: paused.
 
 ## Next steps, in order
 1. When L5a hands back: read its report's verdict, merge p11-motion into main (MERGE IN PROGRESS line first), main
@@ -30,10 +29,10 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
    assert AZH_E_ORDER; the AZH_TEST_RESET_MESSAGE test-only env var; the 10-reset RSS gate has no test (D2 used
    runs/p11/d2/up/rss.py); a Windows test leaked two fake holders in D2 (/tmp/libazahar-py-p11-d2-report.md).
 4. The 3DP session was told of the new PC install at 18:24 (77c560abb8, ABI 7, protocol 3): answer its failing verbs first.
-5. M4 (running): when it hands back, SUMMARY lines as Evidence on 1000; all PASS -> phase 10 close (laz-1006,
-   laz-1000 to done); v1.5.0 only on Guy's word.
-6. Quiet Mac rerun (running, scratch copy of runs/p9/911/quiet.sh with queueing locks): read quiet.txt and clone/mac.out,
-   Evidence on 909 and 911; if both pass, 909, 911, 900 to done (911's release step 912 still waits on Guy).
+5. When the 35-min rerun prints ok: phase 10 close (Evidence, laz-1006 and laz-1000 to done); v1.5.0 only on
+   Guy's word. Ended m4/p10chk session folders stay in the live roots (live clean would touch other sessions).
+6. Quiet state boot (909's last check) when load < 10: LAZ_CORE=<v1.4.0 macOS zip unpacked> pytest test_state.py
+   -k test_state_boot, twice, under the Mac lock (2.5 s bound; fails at load 37+). Pass -> 909 and 900 to done.
 7. The release page's notes edit (`gh release edit v1.4.0 --notes-file docs/release-notes/v1.4.0.md`): ask Guy.
 8. The PC STAMP full redeploy for v1.4.0, when quiet; tell the dependent projects the new deploy ids first.
 9. ClearCache ASK (Guy's yes): 11 phase-9 lane worktrees (0.8 GB), spent run folders runs/p9/* (1.5 GB),

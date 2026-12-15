@@ -88,3 +88,4 @@ runs/p11	laz-1100 phase 11 run output (one folder per lane)	2026-12-15	phase 11 
 /tmp/libazahar-py-p11-d2-report.md	laz-1100 D2 report	2026-12-15	phase 11 closes
 .claude/worktrees/p11-motion	laz-1105 L5a motion host lane worktree	2026-12-15	lane merged
 runs/p11/p11-motion	laz-1105 L5a lane run output	2026-12-15	lane merged
+/tmp/libazahar-py-p10-m4-report.md	laz-1000 M4 end-to-end proof report	2026-12-15	phase 10 closes

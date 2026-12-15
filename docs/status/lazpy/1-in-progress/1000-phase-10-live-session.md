@@ -21,6 +21,7 @@ Section 1 of `docs/plans/phase-10.md` rev 1.
 ## Evidence
 - 2026-12-15 03:54 plan rev 0 86f3ba7 (opus); review 4788c04 SHIP WITH CHANGES, 9 majors; rev 1 answers every finding (section 12).
 - 2026-12-15 18:29 M4 (end-to-end proof, plan-10 section 6) launched on Mac and PC from main 1d86197: one sonnet (afdbda7d48923b707), brief docs/briefs/p10-m4.md, output runs/p10/e2e-<mac|pc>.txt.
+- 2026-12-15 18:39 M4 PASS on Mac and PC (agent afdbda7d48923b707, main 1d86197, PC install 77c560abb8 protocol 3): start, do (2 shots, sd lines), save/load-state, copy-sd, recipe EQUAL (top 1dfe4077.., log fabb1eb1..; PC hashes identical to the Mac's), stop + no pid, fault exit 11 then 14, idle ended:idle, PC linked seed (20 MB, link 1, copied [], bytes_shared 20971520). Files runs/p10/e2e-mac.txt, runs/p10/e2e-pc.txt; report /tmp/libazahar-py-p10-m4-report.md. Unproven: the recipe compare covers segment 2 only (the script saves and loads). Last gate before close: the PC 35-min survive rerun after m2 (tests/live_ssh_check.py, running).
 
 ## Pointers
 - Plan section: `docs/plans/phase-10.md` rev 1 (revised after the review; the green light)
