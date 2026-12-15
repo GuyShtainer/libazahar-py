@@ -544,43 +544,41 @@ Planted REDs:
 - a fault treated as success;
 - the release frame shifted by one.
 
-### L2 `p10-pc`: the Windows half and the PC cut (about 2.5 h)
+### L2 `p10-pc`: the Windows half and the PC cut (about 3 h; brief `docs/briefs/p10-L2.md`, rev 1.1 after L0)
 
-It starts from L1's commit 4 (`holder runs`), rebased as L1 lands. It owns `_live_spawn.py`'s Windows half, `tests/live_ssh_check.py`
-and the PC-side files.
-1. The Windows routes in L0's order. `pythonw.exe` plus `ShowWindow=0` on route B. The holder's `GetConsoleWindow()`
-   check. `holder.json` records the route. The RAM, ALONE and ACL checks (D5, D15, D16).
-2. The holder on Windows: the pipe address, share-mode-0 locks, and the allowlisted environment applied before
-   `libazahar` is imported.
-3. The fast suite on the PC (`sh <lane>/cenv.sh .venv/Scripts/python.exe -m pytest -q -m "not slow" tests/python`).
-   A fast test forces each route with `LAZ_LIVE_ROUTE=a|b`, read only under `LAZ_LIVE_TESTING=1`.
-4. L1's slow testapp E2E on the PC, unchanged, plus the hard-link SD case: a 20 MB seed file is linked (same inode
-   count +1), not copied, and the store-guard RED (planted: the guard skipped; the test modifies the source mid-session
-   and must see `sd-link-modified`).
-5. `tests/live_ssh_check.py`, run from the Mac by an ignored `runs/p10/l2/ssh-check.sh` that holds host, user and key.
-   Each step is a separate ssh call with connection sharing off. Every assertion reads `exit_code` from the JSON.
-   1. `live start s1 <testapp> --log testapp/log.txt` returns within 60 s.
-   2. `live do s1 --b64 <steps>`: the JSON is good, and both embedded PNGs decode on the Mac.
-   3. After 5 minutes, `list` shows s1 alive.
-   4. `stop s1`.
-   5. `tasklist` shows neither the holder pid nor the worker pid.
-   **Planted RED:** a plain `Popen` route. Step 2's JSON then has `exit_code` 14 or 13.
-6. The no-window check during step 4: `EnumWindows` for the holder, the worker **and any conhost whose parent is
-   either** gives 0.
-7. The PC install: `C:\lazpy\live\<sha10>\` (code only) and `C:\lazpy\live\live.cmd`, which sets:
-   - `LAZ_LIVE_DIR=D:\lazpy\live\sessions`
-   - `LAZ_LIVE_MAX=2`
-   - `LAZ_LIVE_ALONE_FILE=C:\lazpy\ALONE`
-   - `LAZ_HOST`, `LAZ_CORE` and `LAZ_ROOT` (the v1.4.0 assets, sha-checked; the core on D:)
+It branches from main HEAD at launch (L1 and L4 merged; L3 runs beside it, function-disjoint; the brief lists the
+split). L0's verdict sets the facts: routes a and b both alive at 35 min, outside the ssh job, session 0, no console;
+the pipe, the GPU and a 600 KB stdout line all fine; through PowerShell a bare exit code arrives as 1, so callers add
+`; exit $LASTEXITCODE` and read `exit_code` from the JSON; stdin is exact only when piped straight into python, so
+steps go as `--b64`.
+1. Routes in `_live_spawn.py`: A (`0x01004208`, L0's flags) by default, B (WMI, `pythonw.exe`, `ShowWindow=0`) by
+   `LAZ_LIVE_ROUTE=b`, honoured always as an operator switch; route C is not built; no runtime fallback. `start`
+   stores the route in `session.json`; the holder reports it in `holder.json` and `ready`.
+2. The pipe (`\\.\pipe\libazahar-live-<NAME>-<16 hex>`, AF_PIPE), `_exchange` choosing the family by address,
+   `_kill_own` without SIGKILL, no unlink of a pipe name.
+3. `start`'s Windows guards in a new `_live_win.py`: icacls (D16) and free RAM (D5, with a test seam).
+4. Cross-platform test helpers (`tests/python/liveproc.py`); on Windows `os.kill(pid, 0)` kills, so the L1/L4 tests
+   are ported; the PC fast suite runs once per route.
+5. The deploy: a staged folder, not the toolkit's Python deploy step (that one rewrites the stamp the requester's
+   batch route reads). `tools/win/stage_live.py` stages on the Mac and installs on the PC into
+   `D:\lazpy\live\code\<sha10>\` with a manifest and the lazpy.3 DLL hashes checked; `D:\lazpy\live\live.env.json`
+   (LAZ_HOST, LAZ_CORE, LAZ_ROOT = the code folder, LAZ_LIVE_DIR = `D:\lazpy\live\sessions`, LAZ_LIVE_MAX=2,
+   LAZ_LIVE_ALONE_FILE=`C:\lazpy\ALONE`), the fixed launcher `D:\lazpy\live\live_pc.py` and `live.cmd` for local use.
+6. The Mac driver `tools/live_remote.py`: one ssh call per verb, PNGs decoded from the JSON into a local folder, exit
+   code from the JSON, `copy-sd` and `put` by scp. Config in an ignored file.
+7. The real install from the branch tip; the main loop re-stages from merged main with the same tool.
+8. `tests/live_ssh_check.py` on the testapp: route a started, `do`, alive at 5 and 35 min by separate calls and a
+   `do` at 35 min (L0 proved 35 min for beat processes only; this is the first real holder with a worker and
+   Vulkan); route b at the same time for 5 min; `stop` and `tasklist` finds no pid; an `--idle 1` session ends
+   `idle`. Planted RED: route A flags 0 on a lane-local install.
+9. Slow tests on the PC: L1's and L4's live E2E, plus `test_live_windows.py` (no window in the holder's family, no
+   conhost, the 20 MB hard link and the store-guard RED, a planted console ending with `console`).
+10. USING 15a rows and a "From a Mac over ssh" paragraph.
 
-   It then runs the base `python.exe -X utf8 -I -c` into `libazahar._cli.main(["live", ...])`. One `live.cmd list`
-   over ssh proves it.
-
-Gates (PC):
-- fast: `N passed`;
-- slow: `test_live_session_live.py`, all passed, 0 skipped;
-- ssh check: `ssh-check: ok start=<s>s do=<s>s survive5m=yes stop=clean`;
-- with the planted RED: `ssh-check: FAIL session died after call 1`.
+Gates: Mac fast `N passed`; PC fast twice (route a, route b) `N passed, M skipped` (macOS-only skips); PC slow all
+passed, 0 skipped; `stage: ok sha=<sha> host=<8 hex> core=<8 hex>`;
+`ssh-check: ok route=a start=<s>s do=<s>s survive35m=yes do35=ok stop=clean gone=yes route=b=ok idle=ended`; the
+planted RED `ssh-check: FAIL session died after call 1`; docs_check exit 0.
 
 ### L3 `p10-recipe`: replay with `run` (about 1.5 h; brief `docs/briefs/p10-L3.md`)
 
@@ -781,3 +779,18 @@ What L1's as-built changed in the later lanes (L1 report findings):
 - L3 and L4 run in parallel on their own test files and split `live.py`, `_live_holder.py` and `USING.md` by function
   or section (the tables in the two briefs); USING 15a goes to L2;
 - the lane PC runs move into section 6 (they need L2's Windows half).
+
+## 14. Rev 1.2 (after L0 passed and L4 merged, 2026-12-15)
+
+What L0's verdict changed in L2 (section 5 L2, brief `docs/briefs/p10-L2.md`):
+- route order a, b; route C dropped (both A and B lived 35 min); `LAZ_LIVE_ROUTE=b` is an operator switch, not only
+  a test seam; route A's flags are exactly L0's (`CREATE_NO_WINDOW` is meaningless beside `DETACHED_PROCESS`);
+- exit codes come from the JSON (a bare exit code through PowerShell arrives as 1) and steps go as `--b64` only;
+- the install is a staged folder on D: with a fixed launcher and an env file, not a code-only folder on C:, and it
+  leaves the requester's batch route untouched; a Mac driver (`tools/live_remote.py`) makes each verb one ssh call;
+- the survival check uses a real holder for 35 min (L0 had beat processes only), with route b and an idle session
+  beside it, two copies at most;
+- the no-window check reuses `test_windows_windows.py`'s helpers for route a; route b's holder sits in another window
+  station, so the console guard and a no-conhost check cover it;
+- `os.kill(pid, 0)` kills on Windows, so L2 ports the L1/L4 live tests to `tests/python/liveproc.py`; L3's new tests
+  may still need the same port in F.
