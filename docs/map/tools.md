@@ -9,6 +9,9 @@
   `make test-host` on Windows.
 - `tools/pc/` (`devcore-win64.sh pkgs|src|configure|build`): the native MSYS2 MINGW64 dev build of the core on the PC (laz-908a;
   LTO off, no strip, link map, MSYS2's OpenSSL; a dev helper, never the release path). Takes the PC lock per job.
+- `tools/win/` (`live_pc.py`, `stage_live.py`): the PC side of live sessions (laz-1003): the launcher the ssh call runs, and the
+  stager that copies a commit's python to `D:\lazpy\live\<sha10>` and checks host/core hashes (`stage: ok sha=...`).
+  The Mac side is `tools/live_remote.py --config runs/p10/l2/remote.json put|start|do|copy-sd|stop` (config ignored).
 - `tools/build-core.sh`: verifies (or fetches) the pinned Azahar tarball, unpacks it with `tools/untar_checked.py`,
   applies `core/patches/` with `--fuzz 0`, configures, and with `--build` or `--detach` builds
   `build-core/azahar_lazpy_libretro.dylib`. `tools/untar_checked.py` pre-scans a tar.xz, refuses unsafe members,

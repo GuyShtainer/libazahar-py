@@ -1,25 +1,22 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-15 05:02
+As of: 2026-12-15 05:53
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-- laz-1000 (main): phase 10 live session, plan rev 1.1 (docs/plans/phase-10.md). Mac cut merged d1a1ebd + 6c24ea7
-  (laz-1002 done); PC probe done (laz-1001). The asking sibling session waits for the PC version (it said so 04:2x).
-- laz-1003 (agent a0385407c1279e785, sonnet): PC half part 2, brief docs/briefs/p10-L2b.md (spec p10-L2.md), worktree .claude/worktrees/p10-pc at 08d4b66; part 1 (acd3fbd30230d41b9) PARTIAL, report /tmp/libazahar-py-p10-pc-report.md; hands back to /tmp/libazahar-py-p10-pc2-report.md
-  (includes a 35-min survival check of a real holder).
+- laz-1000 (main): phase 10 live session, plan rev 1.2 (docs/plans/phase-10.md). All four lanes merged: Mac cut
+  d1a1ebd, hardening 6a3c963, recipe 57efb08, PC half 835c27a (fast tier on main 580 passed). PC install 6a58f6856e.
+- laz-1006 (agent a89d43abb2108fe9e, opus): as-built review of phase 10, brief docs/briefs/p10-R.md, writes docs/reviews/phase-10-as-built.md
 - laz-900 / 909 / 911 (main): paused; phase 9 left only the quiet Mac reruns (step 6). laz-500: paused.
 
 ## Next steps, in order
-1. L2 hands back: merge, run mkmap (new files), fast tier, remove the worktree via storage_check; re-stage the PC
-   folder from merged main (tools/win/stage_live.py).
-2. (done: L3 and L4 merged; fast tier on main 556 passed.)
-3. L2 merged + PC end-to-end over ssh: message the sibling session the PC commands (how APP and --sd-seed reach the PC,
-   one ssh call per `live do`, `; exit $LASTEXITCODE`, --b64 steps). Their first use: walk Guy's save to a gym.
-4. laz-1006: one opus as-built review of L1-L4, then fixes; then phase 10 close (release v1.5.0 only on Guy's word).
+1. Message the sibling session the PC commands (tools/live_remote.py from this checkout, config runs/p10/l2/remote.json;
+   report /tmp/libazahar-py-p10-pc2-report.md "Mac commands"). Their first use: walk Guy's save to a gym.
+2. laz-1006 hands back: fix round on a lane from its findings (opus re-check only if a blocker), then the end-to-end
+   proof of plan section 6 on Mac and PC (runs/p10/e2e-<mac|pc>.txt), then phase 10 close; v1.5.0 only on Guy's word.
 5. Old phase-9 steps below (renumbered from here on).
 6. Quiet Mac rerun (background, under `sh tools/maclock.sh take p9`): test_state_boot alone
    (runs/p9/909b/ab-stateboot.sh pattern) and the Mac fresh clone (runs/p9/911/quiet.sh, waits for load < 10). Then
@@ -35,6 +32,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 5. Old clones: 3DP and 3DS-MCP were told of the rewrite 08:2x (3DP passes it to Gen3D).
 
 ## Waiting on Guy (only what blocks a step above)
+- 6 orphan fake-holder python processes from L2 part 1 are left on the PC (2 entries in D:\lazpy\p8\p10-pc\tmp); the
+  permission check refused the builder's kill; Guy ends them or says to (laz-1003 notes).
 - NIGHT DECISION 2026-12-15 03:54 (laz-1000): live sessions on the PC count against the requester's RAM check, not our
   two-copies rule; keep or flip (LAZ_LIVE_MAX=1).
 - The release page notes edit (step 2) and the ClearCache trash (step 4).

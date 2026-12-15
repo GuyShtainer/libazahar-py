@@ -16,7 +16,7 @@ One opus as-built review of L1-L4, then a fix round.
 The lane's gate in `docs/plans/phase-10.md` section 5 R and F (rev 1).
 
 ## Evidence
-none yet
+- 2026-12-15 05:53 as-built review launched (opus a89d43abb2108fe9e) on main 835c27a, brief docs/briefs/p10-R.md.
 
 ## Pointers
 - Plan section: `docs/plans/phase-10.md` section 5 R and F
