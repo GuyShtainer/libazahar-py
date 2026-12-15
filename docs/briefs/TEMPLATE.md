@@ -9,6 +9,9 @@ Stop rule: if the code contradicts an anchor below, stop and report. Never commi
 step, always before the gate. The main checkout is read-only: every path you edit is under the worktree.
 Machines: <Mac: one job at a time under the Mac lock | PC: one job at a time under the PC lock, scripts shipped by
 tar, never inline bash through PowerShell>. Never kill another session's processes.
+Disk: `df -h /System/Volumes/Data` before each build; stop and report below 8 GB free. All run output in ONE folder
+<MAIN>/runs/<phase>/<lane>/; delete test SD images, unpacked cores and stage copies when done; never copy a save-state
+library (load it by absolute path from the main checkout). Storage map: docs/storage/README.md (Guy 2026-12-14).
 Setup: <"worktree exists" | `git worktree add -b <lane> .claude/worktrees/<lane> main`>.
 
 ## Steps (<file> unless named)

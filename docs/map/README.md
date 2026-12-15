@@ -8,6 +8,7 @@
 | Exact commands (build the prototype, run it, the checks) | `docs/map/runners.md` |
 | Which plan is current | `docs/map/plans.md` |
 | An agent brief to fill in (never read old briefs) | `docs/briefs/TEMPLATE.md` |
+| Which scratch paths are in use, which to delete, the disk budget | `docs/storage/README.md` |
 | What each top-level folder holds | `docs/map/code.md` |
 | The scripts in `tools/` | `docs/map/tools.md` |
 | What we know so far (spikes, prior art, Gen3D's needs) | `docs/research/` |

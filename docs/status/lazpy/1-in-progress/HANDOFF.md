@@ -52,5 +52,5 @@ The full list is generated into `docs/status/README.md`.
 - PC commands: `docs/map/runners.md`; leak rerun: lane leak9's pc-leak906.sh (args: PC lane dir, baseline, DLL).
 - Progress page: https://claude.ai/artifact/TFaGBKNbr5pDFZGDCNJUgH (republish only in /progress or on Guy's ask).
 - Rules: `docs/map/rules.md`. Everything else: `docs/map/README.md`.
-- Lean startup: before = 32.0k at startup, about 48k oriented; the next fresh session runs
-  `python3 -I ~/.claude/skills/shift/ctxmeasure.py ~/VSCodeProjects/3ds-toolkit` and records before -> after.
+- Lean startup (/shift 2026-12-15): measured 40.5k at startup, oriented ~48.5k (fresh session de7b4471), under budget,
+  nothing cut. Storage map set up: docs/storage/ (14 GB cap, night decision), storage_check in the pre-commit hook.

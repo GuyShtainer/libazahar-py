@@ -31,3 +31,7 @@
 9. **Agents hand back short.** Briefs come from `docs/briefs/TEMPLATE.md`. Agents write the full report to
    `/tmp/libazahar-py-<lane>-report.md` (or the result file the brief names) and reply in about 15 lines: verdict, gate
    lines, findings one line each, the path.
+10. **Storage maps** (Guy 2026-12-14; `docs/storage/README.md`). Every new entry under `runs/` or
+    `.claude/worktrees/`, and every `/tmp/libazahar-py-*` file, gets a row in `docs/storage/in-use.tsv` when it is
+    made; at its freeing event it moves to `unused.tsv` and is deleted in the same step. `tools/storage_check.py` runs
+    in the pre-commit hook (14 GB cap).
