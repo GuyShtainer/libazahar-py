@@ -51,6 +51,25 @@ static void test_control(void)
     check(parse(many, &c) == 1 && c.break_at == 0 && c.error_line[0] == 18, "line 18 is past the 16-line limit");
 }
 
+static void test_hooks(void)
+{
+    laz_control c;
+    check(parse("", &c) == 0 && c.cheatword == 0 && c.kbd == 0 && c.motion == 0, "hooks are off without their keys");
+    check(parse("draw=3d\nbreak_at=3\nstencil=2\n", &c) == 0 && c.cheatword == 0 && c.kbd == 0 && c.motion == 0,
+          "other keys leave the hooks off");
+    check(parse("cheatword=1\nkbd=1\nmotion=1\n", &c) == 0 && c.cheatword == 1 && c.kbd == 1 && c.motion == 1,
+          "hook keys switch the hooks on");
+    check(parse("cheatword=0\nkbd=2\nmotion=x\n", &c) == 3 && c.cheatword == 0 && c.kbd == 0 && c.motion == 0,
+          "bad hook values keep the hooks off");
+    char buf[LAZ_LOG_LINE_MAX];
+    check(record_fmt_cheat(buf, sizeof(buf), 30, 0x1A2B3C4Du) > 0 && strcmp(buf, "cheat f=30 word=1a2b3c4d\n") == 0,
+          "cheat line format");
+    check(record_fmt_kbd(buf, sizeof(buf), 2, 1, "hi\x01zz") > 0 && strcmp(buf, "kbd f=2 button=1 text=hi\n") == 0,
+          "kbd line format cuts at a control byte");
+    check(record_fmt_motion(buf, sizeof(buf), 10, 1, -2, 3, -4, 5, -6) > 0 &&
+              strcmp(buf, "motion f=10 ax=1 ay=-2 az=3 gx=-4 gy=5 gz=-6\n") == 0, "motion line format");
+}
+
 static void test_record(void)
 {
     laz_record r;
@@ -76,6 +95,7 @@ int main(void)
 {
     test_control();
     test_record();
+    test_hooks();
     if (g_fail) {
         return 1;
     }

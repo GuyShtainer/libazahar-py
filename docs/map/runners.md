@@ -99,6 +99,8 @@ LAZ_STOCK_CORE=<Azahar's own core> .venv/bin/python -m pytest -q tests/python   
   every 30 s up to MAX_S (default 3600), so parallel lanes queue instead of failing. Test: `sh tests/maclock_test.sh`
   ("maclock_test: 15 cases passed";
   `MACLOCK_PLANT_RED=1` must fail).
+- A lane worktree builds and boots only with two git-ignored links to the main checkout: `ln -s <MAIN>/vendor vendor;
+  ln -s <MAIN>/dl dl`. Without dl/ every boot fails with BootError "cannot load MoltenVK" (phase 11 L2a's first gate, 2026-12-15).
 - Where Mac runs go: builds and tests in the lane's worktree (link MAIN's `build-core/` dylib in, as above); the dev core
   tree is `runs/p9/devcore-mac` in the main checkout (one owner at a time); records under `runs/p9/<step>/` (ignored).
 - The Mac dev core tree (`runs/p9/devcore-mac`) needs its own copies of `dl/azahar-src/src-nokeys.tar.xz` (`cp -c`),

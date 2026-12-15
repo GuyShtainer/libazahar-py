@@ -17,6 +17,7 @@ Set by the phase 11 plan.
 
 ## Evidence
 - 2026-12-15 07:23 filed from docs/research/feature-gap.md (laz-1010).
+- 2026-12-15 09:52 wave 2 lane L3b started (brief docs/briefs/p11-bootx.md).
 
 ## Pointers
 - docs/research/feature-gap.md (rank 7 and its area table, with citations).

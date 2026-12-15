@@ -8,6 +8,7 @@
 
 #define LAZ_RECORD_MAGIC 0x4C415A52u  // "LAZR"
 #define LAZ_LOG_LINE_MAX 256
+#define LAZ_KBD_TEXT_MAX 60
 
 // Offsets (step G reads them): magic 0, frame 4, vblank 8, keys 12, tx 16, ty 18, cx 20, cy 22, tick 24.
 typedef struct {
@@ -32,5 +33,11 @@ int record_fmt_event(char *buf, size_t cap, const char *kind, uint32_t frame, ui
 int record_fmt_booted(char *buf, size_t cap, uint32_t frame, uint32_t vblank, uint32_t sum);
 int record_fmt_control_error(char *buf, size_t cap, uint32_t line_no);
 int record_fmt_spin_cap(char *buf, size_t cap, uint32_t frame);
+
+// Opt-in hook lines (laz-1109). Written only when the control key is set; a default run never has them.
+int record_fmt_cheat(char *buf, size_t cap, uint32_t frame, uint32_t word);
+// text is cut at the first byte outside 0x20..0x7E and capped at 60 bytes.
+int record_fmt_kbd(char *buf, size_t cap, uint32_t frame, int button, const char *text);
+int record_fmt_motion(char *buf, size_t cap, uint32_t frame, int ax, int ay, int az, int gx, int gy, int gz);
 
 #endif

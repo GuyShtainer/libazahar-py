@@ -303,6 +303,23 @@ def command_run(args: argparse.Namespace) -> int:
     return code
 
 
+# ---- info ----
+def command_info(args: argparse.Namespace) -> int:
+    """``info``: print the title information of APP (names, ids), or one JSON object with ``--json``; no emulator."""
+    from .title import title_info
+    try:
+        info = title_info(args.app)
+    except (LibAzaharError, OSError) as exc:
+        return _report_failure(args, exc, None)
+    fields = info.as_dict()
+    if args.json:
+        print(json.dumps({"ok": True, "exit_code": EXIT_OK, "title": fields}))
+    else:
+        for key, value in fields.items():
+            print(f"{key}: {'' if value is None else value}")
+    return EXIT_OK
+
+
 # ---- doctor ----
 def vulkan_lines(log: Path) -> List[str]:
     """The Vulkan device lines of a ``host.log`` (the text after the log prefix); empty when there are none."""
@@ -437,10 +454,15 @@ def build_parser() -> argparse.ArgumentParser:
     """The argument parser: ``doctor`` and ``run``."""
     parser = argparse.ArgumentParser(prog="python -m libazahar", description="A headless, scriptable Azahar (docs/USING.md).")
     parser.add_argument("--version", action="version", version=f"libazahar {__version__}")
-    sub = parser.add_subparsers(dest="command", required=True, metavar="{doctor,run,live}")
+    sub = parser.add_subparsers(dest="command", required=True, metavar="{doctor,run,info,live}")
     sub.add_parser("doctor", help="check the host, the core, the slots and a 60-frame boot of the test app",
                    description="Print the OS, Python, host and core, the slots in use and a 60-frame boot of the test app. "
                                "Exit 0 when every part works, else 1.")
+    info = sub.add_parser("info", help="print an app's title information (no emulator)",
+                          description="Print the names (SMDH) and ids (NCCH) of APP, one 'key: value' line each, or one "
+                                      "JSON object with --json. Exit 0, or 2 for a file that is not a 3DSX, CIA, CXI or 3DS file.")
+    info.add_argument("app", metavar="APP", help="the .3dsx / .cia / .cxi / .3ds file to read")
+    info.add_argument("--json", action="store_true", help="print one JSON object instead of lines")
     run = sub.add_parser("run", help="boot an app and run frames", description="Boot APP, run --frames frames, print one "
                          "summary (or one JSON object with --json). Exit codes: USING section 3.")
     run.add_argument("app", metavar="APP", help="the .3dsx / .cia / .elf file to run")
@@ -501,4 +523,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.command == "live":
         from . import live
         return live.command_live(args)
+    if args.command == "info":
+        return command_info(args)
     return command_doctor(args) if args.command == "doctor" else command_run(args)

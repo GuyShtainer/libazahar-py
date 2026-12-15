@@ -76,6 +76,15 @@ static int apply_line(const char *line, uint32_t n, laz_control *ctl)
     if (key_is(line, klen, "stencil")) {
         return parse_number(val, vlen, 1, 4u, &ctl->stencil);
     }
+    if (key_is(line, klen, "cheatword")) {
+        return parse_number(val, vlen, 1, 1, &ctl->cheatword);
+    }
+    if (key_is(line, klen, "kbd")) {
+        return parse_number(val, vlen, 1, 1, &ctl->kbd);
+    }
+    if (key_is(line, klen, "motion")) {
+        return parse_number(val, vlen, 1, 1, &ctl->motion);
+    }
     return 0;
 }
 
