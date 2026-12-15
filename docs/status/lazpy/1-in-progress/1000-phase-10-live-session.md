@@ -16,13 +16,13 @@ and new log lines. Exact frame inputs, a recipe file written per `do` so a hand-
 (detached on Windows, survives the ssh call ending), Mac with the same commands.
 
 ## Exit gate
-Set by docs/plans/phase-10.md after its one opus review.
+Section 1 of `docs/plans/phase-10.md` rev 1.
 
 ## Evidence
-none yet
+- 2026-12-15 03:54 plan rev 0 86f3ba7 (opus); review 4788c04 SHIP WITH CHANGES, 9 majors; rev 1 answers every finding (section 12).
 
 ## Pointers
-- Plan section: `docs/plans/phase-10.md` rev 0 (in review)
+- Plan section: `docs/plans/phase-10.md` rev 1 (revised after the review; the green light)
 - Review: `docs/reviews/phase-10-plan-review.md` (SHIP WITH CHANGES, 9 majors)
 
 ## Lessons and notes
@@ -35,3 +35,6 @@ Transport to the PC: ssh (lane-pc upload route); `live do` must work as one ssh 
 or write them to a folder lane-pc already syncs. Mac first is fine if it ships sooner.
 Started at night (goodnight flag 2026-12-14 23:17) on Guy's own "Work on libazahar-py. Ask the [sibling] session what
 feature it needs built".
+NIGHT DECISION 2026-12-15 03:54: live sessions count against the requester's own RAM check; our two-copies-on-the-PC rule
+binds our lanes only (planner's proposal; flip with LAZ_LIVE_MAX=1 in live.cmd). Guy to keep or flip.
+Requester's answers to the rev 0 questions: runs/p10/answers.md (ignored).

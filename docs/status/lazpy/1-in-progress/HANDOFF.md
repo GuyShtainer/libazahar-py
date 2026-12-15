@@ -1,14 +1,15 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-15 03:21 NIGHT (session libazahar-py live-session; phase 10 planning)
+As of: 2026-12-15 03:54 NIGHT (session libazahar-py live-session; phase 10 lanes L0 + L1)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-- laz-1000 (main): plan docs/plans/phase-10.md rev 0 written (agent a0f158fdce96b0bd4); opus review running next;
-  the plan's open questions sent to the asking sibling session. Then revise and start lanes L0 (PC probe) + L1 (Mac cut).
+- laz-1000 (main): phase 10 plan rev 1 (green light). Lanes running: laz-1001 PC probe and laz-1002 Mac cut.
+- laz-1001 (agent pending): PC detach probe, brief docs/briefs/p10-L0.md, output runs/p10/l0.
+- laz-1002 (agent pending): Mac live core, brief docs/briefs/p10-L1.md, worktree .claude/worktrees/p10-live.
 - laz-900 (main): paused. Phase 9 (plan docs/plans/phase-9.md rev 1); v1.4.0 PUBLISHED 10:14 (laz-912 done: tag at
   24c47b2, 14 files, digests checked; PC fresh clone from GitHub 559 passed; after the CI fix (6e9aaec, pushed on
   Guy's word) macos-live host: release 532 passed / 44 skipped and test-windows-live 78 passed, RESULT: PASS).
@@ -32,6 +33,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 5. Old clones: 3DP and 3DS-MCP were told of the rewrite 08:2x (3DP passes it to Gen3D).
 
 ## Waiting on Guy (only what blocks a step above)
+- NIGHT DECISION 2026-12-15 03:54 (laz-1000): live sessions on the PC count against the requester's RAM check, not our
+  two-copies rule; keep or flip (LAZ_LIVE_MAX=1).
 - The release page notes edit (step 2) and the ClearCache trash (step 4).
 - `brew unpin openssl@3`: the permission check refused it; Guy runs it, or it stays pinned.
 - laz-845's N5 (two never-commit patterns that a project rule keeps out of the repo).
