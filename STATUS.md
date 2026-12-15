@@ -7,6 +7,18 @@ are the prebuilt host, CI for outside users and an example (see "macOS in v1.3.0
 on the Windows PC; for macOS see "macOS in v1.2.0". Each item below names the work item (`laz-NNN`) whose
 Evidence, in `docs/status/lazpy/5-done/`, proves it. Nothing is listed as working that no gate ran.
 
+## Phase 10: live sessions (in progress, not released)
+
+- Mac only so far. `python -m libazahar live` keeps an emulator open between calls (start, do, shot, save-state,
+  load-state, copy-sd, stop, list, clean); `docs/USING.md` section 2b describes it (laz-1002, laz-1005). It ran on the
+  Mac against the lazpy.3 core and against a stand-in emulator in the fast tests: cap, idle end, the ALONE reservation,
+  killed holders, a killed worker and `--fault off` are tested (laz-1005). The recipe replay (section 10a) is the
+  work of a parallel item and is not claimed here.
+- Windows is pending: the route for a live session on the PC is not built or proven yet (section 15a will say what
+  holds there once it is). No Windows claim is made for live sessions.
+- No release carries this yet: `docs/release-notes/v1.5.0.md` is a draft and nothing is tagged or published. An
+  emulator run is not a hardware pass.
+
 ## What works
 
 - The host library `libazhost.dylib` and the `azhost` command boot a 3DS homebrew app on Azahar's libretro core with no
