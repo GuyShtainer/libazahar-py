@@ -17,6 +17,7 @@ Set by the phase 11 plan.
 
 ## Evidence
 - 2026-12-15 07:23 filed from docs/research/feature-gap.md (laz-1010).
+- 2026-12-16 01:17 In progress: C2a lane (sonnet a070c07076119209b, brief docs/briefs/p13-c2a.md) started from main ddb0532.
 
 ## Pointers
 - docs/research/feature-gap.md (rank 12 and its area table, with citations).

@@ -17,6 +17,7 @@ Set by the phase 11 plan.
 
 ## Evidence
 - 2026-12-15 07:23 filed from docs/research/feature-gap.md (laz-1010).
+- 2026-12-16 01:17 In progress: breakpoints in the C2a lane (sonnet a070c07076119209b, from main ddb0532), watchpoints in C2b (brief docs/briefs/p13-c2b.md) after C2a merges.
 
 ## Pointers
 - docs/research/feature-gap.md (rank 13 and its area table, with citations).

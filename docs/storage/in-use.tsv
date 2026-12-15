@@ -122,10 +122,12 @@ runs/p12/d2b	laz-1200 D2b PC run: set_mic x100 RSS loop, stereo cost pair; repo 
 runs/p13/s2	laz-1300 S2 watchpoint spike: patch, logs	2026-12-16	phase 13 closed
 runs/p13/d1	laz-1300 D1 post-merge gate of p13-app: fast, live, E2E logs	2026-12-16	phase 13 closed
 runs/p13/s3	laz-1300 S3 HOME spike: patch, logs	2026-12-16	phase 13 closed
-.claude/worktrees/p13-c1	laz-1300 C1 core patches lane worktree	2026-12-16	the lane merges
 runs/p13/c1	laz-1300 C1 run output: fresh-tree apply, build logs, checks	2026-12-16	phase 13 closed
-/tmp/libazahar-py-p13-c1-report.md	laz-1300 C1 report (moves to docs/reviews at hand-back)	2026-12-16	C1 hands back
 runs/p12/fix	laz-1200 F fix lane gate logs	2026-12-16	phase 12 closed
 runs/p12/d3	laz-1200 D3 PC full suite scripts and logs	2026-12-16	phase 12 closed
 /tmp/libazahar-py-p12-d3-report.md	laz-1200 D3 report (moves to docs/reviews)	2026-12-16	moved into docs/reviews
 runs/p12-e2e	laz-1200 D3 PC E2E phase 12 output (pc/)	2026-12-16	phase 12 closed
+.claude/worktrees/p13-c2a	laz-1111 C2a lane worktree (breakpoints, step)	2026-12-16	lane merged
+runs/p13/c2a	laz-1111 C2a gate logs and driver	2026-12-16	phase 13 closed
+/tmp/libazahar-py-p13-c2a-report.md	laz-1111 C2a report (moves to docs/reviews)	2026-12-16	moved into docs/reviews
+/tmp/libazahar-py-p13-mic-report.md	laz-1300 mic rate desk check report (moves to docs/reviews)	2026-12-16	moved into docs/reviews
