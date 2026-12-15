@@ -20,6 +20,7 @@ from .errors import ArgumentError, BootError, GuestError, HostError
 from .inputs import Buttons, Circle, CStick, Held, Item, Touch, _TouchUp, apply_item, check_buttons, fold, held_after
 from .memory import Memory
 from .results import MemoryFault, RunResult, SaveInfo, Shot, Stats, ThreadInfo, WatchRow
+from .title import TitleInfo, title_info
 
 __all__ = ["Emulator"]
 
@@ -249,6 +250,7 @@ class Emulator:
         _check_sd_seed(sd_seed)
         self._held = Held()
         self._is_lazpy = False
+        self._title: Optional[TitleInfo] = None
         self._memory: Optional[Memory] = None
         self._shots_dir = self._workdir / "shots"
         self._sd = sd_folder(self._workdir)
@@ -325,6 +327,17 @@ class Emulator:
     def symbols(self) -> Mapping[str, _elf.Symbol]:
         """The ELF symbols by name (read-only); empty when no ELF was given."""
         return self._symbols
+
+    @property
+    def title(self) -> TitleInfo:
+        """The app's :class:`~libazahar.title.TitleInfo` (read from the file on first use). An ``.elf`` or any file that
+        is not a 3DSX, CIA, CXI or 3DS file gives ``kind="unknown"`` with empty names."""
+        if self._title is None:
+            try:
+                self._title = title_info(self._app)
+            except ArgumentError:
+                self._title = TitleInfo(self._app, "unknown")
+        return self._title
 
     @property
     def app(self) -> Path:

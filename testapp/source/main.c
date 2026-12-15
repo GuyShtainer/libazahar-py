@@ -19,11 +19,14 @@ enum {
     LAZ_SPIN_CHECK_EVERY = 1024,
     LAZ_SPIN_STEP_CAP = 50000000,
     LAZ_CONTROL_BUF = 1100,
+    LAZ_CHEAT_EVERY = 30,
+    LAZ_MOTION_EVERY = 10,
 };
 
 static laz_control g_ctl;
 static laz_record g_record;       // global copy: step G reads it by address
 static laz_record *g_heap_record;  // heap copy: same values, same frame
+static volatile uint32_t g_cheat_word = 0x1A2B3C4Du;  // opt-in hook "cheatword": no record field holds this value
 static volatile uint32_t g_vblank;
 static uint32_t g_spin_buf[LAZ_SPIN_WORDS];
 static uint32_t g_xorshift = 2463534242u;
@@ -70,6 +73,10 @@ static int app_init(void)
     if (sdlog_open() != 0) {
         (void)svcOutputDebugString("testapp: log open failed", 24);
         return -1;
+    }
+    if (g_ctl.motion) {
+        (void)HIDUSER_EnableAccelerometer();
+        (void)HIDUSER_EnableGyroscope();
     }
     g_heap_record = malloc(sizeof(*g_heap_record));
     if (g_heap_record == NULL) {
@@ -195,6 +202,36 @@ static void draw_frame_2d(uint32_t f)
     gspWaitForVBlank0();
 }
 
+// Opt-in hook "kbd": open the software keyboard once and log the button and the text it returns.
+static void hook_kbd(uint32_t f)
+{
+    char buf[LAZ_LOG_LINE_MAX];
+    char text[LAZ_KBD_TEXT_MAX + 1];
+    SwkbdState swkbd;
+    memset(text, 0, sizeof(text));
+    swkbdInit(&swkbd, SWKBD_TYPE_NORMAL, 1, LAZ_KBD_TEXT_MAX);
+    const SwkbdButton button = swkbdInputText(&swkbd, text, sizeof(text));
+    put(buf, record_fmt_kbd(buf, sizeof(buf), f, (int)button, text));
+}
+
+// Opt-in hooks "cheatword" and "motion": their log lines after frame f's own line.
+static void run_hooks(uint32_t f)
+{
+    char buf[LAZ_LOG_LINE_MAX];
+    if (g_ctl.cheatword && f % LAZ_CHEAT_EVERY == 0) {
+        put(buf, record_fmt_cheat(buf, sizeof(buf), f, g_cheat_word));
+    }
+    if (g_ctl.motion && f % LAZ_MOTION_EVERY == 0) {
+        accelVector accel;
+        angularRate gyro;
+        memset(&accel, 0, sizeof(accel));
+        memset(&gyro, 0, sizeof(gyro));
+        hidAccelRead(&accel);
+        hidGyroRead(&gyro);
+        put(buf, record_fmt_motion(buf, sizeof(buf), f, accel.x, accel.y, accel.z, gyro.x, gyro.y, gyro.z));
+    }
+}
+
 static void main_loop(void)
 {
     const int mode3d = g_ctl.mode3d;
@@ -206,7 +243,11 @@ static void main_loop(void)
             scene3d_begin();
         }
         const uint32_t v = mode3d ? scene3d_vblank() : vblank_now();
+        if (g_ctl.kbd && f == g_ctl.boot_frames + 1u) {
+            hook_kbd(f);
+        }
         log_frame(f, v);
+        run_hooks(f);
         leave = run_events(f, v);
         if (mode3d) {
             scene3d_draw(f);
@@ -241,6 +282,10 @@ int main(void)
         if (g_ctl.mode3d) {
             scene3d_exit();
         }
+    }
+    if (g_ctl.motion) {
+        (void)HIDUSER_DisableGyroscope();
+        (void)HIDUSER_DisableAccelerometer();
     }
     sdlog_close();
     free(g_heap_record);
