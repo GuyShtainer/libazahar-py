@@ -147,6 +147,8 @@ def _claim(root: Path, name: str) -> Tuple[Path, _slots.Slot]:
         else:
             raise HostError(f"cannot make the session folder {folder}")
         os.chmod(folder, 0o700)
+        if sys.platform == "win32":                 # m2: the folder is the user's alone before any file is made in it
+            _protect_folder(folder)
         lock = _slots.try_lock(folder / "start.lock")
         if lock is None:
             raise ArgumentError(f"session {name} is already running")
@@ -214,6 +216,8 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     root = live_root()
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     _check_alone()
+    if sys.platform == "win32":
+        _protect_root(root)
     folder, start_lock = _claim(root, name)         # the name first: a running name is 2, a full cap 13 (m6)
     try:
         _check_cap(root, limit)
@@ -225,8 +229,6 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
         shutil.rmtree(folder, ignore_errors=True)   # nothing spawned: the empty folder goes
         raise
     try:
-        if sys.platform == "win32":
-            _protect_or_retire(root, folder, name, start_lock)
         config = {"name": name, "app": str(app_path), "elf": str(Path(elf).resolve()) if elf else None,
                   "sd_seed": str(Path(sd_seed).resolve()) if sd_seed else None, "sd_files": files, "sd_links": links,
                   "link_min": DEFAULT_LINK_MIN if link_min is None else int(link_min),
@@ -249,16 +251,26 @@ def _held_live_slots(root: Path, limit: int) -> int:
     return sum(1 for k in range(limit) if not _slots.probe_free(folder / f"slot-{k}.lock"))
 
 
-def _protect_or_retire(root: Path, folder: Path, name: str, start_lock: _slots.Slot) -> None:
-    """Windows (D16): the session folder to the current user alone; when that fails the folder is retired (the lock is
-    let go first, Windows will not rename a folder with an open file in it) and the HostError goes on."""
+def _protect_folder(folder: Path) -> None:
+    """Windows (D16, m2): ``folder`` to the current user alone. On failure the empty folder is removed and the
+    HostError goes on (nothing was made in it yet, so there is nothing to retire)."""
     from ._live_win import protect
     try:
         protect(folder)
     except HostError:
-        start_lock.release()
-        _retire(root, folder, name)
+        shutil.rmtree(folder, ignore_errors=True)
         raise
+
+
+def _protect_root(root: Path) -> None:
+    """Windows (m2): the live root, once (marker ``.protected``): its children (``slots``, the claim and lock files,
+    every session folder) inherit the user-only ACL, so another account cannot take slot files and fill the cap."""
+    marker = root / ".protected"
+    if marker.exists():
+        return
+    from ._live_win import protect
+    protect(root)
+    marker.write_text("1\n", encoding="ascii")
 
 
 def _write_private(path: Path, data: bytes) -> None:

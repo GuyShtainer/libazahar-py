@@ -231,3 +231,55 @@ def test_the_holder_closes_its_slot_with_closehandle_on_windows(tmp_path: Path, 
     holder.slot = (1, 777, tmp_path / "slot-1.lock")
     holder._release_live_slot()
     assert closed == [("handle", 777)]
+
+
+def test_m2_the_root_and_the_folder_are_protected_before_files_are_made(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    """m2 (any host, the Windows calls stubbed): the live root is protected once, before ``slots/`` or a claim file
+    exists, and the session folder is protected while it is still empty (before ``start.lock``)."""
+    import types
+    from libazahar import _live_win
+    seen: List[Any] = []
+
+    def fake_protect(folder: Path) -> None:
+        seen.append((Path(folder), sorted(p.name for p in Path(folder).iterdir()) if Path(folder).is_dir() else None))
+
+    monkeypatch.setattr(_live_win, "protect", fake_protect)
+    monkeypatch.setattr(_live_win, "check_ram", lambda held: None)
+    monkeypatch.setattr(live, "sys", types.SimpleNamespace(platform="win32", executable=sys.executable))
+    for round_ in (1, 2):
+        session = live.start(f"m2{round_}", env)
+        session.stop()
+    root = live.live_root()
+    assert seen[0] == (root, []), seen[0]                              # the root first, with nothing in it
+    folders = [entry for entry in seen if entry[0] != root]
+    assert [f[0].name for f in folders] == ["m21", "m22"] and all(f[1] == [] for f in folders), folders
+    assert [entry[0] for entry in seen].count(root) == 1               # the root once (the marker)
+
+
+def test_m2_a_failed_protect_leaves_no_folder_and_no_lock(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    import types
+    from libazahar import _live_win
+
+    def refuse(folder: Path) -> None:
+        if Path(folder).name == "m2x":
+            raise HostError("cannot protect the session folder: icacls exit 5")
+
+    monkeypatch.setattr(_live_win, "protect", refuse)
+    monkeypatch.setattr(_live_win, "check_ram", lambda held: None)
+    monkeypatch.setattr(live, "sys", types.SimpleNamespace(platform="win32", executable=sys.executable))
+    with pytest.raises(HostError, match="cannot protect"):
+        live.start("m2x", env)
+    assert not (live.live_root() / "m2x").exists()
+
+
+@_ON_WINDOWS
+def test_m2_the_root_and_slot_files_are_the_users_alone(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    monkeypatch.setenv("LAZ_LIVE_ROUTE", "a")
+    session = live.start("acl2", env)
+    try:
+        for target in (live.live_root(), live.live_root() / "slots", live.live_root() / "slots" / "slot-0.lock"):
+            listing = subprocess.run(["icacls", str(target)], capture_output=True, text=True).stdout.lower()
+            assert os.environ["USERNAME"].lower() in listing, listing
+            assert "authenticated users" not in listing and "everyone" not in listing and "builtin\\users" not in listing, listing
+    finally:
+        session.stop()
