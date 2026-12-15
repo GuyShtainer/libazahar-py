@@ -1,25 +1,22 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-15 06:05
+As of: 2026-12-15 06:15
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
 - laz-1000 (main): phase 10 live session, plan rev 1.2 (docs/plans/phase-10.md). All four lanes merged: Mac cut
-  d1a1ebd, hardening 6a3c963, recipe 57efb08, PC half 835c27a (fast tier on main 580 passed). PC install 6a58f6856e.
+  d1a1ebd, hardening 6a3c963, recipe 57efb08, PC half 835c27a (fast tier on main 580 passed). PC install 6884e3cfff (stage: runs/p10/l2/stageup + locked-install.sh via runs/p8/bin/pc).
 - laz-1006 (agent a10cd570e8b23b969, sonnet): fix round part 1 (Mac side), brief docs/briefs/p10-F1.md, worktree
   .claude/worktrees/p10-f1 from c3006b2; hands back to /tmp/libazahar-py-p10-f1-report.md. Review 646c482: SHIP WITH CHANGES.
-- laz-1007 (agent a488b0fd43b7ac987, sonnet): C-stick live step + recipe 9-field records + remote -h and embed-none
-  PNGs, brief docs/briefs/p10-C.md, worktree .claude/worktrees/p10-cstick; report /tmp/libazahar-py-p10-cstick-report.md.
 - laz-900 / 909 / 911 (main): paused; phase 9 left only the quiet Mac reruns (step 6). laz-500: paused.
 
 ## Next steps, in order
 1. (done 05:54: the sibling session has the PC commands and runs one live session on the PC; it sends any failing
    verb's JSON error here. Answer those first.)
-2. C hands back first (the requester's gym lane waits on it): merge, fast tier, re-stage the PC from main
-   (tools/win/stage_live.py), PC smoke of a cstick step, tell the requester. Then F1 hands back: merge, fast tier, remove worktree. Then write F2 (docs/briefs/p10-F2.md from TEMPLATE): review M2
+2. (C-stick done 6884e3c, PC staged 6884e3cfff, requester told.) F1 hands back: merge, fast tier, remove worktree. Then write F2 (docs/briefs/p10-F2.md from TEMPLATE): review M2
    (multi-do / save-state / load-state replay tests, k>0 drain), m2 icacls before the folder is used + root/slot ACLs,
    m7, m11, m13, m14; PC run of the live suites and re-stage (the requester's live session on the PC counts toward
    the cap of 2 and the two-copies rule; never touch it).
