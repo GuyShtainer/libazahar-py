@@ -111,3 +111,5 @@ runs/p12	laz-1200 phase 12 lane logs (app, spikes, deploys)	2026-12-15	phase 12 
 .claude/worktrees/p12-s2	laz-1200 spike S2 worktree (throwaway)	2026-12-15	the spike hands back
 .claude/worktrees/p12-mic-host	laz-1114 L2 mic host lane worktree	2026-12-15	the lane merges
 /tmp/libazahar-py-p12-s3-report.md	laz-1114 spike S3 report, copied to docs/reviews	2026-12-15	phase 12 closed
+.claude/worktrees/p12-stereo-host	laz-1113 L1 stereo host lane worktree	2026-12-15	the lane merges
+/tmp/libazahar-py-p12-stereo-host-report.md	laz-1113 L1 report, copied to docs/reviews	2026-12-15	phase 12 closed

@@ -198,7 +198,7 @@ int azh_run_raw_shot(int32_t screens)
     if (rc != AZH_OK) {
         return rc;
     }
-    if (azh_crop_rects(azh_g.fw, azh_g.fh, &top, &bottom) != 0) {
+    if (azh_crop_rects(azh_g.fw, azh_g.fh, AZH_CROP_DEFAULT, &top, &bottom, NULL) != 0) {
         return azh_fail(AZH_E_CORE, "unexpected frame size %ux%u", azh_g.fw, azh_g.fh);
     }
     stride = (int32_t)(azh_g.fw * 4u);
