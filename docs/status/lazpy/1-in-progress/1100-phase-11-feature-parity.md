@@ -20,6 +20,7 @@ An opus plan and one review loop pick and order the steps; each step's gate is s
 ## Evidence
 - 2026-12-15 07:23 filed from docs/research/feature-gap.md (Guy's ask 2026-12-15, laz-1010).
 - 2026-12-15 10:29 deploy D2 started from main ebbb875f34 (brief docs/briefs/p11-d2.md): PC DLL build, layout gate, PC tests of waves 1-2, deferred RSS gates; the live install restage follows in the main loop.
+- 2026-12-15 11:02 D2 on the PC (main ebbb875f34, DLL D:\\lazpy\\live\\host\\ebbb875f34, sha 82463944...): test-host 308070 checks 0 failed; check_layout passed (host abi 7, python abi 7, 165 fields); PC not-slow tier 745 passed 27 skipped; the 17 phase 11 test files with slow 225 passed 1 skipped (no lsof on Windows); RSS at PC load 0-8%: 10 resets +13.4 MB (limit 50), 100 raw cycles +10.6 MB (limit 20). L7a merged 6a880e0, main fast tier 779 passed. Report /tmp/libazahar-py-p11-d2-report.md.
 
 - 2026-12-15 08:28 opus plan launched (agent a6026199841ff8c44): docs/plans/phase-11.md; then one opus review, revise, execute.
 - 2026-12-15 08:43 plan written: docs/plans/phase-11.md (7 lanes in 3 waves; 1108/1111/1112 deferred to one core revision, 1113/1114 to phase 12). Opus adversarial review launched (agent a53c7f6d77c6ebb64): docs/reviews/phase-11-plan-review.md.

@@ -362,3 +362,6 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-15	laz-1104 L2b build: in-memory states	phase-11	a0e3a360c6ccba90b	sonnet	build	build	09:41	10:12	0.52	transcript
 2026-12-15	laz-1101 L1 build: memory domains + search	phase-11	a9d0f04ac69b0feeb	sonnet	build	build	09:41	10:22	0.68	transcript
 2026-12-15	laz-1100 main: L2b and L1 merges, exports, API rows, L7a brief	phase-11	main	opus	main	process	10:09	10:29	0.33	transcript
+2026-12-15	laz-1110 L7a build: live verbs domains, search, reset, title	phase-11	ad482af69c569ee22	sonnet	build	build	10:28	10:52	0.40	transcript
+2026-12-15	laz-1100 D2 deploy: PC DLL, PC tests, RSS gates	phase-11	a3af5dfc7d74098a1	sonnet	measure	build	10:34	11:01	0.45	transcript
+2026-12-15	laz-1100 main: L7a merge, D2 brief, L5a brief, records	phase-11	main	opus	main	process	10:29	11:04	0.58	transcript

@@ -128,8 +128,9 @@ copies, one job of ours at a time. Access, toolchains and the shared runners: th
   in the Mac section below.
 - Phase 8 lanes live under D:\lazpy\p8\<step>\. The helper `runs/p8/bin/pc <dir> <step> <script>` is outside git. It
   uploads a folder with tar over ssh and runs its script in MSYS2 bash -l.
-- In a lane: `make check && make && make test-version && make test-host` (llvm-mingw host cc). MSYS2 has no `clang`, so
-  `make check` runs with llvm-mingw's bin first on PATH (a copy of `cenv.sh` whose PATH starts
+- In a lane: `make check && make && make test-version && make test-host`. Only `make check` takes llvm-mingw (MSYS2 has no
+  `clang`); `make`, `make test-version` and `make test-host` need the plain MSYS2 mingw64 gcc (with llvm-mingw first the
+  link fails: `ld.lld: undefined symbol pthread_equal`, D2 2026-12-15). `make check` runs with llvm-mingw's bin first on PATH (a copy of `cenv.sh` whose PATH starts
   `/d/lazpy/tools/llvm-mingw-20261104-ucrt-x86_64/bin:`). A lane refresh keeps `vendor/` or reruns `tools/fetch.sh --headers`. For the test app, use
   devkitARM r67.1 at C:\devkitPro-r67.1, never D:\devkitPro (r68). Then
   `sh <lane>/cenv.sh .venv/Scripts/python.exe -m pytest -q -rs tests/python` with `LAZ_REQUIRE_EMULATOR=1`.

@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-15 10:29
+As of: 2026-12-15 11:02 SLOWSTOP
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,11 +9,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 - laz-1100 (main): phase 11 feature parity, plan Rev 1 (docs/plans/phase-11.md; review docs/reviews/phase-11-plan-review.md
   go-with-fixes, all fixed in Rev 1). Wave 1 from briefs docs/briefs/p11-*.md, base 773860621f.
-- laz-1104 (agent main): L2b merged e608d66 (in-memory states); 100-cycle RSS waits for D2.
-- laz-1101 (agent main): L1 merged 35a65ef (memory domains, search; 1101, 1102); Windows run waits for D2.
-- laz-1106 (agent main): L3b merged c26107f (cheats, keyboard text); its Windows paths wait for D2 (1106, 1107).
-- laz-1100 (agent a3af5dfc7d74098a1, sonnet): deploy D2 on the PC (brief docs/briefs/p11-d2.md); restage the live install after it.
-- laz-1110 (agent ad482af69c569ee22, sonnet): L7a p11-live2, live verbs domains, search, reset, title (brief docs/briefs/p11-live2a.md).
+- laz-1100 (main): D2 done on the PC (DLL D:\lazpy\live\host\ebbb875f34, sha 82463944...); live install restage NOT done (SlowStop).
+- laz-1110 (main): L7a merged 6a880e0 (live protocol 3); L7b still to come.
 - laz-1000 (main): phase 10 live sessions. All lanes merged; PC install 8778ea7b68, host DLL D:\lazpy\live\host\fadead6103
   (stage: runs/p10/l2/stageup + locked-install.sh via runs/p8/bin/pc). Left: Mac gate rerun and M4 (steps 4-5).
 - laz-900 / 909 / 911 (main): paused; phase 9 left only the quiet Mac reruns (step 6). laz-500: paused.

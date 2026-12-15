@@ -71,7 +71,7 @@ def test_raw_refusals_leave_the_guest_running(host_paths, workdir, monkeypatch):
 
 
 def test_raw_cycles_do_not_leak(host_paths, workdir):
-    load = os.getloadavg()[0]
+    load = os.getloadavg()[0] if hasattr(os, "getloadavg") else 0.0   # Windows has no load average
     if load >= 10:
         pytest.skip(f"deferred to deploy: 1-minute load {load:.0f} is not under 10 (RSS gate)")
     with Emulator(host_paths.app, workdir / "c") as emu:
