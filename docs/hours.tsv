@@ -418,3 +418,6 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-16	laz-1113 L3a stereo Python	phase-12	a948bb906cd8fdf88	sonnet	build	build	23:29	00:02	0.55	transcript
 2026-12-16	laz-1114 L3b mic Python	phase-12	ab769f99ac7ea2f43	sonnet	build	build	23:29	00:02	0.55	transcript
 2026-12-16	laz-1200 main: lock relief, S2/S3 briefs, L3a/L3b merges and joins, PC L3 run	phase-12	main	opus	main	build	00:00	00:03	0.05	transcript
+2026-12-16	laz-1300 S1 breakpoint spike	phase-13	aa94682aa987de42f	sonnet	measure	build	23:27	00:06	0.65	transcript
+2026-12-16	laz-1300 L0 test app hooks	phase-13	a7c0bd039982f9304	sonnet	build	build	23:27	00:06	0.65	transcript
+2026-12-16	laz-1300 main: S1/L0 records, S2 launch, L0 PC gate staged	phase-13	main	opus	main	build	00:04	00:08	0.07	transcript
