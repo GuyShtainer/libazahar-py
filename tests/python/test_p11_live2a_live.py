@@ -79,6 +79,8 @@ def test_search_narrow_reset_and_recipe_across_the_reset(cli, seed, tmp_path: Pa
     assert code == 0 and WORD_ADDR in kept["addresses"] and kept["count"] <= found["count"], kept
     code, none, _ = cli("live", "search", "l7", "--narrow", "changed")
     assert code == 0 and WORD_ADDR not in none["addresses"], none     # nothing wrote it
+    code, found, _ = cli("live", "search", "l7", hex(WORD), "--width", "4")   # "changed" emptied the kept set: search again
+    assert code == 0 and WORD_ADDR in found["addresses"], found
 
     before = _do(cli, "l7", "press A 6; wait 20")
     code, reset, _ = cli("live", "reset", "l7", "--embed", "none")
