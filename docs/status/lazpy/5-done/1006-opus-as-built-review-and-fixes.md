@@ -23,6 +23,7 @@ The lane's gate in `docs/plans/phase-10.md` section 5 R and F (rev 1).
 
 - 2026-12-15 07:22 F2 merged dbb9095 (agent af651e68b531ba829): M2 replay proof (fast + slow), m2, m7, m11, m13, m14, docs. Merged main: fast `632 passed, 17 skipped, 123 deselected`, live slow files `5 passed in 36.47s`, map_check OK. PC (lane): route a `2 failed, 592 passed, 55 skipped`, route b `4 failed, 590 passed, 55 skipped`, slow `8 passed in 170.97s`; two timing failures fixed (test_s, m11 ended-name WinError 32), left: test_k_a_source_changed_while_the_sd_was_built (m4 guard, Windows, exit 0 not 14) -> laz-1009 brief step 5b; route-b flake test_k_a_client_killed_mid_do. Unproven: live_ssh_check 35-min survive after m2 ACL change; real-core drain k>0.
 - 2026-12-15 18:26 Mac rerun at load 4-7 on main 77c560abb8 (under the Mac lock, our core): live slow files session_live, harden_live, peek_live, recipe_live, p11_live2a_live, p11_live_steps_live, p11_app_live, p11_mem_live `20 passed in 55.16s`, none skipped. The load-blocked Mac gate is cleared; M4 is what remains.
+- 2026-12-15 19:14 DONE: the as-built review's findings are closed (F1, F2 merged); its last unproven point, the 35-min survive after the m2 ACL change, held on the PC (laz-1000 Evidence 2026-12-15 19:14).
 
 ## Pointers
 - Plan section: `docs/plans/phase-10.md` section 5 R and F

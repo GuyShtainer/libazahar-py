@@ -371,3 +371,6 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-15	laz-1105 L5a motion host side	phase-11	a006f1f9c2bd2b680	sonnet	build	build	18:24	18:40	0.27	transcript
 2026-12-15	laz-1105 L5b motion Python and CLI	phase-11	ab148537288b08794	sonnet	build	build	18:41	18:55	0.23	transcript
 2026-12-15	laz-1100 main: M4/911/909 records, L5a review, L5b brief, motion merge + gate, D3 brief and launch	phase-11	main	opus	main	process	18:36	19:00	0.45	transcript
+2026-12-15	laz-1105 D3 ABI 8 PC deploy and Windows motion check	phase-11	a6a619085f56b2074	sonnet	measure	build	18:59	19:15	0.26	transcript
+2026-12-15	laz-1110 L7b live motion step, start flags, recipe keys	phase-11	a8991d5bc2a534e95	sonnet	build	build	19:02	19:13	0.18	transcript
+2026-12-15	laz-1100 main: phase 10 close, D3 and L7b records, USING motion rows	phase-11	main	opus	main	process	19:00	19:16	0.30	transcript

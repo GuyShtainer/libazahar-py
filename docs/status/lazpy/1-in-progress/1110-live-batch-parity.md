@@ -29,4 +29,6 @@ Set by the phase 11 plan.
 ## Lessons and notes
 - None yet.
 - 2026-12-15 (L7a): a `changed` narrow after frames where the searched value did not change empties the kept set; a test
+- 2026-12-15 19:13 L7b handed back GREEN (a8991d5bc2a534e95), branch p11-live2b commits bb0d6f1, a57cefe, 9d5940f, 6fc397f: test-host 0 failed; fast "821 passed, 20 skipped"; live tests "12 passed in 39.62s"; 3 planted faults RED; replay hashes equal (top 713fc954, bottom 76c39694). Live protocol 3 -> 4; step motion refused without --motion; keyboard text 1-10 chars, not with --state. Report /tmp/libazahar-py-p11-live2b-report.md. Not merged yet.
+- 2026-12-15 19:16 PC bug found by D3 (laz-1105 Evidence): `live search --narrow equal 0x..` exits 2 "unrecognized arguments" on the PC's Python 3.10 (optional VALUE positional is consumed empty before --narrow); fails test_cli_search_and_narrow and test_search_narrow_reset_and_recipe_across_the_reset there, passes on the Mac. Fix after the L7b merge, then a PC rerun of the two tests (D4).
   must search again before the next narrow. Reset equals a fresh boot is proven only on the test app.
