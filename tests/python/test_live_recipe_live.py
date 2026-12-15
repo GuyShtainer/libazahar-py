@@ -134,3 +134,41 @@ def test_case3_segment_2_after_a_load_state(cli, seed, tmp_path: Path) -> None:
         f"{s}: {live[s + base]['k']:#x},{rep[s + base]['k']:#x}" for s in range(1, min(top, 8) + 1)
         if s + base in live and s + base in rep))
     note(f"p10 recipe case3: last shot top equal={cmp.within and cmp.pixels == 0}")
+
+
+def test_m2_three_dos_save_load_zero_frame_and_trailing_inputs_replay_exactly(cli, seed, tmp_path: Path) -> None:
+    """M2: a button held across do boundaries, zero-frame down/up, inputs applied after a batch, a save-state with a
+    drain (k>0, reported not exact) and a load-state. Each exact segment replays equal, log and PNGs, frame for frame."""
+    start(cli, seed, "q4")
+    do(cli, "q4", "wait 20; hold UP 6; down B")                     # B held past the batch (a trailing item)
+    before = do(cli, "q4", "up B; press A 3; wait 2")["frame_total"]  # its first record shares a frame with the trailing one
+    do(cli, "q4", "down X")                                           # zero frames: only trailing items
+    do(cli, "q4", "up X")
+    code, saved, _ = cli("live", "save-state", "q4", tmp_path / "mid.state", "--embed", "none")
+    assert code == 0, saved
+    # The real core drains 0 frames here (the k>0 holder path is the fast test with LAZ_FAKE_DRAIN); the note says so.
+    live = live_rows(cli, "q4", tmp_path)
+    reply, body, rep = replay(cli, "q4", tmp_path, 1)
+    assert reply["segment"] == 1 and any("drain" in c for c in reply["caveats"]), reply["caveats"]
+    assert body["returncode"] == 0 and body["result"]["frames"] == reply["frames"], body
+    diff = first_difference(live, rep, before)
+    note(f"p10 recipe m2 segment 1: exact up to f={before}, drain k={saved['k']}, first diff {diff}")
+    assert diff is None, diff
+    # Segment 2: after a load-state; the drain segment is not exact, this one starts from the saved state.
+    code, loaded, _ = cli("live", "load-state", "q4", tmp_path / "mid.state", "--embed", "none")
+    assert code == 0, loaded
+    do(cli, "q4", "down A; hold R 4")                                 # a trailing item after a zero-frame start
+    last = do(cli, "q4", "up A; press B 3; wait 4")
+    live = live_rows(cli, "q4", tmp_path)
+    reply, body, rep = replay(cli, "q4", tmp_path)
+    top = reply["frames"]
+    assert reply["segment"] == 2 and body["returncode"] == 0 and body["result"]["frames"] == top, (reply, body)
+    base = loaded["frame_total"] - loaded["frames"]
+    bad = [(s, k) for s in range(1, top + 1) for k in ("tx", "ty", "td", "cx", "cy")
+           if s + base in live and s + base in rep and live[s + base][k] != rep[s + base][k]]
+    note(f"p10 recipe m2 segment 2: base={base} T={top} differing (frame, field): {bad[:6]}")
+    assert not bad, bad
+    for side in ("top", "bottom"):
+        cmp = images.compare(last["shots"][-1][side], body["result"]["shots"][str(top)][side], max_delta=0)
+        assert cmp.within and cmp.pixels == 0, f"{side} differs: {cmp}"
+

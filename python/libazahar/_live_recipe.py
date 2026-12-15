@@ -3,6 +3,7 @@ that replays it (docs/plans/phase-10.md D11). Reads only the recipe file the hol
 it works while the session lives, after ``stop`` and after ``clean``. Pure file work: no holder call, no emulator."""
 from __future__ import annotations
 
+import hashlib
 import re
 import shlex
 import subprocess
@@ -12,7 +13,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .errors import ArgumentError, SessionNotFound
 
-__all__ = ["recipe_reply"]
+__all__ = ["recipe_reply", "session_folder"]
 
 _DO = re.compile(r"^# do \d+ frames \d+\.\.(\d+):")
 _DRAIN = re.compile(r"^# save-state .* drain frames \d+\.\.(\d+) not exact$")
@@ -22,7 +23,7 @@ _DRAIN_NOTE = ("a save-state drains guest frames the recipe does not hold: the r
                "session from the drain on (the drain frames are not exact)")
 
 
-def _folder(name: str) -> Path:
+def session_folder(name: str) -> Path:
     """The session folder of a plain name or of ``_ended/<name>-<stamp>``. ArgumentError for any other form,
     SessionNotFound when there is no such folder."""
     from . import live
@@ -81,6 +82,7 @@ def _argv(lines: List[str], segment: int, top: int, trimmed: Path) -> List[str]:
             "--inputs", str(trimmed)]
     argv += ["--exact-inputs"] * (exact.group(1) == "on") + ["--stop-on-fault"] * (exact.group(2) == "on")
     argv += ["--shot", str(top)]
+    argv += _pair_flags(lines, "elf", "--elf")                      # m11: the symbol file the session was started with
     if segment == 1:
         seed = (_values(lines, "seed") or ["none"])[0].split(" (a replay")[0]
         argv += ["--sd-seed", seed] if seed != "none" else []
@@ -88,6 +90,25 @@ def _argv(lines: List[str], segment: int, top: int, trimmed: Path) -> List[str]:
     if not state.startswith("none"):
         argv += ["--state", state]
     return argv
+
+
+def _app_caveat(lines: List[str]) -> List[str]:
+    """m11: a caveat when the app file now differs from the sha256 the recipe's header recorded (or is gone)."""
+    apps = _values(lines, "app")
+    path, sep, want = apps[0].rpartition(" sha256=") if apps else ("", "", "")
+    if not sep:
+        return []
+    try:
+        digest = hashlib.sha256()
+        with open(path, "rb") as handle:
+            for chunk in iter(lambda: handle.read(1 << 20), b""):
+                digest.update(chunk)
+    except OSError:
+        return [f"the app {path} cannot be read now: the replay will not run until it is back"]
+    if digest.hexdigest() != want:
+        return [f"the app {path} has changed since the session (sha256 {digest.hexdigest()[:12]}.. now, "
+                f"{want[:12]}.. recorded): the replay runs a different build"]
+    return []
 
 
 def _text(argv: List[str]) -> str:
@@ -100,7 +121,7 @@ def recipe_reply(name: str, segment: Optional[int] = None, out: Optional[Path] =
     The file is ``recipe-<segment>-T<T>.txt`` beside the recipe, or ``out``. The reply carries the ``run`` command that
     replays it. Raises ArgumentError (a bad name, segment or a segment that ran no frames) and SessionNotFound.
     """
-    folder = _folder(name)
+    folder = session_folder(name)
     found = _segments(folder)
     if not found:
         raise ArgumentError(f"session {name} has no recipe")
@@ -115,6 +136,6 @@ def recipe_reply(name: str, segment: Optional[int] = None, out: Optional[Path] =
     path = path.resolve() if out is not None else path
     path.write_text("\n".join(_trim(lines, top)) + "\n", encoding="utf-8")
     argv = _argv(lines, chosen, top, path)
-    caveats = _values(lines, "caveat") + ([_DRAIN_NOTE] if drained else [])
+    caveats = _values(lines, "caveat") + ([_DRAIN_NOTE] if drained else []) + _app_caveat(lines)
     return {"ok": True, "exit_code": 0, "op": "recipe", "session": name, "segment": chosen, "frames": top,
             "path": str(path), "command": argv, "command_text": _text(argv), "caveats": caveats}

@@ -116,6 +116,19 @@ def test_a_double_quote_in_an_argument_is_refused_before_ssh(fake: Tuple[Path, P
     assert done.returncode == 2 and not (folder / "calls.jsonl").exists()
 
 
+def test_m13_an_empty_argument_or_a_trailing_backslash_is_refused_before_ssh(fake: Tuple[Path, Path]) -> None:
+    config, folder = fake
+    for bad in ("", "D:\\x y\\"):
+        done = _tool(config, "start", "s1", bad, cwd=folder)
+        assert done.returncode == 2 and not (folder / "calls.jsonl").exists(), (bad, done.stdout)
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("live_remote_tool", Path(__file__).resolve().parents[2] / "tools" / "live_remote.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    remote_command = tool.remote_command
+    assert "D:\\xy\\" in remote_command({"python": "p", "launcher": "l"}, ["start", "D:\\xy\\"], None)   # no space: fine
+
+
 def test_put_skips_what_is_there_and_uploads_the_rest(fake: Tuple[Path, Path]) -> None:
     config, folder = fake
     (folder / "mode").write_text("probe")

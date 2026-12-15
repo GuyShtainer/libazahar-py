@@ -4,7 +4,7 @@ It keeps a frame counter, writes tiny PNGs, remembers ``frame_total`` in saved s
 ``host.log`` per run. Environment (read at run time): ``LAZ_FAKE_STOP`` = ``fault`` | ``guest_exited`` (the run stops
 there) | ``guest_error`` | ``host_timeout`` (the run advances to ``LAZ_FAKE_AT``, then raises GuestError, carrying its
 RunResult, or HostTimeout) | ``raise:TEXT`` (a plain RuntimeError), ``LAZ_FAKE_BOOT_FAIL`` = 1 (the boot raises BootError), ``LAZ_FAKE_AT`` = the batch frame it stops at (default 1), ``LAZ_FAKE_BOOT_S`` = boot delay seconds,
-``LAZ_FAKE_RUN_S`` = seconds each run takes.
+``LAZ_FAKE_RUN_S`` = seconds each run takes, ``LAZ_FAKE_DRAIN`` = the k (frames) a save-state drains.
 """
 from __future__ import annotations
 
@@ -92,8 +92,10 @@ class FakeEmu:
         return None
 
     def save_state(self, path: Any) -> SaveInfo:
+        k = int(os.environ.get("LAZ_FAKE_DRAIN", "0"))        # the frames a real save-state drains (k)
+        self.frame_total += k
         Path(path).write_text(str(self.frame_total))
-        return SaveInfo(path=Path(path), k=0, frame_total=self.frame_total)
+        return SaveInfo(path=Path(path), k=k, frame_total=self.frame_total)
 
     def load_state(self, path: Any) -> None:
         self.frame_total = int(Path(path).read_text())

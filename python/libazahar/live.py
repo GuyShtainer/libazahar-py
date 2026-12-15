@@ -41,6 +41,8 @@ DEFAULT_MAX = 2
 MAX_LIVE = 4
 POLL_S = 0.05
 CLAIM_TRIES = 200
+LOCK_TRIES = 10
+LOCK_TRY_S = 0.02
 ENV_EXACT = frozenset(["PATH", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "TEMP", "TMP", "LOCALAPPDATA",
                        "APPDATA", "USERPROFILE", "USERNAME", "HOME", "NUMBER_OF_PROCESSORS", "TMPDIR"])
 ENV_PREFIXES = ("LAZ_", "VK_", "MVK_", "PROCESSOR_")
@@ -147,7 +149,14 @@ def _claim(root: Path, name: str) -> Tuple[Path, _slots.Slot]:
         else:
             raise HostError(f"cannot make the session folder {folder}")
         os.chmod(folder, 0o700)
-        lock = _slots.try_lock(folder / "start.lock")
+        if sys.platform == "win32":                 # m2: the folder is the user's alone before any file is made in it
+            _protect_folder(folder)
+        lock = None
+        for _ in range(LOCK_TRIES):                 # m7: a list or clean probe holds the lock for a moment: retry ~200 ms
+            lock = _slots.try_lock(folder / "start.lock")
+            if lock is not None:
+                break
+            time.sleep(LOCK_TRY_S)
         if lock is None:
             raise ArgumentError(f"session {name} is already running")
         return folder, lock
@@ -214,6 +223,8 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     root = live_root()
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     _check_alone()
+    if sys.platform == "win32":
+        _protect_root(root)
     folder, start_lock = _claim(root, name)         # the name first: a running name is 2, a full cap 13 (m6)
     try:
         _check_cap(root, limit)
@@ -225,8 +236,6 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
         shutil.rmtree(folder, ignore_errors=True)   # nothing spawned: the empty folder goes
         raise
     try:
-        if sys.platform == "win32":
-            _protect_or_retire(root, folder, name, start_lock)
         config = {"name": name, "app": str(app_path), "elf": str(Path(elf).resolve()) if elf else None,
                   "sd_seed": str(Path(sd_seed).resolve()) if sd_seed else None, "sd_files": files, "sd_links": links,
                   "link_min": DEFAULT_LINK_MIN if link_min is None else int(link_min),
@@ -249,16 +258,26 @@ def _held_live_slots(root: Path, limit: int) -> int:
     return sum(1 for k in range(limit) if not _slots.probe_free(folder / f"slot-{k}.lock"))
 
 
-def _protect_or_retire(root: Path, folder: Path, name: str, start_lock: _slots.Slot) -> None:
-    """Windows (D16): the session folder to the current user alone; when that fails the folder is retired (the lock is
-    let go first, Windows will not rename a folder with an open file in it) and the HostError goes on."""
+def _protect_folder(folder: Path) -> None:
+    """Windows (D16, m2): ``folder`` to the current user alone. On failure the empty folder is removed and the
+    HostError goes on (nothing was made in it yet, so there is nothing to retire)."""
     from ._live_win import protect
     try:
         protect(folder)
     except HostError:
-        start_lock.release()
-        _retire(root, folder, name)
+        shutil.rmtree(folder, ignore_errors=True)
         raise
+
+
+def _protect_root(root: Path) -> None:
+    """Windows (m2): the live root, once (marker ``.protected``): its children (``slots``, the claim and lock files,
+    every session folder) inherit the user-only ACL, so another account cannot take slot files and fill the cap."""
+    marker = root / ".protected"
+    if marker.exists():
+        return
+    from ._live_win import protect
+    protect(root)
+    marker.write_text("1\n", encoding="ascii")
 
 
 def _write_private(path: Path, data: bytes) -> None:
@@ -610,21 +629,35 @@ def clean(all: bool = False, older_than_h: float = 0.0) -> List[str]:
     if (root / "_ended").is_dir():
         folders += [p for p in sorted((root / "_ended").iterdir()) if p.is_dir()]
     for folder in folders:
-        if _alive(folder) or time.time() - folder.stat().st_mtime < older_than_h * 3600:
-            continue
-        if all:
-            shutil.rmtree(folder, ignore_errors=True)
-        else:
-            keep = [f for f in folder.iterdir() if f.name == "end.json" or re.match(r"recipe-.*\.txt$", f.name)]
-            if not keep and not (folder / "end.json").exists() and _read_json(folder / "ready.json") is None \
-                    and _read_json(folder / "session.json") is None:
+        claim = None
+        if folder.parent == root:                   # m7: a start for this name holds .NAME.claim while it makes its folder
+            claim = _slots.try_lock(root / f".{folder.name}.claim")
+            if claim is None:
                 continue
-            for item in folder.iterdir():
-                if item in keep:
-                    continue
-                shutil.rmtree(item, ignore_errors=True) if item.is_dir() else item.unlink(missing_ok=True)
-        removed.append(str(folder.relative_to(root)))
+        try:
+            if _alive(folder) or time.time() - folder.stat().st_mtime < older_than_h * 3600:
+                continue
+            _clean_one(root, folder, all, removed)
+        finally:
+            if claim is not None:
+                claim.release()
     return removed
+
+
+def _clean_one(root: Path, folder: Path, all: bool, removed: List[str]) -> None:
+    """The body of ``clean`` for one dead session folder."""
+    if all:
+        shutil.rmtree(folder, ignore_errors=True)
+    else:
+        keep = [f for f in folder.iterdir() if f.name == "end.json" or re.match(r"recipe-.*\.txt$", f.name)]
+        if not keep and not (folder / "end.json").exists() and _read_json(folder / "ready.json") is None \
+                and _read_json(folder / "session.json") is None:
+            return
+        for item in folder.iterdir():
+            if item in keep:
+                continue
+            shutil.rmtree(item, ignore_errors=True) if item.is_dir() else item.unlink(missing_ok=True)
+    removed.append(str(folder.relative_to(root)))
 
 
 # ---- the command line ----
@@ -715,15 +748,14 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
     if verb == "recipe":
         from ._live_recipe import recipe_reply
         return recipe_reply(args.name, args.segment, args.out)
-    _check_name(args.name)
     if verb in ("copy-sd", "last"):
-        folder = live_root() / args.name
-        if not folder.is_dir():
-            raise SessionNotFound(f"no live session named {args.name}")
+        from ._live_recipe import session_folder     # m11: a plain name or _ended/<name>-<stamp>, as ``recipe`` takes
+        folder = session_folder(args.name)
         session = LiveSession(args.name, folder)
         if verb == "last":
             return session.last() if _read_json(folder / "last.json") else _raise(ArgumentError("no reply yet: run a do first"))
         return session.copy_sd(args.rel, args.dest)
+    _check_name(args.name)
     session = attach(args.name) if verb != "wait" else _attach_any(args.name)
     if verb == "wait":
         return {"ok": True, "exit_code": 0, "op": "wait", **session.wait(args.timeout)}
