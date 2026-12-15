@@ -37,7 +37,8 @@ def test_live_recipe_with_both_flags_replays_to_the_same_right_shot_and_mic_rows
     from test_live_session_live import MAIN, REPO, b64, note
     app = Path(os.environ.get("LAZ_TESTAPP") or REPO / "build" / "testapp.3dsx")
     if not app.is_file():
-        pytest.skip(f"missing {app}")
+        from conftest import _missing
+        _missing(app, "the test app: make testapp, or set LAZ_TESTAPP")      # skips, or fails under LAZ_REQUIRE_EMULATOR=1
     wav = _ramp_wav(tmp_path / "ramp.wav")
     code, ready, _ = cli("live", "start", "g1", app, "--sd-seed", seed(stereo=1, mic=1), "--log", "testapp/log.txt",
                          "--stereo", "--mic", wav)
