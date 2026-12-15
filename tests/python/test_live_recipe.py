@@ -139,3 +139,37 @@ def test_cstick_step_gives_nine_field_records_and_the_same_held_stick_per_frame(
 def test_a_session_without_a_cstick_keeps_seven_field_records(cli, tmp_path) -> None:
     folder = session(cli, "r9")
     assert {len(r) for r in records(folder / "recipe-1.txt")} == {7}
+
+
+def test_a_duplicate_frame_line_parses_to_the_later_state(tmp_path) -> None:
+    """M2: two records on one frame (the trailing release and the next do's first record) fold to the later one."""
+    from libazahar import _cli
+    from libazahar.inputs import Held, fold
+    script = tmp_path / "dup.txt"
+    script.write_text("5 1 0 0 0 0 0\n# do 2 frames 5..9: next\n5 2 0 0 0 0 0\n9 0 0 0 0 0 0\n")
+    pairs = _cli.parse_script(script)
+    records, _ = fold(pairs, 9, Held())
+    on_five = [records[i + 1] for i in range(0, len(records), 9) if records[i] == 5]
+    assert on_five == [2], on_five                               # one record on frame 5, the later one (buttons 2)
+
+
+def test_a_do_boundary_keeps_one_record_per_frame_in_the_recipe(cli, tmp_path) -> None:
+    """M2: a trailing ``down`` and the next ``do``'s first record on the same frame leave no duplicate frame line."""
+    folder = session(cli, "r10", steps="wait 3; down B")
+    code, done = cli("live", "do", "r10", "up B; press A 2; wait 2", "--embed", "none")
+    assert code == 0, done
+    frames = [int(r[0]) for r in records(folder / "recipe-1.txt")]
+    assert frames == sorted(frames) and len(frames) == len(set(frames)), frames
+
+
+def test_a_zero_frame_do_records_its_inputs_once(cli, tmp_path) -> None:
+    folder = session(cli, "r11", steps="wait 3")
+    for steps in ("down A", "up A", "down B"):
+        code, done = cli("live", "do", "r11", steps, "--embed", "none")
+        assert code == 0 and done["frames"] == 0, done
+    code, done = cli("live", "do", "r11", "wait 2", "--embed", "none")
+    assert code == 0, done
+    rows = records(folder / "recipe-1.txt")
+    frames = [int(r[0]) for r in rows]
+    assert frames == sorted(frames) and len(frames) == len(set(frames)), rows
+    assert rows[-1][0] == "4" and rows[-1][1] != "0", rows       # B is held from frame 4 (the state at the do's start)

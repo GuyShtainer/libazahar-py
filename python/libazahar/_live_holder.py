@@ -109,8 +109,11 @@ class Recipe:
 
     def record(self, frame: int, held: Held, force: bool = False) -> None:
         """Note the whole held state at session frame ``frame``; nothing is written when it did not change."""
-        if self.entries and self.entries[-1][0] == "r" and self.entries[-1][1] == frame:
-            self.entries.pop()                               # the later state on one frame wins
+        index = len(self.entries) - 1
+        while index >= 0 and self.entries[index][0] == "c":  # a ``# do`` comment between two records on one frame (M2)
+            index -= 1
+        if index >= 0 and self.entries[index][1] == frame:
+            del self.entries[index]                          # the later state on one frame wins
             self.last = self._previous()
         if force or held != (self.last if self.last is not None else Held()):
             self.entries.append(("r", frame, held))
