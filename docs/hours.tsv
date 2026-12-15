@@ -355,3 +355,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-15	laz-1103 L2a build: reset + quiet probe, ABI 7	phase-11	a353de210020e2e31	sonnet	build	build	09:04	09:37	0.55	transcript
 2026-12-15	laz-1110 L4 build: live batch parity, live protocol 2	phase-11	aeba7012d4d067bb1	sonnet	build	build	09:04	09:39	0.58	transcript
 2026-12-15	laz-1100 main: wave 1 merges (gold, L2a, L4), wave 2 briefs and launch, save point	phase-11	main	opus	main	process	09:16	09:41	0.42	transcript
+2026-12-15	laz-1109 L3a build: title info + opt-in test app hooks	phase-11	ac48f584945de239b	sonnet	build	build	09:04	09:48	0.73	transcript
