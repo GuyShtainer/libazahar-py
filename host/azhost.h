@@ -4,6 +4,7 @@
 #ifndef AZHOST_H
 #define AZHOST_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #define AZH_ABI_VERSION 7                       /* 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
@@ -109,6 +110,9 @@ int azh_run(const int32_t *inputs, int32_t n, const azh_batch *b, azh_result *ou
 int azh_shot(int32_t screens, int32_t format, const char *path_prefix);  /* PNG: <prefix>_top.png / _bottom.png */
 int azh_save_state(const char *path, int32_t *k_out);    /* k_out: VBlanks the save's drain ran */
 int azh_load_state(const char *path);
+int azh_state_mem_save(void **buf_out, size_t *len_out, int32_t *k_out);  /* an in-memory state (no SD); free it with azh_state_mem_free */
+void azh_state_mem_free(void *buf);
+int azh_state_mem_load(const void *buf, size_t len);      /* the app must be the one it was saved from; the SD is not touched */
 int azh_read(uint32_t addr, uint32_t len, void *buf);    /* AZH_E_NEEDS_LAZPY_CORE on the stock core */
 int azh_write(uint32_t addr, uint32_t len, const void *buf);
 int azh_threads(azh_thread *out, int32_t max, int32_t *count);

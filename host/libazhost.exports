@@ -6,6 +6,9 @@ _azh_run
 _azh_shot
 _azh_save_state
 _azh_load_state
+_azh_state_mem_save
+_azh_state_mem_free
+_azh_state_mem_load
 _azh_read
 _azh_write
 _azh_threads

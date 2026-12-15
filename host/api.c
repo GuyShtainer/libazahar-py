@@ -620,6 +620,21 @@ int azh_load_state(const char *path)
     return azh__state_load(path);
 }
 
+int azh_state_mem_save(void **buf_out, size_t *len_out, int32_t *k_out)
+{
+    return azh__state_mem_save(buf_out, len_out, k_out);
+}
+
+void azh_state_mem_free(void *buf)
+{
+    azh__state_mem_free(buf);
+}
+
+int azh_state_mem_load(const void *buf, size_t len)
+{
+    return azh__state_mem_load(buf, len);
+}
+
 /* the order and core checks of a memory call: after boot like azh_shot, and our core only */
 static int memory_gate(const char *who)
 {
