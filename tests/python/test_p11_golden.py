@@ -30,9 +30,10 @@ SHOTS = (300, 600)
 TICKS = "0"
 # Time fields dropped from every log line: t is osGetTime, a wall-clock reading that moves with the host's clock
 # (test_determinism pins it only through the tick seed; the golden file must not depend on it).
-# The JSON was recorded with the phase 10 host (commit 7738606) and the phase 11 test app (hooks off; deploy D1,
-# 2026-12-15): the guest tick field s= depends on the test app's own code (L3a's hook checks shift it by a few ticks),
-# so the baseline pairs the old host with the new app. The ABI 7 host gave a byte-identical record.
+# The JSON was re-recorded 2026-12-15 (laz-1200 L0) with the phase 11 host (main at 7b491db) and the phase 12 test
+# app (hooks off): against the phase 11 record only the start line's new hooks= field and the first frame's guest
+# tick field s= differ (tests/golden_diff.py checks this field by field). The guest tick depends on the test app's own
+# code (new hook checks shift it by a few ticks), so the baseline pairs the host with the app that is built with it.
 # The start line's addr_global, addr_heap and size describe the test app's own build, which phase 11 changes on
 # purpose (new opt-in hooks move symbols and grow the record), so they are dropped too; mode and the *_at fields stay.
 TIME_FIELDS = re.compile(r"\b(?:t|addr_global|addr_heap|size)=\S+")
