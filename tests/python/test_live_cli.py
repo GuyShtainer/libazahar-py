@@ -134,3 +134,10 @@ def test_save_and_load_state_verbs(cli, tmp_path: Path) -> None:
     code, loaded = cli("live", "load-state", "c8", path, "--no-show")
     assert code == 0 and loaded["frame_total"] == 6
     cli("live", "stop", "c8")
+
+
+def test_plain_start_reply_with_fault_flag_does_not_crash() -> None:
+    """start replies "fault": True (watch on); --plain must print it without treating it as a fault record."""
+    from libazahar import live
+    text = live._plain({"ok": True, "exit_code": 0, "op": "start", "name": "n", "fault": True})
+    assert "exit_code=0" in text and "fault " not in text

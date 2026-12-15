@@ -598,7 +598,7 @@ def _plain(reply: Dict[str, Any]) -> str:
     lines.extend(reply.get("log") or [])
     if reply.get("recipe"):
         lines.append(f"recipe segment={reply['recipe']['segment']} frames={reply['recipe']['frames'][0]}..{reply['recipe']['frames'][1]}")
-    if reply.get("fault"):
+    if isinstance(reply.get("fault"), dict):  # start's reply has "fault": True (the watch is on), not a record
         f = reply["fault"]
         lines.append(f"fault {f['kind']} addr={f['addr']:#x} pc={f['pc']:#x} size={f['size']} frame={f['frame']} count={f['count']}")
     if reply.get("error"):
