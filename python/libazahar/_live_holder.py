@@ -710,10 +710,11 @@ class Holder:
         shown = " ".join(text.split())
         self.recipe.comment(f"do {number} frames {start_s + 1}..{start_s + frames}: {shown}")
         records, _ = fold(list(comp.items), max(comp.frames, 1), held_before) if comp.items else (array("i"), None)
-        for index in range(0, len(records), 9):
+        step = _abi.AZH_INPUT_INTS
+        for index in range(0, len(records), step):
             frame = records[index]
             if frame <= frames:
-                self.recipe.record(start_s + frame, Held(*records[index + 1:index + 9]))
+                self.recipe.record(start_s + frame, Held(*records[index + 1:index + step]))
         if frames == comp.frames and comp.trailing:
             self.recipe.record(start_s + frames + 1, comp.held_after)
         self.recipe.flush()

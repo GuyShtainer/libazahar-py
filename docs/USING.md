@@ -330,9 +330,10 @@ What exact mode changes besides the frame (it is not the stock timing):
 ## 4a. The input script (`azhost --inputs FILE`)
 
 One record per line: `frame buttons touch_x touch_y touch_down circle_x circle_y`, 7 int32 fields, and for
-`python -m libazahar run` optionally `cstick_x cstick_y` after them, 9 fields in all (an 8-field line is an error). The C
-`azhost --inputs` reads 7 fields only, so the C-stick is 0 there. In a 9-field record the C-stick is part of the whole
-held state; a 7-field record leaves it as it was. A live session's recipe writes 9 fields from the first record whose
+`python -m libazahar run` optionally `cstick_x cstick_y` after them (9 fields) and then `accel_x accel_y accel_z gyro_x
+gyro_y gyro_z` (15 fields; milli-g and milli-degrees per second, section 6b). Any other count is an error. `azhost
+--inputs` reads 7, 9 or 15 fields too. In a 9-field record the C-stick is part of the whole held state; a 7-field
+record leaves it as it was; a 7 or 9-field record leaves motion as it was (neutral until a 15-field one). A live session's recipe writes 9 fields from the first record whose
 C-stick is off centre, and on the record that centres it, and 7 otherwise. Fields are separated by
 spaces, tabs or commas. Each field is decimal (with an optional `-`) or `0x` / `0X` hex. A leading `0` does not mean
 octal: `010` is 10 and `0x10` is 16; `0x0x10` is an error.
@@ -364,6 +365,19 @@ on the offsets of the ZL/ZR path (section 4), or on the exact frame with `exact_
 (the host answers the libretro right analog stick). Caveat for the stock core: its default `citra_analog_function`,
 `c_stick_and_touchscreen`, also moves its touch pointer with the right stick; our profile sets `c_stick`
 (`host/options-default.txt`), so there the stick moves only the C-stick.
+
+## 6b. Motion (accelerometer and gyroscope)
+
+`Motion(accel_x, accel_y, accel_z, gyro_x, gyro_y, gyro_z)` holds the 3DS motion sensors until changed: accel in
+milli-g (1000 = 1 g, limit 16000 per axis; the default is `accel_z=-1000`, the console lying flat), gyro in
+milli-degrees per second (limit 1000000 per axis). It reaches the guest only when the instance is made with
+`Emulator(..., motion=True)` (CLI: `run --motion`), which sets the core option `citra_enable_motion=enabled`; without
+it the core keeps its own emulated motion and the held values are ignored. Pass it as an input item
+(`inputs=[(10, Motion(500, 0, -866))]`) or `emu.set_input(motion=Motion(...))`; a script line of 15 fields sets it
+(section 4a). The guest's accel is exact: milli-g times 512 / 1000 as a signed 16-bit value. The gyro is scaled by the
+core from the host's frame time and is not repeatable: a run that goes faster than 60 frames per second shows a
+fraction of the nominal value (0.01 to 0.09 of it unpaced, about 1.0 to 1.5 with about 16 ms per frame), so test gyro
+by sign and non-zero, never by value.
 
 ## 7. Stops
 

@@ -21,7 +21,7 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import List, Optional, Tuple
 
 from .errors import ArgumentError
@@ -119,7 +119,7 @@ class _Builder:
         """The whole held button mask becomes ``mask`` at ``frame`` (nothing when it already is)."""
         if mask == self.held.buttons:
             return
-        self.held = Held(mask, *self.held.as_record(0)[2:])
+        self.held = replace(self.held, buttons=mask)
         if self.items and self.items[-1][0] == frame and isinstance(self.items[-1][1], Buttons):
             self.items.pop()                        # two changes on one frame fold into the last one
         self.items.append((frame, Buttons(mask)))
