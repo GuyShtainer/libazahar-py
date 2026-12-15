@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-15 10:27
+As of: 2026-12-15 10:29
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -12,6 +12,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - laz-1104 (agent main): L2b merged e608d66 (in-memory states); 100-cycle RSS waits for D2.
 - laz-1101 (agent main): L1 merged 35a65ef (memory domains, search; 1101, 1102); Windows run waits for D2.
 - laz-1106 (agent main): L3b merged c26107f (cheats, keyboard text); its Windows paths wait for D2 (1106, 1107).
+- laz-1100 (agent a3af5dfc7d74098a1, sonnet): deploy D2 on the PC (brief docs/briefs/p11-d2.md); restage the live install after it.
 - laz-1110 (agent ad482af69c569ee22, sonnet): L7a p11-live2, live verbs domains, search, reset, title (brief docs/briefs/p11-live2a.md).
 - laz-1000 (main): phase 10 live sessions. All lanes merged; PC install 8778ea7b68, host DLL D:\lazpy\live\host\fadead6103
   (stage: runs/p10/l2/stageup + locked-install.sh via runs/p8/bin/pc). Left: Mac gate rerun and M4 (steps 4-5).
