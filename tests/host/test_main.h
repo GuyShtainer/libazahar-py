@@ -24,6 +24,7 @@ void test_watch(void);
 void test_profile(void);
 void test_abi6(void);
 void test_abi7(void);
+void test_abi9(void);
 void test_motion(void);
 void test_mic(void);
 

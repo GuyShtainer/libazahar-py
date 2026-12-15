@@ -414,3 +414,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-15	laz-1200 main: merge gate, mic-gate rerun, wave 3 launch	phase-12	main	opus	main	process	23:27	23:29	0.03	transcript
 2026-12-15	laz-1200 D2 PC deploy of the ABI 9 DLL	phase-12	afb2c7bd57a69dc13	sonnet	measure	build	23:29	23:43	0.23	transcript
 2026-12-15	laz-1200 main: Windows mic gate (Makefile rule, no shell mkdir), PC rerun 3 passed x2	phase-12	main	opus	main	build	23:43	23:58	0.25	transcript
+2026-12-16	laz-1200 main: tests/host/test_abi9.c	phase-12	main	opus	main	build	23:58	00:00	0.03	transcript

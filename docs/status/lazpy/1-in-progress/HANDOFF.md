@@ -30,7 +30,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
    and LAZ_CORE_OLD=runs/p9/core-lazpy2/azahar_lazpy_libretro.dylib at load < 10; close laz-1100.
 3. Phase 12 (laz-1200, plan docs/plans/phase-12.md Rev 1, section 6/8 staging): L0 merged 9e417be; spikes both SHIP;
    L1 (right eye host) and L2 (mic host) running. Next: merge L1 and L2 (join the ABI 9 line and D5's one-line
-   conflicts), write tests/host/test_abi9.c; D2 done 23:58 (Windows mic gate fixed; PC scratch D:\lazpy\p8\p12-d2 and p12-d2-c4 to clear at phase end), then wave 3 L3a/L3b, D2b, wave 4
+   conflicts), test_abi9.c done 00:00; D2 done 23:58 (Windows mic gate fixed; PC scratch D:\lazpy\p8\p12-d2 and p12-d2-c4 to clear at phase end), then wave 3 L3a/L3b, D2b, wave 4
    L4/E, R (opus), F, D3. HOME (1108) parked to phase 13. Then phase 13 core wave (1108 HOME patch, 1111, 1112, 1115,
    mic read size, touch fix under stereo). Guy asked 21:0x for a full-finish estimate: ~24 work hours.
 4. The 3DP session was told of the PC install at 19:23 (7028228308, ABI 8, protocol 4): answer its failing verbs first.
