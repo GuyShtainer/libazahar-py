@@ -344,3 +344,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-15	laz-1010 research: feature inventory vs libmgba-py, mGBA scripting and the 3DS	phase-10	a86c1298a1eeac283	opus	consult	process	07:06	07:23	0.28	transcript
 2026-12-15	laz-1008 P build: live memory peek and per-do watch	phase-10	a701c5cf0d493ac40	sonnet	build	build	07:26	07:46	0.33	transcript
 2026-12-15	laz-1000 main: research filing, peek merge + gate, PC stage + peek smoke, records	phase-10	main	opus	main	process	07:25	07:58	0.55	transcript
+2026-12-15	laz-1009 S build: save-state on a big SD (hard link, scaled wait, --timeout, put, fixture, m4)	phase-10	a12fea138fe58593a	sonnet	build	build	07:26	08:14	0.80	transcript
+2026-12-15	laz-1000 main: state merge (USING conflict), save point	phase-10	main	opus	main	process	07:58	08:20	0.37	transcript

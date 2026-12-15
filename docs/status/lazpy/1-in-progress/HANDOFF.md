@@ -1,44 +1,39 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-15 07:53
+As of: 2026-12-15 08:12
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-- laz-1000 (main): phase 10 live session, plan rev 1.2 (docs/plans/phase-10.md). All four lanes merged: Mac cut
-  d1a1ebd, hardening 6a3c963, recipe 57efb08, PC half 835c27a (fast tier on main 580 passed). PC install a8b13cf719 (F2 + live peek merged; peek smoke ok on the PC) (stage: runs/p10/l2/stageup + locked-install.sh via runs/p8/bin/pc).
-- laz-1009 (agent a12fea138fe58593a, sonnet): save-state on a big SD (Windows hard link, scaled wait, --timeout, relative
-  put, tests stop holders, m4 Windows guard), brief docs/briefs/p10-S.md, worktree .claude/worktrees/p10-state from dbb9095.
+- laz-1000 (main): phase 10 live session, plan rev 1.2 (docs/plans/phase-10.md). Lanes, fix rounds F1+F2, C-stick,
+  peek (laz-1008) all merged. PC install a8b13cf719 (stage: runs/p10/l2/stageup + locked-install.sh via runs/p8/bin/pc).
+- laz-1009 (main): big-SD save-state merged fd327b4 (lane agent a12fea138fe58593a; PC proof 1 GB --sd-link: save
+  24.7 s -> 0.7 s, load 47.7 s -> 1.3 s, 0 MB per state). Left: the PC live install still points at the OLD host DLL
+  (C:\lazpy\deploy-py-0bc0268abc\build\libazhost.dll, sha 8194f28b, in runs/p10/l2/stageup/install.sh).
 - laz-900 / 909 / 911 (main): paused; phase 9 left only the quiet Mac reruns (step 6). laz-500: paused.
 
 ## Next steps, in order
-1. (done 05:54: the sibling session has the PC commands and runs one live session on the PC; it sends any failing
-   verb's JSON error here. Answer those first.)
-2. F2 hands back: merge, fast tier (baseline 621 passed / 15 skipped), live slow files, remove worktree, re-stage the
-   PC (runs/p10/l2/stageup: `stage_live.py stage --out runs/p10/l2/stageup/stage --repo . --testapp build/testapp.3dsx`,
-   then `sh runs/p8/bin/pc runs/p10/l2/stageup p10-pc-stage locked-install.sh`), tell the requester the new id.
-   (Done: C-stick 6884e3c, guest PASS per the requester; F1 merged after it.)
-3. M4: the end-to-end proof of plan section 6 on Mac and PC (runs/p10/e2e-<mac|pc>.txt), then phase 10 close;
-   v1.5.0 only on Guy's word.
-5. Old phase-9 steps below (renumbered from here on).
-6. Quiet Mac rerun (background, under `sh tools/maclock.sh take p9`): test_state_boot alone
-   (runs/p9/909b/ab-stateboot.sh pattern) and the Mac fresh clone (runs/p9/911/quiet.sh, waits for load < 10). Then
-   909 and 911 to done; 900 to done with phase 9's close.
-2. The release page's notes still say "Not yet run" for macOS; docs/release-notes/v1.4.0.md now has the results.
-   `gh release edit v1.4.0 --notes-file docs/release-notes/v1.4.0.md` is outward-facing: ask Guy first.
-3. The PC STAMP full redeploy (deploy_py.py + deploy_win.py) for v1.4.0, when the PC is quiet; tell Gen3D, 3DP and
-   3DS-MCP the new deploy ids first.
-4. ClearCache (scan 10:4x, own data only): SAFE 0. ASK (Guy's yes): the 11 phase-9 lane worktrees in
-   .claude/worktrees (0.8 GB). All merged in content: their "not on main" commits are pre-rewrite copies (each subject
-   is on main). Spent run folders (1.5 GB): runs/p9/911/clone, pre, pre2, pre3, staged-audit, runs/p9/912/dl,
-   runs/p9/909b. Also /tmp/p9-apply.rcXt (0.41 GB, a leftover unpack). Trash only with Guy's word, then log.
-5. Old clones: 3DP and 3DS-MCP were told of the rewrite 08:2x (3DP passes it to Gen3D).
+1. laz-1009 deploy: build libazhost.dll from main on the PC (llvm-mingw, runners.md ~127; lane dir D:\lazpy\p8\p10-dll,
+   `make test-host`), copy it to a NEW folder D:\lazpy\live\host\<sha>\, point install.sh's --host-dll/--host-sha at
+   it, re-stage, smoke a save-state with a big --sd-link file, tell the requester the new id; 1009 to done.
+2. The requester sends failing verbs' JSON errors here (it runs live sessions on the PC): answer those first.
+3. Mac gates are load-blocked (load ~120 at 08:1x): live slow files BootError at baseline too. Rerun the merged
+   main's fast tier + live slow files when load < 30 (baseline: fast 649 passed + known load flakes).
+4. M4: the end-to-end proof of plan section 6 on Mac and PC (runs/p10/e2e-<mac|pc>.txt), then phase 10 close
+   (laz-1006 to done); v1.5.0 only on Guy's word.
+5. Phase 11 (laz-1100, feature parity, 14 steps filed from docs/research/feature-gap.md): opus plan + one review.
+6. Quiet Mac rerun (phase 9, under `sh tools/maclock.sh take p9`): runs/p9/909b/ab-stateboot.sh pattern and
+   runs/p9/911/quiet.sh (waits for load < 10). Then 909, 911, 900 to done.
+7. The release page's notes edit (`gh release edit v1.4.0 --notes-file docs/release-notes/v1.4.0.md`): ask Guy.
+8. The PC STAMP full redeploy for v1.4.0, when quiet; tell Gen3D, 3DP and 3DS-MCP the new deploy ids first.
+9. ClearCache ASK (Guy's yes): 11 phase-9 lane worktrees (0.8 GB), spent run folders runs/p9/* (1.5 GB),
+   /tmp/p9-apply.rcXt (0.41 GB).
 
 ## Waiting on Guy (only what blocks a step above)
-- 6 orphan fake-holder python processes from L2 part 1 are left on the PC (2 entries in D:\lazpy\p8\p10-pc\tmp); the
-  permission check refused the builder's kill; Guy ends them or says to (laz-1003 notes).
+- 6 orphan fake-holder python processes from L2 part 1 may still be on the PC (2 entries in D:\lazpy\p8\p10-pc\tmp);
+  the permission check refused the builder's kill; Guy ends them or says to (laz-1003 notes). Lanes since killed only their own.
 - NIGHT DECISION 2026-12-15 03:54 (laz-1000): live sessions on the PC count against the requester's RAM check, not our
   two-copies rule; keep or flip (LAZ_LIVE_MAX=1).
 - The release page notes edit (step 2) and the ClearCache trash (step 4).
