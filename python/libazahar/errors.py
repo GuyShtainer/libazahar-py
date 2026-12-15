@@ -45,7 +45,7 @@ def _state(exc: LibAzaharError) -> dict:
 def _shot_key(path: Path) -> tuple:
     """(folder, the shot's prefix): ``<prefix>_top.png`` and ``<prefix>_bottom.png`` share one."""
     stem = path.stem
-    for tail in ("_top", "_bottom"):
+    for tail in ("_top", "_bottom", "_right"):
         if stem.endswith(tail):
             stem = stem[:-len(tail)]
     return (path.parent, stem)

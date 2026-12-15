@@ -257,6 +257,10 @@ class Holder:
             extra["keyboard_text"] = cfg["keyboard_text"]
         if cfg.get("motion"):
             extra["motion"] = True
+        if cfg.get("stereo"):
+            extra["stereo"] = True
+        if cfg.get("mic"):
+            extra["mic"] = Path(cfg["mic"])
         self.emu = self.factory(cfg["app"], self.dir, sd_seed=None, state=state, elf=cfg.get("elf"),
                                 boot_timeout=float(cfg["boot_timeout"]), **extra)
         if state is not None:
@@ -339,6 +343,8 @@ class Holder:
                   *self._watch_header(),
                   *([f"# cheats: {cfg['cheats']}"] if cfg.get("cheats") else []),
                   *([f"# keyboard-text: {cfg['keyboard_text']}"] if cfg.get("keyboard_text") is not None else []),
+                  *(["# stereo: on"] if cfg.get("stereo") else []),
+                  *([f"# mic: {cfg['mic']}"] if cfg.get("mic") else []),
                   *(["# motion: on", f"# caveat: {GYRO_CAVEAT}"] if cfg.get("motion") else []),
                   *[f"# sd-file: {s}={r}" for s, r in cfg["sd_files"]],
                   *[f"# sd-link: {s}={r}" for s, r in cfg["sd_links"]],
@@ -524,12 +530,18 @@ class Holder:
         return handlers[op](args)
 
     # ---- ops ----
-    def _rename_pair(self, top: Path, bottom: Path, total: int, prefix: str) -> Dict[str, Any]:
+    def _rename_pair(self, top: Path, bottom: Path, total: int, prefix: str, right: Optional[Path] = None) -> Dict[str, Any]:
+        """Move a shot's PNGs to their final names; the reply gains ``right`` (a path) when the session is stereo."""
         shots = self.dir / "shots"
         new_top, new_bottom = shots / f"{prefix}-top.png", shots / f"{prefix}-bottom.png"
         os.replace(top, new_top)
         os.replace(bottom, new_bottom)
-        return {"frame_total": total, "top": str(new_top), "bottom": str(new_bottom)}
+        reply = {"frame_total": total, "top": str(new_top), "bottom": str(new_bottom)}
+        if right is not None:
+            new_right = shots / f"{prefix}-right.png"
+            os.replace(right, new_right)
+            reply["right"] = str(new_right)
+        return reply
 
     def _take_shot(self, number: Optional[int] = None) -> Dict[str, Any]:
         """A shot of the frame now, named for ``number`` (a new sequence number when None)."""
@@ -537,8 +549,8 @@ class Holder:
         if number is None:
             self.seq += 1
             number = self.seq
-        top, bottom = self.emu.shot(self.dir / "shots" / f"tmp-{number:04d}")
-        return self._rename_pair(top, bottom, total, f"do-{number:04d}-f{total:06d}")
+        top, bottom, *right = self.emu.shot(self.dir / "shots" / f"tmp-{number:04d}")
+        return self._rename_pair(top, bottom, total, f"do-{number:04d}-f{total:06d}", right[0] if right else None)
 
     def _run_steps(self, text: str, auto_shot: bool, label: Optional[str] = None, audio: bool = False) -> Dict[str, Any]:
         """Compile and run one ``do`` and build its reply (D8). Raises what the emulator raises."""
@@ -574,7 +586,7 @@ class Holder:
             for frame in sorted(result.shots):
                 shot = result.shots[frame]
                 shots.append(self._rename_pair(shot.top, shot.bottom, shot.frame_total,
-                                               f"do-{number:04d}-f{shot.frame_total:06d}"))
+                                               f"do-{number:04d}-f{shot.frame_total:06d}", shot.right))
         wav = self._save_wav(result, number) if audio and result is not None else None
         until_hit = comp.until is not None and stopped == "sd_text"     # an until that found its text is a whole do
         complete = result is None or ((frames == comp.frames or until_hit) and stopped not in ("fault", "guest_exited"))
@@ -852,7 +864,8 @@ class Holder:
 
     def _status(self, args: Dict[str, Any]) -> Dict[str, Any]:
         return {"ok": True, "exit_code": 0, "op": "status", "session": self.name, "frame_total": self.emu.frame_total,
-                "idle_s": round(time.monotonic() - self.idle_since, 1), "segment": self.segment, "protocol": LIVE_PROTOCOL}
+                "idle_s": round(time.monotonic() - self.idle_since, 1), "segment": self.segment, "protocol": LIVE_PROTOCOL,
+                "stereo": bool(self.session.get("stereo")), "mic": self.session.get("mic")}
 
     def _last(self, args: Dict[str, Any]) -> Dict[str, Any]:
         try:

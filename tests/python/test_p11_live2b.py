@@ -79,7 +79,8 @@ def test_cheats_file_is_copied_into_the_session_before_boot(env, tmp_path):
 def test_a_plain_start_passes_no_new_options(env):
     s = live.start("c2", env)
     try:
-        assert json.loads((s.folder / "fake-boot.json").read_text()) == {"cheats": None, "keyboard_text": None, "motion": False}
+        assert json.loads((s.folder / "fake-boot.json").read_text()) == {"cheats": None, "keyboard_text": None, "motion": False,
+                                                                                 "stereo": False, "mic": None}
     finally:
         s.stop()
 

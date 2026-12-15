@@ -87,6 +87,8 @@ def _argv(lines: List[str], segment: int, top: int, trimmed: Path) -> List[str]:
     argv += _pair_flags(lines, "cheats", "--cheats")
     if state.startswith("none"):                                    # a state carries its own console name: no --keyboard-text with it
         argv += _pair_flags(lines, "keyboard-text", "--keyboard-text")
+    argv += ["--stereo"] * ("on" in _values(lines, "stereo"))       # live start --stereo: the right eye is saved too
+    argv += _pair_flags(lines, "mic", "--mic")                      # live start --mic: the session's copy of the WAV
     argv += ["--motion"] * ("on" in _values(lines, "motion"))       # live start --motion: the 15-field records reach the guest
     if segment == 1:
         seed = (_values(lines, "seed") or ["none"])[0].split(" (a replay")[0]
