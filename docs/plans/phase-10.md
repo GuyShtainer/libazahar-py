@@ -441,7 +441,9 @@ New (in `python/libazahar/` unless noted):
 | `tests/python/fakeholder.py` | 20 | L1 | runs `_live_holder.serve` with `fakeemu`, for spawn and CLI tests with no emulator |
 | `tests/python/test_live_steps.py` | 170 | L1 | the step table, masks, limits, errors |
 | `tests/python/test_live_session.py` | 280 | L1, L4 | fast: the real spawn and socket with `fakeholder` |
-| `tests/python/test_live_session_live.py` | 240 | L1, L3, L4 | slow: testapp E2E, exact frames, the probe fault, recipe replay |
+| `tests/python/test_live_session_live.py` | 240 | L1 | slow: testapp E2E, exact frames, the probe fault |
+| `_live_recipe.py`, `tests/python/test_run_replay_flags.py`, `test_live_recipe.py`, `test_live_recipe_live.py` | 350 | L3 | the recipe reader and trimmer; `run` flag tests; fast and slow replay tests (rev 1.1: own files, so L3 and L4 run in parallel) |
+| `tests/python/test_live_harden.py`, `test_live_harden_live.py` | 300 | L4 | fast and slow hardening tests (rev 1.1) |
 | `tests/live_ssh_check.py` | 140 | L2 | generic: `--ssh ARGV --python P --cmd C --app A`; no host names inside |
 
 Changed:
@@ -451,11 +453,13 @@ Changed:
 | `_slots.py:149` | add `probe_free(path) -> bool` and `try_lock(path) -> Optional[Slot]` beside `_try_round` | L1 |
 | `_cli.py:276-304` | the probe bodies move to `_slots.probe_free`; `_slot_is_free(folder, index)` stays as a one-line wrapper (`test_cli.py:280-289` patches it); `slot_report` (`:307`) unchanged | L1 |
 | `_cli.py:421-447`, `:450-453` | the `live` tree and its dispatch | L1 |
-| `_cli.py:421-447`, `:192-204`, `:253` | `run --exact-inputs`, `--stop-on-fault`, `--sd-file`; a fault exits 11 | L3 |
+| `_cli.py:400-418`, `:189-201`, `:250` | `run --exact-inputs`, `--stop-on-fault`, `--sd-file`, `--sd-link`; a fault exits 11 | L3 |
 | `emulator.py:232` | `sd_folder(workdir)` helper, used there (no behaviour change) | L1 |
 | `errors.py` | `SessionNotFound`, `SessionEnded` (exit 14) | L1 |
 | `__init__.py` | lazy `live` export | L1 |
-| `docs/USING.md` | 2b "Live sessions"; 2a the `run` flags; 3 code 14; 15 `LAZ_LIVE_*`; 15a the Windows routes, `pythonw`, the ACL, states copying linked files | L4 (L1 drafts 2b for the handover) |
+| `docs/USING.md` | 2b "Live sessions"; 3 code 14; 15 `LAZ_LIVE_*`; 20 the live API | L4 (from L1's 2b draft) |
+| `docs/USING.md` | 2a's `run` paragraph (the new flags); the end of 10a (replaying a live session) | L3 |
+| `docs/USING.md` | 15a the Windows routes, `pythonw`, the ACL, states copying linked files | L2 |
 | `docs/STATUS.md`, the release-notes draft | phase 10 lines | L4 |
 | `docs/map/*`, `docs/storage/in-use.tsv` | regenerated or added by the main loop at launch and merge | main |
 
@@ -578,57 +582,58 @@ Gates (PC):
 - ssh check: `ssh-check: ok start=<s>s do=<s>s survive5m=yes stop=clean`;
 - with the planted RED: `ssh-check: FAIL session died after call 1`.
 
-### L3 `p10-recipe`: replay with `run` (about 1.5 h)
+### L3 `p10-recipe`: replay with `run` (about 1.5 h; brief `docs/briefs/p10-L3.md`)
 
-1. `run --exact-inputs`, `--stop-on-fault` and `--sd-file`:
-   - `--sd-file` prebuilds the workdir's SD with `_live_sd.populate`, then `sd_seed=None`;
-   - a fault exits 11 in `command_run` with `fault` in its JSON;
-   - without a lazpy.3 core, `--exact-inputs` exits 13 with `NeedsLazpyCore`.
-2. `live recipe` per D11: the trimmed copy, `--out`, segment headers, ended names.
-3. Slow `test_recipe_replays`. Logs are compared with `tests/testapp_log.parse_log`. PNGs are decoded with
-   `tests/testapp_log.read_png` and compared with `images.compare(..., max_delta=0)`. `images.digest` takes arrays,
-   not paths (`images.py:34`).
+Rev 1.1, after L1 merged (d1a1ebd + 6c24ea7): the holder already writes `recipe-<seg>.txt` (header, `# do` and drain
+comments, 7-field records); L3 adds the reader, the trimmed copy and the `run` flags. It runs in parallel with L4.
+1. `run --exact-inputs`, `--stop-on-fault`, `--sd-file SRC=REL` and (new in 1.1) `--sd-link SRC=REL`, so a replay of
+   a linked game file never copies it. Either SD flag prebuilds the workdir's SD with `_live_sd.populate` in the
+   holder's order (`_live_holder.py:204-214`), then `sd_seed=None`. A fault exits 11 in `command_run` (`_cli.py:250`)
+   with a top-level `fault` in its JSON. Without a lazpy.3 core, `--exact-inputs` exits 13 (`NeedsLazpyCore`).
+2. `live recipe` per D11 in a new `_live_recipe.py`, reading only the recipe file's header (so it works after
+   `clean`): T from the `# do`/drain comments, the trimmed copy, `--out`, segment 2+ with `--state` and no SD flags,
+   `_ended/` names. Two hooks in `live.py` (a `_run_verb` branch, a verb block).
+3. Slow `tests/python/test_live_recipe_live.py`, three cases. Logs via `testapp_log.parse_log`, PNGs via
+   `images.compare(..., max_delta=0)` on paths.
    - Case 1, buttons, `hold`, `touch`, `circle`, `down`/`up all`, ending on a `hold` (a trailing release): the fields
      `v,s,k,t,tx,ty,td,cx,cy` match frame for frame, the PNGs are equal, and the printed command exits 0.
-   - Case 2, with a save-state in the middle: reported. A red only on the drain frames is a finding, not a weakened
-     test.
-   - Case 3, segment 2: it replays without an error, and equality is reported.
-   **Planted RED:** every record frame +1. The match goes red at the first input.
-4. One PC run of `test_recipe_replays`.
+   - Case 2, with a save-state in the middle: frames before the drain asserted; after it, the first difference is
+     reported (R3), not asserted.
+   - Case 3, segment 2: it replays without an error, and equality is reported (R4).
+   **Planted RED:** every record frame +1 (`_live_holder.py:489`). The match goes red at the first input.
+4. Docs: USING 2a's `run` paragraph and a closing paragraph of 10a only (L4 owns the rest of the file).
+5. No PC run in the lane: a PC live session needs L2. The main loop runs the recipe case on the PC in section 6.
 
-Gate: Mac fast `N passed`; Mac slow `test_recipe_replays` → `3 passed`; PC the same.
+Gate: Mac fast `N passed`; Mac slow `test_live_recipe_live.py` + `test_live_session_live.py` → `5 passed`, 0
+skipped; `docs_check` exit 0.
 
-### L4 `p10-harden`: cap, idle, ALONE, deaths, docs (about 2 h)
+### L4 `p10-harden`: cap, idle, ALONE, deaths, docs (about 2 h; brief `docs/briefs/p10-L4.md`)
 
-1. **Cap.**
-   - Two `fakeholder` sessions, then a 3rd `start` exits 13, `cap 2 of 2`, in under 1 s, with no spawn (the test
-     counts spawns).
-   - `--max 4` allows 4. `--max 5` is exit 2.
-   - **Planted RED:** the pre-spawn probe skipped. The spawn count goes red.
-2. **Idle.**
-   - With `LAZ_LIVE_IDLE_S=3`, the session ends within 10 s with reason `idle`, and both pids are gone.
-   - A `do` that runs longer than `LAZ_LIVE_IDLE_S` survives.
-   - **Planted RED:** the watchdog ignores `serve_lock`. The long `do` dies.
-3. **ALONE.**
-   - With `LAZ_LIVE_ALONE_FILE` set to a `tmp_path` file: `start` exits 13; `LAZ_LIVE_ALONE_OK=1` lets it start;
-     creating the file ends a live session within 40 s with reason `alone`.
-   - `copy-sd` on the ended session still works.
-4. **Fault, the `--fault off` form.** The probe app with `fault_frame=80`, as in `p9_probe.boot_probe`
-   (`tests/python/p9_probe.py:26-35`). Record what the core does and document it. L1 already proves the default form.
-5. **Stale and killed holders.**
-   - A holder killed with SIGKILL or `TerminateProcess` shows in `list` as `dead`.
-   - `start` on that name moves it to `_ended/`.
-   - `clean` keeps the recipes; `clean --all` removes everything.
-6. **A worker killed mid-`do`.** The client gets exit 13 and `end.json` reason `crashed`. A client killed mid-`do`
-   leaves the session alive, and `last` returns the reply.
-7. **Docs.**
-   - USING 2b, written for the requester's flow: every verb, the step table, the JSON, the folder, the SD rules, the
-     PC wrapper pattern without host names. It maps the spec's `--save P` to `--sd-file`.
-   - USING 2a, 3, 15 and 15a, and `docs/STATUS.md`.
-   - `python3 -I tools/docs_check.py` and `tools/skips_check.py` must be green.
-8. One PC run of the slow L4 tests.
+Rev 1.1, after L1 merged: the 3rd-start cap test exists (`test_live_session.py:237`), and a client killed mid-`do`
+is covered (`:214`). L1 found that a plain `stop` removes `sys/`, so `copy-sd` afterwards exits 2.
+1. **copy-sd after a plain stop.** The behaviour stays (a plain stop frees the disk); the end record gains
+   `sd_kept`, and `copy-sd` says "use stop --keep". **Planted RED:** the check dropped.
+2. **Cap.** `--max 4` allows 4, `--max 5` exit 2, `LAZ_LIVE_MAX=1` and `=9`; the race for the last slot (two starts,
+   `--max 1`: one ready, one exit 13, no loser holder left). **Planted RED:** `_take_live_slot` takes no slot.
+3. **Idle.** `LAZ_LIVE_IDLE_S=2` ends `idle` in 10 s; a `do` longer than the limit survives; `--idle 0` stays.
+   **Planted RED:** the watchdog ignores `serve_lock`. One slow real-core idle run.
+4. **ALONE.** `start` refused with the file; `LAZ_LIVE_ALONE_OK=1` starts and (fix in 1.1) is not ended by its own
+   ALONE file; a file that appears mid-`do` ends the session `alone` after that `do`; `copy-sd` works after.
+   **Planted RED:** the `_watch` ALONE check removed.
+5. **Stale and killed holders.** SIGKILL → `dead`; `start` moves it to `_ended/`; `clean` keeps the recipes; `clean
+   --all` removes everything.
+6. **A worker killed mid-`do`** (slow): exit 13, `end.json` reason `crashed`. **Planted RED:** `crashed` mapped to 0.
+7. **Fault, the `--fault off` form** (slow): the probe app with `fault_frame=80`; record and document what happens.
+8. **Docs.** USING 2b from L1's draft (with the copy-sd note, the N+1 cost of `press`/`touch`, the one-frame
+   `load-state` show), 3 (code 14), 15 (`LAZ_LIVE_*`), 20 (the live API), `docs/STATUS.md`, a v1.5.0 notes draft.
+   USING 15a's live paragraph moves to L2, which alone knows the Windows route. 2a's `run` paragraph and 10a are
+   L3's.
+9. No PC run in the lane (needs L2); the main loop runs the idle and fault cases on the PC in section 6.
 
-Gate: Mac fast `N passed`; Mac slow `test_live_session_live.py` all passed, 0 skipped; PC the same; `docs_check: ok`.
+File split for the parallel run: `live.py` and `_live_holder.py` are shared by function (each brief has the table);
+`_cli.py` is L3's alone; `fakeemu.py` L4's alone; `USING.md` by section. The main loop merges L3 and L4.
+Gate: Mac fast `N passed`; Mac slow `test_live_harden_live.py` + `test_live_session_live.py` → `5 passed`, 0
+skipped; `docs_check` exit 0.
 
 ### R and F
 
@@ -764,3 +769,15 @@ Requester's answers folded in:
 - a cap of 2 per host with `--max` up to 4 (D5);
 - no C-stick or drag in v1 (section 10);
 - `copy-sd REL DEST` (D12).
+
+## 13. Rev 1.1 (after L1 merged, 2026-12-15)
+
+What L1's as-built changed in the later lanes (L1 report findings):
+- the holder already writes the recipe, so L3 is a reader, a trimmer and the `run` flags; `run` also gains
+  `--sd-link`;
+- a plain `stop` removes the SD card: L4 adds `sd_kept` to the end record and a clear `copy-sd` error, and 2b says it;
+- `press`/`touch N` cost N+1 frames, and `load-state` shows one frame: both go in 2b;
+- `LAZ_LIVE_ALONE_OK=1` let the owner start but the watchdog would still end it: L4 fixes `_watch`;
+- L3 and L4 run in parallel on their own test files and split `live.py`, `_live_holder.py` and `USING.md` by function
+  or section (the tables in the two briefs); USING 15a goes to L2;
+- the lane PC runs move into section 6 (they need L2's Windows half).
