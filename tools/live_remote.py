@@ -9,6 +9,9 @@ and ``copy-sd``, which also use scp. The config (``--config``, else the ``LAZ_LI
     {"ssh": [ssh argv ending with the host], "scp": [scp argv without the host], "host": "user@host",
      "python": "the PC's base python.exe", "launcher": "the PC's live_pc.py", "live": "the PC's live folder"}
 
+A user name with a space cannot go in ``host`` (scp refuses it): put the bare host in ``host`` and add
+``"-o", "User=\"the name\""`` to the ``scp`` argv (the ssh argv takes ``user@host`` as it is).
+
 The program prints one JSON object and exits with its ``exit_code`` (through PowerShell a bare exit code arrives as 1,
 so the PC side ends with ``exit $LASTEXITCODE`` and the reply carries the code too). Shots come back as files in
 ``--out/<NAME>/``; the base64 fields are dropped. Standard library only.
