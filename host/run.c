@@ -12,6 +12,7 @@
 
 
 static azh_held held;                   /* the held input state; written only between retro_run calls */
+static azh_held polled;                 /* ABI 8: the copy input_poll_cb takes; the sensor callbacks read this one */
 static int64_t vblanks_total;           /* input_poll_cb calls since boot */
 static pthread_t run_thread;            /* the thread inside retro_run, for the callbacks' assert */
 static int run_active;
@@ -32,6 +33,28 @@ static void input_poll_cb(void)
 {
     assert(run_active == 0 || pthread_equal(pthread_self(), run_thread));
     vblanks_total++;
+    polled = held;                      /* the moment the core latches the rest: sensors hold across the frame */
+}
+
+/* libretro sensor interface (ABI 8): accel and gyro on port 0 answered from the poll-time copy; no illuminance */
+static bool set_sensor_state_cb(unsigned port, enum retro_sensor_action action, unsigned rate)
+{
+    (void)rate;
+    return port == 0u && (action == RETRO_SENSOR_ACCELEROMETER_ENABLE || action == RETRO_SENSOR_ACCELEROMETER_DISABLE ||
+                          action == RETRO_SENSOR_GYROSCOPE_ENABLE || action == RETRO_SENSOR_GYROSCOPE_DISABLE);
+}
+
+static float get_sensor_input_cb(unsigned port, unsigned id)
+{
+    assert(run_active == 0 || pthread_equal(pthread_self(), run_thread));
+    return (port == 0u) ? azh__held_sensor(&polled, id) : 0.0f;
+}
+
+void azh__sensor_interface(struct retro_sensor_interface *out)
+{
+    assert(out != NULL);
+    out->set_sensor_state = set_sensor_state_cb;
+    out->get_sensor_input = get_sensor_input_cb;
 }
 
 void azh__input_set(const azh_held *h)
@@ -49,6 +72,8 @@ void azh__input_get(azh_held *h)
 void azh__input_install(void)
 {
     assert(azh_g.core.set_input_state != NULL && azh_g.core.set_input_poll != NULL);
+    azh__held_neutral(&held);           /* accel z -1000: the held record before any input is a 3DS lying flat */
+    polled = held;
     azh_g.core.set_input_poll(input_poll_cb);
     azh_g.core.set_input_state(input_state_cb);
 }

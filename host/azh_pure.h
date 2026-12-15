@@ -48,9 +48,16 @@ void azh__fault_add(azh_fault_acc *a, int64_t frame, uint32_t addr, uint32_t pc,
 int azh__fault_note(azh_fault_acc *a, int64_t frame, int n, uint32_t addr, uint32_t pc, uint32_t kind, uint32_t size);
 /* input.c */
 typedef struct { uint32_t buttons; int32_t touch_x, touch_y, touch_down, circle_x, circle_y, cstick_x, cstick_y;
+                 int32_t accel_x, accel_y, accel_z, gyro_x, gyro_y, gyro_z;     /* ABI 8: milli-g, milli-deg/s */
                  uint16_t retro_mask; int16_t ptr_x, ptr_y; } azh_held;
 int azh__input_validate(const int32_t *rec, int32_t n, int32_t frames, char *err, size_t errcap);
 void azh__held_from_record(azh_held *h, const int32_t rec[AZH_INPUT_INTS]);
+void azh__held_neutral(azh_held *h);                         /* nothing held, accel (0, 0, -1000), gyro 0 */
+/* the libretro sensor query (ABI 8): ids 0-2 accel in g, 3-5 gyro in radians per second (the core converts back to
+ * degrees), anything else 0.0. */
+float azh__held_sensor(const azh_held *h, unsigned id);
+/* a script line of k fields is a record only for 7, 9 or 15 fields */
+int azh__script_count_ok(int k);
 int16_t azh__held_query(const azh_held *h, unsigned port, unsigned device, unsigned index, unsigned id);
 void azh__touch_pointer(int32_t x, int32_t y, int16_t *px, int16_t *py);
 void azh__model_frame_pixel(int16_t px, int16_t py, int32_t *fx, int32_t *fy);
@@ -86,9 +93,9 @@ int azh__profile_pair(const char *line, size_t len, char *key, size_t keycap, co
  * 1-based line); or cb's code with err empty and *err_line the line cb refused. */
 int azh__profile_parse(const char *path, int (*cb)(const char *key, const char *value, void *ud), void *ud,
                        int *err_line, char *err, size_t cap);
-/* input.c: one line of an --inputs script, '#' comment already cut. AZH_SCRIPT_INTS (7) int32 fields separated by spaces, tabs or
+/* input.c: one line of an --inputs script, '#' comment already cut. up to AZH_INPUT_INTS (15) int32 fields separated by spaces, tabs or
  * commas, each decimal (optional '-') or 0x hex; a leading 0 is decimal. Returns the count parsed (0 for a blank
- * line) or -1 for a bad token, a range error or trailing junk. rec[7] and rec[8] (the C-stick) are set to 0. */
+ * line) or -1 for a bad token, a range error or trailing junk. Fields not given are neutral: C-stick 0, accel (0, 0, -1000), gyro 0. */
 int azh__script_line(const char *line, int32_t rec[AZH_INPUT_INTS]);
 /* rawcopy.c: one screen's rectangle (as azh_crop_rects returns it) from the RGBA readback into the map */
 void azh__raw_copy(const uint8_t *src, int32_t src_stride, int32_t x, int32_t y, int32_t w, int32_t h,

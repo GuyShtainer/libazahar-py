@@ -32,6 +32,8 @@ static int fail(char *err, size_t cap, int32_t i, const char *field, const char 
 
 static int validate_one(const int32_t *r, int32_t i, int32_t frames, int32_t prev, char *err, size_t cap)
 {
+    int k;
+
     assert(r != NULL);
     if (r[AZH_IN_FRAME] < 1 || r[AZH_IN_FRAME] > frames) {
         return fail(err, cap, i, "frame", "is outside 1..frames");
@@ -62,6 +64,16 @@ static int validate_one(const int32_t *r, int32_t i, int32_t frames, int32_t pre
     }
     if (r[AZH_IN_CSTICK_Y] < -AZH_CIRCLE_MAX || r[AZH_IN_CSTICK_Y] > AZH_CIRCLE_MAX) {
         return fail(err, cap, i, "cstick_y", "must be -32767..32767");
+    }
+    for (k = AZH_IN_ACCEL_X; k <= AZH_IN_ACCEL_Z; k++) {
+        if (r[k] < -AZH_ACCEL_MAX || r[k] > AZH_ACCEL_MAX) {
+            return fail(err, cap, i, "accel", "must be -16000..16000 milli-g");
+        }
+    }
+    for (k = AZH_IN_GYRO_X; k <= AZH_IN_GYRO_Z; k++) {
+        if (r[k] < -AZH_GYRO_MAX || r[k] > AZH_GYRO_MAX) {
+            return fail(err, cap, i, "gyro", "must be -1000000..1000000 milli-degrees per second");
+        }
     }
     return AZH_OK;
 }
@@ -117,6 +129,12 @@ void azh__held_from_record(azh_held *h, const int32_t rec[AZH_INPUT_INTS])
     h->circle_y = rec[AZH_IN_CIRCLE_Y];
     h->cstick_x = rec[AZH_IN_CSTICK_X];
     h->cstick_y = rec[AZH_IN_CSTICK_Y];
+    h->accel_x = rec[AZH_IN_ACCEL_X];
+    h->accel_y = rec[AZH_IN_ACCEL_Y];
+    h->accel_z = rec[AZH_IN_ACCEL_Z];
+    h->gyro_x = rec[AZH_IN_GYRO_X];
+    h->gyro_y = rec[AZH_IN_GYRO_Y];
+    h->gyro_z = rec[AZH_IN_GYRO_Z];
     for (i = 0; i < KEYMAP_N; i++) {
         if ((h->buttons >> keymap[i].bit & 1u) != 0u) {
             h->retro_mask = (uint16_t)(h->retro_mask | (1u << keymap[i].id));
@@ -128,6 +146,34 @@ void azh__held_from_record(azh_held *h, const int32_t rec[AZH_INPUT_INTS])
         azh__touch_pointer(h->touch_x, h->touch_y, &h->ptr_x, &h->ptr_y);
     }
     assert((h->retro_mask & ((1u << ID_JOY_L3) | (1u << ID_JOY_R3))) == 0u);
+}
+
+void azh__held_neutral(azh_held *h)
+{
+    assert(h != NULL);
+    memset(h, 0, sizeof *h);
+    h->accel_z = AZH_ACCEL_NEUTRAL_Z;
+}
+
+float azh__held_sensor(const azh_held *h, unsigned id)
+{
+    const float deg_to_rad = 3.14159265358979f / 180.0f;
+
+    assert(h != NULL);
+    switch (id) {
+    case 0u: return (float)h->accel_x / 1000.0f;
+    case 1u: return (float)h->accel_y / 1000.0f;
+    case 2u: return (float)h->accel_z / 1000.0f;
+    case 3u: return (float)h->gyro_x / 1000.0f * deg_to_rad;
+    case 4u: return (float)h->gyro_y / 1000.0f * deg_to_rad;
+    case 5u: return (float)h->gyro_z / 1000.0f * deg_to_rad;
+    default: return 0.0f;
+    }
+}
+
+int azh__script_count_ok(int k)
+{
+    return (k == AZH_SCRIPT_INTS || k == AZH_SCRIPT_INTS_CSTICK || k == AZH_SCRIPT_INTS_MOTION) ? 1 : 0;
 }
 
 static int16_t query_analog(const azh_held *h, unsigned index, unsigned id)
@@ -260,9 +306,15 @@ int azh__script_line(const char *line, int32_t rec[AZH_INPUT_INTS])
     int k;
 
     assert(line != NULL && rec != NULL);
-    rec[AZH_IN_CSTICK_X] = 0;               /* a script has 7 fields; the C-stick is 0 (p9-api C5) */
+    rec[AZH_IN_CSTICK_X] = 0;               /* fields a line does not give are neutral (p9-api C5; ABI 8) */
     rec[AZH_IN_CSTICK_Y] = 0;
-    for (k = 0; k < AZH_SCRIPT_INTS; k++) {
+    rec[AZH_IN_ACCEL_X] = 0;
+    rec[AZH_IN_ACCEL_Y] = 0;
+    rec[AZH_IN_ACCEL_Z] = AZH_ACCEL_NEUTRAL_Z;
+    rec[AZH_IN_GYRO_X] = 0;
+    rec[AZH_IN_GYRO_Y] = 0;
+    rec[AZH_IN_GYRO_Z] = 0;
+    for (k = 0; k < AZH_SCRIPT_INTS_MOTION; k++) {
         while (*p == ' ' || *p == ',' || *p == '\t') {
             p++;
         }

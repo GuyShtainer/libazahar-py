@@ -277,6 +277,7 @@ extern azh_msgstate azh_msgs;                           /* env.c's guest-message
 /* input glue (run.c): the held state, the two libretro input callbacks, the vblank counter */
 void azh__input_set(const azh_held *h);
 void azh__input_get(azh_held *h);
+void azh__sensor_interface(struct retro_sensor_interface *out);   /* ABI 8: the GET_SENSOR_INTERFACE answer */
 void azh__input_install(void);                          /* api.c calls it at the end of azh_open */
 int64_t azh__vblanks_total(void);
 /* sdcopy.c (POSIX only) */
