@@ -22,4 +22,5 @@ Set by the phase 11 plan.
 - docs/research/feature-gap.md (rank 14 and its area table, with citations).
 
 ## Lessons and notes
-- None yet.
+- Deferred from phase 11 to the phase 12 host wave (docs/plans/phase-11.md D1, section 10): lowest value of the top 15 after the mic, and no requester asked.
+- Needs a spike on the side-by-side-full layout (core_settings.cpp:534-557, :1023-1035) and a new crop; host/crop.c:9-30 handles only the default layout. No core patch expected.

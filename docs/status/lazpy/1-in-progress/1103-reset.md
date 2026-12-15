@@ -17,6 +17,7 @@ Set by the phase 11 plan.
 
 ## Evidence
 - 2026-12-15 07:23 filed from docs/research/feature-gap.md (laz-1010).
+- 2026-12-15 09:03 wave 1 lane started from plan Rev 1 (docs/plans/phase-11.md section 5).
 
 ## Pointers
 - docs/research/feature-gap.md (rank 4 and its area table, with citations).

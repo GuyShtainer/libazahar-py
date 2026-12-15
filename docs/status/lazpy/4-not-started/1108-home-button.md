@@ -22,4 +22,6 @@ Set by the phase 11 plan.
 - docs/research/feature-gap.md (rank 9 and its area table, with citations).
 
 ## Lessons and notes
-- None yet.
+- Deferred from phase 11 to the phase 12 host wave (docs/plans/phase-11.md D1, section 10; review finding m17). Home and the screen-swap toggle are both on L3 (citra_libretro.cpp:210-211, :258-290; host/input.c:174 never sends id 14).
+- A host-only route may work with no core patch: swap mode Hold instead of Toggle (host/options-default.txt:23) plus a one-frame press, with the swapped frame dropped from crops (host/crop.c knows only the default layout).
+- Unknown: what HOME does under HLE with no Home Menu installed. Phase 12 starts with a spike on that before any build.

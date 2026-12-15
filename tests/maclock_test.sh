@@ -30,6 +30,15 @@ expect "release by the holder" 0 sh "$ML" release laneA
 expect "take after release" 0 sh "$ML" take laneB
 expect "release again" 0 sh "$ML" release laneB
 expect "release when free" 1 sh "$ML" release laneB
+LAZ_MACLOCK_POLL_S=1; export LAZ_MACLOCK_POLL_S
+expect "wait when free takes at once" 0 sh "$ML" wait laneA 5
+if [ "${MACLOCK_PLANT_RED:-0}" = 1 ]; then want=0; else want=1; fi
+expect "wait gives up after MAX_S while held" "$want" sh "$ML" wait laneB 2
+if grep -q "laneA" "$T/out"; then ok "the give-up names the holder"; else bad "the give-up names the holder"; fi
+( sleep 2; sh "$ML" release laneA > /dev/null ) &
+expect "wait takes once the holder releases" 0 sh "$ML" wait laneB 10
+wait
+expect "release after wait" 0 sh "$ML" release laneB
 
 echo "maclock_test: $pass cases passed"
 [ "$fail" -eq 0 ] || { echo "maclock_test: $fail FAILED"; exit 1; }

@@ -95,7 +95,9 @@ LAZ_STOCK_CORE=<Azahar's own core> .venv/bin/python -m pytest -q tests/python   
 - The Mac lock: `sh tools/maclock.sh take <lane>` before any Mac emulator run, core build or G gate; `release <lane>`
   after; `status` shows the holder. The lock is the folder `runs/p9/mac.lock` in the MAIN checkout (found through
   `git rev-parse --git-common-dir`, so every worktree shares it); the holder's lane and time are in `holder`. A held lock
-  makes `take` exit 1 and print the holder. Test: `sh tests/maclock_test.sh` ("maclock_test: 10 cases passed";
+  makes `take` exit 1 and print the holder. Lanes use `sh tools/maclock.sh wait <lane> [MAX_S]` (phase 11): it retries
+  every 30 s up to MAX_S (default 3600), so parallel lanes queue instead of failing. Test: `sh tests/maclock_test.sh`
+  ("maclock_test: 15 cases passed";
   `MACLOCK_PLANT_RED=1` must fail).
 - Where Mac runs go: builds and tests in the lane's worktree (link MAIN's `build-core/` dylib in, as above); the dev core
   tree is `runs/p9/devcore-mac` in the main checkout (one owner at a time); records under `runs/p9/<step>/` (ignored).

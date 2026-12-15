@@ -22,4 +22,5 @@ Set by the phase 11 plan.
 - docs/research/feature-gap.md (rank 13 and its area table, with citations).
 
 ## Lessons and notes
-- None yet.
+- Deferred from phase 11 to the phase 13 core wave (docs/plans/phase-11.md D1, R1). The JIT hands BKPT only to the GDB stub (arm_dynarmic.cpp:99-106), and ENABLE_GDBSTUB cannot build for libretro (CMakeLists.txt:109-111, :165-179), so a host hook needs a core patch.
+- Spike first, two routes: the interpreter (citra_use_cpu_jit=disabled, core_settings.cpp:147) with a per-instruction hook, or a planted BKPT plus instruction cache flush under the JIT. Measure speed and whether a hit stops before the instruction runs. Batched with laz-1111.

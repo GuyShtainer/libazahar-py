@@ -6,6 +6,8 @@
 #   tools/maclock.sh take LANE      exit 0 and print "taken" when free; exit 1 and print the holder when held
 #   tools/maclock.sh release LANE   exit 0 when LANE holds it; exit 1 (lock kept) when another lane does
 #   tools/maclock.sh status         print "free" or "held: <lane> since <time>"; exit 0 when free, 1 when held
+#   tools/maclock.sh wait LANE [MAX_S]  take, retrying every 30 s (LAZ_MACLOCK_POLL_S) up to MAX_S (default 3600);
+#                                   exit 0 and print "taken" once it has it, exit 1 and print the holder when MAX_S runs out
 #
 # LAZ_MACLOCK_DIR overrides the lock path (the test uses it). A holder that died leaves the lock: ask the main loop,
 # then `tools/maclock.sh release LANE` as that lane. Never delete the folder by hand.
@@ -22,7 +24,7 @@ fi
 
 holder() { cat "$LOCK/holder" 2>/dev/null || echo "unknown"; }
 
-usage() { echo "usage: maclock.sh take LANE | release LANE | status" >&2; exit 2; }
+usage() { echo "usage: maclock.sh take LANE | wait LANE [MAX_S] | release LANE | status" >&2; exit 2; }
 
 [ $# -ge 1 ] || usage
 cmd=$1
@@ -37,6 +39,25 @@ case "$cmd" in
       echo "held: $(holder)" >&2
       exit 1
     fi
+    ;;
+  wait)
+    [ $# -eq 2 ] || [ $# -eq 3 ] || usage
+    max=${3:-3600}; poll=${LAZ_MACLOCK_POLL_S:-30}; waited=0
+    case "$max$poll" in *[!0-9]*) usage ;; esac
+    mkdir -p "$(dirname "$LOCK")"
+    while :; do
+      if mkdir "$LOCK" 2>/dev/null; then
+        printf '%s %s\n' "$2" "$(date '+%Y-%m-%d %H:%M:%S')" > "$LOCK/holder"
+        echo "taken"
+        exit 0
+      fi
+      if [ "$waited" -ge "$max" ]; then
+        echo "held: $(holder) (waited ${waited} s)" >&2
+        exit 1
+      fi
+      sleep "$poll"
+      waited=$((waited + poll))
+    done
     ;;
   release)
     [ $# -eq 2 ] || usage
