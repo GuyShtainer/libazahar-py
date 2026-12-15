@@ -194,14 +194,17 @@ def _pids_naming(folder: Path) -> list:
     import subprocess
     want = str(folder).replace("/", "\\").lower()
     if sys.platform == "win32":
-        cmd = ["powershell", "-NoProfile", "-Command",
+        # by full path: the Windows test environment (cenv.sh) has no powershell on PATH, and the lookup silently found
+        # nothing (laz-1100 winreap)
+        shell = Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+        cmd = [str(shell), "-NoProfile", "-Command",
                "Get-CimInstance Win32_Process | ForEach-Object { '{0}|{1}' -f $_.ProcessId, $_.CommandLine }"]
     else:
         cmd = ["ps", "-axo", "pid=,command="]
     try:
         text = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=60).stdout
-    except (OSError, subprocess.SubprocessError):
-        return []
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise RuntimeError(f"cannot list processes ({cmd[0]}): holders may be left running: {exc!r}") from exc
     found = []
     for line in text.splitlines():
         head, _, rest = line.strip().partition("|" if sys.platform == "win32" else " ")
