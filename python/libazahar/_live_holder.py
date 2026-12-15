@@ -650,7 +650,7 @@ class Holder:
         if stopped and not self.keep:
             targets.append(sys_dir)
         elif sys_dir.is_dir():                              # everything but sys/Azahar/sdmc, so copy-sd still works
-            targets.extend(p for p in sys_dir.iterdir() if p.name != sd.parents[1].name)
+            targets.extend(p for p in sys_dir.iterdir() if p.name != sd.parent.name)
             azahar = sd.parent
             if azahar.is_dir():
                 targets.extend(p for p in azahar.iterdir() if p.name != sd.name)

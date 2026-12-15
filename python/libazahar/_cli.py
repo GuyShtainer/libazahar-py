@@ -393,7 +393,7 @@ def build_parser() -> argparse.ArgumentParser:
     """The argument parser: ``doctor`` and ``run``."""
     parser = argparse.ArgumentParser(prog="python -m libazahar", description="A headless, scriptable Azahar (docs/USING.md).")
     parser.add_argument("--version", action="version", version=f"libazahar {__version__}")
-    sub = parser.add_subparsers(dest="command", required=True, metavar="{doctor,run}")
+    sub = parser.add_subparsers(dest="command", required=True, metavar="{doctor,run,live}")
     sub.add_parser("doctor", help="check the host, the core, the slots and a 60-frame boot of the test app",
                    description="Print the OS, Python, host and core, the slots in use and a 60-frame boot of the test app. "
                                "Exit 0 when every part works, else 1.")
@@ -415,10 +415,15 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--watch-every", type=_bounded(100000), default=1, metavar="N",
                      help="read the --watch entries after every N-th frame (1..100000, default 1)")
     run.add_argument("--timeout", type=float, metavar="S", help="no-progress limit in seconds (default 30)")
+    from . import live
+    live.add_parser(sub)
     return parser
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     """Run the command line; returns the exit code."""
     args = build_parser().parse_args(argv)
+    if args.command == "live":
+        from . import live
+        return live.command_live(args)
     return command_doctor(args) if args.command == "doctor" else command_run(args)
