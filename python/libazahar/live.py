@@ -95,7 +95,10 @@ def _stamp() -> str:
 # ---- start ----
 def _max_sessions(value: Optional[int]) -> int:
     text = os.environ.get("LAZ_LIVE_MAX")
-    chosen = value if value is not None else int(text) if text else DEFAULT_MAX
+    try:
+        chosen = value if value is not None else int(text) if text else DEFAULT_MAX
+    except ValueError:
+        raise ArgumentError(f"LAZ_LIVE_MAX={text!r} must be a whole number 1..{MAX_LIVE}") from None
     if not 1 <= chosen <= MAX_LIVE:
         raise ArgumentError(f"the live session cap {chosen} must be 1..{MAX_LIVE}")
     return chosen
@@ -729,13 +732,22 @@ def command_live(args: argparse.Namespace) -> int:
         reply = _run_verb(args)
     except LibAzaharError as exc:
         reply = _failure(exc)
-    except OSError as exc:
+    except Exception as exc:                # m5: one JSON object also for an OSError or a bug, never a traceback
         reply = {"ok": False, "exit_code": 13, "error": {"class": type(exc).__name__, "message": str(exc)}}
     if embed != "none" and not plain and "shots" in reply and getattr(args, "verb", "") in ("do", "shot", "last",
                                                                                            "save-state", "load-state"):
         _embed(reply, embed or "all")
     print(_plain(reply) if plain else json.dumps(reply, ensure_ascii=True))
     return int(reply["exit_code"])
+
+
+def usage_error_reply(text: str, plain: bool) -> str:
+    """A usage error (argparse's message ``text``) as the one JSON object (or the ``--plain`` lines) every verb prints."""
+    message = (text.strip().splitlines() or ["bad usage"])[-1].partition("error: ")[2] or text.strip()
+    if plain:
+        return f"error ArgumentError: {message}\nexit_code=2"
+    return json.dumps({"ok": False, "exit_code": 2, "error": {"class": "ArgumentError", "message": message}},
+                      ensure_ascii=True)
 
 
 def add_parser(sub: Any) -> None:

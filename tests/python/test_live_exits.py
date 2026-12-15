@@ -183,3 +183,41 @@ def test_k_a_source_changed_while_the_sd_was_built_fails_the_start(cli, monkeypa
     _touch(big)
     got, reply = cli("live", "wait", "g4", "--timeout", "30")
     assert got == 14 and reply["end"]["reason"] == "sd-link-modified" and reply["end"]["exit_code"] == 13
+
+
+@pytest.mark.parametrize("args", [("live", "start", "x", "app.3dsx", "--max", "5"), ("live", "do", "x", "--bogus"),
+                                  ("live", "frobnicate"), ("live",)])
+def test_l_a_usage_error_prints_one_json_object_with_exit_2(cli, args: Any) -> None:
+    """m5: argparse's usage text never reaches stdout; one parseable JSON line with exit_code 2 does."""
+    code, reply = cli(*args)
+    assert code == 2 and isinstance(reply, dict) and reply["ok"] is False and reply["exit_code"] == 2
+    assert reply["error"]["class"] == "ArgumentError" and reply["error"]["message"]
+    code, text = cli(*args, "--plain") if args[-1] != "--bogus" else cli(*args)
+    assert code == 2
+
+
+def test_m_plain_keeps_lines_on_a_usage_error(cli) -> None:
+    code, text = cli("live", "do", "x", "--bogus", "--plain")
+    assert code == 2 and isinstance(text, str) and "exit_code=2" in text and "error ArgumentError" in text
+
+
+def test_n_a_bad_live_max_is_a_json_error(cli, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LAZ_LIVE_MAX", "abc")
+    code, reply = cli("live", "start", "n1", cli.app)
+    assert code == 2 and reply["error"]["class"] == "ArgumentError" and "LAZ_LIVE_MAX" in reply["error"]["message"]
+
+
+def test_o_an_unexpected_exception_is_one_json_object_exit_13(monkeypatch: pytest.MonkeyPatch,
+                                                              capsys: pytest.CaptureFixture) -> None:
+    import argparse
+    from libazahar import live
+
+    def boom(args: Any) -> Any:
+        raise KeyError("a bug")
+
+    monkeypatch.setattr(live, "_run_verb", boom)
+    code = live.command_live(argparse.Namespace(verb="list", plain=False))
+    out = capsys.readouterr().out.strip().splitlines()
+    assert code == 13 and len(out) == 1
+    reply = json.loads(out[0])
+    assert reply["ok"] is False and reply["exit_code"] == 13 and reply["error"]["class"] == "KeyError"
