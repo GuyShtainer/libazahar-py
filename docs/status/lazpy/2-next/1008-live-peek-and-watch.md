@@ -25,7 +25,7 @@ the test app ELF; PC smoke through tools/live_remote.py; USING updated.
 ## Pointers
 - Reuse: `python/libazahar/elf.py` (`resolve`), `Emulator.memory.read` (`python/libazahar/memory.py`), `run`'s
   `--elf` / `--watch` parser (`python/libazahar/_cli.py` ~line 90-125).
-- Brief: to be written from `docs/briefs/TEMPLATE.md` when F2 merges.
+- Brief: `docs/briefs/p10-P.md` (base sha filled at launch, after F2 merges)
 
 ## Lessons and notes
 none yet
