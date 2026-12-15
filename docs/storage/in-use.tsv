@@ -97,3 +97,5 @@ runs/p11/p11-fix	laz-1100 lane F part a output	2026-12-15	lane merged
 runs/p11/p11-fix2	laz-1100 lane F part b output	2026-12-15	lane merged
 .claude/worktrees/p11-fix	laz-1100 lane F part a worktree	2026-12-15	lane merged
 .claude/worktrees/p11-fix2	laz-1100 lane F part b worktree	2026-12-15	lane merged
+/tmp/libazahar-py-p11-fix-a-report.md	laz-1100 lane F part a report	2026-12-15	phase 11 closed
+/tmp/libazahar-py-p11-fix-b-report.md	laz-1100 lane F part b report	2026-12-15	phase 11 closed

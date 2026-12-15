@@ -2,6 +2,7 @@
 # libazahar-py handoff
 
 As of: 2026-12-15 19:14 (main loop)
+MERGE IN PROGRESS p11-fix, p11-fix2 (laz-1100)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
