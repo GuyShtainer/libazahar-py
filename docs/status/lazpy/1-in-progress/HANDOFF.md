@@ -9,9 +9,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| Phase 12 spike S2 right eye: brief docs/briefs/p12-s2.md (laz-1200) | Mac worktree .claude/worktrees/p12-s2 | af0ed1c5dcbfa1ed5 | hands back; report /tmp/libazahar-py-p12-s2-report.md |
+| Phase 12 L1 stereo host lane: brief docs/briefs/p12-L1.md (laz-1113) | Mac worktree .claude/worktrees/p12-stereo-host | a68ffdbdb07337c76 | hands back; report /tmp/libazahar-py-p12-stereo-host-report.md |
 | Phase 12 L2 mic host lane: brief docs/briefs/p12-L2.md (laz-1114) | Mac worktree .claude/worktrees/p12-mic-host | a2aefe505a8a45f8e | hands back; report /tmp/libazahar-py-p12-mic-host-report.md |
-| L0 merge gate: runs/p12/l0-gate.sh (test-host, fast, golden) (laz-1200) | Mac | main | prints three lines |
 | Raw-state leak lane: brief docs/briefs/p11-rawleak.md, bisect e608d66..main and fix (laz-1100) | Mac worktree .claude/worktrees/p11-rawleak | af634420f0a12b421 | hands back; report /tmp/libazahar-py-p11-rawleak-report.md |
 - laz-1100 (main): phase 11 parity, plan Rev 1. All lanes merged (L7b 7028228308, lane F c00a7c2); R SHIP WITH CHANGES -> fixed; left: final D4, E2E.
 - laz-1110: DONE 20:42 (PC check green but one load-sensitive phase 10 test, rerun in final D4).
@@ -21,13 +20,16 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Next steps, in order
 1. PC restaged 19:23 (7028228308, ABI 8, protocol 4; 3DP told). The pc runner sub-folder for a restage must be
    p10-pc-stage (install.sh hard-codes it).
-2. Final D4 done 21:15 (DLL D:\lazpy\live\host\05b43d3157\, sha 2a5b5bda...; full PC suite 1 real failure). When BOTH
-   lanes hand back (raw-state leak on the Mac, Windows teardown on the PC): merge each, gate; if the leak fix touches
-   C, rebuild the PC DLL. Then set install.sh's --host-dll/--host-sha to the newest DLL, restage the PC (sub-folder
-   p10-pc-stage), tell 3DP; E2E on the PC (`tests/p11_e2e.py --out runs/p11-e2e/pc`); Mac full suite with
-   LAZ_CORE_OLD=runs/p9/core-lazpy2/azahar_lazpy_libretro.dylib at load < 10; close laz-1100.
-3. After phase 11: phase 12 host wave (1108 HOME, 1113 right eye, 1114 mic; plan + one opus review first), then
-   phase 13 core wave (1111, 1112, 1115). Guy asked 21:0x for a full-finish estimate: ~24 work hours.
+2. Phase 11 (laz-1100): Windows teardown merged 6b9ea35 and gated. Left: the raw-state leak lane; merge it, gate; if
+   it touches C, rebuild the PC DLL (else use D:\lazpy\live\host\05b43d3157\, sha 2a5b5bda5e83...). Set install.sh's
+   --host-dll/--host-sha, restage the PC (sub-folder p10-pc-stage), tell 3DP; E2E on the PC
+   (`tests/p11_e2e.py --out runs/p11-e2e/pc`); Mac full suite with LAZ_CORE=<abs>/build-core/azahar_lazpy_libretro.dylib
+   and LAZ_CORE_OLD=runs/p9/core-lazpy2/azahar_lazpy_libretro.dylib at load < 10; close laz-1100.
+3. Phase 12 (laz-1200, plan docs/plans/phase-12.md Rev 1, section 6/8 staging): L0 merged 9e417be; spikes both SHIP;
+   L1 (right eye host) and L2 (mic host) running. Next: merge L1 and L2 (join the ABI 9 line and D5's one-line
+   conflicts), write tests/host/test_abi9.c, D2 on the PC (brief from p11-d4-final.md), then wave 3 L3a/L3b, D2b, wave 4
+   L4/E, R (opus), F, D3. HOME (1108) parked to phase 13. Then phase 13 core wave (1108 HOME patch, 1111, 1112, 1115,
+   mic read size, touch fix under stereo). Guy asked 21:0x for a full-finish estimate: ~24 work hours.
 4. The 3DP session was told of the PC install at 19:23 (7028228308, ABI 8, protocol 4): answer its failing verbs first.
 7. The release page's notes edit (`gh release edit v1.4.0 --notes-file docs/release-notes/v1.4.0.md`): ask Guy.
 8. The PC STAMP full redeploy for v1.4.0, when quiet; tell the dependent projects the new deploy ids first.

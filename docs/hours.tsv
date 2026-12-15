@@ -396,3 +396,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-15	laz-1200 L0 test-app hooks lane	phase-12	a4d1f26756603bdb4	sonnet	build	build	21:48	22:03	0.25	transcript
 2026-12-15	laz-1200 main: winreap merge and gate, L0 merge, D1, spike briefs and launch	phase-12	main	opus	main	process	21:59	22:10	0.18	transcript
 2026-12-15	laz-1200 spike S3 microphone	phase-12	aeb5e6d9d57d80b36	sonnet	measure	build	22:09	22:14	0.09	transcript
+2026-12-15	laz-1200 spike S2 right eye	phase-12	af0ed1c5dcbfa1ed5	sonnet	measure	build	22:09	22:18	0.15	transcript
+2026-12-15	laz-1200 main: S3 and S2 freezes, L2 and L1 briefs and launch, L0 gate	phase-12	main	opus	main	process	22:10	22:20	0.17	transcript

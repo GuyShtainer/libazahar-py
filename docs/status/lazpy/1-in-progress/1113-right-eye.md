@@ -17,6 +17,7 @@ Set by the phase 11 plan.
 
 ## Evidence
 - 2026-12-15 07:23 filed from docs/research/feature-gap.md (laz-1010).
+- 2026-12-15 22:18 Spike S2 (af0ed1c5dcbfa1ed5, 22:09-22:18): SHIP. side-by-side-full factor 2 frame 800x960, content rows 240..719: left-top (0,240,400,240), right-top (400,240,400,240), bottom (40,480,320,240) plus a copy at (440,480,320,240), as predicted; right eye 0x203060 in 2D and 3d at factor_3d 0 and 100; 2D left and bottom equal factor-1 shots (0 px), right eye differs only in the counter box (app draws it left only, main.c:263); touch x>=140 stale 139 (B1 confirmed, touch refused); cost +12% frame time at load 48-50, no reliable RSS premium. Hack 7da4f19, branch deleted. Report docs/reviews/p12-s2-report.md. L1 launched (a68ffdbdb07337c76, brief docs/briefs/p12-L1.md).
 
 ## Pointers
 - docs/research/feature-gap.md (rank 14 and its area table, with citations).
