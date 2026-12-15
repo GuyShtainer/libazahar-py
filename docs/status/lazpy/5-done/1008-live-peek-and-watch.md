@@ -22,6 +22,8 @@ the test app ELF; PC smoke through tools/live_remote.py; USING updated.
 ## Evidence
 - 2026-12-15 06:48 asked by the requester; queued behind the fix round (F2 edits live.py and _live_holder.py).
 
+- 2026-12-15 07:53 merged a8b13cf (agent a701c5cf0d493ac40): `live start --elf --watch T:BYTES` (max 32), `live peek NAME TARGET LEN`, `watch` rows in every do/last reply, recipe replays word-sized watches. Lane: 18 fast + 1 slow test, 7 planted faults RED. Merged main: fast `1 failed, 649 passed, 17 skipped, 124 deselected` (the failure test_alone_appearing_during_a_do_ends_the_session_after_it is a load flake at Mac load ~95: alone `1 passed in 5.41s`), slow peek + session files `3 passed`, map_check OK. PC staged a8b13cf719; smoke via live_remote: start 0; do 25 frames twice, watch g_record hex 525a414c18000000 -> 525a414c31000000 (frame counter +25 exactly); peek g_record 8 = the same hex; peek 0x10 4 exit 2 GuestMemoryError, session alive; stop 0.
+
 ## Pointers
 - Reuse: `python/libazahar/elf.py` (`resolve`), `Emulator.memory.read` (`python/libazahar/memory.py`), `run`'s
   `--elf` / `--watch` parser (`python/libazahar/_cli.py` ~line 90-125).

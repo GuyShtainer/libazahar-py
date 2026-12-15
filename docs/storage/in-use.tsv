@@ -76,5 +76,6 @@ build	standing host build	2026-12-08	never (rebuildable cache)
 /tmp/libazahar-py-p10-f1-report.md	laz-1006 F1 report	2026-12-15	phase 10 close
 /tmp/libazahar-py-p10-f1-gate.log	laz-1006 F1 gate log	2026-12-15	phase 10 close
 /tmp/libazahar-py-p10-f2-report.md	laz-1009 lane p10-state (reads it)	2026-12-15	p10-state merges
-.claude/worktrees/p10-peek	laz-1008 lane P	2026-12-15	p10-peek merges
 .claude/worktrees/p10-state	laz-1009 lane p10-state	2026-12-15	p10-state merges
+/tmp/libazahar-py-p10-peek-report.md	laz-1008	2026-12-15	laz-1008 done
+/tmp/libazahar-py-p10-peek-gate-slow.log	laz-1008	2026-12-15	laz-1008 done

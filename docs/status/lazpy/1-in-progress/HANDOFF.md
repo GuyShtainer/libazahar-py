@@ -1,16 +1,14 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-15 07:23
+As of: 2026-12-15 07:53
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
 - laz-1000 (main): phase 10 live session, plan rev 1.2 (docs/plans/phase-10.md). All four lanes merged: Mac cut
-  d1a1ebd, hardening 6a3c963, recipe 57efb08, PC half 835c27a (fast tier on main 580 passed). PC install dbb9095713 (F2 merged, fast 632 passed) (stage: runs/p10/l2/stageup + locked-install.sh via runs/p8/bin/pc).
-- laz-1008 (agent a701c5cf0d493ac40, sonnet): live memory peek and per-do watch, brief docs/briefs/p10-P.md, worktree
-  .claude/worktrees/p10-peek from dbb9095; report /tmp/libazahar-py-p10-peek-report.md.
+  d1a1ebd, hardening 6a3c963, recipe 57efb08, PC half 835c27a (fast tier on main 580 passed). PC install a8b13cf719 (F2 + live peek merged; peek smoke ok on the PC) (stage: runs/p10/l2/stageup + locked-install.sh via runs/p8/bin/pc).
 - laz-1009 (agent a12fea138fe58593a, sonnet): save-state on a big SD (Windows hard link, scaled wait, --timeout, relative
   put, tests stop holders, m4 Windows guard), brief docs/briefs/p10-S.md, worktree .claude/worktrees/p10-state from dbb9095.
 - laz-900 / 909 / 911 (main): paused; phase 9 left only the quiet Mac reruns (step 6). laz-500: paused.
