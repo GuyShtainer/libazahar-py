@@ -10,17 +10,17 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | PC 35-min survive rerun after m2 (laz-1000/1006 last gate) | main (runs/p10/m4/ssh35) | main | prints ssh-check: ok/FAIL (~40 min); log runs/p10/m4/ssh35/ssh-check.log |
-| Motion, host side (L5a, laz-1105, ABI 7 to 8) | .claude/worktrees/p11-motion | a006f1f9c2bd2b680 | its gate ran; report /tmp/libazahar-py-p11-motion-a-report.md |
+| Motion, Python and CLI (L5b, laz-1105) on top of L5a's host side (branch p11-motion af8c696) | .claude/worktrees/p11-motion | ab148537288b08794 | its gate ran; report /tmp/libazahar-py-p11-motion-b-report.md |
 - laz-1100 (main): phase 11 parity, plan Rev 1 (docs/plans/phase-11.md). Waves 1-2 merged, wave 3: L7a merged, L5a running. D2 done.
 - laz-1110 (main): live parity; L4 and L7a merged (live protocol 3); L7b still to come.
 - laz-1000 (main): phase 10 live sessions; Mac live gate passed 18:26, M4 PASS on Mac and PC; left: the 35-min rerun.
 - laz-900 / 909 (main): 911 done (Mac clone passed); 909 left only the quiet state boot (step 6). laz-500: paused.
 
 ## Next steps, in order
-1. When L5a hands back: read its report's verdict, merge p11-motion into main (MERGE IN PROGRESS line first), main
-   fast tier, records (1105 Evidence; it stays in progress until L5b), storage rows, hours.
-2. Wave 4 L5b (motion Python and CLI): brief docs/briefs/p11-motion-b.md is ready (replace BASE with main after the
-   L5a merge; worktree p11-motion-b, map it, Evidence line on 1105, one sonnet). Then D3
+1. When L5b hands back: if green, merge p11-motion (L5a + L5b) into main (MERGE IN PROGRESS line first), main fast
+   tier + test_p11_golden, 1105 Evidence and to done, storage rows (worktree, both reports), hours. L5a alone is red on
+   main (Python 9-int records vs ABI 8), so it never merges alone (1105 DECISION 18:41).
+2. Then D3
    (ABI 8 on the PC, same as D2 + motion tests; D2 brief docs/briefs/p11-d2.md is the pattern; restage the PC live
    install as in D2: runs/p10/l2/stageup/install.sh --host-dll/--host-sha, move the old stage/ out first, stage_live.py
    refuses a non-empty --out), wave 5 L7b, R (opus as-built review), F, D4, E2E: plan section 5 and section 7.
