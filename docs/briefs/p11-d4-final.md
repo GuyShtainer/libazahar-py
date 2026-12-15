@@ -25,7 +25,10 @@ Run output: /Users/<user>/VSCodeProjects/3ds-toolkit/projects/libazahar-py/runs/
    line), the live test teardowns that now kill every listed holder (count fake holders left after the suite: zero).
    A failure that passes on one rerun is a load flake: say so. A failure on every run: the error word for word and
    whether the same test passes on the Mac; do not fix code.
-4. (none)
+4. Ship build/libazhost.dll inside the repo copy too (the last PC check forgot it: 16 errors). Known load-sensitive
+   test: test_live_exits.py::test_k_a_source_changed_while_the_sd_was_built_fails_the_start (phase 10; failed 3 of 4
+   PC runs at 19:30-20:40 under heavy load, passed in D3 and on the Mac). If it fails, rerun it alone 3 times and report
+   each result and the PC load (Get-CimInstance Win32_Processor LoadPercentage) at the time.
 5. Clean up: delete D:\lazpy\p8\p11-d4f except its logs (copy those to runs/p11/d4f/ first; keep the new host folder).
    Count leftover python, fakeholder and azhost processes of yours on the PC: zero.
 

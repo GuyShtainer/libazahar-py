@@ -9,10 +9,9 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| PC check of L7b + --narrow fix, brief docs/briefs/p11-d4.md (laz-1110) | PC D:\lazpy\p8\p11-d4 | a2599d8eb330b0251 | hands back; report /tmp/libazahar-py-p11-d4-report.md |
-| Final D4 on the PC: brief docs/briefs/p11-d4-final.md (main a4f499f), launch when the PC check hands back (laz-1100) | PC | main | launched |
+| Final D4 on the PC: brief docs/briefs/p11-d4-final.md (laz-1100) | PC D:\lazpy\p8\p11-d4f | a17379b53c3e277ef | hands back; report /tmp/libazahar-py-p11-d4f-report.md |
 - laz-1100 (main): phase 11 parity, plan Rev 1. All lanes merged (L7b 7028228308, lane F c00a7c2); R SHIP WITH CHANGES -> fixed; left: final D4, E2E.
-- laz-1110 (main): live parity; all merged (protocol 4); PC restaged 19:23; left: the PC check (D4 brief) then done.
+- laz-1110: DONE 20:42 (PC check green but one load-sensitive phase 10 test, rerun in final D4).
 - laz-1000 and laz-1006: DONE (phase 10 closed); v1.5.0 only on Guy's word.
 - laz-900 and 909: DONE 19:27 (phase 9 closed). laz-500: paused.
 
