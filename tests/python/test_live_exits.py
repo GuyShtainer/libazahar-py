@@ -185,6 +185,11 @@ def test_k_a_source_changed_while_the_sd_was_built_fails_the_start(cli, monkeypa
     """m4 at start: the SD is built, the emulator boots slowly, the source changes: the boot ends 13."""
     monkeypatch.setenv("LAZ_FAKE_BOOT_S", "8")      # a slow PC takes seconds to start the client: the boot must outlast it
     big = _linked(cli, monkeypatch, tmp_path, "g4", "--no-wait")
+    built = Path(os.environ["LAZ_LIVE_DIR"]) / "g4" / "sys" / "Azahar" / "sdmc" / "g" / "big.bin"
+    deadline = time.monotonic() + 60                # the source must change AFTER the holder built the SD (a slow
+    while not built.exists() and time.monotonic() < deadline:       # Windows spawn builds it seconds after --no-wait)
+        time.sleep(0.05)
+    assert built.exists(), "the holder never built the SD"
     _touch(big)
     got, reply = cli("live", "wait", "g4", "--timeout", "30")
     assert got == 14 and reply["end"]["reason"] == "sd-link-modified" and reply["end"]["exit_code"] == 13
