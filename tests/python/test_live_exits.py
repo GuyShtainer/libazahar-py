@@ -180,6 +180,13 @@ def test_j_the_sd_link_guard_ends_a_session_at_do_save_state_and_stop(cli, monke
     assert _end("g3")["sd_kept"] is True
 
 
+def test_save_state_reports_the_linked_bytes(cli, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """laz-1009: the save-state reply says how many SD bytes were hard-linked (the --sd-link file) rather than copied."""
+    _linked(cli, monkeypatch, tmp_path, "g5")
+    got, reply = cli("live", "save-state", "g5", tmp_path / "s.state", "--embed", "none", "--timeout", "30")
+    assert got == 0 and reply["sd_linked_bytes"] == 100 and "sd_bytes" in reply
+
+
 def test_k_a_source_changed_while_the_sd_was_built_fails_the_start(cli, monkeypatch: pytest.MonkeyPatch,
                                                                   tmp_path: Path) -> None:
     """m4 at start: the SD is built, the emulator boots slowly, the source changes: the boot ends 13."""
