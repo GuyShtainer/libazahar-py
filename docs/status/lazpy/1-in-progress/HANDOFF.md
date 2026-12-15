@@ -10,7 +10,9 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | Main gate after L1+L2 merge eddc960: make, check, test-host, fast, mic/stereo/golden/app emulator tests (runs/p12/merge-gate.sh) (laz-1200) | Mac | main | prints emu rc |
-| Phase 13 S1 (breakpoint spike, brief docs/briefs/p13-s1.md) and L0 (app hooks, docs/briefs/p13-L0.md) launch when the merge gate is green, with phase 12 L3a/L3b/D2 (briefs p12-L3a.md, p12-L3b.md, p12-d2.md; fill <SHA>) (laz-1300) | Mac / PC | main | five sonnet lanes launched |
+| Phase 13 spike S1 breakpoints/step/registers on dev tree runs/p9/devcore-mac, brief docs/briefs/p13-s1.md (laz-1300) | Mac | aa94682aa987de42f | hands back; report /tmp/libazahar-py-p13-s1-report.md; then S2 |
+| Phase 13 L0 test app hooks, brief docs/briefs/p13-L0.md (laz-1300) | Mac worktree .claude/worktrees/p13-app | a7c0bd039982f9304 | hands back; report /tmp/libazahar-py-p13-app-report.md |
+| Phase 12 L3a/L3b/D2 launch when the merge gate is green (briefs p12-L3a.md, p12-L3b.md, p12-d2.md; fill <SHA>) (laz-1200) | Mac / PC | main | three sonnet lanes launched |
 - laz-1100: DONE 23:16 (phase 11 closed).
 - laz-1300: Guy 22:49 via 3DP goodnight round: start phase 13 once phase 12 closes, "Yes, all four (Recommended)". Night mode on from 22:49.
 - SLOWSTOP AT 05:00 2026-12-16 (Guy 23:04 via 3DP: "tell all other agents to slowstop at 5am cuz i gotta leave at 8am"): start nothing new from 05:00, let running work finish, /learn, /handoff, /progress, commit, never push; wrapped well before 08:00.

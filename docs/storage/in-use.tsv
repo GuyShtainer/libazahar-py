@@ -112,3 +112,5 @@ runs/p12	laz-1200 phase 12 lane logs (app, spikes, deploys)	2026-12-15	phase 12 
 runs/p11/close	laz-1100 phase 11 PC close logs	2026-12-15	phase 11 closed
 /tmp/libazahar-py-p11-rawleak-report.md	laz-1100 leak lane report, copied to docs/reviews	2026-12-15	phase 11 closed
 /tmp/libazahar-py-p11-close-report.md	laz-1100 PC close report, copied to docs/reviews	2026-12-15	phase 11 closed
+runs/p13	laz-1300 phase 13 lane logs (spikes, app, core, deploys)	2026-12-15	phase 13 closed
+.claude/worktrees/p13-app	laz-1300 L0 test app lane worktree	2026-12-15	the lane merges
