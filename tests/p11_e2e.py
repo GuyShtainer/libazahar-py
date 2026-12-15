@@ -39,10 +39,10 @@ GOLDEN_TICKS = "0"
 STEREO_FRAMES = 120
 STEREO_SIZES = {"left": (400, 240), "right": (400, 240), "bottom": (320, 240)}
 MIC_FRAMES = 300
-MIC_STEADY_FROM = 40                                 # the guest's mic rows before this frame are the warm-up
+MIC_STEADY_FROM = 60                                 # the guest's mic rows before this frame are the warm-up (ring catch-up)
+MIC_SLOPE_TO = 170                                   # slope window end: the app's 98302-sample ring wraps near f=185 on lazpy.4
 MIC_PER_FRAME = (86.0, 88.0)                         # samples per frame in the guest buffer (87 measured, p12-mic-host)
-MIC_PER_FRAME_V4 = (150.0, 166.0)                    # lazpy.4 reads 1024 samples a call: 158.01 measured (p13-c1; the plan's 545 is not reached)
-MIC_N_PER_FRAME_V4 = (215.0, 236.0)                  # the non-zero count slope on lazpy.4: 225.48 measured (p13-c1)
+MIC_PER_FRAME_V4 = (542.0, 548.0)                    # lazpy.4 reads 1024 a call: 546.25 measured f=60-170 (p13 mic desk check; 547.06 from 32728.5 Hz / 59.826 fps)
 PLANT_RED = "LAZ_E2E_PLANT_RED"                      # =1: check 10's second run hears a ramp shifted by one sample
 PHASES = (11, 12)
 GOLDEN_INPUTS = [(40, "A"), (90, ""), (150, "X|L"), (200, "")]      # as test_p11_golden
@@ -415,15 +415,17 @@ def mic_verdict(first: List[dict], second: List[dict]) -> str:
     """Check 10's judgement on two runs' mic rows: the slope shows in each, the two runs are equal row for row.
 
     The slope is the growth per frame of the guest buffer's write offset (in samples) and of its count of non-zero
-    samples, from the first to the last row at frame MIC_STEADY_FROM or later. Raises CheckFailed on a flat or wrong
-    slope, a repeated ``last`` value only, or any difference between the runs; returns the numbers for the PASS line."""
+    samples, from the first to the last row with MIC_STEADY_FROM <= f <= MIC_SLOPE_TO (the app's buffer is a ring that
+    wraps after that on lazpy.4, and the WAV ends near f=249). Raises CheckFailed on a flat or wrong slope, a repeated
+    ``last`` value only, or any difference between the runs; returns the numbers for the PASS line."""
     steady = [row for row in first if row["f"] >= MIC_STEADY_FROM]
-    need(len(steady) >= 10, f"only {len(steady)} steady mic rows")
-    span = steady[-1]["f"] - steady[0]["f"]
-    per_frame_off = (steady[-1]["off"] - steady[0]["off"]) / 2 / span
-    per_frame_n = (steady[-1]["n"] - steady[0]["n"]) / span
+    window = [row for row in steady if row["f"] <= MIC_SLOPE_TO]
+    need(len(window) >= 10, f"only {len(window)} steady mic rows")
+    span = window[-1]["f"] - window[0]["f"]
+    per_frame_off = (window[-1]["off"] - window[0]["off"]) / 2 / span
+    per_frame_n = (window[-1]["n"] - window[0]["n"]) / span
     low, high = MIC_PER_FRAME_V4 if "lazpy.4" in MIC_CORE[0] else MIC_PER_FRAME
-    n_low, n_high = MIC_N_PER_FRAME_V4 if "lazpy.4" in MIC_CORE[0] else MIC_PER_FRAME
+    n_low, n_high = low, high
     need(low <= per_frame_off <= high, f"write offset grows {per_frame_off:.2f} samples/frame, want {low}-{high}")
     need(n_low <= per_frame_n <= n_high, f"non-zero samples grow {per_frame_n:.2f}/frame, want {n_low}-{n_high}")
     need(len({row["last"] for row in steady}) > 10, "the newest sample does not move")

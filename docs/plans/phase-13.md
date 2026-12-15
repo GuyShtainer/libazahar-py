@@ -105,6 +105,9 @@ docs/reviews/phase-13-plan-review.md (the finding the lane carries).
    (`motion=1`) across 3 runs on a loaded Mac (load > 40) and on the PC; exact inputs off: unchanged from phase 12.
 8. **Mic (left-over):** with `mic_feed` at 48 kHz, the guest receives 545 +- 3 samples per frame (the guest's
    32728 Hz rate) averaged over 600 frames (was 87); the phase 12 mic check passes.
+   *(Rev 1.1, mic desk check 01:20: the guest gets 546.25 per frame; the test app's 98302-sample ring wraps near f=185 and the
+   300-frame WAV ends near f=249, so the slope is read over frames 60-170, not 600 frames (docs/reviews/p13-mic-report.md).
+   C1's 158.01 was the wrapped offset.)*
 9. **Stereo touch (left-over):** under `crop=sbs_full`, touches at x = 0, 139, 140, 200, 319 (left-eye coordinates,
    the only ones the host sends) read back as the same x (+-1); Python no longer refuses touch under stereo.
 10. **Live:** protocol 6 sessions answer `regs`, `step`, `break`, `watch` and the `do` step `home`; a protocol 5

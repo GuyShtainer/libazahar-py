@@ -11,7 +11,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 |---|---|---|---|
 | Phase 12 D3 on the PC: full suite, E2E phase 12, D2b, new DLL D:\lazpy\live\host\1b6337f (laz-1200), brief docs/briefs/p12-D3.md | PC, runs/p12/d3 | a6fcabe386b807be9 | hands back; report /tmp/libazahar-py-p12-d3-report.md; restage live HELD until 3DP sends "BW2 clear" (their protocol 4 series end by 04:30; after 05:00 it waits for morning) |
 | Phase 13 C2a core patch 0020 part 1 (regs, step, breakpoints) on dev tree runs/p9/devcore-mac, brief docs/briefs/p13-c2a.md (laz-1111, laz-1112) | Mac worktree .claude/worktrees/p13-c2a | a070c07076119209b | hands back; report /tmp/libazahar-py-p13-c2a-report.md; then C2b |
-| Mic rate desk check: why 158 samples/frame, not 545 (laz-1300, read only) | Mac, no emulator | a973cbb623c2c95e4 | hands back; report /tmp/libazahar-py-p13-mic-report.md; decides exit line 8 |
 - laz-1100: DONE 23:16 (phase 11 closed).
 - laz-1300: Guy 22:49 via 3DP goodnight round: start phase 13 once phase 12 closes, "Yes, all four (Recommended)". Night mode on from 22:49.
 - SLOWSTOP AT 05:00 2026-12-16 (Guy 23:04 via 3DP: "tell all other agents to slowstop at 5am cuz i gotta leave at 8am"): start nothing new from 05:00, let running work finish, /learn, /handoff, /progress, commit, never push; wrapped well before 08:00.
@@ -20,7 +19,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - laz-900 and 909: DONE 19:27 (phase 9 closed). laz-500: paused.
 
 ## Next steps, in order
-1. Phase 13: D1 green on Mac and PC after the golden re-record (f=1 s=4764812). C1 merged ddb0532 (mic 158/frame open); C2a running; then C2b
+1. Phase 13: D1 green on Mac and PC after the golden re-record (f=1 s=4764812). C1 merged ddb0532 (mic is 546/frame: test fixed); C2a running; then C2b
    (brief docs/briefs/p13-c2b.md, fill the SHA), B. gate_c with our core `28 passed` (exit line 2 holds).
 2. Phase 12 wave 4: E merged d45e692, L4 merged 70d12ff (main fast `940 passed`). PC run green (E2E 10/10,
    25 passed). D2b green (set_mic x100 0 MB, stereo cost ~1.0x on the PC).

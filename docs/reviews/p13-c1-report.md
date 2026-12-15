@@ -41,3 +41,6 @@ PC build (step B), real hardware, exit line 7 (600 frames x3 runs under load > 4
 
 ## Cleanup
 Dev tree source reverted to original (7 files cmp identical to orig/), touched, rebuilt once; dylib has no citra_lazpy_home string. Mac lock released. Worktree untracked `dl` symlink not committed.
+
+## Correction (main loop, 2026-12-16 01:20)
+The mic numbers above (158.01, 225.48) are wrong: the app's mic ring wrapped. Over frames 60-170 the guest gets 546.25 samples/frame (docs/reviews/p13-mic-report.md); tests/p11_e2e.py now reads that window, lazpy.4 range 542-548.

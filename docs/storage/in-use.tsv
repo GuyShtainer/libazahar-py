@@ -130,4 +130,3 @@ runs/p12-e2e	laz-1200 D3 PC E2E phase 12 output (pc/)	2026-12-16	phase 12 closed
 .claude/worktrees/p13-c2a	laz-1111 C2a lane worktree (breakpoints, step)	2026-12-16	lane merged
 runs/p13/c2a	laz-1111 C2a gate logs and driver	2026-12-16	phase 13 closed
 /tmp/libazahar-py-p13-c2a-report.md	laz-1111 C2a report (moves to docs/reviews)	2026-12-16	moved into docs/reviews
-/tmp/libazahar-py-p13-mic-report.md	laz-1300 mic rate desk check report (moves to docs/reviews)	2026-12-16	moved into docs/reviews

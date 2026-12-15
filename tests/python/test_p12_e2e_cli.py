@@ -98,6 +98,17 @@ def test_mic_verdict_fails_a_planted_second_run_difference():            # the R
         e2e.mic_verdict(mic_rows(), mic_rows()[:-1])
 
 
+def test_mic_verdict_reads_the_lazpy4_slope_before_the_ring_wraps(monkeypatch):    # p13: 158.01 came from a wrapped offset
+    rows = []
+    for f in range(10, 301, 10):
+        samples = max(0, f - 25) * 546
+        rows.append({"kind": "mic", "f": f, "off": (samples * 2) % 196604, "first": 0, "last": samples % 32768, "n": min(98298, max(0, samples - 1))})
+    monkeypatch.setattr(e2e, "MIC_CORE", ["2126.2-lazpy.4"])
+    assert "546.00 samples/frame" in e2e.mic_verdict(rows, rows)
+    with pytest.raises(e2e.CheckFailed, match="write offset grows"):     # the old 128-sample read (87/frame) is RED on lazpy.4
+        e2e.mic_verdict(mic_rows(), mic_rows())
+
+
 def test_mic_verdict_fails_a_flat_or_wrong_slope():
     flat = [dict(row, off=0, n=0) for row in mic_rows()]
     with pytest.raises(e2e.CheckFailed, match="write offset grows"):
