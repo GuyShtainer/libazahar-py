@@ -40,11 +40,18 @@ typedef struct {
 } restore_t;
 
 static char noted_app[AZH_PATH_MAX];
+static char noted_sha[65];                       /* the booted app's sha256, hashed once at boot; "" when it failed */
+
+static int app_sha256(const char *path, char *hex);
 
 void azh__state_note_app(const char *app)
 {
     assert(app != NULL);
     (void)snprintf(noted_app, sizeof noted_app, "%s", app);
+    noted_sha[0] = '\0';
+    if (app_sha256(app, noted_sha) != AZH_OK) {
+        noted_sha[0] = '\0';                      /* a save or load says so when it needs the hash */
+    }
     assert(noted_app[0] != '\0' || app[0] == '\0');
 }
 
@@ -301,6 +308,9 @@ static int write_meta(const char *path, int32_t k, double *ms_sha)
     int rc;
 
     assert(path != NULL && ms_sha != NULL && noted_app[0] != '\0');
+    if (noted_sha[0] == '\0') {
+        return azh_fail(AZH_E_IO, "cannot hash the app %s", noted_app);
+    }
     memset(&m, 0, sizeof m);
     m.abi = AZH_STATE_META_ABI;
     m.k = k;
@@ -308,11 +318,8 @@ static int write_meta(const char *path, int32_t k, double *ms_sha)
     m.created = (int64_t)time(NULL);
     (void)snprintf(m.core_version, sizeof m.core_version, "%s", azh_g.core_version);
     (void)snprintf(m.app, sizeof m.app, "%s", noted_app);
-    rc = app_sha256(noted_app, m.app_sha256);
+    (void)snprintf(m.app_sha256, sizeof m.app_sha256, "%s", noted_sha);    /* hashed at boot, not per save */
     *ms_sha = now_ms() - t0;
-    if (rc != AZH_OK) {
-        return azh_fail(AZH_E_IO, "cannot hash the app %s", noted_app);
-    }
     if (join_path(mpath, sizeof mpath, path, ".meta") != AZH_OK) {
         return azh_fail(AZH_E_ARG, "state path too long");
     }
@@ -379,7 +386,12 @@ static int check_app(const char *app, const restore_t *r, double *ms_sha)
     int rc;
 
     assert(app != NULL && r != NULL && ms_sha != NULL);
-    rc = app_sha256(app, hex);
+    if (noted_sha[0] != '\0' && strcmp(app, noted_app) == 0) {
+        (void)snprintf(hex, sizeof hex, "%s", noted_sha);       /* the booted app: the hash from boot */
+        rc = AZH_OK;
+    } else {
+        rc = app_sha256(app, hex);
+    }
     *ms_sha = now_ms() - t0;
     if (rc != AZH_OK) {
         return azh_fail(AZH_E_IO, "cannot hash the app %s", app);
