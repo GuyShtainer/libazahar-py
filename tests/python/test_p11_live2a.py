@@ -254,3 +254,41 @@ def test_cli_reset(cli):
         assert code == 0 and reply["segment"] == 2 and "--sd-seed" in reply["command"]
     finally:
         cli("live", "stop", "c3")
+
+
+# ---- the title in session.json and live list ----
+def test_title_is_in_session_json_and_live_list(env, tmp_path):
+    from test_title import make_3dsx
+    app = tmp_path / "titled.3dsx"
+    app.write_bytes(make_3dsx())
+    s = live.start("t1", app)
+    try:
+        title = json.loads((s.folder / "session.json").read_text())["title"]
+        assert title["kind"] == "3dsx" and title["short_title"] == "lazpy test app"
+        assert title["publisher"] == "libazahar-py" and title["title_id"] is None
+        row = next(i for i in live.sessions() if i.name == "t1")
+        assert row.title == "lazpy test app"
+    finally:
+        s.stop()
+
+
+def test_a_file_with_no_title_block_is_kind_unknown(env):
+    s = live.start("t2", env)                                    # the fixture's app is one byte: no 3DSX header
+    try:
+        title = json.loads((s.folder / "session.json").read_text())["title"]
+        assert title["kind"] == "unknown" and title["short_title"] == ""
+        assert next(i for i in live.sessions() if i.name == "t2").title == ""
+    finally:
+        s.stop()
+
+
+def test_cli_list_has_the_title(cli, tmp_path):
+    from test_title import make_3dsx
+    app = tmp_path / "t.3dsx"
+    app.write_bytes(make_3dsx(short="listed"))
+    assert cli("live", "start", "c4", app)[0] == 0
+    try:
+        code, reply = cli("live", "list")
+        assert code == 0 and [r["title"] for r in reply["sessions"] if r["name"] == "c4"] == ["listed"]
+    finally:
+        cli("live", "stop", "c4")

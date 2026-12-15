@@ -37,6 +37,7 @@ from .errors import (ArgumentError, BootError, HostError, HostTimeout, LibAzahar
 from ._live_steps import _split as _split_steps
 from .memory import Domain
 from .results import SaveInfo, ThreadInfo
+from .title import TitleInfo, title_info
 
 __all__ = ["start", "attach", "LiveSession", "DoResult", "SessionInfo", "sessions", "clean", "live_root", "command_live"]
 
@@ -269,7 +270,7 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
                   "state": str(Path(state).resolve()) if state else None, "idle_min": idle_min, "exact": exact,
                   "fault": fault, "log": log, "max": limit, "slot_wait": slot_wait, "boot_timeout": boot_timeout,
                   "live_root": str(root), "env": allowed_env(dict(os.environ)), "created": time.time(),
-                  "route": route, "protocol": LIVE_PROTOCOL}
+                  "route": route, "protocol": LIVE_PROTOCOL, "title": _title_of(app_path)}
         _write_private(folder / "session.json", json.dumps(config, ensure_ascii=True).encode("ascii"))
         _write_private(folder / "authkey", os.urandom(32))
         pid = spawn_holder(folder)
@@ -277,6 +278,14 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     finally:
         start_lock.release()
     return LiveSession(name, folder, ready)
+
+
+def _title_of(app: Path) -> Dict[str, Any]:
+    """The app's ``TitleInfo`` as a JSON dict for ``session.json``; a file with no title block (an ELF) is ``kind`` unknown."""
+    try:
+        return title_info(app).as_dict()
+    except (ArgumentError, OSError):
+        return TitleInfo(app, "unknown").as_dict()
 
 
 def _held_live_slots(root: Path, limit: int) -> int:
@@ -416,6 +425,7 @@ class SessionInfo:
     size_mb: float
     route: str
     folder: Path = field(default=Path("."))
+    title: str = ""
 
 
 # ---- a connection to one holder ----
@@ -700,7 +710,8 @@ def _info(folder: Path, label: str) -> SessionInfo:
     idle = _idle_seconds(folder, last is not None) if state == "alive" else None
     size = _own_bytes(folder) / 1e6
     return SessionInfo(label, state, holder.get("pid"), int(frames or 0), idle, Path(config.get("app", "")).name,
-                       round(size, 1), holder.get("route", ""), folder)
+                       round(size, 1), holder.get("route", ""), folder,
+                       str((config.get("title") or {}).get("short_title") or ""))
 
 
 def sessions(all: bool = False) -> List[SessionInfo]:
@@ -878,7 +889,8 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
     if verb == "list":
         return {"ok": True, "exit_code": 0, "op": "list",
                 "sessions": [{"name": i.name, "state": i.state, "pid": i.pid, "frames": i.frames, "idle_s": i.idle_s,
-                              "app": i.app, "size_mb": i.size_mb, "route": i.route} for i in sessions(args.all)]}
+                              "app": i.app, "title": i.title, "size_mb": i.size_mb, "route": i.route}
+                             for i in sessions(args.all)]}
     if verb == "clean":
         return {"ok": True, "exit_code": 0, "op": "clean",
                 "removed": clean(args.all, args.older_than or 0.0)}
