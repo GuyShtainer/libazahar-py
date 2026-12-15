@@ -11,7 +11,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 |---|---|---|---|
 | Phase 12 L1 stereo host lane: brief docs/briefs/p12-L1.md (laz-1113) | Mac worktree .claude/worktrees/p12-stereo-host | a68ffdbdb07337c76 | hands back; report /tmp/libazahar-py-p12-stereo-host-report.md |
 | Phase 12 L2 mic host lane: brief docs/briefs/p12-L2.md (laz-1114) | Mac worktree .claude/worktrees/p12-mic-host | a2aefe505a8a45f8e | hands back; report /tmp/libazahar-py-p12-mic-host-report.md |
-| Phase 11 close on the PC: RSS gate x3, teardown, E2E; brief docs/briefs/p11-close.md (laz-1100) | PC D:\lazpy\p8\p11-close | ab9ccfecc908ac66a | hands back; report /tmp/libazahar-py-p11-close-report.md |
+| Mac E2E with the L0 test app (compare the PC's check 3 two-hit search) (laz-1100) | Mac | main | prints the E2E line |
 | Leak lane's quiet-Mac gate job runs/p11/rawleak/gate1.sh (waits up to 3 h for load < 10; then delete worktree p11-rawleak) (laz-1100) | Mac | main | writes runs/p11/rawleak/gate1.txt |
 - laz-1100 (main): phase 11 parity, plan Rev 1. All lanes merged (L7b 7028228308, lane F c00a7c2); R SHIP WITH CHANGES -> fixed; left: final D4, E2E.
 - laz-1110: DONE 20:42 (PC check green but one load-sensitive phase 10 test, rerun in final D4).
