@@ -49,6 +49,16 @@ class FakeEmu:
     def save_state(self, path):
         return SaveInfo(Path(path), 2, 12)
 
+    @property
+    def memory(self):
+        from libazahar.memory import Domain
+
+        class Mem:
+            @staticmethod
+            def domains():
+                return (Domain("heap", 0x08000000, 0x4000), Domain("stack", 0x0FFFC000, 0x4000))
+        return Mem()
+
 
 @pytest.fixture(autouse=True)
 def fake(monkeypatch):
@@ -135,6 +145,16 @@ def test_run_passes_the_options(tmp_path, capsys):
     assert kwargs["inputs"][0] == (2, Buttons.A)
     assert FakeEmu.last.kwargs == {"state": Path("s"), "sd_seed": None, "timeout": 7.0}
     assert "frames=5 stop=frames" in out and "shot 5:" in out and "saved k=2 frame=12" in out
+
+
+def test_run_domains_text_and_json(tmp_path, capsys):
+    code, out, _ = run_cli(capsys, "run", "app.3dsx", "--workdir", str(tmp_path / "w"), "--frames", "5", "--domains")
+    assert code == 0
+    assert "domain heap base=0x08000000 size=0x4000" in out and "domain stack base=0x0fffc000" in out
+    code, out, _ = run_cli(capsys, "run", "app.3dsx", "--workdir", str(tmp_path / "w2"), "--frames", "5", "--domains", "--json")
+    assert json.loads(out)["domains"][1] == {"name": "stack", "base": 0x0FFFC000, "size": 0x4000}
+    code, out, _ = run_cli(capsys, "run", "app.3dsx", "--workdir", str(tmp_path / "w3"), "--frames", "5", "--json")
+    assert "domains" not in json.loads(out)
 
 
 def test_run_json_success_keys(tmp_path, capsys):

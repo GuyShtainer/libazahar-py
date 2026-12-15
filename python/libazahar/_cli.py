@@ -203,8 +203,9 @@ def _sd_pairs(args: argparse.Namespace) -> Tuple[List[Tuple[Path, str]], List[Tu
 
 
 def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir: Path,
-              watch: List[Tuple[int, int]]) -> Tuple[RunResult, Optional[Any]]:
-    """Boot, run, save; returns the result and the SaveInfo (None unless ``--save`` and the guest did not exit)."""
+              watch: List[Tuple[int, int]]) -> Tuple[RunResult, Optional[Any], Optional[List[Dict[str, Any]]]]:
+    """Boot, run, save; returns the result, the SaveInfo (None unless ``--save`` and the guest did not exit) and the
+    ``--domains`` rows (None without the flag or after a guest exit)."""
     files, links = _sd_pairs(args)
     placed = bool(files or links)           # --sd-file / --sd-link: the SD is built here, as the live holder builds it
     kwargs: Dict[str, Any] = {"state": args.state, "sd_seed": None if placed else args.sd_seed}
@@ -221,11 +222,20 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         if placed and args.state is not None:
             _live_sd.populate(sd, args.sd_seed, files, links)
         result = emu.run(args.frames, inputs=inputs, shots=args.shot, **run_kwargs)
+        domains = _domain_rows(emu) if args.domains else None
         saved = emu.save_state(args.save) if args.save and not emu.closed else None
-    return result, saved
+    return result, saved, domains
 
 
-def _print_result(result: RunResult, saved: Optional[Any], workdir: Path, args: argparse.Namespace) -> None:
+def _domain_rows(emu: Emulator) -> Optional[List[Dict[str, Any]]]:
+    """The guest's memory domains after the run (``--domains``); None when the guest exited and the emulator closed."""
+    if emu.closed:
+        return None
+    return [{"name": d.name, "base": d.base, "size": d.size} for d in emu.memory.domains()]
+
+
+def _print_result(result: RunResult, saved: Optional[Any], workdir: Path, args: argparse.Namespace,
+                  domains: Optional[List[Dict[str, Any]]] = None) -> None:
     print(f"frames={result.frames} stop={result.stopped_by} first={result.first_frame} last={result.last_frame} "
           f"vblanks={result.vblanks} wall={result.wall_s:.3f}")
     for frame in sorted(result.shots):
@@ -236,6 +246,8 @@ def _print_result(result: RunResult, saved: Optional[Any], workdir: Path, args: 
     if result.fault is not None:
         f = result.fault
         print(f"fault {f.kind} addr={f.addr:#x} pc={f.pc:#x} size={f.size} frame={f.frame} count={f.count}")
+    for row in domains or ():
+        print(f"domain {row['name']} base={row['base']:#010x} size={row['size']:#x}")
     if saved is not None:
         print(f"saved k={saved.k} frame={saved.frame_total} path={saved.path}")
     print(f"workdir: {workdir}")
@@ -270,7 +282,7 @@ def command_run(args: argparse.Namespace) -> int:
         watch = _check_watch(args)
         _sd_pairs(args)
         workdir = Path(args.workdir) if args.workdir is not None else Path(tempfile.mkdtemp(prefix="libazahar-run-"))
-        result, saved = _run_once(args, inputs, workdir, watch)
+        result, saved, domains = _run_once(args, inputs, workdir, watch)
     except LibAzaharError as exc:
         return _report_failure(args, exc, workdir)
     except OSError as exc:
@@ -283,9 +295,11 @@ def command_run(args: argparse.Namespace) -> int:
                 "result": to_jsonable(result), "saved": to_jsonable(saved), "fault": to_jsonable(result.fault)}
         if args.watch:
             body["watch"] = _watch_json(result)
+        if args.domains:
+            body["domains"] = domains
         print(json.dumps(body))
     else:
-        _print_result(result, saved, workdir.resolve(), args)
+        _print_result(result, saved, workdir.resolve(), args, domains)
     return code
 
 
@@ -444,6 +458,8 @@ def build_parser() -> argparse.ArgumentParser:
                           "every --watch-every frames; repeatable, at most 32; our core only")
     run.add_argument("--watch-every", type=_bounded(100000), default=1, metavar="N",
                      help="read the --watch entries after every N-th frame (1..100000, default 1)")
+    run.add_argument("--domains", action="store_true",
+                     help="after the run, list the guest's memory domains (name, base, size; our core only)")
     run.add_argument("--timeout", type=float, metavar="S", help="no-progress limit in seconds (default 30)")
     run.add_argument("--exact-inputs", action="store_true", help="apply each input on its own frame (our core only)")
     run.add_argument("--stop-on-fault", action="store_true",
