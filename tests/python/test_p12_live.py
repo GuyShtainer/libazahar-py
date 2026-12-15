@@ -1,6 +1,6 @@
 """Phase 12 L4 (laz-1113, laz-1114): ``live start --stereo --mic FILE``, the ``right`` key of shot replies, ``mic`` and
 ``stereo`` in the status reply, the recipe's header keys and replay flags, and live protocol 5. The fake-emulator holder
-(tests/python/fakeholder.py); no core. The one emulator test is marked slow and skipped without a core (bottom of file)."""
+(tests/python/fakeholder.py); no core. The emulator test is in test_p12_live_live.py."""
 from __future__ import annotations
 
 import json
@@ -123,3 +123,4 @@ def test_start_with_an_old_holder_says_restart(env, monkeypatch):
     monkeypatch.setattr("libazahar.live.spawn_holder", lambda folder: 1)
     with pytest.raises(ArgumentError, match="needs live protocol 5"):
         live.start("old", env, stereo=True)
+

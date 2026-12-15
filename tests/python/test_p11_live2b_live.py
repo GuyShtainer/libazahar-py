@@ -56,7 +56,7 @@ def test_cheats_keyboard_text_and_motion_replay_from_the_recipe(cli, seed, tmp_p
     cheats.write_text(f"[Word]\n*citra_enabled\n0{addr:07X} {NEW_WORD:08X}\n")
     code, ready, _ = cli("live", "start", "b1", app, "--sd-seed", seed(cheatword=1, kbd=1, motion=1), "--log", "testapp/log.txt",
                          "--cheats", cheats, "--keyboard-text", "LAZPY", "--motion")
-    assert code == 0 and ready["protocol"] == 4, ready
+    assert code == 0 and ready["protocol"] == 5, ready
     cheats.unlink()                                          # the session keeps its own copy
     code, done, _ = cli("live", "do", "b1", "--b64", b64(STEPS), "--embed", "none")
     assert code == 0, done
