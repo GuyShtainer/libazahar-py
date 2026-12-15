@@ -212,6 +212,10 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         kwargs["timeout"] = args.timeout
     if args.elf is not None:
         kwargs["elf"] = args.elf
+    if args.cheats is not None:
+        kwargs["cheats"] = args.cheats
+    if args.keyboard_text is not None:
+        kwargs["keyboard_text"] = args.keyboard_text
     run_kwargs: Dict[str, Any] = {"watch": watch, "watch_every": args.watch_every} if watch else {}
     run_kwargs.update(exact_inputs=args.exact_inputs, stop_on_fault=args.stop_on_fault)
     sd = sd_folder(workdir)
@@ -466,6 +470,8 @@ def build_parser() -> argparse.ArgumentParser:
                           "every --watch-every frames; repeatable, at most 32; our core only")
     run.add_argument("--watch-every", type=_bounded(100000), default=1, metavar="N",
                      help="read the --watch entries after every N-th frame (1..100000, default 1)")
+    run.add_argument("--cheats", type=Path, metavar="FILE", help="a Gateway cheat file placed for this app (USING 14a)")
+    run.add_argument("--keyboard-text", metavar="TEXT", help="the text the software keyboard returns, 1 to 10 characters (not with --state)")
     run.add_argument("--timeout", type=float, metavar="S", help="no-progress limit in seconds (default 30)")
     run.add_argument("--exact-inputs", action="store_true", help="apply each input on its own frame (our core only)")
     run.add_argument("--stop-on-fault", action="store_true",
