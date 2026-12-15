@@ -33,8 +33,10 @@ ROW = re.compile(r"^motion f=(\d+) ax=(-?\d+) ay=(-?\d+) az=(-?\d+) gx=(-?\d+) g
 
 
 @pytest.fixture
-def folder(request: pytest.FixtureRequest) -> Path:
-    base = Path(os.environ.get("LAZ_P11_RUN_DIR", REPO / "runs" / "p11-motion"))
+def folder(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A fresh folder under ``$LAZ_P11_RUN_DIR`` (the lane's run folder), else a pytest temp folder."""
+    env = os.environ.get("LAZ_P11_RUN_DIR")
+    base = Path(env) if env else tmp_path_factory.mktemp("p11-motion")
     path = base / re.sub(r"[^A-Za-z0-9_.-]", "_", request.node.name)
     shutil.rmtree(path, ignore_errors=True)
     path.mkdir(parents=True)
@@ -108,7 +110,7 @@ def test_paced_gyro_band_is_measured(host_paths, folder):
     rows = settled(motion_rows(host_paths, folder, inputs=[(1, TILT)], paced_ms=16.0, motion=True))
     nominal = {"gx": 20 * 14.375, "gy": 40 * 14.375, "gz": 30 * 14.375}
     ratios = {key: [round(abs(row[key]) / want, 2) for row in rows] for key, want in nominal.items()}
-    report = Path(os.environ.get("LAZ_P11_RUN_DIR", REPO / "runs" / "p11-motion")) / "motion-band.txt"
+    report = folder.parent / "motion-band.txt"           # the run folder, or the temp folder when it is unset
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text(f"paced 16 ms per frame, ratios of guest gyro to nominal (dps*14.375) per steady row\n{ratios}\n"
                       f"rows={rows}\n")
