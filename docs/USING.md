@@ -429,6 +429,18 @@ bytes in tests loaded and ran; a change in a field the loader validates is refus
 states as you saved them and copy them with a checksum. A later minor version may add a checksum to the meta (with a
 meta version bump) and will still read states saved without one.
 
+## 10b. Reset and in-memory states
+
+### Reset
+
+`emu.reset()` resets the guest as the console's reset does: the core shuts the app down, loads it again and makes a new
+renderer. The SD card is left as it is (make a new `Emulator` for a clean SD), and the frame counters keep going. The
+frames after a reset log the same lines as a fresh boot of the same app. A `shot()` right after `reset()` raises
+`HostError` (nothing has been drawn yet); run one frame and it works. `reset()` waits `boot_timeout` (default 300 s),
+not `timeout`, because it is a boot. If the reload fails it raises `BootError`, and the emulator is dead: only
+`close()` works. Python methods that are not yet exported by `libazahar/__init__.py` are reached through
+`libazahar.emulator.Emulator`.
+
 ## 10a. What repeats
 
 A run is repeatable when every input in this table is fixed. Same app, same options, same inputs and a fresh working
