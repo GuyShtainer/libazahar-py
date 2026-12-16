@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-16 21:31 (main loop; Guy: "Continue work on libazahar-py", night flag expired)
+As of: 2026-12-16 22:05 (main loop; Guy: "Continue work on libazahar-py", night flag expired)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -24,7 +24,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
    (toolkit docs/pc-worker/lanes/SR.md last entry has the recipe).
 3. State of phase 13: C1, C2a, C2b, B, H merged (H = 300972e, evidence in item 1300). Mac core build-core lazpy.4;
    PC dev DLL D:\lazpy\p13\tree\build-dev-r4\azahar_lazpy_dev.dll; ABI 10 host DLL built on the PC in D:\lazpy\p8\p13-hpc.
-4. Phase 12 close: Mac full suite + E2E at load < 10 (after the lanes, Mac lock); the PC live restage runs now (Guy 21:2x:
+4. Phase 12 close: Mac full suite + E2E at load < 10 (after the lanes, Mac lock); the PC live restage runs now (Guy 22:0x:
    "Do phase 12's now"; 3DP told and clear); close 1113, 1114, 1200. PC scratch to clear at phase end (deletes: Guy's word): D:\lazpy\p8\p12-d2, p12-d2-c4,
    p12-pc2, p12-d2b, p13-l0pc, p13-b, p13-bfx, p13-hpc.
 5. 3DS-MCP has one pyjob queued (guest socket probe) refused by the PC stamp mismatch: it runs once the PC py deploy
