@@ -1,6 +1,6 @@
 --- a/src/core/arm/dynarmic/arm_dynarmic.cpp
 +++ b/src/core/arm/dynarmic/arm_dynarmic.cpp
-@@ -1,6 +1,7 @@
+@@ -1,12 +1,14 @@
  // Copyright 2016-2026 Citra Emulator Project / Azahar Emulator Project
  // Licensed under GPLv2 or any later version
  // Refer to the license.txt file included.
@@ -8,7 +8,14 @@
  
  #include <csignal>
  #include <cstring>
-@@ -21,6 +22,15 @@
+ #include <dynarmic/interface/A32/a32.h>
+ #include <dynarmic/interface/optimization_flags.h>
+ #include "common/assert.h"
++#include "common/logging/log.h"
+ #include "common/microprofile.h"
+ #include "core/arm/dynarmic/arm_dynarmic.h"
+ #include "core/arm/dynarmic/arm_dynarmic_cp15.h"
+@@ -21,6 +23,16 @@
  #include "core/hle/kernel/svc.h"
  #include "core/memory.h"
  
@@ -19,30 +26,81 @@
 +namespace Dynarmic::A32 {
 +class IREmitter;
 +bool LazpyEmitBreakpoint(IREmitter& ir, std::uint32_t pc);
++void LazpyEmitPreAccess(IREmitter& ir, int kind, bool arm_conditional);
 +} // namespace Dynarmic::A32
 +
  #ifndef SIGILL
  constexpr u32 SIGILL = 4;
  #endif
-@@ -37,6 +47,14 @@
+@@ -37,6 +49,31 @@
          : parent(parent), svc_context(parent.system), memory(parent.memory) {}
      ~DynarmicUserCallbacks() = default;
  
-+    // libazahar-py (patch 0020): a listed pc gets a stop emitted before its instruction (false ends the block).
-+    bool PreCodeReadHook(bool, VAddr pc, Dynarmic::A32::IREmitter& ir) override {
-+        if (Core::LazDbg::g.nbp == 0 || !Core::LazDbg::IsBp(pc)) {
-+            return true;
++    // libazahar-py (patch 0020): a listed pc gets a stop emitted before its instruction (false ends the block). With
++    // exact watch on and a watch set, a memory instruction gets a register snapshot request emitted before it.
++    bool PreCodeReadHook(bool is_thumb, VAddr pc, Dynarmic::A32::IREmitter& ir) override {
++        if (Core::LazDbg::g.nbp != 0 && Core::LazDbg::IsBp(pc)) {
++            return !Dynarmic::A32::LazpyEmitBreakpoint(ir, pc);
 +        }
-+        return !Dynarmic::A32::LazpyEmitBreakpoint(ir, pc);
++        if (Core::LazDbg::g_exact_watch && Core::LazDbg::g.nw > 0) {
++            int kind = 0;
++            bool arm_conditional = false;
++            if (const auto w = memory.Read32OrNullopt(pc & ~3u)) {
++                const std::uint32_t word = is_thumb ? (*w >> ((pc & 2u) * 8u)) : *w;
++                const int cls = Core::LazDbg::MemClass(is_thumb, word);
++                if (cls != 0) {
++                    const bool ext = !is_thumb && cls == 1 &&
++                                     ((word & 0x0C000000u) == 0x0C000000u || (word & 0xFF000000u) == 0xF4000000u);
++                    kind = ext ? 3 : cls;
++                    arm_conditional = !is_thumb && (word >> 28) != 0xEu && (word >> 28) != 0xFu;
++                }
++            }
++            // always called: it also clears a pending snapshot left from the instruction before
++            Dynarmic::A32::LazpyEmitPreAccess(ir, kind, arm_conditional);
++        }
++        return true;
 +    }
 +
      std::optional<std::uint32_t> MemoryReadCode(VAddr vaddr) override {
          return memory.Read32OrNullopt(vaddr);
      }
-@@ -97,6 +115,33 @@
+@@ -87,6 +124,10 @@
+     }
+ 
+     void CallSVC(std::uint32_t swi) override {
++        // libazahar-py (patch 0020): HLE accesses inside the SVC are not the guest's own instruction
++        if (parent.GetID() < Core::LazDbg::MaxCores) {
++            Core::LazDbg::g.snap[parent.GetID()].valid = false;
++        }
+         svc_context.CallSVC(swi);
+     }
+ 
+@@ -97,6 +138,55 @@
          case Dynarmic::A32::Exception::DecodeError:
          case Dynarmic::A32::Exception::NoExecuteFault:
              break;
++        case Dynarmic::A32::Exception::LazpyPreAccess:
++        case Dynarmic::A32::Exception::LazpyPreAccessAtomic:
++        case Dynarmic::A32::Exception::LazpyPreAccessExt: {
++            // libazahar-py (patch 0020): the registers just before a memory instruction (exact watch route)
++            auto& dbg = Core::LazDbg::g;
++            const u32 id = parent.GetID();
++            if (id >= Core::LazDbg::MaxCores) {
++                return;
++            }
++            auto& sn = dbg.snap[id];
++            sn.gpr = parent.jit->Regs();
++            sn.has_ext = exception == Dynarmic::A32::Exception::LazpyPreAccessExt;
++            if (sn.has_ext) {
++                sn.ext = parent.jit->ExtRegs();
++            }
++            sn.cpsr = parent.jit->Cpsr();
++            sn.pc = pc;
++            sn.seq = ++dbg.snap_seq;
++            sn.atomic = exception == Dynarmic::A32::Exception::LazpyPreAccessAtomic;
++            sn.valid = true;
++            return;
++        }
 +        case Dynarmic::A32::Exception::LazpyBreakpoint: {
 +            // libazahar-py (patch 0020): our emitted stop, never a guest BKPT. PC is the listed address.
 +            parent.SetPC(pc);
@@ -73,11 +131,55 @@
          case Dynarmic::A32::Exception::Breakpoint:
  #ifdef ENABLE_GDBSTUB
              if (GDBStub::IsConnected()) {
-@@ -197,14 +242,34 @@
+@@ -188,6 +278,43 @@
+ ARM_Dynarmic::~ARM_Dynarmic() = default;
+ 
+ MICROPROFILE_DEFINE(ARM_Jit, "ARM JIT", "ARM JIT", MP_RGB(255, 64, 64));
++
++// libazahar-py (patch 0020): called when a core's JIT run (or single step) returns. Reads the halted PC of a watch stop.
++// An exact halt left the instruction part done: when the snapshot taken just before it matches (same seq and pc), the
++// registers and flags go back to it, the report says pc_exact 1 and the next resume re-runs the instruction once with
++// the watch hook muted. No match: the stop is reported approximate and nothing is restored.
++static void LazpyAfterRun(Dynarmic::A32::Jit& jit, u32 core_id) {
++    auto& g = Core::LazDbg::g;
++    if (!g.pc_pending) [[likely]] {
++        return;
++    }
++    g.pc_pending = false;
++    const u32 pc = jit.Regs()[15];
++    g.rec.pc = pc;
++    g.rec.pc_exact = 0;
++    if (!g.hit_exact) {
++        return;
++    }
++    g.hit_exact = false;
++    if (core_id >= Core::LazDbg::MaxCores) {
++        return;
++    }
++    auto& sn = g.snap[core_id];
++    if (sn.valid && sn.seq == g.hit_seq && sn.pc == pc) {
++        jit.Regs() = sn.gpr;
++        jit.Regs()[15] = pc;
++        if (sn.has_ext) {
++            jit.ExtRegs() = sn.ext;
++        }
++        jit.SetCpsr(sn.cpsr);
++        g.rec.pc_exact = 1;
++        g.resume_from_watch = true;
++        g.mute_core = static_cast<int>(core_id);
++    } else {
++        LOG_ERROR(Core_ARM11, "lazpy: unsnapped exact watch hit");
++    }
++    sn.valid = false;
++}
+ 
+ void ARM_Dynarmic::Run() {
+     ASSERT(memory.GetCurrentPageTable() == current_page_table);
+@@ -197,14 +324,34 @@
      }
  
      jit->Run();
-+    Core::LazDbg::AfterRun(GetID(), jit->Regs()[15]); // libazahar-py (patch 0020): the halted PC of a watch stop
++    LazpyAfterRun(*jit, GetID()); // libazahar-py (patch 0020): the halted PC of a watch stop
  }
  
 +// libazahar-py (patch 0020): called by the watch hook (frontend) to stop the running JIT. Dynarmic's headers are not on
@@ -104,11 +206,11 @@
      }
  
      jit->Step();
-+    Core::LazDbg::AfterRun(GetID(), jit->Regs()[15]);
++    LazpyAfterRun(*jit, GetID());
  }
  
  void ARM_Dynarmic::SetPC(u32 pc) {
-@@ -365,6 +430,9 @@
+@@ -365,6 +512,9 @@
      }
      config.coprocessors[15] = std::make_shared<DynarmicCP15>(cp15_state);
      config.define_unpredictable_behaviour = true;
@@ -257,38 +359,48 @@
              reinterpret_cast<volatile T*>(it->second.memory.GetPtr() + (vaddr & CITRA_PAGE_MASK));
  
          bool ret = Common::AtomicCompareAndSwap(volatile_pointer, data, expected);
-+        if (g_watch_hook != nullptr) {
++        if (ret && g_watch_hook != nullptr) { // a failed exclusive store wrote nothing: no write hit
 +            g_watch_hook(vaddr, static_cast<u32>(sizeof(T)), 2, static_cast<u64>(data));
 +        }
  
  #ifdef ENABLE_GDBSTUB
          if (GDBStub::CheckBreakpoint(vaddr, sizeof(T), GDBStub::BreakpointType::Write)) {
-@@ -820,6 +842,9 @@
+@@ -820,6 +842,10 @@
          RasterizerFlushVirtualRegion(vaddr, sizeof(T), FlushMode::Invalidate);
          const auto volatile_pointer =
              reinterpret_cast<volatile T*>(GetPointerForRasterizerCache(vaddr).GetPtr());
-+        if (g_watch_hook != nullptr) {
++        const bool ret = Common::AtomicCompareAndSwap(volatile_pointer, data, expected);
++        if (ret && g_watch_hook != nullptr) { // a failed exclusive store wrote nothing: no write hit
 +            g_watch_hook(vaddr, static_cast<u32>(sizeof(T)), 2, static_cast<u64>(data));
 +        }
  
  #ifdef ENABLE_GDBSTUB
          if (GDBStub::CheckBreakpoint(vaddr, sizeof(T), GDBStub::BreakpointType::Write)) {
-@@ -860,6 +885,14 @@
-         return page_pointer + (vaddr & CITRA_PAGE_MASK);
-     }
+@@ -827,7 +853,7 @@
+         }
+ #endif
  
+-        return Common::AtomicCompareAndSwap(volatile_pointer, data, expected);
++        return ret;
+     }
+     default:
+         UNREACHABLE();
+@@ -858,6 +884,14 @@
+     u8* page_pointer = impl->current_page_table->pointers[vaddr >> CITRA_PAGE_BITS];
+     if (page_pointer) {
+         return page_pointer + (vaddr & CITRA_PAGE_MASK);
++    }
++
 +    // libazahar-py (patch 0020): a watched plain-memory page has a null pointer; its backing is in the map.
 +    if (impl->current_page_table->attributes[vaddr >> CITRA_PAGE_BITS] == PageType::MemoryWatchpoint) {
 +        auto it = impl->current_page_table->watchpoint_pages_map.find(vaddr >> CITRA_PAGE_BITS);
 +        if (it != impl->current_page_table->watchpoint_pages_map.end()) {
 +            return it->second.memory.GetPtr() + (vaddr & CITRA_PAGE_MASK);
 +        }
-+    }
-+
+     }
+ 
      if (impl->current_page_table->attributes[vaddr >> CITRA_PAGE_BITS] ==
-             PageType::RasterizerCachedMemory ||
-         impl->current_page_table->attributes[vaddr >> CITRA_PAGE_BITS] ==
-@@ -875,6 +908,14 @@
+@@ -875,6 +909,14 @@
      const u8* page_pointer = impl->current_page_table->pointers[vaddr >> CITRA_PAGE_BITS];
      if (page_pointer) {
          return page_pointer + (vaddr & CITRA_PAGE_MASK);
@@ -338,23 +450,21 @@
  #include <list>
  #include <numeric>
  #include <vector>
-@@ -241,8 +242,16 @@
-         // Present an empty frame so RetroArch doesn't hang.
-         LibRetro::PollInput();
-         LibRetro::UploadVideoFrame(nullptr, 0, 0, 0);
-+        return;
-+    }
-+
+@@ -244,6 +245,14 @@
+         return;
+     }
+ 
 +    // libazahar-py (patch 0020): an unread stop holds the core; a call resumed after a mid-frame stop continues that
 +    // frame and so skips the once-per-frame mic poll and L3 edge check.
 +    if (Core::LazDbg::g.stopped) {
-         return;
-     }
++        return;
++    }
 +    const bool resumed_midframe = Core::LazDbg::g.midframe;
 +    Core::LazDbg::g.midframe = false;
- 
++
      // Check to see if we actually have any config updates to process.
      if (LibRetro::HasUpdatedConfig()) {
+         LibRetro::ParseCoreOptions();
 @@ -253,7 +262,7 @@
  
      // Poll microphone input from the frontend and buffer it for the emulator
@@ -392,11 +502,17 @@
  
          if (result != Core::System::ResultStatus::Success) {
              std::string errorContent = Core::System::GetInstance().GetStatusDetails();
-@@ -329,6 +347,14 @@
+@@ -328,7 +346,20 @@
+             // libazahar-py: return to the host instead of looping; the next retro_run loops until a frame as before.
              break;
          }
-     }
++    }
 +
++    if (!lazpy_stopped) {
++        // a run that ended with no new stop forgets the old stop target: regs and step then follow core 0's thread
++        Core::LazDbg::g.stop_core = -1;
++        Core::LazDbg::g.stop_tid = 0;
+     }
 +    if (lazpy_stopped) {
 +        // the stop's frame_done: 1 when the frame was submitted in the same slice as the stop, else the frame is open
 +        // and the next call resumes it (midframe)
@@ -407,7 +523,7 @@
  }
  
  static void setup_memory_maps() {
-@@ -531,6 +557,7 @@
+@@ -531,6 +562,7 @@
      Core::System::GetInstance().Shutdown();
      emu_instance->game_loaded = do_load_game();
      emu_instance->first_run_loop = true;
@@ -415,7 +531,7 @@
  }
  
  /**
-@@ -730,16 +757,27 @@
+@@ -730,16 +762,27 @@
      if (!system.IsPoweredOn())
          return 0;
  
@@ -443,7 +559,7 @@
          savestate.reset();
          return 0;
      }
-@@ -766,9 +804,12 @@
+@@ -766,9 +809,12 @@
  
      std::vector<u8> buffer(static_cast<const u8*>(data), static_cast<const u8*>(data) + size);
      try {
@@ -555,11 +671,11 @@
  /* This file is part of the dynarmic project.
   * Copyright (c) 2016 MerryMage
   * SPDX-License-Identifier: 0BSD
-+ * Modified by libazahar-py, 2026: patch 0020 adds LazpyEmitBreakpoint at the end of the file (0BSD).
++ * Modified by libazahar-py, 2026: patch 0020 adds LazpyEmitBreakpoint and LazpyEmitPreAccess at the end of the file (0BSD).
   */
  
  #include "dynarmic/frontend/A32/translate/impl/a32_translate_impl.h"
-@@ -108,3 +109,18 @@
+@@ -108,3 +109,44 @@
  }
  
  }  // namespace Dynarmic::A32
@@ -578,33 +694,223 @@
 +    return true;
 +}
 +}  // namespace Dynarmic::A32
++
++// libazahar-py (patch 0020): emit a snapshot request before the instruction at the current location; the block goes on.
++namespace Dynarmic::A32 {
++void LazpyFlushPreAccess(IREmitter& ir, int kind);
++void LazpyEmitPreAccess(IREmitter& ir, int kind, bool arm_conditional) {
++    // kind: 0 none, 1 memory, 2 atomic, 3 memory that can touch the extension registers. A conditional instruction
++    // gets its snapshot only after the condition is resolved (an exception emitted first would make the block
++    // non-empty and the condition check would end the block at the same location again, for ever).
++    ir.lazpy_pending_pre = 0;
++    if (kind == 0) {
++        return;
++    }
++    const bool conditional = ir.current_location.TFlag() ? ir.current_location.IT().IsInITBlock() : arm_conditional;
++    if (conditional) {
++        ir.lazpy_pending_pre = kind;
++        return;
++    }
++    LazpyFlushPreAccess(ir, kind);
++}
++
++void LazpyFlushPreAccess(IREmitter& ir, int kind) {
++    ir.ExceptionRaised(kind == 2 ? Exception::LazpyPreAccessAtomic
++                       : kind == 3 ? Exception::LazpyPreAccessExt
++                                   : Exception::LazpyPreAccess);
++}
++}  // namespace Dynarmic::A32
 --- a/externals/dynarmic/src/dynarmic/interface/A32/config.h
 +++ b/externals/dynarmic/src/dynarmic/interface/A32/config.h
 @@ -1,6 +1,7 @@
  /* This file is part of the dynarmic project.
   * Copyright (c) 2016 MerryMage
   * SPDX-License-Identifier: 0BSD
-+ * Modified by libazahar-py, 2026: patch 0020 adds Exception::LazpyBreakpoint (0BSD).
++ * Modified by libazahar-py, 2026: patch 0020 adds Exception::LazpyBreakpoint and Exception::LazpyPreAccess (0BSD).
   */
  
  #pragma once
-@@ -55,6 +56,8 @@
+@@ -55,6 +56,14 @@
      /// Attempted to execute a code block at an address for which MemoryReadCode returned std::nullopt.
      /// (Intended to be used to emulate memory protection faults.)
      NoExecuteFault,
 +    /// libazahar-py: a user breakpoint emitted by PreCodeReadHook (distinct from a guest BKPT, which is Breakpoint).
 +    LazpyBreakpoint,
++    /// libazahar-py: a register snapshot emitted before a memory instruction (exact watch route); does not end the block.
++    LazpyPreAccess,
++    /// libazahar-py: the same for an atomic instruction (LDREX/STREX/SWP class).
++    LazpyPreAccessAtomic,
++    /// libazahar-py: the same for a coprocessor load/store or ASIMD transfer (the extension registers are saved too).
++    LazpyPreAccessExt,
  };
  
  /// These function pointers may be inserted into compiled code.
+--- a/externals/dynarmic/src/dynarmic/backend/arm64/a32_address_space.cpp
++++ b/externals/dynarmic/src/dynarmic/backend/arm64/a32_address_space.cpp
+@@ -1,6 +1,7 @@
+ /* This file is part of the dynarmic project.
+  * Copyright (c) 2022 MerryMage
+  * SPDX-License-Identifier: 0BSD
++ * Modified by libazahar-py, 2026: patch 0020 skips A32GetSetElimination while check_halt_on_memory_access is on (0BSD).
+  */
+ 
+ #include "dynarmic/backend/arm64/a32_address_space.h"
+@@ -166,7 +167,7 @@
+ 
+     Optimization::PolyfillPass(ir_block, {});
+     Optimization::NamingPass(ir_block);
+-    if (conf.HasOptimization(OptimizationFlag::GetSetElimination)) {
++    if (conf.HasOptimization(OptimizationFlag::GetSetElimination) && !conf.check_halt_on_memory_access) {
+         Optimization::A32GetSetElimination(ir_block, {.convert_nzc_to_nz = true});
+         Optimization::DeadCodeElimination(ir_block);
+     }
+--- a/externals/dynarmic/src/dynarmic/backend/arm64/emit_arm64_a32.cpp
++++ b/externals/dynarmic/src/dynarmic/backend/arm64/emit_arm64_a32.cpp
+@@ -1,11 +1,14 @@
+ /* This file is part of the dynarmic project.
+  * Copyright (c) 2022 MerryMage
+  * SPDX-License-Identifier: 0BSD
++ * Modified by libazahar-py, 2026: patch 0020 does not sync the cycle counters around the pre-access snapshot callback (0BSD).
+  */
+ 
+ #include <mcl/bit/bit_field.hpp>
+ #include <oaknut/oaknut.hpp>
+ 
++#include "dynarmic/interface/A32/config.h"
++
+ #include "dynarmic/backend/arm64/a32_jitstate.h"
+ #include "dynarmic/backend/arm64/abi.h"
+ #include "dynarmic/backend/arm64/emit_arm64.h"
+@@ -613,7 +616,11 @@
+     auto args = ctx.reg_alloc.GetArgumentInfo(inst);
+     ctx.reg_alloc.PrepareForCall();
+ 
+-    if (ctx.conf.enable_cycle_counting) {
++    // libazahar-py (patch 0020): the pre-access snapshot callback does not sync the cycle counters; a tight loop of
++    // few-tick blocks would otherwise credit each call as 0 ticks (the timer scales and truncates) and never end the slice.
++    const u64 lazpy_exc = args[1].GetImmediateU64();
++    const bool lazpy_pre = lazpy_exc == static_cast<u64>(A32::Exception::LazpyPreAccess) || lazpy_exc == static_cast<u64>(A32::Exception::LazpyPreAccessAtomic) || lazpy_exc == static_cast<u64>(A32::Exception::LazpyPreAccessExt);
++    if (ctx.conf.enable_cycle_counting && !lazpy_pre) {
+         code.LDR(X1, SP, offsetof(StackLayout, cycles_to_run));
+         code.SUB(X1, X1, Xticks);
+         EmitRelocation(code, ctx, LinkTarget::AddTicks);
+@@ -623,7 +630,7 @@
+     code.MOV(W2, args[1].GetImmediateU32());
+     EmitRelocation(code, ctx, LinkTarget::ExceptionRaised);
+ 
+-    if (ctx.conf.enable_cycle_counting) {
++    if (ctx.conf.enable_cycle_counting && !lazpy_pre) {
+         EmitRelocation(code, ctx, LinkTarget::GetTicksRemaining);
+         code.STR(X0, SP, offsetof(StackLayout, cycles_to_run));
+         code.MOV(Xticks, X0);
+--- a/externals/dynarmic/src/dynarmic/backend/x64/a32_emit_x64.cpp
++++ b/externals/dynarmic/src/dynarmic/backend/x64/a32_emit_x64.cpp
+@@ -1,6 +1,7 @@
+ /* This file is part of the dynarmic project.
+  * Copyright (c) 2016 MerryMage
+  * SPDX-License-Identifier: 0BSD
++ * Modified by libazahar-py, 2026: patch 0020 does not sync the cycle counters around the pre-access snapshot callback (0BSD).
+  */
+ 
+ #include "dynarmic/backend/x64/a32_emit_x64.h"
+@@ -9,6 +10,8 @@
+ #include <optional>
+ #include <utility>
+ 
++#include "dynarmic/interface/A32/config.h"
++
+ #include <fmt/format.h>
+ #include <fmt/ostream.h>
+ #include <mcl/assert.hpp>
+@@ -763,7 +766,12 @@
+     code.SwitchMxcsrOnExit();
+ 
+     ctx.reg_alloc.HostCall(nullptr);
+-    if (conf.enable_cycle_counting) {
++    // libazahar-py (patch 0020): the pre-access snapshot callback does not sync the cycle counters (see the arm64 emitter)
++    const bool lazpy_pre = [&] {
++        const u64 e = inst->GetArg(1).GetImmediateAsU64();
++        return e == static_cast<u64>(A32::Exception::LazpyPreAccess) || e == static_cast<u64>(A32::Exception::LazpyPreAccessAtomic) || e == static_cast<u64>(A32::Exception::LazpyPreAccessExt);
++    }();
++    if (conf.enable_cycle_counting && !lazpy_pre) {
+         code.mov(code.ABI_PARAM2, qword[rsp + ABI_SHADOW_SPACE + offsetof(StackLayout, cycles_to_run)]);
+         code.sub(code.ABI_PARAM2, qword[rsp + ABI_SHADOW_SPACE + offsetof(StackLayout, cycles_remaining)]);
+         Devirtualize<&A32::UserCallbacks::AddTicks>(conf.callbacks).EmitCall(code);
+@@ -779,7 +787,9 @@
+         code.mov(param[1], exception);
+     });
+ 
+-    if (conf.enable_cycle_counting) {
++    if (lazpy_pre) {
++        code.SwitchMxcsrOnEntry();
++    } else if (conf.enable_cycle_counting) {
+         Devirtualize<&A32::UserCallbacks::GetTicksRemaining>(conf.callbacks).EmitCall(code);
+         code.mov(qword[rsp + ABI_SHADOW_SPACE + offsetof(StackLayout, cycles_to_run)], code.ABI_RETURN);
+         code.mov(qword[rsp + ABI_SHADOW_SPACE + offsetof(StackLayout, cycles_remaining)], code.ABI_RETURN);
+--- a/externals/dynarmic/src/dynarmic/frontend/A32/a32_ir_emitter.h
++++ b/externals/dynarmic/src/dynarmic/frontend/A32/a32_ir_emitter.h
+@@ -1,6 +1,7 @@
+ /* This file is part of the dynarmic project.
+  * Copyright (c) 2016 MerryMage
+  * SPDX-License-Identifier: 0BSD
++ * Modified by libazahar-py, 2026: patch 0020 adds lazpy_pending_pre (0BSD).
+  */
+ 
+ #pragma once
+@@ -32,6 +33,7 @@
+             : IR::IREmitter(block), current_location(descriptor), arch_version(arch_version) {}
+ 
+     LocationDescriptor current_location;
++    int lazpy_pending_pre = 0; // libazahar-py: a pre-access snapshot to emit once the instruction's condition is resolved
+ 
+     size_t ArchVersion() const;
+ 
+--- a/externals/dynarmic/src/dynarmic/frontend/A32/translate/conditional_state.cpp
++++ b/externals/dynarmic/src/dynarmic/frontend/A32/translate/conditional_state.cpp
+@@ -1,6 +1,7 @@
+ /* This file is part of the dynarmic project.
+  * Copyright (c) 2020 MerryMage
+  * SPDX-License-Identifier: 0BSD
++ * Modified by libazahar-py, 2026: patch 0020 emits the pending pre-access snapshot once the condition passed (0BSD).
+  */
+ 
+ #include "dynarmic/frontend/A32/translate/conditional_state.h"
+@@ -27,7 +28,7 @@
+     return std::all_of(ir.block.begin(), ir.block.end(), [](const IR::Inst& inst) { return !inst.WritesToCPSR(); });
+ }
+ 
+-bool IsConditionPassed(TranslatorVisitor& v, IR::Cond cond) {
++static bool IsConditionPassedImpl(TranslatorVisitor& v, IR::Cond cond) {
+     ASSERT_MSG(v.cond_state != ConditionalState::Break,
+                "This should never happen. We requested a break but that wasn't honored.");
+ 
+@@ -79,4 +80,18 @@
+     return true;
+ }
+ 
++void LazpyFlushPreAccess(IREmitter& ir, int kind);
++
++bool IsConditionPassed(TranslatorVisitor& v, IR::Cond cond) {
++    const bool passed = IsConditionPassedImpl(v, cond);
++    if (v.ir.lazpy_pending_pre != 0) {
++        const int kind = v.ir.lazpy_pending_pre;
++        v.ir.lazpy_pending_pre = 0;
++        if (passed) {
++            LazpyFlushPreAccess(v.ir, kind);
++        }
++    }
++    return passed;
++}
++
+ }  // namespace Dynarmic::A32
 --- /dev/null
 +++ b/src/citra_libretro/lazpy_debug.h
-@@ -0,0 +1,88 @@
+@@ -0,0 +1,116 @@
 +// Copyright 2026 libazahar-py
 +// Licensed under GPLv2 or any later version
 +// Modified by libazahar-py, 2026: new file (patch 0020). Debug state shared by the translate hook, RunLoop and the
-+// frontend: the breakpoint list, the watchpoint list, the one stop record and the step/resume flags. None of it is
-+// saved in a state.
++// frontend: the breakpoint list, the watchpoint list, the one stop record, the step/resume flags and (exact watch route)
++// the per-core pre-access register snapshots. None of it is saved in a state.
 +#pragma once
 +
 +#include <algorithm>
@@ -622,6 +928,41 @@
 +constexpr uint32_t ReasonBreakpoint = 8;
 +constexpr uint32_t ReasonWatchpoint = 9;
 +constexpr uint32_t ReasonThreadSwitch = 10;
++constexpr int MaxCores = 4;
++
++/// Coarse, over-inclusive classifier of a code word (`thumb`: the halfword in the low 16 bits). 0 not a memory
++/// instruction, 1 memory instruction, 2 atomic (LDREX/STREX/SWP class). A spare snapshot costs time, not correctness.
++/// Thumb32 is none: on ARMv6K its only 32-bit instruction is BL.
++inline int MemClass(bool thumb, uint32_t word) {
++    if (thumb) {
++        const uint32_t h = word & 0xFFFFu;
++        const uint32_t top = h >> 12;
++        if ((top >= 5 && top <= 9) || top == 0xC || (h & 0xF800u) == 0x4800u || (h & 0xF600u) == 0xB400u) {
++            return 1;
++        }
++        return 0;
++    }
++    const uint32_t op = word;
++    if ((op & 0x0F8000F0u) == 0x01800090u || (op & 0x0FB00FF0u) == 0x01000090u) {
++        return 2;
++    }
++    if ((op & 0x0C000000u) == 0x04000000u || (op & 0x0E000000u) == 0x08000000u ||
++        (op & 0x0E000000u) == 0x0C000000u || (op & 0x0E000090u) == 0x00000090u ||
++        (op & 0xFE000000u) == 0xF8000000u || (op & 0xFF000000u) == 0xF4000000u) {
++        return 1;
++    }
++    return 0;
++}
++
++/// The registers of a core just before one memory instruction ran (exact watch route).
++struct Snap {
++    bool valid = false;
++    bool atomic = false;
++    bool has_ext = false; // ext[] was saved (a coprocessor or ASIMD transfer); other instructions leave them alone
++    uint32_t pc = 0, seq = 0, cpsr = 0;
++    std::array<uint32_t, 16> gpr{};
++    std::array<uint32_t, 64> ext{};
++};
 +
 +/// The stop record. Write-once until lazpy_stop reads it: a second hit while `stopped` is set is ignored.
 +struct StopRecord {
@@ -641,6 +982,9 @@
 +    bool stopped = false; // set by a hit, cleared by lazpy_stop; retro_run returns at once while set
 +    bool have_record = false;
 +    bool resume_from_bp = false; // the next retro_run single-steps the stopped thread once (hook skipped)
++    bool resume_from_watch = false; // the same for an exact watch stop: one step with the watch hook muted
++    bool mute = false;              // set only around that one step: watch hits on mute_core are no hits
++    int mute_core = -1;
 +    bool midframe = false;       // the stop came before the frame was submitted: the resumed call skips mic and L3
 +    StopRecord rec{};
 +    uint32_t stop_tid = 0; // the thread of the last stop; steps follow it
@@ -650,8 +994,10 @@
 +    std::array<WatchRange, MaxWatch> w{};
 +    int nw = 0;
 +    bool pc_pending = false; // a watch hit halted the JIT: its PC is read when that core's Run returns
-+    bool suppress = false;   // exact route: the re-run of the stopped access at (sup_addr, sup_kind, sup_core) is no hit
-+    uint32_t sup_addr = 0, sup_kind = 0, sup_core = 0;
++    bool hit_exact = false;  // the pending watch halt was an exact one (MemoryAbort, snapshot valid at the hit)
++    uint32_t hit_seq = 0;    // the snapshot seq at the hit
++    uint32_t snap_seq = 0;
++    std::array<Snap, MaxCores> snap{};
 +};
 +
 +inline State g;
@@ -668,29 +1014,17 @@
 +/// Clears the stop, the breakpoint list and the watch list and every core's instruction cache (a load or a reset; D4).
 +void OnReload();
 +
-+/// Called when a core's JIT run (or single step) returns: reads the halted PC for a watch stop and ends the one-shot
-+/// suppression of that core. `pc` is the core's PC at this moment.
-+inline void AfterRun(uint32_t core_id, uint32_t pc) {
-+    if (g.suppress && g.sup_core == core_id) [[unlikely]] {
-+        g.suppress = false; // the stopped core has run: the re-run access is over (suppressed or never reached)
-+    }
-+    if (g.pc_pending) [[unlikely]] {
-+        g.rec.pc = pc;
-+        g.rec.pc_exact = g_exact_watch ? 1u : 0u;
-+        g.pc_pending = false;
-+    }
-+}
-+
 +/// Unregisters every watched page (before a state is serialized: exit line 6b) or registers them again.
 +void SetWatchPagesStripped(bool strip);
 +
-+/// The continue half of a breakpoint stop (called at the start of retro_run).
++/// The continue half of a breakpoint or exact watch stop (called at the start of retro_run): one single step of the
++/// stopped thread, the breakpoint list or the watch hook skipped for it.
 +void ResumeFromBreakpoint();
 +
 +} // namespace Core::LazDbg
 --- /dev/null
 +++ b/src/citra_libretro/lazpy_debug.cpp
-@@ -0,0 +1,409 @@
+@@ -0,0 +1,437 @@
 +// Copyright 2026 libazahar-py
 +// Licensed under GPLv2 or any later version
 +// Modified by libazahar-py, 2026: new file (patch 0020). Exports: lazpy_break, lazpy_stop, lazpy_step, lazpy_regs,
@@ -730,6 +1064,7 @@
 +}
 +
 +void OnReload() {
++    SetWatchPagesStripped(true); // the old list's pages are unregistered before the list is dropped (N5)
 +    g = State{};
 +    ClearCaches();
 +}
@@ -801,9 +1136,8 @@
 +    System& system = System::GetInstance();
 +    ARM_Interface& core = system.GetRunningCore();
 +    const uint32_t core_id = core.GetID();
-+    if (g.suppress && g.sup_addr == addr && g.sup_kind == static_cast<uint32_t>(kind) && g.sup_core == core_id) {
-+        g.suppress = false; // the re-run of the access that stopped us (exact route)
-+        return;
++    if (g.mute && static_cast<int>(core_id) == g.mute_core) {
++        return; // the one muted re-run of the access that stopped us (exact route)
 +    }
 +    const Kernel::Thread* th = system.Kernel().GetThreadManager(core_id).GetCurrentThread();
 +    g.rec = {};
@@ -817,10 +1151,17 @@
 +    g.have_record = true;
 +    g.stopped = true;
 +    g.resume_from_bp = false;
++    g.resume_from_watch = false;
 +    g.stop_tid = g.rec.tid;
 +    g.stop_core = static_cast<int>(core_id);
-+    if (LazpyWatchHaltRunning(core, g_exact_watch)) {
++    // exact halt only with a valid, non-atomic snapshot of this core's instruction; else the approximate halt
++    const bool have_snap = core_id < static_cast<uint32_t>(MaxCores);
++    const bool exact = g_exact_watch && have_snap && g.snap[core_id].valid && !g.snap[core_id].atomic;
++    g.hit_seq = have_snap ? g.snap[core_id].seq : 0;
++    g.hit_exact = false;
++    if (LazpyWatchHaltRunning(core, exact)) {
 +        g.pc_pending = true; // the JIT's PC is read when its Run returns
++        g.hit_exact = exact;
 +    } else {
 +        g.rec.pc = core.GetPC(); // interpreter: the stop lands at the slice end
 +        g.rec.pc_exact = 0;
@@ -864,6 +1205,9 @@
 +    system.Memory().RegisterWatchpoint(process, addr, len);
 +    g.w[g.nw++] = {addr, len, kind};
 +    ::Memory::g_watch_hook = &WatchHook;
++    if (g_exact_watch) {
++        ClearCaches(); // the snapshot emission depends on nw > 0
++    }
 +    return g.nw;
 +}
 +
@@ -873,6 +1217,9 @@
 +            System::GetInstance().Memory().UnregisterWatchpoint(process, addr, len);
 +            g.w[i] = g.w[--g.nw];
 +            g.w[g.nw] = {};
++            if (g_exact_watch) {
++                ClearCaches(); // the snapshot emission depends on nw > 0
++            }
 +            return g.nw;
 +        }
 +    }
@@ -883,20 +1230,28 @@
 +
 +namespace Core::LazDbg {
 +
-+/// Called at the start of retro_run: the continue half of a breakpoint stop. The first call after a stop single-steps
-+/// the stopped thread once with the hook skipped, then everything runs normally.
++/// Called at the start of retro_run: the continue half of a breakpoint or exact watch stop. The first call after a stop
++/// single-steps the stopped thread once (a breakpoint: the hook is skipped; an exact watch stop: the watch hook is
++/// muted for that core, so the re-run access is no second hit), then everything runs normally.
 +void ResumeFromBreakpoint() {
-+    if (!g.resume_from_bp) {
++    if (!g.resume_from_bp && !g.resume_from_watch) {
 +        return;
 +    }
++    const bool watch = g.resume_from_watch;
 +    g.resume_from_bp = false;
++    g.resume_from_watch = false;
 +    int core;
 +    Kernel::Thread* thread;
 +    bool cur;
-+    if (!Find(g.stop_tid, core, thread, cur) || !cur || !IsBp(System::GetInstance().GetCore(core).GetPC())) {
++    if (!Find(g.stop_tid, core, thread, cur) || !cur) {
 +        return;
 +    }
++    if (!watch && !IsBp(System::GetInstance().GetCore(core).GetPC())) {
++        return;
++    }
++    g.mute = watch;
 +    StepOnce(thread, core);
++    g.mute = false;
 +}
 +
 +} // namespace Core::LazDbg
@@ -943,13 +1298,6 @@
 +    std::memcpy(out, v, sizeof(v));
 +    g.have_record = false;
 +    g.stopped = false;
-+    if (r.reason == LazDbg::ReasonWatchpoint && LazDbg::g_exact_watch) {
-+        // exact route: the resume re-runs the stopped access once; that run is not a second hit
-+        g.suppress = true;
-+        g.sup_addr = r.addr;
-+        g.sup_kind = r.kind;
-+        g.sup_core = r.core;
-+    }
 +    return 1;
 +}
 +
@@ -996,10 +1344,16 @@
 +    }
 +    System& system = System::GetInstance();
 +    g.resume_from_bp = false;
++    // a pending exact watch stop: the first step is the muted re-run of the stopped access
++    bool mute_first = g.resume_from_watch;
++    g.resume_from_watch = false;
 +    uint32_t done = 0;
 +    std::memset(out, 0, 9 * sizeof(uint32_t));
 +    while (done < n && !g.stopped) {
++        g.mute = mute_first;
++        mute_first = false;
 +        const bool switched = LazDbg::StepOnce(target, core);
++        g.mute = false;
 +        done++;
 +        if (switched) {
 +            const Kernel::Thread* now = system.Kernel().GetThreadManager(core).GetCurrentThread();
@@ -1014,22 +1368,26 @@
 +    out[4] = system.GetCore(core).GetPC();
 +    out[5] = 1;
 +    out[6] = static_cast<uint32_t>(core);
-+    // a step that lands on a listed address makes the next resume step over it
-+    g.resume_from_bp = LazDbg::IsBp(out[4]) && out[0] == 0;
-+    if (out[0] == 0) {
-+        g.stop_tid = target->thread_id;
++    // A step that lands on a listed address makes the next resume step over it. When the steps ended in a stop (a hit on
++    // another core), the hit's own handler already set the resume flags and the stop target: leave them alone (S2).
++    if (!g.stopped) {
++        g.resume_from_bp = LazDbg::IsBp(out[4]) && out[0] == 0;
++        g.stop_tid = out[7]; // the stepped thread, or the thread now running after a thread_switch
 +        g.stop_core = core;
 +    }
 +    return static_cast<int>(done);
 +}
 +
-+// out[83]: r0-r15, cpsr, 64 VFP words, fpscr, fpexc. tid 0xFFFFFFFF is the stopped thread, else core 0's current
-+// thread. 0 ok, -2 no such thread.
++// out[84]: r0-r15, cpsr, 64 VFP words, fpscr, fpexc, then the tid whose registers these are (out[83]). tid 0xFFFFFFFF
++// is the stopped thread, else core 0's current thread. 0 ok, -2 no such thread.
 +extern "C" int lazpy_regs(uint32_t tid, uint32_t* out) {
 +    int core;
 +    Kernel::Thread* th;
 +    bool cur = false;
 +    if (tid == LazDbg::DefaultTid) {
++        if (LazDbg::g.stop_core >= 0 && LazDbg::g.stop_tid == 0) {
++            return -2; // a step's thread switch left no running thread: refuse rather than read another thread's
++        }
 +        if (!LazDbg::PickStepTarget(core, th)) {
 +            return -2;
 +        }
@@ -1052,6 +1410,7 @@
 +    }
 +    out[81] = ctx.fpscr;
 +    out[82] = ctx.fpexc;
++    out[83] = tid;
 +    return 0;
 +}
 +
@@ -1063,6 +1422,9 @@
 +        return -3;
 +    }
 +    if (tid == LazDbg::DefaultTid) {
++        if (LazDbg::g.stop_core >= 0 && LazDbg::g.stop_tid == 0) {
++            return -2; // a step's thread switch left no running thread: refuse rather than read another thread's
++        }
 +        if (!LazDbg::PickStepTarget(core, th)) {
 +            return -2;
 +        }
