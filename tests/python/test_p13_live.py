@@ -11,7 +11,8 @@ import pytest
 
 from libazahar import ArgumentError, live
 from libazahar._live_proto import LIVE_PROTOCOL, restart_message
-from libazahar._live_steps import HOME_BIT, compile_steps
+from libazahar._live_steps import compile_steps
+from libazahar.inputs import Buttons
 from test_live_cli import cli  # noqa: F401  (the fixture)
 from test_live_session import env  # noqa: F401  (the private live root and the fake holder)
 
@@ -87,8 +88,8 @@ def test_a_stopping_do_leaves_the_session_stopped_until_continue(env, monkeypatc
             s.do("wait 2")
         assert s.call("status")["frame_total"] == 5                  # nothing ran
         assert s.regs()["pc"] == 0x1019DC
-        assert s.step(1)["stop"]["pc"] == 0x1019E0 and s.call("status")["stopped"]["reason"] == "step"
-        with pytest.raises(ArgumentError, match="stopped at step"):
+        assert s.step(1)["stop"]["pc"] == 0x1019E0 and s.call("status")["stopped"]["reason"] == "frames"
+        with pytest.raises(ArgumentError, match="stopped at frames"):
             s.do("wait 2")
         reply = s.continue_(60)
         assert reply["op"] == "continue" and reply["frames"] == 60 and "stop" not in reply
@@ -115,12 +116,11 @@ def test_load_state_and_reset_clear_the_stop(env, monkeypatch, tmp_path):
         s.stop()
 
 
-def test_home_step_is_a_home_press(monkeypatch):
-    monkeypatch.setattr("libazahar._abi.AZH_BUTTONS_MASK", 0xDFFF)         # lane P's widening for home=True (until the merge)
+def test_home_step_is_a_home_press():
     comp = compile_steps("home 6")
-    assert comp.frames == 7 and [int(item) for _, item in comp.items] == [HOME_BIT, 0]
+    assert comp.frames == 7 and [int(item) for _, item in comp.items] == [int(Buttons.HOME), 0]
     assert compile_steps("home").frames == 7                                # default press length
-    assert compile_steps("press A 2; home 3").items[2][1] & HOME_BIT
+    assert compile_steps("press A 2; home 3").items[2][1] & Buttons.HOME
     with pytest.raises(ArgumentError, match="home takes"):
         compile_steps("home 1 2")
 
@@ -186,7 +186,7 @@ def test_cli_verbs(cli, monkeypatch):
     code, reply = cli("live", "regs", "v1", "--tid", "9")
     assert code == 0 and reply["tid"] == 9
     code, text = cli("live", "step", "v1", "2", "--plain")
-    assert code == 0 and "stop step pc=0x1019e4" in text
+    assert code == 0 and "stop frames pc=0x1019e4" in text
     code, reply = cli("live", "continue", "v1", "7")
     assert code == 0 and reply["frames"] == 7 and reply["op"] == "continue"
     assert cli("live", "continue", "v1")[1]["frames"] == 60

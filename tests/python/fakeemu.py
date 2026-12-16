@@ -230,7 +230,7 @@ class FakeEmu:
     def step(self, n: int = 1) -> FakeStop:
         self.note("step", n)
         self.pc += 4 * n
-        return FakeStop("step", 0, 0, 0, self.pc, True, 1)
+        return FakeStop("frames", 0, 0, 0, self.pc, True, 1)
 
     def threads(self) -> Any:
         from libazahar.results import ThreadInfo

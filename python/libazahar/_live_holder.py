@@ -27,7 +27,7 @@ from . import _abi, _slots
 from . import elf as _elf
 from ._live_sd import SdReport, check_rel, copy_out, guard, populate
 from ._live_proto import LIVE_PROTOCOL, SEARCH_SHOW
-from ._live_steps import HOME_BIT, MAX_FRAMES, Compiled, _held_by, compile_steps
+from ._live_steps import MAX_FRAMES, Compiled, _held_by, compile_steps
 from .emulator import Emulator, sd_folder
 from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostError, HostTimeout, LibAzaharError,
                      NeedsLazpyCore, SlotTimeout, StateError, newest_shots)
@@ -577,7 +577,7 @@ class Holder:
     def _run_steps(self, text: str, auto_shot: bool, label: Optional[str] = None, audio: bool = False) -> Dict[str, Any]:
         """Compile and run one ``do`` and build its reply (D8). Raises what the emulator raises."""
         comp = compile_steps(text, held=self.held, auto_shot=auto_shot)
-        if not self.session.get("home") and any(isinstance(item, Buttons) and int(item) & HOME_BIT for _, item in comp.items):
+        if not self.session.get("home") and any(isinstance(item, Buttons) and int(item) & int(Buttons.HOME) for _, item in comp.items):
             raise ArgumentError("the home step needs a session started with --home: start the session with --home")
         if not self.session.get("motion") and any(isinstance(item, Motion) for _, item in comp.items):
             raise ArgumentError("the motion step needs a session started with --motion: the guest ignores it otherwise")
@@ -772,7 +772,7 @@ class Holder:
         assert self.recipe is not None
         shown = " ".join(text.split())
         self.recipe.comment(f"do {number} frames {start_s + 1}..{start_s + frames}: {shown}")
-        records, _ = fold(list(comp.items), max(comp.frames, 1), held_before) if comp.items else (array("i"), None)
+        records, _ = fold(list(comp.items), max(comp.frames, 1), held_before, home=bool(self.session.get("home"))) if comp.items else (array("i"), None)
         step = _abi.AZH_INPUT_INTS
         for index in range(0, len(records), step):
             frame = records[index]
