@@ -389,7 +389,10 @@ def check_state_clean(ctx) -> str:
     allowed = 0 if os.environ.get(PLANT_STATE) == "1" else 1
     bps = [sym(ctx, "bp_target", 8), sym(ctx, "bp_loop", 8), sym(ctx, "bp_thumb", 2), sym(ctx, "bp_core1", 4)]
     wls = [(sym(ctx, "watch_word"), 4, "w"), (HOT_BASE, 4, "rw"), (COLD_BASE, 4, "r"), (COLD_BASE + 0x2000, 8, "rw")]
-    ram = lambda emu: emu.memory.read(0x100000, 0x40000) + emu.memory.read(0x08000000, 0x20000)  # noqa: E731
+    def ram(emu) -> bytes:
+        """The first 128 KiB (at most) of every mapped domain, read through the host."""
+        return b"".join(emu.memory.read(d.base, min(d.size, 0x20000)) for d in emu.memory.domains())
+
     with boot(ctx, "state-clean", {"bp": 1, "watch": 1}, exact_watch=True) as emu:
         emu.run(100)
         plain, plain2 = inner(emu.save_raw_state()), inner(emu.save_raw_state())
