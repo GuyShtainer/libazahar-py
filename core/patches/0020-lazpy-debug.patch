@@ -849,7 +849,7 @@
 +} // namespace Core::LazDbg
 --- /dev/null
 +++ b/src/citra_libretro/lazpy_debug.cpp
-@@ -0,0 +1,431 @@
+@@ -0,0 +1,437 @@
 +// Copyright 2026 libazahar-py
 +// Licensed under GPLv2 or any later version
 +// Modified by libazahar-py, 2026: new file (patch 0020). Exports: lazpy_break, lazpy_stop, lazpy_step, lazpy_regs,
@@ -1210,6 +1210,9 @@
 +    Kernel::Thread* th;
 +    bool cur = false;
 +    if (tid == LazDbg::DefaultTid) {
++        if (LazDbg::g.stop_core >= 0 && LazDbg::g.stop_tid == 0) {
++            return -2; // a step's thread switch left no running thread: refuse rather than read another thread's
++        }
 +        if (!LazDbg::PickStepTarget(core, th)) {
 +            return -2;
 +        }
@@ -1244,6 +1247,9 @@
 +        return -3;
 +    }
 +    if (tid == LazDbg::DefaultTid) {
++        if (LazDbg::g.stop_core >= 0 && LazDbg::g.stop_tid == 0) {
++            return -2; // a step's thread switch left no running thread: refuse rather than read another thread's
++        }
 +        if (!LazDbg::PickStepTarget(core, th)) {
 +            return -2;
 +        }
