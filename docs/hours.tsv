@@ -458,3 +458,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-16	laz-1300 main: LV and P2 merges, fast run, PC redeploy records, E and restage dispatch	phase-13	main	opus	main	build	20:58	22:05	1.12	transcript
 2026-12-16	laz-1200 PC live restage to phase 12	phase-12	aad5c09c7d84a0389	sonnet	build	build	22:04	22:06	0.03	transcript
 2026-12-16	laz-1300 E part 1: e2e --phase 13, golden, REDs	phase-13	a6e771fc6a377b106	sonnet	build	build	21:58	22:19	0.35	transcript
+2026-12-16	laz-1300 R: opus as-built review of phase 13	phase-13	a17e953d7224308ba	opus	review	process	22:27	22:39	0.20	transcript
+2026-12-16	laz-1300 main: restage and E1 records, R and F-brief dispatch	phase-13	main	opus	main	process	22:05	22:39	0.57	date

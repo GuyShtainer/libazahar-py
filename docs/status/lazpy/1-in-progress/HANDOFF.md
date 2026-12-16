@@ -10,7 +10,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-1300 lane E part 2: PC --phase 13, PC lines 2b/5/11, watch cost, USING numbers | .claude/worktrees/p13-e + PC D:\lazpy\p13\e | a5f216a483340f0c9 (sonnet) | part 2 gate; report /tmp/libazahar-py-p13-e2-report.md |
-| laz-1300 R: opus as-built review of 1b6337f..p13-e (read-only) | main (reads) | a17e953d7224308ba (opus) | docs/reviews/p13-as-built-review.md written |
+| laz-1300 F brief: opus writes the fix-round brief for R's S1-S3 (+ nits) | main (writes docs/briefs/p13-f*.md) | a9cf3490709fa014e (opus) | brief written; base filled by main after the E merge |
 
 - live-remote-out/ in the repo root is not ours (another session's `live remote` output); map_check fails on it; leave it.
 - laz-1100, 1110, 1000, 1006, 900, 909: DONE. laz-500: paused.
