@@ -142,8 +142,9 @@ def _thread_of(emu, tid: int):
 
 def check_regs(ctx) -> str:
     """13. regs after a stop: 16+1+1+1+64 words; the stopped thread is the one threads() says is current on its core and
-    regs() returns its pc (not just the same Python field twice); set_reg reads back; after a thread_switch step regs().tid
-    is the step result's new tid."""
+    regs() returns its pc (not just the same Python field twice), also for a stop on core 1; set_reg reads back; after a
+    thread_switch step regs().tid is the step result's new tid (or regs() refuses when no thread took over)."""
+    from libazahar import ArgumentError
     target = sym(ctx, "bp_target")
     with boot(ctx, "regs", {"bp": 1}) as emu:
         emu.breakpoints.add(target)
@@ -171,13 +172,33 @@ def check_regs(ctx) -> str:
                 switched = stop
                 break
         need(switched is not None, "no thread switch or tid change in 15 steps over the svc")
-        after = emu.regs()
-        need(after.tid == switched.tid, f"after the switch regs tid {after.tid} vs the step result's tid {switched.tid}")
-        thread = _thread_of(emu, after.tid)
-        if thread is not None and thread.is_current:
-            need(after.pc == thread.pc, f"after the switch regs pc {after.pc:#x} vs threads() pc {thread.pc:#x}")
+        if _thread_of(emu, switched.tid) is None:
+            # no thread took over (core 0 is idle, step's tid 0): regs() must not hand back some other thread's registers
+            try:
+                after = emu.regs()
+            except ArgumentError:
+                after = None
+            need(after is None or after.tid == switched.tid, f"no thread took over (tid {switched.tid}) but regs() gave tid {getattr(after, 'tid', None)}")
+            note = "no thread took over, regs refused"
+        else:
+            after = emu.regs()
+            need(after.tid == switched.tid, f"after the switch regs tid {after.tid} vs the step result's tid {switched.tid}")
+            thread = _thread_of(emu, after.tid)
+            if thread.is_current:
+                need(after.pc == thread.pc, f"after the switch regs pc {after.pc:#x} vs threads() pc {thread.pc:#x}")
+            note = f"regs tid {after.tid} == the step's tid"
+    core1 = sym(ctx, "bp_core1")
+    with boot(ctx, "regs-core1", {"bp": 2}) as emu:
+        emu.run(25)
+        emu.breakpoints.add(core1)
+        hit = hunt(emu, 20)
+        thread = _thread_of(emu, hit.stop.tid)
+        need(thread is not None and thread.core == 1 and thread.is_current, f"the stopped thread is {thread}")
+        regs = emu.regs()
+        need(regs.tid == hit.stop.tid, f"stopped on core 1 (tid {hit.stop.tid}) but regs tid {regs.tid}")
+        need(regs.pc == thread.pc == core1, f"core-1 stop: regs pc {regs.pc:#x}, threads() pc {thread.pc:#x}, want {core1:#x}")
     return (f"16+1+1+1+64 words, stop tid {result.stop.tid} current on core 0 in threads(), pc {target:#x} equal, "
-            f"set_reg(0) read back {got:#x}; after a thread switch regs tid {after.tid} == the step's tid")
+            f"set_reg(0) read back {got:#x}; core-1 stop tid {hit.stop.tid} regs tid and pc equal; after a thread switch: {note}")
 
 
 def _step_sites(ctx, tag: str) -> Tuple[List[int], dict]:
