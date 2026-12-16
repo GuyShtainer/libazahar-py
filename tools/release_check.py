@@ -68,9 +68,10 @@ FORBIDDEN_DIRS = ("dl", "vendor", "runs", "sdmc", "nand", "sysdata")
 KEY_WORDS = ("keys.txt", "aes_keys", "seeddb", "boot9", "title.keys")
 LONG_HEX_RUN = re.compile(r"(0x[0-9a-fA-F]{1,2}[\s,]+){7}0x[0-9a-fA-F]{1,2}")
 ZIP_NAMES = ["COPYING-azahar.txt", "LICENSE", "NOTICES.md", "SOURCE.md", "azahar_lazpy_libretro.dylib", "build.inputs"]
-# the six lazpy_ exports of lazpy.3 (docs/research/p9-design.md item 1): 0006, 0009, 0012 (exact inputs), 0014 (fault)
+# the twelve lazpy_ exports: lazpy.3's six, then 0020's break, stop, step, regs, set_reg and watch (docs/research/p9-design.md item 1): 0006, 0009, 0012 (exact inputs), 0014 (fault)
 EXPORT_EXTRA = {"_lazpy_read_memory", "_lazpy_write_memory", "_lazpy_movie_play", "_lazpy_threads", "_lazpy_exact_inputs",
-                "_lazpy_fault"}
+                "_lazpy_fault",
+                "_lazpy_break", "_lazpy_stop", "_lazpy_step", "_lazpy_regs", "_lazpy_set_reg", "_lazpy_watch"}
 RELEASE_REV = "3"  # the lazpy revision of the cores a v1.4.0 release carries (core/PIN LAZPY_REV, the zip names, fetch.sh)
 OSSL_EXPECTED = ("/opt/homebrew/etc/openssl@3", "/opt/homebrew/Cellar/openssl@3/")
 # devkitPro's newlib is built on its maintainer's machine; its assert strings (dtoa.c, mprec.c) carry that build
@@ -1907,16 +1908,16 @@ def inherit_self_test() -> tuple[int, int]:
         red("9 source (no 'new in this release')", source_md_v14_findings(text.replace("new in this release", "as before"), names), "new in this release")
         red("9 source (test app not marked inherited)", source_md_v14_findings(text.replace("(inherited, not rebuilt)", ""), names), "inherited, not rebuilt")
         red("9 source (an asset not named)", source_md_v14_findings(text.replace(mac, "x"), names), f"does not name {mac}")
-        # 3: exports, 25 retro and the six lazpy_ names
+        # 3: exports, 25 retro and the twelve lazpy_ names
         nm = "".join(f"0000 T _retro_f{i}\n" for i in range(25)) + "".join(f"0000 T {n}\n" for n in sorted(EXPORT_EXTRA))
-        green("3 exports (25 retro and 6 lazpy_)", exports_findings(nm))
+        green("3 exports (25 retro and 12 lazpy_)", exports_findings(nm))
         red("3 exports (_lazpy_fault missing)", exports_findings(nm.replace("0000 T _lazpy_fault\n", "")), "other exports")
         red("3 exports (the four lazpy.2 names only)", exports_findings(nm.replace("0000 T _lazpy_fault\n", "").replace("0000 T _lazpy_exact_inputs\n", "")),
             "other exports")
         red("3 exports (a stray symbol)", exports_findings(nm + "0000 T _extra_symbol\n"), "other exports")
         script = read_text(root / "tools" / "build-core-win64.sh")
         green("3 exports (Windows .def count equals the export list)", win_def_count_findings(script))
-        red("3 exports (Windows .def count still 4)", win_def_count_findings(script.replace("-eq 6 ]", "-eq 4 ]")), "counts 4 lazpy_ exports")
+        red("3 exports (Windows .def count still 4)", win_def_count_findings(script.replace("-eq 12 ]", "-eq 4 ]")), "counts 4 lazpy_ exports")
         # 10: the build tarball carries both build scripts
         members = [f"libazahar-py-core-build/{path}" for path in listed]
         green("10 build-files (both build scripts)", build_member_findings(members, listed))

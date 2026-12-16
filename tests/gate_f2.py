@@ -253,7 +253,8 @@ def exported(core: Path) -> set[str]:
 
 
 LAZPY_EXTRA = ["_lazpy_read_memory", "_lazpy_write_memory", "_lazpy_movie_play", "_lazpy_threads",
-               "_lazpy_exact_inputs", "_lazpy_fault"]
+               "_lazpy_exact_inputs", "_lazpy_fault",
+               "_lazpy_break", "_lazpy_stop", "_lazpy_step", "_lazpy_regs", "_lazpy_set_reg", "_lazpy_watch"]
 
 
 def symbol_findings(ours: Path, stock: Path, src_root: Path) -> tuple[list[str], list[str]]:
