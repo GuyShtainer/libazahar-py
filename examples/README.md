@@ -14,6 +14,10 @@ Each reads the core from `LAZ_CORE`, else the library's default.
 - `memory_watch.py`: reads the test app's 32-byte record with the watch list and `emu.memory`. Our core only; on
   Azahar's own core it prints `needs our core: see README, Two cores` and exits 3.
   `.venv/bin/python examples/memory_watch.py`
+- `debug_break.py`: stops the test app on a breakpoint at `bp_target` (prints the reason, pc and r0), steps one
+  instruction, then stops on a write watch on `watch_word` (address, value, size, `pc_exact`) and runs on. Our core only;
+  on Azahar's own core it prints `needs our core: see README, Two cores` and exits 3.
+  `.venv/bin/python examples/debug_break.py`
 - `verdict.py`: runs the test app with `run_until` on a line it writes (`booted f=`) and exits by the table in USING
   section 3: 0 pass, 1 the test failed, 2 bad argument, 3 boot failure, 10 the guest exited, 11 a guest error, 12 timed
   out, 13 the worker or host crashed (or could not run). The test app writes no PASS or FAIL
