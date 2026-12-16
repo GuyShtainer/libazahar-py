@@ -136,3 +136,4 @@ runs/p13/b	laz-1300 B core rebuild: Mac build log, lazpy.3 backup dylib, PC buil
 .claude/worktrees/p13-lv	laz-1300 LV live protocol 6 lane worktree	2026-12-16	lane merged
 runs/p13/p	laz-1300 P lane logs and test output	2026-12-16	phase 13 closed
 runs/p13/lv	laz-1300 LV lane logs and live roots	2026-12-16	phase 13 closed
+/tmp/libazahar-py-p13-lv-report.md	laz-1300 LV report, still appended by the lane	2026-12-16	report read
