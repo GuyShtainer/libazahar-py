@@ -516,12 +516,15 @@ def check_live_debug(ctx) -> str:
         need(code == 0 and regs["pc"] == target, f"regs {regs}")
         code, stepped = live.run("live", "step", "e28", "1")
         need(code == 0 and stepped["stop"]["pc"] == target + 4, f"step {stepped}")
-        before, began = _cpu_seconds(ready["pid"]), time.monotonic()
-        time.sleep(IDLE_S)
-        spent = _cpu_seconds(ready["pid"]) - before
-        ratio = spent / (time.monotonic() - began)
-        need(ratio < MAX_CPU_RATIO, f"stopped holder used {spent:.2f} s CPU in {IDLE_S} s (ratio {ratio:.4f})")
-        words.append(f"idle {IDLE_S} s: {spent:.2f} s CPU ratio {ratio:.4f} load1 {load1():.0f}")
+        if sys.platform == "win32":                 # `ps` is POSIX only: the PC leaves the 10b idle line out, says so
+            words.append("idle CPU line skipped on Windows (ps is Mac-only; the Mac line is the 10b proof)")
+        else:
+            before, began = _cpu_seconds(ready["pid"]), time.monotonic()
+            time.sleep(IDLE_S)
+            spent = _cpu_seconds(ready["pid"]) - before
+            ratio = spent / (time.monotonic() - began)
+            need(ratio < MAX_CPU_RATIO, f"stopped holder used {spent:.2f} s CPU in {IDLE_S} s (ratio {ratio:.4f})")
+            words.append(f"idle {IDLE_S} s: {spent:.2f} s CPU ratio {ratio:.4f} load1 {load1():.0f}")
         code, reply = live.run("live", "break", "e28", "clear")
         need(code == 0, f"break clear {reply}")
         code, reply = live.run("live", "watch", "e28", "add", "watch_word:4:w")
