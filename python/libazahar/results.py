@@ -6,7 +6,8 @@ import struct
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
-__all__ = ["Shot", "WatchRow", "MemoryFault", "RunResult", "SaveInfo", "Stats", "ThreadInfo", "MicInfo"]
+__all__ = ["Shot", "WatchRow", "MemoryFault", "StopInfo", "Registers", "RunResult", "SaveInfo", "Stats", "ThreadInfo",
+           "MicInfo"]
 
 
 @dataclass(frozen=True)
@@ -54,13 +55,53 @@ class MemoryFault:
 
 
 @dataclass(frozen=True)
+class StopInfo:
+    """Where a debug stop (breakpoint, watchpoint, thread switch, or the end of ``step()``) ended. ``reason`` is
+    ``"breakpoint"``, ``"watchpoint"``, ``"thread_switch"``, or ``"frames"`` when all the steps of a ``step()`` ran.
+    ``addr`` is the breakpoint address or the watched address that was touched; ``value`` and ``size`` are the value and
+    width of a watch access; ``pc`` is the program counter of the stopped thread; ``pc_exact`` is True when ``pc`` is the
+    accessing instruction itself (a watch stop on an ``Emulator(exact_watch=True)``; otherwise the stop lands after the
+    access); ``tid`` is the stopped guest thread. There is no read/write kind field: the core does not export one."""
+
+    reason: str
+    addr: int
+    value: int
+    size: int
+    pc: int
+    pc_exact: bool
+    tid: int
+
+
+@dataclass(frozen=True)
+class Registers:
+    """The registers of one guest thread (``Emulator.regs``): ``r`` is r0-r15 (16 ints, ``r[15]`` is the pc), ``cpsr``,
+    ``fpscr``, ``fpexc`` and ``vfp`` (64 ints, the VFP words). ``tid`` is the thread read; it is None only when no stop
+    names it and the core has no current thread to report. The ``set_reg`` index is the core's order: 0-15 r0-r15, 16
+    cpsr, 17-80 the 64 VFP words, 81 fpscr, 82 fpexc."""
+
+    r: Tuple[int, ...]
+    cpsr: int
+    fpscr: int
+    fpexc: int
+    vfp: Tuple[int, ...]
+    tid: Optional[int] = None
+
+    @property
+    def pc(self) -> int:
+        """The program counter, ``r[15]``."""
+        return self.r[15]
+
+
+@dataclass(frozen=True)
 class RunResult:
     """What one batch did. ``frames`` counts the frame that triggered a stop; ``first_frame`` and ``last_frame`` are
     absolute (1-based since boot); ``shots`` maps a batch frame to its Shot. ``audio`` and ``audio_rate`` are filled
     only by ``run(..., audio=True)``: ``audio`` is the batch's int16 stereo samples (a numpy array of shape
     ``(n, 2)`` when numpy is present, else an ``array.array('h')`` of interleaved left, right values) and
     ``audio_rate`` the core's rate in Hz; otherwise ``None`` and 0. ``fault`` is a MemoryFault when a ``stop_on_fault``
-    batch stopped on one (``stopped_by == "fault"``), else ``None``."""
+    batch stopped on one (``stopped_by == "fault"``), else ``None``. ``stop`` is a StopInfo when the batch ended on a breakpoint, a watchpoint or a thread switch
+    (``stopped_by`` is then ``"breakpoint"``, ``"watchpoint"`` or ``"thread_switch"``), else ``None``; the guest is
+    stopped there until the next ``run()`` or ``step()``."""
 
     frames: int
     stopped_by: str
@@ -75,6 +116,7 @@ class RunResult:
     audio: Any = field(default=None, compare=False, repr=False)     # an array: left out of ==, hash and repr
     audio_rate: int = 0
     fault: Optional[MemoryFault] = None                     # set only when ``stop_on_fault`` saw an unmapped access
+    stop: Optional[StopInfo] = None                         # set on a breakpoint, watchpoint or thread-switch stop
 
 
 @dataclass(frozen=True)
