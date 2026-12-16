@@ -9,7 +9,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-1300 F2: core fixes S1-S3 (exact-watch snapshot/restore, step record, PickStepTarget) | .claude/worktrees/p13-f2 + runs/p9/devcore-mac | a9301278cdbd1d98a (sonnet) | F1 merged (fe72289); resumed 23:18 for steps 7-10 (proof, plants P1-P3, cost, gate); report /tmp/libazahar-py-p13-f2-report.md |
+| laz-1300 golden re-record on the F2 dev core (tests/data/p13-golden.json) | main, runs/p13/main/golden.sh | main (bg) | runs/p13/main/golden/sum: two E2E lines, second says equal |
+| laz-1300 M2 Mac core rebuild after F, gates, phase 12+13 E2E, main fast suite | main, runs/p13/fb/m2.sh | main (bg) | runs/p13/fb/sum has an end line |
 
 - live-remote-out/ in the repo root is not ours (another session's `live remote` output); map_check fails on it; leave it.
 - laz-1100, 1110, 1000, 1006, 900, 909: DONE. laz-500: paused.
