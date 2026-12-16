@@ -20,7 +20,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 2. F3 PASS; p13-fx MERGED 7d21043 (full suite 1223 passed 0 failed, 1300 Evidence).
 3. M3 + M4 (D3) run in lane p13-m34 (brief docs/briefs/p13-m34.md, base 7d21043). On its hand-back: tell 3DS-MCP its PC pyjobs
    work again and 3DP the PC live install is on protocol 6; add the SR.md entry to the toolkit commit; D1 (test app fixture) check.
-4. Then close phase 13 (1300 -> 5-done). Phase 12 CLOSED 01:03 (1200 in 5-done).
+4. Then close phase 13 (1300 -> 5-done). Phase 12 CLOSED 00:51 (1200 in 5-done).
 5. Then PC scratch deletes (Guy said yes 22:53): D:\lazpy\p8\p12-d2, p12-d2-c4, p12-pc2, p12-d2b, p13-l0pc, p13-b, p13-bfx,
    p13-hpc, D:\lazpy\live\sessions\p12stg (+ lane E's D:\lazpy\p8\p13-e, p13-e-peek, D:\lazpy\p13\e once phase 13 closes).
    Mac: runs/p13/f2 (~330 MB), runs/p9/devcore-mac dylib is a STALE plant build (do not use; rebuild before reuse).
