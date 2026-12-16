@@ -4,5 +4,5 @@
   hours (section 3), risks, out of scope, the hour-saving pass, questions for Guy. Its headings with line numbers
   are in `docs/map/gen/anchors.md`.
 - Reviews of the plan go in `docs/reviews/` (laz-11, laz-12), one file per round.
-- Next: one item per phase in `docs/status/lazpy/4-not-started/`, then a plan per phase.
+- Next: one item per phase in `docs/status/lazpy/` (state folders, `docs/status/README.md`), then a plan per phase.
 - Inputs: everything in `docs/research/`.

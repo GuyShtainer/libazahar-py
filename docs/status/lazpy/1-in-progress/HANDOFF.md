@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-16 21:16 (main loop; Guy: "Continue work on libazahar-py", night flag expired)
+As of: 2026-12-16 21:31 (main loop; Guy: "Continue work on libazahar-py", night flag expired)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,23 +9,23 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-1300 lane P part 2: CLI run flags, USING, API reference, gate scripts' touch patch | .claude/worktrees/p13-p | a3654627cc833cba7 (sonnet) | part 2 gate done; report /tmp/libazahar-py-p13-p2-report.md |
+| laz-1300 lane E part 1: end-to-end --phase 13, p13 golden, docs numbers (Mac) | .claude/worktrees/p13-e | a6e771fc6a377b106 (sonnet) | part 1 gate; report /tmp/libazahar-py-p13-e1-report.md |
+| laz-1200 PC live restage to phase 12 (1b6337f, protocol 5) | PC D:\lazpy\live | aad5c09c7d84a0389 (sonnet) | installed + smoke, or guard stop; report /tmp/libazahar-py-p12-stage-report.md |
 
 - live-remote-out/ in the repo root is not ours (another session's `live remote` output); map_check fails on it; leave it.
 - laz-1100, 1110, 1000, 1006, 900, 909: DONE. laz-500: paused.
 
 ## Next steps, in order
-1. P part 1 and LV MERGED (1ca034d, cfd70fd). Main fast suite after LV runs now (runs/p13/main/fast-lv.sum).
-   P part 2 hands back: merge p13-p. Then E (2 parts, docs/briefs/p13-e.md: fill its base = main after P2; it still
-   says <base>; add: export LAZ_LIVE_DIR before any `live clean`, never `--all`). Then R (opus as-built review), F, D1-D3.
-   Plan docs/plans/phase-13.md Rev 1.1.
+1. H, P (both parts) and LV MERGED (main 4a41df4). E part 1 hands back: then E part 2 (PC; brief docs/briefs/p13-e.md part 2;
+   fill the D2 host DLL sha: the ABI 10 DLL built at the H merge is D:\lazpy\p8\p13-hpc\repo\build\libazhost.dll a1ae4429...,
+   copy it to D:\lazpy\live\host\<sha>\ first). Then R (opus as-built review), F, D1-D3. Plan docs/plans/phase-13.md Rev 1.1.
+   A main fast suite runs after the P2 merge (USING.md/live.py auto-merged) in the next batch.
 2. PC py route is on the dev core (deploy-py-c543b6abc2): any Mac build-core rebuild before release needs a py redeploy
    (toolkit docs/pc-worker/lanes/SR.md last entry has the recipe).
 3. State of phase 13: C1, C2a, C2b, B, H merged (H = 300972e, evidence in item 1300). Mac core build-core lazpy.4;
    PC dev DLL D:\lazpy\p13\tree\build-dev-r4\azahar_lazpy_dev.dll; ABI 10 host DLL built on the PC in D:\lazpy\p8\p13-hpc.
-4. Phase 12 close: Mac full suite + E2E at load < 10 (after the lanes, Mac lock); the PC live restage (stage_live.py,
-   p10-pc-stage, DLL 1b6337f; 3DP cleared it 07:32; the PC is on, Guy 19:4x): send 3DP the DLL hash, ABI 9, protocol 5;
-   close 1113, 1114, 1200. PC scratch to clear at phase end (deletes: Guy's word): D:\lazpy\p8\p12-d2, p12-d2-c4,
+4. Phase 12 close: Mac full suite + E2E at load < 10 (after the lanes, Mac lock); the PC live restage runs now (Guy 21:2x:
+   "Do phase 12's now"; 3DP told and clear); close 1113, 1114, 1200. PC scratch to clear at phase end (deletes: Guy's word): D:\lazpy\p8\p12-d2, p12-d2-c4,
    p12-pc2, p12-d2b, p13-l0pc, p13-b, p13-bfx, p13-hpc.
 5. 3DS-MCP has one pyjob queued (guest socket probe) refused by the PC stamp mismatch: it runs once the PC py deploy
    matches (tools/pc/deploy_py.py, Guy's word) or from a v1.4.0 checkout (untested).
