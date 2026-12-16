@@ -1,7 +1,7 @@
 """laz-1114 L2 gate: the host serves the microphone, paced by frame count (docs/plans/phase-12.md D4, L2).
 
 Drives build/mic-gate (tests/mic_gate.c, over libazhost) with the test app's mic hook and a ramp feed (sample i is
-i mod 32768, 48 kHz): the guest should hear about 87 samples per frame, in order, with in-chunk steps of about 1.47
+i mod 32768, 48 kHz): the guest should hear about 87 samples per frame on lazpy.3 (546.25 on lazpy.4), in order, with in-chunk steps of about 1.47
 (the core resamples 48000 to 32730 Hz per chunk and drops about 0.3 of a sample each time, so steps are compared inside
 a chunk and mod 32768). Two runs are identical. A file load and a raw-state load restart the feed at sample 0. With no
 feed the host refuses the interface and nothing is sampled.
@@ -16,6 +16,8 @@ from pathlib import Path
 from typing import Dict
 
 import pytest
+
+from conftest import _exports
 
 pytestmark = pytest.mark.slow
 
@@ -47,16 +49,26 @@ def ramp(workdir: Path) -> Path:
     return path
 
 
+def _mic_rate_bounds(core: Path):
+    """Samples per frame the guest hears: lazpy.4 (it exports lazpy_watch; patch 0018) reads 1024 per call, 546.25 a frame
+    (USING 12c accepts 542 to 548); lazpy.3 and older read 128, about 87."""
+    return (542.0, 548.0) if _exports(core, "lazpy_watch") else (86.0, 88.0)
+
+
 def test_ramp_rate_slope_and_repeat(host_paths, workdir, ramp):
     first = _run(host_paths, workdir / "a", "ramp", ramp)
     second = _run(host_paths, workdir / "b", "ramp", ramp)
     assert first == second, "two runs must be identical"
     facts = _facts(first)
     per_frame = int(facts["mean_per_frame_x1000"]) / 1000.0
-    assert 86.0 <= per_frame <= 88.0, f"samples per frame {per_frame}"
+    low, high = _mic_rate_bounds(host_paths.core)
+    assert low <= per_frame <= high, f"samples per frame {per_frame}, wanted {low} to {high}"
     steps = re.search(r"mean_step_x1000 (\d+)", facts["steps"])
     assert steps and 1.40 <= int(steps.group(1)) / 1000.0 <= 1.53, facts["steps"]
-    assert re.search(r"jumps 0\b", facts["steps"]), "every step inside a chunk is small (mod 32768)"
+    # every step is small (mod 32768) but the one resampled pair that straddles the ramp's own 32767 -> 0 wrap, which
+    # lands in the middle of two output samples (seen on lazpy.4 at output index 66963: 32765, 24340, 0): at most 2
+    jumps = int(re.search(r"jumps (\d+)", facts["steps"]).group(1))
+    assert jumps <= 2, f"steps outside a wrap's pair: {facts['steps']}"
     # the host's own count: 128 samples a frame reach the core once it samples (the pacing stays dormant)
     assert re.search(r"state=1 ", facts["final"]) and int(re.search(r"delivered=(\d+)", facts["final"]).group(1)) > 30000
 
