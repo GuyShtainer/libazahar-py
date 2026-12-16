@@ -58,6 +58,7 @@ docs/plans/phase-13.md section 1, once written and revised.
 - Phase 12 notes for phase 13: docs/plans/phase-12.md section 11 (:466)
 - Items: docs/status/lazpy/4-not-started/1108-home-button.md, 1111-registers-step.md, 1112-breakpoints.md, 1115-gyro-scale-pin.md
 - 2026-12-17 00:49 fix lane p13-fx (afbfc6923d6530909, sonnet) merged 7d21043: full Mac suite on lazpy.4 with LAZ_CORE_OLD set "1223 passed, 35 skipped in 611.38s" (0 failed, 0 errors; runs/p13/fx/full2.log); make test-host 308308/0; mic tests read frames 61-170 (ring wraps near frame 205 at 546 samples/frame); protocol pin uses LIVE_PROTOCOL; mic-gate refuses a stale binary by layout size (the loads abort was a Dec 15 build/mic-gate, not a host bug); p13_watch_cost.py reads g_cheat_word; USING 12d has PC cost. Report docs/reviews/p13-fx-report.md. M3+M4 brief docs/briefs/p13-m34.md dispatched.
+- 2026-12-17 00:56 NIGHT DECISION lane p13-ex (a868795216e02d3a8, sonnet, 00:52-00:56, brief docs/briefs/p13-ex.md, report docs/reviews/p13-ex-report.md): examples/debug_break.py + README bullet + USING 12d line + tests/python/test_debug_break_live.py, commit 054ebe0 on branch p13-ex, UNMERGED until Guy. New test "1 passed in 1.83s", plant RED "1 failed", fast "1048 passed, 18 skipped, 193 deselected", docs_check rc 0. Output: breakpoint pc=0x1019d4 r0=120; step pc=0x1019d8; watch addr=0x125dac value=0xc0ffee96 size=4 pc_exact=True.
 
 ## Lessons and notes
 - The core's fast mode gives breakpoints only to a debugger part that may not build into the libretro core (1112 risk, noted 2026-12-15).

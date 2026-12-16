@@ -142,3 +142,5 @@ runs/p13/main/golden	laz-1300 golden re-record run (F)	2026-12-17	phase 13 close
 runs/p13/fb	laz-1300 M2 Mac core rebuild after F: logs, pre-F dylib backup	2026-12-17	phase 13 closed
 runs/p13/fx	laz-1300 full-suite fix lane logs	2026-12-17	phase 13 closed
 runs/p13/m34	laz-1300 M3+M4 lane logs	2026-12-17	phase 13 closed
+runs/p13/ex	laz-1300 ex lane logs (night decision)	2026-12-17	phase 13 closed
+.claude/worktrees/p13-ex	laz-1300 ex lane worktree (night decision, unmerged until Guy)	2026-12-17	Guy's morning answer

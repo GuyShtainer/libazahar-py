@@ -33,7 +33,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - Pushes: main, tags and publishing need his word. Local commits after 6e9aaec are unpushed.
 - GitHub Support purge of the pre-rewrite commits (audit N2; still fetchable by id): outward-facing, Guy's call.
 - actionlint on the PC: the classifier denied the install earlier.
-- Examples for the debug API in examples/ (E2 left it open).
+- NIGHT DECISION 2026-12-17 00:53: examples for the debug API (E2 left it open) | took: add one example, examples/debug_break.py (recommended) | others: no example | switch costs: delete lane p13-ex (unmerged) | work: branch p13-ex 054ebe0 (green, unmerged; worktree .claude/worktrees/p13-ex), report docs/reviews/p13-ex-report.md
 - Night decisions to keep or flip: 1300 Evidence lines 02:20 (H beside C2b), 00:46/03:38 (exit 6b narrowed), 03:47 (P/LV/E plan gaps).
 - NIGHT DECISION 2026-12-16 22:58: F brief asks Guy "Rebuild the Mac core and redeploy the dev core to the PC after fix F?" | took: yes, on Guy's own 2026-12-16 "Redeploy dev core to PC" + his "finish overnight" | others: wait for morning | switch costs: restore C:\lazpy\STAMP backup + runs/p13/fb/core-lazpy4-preF-backup.dylib, ~15 min | work: M2 done 00:06, M3 next
 - NIGHT DECISION 2026-12-16 22:58: exact-watch cost: took the full exact route (cost measured, not gated: Mac 1.08x-1.38x) | others: attribution-only fallback (written in the brief) | switch costs: one F2-like core lane + rebuild, ~2 h | work: p13-f2 (c1830d8)

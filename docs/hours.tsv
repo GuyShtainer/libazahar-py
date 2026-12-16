@@ -471,3 +471,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-17	laz-1300 F3: PC x64 proof	phase-13	ad32c028129b4c528	sonnet	measure	build	00:04	00:35	0.52	transcript
 2026-12-17	laz-1300 fx: full-suite fixes	phase-13	afbfc6923d6530909	sonnet	build	build	00:24	00:49	0.42	transcript
 2026-12-17	laz-1300 main: F3 record, M34 brief, fx merge	phase-13	main	opus	main	process	00:29	00:51	0.37	date
+2026-12-17	laz-1300 ex: debug API example (night decision)	phase-13	a868795216e02d3a8	sonnet	build	build	00:52	00:56	0.06	transcript
+2026-12-17	laz-1300 main: phase 12 close, ex brief and record	phase-13	main	opus	main	process	00:51	00:57	0.10	date
