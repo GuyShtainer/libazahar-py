@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-16 22:07 (main loop; Guy: "Continue work on libazahar-py", night flag expired)
+As of: 2026-12-16 22:28 (main loop; Guy: "Continue work on libazahar-py", night flag expired)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,16 +9,16 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-1300 lane E part 1: end-to-end --phase 13, p13 golden, docs numbers (Mac) | .claude/worktrees/p13-e | a6e771fc6a377b106 (sonnet) | part 1 gate; report /tmp/libazahar-py-p13-e1-report.md |
+| laz-1300 lane E part 2: PC --phase 13, PC lines 2b/5/11, watch cost, USING numbers | .claude/worktrees/p13-e + PC D:\lazpy\p13\e | a5f216a483340f0c9 (sonnet) | part 2 gate; report /tmp/libazahar-py-p13-e2-report.md |
+| laz-1300 R: opus as-built review of 1b6337f..p13-e (read-only) | main (reads) | a17e953d7224308ba (opus) | docs/reviews/p13-as-built-review.md written |
 
 - live-remote-out/ in the repo root is not ours (another session's `live remote` output); map_check fails on it; leave it.
 - laz-1100, 1110, 1000, 1006, 900, 909: DONE. laz-500: paused.
 
 ## Next steps, in order
-1. H, P (both parts) and LV MERGED (main 4a41df4). E part 1 hands back: then E part 2 (PC; brief docs/briefs/p13-e.md part 2;
-   fill the D2 host DLL sha: the ABI 10 DLL built at the H merge is D:\lazpy\p8\p13-hpc\repo\build\libazhost.dll a1ae4429...,
-   copy it to D:\lazpy\live\host\<sha>\ first). Then R (opus as-built review), F, D1-D3. Plan docs/plans/phase-13.md Rev 1.1.
-   A main fast suite runs after the P2 merge (USING.md/live.py auto-merged) in the next batch.
+1. H, P, LV MERGED (main 4a41df4); E part 1 GREEN (3140c44, docs/reviews/p13-e1-report.md). E part 2 and R run now.
+   Then: merge p13-e + main fast suite; F fixes R's findings (opus re-check only on a blocker); D1-D3 (plan Rev 1.1),
+   incl. the phase 13 PC live restage (3DP told first; it now runs phase 12, protocol 5).
 2. PC py route is on the dev core (deploy-py-c543b6abc2): any Mac build-core rebuild before release needs a py redeploy
    (toolkit docs/pc-worker/lanes/SR.md last entry has the recipe).
 3. State of phase 13: C1, C2a, C2b, B, H merged (H = 300972e, evidence in item 1300). Mac core build-core lazpy.4;
