@@ -32,6 +32,7 @@ class Buttons(enum.IntFlag):
     L = 1 << 9
     X = 1 << 10
     Y = 1 << 11
+    HOME = 1 << 12     # accepted only on Emulator(home=True)
     ZL = 1 << 14
     ZR = 1 << 15
     RIGHT = 1 << 4
@@ -124,11 +125,18 @@ def _check_int(value: object, name: str) -> int:
     return int(value)
 
 
-def check_buttons(value: int) -> int:
-    """Validate a button mask; returns it as a plain int."""
+HOME_BIT = 1 << 12
+
+
+def check_buttons(value: int, home: bool = False) -> int:
+    """Validate a button mask; returns it as a plain int. ``home=True`` (an ``Emulator(home=True)``) also allows the HOME
+    bit, which widens the mask from 0xCFFF to 0xDFFF."""
     mask = _check_int(value, "buttons")
-    if mask < 0 or mask & ~_abi.AZH_BUTTONS_MASK:
-        raise ArgumentError(f"buttons {mask:#x} has a bit outside the mask {_abi.AZH_BUTTONS_MASK:#x}")
+    allowed = _abi.AZH_BUTTONS_MASK | (HOME_BIT if home else 0)
+    if not home and mask & HOME_BIT and not mask & ~(_abi.AZH_BUTTONS_MASK | HOME_BIT):
+        raise ArgumentError("HOME needs Emulator(home=True)")
+    if mask < 0 or mask & ~allowed:
+        raise ArgumentError(f"buttons {mask:#x} has a bit outside the mask {allowed:#x}")
     return mask
 
 
@@ -170,7 +178,7 @@ def check_motion(item: Motion) -> Motion:
     return item
 
 
-def apply_item(held: Held, item: Item) -> Held:
+def apply_item(held: Held, item: Item, home: bool = False) -> Held:
     """The held state after one input item; each kind changes only its own part."""
     if isinstance(item, Touch):
         x, y = check_touch(item.x, item.y)
@@ -188,11 +196,11 @@ def apply_item(held: Held, item: Item) -> Held:
         return replace(held, accel_x=item.accel_x, accel_y=item.accel_y, accel_z=item.accel_z,
                        gyro_x=item.gyro_x, gyro_y=item.gyro_y, gyro_z=item.gyro_z)
     if isinstance(item, (int, Buttons)):
-        return replace(held, buttons=check_buttons(int(item)))
+        return replace(held, buttons=check_buttons(int(item), home))
     raise ArgumentError(f"unknown input item {item!r}")
 
 
-def fold(inputs: Iterable[Tuple[int, Item]], frames: int, held: Held) -> Tuple["array[int]", Held]:
+def fold(inputs: Iterable[Tuple[int, Item]], frames: int, held: Held, home: bool = False) -> Tuple["array[int]", Held]:
     """Fold (frame, item) pairs into one full record per frame that has an item.
 
     Frames are 1-based within the batch and sorted stably; several items on one frame fold into one record.
@@ -214,7 +222,7 @@ def fold(inputs: Iterable[Tuple[int, Item]], frames: int, held: Held) -> Tuple["
     while index < len(pairs):
         frame = pairs[index][0]
         while index < len(pairs) and pairs[index][0] == frame:
-            held = apply_item(held, pairs[index][1])
+            held = apply_item(held, pairs[index][1], home)
             index += 1
         out.extend(held.as_record(frame))
     return out, held

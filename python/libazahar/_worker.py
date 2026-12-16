@@ -40,13 +40,25 @@ def option_plan(is_lazpy: bool, lazpy_options: Sequence[Tuple[str, str]],
 def _op_start(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Any:
     core, sysdir, log, mapfile, options, app, state, lazpy_options = args[:8]
     mic_raw = args[8] if len(args) > 8 else None        # a 48 kHz mono s16le file: given before the boot, the host answers the core's mic request
+    debug_options = args[9] if len(args) > 9 else ()    # boot options only core lazpy.4 knows (home, exact watch)
     _host.call(lib, "azh_open", _c_str(core), _c_str(sysdir), _c_str(log), _c_str(mapfile))
     for key, value in option_plan(_stats(lib)["is_lazpy_core"], lazpy_options, options):
         _host.call(lib, "azh_set_option", _c_str(key), _c_str(value))
+    for key, value in debug_options:
+        _set_lazpy4_option(lib, key, value)
     if mic_raw is not None:
         _host.call(lib, "azh_mic_feed", _c_str(mic_raw))
     _host.call(lib, "azh_boot", _c_str(app), _c_str(state) if state else None)
     return _stats(lib)
+
+
+def _set_lazpy4_option(lib: ctypes.CDLL, key: str, value: str) -> None:
+    """One boot option of core lazpy.4; a core that refuses the key is a NeedsLazpyCore (AZH_E_NEEDS_LAZPY_CORE)."""
+    try:
+        _host.call(lib, "azh_set_option", _c_str(key), _c_str(value))
+    except HostCallError as exc:
+        raise HostCallError(_abi.AZH_E_NEEDS_LAZPY_CORE,
+                            f"{key} needs core lazpy.4 or later (the core refused it: {exc.text})") from None
 
 
 def _stats(lib: ctypes.CDLL) -> Dict[str, Any]:
@@ -170,6 +182,43 @@ def _op_mic_info(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, int, int
     return int(delivered.value), int(due.value), int(state.value), int(live.value)
 
 
+def _op_regs(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, ...]:
+    """The 83 register words of thread ``tid`` (``AZH_TID_STOPPED``: the stopped thread)."""
+    (tid,) = args
+    out = (ctypes.c_uint32 * _abi.AZH_REGS_N)()
+    _host.call(lib, "azh_regs", tid, out)
+    return tuple(int(word) for word in out)
+
+
+def _op_set_reg(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    tid, index, value = args
+    _host.call(lib, "azh_set_reg", tid, index, value)
+
+
+def _op_step(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[bytes, int]:
+    """``n`` single steps; the reply is ``(result bytes, steps taken)``."""
+    (count,) = args
+    result, done = _abi.Result(), ctypes.c_int32(0)
+    _host.call(lib, "azh_step", count, ctypes.byref(result), ctypes.byref(done))
+    return bytes(result), int(done.value)
+
+
+def _op_break(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> int:
+    """One breakpoint list change (``AZH_DBG_*``); the reply is the list length after."""
+    op, addr = args
+    count = ctypes.c_int32(0)
+    _host.call(lib, "azh_break", op, addr, ctypes.byref(count))
+    return int(count.value)
+
+
+def _op_watch(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> int:
+    """One watchpoint list change (``AZH_DBG_*``); the reply is the list length after."""
+    op, addr, length, kind = args
+    count = ctypes.c_int32(0)
+    _host.call(lib, "azh_watch", op, addr, length, kind, ctypes.byref(count))
+    return int(count.value)
+
+
 def _op_stats(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Dict[str, Any]:
     return _stats(lib)
 
@@ -181,7 +230,8 @@ def _op_close(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
 _OPS = {"start": _op_start, "run": _op_run, "set_input": _op_set_input, "shot": _op_shot,
         "save_state": _op_save_state, "load_state": _op_load_state, "raw_save": _op_raw_save,
         "raw_load": _op_raw_load, "read": _op_read, "write": _op_write,
-        "threads": _op_threads, "mic_feed": _op_mic_feed, "mic_info": _op_mic_info, "reset": _op_reset, "probe": _op_probe, "stats": _op_stats, "close": _op_close}
+        "threads": _op_threads, "regs": _op_regs, "set_reg": _op_set_reg, "step": _op_step, "break": _op_break,
+        "watch": _op_watch, "mic_feed": _op_mic_feed, "mic_info": _op_mic_info, "reset": _op_reset, "probe": _op_probe, "stats": _op_stats, "close": _op_close}
 
 
 def _leave(code: int = 0) -> int:

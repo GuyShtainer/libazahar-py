@@ -221,8 +221,22 @@ class HostCallError(Exception):
         self.text = text
 
 
-def from_code(code: int, text: str, during_start: bool = False) -> Exception:
-    """Map an AZH_E_* code and the host's text to the exception to raise (ArgumentError for AZH_E_ARG)."""
+STOPPED_SAVE_TEXT = ("cannot save while the guest is stopped at a breakpoint, watchpoint or step: "
+                     "continue it first with run() or step(); the stop must be read first (run() and step() return it)")
+INTERPRETER_TEXT = ("breakpoints are refused under the interpreter (citra_use_cpu_jit=disabled): run on the JIT; "
+                    "registers and step() still work")
+
+
+def from_code(code: int, text: str, during_start: bool = False, op: str = "") -> Exception:
+    """Map an AZH_E_* code and the host's text to the exception to raise (ArgumentError for AZH_E_ARG). ``op`` is the
+    worker op that failed: a save that is refused while the guest is stopped (AZH_E_ORDER) is a StateError, a break
+    under the interpreter (AZH_E_UNSUPPORTED) and a watch range that is not mapped are ArgumentErrors."""
+    if code == _abi.AZH_E_ORDER and op in ("save_state", "raw_save"):
+        return StateError(f"{STOPPED_SAVE_TEXT} ({text})")
+    if code == _abi.AZH_E_UNSUPPORTED and op == "break":
+        return ArgumentError(f"{INTERPRETER_TEXT} ({text})")
+    if code == _abi.AZH_E_UNSUPPORTED and op == "watch":
+        return ArgumentError(f"the watch range is not mapped in the guest ({text})")
     if code == _abi.AZH_E_ARG:
         return ArgumentError(text)
     if code == _abi.AZH_E_BOOT or (during_start and code in (_abi.AZH_E_CORE, _abi.AZH_E_VULKAN)):

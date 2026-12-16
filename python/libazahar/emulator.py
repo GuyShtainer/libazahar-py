@@ -16,10 +16,11 @@ from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Seque
 
 from . import _abi, _cfg, _cheats, _paths, _wav, elf as _elf
 from ._client import Wait, WorkerClient, reap_process
+from .debug import Breakpoints, Watchpoints
 from .errors import ArgumentError, BootError, GuestError, HostError
 from .inputs import Buttons, Circle, CStick, Held, Motion, Item, Touch, _TouchUp, apply_item, check_buttons, fold, held_after
 from .memory import Memory
-from .results import MemoryFault, MicInfo, RunResult, SaveInfo, Shot, Stats, ThreadInfo, WatchRow
+from .results import MemoryFault, MicInfo, Registers, RunResult, SaveInfo, Shot, Stats, StopInfo, ThreadInfo, WatchRow
 from .title import TitleInfo, title_info
 
 __all__ = ["Emulator"]
@@ -32,6 +33,9 @@ RECORD_FRAME_IGNORED = 1
 MOTION_OPTION = ("citra_enable_motion", "enabled")
 STEREO_OPTIONS = (("citra_render_3d", "side-by-side-full"), ("citra_resolution_factor", "2"))
 MIC_OPTION = ("citra_input_type", "frontend")      # the core asks for the microphone only with this input type
+HOME_OPTION = ("citra_lazpy_home", "on")            # core lazpy.4, boot only
+EXACT_WATCH_OPTION = ("citra_lazpy_exact_watch", "on")      # core lazpy.4, boot only
+DEBUG_STOPS = (_abi.AZH_STOP_BREAKPOINT, _abi.AZH_STOP_WATCHPOINT, _abi.AZH_STOP_THREAD_SWITCH)
 Options = Union[Mapping[str, str], Sequence[Tuple[str, str]], None]
 
 
@@ -240,7 +244,12 @@ class Emulator:
     without it the core keeps its own emulated motion. ``stereo=True`` adds ``citra_render_3d=side-by-side-full`` and
     ``citra_resolution_factor=2`` (a clash with the same keys in ``options=`` is an ArgumentError): :meth:`shot` and
     batch shots then also save the right eye (``<prefix>_right.png``, ``Shot.right``), :meth:`right_eye` returns it as
-    an array, and touch is refused (the core reports a stale touch position there; USING 9).
+    an array; touch works as without it (``Touch(x, y)`` is in the left eye's 320x240 coordinates).
+    ``home=True`` (core lazpy.4, boot only) lets the guest see the HOME button: ``Buttons.HOME`` is then accepted and
+    the mask is 0xDFFF; without it ``Buttons.HOME`` is an ArgumentError. ``exact_watch=True`` (lazpy.4, boot only) makes a
+    watchpoint stop report the accessing instruction's pc (``StopInfo.pc_exact``); without it the stop lands after the
+    access. Either flag on an older core raises NeedsLazpyCore. Debugging: :meth:`regs`, :meth:`set_reg`, :meth:`step`,
+    ``breakpoints`` and ``watchpoints`` (USING 12d).
     ``mic`` is a WAV file the guest hears as the microphone (8 or
     16 bit PCM, mono or stereo, 8000-192000 Hz; converted to 48 kHz mono in ``<workdir>/mic.raw``, at most 87 s after
     the conversion); it adds ``citra_input_type=frontend``. The guest hears the file about 6.3 times slower than real
@@ -251,13 +260,16 @@ class Emulator:
     _stereo = False         # the class default: test doubles built without __init__ read it
     _mic = False                # True when booted with mic= (the host then answers the core's microphone request)
     _mic_boot: Optional[Path] = None
+    _home = False               # True when booted with home=True (Buttons.HOME accepted)
+    _exact_watch = False
+    _stop: Optional[StopInfo] = None        # the last debug stop; cleared by the next run, a load or a reset
 
     def __init__(self, app: Union[str, Path], workdir: Union[str, Path], *, sd_seed: Union[str, Path, None] = None,
                  state: Union[str, Path, None] = None, core: Union[str, Path, None] = None, options: Options = None,
                  timeout: float = 30.0, boot_timeout: float = 300.0, fresh_sd: bool = False,
                  elf: Union[str, Path, None] = None, cheats: _cheats.Cheats = None,
                  keyboard_text: Optional[str] = None, motion: bool = False, stereo: bool = False,
-                 mic: Union[str, Path, None] = None) -> None:
+                 mic: Union[str, Path, None] = None, home: bool = False, exact_watch: bool = False) -> None:
         self.timeout = _seconds(timeout, "timeout")
         self.boot_timeout = _seconds(boot_timeout, "boot_timeout")
         self._app = Path(app).resolve()
@@ -279,9 +291,13 @@ class Emulator:
             if clash:
                 raise ArgumentError(f"stereo=True sets {', '.join(sorted(clash))}: remove it from options=")
         self._mic = mic is not None
+        self._home = _flag(home, "home")
+        self._exact_watch = _flag(exact_watch, "exact_watch")
         self._mic_check(mic)
         self._held = Held()
         self._is_lazpy = False
+        self.breakpoints = Breakpoints(self._debug_request, self._address)
+        self.watchpoints = Watchpoints(self._debug_request, self._address)
         self._title: Optional[TitleInfo] = None
         self._memory: Optional[Memory] = None
         self._shots_dir = self._workdir / "shots"
@@ -407,11 +423,15 @@ class Emulator:
         args = (str(core_file), str(self._workdir / "sys"),
                 str(self._workdir / "host.log"), str(self._workdir / "host.map"), pairs, str(self.app),
                 str(Path(state).resolve()) if state is not None else None, lazpy_pairs,
-                str(self._mic_boot) if self._mic_boot is not None else None)
+                str(self._mic_boot) if self._mic_boot is not None else None, self._debug_boot_options())
         _, stats = self._client.request("start", args, Wait(total=self.boot_timeout))
         self._is_lazpy = bool(stats["is_lazpy_core"])
         if sd_seed is not None and state is not None:
             shutil.copytree(sd_seed, self._sd, symlinks=False, dirs_exist_ok=True)
+
+    def _debug_boot_options(self) -> List[Tuple[str, str]]:
+        """The boot options only core lazpy.4 knows, for the flags that were asked for."""
+        return ([HOME_OPTION] if self._home else []) + ([EXACT_WATCH_OPTION] if self._exact_watch else [])
 
     # ---- properties ----
     @property
@@ -524,7 +544,7 @@ class Emulator:
         """
         self._live()
         inputs = list(inputs)
-        self._check_touch(item for _, item in inputs)
+        self._stop = None
         self._drop_domains()
         batch, shot_frames = self._build_batch(frames, shots, stop_file, stop_text, stop_every, stop_new,
                                                debug_text, wall_limit)
@@ -533,7 +553,7 @@ class Emulator:
         watch_sizes = self._fill_watch(batch, watch, watch_every, self._address)
         audio_file = self._workdir / "audio.raw" if audio else None
         prev = self._held
-        records, _ = fold(inputs, frames, prev)
+        records, _ = fold(inputs, frames, prev, self._home)
         before = self.frame_total
         wait = Wait(heartbeat=self.timeout if timeout is None else _seconds(timeout, "timeout"), first_heartbeat=self.boot_timeout)
         request = (records.tobytes(), bytes(batch)) + ((str(audio_file),) if audio_file is not None else ())
@@ -679,7 +699,19 @@ class Emulator:
                          first_frame=raw.first_frame, last_frame=raw.last_frame, frame_total=self.frame_total,
                          vblanks=raw.vblanks, wall_s=raw.wall_s, message=raw.message.decode("utf-8", "replace"),
                          shots=done, watch=self._watch_rows(raw.watch_rows, watch_sizes or []), audio=audio,
-                         audio_rate=audio_rate, fault=self._fault(raw))
+                         audio_rate=audio_rate, fault=self._fault(raw), stop=self._stop_of(raw))
+
+    def _stop_of(self, raw: _abi.Result) -> Optional[StopInfo]:
+        """The debug stop of a batch (breakpoint, watchpoint, thread switch), or None; remembered for ``regs()``."""
+        self._stop = self._stop_info(raw) if raw.stop_reason in DEBUG_STOPS else None
+        return self._stop
+
+    @staticmethod
+    def _stop_info(raw: _abi.Result) -> StopInfo:
+        """The StopInfo fields of a result (also for a ``step()`` that ran all its steps: reason ``"frames"``)."""
+        return StopInfo(reason=_abi.STOP_NAMES.get(raw.stop_reason, str(raw.stop_reason)), addr=raw.stop_addr,
+                        value=raw.stop_value, size=raw.stop_size, pc=raw.stop_pc, pc_exact=bool(raw.stop_pc_exact),
+                        tid=raw.stop_tid)
 
     @staticmethod
     def _fault(raw: _abi.Result) -> Optional[MemoryFault]:
@@ -718,11 +750,10 @@ class Emulator:
 
         ``motion`` reaches the guest only when the Emulator was made with ``motion=True``."""
         self._live()
-        self._check_touch((touch,))
         held = self._held
         for item in (buttons, touch, circle, cstick, motion):
             if item is not None:
-                held = apply_item(held, item)
+                held = apply_item(held, item, self._home)
         kind, _ = self._client.request("set_input", (held.as_record(RECORD_FRAME_IGNORED),),
                                        Wait(total=self.timeout))
         assert kind == "ok"
@@ -730,7 +761,7 @@ class Emulator:
 
     def set_keys(self, raw: int) -> None:
         """Hold exactly the buttons in ``raw`` (libmgba-py's name for the whole mask)."""
-        self.set_input(buttons=check_buttons(int(raw)))
+        self.set_input(buttons=check_buttons(int(raw), self._home))
 
     # ---- pictures ----
     def screens(self) -> Tuple[Any, Any]:
@@ -777,11 +808,6 @@ class Emulator:
         """The screen mask of a PNG shot: both screens, plus the right eye under stereo."""
         return _abi.AZH_SCREEN_ALL if self._stereo else _abi.AZH_SCREEN_BOTH
 
-    def _check_touch(self, items: Iterable[Any]) -> None:
-        """Under stereo the core reports a stale touch position (x >= 140), so a touch is refused up front."""
-        if self._stereo and any(isinstance(item, Touch) for item in items):
-            raise ArgumentError("touch is refused under stereo=True: the core reports a stale position there (USING 9)")
-
     def shot(self, path_prefix: Union[str, Path]) -> Tuple[Path, ...]:
         """Save the current frame as ``<prefix>_top.png`` and ``<prefix>_bottom.png``; returns the two paths. Under
         ``stereo=True`` (``top`` is the left eye) it also saves ``<prefix>_right.png`` and returns three paths."""
@@ -815,7 +841,9 @@ class Emulator:
         self._live()
         self._drop_domains()
         target = str(Path(path).resolve())
+        self._stop = None
         self._client.request("load_state", (target,), self._state_wait(Path(target + ".sd"), timeout))
+        self._reapply_debug()
 
     def save_raw_state(self, timeout: Optional[float] = None) -> bytes:
         """An in-memory state: the core's state as ``bytes`` behind a small header (frame counters, the app's sha256).
@@ -836,8 +864,10 @@ class Emulator:
         if not isinstance(data, (bytes, bytearray, memoryview)):
             raise ArgumentError("load_raw_state needs bytes")
         wait = Wait(total=float(timeout) if timeout is not None else self.timeout + STATE_EXTRA_S)
+        self._stop = None
         self._client.request("raw_load", (bytes(data),), wait)
         self._drop_domains()                 # the saved layout can differ from the live one
+        self._reapply_debug()
 
     def reset(self) -> None:
         """Reset the guest as the console's reset does: the core reloads the app (the SD card is left as it is, the
@@ -846,7 +876,9 @@ class Emulator:
         only ``close()`` works."""
         self._live()
         self._drop_domains()
+        self._stop = None
         self._client.request("reset", (), Wait(total=self.boot_timeout))
+        self._reapply_debug()
 
     def set_mic(self, wav: Union[str, Path, None]) -> None:
         """Swap the microphone feed to the WAV ``wav`` (the same formats as ``mic=``), restarting it at sample 0; ``None``
@@ -888,6 +920,71 @@ class Emulator:
             out.append(ThreadInfo(tid, pid, status, _abi.THREAD_STATUS_NAMES.get(status, f"status_{status}"), core,
                                   priority, bool(flags & _abi.AZH_THREAD_CURRENT), pc, lr, sp, cpsr))
         return tuple(out)
+
+    # ---- debugging (core lazpy.4) ----
+    def _debug_request(self, op: str, args: Tuple[Any, ...]) -> Any:
+        """One debug call to the worker (the lists in ``debug.py`` use it)."""
+        self._live()
+        _, payload = self._client.request(op, args, Wait(total=self.timeout))
+        return payload
+
+    def _reapply_debug(self) -> None:
+        """A load or a reset cleared the core's lists: put Python's lists back (a no-op when both are empty)."""
+        for debug_list in (getattr(self, "breakpoints", None), getattr(self, "watchpoints", None)):
+            if debug_list is not None:      # test doubles built without __init__ have none
+                debug_list.reapply()
+
+    def regs(self, tid: Optional[int] = None) -> Registers:
+        """The registers of guest thread ``tid`` (core lazpy.4): after a stop the stopped thread when ``tid`` is None,
+        else core 0's current thread. Raises ArgumentError for a tid that does not exist, NeedsLazpyCore on an older core."""
+        self._live()
+        if tid is not None:
+            tid = _index(tid, "tid must be an integer")
+            if not 0 <= tid < _abi.AZH_TID_STOPPED:
+                raise ArgumentError(f"tid {tid} must be 0..{_abi.AZH_TID_STOPPED - 1}")
+        words = self._debug_request("regs", (_abi.AZH_TID_STOPPED if tid is None else tid,))
+        assert len(words) == _abi.AZH_REGS_N
+        return Registers(r=tuple(words[:16]), cpsr=words[16], fpscr=words[81], fpexc=words[82],
+                         vfp=tuple(words[17:81]), tid=tid if tid is not None else self._thread_now())
+
+    def _thread_now(self) -> Optional[int]:
+        """The tid ``regs(None)`` read: the last stop's thread, else core 0's current thread (None when there is none)."""
+        if self._stop is not None:
+            return self._stop.tid
+        for info in self.threads():
+            if info.is_current and info.core == 0:
+                return info.tid
+        return None
+
+    def set_reg(self, index: int, value: int, tid: Optional[int] = None) -> None:
+        """Set one register word of thread ``tid`` (None: as ``regs``). ``index`` is the core's order: 0-15 r0-r15, 16
+        cpsr, 17-80 the 64 VFP words, 81 fpscr, 82 fpexc; ``value`` is 0..0xFFFFFFFF. Writing the pc moves the thread."""
+        self._live()
+        index = _index(index, "register index must be an integer")
+        if not 0 <= index < _abi.AZH_REGS_N:
+            raise ArgumentError(f"register index {index} must be 0..{_abi.AZH_REGS_N - 1}")
+        value = _index(value, "register value must be an integer")
+        if not 0 <= value <= 0xFFFFFFFF:
+            raise ArgumentError(f"register value {value:#x} must be 0..0xFFFFFFFF")
+        if tid is not None:
+            tid = _index(tid, "tid must be an integer")
+            if not 0 <= tid < _abi.AZH_TID_STOPPED:
+                raise ArgumentError(f"tid {tid} must be 0..{_abi.AZH_TID_STOPPED - 1}")
+        self._debug_request("set_reg", (_abi.AZH_TID_STOPPED if tid is None else tid, index, value))
+
+    def step(self, n: int = 1) -> StopInfo:
+        """Run ``n`` (1..10000) single instructions of the stopped thread (else core 0's current thread; core lazpy.4)
+        and return where it ended. ``reason`` is ``"thread_switch"`` when the thread blocked, ``"breakpoint"`` when
+        another thread hit a breakpoint, else ``"frames"`` (all ``n`` steps ran). The guest then counts as stopped: a
+        state save is refused until the next ``run()`` or ``step()``. Raises ArgumentError for a bad ``n``."""
+        self._live()
+        n = _index(n, f"n must be an integer 1..{_abi.AZH_STEP_MAX}")
+        if not 1 <= n <= _abi.AZH_STEP_MAX:
+            raise ArgumentError(f"n must be an integer 1..{_abi.AZH_STEP_MAX}")
+        self._drop_domains()
+        raw, _ = self._debug_request("step", (n,))
+        self._stop = self._stop_info(_abi.Result.from_buffer_copy(raw))
+        return self._stop
 
     def stats(self) -> Stats:
         """The host's counters."""
