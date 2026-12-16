@@ -271,7 +271,7 @@ class WorkerClient:
         if kind in ("ok", "hello"):
             return "ok", msg[1]
         if kind == "err":
-            raise from_code(int(msg[1]), str(msg[2]), during_start=(op == "start"))
+            raise from_code(int(msg[1]), str(msg[2]), during_start=(op == "start"), op=op)
         if kind == "fatal":
             self._reap()
             raise HostError(str(msg[1]))

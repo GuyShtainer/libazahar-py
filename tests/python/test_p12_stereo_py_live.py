@@ -64,10 +64,8 @@ def test_the_right_eye_colour_through_python(host_paths, folder):
         emu.run(7)
         emu.right_eye()
         assert (eye == eye_before).all(), "right_eye() returned a copy: a later shot does not change it"
-        with pytest.raises(ArgumentError, match="touch"):
-            emu.set_input(touch=Touch(10, 20))
-        with pytest.raises(ArgumentError, match="touch"):
-            emu.run(2, inputs=[(1, Touch(200, 100))])
+        emu.set_input(touch=Touch(10, 20))                  # accepted under stereo since lane p13-p
+        emu.run(2, inputs=[(1, Touch(200, 100))])
     left, right = cta.read_png_rgba(str(shot.top)), cta.read_png_rgba(str(shot.right))
     assert left[:2] == (400, 240) and right[:2] == (400, 240)
     assert stereo_check.check_eye(left, "left") == [] and stereo_check.check_eye(right, "right") == []

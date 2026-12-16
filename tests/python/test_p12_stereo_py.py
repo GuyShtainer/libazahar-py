@@ -148,18 +148,14 @@ def test_right_eye_asks_for_a_raw_right_shot_and_returns_a_copy(make):
     assert tuple(emu.right_eye()[0, 0]) == (9, 9, 9, 9)
 
 
-def test_touch_is_refused_under_stereo(make):
+def test_touch_is_accepted_under_stereo(make):
+    """Lane p13-p: the stereo refusal is gone (the core reports left-eye coordinates now, lazpy.4)."""
     emu = make(stereo=True)
-    with pytest.raises(ArgumentError, match="touch"):
-        emu.set_input(touch=Touch(10, 20))
-    with pytest.raises(ArgumentError, match="touch"):
-        emu.run(5, inputs=[(1, Buttons.A), (2, Touch(10, 20))])
-    with pytest.raises(ArgumentError, match="touch"):
-        emu.run(5, inputs=iter([(2, Touch(1, 1))]))          # a one-shot iterator is checked too
-    assert [op for op, _ in emu._client.requests] == ["start"], "nothing reached the worker"
-    assert emu._held == Held()
-    emu.set_input(buttons=Buttons.A, touch=Touch.up)         # lifting the stylus and buttons stay allowed
+    emu.set_input(touch=Touch(10, 20))
     assert emu._client.requests[-1][0] == "set_input"
+    emu.set_input(buttons=Buttons.A, touch=Touch.up)
+    assert emu._client.requests[-1][0] == "set_input"
+    assert not hasattr(Emulator, "_check_touch")
 
 
 def test_touch_is_accepted_without_stereo(make):
