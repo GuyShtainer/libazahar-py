@@ -30,7 +30,7 @@ enum { AZH_STOP_FRAMES = 0, AZH_STOP_SD_TEXT = 1, AZH_STOP_DEBUG_TEXT = 2, AZH_S
        AZH_STOP_THREAD_SWITCH = 10 /* ABI 10: a step ended because the stepped thread blocked or exited */ };
 enum { AZH_DBG_ADD = 1, AZH_DBG_DEL = 2, AZH_DBG_CLEAR = 3 };    /* ABI 10: the op of azh_break and azh_watch */
 enum { AZH_WATCH_READ = 1, AZH_WATCH_WRITE = 2, AZH_WATCH_RW = 3 };   /* ABI 10: the kind of azh_watch (a bit mask) */
-#define AZH_REGS_N 83                          /* ABI 10: r0-r15, cpsr, 64 VFP words, fpscr, fpexc */
+#define AZH_REGS_N 84                          /* ABI 10: r0-r15, cpsr, 64 VFP words, fpscr, fpexc, then word 83 = the tid the core read (0xFFFFFFFF from an older core) */
 #define AZH_TID_STOPPED 0xFFFFFFFFu            /* ABI 10: the tid of azh_regs / azh_set_reg that means the stopped thread */
 #define AZH_STEP_MAX 10000u                    /* ABI 10: the most instructions one azh_step takes (the core's cap) */
 #define AZH_BREAK_MAX 64                       /* ABI 10: the core's breakpoint list size */
@@ -168,7 +168,8 @@ int azh_mic_info(int64_t *delivered, int64_t *due, int32_t *state, int64_t *byte
         /* ABI 9. Samples handed to the core since the cursor restarted, samples due by frame count, 1 while the guest
            samples, and the live allocated feed bytes (0 with no feed). Any pointer may be NULL. */
 int azh_regs(uint32_t tid, uint32_t out[AZH_REGS_N]);
-        /* ABI 10, core lazpy.4. After azh_boot. The 83 words r0-r15, cpsr, VFP words 0-63, fpscr, fpexc of the thread tid;
+        /* ABI 10, core lazpy.4. After azh_boot. The 84 words r0-r15, cpsr, VFP words 0-63, fpscr, fpexc of the thread tid, then word 83: the tid the core read
+           (0xFFFFFFFF when the core is older and does not say; the host pre-fills it);
            AZH_TID_STOPPED: the stopped thread, else core 0's current one. AZH_E_ARG for a tid that does not exist,
            AZH_E_NEEDS_LAZPY_CORE on a core without the export. */
 int azh_set_reg(uint32_t tid, uint32_t idx, uint32_t value);

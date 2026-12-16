@@ -100,8 +100,8 @@ class Sess:
         return self.lib.azh_break(op, addr, ctypes.byref(count)), count.value
 
     def regs(self, tid: int = TID_STOPPED) -> List[int]:
-        """The 83 register words of ``tid``."""
-        out = (ctypes.c_uint32 * 83)()
+        """The 84 register words of ``tid``."""
+        out = (ctypes.c_uint32 * 84)()
         need(self.lib.azh_regs(tid, out) == 0, f"azh_regs failed: {self.err()}")
         return list(out)
 
@@ -327,7 +327,7 @@ def check_old_core(ctx: Ctx) -> str:
         need(s.brk(ADD, 0x100000)[0] == E_NEEDS_LAZPY_CORE, f"azh_break on an old core: {s.err()}")
         out, done = self_result(s), ctypes.c_int32(0)
         need(s.lib.azh_step(1, ctypes.byref(out), ctypes.byref(done)) == E_NEEDS_LAZPY_CORE, "azh_step on an old core")
-        regs = (ctypes.c_uint32 * 83)()
+        regs = (ctypes.c_uint32 * 84)()
         need(s.lib.azh_regs(TID_STOPPED, regs) == E_NEEDS_LAZPY_CORE, "azh_regs on an old core")
         return f"run 30 ok; break, step, regs refused with {E_NEEDS_LAZPY_CORE}"
     finally:

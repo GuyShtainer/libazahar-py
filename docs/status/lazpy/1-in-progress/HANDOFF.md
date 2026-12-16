@@ -9,13 +9,15 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-1300 F brief: opus writes the fix-round brief for R's S1-S3 (+ nits) | main (writes docs/briefs/p13-f*.md) | a9cf3490709fa014e (opus) | brief written; base filled by main after the E merge |
+| laz-1300 F1: tests first (watch=2 test-app mode, checks 29-32, check 13 vs threads(), S3 host side) | .claude/worktrees/p13-f1 | afbd3587a36467853 (sonnet) | F1 gate; report /tmp/libazahar-py-p13-f1-report.md |
+| laz-1300 F2: core fixes S1-S3 (exact-watch snapshot/restore, step record, PickStepTarget) | .claude/worktrees/p13-f2 + runs/p9/devcore-mac | a9301278cdbd1d98a (sonnet) | hands back at step 7 waiting on F1; main merges F1 and resumes it |
 
 - live-remote-out/ in the repo root is not ours (another session's `live remote` output); map_check fails on it; leave it.
 - laz-1100, 1110, 1000, 1006, 900, 909: DONE. laz-500: paused.
 
 ## Next steps, in order
 1. H, P, LV, E MERGED (main dbe1c17; E reports docs/reviews/p13-e1/e2-report.md). R: no blocker (S1-S3).
+   F brief docs/briefs/p13-f.md: F1+F2 run; then merge F1, resume F2 (SendMessage), merge F2, F3 PC proof, M2 Mac core rebuild, M3 PC py redeploy, M4 D3 (3DP told first).
    Then: F fixes R's findings (opus re-check only on a blocker); D1-D3 (plan Rev 1.1),
    incl. the phase 13 PC live restage (3DP told first; it now runs phase 12, protocol 5).
 2. PC py route is on the dev core (deploy-py-c543b6abc2): any Mac build-core rebuild before release needs a py redeploy
@@ -37,6 +39,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - GitHub Support purge of the pre-rewrite commits (audit N2; still fetchable by id): outward-facing, Guy's call.
 - actionlint on the PC: the classifier denied the install earlier.
 - Night decisions to keep or flip: 1300 Evidence lines 02:20 (H beside C2b), 00:46/03:38 (exit 6b narrowed), 03:47 (P/LV/E plan gaps).
+- NIGHT DECISION 2026-12-16 22:58: F brief asks Guy "Rebuild the Mac core and redeploy the dev core to the PC after fix F?" | took: yes, on Guy's own 2026-12-16 "Redeploy dev core to PC" + his "finish overnight" | others: wait for morning | switch costs: restore C:\lazpy\STAMP backup + the lazpy.4 dylib backup, ~15 min | work: M2/M3 after F merges
+- NIGHT DECISION 2026-12-16 22:58: exact-watch cost: took the full exact route (brief's default; cost measured, not gated) | others: attribution-only fallback (written in the brief) | switch costs: one F2-like core lane + rebuild, ~2 h | work: p13-f2
 The full list is generated into `docs/status/README.md`.
 
 ## Pointers

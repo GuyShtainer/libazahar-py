@@ -75,8 +75,8 @@ class StopInfo:
 @dataclass(frozen=True)
 class Registers:
     """The registers of one guest thread (``Emulator.regs``): ``r`` is r0-r15 (16 ints, ``r[15]`` is the pc), ``cpsr``,
-    ``fpscr``, ``fpexc`` and ``vfp`` (64 ints, the VFP words). ``tid`` is the thread read; it is None only when no stop
-    names it and the core has no current thread to report. The ``set_reg`` index is the core's order: 0-15 r0-r15, 16
+    ``fpscr``, ``fpexc`` and ``vfp`` (64 ints, the VFP words). ``tid`` is the thread the core read (its word 83); with an older
+    core it is the stop's thread or core 0's current one, None only when neither exists. The ``set_reg`` index is the core's order: 0-15 r0-r15, 16
     cpsr, 17-80 the 64 VFP words, 81 fpscr, 82 fpexc."""
 
     r: Tuple[int, ...]
