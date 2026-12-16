@@ -15,6 +15,7 @@ import pytest
 
 from libazahar import elf as _elf
 from libazahar import images
+from libazahar._live_proto import LIVE_PROTOCOL
 from test_live_session_live import MAIN, REPO, b64, cli, note  # noqa: F401  (cli is a fixture)
 
 pytestmark = pytest.mark.slow
@@ -62,7 +63,7 @@ def test_search_narrow_reset_and_recipe_across_the_reset(cli, seed, tmp_path: Pa
     # the symbol moves with the test app (0x122000 with the phase 11 app, 0x123000 with the phase 12 one)
     word_addr = _elf.symbols(app.with_suffix(".elf"))["g_cheat_word"].addr
     code, ready, _ = cli("live", "start", "l7", app, "--sd-seed", seed(marker=1), "--log", "testapp/log.txt")
-    assert code == 0 and ready["protocol"] == 5, ready
+    assert code == 0 and ready["protocol"] == LIVE_PROTOCOL, ready
     session = json.loads((Path(os.environ["LAZ_LIVE_DIR"]) / "l7" / "session.json").read_text())
     assert session["title"]["kind"] == "3dsx"
     _do(cli, "l7", "wait 40")

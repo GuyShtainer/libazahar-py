@@ -13,6 +13,7 @@
 #include "azh_pure.h"
 
 #define BUF_BYTES 0x30000u
+#define RING_LIMIT 96000        /* samples: below the (BUF_BYTES - 4) / 2 = 98302 the written count tops out at */
 #define HEAP_LO 0x08000000u
 #define HEAP_HI 0x0c000000u
 
@@ -55,6 +56,17 @@ static int open_boot(const char *app, const char *core, const char *work, const 
     (void)snprintf(sys, sizeof sys, "%s/sys", work);
     (void)snprintf(log, sizeof log, "%s/host.log", work);
     (void)snprintf(map, sizeof map, "%s/host.map", work);
+    /* a gate built against an older header passes a short azh_batch and the host's assert fires (p13 fx: build/mic-gate from
+     * ABI 9 under an ABI 10 library): refuse by name instead */
+    {
+        azh_layout lay;
+
+        if (azh_abi_layout(&lay) != AZH_OK || lay.size_batch != sizeof(azh_batch) || lay.size_result != sizeof(azh_result)) {
+            fprintf(stderr, "mic_gate: built against another ABI than libazhost (batch %zu vs %u): run make build/mic-gate\n",
+                    sizeof(azh_batch), (unsigned)lay.size_batch);
+            return 1;
+        }
+    }
     rc = azh_open(core, sys, log, map);
     if (rc != AZH_OK) {
         return die("azh_open", rc);
@@ -146,6 +158,8 @@ static int scenario_ramp(void)
     int64_t w;
     int f;
     int64_t sum = 0;
+    int64_t counted = 0;
+    int64_t at170 = 0;
     int64_t steps = 0;
     int64_t step_sum = 0;
     int64_t wraps = 0;
@@ -163,28 +177,34 @@ static int scenario_ramp(void)
             return 1;
         }
         printf("frame %d written %lld\n", f, (long long)w);
-        if (f > 40) {
+        /* the rate is the slope over frames 61 to 170, as USING 12c states it: a core that feeds 546 samples a frame wraps
+         * the 98302 sample buffer by about frame 205, and a wrapped offset is no count (p13 fx); lazpy.3's 87 never nears it */
+        if (f > 60 && f <= 170 && w < RING_LIMIT) {
             sum += w - prev;
+            counted++;
         }
         prev = w;
-    }
-    printf("mean_per_frame_x1000 %lld\n", (long long)(sum * 1000 / 260));
-    for (i = 1; i < prev; i++) {
-        int d = (int)s[i] - (int)s[i - 1];
+        if (f == 170) {     /* the ramp as it stood before the ring wrapped: g_buf still holds frame 170's read */
+            at170 = w;
+            for (i = 1; i < at170; i++) {
+                int d = (int)s[i] - (int)s[i - 1];
 
-        if (d < 0) {
-            d += 32768;
+                if (d < 0) {
+                    d += 32768;
+                }
+                if (d >= 0 && d < 10) {
+                    steps++;
+                    step_sum += d;
+                } else {
+                    wraps++;
+                }
+                h = h * 33ul + (unsigned long)(uint16_t)s[i];
+            }
+            printf("steps %lld mean_step_x1000 %lld jumps %lld hash %lu\n", (long long)steps, (long long)(step_sum * 1000 / (steps > 0 ? steps : 1)),
+                   (long long)wraps, h);
         }
-        if (d >= 0 && d < 10) {
-            steps++;
-            step_sum += d;
-        } else {
-            wraps++;
-        }
-        h = h * 33ul + (unsigned long)(uint16_t)s[i];
     }
-    printf("steps %lld mean_step_x1000 %lld jumps %lld hash %lu\n", (long long)steps, (long long)(step_sum * 1000 / (steps > 0 ? steps : 1)),
-           (long long)wraps, h);
+    printf("mean_per_frame_x1000 %lld\n", (long long)(sum * 1000 / (counted > 0 ? counted : 1)));
     info("final");
     return 0;
 }

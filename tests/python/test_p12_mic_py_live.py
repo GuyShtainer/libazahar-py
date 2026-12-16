@@ -1,7 +1,7 @@
 """laz-1114 L3b gate: the Python side of the microphone on the real host and our core (docs/plans/phase-12.md L3b).
 
 ``Emulator(mic=ramp.wav)`` on the test app with its ``mic=1`` hook: the guest buffer shows the ramp at about 87 samples
-per frame with in-chunk steps of about 1.47 (mod 32768), two runs are identical, ``set_mic`` restarts the feed and
+per frame (546.25 on lazpy.4) with in-chunk steps of about 1.47 (mod 32768), two runs are identical, ``set_mic`` restarts the feed and
 ``set_mic(None)`` frees it, ``set_mic`` without ``mic=`` is an ArgumentError. LAZ_P12_MIC_OUT names the output folder.
 """
 from __future__ import annotations
@@ -16,6 +16,7 @@ from typing import Dict
 import pytest
 
 import testapp_log
+from test_p12_mic_host import _mic_rate_bounds
 from libazahar import ArgumentError, Emulator
 
 pytestmark = pytest.mark.slow
@@ -23,6 +24,7 @@ pytestmark = pytest.mark.slow
 BUF_BYTES = testapp_log.MIC_BUF
 HEAD = struct.pack("<8h", 0, 1, 2, 4, 5, 7, 8, 10)       # the ramp as the core hands it over (48000 -> 32730 Hz)
 FRAMES = 300
+WINDOW_START, WINDOW_END = 60, 170    # the rate is read here (USING 12c); a wrapped ring offset is no count
 
 
 def ramp_wav(path: Path, count: int = 200000) -> Path:
@@ -70,15 +72,16 @@ def ramp_run(host_paths, folder: Path, wav: Path) -> Dict[str, object]:
         emu.run(25)
         base = find_buffer(emu)
         counts, prev = [], written(emu, base)
-        for _ in range(26, FRAMES + 1):
+        for frame in range(26, FRAMES + 1):
             emu.run(1)
             counts.append(written(emu, base))
-        raw = emu.memory.read(base, BUF_BYTES - 4)[: counts[-1] * 2]
+            if frame == WINDOW_END:     # the ramp before the ring wraps (lazpy.4 fills it by about frame 205)
+                raw = emu.memory.read(base, BUF_BYTES - 4)[: counts[-1] * 2]
         info = emu.mic_info()
     samples = struct.unpack("<%dh" % (len(raw) // 2), raw)
     steps = [(b - a) % 32768 for a, b in zip(samples, samples[1:])]
     small = [s for s in steps if s < 10]
-    per_frame = (counts[-1] - counts[40 - 26 - 1]) / (FRAMES - 40)
+    per_frame = (counts[WINDOW_END - 26] - counts[WINDOW_START - 26]) / (WINDOW_END - WINDOW_START)
     return {"counts": counts, "per_frame": per_frame, "mean_step": sum(small) / len(small), "jumps": len(steps) - len(small),
             "hash": hashlib.sha256(raw).hexdigest(), "info": info, "prev": prev}
 
@@ -88,9 +91,10 @@ def test_ramp_wav_shows_the_slope_and_two_runs_are_identical(host_paths, out):
     first = ramp_run(host_paths, out / "a", wav)
     second = ramp_run(host_paths, out / "b", wav)
     print(f"per_frame={first['per_frame']:.3f} mean_step={first['mean_step']:.4f} jumps={first['jumps']} info={first['info']}")
-    assert 86.0 <= first["per_frame"] <= 88.0, first["per_frame"]
+    low, high = _mic_rate_bounds(host_paths.core)
+    assert low <= first["per_frame"] <= high, first["per_frame"]
     assert 1.40 <= first["mean_step"] <= 1.53, first["mean_step"]
-    assert first["jumps"] == 0, "every step inside a chunk is small (mod 32768)"
+    assert first["jumps"] <= 2, "every step is small (mod 32768) but the pair straddling the ramp's own wrap"
     assert first["info"].state == 1 and first["info"].delivered > 30000 and first["info"].bytes == 200000 * 2
     assert first == second, "two runs must be identical"
 
