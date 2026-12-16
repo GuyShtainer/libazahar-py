@@ -1,4 +1,4 @@
-# laz-1300 (items 1108, 1111, 1112): live protocol 6: regs, step, break, watch, continue, the `home` step, a stopped holder (lane p13-lv, worktree .claude/worktrees/p13-lv, branch p13-lv from main TBD (main after the H merge))
+# laz-1300 (items 1108, 1111, 1112): live protocol 6: regs, step, break, watch, continue, the `home` step, a stopped holder (lane p13-lv, worktree .claude/worktrees/p13-lv, branch p13-lv from main 300972e (main after the H merge))
 
 Standing rules: `docs/map/rules.md` (read it first: privacy, what never leaves the repo, identity). Before editing,
 read `~/.claude/python-golden-rules.md`.
@@ -20,7 +20,7 @@ Load: other sessions keep the Mac at load 100-1000. The 10b CPU check is a ratio
 time, so load does not decide it; every timing line in the report names `os.getloadavg()[0]`.
 Disk: `df -h /System/Volumes/Data` before the first emulator run; stop below 8 GB free. Run output and live roots in ONE
 folder `<MAIN>/runs/p13/lv/` (`LAZ_LIVE_ROOT` there); `live clean` your sessions when done.
-Setup: `git worktree add -b p13-lv .claude/worktrees/p13-lv <base>`; git-ignored links `ln -s <MAIN>/vendor vendor;
+Setup: `git worktree add -b p13-lv .claude/worktrees/p13-lv 300972e` (done by the main loop); git-ignored links `ln -s <MAIN>/vendor vendor;
 ln -s <MAIN>/dl dl; ln -s <MAIN>/build-core build-core`; `build/` a REAL folder: `make`, then copy MAIN's
 `build/testapp.3dsx` and `build/testapp.elf` in. Core: `LAZ_CORE=$PWD/build-core/azahar_lazpy_libretro.dylib`, must print
 `2126.2-lazpy.4`, else stop.
