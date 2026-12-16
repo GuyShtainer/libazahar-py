@@ -467,3 +467,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-16	laz-1300 main: goodnight round, E merge, F dispatch, F1 merge	phase-13	main	opus	main	process	22:39	23:19	0.67	date
 2026-12-16	laz-1300 F2 part b: proof, plants, cost, gate	phase-13	a9301278cdbd1d98a	sonnet	build	build	23:18	00:00	0.70	transcript
 2026-12-17	laz-1300 main: F2 merge, golden, M2 rebuild + gates, F3 dispatch, full suite, save point	phase-13	main	opus	main	process	00:00	00:14	0.23	date
+2026-12-17	laz-1300 main: full suite read, fix lane dispatch	phase-13	main	opus	main	process	00:14	00:29	0.25	date

@@ -10,7 +10,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-1300 F3: PC x64 proof (r5 build, PC e2e, atomic RED, PC cost, fixtures) | PC D:\lazpy\p13f + runs/p13/f3 | ad32c028129b4c528 (sonnet) | report /tmp/libazahar-py-p13-f3-report.md |
-| laz-1200/1300 full Mac suite on the post-F core (phase 12 close + phase 13 batch) | main, runs/p13/fb/full.sh | main (bg) | runs/p13/fb/full.sum has an end line |
+| laz-1300 p13-fx: full-suite fixes (protocol 6 pin, mic bounds by core, mic-gate run.c:465 abort, LAZ_CORE_OLD) | .claude/worktrees/p13-fx | afbfc6923d6530909 (sonnet) | full suite 0 failed 0 errors; report /tmp/libazahar-py-p13-fx-report.md |
 
 - live-remote-out/ in the repo root is not ours (another session's `live remote` output); map_check fails on it; leave it.
 - laz-1100, 1110, 1000, 1006, 900, 909: DONE. laz-500: paused.
@@ -25,7 +25,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 3. M4 = D3: host DLL at the final sha into a new D:\lazpy\live\host\<sha>\; restage the PC live install with
    tools/win/stage_live.py into a new sub-folder (tell 3DP first; it runs no session tonight); the Mac live install the same.
    PC ship dirs need core/options-lazpy.txt + host/options-default.txt (E2 finding). D1 (test app fixture) still to check.
-4. Close phase 13 (item 1300 -> 5-done) once M3/M4 land; close phase 12 (1113, 1114, 1200) on the full suite result.
+4. Full suite 00:24 had 4 failed + 3 errors (1300 Evidence) -> p13-fx; merge it, then close phase 13 (1300 -> 5-done) once M3/M4 land and phase 12 (1113, 1114, 1200).
 5. Then PC scratch deletes (Guy said yes 22:53): D:\lazpy\p8\p12-d2, p12-d2-c4, p12-pc2, p12-d2b, p13-l0pc, p13-b, p13-bfx,
    p13-hpc, D:\lazpy\live\sessions\p12stg (+ lane E's D:\lazpy\p8\p13-e, p13-e-peek, D:\lazpy\p13\e once phase 13 closes).
    Mac: runs/p13/f2 (~330 MB), runs/p9/devcore-mac dylib is a STALE plant build (do not use; rebuild before reuse).

@@ -140,3 +140,5 @@ runs/p13/f2	laz-1300 F2 lane logs, cost numbers	2026-12-16	phase 13 closed
 runs/p13/f3	laz-1300 F3 PC proof scripts and logs	2026-12-16	phase 13 closed
 runs/p13/main/golden	laz-1300 golden re-record run (F)	2026-12-17	phase 13 closed
 runs/p13/fb	laz-1300 M2 Mac core rebuild after F: logs, pre-F dylib backup	2026-12-17	phase 13 closed
+.claude/worktrees/p13-fx	laz-1300 full-suite fix lane worktree	2026-12-17	lane merged
+runs/p13/fx	laz-1300 full-suite fix lane logs	2026-12-17	phase 13 closed
