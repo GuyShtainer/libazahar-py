@@ -44,7 +44,8 @@ MIC_SLOPE_TO = 170                                   # slope window end: the app
 MIC_PER_FRAME = (86.0, 88.0)                         # samples per frame in the guest buffer (87 measured, p12-mic-host)
 MIC_PER_FRAME_V4 = (542.0, 548.0)                    # lazpy.4 reads 1024 a call: 546.25 measured f=60-170 (p13 mic desk check; 547.06 from 32728.5 Hz / 59.826 fps)
 PLANT_RED = "LAZ_E2E_PLANT_RED"                      # =1: check 10's second run hears a ramp shifted by one sample
-PHASES = (11, 12)
+PHASES = (11, 12, 13)
+GOLDEN_P13 = REPO / "tests" / "data" / "p13-golden.json"    # written by --phase 13 on its first all-PASS run, compared on later runs
 GOLDEN_INPUTS = [(40, "A"), (90, ""), (150, "X|L"), (200, "")]      # as test_p11_golden
 GOLDEN_FRAMES = 600
 GOLDEN_SHOTS = (300, 600)
@@ -53,14 +54,7 @@ START_RE = re.compile(r"^start addr_global=0x([0-9a-f]+) addr_heap=0x([0-9a-f]+)
 MOTION_ROW = re.compile(r"^motion f=(\d+) ax=(-?\d+) ay=(-?\d+) az=(-?\d+) gx=(-?\d+) gy=(-?\d+) gz=(-?\d+)$")
 
 
-class CheckFailed(Exception):
-    """A check's expectation did not hold; the message is the numbers printed after FAIL."""
-
-
-def need(condition: bool, message: str) -> None:
-    """Raise CheckFailed(message) unless ``condition``."""
-    if not condition:
-        raise CheckFailed(message)
+from p13_e2e_checks import PHASE13_CHECKS, CheckFailed, SkipCheck, need   # noqa: E402  (phase 13 checks 11-28; one CheckFailed)
 
 
 def sha(path: Path) -> str:
@@ -93,6 +87,8 @@ class Context:
         self.word_addr = self.symbols["g_cheat_word"].addr if "g_cheat_word" in self.symbols else 0
         self.golden: Optional[dict] = None      # check 8's default run, in the golden file's shape
         self.record_addrs: Tuple[int, int] = (0, 0)
+        self.base = sys.modules[__name__]       # for the phase 13 checks (Live, mic_run, sha, ...)
+        self.p13: dict = {}                     # the values that must repeat (tests/data/p13-golden.json)
 
     def emulator(self, workdir: Path, seed: Optional[Path] = None, **kwargs):
         """An Emulator on the test app and our core."""
@@ -460,6 +456,7 @@ PHASE12_CHECKS: List[Tuple[str, Callable[[Context], str]]] = CHECKS + [
     ("right eye", check_right_eye),
     ("mic", check_mic),
 ]
+PHASE13_ALL: List[Tuple[str, Callable[[Context], str]]] = PHASE12_CHECKS + PHASE13_CHECKS
 NEEDS_CHECK_2 = {3, 4, 5}       # these use the emulator that check 2 boots and the addresses it reads
 
 
@@ -470,17 +467,22 @@ def default_out(phase: int = 11) -> Path:
 
 
 def checks_for(phase: int) -> List[Tuple[str, Callable[[Context], str]]]:
-    """The numbered checks of a phase: phase 11 has checks 1 to 8, phase 12 adds 9 (right eye) and 10 (mic)."""
+    """The numbered checks of a phase: phase 11 has checks 1 to 8, phase 12 adds 9 (right eye) and 10 (mic),
+    phase 13 adds 11 to 28 (tests/p13_e2e_checks.py)."""
     if phase not in PHASES:
         raise ValueError(f"phase must be one of {PHASES}, not {phase}")
-    return PHASE12_CHECKS if phase == 12 else CHECKS
+    return {11: CHECKS, 12: PHASE12_CHECKS, 13: PHASE13_ALL}[phase]
 
 
 def parse_only(text: str, count: int) -> List[int]:
     """``--only 1,3,9`` as a sorted list of check numbers; ValueError when one is not a number from 1 to ``count``,
     or when a check that needs check 2's emulator (3, 4, 5) is picked without 2."""
     try:
-        picked = sorted({int(part) for part in text.split(",") if part.strip()})
+        picked = set()
+        for part in filter(None, (piece.strip() for piece in text.split(","))):
+            low, dash, high = part.partition("-")                       # "11-28" is a range
+            picked.update(range(int(low), int(high) + 1) if dash else [int(low)])
+        picked = sorted(picked)
     except ValueError:
         raise ValueError(f"--only wants numbers like 1,3,9, not {text!r}") from None
     if not picked:
@@ -497,7 +499,8 @@ def parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
     """The command line: --phase, --only, --out, --core, --host, --app. Errors in --phase/--only exit 2 (argparse)."""
     parser = argparse.ArgumentParser(prog="p11_e2e.py", description="End-to-end proof on the test app: phase 11 runs checks 1 to 8, "
                                      "phase 12 runs checks 1 to 10 (9 right eye, 10 mic).")
-    parser.add_argument("--phase", type=int, choices=PHASES, default=11, help="11 (default): checks 1-8; 12: checks 1-10 and writes tests/data/p12-golden.json")
+    parser.add_argument("--phase", type=int, choices=PHASES, default=11, help="11 (default): checks 1-8; 12: checks 1-10 and writes tests/data/p12-golden.json; 13: checks 1-28 and "
+                        "writes tests/data/p13-golden.json (first all-PASS run) or compares against it")
     parser.add_argument("--only", default=None, metavar="N,...", help="run only these check numbers (3, 4 and 5 need 2)")
     parser.add_argument("--out", type=Path, default=None, help="output folder (default runs/p<phase>-e2e/<machine>/ in the repo)")
     parser.add_argument("--core", type=Path, default=None, help="our core (default: LAZ_CORE, else the repo's lazpy core)")
@@ -530,7 +533,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     ctx = Context(Path(app).resolve(), core, out)
     checks = checks_for(args.phase)
-    passed = 0
+    passed = skipped = failed = 0
     try:
         for number in args.numbers:
             name, check = checks[number - 1]
@@ -538,8 +541,12 @@ def main(argv: Optional[List[str]] = None) -> int:
                 numbers = check(ctx)
                 verdict = "PASS"
                 passed += 1
+            except SkipCheck as skip:       # a check that is not run on purpose: counted apart, never a PASS
+                verdict, numbers = "SKIP", str(skip)
+                skipped += 1
             except Exception as error:      # a check's failure must not stop the next ones; the line carries the error
                 verdict, numbers = "FAIL", f"{type(error).__name__}: {error}"
+                failed += 1
             print(f"E2E {number} {name}: {verdict} {numbers}", flush=True)
             if number == 8 and verdict == "PASS" and args.phase == 12 and ctx.golden is not None:
                 write_golden(GOLDEN_P12, ctx.golden)
@@ -547,8 +554,30 @@ def main(argv: Optional[List[str]] = None) -> int:
     finally:
         if ctx.emu is not None:
             ctx.emu.close()
-    print(f"E2E: {passed}/{len(args.numbers)} PASS", flush=True)
-    return 0 if passed == len(args.numbers) else 1
+    golden_ok = phase13_golden(args, ctx, failed)
+    if skipped:
+        print(f"E2E: {passed}/{len(args.numbers)} PASS, {skipped} SKIP, {failed} FAIL", flush=True)
+    else:
+        print(f"E2E: {passed}/{len(args.numbers)} PASS", flush=True)
+    return 0 if failed == 0 and passed + skipped == len(args.numbers) and golden_ok else 1
+
+
+def phase13_golden(args: argparse.Namespace, ctx: Context, failed: int) -> bool:
+    """--phase 13 with every check run and none failed: write tests/data/p13-golden.json when it is absent, else compare
+    the run's values with it. Returns False on a difference."""
+    if args.phase != 13 or failed or args.numbers != list(range(1, len(checks_for(13)) + 1)):
+        return True
+    if not GOLDEN_P13.is_file():
+        write_golden(GOLDEN_P13, ctx.p13)
+        print(f"E2E golden: wrote {GOLDEN_P13.relative_to(REPO)} ({len(ctx.p13)} entries)", flush=True)
+        return True
+    want = json.loads(GOLDEN_P13.read_text())
+    if want == ctx.p13:
+        print(f"E2E golden: equal to {GOLDEN_P13.relative_to(REPO)} ({len(want)} entries)", flush=True)
+        return True
+    changed = sorted(key for key in set(want) | set(ctx.p13) if want.get(key) != ctx.p13.get(key))
+    print(f"E2E golden: DIFFERS from {GOLDEN_P13.relative_to(REPO)} in {changed}", flush=True)
+    return False
 
 
 if __name__ == "__main__":

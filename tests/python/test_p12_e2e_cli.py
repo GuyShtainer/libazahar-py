@@ -32,8 +32,10 @@ def test_the_check_lists_of_both_phases():
     eleven, twelve = e2e.checks_for(11), e2e.checks_for(12)
     assert len(eleven) == 8 and len(twelve) == 10
     assert [name for name, _ in twelve[8:]] == ["right eye", "mic"] and twelve[:8] == eleven
+    thirteen = e2e.checks_for(13)
+    assert len(thirteen) == 28 and thirteen[:10] == twelve and thirteen[17][0] == "bp_it"
     with pytest.raises(ValueError):
-        e2e.checks_for(13)
+        e2e.checks_for(14)
 
 
 def test_default_out_follows_the_phase():
@@ -54,7 +56,7 @@ def test_only_refuses_bad_numbers_and_missing_check_2(text, count):
 def test_the_command_line_refuses_a_bad_only_and_a_bad_phase(tmp_path):
     done = run("--phase", 12, "--only", "11", "--out", tmp_path / "o")
     assert done.returncode == 2 and "checks 1 to 10" in done.stderr
-    done = run("--phase", 13)
+    done = run("--phase", 14)
     assert done.returncode == 2 and "invalid choice" in done.stderr
     done = run("--only", "9", "--out", tmp_path / "o")          # phase 11 has no check 9
     assert done.returncode == 2 and "checks 1 to 8" in done.stderr
@@ -132,3 +134,7 @@ def test_stereo_verdict_sizes_and_bottom_equality_fail():
         e2e.stereo_verdict(images, good_bottom)
     with pytest.raises(e2e.CheckFailed, match="right image is 800x960"):
         e2e.stereo_verdict(dict(images, right=image((0, 0, 0, 255), (800, 960))), good_bottom)
+
+
+def test_only_accepts_a_range():
+    assert e2e.parse_only("2,11-13", 28) == [2, 11, 12, 13]

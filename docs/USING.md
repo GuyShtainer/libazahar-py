@@ -414,7 +414,7 @@ it the core keeps its own emulated motion and the held values are ignored. Pass 
 (section 4a). The guest's accel is exact: milli-g times 512 / 1000 as a signed 16-bit value. The gyro is scaled by the
 core from the host's frame time and is not repeatable: a run that goes faster than 60 frames per second shows a
 fraction of the nominal value (0.01 to 0.09 of it unpaced, about 1.0 to 1.5 with about 16 ms per frame), so test gyro
-by sign and non-zero, never by value.
+by sign and non-zero, never by value. On core lazpy.4 with `exact_inputs=True` the gyro is repeatable: three runs of 600 frames with a fixed gyro give a byte-identical motion log (checked on the test app, Mac and PC, sha256 0db90183657f94cd).
 
 ## 7. Stops
 
@@ -714,8 +714,7 @@ microphone); without `mic=` nothing changes and the guest sees no microphone.
   restarted, samples due by frame count, 1 while the guest is sampling, and the live feed size in bytes (0 with no feed).
 - The feed restarts at sample 0 at boot (with or without a state), `reset()`, `load_state`, `load_raw_state` and whenever
   the guest restarts its sampling (a rate change included).
-- The guest hears the file about 6.3 times slower than real time (about 87 samples per frame at the guest's 32.7 kHz;
-  the core reads 128 samples per frame): the samples arrive in order and are the same on every run. Pacing is by frame
+- On core lazpy.4 the guest gets 546.25 samples per frame (checked at frames 60 to 170, Mac and PC: the accepted range is 542 to 548), about real time at the guest's 32.7 kHz; on lazpy.3 and older it got about 87 (the core read 128 samples per frame, so the file played about 6.3 times too slowly). The samples arrive in order and are the same on every run. Pacing is by frame
   count, never by the clock.
 - Live sessions take `--mic FILE` too (section 2b).
 
@@ -729,7 +728,7 @@ All of this needs core lazpy.4 (the stock core and older cores raise `NeedsLazpy
 - `emu.watchpoints`: `add(target, length=4, kind="w")` (`kind` `"r"`, `"w"` or `"rw"`; `length` 1..4096), `remove(target)`, `clear()`, iteration of `(addr, length, kind)`. At most 16, one per start address. Not `run(watch=...)`: that is the older memory sampling and keeps its name. A guest remap of a watched range drops the watch.
 - A hit ends `run()` or `step()`: `result.stopped_by` is `"breakpoint"`, `"watchpoint"` or `"thread_switch"` and `result.stop` is `StopInfo(reason, addr, value, size, pc, pc_exact, tid)`. There is no read/write field: the core does not export one. On a watch stop `value` is not reliable (the default route returns 0 on the test app). `pc` is the stopped thread's pc: the instruction after the access by default; with `Emulator(exact_watch=True)` (boot option `citra_lazpy_exact_watch=on`) `pc_exact` is True and `pc` is the accessing instruction.
 - Continue is the next `run()` or `step()`: the core steps the stopped thread once past the breakpoint itself. A run that hit a breakpoint is repeatable, but never equal to the same run with no breakpoint.
-- Cost: watch cost grows with the accesses on the watched pages. Measured by lane S2 on the test app (Mac, load 50 to 150): about 11x the wall time with 4 watches on hot pages, about none on cold pages (docs/reviews/p13-s2-report.md; lane E re-measures).
+- Cost: a watch costs time in proportion to the guest's accesses to the watched pages; breakpoints that are not reached cost nothing you can measure (PC, lazpy.4 against lazpy.3 with none set: 1.007 times the median frame time; 16 listed breakpoints against none: 1.008 times; limits 1.02 and 1.05). Watches, re-measured by lane E on the test app (Mac, load 67 to 90, 3 interleaved runs of 600 frames per setting, ratios to no watches with the same `exact_watch` setting): 4 watches on the page the app writes every frame 1.05 (exact) and 1.33 (default); 4 watches on the app's stack page and two data pages 1.01 and 1.24; the runs swing by more than that between repeats (0.62 to 1.94 s for the same job), so read these as "not measurable" on this app. The worst case is a program that hammers a watched page: lane S2's spike app, 34.65 million accesses per 1000 frames to 4 watched pages, ran about 11 times slower (docs/reviews/p13-s2-report.md). Watches on cold pages cost nothing.
 - CLI: `run --break`, `--watchpoint`, `--home`, `--exact-watch` (section 2a). The live verbs are in section 2b.
 - An emulator run is not a hardware pass.
 
