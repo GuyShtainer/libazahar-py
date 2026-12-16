@@ -27,11 +27,11 @@ from . import _abi, _slots
 from . import elf as _elf
 from ._live_sd import SdReport, check_rel, copy_out, guard, populate
 from ._live_proto import LIVE_PROTOCOL, SEARCH_SHOW
-from ._live_steps import Compiled, _held_by, compile_steps
+from ._live_steps import HOME_BIT, MAX_FRAMES, Compiled, _held_by, compile_steps
 from .emulator import Emulator, sd_folder
 from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostError, HostTimeout, LibAzaharError,
                      NeedsLazpyCore, SlotTimeout, StateError, newest_shots)
-from .inputs import Circle, CStick, Held, Motion, Touch, fold, _TouchUp
+from .inputs import Buttons, Circle, CStick, Held, Motion, Touch, fold, _TouchUp
 from ._client import tail_lines
 from ._wav import write_wav
 
@@ -98,6 +98,16 @@ def _core_n(version: str) -> int:
     """N of a ``...-lazpy.N`` core version, else 0."""
     head, sep, tail = version.rpartition("-lazpy.")
     return int(tail) if sep and tail.isdigit() else 0
+
+
+_STOP_FIELDS = ("reason", "addr", "value", "size", "pc", "pc_exact", "tid")
+
+
+def _stop_dict(stop: Any) -> Optional[Dict[str, Any]]:
+    """A StopInfo (lane P) as the plain dict of a reply and of ``status``; None when there is no stop."""
+    if stop is None:
+        return None
+    return {name: getattr(stop, name) for name in _STOP_FIELDS}
 
 
 def _item_kwargs(item: Any) -> Dict[str, Any]:
@@ -188,6 +198,7 @@ class Holder:
         self.have_frame = False
         self.stale = False
         self.seq = 0
+        self.stopped: Optional[Dict[str, Any]] = None       # the debug stop the session sits at (protocol 6), else None
         self.segment = 0
         self.recipe: Optional[Recipe] = None
         self.host_off = 0
@@ -270,6 +281,10 @@ class Holder:
             extra["stereo"] = True
         if cfg.get("mic"):
             extra["mic"] = Path(cfg["mic"])
+        if cfg.get("home"):
+            extra["home"] = True
+        if cfg.get("exact_watch"):
+            extra["exact_watch"] = True
         self.emu = self.factory(cfg["app"], self.dir, sd_seed=None, state=state, elf=cfg.get("elf"),
                                 boot_timeout=float(cfg["boot_timeout"]), **extra)
         if state is not None:
@@ -529,7 +544,9 @@ class Holder:
 
     def _dispatch(self, op: str, args: Dict[str, Any]) -> Dict[str, Any]:
         handlers = {"do": self._do, "shot": self._shot, "save_state": self._save_state, "load_state": self._load_state,
-                    "peek": self._peek, "domains": self._domains, "search": self._search, "reset": self._reset, "threads": self._threads, "copy_sd": self._copy_sd, "status": self._status, "last": self._last, "stop": self._stop}
+                    "peek": self._peek, "domains": self._domains, "search": self._search, "reset": self._reset, "threads": self._threads,
+                    "regs": self._regs, "step": self._step, "break": self._break, "watch": self._watchpoint,
+                    "continue": self._continue, "copy_sd": self._copy_sd, "status": self._status, "last": self._last, "stop": self._stop}
         if op not in handlers:
             raise ArgumentError(f"unknown op {op!r}")
         return handlers[op](args)
@@ -560,6 +577,8 @@ class Holder:
     def _run_steps(self, text: str, auto_shot: bool, label: Optional[str] = None, audio: bool = False) -> Dict[str, Any]:
         """Compile and run one ``do`` and build its reply (D8). Raises what the emulator raises."""
         comp = compile_steps(text, held=self.held, auto_shot=auto_shot)
+        if not self.session.get("home") and any(isinstance(item, Buttons) and int(item) & HOME_BIT for _, item in comp.items):
+            raise ArgumentError("the home step needs a session started with --home: start the session with --home")
         if not self.session.get("motion") and any(isinstance(item, Motion) for _, item in comp.items):
             raise ArgumentError("the motion step needs a session started with --motion: the guest ignores it otherwise")
         if comp.shot_at_start and not self.have_frame:
@@ -594,8 +613,11 @@ class Holder:
                                                f"do-{number:04d}-f{shot.frame_total:06d}", shot.right))
         wav = self._save_wav(result, number) if audio and result is not None else None
         until_hit = comp.until is not None and stopped == "sd_text"     # an until that found its text is a whole do
+        stop = _stop_dict(getattr(result, "stop", None)) if result is not None else None
+        if stop is not None:
+            self.stopped = stop                             # exit line 10b: the session sits here until continue or step
         complete = result is None or ((frames == comp.frames or until_hit) and stopped not in ("fault", "guest_exited"))
-        if until_hit and frames < comp.frames:
+        if (until_hit or stop is not None) and frames < comp.frames:
             self.held = _held_by(held_before, [pair for pair in comp.items if pair[0] <= frames])
             if comp.shots and comp.shots[-1] > frames:      # the automatic last shot was past the stop: shoot where it stopped
                 shots.append(self._take_shot(number))
@@ -616,6 +638,8 @@ class Holder:
                  "fault": None, "end": None}
         if audio:
             reply["audio"] = wav
+        if stop is not None:
+            reply["stop"] = stop
         if stopped == "fault" and result is not None and result.fault is not None:
             f = result.fault
             reply["fault"] = {"addr": f.addr, "pc": f.pc, "kind": f.kind, "size": f.size, "frame": f.frame, "count": f.count}
@@ -762,7 +786,84 @@ class Holder:
         text = args.get("steps")
         if not isinstance(text, str):
             raise ArgumentError("do needs steps")
+        self._refuse_while_stopped()
         return self._run_steps(text, auto_shot=not args.get("no_shot"), audio=bool(args.get("audio")))
+
+    def _refuse_while_stopped(self) -> None:
+        """Exit line 10b: nothing runs while the session sits at a debug stop; continue or step moves it on."""
+        if self.stopped is not None:
+            stop = self.stopped
+            raise ArgumentError(f"the session is stopped at {stop['reason']} pc=0x{stop['pc']:08x}: continue or step first")
+
+    def _target_addr(self, target: Any, what: str) -> int:
+        """An address or a symbol of the session's ELF, as ``peek`` resolves it."""
+        if not isinstance(target, str) or not target:
+            raise ArgumentError(f"{what} needs a target")
+        if not _elf.is_number(target) and not self.session.get("elf"):
+            raise ArgumentError(f"{target} is a name: {what} needs the session's --elf (live start ... --elf PATH)")
+        return _elf.resolve(self._symbols(), target)
+
+    def _debug_reply(self, op: str, **fields: Any) -> Dict[str, Any]:
+        return {"ok": True, "exit_code": 0, "op": op, "session": self.name, "frame_total": self.emu.frame_total, **fields}
+
+    def _regs(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live regs``: the registers of thread ``tid`` (default: the stopped thread after a stop, else core 0's current)."""
+        tid = args.get("tid")
+        if tid is not None and (isinstance(tid, bool) or not isinstance(tid, int)):
+            raise ArgumentError("regs: tid must be an integer")
+        regs = self.emu.regs(tid)
+        return self._debug_reply("regs", tid=regs.tid, pc=regs.pc, r=list(regs.r), cpsr=regs.cpsr, fpscr=regs.fpscr,
+                                 fpexc=regs.fpexc, vfp=list(regs.vfp), stopped=self.stopped)
+
+    def _step(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live step``: ``n`` guest instructions from the stop (Emulator.step); the result is the new stop."""
+        count = args.get("n", 1)
+        if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= 10000:
+            raise ArgumentError("step: n must be an integer 1..10000")
+        info = self.emu.step(count)
+        self.stopped = _stop_dict(info)
+        return self._debug_reply("step", n=count, stop=self.stopped)
+
+    def _break(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live break``: add, del or clear (``Emulator.breakpoints``)."""
+        mode = args.get("op")
+        points = self.emu.breakpoints
+        if mode == "add":
+            points.add(self._target_addr(args.get("target"), "break"))
+        elif mode == "del":
+            points.remove(self._target_addr(args.get("target"), "break"))
+        elif mode == "clear":
+            points.clear()
+        else:
+            raise ArgumentError("break: op must be add, del or clear")
+        return self._debug_reply("break", mode=mode, breakpoints=sorted(points))
+
+    def _watchpoint(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live watch``: add, del or clear (``Emulator.watchpoints``); not ``_watch`` (the watchdog) or ``_watch_rows``."""
+        mode = args.get("op")
+        points = self.emu.watchpoints
+        if mode == "add":
+            length, kind = args.get("length", 4), args.get("kind", "w")
+            if isinstance(length, bool) or not isinstance(length, int):
+                raise ArgumentError("watch: length must be an integer")
+            points.add(self._target_addr(args.get("target"), "watch"), length=length, kind=kind)
+        elif mode == "del":
+            points.remove(self._target_addr(args.get("target"), "watch"))
+        elif mode == "clear":
+            points.clear()
+        else:
+            raise ArgumentError("watch: op must be add, del or clear")
+        return self._debug_reply("watch", mode=mode, watchpoints=[list(row) for row in points])
+
+    def _continue(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live continue``: run ``frames`` frames with the held input from the stop; it may stop again."""
+        frames = args.get("frames", 60)
+        if isinstance(frames, bool) or not isinstance(frames, int) or not 1 <= frames <= MAX_FRAMES:
+            raise ArgumentError(f"continue: frames must be an integer 1..{MAX_FRAMES}")
+        self.stopped = None
+        reply = self._run_steps(f"wait {frames}", auto_shot=False, label=f"continue {frames}")
+        reply["op"] = "continue"
+        return reply
 
     def _save_wav(self, result: Any, number: int) -> Optional[Dict[str, Any]]:
         """The batch's audio as ``shots/do-NNNN.wav`` (None when the core gave no samples, e.g. after a guest exit)."""
@@ -811,6 +912,7 @@ class Holder:
         if not isinstance(path, str) or not path:
             raise ArgumentError("load-state needs a path")
         self.emu.load_state(path, timeout=_state_timeout(args))
+        self.stopped = None                                 # D4: a load clears the core's stop
         self.have_frame = True
         self.stale = True
         self.host_off = self._size(self.dir / "host.log")
@@ -846,6 +948,7 @@ class Holder:
             shutil.rmtree(snapshot, ignore_errors=True)
             raise StateError(f"reset: cannot snapshot the SD card: {exc}") from exc
         self.emu.reset()
+        self.stopped = None                                 # D4: a reset clears the core's stop
         self.have_frame = False
         self.stale = False
         self.host_off = self._size(self.dir / "host.log")
@@ -870,7 +973,9 @@ class Holder:
     def _status(self, args: Dict[str, Any]) -> Dict[str, Any]:
         return {"ok": True, "exit_code": 0, "op": "status", "session": self.name, "frame_total": self.emu.frame_total,
                 "idle_s": round(time.monotonic() - self.idle_since, 1), "segment": self.segment, "protocol": LIVE_PROTOCOL,
-                "stereo": bool(self.session.get("stereo")), "mic": self.session.get("mic")}
+                "stereo": bool(self.session.get("stereo")), "mic": self.session.get("mic"),
+                "home": bool(self.session.get("home")), "exact_watch": bool(self.session.get("exact_watch")),
+                "stopped": self.stopped}
 
     def _last(self, args: Dict[str, Any]) -> Dict[str, Any]:
         try:

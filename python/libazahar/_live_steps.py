@@ -29,12 +29,13 @@ from .errors import ArgumentError
 from .inputs import (Buttons, CStick, Circle, Held, Item, Motion, Touch, check_circle, check_cstick, check_motion,
                      check_touch)
 
-__all__ = ["Until", "Compiled", "compile_steps", "MAX_FRAMES", "MAX_STEPS", "MAX_SHOTS", "KEY_NAMES"]
+__all__ = ["HOME_BIT", "Until", "Compiled", "compile_steps", "MAX_FRAMES", "MAX_STEPS", "MAX_SHOTS", "KEY_NAMES"]
 
 MAX_FRAMES = 36_000
 MAX_STEPS = 4_096
 MAX_SHOTS = 64                  # AZH_MAX_SHOTS, counting the automatic last shot
 DEFAULT_PRESS = 6
+HOME_BIT = 1 << 12           # the HOME key's bit (host record 0x1000); the merge swaps this for ``Buttons.HOME`` (lane P)
 DEFAULT_TOUCH = 4
 KEY_NAMES = ("A", "B", "X", "Y", "L", "R", "ZL", "ZR", "START", "SELECT", "UP", "DOWN", "LEFT", "RIGHT")
 _INT = re.compile(r"^-?[0-9]+$")
@@ -150,6 +151,12 @@ def _step(build: _Builder, words: List[str]) -> int:
         build.mask(frame, held.buttons | keys)
         build.mask(frame + length, held.buttons)
         return length + 1
+    if verb == "home":
+        _arity(words, 0, 1, "[N]")
+        length = _number(words[1], "frame count") if len(words) > 1 else DEFAULT_PRESS
+        build.mask(frame, held.buttons | HOME_BIT)
+        build.mask(frame + length, held.buttons)
+        return length + 1
     if verb == "hold":
         _arity(words, 2, 2, "KEYS N")
         keys = _keys(words[1])
@@ -226,7 +233,7 @@ def _step(build: _Builder, words: List[str]) -> int:
         _arity(words, 0, 0, "no arguments")
         build.shoot()
         return 0
-    raise ArgumentError(f"unknown step {words[0]!r} (press, hold, down, up, touch, drag, until, circle, cstick, motion, wait, shot)")
+    raise ArgumentError(f"unknown step {words[0]!r} (press, home, hold, down, up, touch, drag, until, circle, cstick, motion, wait, shot)")
 
 
 def _lerp(start: int, end: int, step: int, length: int) -> int:

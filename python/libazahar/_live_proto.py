@@ -7,6 +7,8 @@ Protocol 3: the ``domains``, ``search`` and ``reset`` ops (and the ``title`` in 
 Protocol 4: the ``motion`` step, and the ``motion``, ``cheats`` and ``keyboard_text`` keys of ``session.json``.
 Protocol 5: the ``stereo`` and ``mic`` keys of ``session.json`` (``live start --stereo --mic``), the ``right`` key of a
 shot reply, and ``stereo`` and ``mic`` in the ``status`` reply.
+Protocol 6: the regs, step, break, watch and continue ops, the ``home`` step, the ``home`` and ``exact_watch`` keys of
+session.json, ``stopped`` in ``status``.
 """
 from __future__ import annotations
 
@@ -16,7 +18,7 @@ from .errors import ArgumentError
 
 __all__ = ["LIVE_PROTOCOL", "SEARCH_SHOW", "session_protocol", "require", "restart_message"]
 
-LIVE_PROTOCOL = 5
+LIVE_PROTOCOL = 6
 SEARCH_SHOW = 200            # the addresses a ``search`` reply lists; the holder keeps them all for ``narrow``
 
 
