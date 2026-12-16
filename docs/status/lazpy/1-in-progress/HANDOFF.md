@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-16 03:38 (main loop, night mode, SlowStop at 05:00)
+As of: 2026-12-16 04:49 (main loop, night mode, SlowStop at 05:00)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,8 +10,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | Phase 13 H host ABI 10 + completed-frame accounting, on the C2a core snapshot runs/p13/h/core-c2a.dylib (NIGHT DECISION: beside C2b), brief docs/briefs/p13-h.md (laz-1300) | Mac worktree .claude/worktrees/p13-h (own build/) | a0b87ded1074d2faa | hands back; report /tmp/libazahar-py-p13-h-report.md; merge after B, gate rerun on the B core |
-| Phase 13 B core rebuild, Mac: build-core.sh --build of 0000-0021 under the Mac lock (runs/p13/b/mac.sh, log runs/p13/b/mac-build.log; lazpy.3 backup runs/p13/b/core-lazpy3-backup.dylib) (laz-1300) | Mac main checkout build-core/ | main | build rc printed; then fixture states, gate_f2, gate_c, p12 golden |
-| Phase 13 B core rebuild, PC: LAZ_VARIANT=r4 devcore-win64.sh src, configure, build (runs/p13/b/pc/build.sh) (laz-1300) | PC D:\lazpy\p13\tree\build-dev-r4 | main | "done" line in runs/p13/b/pc-build.out; then fixture states load |
 - live-remote-out/ in the repo root (02:06-02:16) is not ours (another session's `live remote` output); leave it.
 - laz-1100: DONE 23:16 (phase 11 closed).
 - laz-1300: Guy 22:49 via 3DP goodnight round: start phase 13 once phase 12 closes, "Yes, all four (Recommended)". Night mode on from 22:49.
@@ -21,7 +19,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - laz-900 and 909: DONE 19:27 (phase 9 closed). laz-500: paused.
 
 ## Next steps, in order
-1. Phase 13: C1 merged ddb0532, C2a d5f1cc6, C2b merged (watchpoints; 6b narrowed to load + equal guest RAM, 1 byte named in USING by P). B running (Mac + PC builds); after B: fixture states, gate_f2 (keyblob too), gate_c, p12 golden on the new core; then merge H with its gate rerun on the B core; then P and LV.
+1. Phase 13: C1 merged ddb0532, C2a d5f1cc6, C2b merged (watchpoints; 6b narrowed to load + equal guest RAM, 1 byte named in USING by P). B DONE (Mac and PC lazpy.4 cores green, 1300 Evidence); next: merge H with its gate rerun on the B core; then P and LV.
 2. Phase 12 wave 4: E merged d45e692, L4 merged 70d12ff (main fast `940 passed`). PC run green (E2E 10/10,
    25 passed). D2b green (set_mic x100 0 MB, stereo cost ~1.0x on the PC).
    R SHIP WITH CHANGES (docs/reviews/phase-12-as-built.md); F merged 1b6337f. D3 PC green (1200 Evidence; n1 test fixed). Left: Mac full suite + E2E at load < 10; the PC
@@ -30,7 +28,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 3. Phase 13 (plan docs/plans/phase-13.md Rev 1): S1 SHIP (a) (docs/reviews/p13-s1-report.md); S2 SHIP (a) off by default, save-identity FAIL and
    C2b changes listed in 1300 Evidence (docs/reviews/p13-s2-report.md); S3 SHIP with the IsRegistered fix (docs/reviews/p13-s3-report.md); exit lines got Rev 1.1 notes; then edit exit lines 5-5c from S1, C1 (needs p12-golden.json),
    C2a, C2b, B, H, P/LV, E, R, F, D1-D3. Dev tree runs/p9/devcore-mac: a "incremental" build is a ~17 min full rebuild.
-4. The release page's notes edit, PC STAMP redeploy, ClearCache of phase 9 leftovers: Guy's word (below).
+4. The release page's notes edit, PC STAMP redeploy, ClearCache of phase 9 leftovers: Guy's word (below). 3DS-MCP (04:24) has one pyjob queued (guest socket probe) refused by the PC stamp mismatch; it runs once the PC py deploy matches (tools/pc/deploy_py.py), or from a v1.4.0 checkout (untested).
 
 ## Waiting on Guy (only what blocks a step above)
 - 6 orphan fake-holder python processes from L2 part 1 may still be on the PC (2 entries in D:\lazpy\p8\p10-pc\tmp);
