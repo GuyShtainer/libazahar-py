@@ -9,6 +9,8 @@
 #define LAZ_BP_FRAME 120u
 #define LAZ_WATCH_STORE_FRAME 150u
 #define LAZ_WATCH_READ_FRAME 160u
+#define LAZ_WATCH2_INIT_FRAME 10u   // watch=2: w2_data gets its initial words
+#define LAZ_WATCH2_FRAME 170u   // watch=2: the w2 sites (w2.c) run once
 #define LAZ_CORE1_EVERY 10u
 
 // Breakpoint targets, all noinline: ARM, Thumb (with a BL and a conditional branch), a 5-iteration loop, and the

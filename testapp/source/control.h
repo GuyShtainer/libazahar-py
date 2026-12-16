@@ -22,7 +22,7 @@ typedef struct {
     uint32_t mic;          // 0 = off; 1 = start the microphone and log its buffer every 10 frames (laz-1200)
     uint32_t home;         // 0 = off; 1 = HOME presses are rejected and logged; 2 = aptHook logs suspend/restore (laz-1300)
     uint32_t bp;           // 0 = off; 1 = call the breakpoint targets at frame 120; 2 = also a core-1 thread (laz-1300)
-    uint32_t watch;        // 0 = off; 1 = store watch_word at frame 150, read it back at frame 160 (laz-1300)
+    uint32_t watch;        // 0 = off; 1 = store watch_word at frame 150, read it back at frame 160; 2 = also the w2 sites at frame 170 (laz-1300)
     uint32_t error_count;  // number of bad lines (recorded in error_line)
     uint32_t error_line[LAZ_CONTROL_MAX_LINES + 1];  // 1-based line numbers
 } laz_control;

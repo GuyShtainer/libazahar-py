@@ -7,6 +7,7 @@
 #include <stddef.h>
 
 #include "record.h"
+#include "w2.h"
 #include "sdlog.h"
 
 enum {
@@ -179,6 +180,12 @@ void hooks_frame(uint32_t f, uint32_t home, uint32_t bp, uint32_t watch)
     }
     if (watch != 0u && f == LAZ_WATCH_READ_FRAME) {
         put(buf, record_fmt_watch(buf, sizeof(buf), f, watch_word));
+    }
+    if (watch == 2u && f == LAZ_WATCH2_INIT_FRAME) {
+        w2_init();
+    }
+    if (watch == 2u && f == LAZ_WATCH2_FRAME) {
+        w2_run();
     }
 }
 

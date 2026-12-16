@@ -49,6 +49,7 @@ int record_fmt_home_rejected(char *buf, size_t cap, uint32_t frame);          //
 int record_fmt_apt(char *buf, size_t cap, const char *kind, uint32_t frame);  // "<kind> frame=N" (suspend, restore)
 int record_fmt_bp(char *buf, size_t cap, uint32_t frame, uint32_t target, uint32_t thumb, uint32_t loop);
 int record_fmt_core1(char *buf, size_t cap, uint32_t frame, uint32_t calls, uint32_t value);
+int record_fmt_w2(char *buf, size_t cap, const char *site, uint32_t a, uint32_t b, uint32_t c);   // "w2 <site> a=X b=X c=X"
 int record_fmt_watch(char *buf, size_t cap, uint32_t frame, uint32_t word);   // "watch f=N word=XXXXXXXX"
 
 #endif
