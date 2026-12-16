@@ -16,6 +16,14 @@ from libazahar.results import SaveInfo
 REPO = Path(__file__).resolve().parents[2]
 
 
+class FakeList:
+    def __init__(self):
+        self.added = []
+
+    def add(self, *args):
+        self.added.append(args)
+
+
 class FakeEmu:
     """Stands in for Emulator: records its call and plays one scripted outcome (a RunResult or an exception)."""
 
@@ -48,6 +56,17 @@ class FakeEmu:
 
     def save_state(self, path):
         return SaveInfo(Path(path), 2, 12)
+
+    def __getattr__(self, name):                       # breakpoints / watchpoints record what the CLI adds
+        if name in ("breakpoints", "watchpoints"):
+            lst = FakeList()
+            setattr(self, name, lst)
+            return lst
+        raise AttributeError(name)
+
+    def regs(self):
+        from libazahar.results import Registers
+        return Registers(r=tuple(range(16)), cpsr=0x60000010, fpscr=0, fpexc=0, vfp=(0,) * 64, tid=7)
 
     @property
     def memory(self):
@@ -482,6 +501,24 @@ def test_live_run_json(host_paths, tmp_path):
 
 
 @pytest.mark.slow
+def test_live_run_break(host_paths, lazpy_core, tmp_path):
+    """Row 15: ``run --break bp_target`` on the test app ends on the breakpoint and prints the stop and r0-r15."""
+    import testapp_log as tl
+    elf = REPO / "build" / "testapp.elf"
+    tl.write_control(tmp_path / "seed", bp=1)
+    env = dict(os.environ, PYTHONPATH=str(REPO / "python"), LAZ_CORE=str(lazpy_core))
+    done = subprocess.run([sys.executable, "-m", "libazahar", "run", str(host_paths.app), "--frames", "200", "--elf", str(elf),
+                           "--break", "bp_target", "--sd-seed", str(tmp_path / "seed"), "--json", "--workdir", str(tmp_path / "w")],
+                          capture_output=True, text=True, env=env, cwd=tmp_path, timeout=600, check=False)
+    assert done.returncode == 0, done.stderr
+    body = json.loads(done.stdout)
+    from libazahar import elf as elfmod
+    target = elfmod.symbols(elf)["bp_target"].addr
+    assert body["result"]["stopped_by"] == "breakpoint" and body["stop"]["reason"] == "breakpoint"
+    assert body["stop"]["pc"] == target and len(body["regs"]["r"]) == 16 and body["regs"]["r"][15] == target
+
+
+@pytest.mark.slow
 def test_live_doctor(host_paths, tmp_path):
     done = module_run("doctor", cwd=tmp_path)
     assert done.returncode == 0, done.stdout + done.stderr
@@ -506,3 +543,44 @@ def test_run_stereo_reaches_the_emulator_and_prints_the_right_path(tmp_path, cap
     assert f"shot 2: {Path('s/a2_top.png')} {Path('s/a2_bottom.png')} {Path('s/a2_right.png')}" in out
     code, out, _ = run_cli(capsys, "run", "a.3dsx", "--frames", "3", "--shot", "2", "--workdir", str(tmp_path / "w2"))
     assert "stereo" not in StereoEmu.last.kwargs and "_right" not in out
+
+
+# ---- --break, --watchpoint, --home, --exact-watch (USING 12d) ----
+def stop_result(reason="breakpoint"):
+    from libazahar.results import StopInfo
+    return RunResult(frames=120, stopped_by=reason, first_frame=1, last_frame=120, frame_total=120, vblanks=120, wall_s=0.5,
+                     stop=StopInfo(reason, 0x100000, 0, 0, 0x100000, False, 7))
+
+
+def test_break_and_watchpoint_options_reach_the_emulator(tmp_path, capsys):
+    code, out, _ = run_cli(capsys, "run", "a.3dsx", "--frames", "5", "--break", "bp_target", "--break", "0x100004",
+                           "--watchpoint", "watch_word", "--watchpoint", "0x2000:16:rw", "--watchpoint", "0x3000:r",
+                           "--home", "--exact-watch", "--workdir", str(tmp_path))
+    assert code == 0
+    emu = FakeEmu.last
+    assert emu.breakpoints.added == [("bp_target",), (0x100004,)]
+    assert emu.watchpoints.added == [("watch_word", 4, "w"), (0x2000, 16, "rw"), (0x3000, 4, "r")]
+    assert emu.kwargs["home"] is True and emu.kwargs["exact_watch"] is True
+
+
+def test_debug_stop_prints_stop_and_regs_in_json_and_text(tmp_path, capsys):
+    FakeEmu.outcome = stop_result()
+    code, out, _ = run_cli(capsys, "run", "a.3dsx", "--frames", "200", "--break", "x", "--json", "--workdir", str(tmp_path))
+    body = json.loads(out)
+    assert code == 0 and body["stop"]["reason"] == "breakpoint" and body["stop"]["pc"] == 0x100000 and body["stop"]["tid"] == 7
+    assert body["regs"]["r"] == list(range(16)) and body["regs"]["cpsr"] == 0x60000010
+    code, out, _ = run_cli(capsys, "run", "a.3dsx", "--frames", "200", "--break", "x", "--workdir", str(tmp_path))
+    assert "stop breakpoint addr=0x100000" in out and "pc_exact=False tid=7" in out and "r15=0xf cpsr=0x60000010" in out
+
+
+def test_no_stop_means_null_stop_and_regs(tmp_path, capsys):
+    code, out, _ = run_cli(capsys, "run", "a.3dsx", "--frames", "3", "--json", "--workdir", str(tmp_path))
+    body = json.loads(out)
+    assert body["stop"] is None and body["regs"] is None
+
+
+@pytest.mark.parametrize("flag,value", [("--watchpoint", "x:0"), ("--watchpoint", "x:4097"), ("--watchpoint", "x:4:q"),
+                                        ("--watchpoint", "x:4:w:z"), ("--watchpoint", ":4"), ("--break", "")])
+def test_bad_break_and_watchpoint_exit_2_before_any_boot(flag, value, tmp_path, capsys):
+    code, _, err = run_cli(capsys, "run", "a.3dsx", "--frames", "3", flag, value, "--workdir", str(tmp_path / "w"))
+    assert code == 2 and "UsageError" in err and FakeEmu.last is None

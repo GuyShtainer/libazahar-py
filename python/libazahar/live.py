@@ -1105,7 +1105,7 @@ def add_parser(sub: Any) -> None:
                    help="read BYTES (1..4096) at TARGET (a symbol of --elf, or a 0x address) after every do; at most 32 (repeatable)")
     p.add_argument("--motion", action="store_true", help="let the guest read the motion step's accel and gyro (protocol 4; USING 6b)")
     p.add_argument("--cheats", type=Path, metavar="FILE", help="a Gateway cheat file, copied into the session and placed before boot (USING 14a)")
-    p.add_argument("--stereo", action="store_true", help="also save the right eye of every shot (protocol 5; no touch steps; USING 9)")
+    p.add_argument("--stereo", action="store_true", help="also save the right eye of every shot (protocol 5; touch steps use left-eye coordinates; USING 9)")
     p.add_argument("--mic", type=Path, metavar="FILE", help="a WAV the guest hears as the microphone, copied into the session (protocol 5; USING 12c)")
     p.add_argument("--keyboard-text", metavar="TEXT", help="the text the app's keyboard returns, 1 to 10 characters (not with --state)")
     p = verb("wait", "wait until a session is ready")
