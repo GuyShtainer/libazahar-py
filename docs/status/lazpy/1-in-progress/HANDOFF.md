@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-16 01:25 (main loop, night mode, SlowStop at 05:00)
+As of: 2026-12-16 02:18 (main loop, night mode, SlowStop at 05:00)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,7 +9,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| Phase 13 C2a core patch 0020 part 1 (regs, step, breakpoints) on dev tree runs/p9/devcore-mac, brief docs/briefs/p13-c2a.md (laz-1111, laz-1112) | Mac worktree .claude/worktrees/p13-c2a | a070c07076119209b | hands back; report /tmp/libazahar-py-p13-c2a-report.md; then C2b |
+| Phase 13 C2b core patch 0020 part 2 (watchpoints, save strip, export lists) on dev tree runs/p9/devcore-mac, brief docs/briefs/p13-c2b.md (laz-1112) | Mac worktree .claude/worktrees/p13-c2b | a47ee0e7c0f90bf17 | hands back; report /tmp/libazahar-py-p13-c2b-report.md; then B |
+- live-remote-out/ in the repo root (02:06-02:16) is not ours (another session's `live remote` output); leave it.
 - laz-1100: DONE 23:16 (phase 11 closed).
 - laz-1300: Guy 22:49 via 3DP goodnight round: start phase 13 once phase 12 closes, "Yes, all four (Recommended)". Night mode on from 22:49.
 - SLOWSTOP AT 05:00 2026-12-16 (Guy 23:04 via 3DP: "tell all other agents to slowstop at 5am cuz i gotta leave at 8am"): start nothing new from 05:00, let running work finish, /learn, /handoff, /progress, commit, never push; wrapped well before 08:00.
@@ -18,8 +19,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - laz-900 and 909: DONE 19:27 (phase 9 closed). laz-500: paused.
 
 ## Next steps, in order
-1. Phase 13: D1 green on Mac and PC after the golden re-record (f=1 s=4764812). C1 merged ddb0532 (mic is 546/frame: test fixed); C2a running; then C2b
-   (brief docs/briefs/p13-c2b.md, fill the SHA), B. gate_c with our core `28 passed` (exit line 2 holds).
+1. Phase 13: D1 green on Mac and PC after the golden re-record (f=1 s=4764812). C1 merged ddb0532 (mic is 546/frame: test fixed); C2a merged d5f1cc6; C2b running; then B
+   (Mac build-core.sh --build under the lock + PC devcore-win64 r4), then H. gate_c with our core `28 passed` (exit line 2 holds).
 2. Phase 12 wave 4: E merged d45e692, L4 merged 70d12ff (main fast `940 passed`). PC run green (E2E 10/10,
    25 passed). D2b green (set_mic x100 0 MB, stereo cost ~1.0x on the PC).
    R SHIP WITH CHANGES (docs/reviews/phase-12-as-built.md); F merged 1b6337f. D3 PC green (1200 Evidence; n1 test fixed). Left: Mac full suite + E2E at load < 10; the PC
