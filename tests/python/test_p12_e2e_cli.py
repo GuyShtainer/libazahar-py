@@ -33,7 +33,7 @@ def test_the_check_lists_of_both_phases():
     assert len(eleven) == 8 and len(twelve) == 10
     assert [name for name, _ in twelve[8:]] == ["right eye", "mic"] and twelve[:8] == eleven
     thirteen = e2e.checks_for(13)
-    assert len(thirteen) == 28 and thirteen[:10] == twelve and thirteen[17][0] == "bp_it"
+    assert len(thirteen) == 32 and thirteen[:10] == twelve and thirteen[17][0] == "bp_it"
     with pytest.raises(ValueError):
         e2e.checks_for(14)
 

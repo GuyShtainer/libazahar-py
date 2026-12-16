@@ -183,7 +183,7 @@ def _op_mic_info(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, int, int
 
 
 def _op_regs(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, ...]:
-    """The 83 register words of thread ``tid`` (``AZH_TID_STOPPED``: the stopped thread)."""
+    """The 84 register words of thread ``tid`` (``AZH_TID_STOPPED``: the stopped thread)."""
     (tid,) = args
     out = (ctypes.c_uint32 * _abi.AZH_REGS_N)()
     _host.call(lib, "azh_regs", tid, out)

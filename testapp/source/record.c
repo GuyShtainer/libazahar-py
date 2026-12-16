@@ -193,3 +193,13 @@ int record_fmt_watch(char *buf, size_t cap, uint32_t frame, uint32_t word)
     assert(cap > 0);
     return finish(snprintf(buf, cap, "watch f=%lu word=%08lx\n", (unsigned long)frame, (unsigned long)word), cap);
 }
+
+int record_fmt_w2(char *buf, size_t cap, const char *site, uint32_t a, uint32_t b, uint32_t c)
+{
+    if (buf == NULL || cap == 0 || site == NULL) {
+        return 0;
+    }
+    assert(cap > 0);
+    return finish(snprintf(buf, cap, "w2 %s a=%08lx b=%08lx c=%08lx\n", site, (unsigned long)a, (unsigned long)b,
+                           (unsigned long)c), cap);
+}

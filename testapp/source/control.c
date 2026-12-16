@@ -98,7 +98,7 @@ static int apply_line(const char *line, uint32_t n, laz_control *ctl)
         return parse_number(val, vlen, 1, 2, &ctl->bp);
     }
     if (key_is(line, klen, "watch")) {
-        return parse_number(val, vlen, 1, 1, &ctl->watch);
+        return parse_number(val, vlen, 1, 2, &ctl->watch);
     }
     return 0;
 }

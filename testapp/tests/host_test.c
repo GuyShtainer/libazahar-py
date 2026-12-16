@@ -73,7 +73,7 @@ static void test_hooks(void)
     check(parse("home=2\nbp=2\nwatch=1\n", &c) == 0 && c.home == 2 && c.bp == 2 && c.watch == 1 &&
               control_hooks(&c, buf, sizeof(buf)) == 13 && strcmp(buf, "home,bp,watch") == 0,
           "phase 13 hook keys and list");
-    check(parse("home=3\nbp=0\nwatch=2\n", &c) == 3 && c.home == 0 && c.bp == 0 && c.watch == 0,
+    check(parse("home=3\nbp=0\nwatch=3\n", &c) == 3 && c.home == 0 && c.bp == 0 && c.watch == 0,
           "bad phase 13 hook values");
     check(parse("cheatword=1\nkbd=1\nmotion=1\nstereo=1\nmic=1\nhome=1\nbp=1\nwatch=1\n", &c) == 0 &&
               control_hooks(&c, buf, sizeof(buf)) == 45 && strlen(buf) == 45 &&
@@ -89,6 +89,10 @@ static void test_hooks(void)
           "core1 line format");
     check(record_fmt_watch(buf, sizeof(buf), 150, 0xC0FFEE96u) > 0 && strcmp(buf, "watch f=150 word=c0ffee96\n") == 0,
           "watch line format");
+    check(parse("watch=2\n", &c) == 0 && c.watch == 2, "watch=2 selects the w2 sites");
+    check(record_fmt_w2(buf, sizeof(buf), "stm", 1, 2, 0xABCDEF01u) > 0 &&
+              strcmp(buf, "w2 stm a=00000001 b=00000002 c=abcdef01\n") == 0,
+          "w2 line format");
     check(parse("draw=3d\n", &c) == 0 && control_hooks(&c, buf, sizeof(buf)) == 0 && buf[0] == '\0',
           "hooks list empty when none");
     check(parse("stereo=1\nmic=1\n", &c) == 0 && control_hooks(&c, buf, 6) == 0 && buf[0] == '\0',

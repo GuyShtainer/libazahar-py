@@ -170,7 +170,7 @@ def test_step_and_register_arguments(make):
 
 def test_regs_shape_pc_and_tid_from_the_last_stop(make):
     emu = make()
-    words = tuple(range(83))
+    words = tuple(range(83)) + (0xFFFFFFFF,)      # an older core leaves word 83: Python keeps the stop's tid
     emu._client.replies["regs"] = words
     emu._client.replies["step"] = (result_bytes(10, stop_pc=0x2000, stop_tid=TID), 1)
     assert emu.step().reason == "thread_switch"
@@ -180,6 +180,8 @@ def test_regs_shape_pc_and_tid_from_the_last_stop(make):
     assert regs.vfp[0] == 17 and regs.vfp[63] == 80
     assert emu._client.ops("regs")[-1] == (_abi.AZH_TID_STOPPED,)
     assert emu.regs(tid=7).tid == 7 and emu._client.ops("regs")[-1] == (7,)
+    emu._client.replies["regs"] = tuple(range(83)) + (TID + 5,)       # a core that says the tid it read wins
+    assert emu.regs().tid == TID + 5 and emu.regs(tid=7).tid == TID + 5
     emu.set_reg(0, 0x12345678)
     assert emu._client.ops("set_reg") == [(_abi.AZH_TID_STOPPED, 0, 0x12345678)]
 
