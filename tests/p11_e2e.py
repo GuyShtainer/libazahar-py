@@ -54,7 +54,7 @@ START_RE = re.compile(r"^start addr_global=0x([0-9a-f]+) addr_heap=0x([0-9a-f]+)
 MOTION_ROW = re.compile(r"^motion f=(\d+) ax=(-?\d+) ay=(-?\d+) az=(-?\d+) gx=(-?\d+) gy=(-?\d+) gz=(-?\d+)$")
 
 
-from p13_e2e_checks import PHASE13_CHECKS, CheckFailed, SkipCheck, need   # noqa: E402  (phase 13 checks 11-28; one CheckFailed)
+from p13_e2e_checks import PHASE13_CHECKS, CheckFailed, SkipCheck, need   # noqa: E402  (phase 13 checks 11-32; one CheckFailed)
 
 
 def sha(path: Path) -> str:
@@ -468,7 +468,7 @@ def default_out(phase: int = 11) -> Path:
 
 def checks_for(phase: int) -> List[Tuple[str, Callable[[Context], str]]]:
     """The numbered checks of a phase: phase 11 has checks 1 to 8, phase 12 adds 9 (right eye) and 10 (mic),
-    phase 13 adds 11 to 28 (tests/p13_e2e_checks.py)."""
+    phase 13 adds 11 to 32 (tests/p13_e2e_checks.py)."""
     if phase not in PHASES:
         raise ValueError(f"phase must be one of {PHASES}, not {phase}")
     return {11: CHECKS, 12: PHASE12_CHECKS, 13: PHASE13_ALL}[phase]
@@ -480,7 +480,7 @@ def parse_only(text: str, count: int) -> List[int]:
     try:
         picked = set()
         for part in filter(None, (piece.strip() for piece in text.split(","))):
-            low, dash, high = part.partition("-")                       # "11-28" is a range
+            low, dash, high = part.partition("-")                       # "11-32" is a range
             picked.update(range(int(low), int(high) + 1) if dash else [int(low)])
         picked = sorted(picked)
     except ValueError:
@@ -499,7 +499,7 @@ def parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
     """The command line: --phase, --only, --out, --core, --host, --app. Errors in --phase/--only exit 2 (argparse)."""
     parser = argparse.ArgumentParser(prog="p11_e2e.py", description="End-to-end proof on the test app: phase 11 runs checks 1 to 8, "
                                      "phase 12 runs checks 1 to 10 (9 right eye, 10 mic).")
-    parser.add_argument("--phase", type=int, choices=PHASES, default=11, help="11 (default): checks 1-8; 12: checks 1-10 and writes tests/data/p12-golden.json; 13: checks 1-28 and "
+    parser.add_argument("--phase", type=int, choices=PHASES, default=11, help="11 (default): checks 1-8; 12: checks 1-10 and writes tests/data/p12-golden.json; 13: checks 1-32 and "
                         "writes tests/data/p13-golden.json (first all-PASS run) or compares against it")
     parser.add_argument("--only", default=None, metavar="N,...", help="run only these check numbers (3, 4 and 5 need 2)")
     parser.add_argument("--out", type=Path, default=None, help="output folder (default runs/p<phase>-e2e/<machine>/ in the repo)")

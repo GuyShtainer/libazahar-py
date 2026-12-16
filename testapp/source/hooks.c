@@ -22,6 +22,7 @@ static volatile uint32_t g_loop_counter;
 static volatile uint32_t g_core1_counter;
 static volatile uint32_t g_frame_pub;   // the main thread's frame, read by the core-1 thread
 static volatile uint32_t g_core1_calls;
+static volatile uint32_t g_spin_sum;
 static volatile uint32_t g_core1_value;
 static volatile int g_core1_stop;
 static uint32_t g_core1_logged;
@@ -95,6 +96,15 @@ __attribute__((noinline, target("arm"))) uint32_t bp_core1(uint32_t x)
     return g_core1_counter;
 }
 
+__attribute__((noinline, target("arm"))) uint32_t bp_spin(uint32_t n)
+{
+    volatile uint32_t acc = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        acc = acc + i;
+    }
+    return acc;
+}
+
 __attribute__((noinline)) void bp_svc_site(void)
 {
     svcSleepThread(LAZ_SLEEP_NS);
@@ -111,6 +121,10 @@ static void core1_main(void *arg)
             seen = block;
             g_core1_value = bp_core1(g_frame_pub);
             g_core1_calls = g_core1_calls + 1u;
+            // stay runnable (no sleep) for a few frames: a stopped core-1 thread is then still current on core 1 after a
+            // run that stops nothing (laz-1300 F1, check 32)
+            while (!g_core1_stop && g_frame_pub < seen * LAZ_CORE1_EVERY + LAZ_CORE1_BUSY_FRAMES) {
+            }
         } else {
             svcSleepThread(LAZ_SLEEP_NS);
         }
@@ -166,6 +180,9 @@ void hooks_frame(uint32_t f, uint32_t home, uint32_t bp, uint32_t watch)
     g_frame_pub = f;
     if (home == 1u && aptCheckHomePressRejected()) {
         put(buf, record_fmt_home_rejected(buf, sizeof(buf), f));
+    }
+    if (bp == 2u && f == LAZ_SPIN_FRAME) {
+        g_spin_sum = bp_spin(LAZ_SPIN_ITERS);
     }
     if (bp != 0u && f == LAZ_BP_FRAME) {
         bp_frame(f);

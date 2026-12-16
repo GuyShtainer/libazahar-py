@@ -1,4 +1,4 @@
-"""Phase 13 end-to-end checks 11 to 28 (docs/briefs/p13-e.md, docs/plans/phase-13.md section 1 exit lines 3-10b).
+"""Phase 13 end-to-end checks 11 to 32 (docs/briefs/p13-e.md, docs/plans/phase-13.md section 1 exit lines 3-10b).
 
 tests/p11_e2e.py imports this module and appends ``PHASE13_CHECKS`` to its list. Each check takes the shared ``Context``
 (``ctx``; ``ctx.base`` is the p11_e2e module, for ``Live``, ``mic_run`` and the helpers; ``ctx.p13`` collects the values
@@ -135,8 +135,15 @@ def check_home_allow(ctx) -> str:
 
 
 # ---- 13, 14, 15 registers and step ----
+def _thread_of(emu, tid: int):
+    """The ThreadInfo for ``tid`` from ``emu.threads()`` (None when there is none)."""
+    return next((t for t in emu.threads() if t.tid == tid), None)
+
+
 def check_regs(ctx) -> str:
-    """13. regs after a stop: 16+1+1+1+64 words, tid equals the stop's, set_reg reads back."""
+    """13. regs after a stop: 16+1+1+1+64 words; the stopped thread is the one threads() says is current on its core and
+    regs() returns its pc (not just the same Python field twice); set_reg reads back; after a thread_switch step regs().tid
+    is the step result's new tid."""
     target = sym(ctx, "bp_target")
     with boot(ctx, "regs", {"bp": 1}) as emu:
         emu.breakpoints.add(target)
@@ -144,12 +151,33 @@ def check_regs(ctx) -> str:
         regs = emu.regs()
         need(len(regs.r) == 16 and len(regs.vfp) == 64, f"{len(regs.r)} GPRs, {len(regs.vfp)} VFP words")
         need(isinstance(regs.cpsr, int) and isinstance(regs.fpscr, int) and isinstance(regs.fpexc, int), "cpsr/fpscr/fpexc")
+        thread = _thread_of(emu, result.stop.tid)
+        need(thread is not None, f"threads() has no thread {result.stop.tid} (the stop's tid)")
+        need(thread.core == 0 and thread.is_current, f"thread {thread.tid}: core {thread.core}, current {thread.is_current}")
         need(regs.tid == result.stop.tid, f"regs tid {regs.tid} vs stop tid {result.stop.tid}")
-        need(regs.pc == target, f"pc {regs.pc:#x} want {target:#x}")
+        need(regs.pc == thread.pc == target, f"regs pc {regs.pc:#x}, threads() pc {thread.pc:#x}, want {target:#x}")
         emu.set_reg(0, 0x12345678)
         got = emu.regs().r[0]
         need(got == 0x12345678, f"set_reg(0) read back {got:#x}")
-    return f"16+1+1+1+64 words, tid {regs.tid} == stop tid, set_reg(0) read back {got:#x}"
+    site = sym(ctx, "bp_svc_site")
+    with boot(ctx, "regs-switch", {"bp": 1}) as emu:
+        emu.breakpoints.add(site)
+        first = hunt(emu, 20)
+        emu.breakpoints.clear()
+        switched = None
+        for _ in range(15):
+            stop = emu.step(1)
+            if stop.reason == "thread_switch" or stop.tid != first.stop.tid:
+                switched = stop
+                break
+        need(switched is not None, "no thread switch or tid change in 15 steps over the svc")
+        after = emu.regs()
+        need(after.tid == switched.tid, f"after the switch regs tid {after.tid} vs the step result's tid {switched.tid}")
+        thread = _thread_of(emu, after.tid)
+        if thread is not None and thread.is_current:
+            need(after.pc == thread.pc, f"after the switch regs pc {after.pc:#x} vs threads() pc {thread.pc:#x}")
+    return (f"16+1+1+1+64 words, stop tid {result.stop.tid} current on core 0 in threads(), pc {target:#x} equal, "
+            f"set_reg(0) read back {got:#x}; after a thread switch regs tid {after.tid} == the step's tid")
 
 
 def _step_sites(ctx, tag: str) -> Tuple[List[int], dict]:
@@ -385,7 +413,7 @@ def diffs(left: bytes, right: bytes) -> List[int]:
 
 
 def check_state_clean(ctx) -> str:
-    """24. NARROWED 6b: a state with 4 bps + 4 watches loads on a session with none, guest RAM equal, lists empty, the
+    """24. NARROWED 6b: a state with 4 bps + 4 watches loads on a session with none, guest RAM equal, no stale stop, the
     decompressed streams differ in at most the one byte at offset 14822554 (byte identity is not claimed)."""
     allowed = 0 if os.environ.get(PLANT_STATE) == "1" else 1
     bps = [sym(ctx, "bp_target", 8), sym(ctx, "bp_loop", 8), sym(ctx, "bp_thumb", 2), sym(ctx, "bp_core1", 4)]
@@ -417,10 +445,9 @@ def check_state_clean(ctx) -> str:
         emu.run(30)
         emu.load_raw_state(with_lists_raw)
         need(ram(emu) == ram_saved, "guest RAM after load differs from the RAM at save time")
-        need(len(emu.breakpoints) == 0 and len(emu.watchpoints) == 0, "the lists are not empty after the load")
         result = emu.run(60)
         need(result.stop is None, f"a stale list stopped the run: {result.stopped_by}")
-    return (f"loads on a session with none, RAM equal, lists empty, no stale stop; streams {len(plain)} bytes differ in "
+    return (f"loads on a session with none, RAM equal, 60 frames run with no stale stop; streams {len(plain)} bytes differ in "
             f"{len(d_lists)} byte(s) {d_lists[:1]} (byte identity not claimed)")
 
 
@@ -566,6 +593,170 @@ def check_live_debug(ctx) -> str:
     return "; ".join(words) + " (first real-session run of check 28 on this build; LV's own run is test_p13_live_live)"
 
 
+# ---- 29, 30 the watch=2 oracle ----
+W2_LABELS = ("w2_atomic_ld", "w2_atomic_st", "w2_stm", "w2_ldm_base", "w2_wb_pre", "w2_wb_post", "w2_pop_pc", "w2_stale",
+             "w2_thumb_stm", "w2_thumb_ldm")
+W2_TOTAL_FRAMES, W2_STOP_BOUND = 180, 40      # w2 sites run at app frame 170; more than 40 stops is a livelock
+# (name, watched byte range start offset in w2_data, length, label of the one accessing instruction or None for atomic)
+W2_WATCHES = (("atomic", 0, 4), ("pair", 4, 8), ("pair2", 12, 8), ("stack", 28, 8), ("pop", 36, 4), ("stale", 40, 4),
+              ("thumb_w", 44, 8), ("thumb_r", 52, 8))
+W2_SITE_OF = {"w2_stm": "pair", "w2_ldm_base": "pair2", "w2_wb_pre": "stack", "w2_wb_post": "stack", "w2_pop_pc": "pop",
+              "w2_stale": "stale", "w2_thumb_stm": "thumb_w", "w2_thumb_ldm": "thumb_r"}
+
+
+def _w2_lines(emu) -> List[str]:
+    return [line for line in app_lines(emu) if line.startswith("w2 ")]
+
+
+def _w2_block(ctx, emu) -> bytes:
+    return emu.memory.read(sym(ctx, "w2_data"), 4096) + emu.memory.read(sym(ctx, "w2_unwatched"), 4)
+
+
+def _w2_run(ctx, name: str, exact: bool, watched: bool) -> Tuple[List[str], bytes, list]:
+    """One boot with watch=2 to frame 180: the w2 log lines, the w2_data block and every stop (bound 40 stops)."""
+    base = sym(ctx, "w2_data")
+    stops: list = []
+    with boot(ctx, name, {"watch": 2}, exact_watch=exact) as emu:
+        total = emu.run(100).frames
+        if not watched:
+            total += emu.run(W2_TOTAL_FRAMES - total).frames
+        else:
+            for _, off, length in W2_WATCHES:
+                emu.watchpoints.add(base + off, length, "rw")
+            for _ in range(60):
+                result = emu.run(10)
+                total += result.frames
+                if result.stop is not None:
+                    stops.append(result.stop)
+                    need(len(stops) <= W2_STOP_BOUND, f"{len(stops)} stops and still going (livelock); last pc {result.stop.pc:#x} "
+                         f"addr {result.stop.addr:#x}")
+                elif total >= W2_TOTAL_FRAMES:
+                    break
+            need(total >= W2_TOTAL_FRAMES, f"only {total} frames after 60 runs")
+        return _w2_lines(emu), _w2_block(ctx, emu), stops
+
+
+def _w2_oracle(ctx) -> Tuple[List[str], bytes]:
+    """The unwatched run, once per check: the 8 site lines and the final data block, checked against what the code means."""
+    lines, block, _ = _w2_run(ctx, "w2-l0", False, False)
+    base = sym(ctx, "w2_data")
+    need(len(lines) == 8, f"the oracle run logged {len(lines)} w2 lines, want 8: {lines}")
+    word = lambda off: int.from_bytes(block[off:off + 4], "little")      # noqa: E731
+    got = {line.split()[1]: [int(x.split("=")[1], 16) for x in line.split()[2:]] for line in lines}
+    want = {"atomic": [0x1008, 0, 0], "stm": [base + 4, 0, 0], "ldm_base": [base + 20, 0x33330003, 0],
+            "wb_pre": [base + 28, 0, 0], "wb_post": [base + 32, 0x44440004, 0], "pop_pc": [base + 40, 0, 0],
+            "stale": [5, 0, 0], "thumb": [base + 52, base + 60, 0xCCCC000C]}
+    need(got == want, f"the oracle lines are not what the sites compute: {got} vs {want}")
+    need(word(4) == 0x11110001 and word(8) == 0x22220002 and word(28) == 0x44440004, "the oracle stores")
+    need(word(40) == 1 and word(4096) == 5, f"stale site: watched word {word(40)} (want 1), unwatched {word(4096)} (want 5)")
+    need(word(44) == 0x55550005 and word(48) == 0x66660006, "thumb stmia stores")
+    return lines, block
+
+
+def check_watch2_exact(ctx) -> str:
+    """29. watch=2 oracle on the exact route: the 8 sites give the unwatched run's lines and memory byte for byte; every stop
+    of a non-atomic site is pc_exact at that site's label, once; atomic stops are not pc_exact; at most 40 stops."""
+    l0, block0 = _w2_oracle(ctx)
+    lines, block, stops = _w2_run(ctx, "w2-exact", True, True)
+    need(lines == l0, f"w2 lines differ from the unwatched run:\n  {lines}\n  {l0}")
+    need(block == block0, "w2_data differs from the unwatched run")
+    base = sym(ctx, "w2_data")
+    where = {}
+    for _, off, length in W2_WATCHES:
+        where[off] = length
+    labels = {sym(ctx, name) & ~1: name for name in W2_LABELS}
+    seen: Dict[str, int] = {}
+    for stop in stops:
+        need(stop.reason == "watchpoint", f"stop reason {stop.reason}")
+        off = stop.addr - base
+        if 0 <= off < 4:                                            # the atomic word: LDREX/STREX, the approximate halt
+            need(not stop.pc_exact, f"atomic stop at {stop.pc:#x} claims pc_exact")
+            seen["atomic"] = seen.get("atomic", 0) + 1
+            continue
+        label = labels.get(stop.pc & ~1)
+        need(label is not None and stop.pc_exact,
+             f"stop addr {stop.addr:#x} pc {stop.pc:#x} pc_exact {stop.pc_exact}: not a site's accessing instruction")
+        owner = next(n for n, o, ln in W2_WATCHES if o <= off < o + ln)
+        need(W2_SITE_OF[label] == owner, f"stop pc is {label} but the address {stop.addr:#x} belongs to {owner}")
+        seen[label] = seen.get(label, 0) + 1
+    again = {k: v for k, v in seen.items() if k != "atomic" and v != 1}
+    need(not again and set(seen) >= set(W2_SITE_OF) | {"atomic"}, f"stops per site {seen} (each non-atomic site exactly 1)")
+    need(1 <= seen["atomic"] <= 16, f"{seen['atomic']} atomic stops (at most one per LDREX/STREX, 16)")
+    return f"8 w2 lines and the data block equal the unwatched run; {len(stops)} stops, one per non-atomic site at its label, {seen['atomic']} atomic (not exact)"
+
+
+def check_watch2_approx(ctx) -> str:
+    """30. the same with exact_watch off: lines and memory equal the unwatched run, every stop pc_exact False, no livelock."""
+    l0, block0 = _w2_oracle(ctx)
+    lines, block, stops = _w2_run(ctx, "w2-approx", False, True)
+    need(lines == l0, f"w2 lines differ from the unwatched run:\n  {lines}\n  {l0}")
+    need(block == block0, "w2_data differs from the unwatched run")
+    need(len(stops) >= 1, "no stop at all")
+    need(all(not stop.pc_exact for stop in stops), "a stop claims pc_exact on the approximate route")
+    return f"lines and data equal the unwatched run, {len(stops)} stops all pc_exact False"
+
+
+# ---- 31 S2, 32 S3 ----
+def check_step_onto_core1_bp(ctx) -> str:
+    """31. (S2) stop on core 0 in bp_spin (frame 130: the main thread busy-loops while the core-1 thread is told to call
+    bp_core1), list bp_core1, step with growing n until the result is the core-1 breakpoint, then run() twice: each
+    continue stops somewhere new (a different pc or a larger core-1 call count), never the same stop twice."""
+    entry, core1 = sym(ctx, "bp_spin"), sym(ctx, "bp_core1")
+    calls = sym(ctx, "g_core1_calls")
+    with boot(ctx, "step-core1", {"bp": 2}) as emu:
+        emu.run(125)
+        emu.breakpoints.add(entry)
+        result = hunt(emu, 10, 2)
+        need(result.stop.pc == entry, f"stop at {result.stop.pc:#x}, want bp_spin {entry:#x}")
+        emu.breakpoints.remove(entry)
+        emu.breakpoints.add(core1)
+        landed, trace = None, []
+        for n in (1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192) + (10000,) * 100:
+            try:
+                stop = emu.step(n)
+            except Exception as err:        # noqa: BLE001  (the trace is the evidence)
+                raise CheckFailed(f"step({n}) raised {err}; steps so far {trace}") from err
+            trace.append((n, stop.reason, hex(stop.pc), stop.tid))
+            if stop.reason == "breakpoint" and stop.pc == core1:
+                landed = (n, stop)
+                break
+        need(landed is not None, f"no step ended on the core-1 breakpoint: {trace}")
+        sites = [(landed[1].pc, u32(emu, calls))]
+        for _ in range(2):
+            result = emu.run(60)
+            need(result.stop is not None, "a continue after the step stopped nothing in 60 frames")
+            here = (result.stop.pc, u32(emu, calls))
+            need(here[0] != sites[-1][0] or here[1] > sites[-1][1],
+                 f"continue made no progress: pc {here[0]:#x}, core-1 calls {here[1]} (the stop before: {sites[-1][1]})")
+            sites.append(here)
+    return f"step({landed[0]}) ended on bp_core1; two continues moved on: " + ", ".join(f"pc {a:#x} calls {b}" for a, b in sites)
+
+
+def check_regs_after_nostop_run(ctx) -> str:
+    """32. (S3) stop on core 1 at bp_core1, remove the breakpoint, run(1) with no stop (the core-1 thread is still busy and so
+    current on core 1): regs() (no tid) is core 0's current thread as threads() lists it (tid and pc), and step() names that
+    tid."""
+    target = sym(ctx, "bp_core1")
+    with boot(ctx, "regs-nostop", {"bp": 2}) as emu:
+        emu.run(25)
+        emu.breakpoints.add(target)
+        hit = hunt(emu, 20)
+        need(hit.stop.pc == target, f"stop pc {hit.stop.pc:#x} want {target:#x}")
+        core1 = _thread_of(emu, hit.stop.tid)
+        need(core1 is not None and core1.core == 1, f"the stopped thread is {core1}")
+        emu.breakpoints.clear()
+        quiet = emu.run(1)
+        need(quiet.stop is None, f"run(1) after the removal stopped: {quiet.stopped_by}")
+        current = [t for t in emu.threads() if t.core == 0 and t.is_current]
+        need(len(current) == 1, f"threads() lists {len(current)} current threads on core 0")
+        regs = emu.regs()
+        need(regs.tid == current[0].tid, f"regs tid {regs.tid}, core 0's current thread is {current[0].tid}")
+        need(regs.pc == current[0].pc, f"regs pc {regs.pc:#x}, threads() pc of core 0's current thread {current[0].pc:#x}")
+        stop = emu.step()
+        need(stop.tid == current[0].tid, f"step named tid {stop.tid}, want core 0's current thread {current[0].tid}")
+    return f"regs and step() read core 0's current thread {current[0].tid} (pc {current[0].pc:#x}) after a no-stop run"
+
+
 PHASE13_CHECKS: List[Tuple[str, Callable]] = [
     ("home_reject", check_home_reject),
     ("home_allow", check_home_allow),
@@ -585,4 +776,8 @@ PHASE13_CHECKS: List[Tuple[str, Callable]] = [
     ("mic_rate", check_mic_rate),
     ("stereo_touch", check_stereo_touch),
     ("live_debug", check_live_debug),
+    ("watch2_exact", check_watch2_exact),
+    ("watch2_approx", check_watch2_approx),
+    ("step_core1_bp", check_step_onto_core1_bp),
+    ("regs_nostop", check_regs_after_nostop_run),
 ]

@@ -12,6 +12,9 @@
 #define LAZ_WATCH2_INIT_FRAME 10u   // watch=2: w2_data gets its initial words
 #define LAZ_WATCH2_FRAME 170u   // watch=2: the w2 sites (w2.c) run once
 #define LAZ_CORE1_EVERY 10u
+#define LAZ_SPIN_FRAME 130u     // bp=2: the main thread busy-loops here (bp_spin) while the core-1 thread is told to call bp_core1
+#define LAZ_SPIN_ITERS 300000u
+#define LAZ_CORE1_BUSY_FRAMES 3u   // bp=2: after a bp_core1 call the core-1 thread busy-waits this many frames (it stays current on core 1)
 
 // Breakpoint targets, all noinline: ARM, Thumb (with a BL and a conditional branch), a 5-iteration loop, and the
 // function the core-1 thread calls. bp_svc_site holds the one svcSleepThread(1000000) call.
@@ -20,6 +23,7 @@ uint32_t bp_thumb(uint32_t x);
 uint32_t bp_loop(void);
 uint32_t bp_core1(uint32_t x);
 void bp_svc_site(void);
+uint32_t bp_spin(uint32_t n);   // ~6 instructions an iteration; a long run of the main thread with no block (laz-1300 F1, check 31)
 
 extern volatile uint32_t watch_word;  // stored at frame 150 (0xC0FFEE00 + frame), read back at frame 160
 
