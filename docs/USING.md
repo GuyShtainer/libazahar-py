@@ -105,9 +105,9 @@ keeps lines). For replaying a session's recorded inputs see section 10a (`recipe
 
 Verbs: `start NAME APP [--sd-seed DIR] [--sd-file SRC=REL]... [--sd-link SRC=REL]... [--link-min MB] [--state P]
 [--idle MIN] [--log REL] [--no-exact] [--fault die|off] [--max N] [--slot-wait S] [--boot-timeout S] [--no-wait]
-[--elf P] [--watch TARGET:BYTES]... [--motion] [--cheats FILE] [--keyboard-text TEXT] [--stereo] [--mic FILE]`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
+[--elf P] [--watch TARGET:BYTES]... [--motion] [--cheats FILE] [--keyboard-text TEXT] [--stereo] [--mic FILE] [--home] [--exact-watch]`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
 [--timeout S]`; `shot NAME`; `peek NAME TARGET LEN`; `threads NAME`; `domains NAME`; `search NAME VALUE [--width W] [--domain D]... [--limit N]`
-and `search NAME --narrow OP [VALUE]`; `reset NAME [--shot]`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `copy-sd NAME REL DEST`; `last
+and `search NAME --narrow OP [VALUE]`; `reset NAME [--shot]`; `regs NAME [--tid T]`; `step NAME [N]`; `break NAME add|del|clear [ADDR|SYM]`; `watch NAME add|del|clear [SYM|ADDR[:LEN][:r|w|rw]]`; `continue NAME [FRAMES]`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `copy-sd NAME REL DEST`; `last
 NAME`; `stop NAME [--keep]`; `list [--all]`; `clean [--all] [--older-than H]`; and `recipe`, which section 10a
 describes. `NAME` is 1 to 32 characters of `A-Z a-z 0-9 _ -`.
 
@@ -124,8 +124,21 @@ Steps for `do` (joined by `;` or newlines):
 | `circle X Y N` | N | the circle pad is held at X Y for N frames, then returns to centre |
 | `cstick X Y N` | N | the C-stick is held at X Y (-32767..32767, up is positive) for N frames, then returns to centre; ZL and ZR are keys (`press ZR 6`, `hold ZL 10`) |
 | `motion AX AY AZ GX GY GZ N` | N | the accelerometer (milli-g, 3DS axes, limit 16000, lying flat is `0 0 -1000`) and gyro (milli-degrees per second, limit 1000000) are held for N frames, then return to neutral. Needs a session started with `--motion` (exit 2 otherwise) and live protocol 4. Accel reaches the guest exactly; the gyro only roughly (section 6b) |
+| `home [N]` | N + 1 (default N 6) | HOME is held for N frames like `press`. Needs a session started with `--home` (exit 2, "start the session with --home" otherwise) and live protocol 6 |
 | `wait N` | N | run N frames with the input as it is |
 | `shot` | 0 | a shot of the frame now |
+
+Debugging (live protocol 6, core lazpy.4; the same calls as `Emulator.regs/step/breakpoints/watchpoints`). `break` and
+`watch` targets are an address or a symbol of `--elf` (`NAME+OFFSET` allowed); `watch` takes `:LEN` (1..4096, default 4)
+and `:r`, `:w` (default) or `:rw`. `--home` lets the `home` step press HOME; `--exact-watch` boots with exact watchpoints
+(a stop at the access itself); both are boot-time keys of `session.json`. A `do` or `continue FRAMES` (default 60, at
+most 36,000, run with the held input) that hits a breakpoint or watchpoint returns early with `stopped_by`
+`breakpoint` / `watchpoint` and a `stop` key (`reason`, `addr`, `value`, `size`, `pc`, `pc_exact`, `tid`); `step N` (1..10000) returns
+the stop it ends on. The session is then stopped: `status` shows `stopped` (the stop, else null), `do` is refused with
+exit 2 "the session is stopped at <reason> pc=0x...: continue or step first" and runs nothing, `regs` and `break` /
+`watch` still work, `continue` and `step` move on (and may stop again), and `load-state` and `reset` clear the stop.
+Nothing in the holder polls while stopped, so it costs no CPU. `regs` prints `pc`, `r`, `cpsr`, `fpscr`, `fpexc`, `vfp`, `tid`. A recipe
+replays inputs only, so it does not reproduce a stop. A protocol 5 session answers each of these with the restart text.
 
 Limits per `do`: 36,000 frames, 4,096 steps and 64 shots, the automatic one included. A final shot is added unless
 `--no-shot`. The reply keys are `ok`, `exit_code`, `frames` (this call), `frame_total` (since start), `stopped_by`,
@@ -1068,9 +1081,10 @@ Audio (section 12b):
 
 Live sessions (section 2b; `from libazahar import live`, a lazy import; `SessionEnded` and `SessionNotFound` are in
 `libazahar.__all__`):
-- `live.start(name, app, *, sd_seed, sd_files, sd_links, link_min, state, idle_min=30, exact, fault="die", log, max_sessions, slot_wait=60, boot_timeout=300, wait=True, elf, watch=(), motion=False, cheats=None, keyboard_text=None, stereo=False, mic=None)`: start a session and return a `LiveSession`; the holder keeps running after your process ends. `motion=True` lets the step `motion AX AY AZ GX GY GZ N` reach the guest, `cheats` is a cheat file and `keyboard_text` (1 to 10 characters, not with `state`) answers the software keyboard, all as `live start --motion/--cheats/--keyboard-text` (live protocol 4, section 2b); `stereo=True` adds the shot replies' `right` path and `mic` (a WAV path) feeds the microphone (live protocol 5). Raises `ArgumentError` (exit 2), `BootError` (3), `HostTimeout` (12) and `HostError` (13: cap full, ALONE, a host crash).
+- `live.start(name, app, *, sd_seed, sd_files, sd_links, link_min, state, idle_min=30, exact, fault="die", log, max_sessions, slot_wait=60, boot_timeout=300, wait=True, elf, watch=(), motion=False, cheats=None, keyboard_text=None, stereo=False, mic=None, home=False, exact_watch=False)`: start a session and return a `LiveSession`; the holder keeps running after your process ends. `motion=True` lets the step `motion AX AY AZ GX GY GZ N` reach the guest, `cheats` is a cheat file and `keyboard_text` (1 to 10 characters, not with `state`) answers the software keyboard, all as `live start --motion/--cheats/--keyboard-text` (live protocol 4, section 2b); `stereo=True` adds the shot replies' `right` path and `mic` (a WAV path) feeds the microphone (live protocol 5); `home=True` lets the `home` step press HOME and `exact_watch=True` boots with exact watchpoints (live protocol 6). Raises `ArgumentError` (exit 2), `BootError` (3), `HostTimeout` (12) and `HostError` (13: cap full, ALONE, a host crash).
 - `live.attach(name)`: a `LiveSession` for a running session. Raises `SessionNotFound`, or `SessionEnded` (with `.end`, the end record) when it has ended.
 - `LiveSession`: `name`, `folder`, `ready` (the ready record: `pid`, `worker_pid`, `session`, `exact`, `fault`, `core`, `sd`). `do(steps, *, no_shot=False, audio=False, wait, timeout)` returns a `DoResult` (a fault or a guest exit is a result with `exit_code` 11 or 10, not an exception; `audio=True` fills `DoResult.audio` with the segment's WAV path, frames and rate; steps include `drag` and a last `until`, section 2b); `shot()`; `save_state(path)` returns a `SaveInfo`; `load_state(path, show=True)`; `copy_sd(rel, dest)`; `threads()` returns a tuple of `ThreadInfo` (live protocol 2, core lazpy.2 or later); `domains()` returns a tuple of `Domain`; `search(value, *, width, domain, limit)` returns the reply dict (`count`, `addresses`, `values`, `more`, `width`, `truncated`, `bytes_scanned`) and the holder keeps the results; `narrow(mode, value=None)` narrows them; `reset(shot=False)` snapshots the SD, resets and starts a new recipe segment (these four need live protocol 3; section 2b); `last()`; `wait(timeout=None)`; `stop(keep=False)` returns the end record; `call(op, args)` sends one raw request and returns the reply dict. A call on a session that is not running raises `SessionEnded`; a busy session or a holder that died in the call raises `HostError`.
+- `LiveSession.regs(tid=None)`, `.step(n=1)`, `.breakpoint(op, target=None)`, `.watchpoint(op, target=None, length=4, kind="w")` and `.continue_(frames=60)` (live protocol 6) return the holder's reply dict (section 2b, Debugging); a protocol 5 session raises `ArgumentError` with the restart text.
 - `live.sessions(all=False)`: a list of `SessionInfo` (`name`, `state`, `pid`, `frames`, `idle_s`, `app`, `size_mb`, `route`, `folder`). `live.clean(all=False, older_than_h=0.0)`: the names removed. `live.exit_code_of(exc)`: the exit code of an error, 14 for `SessionNotFound` and `SessionEnded`.
 - `SessionEnded`: the session is not running; `.name`, `.end`. `SessionNotFound`: no session of that name.
 

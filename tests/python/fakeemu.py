@@ -4,7 +4,8 @@ It keeps a frame counter, writes tiny PNGs, remembers ``frame_total`` in saved s
 ``host.log`` per run. Environment (read at run time): ``LAZ_FAKE_STOP`` = ``fault`` | ``guest_exited`` | ``sd_text`` (only with a stop file) (the run stops
 there) | ``guest_error`` | ``host_timeout`` (the run advances to ``LAZ_FAKE_AT``, then raises GuestError, carrying its
 RunResult, or HostTimeout) | ``raise:TEXT`` (a plain RuntimeError), ``LAZ_FAKE_BOOT_FAIL`` = 1 (the boot raises BootError), ``LAZ_FAKE_AT`` = the batch frame it stops at (default 1), ``LAZ_FAKE_BOOT_S`` = boot delay seconds,
-``LAZ_FAKE_RUN_S`` = seconds each run takes, ``LAZ_FAKE_DRAIN`` = the k (frames) a save-state drains. ``memory.read`` is a stub (see FakeMemory).
+``LAZ_FAKE_RUN_S`` = seconds each run takes, ``LAZ_FAKE_DRAIN`` = the k (frames) a save-state drains, ``LAZ_FAKE_BREAK_AT`` = the batch frame a run stops at while a
+breakpoint is set (one stop per ``breakpoints.add``; lane P's names: ``regs``, ``step``, ``breakpoints``, ``watchpoints``). ``memory.read`` is a stub (see FakeMemory).
 """
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ import base64
 import json
 import os
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -20,6 +22,61 @@ from libazahar.errors import BootError, GuestError, GuestMemoryError, HostTimeou
 from libazahar.results import MemoryFault, RunResult, SaveInfo, Shot, Stats
 
 _PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==")
+
+
+@dataclass(frozen=True)
+class FakeStop:
+    """Lane P's ``StopInfo`` fields (the holder reads them by name)."""
+    reason: str
+    addr: int
+    value: int
+    size: int
+    pc: int
+    pc_exact: bool
+    tid: int
+
+
+@dataclass(frozen=True)
+class FakeRegs:
+    """Lane P's ``Registers``: ``r`` (16), ``cpsr``, ``fpscr``, ``fpexc``, ``vfp`` (64), ``tid``, ``pc``."""
+    r: tuple
+    cpsr: int
+    fpscr: int
+    fpexc: int
+    vfp: tuple
+    tid: int
+
+    @property
+    def pc(self) -> int:
+        return self.r[15]
+
+
+class FakePoints:
+    """``Emulator.breakpoints`` / ``watchpoints``: records every call in ``emu.calls``."""
+
+    def __init__(self, emu: Any, name: str) -> None:
+        self._emu, self._name = emu, name
+        self._rows: List[Any] = []
+
+    def add(self, target: Any, length: int = 4, kind: str = "w") -> None:
+        self._emu.note(self._name, "add", target, length, kind)
+        self._rows.append(target if self._name == "breakpoints" else (target, length, kind))
+        if self._name == "breakpoints":
+            self._emu.armed = True
+
+    def remove(self, target: Any) -> None:
+        self._emu.note(self._name, "remove", target)
+        self._rows = [row for row in self._rows if (row if self._name == "breakpoints" else row[0]) != target]
+
+    def clear(self) -> None:
+        self._emu.note(self._name, "clear")
+        self._rows = []
+
+    def __len__(self) -> int:
+        return len(self._rows)
+
+    def __iter__(self) -> Any:
+        return iter(sorted(self._rows))
 
 
 class FakeMemory:
@@ -58,7 +115,8 @@ class FakeEmu:
     def __init__(self, app: Any, workdir: Any, *, sd_seed: Any = None, state: Any = None, core: Any = None,
                  options: Any = None, timeout: float = 60, boot_timeout: float = 300, fresh_sd: bool = False,
                  elf: Any = None, cheats: Any = None, keyboard_text: Any = None, motion: bool = False,
-                 stereo: bool = False, mic: Any = None, **_: Any) -> None:
+                 stereo: bool = False, mic: Any = None, home: bool = False,
+                 exact_watch: bool = False, **_: Any) -> None:
         time.sleep(float(os.environ.get("LAZ_FAKE_BOOT_S", "0")))
         if os.environ.get("LAZ_FAKE_BOOT_FAIL") == "1":
             raise BootError("fake boot failure")
@@ -70,7 +128,13 @@ class FakeEmu:
         self._log = self.workdir / "host.log"
         self._log.write_text("fake boot\n")
         seen = {"cheats": None if cheats is None else str(cheats), "keyboard_text": keyboard_text, "motion": bool(motion),
-                "stereo": bool(stereo), "mic": None if mic is None else str(mic)}
+                "stereo": bool(stereo), "mic": None if mic is None else str(mic), "home": bool(home),
+                "exact_watch": bool(exact_watch)}
+        self.calls: List[Any] = []                              # every debug call, in order: (name, op, args...)
+        self.breakpoints = FakePoints(self, "breakpoints")
+        self.watchpoints = FakePoints(self, "watchpoints")
+        self.armed = False
+        self.pc = 0x1019DC
         self.stereo = bool(stereo)
         if mic is not None:                                     # the real Emulator converts the WAV at boot: read it now
             seen["mic_bytes"] = Path(mic).stat().st_size
@@ -119,6 +183,18 @@ class FakeEmu:
                 handle.write(f"stop {stop_file}:{stop_text}\n")
         if stopped == "guest_exited":
             self.closed = True
+        broke = os.environ.get("LAZ_FAKE_BREAK_AT")
+        if broke and self.armed and len(self.breakpoints) and int(broke) <= count and stopped == "frames":
+            at_stop = int(broke)
+            self.frame_total -= count - at_stop
+            self.armed = False
+            self.pc = self.breakpoints._rows[0]
+            made = {frame: shot for frame, shot in made.items() if frame <= at_stop}
+            result = RunResult(frames=at_stop, stopped_by="breakpoint", first_frame=first, last_frame=self.frame_total,
+                               frame_total=self.frame_total, vblanks=at_stop, wall_s=0.0, message="", shots=made,
+                               fault=None)
+            object.__setattr__(result, "stop", FakeStop("breakpoint", 0, 0, 0, self.pc, True, 1))
+            return result
         return RunResult(frames=count, stopped_by=stopped, first_frame=first, last_frame=self.frame_total,
                          frame_total=self.frame_total, vblanks=count, wall_s=0.0, message="", shots=made, fault=fault,
                          audio=self._audio(count) if audio else None, audio_rate=32000 if audio else 0)
@@ -141,6 +217,20 @@ class FakeEmu:
     def shot(self, stem: Any) -> "tuple[Path, ...]":
         made = self._write(Path(stem), self.frame_total)
         return (made.top, made.bottom) + ((made.right,) if made.right is not None else ())
+
+    def note(self, *row: Any) -> None:
+        """Record one debug call in ``calls`` and in ``calls.json`` (the holder is another process)."""
+        self.calls.append(list(row))
+        (self.workdir / "calls.json").write_text(json.dumps(self.calls))
+
+    def regs(self, tid: Any = None) -> FakeRegs:
+        self.note("regs", tid)
+        return FakeRegs(r=tuple(range(15)) + (self.pc,), cpsr=0x30, fpscr=0, fpexc=0, vfp=(0,) * 64, tid=1 if tid is None else tid)
+
+    def step(self, n: int = 1) -> FakeStop:
+        self.note("step", n)
+        self.pc += 4 * n
+        return FakeStop("step", 0, 0, 0, self.pc, True, 1)
 
     def threads(self) -> Any:
         from libazahar.results import ThreadInfo
