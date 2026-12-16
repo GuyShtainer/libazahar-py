@@ -67,7 +67,7 @@ working folder is made or anything boots. `--elf PATH`, `--watch TARGET:WORDS` a
 (our core only; on the stock core the run exits 13 with `NeedsLazpyCore`). `--elf` names the app's ELF, the source of symbol
 names (default: `APP` itself when it ends in `.elf`). `--watch` may repeat, at most 32 times: `TARGET` is an address (`0x`
 hex or decimal) or `NAME` or `NAME+OFFSET` from the ELF, and `WORDS` is 1 to 256 u32 words; the split is at the last `:`.
-`--mic FILE` feeds a WAV as the microphone (section 12c). `--watch-every N` (1 to 100000, default 1) reads after every N-th frame and after the last; a long run with one row per
+`--mic FILE` feeds a WAV as the microphone (section 12c). `--break ADDR|SYM` (repeatable, at most 64), `--watchpoint TARGET[:LEN][:r|w|rw]` (repeatable, at most 16; not `--watch`, which samples memory), `--home` and `--exact-watch` set the debug features of section 12d; a bad spec exits 2 before anything boots. When the batch ends on a debug stop, `--json` gains the keys `stop` (`reason`, `addr`, `value`, `size`, `pc`, `pc_exact`, `tid`) and `regs` (`r`, 16 ints, and `cpsr`), both null otherwise, and the summary prints a `stop ...` line and one `r0=... r15=... cpsr=...` line; `--save` is skipped on a debug stop (a save fails while a stop is unread). `--watch-every N` (1 to 100000, default 1) reads after every N-th frame and after the last; a long run with one row per
 frame does not fit the 4 MiB row area, so raise it. The summary then ends with the last row on one line,
 `watch frame=F status=S TARGET=<hex bytes> ...`, each TARGET as typed. With `--json` the object gains the key `watch`
 (only when `--watch` was given): a list of `{"frame", "status", "data"}` rows, `data` one little-endian hex string per
@@ -157,7 +157,7 @@ lines exactly and gyro lines by sign.
 
 **`start --stereo` and `--mic FILE` (protocol 5).** `--stereo` boots with `Emulator(stereo=True)` (section 9): every shot
 also saves the right eye as `...-right.png`, and each shot in a `do` or `shot` reply gains the key `right` (a path; the
-key is absent without `--stereo`; `--embed` adds `right_b64`). Touch steps are refused under stereo. `--mic FILE`
+key is absent without `--stereo`; `--embed` adds `right_b64`). Touch steps use left-eye coordinates under stereo (section 5). `--mic FILE`
 copies the WAV into the session folder (`mic.wav`) and boots with `Emulator(mic=)` (section 12c); an unreadable file is
 exit 2 and no session. The `status` reply shows `stereo` (true/false) and `mic` (the session's copy, or null). The
 recipe header records `# stereo: on` and `# mic: PATH`, so `live recipe` replays with `--stereo` and `--mic`.
@@ -316,6 +316,8 @@ frozen too. The `Class: text` line on stderr is for people and is outside the pr
 `UP/DOWN/LEFT/RIGHT`) replaces the whole held mask; `Touch`, `Circle` and `CStick` change only their part. Several changes in
 one frame fold into one. `set_input` and `set_keys(raw=...)` set held state for the next run.
 
+`Buttons.HOME` (`1 << 12`) is the HOME button. It is accepted only on `Emulator(home=True)` (boot option `citra_lazpy_home=on`, core lazpy.4; an older core raises `NeedsLazpyCore`); on any other emulator it is an `ArgumentError` ("HOME needs Emulator(home=True)") before the host is called. The raw-key mask is 0xCFFF without `home=True` and 0xDFFF with it.
+
 Measured offsets (step C, test app on our host): a change made at batch frame f shows in the guest's log line of host
 frame f + m, or sometimes f + m + 1. Buttons (A and others): m = 0 (counts 0: 1, 1: 29 over 30 changes; the first
 one lands on f, the rest on f + 1); ZL/ZR (irrst path): m = 1 (6 of 6); circle pad: m = 1 (5 of 5); touch: m = 2
@@ -372,6 +374,8 @@ octal: `010` is 10 and `0x10` is 16; `0x0x10` is an error.
 Pixel coordinates on the bottom screen (320x240). Four rows move by one because HID truncates a float, as in Qt
 Azahar: y 63 -> 62, 125 -> 124, 126 -> 125, 127 -> 126. No cursor is drawn.
 
+Touch is accepted under `stereo=True` (core lazpy.4): give the left-eye coordinates (x 0..319, y 0..239), the same as without stereo; with `crop=sbs_full` the guest reads the point you gave (checked on the test app at (200, 100), (250, 60), (0, 0) and (319, 239)).
+
 ## 6. Circle pad
 
 `Circle(x, y)` takes -32767..32767; up is positive; 32767 gives 154 in the guest. The guest averages 3 polls, so a
@@ -402,7 +406,7 @@ by sign and non-zero, never by value.
 ## 7. Stops
 
 `RunResult.stopped_by` is one of: `frames` (the batch ran out), `sd_text` (the SD text rule matched), `debug_text`
-(our core only), `guest_break`, `guest_exited`, `guest_error`, `wall_limit`, `fault` (our lazpy.3 core, with `stop_on_fault=True`). A guest crash is `guest_error`; a
+(our core only), `guest_break`, `guest_exited`, `guest_error`, `wall_limit`, `fault` (our lazpy.3 core, with `stop_on_fault=True`), `breakpoint`, `watchpoint` and `thread_switch` (our lazpy.4 core, section 12d; `result.stop` is a `StopInfo`). A guest crash is `guest_error`; a
 `svcBreak` or `bkpt` is `guest_break` and the guest runs on after it.
 
 Fault stop: `run(..., stop_on_fault=True)` stops the batch on the first CPU load or store (a data access) of the guest that
@@ -488,8 +492,8 @@ an `ArgumentError`. Then `top` is the left eye and:
   path on each `shot F:` line;
 - `right_eye()` returns the right eye as a `(240, 400, 4)` uint8 array, a copy; an earlier `screens()` array then shows the
   right eye (the arrays are views of one shared slot), so `.copy()` it first; without `stereo=True` it is an `ArgumentError`. `screens()` still returns only the left eye and the bottom;
-- touch is refused with an `ArgumentError` (`set_input(touch=Touch(...))`, a `Touch(x, y)` in `run` inputs, a script
-  line with a touch): the core reports a stale touch position for x >= 140 under stereo. `Touch.up` is accepted.
+- touch is accepted, in left-eye coordinates (section 5); the refusal of earlier versions (a stale touch position for
+  x >= 140 under stereo) is gone with core lazpy.4.
 
 Stereo shots equal the factor-1 shots of a 2D app except the right eye's colours (host rules and measured rectangles:
 `docs/HOST-API.md` "ABI 9: the right eye"). GPU content is decimated at factor 2 (91 of 96000 top pixels differed from
@@ -512,6 +516,8 @@ leaves the instance unusable (later calls raise HostError); close it and boot ag
 app path, so a shared state carries it. An I/O failure while saving is a HostError, not a StateError.
 
 `SaveInfo.path` is a `pathlib.Path` (resolved, absolute).
+
+Debug lists (section 12d) are never saved in a state. Python keeps its own copy of `emu.breakpoints` and `emu.watchpoints` and re-applies them after `load_state`, `load_raw_state` and `reset` (a watch range that no longer maps is dropped with a `LoadWarning`). A save fails with a `StateError` ("continue it first with run() or step()") while a debug stop is pending; the host holds the stop until the next `run()` or `step()`, even after the call that returned it. One residue: a state saved after any watchpoint was ever added (even one added and removed) differs from the same state with none ever set in exactly one byte of the decompressed core stream (offset 14822554 in the zstd stream after the 360-byte headers; docs/reviews/p13-c2b-report.md); it loads on a session with no lists and the guest RAM after load equals. Breakpoints alone leave no residue.
 
 States are not integrity-checked. The state body is Azahar's own archive with no checksum, and our meta file does not
 hold one either. A state file with changed bytes may load and run wrongly instead of being refused (a few changed
@@ -699,6 +705,20 @@ microphone); without `mic=` nothing changes and the guest sees no microphone.
   the core reads 128 samples per frame): the samples arrive in order and are the same on every run. Pacing is by frame
   count, never by the clock.
 - Live sessions take `--mic FILE` too (section 2b).
+
+## 12d. Registers, step, breakpoints and watchpoints (our lazpy.4 core)
+
+All of this needs core lazpy.4 (the stock core and older cores raise `NeedsLazpyCore`).
+
+- `emu.regs(tid=None)` returns `Registers(r, cpsr, fpscr, fpexc, vfp, tid)`: `r` is r0-r15 (16 ints; `r[15]` and `.pc` are the pc), `vfp` 64 words. `tid=None` is the stopped thread after a stop, else core 0's current thread (`Registers.tid` is None if there is none). `emu.set_reg(index, value, tid=None)` writes one word; the index is the core's order: 0-15 r0-r15, 16 cpsr, 17-80 the 64 VFP words, 81 fpscr, 82 fpexc. Writing the pc moves the thread.
+- `emu.step(n=1)` runs `n` guest instructions (1..10000, else `ArgumentError`) of the stopped thread (or core 0's current one) and returns a `StopInfo`; `reason` is `"thread_switch"` when the thread blocked first, else `"frames"` (all `n` ran).
+- `emu.breakpoints`: `add(target)`, `remove(target)`, `clear()`, `len()`, iteration (sorted addresses). `target` is an int or an ELF symbol (`NAME` or `NAME+OFFSET`, from `elf=` or the app). At most 64. They need the JIT: under the interpreter (`citra_use_cpu_jit=disabled`) `add` raises `ArgumentError` naming it, while `step` and `regs` still work.
+- `emu.watchpoints`: `add(target, length=4, kind="w")` (`kind` `"r"`, `"w"` or `"rw"`; `length` 1..4096), `remove(target)`, `clear()`, iteration of `(addr, length, kind)`. At most 16, one per start address. Not `run(watch=...)`: that is the older memory sampling and keeps its name. A guest remap of a watched range drops the watch.
+- A hit ends `run()` or `step()`: `result.stopped_by` is `"breakpoint"`, `"watchpoint"` or `"thread_switch"` and `result.stop` is `StopInfo(reason, addr, value, size, pc, pc_exact, tid)`. There is no read/write field: the core does not export one. On a watch stop `value` is not reliable (the default route returns 0 on the test app). `pc` is the stopped thread's pc: the instruction after the access by default; with `Emulator(exact_watch=True)` (boot option `citra_lazpy_exact_watch=on`) `pc_exact` is True and `pc` is the accessing instruction.
+- Continue is the next `run()` or `step()`: the core steps the stopped thread once past the breakpoint itself. A run that hit a breakpoint is repeatable, but never equal to the same run with no breakpoint.
+- Cost: watch cost grows with the accesses on the watched pages. Measured by lane S2 on the test app (Mac, load 50 to 150): about 11x the wall time with 4 watches on hot pages, about none on cold pages (docs/reviews/p13-s2-report.md; lane E re-measures).
+- CLI: `run --break`, `--watchpoint`, `--home`, `--exact-watch` (section 2a). The live verbs are in section 2b.
+- An emulator run is not a hardware pass.
 
 ## 12. The Gen3D mapping
 
@@ -1019,7 +1039,7 @@ Errors by their opening text. Each line is the start of `str(error)`; every erro
 
 One line per name in `libazahar.__all__`. Units: seconds in Python, frames are guest VBlanks.
 
-- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a).
+- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a).
   - `app`, `workdir`: read-only `Path` properties. `timeout` (no-progress limit, default 30 s) and `boot_timeout` (default 300 s) may be set at any time.
   - `sd`: the emulated SD folder. `pid`: the worker's process id. `closed`: True after `close()`, a dead worker or a guest exit. `frame_total`: frames since boot. `memory`: guest memory (our core only). `symbols`: the ELF's symbols by name (read-only, empty without an ELF); `elf=` is a path, and an explicit one that cannot be read raises `ArgumentError` before the worker starts. `watch=` entries and `memory` addresses take a symbol name (section 12a).
   - `run(frames, *, ...)`, `run_until(file, text, max_frames, *, ...)`, `run_frame()` (one frame): return a `RunResult`.
@@ -1029,15 +1049,17 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `save_raw_state(timeout=None)` returns the state as `bytes` (no files, no SD copy); `load_raw_state(data, timeout=None)` restores it: the same app only, frame counters back to the saved ones, a refused buffer raises `StateError` and leaves the guest as it was (section 10b).
   - `save_state(path)` returns a `SaveInfo`; `load_state(path)`; `threads()` returns a tuple of `ThreadInfo` (our core only).
   - `set_mic(wav)`, `mic_info()`: swap the microphone feed (`None` is silence) and read its counters; both need `mic=` at boot to do anything (section 12c). `MicInfo`: `delivered`, `due`, `state`, `bytes`.
+  - `regs(tid=None)` returns `Registers`; `set_reg(index, value, tid=None)`; `step(n=1)` returns `StopInfo`; `breakpoints` (`add`, `remove`, `clear`, `len`, iteration) and `watchpoints` (`add(target, length=4, kind="w")`, `remove`, `clear`, iteration); all need core lazpy.4 (section 12d). `home=True` accepts `Buttons.HOME`; `exact_watch=True` makes a watch stop report the accessing instruction.
   - `reset()`: the core's own reset (section 10b); waits up to `boot_timeout`; frame counters keep counting; a shot before the next frame raises `HostError`; a failed reload raises `BootError` and ends the instance.
   - `stats()`: a `Stats` snapshot. `close()`: stop the worker.
 - `Pool(n, app, root, **emulator_kwargs)`: `submit`, `map`, `close`; section 13.
-- `Buttons`: the button bits (libctru names plus `UP`, `DOWN`, `LEFT`, `RIGHT`); a value is the whole held mask. `Touch(x, y)` and `Touch.up`: the touch point; `Circle(x, y)`: the circle pad; `CStick(x, y)`: the C-stick; `Motion(accel_x, accel_y, accel_z, gyro_x, gyro_y, gyro_z)`: accelerometer in milli-g (lying flat `accel_z=-1000`, the default) and gyroscope in milli-degrees per second, held until changed, reaches the guest only with `Emulator(motion=True)`; the accel is exact, the gyro is scaled by the core from the host's frame time (section 6b); `MemoryFault`: `addr`, `pc` (approximate), `kind`, `size`, `frame`, `count`.
-- `RunResult`: what one batch did (`frames`, `stopped_by`, `first_frame`, `last_frame`, `frame_total`, `vblanks`, `wall_s` in seconds, `message`, `shots`, `watch`, `fault` (a `MemoryFault` or None), `audio` and `audio_rate` (section 12b; `audio` is not compared)). New `stopped_by` values may be added; callers must accept unknown ones.
+- `Buttons`: the button bits (libctru names plus `UP`, `DOWN`, `LEFT`, `RIGHT`); a value is the whole held mask. `Touch(x, y)` and `Touch.up`: the touch point; `Circle(x, y)`: the circle pad; `CStick(x, y)`: the C-stick; `Motion(accel_x, accel_y, accel_z, gyro_x, gyro_y, gyro_z)`: accelerometer in milli-g (lying flat `accel_z=-1000`, the default) and gyroscope in milli-degrees per second, held until changed, reaches the guest only with `Emulator(motion=True)`; the accel is exact, the gyro is scaled by the core from the host's frame time (section 6b); `MemoryFault`: `addr`, `pc` (approximate), `kind`, `size`, `frame`, `count`. `Buttons.HOME` (`1 << 12`) needs `Emulator(home=True)`.
+- `RunResult`: what one batch did (`frames`, `stopped_by`, `first_frame`, `last_frame`, `frame_total`, `vblanks`, `wall_s` in seconds, `message`, `shots`, `watch`, `fault` (a `MemoryFault` or None), `stop` (a `StopInfo` on a breakpoint, watchpoint or thread-switch stop, else None), `audio` and `audio_rate` (section 12b; `audio` is not compared)). New `stopped_by` values may be added; callers must accept unknown ones.
 - `Shot`: `frame` (batch frame), `top` and `bottom` (`Path`), `frame_total` (frames since boot), `right` (`Path` of the right eye under `stereo=True`, else None).
 - `WatchRow`: one row of a watch list: `frame`, `status`, `data` (one `bytes` per entry), and `u32(entry, word)`.
 - `title_info(app)` returns a `TitleInfo` (`path`, `kind` 3dsx/cia/ncch/ncsd, `short_title`, `long_title`, `publisher`, `title_id`, `product_code`; `as_dict()`) read from the file alone, no boot (section 2a "info"). `Emulator.title` gives the same for the running app.
 - `Memory`: the type of `Emulator.memory`, exported for type hints; users never construct it. `read`, `write`, `u8` to `u64`, `s8` to `s64`, `write_u8` to `write_u64`, `raw_read`, `raw_write`; `domains()` (a tuple of `Domain`), `domain(name)`, `search(value, *, width, domain, limit, align)` returns `SearchResults` (section 12a).
+- `StopInfo`: `reason` (`"breakpoint"`, `"watchpoint"`, `"thread_switch"`, or `"frames"` from `step`), `addr`, `value`, `size`, `pc`, `pc_exact`, `tid`; frozen. `Registers`: `r` (16), `cpsr`, `fpscr`, `fpexc`, `vfp` (64), `tid`, property `pc`; frozen (section 12d).
 - `Domain`: one guest memory domain (a named tuple): `name`, `base`, `size`.
 - `SearchResults`: what `Memory.search` found: `addresses`, `values()`, `width`, `truncated`, `bytes_scanned`, `len()` and iteration; `narrow(mode, value=None)` keeps the addresses that are `changed`, `unchanged`, `increased`, `decreased` or `equal` to `value` and returns itself.
 - `SaveInfo`: `path` (`Path`), `k` (guest VBlanks the save's drain ran; a state "at frame N" is at N + k), `frame_total`.
