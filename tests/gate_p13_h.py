@@ -143,6 +143,7 @@ def hit_the_breakpoint(s: Sess):
     """Add a breakpoint at bp_target+8, run 100 frames, then run until it stops; returns (A0, tgt, stop result)."""
     s.run(100)
     a0 = s.run(1).last_frame                    # the abs frame count with the guest not yet at frame 120
+    s.d0 = s.log_frame() - a0                   # the app's frame number leads the abs count by this, steady
     tgt = s.addr("bp_target", 8)
     rc, count = s.brk(ADD, tgt)
     need(rc == 0 and count == 1, f"azh_break add: rc {rc} count {count}: {s.err()}")
@@ -158,11 +159,12 @@ def check_break(ctx: Ctx) -> str:
         need(res.stop_reason == STOP_BREAKPOINT, f"stop_reason {res.stop_reason}, want 8")
         need(res.stop_pc == tgt and res.stop_addr == tgt and res.stop_pc_exact == 1, f"pc {res.stop_pc:#x} addr {res.stop_addr:#x}")
         need(res.last_frame == a0 + res.frames_run, f"last_frame {res.last_frame} != {a0} + frames_run {res.frames_run}")
-        d = s.log_frame() - a0                   # the app's frame number leads the abs count by this
         res2 = s.run(1)                          # the continuation: finishes the open frame, counts exactly one
         need(res2.stop_reason == 0 and res2.frames_run == 1, f"continuation: stop {res2.stop_reason} frames {res2.frames_run}")
         need(res2.last_frame == res.last_frame + 1, f"abs frame after the open frame {res2.last_frame}, want {res.last_frame + 1}")
-        need(s.log_frame() - res2.last_frame == d, f"the app/abs offset moved: {s.log_frame() - res2.last_frame} vs {d}")
+        res3 = s.run(5)                          # the app logs a frame late: compare the steady offset again
+        off = s.log_frame() - res3.last_frame
+        need(off == s.d0, f"the app/abs offset moved: {off} vs {s.d0} (a stop counted as a frame)")
         return f"stop 8 at {tgt:#x}, completed frames {res.frames_run}, abs {res.last_frame} -> {res2.last_frame}"
     finally:
         s.close()
@@ -219,19 +221,21 @@ def check_save_refused(ctx: Ctx) -> str:
 
 def mic_total(ctx: Ctx, name: str, with_break: bool, feed: Path) -> Tuple[int, int, int]:
     """Run 600 completed frames with the mic fed (one breakpoint hit when asked); (delivered, due, abs frame)."""
-    s = ctx.sess(name, {"bp": 1, "mic": 1}, mic=feed)
+    s = ctx.sess(name, {"bp": 1, "mic": 1}, options=[("citra_input_type", "frontend")], mic=feed)
     try:
         s.run(100)
         done = 0
         if with_break:
             rc, count = s.brk(ADD, s.addr("bp_target", 8))
             need(rc == 0 and count == 1, f"break add rc {rc}")
-        last = None
+        last, hits = None, 0
         while done < 500:
             res = last = s.run(500 - done)
             done += res.frames_run
             if with_break and res.stop_reason == STOP_BREAKPOINT:
                 s.brk(CLEAR)
+                hits += 1
+        need(hits == (1 if with_break else 0), f"{hits} breakpoint hits")
         delivered, due = ctypes.c_int64(), ctypes.c_int64()
         state, nbytes = ctypes.c_int32(), ctypes.c_int64()
         need(s.lib.azh_mic_info(ctypes.byref(delivered), ctypes.byref(due), ctypes.byref(state), ctypes.byref(nbytes)) == 0,
@@ -243,12 +247,29 @@ def mic_total(ctx: Ctx, name: str, with_break: bool, feed: Path) -> Tuple[int, i
         s.close()
 
 
-def check_mic(ctx: Ctx) -> str:
-    """With mic_feed and one breakpoint hit, the guest mic count over 600 frames equals the no-breakpoint run (+-0)."""
+def check_mic_part(ctx: Ctx, with_break: bool) -> str:
+    """One mic run (own process): the numbers for check_mic to compare."""
     feed = ctx.out / "mic.raw"
     feed.write_bytes(b"".join(struct.pack("<h", i % 32768) for i in range(200000)))
-    plain = mic_total(ctx, "mic-plain", False, feed)
-    hit = mic_total(ctx, "mic-bp", True, feed)
+    d, due, last = mic_total(ctx, "mic-bp" if with_break else "mic-plain", with_break, feed)
+    return f"delivered={d} due={due} abs={last}"
+
+
+def mic_child(ctx: Ctx, part: str) -> Tuple[int, int, int]:
+    """Run ``--only <part>`` in a child process and parse its numbers."""
+    import subprocess
+    cmd = [sys.executable, "-I", __file__, "--core", str(ctx.core), "--host", str(ctx.host), "--app", str(ctx.app),
+           "--elf", str(ctx.elf), "--out", str(ctx.out), "--only", part]
+    out = subprocess.run(cmd, capture_output=True, text=True, check=False).stdout
+    m = re.search(rf"H {part}: PASS delivered=(\d+) due=(\d+) abs=(\d+)", out)
+    need(m is not None, f"{part}: {out.strip()[-300:]}")
+    return int(m.group(1)), int(m.group(2)), int(m.group(3))
+
+
+def check_mic(ctx: Ctx) -> str:
+    """With mic_feed and one breakpoint hit, the guest mic count over 600 frames equals the no-breakpoint run (+-0)."""
+    plain = mic_child(ctx, "mic_plain")
+    hit = mic_child(ctx, "mic_bp")
     need(plain[0] > 1000, f"the plain run delivered {plain[0]} samples")
     need(plain == hit, f"mic (delivered, due, abs) plain {plain} vs breakpoint {hit}")
     return f"delivered {plain[0]} due {plain[1]} abs {plain[2]} in both runs"
@@ -315,6 +336,7 @@ def check_old_core(ctx: Ctx) -> str:
 
 
 CHECKS: Dict[str, Callable[[Ctx], str]] = {
+    "mic_plain": lambda c: check_mic_part(c, False), "mic_bp": lambda c: check_mic_part(c, True),
     "break": check_break, "step": check_step, "save_refused": check_save_refused, "mic": check_mic,
     "touch": check_touch, "watch_absent": check_watch_absent, "old_core": check_old_core}
 
@@ -333,8 +355,18 @@ def main(argv: List[str]) -> int:
             return 2
     ctx = Ctx(args)
     ctx.out.mkdir(parents=True, exist_ok=True)
-    names = args.only or [n for n in CHECKS if n != "old_core" or ctx.old is not None]
+    names = args.only or [n for n in CHECKS if not n.startswith("mic_") and (n != "old_core" or ctx.old is not None)]
     passed = 0
+    if args.only is None:                         # azh_open works once per process: one child per check
+        import subprocess
+        for name in names:
+            cmd = [sys.executable, "-I", __file__, *argv, "--only", name]
+            out = subprocess.run(cmd, capture_output=True, text=True, check=False).stdout
+            line = next((x for x in out.splitlines() if x.startswith(f"H {name}:")), f"H {name}: FAIL no result")
+            print(line, flush=True)
+            passed += line.startswith(f"H {name}: PASS")
+        print(f"H: {passed}/{len(names)} PASS")
+        return 0 if passed == len(names) else 1
     for name in names:
         try:
             print(f"H {name}: PASS {CHECKS[name](ctx)}", flush=True)
