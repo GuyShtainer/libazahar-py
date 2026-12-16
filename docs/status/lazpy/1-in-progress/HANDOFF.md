@@ -24,8 +24,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 3. State of phase 13: C1 ddb0532, C2a d5f1cc6, C2b merged (watchpoints, 1-byte state residue after any watch: 6b narrowed),
    B DONE (Mac build-core/azahar_lazpy_libretro.dylib lazpy.4 a7801382...; PC D:\lazpy\p13\tree\build-dev-r4\azahar_lazpy_dev.dll
    3afb2cfd...; gates green, r2 t_state is load). Main's host accepts up to lazpy.3: use LAZ_ANY_CORE=1 until H merges.
-4. Phase 12 close: Mac full suite + E2E at load < 10; the PC live restage (stage_live.py, p10-pc-stage, DLL 1b6337f) after
-   3DP's "BW2 clear" (send 3DP the DLL hash, ABI 9, protocol 5); close 1113, 1114, 1200. PC scratch D:\lazpy\p8\p12-d2,
+4. Phase 12 close: Mac full suite + E2E at load < 10; the PC live restage (stage_live.py, p10-pc-stage, DLL 1b6337f) (3DP sent "BW2 clear" at 07:32: free to go;
+   send 3DP the DLL hash, ABI 9, protocol 5); close 1113, 1114, 1200. PC scratch D:\lazpy\p8\p12-d2,
    p12-d2-c4, p12-pc2, p12-d2b, p13-l0pc, p13-b, p13-bfx to clear at phase end (deletes: Guy's word).
 5. 3DS-MCP (04:24) has one pyjob queued (guest socket probe) refused by the PC stamp mismatch: it runs once the PC py
    deploy matches (tools/pc/deploy_py.py, Guy's word) or from a v1.4.0 checkout (untested).
