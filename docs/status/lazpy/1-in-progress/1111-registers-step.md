@@ -19,6 +19,7 @@ Set by the phase 11 plan.
 - 2026-12-15 07:23 filed from docs/research/feature-gap.md (laz-1010).
 
 - 2026-12-16 01:36 C2a lane p13-c2a started: core patch 0020 (core/patches/0020-lazpy-debug.patch: registers, step, breakpoints, continue, stop record); builds in the dev tree, driver runs/p13/c2a/drv.py; gate and REDs follow in this lane.
+- 2026-12-16 02:16 C2a gate green on the Mac (lane p13-c2a): driver 12/12 (regs, step, 5 continues, core 1, removal no hang, reset, unread, guest BKPT kept, interpreter, cost 1.05), fresh tree 0000-0021 --fuzz 0, p11_e2e phase 12 10/10, gate_c 28 passed, fast suite 1004 passed; REDs a,b,d,e red, c survives on arm64 (as S1). Report /tmp/libazahar-py-p13-c2a-report.md. Item stays in progress until C2b and the PC build (step B).
 
 ## Pointers
 - docs/research/feature-gap.md (rank 12 and its area table, with citations).
