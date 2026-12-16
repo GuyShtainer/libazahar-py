@@ -136,5 +136,6 @@ copies, one job of ours at a time. Access, toolchains and the shared runners: th
   `sh <lane>/cenv.sh .venv/Scripts/python.exe -m pytest -q -rs tests/python` with `LAZ_REQUIRE_EMULATOR=1`.
 - Our Windows core: dl/lazpy-core/azahar_lazpy_libretro.dll, from `tools/fetch.sh --lazpy-core` (until 911 that is still
   v1.3.0's lazpy.2 core). Its exports: lazpy_movie_play, lazpy_read_memory, lazpy_threads, lazpy_write_memory; the
-  lazpy.3 core adds lazpy_exact_inputs and lazpy_fault.
+  lazpy.3 core adds lazpy_exact_inputs and lazpy_fault; the phase 13 core (0020) adds lazpy_break, lazpy_stop,
+  lazpy_step, lazpy_regs, lazpy_set_reg and lazpy_watch.
 - CI: test-windows.yml runs on push. test.yml, macos-live.yml and core-win64.yml run only on manual dispatch.
