@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-16 20:58 (main loop; Guy: "Continue work on libazahar-py", night flag expired)
+As of: 2026-12-16 21:16 (main loop; Guy: "Continue work on libazahar-py", night flag expired)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,18 +10,17 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-1300 lane P part 2: CLI run flags, USING, API reference, gate scripts' touch patch | .claude/worktrees/p13-p | a3654627cc833cba7 (sonnet) | part 2 gate done; report /tmp/libazahar-py-p13-p2-report.md |
-| laz-1300 lane LV finish: merge main, swaps, real-session + idle-CPU check | .claude/worktrees/p13-lv | af3c55faecd106692 (sonnet, resumed) | live checks done; report /tmp/libazahar-py-p13-lv-report.md |
-| laz-1300 PC py route redeploy to the lazpy.4 dev DLL + main 1ca034d (Guy 20:5x: "Redeploy dev core to PC") | PC, toolkit tools/pc | ac6761862925cd539 (sonnet) | stamp_mismatch empty + pyjob smoke PASS, or stopped; report /tmp/libazahar-py-pcpy-report.md; then one line to 3DS-MCP |
 
 - live-remote-out/ in the repo root is not ours (another session's `live remote` output); map_check fails on it; leave it.
 - laz-1100, 1110, 1000, 1006, 900, 909: DONE. laz-500: paused.
 
 ## Next steps, in order
-1. P part 1 MERGED (1ca034d). P part 2 hands back: merge p13-p. LV hands back: merge p13-lv (after P2 if both are back).
-   Then E (2 parts, docs/briefs/p13-e.md: fill its base = main after P and LV merge; it still says <base>). Then R (opus
-   as-built review), F, D1-D3. Plan docs/plans/phase-13.md Rev 1.1.
-2. PC redeploy hands back: check its report, commit any toolkit tools/pc fix in the toolkit repo, note it in
-   toolkit docs/pc-worker/lanes/SR.md, send 3DS-MCP one line (it holds its guest-socket pyjob until then).
+1. P part 1 and LV MERGED (1ca034d, cfd70fd). Main fast suite after LV runs now (runs/p13/main/fast-lv.sum).
+   P part 2 hands back: merge p13-p. Then E (2 parts, docs/briefs/p13-e.md: fill its base = main after P2; it still
+   says <base>; add: export LAZ_LIVE_DIR before any `live clean`, never `--all`). Then R (opus as-built review), F, D1-D3.
+   Plan docs/plans/phase-13.md Rev 1.1.
+2. PC py route is on the dev core (deploy-py-c543b6abc2): any Mac build-core rebuild before release needs a py redeploy
+   (toolkit docs/pc-worker/lanes/SR.md last entry has the recipe).
 3. State of phase 13: C1, C2a, C2b, B, H merged (H = 300972e, evidence in item 1300). Mac core build-core lazpy.4;
    PC dev DLL D:\lazpy\p13\tree\build-dev-r4\azahar_lazpy_dev.dll; ABI 10 host DLL built on the PC in D:\lazpy\p8\p13-hpc.
 4. Phase 12 close: Mac full suite + E2E at load < 10 (after the lanes, Mac lock); the PC live restage (stage_live.py,

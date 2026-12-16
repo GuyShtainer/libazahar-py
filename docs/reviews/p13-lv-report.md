@@ -37,3 +37,10 @@ MAIN/runs/p13/lv/: fast.log, fast.done, smoke.log, live/ (holds only slots/ afte
 
 ## Unproven
 Everything real (stop/step/regs on the core, the 10b CPU ratio, HOME press) until P merges; an emulator run is never a hardware pass; the PC live install is deploy D3.
+
+## Follow-up after the P merge (main 1ca034d merged into p13-lv, 5dc39b0)
+- c03b7ab: HOME_BIT removed, Buttons.HOME used; fakeholder mask patch removed; _live_steps passes home=True to apply_item (the holder refuses HOME without --home); holder fold(..., home=session home); fake step reason "frames" (real step returns a StopInfo always, reason "frames" when all n ran; the session counts as stopped after any step).
+- Live (Mac lock, LAZ_REQUIRE_EMULATOR=1, lazpy.4 core): "17 passed in 44.47s" (test_p13_live_live + test_p12_live_live + test_p13_live), runs/p13/lv/live2.log. First run had 1 failure in my own test (`continue` was given --embed, which that verb lacks); fixed in the test only.
+- 10b idle CPU: stopped holder idle 30 s: 0.00 s CPU, ratio 0.0000 (limit 0.05), loadavg1 45.0 (earlier run 43.6).
+- Live root runs/p13/lv/live cleaned (only slots/ remains).
+- MISTAKE to flag: one `live clean --all` ran against the DEFAULT live root (env var was unset) and removed 3 already-ended sessions (m4mac, m4macf, m4maci) that were not mine; only ended folders, no running session touched.
