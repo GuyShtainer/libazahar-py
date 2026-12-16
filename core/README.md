@@ -32,6 +32,8 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0014-lazpy-fault-hook.patch` | `lazpy_fault(arm, out)`: the first unmapped CPU load or store (never a code fetch) since the last call, and a count; the access itself behaves as stock |
 | `0015-lazpy-svc-0x11.patch` | svc 0x11 `GetCurrentProcessorNumber` returns the running core's id (0 for the app core) |
 
+| `0020-lazpy-debug.patch` | Debugger exports: `lazpy_regs`, `lazpy_set_reg`, `lazpy_step`, `lazpy_break`, `lazpy_watch` (exact-range read/write watchpoints; boot option `citra_lazpy_exact_watch=on` makes the stop PC exact), `lazpy_stop` (the stop record); `save_state` is refused while stopped and watch pages are stripped around a save |
+
 ## Dropped from the tree
 
 No console keys and no Nintendo certificate. `tools/build-core.sh` deletes the files on the pin's `LAZ_CORE_DROP`

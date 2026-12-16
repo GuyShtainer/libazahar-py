@@ -4,7 +4,7 @@
  // Copyright 2016-2026 Citra Emulator Project / Azahar Emulator Project
  // Licensed under GPLv2 or any later version
  // Refer to the license.txt file included.
-+// Modified by libazahar-py, 2026: patch 0020 adds a PreCodeReadHook that emits a stop at listed addresses and the LazpyBreakpoint exception case. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: patch 0020 adds a PreCodeReadHook that emits a stop at listed addresses, the LazpyBreakpoint exception case and the halt after a watched access (option-gated check_halt_on_memory_access). Licensed GPLv2 or later, as this file.
  
  #include <csignal>
  #include <cstring>
@@ -73,6 +73,62 @@
          case Dynarmic::A32::Exception::Breakpoint:
  #ifdef ENABLE_GDBSTUB
              if (GDBStub::IsConnected()) {
+@@ -197,14 +242,34 @@
+     }
+ 
+     jit->Run();
++    Core::LazDbg::AfterRun(GetID(), jit->Regs()[15]); // libazahar-py (patch 0020): the halted PC of a watch stop
+ }
+ 
++// libazahar-py (patch 0020): called by the watch hook (frontend) to stop the running JIT. Dynarmic's headers are not on
++// the frontend's include path, so the call goes through this free function. False: not running under the JIT.
++bool LazpyWatchHaltRunning(ARM_Interface& core, bool exact) {
++    auto* dyn = dynamic_cast<ARM_Dynarmic*>(&core);
++    if (dyn == nullptr) {
++        return false;
++    }
++    return dyn->LazpyWatchHalt(exact);
++}
++
++bool ARM_Dynarmic::LazpyWatchHalt(bool exact) {
++    if (jit == nullptr || !jit->IsExecuting()) {
++        return false;
++    }
++    jit->HaltExecution(exact ? Dynarmic::HaltReason::MemoryAbort : Dynarmic::HaltReason::UserDefined1);
++    return true;
++}
++
+ void ARM_Dynarmic::Step() {
+     if (break_flag) [[unlikely]] {
+         return;
+     }
+ 
+     jit->Step();
++    Core::LazDbg::AfterRun(GetID(), jit->Regs()[15]);
+ }
+ 
+ void ARM_Dynarmic::SetPC(u32 pc) {
+@@ -365,6 +430,9 @@
+     }
+     config.coprocessors[15] = std::make_shared<DynarmicCP15>(cp15_state);
+     config.define_unpredictable_behaviour = true;
++    // libazahar-py (patch 0020): with citra_lazpy_exact_watch on, a halt request after a data access stops the JIT at
++    // that instruction (a watch stop with pc_exact = 1). Off: code generation is unchanged.
++    config.check_halt_on_memory_access = Core::LazDbg::g_exact_watch;
+ 
+     // Multi-process state
+     config.processor_id = GetID();
+--- a/src/core/arm/dynarmic/arm_dynarmic.h
++++ b/src/core/arm/dynarmic/arm_dynarmic.h
+@@ -50,6 +50,8 @@
+     void LoadContext(const ThreadContext& ctx) override;
+ 
+     void PrepareReschedule() override;
++    /// libazahar-py (patch 0020): halts the running JIT after a watched access; false when it is not executing.
++    bool LazpyWatchHalt(bool exact);
+ 
+     void ClearInstructionCache() override;
+     void InvalidateCacheRange(u32 start_address, std::size_t length) override;
 --- a/src/core/core.cpp
 +++ b/src/core/core.cpp
 @@ -1,6 +1,7 @@
@@ -125,6 +181,150 @@
              cpu_core->GetTimer().SetNextSlice(max_slice);
              auto start_ticks = cpu_core->GetTimer().GetTicks();
              LOG_TRACE(Core_ARM11, "Core {} running for {} ticks", cpu_core->GetID(),
+--- a/src/core/memory.cpp
++++ b/src/core/memory.cpp
+@@ -1,7 +1,7 @@
+ // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+-// Modified by libazahar-py, 2026: calls g_fault_hook for unmapped CPU loads and stores (never code fetches). Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: calls g_fault_hook for unmapped CPU loads and stores (never code fetches), calls g_watch_hook for CPU loads and stores on watchpoint pages, advances past unmapped pages when registering a watchpoint and backs GetPointer on watchpoint pages (patch 0020). Licensed GPLv2 or later, as this file.
+ 
+ #include <array>
+ #include <csignal>
+@@ -458,6 +458,8 @@
+             default:
+                 LOG_ERROR(HW_Memory, "Cannot get pointer to register watchpoint for page 0x{:08X}",
+                           page_base);
++                // libazahar-py (patch 0020): the stock `continue` never advanced `current` (an endless loop).
++                current = page_base + CITRA_PAGE_SIZE;
+                 continue;
+             }
+ 
+@@ -567,6 +569,7 @@
+ }
+ 
+ void (*g_fault_hook)(u32 addr, u32 pc, int kind, int size) = nullptr;
++void (*g_watch_hook)(u32 addr, u32 size, int kind, u64 value) = nullptr;
+ 
+ template <typename T>
+ void MemorySystem::UnmappedAccess(const VAddr vaddr, const T value, bool read) {
+@@ -649,6 +652,11 @@
+ 
+         ReadType value;
+         std::memcpy(&value, it->second.memory.GetPtr() + (vaddr & CITRA_PAGE_MASK), read_size);
++        if constexpr (!is_optional) {
++            if (g_watch_hook != nullptr) {
++                g_watch_hook(vaddr, static_cast<u32>(read_size), 1, static_cast<u64>(value));
++            }
++        }
+ 
+ #ifdef ENABLE_GDBSTUB
+         if (GDBStub::CheckBreakpoint(vaddr, read_size, GDBStub::BreakpointType::Read)) {
+@@ -670,6 +678,11 @@
+ 
+         ReadType value;
+         std::memcpy(&value, GetPointerForRasterizerCache(vaddr), read_size);
++        if constexpr (!is_optional) {
++            if (g_watch_hook != nullptr) {
++                g_watch_hook(vaddr, static_cast<u32>(read_size), 1, static_cast<u64>(value));
++            }
++        }
+ 
+ #ifdef ENABLE_GDBSTUB
+         if (GDBStub::CheckBreakpoint(vaddr, read_size, GDBStub::BreakpointType::Read)) {
+@@ -740,6 +753,9 @@
+                    "Missing memory for watchpoint page");
+ 
+         std::memcpy(it->second.memory.GetPtr() + (vaddr & CITRA_PAGE_MASK), &data, sizeof(T));
++        if (g_watch_hook != nullptr) {
++            g_watch_hook(vaddr, static_cast<u32>(sizeof(T)), 2, static_cast<u64>(data));
++        }
+ 
+ #ifdef ENABLE_GDBSTUB
+         if (GDBStub::CheckBreakpoint(vaddr, sizeof(T), GDBStub::BreakpointType::Write)) {
+@@ -757,6 +773,9 @@
+     case PageType::RasterizerCachedMemoryWatchpoint: {
+         RasterizerFlushVirtualRegion(vaddr, sizeof(T), FlushMode::Invalidate);
+         std::memcpy(GetPointerForRasterizerCache(vaddr), &data, sizeof(T));
++        if (g_watch_hook != nullptr) {
++            g_watch_hook(vaddr, static_cast<u32>(sizeof(T)), 2, static_cast<u64>(data));
++        }
+ 
+ #ifdef ENABLE_GDBSTUB
+         if (GDBStub::CheckBreakpoint(vaddr, sizeof(T), GDBStub::BreakpointType::Write)) {
+@@ -801,6 +820,9 @@
+             reinterpret_cast<volatile T*>(it->second.memory.GetPtr() + (vaddr & CITRA_PAGE_MASK));
+ 
+         bool ret = Common::AtomicCompareAndSwap(volatile_pointer, data, expected);
++        if (g_watch_hook != nullptr) {
++            g_watch_hook(vaddr, static_cast<u32>(sizeof(T)), 2, static_cast<u64>(data));
++        }
+ 
+ #ifdef ENABLE_GDBSTUB
+         if (GDBStub::CheckBreakpoint(vaddr, sizeof(T), GDBStub::BreakpointType::Write)) {
+@@ -820,6 +842,9 @@
+         RasterizerFlushVirtualRegion(vaddr, sizeof(T), FlushMode::Invalidate);
+         const auto volatile_pointer =
+             reinterpret_cast<volatile T*>(GetPointerForRasterizerCache(vaddr).GetPtr());
++        if (g_watch_hook != nullptr) {
++            g_watch_hook(vaddr, static_cast<u32>(sizeof(T)), 2, static_cast<u64>(data));
++        }
+ 
+ #ifdef ENABLE_GDBSTUB
+         if (GDBStub::CheckBreakpoint(vaddr, sizeof(T), GDBStub::BreakpointType::Write)) {
+@@ -860,6 +885,14 @@
+         return page_pointer + (vaddr & CITRA_PAGE_MASK);
+     }
+ 
++    // libazahar-py (patch 0020): a watched plain-memory page has a null pointer; its backing is in the map.
++    if (impl->current_page_table->attributes[vaddr >> CITRA_PAGE_BITS] == PageType::MemoryWatchpoint) {
++        auto it = impl->current_page_table->watchpoint_pages_map.find(vaddr >> CITRA_PAGE_BITS);
++        if (it != impl->current_page_table->watchpoint_pages_map.end()) {
++            return it->second.memory.GetPtr() + (vaddr & CITRA_PAGE_MASK);
++        }
++    }
++
+     if (impl->current_page_table->attributes[vaddr >> CITRA_PAGE_BITS] ==
+             PageType::RasterizerCachedMemory ||
+         impl->current_page_table->attributes[vaddr >> CITRA_PAGE_BITS] ==
+@@ -875,6 +908,14 @@
+     const u8* page_pointer = impl->current_page_table->pointers[vaddr >> CITRA_PAGE_BITS];
+     if (page_pointer) {
+         return page_pointer + (vaddr & CITRA_PAGE_MASK);
++    }
++
++    // libazahar-py (patch 0020): a watched plain-memory page has a null pointer; its backing is in the map.
++    if (impl->current_page_table->attributes[vaddr >> CITRA_PAGE_BITS] == PageType::MemoryWatchpoint) {
++        auto it = impl->current_page_table->watchpoint_pages_map.find(vaddr >> CITRA_PAGE_BITS);
++        if (it != impl->current_page_table->watchpoint_pages_map.end()) {
++            return it->second.memory.GetPtr() + (vaddr & CITRA_PAGE_MASK);
++        }
+     }
+ 
+     if (impl->current_page_table->attributes[vaddr >> CITRA_PAGE_BITS] ==
+--- a/src/core/memory.h
++++ b/src/core/memory.h
+@@ -1,7 +1,7 @@
+ // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+-// Modified by libazahar-py, 2026: declares g_fault_hook, called for unmapped loads and stores. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: declares g_fault_hook, called for unmapped loads and stores, and g_watch_hook (patch 0020), called for loads and stores on watched pages. Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ #include <array>
+@@ -268,6 +268,10 @@
+ /// libazahar-py: called for every unmapped CPU load or store (and single-word kernel access), after the stock
+ /// handling, never for code fetches. kind: 1 load, 2 store. Null: stock behaviour.
+ extern void (*g_fault_hook)(u32 addr, u32 pc, int kind, int size);
++
++/// libazahar-py (patch 0020): called after a CPU load or store on a watchpoint page (never for code fetches).
++/// kind: 1 read, 2 write. Null: stock behaviour.
++extern void (*g_watch_hook)(u32 addr, u32 size, int kind, u64 value);
+ 
+ class MemorySystem {
+ public:
 --- a/src/citra_libretro/citra_libretro.cpp
 +++ b/src/citra_libretro/citra_libretro.cpp
 @@ -1,8 +1,9 @@
@@ -132,22 +332,24 @@
  // Licensed under GPLv2 or any later version
  // Refer to the license.txt file included.
 -// Modified by libazahar-py, 2026: adds the lazpy_read_memory and lazpy_write_memory exports, a lazpy_movie_play export, a lazpy_threads export of every guest thread's registers, a lazpy_exact_inputs export with its VBlank hook, a lazpy_fault export with its unmapped-access hook, a break after a fatal-error message in retro_run, the Info log filter with Debug_Emulated at Debug, and no L3 screen swap while citra_lazpy_home is on. Licensed GPLv2 or later, as this file.
-+// Modified by libazahar-py, 2026: adds the lazpy_read_memory and lazpy_write_memory exports, a lazpy_movie_play export, a lazpy_threads export of every guest thread's registers, a lazpy_exact_inputs export with its VBlank hook, a lazpy_fault export with its unmapped-access hook, a break after a fatal-error message in retro_run, a debug stop that holds retro_run (patch 0020), the Info log filter with Debug_Emulated at Debug, and no L3 screen swap while citra_lazpy_home is on. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: adds the lazpy_read_memory and lazpy_write_memory exports, a lazpy_movie_play export, a lazpy_threads export of every guest thread's registers, a lazpy_exact_inputs export with its VBlank hook, a lazpy_fault export with its unmapped-access hook, a break after a fatal-error message in retro_run, a debug stop that holds retro_run, a refused save while stopped and the watch pages stripped around a save (patch 0020), the Info log filter with Debug_Emulated at Debug, and no L3 screen swap while citra_lazpy_home is on. Licensed GPLv2 or later, as this file.
  
 +#include "citra_libretro/lazpy_debug.h"
  #include <list>
  #include <numeric>
  #include <vector>
-@@ -243,6 +244,14 @@
+@@ -241,8 +242,16 @@
+         // Present an empty frame so RetroArch doesn't hang.
+         LibRetro::PollInput();
          LibRetro::UploadVideoFrame(nullptr, 0, 0, 0);
-         return;
-     }
++        return;
++    }
 +
 +    // libazahar-py (patch 0020): an unread stop holds the core; a call resumed after a mid-frame stop continues that
 +    // frame and so skips the once-per-frame mic poll and L3 edge check.
 +    if (Core::LazDbg::g.stopped) {
-+        return;
-+    }
+         return;
+     }
 +    const bool resumed_midframe = Core::LazDbg::g.midframe;
 +    Core::LazDbg::g.midframe = false;
  
@@ -213,7 +415,35 @@
  }
  
  /**
-@@ -766,9 +793,12 @@
+@@ -730,16 +757,27 @@
+     if (!system.IsPoweredOn())
+         return 0;
+ 
++    // libazahar-py (patch 0020): a state taken while stopped would hold a half-run frame; refused (0 bytes).
++    if (Core::LazDbg::g.stopped) {
++        savestate.reset();
++        return 0;
++    }
++
+     if (!DrainAsyncOperations(system)) {
+         savestate.reset();
+         return 0;
+     }
+ 
++    // libazahar-py (patch 0020): the watch pages are unregistered while the state is built and registered again after,
++    // so a state carries no debug data (exit line 6b).
++    Core::LazDbg::SetWatchPagesStripped(true);
+     try {
+         savestate = system.SaveStateBuffer();
++        Core::LazDbg::SetWatchPagesStripped(false);
+         return savestate->size();
+     } catch (const std::exception& e) {
+         LOG_ERROR(Frontend, "Error saving state: {}", e.what());
++        Core::LazDbg::SetWatchPagesStripped(false);
+         savestate.reset();
+         return 0;
+     }
+@@ -766,9 +804,12 @@
  
      std::vector<u8> buffer(static_cast<const u8*>(data), static_cast<const u8*>(data) + size);
      try {
@@ -227,17 +457,76 @@
          return false;
      }
  }
+--- a/src/citra_libretro/core_settings.cpp
++++ b/src/citra_libretro/core_settings.cpp
+@@ -1,7 +1,7 @@
+ // Copyright 2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+-// Modified by libazahar-py, 2026: adds seven core options for repeatable runs (deterministic async operations, async FS operations, instant debug log, init clock, init time, init ticks type, init ticks override) and the citra_lazpy_home boot option. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: adds seven core options for repeatable runs (deterministic async operations, async FS operations, instant debug log, init clock, init time, init ticks type, init ticks override) the citra_lazpy_home boot option and the citra_lazpy_exact_watch boot option (patch 0020). Licensed GPLv2 or later, as this file.
+ 
+ #include <boost/hana/string.hpp>
+ 
+@@ -10,6 +10,7 @@
+ 
+ #include "common/file_util.h"
+ #include "common/settings.h"
++#include "citra_libretro/lazpy_debug.h"
+ #include "core/core.h"
+ #include "core/hle/service/cfg/cfg.h"
+ 
+@@ -57,6 +58,7 @@
+ static constexpr const char* init_ticks_type = citra_setting(BaseKeys::init_ticks_type);
+ static constexpr const char* init_ticks_override = citra_setting(BaseKeys::init_ticks_override);
+ static constexpr const char* lazpy_home = "citra_lazpy_home"; // libazahar-py patch 0016, not an Azahar setting
++static constexpr const char* lazpy_exact_watch = "citra_lazpy_exact_watch"; // libazahar-py patch 0020, not an Azahar setting
+ } // namespace system
+ 
+ namespace audio {
+@@ -827,6 +829,22 @@
+         "HOME Button",
+         "Boot option, off or on. On: libretro joypad id 14 is the HOME button (the L3 screen swap is off) and HOME reaches the "
+         "guest without a Home Menu. Off: stock behaviour. The power button stays gated either way.",
++        nullptr,
++        config::category::system,
++        {
++            { "off", "Off" },
++            { "on", "On" },
++            { nullptr, nullptr }
++        },
++        "off"
++    },
++    {
++        config::system::lazpy_exact_watch,
++        "Exact Watchpoints (libazahar-py)",
++        "Exact Watchpoints",
++        "Boot option, off or on. On: the JIT checks for a halt after every data access, so a watchpoint stop lands at the "
++        "accessing instruction (pc_exact 1); code on pages with a watch runs slower. Off: the stop lands when the slice "
++        "ends and the generated code is unchanged.",
+         nullptr,
+         config::category::system,
+         {
+@@ -1261,6 +1279,8 @@
+     if (!Core::System::GetInstance().IsPoweredOn()) {
+         lazpy_home_on =
+             LibRetro::FetchVariable(config::system::lazpy_home, "off") == "on" ? 1 : 0;
++        Core::LazDbg::g_exact_watch =
++            LibRetro::FetchVariable(config::system::lazpy_exact_watch, "off") == "on";
+     }
+     Settings::values.deterministic_async_operations =
+         LibRetro::FetchVariable(config::system::deterministic_async_operations, config::disabled) ==
 --- a/src/citra_libretro/libretro.osx.def
 +++ b/src/citra_libretro/libretro.osx.def
 @@ -1,6 +1,6 @@
  #LIBRARY "libretro"
  #EXPORTS
 -# Modified by libazahar-py, 2026: exports lazpy_read_memory, lazpy_write_memory, lazpy_movie_play, lazpy_threads, lazpy_exact_inputs and lazpy_fault. Licensed GPLv2 or later, as this file.
-+# Modified by libazahar-py, 2026: exports lazpy_read_memory, lazpy_write_memory, lazpy_movie_play, lazpy_threads, lazpy_exact_inputs, lazpy_fault, lazpy_break, lazpy_stop, lazpy_step, lazpy_regs and lazpy_set_reg. Licensed GPLv2 or later, as this file.
++# Modified by libazahar-py, 2026: exports lazpy_read_memory, lazpy_write_memory, lazpy_movie_play, lazpy_threads, lazpy_exact_inputs, lazpy_fault, lazpy_break, lazpy_stop, lazpy_step, lazpy_regs, lazpy_set_reg and lazpy_watch. Licensed GPLv2 or later, as this file.
  _retro_set_environment
  _retro_set_video_refresh
  _retro_set_audio_sample
-@@ -32,3 +32,8 @@
+@@ -32,3 +32,9 @@
  _lazpy_threads
  _lazpy_exact_inputs
  _lazpy_fault
@@ -246,6 +535,7 @@
 +_lazpy_step
 +_lazpy_regs
 +_lazpy_set_reg
++_lazpy_watch
 --- a/src/citra_libretro/CMakeLists.txt
 +++ b/src/citra_libretro/CMakeLists.txt
 @@ -13,7 +13,9 @@
@@ -309,11 +599,12 @@
  /// These function pointers may be inserted into compiled code.
 --- /dev/null
 +++ b/src/citra_libretro/lazpy_debug.h
-@@ -0,0 +1,53 @@
+@@ -0,0 +1,88 @@
 +// Copyright 2026 libazahar-py
 +// Licensed under GPLv2 or any later version
 +// Modified by libazahar-py, 2026: new file (patch 0020). Debug state shared by the translate hook, RunLoop and the
-+// frontend: the breakpoint list, the one stop record and the step/resume flags. None of it is saved in a state.
++// frontend: the breakpoint list, the watchpoint list, the one stop record and the step/resume flags. None of it is
++// saved in a state.
 +#pragma once
 +
 +#include <algorithm>
@@ -327,13 +618,21 @@
 +namespace Core::LazDbg {
 +
 +constexpr int MaxBp = 64;
++constexpr int MaxWatch = 16;
 +constexpr uint32_t ReasonBreakpoint = 8;
++constexpr uint32_t ReasonWatchpoint = 9;
 +constexpr uint32_t ReasonThreadSwitch = 10;
 +
 +/// The stop record. Write-once until lazpy_stop reads it: a second hit while `stopped` is set is ignored.
 +struct StopRecord {
-+    uint32_t reason = 0; // 8 breakpoint, 10 thread_switch
++    uint32_t reason = 0; // 8 breakpoint, 9 watchpoint, 10 thread_switch
 +    uint32_t addr = 0, value = 0, size = 0, pc = 0, pc_exact = 0, core = 0, tid = 0, frame_done = 0;
++    uint32_t kind = 0; // watchpoint only: 1 read, 2 write (not part of the lazpy_stop record)
++};
++
++/// One watched range. kind: 1 read, 2 write, 3 both.
++struct WatchRange {
++    uint32_t addr = 0, len = 0, kind = 0;
 +};
 +
 +struct State {
@@ -348,16 +647,42 @@
 +    int stop_core = -1;
 +    Kernel::Thread* step_thread = nullptr; // set only inside lazpy_step: ExecuteCore single-steps this thread
 +    bool step_done = false;
++    std::array<WatchRange, MaxWatch> w{};
++    int nw = 0;
++    bool pc_pending = false; // a watch hit halted the JIT: its PC is read when that core's Run returns
++    bool suppress = false;   // exact route: the re-run of the stopped access at (sup_addr, sup_kind, sup_core) is no hit
++    uint32_t sup_addr = 0, sup_kind = 0, sup_core = 0;
 +};
 +
 +inline State g;
++
++/// Boot option citra_lazpy_exact_watch (off by default): the JIT checks for a halt after every data access, so a
++/// watch stop lands at the accessing instruction (pc_exact = 1). Off: the stop lands when the slice ends. Read
++/// before boot (MakeJit reads it); not part of State, so a load or reset keeps it.
++inline bool g_exact_watch = false;
 +
 +inline bool IsBp(uint32_t pc) {
 +    return std::binary_search(g.bps.begin(), g.bps.begin() + g.nbp, pc);
 +}
 +
-+/// Clears the stop and the breakpoint list and every core's instruction cache (a load or a reset; D4).
++/// Clears the stop, the breakpoint list and the watch list and every core's instruction cache (a load or a reset; D4).
 +void OnReload();
++
++/// Called when a core's JIT run (or single step) returns: reads the halted PC for a watch stop and ends the one-shot
++/// suppression of that core. `pc` is the core's PC at this moment.
++inline void AfterRun(uint32_t core_id, uint32_t pc) {
++    if (g.suppress && g.sup_core == core_id) [[unlikely]] {
++        g.suppress = false; // the stopped core has run: the re-run access is over (suppressed or never reached)
++    }
++    if (g.pc_pending) [[unlikely]] {
++        g.rec.pc = pc;
++        g.rec.pc_exact = g_exact_watch ? 1u : 0u;
++        g.pc_pending = false;
++    }
++}
++
++/// Unregisters every watched page (before a state is serialized: exit line 6b) or registers them again.
++void SetWatchPagesStripped(bool strip);
 +
 +/// The continue half of a breakpoint stop (called at the start of retro_run).
 +void ResumeFromBreakpoint();
@@ -365,11 +690,12 @@
 +} // namespace Core::LazDbg
 --- /dev/null
 +++ b/src/citra_libretro/lazpy_debug.cpp
-@@ -0,0 +1,272 @@
+@@ -0,0 +1,409 @@
 +// Copyright 2026 libazahar-py
 +// Licensed under GPLv2 or any later version
 +// Modified by libazahar-py, 2026: new file (patch 0020). Exports: lazpy_break, lazpy_stop, lazpy_step, lazpy_regs,
-+// lazpy_set_reg. Breakpoints work under the JIT only (the translate hook); registers and step work in both modes.
++// lazpy_set_reg, lazpy_watch. Breakpoints work under the JIT only (the translate hook); registers, step and watches work in
++// both modes.
 +
 +#include <cstring>
 +
@@ -378,11 +704,18 @@
 +#include "core/arm/arm_interface.h"
 +#include "core/core.h"
 +#include "core/hle/kernel/kernel.h"
++#include "core/hle/kernel/process.h"
 +#include "core/hle/kernel/thread.h"
++#include "core/memory.h"
++
++namespace Core {
++bool LazpyWatchHaltRunning(ARM_Interface& core, bool exact); // arm_dynarmic.cpp
++}
 +
 +namespace Core::LazDbg {
 +
 +static constexpr uint32_t MaxStep = 10000;
++static constexpr uint32_t MaxWatchLen = 4096;
 +static constexpr uint32_t DefaultTid = 0xFFFFFFFFu; // lazpy_regs / lazpy_set_reg: the stopped thread, else core 0's
 +
 +static void ClearCaches() {
@@ -446,6 +779,104 @@
 +    }
 +    g.step_thread = nullptr;
 +    return system.Kernel().GetThreadManager(core).GetCurrentThread() != target;
++}
++
++/// Is [addr, addr + size) inside a listed range of this kind? Exact range, not the page.
++static bool WatchedBy(uint32_t addr, uint32_t size, uint32_t kind) {
++    const uint64_t end = static_cast<uint64_t>(addr) + size;
++    for (int i = 0; i < g.nw; i++) {
++        const WatchRange& r = g.w[i];
++        if ((r.kind & kind) != 0 && addr < static_cast<uint64_t>(r.addr) + r.len && end > r.addr) {
++            return true;
++        }
++    }
++    return false;
++}
++
++/// Memory::g_watch_hook: runs after every CPU load and store on a watched page, on the emulation thread.
++static void WatchHook(u32 addr, u32 size, int kind, u64 value) {
++    if (g.nw == 0 || g.stopped || !WatchedBy(addr, size, static_cast<uint32_t>(kind))) {
++        return; // the first stop wins; the access that follows it is not a new hit
++    }
++    System& system = System::GetInstance();
++    ARM_Interface& core = system.GetRunningCore();
++    const uint32_t core_id = core.GetID();
++    if (g.suppress && g.sup_addr == addr && g.sup_kind == static_cast<uint32_t>(kind) && g.sup_core == core_id) {
++        g.suppress = false; // the re-run of the access that stopped us (exact route)
++        return;
++    }
++    const Kernel::Thread* th = system.Kernel().GetThreadManager(core_id).GetCurrentThread();
++    g.rec = {};
++    g.rec.reason = ReasonWatchpoint;
++    g.rec.addr = addr;
++    g.rec.value = static_cast<uint32_t>(value);
++    g.rec.size = size;
++    g.rec.kind = static_cast<uint32_t>(kind);
++    g.rec.core = core_id;
++    g.rec.tid = th ? th->thread_id : 0;
++    g.have_record = true;
++    g.stopped = true;
++    g.resume_from_bp = false;
++    g.stop_tid = g.rec.tid;
++    g.stop_core = static_cast<int>(core_id);
++    if (LazpyWatchHaltRunning(core, g_exact_watch)) {
++        g.pc_pending = true; // the JIT's PC is read when its Run returns
++    } else {
++        g.rec.pc = core.GetPC(); // interpreter: the stop lands at the slice end
++        g.rec.pc_exact = 0;
++    }
++}
++
++void SetWatchPagesStripped(bool strip) {
++    System& system = System::GetInstance();
++    const auto process = system.IsPoweredOn() ? system.Kernel().GetCurrentProcess() : nullptr;
++    if (!process) {
++        return;
++    }
++    for (int i = 0; i < g.nw; i++) {
++        if (strip) {
++            system.Memory().UnregisterWatchpoint(*process, g.w[i].addr, g.w[i].len);
++        } else {
++            system.Memory().RegisterWatchpoint(*process, g.w[i].addr, g.w[i].len);
++        }
++    }
++}
++
++static int WatchAdd(Kernel::Process& process, uint32_t addr, uint32_t len, uint32_t kind) {
++    System& system = System::GetInstance();
++    if (len == 0 || len > MaxWatchLen || kind < 1 || kind > 3 || static_cast<uint64_t>(addr) + len > 0x100000000ull) {
++        return -3;
++    }
++    for (int i = 0; i < g.nw; i++) {
++        if (g.w[i].addr == addr && g.w[i].len == len && g.w[i].kind == kind) {
++            return g.nw; // already listed
++        }
++    }
++    if (g.nw >= MaxWatch) {
++        return -1;
++    }
++    // Every page must be mapped: RegisterWatchpoint cannot watch an unmapped page and would log and skip it.
++    for (uint64_t a = addr & ~0xFFFull; a < static_cast<uint64_t>(addr) + len; a += 0x1000) {
++        if (!system.Memory().IsValidVirtualAddress(process, static_cast<uint32_t>(a))) {
++            return -4;
++        }
++    }
++    system.Memory().RegisterWatchpoint(process, addr, len);
++    g.w[g.nw++] = {addr, len, kind};
++    ::Memory::g_watch_hook = &WatchHook;
++    return g.nw;
++}
++
++static int WatchDel(Kernel::Process& process, uint32_t addr, uint32_t len, uint32_t kind) {
++    for (int i = 0; i < g.nw; i++) {
++        if (g.w[i].addr == addr && g.w[i].len == len && g.w[i].kind == kind) {
++            System::GetInstance().Memory().UnregisterWatchpoint(process, addr, len);
++            g.w[i] = g.w[--g.nw];
++            g.w[g.nw] = {};
++            return g.nw;
++        }
++    }
++    return -3;
 +}
 +
 +} // namespace Core::LazDbg
@@ -512,7 +943,38 @@
 +    std::memcpy(out, v, sizeof(v));
 +    g.have_record = false;
 +    g.stopped = false;
++    if (r.reason == LazDbg::ReasonWatchpoint && LazDbg::g_exact_watch) {
++        // exact route: the resume re-runs the stopped access once; that run is not a second hit
++        g.suppress = true;
++        g.sup_addr = r.addr;
++        g.sup_kind = r.kind;
++        g.sup_core = r.core;
++    }
 +    return 1;
++}
++
++// op 1 add, 2 del, 3 clear; kind 1 read, 2 write, 3 both; len 1..4096. Returns the count after, -1 (list full), -3 (bad
++// argument or no process), -4 (a page of the range is unmapped). Watches work under the JIT and the interpreter. A watch
++// stop is reason 9 in lazpy_stop; with citra_lazpy_exact_watch on its pc is the accessing instruction (pc_exact 1).
++extern "C" int lazpy_watch(int op, uint32_t addr, uint32_t len, uint32_t kind) {
++    System& system = System::GetInstance();
++    const auto process = system.IsPoweredOn() ? system.Kernel().GetCurrentProcess() : nullptr;
++    if (!process) {
++        return -3;
++    }
++    if (op == 1) {
++        return LazDbg::WatchAdd(*process, addr, len, kind);
++    }
++    if (op == 2) {
++        return LazDbg::WatchDel(*process, addr, len, kind);
++    }
++    if (op == 3) {
++        LazDbg::SetWatchPagesStripped(true);
++        LazDbg::g.nw = 0;
++        LazDbg::g.w = {};
++        return 0;
++    }
++    return -3;
 +}
 +
 +// n single steps of the stopped thread (else core 0's current thread). Returns the steps done (>= 1), -2 (no
