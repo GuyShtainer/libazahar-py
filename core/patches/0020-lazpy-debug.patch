@@ -26,13 +26,13 @@
 +namespace Dynarmic::A32 {
 +class IREmitter;
 +bool LazpyEmitBreakpoint(IREmitter& ir, std::uint32_t pc);
-+void LazpyEmitPreAccess(IREmitter& ir);
++void LazpyEmitPreAccess(IREmitter& ir, int kind, bool arm_conditional);
 +} // namespace Dynarmic::A32
 +
  #ifndef SIGILL
  constexpr u32 SIGILL = 4;
  #endif
-@@ -37,6 +49,23 @@
+@@ -37,6 +49,31 @@
          : parent(parent), svc_context(parent.system), memory(parent.memory) {}
      ~DynarmicUserCallbacks() = default;
  
@@ -43,12 +43,20 @@
 +            return !Dynarmic::A32::LazpyEmitBreakpoint(ir, pc);
 +        }
 +        if (Core::LazDbg::g_exact_watch && Core::LazDbg::g.nw > 0) {
++            int kind = 0;
++            bool arm_conditional = false;
 +            if (const auto w = memory.Read32OrNullopt(pc & ~3u)) {
 +                const std::uint32_t word = is_thumb ? (*w >> ((pc & 2u) * 8u)) : *w;
-+                if (Core::LazDbg::MemClass(is_thumb, word) != 0) {
-+                    Dynarmic::A32::LazpyEmitPreAccess(ir);
++                const int cls = Core::LazDbg::MemClass(is_thumb, word);
++                if (cls != 0) {
++                    const bool ext = !is_thumb && cls == 1 &&
++                                     ((word & 0x0C000000u) == 0x0C000000u || (word & 0xFF000000u) == 0xF4000000u);
++                    kind = ext ? 3 : cls;
++                    arm_conditional = !is_thumb && (word >> 28) != 0xEu && (word >> 28) != 0xFu;
 +                }
 +            }
++            // always called: it also clears a pending snapshot left from the instruction before
++            Dynarmic::A32::LazpyEmitPreAccess(ir, kind, arm_conditional);
 +        }
 +        return true;
 +    }
@@ -56,7 +64,7 @@
      std::optional<std::uint32_t> MemoryReadCode(VAddr vaddr) override {
          return memory.Read32OrNullopt(vaddr);
      }
-@@ -87,6 +116,10 @@
+@@ -87,6 +124,10 @@
      }
  
      void CallSVC(std::uint32_t swi) override {
@@ -67,11 +75,13 @@
          svc_context.CallSVC(swi);
      }
  
-@@ -97,6 +130,53 @@
+@@ -97,6 +138,55 @@
          case Dynarmic::A32::Exception::DecodeError:
          case Dynarmic::A32::Exception::NoExecuteFault:
              break;
-+        case Dynarmic::A32::Exception::LazpyPreAccess: {
++        case Dynarmic::A32::Exception::LazpyPreAccess:
++        case Dynarmic::A32::Exception::LazpyPreAccessAtomic:
++        case Dynarmic::A32::Exception::LazpyPreAccessExt: {
 +            // libazahar-py (patch 0020): the registers just before a memory instruction (exact watch route)
 +            auto& dbg = Core::LazDbg::g;
 +            const u32 id = parent.GetID();
@@ -80,14 +90,14 @@
 +            }
 +            auto& sn = dbg.snap[id];
 +            sn.gpr = parent.jit->Regs();
-+            sn.ext = parent.jit->ExtRegs();
++            sn.has_ext = exception == Dynarmic::A32::Exception::LazpyPreAccessExt;
++            if (sn.has_ext) {
++                sn.ext = parent.jit->ExtRegs();
++            }
 +            sn.cpsr = parent.jit->Cpsr();
 +            sn.pc = pc;
 +            sn.seq = ++dbg.snap_seq;
-+            const bool thumb = (sn.cpsr & 0x20u) != 0;
-+            const auto w = memory.Read32OrNullopt(pc & ~3u);
-+            const u32 word = !w ? 0u : (thumb ? (*w >> ((pc & 2u) * 8u)) : *w);
-+            sn.atomic = w && Core::LazDbg::MemClass(thumb, word) == 2;
++            sn.atomic = exception == Dynarmic::A32::Exception::LazpyPreAccessAtomic;
 +            sn.valid = true;
 +            return;
 +        }
@@ -121,7 +131,7 @@
          case Dynarmic::A32::Exception::Breakpoint:
  #ifdef ENABLE_GDBSTUB
              if (GDBStub::IsConnected()) {
-@@ -188,6 +268,41 @@
+@@ -188,6 +278,43 @@
  ARM_Dynarmic::~ARM_Dynarmic() = default;
  
  MICROPROFILE_DEFINE(ARM_Jit, "ARM JIT", "ARM JIT", MP_RGB(255, 64, 64));
@@ -150,7 +160,9 @@
 +    if (sn.valid && sn.seq == g.hit_seq && sn.pc == pc) {
 +        jit.Regs() = sn.gpr;
 +        jit.Regs()[15] = pc;
-+        jit.ExtRegs() = sn.ext;
++        if (sn.has_ext) {
++            jit.ExtRegs() = sn.ext;
++        }
 +        jit.SetCpsr(sn.cpsr);
 +        g.rec.pc_exact = 1;
 +        g.resume_from_watch = true;
@@ -163,7 +175,7 @@
  
  void ARM_Dynarmic::Run() {
      ASSERT(memory.GetCurrentPageTable() == current_page_table);
-@@ -197,14 +312,34 @@
+@@ -197,14 +324,34 @@
      }
  
      jit->Run();
@@ -198,7 +210,7 @@
  }
  
  void ARM_Dynarmic::SetPC(u32 pc) {
-@@ -365,6 +500,9 @@
+@@ -365,6 +512,9 @@
      }
      config.coprocessors[15] = std::make_shared<DynarmicCP15>(cp15_state);
      config.define_unpredictable_behaviour = true;
@@ -663,7 +675,7 @@
   */
  
  #include "dynarmic/frontend/A32/translate/impl/a32_translate_impl.h"
-@@ -108,3 +109,25 @@
+@@ -108,3 +109,44 @@
  }
  
  }  // namespace Dynarmic::A32
@@ -685,8 +697,27 @@
 +
 +// libazahar-py (patch 0020): emit a snapshot request before the instruction at the current location; the block goes on.
 +namespace Dynarmic::A32 {
-+void LazpyEmitPreAccess(IREmitter& ir) {
-+    ir.ExceptionRaised(Exception::LazpyPreAccess);
++void LazpyFlushPreAccess(IREmitter& ir, int kind);
++void LazpyEmitPreAccess(IREmitter& ir, int kind, bool arm_conditional) {
++    // kind: 0 none, 1 memory, 2 atomic, 3 memory that can touch the extension registers. A conditional instruction
++    // gets its snapshot only after the condition is resolved (an exception emitted first would make the block
++    // non-empty and the condition check would end the block at the same location again, for ever).
++    ir.lazpy_pending_pre = 0;
++    if (kind == 0) {
++        return;
++    }
++    const bool conditional = ir.current_location.TFlag() ? ir.current_location.IT().IsInITBlock() : arm_conditional;
++    if (conditional) {
++        ir.lazpy_pending_pre = kind;
++        return;
++    }
++    LazpyFlushPreAccess(ir, kind);
++}
++
++void LazpyFlushPreAccess(IREmitter& ir, int kind) {
++    ir.ExceptionRaised(kind == 2 ? Exception::LazpyPreAccessAtomic
++                       : kind == 3 ? Exception::LazpyPreAccessExt
++                                   : Exception::LazpyPreAccess);
 +}
 +}  // namespace Dynarmic::A32
 --- a/externals/dynarmic/src/dynarmic/interface/A32/config.h
@@ -699,7 +730,7 @@
   */
  
  #pragma once
-@@ -55,6 +56,10 @@
+@@ -55,6 +56,14 @@
      /// Attempted to execute a code block at an address for which MemoryReadCode returned std::nullopt.
      /// (Intended to be used to emulate memory protection faults.)
      NoExecuteFault,
@@ -707,6 +738,10 @@
 +    LazpyBreakpoint,
 +    /// libazahar-py: a register snapshot emitted before a memory instruction (exact watch route); does not end the block.
 +    LazpyPreAccess,
++    /// libazahar-py: the same for an atomic instruction (LDREX/STREX/SWP class).
++    LazpyPreAccessAtomic,
++    /// libazahar-py: the same for a coprocessor load/store or ASIMD transfer (the extension registers are saved too).
++    LazpyPreAccessExt,
  };
  
  /// These function pointers may be inserted into compiled code.
@@ -729,9 +764,148 @@
          Optimization::A32GetSetElimination(ir_block, {.convert_nzc_to_nz = true});
          Optimization::DeadCodeElimination(ir_block);
      }
+--- a/externals/dynarmic/src/dynarmic/backend/arm64/emit_arm64_a32.cpp
++++ b/externals/dynarmic/src/dynarmic/backend/arm64/emit_arm64_a32.cpp
+@@ -1,11 +1,14 @@
+ /* This file is part of the dynarmic project.
+  * Copyright (c) 2022 MerryMage
+  * SPDX-License-Identifier: 0BSD
++ * Modified by libazahar-py, 2026: patch 0020 does not sync the cycle counters around the pre-access snapshot callback (0BSD).
+  */
+ 
+ #include <mcl/bit/bit_field.hpp>
+ #include <oaknut/oaknut.hpp>
+ 
++#include "dynarmic/interface/A32/config.h"
++
+ #include "dynarmic/backend/arm64/a32_jitstate.h"
+ #include "dynarmic/backend/arm64/abi.h"
+ #include "dynarmic/backend/arm64/emit_arm64.h"
+@@ -613,7 +616,11 @@
+     auto args = ctx.reg_alloc.GetArgumentInfo(inst);
+     ctx.reg_alloc.PrepareForCall();
+ 
+-    if (ctx.conf.enable_cycle_counting) {
++    // libazahar-py (patch 0020): the pre-access snapshot callback does not sync the cycle counters; a tight loop of
++    // few-tick blocks would otherwise credit each call as 0 ticks (the timer scales and truncates) and never end the slice.
++    const u64 lazpy_exc = args[1].GetImmediateU64();
++    const bool lazpy_pre = lazpy_exc == static_cast<u64>(A32::Exception::LazpyPreAccess) || lazpy_exc == static_cast<u64>(A32::Exception::LazpyPreAccessAtomic) || lazpy_exc == static_cast<u64>(A32::Exception::LazpyPreAccessExt);
++    if (ctx.conf.enable_cycle_counting && !lazpy_pre) {
+         code.LDR(X1, SP, offsetof(StackLayout, cycles_to_run));
+         code.SUB(X1, X1, Xticks);
+         EmitRelocation(code, ctx, LinkTarget::AddTicks);
+@@ -623,7 +630,7 @@
+     code.MOV(W2, args[1].GetImmediateU32());
+     EmitRelocation(code, ctx, LinkTarget::ExceptionRaised);
+ 
+-    if (ctx.conf.enable_cycle_counting) {
++    if (ctx.conf.enable_cycle_counting && !lazpy_pre) {
+         EmitRelocation(code, ctx, LinkTarget::GetTicksRemaining);
+         code.STR(X0, SP, offsetof(StackLayout, cycles_to_run));
+         code.MOV(Xticks, X0);
+--- a/externals/dynarmic/src/dynarmic/backend/x64/a32_emit_x64.cpp
++++ b/externals/dynarmic/src/dynarmic/backend/x64/a32_emit_x64.cpp
+@@ -1,6 +1,7 @@
+ /* This file is part of the dynarmic project.
+  * Copyright (c) 2016 MerryMage
+  * SPDX-License-Identifier: 0BSD
++ * Modified by libazahar-py, 2026: patch 0020 does not sync the cycle counters around the pre-access snapshot callback (0BSD).
+  */
+ 
+ #include "dynarmic/backend/x64/a32_emit_x64.h"
+@@ -9,6 +10,8 @@
+ #include <optional>
+ #include <utility>
+ 
++#include "dynarmic/interface/A32/config.h"
++
+ #include <fmt/format.h>
+ #include <fmt/ostream.h>
+ #include <mcl/assert.hpp>
+@@ -763,7 +766,12 @@
+     code.SwitchMxcsrOnExit();
+ 
+     ctx.reg_alloc.HostCall(nullptr);
+-    if (conf.enable_cycle_counting) {
++    // libazahar-py (patch 0020): the pre-access snapshot callback does not sync the cycle counters (see the arm64 emitter)
++    const bool lazpy_pre = [&] {
++        const u64 e = inst->GetArg(1).GetImmediateAsU64();
++        return e == static_cast<u64>(A32::Exception::LazpyPreAccess) || e == static_cast<u64>(A32::Exception::LazpyPreAccessAtomic) || e == static_cast<u64>(A32::Exception::LazpyPreAccessExt);
++    }();
++    if (conf.enable_cycle_counting && !lazpy_pre) {
+         code.mov(code.ABI_PARAM2, qword[rsp + ABI_SHADOW_SPACE + offsetof(StackLayout, cycles_to_run)]);
+         code.sub(code.ABI_PARAM2, qword[rsp + ABI_SHADOW_SPACE + offsetof(StackLayout, cycles_remaining)]);
+         Devirtualize<&A32::UserCallbacks::AddTicks>(conf.callbacks).EmitCall(code);
+@@ -779,7 +787,9 @@
+         code.mov(param[1], exception);
+     });
+ 
+-    if (conf.enable_cycle_counting) {
++    if (lazpy_pre) {
++        code.SwitchMxcsrOnEntry();
++    } else if (conf.enable_cycle_counting) {
+         Devirtualize<&A32::UserCallbacks::GetTicksRemaining>(conf.callbacks).EmitCall(code);
+         code.mov(qword[rsp + ABI_SHADOW_SPACE + offsetof(StackLayout, cycles_to_run)], code.ABI_RETURN);
+         code.mov(qword[rsp + ABI_SHADOW_SPACE + offsetof(StackLayout, cycles_remaining)], code.ABI_RETURN);
+--- a/externals/dynarmic/src/dynarmic/frontend/A32/a32_ir_emitter.h
++++ b/externals/dynarmic/src/dynarmic/frontend/A32/a32_ir_emitter.h
+@@ -1,6 +1,7 @@
+ /* This file is part of the dynarmic project.
+  * Copyright (c) 2016 MerryMage
+  * SPDX-License-Identifier: 0BSD
++ * Modified by libazahar-py, 2026: patch 0020 adds lazpy_pending_pre (0BSD).
+  */
+ 
+ #pragma once
+@@ -32,6 +33,7 @@
+             : IR::IREmitter(block), current_location(descriptor), arch_version(arch_version) {}
+ 
+     LocationDescriptor current_location;
++    int lazpy_pending_pre = 0; // libazahar-py: a pre-access snapshot to emit once the instruction's condition is resolved
+ 
+     size_t ArchVersion() const;
+ 
+--- a/externals/dynarmic/src/dynarmic/frontend/A32/translate/conditional_state.cpp
++++ b/externals/dynarmic/src/dynarmic/frontend/A32/translate/conditional_state.cpp
+@@ -1,6 +1,7 @@
+ /* This file is part of the dynarmic project.
+  * Copyright (c) 2020 MerryMage
+  * SPDX-License-Identifier: 0BSD
++ * Modified by libazahar-py, 2026: patch 0020 emits the pending pre-access snapshot once the condition passed (0BSD).
+  */
+ 
+ #include "dynarmic/frontend/A32/translate/conditional_state.h"
+@@ -27,7 +28,7 @@
+     return std::all_of(ir.block.begin(), ir.block.end(), [](const IR::Inst& inst) { return !inst.WritesToCPSR(); });
+ }
+ 
+-bool IsConditionPassed(TranslatorVisitor& v, IR::Cond cond) {
++static bool IsConditionPassedImpl(TranslatorVisitor& v, IR::Cond cond) {
+     ASSERT_MSG(v.cond_state != ConditionalState::Break,
+                "This should never happen. We requested a break but that wasn't honored.");
+ 
+@@ -79,4 +80,18 @@
+     return true;
+ }
+ 
++void LazpyFlushPreAccess(IREmitter& ir, int kind);
++
++bool IsConditionPassed(TranslatorVisitor& v, IR::Cond cond) {
++    const bool passed = IsConditionPassedImpl(v, cond);
++    if (v.ir.lazpy_pending_pre != 0) {
++        const int kind = v.ir.lazpy_pending_pre;
++        v.ir.lazpy_pending_pre = 0;
++        if (passed) {
++            LazpyFlushPreAccess(v.ir, kind);
++        }
++    }
++    return passed;
++}
++
+ }  // namespace Dynarmic::A32
 --- /dev/null
 +++ b/src/citra_libretro/lazpy_debug.h
-@@ -0,0 +1,115 @@
+@@ -0,0 +1,116 @@
 +// Copyright 2026 libazahar-py
 +// Licensed under GPLv2 or any later version
 +// Modified by libazahar-py, 2026: new file (patch 0020). Debug state shared by the translate hook, RunLoop and the
@@ -784,6 +958,7 @@
 +struct Snap {
 +    bool valid = false;
 +    bool atomic = false;
++    bool has_ext = false; // ext[] was saved (a coprocessor or ASIMD transfer); other instructions leave them alone
 +    uint32_t pc = 0, seq = 0, cpsr = 0;
 +    std::array<uint32_t, 16> gpr{};
 +    std::array<uint32_t, 64> ext{};
