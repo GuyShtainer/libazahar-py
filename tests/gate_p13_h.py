@@ -280,7 +280,6 @@ def check_touch(ctx: Ctx) -> str:
     from libazahar import Emulator, Touch
     import testapp_log
     os.environ["LAZ_HOST"] = str(ctx.host)
-    Emulator._check_touch = lambda self, items: None            # the stereo refusal is lane P's to lift
     results = []
     for x, y in ((200, 100), (250, 60), (0, 0), (319, 239)):
         seed = ctx.out / f"seed-touch{x}"

@@ -156,6 +156,42 @@ def _print_watch(result: RunResult, args: argparse.Namespace) -> None:
     print(" ".join([f"watch frame={row.frame} status={row.status}"] + fields))
 
 
+# ---- --break and --watchpoint (USING section 12d) ----
+def _break_target(text: str) -> Any:
+    """One ``--break`` value: an address (0x hex or decimal) as an int, else a symbol name (``NAME`` or ``NAME+OFFSET``)."""
+    if not text:
+        raise UsageError("--break: expected ADDR or SYMBOL")
+    if not _elf.is_number(text):
+        return text
+    return int(text, 16) if text[:2] in ("0x", "0X") else int(text, 10)
+
+
+def _watchpoint_spec(text: str) -> Tuple[Any, int, str]:
+    """One ``--watchpoint TARGET[:LEN][:r|w|rw]`` as ``(target, length, kind)`` (defaults 4 and ``w``); a UsageError names it."""
+    parts = text.split(":")
+    if not parts[0] or len(parts) > 3:
+        raise UsageError(f"--watchpoint {text!r}: expected TARGET[:LEN][:r|w|rw]")
+    length, kind = 4, "w"
+    rest = parts[1:]
+    if rest and re.fullmatch(r"[0-9]+", rest[0]):
+        length = int(rest.pop(0))
+    if rest:
+        kind = rest.pop(0)
+    if rest or kind not in ("r", "w", "rw"):
+        raise UsageError(f"--watchpoint {text!r}: expected TARGET[:LEN][:r|w|rw], the kind is r, w or rw")
+    if not 1 <= length <= 4096:
+        raise UsageError(f"--watchpoint {text!r}: LEN must be 1..4096, not {length}")
+    return _break_target(parts[0]), length, kind
+
+
+def _debug_stop(result: RunResult, emu: Any) -> Optional[Dict[str, Any]]:
+    """The registers (r0-r15 and cpsr) of a debug stop, read before the emulator closes; None when the batch did not stop on one."""
+    if result.stop is None or emu.closed:
+        return None
+    regs = emu.regs()
+    return {"r": list(regs.r), "cpsr": regs.cpsr}
+
+
 # ---- JSON ----
 def to_jsonable(value: Any) -> Any:
     """``value`` as plain JSON data: dataclasses by their fields, paths as text, tuples as lists, dict keys as text.
@@ -215,9 +251,11 @@ def _sd_pairs(args: argparse.Namespace) -> Tuple[List[Tuple[Path, str]], List[Tu
 
 
 def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir: Path,
-              watch: List[Tuple[int, int]]) -> Tuple[RunResult, Optional[Any], Optional[List[Dict[str, Any]]]]:
-    """Boot, run, save; returns the result, the SaveInfo (None unless ``--save`` and the guest did not exit) and the
-    ``--domains`` rows (None without the flag or after a guest exit)."""
+              watch: List[Tuple[int, int]]
+              ) -> Tuple[RunResult, Optional[Any], Optional[List[Dict[str, Any]]], Optional[Dict[str, Any]]]:
+    """Boot, run, save; returns the result, the SaveInfo (None unless ``--save`` and the guest did not exit and did not
+    stop on a debug stop, where a save would be refused), the ``--domains`` rows (None without the flag or after a guest
+    exit) and the registers of a debug stop (None without one)."""
     files, links = _sd_pairs(args)
     placed = bool(files or links)           # --sd-file / --sd-link: the SD is built here, as the live holder builds it
     kwargs: Dict[str, Any] = {"state": args.state, "sd_seed": None if placed else args.sd_seed}
@@ -235,6 +273,10 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         kwargs["stereo"] = True
     if args.mic is not None:
         kwargs["mic"] = args.mic
+    if args.home:
+        kwargs["home"] = True
+    if args.exact_watch:
+        kwargs["exact_watch"] = True
     run_kwargs: Dict[str, Any] = {"watch": watch, "watch_every": args.watch_every} if watch else {}
     run_kwargs.update(exact_inputs=args.exact_inputs, stop_on_fault=args.stop_on_fault)
     sd = sd_folder(workdir)
@@ -243,10 +285,16 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
     with Emulator(args.app, workdir, **kwargs) as emu:
         if placed and args.state is not None:
             _live_sd.populate(sd, args.sd_seed, files, links)
+        for target in args.break_:
+            emu.breakpoints.add(_break_target(target))
+        for text in args.watchpoint:
+            target, length, kind = _watchpoint_spec(text)
+            emu.watchpoints.add(target, length, kind)
         result = emu.run(args.frames, inputs=inputs, shots=args.shot, **run_kwargs)
+        regs = _debug_stop(result, emu)
         domains = _domain_rows(emu) if args.domains else None
-        saved = emu.save_state(args.save) if args.save and not emu.closed else None
-    return result, saved, domains
+        saved = emu.save_state(args.save) if args.save and not emu.closed and result.stop is None else None
+    return result, saved, domains, regs
 
 
 def _domain_rows(emu: Emulator) -> Optional[List[Dict[str, Any]]]:
@@ -257,7 +305,7 @@ def _domain_rows(emu: Emulator) -> Optional[List[Dict[str, Any]]]:
 
 
 def _print_result(result: RunResult, saved: Optional[Any], workdir: Path, args: argparse.Namespace,
-                  domains: Optional[List[Dict[str, Any]]] = None) -> None:
+                  domains: Optional[List[Dict[str, Any]]] = None, regs: Optional[Dict[str, Any]] = None) -> None:
     print(f"frames={result.frames} stop={result.stopped_by} first={result.first_frame} last={result.last_frame} "
           f"vblanks={result.vblanks} wall={result.wall_s:.3f}")
     for frame in sorted(result.shots):
@@ -268,6 +316,11 @@ def _print_result(result: RunResult, saved: Optional[Any], workdir: Path, args: 
     if result.fault is not None:
         f = result.fault
         print(f"fault {f.kind} addr={f.addr:#x} pc={f.pc:#x} size={f.size} frame={f.frame} count={f.count}")
+    if result.stop is not None:
+        s = result.stop
+        print(f"stop {s.reason} addr={s.addr:#x} value={s.value:#x} size={s.size} pc={s.pc:#x} pc_exact={s.pc_exact} tid={s.tid}")
+    if regs is not None:
+        print(" ".join([f"r{i}={v:#x}" for i, v in enumerate(regs["r"])] + [f"cpsr={regs['cpsr']:#x}"]))
     for row in domains or ():
         print(f"domain {row['name']} base={row['base']:#010x} size={row['size']:#x}")
     if saved is not None:
@@ -303,8 +356,12 @@ def command_run(args: argparse.Namespace) -> int:
         _check_batch(args.frames, args.shot, inputs)
         watch = _check_watch(args)
         _sd_pairs(args)
+        for target in args.break_:
+            _break_target(target)
+        for text in args.watchpoint:
+            _watchpoint_spec(text)
         workdir = Path(args.workdir) if args.workdir is not None else Path(tempfile.mkdtemp(prefix="libazahar-run-"))
-        result, saved, domains = _run_once(args, inputs, workdir, watch)
+        result, saved, domains, regs = _run_once(args, inputs, workdir, watch)
     except LibAzaharError as exc:
         return _report_failure(args, exc, workdir)
     except OSError as exc:
@@ -314,14 +371,15 @@ def command_run(args: argparse.Namespace) -> int:
         code = EXIT_GUEST_ERROR
     if args.json:
         body = {"ok": code == EXIT_OK, "exit_code": code, "workdir": str(workdir.resolve()),
-                "result": to_jsonable(result), "saved": to_jsonable(saved), "fault": to_jsonable(result.fault)}
+                "result": to_jsonable(result), "saved": to_jsonable(saved), "fault": to_jsonable(result.fault),
+                "stop": to_jsonable(result.stop), "regs": regs}
         if args.watch:
             body["watch"] = _watch_json(result)
         if args.domains:
             body["domains"] = domains
         print(json.dumps(body))
     else:
-        _print_result(result, saved, workdir.resolve(), args, domains)
+        _print_result(result, saved, workdir.resolve(), args, domains, regs)
     return code
 
 
@@ -507,9 +565,18 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--motion", action="store_true",
                      help="let the guest read the script's accel and gyro fields (citra_enable_motion=enabled; USING 6b)")
     run.add_argument("--stereo", action="store_true",
-                     help="render both eyes (side-by-side-full, factor 2): each --shot also saves <prefix>_right.png; touch is refused (USING 9)")
+                     help="render both eyes (side-by-side-full, factor 2): each --shot also saves <prefix>_right.png; touch is accepted in left-eye coordinates (USING 9)")
     run.add_argument("--mic", type=Path, metavar="FILE",
                      help="a WAV the guest hears as the microphone (8 or 16 bit PCM, mono or stereo, 8-192 kHz, at most 87 s at 48 kHz; USING 12c)")
+    run.add_argument("--break", dest="break_", action="append", default=[], metavar="ADDR|SYM",
+                     help="stop at this code address (0x hex, decimal, or NAME[+OFFSET] from the ELF); repeatable, at most 64; "
+                          "our core only, JIT only (USING 12d)")
+    run.add_argument("--watchpoint", action="append", default=[], metavar="TARGET[:LEN][:r|w|rw]",
+                     help="stop on an access to LEN bytes (1..4096, default 4) at TARGET, kind r, w or rw (default w); "
+                          "repeatable, at most 16; not --watch, which samples memory (USING 12d)")
+    run.add_argument("--home", action="store_true", help="let the script press HOME (Emulator(home=True); USING 4)")
+    run.add_argument("--exact-watch", action="store_true",
+                     help="a watch stop reports the accessing instruction as pc (pc_exact; USING 12d)")
     run.add_argument("--domains", action="store_true",
                      help="after the run, list the guest's memory domains (name, base, size; our core only)")
     run.add_argument("--timeout", type=float, metavar="S", help="no-progress limit in seconds (default 30)")

@@ -160,9 +160,8 @@ def check_gyro(ctx: Ctx) -> str:
 
 
 def check_touch(ctx: Ctx) -> str:
-    """Under side-by-side-full stereo a touch at x=200 (right-eye copy with the current host mapping) reads 40, not 320 (the host's present mapping)."""
+    """Under side-by-side-full stereo a touch is accepted and read back in the left-eye coordinates it was given (x=200 reads 200; the host's mapping since H)."""
     from libazahar import Emulator, Touch
-    Emulator._check_touch = lambda self, items: None            # the refusal is lane P's to lift
     results = []
     for x, y in ((200, 100), (250, 60)):
         import testapp_log
@@ -178,8 +177,7 @@ def check_touch(ctx: Ctx) -> str:
         need(len(frames) >= 10, f"touch ({x},{y}): only {len(frames)} touched rows")
         seen = {(r["tx"], r["ty"]) for r in frames[10:]}
         results.append(((x, y), sorted(seen)))
-    # x: the right-eye copy minus width / 2 (200 -> 40, 250 -> 140); y is the host's present 400x480 mapping doubled
-    want = {(200, 100): [(40, 200)], (250, 60): [(140, 120)]}
+    want = {(200, 100): [(200, 100)], (250, 60): [(250, 60)]}
     for point, seen in results:
         need(seen == want[point], f"touch {point}: guest read {seen}, want {want[point]}")
     return "; ".join(f"touch {p} -> {s}" for p, s in results)
