@@ -109,6 +109,10 @@ int azh_core_open(const char *path)
                         path);
     }
     azh_g.is_lazpy = bound;
+    if (azh__dbg_bind(c->dl) < 0) {
+        return azh_fail(AZH_E_CORE, "our core has only some of lazpy_break, lazpy_stop, lazpy_step, lazpy_regs, lazpy_set_reg: half-exported core %s",
+                        path);
+    }
     return check_version();
 }
 

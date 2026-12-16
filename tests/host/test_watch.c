@@ -29,7 +29,7 @@ static void test_mem_code(void)
 }
 
 /* the largest frames that fit at this every, for the entries w[0..n) */
-static void largest(const azh_watch *w, int32_t n, int32_t every, const char *name)
+static void largest(const azh_watch_t *w, int32_t n, int32_t every, const char *name)
 {
     uint32_t rb = 0u;
     uint32_t tw = 0u;
@@ -50,8 +50,8 @@ static void largest(const azh_watch *w, int32_t n, int32_t every, const char *na
 
 static void test_plan(void)
 {
-    azh_watch w[AZH_MAX_WATCH + 1];
-    azh_watch two[2] = { { 0x00122dd8u, 8u }, { 0x08000000u, 8u } };
+    azh_watch_t w[AZH_MAX_WATCH + 1];
+    azh_watch_t two[2] = { { 0x00122dd8u, 8u }, { 0x08000000u, 8u } };
     uint32_t rb = 0u;
     uint32_t tw = 0u;
     uint32_t rm = 0u;

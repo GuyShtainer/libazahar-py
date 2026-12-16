@@ -81,6 +81,7 @@ int azh__clear_tree(const char *dir) { (void)dir; return AZH_E_IO; }
 int azh__copy_tree(const char *src, const char *dst) { (void)src; (void)dst; return AZH_E_IO; }
 int azh__run_one_frame(int64_t *run_ns) { (void)run_ns; return AZH_E_IO; }
 int azh__sd_root(char *buf, size_t cap) { (void)buf; (void)cap; return AZH_E_IO; }
+int azh__dbg_stopped(void) { return 0; }
 
 int main(void)
 {

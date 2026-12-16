@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define AZH_ABI_VERSION 9                       /* 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
+#define AZH_ABI_VERSION 10                      /* 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
                                                    4: azh_threads (core lazpy.2) */
 #define AZH_STATE_META_ABI 3                    /* the abi= of a state's meta file: states did not change in 4 or 5 */
 
@@ -24,7 +24,16 @@ enum { AZH_SCREEN_TOP = 1, AZH_SCREEN_BOTTOM = 2, AZH_SCREEN_BOTH = 3,
        AZH_SCREEN_RIGHT = 4 /* ABI 9: the right eye, only with citra_render_3d=side-by-side-full */, AZH_SCREEN_ALL = 7 };
 enum { AZH_FMT_PNG = 0, AZH_FMT_RAW = 1 };    /* RAW = RGBA8 into the map's pixel area (the top rect must be 400x240: factor 1, or stereo) */
 enum { AZH_STOP_FRAMES = 0, AZH_STOP_SD_TEXT = 1, AZH_STOP_DEBUG_TEXT = 2, AZH_STOP_GUEST_BREAK = 3,
-       AZH_STOP_GUEST_EXITED = 4, AZH_STOP_GUEST_ERROR = 5, AZH_STOP_WALL_LIMIT = 6, AZH_STOP_FAULT = 7 /* ABI 6: stop_on_fault */ };
+       AZH_STOP_GUEST_EXITED = 4, AZH_STOP_GUEST_ERROR = 5, AZH_STOP_WALL_LIMIT = 6, AZH_STOP_FAULT = 7 /* ABI 6: stop_on_fault */,
+       AZH_STOP_BREAKPOINT = 8 /* ABI 10: a listed breakpoint hit (core lazpy.4); the batch ends there, the frame may be open */,
+       AZH_STOP_WATCHPOINT = 9 /* ABI 10: a watchpoint hit (core with lazpy_watch) */,
+       AZH_STOP_THREAD_SWITCH = 10 /* ABI 10: a step ended because the stepped thread blocked or exited */ };
+enum { AZH_DBG_ADD = 1, AZH_DBG_DEL = 2, AZH_DBG_CLEAR = 3 };    /* ABI 10: the op of azh_break and azh_watch */
+enum { AZH_WATCH_READ = 1, AZH_WATCH_WRITE = 2, AZH_WATCH_RW = 3 };   /* ABI 10: the kind of azh_watch (a bit mask) */
+#define AZH_REGS_N 83                          /* ABI 10: r0-r15, cpsr, 64 VFP words, fpscr, fpexc */
+#define AZH_TID_STOPPED 0xFFFFFFFFu            /* ABI 10: the tid of azh_regs / azh_set_reg that means the stopped thread */
+#define AZH_STEP_MAX 10000u                    /* ABI 10: the most instructions one azh_step takes (the core's cap) */
+#define AZH_BREAK_MAX 64                       /* ABI 10: the core's breakpoint list size */
 enum { AZH_FAULT_LOAD = 1, AZH_FAULT_STORE = 2 };      /* azh_result.fault_kind (the core's lazpy_fault kind) */
 
 #define AZH_MAX_SHOTS 64
@@ -68,7 +77,9 @@ enum { AZH_FAULT_LOAD = 1, AZH_FAULT_STORE = 2 };      /* azh_result.fault_kind 
 #define AZH_WATCH_AREA_BYTES 4194304           /* header + rows (fixed 4 MiB) */
 #define AZH_WATCH_HDR_BYTES 64
 #define AZH_WATCH_ROW_HDR 16
-typedef struct { uint32_t addr, words; } azh_watch;      /* guest virtual address, u32 words to read there */
+struct azh_watch { uint32_t addr, words; };             /* guest virtual address, u32 words to read there (ABI 10: the function azh_watch and a type azh_watch
+                                                           cannot share one C name, so the struct is "struct azh_watch" plus azh_watch_t, as azh_stats) */
+typedef struct azh_watch azh_watch_t;
 typedef struct { char name[32]; int32_t offset, size; } azh_field;
 #define AZH_THREAD_CURRENT 1u                  /* azh_thread.flags: the current thread of its core (live CPU) */
 #define AZH_THREAD_NO_PID 0xFFFFFFFFu          /* azh_thread.pid of a thread with no owner process */
@@ -87,7 +98,7 @@ typedef struct {
     int32_t sd_from_end;                   /* 1: the SD matcher starts at the file's size when the batch starts */
     int32_t n_watch;                       /* ABI 3: watch entries (0: no rows); our core only */
     int32_t watch_every;                   /* one row every this many batch frames (0 means 1) */
-    azh_watch watch[AZH_MAX_WATCH];
+    azh_watch_t watch[AZH_MAX_WATCH];
     int32_t exact_inputs;                  /* ABI 6: 1: every guest read between VBlank N and N+1 sees record N; core lazpy.3 */
     int32_t stop_on_fault;                 /* ABI 6: 1: stop at the end of the frame of the first unmapped CPU load/store */
 } azh_batch;
@@ -101,6 +112,9 @@ typedef struct { int64_t frames_run, first_frame, last_frame; int32_t stop_reaso
                  int32_t fault_count;              /* faults seen in the batch up to the stop (0: none, or stop_on_fault off) */
                  uint32_t fault_addr, fault_pc;    /* the first fault's address and the JIT block's PC (approximate) */
                  int32_t fault_kind, fault_size;   /* AZH_FAULT_LOAD or _STORE; width in bytes */
+                 uint32_t stop_addr, stop_value, stop_size;   /* ABI 10: a watchpoint's address, value and width (0 for a breakpoint or a step) */
+                 uint32_t stop_pc, stop_pc_exact;  /* ABI 10: where the stop landed; pc_exact 1 when it is the instruction itself */
+                 uint32_t stop_tid;                /* ABI 10: the stopped thread (after a thread switch, the thread now running); 0 with no stop */
                } azh_result;
 
 /* the function azh_stats and a type azh_stats cannot share one C name, so the struct is "struct azh_stats" (plus the
@@ -153,6 +167,25 @@ int azh_mic_feed(const char *raw_path_or_null);
 int azh_mic_info(int64_t *delivered, int64_t *due, int32_t *state, int64_t *bytes);
         /* ABI 9. Samples handed to the core since the cursor restarted, samples due by frame count, 1 while the guest
            samples, and the live allocated feed bytes (0 with no feed). Any pointer may be NULL. */
+int azh_regs(uint32_t tid, uint32_t out[AZH_REGS_N]);
+        /* ABI 10, core lazpy.4. After azh_boot. The 83 words r0-r15, cpsr, VFP words 0-63, fpscr, fpexc of the thread tid;
+           AZH_TID_STOPPED: the stopped thread, else core 0's current one. AZH_E_ARG for a tid that does not exist,
+           AZH_E_NEEDS_LAZPY_CORE on a core without the export. */
+int azh_set_reg(uint32_t tid, uint32_t idx, uint32_t value);
+        /* ABI 10, core lazpy.4. idx is the index of azh_regs' array (0..82). Same errors as azh_regs. */
+int azh_step(uint32_t n, azh_result *out, int32_t *done);
+        /* ABI 10, core lazpy.4. After azh_boot: n (1..AZH_STEP_MAX) single steps of the stopped thread (else core 0's current
+           thread). *done gets the steps taken (it ends early on a thread switch or a breakpoint on another core). out
+           (may be NULL) is zeroed, then stop_reason is AZH_STOP_THREAD_SWITCH, AZH_STOP_BREAKPOINT or 0 (the n steps ran) and
+           stop_pc / stop_tid say where it ended. The host counts as stopped afterwards (azh_save_state is AZH_E_ORDER) until
+           the next azh_run, azh_load_state or azh_reset. */
+int azh_break(int32_t op, uint32_t addr, int32_t *count);
+        /* ABI 10, core lazpy.4, JIT only. After azh_boot. op AZH_DBG_ADD / _DEL / _CLEAR; *count (may be NULL) is the list
+           length after. AZH_E_UNSUPPORTED under the interpreter, AZH_E_ARG for a bad op or a full list (AZH_BREAK_MAX).
+           A hit ends the running azh_run with AZH_STOP_BREAKPOINT; the next azh_run continues. */
+int azh_watch(int32_t op, uint32_t addr, uint32_t len, int32_t kind, int32_t *count);
+        /* ABI 10: a data watchpoint (AZH_WATCH_*), the core's lazpy_watch(op, addr, len, kind), looked up optionally:
+           AZH_E_NEEDS_LAZPY_CORE on a core without it (core lazpy.4 before patch 0020 part 2). */
 int azh_stats(struct azh_stats *out);
 int azh_abi_layout(azh_layout *out);
 const char *azh_error(void);

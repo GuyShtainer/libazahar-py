@@ -1,7 +1,7 @@
 /* azh_internal.h: the one state struct and the prototypes shared by the host's files. Everything else is file-static.
  *
  * Function-pointer exception (C golden rule 9, documented): function pointers appear only for (1) the libretro
- * callbacks and the core's retro_* table, (2) the Vulkan interface callbacks, (3) the two Vulkan proc tables, (4) the memory exports of our core (mem.c). */
+ * callbacks and the core's retro_* table, (2) the Vulkan interface callbacks, (3) the two Vulkan proc tables, (4) the exports of our core (mem.c, dbg.c). */
 #ifndef AZH_INTERNAL_H
 #define AZH_INTERNAL_H
 
@@ -228,6 +228,16 @@ int azh__watch_check(const azh_batch *b);                   /* stock core / plan
 void azh__watch_begin(const azh_batch *b);                  /* batch start: map header, counters (no-op without entries) */
 void azh__watch_row(const azh_batch *b, int32_t i);         /* after batch frame i (1-based): a row when i % every == 0 */
 void azh__watch_finish(const azh_batch *b, int32_t frames_run, azh_result *out);  /* last-frame row, result fields */
+
+/* dbg.c (ABI 10, core lazpy.4): registers, step, breakpoints, watchpoints and the stop record */
+int azh__dbg_bind(void *core_handle);                       /* dlsym the six exports: 1 the five lazpy.4 ones bound, 0 none, -1 only some */
+int azh__dbg_after_run(void);                               /* after each retro_run: reads the stop record; 1 the frame is complete, 0 it is open (a mid-frame stop) */
+int azh__dbg_midframe(void);                                /* 1: the next retro_run continues an open frame (no mic tick, no new message state) */
+int azh__dbg_stop_now(void);                                /* the AZH_STOP_* of the record the last retro_run left, or -1 */
+void azh__dbg_fill_result(azh_result *out);                 /* zero the stop_* fields, then fill them from the last record when there is one */
+void azh__dbg_continue(void);                               /* a batch starts: the host is no longer stopped (the open frame stays open) */
+int azh__dbg_stopped(void);                                 /* 1 from a stop or a step until azh_run, azh_load_state or azh_reset: saves are refused */
+void azh__dbg_clear(void);                                  /* load and reset: no stop, no open frame, no record */
 
 /* ABI 6 (mem.c): exact inputs and the fault hook, per batch */
 int azh__core_flags_ok(const azh_batch *b);                 /* before the batch: NEEDS_LAZPY_CORE or ARG, text set */

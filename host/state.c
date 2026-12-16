@@ -352,6 +352,9 @@ int azh__state_save(const char *path, int32_t *k_out)
     if (rc != AZH_OK) {
         return rc;
     }
+    if (azh__dbg_stopped() != 0) {
+        return azh_fail(AZH_E_ORDER, "azh_save_state: the guest is stopped at a breakpoint or a step; azh_run first (D4)");
+    }
     if (join_path(mpath, sizeof mpath, path, ".meta") != AZH_OK || azh__sd_root(sd_root, sizeof sd_root) != AZH_OK) {
         return azh_fail(AZH_E_ARG, "state path too long");
     }
@@ -581,6 +584,9 @@ int azh__state_mem_save(void **buf_out, size_t *len_out, int32_t *k_out)
 
     if (rc != AZH_OK) {
         return rc;
+    }
+    if (azh__dbg_stopped() != 0) {
+        return azh_fail(AZH_E_ORDER, "azh_state_mem_save: the guest is stopped at a breakpoint or a step; azh_run first (D4)");
     }
     if (buf_out == NULL || len_out == NULL || k_out == NULL) {
         return azh_fail(AZH_E_ARG, "azh_state_mem_save: buf_out, len_out and k_out are required");

@@ -1,4 +1,4 @@
-"""ctypes mirrors of host/azhost.h (ABI 8) and the layout check against ``azh_abi_layout()``.
+"""ctypes mirrors of host/azhost.h (ABI 10) and the layout check against ``azh_abi_layout()``.
 
 The constants below are plain module integers on purpose: ``check_layout`` reads them by name at call time, so a
 changed value is caught by its ``const.<NAME>`` row of the host's table.
@@ -50,9 +50,21 @@ AZH_STOP_GUEST_EXITED = 4
 AZH_STOP_GUEST_ERROR = 5
 AZH_STOP_WALL_LIMIT = 6
 AZH_STOP_FAULT = 7
+AZH_STOP_BREAKPOINT = 8
+AZH_STOP_WATCHPOINT = 9
+AZH_STOP_THREAD_SWITCH = 10
+AZH_DBG_ADD = 1
+AZH_DBG_DEL = 2
+AZH_DBG_CLEAR = 3
+AZH_WATCH_READ = 1
+AZH_WATCH_WRITE = 2
+AZH_WATCH_RW = 3
+AZH_REGS_N = 83
+AZH_STEP_MAX = 10000
+AZH_BREAK_MAX = 64
 AZH_FAULT_LOAD = 1
 AZH_FAULT_STORE = 2
-AZH_ABI_VERSION = 9
+AZH_ABI_VERSION = 10
 AZH_STATE_META_ABI = 3
 AZH_THREAD_CURRENT = 1
 AZH_MAX_SHOTS = 64
@@ -94,7 +106,8 @@ STOP_NAMES: Dict[int, str] = {
     AZH_STOP_FRAMES: "frames", AZH_STOP_SD_TEXT: "sd_text", AZH_STOP_DEBUG_TEXT: "debug_text",
     AZH_STOP_GUEST_BREAK: "guest_break", AZH_STOP_GUEST_EXITED: "guest_exited",
     AZH_STOP_GUEST_ERROR: "guest_error", AZH_STOP_WALL_LIMIT: "wall_limit",
-    AZH_STOP_FAULT: "fault",
+    AZH_STOP_FAULT: "fault", AZH_STOP_BREAKPOINT: "breakpoint", AZH_STOP_WATCHPOINT: "watchpoint",
+    AZH_STOP_THREAD_SWITCH: "thread_switch",
 }
 
 
@@ -129,7 +142,9 @@ class Result(ctypes.Structure):
                 ("vblanks", ctypes.c_int64), ("message", ctypes.c_char * AZH_MSG_MAX),
                 ("watch_rows", ctypes.c_int32), ("watch_status", ctypes.c_int32), ("fault_frame", ctypes.c_int64),
                 ("fault_count", ctypes.c_int32), ("fault_addr", ctypes.c_uint32), ("fault_pc", ctypes.c_uint32),
-                ("fault_kind", ctypes.c_int32), ("fault_size", ctypes.c_int32)]
+                ("fault_kind", ctypes.c_int32), ("fault_size", ctypes.c_int32),
+                ("stop_addr", ctypes.c_uint32), ("stop_value", ctypes.c_uint32), ("stop_size", ctypes.c_uint32),
+                ("stop_pc", ctypes.c_uint32), ("stop_pc_exact", ctypes.c_uint32), ("stop_tid", ctypes.c_uint32)]
 
 
 class Stats(ctypes.Structure):

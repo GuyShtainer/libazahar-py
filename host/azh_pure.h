@@ -38,7 +38,7 @@ const char *azh_png_level_bad(void);
 int azh__mem_check(uint32_t addr, uint32_t len, char *err, size_t cap);      /* 0, or AZH_E_ARG with a reason */
 int azh__probe_check(uint32_t addr, uint32_t pages, char *err, size_t cap);   /* 0, or AZH_E_ARG with a reason */
 int azh__mem_code(int core_rc);              /* the core's 0/-1/-2/-3 to 0/AZH_E_ORDER/AZH_E_UNMAPPED/AZH_E_ARG/AZH_E_CORE */
-int azh__watch_plan(const azh_watch *w, int32_t n, int32_t frames, int32_t every,
+int azh__watch_plan(const azh_watch_t *w, int32_t n, int32_t frames, int32_t every,
                     uint32_t *row_bytes, uint32_t *total_words, uint32_t *rows_max, char *err, size_t cap);
 
 /* watch.c (ABI 6): the batch's exact_inputs / stop_on_fault flags, and the fault record the run loop keeps.
@@ -52,12 +52,36 @@ void azh__fault_add(azh_fault_acc *a, int64_t frame, uint32_t addr, uint32_t pc,
 /* one frame's poll result (n < 0: the hook reports none): adds it to the accumulator, returns 1 when a fault was seen.
  * The caller polls after every frame, also one whose run failed, so that frame's fault is not dropped (laz-909 N9). */
 int azh__fault_note(azh_fault_acc *a, int64_t frame, int n, uint32_t addr, uint32_t pc, uint32_t kind, uint32_t size);
+
+/* watch.c (ABI 10, core lazpy.4): the debug calls' pure parts. The core's stop record is nine words (lazpy_stop out[9]):
+ * reason addr value size pc pc_exact core tid frame_done. */
+#define AZH_DBG_REC_WORDS 9u
+typedef struct { uint32_t reason, addr, value, size, pc, pc_exact, core, tid, frame_done; } azh_dbg_rec;
+/* 0 and *r filled, or AZH_E_CORE (err says why) for a reason that is not 8, 9 or 10 or a frame_done above 1 */
+int azh__dbg_rec_decode(const uint32_t words[AZH_DBG_REC_WORDS], azh_dbg_rec *r, char *err, size_t cap);
+/* the core's reason (8, 9, 10) as the AZH_STOP_* code, else -1 */
+int azh__dbg_stop_reason(uint32_t core_reason);
+/* 1 when the frame the record stopped in was submitted (it counts as a completed frame); a record of 0 or NULL is no stop: 1 */
+int azh__dbg_frame_done(const azh_dbg_rec *r);
+/* a call that needs core lazpy.4: 0, or AZH_E_NEEDS_LAZPY_CORE with err (stock core, or no such export) */
+int azh__dbg_check(const char *who, int is_lazpy, int has_export, char *err, size_t cap);
+/* call arguments: 0 or AZH_E_ARG with err */
+int azh__dbg_step_args(uint32_t n, char *err, size_t cap);
+int azh__dbg_watch_args(int32_t op, uint32_t addr, uint32_t len, int32_t kind, char *err, size_t cap);
+/* the core's return codes as AZH_E_*: break/watch (count or -1 full, -3 bad op, -4 interpreter), step (steps or -2, -3, -5),
+ * regs and set_reg (0, -2 no such thread, -3 bad index). A non-negative break/watch/step code is AZH_OK. */
+int azh__dbg_break_code(int core_rc);
+int azh__dbg_step_code(int core_rc);
+int azh__dbg_regs_code(int core_rc);
+/* a record into the result's stop_* fields (the other fields stay) */
+void azh__dbg_result_fill(const azh_dbg_rec *r, azh_result *out);
 /* input.c */
 typedef struct { uint32_t buttons; int32_t touch_x, touch_y, touch_down, circle_x, circle_y, cstick_x, cstick_y;
                  int32_t accel_x, accel_y, accel_z, gyro_x, gyro_y, gyro_z;     /* ABI 8: milli-g, milli-deg/s */
                  uint16_t retro_mask; int16_t ptr_x, ptr_y; } azh_held;
 int azh__input_validate(const int32_t *rec, int32_t n, int32_t frames, char *err, size_t errcap);
 void azh__held_from_record(azh_held *h, const int32_t rec[AZH_INPUT_INTS]);
+void azh__input_set_stereo(int on);                          /* ABI 10: citra_render_3d=side-by-side-full: touch maps into the 800x960 frame, left eye, bottom screen at (40,480) */
 void azh__input_set_home(int on);                            /* citra_lazpy_home=on: button bit 12 is HOME, libretro id 14 (lazpy.4 core) */
 void azh__held_neutral(azh_held *h);                         /* nothing held, accel (0, 0, -1000), gyro 0 */
 /* the libretro sensor query (ABI 8): ids 0-2 accel in g, 3-5 gyro in radians per second (the core converts back to

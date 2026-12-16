@@ -68,9 +68,9 @@ static const struct { const char *name; int32_t offset; int32_t size; } field_ro
     { "batch.n_watch", offsetof(azh_batch, n_watch), sizeof(((azh_batch *)0)->n_watch) },
     { "batch.watch_every", offsetof(azh_batch, watch_every), sizeof(((azh_batch *)0)->watch_every) },
     { "batch.watch", offsetof(azh_batch, watch), sizeof(((azh_batch *)0)->watch) },
-    { "watch.addr", offsetof(azh_watch, addr), sizeof(((azh_watch *)0)->addr) },
-    { "watch.words", offsetof(azh_watch, words), sizeof(((azh_watch *)0)->words) },
-    { "watch.__size__", 0, sizeof(azh_watch) },
+    { "watch.addr", offsetof(azh_watch_t, addr), sizeof(((azh_watch_t *)0)->addr) },
+    { "watch.words", offsetof(azh_watch_t, words), sizeof(((azh_watch_t *)0)->words) },
+    { "watch.__size__", 0, sizeof(azh_watch_t) },
     { "batch.exact_inputs", offsetof(azh_batch, exact_inputs), sizeof(((azh_batch *)0)->exact_inputs) },
     { "batch.stop_on_fault", offsetof(azh_batch, stop_on_fault), sizeof(((azh_batch *)0)->stop_on_fault) },
     { "batch.__size__", 0, sizeof(azh_batch) },
@@ -90,6 +90,12 @@ static const struct { const char *name; int32_t offset; int32_t size; } field_ro
     { "result.fault_pc", offsetof(azh_result, fault_pc), sizeof(((azh_result *)0)->fault_pc) },
     { "result.fault_kind", offsetof(azh_result, fault_kind), sizeof(((azh_result *)0)->fault_kind) },
     { "result.fault_size", offsetof(azh_result, fault_size), sizeof(((azh_result *)0)->fault_size) },
+    { "result.stop_addr", offsetof(azh_result, stop_addr), sizeof(((azh_result *)0)->stop_addr) },
+    { "result.stop_value", offsetof(azh_result, stop_value), sizeof(((azh_result *)0)->stop_value) },
+    { "result.stop_size", offsetof(azh_result, stop_size), sizeof(((azh_result *)0)->stop_size) },
+    { "result.stop_pc", offsetof(azh_result, stop_pc), sizeof(((azh_result *)0)->stop_pc) },
+    { "result.stop_pc_exact", offsetof(azh_result, stop_pc_exact), sizeof(((azh_result *)0)->stop_pc_exact) },
+    { "result.stop_tid", offsetof(azh_result, stop_tid), sizeof(((azh_result *)0)->stop_tid) },
     { "result.__size__", 0, sizeof(azh_result) },
     { "stats.frames", offsetof(struct azh_stats, frames), sizeof(((struct azh_stats *)0)->frames) },
     { "stats.wall_s", offsetof(struct azh_stats, wall_s), sizeof(((struct azh_stats *)0)->wall_s) },
@@ -186,6 +192,18 @@ static const struct { const char *name; int32_t offset; int32_t size; } field_ro
     { "const.AZH_STOP_GUEST_ERROR", (int32_t)AZH_STOP_GUEST_ERROR, 0 },
     { "const.AZH_STOP_WALL_LIMIT", (int32_t)AZH_STOP_WALL_LIMIT, 0 },
     { "const.AZH_STOP_FAULT", (int32_t)AZH_STOP_FAULT, 0 },
+    { "const.AZH_STOP_BREAKPOINT", (int32_t)AZH_STOP_BREAKPOINT, 0 },
+    { "const.AZH_STOP_WATCHPOINT", (int32_t)AZH_STOP_WATCHPOINT, 0 },
+    { "const.AZH_STOP_THREAD_SWITCH", (int32_t)AZH_STOP_THREAD_SWITCH, 0 },
+    { "const.AZH_DBG_ADD", (int32_t)AZH_DBG_ADD, 0 },
+    { "const.AZH_DBG_DEL", (int32_t)AZH_DBG_DEL, 0 },
+    { "const.AZH_DBG_CLEAR", (int32_t)AZH_DBG_CLEAR, 0 },
+    { "const.AZH_WATCH_READ", (int32_t)AZH_WATCH_READ, 0 },
+    { "const.AZH_WATCH_WRITE", (int32_t)AZH_WATCH_WRITE, 0 },
+    { "const.AZH_WATCH_RW", (int32_t)AZH_WATCH_RW, 0 },
+    { "const.AZH_REGS_N", (int32_t)AZH_REGS_N, 0 },
+    { "const.AZH_STEP_MAX", (int32_t)AZH_STEP_MAX, 0 },
+    { "const.AZH_BREAK_MAX", (int32_t)AZH_BREAK_MAX, 0 },
     { "const.AZH_FAULT_LOAD", (int32_t)AZH_FAULT_LOAD, 0 },
     { "const.AZH_FAULT_STORE", (int32_t)AZH_FAULT_STORE, 0 },
     { "const.AZH_IN_CSTICK_X", (int32_t)AZH_IN_CSTICK_X, 0 },
@@ -433,6 +451,7 @@ static int read_crop_mode(void)
                         f != NULL ? f : "the default");
     }
     azh_g.crop_mode = mode;
+    azh__input_set_stereo(mode == AZH_CROP_SBS_FULL ? 1 : 0);
     return AZH_OK;
 }
 
@@ -500,6 +519,7 @@ int azh_reset(void)
         return azh_fail(AZH_E_BOOT, "azh_reset: the reload failed: %s", azh_g.last_msg);
     }
     azh__mic_rewind_all();              /* ABI 9 */
+    azh__dbg_clear();                   /* ABI 10: the core dropped its stop and lists with the reload (D4) */
     azh_log(AZH_LOG_INFO, "reset at frame %lld", (long long)azh_g.abs_frames);
     return AZH_OK;
 }
@@ -663,6 +683,7 @@ int azh_load_state(const char *path)
 
     if (rc == AZH_OK) {
         azh__mic_rewind_all();          /* ABI 9: the core re-created the mic; the feed restarts at 0 */
+        azh__dbg_clear();               /* ABI 10: no stop, no listed breakpoints (the core cleared them, D4) */
     }
     return rc;
 }
@@ -683,6 +704,7 @@ int azh_state_mem_load(const void *buf, size_t len)
 
     if (rc == AZH_OK) {
         azh__mic_rewind_all();          /* ABI 9 */
+        azh__dbg_clear();               /* ABI 10 */
     }
     return rc;
 }

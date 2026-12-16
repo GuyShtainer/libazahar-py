@@ -586,10 +586,11 @@ static int open_and_configure(args_t *a)
 
 static const char *stop_name(int32_t reason)
 {
-    static const char *const names[8] = { "frames", "sd_text", "debug_text", "guest_break", "guest_exited",
-                                          "guest_error", "wall_limit", "fault" };
+    static const char *const names[11] = { "frames", "sd_text", "debug_text", "guest_break", "guest_exited",
+                                           "guest_error", "wall_limit", "fault", "breakpoint",
+                                           "watchpoint", "thread_switch" };
 
-    return (reason >= 0 && reason < 8) ? names[reason] : "unknown";
+    return (reason >= 0 && reason < 11) ? names[reason] : "unknown";
 }
 
 /* "last <j>: <last complete line of <sys>/Azahar/sdmc/REL>" */

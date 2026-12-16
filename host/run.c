@@ -142,24 +142,31 @@ int azh__run_one_frame(int64_t *run_ns)
 {
     int rc = AZH_OK;
     int64_t t_run;
+    int resume = azh__dbg_midframe();   /* ABI 10: this retro_run continues a frame a stop left open */
 
     assert(azh_g.phase == AZH_PH_BOOTED && azh_g.core.run != NULL);
     azh_g.cb_calls = 0;
-    azh__msg_begin_run(&azh_msgs);
+    if (resume == 0) {
+        azh__msg_begin_run(&azh_msgs);
+    }
     run_thread = pthread_self();
     run_active = 1;
-    azh__mic_tick_run();                /* ABI 9: the mic's clock is this count of retro_run calls */
+    if (resume == 0) {
+        azh__mic_tick_run();            /* ABI 9: the mic's clock counts frames; a continuation is not a new frame */
+    }
     t_run = now_ns();
     azh_g.core.run();
     if (run_ns != NULL) {
         *run_ns = now_ns() - t_run;         /* wall of the retro_run call */
     }
     run_active = 0;
-    azh_g.abs_frames++;
-    if (azh_g.first_run_done == 0) {
-        rc = check_first_frame();
+    if (azh__dbg_after_run() != 0) {    /* frame_done: only a completed frame counts (ABI 10) */
+        azh_g.abs_frames++;
+        if (azh_g.first_run_done == 0) {
+            rc = check_first_frame();
+        }
+        azh_map_heartbeat();
     }
-    azh_map_heartbeat();
     azh_map_set_counters(azh_g.abs_frames, vblanks_total);
     return rc;
 }
@@ -346,6 +353,9 @@ static int stop_after(batch_t *c, int32_t i, int *sd_error)
     if (azh_msgs.brk != 0) {
         return AZH_STOP_GUEST_BREAK;
     }
+    if (azh__dbg_stop_now() >= 0) {
+        return azh__dbg_stop_now();         /* ABI 10: breakpoint, watchpoint or thread switch */
+    }
     if (c->fault_seen != 0) {
         return AZH_STOP_FAULT;
     }
@@ -387,7 +397,8 @@ static void log_png_level_once(void)
 static const char *stop_name(int reason)
 {
     static const char *const names[] = { "frames", "sd_text", "debug_text", "guest_break", "guest_exited",
-                                         "guest_error", "wall_limit", "fault" };
+                                         "guest_error", "wall_limit", "fault", "breakpoint", "watchpoint",
+                                         "thread_switch" };
 
     return (reason >= 0 && reason < (int)(sizeof names / sizeof names[0])) ? names[reason] : "unknown";
 }
@@ -412,19 +423,21 @@ static int run_frames(batch_t *c)
     int stop = -1;
     int64_t t_shot;
     int64_t run_ns = 0;
+    int done;
 
     c->out->first_frame = azh_g.abs_frames + 1;
     for (i = 1; i <= b->frames && stop < 0 && rc == AZH_OK && sd_error == 0; i++) {
         apply_inputs(c, i);
         rc = azh__run_one_frame(&run_ns);
         c->core_ns += run_ns;
-        c->out->frames_run = i;
+        done = (azh__dbg_midframe() == 0);
+        c->out->frames_run = done ? i : i - 1;      /* an open frame is not a frame run */
         c->out->vblanks = azh__vblanks_total() - v0;
         c->fault_seen = azh__fault_poll();      /* also after a failed frame: its fault record is not dropped */
-        if (rc == AZH_OK) {
+        if (rc == AZH_OK && done) {
             azh__watch_row(b, i);
         }
-        if (rc == AZH_OK && i >= c->lo && i <= c->hi) {
+        if (rc == AZH_OK && done && i >= c->lo && i <= c->hi) {
             t_shot = now_ns();
             rc = take_shots(b, i, &c->out->shots_done);
             c->shot_ns += now_ns() - t_shot;
@@ -451,6 +464,8 @@ int azh_run_batch_inputs(const int32_t *inputs, int32_t n, const azh_batch *b, a
     assert(b != NULL && out != NULL);
     assert(b->frames >= 1 && b->n_shots >= 0 && b->n_shots <= AZH_MAX_SHOTS);
     out->shots_done = 0;
+    azh__dbg_continue();                /* a new run lifts the stop the last batch left */
+    azh__dbg_result_fill(NULL, out);
     log_png_level_once();
     rc = batch_init(&c, inputs, n, b, out);
     if (rc != AZH_OK) {
@@ -468,6 +483,7 @@ int azh_run_batch_inputs(const int32_t *inputs, int32_t n, const azh_batch *b, a
     if (out->stop_reason >= AZH_STOP_GUEST_BREAK && out->stop_reason <= AZH_STOP_GUEST_ERROR) {
         finish_message(out);
     }
+    azh__dbg_fill_result(out);
     azh_map_set_stop(out->stop_reason);
     out->wall_s = now_s() - c.t0;
     if (rc == AZH_OK) {

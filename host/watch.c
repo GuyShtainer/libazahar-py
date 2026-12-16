@@ -66,7 +66,7 @@ int azh__mem_code(int core_rc)
 }
 
 /* every and the entries; sets *total to the words of one row */
-static int plan_entries(const azh_watch *w, int32_t n, int32_t every, uint32_t *total, char *err, size_t cap)
+static int plan_entries(const azh_watch_t *w, int32_t n, int32_t every, uint32_t *total, char *err, size_t cap)
 {
     int32_t i;
     char text[160];
@@ -100,7 +100,7 @@ static int plan_entries(const azh_watch *w, int32_t n, int32_t every, uint32_t *
     return 0;
 }
 
-int azh__watch_plan(const azh_watch *w, int32_t n, int32_t frames, int32_t every,
+int azh__watch_plan(const azh_watch_t *w, int32_t n, int32_t frames, int32_t every,
                     uint32_t *row_bytes, uint32_t *total_words, uint32_t *rows_max, char *err, size_t cap)
 {
     uint32_t total = 0u;
@@ -180,4 +180,168 @@ void azh__fault_add(azh_fault_acc *a, int64_t frame, uint32_t addr, uint32_t pc,
         a->size = (int32_t)size;
     }
     a->count = (count > (uint32_t)INT32_MAX - (uint32_t)a->count) ? INT32_MAX : a->count + (int32_t)count;
+}
+
+/* ---- ABI 10: the debug calls (core lazpy.4) ---- */
+
+int azh__dbg_stop_reason(uint32_t core_reason)
+{
+    switch (core_reason) {
+    case 8u:
+        return AZH_STOP_BREAKPOINT;
+    case 9u:
+        return AZH_STOP_WATCHPOINT;
+    case 10u:
+        return AZH_STOP_THREAD_SWITCH;
+    default:
+        return -1;
+    }
+}
+
+int azh__dbg_rec_decode(const uint32_t words[AZH_DBG_REC_WORDS], azh_dbg_rec *r, char *err, size_t cap)
+{
+    char text[96];
+
+    if (words == NULL || r == NULL) {
+        put_err(err, cap, "stop record: NULL argument");
+        return AZH_E_ARG;
+    }
+    r->reason = words[0];
+    r->addr = words[1];
+    r->value = words[2];
+    r->size = words[3];
+    r->pc = words[4];
+    r->pc_exact = words[5];
+    r->core = words[6];
+    r->tid = words[7];
+    r->frame_done = words[8];
+    if (azh__dbg_stop_reason(r->reason) < 0) {
+        (void)snprintf(text, sizeof text, "the core's stop record has reason %u (not 8, 9 or 10)", (unsigned)r->reason);
+        put_err(err, cap, text);
+        return AZH_E_CORE;
+    }
+    if (r->frame_done > 1u) {
+        (void)snprintf(text, sizeof text, "the core's stop record has frame_done %u (not 0 or 1)", (unsigned)r->frame_done);
+        put_err(err, cap, text);
+        return AZH_E_CORE;
+    }
+    return 0;
+}
+
+int azh__dbg_frame_done(const azh_dbg_rec *r)
+{
+    return (r == NULL || r->reason == 0u || r->frame_done != 0u) ? 1 : 0;
+}
+
+int azh__dbg_check(const char *who, int is_lazpy, int has_export, char *err, size_t cap)
+{
+    char text[160];
+
+    if (is_lazpy == 0) {
+        (void)snprintf(text, sizeof text, "%s needs the libazahar core (this core is stock)", who);
+        put_err(err, cap, text);
+        return AZH_E_NEEDS_LAZPY_CORE;
+    }
+    if (has_export == 0) {
+        (void)snprintf(text, sizeof text, "%s needs a newer libazahar core (this core lacks the export)", who);
+        put_err(err, cap, text);
+        return AZH_E_NEEDS_LAZPY_CORE;
+    }
+    return 0;
+}
+
+int azh__dbg_step_args(uint32_t n, char *err, size_t cap)
+{
+    if (n < 1u || n > AZH_STEP_MAX) {
+        put_err(err, cap, "azh_step: n must be 1 to 10000");
+        return AZH_E_ARG;
+    }
+    return 0;
+}
+
+int azh__dbg_watch_args(int32_t op, uint32_t addr, uint32_t len, int32_t kind, char *err, size_t cap)
+{
+    if (op < AZH_DBG_ADD || op > AZH_DBG_CLEAR) {
+        put_err(err, cap, "azh_watch: op must be AZH_DBG_ADD, _DEL or _CLEAR");
+        return AZH_E_ARG;
+    }
+    if (op == AZH_DBG_CLEAR) {
+        return 0;
+    }
+    if (len < 1u || len > 4096u || (uint64_t)addr + (uint64_t)len > FOUR_GIB) {
+        put_err(err, cap, "azh_watch: len must be 1 to 4096 and the range must stay inside the 4 GiB space");
+        return AZH_E_ARG;
+    }
+    if (kind < AZH_WATCH_READ || kind > AZH_WATCH_RW) {
+        put_err(err, cap, "azh_watch: kind must be AZH_WATCH_READ, _WRITE or _RW");
+        return AZH_E_ARG;
+    }
+    return 0;
+}
+
+int azh__dbg_break_code(int core_rc)
+{
+    if (core_rc >= 0) {
+        return 0;
+    }
+    switch (core_rc) {
+    case -1:
+    case -3:
+        return AZH_E_ARG;
+    case -4:
+        return AZH_E_UNSUPPORTED;
+    default:
+        return AZH_E_CORE;
+    }
+}
+
+int azh__dbg_step_code(int core_rc)
+{
+    if (core_rc >= 1) {
+        return 0;
+    }
+    switch (core_rc) {
+    case -2:
+    case -5:
+        return AZH_E_ORDER;
+    case -3:
+        return AZH_E_ARG;
+    default:
+        return AZH_E_CORE;
+    }
+}
+
+int azh__dbg_regs_code(int core_rc)
+{
+    switch (core_rc) {
+    case 0:
+        return 0;
+    case -2:
+    case -3:
+        return AZH_E_ARG;
+    default:
+        return AZH_E_CORE;
+    }
+}
+
+void azh__dbg_result_fill(const azh_dbg_rec *r, azh_result *out)
+{
+    if (out == NULL) {
+        return;
+    }
+    out->stop_addr = 0u;
+    out->stop_value = 0u;
+    out->stop_size = 0u;
+    out->stop_pc = 0u;
+    out->stop_pc_exact = 0u;
+    out->stop_tid = 0u;
+    if (r == NULL) {
+        return;
+    }
+    out->stop_addr = r->addr;
+    out->stop_value = r->value;
+    out->stop_size = r->size;
+    out->stop_pc = r->pc;
+    out->stop_pc_exact = r->pc_exact;
+    out->stop_tid = r->tid;
 }

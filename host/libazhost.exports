@@ -22,3 +22,8 @@ _azh_reset
 _azh_mem_probe
 _azh_mic_feed
 _azh_mic_info
+_azh_regs
+_azh_set_reg
+_azh_step
+_azh_break
+_azh_watch

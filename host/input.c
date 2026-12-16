@@ -13,6 +13,10 @@
 enum { DEV_JOYPAD = 1, DEV_MOUSE = 2, DEV_ANALOG = 5, DEV_POINTER = 6 };
 enum { ID_MASK = 256, ID_PTR_X = 0, ID_PTR_Y = 1, ID_PTR_PRESSED = 2, ID_JOY_L3 = 14, ID_JOY_R3 = 15 };
 enum { FRAME_W = 400, FRAME_H = 480, BOT_X = 40, BOT_Y = 240, BOT_W = 320, BOT_H = 240, PTR_MAX = 32767 };
+/* ABI 10, citra_render_3d=side-by-side-full: the frame is 800x960 and the bottom screen sits at (40,480); the caller's x,y
+ * stay the touch screen's own 320x240 coordinates (the left eye's), so x=200 reads back 200 */
+enum { SBS_W = 800, SBS_H = 960, SBS_BOT_X = 40, SBS_BOT_Y = 480 };
+static int stereo;
 #define KEYMAP_N 14
 #define HOME_BIT 0x1000u    /* record button bit 12 (unused by libctru) is HOME; accepted only after azh__input_set_home(1) */
 
@@ -117,6 +121,12 @@ int azh__input_validate(const int32_t *rec, int32_t n, int32_t frames, char *err
     return AZH_OK;
 }
 
+void azh__input_set_stereo(int on)
+{
+    assert(on == 0 || on == 1);
+    stereo = on;
+}
+
 void azh__touch_pointer(int32_t x, int32_t y, int16_t *px, int16_t *py)
 {
     int64_t fx;
@@ -124,10 +134,10 @@ void azh__touch_pointer(int32_t x, int32_t y, int16_t *px, int16_t *py)
 
     assert(px != NULL && py != NULL);
     assert(x >= 0 && x < BOT_W && y >= 0 && y < BOT_H);
-    fx = x + BOT_X;
-    fy = y + BOT_Y;
-    *px = (int16_t)(((2 * fx + 1) * PTR_MAX) / FRAME_W - PTR_MAX);
-    *py = (int16_t)(((2 * fy + 1) * PTR_MAX) / FRAME_H - PTR_MAX);
+    fx = x + (stereo != 0 ? SBS_BOT_X : BOT_X);
+    fy = y + (stereo != 0 ? SBS_BOT_Y : BOT_Y);
+    *px = (int16_t)(((2 * fx + 1) * PTR_MAX) / (stereo != 0 ? SBS_W : FRAME_W) - PTR_MAX);
+    *py = (int16_t)(((2 * fy + 1) * PTR_MAX) / (stereo != 0 ? SBS_H : FRAME_H) - PTR_MAX);
 }
 
 void azh__held_from_record(azh_held *h, const int32_t rec[AZH_INPUT_INTS])
@@ -252,8 +262,8 @@ void azh__model_frame_pixel(int16_t px, int16_t py, int32_t *fx, int32_t *fy)
     float ny;
 
     assert(fx != NULL && fy != NULL);
-    nx = ((float)(px + PTR_MAX) / (float)(PTR_MAX * 2)) * (float)FRAME_W;
-    ny = ((float)(py + PTR_MAX) / (float)(PTR_MAX * 2)) * (float)FRAME_H;
+    nx = ((float)(px + PTR_MAX) / (float)(PTR_MAX * 2)) * (float)(stereo != 0 ? SBS_W : FRAME_W);
+    ny = ((float)(py + PTR_MAX) / (float)(PTR_MAX * 2)) * (float)(stereo != 0 ? SBS_H : FRAME_H);
     *fx = (int32_t)nx;
     *fy = (int32_t)ny;
 }
@@ -265,8 +275,8 @@ void azh__model_guest_touch(int32_t fx, int32_t fy, uint16_t *gx, uint16_t *gy)
     float ty;
 
     assert(gx != NULL && gy != NULL);
-    tx = (float)(fx - BOT_X) / (float)BOT_W;
-    ty = (float)(fy - BOT_Y) / (float)BOT_H;
+    tx = (float)(fx - (stereo != 0 ? SBS_BOT_X : BOT_X)) / (float)BOT_W;
+    ty = (float)(fy - (stereo != 0 ? SBS_BOT_Y : BOT_Y)) / (float)BOT_H;
     *gx = (uint16_t)(tx * (float)BOT_W);
     *gy = (uint16_t)(ty * (float)BOT_H);
 }
