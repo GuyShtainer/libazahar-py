@@ -174,6 +174,7 @@ int azh_regs(uint32_t tid, uint32_t out[AZH_REGS_N])
     if (out == NULL) {
         return azh_fail(AZH_E_ARG, "azh_regs: NULL out");
     }
+    out[AZH_REGS_N - 1] = 0xFFFFFFFFu;   /* an older core writes 83 words and leaves this one */
     rc = core_regs(tid, out);
     if (rc != 0) {
         return azh_fail(azh__dbg_regs_code(rc), "azh_regs: the core returned %d (no thread with tid 0x%x)", rc,
@@ -189,8 +190,8 @@ int azh_set_reg(uint32_t tid, uint32_t idx, uint32_t value)
     if (rc != AZH_OK) {
         return rc;
     }
-    if (idx >= AZH_REGS_N) {
-        return azh_fail(AZH_E_ARG, "azh_set_reg: idx %u is outside 0..%d", (unsigned)idx, AZH_REGS_N - 1);
+    if (idx >= AZH_REGS_N - 1) {   /* word 83 (the tid) is read-only */
+        return azh_fail(AZH_E_ARG, "azh_set_reg: idx %u is outside 0..%d", (unsigned)idx, AZH_REGS_N - 2);
     }
     rc = core_set_reg(tid, idx, value);
     if (rc != 0) {

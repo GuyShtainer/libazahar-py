@@ -935,8 +935,8 @@ class Emulator:
                 debug_list.reapply()
 
     def regs(self, tid: Optional[int] = None) -> Registers:
-        """The registers of guest thread ``tid`` (core lazpy.4): after a stop the stopped thread when ``tid`` is None,
-        else core 0's current thread. Raises ArgumentError for a tid that does not exist, NeedsLazpyCore on an older core."""
+        """The registers of guest thread ``tid`` (core lazpy.4): when ``tid`` is None the stopped thread, else core 0's
+        current thread (the same rule the core uses; ``Registers.tid`` is the tid the core says it read). Raises ArgumentError for a tid that does not exist, NeedsLazpyCore on an older core."""
         self._live()
         if tid is not None:
             tid = _index(tid, "tid must be an integer")
@@ -945,10 +945,18 @@ class Emulator:
         words = self._debug_request("regs", (_abi.AZH_TID_STOPPED if tid is None else tid,))
         assert len(words) == _abi.AZH_REGS_N
         return Registers(r=tuple(words[:16]), cpsr=words[16], fpscr=words[81], fpexc=words[82],
-                         vfp=tuple(words[17:81]), tid=tid if tid is not None else self._thread_now())
+                         vfp=tuple(words[17:81]), tid=self._regs_tid(words[83], tid))
+
+    def _regs_tid(self, word: int, asked: Optional[int]) -> Optional[int]:
+        """The tid of a ``regs`` read: the core's word 83 when it gave one (the thread it really read), else the tid asked
+        for, else the fallback of an older core (``_thread_now``)."""
+        if word != _abi.AZH_TID_STOPPED:
+            return int(word)
+        return asked if asked is not None else self._thread_now()
 
     def _thread_now(self) -> Optional[int]:
-        """The tid ``regs(None)`` read: the last stop's thread, else core 0's current thread (None when there is none)."""
+        """The tid ``regs(None)`` most likely read, used only when the core does not report it (an older core): the last
+        stop's thread, else core 0's current thread (None when there is none)."""
         if self._stop is not None:
             return self._stop.tid
         for info in self.threads():
@@ -961,8 +969,8 @@ class Emulator:
         cpsr, 17-80 the 64 VFP words, 81 fpscr, 82 fpexc; ``value`` is 0..0xFFFFFFFF. Writing the pc moves the thread."""
         self._live()
         index = _index(index, "register index must be an integer")
-        if not 0 <= index < _abi.AZH_REGS_N:
-            raise ArgumentError(f"register index {index} must be 0..{_abi.AZH_REGS_N - 1}")
+        if not 0 <= index < _abi.AZH_REGS_N - 1:        # word 83 (the tid) is read-only
+            raise ArgumentError(f"register index {index} must be 0..{_abi.AZH_REGS_N - 2}")
         value = _index(value, "register value must be an integer")
         if not 0 <= value <= 0xFFFFFFFF:
             raise ArgumentError(f"register value {value:#x} must be 0..0xFFFFFFFF")
@@ -973,10 +981,10 @@ class Emulator:
         self._debug_request("set_reg", (_abi.AZH_TID_STOPPED if tid is None else tid, index, value))
 
     def step(self, n: int = 1) -> StopInfo:
-        """Run ``n`` (1..10000) single instructions of the stopped thread (else core 0's current thread; core lazpy.4)
+        """Run ``n`` (1..10000) single instructions of the stopped thread, else core 0's current thread (core lazpy.4)
         and return where it ended. ``reason`` is ``"thread_switch"`` when the thread blocked, ``"breakpoint"`` when
         another thread hit a breakpoint, else ``"frames"`` (all ``n`` steps ran). The guest then counts as stopped: a
-        state save is refused until the next ``run()`` or ``step()``. Raises ArgumentError for a bad ``n``."""
+        state save is refused until the next ``run()``, load or reset. Raises ArgumentError for a bad ``n``."""
         self._live()
         n = _index(n, f"n must be an integer 1..{_abi.AZH_STEP_MAX}")
         if not 1 <= n <= _abi.AZH_STEP_MAX:
