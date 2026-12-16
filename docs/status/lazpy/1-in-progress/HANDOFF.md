@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-16 02:18 (main loop, night mode, SlowStop at 05:00)
+As of: 2026-12-16 02:20 (main loop, night mode, SlowStop at 05:00)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,6 +9,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
+| Phase 13 H host ABI 10 + completed-frame accounting, on the C2a core snapshot runs/p13/h/core-c2a.dylib (NIGHT DECISION: beside C2b), brief docs/briefs/p13-h.md (laz-1300) | Mac worktree .claude/worktrees/p13-h (own build/) | a0b87ded1074d2faa | hands back; report /tmp/libazahar-py-p13-h-report.md; merge after B, gate rerun on the B core |
 | Phase 13 C2b core patch 0020 part 2 (watchpoints, save strip, export lists) on dev tree runs/p9/devcore-mac, brief docs/briefs/p13-c2b.md (laz-1112) | Mac worktree .claude/worktrees/p13-c2b | a47ee0e7c0f90bf17 | hands back; report /tmp/libazahar-py-p13-c2b-report.md; then B |
 - live-remote-out/ in the repo root (02:06-02:16) is not ours (another session's `live remote` output); leave it.
 - laz-1100: DONE 23:16 (phase 11 closed).
