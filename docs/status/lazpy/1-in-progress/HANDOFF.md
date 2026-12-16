@@ -9,8 +9,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-1300 golden re-record on the F2 dev core (tests/data/p13-golden.json) | main, runs/p13/main/golden.sh | main (bg) | runs/p13/main/golden/sum: two E2E lines, second says equal |
-| laz-1300 M2 Mac core rebuild after F, gates, phase 12+13 E2E, main fast suite | main, runs/p13/fb/m2.sh | main (bg) | runs/p13/fb/sum has an end line |
+| laz-1300 F3: PC x64 proof (r5 build, PC e2e, atomic RED, PC cost, fixtures) | PC D:\lazpy\p13f + runs/p13/f3 | ad32c028129b4c528 (sonnet) | report /tmp/libazahar-py-p13-f3-report.md |
+| laz-1300 M2 Mac core rebuild after F, gates, phase 12+13 E2E, main fast suite | main, runs/p13/fb/m2.sh | main (bg) | runs/p13/fb/sum has an end line; tests/data/p13-golden.json is deleted in the tree until its e2e13 writes it (backup runs/p13/main/golden/p13-golden.before.json) |
 
 - live-remote-out/ in the repo root is not ours (another session's `live remote` output); map_check fails on it; leave it.
 - laz-1100, 1110, 1000, 1006, 900, 909: DONE. laz-500: paused.
