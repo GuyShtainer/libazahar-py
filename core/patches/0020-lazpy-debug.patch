@@ -1,0 +1,640 @@
+--- a/src/core/arm/dynarmic/arm_dynarmic.cpp
++++ b/src/core/arm/dynarmic/arm_dynarmic.cpp
+@@ -1,6 +1,7 @@
+ // Copyright 2016-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0020 adds a PreCodeReadHook that emits a stop at listed addresses and the LazpyBreakpoint exception case. Licensed GPLv2 or later, as this file.
+ 
+ #include <csignal>
+ #include <cstring>
+@@ -21,6 +22,15 @@
+ #include "core/hle/kernel/svc.h"
+ #include "core/memory.h"
+ 
++// libazahar-py (patch 0020): the breakpoint emitter lives in the dynarmic target (its IR headers are not on this
++// target's include path); it is defined in a32_translate_impl.cpp.
++#include "citra_libretro/lazpy_debug.h"
++#include "core/hle/kernel/thread.h"
++namespace Dynarmic::A32 {
++class IREmitter;
++bool LazpyEmitBreakpoint(IREmitter& ir, std::uint32_t pc);
++} // namespace Dynarmic::A32
++
+ #ifndef SIGILL
+ constexpr u32 SIGILL = 4;
+ #endif
+@@ -37,6 +47,14 @@
+         : parent(parent), svc_context(parent.system), memory(parent.memory) {}
+     ~DynarmicUserCallbacks() = default;
+ 
++    // libazahar-py (patch 0020): a listed pc gets a stop emitted before its instruction (false ends the block).
++    bool PreCodeReadHook(bool, VAddr pc, Dynarmic::A32::IREmitter& ir) override {
++        if (Core::LazDbg::g.nbp == 0 || !Core::LazDbg::IsBp(pc)) {
++            return true;
++        }
++        return !Dynarmic::A32::LazpyEmitBreakpoint(ir, pc);
++    }
++
+     std::optional<std::uint32_t> MemoryReadCode(VAddr vaddr) override {
+         return memory.Read32OrNullopt(vaddr);
+     }
+@@ -97,6 +115,33 @@
+         case Dynarmic::A32::Exception::DecodeError:
+         case Dynarmic::A32::Exception::NoExecuteFault:
+             break;
++        case Dynarmic::A32::Exception::LazpyBreakpoint: {
++            // libazahar-py (patch 0020): our emitted stop, never a guest BKPT. PC is the listed address.
++            parent.SetPC(pc);
++            auto& dbg = Core::LazDbg::g;
++            if (!Core::LazDbg::IsBp(pc)) {
++                // a block translated before the address left the list: drop it and carry on from pc
++                parent.ClearInstructionCache();
++                return;
++            }
++            if (!dbg.stopped) {
++                auto* th = parent.system.Kernel().GetThreadManager(parent.GetID()).GetCurrentThread();
++                dbg.rec = {};
++                dbg.rec.reason = Core::LazDbg::ReasonBreakpoint;
++                dbg.rec.addr = pc;
++                dbg.rec.pc = pc;
++                dbg.rec.pc_exact = 1;
++                dbg.rec.core = parent.GetID();
++                dbg.rec.tid = th ? th->thread_id : 0;
++                dbg.have_record = true;
++                dbg.stopped = true;
++                dbg.resume_from_bp = true;
++                dbg.stop_tid = dbg.rec.tid;
++                dbg.stop_core = static_cast<int>(parent.GetID());
++                parent.PrepareReschedule(); // halts the JIT
++            }
++            return;
++        }
+         case Dynarmic::A32::Exception::Breakpoint:
+ #ifdef ENABLE_GDBSTUB
+             if (GDBStub::IsConnected()) {
+--- a/src/core/core.cpp
++++ b/src/core/core.cpp
+@@ -1,6 +1,7 @@
+ // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv3 or any later version
+ // Refer to the LICENSE.txt file included.
++// Modified by libazahar-py, 2026: patch 0020 adds the debug single-step branch in ExecuteCore and skips the remaining cores once a debug stop is set. Licensed GPLv3 or later, as this file.
+ 
+ #include <stdexcept>
+ #include <utility>
+@@ -58,6 +59,8 @@
+ #include "video_core/gpu.h"
+ #include "video_core/renderer_base.h"
+ 
++#include "citra_libretro/lazpy_debug.h"
++
+ namespace Core {
+ 
+ /*static*/ System System::s_instance;
+@@ -91,6 +94,13 @@
+  * set, a single instruction otherwise, or a single instruction if a debugger asked to step it.
+  */
+ static void ExecuteCore(ARM_Interface& core, Kernel::Thread* thread, bool tight_loop) {
++    if (LazDbg::g.step_thread != nullptr && thread == LazDbg::g.step_thread) [[unlikely]] {
++        // libazahar-py (patch 0020): lazpy_step single-steps this thread; the hook is skipped, timing runs as upstream.
++        const auto thread_ref = Kernel::SharedFrom(thread);
++        core.Step();
++        LazDbg::g.step_done = true;
++        return;
++    }
+ #ifdef ENABLE_GDBSTUB
+     if (thread->gdb_single_step) [[unlikely]] {
+         // Keep a reference to the thread in case it just exits.
+@@ -266,7 +276,7 @@
+             LOG_TRACE(Core_ARM11, "Core {} idling", current_core_to_execute->GetID());
+             current_core_to_execute->GetTimer().Idle();
+             PrepareReschedule();
+-        } else {
++        } else if (!LazDbg::g.stopped) { // libazahar-py (patch 0020): nothing runs after a stop
+             ExecuteCore(*current_core_to_execute, thread, tight_loop);
+         }
+         Reschedule();
+@@ -284,6 +294,9 @@
+             max_slice = std::min(max_slice, cpu_core->GetTimer().GetMaxSliceLength());
+         }
+         for (auto& cpu_core : cpu_cores) {
++            if (LazDbg::g.stopped) { // libazahar-py (patch 0020): the cores after a stopped one stay where they are
++                break;
++            }
+             cpu_core->GetTimer().SetNextSlice(max_slice);
+             auto start_ticks = cpu_core->GetTimer().GetTicks();
+             LOG_TRACE(Core_ARM11, "Core {} running for {} ticks", cpu_core->GetID(),
+--- a/src/citra_libretro/citra_libretro.cpp
++++ b/src/citra_libretro/citra_libretro.cpp
+@@ -1,8 +1,9 @@
+ // Copyright 2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+-// Modified by libazahar-py, 2026: adds the lazpy_read_memory and lazpy_write_memory exports, a lazpy_movie_play export, a lazpy_threads export of every guest thread's registers, a lazpy_exact_inputs export with its VBlank hook, a lazpy_fault export with its unmapped-access hook, a break after a fatal-error message in retro_run, the Info log filter with Debug_Emulated at Debug, and no L3 screen swap while citra_lazpy_home is on. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: adds the lazpy_read_memory and lazpy_write_memory exports, a lazpy_movie_play export, a lazpy_threads export of every guest thread's registers, a lazpy_exact_inputs export with its VBlank hook, a lazpy_fault export with its unmapped-access hook, a break after a fatal-error message in retro_run, a debug stop that holds retro_run (patch 0020), the Info log filter with Debug_Emulated at Debug, and no L3 screen swap while citra_lazpy_home is on. Licensed GPLv2 or later, as this file.
+ 
++#include "citra_libretro/lazpy_debug.h"
+ #include <list>
+ #include <numeric>
+ #include <vector>
+@@ -243,6 +244,14 @@
+         LibRetro::UploadVideoFrame(nullptr, 0, 0, 0);
+         return;
+     }
++
++    // libazahar-py (patch 0020): an unread stop holds the core; a call resumed after a mid-frame stop continues that
++    // frame and so skips the once-per-frame mic poll and L3 edge check.
++    if (Core::LazDbg::g.stopped) {
++        return;
++    }
++    const bool resumed_midframe = Core::LazDbg::g.midframe;
++    Core::LazDbg::g.midframe = false;
+ 
+     // Check to see if we actually have any config updates to process.
+     if (LibRetro::HasUpdatedConfig()) {
+@@ -253,7 +262,7 @@
+ 
+     // Poll microphone input from the frontend and buffer it for the emulator
+     // This must be done from the main thread as LibRetro's mic interface is not thread-safe
+-    if (auto* mic_input = AudioCore::GetLibRetroInput()) {
++    if (auto* mic_input = AudioCore::GetLibRetroInput(); mic_input && !resumed_midframe) {
+         mic_input->PollMicrophone();
+     }
+ 
+@@ -264,7 +273,7 @@
+     bool screen_swap_btn =
+         lazpy_home_on == 0 &&
+         !!LibRetro::CheckInput(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L3);
+-    if (screen_swap_btn != screen_swap_button_state) {
++    if (!resumed_midframe && screen_swap_btn != screen_swap_button_state) {
+         if (LibRetro::settings.swap_screen_mode == "Toggle") {
+             if (!screen_swap_button_state)
+                 screens_swapped = !screens_swapped;
+@@ -307,8 +316,17 @@
+         Core::System::GetInstance().RegisterCoreLoopThreadId();
+     }
+ 
+-    while (!emu_instance->emu_window->HasSubmittedFrame()) {
++    // libazahar-py (patch 0020): continue from a breakpoint stop (one step with the hook skipped); a hit on another
++    // core during that step returns at once.
++    Core::LazDbg::ResumeFromBreakpoint();
++    bool lazpy_stopped = Core::LazDbg::g.stopped;
++
++    while (!lazpy_stopped && !emu_instance->emu_window->HasSubmittedFrame()) {
+         auto result = Core::System::GetInstance().RunLoop();
++        if (Core::LazDbg::g.stopped) {
++            lazpy_stopped = true;
++            break;
++        }
+ 
+         if (result != Core::System::ResultStatus::Success) {
+             std::string errorContent = Core::System::GetInstance().GetStatusDetails();
+@@ -329,6 +347,14 @@
+             break;
+         }
+     }
++
++    if (lazpy_stopped) {
++        // the stop's frame_done: 1 when the frame was submitted in the same slice as the stop, else the frame is open
++        // and the next call resumes it (midframe)
++        const bool frame_done = emu_instance->emu_window->HasSubmittedFrame();
++        Core::LazDbg::g.rec.frame_done = frame_done ? 1 : 0;
++        Core::LazDbg::g.midframe = !frame_done;
++    }
+ }
+ 
+ static void setup_memory_maps() {
+@@ -531,6 +557,7 @@
+     Core::System::GetInstance().Shutdown();
+     emu_instance->game_loaded = do_load_game();
+     emu_instance->first_run_loop = true;
++    Core::LazDbg::OnReload(); // libazahar-py (patch 0020): no stop, no breakpoints, every core's cache cleared
+ }
+ 
+ /**
+@@ -766,9 +793,12 @@
+ 
+     std::vector<u8> buffer(static_cast<const u8*>(data), static_cast<const u8*>(data) + size);
+     try {
+-        return system.LoadStateBuffer(std::move(buffer));
++        const bool loaded = system.LoadStateBuffer(std::move(buffer));
++        Core::LazDbg::OnReload(); // libazahar-py (patch 0020): the guest changed under the lists
++        return loaded;
+     } catch (const std::exception& e) {
+         LOG_ERROR(Frontend, "Error loading state: {}", e.what());
++        Core::LazDbg::OnReload();
+         return false;
+     }
+ }
+--- a/src/citra_libretro/libretro.osx.def
++++ b/src/citra_libretro/libretro.osx.def
+@@ -1,6 +1,6 @@
+ #LIBRARY "libretro"
+ #EXPORTS
+-# Modified by libazahar-py, 2026: exports lazpy_read_memory, lazpy_write_memory, lazpy_movie_play, lazpy_threads, lazpy_exact_inputs and lazpy_fault. Licensed GPLv2 or later, as this file.
++# Modified by libazahar-py, 2026: exports lazpy_read_memory, lazpy_write_memory, lazpy_movie_play, lazpy_threads, lazpy_exact_inputs, lazpy_fault, lazpy_break, lazpy_stop, lazpy_step, lazpy_regs and lazpy_set_reg. Licensed GPLv2 or later, as this file.
+ _retro_set_environment
+ _retro_set_video_refresh
+ _retro_set_audio_sample
+@@ -32,3 +32,8 @@
+ _lazpy_threads
+ _lazpy_exact_inputs
+ _lazpy_fault
++_lazpy_break
++_lazpy_stop
++_lazpy_step
++_lazpy_regs
++_lazpy_set_reg
+--- a/src/citra_libretro/CMakeLists.txt
++++ b/src/citra_libretro/CMakeLists.txt
+@@ -13,7 +13,9 @@
+         environment.cpp
+         environment.h
+         core_settings.cpp
+-        core_settings.h)
++        core_settings.h
++        lazpy_debug.cpp
++        lazpy_debug.h)
+ 
+ target_compile_definitions(citra_libretro_common PRIVATE HAVE_LIBRETRO)
+ target_link_libraries(citra_libretro_common PRIVATE citra_common citra_core video_core libretro tsl::robin_map)
+--- a/externals/dynarmic/src/dynarmic/frontend/A32/translate/impl/a32_translate_impl.cpp
++++ b/externals/dynarmic/src/dynarmic/frontend/A32/translate/impl/a32_translate_impl.cpp
+@@ -1,6 +1,7 @@
+ /* This file is part of the dynarmic project.
+  * Copyright (c) 2016 MerryMage
+  * SPDX-License-Identifier: 0BSD
++ * Modified by libazahar-py, 2026: patch 0020 adds LazpyEmitBreakpoint at the end of the file (0BSD).
+  */
+ 
+ #include "dynarmic/frontend/A32/translate/impl/a32_translate_impl.h"
+@@ -108,3 +109,18 @@
+ }
+ 
+ }  // namespace Dynarmic::A32
++
++// libazahar-py (patch 0020): emit a stop before the instruction at pc; false when single-stepping (breakpoints are
++// skipped while stepping, so a step from a breakpoint moves on).
++namespace Dynarmic::A32 {
++bool LazpyEmitBreakpoint(IREmitter& ir, std::uint32_t pc) {
++    if (ir.current_location.SingleStepping()) {
++        return false;
++    }
++    ir.UpdateUpperLocationDescriptor();
++    ir.BranchWritePC(ir.Imm32(pc));
++    ir.ExceptionRaised(Exception::LazpyBreakpoint);
++    ir.SetTerm(IR::Term::CheckHalt{IR::Term::ReturnToDispatch{}});
++    return true;
++}
++}  // namespace Dynarmic::A32
+--- a/externals/dynarmic/src/dynarmic/interface/A32/config.h
++++ b/externals/dynarmic/src/dynarmic/interface/A32/config.h
+@@ -1,6 +1,7 @@
+ /* This file is part of the dynarmic project.
+  * Copyright (c) 2016 MerryMage
+  * SPDX-License-Identifier: 0BSD
++ * Modified by libazahar-py, 2026: patch 0020 adds Exception::LazpyBreakpoint (0BSD).
+  */
+ 
+ #pragma once
+@@ -55,6 +56,8 @@
+     /// Attempted to execute a code block at an address for which MemoryReadCode returned std::nullopt.
+     /// (Intended to be used to emulate memory protection faults.)
+     NoExecuteFault,
++    /// libazahar-py: a user breakpoint emitted by PreCodeReadHook (distinct from a guest BKPT, which is Breakpoint).
++    LazpyBreakpoint,
+ };
+ 
+ /// These function pointers may be inserted into compiled code.
+--- /dev/null
++++ b/src/citra_libretro/lazpy_debug.h
+@@ -0,0 +1,53 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0020). Debug state shared by the translate hook, RunLoop and the
++// frontend: the breakpoint list, the one stop record and the step/resume flags. None of it is saved in a state.
++#pragma once
++
++#include <algorithm>
++#include <array>
++#include <cstdint>
++
++namespace Kernel {
++class Thread;
++}
++
++namespace Core::LazDbg {
++
++constexpr int MaxBp = 64;
++constexpr uint32_t ReasonBreakpoint = 8;
++constexpr uint32_t ReasonThreadSwitch = 10;
++
++/// The stop record. Write-once until lazpy_stop reads it: a second hit while `stopped` is set is ignored.
++struct StopRecord {
++    uint32_t reason = 0; // 8 breakpoint, 10 thread_switch
++    uint32_t addr = 0, value = 0, size = 0, pc = 0, pc_exact = 0, core = 0, tid = 0, frame_done = 0;
++};
++
++struct State {
++    std::array<uint32_t, MaxBp> bps{}; // sorted, full guest addresses (the app's base is 0x100000)
++    int nbp = 0;
++    bool stopped = false; // set by a hit, cleared by lazpy_stop; retro_run returns at once while set
++    bool have_record = false;
++    bool resume_from_bp = false; // the next retro_run single-steps the stopped thread once (hook skipped)
++    bool midframe = false;       // the stop came before the frame was submitted: the resumed call skips mic and L3
++    StopRecord rec{};
++    uint32_t stop_tid = 0; // the thread of the last stop; steps follow it
++    int stop_core = -1;
++    Kernel::Thread* step_thread = nullptr; // set only inside lazpy_step: ExecuteCore single-steps this thread
++    bool step_done = false;
++};
++
++inline State g;
++
++inline bool IsBp(uint32_t pc) {
++    return std::binary_search(g.bps.begin(), g.bps.begin() + g.nbp, pc);
++}
++
++/// Clears the stop and the breakpoint list and every core's instruction cache (a load or a reset; D4).
++void OnReload();
++
++/// The continue half of a breakpoint stop (called at the start of retro_run).
++void ResumeFromBreakpoint();
++
++} // namespace Core::LazDbg
+--- /dev/null
++++ b/src/citra_libretro/lazpy_debug.cpp
+@@ -0,0 +1,272 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0020). Exports: lazpy_break, lazpy_stop, lazpy_step, lazpy_regs,
++// lazpy_set_reg. Breakpoints work under the JIT only (the translate hook); registers and step work in both modes.
++
++#include <cstring>
++
++#include "citra_libretro/lazpy_debug.h"
++#include "common/settings.h"
++#include "core/arm/arm_interface.h"
++#include "core/core.h"
++#include "core/hle/kernel/kernel.h"
++#include "core/hle/kernel/thread.h"
++
++namespace Core::LazDbg {
++
++static constexpr uint32_t MaxStep = 10000;
++static constexpr uint32_t DefaultTid = 0xFFFFFFFFu; // lazpy_regs / lazpy_set_reg: the stopped thread, else core 0's
++
++static void ClearCaches() {
++    System& system = System::GetInstance();
++    if (!system.IsPoweredOn()) {
++        return;
++    }
++    // Every list change clears every core: a block translated on core 1 would keep (or lack) its stop otherwise.
++    for (uint32_t i = 0; i < system.GetNumCores(); i++) {
++        system.GetCore(i).ClearInstructionCache();
++    }
++}
++
++void OnReload() {
++    g = State{};
++    ClearCaches();
++}
++
++static bool Find(uint32_t tid, int& core, Kernel::Thread*& thread, bool& is_current) {
++    System& system = System::GetInstance();
++    if (!system.IsPoweredOn()) {
++        return false;
++    }
++    for (uint32_t c = 0; c < system.GetNumCores(); c++) {
++        const Kernel::ThreadManager& manager = system.Kernel().GetThreadManager(c);
++        for (const auto& t : manager.GetThreadList()) {
++            if (t != nullptr && t->thread_id == tid) {
++                core = static_cast<int>(c);
++                thread = t.get();
++                is_current = manager.GetCurrentThread() == t.get();
++                return true;
++            }
++        }
++    }
++    return false;
++}
++
++/// The thread a step follows: the last stop's thread while it is running on its core, else core 0's current thread.
++static bool PickStepTarget(int& core, Kernel::Thread*& thread) {
++    bool cur = false;
++    if (g.stop_core >= 0 && Find(g.stop_tid, core, thread, cur) && cur) {
++        return true;
++    }
++    System& system = System::GetInstance();
++    if (!system.IsPoweredOn()) {
++        return false;
++    }
++    thread = system.Kernel().GetThreadManager(0).GetCurrentThread();
++    core = 0;
++    return thread != nullptr;
++}
++
++/// One single step of `target` through RunLoop (timing and Reschedule run as upstream). Returns true when the core's
++/// current thread is no longer `target` (it blocked, exited or was preempted).
++static bool StepOnce(Kernel::Thread* target, int core) {
++    System& system = System::GetInstance();
++    g.step_thread = target;
++    g.step_done = false;
++    for (int guard = 0; guard < 2000 && !g.step_done && !g.stopped; guard++) {
++        system.RunLoop();
++    }
++    g.step_thread = nullptr;
++    return system.Kernel().GetThreadManager(core).GetCurrentThread() != target;
++}
++
++} // namespace Core::LazDbg
++
++namespace Core::LazDbg {
++
++/// Called at the start of retro_run: the continue half of a breakpoint stop. The first call after a stop single-steps
++/// the stopped thread once with the hook skipped, then everything runs normally.
++void ResumeFromBreakpoint() {
++    if (!g.resume_from_bp) {
++        return;
++    }
++    g.resume_from_bp = false;
++    int core;
++    Kernel::Thread* thread;
++    bool cur;
++    if (!Find(g.stop_tid, core, thread, cur) || !cur || !IsBp(System::GetInstance().GetCore(core).GetPC())) {
++        return;
++    }
++    StepOnce(thread, core);
++}
++
++} // namespace Core::LazDbg
++
++using namespace Core;
++
++// op 1 add, 2 del, 3 clear. Returns the count after, -1 (list full), -3 (bad op) or -4 (interpreter: breakpoints
++// need the JIT). Thumb addresses may carry bit 0; it is dropped.
++extern "C" int lazpy_break(int op, uint32_t addr) {
++    if (!Settings::values.use_cpu_jit.GetValue()) {
++        return -4;
++    }
++    addr &= ~1u;
++    if (op == 1) {
++        if (LazDbg::IsBp(addr)) {
++            return LazDbg::g.nbp;
++        }
++        if (LazDbg::g.nbp >= LazDbg::MaxBp) {
++            return -1;
++        }
++        LazDbg::g.bps[LazDbg::g.nbp++] = addr;
++        std::sort(LazDbg::g.bps.begin(), LazDbg::g.bps.begin() + LazDbg::g.nbp);
++    } else if (op == 2) {
++        auto end = LazDbg::g.bps.begin() + LazDbg::g.nbp;
++        auto it = std::remove(LazDbg::g.bps.begin(), end, addr);
++        LazDbg::g.nbp = static_cast<int>(it - LazDbg::g.bps.begin());
++    } else if (op == 3) {
++        LazDbg::g.nbp = 0;
++    } else {
++        return -3;
++    }
++    LazDbg::ClearCaches();
++    return LazDbg::g.nbp;
++}
++
++// out[9] = reason addr value size pc pc_exact core tid frame_done. Returns 1 and clears the stop, or 0.
++extern "C" int lazpy_stop(uint32_t* out) {
++    auto& g = LazDbg::g;
++    if (!g.have_record) {
++        return 0;
++    }
++    const auto& r = g.rec;
++    const uint32_t v[9] = {r.reason, r.addr, r.value, r.size, r.pc, r.pc_exact, r.core, r.tid, r.frame_done};
++    std::memcpy(out, v, sizeof(v));
++    g.have_record = false;
++    g.stopped = false;
++    return 1;
++}
++
++// n single steps of the stopped thread (else core 0's current thread). Returns the steps done (>= 1), -2 (no
++// thread to step), -3 (n is 0 or above 10000) or -5 (an unread stop: call lazpy_stop first). out[9] as lazpy_stop with
++// pc, core and tid of where the steps ended; reason 10 (thread_switch) when the thread blocked or exited and tid is the
++// thread now running. A breakpoint hit on another core during the steps ends them early; read it with lazpy_stop.
++extern "C" int lazpy_step(uint32_t n, uint32_t* out) {
++    auto& g = LazDbg::g;
++    if (n == 0 || n > 10000) {
++        return -3;
++    }
++    if (g.stopped) {
++        return -5;
++    }
++    int core;
++    Kernel::Thread* target;
++    if (!LazDbg::PickStepTarget(core, target)) {
++        return -2;
++    }
++    System& system = System::GetInstance();
++    g.resume_from_bp = false;
++    uint32_t done = 0;
++    std::memset(out, 0, 9 * sizeof(uint32_t));
++    while (done < n && !g.stopped) {
++        const bool switched = LazDbg::StepOnce(target, core);
++        done++;
++        if (switched) {
++            const Kernel::Thread* now = system.Kernel().GetThreadManager(core).GetCurrentThread();
++            out[0] = LazDbg::ReasonThreadSwitch;
++            out[7] = now ? now->thread_id : 0;
++            break;
++        }
++    }
++    if (out[0] == 0) {
++        out[7] = target->thread_id;
++    }
++    out[4] = system.GetCore(core).GetPC();
++    out[5] = 1;
++    out[6] = static_cast<uint32_t>(core);
++    // a step that lands on a listed address makes the next resume step over it
++    g.resume_from_bp = LazDbg::IsBp(out[4]) && out[0] == 0;
++    if (out[0] == 0) {
++        g.stop_tid = target->thread_id;
++        g.stop_core = core;
++    }
++    return static_cast<int>(done);
++}
++
++// out[83]: r0-r15, cpsr, 64 VFP words, fpscr, fpexc. tid 0xFFFFFFFF is the stopped thread, else core 0's current
++// thread. 0 ok, -2 no such thread.
++extern "C" int lazpy_regs(uint32_t tid, uint32_t* out) {
++    int core;
++    Kernel::Thread* th;
++    bool cur = false;
++    if (tid == LazDbg::DefaultTid) {
++        if (!LazDbg::PickStepTarget(core, th)) {
++            return -2;
++        }
++        tid = th->thread_id;
++    }
++    if (!LazDbg::Find(tid, core, th, cur)) {
++        return -2;
++    }
++    ARM_Interface::ThreadContext live{};
++    if (cur) {
++        System::GetInstance().GetCore(core).SaveContext(live);
++    }
++    const auto& ctx = cur ? live : th->context;
++    for (int i = 0; i < 16; i++) {
++        out[i] = ctx.cpu_registers[i];
++    }
++    out[16] = ctx.cpsr;
++    for (int i = 0; i < 64; i++) {
++        out[17 + i] = ctx.fpu_registers[i];
++    }
++    out[81] = ctx.fpscr;
++    out[82] = ctx.fpexc;
++    return 0;
++}
++
++extern "C" int lazpy_set_reg(uint32_t tid, uint32_t idx, uint32_t val) {
++    int core;
++    Kernel::Thread* th;
++    bool cur = false;
++    if (idx > 82) {
++        return -3;
++    }
++    if (tid == LazDbg::DefaultTid) {
++        if (!LazDbg::PickStepTarget(core, th)) {
++            return -2;
++        }
++        tid = th->thread_id;
++    }
++    if (!LazDbg::Find(tid, core, th, cur)) {
++        return -2;
++    }
++    if (cur) {
++        auto& c = System::GetInstance().GetCore(core);
++        if (idx < 16) {
++            c.SetReg(static_cast<int>(idx), val);
++        } else if (idx == 16) {
++            c.SetCPSR(val);
++        } else if (idx < 81) {
++            c.SetVFPReg(static_cast<int>(idx - 17), val);
++        } else if (idx == 81) {
++            c.SetVFPSystemReg(VFP_FPSCR, val);
++        } else {
++            c.SetVFPSystemReg(VFP_FPEXC, val);
++        }
++    } else {
++        auto& ctx = th->context;
++        if (idx < 16) {
++            ctx.cpu_registers[idx] = val;
++        } else if (idx == 16) {
++            ctx.cpsr = val;
++        } else if (idx < 81) {
++            ctx.fpu_registers[idx - 17] = val;
++        } else if (idx == 81) {
++            ctx.fpscr = val;
++        } else {
++            ctx.fpexc = val;
++        }
++    }
++    return 0;
++}
