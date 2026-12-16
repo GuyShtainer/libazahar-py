@@ -80,7 +80,8 @@ def test_a_plain_start_passes_no_new_options(env):
     s = live.start("c2", env)
     try:
         assert json.loads((s.folder / "fake-boot.json").read_text()) == {"cheats": None, "keyboard_text": None, "motion": False,
-                                                                                 "stereo": False, "mic": None}
+                                                                                 "stereo": False, "mic": None,
+                                                                                 "home": False, "exact_watch": False}
     finally:
         s.stop()
 

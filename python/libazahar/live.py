@@ -34,7 +34,7 @@ from ._live_spawn import route_name, spawn_holder
 from .emulator import sd_folder
 from .errors import (ArgumentError, BootError, HostError, HostTimeout, LibAzaharError, SessionEnded, SessionNotFound,
                      SlotTimeout)
-from ._live_steps import _split as _split_steps
+from ._live_steps import MAX_FRAMES, _split as _split_steps
 from .memory import Domain
 from .results import SaveInfo, ThreadInfo
 from .title import TitleInfo, title_info
@@ -222,7 +222,8 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
           fault: str = "die", log: Optional[str] = None, max_sessions: Optional[int] = None, slot_wait: float = 60,
           boot_timeout: float = 300, wait: bool = True, elf: Any = None,
           watch: Sequence[str] = (), motion: bool = False, cheats: Any = None,
-          keyboard_text: Optional[str] = None, stereo: bool = False, mic: Any = None) -> "LiveSession":
+          keyboard_text: Optional[str] = None, stereo: bool = False, mic: Any = None,
+          home: bool = False, exact_watch: bool = False) -> "LiveSession":
     """Start a live session ``name`` on ``app`` and return it (after ``ready`` unless ``wait=False``).
 
     ``sd_seed`` is a folder for the SD card; ``sd_files`` ``SRC=REL`` entries always copied (they replace the seed's
@@ -234,6 +235,8 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     the session folder and placed before boot; ``keyboard_text`` is the text the app's keyboard returns (1 to 10
     characters, one line; not with ``state``). ``stereo=True`` also saves the right eye of every shot (the shot's ``right`` key);
     ``mic`` is a WAV file the guest hears as the microphone, copied into the session folder (live protocol 5; USING 12c).
+    ``home=True`` lets the ``home`` step press HOME and ``exact_watch=True`` boots the emulator with exact watchpoints
+    (both boot-time, live protocol 6; USING 2b).
     Raises ArgumentError (exit 2), BootError (3), HostTimeout (12) and
     HostError (13: cap full, ALONE, host crash).
     """
@@ -280,7 +283,8 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
                   "live_root": str(root), "env": allowed_env(dict(os.environ)), "created": time.time(),
                   "route": route, "protocol": LIVE_PROTOCOL, "title": _title_of(app_path), "motion": bool(motion),
                   "cheats": str(folder / CHEATS_COPY) if cheats_src else None, "keyboard_text": keyboard_text,
-                  "stereo": bool(stereo), "mic": str(folder / MIC_COPY) if mic_src else None}
+                  "stereo": bool(stereo), "mic": str(folder / MIC_COPY) if mic_src else None,
+                  "home": bool(home), "exact_watch": bool(exact_watch)}
         if cheats_src is not None:                  # before the holder boots: the emulator reads the file at boot
             _write_private(folder / CHEATS_COPY, cheats_src.read_bytes())
         if mic_src is not None:                     # the holder's emulator converts it at boot
@@ -292,9 +296,12 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     finally:
         start_lock.release()
     session = LiveSession(name, folder, ready)
-    if (stereo or mic_src is not None) and wait:
+    old_keys = [(5, "--stereo and --mic")] * bool(stereo or mic_src is not None) + \
+               [(6, "--home and --exact-watch")] * bool(home or exact_watch)
+    if old_keys and wait:
         try:
-            _require_protocol(ready, "--stereo and --mic", 5)   # a holder of older code ignores both keys: say so
+            for needed, what in old_keys:                        # a holder of older code ignores these keys: say so
+                _require_protocol(ready, what, needed)
         except ArgumentError:
             try:
                 session.stop()                                   # the refused start leaves no running session in the slot
@@ -621,7 +628,9 @@ class LiveSession:
         args: Dict[str, Any] = {"steps": steps, "no_shot": no_shot}
         if audio:
             args["audio"] = True
-        new = [w for w in (words[0].lower() for words in map(str.split, _split_steps(steps))) if w in ("until", "drag", "motion")]
+        new = [w for w in (words[0].lower() for words in map(str.split, _split_steps(steps))) if w in ("until", "drag", "motion", "home")]
+        if "home" in new:
+            return self._new_op("do", args, "step home", wait, timeout, needed=6)
         if "motion" in new:
             return self._new_op("do", args, "step motion", wait, timeout, needed=4)
         if audio or new:
@@ -633,6 +642,38 @@ class LiveSession:
         reply = self._new_op("threads", {}, "threads")
         _raise_for_error(reply)
         return tuple(ThreadInfo(**row) for row in reply["threads"])
+
+    def regs(self, tid: Optional[int] = None) -> Dict[str, Any]:
+        """The registers of thread ``tid`` (default: the stopped thread, else core 0's current): ``pc``, ``r`` (16),
+        ``cpsr``, ``fpscr``, ``fpexc``, ``vfp``, ``tid``, ``stopped``. Protocol 6."""
+        reply = self._new_op("regs", {} if tid is None else {"tid": tid}, "regs", needed=6)
+        _raise_for_error(reply)
+        return reply
+
+    def step(self, n: int = 1) -> Dict[str, Any]:
+        """Run ``n`` guest instructions from the stop (1..10000); the reply's ``stop`` is where it is now. Protocol 6."""
+        reply = self._new_op("step", {"n": n}, "step", needed=6)
+        _raise_for_error(reply)
+        return reply
+
+    def breakpoint(self, op: str, target: Optional[str] = None) -> Dict[str, Any]:
+        """``add`` / ``del`` a breakpoint at TARGET (an address or a symbol of ``--elf``) or ``clear`` them all. Protocol 6."""
+        reply = self._new_op("break", {"op": op, "target": target}, "break", needed=6)
+        _raise_for_error(reply)
+        return reply
+
+    def watchpoint(self, op: str, target: Optional[str] = None, length: int = 4, kind: str = "w") -> Dict[str, Any]:
+        """``add`` / ``del`` a watchpoint (LENGTH bytes, kind ``r``, ``w`` or ``rw``) or ``clear`` them all. Protocol 6."""
+        reply = self._new_op("watch", {"op": op, "target": target, "length": length, "kind": kind}, "watch", needed=6)
+        _raise_for_error(reply)
+        return reply
+
+    def continue_(self, frames: int = 60) -> Dict[str, Any]:
+        """Run ``frames`` frames from the stop with the held input; the reply is a ``do`` reply and may carry a new
+        ``stop``. Protocol 6."""
+        reply = self._new_op("continue", {"frames": frames}, "continue", needed=6)
+        _raise_for_error(reply)
+        return reply
 
     def domains(self) -> Tuple[Domain, ...]:
         """The guest's mapped memory as ``Domain(name, base, size)`` (``Memory.domains()``; our core only: NeedsLazpyCore
@@ -887,6 +928,9 @@ def _plain(reply: Dict[str, Any]) -> str:
     if isinstance(reply.get("fault"), dict):  # start's reply has "fault": True (the watch is on), not a record
         f = reply["fault"]
         lines.append(f"fault {f['kind']} addr={f['addr']:#x} pc={f['pc']:#x} size={f['size']} frame={f['frame']} count={f['count']}")
+    if isinstance(reply.get("stop"), dict):
+        stop = reply["stop"]
+        lines.append(f"stop {stop['reason']} pc={stop['pc']:#x} addr={stop['addr']:#x} value={stop['value']:#x} size={stop['size']} tid={stop['tid']}")
     if reply.get("error"):
         lines.append(f"error {reply['error']['class']}: {reply['error']['message']}")
     if reply.get("end"):
@@ -968,6 +1012,25 @@ def _search_args(args: argparse.Namespace) -> Dict[str, Any]:
     return out
 
 
+def _watch_args(args: argparse.Namespace) -> Dict[str, Any]:
+    """The ``watch`` op's arguments from ``live watch NAME add|del|clear [SYM|ADDR[:LEN][:r|w|rw]]``."""
+    if (args.op == "clear") == (args.spec is not None):
+        raise ArgumentError("watch takes SYM|ADDR[:LEN][:r|w|rw] for add and del, nothing for clear")
+    if args.spec is None:
+        return {"op": "clear"}
+    parts = args.spec.split(":")
+    kind = parts.pop() if len(parts) > 1 and parts[-1].lower() in ("r", "w", "rw") else "w"
+    length = 4
+    if len(parts) > 1:
+        try:
+            length = int(parts.pop(), 0)
+        except ValueError:
+            raise ArgumentError(f"watch {args.spec!r}: LEN must be an integer") from None
+    if len(parts) != 1 or not parts[0]:
+        raise ArgumentError(f"watch {args.spec!r}: use SYM|ADDR[:LEN][:r|w|rw]")
+    return {"op": args.op, "target": parts[0], "length": length, "kind": kind.lower()}
+
+
 def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
     """Run one verb and return its reply dict (with ``exit_code``)."""
     verb = args.verb
@@ -977,7 +1040,8 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
                         idle_min=args.idle, exact=False if args.no_exact else None, fault=args.fault, log=args.log,
                         max_sessions=args.max, slot_wait=args.slot_wait, boot_timeout=args.boot_timeout,
                         wait=not args.no_wait, elf=args.elf, watch=args.watch, motion=args.motion, cheats=args.cheats,
-                        keyboard_text=args.keyboard_text, stereo=args.stereo, mic=args.mic)
+                        keyboard_text=args.keyboard_text, stereo=args.stereo, mic=args.mic, home=args.home,
+                        exact_watch=args.exact_watch)
         return {"ok": True, "exit_code": 0, "op": "start", **{"name": args.name}, **session.ready}
     if verb == "list":
         return {"ok": True, "exit_code": 0, "op": "list",
@@ -1007,6 +1071,18 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
         return session._new_op("threads", {}, "threads")
     if verb == "domains":
         return session._new_op("domains", {}, "domains", needed=3)
+    if verb == "regs":
+        return session._new_op("regs", {} if args.tid is None else {"tid": args.tid}, "regs", needed=6)
+    if verb == "step":
+        return session._new_op("step", {"n": args.n}, "step", needed=6)
+    if verb == "break":
+        if (args.op == "clear") == (args.target is not None):
+            raise ArgumentError("break takes ADDR|SYM for add and del, nothing for clear")
+        return session._new_op("break", {"op": args.op, "target": args.target}, "break", needed=6)
+    if verb == "watch":
+        return session._new_op("watch", _watch_args(args), "watch", needed=6)
+    if verb == "continue":
+        return session._new_op("continue", {"frames": args.frames}, "continue", needed=6)
     if verb == "search":
         return session._new_op("search", _search_args(args), "search", needed=3)
     if verb == "reset":
@@ -1107,6 +1183,8 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--cheats", type=Path, metavar="FILE", help="a Gateway cheat file, copied into the session and placed before boot (USING 14a)")
     p.add_argument("--stereo", action="store_true", help="also save the right eye of every shot (protocol 5; no touch steps; USING 9)")
     p.add_argument("--mic", type=Path, metavar="FILE", help="a WAV the guest hears as the microphone, copied into the session (protocol 5; USING 12c)")
+    p.add_argument("--home", action="store_true", help="let the home step press HOME (protocol 6; USING 2b)")
+    p.add_argument("--exact-watch", action="store_true", help="boot with exact watchpoints, a stop at the access itself (protocol 6; USING 2b)")
     p.add_argument("--keyboard-text", metavar="TEXT", help="the text the app's keyboard returns, 1 to 10 characters (not with --state)")
     p = verb("wait", "wait until a session is ready")
     p.add_argument("--timeout", type=float, metavar="S", help="give up after S seconds (exit 12)")
@@ -1123,6 +1201,18 @@ def add_parser(sub: Any) -> None:
     p.add_argument("len", type=_bounded(_elf.MAX_PEEK_BYTES), metavar="LEN", help="bytes to read, 1..4096")
     p = verb("threads", "every guest thread with its pc, lr, sp and cpsr (our core lazpy.2 or later)")
     p = verb("domains", "the guest's mapped memory as named runs: name, base, size (our core; needs protocol 3)")
+    p = verb("regs", "the registers of a thread: pc, r0-r15, cpsr, vfp (protocol 6)")
+    p.add_argument("--tid", type=int, metavar="T", help="the thread (default: the stopped thread, else core 0's current)")
+    p = verb("step", "run N guest instructions from the stop (1..10000, default 1; protocol 6)")
+    p.add_argument("n", nargs="?", type=_bounded(10000), default=1, metavar="N", help="instructions, 1..10000")
+    p = verb("break", "add or delete a breakpoint, or clear them all (protocol 6)")
+    p.add_argument("op", choices=("add", "del", "clear"))
+    p.add_argument("target", nargs="?", metavar="ADDR|SYM", help="a 0x address or a symbol of the session's --elf")
+    p = verb("watch", "add or delete a watchpoint, or clear them all (protocol 6)")
+    p.add_argument("op", choices=("add", "del", "clear"))
+    p.add_argument("spec", nargs="?", metavar="SYM|ADDR[:LEN][:r|w|rw]", help="LEN 1..4096 (default 4), kind default w")
+    p = verb("continue", "run FRAMES frames (default 60) from the stop with the held input (protocol 6)")
+    p.add_argument("frames", nargs="?", type=_bounded(MAX_FRAMES), default=60, metavar="FRAMES")
     p = verb("search", "search guest memory for VALUE; the session keeps the results for --narrow (protocol 3)")
     p.add_argument("value", nargs="?", type=lambda t: int(t, 0), metavar="VALUE", help="an integer (0x.. allowed)")
     p.add_argument("--width", type=int, choices=(1, 2, 4, 8), help="the value's width in bytes (default 4)")

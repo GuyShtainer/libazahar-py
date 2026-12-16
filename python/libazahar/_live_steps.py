@@ -150,6 +150,12 @@ def _step(build: _Builder, words: List[str]) -> int:
         build.mask(frame, held.buttons | keys)
         build.mask(frame + length, held.buttons)
         return length + 1
+    if verb == "home":
+        _arity(words, 0, 1, "[N]")
+        length = _number(words[1], "frame count") if len(words) > 1 else DEFAULT_PRESS
+        build.mask(frame, held.buttons | int(Buttons.HOME))
+        build.mask(frame + length, held.buttons)
+        return length + 1
     if verb == "hold":
         _arity(words, 2, 2, "KEYS N")
         keys = _keys(words[1])
@@ -226,7 +232,7 @@ def _step(build: _Builder, words: List[str]) -> int:
         _arity(words, 0, 0, "no arguments")
         build.shoot()
         return 0
-    raise ArgumentError(f"unknown step {words[0]!r} (press, hold, down, up, touch, drag, until, circle, cstick, motion, wait, shot)")
+    raise ArgumentError(f"unknown step {words[0]!r} (press, home, hold, down, up, touch, drag, until, circle, cstick, motion, wait, shot)")
 
 
 def _lerp(start: int, end: int, step: int, length: int) -> int:
@@ -237,7 +243,7 @@ def _lerp(start: int, end: int, step: int, length: int) -> int:
 def _held_by(held: Held, items: List[Tuple[int, Item]]) -> Held:
     from .inputs import apply_item
     for _, item in items:
-        held = apply_item(held, item)
+        held = apply_item(held, item, home=True)   # the holder refuses a HOME press without --home
     return held
 
 

@@ -42,7 +42,7 @@ def test_live_recipe_with_both_flags_replays_to_the_same_right_shot_and_mic_rows
     wav = _ramp_wav(tmp_path / "ramp.wav")
     code, ready, _ = cli("live", "start", "g1", app, "--sd-seed", seed(stereo=1, mic=1), "--log", "testapp/log.txt",
                          "--stereo", "--mic", wav)
-    assert code == 0 and ready["protocol"] == 5, ready
+    assert code == 0 and ready["protocol"] == 6, ready
     wav.unlink()                                             # the session keeps its own copy
     code, done, _ = cli("live", "do", "g1", "--b64", b64("wait 100; press A 6; wait 20"), "--embed", "none")
     assert code == 0 and Path(done["shots"][-1]["right"]).is_file(), done

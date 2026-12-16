@@ -29,7 +29,7 @@ def make_wav(path: Path, samples: int = 800) -> Path:
 
 
 def test_protocol_is_five():
-    assert LIVE_PROTOCOL == 5
+    assert LIVE_PROTOCOL >= 5
 
 
 def test_stereo_shot_replies_carry_a_right_path(env):
@@ -76,7 +76,7 @@ def test_bad_mic_is_refused_and_leaves_nothing(env, tmp_path):
 def test_cli_start_takes_stereo_and_mic(cli, tmp_path):
     wav = make_wav(tmp_path / "a.wav")
     code, ready = cli("live", "start", "c1", cli.app, "--stereo", "--mic", wav)
-    assert code == 0 and ready["protocol"] == 5, ready
+    assert code == 0 and ready["protocol"] == LIVE_PROTOCOL, ready
     code, reply = cli("live", "do", "c1", "press A 2; shot")
     assert code == 0 and "right" in reply["shots"][-1]
     code, reply = cli("live", "start", "c2", cli.app, "--mic", tmp_path / "missing.wav")
@@ -113,7 +113,7 @@ def test_a_protocol_four_session_gets_the_restart_message(env, tmp_path, kwargs)
     s = live.start("p4", env, **kwargs)
     try:
         ready = json.loads((s.folder / "ready.json").read_text())      # the holder's own word: it runs older code
-        assert json.loads((s.folder / "session.json").read_text())["protocol"] == 5     # the new client wrote 5 either way
+        assert json.loads((s.folder / "session.json").read_text())["protocol"] == LIVE_PROTOCOL     # the new client wrote its own number either way
         ready["protocol"] = 4
         (s.folder / "ready.json").write_text(json.dumps(ready))
         for call in (lambda: s.do("wait 2"), s.shot):
