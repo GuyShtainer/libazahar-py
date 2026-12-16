@@ -60,7 +60,7 @@ def test_break_stop_refuse_regs_step_continue_and_an_idle_stopped_holder(cli, se
         spent = cpu_seconds(ready["pid"]) - before
         note(f"stopped holder idle {IDLE_S} s: {spent:.2f} s CPU, ratio {spent / IDLE_S:.4f}, loadavg1 {os.getloadavg()[0]:.1f}")
         assert spent / IDLE_S < MAX_CPU_RATIO
-        code, cont, _ = cli("live", "continue", "d1", "60", "--embed", "none")
+        code, cont, _ = cli("live", "continue", "d1", "60")
         assert code == 0 and cont["frames"] == 60 and "stop" not in cont, cont
     finally:
         assert cli("live", "stop", "d1")[0] == 0
