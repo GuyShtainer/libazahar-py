@@ -57,6 +57,7 @@ docs/plans/phase-13.md section 1, once written and revised.
 ## Pointers
 - Phase 12 notes for phase 13: docs/plans/phase-12.md section 11 (:466)
 - Items: docs/status/lazpy/4-not-started/1108-home-button.md, 1111-registers-step.md, 1112-breakpoints.md, 1115-gyro-scale-pin.md
+- 2026-12-17 00:49 fix lane p13-fx (afbfc6923d6530909, sonnet) merged 7d21043: full Mac suite on lazpy.4 with LAZ_CORE_OLD set "1223 passed, 35 skipped in 611.38s" (0 failed, 0 errors; runs/p13/fx/full2.log); make test-host 308308/0; mic tests read frames 61-170 (ring wraps near frame 205 at 546 samples/frame); protocol pin uses LIVE_PROTOCOL; mic-gate refuses a stale binary by layout size (the loads abort was a Dec 15 build/mic-gate, not a host bug); p13_watch_cost.py reads g_cheat_word; USING 12d has PC cost. Report docs/reviews/p13-fx-report.md. M3+M4 brief docs/briefs/p13-m34.md dispatched.
 
 ## Lessons and notes
 - The core's fast mode gives breakpoints only to a debugger part that may not build into the libretro core (1112 risk, noted 2026-12-15).
