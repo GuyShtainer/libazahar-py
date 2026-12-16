@@ -132,5 +132,4 @@ runs/p12/d3fix	laz-1200 PC proof of the n1 Windows test fix	2026-12-16	phase 12 
 runs/p13/c2b	laz-1112 C2b gate logs and driver	2026-12-16	phase 13 closed
 .claude/worktrees/p13-h	laz-1300 H host ABI 10 lane worktree	2026-12-16	lane merged
 runs/p13/h	laz-1300 H logs and the C2a core snapshot	2026-12-16	phase 13 closed
-/tmp/libazahar-py-p13-h-report.md	laz-1300 H report (moves to docs/reviews)	2026-12-16	moved into docs/reviews
 runs/p13/b	laz-1300 B core rebuild: Mac build log, lazpy.3 backup dylib, PC build script and tree tar	2026-12-16	phase 13 closed

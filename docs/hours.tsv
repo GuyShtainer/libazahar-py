@@ -446,3 +446,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-16	laz-1300 main: C2b merge, records, B launch (Mac and PC builds)	phase-13	main	opus	main	build	02:18	03:38	1.33	transcript
 2026-12-16	laz-1300 briefs P, LV, E from plan Rev 1.1	phase-13	a05c3f3d3b8dda9a6	opus	plan	process	03:39	03:46	0.12	transcript
 2026-12-16	laz-1300 main: briefs commit, B builds and gates on Mac and PC, 3DS-MCP reply	phase-13	main	opus	main	build	03:46	04:49	1.05	transcript
+2026-12-16	laz-1300 H host ABI 10, completed-frame accounting, stereo touch	phase-13	a0b87ded1074d2faa	sonnet	build	build	02:20	04:51	2.52	transcript
+2026-12-16	laz-1300 main: H hand-back records, SlowStop (learn, handoff, progress)	phase-13	main	opus	main	process	04:49	04:53	0.07	transcript
