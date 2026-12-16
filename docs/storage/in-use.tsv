@@ -134,5 +134,4 @@ runs/p13/h	laz-1300 H logs and the C2a core snapshot	2026-12-16	phase 13 closed
 runs/p13/b	laz-1300 B core rebuild: Mac build log, lazpy.3 backup dylib, PC build script and tree tar	2026-12-16	phase 13 closed
 runs/p13/p	laz-1300 P lane logs and test output	2026-12-16	phase 13 closed
 runs/p13/lv	laz-1300 LV lane logs and live roots	2026-12-16	phase 13 closed
-.claude/worktrees/p13-e	laz-1300 E end-to-end lane worktree (parts 1 and 2)	2026-12-16	lane merged
 runs/p13/e	laz-1300 E lane logs, e2e output	2026-12-16	phase 13 closed

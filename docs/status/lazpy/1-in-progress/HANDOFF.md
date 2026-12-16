@@ -9,29 +9,28 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-1300 lane E part 2: PC --phase 13, PC lines 2b/5/11, watch cost, USING numbers | .claude/worktrees/p13-e + PC D:\lazpy\p13\e | a5f216a483340f0c9 (sonnet) | part 2 gate; report /tmp/libazahar-py-p13-e2-report.md |
 | laz-1300 F brief: opus writes the fix-round brief for R's S1-S3 (+ nits) | main (writes docs/briefs/p13-f*.md) | a9cf3490709fa014e (opus) | brief written; base filled by main after the E merge |
 
 - live-remote-out/ in the repo root is not ours (another session's `live remote` output); map_check fails on it; leave it.
 - laz-1100, 1110, 1000, 1006, 900, 909: DONE. laz-500: paused.
 
 ## Next steps, in order
-1. H, P, LV MERGED (main 4a41df4); E part 1 GREEN (3140c44, docs/reviews/p13-e1-report.md). E part 2 and R run now.
-   Then: merge p13-e + main fast suite; F fixes R's findings (opus re-check only on a blocker); D1-D3 (plan Rev 1.1),
+1. H, P, LV, E MERGED (main dbe1c17; E reports docs/reviews/p13-e1/e2-report.md). R: no blocker (S1-S3).
+   Then: F fixes R's findings (opus re-check only on a blocker); D1-D3 (plan Rev 1.1),
    incl. the phase 13 PC live restage (3DP told first; it now runs phase 12, protocol 5).
 2. PC py route is on the dev core (deploy-py-c543b6abc2): any Mac build-core rebuild before release needs a py redeploy
    (toolkit docs/pc-worker/lanes/SR.md last entry has the recipe).
 3. State of phase 13: C1, C2a, C2b, B, H merged (H = 300972e, evidence in item 1300). Mac core build-core lazpy.4;
    PC dev DLL D:\lazpy\p13\tree\build-dev-r4\azahar_lazpy_dev.dll; ABI 10 host DLL built on the PC in D:\lazpy\p8\p13-hpc.
 4. Phase 12 close: Mac full suite + E2E at load < 10 (after the lanes, Mac lock); the PC live restage is DONE (22:06, 1200 Evidence);
-   close 1113, 1114, 1200. PC: ended session folder D:\lazpy\live\sessions\p12stg left (ours). PC scratch to clear at phase end (deletes: Guy's word): D:\lazpy\p8\p12-d2, p12-d2-c4,
-   p12-pc2, p12-d2b, p13-l0pc, p13-b, p13-bfx, p13-hpc.
+   close 1113, 1114, 1200. PC: ended session folder D:\lazpy\live\sessions\p12stg left (ours). PC scratch to clear at phase 13 end (Guy said yes 22:53): D:\lazpy\p8\p12-d2, p12-d2-c4,
+   p12-pc2, p12-d2b, p13-l0pc, p13-b, p13-bfx, p13-hpc (+ E's D:\lazpy\p8\p13-e, p13-e-peek, D:\lazpy\p13\e once phase 13 closes).
+   PC ship dirs need core/options-lazpy.txt + host/options-default.txt (E2 finding).
 5. 3DS-MCP has one pyjob queued (guest socket probe) refused by the PC stamp mismatch: it runs once the PC py deploy
    matches (tools/pc/deploy_py.py, Guy's word) or from a v1.4.0 checkout (untested).
 
 ## Waiting on Guy (only what blocks a step above)
 - The release page notes edit; ClearCache of phase 9 leftovers.
-- 6 orphan fake-holder python processes from L2 part 1 may still be on the PC (laz-1003 notes): Guy ends them or says to.
 - `brew unpin openssl@3`: the permission check refused it; Guy runs it, or it stays pinned.
 - laz-845's N5 (two never-commit patterns that a project rule keeps out of the repo).
 - Pushes: main, tags and publishing need his word. Local commits after 6e9aaec are unpushed.
