@@ -24,14 +24,14 @@
   "319": 319
  },
  "watch_r": {
-  "addr": "0x124da8",
+  "addr": "0x125dac",
   "insn_class": "ldr",
   "pc_exact": true,
   "size": 4,
   "word": "0xc0ffee96"
  },
  "watch_w": {
-  "addr": "0x124da8",
+  "addr": "0x125dac",
   "insn_class": "str",
   "pc_exact": true,
   "size": 4,
