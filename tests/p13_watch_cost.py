@@ -6,7 +6,7 @@ import argparse, json, os, statistics, subprocess, sys, time
 from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "python")); sys.path.insert(0, str(REPO / "tests"))
-HOT_BASE = 0x124ee0
+HOT_OFF = 0xEE0       # unused words on the page of g_cheat_word, which the app writes every frame (C2b); the page moves with the test app
 
 
 def load1():
@@ -16,14 +16,15 @@ def load1():
         return 0.0
 
 
-def sets(sp):
+def sets(sp, cheat):
+    HOT_BASE = cheat + HOT_OFF
     return {"0": [], "c2b": [(HOT_BASE + 4 * i, 4, "rw") for i in range(4)],
-            "s2like": [(((sp - 0x800) & ~3), 4, "rw"), (HOT_BASE, 4, "rw"), (0x123ff0, 4, "rw"), (0x124f00, 4, "rw")]}
+            "s2like": [(((sp - 0x800) & ~3), 4, "rw"), (HOT_BASE, 4, "rw"), (cheat - 0x10, 4, "rw"), (cheat + 0xF00, 4, "rw")]}
 
 
 def one(a):
     import testapp_log
-    from libazahar import Emulator
+    from libazahar import Emulator, elf as _elf
     w = Path(a.work); seed = w / "seed"; testapp_log.write_control(seed, bp=1)
     app = Path(a.app)
     with Emulator(app, w / "run", sd_seed=seed, core=Path(a.core), elf=app.with_suffix(".elf"), exact_watch=(a.exact == "on")) as emu:
@@ -37,7 +38,7 @@ def one(a):
         sp = emu.regs().r[13]
         emu.breakpoints.clear()
         emu.run(5)
-        ws = sets(sp)[a.set]
+        ws = sets(sp, _elf.symbols(app.with_suffix(".elf"))["g_cheat_word"].addr)[a.set]
         for ad, ln, kd in ws:
             emu.watchpoints.add(ad, ln, kd)
         done = stops = 0
