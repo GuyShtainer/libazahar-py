@@ -9,7 +9,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-1300 F3: PC x64 proof (r5 build, PC e2e, atomic RED, PC cost, fixtures) | PC D:\lazpy\p13f + runs/p13/f3 | ad32c028129b4c528 (sonnet) | report /tmp/libazahar-py-p13-f3-report.md |
 | laz-1300 p13-fx: full-suite fixes (protocol 6 pin, mic bounds by core, mic-gate run.c:465 abort, LAZ_CORE_OLD) | .claude/worktrees/p13-fx | afbfc6923d6530909 (sonnet) | full suite 0 failed 0 errors; report /tmp/libazahar-py-p13-fx-report.md |
 
 - live-remote-out/ in the repo root is not ours (another session's `live remote` output); map_check fails on it; leave it.
@@ -18,8 +17,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Next steps, in order
 1. Phase 13 F: F1, F2 MERGED (fe72289, c1830d8); M2 Mac core rebuilt + all gates GREEN (sha 7edec3b9…, 1300 Evidence);
    golden re-recorded (0x125dac). Brief docs/briefs/p13-f.md (F merge sha 4702af6).
-2. F3 hands back -> copy report, Evidence. Then M3 PC py route redeploy (brief "Main-loop steps", toolkit
-   docs/pc-worker/lanes/SR.md 2026-12-16 recipe): clone at main's sha, CORE_FROM = r5 DLL D:\lazpy\p13f\tree\build-dev-r5,
+2. F3 PASS (1300 Evidence). After p13-fx merges (it may change host/run.c): M3 PC py route redeploy (brief "Main-loop steps", toolkit
+   docs/pc-worker/lanes/SR.md 2026-12-16 recipe): clone at main's sha, CORE_FROM = r5 DLL D:\lazpy\p13f\tree\build-dev-r5\azahar_lazpy_dev.dll (sha 42cde0de…),
    INPUTS = Mac build-core/build.inputs (new), STAMP backup first, lane-pc smoke, stamp_mismatch empty; tell 3DS-MCP (it was told
    its PC pyjobs refuse from 00:04 until M3).
 3. M4 = D3: host DLL at the final sha into a new D:\lazpy\live\host\<sha>\; restage the PC live install with
