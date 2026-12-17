@@ -112,7 +112,6 @@ runs/p12	laz-1200 phase 12 lane logs (app, spikes, deploys)	2026-12-15	phase 12 
 runs/p11/close	laz-1100 phase 11 PC close logs	2026-12-15	phase 11 closed
 /tmp/libazahar-py-p11-rawleak-report.md	laz-1100 leak lane report, copied to docs/reviews	2026-12-15	phase 11 closed
 /tmp/libazahar-py-p11-close-report.md	laz-1100 PC close report, copied to docs/reviews	2026-12-15	phase 11 closed
-runs/p13	laz-1300 phase 13 run folder (only ex left: night-decision lane logs)	2026-12-16	Guy's morning answer
 runs/p12/d2	laz-1200 D2 PC deploy scripts, repo snapshot for the PC, logs	2026-12-15	phase 12 closed
 runs/p12/stereo-py	laz-1113 L3a gate logs and shots	2026-12-15	phase 12 closed
 runs/p12/e2e-lane	laz-1113/1114 E end-to-end run: mac logs, stereo/mic work folders, RED log	2026-12-16	phase 12 closed
@@ -123,6 +122,5 @@ runs/p12/fix	laz-1200 F fix lane gate logs	2026-12-16	phase 12 closed
 runs/p12/d3	laz-1200 D3 PC full suite scripts and logs	2026-12-16	phase 12 closed
 runs/p12-e2e	laz-1200 D3 PC E2E phase 12 output (pc/)	2026-12-16	phase 12 closed
 runs/p12/d3fix	laz-1200 PC proof of the n1 Windows test fix	2026-12-16	phase 12 closed
-runs/p13/ex	laz-1300 ex lane logs (night decision)	2026-12-17	phase 13 closed
-.claude/worktrees/p13-ex	laz-1300 ex lane worktree (night decision, unmerged until Guy)	2026-12-17	Guy's morning answer
 runs/p9/core-lazpy3	lazpy.3 Mac core (phase 12 core, moved from runs/p13/b) for old-core tests	2026-12-17	never (rebuildable from the phase 12 patches)
+runs/debug_break	examples/debug_break.py output (remade on every run, small)	2026-12-17	never (example output; delete any time)
