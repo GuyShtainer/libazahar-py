@@ -76,6 +76,12 @@ docs/plans/phase-13.md section 1, once written and revised.
   sets LAZ_LIVE_ROUTE=b (the documented route; no fallback by design), USING notes it. The live workflow is not
   changed: test_live_windows asserts route a, so its dispatch needs a skip under b before the release.
 
+- 2026-12-17 07:59 CI rerun on 3729a7f: test-windows 1033/1032 passed, 4 + 5 failed: 4 tests force route a (refused on the
+  runner) and on Python 3.14 `until /a.txt` was accepted (Windows Python 3.13+ no longer calls '/a.txt' absolute, so
+  os.path.isabs let it through; same hole in Emulator stop_file). Fix: both checks also refuse a leading / or \ and a
+  drive; tests for both; a session fixture probes breakaway once and the 4 route-a tests skip 'no breakaway:' (on the
+  fast allow-list). Mac fast 1058 passed, 18 skipped (base 1048); skips_check self-test 17/17.
+
 ## Lessons and notes
 - The core's fast mode gives breakpoints only to a debugger part that may not build into the libretro core (1112 risk, noted 2026-12-15).
 - (measured 2026-12-16) The PC py STAMP route compares against the Mac's live build-core/build.inputs (toolkit tools/pc/lazpy-py stamp_mismatch, LAZ hard-coded). Any Mac core rebuild mid-phase breaks 3DS-MCP's pyjobs (exit 75) until the py route is redeployed to a matching PC core; v1.4.0 Python refuses a lazpy.4 core, so a plain redeploy cannot fix it. Recipe: toolkit docs/pc-worker/lanes/SR.md 2026-12-16 entry (bundle main to a new PC clone, BASE=that commit, CORE_FROM the PC dev DLL, INPUTS the Mac build.inputs).
@@ -87,3 +93,6 @@ docs/plans/phase-13.md section 1, once written and revised.
 - Lesson (2026-12-17, measured): briefs written with absolute home paths pass every commit check and fail only the
   push check, so a long unpushed run piles them up (101 in phases 10-13). Write repo paths relative, or as
   `<repo>`, in briefs and reports; run the push check on origin/main..main once per phase close, not only at push.
+- Lesson (2026-12-17, CI): GitHub's Windows runners put every step in a job that forbids breakaway, so any spawn with
+  CREATE_BREAKAWAY_FROM_JOB fails with WinError 5 there; and Windows Python 3.13+ os.path.isabs('/a.txt') is False.
+  Push to CI once per phase, not only at release: phases 10-13 ran 405 commits without CI and met both at once.
