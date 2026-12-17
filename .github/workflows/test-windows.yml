@@ -51,6 +51,9 @@ jobs:
       - name: Python layer
         run: python -m pip install -e . pytest numpy
       - name: fast Python tests (no core)
+        env:
+          # a runner's job forbids breakaway, so live route a is refused there (Access is denied); route b uses WMI
+          LAZ_LIVE_ROUTE: "b"
         run: python -m pytest -q -m "not slow" -rs --junitxml=fast.xml tests/python
       - name: only the allowed skips
         run: python -I tools/skips_check.py fast.xml --list fast
