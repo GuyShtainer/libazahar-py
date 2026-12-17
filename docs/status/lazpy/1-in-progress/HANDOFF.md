@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-17 07:20 (main loop; night mode ended 07:14, good morning)
+As of: 2026-12-17 07:37 (main loop; main pushed on Guy's word)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -14,13 +14,15 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - Phases 12 and 13 CLOSED 2026-12-17 (1200, 1300 in 5-done, with 1108, 1111-1115). laz-500: paused (open-ended asks).
 
 ## Next steps, in order
-1. Guy kept every night decision (07:20, 1300 Evidence); the debug API example is merged (647ee92).
-2. Release v1.6 (plan D9 held it): needs Guy's push word. Then CI DLL, release fixture v1.6 (`tools/mkfixture.py`, V7),
+1. Main pushed 07:35 (faaeddd, after a rewrite of the unpushed commits that took home paths out; map
+   docs/commit-map-g13.tsv, old main = branch main-before-g13). Push CI: test-windows red on route a (runner
+   forbids breakaway); fix sets LAZ_LIVE_ROUTE=b in its fast step. Live workflow dispatch: skip test_live_windows under b first.
+2. Release v1.6 (plan D9 held it): tag + GitHub release need Guy's publish word (his push word covered main). Then CI DLL, release fixture v1.6 (`tools/mkfixture.py`, V7),
    N1 sha regen + N2 lazpy.4 bump. Pre-push recipe runs/p9/911/pre2.sh (needles on stdin); release-legal-audit first.
 3. No phase is planned after 13. New work comes from laz-500 asks (Gen3D, 3DP, 3DS-MCP) or Guy.
 
 ## Waiting on Guy (only what blocks a step above)
-- Pushes: main, tags and publishing need his word. Local commits after 6e9aaec are unpushed. Release v1.6 the same.
+- Tags and publishing need his word (main is pushed). Release v1.6 the same.
 - The release page notes edit; ClearCache of phase 9 leftovers.
 - `brew unpin openssl@3`: the permission check refused it; Guy runs it, or it stays pinned.
 - laz-845's N5 (two never-commit patterns that a project rule keeps out of the repo).

@@ -63,6 +63,18 @@ docs/plans/phase-13.md section 1, once written and revised.
 - 2026-12-17 01:04 D1 needs nothing more: the test app is built (L0, build/testapp.3dsx) and the old release fixtures v1.0.0 and v1.4.0 are kept and pass (M2 and F3 "2 passed"); the v1.6 fixture is made at release (V7), which waits for Guy (D9).
 - 2026-12-17 01:04 PHASE 13 CLOSED. Exit lines 1-11: B, E2 (PC E2E 27/28+1 skip, 2b 1.0070, 5 cost 1.0082, 11 RSS 0.0 MB), M2 Mac gates, F3 PC 31/32+1 skip; full Mac suite 1223 passed 0 failed (fx); line 10 PC live restaged (m34); line 12 records green and the as-built review R had no blocker, its S1-S3 fixed in F (F1, F2, F3). Steps 1108, 1111, 1112, 1115 closed with it. No release (D9).
 - 2026-12-17 07:20 Guy (good morning round), word for word: debug API example "Keep, merge it (Recommended)"; Mac rebuild + PC redeploy "Keep it (Recommended)"; exact watchpoints "Keep exact (Recommended)"; older phase 13 night choices (H early, 6b narrowed, debug CLI names) "Keep all (Recommended)". All NIGHT DECISION tags dropped. p13-ex merged 647ee92; on main test_debug_break_live "1 passed in 15.99s", docs_check rc 0 (main had only docs changes since the lane's fast run).
+- 2026-12-17 07:35 main pushed on Guy's word ("You can push to github"): push check first FAILED on 101 home-folder
+  paths in 31 briefs and 2 review files of the 405 unpushed commits (pushed main had 0). Rewrote only the unpushed commits
+  (filter-repo, /Users/<name> -> /Users/<user>, one time range reworded that read as a MAC address), old main kept as
+  branch main-before-g13, old to new map docs/commit-map-g13.tsv (266 commits; old SHAs in records and PC folder names
+  resolve through it). Then push check PASS 1/3/4/5 (406 commits, 0 findings), check 13 4330 blobs 0 hits, tree diff
+  vs old main = paths + range + map only. Pushed 6e9aaec..faaeddd (fast-forward, no force). v1.6 release not published.
+
+- 2026-12-17 07:50 push CI on faaeddd: test-windows-live green (push skips its live job), test-windows RED: 151
+  failed, 886 passed, all from live route a refused on GitHub's Windows runner ([WinError 5] Access is denied: the
+  runner's job forbids breakaway). First push since live sessions landed, so CI never ran them. Fix: the fast step
+  sets LAZ_LIVE_ROUTE=b (the documented route; no fallback by design), USING notes it. The live workflow is not
+  changed: test_live_windows asserts route a, so its dispatch needs a skip under b before the release.
 
 ## Lessons and notes
 - The core's fast mode gives breakpoints only to a debugger part that may not build into the libretro core (1112 risk, noted 2026-12-15).
@@ -72,3 +84,6 @@ docs/plans/phase-13.md section 1, once written and revised.
 - (measured 2026-12-16) The Bash safety check refuses `rm $W/$l` (variable path) and the whole compound command is dropped; use literal paths or "${W:?}".
 - (measured 2026-12-17) After a lane builds planted faults in the shared dev tree, its last dylib can be a plant build even when its report says "reverted, rebuilt": the golden re-record on runs/p9/devcore-mac's 23:53 dylib showed P2's failure lines word for word, while main's fresh build-core from the same patch passed. Never take a dev dylib after a plant lane; build from main (M2's incremental build-core took 2 min).
 - (measured 2026-12-17) A golden file is re-recorded by deleting it and letting the next all-PASS e2e run write it, then a second run must print `equal`; run it on the core being shipped, and keep the old file as a backup until equal.
+- Lesson (2026-12-17, measured): briefs written with absolute home paths pass every commit check and fail only the
+  push check, so a long unpushed run piles them up (101 in phases 10-13). Write repo paths relative, or as
+  `<repo>`, in briefs and reports; run the push check on origin/main..main once per phase close, not only at push.
