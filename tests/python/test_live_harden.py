@@ -100,6 +100,12 @@ def test_two_starts_at_once_under_max_1_give_one_ready_and_one_cap(env: Path) ->
     loser = "r1" if outs[0][0] == 13 else "r2"
     assert "cap" in outs[0 if loser == "r1" else 1][1]
     folder = _folder(loser)
+    if not folder.exists():
+        # the winner was already counted when the loser's start looked (a slow machine): start refuses it, spawns
+        # nothing and removes the empty folder, so there is no holder and no end.json
+        assert "cap 1 of 1" in outs[0 if loser == "r1" else 1][1]
+        live.attach("r1" if loser == "r2" else "r2").stop()
+        return
     holder = json.loads((folder / "holder.json").read_text()).get("pid") if (folder / "holder.json").exists() else None
     assert _end_of(folder) and _end_of(folder)["reason"] == "cap"
     assert not live._alive(folder)

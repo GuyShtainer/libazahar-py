@@ -47,7 +47,7 @@ def cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
 def test_start_do_shot_last_stop_json_shapes(cli) -> None:
     code, ready = cli("live", "start", "c1", cli.app)
-    assert code == 0 and ready["ok"] and ready["exact"] is True and ready["name"] == "c1"
+    assert code == 0 and ready["ok"] and ready["exact"] is True and ready["name"] == "c1", ready
     code, done = cli("live", "do", "c1", "wait 3; shot")
     assert code == 0 and done["frames"] == 3 and done["exit_code"] == 0
     assert done["shots"][-1]["top_b64"] and done["shots"][-1]["bottom_b64"]
