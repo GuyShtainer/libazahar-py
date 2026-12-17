@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-17 07:37 (main loop; main pushed on Guy's word)
+As of: 2026-12-17 08:26 (main loop; main pushed, CI green)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -15,8 +15,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 
 ## Next steps, in order
 1. Main pushed 07:35 (faaeddd, after a rewrite of the unpushed commits that took home paths out; map
-   docs/commit-map-g13.tsv, old main = branch main-before-g13). Push CI: test-windows red on route a (runner
-   forbids breakaway) and a Py3.14 path check; fixes pushed (route b in CI, route-a tests skip, path checks). Live workflow dispatch: skip test_live_windows under b first.
+   docs/commit-map-g13.tsv, old main = branch main-before-g13). CI green on bdaed16 (test-windows,
+   test-windows-live). Live workflow dispatch: skip test_live_windows under route b first (runner forbids breakaway). Live workflow dispatch: skip test_live_windows under b first.
 2. Release v1.6 (plan D9 held it): tag + GitHub release need Guy's publish word (his push word covered main). Then CI DLL, release fixture v1.6 (`tools/mkfixture.py`, V7),
    N1 sha regen + N2 lazpy.4 bump. Pre-push recipe runs/p9/911/pre2.sh (needles on stdin); release-legal-audit first.
 3. No phase is planned after 13. New work comes from laz-500 asks (Gen3D, 3DP, 3DS-MCP) or Guy.

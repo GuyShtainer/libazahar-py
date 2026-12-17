@@ -82,6 +82,12 @@ docs/plans/phase-13.md section 1, once written and revised.
   drive; tests for both; a session fixture probes breakaway once and the 4 route-a tests skip 'no breakaway:' (on the
   fast allow-list). Mac fast 1058 passed, 18 skipped (base 1048); skips_check self-test 17/17.
 
+- 2026-12-17 08:26 CI GREEN on bdaed16: test-windows both Pythons 1043 passed, 33 skipped, skips_check 0 problems;
+  test-host 308317/0; test-windows-live green. On the way (817b22b, bdaed16): the fast allow-list took the platform
+  skips phases 10-13 added (Mac-side tools, APFS clone, no devkitARM on a runner); the cap race test accepts start's
+  own refusal (a slow runner counts the winner before the loser looks: no holder, no end.json); the live CLI start
+  check prints its reply (a one-off 3.14 exit 13 in run 3, not seen again).
+
 ## Lessons and notes
 - The core's fast mode gives breakpoints only to a debugger part that may not build into the libretro core (1112 risk, noted 2026-12-15).
 - (measured 2026-12-16) The PC py STAMP route compares against the Mac's live build-core/build.inputs (toolkit tools/pc/lazpy-py stamp_mismatch, LAZ hard-coded). Any Mac core rebuild mid-phase breaks 3DS-MCP's pyjobs (exit 75) until the py route is redeployed to a matching PC core; v1.4.0 Python refuses a lazpy.4 core, so a plain redeploy cannot fix it. Recipe: toolkit docs/pc-worker/lanes/SR.md 2026-12-16 entry (bundle main to a new PC clone, BASE=that commit, CORE_FROM the PC dev DLL, INPUTS the Mac build.inputs).
