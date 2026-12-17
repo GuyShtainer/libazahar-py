@@ -15,3 +15,9 @@ test_windows_cli.py::* => ^Windows only
 test_parent_death.py::test_two_workers_are_both_in_our_kill_on_close_job => ^the Job object
 test_parent_death.py::test_a_process_outside_our_job_is_reported_outside => ^the Job object
 test_parent_death.py::test_an_assign_that_raises_leaves_no_worker_running => ^the Windows spawn path
+
+# live route a where the process's job forbids breakaway (GitHub's Windows runners); the PC runs them
+test_live_spawn_win.py::test_a_fake_holder_starts_through_each_route => ^no breakaway:
+test_live_spawn_win.py::test_the_session_folder_is_the_users_alone => ^no breakaway:
+test_live_spawn_win.py::test_m2_the_root_and_slot_files_are_the_users_alone => ^no breakaway:
+test_live_exits.py::test_m8_route_a_holder_boots_under_a_stripped_caller_environment => ^no breakaway:

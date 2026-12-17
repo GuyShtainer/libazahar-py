@@ -175,7 +175,9 @@ def _start_through(route: str, name: str, app: Path, monkeypatch: pytest.MonkeyP
 @_ON_WINDOWS
 @pytest.mark.parametrize("route,expected", [("a", "win-a-breakaway"), ("b", "win-b-wmi")])
 def test_a_fake_holder_starts_through_each_route(env: Path, monkeypatch: pytest.MonkeyPatch, route: str,  # noqa: F811
-                                                 expected: str) -> None:
+                                                 expected: str, request: pytest.FixtureRequest) -> None:
+    if route == "a":
+        request.getfixturevalue("route_a")
     session = _start_through(route, f"r{route}", env, monkeypatch)
     try:
         assert session.ready["route"] == expected
@@ -186,6 +188,7 @@ def test_a_fake_holder_starts_through_each_route(env: Path, monkeypatch: pytest.
 
 
 @_ON_WINDOWS
+@pytest.mark.usefixtures("route_a")
 def test_the_session_folder_is_the_users_alone(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
     monkeypatch.setenv("LAZ_LIVE_ROUTE", "a")
     session = live.start("acl", env)
@@ -273,6 +276,7 @@ def test_m2_a_failed_protect_leaves_no_folder_and_no_lock(env: Path, monkeypatch
 
 
 @_ON_WINDOWS
+@pytest.mark.usefixtures("route_a")
 def test_m2_the_root_and_slot_files_are_the_users_alone(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
     monkeypatch.setenv("LAZ_LIVE_ROUTE", "a")
     session = live.start("acl2", env)

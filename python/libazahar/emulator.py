@@ -11,7 +11,7 @@ import warnings
 import weakref
 from types import MappingProxyType
 from array import array
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
 from . import _abi, _cfg, _cheats, _paths, _wav, elf as _elf
@@ -145,7 +145,9 @@ def _seconds(value: object, name: str) -> float:
 
 
 def _check_sd_file(name: str) -> str:
-    if not name or os.path.isabs(name) or ".." in Path(name).parts:
+    # a leading slash too: Windows Python 3.13+ no longer calls "/a.txt" absolute
+    if (not name or name[:1] in ("/", "\\") or PureWindowsPath(name).drive or os.path.isabs(name)
+            or ".." in Path(name).parts):
         raise ArgumentError(f"stop_file {name!r} must be a relative path inside the SD folder, without '..'")
     return name
 

@@ -248,3 +248,28 @@ def _no_leaked_holders(tmp_path: Path):
     """After each test, stop the live sessions under that test's ``tmp_path`` (asking for it here makes it outlive us)."""
     yield
     _stop_leaked_holders(tmp_path)
+
+
+NO_BREAKAWAY = "no breakaway: this process's job forbids it (a GitHub runner); route a runs on the PC"
+
+
+@pytest.fixture(scope="session")
+def _breakaway_ok() -> bool:
+    """True when a child may leave this process's job (live route a's CREATE_BREAKAWAY_FROM_JOB). Off Windows, True."""
+    if sys.platform != "win32":
+        return True
+    import subprocess
+    from libazahar._live_spawn import ROUTE_A_FLAGS
+    try:
+        subprocess.Popen([sys.executable, "-c", "pass"], creationflags=ROUTE_A_FLAGS, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).wait(30)
+    except PermissionError:
+        return False
+    return True
+
+
+@pytest.fixture
+def route_a(_breakaway_ok: bool) -> None:
+    """Skip a test that needs live route a where this process's job refuses breakaway (GitHub's Windows runners)."""
+    if not _breakaway_ok:
+        pytest.skip(NO_BREAKAWAY)

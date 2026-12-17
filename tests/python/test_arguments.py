@@ -102,3 +102,15 @@ def test_watch_every_must_be_1_to_100000(every):
     with pytest.raises(ArgumentError, match="watch_every"):
         Emulator._fill_watch(_abi.Batch(), None, every)
     assert Emulator._fill_watch(_abi.Batch(), None, 100_000) == []
+
+
+@pytest.mark.parametrize("name", ["", "/a.txt", "\\a.txt", "C:a.txt", "C:/a.txt", "../a.txt", "log/../../a.txt"])
+def test_stop_file_must_stay_inside_the_sd(name):
+    from libazahar.emulator import _check_sd_file
+    with pytest.raises(ArgumentError, match="relative path inside the SD"):
+        _check_sd_file(name)
+
+
+def test_stop_file_relative_is_kept():
+    from libazahar.emulator import _check_sd_file
+    assert _check_sd_file("log/a.txt") == "log/a.txt"

@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import os
 import re
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from dataclasses import dataclass, replace
 from typing import List, Optional, Tuple
 
@@ -194,7 +194,8 @@ def _step(build: _Builder, words: List[str]) -> int:
         if len(words) < 4:
             raise ArgumentError("until takes FILE TEXT N")
         name, text = words[1], " ".join(words[2:-1])
-        if os.path.isabs(name) or ".." in Path(name).parts:
+        # a leading slash too: Windows Python 3.13+ no longer calls "/a.txt" absolute
+        if name[:1] in ("/", "\\") or PureWindowsPath(name).drive or os.path.isabs(name) or ".." in Path(name).parts:
             raise ArgumentError(f"until file {name!r} must be a relative path inside the SD folder, without '..'")
         if not 1 <= len(text.encode()) <= 255:
             raise ArgumentError("until text must be 1..255 bytes")

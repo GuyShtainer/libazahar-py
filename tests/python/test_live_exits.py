@@ -317,6 +317,7 @@ def test_u_a_symlink_loop_in_the_seed_ends(tmp_path: Path) -> None:
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows only: route a, the holder's own environment")
+@pytest.mark.usefixtures("route_a")
 def test_m8_route_a_holder_boots_under_a_stripped_caller_environment(cli, monkeypatch: pytest.MonkeyPatch) -> None:
     """m8 on the PC: the caller has only what a bare service has; the holder still boots (it finds python, its DLLs
     and a temp folder from the allowlisted names) and the unrelated names never reach it."""

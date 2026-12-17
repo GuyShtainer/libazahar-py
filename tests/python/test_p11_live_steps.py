@@ -33,6 +33,7 @@ def test_until_twice_is_refused():
 
 
 @pytest.mark.parametrize("text", ["until a.txt X", "until a.txt X 0", "until ../a.txt X 5", "until /a.txt X 5",
+                                  "until \\a.txt X 5", "until C:a.txt X 5",
                                   "until a.txt X abc"])
 def test_until_bad_forms(text):
     with pytest.raises(ArgumentError):
