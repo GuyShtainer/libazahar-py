@@ -21,3 +21,11 @@ test_live_spawn_win.py::test_a_fake_holder_starts_through_each_route => ^no brea
 test_live_spawn_win.py::test_the_session_folder_is_the_users_alone => ^no breakaway:
 test_live_spawn_win.py::test_m2_the_root_and_slot_files_are_the_users_alone => ^no breakaway:
 test_live_exits.py::test_m8_route_a_holder_boots_under_a_stripped_caller_environment => ^no breakaway:
+
+# Mac-side tools and Mac-only features (phases 10-13); the Mac fast tier runs them
+test_live_remote.py::* => ^macOS-side tool: needs git, a shell-script ssh and POSIX env
+test_stage_live.py::* => ^macOS-side tool: needs git, a shell-script ssh and POSIX env
+test_live_sd.py::test_clone_mode_is_equal_and_a_write_leaves_the_source_alone => ^cp -c is an APFS clone
+# the 3DS test app needs devkitARM, which a runner does not have; the PC and Mac fresh-clone checks build it
+test_p13_app_symbols.py::test_the_hook_targets_are_symbols_in_the_elf => ^build/testapp\.elf missing: run make testapp
+test_title.py::test_real_test_app_when_built => ^build/testapp\.3dsx is not built here
