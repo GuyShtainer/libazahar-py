@@ -1,0 +1,267 @@
+old	new	subject
+0224d24	2beee81	p13: S3 HOME SHIP (IsRegistered fix), exit lines Rev 1.1 notes, golden re-recorded for the clean test app
+02fb0d7	0409e88	laz-1300: fx merged (full suite green), M3+M4 lane dispatched
+0358e25	02691b6	laz-1100: wave 2 briefs for L2b (in-memory states) and L1 (domains, search)
+0373489	d865715	laz-1104: L2b merged (evidence, API reference row, hours); lane worktree freed
+03eb9d6	bb8b103	tests: live debug boots A-F (breakpoint, regs, step, watch both routes, re-apply, HOME, stereo touch)
+052faf9	fe1fb34	p13 C2a: core patch 0020 (registers, step, breakpoints, continue, stop record), item 1111 in progress
+054df5f	cdc591e	laz-1200 L0: golden re-recorded with the phase 12 test app (only hooks= on the start line and f=1's s= differ)
+054ebe0	62bf2fd	laz-1300: examples/debug_break.py, one example for the debug API (breakpoint, regs, step, write watch) with its live test
+05b43d3	46b2306	laz-1100: lane F merged (both parts) and gated green; lane worktrees removed
+0694015	d12a331	laz-1100: phase 11 closed; g_cheat_word tests follow the phase 12 test app
+06a6c1a	6d12ddb	laz-1200: close time from date (00:51)
+08d3e3c	39e9baa	laz-1300 F1.2: e2e checks 29-32 (watch=2 oracle exact and approximate, step onto core-1 bp, regs after a no-stop run), check 13 against threads(), N4; test app bp_spin and a busy core-1 thread
+091d9a9	b185925	laz-1113: Emulator(stereo=), 3-path shot, right_eye(), Shot.right, touch refused under stereo, run --stereo
+0a0912a	3ba4766	p13 C1: core patches 0016 HOME option, 0017 gyro pin, 0018 mic read 1024, 0019 stereo touch; lazpy.4 version; host HOME bit and pins
+0cb98d4	32e62e4	laz-1100 F12: a short script line returns motion and C-stick to neutral as host/input.c does
+0d67b8e	913edd6	laz-1100 F6: p11 live tests write under LAZ_P11_RUN_DIR or a pytest temp folder
+0d7ce52	6fa7005	storage: map the L3b and L1 reports, free the L3b logs
+0d9b3c7	63b3637	laz-1105: L5a handed back (host side green, Python stride red); L5b launched on the same branch; gyro band not a gate
+168592d	dff4533	laz-1110: L7b launched (brief p11-live2b, worktree mapped)
+181dfc5	932b510	laz-1105: host answers GET_SENSOR_INTERFACE; sensor values come from a poll-time copy of the held state
+1b6337f	84f6229	merge p12-fix (F): review S1-S4 and N1-N5 fixed (USING right_eye/shot/--mic, block WAV decode, recipe mic sha, holder protocol check, azhost stereo from crop and mic warning)
+1ba8c4b	675696f	laz-1114: Python ABI pins follow the host to 9
+1ca034d	90c1d2c	merge p13-p part 1: Python API for ABI 10 (regs, step, breakpoints, watchpoints, HOME, stereo touch)
+1d42ff2	3ca816e	laz-1114: ABI 9 azh_mic_feed and azh_mic_info (with live bytes), azhost run --mic RAW, HOST-API.md; Python ABI constant 9
+1d86197	e2ba5d3	laz-1006: Mac live slow files 20 passed on main; laz-1105: L5b brief; phase 9 quiet rerun started; hours
+1f9d3fa	e0caef6	laz-1300: debug API example lane green, held unmerged (night decision)
+2a4ce5d	c3e542b	laz-1300 F1.3: regs() tid from the core (AZH_REGS_N 84, word 83), step docstring and state-save wording (N3)
+2beeefa	cb4ee7b	p12: PC E2E 10/10 and live gate, D2b on the PC (set_mic x100 0 MB, stereo cost ~1.0x), R launched
+2c723c9	c4cb5fd	laz-1100: phase 11 as-built review SHIP WITH CHANGES (3 majors, no blocker); lane F launched in two parts
+2d3c0d1	b66c925	p12: ABI 9 host checks (mic exports, right-eye screen bit, mic cap)
+2d42016	f9a304a	laz-1100 F4: load_raw_state drops the domain cache
+2d7b474	7e77c20	Merge p11-rawleak: raw-state RSS gate warms up until the peak holds still; the growth was the core's one-time peak step, not a per-cycle leak (laz-1100)
+2fa996a	f1e1ee6	p13: H lane started beside C2b on the C2a core snapshot (night decision)
+300972e	e121967	merge main into p13-h before the H merge
+303c4a4	4819b60	cli: run --break, --watchpoint, --home, --exact-watch, stop and regs in the output; gates and help text drop the stereo touch refusal (laz-1300 lane P part 2)
+30d17a4	8577893	laz-1113: layout row count 172 -> 174 (the two new const rows)
+3140c44	69c804e	tests: p13 golden, e2e cli tests know phase 13 and --only ranges
+32f7ee4	86a2cc9	p11 E2E check 3: the symbol must be among at most 4 search hits
+331755e	951e0da	p13: B core rebuild green on Mac and PC (lazpy.4); r2 timing fails are load, same on lazpy.3
+342e6d6	7b92e61	tests: lane H gate runs each check in its own process, mic needs citra_input_type=frontend
+35a65ef	7c4d42f	Merge p11-mem (L1): memory domains and search (laz-1101, laz-1102)
+3609ad1	3c0a9c6	laz-1105: Emulator(motion=True), run --motion, parse_script takes 7, 9 or 15 fields; unit tests
+37865de	8cafa9e	p12: right-eye live test fixed (no -I with PYTHONPATH; right_eye reuses the map top slot), L3 PC evidence
+381cedc	aaab6e4	laz-1105: tests/host/test_motion.c, HOST-API.md ABI 8 section, ABI number asserts
+38802aa	6f3a156	p13: C2a merged records; C2b launched from 8e696de
+391dcc5	506d9d3	laz-1110: live reset NAME [--shot]: SD snapshot, new recipe segment that replays from it
+3962aff	f2d2c0a	laz-1106: _cheats.py writes the marked cheat file (upper-case title id), removes ours when cheats=None, warns on a foreign one
+397c444	98a3fef	laz-1100: deploy D1: phase 11 test app on main; golden digests re-recorded with the phase 10 host and the new app (tick field depends on app code)
+397d405	6e8a100	Merge p11-e2e (phase 11 end-to-end proof script)
+3a822fe	beb98f1	laz-1105: input record 9 to 15 ints, ABI 8; script reader takes 7, 9 or 15 fields; api.c constant rows
+3aa019b	64ae509	laz-1113: pure crop with the side-by-side-full mode and the right rect (spike S2 numbers), allow-list parser, host tests
+3e0fad0	3997649	laz-1100: raw-state leak confirmed (415-468 MB over 100 cycles); leak lane brief and launch
+3e50729	160efe3	p12: PC live install restaged to 84f6229 (protocol 5, host 9731d586); 3DP told
+400cfbe	bde5eab	handoff: SlowStop at 05:00 (Guy via 3DP)
+41ad3f1	ef965d3	p13 F2: regs refuse after a thread switch with no running thread
+42258d8	6b386b0	laz-1113: spike S2 SHIP (factor 2 exact, measured rects, touch refused); L1 launched; L0 main gate green; handoff next steps
+44a07ce	bbd2cce	laz-1100 F11 F4 F12 F14: USING.md wording (no forbidden word, load_raw_state, short script lines), pattern limit in the search docstring
+44aa73f	0f83e87	laz-1100: E2E script merged (Mac 8/8 twice); Mac full suite found the raw-state RSS gate failing (276.6 MB / 100 cycles)
+455ef51	5922e0d	laz-1100 F3, F7, F8: tests/python/test_reset_live.py (shot after reset, reset equals fresh boot, DEAD after a failed reload, probe log lines, 10-reset RSS)
+4702af6	ff215b6	laz-1300: F2 green and merged (a26d5c1), USING exact-watch cost, M2 rebuild started
+48c0573	60d02f9	laz-1110: the app's title in session.json and live list; USING 2b rows for domains, search, reset and protocol 3
+492ef40	933a5d0	p13: LV merged (live gate 17 passed, idle CPU 0.00 s); PC py route on the dev core, 3DS-MCP pyjob ran
+499df63	e9dc23d	laz-1300 L0: live test of the phase 13 test app hook lines
+4a41df4	e1751da	merge p13-p part 2: CLI debug flags (--break, --watchpoint, --home, --exact-watch), USING, gate scripts follow the touch change
+4afab0c	eca139e	laz-1000: M4 end-to-end proof launched (brief p10-m4)
+4b9f05c	ba6126e	laz-1300: S1 and L0 launched
+4bbf309	78b709f	storage: map the L7a report
+4bc2ac8	5127785	laz-1110: live domains and live search (results kept in the holder, --narrow), live protocol 3
+4e4871f	aa5b909	laz-1105: live motion test: gyro axes follow x, z, y; paced band recorded
+4f5bebe	61ab248	p13: P part 2 merged, E part 1 started; p12: PC live restage started (Guy: do phase 12's now)
+504b85f	c51867e	p13 C1: gate script fixes, e2e mic slope for lazpy.4 (158.01 offset, 225.48 count)
+50e9205	db923db	laz-1300: Guy kept every night decision; example merged, lane cleared
+5217693	36976cd	laz-1300: E part 2 green and merged (66f624b), Guy's night answers (PC scratch deletes yes, no PC orphans left)
+5231216	c52fd39	laz-1114: USING 12c microphone, live gate test
+528dbc8	4cebeac	laz-1114: emulator gate for the mic (ramp feed rate and slope, run-to-run identity, loads restart at 0, no feed no interface)
+532d701	6514c94	p13 C2b: core patch 0020 part 2 (watchpoints, exact-watch option, save strip) and the export lists
+5356101	b20d336	laz-1300: M2 Mac core rebuild after F green (31/32 + 1 skip, fast 1048/0), p13 golden re-recorded (watch addr), save point
+537adb8	1510bc4	live protocol 6: tests, fake emulator debug names, USING 2b and 20 (laz-1300 lane LV)
+54d03b5	a3c1fdc	p13 C2a: gate evidence for item 1111
+55ec57f	5352921	laz-1200: phase 12 item; opus planner launched
+55f58e0	5ffc341	p12 E: e2e checks 9 (right eye) and 10 (mic), --phase 12, --only, p12-golden writer, arg and verdict tests
+5636088	7ddb5dd	p13: H handed back (merge in the morning); SlowStop handoff
+568dde9	e45a8ae	laz-1113: live host test for the right eye (shots equal factor-1, raw right eye, every refusal)
+57d7d91	fe788df	p13: S1 SHIP route (a), L0 hooks handed back, S2 launched
+5afbe59	872c744	tests: check 24 reads RAM through the domains list
+5c636ba	7173ffb	laz-1104: hash the booted app once at boot; states and checks use the cached hash
+5dc39b0	0c2bda8	Merge branch 'main' into p13-lv
+5f8e85b	00c812a	tests: live debug real-session test for lane LV (waits on lane P's Emulator methods)
+60d260f	8d179b8	laz-1100 F10: live_ssh_check polls for the processes to go (1 s steps, 15 s bound), with unit tests
+63254b9	bcdeefb	laz-1106, laz-1107: L3b (cheats, keyboard text) running
+635a5de	16edb9f	laz-1100: PC close: RSS gate 3/3 under 10 MB, teardown green, E2E 7/8 (check 3 two hits); Mac compare running
+647b3ab	18dd3cd	0020: snapshot only after the condition resolves (conditional memory instruction livelock), no tick sync around the snapshot callback, 3 pre-access kinds
+647ee92	5283108	merge p13-ex: examples/debug_break.py with its live test (Guy kept the night decision 2026-12-17)
+64faef3	08c2925	laz-1300 F1.5: USING 12d: regs tid from the core, exact route stops once, atomic accesses take the default route (cost marker for F2)
+655fdfc	7ba4685	laz-1104: azh_state_mem_save / free / load (in-memory states, ABI stays 7)
+65624aa	97e6a4f	laz-1113: live right-eye tests through Python and the CLI
+660e400	4fbe8a6	storage: map the L2b report
+662f642	7565f83	laz-1100: raw-state growth is the core's one-time peak step, not a leak; test warm-up fix merged (7e77c20); PC close lane launched
+66a6467	d1af483	hours: main block end from date
+68509d2	5aebe1d	laz-1106, laz-1107: USING 14a, cheats and keyboard text
+69381cc	d9d5a97	laz-1109: map the L3a report
+6a880e0	6888df9	Merge p11-live2 (L7a): live domains, search, reset, title; live protocol 3 (laz-1110)
+6b9ea35	db2860a	Merge p11-winreap: Windows teardown reaps deepest first, real descendants only (creation time), conftest finds powershell by path (laz-1100)
+6fc397f	9a52998	laz-1110: live gate for L7b: cheats, keyboard text and motion replay from the recipe
+7028228	1e148cb	laz-1110: merge L7b green; --narrow carries its VALUE (PC Python 3.10 exit 2 fixed, proven under 3.9); USING live.start keywords
+70d12ff	3882dbd	merge p12-live (L4): live start --stereo and --mic, protocol 5
+71eeefe	9a7ec5e	laz-1113 L1 merged; phase 13 plan review; D2, L3a, L3b briefs
+722605d	60ee0b1	laz-1100: E2E script lane and Mac full suite started
+7309d1b	0966969	p13: D1 green after golden re-record, C1 launched (1108, 1115 in progress)
+7428d85	3eec534	merge p12-stereo-py (L3a): stereo in Python, Emulator(stereo=), right_eye, run --stereo
+7429ff1	f75e07a	laz-1100: D2 start evidence
+74bb7d3	60c9401	tests: import sys for check 28's Windows branch
+75bceb9	c205b1e	laz-1114: pure host/mic.c (feed, cursor, exact int64 due(n), silence padding, 8 MiB cap, live byte count) with test_mic
+77c560a	09473ea	SlowStop wrap-up: phase 11 lessons, handoff rewritten, progress page republished
+78ea54b	9969a79	records: MERGE IN PROGRESS p11-fix, p11-fix2; lane F reports mapped
+79d09dc	ec1988a	laz-1200: phase 12 plan Rev 1 (green light; HOME parked to phase 13); L0 brief and launch
+79dfa3d	67d9387	tests: e2e --phase 13, checks 11-28 (tests/p13_e2e_checks.py), SKIP counted apart, golden write/compare
+7b491db	5a4a222	laz-1200: phase 12 plan review (APPROVE WITH CHANGES); Rev 1 underway
+7ba4c3a	fe9e74c	laz-1102: cheatword gate live with the phase 11 test app; frame-counter gate stays relaxed
+7d1af63	499ee67	laz-1200 F1: USING right_eye/mic/section 20 docs (S1-S3), live assert pins the shared-slot contract
+7d21043	6801c13	merge p13-fx: full suite green (1223 passed, 35 skipped), mic window 61-170, protocol pin, mic-gate layout guard, watch cost from symbols, PC cost in USING 12d
+7d589a8	ed0944e	laz-1105: positional Held use fixed in the live steps and recipe; USING 4a and 6b
+7e333be	f55cc01	laz-1300: F brief (base 36976cd), F1 and F2 dispatched, two night decisions logged
+808df90	c5a39a3	laz-1200 F5: live p12 missing-app check goes through the skip-or-fail helper (N3)
+816d51e	a3ef2d8	laz-1100: Windows teardown merged (db2860a) and gated; records
+83ecd7a	91fa038	laz-1100: D2 done on the PC (ABI 7 DLL, PC tests, RSS gates); reset, title info, raw states, domains, search, cheats, keyboard text to done; L7a records; Windows load guard; PC make line fixed; SlowStop
+8480a8a	74f0ecd	laz-1300 L0: symbol lookup check for the phase 13 test app hooks
+85e3bb8	7ab53c7	laz-1114: one cap formula for the WAV reader, test fix
+8859963	7802c61	p13: mic slope read before the app's ring wraps (546.25/frame on lazpy.4, not 158); plan exit line 8 note
+8874bd0	03f6f86	p12: L4 live and E end-to-end briefs
+88997f7	f00c3bf	laz-1200: phase 12 closed (1113, 1114, 1200 to done)
+893c2c5	5b82766	laz-1100: D2 finished (PC live install restaged at 09473ea992, ABI 7, protocol 3); laz-1105: L5a motion host lane launched
+89b5642	d4df816	p12/p13: L3a/L3b records, S2 and S3 spike briefs
+8a1cc88	6279050	records: handoff current (all phase 11 lanes merged; final D4 next)
+8a44e23	f283062	laz-1200 F7: HOST-API drops the drifted header line numbers (N5)
+8b34196	2592475	laz-1300 L0: golden re-recorded with the phase 13 test app on lazpy.3 (PC; only f=1's s= differs; two compares pass)
+8e6ab4e	c42e233	laz-1113: _stereo class default for doubles built without __init__
+8ff30be	1320cb4	laz-1000: M4 PASS on Mac and PC; laz-911 done (Mac fresh clone of v1.4.0 passed); laz-909 state boot still load-bound; PC 35-min rerun started
+91a348e	795d0b2	laz-1100 F1 F2 F14: search covers the stack, stops at limit, chunk fits the host read cap
+91cf22c	153041a	p13 F2: exact watch route (snapshot, restore, muted step), S2, S3 core, N5, N6, README rows 0016-0020
+92b8320	99a646b	p13: spike S2 watchpoints SHIP (a) off by default; save identity fails with watches, C2b changes recorded
+957e310	ae112a7	live protocol 6: regs, step, break, watch, continue ops, the home step, stopped state (laz-1300 lane LV)
+96ea34e	c3fbc75	Merge p11-app: title info (title_info, TitleInfo, info subcommand) and opt-in test app hooks (laz-1109)
+9949612	e6f2a03	laz-1107: fresh-workdir double boot tested before the first boot, not after (the first boot makes the file)
+997f230	8bf8045	laz-1300 L0: test app hooks home, bp (core-1 thread, SVC site) and watch
+9a875df	68ccf57	merge main (F1) into p13-f2
+9aa6832	9eb8b72	p12: F merged (review fixes), main gates green, D3 PC lane launched, restage held for 3DP
+9acfcf9	95801be	p13: correct record times from date; lessons (PC py stamp follows the Mac core, live clean --all, gate private patches)
+9d5940f	f73f919	laz-1110: recipe keys motion, cheats, keyboard-text; 15-field rows once motion was held; USING 2b rows (L7b 3/3)
+9e417be	5480e0b	Merge p12-app (L0): test-app hooks stereo and mic, hooks= start field, golden re-recorded (only s= and hooks= differ) (laz-1200)
+9e653a4	e107229	laz-1200 F3: recipe # mic: line carries sha256, replay warns on drift, live clean keeps mic.wav (N1)
+9eca4f1	1e70dfd	laz-1100 winreap: Windows teardown walks real descendants only (creation-time check), ends them deepest first and reports a refused kill; a booting holder is found by command line
+9fefee1	8bad125	p13: main fast after C1 merge, two load flakes pass alone
+9ff3e35	d65803b	p13: C2a and C2b briefs (breakpoints/step, watchpoints/save strip), SHA filled at launch
+a00acef	498bc8d	tests: protocol number is 6 in the p11 live steps test
+a091ae6	cc87deb	laz-1100: tests/p11_e2e.py, the phase 11 end-to-end proof (8 checks) and its command-line test
+a0a02c7	c4888eb	laz-1300 F1.6: the phase 13 check list is 32 long
+a1a3ba2	981e84a	laz-1200 L0: testapp_log parsers (start hooks=, mic row, skip rule), stereo_check.py, golden_diff.py, fast tests
+a292789	3300bc0	storage map: p12-live rows
+a305b17	5736701	laz-1105: Motion input item, neutral accel in Held, record packing to 15 ints; stride tests at ABI 8
+a35adf9	1ce36c2	docs: USING for HOME, stereo touch, debug stops, savestate rules, section 12d and the API lines (laz-1300 lane P part 2)
+a4f499f	ccbc348	laz-1100: final D4 brief (phase 11 DLL from main on the PC, full suite)
+a5337f6	1880690	Merge p11-live2b (L7b: live motion step, start flags, recipe keys)
+a57cefe	aacd9a0	laz-1110: live start --motion, --cheats FILE, --keyboard-text TEXT; protocol 4 (L7b 2/3)
+a59b6dc	22551fd	python: ABI 10 debug API (regs, set_reg, step, breakpoints, watchpoints, HOME, stereo touch) with unit tests (laz-1300 lane P part 1)
+a6d8381	a030033	p12: PC E2E and live gate evidence on 1113/1114 (missed in b63dc55)
+a8076f6	2fd09e1	p12: wave 4 launched (L4 live, E end-to-end)
+a8aaf56	416f216	tests: layout test follows ABI 10 (192 rows, result 368 bytes)
+a9f5f9b	0056110	laz-1100 winreap: the booting-holder lookup finds powershell by full path (cenv.sh has none on PATH) and fails loudly when it cannot list
+ac3ced6	aa3d0ea	p12: as-built review SHIP WITH CHANGES, F launched; p13: L0 merged, p12 golden follows the re-record, S3 launched
+aced895	177d1fc	laz-1110: done (live parity green on the PC); final D4 launched
+adaba0b	1a5f18a	laz-1104: in-memory state header (rawstate.c, pure) with unit tests
+adec5c7	cc9e0c7	laz-1100: deploy D2 running (PC DLL, PC tests, deferred RSS gates)
+af04ef9	20ac3cb	laz-1300: F3 PC x64 proof pass (31/32 + 1 skip, atomic plant RED)
+af538ec	5b11578	tests: check 28 leaves the ps-based idle CPU line out on Windows, says so
+af8c696	fd14c62	laz-1105: layout row count 165 to 170 (five ABI 8 constant rows)
+afbb87d	b63dc55	p12: PC run of E2E and live gate staged, handoff
+b30fd1d	87076ac	p13: E part 1 green (e2e 27/28 + 1 skip, REDs fail); E part 2 and the as-built review R started
+b6e09cb	6cd312b	laz-1200: merge gate green, wave 3 (L3a, L3b, D2) launched
+b72e6f1	d0d3b84	laz-1114: microphone callbacks (open, close, params, state, read) answered only after a feed; frame tick before every retro_run; cursor reset at boot, reset and state loads
+b7645b3	10c748f	laz-1300: F1 merged (d4b4523), F2 part a recorded and resumed
+b7e3878	e1ca043	laz-1113: USING 9 right eye, storage rows
+b8d4779	26a7025	p12: mic gate runs on Windows (Makefile rule, no shell mkdir), D2 records
+b991479	c916432	laz-1104: raw_save / raw_load worker ops, Emulator.save_raw_state / load_raw_state, HOST-API and USING 10b
+bb0d6f1	f11ed05	laz-1110: live step motion AX AY AZ GX GY GZ N (L7b 1/3)
+bbfb125	f779ba8	p13: C2b merged records (watchpoints; exit 6b narrowed by the night decision); B core rebuild started on Mac and PC
+bc75662	4d29130	handoff: wave 2 line
+bddcdd5	7556923	laz-1300 F1.2: check 13 also stops on core 1 and handles a switch with no new thread
+c00a7c2	918b59d	Merge p11-fix2 (lane F part b: reset live test, LAZ_TEST_RESET_MESSAGE, ABI Y rows, ssh check poll)
+c03a8c5	ac30492	laz-1110: live test: search again after the changed narrow emptied the kept set
+c03b7ab	716de85	live protocol 6: Buttons.HOME for the home step, home flag in fold, step reason frames (after the P merge)
+c062e85	20126bc	laz-1200 L0: test-app hooks stereo (right eye, gfxSet3D) and mic (micInit, 32730 Hz, mic rows), hooks= on the start line
+c1830d8	a26d5c1	merge p13-f2: exact-watch snapshot/restore + muted step, S2 step record guard, S3 step target tid, N5/N6 (0020 regenerated, core -lazpy.4)
+c1905f2	5b07cc2	tests: continue takes no --embed
+c224336	594aae3	Merge p11-motion (L5a + L5b): gyro and accelerometer, host ABI 8, Python Motion item, run --motion (laz-1105)
+c26107f	f910c3c	Merge p11-bootx: cheats and keyboard text at boot (laz-1106, laz-1107)
+c38f4d4	7b972c4	laz-1300: full Mac suite 4 failed + 3 errors (slow tests), fix lane p13-fx dispatched
+c3d32de	cad2ab3	Merge p11-fix (lane F part a: search stack/limit/chunk, raw-state cache, short lines, test teardowns, docs)
+c55af10	e2e1dcf	laz-1300 F1.1: test app watch=2 sites (atomic, stm, ldm_base, wb_pre, wb_post, pop_pc, stale, thumb)
+c6c033a	85dcf77	laz-1300: last night block booked
+c6d2704	e497511	laz-1300: golden re-record ran old behaviour (unsettled), F3 PC proof dispatched on ff215b6
+c7890ba	7d5c8b5	p13 E part 2: USING numbers (watch cost re-measure, mic 546.25, gyro repeatable), PC lines script, watch cost script
+c805ec8	870ae9f	laz-1107: _cfg.py reads the config block table and patches the console name in place, saving and restoring the original
+c963f5f	b9411c5	laz-1300: phase 13 plan Rev 0, opus review launched
+c9c4585	5312484	p13-fx: Python mic ramp test reads frames 61-170 and the core-version bound
+ca53e09	3567e10	laz-1113: crop mode read at boot (allow-list), AZH_SCREEN_RIGHT/ALL, right PNG, raw right eye into the top slot, RIGHT-needs-stereo and raw RIGHT+TOP/BOTTOM refusals
+cbc915c	b58fbd0	laz-1110: live test on the real core: search, narrow, reset and recipe replay across the reset
+cbe6cbd	f53523e	merge p13-app (L0): test-app hooks bp, bp_core1, watch, home for phase 13; golden re-recorded (only f=1 s= moves)
+cc45279	9ba5be3	laz-1100: raw-state RSS gate warms up until the peak holds still (the core's one-time growth is not a leak)
+ccaddd3	95890d1	laz-1106, laz-1107: Emulator(cheats=, keyboard_text=), run --cheats and --keyboard-text; state= refusal and fresh-workdir double boot; tests
+cdef770	8e0c7c7	laz-1300: phase 13 plan Rev 1 (green light), S1 and L0 briefs, dev tree reuse
+ce182dd	4dca1bf	laz-1110, laz-1100: PC live install on ABI 8 + protocol 4; PC check of L7b and phase 11 as-built review launched
+ce3d67d	6e22ebd	laz-1200: phase 12 plan Rev 0; opus review launched
+cf2aa49	c6b4c3a	laz-1100: save point: wave 2 running (L1, L2b), lessons (worktree dl link, hand-back after gate, storage check on merges)
+cf3494c	9aa6c0e	laz-1105: public name Motion in the api snapshot, recipe test at stride 15, live motion gate test
+cfd70fd	ff0e8f3	merge p13-lv: live protocol 6 (regs, step, break, watch, continue, home, stopped holder)
+d157aa0	fe2986d	laz-1200 F4: live protocol check reads the holder's ready.json; a refused start stops its session (N2)
+d2f0903	de86d16	laz-1100: E2E 8/8 on Mac and PC, PC live restaged; L2 mic report and records
+d45e692	c5a0e79	merge p12-e2e (E): end-to-end checks 9 right eye and 10 mic, --phase 12, p12-golden.json
+d47323c	12076ce	live start --stereo and --mic FILE, shot replies carry right, protocol 5 (laz-1113, laz-1114)
+d5756b3	53e13ea	laz-1114: WAV reader to 48 kHz mono, Emulator(mic=), set_mic, mic_info, worker ops, run --mic
+d5cf1a5	d04ac7a	laz-1114: MicInfo in the public names snapshot
+d5f1cc6	8e696de	merge p13-c2a: core patch 0020 part 1 (registers, step, breakpoints, continue, stop record)
+d8ddc9d	36b008b	status README regenerated
+dbe1c17	66f624b	merge p13-e: e2e --phase 13 (27/28 + 1 skip Mac and PC), golden, PC lines, watch cost, USING numbers
+dced782	3927bf9	laz-1000, laz-1006, laz-1105: phase 10 done, motion done (D3 green on the PC); L7b handed back green; PC search --narrow bug noted
+ddb0532	d4e88b2	merge p13-c1: core patches 0016-0019, 0021 (HOME, gyro, mic 1024, stereo touch, lazpy.4)
+de58c68	effcda5	p12-live: protocol 5 in the protocol-number tests, slow live gate for --stereo and --mic
+de74e8d	867ebd3	laz-1100: final D4 on the PC (test-host green, 1 Windows teardown failure); Windows teardown lane brief and launch
+dfd53d2	8dddc41	laz-1100 F13: fake-core test that a raw-state save and load drain once
+e31fd37	6813516	laz-1200: L0 merged, D1 test app built; spikes S2 and S3 launched
+e608d66	44257d7	Merge p11-host7 (L2b): in-memory states, azh_state_mem_* (laz-1104, ABI stays 7)
+e766f2a	0207383	host: ABI 10 debug calls, completed-frame accounting, stereo touch (laz-1300 lane H)
+e9b74a9	8951a24	laz-1114: L2 merged, main gate green
+ea1b8ff	e6a4050	records: clock times from date
+ebbb875	d027267	laz-1101, laz-1102: L1 merged (evidence, 1102 moved to in progress, hours); laz-1110: L7a running
+ec1f5bb	76ea4ce	p12 E: record p12-golden.json from the Mac e2e run (10/10 PASS), storage rows
+ec51871	d1a8f77	learn: D2 restage traps, live.cmd quoting over ssh, test default output dirs, storage rows, gyro wall-clock scale and axes, quiet rerun core and tag-bundle clone
+ecb99e3	b4aa391	laz-1200 F6: azhost run derives stereo from the last citra_render_3d (profile too) and warns on --mic without frontend (N4)
+ed43706	bdca8bd	laz-1300: phase 13 closed (M3+M4 deploys done, PC live on protocol 6), scratch cleared, handoff rewritten
+edbab37	07b05b0	merge p12-mic-py (L3b): mic in Python, Emulator(mic=), set_mic, MicInfo, run --mic
+eddc960	df3aebb	Merge p12-stereo-host: right-eye image under side-by-side stereo (laz-1113, L1)
+ee2e394	0862cb4	laz-1109: title info and test app hooks merged; D1 running
+ef4b2e4	acc8b31	laz-909, laz-900: phase 9 done (quiet state boot on the v1.4.0 core passed twice at load ~10)
+eff2915	bba1eda	Merge main into p11-mem
+eff4684	d945f57	laz-1100 F9: live test teardowns kill every listed holder still running and its descendants, and report a failed listing
+f1f64ba	f56c4d2	laz-1300: R as-built review (no blocker, S1-S3 should-fix), F brief started
+f25a9e2	995f38d	p13: briefs for lanes P, LV, E; night decisions from the plan gaps
+f36fc8e	3be4514	p12: D3 PC green (E2E 10/10, D2b, full suite); n1 live test waits for its holder before cleaning (Windows holder.log lock)
+f426d56	6268cd8	laz-1105: L5b handed back, motion merged 594aae3 (main green); worktree removed; laz-1100: D3 launched
+f460fa1	9d5ba92	merge p13-c2b: core patch 0020 part 2 (watchpoints, exact-watch option, save strip) and the export lists
+f47e2b7	5304507	p13-fx: USING 12d exact-watch cost gains the PC x64 numbers (F3)
+f4c1cf6	08208fd	p13: P part 1 merged, LV first pass recorded; P part 2, LV finish and the PC py redeploy started
+f4e74a7	f6bd5c1	laz-1106, laz-1107: L3b merged (evidence, API reference row, hours); lane worktree freed
+f92a79c	3447e8a	Merge p12-mic-host: microphone from a WAV feed (laz-1114, L2)
+f94331a	3d4b915	laz-1113: ABI 9 (AZH_SCREEN_RIGHT/ALL), Python _abi mirror, HOST-API.md right-eye section
+f95625c	ad0b6a7	handoff: 3DP BW2 clear, PC restage free for the morning
+f9dd1de	98d3dcf	p13: H merged (Mac gate 7/7, fast suite green, PC exports match); P part 1 and LV started from e121967
+f9fd6b9	392ad56	p13-fx: protocol pin follows LIVE_PROTOCOL; mic rate window 61-170 and bounds follow the core (546.25 on lazpy.4); mic-gate refuses a stale ABI
+fa91764	e5a31c9	laz-1114: spike S3 SHIP (in order, deterministic, ~6.3x slow); mic design frozen; L2 launched
+fb0d262	8f97b6b	laz-1300: phase 13 item filed (Guy: all four), opus planner launched
+fb412a2	4c07bc9	p13-fx: watch-cost script reads the hot-word page from the g_cheat_word symbol
+fb7b7eb	e1a1af8	laz-1200 F2: WAV reader decodes and resamples in 64k blocks (S4), byte-identical to the whole-file path
+fd78dbc	7628bc8	laz-1100 F5, F15: LAZ_TEST_RESET_MESSAGE hook name; accel Y and gyro Y rows in the ABI layout table
+fe72289	d4b4523	merge p13-f1: watch=2 test-app sites, e2e checks 29-32, check 13 vs threads(), AZH_REGS_N 84 (tid word)
+fff356b	faed01d	p13: C1 merged (HOME, gyro, mic 1024, stereo touch, lazpy.4); C2a and mic desk check launched; 1111, 1112 in progress
