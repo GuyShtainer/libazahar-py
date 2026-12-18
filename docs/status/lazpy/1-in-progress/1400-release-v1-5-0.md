@@ -16,14 +16,16 @@ post-publish checks, and the users told.
 
 ## Exit gate
 The release is published with every asset; a fresh download passes clone_check on the Mac; release_check --pre-push
-PASS; the release-legal-audit says shippable. Plan: docs/plans/phase-14.md (to write).
+PASS; the release-legal-audit says shippable. Plan: docs/plans/phase-14.md.
 
 ## Evidence
 - 2026-12-18 10:35 started on Guy's word ("i recall saying yes" to publishing, after "You can push to github"). Main pushed
   66fa1f3, Windows CI green on bdaed16. Version v1.5.0 (v1.4.0 is the latest published; a v1.5.0 notes draft exists).
+- 2026-12-18 plan written (opus a8b478ed700cbde40): docs/plans/phase-14.md, 14 steps; report docs/reviews/p14-plan-report.md.
+  New attested core-win64 run needed (none for lazpy.4); fresh Mac core build so build.inputs names a public commit.
 
 ## Pointers
-- Plan section: docs/plans/phase-14.md (to write); the v1.4.0 route: docs/status/lazpy/5-done/911-*.md, 912-*.md
+- Plan section: docs/plans/phase-14.md; the v1.4.0 route: docs/status/lazpy/5-done/911-*.md, 912-*.md
 - Review: none yet
 
 ## Lessons and notes
