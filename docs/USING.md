@@ -13,6 +13,10 @@ option-profile format (section 14) and the first table of section 15. The host l
 unit: use both from one checkout or one release. A savestate loads in later 1.x releases on the same core revision.
 The modules `libazahar.images` and `libazahar.elf` are outside `__all__`, yet the names listed under them in section 20
 are promised too, from 1.4.0.
+The additions of 1.5.0 (live sessions, the phase 11 and 12 methods, the debugging calls) are promised from 1.5.0. Those marked lazpy.4
+in their sections (HOME, `regs`, `step`, `breakpoints`, `watchpoints`, `exact_watch`) need that core and raise
+`NeedsLazpyCore` on an older one; the rest works on the cores it says. v1.4.0's Python refuses a lazpy.4 core, so use the 1.5.0
+Python with it.
 
 ## 1. Install
 

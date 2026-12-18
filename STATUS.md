@@ -1,23 +1,38 @@
 # libazahar-py status
 
-As of 2026-12-03. v1.4.0 is published (tag v1.4.0). The 1.4.0 items below are the phase 9 work (laz-901 to laz-912),
-including the runs on the published release. The lines for
+As of 2026-12-18. v1.5.0 is staged, not published yet (v1.4.0 is the published release). The 1.5.0 items below are
+the phase 10 to 13 work (laz-1000 to laz-1300); the 1.4.0 lines (phase 9, laz-901 to laz-912) stay below. The lines for
 v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the Python layer are as in v1.2.0; the items new in 1.3.0
 are the prebuilt host, CI for outside users and an example (see "macOS in v1.3.0" below). The items new in 1.2.0 ran
 on the Windows PC; for macOS see "macOS in v1.2.0". Each item below names the work item (`laz-NNN`) whose
 Evidence, in `docs/status/lazpy/5-done/`, proves it. Nothing is listed as working that no gate ran.
 
-## Phase 10: live sessions (in progress, not released)
+## New in 1.5.0 (staged, not published)
 
-- Mac only so far. `python -m libazahar live` keeps an emulator open between calls (start, do, shot, save-state,
-  load-state, copy-sd, stop, list, clean); `docs/USING.md` section 2b describes it (laz-1002, laz-1005). It ran on the
-  Mac against the lazpy.3 core and against a stand-in emulator in the fast tests: cap, idle end, the ALONE reservation,
-  killed holders, a killed worker and `--fault off` are tested (laz-1005). The recipe replay (section 10a) is the
-  work of a parallel item and is not claimed here.
-- Windows is pending: the route for a live session on the PC is not built or proven yet (section 15a will say what
-  holds there once it is). No Windows claim is made for live sessions.
-- No release carries this yet: `docs/release-notes/v1.5.0.md` is a draft and nothing is tagged or published. An
-  emulator run is not a hardware pass.
+Every line below ran on dev builds of the core on the Mac and, where it says so, on the PC; the release core's own
+runs are added here after the release is published. An emulator run is not a hardware pass.
+
+- New in 1.5.0: live sessions, `python -m libazahar live ...` (`docs/USING.md` section 2b). End-to-end on the Mac and
+  the PC: start, do, save and load a state, copy the SD card, recipe replay equal, stop, a guest fault ending the
+  session (exit 11, then 14), an idle end (laz-1000, gate "M4 PASS on Mac and PC"). Cap, idle end, the ALONE
+  reservation, killed holders and `--fault off` are tested (laz-1005).
+- New in 1.5.0: Windows live sessions by route a (breakaway) or route b (WMI); a 35-minute survive run on the PC
+  (laz-1000, 2026-12-15 19:14). CI uses route b because GitHub's Windows runners forbid breakaway.
+- New in 1.5.0: phase 11 feature parity: memory domains and search, `reset()`, in-memory states, motion, cheats,
+  keyboard text, title info and the live batch parity (laz-1101 to laz-1110). Gate lines: PC "test-host: 308070 checks, 0
+  failed", layout "host abi 7, python abi 7, 165 fields", PC phase 11 tests "225 passed 1 skipped" (laz-1100, deploy
+  D2); phase 11 end-to-end "E2E: 8/8 PASS" on the Mac and the PC (laz-1100, 2026-12-15 22:44).
+- New in 1.5.0: the right eye (`Emulator(stereo=True)`, `right_eye()`) and the microphone WAV feed (`mic=`,
+  `set_mic`), host ABI 9 (laz-1113, laz-1114). Gate lines: "test-host: 308280 checks, 0 failed" and "LAYOUT_GATE ok,
+  host abi 9 python abi 9" on the PC (laz-1200, D3); phase 12 end-to-end 10/10 on the Mac and the PC (laz-1200, closed
+  2026-12-17 00:51).
+- New in 1.5.0: core lazpy.4: HOME (`Emulator(home=True)`), the gyro pin (a repeatable gyro with `exact_inputs=True`),
+  the microphone read of 1024 (546.25 samples per frame, frames 60 to 170, Mac and PC), touch under stereo, and
+  registers, single step, breakpoints and exact watchpoints (laz-1111, laz-1112, laz-1115, laz-1108; laz-1300). Gate
+  lines: "test-host: 308308 checks, 0 failed" (host ABI 10, laz-1300 H); Mac dev core phase 13 end-to-end "31/32 PASS 1
+  SKIP 0 FAIL", PC the same (laz-1300, M2 and F3); the old v1.0.0 and v1.4.0 state fixtures pass ("2 passed", M2 and
+  F3). Watch cost and its limits: `docs/USING.md` section 12d.
+- Not claimed for 1.5.0: Windows 11, AMD and Intel GPUs, and any speed figure on Windows.
 
 ## What works
 
