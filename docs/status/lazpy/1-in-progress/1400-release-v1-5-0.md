@@ -31,6 +31,9 @@ PASS; the release-legal-audit says shippable. Plan: docs/plans/phase-14.md.
   source read early, Guy's word asked once, a busy-Mac fallback). Cost 8-10 h.
 - 2026-12-18 10:55 Guy (asked once, S8): PC shared install switch to v1.5.0 "Yes, switch and tell them (Recommended)";
   CI-only fix pushes after publishing "Yes, CI-only fixes (Recommended)" (anything touching released code or files asks).
+- 2026-12-18 10:59 revision 1 (opus a8b478ed700cbde40): every review finding taken, none rejected; cost 8-10 h; briefs
+  docs/briefs/p14-rel15.md and p14-docs15.md. The revision is the green light. Steps are tracked as Evidence lines
+  here (one item, as phase 13 did), not as items 1401-1415. Apps checked: REL_APP ba106998, SRC_APP f076f4a2.
 
 ## Pointers
 - Plan section: docs/plans/phase-14.md; the v1.4.0 route: docs/status/lazpy/5-done/911-*.md, 912-*.md
