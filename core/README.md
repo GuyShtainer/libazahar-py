@@ -32,7 +32,7 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0014-lazpy-fault-hook.patch` | `lazpy_fault(arm, out)`: the first unmapped CPU load or store (never a code fetch) since the last call, and a count; the access itself behaves as stock |
 | `0015-lazpy-svc-0x11.patch` | svc 0x11 `GetCurrentProcessorNumber` returns the running core's id (0 for the app core) |
 | `0016-lazpy-home-option.patch` | Boot option `citra_lazpy_home` (off by default): an option-gated HOME button that needs no Home Menu; id 14 is HOME and never swaps the screens |
-| `0017-lazpy-gyro-exact.patch` | No gyroscope time-scale stretch while exact inputs are on; the periodic pad update is split into `WritePadEntry`, with an optional circle pad flush |
+| `0017-lazpy-gyro-exact.patch` | No gyroscope time-scale stretch while exact inputs are on |
 | `0018-lazpy-mic-read-1024.patch` | The microphone is read 1024 samples per frame instead of 128 |
 | `0019-lazpy-stereo-touch.patch` | Touch under side-by-side full stereo uses the full-width bottom-screen rect and its right-eye copy |
 | `0020-lazpy-debug.patch` | Debugger exports: `lazpy_regs`, `lazpy_set_reg`, `lazpy_step`, `lazpy_break`, `lazpy_watch` (exact-range read/write watchpoints; boot option `citra_lazpy_exact_watch=on` makes the stop PC exact), `lazpy_stop` (the stop record); with the exact option a watch stop restores the registers of the accessing instruction (a pre-access snapshot) and the resume re-runs it once with the watch hook muted; `lazpy_regs` also reports the tid it read (84 words); `save_state` is refused while stopped and watch pages are stripped around a save |

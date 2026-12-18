@@ -162,7 +162,7 @@ runs older code" (stop it and start it again). A session keeps the code it start
 upgrade of a session that was already running.
 
 **`start --motion`, `--cheats FILE`, `--keyboard-text TEXT` (protocol 4).** `--motion` lets the guest read the `motion`
-step (the same core option as `run --motion`, section 6b). `--cheats FILE` copies the Gateway cheat file into the
+step (the same core option as `run --motion`, section 6b). `--cheats FILE` copies the cheat file in Azahar's Gateway format into the
 session folder (`cheats.txt`) before the holder boots and places it as `run --cheats` does (section 14a); a file that
 cannot be read is exit 2 and no session. `--keyboard-text TEXT` is the text the app's software keyboard returns: 1 to
 10 characters on one line, not with `--state` (exit 2). The recipe header records them (`# motion: on`,
@@ -833,7 +833,7 @@ The tests in `tests/data/profile-cases/` (one `.txt` and one `.expect` per case)
 
 ## 14a. Cheats and keyboard text
 
-`Emulator(cheats=...)` and `run --cheats FILE` place a Gateway cheat file before boot. The core loads
+`Emulator(cheats=...)` and `run --cheats FILE` place a cheat file in Azahar's Gateway format before boot. The core loads
 `<workdir>/sys/Azahar/cheats/<title id, 16 upper-case hex digits>.txt` when the game loads; a `.3dsx` has no program
 id, so its file is `0000000000000000.txt` (a `.cia` or `.cxi` uses the title id of its NCCH header). `cheats=` is a
 `Path` to a cheat file (copied as is behind our marker line, so it holds its own `[name]` and `*citra_enabled`

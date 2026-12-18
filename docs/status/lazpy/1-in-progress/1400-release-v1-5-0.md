@@ -53,6 +53,13 @@ PASS; the release-legal-audit says shippable. Plan: docs/plans/phase-14.md.
   0ae6332..319a449. Dispatched core-win64 50264573909 and host-bin 50264578186; push CI test-windows 50264563149,
   test-windows-live 50264563066. Mac core re-linked at 319a449 (pid 16902, lock p14-core2) so head= is public. Legal
   source half (3a) dispatched: release-legal-audit a401b1fa52b32519d -> runs/reviews/release-legal-audit-v1.5.0-source.md.
+- 2026-12-18 11:21 step 3a SHIPPABLE (release-legal-audit a401b1fa52b32519d, runs/reviews/release-legal-audit-v1.5.0-source.md):
+  no blockers, nothing for Guy. Notes taken: NOTICES (4d) adds 0016-0020 sums, the new lazpy_debug.h/.cpp (ours,
+  GPLv2+), 0020's 7 dynarmic files (0BSD), and names arm_dynarmic.h and citra_libretro/CMakeLists.txt as modified
+  (no in-file notice yet; add at the next core revision, with 0000's environment.cpp '-lazpy.3' note); core/README
+  0017 row trimmed; USING 'Gateway cheat file' -> 'a cheat file in Azahar's Gateway format'. Left: testapp/source/2.c
+  (empty, tracked; removing it could change SRC_APP's build), the local backup branches main-before-g13 and
+  main-before-p14rw are never pushed and get deleted after publishing.
 
 ## Pointers
 - Plan section: docs/plans/phase-14.md; the v1.4.0 route: docs/status/lazpy/5-done/911-*.md, 912-*.md

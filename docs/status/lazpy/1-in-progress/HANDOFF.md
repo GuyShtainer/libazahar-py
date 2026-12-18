@@ -9,7 +9,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-1400 3a legal audit, source half | runs/reviews/release-legal-audit-v1.5.0-source.md | a401b1fa52b32519d | report written |
 | laz-1400 4a-4c core-win64, host-bin, push CI, Mac core re-link | runs/p14/wait-p1.sh | main | all four runs end |
 
 - live-remote-out/ in the repo root is not ours (another session's `live remote` output); map_check fails on it; leave it.
