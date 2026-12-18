@@ -11,6 +11,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 |---|---|---|---|
 | laz-1400 lane rel15: release tooling and CI | .claude/worktrees/rel15 | aec959503e15bca4a | brief p14-rel15 done |
 | laz-1400 lane docs15: version and docs | .claude/worktrees/docs15 | a8a9235df1fc207c1 | brief p14-docs15 done |
+| laz-1400 step 4c: Mac release core build | build-core/build.log (Mac lock p14-core) | main | build.exit written |
 
 - live-remote-out/ in the repo root is not ours (another session's `live remote` output); map_check fails on it; leave it.
 - Phases 12 and 13 CLOSED 2026-12-17 (1200, 1300 in 5-done, with 1108, 1111-1115). laz-500: paused (open-ended asks).

@@ -34,6 +34,11 @@ PASS; the release-legal-audit says shippable. Plan: docs/plans/phase-14.md.
 - 2026-12-18 10:59 revision 1 (opus a8b478ed700cbde40): every review finding taken, none rejected; cost 8-10 h; briefs
   docs/briefs/p14-rel15.md and p14-docs15.md. The revision is the green light. Steps are tracked as Evidence lines
   here (one item, as phase 13 did), not as items 1401-1415. Apps checked: REL_APP ba106998, SRC_APP f076f4a2.
+- 2026-12-18 11:01 step 1 preflight PASS: PC lock free, 9.48 GB free, stock core and lazpy.2 core present, STAMP.json
+  there, PC fixtures D:/lazpy/p8/fixtures, Mac copy runs/p9/911/fixture-win; Mac lock free, openssl@3 pinned. Lanes
+  rel15 (aec959503e15bca4a) and docs15 (a8a9235df1fc207c1) from 727f833. Step 4c started early (pid 93301, Mac lock
+  p14-core) at 12edda3, which P1 publishes: same core inputs as at P1 (lanes touch no core/ file); old dylib 7edec3b9
+  kept at runs/p14/pre-4c-core.dylib.
 
 ## Pointers
 - Plan section: docs/plans/phase-14.md; the v1.4.0 route: docs/status/lazpy/5-done/911-*.md, 912-*.md
