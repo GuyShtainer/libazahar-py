@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-17 08:26 (main loop; main pushed, CI green)
+As of: 2026-12-18 11:31 SLOWSTOP DONE (main loop; Guy rebooting the Mac)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,34 +9,35 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-1400 4a-4c core-win64, host-bin, push CI, Mac core re-link | runs/p14/wait-p1.sh | main | all four runs end |
 
-- live-remote-out/ in the repo root is not ours (another session's `live remote` output); map_check fails on it; leave it.
-- Phases 12 and 13 CLOSED 2026-12-17 (1200, 1300 in 5-done, with 1108, 1111-1115). laz-500: paused (open-ended asks).
+- Nothing of ours runs on the Mac. On GitHub: core-win64 run 50264573909 (the attested lazpy.4 Windows DLL, step 4a)
+  was in progress at 11:30; it runs without the Mac. live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. Main pushed 07:35 (faaeddd, after a rewrite of the unpushed commits that took home paths out; map
-   docs/commit-map-g13.tsv, old main = branch main-before-g13). CI green on bdaed16 (test-windows,
-   test-windows-live). Live workflow dispatch: skip test_live_windows under route b first (runner forbids breakaway). Live workflow dispatch: skip test_live_windows under b first.
-2. Release v1.5.0 (laz-1400) on Guy's word 2026-12-18: plan docs/plans/phase-14.md from the v1.4.0 route, review, run. Then CI DLL, release fixture v1.6 (`tools/mkfixture.py`, V7),
-   N1 sha regen + N2 lazpy.4 bump. Pre-push recipe runs/p9/911/pre2.sh (needles on stdin); release-legal-audit first.
-3. No phase is planned after 13. New work comes from laz-500 asks (Gen3D, 3DP, 3DS-MCP) or Guy.
+1. (Release v1.5.0, laz-1400, plan docs/plans/phase-14.md.) Fix the 3 fast tests that fail on Windows CI at P1 (run 50264563149): tests/python/test_clone_check.py's new
+   --app-dir dry-run tests stop at "clone_check: LAZ_WIN_PY is missing or older than Python 3.10" on win32. Set
+   LAZ_WIN_PY in those tests or skip them on win32 (CI-only fix: Guy's yes covers pushing it). Then push, test-windows green.
+2. Step 4a: core-win64 50264573909: `gh run download 50264573909 -n core-win64 -D runs/p14/attested`, `gh attestation
+   verify runs/p14/attested/azahar_lazpy_libretro.dll -R GuyShtainer/libazahar-py`, read gate_f2.txt; its build.inputs
+   tarball/pin/patch lines must equal build-core/build.inputs (Mac core re-linked at 319a449, sha 55752819, exit 0).
+3. Step 4b done: host-bin 50264578186 green; download its zips to runs/p14/host-win and runs/p14/host-mac.
+4. Step 4d (N1): mknotices -> NOTICES.md with patches 0000-0020, plus the legal notes (lazpy_debug.h/.cpp ours GPLv2+,
+   0020's 7 dynarmic files 0BSD, arm_dynarmic.h and citra_libretro/CMakeLists.txt named as modified). Commit NOTICES.md only.
+5. Then plan steps 5-14 in order: Mac gates on the new dylib, PC lane on the attested DLL, PC runner simulation, mkrelease
+   + pins, fresh clones (Mac 9a/9c, PC 9b), pre-push release_check, legal audit assets half, push/tag/publish, live CI,
+   PC switch and users told (Guy: yes to both).
+- The live job now runs at push (unzip fix proven: no "unzip: command not found"); before the tag it fails as planned
+  (18 failed, 7 errors, 29 winlive skip problems, fetch takes the v1.4.0 core). Recheck winlive.txt at step 13.
 
 ## Waiting on Guy (only what blocks a step above)
-- Release v1.5.0: Guy said yes 2026-12-18; nothing else in it waits on him unless the audit finds a legal call.
-- The release page notes edit; ClearCache of phase 9 leftovers.
-- `brew unpin openssl@3`: the permission check refused it; Guy runs it, or it stays pinned.
-- laz-845's N5 (two never-commit patterns that a project rule keeps out of the repo).
-- GitHub Support purge of the pre-rewrite commits (audit N2; still fetchable by id): outward-facing, Guy's call.
-- actionlint on the PC: the classifier denied the install earlier.
+- Nothing blocks the release: publishing, the PC switch and CI-only fix pushes are approved (laz-1400 Evidence).
+- Older, not blocking: laz-845 N5; GitHub Support purge of pre-rewrite commits; brew unpin openssl@3 (after the
+  release); actionlint on the PC.
 The full list is generated into `docs/status/README.md`.
 
 ## Pointers
-- Phase 13: docs/plans/phase-13.md; item docs/status/lazpy/5-done/1300-*.md (Evidence + lessons); reports docs/reviews/p13-*.md.
-- Mac core: build-core/azahar_lazpy_libretro.dylib (lazpy.4, sha 7edec3b9…). Old cores: runs/p9/core-lazpy2, runs/p9/core-lazpy3.
-  runs/p9/devcore-mac is a STALE plant build: rebuild before reuse.
-- PC: py route C:\lazpy\deploy-py-cd85362898 (code 7d210438a0, core 42cde0de…); live D:\lazpy\live\code\7d210438a0,
-  host D:\lazpy\live\host\fd283b9f; core build tree D:\lazpy\p13f (kept for incremental rebuilds).
-- Mac lock: `sh tools/maclock.sh wait <lane> [MAX_S]`. PC commands: `docs/map/runners.md`. Storage: docs/storage/ (30 GB cap).
-- Progress page: https://claude.ai/artifact/TFaGBKNbr5pDFZGDCNJUgH (republish only in /progress or on Guy's ask).
-- Rules: `docs/map/rules.md`. Everything else: `docs/map/README.md`.
+- Item: docs/status/lazpy/1-in-progress/1400-release-v1-5-0.md (every step's Evidence). Plan: docs/plans/phase-14.md
+  (section 4 steps, 6 pins, 7 legal, 9 tests). Review: docs/reviews/p14-review.md.
+- Legal source half: runs/reviews/release-legal-audit-v1.5.0-source.md (SHIPPABLE). Commit map: docs/commit-map-g13.tsv.
+- Local backup branches main-before-g13 and main-before-p14rw: never push; delete after publishing.
+- Rules that bite every turn, and the stop list's place: `docs/map/rules.md`. Everything else: `docs/map/README.md`.

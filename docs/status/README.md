@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-18 10:34
+asof: 2026-12-18 11:31
 ---
 # libazahar-py status: read this first
 
@@ -9,8 +9,9 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 ## Now
 - Phases 10 to 13 are done and pushed to GitHub (main, Windows CI green): live sessions, feature parity with
   libmgba-py, the host wave (HOME, right eye, microphone) and the core wave (registers, step, breakpoints, watchpoints).
-- Release v1.5.0 is being prepared on Guy's word: release docs, the Windows core and host builds in CI, fresh-clone
-  checks, the legal audit, then tag and publish. v1.4.0 is the published release until then.
+- Release v1.5.0 on Guy's word: docs, tooling and the Mac core are done; the host build is green and the source legal
+  read is shippable; the Windows core builds in CI. Next: checks with the new cores, fresh clones, the full legal audit,
+  then tag and publish. v1.4.0 is the published release until then. Paused for a Mac reboot.
 ## Next
 - Publish v1.5.0 and tell Gen3D, 3DPlatinum and 3DS-MCP the new version. No phase is planned after that; new work
   comes from their asks.

@@ -60,6 +60,10 @@ PASS; the release-legal-audit says shippable. Plan: docs/plans/phase-14.md.
   0017 row trimmed; USING 'Gateway cheat file' -> 'a cheat file in Azahar's Gateway format'. Left: testapp/source/2.c
   (empty, tracked; removing it could change SRC_APP's build), the local backup branches main-before-g13 and
   main-before-p14rw are never pushed and get deleted after publishing.
+- 2026-12-18 11:31 SlowStop (Guy rebooting). Mac core re-link done: exit 0, head=319a449 (public), sha 55752819.
+  host-bin 50264578186 green. Push CI at 319a449: test-windows FAILED 3 (test_clone_check --app-dir dry-run tests need
+  LAZ_WIN_PY on win32), 1060 passed; test-windows-live ran its tests for the first time (unzip fix proven): 110 passed,
+  18 failed, 7 errors, 29 winlive skip problems, expected before the tag. core-win64 50264573909 still running.
 
 ## Pointers
 - Plan section: docs/plans/phase-14.md; the v1.4.0 route: docs/status/lazpy/5-done/911-*.md, 912-*.md
@@ -68,3 +72,10 @@ PASS; the release-legal-audit says shippable. Plan: docs/plans/phase-14.md.
 ## Lessons and notes
 - Guy 2026-12-18, verbatim: "i recall saying yes. did you push to github? do we need a release? make sure the page is up
   to date with updates and features."
+- Lesson (2026-12-18): a lane's dry-run tests of a shell tool pass on the Mac and fail on Windows CI when the tool
+  checks a Windows-only setting first (clone_check's LAZ_WIN_PY); new tool tests need a win32 path or a skip.
+- Lesson (2026-12-18): plans written by agents can name private session prefixes (here a session-name rule copied from
+  the main-loop rules); the push check caught it in 2 of 20 unpushed commits. Run the push check right after a plan
+  commit, not only at push, so the rewrite stays small.
+- Lesson (2026-12-18): an incremental build-core.sh --detach re-links in minutes when the build tree is current and
+  only head= changes; the release core can follow the public commit cheaply.
