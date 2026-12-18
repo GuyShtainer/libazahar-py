@@ -1,0 +1,33 @@
+"""tools/clone_check.sh --dry-run: the --app-dir deviation prints its copy on both routes. No clone, no emulator."""
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+def dry_run(tmp_path: Path, *extra: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["sh", str(REPO / "tools" / "clone_check.sh"), "--repo", "r", "--branch", "b", "--out",
+                           str(tmp_path / "out"), "--dry-run", *extra], capture_output=True, text=True, timeout=60)
+
+
+@pytest.mark.parametrize("route", [[], ["--no-build"]], ids=["build", "no-build"])
+def test_app_dir_copies_the_source_app_over_the_release_app(tmp_path: Path, route: list) -> None:
+    done = dry_run(tmp_path, "--app-dir", "/apps/src", *route)
+    assert done.returncode == 0, done.stderr
+    copy = [line for line in done.stdout.splitlines() if line.startswith("step app-dir:")]
+    assert len(copy) == 1 and '"/apps/src/testapp.3dsx" "/apps/src/testapp.elf"' in copy[0] and "/build/" in copy[0], done.stdout
+    assert "note: --app-dir:" in done.stdout
+    assert done.stdout.index("step app-dir:") < done.stdout.index("step pytest:")
+
+
+def test_without_app_dir_nothing_is_copied(tmp_path: Path) -> None:
+    done = dry_run(tmp_path)
+    assert done.returncode == 0 and "app-dir" not in done.stdout
+
+
+def test_app_dir_needs_a_value(tmp_path: Path) -> None:
+    assert dry_run(tmp_path, "--app-dir").returncode == 2
