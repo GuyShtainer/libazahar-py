@@ -43,6 +43,9 @@ def run_log(host_paths, folder: Path, frames: int, **control: object) -> List[st
     seed = folder / "seed"
     testapp_log.write_control(seed, **control)
     elf = host_paths.app.with_suffix(".elf")
+    if control:
+        from conftest import need_source_app
+        need_source_app(elf)                                  # the control keys are hooks of the source-built app
     with Emulator(host_paths.app, folder / "work", sd_seed=seed, core=host_paths.core,
                   elf=elf if elf.is_file() else None) as emu:
         emu.run(frames)

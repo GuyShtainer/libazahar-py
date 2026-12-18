@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 import d_helpers as dh
+from conftest import need_source_app
 from libazahar.elf import symbols
 from test_memory_live import boot, start_addrs
 
@@ -62,7 +63,7 @@ def test_domains_and_search(host_paths, lazpy_core, workdir, seed):
 
 
 def test_cheatword(host_paths, lazpy_core, workdir, seed):
-    table = symbols(host_paths.app.with_suffix(".elf"))
+    table = symbols(need_source_app(host_paths.app.with_suffix(".elf")))
     if "g_cheat_word" not in table:
         pytest.skip("test app without phase 11 hooks (no g_cheat_word)")
     emu, glob, heap = boot(host_paths, lazpy_core, workdir, seed, cheatword=1)

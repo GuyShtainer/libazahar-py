@@ -504,7 +504,8 @@ def test_live_run_json(host_paths, tmp_path):
 def test_live_run_break(host_paths, lazpy_core, tmp_path):
     """Row 15: ``run --break bp_target`` on the test app ends on the breakpoint and prints the stop and r0-r15."""
     import testapp_log as tl
-    elf = REPO / "build" / "testapp.elf"
+    from conftest import need_source_app
+    elf = need_source_app()
     tl.write_control(tmp_path / "seed", bp=1)
     env = dict(os.environ, PYTHONPATH=str(REPO / "python"), LAZ_CORE=str(lazpy_core))
     done = subprocess.run([sys.executable, "-m", "libazahar", "run", str(host_paths.app), "--frames", "200", "--elf", str(elf),

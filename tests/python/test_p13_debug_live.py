@@ -11,6 +11,7 @@ from typing import List
 import pytest
 
 import testapp_log as tl
+from conftest import need_source_app
 from libazahar import Buttons, Emulator, StateError, Touch
 from libazahar import elf as elfmod
 
@@ -32,8 +33,7 @@ def boot(host_paths, lazpy4: Path, workdir: Path, control: dict, **kwargs) -> Em
     """An Emulator on the test app with the given control keys, with the app's ELF for symbols."""
     seed = workdir / "seed"
     tl.write_control(seed, **control)
-    if not ELF.is_file():
-        pytest.fail(f"{ELF} is missing: run make testapp")
+    need_source_app(ELF)
     return Emulator(host_paths.app, workdir / "run", sd_seed=seed, core=lazpy4, elf=ELF, **kwargs)
 
 

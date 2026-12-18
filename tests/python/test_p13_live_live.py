@@ -34,10 +34,10 @@ def cpu_seconds(pid: int) -> float:
 def test_break_stop_refuse_regs_step_continue_and_an_idle_stopped_holder(cli, seed, tmp_path):
     app = Path(os.environ.get("LAZ_TESTAPP") or REPO / "build" / "testapp.3dsx")
     elf = Path(os.environ.get("LAZ_TESTAPP_ELF") or REPO / "build" / "testapp.elf")
-    for path in (app, elf):
-        if not path.is_file():
-            from conftest import _missing
-            _missing(path, "the test app: make testapp, or set LAZ_TESTAPP and LAZ_TESTAPP_ELF")
+    from conftest import _missing, need_source_app
+    if not app.is_file():
+        _missing(app, "the test app: make testapp, or set LAZ_TESTAPP and LAZ_TESTAPP_ELF")
+    need_source_app(elf)
     target = _elf.resolve(_elf.symbols(elf), "bp_target")
     code, ready, _ = cli("live", "start", "d1", app, "--elf", elf, "--sd-seed", seed(bp=1), "--log", "testapp/log.txt")
     assert code == 0 and ready["protocol"] == 6, ready
