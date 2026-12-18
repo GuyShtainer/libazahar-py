@@ -39,3 +39,13 @@ test_api.py::test_long_batch_outlives_a_short_timeout => not longer than the tim
 
 # Developer Mode is off, so a plain user cannot make a symlink
 test_arguments.py::test_clear_sd_refuses_a_symlink => cannot create a symlink
+
+# Mac-side tools and Mac-only features (copied from fast.txt, step B3 of laz-1400): the Mac fast tier runs them, and
+# a Windows run skips them by design
+test_live_remote.py::* => ^macOS-side tool: needs git, a shell-script ssh and POSIX env
+test_stage_live.py::* => ^macOS-side tool: needs git, a shell-script ssh and POSIX env
+test_live_sd.py::test_clone_mode_is_equal_and_a_write_leaves_the_source_alone => ^cp -c is an APFS clone
+
+# the symbol check of the phase 13 hooks compares against arm-none-eabi-nm (devkitARM), which the PC may not have
+# (same reason as test_elf.py above; found by grepping the phase 10-13 test files for skips that fire on win32)
+test_p13_app_symbols.py::test_the_hook_targets_are_symbols_in_the_elf => ^no arm-none-eabi-nm

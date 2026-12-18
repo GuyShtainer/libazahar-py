@@ -145,6 +145,16 @@ def self_test() -> int:
           (py + "test_profile_format", "test_profile_case[a]", "", "")], 1),
         ("w7: test_profile_format missing", "w7", [good_w7[0]], 1),
         ("w7: a failure beside good runs", "w7", good_w7 + [(py + "test_x", "test_a", "failure", "boom")], 1),
+        ("winlive: a clean run", "winlive", [(py + "test_x", "test_a", "", "")], 0),
+        ("winlive: a source_app skip is allowed", "winlive",
+         [(py + "test_threads_live", "test_k_threads", "skipped",
+           "needs_core: build/testapp.elf is missing (the source-built test app: run make testapp); "
+           "optional here (LAZ_OPTIONAL_INPUTS names source_app)")], 0),
+        ("winlive: a core skip with no optional input is refused", "winlive",
+         [(py + "test_x", "test_a", "skipped", "needs_core: build/testapp.elf is missing (run make testapp)")], 1),
+        ("winlive: a no-breakaway skip is allowed", "winlive",
+         [(py + "test_live_windows", "test_a_route_a_holder_shows_no_window_and_no_console", "skipped", "no breakaway: this process")], 0),
+        ("winlive: an unlisted skip is refused", "winlive", [(py + "test_x", "test_a", "skipped", "no breakaway: x")], 1),
     ]
     failed = 0
     with tempfile.TemporaryDirectory() as tmp:
