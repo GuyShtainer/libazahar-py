@@ -3,7 +3,7 @@
 For C users, and for anyone reading the Python layer's worker. The Python layer (`python/libazahar/`) calls this
 library through `ctypes`; `docs/USING.md` is the guide to the Python side. The promise: the host and the Python layer
 are one unit and ship together, so the layout and the Python-to-host calls are checked at load time and may change in a
-1.x release (each change bumps `AZH_ABI_VERSION`, now 9); the C promise is at source level: the names, argument orders
+1.x release (each change bumps `AZH_ABI_VERSION`, now 10); the C promise is at source level: the names, argument orders
 and meanings of the `azh_*` functions and `AZH_*` constants in `host/azhost.h` do not change in 1.x, and struct
 layouts may grow.
 
@@ -15,7 +15,7 @@ pass to `azh_open`), MoltenVK, and the headers `tools/fetch.sh` puts in `vendor/
 
 ## The ABI version and the layout
 
-`AZH_ABI_VERSION` is 9 (`host/azhost.h`). `azh_abi_layout()` fills an `azh_layout` with the size of every
+`AZH_ABI_VERSION` is 10 (`host/azhost.h`). `azh_abi_layout()` fills an `azh_layout` with the size of every
 struct, the map's size and offsets, and one `fields[]` row (name, offset, size) per struct member. A caller checks
 these against its own view at load time, as `python/libazahar/_abi.py` does, and refuses a host whose layout differs.
 `build/azhost layout` prints the same rows (the full output is at the end of this page).
@@ -55,6 +55,11 @@ error.
 | `azh_mic_feed` | (ABI 9) the microphone feed, raw 48 kHz mono s16le; given before `azh_boot` it makes the host answer the core's microphone request; after the boot it swaps the feed | `host/azhost.h` |
 | `azh_mic_info` | (ABI 9) samples delivered, samples due by frame count, the sampling state and the live feed bytes | `host/azhost.h` |
 | `azh_stats` | frames, wall and CPU time, peak memory, the core's name and version, whether it is our core | `host/azhost.h` |
+| `azh_regs` | (ABI 10, core lazpy.4) the 84 words of a thread's registers (r0-r15, cpsr, VFP, fpscr, fpexc, then the tid the core read); `AZH_TID_STOPPED` names the stopped thread | `host/azhost.h` |
+| `azh_set_reg` | (ABI 10, core lazpy.4) writes one register word by the index of `azh_regs`' array (0..82) | `host/azhost.h` |
+| `azh_step` | (ABI 10, core lazpy.4) 1 to `AZH_STEP_MAX` single guest instructions of the stopped thread; the host counts as stopped afterwards | `host/azhost.h` |
+| `azh_break` | (ABI 10, core lazpy.4, JIT only) adds, removes or clears a breakpoint (`AZH_DBG_*`); a hit ends the run with `AZH_STOP_BREAKPOINT` | `host/azhost.h` |
+| `azh_watch` | (ABI 10, core lazpy.4) adds, removes or clears a data watchpoint (`AZH_WATCH_READ`, `_WRITE`, `_RW`); a hit ends the run with `AZH_STOP_WATCHPOINT` | `host/azhost.h` |
 | `azh_abi_layout` | fills the layout record | `host/azhost.h` |
 | `azh_error` | the last error text | `host/azhost.h` |
 
@@ -196,6 +201,16 @@ raw shot of `RIGHT` alone copies the right eye into the map's top slot, so the m
 reports a stale position for x >= 140 there (`mouse_tracker.cpp:74-81`), so the Python layer refuses touch. `azhost run`
 adds the right PNG to each `--shot` when `--opt citra_render_3d=side-by-side-full` is on its command line. No function
 was added: the new calls are the existing ones with the wider mask.
+
+## ABI 10: registers, step, breakpoints, watchpoints (laz-1111, laz-1112; core lazpy.4)
+
+The calls above (`azh_regs`, `azh_set_reg`, `azh_step`, `azh_break`, `azh_watch`) need a core that exports the matching
+`lazpy_` functions; on another core they return `AZH_E_NEEDS_LAZPY_CORE`, and `azh_break` returns `AZH_E_UNSUPPORTED`
+under the interpreter. A breakpoint, a watchpoint or a thread-switch end gives the new stop reasons 8 to 10
+(`AZH_STOP_BREAKPOINT`, `AZH_STOP_WATCHPOINT`, `AZH_STOP_THREAD_SWITCH`) and fills the `stop_*` fields of `azh_result`;
+the frames counted are the completed ones. While the host is stopped, `azh_save_state` is `AZH_E_ORDER` until the next
+run, load or reset. Touch under stereo works in left-eye coordinates on lazpy.4 (the ABI 9 refusal is gone). The
+state meta ABI stays 3. `docs/USING.md` section 12d is the Python view.
 
 ## `azhost layout`
 

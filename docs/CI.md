@@ -45,3 +45,12 @@ gate. If you time your own states in CI, do the same: record on shared runners, 
 
 The recipe pins every action by full commit sha. Do the same for libazahar-py: use a release tag you have read, or a
 full commit sha. The sha256 pins live in `tools/fetch.sh` in that checkout, so they move only when you move the tag.
+
+## This repository's own workflows
+
+The live workflows of this repository (`test-windows.yml`, and the hosted-runner ones) set `LAZ_LIVE_ROUTE: "b"` on
+Windows: GitHub's Windows runners forbid breakaway from the job, so a live session starts by route b (`docs/USING.md`
+section 15a). They set `LAZ_OPTIONAL_INPUTS: "probe_app old_core source_app"`, the fixtures whose tests skip even under
+`LAZ_REQUIRE_EMULATOR=1`: the source-built probe app, a lazpy.2 core, and the source-built test app (`make testapp`;
+the release carries v1.0.0's, which cannot run the tests that use the app's hooks). `examples/ci/macos.yml` stays at
+v1.4.0 until v1.5.0 is published.
