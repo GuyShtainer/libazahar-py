@@ -39,6 +39,9 @@ PASS; the release-legal-audit says shippable. Plan: docs/plans/phase-14.md.
   rel15 (aec959503e15bca4a) and docs15 (a8a9235df1fc207c1) from 727f833. Step 4c started early (pid 93301, Mac lock
   p14-core) at 12edda3, which P1 publishes: same core inputs as at P1 (lanes touch no core/ file); old dylib 7edec3b9
   kept at runs/p14/pre-4c-core.dylib.
+- 2026-12-18 11:01 step 4c done: build.exit 0, dylib sha cacc3b48..., version lazpy.4 (0005 patch), head=12edda3
+  (published by P1). Incremental: the build tree's objects were current, so it linked in minutes; input lines are
+  compared with CI's build.inputs at 4a.
 
 ## Pointers
 - Plan section: docs/plans/phase-14.md; the v1.4.0 route: docs/status/lazpy/5-done/911-*.md, 912-*.md
