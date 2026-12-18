@@ -112,6 +112,7 @@ class Status:
     titles: tuple[Title, ...]
     items: tuple[Item, ...]
     spent: dict[str, float]  # ledger hours claimed by each item itself (steps not rolled up)
+    features: tuple[str, ...] = ()  # the entry file's optional '## Features' lines: what the tool can do today
 
 
 # ----------------------------------------------------------------------------- reading
@@ -293,11 +294,28 @@ def load_entry() -> tuple[str, tuple[str, ...], tuple[str, ...]]:
     _, sections = parse_sections(body)
     lists = []
     for section in ("Now", "Next"):
-        lines = tuple(line[2:].strip() for line in sections.get(section, "").split("\n") if line.startswith("- "))
+        lines = _bullets(sections.get(section, ""))
         if not lines:
             raise StatusError(f"docs/status/README.md: '## {section}' needs at least one '- ' line")
         lists.append(lines)
     return head["asof"], lists[0], lists[1]
+
+
+def _bullets(text: str) -> tuple[str, ...]:
+    """Return a section's '- ' lines, each with its indented wrapped lines joined on."""
+    lines: list[str] = []
+    for line in text.split("\n"):
+        if line.startswith("- "):
+            lines.append(line[2:].strip())
+        elif line.startswith("  ") and lines:
+            lines[-1] += " " + line.strip()
+    return tuple(lines)
+
+
+def load_features() -> tuple[str, ...]:
+    """Return the entry file's optional '## Features' lines."""
+    _, sections = parse_sections(split_head(ENTRY)[1])
+    return _bullets(sections.get("Features", ""))
 
 
 def load_status() -> Status:
@@ -306,7 +324,7 @@ def load_status() -> Status:
     items = load_items(titles)
     asof, now, next_up = load_entry()
     spent = claim_hours(items, load_ledger())
-    return Status(asof, now, next_up, titles, items, spent)
+    return Status(asof, now, next_up, titles, items, spent, load_features())
 
 
 # ----------------------------------------------------------------------------- numbers
@@ -374,6 +392,7 @@ h2 { font-size: .78rem; letter-spacing: .09em; text-transform: uppercase; color:
 .now { background: var(--raised); border-left: 4px solid var(--accent); border-radius: 10px; padding: 14px 16px;
   display: flex; flex-direction: column; gap: 8px; }
 .now li + li { margin-top: 6px; }
+.feats { margin-top: 14px; } .feats ul { margin: 8px 0 0 1.1rem; padding: 0; } .feats li + li { margin-top: 5px; }
 .now .next { border-top: 1px solid var(--hairline); padding-top: 8px; }
 .tag { font-size: .72rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--accent);
   margin-right: 6px; }
@@ -493,6 +512,13 @@ def render_page(status: Status) -> str:
     now = "".join(f"<li>{esc(line)}</li>" for line in status.now)
     nxt = "".join(f'<p class="next"><span class="tag">Next</span>{esc(line)}</p>' for line in status.next_up)
     panels = "".join(panel(title, status) for title in status.titles)
+    feats = ""
+    if status.features:
+        rows = []
+        for line in status.features:
+            group, sep, rest = line.partition(": ")
+            rows.append(f"<li><b>{esc(group)}</b>: {esc(rest)}</li>" if sep else f"<li>{esc(line)}</li>")
+        feats = f'<section class="block feats"><h2>What it can do</h2><ul>{"".join(rows)}</ul></section>\n'
     return (
         "<title>libazahar-py progress</title>\n"
         '<meta name="claude:viewport-fit-sides" content="cover">\n'
@@ -501,6 +527,7 @@ def render_page(status: Status) -> str:
         f'<header><h1>libazahar-py</h1><p class="asof">Run the Azahar 3DS emulator with no window, many copies at once, '
         f'to test 3DS homebrew from scripts: buttons, touch, screenshots, memory. As of {esc(status.asof)}.</p></header>\n'
         f'<section class="now"><h2>Now</h2><ul>{now}</ul>{nxt}</section>\n'
+        f"{feats}"
         f"{panels}\n"
         f"<footer>{esc(NO_LEDGER)}</footer>\n"
         "</div>\n")

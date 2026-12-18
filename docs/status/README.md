@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-15 11:05
+asof: 2026-12-18 10:34
 ---
 # libazahar-py status: read this first
 
@@ -7,17 +7,29 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md`.
 
 ## Now
-- Phase 11 (feature parity with libmgba-py plus 3DS extras): reset, title info, memory domains and search, in-memory
-  states, cheats and keyboard text are done (Mac and PC tests passed; the ABI 7 host DLL is built on the PC). Live
-  sessions gained search, reset and the title (live protocol 3). Nothing runs (SlowStop done 2026-12-15 11:05).
-- v1.4.0 is the published release; phase 10 (live sessions) waits for its end-to-end proof; phase 9 for a quiet rerun.
+- Phases 10 to 13 are done and pushed to GitHub (main, Windows CI green): live sessions, feature parity with
+  libmgba-py, the host wave (HOME, right eye, microphone) and the core wave (registers, step, breakpoints, watchpoints).
+- Release v1.5.0 is being prepared on Guy's word: release docs, the Windows core and host builds in CI, fresh-clone
+  checks, the legal audit, then tag and publish. v1.4.0 is the published release until then.
 ## Next
-- Restage the PC live install with the new host DLL and tell the requester; then motion (tilt and gyro), the rest of
-  live parity, the as-built review and fixes. See the handoff.
+- Publish v1.5.0 and tell Gen3D, 3DPlatinum and 3DS-MCP the new version. No phase is planned after that; new work
+  comes from their asks.
+## Features
+- Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.
+- Control: buttons, touch, circle pad, C-stick, motion (tilt and gyro), HOME button, frame-exact input scripts.
+- See and hear: screenshots of both screens, the right-eye image of 3D apps, audio capture, a WAV file as microphone.
+- Stop rules: stop on a frame count, a file on the SD card, text in a log, a crash or a timeout, with clear exit codes.
+- States: savestates to files and in memory, boot from a state, reset, and runs that repeat exactly.
+- Memory and debug: read and write guest memory, memory domains and value search, CPU registers, single step,
+  breakpoints and watchpoints that stop on the exact instruction, ELF symbols by name.
+- Game extras: cheats, on-screen keyboard text, title info, SD card seeding and files.
+- Live sessions: keep one emulator open and drive it step by step from separate calls or another machine over ssh.
+- Tools: a command line (doctor, run, live), a Python API, a prebuilt host, a CI recipe and a GPU-less Windows CI.
 ## Where each item is
 <!-- generated:begin (python3 -I tools/mkprogress.py; do not edit by hand) -->
 ### libazahar-py (`docs/status/lazpy/`)
 - in-progress: `docs/status/lazpy/1-in-progress/500-phase-5-user-asks.md`
+- in-progress: `docs/status/lazpy/1-in-progress/1400-release-v1-5-0.md`
 - waiting on Guy: `docs/status/lazpy/3-waiting-on-guy/845-audit-follow-ups.md`
 - files: 1 in `3-waiting-on-guy/`, 0 in `4-not-started/`, 118 in `5-done/`, 1 in `6-parked/`
 <!-- generated:end -->

@@ -1,0 +1,31 @@
+---
+id: laz-1400
+title: lazpy
+order: 1400
+kind: phase
+page: Release v1.5.0: phases 10 to 13 (live sessions, feature parity, HOME, right eye, microphone, registers, step, breakpoints, watchpoints) published on GitHub
+hours: phase-14
+---
+# Phase 14: release v1.5.0
+
+## What it is
+Publish phases 10 to 13 as v1.5.0 by the v1.4.0 route (items 911 and 912): version and release docs, the lazpy.4
+cores (attested Windows DLL from CI, Mac dylib), host zips from host-bin, staging with mkrelease.sh, the v1.5.0 state
+fixture, fresh-clone checks on Mac and PC, the pre-push release check, the legal audit, then tag, push and publish,
+post-publish checks, and the users told.
+
+## Exit gate
+The release is published with every asset; a fresh download passes clone_check on the Mac; release_check --pre-push
+PASS; the release-legal-audit says shippable. Plan: docs/plans/phase-14.md (to write).
+
+## Evidence
+- 2026-12-18 10:35 started on Guy's word ("i recall saying yes" to publishing, after "You can push to github"). Main pushed
+  66fa1f3, Windows CI green on bdaed16. Version v1.5.0 (v1.4.0 is the latest published; a v1.5.0 notes draft exists).
+
+## Pointers
+- Plan section: docs/plans/phase-14.md (to write); the v1.4.0 route: docs/status/lazpy/5-done/911-*.md, 912-*.md
+- Review: none yet
+
+## Lessons and notes
+- Guy 2026-12-18, verbatim: "i recall saying yes. did you push to github? do we need a release? make sure the page is up
+  to date with updates and features."

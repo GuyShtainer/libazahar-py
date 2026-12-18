@@ -17,12 +17,12 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 1. Main pushed 07:35 (faaeddd, after a rewrite of the unpushed commits that took home paths out; map
    docs/commit-map-g13.tsv, old main = branch main-before-g13). CI green on bdaed16 (test-windows,
    test-windows-live). Live workflow dispatch: skip test_live_windows under route b first (runner forbids breakaway). Live workflow dispatch: skip test_live_windows under b first.
-2. Release v1.6 (plan D9 held it): tag + GitHub release need Guy's publish word (his push word covered main). Then CI DLL, release fixture v1.6 (`tools/mkfixture.py`, V7),
+2. Release v1.5.0 (laz-1400) on Guy's word 2026-12-18: plan docs/plans/phase-14.md from the v1.4.0 route, review, run. Then CI DLL, release fixture v1.6 (`tools/mkfixture.py`, V7),
    N1 sha regen + N2 lazpy.4 bump. Pre-push recipe runs/p9/911/pre2.sh (needles on stdin); release-legal-audit first.
 3. No phase is planned after 13. New work comes from laz-500 asks (Gen3D, 3DP, 3DS-MCP) or Guy.
 
 ## Waiting on Guy (only what blocks a step above)
-- Tags and publishing need his word (main is pushed). Release v1.6 the same.
+- Release v1.5.0: Guy said yes 2026-12-18; nothing else in it waits on him unless the audit finds a legal call.
 - The release page notes edit; ClearCache of phase 9 leftovers.
 - `brew unpin openssl@3`: the permission check refused it; Guy runs it, or it stays pinned.
 - laz-845's N5 (two never-commit patterns that a project rule keeps out of the repo).

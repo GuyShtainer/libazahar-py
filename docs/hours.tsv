@@ -480,3 +480,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-17	laz-1300 main: push check, history rewrite of unpushed commits, push main	phase-13	main	opus	main	process	07:21	07:37	0.27	date
 2026-12-17	laz-1300 main: Windows CI fixes (route b, route-a skips, Py3.13 path check)	phase-13	main	opus	main	build	07:38	07:59	0.35	date
 2026-12-17	laz-1300 main: CI allow-list, cap race test, CI green	phase-13	main	opus	main	build	08:00	08:26	0.43	date
+2026-12-18	laz-1400 main: page (features list, Now/Next, wrapped-line fix), release item	phase-14	main	opus	main	process	10:17	10:35	0.3	date
