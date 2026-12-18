@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check a pytest junit file: every skipped test must be on the named list, with its message.
 
-    python3 -I tools/skips_check.py <junit.xml> --list fast|w7
+    python3 -I tools/skips_check.py <junit.xml> --list fast|w7|winlive
     python3 -I tools/skips_check.py --self-test
 
 Lists live in tests/data/allowed-skips/<name>.txt (format at the top of each). Exit 0 only when:
@@ -163,7 +163,7 @@ def self_test() -> int:
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("junit", nargs="?", type=Path)
-    parser.add_argument("--list", dest="list_name", choices=("fast", "w7"))
+    parser.add_argument("--list", dest="list_name", choices=("fast", "w7", "winlive"))
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args(argv)
     if args.self_test:
