@@ -1,0 +1,47 @@
+# Skips the GitHub Windows runner's live job (pytest -m slow, LAZ_REQUIRE_EMULATOR=1, LAZ_LIVE_ROUTE=b,
+# LAZ_OPTIONAL_INPUTS="probe_app old_core source_app") may show. Read by tools/skips_check.py --list winlive.
+# Format as fast.txt: <file>::<test name, no [params]> => <regex the skip message must match>; * matches any name.
+# Anything else that skips fails the check. Lines that never show up do no harm.
+
+# from the -rs lines of the last green runner dispatch, run 47067692972 (23 skip lines, 28 tests): inputs a runner cannot
+# make (probe app, lazpy.2 core), and tests that need an input nobody sets there
+test_exact_inputs_live.py::* => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names probe_app
+test_exit_watch_live.py::* => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names probe_app
+test_fault_live.py::* => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names probe_app
+test_svc11_live.py::* => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names probe_app
+test_exact_inputs_live.py::* => ^needs_core: .*is missing \(set LAZ_CORE_OLD to a lazpy\.2 core\).*LAZ_OPTIONAL_INPUTS names old_core
+test_state_cores_live.py::* => ^needs_core: .*is missing \(set LAZ_CORE_OLD to a lazpy\.2 core\).*LAZ_OPTIONAL_INPUTS names old_core
+test_audio_live.py::test_tone_is_captured => ^needs .*testapp-tone\.3dsx: run make testapp-tone
+test_audio_live.py::test_no_component_file_gives_silence => ^needs .*testapp-tone\.3dsx: run make testapp-tone
+test_c_checks.py::test_c4_debug_text_needs_our_core => ^needs_core: set LAZ_STOCK_CORE to Azahar's own core
+test_memory_live.py::test_m5_stock_core_refuses => ^needs_core: set LAZ_STOCK_CORE to Azahar's own core
+test_threads_live.py::test_k_threads_stock_core => ^needs_core: set LAZ_STOCK_CORE to Azahar's own core
+test_profile_format.py::* => ^needs_core: set LAZ_STOCK_CORE to Azahar's own core
+test_threads_live.py::test_k_threads_lazpy1_core => ^set LAZ_CORE_LAZPY1 to a lazpy\.1 core
+test_threads_live.py::test_k_states_both_ways => ^set LAZ_CORE_LAZPY1 to a lazpy\.1 core
+test_handles_live.py::test_descriptors_flat_over_loads => ^the Windows variant is the one above
+test_release_fixture.py::test_release_fixture_loads => ^no release fixture under runs/release-fixtures/
+
+# GitHub's Windows job forbids breakaway, so live route a cannot start (fast.txt's no-breakaway lines, plus the
+# test_live_windows route-a tests that now take the route_a fixture, step S1 of laz-1400)
+test_live_spawn_win.py::test_a_fake_holder_starts_through_each_route => ^no breakaway:
+test_live_spawn_win.py::test_the_session_folder_is_the_users_alone => ^no breakaway:
+test_live_spawn_win.py::test_m2_the_root_and_slot_files_are_the_users_alone => ^no breakaway:
+test_live_exits.py::test_m8_route_a_holder_boots_under_a_stripped_caller_environment => ^no breakaway:
+test_live_windows.py::test_a_route_a_holder_shows_no_window_and_no_console => ^no breakaway:
+test_live_windows.py::test_a_holder_with_a_console_ends_with_reason_console => ^no breakaway:
+
+# the test app built from source (conftest.need_source_app): a runner has no devkitARM and fetches the release app,
+# which ships no ELF and no hooks. Its skip text names the path, then "(the source-built test app" or the missing hook.
+*::* => ^needs_core: .*is missing \((the source-built test app|the test app's start line does not list hook).*LAZ_OPTIONAL_INPUTS names source_app
+
+# Mac-side tools and Mac-only features: the slow tier skips them on Windows by design
+test_live_remote.py::* => ^macOS-side tool: needs git, a shell-script ssh and POSIX env
+test_stage_live.py::* => ^macOS-side tool: needs git, a shell-script ssh and POSIX env
+test_live_sd.py::test_clone_mode_is_equal_and_a_write_leaves_the_source_alone => ^cp -c is an APFS clone
+
+# by design on Windows (the twin test runs in its place), and the runner is not a logged-in desktop
+test_lazpy_profile.py::test_worker_nice_floor => ^no nice values on Windows
+test_cli.py::test_holder_pid_survives_a_slow_or_broken_lsof => ^no lsof on Windows
+test_windows_windows.py::test_focus_is_not_taken => ^not an interactive desktop session
+test_arguments.py::test_clear_sd_refuses_a_symlink => cannot create a symlink

@@ -13,6 +13,7 @@ import pytest
 import check_testapp as cta
 import stereo_check
 import testapp_log
+from conftest import need_source_app
 from libazahar import ArgumentError, Emulator, Touch
 
 pytestmark = pytest.mark.slow
@@ -33,6 +34,7 @@ def folder(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFact
 
 
 def boot(host_paths, folder: Path, **kwargs) -> Emulator:
+    need_source_app(host_paths.app.with_suffix(".elf"))      # the stereo hook is in the source-built app only
     seed = folder / "seed"
     testapp_log.write_control(seed, stereo=1)
     return Emulator(host_paths.app, folder / "w", sd_seed=seed, core=host_paths.core, **kwargs)
@@ -87,6 +89,7 @@ def test_default_run_has_no_right_eye(host_paths, folder):
 
 
 def test_cli_run_stereo_saves_the_right_png(host_paths, folder):
+    need_source_app(host_paths.app.with_suffix(".elf"))
     seed = folder / "seed"
     testapp_log.write_control(seed, stereo=1)
     done = subprocess.run([sys.executable, "-m", "libazahar", "run", str(host_paths.app), "--frames", "30", "--shot", "30",

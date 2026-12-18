@@ -50,3 +50,50 @@ def test_optional_inputs_skip_even_when_required(monkeypatch, tmp_path, listed, 
     monkeypatch.setenv("LAZ_OPTIONAL_INPUTS", listed)
     with pytest.raises(outcome):
         conftest._missing(tmp_path / "testapp-probe.3dsx", "build the probe app", "probe_app")
+
+
+START = ("start addr_global=0x00100000 addr_heap=0x08000000 size=32 mode=2d break_at=0 exit_at=0 ready_at=0 "
+         "boot_frames=0 hooks={}")
+
+
+@pytest.mark.parametrize("required, listed, outcome", [
+    ("0", "", pytest.skip.Exception),
+    ("0", "source_app", pytest.skip.Exception),
+    ("1", "source_app", pytest.skip.Exception),
+    ("1", "probe_app old_core", pytest.fail.Exception),
+    ("1", "", pytest.fail.Exception)])
+def test_need_source_app_when_the_elf_is_missing(monkeypatch, tmp_path, required, listed, outcome):
+    monkeypatch.setenv("LAZ_REQUIRE_EMULATOR", required)
+    monkeypatch.setenv("LAZ_OPTIONAL_INPUTS", listed)
+    with pytest.raises((pytest.skip.Exception, pytest.fail.Exception)) as raised:
+        conftest.need_source_app(tmp_path / "testapp.elf")
+    assert type(raised.value) is outcome, raised.value
+    if outcome is pytest.skip.Exception and listed:
+        assert "LAZ_OPTIONAL_INPUTS names source_app" in str(raised.value)
+
+
+def test_need_source_app_returns_the_elf_when_it_is_there(monkeypatch, tmp_path):
+    monkeypatch.setenv("LAZ_REQUIRE_EMULATOR", "1")
+    elf = tmp_path / "testapp.elf"
+    elf.write_bytes(b"x")
+    assert conftest.need_source_app(elf) == elf
+    assert conftest.need_source_app(elf, "mic", START.format("stereo,mic")) == elf
+
+
+@pytest.mark.parametrize("required, listed, outcome", [
+    ("0", "", pytest.skip.Exception), ("1", "source_app", pytest.skip.Exception), ("1", "", pytest.fail.Exception)])
+def test_need_source_app_when_the_hook_is_missing(monkeypatch, tmp_path, required, listed, outcome):
+    monkeypatch.setenv("LAZ_REQUIRE_EMULATOR", required)
+    monkeypatch.setenv("LAZ_OPTIONAL_INPUTS", listed)
+    elf = tmp_path / "testapp.elf"
+    elf.write_bytes(b"x")
+    with pytest.raises((pytest.skip.Exception, pytest.fail.Exception)) as raised:
+        conftest.need_source_app(elf, "mic", START.format("stereo"))
+    assert type(raised.value) is outcome, raised.value
+
+
+def test_need_source_app_hook_without_a_start_line_is_a_call_error(tmp_path):
+    elf = tmp_path / "testapp.elf"
+    elf.write_bytes(b"x")
+    with pytest.raises(ValueError):
+        conftest.need_source_app(elf, "mic")

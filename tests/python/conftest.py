@@ -51,6 +51,24 @@ def _missing(what: Path, why: str, fixture: str = "") -> None:
     pytest.skip(NEEDS_CORE + text)
 
 
+def need_source_app(elf: Path | None = None, hook: str | None = None, start: str | None = None) -> Path:
+    """The ELF of the source-built test app (default build/testapp.elf; the released app ships none, and a runner has
+    no devkitARM to build it). Missing: skip naming source_app when LAZ_OPTIONAL_INPUTS lists it, fail under
+    LAZ_REQUIRE_EMULATOR=1 otherwise, else a plain needs_core skip. With ``hook``, ``start`` is the app's start line
+    (``testapp_log.start_line``) and a hook it does not list goes through the same ``_missing`` call."""
+    path = Path(elf) if elf is not None else REPO / "build" / "testapp.elf"
+    if not path.is_file():
+        _missing(path, "the source-built test app: run make testapp (needs devkitARM)", "source_app")
+    if hook is not None:
+        if start is None:
+            raise ValueError("a hook check needs the app's start line")
+        import testapp_log
+        reason = testapp_log.hook_skip_reason(start, hook)
+        if reason is not None:
+            _missing(path, reason, "source_app")
+    return path
+
+
 @pytest.fixture(scope="session")
 def host_lib() -> Path:
     """build/libazhost<suffix> (skip, or fail under LAZ_REQUIRE_EMULATOR=1, when it is not built)."""

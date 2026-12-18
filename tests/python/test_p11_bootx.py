@@ -156,8 +156,9 @@ def word_line(emu: Emulator) -> List[str]:
 
 
 def cheat_for(emu_paths) -> List[str]:
+    from conftest import need_source_app
     from libazahar import elf as _elf
-    addr = _elf.symbols(emu_paths.app.with_suffix(".elf"))["g_cheat_word"].addr
+    addr = _elf.symbols(need_source_app(emu_paths.app.with_suffix(".elf")))["g_cheat_word"].addr
     return [f"0{addr:07X} {NEW_WORD:08X}"]
 
 

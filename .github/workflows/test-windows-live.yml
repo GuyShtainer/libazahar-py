@@ -36,6 +36,7 @@ jobs:
           update: false
           install: >-
             make
+            unzip
             zstd
             mingw-w64-x86_64-gcc
             mingw-w64-x86_64-zlib
@@ -74,22 +75,29 @@ jobs:
         id: pytest
         env:
           LAZ_REQUIRE_EMULATOR: "1"
-          # a runner cannot make these two: the probe app needs devkitARM and no lazpy.2 core is fetched here. Their
-          # tests skip with that reason; the fresh-clone checks on the PC and the Mac run them in full.
-          LAZ_OPTIONAL_INPUTS: "probe_app old_core"
+          # a runner cannot make these three: the probe app and the source test app need devkitARM and no lazpy.2 core
+          # is fetched here. Their tests skip with that reason; the fresh-clone checks on the PC and the Mac run them.
+          LAZ_OPTIONAL_INPUTS: "probe_app old_core source_app"
+          # GitHub's job forbids breakaway, so route a cannot start; every live test uses route b here
+          LAZ_LIVE_ROUTE: "b"
         run: |
           $env:PATH = "$env:MESA_BIN;$env:PATH"
           $env:LAZ_MVK = $env:MESA_LOADER
           # test_stencil_readback_counts is left out here: on lavapipe the stencil counts, the quad's box and its depth
           # read back right, but every cleared pixel's depth reads back other than the clear value (first dispatch,
           # 2026-11-20). It runs in full on the PC's GPU and in macos-live.
-          python -m pytest -q -rs -m slow --ignore=tests/python/test_pool_live.py --deselect tests/python/test_stencil_live.py::test_stencil_readback_counts tests/python 2>&1 | Tee-Object -FilePath pytest.out
+          python -m pytest -q -rs -m slow --junitxml live.xml --ignore=tests/python/test_pool_live.py --deselect tests/python/test_stencil_live.py::test_stencil_readback_counts tests/python 2>&1 | Tee-Object -FilePath pytest.out
           exit $LASTEXITCODE
+      - name: every skip is on the winlive list
+        id: skips
+        if: ${{ !cancelled() }}
+        run: python -I tools/skips_check.py live.xml --list winlive
       - name: result (read this, not the run's conclusion)
         if: always()
         run: |
           $line = (Select-String -Path pytest.out -Pattern '^=* ?\d+ (passed|failed|skipped|error)|^\d+ (passed|failed|skipped|error)' -ErrorAction SilentlyContinue | Select-Object -Last 1).Line
           "lavapipe step : ${{ steps.lavapipe.outcome }}"
           "pytest step   : ${{ steps.pytest.outcome }}"
+          "skips step    : ${{ steps.skips.outcome }}"
           "summary line  : $line"
-          if ("${{ steps.lavapipe.outcome }}" -eq "success" -and "${{ steps.pytest.outcome }}" -eq "success" -and $line -match '\d+ passed' -and $line -notmatch '\d+ (failed|errors?)\b') { "RESULT: PASS (lavapipe)" } else { "RESULT: NOT A PASS" }
+          if ("${{ steps.lavapipe.outcome }}" -eq "success" -and "${{ steps.pytest.outcome }}" -eq "success" -and "${{ steps.skips.outcome }}" -eq "success" -and $line -match '\d+ passed' -and $line -notmatch '\d+ (failed|errors?)\b') { "RESULT: PASS (lavapipe)" } else { "RESULT: NOT A PASS" }

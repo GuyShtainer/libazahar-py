@@ -127,3 +127,4 @@ runs/debug_break	examples/debug_break.py output (remade on every run, small)	202
 runs/p14	laz-1400 release v1.5.0 step outputs (lanes, gates, clones)	2026-12-18	phase 14 closed
 .claude/worktrees/rel15	laz-1400 lane rel15 worktree	2026-12-18	lane merged
 .claude/worktrees/docs15	laz-1400 lane docs15 worktree	2026-12-18	lane merged
+runs/p14/rel15	lane rel15 gate output (fast.log); under runs/p14	2026-12-18	phase 14 closed

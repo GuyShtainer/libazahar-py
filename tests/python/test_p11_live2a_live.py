@@ -25,8 +25,10 @@ WORD = 0x1A2B3C4D                      # g_cheat_word's initial value
 
 def _app() -> Path:
     app = Path(os.environ.get("LAZ_TESTAPP") or REPO / "build" / "testapp.3dsx")
-    if not app.is_file() or not app.with_suffix(".elf").is_file():
-        pytest.skip(f"missing {app} or its .elf")
+    from conftest import _missing, need_source_app
+    if not app.is_file():
+        _missing(app, "the test app: make testapp, or set LAZ_TESTAPP")
+    need_source_app(app.with_suffix(".elf"))
     return app
 
 

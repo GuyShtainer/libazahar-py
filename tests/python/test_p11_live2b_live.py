@@ -27,8 +27,10 @@ STEPS = "wait 70; motion 500 -250 -750 20000 -30000 40000 60; wait 40; press A 6
 
 def _app() -> Path:
     app = Path(os.environ.get("LAZ_TESTAPP") or REPO / "build" / "testapp.3dsx")
-    if not app.is_file() or not app.with_suffix(".elf").is_file():
-        pytest.skip(f"missing {app} or its .elf")
+    from conftest import _missing, need_source_app
+    if not app.is_file():
+        _missing(app, "the test app: make testapp, or set LAZ_TESTAPP")
+    need_source_app(app.with_suffix(".elf"))
     return app
 
 

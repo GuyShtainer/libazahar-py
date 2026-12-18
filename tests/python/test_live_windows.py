@@ -41,7 +41,9 @@ def _session_id(pid: int) -> int:
     return out.value
 
 
-def test_a_route_a_holder_shows_no_window_and_no_console(cli, seed) -> None:  # noqa: F811
+@pytest.mark.usefixtures("route_a")
+def test_a_route_a_holder_shows_no_window_and_no_console(cli, seed, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    monkeypatch.setenv("LAZ_LIVE_ROUTE", "a")
     code, ready, _ = cli("live", "start", "win1", _app(), "--sd-seed", seed(marker=1), "--log", "testapp/log.txt")
     assert code == 0 and ready["route"] == "win-a-breakaway", ready
     holder, worker = ready["pid"], ready["worker_pid"]
@@ -78,8 +80,10 @@ def test_a_big_seed_file_is_a_hard_link_and_a_change_ends_the_session(cli, tmp_p
     cli("live", "stop", "win2")
 
 
-def test_a_holder_with_a_console_ends_with_reason_console(cli, seed) -> None:  # noqa: F811
+@pytest.mark.usefixtures("route_a")
+def test_a_holder_with_a_console_ends_with_reason_console(cli, seed, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
     """Positive control for the console guard: route A built with CREATE_NEW_CONSOLE must end ``console``."""
+    monkeypatch.setenv("LAZ_LIVE_ROUTE", "a")
     snippet = ("import sys;from libazahar import _live_spawn as s;s.ROUTE_A_FLAGS=(s.ROUTE_A_FLAGS&~0x8)|0x10;"
                "from libazahar._cli import main;sys.exit(main(sys.argv[1:]))")     # DETACHED_PROCESS out, NEW_CONSOLE in
     import subprocess

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check a pytest junit file: every skipped test must be on the named list, with its message.
 
-    python3 -I tools/skips_check.py <junit.xml> --list fast|w7
+    python3 -I tools/skips_check.py <junit.xml> --list fast|w7|winlive
     python3 -I tools/skips_check.py --self-test
 
 Lists live in tests/data/allowed-skips/<name>.txt (format at the top of each). Exit 0 only when:
@@ -145,6 +145,16 @@ def self_test() -> int:
           (py + "test_profile_format", "test_profile_case[a]", "", "")], 1),
         ("w7: test_profile_format missing", "w7", [good_w7[0]], 1),
         ("w7: a failure beside good runs", "w7", good_w7 + [(py + "test_x", "test_a", "failure", "boom")], 1),
+        ("winlive: a clean run", "winlive", [(py + "test_x", "test_a", "", "")], 0),
+        ("winlive: a source_app skip is allowed", "winlive",
+         [(py + "test_threads_live", "test_k_threads", "skipped",
+           "needs_core: build/testapp.elf is missing (the source-built test app: run make testapp); "
+           "optional here (LAZ_OPTIONAL_INPUTS names source_app)")], 0),
+        ("winlive: a core skip with no optional input is refused", "winlive",
+         [(py + "test_x", "test_a", "skipped", "needs_core: build/testapp.elf is missing (run make testapp)")], 1),
+        ("winlive: a no-breakaway skip is allowed", "winlive",
+         [(py + "test_live_windows", "test_a_route_a_holder_shows_no_window_and_no_console", "skipped", "no breakaway: this process")], 0),
+        ("winlive: an unlisted skip is refused", "winlive", [(py + "test_x", "test_a", "skipped", "no breakaway: x")], 1),
     ]
     failed = 0
     with tempfile.TemporaryDirectory() as tmp:
@@ -163,7 +173,7 @@ def self_test() -> int:
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("junit", nargs="?", type=Path)
-    parser.add_argument("--list", dest="list_name", choices=("fast", "w7"))
+    parser.add_argument("--list", dest="list_name", choices=("fast", "w7", "winlive"))
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args(argv)
     if args.self_test:

@@ -51,9 +51,10 @@ def cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lazpy3_core: Path):
 
 def test_peek_and_watch_on_the_test_app(cli) -> None:
     app, elf = REPO / "build" / "testapp.3dsx", REPO / "build" / "testapp.elf"
-    for path in (app, elf):
-        if not path.is_file():
-            pytest.skip(f"missing {path}")
+    if not app.is_file():
+        pytest.skip(f"missing {app}")
+    from conftest import need_source_app
+    need_source_app(elf)
     code, ready = cli("live", "start", "pk1", app, "--elf", elf, "--watch", "g_record:16", "--watch", "g_record+4:4")
     assert code == 0, ready
     code, first = cli("live", "do", "pk1", "wait 40", "--no-shot")

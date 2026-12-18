@@ -16,6 +16,7 @@ from typing import Dict
 import pytest
 
 import testapp_log
+from conftest import need_source_app
 from test_p12_mic_host import _mic_rate_bounds
 from libazahar import ArgumentError, Emulator
 
@@ -48,6 +49,7 @@ def out(request: pytest.FixtureRequest, workdir: Path) -> Path:
 
 
 def boot(host_paths, folder: Path, wav):
+    need_source_app(host_paths.app.with_suffix(".elf"))      # the mic hook is in the source-built app only
     seed = folder / "seed"
     testapp_log.write_control(seed, mic=1)
     kwargs = {"mic": wav} if wav is not None else {}

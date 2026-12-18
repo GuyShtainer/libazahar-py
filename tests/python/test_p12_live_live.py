@@ -39,6 +39,8 @@ def test_live_recipe_with_both_flags_replays_to_the_same_right_shot_and_mic_rows
     if not app.is_file():
         from conftest import _missing
         _missing(app, "the test app: make testapp, or set LAZ_TESTAPP")      # skips, or fails under LAZ_REQUIRE_EMULATOR=1
+    from conftest import need_source_app
+    need_source_app(app.with_suffix(".elf"))                  # the stereo and mic hooks come from the source-built app
     wav = _ramp_wav(tmp_path / "ramp.wav")
     code, ready, _ = cli("live", "start", "g1", app, "--sd-seed", seed(stereo=1, mic=1), "--log", "testapp/log.txt",
                          "--stereo", "--mic", wav)
