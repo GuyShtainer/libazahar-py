@@ -42,6 +42,11 @@ PASS; the release-legal-audit says shippable. Plan: docs/plans/phase-14.md.
 - 2026-12-18 11:01 step 4c done: build.exit 0, dylib sha cacc3b48..., version lazpy.4 (0005 patch), head=12edda3
   (published by P1). Incremental: the build tree's objects were current, so it linked in minutes; input lines are
   compared with CI's build.inputs at 4a.
+- 2026-12-18 11:15 steps 2-3 merged: docs15 (68e1451; version 1.5.0, notes for phases 10-13, README, STATUS, USING,
+  HOST-API, CI.md; reports docs/reviews/p14-docs15-report.md) and rel15 (976b2ff; unzip, live job route b + winlive
+  skip list, w7 skips, need_source_app, RELEASE_REV 4, clone_check --app-dir, mkfixture --app; report p14-rel15).
+  Notes line 'v1.4.0 Python refuses lazpy.4' had no code behind it: reworded to 'tested with the 1.5.0 Python and host
+  only'. On main ecbd7b4: fast 1078 passed, 18 skipped; release_check self-test 66/66; skips_check 22/22; docs_check 0.
 
 ## Pointers
 - Plan section: docs/plans/phase-14.md; the v1.4.0 route: docs/status/lazpy/5-done/911-*.md, 912-*.md

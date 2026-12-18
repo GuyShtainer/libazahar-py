@@ -484,3 +484,6 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-18	laz-1400 release plan	phase-14	a8b478ed700cbde40	opus	plan	process	10:36	10:44	0.13	transcript
 2026-12-18	laz-1400 plan review	phase-14	a4a1e707a3f42a8fc	opus	review	process	10:46	10:55	0.15	transcript
 2026-12-18	laz-1400 plan revision 1 and briefs	phase-14	a8b478ed700cbde40	opus	plan	process	10:57	11:01	0.06	transcript
+2026-12-18	laz-1400 lane rel15	phase-14	aec959503e15bca4a	sonnet	build	build	11:02	11:14	0.19	transcript
+2026-12-18	laz-1400 lane docs15	phase-14	a8a9235df1fc207c1	sonnet	build	build	11:02	11:10	0.13	transcript
+2026-12-18	laz-1400 main: preflight, core build, merges, checks	phase-14	main	opus	main	build	11:01	11:15	0.23	date

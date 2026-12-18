@@ -125,6 +125,4 @@ runs/p12/d3fix	laz-1200 PC proof of the n1 Windows test fix	2026-12-16	phase 12 
 runs/p9/core-lazpy3	lazpy.3 Mac core (phase 12 core, moved from runs/p13/b) for old-core tests	2026-12-17	never (rebuildable from the phase 12 patches)
 runs/debug_break	examples/debug_break.py output (remade on every run, small)	2026-12-17	never (example output; delete any time)
 runs/p14	laz-1400 release v1.5.0 step outputs (lanes, gates, clones)	2026-12-18	phase 14 closed
-.claude/worktrees/rel15	laz-1400 lane rel15 worktree	2026-12-18	lane merged
-.claude/worktrees/docs15	laz-1400 lane docs15 worktree	2026-12-18	lane merged
 runs/p14/rel15	lane rel15 gate output (fast.log); under runs/p14	2026-12-18	phase 14 closed
