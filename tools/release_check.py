@@ -72,7 +72,7 @@ ZIP_NAMES = ["COPYING-azahar.txt", "LICENSE", "NOTICES.md", "SOURCE.md", "azahar
 EXPORT_EXTRA = {"_lazpy_read_memory", "_lazpy_write_memory", "_lazpy_movie_play", "_lazpy_threads", "_lazpy_exact_inputs",
                 "_lazpy_fault",
                 "_lazpy_break", "_lazpy_stop", "_lazpy_step", "_lazpy_regs", "_lazpy_set_reg", "_lazpy_watch"}
-RELEASE_REV = "3"  # the lazpy revision of the cores a v1.4.0 release carries (core/PIN LAZPY_REV, the zip names, fetch.sh)
+RELEASE_REV = "4"  # the lazpy revision of the cores a v1.5.0 release carries (lazpy.4) (core/PIN LAZPY_REV, the zip names, fetch.sh)
 OSSL_EXPECTED = ("/opt/homebrew/etc/openssl@3", "/opt/homebrew/Cellar/openssl@3/")
 # devkitPro's newlib is built on its maintainer's machine; its assert strings (dtoa.c, mprec.c) carry that build
 # path into every devkitARM program, the test app included. A third-party toolchain path, not ours: a NOTE, not a FAIL.
@@ -287,7 +287,7 @@ def keyblob_check(rel: Path, repo: Path, inputs: Path) -> Items:
     findings = gate_f2.keyblob_findings(repo / "build-core", core, repo / SRC_REL, repo / TREE_REL, repo)
     out += [("FAIL", f"keyblob: {item}") for item in findings]
     head = read_kv(inputs).get("head", "?")
-    out.append(("NOTE", f"build.inputs head={head} (translate with docs/commit-map-g9.tsv, then g8c, then g8b, then g8)"))
+    out.append(("NOTE", f"build.inputs head={head} (translate with docs/commit-map-g13.tsv, then g9, then g8c, then g8b, then g8)"))
     return out
 
 
@@ -1789,7 +1789,7 @@ def host_self_test() -> tuple[int, int]:
     return len(cases), bad
 
 
-STAND_PIN = {"AZAHAR_TAG": "2126.2", "LAZPY_REV": "3", "OPENSSL_VERSION": "3.6.5"}
+STAND_PIN = {"AZAHAR_TAG": "2126.2", "LAZPY_REV": "4", "OPENSSL_VERSION": "3.6.5"}
 STAND_TAG = "v9.9.9"
 
 
@@ -1884,10 +1884,10 @@ def inherit_self_test() -> tuple[int, int]:
         named = sums + f"{sha256_bytes(b'x')}  {win}\n".encode()
         red("1b inherit (Windows zip named in v1.0.0's sums)", inherit_findings(named, rel, STAND_PIN, repo, sha256_bytes(named)),
             "an inherited core")
-        red("1b inherit (core/PIN LAZPY_REV is 2)", inherit_findings(sums, rel, {**STAND_PIN, "LAZPY_REV": "2"}, repo, anchor), "LAZPY_REV is 2")
-        old_zip = rel / "azahar_lazpy_libretro-2126.2-lazpy.2-macos-arm64.zip"
-        r, p, s = variant("rev2", lambda r, p: (r / mac).rename(r / old_zip.name))
-        red("1b inherit (a lazpy.2 macOS zip)", new_core_findings(parse_sums(s.decode()), [r / old_zip.name], STAND_PIN), "is not a lazpy.3 zip")
+        red("1b inherit (core/PIN LAZPY_REV is 3)", inherit_findings(sums, rel, {**STAND_PIN, "LAZPY_REV": "3"}, repo, anchor), "LAZPY_REV is 3")
+        old_zip = rel / "azahar_lazpy_libretro-2126.2-lazpy.3-macos-arm64.zip"
+        r, p, s = variant("rev3", lambda r, p: (r / mac).rename(r / old_zip.name))
+        red("1b inherit (a lazpy.3 macOS zip)", new_core_findings(parse_sums(s.decode()), [r / old_zip.name], STAND_PIN), "is not a lazpy.4 zip")
         # 1: the asset set
         r, p, s = variant("oldbuild", lambda r, p: (r / f"libazahar-py-core-build-{STAND_TAG}.tar.gz").rename(r / "libazahar-py-core-build-v1.0.0.tar.gz"))
         red("1 assets (v1.0.0's build tarball instead of this release's)", assets_findings_v11(r, names, STAND_PIN), "asset set differs")
@@ -1929,9 +1929,9 @@ def inherit_self_test() -> tuple[int, int]:
         fetch = ("https://github.com/GuyShtainer/libazahar-py/releases/download/\n"
                  f"REL_TAG={STAND_TAG}\nREL_TAG_PREV=v1.0.0\nLAZPY_CORE_ZIP={mac}\nLAZPY_CORE_SHA={'a' * 64}\nTESTAPP_SHA={'b' * 64}\n"
                  f"LAZPY_CORE_ZIP_WIN={win}\nLAZPY_CORE_SHA_WIN={'c' * 64}\n")
-        green("11 pins (lazpy.3 names and pins)", pins_findings(fetch, mac, "a" * 64, "b" * 64, STAND_TAG, False)
+        green("11 pins (lazpy.4 names and pins)", pins_findings(fetch, mac, "a" * 64, "b" * 64, STAND_TAG, False)
               + pins_v11_findings(fetch, win, "c" * 64, "v1.0.0", False))
-        red("11 pins (fetch.sh names a lazpy.2 macOS zip)", pins_findings(fetch.replace("lazpy.3-macos", "lazpy.2-macos"), mac, "a" * 64, "b" * 64, STAND_TAG, False),
+        red("11 pins (fetch.sh names a lazpy.3 macOS zip)", pins_findings(fetch.replace("lazpy.4-macos", "lazpy.3-macos"), mac, "a" * 64, "b" * 64, STAND_TAG, False),
             "another core zip")
         red("11 pins (fetch.sh REL_TAG is the old tag)", pins_findings(fetch.replace(f"REL_TAG={STAND_TAG}", "REL_TAG=v1.3.0"), mac, "a" * 64, "b" * 64, STAND_TAG, False),
             "REL_TAG is v1.3.0")
