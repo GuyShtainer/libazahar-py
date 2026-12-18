@@ -47,6 +47,12 @@ PASS; the release-legal-audit says shippable. Plan: docs/plans/phase-14.md.
   skip list, w7 skips, need_source_app, RELEASE_REV 4, clone_check --app-dir, mkfixture --app; report p14-rel15).
   Notes line 'v1.4.0 Python refuses lazpy.4' had no code behind it: reworded to 'tested with the 1.5.0 Python and host
   only'. On main ecbd7b4: fast 1078 passed, 18 skipped; release_check self-test 66/66; skips_check 22/22; docs_check 0.
+- 2026-12-18 11:17 P1: push check found a private session prefix on plan lines 187-188 in 2 of 20
+  unpushed commits: rewrite 2 of the unpushed commits only (filter-repo, 2 literal replacements), old main kept as
+  main-before-p14rw, 19 rows appended to docs/commit-map-g13.tsv (12edda3 -> 2fbc5f3). Push check 0 FAIL; pushed
+  0ae6332..319a449. Dispatched core-win64 50264573909 and host-bin 50264578186; push CI test-windows 50264563149,
+  test-windows-live 50264563066. Mac core re-linked at 319a449 (pid 16902, lock p14-core2) so head= is public. Legal
+  source half (3a) dispatched: release-legal-audit a401b1fa52b32519d -> runs/reviews/release-legal-audit-v1.5.0-source.md.
 
 ## Pointers
 - Plan section: docs/plans/phase-14.md; the v1.4.0 route: docs/status/lazpy/5-done/911-*.md, 912-*.md
