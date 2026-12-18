@@ -265,3 +265,22 @@ fb7b7eb	e1a1af8	laz-1200 F2: WAV reader decodes and resamples in 64k blocks (S4)
 fd78dbc	7628bc8	laz-1100 F5, F15: LAZ_TEST_RESET_MESSAGE hook name; accel Y and gyro Y rows in the ABI layout table
 fe72289	d4b4523	merge p13-f1: watch=2 test-app sites, e2e checks 29-32, check 13 vs threads(), AZH_REGS_N 84 (tid word)
 fff356b	faed01d	p13: C1 merged (HOME, gyro, mic 1024, stereo touch, lazpy.4); C2a and mic desk check launched; 1111, 1112 in progress
+12edda3	2fbc5f3	laz-1400: lanes rel15 and docs15 dispatched (worktrees mapped)
+2a5c030	f66f89b	laz-1400: RELEASE_REV 4 (lazpy.4), self-test stand-ins one revision up, commit-map-g13 named first
+382410c	c1730f3	laz-1400: winlive and w7 allowed-skip lists, winlive self-test cases
+4dd6e50	1b8685a	laz-1400: clone_check --app-dir (source-built test app over the release app), dry-run tests
+4e31f76	c8efe1c	laz-1400: Mac release core built (lazpy.4, head 2fbc5f3)
+5e9d91e	8b74e41	laz-1400: preflight passed; Mac release core build started
+68e1451	5adc4ee	laz-1400: version 1.5.0 and the release docs (notes, README, STATUS, USING, HOST-API, CI)
+727f833	d74e9e4	laz-1400: plan revision 1 (every review finding taken) and the two lane briefs
+8f95bce	8d03f1e	laz-1400: both lanes merged and checked; worktrees cleared
+976b2ff	95699c8	laz-1400: runners.md fixture line wording (map_check)
+b2f1783	cb7a85f	laz-1400: release v1.5.0 plan (docs/plans/phase-14.md), before its review
+da57c8f	4bb90a9	laz-1400: mkfixture --app PATH, parsing test, runners.md line, storage row
+df50803	c499eed	laz-1400: need_source_app helper, source_app named in the skip rule; twelve live tests go through it
+e99c9c1	1c24954	laz-1400: unzip on Windows runners, live job on route b with the winlive skip check, route-a tests take route_a
+ec10e3e	c0be80f	laz-1400: plan review (go after fixes) and Guy's two answers recorded; revision dispatched
+ecbd7b4	0908cc7	merge rel15: release tooling and CI for v1.5.0 (unzip on Windows runners, live job on route b with skip list, w7 skips, 
+f077a6e	3f478fe	laz-1400: plan review dispatched
+f270d62	79f33aa	release notes: say what is known about mixing versions; lane reports kept
+fa019f0	c0ff9c5	merge docs15: version 1.5.0, release notes for phases 10-13, README, STATUS, USING, HOST-API, CI.md (staged, not publish

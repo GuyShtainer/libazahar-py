@@ -16,5 +16,5 @@
 | SHAs older than 2026-11-17's fifth rewrite (G8e, 10:11) | `docs/commit-map-g8e.tsv`, then the rows below |
 | SHAs older than 2026-11-13's fourth rewrite (G8d, 19:17) | `docs/commit-map-g8d.tsv`, then the rows below |
 | SHAs older than 2026-12-03 08:03 (G9) | `docs/commit-map-g9.tsv`, then `docs/commit-map-g8c.tsv`, then `docs/commit-map-g8b.tsv`, then `docs/commit-map-g8.tsv` |
-| SHAs cited before the 2026-12-17 push rewrite (phases 10-13; old PC folder and deploy names keep them) | `docs/commit-map-g13.tsv` |
+| SHAs cited before the 2026-12-17 and 2026-12-18 push rewrites (phases 10-14; old PC folder and deploy names keep them) | `docs/commit-map-g13.tsv` |
 | SHAs older than the history rewrite (2026-11-13) in plans, reviews, items, `hours.tsv` and `build-core/build.inputs` | `docs/commit-map-g8.tsv` |
