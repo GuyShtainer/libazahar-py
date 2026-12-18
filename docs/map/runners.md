@@ -41,7 +41,7 @@ Expect "6 passed", 0 skipped.
 A release's state fixture (once per release, at V7; outside git), then the check every later 1.x release runs:
 ```
 nice -n 10 python3 -I tools/mkfixture.py v1.0.0       # runs/release-fixtures/v1.0.0/: state, test app, fixture.json
-# --app PATH: make it with that test app (a source-built testapp.3dsx) instead of build/testapp.3dsx; app_sha256 is that app's
+# --app PATH: use that test app (a source-built testapp.3dsx) instead of build/testapp.3dsx; app_sha256 is that app's
 LAZ_REQUIRE_EMULATOR=1 nice -n 10 python3 -m pytest -q -rs tests/python/test_release_fixture.py
 ```
 
