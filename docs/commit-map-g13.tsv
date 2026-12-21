@@ -284,3 +284,8 @@ ecbd7b4	0908cc7	merge rel15: release tooling and CI for v1.5.0 (unzip on Windows
 f077a6e	3f478fe	laz-1400: plan review dispatched
 f270d62	79f33aa	release notes: say what is known about mixing versions; lane reports kept
 fa019f0	c0ff9c5	merge docs15: version 1.5.0, release notes for phases 10-13, README, STATUS, USING, HOST-API, CI.md (staged, not publish
+d151546	8e91e2b	laz-1400: P1 pushed (after rewrite 2), core and host CI builds, legal source half dispatched
+5882d75	f0dbfc5	laz-1400: legal source half shippable; its notes taken (core/README 0017 row, Gateway wording)
+4c62a6d	e5bc2ce	laz-1400: SlowStop for a Mac reboot; Mac core re-linked at 319a449, host-bin green, push CI results and next steps recorded
+c8933c4	05b1fb9	laz-1400: save point: core-win64 notices failure and fix, crash-report triage (Guy via a peer session), next steps; storage rows for /tmp files the reboot removed dropped
+6b1f575	53df09d	release v1.5.0: notices for patch 0020 files, no crash reports from tests or worker exits

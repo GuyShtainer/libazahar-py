@@ -14,8 +14,10 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. (laz-1400) Push the notices + crash fix commit (push check first), reply to the peer session (both parts done), watch test-windows.
+1. (laz-1400) Force-push the rewritten main (lease on 6b1f575) once push-4 has 0 FAIL; reply to the peer session that asked
+   for the crash fixes (both parts done); watch test-windows on the new tip.
 2. Rerun core-win64 (workflow_dispatch) after the push; then 4a attestation, host-bin zips, plan steps 5-14 (phase-14.md).
+   Delete main-before-p14rw2 with the other backup branches after publishing.
 
 ## Waiting on Guy (only what blocks a step above)
 - Nothing blocks the release: publishing, the PC switch and CI-only fix pushes are approved (laz-1400 Evidence).
