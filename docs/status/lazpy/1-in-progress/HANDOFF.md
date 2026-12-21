@@ -9,15 +9,15 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| nothing running (laz-1400) | - | main | - |
+| CI on cb086a7: test-windows 50804024089, test-windows-live 50804023358, core-win64 50804069219 (laz-1400 steps 3m/4a) | GitHub, waiter task b0l2ett0i | main | all three finish |
 
 - live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. (laz-1400) Force-push the rewritten main (lease on 6b1f575) once push-4 has 0 FAIL; reply to the peer session that asked
-   for the crash fixes (both parts done); watch test-windows on the new tip.
-2. Rerun core-win64 (workflow_dispatch) after the push; then 4a attestation, host-bin zips, plan steps 5-14 (phase-14.md).
-   Delete main-before-p14rw2 with the other backup branches after publishing.
+1. (laz-1400) 4a: when core-win64 is green, `gh run download 50804069219 -n core-win64 -D runs/p14/attested`, verify the
+   attestation, read gate_f2.txt, compare build.inputs. Then lane pc15 (steps 6, 7, 9b) on the PC.
+2. Step 5 Mac gates once the Mac load is under 10 (another session's VM held it at 70-140 on 12-21 14:49).
+3. Steps 8-14 per docs/plans/phase-14.md section 4. Delete main-before-p14rw2 with the other backup branches after publishing.
 
 ## Waiting on Guy (only what blocks a step above)
 - Nothing blocks the release: publishing, the PC switch and CI-only fix pushes are approved (laz-1400 Evidence).
