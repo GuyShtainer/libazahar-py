@@ -87,6 +87,7 @@ def test_drag_then_until_is_fine():
 
 # ---- through the fake holder ----
 from libazahar import live                                   # noqa: E402
+from libazahar._live_proto import LIVE_PROTOCOL
 from test_live_session import env                            # noqa: E402,F401  (the private live root and the fake holder)
 
 
@@ -194,9 +195,9 @@ def test_cli_do_audio_and_threads(cli):
 def test_protocol_number_is_in_session_json_ready_and_status(env):
     s = live.start("p1", env)
     try:
-        assert json.loads((s.folder / "session.json").read_text())["protocol"] == 6
-        assert s.ready["protocol"] == 6
-        assert s.call("status")["protocol"] == 6
+        assert json.loads((s.folder / "session.json").read_text())["protocol"] == LIVE_PROTOCOL
+        assert s.ready["protocol"] == LIVE_PROTOCOL
+        assert s.call("status")["protocol"] == LIVE_PROTOCOL
     finally:
         s.stop()
 

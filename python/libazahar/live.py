@@ -639,13 +639,14 @@ class LiveSession:
         args: Dict[str, Any] = {"steps": steps, "no_shot": no_shot}
         if audio:
             args["audio"] = True
-        new = [w for w in (words[0].lower() for words in map(str.split, _split_steps(steps))) if w in ("until", "drag", "motion", "home")]
-        if "home" in new:
-            return self._new_op("do", args, "step home", wait, timeout, needed=6)
-        if "motion" in new:
-            return self._new_op("do", args, "step motion", wait, timeout, needed=4)
-        if audio or new:
-            return self._new_op("do", args, "audio" if audio else f"step {new[0]}", wait, timeout)
+        needed = {"until": 2, "drag": 2, "motion": 4, "home": 6, "combo": 7}
+        words = [w for w in (parts[0].lower() for parts in map(str.split, _split_steps(steps))) if w in needed]
+        if words:
+            top = max(words, key=needed.__getitem__)       # the first of the highest number: it names the refusal
+            what = "audio" if audio and needed[top] == 2 else f"step {top}"
+            return self._new_op("do", args, what, wait, timeout, needed=needed[top])
+        if audio:
+            return self._new_op("do", args, "audio", wait, timeout)
         return self.call("do", args, wait, timeout)
 
     def threads(self) -> Tuple[ThreadInfo, ...]:

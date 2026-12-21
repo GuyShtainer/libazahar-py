@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 00:58 (main loop; v1.5.0 is published)
+As of: 2026-12-22 01:48 (main loop; v1.5.0 is published, the PC switch is done, phase 15 is being built)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,27 +9,26 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| Live CI on 42ecce4: test-windows-live 50919661535, macos-live 50919665810 and 50919670084 (laz-1400 step 13) | GitHub | main | all three completed; read their summary lines |
+| a failed live ending still writes why (laz-1510), plus the end-of-`do` release fix (laz-1500) | .claude/worktrees/end15 | a32692ba5759a8053 | hands back |
 
 - live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. (laz-1400 step 13) Read the three CI runs: windows-live `RESULT: PASS`, macos-live 0 failed and 0 errors. A red run gets a CI-only
-   fix (Guy: yes); anything touching released files asks Guy. Push main only after they finish (a push may start new runs):
-   the gated push of the "published" docs, runs/p14/push-7.txt, needles at <scratchpad>/needles.txt (P3).
-   Then the PC no-compiler clone from GitHub at v1.5.0: clone_check `--no-build` with clone4.sh's other arguments.
-2. (laz-1400 step 14; Guy: "Yes, switch and tell them") PC switch, plan section 8. Build first with DRY=1:
-   `deploy_win.py` (CORE_DLL = runs/p14/attested DLL, AZHOST_EXE and HOST_DLL from the v1.5.0 Windows host zip,
-   BUILD_INPUTS = runs/p14/attested/build.inputs), then `deploy_py.py` (CLONE = a PC clone at tag v1.5.0 with the zip's
-   libazhost.dll in build\, BASE = 42ecce4, CORE_FROM = the new deploy-win folder, INPUTS = the same file). Back up STAMP.json.
-   Tell 3DS-MCP, 3DP and Gen3D before the switch; then lazfp Mac = PC, py stamp_mismatch empty, `GATE lane-pc PC PASS`.
-   The last such deploy is described in the laz-1300 Evidence, 12-17 01:04.
-3. Close: delete main-before-g13/p14rw/p14rw2/p14rw3 (their old ids are checked), ClearCache for own data (runs/p14 scratch, PC
-   D:\lazpy\p14), republish the page, move laz-1400 to 5-done.
-4. (laz-1500, laz-1510) Fill <sha> in docs/briefs/p15-{combo15,end15,admit15,pc15}.md with origin/main and start the three Mac lanes.
+1. (laz-1400 step 13) macOS rerun: done 01:48, 0 failed. If the save-state leak check fails again later, find the cause; do not raise the limit.
+2. (laz-1400 step 13) PC no-compiler clone from GitHub at v1.5.0: script `runs/p14/pc15b/job5/clone5.sh`, sent up with `runs/p8/bin/pc` to sub-folder j5 of pc15b, after the
+   smoke. The PC's other user gives a gap of about 25 minutes
+   between 03:00 and 05:00 and says when it starts; send it one line when the suite is done, so it lifts its hold.
+3. (laz-1400) Close: delete main-before-g13/p14rw/p14rw2/p14rw3 (their old ids are checked), ClearCache for own data (runs/p14 scratch, PC D:\lazpy\p14; the old phase 8
+   and 9 worktrees wait for Guy), republish the page, move laz-1400 to 5-done.
+4. (laz-1500, laz-1510) Merge end15 (admit15 and combo15 are in main; one USING.md, different rows), fast suite, probe test 7 (`sh runs/p15/t7.sh`; 7b fails until end15's release fix is in), then docs/briefs/p15-pc15.md with <sha>
+   filled, then one opus as-built review. Pushing phase 15 and its PC install need Guy's word.
+5. Gen3D isn't running: when it returns, tell it the PC is on lazpy.4 and its own save states need a check.
 
 ## Waiting on Guy (only what blocks a step above)
 - GitHub Support request: the text and the 5 old commit ids are ready in runs/p14/purge/ (request.txt, old-ids.txt); Guy sends it.
+- (night) May the 11 phase 9 and 3 phase 8 worktrees and their branches go (about 0.9 GB)? The storage map calls the phase 9 ones merged in
+  content and says "Guy says delete"; the phase 8 ones hold 1 to 3 uncommitted files each. Recommended: yes, after a look at those files.
+- (night) Push phase 15 to GitHub, and put it on the PC's shared install, once its review is done? Recommended: yes to both.
 - Older, not blocking: brew unpin openssl@3 (after the
   release); actionlint on the PC.
 The full list is generated into `docs/status/README.md`.

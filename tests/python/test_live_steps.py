@@ -134,6 +134,15 @@ def test_parsing_case_plus_separators_and_comments():
     ("cstick 1 2 0", "step 1: frame count 0"),
     ("cstick 1 x 3", "step 1: cstick y 'x'"),
     ("shot 3", "step 1: shot takes"),
+    ("combo 5", "step 1: combo takes [touch X Y]"),
+    ("wait 1; combo touch 1 2 touch 3 4 5", "step 2: combo: touch given twice"),
+    ("combo touch 320 0 5", "step 1: touch x 320"),
+    ("combo touch 1 2", "step 1: combo takes [touch X Y]"),
+    ("combo touch 1 2 x", "step 1: frame count 'x'"),
+    ("combo keys HOME 5", "step 1: unknown key 'HOME'"),
+    ("combo touch 1 2 keys 5", "step 1: combo takes [touch X Y]"),
+    ("combo cstick 1 2 keys", "step 1: frame count 'keys'"),
+    ("combo circle 40000 0 5", "step 1: circle x 40000"),
     ("up", "step 1: up takes"),
 ])
 def test_errors_name_their_step(text, reason):
@@ -161,3 +170,38 @@ def test_shot_limit_counts_the_automatic_last_shot():
         compile_steps(ok + "; shot; wait 1")
     with pytest.raises(ArgumentError, match="shots"):
         compile_steps(";".join(["wait 1; shot"] * (MAX_SHOTS + 1)))
+
+
+def test_combo_puts_every_part_down_on_f_and_lets_go_on_f_plus_n():
+    c = compile_steps("wait 2; combo touch 160 120 circle 24000 -16000 cstick -20000 9000 keys A+ZR 5; wait 1")
+    assert c.frames == 8
+    at = {frame: [i for f, i in c.items if f == frame] for frame in (3, 8)}
+    assert set(at[3]) == {Buttons(int(A | Buttons.ZR)), Touch(160, 120), Circle(24000, -16000), CStick(-20000, 9000)}
+    assert set(at[8]) == {Buttons(0), Touch.up, Circle(0, 0), CStick(0, 0)}
+    assert sorted({f for f, _ in c.items}) == [3, 8] and c.trailing == ()
+
+
+def test_combo_returns_the_keys_to_the_earlier_mask():
+    c = compile_steps("down B; combo keys A 3; wait 1")
+    assert masks(c) == [(1, int(A | B)), (4, int(B))]
+
+
+def test_combo_leaves_a_part_it_does_not_name_alone():
+    c = compile_steps("down B; combo touch 160 120 4; wait 1")
+    assert masks(c) == [(1, int(B))] and c.held_after.buttons == int(B)
+    assert [pair for pair in c.items if not isinstance(pair[1], Buttons)] == [(1, Touch(160, 120)), (5, Touch.up)]
+
+
+def test_combo_ending_the_do_lets_go_through_trailing():
+    c = compile_steps("combo touch 5 6 cstick 1 2 keys A 10")
+    assert c.frames == 10 and set(c.trailing) == {Buttons(0), Touch.up, CStick(0, 0)}
+    after = c.held_after
+    assert (after.buttons, after.touch_down, after.cstick_x, after.cstick_y) == (0, 0, 0, 0)
+
+
+def test_back_to_back_combos_keep_the_finger_down():
+    from libazahar.inputs import fold
+    c = compile_steps("combo touch 10 10 2; combo touch 20 20 2")
+    records, _ = fold(c.items, c.frames, Held())
+    down = {records[i]: (records[i + 2], records[i + 3], records[i + 4]) for i in range(0, len(records), 15)}
+    assert c.frames == 4 and down == {1: (10, 10, 1), 3: (20, 20, 1)}

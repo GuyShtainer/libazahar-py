@@ -104,6 +104,16 @@ PASS; the release-legal-audit says shippable. Plan: docs/plans/phase-14.md.
   50919670084 (host=release and host=build). The push-time test-windows-live run had no live.xml (the release was not
   published yet); its green conclusion proves nothing, read the summary lines. Docs changed to "published" (README,
   STATUS, docs/CI.md, examples/ci/macos.yml at v1.5.0).
+- 2026-12-22 01:24 live CI on 42ecce4 read: test-windows-live 50919661535 "110 passed, 79 skipped", RESULT: PASS; macos-live with the built host
+  50919670084 "1185 passed, 105 skipped"; macos-live with host=release 50919665810 "1 failed, 1184 passed": test_raw_cycles_do_not_leak grew
+  23.5 MB over 100 raw cycles, limit 21.0 MB, on a runner under load 38-63. Cause not known yet; the limit stays, the run is repeated as 50923364774.
+  Published docs pushed (push-7, no FAIL): origin/main d9fd2c4.
+- 2026-12-22 01:24 PC shared install switched 01:20:09-01:20:33: native.win_lib deploy-win-76f6a295f3, py.root deploy-py-85d3a695f0, lazfp Mac = PC
+  e831daa6e99a, stamp_mismatch empty for native and py. The boot smoke failed twice on "Failed to allocate Stream buffer": three copies of a peer
+  session were on the card (limit two). It reruns by itself when at most one copy runs. Lesson: count the copies before a smoke, not after.
+- 2026-12-22 01:28 PC boot smoke on the switched install, one other copy running: `GATE lane-pc PC PASS: host=pcn:3dcbd788a6 fp=e831daa6 wall=4s` (300 frames, A seen). The switch (step 14) is done; both PC users told.
+- 2026-12-22 01:39 first real user of v1.5.0 on the PC's shared install: 3DP reports its 14-state batch passed (PCJOB PASS, 01:35 to 01:39, no rerun; reported by that session, not run here). Its quiet window for the fresh-clone check comes after its last lanes.
+- 2026-12-22 01:48 macOS live rerun with the released host, 50923364774 on 42ecce4: 1185 passed, 105 skipped, 0 failed. test_raw_cycles_do_not_leak, which failed once in 50919665810 (23.5 MB over 100 cycles, limit 20 MiB), passed on the same commit and host. So it is not steady; one-time growth after the warm-up is the likely cause (inference, not measured). Limit left alone.
 
 ## Pointers
 - Plan section: docs/plans/phase-14.md; the v1.4.0 route: docs/status/lazpy/5-done/911-*.md, 912-*.md

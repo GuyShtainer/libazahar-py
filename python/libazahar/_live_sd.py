@@ -94,8 +94,8 @@ def _place(src: Path, dest: Path, rel: str, mode: str, report: SdReport) -> None
     _remove(dest)
     try:
         if mode == "link":
+            info = src.stat()       # before the link: a write between the two is then seen by ``guard``
             os.link(src, dest)
-            info = src.stat()
             report.linked[rel] = (str(src), info.st_size, info.st_mtime_ns)
         else:
             _clone(src, dest)

@@ -96,6 +96,19 @@ def test_guard_reports_a_source_changed_after_populate(tmp_path, seed):
     assert guard(report) == ["game/big.bin"]
 
 
+def test_a_source_changed_right_after_its_link_is_seen(tmp_path, seed, monkeypatch):
+    """D9a: the stat is read before the link, so a write between the two shows in ``guard``."""
+    real_link = os.link
+
+    def link_then_write(src, dest, *args, **kwargs):
+        real_link(src, dest, *args, **kwargs)
+        with open(src, "ab") as handle:
+            handle.write(b"late")
+    monkeypatch.setattr(os, "link", link_then_write)
+    report = populate(tmp_path / "sd", seed, link_min=MB, mode="link")
+    assert guard(report) == ["game/big.bin"]
+
+
 def test_bad_mode_and_missing_source(tmp_path):
     with pytest.raises(ArgumentError):
         populate(tmp_path / "sd", None, mode="symlink")

@@ -16,6 +16,7 @@ from typing import Any, Dict, List
 import pytest
 
 from libazahar import elf as _elf
+from libazahar._live_proto import LIVE_PROTOCOL
 from test_live_session_live import MAIN, REPO, b64, cli, note  # noqa: F401  (cli is a fixture)
 
 pytestmark = pytest.mark.slow
@@ -58,7 +59,7 @@ def test_cheats_keyboard_text_and_motion_replay_from_the_recipe(cli, seed, tmp_p
     cheats.write_text(f"[Word]\n*citra_enabled\n0{addr:07X} {NEW_WORD:08X}\n")
     code, ready, _ = cli("live", "start", "b1", app, "--sd-seed", seed(cheatword=1, kbd=1, motion=1), "--log", "testapp/log.txt",
                          "--cheats", cheats, "--keyboard-text", "LAZPY", "--motion")
-    assert code == 0 and ready["protocol"] == 6, ready
+    assert code == 0 and ready["protocol"] == LIVE_PROTOCOL, ready
     cheats.unlink()                                          # the session keeps its own copy
     code, done, _ = cli("live", "do", "b1", "--b64", b64(STEPS), "--embed", "none")
     assert code == 0, done
