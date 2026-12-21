@@ -17,6 +17,7 @@ import stat
 import sys
 import threading
 import time
+import traceback
 from array import array
 from multiprocessing.connection import (AuthenticationError, Connection, Listener, answer_challenge,
                                         deliver_challenge)
@@ -67,6 +68,19 @@ def _file_sha256(path: Any) -> str:
         for chunk in iter(lambda: handle.read(1 << 20), b""):
             sha.update(chunk)
     return sha.hexdigest()
+
+
+def _log(text: str) -> None:
+    """Print one line to ``holder.log``; a print that fails (a closed or full log) never ends a call or an end."""
+    try:
+        print(text, flush=True)
+    except Exception:
+        pass
+
+
+def _encode(reply: Dict[str, Any]) -> bytes:
+    """The bytes of one reply on the wire (D7); one place, so a failure to build them can be answered with a short reply."""
+    return json.dumps(reply, ensure_ascii=True).encode("ascii")
 
 
 def _write_json(path: Path, data: Any) -> None:
@@ -134,8 +148,8 @@ class Recipe:
         self.last: Optional[Held] = None
 
     def comment(self, text: str) -> None:
+        """Add a ``# do`` comment; it reaches the file with the next ``flush`` (D7: a failed flush keeps the entries)."""
         self.entries.append(("c", text))
-        self.flush()
 
     def record(self, frame: int, held: Held, force: bool = False) -> None:
         """Note the whole held state at session frame ``frame``; nothing is written when it did not change."""
@@ -205,6 +219,7 @@ class Holder:
         self.sd_off = 0
         self.last_total = 0
         self.ended = False
+        self.recipe_failed = False                          # the last recipe flush failed (D7): replies say so until one works
         self.base_total = 0
         self.keep = False
         self.end_req: Optional[Tuple[str, Dict[str, Any]]] = None
@@ -217,12 +232,13 @@ class Holder:
     def run(self) -> int:
         """Boot and serve; returns the process exit code."""
         if not self._take_holder_lock():
-            print(f"holder: {self.dir} is held by another holder", flush=True)
+            _log(f"holder: {self.dir} is held by another holder")
             return 1
         try:
             self._boot()
         except BaseException as exc:                         # any boot failure is an end with a reason
             reason, extra = self._boot_reason(exc)
+            _log(traceback.format_exc())                     # first, so the end record's holder_log_tail shows the error's own line
             self._end(reason, error=f"{type(exc).__name__}: {exc}", **extra)
             return 0
         threading.Thread(target=self._watch, daemon=True, name="live-watchdog").start()
@@ -403,6 +419,10 @@ class Holder:
                     return
                 try:
                     self._handle(conn)
+                except Exception as exc:                    # anything else out of a call (D7): log it, end, answer the caller
+                    _log(traceback.format_exc())
+                    self._end("crashed", conn=conn, reply=self._error_reply(exc, 13),
+                              error=f"{type(exc).__name__}: {exc}")
                 finally:
                     self._touch_idle()
 
@@ -411,8 +431,8 @@ class Holder:
         self.idle_since = time.monotonic()
         try:
             _write_json(self.dir / "activity.json", {"t": time.time()})
-        except OSError as exc:                              # a full disk must not end a call
-            print(f"holder: activity.json: {exc}", flush=True)
+        except Exception as exc:                            # a full disk must not end a call
+            _log(f"holder: activity.json: {type(exc).__name__}: {exc}")
 
     def _authenticate(self, conn: Connection) -> bool:
         """The authkey challenge with a deadline (m1): a client that connects and says nothing is dropped, not waited for."""
@@ -474,10 +494,10 @@ class Holder:
         try:
             self._end(reason)
         except Exception as exc:
-            print(f"holder: end for {reason} failed: {type(exc).__name__}: {exc}", flush=True)
+            _log(f"holder: end for {reason} failed: {type(exc).__name__}: {exc}")
             self.ended = True
             if self.lock is not None:
-                self._quietly(self.lock.release)
+                self._quietly("lock", self.lock.release)
 
     def _idle_seconds(self) -> float:
         env = os.environ.get("LAZ_LIVE_IDLE_S")
@@ -511,6 +531,7 @@ class Holder:
         except (StateError, NeedsLazpyCore) as exc:
             reply = self._error_reply(exc, 13)
             if self.emu.closed:
+                _log(traceback.format_exc())
                 self.end_req = ("crashed", {"error": f"{type(exc).__name__}: {exc}"})
         except GuestError as exc:
             reply = self._error_reply(exc, 11)
@@ -520,27 +541,69 @@ class Holder:
             self.end_req = ("timeout", {"error": str(exc)})
         except Exception as exc:                            # HostCrashed, HostError and anything else ends the session
             reply = self._error_reply(exc, 13)
+            _log(traceback.format_exc())
             self.end_req = ("crashed", {"error": f"{type(exc).__name__}: {exc}"})
+        if self.recipe_failed:
+            reply["recipe_failed"] = True
         if self.end_req is not None:
             reason, fields = self.end_req
             self._end(reason, conn=conn, reply=reply, **fields)
             return
         if op in ("do", "shot", "save_state", "load_state", "reset"):
-            _write_json(self.dir / "last.json", reply)
+            self._write_last(reply)
         self._send(conn, reply)
 
     @staticmethod
     def _error_reply(exc: BaseException, code: int) -> Dict[str, Any]:
         return {"ok": False, "exit_code": code, "error": {"class": type(exc).__name__, "message": str(exc)}}
 
-    @staticmethod
-    def _send(conn: Connection, reply: Dict[str, Any]) -> None:
+    def _write_last(self, reply: Dict[str, Any]) -> None:
+        """Write ``last.json``. A failure is logged, the stale file is removed (so ``last`` never shows an older reply)
+        and the reply says ``last_json_failed`` (D7)."""
         try:
-            conn.send_bytes(json.dumps(reply, ensure_ascii=True).encode("ascii"))
+            _write_json(self.dir / "last.json", reply)
+        except Exception as exc:
+            _log(f"holder: last.json failed: {type(exc).__name__}: {exc}")
+            reply["last_json_failed"] = True
+            try:
+                os.unlink(self.dir / "last.json")
+            except OSError:
+                pass
+
+    @staticmethod
+    def _short_reply(reply: Dict[str, Any]) -> Dict[str, Any]:
+        """A reply that is small and always has ``error`` (so ``LiveSession.do`` raises it); for an end it keeps the reason."""
+        error = reply.get("error")
+        if not isinstance(error, dict):
+            error = {"class": "HostError", "message": "the reply could not be built (out of memory?); see holder.log"}
+        short: Dict[str, Any] = {"ok": False, "exit_code": reply.get("exit_code") or 13, "error": error}
+        end = reply.get("end")
+        if isinstance(end, dict):
+            short["end"] = {"reason": end.get("reason"), "exit_code": end.get("exit_code")}
+        return short
+
+    @staticmethod
+    def _send(conn: Connection, reply: Dict[str, Any]) -> bool:
+        """Send one reply and close; True when it went out whole. If it cannot be encoded a short reply goes instead;
+        once bytes are going out nothing else is sent (a second message could land inside the first)."""
+        try:
+            try:
+                data = _encode(reply)
+            except Exception as exc:
+                _log(f"holder: reply not built: {type(exc).__name__}: {exc}")
+                data = _encode(Holder._short_reply(reply))
+            conn.send_bytes(data)
+            return True
         except (BrokenPipeError, ConnectionError, EOFError, OSError):
-            pass                                            # the caller went away; last.json has the reply
+            return False                                    # the caller went away; last.json has the reply
+        except Exception as exc:                            # not even the short reply could be built
+            _log(f"holder: reply not sent: {type(exc).__name__}: {exc}")
+            return False
         finally:
-            conn.close()
+            try:
+                conn.close()
+            except Exception:
+                pass
 
     def _dispatch(self, op: str, args: Dict[str, Any]) -> Dict[str, Any]:
         handlers = {"do": self._do, "shot": self._shot, "save_state": self._save_state, "load_state": self._load_state,
@@ -648,7 +711,7 @@ class Holder:
                 try:
                     reply["shots"].append(self._take_shot())     # the frame it stopped on, kept in end.json
                 except Exception as exc:                        # a dead worker must not hide the fault
-                    print(f"holder: no shot at the fault: {type(exc).__name__}: {exc}", flush=True)
+                    _log(f"holder: no shot at the fault: {type(exc).__name__}: {exc}")
             self.end_req = ("fault", {"fault": reply["fault"]})
         elif stopped == "guest_exited":
             reply.update(ok=False, exit_code=10)
@@ -771,7 +834,7 @@ class Holder:
         """The recipe's part of a ``do``: its comment and the records of the ``frames`` that ran."""
         assert self.recipe is not None
         shown = " ".join(text.split())
-        self.recipe.comment(f"do {number} frames {start_s + 1}..{start_s + frames}: {shown}")
+        self.recipe.comment(f"do {number} frames {start_s + 1}..{start_s + frames}: {shown}")   # flushed at the end of this method
         records, _ = fold(list(comp.items), max(comp.frames, 1), held_before, home=bool(self.session.get("home"))) if comp.items else (array("i"), None)
         step = _abi.AZH_INPUT_INTS
         for index in range(0, len(records), step):
@@ -780,7 +843,21 @@ class Holder:
                 self.recipe.record(start_s + frame, Held(*records[index + 1:index + step]))
         if frames == comp.frames and comp.trailing:
             self.recipe.record(start_s + frames + 1, comp.held_after)
-        self.recipe.flush()
+        self._flush_recipe()
+
+    def _flush_recipe(self) -> bool:
+        """Write the recipe; a failure is logged and kept as ``recipe_failed`` (the entries stay, the next flush writes
+        them), never raised (D7)."""
+        if self.recipe is None:
+            return True
+        try:
+            self.recipe.flush()
+        except Exception as exc:
+            _log(f"holder: recipe flush failed: {type(exc).__name__}: {exc}")
+            self.recipe_failed = True
+            return False
+        self.recipe_failed = False
+        return True
 
     def _do(self, args: Dict[str, Any]) -> Dict[str, Any]:
         text = args.get("steps")
@@ -897,6 +974,7 @@ class Holder:
         before_links = _tree_link_bytes(sd_folder(self.dir))
         info = self.emu.save_state(path, timeout=_state_timeout(args))
         self.recipe.comment(f"save-state {info.path} k={info.k} drain frames {before + 1}..{before + info.k} not exact")
+        self._flush_recipe()
         if info.k:
             self.have_frame = True
             self.stale = False
@@ -1041,32 +1119,46 @@ class Holder:
             total = self.emu.frame_total if self.emu is not None else self.last_total
         except Exception:
             total = self.last_total
-        record: Dict[str, Any] = {"reason": reason, "exit_code": EXIT_OF_REASON.get(reason, 13), "session": self.name,
-                                  "sd_kept": not (reason == "stopped" and not self.keep),
-                                  "frame_total": total, "wall_s": round(time.time() - self.began, 1),
-                                  "ended_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                                  "shots": [str(p) for p in newest_shots(self.dir)],
-                                  "host_log_tail": tail_lines(self.dir / "host.log"),
-                                  "worker_err_tail": tail_lines(self.dir / "worker.err"),
-                                  "holder_log_tail": tail_lines(self.dir / "holder.log"), **fields}
-        _write_json(self.dir / "end.json", record)                          # 1
+        try:
+            record = self._end_record(reason, total, fields)
+        except Exception as exc:                            # e.g. MemoryError: a short record beats none (D7)
+            _log(f"holder: end record not built: {type(exc).__name__}: {exc}")
+            record = {"reason": reason, "exit_code": EXIT_OF_REASON.get(reason, 13), "session": self.name,
+                      "error": str(fields.get("error") or f"end record not built: {type(exc).__name__}: {exc}")}
+        wrote = self._quietly("end.json", lambda: _write_json(self.dir / "end.json", record))     # 1
         if conn is not None and reply is not None:                          # 2
             reply["end"] = record
-            self._send(conn, reply)
-        self._quietly(lambda: self.emu is not None and self.emu.close())    # 3
-        self._quietly(self._close_listener)                                 # 4
+            self._quietly("reply", lambda: self._send(conn, reply))
+        self._quietly("emulator", lambda: self.emu is not None and self.emu.close())    # 3
+        self._flush_recipe()
+        self._quietly("listener", self._close_listener)                     # 4
         if self.slot is not None:                                           # 5
-            self._quietly(self._release_live_slot)
-        self._quietly(self._slim)                                           # 6
+            self._quietly("slot", self._release_live_slot)
+        if not wrote:                                                       # the emulator is closed: memory may be free now
+            self._quietly("end.json", lambda: _write_json(self.dir / "end.json", record))
+        self._quietly("sd", lambda: self._slim(reason))                     # 6
         if self.lock is not None:                                           # 7
-            self.lock.release()
+            self._quietly("lock", self.lock.release)
+
+    def _end_record(self, reason: str, total: int, fields: Dict[str, Any]) -> Dict[str, Any]:
+        return {"reason": reason, "exit_code": EXIT_OF_REASON.get(reason, 13), "session": self.name,
+                "sd_kept": not (reason == "stopped" and not self.keep),
+                "frame_total": total, "wall_s": round(time.time() - self.began, 1),
+                "ended_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                "shots": [str(p) for p in newest_shots(self.dir)],
+                "host_log_tail": tail_lines(self.dir / "host.log"),
+                "worker_err_tail": tail_lines(self.dir / "worker.err"),
+                "holder_log_tail": tail_lines(self.dir / "holder.log"), **fields}
 
     @staticmethod
-    def _quietly(action: Callable[[], Any]) -> None:
+    def _quietly(step: str, action: Callable[[], Any]) -> bool:
+        """Run one end step; True when it did not raise. A failure is logged and the end goes on (D7)."""
         try:
             action()
+            return True
         except Exception as exc:                            # an end must finish: say what failed in holder.log
-            print(f"holder: end step failed: {type(exc).__name__}: {exc}", flush=True)
+            _log(f"holder: end step {step} failed: {type(exc).__name__}: {exc}")
+            return False
 
     def _close_listener(self) -> None:
         if self.listener is not None:
@@ -1078,8 +1170,8 @@ class Holder:
         except (FileNotFoundError, TypeError):
             pass
 
-    def _slim(self) -> None:
-        stopped = (self.dir / "end.json").exists() and json.loads((self.dir / "end.json").read_text())["reason"] == "stopped"
+    def _slim(self, reason: str) -> None:
+        stopped = reason == "stopped"
         sd = sd_folder(self.dir)
         targets = [self.dir / "host.map"]
         sys_dir = self.dir / "sys"
