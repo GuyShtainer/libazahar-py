@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -26,7 +27,9 @@ def test_app_dir_copies_the_source_app_over_the_release_app(tmp_path: Path, rout
     done = dry_run(tmp_path, "--app-dir", "/apps/src", *route)
     assert done.returncode == 0, done.stderr
     copy = [line for line in done.stdout.splitlines() if line.startswith("step app-dir:")]
-    assert len(copy) == 1 and '"/apps/src/testapp.3dsx" "/apps/src/testapp.elf"' in copy[0] and "/build/" in copy[0], done.stdout
+    # MSYS turns an absolute argument into a Windows path (/apps/src -> D:/.../msys64/apps/src): only its end is fixed
+    pair = r'"[^"]*/apps/src/testapp\.3dsx" "[^"]*/apps/src/testapp\.elf"'
+    assert len(copy) == 1 and re.search(pair, copy[0]) and "/build/" in copy[0], done.stdout
     assert "note: --app-dir:" in done.stdout
     assert done.stdout.index("step app-dir:") < done.stdout.index("step pytest:")
 

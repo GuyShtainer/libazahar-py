@@ -39,9 +39,10 @@ def test_a_stopping_holder_and_its_child_are_killed():
         assert kids, "the fake holder never started its child"
         signalled = session_tests._reap_sessions([Info("stopping", holder.pid), Info("dead", 0)])
         holder.wait(timeout=5)                           # reap our own zombie
-        missing = (set(kids) | {holder.pid}) - set(signalled)
-        assert not missing, f"reap listed {kids} under {holder.pid} but signalled only {signalled}; not signalled: {sorted(missing)}"
-        assert all(_wait_dead(kid) for kid in kids)
+        # a Windows venv launcher ends by itself once its child is killed, so not every pid needs a signal: all must be gone
+        assert set(signalled) & set(kids), f"no child of {holder.pid} was signalled: {kids}, {signalled}"
+        left = [pid for pid in [holder.pid, *kids] if not _wait_dead(pid)]
+        assert not left, f"still running after the reap: {left}; listed {kids} under {holder.pid}, signalled {signalled}"
     finally:
         for pid in [holder.pid] + liveproc.descendants(holder.pid):
             try:

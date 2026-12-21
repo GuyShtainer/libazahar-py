@@ -1,18 +1,18 @@
 """Phase 13 lane LV, emulator tier: one real live session with the test app's ``bp=1`` control file: start, break at
 ``bp_target``, a ``do`` that stops, ``status`` shows ``stopped``, ``do`` is refused, ``regs`` (pc == bp_target), ``step``
 (pc + 4), ``continue`` (no stop), stop; and a stopped holder idle for 30 s uses under 5 percent of one core (exit line
-10b, the holder's own CPU time from ``ps``). Needs lane P's Emulator methods (regs, step, breakpoints) and a lazpy.4
+10b, the holder's own CPU time). Needs lane P's Emulator methods (regs, step, breakpoints) and a lazpy.4
 core. Slow: run under the Mac lock or on the PC. ``LAZ_TESTAPP`` / ``LAZ_TESTAPP_ELF`` name the build when the worktree
 has no build/."""
 from __future__ import annotations
 
 import os
-import subprocess
 import time
 from pathlib import Path
 
 import pytest
 
+import liveproc
 from libazahar import elf as _elf, live
 from test_live_session_live import REPO, cli, note  # noqa: F401  (the real-core fixture)
 
@@ -20,15 +20,6 @@ pytestmark = pytest.mark.slow
 
 IDLE_S = 30
 MAX_CPU_RATIO = 0.05
-
-
-def cpu_seconds(pid: int) -> float:
-    """The process's CPU time from ``ps -o time=`` (``[H:]M:SS.cc``)."""
-    text = subprocess.run(["ps", "-o", "time=", "-p", str(pid)], capture_output=True, text=True, check=True).stdout.strip()
-    total = 0.0
-    for part in text.split(":"):
-        total = total * 60 + float(part)
-    return total
 
 
 def test_break_stop_refuse_regs_step_continue_and_an_idle_stopped_holder(cli, seed, tmp_path):
@@ -55,10 +46,11 @@ def test_break_stop_refuse_regs_step_continue_and_an_idle_stopped_holder(cli, se
         assert code == 0 and regs["pc"] == target, regs
         code, stepped, _ = cli("live", "step", "d1", "1")
         assert code == 0 and stepped["stop"]["pc"] == target + 4, stepped
-        before = cpu_seconds(ready["pid"])
+        before = liveproc.cpu_seconds(ready["pid"])
         time.sleep(IDLE_S)
-        spent = cpu_seconds(ready["pid"]) - before
-        note(f"stopped holder idle {IDLE_S} s: {spent:.2f} s CPU, ratio {spent / IDLE_S:.4f}, loadavg1 {os.getloadavg()[0]:.1f}")
+        spent = liveproc.cpu_seconds(ready["pid"]) - before
+        load = os.getloadavg()[0] if hasattr(os, "getloadavg") else 0.0     # Windows has no load average
+        note(f"stopped holder idle {IDLE_S} s: {spent:.2f} s CPU, ratio {spent / IDLE_S:.4f}, loadavg1 {load:.1f}")
         assert spent / IDLE_S < MAX_CPU_RATIO
         code, cont, _ = cli("live", "continue", "d1", "60")
         assert code == 0 and cont["frames"] == 60 and "stop" not in cont, cont

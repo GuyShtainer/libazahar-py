@@ -75,6 +75,33 @@ def creation_times() -> Dict[int, int]:
     return found
 
 
+def cpu_seconds(pid: int) -> float:
+    """The CPU time process ``pid`` has used, user and kernel (``GetProcessTimes`` on Windows, ``ps -o time=`` elsewhere)."""
+    if not _WIN:
+        text = subprocess.run(["ps", "-o", "time=", "-p", str(pid)], capture_output=True, text=True, check=True).stdout.strip()
+        total = 0.0
+        for part in text.split(":"):                  # [H:]M:SS.cc
+            total = total * 60 + float(part)
+        return total
+    import ctypes
+    from ctypes import wintypes
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel32.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+    if not handle:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        made, gone, kernel, user = (wintypes.FILETIME() for _ in range(4))
+        if not kernel32.GetProcessTimes(handle, made, gone, kernel, user):
+            raise ctypes.WinError(ctypes.get_last_error())
+        return sum((part.dwHighDateTime << 32) | part.dwLowDateTime for part in (kernel, user)) / 1e7      # 100 ns ticks
+    finally:
+        kernel32.CloseHandle(handle)
+
+
 def walk(parents: Dict[int, int], root: int, created: Optional[Dict[int, int]] = None) -> List[int]:
     """Every descendant of ``root`` in ``parents`` (``{pid: parent pid}``), nearest first.
 
