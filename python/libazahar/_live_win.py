@@ -13,11 +13,13 @@ from pathlib import Path
 
 from .errors import HostError
 
-__all__ = ["powershell_path", "pythonw_path", "protect", "free_gb", "check_ram", "RAM_BASE_GB", "RAM_PER_COPY_GB"]
+__all__ = ["powershell_path", "pythonw_path", "protect", "free_gb", "free_commit_gb", "check_ram", "RAM_BASE_GB",
+           "RAM_PER_COPY_GB", "COMMIT_PER_SESSION_GB"]
 
 CREATE_NO_WINDOW = 0x08000000
 RAM_BASE_GB = 2.0
 RAM_PER_COPY_GB = 0.6
+COMMIT_PER_SESSION_GB = 0.6     # placeholder (phase-15 D8): the PC lane measures one session on its heaviest scene
 
 
 def powershell_path() -> str:
@@ -79,22 +81,41 @@ class _MemoryStatus(ctypes.Structure):
                 ("ullAvailVirtual", ctypes.c_ulonglong), ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
 
 
+def _memory_status() -> _MemoryStatus:
+    status = _MemoryStatus()
+    status.dwLength = ctypes.sizeof(_MemoryStatus)
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+        raise HostError("cannot read the free memory (GlobalMemoryStatusEx failed)")
+    return status
+
+
 def free_gb() -> float:
     """Free physical memory in GB (``GlobalMemoryStatusEx``). ``LAZ_LIVE_FREE_GB`` replaces the reading only while
     ``LAZ_LIVE_TESTING=1``."""
     fake = os.environ.get("LAZ_LIVE_FREE_GB")
     if fake and os.environ.get("LAZ_LIVE_TESTING") == "1":
         return float(fake)
-    status = _MemoryStatus()
-    status.dwLength = ctypes.sizeof(_MemoryStatus)
-    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
-        raise HostError("cannot read the free memory (GlobalMemoryStatusEx failed)")
-    return status.ullAvailPhys / float(1 << 30)
+    return _memory_status().ullAvailPhys / float(1 << 30)
+
+
+def free_commit_gb() -> float:
+    """Free commit headroom in GB (``ullAvailPageFile`` of ``GlobalMemoryStatusEx``). ``LAZ_LIVE_FREE_COMMIT_GB``
+    replaces the reading only while ``LAZ_LIVE_TESTING=1``."""
+    fake = os.environ.get("LAZ_LIVE_FREE_COMMIT_GB")
+    if fake and os.environ.get("LAZ_LIVE_TESTING") == "1":
+        return float(fake)
+    return _memory_status().ullAvailPageFile / float(1 << 30)
 
 
 def check_ram(held_live: int) -> None:
-    """HostError unless free RAM is at least 2 GB + 0.6 GB x (``held_live`` + 1), the live slots now held plus this one."""
+    """HostError unless free RAM is at least 2 GB + 0.6 GB x (``held_live`` + 1), the live slots now held plus this one,
+    and the free commit headroom is at least 2 GB + one session's commit (checked after RAM)."""
     need = RAM_BASE_GB + RAM_PER_COPY_GB * (held_live + 1)
     have = free_gb()
     if have < need:
         raise HostError(f"free RAM {have:.1f} GB, need {need:.1f} GB")
+    need_commit = RAM_BASE_GB + COMMIT_PER_SESSION_GB
+    commit = free_commit_gb()
+    if commit < need_commit:
+        raise HostError(f"commit headroom {commit:.1f} GB, need {need_commit:.1f} GB (free RAM {have:.1f} GB): "
+                        "close programs that use much virtual memory")

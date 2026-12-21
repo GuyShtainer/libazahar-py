@@ -197,7 +197,6 @@ def test_k_a_source_changed_while_the_sd_was_built_fails_the_start(cli, monkeypa
     while not built.exists() and time.monotonic() < deadline:       # Windows spawn builds it seconds after --no-wait)
         time.sleep(0.05)
     assert built.exists(), "the holder never built the SD"
-    time.sleep(1)                                   # the holder reads the source's size and mtime just after the link
     _touch(big)
     got, reply = cli("live", "wait", "g4", "--timeout", "30")
     assert got == 14 and reply["end"]["reason"] == "sd-link-modified" and reply["end"]["exit_code"] == 13
