@@ -21,8 +21,8 @@ def calls(session: Any) -> Any:
     return json.loads((session.folder / "calls.json").read_text())
 
 
-def test_protocol_is_six():
-    assert LIVE_PROTOCOL == 6
+def test_protocol_is_seven():
+    assert LIVE_PROTOCOL == 7
 
 
 OPS: Dict[str, Callable[[Any], Any]] = {
@@ -45,6 +45,20 @@ def test_a_protocol_five_session_gets_the_restart_message(env, what):
         with pytest.raises(ArgumentError) as caught:
             OPS[what](s)
         assert str(caught.value) == restart_message(what, 6)
+    finally:
+        s.stop()
+
+
+@pytest.mark.parametrize("steps", ["combo touch 160 120 cstick 0 32767 keys A+ZR 3", "home 2; combo keys A 3"])
+def test_a_protocol_six_session_gets_the_restart_message_for_combo(env, steps):
+    s = live.start("p6", env, home=True)
+    try:
+        config = json.loads((s.folder / "session.json").read_text())
+        config["protocol"] = 6
+        (s.folder / "session.json").write_text(json.dumps(config))
+        with pytest.raises(ArgumentError) as caught:
+            s.do(steps, wait=5)
+        assert str(caught.value) == restart_message("step combo", 7)
     finally:
         s.stop()
 
@@ -145,7 +159,7 @@ def test_session_keys_reach_the_factory(env):
     s = live.start("k1", env, home=True, exact_watch=True)
     try:
         config = json.loads((s.folder / "session.json").read_text())
-        assert config["home"] is True and config["exact_watch"] is True and config["protocol"] == 6
+        assert config["home"] is True and config["exact_watch"] is True and config["protocol"] == LIVE_PROTOCOL
         boot = json.loads((s.folder / "fake-boot.json").read_text())
         assert boot["home"] is True and boot["exact_watch"] is True
     finally:

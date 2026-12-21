@@ -539,7 +539,7 @@ def check_live_debug(ctx) -> str:
     """28. protocol 6 session: break, stop, status, do refused, regs, step, watch, continue, the home step, 10b idle CPU;
     a protocol 5 session.json gets the restart text. The real-session run of LV is its own test (test_p13_live_live)."""
     from libazahar import live as livemod
-    from libazahar._live_proto import restart_message
+    from libazahar._live_proto import LIVE_PROTOCOL, restart_message
     live = ctx.base.Live(ctx)
     shutil.rmtree(live.root, ignore_errors=True)
     app, elf = ctx.app, ctx.elf
@@ -552,7 +552,7 @@ def check_live_debug(ctx) -> str:
         code, ready = live.run("live", "start", "e28", app, "--elf", elf, "--sd-seed", ctx.seed("live-dbg", bp=1, watch=1),
                                "--log", "testapp/log.txt", "--exact-watch")
         started.append("e28")
-        need(code == 0 and ready.get("protocol") == 6, f"start: exit {code}, protocol {ready.get('protocol')}")
+        need(code == 0 and ready.get("protocol") == LIVE_PROTOCOL, f"start: exit {code}, protocol {ready.get('protocol')}")
         code, reply = live.run("live", "break", "e28", "add", "bp_target")
         need(code == 0 and reply["breakpoints"] == [target], f"break add: {reply}")
         code, reply = live.run("live", "do", "e28", "wait 200", "--embed", "none")
