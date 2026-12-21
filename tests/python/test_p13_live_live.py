@@ -14,6 +14,7 @@ import pytest
 
 import liveproc
 from libazahar import elf as _elf, live
+from libazahar._live_proto import LIVE_PROTOCOL
 from test_live_session_live import REPO, cli, note  # noqa: F401  (the real-core fixture)
 
 pytestmark = pytest.mark.slow
@@ -31,7 +32,7 @@ def test_break_stop_refuse_regs_step_continue_and_an_idle_stopped_holder(cli, se
     need_source_app(elf)
     target = _elf.resolve(_elf.symbols(elf), "bp_target")
     code, ready, _ = cli("live", "start", "d1", app, "--elf", elf, "--sd-seed", seed(bp=1), "--log", "testapp/log.txt")
-    assert code == 0 and ready["protocol"] == 6, ready
+    assert code == 0 and ready["protocol"] == LIVE_PROTOCOL, ready
     try:
         code, reply, _ = cli("live", "break", "d1", "add", "bp_target")
         assert code == 0 and reply["breakpoints"] == [target], reply

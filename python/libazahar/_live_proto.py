@@ -9,6 +9,7 @@ Protocol 5: the ``stereo`` and ``mic`` keys of ``session.json`` (``live start --
 shot reply, and ``stereo`` and ``mic`` in the ``status`` reply.
 Protocol 6: the regs, step, break, watch and continue ops, the ``home`` step, the ``home`` and ``exact_watch`` keys of
 session.json, ``stopped`` in ``status``.
+Protocol 7: the ``combo`` step.
 """
 from __future__ import annotations
 
@@ -18,7 +19,7 @@ from .errors import ArgumentError
 
 __all__ = ["LIVE_PROTOCOL", "SEARCH_SHOW", "session_protocol", "require", "restart_message"]
 
-LIVE_PROTOCOL = 6
+LIVE_PROTOCOL = 7
 SEARCH_SHOW = 200            # the addresses a ``search`` reply lists; the holder keeps them all for ``narrow``
 
 

@@ -13,6 +13,7 @@ with ``+``. Frames are batch frames, 1-based.
 | ``until FILE TEXT N`` | up to N     | runs until the SD FILE holds TEXT (checked every 30 frames), at most N; last step only |
 | ``circle X Y N``      | N           | Circle at f, centred at f+N                                        |
 | ``cstick X Y N``      | N           | C-stick at f, centred at f+N (ZL / ZR are keys: ``hold ZR 10``)    |
+| ``combo [touch X Y] [circle X Y] [cstick X Y] [keys KEYS] N`` | N | every given part at f; at f+N the touch lifts, the sticks centre, the keys return to the earlier mask |
 | ``motion AX AY AZ GX GY GZ N`` | N  | Motion at f (accel in milli-g, gyro in milli-degrees per second), neutral at f+N |
 | ``wait N``            | N           | none                                                               |
 | ``shot``              | 0           | a shot of the last frame run so far                                |
@@ -218,6 +219,8 @@ def _step(build: _Builder, words: List[str]) -> int:
         build.touch(frame, CStick(x, y))
         build.touch(frame + length, CStick(0, 0))
         return length
+    if verb == "combo":
+        return _combo(build, words)
     if verb == "motion":
         _arity(words, 7, 7, "AX AY AZ GX GY GZ N")
         values = [_number(words[i], name, -10**9, 10**9) for i, name in
@@ -233,7 +236,60 @@ def _step(build: _Builder, words: List[str]) -> int:
         _arity(words, 0, 0, "no arguments")
         build.shoot()
         return 0
-    raise ArgumentError(f"unknown step {words[0]!r} (press, home, hold, down, up, touch, drag, until, circle, cstick, motion, wait, shot)")
+    raise ArgumentError(f"unknown step {words[0]!r} (press, home, hold, down, up, touch, drag, until, circle, cstick, combo, motion, wait, shot)")
+
+
+_COMBO_USAGE = "[touch X Y] [circle X Y] [cstick X Y] [keys KEYS] N"
+_COMBO_ARGS = {"touch": 2, "circle": 2, "cstick": 2, "keys": 1}
+
+
+def _combo_parts(words: List[str]) -> dict:
+    """The tagged parts of a ``combo`` step (``words`` without the verb and the frame count), each at most once."""
+    parts: dict = {}
+    index = 0
+    while index < len(words):
+        tag = words[index].lower()
+        if tag not in _COMBO_ARGS:
+            raise ArgumentError(f"combo takes {_COMBO_USAGE}")
+        if tag in parts:
+            raise ArgumentError(f"combo: {tag} given twice")
+        count = _COMBO_ARGS[tag]
+        values = words[index + 1:index + 1 + count]
+        if len(values) < count:
+            raise ArgumentError(f"combo takes {_COMBO_USAGE}")
+        parts[tag] = values
+        index += 1 + count
+    return parts
+
+
+def _combo(build: _Builder, words: List[str]) -> int:
+    """``combo``: every given part goes down on frame f and lets go on f + N; a part left out is not touched."""
+    if len(words) < 3:
+        raise ArgumentError(f"combo takes {_COMBO_USAGE}")
+    frame, held = build.frame, build.held
+    parts = _combo_parts(words[1:-1])
+    if not parts:
+        raise ArgumentError(f"combo takes {_COMBO_USAGE}")
+    length = _number(words[-1], "frame count")
+    if "keys" in parts:
+        build.mask(frame, held.buttons | _keys(parts["keys"][0]))
+    if "touch" in parts:
+        x, y = (_number(parts["touch"][i], name, 0) for i, name in enumerate(("touch x", "touch y")))
+        check_touch(x, y)
+        build.touch(frame, Touch(x, y))
+    for tag, make, check in (("circle", Circle, check_circle), ("cstick", CStick, check_cstick)):
+        if tag in parts:
+            x, y = (_number(parts[tag][i], f"{tag} {axis}", -32767, 32767) for i, axis in enumerate("xy"))
+            check(x, y)
+            build.touch(frame, make(x, y))
+    if "keys" in parts:
+        build.mask(frame + length, held.buttons)
+    if "touch" in parts:
+        build.touch(frame + length, Touch.up)
+    for tag, make in (("circle", Circle), ("cstick", CStick)):
+        if tag in parts:
+            build.touch(frame + length, make(0, 0))
+    return length
 
 
 def _lerp(start: int, end: int, step: int, length: int) -> int:

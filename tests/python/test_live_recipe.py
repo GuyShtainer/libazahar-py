@@ -137,6 +137,14 @@ def test_cstick_step_gives_nine_field_records_and_the_same_held_stick_per_frame(
     assert per_frame[3] == (0, 0) and per_frame[4] == per_frame[7] == (1000, -500) and per_frame[8] == (0, 0)
 
 
+def test_combo_step_gives_nine_field_records_at_f_and_f_plus_n(cli, tmp_path) -> None:
+    folder = session(cli, "r8c", steps="wait 2; combo touch 160 120 cstick 1000 -500 keys A 3; wait 1")
+    rows = records(folder / "recipe-1.txt")
+    assert [(r[0], len(r)) for r in rows] == [("3", 9), ("6", 9)]
+    assert rows[0][1:] == ["1", "160", "120", "1", "0", "0", "1000", "-500"]
+    assert rows[1][1:] == ["0", "160", "120", "0", "0", "0", "0", "0"]
+
+
 def test_a_session_without_a_cstick_keeps_seven_field_records(cli, tmp_path) -> None:
     folder = session(cli, "r9")
     assert {len(r) for r in records(folder / "recipe-1.txt")} == {7}
