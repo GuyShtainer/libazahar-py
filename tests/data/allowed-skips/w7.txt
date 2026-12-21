@@ -24,6 +24,7 @@ test_elf.py::test_stats_of_a_real_arm_elf_match_nm => ^needs_core: no build/prob
 
 # by design on Windows (the twin test runs in its place)
 test_slots.py::test_s5_load_warning => ^no load average on Windows
+test_parent_death.py::test_leave_skips_the_normal_exit_on_posix => ^Windows leaves through hard_exit
 test_lazpy_profile.py::test_worker_nice_floor => ^no nice values on Windows
 test_cli.py::test_holder_pid_survives_a_slow_or_broken_lsof => ^no lsof on Windows
 test_handles_live.py::test_descriptors_flat_over_loads => ^the Windows variant is the one above
