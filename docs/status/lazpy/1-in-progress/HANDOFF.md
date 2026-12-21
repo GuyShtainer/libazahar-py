@@ -10,13 +10,13 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | waiter: PC free RAM >= 2.9 GB (a ~10.6 GB vmmem, not ours, holds it) for pc15 steps 3-4 (laz-1400) | Mac task b0zxinasi | main | RAM free or 3 h |
-| waiter: Mac 15-min load < 10 for step 5 (laz-1400) | Mac task b3qo1e9ht | main | load low or 3 h |
+| step 5 Mac gates: gate_f2, fixtures, E2E --phase 13, v1.5.0 Mac fixture (laz-1400) | runs/p14/main/gates5.sh, task b2cbs9500, Mac lock p14-gates5 | main | runs/p14/main/gates5/sum |
 
 - live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. (laz-1400) Step 5 Mac gates on build-core/azahar_lazpy_libretro.dylib once the Mac load is under 10 (34 at 15:25;
-   another session's VM). Commands in docs/plans/phase-14.md row 5.
+1. (laz-1400) Read step 5's sum (gate lines in docs/plans/phase-14.md row 5). The peer session will `wsl --terminate Ubuntu` on the PC
+   after its last job and message us; the RAM waiter then fires.
 2. pc15 resume (report docs/reviews/p14-pc15-report.md): steps 3-4 once PC RAM is free; send the lane a fresh brief part
    or resume it; step 4 script still to write. Apply any fix.patch (tests/workflows only).
 3. Step 8 stage (mkrelease.sh, attested core in runs/p14/attested, host zips in runs/p14/host-win, host-mac), then 9a/9b/9c,
