@@ -15,12 +15,15 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. (laz-1400) 9a/9c PASS. Read step 10 (runs/p14/pre1/relcheck.log: expected FAIL 12 = the 37 history-only hits, NOTEs = build paths). When the RAM waiter fires, dispatch sonnet on docs/briefs/p14-pc15b.md. The peer session will `wsl --terminate Ubuntu` on the PC after its last job and message us; the RAM waiter then fires.
-2. pc15 resume (report docs/reviews/p14-pc15-report.md): steps 3-4 once PC RAM is free; send the lane a fresh brief part
-   or resume it; step 4 script still to write. Apply any fix.patch (tests/workflows only).
-3. Step 8 staged (runs/release/v1.5.0, 14 files); then 9a/9b/9c,
-   10, 11 legal assets half, 12 publish, 13, 14 per phase-14.md section 4. Part 2 brief of pc15 (9b) after step 8.
-   Delete main-before-p14rw2 with the other backup branches after publishing.
+1. (laz-1400) Step 10 rerun on the new HEAD (runs/p14/pre3; needles in the scratchpad, never in the repo: the
+   bare-word needles were made precise). Expect FAIL 12 = 37 only (the accepted plan paths). When the RAM waiter fires,
+   refresh runs/p14/clone/main.bundle and dispatch sonnet on docs/briefs/p14-pc15b.md (base 72292ed). The peer session
+   will `wsl --terminate Ubuntu` on the PC after its last job and message us; the RAM waiter then fires.
+2. After the PC lane passes: copy its fixture to runs/p14/fixture-win/v1.5.0; step 11 final pre-push on the tag
+   commit, then step 12 (gated push check, push, tag, gh release, download and compare), 13, 14 per phase-14.md
+   section 4. Staged files: runs/release/v1.5.0 (restaged from 30bc43f).
+3. After publishing: delete main-before-g13/p14rw/p14rw2/p14rw3, write the GitHub Support purge text for Guy,
+   flip the "staged" wording (README:10, STATUS:3/:10, docs/CI.md:56), PC switch, ClearCache, republish.
 
 ## Waiting on Guy (only what blocks a step above)
 - Nothing blocks the release: publishing, the PC switch and CI-only fix pushes are approved (laz-1400 Evidence).
