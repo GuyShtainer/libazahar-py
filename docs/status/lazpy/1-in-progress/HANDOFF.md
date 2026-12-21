@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-21 17:00 (main loop)
+As of: 2026-12-21 17:02 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,14 +9,14 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
+| 9a Mac fresh clone + 9c runner simulation, rerun on 4de073f (laz-1400) | runs/p14/clone/mac.sh, task b9epj3a4o, Mac lock p14-clone | main | runs/p14/clone/mac.out, sim.out |
 | waiter: PC free RAM >= 2.9 GB (a peer session's WSL VM holds ~10 GB) for pc15 part 2 (laz-1400) | Mac task b51zwbmqp | main | RAM free or 3 h |
 
 - live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. (laz-1400) Fix 9a/9c (item Evidence, last line): wire need_source_app into the failing tests listed in runs/p14/clone/sim.out
-   (headers `___ test_x ___`), and make the mic-gate tests build or skip; then rerun 9a+9c (runs/p14/clone/mac.sh, new bundle), then step 10.
-   When the RAM waiter fires, dispatch sonnet on docs/briefs/p14-pc15b.md. The peer session will `wsl --terminate Ubuntu` on the PC after its last job and message us; the RAM waiter then fires.
+1. (laz-1400) Read the 9a/9c rerun (mac.out `clone_check rc 0`; sim.out 0 failed, skips name source_app/probe_app/old_core or a platform).
+   Then step 10: `printf needles | sh runs/p14/pre.sh runs/p14/pre1`. When the RAM waiter fires, dispatch sonnet on docs/briefs/p14-pc15b.md. The peer session will `wsl --terminate Ubuntu` on the PC after its last job and message us; the RAM waiter then fires.
 2. pc15 resume (report docs/reviews/p14-pc15-report.md): steps 3-4 once PC RAM is free; send the lane a fresh brief part
    or resume it; step 4 script still to write. Apply any fix.patch (tests/workflows only).
 3. Step 8 staged (runs/release/v1.5.0, 14 files); then 9a/9b/9c,
