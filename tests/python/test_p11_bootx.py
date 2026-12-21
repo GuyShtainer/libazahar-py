@@ -207,6 +207,8 @@ def log_lines(emu: Emulator, prefix: str) -> List[str]:
 
 @slow
 def test_kbd_text_fresh_and_reused_workdir(host_paths, folder):
+    from conftest import need_source_app
+    need_source_app()                       # the release app has no such feature (phase-14.md D3)
     seed = folder / "seed"
     testapp_log.write_control(seed, kbd=1)
     with boot(host_paths, folder / "w", seed, keyboard_text="ASH") as emu:       # fresh: the double boot

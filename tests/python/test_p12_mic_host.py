@@ -25,7 +25,11 @@ REPO = Path(__file__).resolve().parents[2]
 
 
 def _run(host_paths, workdir: Path, scenario: str, feed: Path = None) -> str:
+    from conftest import need_source_app
+    need_source_app()                       # the mic hook is the source-built app's (phase-14.md D3)
     gate = REPO / "build" / ("mic-gate.exe" if sys.platform == "win32" else "mic-gate")
+    if not gate.is_file():                  # `make` builds only the host; a machine that built the app has make and cc
+        subprocess.run(["make", gate.relative_to(REPO).as_posix()], cwd=REPO, capture_output=True, timeout=600)
     if not gate.is_file():
         pytest.fail(f"{gate} is missing: run make {gate.relative_to(REPO).as_posix()}")
     folder = workdir / scenario

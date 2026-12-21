@@ -15,6 +15,13 @@ import d_helpers as dh
 import testapp_log as tl
 from test_threads_live import needs_rev2
 
+
+@pytest.fixture(autouse=True)
+def _source_app() -> None:
+    """Every test here needs the source-built test app (phase-14.md D3): the release app has no phase 13 hooks."""
+    from conftest import need_source_app
+    need_source_app()
+
 pytestmark = pytest.mark.slow
 
 

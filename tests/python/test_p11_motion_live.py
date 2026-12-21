@@ -21,6 +21,13 @@ import testapp_log
 from libazahar import Emulator, Motion, _cli
 from libazahar.inputs import Buttons
 
+
+@pytest.fixture(autouse=True)
+def _source_app() -> None:
+    """Every test here needs the source-built test app (phase-14.md D3): the release app has no motion rows."""
+    from conftest import need_source_app
+    need_source_app()
+
 pytestmark = pytest.mark.slow
 
 REPO = Path(__file__).resolve().parents[2]

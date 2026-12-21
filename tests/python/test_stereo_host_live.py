@@ -73,6 +73,8 @@ def same_pixels(a, b, skip=None) -> int:
 
 
 def test_stereo_shots_match_the_factor_one_shots(host_paths, folder):
+    from conftest import need_source_app
+    need_source_app()                       # the release app has no such feature (phase-14.md D3)
     with boot(host_paths, folder, "mono") as mono:
         mono.run(FRAMES)
         shot(mono, _abi.AZH_SCREEN_BOTH, _abi.AZH_FMT_PNG, folder / "mono")
@@ -107,6 +109,8 @@ def test_a_single_shot_writes_only_the_asked_screens(host_paths, folder):
 
 
 def test_raw_shots_under_stereo(host_paths, folder):
+    from conftest import need_source_app
+    need_source_app()                       # the release app has no such feature (phase-14.md D3)
     with boot(host_paths, folder, "st", options=STEREO, stereo=1) as st:
         st.run(FRAMES)
         shot(st, _abi.AZH_SCREEN_BOTH, _abi.AZH_FMT_RAW)

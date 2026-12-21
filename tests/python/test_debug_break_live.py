@@ -8,6 +8,13 @@ from pathlib import Path
 
 import pytest
 
+
+@pytest.fixture(autouse=True)
+def _source_app() -> None:
+    """Every test here needs the source-built test app (phase-14.md D3): the release app has no ELF for the example's symbols."""
+    from conftest import need_source_app
+    need_source_app()
+
 pytestmark = pytest.mark.slow
 
 

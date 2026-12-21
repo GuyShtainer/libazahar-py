@@ -38,7 +38,7 @@ def boot(host_paths, lazpy4: Path, workdir: Path, control: dict, **kwargs) -> Em
 
 
 def sym(name: str) -> int:
-    return elfmod.symbols(ELF)[name].addr
+    return elfmod.symbols(need_source_app(ELF))[name].addr          # skips on the release app (no ELF; D3)
 
 
 def log_lines(emu: Emulator) -> List[str]:

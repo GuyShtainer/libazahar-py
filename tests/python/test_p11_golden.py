@@ -21,6 +21,13 @@ import d_helpers as dh
 from libazahar import Buttons
 from test_threads_live import needs_rev2
 
+
+@pytest.fixture(autouse=True)
+def _source_app() -> None:
+    """Every test here needs the source-built test app (phase-14.md D3): the release app has no phase 11 log lines the golden holds."""
+    from conftest import need_source_app
+    need_source_app()
+
 pytestmark = pytest.mark.slow
 
 GOLDEN = Path(__file__).resolve().parents[1] / "data" / "p11-golden.json"
