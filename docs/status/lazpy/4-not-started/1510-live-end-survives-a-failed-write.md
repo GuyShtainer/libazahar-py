@@ -28,7 +28,7 @@ none yet
 - Review: none yet
 
 ## Lessons and notes
-- 2026-12-21: reported by the 3DP session (PC session wf6d, code 7d210438a0, about 290k frames). Read from its folder:
+- 2026-12-21: reported by a peer session (PC session wf6d, code 7d210438a0, about 290k frames). Read from its folder:
   no end.json; holder.log's `activity.json: [Errno 22]` is the caught, harmless write; the traceback's line 526 is the
   `_end(...)` call in `_handle`, so the session was already ending on an error (which one is lost: the traceback is cut).
   Measured: last writes 20:26:48; Windows logged low virtual memory at 20:26:36 (explorer.exe 49.7 GB). A retry on

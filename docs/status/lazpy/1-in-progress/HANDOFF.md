@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-21 23:29 (main loop)
+As of: 2026-12-21 23:35 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,7 +10,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | 9b on the PC, fourth run: the six failed tests with fixed test files (six.sh), then a whole fresh clone (clone4.sh); runs/p14/pc15b/job4, outputs six.out and clone4.out (laz-1400) | Mac background task | main | six.sh all passed, then `clone_check rc 0` |
-| Revision of the phase 15 plan after its review (docs/reviews/p15-review.md) (laz-1500) | read-only, writes /tmp/libazahar-py-phase-15r.md | adf95da77341b0e6d (opus) | copied over docs/plans/phase-15.md, lane briefs written; no lane starts before v1.5.0 is out |
 
 - live-remote-out/ in the repo root is another session's; leave it.
 
@@ -23,6 +22,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
    (gated push check, push, P2 test-windows green, tag, gh release, download + compare), 13, 14 (phase-14.md section 4).
 3. After publishing: delete main-before-g13/p14rw/p14rw2/p14rw3, write the GitHub Support purge text for Guy, flip
    "staged" wording (README:10, STATUS:3/:10, docs/CI.md:56), PC switch + tell 3DS-MCP/3DP/Gen3D, ClearCache, republish.
+4. (laz-1500) Write the lane briefs from docs/plans/phase-15.md (revised, green light); no lane starts before v1.5.0 is out.
 
 ## Waiting on Guy (only what blocks a step above)
 - Nothing blocks the release: publishing, the PC switch and CI-only fix pushes are approved (laz-1400 Evidence).

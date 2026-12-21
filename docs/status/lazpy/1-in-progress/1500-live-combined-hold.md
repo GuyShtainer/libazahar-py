@@ -22,12 +22,13 @@ frames and reads both back in the guest (the test app), and the install sha it s
 ## Evidence
 - 2026-12-21 23:18 planning started (opus), brief docs/briefs/p15-plan.md; builds and merges wait for the v1.5.0 release.
 - 2026-12-21 23:29 plan written (opus adf95da77341b0e6d, 199 lines): step `combo [touch X Y] [circle X Y] [cstick X Y] [keys KEYS] N`, host ABI stays 10, live protocol 7; about 2.9 h. Opus review a97656f50f36562a8: GO AFTER FIXES, 1 blocker (the recipe flush before the guarded one), 15 findings; 2026-12-21 23:29 revision with the planner.
+- 2026-12-21 23:35 revised plan in docs/plans/phase-15.md (all 15 findings taken, answers in its section 7). Next: lane briefs; no lane starts before v1.5.0 is out.
 
 ## Pointers
 - Plan section: docs/plans/phase-15.md (brief docs/briefs/p15-plan.md)
 - Review: docs/reviews/p15-review.md (GO AFTER FIXES)
 
 ## Lessons and notes
-- 2026-12-21: asked by the 3DP session for BW2-3DS rows CS-14 and WD-3 (measured on the phase 13 PC install that day):
+- 2026-12-21: asked by a peer session for two of its camera rows (measured on the phase 13 PC install that day):
   "No rush. When you schedule it, a one-line reply with the step's JSON shape and the install sha it ships in is
   enough." They accept the PC session cap as it is (at most 3 live while 8 GB are free).
