@@ -9,14 +9,13 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| step 10 pre-push release_check (laz-1400) | runs/p14/pre.sh -> runs/p14/pre1, task b2hc50egd | main | `release_check rc` line |
 | PC lane part 2 (step 9b + part 1 steps 3-4, brief docs/briefs/p14-pc15b.md, base 227a50c) started 19:44 (laz-1400) | sonnet a6ca9034816ebd2db | main | report /tmp/libazahar-py-pc15b-report.md |
 
 - live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. (laz-1400) Step 10 rerun on the new HEAD (runs/p14/pre3; needles in the scratchpad, never in the repo: the
-   bare-word needles were made precise). Expect FAIL 12 = 37 only (the accepted plan paths). PC lane part 2 running (PC memory freed 19:43;
+1. (laz-1400) Step 10 done (runs/p14/pre3; needles in the scratchpad, never in the repo): only FAIL 10 (restage at
+   the final commit) and FAIL 12 = the 37 accepted plan paths after the amend. PC lane part 2 running (PC memory freed 19:43;
    the peer VM is off; never use WSL on the PC, its F: drive is full).
 2. After the PC lane passes: copy its fixture to runs/p14/fixture-win/v1.5.0; step 11 final pre-push on the tag
    commit, then step 12 (gated push check, push, tag, gh release, download and compare), 13, 14 per phase-14.md
