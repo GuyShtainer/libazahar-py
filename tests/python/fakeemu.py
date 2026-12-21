@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from libazahar.memory import Memory
-from libazahar.errors import BootError, GuestError, GuestMemoryError, HostTimeout
+from libazahar.errors import ArgumentError, BootError, GuestError, GuestMemoryError, HostTimeout
 from libazahar.results import MemoryFault, RunResult, SaveInfo, Shot, Stats
 
 _PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==")
@@ -130,6 +130,7 @@ class FakeEmu:
         seen = {"cheats": None if cheats is None else str(cheats), "keyboard_text": keyboard_text, "motion": bool(motion),
                 "stereo": bool(stereo), "mic": None if mic is None else str(mic), "home": bool(home),
                 "exact_watch": bool(exact_watch)}
+        self.input_calls: List[Any] = []
         self.calls: List[Any] = []                              # every debug call, in order: (name, op, args...)
         self.breakpoints = FakePoints(self, "breakpoints")
         self.watchpoints = FakePoints(self, "watchpoints")
@@ -152,6 +153,11 @@ class FakeEmu:
     def run(self, frames: int, inputs: Any = (), shots: Any = (), exact_inputs: bool = False,
             stop_on_fault: bool = False, stop_file: Any = None, stop_text: Any = None, audio: bool = False, **_: Any) -> RunResult:
         time.sleep(float(os.environ.get("LAZ_FAKE_RUN_S", "0")))
+        refuse = self.workdir / "argerr"                        # a file here makes the next run raise ArgumentError, once
+        if refuse.exists():
+            refuse.unlink()
+            raise ArgumentError("planted: the emulator refused the run")
+        self.note_input("run", *[f"{frame}:{item!r}" for frame, item in inputs])
         stop = os.environ.get("LAZ_FAKE_STOP", "")
         at = int(os.environ.get("LAZ_FAKE_AT", "1"))
         if stop.startswith("raise:"):
@@ -218,6 +224,11 @@ class FakeEmu:
         made = self._write(Path(stem), self.frame_total)
         return (made.top, made.bottom) + ((made.right,) if made.right is not None else ())
 
+    def note_input(self, *row: Any) -> None:
+        """Append one input-related call (run inputs, set_input, state ops) to ``input-calls.json`` (laz-1500 tests)."""
+        self.input_calls.append([row[0], *[str(v) for v in row[1:]]])
+        (self.workdir / "input-calls.json").write_text(json.dumps(self.input_calls))
+
     def note(self, *row: Any) -> None:
         """Record one debug call in ``calls`` and in ``calls.json`` (the holder is another process)."""
         self.calls.append(list(row))
@@ -237,20 +248,23 @@ class FakeEmu:
         return (ThreadInfo(tid=1, pid=0xFFFFFFFF, status=1, status_name="running", core=0, priority=48, is_current=True,
                            pc=0x100000, lr=0x100004, sp=0x0FFFF000, cpsr=0x30),)
 
-    def set_input(self, **_: Any) -> None:
-        return None
+    def set_input(self, **kwargs: Any) -> None:
+        self.note_input("set_input", *[f"{k}={v!r}" for k, v in sorted(kwargs.items())])
 
     def save_state(self, path: Any, timeout: Any = None) -> SaveInfo:
+        self.note_input("save_state")
         k = int(os.environ.get("LAZ_FAKE_DRAIN", "0"))        # the frames a real save-state drains (k)
         self.frame_total += k
         Path(path).write_text(str(self.frame_total))
         return SaveInfo(path=Path(path), k=k, frame_total=self.frame_total)
 
     def load_state(self, path: Any, timeout: Any = None) -> None:
+        self.note_input("load_state")
         self.frame_total = int(Path(path).read_text())
 
     def reset(self) -> None:
         """The core's reset: the frame counter keeps going, the log gets a line."""
+        self.note_input("reset")
         with self._log.open("a") as handle:
             handle.write(f"reset at frame {self.frame_total}\n")
 

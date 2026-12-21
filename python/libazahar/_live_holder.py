@@ -219,6 +219,7 @@ class Holder:
         self.sd_off = 0
         self.last_total = 0
         self.ended = False
+        self.pending: List[Any] = []                        # trailing releases not yet sent: they go in at frame 1 of the next run
         self.recipe_failed = False                          # the last recipe flush failed (D7): replies say so until one works
         self.base_total = 0
         self.keep = False
@@ -659,11 +660,15 @@ class Holder:
         try:
             if comp.frames:
                 stop = {"stop_file": comp.until.file, "stop_text": comp.until.text} if comp.until else {}
-                result = self.emu.run(comp.frames, inputs=list(comp.items), shots=list(comp.shots),
+                inputs = [(1, item) for item in self.pending] + list(comp.items)    # pending first: a later item on frame 1 wins
+                result = self.emu.run(comp.frames, inputs=inputs, shots=list(comp.shots),
                                       exact_inputs=self.exact, stop_on_fault=self.fault_on, audio=audio, **stop)
                 ran = result.frames
+                self.pending = []                           # delivered, also when the run stopped early (the ``_held_by`` branch below)
         except (GuestError, HostTimeout) as exc:
             ran = self._frames_before_error(exc, comp.frames, start_s)    # M1: the inputs that ran stay in the recipe
+            if ran > 0:
+                self.pending = []                           # the first frame ran with them
             raise
         finally:
             self._after_run(ran, comp, held_before, start_s, label or text, number)
@@ -685,8 +690,11 @@ class Holder:
             if comp.shots and comp.shots[-1] > frames:      # the automatic last shot was past the stop: shoot where it stopped
                 shots.append(self._take_shot(number))
         elif complete:
-            for item in comp.trailing:
-                self.emu.set_input(**_item_kwargs(item))
+            if self.exact:
+                self.pending.extend(comp.trailing)          # applied at the start of the next frame run: the guest sees N whole frames
+            else:
+                for item in comp.trailing:
+                    self.emu.set_input(**_item_kwargs(item))
             self.held = comp.held_after
         if frames:
             self.have_frame = True
@@ -859,6 +867,17 @@ class Holder:
         self.recipe_failed = False
         return True
 
+    def _flush_pending(self) -> None:
+        """Send the pending releases now (``set_input``); called before anything but ``_run_steps`` runs guest frames or
+        starts a segment (``_step`` never calls it: nothing changes input at a debug stop)."""
+        pending, self.pending = self.pending, []
+        for index, item in enumerate(pending):
+            try:
+                self.emu.set_input(**_item_kwargs(item))
+            except BaseException:
+                self.pending = pending[index:] + self.pending     # not sent: kept for the next try
+                raise
+
     def _do(self, args: Dict[str, Any]) -> Dict[str, Any]:
         text = args.get("steps")
         if not isinstance(text, str):
@@ -970,6 +989,7 @@ class Holder:
         if not isinstance(path, str) or not path:
             raise ArgumentError("save-state needs a path")
         assert self.recipe is not None
+        self._flush_pending()
         before = self._session_frame()
         before_links = _tree_link_bytes(sd_folder(self.dir))
         info = self.emu.save_state(path, timeout=_state_timeout(args))
@@ -989,6 +1009,7 @@ class Holder:
         path = args.get("path")
         if not isinstance(path, str) or not path:
             raise ArgumentError("load-state needs a path")
+        self._flush_pending()
         self.emu.load_state(path, timeout=_state_timeout(args))
         self.stopped = None                                 # D4: a load clears the core's stop
         self.have_frame = True
@@ -1025,6 +1046,7 @@ class Holder:
         except OSError as exc:
             shutil.rmtree(snapshot, ignore_errors=True)
             raise StateError(f"reset: cannot snapshot the SD card: {exc}") from exc
+        self._flush_pending()
         self.emu.reset()
         self.stopped = None                                 # D4: a reset clears the core's stop
         self.have_frame = False

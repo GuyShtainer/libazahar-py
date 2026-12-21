@@ -132,6 +132,8 @@ Steps for `do` (joined by `;` or newlines):
 | `wait N` | N | run N frames with the input as it is |
 | `shot` | 0 | a shot of the frame now |
 
+A release that ends a `do` (the last step is a `hold`, `circle`, `cstick`, `motion` or `combo`, or a lone `down` or `up`) is applied exactly at the start of the next frame run (exact inputs on), so the guest sees N whole frames; with `--no-exact` it is set at once, as before.
+
 Debugging (live protocol 6, core lazpy.4; the same calls as `Emulator.regs/step/breakpoints/watchpoints`). `break` and
 `watch` targets are an address or a symbol of `--elf` (`NAME+OFFSET` allowed); `watch` takes `:LEN` (1..4096, default 4)
 and `:r`, `:w` (default) or `:rw`. `--home` lets the `home` step press HOME; `--exact-watch` boots with exact watchpoints
