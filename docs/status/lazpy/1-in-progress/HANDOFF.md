@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-21 16:39 (main loop)
+As of: 2026-12-21 16:42 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,13 +9,15 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| waiter: PC free RAM >= 2.9 GB (a ~10.6 GB vmmem, not ours, holds it) for pc15 steps 3-4 (laz-1400) | Mac task b0zxinasi | main | RAM free or 3 h |
+| waiter: PC free RAM >= 2.9 GB (a peer session's WSL VM holds ~10 GB) for pc15 part 2 (laz-1400) | Mac task b51zwbmqp | main | RAM free or 3 h |
+| 9a Mac fresh clone + 9c runner simulation (laz-1400) | runs/p14/clone/mac.sh, task b1pdef9fj, Mac lock p14-clone | main | runs/p14/clone/mac.out, sim.out |
+| step 11 assets legal audit (laz-1400) | runs/p14/audit-brief-v1.5.0.md | a9414793f7ba0e3c6 (opus) | runs/reviews/release-legal-audit-v1.5.0.md |
 
 - live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. (laz-1400) Restage step 8 after the pins commit (only the build-files line may differ); then write pc15 part 2 brief (9b).
-   The peer session will `wsl --terminate Ubuntu` on the PC after its last job and message us; the RAM waiter then fires.
+1. (laz-1400) Read 9a/9c (mac.out: `clone_check rc 0`; sim.out: 0 failed). Then step 10: `printf needles | sh runs/p14/pre.sh runs/p14/pre1`.
+   When the RAM waiter fires, dispatch sonnet on docs/briefs/p14-pc15b.md. The peer session will `wsl --terminate Ubuntu` on the PC after its last job and message us; the RAM waiter then fires.
 2. pc15 resume (report docs/reviews/p14-pc15-report.md): steps 3-4 once PC RAM is free; send the lane a fresh brief part
    or resume it; step 4 script still to write. Apply any fix.patch (tests/workflows only).
 3. Step 8 staged (runs/release/v1.5.0, 14 files); then 9a/9b/9c,
