@@ -430,16 +430,27 @@ def _wait_ready(folder: Path, pid: Optional[int], limit: float, wait: bool) -> D
         if held:
             seen_held = True
         elif seen_held and _read_json(folder / "ready.json") is None and _read_json(folder / "end.json") is None:
-            _write_json_file(folder / "end.json", {"reason": "crashed", "exit_code": 13, "error": "the holder died",
-                                                   "holder_log_tail": _tail(folder / "holder.log")})
+            record = {"reason": "crashed", "exit_code": 13, "error": "the holder died",
+                      "holder_log_tail": _tail(folder / "holder.log")}
+            try:
+                _write_json_file(folder / "end.json", record)
+            except OSError:                                 # no record can be written: raise from the one in memory
+                _raise_for_end(name, record)
             continue
         if time.monotonic() - began > limit:
             if pid is not None:
                 _kill_own(pid)
-                _write_json_file(folder / "end.json", {"reason": "boot-timeout", "exit_code": 12,
-                                                       "error": f"not ready after {limit:g} s",
-                                                       "holder_log_tail": _tail(folder / "holder.log")})
-            raise HostTimeout("start", limit)
+                try:
+                    _write_json_file(folder / "end.json", {"reason": "boot-timeout", "exit_code": 12,
+                                                           "error": f"not ready after {limit:g} s",
+                                                           "holder_log_tail": _tail(folder / "holder.log")})
+                except OSError:
+                    pass
+            tail = _tail(folder / "holder.log")
+            late = HostTimeout("start", limit)
+            if tail:
+                late.args = (f"{late}\n--- holder.log tail ---\n{tail}",)
+            raise late
         time.sleep(POLL_S)
 
 
