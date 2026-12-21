@@ -52,5 +52,5 @@ The live workflows of this repository (`test-windows.yml`, and the hosted-runner
 Windows: GitHub's Windows runners forbid breakaway from the job, so a live session starts by route b (`docs/USING.md`
 section 15a). They set `LAZ_OPTIONAL_INPUTS: "probe_app old_core source_app"`, the fixtures whose tests skip even under
 `LAZ_REQUIRE_EMULATOR=1`: the source-built probe app, a lazpy.2 core, and the source-built test app (`make testapp`;
-the release carries v1.0.0's, which cannot run the tests that use the app's hooks). `examples/ci/macos.yml` stays at
-v1.4.0 until v1.5.0 is published.
+the release carries v1.0.0's, which cannot run the tests that use the app's hooks). `examples/ci/macos.yml` pins
+v1.5.0.

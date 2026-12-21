@@ -1,16 +1,18 @@
 # libazahar-py status
 
-As of 2026-12-21. v1.5.0 is staged, not published yet (v1.4.0 is the published release). The 1.5.0 items below are
+As of 2026-12-22. v1.5.0 is the published release. The 1.5.0 items below are
 the phase 10 to 13 work (laz-1000 to laz-1300); the 1.4.0 lines (phase 9, laz-901 to laz-912) stay below. The lines for
 v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the Python layer are as in v1.2.0; the items new in 1.3.0
 are the prebuilt host, CI for outside users and an example (see "macOS in v1.3.0" below). The items new in 1.2.0 ran
 on the Windows PC; for macOS see "macOS in v1.2.0". Each item below names the work item (`laz-NNN`) whose
 Evidence, in `docs/status/lazpy/5-done/`, proves it. Nothing is listed as working that no gate ran.
 
-## New in 1.5.0 (staged, not published)
+## New in 1.5.0
 
-Every line below ran on dev builds of the core on the Mac and, where it says so, on the PC; the release core's own
-runs are added here after the release is published. An emulator run is not a hardware pass.
+Every line below ran on dev builds of the core on the Mac and, where it says so, on the PC. The release cores' own runs
+(laz-1400): a fresh clone against the staged release files passed the full suite on the Mac (1254 passed) and on the
+Windows PC (1256 passed, 34 skipped, 0 failed), and the end-to-end check gave 31 of 32 PASS with 1 SKIP on the PC. An
+emulator run is not a hardware pass.
 
 - New in 1.5.0: live sessions, `python -m libazahar live ...` (`docs/USING.md` section 2b). End-to-end on the Mac and
   the PC: start, do, save and load a state, copy the SD card, recipe replay equal, stop, a guest fault ending the
