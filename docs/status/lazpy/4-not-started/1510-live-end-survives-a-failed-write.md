@@ -1,0 +1,35 @@
+---
+id: laz-1510
+title: lazpy
+order: 1510
+kind: step
+parent: laz-1500
+page: A live session that ends when the PC is out of memory still tells its caller why
+hours: -
+---
+# A live session's end survives a failed end.json write
+
+## What it is
+`Holder._end` (python/libazahar/_live_holder.py) writes `end.json` first and unguarded. When that write fails, the
+holder dies there: the caller gets no reply (it sees holder-died, not the real reason) and the emulator close, slot
+release and lock release are skipped. Every later step already runs through `_quietly`; the first one does not.
+The `last.json` write in `_handle` is unguarded too.
+
+## Exit gate
+A test that makes the `end.json` write raise OSError: the caller still gets the reply with its end record, the slot
+and lock are released, holder.log names the failed step. The same for `last.json`: the call's reply still goes out
+and the session lives on. Both on Mac and Windows.
+
+## Evidence
+none yet
+
+## Pointers
+- Plan section: none yet (with laz-1500, after laz-1400)
+- Review: none yet
+
+## Lessons and notes
+- 2026-12-21: reported by the 3DP session (PC session wf6d, code 7d210438a0, about 290k frames). Read from its folder:
+  no end.json; holder.log's `activity.json: [Errno 22]` is the caught, harmless write; the traceback's line 526 is the
+  `_end(...)` call in `_handle`, so the session was already ending on an error (which one is lost: the traceback is cut).
+  Measured: last writes 20:26:48; Windows logged low virtual memory at 20:26:36 (explorer.exe 49.7 GB). A retry on
+  activity.json would not have saved it.
