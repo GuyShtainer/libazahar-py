@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 01:39 (main loop; v1.5.0 is published, the PC switch is done, phase 15 is being built)
+As of: 2026-12-22 01:48 (main loop; v1.5.0 is published, the PC switch is done, phase 15 is being built)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,7 +9,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| macOS live rerun with the released host, 50923364774 (laz-1400) | GitHub | main | completed; expect 0 failed |
 | a failed live ending still writes why (laz-1510), plus the end-of-`do` release fix (laz-1500) | .claude/worktrees/end15 | a32692ba5759a8053 | hands back |
 
 - live-remote-out/ in the repo root is another session's; leave it.
