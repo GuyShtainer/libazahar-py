@@ -24,6 +24,9 @@ frames and reads both back in the guest (the test app), and the install sha it s
 - 2026-12-21 23:29 plan written (opus adf95da77341b0e6d, 199 lines): step `combo [touch X Y] [circle X Y] [cstick X Y] [keys KEYS] N`, host ABI stays 10, live protocol 7; about 2.9 h. Opus review a97656f50f36562a8: GO AFTER FIXES, 1 blocker (the recipe flush before the guarded one), 15 findings; 2026-12-21 23:29 revision with the planner.
 - 2026-12-21 23:35 revised plan in docs/plans/phase-15.md (all 15 findings taken, answers in its section 7). Next: lane briefs; no lane starts before v1.5.0 is out.
 - 2026-12-22 01:24 v1.5.0 is out; lane combo15 started from d9fd2c4 (sonnet a2debe095590df945).
+- 2026-12-22 01:34 combo15 merged as 18a858b (sonnet a2debe095590df945; report docs/reviews/p15-combo15-report.md: 144 passed, 1 skipped; two planted faults RED).
+- 2026-12-22 01:35 test 7 on the Mac core: 7a passes (30 whole frames, touch 160,120, circle 113,-75, C-stick steady, A, ZR all together, all let go together); 7b FAILS: 9 whole frames, not 10. Cause measured, and older than this step (v1.5.0 has it): a release that falls after the last frame of a `do` goes through `set_input`, outside exact mode, so the guest sees it from about 5 ms into the last held frame. It hits hold, circle, cstick, motion and combo when they end a `do`; `press` and `touch` carry their own release frame and are fine; an app that reads right after the VBlank never sees it. The recipe has the release one frame edge later, so live and replay differ.
+- 2026-12-22 01:39 the fix (hold the release back and give it to the next batch as a frame 1 input) is with lane end15 (a32692ba5759a8053), which owns the holder file. Test 7 runs again after that merge.
 
 ## Pointers
 - Plan section: docs/plans/phase-15.md (brief docs/briefs/p15-plan.md)
