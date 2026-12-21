@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-21 17:25 (main loop)
+As of: 2026-12-21 23:18 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,6 +10,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | 9b fresh-clone check on the PC, rerun after the GPU driver restart (runs/p14/pc15b/job/clone3.sh, bundle 61c4a35, memory guard) (laz-1400) | Mac task bfr6woajh | main | `clone_check rc` line in runs/p14/pc15b/clone3.out |
+| Plan for phase 15: one live step holding touch + C-stick + keys, and the live end bug (brief docs/briefs/p15-plan.md) (laz-1500) | read-only, writes /tmp/libazahar-py-phase-15.md | adf95da77341b0e6d (opus) | its plan is copied to docs/plans/phase-15.md; one opus review next; no build before v1.5.0 is out |
 
 - live-remote-out/ in the repo root is another session's; leave it.
 

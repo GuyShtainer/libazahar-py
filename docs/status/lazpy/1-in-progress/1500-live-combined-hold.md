@@ -20,10 +20,10 @@ To set in its phase plan (after v1.5.0): the step's JSON/text shape, a live test
 frames and reads both back in the guest (the test app), and the install sha it ships in, told to the asking session.
 
 ## Evidence
-none yet
+- 2026-12-21 23:18 planning started (opus), brief docs/briefs/p15-plan.md; builds and merges wait for the v1.5.0 release.
 
 ## Pointers
-- Plan section: none yet (next phase after laz-1400)
+- Plan section: being written, brief docs/briefs/p15-plan.md (phase builds after laz-1400)
 - Review: none yet
 
 ## Lessons and notes
