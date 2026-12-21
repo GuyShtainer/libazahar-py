@@ -22,7 +22,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
    (gated push check, push, P2 test-windows green, tag, gh release, download + compare), 13, 14 (phase-14.md section 4).
 3. After publishing: delete main-before-g13/p14rw/p14rw2/p14rw3, write the GitHub Support purge text for Guy, flip
    "staged" wording (README:10, STATUS:3/:10, docs/CI.md:56), PC switch + tell 3DS-MCP/3DP/Gen3D, ClearCache, republish.
-4. (laz-1500) Write the lane briefs from docs/plans/phase-15.md (revised, green light); no lane starts before v1.5.0 is out.
+4. (laz-1500, laz-1510) Fill <sha> in docs/briefs/p15-{combo15,end15,admit15,pc15}.md and start the three Mac lanes once v1.5.0 is out.
 
 ## Waiting on Guy (only what blocks a step above)
 - Nothing blocks the release: publishing, the PC switch and CI-only fix pushes are approved (laz-1400 Evidence).
