@@ -9,14 +9,16 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| lane pc15: PC build gate, fixtures, phase 13 E2E, v1.5.0 Windows fixture, runner simulation (laz-1400 steps 6, 7) | PC D:\lazpy\p14\pc15, brief docs/briefs/p14-pc15.md, base e50429b | a36ae4481340121dc (sonnet) | report /tmp/libazahar-py-pc15-report.md |
+| waiter: PC free RAM >= 2.9 GB (a ~10.6 GB vmmem, not ours, holds it) for pc15 steps 3-4 (laz-1400) | Mac task b0zxinasi | main | RAM free or 3 h |
+| waiter: Mac 15-min load < 10 for step 5 (laz-1400) | Mac task b3qo1e9ht | main | load low or 3 h |
 
 - live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
 1. (laz-1400) Step 5 Mac gates on build-core/azahar_lazpy_libretro.dylib once the Mac load is under 10 (34 at 15:25;
    another session's VM). Commands in docs/plans/phase-14.md row 5.
-2. When pc15 hands back: copy its report to docs/reviews/p14-pc15-report.md, apply any fix.patch (tests/workflows only).
+2. pc15 resume (report docs/reviews/p14-pc15-report.md): steps 3-4 once PC RAM is free; send the lane a fresh brief part
+   or resume it; step 4 script still to write. Apply any fix.patch (tests/workflows only).
 3. Step 8 stage (mkrelease.sh, attested core in runs/p14/attested, host zips in runs/p14/host-win, host-mac), then 9a/9b/9c,
    10, 11 legal assets half, 12 publish, 13, 14 per phase-14.md section 4. Part 2 brief of pc15 (9b) after step 8.
    Delete main-before-p14rw2 with the other backup branches after publishing.
