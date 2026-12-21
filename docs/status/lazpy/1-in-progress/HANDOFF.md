@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-21 23:35 (main loop)
+As of: 2026-12-21 23:41 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,14 +9,14 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| 9b on the PC, fourth run: the six failed tests with fixed test files (six.sh), then a whole fresh clone (clone4.sh); runs/p14/pc15b/job4, outputs six.out and clone4.out (laz-1400) | Mac background task | main | six.sh all passed, then `clone_check rc 0` |
+| 9b on the PC, fourth full fresh clone (clone4.sh, started 23:42, about 1 h; runs/p14/pc15b/clone4.out) (laz-1400) | Mac background task baluzsgq7 | main | `clone_check rc 0`, or only test_g1_g2_g4 failed |
 
 - live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. (laz-1400) Read runs/p14/pc15b/six.out, then clone4.out (want `clone_check rc 0`). A fix only in tests/workflows; a
-   "Failed to allocate Stream buffer" death = the card's BAR1 window is full (another session's copy): rerun, no code change.
-   Then step 4 cleanup on the PC (D:\lazpy\p14\pc15\repo\build, the clone's build output).
+1. (laz-1400) Read runs/p14/pc15b/clone4.out. If only test_g1_g2_g4 (3 copies) failed on "Failed to allocate Stream
+   buffer", rerun it alone when 3DP says the card is free (asked 23:42), then answer 3DP at once. Any other failure:
+   read it first. Then the PC cleanup: D:\lazpy\p14\pc15\repo\build, the clone's build output, D:\lazpy\p14\pyspy.
 2. Final: commit records, restage from that final HEAD (mkrelease; only build-files + SHA256SUMS may differ), final
    pre-push (`sh runs/p14/pre.sh runs/p14/pre4 < <scratchpad>/needles.txt`; expect FAIL 12 = 37 only), then step 12
    (gated push check, push, P2 test-windows green, tag, gh release, download + compare), 13, 14 (phase-14.md section 4).
