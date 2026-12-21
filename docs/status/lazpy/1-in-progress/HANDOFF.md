@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-21 14:03 (main loop; release v1.5.0 resumed 12-21 13:53)
+As of: 2026-12-21 15:25 (main loop; release v1.5.0, steps 6-7 on the PC)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,15 +9,17 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| CI on cb086a7: test-windows 50804024089, test-windows-live 50804023358, core-win64 50804069219 (laz-1400 steps 3m/4a) | GitHub, waiter task b0l2ett0i | main | all three finish |
+| lane pc15: PC build gate, fixtures, phase 13 E2E, v1.5.0 Windows fixture, runner simulation (laz-1400 steps 6, 7) | PC D:\lazpy\p14\pc15, brief docs/briefs/p14-pc15.md, base e50429b | a36ae4481340121dc (sonnet) | report /tmp/libazahar-py-pc15-report.md |
 
 - live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. (laz-1400) 4a: when core-win64 is green, `gh run download 50804069219 -n core-win64 -D runs/p14/attested`, verify the
-   attestation, read gate_f2.txt, compare build.inputs. Then lane pc15 (steps 6, 7, 9b) on the PC.
-2. Step 5 Mac gates once the Mac load is under 10 (another session's VM held it at 70-140 on 12-21 14:49).
-3. Steps 8-14 per docs/plans/phase-14.md section 4. Delete main-before-p14rw2 with the other backup branches after publishing.
+1. (laz-1400) Step 5 Mac gates on build-core/azahar_lazpy_libretro.dylib once the Mac load is under 10 (34 at 15:25;
+   another session's VM). Commands in docs/plans/phase-14.md row 5.
+2. When pc15 hands back: copy its report to docs/reviews/p14-pc15-report.md, apply any fix.patch (tests/workflows only).
+3. Step 8 stage (mkrelease.sh, attested core in runs/p14/attested, host zips in runs/p14/host-win, host-mac), then 9a/9b/9c,
+   10, 11 legal assets half, 12 publish, 13, 14 per phase-14.md section 4. Part 2 brief of pc15 (9b) after step 8.
+   Delete main-before-p14rw2 with the other backup branches after publishing.
 
 ## Waiting on Guy (only what blocks a step above)
 - Nothing blocks the release: publishing, the PC switch and CI-only fix pushes are approved (laz-1400 Evidence).
