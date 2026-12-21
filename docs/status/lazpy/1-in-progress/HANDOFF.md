@@ -9,19 +9,18 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| PC lane part 2 (step 9b + part 1 steps 3-4, brief docs/briefs/p14-pc15b.md, base 227a50c) started 19:44 (laz-1400) | sonnet a6ca9034816ebd2db | main | report /tmp/libazahar-py-pc15b-report.md |
+| 9b fresh-clone check on the PC, rerun after the GPU driver restart (runs/p14/pc15b/job/clone3.sh, bundle 61c4a35, memory guard) (laz-1400) | Mac task bfr6woajh | main | `clone_check rc` line in runs/p14/pc15b/clone3.out |
 
 - live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. (laz-1400) Step 10 done (runs/p14/pre3; needles in the scratchpad, never in the repo): only FAIL 10 (restage at
-   the final commit) and FAIL 12 = the 37 accepted plan paths after the amend. PC lane part 2 running (PC memory freed 19:43;
-   the peer VM is off; never use WSL on the PC, its F: drive is full).
-2. After the PC lane passes: copy its fixture to runs/p14/fixture-win/v1.5.0; step 11 final pre-push on the tag
-   commit, then step 12 (gated push check, push, tag, gh release, download and compare), 13, 14 per phase-14.md
-   section 4. Staged files: runs/release/v1.5.0 (restaged from 30bc43f).
-3. After publishing: delete main-before-g13/p14rw/p14rw2/p14rw3, write the GitHub Support purge text for Guy,
-   flip the "staged" wording (README:10, STATUS:3/:10, docs/CI.md:56), PC switch, ClearCache, republish.
+1. (laz-1400) Read runs/p14/pc15b/clone3.out (9b: clone ok, pytest summary, skips_check --list w7, guard.log). A fix
+   only in tests/workflows; then step 4 cleanup on the PC (D:\lazpy\p14\pc15\repo\build, the clone's build output).
+2. Final: commit records, restage from that final HEAD (mkrelease; only build-files + SHA256SUMS may differ), final
+   pre-push (`sh runs/p14/pre.sh runs/p14/pre4 < <scratchpad>/needles.txt`; expect FAIL 12 = 37 only), then step 12
+   (gated push check, push, P2 test-windows green, tag, gh release, download + compare), 13, 14 (phase-14.md section 4).
+3. After publishing: delete main-before-g13/p14rw/p14rw2/p14rw3, write the GitHub Support purge text for Guy, flip
+   "staged" wording (README:10, STATUS:3/:10, docs/CI.md:56), PC switch + tell 3DS-MCP/3DP/Gen3D, ClearCache, republish.
 
 ## Waiting on Guy (only what blocks a step above)
 - Nothing blocks the release: publishing, the PC switch and CI-only fix pushes are approved (laz-1400 Evidence).
