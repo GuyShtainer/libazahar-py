@@ -25,7 +25,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 
 ## Waiting on Guy (only what blocks a step above)
 - Nothing blocks the release: publishing, the PC switch and CI-only fix pushes are approved (laz-1400 Evidence).
-- Older, not blocking: laz-845 N5; GitHub Support purge of pre-rewrite commits; brew unpin openssl@3 (after the
+- Older, not blocking: GitHub Support purge of pre-rewrite commits (after the release: main writes the text, Guy sends it); brew unpin openssl@3 (after the
   release); actionlint on the PC.
 The full list is generated into `docs/status/README.md`.
 
