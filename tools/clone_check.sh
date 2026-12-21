@@ -119,7 +119,7 @@ make_cenv() {
     echo '#!/bin/sh'
     if [ "$WIN" -eq 1 ]; then
       printf 'exec env -i HOME=%s PATH=%s MSYSTEM=MINGW64 LANG=en_US.UTF-8' "$(q "$HOME")" "$(q "$PYBIN:/mingw64/bin:/usr/bin:/bin")"
-      for name in SystemRoot SYSTEMROOT SystemDrive SYSTEMDRIVE windir WINDIR COMSPEC ComSpec PATHEXT LOCALAPPDATA APPDATA USERPROFILE TEMP TMP; do
+      for name in SystemRoot SYSTEMROOT SystemDrive SYSTEMDRIVE windir WINDIR COMSPEC ComSpec PATHEXT LOCALAPPDATA APPDATA USERPROFILE USERNAME TEMP TMP; do
         eval "val=\${$name:-}"
         [ -z "$val" ] || printf ' %s=%s' "$name" "$(q "$val")"
       done
