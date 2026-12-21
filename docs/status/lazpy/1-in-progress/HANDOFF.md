@@ -14,7 +14,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. (laz-1400 step 13) Read the macOS rerun. If the save-state leak check fails again with the released host, find the cause; do not raise the limit.
+1. (laz-1400 step 13) macOS rerun: done 01:48, 0 failed. If the save-state leak check fails again later, find the cause; do not raise the limit.
 2. (laz-1400 step 13) PC no-compiler clone from GitHub at v1.5.0: script `runs/p14/pc15b/job5/clone5.sh`, sent up with `runs/p8/bin/pc` to sub-folder j5 of pc15b, after the
    smoke. The PC's other user gives a gap of about 25 minutes
    between 03:00 and 05:00 and says when it starts; send it one line when the suite is done, so it lifts its hold.
