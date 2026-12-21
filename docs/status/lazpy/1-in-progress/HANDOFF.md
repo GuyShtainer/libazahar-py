@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 01:24 (main loop; v1.5.0 is published, the PC switch is in place, phase 15 is being built)
+As of: 2026-12-22 01:29 (main loop; v1.5.0 is published, the PC switch is done, phase 15 is being built)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,10 +10,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | macOS live rerun with the released host, 50923364774 (laz-1400) | GitHub | main | completed; expect 0 failed |
-| PC boot smoke of the new install, waits for at most one emulator copy (laz-1400) | scratchpad smokewait.sh, task bcvi5ra8v | main | GATE lane-pc PC PASS |
 | combined touch + C-stick + keys live step (laz-1500) | .claude/worktrees/combo15 | a2debe095590df945 | hands back |
 | a failed live ending still writes why (laz-1510) | .claude/worktrees/end15 | a32692ba5759a8053 | hands back |
-| commit-memory check at live admission (laz-1510) | .claude/worktrees/admit15 | adef7ea5370b7aa99 | hands back |
 
 - live-remote-out/ in the repo root is another session's; leave it.
 
@@ -22,12 +20,11 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 2. (laz-1400 step 13) PC no-compiler clone from GitHub at v1.5.0: script `runs/p14/pc15b/job5/clone5.sh`, sent up with `runs/p8/bin/pc` to sub-folder j5 of pc15b, after the
    smoke. The PC's other user gives a gap of about 25 minutes
    between 03:00 and 05:00 and says when it starts; send it one line when the suite is done, so it lifts its hold.
-3. (laz-1400 step 14) After the smoke PASS: tell the two PC users, add the toolkit's docs/pc-worker/lanes/SR.md entry (local commit, no push).
-4. (laz-1400) Close: delete main-before-g13/p14rw/p14rw2/p14rw3 (their old ids are checked), ClearCache for own data (runs/p14 scratch, the old
+3. (laz-1400) Close: delete main-before-g13/p14rw/p14rw2/p14rw3 (their old ids are checked), ClearCache for own data (runs/p14 scratch, the old
    phase 8 and 9 worktrees, PC D:\lazpy\p14), republish the page, move laz-1400 to 5-done.
-5. (laz-1500, laz-1510) Merge the three lanes (one USING.md, different rows), fast suite, probe test 7, then docs/briefs/p15-pc15.md with <sha>
+4. (laz-1500, laz-1510) Merge combo15 and end15 (admit15 is in main; one USING.md, different rows), fast suite, probe test 7, then docs/briefs/p15-pc15.md with <sha>
    filled, then one opus as-built review. Pushing phase 15 and its PC install need Guy's word.
-6. Gen3D isn't running: when it returns, tell it the PC is on lazpy.4 and its own save states need a check.
+5. Gen3D isn't running: when it returns, tell it the PC is on lazpy.4 and its own save states need a check.
 
 ## Waiting on Guy (only what blocks a step above)
 - GitHub Support request: the text and the 5 old commit ids are ready in runs/p14/purge/ (request.txt, old-ids.txt); Guy sends it.

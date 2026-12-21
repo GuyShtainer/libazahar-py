@@ -111,6 +111,7 @@ PASS; the release-legal-audit says shippable. Plan: docs/plans/phase-14.md.
 - 2026-12-22 01:24 PC shared install switched 01:20:09-01:20:33: native.win_lib deploy-win-76f6a295f3, py.root deploy-py-85d3a695f0, lazfp Mac = PC
   e831daa6e99a, stamp_mismatch empty for native and py. The boot smoke failed twice on "Failed to allocate Stream buffer": three copies of a peer
   session were on the card (limit two). It reruns by itself when at most one copy runs. Lesson: count the copies before a smoke, not after.
+- 2026-12-22 01:28 PC boot smoke on the switched install, one other copy running: `GATE lane-pc PC PASS: host=pcn:3dcbd788a6 fp=e831daa6 wall=4s` (300 frames, A seen). The switch (step 14) is done; both PC users told.
 
 ## Pointers
 - Plan section: docs/plans/phase-14.md; the v1.4.0 route: docs/status/lazpy/5-done/911-*.md, 912-*.md
