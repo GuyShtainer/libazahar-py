@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-21 16:42 (main loop)
+As of: 2026-12-21 16:48 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -11,7 +11,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 |---|---|---|---|
 | waiter: PC free RAM >= 2.9 GB (a peer session's WSL VM holds ~10 GB) for pc15 part 2 (laz-1400) | Mac task b51zwbmqp | main | RAM free or 3 h |
 | 9a Mac fresh clone + 9c runner simulation (laz-1400) | runs/p14/clone/mac.sh, task b1pdef9fj, Mac lock p14-clone | main | runs/p14/clone/mac.out, sim.out |
-| step 11 assets legal audit (laz-1400) | runs/p14/audit-brief-v1.5.0.md | a9414793f7ba0e3c6 (opus) | runs/reviews/release-legal-audit-v1.5.0.md |
 
 - live-remote-out/ in the repo root is another session's; leave it.
 
