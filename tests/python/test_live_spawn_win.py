@@ -155,7 +155,27 @@ def test_free_ram_need_is_two_gb_plus_point_six_per_copy(monkeypatch: pytest.Mon
     with pytest.raises(HostError, match="free RAM 3.1 GB, need 3.2 GB"):
         _live_win.check_ram(1)
     monkeypatch.setenv("LAZ_LIVE_FREE_GB", "3.3")
+    monkeypatch.setenv("LAZ_LIVE_FREE_COMMIT_GB", "3.3")
     _live_win.check_ram(1)
+
+
+def test_low_commit_headroom_is_refused_after_the_ram_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D8: RAM passes, commit 1.2 GB < 2 GB + 0.6 GB refuses with the commit text; 3.3 GB passes."""
+    from libazahar import _live_win
+    monkeypatch.setenv("LAZ_LIVE_TESTING", "1")
+    monkeypatch.setenv("LAZ_LIVE_FREE_GB", "6.7")
+    monkeypatch.setenv("LAZ_LIVE_FREE_COMMIT_GB", "1.2")
+    with pytest.raises(HostError, match=r"commit headroom 1\.2 GB, need 2\.6 GB \(free RAM 6\.7 GB\): "
+                                        "close programs that use much virtual memory"):
+        _live_win.check_ram(0)
+    monkeypatch.setenv("LAZ_LIVE_FREE_COMMIT_GB", "3.3")
+    _live_win.check_ram(0)
+
+
+@_ON_WINDOWS
+def test_the_real_commit_reading_is_sane() -> None:
+    from libazahar import _live_win
+    assert 0 < _live_win.free_commit_gb() < 1024
 
 
 @_ON_WINDOWS
