@@ -66,52 +66,15 @@ runs/wt-m	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy 
 dl	standing download cache (tools/fetch.sh; ClearCache ASK)	2026-12-08	never (rebuildable cache)
 build-core	standing core build (ClearCache ASK)	2026-12-08	never (rebuildable cache)
 build	standing host build	2026-12-08	never (rebuildable cache)
-/tmp/libazahar-py-p10-live-report.md	laz-1002 lane report (L1)	2026-12-15	R as-built review reads it
-/tmp/libazahar-py-p10-l0-report.md	laz-1001 lane report (L0)	2026-12-15	L2 brief written
-/tmp/libazahar-py-p10-harden-report.md	laz-1005 lane report (L4)	2026-12-15	R as-built review reads it
-/tmp/libazahar-py-p10-recipe-report.md	laz-1004 lane report (L3)	2026-12-15	R as-built review reads it
-/tmp/libazahar-py-p10-pc-report.md	laz-1003 lane report (L2 part 1)	2026-12-15	R as-built review reads it
-/tmp/libazahar-py-p10-pc2-report.md	laz-1003 lane report (L2 part 2)	2026-12-15	R as-built review reads it
-/tmp/libazahar-py-p10-cstick-report.md	laz-1007 lane report	2026-12-15	phase 10 close
-/tmp/libazahar-py-p10-f1-report.md	laz-1006 F1 report	2026-12-15	phase 10 close
-/tmp/libazahar-py-p10-f1-gate.log	laz-1006 F1 gate log	2026-12-15	phase 10 close
-/tmp/libazahar-py-p10-dll-report.md	laz-1009	2026-12-15	phase 10 closes
 runs/p11	laz-1100 phase 11 run output (one folder per lane)	2026-12-15	phase 11 closes
-/tmp/libazahar-py-p11-gold-report.md	laz-1100 step 0 golden report	2026-12-15	phase 11 closes
-/tmp/libazahar-py-p11-host7-report.md	laz-1103 L2a report	2026-12-15	phase 11 closes
-/tmp/libazahar-py-p11-live-report.md	laz-1110 L4 report	2026-12-15	phase 11 closes
-/tmp/libazahar-py-p11-app-report.md	laz-1109 L3a report	2026-12-15	phase 11 closes
-/tmp/libazahar-py-p11-bootx-report.md	laz-1106 L3b report	2026-12-15	phase 11 closes
-/tmp/libazahar-py-p11-mem-report.md	laz-1101 L1 report	2026-12-15	phase 11 closes
-/tmp/libazahar-py-p11-host7b-report.md	laz-1104 L2b report	2026-12-15	phase 11 closes
-/tmp/libazahar-py-p11-live2a-report.md	laz-1110 L7a report	2026-12-15	phase 11 closes
-/tmp/libazahar-py-p11-d2-report.md	laz-1100 D2 report	2026-12-15	phase 11 closes
-/tmp/libazahar-py-p10-m4-report.md	laz-1000 M4 end-to-end proof report	2026-12-15	phase 10 closes
-/tmp/libazahar-py-p11-motion-a-report.md	laz-1105 L5a lane report	2026-12-15	lane merged and its findings recorded
-/tmp/libazahar-py-p11-motion-b-report.md	laz-1105 L5b lane report	2026-12-15	D3 done and 1105 closed
-/tmp/libazahar-py-p11-d3-report.md	laz-1105 D3 PC report	2026-12-15	phase 11 R done
 runs/p11/d3	laz-1105 D3 PC logs and scripts	2026-12-15	phase 11 R done
-/tmp/libazahar-py-p11-live2b-report.md	laz-1110 L7b report	2026-12-15	phase 11 R done
 runs/p11/d4	laz-1110 D4 PC logs and scripts	2026-12-15	phase 11 R done
-/tmp/libazahar-py-p11-fix-a-report.md	laz-1100 lane F part a report	2026-12-15	phase 11 closed
-/tmp/libazahar-py-p11-fix-b-report.md	laz-1100 lane F part b report	2026-12-15	phase 11 closed
 runs/p11/d4f	laz-1100 final D4 PC logs	2026-12-15	phase 11 closed
-/tmp/libazahar-py-p11-d4-report.md	laz-1110 PC check report	2026-12-15	phase 11 closed
 runs/p11-e2e	laz-1100 E2E proof outputs (mac, pc)	2026-12-15	the phase 11 release ships
-/tmp/libazahar-py-p11-e2e-report.md	laz-1100 E2E lane report	2026-12-15	phase 11 closed
 runs/p11/rawleak	laz-1100 raw-state leak lane logs and probe	2026-12-15	phase 11 closed
 runs/p11/winreap	laz-1100 Windows teardown lane logs and probe	2026-12-15	phase 11 closed
-/tmp/libazahar-py-p11-d4f-report.md	laz-1100 final D4 report (copied to docs/reviews)	2026-12-15	phase 11 closed
-/tmp/libazahar-py-phase-12-plan.md	laz-1200 plan draft, copied to docs/plans/phase-12.md	2026-12-15	phase 12 closed
-/tmp/libazahar-py-phase-12-review.md	laz-1200 plan review, copied to docs/reviews	2026-12-15	phase 12 closed
 runs/p12	laz-1200 phase 12 lane logs (app, spikes, deploys)	2026-12-15	phase 12 closed
-/tmp/libazahar-py-p11-winreap-report.md	laz-1100 Windows teardown report, copied to docs/reviews	2026-12-15	phase 11 closed
-/tmp/libazahar-py-p12-app-report.md	laz-1200 L0 report, copied to docs/reviews	2026-12-15	phase 12 closed
-/tmp/libazahar-py-p12-s3-report.md	laz-1114 spike S3 report, copied to docs/reviews	2026-12-15	phase 12 closed
-/tmp/libazahar-py-p12-s2-report.md	laz-1113 spike S2 report, copied to docs/reviews	2026-12-15	phase 12 closed
 runs/p11/close	laz-1100 phase 11 PC close logs	2026-12-15	phase 11 closed
-/tmp/libazahar-py-p11-rawleak-report.md	laz-1100 leak lane report, copied to docs/reviews	2026-12-15	phase 11 closed
-/tmp/libazahar-py-p11-close-report.md	laz-1100 PC close report, copied to docs/reviews	2026-12-15	phase 11 closed
 runs/p12/d2	laz-1200 D2 PC deploy scripts, repo snapshot for the PC, logs	2026-12-15	phase 12 closed
 runs/p12/stereo-py	laz-1113 L3a gate logs and shots	2026-12-15	phase 12 closed
 runs/p12/e2e-lane	laz-1113/1114 E end-to-end run: mac logs, stereo/mic work folders, RED log	2026-12-16	phase 12 closed
