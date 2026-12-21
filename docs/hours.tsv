@@ -493,3 +493,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-21	laz-1400 main: crash causes C/D fixed (worker os._exit), test kills to SIGUSR2, check run	phase-14	main	opus	main	build	14:03	14:19	0.27	date
 2026-12-21	laz-1400 main: leak found after push, history rewrite of 5 commits, records	phase-14	main	opus	main	process	14:18	14:47	0.48	date
 2026-12-21	laz-1400 main: 4b host zips, CI wait, 4a attested core verified, pc15 brief, learn	phase-14	main	opus	main	build	14:32	15:25	0.88	date
+2026-12-21	laz-1400 main: step 5 read, step 8 staged, fetch.sh pins, records	phase-14	main	opus	main	build	15:59	16:39	0.67	date
