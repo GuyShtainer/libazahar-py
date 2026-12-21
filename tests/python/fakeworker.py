@@ -82,7 +82,7 @@ def handle_run(view, conn):
             kernel32.TerminateProcess.argtypes = [ctypes.c_void_p, ctypes.c_uint]
             kernel32.TerminateProcess(kernel32.GetCurrentProcess(), 0xC0000005)
         else:
-            os.kill(os.getpid(), signal.SIGSEGV)
+            os.kill(os.getpid(), signal.SIGUSR2)   # not SIGSEGV: no crash report (proc_helpers.CRASH_SIGNAL)
         time.sleep(30)
     if MODE == "hang":
         for _ in range(5):

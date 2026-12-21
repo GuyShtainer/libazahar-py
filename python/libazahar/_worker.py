@@ -234,12 +234,25 @@ _OPS = {"start": _op_start, "run": _op_run, "set_input": _op_set_input, "shot": 
         "watch": _op_watch, "mic_feed": _op_mic_feed, "mic_info": _op_mic_info, "reset": _op_reset, "probe": _op_probe, "stats": _op_stats, "close": _op_close}
 
 
+def _flush_std() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.flush()
+        except (OSError, ValueError, AttributeError):
+            pass
+
+
 def _leave(code: int = 0) -> int:
-    """End on the parent's death (EOF or a broken pipe). Windows: ``hard_exit``, as after ``close``, because the DLL
-    detach of the core and the GPU driver can hang; elsewhere return so ``main`` ends normally."""
+    """End after ``close`` or on the parent's death (EOF or a broken pipe) without the normal interpreter exit.
+    Windows: ``hard_exit``, because the DLL detach of the core and the GPU driver can hang. Elsewhere ``os._exit``: a
+    normal exit runs the core's C++ static destructors, and they crash, with the emulator still up (no ``azh_close``:
+    SIGSEGV in ``__cxa_finalize_ranges``) and even after ``azh_close`` (SIGABRT: ``~System`` -> ``~CheatEngine``
+    faults, and dynarmic's fault thread finds its mutex already destroyed). Each crash is a report and a macOS dialog."""
     if _WIN:
         hard_exit(code)
-    return code
+    _flush_std()
+    os._exit(code)
+    return code                         # reached only when a test replaces os._exit
 
 
 def _serve(conn: Connection, lib: ctypes.CDLL) -> int:
@@ -264,9 +277,7 @@ def _serve(conn: Connection, lib: ctypes.CDLL) -> int:
         except (BrokenPipeError, OSError):
             return _leave()
         if op == "close":
-            if _WIN:
-                hard_exit()             # only now: azh_close has run and its reply is in the pipe
-            return 0
+            return _leave(0)            # only now: azh_close has run and its reply is in the pipe
     return 1
 
 
@@ -327,11 +338,7 @@ def hard_exit(code: int = 0) -> None:
     """Windows: ``TerminateProcess(GetCurrentProcess(), code)``. It skips the DLL detach of the core and the GPU driver,
     which can hang on exit. Call it only after the ``close`` reply has been written to the pipe (``azh_close`` ran
     first). The slot HANDLE closes with the process."""
-    for stream in (sys.stdout, sys.stderr):
-        try:
-            stream.flush()
-        except (OSError, ValueError, AttributeError):
-            pass
+    _flush_std()
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.GetCurrentProcess.restype = ctypes.c_void_p
     kernel32.TerminateProcess.argtypes = [ctypes.c_void_p, ctypes.c_uint]

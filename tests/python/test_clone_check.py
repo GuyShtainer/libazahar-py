@@ -1,12 +1,18 @@
 """tools/clone_check.sh --dry-run: the --app-dir deviation prints its copy on both routes. No clone, no emulator."""
 from __future__ import annotations
 
+import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 REPO = Path(__file__).resolve().parents[2]
+# the Windows route checks the PC's venv (LAZ_WIN_PY, else C:\lazpy\venv) before the dry run prints anything
+NO_PC_VENV = sys.platform == "win32" and not os.environ.get("LAZ_WIN_PY") \
+    and not Path(r"C:\lazpy\venv\Scripts\python.exe").exists()
+need_pc_venv = pytest.mark.skipif(NO_PC_VENV, reason="no PC venv: clone_check's Windows route needs LAZ_WIN_PY; the PC runs it")
 
 
 def dry_run(tmp_path: Path, *extra: str) -> subprocess.CompletedProcess:
@@ -15,6 +21,7 @@ def dry_run(tmp_path: Path, *extra: str) -> subprocess.CompletedProcess:
 
 
 @pytest.mark.parametrize("route", [[], ["--no-build"]], ids=["build", "no-build"])
+@need_pc_venv
 def test_app_dir_copies_the_source_app_over_the_release_app(tmp_path: Path, route: list) -> None:
     done = dry_run(tmp_path, "--app-dir", "/apps/src", *route)
     assert done.returncode == 0, done.stderr
@@ -24,6 +31,7 @@ def test_app_dir_copies_the_source_app_over_the_release_app(tmp_path: Path, rout
     assert done.stdout.index("step app-dir:") < done.stdout.index("step pytest:")
 
 
+@need_pc_venv
 def test_without_app_dir_nothing_is_copied(tmp_path: Path) -> None:
     done = dry_run(tmp_path)
     assert done.returncode == 0 and "app-dir" not in done.stdout

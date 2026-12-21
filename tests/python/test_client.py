@@ -1,6 +1,5 @@
 """WorkerClient against the fake worker (no emulator)."""
 import os
-import signal
 import sys
 import time
 from pathlib import Path
@@ -10,7 +9,7 @@ import pytest
 from libazahar import _map
 from libazahar._client import Wait, WorkerClient, worker_python
 from libazahar.errors import GuestError, HostCrashed, HostError, HostTimeout
-from proc_helpers import WIN, pid_alive
+from proc_helpers import CRASH_SIGNAL, WIN, pid_alive
 
 FAKE = Path(__file__).resolve().parent / "fakeworker.py"
 PKG = Path(__file__).resolve().parents[2] / "python"
@@ -83,7 +82,7 @@ def test_segv_is_host_crashed_within_a_second(tmp_path):
     if WIN:                                             # no signals: the NTSTATUS is the exit code
         assert caught.value.signal is None and caught.value.returncode == 0xC0000005
     else:
-        assert caught.value.signal == signal.SIGSEGV
+        assert caught.value.signal == CRASH_SIGNAL
     assert raised - died < 1.0 and not alive(client.pid)
 
 

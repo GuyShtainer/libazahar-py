@@ -90,6 +90,8 @@ SRC_NOTICES = [
     (r"bloc97", "bloc97", "MIT", True),
     (r"BreadFish64", "BreadFish64", "MIT", True),
     (r"Pixellizer", "The Pixellizer Group", "MIT", True),
+    (r"Copyright 20\d\d libazahar-py", "libazahar-py (our own new files, lazpy_debug.h/.cpp, patch 0020)",
+     "GPL-2.0-or-later", False),
     (r"Advanced Micro Devices", "Advanced Micro Devices, Inc. (the VMA SRW-lock class in vk_common.cpp, patch 0013)", "MIT", True),
 ]
 # COPYING.NEWLIB of newlib 4.6.0 (sourceware newlib-cygwin.git, tag newlib-4.6.0; equal to devkitPro/newlib at b14e2e7)
@@ -234,7 +236,7 @@ def licence_text(src: Path, spec: object) -> str:
     return "\n".join((ext / path).read_text(errors="replace").split("\n")[first - 1:last])
 
 
-def component_section(name: str, src: Path, libs: set[str]) -> str:
+def component_section(name: str, src: Path, libs: set[str], patch_names: list[str] = ()) -> str:
     folder, specs, short, own_libs, extra = COMPONENTS[name]
     use = "linked (static)" if libs & set(own_libs) else "headers only"
     out = [f"### {name}\n", f"Folder: `externals/{folder}`. Use: {use}. Licence: {short}.\n"]
@@ -244,6 +246,9 @@ def component_section(name: str, src: Path, libs: set[str]) -> str:
         out.append(extra + "\n")
     if name == "faad2":
         out.append("Copyright (C) 2003-2005 M. Bakker, Nero AG, http://www.nero.com\n")
+    changes = component_changes(list(patch_names), folder) if patch_names else ""
+    if changes:
+        out.append(changes)
     return "\n".join(out)
 
 
@@ -346,6 +351,55 @@ def read_member_deep(snap: Path, kind: str) -> str | None:
 
 PATCH_DIR = Path(__file__).resolve().parent.parent / "core" / "patches"
 OWN_NOTICE = "\n+// Modified by libazahar-py"
+FILE_RE = re.compile(r"(?m)^\+\+\+ b/")
+ADDED_NOTICE_RE = re.compile(r"(?m)^\+.*Modified by libazahar-py")
+
+
+def patched_files(patch_names: list[str]) -> tuple[dict[str, list[str]], set[str]]:
+    """Return (path -> the patches that change it, the paths some patch gives a 'Modified by' line)."""
+    touched: dict[str, list[str]] = {}
+    noticed: set[str] = set()
+    for name in patch_names:
+        path = PATCH_DIR / name
+        if not path.is_file():
+            die(f"patch {name} named in build.inputs is not in {PATCH_DIR}")
+        for chunk in FILE_RE.split(path.read_text(encoding="utf-8"))[1:]:
+            rel = chunk.split("\n", 1)[0].strip()
+            touched.setdefault(rel, []).append(name[:4])
+            if ADDED_NOTICE_RE.search(chunk):
+                noticed.add(rel)
+    return touched, noticed
+
+
+def no_notice_clause(patch_names: list[str]) -> str:
+    """'; patch 0020 also changes `a` and `b`, which carry no in-file notice yet' for files no patch gives a notice."""
+    touched, noticed = patched_files(patch_names)
+    bare: dict[str, list[str]] = {}
+    for rel in sorted(set(touched) - noticed):
+        bare.setdefault(touched[rel][-1], []).append(f"`{rel}`")
+    out = []
+    for patch, files in sorted(bare.items()):
+        listed = files[0] if len(files) == 1 else ", ".join(files[:-1]) + " and " + files[-1]
+        out.append(f"patch {patch} also changes {listed}, which carr{'ies' if len(files) == 1 else 'y'} no in-file "
+                   "notice yet")
+    return "".join("; " + part for part in out)
+
+
+def component_changes(patch_names: list[str], folder: str) -> str:
+    """'Changed by patch 0020 (7 files ...).' for the files under externals/<folder>/ (deepest component folder wins)."""
+    touched, noticed = patched_files(patch_names)
+    folders = sorted((c[0] for c in COMPONENTS.values()), key=len, reverse=True)
+    counts: dict[str, int] = {}
+    for rel, patches in touched.items():
+        owner = next((f for f in folders if rel.startswith(f"externals/{f}/")), None)
+        if owner == folder:
+            for patch in sorted(set(patches)):
+                counts[patch] = counts.get(patch, 0) + 1
+    if not counts:
+        return ""
+    listed = ", ".join(f"patch {k} ({v} file{'s' if v > 1 else ''})" for k, v in sorted(counts.items()))
+    return (f"Changed by {listed}; each changed file carries a 'Modified by libazahar-py' line, and the changes are "
+            "under this component's licence.\n")
 
 
 def notice_sentence(patch_names: list[str]) -> str:
@@ -360,11 +414,12 @@ def notice_sentence(patch_names: list[str]) -> str:
             die(f"patch {name} named in build.inputs is not in {PATCH_DIR}")
         if OWN_NOTICE in path.read_text(encoding="utf-8"):
             own.append(name[:4])
+    tail = no_notice_clause(patch_names)
     if not own:
-        return "(patch 0000)"
+        return f"(patch 0000{tail})"
     if len(own) == 1:
-        return f"(patch 0000; patch {own[0]} adds its own for the files it changes)"
-    return f"(patch 0000; patches {', '.join(own[:-1])} and {own[-1]} add their own for the files they change)"
+        return f"(patch 0000; patch {own[0]} adds its own for the files it changes{tail})"
+    return f"(patch 0000; patches {', '.join(own[:-1])} and {own[-1]} add their own for the files they change{tail})"
 
 
 def header_section(inputs: dict[str, str], commit: str, target: str = "mac") -> str:
@@ -471,7 +526,7 @@ def build(args: argparse.Namespace) -> str:
     parts = [header_section(inputs, pin.get("AZAHAR_COMMIT", "?"), args.target), src_section(scan_src(tree, src_files)),
              "## Components\n"]
     for name in sorted(comps - {"open_source_archives"}):
-        parts.append(component_section(name, src, libs))
+        parts.append(component_section(name, src, libs, [k[6:] for k in sorted(inputs) if k.startswith("patch ")]))
     parts.append(openssl_section(Path(args.openssl), inputs.get("openssl_version", "?"), args.target))
     if "open_source_archives" in comps:
         parts.append(archives_section(tree, Path(args.sysarch), Path(args.ofl) if args.ofl else None,

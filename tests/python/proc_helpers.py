@@ -8,6 +8,10 @@ import sys
 from typing import List, Sequence
 
 WIN = sys.platform == "win32"
+# A signal death that writes no crash report: a SIGSEGV kill of a Python.app process makes macOS write a report
+# and pop a "Python quit unexpectedly" dialog every run. SIGUSR2 ends the process by signal the same way (the
+# host maps any signal alike); test_errors checks the SIGSEGV name mapping with a faked -11.
+CRASH_SIGNAL = signal.SIGUSR2 if not WIN else None
 STILL_ACTIVE = 259
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 PROCESS_SUSPEND_RESUME = 0x0800

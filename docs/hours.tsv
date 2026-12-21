@@ -490,3 +490,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-18	laz-1400 legal audit source half	phase-14	a401b1fa52b32519d	opus	review	process	11:27	11:31	0.07	transcript
 2026-12-18	laz-1400 main: P1, rewrite 2, legal notes, SlowStop wrap-up	phase-14	main	opus	main	process	11:16	11:31	0.25	date
 2026-12-21	laz-1400 main: core-win64 notices fix, NOTICES 4d, crash-report triage	phase-14	main	opus	main	build	13:53	14:03	0.17	date
+2026-12-21	laz-1400 main: crash causes C/D fixed (worker os._exit), test kills to SIGUSR2, check run	phase-14	main	opus	main	build	14:03	14:19	0.27	date

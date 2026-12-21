@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import os
-import signal
 import sys
 import threading
 import time
@@ -11,7 +10,7 @@ import pytest
 
 import d_helpers as dh
 from libazahar import HostCrashed, HostTimeout
-from proc_helpers import WIN, hard_kill, pid_alive, suspend
+from proc_helpers import CRASH_SIGNAL, WIN, hard_kill, pid_alive, suspend
 
 pytestmark = pytest.mark.slow
 
@@ -25,7 +24,7 @@ def test_sigsegv_raises_host_crashed_fast(host_paths, workdir):
             if WIN:                     # no signals: the hard kill (exit code 1) is the crash twin
                 hard_kill(emu.pid)
             else:
-                os.kill(emu.pid, signal.SIGSEGV)
+                os.kill(emu.pid, CRASH_SIGNAL)   # not SIGSEGV: no crash report
 
         timer = threading.Timer(3.0, hit)
         timer.start()
@@ -39,7 +38,7 @@ def test_sigsegv_raises_host_crashed_fast(host_paths, workdir):
         if WIN:
             assert caught.value.signal is None and caught.value.returncode == 1
         else:
-            assert caught.value.signal == signal.SIGSEGV
+            assert caught.value.signal == CRASH_SIGNAL
         assert delay < 1.0 and emu.closed
 
 

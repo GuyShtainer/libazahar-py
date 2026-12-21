@@ -29,3 +29,8 @@ test_live_sd.py::test_clone_mode_is_equal_and_a_write_leaves_the_source_alone =>
 # the 3DS test app needs devkitARM, which a runner does not have; the PC and Mac fresh-clone checks build it
 test_p13_app_symbols.py::test_the_hook_targets_are_symbols_in_the_elf => ^build/testapp\.elf missing: run make testapp
 test_title.py::test_real_test_app_when_built => ^build/testapp\.3dsx is not built here
+# clone_check's Windows dry run needs the PC's venv (GitHub's Windows runners have none); the PC runs them
+test_clone_check.py::test_app_dir_copies_the_source_app_over_the_release_app => ^no PC venv:
+test_clone_check.py::test_without_app_dir_nothing_is_copied => ^no PC venv:
+# the POSIX exit path of the worker; Windows leaves through hard_exit
+test_parent_death.py::test_leave_skips_the_normal_exit_on_posix => ^Windows leaves through hard_exit

@@ -9,20 +9,13 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| fast suite on the notices + clone_check fix (laz-1400) | Mac, runs/p14/main/fast-notices.log, waiter task betigl2xj | main | .sum written |
+| nothing running (laz-1400) | - | main | - |
 
 - live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. (laz-1400) Uncommitted on main: tools/mknotices.py (our lazpy_debug notice row + N1/N2 lines from the patches), NOTICES.md
-   regenerated (step 4d done on the Mac core), test_clone_check Windows skip + allowed-skips/fast.txt, and the crash-report fix
-   (proc_helpers.CRASH_SIGNAL = SIGUSR2 in fakeworker, test_client, test_live_errors). Gate: fast suite green AND no new
-   ~/Library/Logs/DiagnosticReports/Python-*.ips during it; run test_live_errors live too. Commit, push check, push.
-2. Crash causes the peer session relayed from Guy (laz-1400 Evidence 12-21): C exit-time segfault of an orphaned worker (make the worker
-   leave with os._exit once a core is loaded), D dynarmic mach-handler mutex at teardown, E patch 0020 hook reading code
-   through Read32OrNullopt into GPU MMIO (read only plain memory pages). C is host/Python; D and E are core patches = a new
-   core revision (lazpy.5) before the release cores are built. Reply to the peer session when both parts are done.
-3. Rerun core-win64 (workflow_dispatch) after the push; then 4a attestation, host-bin zips, plan steps 5-14 (phase-14.md).
+1. (laz-1400) Push the notices + crash fix commit (push check first), reply to the peer session (both parts done), watch test-windows.
+2. Rerun core-win64 (workflow_dispatch) after the push; then 4a attestation, host-bin zips, plan steps 5-14 (phase-14.md).
 
 ## Waiting on Guy (only what blocks a step above)
 - Nothing blocks the release: publishing, the PC switch and CI-only fix pushes are approved (laz-1400 Evidence).

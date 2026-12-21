@@ -392,3 +392,13 @@ def test_a_failing_kqueue_is_said_and_the_worker_goes_on(capsys):
 def test_the_watch_says_why_it_exits(capsys):
     _worker.wait_for_parent(os.getppid(), lambda code: None, FakeSelect())
     assert "gone: exiting" in capsys.readouterr().err
+
+
+def test_leave_skips_the_normal_exit_on_posix(monkeypatch):
+    """The parent's EOF ends the worker with os._exit: a normal exit would run the core's C++ static destructors with
+    the emulator still up (SIGSEGV in __cxa_finalize_ranges, a crash report each time)."""
+    if sys.platform == "win32":
+        pytest.skip("Windows leaves through hard_exit")
+    codes = []
+    monkeypatch.setattr(_worker.os, "_exit", codes.append)
+    assert _worker._leave(3) == 3 and codes == [3]
