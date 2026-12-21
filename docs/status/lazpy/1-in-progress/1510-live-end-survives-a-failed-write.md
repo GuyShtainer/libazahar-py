@@ -21,15 +21,16 @@ and lock are released, holder.log names the failed step. The same for `last.json
 and the session lives on. Both on Mac and Windows.
 
 ## Evidence
-none yet
 - 2026-12-22 01:24 lanes end15 (sonnet a32692ba5759a8053) and admit15 (sonnet adef7ea5370b7aa99) started from d9fd2c4.
 - 2026-12-22 01:28 admit15 merged (331c89c; sonnet adef7ea5370b7aa99, docs/reviews/p15-admit15-report.md): commit-headroom check after the RAM check
   (2 GB + 0.6 GB placeholder), stat before link in _live_sd.py, the 1 s sleep in test_live_exits.py removed. Gate "58 passed, 8 skipped", two planted
   faults RED. Unproven until the PC lane: the 8 Windows-only tests, the 0.6 GB number, and test_live_exits test_k on Windows without the sleep.
+- 2026-12-22 01:59 end15 merged as 37ef250 (sonnet a32692ba5759a8053, docs/reviews/p15-end15-report.md): gates "107 passed, 6 skipped" and "191 passed, 6 skipped", five planted
+  faults RED plus one for laz-1500. Whole merged tree: fast suite "1113 passed, 19 skipped". The Windows half of the exit gate waits for the PC lane.
 
 ## Pointers
-- Plan section: none yet (with laz-1500, after laz-1400)
-- Review: none yet
+- Plan section: docs/plans/phase-15.md, sections D6 to D8 and lanes L2a, L2b
+- Review: docs/reviews/p15-review.md (plan); as-built review not run yet
 
 ## Lessons and notes
 - 2026-12-21: reported by a peer session (PC session wf6d, code 7d210438a0, about 290k frames). Read from its folder:
