@@ -22,6 +22,7 @@ and the session lives on. Both on Mac and Windows.
 
 ## Evidence
 none yet
+- 2026-12-22 01:24 lanes end15 (sonnet a32692ba5759a8053) and admit15 (sonnet adef7ea5370b7aa99) started from d9fd2c4.
 
 ## Pointers
 - Plan section: none yet (with laz-1500, after laz-1400)

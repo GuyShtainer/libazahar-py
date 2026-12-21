@@ -32,7 +32,8 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 - in-progress: `docs/status/lazpy/1-in-progress/500-phase-5-user-asks.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1400-release-v1-5-0.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1500-live-combined-hold.md`
-- files: 0 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 119 in `5-done/`, 1 in `6-parked/`
+- in-progress: `docs/status/lazpy/1-in-progress/1510-live-end-survives-a-failed-write.md`
+- files: 0 in `3-waiting-on-guy/`, 0 in `4-not-started/`, 119 in `5-done/`, 1 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)

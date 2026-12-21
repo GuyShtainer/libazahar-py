@@ -90,3 +90,7 @@ runs/debug_break	examples/debug_break.py output (remade on every run, small)	202
 runs/p14	laz-1400 release v1.5.0 step outputs (lanes, gates, clones)	2026-12-18	phase 14 closed
 runs/p14/rel15	lane rel15 gate output (fast.log); under runs/p14	2026-12-18	phase 14 closed
 /tmp/libazahar-py-pc15b-report.md	laz-1400 PC lane part 2 report (copied to docs/reviews)	2026-12-21	report read
+.claude/worktrees/combo15	phase 15 lane combo15	2026-12-22	lane merged
+.claude/worktrees/end15	phase 15 lane end15	2026-12-22	lane merged
+.claude/worktrees/admit15	phase 15 lane admit15	2026-12-22	lane merged
+runs/p15	phase 15 lane output	2026-12-22	phase 15 closed

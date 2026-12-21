@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 00:58 (main loop; v1.5.0 is published)
+As of: 2026-12-22 01:24 (main loop; v1.5.0 is published, the PC switch is in place, phase 15 is being built)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,24 +9,24 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| Live CI on 42ecce4: test-windows-live 50919661535, macos-live 50919665810 and 50919670084 (laz-1400 step 13) | GitHub | main | all three completed; read their summary lines |
+| macOS live rerun with the released host, 50923364774 (laz-1400) | GitHub | main | completed; expect 0 failed |
+| PC boot smoke of the new install, waits for at most one emulator copy (laz-1400) | scratchpad smokewait.sh, task b97qmjkoe | main | GATE lane-pc PC PASS |
+| combined touch + C-stick + keys live step (laz-1500) | .claude/worktrees/combo15 | a2debe095590df945 | hands back |
+| a failed live ending still writes why (laz-1510) | .claude/worktrees/end15 | a32692ba5759a8053 | hands back |
+| commit-memory check at live admission (laz-1510) | .claude/worktrees/admit15 | adef7ea5370b7aa99 | hands back |
 
 - live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. (laz-1400 step 13) Read the three CI runs: windows-live `RESULT: PASS`, macos-live 0 failed and 0 errors. A red run gets a CI-only
-   fix (Guy: yes); anything touching released files asks Guy. Push main only after they finish (a push may start new runs):
-   the gated push of the "published" docs, runs/p14/push-7.txt, needles at <scratchpad>/needles.txt (P3).
-   Then the PC no-compiler clone from GitHub at v1.5.0: clone_check `--no-build` with clone4.sh's other arguments.
-2. (laz-1400 step 14; Guy: "Yes, switch and tell them") PC switch, plan section 8. Build first with DRY=1:
-   `deploy_win.py` (CORE_DLL = runs/p14/attested DLL, AZHOST_EXE and HOST_DLL from the v1.5.0 Windows host zip,
-   BUILD_INPUTS = runs/p14/attested/build.inputs), then `deploy_py.py` (CLONE = a PC clone at tag v1.5.0 with the zip's
-   libazhost.dll in build\, BASE = 42ecce4, CORE_FROM = the new deploy-win folder, INPUTS = the same file). Back up STAMP.json.
-   Tell 3DS-MCP, 3DP and Gen3D before the switch; then lazfp Mac = PC, py stamp_mismatch empty, `GATE lane-pc PC PASS`.
-   The last such deploy is described in the laz-1300 Evidence, 12-17 01:04.
-3. Close: delete main-before-g13/p14rw/p14rw2/p14rw3 (their old ids are checked), ClearCache for own data (runs/p14 scratch, PC
-   D:\lazpy\p14), republish the page, move laz-1400 to 5-done.
-4. (laz-1500, laz-1510) Fill <sha> in docs/briefs/p15-{combo15,end15,admit15,pc15}.md with origin/main and start the three Mac lanes.
+1. (laz-1400 step 13) Read the macOS rerun. If the save-state leak check fails again with the released host, find the cause; do not raise the limit.
+2. (laz-1400 step 13) PC no-compiler clone from GitHub at v1.5.0: script `runs/p14/pc15b/job5/clone5.sh`, sent up with `runs/p8/bin/pc` to sub-folder j5 of pc15b, after the
+   smoke. It waits by itself for a minute without any emulator; a peer session was asked for a 25-minute gap.
+3. (laz-1400 step 14) After the smoke PASS: tell the two PC users, add the toolkit's docs/pc-worker/lanes/SR.md entry (local commit, no push).
+4. (laz-1400) Close: delete main-before-g13/p14rw/p14rw2/p14rw3 (their old ids are checked), ClearCache for own data (runs/p14 scratch, the old
+   phase 8 and 9 worktrees, PC D:\lazpy\p14), republish the page, move laz-1400 to 5-done.
+5. (laz-1500, laz-1510) Merge the three lanes (one USING.md, different rows), fast suite, probe test 7, then docs/briefs/p15-pc15.md with <sha>
+   filled, then one opus as-built review. Pushing phase 15 and its PC install need Guy's word.
+6. Gen3D isn't running: when it returns, tell it the PC is on lazpy.4 and its own save states need a check.
 
 ## Waiting on Guy (only what blocks a step above)
 - GitHub Support request: the text and the 5 old commit ids are ready in runs/p14/purge/ (request.txt, old-ids.txt); Guy sends it.
