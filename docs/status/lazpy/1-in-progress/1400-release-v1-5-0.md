@@ -94,6 +94,16 @@ PASS; the release-legal-audit says shippable. Plan: docs/plans/phase-14.md.
   test_leave_skips_the_normal_exit_on_posix (new in this release) was on the fast list but not on w7. Fixed: one line in
   tests/data/allowed-skips/w7.txt; the same junit file rechecked on the Mac gives 0 problems. The PC clone was not run
   again after that one line. 9b closed.
+- 2026-12-22 00:46 final pre-push (runs/p14/pre4) on 42ecce4: only FAIL 12 = the 37 accepted hits; check 13 "4520 blobs, 0 hits".
+  Restage from 42ecce4: only the core-build tar and SHA256SUMS changed.
+- 2026-12-22 00:47 step 12, P2: gated push cb086a7..42ecce4 (32 commits, runs/p14/push-6.txt, no FAIL). test-windows run
+  50918038904: "1060 passed, 37 skipped", skips_check 0 problems, "test-host: 308317 checks, 0 failed".
+- 2026-12-22 00:56 PUBLISHED v1.5.0 (annotated tag on 42ecce4, no-reply identity), 14 assets, not a draft, not a prerelease;
+  downloaded back to runs/p14/dl and identical to runs/release/v1.5.0. https://github.com/GuyShtainer/libazahar-py/releases/tag/v1.5.0
+- 2026-12-22 00:57 step 13 started: dispatched on 42ecce4 test-windows-live 50919661535, macos-live 50919665810 and
+  50919670084 (host=release and host=build). The push-time test-windows-live run had no live.xml (the release was not
+  published yet); its green conclusion proves nothing, read the summary lines. Docs changed to "published" (README,
+  STATUS, docs/CI.md, examples/ci/macos.yml at v1.5.0).
 
 ## Pointers
 - Plan section: docs/plans/phase-14.md; the v1.4.0 route: docs/status/lazpy/5-done/911-*.md, 912-*.md
@@ -115,3 +125,5 @@ PASS; the release-legal-audit says shippable. Plan: docs/plans/phase-14.md.
 - 2026-12-21: unexplained: the second of three runs of test_k_a_source took 445 s (17-20 s otherwise) and passed. Its Python had no child process and 2.9 s of CPU; it ended before a stack dump. The PC's slow D: disk under a peer's build is a guess, not measured. If it returns: `D:\lazpy\p14\pyspy\bin\py-spy.exe dump --pid <base python pid>`.
 - 2026-12-21: BAR1 read 227 of 256 MiB used with one, two and four copies running, so that number does not show how many copies still fit; the count of copies does.
 - 2026-12-21: python.exe crashes at python310.dll+0x10e5d7 in the PC's log are the toolkit's remote build runner (command lines read from the eight newest dumps), not this library.
+- Lesson (12-22): a new test that skips on one system must go on every allowed-skip list that runs it (fast, w7, winlive).
+  The fast list had it and CI was green; the 44-minute PC run ended red on the w7 list only.
