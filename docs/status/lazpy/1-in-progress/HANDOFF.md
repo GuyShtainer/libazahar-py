@@ -10,15 +10,14 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | step 10 pre-push release_check (laz-1400) | runs/p14/pre.sh -> runs/p14/pre1, task b2hc50egd | main | `release_check rc` line |
-| waiter: PC free RAM >= 2.9 GB (a peer session's WSL VM holds ~10 GB) for pc15 part 2 (laz-1400) | Mac task b51zwbmqp | main | RAM free or 3 h |
+| PC lane part 2 (step 9b + part 1 steps 3-4, brief docs/briefs/p14-pc15b.md, base 227a50c) started 19:44 (laz-1400) | sonnet a6ca9034816ebd2db | main | report /tmp/libazahar-py-pc15b-report.md |
 
 - live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
 1. (laz-1400) Step 10 rerun on the new HEAD (runs/p14/pre3; needles in the scratchpad, never in the repo: the
-   bare-word needles were made precise). Expect FAIL 12 = 37 only (the accepted plan paths). When the RAM waiter fires,
-   refresh runs/p14/clone/main.bundle and dispatch sonnet on docs/briefs/p14-pc15b.md (base 72292ed). The peer session
-   will `wsl --terminate Ubuntu` on the PC after its last job and message us; the RAM waiter then fires.
+   bare-word needles were made precise). Expect FAIL 12 = 37 only (the accepted plan paths). PC lane part 2 running (PC memory freed 19:43;
+   the peer VM is off; never use WSL on the PC, its F: drive is full).
 2. After the PC lane passes: copy its fixture to runs/p14/fixture-win/v1.5.0; step 11 final pre-push on the tag
    commit, then step 12 (gated push check, push, tag, gh release, download and compare), 13, 14 per phase-14.md
    section 4. Staged files: runs/release/v1.5.0 (restaged from 30bc43f).
