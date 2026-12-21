@@ -133,6 +133,8 @@ Steps for `do` (joined by `;` or newlines):
 | `wait N` | N | run N frames with the input as it is |
 | `shot` | 0 | a shot of the frame now |
 
+A release that ends a `do` (the last step is a `hold`, `circle`, `cstick`, `motion` or `combo`, or a lone `down` or `up`) is applied exactly at the start of the next frame run (exact inputs on), so the guest sees N whole frames; with `--no-exact` it is set at once, as before.
+
 Debugging (live protocol 6, core lazpy.4; the same calls as `Emulator.regs/step/breakpoints/watchpoints`). `break` and
 `watch` targets are an address or a symbol of `--elf` (`NAME+OFFSET` allowed); `watch` takes `:LEN` (1..4096, default 4)
 and `:r`, `:w` (default) or `:rw`. `--home` lets the `home` step press HOME; `--exact-watch` boots with exact watchpoints
@@ -245,7 +247,7 @@ found the session `busy`, or the holder or worker crashed; 14 the session does n
 carries its end record under `end`).
 
 Folder: `<live root>/<NAME>/` holds `session.json`, `ready.json`, `holder.json`, `last.json` (the last reply), `end.json`,
-`activity.json` (the holder's own idle clock), `recipe-N.txt`, `host.log`, `holder.log`, the shots and `sys/` (the SD card is `sys/Azahar/sdmc`). The live root is
+`activity.json` (the holder's own idle clock), `recipe-N.txt`, `host.log`, `holder.log`, the shots and `sys/` (the SD card is `sys/Azahar/sdmc`). A failed write never skips the rest of an end: the reply, the emulator, the slot and the lock still go, and `holder.log` says which step failed (`end step <name> failed`). If `end.json` cannot be written it is tried once more after the emulator closes; if that fails too, `list` shows `dead` and the next call gets 14. A reply too big to build is replaced by a short one (`ok` false, the same `exit_code`, `error`, and for an end the reason). A reply carries `last_json_failed: true` when `last.json` could not be written (the old file is removed, so `last` says "no reply yet"), and `recipe_failed: true` while the recipe cannot be written (the next successful flush writes everything). The live root is
 `LAZ_LIVE_DIR`, else `~/Library/Caches/libazahar-py/live`. `list` shows `alive`, `booting`, `dead` (the holder is gone and
 left no end record) or `ended:<reason>`, and each row carries `title`, the app's short title from its SMDH (`session.json`
 has the full `title` block: the `Emulator.title` fields; an ELF gives `kind: "unknown"` and an empty title). A new `start` of the name of a dead or ended session moves the old folder to
