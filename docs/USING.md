@@ -127,6 +127,7 @@ Steps for `do` (joined by `;` or newlines):
 | `until FILE TEXT N` | up to N | runs until the SD file FILE (relative, no `..`) holds TEXT (1..255 bytes, spaces allowed; checked every 30 frames), at most N frames. Last step only: a step after it is an error. The reply's `stopped_by` is `sd_text` when it hit, and the automatic last shot is taken where it stopped |
 | `circle X Y N` | N | the circle pad is held at X Y for N frames, then returns to centre |
 | `cstick X Y N` | N | the C-stick is held at X Y (-32767..32767, up is positive) for N frames, then returns to centre; ZL and ZR are keys (`press ZR 6`, `hold ZL 10`) |
+| `combo [touch X Y] [circle X Y] [cstick X Y] [keys KEYS] N` | N | each part given (in any order, each at most once, at least one) goes down on the same frame; after N frames the touch lifts, the sticks centre and the keys go back to the mask held before the step. A part left out is not touched (`down B; combo touch 160 120 30` keeps B held). KEYS join with `+` as in `hold`; HOME is refused (use `home`). Limits as for the separate steps. Needs live protocol 7. Two combos in a row keep the finger down: the lift and the next touch land on one frame and the later one wins; a lift the guest can see needs `wait 1` between them, and the same holds across two `do` calls. A breakpoint or watchpoint stop inside a combo drops the releases (as for `touch` and `cstick`): everything stays held; let go with `up all` for keys and a 1-frame `combo` with the same touch and centred sticks |
 | `motion AX AY AZ GX GY GZ N` | N | the accelerometer (milli-g, 3DS axes, limit 16000, lying flat is `0 0 -1000`) and gyro (milli-degrees per second, limit 1000000) are held for N frames, then return to neutral. Needs a session started with `--motion` (exit 2 otherwise) and live protocol 4. Accel reaches the guest exactly; the gyro only roughly (section 6b) |
 | `home [N]` | N + 1 (default N 6) | HOME is held for N frames like `press`. Needs a session started with `--home` (exit 2, "start the session with --home" otherwise) and live protocol 6 |
 | `wait N` | N | run N frames with the input as it is |
@@ -155,9 +156,9 @@ Limits per `do`: 36,000 frames, 4,096 steps and 64 shots, the automatic one incl
 `threads`, one object per guest thread (`tid`, `pid`, `status`, `status_name`, `core`, `priority`, `is_current`, `pc`,
 `lr`, `sp`, `cpsr`); it needs our core lazpy.2 or later (exit 13 otherwise).
 
-Live protocol number: `session.json`, `ready.json` and the `status` reply carry `protocol` (5 now; a session of an
+Live protocol number: `session.json`, `ready.json` and the `status` reply carry `protocol` (7 now; a session of an
 older version has none, which counts as 1). `until`, `drag`, `--audio` and `threads` need 2, `domains`, `search` and
-`reset` need 3, the `motion` step needs 4, and `--stereo` and `--mic` need 5 (checked on `do` and `shot`, and at `start` against the holder's `ready.json`): on an older session they fail at once with exit 2, "<verb> needs live protocol N: restart the session: it
+`reset` need 3, the `motion` step needs 4, `--stereo` and `--mic` need 5, the `home` step and the debugging calls need 6, and the `combo` step needs 7 (checked on `do` and `shot`, and at `start` against the holder's `ready.json`): on an older session they fail at once with exit 2, "<verb> needs live protocol N: restart the session: it
 runs older code" (stop it and start it again). A session keeps the code it started with, so this happens after an
 upgrade of a session that was already running.
 
