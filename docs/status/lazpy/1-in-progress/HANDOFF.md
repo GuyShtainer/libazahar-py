@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 17:47 (main loop, stopped for a VS Code restart)
+As of: 2026-12-22 18:04 (main loop, stopped for a VS Code restart)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -11,7 +11,6 @@ Nothing runs. Three branches hold work that is not merged; all are committed and
 
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
-| laz-1620 lane w5a, FINISHED and green: the Python base for wireless, tip 9a1ebb5 | .claude/worktrees/p16-w5a; report /tmp/libazahar-py-p16-w5a-report.md, copy runs/p16/w5a/report.md | afabc7be15b52768f | opus | landed (step 2) |
 | laz-1620 lane w5b, HALF DONE: the Wireless class, tip 0e6d5d6 (holds w5a too). 55 fast tests pass; the 16 live tests never ran | .claude/worktrees/p16-w5b; brief docs/briefs/p16-w5b.md; report runs/p16/w5b/report-partial.md | a02f86052749bca26 | opus | live file green twice, report in /tmp |
 | laz-1600 lane e part one, HALF DONE: checks 33 to 38, tip abc1f49. Fast suite 1337 passed; the checks never ran on an emulator | .claude/worktrees/p16-e; brief docs/briefs/p16-e.md; report runs/p16/e/report-partial.md | a8246b33b9adcb725 | opus | both runs green, report in /tmp |
 

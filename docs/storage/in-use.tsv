@@ -93,10 +93,8 @@ runs/p16/fix	laz-1600 lanes fix and fix2: fixed cores and patches, row logs	2026
 runs/p16/reh	laz-1600 rehearsal core tree and build (lazpy.5, not the shipped one)	2026-12-22	step B green
 runs/p16/stepb	laz-1600 step B and rehearsal scratch and logs	2026-12-22	phase 16 closed
 runs/p16/pcfast	laz-1600 logs of the fast test run on the PC	2026-12-22	phase 16 closed
-.claude/worktrees/p16-w5a	laz-1620 lane w5a worktree: wireless Python base	2026-12-22	p16-w5a merged
 runs/p16/w5a	laz-1620 lane w5a output and logs	2026-12-22	phase 16 closed
 .claude/worktrees/p16-e	laz-1600 lane e worktree: end-to-end checks for phase 16	2026-12-22	p16-e merged
 runs/p16/e	laz-1600 lane e output and logs	2026-12-22	phase 16 closed
 .claude/worktrees/p16-w5b	laz-1620 lane w5b worktree: the Wireless class	2026-12-22	p16-w5b merged
 runs/p16/w5b	laz-1620 lane w5b output, logs and lobby state	2026-12-22	phase 16 closed
-/tmp/libazahar-py-p16-w5a-report.md	laz-1620 lane w5a report, until it lands	2026-12-22	p16-w5a landed

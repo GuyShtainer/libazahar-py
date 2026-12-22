@@ -1,24 +1,28 @@
-"""The console user name in the CFG save, patched in place (docs/plans/phase-11.md D8).
+"""The console user name (docs/plans/phase-11.md D8) and the console's own ids in the CFG save, patched in place.
 
 The core's software keyboard answers with this name. The config file is ``0x8000`` bytes: ``u16 entries``, ``u16
-data offset``, then ``{u32 id, u32 offset, u16 size, u16 flags}`` per block. It is never deleted: the core would draw a
-new random console id. The original block is kept in ``config.lazpy-orig`` so a later default run sees it again.
+data offset``, then ``{u32 id, u32 offset, u16 size, u16 flags}`` per block; a block of 4 bytes or less has its data in
+the offset field. The file is never deleted: the core would draw a new random console id. The original name is kept in
+``config.lazpy-orig`` so a later default run sees it again.
 """
 from __future__ import annotations
 
 import struct
 from pathlib import Path
-from typing import Tuple
+from typing import Dict, Tuple
 
 from .errors import ArgumentError, HostError
 
-__all__ = ["MAX_CHARS", "ORIG_SUFFIX", "config_file", "find_block", "patch", "restore", "encode"]
+__all__ = ["MAX_CHARS", "ORIG_SUFFIX", "config_file", "find_block", "patch", "restore", "encode", "console_ids",
+           "set_console_ids"]
 
 USERNAME_BLOCK = 0xA0000
 USERNAME_SIZE = 28             # 10 UTF-16LE chars (20 bytes), a zero u32, the ng_word u32 (cfg.h UsernameBlock)
 MAX_CHARS = 10
 ORIG_SUFFIX = ".lazpy-orig"
 NAND_ID = "0" * 32
+IN_ROW_BYTES = 4                # a block up to this size holds its data in the row's offset field
+CONSOLE_ID_BLOCKS = {0x90000: 8, 0x90001: 8, 0x90002: 4}       # block id: size; the core writes one id into the first two
 
 
 def config_file(workdir: Path) -> Path:
@@ -43,17 +47,25 @@ def encode(text: str) -> bytes:
 
 def find_block(data: bytes, block_id: int = USERNAME_BLOCK) -> Tuple[int, int]:
     """``(offset, size)`` of block ``block_id`` in a config file's bytes; HostError when the table has no such block."""
+    _, offset, size = _row(data, block_id)
+    return offset, size
+
+
+def _row(data: bytes, block_id: int) -> Tuple[int, int, int]:
+    """``(where the block's row starts, its offset field, its size)``; HostError when there is no such block or its data
+    runs past the end."""
     if len(data) < 4:
         raise HostError("the config file is shorter than its header")
     count, _ = struct.unpack_from("<HH", data, 0)
     if 4 + 12 * count > len(data):
         raise HostError("the config file's block table runs past its end")
     for index in range(count):
-        ident, offset, size, _flags = struct.unpack_from("<IIHH", data, 4 + 12 * index)
+        row = 4 + 12 * index
+        ident, offset, size, _flags = struct.unpack_from("<IIHH", data, row)
         if ident == block_id:
-            if offset + size > len(data):
-                raise HostError("the config file's name block runs past its end")
-            return offset, size
+            if size > IN_ROW_BYTES and offset + size > len(data):
+                raise HostError(f"the config file's block 0x{block_id:X} runs past its end")
+            return row, offset, size
     raise HostError(f"the config file has no block 0x{block_id:X}")
 
 
@@ -99,3 +111,34 @@ def restore(path: Path) -> bool:
     except OSError as exc:
         raise HostError(f"cannot restore the config file {path}: {exc.strerror or exc}") from exc
     return True
+
+
+def console_ids(index: int) -> Dict[int, bytes]:
+    """The id blocks of copy ``index``: made up by us and the same on every run. They have the shape the core gives its
+    random ones: a number below 0x10000, and a 64-bit id with that number in its top 16 bits."""
+    number = 0x5A00 + index + 1
+    console_id = (number << 48) | (0x4C5A0000 + index + 1)
+    wide = struct.pack("<Q", console_id)
+    return dict(zip(CONSOLE_ID_BLOCKS, (wide, wide, struct.pack("<I", number))))
+
+
+def set_console_ids(path: Path, index: int) -> None:
+    """Give the config file at ``path`` the fixed console ids of copy ``index``, in place. HostError, with nothing written,
+    when a block is missing or has another size."""
+    try:
+        data = path.read_bytes()
+        writes = [(_data_at(data, block_id), value) for block_id, value in console_ids(index).items()]
+        with open(path, "r+b") as handle:
+            for start, value in writes:
+                handle.seek(start)
+                handle.write(value)
+    except OSError as exc:
+        raise HostError(f"cannot patch the config file {path}: {exc.strerror or exc}") from exc
+
+
+def _data_at(data: bytes, block_id: int) -> int:
+    """Where the data of a console id block starts."""
+    row, offset, size = _row(data, block_id)
+    if size != CONSOLE_ID_BLOCKS[block_id]:
+        raise HostError(f"the config file's block 0x{block_id:X} is {size} bytes, not {CONSOLE_ID_BLOCKS[block_id]}")
+    return row + 4 if size <= IN_ROW_BYTES else offset

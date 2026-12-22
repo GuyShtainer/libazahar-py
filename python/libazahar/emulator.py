@@ -9,12 +9,13 @@ import struct
 import sys
 import warnings
 import weakref
+from dataclasses import dataclass
 from types import MappingProxyType
 from array import array
 from pathlib import Path, PureWindowsPath
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import _abi, _cfg, _cheats, _paths, _wav, elf as _elf
+from . import _abi, _cfg, _cheats, _net_router, _paths, _slots, _wav, elf as _elf
 from ._client import Wait, WorkerClient, reap_process
 from .debug import Breakpoints, Watchpoints
 from ._picture_in import WHICH, camera_ids, load_picture
@@ -42,7 +43,17 @@ EVENT_CAMERA, EVENT_NFC_PLACE, EVENT_NFC_REMOVE = 1, 2, 3       # AZH_EV_* of ho
 Options = Union[Mapping[str, str], Sequence[Tuple[str, str]], None]
 Tag = Union[bytes, bytearray, memoryview, str, Path]
 Picture = Tuple[int, int, Optional[bytes]]                          # (width, height, rgb); (0, 0, None) is black
+IN_GROUP_TEXT = "this copy is in a Wireless group: use link.run, or link.close() first"
 DeviceEvent = Tuple[int, int, int, int, int, Optional[bytes]]       # (frame, kind, cam, w, h, data): the worker's form
+
+
+@dataclass(frozen=True)
+class _Group:
+    """What ``Wireless`` gives each copy it opens: the copy's index in the link (0-7) and the slot held for it, which
+    ``Wireless`` releases itself."""
+
+    index: int
+    slot: _slots.Slot
 
 
 MAX_PROFILE_LINE = 511
@@ -250,6 +261,11 @@ def _clear_sd(sd: Path) -> None:
         shutil.rmtree(sd)
 
 
+def _is_empty_folder(folder: Path) -> bool:
+    """True for a real folder with nothing in it. A symlink is somebody else's folder: False."""
+    return not folder.is_symlink() and not any(folder.iterdir())
+
+
 def _take(path: Path, frames: int) -> Any:
     """The captured audio file as samples (see :func:`_samples`) and the file removed; ``frames`` is the host's count of
     stereo frames, and a file of any other size is a HostError."""
@@ -353,6 +369,8 @@ class Emulator:
     _exact_watch = False
     _camera_boot: Mapping[int, Picture] = MappingProxyType({})      # lens id -> picture, sent after every boot
     _nfc_boot: Optional[bytes] = None       # the tag put on the reader after every boot
+    _group: Optional[_Group] = None         # set for a copy that Wireless opens
+    _in_group = False                       # True while the copy is in a link: only the link runs its frames
     _stop: Optional[StopInfo] = None        # the last debug stop; cleared by the next run, a load or a reset
 
     def __init__(self, app: Union[str, Path], workdir: Union[str, Path], *, sd_seed: Union[str, Path, None] = None,
@@ -361,7 +379,7 @@ class Emulator:
                  elf: Union[str, Path, None] = None, cheats: _cheats.Cheats = None,
                  keyboard_text: Optional[str] = None, motion: bool = False, stereo: bool = False,
                  mic: Union[str, Path, None] = None, home: bool = False, exact_watch: bool = False,
-                 camera: Any = None, nfc: Optional[Tag] = None) -> None:
+                 camera: Any = None, nfc: Optional[Tag] = None, _group: Optional[_Group] = None) -> None:
         self.timeout = _seconds(timeout, "timeout")
         self.boot_timeout = _seconds(boot_timeout, "boot_timeout")
         self._app = Path(app).resolve()
@@ -388,6 +406,7 @@ class Emulator:
         self._mic_check(mic)
         self._camera_boot = _boot_pictures(camera)
         self._nfc_boot = _tag_bytes(nfc) if nfc is not None else None
+        self._group = _group
         self._held = Held()
         self._is_lazpy = False
         self.breakpoints = Breakpoints(self._debug_request, self._address)
@@ -402,12 +421,15 @@ class Emulator:
                 _clear_sd(self._sd)
             for folder in (self._sd, self._shots_dir):
                 folder.mkdir(parents=True, exist_ok=True)
+            sd_was_empty = _is_empty_folder(self._sd)       # also after fresh_sd
         except OSError as exc:
             raise HostError(f"cannot make the working folder {folder}: {exc.strerror or exc}") from exc
         self._mic_raw = self._workdir / "mic.raw"
         mic_feed = self._mic_make(mic) if mic is not None else None
         fresh_config = not _cfg.config_file(self._workdir).is_file()     # a first boot must make it (see _second_boot)
         self._prepare_files(cheats, keyboard_text)
+        if _group is not None and state is None:
+            self._write_address(_group.index)
         host = _paths.host_path()
         env = dict(os.environ)
         # The core measures its fixed start time against 2000-01-01 in the host's local zone (std::mktime), so the
@@ -421,15 +443,26 @@ class Emulator:
         try:
             self._mic_boot = mic_feed
             self._boot(core, options, sd_seed, state)
-            if keyboard_text is not None and fresh_config:
-                self._second_boot(core, options, sd_seed, keyboard_text)
+            if fresh_config and state is None and (keyboard_text is not None or _group is not None):
+                self._second_boot(core, options, sd_seed, keyboard_text, empty_sd=_group is not None and sd_was_empty)
         except BaseException as exc:
             self.close()
             self._client.annotate(exc)
             raise
 
     def _new_client(self) -> WorkerClient:
-        return WorkerClient(self._workdir, self._workdir / "host.map", self._workdir / "host.log", self._env)
+        return WorkerClient(self._workdir, self._workdir / "host.map", self._workdir / "host.log", self._env,
+                            slot=self._group.slot if self._group is not None else None)
+
+    def _write_address(self, index: int) -> None:
+        """The wireless address of copy ``index`` as the console's own, before a boot: the core reads this file and, when
+        it is not there, draws a random one."""
+        path = self._workdir / "sys" / "Azahar" / "sysdata" / "mac.txt"
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(":".join(f"{byte:02X}" for byte in _net_router.address(index)).encode("ascii"))
+        except OSError as exc:
+            raise HostError(f"cannot write {path}: {exc.strerror or exc}") from exc
 
     def _prepare_files(self, cheats: _cheats.Cheats, keyboard_text: Optional[str]) -> None:
         """Before boot: our cheat file placed (or removed when ``cheats`` is None) and the console name patched, or the
@@ -446,13 +479,24 @@ class Emulator:
             _cfg.patch(config, keyboard_text)
 
     def _second_boot(self, core: Union[str, Path, None], options: Options, sd_seed: Union[str, Path, None],
-                     keyboard_text: str) -> None:
-        """A fresh workdir: the first boot made the config file; stop it, patch the name, boot again."""
+                     keyboard_text: Optional[str], empty_sd: bool) -> None:
+        """A fresh workdir: the first boot made the config file; stop it, patch the name and (for a copy of a link) the
+        console ids, boot again. ``empty_sd`` first drops what the first boot put on an SD card that was empty before it, so
+        the seed lands on an empty card again."""
         self._close(self.timeout)
         config = _cfg.config_file(self._workdir)
         if not config.is_file():
-            raise HostError(f"the first boot left no config file at {config}; cannot set keyboard_text")
-        _cfg.patch(config, keyboard_text)
+            raise HostError(f"the first boot left no config file at {config}; cannot set the console's name and ids")
+        if keyboard_text is not None:
+            _cfg.patch(config, keyboard_text)
+        if self._group is not None:
+            _cfg.set_console_ids(config, self._group.index)
+        if empty_sd:
+            try:
+                _clear_sd(self._sd)
+                self._sd.mkdir()
+            except OSError as exc:
+                raise HostError(f"cannot empty the SD folder {self._sd}: {exc.strerror or exc}") from exc
         self._client = self._new_client()
         self._finalizer = None
         self._boot(core, options, sd_seed, None)
@@ -605,6 +649,15 @@ class Emulator:
         if self._client.closed:
             raise self._client.annotate(HostError("the emulator is closed"))
 
+    def _set_group_member(self, on: bool) -> None:
+        """``Wireless`` says that this copy joined (True) or left (False) its link."""
+        self._in_group = on
+
+    def _refuse_in_group(self) -> None:
+        """In a link only ``Wireless`` runs, loads or resets a copy: anything else would leave the others behind."""
+        if self._in_group:
+            raise self._client.annotate(StateError(IN_GROUP_TEXT))
+
     # ---- running ----
     def run(self, frames: int, *, inputs: Iterable[Tuple[int, Item]] = (), shots: Iterable[int] = (),
             stop_file: Optional[str] = None, stop_text: Optional[str] = None, stop_every: int = 30,
@@ -653,6 +706,7 @@ class Emulator:
         HostTimeout, HostCrashed.
         """
         self._live()
+        self._refuse_in_group()
         inputs = list(inputs)
         self._drop_domains()
         batch, shot_frames = self._build_batch(frames, shots, stop_file, stop_text, stop_every, stop_new,
@@ -968,6 +1022,7 @@ class Emulator:
         state's copied SD bytes (``timeout`` seconds, if given, replaces it). The camera keeps the pictures it shows now;
         the NFC reader gets the state's tag, or none, and the tag that was on it is gone. Raises StateError."""
         self._live()
+        self._refuse_in_group()
         self._drop_domains()
         target = str(Path(path).resolve())
         self._stop = None
@@ -991,6 +1046,7 @@ class Emulator:
         app) raises StateError and leaves the guest as it was; a failure inside the core ends the instance. Raises
         ArgumentError for a non-bytes ``data``."""
         self._live()
+        self._refuse_in_group()
         if not isinstance(data, (bytes, bytearray, memoryview)):
             raise ArgumentError("load_raw_state needs bytes")
         wait = Wait(total=float(timeout) if timeout is not None else self.timeout + STATE_EXTRA_S)
@@ -1006,6 +1062,7 @@ class Emulator:
         ``timeout``, because a reset is a boot. Raises BootError when the reload fails: the emulator is then dead and
         only ``close()`` works."""
         self._live()
+        self._refuse_in_group()
         self._drop_domains()
         self._stop = None
         self._client.request("reset", (), Wait(total=self.boot_timeout))
@@ -1192,6 +1249,8 @@ class Emulator:
         another thread hit a breakpoint, else ``"frames"`` (all ``n`` steps ran). The guest then counts as stopped: a
         state save is refused until the next ``run()``, load or reset. Raises ArgumentError for a bad ``n``."""
         self._live()
+        if self._stop is None:                  # a stopped copy may step: its frame is open and stays its own
+            self._refuse_in_group()
         n = _index(n, f"n must be an integer 1..{_abi.AZH_STEP_MAX}")
         if not 1 <= n <= _abi.AZH_STEP_MAX:
             raise ArgumentError(f"n must be an integer 1..{_abi.AZH_STEP_MAX}")

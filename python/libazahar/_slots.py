@@ -18,11 +18,12 @@ from __future__ import annotations
 
 import math
 import os
+import random
 import sys
 import time
 import warnings
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 from . import _paths
 from .errors import ArgumentError, LoadWarning, SlotTimeout
@@ -33,13 +34,14 @@ if _WIN:
 else:
     import fcntl
 
-__all__ = ["DEFAULT_CAP", "Slot", "SlotTimeout", "LoadWarning", "slot_dir", "cap", "acquire", "warn_if_loaded", "waited_in",
+__all__ = ["DEFAULT_CAP", "Slot", "SlotTimeout", "LoadWarning", "slot_dir", "cap", "acquire", "acquire_many", "warn_if_loaded", "waited_in",
            "probe_free", "try_lock"]
 
 DEFAULT_CAP = 4                 # tools/speed_table.py cap_rule on a real 3D scene, docs/research/real-scene-v3.md
 MAX_CAP = 64
 DEFAULT_TIMEOUT_S = 3600.0
 ROUND_SLEEP_S = 0.1
+GROUP_SLEEP_S = (0.2, 1.0)      # a group's random wait between rounds, so two groups do not keep colliding
 
 
 def slot_dir() -> Path:
@@ -231,3 +233,54 @@ def acquire(timeout: Optional[float] = None) -> Slot:
             break
         time.sleep(min(ROUND_SLEEP_S, max(limit - waited, 0.0)))
     raise SlotTimeout(limit, slots, folder)
+
+
+def acquire_many(n: int, timeout: Optional[float] = None) -> List[Slot]:
+    """Take ``n`` free slots at once, waiting up to ``timeout`` seconds (None: as :func:`acquire`).
+
+    All or nothing: a round that finds fewer than ``n`` lets them all go before it waits, so a waiting group never keeps a
+    slot from anyone and two groups cannot block each other. Raises ArgumentError at once when ``n`` is below 1 or above
+    the cap, SlotTimeout when no round found ``n``. Warns LoadWarning once when the machine is loaded.
+    """
+    slots = cap()
+    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+        raise ArgumentError(f"the number of slots must be an integer, 1 or more, not {n!r}")
+    if n > slots:
+        raise ArgumentError(f"{n} emulators at once need {n} slots, and the cap is {slots}: raise LAZ_MAX_INSTANCES")
+    limit = _timeout_default() if timeout is None else float(timeout)
+    folder = slot_dir()
+    warn_if_loaded()
+    begin = time.monotonic()
+    max_rounds = max(1, math.ceil(limit / GROUP_SLEEP_S[0]) + 2)
+    for _ in range(max_rounds):
+        held = _group_round(folder, slots, n, begin)
+        if held:
+            return held
+        waited = time.monotonic() - begin
+        if waited >= limit:
+            break
+        time.sleep(min(random.uniform(*GROUP_SLEEP_S), limit - waited))
+    raise SlotTimeout(limit, slots, folder, wanted=n)
+
+
+def _group_round(folder: Path, slots: int, n: int, begin: float) -> List[Slot]:
+    """One try for ``n`` slots: all of them, or none held and an empty list."""
+    held: List[Slot] = []
+    try:
+        while len(held) < n:
+            found = _try_round(folder, slots)       # a lock this process holds counts as taken, so each find is a new one
+            if found is None:
+                break
+            held.append(Slot(found[0], found[1], found[2], time.monotonic() - begin))
+    except BaseException:
+        _release_all(held)
+        raise
+    if len(held) < n:
+        _release_all(held)
+        return []
+    return held
+
+
+def _release_all(held: List[Slot]) -> None:
+    for slot in held:
+        slot.release()
