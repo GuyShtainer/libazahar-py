@@ -254,6 +254,9 @@ events; `frame` in 1..the batch's frames and never falling (two events on one fr
 `len` at most `AZH_EVENTS_MAX_BYTES` (64 MiB). An event at frame 1 while a frame is open is `AZH_E_ORDER` ("a frame is
 open: run on first"). The host applies an event at the start of its frame, after that frame's inputs. A core error stops
 the batch before that frame (`frames_run` counts the frames before it) with the code above and the text "frame N: <text>".
+What was already done for frame N stays done: its input records are applied (a button they press is still held in the next batch), and so
+are the events before the refused one, on frame N too (a tag taken off by one event stays off when the next one's tag is refused). The
+wireless packets of the whole batch are lost.
 The list is dropped however `azh_run` ends, and by `azh_close`, `azh_reset`, `azh_load_state` and `azh_state_mem_load`. A reset or
 load that is refused (`AZH_E_ORDER`, a bad path, a damaged or foreign state) changes nothing: it keeps the list, the wireless
 packets of the last batch and the wireless switch. A load that fails later, once the guest has run, drops the list and the packets.
@@ -285,7 +288,8 @@ core with the exports. `azh_reset`, `azh_close` and a state load that worked swi
 
 **`azh_net_put(buf, len)`**: any number of packets (0 is fine), before `azh_run`. The whole buffer is checked before the first packet
 goes to the core (`AZH_E_ARG`, "azh_net_put: packet N: <why>", N the index of the first bad one); then one core call per packet. A
-packet nobody is listening for is dropped and the call is still `AZH_OK`; any other core refusal is `AZH_E_CORE`.
+packet nobody is listening for is dropped and the call is still `AZH_OK`; any other core refusal is `AZH_E_CORE` "azh_net_put: the
+core refused packet K (code C)". Packets 0 to K-1 are then already in, so do not repeat the call: they would arrive twice.
 
 **`azh_net_take(buf, cap, &len)`**: gives, for each packet sent in the last batch, an i32 `frame` (the batch frame it was sent in,
 little-endian) and then the packet. `*len` is the byte count (0 when wireless is off or nothing was sent) and the buffer is emptied. A
@@ -300,7 +304,10 @@ also a call that is refused, and a failed batch leaves it empty; both state load
 
 **Limits.** At most 512 packets or 1 MiB sent by the app in one frame: more is `AZH_E_IO` "wireless: sent more than 512 packets or 1
 MiB in frame N" and the batch ends. At most 8 MiB in one batch's buffer: more is `AZH_E_IO` "wireless: more than 8 MiB in one batch
-by frame N"; N is the batch frame. `azh_step` leaves its frame open; the packets of that frame come with the `azh_run` that finishes it.
+by frame N"; N is the batch frame. A core that reports more bytes than the host's buffer holds is `AZH_E_CORE` "wireless: the core
+reported B bytes in frame N, the buffer holds C", with nothing read. Each of these errors hides the stop reason of its own frame: `stop_reason` is 0
+even when the guest also exited, broke or hit a breakpoint in that frame. `azh_step` leaves its frame open; the packets of that frame come
+with the `azh_run` that finishes it.
 
 **A copy with wireless on cannot be saved**, because a state does not hold the link: `azh_save_state` and `azh_state_mem_save` are
 `AZH_E_ORDER` "wireless: switched on for this copy, and a state cannot hold the link: switch it off first", with nothing written. Only
