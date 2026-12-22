@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-22 20:45
+asof: 2026-12-22 21:15
 ---
 # libazahar-py status: read this first
 
@@ -15,10 +15,10 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
   wireless test app, the host review's fixes, and the saved-state fix: after loading a state, older ones too, an app opens new
   files in its own folder. The camera and NFC tag core patches are merged too. All reach the shipped core with the rebuild at the end.
 - Camera, tags and wireless (2 to 8 linked copies) are merged with their user guide, live tests and end-to-end checks green twice
-  on the Mac's new core, which loads old states too. The as-built review found no blocker; its small fixes and the full suite run.
+  on the Mac's new core. The final review's fixes are in. The full suite passed but for one load time on a busy Mac.
 ## Next
-- Phase 16: the new core is built on the Mac; next are its build and test runs on the PC, the review's small fixes,
-  the first real Linux build when the Mac has room, and the final records.
+- Phase 16: the new core is built on the Mac and on the PC. Next are its test runs on the PC (under way), a few timing
+  tests on a quiet Mac, the first real Linux build when the Mac has room, and the final records.
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.
