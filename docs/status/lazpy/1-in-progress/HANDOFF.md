@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 16:17 (main loop)
+As of: 2026-12-22 16:20 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,9 +10,9 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
 | laz-1600 lane P: Python camera and tag calls (docs/briefs/p16-p.md, base 87e9d67) | .claude/worktrees/p16-p, notes in runs/p16/p/notes.md | a0e36a4eef17368bf | opus | report /tmp/libazahar-py-p16-p-report.md; code committed (tip 26a7084), its last gate runs (runs/p16/p/gate-*.log); shown "completed" while it waits |
-| laz-1600 re-check of the wireless fixes, read-only (docs/briefs/p16-recheck.md) | notes in runs/p16/fix/recheck | af3eb62df8de05bfa | opus | report /tmp/libazahar-py-p16-recheck-report.md |
+| laz-1600 lane fix2: three small wireless fixes from the re-check (docs/briefs/p16-fix2.md, base 72e22c5) | .claude/worktrees/p16-fix2, notes in runs/p16/fix/fix2 | af2a091120c6a3902 | opus | report /tmp/libazahar-py-p16-fix2-report.md |
 
-Finished and not merged on purpose: branch p16-w2 (wireless core patch 0023 with the review's fixes, tip 72e22c5). It clashes with the camera patch in two list files, so
+Finished and not merged on purpose: branch p16-w2 (wireless core patch 0023 with the review's fixes, tip 72e22c5, moves with lane fix2). It clashes with the camera patch in two list files, so
 merging it stops every core build from main. Merge it right before the rehearsal lane; the version that fits is ready (docs/briefs/p16-stepb.md step 2).
 
 live-remote-out/ in the repo root is another session's; leave it.
@@ -21,7 +21,7 @@ live-remote-out/ in the repo root is another session's; leave it.
 1. VS Code reload for Sonnet 5.6 (Guy 2026-12-22: "using sonnet 5.6 for all sonnets"). This session's client is 2.1.353, where `sonnet` still means 5.5; 2.1.355 is installed. Guy was told at 15:09 how.
    A reload stops the two agents above: wake them with SendMessage and their ids. Then check that a new sonnet agent's transcript says claude-sonnet-5-6. Start no sonnet lane before that.
 2. Land P: `git merge --no-ff --no-commit p16-p`, then runs/p16/bin/finish.sh (usage in its head; it cleans the report first and stops on a private word).
-   Then the re-check (docs/briefs/p16-recheck.md): report only; a finding is fixed on branch p16-w2 and in the ready version before the rehearsal. A refused lazpy.4 state in any lane is a stop for Guy.
+   Then fix2: `finish.sh fix2 p16-fix2 ...` for the report only; its branch p16-w2 stays unmerged and must not be deleted. A refused lazpy.4 state in any lane is a stop for Guy.
 3. Then QL (docs/briefs/p16-ql.md; opus while step 1 is open) and L4 (first real Linux build in a small virtual machine, docs/briefs/p16-l4.md). L4 only before p16-w2 is merged, when no core build runs, the Mac lock is
    free, over 30 % memory, 4 GB of swap and 15 GB of disk are free. Held at 16:15: swap had 0.96 GB left of 21.5 and the load was 46. Name the base commit in each dispatch and fill in each "Fill in before dispatch" table.
 4. Run tests/python/test_state.py once on a quiet Mac (numbers and why: laz-1600, the evidence line of 15:07). `make build/mic-gate` before any full suite; until step B the suite also needs
@@ -48,5 +48,5 @@ The full list is generated into `docs/status/README.md`.
 
 ## Pointers
 - Phase 16: docs/status/lazpy/1-in-progress/1600-phase-16-guest-devices.md and its steps 530, 1620 to 1660; plans docs/plans/phase-16-a.md and phase-16-b.md; rulings docs/briefs/p16-rev.md.
-- Lane reports: docs/reviews/p16-*-report.md (fix is the newest).
+- Lane reports: docs/reviews/p16-*-report.md (recheck is the newest).
 - Rules that bite every turn, and the stop list's place: `docs/map/rules.md`. Everything else: `docs/map/README.md`.

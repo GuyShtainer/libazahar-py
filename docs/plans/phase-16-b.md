@@ -186,7 +186,7 @@ started from one state share it. USING says plainly:
   proof counts internet sockets (IPv4, IPv6) only. Beside it: "An app that uses internet sockets itself still opens real ones" (AZ `soc_u.cpp:845, 895`) [S]. The opus review of both parts must confirm the sentence, as the IP report asks.
 - USING also says: pull until the queue is empty (one signal can stand for several packets); a pass proves the app's logic, not real radio; a host that calls only `udsExit` without destroying its network
   tells nobody. Gaps: the network password is not checked; a full network makes the client time out; spectators cannot be ejected; the
-  network attribute call does nothing; scanning while connected is missing; `SendTo` always reports success; the receive queue has no limit [S]. No use of the other feature names on the IP report's list.
+  network attribute call does nothing; scanning while connected is missing; a broadcast `SendTo` always reports success (one to a node that left fails since the re-check, 12-22); the receive queue has no limit [S]. No use of the other feature names on the IP report's list.
 - Beacon keys stay zero, data frames stay unencrypted, as Azahar has them. No comment about the real key in our files.
 
 ## 4. Changes by layer
