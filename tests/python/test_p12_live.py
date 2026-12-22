@@ -123,6 +123,19 @@ def test_a_protocol_four_session_gets_the_restart_message(env, tmp_path, kwargs)
         s.stop()
 
 
+@pytest.mark.parametrize("argv", [("live", "do", "p5", "wait 2"), ("live", "shot", "p5")])
+def test_the_command_line_gives_an_old_holder_the_restart_message(env, cli, argv):
+    s = live.start("p5", env, stereo=True)
+    try:
+        ready = json.loads((s.folder / "ready.json").read_text())
+        ready["protocol"] = 4
+        (s.folder / "ready.json").write_text(json.dumps(ready))
+        code, out = cli(*argv)
+        assert code == 2 and "--stereo and --mic needs live protocol 5" in str(out)
+    finally:
+        s.stop()
+
+
 def test_start_with_an_old_holder_says_restart(env, monkeypatch):
     """A holder of older code (its ready.json says protocol 4) ignores both keys: the client says so."""
     monkeypatch.setattr("libazahar.live._wait_ready", lambda *a, **k: {"protocol": 4})

@@ -1179,6 +1179,7 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
     if verb == "wait":
         return {"ok": True, "exit_code": 0, "op": "wait", **session.wait(args.timeout)}
     if verb == "do":
+        session._need_flag_protocol()
         return session._do_reply(_steps_text(args), args.no_shot, args.audio, args.wait, args.timeout)
     if verb == "threads":
         return session._new_op("threads", {}, "threads")
@@ -1205,6 +1206,7 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
     if verb == "nfc":
         return _nfc_verb(session, args)
     if verb == "shot":
+        session._need_flag_protocol()
         return session.call("shot")
     if verb == "peek":
         return session.call("peek", {"target": args.target, "len": args.len})

@@ -1,30 +1,26 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 18:04 (main loop, stopped for a VS Code restart)
+As of: 2026-12-22 18:17 (main loop, going again after the restart)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-Nothing runs. Three branches hold work that is not merged; all are committed and clean. A peer session passed on Guy's word at 17:40: "Lets tell all session to stop, learn handoff and progress."; he restarts VS Code and starts the work again himself.
+The main loop runs both lanes' prepared emulator scripts in the background; they take turns on the Mac lock.
 
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
-| laz-1620 lane w5b, HALF DONE: the Wireless class, tip 0e6d5d6 (holds w5a too). 55 fast tests pass; the 16 live tests never ran | .claude/worktrees/p16-w5b; brief docs/briefs/p16-w5b.md; report runs/p16/w5b/report-partial.md | a02f86052749bca26 | opus | live file green twice, report in /tmp |
-| laz-1600 lane e part one, HALF DONE: checks 33 to 38, tip abc1f49. Fast suite 1337 passed; the checks never ran on an emulator | .claude/worktrees/p16-e; brief docs/briefs/p16-e.md; report runs/p16/e/report-partial.md | a8246b33b9adcb725 | opus | both runs green, report in /tmp |
+| laz-1620 lane w5b, the Wireless class, tip 0e6d5d6: its live tests' first run, `runs/p16/w5b/go1.sh` (logs live-first.log, numbers.log) | .claude/worktrees/p16-w5b; brief docs/briefs/p16-w5b.md; report runs/p16/w5b/report-partial.md | main | opus | live file green twice, report in /tmp |
+| laz-1600 lane e part one, checks 33 to 38, tip abc1f49: `runs/p16/e/runs.sh` (log runs.log). Done green: quick 6/6, both reds, both full runs with an equal golden; phase 13 is running | .claude/worktrees/p16-e; brief docs/briefs/p16-e.md; report runs/p16/e/report-partial.md | main | opus | phase 13 green, report in /tmp |
 
 live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. Full suite on main e0b6ae9 ended 17:47: 1515 passed, 64 skipped, 1 failed: tests/python/test_state.py::test_state_boot, the same one as in the 15:07 run (step 9 owes it a run on a quiet Mac). So w5a may land now.
-   Next full suite: `make build/mic-gate`, then `bash runs/p16/bin/suite.sh` in the background (25 to 40 min, takes the Mac lock). Never merge into main while it runs: it imports main's Python files.
-2. Land w5a: delete its /tmp line from docs/storage/in-use.tsv, `git merge -q --no-ff --no-commit p16-w5a`, add the three `docs/map/code.md` bullets from the end of its report, then runs/p16/bin/finish.sh (usage in its head; it now works from any session), item 1620.
-   Extra paths: python/libazahar/{_net_router,_cfg,_client,_host,_slots,_worker,emulator,errors}.py tests/python/{test_p16_wireless,test_p16_slots,fakeworker}.py. If /tmp was cleared, copy the report back from runs/p16/w5a/report.md first. The p16-w5b branch holds w5a already.
+1. Done: w5a landed (c872510). The next full suite is owed after e and w5b land: `make build/mic-gate`, then `bash runs/p16/bin/suite.sh` in the background (takes the Mac lock). Never merge into main while it runs: it imports main's Python files.
 3. Finish lane w5b and lane e part one: one opus agent each (or wake the old ones with SendMessage if this same session goes on). Both need the Mac lock, so they take turns. Give the agent its brief, its partial report and its worktree.
    w5b: `sh runs/p16/w5b/go1.sh` in the background, then reds.py, then the gate (exact commands in the partial report). e: `bash runs/p16/e/runs.sh quick r1 r2 mac1 mac2 p13 > runs/p16/e/runs.log 2>&1`; keep its build folder, do not commit tests/data/p16-golden.json.
    Do not publish the camnfc and uds test apps built in lane e: their files contain an absolute build path.
-4. Small `live do` fix on main: the command-line `live do` and `live shot` (python/libazahar/live.py, `session._do_reply` and `session.call("shot")`) skip `_need_flag_protocol`, which Python's do() and shot() call. Add a test that goes RED without it (model: tests/python/test_p12_live.py:113-124).
 5. Land e (item 1600) and w5b (item 1620) with finish.sh. Then in one commit: `__init__.py` exports `Wireless` and `WirelessResult`, the workflow `LAZ_OPTIONAL_INPUTS` lines and skip-list lines from w5b's report. Before finish.sh drop storage rows whose path is gone, or it stops half way.
 6. Step B, parts 2 and 3 of docs/briefs/p16-stepb.md: the one core rebuild (lazpy.5), Mac and PC. Starts when w5a and w5b are merged and w5b's live file is green twice on runs/p16/reh/azahar_lazpy_libretro.dylib (sha256 starts 70d118f8).
    The PC half needs over 6 GB of free virtual memory there (see Waiting on Guy; read-only check: runs/p16/bin/pccommit.ps1 over ssh). At 17:36 the peer session with the WSL job left the PC to us; still tell it before the build and when done. Never touch WSL.
