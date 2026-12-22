@@ -128,6 +128,7 @@ PASS; the release-legal-audit says shippable. Plan: docs/plans/phase-14.md.
 - 2026-12-22 03:38 ClearCache deleted the 19 listed paths; runs/p14 is 25 MB (was about 2 GB). Logs, purge/ and pre-4c-core.dylib stay.
 - 2026-12-22 04:16 PC scratch cleared: D:\lazpy\p14 (3.6 GB) and D:\lazpy\p15 deleted, small logs copied to runs/p15/pc-logs first; nothing ran from them
   and the shared install is untouched. The Mac scratch was cleared at 03:45. Nothing of the release is left open but the purge request, which Guy sends.
+- 2026-12-22 10:45 the GitHub Support purge of the 5 old commits is dropped (Guy: "Na ill drop it"). They stay reachable by exact id; do not ask again.
 
 ## Pointers
 - Plan section: docs/plans/phase-14.md; the v1.4.0 route: docs/status/lazpy/5-done/911-*.md, 912-*.md

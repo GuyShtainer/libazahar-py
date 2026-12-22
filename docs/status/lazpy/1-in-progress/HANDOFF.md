@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 07:38 (main loop; phase 15 is pushed, on the PC and closed; CI green on e972b7d; nothing is in progress)
+As of: 2026-12-22 10:45 (main loop; phase 15 is pushed, on the PC and closed; CI green on e972b7d; nothing is in progress)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -20,7 +20,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
    (docs/status/lazpy/5-done/1500-live-combined-hold.md). They need a yes to become a phase.
 
 ## Waiting on Guy (only what blocks a step above)
-- GitHub Support request: the text and the 5 old commit ids are ready in runs/p14/purge/ (request.txt, old-ids.txt); Guy sends it.
 - Older, not blocking: brew unpin openssl@3; actionlint on the PC.
 The full list is generated into `docs/status/README.md`.
 
