@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""Phase 16 lane C gate: the lazpy core's camera (patch 0021), tested with the ABI 10 host and ctypes, no Python Emulator.
+"""Phase 16 lane C gate: the lazpy core's camera (patch 0021) and NFC tag (patch 0022), tested below the host through ctypes,
+no Python Emulator.
 
     python3 -I tests/gate_p16_c.py --host <libazhost.dylib> --core <core dylib> --app <camnfc.3dsx> --elf <camnfc.elf>
         --out <dir> [--old-state FILE] [--only ROW]...
     python3 -I tests/gate_p16_c.py ... --old-state FILE --make-old-state --core <lazpy.4 core>   (makes the OLD row's state)
 
-Rows (the CHECKS table; lane C2 adds NFC rows): T1 T2 T3 T4 T4b T5 OLD. One line per row ``ROW: PASS|FAIL text``, last line
-``gate_p16_c: N passed, M failed``; exit 0 only when M = 0. OLD runs only when --old-state is given.
+Rows (the CHECKS table): camera T1 T2 T3 T4 T4b T5 OLD, tag T7a T7b T8 T9 T10 T11. One line per row
+``ROW: PASS|FAIL text``, last line ``gate_p16_c: N passed, M failed``; exit 0 only when M = 0. OLD runs only when --old-state is given.
 
 One host per process: the script starts itself again for every emulator session (``--child PLAN.json``); the parent never
 loads a host. A session boots the app, calls ``lazpy_camera_frame`` on the already loaded core through ctypes and follows a
-plan of steps (set a picture, run frames, save, load, snapshot the guest's state and log). Runs are compared with each other,
+plan of steps (set a picture, place a tag, run frames, save, load, snapshot the guest's state and log). Runs are
+compared with each other,
 never with a computed frame number. Run it under the Mac lock.
 """
 from __future__ import annotations
@@ -34,6 +36,8 @@ sys.path.insert(0, str(REPO / "tests"))
 
 CAP_FRAMES = 900          # no wait in a plan runs longer than this many frames
 FRAMES_AFTER = 120        # T5: frames compared after a save
+TAG_BYTES = 540
+NFC_CALLS = ("lazpy_nfc_place", "lazpy_nfc_remove", "lazpy_nfc_state", "lazpy_nfc_read")
 
 
 class Failed(Exception):
@@ -130,9 +134,14 @@ class Sess:
         if self.has_export:
             self.core.lazpy_camera_frame.argtypes = [ctypes.c_uint32, ctypes.c_char_p, ctypes.c_uint32, ctypes.c_uint32]
             self.core.lazpy_camera_frame.restype = ctypes.c_int
+        if hasattr(self.core, NFC_CALLS[0]):
+            types = ([ctypes.c_char_p, ctypes.c_uint32], [], [ctypes.POINTER(ctypes.c_uint32)], [ctypes.c_char_p, ctypes.c_uint32])
+            for call, argtypes in zip(NFC_CALLS, types):
+                getattr(self.core, call).argtypes = argtypes
+                getattr(self.core, call).restype = ctypes.c_int
         args = (str(core), str(self.work / "sys"), str(self.work / "host.log"), str(self.work / "host.map"), pairs, str(app),
                 str(state) if state else None, lazpy_pairs, None)
-        self.result: dict = {"seq": [], "snaps": {}, "saves": {}, "frames": 0}
+        self.result: dict = {"seq": [], "snaps": {}, "saves": {}, "frames": 0, "rcs": [], "tags": {}, "nfc": {}}
         worker_start = _worker._op_start
         worker_start(self.lib, args)
 
@@ -146,6 +155,35 @@ class Sess:
             w, h, rgb = make_picture(recipe)
             rc = self.core.lazpy_camera_frame(cam, rgb, w, h)
         need(rc == 0, f"lazpy_camera_frame({cam}) returned {rc}")
+
+    def nfc_state(self) -> List[int]:
+        """[return code, device state 0..6, tag on] of lazpy_nfc_state."""
+        out = (ctypes.c_uint32 * 2)()
+        rc = self.core.lazpy_nfc_state(out)
+        return [rc, int(out[0]), int(out[1])]
+
+    def nfc_step(self, step: List) -> None:
+        """One tag step; the core's return code goes into the result (rcs, tags or nfc), never into an exception."""
+        op = step[0]
+        if op == "place":
+            data = bytes.fromhex(step[1])
+            self.result["rcs"].append(["place", self.core.lazpy_nfc_place(data, len(data))])
+        elif op == "remove":
+            self.result["rcs"].append(["remove", self.core.lazpy_nfc_remove()])
+        elif op == "tag":
+            buf = ctypes.create_string_buffer(TAG_BYTES)
+            rc = self.core.lazpy_nfc_read(buf, TAG_BYTES)
+            self.result["tags"][step[1]] = {"rc": rc, "hex": buf.raw.hex() if rc == 0 else ""}
+        elif op == "nfc":
+            self.result["nfc"][step[1]] = self.nfc_state()
+        elif op == "until_state":
+            for _ in range(CAP_FRAMES):
+                self.one_frame(False)
+                if self.nfc_state()[1] == step[1]:
+                    return
+            raise Failed(f"the device state never was {step[1]}, it is {self.nfc_state()}")
+        else:
+            raise Failed(f"unknown tag step {op}")
 
     def guest(self) -> Dict[str, int]:
         """The app's g_camnfc as a dict."""
@@ -180,7 +218,8 @@ class Sess:
         self.result["frames"] += n
 
     def play(self, steps: List[list]) -> None:
-        """The plan: set, run, frames, until_waiting, until_count, until_count_up, sleep_ms, save, load, snap."""
+        """The plan: set, run, frames, until_waiting, until_count, until_count_up, until_log, sleep_ms, save, load, reset, snap,
+        and the tag steps of nfc_step."""
         import time
         for step in steps:
             op = step[0]
@@ -213,6 +252,17 @@ class Sess:
                 else:
                     raise Failed("count never went up")
                 self.result["up_after"] = n
+            elif op == "until_log":
+                for _ in range(CAP_FRAMES):
+                    self.one_frame(False)
+                    if step[1] in self.log():
+                        break
+                else:
+                    raise Failed(f"the guest's log never had {step[1]!r}, device state {self.nfc_state()}, log {self.log()[-200:]!r}")
+            elif op == "reset":
+                self._worker._op_reset(self.lib, ())
+            elif op in ("place", "remove", "tag", "nfc", "until_state"):
+                self.nfc_step(step)
             elif op == "sleep_ms":
                 time.sleep(step[1] / 1000.0)
             elif op == "save":
@@ -426,6 +476,138 @@ def row_old(ctx: Ctx) -> str:
     return f"state loaded, {len(cap)} captures, the picture {want:08X} shown"
 
 
+# ---------------------------------------------------------------- the tag rows (patch 0022)
+
+NFC_CONTROL = "mode=nfc\nwrite=1\nagain=1\n"
+APP_ID = 0x4C5A0001                                   # the test app's own app id
+SEARCHING, REMOVED, MOUNTED = 2, 4, 5                 # device states
+APPCRC = ["until_log", "appcrc"]                      # the last line of the app's work on a tag
+DATE_2000_01_01 = (0 << 9) | (1 << 5) | 1
+
+
+def make_tag(**kwargs: int) -> bytes:
+    """A made-up plain tag (libazahar.nfc, our own generator; never a real one)."""
+    from libazahar.nfc import make_test_tag
+    return make_test_tag(**kwargs)
+
+
+def be16(data: bytes, off: int) -> int:
+    """The big-endian 16-bit word at ``off``."""
+    return struct.unpack_from(">H", data, off)[0]
+
+
+def log_words(log: str, name: str) -> List[int]:
+    """The hex words of the guest's log lines ``name N XXXXXXXX``, in order."""
+    return [int(p[2], 16) for p in (x.split() for x in log.splitlines()) if len(p) == 3 and p[0] == name]
+
+
+def need_found(res: dict, tag: bytes, where: str) -> None:
+    """The placed tag was found: every call 0, the logged serial is the tag's first four id bytes, state mounted, tag on."""
+    want = struct.unpack_from(">I", tag, 0x1D4)[0]
+    need(log_words(res["log"], "serial") == [want], f"{where}: logged serial {log_words(res['log'], 'serial')}, want one {want:08X}")
+    need(log_words(res["log"], "load") == [0], f"{where}: the guest's load returned {log_words(res['log'], 'load')}")
+
+
+def row_t7a(ctx: Ctx) -> str:
+    """T7a: a tag placed right after boot, before any frame, is found by the guest (settles F5)."""
+    tag = make_tag(serial=7)
+    res = ctx.session("t7a", [["nfc", "boot"], ["place", tag.hex()], ["nfc", "placed"], APPCRC, ["frames", 5], ["nfc", "end"]],
+                      control=NFC_CONTROL)
+    need(res["rcs"] == [["place", 0]], f"place before the first frame returned {res['rcs']} (state then {res['nfc']['boot']})")
+    need(res["nfc"]["placed"][2] == 1, f"no tag on after the place: {res['nfc']['placed']}")
+    need_found(res, tag, "t7a")
+    need(res["nfc"]["end"] == [0, MOUNTED, 1], f"at the end the device is {res['nfc']['end']}, want mounted with a tag on")
+    return f"place 0 before frame 1 (state {res['nfc']['boot'][1]}), serial {log_words(res['log'], 'serial')[0]:08X} logged, state 5"
+
+
+def row_t7b(ctx: Ctx) -> str:
+    """T7b: placed while the guest searches; then a second place is refused and the tag is taken off."""
+    tag = make_tag(serial=0x2B000007)                 # another first four id bytes than T7a's, so the log follows the tag
+    steps = [["until_state", SEARCHING], ["place", tag.hex()], APPCRC, ["frames", 5], ["nfc", "end"], ["place", tag.hex()],
+             ["remove"], ["nfc", "off"], ["tag", "off"], ["remove"], ["frames", 10]]
+    res = ctx.session("t7b", steps, control=NFC_CONTROL)
+    need(res["rcs"] == [["place", 0], ["place", -4], ["remove", 0], ["remove", -5]], f"return codes {res['rcs']}")
+    need_found(res, tag, "t7b")
+    need(res["nfc"]["end"] == [0, MOUNTED, 1], f"after the find the device is {res['nfc']['end']}, want mounted with a tag on")
+    need(res["nfc"]["off"] == [0, REMOVED, 0] and res["tags"]["off"]["rc"] == -5,
+         f"after the remove: device {res['nfc']['off']}, read {res['tags']['off']['rc']}")
+    need(any(x.startswith(f"state {REMOVED} ") for x in res["log"].splitlines()), "the guest never saw the tag leave")
+    return f"placed while searching, serial {log_words(res['log'], 'serial')[0]:08X}, state 5; second place -4; removed, the guest saw it"
+
+
+def write_session(ctx: Ctx, name: str, tag: bytes) -> dict:
+    """Place ``tag``, let the guest write its app area, read the tag back."""
+    res = ctx.session(name, [["place", tag.hex()], APPCRC, ["frames", 5], ["tag", "end"]], control=NFC_CONTROL)
+    need(res["rcs"] == [["place", 0]] and res["tags"]["end"]["rc"] == 0, f"{name}: place {res['rcs']}, read {res['tags']['end']['rc']}")
+    return res
+
+
+def row_t8(ctx: Ctx) -> str:
+    """T8: the guest's writes come back out: the app area it wrote, and how often it flushed. Both tags are always run."""
+    notes, bad = [], []
+    for name, tag, want in (("t8-new", make_tag(), 2), ("t8-own", make_tag(app_id=APP_ID), 1)):
+        got = bytes.fromhex(write_session(ctx, name, tag)["tags"]["end"]["hex"])
+        rose = be16(got, 0x29) - be16(tag, 0x29)
+        area = got[0x0DC:0x0DC + 0xD8]
+        notes.append(f"{name} write counter +{rose}, app area {area[:4].hex()}...")
+        if area != b"\xD8" * 0xD8:
+            bad.append(f"{name}: the app area is not all D8")
+        if rose != want:
+            bad.append(f"{name}: the write counter should rise by {want}")
+    need(not bad, "; ".join(bad + notes))
+    return "app area all D8; " + "; ".join(notes)
+
+
+def row_t9(ctx: Ctx) -> str:
+    """T9: two equal runs give equal tags, logs and guest state; the write date is the guest's fixed clock. The tag is placed
+    with another write date (2001-02-03), so a date that is right was written by the core."""
+    tag = bytearray(make_tag())
+    struct.pack_into(">H", tag, 0x32, (1 << 9) | (2 << 5) | 3)
+    a, b = (write_session(ctx, name, bytes(tag)) for name in ("t9-x", "t9-y"))
+    need(a["tags"] == b["tags"], "the tags differ")
+    need(a["log"] == b["log"], "the guest logs differ")
+    need(a["final"] == b["final"], "g_camnfc differs")
+    date = be16(bytes.fromhex(a["tags"]["end"]["hex"]), 0x32)
+    text = f"{2000 + (date >> 9)}-{date >> 5 & 15:02d}-{date & 31:02d}"
+    need(date == DATE_2000_01_01, f"write date {text}, want 2000-01-01")
+    return f"tag, log ({len(a['log'].splitlines())} lines) and g_camnfc equal; write date {text}"
+
+
+def row_t10(ctx: Ctx) -> str:
+    """T10: a mounted tag through a state into a new process, 400 frames without an NFC call, then a reset (settles F3)."""
+    work = ctx.out / "t10"
+    saver = ctx.session("t10", [["place", make_tag().hex()], APPCRC, ["frames", 5], ["save", "s"], ["tag", "saved"], ["nfc", "saved"]],
+                        control=NFC_CONTROL, work=work)
+    need(saver["tags"]["saved"]["rc"] == 0 and saver["nfc"]["saved"] == [0, MOUNTED, 1], f"the saver: {saver['nfc']['saved']}")
+    new = ctx.session("t10-new", [["nfc", "loaded"], ["run", 400], ["nfc", "later"], ["tag", "later"], ["reset"], ["tag", "reset"],
+                                  ["nfc", "reset"]], state=str(work / "s.state"), work=work)
+    need(new["nfc"]["loaded"] == [0, MOUNTED, 1], f"after the load the device is {new['nfc']['loaded']}")
+    need(new["nfc"]["later"] == [0, MOUNTED, 1], f"400 frames after the load the device is {new['nfc']['later']}")
+    need(new["tags"]["later"] == saver["tags"]["saved"], "the tag's bytes changed through the state")
+    need(new["tags"]["reset"]["rc"] == -5, f"after the reset a read gives {new['tags']['reset']['rc']}, want -5")
+    return f"mounted, on and the same bytes 400 frames after a load in a new process; after reset read -5, device {new['nfc']['reset'][1:]}"
+
+
+def row_t11(ctx: Ctx) -> str:
+    """T11: wrong sizes, a wrong check byte and random bytes are refused while the guest searches; the reader stays empty."""
+    tag = make_tag()
+    flipped = bytearray(tag)
+    flipped[0x1D4 + 3] ^= 1
+    noise = bytes(random.Random(16).getrandbits(8) for _ in range(TAG_BYTES))
+    cases = [("539", tag[:539], -3), ("541", tag + b"\0", -3), ("572", tag + bytes(32), -3), ("check byte", bytes(flipped), -2),
+             ("random", noise, -2)]
+    steps: List[list] = [["until_state", SEARCHING]]
+    for name, data, _ in cases:
+        steps += [["place", data.hex()], ["tag", name]]
+    res = ctx.session("t11", steps + [["frames", 10], ["nfc", "end"]], control=NFC_CONTROL)
+    got = [rc for _, rc in res["rcs"]]
+    need(got == [want for _, _, want in cases], f"places returned {got}, want {[want for _, _, want in cases]}")
+    reads = {name: res["tags"][name]["rc"] for name, _, _ in cases}
+    need(set(reads.values()) == {-5}, f"reads after the refusals {reads}, want -5")
+    need(res["nfc"]["end"] == [0, SEARCHING, 0], f"at the end the device is {res['nfc']['end']}, want searching with no tag")
+    return f"places {got}, every read after them -5, still searching"
+
+
 def make_old_state(ctx: Ctx) -> int:
     """Make the OLD row's state with the lazpy.4 core (--core): saved while the app waits for a capture."""
     state = Path(ctx.a.old_state).resolve()
@@ -445,7 +627,8 @@ def make_old_state(ctx: Ctx) -> int:
 
 
 CHECKS: Dict[str, Callable[[Ctx], str]] = {"T1": row_t1, "T2": row_t2, "T3": row_t3, "T4": row_t4, "T4b": row_t4b, "T5": row_t5,
-                                           "OLD": row_old}
+                                           "OLD": row_old, "T7a": row_t7a, "T7b": row_t7b, "T8": row_t8, "T9": row_t9,
+                                           "T10": row_t10, "T11": row_t11}
 
 
 def main(argv: List[str]) -> int:
