@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 11:30 (main loop; phase 16: plan reviewed, wireless spike passed, both plan parts being revised; then wave 1 starts)
+As of: 2026-12-22 11:44 (main loop; phase 16: plan revised and approved, wave 1 being started)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,8 +9,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
-| laz-1600 revision of plan part A and its wave 1 briefs (brief docs/briefs/p16-rev.md) | docs/plans/phase-16-a.md, docs/briefs/p16-{c1,n,g,h}.md | a284227e0e382c8e3 | opus | report in /tmp/libazahar-py-p16-ra-report.md |
-| laz-1600 revision of plan part B and its wave 1 briefs (same brief) | docs/plans/phase-16-b.md, docs/briefs/p16-{sd2,w1,l1}.md | a0b87f1072f22cf79 | opus | report in /tmp/libazahar-py-p16-rb-report.md |
+| laz-1600 start of wave 1: worktrees, briefs, dispatch | .claude/worktrees/p16-* | main | opus | the seven lanes run |
 
 live-remote-out/ in the repo root is another session's; leave it.
 
