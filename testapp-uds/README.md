@@ -9,8 +9,10 @@ disconnect, unbind, `udsExit`) and A works again; **START** leaves, then ends.
 `role.txt`: first word `host` or `join`, then, separated by spaces or line ends, any of `quit_after=N` (host destroys its
 network N turns after the first joiner came), `eject_at=N` (host ejects node 2 once, N turns after the first joiner),
 `flood=1` (60 turns after linking, one turn sends 600 packets), `bad=1` (60 turns after linking, a second `udsBind` on the
-same channel; Azahar stops the emulator there, on purpose). An unknown word or no file: `rc_init = 0xFFFFFFFF`, stays closed.
-Host: a network for 3 nodes. Joiner: scans each turn until it finds one, connects, and scans again when its status turns to 3.
+same channel; Azahar stops the emulator there, on purpose), `id=N` (1 to 255: the host marks its network with it, the joiner
+joins only a network with it; without it the first one found), `seats=N` (host: a network for 2 or 3 nodes, 3 without it).
+An unknown word, a value out of range or no file: `rc_init = 0xFFFFFFFF`, stays closed.
+Joiner: scans each turn until it finds a network, connects, and scans again when its status turns to 3.
 While two or more nodes are linked, each side sends 32 bytes every 6 loop turns by broadcast (`u32 magic, u32 node_id,
 u32 counter`, then 20 bytes, byte i = `(counter*7 + node_id*31 + i) & 0xFF`) and pulls until the queue is empty (bounded at 64),
 with no wait on the data event: it fires once for several packets.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // libazahar-py UDS local wireless test app (laz-1620). Nothing of the wireless service is touched before a press:
 //   A (closed)  read sdmc:/uds/role.txt now, udsInit, start the role ("host" or "join", then quit_after=N eject_at=N
-//               flood=1 bad=1); an unknown word or no file sets rc_init = 0xFFFFFFFF and the app stays closed
+//               flood=1 bad=1 id=N seats=N); an unknown word or no file sets rc_init = 0xFFFFFFFF, the app stays closed
 //   B (open)    leave cleanly (destroy or disconnect, unbind, udsExit); A works again afterwards
 //   START       leave as with B, then end
 // Once two nodes are linked each side sends a 32-byte counter packet every 6 loop turns by broadcast and pulls until
@@ -65,6 +65,7 @@ static void *g_scan_buf;
 static FILE *g_log;
 static bool g_inited, g_bound, g_net_up, g_seen_up, g_quit_done, g_eject_done, g_flood_done, g_bad_done;
 static uint32_t g_prev_mask;
+static uint32_t g_opt_id, g_opt_seats;  // role.txt id= and seats=, not in g_uds: its layout is frozen
 
 static void set_rc(Result rc) { g_uds.rc_last = (uint32_t)rc; }
 
@@ -99,6 +100,7 @@ static bool parse_opt(const char *tok)
     struct { const char *key; uint32_t *dst; } opts[] = {
         {"quit_after=", &g_uds.opt_quit}, {"eject_at=", &g_uds.opt_eject},
         {"flood=", &g_uds.opt_flood},     {"bad=", &g_uds.opt_bad},
+        {"id=", &g_opt_id},               {"seats=", &g_opt_seats},
     };
     for (size_t i = 0; i < sizeof opts / sizeof opts[0]; i++) {
         size_t kl = strlen(opts[i].key);
@@ -119,6 +121,8 @@ static uint32_t read_role(void)
 {
     char text[160] = {0};
     g_uds.opt_quit = g_uds.opt_eject = g_uds.opt_flood = g_uds.opt_bad = 0;
+    g_opt_id = 0;
+    g_opt_seats = MAX_NODES;
     FILE *f = fopen("sdmc:/uds/role.txt", "r");
     if (f == NULL) {
         return ROLE_NONE;
@@ -141,6 +145,9 @@ static uint32_t read_role(void)
         } else if (!parse_opt(tok)) {
             return ROLE_NONE;
         }
+    }
+    if (g_opt_id > UINT8_MAX || g_opt_seats < 2 || g_opt_seats > MAX_NODES) {
+        return ROLE_NONE;
     }
     return role;
 }
@@ -339,7 +346,7 @@ static void host_step(void)
 {
     if (!g_net_up && !g_quit_done) {
         udsNetworkStruct net;
-        udsGenerateDefaultNetworkStruct(&net, WLANCOMM_ID, 0, MAX_NODES);
+        udsGenerateDefaultNetworkStruct(&net, WLANCOMM_ID, (u8)g_opt_id, (u8)g_opt_seats);
         Result rc = udsCreateNetwork(&net, k_pass, sizeof k_pass, &g_bind, DATA_CHANNEL, UDS_DEFAULT_RECVBUFSIZE);
         set_rc(rc);
         if (R_FAILED(rc)) {
@@ -378,6 +385,20 @@ static void host_step(void)
     pull_all();
 }
 
+/* The network to join: the first one found, or with id=N the first one with that id. NULL when there is none. */
+static const udsNetworkStruct *pick_network(const udsNetworkScanInfo *nets, size_t total)
+{
+    if (nets == NULL) {
+        return NULL;
+    }
+    for (size_t i = 0; i < total; i++) {
+        if (g_opt_id == 0 || nets[i].network.id8 == g_opt_id) {
+            return &nets[i].network;
+        }
+    }
+    return NULL;
+}
+
 static void join_step(void)
 {
     if (g_uds.stage <= 2) {
@@ -385,11 +406,12 @@ static void join_step(void)
         udsNetworkScanInfo *nets = NULL;
         Result rc = udsScanBeacons(g_scan_buf, SCAN_BUF, &nets, &total, WLANCOMM_ID, 0, NULL, false);
         set_rc(rc);
-        if (R_FAILED(rc) || total == 0 || nets == NULL) {
+        const udsNetworkStruct *net = R_FAILED(rc) ? NULL : pick_network(nets, total);
+        if (net == NULL) {
             return;
         }
         g_uds.stage = 2;
-        rc = udsConnectNetwork(&nets[0].network, k_pass, sizeof k_pass, &g_bind, UDS_BROADCAST_NETWORKNODEID,
+        rc = udsConnectNetwork(net, k_pass, sizeof k_pass, &g_bind, UDS_BROADCAST_NETWORKNODEID,
                                UDSCONTYPE_Client, DATA_CHANNEL, UDS_DEFAULT_RECVBUFSIZE);
         set_rc(rc);
         if (R_FAILED(rc)) {
