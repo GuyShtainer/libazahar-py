@@ -1,0 +1,25 @@
+{
+ "camera_change_crcs": [
+  "1FBF1F85",
+  "18B5A197"
+ ],
+ "camera_crc": "1FBF1F85",
+ "net_counts": {
+  "host_heard": 133,
+  "join_heard": 133,
+  "packets": 410
+ },
+ "net_packets": "dd9d575082357842d14a32da36d8b32ed56d3d03cdf0b03a308650ae65f214e8",
+ "nfc_appcrc": 1151415957,
+ "nfc_results": {
+  "config": 0,
+  "initapp": 0,
+  "load": 0,
+  "openapp": 0,
+  "readapp": 0,
+  "settings": 0,
+  "taginfo": 0,
+  "update": 0,
+  "writeapp": 0
+ }
+}

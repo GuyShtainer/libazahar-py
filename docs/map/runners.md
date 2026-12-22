@@ -145,3 +145,11 @@ logs probably means the graphics card's shared memory (BAR1) is full: stop a cop
   lazpy_nfc_remove, lazpy_nfc_state and lazpy_nfc_read (0022), lazpy_net_enable, lazpy_net_take, lazpy_net_put and
   lazpy_net_state (0023): 21 in all.
 - CI: test-windows.yml runs on push. test.yml, macos-live.yml and core-win64.yml run only on manual dispatch.
+
+The end-to-end checks, each as a user meets the feature. Phase 16 holds all 40 (10 minutes under load, under the Mac
+lock, needs core lazpy.5 and the four test apps in build/):
+```
+nice -n 10 python3 tests/p11_e2e.py --phase 16 --core build-core/azahar_lazpy_libretro.dylib --out runs/e2e-16
+```
+Expect "E2E golden: equal to tests/data/p16-golden.json (6 entries)" and "E2E: 39/40 PASS, 1 SKIP, 0 FAIL". `--phase 13`
+and `--phase 12` run the older sets; `--only 39` picks one check.

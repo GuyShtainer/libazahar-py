@@ -96,6 +96,5 @@ runs/p16/w5a	laz-1620 lane w5a output and logs	2026-12-22	phase 16 closed
 runs/p16/e	laz-1600 lane e output and logs	2026-12-22	phase 16 closed
 runs/p16/w5b	laz-1620 lane w5b output, logs and lobby state	2026-12-22	phase 16 closed
 runs/p16/live-fix	laz-1600 logs of the live do/shot fix	2026-12-22	phase 16 closed
-.claude/worktrees/p16-e2	laz-1600 lane e part two: checks 39 and 40, the golden	2026-12-22	p16-e2 merged
 runs/p16/e2	laz-1600 lane e part two logs	2026-12-22	phase 16 closed
 runs/p16/w6	laz-1620 lane w6 logs	2026-12-22	phase 16 closed

@@ -1,8 +1,9 @@
-"""Phase 16 end-to-end checks 33 to 38 (docs/briefs/p16-e.md): camera pictures and NFC tags, each as a user meets them.
+"""Phase 16 end-to-end checks 33 to 40 (docs/briefs/p16-e.md): camera, NFC tags and local wireless, each as a user meets them.
 
 tests/p11_e2e.py imports this module and appends ``PHASE16_CHECKS`` to its list. A check takes the shared ``Context`` (as in
 tests/p13_e2e_checks.py; ``ctx.p16`` collects the values that must repeat, tests/data/p16-golden.json) and returns the
-numbers for the PASS line or raises ``CheckFailed``. The guest is ``testapp-camnfc``, taken from beside ``--app``. Tags are
+numbers for the PASS line or raises ``CheckFailed``. The guests are ``testapp-camnfc`` (33 to 38) and ``testapp-uds`` (39, 40),
+taken from beside ``--app``. Tags are
 made up here by ``make_test_tag``; a tag's bytes hold a date in the computer's time zone, so they never go into the golden.
 Plain Python 3.10, pathlib only.
 """
@@ -17,7 +18,7 @@ import subprocess
 import sys
 import zlib
 from pathlib import Path
-from typing import Any, Callable, Dict, List, NamedTuple, Optional, Tuple
+from typing import Any, Callable, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 import gate_p16_a
 import gate_p16_c
@@ -35,17 +36,30 @@ FIRST_ID_BYTES, APP_AREA = 0x1D4, slice(0xDC, 0xDC + 0xD8)
 APP_BYTES = b"\xD8" * 0xD8                      # what the app writes into the tag's app area
 TAG_FOLDER, TAG_FILE = "shelf-q7w4", "q7w4.bin"  # short enough for a tag's name field (10 characters), so a leak there fits
 LENS_NAMES = ["outer_right", "inner", "outer_left"]
+UDS_WORDS = ("magic size frame opened_at role stage status reason node_id nodes node_mask joins sent bad pull_max f_linked "
+             "f_first_data f_lost lost_status lost_reason rc_init rc_last opt_quit opt_eject opt_flood opt_bad").split()
+UDS_PEER = "first last count missing crc".split()
+UDS_LAYOUT = struct.Struct("<41I")              # testapp-uds's g_uds: UDS_WORDS, then UDS_PEER for each of 3 node ids
+UDS_MAGIC, UDS_DATA = 0x4C5A5531, 4             # g_uds.magic, and g_uds.stage once packets of another copy came in
+ROLES = ("host", "join")
+OPEN_AT, LINK_FRAMES = 60, 900                  # A is pressed at frame 60: the app reads uds/role.txt and opens wireless
+LEAST_HEARD, FRAMES_ALONE = 100, 60
 STATUS_CODE = ("import json,sys;sys.path.insert(0,%r);from libazahar import live;"
                "print(json.dumps(live.attach(sys.argv[1]).call('status')))")
 
 
-# ---- the app, its log and its waits ----
-def camnfc(ctx) -> Tuple[Path, Path]:
-    """The camera and NFC test app and its ELF, beside ``--app``."""
-    app = ctx.app.with_name("testapp-camnfc.3dsx")
+# ---- the apps, their logs and their waits ----
+def beside(ctx, name: str) -> Tuple[Path, Path]:
+    """The test app ``name`` and its ELF, beside ``--app``."""
+    app = ctx.app.with_name(f"{name}.3dsx")
     for path in (app, app.with_suffix(".elf")):
-        need(path.is_file(), f"{path.name} is not beside {ctx.app.name}: run `make testapp-camnfc`")
+        need(path.is_file(), f"{path.name} is not beside {ctx.app.name}: run `make {name}`")
     return app, app.with_suffix(".elf")
+
+
+def camnfc(ctx) -> Tuple[Path, Path]:
+    """The camera and NFC test app and its ELF."""
+    return beside(ctx, "testapp-camnfc")
 
 
 def boot(ctx, name: str, control: Optional[str], **kwargs: Any):
@@ -263,6 +277,136 @@ def check_live_devices(ctx) -> str:
     return f"captures show {want:08X}, status has {len(LENS_NAMES)} lenses and the tag, --out gives the tag back (sha {digest})"
 
 
+# ---- 39, 40 two copies with local wireless ----
+def uds_state(emu) -> Dict[str, Any]:
+    """testapp-uds's ``g_uds``: its words by name, and ``peer`` as one dict per node id minus 1."""
+    words = UDS_LAYOUT.unpack(emu.memory.read("g_uds", UDS_LAYOUT.size))
+    state: Dict[str, Any] = dict(zip(UDS_WORDS, words))
+    need((state["magic"], state["size"]) == (UDS_MAGIC, UDS_LAYOUT.size), f"g_uds magic, size {words[:2]}; {uds_last(emu)}")
+    state["peer"] = [dict(zip(UDS_PEER, words[at:at + 5])) for at in range(len(UDS_WORDS), len(words), 5)]
+    return state
+
+
+def uds_last(emu) -> str:
+    """For an error text: the last line of testapp-uds's log."""
+    path = emu.sd / "uds" / "log.txt"
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines() if path.is_file() else []
+    return f"the app's last log line: {lines[-1] if lines else '(the log is empty)'}"
+
+
+def uds_folders(ctx, name: str) -> Tuple[List[Path], List[Dict[str, Path]]]:
+    """Fresh work folders out/<name>-<role> for a host and a joiner, and each one's SD seed with its uds/role.txt."""
+    folders, each = [], []
+    for role in ROLES:
+        folder, seed = ctx.out / f"{name}-{role}", ctx.out / f"{name}-{role}-seed"
+        for path in (folder, seed):
+            shutil.rmtree(path, ignore_errors=True)
+        (seed / "uds").mkdir(parents=True)
+        (seed / "uds" / "role.txt").write_text(role, encoding="utf-8")
+        folders.append(folder)
+        each.append({"sd_seed": seed})
+    return folders, each
+
+
+def open_wireless(copies) -> Dict[Any, List[Tuple[int, Any]]]:
+    """Inputs that press A on every copy at frame OPEN_AT, so that the apps open local wireless."""
+    from libazahar import Buttons
+    return {emu: [(OPEN_AT, Buttons.A), (OPEN_AT + 5, 0)] for emu in copies}
+
+
+class Session(NamedTuple):
+    """One run of two linked copies from boot."""
+
+    packets: Tuple[Tuple[int, int, bytes], ...]     # (frame, copy, bytes), in delivery order
+    states: List[Dict[str, Any]]                    # g_uds of the host and of the joiner at the end
+    lasts: List[str]                                # their last log lines, for error texts
+
+
+def wireless_session(ctx, name: str) -> Session:
+    """``Wireless.open`` on testapp-uds, host and join, step 1, LINK_FRAMES frames."""
+    from libazahar.wireless import Wireless
+    app, elf = beside(ctx, "testapp-uds")
+    folders, each = uds_folders(ctx, name)
+    with Wireless.open(app, folders, each=each, step=1, core=ctx.core, elf=elf) as link:
+        result = link.run(LINK_FRAMES, inputs=open_wireless(link.copies))
+        states = [uds_state(emu) for emu in link.copies]
+        lasts = [uds_last(emu) for emu in link.copies]
+    need((result.frames, result.stopped_by) == (LINK_FRAMES, "frames"),
+         f"{result.frames} frames, stopped by {result.stopped_by} of copy {result.stopped}; {lasts}")
+    return Session(result.packets, states, lasts)
+
+
+def packets_sha(packets: Sequence[Tuple[int, int, bytes]]) -> str:
+    """sha256 over every packet's (frame, copy, bytes), the length written too so that no two lists give the same bytes."""
+    digest = hashlib.sha256()
+    for frame, copy, raw in packets:
+        digest.update(struct.pack("<III", frame, copy, len(raw)) + raw)
+    return digest.hexdigest()
+
+
+def check_wireless_pair(ctx) -> str:
+    """39. host and joiner take each other's packets with none missing or wrong, and a second run has the same packets."""
+    runs = [wireless_session(ctx, f"pair-{number}") for number in (1, 2)]
+    heard: List[List[int]] = []
+    for run in runs:
+        # node 1 is the host, node 2 the joiner: each reads what it took of the other one
+        peers = [run.states[0]["peer"][1], run.states[1]["peer"][0]]
+        seen = [f"{role}: stage {state['stage']}, heard {peer['count']}, missing {peer['missing']}, bad {state['bad']}, {last}"
+                for role, state, peer, last in zip(ROLES, run.states, peers, run.lasts)]
+        need(all(state["stage"] == UDS_DATA and state["bad"] == 0 for state in run.states)
+             and all(peer["count"] >= LEAST_HEARD and peer["missing"] == 0 for peer in peers),
+             f"want stage {UDS_DATA}, {LEAST_HEARD} or more heard, missing 0, bad 0 - {'; '.join(seen)}")
+        heard.append([peer["count"] for peer in peers])
+    shas = [packets_sha(run.packets) for run in runs]
+    need(shas[0] == shas[1], f"the two runs differ: {len(runs[0].packets)} and {len(runs[1].packets)} packets, "
+                             f"sha {shas[0][:12]} and {shas[1][:12]}")
+    ctx.p16["net_packets"] = shas[0]
+    ctx.p16["net_counts"] = {"packets": len(runs[0].packets), "host_heard": heard[0][0], "join_heard": heard[0][1]}
+    return (f"host heard {heard[0][0]} and join {heard[0][1]} with missing 0, bad 0; {len(runs[0].packets)} packets, "
+            f"sha {shas[0][:12]} in both runs")
+
+
+def check_after_wireless(ctx) -> str:
+    """40. no save while linked; after close() copy 0 saves, and the state runs on in a new folder."""
+    from libazahar import Emulator, StateError
+    from libazahar.wireless import Wireless
+    app, elf = beside(ctx, "testapp-uds")
+    folders, each = uds_folders(ctx, "after")
+    path, loader = ctx.out / "after-wireless.state", ctx.out / "after-loader"
+    path.unlink(missing_ok=True)
+    shutil.rmtree(loader, ignore_errors=True)
+    with Emulator(app, folders[0], core=ctx.core, elf=elf, **each[0]) as host, \
+            Emulator(app, folders[1], core=ctx.core, elf=elf, **each[1]) as join:
+        with Wireless([host, join]) as link:
+            link.run(OPEN_AT + 10, inputs=open_wireless(link.copies))
+            for _ in range(CAP_FRAMES):
+                if all(uds_state(emu)["stage"] == UDS_DATA for emu in link.copies):
+                    break
+                link.run(1)
+            else:
+                raise CheckFailed(f"the two copies did not hear each other in {CAP_FRAMES} frames; "
+                                  f"{[uds_last(emu) for emu in link.copies]}")
+            try:
+                host.save_state(path)
+            except StateError:
+                pass
+            else:
+                raise CheckFailed("a linked copy could save a state")
+            left = sorted(file.name for file in ctx.out.glob(f"{path.name}*"))
+            need(not left, f"the refused save left {left}")
+        host.save_state(path)
+        turns = uds_state(host)["frame"]
+    need(path.is_file(), "no state file after close()")
+    size = path.stat().st_size
+    with Emulator(app, loader, core=ctx.core, elf=elf, state=path) as emu:
+        result = emu.run(FRAMES_ALONE)
+        now, last = uds_state(emu)["frame"], uds_last(emu)
+    need(result.stopped_by == "frames" and now > turns,
+         f"after the load: stopped by {result.stopped_by}, the app at turn {now}, at the save {turns}; {last}")
+    return (f"the linked save was refused with no file; after close() a state of {size} bytes, loaded in a new folder, "
+            f"ran {FRAMES_ALONE} frames (app turn {turns} to {now})")
+
+
 PHASE16_CHECKS: List[Tuple[str, Callable]] = [
     ("camera_picture", check_camera_picture),
     ("camera_change", check_camera_change),
@@ -270,4 +414,6 @@ PHASE16_CHECKS: List[Tuple[str, Callable]] = [
     ("tag_state", check_tag_state),
     ("state_no_path", check_state_has_no_path),
     ("live_devices", check_live_devices),
+    ("wireless_pair", check_wireless_pair),
+    ("after_wireless", check_after_wireless),
 ]
