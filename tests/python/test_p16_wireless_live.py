@@ -134,11 +134,12 @@ def run_until(link: Wireless, ready: Callable[[List[Dict[str, Any]]], bool], wha
 
 
 # Windows: one line per internet socket of a process. A query that finds nothing raises an error whose id starts with
-# "CmdletizationQuery_NotFound"; that one means "none", and every other error fails the test.
+# "CmdletizationQuery_NotFound"; that one means "none", and every other error fails the test. Without the last "exit 0",
+# Windows PowerShell ends with exit code 1 after a caught error too; a rethrown error ends the script before it.
 WINDOWS_QUERIES = (("Get-NetTCPConnection", "TCP"), ("Get-NetUDPEndpoint", "UDP"))
 WINDOWS_SCRIPT = ("$ErrorActionPreference = 'Stop'; try {{ {cmdlet} -OwningProcess {pid} | "
                   "ForEach-Object {{ '{kind} ' + $_.LocalAddress + ':' + $_.LocalPort }} }} catch {{ "
-                  "if ($_.FullyQualifiedErrorId -notlike 'CmdletizationQuery_NotFound*') {{ throw }} }}")
+                  "if ($_.FullyQualifiedErrorId -notlike 'CmdletizationQuery_NotFound*') {{ throw }} }}; exit 0")
 
 # The control of N9: a process that holds one listening TCP and one bound UDP socket on 127.0.0.1, and says which.
 SOCKET_HOLDER = """import os, socket, sys
