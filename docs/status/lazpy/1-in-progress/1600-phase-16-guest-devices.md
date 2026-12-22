@@ -27,4 +27,5 @@ none yet
 Read this part only when you work on this item. Blockers, numbers and Guy's words go here verbatim.
 - 2026-12-22 10:58 Guy: "Id like it if you fix the bug and work on audio capture on mac, along with the bigger features. Ill give you 1 more expensive
   agent along with 6 cheap ones". Taken as 2 expensive and 6 cheap agents at a time.
+- 2026-12-22 10:59 Guy: "12 cheap ones". So 2 expensive and 12 cheap at a time.
 - No push and no release is granted with this.
