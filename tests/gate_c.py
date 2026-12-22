@@ -26,6 +26,8 @@ TOUCHES = [(0, 0), (319, 0), (0, 239), (319, 239), (160, 120), (10, 63), (20, 12
 CORE_FLAGS: list[str] = []      # --core PATH when main() was given one; run_azhost appends it
 KIND = "stock"                  # "stock" or "lazpy": which expectations the scenarios use
 NM = "/usr/bin/nm"
+WIN = sys.platform == "win32"
+AZHOST = str(ROOT / "build" / ("azhost.exe" if WIN else "azhost"))
 EXIT_PATH_LINE = "the guest stopped the host; the host process exits now"     # host/env.c exit_path()
 passed = failed = 0
 
@@ -45,13 +47,16 @@ def run_azhost(ident: str, flags: list[str], control: dict, timeout: int = 600) 
     for name in ("sys", "out"):
         (base / name).mkdir(parents=True)
     tl.write_control(base / "seed", **control)
-    cmd = ["nice", "-n", "10", "build/azhost", "run", APP, "--sys", str(base / "sys"), "--out", str(base / "out"),
+    cmd = ([] if WIN else ["nice", "-n", "10"]) + [AZHOST, "run", APP, "--sys", str(base / "sys"), "--out", str(base / "out"),
            "--sd-seed", str(base / "seed")] + CORE_FLAGS + flags
     slot = _slots.acquire()         # the wait is outside communicate(timeout=...); the child keeps the lock
-    try:
+    try:                            # Windows has no pass_fds: there this process holds the slot until the child is done
         child = subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                                 pass_fds=(slot.fd,))
-    finally:
+                                 pass_fds=() if WIN else (slot.fd,))
+    except BaseException:
+        slot.release()
+        raise
+    if not WIN:
         slot.release()
     try:
         out, err = child.communicate(timeout=timeout)
@@ -64,6 +69,8 @@ def run_azhost(ident: str, flags: list[str], control: dict, timeout: int = 600) 
         child.kill()
         child.wait()
         raise
+    finally:
+        slot.release()
     sums = [cc.parse_summary(x) for x in out.splitlines() if x.startswith("frames=")]
     last = {}
     for x in out.splitlines():
@@ -87,7 +94,7 @@ def c_values(ident: str, res: dict) -> tuple[list[int], int]:
 def write_inputs(path: Path, states: list[tuple]) -> None:
     """states: (frame, buttons, touch_down, x, y, cx, cy) -> one record per line."""
     rows = [f"{f} {b} {x} {y} {d} {cx} {cy}" for f, b, d, x, y, cx, cy in states]
-    path.write_text("\n".join(rows) + "\n")
+    path.write_text("\n".join(rows) + "\n", newline="\n")
 
 
 def plan_a() -> tuple[list[tuple], list[tuple], int, list[tuple]]:
@@ -213,7 +220,7 @@ def scenario_c() -> None:
 
 
 def layout_rows() -> dict:
-    out = subprocess.run(["build/azhost", "layout"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    out = subprocess.run([AZHOST, "layout"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     return cc.parse_layout(out)[1]
 
 

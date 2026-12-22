@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 20:58 (main loop, night flag still on; Guy typed at about 20:34)
+As of: 2026-12-22 21:00 (main loop, night flag still on; Guy typed at about 20:34)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,7 +10,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
-| laz-1600: G6, the full suite on main with core lazpy.5 (runs/p16/stepb/suite-main.sh, output runs/p16/stepb/g6.log; the three fast parts passed 434, 444, 525; the slow part since 20:37) | main checkout, Mac lock g6 | main | - | g6.log ends with "== done" |
 | laz-1600: the Windows core build (runs/p16/stepb/pc-build-core.sh, log runs/p16/stepb/pc-build.log, started 20:38) | PC, D:/lazpy/p16/r5/tree, holds pc.lock | main | - | the log ends with "== done" or "failed" (about 13 min) |
 
 The Mac core lazpy.5 is in build-core; the old core for peers is runs/p16/core-lazpy4.
@@ -18,10 +17,10 @@ live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
 1. Windows core build done: right when its log shows "tarball sha256 ok", "applied 25 patches, 0 rejects", version 2126.2-lazpy.5 and "== done". Then `bash runs/p16/stepb/pc-gate.sh 123 > runs/p16/stepb/pc-gate.log 2>&1` in the background: W1 make check and host tests, W2 the DLL (21 names, version, no key strings), W3 gate_c "28 passed, 0 failed" and phase 13 "31/32 PASS, 1 SKIP, 0 FAIL", golden equal. It checks free memory (3.8 GB RAM, 6 GB commit; the page file is only 2.7 GB since the restart at 20:36) and has a memory guard. Not run yet. Never touch WSL.
-2. tests/gate_c.py could never run on Windows (pass_fds, nice, no .exe). The ported copy is runs/p16/stepb/pcgate/patch/tests/gate_c.py and goes over the shipped tree. After G6: copy it to tests/, run it on the Mac ("28 passed, 0 failed", under the Mac lock) and tests/python/test_c_checks.py, commit, delete the patch folder.
+2. tests/gate_c.py has its Windows port, proven on the Mac; the PC gates ship it with HEAD. Its first Windows run is in step 1.
 3. Then `bash runs/p16/stepb/pc-gate.sh 4` (the fast suite there), and fresh sonnet lanes for docs/briefs/p16-e.md step 5 and p16-w6.md step 5 (the N9 Windows branch has never run; its planted red is owed there). Also owed there, from the review's table: gate_p16_c.py with 13 rows, old states made by the Windows lazpy.4 core, live sessions with drive letters and a space. Two emulator copies at most on the PC. When our PC work is done tell the peers "3DS MCP" and "3DP" once.
-4. While G6 runs: no merge, no test edit on main. When it ends: 0 failed and only known skips, or look at each red alone. Write its lines into item 1600.
-5. Fix round reports: `git merge --no-ff --no-commit p16-rfix`, then `runs/p16/bin/finish.sh rfix p16-rfix a5de94300fd7ab007 1600 sonnet build ...` (its head comment lists the arguments). No second opus look: the review had no blocker.
+4. G6 is done: only test_state_boot red, on its time bound (6.84 s, limit 2.5, load about 50). Its lines are in item 1600.
+5. The fix round of the as-built review is merged (b40d320). Nothing of that review is left except N5 to N7 and S3, ruled in item 1600.
 6. At a load under 10, still owed: `bash runs/p16/stepb/gates.sh 1` (G1 was red only in its two load times, 3.50 and 2.74 s, limit 2.5, at load 32) and the same gate on the old core to compare; tests/python/test_state.py; the memory rows in test_reset_live.py and test_raw_state_live.py.
 7. Do not publish the camnfc and uds app files: an absolute build path is inside.
 8. L4 (first real Linux build in a small virtual machine, docs/briefs/p16-l4.md): only when no core build runs, the Mac lock is free, and over 30 % memory, 4 GB of swap (1.0 at 20:32) and 15 GB of disk are free. Then docs/briefs/p16-l3.md.
