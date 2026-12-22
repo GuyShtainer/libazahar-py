@@ -125,8 +125,9 @@ def _from_png(path: Path) -> Tuple[int, int, bytes]:
     name = path.name
     try:
         data = path.read_bytes()
-    except OSError as exc:
-        raise ArgumentError(f"cannot read the picture {path}: {exc.strerror or exc}: check the path") from exc
+    except (OSError, ValueError) as exc:                        # ValueError: a NUL character in the path
+        reason = getattr(exc, "strerror", None) or exc
+        raise ArgumentError(f"cannot read the picture {str(path)!r}: {reason}: check the path") from exc
     if data[:8] != _SIGNATURE:
         raise ArgumentError(f"{name} is not a PNG: save the picture as an 8-bit PNG")
     try:

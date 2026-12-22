@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -137,6 +139,44 @@ def test_nfc_out_after_a_guest_exit(monkeypatch, capsys, tmp_path):
                                 wall_s=0.1, shots={})
     code, body, err, out = _nfc_out(monkeypatch, capsys, tmp_path, AssertionError("read on a closed emulator"))
     assert code == 10 and body["nfc_out"] is None and "closed" in err and not out.exists()
+
+
+def test_nfc_out_that_is_a_folder_is_refused_before_the_boot(capsys, tmp_path):
+    code, _, err = run_cli(capsys, "run", "app", "--frames", "5", "--nfc-out", str(tmp_path))
+    assert code == 2 and "is a folder" in err and FakeEmu.last is None, err
+
+
+def test_nfc_out_that_is_read_only_is_refused_before_the_boot(capsys, tmp_path):
+    out = tmp_path / "ro.bin"
+    out.write_bytes(b"keep")
+    out.chmod(0o444)
+    if sys.platform == "win32" or os.access(out, os.W_OK):
+        pytest.skip("the file mode is not honoured here (root or Windows)")
+    code, _, err = run_cli(capsys, "run", "app", "--frames", "5", "--nfc-out", str(out))
+    assert code == 2 and "cannot be written" in err and FakeEmu.last is None, err
+    assert out.read_bytes() == b"keep"
+
+
+@pytest.mark.parametrize("as_json", [True, False])
+def test_nfc_out_whose_write_fails_still_saves_and_prints(monkeypatch, capsys, tmp_path, as_json):
+    out, real = tmp_path / "out.bin", Path.write_bytes
+
+    def write_bytes(path, data):
+        if path == out:
+            raise OSError("disk full")
+        return real(path, data)
+    monkeypatch.setattr(Path, "write_bytes", write_bytes)
+    monkeypatch.setattr(FakeEmu, "nfc_read", lambda self: make_test_tag(), raising=False)
+    code, text, err = run_cli(capsys, "run", "app", "--frames", "5", "--workdir", str(tmp_path / "w"), "--nfc-out", str(out),
+                              "--save", str(tmp_path / "s.state"), *(["--json"] if as_json else []))
+    assert code == 13 and "--nfc-out" in err and "disk full" in err, err
+    if as_json:
+        body = json.loads(text)
+        assert (body["ok"], body["exit_code"], body["nfc_out"]) == (False, 13, None)
+        assert body["result"]["frames"] == 5 and body["saved"]["frame_total"] == 12
+        assert (body["error"]["class"], body["error"]["message"]) == ("OSError", "disk full")
+    else:
+        assert "frames=5" in text and "saved k=2" in text and "nfc-out:" not in text
 
 
 # ---- make-test-tag ----
