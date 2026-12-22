@@ -44,7 +44,7 @@ live-remote-out/ in the repo root is another session's; leave it.
 - The PC's Windows Explorer holds 52.8 GB of memory commit (pid 17284; 1.9 of 63.9 GB virtual left at 17:36; cause unknown, second time in two days). It is Guy's program: ask him to restart it (Task Manager, Windows Explorer, Restart) or the PC. It blocks step B's PC half.
 - (night) May up to 5 pushes go to a public branch `linux-ci` once the Mac and PC gates pass (Linux can only be proven by GitHub CI; the first push makes all phase 16 commits public), and may the PC's shared install switch to lazpy.5 after gates and review?
   He must say it in this project's own session. Relayed by a peer at 17:33, so both still wait: on the push he picked no option and typed "Github tests? We test, its done and we push"; on the switch he picked "Yes, switch it (Recommended)".
-- Not blocking: the live progress page may be behind docs/progress.html (the publish tool refused twice at 17:30, "needs its own approval"). brew unpin openssl@3; actionlint on the PC.
+- Not blocking: brew unpin openssl@3; actionlint on the PC.
 The full list is generated into `docs/status/README.md`.
 
 ## Pointers
