@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-18 11:31
+asof: 2026-12-22 04:16
 ---
 # libazahar-py status: read this first
 
@@ -7,14 +7,14 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md`.
 
 ## Now
-- Phases 10 to 13 are done and pushed to GitHub (main, Windows CI green): live sessions, feature parity with
-  libmgba-py, the host wave (HOME, right eye, microphone) and the core wave (registers, step, breakpoints, watchpoints).
-- Release v1.5.0 on Guy's word: docs, tooling and the Mac core are done; the host build is green and the source legal
-  read is shippable; the Windows core builds in CI. Next: checks with the new cores, fresh clones, the full legal audit,
-  then tag and publish. v1.4.0 is the published release until then. Paused for a Mac reboot.
+- v1.5.0 is published on GitHub (2026-12-22): live sessions, feature parity with libmgba-py, HOME, right eye, microphone,
+  registers, step, breakpoints and watchpoints. The PC's shared install runs it.
+- Phase 15 is built and merged on the local main, not pushed: one live step that holds touch, sticks and buttons together,
+  and a session that ends when the PC is out of memory still tells its caller why. It passes on the Mac and PC emulators.
 ## Next
-- Publish v1.5.0 and tell Gen3D, 3DPlatinum and 3DS-MCP the new version. No phase is planned after that; new work
-  comes from their asks.
+- On Guy's word: push phase 15 and put it on the PC's shared install. No phase is planned after that; new work comes
+  from the projects that use the library.
+
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.
 - Control: buttons, touch, circle pad, C-stick, motion (tilt and gyro), HOME button, frame-exact input scripts.
@@ -30,10 +30,9 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 <!-- generated:begin (python3 -I tools/mkprogress.py; do not edit by hand) -->
 ### libazahar-py (`docs/status/lazpy/`)
 - in-progress: `docs/status/lazpy/1-in-progress/500-phase-5-user-asks.md`
-- in-progress: `docs/status/lazpy/1-in-progress/1400-release-v1-5-0.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1500-live-combined-hold.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1510-live-end-survives-a-failed-write.md`
-- files: 0 in `3-waiting-on-guy/`, 0 in `4-not-started/`, 119 in `5-done/`, 1 in `6-parked/`
+- files: 0 in `3-waiting-on-guy/`, 0 in `4-not-started/`, 120 in `5-done/`, 1 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)

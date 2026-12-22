@@ -40,6 +40,12 @@ and the session lives on. Both on Mac and Windows.
   1.83 GB commit, but "pair" equalled "worker", so the peak had no holder beside it and is not proof for a live session. New run
   runs/p15/pc15/job4/meas4.sh: one session alone (boot, wait 300, shot, save and load state, reset), then the live tests, each process with its parent and
   its own peak (PeakPageFileUsage). COMMIT_PER_SESSION_GB becomes the larger of the live number (holder + worker) and 0.8.
+- 2026-12-22 03:49 memory of one live session on the PC (test app only, not a real game; runs/p15/pc15/meas4.out): the worker holds 1.24 to 1.31 GB commit while
+  running, 2.37 GB for a moment while a state is saved, 1.12 GB after a reset; the holder 0.01 GB (0.07 GB peak). So COMMIT_PER_SESSION_GB = 1.4 and a start
+  needs 3.4 GB of commit headroom; the 2 GB base covers the save-state peak. The live tests in the same run: "57 passed", nothing skipped.
+- 2026-12-22 03:55 the final code (36b56d0) on the PC: test_live_spawn_win, test_live_exits and test_clone_check "56 passed", nothing skipped.
+- 2026-12-22 04:10 the fast suite had 1 failure at a load of 70 to 90 (test_alone_appearing_during_a_do...: a 0.7 s timer beat the slow client). A test fault: the
+  file now appears when the step runs (b9d6fe7), 5 of 5 at the same load. The main loop merged b2e6c22 before reading that result; nothing was pushed.
 
 ## Pointers
 - Plan section: docs/plans/phase-15.md, sections D6 to D8 and lanes L2a, L2b
@@ -51,3 +57,7 @@ and the session lives on. Both on Mac and Windows.
   `_end(...)` call in `_handle`, so the session was already ending on an error (which one is lost: the traceback is cut).
   Measured: last writes 20:26:48; Windows logged low virtual memory at 20:26:36 (explorer.exe 49.7 GB). A retry on
   activity.json would not have saved it.
+- Lesson (12-22): a merge goes in a separate command after the suite's result has been read, or is gated on it (`grep -q failed || git merge`), as for a push.
+- Lesson (12-22): some live tests start a second emulator copy (a batch replay beside the live session), so our run needs both of the PC's two places: beside one
+  copy of another session it reached three for 26 of 580 samples. Nothing failed, but count two for ourselves.
+- 2026-12-22 follow-up, not in this phase: RAM_PER_COPY_GB (0.6) looks low too: free RAM fell by about 0.9 GB per session in the same run.
