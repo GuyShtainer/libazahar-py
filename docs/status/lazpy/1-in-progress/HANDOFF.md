@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 07:17 (main loop; phase 15 is pushed, on the PC and closed; nothing is in progress)
+As of: 2026-12-22 07:38 (main loop; phase 15 is pushed, on the PC and closed; CI green on e972b7d; nothing is in progress)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -11,9 +11,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 - live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. Read the two CI runs on a485474 (test-windows 50978756211, test-windows-live 50978755907). CI-only fixes may be pushed without asking.
-   A peer session will report on the combined step and on loading its saved states on the new PC install; act on what it finds (ids and rollback
-   files: docs/status/lazpy/5-done/1500-live-combined-hold.md, 07:14).
+1. Before any further switch of the PC's shared install, tell its users first: a peer session has live sessions open there. On GitHub, judge
+   test-windows-live by its RESULT line, not its colour. Main has local records commits not pushed yet: they go with the next push Guy grants.
 2. From a session that does not start in it: remove .claude/worktrees/end15 and branch end15 (merged), and drop its row (`storage_check.py --drop`).
 3. If the macOS save-state leak check fails again, find the cause; do not raise the limit.
 4. Gen3D isn't running: when it returns, tell it the PC is on lazpy.4 and its own save states need a check.

@@ -70,6 +70,13 @@ frames and reads both back in the guest (the test app), and the install sha it s
   states on the new install (same core version; that peer will report).
 - 2026-12-22 07:17 deleted, as approved at 07:10: 11 phase 9 worktrees, 3 phase 8 ones, their 14 branches, and the 4 main-before-* branches (list with old tips in
   ~/.claude/cleanup-logs/libazahar-py.md); on the PC, this phase's own upload folder and smoke session. Phase 15 closed.
+- 2026-12-22 07:37 the asking peer session reports from the new PC install (its words, not run by us): one of its states saved before the switch loads, 60 frames, normal
+  picture (the only old state tried); rows of short combos with a moving touch X give a smooth slider drag under a held C-stick, and lifting the finger
+  while the stick stays held works; its finger-and-stick camera rows pass. It asks to be told before any further switch (live sessions still open).
+- 2026-12-22 CI on a485474: no test failed (fast 1117 passed, live 110 passed), but skips_check refused 6 phase 15 tests missing from the allowed-skips
+  lists. All 6 ran on the PC (win5.out "56 passed", emu3.out "34 passed", no skips). Lists fixed and pushed alone as e972b7d (CI-only grant).
+  test-windows-live shows green on GitHub even when its RESULT line says NOT A PASS: read the RESULT line, not the colour.
+- 2026-12-22 07:38 CI on e972b7d green: test-windows 50981026230 (1117 passed, 0 skip problems), test-windows-live 50981026232 (110 passed, "RESULT: PASS (lavapipe)").
 
 ## Pointers
 - Plan section: docs/plans/phase-15.md (brief docs/briefs/p15-plan.md)
