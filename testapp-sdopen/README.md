@@ -1,0 +1,1 @@
+libazahar-py sdopen test app (laz-530): opens a NEW SD file on a button press (A read, B write, X both through a fresh SDMC archive; fopen and FSUSER_OpenFile) and records the result codes in the global g_sd530 and sdmc:/sd530/log.txt. Driver: runs/p16/sd/drive.py in the main checkout. Build like testapp-probe. Licence GPLv3 or later.

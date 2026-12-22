@@ -538,6 +538,15 @@ app path, so a shared state carries it. An I/O failure while saving is a HostErr
 
 `SaveInfo.path` is a `pathlib.Path` (resolved, absolute).
 
+**A state keeps the saver's SD folder (laz-530, measured on the Mac and the PC with core lazpy.4).** The core stores the
+SD folder's absolute path inside the state (Azahar `archive_sdmc.h`: the SDMC factory's `sdmc_directory` and every open
+archive's `mount_point`). After `Emulator(state=...)` or `load_state` / `load_raw_state` of a state saved by another
+workdir, the guest still reads and writes the SAVER's `sys/Azahar/sdmc/`: files the guest opens or creates later land
+there, not in this instance's `emu.sd`, and a seed copied into this instance is not seen. If the saver's folder is gone,
+every new open fails (`fopen` errno 2). Files that exist in both folders look fine, which hides it. Way round: restore in
+the same workdir path that saved (proven), or read the saver's folder. `save_state` writes `<path>.sdhome` and a restore
+from another workdir raises a `RuntimeWarning`; a raw state carries no sidecar, so no warning.
+
 Debug lists (section 12d) are never saved in a state. Python keeps its own copy of `emu.breakpoints` and `emu.watchpoints` and re-applies them after `load_state`, `load_raw_state` and `reset` (a watch range that no longer maps is dropped with a `LoadWarning`). A save fails with a `StateError` ("continue it first with run() or step()") while a debug stop is pending, and after a `step()` until the next `run()`, load or reset; the host holds the stop until then, even after the call that returned it. One residue: a state saved after any watchpoint was ever added (even one added and removed) differs from the same state with none ever set in exactly one byte of the decompressed core stream (offset 14822554 in the zstd stream after the 360-byte headers; docs/reviews/p13-c2b-report.md); it loads on a session with no lists and the guest RAM after load equals. Breakpoints alone leave no residue.
 
 States are not integrity-checked. The state body is Azahar's own archive with no checksum, and our meta file does not
