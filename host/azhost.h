@@ -200,9 +200,10 @@ int azh_watch(int32_t op, uint32_t addr, uint32_t len, int32_t kind, int32_t *co
 int azh_camera(int32_t cam, const uint8_t *rgb, int32_t w, int32_t h);
         /* ABI 11, core lazpy.5. After azh_boot, no frame open. Sets the picture camera `cam` (0..2) shows from now on: w x h
            (1..AZH_CAMERA_MAX_SIDE each) RGB bytes, rows top to bottom, 3 bytes a pixel; the host copies them. rgb NULL
-           clears it to black (w and h are then ignored). Errors, in this order: AZH_E_ORDER before the boot or with a frame open
-           ("a frame is open: run on first"), AZH_E_NEEDS_LAZPY_CORE ("camera / nfc needs core lazpy.5": the core lacks the
-           exports; decided by the exports, not the version text), AZH_E_ARG, then the core's codes (AZH_E_ARG -3, others below). */
+           clears it to black (w and h are then ignored). Errors, in this order: AZH_E_ORDER before the boot,
+           AZH_E_NEEDS_LAZPY_CORE ("camera / nfc needs core lazpy.5": the core lacks the exports; decided by the exports, not the
+           version text), AZH_E_ORDER "a frame is open: run on first", AZH_E_ARG, then the core's
+           codes (AZH_E_ARG -3, others below). */
 int azh_nfc_place(const uint8_t *tag, int32_t len);
         /* ABI 11, core lazpy.5. Puts a plain NFC tag (len must be AZH_NFC_TAG_BYTES) on the reader; it stays until azh_nfc_remove.
            Same order of checks as azh_camera. Core codes: -2 AZH_E_ARG "not a plain (unencrypted) tag file; this project has no
@@ -222,14 +223,15 @@ int azh_events(const azh_event *ev, int32_t n);
            open. azh_events itself checks n (0..AZH_EVENTS_MAX), NULL and the boot/exports; azh_run checks the whole list against the batch
            before anything changes (AZH_E_ARG naming the event's index; the sum of len at most AZH_EVENTS_MAX_BYTES; an event at frame 1 with a
            frame open: AZH_E_ORDER) and drops it however it ends. A core error at an event ends the batch before that frame, frames_run
-           counting the frames before it, the text starting "frame N: ". Also dropped by azh_close, azh_reset and both state loads. */
+           counting the frames before it, the text starting "frame N: ". Also dropped by azh_close,
+           azh_reset and both state loads; a reset or load that is refused before the guest is touched keeps it. */
 int azh_net_enable(const uint8_t *mac);
         /* ABI 11 (core lazpy.5). Switches local wireless on for this copy with a 6-byte address, after the boot and with no frame open; NULL
            switches it off (always AZH_OK on a booted core with the exports, also with a frame open). Errors, in this order: AZH_E_ORDER before
-           the boot or with a frame left open, text "a frame is open: run on first"; AZH_E_NEEDS_LAZPY_CORE ("local wireless needs core lazpy.5": by the
-           exports, not the version text), then the core: AZH_E_ORDER "the app already has local wireless open: join before the app opens it",
+           the boot; AZH_E_NEEDS_LAZPY_CORE ("local wireless needs core lazpy.5": by the exports, not the version text); AZH_E_ORDER with a
+           frame left open, text "a frame is open: run on first"; then the core: AZH_E_ORDER "the app already has local wireless open: join before the app opens it",
            AZH_E_NOMEM (off again). A copy with wireless on cannot be saved (azh_save_state and azh_state_mem_save are AZH_E_ORDER). Also
-           switched off by azh_reset and azh_close. */
+           switched off by azh_reset, azh_close and a state load that worked (both kinds): to go on, call it again with the address. */
 int azh_net_put(const uint8_t *buf, int32_t len);
         /* ABI 11. Gives the app any number of packets (see HOST-API.md for the bytes), before azh_run, with no frame open. AZH_E_ORDER "wireless
            is off" when not enabled. The whole buffer is checked first (AZH_E_ARG "azh_net_put: packet N: <why>"); then one core call per
@@ -237,12 +239,20 @@ int azh_net_put(const uint8_t *buf, int32_t len);
 int azh_net_take(uint8_t *buf, int32_t cap, int32_t *len);
         /* ABI 11. What the last azh_run sent: for each packet an i32 frame (the batch frame, little-endian) and then the packet. Allowed with a
            frame open. *len = the bytes (0 when off or nothing was sent) and the buffer is emptied; cap too small is AZH_E_ARG with *len the size
-           needed and nothing lost. A failed batch leaves nothing; azh_run empties the buffer at its start, and both state loads do too. */
+           needed and nothing lost. A failed batch leaves nothing; every azh_run empties the buffer first, also one that is
+           refused, and both state loads do too (a load refused before the guest is touched does not). */
 int azh_net_state(int32_t out[4]);
         /* ABI 11. out: open, open by the guest, connection status, node id. Allowed with a frame open; works whether or not azh_net_enable was
            called. */
 int azh_stats(struct azh_stats *out);
 int azh_abi_layout(azh_layout *out);
+        /* Works in any state, before azh_open too. Writes only the 52 bytes before fields[], with n_fields 0, and never
+           fields[]: a caller built with an older header passes a shorter record (7732 bytes in v1.5.0), and this call
+           cannot know its size. abi and size_layout are enough for that caller to refuse the host. For the rows:
+           azh_abi_layout_sized. */
+int azh_abi_layout_sized(void *out, uint32_t size);
+        /* ABI 11. The whole azh_layout, fields[] and n_fields included; size is the caller's own sizeof(azh_layout). Any
+           other size, or out NULL: AZH_E_ARG with both sizes in the text and nothing written. Works in any state. */
 const char *azh_error(void);
 
 #endif

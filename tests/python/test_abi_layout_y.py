@@ -10,9 +10,9 @@ from libazahar.errors import HostError
 @pytest.fixture(scope="module")
 def layout(host_lib):
     lib = ctypes.CDLL(str(host_lib))
-    lib.azh_abi_layout.argtypes = [ctypes.POINTER(_abi.Layout)]
+    lib.azh_abi_layout_sized.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
     out = _abi.Layout()
-    assert lib.azh_abi_layout(ctypes.byref(out)) == 0
+    assert lib.azh_abi_layout_sized(ctypes.byref(out), ctypes.sizeof(out)) == 0
     return out
 
 

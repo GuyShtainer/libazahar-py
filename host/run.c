@@ -499,8 +499,3 @@ int azh_run_batch_inputs(const int32_t *inputs, int32_t n, const azh_batch *b, a
     }
     return rc;
 }
-
-int azh_run_batch(const azh_batch *b, azh_result *out)
-{
-    return azh_run_batch_inputs(NULL, 0, b, out);
-}

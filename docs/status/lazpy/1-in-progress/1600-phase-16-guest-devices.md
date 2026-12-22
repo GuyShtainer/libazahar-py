@@ -27,6 +27,7 @@ Section 1 of `docs/plans/phase-16-a.md` and of `docs/plans/phase-16-b.md`.
 - 2026-12-22 11:59 briefs C2, P, QL, W2, W3, L4, W5a, W5b written, 15 plan holes fixed in the two parts (docs/reviews/p16-ra2-report.md, p16-rb2-report.md).
 - 2026-12-22 12:14 the last five briefs are written: step B with the rehearsal, E, W6, L3, R (report docs/reviews/p16-plan-c-report.md, with the gaps it ruled on). Main loop: one wrong name in p16-w5a.md corrected.
 - 2026-12-22 13:08 Host code review (a4d0897eb12b2a322, opus): no blocker; report docs/reviews/p16-hrev-report.md; fixes briefed in docs/briefs/p16-hf.md. Brief check (a30a16b0b30d12d59, opus, by reading only): nine later briefs updated, report docs/reviews/p16-brf-report.md; row N10 is now a positive live row because the host empties the outbox after each frame.
+- 2026-12-22 13:36 Host review fixes merged (lane HF, docs/reviews/p16-hf-report.md): sized layout call (40 host exports), a refused reset or load changes nothing, a load that worked switches wireless off, a core byte count above the buffer is refused. Four plants red. On the lane: pytest not slow 1212 passed, 23 skipped. On merged main: test-host 309651 checks 0 failed, savedrain, guestbind, netbind, netrun 0 failed, 52 touched Python tests passed. Not run: Windows, Linux, a real core.
 
 ## Pointers
 - Plan: part A `docs/plans/phase-16-a.md` and part B `docs/plans/phase-16-b.md`

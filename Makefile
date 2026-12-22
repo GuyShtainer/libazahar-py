@@ -67,11 +67,12 @@ testapp-uds:
 TEST_SRC = host/plat/sha256.c host/input.c host/match.c host/msg.c host/rawcopy.c host/crop.c host/png.c host/sdcopy.c host/statemeta.c host/rawstate.c host/watch.c host/guestev.c host/netframe.c host/profile.c host/mic.c \
            $(wildcard tests/host/*.c)
 
-test-host: build/test-host build/test-savedrain build/test-guestbind build/test-netbind
+test-host: build/test-host build/test-savedrain build/test-guestbind build/test-netbind build/test-netrun
 	build/test-host
 	build/test-savedrain
 	build/test-guestbind
 	build/test-netbind
+	build/test-netrun
 
 # host/state.c against a fake core (the drain count of a raw save and load); stubs stand in for the rest of the host
 build/test-savedrain: host/state.c host/statemeta.c host/rawstate.c tests/hostfake/test_savedrain.c $(HEADERS)
@@ -96,12 +97,17 @@ build/test-netbind: host/net.c host/netframe.c host/state.c host/statemeta.c hos
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ host/net.c host/netframe.c host/state.c host/statemeta.c host/rawstate.c tests/hostfake/test_netbind.c -lz -lm
 
+# the whole library, no stubs, against the same all-four fake core: azh_run itself, with packets and events
+build/test-netrun: $(LIB_SRC) tests/hostfake/test_netrun.c build/netcore-all.dylib $(HEADERS)
+	@mkdir -p build
+	$(CC) $(CFLAGS) -o $@ $(LIB_SRC) tests/hostfake/test_netrun.c -lz -lpthread
+
 build/test-host: $(TEST_SRC) $(HEADERS) $(wildcard tests/host/*.h)
 	@mkdir -p build
 	$(CC) $(CFLAGS) -ffp-contract=off -Itests/host -o $@ $(TEST_SRC) -lz -lm
 
 clean:
-	rm -rf build/libazhost.dylib build/azhost build/test-version build/test-host build/test-savedrain build/test-guestbind build/test-netbind build/netcore-all.dylib build/netcore-three.dylib build/netcore-none.dylib build/fakecore-all.dylib build/fakecore-three.dylib build/fakecore-none.dylib build/obj
+	rm -rf build/libazhost.dylib build/azhost build/test-version build/test-host build/test-savedrain build/test-guestbind build/test-netbind build/test-netrun build/netcore-all.dylib build/netcore-three.dylib build/netcore-none.dylib build/fakecore-all.dylib build/fakecore-three.dylib build/fakecore-none.dylib build/obj
 
 .PHONY: all check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc testapp-uds clean win64 test-version-win test-host-win check-obinary
 

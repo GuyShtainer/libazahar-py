@@ -271,11 +271,10 @@ static void fill_fields(azh_layout *out)
     out->n_fields = FIELD_ROWS;
 }
 
-int azh_abi_layout(azh_layout *out)
+/* everything before fields[]; n_fields stays 0 until fill_fields */
+static void fill_head(azh_layout *out)
 {
-    if (out == NULL) {
-        return azh_fail(AZH_E_ARG, "azh_abi_layout: out is NULL");
-    }
+    assert(out != NULL);
     out->abi = AZH_ABI_VERSION;
     out->size_batch = (uint32_t)sizeof(azh_batch);
     out->size_result = (uint32_t)sizeof(azh_result);
@@ -288,8 +287,29 @@ int azh_abi_layout(azh_layout *out)
     out->off_stop = AZH_MAP_OFF_STOP;
     out->off_msg = AZH_MAP_OFF_MSG;
     out->off_px_frame = AZH_MAP_OFF_PXFRAME;
-    fill_fields(out);
+    out->n_fields = 0;
     assert(out->size_layout == sizeof(azh_layout) && out->map_size == AZH_WATCH_AREA_OFF + AZH_WATCH_AREA_BYTES);
+}
+
+int azh_abi_layout(azh_layout *out)
+{
+    if (out == NULL) {
+        return azh_fail(AZH_E_ARG, "azh_abi_layout: out is NULL");
+    }
+    fill_head(out);                     /* never fields[]: a caller built for v1.5.0 passes a record of 7732 bytes */
+    return AZH_OK;
+}
+
+int azh_abi_layout_sized(void *out, uint32_t size)
+{
+    azh_layout *lay = (azh_layout *)out;
+
+    if (lay == NULL || size != (uint32_t)sizeof *lay) {
+        return azh_fail(AZH_E_ARG, "azh_abi_layout_sized: %s%u bytes given, this host's azh_layout is %u bytes",
+                        lay == NULL ? "out is NULL, " : "", (unsigned)size, (unsigned)sizeof *lay);
+    }
+    fill_head(lay);
+    fill_fields(lay);
     return AZH_OK;
 }
 
@@ -508,14 +528,14 @@ int azh_boot(const char *app, const char *state_or_null)
 int azh_reset(void)
 {
     assert(azh_g.phase >= AZH_PH_NONE && azh_g.phase <= AZH_PH_DEAD);
+    if (azh_g.phase != AZH_PH_BOOTED || azh_g.game_loaded == 0 || azh_g.core.reset == NULL) {
+        return azh_fail(AZH_E_ORDER, "azh_reset: needs a successful azh_boot");      /* a refused reset changes nothing */
+    }
     azh__events_drop();                 /* ABI 11: a list is for the next batch of the old session only */
     if (azh__net_on() != 0) {
         (void)azh_net_enable(NULL);     /* ABI 11: tell the core off first (the reset reloads it) */
     }
     azh__net_drop();
-    if (azh_g.phase != AZH_PH_BOOTED || azh_g.game_loaded == 0 || azh_g.core.reset == NULL) {
-        return azh_fail(AZH_E_ORDER, "azh_reset: needs a successful azh_boot");
-    }
     azh_g.vk.img_valid = 0;
     azh_g.frame_kind = 0;
     azh_g.cb_calls = 0;
@@ -650,6 +670,7 @@ static int run_checked(const int32_t *inputs, int32_t n, const azh_batch *b, azh
     int rc;
 
     assert(azh_g.phase >= AZH_PH_NONE && azh_g.phase <= AZH_PH_DEAD);
+    azh__net_batch_begin();                     /* ABI 11: first, so a refused call leaves no packets of the last batch */
     if (azh_g.phase != AZH_PH_BOOTED) {
         return azh_fail(AZH_E_ORDER, "azh_run: needs a successful azh_boot");
     }
@@ -667,11 +688,10 @@ static int run_checked(const int32_t *inputs, int32_t n, const azh_batch *b, azh
     if (azh__input_validate(inputs, n, b->frames, err, sizeof err) != AZH_OK) {
         return azh_fail(AZH_E_ARG, "azh_run: %s", err);
     }
-    azh__net_batch_begin();                     /* ABI 11: the last batch's packets are gone; a failed batch leaves none */
     memset(out, 0, sizeof *out);
     rc = azh_run_batch_inputs(inputs, n, b, out);
     if (rc != AZH_OK) {
-        azh__net_batch_begin();
+        azh__net_batch_begin();                 /* a failed batch leaves none either */
     }
     return rc;
 }

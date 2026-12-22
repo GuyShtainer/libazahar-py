@@ -296,7 +296,6 @@ void azh_vk_close(void);
 const struct retro_hw_render_interface_vulkan *azh_vk_iface(void);
 
 /* run.c */
-int azh_run_batch(const azh_batch *b, azh_result *out);
 int azh_run_batch_inputs(const int32_t *inputs, int32_t n, const azh_batch *b, azh_result *out);
 int azh_run_raw_shot(int32_t screens);                  /* a raw shot of the current frame into the map */
 extern azh_msgstate azh_msgs;                           /* env.c's guest-message state, read by run.c */

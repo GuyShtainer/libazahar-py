@@ -233,6 +233,7 @@ void azh__net_batch_begin(void)
 
 int azh__net_after_frame(int32_t i)
 {
+    const uint32_t cap = (uint32_t)AZH_NET_FRAME_BYTES + (uint32_t)AZH_NET_HDR + (uint32_t)AZH_NET_MAX_DATA;
     uint32_t got = 0u;
     int crc;
     int rc;
@@ -241,12 +242,16 @@ int azh__net_after_frame(int32_t i)
         return AZH_OK;
     }
     assert(scratch != NULL && batch_buf != NULL);
-    crc = core_take(scratch, (uint32_t)AZH_NET_FRAME_BYTES + (uint32_t)AZH_NET_HDR + (uint32_t)AZH_NET_MAX_DATA, &got);
+    crc = core_take(scratch, cap, &got);
     if (crc == -4) {
         return azh_fail(AZH_E_IO, "wireless: sent more than 512 packets or 1 MiB in frame %d", (int)i);
     }
     if (crc != 0) {
         return azh_fail(AZH_E_CORE, "wireless: the core's outbox could not be read in frame %d (code %d)", (int)i, crc);
+    }
+    if (got > cap) {                            /* the count is the core's word: never read past scratch on it */
+        return azh_fail(AZH_E_CORE, "wireless: the core reported %u bytes in frame %d, the buffer holds %u", (unsigned)got,
+                        (int)i, (unsigned)cap);
     }
     if (got == 0u) {
         return AZH_OK;
