@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 21:50 (main loop, night flag still on; Guy typed at about 20:34)
+As of: 2026-12-22 21:55 (main loop, night flag still on; Guy typed at about 20:34)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,7 +10,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
-| laz-1600: lane pc, all owed Windows rows (docs/briefs/p16-pc.md) | .claude/worktrees/p16-pc, branch p16-pc from d0409aa; PC D:/lazpy/p8/p16-w | a4034e133df453f0f | sonnet | report /tmp/libazahar-py-p16-pc-report.md |
 
 Cores lazpy.5: Mac in build-core; Windows D:/lazpy/p16/r5/tree/build-dev-r5/azahar_lazpy_dev.dll. Old cores: runs/p16/core-lazpy4, D:/lazpy/p16/core-lazpy4.
 live-remote-out/ in the repo root is another session's; leave it.
