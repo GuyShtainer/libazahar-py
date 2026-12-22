@@ -846,7 +846,11 @@ int azh_stats(struct azh_stats *out)
     out->wall_s = (azh_g.t_boot > 0.0) ? mono_s() - azh_g.t_boot : 0.0;
     out->user_s = (double)ru.ru_utime.tv_sec + (double)ru.ru_utime.tv_usec * 1e-6;
     out->sys_s = (double)ru.ru_stime.tv_sec + (double)ru.ru_stime.tv_usec * 1e-6;
+#ifdef __linux__
+    out->peak_rss = (int64_t)ru.ru_maxrss * 1024;    /* KiB on Linux */
+#else
     out->peak_rss = (int64_t)ru.ru_maxrss;       /* bytes on macOS */
+#endif
 #endif
     snprintf(out->core_name, sizeof out->core_name, "%s", azh_g.core_name);
     snprintf(out->core_version, sizeof out->core_version, "%s", azh_g.core_version);

@@ -16,6 +16,8 @@
 #define DEFAULT_LAZPY_PROFILE "core/options-lazpy.txt"
 #ifdef _WIN32
 #define DEFAULT_CORE "dl/lazpy-core/azahar_lazpy_libretro.dll"
+#elif defined(__linux__)
+#define DEFAULT_CORE "dl/lazpy-core/azahar_lazpy_libretro.so"
 #else
 #define DEFAULT_CORE "dl/lazpy-core/azahar_lazpy_libretro.dylib"
 #endif

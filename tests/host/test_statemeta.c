@@ -64,7 +64,7 @@ static void test_roundtrip(void)
 static void test_missing_and_double(void)
 {
     azh_state_meta m, out;
-    char buf[8192], text[8192], line[1200];
+    char buf[8192], text[8192], line[8192 + 16];     /* a line is never longer than buf: gcc cannot know */
     char *p, *q;
     int i, n;
 
