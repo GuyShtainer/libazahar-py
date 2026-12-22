@@ -561,7 +561,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(f"E2E {number} {name}: {verdict} {numbers}", flush=True)
             if number == 8 and verdict == "PASS" and args.phase == 12 and ctx.golden is not None:
                 write_golden(GOLDEN_P12, ctx.golden)
-                print(f"E2E golden: wrote {GOLDEN_P12.relative_to(REPO)} ({len(ctx.golden['log'])} log lines)", flush=True)
+                print(f"E2E golden: wrote {GOLDEN_P12.relative_to(REPO).as_posix()} ({len(ctx.golden['log'])} log lines)", flush=True)
     finally:
         if ctx.emu is not None:
             ctx.emu.close()
@@ -578,7 +578,7 @@ def phase_golden(args: argparse.Namespace, phase: int, path: Path, values: dict,
     when it is absent, else compare them with it. Returns False on a difference, True in every other case."""
     if args.phase != phase or failed or args.numbers != list(range(1, len(checks_for(phase)) + 1)):
         return True
-    shown = path.relative_to(REPO)
+    shown = path.relative_to(REPO).as_posix()
     if not path.is_file():
         write_golden(path, values)
         print(f"E2E golden: wrote {shown} ({len(values)} entries)", flush=True)

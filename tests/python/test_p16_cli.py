@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import sys
 from pathlib import Path
 
 import pytest
@@ -150,8 +149,8 @@ def test_nfc_out_that_is_read_only_is_refused_before_the_boot(capsys, tmp_path):
     out = tmp_path / "ro.bin"
     out.write_bytes(b"keep")
     out.chmod(0o444)
-    if sys.platform == "win32" or os.access(out, os.W_OK):
-        pytest.skip("the file mode is not honoured here (root or Windows)")
+    if os.access(out, os.W_OK):
+        pytest.skip("the file mode is not honoured here (root)")
     code, _, err = run_cli(capsys, "run", "app", "--frames", "5", "--nfc-out", str(out))
     assert code == 2 and "cannot be written" in err and FakeEmu.last is None, err
     assert out.read_bytes() == b"keep"

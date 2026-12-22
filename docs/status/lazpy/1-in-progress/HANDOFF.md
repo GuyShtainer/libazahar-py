@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 21:35 (main loop, night flag still on; Guy typed at about 20:34)
+As of: 2026-12-22 21:50 (main loop, night flag still on; Guy typed at about 20:34)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,23 +10,21 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
-| laz-1600: PC gate 4, the fast suite on the PC (`runs/p16/stepb/pc-gate.sh 4`, log runs/p16/stepb/pc-gate-4.log) | PC, D:/lazpy/p8/p16-w, holds pc.lock | main | - | the log ends with "== done" or "== STOPPED" |
 | laz-1600: lane pc, all owed Windows rows (docs/briefs/p16-pc.md) | .claude/worktrees/p16-pc, branch p16-pc from d0409aa; PC D:/lazpy/p8/p16-w | a4034e133df453f0f | sonnet | report /tmp/libazahar-py-p16-pc-report.md |
 
 Cores lazpy.5: Mac in build-core; Windows D:/lazpy/p16/r5/tree/build-dev-r5/azahar_lazpy_dev.dll. Old cores: runs/p16/core-lazpy4, D:/lazpy/p16/core-lazpy4.
 live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. W1 to W3 are green on the Windows core (item 1600, 21:33). Do not repeat them.
-2. Gate 4, the fast suite on the PC: 0 failed and only skips that skips_check knows. Write the result into item 1600.
-3. When lane pc hands back: read its findings, merge with --no-ff --no-commit, land with `runs/p16/bin/finish.sh pc p16-pc <agent id> ...`.
-4. When our PC work is done tell the peers "3DS MCP" and "3DP" once.
-5. At a load under 10, still owed on the Mac: `bash runs/p16/stepb/gates.sh 1` (G1 was red only in its two load times, 3.50 and 2.74 s, limit 2.5, at load 32) and the same gate on the old core to compare; tests/python/test_state.py (6.84 s at load 50 in the full suite, its only red); the memory rows in test_reset_live.py and test_raw_state_live.py.
-6. Do not publish the camnfc and uds app files: an absolute build path is inside.
-7. L4 (first real Linux build in a small virtual machine, docs/briefs/p16-l4.md): only when no core build runs, the Mac lock is free, and over 30 % memory, 4 GB of swap (1.2 at 21:01) and 15 GB of disk are free. Then docs/briefs/p16-l3.md.
-8. Final records. Legal conditions: docs/reviews/p16-ip-report.md. laz-1660 stays open for the next release: licence credits (amiitool, bimg, glslang C interface, in the Windows notices too), and p16_core off the optional inputs of macos-live.yml and test-windows-live.yml once a release has lazpy.5.
-9. No push and no release is granted for phase 16. After a commit that adds a brief or a report run tools/pushcheck.py with runs/p16/bin/needles.txt (last: 191 commits, 0 findings). tools/release_check.py fails on the v1.5.0 folder: right, do not fix it. Judge test-windows-live by its RESULT line; small follow-up: that run is red on "NOT A PASS".
-10. Before any switch of the PC's shared install, tell its users first. Gen3D isn't running: when it returns, tell it the PC is on lazpy.4 and its own save states need a check. If the macOS save-state leak check fails again, find the cause; do not raise the limit.
+1. PC gates W1 to W4 are green (item 1600, 21:33 and 21:50). Do not repeat them.
+2. When lane pc hands back: read its findings, merge with --no-ff --no-commit, land with `runs/p16/bin/finish.sh pc p16-pc <agent id> ...`.
+3. When our PC work is done tell the peers "3DS MCP" and "3DP" once.
+4. At a load under 10, still owed on the Mac: `bash runs/p16/stepb/gates.sh 1` (G1 was red only in its two load times, 3.50 and 2.74 s, limit 2.5, at load 32) and the same gate on the old core to compare; tests/python/test_state.py (6.84 s at load 50 in the full suite, its only red); the memory rows in test_reset_live.py and test_raw_state_live.py.
+5. Do not publish the camnfc and uds app files: an absolute build path is inside.
+6. L4 (first real Linux build in a small virtual machine, docs/briefs/p16-l4.md): only when no core build runs, the Mac lock is free, and over 30 % memory, 4 GB of swap (1.2 at 21:01) and 15 GB of disk are free. Then docs/briefs/p16-l3.md.
+7. Final records. Legal conditions: docs/reviews/p16-ip-report.md. laz-1660 stays open for the next release: licence credits (amiitool, bimg, glslang C interface, in the Windows notices too), and p16_core off the optional inputs of macos-live.yml and test-windows-live.yml once a release has lazpy.5.
+8. No push and no release is granted for phase 16. After a commit that adds a brief or a report run tools/pushcheck.py with runs/p16/bin/needles.txt (last: 191 commits, 0 findings). tools/release_check.py fails on the v1.5.0 folder: right, do not fix it. Judge test-windows-live by its RESULT line; small follow-up: that run is red on "NOT A PASS".
+9. Before any switch of the PC's shared install, tell its users first. Gen3D isn't running: when it returns, tell it the PC is on lazpy.4 and its own save states need a check. If the macOS save-state leak check fails again, find the cause; do not raise the limit.
 Budget (Guy 2026-12-22): 2 expensive and 12 cheap agents; `sonnet` was checked today and is claude-sonnet-5-6.
 
 ## Waiting on Guy (only what blocks a step above)
