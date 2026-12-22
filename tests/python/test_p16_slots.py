@@ -1,12 +1,15 @@
 """Several slots at once for a group of linked copies (row N11): all or nothing, and nothing held while waiting."""
+import os
 import pickle
 import time
 from types import SimpleNamespace
 
 import pytest
 
-from libazahar import ArgumentError, SlotTimeout, _slots
+from libazahar import ArgumentError, HostError, SlotTimeout, _slots
+from libazahar._client import WorkerClient
 from proc_helpers import popen_holding, sleeper
+from test_client import make
 
 CAP = 3
 
@@ -103,4 +106,42 @@ def test_an_error_half_way_lets_every_slot_go(slots_env, monkeypatch):
     monkeypatch.setattr(_slots, "_try_round", broken_second_time)
     with pytest.raises(OSError, match="folder is gone"):
         _slots.acquire_many(2, timeout=1)
+    assert free_slots(slots_env) == [0, 1, 2]
+
+
+# ---- a worker on a slot the caller holds ----
+def client_on(work, slot, argv=None):
+    """The fake-worker client of test_client on the held ``slot``."""
+    base = make(work, "ok")
+    return WorkerClient(work, work / "host.map", work / "host.log", dict(os.environ), argv=argv or base._argv, slot=slot)
+
+
+def test_a_held_slot_serves_two_boots_and_stays_the_callers(slots_env, tmp_path):
+    slot, work = _slots.acquire(timeout=1), tmp_path / "w"
+    taken = [index for index in range(CAP) if index != slot.index]
+    for _ in range(2):
+        client = client_on(work, slot)
+        client.spawn(10.0)
+        keys = dict(part.split("=") for part in (work / "slot.txt").read_text().split())
+        assert (int(keys["slot"]), int(keys["pid"])) == (slot.index, client.pid)
+        assert free_slots(slots_env) == taken, "one slot for the caller and its worker together"
+        client.close()
+        assert free_slots(slots_env) == taken, "the caller still holds it between two boots"
+    client = client_on(work, slot)
+    client.spawn(10.0)
+    slot.release()
+    assert free_slots(slots_env) == taken, "the worker holds it alone"
+    client.close()
+    assert free_slots(slots_env) == [0, 1, 2]
+
+
+def test_a_failed_start_leaves_the_held_slot_alone(slots_env, tmp_path):
+    slot = _slots.acquire(timeout=1)
+    client = client_on(tmp_path / "w", slot, argv=lambda fd: [str(tmp_path / "no-such-program")])
+    with pytest.raises(OSError):
+        client.spawn(10.0)
+    assert slot.fd >= 0 and slot.index not in free_slots(slots_env)
+    slot.release()
+    with pytest.raises(HostError, match="already released"):
+        client_on(tmp_path / "w", slot).spawn(10.0)
     assert free_slots(slots_env) == [0, 1, 2]
