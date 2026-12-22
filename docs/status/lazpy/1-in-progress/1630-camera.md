@@ -20,6 +20,7 @@ Set by the plan.
   one .3dsx opens cam:u and nfc:u alone and together, every init result 0; a state saved while the app waits for a capture gives 120 frames equal
   to the unbroken run, in the same process and in a new one, for both camera contexts. Report `docs/reviews/p16-a-report.md`.
   The camera feature itself is not built yet.
+- 2026-12-22 11:46 the plan is approved and lane C1 is building from b95c58c (brief `docs/briefs/p16-c1.md`).
 
 ## Pointers
 - Plan section: `docs/plans/phase-16-a.md` 2.1, 4.1

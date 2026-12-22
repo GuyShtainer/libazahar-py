@@ -26,6 +26,7 @@ restore says so in `docs/USING.md` and the test pins that behaviour.
 - 2026-12-22 11:11 cause read in Azahar: open files are saved with folder placeholders (`FileUtil::Path::make`), but the archives save the raw path
   (`archive_sdmc.h:50,82`, `archive_sdmcwriteonly.h:68`, `archive_nand.h:53,106`, `savedata_archive.h:46`, `archive_systemsavedata.h:59`,
   `archive_source_sd_savedata.h:54`, `archive_extsavedata.h:90`). Likely core fix: use the same helper there; goes into lazpy.5 (plan part B).
+- 2026-12-22 11:46 the plan is approved and lane SD is building from b95c58c (brief `docs/briefs/p16-sd2.md`).
 
 ## Pointers
 - Restore order of the SD folder and the state: `docs/USING.md` (search "restores the SD snapshot").

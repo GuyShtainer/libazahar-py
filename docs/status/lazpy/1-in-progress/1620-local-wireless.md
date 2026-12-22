@@ -20,6 +20,7 @@ Set by the plan.
   the host carries them, a Python group steps every copy N frames and hands packets over at the frame edge. No socket, no port. Azahar's room
   server was set aside: its network threads change guest state at host time, so runs cannot repeat. Known gaps: a state saved with UDS open is
   broken today; clients never learn of an eject. Riskiest unknown: whether scan and connect work that way at all. Spike started, brief `docs/briefs/p16-wl-spike.md`.
+- 2026-12-22 11:46 the plan is approved and lane W1 is building from b95c58c (brief `docs/briefs/p16-w1.md`).
 
 ## Pointers
 - Plan section: none yet (the phase 16 plan comes after the facts)

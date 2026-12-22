@@ -17,6 +17,7 @@ Set by the plan.
 
 ## Evidence
 none yet
+- 2026-12-22 11:46 the plan is approved and lane L1 is building from b95c58c (brief `docs/briefs/p16-l1.md`).
 
 ## Pointers
 - Plan section: none yet (the phase 16 plan comes after the facts)

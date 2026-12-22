@@ -17,6 +17,7 @@ Set by the plan and the legal consult.
 
 ## Evidence
 none yet
+- 2026-12-22 11:46 the plan is approved and lane N is building from b95c58c (brief `docs/briefs/p16-n.md`).
 
 ## Pointers
 - Plan section: `docs/plans/phase-16-a.md` 2.2, 4.2
