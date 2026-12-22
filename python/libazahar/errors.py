@@ -1,6 +1,7 @@
 """Typed errors of libazahar (docs/plans/phase-d.md 4.5). Every error carries the host's text."""
 from __future__ import annotations
 
+import re
 import signal as _signal
 from pathlib import Path
 from typing import List, Optional
@@ -147,7 +148,8 @@ class HostCrashed(LibAzaharError):
 
 
 class StateError(LibAzaharError):
-    """A savestate could not be saved, read or restored (AZH_E_SAVESTATE)."""
+    """A savestate could not be saved, read or restored (AZH_E_SAVESTATE), or a camera or NFC call came at a moment the
+    guest's state does not allow (a tag already on the reader, none on it, a frame left open)."""
 
 
 class NeedsLazpyCore(LibAzaharError):
@@ -227,12 +229,30 @@ INTERPRETER_TEXT = ("breakpoints are refused under the interpreter (citra_use_cp
                     "registers and step() still work")
 
 
+GUEST_DEVICE_OPS = ("camera", "nfc_place", "nfc_remove", "nfc_read", "nfc_state")
+_REFUSED_AT = re.compile(r"frame (\d+): ")
+
+
+def refused_frame(text: str) -> Optional[int]:
+    """The batch frame whose camera or NFC event the core refused (the host's text then starts ``frame N: ``), else None."""
+    match = _REFUSED_AT.match(text)
+    return int(match.group(1)) if match else None
+
+
+def _is_guest_device_order(text: str, op: str) -> bool:
+    """True for an AZH_E_ORDER about the camera or the NFC reader: from one of their ops, or from an event of a batch."""
+    return op in GUEST_DEVICE_OPS or (op == "run" and (refused_frame(text) is not None or "run on first" in text))
+
+
 def from_code(code: int, text: str, during_start: bool = False, op: str = "") -> Exception:
     """Map an AZH_E_* code and the host's text to the exception to raise (ArgumentError for AZH_E_ARG). ``op`` is the
-    worker op that failed: a save that is refused while the guest is stopped (AZH_E_ORDER) is a StateError, a break
+    worker op that failed: a save that is refused while the guest is stopped (AZH_E_ORDER) is a StateError, and so is a
+    camera or NFC call or event at the wrong moment; a break
     under the interpreter (AZH_E_UNSUPPORTED) and a watch range that is not mapped are ArgumentErrors."""
     if code == _abi.AZH_E_ORDER and op in ("save_state", "raw_save"):
         return StateError(f"{STOPPED_SAVE_TEXT} ({text})")
+    if code == _abi.AZH_E_ORDER and _is_guest_device_order(text, op):
+        return StateError(text)
     if code == _abi.AZH_E_UNSUPPORTED and op == "break":
         return ArgumentError(f"{INTERPRETER_TEXT} ({text})")
     if code == _abi.AZH_E_UNSUPPORTED and op == "watch":
