@@ -60,6 +60,9 @@ testapp-probe:
 testapp-camnfc:
 	$(MAKE) -C testapp-camnfc
 
+testapp-uds:
+	$(MAKE) -C testapp-uds
+
 # step C's pure-C unit tests: no core, no Vulkan. -ffp-contract=off keeps the float32 touch model exact.
 TEST_SRC = host/plat/sha256.c host/input.c host/match.c host/msg.c host/rawcopy.c host/crop.c host/png.c host/sdcopy.c host/statemeta.c host/rawstate.c host/watch.c host/guestev.c host/netframe.c host/profile.c host/mic.c \
            $(wildcard tests/host/*.c)
@@ -100,7 +103,7 @@ build/test-host: $(TEST_SRC) $(HEADERS) $(wildcard tests/host/*.h)
 clean:
 	rm -rf build/libazhost.dylib build/azhost build/test-version build/test-host build/test-savedrain build/test-guestbind build/test-netbind build/netcore-all.dylib build/netcore-three.dylib build/netcore-none.dylib build/fakecore-all.dylib build/fakecore-three.dylib build/fakecore-none.dylib build/obj
 
-.PHONY: all check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc clean win64 test-version-win test-host-win check-obinary
+.PHONY: all check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc testapp-uds clean win64 test-version-win test-host-win check-obinary
 
 else ifeq ($(HOST_OS),Linux)
 
@@ -167,6 +170,9 @@ testapp-probe:
 testapp-camnfc:
 	$(MAKE) -C testapp-camnfc
 
+testapp-uds:
+	$(MAKE) -C testapp-uds
+
 TEST_SRC = host/plat/sha256.c host/input.c host/match.c host/msg.c host/rawcopy.c host/crop.c host/png.c host/sdcopy.c host/statemeta.c host/rawstate.c host/watch.c host/guestev.c host/netframe.c host/profile.c host/mic.c \
            $(wildcard tests/host/*.c)
 
@@ -186,7 +192,7 @@ build/test-host: $(TEST_SRC) $(HEADERS) $(wildcard tests/host/*.h)
 clean:
 	rm -rf build/libazhost.so build/libazhost.map build/azhost build/mic-gate build/test-version build/test-host build/test-savedrain build/obj
 
-.PHONY: all check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc clean
+.PHONY: all check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc testapp-uds clean
 
 else
 
@@ -277,9 +283,12 @@ testapp-probe:
 testapp-camnfc:
 	$(MAKE) -C testapp-camnfc
 
+testapp-uds:
+	$(MAKE) -C testapp-uds
+
 clean:
 	rm -rf build/libazhost.dll build/azhost.exe build/test-version.exe build/test-host.exe $(WIN_DIR)
 
-.PHONY: all win64 check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc clean
+.PHONY: all win64 check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc testapp-uds clean
 
 endif
