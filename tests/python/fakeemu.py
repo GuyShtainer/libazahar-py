@@ -4,7 +4,7 @@ It keeps a frame counter, writes tiny PNGs, remembers ``frame_total`` in saved s
 ``host.log`` per run. Environment (read at run time): ``LAZ_FAKE_STOP`` = ``fault`` | ``guest_exited`` | ``sd_text`` (only with a stop file) (the run stops
 there) | ``guest_error`` | ``host_timeout`` (the run advances to ``LAZ_FAKE_AT``, then raises GuestError, carrying its
 RunResult, or HostTimeout) | ``raise:TEXT`` (a plain RuntimeError), ``LAZ_FAKE_BOOT_FAIL`` = 1 (the boot raises BootError), ``LAZ_FAKE_AT`` = the batch frame it stops at (default 1), ``LAZ_FAKE_BOOT_S`` = boot delay seconds,
-``LAZ_FAKE_RUN_S`` = seconds each run takes, ``LAZ_FAKE_DRAIN`` = the k (frames) a save-state drains, ``LAZ_FAKE_BREAK_AT`` = the batch frame a run stops at while a
+``LAZ_FAKE_RUN_S`` = seconds each run takes, ``LAZ_FAKE_RUN_TOUCH`` = a file written when a run starts (before that delay), ``LAZ_FAKE_DRAIN`` = the k (frames) a save-state drains, ``LAZ_FAKE_BREAK_AT`` = the batch frame a run stops at while a
 breakpoint is set (one stop per ``breakpoints.add``; lane P's names: ``regs``, ``step``, ``breakpoints``, ``watchpoints``). ``memory.read`` is a stub (see FakeMemory).
 ``LAZ_FAKE_OPEN`` = 1 (opt-in) makes a breakpoint stop at batch frame N the way the host does (host/run.c): the frame it stops in is
 left OPEN, so the records of frames 1..N are applied and the run reports N - 1 frames. In this mode the fake keeps the held state the guest has
@@ -157,6 +157,8 @@ class FakeEmu:
 
     def run(self, frames: int, inputs: Any = (), shots: Any = (), exact_inputs: bool = False,
             stop_on_fault: bool = False, stop_file: Any = None, stop_text: Any = None, audio: bool = False, **_: Any) -> RunResult:
+        if os.environ.get("LAZ_FAKE_RUN_TOUCH"):
+            Path(os.environ["LAZ_FAKE_RUN_TOUCH"]).write_text("x")
         time.sleep(float(os.environ.get("LAZ_FAKE_RUN_S", "0")))
         refuse = self.workdir / "argerr"                        # a file here makes the next run raise ArgumentError, once
         if refuse.exists():
