@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 11:21 (main loop; phase 16: both plan parts filed, the one review running, wireless spike and camera/NFC probe lane running)
+As of: 2026-12-22 11:27 (main loop; phase 16: camera/NFC probe lane merged, F1 and F2 pass; the one plan review and the wireless spike running)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -11,13 +11,12 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 |---|---|---|---|---|
 | laz-1620 wireless spike (throwaway; owns runs/p9/devcore-mac) | p16-ws, .claude/worktrees/p16-ws | a148723f227b5f96a | sonnet | report in /tmp/libazahar-py-p16-*-report.md |
 | laz-1600 the one plan review, both parts (brief docs/briefs/p16-review.md) | read-only | a7212a96f0e1e46a7 | opus | report in /tmp/libazahar-py-p16-review.md |
-| laz-1630 camera and NFC test app, two open facts (brief docs/briefs/p16-a.md) | p16-a, .claude/worktrees/p16-a | ae4ff767cbee8a1a5 | sonnet | report in /tmp/libazahar-py-p16-a-report.md |
 
 live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
 1. As each report lands: copy it into docs/reviews/, add or drop its storage row, book its hours row, act on what blocks another lane. Briefs: docs/briefs/p16-facts.md, p16-wireless.md.
-2. Plan: docs/plans/phase-16-a.md and phase-16-b.md. Send the reviewer the spike and F1/F2 results if they land first. Then an Opus revision with the review and
+2. Plan: docs/plans/phase-16-a.md and phase-16-b.md. F1/F2 passed and the reviewer has them (docs/reviews/p16-a-report.md, its last part lists the plan changes); send it the spike result if that lands first. Then an Opus revision with the review and
    both results in it, then wave 1 (six lanes of each part). One ABI bump 11, one live protocol bump 8, one core rebuild lazpy.5.
    Budget (Guy 2026-12-22): 2 expensive and 12 cheap agents at a time. The legal conditions in docs/reviews/p16-ip-report.md bind every lane.
 3. laz-530: the fix is core patch 0025, part B section 2. Branch p16-sd: keep the test app, drop the Python warning and sidecar, then merge (after the review).

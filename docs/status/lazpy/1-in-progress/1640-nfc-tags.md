@@ -34,3 +34,5 @@ Read this part only when you work on this item. Blockers, numbers and Guy's word
 - 2026-12-22 11:03 legal consult: fine with conditions for a synthetic tag or the user's own plain-layout file; do NOT build any route that takes a key file.
   Name it `nfc` everywhere. Ship a generator, no tag files, no table of real figures. The core must refuse files that are not plain layout.
 - 2026-12-22 11:16 plan part A written, not reviewed. Its open facts F1 (state load during a capture) and F2 (one app opens both services) are being measured by lane p16-a, brief `docs/briefs/p16-a.md`.
+- 2026-12-22 11:27 answered by lane p16-a: a .3dsx may open nfc:u (init result 0), alone and beside cam:u. The app's tag paths are built but have never run, since no
+  tag can be put on yet. Still not checked: the 3 second timer after a state load.
