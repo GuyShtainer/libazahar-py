@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-23 00:01 (main loop, night flag still on; Guy typed last at about 20:34)
+As of: 2026-12-23 01:34 (main loop, night flag still on; Guy typed last at about 20:34)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -31,6 +31,7 @@ Budget (Guy 2026-12-22): 2 expensive and 12 cheap agents; `sonnet` was checked t
 - (night) May up to 5 pushes go to a public branch `linux-ci` once the Mac and PC gates pass (Linux can only be proven by GitHub CI; the first push makes all phase 16 commits public), and may the PC's shared install switch to lazpy.5 after gates and review?
   He must say it in this project's own session. Relayed by a peer at 17:33, so both still wait: on the push he picked no option and typed "Github tests? We test, its done and we push"; on the switch he picked "Yes, switch it (Recommended)".
 - Not blocking: the live progress page was last published 2026-12-22 19:38 (version 1797961062-bda0); at about 20:02 the publish script came back with an approval refusal and was not run again. docs/progress.html is current; Guy approves it, or runs `~/.claude/bin/republish.sh --apply --overwrite docs/progress.html <the page URL in docs/status/README.md>`.
+- Step 3, the PC's memory: from 00:01 to 01:33 free commit stayed just under the 6 GB the run needs (5.7 GB at 01:34, of 18.9), held by programs that are not ours (OneDrive 1.7 GB, Explorer 1.4, qBittorrent 0.5, Brave). Queued once more at 01:34. If that ends the same way: Guy closes OneDrive and Brave on the PC for about two hours, or the run waits for a day the PC has room.
 - Not blocking: why Windows Explorer on the PC grew to 52.8 GB twice in two days is unknown; brew unpin openssl@3; actionlint on the PC.
 The full list is generated into `docs/status/README.md`.
 
