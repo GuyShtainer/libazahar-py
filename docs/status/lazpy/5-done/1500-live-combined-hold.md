@@ -54,6 +54,22 @@ frames and reads both back in the guest (the test app), and the install sha it s
 - 2026-12-22 07:10 Guy answered (07:10, asked directly): push phase 15 = "Yes, push it"; put it on the PC's shared install = "Yes, tell them first" (tell the
   users, wait until none has a live session open, then switch); delete the 14 old worktrees with their branches and loose files = "Yes, delete them";
   delete the 4 local backup branches = "Yes, delete them". No new release: v1.5.0 stays the published one.
+- 2026-12-22 07:12 PUSHED d9fd2c4..a485474 (54 commits; runs/p14/push-8.txt no FAIL; key-bytes history scan "4778 blobs, 0 hits", runs/p14/check13-p15.txt).
+  CI on a485474: test-windows 50978756211, test-windows-live 50978755907.
+- 2026-12-22 07:14 found: the PC's LIVE install was never moved to v1.5.0. The 01:20 switch moved the native and py routes; D:\lazpy\live still runs code
+  7d210438a0 (live protocol 6) with host fd283b9f and core 42cde0de (p13f). core/ patches and host/ sources are the same in all three (only
+  core/README.md differs), so only the Python changes for its users. Both PC users were told before the switch; nothing is switched yet.
+  Recipe: `tools/win/stage_live.py stage` on the Mac, tar to D:\lazpy\dl\p15up, clone D:\lazpy\src\lazpy-v150 moved to a485474 by bundle; live install
+  with host and core DLL from C:\lazpy\deploy-win-76f6a295f3 (fb821034, e0b8d4f5); py route with deploy_py.py (BASE=a485474, CLONE=lazpy-v150,
+  INPUTS=runs/p14/attested/build.inputs), DRY=1 first.
+- 2026-12-22 07:14 PC's shared install switched after both users said ok. Live route: code D:\lazpy\live\code\a4854740b0, live protocol 7, host fb821034 and
+  core e0b8d4f5 (the v1.5.0 files). Script route: C:\lazpy\deploy-py-4093d29601, fingerprint 033e2e5666f2, same on Mac and PC. Native route unchanged.
+  Rollback: D:\lazpy\live\live.env.before-p15.json, live_pc.before-p15.py; C:\lazpy\STAMP.before-p15.json.
+  Live smoke on the PC: `combo touch 160 120 circle 24000 -16000 cstick 20000 12000 keys A 10` held all four for exactly 10 whole frames (f=121 to 130), all
+  let go at 131. Script route boot: "GATE lane-pc PC PASS". Both users were sent the ids and the step's shape. Not checked by us: a peer's own saved
+  states on the new install (same core version; that peer will report).
+- 2026-12-22 07:17 deleted, as approved at 07:10: 11 phase 9 worktrees, 3 phase 8 ones, their 14 branches, and the 4 main-before-* branches (list with old tips in
+  ~/.claude/cleanup-logs/libazahar-py.md); on the PC, this phase's own upload folder and smoke session. Phase 15 closed.
 
 ## Pointers
 - Plan section: docs/plans/phase-15.md (brief docs/briefs/p15-plan.md)

@@ -52,17 +52,6 @@ runs/v8-sums-1.txt	older runs, kept pending Guy's word (night 2026-12-15)	2026-1
 runs/verdict	older runs, kept pending Guy's word (night 2026-12-15)	2026-12-03	Guy says delete
 runs/wt-k	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
 runs/wt-m	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-.claude/worktrees/core9	phase-9 lane worktree, merged in content (handoff step 4 asks to trash)	2026-12-03	Guy says delete
-.claude/worktrees/design9	phase-9 lane worktree, merged in content (handoff step 4 asks to trash)	2026-12-03	Guy says delete
-.claude/worktrees/extras9	phase-9 lane worktree, merged in content (handoff step 4 asks to trash)	2026-12-03	Guy says delete
-.claude/worktrees/fix9	phase-9 lane worktree, merged in content (handoff step 4 asks to trash)	2026-12-03	Guy says delete
-.claude/worktrees/host9	phase-9 lane worktree, merged in content (handoff step 4 asks to trash)	2026-12-03	Guy says delete
-.claude/worktrees/host9pc	phase-9 lane worktree, merged in content (handoff step 4 asks to trash)	2026-12-03	Guy says delete
-.claude/worktrees/leak9	phase-9 lane worktree, merged in content (handoff step 4 asks to trash)	2026-12-03	Guy says delete
-.claude/worktrees/pre9	phase-9 lane worktree, merged in content (handoff step 4 asks to trash)	2026-12-03	Guy says delete
-.claude/worktrees/probe9	phase-9 lane worktree, merged in content (handoff step 4 asks to trash)	2026-12-03	Guy says delete
-.claude/worktrees/rel9	phase-9 lane worktree, merged in content (handoff step 4 asks to trash)	2026-12-03	Guy says delete
-.claude/worktrees/wincore9	phase-9 lane worktree, merged in content (handoff step 4 asks to trash)	2026-12-03	Guy says delete
 dl	standing download cache (tools/fetch.sh; ClearCache ASK)	2026-12-08	never (rebuildable cache)
 build-core	standing core build (ClearCache ASK)	2026-12-08	never (rebuildable cache)
 build	standing host build	2026-12-08	never (rebuildable cache)

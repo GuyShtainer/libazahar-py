@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-22 07:10
+asof: 2026-12-22 07:17
 ---
 # libazahar-py status: read this first
 
@@ -8,12 +8,12 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 
 ## Now
 - v1.5.0 is published on GitHub (2026-12-22): live sessions, feature parity with libmgba-py, HOME, right eye, microphone,
-  registers, step, breakpoints and watchpoints. The PC's shared install runs it.
+  registers, step, breakpoints and watchpoints. Its host and core run on the PC's shared install.
 - Phase 15 is on GitHub's main (no new release): one live step that holds touch, sticks and buttons together,
-  and a session that ends when the PC is out of memory still tells its caller why. It passes on the Mac and PC emulators.
+  and a session that ends when the PC is out of memory still tells its caller why. It passes on the Mac and PC emulators,
+  and the PC's shared install has it for live sessions and scripts.
 ## Next
-- Phase 15 goes onto the PC's shared install (Guy said yes). No phase is planned after that; new work comes
-  from the projects that use the library.
+- No phase is planned. New work comes from the projects that use the library.
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.
@@ -30,8 +30,7 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 <!-- generated:begin (python3 -I tools/mkprogress.py; do not edit by hand) -->
 ### libazahar-py (`docs/status/lazpy/`)
 - in-progress: `docs/status/lazpy/1-in-progress/500-phase-5-user-asks.md`
-- in-progress: `docs/status/lazpy/1-in-progress/1500-live-combined-hold.md`
-- files: 0 in `3-waiting-on-guy/`, 0 in `4-not-started/`, 121 in `5-done/`, 1 in `6-parked/`
+- files: 0 in `3-waiting-on-guy/`, 0 in `4-not-started/`, 122 in `5-done/`, 1 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)
