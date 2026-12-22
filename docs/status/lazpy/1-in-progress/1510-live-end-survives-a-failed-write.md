@@ -29,6 +29,9 @@ and the session lives on. Both on Mac and Windows.
   faults RED plus one for laz-1500. Whole merged tree: fast suite "1113 passed, 19 skipped". The Windows half of the exit gate waits for the PC lane.
 - 2026-12-22 02:06 as-built review: SHIP WITH CHANGES; the guard around `run` that the plan names was not built, a failed old recipe can be lost at a new segment, and three
   smaller ones. All taken in lane fix15 (docs/briefs/p15-fix15.md).
+- 2026-12-22 02:09 on the PC, no emulator (437b365, Python 3.10, script runs/p15/pc15/job1/win1.sh): "3 failed, 226 passed, 1 skipped". The Windows-only commit-check tests
+  and test_live_exits test_k without its sleep pass. The 3 failures are test faults (two read the disk before the holder is done, one compares a repr
+  that differs on 3.10); with lane fix15. Still open on the PC: the 0.6 GB number, test 7, test 14.
 
 ## Pointers
 - Plan section: docs/plans/phase-15.md, sections D6 to D8 and lanes L2a, L2b
