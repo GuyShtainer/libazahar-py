@@ -45,4 +45,7 @@
 - `core/PIN-nokeys`: the pin of the source asset (Azahar's tarball minus the drop list); `core/OPENSSL.md`: where
   the statically linked OpenSSL came from and how to rebuild it.
 - `docs/release-notes/`: the release notes per tag.
+- `python/libazahar/_net_router.py`: wireless packets between copies: made-up addresses, parse, delivery order; pure, no emulator.
+- `tests/python/test_p16_wireless.py`: router, wireless worker ops, console ids, a copy in a link; no core needed.
+- `tests/python/test_p16_slots.py`: `acquire_many`, all or nothing.
 - `tests/python/test_paths.py`: the default core path and the `LAZ_STOCK_CORE` skips.

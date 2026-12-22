@@ -34,8 +34,12 @@ def test_the_check_lists_of_both_phases():
     assert [name for name, _ in twelve[8:]] == ["right eye", "mic"] and twelve[:8] == eleven
     thirteen = e2e.checks_for(13)
     assert len(thirteen) == 32 and thirteen[:10] == twelve and thirteen[17][0] == "bp_it"
-    with pytest.raises(ValueError):
-        e2e.checks_for(14)
+    sixteen = e2e.checks_for(16)
+    assert sixteen[:32] == thirteen and [name for name, _ in sixteen[32:]] == [
+        "camera_picture", "camera_change", "tag", "tag_state", "state_no_path", "live_devices"]
+    for phase in (14, 15):
+        with pytest.raises(ValueError):
+            e2e.checks_for(phase)
 
 
 def test_default_out_follows_the_phase():
@@ -62,8 +66,9 @@ def test_the_command_line_refuses_a_bad_only_and_a_bad_phase(tmp_path):
     assert done.returncode == 2 and "checks 1 to 8" in done.stderr
 
 
-def test_a_missing_app_still_exits_2_in_phase_12(tmp_path):
-    done = run("--phase", 12, "--app", tmp_path / "nope.3dsx", "--out", tmp_path / "out")
+@pytest.mark.parametrize("phase", [12, 16])
+def test_a_missing_app_still_exits_2(tmp_path, phase):
+    done = run("--phase", phase, "--app", tmp_path / "nope.3dsx", "--out", tmp_path / "out")
     assert done.returncode == 2 and "p11_e2e: app not found:" in done.stderr and "E2E" not in done.stdout
 
 
@@ -138,3 +143,38 @@ def test_stereo_verdict_sizes_and_bottom_equality_fail():
 
 def test_only_accepts_a_range():
     assert e2e.parse_only("2,11-13", 28) == [2, 11, 12, 13]
+
+
+@pytest.mark.parametrize("phase,module,attribute", [(13, "GOLDEN_P13", "p13"), (16, "GOLDEN_P16", "p16")])
+def test_a_golden_is_written_once_then_compared(tmp_path, monkeypatch, capsys, phase, module, attribute):
+    """The whole command with one stand-in check that gives the golden's value: no emulator, and no file in the repo."""
+    golden = tmp_path / "tests" / "data" / f"p{phase}-golden.json"
+    value = ["70F69D45"]
+
+    def stand_in(ctx) -> str:
+        getattr(ctx, attribute)["crc"] = value[0]
+        return "ran"
+
+    for name in ("app.3dsx", "core", "host"):
+        (tmp_path / name).write_bytes(b"")
+    for name in ("LAZ_CORE", "LAZ_HOST"):
+        monkeypatch.setenv(name, "")                     # main() sets them; put back after the test
+    monkeypatch.setitem(sys.modules, e2e.__name__, e2e)      # Context looks its own module up
+    monkeypatch.setattr(e2e, "REPO", tmp_path)
+    monkeypatch.setattr(e2e, module, golden)
+    monkeypatch.setattr(e2e, "checks_for", lambda _: [("stand_in", stand_in)])
+
+    def command() -> tuple:
+        code = e2e.main(["--phase", str(phase), "--app", str(tmp_path / "app.3dsx"), "--core", str(tmp_path / "core"),
+                         "--host", str(tmp_path / "host"), "--out", str(tmp_path / "out")])
+        return code, capsys.readouterr().out
+
+    shown = f"tests/data/p{phase}-golden.json"
+    assert command() == (0, f"E2E 1 stand_in: PASS ran\nE2E golden: wrote {shown} (1 entries)\nE2E: 1/1 PASS\n")
+    assert json.loads(golden.read_text()) == {"crc": "70F69D45"}
+    code, out = command()
+    assert code == 0 and f"E2E golden: equal to {shown} (1 entries)" in out
+    value[0] = "70F69D46"
+    code, out = command()
+    assert code == 1 and f"E2E golden: DIFFERS from {shown} in ['crc']" in out
+    assert json.loads(golden.read_text()) == {"crc": "70F69D45"}, "a difference must not rewrite the golden"

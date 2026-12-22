@@ -124,8 +124,8 @@ def test_idle_ends_the_session_and_the_holder(cli, monkeypatch: pytest.MonkeyPat
 
 
 def test_a_do_longer_than_the_idle_limit_is_not_cut_off(cli, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("LAZ_LIVE_IDLE_S", "1")
-    monkeypatch.setenv("LAZ_FAKE_RUN_S", "4")
+    monkeypatch.setenv("LAZ_LIVE_IDLE_S", "4")      # not 1: on a loaded Mac the next command alone took 1.4 s to start
+    monkeypatch.setenv("LAZ_FAKE_RUN_S", "6")
     assert cli("live", "start", "i2", cli.app)[0] == 0
     code, did = cli("live", "do", "i2", "wait 3", "--embed", "none")
     assert code == 0 and did["frames"] == 3, did
