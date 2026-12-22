@@ -1,0 +1,56 @@
+# Skips the Linux CI live job (ubuntu-24.04, software Vulkan, pytest -m slow, LAZ_REQUIRE_EMULATOR=1,
+# LAZ_OPTIONAL_INPUTS="probe_app camnfc_app uds_app sdopen_app old_core old4_core source_app") may show. Read by
+# tools/skips_check.py --list linuxlive. Format as fast.txt: <file>::<test name, no [params]> => <regex the skip message
+# must match>; * matches any name. Anything else that skips fails the check. Lines that never show up do no harm.
+# No Linux run has made this list yet: the reasons are those of winlive.txt for inputs a runner cannot make, and the
+# skips the tests' own code raises on Linux.
+
+# no probe app (needs devkitARM)
+test_exact_inputs_live.py::* => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names probe_app
+test_exit_watch_live.py::* => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names probe_app
+test_fault_live.py::* => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names probe_app
+test_svc11_live.py::* => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names probe_app
+test_live_harden_live.py::* => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names probe_app
+test_p15_combo_live.py::test_combo_reaches_the_guest_together_and_lets_go_together => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names probe_app
+test_p15_open_frame_live.py::* => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names probe_app
+test_live_session_live.py::test_probe_fault_ends_session => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names probe_app
+
+# no lazpy.2 core on a runner
+test_exact_inputs_live.py::* => ^needs_core: .*is missing \(set LAZ_CORE_OLD to a lazpy\.2 core\).*LAZ_OPTIONAL_INPUTS names old_core
+test_state_cores_live.py::* => ^needs_core: .*is missing \(set LAZ_CORE_OLD to a lazpy\.2 core\).*LAZ_OPTIONAL_INPUTS names old_core
+
+# no tone app (make testapp-tone needs devkitARM)
+test_audio_live.py::test_tone_is_captured => ^needs .*testapp-tone\.3dsx: run make testapp-tone
+test_audio_live.py::test_no_component_file_gives_silence => ^needs .*testapp-tone\.3dsx: run make testapp-tone
+
+# no stock Azahar core
+test_c_checks.py::test_c4_debug_text_needs_our_core => ^needs_core: set LAZ_STOCK_CORE to Azahar's own core
+test_memory_live.py::test_m5_stock_core_refuses => ^needs_core: set LAZ_STOCK_CORE to Azahar's own core
+test_threads_live.py::test_k_threads_stock_core => ^needs_core: set LAZ_STOCK_CORE to Azahar's own core
+test_profile_format.py::* => ^needs_core: set LAZ_STOCK_CORE to Azahar's own core
+
+# no lazpy.1 core
+test_threads_live.py::test_k_threads_lazpy1_core => ^set LAZ_CORE_LAZPY1 to a lazpy\.1 core
+test_threads_live.py::test_k_states_both_ways => ^set LAZ_CORE_LAZPY1 to a lazpy\.1 core
+
+# no release fixture (runs/ is not in a checkout)
+test_release_fixture.py::test_release_fixture_loads => ^no release fixture under runs/release-fixtures/
+
+# the test app built from source (conftest.need_source_app): the job fetches the release app
+*::* => ^needs_core: .*is missing \((the source-built test app|the test app's start line does not list hook).*LAZ_OPTIONAL_INPUTS names source_app
+
+# no camera and NFC, SD-open or wireless test app (devkitARM)
+test_p16_camera_live.py::* => ^needs_core: .*testapp-camnfc\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names camnfc_app
+test_p16_nfc_live.py::* => ^needs_core: .*testapp-camnfc\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names camnfc_app
+test_p16_live_live.py::* => ^needs_core: .*testapp-camnfc\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names camnfc_app
+test_p16_state_paths_live.py::* => ^needs_core: .*testapp-sdopen\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names sdopen_app
+test_p16_wireless_live.py::* => ^needs_core: .*testapp-uds\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names uds_app
+
+# by the tests' own code on Linux: test_live_windows.py:18, test_windows_windows.py:23, test_handles_live.py:51,
+# test_parent_death.py:478, test_live_spawn_win.py:21, test_live_sd.py:33
+test_live_windows.py::* => ^Windows only: windows, consoles and hard links$
+test_windows_windows.py::* => ^Windows only: top-level windows
+test_handles_live.py::test_handles_flat_over_loads_windows => ^the leak was measured on Windows
+test_parent_death.py::test_live_parent_death_between_batches_without_the_job => ^the fallback matters where the job is the mid-batch guard$
+test_live_spawn_win.py::* => ^Windows only$
+test_live_sd.py::test_clone_mode_is_equal_and_a_write_leaves_the_source_alone => ^cp -c is an APFS clone

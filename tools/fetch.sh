@@ -12,14 +12,15 @@
 #                    build/azhost.exe on Windows, build/libazhost.dylib and build/azhost on macOS), the paths the
 #                    Python layer reads. Never part of the default set; it replaces a host built by `make`.
 #     --force        delete and refetch what the chosen parts fetch
-#   No part flag means --moltenvk --headers on macOS, and --headers --lazpy-core --testapp on Windows (MoltenVK is
-#   macOS only and is skipped there). A second run downloads nothing.
+#   No part flag means --moltenvk --headers on macOS, --headers --lazpy-core --testapp on Windows and --headers
+#   --testapp on Linux (MoltenVK is macOS only and is skipped on both). No Linux core or host is released: --lazpy-core
+#   and --host stop there; tools/build-core-linux.sh builds the core and `make` the host. A second run downloads nothing.
 #   LAZ_ROOT=<dir>          use <dir> instead of the repo root (for tests on a temp copy; LAZPY_ROOT is the old name)
 #   LAZ_RELEASE_BASE=<url>  use <url> instead of the release page (for tests, file://)
 #   LAZ_RELEASE_BASE_PREV=<url>  the page of the previous release, for the fallback below (for tests, file://); when
 #                           LAZ_RELEASE_BASE is set and this is not, there is no fallback
 #   LAZ_FETCH_OS=<name>     use <name> instead of `uname -s` (Darwin: the macOS zip; MINGW64_NT, MSYS_NT or
-#                           Windows: the Windows zip)
+#                           Windows: the Windows zip; Linux: as above)
 #
 # The host zip, libazahar-py-host-<version>-windows-x64.zip or -macos-arm64.zip (<version> is REL_TAG without the v),
 # exists in the release that built it and has no fallback to an older release.
@@ -101,13 +102,23 @@ fi
 case "${LAZ_FETCH_OS:-$(uname -s)}" in
   Darwin*) OS_KIND=mac ;;
   MINGW*|MSYS*|CYGWIN*|Windows*) OS_KIND=win ;;
+  Linux*) OS_KIND=linux ;;
   *) OS_KIND=other ;;
 esac
 if [ $((DO_MVK + DO_HEADERS + DO_CORE + DO_APP + DO_HOST)) -eq 0 ]; then
-  # no part flag: macOS gets MoltenVK and the headers; Windows gets the headers, our core and the test app
-  if [ "$OS_KIND" = win ]; then DO_HEADERS=1; DO_CORE=1; DO_APP=1; else DO_MVK=1; DO_HEADERS=1; fi
+  # no part flag: macOS gets MoltenVK and the headers; Windows gets the headers, our core and the test app; Linux gets
+  # the headers and the test app
+  case "$OS_KIND" in
+    win) DO_HEADERS=1; DO_CORE=1; DO_APP=1 ;;
+    linux) DO_HEADERS=1; DO_APP=1 ;;
+    *) DO_MVK=1; DO_HEADERS=1 ;;
+  esac
 fi
-if [ "$OS_KIND" = win ] && [ "$DO_MVK" -eq 1 ]; then echo "skip   MoltenVK (macOS only)"; DO_MVK=0; fi
+# refused before anything is fetched
+if [ "$OS_KIND" = linux ] && [ $((DO_CORE + DO_HOST)) -ne 0 ]; then
+  die "no Linux file is released: run tools/build-core-linux.sh / make"
+fi
+case "$OS_KIND" in win | linux) if [ "$DO_MVK" -eq 1 ]; then echo "skip   MoltenVK (macOS only)"; DO_MVK=0; fi ;; esac
 
 # ok FILE SHA: true when FILE exists and has that sha256
 ok() { [ -f "$1" ] && [ "$(sha_of "$1")" = "$2" ]; }

@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 21:58 (main loop, night flag still on; Guy typed at about 20:34)
+As of: 2026-12-22 22:34 (main loop, night flag still on; Guy typed at about 20:34)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,14 +10,14 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
-| laz-1650: lane l3 part one, Linux CI scripts without a virtual machine (docs/briefs/p16-l3.md) | .claude/worktrees/p16-l3, branch p16-l3 from b384309 | a79070c75bcc6499d | sonnet | report /tmp/libazahar-py-p16-l3-report.md |
+| laz-1600: Mac rechecks and the first Linux build, when the Mac is quiet enough (steps 3 and 5) | main checkout | main | opus | each gate has its log line |
 
 Cores lazpy.5: Mac in build-core; Windows D:/lazpy/p16/r5/tree/build-dev-r5/azahar_lazpy_dev.dll. Old cores: runs/p16/core-lazpy4, D:/lazpy/p16/core-lazpy4.
 live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
 1. The Windows half of phase 16 is done (item 1600, 21:33 to 21:56; docs/reviews/p16-pc-report.md) and the peers are told. Do not repeat it.
-2. When lane l3 hands back: read its diff, merge with --no-ff --no-commit, land with `runs/p16/bin/finish.sh l3 p16-l3 <agent id> 1650 sonnet build ...`. The branch linux-ci is not pushed without Guy's word.
+2. Lane l3 part one is merged (docs/reviews/p16-l3-report.md): the Linux build script and workflow exist, and nothing Linux has run. The branch linux-ci is not pushed without Guy's word.
 3. At a load under 10, still owed on the Mac: `bash runs/p16/stepb/gates.sh 1` (G1 was red only in its two load times, 3.50 and 2.74 s, limit 2.5, at load 32) and the same gate on the old core to compare; tests/python/test_state.py (6.84 s at load 50 in the full suite, its only red); the memory rows in test_reset_live.py and test_raw_state_live.py.
 4. Do not publish the camnfc and uds app files: an absolute build path is inside.
 5. L4 (first real Linux build in a small virtual machine, docs/briefs/p16-l4.md): only when no core build runs, the Mac lock is free, and over 30 % memory, 4 GB of swap (1.2 at 21:01) and 15 GB of disk are free. Then part two of docs/briefs/p16-l3.md (P5, P6, the last lines of linux.txt).

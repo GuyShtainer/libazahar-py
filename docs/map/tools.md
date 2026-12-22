@@ -16,6 +16,11 @@
   applies `core/patches/` with `--fuzz 0`, configures, and with `--build` or `--detach` builds
   `build-core/azahar_lazpy_libretro.dylib`. `tools/untar_checked.py` pre-scans a tar.xz, refuses unsafe members,
   then extracts with `filter="data"` (Python 3.12+).
+- `tools/build-core-linux.sh`: the Linux x86-64 core, `build-core/azahar_lazpy_libretro.so` (gcc-12, Ninja, static OpenSSL):
+  `--configure-only`, `--build`, `--detach`; refuses a core with wrong exports, extra libraries, an RPATH, key data, a
+  build path or a wrong version. Tested with stub tools by `tests/python/test_build_core_linux.py`; no real build yet.
+- `.github/workflows/test-linux.yml`: jobs host and core-live on ubuntu-24.04 (lavapipe); skip lists
+  `tests/data/allowed-skips/linux.txt` and `linuxlive.txt` (`skips_check.py --list linux|linuxlive`). Never run yet.
 - `tools/maclock.sh take|release <lane>|status`: phase 9's Mac lock (a `mkdir` lock in the main checkout's
   `runs/p9/mac.lock`, holder lane and time inside); `tests/maclock_test.sh` tests it (planted RED: `MACLOCK_PLANT_RED=1`).
 - `tools/pushcheck.py --needles -`: the p9 push check: stop-list files, commits `base..head` scanned for home paths,

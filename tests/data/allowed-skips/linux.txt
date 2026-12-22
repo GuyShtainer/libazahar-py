@@ -1,0 +1,26 @@
+# Skips the Linux CI host job (ubuntu-24.04, pytest -m "not slow", no core, no emulator, no devkitARM) may show. Read by
+# tools/skips_check.py --list linux. Format as fast.txt: <file>::<test name, no [params]> => <regex the skip message
+# must match>; * matches any name. Anything else that skips fails the check. Every line is a test that skips on Linux by
+# its own code; the comment names the file and line of that code (tests/python/).
+
+# conftest.py:54 (and :51 for an optional input): every core, host or emulator fixture skip
+*::* => ^needs_core:
+
+# no devkitARM on the runner and nothing built: test_p13_app_symbols.py:41, test_title.py:128
+test_p13_app_symbols.py::test_the_hook_targets_are_symbols_in_the_elf => ^build/testapp\.elf missing: run make testapp
+test_title.py::test_real_test_app_when_built => ^build/testapp\.3dsx is not built here
+
+# Windows only: test_windows_cli.py:18, test_live_spawn_win.py:21, test_live_exits.py:319, test_live_teardown.py:65
+test_windows_cli.py::* => ^Windows only
+test_live_spawn_win.py::* => ^Windows only$
+test_live_exits.py::test_m8_route_a_holder_boots_under_a_stripped_caller_environment => ^Windows only: route a
+test_live_teardown.py::test_the_creation_times_hold_for_a_real_chain => ^creation times are read on Windows only$
+# test_slots.py:105, test_client.py:154, test_parent_death.py:113, :145 and :200
+test_slots.py::test_s5_windows_has_no_load_warning => ^Windows twin of test_s5
+test_client.py::test_windows_worker_runs_below_normal => ^the Windows priority class
+test_parent_death.py::test_two_workers_are_both_in_our_kill_on_close_job => ^the Job object
+test_parent_death.py::test_a_process_outside_our_job_is_reported_outside => ^the Job object
+test_parent_death.py::test_an_assign_that_raises_leaves_no_worker_running => ^the Windows spawn path
+
+# macOS only: test_live_sd.py:33
+test_live_sd.py::test_clone_mode_is_equal_and_a_write_leaves_the_source_alone => ^cp -c is an APFS clone
