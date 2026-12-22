@@ -555,3 +555,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-22	laz-1600 lanes N, G, H merged, briefs committed, W3 and planner dispatched	phase-16	main	opus	main	process	11:46	12:02	0.27	date
 2026-12-22	laz-1600 save before compaction: cause found, hook and rule fixed, records saved	phase-16	main	opus	main	process	12:02	12:06	0.07	date
 2026-12-22	laz-1600 briefs for step B, E, W6, L3 and the as-built review	phase-16	ad8e578c620a5f073	opus	plan	process	12:01	12:13	0.20	transcript
+2026-12-22	laz-1600 last-step briefs filed, lessons recorded, save point	phase-16	main	opus	main	process	12:14	12:15	0.02	date

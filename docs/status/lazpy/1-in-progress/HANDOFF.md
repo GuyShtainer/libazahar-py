@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 12:14 (main loop; phase 16: wave 1 and the wireless host lane running, all briefs written)
+As of: 2026-12-22 12:15 (main loop; phase 16: wave 1 and the wireless host lane running, all briefs written)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -20,8 +20,9 @@ C1, SD and W1 show as "completed" while they wait for their own builds or the Ma
 live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. As each report lands: file it in docs/reviews/, book its hours row, merge the lane, drop its worktree and storage row.
-   Merge order: N, G, W1, L1, C1, H, SD, C2, W3, P, W2, L4, QL, then the rehearsal tree, W5, step B, E and W6, R, F (plan part B section 7). H is in (ABI 11): at L1's merge add
+1. As each report lands: file it in docs/reviews/, book its hours row, merge the lane, drop its worktree and storage row
+   (runs/p16/bin/land.py and finish.sh do it; both name a scratch folder that a reboot clears).
+   N, G, H are in (ABI 11). Merge order now: W1, L1, C1, SD, C2, W3, P, W2, L4, QL, then the last steps in 2 (plan part B section 7). At L1's merge add
    `host/guestev.c` to the Linux test list. `make win64 test-host` on the PC still has to run on main (once, right after W3 is merged). A refused lazpy.4 state in lane SD is a stop for Guy.
 2. Start C2 after C1, W2 after SD and W1, L4 after L1 is merged, P after N, G, H are merged, then QL. Name the base commit in each dispatch. P waits for C2's answer to F5
    (a tag placed before the first frame): "no" means a host change first. W5 is split: W5a (below `Wireless`) then W5b. L4 needs over 30 % free memory.
