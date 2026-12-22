@@ -31,6 +31,9 @@ frames and reads both back in the guest (the test app), and the install sha it s
   test 7 on the Mac core passes, 7a and 7b (10 whole frames when the combo ends its `do`). Not run on the PC, not hardware.
 - 2026-12-22 02:06 as-built review (opus adb0a87d0460b66be, docs/reviews/p15-asbuilt.md): SHIP WITH CHANGES. High: a release waiting for frame 1 is forgotten when a
   breakpoint stops in frame 1 (from the release fix 562cf8e). All 8 findings taken; lane fix15 (docs/briefs/p15-fix15.md) builds them.
+- 2026-12-22 02:16 older live-session tests on the Mac emulator, merged tree before the review fixes (same tree as 37ef250; runs/p15/livereg.sh in
+  worktree end15): "335 passed, 12 skipped, 2 errors"; the skips are Windows-only, the 2 errors were LAZ_CORE_OLD not set. Those
+  tests with runs/p9/core-lazpy2 as the old core: "3 passed".
 
 ## Pointers
 - Plan section: docs/plans/phase-15.md (brief docs/briefs/p15-plan.md)
