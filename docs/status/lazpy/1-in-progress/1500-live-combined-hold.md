@@ -41,6 +41,10 @@ frames and reads both back in the guest (the test app), and the install sha it s
 - 2026-12-22 02:36 opus re-check (docs/reviews/p15-recheck.md): SHIP WITH CHANGES, the first-frame rule is right. Its 4 small changes, and the older
   suspicion that a stop before the first frame with the automatic shot ends the session, are fixed in lane fix15b (tests, each RED without its fix
   on the fake); fast suite and the real-core test are running.
+- 2026-12-22 02:44 all live tests on the Mac emulator, tree f7017ad: "340 passed, 12 skipped" (skips are Windows-only), old-core tests included.
+- 2026-12-22 02:44 fix15b merged (14c62ca). Fast suite "1132 passed, 19 skipped, 197 deselected"; test_p15_open_frame_live.py on the real core "3 passed".
+  The older suspicion was a real bug: with the no-frame guard out, a breakpoint on `main` before the first frame plus the automatic shot ended the
+  session ("no frame has been delivered yet", reason crashed). The live tests were not all rerun on this last merge; only this file was.
 
 ## Pointers
 - Plan section: docs/plans/phase-15.md (brief docs/briefs/p15-plan.md)
