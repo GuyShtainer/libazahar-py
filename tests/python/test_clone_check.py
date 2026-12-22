@@ -42,3 +42,11 @@ def test_without_app_dir_nothing_is_copied(tmp_path: Path) -> None:
 
 def test_app_dir_needs_a_value(tmp_path: Path) -> None:
     assert dry_run(tmp_path, "--app-dir").returncode == 2
+
+
+@pytest.mark.parametrize("route,named", [([], False), (["--no-build"], True)], ids=["build", "no-build"])
+@need_pc_venv
+def test_only_the_no_compiler_route_skips_the_compiled_helper(tmp_path: Path, route: list, named: bool) -> None:
+    done = dry_run(tmp_path, *route)
+    assert done.returncode == 0, done.stderr
+    assert ("note: pytest gets LAZ_OPTIONAL_INPUTS=mic_gate:" in done.stdout) == named, done.stdout[-1500:]
