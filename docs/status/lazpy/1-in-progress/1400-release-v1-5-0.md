@@ -125,6 +125,7 @@ PASS; the release-legal-audit says shippable. Plan: docs/plans/phase-14.md.
 - 2026-12-22 03:30 close started: rebuildable parts of runs/p14 (clones, bundles, downloads whose hashes equal the public release, unpacked zips) marked unused
   and being deleted through ClearCache; logs, purge/ and pre-4c-core.dylib stay. The clones held no commit missing from this repo. The four
   main-before-* branches wait for Guy: deleting them cannot be undone.
+- 2026-12-22 03:38 ClearCache deleted the 19 listed paths; runs/p14 is 25 MB (was about 2 GB). Logs, purge/ and pre-4c-core.dylib stay.
 
 ## Pointers
 - Plan section: docs/plans/phase-14.md; the v1.4.0 route: docs/status/lazpy/5-done/911-*.md, 912-*.md

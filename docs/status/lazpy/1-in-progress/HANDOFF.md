@@ -10,7 +10,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | one live session's memory on the PC, then the live tests under the same sampler (laz-1510), runs/p15/pc15/job4, output meas4.out beside it | PC, same lock | main | prints "== per process" |
-| ClearCache of the rebuildable parts of runs/p14 (laz-1400; list in docs/storage/unused.tsv) | Mac | main | prints the freed size; then drop the rows |
 
 - live-remote-out/ in the repo root is another session's; leave it.
 
@@ -18,7 +17,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 1. (laz-1510) Read meas4.out: live peak = holder + worker of one session. Set COMMIT_PER_SESSION_GB (python/libazahar/_live_win.py:22) to the larger of it and
    0.8, with its comment; fix the texts and tests that say 0.6 or 2.6 for commit (test_live_spawn_win.py, USING.md section on the memory check); touched
    tests, fast suite, merge. If a live worker reaches 1.8 GB, find which test or option does it and write it in USING.md.
-2. (laz-1400) Close: drop the deleted rows from docs/storage/unused.tsv, PC D:\lazpy\p14 and D:\lazpy\p15 (after step 1; they hold the clone it uses),
+2. (laz-1400) Close: the Mac scratch is cleared; still to clear: PC D:\lazpy\p14 and D:\lazpy\p15 (after step 1; they hold the clone it uses),
    republish the page, move laz-1400 to 5-done.
 3. (laz-1500, laz-1510) Exit gate of docs/plans/phase-15.md, then move both to 5-done. Pushing and the PC install need Guy's word. Remove
    .claude/worktrees/end15 last (this session's shell sits in it).
