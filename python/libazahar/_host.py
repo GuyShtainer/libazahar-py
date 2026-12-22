@@ -11,6 +11,7 @@ from .errors import HostCallError, HostError
 __all__ = ["load", "call", "last_error"]
 
 _C = ctypes
+_BYTES = _C.POINTER(_C.c_uint8)     # picture and tag bytes: always with a length, never a C string (they hold zero bytes)
 _PROTOTYPES = {
     "azh_open": (_C.c_int, [_C.c_char_p, _C.c_char_p, _C.c_char_p, _C.c_char_p]),
     "azh_close": (_C.c_int, []),
@@ -39,6 +40,12 @@ _PROTOTYPES = {
     "azh_step": (_C.c_int, [_C.c_uint32, _C.POINTER(_abi.Result), _C.POINTER(_C.c_int32)]),
     "azh_break": (_C.c_int, [_C.c_int32, _C.c_uint32, _C.POINTER(_C.c_int32)]),
     "azh_watch": (_C.c_int, [_C.c_int32, _C.c_uint32, _C.c_uint32, _C.c_int32, _C.POINTER(_C.c_int32)]),
+    "azh_camera": (_C.c_int, [_C.c_int32, _BYTES, _C.c_int32, _C.c_int32]),
+    "azh_nfc_place": (_C.c_int, [_BYTES, _C.c_int32]),
+    "azh_nfc_remove": (_C.c_int, []),
+    "azh_nfc_state": (_C.c_int, [_C.POINTER(_C.c_int32)]),
+    "azh_nfc_read": (_C.c_int, [_BYTES, _C.c_int32]),
+    "azh_events": (_C.c_int, [_C.POINTER(_abi.Event), _C.c_int32]),
     "azh_stats": (_C.c_int, [_C.POINTER(_abi.Stats)]),
     "azh_abi_layout_sized": (_C.c_int, [_C.c_void_p, _C.c_uint32]),
     "azh_error": (_C.c_char_p, []),
