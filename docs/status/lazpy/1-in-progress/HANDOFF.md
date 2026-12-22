@@ -42,6 +42,7 @@ live-remote-out/ in the repo root is another session's; leave it.
 
 ## Waiting on Guy (only what blocks a step above)
 - Reload the VS Code window (step 1). It blocks the sonnet lanes: L4 and the rehearsal.
+- Progress page not republished since 2026-12-22 15:58: the publish was refused by the permission check at 16:18 on 12-22; it needs Guy's yes.
 - Older, not blocking: brew unpin openssl@3; actionlint on the PC.
 The full list is generated into `docs/status/README.md`.
 
