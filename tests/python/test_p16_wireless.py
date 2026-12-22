@@ -834,3 +834,81 @@ def test_open_checks_its_arguments_before_it_takes_a_slot(opens):
         with pytest.raises(ArgumentError, match=text):
             Wireless.open(opens.app, folders, **kwargs)
     assert not opens.clients and not opens.slots.exists()
+
+
+# ---- a close that Ctrl-C interrupts ----
+def interrupted_once(real: Any) -> Any:
+    """``real``, but its first call raises KeyboardInterrupt and does nothing."""
+    pressed: List[int] = []
+
+    def call(*args: Any, **kwargs: Any) -> Any:
+        if not pressed:
+            pressed.append(1)
+            raise KeyboardInterrupt
+        return real(*args, **kwargs)
+    return call
+
+
+def all_free(folder: Path) -> bool:
+    """Both slots that two copies took are free again."""
+    return free_slots(folder) == len(list(folder.glob("slot-*.lock"))) == 2
+
+
+def refuses_after_interrupt(link: Wireless) -> None:
+    with pytest.raises(StateError, match="its close was interrupted"):
+        link.run(1)
+
+
+def test_ctrl_c_while_copy_0_closes_still_closes_copy_1(opens):
+    link = Wireless.open(opens.app, [opens.tmp / "dir_a", opens.tmp / "dir_b"])
+    a, b = link.copies
+    a.close = interrupted_once(a.close)
+    with pytest.raises(KeyboardInterrupt):
+        link.close()
+    assert b.closed
+    refuses_after_interrupt(link)
+    link.close()
+    assert a.closed and all_free(opens.slots)
+    with pytest.raises(StateError, match="the link is closed"):
+        link.run(1)
+
+
+@pytest.mark.parametrize("owned", [True, False])
+def test_ctrl_c_in_the_pool_shutdown_is_finished_by_the_next_close(opens, owned):
+    if owned:
+        link = Wireless.open(opens.app, [opens.tmp / "dir_a", opens.tmp / "dir_b"])
+    else:
+        link = Wireless(opens(2))
+    a, b = link.copies
+    link._threads.shutdown = interrupted_once(link._threads.shutdown)
+    with pytest.raises(KeyboardInterrupt):
+        link.close()
+    assert b.closed is owned
+    refuses_after_interrupt(link)
+    link.close()
+    assert not a._in_group and not b._in_group
+    if owned:
+        assert a.closed and b.closed and all_free(opens.slots)
+    else:
+        assert a._client.on is None and b._client.on is None and not a.closed
+
+
+def test_an_open_whose_cleanup_is_interrupted_leaves_nothing(opens, monkeypatch):
+    real_boot, real_close, armed = Emulator._boot, Emulator.close, []
+
+    def boot_fails(self: Emulator, *args: Any) -> None:
+        if self.workdir.name == "dir_b":
+            armed.append(1)
+            raise HostError("no second copy")
+        real_boot(self, *args)
+
+    def close(self: Emulator) -> None:
+        if armed and self.workdir.name == "dir_a" and armed.pop():
+            raise KeyboardInterrupt
+        real_close(self)
+    monkeypatch.setattr(Emulator, "_boot", boot_fails)
+    monkeypatch.setattr(Emulator, "close", close)
+    with pytest.raises(KeyboardInterrupt):
+        Wireless.open(opens.app, [opens.tmp / "dir_a", opens.tmp / "dir_b"])
+    assert all(client.closed for client in opens.clients)
+    assert all_free(opens.slots)

@@ -96,7 +96,7 @@ guest's cameras show from the start, and `--camera-at FRAME:[WHICH=]FILE|none` (
 frame; `WHICH` is `all` (the default), `outer`, `outer_right`, `outer_left` or `inner` (section 12e). `--nfc FILE` puts a
 tag file on the reader before frame 1, `--nfc-at FRAME:FILE|none` (repeatable) puts one on or takes it off before that
 frame, and `--nfc-out FILE` writes the tag's bytes after the run, with what the guest wrote (section 12f); `--json` then
-has the key `nfc_out`. `FRAME` is the digits before the first `:`, so a Windows path works. Frames must rise and lie in 1
+has the key `nfc_out`. A folder or a read-only file as `--nfc-out` is refused before the boot; when the write fails after the run, the state of `--save` is still saved and the result printed, with the error on stderr (and in `error` of `--json`) and exit code 13. `FRAME` is the digits before the first `:`, so a Windows path works. Frames must rise and lie in 1
 to `--frames`; that, every picture and every tag file are checked before anything boots (exit 2). A file named `none` is
 given as `./none`.
 
@@ -800,7 +800,7 @@ emu.run(600, camera=[(120, "b.png"), (300, None, "inner")])                     
   uses both outer lenses at once is untested.
 - A picture is a PNG path, a numpy `(height, width, 3 or 4)` uint8 array, or `(width, height, rgb_bytes)`. A PNG must be
   8-bit (grey, grey with alpha, RGB, RGBA or palette) and not interlaced; alpha is ignored. Sizes go from 1x1 to
-  2048x2048. A 2048x2048 photo takes about 15 seconds to read, so resize big photos first.
+  2048x2048. A 2048x2048 photo takes up to about 15 seconds on our Mac to read, so resize big photos first.
 - The picture is fitted to the size the guest asked for: it fills the frame, keeps its shape, and the overhang is cut
   equally on both sides. A picture of exactly that size arrives with its pixels untouched, then in the guest's own format
   (RGB565 or YUV422).
@@ -841,6 +841,8 @@ emu.run(600, nfc=[(200, tag), (400, None)])          # on before frame 200, off 
   what your app does when a tag leaves, at any frame you like.
 - The tag's bytes, not its file, are on the reader and in a savestate. A state names neither the tag file nor its folder,
   and your file is never written: to keep what the guest wrote, save the bytes of `nfc_read()` or `nfc_remove()`.
+- Where stock Azahar writes random filler bytes into a tag, our core writes zeros; no run has tried that, or a guest that
+  deletes or formats a tag.
 - The state is `off` (the guest has not started the reader), `ready`, `searching`, `found`, `removed`, `mounted` or
   `partly_mounted`.
 - When a run stops early, the changes planned for later frames are not made, so give them again with new frame numbers.
@@ -916,6 +918,7 @@ app opens it". A copy stopped inside a frame gives "copy 1: a frame is open: run
 **Numbers to know.**
 
 - A link has 2 to 8 copies. Each takes one slot of the cap (section 13), which is 4 by default.
+- `Wireless.open` can wait until `LAZ_SLOT_TIMEOUT` while single scripts keep taking the slots that get free.
 - Frames count from 1 in each `link.run` call, in `inputs`, `shots` and the result.
 - `step` is how many frames every copy runs before packets are handed over: 1 to 30, default 1. A packet arrives at the
   end of the step in which it was sent.
@@ -956,6 +959,7 @@ when two did, `None` when all frames ran), and `frames` counts whole steps only.
 - A breakpoint or a watchpoint keeps the link. The other copies finish the step, and you can read and `step` the stopped
   one. The next `run` first finishes the cut step: ask for at least that many frames, and give no new inputs or shots
   for them.
+- Ctrl-C in `link.run` loses the packet list of that call for you; the link itself loses no packet.
 - A guest that exits ends the link: `stopped_by` is `"guest_exited"`. Packets of that last step are in `packets` with a
   frame above `frames`.
 - A copy that crashes, hangs or fails ends the link too. You get the usual error, and its text starts with "copy 1
@@ -1129,7 +1133,7 @@ build variables below may change in a minor release:
 | `LAZ_SLOT_TIMEOUT` | seconds to wait for a slot | 3600 | Python |
 | `LAZ_PNG_LEVEL` | PNG compression, 0 to 9 (a bad value gives 1) | 1 | host |
 | `LAZ_LOG_LEVEL` | `host.log` threshold: `debug`, `info`, `warn`, `error` (or 0 to 3) | `info` | host |
-| `LAZ_ANY_CORE` | `1` accepts any core version | unset: only the stock core (`2126.2`, or `219d743` as Azahar's Windows build names it) and our core (`2126.2-lazpy.1`, `2126.2-lazpy.2`) | host |
+| `LAZ_ANY_CORE` | `1` accepts any core version | unset: only the stock core (`2126.2`, or `219d743` as Azahar's Windows build names it) and our core (`2126.2-lazpy.1` to `2126.2-lazpy.5`; this release's is `lazpy.5`) | host |
 | `MVK_CONFIG_LOG_LEVEL` | MoltenVK's log level | 1 | host |
 | `LAZ_STATE_ANY_APP` | `1` loads a state made with another build of the app | unset | host |
 

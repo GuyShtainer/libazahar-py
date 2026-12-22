@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 20:45 (main loop, night flag still on; Guy typed at about 20:34)
+As of: 2026-12-22 20:58 (main loop, night flag still on; Guy typed at about 20:34)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -12,7 +12,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 |---|---|---|---|---|
 | laz-1600: G6, the full suite on main with core lazpy.5 (runs/p16/stepb/suite-main.sh, output runs/p16/stepb/g6.log; the three fast parts passed 434, 444, 525; the slow part since 20:37) | main checkout, Mac lock g6 | main | - | g6.log ends with "== done" |
 | laz-1600: the Windows core build (runs/p16/stepb/pc-build-core.sh, log runs/p16/stepb/pc-build.log, started 20:38) | PC, D:/lazpy/p16/r5/tree, holds pc.lock | main | - | the log ends with "== done" or "failed" (about 13 min) |
-| laz-1600: fix round of the as-built review, S1, S2, N1-N4, N8, N9 (brief docs/briefs/p16-rfix.md) | .claude/worktrees/p16-rfix | a5de94300fd7ab007 | sonnet | report /tmp/libazahar-py-p16-rfix-report.md |
 
 The Mac core lazpy.5 is in build-core; the old core for peers is runs/p16/core-lazpy4.
 live-remote-out/ in the repo root is another session's; leave it.

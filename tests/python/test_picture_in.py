@@ -211,3 +211,7 @@ def test_float_array_and_wrong_shape() -> None:
 def test_tuple_with_one_byte_missing_and_other_types() -> None:
     refused((2, 2, bytes(11)), r"picture tuple is 2x2 so it needs 12 bytes of RGB, it has 11")
     refused(42, r"must be a PNG path")
+
+
+def test_a_path_with_a_nul_character() -> None:
+    refused("a\0b.png", r"cannot read the picture 'a\\x00b\.png'.*check the path")

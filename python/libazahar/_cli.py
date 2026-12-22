@@ -230,9 +230,21 @@ class _Devices:
         return kwargs
 
 
+def _check_nfc_out(out: Path) -> None:
+    """Refuse a ``--nfc-out`` that cannot be written, before anything boots; nothing is made or changed."""
+    target = out.resolve()
+    if not target.parent.is_dir():
+        raise UsageError(f"--nfc-out {out}: its folder does not exist")
+    if target.is_dir():
+        raise UsageError(f"--nfc-out {out}: it is a folder, name a file")
+    if target.exists() and not os.access(target, os.W_OK):
+        raise UsageError(f"--nfc-out {out}: the file cannot be written")
+
+
 def _save_tag(emu: Emulator, out: Path) -> Optional[Path]:
     """``--nfc-out``: write the bytes of the tag on the reader to ``out``. When there is nothing to read (no tag, a closed
-    emulator, an open frame) say so on stderr, write no file and return None."""
+    emulator, an open frame) say so on stderr, write no file and return None. A failed write is told on stderr and its
+    OSError goes on to the caller."""
     try:
         if emu.closed:
             raise StateError("the guest exited and the emulator is closed")
@@ -240,7 +252,11 @@ def _save_tag(emu: Emulator, out: Path) -> Optional[Path]:
     except StateError as exc:
         print(f"--nfc-out: {out} not written: {exc}", file=sys.stderr)
         return None
-    out.write_bytes(data)
+    try:
+        out.write_bytes(data)
+    except OSError as exc:
+        print(f"--nfc-out: {out} not written: {exc}", file=sys.stderr)
+        raise
     return out
 
 
@@ -347,10 +363,12 @@ def _sd_pairs(args: argparse.Namespace) -> Tuple[List[Tuple[Path, str]], List[Tu
 
 def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir: Path,
               watch: List[Tuple[int, int]], devices: _Devices
-              ) -> Tuple[RunResult, Optional[Any], Optional[List[Dict[str, Any]]], Optional[Dict[str, Any]], Optional[Path]]:
+              ) -> Tuple[RunResult, Optional[Any], Optional[List[Dict[str, Any]]], Optional[Dict[str, Any]], Optional[Path],
+                         Optional[OSError]]:
     """Boot, run, save; returns the result, the SaveInfo (None unless ``--save`` and the guest did not exit and did not
     stop on a debug stop, where a save would be refused), the ``--domains`` rows (None without the flag or after a guest
-    exit), the registers of a debug stop (None without one) and the ``--nfc-out`` file (None when none was written)."""
+    exit), the registers of a debug stop (None without one), the ``--nfc-out`` file (None when none was written) and the
+    error that stopped its write (the save is still made then)."""
     files, links = _sd_pairs(args)
     placed = bool(files or links)           # --sd-file / --sd-link: the SD is built here, as the live holder builds it
     kwargs: Dict[str, Any] = {"state": args.state, "sd_seed": None if placed else args.sd_seed}
@@ -392,9 +410,14 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         result = emu.run(args.frames, inputs=inputs, shots=args.shot, **run_kwargs)
         regs = _debug_stop(result, emu)
         domains = _domain_rows(emu) if args.domains else None
-        tag_file = _save_tag(emu, args.nfc_out) if args.nfc_out is not None else None   # before a save drains frames
+        tag_file, tag_error = None, None
+        if args.nfc_out is not None:
+            try:
+                tag_file = _save_tag(emu, args.nfc_out)     # before a save drains frames
+            except OSError as exc:
+                tag_error = exc                             # told already: the save and the result still follow
         saved = emu.save_state(args.save) if args.save and not emu.closed and result.stop is None else None
-    return result, saved, domains, regs, tag_file
+    return result, saved, domains, regs, tag_file, tag_error
 
 
 def _domain_rows(emu: Emulator) -> Optional[List[Dict[str, Any]]]:
@@ -459,8 +482,8 @@ def command_run(args: argparse.Namespace) -> int:
         devices = _Devices.parse(args)
         _check_batch(args.frames, args.shot, inputs, (("--camera-at", [event[0] for event in devices.camera]),
                                                       ("--nfc-at", [event[0] for event in devices.nfc])))
-        if args.nfc_out is not None and not args.nfc_out.resolve().parent.is_dir():
-            raise UsageError(f"--nfc-out {args.nfc_out}: its folder does not exist")
+        if args.nfc_out is not None:
+            _check_nfc_out(args.nfc_out)
         watch = _check_watch(args)
         _sd_pairs(args)
         for target in args.break_:
@@ -468,7 +491,7 @@ def command_run(args: argparse.Namespace) -> int:
         for text in args.watchpoint:
             _watchpoint_spec(text)
         workdir = Path(args.workdir) if args.workdir is not None else Path(tempfile.mkdtemp(prefix="libazahar-run-"))
-        result, saved, domains, regs, tag_file = _run_once(args, inputs, workdir, watch, devices)
+        result, saved, domains, regs, tag_file, tag_error = _run_once(args, inputs, workdir, watch, devices)
     except LibAzaharError as exc:
         return _report_failure(args, exc, workdir)
     except OSError as exc:
@@ -476,6 +499,8 @@ def command_run(args: argparse.Namespace) -> int:
     code = EXIT_GUEST_EXITED if result.stopped_by == "guest_exited" else EXIT_OK
     if result.stopped_by == "fault":
         code = EXIT_GUEST_ERROR
+    if tag_error is not None:
+        code = exit_code_of(tag_error)
     if args.json:
         body = {"ok": code == EXIT_OK, "exit_code": code, "workdir": str(workdir.resolve()),
                 "result": to_jsonable(result), "saved": to_jsonable(saved), "fault": to_jsonable(result.fault),
@@ -486,6 +511,8 @@ def command_run(args: argparse.Namespace) -> int:
             body["domains"] = domains
         if args.nfc_out is not None:
             body["nfc_out"] = None if tag_file is None else str(tag_file.resolve())
+        if tag_error is not None:
+            body["error"] = _error_json(tag_error)
         print(json.dumps(body))
     else:
         _print_result(result, saved, workdir.resolve(), args, domains, regs, tag_file)
