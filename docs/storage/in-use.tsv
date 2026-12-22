@@ -81,10 +81,8 @@ runs/p14	laz-1400 purge request text and old commit ids, logs, the core before s
 .claude/worktrees/end15	phase 15 lane end15 (merged)	2026-12-22	the session that started in it has ended
 runs/p15	phase 15 test logs	2026-12-22	laz-1500 done
 runs/p16	laz-1600 run output of every lane	2026-12-22	phase 16 closed
-.claude/worktrees/p16-ws	laz-1620 wireless spike lane (throwaway)	2026-12-22	spike verdict acted on
 runs/p16/core-lazpy4	laz-530 lazpy.4 Mac core, the old side of the state tests	2026-12-22	phase 16 closed
 runs/p16/ws	laz-1620 spike outputs, golden folders and core-spike.dylib	2026-12-22	laz-1620 done
-.claude/worktrees/p16-w2	laz-1620 lane p16-w2	2026-12-22	lane merged
 runs/p16/w2	laz-1620 lane w2: core, driver, logs	2026-12-22	phase 16 closed
 runs/p16/devcore-a	laz-1630 core dev tree with patch 0021, C2 continues in it	2026-12-22	laz-1640 core patch in
 runs/p16/c1	laz-1630 lane c1: kept states (T5 a and b, lazpy.4 old state), fault logs	2026-12-22	phase 16 closed

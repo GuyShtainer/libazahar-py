@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 14:07 (main loop)
+As of: 2026-12-22 15:04 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,9 +9,9 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
-| laz-1620 W2 wireless core patch 0023 (brief docs/briefs/p16-w2.md); its running notes: runs/p16/w2 | .claude/worktrees/p16-w2 | adb35789fe697fc23 | opus | report in /tmp/libazahar-py-p16-w2-report.md |
 
-W2 can show as "completed" while it waits for its own build; it is done only when its report file exists. No report and no process of its own: look at its last waiter.
+Finished and not merged on purpose: branch p16-w2 (a639252, wireless core patch 0023). It clashes with the camera patch in three small places, so
+merging it stops every core build from main. Merge it right before the rehearsal lane, which re-makes those places (docs/briefs/p16-stepb.md).
 
 live-remote-out/ in the repo root is another session's; leave it.
 

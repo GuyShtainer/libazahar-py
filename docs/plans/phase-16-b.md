@@ -205,7 +205,7 @@ started from one state share it. USING says plainly:
   - `GetMacAddress` (:1644): when enabled, our address. The guest flag as in 3.3.
   - The body of `HandleDeauthenticationFrame` (:499) that removes a node (map, bitmask, changed nodes, counts, node info, event) becomes a helper called with the lock held.
   - **Eject, host side:** `EjectClientHLE` (:1065), when enabled, also removes the node with that helper; a broadcast eject removes every client. Without it the host keeps the address and
-    `HandleAuthenticationFrame` (:474) silently refuses the ejected copy for good.
+    `HandleAuthenticationFrame` (:474) silently refuses the ejected copy for good (W2 measured: not for good, its first try times out after 300 frames and a later one works).
   - **Client side:** `HandleDeauthenticationFrame`, when enabled and we are a client or spectator and the sender is `network_info.host_mac_address` (set at uds:280): `connection_status = {}`, then status
     `NotConnected`, reason `ConnectionLost`, the old node id; signal the status event and every bind event; clear `channel_data`; model `DisconnectNetworkHLE` (:1448-1484). So a rejoin starts clean and the app
     must bind again. A second frame finds "not connected" and is ignored.

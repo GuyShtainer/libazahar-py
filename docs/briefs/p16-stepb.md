@@ -6,7 +6,7 @@ Standing rules: `docs/map/rules.md` first. Commands: `docs/map/runners.md`. Plan
 **Fill in before dispatch**
 | Open question | Report that answers it | What changes |
 |---|---|---|
-| Which hunks of 0023 clash, and is 0023 merged or cut? | W2's | Whole 0023 cut: the export count is **17**, not 21 (drop the four `lazpy_net_*`) and W5, W6 and the N rows go. Only piece 7 cut: 21 stays, N4 goes |
+| Which hunks of 0023 clash, and is 0023 merged or cut? | W2's | **Answered 2026-12-22: not cut; against 0021 three hunks clash (`CMakeLists.txt` hunk 2, both of `libretro.osx.def`); 0022 not measured. 0023 waits on branch `p16-w2` (a639252), merge it right before part 1.** Whole 0023 cut: the export count is **17**, not 21 (drop the four `lazpy_net_*`) and W5, W6 and the N rows go. Only piece 7 cut: 21 stays, N4 goes |
 | Did 0025 apply on 0022, or was it re-made? | C2's step 5 | Re-made already: step 2 only checks it |
 | New source files of 0021-0023, 0025 and their licence row | C1, C2, SD, W2 | One row each in `SRC_NOTICES` of `tools/mknotices.py` (step 7), else it stops on the unknown file |
 | Is an old state still accepted? | SD's S3, C2's old-state check | Refused: stop here, before any build, for Guy |
