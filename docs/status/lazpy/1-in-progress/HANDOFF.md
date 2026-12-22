@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 18:17 (main loop, going again after the restart)
+As of: 2026-12-22 18:20 (main loop, going again after the restart)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -12,7 +12,6 @@ The main loop runs both lanes' prepared emulator scripts in the background; they
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
 | laz-1620 lane w5b, the Wireless class, tip 0e6d5d6: its live tests' first run, `runs/p16/w5b/go1.sh` (logs live-first.log, numbers.log) | .claude/worktrees/p16-w5b; brief docs/briefs/p16-w5b.md; report runs/p16/w5b/report-partial.md | main | opus | live file green twice, report in /tmp |
-| laz-1600 lane e part one, checks 33 to 38, tip abc1f49: `runs/p16/e/runs.sh` (log runs.log). Done green: quick 6/6, both reds, both full runs with an equal golden; phase 13 is running | .claude/worktrees/p16-e; brief docs/briefs/p16-e.md; report runs/p16/e/report-partial.md | main | opus | phase 13 green, report in /tmp |
 
 live-remote-out/ in the repo root is another session's; leave it.
 
