@@ -2,9 +2,8 @@
  * exports (none 0, three of four -1, all four 1), the order of checks of the four calls, the frozen texts, enable refused by the
  * core, off with a frame open, a bad third packet handing over none, the batch buffer (a frame's packets, take, too small, the
  * overflow texts, 8 MiB full), and both saves refused while wireless is on and not after it is off. The fake cores are
- * build/netcore-{all,three,none}.dylib (tests/hostfake/fakecore_net.c). The rest of the host is stubbed. Packets are made-up
- * bytes. Built by `make test-host` as build/test-netbind (macOS half only). */
-#include <dlfcn.h>
+ * build/netcore-{all,three,none}.{dylib,dll,so} (tests/hostfake/fakecore_net.c). The rest of the host is stubbed. Packets are made-up
+ * bytes. Built by `make test-host` as build/test-netbind. */
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -14,10 +13,11 @@
 
 #include "azh_internal.h"
 #include "azh_pure.h"
+#include "fake_compat.h"
 
 azh_state azh_g;
 
-static int failed;
+static int failed, checks;
 static char last_err[256];
 static int midframe;
 static int size_calls;
@@ -25,6 +25,7 @@ static int64_t frames, vblanks;
 
 static void check(int ok, const char *what)
 {
+    checks++;
     if (ok == 0) {
         printf("FAIL %s (last error: %s)\n", what, last_err);
         failed++;
@@ -332,21 +333,23 @@ static void test_batch(void)
 
 static void test_saves(void)
 {
-    char app[] = "/tmp/laz-netbind-XXXXXX";
-    char path[] = "/tmp/laz-netbind-state-XXXXXX";
-    int fd = mkstemp(app);
+    char app[FAKE_TMP_CAP];
+    char path[FAKE_TMP_CAP];
+    int fd;
     int32_t k = -1;
     int32_t len = -1;
     void *buf = NULL;
     size_t blen = 0;
     uint8_t take[8];
 
-    if (fd < 0) {
+    fake_tmp(app, sizeof app, "laz-netbind-XXXXXX");
+    fake_tmp(path, sizeof path, "laz-netbind-state-XXXXXX");
+    fd = mkstemp(app);
+    if (fd < 0 || write(fd, "app", 3) != 3) {
         printf("FAIL cannot make a temp app file\n");
         failed++;
         return;
     }
-    (void)write(fd, "app", 3);
     close(fd);
     fd = mkstemp(path);
     close(fd);
@@ -382,9 +385,9 @@ static void test_saves(void)
 
 int main(void)
 {
-    void *all = open_core("build/netcore-all.dylib");
-    void *three = open_core("build/netcore-three.dylib");
-    void *none = open_core("build/netcore-none.dylib");
+    void *all = open_core("build/netcore-all" FAKE_EXT);
+    void *three = open_core("build/netcore-three" FAKE_EXT);
+    void *none = open_core("build/netcore-none" FAKE_EXT);
 
     if (all == NULL || three == NULL || none == NULL) {
         return 1;
@@ -400,6 +403,6 @@ int main(void)
     test_put();
     test_batch();
     test_saves();
-    printf("test-netbind: %d failed\n", failed);
+    printf("test-netbind: %d checks, %d failed\n", checks, failed);
     return failed == 0 ? 0 : 1;
 }

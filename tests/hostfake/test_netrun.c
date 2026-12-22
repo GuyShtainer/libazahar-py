@@ -1,9 +1,8 @@
 /* test_netrun.c: azh_run itself with wireless packets and events, and what each reset, load and refused call leaves behind
  * (laz-1600). It links every host source but the CLI, with no stubs; only core.run, the state calls and the core's exports are
- * fake. The wireless exports come from build/netcore-all.dylib (tests/hostfake/fakecore_net.c); the debug, camera and NFC
+ * fake. The wireless exports come from build/netcore-all.{dylib,dll,so} (tests/hostfake/fakecore_net.c); the debug, camera and NFC
  * exports are the lazpy_* functions below, found with dlopen(NULL). Packets, pictures and tags are made-up bytes. A trace string
- * records the order of the fake core's calls. Built by `make test-host` as build/test-netrun (macOS half only). */
-#include <dlfcn.h>
+ * records the order of the fake core's calls. Built by `make test-host` as build/test-netrun. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,14 +12,16 @@
 
 #include "azh_internal.h"
 #include "azh_pure.h"
+#include "fake_compat.h"
 
 #define PK 21                                   /* a test packet: the 20-byte head and one data byte */
 #define REC (4 + PK)                            /* the same packet in azh_net_take's buffer, after its frame */
 
-static int failed;
+static int failed, checks;
 
 static void check(int ok, const char *what)
 {
+    checks++;
     if (ok == 0) {
         printf("FAIL %s (last error: %s)\n", what, azh_error());
         failed++;
@@ -416,13 +417,13 @@ static void test_slot_load(const char *dir)
 
 static int bind_all(void)
 {
-    void *core = dlopen("build/netcore-all.dylib", RTLD_NOW | RTLD_LOCAL);
+    void *core = dlopen("build/netcore-all" FAKE_EXT, RTLD_NOW | RTLD_LOCAL);
     void *me = dlopen(NULL, RTLD_NOW);
     void *a;
     void *b;
 
     if (core == NULL || me == NULL) {
-        printf("FAIL cannot open build/netcore-all.dylib: %s\n", dlerror());
+        printf("FAIL cannot open build/netcore-all" FAKE_EXT ": %s\n", dlerror());
         return 0;
     }
     a = dlsym(core, "fake_net_push");
@@ -474,8 +475,9 @@ static void remove_dirs(const char *dir)
 
 int main(int argc, char **argv)
 {
-    char dir[] = "/tmp/laz-netrun-XXXXXX";
+    char dir[FAKE_TMP_CAP];
 
+    fake_tmp(dir, sizeof dir, "laz-netrun-XXXXXX");
     if (argc < 1 || bind_all() == 0 || make_dirs(dir) == 0) {
         printf("test-netrun: the setup failed\n");
         return 1;
@@ -500,6 +502,6 @@ int main(int argc, char **argv)
     test_raw_load();
     test_slot_load(dir);
     remove_dirs(dir);
-    printf("test-netrun: %d failed\n", failed);
+    printf("test-netrun: %d checks, %d failed\n", checks, failed);
     return failed == 0 ? 0 : 1;
 }
