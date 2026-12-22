@@ -24,7 +24,7 @@ live-remote-out/ in the repo root is another session's; leave it.
 ## Next steps, in order
 1. As each report lands: file it in docs/reviews/, book its hours row, merge the lane, drop its worktree and storage row.
    Merge order: N, G, W1, L1, C1, H, SD, C2, W3, P, W2, L4, QL, then the rehearsal tree, W5, step B, E and W6, R, F (plan part B section 7). At H's merge add
-   `host/guestev.c` to the Linux list and run `make win64 test-host` on the PC. A refused lazpy.4 state in lane SD is a stop for Guy.
+   the new guestev source file to the Linux list and run `make win64 test-host` on the PC. A refused lazpy.4 state in lane SD is a stop for Guy.
 2. Start C2 after C1, W3 after H is merged, W2 after SD and W1, L4 after L1 is merged, P after N, G, H are merged, then QL. Fill <BASE> in each brief first.
    Rehearsal tree before W5: patches 0021, 0022, 0023, 0025 in one tree and the checked-in export lists 12 -> 21 in one edit.
    One ABI bump 11, one live protocol bump 8, one core rebuild lazpy.5. Budget (Guy 2026-12-22): 2 expensive and 12 cheap agents. Legal conditions: docs/reviews/p16-ip-report.md.

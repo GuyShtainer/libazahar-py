@@ -34,3 +34,7 @@ Read this part only when you work on this item. Blockers, numbers and Guy's word
   agent along with 6 cheap ones". Taken as 2 expensive and 6 cheap agents at a time.
 - 2026-12-22 10:59 Guy: "12 cheap ones". So 2 expensive and 12 cheap at a time.
 - No push and no release is granted with this.
+- 2026-12-22 the first commit of the wave 1 briefs failed the privacy check (home path in four, a six-group address in one). It was not pushed, and was amended
+  before any lane started from it. Cause: planners wrote the main checkout's full path. Cure: briefs say `<MAIN>` = the first path `git worktree list` prints, and
+  `tools/pushcheck.py` runs before worktrees are made from a commit. The first cure script used `sys.argv[0]`, which is "-" under `python3 -`, and so removed
+  every hyphen; the texts were restored from the old commit. After a scripted text edit, count the changed lines per file before committing.
