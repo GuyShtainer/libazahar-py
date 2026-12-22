@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 13:36 (main loop)
+As of: 2026-12-22 13:41 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,7 +10,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
 | laz-1630 C1 camera core patch 0021 (brief docs/briefs/p16-c1.md) | .claude/worktrees/p16-c1 | ae7dd226fdd3d6bb7 | sonnet | report in /tmp/libazahar-py-p16-c1-report.md |
-| laz-530 SD core patch 0025, state finds its SD folder (brief docs/briefs/p16-sd2.md) | .claude/worktrees/p16-sd | ae22d33786cc0974b | sonnet | report in /tmp/libazahar-py-p16-sd2-report.md |
 
 C1 and SD show as "completed" while they wait for their own builds or the Mac lock; they are done only when their report file exists.
 

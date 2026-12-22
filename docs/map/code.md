@@ -17,6 +17,8 @@
   area under our own id; state in the global `g_camnfc`; `make testapp-camnfc`; gate `tests/gate_p16_a.py`; `testapp-camnfc/README.md`.
 - `testapp-uds/`: a fifth 3DS test app (GPLv3): local wireless through `nwm::UDS`; a role file picks host or client, it sends
   numbered packets with checksums; state in the global `g_uds`; `make testapp-uds`; `testapp-uds/README.md`.
+- `testapp-sdopen/`: a sixth 3DS test app (GPLv3): each button opens a new file on the SD card, in ext data or in NAND, so a test sees
+  which folder a restored state writes to; `make testapp-sdopen`; `testapp-sdopen/README.md`.
 - `core/`: our patched Azahar libretro core: `core/PIN` (the pinned 2126.2 source), `core/patches/` 0000-0006
   (notices, memory exports, repeatable-run options, retro_run returns on error, log filter, version suffix,
   movie play), `core/options-lazpy.txt`, `core/README.md`.

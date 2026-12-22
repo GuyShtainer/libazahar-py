@@ -36,6 +36,7 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0018-lazpy-mic-read-1024.patch` | The microphone is read 1024 samples per frame instead of 128 |
 | `0019-lazpy-stereo-touch.patch` | Touch under side-by-side full stereo uses the full-width bottom-screen rect and its right-eye copy |
 | `0020-lazpy-debug.patch` | Debugger exports: `lazpy_regs`, `lazpy_set_reg`, `lazpy_step`, `lazpy_break`, `lazpy_watch` (exact-range read/write watchpoints; boot option `citra_lazpy_exact_watch=on` makes the stop PC exact), `lazpy_stop` (the stop record); with the exact option a watch stop restores the registers of the accessing instruction (a pre-access snapshot) and the resume re-runs it once with the watch hook muted; `lazpy_regs` also reports the tid it read (84 words); `save_state` is refused while stopped and watch pages are stripped around a save |
+| `0025-lazpy-state-paths.patch` | On a state load, the SD, NAND, save-data and ext-data folder paths are moved into this process's own user folder (`src/common/lazpy_rebase.h`), so a restored guest opens new files in its own workdir. The save side and the state format are unchanged: a state file still holds the saver's full workdir path |
 
 ## Dropped from the tree
 

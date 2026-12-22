@@ -27,6 +27,7 @@ restore says so in `docs/USING.md` and the test pins that behaviour.
   (`archive_sdmc.h:50,82`, `archive_sdmcwriteonly.h:68`, `archive_nand.h:53,106`, `savedata_archive.h:46`, `archive_systemsavedata.h:59`,
   `archive_source_sd_savedata.h:54`, `archive_extsavedata.h:90`). Likely core fix: use the same helper there; goes into lazpy.5 (plan part B).
 - 2026-12-22 11:46 the plan is approved and lane SD is building from b95c58c (brief `docs/briefs/p16-sd2.md`).
+- 2026-12-22 13:41 Fixed on a development core (lane SD, docs/reviews/p16-sd2-report.md): core patch 0025 moves the SD, NAND, save and ext-data folders of a loaded state into the new workdir; states made by lazpy.4 load and are repaired too. Four live tests pass on the Mac, on the lane and on merged main (runs/p16/sd2/main-live.log); two planted faults go red. Still open: main's own core is lazpy.4 until the rebuild (step B), and the PC run.
 
 ## Pointers
 - Restore order of the SD folder and the state: `docs/USING.md` (search "restores the SD snapshot").

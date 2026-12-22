@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 from typing import Callable, NamedTuple
@@ -26,7 +28,8 @@ class HostPaths(NamedTuple):
 # The skip messages of every core, host or emulator fixture start with this, and the tests that use those fixtures carry
 # the needs_core marker (set below). tools/skips_check.py allows exactly such skips in the fast tier.
 NEEDS_CORE = "needs_core: "
-CORE_FIXTURES = {"host_lib", "host_paths", "stock_core", "lazpy_core", "lazpy3_core", "old_core", "probe_app", "camnfc_app", "uds_app"}
+CORE_FIXTURES = {"host_lib", "host_paths", "stock_core", "lazpy_core", "lazpy3_core", "old_core", "probe_app", "camnfc_app", "uds_app", "sdopen_app",
+                 "old4_core"}
 
 
 def pytest_collection_modifyitems(items: list) -> None:
@@ -196,6 +199,36 @@ def uds_app() -> tuple:
         if not path.is_file():
             _missing(path, "build the local wireless test app (make testapp-uds)", "uds_app")
     return app, elf
+
+
+@pytest.fixture(scope="session")
+def sdopen_app() -> tuple:
+    """(the SD-open test app's .3dsx, its .elf): ``build/testapp-sdopen.*`` (``make testapp-sdopen``)."""
+    app, elf = REPO / "build" / "testapp-sdopen.3dsx", REPO / "build" / "testapp-sdopen.elf"
+    for path in (app, elf):
+        if not path.is_file():
+            _missing(path, "build the SD-open app (make testapp-sdopen)", "sdopen_app")
+    return app, elf
+
+
+@pytest.fixture(scope="session")
+def old4_core() -> Path:
+    """The kept lazpy.4 core: ``LAZ_CORE_OLD4``, else ``runs/p16/core-lazpy4/azahar_lazpy_libretro<suffix>``. It must
+    export lazpy_break and hold exactly 12 ``lazpy_`` names."""
+    from libazahar import _paths
+    env = os.environ.get("LAZ_CORE_OLD4")
+    core = Path(env) if env else REPO / "runs" / "p16" / "core-lazpy4" / f"azahar_lazpy_libretro{_paths.SUFFIX}"
+    if not core.is_file():
+        _missing(core, "set LAZ_CORE_OLD4 to the kept lazpy.4 core", "old4_core")
+    if not _exports(core, "lazpy_break"):
+        pytest.fail(f"{core} does not export lazpy_break: LAZ_CORE_OLD4 must name a lazpy.4 core")
+    nm = shutil.which("nm")
+    if nm is not None and sys.platform == "darwin":
+        listing = subprocess.run([nm, "-gU", str(core)], capture_output=True, text=True, check=True).stdout
+        count = len({line.split()[-1] for line in listing.splitlines() if "lazpy_" in line})
+        if count != 12:
+            pytest.fail(f"{core} holds {count} lazpy_ names, not 12: LAZ_CORE_OLD4 must name a lazpy.4 core")
+    return core
 
 
 @pytest.fixture
