@@ -64,6 +64,8 @@ def test_worker_nice_floor(start: int, want: int) -> None:
     import os
     import subprocess
     import sys
+    if sys.platform.startswith("linux"):                # the highest nice value there is 19, not 20
+        start, want = min(start, 19), min(want, 19)
     if os.getpriority(os.PRIO_PROCESS, 0) > start:
         pytest.skip(f"this process is already nicer than {start}")
     pkg = str(Path(_worker.__file__).resolve().parent.parent)

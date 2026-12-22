@@ -97,3 +97,24 @@ def test_need_source_app_hook_without_a_start_line_is_a_call_error(tmp_path):
     elf.write_bytes(b"x")
     with pytest.raises(ValueError):
         conftest.need_source_app(elf, "mic")
+
+
+def test_mvk_path_on_linux_is_the_bare_system_loader(monkeypatch):
+    monkeypatch.setattr(_paths.sys, "platform", "linux")
+    monkeypatch.delenv("LAZ_MVK", raising=False)
+    assert str(_paths.mvk_path()) == "libvulkan.so.1"
+    monkeypatch.setenv("LAZ_MVK", "/opt/vk/libvulkan.so.1")
+    assert str(_paths.mvk_path()) == "/opt/vk/libvulkan.so.1"
+
+
+def test_live_root_on_linux_uses_xdg_cache_home(tmp_path, monkeypatch):
+    from libazahar import live
+    monkeypatch.setattr(_paths.sys, "platform", "linux")
+    monkeypatch.delenv("LAZ_LIVE_DIR", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "xdg"))
+    assert live.live_root() == tmp_path / "xdg" / "libazahar-py" / "live"
+    monkeypatch.setenv("XDG_CACHE_HOME", "relative/cache")
+    assert live.live_root() == tmp_path / "home" / ".cache" / "libazahar-py" / "live"
+    monkeypatch.setattr(_paths.sys, "platform", "darwin")
+    assert live.live_root() == tmp_path / "home" / "Library" / "Caches" / "libazahar-py" / "live"

@@ -12,6 +12,11 @@ test_client.py::test_windows_worker_runs_below_normal => ^the Windows priority c
 test_lazpy_profile.py::test_worker_nice_floor => ^no nice values on Windows
 test_cli.py::test_holder_pid_survives_a_slow_or_broken_lsof => ^no lsof on Windows
 test_windows_cli.py::* => ^Windows only
+test_live_spawn_win.py::* => ^Windows only$
+test_live_exits.py::test_m8_route_a_holder_boots_under_a_stripped_caller_environment => ^Windows only: route a
+test_live_teardown.py::test_the_creation_times_hold_for_a_real_chain => ^creation times are read on Windows only$
+# a run started under nice cannot test the starts below its own nice value
+test_lazpy_profile.py::test_worker_nice_floor => ^this process is already nicer than 5$
 test_parent_death.py::test_two_workers_are_both_in_our_kill_on_close_job => ^the Job object
 test_parent_death.py::test_a_process_outside_our_job_is_reported_outside => ^the Job object
 test_parent_death.py::test_an_assign_that_raises_leaves_no_worker_running => ^the Windows spawn path

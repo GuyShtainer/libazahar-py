@@ -18,6 +18,7 @@ void test_rawcopy(void);
 void test_crop(void);
 void test_png(void);
 void test_sdcopy(void);
+void test_sha256(void);
 void test_statemeta(void);
 void test_rawstate(void);
 void test_watch(void);

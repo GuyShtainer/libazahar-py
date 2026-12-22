@@ -18,6 +18,8 @@
 
 #ifdef _WIN32
 #define MVK_DEFAULT_PATH "vulkan-1.dll"
+#elif defined(__linux__)
+#define MVK_DEFAULT_PATH "libvulkan.so.1"                /* the system loader, found by dlopen's own search */
 #else
 #define MVK_DEFAULT_PATH "dl/moltenvk/MoltenVK/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib"
 #endif

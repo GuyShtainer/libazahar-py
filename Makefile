@@ -1,5 +1,6 @@
 # libazahar-py host. On macOS (HOST_OS Darwin): build/libazhost.dylib (the azh_* API) and build/azhost (the thin CLI over
-# it). On Windows, in an MSYS2 MINGW64 shell: build/libazhost.dll and build/azhost.exe (the second half of this file).
+# it). On Linux (HOST_OS Linux): build/libazhost.so and build/azhost, with gcc (the middle part of this file). On
+# Windows, in an MSYS2 MINGW64 shell: build/libazhost.dll and build/azhost.exe (the last part).
 # HOST_OS comes from uname; `make HOST_OS=Darwin ...` forces the macOS half.
 HOST_OS ?= $(shell uname -s)
 
@@ -60,7 +61,7 @@ testapp-camnfc:
 	$(MAKE) -C testapp-camnfc
 
 # step C's pure-C unit tests: no core, no Vulkan. -ffp-contract=off keeps the float32 touch model exact.
-TEST_SRC = host/input.c host/match.c host/msg.c host/rawcopy.c host/crop.c host/png.c host/sdcopy.c host/statemeta.c host/rawstate.c host/watch.c host/guestev.c host/profile.c host/mic.c \
+TEST_SRC = host/plat/sha256.c host/input.c host/match.c host/msg.c host/rawcopy.c host/crop.c host/png.c host/sdcopy.c host/statemeta.c host/rawstate.c host/watch.c host/guestev.c host/profile.c host/mic.c \
            $(wildcard tests/host/*.c)
 
 test-host: build/test-host build/test-savedrain build/test-guestbind
@@ -90,6 +91,92 @@ clean:
 	rm -rf build/libazhost.dylib build/azhost build/test-version build/test-host build/test-savedrain build/test-guestbind build/fakecore-all.dylib build/fakecore-three.dylib build/fakecore-none.dylib build/obj
 
 .PHONY: all check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc clean win64 test-version-win test-host-win check-obinary
+
+else ifeq ($(HOST_OS),Linux)
+
+# Linux (gcc, glibc): build/libazhost.so (the azh_* API, only the names of host/libazhost.exports visible, through a
+# version script made from that list) and build/azhost (the thin CLI over it, found beside it by $ORIGIN). Its SHA-256
+# is host/plat/sha256.c. Same targets as macOS: all, check, test-version, test-host, build/mic-gate, testapp*, clean.
+# `make check` is check-obinary plus a gcc -fsyntax-only pass per host source (no static analyser). A new host/*.c file
+# is picked up by the wildcard. Written without a Linux machine at hand: the CI container is its first real build.
+CC = gcc
+CFLAGS = -std=gnu11 -D_GNU_SOURCE -fPIC -O2 -g -Wall -Wextra -Werror -Wshadow -Wstrict-prototypes -Wmissing-prototypes \
+         -isystem vendor -isystem vendor/include -Ihost
+LIBS = -lz -lpthread -lm -ldl
+LIB_SRC = $(filter-out host/azhost_main.c,$(wildcard host/*.c)) host/plat/sha256.c
+LIB_OBJ = $(patsubst host/%.c,build/obj/%.o,$(LIB_SRC))
+HEADERS = $(wildcard host/*.h) $(wildcard host/plat/*.h) Makefile
+
+all: build/libazhost.so build/azhost
+
+build/obj/%.o: host/%.c $(HEADERS)
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+# the exports list holds the Mach-O names (leading underscore); the version script wants them bare
+build/libazhost.map: host/libazhost.exports
+	@mkdir -p build
+	(echo '{ global:'; sed -e 's/^_//' -e 's/$$/;/' host/libazhost.exports; echo 'local: *; };') > $@
+
+build/libazhost.so: $(LIB_OBJ) build/libazhost.map
+	$(CC) -shared -Wl,--version-script=build/libazhost.map -o $@ $(LIB_OBJ) $(LIBS)
+
+# azhost links sdcopy.o, profile.o, input.o and msg.o directly (internal symbols, not exported by the library)
+build/azhost: build/obj/azhost_main.o build/obj/sdcopy.o build/obj/profile.o build/obj/input.o build/obj/msg.o build/libazhost.so
+	$(CC) -o $@ build/obj/azhost_main.o build/obj/sdcopy.o build/obj/profile.o build/obj/input.o build/obj/msg.o \
+	    -Lbuild -lazhost -lm -Wl,-rpath,'$$ORIGIN'
+
+# the mic gate's driver over the library, run by tests/python/test_p12_mic_host.py
+build/mic-gate: tests/mic_gate.c build/libazhost.so build/obj/profile.o $(HEADERS)
+	$(CC) $(CFLAGS) -o $@ tests/mic_gate.c build/obj/profile.o -Lbuild -lazhost -lm -Wl,-rpath,'$$ORIGIN'
+
+# a syntax and warning pass per host source (gcc has no analyser pass as clang does)
+check:
+	tools/check-obinary.sh
+	@for f in host/*.c host/plat/sha256.c; do \
+	    echo "syntax $$f"; \
+	    $(CC) $(CFLAGS) -fsyntax-only $$f || exit 1; \
+	done
+
+test-version: build/test-version
+	build/test-version
+
+build/test-version: tests/test_version.c host/version.c $(HEADERS)
+	@mkdir -p build
+	$(CC) $(CFLAGS) -o $@ tests/test_version.c host/version.c
+
+testapp:
+	$(MAKE) -C testapp
+
+testapp-tone:
+	$(MAKE) -C testapp-tone
+
+testapp-probe:
+	$(MAKE) -C testapp-probe
+
+testapp-camnfc:
+	$(MAKE) -C testapp-camnfc
+
+TEST_SRC = host/plat/sha256.c host/input.c host/match.c host/msg.c host/rawcopy.c host/crop.c host/png.c host/sdcopy.c host/statemeta.c host/rawstate.c host/watch.c host/guestev.c host/profile.c host/mic.c \
+           $(wildcard tests/host/*.c)
+
+test-host: build/test-host build/test-savedrain
+	build/test-host
+	build/test-savedrain
+
+# host/state.c against a fake core; its SHA-256 is ours
+build/test-savedrain: host/state.c host/statemeta.c host/rawstate.c host/plat/sha256.c tests/hostfake/test_savedrain.c $(HEADERS)
+	@mkdir -p build
+	$(CC) $(CFLAGS) -o $@ host/state.c host/statemeta.c host/rawstate.c host/plat/sha256.c tests/hostfake/test_savedrain.c -lz -lm
+
+build/test-host: $(TEST_SRC) $(HEADERS) $(wildcard tests/host/*.h)
+	@mkdir -p build
+	$(CC) $(CFLAGS) -ffp-contract=off -Itests/host -o $@ $(TEST_SRC) -lz -lm
+
+clean:
+	rm -rf build/libazhost.so build/libazhost.map build/azhost build/mic-gate build/test-version build/test-host build/test-savedrain build/obj
+
+.PHONY: all check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc clean
 
 else
 
@@ -139,7 +226,7 @@ build/test-version.exe: tests/test_version.c host/version.c $(WIN_HEADERS)
 	@mkdir -p build
 	$(WIN_CC) $(WIN_CFLAGS) -o $@ tests/test_version.c host/version.c $(WIN_LDFLAGS)
 
-WIN_TEST_SRC = host/input.c host/match.c host/msg.c host/rawcopy.c host/crop.c host/png.c host/statemeta.c host/rawstate.c host/watch.c host/guestev.c \
+WIN_TEST_SRC = host/plat/sha256.c host/input.c host/match.c host/msg.c host/rawcopy.c host/crop.c host/png.c host/statemeta.c host/rawstate.c host/watch.c host/guestev.c \
                host/profile.c host/mic.c $(WIN_PLAT) $(wildcard tests/host/*.c)
 
 build/test-host.exe: $(WIN_TEST_SRC) $(WIN_HEADERS) $(wildcard tests/host/*.h)

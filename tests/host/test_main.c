@@ -38,6 +38,7 @@ int main(void)
     test_crop();
     test_png();
     test_sdcopy();
+    test_sha256();
     test_statemeta();
     test_rawstate();
     test_watch();

@@ -306,8 +306,9 @@ void azh__mic_tick_run(void);                           /* run.c: once before ev
 void azh__mic_rewind_all(void);                         /* api.c: the cursor to 0 at boot, reset and every state load */
 void azh__mic_info_get(int64_t *delivered, int64_t *due, int32_t *state, int64_t *bytes);
 void azh__mic_close(void);                              /* api.c teardown */
-/* sdcopy.c (POSIX only) */
+/* sdcopy.c (POSIX only; macOS copyfile, Linux reflink then read/write) */
 int azh__copy_tree(const char *src, const char *dst);   /* dst must not exist; regular files and dirs only */
+int azh__copy_plain(const char *src, const char *dst);  /* one file by read and write (Linux's fallback); dst must not exist */
 int azh__clear_tree(const char *dir);                   /* removes dir's contents, keeps dir */
 /* log.c additions */
 void azh__log_set_debug_stop(const char *text_or_null); /* arms or disarms; clears the hit flag */

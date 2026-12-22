@@ -10,6 +10,7 @@ import os
 import select
 import sys
 import threading
+import time
 from multiprocessing.connection import Connection
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
@@ -289,17 +290,72 @@ def _say(text: str) -> None:
         pass
 
 
-def wait_for_parent(parent: int, exit_now: Callable[[int], Any] = os._exit, sel: Any = select) -> bool:
-    """macOS and the BSDs: block until process ``parent`` exits (``kqueue``, ``EVFILT_PROC`` with ``NOTE_EXIT``), then
-    call ``exit_now(0)``. The parent is rechecked with ``getppid`` after the registration, so an exit between the start
-    and the registration is not missed. Returns False at once, without waiting, where there is no ``kqueue``, or when
-    the queue cannot be made (said on stderr; the worker then ends on the pipe's EOF between batches only)."""
-    if not hasattr(sel, "kqueue"):
+PARENT_POLL_S = 0.5                             # the Linux fallback looks at getppid this often
+
+
+def _watch_mode(sel: Any) -> Optional[str]:
+    """How the parent can be watched: ``kqueue`` (macOS, the BSDs), ``pidfd`` (Linux 5.3+: ``os.pidfd_open`` and a
+    ``poll`` object), ``ppid`` (Linux without ``os.pidfd_open``: ``getppid`` every half second), or None."""
+    if hasattr(sel, "kqueue"):
+        return "kqueue"
+    if hasattr(os, "pidfd_open"):
+        return "pidfd" if hasattr(sel, "poll") else None
+    return "ppid" if sys.platform.startswith("linux") else None
+
+
+def _parent_gone(exit_now: Callable[[int], Any], parent: int) -> bool:
+    _say(f"parent {parent} gone: exiting")
+    exit_now(0)
+    return True
+
+
+def _watch_ppid(parent: int, exit_now: Callable[[int], Any], sleep: Callable[[float], Any]) -> bool:
+    """Wait until ``getppid`` is no longer ``parent`` (a worker is reparented when its parent exits), then exit."""
+    while os.getppid() == parent:
+        sleep(PARENT_POLL_S)
+    return _parent_gone(exit_now, parent)
+
+
+def _watch_pidfd(parent: int, exit_now: Callable[[int], Any], sel: Any, sleep: Callable[[float], Any]) -> bool:
+    """Linux: a pidfd of the parent becomes readable when it exits. ``getppid`` is checked again after the open, so an
+    exit between the start and the open (the pid may be reused) is not missed."""
+    try:
+        fd = os.pidfd_open(parent)
+    except ProcessLookupError:                  # the parent is already gone
+        return _parent_gone(exit_now, parent)
+    except OSError as exc:                      # seccomp, an old kernel, a limit
+        _say(f"no pidfd ({exc}); looking at the parent every {PARENT_POLL_S} s")
+        return _watch_ppid(parent, exit_now, sleep)
+    try:
+        if os.getppid() != parent:
+            return _parent_gone(exit_now, parent)
+        poller = sel.poll()
+        poller.register(fd, getattr(sel, "POLLIN", 1))
+        poller.poll()                           # no limit: blocks until the exit (the GIL is free while it waits)
+        return _parent_gone(exit_now, parent)
+    finally:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+
+
+def wait_for_parent(parent: int, exit_now: Callable[[int], Any] = os._exit, sel: Any = select,
+                    sleep: Callable[[float], Any] = time.sleep) -> bool:
+    """Block until process ``parent`` exits, then call ``exit_now(0)``. macOS and the BSDs: ``kqueue`` with
+    ``EVFILT_PROC`` and ``NOTE_EXIT``. Linux: a pidfd and ``poll``, or without ``os.pidfd_open`` (or when it is refused)
+    ``getppid`` every half second. The parent is rechecked with ``getppid`` after the registration, so an exit between
+    the start and the registration is not missed. Returns False at once, without waiting, where none of these exists,
+    or when the queue cannot be made (said on stderr; the worker then ends on the pipe's EOF between batches only)."""
+    mode = _watch_mode(sel)
+    if mode is None:
         return False
     if parent <= 1:                             # the parent died before the worker started: it was reparented
-        _say(f"parent {parent} gone: exiting")
-        exit_now(0)
-        return True
+        return _parent_gone(exit_now, parent)
+    if mode == "pidfd":
+        return _watch_pidfd(parent, exit_now, sel, sleep)
+    if mode == "ppid":
+        return _watch_ppid(parent, exit_now, sleep)
     try:
         queue = sel.kqueue()
     except OSError as exc:                      # for example EMFILE
@@ -310,24 +366,18 @@ def wait_for_parent(parent: int, exit_now: Callable[[int], Any] = os._exit, sel:
     try:
         queue.control([event], 0, 0)            # register only
     except ProcessLookupError:                  # the parent is already gone
-        _say(f"parent {parent} gone: exiting")
-        exit_now(0)
-        return True
+        return _parent_gone(exit_now, parent)
     if os.getppid() != parent:
-        _say(f"parent {parent} gone: exiting")
-        exit_now(0)
-        return True
+        return _parent_gone(exit_now, parent)
     queue.control(None, 1, None)                # blocks until the exit (the GIL is free while it waits)
-    _say(f"parent {parent} gone: exiting")
-    exit_now(0)
-    return True
+    return _parent_gone(exit_now, parent)
 
 
 def start_parent_watch(parent: int, exit_now: Callable[[int], Any] = os._exit,
                        sel: Any = select) -> Optional[threading.Thread]:
-    """Start the daemon thread that runs ``wait_for_parent``; None where there is no ``kqueue``. ctypes releases the
-    GIL during a batch, so the thread fires mid-batch."""
-    if not hasattr(sel, "kqueue"):
+    """Start the daemon thread that runs ``wait_for_parent``; None where the parent cannot be watched. ctypes releases
+    the GIL during a batch, so the thread fires mid-batch."""
+    if _watch_mode(sel) is None:
         return None
     thread = threading.Thread(target=wait_for_parent, args=(parent, exit_now, sel), name="parent-watch", daemon=True)
     thread.start()

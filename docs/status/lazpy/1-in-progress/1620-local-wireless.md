@@ -21,6 +21,9 @@ Set by the plan.
   server was set aside: its network threads change guest state at host time, so runs cannot repeat. Known gaps: a state saved with UDS open is
   broken today; clients never learn of an eject. Riskiest unknown: whether scan and connect work that way at all. Spike started, brief `docs/briefs/p16-wl-spike.md`.
 - 2026-12-22 11:46 the plan is approved and lane W1 is building from b95c58c (brief `docs/briefs/p16-w1.md`).
+- 2026-12-22 12:29 W1, first runs of the wireless app (branch p16-w1, 5513bb5, spike core, Mac): two copies link and exchange about 130 packets each way in 900 frames, 0 missing, CRC right, stepping 1 frame (T1) and 4 frames (T2); roles written after boot are honoured (T4). Three copies, the failure cases, the planted fault and the gate are still running.
+- 2026-12-22 12:32 W1 T3 FAIL, a fault in Azahar and not in the app: with a host and two joiners that connect at the same time, both joiners read node id 2 (runs/p16/w1/t3/summary.json; host `bad` 132). The host broadcasts the answer with the new node id, its client address field is never filled in, and a second copy still connecting takes it as its own. Checked in the core's source; the fix is in lane W2's brief (docs/briefs/p16-w2.md step 2, run R2).
+- 2026-12-22 12:40 W1's other runs, all done: a third copy that joins later gets node id 3 and all six directions work (t3b PASS); 600 packets in a burst all arrive, at most 272 in one frame (T5 PASS); a dead joiner does not hurt the host (T6 PASS); leaving and joining again works (T7). Two gaps in the core for lane W2: a host that quits still reads 2 nodes and its joiner is not told, and eject does nothing (T8). Planted packet loss is RED as wanted. Numbers: the W1 report, filed in docs/reviews at the merge.
 
 ## Pointers
 - Plan section: none yet (the phase 16 plan comes after the facts)

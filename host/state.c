@@ -26,6 +26,16 @@
 #define CC_SHA256_Final azh_win_sha256_final
 #endif
 
+#if !defined(__APPLE__) && !defined(_WIN32)      /* our own SHA-256 (plat/sha256.c) under the CommonCrypto names */
+#include "plat/sha256.h"
+#define CC_SHA256_DIGEST_LENGTH AZH_SHA256_DIGEST_LENGTH
+#define CC_SHA256_CTX azh_sha256_ctx
+#define CC_LONG size_t
+#define CC_SHA256_Init azh_sha256_init
+#define CC_SHA256_Update azh_sha256_update
+#define CC_SHA256_Final azh_sha256_final
+#endif
+
 #define STATE_SIZE_CAP ((int64_t)2 << 30)        /* 2 GiB */
 #define STATE_WARMUP_FRAMES 1                    /* retro_run calls before the restore (phase-d 3.4, PLAN risk 8) */
 #define SHA_CHUNK 65536

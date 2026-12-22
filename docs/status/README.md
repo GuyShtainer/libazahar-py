@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-22 12:15
+asof: 2026-12-22 12:34
 ---
 # libazahar-py status: read this first
 
@@ -11,10 +11,13 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
   registers, step, breakpoints and watchpoints. Its host and core run on the PC's shared install.
 - Phase 15 is on GitHub's main and on the PC's shared install: one live step that holds touch, sticks and buttons together.
 - Phase 16 is being built, at Guy's word. The plan is reviewed. Done and merged: audio capture on the Mac, the tag file and
-  picture readers, the missing licence notices, and the host side of camera and tags. Being built: the camera core patch,
-  the saved-state fix, the wireless test app, the wireless host calls and the Linux host code.
+  picture readers, the missing licence notices, and the host side of camera and tags. Built, being tested and merged:
+  the Linux host code, the wireless host calls and the wireless test app. Being built: the camera core patch and the
+  saved-state fix. The new host code is under review.
+- Two copies exchange wireless packets with none lost. With three copies that join at the same moment, two get the same
+  id: a fault in Azahar; the fix is planned in our wireless core patch.
 ## Next
-- Phase 16: merge those five parts, then the tag core patch, the wireless core patch, the Python layer and the live
+- Phase 16: merge those parts, then the tag core patch, the wireless core patch, the Python layer and the live
   commands. Then one core rebuild, the runs on the Mac and the PC, one review, and the docs.
 
 ## Features
