@@ -16,7 +16,10 @@ Two or more copies on one machine see each other over the 3DS's local wireless (
 Set by the plan.
 
 ## Evidence
-none yet
+- 2026-12-22 11:09 design (Opus, source read only, `docs/reviews/p16-wl-report.md`): feasible by our own transport. A core patch puts UDS packets in an outbox,
+  the host carries them, a Python group steps every copy N frames and hands packets over at the frame edge. No socket, no port. Azahar's room
+  server was set aside: its network threads change guest state at host time, so runs cannot repeat. Known gaps: a state saved with UDS open is
+  broken today; clients never learn of an eject. Riskiest unknown: whether scan and connect work that way at all. Spike started, brief `docs/briefs/p16-wl-spike.md`.
 
 ## Pointers
 - Plan section: none yet (the phase 16 plan comes after the facts)

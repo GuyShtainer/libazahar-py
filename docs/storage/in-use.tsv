@@ -83,3 +83,4 @@ runs/p15	phase 15 test logs	2026-12-22	laz-1500 done
 .claude/worktrees/p16-sd	laz-1600 lane p16-sd	2026-12-22	lane merged
 runs/p16	laz-1600 run output of every lane	2026-12-22	phase 16 closed
 .claude/worktrees/p16-nt	laz-1660 lane p16-nt	2026-12-22	lane merged
+.claude/worktrees/p16-ws	laz-1620 wireless spike lane (throwaway)	2026-12-22	spike verdict acted on

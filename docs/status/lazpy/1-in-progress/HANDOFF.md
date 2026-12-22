@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 11:06 (main loop; phase 16: audio merged, plan part A being written)
+As of: 2026-12-22 11:09 (main loop; phase 16: both plan parts being written, wireless spike running)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -11,15 +11,16 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 |---|---|---|---|---|
 | laz-530 reproduce no new SD file after a restore, find the cause | p16-sd, .claude/worktrees/p16-sd | a25814a39680e8274 | sonnet | report in /tmp/libazahar-py-p16-*-report.md |
 | laz-1660 missing amiitool notice, fix lane | p16-nt, .claude/worktrees/p16-nt | a07748023fc7d89ca | sonnet | report in /tmp/libazahar-py-p16-*-report.md |
+| laz-1620 wireless spike (throwaway; owns runs/p9/devcore-mac) | p16-ws, .claude/worktrees/p16-ws | a148723f227b5f96a | sonnet | report in /tmp/libazahar-py-p16-*-report.md |
+| laz-1600 plan part B (wireless, Linux, SD fix) | read-only | ac2ac09fefa0ba9e8 | opus | plan in /tmp/libazahar-py-p16-plan-b.md |
 | laz-1600 plan part A (camera, NFC, small follow-ups) | read-only | ae095bb0fbec3e6f2 | opus | plan in /tmp/libazahar-py-p16-plan-a.md |
-| laz-1620 local wireless design | read-only | a2eb0ba7230201bd3 | opus | report in /tmp/libazahar-py-p16-*-report.md |
 
 live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
 1. As each report lands: copy it into docs/reviews/, add or drop its storage row, book its hours row, act on what blocks another lane. Briefs: docs/briefs/p16-facts.md, p16-wireless.md.
-2. When the wireless design and sd reports are in (au is in): a second Opus planner writes part B (wireless, Linux, the SD fix) into the slots part A leaves
-   (one ABI bump 11, one live protocol bump 8, one core rebuild lazpy.5). Then one Opus review of both parts, a revision, then the build.
+2. When both plan parts are in: act on the spike and SD verdicts, then one Opus review of both parts (also the USING sentence "No network socket is
+   opened"), an Opus revision, then the build. One ABI bump 11, one live protocol bump 8, one core rebuild lazpy.5.
    Budget (Guy 2026-12-22): 2 expensive and 12 cheap agents at a time. The legal conditions in docs/reviews/p16-ip-report.md bind every lane.
 3. laz-530 may merge before the plan if its fix is outside the core and its gate passes.
 4. Before any switch of the PC's shared install, tell its users first: a peer session has live sessions open there. Judge test-windows-live by its RESULT line.
