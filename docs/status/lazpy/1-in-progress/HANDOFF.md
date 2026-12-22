@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 11:11 (main loop; phase 16: both plan parts being written, wireless spike and notice lane running)
+As of: 2026-12-22 11:13 (main loop; phase 16: both plan parts being written, wireless spike running, licence notices merged)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,7 +9,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
-| laz-1660 missing amiitool notice, fix lane | p16-nt, .claude/worktrees/p16-nt | a07748023fc7d89ca | sonnet | report in /tmp/libazahar-py-p16-*-report.md |
 | laz-1620 wireless spike (throwaway; owns runs/p9/devcore-mac) | p16-ws, .claude/worktrees/p16-ws | a148723f227b5f96a | sonnet | report in /tmp/libazahar-py-p16-*-report.md |
 | laz-1600 plan part B (wireless, Linux, SD fix) | read-only | ac2ac09fefa0ba9e8 | opus | plan in /tmp/libazahar-py-p16-plan-b.md |
 | laz-1600 plan part A (camera, NFC, small follow-ups) | read-only | ae095bb0fbec3e6f2 | opus | plan in /tmp/libazahar-py-p16-plan-a.md |
@@ -24,7 +23,8 @@ live-remote-out/ in the repo root is another session's; leave it.
 3. laz-530: cause found; the fix is a core patch planned in part B. Branch p16-sd (test app, Python warning) stays unmerged until the plan says keep or drop.
 4. Before any switch of the PC's shared install, tell its users first: a peer session has live sessions open there. Judge test-windows-live by its RESULT line.
    Main has local commits not pushed; no push and no release is granted for phase 16. Linux can only be proven by GitHub CI, so it needs a push grant.
-5. From a session that does not start in it: remove .claude/worktrees/end15 and branch end15 (merged), and drop its row (`storage_check.py --drop`).
+5. From a session that does not start in it: remove the merged worktree and branch end15, and drop its row (`storage_check.py --drop`).
+   laz-1660 stays open for one thing: the next release notes mention the added licence credits (amiitool, bimg, glslang C interface).
 6. Gen3D isn't running: when it returns, tell it the PC is on lazpy.4 and its own save states need a check.
 7. If the macOS save-state leak check fails again, find the cause; do not raise the limit. Small follow-ups for the plan to take in: RAM_PER_COPY_GB (0.6)
    looks low (item 1510), an open frame reported in the next host ABI (item 1500), the live CI run red on "NOT A PASS".

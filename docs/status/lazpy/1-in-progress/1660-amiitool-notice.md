@@ -18,11 +18,14 @@ Every NOTICES file names amiitool with the full MIT text, `tools/mknotices.py --
 licence header that no group names, and the next release notes mention the fix.
 
 ## Evidence
-none yet
+- 2026-12-22 11:13 lane p16-nt (f72edf0) merged as 9284308. `NOTICES.md` names amiitool with its full MIT text; the sweep of 4104 compiled files found two more
+  missing credits, bimg and the glslang C interface (both BSD-2), added too. `tools/mknotices.py` exits 1 on a second header no group names.
+- Lane-reported: the old script fails 3 of the 5 new test cases. Rerun by the main loop: `test_mknotices.py` 5 passed, `release_check.py --self-test` 66 of 66.
+- Still open: the next release notes must mention the added credits; the Windows notices file is written by CI, so read it there at the next core build.
 
 ## Pointers
 - Plan section: none (a small fix, its brief is `docs/briefs/p16-notice.md`)
-- Review: none yet
+- Report: `docs/reviews/p16-nt-report.md`
 - Found by: `docs/reviews/p16-ip-report.md`
 
 ## Lessons and notes
