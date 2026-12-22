@@ -580,3 +580,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-22	laz-1640 with laz-1630: Python camera and tag calls, frame_open, live tests	phase-16	a0e36a4eef17368bf	opus	build	build	15:42	16:24	0.70	transcript
 2026-12-22	laz-1600 re-check and Python camera/tag lane landed, small-fix and live-command lanes started	phase-16	main	opus	main	process	16:17	16:25	0.13	date
 2026-12-22	laz-1600 save: learn, handoff, progress page	phase-16	main	opus	main	process	16:25	16:29	0.07	date
+2026-12-22	laz-1620 wireless patch: spectators hear everyone, clients learn who left, packet sizes bounded	phase-16	af2a091120c6a3902	opus	build	build	16:20	16:31	0.18	transcript

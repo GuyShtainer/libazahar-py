@@ -89,7 +89,6 @@ runs/p16/c1	laz-1630 lane c1: kept states (T5 a and b, lazpy.4 old state), fault
 runs/p16/c2	laz-1640 lane c2: gate output, kept states	2026-12-22	phase 16 closed
 runs/p16/p	laz-1600 lane P: test output, kept states	2026-12-22	phase 16 closed
 runs/p16/rcore	laz-1600 early core review: small test programs	2026-12-22	phase 16 closed
-runs/p16/fix	laz-1600 lane fix: fixed cores and patches, row logs	2026-12-22	phase 16 closed
-.claude/worktrees/p16-fix2	laz-1600 lane fix2 worktree: three small wireless fixes	2026-12-22	fix2 report landed
+runs/p16/fix	laz-1600 lanes fix and fix2: fixed cores and patches, row logs	2026-12-22	phase 16 closed
 .claude/worktrees/p16-ql	laz-1600 lane QL worktree: live commands, protocol 8	2026-12-22	p16-ql merged
 runs/p16/ql	laz-1600 lane QL: gate logs, live runs	2026-12-22	phase 16 closed
