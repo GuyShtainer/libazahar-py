@@ -6,6 +6,7 @@ name: test-windows
 
 on:
   push:
+    branches-ignore: [linux-ci]
   pull_request:
 
 permissions:
