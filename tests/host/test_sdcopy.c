@@ -1,5 +1,6 @@
-/* test_sdcopy.c: copy and clear of a folder tree. */
+/* test_sdcopy.c: copy and clear of a folder tree, and the plain file copy (Linux's fallback). */
 #ifndef _WIN32
+#include <fcntl.h>
 #include <fts.h>
 #endif
 #include <stdio.h>
@@ -130,6 +131,89 @@ static void test_sdcopy_links(void)
 }
 #endif
 
+#ifndef _WIN32
+/* the plain read and write copy (Linux's fallback, built everywhere else too): bytes, mode, times, empty, 3 MB */
+static int bytes_equal(const char *a, const char *b)
+{
+    FILE *fa = fopen(a, "rb");
+    FILE *fb = fopen(b, "rb");
+    int ok = fa != NULL && fb != NULL;
+
+    while (ok) {
+        char ba[4096];
+        char bb[4096];
+        size_t na = fread(ba, 1, sizeof ba, fa);
+        size_t nb = fread(bb, 1, sizeof bb, fb);
+
+        ok = na == nb && memcmp(ba, bb, na) == 0;
+        if (na == 0u || na < sizeof ba) {
+            break;
+        }
+    }
+    if (fa != NULL) {
+        (void)fclose(fa);
+    }
+    if (fb != NULL) {
+        (void)fclose(fb);
+    }
+    return ok;
+}
+
+static void test_copy_plain(void)
+{
+    char a[700], b[700];
+    struct stat sa, sb;
+    struct timespec ts[2];
+    unsigned char *big = malloc(3u << 20);
+    FILE *f;
+    size_t i;
+
+    path(a, sizeof a, root, "plain-src.bin");
+    path(b, sizeof b, root, "plain-dst.bin");
+    check(big != NULL, "3 MB buffer");
+    for (i = 0; big != NULL && i < (3u << 20); i++) {
+        big[i] = (unsigned char)(i * 31u + (i >> 9));
+    }
+    f = fopen(a, "wb");
+    check(f != NULL && big != NULL && fwrite(big, 1, 3u << 20, f) == (3u << 20), "write the 3 MB source");
+    if (f != NULL) {
+        (void)fclose(f);
+    }
+    free(big);
+    check(chmod(a, 0640) == 0, "chmod the source 0640");
+    ts[0].tv_sec = 1500000000;
+    ts[0].tv_nsec = 123000000;
+    ts[1].tv_sec = 1600000000;
+    ts[1].tv_nsec = 456000000;
+    check(utimensat(AT_FDCWD, a, ts, 0) == 0, "set the source times");
+    check(azh__copy_plain(a, b) == AZH_OK, "plain copy of 3 MB");
+    check(bytes_equal(a, b), "the 3 MB copy matches byte for byte");
+    check(stat(a, &sa) == 0 && stat(b, &sb) == 0, "stat both");
+    check((sa.st_mode & 07777) == (sb.st_mode & 07777) && (sb.st_mode & 07777) == 0640, "the mode is the source's");
+#ifdef __APPLE__
+    check(sa.st_mtimespec.tv_sec == sb.st_mtimespec.tv_sec && sa.st_mtimespec.tv_nsec == sb.st_mtimespec.tv_nsec,
+          "the modification time is the source's");
+#else
+    check(sa.st_mtim.tv_sec == sb.st_mtim.tv_sec && sa.st_mtim.tv_nsec == sb.st_mtim.tv_nsec,
+          "the modification time is the source's");
+#endif
+    check(azh__copy_plain(a, b) == AZH_E_IO, "an existing destination is refused");
+    check(stat(b, &sb) == 0 && sb.st_size == (3 << 20), "the refused copy left the first one alone");
+    (void)unlink(b);
+    check(azh__copy_plain(root, b) == AZH_E_IO && stat(b, &sb) != 0, "a folder as source fails and leaves no file");
+    (void)unlink(a);
+    f = fopen(a, "wb");
+    check(f != NULL, "write the empty source");
+    if (f != NULL) {
+        (void)fclose(f);
+    }
+    check(azh__copy_plain(a, b) == AZH_OK, "plain copy of an empty file");
+    check(stat(b, &sb) == 0 && sb.st_size == 0, "the empty copy is empty");
+    (void)unlink(a);
+    (void)unlink(b);
+}
+#endif
+
 void test_sdcopy(void)
 {
     const char *tmp = getenv("TMPDIR");
@@ -184,6 +268,8 @@ void test_sdcopy(void)
     check(azh__clear_tree("/") == AZH_E_ARG, "clear_tree refuses /");
 #ifdef _WIN32
     test_sdcopy_links();
+#else
+    test_copy_plain();
 #endif
     rm_all();
     (void)rmdir(root);
