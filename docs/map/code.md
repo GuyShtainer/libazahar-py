@@ -13,6 +13,8 @@
 - `testapp-probe/`: a third 3DS test app (GPLv3): reads HID and IR_RST at about 0, 8 and 15 ms after VBlank, an
   unmapped store in `probe_fault_here`, svc 0x11, all in a fixed ring the host reads; `make testapp-probe`;
   reader `tests/python/probe_ring.py`; `testapp-probe/README.md`.
+- `testapp-camnfc/`: a fourth 3DS test app (GPLv3): opens `cam:u` and `nfc:u`, captures frames, reads and writes a tag app
+  area under our own id; state in the global `g_camnfc`; `make testapp-camnfc`; gate `tests/gate_p16_a.py`; `testapp-camnfc/README.md`.
 - `core/`: our patched Azahar libretro core: `core/PIN` (the pinned 2126.2 source), `core/patches/` 0000-0006
   (notices, memory exports, repeatable-run options, retro_run returns on error, log filter, version suffix,
   movie play), `core/options-lazpy.txt`, `core/README.md`.

@@ -1,5 +1,5 @@
 # Skips the GitHub Windows runner's live job (pytest -m slow, LAZ_REQUIRE_EMULATOR=1, LAZ_LIVE_ROUTE=b,
-# LAZ_OPTIONAL_INPUTS="probe_app old_core source_app") may show. Read by tools/skips_check.py --list winlive.
+# LAZ_OPTIONAL_INPUTS="probe_app camnfc_app old_core source_app") may show. Read by tools/skips_check.py --list winlive.
 # Format as fast.txt: <file>::<test name, no [params]> => <regex the skip message must match>; * matches any name.
 # Anything else that skips fails the check. Lines that never show up do no harm.
 
@@ -49,3 +49,6 @@ test_lazpy_profile.py::test_worker_nice_floor => ^no nice values on Windows
 test_cli.py::test_holder_pid_survives_a_slow_or_broken_lsof => ^no lsof on Windows
 test_windows_windows.py::test_focus_is_not_taken => ^not an interactive desktop session
 test_arguments.py::test_clear_sd_refuses_a_symlink => cannot create a symlink
+test_p16_camera_live.py::* => ^needs_core: .*testapp-camnfc\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names camnfc_app
+test_p16_nfc_live.py::* => ^needs_core: .*testapp-camnfc\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names camnfc_app
+test_p16_live_live.py::* => ^needs_core: .*testapp-camnfc\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names camnfc_app

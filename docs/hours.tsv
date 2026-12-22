@@ -521,3 +521,28 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-22	laz-1500 pushed, PC shared install switched, approved deletions, records	phase-15	main	opus	main	build	07:07	07:17	0.17	date
 2026-12-22	laz-1500 CI skip lists fixed and pushed, CI read, records	phase-15	main	opus	main	build	07:17	07:38	0.35	date
 2026-12-22	laz-500 what is left, laz-530 filed, laz-833 closed, learn and records	phase-15	main	opus	main	process	10:46	10:48	0.03	date
+2026-12-22	laz-1600 items, briefs, worktrees, seven lanes dispatched	phase-16	main	opus	main	process	10:55	10:58	0.05	date
+2026-12-22	laz-1630 camera facts	phase-16	a5132e9d90741e5b2	sonnet	measure	build	10:57	11:00	0.05	transcript
+2026-12-22	laz-1640 NFC facts	phase-16	a17fd1da09554e363	sonnet	measure	build	10:57	11:00	0.05	transcript
+2026-12-22	laz-1640 legal consult: NFC, wireless, Linux	phase-16	ae582251b354e630c	opus	consult	process	10:57	11:02	0.09	transcript
+2026-12-22	laz-1650 Linux facts	phase-16	a9b5ef04b78306bb4	sonnet	measure	build	10:57	11:03	0.10	transcript
+2026-12-22	laz-1600 reports filed, legal conditions applied, notice item, briefs for plan A and the notice lane	phase-16	main	opus	main	process	11:00	11:03	0.05	date
+2026-12-22	laz-1610 audio on macOS proven, test added	phase-16	a51e40ae521cc7186	sonnet	measure	build	10:57	11:05	0.13	transcript
+2026-12-22	laz-1610 audio lane checked, rerun, merged; reports batch committed	phase-16	main	opus	main	process	11:04	11:06	0.03	date
+2026-12-22	laz-1620 wireless design	phase-16	a2eb0ba7230201bd3	opus	consult	process	10:57	11:08	0.19	transcript
+2026-12-22	laz-1620 design filed, spike and plan B briefs, dispatch	phase-16	main	opus	main	process	11:08	11:09	0.02	date
+2026-12-22	laz-530 SD paths in states, cause found	phase-16	a25814a39680e8274	sonnet	measure	build	10:57	11:10	0.22	transcript
+2026-12-22	laz-530 cause checked in the source, planner and peers told; lessons written	phase-16	main	opus	main	process	11:09	11:11	0.03	date
+2026-12-22	laz-1660 missing licence notices	phase-16	a07748023fc7d89ca	sonnet	build	build	10:57	11:12	0.25	transcript
+2026-12-22	laz-1660 notice lane reviewed and merged	phase-16	main	opus	main	process	11:11	11:13	0.03	date
+2026-12-22	laz-1600 plan part A: camera, NFC, small follow-ups	phase-16	ae095bb0fbec3e6f2	opus	plan	process	10:57	11:15	0.31	transcript
+2026-12-22	laz-1600 plan part A filed, camera and NFC probe lane briefed	phase-16	main	opus	main	process	11:15	11:16	0.02	date
+2026-12-22	laz-1600 plan part B: wireless, Linux, saved-state SD fix	phase-16	ac2ac09fefa0ba9e8	opus	plan	process	11:09	11:20	0.19	transcript
+2026-12-22	laz-1600 plan part B filed and checked, review briefed	phase-16	main	opus	main	process	11:20	11:21	0.02	date
+2026-12-22	laz-1630 camera and NFC test app, F1 and F2	phase-16	ae4ff767cbee8a1a5	sonnet	build	build	11:16	11:25	0.15	transcript
+2026-12-22	laz-1630 camera/NFC probe lane reviewed and merged	phase-16	main	opus	main	process	11:21	11:27	0.10	date
+2026-12-22	laz-1600 plan review, both parts: GO AFTER FIXES	phase-16	a7212a96f0e1e46a7	opus	review	process	11:21	11:28	0.13	transcript
+2026-12-22	laz-1620 wireless spike: scan, connect, data between two copies	phase-16	a148723f227b5f96a	sonnet	build	build	11:09	11:29	0.34	transcript
+2026-12-22	laz-1600 review and spike filed, rulings, gate option, revision briefed	phase-16	main	opus	main	process	11:27	11:30	0.05	date
+2026-12-22	laz-1600 plan part A revised, briefs C1 N G H	phase-16	a284227e0e382c8e3	opus	plan	process	11:29	11:43	0.22	transcript
+2026-12-22	laz-1600 plan part B revised, briefs SD W1 L1	phase-16	a0b87f1072f22cf79	opus	plan	process	11:29	11:43	0.23	transcript
