@@ -50,3 +50,9 @@ test_live_sd.py::test_clone_mode_is_equal_and_a_write_leaves_the_source_alone =>
 # the symbol check of the phase 13 hooks compares against arm-none-eabi-nm (devkitARM), which the PC may not have
 # (same reason as test_elf.py above; found by grepping the phase 10-13 test files for skips that fire on win32)
 test_p13_app_symbols.py::test_the_hook_targets_are_symbols_in_the_elf => ^no arm-none-eabi-nm
+
+# three and four copies at once: the test PC's limit is two (phase 16, lane w6); these rows run on the Mac
+test_p16_wireless_live.py::test_n3_three_copies_and_one_leaves => ^three copies: the test PC's limit is two$
+test_p16_wireless_live.py::test_n16_a_full_network_lets_one_of_two_joiners_in => ^three copies: the test PC's limit is two$
+test_p16_wireless_live.py::test_n15_two_pairs_in_one_link_do_not_hear_each_other => ^three and four copies run on the Mac only$
+test_p16_wireless_live.py::test_n17_a_spectator_hears_both_and_sends_nothing => ^three and four copies run on the Mac only$

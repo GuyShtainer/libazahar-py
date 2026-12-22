@@ -61,6 +61,8 @@ names only). A file without an SMDH gives empty names. `--json` prints `{"ok", "
 one that is none of those four formats exits 2 with `ArgumentError: ...` (with `--json`, the error object of `run`).
 The same data is `libazahar.title.title_info(path)` and `Emulator.title`.
 
+Local wireless has no command line form yet: use `Wireless` from Python (section 12g).
+
 `python -m libazahar run APP --frames N [--inputs FILE] [--shot F ...] [--state P] [--save P] [--json]` boots `APP`,
 runs `N` frames and prints one summary line (`frames= stop= first= last= vblanks= wall=`), the shot paths, and the
 working folder. `--inputs` reads the script of section 4a; its records are the whole held state, so each becomes the
@@ -848,6 +850,144 @@ emu.run(600, nfc=[(200, tag), (400, None)])          # on before frame 200, off 
   savestate and a reset do to the tag: the table in section 10.
 - An emulator run is not a hardware pass.
 
+## 12g. Local wireless
+
+Use it to test your app's multiplayer with two or more copies of the emulator on one computer. It is the emulated local
+wireless (UDS): the copies see each other, and nothing else does. It needs core lazpy.5 (an older core raises
+`NeedsLazpyCore`, "local wireless needs core lazpy.5"). No release has that core yet, so build it yourself (section 17)
+and set `LAZ_CORE` to it.
+
+**Example 1: boot two copies and link them.** It uses our test app (`make testapp-uds`), which reads its role, host or
+join, from a file on its SD card, and opens local wireless when you press A. Run it from the repo root.
+
+```python
+import shutil
+import sys
+from pathlib import Path
+
+from libazahar import Buttons, Emulator, Wireless
+
+app, elf = "build/testapp-uds.3dsx", "build/testapp-uds.elf"
+root = Path("runs/wireless")
+shutil.rmtree(root, ignore_errors=True)
+for role in ("host", "join"):
+    (root / f"seed-{role}" / "uds").mkdir(parents=True)
+    (root / f"seed-{role}" / "uds" / "role.txt").write_text(role)
+
+press_a = [(60, Buttons.A), (65, 0)]
+each = [{"sd_seed": root / "seed-host"}, {"sd_seed": root / "seed-join"}]
+with Wireless.open(app, [root / "a", root / "b"], each=each, elf=elf) as link:
+    a, b = link.copies
+    r = link.run(600, inputs={a: press_a, b: press_a}, shots={a: [600], b: [600]})
+    print(r.frames, r.stopped_by, r.stopped, len(r.packets), r.shots[a][600].top)
+    nodes = [emu.memory.u32("g_uds+36") for emu in (a, b)]       # the app's own count of linked copies
+    print("linked copies, as each one sees it:", nodes)
+if nodes != [2, 2]:
+    sys.exit("the two copies are not linked")
+```
+
+**Example 2: link two copies that are already open, from a saved state.** Put these lines below example 1. The state is
+saved before the app opens wireless, so both copies can start from it, each with its own role file.
+
+```python
+lobby = root / "lobby.state"
+with Emulator(app, root / "lobby", elf=elf) as emu:
+    emu.run(55)
+    emu.save_state(lobby)
+
+with Emulator(app, root / "c", state=lobby, sd_seed=root / "seed-host", elf=elf) as a, \
+        Emulator(app, root / "d", state=lobby, sd_seed=root / "seed-join", elf=elf) as b:
+    b.run(40)                                   # before the join, each copy can still run alone
+    with Wireless([a, b], step=1) as link:      # from here on, only link.run moves them
+        press_a = [(5, Buttons.A), (10, 0)]
+        link.run(600, inputs={a: press_a, b: press_a})
+        nodes = [emu.memory.u32("g_uds+36") for emu in (a, b)]
+        print("linked copies, as each one sees it:", nodes)
+if nodes != [2, 2]:
+    sys.exit("the two copies are not linked")
+```
+
+`Wireless.open` boots one copy per folder, joins them, and closes them at the end. `each` is one dict of `Emulator`
+arguments per folder. `Wireless([a, b])` joins copies that you opened, and its `close()` leaves them open. Join before
+the apps open local wireless: otherwise you get `StateError`, "copy 1 already has local wireless open: join before the
+app opens it". A copy stopped inside a frame gives "copy 1: a frame is open: run on first". `link.run` returns a
+`WirelessResult` (section 20). Between two calls you can read memory and screens of each copy.
+
+**Numbers to know.**
+
+- A link has 2 to 8 copies. Each takes one slot of the cap (section 13), which is 4 by default.
+- Frames count from 1 in each `link.run` call, in `inputs`, `shots` and the result.
+- `step` is how many frames every copy runs before packets are handed over: 1 to 30, default 1. A packet arrives at the
+  end of the step in which it was sent.
+- A bigger step is faster, and slower to answer: our test app's joiner was linked at frame 97, 106 and 118 with step 1,
+  4 and 10.
+- A run ends with a shorter step when `frames` is not a multiple of `step`. So with `step=4`, for example, `run(10)` twice is
+  not the same as `run(20)`. Equal runs need equal calls.
+- Speed: plan for a copy in a pair running at about 0.5 to 0.7 of the speed of one copy alone. This is a rough figure from
+  an early trial on a busy Mac (load 45 to 54, 2026-12-22), not a measurement of this release.
+
+**What repeats.**
+
+| How the copies start | Two equal runs give equal packets |
+|---|---|
+| `Wireless.open` on fresh folders | yes |
+| the same folders again with `fresh_sd=True`, or the same state | yes |
+| copies opened by hand on fresh folders, then `Wireless([a, b])` | no |
+| an app that asks the system for random bytes | not promised |
+
+The reason: the host's beacon holds its console id, and each new folder draws one at random unless `Wireless.open` sets a
+fixed made-up one. Copies started from one state share that state's console id. Each copy gets a wireless address made
+up by us.
+
+**States.** A copy in a link cannot be saved, loaded into or reset. A load or a reset would switch its wireless off.
+
+- Load, reset and its own `run` raise `StateError`: "this copy is in a Wireless group: use link.run, or link.close()
+  first".
+- Save raises `StateError`: "this copy is in a Wireless group and a state cannot hold the link: link.close() first".
+
+`link.close()` is always allowed, also while the apps have wireless open. Packets still waiting are dropped. A copy that
+goes on alone can join again only after its app has closed wireless. You can save a copy that is in no link while its app
+has wireless open, but the state does not hold the wireless session: after a load the app believes it is open and the
+service is closed.
+
+**Stops and ends.** `stopped_by` says why a run ended, `stopped` is the index of the copy that stopped it (the lowest
+when two did, `None` when all frames ran), and `frames` counts whole steps only.
+
+- A breakpoint or a watchpoint keeps the link. The other copies finish the step, and you can read and `step` the stopped
+  one. The next `run` first finishes the cut step: ask for at least that many frames, and give no new inputs or shots
+  for them.
+- A guest that exits ends the link: `stopped_by` is `"guest_exited"`. Packets of that last step are in `packets` with a
+  frame above `frames`.
+- A copy that crashes, hangs or fails ends the link too. You get the usual error, and its text starts with "copy 1
+  (folder), step from frame 121: ". The other copies stay open.
+- A closed copy also ends the link. A later `run` raises `StateError`, "the link has ended (...): close it; a new one
+  needs apps with wireless closed", or "copy 1 (folder) is closed: the link has ended".
+- A copy may send 512 packets or 1 MiB in one frame, and 8 MiB in one step. Over that, you get `HostError`, for example
+  "wireless: copy 0 sent more than 512 packets or 1 MiB in frame 7", and the link ends. Packets are never dropped
+  silently.
+
+**What a pass proves.** It proves your app's logic. It says nothing about radio, range or timing on a console: an
+emulator run is not a hardware pass. Also know this:
+
+- Pull packets until the queue is empty. One signal can stand for several packets.
+- The network password is not checked.
+- Joining a full network ends only in a time limit.
+- Spectators cannot be thrown out, and the call that changes a network's attributes does nothing.
+- You cannot scan while connected.
+- A broadcast send always reports success, and success never means "arrived".
+- A send to a node that left fails with `C90113FA`. In the short gap before the host has seen the leave, it still returns
+  0 and the packet goes nowhere. What a console returns here is unknown.
+- The receive queue has no limit.
+- A host that only closes the service, without destroying its network, tells nobody.
+- How a client learns that the host left follows libctru's documentation. It is not checked on a console.
+- All of this was tried with one app, our test app.
+
+No internet socket is opened for it: packets move between the copies through your Python process. An app that uses
+internet sockets itself still opens real ones.
+
+There is no command line, live session or `Pool` form yet. If two scripts open their copies one by one, both can end up
+waiting for a slot. `Wireless.open` cannot: it takes all its slots at once, or none.
+
 ## 12. The Gen3D mapping
 
 Rows 1-17 of docs/research/gen3d-harness-needs.md:
@@ -893,6 +1033,7 @@ counts only libazahar's own workers, so other emulators on the machine are not c
 (`UserWarning`) and the extra jobs wait; a load above twice the core count warns with `LoadWarning`. Workers run at
 `nice` 10 at least (a parent that is already nicer keeps its value).
 
+- A wireless link (section 12g) takes one slot for each of its copies; `Wireless.open` takes them all at once.
 - An `Emulator` is used from one thread at a time. Separate `Emulator` objects may run in parallel threads or in
   parallel processes.
 - A `Pool` that reuses a `root` reuses `root/job-NNNN/sys/`, the SD card included, unless `fresh_sd=True` is passed
@@ -1107,7 +1248,8 @@ lands in `build-core/build.exit`, the log in `build-core/build.log`), then set
 `LAZ_OPENSSL_PREFIX` to its install prefix. The build starts from our stripped source asset (`core/PIN-nokeys`, the
 default); to start from Azahar's original tarball instead, set `LAZ_CORE_PIN=core/PIN`. `core/README.md` lists the
 patches; `core/OPENSSL.md` covers OpenSSL. The core needs macOS 15 or later (core lazpy.2's header says 15.0; the
-lazpy.1 header said 11.0, although its OpenSSL already needed 15). This host accepts cores lazpy.1 and lazpy.2.
+lazpy.1 header said 11.0, although its OpenSSL already needed 15). An older lazpy core
+loads too; a call it does not have raises `NeedsLazpyCore`, which names the core it needs.
 
 ## 18. Contributors
 
@@ -1174,6 +1316,9 @@ Errors by their opening text. Each line is the start of `str(error)`; every erro
 | `a frame is open: run on first` | `StateError` | A debug stop ended the batch inside a frame (`RunResult.frame_open`): call `run` once, then change it. |
 | `frame N:` and one of the texts above | as above | A change in a `run` list was refused at that frame; the frames before it have run (sections 12e, 12f). |
 | `<verb> needs live protocol 8: restart the session` | `ArgumentError` | The live session runs older code: stop it and start it again (section 2b). |
+| `copy N already has local wireless open` | `StateError` | The app opened wireless before the join: join first (section 12g). |
+| `this copy is in a Wireless group` | `StateError` | Use `link.run`, or `link.close()` before you run, save, load or reset one copy (section 12g). |
+| `wireless: copy N sent more than 512 packets` or `8 MiB in one step` | `HostError` | The app floods the link; the link has ended. Close it and fix the app (section 12g). |
 | a savestate message | `StateError` | The state could not be saved, read or restored (section 10). |
 
 ## 20. API reference
@@ -1196,6 +1341,8 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `reset()`: the core's own reset (section 10b); waits up to `boot_timeout`; frame counters keep counting; a shot before the next frame raises `HostError`; a failed reload raises `BootError` and ends the instance.
   - `stats()`: a `Stats` snapshot. `close()`: stop the worker.
 - `Pool(n, app, root, **emulator_kwargs)`: `submit`, `map`, `close`; section 13.
+- `Wireless(copies, *, step=1)`: a local wireless link between 2 to 8 open copies; `Wireless.open(app, workdirs, *, each, step, **emulator_kwargs)` boots and joins them. `copies`, `run(frames, *, inputs, shots, timeout)` (`inputs` and `shots` are dicts keyed by copy; `timeout` is as in `Emulator.run`), `close()`; context manager; needs core lazpy.5 (section 12g).
+- `WirelessResult`: what one `Wireless.run` did: `frames` (whole steps), `stopped_by`, `stopped` (a copy's index or None), `packets` (a tuple of `(frame, copy, bytes)` in delivery order, `copy` the sender), `shots` (`shots[copy][frame]` is a `Shot`).
 - `Buttons`: the button bits (libctru names plus `UP`, `DOWN`, `LEFT`, `RIGHT`); a value is the whole held mask. `Touch(x, y)` and `Touch.up`: the touch point; `Circle(x, y)`: the circle pad; `CStick(x, y)`: the C-stick; `Motion(accel_x, accel_y, accel_z, gyro_x, gyro_y, gyro_z)`: accelerometer in milli-g (lying flat `accel_z=-1000`, the default) and gyroscope in milli-degrees per second, held until changed, reaches the guest only with `Emulator(motion=True)`; the accel is exact, the gyro is scaled by the core from the host's frame time (section 6b); `MemoryFault`: `addr`, `pc` (approximate), `kind`, `size`, `frame`, `count`. `Buttons.HOME` (`1 << 12`) needs `Emulator(home=True)`.
 - `RunResult`: what one batch did (`frames`, `stopped_by`, `first_frame`, `last_frame`, `frame_total`, `vblanks`, `wall_s` in seconds, `message`, `shots`, `watch`, `frame_open` (1 when a debug stop ended the batch inside frame `frames + 1`, else 0), `fault` (a `MemoryFault` or None), `stop` (a `StopInfo` on a breakpoint, watchpoint or thread-switch stop, else None), `audio` and `audio_rate` (section 12b; `audio` is not compared)). New `stopped_by` values may be added; callers must accept unknown ones.
 - `Shot`: `frame` (batch frame), `top` and `bottom` (`Path`), `frame_total` (frames since boot), `right` (`Path` of the right eye under `stereo=True`, else None).

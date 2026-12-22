@@ -133,18 +133,69 @@ def run_until(link: Wireless, ready: Callable[[List[Dict[str, Any]]], bool], wha
     raise AssertionError(f"{what} did not happen in {cap} frames: {states}")
 
 
+# Windows: one line per internet socket of a process. A query that finds nothing raises an error whose id starts with
+# "CmdletizationQuery_NotFound"; that one means "none", and every other error fails the test.
+WINDOWS_QUERIES = (("Get-NetTCPConnection", "TCP"), ("Get-NetUDPEndpoint", "UDP"))
+WINDOWS_SCRIPT = ("$ErrorActionPreference = 'Stop'; try {{ {cmdlet} -OwningProcess {pid} | "
+                  "ForEach-Object {{ '{kind} ' + $_.LocalAddress + ':' + $_.LocalPort }} }} catch {{ "
+                  "if ($_.FullyQualifiedErrorId -notlike 'CmdletizationQuery_NotFound*') {{ throw }} }}")
+
+# The control of N9: a process that holds one listening TCP and one bound UDP socket on 127.0.0.1, and says which.
+SOCKET_HOLDER = """import os, socket, sys
+tcp = socket.socket()
+tcp.bind(("127.0.0.1", 0))
+tcp.listen()
+udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+udp.bind(("127.0.0.1", 0))
+print(os.getpid(), tcp.getsockname()[1], udp.getsockname()[1], flush=True)
+sys.stdin.read()
+"""
+
+
 def internet_sockets(pid: int) -> str:
+    """The process's internet sockets (IPv4 and IPv6), one per line; an empty text when it has none."""
+    return windows_sockets(pid) if sys.platform == "win32" else lsof_sockets(pid)
+
+
+def lsof_sockets(pid: int) -> str:
     """What lsof lists for the process; first that lsof can see it at all."""
     tool = shutil.which("lsof") or "/usr/sbin/lsof"
     files = subprocess.run([tool, "-a", "-p", str(pid)], capture_output=True, text=True, timeout=60)
     assert str(pid) in files.stdout, files.stderr
-    return subprocess.run([tool, "-a", "-i", "-p", str(pid)], capture_output=True, text=True, timeout=60).stdout
+    return subprocess.run([tool, "-a", "-n", "-P", "-i", "-p", str(pid)], capture_output=True, text=True,
+                          timeout=60).stdout
+
+
+def windows_sockets(pid: int) -> str:
+    """What Windows lists for the process, TCP and UDP; a failed query fails the test."""
+    found = []
+    for cmdlet, kind in WINDOWS_QUERIES:
+        script = WINDOWS_SCRIPT.format(cmdlet=cmdlet, kind=kind, pid=pid)
+        done = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script], capture_output=True,
+                              text=True, timeout=120, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        assert done.returncode == 0 and not done.stderr.strip(), f"{cmdlet}: {done.returncode} {done.stderr}"
+        found.append(done.stdout.strip())
+    return "\n".join(part for part in found if part)
+
+
+def assert_sockets_are_seen() -> None:
+    """``internet_sockets`` finds both sockets of a child that holds them: an empty list is then a real answer."""
+    # worker_python(): on Windows a venv's python.exe is a stub, and the sockets would belong to its child.
+    with subprocess.Popen([_client.worker_python(), "-I", "-c", SOCKET_HOLDER], stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, text=True) as child:
+        try:
+            pid, tcp, udp = (int(word) for word in child.stdout.readline().split())
+            listed = internet_sockets(pid)
+        finally:
+            child.stdin.close()
+    assert f"127.0.0.1:{tcp}" in listed and f"127.0.0.1:{udp}" in listed, (tcp, udp, listed)
 
 
 # ---- N1 and N9: a link carries every packet, with no internet socket ----
 def test_n1_n9_two_copies_hear_each_other_without_an_internet_socket(uds_app, boot, workdir):
     with open_link(uds_app, boot, workdir, ["host", "join"]) as link:
         link.run(450, inputs=opens(link))
+        assert_sockets_are_seen()
         assert [internet_sockets(emu.pid) for emu in link.copies] == ["", ""]
         result = link.run(450)
         assert (result.frames, result.stopped_by, result.stopped) == (450, "frames", None)
@@ -345,6 +396,7 @@ def test_n15_two_pairs_in_one_link_do_not_hear_each_other(uds_app, boot, workdir
     assert [state["node_id"] for state in states] == [1, 2, 1, 2]
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="three copies: the test PC's limit is two")
 def test_n16_a_full_network_lets_one_of_two_joiners_in(uds_app, boot, workdir):
     with open_link(uds_app, boot, workdir, ["host seats=2", "join", "join"]) as link:
         link.run(900, inputs=opens(link))                                   # no HostCrashed
@@ -400,7 +452,7 @@ def test_n14_a_break_in_one_copy_loses_no_packet(uds_app, boot, workdir):
 
 
 # ---- N3: three copies, and one leaves ----
-@pytest.mark.skipif(sys.platform == "win32", reason="three and four copies run on the Mac only")
+@pytest.mark.skipif(sys.platform == "win32", reason="three copies: the test PC's limit is two")
 def test_n3_three_copies_and_one_leaves(uds_app, boot, workdir):
     """Node 3 leaves with B: ``quit_after=`` works for a host only."""
     leave = 450

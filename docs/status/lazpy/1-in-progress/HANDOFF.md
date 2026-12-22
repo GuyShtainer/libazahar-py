@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 20:02 (main loop, night mode on)
+As of: 2026-12-22 20:26 (main loop, night mode on)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -11,7 +11,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
 | laz-1600: lane e part two, Mac half: end-to-end checks 39 and 40, the golden (brief docs/briefs/p16-e.md, report /tmp/libazahar-py-p16-e2-report.md) | .claude/worktrees/p16-e2 from 2f9e699 | a547f4f5954ca9ec5 | sonnet | it reports |
-| laz-1620: lane w6, Mac half: wireless in USING, README, STATUS, the Windows branch of N9 (brief docs/briefs/p16-w6.md, report /tmp/libazahar-py-p16-w6-report.md) | .claude/worktrees/p16-w6 from 2f9e699 | a6dc812218d79c627 | sonnet | it reports |
 
 The Mac core lazpy.5 is in build-core; its gates G2 to G5 are green (laz-1600, evidence). The old core for peers is runs/p16/core-lazpy4.
 live-remote-out/ in the repo root is another session's; leave it.
