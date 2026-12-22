@@ -165,7 +165,7 @@ they ran in the hosted CI jobs on the release candidate (commit c0d9d82): the fa
 44741224096) had 429 passed, 25 skipped and 1 failed in both attempts, `test_state_boot` (3.3 and 3.4 s against its
 2.5 s bound on that shared runner, as at v1.1.0). The kqueue parent watch and the `lsof` slot lookup passed there. Its skips are Windows-only tests, the comparisons with Azahar's own core (not given to that job), four inputs that
 job lacks (a release fixture, the test app's ELF, two older cores), and the two audio tests: CI has no tone test app
-(no release ships it), so audio capture is not yet tested on macOS.
+(no release ships it), so CI never ran audio capture on macOS. It was tested by hand on the Mac on 2026-12-22 (core lazpy.4, built tone app, arm64): the two audio live tests and a split-batch test pass, the pitch is within 0.01% and the live `do --audio` samples equal `run(audio=True)`.
 
 ## macOS in v1.1.0
 
