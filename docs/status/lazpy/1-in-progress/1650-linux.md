@@ -19,6 +19,7 @@ Set by the plan.
 none yet
 - 2026-12-22 11:46 the plan is approved and lane L1 is building from b95c58c (brief `docs/briefs/p16-l1.md`).
 - 2026-12-22 12:47 L1 merged (tip ee02eed): the host library, CLI and Python layer have a Linux half (Makefile, SHA-256 of our own, /proc and flock paths). On the Mac the merged tree is green: test-host 309623 checks, pytest 1213 passed 18 skipped, skips_check 0 problems; the macOS build commands are the same as v1.5.0 (test programs left out; a planted -O1 shows as different). Not proven: no Linux machine has built it yet, lane L4 is the first.
+- 2026-12-22 15:44 lane L4 is held: the Mac's swap had under 1 GB left of 23.5 and other projects' virtual machines run; a third one would slow every session.
 
 ## Pointers
 - Plan section: none yet (the phase 16 plan comes after the facts)

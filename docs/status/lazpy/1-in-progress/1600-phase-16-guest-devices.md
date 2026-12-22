@@ -34,6 +34,7 @@ Section 1 of `docs/plans/phase-16-a.md` and of `docs/plans/phase-16-b.md`.
   The three microphone failures were my script: the helper `build/mic-gate` was older than the host library. The one left is `test_state.py::test_state_boot`, red twice on its time limit only
   (7.88 s, then 13.43 s; limit 2.5 s). Inferred, not proven: machine load. In the same test the plain boot, which uses none of the new code, took 14.27 s and 38.27 s instead of about 5 s, and
   the Mac had no idle CPU and 143 MB of unused memory. Owed: one run of `tests/python/test_state.py` on a quiet Mac.
+- 2026-12-22 15:44 lane P (Python camera and tag calls) is building from 87e9d67. The core part of the final review is taken forward (`docs/briefs/p16-rcore.md`), because a core fault found after step B would cost a second rebuild on two machines.
 
 ## Pointers
 - Plan: part A `docs/plans/phase-16-a.md` and part B `docs/plans/phase-16-b.md`
