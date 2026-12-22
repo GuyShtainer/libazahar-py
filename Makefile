@@ -59,6 +59,9 @@ testapp-probe:
 testapp-camnfc:
 	$(MAKE) -C testapp-camnfc
 
+testapp-sdopen:
+	$(MAKE) -C testapp-sdopen
+
 # step C's pure-C unit tests: no core, no Vulkan. -ffp-contract=off keeps the float32 touch model exact.
 TEST_SRC = host/input.c host/match.c host/msg.c host/rawcopy.c host/crop.c host/png.c host/sdcopy.c host/statemeta.c host/rawstate.c host/watch.c host/profile.c host/mic.c \
            $(wildcard tests/host/*.c)
@@ -79,7 +82,7 @@ build/test-host: $(TEST_SRC) $(HEADERS) $(wildcard tests/host/*.h)
 clean:
 	rm -rf build/libazhost.dylib build/azhost build/test-version build/test-host build/test-savedrain build/obj
 
-.PHONY: all check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc clean win64 test-version-win test-host-win check-obinary
+.PHONY: all check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc testapp-sdopen clean win64 test-version-win test-host-win check-obinary
 
 else
 
@@ -170,9 +173,12 @@ testapp-probe:
 testapp-camnfc:
 	$(MAKE) -C testapp-camnfc
 
+testapp-sdopen:
+	$(MAKE) -C testapp-sdopen
+
 clean:
 	rm -rf build/libazhost.dll build/azhost.exe build/test-version.exe build/test-host.exe $(WIN_DIR)
 
-.PHONY: all win64 check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc clean
+.PHONY: all win64 check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc testapp-sdopen clean
 
 endif
