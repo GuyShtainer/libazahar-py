@@ -82,7 +82,8 @@ frame, spectators. The camera finding was run in a cut-down copy of the call ord
    becomes `<new>/Azahar/sdmc/p.3gx` (proven, `rebase.cpp`). No libretro option turns plugins on, and the result stays
    inside the new workdir.
 5. 0022: the tag's write date uses the machine's local time (`nfc_device.cpp:1008`, upstream), so the same run may
-   store another day in another time zone.
+   store another day in another time zone. (Main loop, checked in the code: `GetCurrentTime` turns the guest's clock into
+   local time first, so the zone cancels; at most a daylight-saving hour stays. No action.)
 
 ## Does any path open an internet socket?
 
