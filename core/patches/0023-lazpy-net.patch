@@ -360,12 +360,12 @@
  set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin/$<CONFIG>)
  set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${PROJECT_SOURCE_DIR}/CMakeModules)
  
-@@ -15,7 +16,9 @@
-         core_settings.cpp
-         core_settings.h
+@@ -18,7 +19,9 @@
+         lazpy_camera.h
          lazpy_debug.cpp
--        lazpy_debug.h)
-+        lazpy_debug.h
+         lazpy_debug.h
+-        lazpy_nfc.cpp)
++        lazpy_nfc.cpp
 +        lazpy_net.cpp
 +        lazpy_net.h)
  
@@ -726,15 +726,15 @@
 @@ -1,6 +1,6 @@
  #LIBRARY "libretro"
  #EXPORTS
--# Modified by libazahar-py, 2026: exports lazpy_read_memory, lazpy_write_memory, lazpy_movie_play, lazpy_threads, lazpy_exact_inputs, lazpy_fault, lazpy_break, lazpy_stop, lazpy_step, lazpy_regs, lazpy_set_reg and lazpy_watch. Licensed GPLv2 or later, as this file.
-+# Modified by libazahar-py, 2026: exports lazpy_read_memory, lazpy_write_memory, lazpy_movie_play, lazpy_threads, lazpy_exact_inputs, lazpy_fault, lazpy_break, lazpy_stop, lazpy_step, lazpy_regs, lazpy_set_reg, lazpy_watch, lazpy_net_enable, lazpy_net_take, lazpy_net_put and lazpy_net_state. Licensed GPLv2 or later, as this file.
+-# Modified by libazahar-py, 2026: exports lazpy_read_memory, lazpy_write_memory, lazpy_movie_play, lazpy_threads, lazpy_exact_inputs, lazpy_fault, lazpy_break, lazpy_stop, lazpy_step, lazpy_regs, lazpy_set_reg, lazpy_watch, lazpy_camera_frame, lazpy_nfc_place, lazpy_nfc_remove, lazpy_nfc_state and lazpy_nfc_read. Licensed GPLv2 or later, as this file.
++# Modified by libazahar-py, 2026: exports lazpy_read_memory, lazpy_write_memory, lazpy_movie_play, lazpy_threads, lazpy_exact_inputs, lazpy_fault, lazpy_break, lazpy_stop, lazpy_step, lazpy_regs, lazpy_set_reg, lazpy_watch, lazpy_camera_frame, lazpy_nfc_place, lazpy_nfc_remove, lazpy_nfc_state, lazpy_nfc_read, lazpy_net_enable, lazpy_net_take, lazpy_net_put and lazpy_net_state. Licensed GPLv2 or later, as this file.
  _retro_set_environment
  _retro_set_video_refresh
  _retro_set_audio_sample
-@@ -38,3 +38,7 @@
- _lazpy_regs
- _lazpy_set_reg
- _lazpy_watch
+@@ -43,3 +43,7 @@
+ _lazpy_nfc_remove
+ _lazpy_nfc_state
+ _lazpy_nfc_read
 +_lazpy_net_enable
 +_lazpy_net_take
 +_lazpy_net_put
