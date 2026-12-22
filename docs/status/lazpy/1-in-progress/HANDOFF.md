@@ -1,29 +1,30 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 18:28 (main loop, night mode on)
+As of: 2026-12-22 18:42 (main loop, night mode on)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-The main loop runs the wireless lane's whole gate in the background since 18:25, under the Mac lock.
+The main loop runs two scripts in the background since 18:25 and 18:41; the second waits for the first one's Mac lock.
 
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
-| laz-1620 lane w5b, the Wireless class, branch tip 13b6a01 (main merged in, public names added): `runs/p16/w5b/gate.sh`, output gate.log, one log per part beside it | .claude/worktrees/p16-w5b; brief docs/briefs/p16-w5b.md; report runs/p16/w5b/report-partial.md | main | opus | every red is red for its own reason, fast suite clean, live file green twice, p13 and p15 live files green |
+| laz-1620 lane w5b, the Wireless class, branch tip 13b6a01: `runs/p16/w5b/gate.sh` (gate.log; reds, fast suite and live run 1 done, live run 2 and the p13, p15 live files left) | .claude/worktrees/p16-w5b; draft report runs/p16/w5b/report-final.md | main | opus | live run 2 and p13, p15 green |
+| laz-1620 `runs/p16/w5b/fixcheck.sh`: the corrected N14 and N3 tests green, their planted faults red | the fixed files are in runs/p16/w5b/fix-tree/tests/python (test_p16_wireless_live.py, test_p16_slots.py), not committed | main | opus | 2 green, 2 RED (fixgreen-*.log, fixred-*.log) |
 
 Ready and not merged: branch p16-freeze, tip 39ce476 (.claude/worktrees/p16-freeze, on top of 13b6a01): lazpy.5 in the pins and the release check, and an old core now fails the live tests.
 live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. Read runs/p16/w5b/gate.log and the first error line of each red-*.log. Something red that should be green: fix it on the branch, run gate.sh again. If the session died, start gate.sh again (bash, in the background).
-2. Land w5b (item 1620): write /tmp/libazahar-py-p16-w5b-report.md from the partial report and the gate's numbers (with what the user guide should say, and what is unproven on Windows: N1, N2, N6, N9). Put its agent id a02f86052749bca26
-   in the row above, take out its partial hours row and storage rows whose path is gone, merge with `--no-ff --no-commit`, add the code map rows (wireless.py, the live test file) and the save-state library row (runs/p16/w5b/keep), then runs/p16/bin/finish.sh.
+1. When both scripts are done and right: copy the two fixed test files from fix-tree into the p16-w5b worktree, commit them there, run test_p16_slots.py once more, delete fix-tree. If the session died, run either script again with bash in the background.
+2. Land w5b (item 1620): fill in RESULT_FIX and RESULT_GATE in the draft report, copy it to /tmp/libazahar-py-p16-w5b-report.md. Put its agent id a02f86052749bca26 in the first row above (and take out the second row), take out its partial hours row, merge with `--no-ff --no-commit`,
+   add the code map rows (wireless.py, the live test file; the kept lobby state in runs/p16/w5b/keep), then runs/p16/bin/finish.sh.
 3. Then the full suite on main: `make build/mic-gate`, `bash runs/p16/bin/suite.sh` in the background (takes the Mac lock). Never merge into main while it runs: it imports main's Python files.
 4. Part two of lane e uses the app files in runs/p16/e/apps (apps.sha256 beside them). testapp-sdopen there was rebuilt in main; its .3dsx is byte-identical to the lane one. Do not publish the camnfc and uds ones: an absolute build path is inside.
-5. p16-freeze: run the fast suite, then `make check && make && make test-version && make test-host` in its worktree (no build there yet), then merge it.
-6. Step B, the rest of part 2 (steps 8 to 10) and part 3 (gates G1 to G6) of docs/briefs/p16-stepb.md: keep the lazpy.4 cores, warn the peer sessions once, then the Mac build `nice -n 10 sh tools/build-core.sh --build` under the lock.
+5. p16-freeze: merge the new p16-w5b tip into it, run the fast suite there (the host build and its tests are green, logs runs/p16/stepb/freeze-*.log), then merge it.
+6. Step B, the rest of part 2 (steps 8 to 10) and part 3 (gates G1 to G6) of docs/briefs/p16-stepb.md: both lazpy.4 cores are kept in runs/p16/core-lazpy4 (copy the .dll to the PC's D:/lazpy/p16/core-lazpy4 before any build there), warn the peer sessions once, then the Mac build `nice -n 10 sh tools/build-core.sh --build` under the lock.
    The PC half needs over 6 GB of free virtual memory there (see Waiting on Guy; read-only check: runs/p16/bin/pccommit.ps1 over ssh). Tell the peer session with the WSL job before the PC build and when done. Never touch WSL.
    A refused lazpy.4 state in any lane is a stop for Guy.
 7. Then docs/briefs/p16-e.md (part two: checks 39 and 40, the golden, the PC) with p16-w6.md, then p16-r.md (the as-built review), then the final records. Name the base commit in each dispatch and fill in each "Fill in before dispatch" table. Legal conditions: docs/reviews/p16-ip-report.md.
