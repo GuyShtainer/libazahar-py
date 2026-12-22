@@ -27,7 +27,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from . import _abi, _slots
 from . import elf as _elf
 from ._live_sd import SdReport, check_rel, copy_out, guard, populate
-from ._live_proto import LIVE_PROTOCOL, SEARCH_SHOW
+from ._live_proto import LAST_FAILED_MARK, LAST_REFUSED, LIVE_PROTOCOL, SEARCH_SHOW
 from ._live_steps import MAX_FRAMES, Compiled, _held_by, compile_steps
 from .emulator import Emulator, sd_folder
 from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostError, HostTimeout, LibAzaharError,
@@ -588,9 +588,17 @@ class Holder:
         try:
             _write_json(self.dir / "last.json", reply)
             self.last_json_failed = False
+            try:
+                os.unlink(self.dir / LAST_FAILED_MARK)
+            except OSError:
+                pass
         except Exception as exc:
             _log(f"holder: last.json failed: {type(exc).__name__}: {exc}")
             self.last_json_failed = True                    # ``last`` refuses until a write works (a stale file may survive)
+            try:
+                (self.dir / LAST_FAILED_MARK).write_text("1")       # the client's own read of last.json looks for it
+            except OSError:
+                pass
             reply["last_json_failed"] = True
             try:
                 os.unlink(self.dir / "last.json")
@@ -1112,8 +1120,7 @@ class Holder:
 
     def _last(self, args: Dict[str, Any]) -> Dict[str, Any]:
         if self.last_json_failed:
-            raise ArgumentError("last.json could not be written after the latest call, so the file may show an older reply: "
-                                "last is refused until a later call writes it (see holder.log)")
+            raise ArgumentError(LAST_REFUSED)
         try:
             return json.loads((self.dir / "last.json").read_text(encoding="ascii"))
         except FileNotFoundError:

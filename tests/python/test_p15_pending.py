@@ -9,6 +9,7 @@ from typing import Any, List
 
 import pytest
 
+from libazahar.inputs import Buttons
 from test_live_cli import cli  # noqa: F401  (the fixture)
 
 
@@ -33,7 +34,7 @@ def test_a_a_hold_that_ends_a_do_is_released_by_the_next_run(cli) -> None:
     assert [c[0] for c in calls("q1")] == ["run"], "no set_input: the release waits"
     do(cli, "q1", "wait 3")
     second = runs("q1")[1]
-    assert second == ["run", "1:<Buttons: 0>"], second
+    assert second == ["run", f"1:{Buttons(0)!r}"], second
     assert [c[0] for c in calls("q1")] == ["run", "run"]
 
 
