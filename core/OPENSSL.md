@@ -87,3 +87,24 @@ make install_dev
   records them in `build.inputs`.
 - Rebuilding: run the `core-win64` workflow, or follow the same steps in a mingw-w64 cross environment. Libraries
   built elsewhere link the same OpenSSL code but will not be byte-identical.
+
+## Linux (x86-64) build
+
+The Linux core `build-core/azahar_lazpy_libretro.so` links its own static OpenSSL 3.6.5, built from the same source
+tarball (the `Source` line at the top, no patches). `tools/build-core-linux.sh` builds it on Ubuntu 24.04 with gcc-12,
+in CI. No Linux core is released. No CI run has built it yet.
+
+- Configure and make lines (also recorded as `openssl_configure` and `openssl_make_dirs` in `build.inputs`; `<repo>` is
+  the checkout):
+
+```sh
+./Configure linux-x86_64 no-shared no-tests no-ssl3 no-ssl3-method no-zlib --prefix=<repo>/build-core/openssl-3.6.5-linux --openssldir=/usr/lib/ssl --libdir=lib
+make build_libs OPENSSLDIR=/usr/lib/ssl ENGINESDIR=/usr/lib/x86_64-linux-gnu/engines-3 MODULESDIR=/usr/lib/x86_64-linux-gnu/ossl-modules
+make install_dev
+```
+
+- The source hash is recorded as `openssl_src_sha256` in `build.inputs`; the build refuses a tarball that does not
+  match the value in this file.
+- The three compiled-in folders are set to Ubuntu's own, so that the build folder does not get into the core.
+- The distribution's OpenSSL is not used. The script sets `PKG_CONFIG_PATH` to this build as well as
+  `OPENSSL_ROOT_DIR`, because without it the link asks for a library of the distribution's OpenSSL.
