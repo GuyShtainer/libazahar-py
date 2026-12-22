@@ -439,6 +439,9 @@ static int run_frames(batch_t *c)
         c->out->vblanks = azh__vblanks_total() - v0;
         c->fault_seen = azh__fault_poll();      /* also after a failed frame: its fault record is not dropped */
         if (rc == AZH_OK && done) {
+            rc = azh__net_after_frame(i);       /* ABI 11: the frame's wireless packets into the batch buffer */
+        }
+        if (rc == AZH_OK && done) {
             azh__watch_row(b, i);
         }
         if (rc == AZH_OK && done && i >= c->lo && i <= c->hi) {

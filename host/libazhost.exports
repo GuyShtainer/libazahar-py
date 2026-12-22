@@ -33,3 +33,7 @@ _azh_nfc_remove
 _azh_nfc_state
 _azh_nfc_read
 _azh_events
+_azh_net_enable
+_azh_net_put
+_azh_net_take
+_azh_net_state

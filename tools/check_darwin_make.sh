@@ -4,7 +4,7 @@
 # (uncommitted and untracked files count), each in its own temporary folder, both folders at the same depth.
 # Taken out before the compare: for each host/*.c that is new since the tag, its compile line, the mkdir before it
 # and its object on the library's link line; and every line naming a test program or a fake core
-# (build/test-*, build/fakecore-*), with the mkdir before it.
+# (build/test-*, build/fakecore-*, build/netcore-*), with the mkdir before it.
 # Prints one line, `check_darwin_make: same as <tag>`, or the diff. Exit 0 same, 1 different, 2 could not run.
 # Usage: sh tools/check_darwin_make.sh   (from anywhere inside the repository)
 set -eu
@@ -66,7 +66,7 @@ drop_tests() {
     awk '
         { line[NR] = $0 }
         END {
-            for (i = 1; i <= NR; i++) if (line[i] ~ /build\/(test-|fakecore-)/) {
+            for (i = 1; i <= NR; i++) if (line[i] ~ /build\/(test-|fakecore-|netcore-)/) {
                 drop[i] = 1
                 if (i > 1 && line[i-1] == "mkdir -p build") drop[i-1] = 1
             }

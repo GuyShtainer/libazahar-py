@@ -245,6 +245,13 @@ int azh__events_begin(int32_t frames);                      /* azh_run: check th
 int azh__events_at(int32_t i);                              /* batch frame i's turn: applies its events; a core error becomes a code with "frame N: <text>" */
 void azh__events_drop(void);                                /* forget the list: every end of azh_run, close, reset, both loads */
 
+/* net.c (ABI 11, core lazpy.5): local wireless; the four calls are in azhost.h */
+int azh__net_bind(void *core_handle);                       /* dlsym the four exports: 1 all bound, 0 none, -1 only some; also clears the state */
+int azh__net_on(void);                                      /* 1: azh_net_enable switched wireless on for this copy (a state cannot be saved) */
+void azh__net_batch_begin(void);                            /* empty the batch buffer: a batch starts, a batch failed, a state loaded */
+int azh__net_after_frame(int32_t i);                        /* after batch frame i finished: the core's outbox into the batch buffer (0 or a code with text) */
+void azh__net_drop(void);                                   /* free, off, without calling the core: close, reset */
+
 /* ABI 6 (mem.c): exact inputs and the fault hook, per batch */
 int azh__core_flags_ok(const azh_batch *b);                 /* before the batch: NEEDS_LAZPY_CORE or ARG, text set */
 int azh__core_flags_begin(const azh_batch *b);              /* batch start: exact mode on, fault hook armed */

@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 12:47 (main loop)
+As of: 2026-12-22 12:54 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -12,7 +12,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | laz-1630 C1 camera core patch 0021 (brief docs/briefs/p16-c1.md) | .claude/worktrees/p16-c1 | ae7dd226fdd3d6bb7 | sonnet | report in /tmp/libazahar-py-p16-c1-report.md |
 | laz-530 SD core patch 0025, state finds its SD folder (brief docs/briefs/p16-sd2.md) | .claude/worktrees/p16-sd | ae22d33786cc0974b | sonnet | report in /tmp/libazahar-py-p16-sd2-report.md |
 | laz-1620 W1 wireless test app: agent stopped, app done (tip 5513bb5); the main loop runs the rest, `sh runs/p16/w1/chain2.sh` (queued for the Mac lock) | .claude/worktrees/p16-w1 (wiring edits there not committed) | a5a87fbd41a049155 | sonnet | chain2.rc says done: judge T5-T8 and the red, commit the wiring, gate, merge |
-| laz-1620 W3 wireless host calls: DONE (tip 7261535), merge right after the Linux merge; then `make win64 test-host` on the PC | .claude/worktrees/p16-w3 | a845a8e41a333466f | sonnet | merged |
 | laz-1600 review of the new host C code (read-only, copy in runs/p16/hrev) | runs/p16/hrev | a4d0897eb12b2a322 | opus | report in /tmp/libazahar-py-p16-hrev-report.md |
 
 C1 and SD show as "completed" while they wait for their own builds or the Mac lock; they are done only when their report file exists.

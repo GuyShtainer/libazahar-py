@@ -223,6 +223,24 @@ int azh_events(const azh_event *ev, int32_t n);
            before anything changes (AZH_E_ARG naming the event's index; the sum of len at most AZH_EVENTS_MAX_BYTES; an event at frame 1 with a
            frame open: AZH_E_ORDER) and drops it however it ends. A core error at an event ends the batch before that frame, frames_run
            counting the frames before it, the text starting "frame N: ". Also dropped by azh_close, azh_reset and both state loads. */
+int azh_net_enable(const uint8_t *mac);
+        /* ABI 11 (core lazpy.5). Switches local wireless on for this copy with a 6-byte address, after the boot and with no frame open; NULL
+           switches it off (always AZH_OK on a booted core with the exports, also with a frame open). Errors, in this order: AZH_E_ORDER before
+           the boot or with a frame left open, text "a frame is open: run on first"; AZH_E_NEEDS_LAZPY_CORE ("local wireless needs core lazpy.5": by the
+           exports, not the version text), then the core: AZH_E_ORDER "the app already has local wireless open: join before the app opens it",
+           AZH_E_NOMEM (off again). A copy with wireless on cannot be saved (azh_save_state and azh_state_mem_save are AZH_E_ORDER). Also
+           switched off by azh_reset and azh_close. */
+int azh_net_put(const uint8_t *buf, int32_t len);
+        /* ABI 11. Gives the app any number of packets (see HOST-API.md for the bytes), before azh_run, with no frame open. AZH_E_ORDER "wireless
+           is off" when not enabled. The whole buffer is checked first (AZH_E_ARG "azh_net_put: packet N: <why>"); then one core call per
+           packet: a packet nobody listens for is dropped and the call is still AZH_OK; a core refusal is AZH_E_CORE. */
+int azh_net_take(uint8_t *buf, int32_t cap, int32_t *len);
+        /* ABI 11. What the last azh_run sent: for each packet an i32 frame (the batch frame, little-endian) and then the packet. Allowed with a
+           frame open. *len = the bytes (0 when off or nothing was sent) and the buffer is emptied; cap too small is AZH_E_ARG with *len the size
+           needed and nothing lost. A failed batch leaves nothing; azh_run empties the buffer at its start, and both state loads do too. */
+int azh_net_state(int32_t out[4]);
+        /* ABI 11. out: open, open by the guest, connection status, node id. Allowed with a frame open; works whether or not azh_net_enable was
+           called. */
 int azh_stats(struct azh_stats *out);
 int azh_abi_layout(azh_layout *out);
 const char *azh_error(void);

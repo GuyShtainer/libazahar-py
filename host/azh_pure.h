@@ -180,4 +180,23 @@ int azh__events_bytes_ok(uint64_t total);
 /* the core's return code of a camera / NFC export to the host code (0 for 0) and, through *text, the frozen text (NULL for 0) */
 int azh__guest_code(int core_rc, const char **text);
 
+
+/* netframe.c (ABI 11, core lazpy.5): local wireless packets. A packet is little-endian: u32 size (the data bytes that follow),
+ * u8 type 0..5, u8 channel, u8 src[6], u8 dst[6], u16 zero (20 bytes), then `size` data bytes. The batch buffer holds, for each packet,
+ * an i32 frame (the batch frame it was sent in) and then the packet. */
+#define AZH_NET_HDR 20
+#define AZH_NET_MAX_DATA 4096
+#define AZH_NET_MAX_TYPE 5
+#define AZH_NET_BATCH_BYTES (8 * 1024 * 1024)
+#define AZH_NET_FRAME_BYTES (1024 * 1024)
+#define AZH_NET_MSG "local wireless needs core lazpy.5"
+#define AZH_NET_OFF_MSG "wireless is off"
+#define AZH_NET_SAVE_MSG "wireless: switched on for this copy, and a state cannot hold the link: switch it off first"
+/* a buffer of packets: 0 with *count the packets (an empty buffer is good, 0). A bad buffer: AZH_E_ARG, *count the index of the first
+ * bad packet and err says why (cut short, size over 4096, type over 5, the zero field not 0). */
+int azh__net_check(const uint8_t *buf, int32_t len, int32_t *count, char *err, size_t cap);
+/* append core packets (src, already behind no frame) to dst behind an i32 frame each; *dst_len grows. Returns 0, AZH_E_ARG for a bad
+ * src, or AZH_E_IO when it does not fit in dst_cap: then nothing is written. */
+int azh__net_append(uint8_t *dst, int32_t dst_cap, int32_t *dst_len, int32_t frame, const uint8_t *src, int32_t src_len);
+
 #endif
