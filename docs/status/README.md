@@ -14,10 +14,10 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
   picture readers, the missing licence notices, the host side of camera, tags and wireless, the Linux host code, and the
   wireless test app, the host review's fixes, and the saved-state fix: after loading a state, older ones too, an app opens new
   files in its own folder. The camera and NFC tag core patches are merged too. All reach the shipped core with the rebuild at the end.
-- Being built: the Python calls for camera and tags. The core patches were reviewed before the one rebuild; its five
+- Being built: the live commands for camera and tags; their Python calls are merged. The core patches were reviewed before the one rebuild; its five
   faults are fixed; a second look found three small wireless ones, being fixed now. The wireless patch goes in right before that rebuild.
 ## Next
-- Phase 16: the live commands, the first real Linux build, then wireless in Python. Then one
+- Phase 16: the first real Linux build, then wireless in Python. Then one
   core rebuild, the runs on the Mac and the PC, one review, and the docs.
 
 ## Features

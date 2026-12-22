@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 16:20 (main loop)
+As of: 2026-12-22 16:24 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,7 +9,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
-| laz-1600 lane P: Python camera and tag calls (docs/briefs/p16-p.md, base 87e9d67) | .claude/worktrees/p16-p, notes in runs/p16/p/notes.md | a0e36a4eef17368bf | opus | report /tmp/libazahar-py-p16-p-report.md; code committed (tip 26a7084), its last gate runs (runs/p16/p/gate-*.log); shown "completed" while it waits |
 | laz-1600 lane fix2: three small wireless fixes from the re-check (docs/briefs/p16-fix2.md, base 72e22c5) | .claude/worktrees/p16-fix2, notes in runs/p16/fix/fix2 | af2a091120c6a3902 | opus | report /tmp/libazahar-py-p16-fix2-report.md |
 
 Finished and not merged on purpose: branch p16-w2 (wireless core patch 0023 with the review's fixes, tip 72e22c5, moves with lane fix2). It clashes with the camera patch in two list files, so

@@ -22,6 +22,7 @@ none yet
 - 2026-12-22 15:07 lane C2, core patch 0022, is building from 07385ab (brief `docs/briefs/p16-c2.md`).
 - 2026-12-22 15:40 lane C2 (core patch 0022) merged: gate_p16_c 13 passed 0 failed and gate_f2 0 FAIL on a build from fresh source with 0000-0022 and 0025; five planted faults red. F5 yes: a tag may be placed before the first frame. F3 yes: a mounted tag stays on, same bytes, 400 frames after a state load in a new process. Not proven: the filler bytes that are now zeros, a second tag after a removal, Windows. Kept state: runs/p16/c2/gate/t10 (docs/reviews/p16-c2-report.md).
 - 2026-12-22 15:44 the Python calls for tags are being built (lane P, brief `docs/briefs/p16-p.md`).
+- 2026-12-22 16:24 Python side merged (docs/reviews/p16-p-report.md): `nfc_place`, `nfc_remove`, `nfc_read`, `nfc_state`, `nfc_wait_searching`, `nfc=` at boot and per frame; fast suite 1271 passed, live 29 passed on the Mac dev core, five plants red. Open: the rebuild lazpy.5, the PC run, the live commands (lane QL); a second tag after a removal is not proven.
 
 ## Pointers
 - Plan section: `docs/plans/phase-16-a.md` 2.2, 4.2
