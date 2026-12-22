@@ -101,7 +101,9 @@ class RunResult:
     ``audio_rate`` the core's rate in Hz; otherwise ``None`` and 0. ``fault`` is a MemoryFault when a ``stop_on_fault``
     batch stopped on one (``stopped_by == "fault"``), else ``None``. ``stop`` is a StopInfo when the batch ended on a breakpoint, a watchpoint or a thread switch
     (``stopped_by`` is then ``"breakpoint"``, ``"watchpoint"`` or ``"thread_switch"``), else ``None``; the guest is
-    stopped there until the next ``run()`` or ``step()``."""
+    stopped there until the next ``run()`` or ``step()``. ``frame_open`` is 1 when the batch ended inside frame
+    ``frames + 1`` (a debug stop): that frame is not counted, but the guest already has its inputs, and the next ``run()``
+    finishes it as its frame 1. It is 0 when the batch ended between two frames."""
 
     frames: int
     stopped_by: str
@@ -117,6 +119,7 @@ class RunResult:
     audio_rate: int = 0
     fault: Optional[MemoryFault] = None                     # set only when ``stop_on_fault`` saw an unmapped access
     stop: Optional[StopInfo] = None                         # set on a breakpoint, watchpoint or thread-switch stop
+    frame_open: int = 0                                     # 1: the batch ended inside frame ``frames + 1``
 
 
 @dataclass(frozen=True)
