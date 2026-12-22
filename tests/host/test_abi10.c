@@ -29,7 +29,7 @@ static int exported(const char *name)
 
 static void test_surface(void)
 {
-    check(AZH_ABI_VERSION == 10, "abi 10");
+    check(AZH_ABI_VERSION >= 10, "abi 10 or later");
     check(exported("azh_regs") && exported("azh_set_reg") && exported("azh_step"), "regs, set_reg, step are exported");
     check(exported("azh_break") && exported("azh_watch"), "break and watch are exported");
     check(AZH_STOP_BREAKPOINT == 8 && AZH_STOP_WATCHPOINT == 9 && AZH_STOP_THREAD_SWITCH == 10, "stop codes 8, 9, 10");

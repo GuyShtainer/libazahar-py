@@ -1,4 +1,4 @@
-"""ctypes mirrors of host/azhost.h (ABI 10) and the layout check against ``azh_abi_layout()``.
+"""ctypes mirrors of host/azhost.h (ABI 11) and the layout check against ``azh_abi_layout()``.
 
 The constants below are plain module integers on purpose: ``check_layout`` reads them by name at call time, so a
 changed value is caught by its ``const.<NAME>`` row of the host's table.
@@ -65,7 +65,7 @@ AZH_TID_STOPPED = 0xFFFFFFFF
 AZH_BREAK_MAX = 64
 AZH_FAULT_LOAD = 1
 AZH_FAULT_STORE = 2
-AZH_ABI_VERSION = 10
+AZH_ABI_VERSION = 11
 AZH_STATE_META_ABI = 3
 AZH_THREAD_CURRENT = 1
 AZH_MAX_SHOTS = 64
@@ -93,7 +93,7 @@ AZH_BUTTONS_MASK = 0x0000CFFF
 AZH_CIRCLE_MAX = 32767
 AZH_SD_EVERY_DEFAULT = 30
 AZH_MSG_MAX = 256
-AZH_MAX_FIELDS = 192
+AZH_MAX_FIELDS = 256
 AZH_MEM_MAX_LEN = 0x4000000
 AZH_MAX_WATCH = 32
 AZH_WATCH_MAX_WORDS = 256
@@ -145,7 +145,15 @@ class Result(ctypes.Structure):
                 ("fault_count", ctypes.c_int32), ("fault_addr", ctypes.c_uint32), ("fault_pc", ctypes.c_uint32),
                 ("fault_kind", ctypes.c_int32), ("fault_size", ctypes.c_int32),
                 ("stop_addr", ctypes.c_uint32), ("stop_value", ctypes.c_uint32), ("stop_size", ctypes.c_uint32),
-                ("stop_pc", ctypes.c_uint32), ("stop_pc_exact", ctypes.c_uint32), ("stop_tid", ctypes.c_uint32)]
+                ("stop_pc", ctypes.c_uint32), ("stop_pc_exact", ctypes.c_uint32), ("stop_tid", ctypes.c_uint32),
+                ("frame_open", ctypes.c_int32)]
+
+
+class Event(ctypes.Structure):
+    """azh_event (ABI 11): one camera or NFC change inside a batch; data points at the caller's bytes."""
+
+    _fields_ = [("frame", ctypes.c_int32), ("kind", ctypes.c_int32), ("cam", ctypes.c_int32), ("w", ctypes.c_int32),
+                ("h", ctypes.c_int32), ("len", ctypes.c_int32), ("data", ctypes.c_void_p)]
 
 
 class Stats(ctypes.Structure):
@@ -188,7 +196,7 @@ class Layout(ctypes.Structure):
 
 
 _STRUCTS: Dict[str, type] = {"shot": ShotReq, "watch": Watch, "batch": Batch, "result": Result, "stats": Stats,
-                             "thread": Thread, "layout": Layout}
+                             "thread": Thread, "layout": Layout, "event": Event}
 
 
 def _fail(text: str) -> Exception:

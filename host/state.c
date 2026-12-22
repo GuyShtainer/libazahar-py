@@ -544,6 +544,7 @@ int azh__state_load(const char *path)
     int rc;
 
     assert(azh_g.phase >= AZH_PH_NONE && azh_g.phase <= AZH_PH_DEAD);
+    azh__events_drop();                 /* ABI 11 */
     if (azh_g.phase != AZH_PH_BOOTED) {
         return azh_fail(AZH_E_ORDER, "azh_load_state: needs a successful azh_boot");
     }
@@ -639,8 +640,10 @@ int azh__state_mem_load(const void *buf, size_t len)
 {
     azh_raw_hdr h;
     const char *any;
-    int rc = mem_ready("azh_state_mem_load");
+    int rc;
 
+    azh__events_drop();                 /* ABI 11 */
+    rc = mem_ready("azh_state_mem_load");
     if (rc != AZH_OK) {
         return rc;
     }

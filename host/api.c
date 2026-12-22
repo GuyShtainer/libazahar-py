@@ -96,7 +96,16 @@ static const struct { const char *name; int32_t offset; int32_t size; } field_ro
     { "result.stop_pc", offsetof(azh_result, stop_pc), sizeof(((azh_result *)0)->stop_pc) },
     { "result.stop_pc_exact", offsetof(azh_result, stop_pc_exact), sizeof(((azh_result *)0)->stop_pc_exact) },
     { "result.stop_tid", offsetof(azh_result, stop_tid), sizeof(((azh_result *)0)->stop_tid) },
+    { "result.frame_open", offsetof(azh_result, frame_open), sizeof(((azh_result *)0)->frame_open) },
     { "result.__size__", 0, sizeof(azh_result) },
+    { "event.frame", offsetof(azh_event, frame), sizeof(((azh_event *)0)->frame) },
+    { "event.kind", offsetof(azh_event, kind), sizeof(((azh_event *)0)->kind) },
+    { "event.cam", offsetof(azh_event, cam), sizeof(((azh_event *)0)->cam) },
+    { "event.w", offsetof(azh_event, w), sizeof(((azh_event *)0)->w) },
+    { "event.h", offsetof(azh_event, h), sizeof(((azh_event *)0)->h) },
+    { "event.len", offsetof(azh_event, len), sizeof(((azh_event *)0)->len) },
+    { "event.data", offsetof(azh_event, data), sizeof(((azh_event *)0)->data) },
+    { "event.__size__", 0, sizeof(azh_event) },
     { "stats.frames", offsetof(struct azh_stats, frames), sizeof(((struct azh_stats *)0)->frames) },
     { "stats.wall_s", offsetof(struct azh_stats, wall_s), sizeof(((struct azh_stats *)0)->wall_s) },
     { "stats.user_s", offsetof(struct azh_stats, user_s), sizeof(((struct azh_stats *)0)->user_s) },
@@ -305,6 +314,7 @@ static void teardown(void)
 
 int azh_close(void)
 {
+    azh__events_drop();                 /* ABI 11 */
     teardown();
     return AZH_OK;
 }
@@ -497,6 +507,7 @@ int azh_boot(const char *app, const char *state_or_null)
 int azh_reset(void)
 {
     assert(azh_g.phase >= AZH_PH_NONE && azh_g.phase <= AZH_PH_DEAD);
+    azh__events_drop();                 /* ABI 11: a list is for the next batch of the old session only */
     if (azh_g.phase != AZH_PH_BOOTED || azh_g.game_loaded == 0 || azh_g.core.reset == NULL) {
         return azh_fail(AZH_E_ORDER, "azh_reset: needs a successful azh_boot");
     }
@@ -628,7 +639,7 @@ static int check_batch(const azh_batch *b)
     return (rc != AZH_OK) ? rc : azh__core_flags_ok(b);
 }
 
-int azh_run(const int32_t *inputs, int32_t n, const azh_batch *b, azh_result *out)
+static int run_checked(const int32_t *inputs, int32_t n, const azh_batch *b, azh_result *out)
 {
     char err[200];
     int rc;
@@ -644,11 +655,23 @@ int azh_run(const int32_t *inputs, int32_t n, const azh_batch *b, azh_result *ou
     if (rc != AZH_OK) {
         return rc;
     }
+    rc = azh__events_begin(b->frames);          /* ABI 11: the event list against this batch, before anything changes */
+    if (rc != AZH_OK) {
+        return rc;
+    }
     if (azh__input_validate(inputs, n, b->frames, err, sizeof err) != AZH_OK) {
         return azh_fail(AZH_E_ARG, "azh_run: %s", err);
     }
     memset(out, 0, sizeof *out);
     return azh_run_batch_inputs(inputs, n, b, out);
+}
+
+int azh_run(const int32_t *inputs, int32_t n, const azh_batch *b, azh_result *out)
+{
+    int rc = run_checked(inputs, n, b, out);
+
+    azh__events_drop();                 /* ABI 11: the list serves one batch, however the call ended */
+    return rc;
 }
 
 int azh_shot(int32_t screens, int32_t format, const char *path_prefix)

@@ -239,6 +239,12 @@ void azh__dbg_continue(void);                               /* a batch starts: t
 int azh__dbg_stopped(void);                                 /* 1 from a stop or a step until azh_run, azh_load_state or azh_reset: saves are refused */
 void azh__dbg_clear(void);                                  /* load and reset: no stop, no open frame, no record */
 
+/* guestdev.c (ABI 11, core lazpy.5): the camera and NFC calls and the event list */
+int azh__guest_bind(void *core_handle);                     /* dlsym the five exports: 1 all bound, 0 none, -1 only some */
+int azh__events_begin(int32_t frames);                      /* azh_run: check the list against the batch (0, or a code with the text set) and start it */
+int azh__events_at(int32_t i);                              /* batch frame i's turn: applies its events; a core error becomes a code with "frame N: <text>" */
+void azh__events_drop(void);                                /* forget the list: every end of azh_run, close, reset, both loads */
+
 /* ABI 6 (mem.c): exact inputs and the fault hook, per batch */
 int azh__core_flags_ok(const azh_batch *b);                 /* before the batch: NEEDS_LAZPY_CORE or ARG, text set */
 int azh__core_flags_begin(const azh_batch *b);              /* batch start: exact mode on, fault hook armed */

@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define AZH_ABI_VERSION 10                      /* 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
+#define AZH_ABI_VERSION 11                      /* 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
                                                    4: azh_threads (core lazpy.2) */
 #define AZH_STATE_META_ABI 3                    /* the abi= of a state's meta file: states did not change in 4 or 5 */
 
@@ -65,7 +65,7 @@ enum { AZH_FAULT_LOAD = 1, AZH_FAULT_STORE = 2 };      /* azh_result.fault_kind 
 #define AZH_CIRCLE_MAX 32767
 #define AZH_SD_EVERY_DEFAULT 30
 #define AZH_MSG_MAX 256
-#define AZH_MAX_FIELDS 192
+#define AZH_MAX_FIELDS 256
 #define AZH_MEM_MAX_LEN 0x4000000u             /* the core's cap on one guest read or write (patch 0001) */
 #define AZH_MIC_MAX_BYTES (8u * 1024u * 1024u)  /* ABI 9: the largest mic feed, 87 s of 48 kHz mono s16 */
 #define AZH_PAGE 4096u                         /* the guest page size azh_mem_probe steps by */
@@ -115,7 +115,17 @@ typedef struct { int64_t frames_run, first_frame, last_frame; int32_t stop_reaso
                  uint32_t stop_addr, stop_value, stop_size;   /* ABI 10: a watchpoint's address, value and width (0 for a breakpoint or a step) */
                  uint32_t stop_pc, stop_pc_exact;  /* ABI 10: where the stop landed; pc_exact 1 when it is the instruction itself */
                  uint32_t stop_tid;                /* ABI 10: the stopped thread (after a thread switch, the thread now running); 0 with no stop */
+                 int32_t frame_open;               /* ABI 11: 1 when the batch or step ended inside a frame (a debug stop); 0 at a frame boundary */
                } azh_result;
+
+/* ABI 11: one change the host makes inside a batch, at the start of batch frame `frame` (see azh_events) */
+enum { AZH_EV_CAMERA = 1, AZH_EV_NFC_PLACE = 2, AZH_EV_NFC_REMOVE = 3 };
+#define AZH_CAMERA_COUNT 3                     /* ABI 11: camera ids 0..2 */
+#define AZH_CAMERA_MAX_SIDE 2048               /* ABI 11: the longest side of a camera picture */
+#define AZH_NFC_TAG_BYTES 540                  /* ABI 11: a plain tag file */
+#define AZH_EVENTS_MAX 10000                   /* ABI 11: events in one list */
+#define AZH_EVENTS_MAX_BYTES (64u * 1024u * 1024u)   /* ABI 11: all the lists' picture and tag bytes together */
+typedef struct { int32_t frame, kind, cam, w, h, len; const uint8_t *data; } azh_event;
 
 /* the function azh_stats and a type azh_stats cannot share one C name, so the struct is "struct azh_stats" (plus the
  * typedef azh_stats_t); its layout is the plan's */
@@ -187,6 +197,32 @@ int azh_break(int32_t op, uint32_t addr, int32_t *count);
 int azh_watch(int32_t op, uint32_t addr, uint32_t len, int32_t kind, int32_t *count);
         /* ABI 10: a data watchpoint (AZH_WATCH_*), the core's lazpy_watch(op, addr, len, kind), looked up optionally:
            AZH_E_NEEDS_LAZPY_CORE on a core without it (core lazpy.4 before patch 0020 part 2). */
+int azh_camera(int32_t cam, const uint8_t *rgb, int32_t w, int32_t h);
+        /* ABI 11, core lazpy.5. After azh_boot, no frame open. Sets the picture camera `cam` (0..2) shows from now on: w x h
+           (1..AZH_CAMERA_MAX_SIDE each) RGB bytes, rows top to bottom, 3 bytes a pixel; the host copies them. rgb NULL
+           clears it to black (w and h are then ignored). Errors, in this order: AZH_E_ORDER before the boot or with a frame open
+           ("a frame is open: run on first"), AZH_E_NEEDS_LAZPY_CORE ("camera / nfc needs core lazpy.5": the core lacks the
+           exports; decided by the exports, not the version text), AZH_E_ARG, then the core's codes (AZH_E_ARG -3, others below). */
+int azh_nfc_place(const uint8_t *tag, int32_t len);
+        /* ABI 11, core lazpy.5. Puts a plain NFC tag (len must be AZH_NFC_TAG_BYTES) on the reader; it stays until azh_nfc_remove.
+           Same order of checks as azh_camera. Core codes: -2 AZH_E_ARG "not a plain (unencrypted) tag file; this project has no
+           keys and cannot decrypt one"; -4 AZH_E_ORDER "a tag is on the reader: nfc_remove() first". */
+int azh_nfc_remove(void);
+        /* ABI 11. Takes the tag off. Returns no bytes: call azh_nfc_read first to keep them. Core code -5 AZH_E_ORDER "no tag on the reader". */
+int azh_nfc_state(int32_t out[2]);
+        /* ABI 11. out[0] the reader's state (0 off, 1 ready, 2 searching, 3 found, 4 removed, 5 mounted, 6 partly mounted),
+           out[1] 1 when a tag is on the reader. Same order of checks as azh_camera. */
+int azh_nfc_read(uint8_t *out, int32_t len);
+        /* ABI 11. The tag on the reader as the guest last left it: len must be AZH_NFC_TAG_BYTES. AZH_E_ORDER "no tag on the reader" with none. */
+int azh_events(const azh_event *ev, int32_t n);
+        /* ABI 11. A list of changes for the NEXT azh_run only (a second call replaces it; n 0 clears it; the caller keeps each event's data
+           alive until that azh_run returns; the host copies the structs, not the data). kind AZH_EV_CAMERA (cam, then w, h, len = w*h*3 and
+           data, or data NULL for black), AZH_EV_NFC_PLACE (data, len AZH_NFC_TAG_BYTES) or AZH_EV_NFC_REMOVE. `frame` is the batch frame
+           (1..frames) at whose start the host applies it, after that frame's inputs, in list order; frames never fall. Allowed with a frame
+           open. azh_events itself checks n (0..AZH_EVENTS_MAX), NULL and the boot/exports; azh_run checks the whole list against the batch
+           before anything changes (AZH_E_ARG naming the event's index; the sum of len at most AZH_EVENTS_MAX_BYTES; an event at frame 1 with a
+           frame open: AZH_E_ORDER) and drops it however it ends. A core error at an event ends the batch before that frame, frames_run
+           counting the frames before it, the text starting "frame N: ". Also dropped by azh_close, azh_reset and both state loads. */
 int azh_stats(struct azh_stats *out);
 int azh_abi_layout(azh_layout *out);
 const char *azh_error(void);

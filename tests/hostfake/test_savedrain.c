@@ -59,6 +59,10 @@ void azh_log(int level, const char *fmt, ...)
     (void)fmt;
 }
 
+void azh__events_drop(void)             /* ABI 11: the loads drop the camera / NFC event list */
+{
+}
+
 int64_t azh__vblanks_total(void)
 {
     return vblanks;
