@@ -20,18 +20,26 @@ seed) and one new file to write. Both work after `state=` and after `load_state`
 restore says so in `docs/USING.md` and the test pins that behaviour.
 
 ## Evidence
-none yet
+- 2026-12-22 11:11 reproduced on lazpy.4, Mac and PC, same results (`docs/reviews/p16-sd-report.md`; runs/p16/sd/). The real fault is wider: a state holds the
+  SAVER's absolute SD folder path, so a restore in another workdir reads and writes the saver's folder. If that folder is gone, every new
+  open fails, which matches the old report's symptom. Same instance, or the same workdir path: works.
+- 2026-12-22 11:11 cause read in Azahar: open files are saved with folder placeholders (`FileUtil::Path::make`), but the archives save the raw path
+  (`archive_sdmc.h:50,82`, `archive_sdmcwriteonly.h:68`, `archive_nand.h:53,106`, `savedata_archive.h:46`, `archive_systemsavedata.h:59`,
+  `archive_source_sd_savedata.h:54`, `archive_extsavedata.h:90`). Likely core fix: use the same helper there; goes into lazpy.5 (plan part B).
 
 ## Pointers
 - Restore order of the SD folder and the state: `docs/USING.md` (search "restores the SD snapshot").
+- Report: `docs/reviews/p16-sd-report.md`; lane branch p16-sd (0198447): test app testapp-sdopen, and a Python warning whose test was never run
 - Review: none yet
 
 ## Lessons and notes
 Read this part only when you work on this item.
 - Measured 2026-12-10 on the PC with v1.4.0 and core 2126.2-lazpy.3. NOT re-tested on v1.5.0 or lazpy.4: do that first.
 - Symptom: opening a new file to read and a new file to append both have no effect. Handles opened before the save still write.
-- Not root-caused. Two guesses: the guest's file open fails, or the SD archive is not mounted again after the SD folder is
+- (superseded by Evidence) Two early guesses: the guest's file open fails, or the SD archive is not mounted again after the SD folder is
   replaced under it.
 - Our test app does not cover it: `testapp/source/sdlog.c` opens its files once, at start. The test needs an app that
   opens a file on a button press.
 - Way round it until then: boot and walk to the place, instead of restoring, when the app must open a new file.
+- Way round it, better: restore in the same workdir path as the run that saved it. Two copies started from one state in other workdirs share the saver's folder.
+- NAND, save data and ext-save paths have the same code but were not tested. Both peer sessions that use states were told on 2026-12-22.
