@@ -605,3 +605,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-22	laz-1600 fix round of the as-built review: S1, S2, N1-N4, N8, N9	phase-16	a5de94300fd7ab007	sonnet	build	build	20:44	20:54	0.16	transcript
 2026-12-22	laz-1600 fix round merged, full suite judged, gate_c port, Windows core built and its gates, brief for the Windows rows, save	phase-16	main	opus	main	build	20:45	21:15	0.50	date
 2026-12-22	laz-1600 Windows rows of phase 16 on the PC: core gate, camera, tags, live, states, wireless, end to end, N9	phase-16	a4034e133df453f0f	sonnet	build	build	21:34	21:55	0.34	transcript
+2026-12-22	laz-1600 Windows gates finished, slot queue and four test repairs, Windows lane landed, Linux scripts lane started, save	phase-16	main	opus	main	build	21:15	21:58	0.72	date
