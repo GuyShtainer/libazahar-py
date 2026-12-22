@@ -10,7 +10,10 @@ disconnect, unbind, `udsExit`) and A works again; **START** leaves, then ends.
 network N turns after the first joiner came), `eject_at=N` (host ejects node 2 once, N turns after the first joiner),
 `flood=1` (60 turns after linking, one turn sends 600 packets), `bad=1` (60 turns after linking, a second `udsBind` on the
 same channel; Azahar stops the emulator there, on purpose), `id=N` (1 to 255: the host marks its network with it, the joiner
-joins only a network with it; without it the first one found), `seats=N` (host: a network for 2 or 3 nodes, 3 without it).
+joins only a network with it; without it the first one found), `seats=N` (host: a network for 2 or 3 nodes, 3 without it),
+`spec=1` (joiner: joins as a spectator, which only listens; its node id is 0), `to=N` with `to_at=N` (once, `to_at` turns after
+linking: one packet to node `to` alone, 1 to 3, and a turn later one to node 1; a log line `to node= counter= rc=` for each, and
+only a send that worked uses up its counter), `big=1` (pulls with room for the largest packet, 1478 bytes, instead of 256).
 An unknown word, a value out of range or no file: `rc_init = 0xFFFFFFFF`, stays closed.
 Joiner: scans each turn until it finds a network, connects, and scans again when its status turns to 3.
 While two or more nodes are linked, each side sends 32 bytes every 6 loop turns by broadcast (`u32 magic, u32 node_id,
