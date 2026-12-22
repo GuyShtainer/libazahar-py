@@ -10,14 +10,14 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
-| laz-1600: PC gate W3 again on the new Windows core, now with the test apps' .elf files (`runs/p16/stepb/pc-gate.sh 3`, log runs/p16/stepb/pc-gate.log, started 21:14) | PC, D:/lazpy/p8/p16-w, holds pc.lock | main | - | the log ends with "== done" or "== STOPPED" |
+| laz-1600: PC gate 4, the fast suite on the PC (`runs/p16/stepb/pc-gate.sh 4`, log runs/p16/stepb/pc-gate-4.log) | PC, D:/lazpy/p8/p16-w, holds pc.lock | main | - | the log ends with "== done" or "== STOPPED" |
 
 Cores lazpy.5: Mac in build-core; Windows D:/lazpy/p16/r5/tree/build-dev-r5/azahar_lazpy_dev.dll. Old cores: runs/p16/core-lazpy4, D:/lazpy/p16/core-lazpy4.
 live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. W3 is right with "gate_c: 28 passed, 0 failed" (already seen once, 21:13) and phase 13 "31/32 PASS, 1 SKIP, 0 FAIL", golden equal. W1 and W2 are green (runs/p16/stepb/pc-gate-2.log): make check, 308441 host checks, 40 exports equal, 21 names, version 2126.2-lazpy.5, 0 key strings. A check that is still red with the .elf files there is a real finding: read out/e13.log on the PC. Write the result into item 1600.
-2. `bash runs/p16/stepb/pc-gate.sh 4 > runs/p16/stepb/pc-gate-4.log 2>&1` in the background: the fast suite on the PC, 0 failed and only skips that skips_check knows.
+1. W1 to W3 are green on the Windows core (item 1600, 21:33). Do not repeat them.
+2. Gate 4, the fast suite on the PC: 0 failed and only skips that skips_check knows. Write the result into item 1600.
 3. One fresh sonnet lane with docs/briefs/p16-pc.md (all owed Windows rows: core gate, camera, tags, live, states, wireless, end to end 33 to 40, the N9 socket check, drive letters with a space). First `git worktree add -b p16-pc .claude/worktrees/p16-pc main`, link vendor, dl and build-core, a storage row for the worktree and for runs/p16/pc, and the main sha in the brief. Two emulator copies at most on the PC, never touch WSL.
 4. When our PC work is done tell the peers "3DS MCP" and "3DP" once.
 5. At a load under 10, still owed on the Mac: `bash runs/p16/stepb/gates.sh 1` (G1 was red only in its two load times, 3.50 and 2.74 s, limit 2.5, at load 32) and the same gate on the old core to compare; tests/python/test_state.py (6.84 s at load 50 in the full suite, its only red); the memory rows in test_reset_live.py and test_raw_state_live.py.

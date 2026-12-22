@@ -99,6 +99,12 @@ class Context:
         return Emulator(self.app, workdir, sd_seed=seed, core=self.core,
                         elf=self.elf if self.elf.is_file() else None, **kwargs)
 
+    def close_emu(self) -> None:
+        """Close the emulator checks 2 to 5 share, when it is open."""
+        if self.emu is not None:
+            self.emu.close()
+            self.emu = None
+
     def seed(self, name: str, **control: object) -> Path:
         """A fresh SD seed folder under out/ holding the test app's control file."""
         import testapp_log
@@ -279,6 +285,7 @@ def same_shot(live_shot: dict, replay: dict, label: str) -> str:
 
 def check_live(ctx: Context) -> str:
     """7. A live session does the same in verbs (search, narrow, reset); live recipe replays to the same hashes."""
+    ctx.close_emu()                 # the session and its replay are two copies: a third would wait where the cap is two
     live = Live(ctx)
     shutil.rmtree(live.root, ignore_errors=True)
     name = "e2e"
@@ -314,9 +321,7 @@ def check_live(ctx: Context) -> str:
 def check_golden(ctx: Context) -> str:
     """8. A default run in the same workdir afterwards matches the golden digests (tests/data/p11-golden.json)."""
     from libazahar import Buttons
-    if ctx.emu is not None:
-        ctx.emu.close()
-        ctx.emu = None
+    ctx.close_emu()
     inputs = []
     for frame, spec in GOLDEN_INPUTS:
         buttons = Buttons(0)
