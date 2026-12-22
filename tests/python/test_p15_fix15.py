@@ -28,6 +28,17 @@ AUTH_THREAD_WONT_START = ("orig = h.threading.Thread.start\n"
                           "        raise RuntimeError(\"can't start new thread\")\n"
                           "    return orig(self)\n"
                           "h.threading.Thread.start = planted\n")
+# last.json cannot be written, and neither can its marker (out of memory both times)
+MARKER_RAISES = ("orig_json, orig_text = h._write_json, h.Path.write_text\n"
+                 "def planted_json(path, *args, **kwargs):\n"
+                 "    if h.Path(path).name == 'last.json':\n"
+                 "        raise MemoryError()\n"
+                 "    return orig_json(path, *args, **kwargs)\n"
+                 "def planted_text(self, *args, **kwargs):\n"
+                 "    if self.name == 'last.json.failed':\n"
+                 "        raise MemoryError()\n"
+                 "    return orig_text(self, *args, **kwargs)\n"
+                 "h._write_json, h.Path.write_text = planted_json, planted_text\n")
 # a bug outside the dispatch: the write of last.json raises something it does not catch
 LAST_WRITE_RAISES = ("def planted(self, reply):\n"
                      "    raise RuntimeError('planted: outside the dispatch')\n"
@@ -47,7 +58,8 @@ def test_3b_a_connection_whose_thread_cannot_start_is_dropped_the_holder_lives(c
     _patched(monkeypatch, AUTH_THREAD_WONT_START)
     assert cli("live", "start", "f3b", cli.app)[0] == 0
     (_folder("f3b") / "nothread").write_text("x")
-    assert cli("live", "do", "f3b", "wait 1", "--embed", "none")[0] != 0
+    code, dropped = cli("live", "do", "f3b", "wait 1", "--embed", "none")
+    assert code == 13 and "still runs" in dropped["error"]["message"], dropped      # not "ended: holder-died" (14)
     (_folder("f3b") / "nothread").unlink()
     code, status = cli("live", "do", "f3b", "wait 1", "--embed", "none")
     assert code == 0 and status["ok"], status
@@ -81,6 +93,36 @@ def test_4_a_failed_flush_before_a_new_segment_is_named_for_good(cli, monkeypatc
     assert code == 0 and later["recipe_incomplete"] == [1] and "recipe_failed" not in later, later
     code, stopped = cli("live", "stop", "f4")
     assert code == 0 and stopped["end"]["recipe_incomplete"] == [1], stopped
+
+
+@pytest.mark.parametrize("verb", ["load-state", "reset"])
+def test_4_a_disk_that_is_bad_for_the_new_file_too_does_not_end_the_session(cli, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+                                                                           verb: str) -> None:
+    _patched(monkeypatch, "")
+    assert cli("live", "start", "f4c", cli.app)[0] == 0
+    state = tmp_path / "s.state"
+    assert cli("live", "save-state", "f4c", state, "--embed", "none")[0] == 0
+    blockers = [_folder("f4c") / f"recipe-{n}.txt.tmp" for n in (1, 2)]
+    for blocker in blockers:
+        blocker.mkdir()
+    args = (state, "--no-show", "--embed", "none") if verb == "load-state" else ("--embed", "none")
+    code, moved = cli("live", verb, "f4c", *args)
+    assert code == 0 and moved["recipe_failed"] is True, moved                      # the guest moved on: the session lives
+    for blocker in blockers:
+        blocker.rmdir()
+    code, later = cli("live", "do", "f4c", "hold A 2", "--embed", "none")
+    assert code == 0 and "recipe_failed" not in later, later
+    assert any(row[1] != "0" for row in records(_folder("f4c") / "recipe-2.txt")), "the next flush wrote the new file"
+    assert cli("live", "stop", "f4c")[0] == 0
+
+
+def test_7_a_marker_that_cannot_be_written_does_not_end_the_session(cli, monkeypatch: pytest.MonkeyPatch) -> None:
+    _patched(monkeypatch, MARKER_RAISES)
+    assert cli("live", "start", "f7m", cli.app)[0] == 0
+    code, reply = cli("live", "do", "f7m", "wait 1", "--embed", "none")
+    assert code == 0 and reply["last_json_failed"] is True, reply
+    assert cli("live", "do", "f7m", "wait 1", "--embed", "none")[0] == 0
+    assert cli("live", "stop", "f7m")[0] == 0
 
 
 def test_4_a_recovered_disk_writes_the_old_segment_before_the_new_one(cli, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

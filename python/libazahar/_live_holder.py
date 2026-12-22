@@ -410,7 +410,10 @@ class Holder:
         self.recipe = Recipe(self.dir / f"recipe-{self.segment}.txt", header, base)
         if not first:
             self.recipe.record(1, self.held, force=True)
-        self.recipe.flush()
+        if first:
+            self.recipe.flush()                             # a boot whose folder cannot be written fails here
+        else:
+            self._flush_recipe()                            # the guest is already loaded or reset: recipe_failed, not an end
 
     def _session_frame(self) -> int:
         assert self.recipe is not None
@@ -597,8 +600,8 @@ class Holder:
             self.last_json_failed = True                    # ``last`` refuses until a write works (a stale file may survive)
             try:
                 (self.dir / LAST_FAILED_MARK).write_text("1")       # the client's own read of last.json looks for it
-            except OSError:
-                pass
+            except Exception as mark_exc:                    # also MemoryError: the call ran, so its reply must go out
+                _log(f"holder: {LAST_FAILED_MARK} failed: {type(mark_exc).__name__}: {mark_exc}")
             reply["last_json_failed"] = True
             try:
                 os.unlink(self.dir / "last.json")
@@ -726,7 +729,8 @@ class Holder:
         complete = result is None or ((frames == comp.frames or until_hit) and stopped not in ("fault", "guest_exited"))
         if (until_hit or stop is not None) and frames < comp.frames:
             self.held = _held_by(held_before, [pair for pair in comp.items if pair[0] <= frames + _open_frame(result)])
-            if comp.shots and comp.shots[-1] > frames:      # the automatic last shot was past the stop: shoot where it stopped
+            # the automatic last shot was past the stop: shoot where it stopped, unless no frame exists yet (the host refuses)
+            if comp.shots and comp.shots[-1] > frames and (frames or self.have_frame):
                 shots.append(self._take_shot(number))
         elif complete:
             if self.exact:
