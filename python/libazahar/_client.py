@@ -13,7 +13,7 @@ import time
 from dataclasses import dataclass
 from multiprocessing.connection import Connection
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 from . import _abi, _job, _map, _slots
 from .errors import GuestError, HostCrashed, HostError, HostTimeout, LibAzaharError, attach_evidence, from_code
@@ -21,6 +21,7 @@ from .errors import GuestError, HostCrashed, HostError, HostTimeout, LibAzaharEr
 __all__ = ["Wait", "WorkerClient", "worker_argv", "tail_lines"]
 
 _WIN = sys.platform == "win32"
+BATCH_OPS = ("run", "net_run")          # a guest that exits during one of these is an outcome, not an error
 POLL_S = 0.1
 MAX_POLLS = 10 ** 9
 REAP_S = 5.0
@@ -63,24 +64,28 @@ def tail_lines(path: Path, count: int = TAIL_LINES) -> str:
 
 class WorkerClient:
     """One worker process and its pipe. ``request`` returns ``("ok", payload)`` or, when the guest exited during a
-    ``run``, ``("exited", info)``; every other outcome raises a LibAzaharError.
+    ``run`` or ``net_run``, ``("exited", info)``; every other outcome raises a LibAzaharError.
 
     ``slot`` (step E): ``None`` takes a machine-wide slot (``_slots.acquire``) only for the real worker (``argv`` is
     None); ``True`` takes one for a fake worker too; ``False`` never does. So the pure tests, which pass no keyword,
     never touch the real slot folder or the cap. The worker inherits the slot's lock fd (``pass_fds``; its number is
     ``argv[3]``) and the parent closes its copy right after ``Popen``: the slot is free the moment the worker dies,
     however it dies; the parent never holds a lock, so a parent killed with SIGKILL leaks nothing; ``close()`` frees
-    the slot by reaping the worker. ``<workdir>/slot.txt`` records the slot after ``Popen``."""
+    the slot by reaping the worker. ``<workdir>/slot.txt`` records the slot after ``Popen``. A ``_slots.Slot`` is a slot
+    the caller already holds: the worker inherits it the same way, and this class never releases the caller's copy, on
+    success or on failure (the caller may boot a second worker on it)."""
 
     def __init__(self, workdir: Path, map_path: Path, log_path: Path, env: Dict[str, str],
-                 argv: Optional[Callable[[int], List[str]]] = None, slot: Optional[bool] = None) -> None:
+                 argv: Optional[Callable[[int], List[str]]] = None,
+                 slot: "Union[bool, _slots.Slot, None]" = None) -> None:
         self.workdir = Path(workdir)
         self.map_path = Path(map_path)
         self.log_path = Path(log_path)
         self.err_path = self.workdir / "worker.err"
         self._env = dict(env)
         self._argv = argv
-        self._take_slot = (argv is None) if slot is None else bool(slot)
+        self._given_slot = slot if isinstance(slot, _slots.Slot) else None
+        self._take_slot = (argv is None) if slot is None else self._given_slot is None and bool(slot)
         self._proc: Optional[subprocess.Popen] = None
         self._conn: Optional[Connection] = None
         self._map: Optional[_map.HostMap] = None
@@ -141,23 +146,26 @@ class WorkerClient:
             self.map_path.unlink()
         except FileNotFoundError:
             pass
-        slot = _slots.acquire() if self._take_slot else None        # may wait; nothing to undo if it raises
+        if self._given_slot is not None and self._given_slot.fd < 0:
+            raise HostError("the slot given to this emulator is already released")
+        own = _slots.acquire() if self._take_slot else None         # may wait; nothing to undo if it raises
+        slot = own if self._given_slot is None else self._given_slot
         try:
             parent, child = multiprocessing.Pipe(duplex=True)
         except BaseException:
-            if slot is not None:
-                slot.release()
+            if own is not None:
+                own.release()
             raise
         try:
             self._proc = self._popen(child.fileno(), slot)
         except BaseException:
             parent.close()
             child.close()
-            if slot is not None:
-                slot.release()
+            if own is not None:
+                own.release()
             raise
-        if slot is not None:
-            slot.release()                  # the worker keeps the lock
+        if own is not None:
+            own.release()                   # the worker keeps the lock
         child.close()
         self._conn = parent
         if slot is not None:
@@ -317,7 +325,7 @@ class WorkerClient:
         message = self._message()
         self._reap()
         if code == _abi.AZH_EXIT_GUEST_EXITED:
-            if op == "run":
+            if op in BATCH_OPS:
                 total = hostmap.frame_total() if hostmap is not None else frame_before
                 frames = max(total - frame_before, 0)
                 return "exited", {"frames": frames, "frame_total": total, "message": message or "",

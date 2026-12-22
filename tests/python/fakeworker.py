@@ -111,6 +111,8 @@ def main():
             return 0
         if op == "run":
             reply = handle_run(view, conn)
+        elif op == "net_run":
+            reply = handle_run(view, conn), args[2]
         elif op == "save_state" and MODE == "exit10":
             message(view, "exiting during the drain")
             os._exit(10)

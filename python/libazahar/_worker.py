@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import ctypes
 import faulthandler
+import functools
 import os
 import select
 import sys
@@ -26,6 +27,8 @@ if _WIN:
     from multiprocessing.connection import PipeConnection
 MAX_REQUESTS = 1 << 40
 _REC_BYTES = 4 * _abi.AZH_INPUT_INTS
+MAC_BYTES = 6
+NET_TAKE_BYTES = 8 * 1024 * 1024         # as large as the host's own packet buffer, so a take always fits
 
 
 def _c_str(text: str) -> bytes:
@@ -87,6 +90,17 @@ def _event_array(events: Sequence[Tuple[int, int, int, int, int, Optional[bytes]
     return out
 
 
+def _run_batch(lib: ctypes.CDLL, records: bytes, batch_bytes: bytes) -> _abi.Result:
+    """One ``azh_run`` of the packed input ``records`` and the packed ``azh_batch``."""
+    count = len(records) // _REC_BYTES
+    buf = ctypes.create_string_buffer(bytes(records), max(len(records), 1))
+    batch = _abi.Batch.from_buffer_copy(batch_bytes)
+    result = _abi.Result()
+    _host.call(lib, "azh_run", ctypes.cast(buf, ctypes.c_void_p) if count else None, count, ctypes.byref(batch),
+               ctypes.byref(result))
+    return result
+
+
 def _op_run(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Any:
     """One batch. With a third argument (a file path, or None) the batch's audio is captured there and the reply is
     ``(result bytes, stereo frames, rate)``; without it the reply is the result bytes alone. The optional fourth is the
@@ -95,17 +109,12 @@ def _op_run(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Any:
     audio_path = args[2] if len(args) > 2 else None
     events = args[3] if len(args) > 3 else ()
     event_array = _event_array(events)      # this and ``events`` stay referenced until azh_run has returned
-    count = len(records) // _REC_BYTES
-    buf = ctypes.create_string_buffer(bytes(records), max(len(records), 1))
-    batch = _abi.Batch.from_buffer_copy(batch_bytes)
-    result = _abi.Result()
     if audio_path:
         _host.call(lib, "azh_audio_capture", _c_str(audio_path))
     try:
         if events:
             _host.call(lib, "azh_events", event_array, len(events))
-        _host.call(lib, "azh_run", ctypes.cast(buf, ctypes.c_void_p) if count else None, count, ctypes.byref(batch),
-                   ctypes.byref(result))
+        result = _run_batch(lib, records, batch_bytes)
         if not audio_path:
             return bytes(result)
         frames, rate = ctypes.c_int64(0), ctypes.c_int32(0)
@@ -114,6 +123,42 @@ def _op_run(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Any:
     finally:
         if audio_path:
             lib.azh_audio_capture(None)     # stop and close the file; a failure here must not hide the real error
+
+
+def _op_net_enable(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    """Switch local wireless on with the 6-byte address ``args[0]``, or off with None. An all-zero address is refused here,
+    because the host does not check it: a copy that is still connecting would take another's node list as its own."""
+    (mac,) = args
+    if mac is not None and (len(mac) != MAC_BYTES or not any(mac)):
+        raise ValueError(f"an address is {MAC_BYTES} bytes and not all zero")
+    _host.call(lib, "azh_net_enable", _byte_pointer(mac))
+
+
+def _op_net_state(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, int, int, int]:
+    """``(open, open by the guest, connection status, node id)`` of local wireless."""
+    out = (ctypes.c_int32 * 4)()
+    _host.call(lib, "azh_net_state", out)
+    return int(out[0]), int(out[1]), int(out[2]), int(out[3])
+
+
+@functools.lru_cache(maxsize=None)
+def _net_take_buffer() -> Any:
+    """The buffer packets are taken into: made at the first ``net_run``, then used for the worker's whole life."""
+    return (ctypes.c_uint8 * NET_TAKE_BYTES)()
+
+
+def _op_net_run(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[bytes, bytes]:
+    """One batch between the packets it gets and the packets it sent: ``(records, batch bytes, packets)`` in,
+    ``(result bytes, packets out)`` back. No packets, no put: the host refuses even an empty one while a frame is open.
+    A failed put raises before the batch runs and must not be sent again (the packets before the refused one are in the
+    guest); after a failed batch there is nothing to take."""
+    records, batch_bytes, packets = args
+    if packets:
+        _host.call(lib, "azh_net_put", _byte_pointer(packets), len(packets))
+    result = _run_batch(lib, records, batch_bytes)
+    buf, length = _net_take_buffer(), ctypes.c_int32(0)
+    _host.call(lib, "azh_net_take", buf, NET_TAKE_BYTES, ctypes.byref(length))
+    return bytes(result), ctypes.string_at(buf, length.value)
 
 
 def _op_set_input(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
@@ -283,7 +328,8 @@ def _op_close(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
     _host.call(lib, "azh_close")
 
 
-_OPS = {"start": _op_start, "run": _op_run, "set_input": _op_set_input, "shot": _op_shot,
+_OPS = {"start": _op_start, "run": _op_run, "net_enable": _op_net_enable, "net_run": _op_net_run,
+        "net_state": _op_net_state, "set_input": _op_set_input, "shot": _op_shot,
         "save_state": _op_save_state, "load_state": _op_load_state, "raw_save": _op_raw_save,
         "raw_load": _op_raw_load, "read": _op_read, "write": _op_write,
         "threads": _op_threads, "regs": _op_regs, "set_reg": _op_set_reg, "step": _op_step, "break": _op_break,
