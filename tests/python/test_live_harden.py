@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import json
 import os
-import threading
 import time
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
@@ -178,12 +177,14 @@ def test_alone_appearing_during_a_do_ends_the_session_after_it(cli, tmp_path: Pa
                                                                monkeypatch: pytest.MonkeyPatch) -> None:
     marker = _alone(tmp_path, monkeypatch, False)
     monkeypatch.setenv("LAZ_FAKE_RUN_S", "2")
+    monkeypatch.setenv("LAZ_FAKE_RUN_TOUCH", str(marker))      # appears once the step runs, however slow the client is
     code, ready = cli("live", "start", "a3", cli.app, "--sd-seed", _seeded(tmp_path))
     assert code == 0, ready
-    threading.Timer(0.7, lambda: marker.write_text("x")).start()
+    assert not marker.exists()
     code, did = cli("live", "do", "a3", "wait 3", "--embed", "none")
     assert code == 0 and did["frames"] == 3, did
-    end = _end_of(_folder("a3"), 5)
+    assert marker.exists()
+    end = _end_of(_folder("a3"), 15)
     assert end and end["reason"] == "alone" and end["exit_code"] == 0, end
     assert _gone(ready["pid"], 5)
     code, _ = cli("live", "copy-sd", "a3", "testapp/log.txt", tmp_path / "alone-out.txt")
