@@ -6,7 +6,7 @@ Standing rules: `docs/map/rules.md` (read first). Golden rules: `~/.claude/pytho
 Plan: `docs/plans/phase-16-a.md` sections 0, **2.3, 2.4, 2.5 (forms and texts are frozen: read them whole)**, 4.4, 4.5, rows T14 and T15 of section 6.
 Item: `docs/status/lazpy/1-in-progress/1600-phase-16-guest-devices.md` (also 1630, 1640). Review it answers: `docs/reviews/p16-review.md`; tag rules and the exact docs text: `docs/reviews/p16-ip-report.md` "Conditions", "Name", "Wording".
 Stop rule: if the code contradicts an anchor below, stop and report. Lines move: grep each anchor first. Commit in the lane per step, before the gate; identity
-`Guy Shtainer <293649481+GuyShtainer@users.noreply.github.com>`, trailer `Co-Authored-By: <model> <noreply@anthropic.com>`, exact paths. No push, no `git stash`, no merge, no agents.
+`Guy Shtainer <293649481+GuyShtainer@users.noreply.github.com>`, trailer `Co-Authored-By: Claude Code <noreply@anthropic.com>`, exact paths. No push, no `git stash`, no merge, no agents.
 Machine: Mac. Every emulator run goes under the lock: `sh tools/maclock.sh wait p16-ql 7200`, then `release p16-ql`, per run. Stop only processes and sessions you started. No core build.
 Disk: `df -h /System/Volumes/Data` first; stop below 8 GB free. Run output only in `<MAIN>/runs/p16/ql/`, live sessions in a root of your own (as the live tests do); delete them when done.
 
@@ -15,7 +15,7 @@ Lane L1's cache-folder lines in `live.py` stay as they are. **Do not touch:** `e
 `conftest.py`, `__init__.py`, skip lists, `.github/`, `docs/map/`, `docs/status/`, `docs/storage/`. Protocol 8 carries only the keys below; nothing for wireless. No key flag of any kind; names say `nfc`; tags only from `make_test_tag`.
 
 ## Steps
-0. **Setup.** The main loop has made the worktree and its `vendor`, `dl` and `build-core` links, on a base that holds P and hf. In `<WT>`: `make`, then link `<MAIN>/build/testapp.3dsx`, `testapp.elf`, `testapp-camnfc.3dsx`, `testapp-camnfc.elf` into `build/`.
+0. **Setup.** The main loop has made the worktree and its `vendor`, `dl` and `build-core` links, on a base that holds P and hf. In `<WT>`: `make`, then link `<MAIN>/build/testapp.3dsx`, `testapp.elf`, `testapp-camnfc.3dsx`, `testapp-camnfc.elf`, `testapp-probe.3dsx`, `testapp-probe.elf` (the open-frame live test needs them) into `build/`.
    Then grep every name you build on, and **stop and report if one is missing or different**: `Emulator(camera=, nfc=)`, `set_camera(picture, which="all")`, `nfc_place`, `nfc_remove`, `nfc_read`, `nfc_state`, `run(camera=, nfc=)`, `RunResult.frame_open`,
    `libazahar.nfc.make_test_tag(path=None, *, serial, name, character_id, app_id, app_data)`, `libazahar._picture_in.WHICH`, `tests/python/p16live.py` `need_p16_core`.
 1. **`_cli.py`** (`_check_batch` :235, `_run_once` :252, `--mic` :569, `main` :607).
@@ -44,10 +44,10 @@ Lane L1's cache-folder lines in `live.py` stay as they are. **Do not touch:** `e
    `--elf` and `--watch g_camnfc:168` (the witness: the 42 words after the last frame; also compare the last shot):
    - camera, `mode=camera`: start `--camera A`; `do "wait 60"`; `save-state S`; `camera B`; `do "wait 60"`; `load-state S`; `do "wait 60"`. Replay the printed commands of segments 1 and 2: words and shot equal, and B's CRC is in them. Segment 2 opens with `# camera:` B.
    - tag, `mode=nfc write=1 again=1`: start; `do "wait 60"`; `nfc place`; `do "wait 120"`; `nfc remove --out F`; `do "wait 30"`. Replay: words, shot and SD log equal (the live copy of the log may lack its last line). F holds 0xD8 in the app area (0x0DC, 0xD8 bytes).
-   - T15 on `<OLD>`: `live camera`, `live nfc ... state` and `run --nfc` give exit 13 and "camera / nfc needs core lazpy.5"; the session lives on. The core comes from the fixture `old4_core` (lane SD's, `LAZ_CORE_OLD4`; not in `conftest.py` yet: stop and report), without `need_p16_core`.
+   - T15 on `<OLD>`: `live camera`, `live nfc ... state` and `run --nfc` give exit 13 and "camera / nfc needs core lazpy.5"; the session lives on. The core comes from the fixture `old4_core` (lane SD's, `LAZ_CORE_OLD4`; in `conftest.py` since the SD merge), without `need_p16_core`.
    - **Plants, each RED, then removed:** FRAME one too low (T14: the `state` lines of the app's log carry its loop count, so the tag session shows it); `needed=8` dropped (T15); `_trim` keeps late lines (fast).
 8. **Docs.** `docs/USING.md`: 2a (:43: the flags, `make-test-tag`), 2b (:100: verbs, `--camera`, protocol 8, status keys), new "12e. Camera" and "12f. NFC tags" after 12d (:729) and before "12. " (:744), 10 and 10b (plan 2.4's table), 10a (a row: a tag's dates and bytes repeat on
-   one machine, never compared between two), 19 (the refusals of plan 2.5), 20 (signatures from P's code). 12e says: the inner camera is mirrored by default, effects do nothing, both outer lenses at once is untested, the computer's camera is never opened.
+   one machine, never compared between two), 19 (the refusals of plan 2.5), 20 (signatures: `docs/reviews/p16-p-report.md`, last section; `run_until` takes `camera=` and `nfc=` too), 12e (a 2048x2048 photo takes about 15 s to read: resize big photos first). 12e says: the inner camera is mirrored by default, effects do nothing, both outer lenses at once is untested, the computer's camera is never opened.
    Both say, one sentence each: when a run stops early, the changes planned for later frames are not made, so give them again with new frame numbers; when a change is refused at frame N, the frames before it have run and the earlier changes stay (exit code 13, or 2 for a bad argument).
    12f takes the "USING:" text of the IP report's "Wording" word for word, plus D1-D3 in plain words. `README.md` `## Legal` (:195) gets its "README Legal, add:" sentence word for word. The brand name appears once in USING and once in README, lower case, as the IP report's
    "Name" says, and nowhere else you write. No word on dumping, decrypting or downloading a tag, no tool that does, no real character number. `STATUS.md`: one line, "works in the emulator on the Mac; PC run pending". No release note.
