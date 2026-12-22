@@ -25,6 +25,7 @@ Section 1 of `docs/plans/phase-16-a.md` and of `docs/plans/phase-16-b.md`.
 - 2026-12-22 11:49 lane G merged: `_picture_in.py` reads a user's PNG, array or tuple for the camera (26 tests, a planted wrong filter turns 5 red), and a live session start now counts 0.9 GB of RAM per copy, not 0.6. A 2048x2048 PNG in the slowest filter takes 15 s on the busy Mac, so USING (lane QL) says: resize a big photo first. The Windows-only exit 13 test still has to run on the PC.
 - 2026-12-22 11:59 H merged: host ABI 11, five camera and NFC calls and azh_events, frame_open, AZH_MAX_FIELDS 256. On main: make check, test-host 308378 checks, savedrain and guestbind 0 failed, five pytest files 65 passed 7 skipped. Fake cores only: no real core has run the calls, and make win64 has not run. Lane C2 and P bind to its choices (docs/reviews/p16-h-report.md).
 - 2026-12-22 11:59 briefs C2, P, QL, W2, W3, L4, W5a, W5b written, 15 plan holes fixed in the two parts (docs/reviews/p16-ra2-report.md, p16-rb2-report.md).
+- 2026-12-22 12:14 the last five briefs are written: step B with the rehearsal, E, W6, L3, R (report docs/reviews/p16-plan-c-report.md, with the gaps it ruled on). Main loop: one wrong name in p16-w5a.md corrected.
 
 ## Pointers
 - Plan: part A `docs/plans/phase-16-a.md` and part B `docs/plans/phase-16-b.md`

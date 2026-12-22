@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 12:06 (main loop; phase 16: wave 1 and the wireless host lane running, last briefs being written)
+As of: 2026-12-22 12:14 (main loop; phase 16: wave 1 and the wireless host lane running, all briefs written)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -14,7 +14,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | laz-1620 W1 wireless test app (brief docs/briefs/p16-w1.md) | .claude/worktrees/p16-w1 | a5a87fbd41a049155 | sonnet | report in /tmp/libazahar-py-p16-w1-report.md |
 | laz-1650 L1 Linux host code, Makefile, tests (brief docs/briefs/p16-l1.md) | .claude/worktrees/p16-l1 | a8dfe4ba692bf8c67 | sonnet | report in /tmp/libazahar-py-p16-l1-report.md |
 | laz-1620 W3 wireless host calls (brief docs/briefs/p16-w3.md, base 438656b) | .claude/worktrees/p16-w3 | a845a8e41a333466f | sonnet | report in /tmp/libazahar-py-p16-w3-report.md |
-| laz-1600 planner: briefs for step B, E, W6, L3 and the as-built review | docs/briefs/ (uncommitted until read) | ad8e578c620a5f073 | opus | report in /tmp/libazahar-py-p16-plan-c-report.md |
 
 C1, SD and W1 show as "completed" while they wait for their own builds or the Mac lock; they are done only when their report file exists.
 
@@ -23,15 +22,18 @@ live-remote-out/ in the repo root is another session's; leave it.
 ## Next steps, in order
 1. As each report lands: file it in docs/reviews/, book its hours row, merge the lane, drop its worktree and storage row.
    Merge order: N, G, W1, L1, C1, H, SD, C2, W3, P, W2, L4, QL, then the rehearsal tree, W5, step B, E and W6, R, F (plan part B section 7). H is in (ABI 11): at L1's merge add
-   `host/guestev.c` to the Linux test list. `make win64 test-host` on the PC still has to run on main. A refused lazpy.4 state in lane SD is a stop for Guy.
+   `host/guestev.c` to the Linux test list. `make win64 test-host` on the PC still has to run on main (once, right after W3 is merged). A refused lazpy.4 state in lane SD is a stop for Guy.
 2. Start C2 after C1, W2 after SD and W1, L4 after L1 is merged, P after N, G, H are merged, then QL. Name the base commit in each dispatch. P waits for C2's answer to F5
    (a tag placed before the first frame): "no" means a host change first. W5 is split: W5a (below `Wireless`) then W5b. L4 needs over 30 % free memory.
-   Rehearsal tree before W5: patches 0021, 0022, 0023, 0025 in one tree and the checked-in export lists 12 -> 21 in one edit.
+   Last steps, briefs ready: docs/briefs/p16-stepb.md (part 1 = rehearsal lane, straight after W2: no core build from main between the two),
+   p16-e.md, p16-w6.md, p16-l3.md (any time after L4), p16-r.md. Fill in each "Fill in before dispatch" table from the lane reports.
+   Order: rehearsal, W5a, W5b, step B, E with W6, R. Rehearsal tree: patches 0021, 0022, 0023, 0025 in one tree and the checked-in export lists 12 -> 21 in one edit.
    One ABI bump 11, one live protocol bump 8, one core rebuild lazpy.5. Budget (Guy 2026-12-22): 2 expensive and 12 cheap agents. Legal conditions: docs/reviews/p16-ip-report.md.
 3. Run tools/pushcheck.py after every commit that adds a brief or a report: home paths, six-group addresses and private words fail it.
 4. Before any switch of the PC's shared install, tell its users first: a peer session has live sessions open there. Judge test-windows-live by its RESULT line.
    Main has local commits not pushed; no push and no release is granted for phase 16. Linux can only be proven by GitHub CI, so it needs a push grant:
-   up to 5 pushes to a branch `linux-ci`. Ask Guy once, after the Mac and PC gates pass.
+   up to 5 pushes to a branch `linux-ci` (the first makes all phase 16 commits public). Ask Guy once, after the Mac and PC gates pass;
+   in the same sitting ask whether the PC's shared install may switch to lazpy.5 after the review.
 5. From a session that does not start in it: remove the merged worktree and branch end15, and drop its row (`storage_check.py --drop`).
    laz-1660 stays open for one thing: the next release notes mention the added licence credits (amiitool, bimg, glslang C interface).
 6. Gen3D isn't running: when it returns, tell it the PC is on lazpy.4 and its own save states need a check.
