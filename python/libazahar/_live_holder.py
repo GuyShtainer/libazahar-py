@@ -248,8 +248,12 @@ class Holder:
             _log(traceback.format_exc())                     # first, so the end record's holder_log_tail shows the error's own line
             self._end(reason, error=f"{type(exc).__name__}: {exc}", **extra)
             return 0
-        threading.Thread(target=self._watch, daemon=True, name="live-watchdog").start()
-        self._loop()
+        try:
+            threading.Thread(target=self._watch, daemon=True, name="live-watchdog").start()
+            self._loop()
+        except Exception as exc:                             # an error outside a call (a thread that cannot start): end with a reason
+            _log(traceback.format_exc())
+            self._end("crashed", error=f"{type(exc).__name__}: {exc}")
         return 0
 
     def _take_holder_lock(self) -> bool:
@@ -454,7 +458,15 @@ class Holder:
                 outcome.append(False)
 
         worker = threading.Thread(target=challenge, daemon=True)
-        worker.start()
+        try:
+            worker.start()
+        except Exception as exc:                            # e.g. "can't start new thread": drop this connection, the holder lives
+            _log(f"holder: connection dropped, its thread did not start: {type(exc).__name__}: {exc}")
+            try:
+                conn.close()
+            except OSError:
+                pass
+            return False
         worker.join(client_wait_s())
         if worker.is_alive() or not outcome or not outcome[0]:
             try:
