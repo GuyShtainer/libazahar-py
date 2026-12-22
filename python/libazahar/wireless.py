@@ -274,10 +274,11 @@ class Wireless:
                 slots[index].release()                      # the worker holds it from here on
             link = cls(copies, step=step)
         except BaseException:
-            for emu in copies:
-                emu.close()
-            for slot in slots:
-                slot.release()
+            try:
+                _close_all(copies)
+            finally:
+                for slot in slots:
+                    slot.release()
             raise
         link._owned = True
         return link
@@ -453,21 +454,22 @@ class Wireless:
     # ---- closing ----
     def close(self) -> None:
         """Let the copies go: queued packets are dropped, wireless is switched off in every copy that still lives, and each may
-        run on alone. Copies that ``Wireless.open`` made are closed. Always allowed, twice too."""
+        run on alone. Copies that ``Wireless.open`` made are closed. Always allowed, twice too. When Ctrl-C (or another error)
+        interrupts it, call it again: the second call finishes the job, and ``run`` refuses in between."""
         if self._closed:
             return
-        self._closed = True
-        self._threads.shutdown(wait=True)
+        self._ended = "its close was interrupted"           # ``run`` refuses until a close gets to its end
         emus = self.copies
         try:
+            self._threads.shutdown(wait=True)
             error = self._switch_off(emus)
-        finally:
             for copy in self._members:
                 copy.inbox, copy.sent = b"", []
                 copy.emu._set_group_member(False)
+        finally:
             if self._owned:
-                for emu in emus:
-                    emu.close()
+                _close_all(emus)
+        self._closed = True
         if error is not None and not self._owned:
             raise error
 
@@ -476,6 +478,21 @@ class Wireless:
 
     def __exit__(self, *exc_info: object) -> None:
         self.close()
+
+
+def _close_all(emus: Iterable[Emulator]) -> None:
+    """Close every copy, also when one ``close()`` raises (KeyboardInterrupt included), then raise the first error. A close
+    that raised is tried once more, so that no worker stays behind."""
+    first: Optional[BaseException] = None
+    for emu in emus:
+        for _ in range(2):
+            try:
+                emu.close()
+                break
+            except BaseException as exc:
+                first = first or exc
+    if first is not None:
+        raise first
 
 
 def _wait_for_all(futures: Iterable["Future[_Part]"]) -> Optional[KeyboardInterrupt]:
