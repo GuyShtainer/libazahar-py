@@ -201,3 +201,4 @@ project.
 Windows is a trademark of the Microsoft group of companies. NVIDIA, GeForce and RTX are trademarks of NVIDIA
 Corporation. Vulkan is a trademark of the Khronos Group. They are named here only to say what this was tested on;
 this project is not affiliated with or endorsed by them.
+amiibo is a trademark of Nintendo, named here only to describe the tag format the emulated reader expects.

@@ -42,7 +42,7 @@ copied and keeps the rest of `sys/` (it refuses an SD folder that is a symlink).
 
 ## 2a. The command line
 
-`python -m libazahar --help` lists these commands (`doctor`, `run`, `info`, `live`), and each has its own `--help`. Nothing here needs more than the
+`python -m libazahar --help` lists these commands (`doctor`, `run`, `info`, `make-test-tag`, `live`), and each has its own `--help`. Nothing here needs more than the
 standard library. The package declares no console script, so use `python -m libazahar`.
 
 `python -m libazahar doctor` prints the OS, Python, the host library (path and ABI number), the core (path), the slots
@@ -89,6 +89,18 @@ gains a top-level `fault`, the `MemoryFault` as an object or `null`), and `--sd-
 either of the last two, `run` builds the SD itself before it boots (after the boot when `--state` is given) and the seed
 is not passed to the emulator. A pair with no `=` or a bad `REL` exits 2 before the working folder is made.
 
+Camera and tag flags of `run` (core lazpy.5; an older core exits 13). `--camera [WHICH=]FILE` (repeatable) is the PNG the
+guest's cameras show from the start, and `--camera-at FRAME:[WHICH=]FILE|none` (repeatable) changes it before that batch
+frame; `WHICH` is `all` (the default), `outer`, `outer_right`, `outer_left` or `inner` (section 12e). `--nfc FILE` puts a
+tag file on the reader before frame 1, `--nfc-at FRAME:FILE|none` (repeatable) puts one on or takes it off before that
+frame, and `--nfc-out FILE` writes the tag's bytes after the run, with what the guest wrote (section 12f); `--json` then
+has the key `nfc_out`. `FRAME` is the digits before the first `:`, so a Windows path works. Frames must rise and lie in 1
+to `--frames`; that, every picture and every tag file are checked before anything boots (exit 2). A file named `none` is
+given as `./none`.
+
+`python -m libazahar make-test-tag OUT [--serial N] [--name TEXT] [--character N] [--app-id N]` writes a made-up tag file
+for testing your own homebrew and prints its path and size (`make_test_tag`, section 12f).
+
 `--json` prints one object. On success: `ok`, `exit_code`, `workdir`, `result` (every field of `RunResult`, with the
 paths of the shots; arrays and bytes are left out) and `saved` (or `null`). After a guest exit: `ok` false, `exit_code`
 10, `result` filled (`stopped_by` is `guest_exited`) and `saved` `null`, with no `error`. On an error: `ok` false, `exit_code`, `workdir` (`null` when the error
@@ -109,9 +121,9 @@ keeps lines). For replaying a session's recorded inputs see section 10a (`recipe
 
 Verbs: `start NAME APP [--sd-seed DIR] [--sd-file SRC=REL]... [--sd-link SRC=REL]... [--link-min MB] [--state P]
 [--idle MIN] [--log REL] [--no-exact] [--fault die|off] [--max N] [--slot-wait S] [--boot-timeout S] [--no-wait]
-[--elf P] [--watch TARGET:BYTES]... [--motion] [--cheats FILE] [--keyboard-text TEXT] [--stereo] [--mic FILE] [--home] [--exact-watch]`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
+[--elf P] [--watch TARGET:BYTES]... [--motion] [--cheats FILE] [--keyboard-text TEXT] [--stereo] [--mic FILE] [--home] [--exact-watch] [--camera [WHICH=]FILE]...`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
 [--timeout S]`; `shot NAME`; `peek NAME TARGET LEN`; `threads NAME`; `domains NAME`; `search NAME VALUE [--width W] [--domain D]... [--limit N]`
-and `search NAME --narrow OP [VALUE]`; `reset NAME [--shot]`; `regs NAME [--tid T]`; `step NAME [N]`; `break NAME add|del|clear [ADDR|SYM]`; `watch NAME add|del|clear [SYM|ADDR[:LEN][:r|w|rw]]`; `continue NAME [FRAMES]`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `copy-sd NAME REL DEST`; `last
+and `search NAME --narrow OP [VALUE]`; `reset NAME [--shot]`; `regs NAME [--tid T]`; `step NAME [N]`; `break NAME add|del|clear [ADDR|SYM]`; `watch NAME add|del|clear [SYM|ADDR[:LEN][:r|w|rw]]`; `continue NAME [FRAMES]`; `camera NAME FILE|none [--which W]`; `nfc NAME place FILE`, `nfc NAME remove [--out F]`, `nfc NAME read --out F` and `nfc NAME state`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `copy-sd NAME REL DEST`; `last
 NAME`; `stop NAME [--keep]`; `list [--all]`; `clean [--all] [--older-than H]`; and `recipe`, which section 10a
 describes. `NAME` is 1 to 32 characters of `A-Z a-z 0-9 _ -`.
 
@@ -159,9 +171,9 @@ Limits per `do`: 36,000 frames, 4,096 steps and 64 shots, the automatic one incl
 `threads`, one object per guest thread (`tid`, `pid`, `status`, `status_name`, `core`, `priority`, `is_current`, `pc`,
 `lr`, `sp`, `cpsr`); it needs our core lazpy.2 or later (exit 13 otherwise).
 
-Live protocol number: `session.json`, `ready.json` and the `status` reply carry `protocol` (7 now; a session of an
+Live protocol number: `session.json`, `ready.json` and the `status` reply carry `protocol` (8 now; a session of an
 older version has none, which counts as 1). `until`, `drag`, `--audio` and `threads` need 2, `domains`, `search` and
-`reset` need 3, the `motion` step needs 4, `--stereo` and `--mic` need 5, the `home` step and the debugging calls need 6, and the `combo` step needs 7 (checked on `do` and `shot`, and at `start` against the holder's `ready.json`): on an older session they fail at once with exit 2, "<verb> needs live protocol N: restart the session: it
+`reset` need 3, the `motion` step needs 4, `--stereo` and `--mic` need 5, the `home` step and the debugging calls need 6, the `combo` step needs 7, and `--camera`, `camera` and `nfc` need 8 (checked on `do` and `shot`, and at `start` against the holder's `ready.json`): on an older session they fail at once with exit 2, "<verb> needs live protocol N: restart the session: it
 runs older code" (stop it and start it again). A session keeps the code it started with, so this happens after an
 upgrade of a session that was already running.
 
@@ -182,6 +194,19 @@ key is absent without `--stereo`; `--embed` adds `right_b64`). Touch steps use l
 copies the WAV into the session folder (`mic.wav`) and boots with `Emulator(mic=)` (section 12c); an unreadable file is
 exit 2 and no session. The `status` reply shows `stereo` (true/false) and `mic` (the session's copy, or null). The
 recipe header records `# stereo: on` and `# mic: PATH`, so `live recipe` replays with `--stereo` and `--mic`.
+
+**`start --camera`, `camera` and `nfc` (protocol 8, core lazpy.5; sections 12e and 12f).** `start --camera [WHICH=]FILE`
+(repeatable) sets the pictures before the boot; `camera NAME FILE|none [--which W]` changes one between two `do` calls;
+`nfc NAME place FILE` puts a tag file on the reader, `remove` takes it off and `read` leaves it on (both write its bytes
+to `--out F`), and `state` says what the reader is doing (`state`, `tag_on`). The session copies each picture and tag file
+into its own folder (`camera/`, `nfc/`), so the originals may change or go. A change is seen from the next frame that
+runs; its reply has that frame as `frame`, counted in the recipe's segment. While the session is stopped at a breakpoint
+or watchpoint all of them are refused with exit 2 ("continue or step first"); an older core gives exit 13 and the session
+lives on. `status` gains `camera` (the names of the lenses that have a picture) and `nfc` (`state` and `tag_on`; null
+while stopped and on a core without the calls). The recipe records a picture as `# camera: WHICH=PATH sha256=HEX` (shown
+from the segment's start) or `# camera-at: FRAME WHICH PATH sha256=HEX`, and a tag as `# nfc-at: FRAME PATH sha256=HEX`
+(`none` for no picture and for a removed tag). `live recipe` turns them into `--camera`, `--camera-at` and `--nfc-at`,
+leaves out a change after the last frame that ran, and adds a caveat when a copied file is missing or has changed.
 
 **`domains`, `search` and `reset` (protocol 3; our core only for the first two).** `domains NAME` returns `domains`,
 one `{"name", "base", "size"}` per run of mapped guest pages (the same list as `emu.memory.domains()`, section 12a).
@@ -545,6 +570,16 @@ A state file holds the full path of the workdir it was made in. Keep that in min
 
 Debug lists (section 12d) are never saved in a state. Python keeps its own copy of `emu.breakpoints` and `emu.watchpoints` and re-applies them after `load_state`, `load_raw_state` and `reset` (a watch range that no longer maps is dropped with a `LoadWarning`). A save fails with a `StateError` ("continue it first with run() or step()") while a debug stop is pending, and after a `step()` until the next `run()`, load or reset; the host holds the stop until then, even after the call that returned it. One residue: a state saved after any watchpoint was ever added (even one added and removed) differs from the same state with none ever set in exactly one byte of the decompressed core stream (offset 14822554 in the zstd stream after the 360-byte headers; docs/reviews/p13-c2b-report.md); it loads on a session with no lists and the guest RAM after load equals. Breakpoints alone leave no residue.
 
+Camera pictures and tags (sections 12e and 12f):
+
+| Event | Camera picture | Tag on the reader |
+|---|---|---|
+| `load_state`, `load_raw_state` | unchanged: the one your script set last | the state's tag, or none; the one that was on the reader is gone |
+| `Emulator(state=S, camera=P)` | `P` | the state's tag |
+| `Emulator(state=S, nfc=T)` | none unless `camera=` is given | `T`; refused when `S` already holds a tag |
+| `reset()` | unchanged | none (a tag given with `nfc=` at boot is not put back) |
+| a state from core lazpy.4 or older | works, as above | none |
+
 States are not integrity-checked. The state body is Azahar's own archive with no checksum, and our meta file does not
 hold one either. A state file with changed bytes may load and run wrongly instead of being refused (a few changed
 bytes in tests loaded and ran; a change in a field the loader validates is refused with a `StateError`). Keep your
@@ -559,7 +594,7 @@ meta version bump) and will still read states saved without one.
 renderer. The SD card is left as it is (make a new `Emulator` for a clean SD), and the frame counters keep going. The
 frames after a reset log the same lines as a fresh boot of the same app. A `shot()` right after `reset()` raises
 `HostError` (nothing has been drawn yet); run one frame and it works. `reset()` waits `boot_timeout` (default 300 s),
-not `timeout`, because it is a boot. If the reload fails it raises `BootError`, and the emulator is dead: only
+not `timeout`, because it is a boot. The camera pictures stay and the reader is empty afterwards (the table in section 10). If the reload fails it raises `BootError`, and the emulator is dead: only
 `close()` works. Python methods that are not yet exported by `libazahar/__init__.py` are reached through
 `libazahar.emulator.Emulator`.
 
@@ -567,7 +602,7 @@ not `timeout`, because it is a boot. If the reload fails it raises `BootError`, 
 
 `emu.save_raw_state()` returns the state as `bytes`; `emu.load_raw_state(data)` restores it. There is no SD folder and
 no file: the SD card is left as it is (a file the guest wrote after the save stays), so use `save_state` when the SD
-must go back too. The save drains the guest as `save_state` does (`k` frames run, and the frame counters move on by
+must go back too. A tag on the reader is part of the state; a camera picture is not (the table in section 10). The save drains the guest as `save_state` does (`k` frames run, and the frame counters move on by
 `k`); the load puts the frame counters back to the saved ones, so 60 frames after a raw load give the same PNG hashes,
 log lines and `frames_run` as 60 frames after a `load_state` of a file saved at the same frame. The bytes are the
 core's whole state (hundreds of MB on a real game), so keep few of them. A buffer made by another app (its sha256 is in
@@ -591,6 +626,7 @@ named here so a test does not lean on it. The last column of the table says, for
 | Console ID and Wi-Fi MAC | A fresh working folder draws them at random, so they are not fixed there. A reused folder keeps the ones it drew | the services that return the console's unique ID and MAC | from the code |
 | Working folder reuse (SD, NAND, config, shader cache) | Fixed only if the folder is the same. Use a new folder for each run you want to repeat (`fresh_sd=True` clears just the SD) | every file the app reads or writes | measured (fresh folders repeat); the rest from the code |
 | Exact inputs and fault stop | Per batch: both flags are off at the start of each batch and are not kept in a savestate. After `load_state` pass them again | `run` | measured (`test_exact_inputs_live.py`, `test_fault_live.py`) |
+| A tag's dates and bytes after the guest wrote to it | Fixed on one machine: equal runs give equal bytes, and the dates come from the guest's fixed clock. Never compare them between two machines: the core works the dates out through the machine's local time | `nfc_read`, `nfc_remove`, `--nfc-out` | measured on one Mac (`test_p16_nfc_live.py`); two machines never compared |
 | Held input across `load_state` | Kept: `load_state` does not change the held buttons, touch or circle pad, and does not restore the ones in the state. A new `Emulator(state=...)` starts with nothing held | `run` inputs, `set_input` | measured |
 
 The host's time zone: the core counts the guest clock from its fixed start time minus 2000-01-01 00:00 in the
@@ -744,6 +780,72 @@ All of this needs core lazpy.4 (the stock core and older cores raise `NeedsLazpy
 - Cost: a watch costs time in proportion to the guest's accesses to the watched pages; breakpoints that are not reached cost nothing you can measure (PC, lazpy.4 against lazpy.3 with none set: 1.007 times the median frame time; 16 listed breakpoints against none: 1.008 times; limits 1.02 and 1.05). Watches, re-measured by lane E on the test app (Mac, load 67 to 90, 3 interleaved runs of 600 frames per setting, ratios to no watches with the same `exact_watch` setting): 4 watches on the page the app writes every frame 1.05 (exact) and 1.33 (default); 4 watches on the app's stack page and two data pages 1.01 and 1.24; the runs swing by more than that between repeats (0.62 to 1.94 s for the same job), so read these as "not measurable" on this app. The worst case is a program that hammers a watched page: lane S2's spike app, 34.65 million accesses per 1000 frames to 4 watched pages, ran about 11 times slower (docs/reviews/p13-s2-report.md). Watches on cold pages cost nothing.
 - CLI: `run --break`, `--watchpoint`, `--home`, `--exact-watch` (section 2a). The live verbs are in section 2b.
 - Example: `examples/debug_break.py` (a breakpoint, `regs`, `step`, then a write watch on the test app).
+- An emulator run is not a hardware pass.
+
+## 12e. Camera
+
+The guest's cameras show PNG files or arrays that your script gives them (core lazpy.5; an older core raises
+`NeedsLazpyCore`). The computer's own camera is never opened.
+
+```python
+emu = Emulator(app, workdir, camera="room.png")                                  # all three cameras
+emu = Emulator(app, workdir, camera={"outer": "room.png", "inner": "face.png"})
+emu.set_camera("other.png", which="outer")                                       # from now on; None is black
+emu.run(600, camera=[(120, "b.png"), (300, None, "inner")])                      # before frames 120 and 300 of this batch
+```
+
+- `which` is `"all"` (the default), `"outer"` (both outer lenses), `"outer_right"`, `"outer_left"` or `"inner"`. An app that
+  uses both outer lenses at once is untested.
+- A picture is a PNG path, a numpy `(height, width, 3 or 4)` uint8 array, or `(width, height, rgb_bytes)`. A PNG must be
+  8-bit (grey, grey with alpha, RGB, RGBA or palette) and not interlaced; alpha is ignored. Sizes go from 1x1 to
+  2048x2048. A 2048x2048 photo takes about 15 seconds to read, so resize big photos first.
+- The picture is fitted to the size the guest asked for: it fills the frame, keeps its shape, and the overhang is cut
+  equally on both sides. A picture of exactly that size arrives with its pixels untouched, then in the guest's own format
+  (RGB565 or YUV422).
+- The guest gets the picture that is set when its capture completes, also when you set it in the middle of that capture.
+- The inner camera is mirrored by default, as the camera service itself sets it up; an app can turn that off.
+- Lens effects (sepia and so on), exposure and noise filters do nothing.
+- When a run stops early, the changes planned for later frames are not made, so give them again with new frame numbers.
+- When a change is refused at frame N, the frames before it have run and the earlier changes stay (exit code 13, or 2 for
+  a bad argument).
+- `RunResult.frame_open` is 1 when a debug stop ended the batch inside a frame; `set_camera` and the tag calls then raise
+  `StateError` until the next `run`.
+- Command line: `run --camera` and `--camera-at` (section 2a), `live start --camera` and `live camera` (section 2b). What a
+  savestate and a reset do to the pictures: the table in section 10.
+
+## 12f. NFC tags
+
+`nfc_place(path)` puts a tag file on the emulated NFC reader; `nfc_remove()` takes it off. The file must be in the
+plain (unencrypted) layout; anything else is refused. This project has no keys and cannot sign a tag.
+`make_test_tag()` makes a synthetic tag for testing your own homebrew. It is not a copy of any product, and it is not
+signed, so it is not meant for a real console. No tag files are included, and we do not help obtain them.
+
+The layout is that of an amiibo tag, 540 bytes. All of this needs core lazpy.5 (an older core raises `NeedsLazpyCore`).
+
+```python
+from libazahar import Emulator, make_test_tag
+tag = make_test_tag(serial=1, name="lazpy")          # bytes; path="tag.bin" also writes the file
+emu = Emulator(app, workdir, nfc=tag)                # on the reader before the first frame
+emu = Emulator(app, workdir)
+emu.nfc_wait_searching(max_frames=600)               # runs until the guest searches; returns the frames it ran
+emu.nfc_place(tag)                                   # bytes or a path
+emu.nfc_state()                                      # NfcState(state="found", tag_on=True)
+data = emu.nfc_remove()                              # takes it off and returns its bytes; nfc_read() leaves it on
+emu.run(600, nfc=[(200, tag), (400, None)])          # on before frame 200, off before frame 400
+```
+
+- A tag may be placed at any time, also before the guest searches: the guest's next search finds it.
+- The tag stays on the reader until `nfc_remove()`. Nothing takes it off after a while, so take it off yourself to test
+  what your app does when a tag leaves, at any frame you like.
+- The tag's bytes, not its file, are on the reader and in a savestate. A state names neither the tag file nor its folder,
+  and your file is never written: to keep what the guest wrote, save the bytes of `nfc_read()` or `nfc_remove()`.
+- The state is `off` (the guest has not started the reader), `ready`, `searching`, `found`, `removed`, `mounted` or
+  `partly_mounted`.
+- When a run stops early, the changes planned for later frames are not made, so give them again with new frame numbers.
+- When a change is refused at frame N, the frames before it have run and the earlier changes stay (exit code 13, or 2 for
+  a bad argument).
+- Command line: `run --nfc`, `--nfc-at` and `--nfc-out`, and `make-test-tag` (section 2a); `live nfc` (section 2b). What a
+  savestate and a reset do to the tag: the table in section 10.
 - An emulator run is not a hardware pass.
 
 ## 12. The Gen3D mapping
@@ -1038,6 +1140,8 @@ devkitARM first in `PATH`).
 - The core refuses to load on macOS older than 15.
 - Windows: a boot error naming `vulkan-1.dll` means no Vulkan driver is installed; install the GPU maker's current driver.
   A path error at start usually means a long or non-ASCII folder: clone into `C:\src`.
+- The guest never sees the picture or the tag: it has not opened the camera or the reader yet (`nfc_state()` says `off`).
+  That is not an error. A tag that comes back unchanged was never written by the guest.
 
 Errors by their opening text. Each line is the start of `str(error)`; every error raised once the worker has started ends with the
 `host.log` and newest-shot line (section 8), so look at the log first.
@@ -1059,16 +1163,29 @@ Errors by their opening text. Each line is the start of `str(error)`; every erro
 | `cannot read the option profile` | `HostError` | `LAZ_PROFILE` or the profile file is unreadable (section 14). |
 | a bad argument, such as a frame outside the range or an address | `ArgumentError` | Also a `ValueError`. Fix the call; a profile line that breaks the format names its file and line. |
 | `... needs the libazahar core (this core is stock)` | `NeedsLazpyCore` | The call needs our core: section 17, or set `LAZ_CORE`. |
+| `camera / nfc needs core lazpy.5` | `NeedsLazpyCore` | An older core, or Azahar's own: fetch ours (section 17) or set `LAZ_CORE`. |
+| `<file> is not a PNG`, or a PNG that is 16-bit, interlaced or over 2048 | `ArgumentError` | Save the picture as an 8-bit PNG that is not interlaced, at most 2048x2048 (section 12e). |
+| `unknown camera`, or one lens given twice at boot | `ArgumentError` | Use the names in the text (section 12e). |
+| a `camera=` or `nfc=` frame outside the batch, or not in rising order | `ArgumentError` | Nothing has run: fix the list. |
+| `a tag file is 540 bytes, this has N` | `ArgumentError` | Another kind of file; it is neither padded nor cut. |
+| `not a plain (unencrypted) tag file` | `ArgumentError` | Only the plain layout is read, and this project has no keys. Make a test tag (section 12f). |
+| `a tag is on the reader: nfc_remove() first` | `StateError` | Take the first tag off; also raised by `nfc=` with a state that holds one. |
+| `no tag on the reader` | `StateError` | `nfc_remove` or `nfc_read` with an empty reader; a `reset()` empties it. |
+| `a frame is open: run on first` | `StateError` | A debug stop ended the batch inside a frame (`RunResult.frame_open`): call `run` once, then change it. |
+| `frame N:` and one of the texts above | as above | A change in a `run` list was refused at that frame; the frames before it have run (sections 12e, 12f). |
+| `<verb> needs live protocol 8: restart the session` | `ArgumentError` | The live session runs older code: stop it and start it again (section 2b). |
 | a savestate message | `StateError` | The state could not be saved, read or restored (section 10). |
 
 ## 20. API reference
 
 One line per name in `libazahar.__all__`. Units: seconds in Python, frames are guest VBlanks.
 
-- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a).
+- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame.
   - `app`, `workdir`: read-only `Path` properties. `timeout` (no-progress limit, default 30 s) and `boot_timeout` (default 300 s) may be set at any time.
   - `sd`: the emulated SD folder. `pid`: the worker's process id. `closed`: True after `close()`, a dead worker or a guest exit. `frame_total`: frames since boot. `memory`: guest memory (our core only). `symbols`: the ELF's symbols by name (read-only, empty without an ELF); `elf=` is a path, and an explicit one that cannot be read raises `ArgumentError` before the worker starts. `watch=` entries and `memory` addresses take a symbol name (section 12a).
-  - `run(frames, *, ...)`, `run_until(file, text, max_frames, *, ...)`, `run_frame()` (one frame): return a `RunResult`.
+  - `run(frames, *, ...)`, `run_until(file, text, max_frames, *, ...)`, `run_frame()` (one frame): return a `RunResult`. `run` and `run_until` take `camera=` (items `(frame, picture)` or `(frame, picture, which)`) and `nfc=` (items `(frame, tag)`): changes made before those frames of the batch, None for black or for taking the tag off.
+  - `set_camera(picture, which="all")`: the picture the guest's cameras show from now on, None is black (section 12e).
+  - `nfc_place(tag)`; `nfc_remove()` and `nfc_read()` return the tag's bytes; `nfc_state()` returns an `NfcState`; `nfc_wait_searching(max_frames=600)` runs until the guest searches and returns the frames it ran (section 12f). They and `set_camera` need core lazpy.5.
   - `set_input(buttons, touch, circle, cstick, motion)`, `set_keys(raw)`: change the held input now. `motion=Motion(...)` sets the held sensors (section 6b).
   - `screens()`: both screens as read-only arrays (or `bytes`). `shot(prefix)`: save both screens as PNG, returns two `Path` (three under `stereo=True`, the third is `<prefix>_right.png`).
   - `right_eye()`: the right eye as a `(240, 400, 4)` uint8 copy; `stereo=True` only, else `ArgumentError`. An earlier `screens()` array then shows the right eye; copy it first.
@@ -1080,7 +1197,7 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `stats()`: a `Stats` snapshot. `close()`: stop the worker.
 - `Pool(n, app, root, **emulator_kwargs)`: `submit`, `map`, `close`; section 13.
 - `Buttons`: the button bits (libctru names plus `UP`, `DOWN`, `LEFT`, `RIGHT`); a value is the whole held mask. `Touch(x, y)` and `Touch.up`: the touch point; `Circle(x, y)`: the circle pad; `CStick(x, y)`: the C-stick; `Motion(accel_x, accel_y, accel_z, gyro_x, gyro_y, gyro_z)`: accelerometer in milli-g (lying flat `accel_z=-1000`, the default) and gyroscope in milli-degrees per second, held until changed, reaches the guest only with `Emulator(motion=True)`; the accel is exact, the gyro is scaled by the core from the host's frame time (section 6b); `MemoryFault`: `addr`, `pc` (approximate), `kind`, `size`, `frame`, `count`. `Buttons.HOME` (`1 << 12`) needs `Emulator(home=True)`.
-- `RunResult`: what one batch did (`frames`, `stopped_by`, `first_frame`, `last_frame`, `frame_total`, `vblanks`, `wall_s` in seconds, `message`, `shots`, `watch`, `fault` (a `MemoryFault` or None), `stop` (a `StopInfo` on a breakpoint, watchpoint or thread-switch stop, else None), `audio` and `audio_rate` (section 12b; `audio` is not compared)). New `stopped_by` values may be added; callers must accept unknown ones.
+- `RunResult`: what one batch did (`frames`, `stopped_by`, `first_frame`, `last_frame`, `frame_total`, `vblanks`, `wall_s` in seconds, `message`, `shots`, `watch`, `frame_open` (1 when a debug stop ended the batch inside frame `frames + 1`, else 0), `fault` (a `MemoryFault` or None), `stop` (a `StopInfo` on a breakpoint, watchpoint or thread-switch stop, else None), `audio` and `audio_rate` (section 12b; `audio` is not compared)). New `stopped_by` values may be added; callers must accept unknown ones.
 - `Shot`: `frame` (batch frame), `top` and `bottom` (`Path`), `frame_total` (frames since boot), `right` (`Path` of the right eye under `stereo=True`, else None).
 - `WatchRow`: one row of a watch list: `frame`, `status`, `data` (one `bytes` per entry), and `u32(entry, word)`.
 - `title_info(app)` returns a `TitleInfo` (`path`, `kind` 3dsx/cia/ncch/ncsd, `short_title`, `long_title`, `publisher`, `title_id`, `product_code`; `as_dict()`) read from the file alone, no boot (section 2a "info"). `Emulator.title` gives the same for the running app.
@@ -1096,6 +1213,7 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
 - `HostTimeout`: no progress in time; `.op`, `.seconds`, `.message` (the last guest message). `SlotTimeout`: a `HostTimeout` with `.op == "slot"`, `.slots`, `.folder`.
 - `HostCrashed`: the worker died; `.returncode`, `.signal`, `.message`, `.log_tail`, `.err_tail`; `HostCrashed.signal_name(number)` gives a signal's name (the digits when unknown, `none` for None).
 - `StateError`: a savestate could not be saved, read or restored. `NeedsLazpyCore`: the call needs our core. `GuestMemoryError`: an unmapped guest address; `.addr`, `.length`. `HostError`: wrong call order, I/O, memory, an unsupported call, an ABI mismatch or a missing host.
+- `make_test_tag(path=None, *, serial=1, name="lazpy", character_id=0xFEED, app_id=None, app_data=b"")`: the 540 bytes of a made-up tag, also written to `path` when given. `check_tag(data)`: raises `ArgumentError` unless `data` is a plain tag. `NfcState`: `state`, `tag_on` (section 12f).
 - `LoadWarning`: the machine's load average is above twice its core count.
 - `__version__`: the package version string.
 - `elf.Symbol` (a frozen dataclass, `libazahar.elf.Symbol`): `name`, `addr`, `size`, `kind` (`"func"`, `"object"` or `"other"`) and `thumb`; it is frozen by the 1.x promise with the rest of this section.
@@ -1116,12 +1234,13 @@ Audio (section 12b):
 
 Live sessions (section 2b; `from libazahar import live`, a lazy import; `SessionEnded` and `SessionNotFound` are in
 `libazahar.__all__`):
-- `live.start(name, app, *, sd_seed, sd_files, sd_links, link_min, state, idle_min=30, exact, fault="die", log, max_sessions, slot_wait=60, boot_timeout=300, wait=True, elf, watch=(), motion=False, cheats=None, keyboard_text=None, stereo=False, mic=None, home=False, exact_watch=False)`: start a session and return a `LiveSession`; the holder keeps running after your process ends. `motion=True` lets the step `motion AX AY AZ GX GY GZ N` reach the guest, `cheats` is a cheat file and `keyboard_text` (1 to 10 characters, not with `state`) answers the software keyboard, all as `live start --motion/--cheats/--keyboard-text` (live protocol 4, section 2b); `stereo=True` adds the shot replies' `right` path and `mic` (a WAV path) feeds the microphone (live protocol 5); `home=True` lets the `home` step press HOME and `exact_watch=True` boots with exact watchpoints (live protocol 6). Raises `ArgumentError` (exit 2), `BootError` (3), `HostTimeout` (12) and `HostError` (13: cap full, ALONE, a host crash).
+- `live.start(name, app, *, sd_seed, sd_files, sd_links, link_min, state, idle_min=30, exact, fault="die", log, max_sessions, slot_wait=60, boot_timeout=300, wait=True, elf, watch=(), motion=False, cheats=None, keyboard_text=None, stereo=False, mic=None, home=False, exact_watch=False, camera=None)`: start a session and return a `LiveSession`; the holder keeps running after your process ends. `motion=True` lets the step `motion AX AY AZ GX GY GZ N` reach the guest, `cheats` is a cheat file and `keyboard_text` (1 to 10 characters, not with `state`) answers the software keyboard, all as `live start --motion/--cheats/--keyboard-text` (live protocol 4, section 2b); `stereo=True` adds the shot replies' `right` path and `mic` (a WAV path) feeds the microphone (live protocol 5); `home=True` lets the `home` step press HOME and `exact_watch=True` boots with exact watchpoints (live protocol 6); `camera` (a PNG path, or a dict of them by lens name) sets the pictures (live protocol 8). Raises `ArgumentError` (exit 2), `BootError` (3), `HostTimeout` (12) and `HostError` (13: cap full, ALONE, a host crash).
 - `live.attach(name)`: a `LiveSession` for a running session. Raises `SessionNotFound`, or `SessionEnded` (with `.end`, the end record) when it has ended.
 - `LiveSession`: `name`, `folder`, `ready` (the ready record: `pid`, `worker_pid`, `session`, `exact`, `fault`, `core`, `sd`). `do(steps, *, no_shot=False, audio=False, wait, timeout)` returns a `DoResult` (a fault or a guest exit is a result with `exit_code` 11 or 10, not an exception; `audio=True` fills `DoResult.audio` with the segment's WAV path, frames and rate; steps include `drag` and a last `until`, section 2b); `shot()`; `save_state(path)` returns a `SaveInfo`; `load_state(path, show=True)`; `copy_sd(rel, dest)`; `threads()` returns a tuple of `ThreadInfo` (live protocol 2, core lazpy.2 or later); `domains()` returns a tuple of `Domain`; `search(value, *, width, domain, limit)` returns the reply dict (`count`, `addresses`, `values`, `more`, `width`, `truncated`, `bytes_scanned`) and the holder keeps the results; `narrow(mode, value=None)` narrows them; `reset(shot=False)` snapshots the SD, resets and starts a new recipe segment (these four need live protocol 3; section 2b); `last()`; `wait(timeout=None)`; `stop(keep=False)` returns the end record; `call(op, args)` sends one raw request and returns the reply dict. A call on a session that is not running raises `SessionEnded`; a busy session or a holder that died in the call raises `HostError`.
 - `LiveSession.regs(tid=None)`, `.step(n=1)`, `.breakpoint(op, target=None)`, `.watchpoint(op, target=None, length=4, kind="w")` and `.continue_(frames=60)` (live protocol 6) return the holder's reply dict (section 2b, Debugging); a protocol 5 session raises `ArgumentError` with the restart text.
+- `LiveSession.set_camera(picture, which="all")` (a PNG path or None), `.nfc_place(path)`, `.nfc_remove()` and `.nfc_read()` (the tag's bytes) and `.nfc_state()` (an `NfcState`): live protocol 8, sections 2b, 12e and 12f.
 - `live.sessions(all=False)`: a list of `SessionInfo` (`name`, `state`, `pid`, `frames`, `idle_s`, `app`, `size_mb`, `route`, `folder`). `live.clean(all=False, older_than_h=0.0)`: the names removed. `live.exit_code_of(exc)`: the exit code of an error, 14 for `SessionNotFound` and `SessionEnded`.
 - `SessionEnded`: the session is not running; `.name`, `.end`. `SessionNotFound`: no session of that name.
 
 Command line (section 2a):
-- `python -m libazahar doctor` and `python -m libazahar run APP --frames N [--inputs FILE] [--shot F ...] [--state P] [--save P] [--json] [--workdir DIR] [--sd-seed DIR] [--timeout S] [--elf PATH] [--watch TARGET:WORDS ...] [--watch-every N]`. Both take `--help`. The module `libazahar._cli` is private; the commands, their flags, the `--json` keys (`ok`, `exit_code`, `workdir`, `result`, `saved`, `error`) and the exit codes of section 3 are the promise.
+- `python -m libazahar doctor` and `python -m libazahar run APP --frames N [--inputs FILE] [--shot F ...] [--state P] [--save P] [--json] [--workdir DIR] [--sd-seed DIR] [--timeout S] [--elf PATH] [--watch TARGET:WORDS ...] [--watch-every N] [--camera [WHICH=]FILE ...] [--camera-at FRAME:[WHICH=]FILE|none ...] [--nfc FILE] [--nfc-at FRAME:FILE|none ...] [--nfc-out FILE]`; `python -m libazahar make-test-tag OUT [--serial N] [--name TEXT] [--character N] [--app-id N]`. All take `--help`. The module `libazahar._cli` is private; the commands, their flags, the `--json` keys (`ok`, `exit_code`, `workdir`, `result`, `saved`, `error`) and the exit codes of section 3 are the promise.
