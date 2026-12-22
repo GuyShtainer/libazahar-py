@@ -175,7 +175,16 @@ def test_low_commit_headroom_is_refused_after_the_ram_check(monkeypatch: pytest.
 @_ON_WINDOWS
 def test_the_real_commit_reading_is_sane() -> None:
     from libazahar import _live_win
-    assert 0 < _live_win.free_commit_gb() < 1024
+    import subprocess
+    mine = _live_win.free_commit_gb()
+    assert 0 < mine < 1024
+    # an independent reading: Win32_OperatingSystem.FreeVirtualMemory (KB); a wrong struct field (total page file,
+    # available RAM) is far off it
+    done = subprocess.run([str(_live_win.powershell_path()), "-NoProfile", "-Command",
+                           "(Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory"],
+                          capture_output=True, text=True, timeout=60, check=True)
+    other = int(done.stdout.strip()) / float(1 << 20)
+    assert abs(mine - other) <= 0.2 * other, f"free_commit_gb {mine:.2f} GB, Windows says {other:.2f} GB"
 
 
 @_ON_WINDOWS
