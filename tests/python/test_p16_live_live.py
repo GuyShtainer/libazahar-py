@@ -109,7 +109,7 @@ def test_t14_a_tag_placed_and_taken_off_replays(cli, camnfc_app, tmp_path: Path)
     assert len(again.splitlines()) - len(rows) <= 1, "only the live copy's last line may still be on its way to the card"
 
 
-def test_t15_an_older_core_refuses_and_the_session_lives_on(cli, monkeypatch, old4_core, camnfc_app, tmp_path: Path) -> None:
+def test_t15_an_older_core_refuses_and_the_session_lives_on(cli, monkeypatch, camnfc_app, old4_core, tmp_path: Path) -> None:
     monkeypatch.setenv("LAZ_CORE", str(old4_core))
     picture, tag = write_png(tmp_path / "a.png", noise(151)), tmp_path / "tag.bin"
     make_test_tag(tag)
