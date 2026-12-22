@@ -31,3 +31,9 @@ Read this part only when you work on this item. Blockers, numbers and Guy's word
 - 2026-12-22 11:03 legal consult (`docs/reviews/p16-ip-report.md`): fine with conditions. Azahar's rooms listen on every network interface by default: bind both ends to 127.0.0.1 and prove it by listing
   sockets. No Download Play, no public room list, generated MAC addresses only.
 - 2026-12-22 11:21 plan section: `docs/plans/phase-16-b.md` 3, 4 (patch 0023; saving a state with wireless open is refused unless the caller asks to drop it; group states left out). Not reviewed yet.
+- 2026-12-22 11:30 spike done, PASS (report `docs/reviews/p16-ws-report.md`, branch p16-ws, throwaway): two copies scan, connect and exchange data with packets handed over
+  between two `retro_run` calls, at step 1 and step 4; two runs each give equal packet logs, screens, app state and SD logs; with wireless off nothing connects.
+  What it changes: the console id is random per fresh folder and reaches the beacon, so equal runs need each copy to start from its own saved nand/;
+  mac.txt counts at `<sys>/Azahar/sysdata/mac.txt`; an app must pull until empty (the event fires once per signal); one worker round trip per step.
+  Not covered: three copies, Download Play gate, Windows export, eject, a dying worker, loading a state saved while connected.
+  Its core is kept as `runs/p16/ws/core-spike.dylib`; its patch is out of `runs/p9/devcore-mac` again (source = patches 0000-0020; `build.inputs` there is stale).

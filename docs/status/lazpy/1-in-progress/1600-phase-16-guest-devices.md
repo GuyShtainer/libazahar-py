@@ -17,7 +17,9 @@ after a restore), 1610 audio on macOS, 1620 local wireless, 1630 camera, 1640 NF
 The gate section of the phase 16 plan, once written.
 
 ## Evidence
-none yet
+- 2026-12-22 11:30 the one plan review: GO AFTER FIXES, 2 blockers, 10 should fix, 13 small (`docs/reviews/p16-review.md`). All accepted; rulings in `docs/briefs/p16-rev.md`.
+  Both parts are being revised. Prep done: `gate_f2.py --extra-names` (checked with the spike's four names, red without them and red when a named one is missing),
+  `*.bin` and `*.nfc` ignored, the lazpy.4 Mac core kept in `runs/p16/core-lazpy4`.
 
 ## Pointers
 - Plan: part A `docs/plans/phase-16-a.md` and part B `docs/plans/phase-16-b.md`; the one review is running (brief `docs/briefs/p16-review.md`)

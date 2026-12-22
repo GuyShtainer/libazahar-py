@@ -22,6 +22,9 @@ sysdata/
 *.gba
 *.nds
 *.sav
+# tag files: tests generate their own, none is ever committed
+*.bin
+*.nfc
 aes_keys.txt
 seeddb.bin
 # Runs, builds, caches

@@ -257,11 +257,11 @@ LAZPY_EXTRA = ["_lazpy_read_memory", "_lazpy_write_memory", "_lazpy_movie_play",
                "_lazpy_break", "_lazpy_stop", "_lazpy_step", "_lazpy_regs", "_lazpy_set_reg", "_lazpy_watch"]
 
 
-def symbol_findings(ours: Path, stock: Path, src_root: Path) -> tuple[list[str], list[str]]:
-    """(findings for ours, findings for stock); the expected sets come from SRC's libretro.osx.def."""
+def symbol_findings(ours: Path, stock: Path, src_root: Path, extra: list[str] = ()) -> tuple[list[str], list[str]]:
+    """(findings for ours, findings for stock); the expected sets come from SRC's libretro.osx.def, plus ``extra`` for ours."""
     names = set(def_names(src_root))
     res = []
-    for core, want in ((ours, names | set(LAZPY_EXTRA)), (stock, names)):
+    for core, want in ((ours, names | set(LAZPY_EXTRA) | set(extra)), (stock, names)):
         have = exported(core)
         res.append([f"{core.name}: extra {sorted(have - want)}, missing {sorted(want - have)}"] if have != want else [])
     return res[0], res[1]
@@ -317,7 +317,7 @@ def scen_keyblob(a) -> None:
 
 
 def scen_symbols(a) -> None:
-    ours, stock = symbol_findings(a.ours, a.stock, a.src_root)
+    ours, stock = symbol_findings(a.ours, a.stock, a.src_root, a.extra_names)
     check("symbols.ours", not ours, f"the 25 retro_* names plus the {len(LAZPY_EXTRA)} lazpy_* names" if not ours else "; ".join(ours))
     check("symbols.stock", not stock, "exactly the 25 retro_* names" if not stock else "; ".join(stock))
 
@@ -554,7 +554,10 @@ def main() -> int:
     ap.add_argument("--build-dir", type=Path, default=default_main / "build-core")
     ap.add_argument("--src-root", type=Path, default=default_main / "dl" / "azahar-src" / "unpacked" / top)
     ap.add_argument("--tree", type=Path, default=default_main / "dl" / "azahar-src" / "build-src" / top)
+    ap.add_argument("--extra-names", default="", help="comma list: exports a core in development has on top of the checked-in list "
+                    "(as in C, without the leading _)")
     a = ap.parse_args()
+    a.extra_names = ["_" + x for x in a.extra_names.split(",") if x]
     a.ours, a.stock = a.ours.resolve(), a.stock.resolve()
     (REPO / "runs" / "f2").mkdir(parents=True, exist_ok=True)
     only = [x for x in a.only.split(",") if x]

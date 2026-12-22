@@ -15,7 +15,7 @@ AZ = dl/azahar-src/build-src/azahar-unified-source-2126.2/src. Patches checked: 
 - Path B, encrypted or bare layout: decoding it needs keys that only a user could supply. Our core loads none (patch 0008) and will not (legal consult 2026-12-22). Without them AZ takes the keyless fallback described in this report (invented data, write-protected). [Shortened by the main loop: key entry names removed.]
 - NO key file (our case, patch 0008): path B file loads via the fallback "Loading amiibo without keys" (nfc_device.cpp:99-107): BuildAmiiboWithoutKeys (:1082-1102) makes a fake decoded tag (name "citrAmiibo", default Mii, appdata not initialised), sets is_plain_amiibo=true and is_write_protected=true. So a real encrypted dump mounts keyless but with invented register data, and Flush skips the write (:285-288, returns Success).
 - Bare NTAG215 with the right constants but invalid uid/lock = IsAmiiboValid false -> Mount returns ResultNotSupported (:344). The keyless fallback does not check validity before building, so Mount is the gate.
-- Keys: with 0008 nothing is ever loaded, so path B decode is impossible and path A + keyless fallback are the only routes. Never loaded any key; names above are from source only.
+- Keys: with 0008 nothing is ever loaded, so path B decode is impossible and path A + keyless fallback are the only routes.
 
 ## Front end (read)
 - Core API: Service::NFC::Module::Interface via sm.GetService<...>("nfc:u"): LoadAmiibo(path) (nfc.cpp:700), RemoveAmiibo() (:704), IsSearchingForAmiibos(), IsTagActive() (:690-698). Qt: citra_qt/citra_qt.cpp:3037-3100, takes system.Kernel().GetHLELock(); Android native.cpp:1070-1096 (no lock).
@@ -50,4 +50,4 @@ With a synthetic tag (inference from the handlers above; none run):
 - Python must generate a synthetic tag: path A needs a 540-byte NTAG215File with valid uid check bytes and constants listed above; it contains no key or dump, so it is fine for the repo (legal: owner decision; no real amiibo data is needed).
 
 ## Not checked
-No build, no run, no guest app test; DLPNFCDataKey slot setup details; whether state restore re-creates the registered event type safely; GetHLELock needed in libretro; HLE-vs-LLE meaning of the false flag at service.cpp:91; exact guest wake timing.
+No build, no run, no guest app test; whether state restore re-creates the registered event type safely; GetHLELock needed in libretro; HLE-vs-LLE meaning of the false flag at service.cpp:91; exact guest wake timing.
