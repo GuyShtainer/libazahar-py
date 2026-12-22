@@ -51,6 +51,9 @@ frames and reads both back in the guest (the test app), and the install sha it s
 - 2026-12-22 04:26 exit gate of docs/plans/phase-15.md: lines 1 to 5 met on both machines (test 7 in runs/p15/pc15/emu3.out and meas4.out; tests 8 to 12b, 13, 14, 15, 16 in
   win2.out and win5.out; the same on the Mac), line 6 met but for its last part: the asking peer session gets the step's shape and the install sha once Guy
   lets phase 15 onto the PC's shared install. Waiting for that word, and for the push.
+- 2026-12-22 07:10 Guy answered (07:10, asked directly): push phase 15 = "Yes, push it"; put it on the PC's shared install = "Yes, tell them first" (tell the
+  users, wait until none has a live session open, then switch); delete the 14 old worktrees with their branches and loose files = "Yes, delete them";
+  delete the 4 local backup branches = "Yes, delete them". No new release: v1.5.0 stays the published one.
 
 ## Pointers
 - Plan section: docs/plans/phase-15.md (brief docs/briefs/p15-plan.md)
