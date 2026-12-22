@@ -100,6 +100,8 @@ static void (*fk_set)(int, int, int);
 static int (*fk_on)(void);
 static int (*fk_puts)(void);
 static int (*fk_mac0)(void);
+static void (*fk_not_running)(int);
+static void (*fk_say_count)(uint32_t);
 
 static void *fn(void *core, const char *name)
 {
@@ -119,12 +121,16 @@ static void find_levers(void *core)
     void *c = fn(core, "fake_net_on");
     void *d = fn(core, "fake_net_puts");
     void *e = fn(core, "fake_net_mac0");
+    void *f = fn(core, "fake_net_not_running");
+    void *g = fn(core, "fake_net_say_count");
 
     memcpy(&fk_push, &a, sizeof a);
     memcpy(&fk_set, &b, sizeof b);
     memcpy(&fk_on, &c, sizeof c);
     memcpy(&fk_puts, &d, sizeof d);
     memcpy(&fk_mac0, &e, sizeof e);
+    memcpy(&fk_not_running, &f, sizeof f);
+    memcpy(&fk_say_count, &g, sizeof g);
 }
 
 /* one made-up packet: size data bytes, channel ch; returns its length */
@@ -202,6 +208,9 @@ static void test_core_refusals(void)
           "enable refused with -2");
     check(azh__net_on() == 0, "and it stays off");
     fk_set(0, 0, 1);
+    fk_not_running(1);
+    check(azh_net_enable(mac) == AZH_E_ORDER && azh__net_on() == 0 && fk_on() == 0, "enable refused with -1: order, and off");
+    fk_not_running(0);
 }
 
 static void test_put(void)
@@ -240,6 +249,23 @@ static void push_n(int count, uint32_t size)
     }
 }
 
+/* the core's byte count: the buffer's size is the last good one, one more is refused with nothing parsed */
+static void test_count(void)
+{
+    const uint32_t cap = (uint32_t)AZH_NET_FRAME_BYTES + (uint32_t)AZH_NET_HDR + (uint32_t)AZH_NET_MAX_DATA;
+    uint8_t got[64];
+    char want[128];
+    int32_t len = -1;
+
+    azh__net_batch_begin();
+    push_n(1, 10u);
+    fk_say_count(cap + 1u);
+    (void)snprintf(want, sizeof want, "wireless: the core reported %u bytes in frame 4, the buffer holds %u",
+                   (unsigned)(cap + 1u), (unsigned)cap);
+    check(azh__net_after_frame(4) == AZH_E_CORE && is_text(want), "a count one above the buffer is AZH_E_CORE");
+    check(azh_net_take(got, (int32_t)sizeof got, &len) == AZH_OK && len == 0, "and nothing of it was parsed");
+}
+
 static void test_batch(void)
 {
     static uint8_t got[16 * 1024];
@@ -269,6 +295,8 @@ static void test_batch(void)
     fk_set(0, 1, 1);
     check(azh__net_after_frame(7) == AZH_E_IO && is_text("wireless: sent more than 512 packets or 1 MiB in frame 7"),
           "core -4: the text names frame 7");
+
+    test_count();
 
     /* 8 MiB: 250 packets of 4096 bytes a frame, each 4 + 20 + 4096 in the buffer */
     frame_bytes = 250 * (4 + AZH_NET_HDR + AZH_NET_MAX_DATA);
@@ -362,7 +390,8 @@ int main(void)
         return 1;
     }
     find_levers(all);
-    if (fk_push == NULL || fk_set == NULL || fk_on == NULL || fk_puts == NULL || fk_mac0 == NULL) {
+    if (fk_push == NULL || fk_set == NULL || fk_on == NULL || fk_puts == NULL || fk_mac0 == NULL || fk_not_running == NULL ||
+        fk_say_count == NULL) {
         return 1;
     }
     test_bind(all, three, none);
