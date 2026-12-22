@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-22 10:58
+asof: 2026-12-22 12:06
 ---
 # libazahar-py status: read this first
 
@@ -10,10 +10,12 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 - v1.5.0 is published on GitHub (2026-12-22): live sessions, feature parity with libmgba-py, HOME, right eye, microphone,
   registers, step, breakpoints and watchpoints. Its host and core run on the PC's shared install.
 - Phase 15 is on GitHub's main and on the PC's shared install: one live step that holds touch, sticks and buttons together.
-- Phase 16 has started, at Guy's word: the facts are being gathered for all of its parts.
+- Phase 16 is being built, at Guy's word. The plan is reviewed. Done and merged: audio capture on the Mac, the tag file and
+  picture readers, the missing licence notices, and the host side of camera and tags. Being built: the camera core patch,
+  the saved-state fix, the wireless test app, the wireless host calls and the Linux host code.
 ## Next
-- Phase 16: files after a saved state, audio capture on the Mac, local wireless between copies, a camera picture, NFC tags,
-  Linux. First the facts, then one plan and its review, then the build.
+- Phase 16: merge those five parts, then the tag core patch, the wireless core patch, the Python layer and the live
+  commands. Then one core rebuild, the runs on the Mac and the PC, one review, and the docs.
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.
