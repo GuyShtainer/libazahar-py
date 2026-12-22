@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 19:37 (main loop, night mode on)
+As of: 2026-12-22 19:46 (main loop, night mode on)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,14 +10,14 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
-| laz-1600: step B step 9, the Mac build of core lazpy.5 from 87cd326 (background task bk4qaduc9, started 19:35, Mac lock name core; log runs/p16/stepb/core-build.log) | repo root, build-core/ | main | opus | build-core/build.exit is written (30 to 55 min) |
+| laz-1600: step B gates G1 to G5 on the new Mac core (background task bssytx79a, started 19:46, Mac lock name gates; logs runs/p16/stepb/g/) | repo root | main | opus | the task prints `== done`, or a red gate stops it |
 
 live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. When the build ends: build.exit 0, 21 lazpy_ names, version lazpy.5, build.inputs says clean=yes and head 87cd326 (docs/briefs/p16-stepb.md step 10). Write its sha256 in laz-1600. The peers 3DP and 3DS MCP were warned at 19:35; the old core for them is runs/p16/core-lazpy4.
-2. The gates G1 to G5: `bash runs/p16/stepb/gates.sh` in the background (takes the Mac lock, the first red stops; one gate alone: its number as argument; logs runs/p16/stepb/g/). A refused lazpy.4 state is a stop for Guy. While they run: NOTICES.md through tools/mknotices.py (command in docs/map/runners.md), its own commit.
-3. G6, the full suite on main with the new core: copy runs/p16/stepb/suite-freeze.sh, point W at the repo root and LAZ_CORE at build-core. Make every test app there first (why: laz-1600, lessons). With a load under 10 also run tests/python/test_state.py and the two memory rows (test_reset_live.py, test_raw_state_live.py); still owed.
+1. Done 19:45: core lazpy.5 is in build-core (sha256 and checks in laz-1600). The old core for peers is runs/p16/core-lazpy4.
+2. The gates G1 to G5: `bash runs/p16/stepb/gates.sh` in the background (takes the Mac lock, the first red stops; one gate alone: its number as argument; logs runs/p16/stepb/g/). A refused lazpy.4 state is a stop for Guy. NOTICES.md is done.
+3. G6, the full suite on main with the new core: `bash runs/p16/stepb/suite-main.sh` in the background (logs runs/p16/stepb/g6-*.log). Make every test app there first (why: laz-1600, lessons). With a load under 10 also run tests/python/test_state.py and the two memory rows (test_reset_live.py, test_raw_state_live.py); still owed.
 4. PC half of step B: needs over 6 GB of free virtual memory there (see Waiting on Guy; read-only check: runs/p16/bin/pccommit.ps1 over ssh). Tell the peer session with the WSL job before the PC build and when done. Never touch WSL.
 5. Part two of lane e with lane w6: docs/briefs/p16-e.md (checks 39 and 40, the golden, the PC) and docs/briefs/p16-w6.md. The Mac parts of both need only step 2 green; the PC parts wait for step 4. Name the base commit and fill in each "Fill in before dispatch" table. Lane e uses the app files in runs/p16/e/apps (hashes in runs/p16/e/apps.sha256); do not publish the camnfc and uds ones: an absolute build path is inside.
 6. Then docs/briefs/p16-r.md (the as-built review), then the final records. Legal conditions: docs/reviews/p16-ip-report.md.
