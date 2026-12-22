@@ -60,7 +60,7 @@ testapp-camnfc:
 	$(MAKE) -C testapp-camnfc
 
 # step C's pure-C unit tests: no core, no Vulkan. -ffp-contract=off keeps the float32 touch model exact.
-TEST_SRC = host/input.c host/match.c host/msg.c host/rawcopy.c host/crop.c host/png.c host/sdcopy.c host/statemeta.c host/rawstate.c host/watch.c host/profile.c host/mic.c \
+TEST_SRC = host/plat/sha256.c host/input.c host/match.c host/msg.c host/rawcopy.c host/crop.c host/png.c host/sdcopy.c host/statemeta.c host/rawstate.c host/watch.c host/profile.c host/mic.c \
            $(wildcard tests/host/*.c)
 
 test-host: build/test-host build/test-savedrain
@@ -129,7 +129,7 @@ build/test-version.exe: tests/test_version.c host/version.c $(WIN_HEADERS)
 	@mkdir -p build
 	$(WIN_CC) $(WIN_CFLAGS) -o $@ tests/test_version.c host/version.c $(WIN_LDFLAGS)
 
-WIN_TEST_SRC = host/input.c host/match.c host/msg.c host/rawcopy.c host/crop.c host/png.c host/statemeta.c host/rawstate.c host/watch.c \
+WIN_TEST_SRC = host/plat/sha256.c host/input.c host/match.c host/msg.c host/rawcopy.c host/crop.c host/png.c host/statemeta.c host/rawstate.c host/watch.c \
                host/profile.c host/mic.c $(WIN_PLAT) $(wildcard tests/host/*.c)
 
 build/test-host.exe: $(WIN_TEST_SRC) $(WIN_HEADERS) $(wildcard tests/host/*.h)
