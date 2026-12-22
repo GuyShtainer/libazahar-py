@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 16:34 (main loop)
+As of: 2026-12-22 17:11 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,7 +10,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
 | laz-1600 lane QL: camera and tags on the command line and in live sessions, protocol 8, docs (docs/briefs/p16-ql.md, base ef0c101) | .claude/worktrees/p16-ql, output in runs/p16/ql | aedc716d436caa6f8 | opus | report /tmp/libazahar-py-p16-ql-report.md |
-| laz-1600 lane reh: all phase 16 core patches in one tree, export lists 12 to 21, first build as lazpy.5, proofs B1-B5 (docs/briefs/p16-stepb.md part 1, base 20fdd3c) | .claude/worktrees/p16-reh, tree in runs/p16/reh, logs in runs/p16/stepb | a2c49a7632ef6955d | opus | report /tmp/libazahar-py-p16-reh-report.md |
 
 Build no core from main until lane reh lands: patch 0023 is merged as it was written, against a tree without the camera and tag patches, so the patches on main do not apply as a set.
 

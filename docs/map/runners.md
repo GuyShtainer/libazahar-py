@@ -141,5 +141,7 @@ logs probably means the graphics card's shared memory (BAR1) is full: stop a cop
 - Our Windows core: dl/lazpy-core/azahar_lazpy_libretro.dll, from `tools/fetch.sh --lazpy-core` (until 911 that is still
   v1.3.0's lazpy.2 core). Its exports: lazpy_movie_play, lazpy_read_memory, lazpy_threads, lazpy_write_memory; the
   lazpy.3 core adds lazpy_exact_inputs and lazpy_fault; the phase 13 core (0020) adds lazpy_break, lazpy_stop,
-  lazpy_step, lazpy_regs, lazpy_set_reg and lazpy_watch.
+  lazpy_step, lazpy_regs, lazpy_set_reg and lazpy_watch; the phase 16 core adds lazpy_camera_frame (0021), lazpy_nfc_place,
+  lazpy_nfc_remove, lazpy_nfc_state and lazpy_nfc_read (0022), lazpy_net_enable, lazpy_net_take, lazpy_net_put and
+  lazpy_net_state (0023): 21 in all.
 - CI: test-windows.yml runs on push. test.yml, macos-live.yml and core-win64.yml run only on manual dispatch.

@@ -267,7 +267,9 @@ def linkage(core: Path) -> list[str]:
 
 LAZPY_EXTRA = ["_lazpy_read_memory", "_lazpy_write_memory", "_lazpy_movie_play", "_lazpy_threads",
                "_lazpy_exact_inputs", "_lazpy_fault",
-               "_lazpy_break", "_lazpy_stop", "_lazpy_step", "_lazpy_regs", "_lazpy_set_reg", "_lazpy_watch"]
+               "_lazpy_break", "_lazpy_stop", "_lazpy_step", "_lazpy_regs", "_lazpy_set_reg", "_lazpy_watch",
+               "_lazpy_camera_frame", "_lazpy_nfc_place", "_lazpy_nfc_remove", "_lazpy_nfc_state", "_lazpy_nfc_read",
+               "_lazpy_net_enable", "_lazpy_net_take", "_lazpy_net_put", "_lazpy_net_state"]
 
 
 def symbol_findings(ours: Path, stock: Path, src_root: Path, extra: list[str] = ()) -> tuple[list[str], list[str]]:

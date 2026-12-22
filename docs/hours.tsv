@@ -583,3 +583,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-22	laz-1620 wireless patch: spectators hear everyone, clients learn who left, packet sizes bounded	phase-16	af2a091120c6a3902	opus	build	build	16:20	16:31	0.18	transcript
 2026-12-22	laz-1620 small wireless fixes landed, wireless patch merged, rehearsal lane started, save	phase-16	main	opus	main	process	16:31	16:34	0.05	date
 2026-12-22	laz-1600 estimate for Guy, PC share agreed with a peer session, fast tests run and fixed on the PC	phase-16	main	opus	main	process	16:45	17:09	0.4	date
+2026-12-22	laz-1600 all phase 16 core patches in one tree, first lazpy.5 build, proofs B1-B5	phase-16	a2c49a7632ef6955d	opus	build	build	16:34	17:11	0.62	transcript
