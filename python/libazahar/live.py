@@ -26,7 +26,7 @@ from multiprocessing.connection import AuthenticationError, Client
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
-from . import _cfg, _slots
+from . import _cfg, _paths, _slots
 from . import elf as _elf
 from ._live_proto import LAST_FAILED_MARK, LAST_REFUSED, LIVE_PROTOCOL, require as _require_protocol, restart_message
 from ._live_sd import DEFAULT_LINK_MIN, check_rel, copy_out
@@ -60,14 +60,14 @@ EXIT_GONE = 14
 
 
 def live_root() -> Path:
-    """The folder of all sessions: ``LAZ_LIVE_DIR``, else ``~/Library/Caches/libazahar-py/live`` (Windows:
+    """The folder of all sessions: ``LAZ_LIVE_DIR``, else ``~/Library/Caches/libazahar-py/live`` (Linux: ``$XDG_CACHE_HOME`` or ``~/.cache``; Windows:
     ``%LOCALAPPDATA%\\libazahar-py\\live``)."""
     text = os.environ.get("LAZ_LIVE_DIR")
     if text:
         return Path(text).resolve()
     if sys.platform == "win32":
         return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "libazahar-py" / "live"
-    return Path.home() / "Library" / "Caches" / "libazahar-py" / "live"
+    return _paths.cache_dir("live")
 
 
 def allowed_env(environ: Dict[str, str]) -> Dict[str, str]:

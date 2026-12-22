@@ -8,10 +8,11 @@ from typing import Optional
 
 from .errors import HostError
 
-__all__ = ["repo_root", "host_path", "core_path", "mvk_path", "profile_path", "lazpy_profile"]
+__all__ = ["repo_root", "host_path", "core_path", "mvk_path", "profile_path", "lazpy_profile", "cache_dir"]
 
 MVK_DEFAULT = "dl/moltenvk/MoltenVK/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib"
 SUFFIX = ".dylib" if sys.platform == "darwin" else ".dll" if sys.platform == "win32" else ".so"   # shared libraries
+LINUX_VULKAN = "libvulkan.so.1"   # Linux: the system Vulkan loader, a bare name for dlopen (never resolved here)
 WIN_VULKAN = "vulkan-1.dll"     # Windows: the Vulkan loader, found by the host in System32 (never resolved here)
 
 
@@ -40,12 +41,29 @@ def core_path(core: Optional[str] = None) -> Path:
     return (Path(chosen) if chosen else repo_root() / "dl" / "lazpy-core" / f"azahar_lazpy_libretro{SUFFIX}").resolve()
 
 
+def cache_dir(name: str) -> Path:
+    """A per-user cache folder ``libazahar-py/<name>`` (not created): macOS ``~/Library/Caches``; Linux
+    ``$XDG_CACHE_HOME`` when it is an absolute path (the XDG rule: a relative one is ignored), else ``~/.cache``;
+    Windows ``%LOCALAPPDATA%``."""
+    if sys.platform == "win32":
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    elif sys.platform.startswith("linux"):
+        xdg = os.environ.get("XDG_CACHE_HOME")
+        base = Path(xdg) if xdg and os.path.isabs(xdg) else Path.home() / ".cache"
+    else:
+        base = Path.home() / "Library" / "Caches"
+    return base / "libazahar-py" / name
+
+
 def mvk_path() -> Path:
     """MoltenVK: ``LAZ_MVK``, else the default under ``<root>/dl/moltenvk/``. On Windows, with ``LAZ_MVK`` unset, the
-    bare name ``vulkan-1.dll`` (not a path: the host loads it from System32)."""
+    bare name ``vulkan-1.dll`` (not a path: the host loads it from System32); on Linux the bare ``libvulkan.so.1``
+    (the system loader, found by the dynamic loader's own search)."""
     env = os.environ.get("LAZ_MVK")
     if not env and sys.platform == "win32":
         return Path(WIN_VULKAN)
+    if not env and sys.platform.startswith("linux"):
+        return Path(LINUX_VULKAN)
     return (Path(env) if env else repo_root() / MVK_DEFAULT).resolve()
 
 

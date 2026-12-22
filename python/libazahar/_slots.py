@@ -24,6 +24,7 @@ import warnings
 from pathlib import Path
 from typing import Optional
 
+from . import _paths
 from .errors import ArgumentError, LoadWarning, SlotTimeout
 
 _WIN = sys.platform == "win32"
@@ -42,7 +43,8 @@ ROUND_SLEEP_S = 0.1
 
 
 def slot_dir() -> Path:
-    """The lock folder: ``LAZ_SLOT_DIR``, else ``~/Library/Caches/libazahar-py/slots`` (Windows:
+    """The lock folder: ``LAZ_SLOT_DIR``, else ``~/Library/Caches/libazahar-py/slots`` (Linux:
+    ``$XDG_CACHE_HOME`` or ``~/.cache``, then ``libazahar-py/slots``; Windows:
     ``%LOCALAPPDATA%\\libazahar-py\\slots``); created mode 0700."""
     text = os.environ.get("LAZ_SLOT_DIR")
     if text:
@@ -50,7 +52,7 @@ def slot_dir() -> Path:
     elif _WIN:
         folder = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "libazahar-py" / "slots"
     else:
-        folder = Path.home() / "Library" / "Caches" / "libazahar-py" / "slots"
+        folder = _paths.cache_dir("slots")
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     return folder
 
