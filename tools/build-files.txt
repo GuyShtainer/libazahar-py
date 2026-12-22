@@ -1,5 +1,6 @@
 .github/workflows/core-win64.yml
 core
+tools/build-core-linux.sh
 tools/build-core-win64.sh
 tools/build-core.sh
 tools/build-files.txt
