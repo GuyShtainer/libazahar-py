@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 21:00 (main loop, night flag still on; Guy typed at about 20:34)
+As of: 2026-12-22 21:11 (main loop, night flag still on; Guy typed at about 20:34)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,13 +10,13 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
-| laz-1600: the Windows core build (runs/p16/stepb/pc-build-core.sh, log runs/p16/stepb/pc-build.log, started 20:38) | PC, D:/lazpy/p16/r5/tree, holds pc.lock | main | - | the log ends with "== done" or "failed" (about 13 min) |
+| laz-1600: the PC gates W1 to W3 on the new Windows core (runs/p16/stepb/pc-gate.sh 123, log runs/p16/stepb/pc-gate.log, started 21:11) | PC, D:/lazpy/p8/p16-w, holds pc.lock | main | - | the log ends with "== done" or "== STOPPED" |
 
 The Mac core lazpy.5 is in build-core; the old core for peers is runs/p16/core-lazpy4.
 live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. Windows core build done: right when its log shows "tarball sha256 ok", "applied 25 patches, 0 rejects", version 2126.2-lazpy.5 and "== done". Then `bash runs/p16/stepb/pc-gate.sh 123 > runs/p16/stepb/pc-gate.log 2>&1` in the background: W1 make check and host tests, W2 the DLL (21 names, version, no key strings), W3 gate_c "28 passed, 0 failed" and phase 13 "31/32 PASS, 1 SKIP, 0 FAIL", golden equal. It checks free memory (3.8 GB RAM, 6 GB commit; the page file is only 2.7 GB since the restart at 20:36) and has a memory guard. Not run yet. Never touch WSL.
+1. The Windows core is built (D:/lazpy/p16/r5/tree/build-dev-r5/azahar_lazpy_dev.dll). PC gates: right are W1 make check and host tests rc 0, W2 "names 21, version 2126.2-lazpy.5, key strings 0", W3 gate_c "28 passed, 0 failed" and phase 13 "31/32 PASS, 1 SKIP, 0 FAIL", golden equal. It checks free memory first (3.8 GB RAM, 6 GB commit) and has a memory guard. Never touch WSL.
 2. tests/gate_c.py has its Windows port, proven on the Mac; the PC gates ship it with HEAD. Its first Windows run is in step 1.
 3. Then `bash runs/p16/stepb/pc-gate.sh 4` (the fast suite there), and fresh sonnet lanes for docs/briefs/p16-e.md step 5 and p16-w6.md step 5 (the N9 Windows branch has never run; its planted red is owed there). Also owed there, from the review's table: gate_p16_c.py with 13 rows, old states made by the Windows lazpy.4 core, live sessions with drive letters and a space. Two emulator copies at most on the PC. When our PC work is done tell the peers "3DS MCP" and "3DP" once.
 4. G6 is done: only test_state_boot red, on its time bound (6.84 s, limit 2.5, load about 50). Its lines are in item 1600.
