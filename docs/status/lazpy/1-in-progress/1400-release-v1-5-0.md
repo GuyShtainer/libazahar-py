@@ -122,6 +122,9 @@ PASS; the release-legal-audit says shippable. Plan: docs/plans/phase-14.md.
 - 2026-12-22 03:19 the no-compiler fix proven in that same PC clone (runs/p14/pc15b/mic6.out): as published "3 failed"; changed, `mic_gate` named optional "3 skipped"; changed,
   not named "3 failed". On the Mac the 3 tests first failed for another reason: build/mic-gate (12-15) was older than libazhost.dylib (12-17). Rebuilt: "3 passed";
   the test now fails with "is older than" when that happens (checked with an old file date: "3 failed"). Merged c8ed265. Step 13 is done.
+- 2026-12-22 03:30 close started: rebuildable parts of runs/p14 (clones, bundles, downloads whose hashes equal the public release, unpacked zips) marked unused
+  and being deleted through ClearCache; logs, purge/ and pre-4c-core.dylib stay. The clones held no commit missing from this repo. The four
+  main-before-* branches wait for Guy: deleting them cannot be undone.
 
 ## Pointers
 - Plan section: docs/plans/phase-14.md; the v1.4.0 route: docs/status/lazpy/5-done/911-*.md, 912-*.md

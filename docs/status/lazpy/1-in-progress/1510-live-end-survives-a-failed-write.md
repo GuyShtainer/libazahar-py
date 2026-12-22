@@ -36,6 +36,10 @@ and the session lives on. Both on Mac and Windows.
 - 2026-12-22 02:44 the 3 Windows test faults (tests, not code) are fixed in caea4cd; the rerun on the PC is runs/p15/pc15/job2 (branch p15b, 14c62ca).
 - 2026-12-22 03:12 the no-emulator Windows tests on the PC at 14c62ca (03:04-03:09, runs/p15/pc15/win2.out): "255 passed, 1 skipped" (the skip is APFS-only);
   the 3 test faults of the run at 437b365 are gone.
+- 2026-12-22 03:30 the PC emulator run above also covers this item's live tests. Memory number still open: that run's sampler saw a worker at
+  1.83 GB commit, but "pair" equalled "worker", so the peak had no holder beside it and is not proof for a live session. New run
+  runs/p15/pc15/job4/meas4.sh: one session alone (boot, wait 300, shot, save and load state, reset), then the live tests, each process with its parent and
+  its own peak (PeakPageFileUsage). COMMIT_PER_SESSION_GB becomes the larger of the live number (holder + worker) and 0.8.
 
 ## Pointers
 - Plan section: docs/plans/phase-15.md, sections D6 to D8 and lanes L2a, L2b
