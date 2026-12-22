@@ -10,6 +10,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | helper proof for the no-compiler route (laz-1400), runs/p14/pc15b/job6, output mic6.out beside it | PC, lock D:/lazpy/p8/pc.lock | main | prints three result lines |
+| phase 15 live tests on the PC emulator plus the memory number (laz-1500, laz-1510), runs/p15/pc15/job3, output emu3.out beside it | PC, same lock | main | prints pytest rc and the holder/worker line |
 
 - live-remote-out/ in the repo root is another session's; leave it.
 
