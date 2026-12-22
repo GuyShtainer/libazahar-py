@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 13:48 (main loop)
+As of: 2026-12-22 14:07 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,21 +9,19 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
-| laz-1630 C1 camera core patch 0021 (brief docs/briefs/p16-c1.md) | .claude/worktrees/p16-c1 | ae7dd226fdd3d6bb7 | sonnet | report in /tmp/libazahar-py-p16-c1-report.md |
 | laz-1620 W2 wireless core patch 0023 (brief docs/briefs/p16-w2.md); its running notes: runs/p16/w2 | .claude/worktrees/p16-w2 | adb35789fe697fc23 | opus | report in /tmp/libazahar-py-p16-w2-report.md |
 
-C1 can show as "completed" while it waits for its own build; it is done only when its report file exists. No report and no process of its own: look at its last waiter, it has stalled that way once.
+W2 can show as "completed" while it waits for its own build; it is done only when its report file exists. No report and no process of its own: look at its last waiter.
 
 live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. Land C1 when its report exists: file it in docs/reviews/, book its hours row, merge, drop its worktree and storage row (runs/p16/bin/finish.sh does it, runs/p16/bin/land.py helps; drop the
-   report's own /tmp storage row first). Its base is older than main: expect the Makefile and tests/python/conftest.py to conflict, keep both sides. Add the core/README.md row for patch 0021.
-   Then on merged main the full suite once: LAZ_CORE and LAZ_CORE_OLD as in docs/map/runners.md, LAZ_REQUIRE_EMULATOR=1, LAZ_OPTIONAL_INPUTS=sdopen_app (why: laz-530, last evidence line).
+1. The full suite once on merged main: LAZ_CORE and LAZ_CORE_OLD as in docs/map/runners.md, LAZ_REQUIRE_EMULATOR=1, LAZ_OPTIONAL_INPUTS=sdopen_app
+   (why: laz-530, last evidence line). Log: runs/p16/main-suite.log.
 2. VS Code reload for Sonnet 5.6 (Guy 2026-12-22: "using sonnet 5.6 for all sonnets"). This session's client is 2.1.353, where `sonnet` still means 5.5; 2.1.355 is installed and gives 5.6 after
-   Guy reloads the window. Tell him once C1 is in (he was told to wait for that word), and name the other sessions' running jobs, which a reload stops. Start no sonnet lane before it.
+   Guy reloads the window. C1 is in and the suite is the last thing to wait for: tell him then, and name the other sessions' running jobs, which a reload stops. Start no sonnet lane before it.
    The reload stops W2 too: it commits per step and keeps notes, so wake it again with SendMessage and its id. After it, check that a new agent's transcript says claude-sonnet-5-6.
-3. Start, in this order: C2 after C1, P after C2 has answered F5 (a tag placed before the first
+3. Start, in this order: C2 (tree runs/p16/devcore-a, clean with 0021; 0025 applies on top, dry run 12-22), P after C2 has answered F5 (a tag placed before the first
    frame; "no" means a host change first), L4 (first real Linux build in a small virtual machine, brief docs/briefs/p16-l4.md, base = main; only when no core build runs, the Mac lock is free,
    over 30 % memory is free and 15 GB of disk), QL after P. Name the base commit in each dispatch. A refused lazpy.4 state in any lane is a stop for Guy.
 4. Last steps, briefs ready: docs/briefs/p16-stepb.md (part 1 = rehearsal lane, straight after W2: no core build from main between the two),

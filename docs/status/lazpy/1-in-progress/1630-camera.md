@@ -21,6 +21,7 @@ Set by the plan.
   to the unbroken run, in the same process and in a new one, for both camera contexts. Report `docs/reviews/p16-a-report.md`.
   The camera feature itself is not built yet.
 - 2026-12-22 11:46 the plan is approved and lane C1 is building from b95c58c (brief `docs/briefs/p16-c1.md`).
+- 2026-12-22 14:07 lane C1 (core patch 0021) merged: gate_p16_c 7 passed 0 failed on a build from fresh source with 22 patches, gate_f2 0 FAIL, all five planted faults caught, a lazpy.4 state loads and shows the picture, conversion 0.28 ms (RGB565) and 1.37 ms (YUV) at 640x480. Not proven: both lenses at once, trimming, the empty-capture guard on its own. Patch 0025 applies on top (dry run). Kept states, load from where they lie (recipe: row T5 and OLD of tests/gate_p16_c.py; app testapp-camnfc, ctx=b, picture seed 11): runs/p16/c1/out/t5a/s.state (just after waiting turned 1, frame 15), runs/p16/c1/out/t5b/s.state (last frame before the count rises, frame 18), runs/p16/c1/states/old.state (made by lazpy.4). Report: docs/reviews/p16-c1-report.md.
 
 ## Pointers
 - Plan section: `docs/plans/phase-16-a.md` 2.1, 4.1
