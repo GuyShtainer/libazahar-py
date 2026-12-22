@@ -34,6 +34,9 @@ def _run(host_paths, workdir: Path, scenario: str, feed: Path = None) -> str:
         subprocess.run(["make", gate.relative_to(REPO).as_posix()], cwd=REPO, capture_output=True, timeout=600)
     if not gate.is_file():
         pytest.fail(f"{gate} is missing: run make {gate.relative_to(REPO).as_posix()}")
+    lib = gate.with_name("libazhost.dll" if sys.platform == "win32" else "libazhost.dylib")
+    if lib.is_file() and gate.stat().st_mtime < lib.stat().st_mtime:     # an old gate calls the new library with old structs
+        pytest.fail(f"{gate} is older than {lib.name}: run make {gate.relative_to(REPO).as_posix()}")
     folder = workdir / scenario
     (folder / "sys" / "Azahar" / "sdmc" / "testapp").mkdir(parents=True, exist_ok=True)   # mic_gate writes control.txt there
     argv = [str(gate), str(host_paths.app), str(host_paths.core), str(folder), scenario]
