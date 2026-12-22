@@ -52,6 +52,7 @@ nice -n 10 python3 -m pytest -q -m "not slow" tests/python  # fast tests, no emu
 LAZ_REQUIRE_EMULATOR=1 nice -n 10 python3 -m pytest -q -rs tests/python   # step D's gate, about 70 s: "69 passed", 0 skipped
 LAZ_CORE=build-core/azahar_lazpy_libretro.dylib LAZ_REQUIRE_EMULATOR=1 nice -n 10 python3 -m pytest -q tests/python/test_c_checks.py   # C's checks on our core: "10 passed"
 LAZ_TEST_PLANT_RED=1 LAZ_REQUIRE_EMULATOR=1 nice -n 10 python3 -m pytest -q tests/python/test_state.py -k test_state_boot   # must FAIL: "lines differ"
+LAZ_CORE_OLD=runs/p9/core-lazpy2/azahar_lazpy_libretro.dylib LAZ_CORE=build-core/azahar_lazpy_libretro.dylib LAZ_REQUIRE_EMULATOR=1 nice -n 10 python3 -m pytest -q tests/python/test_exact_inputs_live.py tests/python/test_state_cores_live.py   # both need an old lazpy.2 core too
 build/azhost run <app.3dsx> --frames N --save runs/x.state   # a state from the command line (--state boots one; not gated in D)
 ```
 `LAZ_REQUIRE_EMULATOR=1` turns a missing host, core or app into a failure; `LAZ_CORE` picks the core (the header

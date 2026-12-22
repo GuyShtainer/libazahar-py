@@ -34,6 +34,10 @@ frames and reads both back in the guest (the test app), and the install sha it s
 - 2026-12-22 02:16 older live-session tests on the Mac emulator, merged tree before the review fixes (same tree as 37ef250; runs/p15/livereg.sh in
   worktree end15): "335 passed, 12 skipped, 2 errors"; the skips are Windows-only, the 2 errors were LAZ_CORE_OLD not set. Those
   tests with runs/p9/core-lazpy2 as the old core: "3 passed".
+- 2026-12-22 02:28 the review's fixes merged (f7017ad; lane fix15, report docs/reviews/p15-fix15-report.md): "1129 passed, 19 skipped, 194 deselected", 12
+  planted faults RED. New test_p15_open_frame_live.py on the real core (Mac): "2 passed"; without the Emulator half "1 failed" (A went down again
+  with the touch), without the holder half "1 failed" (the combo is not let go). `up all` lets go of keys only; touch and sticks need the 1-frame
+  combo in USING.md, proven by the same test. Opus re-check and the live tests on f7017ad are running.
 
 ## Pointers
 - Plan section: docs/plans/phase-15.md (brief docs/briefs/p15-plan.md)

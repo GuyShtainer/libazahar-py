@@ -32,6 +32,7 @@ and the session lives on. Both on Mac and Windows.
 - 2026-12-22 02:09 on the PC, no emulator (437b365, Python 3.10, script runs/p15/pc15/job1/win1.sh): "3 failed, 226 passed, 1 skipped". The Windows-only commit-check tests
   and test_live_exits test_k without its sleep pass. The 3 failures are test faults (two read the disk before the holder is done, one compares a repr
   that differs on 3.10); with lane fix15. Still open on the PC: the 0.6 GB number, test 7, test 14.
+- 2026-12-22 02:28 review findings 3, 4, 6, 7, 8 and the three PC test faults fixed and merged (f7017ad); the PC rerun is still to do.
 
 ## Pointers
 - Plan section: docs/plans/phase-15.md, sections D6 to D8 and lanes L2a, L2b
