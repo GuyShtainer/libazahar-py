@@ -70,7 +70,7 @@ def test_planted_private_word_is_red_and_never_echoed(repo: Path, kind: str) -> 
 
 
 @pytest.mark.parametrize("text", ["/Users/jdoe/proj\n", "mail me at a.b@example.org\n", "ip 192.168.1.20\n",
-                                  "aa:bb:cc:dd:ee:ff\n", "C:\\Users\\someone\\x\n"])
+                                  "aa:bb:cc:dd:ee:ff\n", "C:\\Users\\jdoe\\x\n"])
 def test_builtin_patterns_are_red(repo: Path, text: str) -> None:
     commit(repo, "a.md", text)
     code, out = check(repo)
