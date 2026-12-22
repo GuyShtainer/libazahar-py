@@ -4,16 +4,20 @@ from __future__ import annotations
 
 import ctypes
 import struct
+from pathlib import Path
 from typing import Any, List
 
 import pytest
 
-from libazahar import ArgumentError, HostError, _cfg
-from libazahar import _abi, _net_router as router, _worker
+from libazahar import ArgumentError, HostError, StateError, _abi, _cfg, _worker
+from libazahar import _net_router as router
 from libazahar._client import Wait
-from libazahar.errors import HostCallError
+from libazahar._slots import Slot
+from libazahar.emulator import Emulator, _Group
+from libazahar.errors import HostCallError, from_code
 
 from test_client import started
+from test_p16_py import DeviceClient, boot, result_bytes  # noqa: F401 (boot is a fixture)
 
 
 # ---- the router (N5) ----
@@ -198,3 +202,189 @@ def test_a_guest_exit_during_net_run_is_an_outcome(tmp_path):
     client = started(tmp_path / "runs", "ok")
     assert client.request("net_run", (b"", b"", b"x"), Wait(total=10.0)) == ("ok", (b"result", b"x"))
     client.close()
+
+
+# ---- the boot of a copy that Wireless opens ----
+class CoreClient(DeviceClient):
+    """A client whose ``start`` does what the core's boot does to the folders: makes a config file with ids of its own when
+    there is none and leaves a file on the SD card. ``seen`` is what the boot found there."""
+
+    def __init__(self, work: Path) -> None:
+        super().__init__()
+        self.work, self.seen = work, {}
+
+    def request(self, op: str, args: tuple, wait: Any, frame_before: int = 0) -> tuple:
+        if op == "start":
+            system, config = self.work / "sys" / "Azahar", _cfg.config_file(self.work)
+            mac = system / "sysdata" / "mac.txt"
+            self.seen = {"sd": sorted(path.name for path in (system / "sdmc").iterdir()),
+                         "mac": mac.read_text() if mac.exists() else None,
+                         "config": config.read_bytes() if config.exists() else None}
+            if not config.exists():
+                config.parent.mkdir(parents=True)
+                config.write_bytes(config_bytes(BLOCKS))
+            (system / "sdmc" / "by-the-boot.txt").write_text("x")
+        return super().request(op, args, wait, frame_before)
+
+
+@pytest.fixture
+def boots(boot, monkeypatch):
+    """The ``boot`` of test_p16_py with a CoreClient per boot (``boots.clients``) and a seed folder."""
+    def new_client(self: Emulator) -> CoreClient:
+        boot.clients.append(CoreClient(self.workdir))
+        return boot.clients[-1]
+    monkeypatch.setattr(Emulator, "_new_client", new_client)
+    boot.seed, boot.work = boot.tmp / "seed", boot.tmp / "w"
+    boot.seed.mkdir()
+    (boot.seed / "seed.txt").write_text("s")
+    return boot
+
+
+def group(index: int) -> _Group:
+    """A group argument with a slot that holds nothing."""
+    return _Group(index, Slot(0, -1, Path("none"), 0.0))
+
+
+def config_with_ids(index: int) -> bytes:
+    return config_bytes({**BLOCKS, **_cfg.console_ids(index)})
+
+
+def test_a_fresh_copy_boots_twice_with_its_address_and_ids(boots):
+    boots(_group=group(1), sd_seed=boots.seed)
+    first, second = [client.seen for client in boots.clients]
+    assert [int(part, 16) for part in first["mac"].split(":")] == list(router.address(1)) and len(first["mac"]) == 17
+    assert first["mac"].isupper() and second["mac"] == first["mac"]
+    assert first["config"] is None and second["config"] == config_with_ids(1)
+    assert first["sd"] == second["sd"] == ["seed.txt"], "an SD card that was empty is filled twice from empty"
+    assert boots.clients[0].closed and not boots.clients[1].closed
+
+
+def test_the_second_boot_keeps_a_file_that_was_on_the_sd_card(boots):
+    sd = boots.work / "sys" / "Azahar" / "sdmc"
+    sd.mkdir(parents=True)
+    (sd / "save.bin").write_bytes(b"mine")
+    boots(_group=group(0), sd_seed=boots.seed)
+    assert boots.clients[1].seen["sd"] == ["by-the-boot.txt", "save.bin", "seed.txt"]
+    assert (sd / "save.bin").read_bytes() == b"mine"
+
+
+def test_fresh_sd_empties_the_card_before_both_boots(boots):
+    sd = boots.work / "sys" / "Azahar" / "sdmc"
+    sd.mkdir(parents=True)
+    (sd / "old.bin").write_bytes(b"old")
+    boots(_group=group(0), sd_seed=boots.seed, fresh_sd=True)
+    assert [client.seen["sd"] for client in boots.clients] == [["seed.txt"]] * 2
+
+
+def test_an_sd_card_that_is_a_symlink_is_never_emptied(boots, monkeypatch):
+    sd, real = boots.work / "sys" / "Azahar" / "sdmc", Path.is_symlink
+    monkeypatch.setattr(Path, "is_symlink", lambda self: self == sd or real(self))     # not every Windows user may link
+    boots(_group=group(0), sd_seed=boots.seed)
+    assert boots.clients[1].seen["sd"] == ["by-the-boot.txt", "seed.txt"]
+
+
+def test_one_second_boot_serves_the_name_and_the_ids(boots):
+    boots(_group=group(2), keyboard_text="Copy")
+    assert len(boots.clients) == 2
+    data = boots.clients[1].seen["config"]
+    start, _ = _cfg.find_block(data)
+    assert data[start:start + 20] == _cfg.encode("Copy")
+    assert data[:start] + BLOCKS[0xA0000] + data[start + 28:] == config_with_ids(2)
+
+
+def test_a_folder_with_a_config_keeps_its_ids_and_boots_once(boots):
+    path = _cfg.config_file(boots.work)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(config_bytes(BLOCKS))
+    boots(_group=group(3))
+    (client,) = boots.clients
+    assert path.read_bytes() == config_bytes(BLOCKS) and client.seen["mac"].endswith(":04")
+
+
+def test_a_state_boot_writes_neither_address_nor_config(boots):
+    (boots.tmp / "s.state").write_bytes(b"state")
+    boots(_group=group(1), state=boots.tmp / "s.state")
+    (client,) = boots.clients
+    assert client.seen["mac"] is None and _cfg.config_file(boots.work).read_bytes() == config_bytes(BLOCKS)
+
+
+def test_a_copy_outside_a_link_boots_once_as_before(boots):
+    boots()
+    (client,) = boots.clients
+    assert client.seen["mac"] is None and client.seen["config"] is None
+
+
+def test_a_copy_hands_its_held_slot_to_the_worker(tmp_path):
+    emu = Emulator.__new__(Emulator)
+    emu._workdir, emu._env, held = tmp_path, {}, group(0)
+    assert emu._new_client()._take_slot, "outside a link the client takes its own slot"
+    emu._group = held
+    client = emu._new_client()
+    assert client._given_slot is held.slot and not client._take_slot
+
+
+# ---- what a copy in a link refuses ----
+REFUSED = {
+    "run": lambda emu: emu.run(1), "run_frame": lambda emu: emu.run_frame(),
+    "run_until": lambda emu: emu.run_until("a.txt", "x", 5), "load_state": lambda emu: emu.load_state("s"),
+    "load_raw_state": lambda emu: emu.load_raw_state(b"s"), "reset": lambda emu: emu.reset(),
+    "step": lambda emu: emu.step(),
+}
+
+
+@pytest.mark.parametrize("name", REFUSED)
+def test_a_copy_in_a_link_refuses_before_anything_is_sent(boot, name):
+    emu = boot()
+    emu._set_group_member(True)
+    before = list(emu._client.calls)
+    with pytest.raises(StateError) as err:
+        REFUSED[name](emu)
+    assert str(err.value) == "this copy is in a Wireless group: use link.run, or link.close() first"
+    assert emu._client.calls == before
+    emu._set_group_member(False)
+    if name != "step":
+        REFUSED[name](emu)                  # out of the link it works again (a fake step reply has no result)
+
+
+def test_a_wait_for_an_nfc_search_is_refused_through_run(boot):
+    emu = boot()
+    emu._client.states = [1]
+    emu._set_group_member(True)
+    with pytest.raises(StateError, match="use link.run"):
+        emu.nfc_wait_searching()
+    assert emu._client.ops("run") == []
+
+
+def test_a_stopped_copy_in_a_link_may_step_and_be_looked_at(boot, monkeypatch):
+    emu = boot()
+    emu._client.runs = [result_bytes(3, _abi.AZH_STOP_BREAKPOINT, 1)]
+    emu.run(10)
+    emu._set_group_member(True)
+    replies = {"step": (result_bytes(0), 1), "regs": (0,) * _abi.AZH_REGS_N}
+    monkeypatch.setattr(emu._client, "request", lambda op, args, wait: ("ok", replies.get(op, 1)))
+    assert emu.step().reason == "frames"
+    assert emu.step().reason == "frames", "after a step it still counts as stopped"
+    assert emu.regs().tid == 0
+    emu.breakpoints.add(0x100000)
+    with pytest.raises(StateError, match="use link.run"):
+        emu.run(1)
+    emu.close()
+    assert emu.closed
+
+
+def test_the_two_refused_saves_are_told_apart():
+    link = "this copy is in a Wireless group and a state cannot hold the link: link.close() first"
+    for op_name in ("save_state", "raw_save"):
+        in_link = from_code(_abi.AZH_E_ORDER, "wireless: switched on for this copy", op=op_name)
+        stopped = from_code(_abi.AZH_E_ORDER, "the guest is stopped", op=op_name)
+        assert isinstance(in_link, StateError) and str(in_link) == link
+        assert isinstance(stopped, StateError) and "breakpoint" in str(stopped) and "Wireless" not in str(stopped)
+
+
+def test_wireless_ops_at_the_wrong_moment_and_a_wireless_fault():
+    for op_name in ("net_enable", "net_run", "net_state"):
+        exc = from_code(_abi.AZH_E_ORDER, "wireless is off", op=op_name)
+        assert type(exc) is StateError and str(exc) == "wireless is off"
+    for code in (_abi.AZH_E_IO, _abi.AZH_E_CORE):
+        assert type(from_code(code, "wireless: refused", op="net_run")) is HostError
+    assert type(from_code(_abi.AZH_E_ORDER, "wireless is off", op="read")) is HostError

@@ -229,11 +229,13 @@ class HostCallError(Exception):
 
 STOPPED_SAVE_TEXT = ("cannot save while the guest is stopped at a breakpoint, watchpoint or step: "
                      "continue it first with run() or step(); the stop must be read first (run() and step() return it)")
+WIRELESS_SAVE_TEXT = "this copy is in a Wireless group and a state cannot hold the link: link.close() first"
 INTERPRETER_TEXT = ("breakpoints are refused under the interpreter (citra_use_cpu_jit=disabled): run on the JIT; "
                     "registers and step() still work")
 
 
 GUEST_DEVICE_OPS = ("camera", "nfc_place", "nfc_remove", "nfc_read", "nfc_state")
+WIRELESS_OPS = ("net_enable", "net_run", "net_state")
 _REFUSED_AT = re.compile(r"frame (\d+): ")
 
 
@@ -250,12 +252,14 @@ def _is_guest_device_order(text: str, op: str) -> bool:
 
 def from_code(code: int, text: str, during_start: bool = False, op: str = "") -> Exception:
     """Map an AZH_E_* code and the host's text to the exception to raise (ArgumentError for AZH_E_ARG). ``op`` is the
-    worker op that failed: a save that is refused while the guest is stopped (AZH_E_ORDER) is a StateError, and so is a
-    camera or NFC call or event at the wrong moment; a break
+    worker op that failed: a save that is refused while the guest is stopped or in a wireless link (AZH_E_ORDER) is a
+    StateError, and so is a wireless, camera or NFC call or event at the wrong moment; a break
     under the interpreter (AZH_E_UNSUPPORTED) and a watch range that is not mapped are ArgumentErrors."""
     if code == _abi.AZH_E_ORDER and op in ("save_state", "raw_save"):
+        if text.startswith("wireless:"):
+            return StateError(WIRELESS_SAVE_TEXT)
         return StateError(f"{STOPPED_SAVE_TEXT} ({text})")
-    if code == _abi.AZH_E_ORDER and _is_guest_device_order(text, op):
+    if code == _abi.AZH_E_ORDER and (op in WIRELESS_OPS or _is_guest_device_order(text, op)):
         return StateError(text)
     if code == _abi.AZH_E_UNSUPPORTED and op == "break":
         return ArgumentError(f"{INTERPRETER_TEXT} ({text})")
