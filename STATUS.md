@@ -7,9 +7,19 @@ are the prebuilt host, CI for outside users and an example (see "macOS in v1.3.0
 on the Windows PC; for macOS see "macOS in v1.2.0". Each item below names the work item (`laz-NNN`) whose
 Evidence, in `docs/status/lazpy/5-done/`, proves it. Nothing is listed as working that no gate ran.
 
-## In development, not released
+## Since 1.5.0 (not released)
 
-- Camera pictures and NFC tags for the guest, from Python, `run` and live sessions (needs core lazpy.5): works in the emulator on the Mac; PC run pending.
+All of this needs core lazpy.5, which no release has yet: you build it yourself. Every line ran in the emulator on the
+Mac only, most on trial builds of that core. The Windows run of this phase is still pending.
+
+- Camera pictures for the guest, from Python, `run` and live sessions: core gate "gate_p16_c: 7 passed, 0 failed"
+  (laz-1630).
+- NFC tags, with a made-up plain tag, on the same three routes: core gate "gate_p16_c: 13 passed 0 failed" (laz-1640).
+  For both, the lane with the command line and live forms: "1333 passed, 19 skipped, 225 deselected" (fast) and
+  "10 passed" (live).
+- Local wireless between copies, from Python only (`docs/USING.md` section 12g): the 16 live rows passed twice, and
+  once more on a later tree (laz-1620).
+- A restored state follows its new working folder: the four rows, "4 passed, 9 warnings in 108.47s" (laz-530).
 
 ## New in 1.5.0
 
@@ -194,6 +204,8 @@ skip when there is no test-app ELF, a longer boot wait, and the cross-system sta
   not load with it; make new states. The macOS core is unchanged since v1.0.0.
 - A multi-field record read from guest memory can be torn (some fields from the frame before); the watch list too.
 - One `azh_open` per process: the Python layer runs each Emulator in its own worker process.
+- Local wireless (not released) needs core lazpy.5, which no release has yet: build it yourself. A state cannot hold a
+  link, the network password is not checked, and a pass says nothing about radio (`docs/USING.md` section 12g).
 - The slot cap counts only libazahar's own workers, not other emulators on the machine.
 - On macOS, the core, `libazhost.dylib` and `azhost` need macOS 15 or later (the core's OpenSSL is built for 15).
 - The guest's HTTPS finds a CA file only at OpenSSL's compiled-in paths: Homebrew's `openssl@3` on macOS. On Windows the
@@ -227,9 +239,7 @@ skip when there is no test-app ELF, a longer boot wait, and the cross-system sta
   - Commercial 3DS titles: not supported; the tests in this repository use our own test app. The real-scene speed rows are a
     user's homebrew (Gen3D) running a GBA game supplied locally, not distributed.
   - `.cia` installs: the host loads `.3dsx`.
-  - Wireless and camera: not built (motion is, since 1.5.0).
   - PyPI: the route is a clone and an editable install.
-  - HOME: not offered.
   - Gen3D's adapter: Gen3D's own work.
 
 ## Next
