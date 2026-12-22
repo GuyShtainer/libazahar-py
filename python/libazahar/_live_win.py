@@ -19,7 +19,9 @@ __all__ = ["powershell_path", "pythonw_path", "protect", "free_gb", "free_commit
 CREATE_NO_WINDOW = 0x08000000
 RAM_BASE_GB = 2.0
 RAM_PER_COPY_GB = 0.6
-COMMIT_PER_SESSION_GB = 0.6     # placeholder (phase-15 D8): the PC lane measures one session on its heaviest scene
+# Measured 2026-12-22 on the PC with the test app: holder + worker commit 1.32 GB while running. A save state adds about
+# 1.1 GB for a moment; RAM_BASE_GB covers that.
+COMMIT_PER_SESSION_GB = 1.4
 
 
 def powershell_path() -> str:
