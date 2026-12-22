@@ -921,8 +921,8 @@ app opens it". A copy stopped inside a frame gives "copy 1: a frame is open: run
   end of the step in which it was sent.
 - A bigger step is faster, and slower to answer: our test app's joiner was linked at frame 97, 106 and 118 with step 1,
   4 and 10.
-- A run ends with a shorter step when `frames` is not a multiple of `step`. So with `step` above 1, `run(10)` twice is
-  not `run(20)`. Equal runs need equal calls.
+- A run ends with a shorter step when `frames` is not a multiple of `step`. So with `step=4`, for example, `run(10)` twice is
+  not the same as `run(20)`. Equal runs need equal calls.
 - Speed: plan for a copy in a pair running at about 0.5 to 0.7 of the speed of one copy alone. This is a rough figure from
   an early trial on a busy Mac (load 45 to 54, 2026-12-22), not a measurement of this release.
 
