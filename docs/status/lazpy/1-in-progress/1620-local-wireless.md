@@ -26,6 +26,7 @@ Set by the plan.
 - 2026-12-22 12:40 W1's other runs, all done: a third copy that joins later gets node id 3 and all six directions work (t3b PASS); 600 packets in a burst all arrive, at most 272 in one frame (T5 PASS); a dead joiner does not hurt the host (T6 PASS); leaving and joining again works (T7). Two gaps in the core for lane W2: a host that quits still reads 2 nodes and its joiner is not told, and eject does nothing (T8). Planted packet loss is RED as wanted. Numbers: the W1 report, filed in docs/reviews at the merge.
 - 2026-12-22 12:54 W3 merged: host side of local wireless (4 calls, batch packet buffer) at host ABI 11; merged-tree C gate green, 3 planted faults red in the lane. Not proven: a real core, Windows, Linux.
 - 2026-12-22 13:08 W1 (a5a87fbd41a049155, sonnet) merged: test app testapp-uds, two and three copies linked on the spike core, report docs/reviews/p16-w1-report.md. On the merged tree: 41 passed in the tests that name the touched files, plus the lazpy.2 refusal test with LAZ_CORE_OLD set (first real-core run of the ABI 11 host). The full suite was stopped at 32 % (load 90): 1 failure, test_idle_ends_the_session_and_the_holder, passes alone; 1 error was LAZ_CORE_OLD not set. Full suite is owed after HF merges.
+- 2026-12-22 13:48 lane W2 (the kept core patch, brief docs/briefs/p16-w2.md) started from 23b77aa, opus, in the build tree lane SD left with patch 0025 and nothing planted.
 
 ## Pointers
 - Plan section: none yet (the phase 16 plan comes after the facts)
