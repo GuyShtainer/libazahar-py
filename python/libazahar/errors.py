@@ -175,18 +175,22 @@ class HostError(LibAzaharError):
 
 class SlotTimeout(HostTimeout):
     """No slot became free in time (a HostTimeout, so ``except HostTimeout`` still catches it). ``op`` is ``"slot"``;
-    ``slots`` is the cap and ``folder`` the lock folder."""
+    ``slots`` is the cap, ``folder`` the lock folder and ``wanted`` how many slots were asked for at once."""
 
-    def __init__(self, seconds: float, slots: int, folder: Path) -> None:
+    def __init__(self, seconds: float, slots: int, folder: Path, wanted: int = 1) -> None:
         super().__init__("slot", seconds)          # HostTimeout needs (op, seconds); there is no guest message here
         self.slots = slots
         self.folder = Path(folder)
+        self.wanted = wanted
         self.args = (str(self),)
 
     def __reduce__(self):  # type: ignore[no-untyped-def]
-        return (SlotTimeout, (self.seconds, self.slots, self.folder))
+        return (SlotTimeout, (self.seconds, self.slots, self.folder, self.wanted))
 
     def __str__(self) -> str:
+        if self.wanted > 1:
+            return (f"no {self.wanted} libazahar slots free at once after {self.seconds:g} s (there are {self.slots}); "
+                    f"see {self.folder}")
         return f"no libazahar slot free after {self.seconds:g} s: all {self.slots} are held; see {self.folder}"
 
 
