@@ -1,0 +1,358 @@
+libazahar-py patch 0021: the guest's three cameras show a picture the caller sets (lazpy_camera_frame, a new file
+citra_libretro/lazpy_camera.cpp); the CAM service reads a frame at its completion event on the emulation thread; an empty
+capture after a state load is tolerated; a new camera takes the active context's settings. No serialize function changes.
+Applies on top of 0020 with fuzz 0.
+
+--- a/src/citra_libretro/CMakeLists.txt
++++ b/src/citra_libretro/CMakeLists.txt
+@@ -14,6 +14,8 @@
+         environment.h
+         core_settings.cpp
+         core_settings.h
++        lazpy_camera.cpp
++        lazpy_camera.h
+         lazpy_debug.cpp
+         lazpy_debug.h)
+ 
+--- a/src/citra_libretro/citra_libretro.cpp
++++ b/src/citra_libretro/citra_libretro.cpp
+@@ -1,8 +1,9 @@
+ // Copyright 2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+-// Modified by libazahar-py, 2026: adds the lazpy_read_memory and lazpy_write_memory exports, a lazpy_movie_play export, a lazpy_threads export of every guest thread's registers, a lazpy_exact_inputs export with its VBlank hook, a lazpy_fault export with its unmapped-access hook, a break after a fatal-error message in retro_run, a debug stop that holds retro_run, a refused save while stopped and the watch pages stripped around a save (patch 0020), the Info log filter with Debug_Emulated at Debug, and no L3 screen swap while citra_lazpy_home is on. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: adds the lazpy_read_memory and lazpy_write_memory exports, a lazpy_movie_play export, a lazpy_threads export of every guest thread's registers, a lazpy_exact_inputs export with its VBlank hook, a lazpy_fault export with its unmapped-access hook, a lazpy_camera_frame export (patch 0021), a break after a fatal-error message in retro_run, a debug stop that holds retro_run, a refused save while stopped and the watch pages stripped around a save (patch 0020), the Info log filter with Debug_Emulated at Debug, and no L3 screen swap while citra_lazpy_home is on. Licensed GPLv2 or later, as this file.
+ 
++#include "citra_libretro/lazpy_camera.h"
+ #include "citra_libretro/lazpy_debug.h"
+ #include <list>
+ #include <numeric>
+@@ -99,11 +100,15 @@
+     Core::System::GetInstance().RegisterImageInterface(
+         std::make_shared<Frontend::ImageInterface>());
+ 
++    // libazahar-py (patch 0021): the camera the guest sees shows a picture the caller sets.
++    Lazpy::RegisterCameraFactory();
++
+     LibRetro::Input::Init();
+ }
+ 
+ void retro_deinit() {
+     LOG_DEBUG(Frontend, "Shutting down core...");
++    Lazpy::ClearCameraPictures();
+     // libazahar-py: exact inputs never outlive the core.
+     LibRetro::SetExactInputs(false);
+     VideoCore::g_vblank_hook = nullptr;
+--- a/src/citra_libretro/core_settings.cpp
++++ b/src/citra_libretro/core_settings.cpp
+@@ -1,7 +1,7 @@
+ // Copyright 2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+-// Modified by libazahar-py, 2026: adds seven core options for repeatable runs (deterministic async operations, async FS operations, instant debug log, init clock, init time, init ticks type, init ticks override) the citra_lazpy_home boot option and the citra_lazpy_exact_watch boot option (patch 0020). Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: adds seven core options for repeatable runs (deterministic async operations, async FS operations, instant debug log, init clock, init time, init ticks type, init ticks override) the citra_lazpy_home boot option and the citra_lazpy_exact_watch boot option (patch 0020), and the three cameras set to the lazpy camera (patch 0021). Licensed GPLv2 or later, as this file.
+ 
+ #include <boost/hana/string.hpp>
+ 
+@@ -1281,6 +1281,12 @@
+             LibRetro::FetchVariable(config::system::lazpy_home, "off") == "on" ? 1 : 0;
+         Core::LazDbg::g_exact_watch =
+             LibRetro::FetchVariable(config::system::lazpy_exact_watch, "off") == "on";
++    }
++    // libazahar-py (patch 0021): every camera shows the picture set through lazpy_camera_frame.
++    for (std::size_t i = 0; i < Settings::values.camera_name.size(); ++i) {
++        Settings::values.camera_name[i] = "lazpy";
++        Settings::values.camera_config[i] = std::to_string(i);
++        Settings::values.camera_flip[i] = 0;
+     }
+     Settings::values.deterministic_async_operations =
+         LibRetro::FetchVariable(config::system::deterministic_async_operations, config::disabled) ==
+--- /dev/null
++++ b/src/citra_libretro/lazpy_camera.cpp
+@@ -0,0 +1,189 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0021). Exports: lazpy_camera_frame
++//
++// A camera for the guest that shows a picture the caller sets. The pictures are written between retro_run calls and
++// read on the emulation thread (the CAM service reads a frame at its completion event), so they need no lock.
++
++#include <algorithm>
++#include <array>
++#include <memory>
++#include <string>
++#include <vector>
++
++#include "citra_libretro/lazpy_camera.h"
++#include "common/common_types.h"
++#include "core/frontend/camera/factory.h"
++#include "core/frontend/camera/interface.h"
++#include "core/hle/service/cam/cam.h"
++#include "core/hle/service/cam/cam_params.h"
++
++namespace Lazpy {
++namespace {
++
++constexpr u32 MaxSide = 2048;
++constexpr std::size_t NumCams = 3;
++
++struct Picture {
++    std::vector<u8> rgb; // w * h * 3, empty = no picture
++    u32 w = 0;
++    u32 h = 0;
++};
++
++std::array<Picture, NumCams> g_pic;
++
++// Rec.601, full range, whole numbers (Y = .299 R + .587 G + .114 B; U and V centred on 128). All terms are made
++// non-negative first, so the shift never sees a negative number.
++inline u32 Clamp8(int v) {
++    return static_cast<u32>(std::clamp(v, 0, 255));
++}
++inline u32 LumaOf(int r, int g, int b) {
++    return Clamp8((77 * r + 150 * g + 29 * b + 128) >> 8);
++}
++inline u32 BlueDiffOf(int r, int g, int b) {
++    return Clamp8((-43 * r - 85 * g + 128 * b + 32768 + 128) >> 8);
++}
++inline u32 RedDiffOf(int r, int g, int b) {
++    return Clamp8((128 * r - 107 * g - 21 * b + 32768 + 128) >> 8);
++}
++
++class LazpyCamera final : public Camera::CameraInterface {
++public:
++    explicit LazpyCamera(int id_) : id(id_) {}
++
++    void StartCapture() override {}
++    void StopCapture() override {}
++
++    void SetResolution(const Service::CAM::Resolution& resolution) override {
++        width = resolution.width;
++        height = resolution.height;
++    }
++    void SetFlip(Service::CAM::Flip flip_) override {
++        flip = flip_;
++    }
++    void SetEffect(Service::CAM::Effect) override {}
++    void SetFormat(Service::CAM::OutputFormat format) override {
++        output_rgb = format == Service::CAM::OutputFormat::RGB565;
++    }
++    void SetFrameRate(Service::CAM::FrameRate) override {}
++
++    std::vector<u16> ReceiveFrame() override {
++        const std::size_t count = static_cast<std::size_t>(width) * height;
++        const Picture& pic = g_pic[id];
++        if (pic.rgb.empty() || width == 0 || height == 0) {
++            // The same bytes as the stock blank camera: black in either format.
++            return std::vector<u16>(count, output_rgb ? 0 : 0x8000);
++        }
++        const std::vector<u8> fitted = Fit(pic);
++        std::vector<u16> out(count);
++        if (output_rgb) {
++            for (std::size_t i = 0; i < count; ++i) {
++                const u8* p = &fitted[i * 3];
++                out[i] = static_cast<u16>(((p[0] >> 3) << 11) | ((p[1] >> 2) << 5) | (p[2] >> 3));
++            }
++        } else {
++            // One pair of pixels makes two words: Y0 | U << 8 and Y1 | V << 8, U and V averaged over the pair.
++            for (std::size_t i = 0; i < count; i += 2) {
++                const u8* p0 = &fitted[i * 3];
++                const u8* p1 = (i + 1 < count) ? p0 + 3 : p0;
++                const u32 u = (BlueDiffOf(p0[0], p0[1], p0[2]) + BlueDiffOf(p1[0], p1[1], p1[2])) / 2;
++                const u32 v = (RedDiffOf(p0[0], p0[1], p0[2]) + RedDiffOf(p1[0], p1[1], p1[2])) / 2;
++                out[i] = static_cast<u16>(LumaOf(p0[0], p0[1], p0[2]) | (u << 8));
++                if (i + 1 < count) {
++                    out[i + 1] = static_cast<u16>(LumaOf(p1[0], p1[1], p1[2]) | (v << 8));
++                }
++            }
++        }
++        return out;
++    }
++
++    bool IsPreviewAvailable() override {
++        return true;
++    }
++
++private:
++    // Fills width x height: scale so the picture covers it, keep its shape, cut the overhang equally; nearest pixel
++    // from the pixel centre, whole numbers only. Then the guest's flip. A same-size picture is copied untouched.
++    std::vector<u8> Fit(const Picture& pic) const {
++        const s64 W = width, H = height, w = pic.w, h = pic.h;
++        std::vector<s64> sx(W), sy(H);
++        const bool width_limited = W * h >= H * w;
++        for (s64 x = 0; x < W; ++x) {
++            sx[x] = width_limited ? ((2 * x + 1) * w) / (2 * W) : ((2 * x + 1 - W) * h + w * H) / (2 * H);
++        }
++        for (s64 y = 0; y < H; ++y) {
++            sy[y] = width_limited ? ((2 * y + 1 - H) * w + h * W) / (2 * W) : ((2 * y + 1) * h) / (2 * H);
++        }
++        const bool flip_h = flip == Service::CAM::Flip::Horizontal || flip == Service::CAM::Flip::Reverse;
++        const bool flip_v = flip == Service::CAM::Flip::Vertical || flip == Service::CAM::Flip::Reverse;
++        std::vector<u8> out(static_cast<std::size_t>(W * H) * 3);
++        u8* dst = out.data();
++        for (s64 y = 0; y < H; ++y) {
++            const s64 yy = std::clamp<s64>(sy[flip_v ? H - 1 - y : y], 0, h - 1);
++            for (s64 x = 0; x < W; ++x) {
++                const s64 xx = std::clamp<s64>(sx[flip_h ? W - 1 - x : x], 0, w - 1);
++                const u8* src = &pic.rgb[static_cast<std::size_t>(yy * w + xx) * 3];
++                dst[0] = src[0];
++                dst[1] = src[1];
++                dst[2] = src[2];
++                dst += 3;
++            }
++        }
++        return out;
++    }
++
++    int id;
++    u32 width = 0;
++    u32 height = 0;
++    bool output_rgb = true;
++    Service::CAM::Flip flip = Service::CAM::Flip::NoFlip;
++};
++
++class LazpyCameraFactory final : public Camera::CameraFactory {
++public:
++    std::unique_ptr<Camera::CameraInterface> Create(const std::string& config,
++                                                    const Service::CAM::Flip&) override {
++        int id = 0;
++        if (!config.empty() && config[0] >= '0' && config[0] <= '2') {
++            id = config[0] - '0';
++        }
++        return std::make_unique<LazpyCamera>(id);
++    }
++
++    std::unique_ptr<Camera::CameraInterface> CreatePreview(const std::string& config, int, int,
++                                                           const Service::CAM::Flip& flip) override {
++        return Create(config, flip);
++    }
++};
++
++} // namespace
++
++void ClearCameraPictures() {
++    for (Picture& pic : g_pic) {
++        pic = Picture{};
++    }
++}
++
++void RegisterCameraFactory() {
++    Camera::RegisterFactory("lazpy", std::make_unique<LazpyCameraFactory>());
++}
++
++} // namespace Lazpy
++
++extern "C" int lazpy_camera_frame(uint32_t cam, const uint8_t* rgb, uint32_t w, uint32_t h) {
++    if (cam >= Lazpy::NumCams) {
++        return -3;
++    }
++    if (rgb == nullptr) {
++        Lazpy::g_pic[cam] = Lazpy::Picture{};
++        return 0;
++    }
++    if (w < 1 || w > Lazpy::MaxSide || h < 1 || h > Lazpy::MaxSide) {
++        return -3;
++    }
++    Lazpy::Picture& pic = Lazpy::g_pic[cam];
++    pic.rgb.assign(rgb, rgb + static_cast<std::size_t>(w) * h * 3);
++    pic.w = w;
++    pic.h = h;
++    return 0;
++}
+--- /dev/null
++++ b/src/citra_libretro/lazpy_camera.h
+@@ -0,0 +1,23 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0021). Exports: lazpy_camera_frame
++
++#pragma once
++
++#include <cstdint>
++
++namespace Lazpy {
++
++/// Forgets the three pictures (retro_deinit).
++void ClearCameraPictures();
++
++/// Registers the "lazpy" camera factory with the frontend camera registry (retro_init).
++void RegisterCameraFactory();
++
++} // namespace Lazpy
++
++extern "C" {
++/// Sets the picture the guest's camera `cam` (0 outer right, 1 inner, 2 outer left) shows: `rgb` is w*h*3 bytes, copied.
++/// Returns 0 on success; -3 for cam > 2 or a side outside 1..2048. `rgb == NULL` clears that camera and returns 0.
++int lazpy_camera_frame(uint32_t cam, const uint8_t* rgb, uint32_t w, uint32_t h);
++}
+--- a/src/citra_libretro/libretro.osx.def
++++ b/src/citra_libretro/libretro.osx.def
+@@ -1,6 +1,6 @@
+ #LIBRARY "libretro"
+ #EXPORTS
+-# Modified by libazahar-py, 2026: exports lazpy_read_memory, lazpy_write_memory, lazpy_movie_play, lazpy_threads, lazpy_exact_inputs, lazpy_fault, lazpy_break, lazpy_stop, lazpy_step, lazpy_regs, lazpy_set_reg and lazpy_watch. Licensed GPLv2 or later, as this file.
++# Modified by libazahar-py, 2026: exports lazpy_read_memory, lazpy_write_memory, lazpy_movie_play, lazpy_threads, lazpy_exact_inputs, lazpy_fault, lazpy_break, lazpy_stop, lazpy_step, lazpy_regs, lazpy_set_reg, lazpy_watch and lazpy_camera_frame. Licensed GPLv2 or later, as this file.
+ _retro_set_environment
+ _retro_set_video_refresh
+ _retro_set_audio_sample
+@@ -38,3 +38,4 @@
+ _lazpy_regs
+ _lazpy_set_reg
+ _lazpy_watch
++_lazpy_camera_frame
+--- a/src/core/hle/service/cam/cam.cpp
++++ b/src/core/hle/service/cam/cam.cpp
+@@ -1,6 +1,7 @@
+ // Copyright 2015-2025 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0021 reads a camera frame at the completion event on the emulation thread (deferred, not async), tolerates an empty capture after a state load, and loads the active context's settings into a new camera. Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include "common/archives.h"
+@@ -102,7 +103,8 @@
+ void Module::CompletionEventCallBack(u64 port_id, s64) {
+     PortConfig& port = ports[port_id];
+     const CameraConfig& camera = cameras[port.camera_id];
+-    const auto buffer = port.capture_result.get();
++    // libazahar-py (patch 0021): an empty future (a state was loaded during a capture) gives an empty buffer.
++    const auto buffer = port.capture_result.valid() ? port.capture_result.get() : std::vector<u16>{};
+ 
+     if (port.is_trimming) {
+         u32 trim_width;
+@@ -187,7 +189,7 @@
+ 
+     // launches a capture task asynchronously
+     CameraConfig& camera = cameras[port.camera_id];
+-    port.capture_result = std::async(std::launch::async, [&camera, &port, this] {
++    port.capture_result = std::async(std::launch::deferred, [&camera, &port, this] {
+         if (is_camera_reload_pending.exchange(false)) {
+             // reinitialize the camera according to new settings
+             camera.impl->StopCapture();
+@@ -209,7 +211,9 @@
+         return;
+     LOG_WARNING(Service_CAM, "tries to cancel an ongoing receiving process.");
+     system.CoreTiming().UnscheduleEvent(completion_event_callback, port_id);
+-    ports[port_id].capture_result.wait();
++    if (ports[port_id].capture_result.valid()) {
++        ports[port_id].capture_result.wait();
++    }
+     ports[port_id].is_receiving = false;
+ }
+ 
+@@ -1171,10 +1175,11 @@
+     camera.impl = Camera::CreateCamera(
+         Settings::values.camera_name[camera_id], Settings::values.camera_config[camera_id],
+         static_cast<Service::CAM::Flip>(Settings::values.camera_flip[camera_id]));
+-    camera.impl->SetFlip(camera.contexts[0].flip);
+-    camera.impl->SetEffect(camera.contexts[0].effect);
+-    camera.impl->SetFormat(camera.contexts[0].format);
+-    camera.impl->SetResolution(camera.contexts[0].resolution);
++    const auto& context = camera.contexts[camera.current_context];
++    camera.impl->SetFlip(context.flip);
++    camera.impl->SetEffect(context.effect);
++    camera.impl->SetFormat(context.format);
++    camera.impl->SetResolution(context.resolution);
+ }
+ 
+ std::shared_ptr<Module> GetModule(Core::System& system) {
