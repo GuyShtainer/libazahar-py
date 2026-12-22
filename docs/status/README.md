@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-22 21:58
+asof: 2026-12-22 23:09
 ---
 # libazahar-py status: read this first
 
@@ -17,8 +17,8 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 - Camera, tags and wireless (2 to 8 linked copies) are merged with their user guide. Live tests and end-to-end checks are green on the
   new Mac and Windows cores. The final review's fixes are in; the full Mac suite passed but for one load time on a busy Mac.
 ## Next
-- Phase 16: the Linux CI scripts (under way), a few timing tests on a quiet Mac, the first real Linux build when the Mac
-  has room, and the final records. The Windows half is done.
+- Phase 16: a few timing tests on a quiet Mac, the first real Linux build when the Mac has room (its scripts are merged,
+  nothing Linux has run yet), and the final records. The Windows half is done, its C tests too.
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.
