@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 15:44 (main loop)
+As of: 2026-12-22 15:45 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -20,11 +20,11 @@ live-remote-out/ in the repo root is another session's; leave it.
 ## Next steps, in order
 1. VS Code reload for Sonnet 5.6 (Guy 2026-12-22: "using sonnet 5.6 for all sonnets"). This session's client is 2.1.353, where `sonnet` still means 5.5; 2.1.355 is installed. Guy was told at 15:09 how.
    A reload stops the two agents above: wake them with SendMessage and their ids. Then check that a new sonnet agent's transcript says claude-sonnet-5-6. Start no sonnet lane before that.
-2. Land P: clean home paths out of its report first, then `git merge --no-ff --no-commit p16-p` and runs/p16/bin/finish.sh (usage in its head; it commits before the privacy check).
+2. Land P: `git merge --no-ff --no-commit p16-p`, then runs/p16/bin/finish.sh (usage in its head; it cleans the report first and stops on a private word).
    Core review: fix its blockers and should-fixes in the patches before step B; a fix to 0023 goes on branch p16-w2. A refused lazpy.4 state in any lane is a stop for Guy.
-3. Then QL (docs/briefs/p16-ql.md) and L4 (first real Linux build in a small virtual machine, docs/briefs/p16-l4.md). L4 only before p16-w2 is merged, when no core build runs, the Mac lock is
-   free, over 30 % memory is free and 15 GB of disk. Held at 15:45: swap had under 1 GB left of 23.5. Name the base commit in each dispatch and fill in each "Fill in before dispatch" table.
-4. Run tests/python/test_state.py once on a quiet Mac (numbers and why: laz-1600, last evidence line). `make build/mic-gate` before any full suite; until step B the suite also needs
+3. Then QL (docs/briefs/p16-ql.md; opus while step 1 is open) and L4 (first real Linux build in a small virtual machine, docs/briefs/p16-l4.md). L4 only before p16-w2 is merged, when no core build runs, the Mac lock is
+   free, over 30 % memory, 4 GB of swap and 15 GB of disk are free. Held at 15:45: swap had under 1 GB left of 23.5. Name the base commit in each dispatch and fill in each "Fill in before dispatch" table.
+4. Run tests/python/test_state.py once on a quiet Mac (numbers and why: laz-1600, the evidence line of 15:07). `make build/mic-gate` before any full suite; until step B the suite also needs
    LAZ_OPTIONAL_INPUTS=sdopen_app.
 5. Last steps, briefs ready: docs/briefs/p16-stepb.md (part 1 = the rehearsal lane, straight after merging p16-w2: no core build from main between the two), p16-w5a.md, p16-w5b.md, p16-e.md,
    p16-w6.md, p16-l3.md (any time after L4), p16-r.md. Order: rehearsal, W5a, W5b, step B, E with W6, R. Rehearsal tree: patches 0021, 0022, 0023, 0025 in one tree and the checked-in export lists
