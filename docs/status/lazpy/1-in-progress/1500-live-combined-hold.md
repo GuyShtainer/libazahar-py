@@ -29,6 +29,8 @@ frames and reads both back in the guest (the test app), and the install sha it s
 - 2026-12-22 01:39 the fix (hold the release back and give it to the next batch as a frame 1 input) is with lane end15 (a32692ba5759a8053), which owns the holder file. Test 7 runs again after that merge.
 - 2026-12-22 01:59 end15 merged as 37ef250 after its tree (cf5f09a) was tested whole: fast suite "1113 passed, 19 skipped" (18 Windows-only, 1 priority check);
   test 7 on the Mac core passes, 7a and 7b (10 whole frames when the combo ends its `do`). Not run on the PC, not hardware.
+- 2026-12-22 02:06 as-built review (opus adb0a87d0460b66be, docs/reviews/p15-asbuilt.md): SHIP WITH CHANGES. High: a release waiting for frame 1 is forgotten when a
+  breakpoint stops in frame 1 (from the release fix 562cf8e). All 8 findings taken; lane fix15 (docs/briefs/p15-fix15.md) builds them.
 
 ## Pointers
 - Plan section: docs/plans/phase-15.md (brief docs/briefs/p15-plan.md)
@@ -38,3 +40,5 @@ frames and reads both back in the guest (the test app), and the install sha it s
 - 2026-12-21: asked by a peer session for two of its camera rows (measured on the phase 13 PC install that day):
   "No rush. When you schedule it, a one-line reply with the step's JSON shape and the install sha it ships in is
   enough." They accept the PC session cap as it is (at most 3 live while 8 GB are free).
+- 2026-12-22 follow-up, not in this phase: the host knows whether a debug stop left a frame open (`frame_done` in the core's record, host/dbg.c:124) but
+  `azh_result` does not carry it. With it in the next ABI, inputs of an open later frame could be counted exactly instead of only documented.

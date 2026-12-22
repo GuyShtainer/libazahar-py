@@ -27,10 +27,12 @@ and the session lives on. Both on Mac and Windows.
   faults RED. Unproven until the PC lane: the 8 Windows-only tests, the 0.6 GB number, and test_live_exits test_k on Windows without the sleep.
 - 2026-12-22 01:59 end15 merged as 37ef250 (sonnet a32692ba5759a8053, docs/reviews/p15-end15-report.md): gates "107 passed, 6 skipped" and "191 passed, 6 skipped", five planted
   faults RED plus one for laz-1500. Whole merged tree: fast suite "1113 passed, 19 skipped". The Windows half of the exit gate waits for the PC lane.
+- 2026-12-22 02:06 as-built review: SHIP WITH CHANGES; the guard around `run` that the plan names was not built, a failed old recipe can be lost at a new segment, and three
+  smaller ones. All taken in lane fix15 (docs/briefs/p15-fix15.md).
 
 ## Pointers
 - Plan section: docs/plans/phase-15.md, sections D6 to D8 and lanes L2a, L2b
-- Review: docs/reviews/p15-review.md (plan); as-built review not run yet
+- Review: docs/reviews/p15-review.md (plan); docs/reviews/p15-asbuilt.md (as built)
 
 ## Lessons and notes
 - 2026-12-21: reported by a peer session (PC session wf6d, code 7d210438a0, about 290k frames). Read from its folder:
