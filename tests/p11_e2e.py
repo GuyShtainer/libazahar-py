@@ -44,8 +44,9 @@ MIC_SLOPE_TO = 170                                   # slope window end: the app
 MIC_PER_FRAME = (86.0, 88.0)                         # samples per frame in the guest buffer (87 measured, p12-mic-host)
 MIC_PER_FRAME_V4 = (542.0, 548.0)                    # lazpy.4 reads 1024 a call: 546.25 measured f=60-170 (p13 mic desk check; 547.06 from 32728.5 Hz / 59.826 fps)
 PLANT_RED = "LAZ_E2E_PLANT_RED"                      # =1: check 10's second run hears a ramp shifted by one sample
-PHASES = (11, 12, 13)
+PHASES = (11, 12, 13, 16)                            # phases 14 and 15 have no end-to-end checks
 GOLDEN_P13 = REPO / "tests" / "data" / "p13-golden.json"    # written by --phase 13 on its first all-PASS run, compared on later runs
+GOLDEN_P16 = REPO / "tests" / "data" / "p16-golden.json"    # the same for --phase 16
 GOLDEN_INPUTS = [(40, "A"), (90, ""), (150, "X|L"), (200, "")]      # as test_p11_golden
 GOLDEN_FRAMES = 600
 GOLDEN_SHOTS = (300, 600)
@@ -55,6 +56,7 @@ MOTION_ROW = re.compile(r"^motion f=(\d+) ax=(-?\d+) ay=(-?\d+) az=(-?\d+) gx=(-
 
 
 from p13_e2e_checks import PHASE13_CHECKS, CheckFailed, SkipCheck, need   # noqa: E402  (phase 13 checks 11-32; one CheckFailed)
+from p16_e2e_checks import PHASE16_CHECKS   # noqa: E402  (phase 16 checks from 33 on)
 
 
 def sha(path: Path) -> str:
@@ -89,6 +91,7 @@ class Context:
         self.record_addrs: Tuple[int, int] = (0, 0)
         self.base = sys.modules[__name__]       # for the phase 13 checks (Live, mic_run, sha, ...)
         self.p13: dict = {}                     # the values that must repeat (tests/data/p13-golden.json)
+        self.p16: dict = {}                     # the same for phase 16 (tests/data/p16-golden.json)
 
     def emulator(self, workdir: Path, seed: Optional[Path] = None, **kwargs):
         """An Emulator on the test app and our core."""
@@ -458,6 +461,7 @@ PHASE12_CHECKS: List[Tuple[str, Callable[[Context], str]]] = CHECKS + [
     ("mic", check_mic),
 ]
 PHASE13_ALL: List[Tuple[str, Callable[[Context], str]]] = PHASE12_CHECKS + PHASE13_CHECKS
+PHASE16_ALL: List[Tuple[str, Callable[[Context], str]]] = PHASE13_ALL + PHASE16_CHECKS
 NEEDS_CHECK_2 = {3, 4, 5}       # these use the emulator that check 2 boots and the addresses it reads
 
 
@@ -469,10 +473,10 @@ def default_out(phase: int = 11) -> Path:
 
 def checks_for(phase: int) -> List[Tuple[str, Callable[[Context], str]]]:
     """The numbered checks of a phase: phase 11 has checks 1 to 8, phase 12 adds 9 (right eye) and 10 (mic),
-    phase 13 adds 11 to 32 (tests/p13_e2e_checks.py)."""
+    phase 13 adds 11 to 32 (tests/p13_e2e_checks.py), phase 16 adds 33 and on (tests/p16_e2e_checks.py)."""
     if phase not in PHASES:
         raise ValueError(f"phase must be one of {PHASES}, not {phase}")
-    return {11: CHECKS, 12: PHASE12_CHECKS, 13: PHASE13_ALL}[phase]
+    return {11: CHECKS, 12: PHASE12_CHECKS, 13: PHASE13_ALL, 16: PHASE16_ALL}[phase]
 
 
 def parse_only(text: str, count: int) -> List[int]:
@@ -501,7 +505,8 @@ def parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="p11_e2e.py", description="End-to-end proof on the test app: phase 11 runs checks 1 to 8, "
                                      "phase 12 runs checks 1 to 10 (9 right eye, 10 mic).")
     parser.add_argument("--phase", type=int, choices=PHASES, default=11, help="11 (default): checks 1-8; 12: checks 1-10 and writes tests/data/p12-golden.json; 13: checks 1-32 and "
-                        "writes tests/data/p13-golden.json (first all-PASS run) or compares against it")
+                        "writes tests/data/p13-golden.json (first all-PASS run) or compares against it; "
+                        f"16: checks 1-{len(PHASE16_ALL)}, the same with tests/data/p16-golden.json")
     parser.add_argument("--only", default=None, metavar="N,...", help="run only these check numbers (3, 4 and 5 need 2)")
     parser.add_argument("--out", type=Path, default=None, help="output folder (default runs/p<phase>-e2e/<machine>/ in the repo)")
     parser.add_argument("--core", type=Path, default=None, help="our core (default: LAZ_CORE, else the repo's lazpy core)")
@@ -555,7 +560,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     finally:
         if ctx.emu is not None:
             ctx.emu.close()
-    golden_ok = phase13_golden(args, ctx, failed)
+    golden_ok = all([phase_golden(args, 13, GOLDEN_P13, ctx.p13, failed), phase_golden(args, 16, GOLDEN_P16, ctx.p16, failed)])
     if skipped:
         print(f"E2E: {passed}/{len(args.numbers)} PASS, {skipped} SKIP, {failed} FAIL", flush=True)
     else:
@@ -563,21 +568,22 @@ def main(argv: Optional[List[str]] = None) -> int:
     return 0 if failed == 0 and passed + skipped == len(args.numbers) and golden_ok else 1
 
 
-def phase13_golden(args: argparse.Namespace, ctx: Context, failed: int) -> bool:
-    """--phase 13 with every check run and none failed: write tests/data/p13-golden.json when it is absent, else compare
-    the run's values with it. Returns False on a difference."""
-    if args.phase != 13 or failed or args.numbers != list(range(1, len(checks_for(13)) + 1)):
+def phase_golden(args: argparse.Namespace, phase: int, path: Path, values: dict, failed: int) -> bool:
+    """When this run is ``--phase phase`` with every check run and none failed: write ``values`` to the golden file ``path``
+    when it is absent, else compare them with it. Returns False on a difference, True in every other case."""
+    if args.phase != phase or failed or args.numbers != list(range(1, len(checks_for(phase)) + 1)):
         return True
-    if not GOLDEN_P13.is_file():
-        write_golden(GOLDEN_P13, ctx.p13)
-        print(f"E2E golden: wrote {GOLDEN_P13.relative_to(REPO)} ({len(ctx.p13)} entries)", flush=True)
+    shown = path.relative_to(REPO)
+    if not path.is_file():
+        write_golden(path, values)
+        print(f"E2E golden: wrote {shown} ({len(values)} entries)", flush=True)
         return True
-    want = json.loads(GOLDEN_P13.read_text())
-    if want == ctx.p13:
-        print(f"E2E golden: equal to {GOLDEN_P13.relative_to(REPO)} ({len(want)} entries)", flush=True)
+    want = json.loads(path.read_text())
+    if want == values:
+        print(f"E2E golden: equal to {shown} ({len(want)} entries)", flush=True)
         return True
-    changed = sorted(key for key in set(want) | set(ctx.p13) if want.get(key) != ctx.p13.get(key))
-    print(f"E2E golden: DIFFERS from {GOLDEN_P13.relative_to(REPO)} in {changed}", flush=True)
+    changed = sorted(key for key in set(want) | set(values) if want.get(key) != values.get(key))
+    print(f"E2E golden: DIFFERS from {shown} in {changed}", flush=True)
     return False
 
 
