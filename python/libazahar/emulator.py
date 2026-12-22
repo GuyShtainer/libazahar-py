@@ -170,28 +170,6 @@ def _clear_sd(sd: Path) -> None:
         shutil.rmtree(sd)
 
 
-def _write_sd_home(state: str, sd: Path) -> None:
-    """laz-530: the core stores the SD folder's absolute path inside the state, so a restore elsewhere keeps using the
-    saver's folder. Remember the saver's folder next to the state (``<state>.sdhome``); best effort."""
-    try:
-        Path(state + ".sdhome").write_text(str(sd.resolve()), encoding="utf-8")
-    except OSError:
-        pass
-
-
-def _check_sd_home(state: str, sd: Path) -> None:
-    """Warn when ``state`` was saved by an instance whose SD folder is not ``sd`` (see _write_sd_home): the guest's new
-    SD files would then be opened in, and written to, the saver's folder (USING 7e)."""
-    try:
-        home = Path(state + ".sdhome").read_text(encoding="utf-8")
-    except OSError:
-        return
-    if os.path.normcase(home) != os.path.normcase(str(sd.resolve())):
-        warnings.warn(f"state {state} was saved with the SD folder {home}; the guest keeps using that folder, not {sd}: "
-                      "new SD files are read from and written there (or fail if it is gone). Restore in the same "
-                      "workdir path (laz-530)", RuntimeWarning, stacklevel=3)
-
-
 def _take(path: Path, frames: int) -> Any:
     """The captured audio file as samples (see :func:`_samples`) and the file removed; ``frames`` is the host's count of
     stereo frames, and a file of any other size is a HostError."""
@@ -302,8 +280,6 @@ class Emulator:
             raise ArgumentError(f"app {self._app} is not a file")
         self._symbols: Mapping[str, _elf.Symbol] = MappingProxyType(self._load_symbols(elf))
         _check_sd_seed(sd_seed)
-        if state is not None:
-            _check_sd_home(str(Path(state).resolve()), sd_folder(self._workdir))
         if keyboard_text is not None:
             if state is not None:
                 raise ArgumentError("keyboard_text cannot be combined with state=: the state carries its own console name")
@@ -861,7 +837,6 @@ class Emulator:
         target = str(Path(path).resolve())
         Path(target).parent.mkdir(parents=True, exist_ok=True)
         _, k = self._client.request("save_state", (target,), self._state_wait(self._sd, timeout))
-        _write_sd_home(target, self._sd)
         return SaveInfo(path=Path(target), k=int(k), frame_total=self.frame_total)
 
     def load_state(self, path: Union[str, Path], timeout: Optional[float] = None) -> None:
@@ -870,7 +845,6 @@ class Emulator:
         self._live()
         self._drop_domains()
         target = str(Path(path).resolve())
-        _check_sd_home(target, self._sd)
         self._stop = None
         self._client.request("load_state", (target,), self._state_wait(Path(target + ".sd"), timeout))
         self._reapply_debug()
