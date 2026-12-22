@@ -428,6 +428,10 @@ static int run_frames(batch_t *c)
     c->out->first_frame = azh_g.abs_frames + 1;
     for (i = 1; i <= b->frames && stop < 0 && rc == AZH_OK && sd_error == 0; i++) {
         apply_inputs(c, i);
+        rc = azh__events_at(i);                 /* ABI 11: camera / NFC changes; an error ends the batch before this frame */
+        if (rc != AZH_OK) {
+            break;
+        }
         rc = azh__run_one_frame(&run_ns);
         c->core_ns += run_ns;
         done = (azh__dbg_midframe() == 0);
@@ -484,6 +488,7 @@ int azh_run_batch_inputs(const int32_t *inputs, int32_t n, const azh_batch *b, a
         finish_message(out);
     }
     azh__dbg_fill_result(out);
+    out->frame_open = azh__dbg_midframe();      /* ABI 11: from the host's own open-frame flag, never the step record's word */
     azh_map_set_stop(out->stop_reason);
     out->wall_s = now_s() - c.t0;
     if (rc == AZH_OK) {

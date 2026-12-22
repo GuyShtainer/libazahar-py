@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 11:49 (main loop; phase 16: wave 1 running, seven builders, and the wave 2 and 3 briefs being written)
+As of: 2026-12-22 11:59 (main loop; phase 16: wave 1 running, seven builders, and the wave 2 and 3 briefs being written)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,7 +10,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
 | laz-1630 C1 camera core patch 0021 (brief docs/briefs/p16-c1.md) | .claude/worktrees/p16-c1 | ae7dd226fdd3d6bb7 | sonnet | report in /tmp/libazahar-py-p16-c1-report.md |
-| laz-1600 H host ABI 11, camera and NFC calls (brief docs/briefs/p16-h.md) | .claude/worktrees/p16-h | afb10ba15ceae6f5b | sonnet | report in /tmp/libazahar-py-p16-h-report.md |
 | laz-530 SD core patch 0025, state finds its SD folder (brief docs/briefs/p16-sd2.md) | .claude/worktrees/p16-sd | ae22d33786cc0974b | sonnet | report in /tmp/libazahar-py-p16-sd2-report.md |
 | laz-1620 W1 wireless test app (brief docs/briefs/p16-w1.md) | .claude/worktrees/p16-w1 | a5a87fbd41a049155 | sonnet | report in /tmp/libazahar-py-p16-w1-report.md |
 | laz-1650 L1 Linux host code, Makefile, tests (brief docs/briefs/p16-l1.md) | .claude/worktrees/p16-l1 | a8dfe4ba692bf8c67 | sonnet | report in /tmp/libazahar-py-p16-l1-report.md |
@@ -21,8 +20,8 @@ live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
 1. As each report lands: file it in docs/reviews/, book its hours row, merge the lane, drop its worktree and storage row.
-   Merge order: N, G, W1, L1, C1, H, SD, C2, W3, P, W2, L4, QL, then the rehearsal tree, W5, step B, E and W6, R, F (plan part B section 7). At H's merge add
-   the new guestev source file to the Linux list and run `make win64 test-host` on the PC. A refused lazpy.4 state in lane SD is a stop for Guy.
+   Merge order: N, G, W1, L1, C1, H, SD, C2, W3, P, W2, L4, QL, then the rehearsal tree, W5, step B, E and W6, R, F (plan part B section 7). H is in (ABI 11): at L1's merge add
+   `host/guestev.c` to the Linux test list. `make win64 test-host` on the PC still has to run on main. A refused lazpy.4 state in lane SD is a stop for Guy.
 2. Start C2 after C1, W3 after H is merged, W2 after SD and W1, L4 after L1 is merged, P after N, G, H are merged, then QL. Fill <BASE> in each brief first.
    Rehearsal tree before W5: patches 0021, 0022, 0023, 0025 in one tree and the checked-in export lists 12 -> 21 in one edit.
    One ABI bump 11, one live protocol bump 8, one core rebuild lazpy.5. Budget (Guy 2026-12-22): 2 expensive and 12 cheap agents. Legal conditions: docs/reviews/p16-ip-report.md.

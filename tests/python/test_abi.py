@@ -40,11 +40,11 @@ def test_wrong_abi(layout):
         _abi.check_layout(bad)
 
 
-@pytest.mark.parametrize("old", [4, 5, 6, 8, 9])
+@pytest.mark.parametrize("old", [4, 5, 6, 8, 9, 10])
 def test_an_older_host_is_refused(layout, old):
     bad = copy(layout)
     bad.abi = old                        # 4: before the audio calls; 5: before exact inputs and the fault stop
-    with pytest.raises(HostError, match=f"host abi {old}, Python abi 10"):
+    with pytest.raises(HostError, match=f"host abi {old}, Python abi 11"):
         _abi.check_layout(bad)
 
 

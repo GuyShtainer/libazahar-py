@@ -3,7 +3,7 @@
 For C users, and for anyone reading the Python layer's worker. The Python layer (`python/libazahar/`) calls this
 library through `ctypes`; `docs/USING.md` is the guide to the Python side. The promise: the host and the Python layer
 are one unit and ship together, so the layout and the Python-to-host calls are checked at load time and may change in a
-1.x release (each change bumps `AZH_ABI_VERSION`, now 10); the C promise is at source level: the names, argument orders
+1.x release (each change bumps `AZH_ABI_VERSION`, now 11); the C promise is at source level: the names, argument orders
 and meanings of the `azh_*` functions and `AZH_*` constants in `host/azhost.h` do not change in 1.x, and struct
 layouts may grow.
 
@@ -15,7 +15,7 @@ pass to `azh_open`), MoltenVK, and the headers `tools/fetch.sh` puts in `vendor/
 
 ## The ABI version and the layout
 
-`AZH_ABI_VERSION` is 10 (`host/azhost.h`). `azh_abi_layout()` fills an `azh_layout` with the size of every
+`AZH_ABI_VERSION` is 11 (`host/azhost.h`). `azh_abi_layout()` fills an `azh_layout` with the size of every
 struct, the map's size and offsets, and one `fields[]` row (name, offset, size) per struct member. A caller checks
 these against its own view at load time, as `python/libazahar/_abi.py` does, and refuses a host whose layout differs.
 `build/azhost layout` prints the same rows (the full output is at the end of this page).
@@ -60,6 +60,12 @@ error.
 | `azh_step` | (ABI 10, core lazpy.4) 1 to `AZH_STEP_MAX` single guest instructions of the stopped thread; the host counts as stopped afterwards | `host/azhost.h` |
 | `azh_break` | (ABI 10, core lazpy.4, JIT only) adds, removes or clears a breakpoint (`AZH_DBG_*`); a hit ends the run with `AZH_STOP_BREAKPOINT` | `host/azhost.h` |
 | `azh_watch` | (ABI 10, core lazpy.4) adds, removes or clears a data watchpoint (`AZH_WATCH_READ`, `_WRITE`, `_RW`); a hit ends the run with `AZH_STOP_WATCHPOINT` | `host/azhost.h` |
+| `azh_camera` | (ABI 11, core lazpy.5) sets the picture of camera 0..2 from w x h RGB bytes, or clears it to black with NULL | `host/azhost.h` |
+| `azh_nfc_place` | (ABI 11, core lazpy.5) puts a plain 540-byte NFC tag on the reader; it stays until `azh_nfc_remove` | `host/azhost.h` |
+| `azh_nfc_remove` | (ABI 11, core lazpy.5) takes the tag off; returns no bytes | `host/azhost.h` |
+| `azh_nfc_state` | (ABI 11, core lazpy.5) the reader's state (0..6) and whether a tag is on | `host/azhost.h` |
+| `azh_nfc_read` | (ABI 11, core lazpy.5) the tag on the reader as the guest last left it (540 bytes) | `host/azhost.h` |
+| `azh_events` | (ABI 11, core lazpy.5) a list of camera and tag changes the next `azh_run` applies at given frames | `host/azhost.h` |
 | `azh_abi_layout` | fills the layout record | `host/azhost.h` |
 | `azh_error` | the last error text | `host/azhost.h` |
 
@@ -211,6 +217,41 @@ under the interpreter. A breakpoint, a watchpoint or a thread-switch end gives t
 the frames counted are the completed ones. While the host is stopped, `azh_save_state` is `AZH_E_ORDER` until the next
 run, load or reset. Touch under stereo works in left-eye coordinates on lazpy.4 (the ABI 9 refusal is gone). The
 state meta ABI stays 3. `docs/USING.md` section 12d is the Python view.
+
+## ABI 11: camera and NFC tag, the event list, `frame_open` (laz-1600; core lazpy.5)
+
+Six calls for the guest's cameras and NFC reader: `azh_camera`, `azh_nfc_place`, `azh_nfc_remove`, `azh_nfc_state`,
+`azh_nfc_read` and `azh_events`. They need a core that exports all five of `lazpy_camera_frame`, `lazpy_nfc_place`,
+`lazpy_nfc_remove`, `lazpy_nfc_state` and `lazpy_nfc_read`; the host decides by the exports, never by the version text
+(a dev core may still call itself lazpy.4). A core with only some of the five is refused at `azh_open`
+(`AZH_E_CORE`, "half-exported core").
+
+**Order of checks**, the same in every call: not booted, `AZH_E_ORDER`; exports missing, `AZH_E_NEEDS_LAZPY_CORE`
+"camera / nfc needs core lazpy.5"; a frame open (a debug stop left it, see `frame_open`), `AZH_E_ORDER` "a frame is open:
+run on first"; the arguments, `AZH_E_ARG`; then the core. `azh_events` skips the open-frame step.
+
+**Core codes**, frozen: -1 `AZH_E_ORDER`; -2 `AZH_E_ARG` "not a plain (unencrypted) tag file; this project has no keys"; -3 `AZH_E_ARG`; -4 `AZH_E_ORDER` "a tag is on the reader: nfc_remove() first"; -5 `AZH_E_ORDER` "no tag
+on the reader"; any other code `AZH_E_CORE`.
+
+**Arguments.** A camera is 0..2; a picture is w and h 1..`AZH_CAMERA_MAX_SIDE` (2048), `w*h*3` RGB bytes, rows top to
+bottom; the host passes the bytes to the core, which copies them. A tag is exactly `AZH_NFC_TAG_BYTES` (540) bytes, and
+`azh_nfc_read` takes a 540-byte buffer. `azh_nfc_remove` returns no bytes: read first.
+
+**The event list.** `azh_events(ev, n)` stores a copy of the `azh_event` structs for the next `azh_run` only (a second
+call replaces it, n 0 clears it); the data pointers belong to the caller, who keeps them alive until that `azh_run`
+returns. Kinds: `AZH_EV_CAMERA` (cam, then w, h, len = w*h*3 and data, or data NULL for black), `AZH_EV_NFC_PLACE` (data,
+len 540), `AZH_EV_NFC_REMOVE` (no data). Rules, checked by `azh_run` against its batch before anything changes
+(`AZH_E_ARG`, the text starts "azh_run: event I:" with the index of the first bad one): at most `AZH_EVENTS_MAX` (10000)
+events; `frame` in 1..the batch's frames and never falling (two events on one frame run in list order); the sum of all
+`len` at most `AZH_EVENTS_MAX_BYTES` (64 MiB). An event at frame 1 while a frame is open is `AZH_E_ORDER` ("a frame is
+open: run on first"). The host applies an event at the start of its frame, after that frame's inputs. A core error stops
+the batch before that frame (`frames_run` counts the frames before it) with the code above and the text "frame N: <text>".
+The list is dropped however `azh_run` ends, and by `azh_close`, `azh_reset`, `azh_load_state` and `azh_state_mem_load`.
+
+**`azh_result.frame_open`** (int32, the last field, offset 364; the struct stays 368 bytes): 1 when the batch or step ended
+inside a frame (a breakpoint, watchpoint or thread-switch stop), else 0. A step at a frame boundary gives 0. The host sets
+it from its own open-frame flag, not from the core's step record. `AZH_MAX_FIELDS` is 256; the layout has 201 rows.
+The state meta ABI stays 3.
 
 ## `azhost layout`
 

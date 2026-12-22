@@ -60,24 +60,34 @@ testapp-camnfc:
 	$(MAKE) -C testapp-camnfc
 
 # step C's pure-C unit tests: no core, no Vulkan. -ffp-contract=off keeps the float32 touch model exact.
-TEST_SRC = host/input.c host/match.c host/msg.c host/rawcopy.c host/crop.c host/png.c host/sdcopy.c host/statemeta.c host/rawstate.c host/watch.c host/profile.c host/mic.c \
+TEST_SRC = host/input.c host/match.c host/msg.c host/rawcopy.c host/crop.c host/png.c host/sdcopy.c host/statemeta.c host/rawstate.c host/watch.c host/guestev.c host/profile.c host/mic.c \
            $(wildcard tests/host/*.c)
 
-test-host: build/test-host build/test-savedrain
+test-host: build/test-host build/test-savedrain build/test-guestbind
 	build/test-host
 	build/test-savedrain
+	build/test-guestbind
 
 # host/state.c against a fake core (the drain count of a raw save and load); stubs stand in for the rest of the host
 build/test-savedrain: host/state.c host/statemeta.c host/rawstate.c tests/hostfake/test_savedrain.c $(HEADERS)
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ host/state.c host/statemeta.c host/rawstate.c tests/hostfake/test_savedrain.c -lz -lm
 
+# host/guestdev.c against fake cores that export none, three of five and all five camera / NFC calls (ABI 11)
+build/fakecore-%.dylib: tests/hostfake/fakecore_guest.c Makefile
+	@mkdir -p build
+	$(CC) -std=c11 -Wall -Wextra -Werror -Wno-missing-prototypes -dynamiclib -DFAKE_$(shell echo $* | tr a-z A-Z) -o $@ tests/hostfake/fakecore_guest.c
+
+build/test-guestbind: host/guestdev.c host/guestev.c tests/hostfake/test_guestbind.c build/fakecore-all.dylib build/fakecore-three.dylib build/fakecore-none.dylib $(HEADERS)
+	@mkdir -p build
+	$(CC) $(CFLAGS) -o $@ host/guestdev.c host/guestev.c tests/hostfake/test_guestbind.c
+
 build/test-host: $(TEST_SRC) $(HEADERS) $(wildcard tests/host/*.h)
 	@mkdir -p build
 	$(CC) $(CFLAGS) -ffp-contract=off -Itests/host -o $@ $(TEST_SRC) -lz -lm
 
 clean:
-	rm -rf build/libazhost.dylib build/azhost build/test-version build/test-host build/test-savedrain build/obj
+	rm -rf build/libazhost.dylib build/azhost build/test-version build/test-host build/test-savedrain build/test-guestbind build/fakecore-all.dylib build/fakecore-three.dylib build/fakecore-none.dylib build/obj
 
 .PHONY: all check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc clean win64 test-version-win test-host-win check-obinary
 
@@ -129,7 +139,7 @@ build/test-version.exe: tests/test_version.c host/version.c $(WIN_HEADERS)
 	@mkdir -p build
 	$(WIN_CC) $(WIN_CFLAGS) -o $@ tests/test_version.c host/version.c $(WIN_LDFLAGS)
 
-WIN_TEST_SRC = host/input.c host/match.c host/msg.c host/rawcopy.c host/crop.c host/png.c host/statemeta.c host/rawstate.c host/watch.c \
+WIN_TEST_SRC = host/input.c host/match.c host/msg.c host/rawcopy.c host/crop.c host/png.c host/statemeta.c host/rawstate.c host/watch.c host/guestev.c \
                host/profile.c host/mic.c $(WIN_PLAT) $(wildcard tests/host/*.c)
 
 build/test-host.exe: $(WIN_TEST_SRC) $(WIN_HEADERS) $(wildcard tests/host/*.h)

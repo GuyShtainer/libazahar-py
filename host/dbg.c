@@ -260,6 +260,7 @@ int azh_step(uint32_t n, azh_result *out, int32_t *done)
     stopped = 1;
     step_result(words, out);
     if (out != NULL) {
+        out->frame_open = midframe;             /* ABI 11 */
         out->frames_run = 0;
         out->last_frame = azh_g.abs_frames;
     }

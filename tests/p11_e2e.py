@@ -420,7 +420,8 @@ def mic_verdict(first: List[dict], second: List[dict]) -> str:
     span = window[-1]["f"] - window[0]["f"]
     per_frame_off = (window[-1]["off"] - window[0]["off"]) / 2 / span
     per_frame_n = (window[-1]["n"] - window[0]["n"]) / span
-    low, high = MIC_PER_FRAME_V4 if "lazpy.4" in MIC_CORE[0] else MIC_PER_FRAME
+    rev = re.search(r"lazpy\.(\d+)", MIC_CORE[0])      # lazpy.4 or later reads 1024 a call
+    low, high = MIC_PER_FRAME_V4 if rev is not None and int(rev.group(1)) >= 4 else MIC_PER_FRAME
     n_low, n_high = low, high
     need(low <= per_frame_off <= high, f"write offset grows {per_frame_off:.2f} samples/frame, want {low}-{high}")
     need(n_low <= per_frame_n <= n_high, f"non-zero samples grow {per_frame_n:.2f}/frame, want {n_low}-{n_high}")

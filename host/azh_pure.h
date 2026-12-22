@@ -168,4 +168,16 @@ void azh__mic_tick(azh_mic *m);                                    /* one retro_
 int azh__mic_read(azh_mic *m, int16_t *out, size_t num);           /* min(num, due - delivered) samples of the feed, zeros past its end; -1 when not sampling */
 void azh__mic_info(const azh_mic *m, int64_t *delivered, int64_t *due, int32_t *state, int64_t *bytes);
 
+/* guestev.c (ABI 11, core lazpy.5): the camera / NFC event list's checks and the core's return codes */
+#define AZH_EVENTS_MSG "camera / nfc needs core lazpy.5"
+#define AZH_FRAME_OPEN_MSG "a frame is open: run on first"
+/* 0, or AZH_E_ARG with err naming the problem: cam 0..2; rgb NULL clears (w, h ignored), else w and h 1..AZH_CAMERA_MAX_SIDE */
+int azh__camera_args(int32_t cam, int has_rgb, int32_t w, int32_t h, char *err, size_t cap);
+/* the whole list against a batch of `frames` frames: 0, or AZH_E_ARG with err "event I: ..." (the first bad one) */
+int azh__events_check(const azh_event *ev, int32_t n, int32_t frames, char *err, size_t cap);
+/* 1 when `total` bytes are within AZH_EVENTS_MAX_BYTES (64 MiB exactly is fine) */
+int azh__events_bytes_ok(uint64_t total);
+/* the core's return code of a camera / NFC export to the host code (0 for 0) and, through *text, the frozen text (NULL for 0) */
+int azh__guest_code(int core_rc, const char **text);
+
 #endif

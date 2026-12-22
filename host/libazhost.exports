@@ -27,3 +27,9 @@ _azh_set_reg
 _azh_step
 _azh_break
 _azh_watch
+_azh_camera
+_azh_nfc_place
+_azh_nfc_remove
+_azh_nfc_state
+_azh_nfc_read
+_azh_events

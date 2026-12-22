@@ -113,6 +113,10 @@ int azh_core_open(const char *path)
         return azh_fail(AZH_E_CORE, "our core has only some of lazpy_break, lazpy_stop, lazpy_step, lazpy_regs, lazpy_set_reg: half-exported core %s",
                         path);
     }
+    if (azh__guest_bind(c->dl) < 0) {
+        return azh_fail(AZH_E_CORE, "our core has only some of lazpy_camera_frame, lazpy_nfc_place, lazpy_nfc_remove, lazpy_nfc_state, lazpy_nfc_read: half-exported core %s",
+                        path);
+    }
     return check_version();
 }
 
