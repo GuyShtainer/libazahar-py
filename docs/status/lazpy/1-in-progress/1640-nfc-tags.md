@@ -19,7 +19,7 @@ Set by the plan and the legal consult.
 none yet
 
 ## Pointers
-- Plan section: none yet (the phase 16 plan comes after the facts)
+- Plan section: `docs/plans/phase-16-a.md` 2.2, 4.2
 - Brief: `docs/briefs/p16-facts.md`
 - Review: none yet
 - Facts: `docs/reviews/p16-nfc-report.md`; legal consult: `docs/reviews/p16-ip-report.md`
@@ -33,3 +33,4 @@ Read this part only when you work on this item. Blockers, numbers and Guy's word
 - The tag drops off about 3 guest seconds after the guest stops talking to it. Not checked: whether a .3dsx may open the service, and that timer after a state load.
 - 2026-12-22 11:03 legal consult: fine with conditions for a synthetic tag or the user's own plain-layout file; do NOT build any route that takes a key file.
   Name it `nfc` everywhere. Ship a generator, no tag files, no table of real figures. The core must refuse files that are not plain layout.
+- 2026-12-22 11:16 plan part A written, not reviewed. Its open facts F1 (state load during a capture) and F2 (one app opens both services) are being measured by lane p16-a, brief `docs/briefs/p16-a.md`.
