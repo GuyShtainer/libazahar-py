@@ -254,7 +254,9 @@ events; `frame` in 1..the batch's frames and never falling (two events on one fr
 `len` at most `AZH_EVENTS_MAX_BYTES` (64 MiB). An event at frame 1 while a frame is open is `AZH_E_ORDER` ("a frame is
 open: run on first"). The host applies an event at the start of its frame, after that frame's inputs. A core error stops
 the batch before that frame (`frames_run` counts the frames before it) with the code above and the text "frame N: <text>".
-The list is dropped however `azh_run` ends, and by `azh_close`, `azh_reset`, `azh_load_state` and `azh_state_mem_load`.
+The list is dropped however `azh_run` ends, and by `azh_close`, `azh_reset`, `azh_load_state` and `azh_state_mem_load`. A reset or
+load that is refused (`AZH_E_ORDER`, a bad path, a damaged or foreign state) changes nothing: it keeps the list, the wireless
+packets of the last batch and the wireless switch. A load that fails later, once the guest has run, drops the list and the packets.
 
 **`azh_result.frame_open`** (int32, the last field, offset 364; the struct stays 368 bytes): 1 when the batch or step ended
 inside a frame (a breakpoint, watchpoint or thread-switch stop), else 0. A step at a frame boundary gives 0. The host sets
@@ -287,8 +289,8 @@ packet nobody is listening for is dropped and the call is still `AZH_OK`; any ot
 
 **`azh_net_take(buf, cap, &len)`**: gives, for each packet sent in the last batch, an i32 `frame` (the batch frame it was sent in,
 little-endian) and then the packet. `*len` is the byte count (0 when wireless is off or nothing was sent) and the buffer is emptied. A
-`cap` below the bytes waiting is `AZH_E_ARG` with `*len` the size needed and nothing lost. Every `azh_run` empties the buffer first
-and a failed batch leaves it empty; both state loads empty it too.
+`cap` below the bytes waiting is `AZH_E_ARG` with `*len` the size needed and nothing lost. Every `azh_run` empties the buffer first,
+also a call that is refused, and a failed batch leaves it empty; both state loads empty it too, unless the load is refused.
 
 **`azh_net_state(out)`**: four int32 values: open, open by the guest, connection status, node id. It works whether or not
 `azh_net_enable` was called.

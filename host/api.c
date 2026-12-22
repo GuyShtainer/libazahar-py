@@ -528,14 +528,14 @@ int azh_boot(const char *app, const char *state_or_null)
 int azh_reset(void)
 {
     assert(azh_g.phase >= AZH_PH_NONE && azh_g.phase <= AZH_PH_DEAD);
+    if (azh_g.phase != AZH_PH_BOOTED || azh_g.game_loaded == 0 || azh_g.core.reset == NULL) {
+        return azh_fail(AZH_E_ORDER, "azh_reset: needs a successful azh_boot");      /* a refused reset changes nothing */
+    }
     azh__events_drop();                 /* ABI 11: a list is for the next batch of the old session only */
     if (azh__net_on() != 0) {
         (void)azh_net_enable(NULL);     /* ABI 11: tell the core off first (the reset reloads it) */
     }
     azh__net_drop();
-    if (azh_g.phase != AZH_PH_BOOTED || azh_g.game_loaded == 0 || azh_g.core.reset == NULL) {
-        return azh_fail(AZH_E_ORDER, "azh_reset: needs a successful azh_boot");
-    }
     azh_g.vk.img_valid = 0;
     azh_g.frame_kind = 0;
     azh_g.cb_calls = 0;

@@ -480,6 +480,14 @@ static int replace_sd(const char *path)
     return AZH_OK;
 }
 
+/* ABI 11: called when nothing more can be refused, right before the drain runs the guest. A refused load keeps the
+ * event list, the last batch's packets and the wireless switch. */
+static void drop_batch_leftovers(void)
+{
+    azh__events_drop();
+    azh__net_batch_begin();
+}
+
 /* steps 3 to 5 on a buffer the caller owns */
 static int restore_core(const char *path, const void *buf, restore_t *r)
 {
@@ -487,6 +495,7 @@ static int restore_core(const char *path, const void *buf, restore_t *r)
     int rc;
 
     assert(path != NULL && buf != NULL && r != NULL && r->bytes > 0u);
+    drop_batch_leftovers();
     if (azh_g.core.serialize_size() == 0u) {
         return azh_fail(AZH_E_SAVESTATE, "drain timed out (the guest kept async work pending; see host.log)");
     }
@@ -567,8 +576,6 @@ int azh__state_load(const char *path)
     int rc;
 
     assert(azh_g.phase >= AZH_PH_NONE && azh_g.phase <= AZH_PH_DEAD);
-    azh__events_drop();                 /* ABI 11 */
-    azh__net_batch_begin();             /* ABI 11: the packets of the last batch go */
     if (azh_g.phase != AZH_PH_BOOTED) {
         return azh_fail(AZH_E_ORDER, "azh_load_state: needs a successful azh_boot");
     }
@@ -672,8 +679,6 @@ int azh__state_mem_load(const void *buf, size_t len)
     const char *any;
     int rc;
 
-    azh__events_drop();                 /* ABI 11 */
-    azh__net_batch_begin();             /* ABI 11: the packets of the last batch go */
     rc = mem_ready("azh_state_mem_load");
     if (rc != AZH_OK) {
         return rc;
@@ -691,6 +696,7 @@ int azh__state_mem_load(const void *buf, size_t len)
         }
         azh_log(AZH_LOG_WARN, "raw state is for another app; going on because LAZ_STATE_ANY_APP=1");
     }
+    drop_batch_leftovers();
     if (azh_g.core.serialize_size() == 0u) {
         return azh_fail(AZH_E_SAVESTATE, "drain timed out (the guest kept async work pending; see host.log)");
     }

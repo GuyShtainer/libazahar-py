@@ -222,7 +222,8 @@ int azh_events(const azh_event *ev, int32_t n);
            open. azh_events itself checks n (0..AZH_EVENTS_MAX), NULL and the boot/exports; azh_run checks the whole list against the batch
            before anything changes (AZH_E_ARG naming the event's index; the sum of len at most AZH_EVENTS_MAX_BYTES; an event at frame 1 with a
            frame open: AZH_E_ORDER) and drops it however it ends. A core error at an event ends the batch before that frame, frames_run
-           counting the frames before it, the text starting "frame N: ". Also dropped by azh_close, azh_reset and both state loads. */
+           counting the frames before it, the text starting "frame N: ". Also dropped by azh_close,
+           azh_reset and both state loads; a reset or load that is refused before the guest is touched keeps it. */
 int azh_net_enable(const uint8_t *mac);
         /* ABI 11 (core lazpy.5). Switches local wireless on for this copy with a 6-byte address, after the boot and with no frame open; NULL
            switches it off (always AZH_OK on a booted core with the exports, also with a frame open). Errors, in this order: AZH_E_ORDER before
@@ -237,7 +238,8 @@ int azh_net_put(const uint8_t *buf, int32_t len);
 int azh_net_take(uint8_t *buf, int32_t cap, int32_t *len);
         /* ABI 11. What the last azh_run sent: for each packet an i32 frame (the batch frame, little-endian) and then the packet. Allowed with a
            frame open. *len = the bytes (0 when off or nothing was sent) and the buffer is emptied; cap too small is AZH_E_ARG with *len the size
-           needed and nothing lost. A failed batch leaves nothing; azh_run empties the buffer at its start, and both state loads do too. */
+           needed and nothing lost. A failed batch leaves nothing; every azh_run empties the buffer first, also one that is
+           refused, and both state loads do too (a load refused before the guest is touched does not). */
 int azh_net_state(int32_t out[4]);
         /* ABI 11. out: open, open by the guest, connection status, node id. Allowed with a frame open; works whether or not azh_net_enable was
            called. */
