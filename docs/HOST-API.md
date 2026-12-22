@@ -15,16 +15,19 @@ pass to `azh_open`), MoltenVK, and the headers `tools/fetch.sh` puts in `vendor/
 
 ## The ABI version and the layout
 
-`AZH_ABI_VERSION` is 11 (`host/azhost.h`). `azh_abi_layout()` fills an `azh_layout` with the size of every
-struct, the map's size and offsets, and one `fields[]` row (name, offset, size) per struct member. A caller checks
-these against its own view at load time, as `python/libazahar/_abi.py` does, and refuses a host whose layout differs.
+`AZH_ABI_VERSION` is 11 (`host/azhost.h`). `azh_abi_layout_sized(out, size)` fills an `azh_layout` with the size of every
+struct, the map's size and offsets, and one `fields[]` row (name, offset, size) per struct member. `size` is the caller's
+own `sizeof(azh_layout)`: any other size is `AZH_E_ARG` with both sizes in the text, and nothing is written. A caller checks
+the rows against its own view at load time, as `python/libazahar/_abi.py` does, and refuses a host whose layout differs.
+The older `azh_abi_layout(out)` takes no size, so it writes only the 52 bytes before `fields[]`, with `n_fields` 0: a caller
+built for an older release passes a shorter record, reads `abi` and `size_layout`, and refuses the host with its memory intact.
 `build/azhost layout` prints the same rows (the full output is at the end of this page).
 
 ## Call order
 
 `azh_open`, then `azh_set_option` (as many as you need), then `azh_boot`, then any of `azh_run`, `azh_shot`,
 `azh_stats`, `azh_read`, `azh_write`, `azh_threads`, `azh_set_input`, `azh_audio_capture`, `azh_audio_info`, `azh_save_state`, `azh_load_state`, then `azh_close`.
-`azh_error` and `azh_abi_layout` work at any time. One `azh_open` per process: the core and MoltenVK stay mapped after
+`azh_error` and the two layout calls work at any time. One `azh_open` per process: the core and MoltenVK stay mapped after
 `azh_close`, so a second open is refused (`AZH_E_ORDER`). The Python layer runs each Emulator in its own worker process
 for this reason. Every function returns 0 or a negative `AZH_E_*` code; `azh_error()` returns the text of the last
 error.
@@ -70,7 +73,8 @@ error.
 | `azh_net_put` | (ABI 11, core lazpy.5) gives the app any number of wireless packets, before `azh_run` | `host/azhost.h` |
 | `azh_net_take` | (ABI 11, core lazpy.5) the packets the last batch sent, each behind its batch frame; empties the buffer | `host/azhost.h` |
 | `azh_net_state` | (ABI 11, core lazpy.5) open, open by the guest, connection status, node id | `host/azhost.h` |
-| `azh_abi_layout` | fills the layout record | `host/azhost.h` |
+| `azh_abi_layout` | fills the head of the layout record (the sizes and offsets before `fields[]`), `n_fields` 0 | `host/azhost.h` |
+| `azh_abi_layout_sized` | (ABI 11) fills the whole layout record, rows included, when `size` is this host's `sizeof(azh_layout)` | `host/azhost.h` |
 | `azh_error` | the last error text | `host/azhost.h` |
 
 ## Errors

@@ -243,6 +243,13 @@ int azh_net_state(int32_t out[4]);
            called. */
 int azh_stats(struct azh_stats *out);
 int azh_abi_layout(azh_layout *out);
+        /* Works in any state, before azh_open too. Writes only the 52 bytes before fields[], with n_fields 0, and never
+           fields[]: a caller built with an older header passes a shorter record (7732 bytes in v1.5.0), and this call
+           cannot know its size. abi and size_layout are enough for that caller to refuse the host. For the rows:
+           azh_abi_layout_sized. */
+int azh_abi_layout_sized(void *out, uint32_t size);
+        /* ABI 11. The whole azh_layout, fields[] and n_fields included; size is the caller's own sizeof(azh_layout). Any
+           other size, or out NULL: AZH_E_ARG with both sizes in the text and nothing written. Works in any state. */
 const char *azh_error(void);
 
 #endif

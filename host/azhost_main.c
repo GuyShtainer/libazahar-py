@@ -718,7 +718,7 @@ static int print_layout(void)
     static azh_layout lay;
     int32_t i;
 
-    if (azh_abi_layout(&lay) != AZH_OK) {
+    if (azh_abi_layout_sized(&lay, (uint32_t)sizeof lay) != AZH_OK) {
         fprintf(stderr, "HostError: %s\n", azh_error());
         return AZH_EXIT_USAGE;
     }

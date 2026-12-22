@@ -40,7 +40,7 @@ _PROTOTYPES = {
     "azh_break": (_C.c_int, [_C.c_int32, _C.c_uint32, _C.POINTER(_C.c_int32)]),
     "azh_watch": (_C.c_int, [_C.c_int32, _C.c_uint32, _C.c_uint32, _C.c_int32, _C.POINTER(_C.c_int32)]),
     "azh_stats": (_C.c_int, [_C.POINTER(_abi.Stats)]),
-    "azh_abi_layout": (_C.c_int, [_C.POINTER(_abi.Layout)]),
+    "azh_abi_layout_sized": (_C.c_int, [_C.c_void_p, _C.c_uint32]),
     "azh_error": (_C.c_char_p, []),
 }
 
@@ -57,9 +57,9 @@ def load(path: Path) -> Tuple[ctypes.CDLL, _abi.Layout]:
         fn.restype = restype
         fn.argtypes = argtypes
     layout = _abi.Layout()
-    rc = lib.azh_abi_layout(ctypes.byref(layout))
-    if rc != 0:
-        raise HostCallError(rc, last_error(lib))
+    rc = lib.azh_abi_layout_sized(ctypes.byref(layout), ctypes.sizeof(layout))
+    if rc != 0:                     # another size of azh_layout: nothing was written
+        raise HostError(f"ABI mismatch: {last_error(lib)}; rebuild with make")
     _abi.check_layout(layout)
     return lib, layout
 

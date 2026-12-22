@@ -271,11 +271,10 @@ static void fill_fields(azh_layout *out)
     out->n_fields = FIELD_ROWS;
 }
 
-int azh_abi_layout(azh_layout *out)
+/* everything before fields[]; n_fields stays 0 until fill_fields */
+static void fill_head(azh_layout *out)
 {
-    if (out == NULL) {
-        return azh_fail(AZH_E_ARG, "azh_abi_layout: out is NULL");
-    }
+    assert(out != NULL);
     out->abi = AZH_ABI_VERSION;
     out->size_batch = (uint32_t)sizeof(azh_batch);
     out->size_result = (uint32_t)sizeof(azh_result);
@@ -288,8 +287,29 @@ int azh_abi_layout(azh_layout *out)
     out->off_stop = AZH_MAP_OFF_STOP;
     out->off_msg = AZH_MAP_OFF_MSG;
     out->off_px_frame = AZH_MAP_OFF_PXFRAME;
-    fill_fields(out);
+    out->n_fields = 0;
     assert(out->size_layout == sizeof(azh_layout) && out->map_size == AZH_WATCH_AREA_OFF + AZH_WATCH_AREA_BYTES);
+}
+
+int azh_abi_layout(azh_layout *out)
+{
+    if (out == NULL) {
+        return azh_fail(AZH_E_ARG, "azh_abi_layout: out is NULL");
+    }
+    fill_head(out);                     /* never fields[]: a caller built for v1.5.0 passes a record of 7732 bytes */
+    return AZH_OK;
+}
+
+int azh_abi_layout_sized(void *out, uint32_t size)
+{
+    azh_layout *lay = (azh_layout *)out;
+
+    if (lay == NULL || size != (uint32_t)sizeof *lay) {
+        return azh_fail(AZH_E_ARG, "azh_abi_layout_sized: %s%u bytes given, this host's azh_layout is %u bytes",
+                        lay == NULL ? "out is NULL, " : "", (unsigned)size, (unsigned)sizeof *lay);
+    }
+    fill_head(lay);
+    fill_fields(lay);
     return AZH_OK;
 }
 

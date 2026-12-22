@@ -1,4 +1,4 @@
-"""ctypes mirrors of host/azhost.h (ABI 11) and the layout check against ``azh_abi_layout()``.
+"""ctypes mirrors of host/azhost.h (ABI 11) and the layout check against ``azh_abi_layout_sized()``.
 
 The constants below are plain module integers on purpose: ``check_layout`` reads them by name at call time, so a
 changed value is caught by its ``const.<NAME>`` row of the host's table.
