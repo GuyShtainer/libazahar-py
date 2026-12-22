@@ -22,7 +22,8 @@ def run_script(tmp: Path, rel: str, text: str) -> subprocess.CompletedProcess[st
     (tree / rel).write_text(text)
     build = tmp / "build"
     build.mkdir()
-    (build / "a.o.d").write_text(f"a.o: {tree / rel} /opt/ossl/include/openssl/ssl.h\n")
+    source = (tree / rel).as_posix().replace(" ", "\\ ")          # as the compiler writes it
+    (build / "a.o.d").write_text(f"a.o: {source} \\\n /opt/ossl/include/openssl/ssl.h\n")
     link = tmp / "link.txt"
     link.write_text("c++ libssl.a libcrypto.a\n")
     inputs = tmp / "build.inputs"
@@ -46,6 +47,13 @@ def test_second_src_header_a_group_names_passes_the_scan(tmp_path):
 def test_one_known_header_passes_the_scan(tmp_path):
     done = run_script(tmp_path, "src/core/one.cpp", YUZU)
     assert "second header" not in done.stderr and "missing from the table" not in done.stderr
+
+
+def test_a_folder_with_a_space_is_one_path(tmp_path):
+    folder = tmp_path / "two words"
+    folder.mkdir()
+    done = run_script(folder, "src/core/one.cpp", YUZU + "\n// Copyright 2017 someone/otherproject\n// Licensed under MIT\n")
+    assert "src/core/one.cpp" in done.stderr and "second header" in done.stderr
 
 
 def test_unnamed_externals_licence_fails(tmp_path):

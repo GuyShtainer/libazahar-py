@@ -1,6 +1,8 @@
 """P17: our core is the default core; the stock core is opt-in through LAZ_STOCK_CORE. No emulator needed."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 import conftest
@@ -104,7 +106,7 @@ def test_mvk_path_on_linux_is_the_bare_system_loader(monkeypatch):
     monkeypatch.delenv("LAZ_MVK", raising=False)
     assert str(_paths.mvk_path()) == "libvulkan.so.1"
     monkeypatch.setenv("LAZ_MVK", "/opt/vk/libvulkan.so.1")
-    assert str(_paths.mvk_path()) == "/opt/vk/libvulkan.so.1"
+    assert _paths.mvk_path() == Path("/opt/vk/libvulkan.so.1").resolve()
 
 
 def test_live_root_on_linux_uses_xdg_cache_home(tmp_path, monkeypatch):
@@ -112,6 +114,7 @@ def test_live_root_on_linux_uses_xdg_cache_home(tmp_path, monkeypatch):
     monkeypatch.setattr(_paths.sys, "platform", "linux")
     monkeypatch.delenv("LAZ_LIVE_DIR", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))       # Path.home() when the test itself runs on Windows
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "xdg"))
     assert live.live_root() == tmp_path / "xdg" / "libazahar-py" / "live"
     monkeypatch.setenv("XDG_CACHE_HOME", "relative/cache")

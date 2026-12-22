@@ -153,7 +153,8 @@ def dep_paths(deps: Path) -> set[str]:
         for name in files:
             if name.endswith((".o.d", ".obj.d")):  # .obj.d: the mingw (win64) objects
                 text = (Path(root) / name).read_text(errors="replace").replace("\\\n", " ")
-                paths.update(w for w in text.split()[1:] if not w.endswith(":"))
+                words = [w.replace("\\ ", " ") for w in re.split(r"(?<!\\)\s+", text.strip())]  # a space in a path is "\ "
+                paths.update(w for w in words[1:] if not w.endswith(":"))
     return paths
 
 

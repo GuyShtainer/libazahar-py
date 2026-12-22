@@ -263,8 +263,10 @@ def test_try_lock_on_a_held_file_returns_none_and_takes_a_free_one(tmp_path):
 
 def test_slot_dir_on_linux_uses_xdg_cache_home(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(_slots, "_WIN", False)
     monkeypatch.delenv("LAZ_SLOT_DIR", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))       # Path.home() when the test itself runs on Windows
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "xdg"))
     assert _slots.slot_dir() == tmp_path / "xdg" / "libazahar-py" / "slots"
     monkeypatch.delenv("XDG_CACHE_HOME")
