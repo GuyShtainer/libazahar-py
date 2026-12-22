@@ -44,7 +44,8 @@ frames and reads both back in the guest (the test app), and the install sha it s
 - 2026-12-22 02:44 all live tests on the Mac emulator, tree f7017ad: "340 passed, 12 skipped" (skips are Windows-only), old-core tests included.
 - 2026-12-22 02:44 fix15b merged (14c62ca). Fast suite "1132 passed, 19 skipped, 197 deselected"; test_p15_open_frame_live.py on the real core "3 passed".
   The older suspicion was a real bug: with the no-frame guard out, a breakpoint on `main` before the first frame plus the automatic shot ended the
-  session ("no frame has been delivered yet", reason crashed). The live tests were not all rerun on this last merge; only this file was.
+  session ("no frame has been delivered yet", reason crashed).
+- 2026-12-22 02:59 all live tests on the Mac emulator again, on merged main 14c62ca: "341 passed, 12 skipped", log livereg.log in the end15 worktree.
 
 ## Pointers
 - Plan section: docs/plans/phase-15.md (brief docs/briefs/p15-plan.md)
