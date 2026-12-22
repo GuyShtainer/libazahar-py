@@ -192,6 +192,7 @@ int azh_net_take(uint8_t *buf, int32_t cap, int32_t *len)
     if (cap < batch_len) {
         return azh_fail(AZH_E_ARG, "azh_net_take: %d bytes are waiting and cap is %d; nothing was taken", (int)batch_len, (int)cap);
     }
+    assert(buf != NULL && batch_buf != NULL);   /* cap >= batch_len > 0 */
     memcpy(buf, batch_buf, (size_t)batch_len);
     batch_len = 0;
     return AZH_OK;
