@@ -56,3 +56,6 @@ test_p16_wireless_live.py::test_n3_three_copies_and_one_leaves => ^three copies:
 test_p16_wireless_live.py::test_n16_a_full_network_lets_one_of_two_joiners_in => ^three copies: the test PC's limit is two$
 test_p16_wireless_live.py::test_n15_two_pairs_in_one_link_do_not_hear_each_other => ^three and four copies run on the Mac only$
 test_p16_wireless_live.py::test_n17_a_spectator_hears_both_and_sends_nothing => ^three and four copies run on the Mac only$
+
+# the Linux build script and the Linux rows of fetch.sh are POSIX sh; the Mac and Linux runs test them
+test_build_core_linux.py::* => ^POSIX sh scripts

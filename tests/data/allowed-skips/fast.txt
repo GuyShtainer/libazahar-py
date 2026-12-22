@@ -42,3 +42,6 @@ test_clone_check.py::test_only_the_no_compiler_route_skips_the_compiled_helper =
 # the POSIX exit path of the worker; Windows leaves through hard_exit
 test_parent_death.py::test_leave_skips_the_normal_exit_on_posix => ^Windows leaves through hard_exit
 test_p16_rebase_path.py::* => ^no C\+\+ compiler
+
+# the Linux build script and the Linux rows of fetch.sh are POSIX sh; the Mac and Linux runs test them
+test_build_core_linux.py::* => ^POSIX sh scripts
