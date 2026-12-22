@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check a pytest junit file: every skipped test must be on the named list, with its message.
 
-    python3 -I tools/skips_check.py <junit.xml> --list fast|w7|winlive
+    python3 -I tools/skips_check.py <junit.xml> --list fast|w7|winlive|linux|linuxlive
     python3 -I tools/skips_check.py --self-test
 
 Lists live in tests/data/allowed-skips/<name>.txt (format at the top of each). Exit 0 only when:
@@ -155,6 +155,15 @@ def self_test() -> int:
         ("winlive: a no-breakaway skip is allowed", "winlive",
          [(py + "test_live_windows", "test_a_route_a_holder_shows_no_window_and_no_console", "skipped", "no breakaway: this process")], 0),
         ("winlive: an unlisted skip is refused", "winlive", [(py + "test_x", "test_a", "skipped", "no breakaway: x")], 1),
+        ("linux: a listed skip passes", "linux",
+         [(py + "test_windows_cli", "test_a", "skipped", "Windows only: the LoadLibrary rules")], 0),
+        ("linux: an unlisted skip is refused", "linux",
+         [(py + "test_x", "test_a", "skipped", "Windows only: the LoadLibrary rules")], 1),
+        ("linuxlive: a listed skip passes", "linuxlive",
+         [(py + "test_parent_death", "test_live_parent_death_between_batches_without_the_job", "skipped",
+           "the fallback matters where the job is the mid-batch guard")], 0),
+        ("linuxlive: an unlisted skip is refused", "linuxlive",
+         [(py + "test_x", "test_a", "skipped", "the fallback matters where the job is the mid-batch guard")], 1),
     ]
     failed = 0
     with tempfile.TemporaryDirectory() as tmp:
@@ -173,7 +182,7 @@ def self_test() -> int:
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("junit", nargs="?", type=Path)
-    parser.add_argument("--list", dest="list_name", choices=("fast", "w7", "winlive"))
+    parser.add_argument("--list", dest="list_name", choices=("fast", "w7", "winlive", "linux", "linuxlive"))
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args(argv)
     if args.self_test:
