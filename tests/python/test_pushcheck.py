@@ -69,7 +69,7 @@ def test_planted_private_word_is_red_and_never_echoed(repo: Path, kind: str) -> 
     assert NEEDLE not in out.lower()
 
 
-@pytest.mark.parametrize("text", ["/Users/someone/proj\n", "mail me at a.b@example.org\n", "ip 192.168.1.20\n",
+@pytest.mark.parametrize("text", ["/Users/jdoe/proj\n", "mail me at a.b@example.org\n", "ip 192.168.1.20\n",
                                   "aa:bb:cc:dd:ee:ff\n", "C:\\Users\\someone\\x\n"])
 def test_builtin_patterns_are_red(repo: Path, text: str) -> None:
     commit(repo, "a.md", text)
@@ -80,7 +80,7 @@ def test_builtin_patterns_are_red(repo: Path, text: str) -> None:
 
 def test_own_files_skip_builtin_patterns(repo: Path) -> None:
     """The tool and its tests hold made-up paths and addresses: the built-in patterns skip them there."""
-    commit(repo, "tests/python/test_pushcheck.py", "/Users/someone/proj a.b@example.org 192.168.1.20\n")
+    commit(repo, "tests/python/test_pushcheck.py", "/Users/jdoe/proj a.b@example.org 192.168.1.20\n")
     commit(repo, "tools/pushcheck.py", "aa:bb:cc:dd:ee:ff C:\\Users\\someone\\x\n")
     code, out = check(repo)
     assert code == 0 and "PASS 3" in out, out
@@ -95,7 +95,7 @@ def test_own_files_still_check_private_words(repo: Path) -> None:
 
 def test_same_name_elsewhere_is_red(repo: Path) -> None:
     """Only the two exact paths are exempt: a file of the same name in another folder is scanned."""
-    commit(repo, "docs/test_pushcheck.py", "/Users/someone/proj\n")
+    commit(repo, "docs/test_pushcheck.py", "/Users/jdoe/proj\n")
     code, out = check(repo)
     assert code == 1 and "FAIL 3" in out, out
 
@@ -140,3 +140,10 @@ def test_a_line_added_in_a_merge_is_read_without_its_plus_signs(repo: Path, text
     code, out = check(repo)
     assert code == int(red), out
     assert ("a.py:3" in out) is red, out
+
+
+@pytest.mark.parametrize(("text", "red"), [("/home/someone/a.cpp\n", False), ("/home/jdoe/a.cpp\n", True)])
+def test_a_made_up_home_folder_is_not_a_home_path(repo: Path, text: str, red: bool) -> None:
+    commit(repo, "a.txt", text)
+    _, out = check(repo)
+    assert ("home path" in out) is red, out

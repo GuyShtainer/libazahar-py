@@ -36,8 +36,8 @@ STOP_SUFFIXES = (".3ds", ".cci", ".cxi", ".cia", ".3dsx", ".gba", ".nds", ".dyli
                  ".xz", ".gz", ".tgz", ".sav", ".elf", ".smdh", ".shbin")
 STOP_NAMES = {"aes_keys.txt", "seeddb.bin", "keys.txt"}
 STOP_DIRS = ("roms/", "sdmc/", "nand/", "sysdata/", "dl/", "cores/", "vendor/", "build/", "runs/")
-HOME_PLACEHOLDERS = {"you", "name", "user", "username", "me", "example", "runner", "public", "default", "<user>",
-                     "<name>", "x"}
+HOME_PLACEHOLDERS = {"you", "someone", "name", "user", "username", "me", "example", "runner", "public", "default",
+                     "<user>", "<name>", "x"}
 HOME_RES = (re.compile(r"/Users/([^/\s'\"`:]+)/"), re.compile(r"/home/([^/\s'\"`:]+)/"),
             re.compile(r"[A-Za-z]:[\\/]+Users[\\/]+([^\\/\s'\"`:]+)[\\/]", re.IGNORECASE))
 MAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
