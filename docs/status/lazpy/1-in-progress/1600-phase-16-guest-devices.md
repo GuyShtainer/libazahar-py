@@ -75,3 +75,4 @@ Read this part only when you work on this item. Blockers, numbers and Guy's word
   every hyphen; the texts were restored from the old commit. After a scripted text edit, count the changed lines per file before committing.
 - 2026-12-22 19:35 a test app in `build/` is only as new as the last `make testapp-...` there, and pytest does not notice. Sign: the same rows red on every run, and the guest's log (`sys/Azahar/sdmc/uds/log.txt`)
   shows role=0 with a role.txt that has a newer option. Before a full suite in any checkout run every `make testapp*` target there (not `testapp` itself when a golden is tied to its bytes: compare its source's last commit first).
+- 2026-12-22 21:58 follow-up, not started: the Windows half of the Makefile has no savedrain, guestbind, netbind and netrun C tests; what each needs is in docs/reviews/p16-pc-report.md, finding 4. The live rows cover that code on Windows until then.

@@ -36,3 +36,4 @@ Read this part only when you work on this item. Blockers, numbers and Guy's word
   Azahar's own Linux recipe is gcc-12 with LTO off. Runs without a GPU on lavapipe. A worker outlives a dead parent until its batch ends (no kqueue): fix it in the port.
 - Recommended there: source only first. A release file needs Guy's own yes.
 - 2026-12-22 11:21 plan section: `docs/plans/phase-16-b.md` 5 (no core patch; host and fast tests in a local container first, then CI, which needs Guy's push grant). Not reviewed yet.
+- 2026-12-22 21:58 L4 waits for memory on the Mac (0.6 GB of swap free, 4 needed), so lane l3 starts first with the parts that need no virtual machine (docs/briefs/p16-l3.md, part one).
