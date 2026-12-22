@@ -26,7 +26,7 @@ class HostPaths(NamedTuple):
 # The skip messages of every core, host or emulator fixture start with this, and the tests that use those fixtures carry
 # the needs_core marker (set below). tools/skips_check.py allows exactly such skips in the fast tier.
 NEEDS_CORE = "needs_core: "
-CORE_FIXTURES = {"host_lib", "host_paths", "stock_core", "lazpy_core", "lazpy3_core", "old_core", "probe_app"}
+CORE_FIXTURES = {"host_lib", "host_paths", "stock_core", "lazpy_core", "lazpy3_core", "old_core", "probe_app", "camnfc_app"}
 
 
 def pytest_collection_modifyitems(items: list) -> None:
@@ -175,6 +175,16 @@ def probe_app() -> tuple:
     for path in (app, elf):
         if not path.is_file():
             _missing(path, "build the probe app (make testapp-probe) or copy it from runs/p9/905/", "probe_app")
+    return app, elf
+
+
+@pytest.fixture(scope="session")
+def camnfc_app() -> tuple:
+    """(the camera and NFC test app's .3dsx, its .elf): ``build/testapp-camnfc.*`` (``make testapp-camnfc``)."""
+    app, elf = REPO / "build" / "testapp-camnfc.3dsx", REPO / "build" / "testapp-camnfc.elf"
+    for path in (app, elf):
+        if not path.is_file():
+            _missing(path, "build the camera and NFC app (make testapp-camnfc)", "camnfc_app")
     return app, elf
 
 
