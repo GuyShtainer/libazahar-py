@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // libazahar-py UDS local wireless test app (laz-1620). Nothing of the wireless service is touched before a press:
 //   A (closed)  read sdmc:/uds/role.txt now, udsInit, start the role ("host" or "join", then quit_after=N eject_at=N
-//               flood=1 bad=1); an unknown word or no file sets rc_init = 0xFFFFFFFF and the app stays closed
+//               flood=1 bad=1 id=N seats=N spec=1 to=N to_at=N big=1); unknown word, no file: rc_init = 0xFFFFFFFF, stays closed
 //   B (open)    leave cleanly (destroy or disconnect, unbind, udsExit); A works again afterwards
 //   START       leave as with B, then end
 // Once two nodes are linked each side sends a 32-byte counter packet every 6 loop turns by broadcast and pulls until
@@ -65,6 +65,9 @@ static void *g_scan_buf;
 static FILE *g_log;
 static bool g_inited, g_bound, g_net_up, g_seen_up, g_quit_done, g_eject_done, g_flood_done, g_bad_done;
 static uint32_t g_prev_mask;
+static uint32_t g_opt_id, g_opt_seats;  // role.txt id= and seats=, not in g_uds: its layout is frozen
+static uint32_t g_opt_spec, g_opt_to, g_opt_to_at, g_opt_big;   // spec=, to=, to_at= and big=, the same
+static uint32_t g_to_done;              // how many of the two to= sends are out
 
 static void set_rc(Result rc) { g_uds.rc_last = (uint32_t)rc; }
 
@@ -99,6 +102,9 @@ static bool parse_opt(const char *tok)
     struct { const char *key; uint32_t *dst; } opts[] = {
         {"quit_after=", &g_uds.opt_quit}, {"eject_at=", &g_uds.opt_eject},
         {"flood=", &g_uds.opt_flood},     {"bad=", &g_uds.opt_bad},
+        {"id=", &g_opt_id},               {"seats=", &g_opt_seats},
+        {"spec=", &g_opt_spec},           {"to=", &g_opt_to},
+        {"to_at=", &g_opt_to_at},         {"big=", &g_opt_big},
     };
     for (size_t i = 0; i < sizeof opts / sizeof opts[0]; i++) {
         size_t kl = strlen(opts[i].key);
@@ -119,6 +125,8 @@ static uint32_t read_role(void)
 {
     char text[160] = {0};
     g_uds.opt_quit = g_uds.opt_eject = g_uds.opt_flood = g_uds.opt_bad = 0;
+    g_opt_id = g_opt_spec = g_opt_to = g_opt_to_at = g_opt_big = 0;
+    g_opt_seats = MAX_NODES;
     FILE *f = fopen("sdmc:/uds/role.txt", "r");
     if (f == NULL) {
         return ROLE_NONE;
@@ -141,6 +149,10 @@ static uint32_t read_role(void)
         } else if (!parse_opt(tok)) {
             return ROLE_NONE;
         }
+    }
+    if (g_opt_id > UINT8_MAX || g_opt_seats < 2 || g_opt_seats > MAX_NODES || g_opt_to > MAX_NODES ||
+        g_opt_spec > (role == ROLE_JOIN ? 1u : 0u)) {
+        return ROLE_NONE;
     }
     return role;
 }
@@ -214,6 +226,7 @@ static void open_role(void)
     g_prev_mask = 0;
     g_seen_up = g_net_up = g_bound = false;
     g_quit_done = g_eject_done = g_flood_done = g_bad_done = false;
+    g_to_done = 0;
     for (uint32_t i = 0; i < MAX_NODES; i++) {
         clear_peer(i);
     }
@@ -236,8 +249,9 @@ static void refresh_status(void)
     g_uds.node_mask = cs.node_bitmask;
 }
 
-static void send_one(void)
+static Result send_to(uint32_t node)
 {
+    assert(node != 0);
     uds_packet p;
     memset(&p, 0, sizeof p);
     p.magic = PKT_MAGIC;
@@ -246,11 +260,34 @@ static void send_one(void)
     for (uint32_t i = 0; i < sizeof p.body; i++) {
         p.body[i] = body_byte(p.counter, p.node_id, i);
     }
-    Result rc = udsSendTo(UDS_BROADCAST_NETWORKNODEID, DATA_CHANNEL, UDS_SENDFLAG_Default, &p, sizeof p);
+    return udsSendTo((u16)node, DATA_CHANNEL, UDS_SENDFLAG_Default, &p, sizeof p);
+}
+
+static void send_one(void)
+{
+    Result rc = send_to(UDS_BROADCAST_NETWORKNODEID);
     if (R_FAILED(rc) && UDS_CHECK_SENDTO_FATALERROR(rc)) {
         set_rc(rc);
     }
     g_uds.sent++;
+}
+
+/* to=N: one packet to node N alone, a turn later one to the host. Only a send that worked uses up its counter, so a
+   packet that was accepted and then lost shows as missing at the others. */
+static void send_alone(void)
+{
+    uint32_t node = g_to_done == 0 ? g_opt_to : 1;
+    Result rc = send_to(node);
+    set_rc(rc);
+    if (g_log != NULL) {
+        (void)fprintf(g_log, "to node=%lu counter=%lu rc=%08lX\n", (unsigned long)node, (unsigned long)g_uds.sent,
+                      (unsigned long)rc);
+        (void)fflush(g_log);
+    }
+    if (R_SUCCEEDED(rc)) {
+        g_uds.sent++;
+    }
+    g_to_done++;
 }
 
 static void take_packet(const uds_packet *in)
@@ -286,12 +323,13 @@ static void take_packet(const uds_packet *in)
 
 static void pull_all(void)
 {
+    static uint8_t buf[(UDS_DATAFRAME_MAXSIZE + 3) & ~3];   // the service fills whole words
+    size_t room = g_opt_big != 0 ? sizeof buf : 256;    // a packet with more data than this stays at the front for good
     uint32_t got = 0;
     for (uint32_t i = 0; i < PULL_CAP; i++) {   // no wait on the data event: it fires once for several packets
-        uint8_t buf[256];
         size_t actual = 0;
         u16 src = 0;
-        Result rc = udsPullPacket(&g_bind, buf, sizeof buf, &actual, &src);
+        Result rc = udsPullPacket(&g_bind, buf, room, &actual, &src);
         if (R_FAILED(rc)) {
             set_rc(rc);
             break;
@@ -317,6 +355,12 @@ static void pull_all(void)
 static void run_link(void)
 {
     uint32_t since = g_uds.frame - g_uds.f_linked;
+    if (g_opt_spec != 0) {
+        return;                        // a spectator only listens
+    }
+    if (g_opt_to != 0 && g_to_done < 2 && since >= g_opt_to_at) {
+        send_alone();
+    }
     if (g_uds.role == ROLE_HOST && g_uds.opt_eject != 0 && !g_eject_done && since >= g_uds.opt_eject) {
         g_eject_done = true;
         set_rc(udsEjectClient(2));
@@ -339,7 +383,7 @@ static void host_step(void)
 {
     if (!g_net_up && !g_quit_done) {
         udsNetworkStruct net;
-        udsGenerateDefaultNetworkStruct(&net, WLANCOMM_ID, 0, MAX_NODES);
+        udsGenerateDefaultNetworkStruct(&net, WLANCOMM_ID, (u8)g_opt_id, (u8)g_opt_seats);
         Result rc = udsCreateNetwork(&net, k_pass, sizeof k_pass, &g_bind, DATA_CHANNEL, UDS_DEFAULT_RECVBUFSIZE);
         set_rc(rc);
         if (R_FAILED(rc)) {
@@ -378,6 +422,20 @@ static void host_step(void)
     pull_all();
 }
 
+/* The network to join: the first one found, or with id=N the first one with that id. NULL when there is none. */
+static const udsNetworkStruct *pick_network(const udsNetworkScanInfo *nets, size_t total)
+{
+    if (nets == NULL) {
+        return NULL;
+    }
+    for (size_t i = 0; i < total; i++) {
+        if (g_opt_id == 0 || nets[i].network.id8 == g_opt_id) {
+            return &nets[i].network;
+        }
+    }
+    return NULL;
+}
+
 static void join_step(void)
 {
     if (g_uds.stage <= 2) {
@@ -385,12 +443,13 @@ static void join_step(void)
         udsNetworkScanInfo *nets = NULL;
         Result rc = udsScanBeacons(g_scan_buf, SCAN_BUF, &nets, &total, WLANCOMM_ID, 0, NULL, false);
         set_rc(rc);
-        if (R_FAILED(rc) || total == 0 || nets == NULL) {
+        const udsNetworkStruct *net = R_FAILED(rc) ? NULL : pick_network(nets, total);
+        if (net == NULL) {
             return;
         }
         g_uds.stage = 2;
-        rc = udsConnectNetwork(&nets[0].network, k_pass, sizeof k_pass, &g_bind, UDS_BROADCAST_NETWORKNODEID,
-                               UDSCONTYPE_Client, DATA_CHANNEL, UDS_DEFAULT_RECVBUFSIZE);
+        rc = udsConnectNetwork(net, k_pass, sizeof k_pass, &g_bind, UDS_BROADCAST_NETWORKNODEID,
+                               g_opt_spec != 0 ? UDSCONTYPE_Spectator : UDSCONTYPE_Client, DATA_CHANNEL, UDS_DEFAULT_RECVBUFSIZE);
         set_rc(rc);
         if (R_FAILED(rc)) {
             g_uds.stage = 1;

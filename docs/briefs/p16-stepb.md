@@ -6,7 +6,7 @@ Standing rules: `docs/map/rules.md` first. Commands: `docs/map/runners.md`. Plan
 **Fill in before dispatch**
 | Open question | Report that answers it | What changes |
 |---|---|---|
-| Which hunks of 0023 clash, and is 0023 merged or cut? | W2's | **Answered 2026-12-22: not cut; against 0021 three hunks clash (`CMakeLists.txt` hunk 2, both of `libretro.osx.def`); against 0022 the same two files. 0023 waits on branch `p16-w2` (tip 72e22c5, `docs/reviews/p16-fix-report.md`), merge it right before part 1. The version that applies on 0022 is ready: `runs/p16/fix/0023-lazpy-net.on-0022.patch`.** Whole 0023 cut: the export count is **17**, not 21 (drop the four `lazpy_net_*`) and W5, W6 and the N rows go. Only piece 7 cut: 21 stays, N4 goes |
+| Which hunks of 0023 clash, and is 0023 merged or cut? | W2's | **Answered 2026-12-22: not cut; against 0021 three hunks clash (`CMakeLists.txt` hunk 2, both of `libretro.osx.def`); against 0022 the same two files. 0023 came in with branch `p16-w2` (tip e4c0d0a, `docs/reviews/p16-fix2-report.md`), merged right before part 1. The version that applies on 0022 is ready: `runs/p16/fix/0023-lazpy-net.on-0022.patch`.** Whole 0023 cut: the export count is **17**, not 21 (drop the four `lazpy_net_*`) and W5, W6 and the N rows go. Only piece 7 cut: 21 stays, N4 goes |
 | Did 0025 apply on 0022, or was it re-made? | C2's step 5 | Re-made already: step 2 only checks it |
 | New source files of 0021-0023, 0025 and their licence row | C1, C2, SD, W2 | One row each in `SRC_NOTICES` of `tools/mknotices.py` (step 7), else it stops on the unknown file |
 | Is an old state still accepted? | SD's S3, C2's old-state check | Refused: stop here, before any build, for Guy |
@@ -15,7 +15,7 @@ Standing rules: `docs/map/rules.md` first. Commands: `docs/map/runners.md`. Plan
 **Order.** Merge W2, then part 1 at once. Between those two merges the patch series on main does **not** apply (0023 was written against a tree without 0021/0022), so nobody builds a core from main in that gap. Then W5a, W5b on the rehearsal core. Then part 2.
 
 ## Part 1. The rehearsal (after C2, SD, W2, W3, hf, P are merged; before W5a)
-Lane: sonnet, worktree `.claude/worktrees/p16-reh`, branch `p16-reh` from the base commit named in your dispatch. It owns `core/patches/0023*`, `0025*` (context only) and the export lists of step 3; nothing else. Commit exact paths, identity `Guy Shtainer <293649481+GuyShtainer@users.noreply.github.com>`,
+Lane: opus (sonnet once the client is reloaded), worktree `.claude/worktrees/p16-reh`, branch `p16-reh` from the base commit named in your dispatch. It owns `core/patches/0023*`, `0025*` (context only) and the export lists of step 3; nothing else. Commit exact paths, identity `Guy Shtainer <293649481+GuyShtainer@users.noreply.github.com>`,
 trailer `Co-Authored-By: <model> <noreply@anthropic.com>`. No push, no merge, no agents, no `git stash`. Mac lock: `sh tools/maclock.sh wait reh 7200` / `release reh`. Disk: stop below 20 GB free before the build, below 8 GB at any time.
 
 1. **[lane] The tree.** `<REH>` gets its own `core/`, `tools/`, `tests/gate_f2.py`, `tests/gate_c.py` (copied from the worktree) and `dl/azahar-src/src-nokeys.tar.xz` (`cp -c`). It is a **fresh** tree, not one of the two dev trees: about 27 minutes of machine time, and it runs the same script path as the real build.
@@ -39,7 +39,7 @@ trailer `Co-Authored-By: <model> <noreply@anthropic.com>`. No push, no merge, no
    **Known effect:** from this merge to step 10, `gate_f2` symbols fails on the lazpy.4 core in `<MAIN>/build-core`, and `release_check.py` fails on the published v1.5.0 folder. Both are right. Do not "fix" them.
 4. **[lane] Build, as lazpy.5, in `<REH>` only.** In `<REH>/core`: `LAZPY_REV=5` in `PIN` and `PIN-nokeys`, `-lazpy.5` in `0005-lazpy-version.patch` (:9). The worktree keeps 4. Reason: the host, the tests and the old-state gate then meet the real version text before the freeze.
    `LAZ_ROOT=<REH> LAZ_CORE_PIN=<REH>/core/PIN-nokeys LAZ_CORE_PATCHES=<REH>/core/patches LAZ_CORE_LTO=OFF nice -n 10 sh <REH>/tools/build-core.sh --build` (under the lock, in the background). Copy the dylib to `<REH>/azahar_lazpy_libretro.dylib`; that path is `<CORE>` for W5a and W5b.
-5. **[lane] What the rehearsal must prove.** The freeze waits for every row. All under the Mac lock, `LAZ_REQUIRE_EMULATOR=1 LAZ_CORE=<CORE> LAZ_CORE_OLD4=<OLD4>/azahar_lazpy_libretro.dylib`.
+5. **[lane] What the rehearsal must prove.** Python tests run from the worktree: `make && make build/mic-gate` there, then link the test apps of `<MAIN>/build` (`testapp*.3dsx`, `testapp*.elf`) and of `<MAIN>/runs/p16/sd2/app` into its `build/`. The freeze waits for every row. All under the Mac lock, `LAZ_REQUIRE_EMULATOR=1 LAZ_CORE=<CORE> LAZ_CORE_OLD4=<OLD4>/azahar_lazpy_libretro.dylib`.
    | # | Behaviour | Input | Tool, pass line |
    |---|---|---|---|
    | B1 | four patches live in one tree | second clean unpack | 0 rejects, 0 fuzz |

@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 16:32 (main loop)
+As of: 2026-12-22 16:33 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -11,8 +11,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 |---|---|---|---|---|
 | laz-1600 lane QL: camera and tags on the command line and in live sessions, protocol 8, docs (docs/briefs/p16-ql.md, base ef0c101) | .claude/worktrees/p16-ql, output in runs/p16/ql | aedc716d436caa6f8 | opus | report /tmp/libazahar-py-p16-ql-report.md |
 
-Finished and not merged on purpose: branch p16-w2 (wireless core patch 0023; lane fix2 commits on it). It clashes with the camera patch in two list files, so
-merging it stops every core build from main. Merge it right before the rehearsal lane; the version that fits is ready (docs/briefs/p16-stepb.md step 2).
+The wireless core patch 0023 is merged as it was written, against a tree without the camera and tag patches. **Until lane reh lands, build no core from main:** the patches do not apply as a set.
 
 live-remote-out/ in the repo root is another session's; leave it.
 
@@ -20,13 +19,12 @@ live-remote-out/ in the repo root is another session's; leave it.
 1. VS Code reload for Sonnet 5.6 (Guy 2026-12-22: "using sonnet 5.6 for all sonnets"). This session's client is 2.1.353, where `sonnet` still means 5.5; 2.1.355 is installed. Guy was told how at 15:09 and 16:18.
    A reload stops the two agents above: wake them with SendMessage and their ids. Then check that a new sonnet agent's transcript says claude-sonnet-5-6. Start no sonnet lane before that; opus may take a build lane.
 2. Land QL: `git merge --no-ff --no-commit p16-ql`, then runs/p16/bin/finish.sh (usage in its head; it cleans the report first and stops on a private word).
-   Land fix2: `finish.sh fix2 - ...` (report only), then remove its worktree and storage row by hand; its branch p16-w2 stays unmerged and must not be deleted. Its report also gives the test app options for docs/briefs/p16-w5b.md
-   and the wording on sends for docs/briefs/p16-w6.md. A refused lazpy.4 state in any lane is a stop for Guy.
-3. L4 (first real Linux build in a small virtual machine, docs/briefs/p16-l4.md): only before p16-w2 is merged, when no core build runs, the Mac lock is free, over 30 % memory, 4 GB of swap and 15 GB of disk are free.
+   Land reh: finish.sh with its worktree, fast suite once, then fill `<CORE>` = runs/p16/reh/azahar_lazpy_libretro.dylib into p16-w5a.md and p16-w5b.md. A refused lazpy.4 state in any lane is a stop for Guy.
+3. L4 (first real Linux build in a small virtual machine, docs/briefs/p16-l4.md): base 9f35e70 (before patch 0023), when no core build runs, the Mac lock is free, over 30 % memory, 4 GB of swap and 15 GB of disk are free.
    Held at 16:27: memory 41% free, swap 1500.44M free, load 62.24. Name the base commit in each dispatch and fill in each "Fill in before dispatch" table.
 4. Run tests/python/test_state.py once on a quiet Mac (numbers and why: laz-1600, the evidence line of 15:07). `make build/mic-gate` before any full suite; until step B the suite also needs
    LAZ_OPTIONAL_INPUTS=sdopen_app. The full suite has not run since the camera, tag and Python merges: once after QL.
-5. Last steps, briefs ready: docs/briefs/p16-stepb.md (part 1 = the rehearsal lane, straight after merging p16-w2: no core build from main between the two), p16-w5a.md, p16-w5b.md, p16-e.md,
+5. Last steps, briefs ready: docs/briefs/p16-stepb.md (part 1 is running as lane reh), p16-w5a.md, p16-w5b.md, p16-e.md,
    p16-w6.md, p16-l3.md (any time after L4), p16-r.md. Order: rehearsal, W5a, W5b, step B, E with W6, R. Rehearsal tree: patches 0021, 0022, 0023, 0025 in one tree and the checked-in export lists
    12 -> 21 in one edit. One live protocol bump 8 (QL), one core rebuild lazpy.5. Budget (Guy 2026-12-22): 2 expensive and 12 cheap agents. Legal conditions: docs/reviews/p16-ip-report.md.
 6. Run tools/pushcheck.py after every commit that adds a brief or a report: home paths, six-group addresses and private words fail it.
@@ -41,7 +39,7 @@ live-remote-out/ in the repo root is another session's; leave it.
 10. If the macOS save-state leak check fails again, find the cause; do not raise the limit. Small follow-up: the live CI run red on "NOT A PASS".
 
 ## Waiting on Guy (only what blocks a step above)
-- Reload the VS Code window (step 1). It blocks the sonnet lanes: L4 and the rehearsal.
+- Reload the VS Code window (step 1). It blocks the sonnet lanes: L4 and later ones.
 - Older, not blocking: brew unpin openssl@3; actionlint on the PC.
 The full list is generated into `docs/status/README.md`.
 

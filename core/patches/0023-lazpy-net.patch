@@ -1,0 +1,741 @@
+--- a/src/core/hle/service/nwm/nwm_uds.cpp
++++ b/src/core/hle/service/nwm/nwm_uds.cpp
+@@ -1,12 +1,14 @@
+ // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0023 (sent packets go to an outbox for the host, and a client learns that its host left or ejected it). Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <cstring>
+ #include <boost/serialization/list.hpp>
+ #include <boost/serialization/map.hpp>
+ #include <cryptopp/osrng.h>
++#include "citra_libretro/lazpy_net.h"
+ #include "common/archives.h"
+ #include "common/common_types.h"
+ #include "common/hacks/hack_manager.h"
+@@ -79,6 +81,9 @@
+ 
+ /// Sends a WifiPacket to the room we're currently connected to.
+ void SendPacket(Network::WifiPacket& packet) {
++    if (LazpyNet::Queue(packet)) {
++        return;
++    }
+     if (auto room_member = Network::GetRoomMember().lock()) {
+         if (room_member->GetState() == Network::RoomMember::State::Joined ||
+             room_member->GetState() == Network::RoomMember::State::Moderator) {
+@@ -134,6 +139,12 @@
+     std::scoped_lock lock(connection_status_mutex);
+     if (connection_status.status == NetworkStatus::ConnectedAsHost) {
+         LOG_DEBUG(Service_NWM, "Ignored NodeMapPacket since connection_status is host");
++        return;
++    }
++    if (LazpyNet::Enabled() && (connection_status.status == NetworkStatus::NotConnected ||
++                                packet.transmitter_address != network_info.host_mac_address)) {
++        // Another network's map. While we are connecting, the host we asked is in network_info already.
++        LOG_DEBUG(Service_NWM, "Ignored the node map of another network");
+         return;
+     }
+ 
+@@ -221,6 +232,13 @@
+             return;
+         }
+ 
++        if (LazpyNet::Enabled() && connection_status.max_nodes == connection_status.total_nodes) {
++            // Two clients asked for the last seat and the other one got it. Forget this one: its attempt times out, as
++            // when the network was full from the start.
++            LOG_DEBUG(Service_NWM, "Connection sequence aborted, because the last seat is taken");
++            node_map.erase(node_it);
++            return;
++        }
+         ASSERT(connection_status.max_nodes != connection_status.total_nodes);
+ 
+         auto eapol_start = DeserializeEAPolStartPacket(packet.data);
+@@ -249,6 +267,10 @@
+             node_map[packet.transmitter_address].node_id = NodeIDSpec;
+             node_map[packet.transmitter_address].connected = true;
+             node_map[packet.transmitter_address].spec = true;
++            if (LazpyNet::Enabled()) {
++                // It takes data only from nodes it knows, so it needs the clients that are here already.
++                BroadcastNodeMap();
++            }
+         } else {
+             LOG_ERROR(Service_NWM, "Client tried connecting with unknown connection type: 0x{:x}",
+                       static_cast<u32>(eapol_start.connection_type));
+@@ -261,6 +283,13 @@
+         eapol_logoff.data =
+             GenerateEAPoLLogoffFrame(packet.transmitter_address, node.network_node_id, node_info,
+                                      network_info.max_nodes, network_info.total_nodes);
++        if (LazpyNet::Enabled()) {
++            // Everyone hears this answer: name the client it is for, so another one that is still connecting does not
++            // take the new node id as its own.
++            std::memcpy(eapol_logoff.data.data() + sizeof(LLCHeader) +
++                            offsetof(EAPoLLogoffPacket, client_mac_address),
++                        packet.transmitter_address.data(), packet.transmitter_address.size());
++        }
+         // TODO(Subv): Encrypt the packet.
+ 
+         // TODO(B3N30): send the eapol packet just to the new client and implement a proper
+@@ -276,6 +305,10 @@
+         SignalEventAsync(connection_status_event);
+     } else if (connection_status.status == NetworkStatus::Connecting) {
+         auto logoff = ParseEAPoLLogoffFrame(packet.data);
++        if (LazpyNet::Enabled() && logoff.client_mac_address != LazpyNet::Address()) {
++            LOG_DEBUG(Service_NWM, "Ignored the answer to another connecting client");
++            return;
++        }
+ 
+         network_info.host_mac_address = packet.transmitter_address;
+         network_info.total_nodes = logoff.connected_nodes;
+@@ -322,6 +355,12 @@
+         // We use this information because in the current implementation the host
+         // isn't broadcasting the node information
+         auto logoff = ParseEAPoLLogoffFrame(packet.data);
++        if (LazpyNet::Enabled() && (packet.transmitter_address != network_info.host_mac_address ||
++                                    logoff.max_nodes != network_info.max_nodes)) {
++            // Another network's list, or a new network of our old host. node_info holds only our own network's seats.
++            LOG_DEBUG(Service_NWM, "Ignored the node list of another network");
++            return;
++        }
+ 
+         network_info.total_nodes = logoff.connected_nodes;
+         connection_status.total_nodes = logoff.connected_nodes;
+@@ -343,7 +382,8 @@
+ 
+             node_info[index - 1] = DeserializeNodeInfo(node);
+         }
+-        connection_status.changed_nodes = old_bitmask ^ connection_status.node_bitmask;
++        const u16 unread = LazpyNet::Enabled() ? u16(connection_status.changed_nodes) : u16(0);
++        connection_status.changed_nodes = unread | (old_bitmask ^ connection_status.node_bitmask);
+ 
+         SignalEventAsync(connection_status_event);
+     }
+@@ -361,6 +401,16 @@
+         return;
+     }
+ 
++    if (LazpyNet::Enabled() && packet.transmitter_address != network_info.host_mac_address) {
++        // Not from our host (which also passes on what others sent): only a member of our network, under its own id.
++        const auto member = node_map.find(packet.transmitter_address);
++        if (member == node_map.end() || !member->second.connected ||
++            member->second.node_id != secure_data.src_node_id) {
++            LOG_TRACE(Service_NWM, "Ignored SecureDataPacket from another network");
++            return;
++        }
++    }
++
+     if (secure_data.src_node_id == connection_status.network_node_id) {
+         // Ignore packets that came from ourselves.
+         return;
+@@ -500,6 +550,14 @@
+     LOG_DEBUG(Service_NWM, "called");
+     std::scoped_lock lock{connection_status_mutex};
+ 
++    if (LazpyNet::Enabled() &&
++        (connection_status.status == NetworkStatus::ConnectedAsClient ||
++         connection_status.status == NetworkStatus::ConnectedAsSpectator) &&
++        packet.transmitter_address == network_info.host_mac_address) {
++        LazpyLoseConnection();
++        return;
++    }
++
+     if (connection_status.status != NetworkStatus::ConnectedAsHost) {
+         LOG_ERROR(Service_NWM, "Got deauthentication frame but we are not the host");
+         return;
+@@ -509,9 +567,28 @@
+         return;
+     }
+ 
+-    Node node = node_map[packet.transmitter_address];
+-    node_map.erase(packet.transmitter_address);
++    LazpyRemoveNode(packet.transmitter_address);
++}
++
++void NWM_UDS::LazpyLoseConnection() {
++    const u16_le node_id = connection_status.network_node_id;
++    connection_status = {};
++    connection_status.status = NetworkStatus::NotConnected;
++    connection_status.status_change_reason = NetworkStatusChangeReason::ConnectionLost;
++    connection_status.network_node_id = node_id;
++    node_map.clear();
++    SignalEventAsync(connection_status_event);
++
++    for (auto& bind_node : channel_data) {
++        SignalEventAsync(bind_node.second.event);
++    }
++    channel_data.clear();
++}
+ 
++void NWM_UDS::LazpyRemoveNode(const MacAddress& address) {
++    Node node = node_map[address];
++    node_map.erase(address);
++
+     if (!node.connected) {
+         LOG_DEBUG(Service_NWM, "Received DeauthenticationFrame from a not connected MAC Address");
+         return;
+@@ -536,6 +613,19 @@
+     }
+     node_it->Reset();
+     SignalEventAsync(connection_status_event);
++
++    if (LazpyNet::Enabled() && !node.spec) {
++        // The others must not take packets from the one that left: it may be in another network next.
++        BroadcastNodeMap();
++        // Tell their apps too. The list names no client, so nobody who is still connecting takes it for an answer.
++        Network::WifiPacket list;
++        list.channel = network_channel;
++        list.type = Network::WifiPacket::PacketType::Data;
++        list.destination_address = Network::BroadcastMac;
++        list.data = GenerateEAPoLLogoffFrame({}, 0, node_info, network_info.max_nodes,
++                                             network_info.total_nodes);
++        SendPacket(list);
++    }
+ }
+ 
+ void NWM_UDS::HandleDataFrame(const Network::WifiPacket& packet) {
+@@ -549,6 +639,20 @@
+     }
+ }
+ 
++void NWM_UDS::LazpyReceive(const Network::WifiPacket& packet) {
++    OnWifiPacketReceived(packet);
++}
++
++bool NWM_UDS::LazpyIsOpen() const {
++    return initialized;
++}
++
++void NWM_UDS::LazpyConnection(u32& status, u32& node_id) {
++    std::scoped_lock lock(connection_status_mutex);
++    status = static_cast<u32>(connection_status.status);
++    node_id = connection_status.network_node_id;
++}
++
+ /// Callback to parse and handle a received wifi packet.
+ void NWM_UDS::OnWifiPacketReceived(const Network::WifiPacket& packet) {
+     if (!initialized) {
+@@ -598,6 +702,7 @@
+ 
+ void NWM_UDS::ShutdownHLE() {
+     initialized = false;
++    LazpyNet::SetGuestSession(false);
+ 
+     for (auto& bind_node : channel_data) {
+         SignalEventAsync(bind_node.second.event);
+@@ -696,6 +801,9 @@
+     u32 sharedmem_size, const NodeInfo& node, u16 version,
+     std::shared_ptr<Kernel::SharedMemory> sharedmem) {
+ 
++    // Other services come here directly; the app's two calls below switch it on again.
++    LazpyNet::SetGuestSession(false);
++
+     current_node = node;
+     initialized = true;
+ 
+@@ -747,6 +855,7 @@
+ 
+     LOG_DEBUG(Service_NWM, "called sharedmem_size=0x{:08X}, version=0x{:08X}", sharedmem_size,
+               version);
++    LazpyNet::SetGuestSession(true);
+ }
+ 
+ void NWM_UDS::InitializeDeprecated(Kernel::HLERequestContext& ctx) {
+@@ -765,6 +874,7 @@
+     rb.PushCopyObjects(result.ValueOr(nullptr));
+ 
+     LOG_DEBUG(Service_NWM, "called sharedmem_size=0x{:08X}", sharedmem_size);
++    LazpyNet::SetGuestSession(true);
+ }
+ 
+ ConnectionStatus NWM_UDS::GetConnectionStatusHLE() {
+@@ -960,6 +1070,11 @@
+         network_info.oui_type = static_cast<u8>(NintendoTagId::NetworkInfo);
+ 
+         connection_status.max_nodes = network_info.max_nodes;
++
++        if (LazpyNet::Enabled()) {
++            // Left from an attempt to join another network. HandleAuthenticationFrame refuses everyone in it.
++            node_map.clear();
++        }
+ 
+         // Resize the nodes list to hold max_nodes.
+         node_info.clear();
+@@ -1070,6 +1185,21 @@
+     if (network_node_id == BroadcastNetworkNodeId) {
+         SendPacket(deauth);
+         SendPacket(deauth);
++    }
++
++    if (LazpyNet::Enabled()) {
++        // Forget who was thrown out. Otherwise we keep counting them, and HandleAuthenticationFrame ignores them until
++        // their next try to join has timed out and signed off.
++        std::vector<MacAddress> ejected;
++        for (const auto& [address, node] : node_map) {
++            if (node.connected &&
++                (network_node_id == BroadcastNetworkNodeId || address == dest_address)) {
++                ejected.push_back(address);
++            }
++        }
++        for (const auto& address : ejected) {
++            LazpyRemoveNode(address);
++        }
+     }
+ 
+     // This function always returns success if the status is valid.
+@@ -1122,6 +1252,13 @@
+     }
+ 
+     // TODO(B3N30): Send 3 Deauth packets
++    if (LazpyNet::Enabled()) {
++        Network::WifiPacket deauth;
++        deauth.channel = network_channel;
++        deauth.destination_address = Network::BroadcastMac;
++        deauth.type = Network::WifiPacket::PacketType::Deauthentication;
++        SendPacket(deauth);
++    }
+ 
+     u16_le tmp_node_id = connection_status.network_node_id;
+     connection_status = {};
+@@ -1642,6 +1779,10 @@
+ }
+ 
+ Network::MacAddress NWM_UDS::GetMacAddress() {
++    if (LazpyNet::Enabled()) {
++        return LazpyNet::Address();
++    }
++
+     MacAddress mac;
+ 
+     if (auto room_member = Network::GetRoomMember().lock();
+@@ -1713,6 +1854,7 @@
+         {0x0022, nullptr, "ScanOnConnection"},
+         // clang-format on
+     };
++    LazpyNet::Reset();
+     connection_status_event =
+         system.Kernel().CreateEvent(Kernel::ResetType::OneShot, "NWM::connection_status_event");
+ 
+--- a/src/core/hle/service/nwm/nwm_uds.h
++++ b/src/core/hle/service/nwm/nwm_uds.h
+@@ -1,6 +1,7 @@
+ // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0023 (local wireless packets handed to the host). Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
+@@ -160,6 +161,13 @@
+     ~NWM_UDS();
+ 
+     class ThreadCallback;
++
++    /// Hands in one packet from another copy (lazpy_net_put), between two frames.
++    void LazpyReceive(const Network::WifiPacket& packet);
++    /// Whether anyone opened wireless, the app or another service.
++    bool LazpyIsOpen() const;
++    /// Reads the connection status and our node id. Unlike GetConnectionStatusHLE it changes nothing.
++    void LazpyConnection(u32& status, u32& node_id);
+ 
+ private:
+     Core::System& system;
+@@ -559,6 +567,12 @@
+ 
+     /// Handles the deauthentication frames sent from clients to hosts, when they leave a session
+     void HandleDeauthenticationFrame(const Network::WifiPacket& packet);
++
++    /// Host: forgets the client with this address, which must be in node_map. Call with connection_status_mutex held.
++    void LazpyRemoveNode(const MacAddress& address);
++
++    /// Client: our host left or threw us out. Call with connection_status_mutex held.
++    void LazpyLoseConnection();
+ 
+     void HandleDataFrame(const Network::WifiPacket& packet);
+ 
+--- a/src/citra_libretro/CMakeLists.txt
++++ b/src/citra_libretro/CMakeLists.txt
+@@ -1,3 +1,4 @@
++# Modified by libazahar-py, 2026: patch 0023 adds lazpy_net.cpp and lazpy_net.h. Licensed GPLv2 or later, as this file.
+ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin/$<CONFIG>)
+ set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${PROJECT_SOURCE_DIR}/CMakeModules)
+ 
+@@ -15,7 +16,9 @@
+         core_settings.cpp
+         core_settings.h
+         lazpy_debug.cpp
+-        lazpy_debug.h)
++        lazpy_debug.h
++        lazpy_net.cpp
++        lazpy_net.h)
+ 
+ target_compile_definitions(citra_libretro_common PRIVATE HAVE_LIBRETRO)
+ target_link_libraries(citra_libretro_common PRIVATE citra_common citra_core video_core libretro tsl::robin_map)
+--- /dev/null
++++ b/src/citra_libretro/lazpy_net.cpp
+@@ -0,0 +1,314 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0023). Exports: lazpy_net_enable, lazpy_net_take, lazpy_net_put,
++// lazpy_net_state. The host calls them between two retro_run calls, on the thread that runs the core.
++//
++// One packet record, little-endian: u32 size, u8 type, u8 channel, u8 src[6], u8 dst[6], u16 zero, then `size` data bytes.
++
++#include <algorithm>
++#include <cstddef>
++#include <cstdint>
++#include <cstring>
++#include <memory>
++#include <mutex>
++#include <span>
++#include <tuple>
++#include <vector>
++
++#include "citra_libretro/lazpy_net.h"
++#include "core/core.h"
++#include "core/hle/kernel/kernel.h"
++#include "core/hle/kernel/shared_page.h"
++#include "core/hle/service/nwm/nwm_uds.h"
++#include "core/hle/service/nwm/uds_beacon.h"
++#include "core/hle/service/nwm/uds_connection.h"
++#include "core/hle/service/nwm/uds_data.h"
++#include "core/hle/service/sm/sm.h"
++
++namespace Service::NWM::LazpyNet {
++
++static constexpr std::size_t RecordHead = 20;
++static constexpr std::size_t MaxPackets = 512;       // between two takes
++static constexpr std::size_t MaxBytes = 1024 * 1024; // the same, whole records
++static constexpr uint32_t MaxData = 4096;            // one packet handed in
++static constexpr std::size_t MaxBeacon = 1024;       // the largest the service makes (16 seats, 200 app bytes) is 795
++static constexpr std::size_t MaxAppData = 0x5C6;     // the most SendTo takes; PullPacket's buffer holds no more
++static constexpr uint8_t MaxType = static_cast<uint8_t>(Network::WifiPacket::PacketType::NodeMap);
++
++struct State {
++    bool enabled = false;
++    Network::MacAddress mac{};
++    bool guest_session = false;
++    std::vector<uint8_t> outbox;
++    std::size_t packets = 0;
++    bool overflow = false;
++};
++
++static State g;
++static std::mutex g_mutex; // guards all of g; taken last, nothing is called with it held
++
++static void ClearOutbox() {
++    g.outbox.clear();
++    g.packets = 0;
++    g.overflow = false;
++}
++
++static void AppendRecord(const Network::WifiPacket& packet) {
++    const uint32_t size = static_cast<uint32_t>(packet.data.size());
++    for (int shift = 0; shift < 32; shift += 8) {
++        g.outbox.push_back(static_cast<uint8_t>(size >> shift));
++    }
++    g.outbox.push_back(static_cast<uint8_t>(packet.type));
++    g.outbox.push_back(packet.channel);
++    g.outbox.insert(g.outbox.end(), packet.transmitter_address.begin(), packet.transmitter_address.end());
++    g.outbox.insert(g.outbox.end(), packet.destination_address.begin(), packet.destination_address.end());
++    g.outbox.insert(g.outbox.end(), 2, uint8_t{0});
++    g.outbox.insert(g.outbox.end(), packet.data.begin(), packet.data.end());
++}
++
++bool Enabled() {
++    std::scoped_lock lock{g_mutex};
++    return g.enabled;
++}
++
++Network::MacAddress Address() {
++    std::scoped_lock lock{g_mutex};
++    return g.mac;
++}
++
++bool Queue(Network::WifiPacket& packet) {
++    std::scoped_lock lock{g_mutex};
++    if (!g.enabled) {
++        return false;
++    }
++    packet.transmitter_address = g.mac;
++    if (!g.guest_session) {
++        return true;
++    }
++    if (g.packets >= MaxPackets || packet.data.size() > MaxBytes - RecordHead ||
++        g.outbox.size() > MaxBytes - RecordHead - packet.data.size()) {
++        g.overflow = true;
++        return true;
++    }
++    AppendRecord(packet);
++    g.packets++;
++    return true;
++}
++
++void SetGuestSession(bool open) {
++    std::scoped_lock lock{g_mutex};
++    g.guest_session = open;
++}
++
++bool GuestSession() {
++    std::scoped_lock lock{g_mutex};
++    return g.guest_session;
++}
++
++void Reset() {
++    std::scoped_lock lock{g_mutex};
++    ClearOutbox();
++    g.guest_session = false;
++}
++
++/// The running system's wireless service, or null.
++static std::shared_ptr<NWM_UDS> RunningService() {
++    Core::System& system = Core::System::GetInstance();
++    if (!system.IsPoweredOn()) {
++        return nullptr;
++    }
++    return system.ServiceManager().GetService<NWM_UDS>("nwm::UDS");
++}
++
++static int Enable(const uint8_t* mac) {
++    if (mac == nullptr) {
++        std::scoped_lock lock{g_mutex};
++        g.enabled = false;
++        ClearOutbox();
++        return 0;
++    }
++    const auto uds = RunningService();
++    if (!uds) {
++        return -1;
++    }
++    if (uds->LazpyIsOpen()) {
++        return -2;
++    }
++    Network::MacAddress address;
++    std::copy_n(mac, address.size(), address.begin());
++    {
++        std::scoped_lock lock{g_mutex};
++        g.enabled = true;
++        g.mac = address;
++        ClearOutbox();
++    }
++    Core::System::GetInstance().Kernel().GetSharedPageHandler().SetMacAddress(address);
++    return 0;
++}
++
++static int Take(uint8_t* buf, uint32_t cap, uint32_t* len) {
++    if (len == nullptr) {
++        return -3;
++    }
++    std::scoped_lock lock{g_mutex};
++    *len = 0;
++    if (g.overflow) {
++        ClearOutbox();
++        return -4;
++    }
++    *len = static_cast<uint32_t>(g.outbox.size());
++    if (g.outbox.empty()) {
++        return 0;
++    }
++    if (buf == nullptr || cap < g.outbox.size()) {
++        return -3;
++    }
++    std::copy(g.outbox.begin(), g.outbox.end(), buf);
++    ClearOutbox();
++    return 0;
++}
++
++/// An app's data: the size it names (its header included) must be there and be one that SendTo can make, or PullPacket
++/// never gets past it or writes over its buffer. The service stops the emulator on a management frame.
++static bool GoodSecureData(std::span<const u8> data) {
++    if (data.size() < sizeof(LLCHeader) + sizeof(SecureDataHeader)) {
++        return false;
++    }
++    const SecureDataHeader header = ParseSecureDataHeader(data);
++    const u16 size = header.protocol_size;
++    return size >= sizeof(SecureDataHeader) && size <= sizeof(SecureDataHeader) + MaxAppData &&
++           size <= data.size() - sizeof(LLCHeader) && !header.is_management;
++}
++
++/// A host's answer to a client: node ids index arrays with one entry per seat.
++static bool GoodLogoff(std::span<const u8> data) {
++    if (data.size() < sizeof(LLCHeader) + sizeof(EAPoLLogoffPacket)) {
++        return false;
++    }
++    const EAPoLLogoffPacket logoff = ParseEAPoLLogoffFrame(data);
++    return logoff.max_nodes <= UDSMaxNodes &&
++           std::all_of(logoff.nodes.begin(), logoff.nodes.end(), [&logoff](const EAPoLNodeInfo& node) {
++               return node.network_node_id <= logoff.max_nodes;
++           });
++}
++
++static bool GoodDataFrame(std::span<const u8> data) {
++    if (data.size() < sizeof(LLCHeader)) {
++        return false;
++    }
++    switch (GetFrameEtherType(data)) {
++    case EtherType::SecureData:
++        return GoodSecureData(data);
++    case EtherType::EAPoL:
++        // The service takes everything that is not a start for an answer.
++        if (data.size() >= sizeof(LLCHeader) + sizeof(EAPoLStartPacket) &&
++            GetEAPoLFrameType(data) == EAPoLStartMagic) {
++            return true;
++        }
++        return GoodLogoff(data);
++    }
++    return true; // any other protocol is ignored
++}
++
++/// BroadcastNodeMap's layout: a 64-bit count, then 8 bytes for each node.
++static bool GoodNodeMap(std::span<const u8> data) {
++    u64 count = 0;
++    if (data.size() < sizeof(count)) {
++        return false;
++    }
++    std::memcpy(&count, data.data(), sizeof(count));
++    return count <= UDSMaxNodes && data.size() >= sizeof(count) + count * 8;
++}
++
++/// Whether the service can read this record: its handlers copy fixed sizes and check nothing.
++static bool GoodData(Network::WifiPacket::PacketType type, std::span<const u8> data) {
++    using Type = Network::WifiPacket::PacketType;
++    switch (type) {
++    case Type::Beacon:
++        return data.size() >= sizeof(BeaconFrameHeader) && data.size() <= MaxBeacon;
++    case Type::Data:
++        return GoodDataFrame(data);
++    case Type::Authentication:
++        return data.size() >= sizeof(AuthenticationFrame);
++    case Type::AssociationResponse:
++        return data.size() >= sizeof(AssociationResponseFrame) &&
++               std::get<AssocStatus>(GetAssociationResult(data)) == AssocStatus::Successful;
++    case Type::Deauthentication:
++        return true; // carries no data
++    case Type::NodeMap:
++        return GoodNodeMap(data);
++    }
++    return false;
++}
++
++static int Put(const uint8_t* buf, uint32_t len) {
++    if (buf == nullptr || len < RecordHead) {
++        return -3;
++    }
++    const uint32_t size = buf[0] | (buf[1] << 8) | (buf[2] << 16) | (static_cast<uint32_t>(buf[3]) << 24);
++    if (size > MaxData || len != RecordHead + size || buf[4] > MaxType) {
++        return -3;
++    }
++    const auto type = static_cast<Network::WifiPacket::PacketType>(buf[4]);
++    if (!GoodData(type, std::span<const u8>(buf + RecordHead, size))) {
++        return -3;
++    }
++    if (!Enabled() || !GuestSession()) {
++        return 1;
++    }
++    const auto uds = RunningService();
++    if (!uds) {
++        return 1;
++    }
++    Network::WifiPacket packet;
++    packet.type = type;
++    packet.channel = buf[5];
++    std::copy_n(buf + 6, packet.transmitter_address.size(), packet.transmitter_address.begin());
++    std::copy_n(buf + 12, packet.destination_address.size(), packet.destination_address.begin());
++    packet.data.assign(buf + RecordHead, buf + len);
++    uds->LazpyReceive(packet); // g_mutex is free: the answers go through Queue
++    return 0;
++}
++
++static int GetState(uint32_t* out) {
++    if (out == nullptr) {
++        return -3;
++    }
++    std::fill_n(out, 4, 0u);
++    const auto uds = RunningService();
++    if (!uds) {
++        return -1;
++    }
++    out[0] = uds->LazpyIsOpen() ? 1 : 0;
++    out[1] = GuestSession() ? 1 : 0;
++    uds->LazpyConnection(out[2], out[3]);
++    return 0;
++}
++
++} // namespace Service::NWM::LazpyNet
++
++using namespace Service::NWM;
++
++// mac: 6 bytes, or NULL to switch off (always 0; what waits is dropped, later sends go the upstream way). 0 ok, -1 not
++// running, -2 wireless is open already (nothing changed).
++extern "C" int lazpy_net_enable(const uint8_t* mac) {
++    return LazpyNet::Enable(mac);
++}
++
++// All waiting packet records, one after another. 0 ok (*len bytes); -3 cap is too small (nothing lost, *len is the size
++// needed); -4 a packet was dropped since the last take (the outbox is emptied and the mark cleared).
++extern "C" int lazpy_net_take(uint8_t* buf, uint32_t cap, uint32_t* len) {
++    return LazpyNet::Take(buf, cap, len);
++}
++
++// Exactly one record, as another copy's lazpy_net_take gave it. 0 taken, 1 nobody listening, -3 bad record (its size is
++// wrong, or its data is shorter or longer than its type allows or holds a value that would stop the core).
++extern "C" int lazpy_net_put(const uint8_t* buf, uint32_t len) {
++    return LazpyNet::Put(buf, len);
++}
++
++// out: wireless open by anyone, open by the app itself, connection status, node id. 0 ok, -1 not running (all four 0), -3
++// for NULL.
++extern "C" int lazpy_net_state(uint32_t* out) {
++    return LazpyNet::GetState(out);
++}
+--- /dev/null
++++ b/src/citra_libretro/lazpy_net.h
+@@ -0,0 +1,30 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0023). The outbox between the local wireless service (nwm_uds.cpp) and
++// the lazpy_net_* exports: with it switched on, sent packets wait here until the host takes them between two frames. No
++// socket. None of it is saved in a state.
++#pragma once
++
++#include "network/room_member.h"
++
++namespace Service::NWM::LazpyNet {
++
++/// True after lazpy_net_enable with an address.
++bool Enabled();
++
++/// The address given to lazpy_net_enable (all zero before the first one).
++Network::MacAddress Address();
++
++/// Off: returns false and leaves the packet alone, the caller goes on as upstream. On: fills in the sender address, keeps
++/// the packet for the host if the app itself opened wireless, and returns true. It only queues, so it may be called with
++/// the service's own lock held.
++bool Queue(Network::WifiPacket& packet);
++
++/// Whether the app itself opened wireless, not another service that uses NWM_UDS inside the emulator.
++void SetGuestSession(bool open);
++bool GuestSession();
++
++/// A new service object (boot, reset, state load): empties the outbox and clears the marks. Keeps the switch and address.
++void Reset();
++
++} // namespace Service::NWM::LazpyNet
+--- a/src/citra_libretro/libretro.osx.def
++++ b/src/citra_libretro/libretro.osx.def
+@@ -1,6 +1,6 @@
+ #LIBRARY "libretro"
+ #EXPORTS
+-# Modified by libazahar-py, 2026: exports lazpy_read_memory, lazpy_write_memory, lazpy_movie_play, lazpy_threads, lazpy_exact_inputs, lazpy_fault, lazpy_break, lazpy_stop, lazpy_step, lazpy_regs, lazpy_set_reg and lazpy_watch. Licensed GPLv2 or later, as this file.
++# Modified by libazahar-py, 2026: exports lazpy_read_memory, lazpy_write_memory, lazpy_movie_play, lazpy_threads, lazpy_exact_inputs, lazpy_fault, lazpy_break, lazpy_stop, lazpy_step, lazpy_regs, lazpy_set_reg, lazpy_watch, lazpy_net_enable, lazpy_net_take, lazpy_net_put and lazpy_net_state. Licensed GPLv2 or later, as this file.
+ _retro_set_environment
+ _retro_set_video_refresh
+ _retro_set_audio_sample
+@@ -38,3 +38,7 @@
+ _lazpy_regs
+ _lazpy_set_reg
+ _lazpy_watch
++_lazpy_net_enable
++_lazpy_net_take
++_lazpy_net_put
++_lazpy_net_state
