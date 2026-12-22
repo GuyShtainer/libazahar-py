@@ -78,7 +78,7 @@ test-host: build/test-host build/test-savedrain build/test-guestbind build/test-
 	build/test-netrun
 
 # host/state.c against a fake core (the drain count of a raw save and load); stubs stand in for the rest of the host
-build/test-savedrain: host/state.c host/statemeta.c host/rawstate.c tests/hostfake/test_savedrain.c $(HEADERS)
+build/test-savedrain: host/state.c host/statemeta.c host/rawstate.c tests/hostfake/test_savedrain.c tests/hostfake/fake_compat.h $(HEADERS)
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ host/state.c host/statemeta.c host/rawstate.c tests/hostfake/test_savedrain.c -lz -lm
 
@@ -87,7 +87,7 @@ build/fakecore-%.dylib: tests/hostfake/fakecore_guest.c Makefile
 	@mkdir -p build
 	$(CC) -std=c11 -Wall -Wextra -Werror -Wno-missing-prototypes -dynamiclib -DFAKE_$(shell echo $* | tr a-z A-Z) -o $@ tests/hostfake/fakecore_guest.c
 
-build/test-guestbind: host/guestdev.c host/guestev.c tests/hostfake/test_guestbind.c build/fakecore-all.dylib build/fakecore-three.dylib build/fakecore-none.dylib $(HEADERS)
+build/test-guestbind: host/guestdev.c host/guestev.c tests/hostfake/test_guestbind.c build/fakecore-all.dylib build/fakecore-three.dylib build/fakecore-none.dylib tests/hostfake/fake_compat.h $(HEADERS)
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ host/guestdev.c host/guestev.c tests/hostfake/test_guestbind.c
 
@@ -96,12 +96,12 @@ build/netcore-%.dylib: tests/hostfake/fakecore_net.c Makefile
 	@mkdir -p build
 	$(CC) -std=c11 -Wall -Wextra -Werror -Wno-missing-prototypes -dynamiclib -DFAKE_$(shell echo $* | tr a-z A-Z) -o $@ tests/hostfake/fakecore_net.c
 
-build/test-netbind: host/net.c host/netframe.c host/state.c host/statemeta.c host/rawstate.c tests/hostfake/test_netbind.c build/netcore-all.dylib build/netcore-three.dylib build/netcore-none.dylib $(HEADERS)
+build/test-netbind: host/net.c host/netframe.c host/state.c host/statemeta.c host/rawstate.c tests/hostfake/test_netbind.c build/netcore-all.dylib build/netcore-three.dylib build/netcore-none.dylib tests/hostfake/fake_compat.h $(HEADERS)
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ host/net.c host/netframe.c host/state.c host/statemeta.c host/rawstate.c tests/hostfake/test_netbind.c -lz -lm
 
 # the whole library, no stubs, against the same all-four fake core: azh_run itself, with packets and events
-build/test-netrun: $(LIB_SRC) tests/hostfake/test_netrun.c build/netcore-all.dylib $(HEADERS)
+build/test-netrun: $(LIB_SRC) tests/hostfake/test_netrun.c build/netcore-all.dylib tests/hostfake/fake_compat.h $(HEADERS)
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ $(LIB_SRC) tests/hostfake/test_netrun.c -lz -lpthread
 
@@ -188,32 +188,57 @@ testapp-sdopen:
 TEST_SRC = host/plat/sha256.c host/input.c host/match.c host/msg.c host/rawcopy.c host/crop.c host/png.c host/sdcopy.c host/statemeta.c host/rawstate.c host/watch.c host/guestev.c host/netframe.c host/profile.c host/mic.c \
            $(wildcard tests/host/*.c)
 
-test-host: build/test-host build/test-savedrain
+test-host: build/test-host build/test-savedrain build/test-guestbind build/test-netbind build/test-netrun
 	build/test-host
 	build/test-savedrain
+	build/test-guestbind
+	build/test-netbind
+	build/test-netrun
 
 # host/state.c against a fake core; its SHA-256 is ours
-build/test-savedrain: host/state.c host/statemeta.c host/rawstate.c host/plat/sha256.c tests/hostfake/test_savedrain.c $(HEADERS)
+build/test-savedrain: host/state.c host/statemeta.c host/rawstate.c host/plat/sha256.c tests/hostfake/test_savedrain.c tests/hostfake/fake_compat.h $(HEADERS)
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ host/state.c host/statemeta.c host/rawstate.c host/plat/sha256.c tests/hostfake/test_savedrain.c -lz -lm
+
+# the three fake-core tests of ABI 11, as in the macOS half (not yet run on a Linux machine)
+build/fakecore-%.so: tests/hostfake/fakecore_guest.c Makefile
+	@mkdir -p build
+	$(CC) -std=c11 -Wall -Wextra -Werror -Wno-missing-prototypes -shared -fPIC -DFAKE_$(shell echo $* | tr a-z A-Z) -o $@ tests/hostfake/fakecore_guest.c
+
+build/test-guestbind: host/guestdev.c host/guestev.c tests/hostfake/test_guestbind.c tests/hostfake/fake_compat.h build/fakecore-all.so build/fakecore-three.so build/fakecore-none.so $(HEADERS)
+	@mkdir -p build
+	$(CC) $(CFLAGS) -DFAKE_EXT='".so"' -o $@ host/guestdev.c host/guestev.c tests/hostfake/test_guestbind.c -ldl
+
+build/netcore-%.so: tests/hostfake/fakecore_net.c Makefile
+	@mkdir -p build
+	$(CC) -std=c11 -Wall -Wextra -Werror -Wno-missing-prototypes -shared -fPIC -DFAKE_$(shell echo $* | tr a-z A-Z) -o $@ tests/hostfake/fakecore_net.c
+
+build/test-netbind: host/net.c host/netframe.c host/state.c host/statemeta.c host/rawstate.c host/plat/sha256.c tests/hostfake/test_netbind.c tests/hostfake/fake_compat.h build/netcore-all.so build/netcore-three.so build/netcore-none.so $(HEADERS)
+	@mkdir -p build
+	$(CC) $(CFLAGS) -DFAKE_EXT='".so"' -o $@ host/net.c host/netframe.c host/state.c host/statemeta.c host/rawstate.c host/plat/sha256.c tests/hostfake/test_netbind.c -lz -lm -ldl
+
+# -rdynamic: the test's own lazpy_* functions are found with dlopen(NULL)
+build/test-netrun: $(LIB_SRC) tests/hostfake/test_netrun.c tests/hostfake/fake_compat.h build/netcore-all.so $(HEADERS)
+	@mkdir -p build
+	$(CC) $(CFLAGS) -DFAKE_EXT='".so"' -rdynamic -o $@ $(LIB_SRC) tests/hostfake/test_netrun.c $(LIBS)
 
 build/test-host: $(TEST_SRC) $(HEADERS) $(wildcard tests/host/*.h)
 	@mkdir -p build
 	$(CC) $(CFLAGS) -ffp-contract=off -Itests/host -o $@ $(TEST_SRC) -lz -lm
 
 clean:
-	rm -rf build/libazhost.so build/libazhost.map build/azhost build/mic-gate build/test-version build/test-host build/test-savedrain build/obj
+	rm -rf build/libazhost.so build/libazhost.map build/azhost build/mic-gate build/test-version build/test-host build/test-savedrain build/test-guestbind build/test-netbind build/test-netrun build/netcore-all.so build/netcore-three.so build/netcore-none.so build/fakecore-all.so build/fakecore-three.so build/fakecore-none.so build/obj
 
 .PHONY: all check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc testapp-uds testapp-sdopen clean
 
 else
 
-# Windows host (mingw-w64): build/libazhost.dll, build/azhost.exe, and the two test programs build/test-host.exe and
-# build/test-version.exe. Objects are not kept; the export .def and the import library go to build/win64/.
+# Windows host (mingw-w64): build/libazhost.dll, build/azhost.exe, the two test programs build/test-host.exe and
+# build/test-version.exe, and the four fake-core tests that test-host also runs. Objects are not kept; the export .def and the import library go to build/win64/.
 #   make                   libazhost.dll and azhost.exe
 #   make win64             those two plus test-host.exe and test-version.exe
 #   make check             check-obinary, then the clang analysis of every host source (needs mingw-w64-x86_64-clang)
-#   make test-host test-version   build and run the two test programs
+#   make test-host test-version   build and run the test programs
 # Build in the MINGW64 shell of MSYS2 (gcc, make, zlib from the mingw-w64-x86_64 packages). The other MSYS2 shells link
 # other runtimes and are refused. A cross build (WSL, Linux) sets WIN_CC and ZLIB_PREFIX on the command line.
 ifneq ($(MSYSTEM),)
@@ -269,8 +294,49 @@ build/mic-gate.exe: tests/mic_gate.c host/profile.c $(WIN_PLAT) build/libazhost.
 test-version: build/test-version.exe
 	build/test-version.exe
 
-test-host: build/test-host.exe
+test-host: build/test-host.exe build/test-savedrain.exe build/test-guestbind.exe build/test-netbind.exe build/test-netrun.exe
 	build/test-host.exe
+	build/test-savedrain.exe
+	build/test-guestbind.exe
+	build/test-netbind.exe
+	build/test-netrun.exe
+
+# the fake-core tests, as in the macOS half. host/plat/win_compat.c is what host/ needs on Windows.
+WIN_FAKE_CFLAGS = $(WIN_CFLAGS) -DFAKE_EXT='".dll"'
+WIN_FAKE_LIBS = -lpsapi -lbcrypt -lm
+FAKE_DEPS = tests/hostfake/fake_compat.h $(WIN_HEADERS)
+
+build/test-savedrain.exe: host/state.c host/statemeta.c host/rawstate.c host/plat/win_compat.c tests/hostfake/test_savedrain.c $(FAKE_DEPS)
+	@mkdir -p build
+	$(WIN_CC) $(WIN_FAKE_CFLAGS) -o $@ host/state.c host/statemeta.c host/rawstate.c host/plat/win_compat.c tests/hostfake/test_savedrain.c \
+	    $(WIN_LDFLAGS) -lz $(WIN_FAKE_LIBS)
+
+# the fake cores' functions are all exported, as a .dylib's are
+build/fakecore-%.dll: tests/hostfake/fakecore_guest.c Makefile
+	@mkdir -p build
+	$(WIN_CC) -std=c11 -Wall -Wextra -Werror -Wno-missing-prototypes -shared -static-libgcc -Wl,--export-all-symbols \
+	    -DFAKE_$(shell echo $* | tr a-z A-Z) -o $@ tests/hostfake/fakecore_guest.c
+
+build/test-guestbind.exe: host/guestdev.c host/guestev.c host/plat/win_compat.c tests/hostfake/test_guestbind.c build/fakecore-all.dll build/fakecore-three.dll build/fakecore-none.dll $(FAKE_DEPS)
+	@mkdir -p build
+	$(WIN_CC) $(WIN_FAKE_CFLAGS) -o $@ host/guestdev.c host/guestev.c host/plat/win_compat.c tests/hostfake/test_guestbind.c \
+	    $(WIN_LDFLAGS) $(WIN_FAKE_LIBS)
+
+build/netcore-%.dll: tests/hostfake/fakecore_net.c Makefile
+	@mkdir -p build
+	$(WIN_CC) -std=c11 -Wall -Wextra -Werror -Wno-missing-prototypes -shared -static-libgcc -Wl,--export-all-symbols \
+	    -DFAKE_$(shell echo $* | tr a-z A-Z) -o $@ tests/hostfake/fakecore_net.c
+
+build/test-netbind.exe: host/net.c host/netframe.c host/state.c host/statemeta.c host/rawstate.c host/plat/win_compat.c tests/hostfake/test_netbind.c build/netcore-all.dll build/netcore-three.dll build/netcore-none.dll $(FAKE_DEPS)
+	@mkdir -p build
+	$(WIN_CC) $(WIN_FAKE_CFLAGS) -o $@ host/net.c host/netframe.c host/state.c host/statemeta.c host/rawstate.c host/plat/win_compat.c tests/hostfake/test_netbind.c \
+	    $(WIN_LDFLAGS) -lz $(WIN_FAKE_LIBS)
+
+# the whole library, no stubs; the program exports its own lazpy_* functions, found with dlopen(NULL)
+build/test-netrun.exe: $(WIN_LIB_SRC) tests/hostfake/test_netrun.c build/netcore-all.dll $(FAKE_DEPS)
+	@mkdir -p build
+	$(WIN_CC) $(WIN_FAKE_CFLAGS) -Wl,--export-all-symbols -o $@ $(WIN_LIB_SRC) tests/hostfake/test_netrun.c \
+	    $(WIN_LDFLAGS) -lz $(WIN_FAKE_LIBS)
 
 # static analysis of the Windows sources: one clang pass per file, no .plist output. analyze_assert.h makes the CRT's
 # _assert noreturn for the analyzer, as on macOS.
@@ -302,7 +368,7 @@ testapp-sdopen:
 	$(MAKE) -C testapp-sdopen
 
 clean:
-	rm -rf build/libazhost.dll build/azhost.exe build/test-version.exe build/test-host.exe $(WIN_DIR)
+	rm -rf build/libazhost.dll build/azhost.exe build/test-version.exe build/test-host.exe build/test-savedrain.exe build/test-guestbind.exe build/test-netbind.exe build/test-netrun.exe build/netcore-all.dll build/netcore-three.dll build/netcore-none.dll build/fakecore-all.dll build/fakecore-three.dll build/fakecore-none.dll $(WIN_DIR)
 
 .PHONY: all win64 check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc testapp-uds testapp-sdopen clean
 
