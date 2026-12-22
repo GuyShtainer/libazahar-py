@@ -17,9 +17,11 @@ from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Seque
 from . import _abi, _cfg, _cheats, _paths, _wav, elf as _elf
 from ._client import Wait, WorkerClient, reap_process
 from .debug import Breakpoints, Watchpoints
-from .errors import ArgumentError, BootError, GuestError, HostError
+from ._picture_in import WHICH, camera_ids, load_picture
+from .errors import ArgumentError, BootError, GuestError, HostError, NeedsLazpyCore, StateError, refused_frame
 from .inputs import Buttons, Circle, CStick, Held, Motion, Item, Touch, _TouchUp, apply_item, check_buttons, fold, held_after
 from .memory import Memory
+from .nfc import STATE_NAMES, NfcState, check_tag
 from .results import MemoryFault, MicInfo, Registers, RunResult, SaveInfo, Shot, Stats, StopInfo, ThreadInfo, WatchRow
 from .title import TitleInfo, title_info
 
@@ -36,7 +38,11 @@ MIC_OPTION = ("citra_input_type", "frontend")      # the core asks for the micro
 HOME_OPTION = ("citra_lazpy_home", "on")            # core lazpy.4, boot only
 EXACT_WATCH_OPTION = ("citra_lazpy_exact_watch", "on")      # core lazpy.4, boot only
 DEBUG_STOPS = (_abi.AZH_STOP_BREAKPOINT, _abi.AZH_STOP_WATCHPOINT, _abi.AZH_STOP_THREAD_SWITCH)
+EVENT_CAMERA, EVENT_NFC_PLACE, EVENT_NFC_REMOVE = 1, 2, 3       # AZH_EV_* of host/azhost.h
 Options = Union[Mapping[str, str], Sequence[Tuple[str, str]], None]
+Tag = Union[bytes, bytearray, memoryview, str, Path]
+Picture = Tuple[int, int, Optional[bytes]]                          # (width, height, rgb); (0, 0, None) is black
+DeviceEvent = Tuple[int, int, int, int, int, Optional[bytes]]       # (frame, kind, cam, w, h, data): the worker's form
 
 
 MAX_PROFILE_LINE = 511
@@ -142,6 +148,80 @@ def _seconds(value: object, name: str) -> float:
     if number != number:
         raise ArgumentError(f"{name} must be a number of seconds")
     return number
+
+
+def _picture(source: Any) -> Picture:
+    """A picture argument as ``(width, height, rgb)``; None (black) is ``(0, 0, None)``."""
+    return (0, 0, None) if source is None else load_picture(source)
+
+
+def _boot_pictures(camera: Any) -> Dict[int, Picture]:
+    """``camera=`` of the constructor as ``{lens id: picture}``: one picture for every lens, or ``{which: picture}``.
+    A lens named twice is an ArgumentError."""
+    if camera is None:
+        return {}
+    named = camera if isinstance(camera, Mapping) else {"all": camera}
+    ids = {which: camera_ids(which) for which in named}         # every name first: a bad one costs no picture read
+    lenses = [cam for cams in ids.values() for cam in cams]
+    if len(lenses) != len(set(lenses)):
+        raise ArgumentError(f"camera= names a lens twice ({', '.join(named)}): \"all\" is every lens and \"outer\" both "
+                            f"outer ones; use names of {', '.join(WHICH)} that do not overlap")
+    pictures: Dict[int, Picture] = {}
+    for which, source in named.items():
+        picture = _picture(source)
+        pictures.update((cam, picture) for cam in ids[which])
+    return pictures
+
+
+def _tag_bytes(tag: Any) -> bytes:
+    """An NFC tag argument (bytes, or the path of a tag file, which is only ever read) as its checked 540 bytes."""
+    if isinstance(tag, (bytes, bytearray, memoryview)):
+        return check_tag(tag)
+    if not isinstance(tag, (str, Path)):
+        raise ArgumentError(f"an NFC tag must be bytes or the path of a tag file, not {type(tag).__name__}")
+    try:
+        data = Path(tag).read_bytes()
+    except (OSError, ValueError) as exc:        # ValueError: a NUL in the path
+        raise ArgumentError(f"cannot read the tag file {tag}: {getattr(exc, 'strerror', None) or exc}") from exc
+    try:
+        return check_tag(data)
+    except ArgumentError as exc:
+        raise ArgumentError(f"{tag}: {exc}") from None
+
+
+def _event_items(name: str, items: Any, frames: int, sizes: Tuple[int, ...], form: str) -> List[Tuple[int, tuple]]:
+    """A ``run`` event list as ``(frame, the item's other parts)``: every frame within 1..frames, never falling."""
+    try:
+        entries = list(items)
+    except TypeError:
+        raise ArgumentError(f"{name} must be a list of {form} items") from None
+    out: List[Tuple[int, tuple]] = []
+    last = 1
+    for entry in entries:
+        if not isinstance(entry, (tuple, list)) or len(entry) not in sizes:
+            raise ArgumentError(f"{name}: each item must be {form}")
+        frame = _index(entry[0], f"{name}: the frame of an item must be an integer")
+        if not 1 <= frame <= frames:
+            raise ArgumentError(f"{name}: frame {frame} is outside 1..{frames}")
+        if frame < last:
+            raise ArgumentError(f"{name}: frame {frame} comes after frame {last}: list the items in frame order")
+        last = frame
+        out.append((frame, tuple(entry[1:])))
+    return out
+
+
+def _device_events(camera: Any, nfc: Any, frames: int) -> Tuple[DeviceEvent, ...]:
+    """The ``camera=`` and ``nfc=`` lists of :meth:`Emulator.run` as one list in frame order, the camera first on a
+    shared frame; one event per lens, all with the same bytes object (so a picture crosses the pipe once)."""
+    events: List[DeviceEvent] = []
+    for frame, (source, *which) in _event_items("camera", camera, frames, (2, 3), "(frame, picture[, which])"):
+        cams = camera_ids(which[0] if which else "all")
+        width, height, rgb = _picture(source)
+        events.extend((frame, EVENT_CAMERA, cam, width, height, rgb) for cam in cams)
+    for frame, (tag,) in _event_items("nfc", nfc, frames, (2,), "(frame, tag or None)"):
+        kind, data = (EVENT_NFC_REMOVE, None) if tag is None else (EVENT_NFC_PLACE, _tag_bytes(tag))
+        events.append((frame, kind, 0, 0, 0, data))
+    return tuple(sorted(events, key=operator.itemgetter(0)))        # a stable sort keeps the camera first
 
 
 def _check_sd_file(name: str) -> str:
@@ -255,7 +335,14 @@ class Emulator:
     ``mic`` is a WAV file the guest hears as the microphone (8 or
     16 bit PCM, mono or stereo, 8000-192000 Hz; converted to 48 kHz mono in ``<workdir>/mic.raw``, at most 87 s after
     the conversion); it adds ``citra_input_type=frontend``. The guest hears the file about 6.3 times slower than real
-    time, in order and the same on every run; swap it later with :meth:`set_mic` (USING 12c). Raises ArgumentError (also a ValueError; includes a missing
+    time, in order and the same on every run; swap it later with :meth:`set_mic` (USING 12c).
+    ``camera`` (core lazpy.5) is the picture the guest's cameras show: a PNG path, a numpy ``(H, W, 3 or 4)`` uint8 array or
+    ``(width, height, rgb_bytes)`` for all three lenses, or ``{which: picture}`` with ``which`` one of ``"all"``,
+    ``"outer"``, ``"outer_right"``, ``"outer_left"``, ``"inner"``; change it with :meth:`set_camera` or ``run(camera=)``.
+    ``nfc`` (core lazpy.5) is a plain NFC tag (540 bytes, or the path of a tag file) on the reader from the start; see
+    :meth:`nfc_place`. A tag file is only read, never written. Both are checked before anything boots. With ``state=`` the
+    state's own tag comes back, so ``Emulator(state=S, nfc=T)`` is refused (StateError) when S holds a tag; the pictures are
+    not in a state: pass ``camera=`` again. Raises ArgumentError (also a ValueError; includes a missing
     ``sd_seed`` folder), BootError, HostError (includes an unreadable profile), SlotTimeout, HostTimeout, HostCrashed.
     """
 
@@ -264,6 +351,8 @@ class Emulator:
     _mic_boot: Optional[Path] = None
     _home = False               # True when booted with home=True (Buttons.HOME accepted)
     _exact_watch = False
+    _camera_boot: Mapping[int, Picture] = MappingProxyType({})      # lens id -> picture, sent after every boot
+    _nfc_boot: Optional[bytes] = None       # the tag put on the reader after every boot
     _stop: Optional[StopInfo] = None        # the last debug stop; cleared by the next run, a load or a reset
 
     def __init__(self, app: Union[str, Path], workdir: Union[str, Path], *, sd_seed: Union[str, Path, None] = None,
@@ -271,7 +360,8 @@ class Emulator:
                  timeout: float = 30.0, boot_timeout: float = 300.0, fresh_sd: bool = False,
                  elf: Union[str, Path, None] = None, cheats: _cheats.Cheats = None,
                  keyboard_text: Optional[str] = None, motion: bool = False, stereo: bool = False,
-                 mic: Union[str, Path, None] = None, home: bool = False, exact_watch: bool = False) -> None:
+                 mic: Union[str, Path, None] = None, home: bool = False, exact_watch: bool = False,
+                 camera: Any = None, nfc: Optional[Tag] = None) -> None:
         self.timeout = _seconds(timeout, "timeout")
         self.boot_timeout = _seconds(boot_timeout, "boot_timeout")
         self._app = Path(app).resolve()
@@ -296,6 +386,8 @@ class Emulator:
         self._home = _flag(home, "home")
         self._exact_watch = _flag(exact_watch, "exact_watch")
         self._mic_check(mic)
+        self._camera_boot = _boot_pictures(camera)
+        self._nfc_boot = _tag_bytes(nfc) if nfc is not None else None
         self._held = Held()
         self._is_lazpy = False
         self.breakpoints = Breakpoints(self._debug_request, self._address)
@@ -428,8 +520,16 @@ class Emulator:
                 str(self._mic_boot) if self._mic_boot is not None else None, self._debug_boot_options())
         _, stats = self._client.request("start", args, Wait(total=self.boot_timeout))
         self._is_lazpy = bool(stats["is_lazpy_core"])
+        self._place_boot_devices()
         if sd_seed is not None and state is not None:
             shutil.copytree(sd_seed, self._sd, symlinks=False, dirs_exist_ok=True)
+
+    def _place_boot_devices(self) -> None:
+        """Right after a boot, before its first frame: the pictures of ``camera=`` and the tag of ``nfc=``."""
+        for cam, picture in self._camera_boot.items():
+            self._send_picture(cam, picture)
+        if self._nfc_boot is not None:
+            self._client.request("nfc_place", (self._nfc_boot,), Wait(total=self.timeout))
 
     def _debug_boot_options(self) -> List[Tuple[str, str]]:
         """The boot options only core lazpy.4 knows, for the flags that were asked for."""
@@ -511,7 +611,7 @@ class Emulator:
             stop_new: bool = False, debug_text: Optional[str] = None, wall_limit: Optional[float] = None,
             timeout: Optional[float] = None, watch: Optional[Sequence[Tuple[Union[int, str], int]]] = None,
             watch_every: int = 1, audio: bool = False, exact_inputs: bool = False,
-            stop_on_fault: bool = False) -> RunResult:
+            stop_on_fault: bool = False, camera: Iterable[tuple] = (), nfc: Iterable[tuple] = ()) -> RunResult:
         """Run ``frames`` guest frames (one frame = one guest VBlank, 1-based within the batch).
 
         ``inputs`` are ``(frame, item)`` pairs; an item is Buttons/int (the whole button mask), ``Touch(x, y)``,
@@ -535,6 +635,14 @@ class Emulator:
         batch at the end of the frame of the first unmapped CPU load or store: ``stopped_by == "fault"`` and
         ``result.fault`` is that first access (a ``MemoryFault``; its ``pc`` is approximate); the Emulator stays open.
         Either flag on another core raises NeedsLazpyCore before the batch runs; a non-bool is an ArgumentError.
+        ``camera`` and ``nfc`` (core lazpy.5) change the picture or the tag inside the batch: ``(frame, picture[, which])``
+        and ``(frame, tag or None)``, pictures and tags as in :meth:`set_camera` and :meth:`nfc_place`, a ``None`` picture is
+        black, a ``None`` tag takes the tag off. An item takes effect at the start of its batch frame, after that frame's
+        inputs, the camera before the tag; frames are 1..``frames`` and never fall within a list. The items after an early
+        stop (breakpoint, exit, text, time limit) are dropped, not kept: pass them again with new frame numbers. While a
+        frame is open (``result.frame_open``) an item at frame 1 is refused with a StateError and nothing runs: use
+        frame 2. An item the core refuses at frame N (a second tag, no tag to take off) raises an error that starts
+        ``frame N:``; the frames before it are done and stay done, but the batch's result, shots and sound are lost.
         ``timeout`` replaces the heartbeat timeout for this call: seconds with no new frame, not the batch's wall
         time, so a long batch needs no big value (``wall_limit`` bounds the wall time). Returns a RunResult;
         a guest exit gives ``stopped_by == "guest_exited"`` and a closed Emulator on both cores (on our core the
@@ -546,24 +654,40 @@ class Emulator:
         """
         self._live()
         inputs = list(inputs)
-        self._stop = None
         self._drop_domains()
         batch, shot_frames = self._build_batch(frames, shots, stop_file, stop_text, stop_every, stop_new,
                                                debug_text, wall_limit)
         batch.exact_inputs = 1 if _flag(exact_inputs, "exact_inputs") else 0
         batch.stop_on_fault = 1 if _flag(stop_on_fault, "stop_on_fault") else 0
         watch_sizes = self._fill_watch(batch, watch, watch_every, self._address)
+        events = _device_events(camera, nfc, batch.frames)
         audio_file = self._workdir / "audio.raw" if audio else None
         prev = self._held
         records, _ = fold(inputs, frames, prev, self._home)
         before = self.frame_total
         wait = Wait(heartbeat=self.timeout if timeout is None else _seconds(timeout, "timeout"), first_heartbeat=self.boot_timeout)
-        request = (records.tobytes(), bytes(batch)) + ((str(audio_file),) if audio_file is not None else ())
+        request: Tuple[Any, ...] = (records.tobytes(), bytes(batch))
+        if audio_file is not None or events:
+            request += (str(audio_file) if audio_file is not None else None,)
+        if events:
+            request += (events,)
+        stopped, self._stop = self._stop, None
         try:
             return self._run_reply(request, wait, before, audio_file, records, prev, shot_frames, watch_sizes)
-        except BaseException:
+        except BaseException as exc:
             _drop(audio_file)       # a refused or lost batch must not leave its capture in the workdir
+            if isinstance(exc, (StateError, ArgumentError, NeedsLazpyCore)):
+                self._after_refusal(str(exc), records, prev, stopped)
             raise
+
+    def _after_refusal(self, text: str, records: Any, prev: Held, stopped: Optional[StopInfo]) -> None:
+        """The held state and the debug stop after a batch the host refused. An event refused at frame N: the frames before
+        it ran and the guest has frame N's inputs. Any other refusal: nothing ran, so a stopped guest is still stopped."""
+        frame = refused_frame(text)
+        if frame is None:
+            self._stop = stopped
+        else:
+            self._held = held_after(records, frame, prev)
 
     def _run_reply(self, request: Tuple[Any, ...], wait: Wait, before: int, audio_file: Optional[Path], records: Any,
                    prev: Any, shot_frames: List[int], watch_sizes: List[int]) -> RunResult:
@@ -584,9 +708,7 @@ class Emulator:
         else:
             samples, rate = None, 0
         result = self._result(_abi.Result.from_buffer_copy(payload), shot_frames, before, watch_sizes, samples, rate)
-        # a debug stop with 0 frames always left frame 1 open: its input records are already in the guest (host/run.c)
-        opened = 1 if result.stop is not None and result.frames == 0 else 0
-        self._held = held_after(records, result.frames + opened, prev)
+        self._held = held_after(records, result.frames + result.frame_open, prev)
         if result.stopped_by == "guest_error":
             raise self._client.annotate(GuestError(result.message or "the guest stopped with a fatal error", result))
         if result.stopped_by == "guest_exited":      # one rule on both cores: after a guest exit the Emulator is closed
@@ -703,7 +825,8 @@ class Emulator:
                          first_frame=raw.first_frame, last_frame=raw.last_frame, frame_total=self.frame_total,
                          vblanks=raw.vblanks, wall_s=raw.wall_s, message=raw.message.decode("utf-8", "replace"),
                          shots=done, watch=self._watch_rows(raw.watch_rows, watch_sizes or []), audio=audio,
-                         audio_rate=audio_rate, fault=self._fault(raw), stop=self._stop_of(raw))
+                         audio_rate=audio_rate, fault=self._fault(raw), stop=self._stop_of(raw),
+                         frame_open=raw.frame_open)
 
     def _stop_of(self, raw: _abi.Result) -> Optional[StopInfo]:
         """The debug stop of a batch (breakpoint, watchpoint, thread switch), or None; remembered for ``regs()``."""
@@ -732,7 +855,8 @@ class Emulator:
                   wall_limit: Optional[float] = None, debug_text: Optional[str] = None,
                   timeout: Optional[float] = None, watch: Optional[Sequence[Tuple[Union[int, str], int]]] = None,
                   watch_every: int = 1, audio: bool = False, exact_inputs: bool = False,
-                  stop_on_fault: bool = False) -> RunResult:
+                  stop_on_fault: bool = False, camera: Iterable[tuple] = (),
+                  nfc: Iterable[tuple] = ()) -> RunResult:
         """Run until ``text`` appears in the SD file ``file`` (checked every ``stop_every`` frames) or ``max_frames``.
 
         Takes the same options as :meth:`run` under the same names. The caller checks ``result.stopped_by == "sd_text"``.
@@ -740,7 +864,7 @@ class Emulator:
         return self.run(max_frames, inputs=inputs, shots=shots, stop_file=file, stop_text=text, stop_every=stop_every,
                         stop_new=stop_new, debug_text=debug_text, wall_limit=wall_limit, timeout=timeout,
                         watch=watch, watch_every=watch_every, audio=audio, exact_inputs=exact_inputs,
-                        stop_on_fault=stop_on_fault)
+                        stop_on_fault=stop_on_fault, camera=camera, nfc=nfc)
 
     def run_frame(self) -> RunResult:
         """Run exactly one frame."""
@@ -841,7 +965,8 @@ class Emulator:
 
     def load_state(self, path: Union[str, Path], timeout: Optional[float] = None) -> None:
         """Restore a state made by the same app; the SD folder becomes the snapshot's. The wait grows with the
-        state's copied SD bytes (``timeout`` seconds, if given, replaces it). Raises StateError."""
+        state's copied SD bytes (``timeout`` seconds, if given, replaces it). The camera keeps the pictures it shows now;
+        the NFC reader gets the state's tag, or none, and the tag that was on it is gone. Raises StateError."""
         self._live()
         self._drop_domains()
         target = str(Path(path).resolve())
@@ -861,7 +986,8 @@ class Emulator:
 
     def load_raw_state(self, data: Union[bytes, bytearray, memoryview], timeout: Optional[float] = None) -> None:
         """Restore a state from ``save_raw_state``: the same app only (``LAZ_STATE_ANY_APP=1`` overrides), the SD
-        folder is not touched, and the frame counters go back to the saved ones. A refused buffer (cut, damaged, another
+        folder is not touched, and the frame counters go back to the saved ones. The camera keeps its pictures and the NFC
+        reader gets the state's tag, as in ``load_state``. A refused buffer (cut, damaged, another
         app) raises StateError and leaves the guest as it was; a failure inside the core ends the instance. Raises
         ArgumentError for a non-bytes ``data``."""
         self._live()
@@ -875,7 +1001,8 @@ class Emulator:
 
     def reset(self) -> None:
         """Reset the guest as the console's reset does: the core reloads the app (the SD card is left as it is, the
-        frame counters keep going). A shot before the next frame raises HostError. The wait is ``boot_timeout``, not
+        frame counters keep going). The camera keeps its pictures; no NFC tag is left on the reader (a tag given by ``nfc=``
+        is not put back). A shot before the next frame raises HostError. The wait is ``boot_timeout``, not
         ``timeout``, because a reset is a boot. Raises BootError when the reload fails: the emulator is then dead and
         only ``close()`` works."""
         self._live()
@@ -903,6 +1030,81 @@ class Emulator:
         _, raw = self._client.request("mic_info", (), Wait(total=self.timeout))
         delivered, due, state, live = raw
         return MicInfo(delivered=delivered, due=due, state=state, bytes=live)
+
+    # ---- camera and NFC (core lazpy.5) ----
+    def _send_picture(self, cam: int, picture: Picture) -> None:
+        width, height, rgb = picture
+        self._client.request("camera", (cam, rgb, width, height), Wait(total=self.timeout))
+
+    def set_camera(self, picture: Any, which: str = "all") -> None:
+        """Change what the guest's cameras show, for every capture that completes from now on. ``picture`` is a PNG path,
+        a numpy ``(H, W, 3 or 4)`` uint8 array or ``(width, height, rgb_bytes)``, each side 1..2048; ``None`` is black.
+        ``which`` is ``"all"``, ``"outer"`` (both outer lenses), ``"outer_right"``, ``"outer_left"`` or ``"inner"``. The core
+        fits the picture to the size the guest asks for (fills it, keeps the shape, cuts the overhang). The console
+        mirrors the inner camera unless the app asks otherwise. Raises ArgumentError for a bad picture or name,
+        NeedsLazpyCore on a core before lazpy.5, StateError "a frame is open: run on first" after a debug stop inside a
+        frame."""
+        self._live()
+        cams = camera_ids(which)
+        loaded = _picture(picture)
+        for cam in cams:
+            self._send_picture(cam, loaded)
+
+    def nfc_place(self, tag: Tag) -> None:
+        """Put a plain NFC tag on the reader: 540 bytes (``libazahar.make_test_tag`` makes one) or the path of a tag file.
+        It may be placed at any time, also before the guest searches, and stays on until :meth:`nfc_remove`. The guest
+        writes to the emulator's copy: a tag file is never written, so keep the changes with :meth:`nfc_read`. Raises
+        ArgumentError for anything but a plain tag, StateError when a tag is already on or a frame is open, NeedsLazpyCore
+        on a core before lazpy.5."""
+        self._live()
+        self._client.request("nfc_place", (_tag_bytes(tag),), Wait(total=self.timeout))
+
+    def nfc_remove(self) -> bytes:
+        """Take the NFC tag off the reader and return its 540 bytes as the guest last wrote them. Raises StateError when
+        none is on or a frame is open."""
+        self._live()
+        _, data = self._client.request("nfc_remove", (), Wait(total=self.timeout))
+        assert isinstance(data, bytes)
+        return data
+
+    def nfc_read(self) -> bytes:
+        """The 540 bytes of the NFC tag on the reader as the guest last wrote them; the tag stays on. Raises StateError when
+        none is on or a frame is open."""
+        self._live()
+        _, data = self._client.request("nfc_read", (), Wait(total=self.timeout))
+        assert isinstance(data, bytes)
+        return data
+
+    def nfc_state(self) -> NfcState:
+        """The NFC reader as the guest uses it: ``state`` is one of ``off``, ``ready``, ``searching``, ``found``, ``removed``,
+        ``mounted``, ``partly_mounted`` (``off`` until the app opens the reader), ``tag_on`` says if a tag is on it. Raises
+        StateError while a frame is open."""
+        self._live()
+        _, (number, tag_on) = self._client.request("nfc_state", (), Wait(total=self.timeout))
+        name = STATE_NAMES[number] if 0 <= number < len(STATE_NAMES) else f"state_{number}"
+        return NfcState(state=name, tag_on=bool(tag_on))
+
+    def nfc_wait_searching(self, max_frames: int = 600) -> int:
+        """Run frame by frame until the guest searches for an NFC tag; returns the frames run (0 when it already does).
+        Raises StateError, with the last state seen, when ``max_frames`` frames were not enough or a run ended early (a
+        guest exit, a debug stop); the frames stay run."""
+        max_frames = _index(max_frames, "max_frames must be an integer, 0 or more")
+        if max_frames < 0:
+            raise ArgumentError("max_frames must be an integer, 0 or more")
+        frames = 0
+        state = self.nfc_state().state
+        while state != "searching":
+            if frames >= max_frames:
+                raise self._client.annotate(StateError(
+                    f"the guest did not search for an NFC tag within {max_frames} frames; the reader's last state: {state}"))
+            result = self.run(1)
+            frames += result.frames
+            if result.stopped_by != "frames":       # no new state read: a frame may be open, or the guest is gone
+                raise self._client.annotate(StateError(
+                    f"the wait for an NFC search ended after {frames} frames ({result.stopped_by}); "
+                    f"the reader's last state: {state}"))
+            state = self.nfc_state().state
+        return frames
 
     def _probe(self, addr: int, pages: int) -> bytes:
         """The mapped-page bitmap of ``pages`` pages from the page-aligned ``addr`` (our core only; quiet on unmapped

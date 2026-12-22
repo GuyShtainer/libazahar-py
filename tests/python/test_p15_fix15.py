@@ -230,6 +230,7 @@ class _StopClient:
         raw = _abi.Result()
         raw.stop_reason = next(code for code, name in _abi.STOP_NAMES.items() if name == "breakpoint")
         raw.frames_run = 0
+        raw.frame_open = 1              # host ABI 11 says it; the Emulator no longer guesses
         return "ok", bytes(raw)
 
 
