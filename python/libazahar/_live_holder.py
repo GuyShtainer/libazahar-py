@@ -137,6 +137,12 @@ def _item_kwargs(item: Any) -> Dict[str, Any]:
     return {"buttons": item}
 
 
+def _open_frame(result: Any) -> int:
+    """1 when ``result`` is a debug stop with 0 frames: that stop always left frame 1 open (host/run.c), so frame 1's
+    input records are in the guest although no frame ran; else 0."""
+    return 1 if result is not None and getattr(result, "stop", None) is not None and result.frames == 0 else 0
+
+
 class Recipe:
     """The input script of one segment (D11): header comments, ``# do`` comments and one record per change (7 fields, 9 when the C-stick is or was off centre, 15 from the first off-neutral motion on)."""
 
@@ -671,7 +677,8 @@ class Holder:
                 self.pending = []                           # the first frame ran with them
             raise
         finally:
-            self._after_run(ran, comp, held_before, start_s, label or text, number)
+            self._after_run(ran, comp, held_before, start_s, label or text, number,
+                            opened=_open_frame(result))
         frames = result.frames if result is not None else 0
         stopped = result.stopped_by if result is not None else "frames"
         if result is not None:
@@ -686,7 +693,7 @@ class Holder:
             self.stopped = stop                             # exit line 10b: the session sits here until continue or step
         complete = result is None or ((frames == comp.frames or until_hit) and stopped not in ("fault", "guest_exited"))
         if (until_hit or stop is not None) and frames < comp.frames:
-            self.held = _held_by(held_before, [pair for pair in comp.items if pair[0] <= frames])
+            self.held = _held_by(held_before, [pair for pair in comp.items if pair[0] <= frames + _open_frame(result)])
             if comp.shots and comp.shots[-1] > frames:      # the automatic last shot was past the stop: shoot where it stopped
                 shots.append(self._take_shot(number))
         elif complete:
@@ -838,8 +845,10 @@ class Holder:
         except Exception:                                   # a dead worker: nothing is known
             return 0
 
-    def _after_run(self, frames: int, comp: Compiled, held_before: Held, start_s: int, text: str, number: int) -> None:
-        """The recipe's part of a ``do``: its comment and the records of the ``frames`` that ran."""
+    def _after_run(self, frames: int, comp: Compiled, held_before: Held, start_s: int, text: str, number: int,
+                   opened: int = 0) -> None:
+        """The recipe's part of a ``do``: its comment and the records of the ``frames`` that ran (plus ``opened``: the
+        frame 1 a debug stop left open, whose records are already in the guest)."""
         assert self.recipe is not None
         shown = " ".join(text.split())
         self.recipe.comment(f"do {number} frames {start_s + 1}..{start_s + frames}: {shown}")   # flushed at the end of this method
@@ -847,7 +856,7 @@ class Holder:
         step = _abi.AZH_INPUT_INTS
         for index in range(0, len(records), step):
             frame = records[index]
-            if frame <= frames:
+            if frame <= frames + opened:
                 self.recipe.record(start_s + frame, Held(*records[index + 1:index + step]))
         if frames == comp.frames and comp.trailing:
             self.recipe.record(start_s + frames + 1, comp.held_after)
