@@ -226,10 +226,10 @@ int azh_events(const azh_event *ev, int32_t n);
 int azh_net_enable(const uint8_t *mac);
         /* ABI 11 (core lazpy.5). Switches local wireless on for this copy with a 6-byte address, after the boot and with no frame open; NULL
            switches it off (always AZH_OK on a booted core with the exports, also with a frame open). Errors, in this order: AZH_E_ORDER before
-           the boot or with a frame left open, text "a frame is open: run on first"; AZH_E_NEEDS_LAZPY_CORE ("local wireless needs core lazpy.5": by the
-           exports, not the version text), then the core: AZH_E_ORDER "the app already has local wireless open: join before the app opens it",
+           the boot; AZH_E_NEEDS_LAZPY_CORE ("local wireless needs core lazpy.5": by the exports, not the version text); AZH_E_ORDER with a
+           frame left open, text "a frame is open: run on first"; then the core: AZH_E_ORDER "the app already has local wireless open: join before the app opens it",
            AZH_E_NOMEM (off again). A copy with wireless on cannot be saved (azh_save_state and azh_state_mem_save are AZH_E_ORDER). Also
-           switched off by azh_reset and azh_close. */
+           switched off by azh_reset, azh_close and a state load that worked (both kinds): to go on, call it again with the address. */
 int azh_net_put(const uint8_t *buf, int32_t len);
         /* ABI 11. Gives the app any number of packets (see HOST-API.md for the bytes), before azh_run, with no frame open. AZH_E_ORDER "wireless
            is off" when not enabled. The whole buffer is checked first (AZH_E_ARG "azh_net_put: packet N: <why>"); then one core call per

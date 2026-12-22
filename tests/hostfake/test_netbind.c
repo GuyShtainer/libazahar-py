@@ -339,12 +339,14 @@ static void test_saves(void)
     check(azh__state_save(path, &k) != AZH_OK && strstr(last_err, "wireless") == NULL, "after off the file save gets past the wireless check");
     check(azh__state_mem_save(&buf, &blen, &k) == AZH_OK && buf != NULL, "after off the memory save works");
 
-    /* a load leaves the flag and empties the batch buffer */
+    /* a load switches wireless off, in the core too, and empties the batch buffer */
     check(azh_net_enable(mac) == AZH_OK, "on again");
     push_n(1, 10u);
     check(azh__net_after_frame(2) == AZH_OK, "a packet is waiting");
-    check(azh__state_mem_load(buf, blen) == AZH_OK && azh__net_on() == 1, "a load keeps the flag");
+    check(azh__state_mem_load(buf, blen) == AZH_OK && azh__net_on() == 0 && fk_on() == 0,
+          "a load switches wireless off, in the core too");
     check(azh_net_take(take, 8, &len) == AZH_OK && len == 0, "and empties the buffer");
+    check(azh_net_enable(mac) == AZH_OK && azh__net_on() == 1, "on again after the load");
     azh__state_mem_free(buf);
     check(azh_net_enable(NULL) == AZH_OK, "off at the end");
     (void)unlink(app);

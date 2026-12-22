@@ -279,7 +279,7 @@ to give.
 **`azh_net_enable(mac)`**: after the boot, 6 bytes. The core's -2 (the app has wireless open already) is `AZH_E_ORDER` "the app
 already has local wireless open: join before the app opens it"; the core's -1 is `AZH_E_ORDER`; no memory for the buffers is
 `AZH_E_NOMEM` and wireless is off again. `azh_net_enable(NULL)` tells the core off, frees the buffers and is `AZH_OK` on any booted
-core with the exports. `azh_reset` and `azh_close` switch it off as well.
+core with the exports. `azh_reset`, `azh_close` and a state load that worked switch it off as well.
 
 **`azh_net_put(buf, len)`**: any number of packets (0 is fine), before `azh_run`. The whole buffer is checked before the first packet
 goes to the core (`AZH_E_ARG`, "azh_net_put: packet N: <why>", N the index of the first bad one); then one core call per packet. A
@@ -302,7 +302,10 @@ by frame N"; N is the batch frame. `azh_step` leaves its frame open; the packets
 
 **A copy with wireless on cannot be saved**, because a state does not hold the link: `azh_save_state` and `azh_state_mem_save` are
 `AZH_E_ORDER` "wireless: switched on for this copy, and a state cannot hold the link: switch it off first", with nothing written. Only
-the switch counts, never whether the app has wireless open. Loading a state keeps the switch.
+the switch counts, never whether the app has wireless open. A state load that worked
+(`azh_load_state`, `azh_state_mem_load`) switches wireless off, as a reset does: the link is not in a state, and the console address
+the guest reads comes from the state. To go on, call `azh_net_enable(mac)` again after the load; it is `AZH_E_ORDER` when the
+loaded state's app has wireless open already.
 
 ## `azhost layout`
 
