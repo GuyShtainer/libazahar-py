@@ -25,7 +25,7 @@ Lines move: every lane finds its anchors again first. The conditions of `docs/re
 | Host calls | `azh_net_enable`, `azh_net_put`, `azh_net_take`, `azh_net_state` (signatures in 4.2) |
 | Packet bytes | `u32 size, u8 type, u8 channel, u8 src[6], u8 dst[6], u16 zero`, then `size` bytes of data; little-endian. The host puts `i32 frame` before each on the way out |
 | Addresses | copy i: `02:4C:5A:00:00:(i+1)` |
-| Python | `Wireless(copies, *, step=1)`, `Wireless.open(app, workdirs, *, each=None, step=1, **emulator_kwargs)`, `.copies`, `.run(frames, *, inputs=None, shots=None, timeout=None)`, `.close()`; `WirelessResult.frames, .stopped_by, .stopped, .packets, .shots`; files `wireless.py`, `_net_router.py`; `_slots.acquire_many(n, timeout)`; `_cfg.set_console_ids(path, index)`; worker op `net_run` |
+| Python | `Wireless(copies, *, step=1)`, `Wireless.open(app, workdirs, *, each=None, step=1, **emulator_kwargs)`, `.copies`, `.run(frames, *, inputs=None, shots=None, timeout=None)`, `.close()`; `WirelessResult.frames, .stopped_by, .stopped, .packets, .shots`; files `wireless.py`, `_net_router.py`; `_slots.acquire_many(n, timeout)`; `_cfg.set_console_ids(path, index)`; worker ops `net_run`, `net_enable`, `net_state`. `packets` is a tuple of `(frame, copy, packet bytes)` in delivery order, `frame` counted in this call |
 | Fixtures | `uds_app`, `sdopen_app` (each `(3dsx, elf)`), `old4_core` (env `LAZ_CORE_OLD4`, default `runs/p16/core-lazpy4/azahar_lazpy_libretro.dylib`) |
 | App globals | `g_uds`, `g_sd530` |
 
@@ -146,10 +146,10 @@ with Emulator(app, dir_a, state=lobby) as a, Emulator(app, dir_b, state=lobby) a
 
 **A stop inside a group.** A break, watch or `Emulator.step` stop keeps the group. The other copies finish the step; `link.run` returns with `stopped_by`, `stopped` (copy index) and `frames` = whole steps done.
 Memory, registers, breakpoints and `Emulator.step` work on the stopped copy. The next `link.run` first finishes that copy's open frame and the rest of its step, only then routes the step's packets, and goes on;
-the finished step counts in the new call's `frames`. Only an exit, a fault or a dead worker ends the group.
+the finished step counts in the new call's `frames`: it is frames 1 to L of the new call (L = its length; `run(n)` with n below L is an `ArgumentError`). The group keeps the inputs and shots that the first call had asked for in that step and applies them; new inputs or shots for frames 1 to L are an `ArgumentError`. If two copies stop in one step, `stopped` is the lowest. Only an exit, a fatal guest error or a dead worker ends the group.
 
 **The console id: what repeats and what does not.** `Wireless.open` on a folder without a config file boots that copy once, closes it, writes fixed made-up ids for copy i into the config file and boots again: the way
-`keyboard_text` already does it (`emulator.py:317-366`). It costs one extra boot per copy, once per folder. A folder that has a config keeps its id. With `state=` nothing is written: the id is inside the state, so copies
+`keyboard_text` already does it (`emulator.py:317-366`). It costs one extra boot per copy, once per folder. Each copy keeps its slot from the first boot to the second: the opener holds it, not the client. A folder that has a config keeps its id. With `state=` nothing is written: the id is inside the state, so copies
 started from one state share it. USING says plainly:
 | Start | Two equal runs give equal packets |
 |---|---|
@@ -171,8 +171,8 @@ started from one state share it. USING says plainly:
 | Saving a copy outside a group whose app has wireless open | saved, as on lazpy.4. USING: "the state does not hold the wireless session: after a load the app believes it is open and the service is closed" |
 | More than 512 packets or 1 MiB sent in one frame, or more than 8 MiB in one step | `HostError` "wireless: copy 0 sent more than 512 packets in frame N" (or the size); the group ends. Never a silent drop |
 | A guest hits a break or watch | see 3.1: the group stays |
-| A guest exits or faults | the others finish the step, packets sent so far are delivered, `run` returns with `stopped_by` and `stopped`, `frames` = whole steps done. The group is finished: another `run` is `StateError` |
-| A guest passes bad arguments that Azahar asserts on (one node in a network, two binds on a channel, a wrong shared memory size) | that worker dies. The others finish the step, then the caller gets the usual `HostCrashed` with the tail of `host.log`, its text starting "copy 1 (dir_b), step from frame 121: ". The others stay open; the group is finished |
+| A guest exits | the others finish the step, packets sent so far are delivered, `run` returns with `stopped_by` and `stopped`, `frames` = whole steps done. The group is finished: another `run` is `StateError` |
+| A guest passes bad arguments that Azahar asserts on (one node in a network, two binds on a channel, a wrong shared memory size) | that worker dies (a fatal guest error, `GuestError`, is treated the same way). The others finish the step, then the caller gets the usual `HostCrashed` with the tail of `host.log`, its text starting "copy 1 (dir_b), step from frame 121: ". The others stay open; the group is finished |
 | A member is closed | the next `link.run` is `StateError` naming it; the group is finished |
 | Two scripts each wait for the other's slot | cannot happen with `Wireless.open` (all or none, then back off). With copies opened one by one it can; USING says so |
 
@@ -221,25 +221,25 @@ int azh_net_put(const uint8_t *buf, int32_t len);          /* any number of pack
 int azh_net_take(uint8_t *buf, int32_t cap, int32_t *len); /* what the last batch sent: i32 frame, then the packet */
 int azh_net_state(int32_t out[4]);
 ```
-- New `host/net.c` (~160 lines): binds the 4 exports like `azh__dbg_bind` (none 0, all 1, some -1 -> `AZH_E_CORE` in `host/core.c:112`), the call gate of `guestdev.c`, framing checks, a buffer of 8 MiB per batch.
+- New `host/net.c` (~160 lines): binds the 4 exports like `azh__dbg_bind` (none 0, all 1, some -1 -> `AZH_E_CORE` in `host/core.c:112`), the call gate of `guestdev.c`, framing checks, a buffer of 8 MiB per batch. With a frame open: `enable(mac)` and `put` are refused ("a frame is open: run on first"); `enable(NULL)`, `take` and `state` are allowed.
 - `host/run.c` `run_frames` (:429), after `azh__fault_poll()`: `if (rc == AZH_OK && done) rc = azh__net_after_frame(i)`; a no-op when not enabled. An overflow in the core, or a full 8 MiB buffer, ends the batch there
-  with the same error.
+  with `AZH_E_IO` (`HostError`), its text starting "wireless:" and naming the batch frame.
 - `host/state.c` slot save and raw save: `AZH_E_ORDER` with its own text while `azh_net_enable` is on for this host, whatever the app has done. One flag, checked before anything is written; no look at the core. `errors.py:234`
-  already makes that a `StateError` for both ops.
+  makes that a `StateError` for both ops, but puts the breakpoint text in front; W5a gives a text that starts "wireless:" its own words.
 - `libazhost.exports` (+4), `host/net.c` in the source lists that name files (Mac `TEST_SRC`, `WIN_TEST_SRC`, the Linux list), `docs/HOST-API.md`, new `tests/host/test_net.c`. The framing functions are pure and sit apart
   from the bindings so they link into `test-host`.
 
-### 4.3 Python (lane W5; it takes the router too)
+### 4.3 Python (lanes W5a and W5b; W5b is `wireless.py` and the live rows, W5a all the rest)
 | File | Change |
 |---|---|
 | new `_net_router.py` | parse and build packets, sort, route, addresses. Pure, no emulator |
 | new `wireless.py` | `Wireless`, `WirelessResult`; one thread per copy; splits inputs and shots by step; the open frame of a stopped copy; early stop; exceptions with the copy named |
 | `_slots.py` | `acquire_many(n, timeout)`: one `_try_round` pass (:150, :135 on Windows) per slot; if fewer than n, release all, wait a random 0.2-1 s, retry. `n` above `cap()` -> `ArgumentError` at once |
-| `_client.py:144`, `emulator.py:269` | an internal argument for a slot already held; the client releases it as its own |
-| `_worker.py:72 _op_run` | one new op `net_run`: put, `azh_run`, take, in one round trip (a round trip costs ~0.11 ms [M]) |
-| `_host.py`, `_abi.py` | 4 signatures |
+| `_client.py:144`, `emulator.py:269` | an internal argument for a slot already held. The client hands it to the worker but does **not** release it: the opener does, after that copy's last boot |
+| `_worker.py:72 _op_run` | new op `net_run`: put, `azh_run`, take, in one round trip (a round trip costs ~0.11 ms [M]); no put when there are no packets, so an open frame can be finished. Small ops `net_enable`, `net_state` |
+| `_host.py`, `errors.py` | 4 signatures; `from_code`: the save refusal's own text, and `AZH_E_ORDER` of the three net ops is a `StateError` |
 | `_cfg.py` | `set_console_ids(path, index)`: writes blocks 0x00090000, 0x00090001 (u64 console id each) and 0x00090002 (u32 random number) [S `cfg.h:59-61`] with fixed made-up values per copy. A block of 4 bytes or less holds its data **in the offset field**, so `find_block` does not serve for 0x00090002; `tests/python/test_p11_bootx.py:233` shows the reading rule |
-| `emulator.py` | an internal argument for the copy index: on a fresh folder the second boot of `_second_boot` (:356) with `set_console_ids`, and our address in `<workdir>/sys/Azahar/sysdata/mac.txt` (the file that counts [M]); a member flag that makes `run`, loads, `reset` and `step` refuse. The SD folder is filled again before the second boot |
+| `emulator.py` | an internal argument for the copy index: on a fresh folder the second boot of `_second_boot` (:356) with `set_console_ids`, and our address in `<workdir>/sys/Azahar/sysdata/mac.txt` (the file that counts [M]); a member flag that makes `run`, loads, `reset` and `step` refuse. Before the second boot the SD folder is emptied and filled again, but only if it was empty before the first (or `fresh_sd`): files a caller put there are never deleted |
 | `__init__.py` | exports (main loop) |
 
 `live.py` and `_live_holder.py` are not touched.
@@ -368,10 +368,11 @@ Hours are agent time from like lanes in `docs/hours.tsv` (test app 0.25-0.65, co
 | SD | trim `p16-sd`, app buttons, patch 0025, S1-S4, USING lines. Brief `docs/briefs/p16-sd2.md` | 1 | dev core free of the spike's patch | Mac | 0.6 |
 | W1 | `testapp-uds/` from the spike's app. Brief `docs/briefs/p16-w1.md` | 1 | - | Mac, short | 0.4 |
 | L1 | Linux host C, Makefile branch, `check_darwin_make.sh`, Python and tests. Brief `docs/briefs/p16-l1.md` | 1 | - | no | 1.0 |
-| W2 | patch 0023, N13 once, N1 and N4 by hand with a ctypes script | 2 | SD (same tree), W1 | Mac | 1.0 |
-| W3 | host `net.c`, save refusal, N10's C half | 2 | lane H merged | fake core | 0.6 |
-| L4 | container: X1-X3, fixes to L1 | 2 | L1 merged | no | 0.4 |
-| W5 | router, `wireless.py`, slots, `net_run`, console ids, refusals, all N rows on the Mac | 3 | P, W2, W3 merged, the rehearsal tree | Mac | 1.2 |
+| W2 | patch 0023, N13 once, N1, N3 and N4 by hand with a script. Brief `docs/briefs/p16-w2.md` | 2 | SD (same tree), W1 | Mac | 1.0 |
+| W3 | host `net.c`, save refusal, N10's C half. Brief `docs/briefs/p16-w3.md` | 2 | lane H merged | fake core | 0.6 |
+| L4 | container: X1-X3, fixes to L1. Brief `docs/briefs/p16-l4.md` | 2 | L1 merged | no | 0.4 |
+| W5a | everything below `Wireless`: router, slots, `net_run`, console ids, refusals, errors; N5, N11. Brief `docs/briefs/p16-w5a.md` | 3 | P, W2, W3 merged, the rehearsal tree | Mac, short | 0.5 |
+| W5b | `wireless.py` and the live N rows on the Mac. Brief `docs/briefs/p16-w5b.md` | 3 | W5a merged | Mac | 0.7 |
 | W6 | USING section "Local wireless", STATUS; PC rows N1, N2, N6, N9, S1, S3 | 4 | step B, W5 | PC | 0.6 |
 | **Sum** | | | | | **5.8** (range 5-9) |
 | L3 | core script, workflow, fetch, skip lists; dropped first | last | L4 | no | 0.6 |
@@ -383,12 +384,12 @@ Main loop: merges and wiring ~1.0 h, step B as in part A. Review: together with 
 Expect about 1.5 h of waiting for part B, most of it in SD and W2 against C1 and C2 [I]. L1, L4 and W3 never need it. SD and W2 batch their edits: one build for the patch and one per set of reds that sit in the core.
 
 **Dev cores.** SD, then W2, own `runs/p9/devcore-mac`, now that the main loop has taken the spike's patch out of the source (the library built there is the spike's until SD's first build). C1, then C2, own `runs/p16/devcore-a`. Nobody touches the other's.
-W5 needs both parts' exports in one core, so before W5 the main loop applies 0021, 0022, 0023, 0025 in one tree and raises the checked-in lists to 21: the rehearsal of step B's freeze.
+Patches apply in name order, so 0023 goes on before 0025; they share no file. W2 keeps 0021 and 0022 out of its tree. W5 needs both parts' exports in one core, so before W5 the main loop applies 0021, 0022, 0023, 0025 in one tree and raises the checked-in lists to 21: the rehearsal of step B's freeze.
 
 **Shared files**
 | File | Order |
 |---|---|
-| `emulator.py`, `_host.py`, `_abi.py` | P, then W5. SD and L1 do not touch them |
+| `emulator.py`, `_host.py`, `_abi.py`, `errors.py` | P, then W5a (W5b only the group's own hook). SD and L1 do not touch them |
 | `_worker.py` | L1 (the parent watch and `MID_BATCH_OK` only, any time), P, then W5 |
 | `_slots.py`, `live.py` | L1 (the cache folder lines only); then W5 for `_slots.py`, QL for `live.py` |
 | `azhost.h`, `run.c`, `core.c`, `libazhost.exports` | H, then W3 |
@@ -398,7 +399,7 @@ W5 needs both parts' exports in one core, so before W5 the main loop applies 002
 | export lists | main loop, once, 12 -> 21 |
 | `docs/USING.md` | SD lines, then part A's, then W6 |
 
-**Merge order with part A:** N, G, W1, L1 -> C1 -> H -> SD -> C2 -> W3 -> P -> W2 -> L4 -> QL -> rehearsal tree -> W5 -> **step B** -> E, W6 -> R -> F -> (L3, ask Guy about CI, L5).
+**Merge order with part A:** N, G, W1, L1 -> C1 -> H -> SD -> C2 -> W3 -> P -> W2 -> L4 -> QL -> rehearsal tree -> W5a -> W5b -> **step B** -> E, W6 -> R -> F -> (L3, ask Guy about CI, L5).
 W5 waits for P, W2, W3 and the rehearsal tree, not for QL: if QL is late, W5 goes first.
 
 **What step B waits for from here:** 0025 and 0023 merged and W5's live rows green on the rehearsal core. If 0023 is the late one, cut as said in section 3. Linux never holds up step B: it has no patch.
@@ -414,7 +415,7 @@ L4: the four commands of X1, the fast tier, `check_darwin_make.sh`. W6: the PC r
 | Risk | Sign | Answer |
 |---|---|---|
 | Two copies from one state share a console id, and an app (or Azahar) minds | N2 (b) does not connect | USING: start link tests from fresh folders, or give each copy its own state; the address is ours either way |
-| `Wireless.open` boots a fresh folder twice and something of the first boot stays behind | N2 (a) differs outside the beacon | fill the SD folder again before the second boot; compare the folders |
+| `Wireless.open` boots a fresh folder twice and something of the first boot stays behind | N2 (a) differs outside the beacon | fill the SD folder again before the second boot (empty it only if it was empty at the start); compare the folders |
 | Three copies or a rejoin behave otherwise than the source reads | N3, N4 by hand in W2, before any Python is written | W2 reports; the row is cut from the gate only with a ruling |
 | Our reading of "the host left" is not what a console does | an app behaves otherwise on hardware | USING lists it as unproven; it is on only when wireless is enabled |
 | Two copies in step are slow on the PC or Mac | frames per second in N1 (the spike: 0.5 to 0.7 of one copy alone) | say the number in USING, from a busy screen; `step` is the lever |

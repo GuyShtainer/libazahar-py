@@ -130,7 +130,7 @@ replay is still one batch. Splitting it in Python would touch inputs, shots, wat
 | Same mistake inside a `run(...)` event list | the batch ends at that frame with the same error, text starts "frame N:" |
 | Guest never opens the camera or reader | no error; `nfc_state()` says `off` |
 | Guest writes no data back | `nfc_read` returns the tag as it was placed |
-| Live holder older than protocol 8 | the usual "this session speaks protocol 7" refusal, exit 2 |
+| Live holder older than protocol 8 | the usual refusal, exit 2: "... needs live protocol 8: restart the session: it runs older code" (`_live_proto.restart_message`) |
 
 Host codes behind these rows are frozen in 4.3. `errors.py:from_code` turns `AZH_E_ORDER` into `HostError` today; lane P makes it `StateError` for the camera and NFC calls and for a
 batch text that starts "frame N:". No new exception class.
@@ -234,7 +234,7 @@ int azh_events(const azh_event *ev, int32_t n);    /* for the next batch only; t
 | new `_picture_in.py` | general PNG reader (filters 0-4, several IDAT, bounded unpack), arrays, `(w,h,bytes)` -> RGB; `which` names -> camera ids | G |
 | new `nfc.py` | `make_test_tag`, `check_tag` (size, plain layout), `NfcState`, state names. Pure, no emulator | N |
 | `_abi.py` | ABI 11, 256 rows, `Result.frame_open`, `Event` (4.3) | H |
-| `_host.py:34-56`, `_worker.py` (`_op_start`, ops table :~229, batch op), `errors.py` | 6 signatures, events in the batch op, `StateError` mapping (2.5) | P |
+| `_host.py:34-56`, `_worker.py` (five new ops, ops table :~229, batch op), `errors.py` | 6 signatures, events in the batch op, `StateError` mapping (2.5). `_op_start` does not change: `_boot` sends `camera=` and `nfc=` as ops of their own right after "start", so a refusal at boot gets the same mapping | P |
 | `emulator.py` | `camera=`, `nfc=` (:272-340), `set_camera`, `nfc_*` beside `set_mic` (:887), `run(camera=, nfc=)` (:509), `frame_open` replaces the guess for trailing releases | P |
 | `__init__.py`, `results.py` | exports, `RunResult.frame_open` | P |
 | `_cli.py` `_run_once` :~250, `command_run`, parser :~569; `_live_recipe.py` `_argv`, `_trim`, `_hash_caveat` | the `run` flags, `make-test-tag`, recipe lines -> flags. **`_trim` keeps every `#` line: drop `*-at` lines past the last frame** | QL |
@@ -274,13 +274,13 @@ Machine: Mac under the Mac lock, then the PC under the PC lock, for every live r
 | T5 | State in mid-capture, context B active | T1 picture (every pixel different), `size=ctr ctx=b` (the app sets A to 160x120); save while the app waits, once right after a request and once on the last frame before the completion; load in the same process and by `state=` | live: next 120 frames' log = unbroken run, CRC = T1's, and `host.log` has no "destination size" line | `contexts[0]` back |
 | T6 | Picture reader | PNGs made in the test: each filter, two IDATs, palette, grey; and bad ones: 16-bit, interlaced, cut short, 3000 wide, 1 GB unpack | fast pytest: exact pixels, or the right `ArgumentError` | treat filter 4 as filter 2 |
 | T7 | Tag found and read; placed **before** the guest scans, and while it scans | `make_test_tag(serial=7)` by `nfc=` and by `nfc_place` after `nfc_wait_searching` | live: logged serial, name; state `mounted` | place only when searching |
-| T8 | Guest writes, script reads back; caller's file untouched | `mode=nfc write=1`, tag from a file | live: `nfc_read()` holds the pattern and write count +1; the file's sha256 is unchanged | Flush returns ok without copying |
-| T9 | Two equal runs are equal, dates and filler included | T8 twice on one machine | live: tag bytes, log and screens equal. The tag holds a date in local time (`nfc_device.cpp:1027`), so tag bytes are **never** compared between Mac and PC; the row also checks that the write date in the bytes from `nfc_read` is the guest's fixed clock (`core/options-lazpy.txt:4-5`, 2000-01-01), not today's | random filler back |
+| T8 | Guest writes, script reads back; caller's file untouched | `mode=nfc write=1`, tag from a file | live: `nfc_read()` holds the pattern; the write count rises by 2 for the default tag (`initapp` and `update` each flush [S nfc_device.cpp:901, nfc.cpp:227]) and by 1 when the tag already has our app id; the file's sha256 is unchanged | Flush returns ok without copying |
+| T9 | Two equal runs are equal, dates included | T8 twice on one machine | live: tag bytes, log and screens equal. The tag holds a date in local time (`nfc_device.cpp:1027`), so tag bytes are **never** compared between Mac and PC; the row also checks that the write date in the bytes from `nfc_read` is the guest's fixed clock (`core/options-lazpy.txt:4-5`, 2000-01-01), not today's. The filler has no run behind it: our app writes all 0xD8 bytes, so every filler length is 0; its proof is that `AutoSeededRandomPool` is gone from `nfc_device.cpp` | the write date from the computer's clock |
 | T10 | Tag through a state, and no timer | save with the tag mounted; new process; run 400 frames with no NFC call, then read | live: still there, same bytes. `reset()`: none on | timer back |
 | T11 | Bad tags are refused, by the core too | 539, 541, 572 bytes; a valid tag with one check byte flipped; random 540 bytes | fast: Python refuses; live: the same through `azh_nfc_place` straight (section 2.5 text), reader still empty | restore the keyless branch |
 | T12 | Generator | `make_test_tag` | fast: 540 bytes, all check rules of the format, signature, salt and password zero, same input same bytes | wrong check byte |
 | T13 | Host calls and event list | C: events out of order, past the batch, bad size, 64 MiB limit; fake core with none, all and 3 of 5 exports | `make test-host`, `make check` | skip the order check |
-| T14 | Live session and its recipe | start `--camera A`, do 60, `camera B`, `nfc place`, do 120, `nfc remove --out`, do 30, `recipe`; run the printed command | live: last shot and SD log equal; the same with a load-state in the middle (second segment) | write FRAME one too low |
+| T14 | Live session and its recipe | two sessions, because the app's `mode=both` runs the camera loop only: camera (start `--camera A`, do 60, save-state, `camera B`, do 60, load-state, do 60) and tag (do 60, `nfc place`, do 120, `nfc remove --out`, do 30); then `recipe` and run the printed commands | live: last shot and the `g_camnfc` words equal, for the camera session in both segments; the tag session's SD log too | write FRAME one too low |
 | T15 | Older holder or core | protocol 7 holder stand-in; lazpy.4 core | fast + live: refusals of 2.5 | drop the `require` |
 | T16 | `frame_open` | breakpoint after 3 whole frames, and one in the first frame | live (test app, ELF): 1 and `frames` 3 / 0; the held button lets go once | always 0 |
 | T17 | RAM check | faked free 4.6 and 4.8 GB with 2 copies held | fast: refused, allowed | 0.6 back |
@@ -288,7 +288,7 @@ Machine: Mac under the Mac lock, then the PC under the PC lock, for every live r
 | T19 | Old states and old results | fixture states of lazpy.3 and .4; golden runs of phases 11-13 | existing gates | - |
 
 New live files: `test_p16_camera_live.py`, `test_p16_nfc_live.py`, `test_p16_live_live.py`. Their `winlive.txt` lines and `camnfc_app` in both live workflows are merged; add
-lines to `fast.txt` and `w7.txt` only if the fast tier shows them.
+lines to `fast.txt` and `w7.txt` only if the fast tier shows them. Until step B main's own core has none of the five exports, so these files skip on it (`tests/python/p16live.py`, by the export, not the version text); step B turns that skip into a failure.
 States made by T5 and T10 go into the save-state library with their recipe (name, what they show, app and core they fit).
 
 **Size.** One input per code path: three camera shapes (1:1, fitted + YUV, mirrored) are three branches in the core, and one state row covers both
@@ -325,7 +325,8 @@ changed. Full suite once per wave, by the main loop.
 
 **Dev core.** `runs/p9/devcore-mac` belongs to part B (SD, then W2). Part A builds its own tree `runs/p16/devcore-a` with the recipe in `docs/map/runners.md`
 (`LAZ_CORE_LTO=OFF`, ~27 min once, ~1 GB, then `cmake --build ... --target citra_libretro -j 4`). So both parts' core lanes can run side by side. C1 owns it, then
-C2, then it is read-only for P and QL. The gate compares `build.inputs` with the patches, so a lane ends with one run of the build script on the final patch set. Row in `docs/storage/in-use.tsv`; deleted through ClearCache after step B.
+C2, then it is read-only for P and QL. The gate compares `build.inputs` with the patches, so a lane ends with one run of the build script on the final patch set. SD merges before C2 starts, so C2's worktree may hold 0025 too: C2 writes 0022 on top of 0021, then builds every patch of its worktree. If 0025
+no longer applies on top of 0022, C2 stops and the main loop re-makes it. Row in `docs/storage/in-use.tsv`; deleted through ClearCache after step B.
 
 **Mac lock.** All Mac emulator runs and core builds share `tools/maclock.sh`, also with part B. Take it per run, not per lane. Expect about 1 h of waiting
 in waves 1-3 on top of the lane hours [I].

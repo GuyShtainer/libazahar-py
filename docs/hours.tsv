@@ -550,3 +550,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-22	laz-1640 N tag file module and checker	phase-16	acc152992bd5d1715	sonnet	build	build	11:46	11:47	0.02	transcript
 2026-12-22	laz-1600 G picture reader, RAM check 0.9 GB per session	phase-16	a62381535c5c0ba09	sonnet	build	build	11:46	11:48	0.04	transcript
 2026-12-22	laz-1600 H host ABI 11: camera, NFC and event list calls	phase-16	afb10ba15ceae6f5b	sonnet	build	build	11:46	11:55	0.16	transcript
+2026-12-22	laz-1600 briefs C2, P, QL and seven plan part A fixes	phase-16	a284227e0e382c8e3	opus	plan	process	11:46	11:57	0.19	transcript
+2026-12-22	laz-1600 briefs W2, W3, L4, W5a, W5b and eight plan part B fixes	phase-16	a0b87f1072f22cf79	opus	plan	process	11:46	11:58	0.21	transcript
