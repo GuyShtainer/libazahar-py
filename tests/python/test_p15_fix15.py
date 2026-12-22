@@ -169,3 +169,46 @@ def test_8_the_end_record_says_the_final_recipe_write_failed(cli, monkeypatch: p
     assert _lock_is_free("f8", 20), "the holder is still ending"
     assert json.loads((_folder("f8") / "end.json").read_text())["recipe_failed"] is True
     (_folder("f8") / "recipe-1.txt.tmp").rmdir()
+
+
+class _StopClient:
+    """A client answering a batch that ended on a breakpoint in frame 1: ``frames_run`` 0 (the frame is open)."""
+
+    closed = False
+    final_frame_total = 0
+
+    def annotate(self, exc: BaseException) -> BaseException:
+        return exc
+
+    def host_map(self) -> Any:
+        return None
+
+    def request(self, op: str, args: Any, wait: Any, frame_before: int = 0) -> Any:
+        from libazahar import _abi
+        raw = _abi.Result()
+        raw.stop_reason = next(code for code, name in _abi.STOP_NAMES.items() if name == "breakpoint")
+        raw.frames_run = 0
+        return "ok", bytes(raw)
+
+
+def test_1_emulator_held_counts_the_open_frame_of_a_stop_with_no_frames(tmp_path: Path) -> None:
+    from libazahar.inputs import Buttons
+    emu = object.__new__(Emulator)
+    emu.timeout, emu.boot_timeout = 30.0, 300.0
+    emu._workdir, emu._shots_dir, emu._stereo, emu._home = tmp_path, tmp_path / "shots", False, False
+    emu._held, emu._client = Held(buttons=int(Buttons.A)), _StopClient()
+    result = emu.run(30, inputs=[(1, Buttons(0))])                 # the waiting release, on frame 1
+    assert result.stopped_by == "breakpoint" and result.frames == 0 and result.stop is not None
+    assert emu._held.buttons == 0, "frame 1 is open: its release is already in the guest"
+
+
+def test_7_the_holders_own_last_op_refuses_after_a_failed_write(tmp_path: Path) -> None:
+    from libazahar import ArgumentError, _live_holder
+    holder = object.__new__(_live_holder.Holder)
+    holder.dir = tmp_path
+    (tmp_path / "last.json").write_text('{"ok": true, "frame_total": 1}')      # a stale file that survived
+    holder.last_json_failed = False
+    assert holder._last({})["frame_total"] == 1
+    holder.last_json_failed = True
+    with pytest.raises(ArgumentError, match="last is refused"):
+        holder._last({})
