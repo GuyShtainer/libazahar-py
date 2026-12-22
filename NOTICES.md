@@ -9,7 +9,7 @@ This file covers the core `azahar_lazpy_libretro.dylib` and the test app `testap
 - `0002-lazpy-options.patch` sha256 8af03320ad8d5ddc98a1d022281295ba015bf80e81ddce53a0f9b11e17588ca9
 - `0003-lazpy-run-returns-on-error.patch` sha256 368d51a5f60efd58d5ce53393c33f5d285bd16d495b5d23c5bbc0e228d75c0b2
 - `0004-lazpy-log-filter.patch` sha256 3d82964983bf4f2017f554c2e0510c75dc7fd29ddba2c6c3428c3acd7a079bcc
-- `0005-lazpy-version.patch` sha256 d30bd503db08b01ac98514f8299c72e625714febecef424d766f2e4128f64083
+- `0005-lazpy-version.patch` sha256 dd2f76febdbc725e64750cb233464a8ba9fb1e50171438b9ed4dae4ff2fb9a95
 - `0006-lazpy-movie-play.patch` sha256 9f88010a9bb55bb517069691b5aa01862b374bbc8ee2e3f54f7f647427cae373
 - `0007-lazpy-no-default-clcert.patch` sha256 7eb5907673a8cfec279a77d6f1cc4a01425f93cea5accf7a0b09a95efd215110
 - `0008-lazpy-no-key-loading.patch` sha256 30cbf8fe8bbe2fd088aba3d66c324ca7a6166126f4e1e6d90f897c7c296687bf
@@ -25,8 +25,12 @@ This file covers the core `azahar_lazpy_libretro.dylib` and the test app `testap
 - `0018-lazpy-mic-read-1024.patch` sha256 0868c9a7dc8637b79bc62fe94601308ff96be71ce16ec995ef257851b7ef7d8e
 - `0019-lazpy-stereo-touch.patch` sha256 ca9713f7b040a90f421d18d6ef67bb21c8022cec88b03a5dbecd0899bcc43336
 - `0020-lazpy-debug.patch` sha256 4a4f4fee838dd626f903d94cc88e7b8fc680f2cf3716b4ac328a9a017a023dfc
+- `0021-lazpy-camera.patch` sha256 9159dd9534a8713514233cf9f05c639bbc97a5c466d9c845068cdae28f841c39
+- `0022-lazpy-nfc.patch` sha256 7a6462196016d26b6f3d7d9f490be890ae120437a4ba21b491fc38f45fd8cd6a
+- `0023-lazpy-net.patch` sha256 7a9088fc6790170b0aca65904fc1902ad5683c6ba7297109eab0f19ebd964ff0
+- `0025-lazpy-state-paths.patch` sha256 d0a977e2b0ce211e8129e18c1e3714abfa007a02a5e0eda291da004ff3cc4806
 
-Each changed file carries a 'Modified by libazahar-py' notice (patch 0000; patches 0007, 0008, 0010, 0011, 0013, 0016, 0017, 0018, 0019 and 0020 add their own for the files they change; patch 0020 also changes `src/citra_libretro/CMakeLists.txt` and `src/core/arm/dynarmic/arm_dynarmic.h`, which carry no in-file notice yet). Removed before the build: three header files (`src/core/hw/default_keys.h` and the two `src/core/hle/service/http/ctr-common-1-*.h` headers; console key and certificate data, not used by this build) and `externals/libressl/`, the bundled LibreSSL, not used: this build links OpenSSL 3.
+Each changed file carries a 'Modified by libazahar-py' notice (patch 0000; patches 0007, 0008, 0010, 0011, 0013, 0016, 0017, 0018, 0019, 0020, 0021, 0022, 0023 and 0025 add their own for the files they change; patch 0020 also changes `src/core/arm/dynarmic/arm_dynarmic.h`, which carries no in-file notice yet). Removed before the build: three header files (`src/core/hw/default_keys.h` and the two `src/core/hle/service/http/ctr-common-1-*.h` headers; console key and certificate data, not used by this build) and `externals/libressl/`, the bundled LibreSSL, not used: this build links OpenSSL 3.
 
 ## Azahar
 
@@ -314,11 +318,17 @@ Files:
 // SOFTWARE.
 ```
 
-### libazahar-py (our own new files, lazpy_debug.h/.cpp, patch 0020) (GPL-2.0-or-later)
+### libazahar-py (our own new files, added by the patches in core/patches) (GPL-2.0-or-later)
 
 Files:
+- `src/citra_libretro/lazpy_camera.cpp`
+- `src/citra_libretro/lazpy_camera.h`
 - `src/citra_libretro/lazpy_debug.cpp`
 - `src/citra_libretro/lazpy_debug.h`
+- `src/citra_libretro/lazpy_net.cpp`
+- `src/citra_libretro/lazpy_net.h`
+- `src/citra_libretro/lazpy_nfc.cpp`
+- `src/common/lazpy_rebase.h`
 
 ### yuzu Emulator Project (GPL-2.0-or-later)
 

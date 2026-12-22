@@ -90,7 +90,7 @@ SRC_NOTICES = [
     (r"bloc97", "bloc97", "MIT", True),
     (r"BreadFish64", "BreadFish64", "MIT", True),
     (r"Pixellizer", "The Pixellizer Group", "MIT", True),
-    (r"Copyright 20\d\d libazahar-py", "libazahar-py (our own new files, lazpy_debug.h/.cpp, patch 0020)",
+    (r"Copyright 20\d\d libazahar-py", "libazahar-py (our own new files, added by the patches in core/patches)",
      "GPL-2.0-or-later", False),
     (r"Advanced Micro Devices", "Advanced Micro Devices, Inc. (the VMA SRW-lock class in vk_common.cpp, patch 0013)", "MIT", True),
 ]
