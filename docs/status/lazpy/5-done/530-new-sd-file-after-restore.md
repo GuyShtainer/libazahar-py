@@ -29,6 +29,7 @@ restore says so in `docs/USING.md` and the test pins that behaviour.
 - 2026-12-22 11:46 the plan is approved and lane SD is building from b95c58c (brief `docs/briefs/p16-sd2.md`).
 - 2026-12-22 13:41 Fixed on a development core (lane SD, docs/reviews/p16-sd2-report.md): core patch 0025 moves the SD, NAND, save and ext-data folders of a loaded state into the new workdir; states made by lazpy.4 load and are repaired too. Four live tests pass on the Mac, on the lane and on merged main (runs/p16/sd2/main-live.log); two planted faults go red. Still open: main's own core is lazpy.4 until the rebuild (step B), and the PC run.
 - 2026-12-22 13:45 Until the rebuild, main's full emulator suite needs LAZ_OPTIONAL_INPUTS=sdopen_app: the four live tests need patch 0025, which adds no export a test could look for. Its built app is kept in runs/p16/sd2/app, out of build/ on purpose. To run them now: copy it into build/ and set LAZ_CORE to runs/p16/sd2/azahar_lazpy_libretro.dylib.
+- 2026-12-22 23:11 Closed. The shipped-to-be core lazpy.5 has patch 0025 on both machines: S1 to S4 "4 passed" on the Mac (item 1600, 20:00), S1 and S3 "2 passed" on the PC (21:55; S2 and S4 are Mac only by plan section 6 of part B). S1 covers `state=`, S2 `load_state` and `load_raw_state`, each with a new file read and written. Not in a release yet.
 
 ## Pointers
 - Restore order of the SD folder and the state: `docs/USING.md` (search "restores the SD snapshot").

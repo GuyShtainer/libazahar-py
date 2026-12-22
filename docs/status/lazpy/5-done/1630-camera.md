@@ -24,6 +24,7 @@ Set by the plan.
 - 2026-12-22 14:07 lane C1 (core patch 0021) merged: gate_p16_c 7 passed 0 failed on a build from fresh source with 22 patches, gate_f2 0 FAIL, all five planted faults caught, a lazpy.4 state loads and shows the picture, conversion 0.28 ms (RGB565) and 1.37 ms (YUV) at 640x480. Not proven: both lenses at once, trimming, the empty-capture guard on its own. Patch 0025 applies on top (dry run). Kept states, load from where they lie (recipe: row T5 and OLD of tests/gate_p16_c.py; app testapp-camnfc, ctx=b, picture seed 11): runs/p16/c1/out/t5a/s.state (just after waiting turned 1, frame 15), runs/p16/c1/out/t5b/s.state (last frame before the count rises, frame 18), runs/p16/c1/states/old.state (made by lazpy.4). Report: docs/reviews/p16-c1-report.md.
 - 2026-12-22 15:44 the Python calls for the camera are being built (lane P, brief `docs/briefs/p16-p.md`).
 - 2026-12-22 16:24 Python side merged (docs/reviews/p16-p-report.md): `set_camera`, `camera=` at boot and per frame, `run_until` too; live T1 to T5 and T11 pass on the dev core on the Mac. Open: the rebuild lazpy.5, the PC run, the live commands (lane QL).
+- 2026-12-22 23:11 Closed against plan part A section 1, points 1, 3, 4 and 5, on core lazpy.5: T1 to T5 on the Mac (camera and tags "20 passed", item 1600 at 20:00) and the PC (camera "11 passed"), live session and recipe "3 passed" on both. Not proven: both lenses at once, trimming, a real console. Not in a release yet.
 
 ## Pointers
 - Plan section: `docs/plans/phase-16-a.md` 2.1, 4.1
