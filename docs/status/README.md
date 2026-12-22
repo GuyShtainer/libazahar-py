@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-22 16:34
+asof: 2026-12-22 17:13
 ---
 # libazahar-py status: read this first
 
@@ -15,9 +15,9 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
   wireless test app, the host review's fixes, and the saved-state fix: after loading a state, older ones too, an app opens new
   files in its own folder. The camera and NFC tag core patches are merged too. All reach the shipped core with the rebuild at the end.
 - Being built: the live commands for camera and tags; their Python calls are merged. The core patches were reviewed before the one rebuild; its five
-  faults are fixed; three small wireless ones from a second look are fixed too. The full set of core patches is now being built together for the first time.
+  faults and three small wireless ones are fixed. All core patches now build and run together on the Mac and load old states. Wireless in Python has started.
 ## Next
-- Phase 16: the first real Linux build, then wireless in Python. Then one
+- Phase 16: finish wireless in Python, and the first real Linux build when the Mac has room. Then one
   core rebuild, the runs on the Mac and the PC, one review, and the docs.
 
 ## Features
