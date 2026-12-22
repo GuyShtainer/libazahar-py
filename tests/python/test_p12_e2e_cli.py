@@ -36,7 +36,8 @@ def test_the_check_lists_of_both_phases():
     assert len(thirteen) == 32 and thirteen[:10] == twelve and thirteen[17][0] == "bp_it"
     sixteen = e2e.checks_for(16)
     assert sixteen[:32] == thirteen and [name for name, _ in sixteen[32:]] == [
-        "camera_picture", "camera_change", "tag", "tag_state", "state_no_path", "live_devices"]
+        "camera_picture", "camera_change", "tag", "tag_state", "state_no_path", "live_devices",
+        "wireless_pair", "after_wireless"]
     for phase in (14, 15):
         with pytest.raises(ValueError):
             e2e.checks_for(phase)
