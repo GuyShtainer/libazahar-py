@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 23:09 (main loop, night flag still on; Guy typed last at about 20:34)
+As of: 2026-12-22 23:11 (main loop, night flag still on; Guy typed last at about 20:34)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,6 +10,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
+| laz-1600: the older live tests on the PC with core lazpy.5 (waits up to 90 min for 6 GB of free commit; log runs/p16/stepb/pc-slow.log) | PC D:/lazpy/p8/p16-w, script runs/p16/stepb/pcgate/slow.sh | main | opus | its "== done" line |
 | laz-1600: Mac rechecks and the first Linux build, when the Mac is quiet enough (steps 1 and 2) | main checkout | main | opus | each gate has its log line |
 
 Cores lazpy.5: Mac in build-core; Windows D:/lazpy/p16/r5/tree/build-dev-r5/azahar_lazpy_dev.dll. Old cores: runs/p16/core-lazpy4, D:/lazpy/p16/core-lazpy4.
@@ -33,6 +34,6 @@ Budget (Guy 2026-12-22): 2 expensive and 12 cheap agents; `sonnet` was checked t
 The full list is generated into `docs/status/README.md`.
 
 ## Pointers
-- Phase 16: docs/status/lazpy/1-in-progress/1600-phase-16-guest-devices.md and its steps 530, 1620 to 1660; plans docs/plans/phase-16-a.md and phase-16-b.md; rulings docs/briefs/p16-rev.md; the as-built review docs/reviews/p16-r-report.md.
+- Phase 16: docs/status/lazpy/1-in-progress/1600-phase-16-guest-devices.md and its open steps 1650 and 1660 (530, 1620, 1630 and 1640 are closed in 5-done); plans docs/plans/phase-16-a.md and phase-16-b.md; rulings docs/briefs/p16-rev.md; the as-built review docs/reviews/p16-r-report.md.
 - Step B: docs/briefs/p16-stepb.md (part 2 steps 9 and 10, part 3 gates, stop conditions, rollback). Lane reports: docs/reviews/p16-*-report.md.
 - Rules that bite every turn, and the stop list's place: `docs/map/rules.md`. Everything else: `docs/map/README.md`.
