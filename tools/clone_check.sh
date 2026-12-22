@@ -174,13 +174,16 @@ n=$(grep -c "^FAILED" "$OUT/pytest1.log"); o=$(grep "^FAILED" "$OUT/pytest1.log"
 { [ "$n" -gt 0 ] && [ "$o" -eq 0 ]; } || { echo "failure outside the time-bound tests"; exit 1; }
 echo "time-bound failure; load: $(sh "$LOADSH")"; eval "$CENV $PYTEST --lf" && echo "time-bound rerun passed (load $(sh "$LOADSH"))"'
 
+# --no-build compiles nothing, so the tests that drive a compiled helper (build/mic-gate) skip there by name
+OPTIN=""; [ "$NOBUILD" -eq 0 ] || OPTIN="LAZ_OPTIONAL_INPUTS=mic_gate "
 if [ "$WIN" -eq 1 ]; then
-  PYTEST="LAZ_REQUIRE_EMULATOR=1 $VENVPY -m pytest -q --junitxml=\"$OUT/junit.xml\" tests/python$DESEL"
+  PYTEST="${OPTIN}LAZ_REQUIRE_EMULATOR=1 $VENVPY -m pytest -q --junitxml=\"$OUT/junit.xml\" tests/python$DESEL"
 else
-  PYTEST="LAZ_REQUIRE_EMULATOR=1 nice -n 10 $VENVPY -m pytest -q tests/python$DESEL"
+  PYTEST="${OPTIN}LAZ_REQUIRE_EMULATOR=1 nice -n 10 $VENVPY -m pytest -q tests/python$DESEL"
 fi
 run_step clone "" "git clone --branch \"$BRANCH\" \"$REPO\" \"$CLONE\""
 [ -z "$DESEL" ] || note "deselected (not run here):$DESEL"
+[ -z "$OPTIN" ] || note "pytest gets ${OPTIN% }: tests that need a compiled helper skip"
 
 # the README's no-compiler block after a marker, as a shell script (awk, as the Windows route below; docs_check.py has no such block)
 nocc_emit() { printf '%s' 'awk -v m="<!-- docs_check: '"$1"' -->" '"'"'f == 0 && index($0, m) { f = 1; next } f == 1 && /^```/ { if (inb) exit; inb = 1; next } f == 1 && inb { print }'"'"' README.md'; }

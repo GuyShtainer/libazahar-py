@@ -17,7 +17,7 @@ from typing import Dict
 
 import pytest
 
-from conftest import _exports
+from conftest import _exports, _missing, _optional_inputs
 
 pytestmark = pytest.mark.slow
 
@@ -28,10 +28,15 @@ def _run(host_paths, workdir: Path, scenario: str, feed: Path = None) -> str:
     from conftest import need_source_app
     need_source_app()                       # the mic hook is the source-built app's (phase-14.md D3)
     gate = REPO / "build" / ("mic-gate.exe" if sys.platform == "win32" else "mic-gate")
+    if not gate.is_file() and "mic_gate" in _optional_inputs():      # clone_check --no-build: nothing may be compiled there
+        _missing(gate, "a test helper that needs a compiler: run make " + gate.relative_to(REPO).as_posix(), "mic_gate")
     if not gate.is_file():                  # `make` builds only the host; a machine that built the app has make and cc
         subprocess.run(["make", gate.relative_to(REPO).as_posix()], cwd=REPO, capture_output=True, timeout=600)
     if not gate.is_file():
         pytest.fail(f"{gate} is missing: run make {gate.relative_to(REPO).as_posix()}")
+    lib = gate.with_name("libazhost.dll" if sys.platform == "win32" else "libazhost.dylib")
+    if lib.is_file() and gate.stat().st_mtime < lib.stat().st_mtime:     # an old gate calls the new library with old structs
+        pytest.fail(f"{gate} is older than {lib.name}: run make {gate.relative_to(REPO).as_posix()}")
     folder = workdir / scenario
     (folder / "sys" / "Azahar" / "sdmc" / "testapp").mkdir(parents=True, exist_ok=True)   # mic_gate writes control.txt there
     argv = [str(gate), str(host_paths.app), str(host_paths.core), str(folder), scenario]
