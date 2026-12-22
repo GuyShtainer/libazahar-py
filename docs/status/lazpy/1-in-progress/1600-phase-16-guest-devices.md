@@ -22,6 +22,7 @@ Section 1 of `docs/plans/phase-16-a.md` and of `docs/plans/phase-16-b.md`.
   `*.bin` and `*.nfc` ignored, the lazpy.4 Mac core kept in `runs/p16/core-lazpy4`.
 - 2026-12-22 11:44 both plan parts revised, no finding refused (`docs/reviews/p16-ra-report.md`, `p16-rb-report.md`). The two agree on patch slots, the 21 core
   exports, ABI 11, live protocol 8 and file order. This is the green light: wave 1 (C1, N, G, H, SD, W1, L1) starts from this commit.
+- 2026-12-22 11:49 lane G merged: `_picture_in.py` reads a user's PNG, array or tuple for the camera (26 tests, a planted wrong filter turns 5 red), and a live session start now counts 0.9 GB of RAM per copy, not 0.6. A 2048x2048 PNG in the slowest filter takes 15 s on the busy Mac, so USING (lane QL) says: resize a big photo first. The Windows-only exit 13 test still has to run on the PC.
 
 ## Pointers
 - Plan: part A `docs/plans/phase-16-a.md` and part B `docs/plans/phase-16-b.md`

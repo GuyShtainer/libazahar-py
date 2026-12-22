@@ -86,7 +86,6 @@ runs/p16	laz-1600 run output of every lane	2026-12-22	phase 16 closed
 runs/p16/core-lazpy4	laz-530 lazpy.4 Mac core, the old side of the state tests	2026-12-22	phase 16 closed
 runs/p16/ws	laz-1620 spike outputs, golden folders and core-spike.dylib	2026-12-22	laz-1620 done
 .claude/worktrees/p16-c1	laz-1600 lane p16-c1	2026-12-22	lane merged
-.claude/worktrees/p16-g	laz-1600 lane p16-g	2026-12-22	lane merged
 .claude/worktrees/p16-h	laz-1600 lane p16-h	2026-12-22	lane merged
 .claude/worktrees/p16-w1	laz-1600 lane p16-w1	2026-12-22	lane merged
 .claude/worktrees/p16-l1	laz-1600 lane p16-l1	2026-12-22	lane merged

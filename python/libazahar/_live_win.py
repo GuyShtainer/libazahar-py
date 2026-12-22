@@ -18,7 +18,7 @@ __all__ = ["powershell_path", "pythonw_path", "protect", "free_gb", "free_commit
 
 CREATE_NO_WINDOW = 0x08000000
 RAM_BASE_GB = 2.0
-RAM_PER_COPY_GB = 0.6
+RAM_PER_COPY_GB = 0.9
 # Measured 2026-12-22 on the PC with the test app: holder + worker commit 1.32 GB while running. A save state adds about
 # 1.1 GB for a moment; RAM_BASE_GB covers that.
 COMMIT_PER_SESSION_GB = 1.4
@@ -110,7 +110,7 @@ def free_commit_gb() -> float:
 
 
 def check_ram(held_live: int) -> None:
-    """HostError unless free RAM is at least 2 GB + 0.6 GB x (``held_live`` + 1), the live slots now held plus this one,
+    """HostError unless free RAM is at least 2 GB + 0.9 GB x (``held_live`` + 1), the live slots now held plus this one,
     and the free commit headroom is at least 2 GB + one session's commit (checked after RAM)."""
     need = RAM_BASE_GB + RAM_PER_COPY_GB * (held_live + 1)
     have = free_gb()

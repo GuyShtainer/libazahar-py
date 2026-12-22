@@ -120,7 +120,7 @@ LAZ_STOCK_CORE=<Azahar's own core> .venv/bin/python -m pytest -q tests/python   
 
 ## On the Windows PC (phase 7 on; every 3DS build, test and emulator run while the Mac was busy with other work)
 
-The PC is shared with other projects. Before each emulator start: free RAM >= 2 GB + 0.6 GB per copy and free commit headroom >= 2 GB + 0.6 GB,
+The PC is shared with other projects. Before each emulator start: free RAM >= 2 GB + 0.9 GB per copy and free commit headroom >= 2 GB + 0.6 GB,
 at most two copies, one job of ours at a time. A live session counts as a copy. `Failed to allocate Stream buffer` in the
 logs probably means the graphics card's shared memory (BAR1) is full: stop a copy. Access, toolchains and the shared runners: the toolkit's docs/pc-worker/HANDOFF.md.
 - MSYS2 lives at D:\lazpy\tools\msys64. A lane's clone gets a `cenv.sh` wrapper that starts every command with a
