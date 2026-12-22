@@ -124,3 +124,19 @@ def test_a_time_range_is_not_an_address(repo: Path, text: str, red: bool) -> Non
     commit(repo, "notes.md", text + "\n")
     _, out = check(repo)
     assert ("MAC-like address" in out) is red, out
+
+
+@pytest.mark.parametrize("text, red", [("@pytest.mark.skipif(True)", False), (f"see {NEEDLE}", True),
+                                       ("write to someone@example.com", True)])
+def test_a_line_added_in_a_merge_is_read_without_its_plus_signs(repo: Path, text: str, red: bool) -> None:
+    """A merge's own line has one plus sign per parent: ``+@pytest.mark`` is not an email, a real hit is still found."""
+    commit(repo, "a.py", "one\ntwo\nthree\n")
+    git(repo, "checkout", "-q", "-b", "lane")
+    commit(repo, "a.py", "one\ntwo\nthree\nlane\n")
+    git(repo, "checkout", "-q", "main")
+    commit(repo, "a.py", "main\none\ntwo\nthree\n")
+    git(repo, "merge", "-q", "--no-ff", "--no-commit", "lane")
+    commit(repo, "a.py", f"main\none\n{text}\ntwo\nthree\nlane\n", "merge lane")
+    code, out = check(repo)
+    assert code == int(red), out
+    assert ("a.py:3" in out) is red, out

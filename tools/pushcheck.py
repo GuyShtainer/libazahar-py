@@ -136,16 +136,22 @@ def commit_findings(repo: Path, sha: str, needles: list[Needle]) -> list[str]:
             found.append(f"stop-list file added in {short}: {name} ({why})")
     path = ""
     line_no = 0
+    parents = 0                                     # 0 outside a hunk; a merge's hunk has one +/- column per parent
     for line in git(repo, "show", "--format=", "-U0", "--no-color", "--no-ext-diff", sha).splitlines():
-        if line.startswith("+++ "):
-            path = line[6:] if line.startswith("+++ b/") else line[4:]
+        if line.startswith("diff "):
+            parents = 0
         elif line.startswith("@@"):
-            hunk = re.match(r"@@ -\S+ \+(\d+)", line)
+            parents = len(line) - len(line.lstrip("@")) - 1
+            hunk = re.match(r"@@+ (?:-\S+ )+\+(\d+)", line)
             line_no = int(hunk.group(1)) - 1 if hunk else 0
-        elif line.startswith("+"):
+        elif parents == 0:
+            if line.startswith("+++ "):
+                path = line[6:] if line.startswith("+++ b/") else line[4:]
+        elif "-" not in line[:parents] and not line.startswith("\\"):
             line_no += 1
-            for kind in scan_line(line[1:], needles, builtin=path not in SELF_FILES):
-                found.append(f"{kind} in {short} {path}:{line_no}")
+            if "+" in line[:parents]:
+                for kind in scan_line(line[parents:], needles, builtin=path not in SELF_FILES):
+                    found.append(f"{kind} in {short} {path}:{line_no}")
     return found
 
 
