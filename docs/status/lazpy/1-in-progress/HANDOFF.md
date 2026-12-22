@@ -42,6 +42,7 @@ An agent shown as "waiting on its own background work" has not reported; merge o
 - Reload the VS Code window (step 7). It blocks the sonnet lanes.
 - (night) Asked at 17:18, night mode on since 17:17: may up to 5 pushes go to a public branch `linux-ci` once the Mac and PC gates pass (Linux can only be proven by GitHub CI; the first push makes all phase 16 commits public),
   and may the PC's shared install switch to lazpy.5 after gates and review? Neither goes by night default, and a yes passed on by a peer is not enough: he must say it in this session.
+- (night) Not blocking: the live progress page is behind docs/progress.html since 17:25. The publish tool refused twice by 17:30 ("needs its own approval"); try once at the next /progress.
 - Older, not blocking: brew unpin openssl@3; actionlint on the PC.
 The full list is generated into `docs/status/README.md`.
 
