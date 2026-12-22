@@ -223,7 +223,7 @@ skip when there is no test-app ELF, a longer boot wait, and the cross-system sta
   - Commercial 3DS titles: not supported; the tests in this repository use our own test app. The real-scene speed rows are a
     user's homebrew (Gen3D) running a GBA game supplied locally, not distributed.
   - `.cia` installs: the host loads `.3dsx`.
-  - Wireless, motion and camera: not built.
+  - Wireless and camera: not built (motion is, since 1.5.0).
   - PyPI: the route is a clone and an editable install.
   - HOME: not offered.
   - Gen3D's adapter: Gen3D's own work.

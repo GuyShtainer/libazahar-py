@@ -28,7 +28,7 @@ applied; then the builds per the plan (push and release still need Guy's word).
 - 2026-12-15 19:27: every phase 9 step done (909 last: the quiet state boot passed twice at load ~10). v1.4.0 is published; its notes edit and the PC STAMP redeploy wait on Guy (handoff). DONE.
 
 ## Pointers
-- The parked step and its findings: `docs/status/lazpy/6-parked/833-c3-exact-inputs.md`
+- The parked step and its findings: `docs/status/lazpy/5-done/833-c3-exact-inputs.md`
 - The leak: `docs/status/lazpy/5-done/829-b9-load-handle-leak.md`
 - Review: `docs/reviews/phase-9-plan-review.md`
 

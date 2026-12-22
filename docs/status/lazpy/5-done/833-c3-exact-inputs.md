@@ -17,6 +17,9 @@ The plan row's gate, run on the PC through runs/p8/bin/pclane; the lane merged o
 
 ## Evidence
 2026-11-19 02:26: stopped by lane hostav: the core's movie playback needs a patch first (notes). The host call azh_movie_play and the worker's movie argument are in ABI 5 but never ran live; no exact_inputs option yet. Parked for the next core phase (after phase 8): the plan keeps C6a to one CI rebuild of the same patches.
+2026-12-22 10:47 (main loop): closed. Exact-frame inputs shipped by another route in phase 9: `run(..., exact_inputs=True)`
+(docs/plans/phase-9.md row X1, docs/USING.md, tests/python/test_exact_inputs_live.py). The `.ctm` movie route below was not
+used. Playing `.ctm` movie files is still not built and nobody has asked for it.
 
 ## Pointers
 - Plan row: `docs/plans/phase-8.md:188`
