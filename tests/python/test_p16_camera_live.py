@@ -94,6 +94,31 @@ def test_t4_a_picture_change_inside_a_batch_is_repeatable(host_paths, camnfc_app
     assert set(seen) == {gate_p16_c.r565(before), gate_p16_c.r565(after)}
 
 
+def test_t4_an_item_takes_effect_at_the_start_of_exactly_its_frame(host_paths, camnfc_app, workdir) -> None:
+    """Captures are some frames apart, so one frame number alone may not tell N from N + 1. Eight in a row span a whole
+    capture, and the frame where the outcome changes gives an item that is one frame off away."""
+    first, second = gate_p16_c.make_picture(noise(41)), gate_p16_c.make_picture(noise(42))
+    state, frames = workdir / "waiting.state", 30
+    by_item, by_call = [], []
+    with boot(host_paths, camnfc_app, workdir, CAMERA, camera=first) as emu:
+        capture(emu, 2)
+        emu.save_state(state)
+        for frame in range(1, 9):
+            emu.load_state(state)
+            emu.set_camera(first)
+            emu.run(frames, camera=[(frame, second)])
+            by_item.append(gate_p16_a.log_text(emu))
+            emu.load_state(state)
+            emu.set_camera(first)
+            if frame > 1:
+                emu.run(frame - 1)
+            emu.set_camera(second)
+            emu.run(frames - frame + 1)
+            by_call.append(gate_p16_a.log_text(emu))
+    assert len(set(by_call)) > 1, "the eight frames do not cross a capture: this test would prove nothing"
+    assert by_item == by_call
+
+
 def test_t5_a_state_saved_in_a_capture_wait_goes_on_the_same(host_paths, camnfc_app, workdir) -> None:
     recipe = noise(11)
     picture = gate_p16_c.make_picture(recipe)
