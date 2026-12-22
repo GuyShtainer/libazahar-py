@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-22 18:51
+asof: 2026-12-22 19:35
 ---
 # libazahar-py status: read this first
 
@@ -17,7 +17,7 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 - Camera, tags and the Python base for wireless are merged, with end-to-end checks green twice on the Mac. All core patches build and
   run together there and load old states. The Wireless class (2 to 8 linked copies) is merged, its 16 live tests green twice.
 ## Next
-- Phase 16: the one core rebuild (its version change is prepared and in its full test run), the runs on the Mac and the PC,
+- Phase 16: the one core rebuild (its version change is merged, the Mac build runs), the runs on the Mac and the PC,
   the first real Linux build when the Mac has room, one review, and the docs.
 
 ## Features

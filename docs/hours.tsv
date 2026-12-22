@@ -594,3 +594,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-22	laz-1600 wireless gate started, lazpy.5 freeze prepared, lessons, save	phase-16	main	opus	main	build	18:17	18:28	0.2	date
 2026-12-22	laz-1600 two weak wireless tests and one slot test corrected, freeze build, old cores kept, save	phase-16	main	opus	main	build	18:29	18:42	0.22	date
 2026-12-22	laz-1620 laz-1620 the Wireless class: a link of 2 to 8 copies, 16 live tests	phase-16	a02f86052749bca26	opus	build	build	17:27	17:42	0.25	transcript
+2026-12-22	laz-1600 full suite on the lazpy.5 pins, stale wireless test app found and rebuilt, freeze merged	phase-16	main	opus	main	build	18:50	19:35	0.3	date

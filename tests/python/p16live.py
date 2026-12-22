@@ -10,18 +10,18 @@ from pathlib import Path
 from typing import Any, Callable, Dict
 
 import gate_p16_a
-from conftest import NEEDS_CORE, _exports
+from conftest import _exports, _missing
 
-import pytest
 from libazahar import Emulator
 
 CAP_FRAMES = 900            # no wait in these tests may take longer; the app needs well under 100
 
 
 def need_p16_core(core: Path) -> None:
-    """Skip unless the core exports the camera and NFC calls. Decided by the export, never by the version text."""
+    """The core must export the camera and NFC calls: a failure under LAZ_REQUIRE_EMULATOR=1, else a skip. Decided by the
+    export, never by the version text."""
     if not _exports(core, "lazpy_nfc_place"):
-        pytest.skip(f"{NEEDS_CORE}{core.name} has no camera and NFC calls (older than lazpy.5)")
+        _missing(core, "this core has no camera / NFC exports: it is older than lazpy.5", "p16_core")
 
 
 def boot(host_paths: Any, app: tuple, workdir: Path, control: str, **kwargs: Any) -> Emulator:

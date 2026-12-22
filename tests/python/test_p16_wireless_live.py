@@ -16,7 +16,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import pytest
 
-from conftest import NEEDS_CORE, _exports
+from conftest import _exports, _missing
 from libazahar import Buttons, Emulator, HostCrashed, StateError, _cfg, _client
 from libazahar.wireless import Wireless, WirelessResult
 
@@ -56,9 +56,10 @@ def _no_crash_popup(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def boot(host_paths: Any, uds_app: tuple) -> Dict[str, Any]:
-    """The keywords every copy here is opened with. Skips on a core without local wireless."""
+    """The keywords every copy here is opened with. A core without local wireless fails here
+    under LAZ_REQUIRE_EMULATOR=1, else skips."""
     if not _exports(host_paths.core, "lazpy_net_enable"):
-        pytest.skip(f"{NEEDS_CORE}{host_paths.core.name} has no local wireless (older than lazpy.5)")
+        _missing(host_paths.core, "this core has no local wireless: it is older than lazpy.5", "p16_core")
     return {"core": host_paths.core, "elf": uds_app[1]}
 
 
