@@ -48,6 +48,9 @@ frames and reads both back in the guest (the test app), and the install sha it s
 - 2026-12-22 02:59 all live tests on the Mac emulator again, on merged main 14c62ca: "341 passed, 12 skipped", log livereg.log in the end15 worktree.
 - 2026-12-22 03:30 live tests on the PC emulator at 14c62ca (03:16-03:27, one lock, runs/p15/pc15/emu3.out): "34 passed, 319 deselected", rc 0, nothing
   skipped (test 7 and the open-frame tests are in it). Shared graphics memory (BAR1) 227 of 256 MiB before and after.
+- 2026-12-22 04:26 exit gate of docs/plans/phase-15.md: lines 1 to 5 met on both machines (test 7 in runs/p15/pc15/emu3.out and meas4.out; tests 8 to 12b, 13, 14, 15, 16 in
+  win2.out and win5.out; the same on the Mac), line 6 met but for its last part: the asking peer session gets the step's shape and the install sha once Guy
+  lets phase 15 onto the PC's shared install. Waiting for that word, and for the push.
 
 ## Pointers
 - Plan section: docs/plans/phase-15.md (brief docs/briefs/p15-plan.md)

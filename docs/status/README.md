@@ -30,9 +30,8 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 <!-- generated:begin (python3 -I tools/mkprogress.py; do not edit by hand) -->
 ### libazahar-py (`docs/status/lazpy/`)
 - in-progress: `docs/status/lazpy/1-in-progress/500-phase-5-user-asks.md`
-- in-progress: `docs/status/lazpy/1-in-progress/1500-live-combined-hold.md`
-- in-progress: `docs/status/lazpy/1-in-progress/1510-live-end-survives-a-failed-write.md`
-- files: 0 in `3-waiting-on-guy/`, 0 in `4-not-started/`, 120 in `5-done/`, 1 in `6-parked/`
+- waiting on Guy: `docs/status/lazpy/3-waiting-on-guy/1500-live-combined-hold.md`
+- files: 1 in `3-waiting-on-guy/`, 0 in `4-not-started/`, 121 in `5-done/`, 1 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)

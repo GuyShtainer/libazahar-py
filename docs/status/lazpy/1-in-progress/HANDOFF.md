@@ -1,26 +1,25 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 04:16 (main loop; v1.5.0 is published and closed; phase 15 is merged on local main, its last full test run is going)
+As of: 2026-12-22 04:26 (main loop; v1.5.0 is published and closed; phase 15 is done on local main, not pushed)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-| What | Where | Agent id | It stops when |
-|---|---|---|---|
-| fast suite on the final phase 15 tree b9d6fe7 (laz-1510), output runs/p15/fast-final2.out in the end15 worktree | Mac | main | prints a passed line, about 04:35 |
+Nothing of this project is running, on the Mac or the PC.
 
 - live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. (laz-1510) Read the suite's result FIRST; then, as a separate command, merge end15 (b9d6fe7, tests only) into main, add the result to the item, move
-   laz-1510 to 5-done.
-2. (laz-1500) Every exit gate line is met except the last: the asking peer session needs the install sha, and the PC install waits for Guy. Move it to
-   3-waiting-on-guy. The step's shape: `combo [touch X Y] [circle X Y] [cstick X Y] [keys KEYS] N`, live protocol 7.
-3. Remove .claude/worktrees/end15 and its branch last (this session's shell sits in it), and drop its storage row; then republish the page.
-4. If the macOS save-state leak check fails again, find the cause; do not raise the limit.
-5. Gen3D isn't running: when it returns, tell it the PC is on lazpy.4 and its own save states need a check.
+1. (laz-1500) When Guy says yes: push main (run the push check and the push as one gated command), put main on the PC's shared install, tell its users first,
+   then tell the asking peer session the install sha and the shape: `combo [touch X Y] [circle X Y] [cstick X Y] [keys KEYS] N`, live protocol 7 (running
+   sessions must restart). Then laz-1500 goes to 5-done.
+2. From a session that does not start in it: remove .claude/worktrees/end15 and branch end15 (merged), and drop its row (`storage_check.py --drop`).
+3. If the macOS save-state leak check fails again, find the cause; do not raise the limit.
+4. Gen3D isn't running: when it returns, tell it the PC is on lazpy.4 and its own save states need a check.
+5. Small follow-ups nobody asked for yet: RAM_PER_COPY_GB (0.6) looks low, about 0.9 GB measured (item 1510); report an open frame in the next host ABI
+   (item 1500). They need a yes to become a phase.
 
 ## Waiting on Guy (only what blocks a step above)
 - GitHub Support request: the text and the 5 old commit ids are ready in runs/p14/purge/ (request.txt, old-ids.txt); Guy sends it.

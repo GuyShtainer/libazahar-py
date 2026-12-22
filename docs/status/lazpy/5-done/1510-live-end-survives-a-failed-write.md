@@ -46,6 +46,7 @@ and the session lives on. Both on Mac and Windows.
 - 2026-12-22 03:55 the final code (36b56d0) on the PC: test_live_spawn_win, test_live_exits and test_clone_check "56 passed", nothing skipped.
 - 2026-12-22 04:10 the fast suite had 1 failure at a load of 70 to 90 (test_alone_appearing_during_a_do...: a 0.7 s timer beat the slow client). A test fault: the
   file now appears when the step runs (b9d6fe7), 5 of 5 at the same load. The main loop merged b2e6c22 before reading that result; nothing was pushed.
+- 2026-12-22 04:26 the whole fast suite on b9d6fe7: "1134 passed, 19 skipped", 0 failed; merged into main. Exit gate met on the Mac and the PC.
 
 ## Pointers
 - Plan section: docs/plans/phase-15.md, sections D6 to D8 and lanes L2a, L2b
