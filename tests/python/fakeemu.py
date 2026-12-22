@@ -144,7 +144,7 @@ class FakeEmu:
         seen = {"cheats": None if cheats is None else str(cheats), "keyboard_text": keyboard_text, "motion": bool(motion),
                 "stereo": bool(stereo), "mic": None if mic is None else str(mic), "home": bool(home),
                 "exact_watch": bool(exact_watch),
-                "camera": None if camera is None else {which: str(path) for which, path in camera.items()}}
+                **({} if camera is None else {"camera": {which: str(path) for which, path in camera.items()}})}
         self.input_calls: List[Any] = []
         self.calls: List[Any] = []                              # every debug call, in order: (name, op, args...)
         self.breakpoints = FakePoints(self, "breakpoints")
