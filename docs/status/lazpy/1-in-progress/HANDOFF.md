@@ -20,7 +20,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
    then write the result in the item.
 3. (laz-1400) Close: delete main-before-g13/p14rw/p14rw2/p14rw3 (their old ids are checked), ClearCache for own data (runs/p14 scratch, PC D:\lazpy\p14; the old phase 8
    and 9 worktrees wait for Guy), republish the page, move laz-1400 to 5-done.
-4. (laz-1500, laz-1510) All fixes merged (14c62ca), the opus re-check is answered. When the v1.5.0 check ends: `sh runs/p8/bin/pc runs/p15/pc15/job2 ../p15/j2 win2.sh`
+4. (laz-1500, laz-1510) All fixes merged (14c62ca), the opus re-check is answered. When the v1.5.0 check ends: run win2.sh from runs/p15/pc15/job2 with the PC helper runs/p8/bin/pc, remote folder D:/lazpy/p15/j2
    (no emulator; uses the finished clone in D:/lazpy/p14). Then the PC lane (docs/briefs/p15-pc15.md, sonnet; at most two emulator copies in all on the
    PC), then remove .claude/worktrees/end15 (this session's shell sits in it). Pushing phase 15 and its PC install need Guy's word.
 5. Gen3D isn't running: when it returns, tell it the PC is on lazpy.4 and its own save states need a check.
