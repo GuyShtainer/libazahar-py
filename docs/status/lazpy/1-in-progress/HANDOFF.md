@@ -30,7 +30,8 @@ live-remote-out/ in the repo root is another session's; leave it.
    p16-w6.md, p16-l3.md (any time after L4), p16-r.md. Order: rehearsal, W5a, W5b, step B, E with W6, R. Rehearsal tree: patches 0021, 0022, 0023, 0025 in one tree and the checked-in export lists
    12 -> 21 in one edit. One live protocol bump 8 (QL), one core rebuild lazpy.5. Budget (Guy 2026-12-22): 2 expensive and 12 cheap agents. Legal conditions: docs/reviews/p16-ip-report.md.
 6. Run tools/pushcheck.py after every commit that adds a brief or a report: home paths, six-group addresses and private words fail it.
-7. Before any switch of the PC's shared install, tell its users first: a peer session has live sessions open there. Judge test-windows-live by its RESULT line.
+7. Before any switch of the PC's shared install, tell its users first: a peer session has live sessions open there. Before the step B run on the PC, message the peer
+   sessions that work there, and again when it ends: one of them builds in WSL there since 12-22 and was promised both. Judge test-windows-live by its RESULT line.
    Main has local commits not pushed; no push and no release is granted for phase 16. Linux can only be proven by GitHub CI, so it needs a push grant:
    up to 5 pushes to a branch `linux-ci` (the first makes all phase 16 commits public). Ask Guy once, after the Mac and PC gates pass;
    in the same sitting ask whether the PC's shared install may switch to lazpy.5 after the review.
