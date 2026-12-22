@@ -23,7 +23,7 @@ REPO = Path(__file__).resolve().parents[2]
 PKG = REPO / "python"
 FAKE = Path(__file__).resolve().parent / "fakeworker.py"
 GONE_S = 5.0
-MID_BATCH_OK = WIN or sys.platform == "darwin"      # elsewhere a worker inside a batch cannot see EOF (no job, no kqueue)
+MID_BATCH_OK = WIN or sys.platform in ("darwin", "linux")      # elsewhere a worker inside a batch cannot see EOF (no job, no kqueue)
 
 FAKE_PARENT = textwrap.dedent('''
     import os, sys, time
@@ -261,6 +261,108 @@ def test_wait_for_parent_rechecks_getppid_after_registering():
     sel, exits = FakeSelect(), []
     _worker.wait_for_parent(os.getppid() + 1, exits.append, sel)     # the real parent is not the one we were told
     assert exits == [0] and [c[0] for c in sel.calls] == ["kevent", "control"]     # no blocking wait
+
+
+class FakePidfdSelect:
+    """A stand-in for ``select`` on Linux: no kqueue, a scripted ``poll`` object."""
+
+    POLLIN = 1
+
+    def __init__(self) -> None:
+        self.calls: List[tuple] = []
+
+    def poll(self):
+        outer = self
+
+        class Poller:
+            def register(self, fd, mask):
+                outer.calls.append(("register", fd, mask))
+
+            def poll(self, *timeout):
+                outer.calls.append(("poll", timeout))
+                return [(0, 1)]
+        return Poller()
+
+
+@pytest.fixture
+def fake_pidfd(monkeypatch):
+    """``os.pidfd_open`` as a recorder that hands out a real descriptor (so the close can be seen)."""
+    opened: List[int] = []
+
+    def pidfd_open(pid, flags=0):
+        fd = os.open(os.devnull, os.O_RDONLY)
+        opened.append(fd)
+        return fd
+
+    monkeypatch.setattr(os, "pidfd_open", pidfd_open, raising=False)
+    return opened
+
+
+def _closed(fd: int) -> bool:
+    try:
+        os.fstat(fd)
+    except OSError:
+        return True
+    return False
+
+
+def test_pidfd_registers_then_waits_without_a_limit_then_exits(fake_pidfd):
+    sel, exits = FakePidfdSelect(), []
+    assert _worker.wait_for_parent(os.getppid(), exits.append, sel) is True
+    assert [c[0] for c in sel.calls] == ["register", "poll"]
+    assert sel.calls[0][1] == fake_pidfd[0] and sel.calls[1][1] == ()      # no timeout argument: blocks until the exit
+    assert exits == [0] and _closed(fake_pidfd[0])
+
+
+def test_pidfd_parent_gone_before_opening_exits_at_once(monkeypatch):
+    def gone(pid, flags=0):
+        raise ProcessLookupError()
+
+    monkeypatch.setattr(os, "pidfd_open", gone, raising=False)
+    sel, exits = FakePidfdSelect(), []
+    _worker.wait_for_parent(os.getppid(), exits.append, sel)
+    assert exits == [0] and sel.calls == []
+
+
+def test_pidfd_rechecks_getppid_after_opening(fake_pidfd):
+    sel, exits = FakePidfdSelect(), []
+    _worker.wait_for_parent(os.getppid() + 1, exits.append, sel)      # the real parent is not the one we were told
+    assert exits == [0] and sel.calls == []                           # no blocking wait
+    assert _closed(fake_pidfd[0])
+
+
+def test_pidfd_already_reparented_exits_at_once(fake_pidfd):
+    sel, exits = FakePidfdSelect(), []
+    assert _worker.wait_for_parent(1, exits.append, sel) is True
+    assert exits == [0] and sel.calls == [] and fake_pidfd == []
+
+
+def test_pidfd_refused_falls_back_to_looking_at_getppid(monkeypatch):
+    def refused(pid, flags=0):
+        raise PermissionError("seccomp")
+
+    monkeypatch.setattr(os, "pidfd_open", refused, raising=False)
+    monkeypatch.setattr(sys, "platform", "linux")
+    ppids, sleeps, exits = iter([100, 100, 1]), [], []
+    monkeypatch.setattr(os, "getppid", lambda: next(ppids))
+    assert _worker.wait_for_parent(100, exits.append, FakePidfdSelect(), sleeps.append) is True
+    assert sleeps == [0.5, 0.5] and exits == [0]
+
+
+def test_no_pidfd_on_linux_falls_back_to_looking_at_getppid(monkeypatch):
+    monkeypatch.delattr(os, "pidfd_open", raising=False)
+    monkeypatch.setattr(sys, "platform", "linux")
+    ppids, sleeps, exits = iter([100, 1]), [], []
+    monkeypatch.setattr(os, "getppid", lambda: next(ppids))
+    assert _worker.wait_for_parent(100, exits.append, object(), sleeps.append) is True
+    assert sleeps == [0.5] and exits == [0]
+
+
+def test_no_pidfd_off_linux_means_no_watch(monkeypatch):
+    monkeypatch.delattr(os, "pidfd_open", raising=False)
+    monkeypatch.setattr(sys, "platform", "freebsd13")
+    assert _worker.wait_for_parent(100, lambda code: None, object()) is False
+    assert _worker.start_parent_watch(100, lambda code: None, object()) is None
 
 
 def test_wait_for_parent_exits_at_once_when_already_reparented():
