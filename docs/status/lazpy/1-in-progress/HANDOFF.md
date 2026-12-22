@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 23:11 (main loop, night flag still on; Guy typed last at about 20:34)
+As of: 2026-12-22 23:29 (main loop, night flag still on; Guy typed last at about 20:34)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -21,7 +21,7 @@ live-remote-out/ in the repo root is another session's; leave it.
 2. First real Linux build in a small virtual machine (docs/briefs/p16-l4.md): only when no core build runs, the Mac lock is free, and over 30 % memory, 4 GB of swap and 15 GB of disk are free. Then part two of docs/briefs/p16-l3.md (P5, P6, the last lines of linux.txt). Nothing Linux has compiled or run.
    `runs/p16/bin/quiet.sh` (background, from 22:40, up to 5 h) ends when step 1 or 2 can start; in a new session start it again.
 3. Final records. Legal conditions: docs/reviews/p16-ip-report.md. laz-1660 stays open for the next release: licence credits (amiitool, bimg, glslang C interface, in the Windows notices too), and p16_core off the optional inputs of macos-live.yml and test-windows-live.yml once a release has lazpy.5.
-4. Limits that hold for all of these: no push and no release is granted for phase 16, and the branch linux-ci is not pushed without Guy's word. Do not publish the camnfc and uds app files (an absolute build path is inside). After a commit that adds a brief or a report run tools/pushcheck.py with runs/p16/bin/needles.txt (last: 215 commits, 0 findings). tools/release_check.py fails on the v1.5.0 folder: right, do not fix it. Judge test-windows-live by its RESULT line; small follow-up: that run is red on "NOT A PASS".
+4. Limits that hold for all of these: SlowStop at 05:00 on 2026-12-23, fully stopped by 08:00 (Guy, relayed by a peer session; a timer is set in this session), so start no job that cannot end before then. no push and no release is granted for phase 16, and the branch linux-ci is not pushed without Guy's word. Do not publish the camnfc and uds app files (an absolute build path is inside). After a commit that adds a brief or a report run tools/pushcheck.py with runs/p16/bin/needles.txt (last: 215 commits, 0 findings). tools/release_check.py fails on the v1.5.0 folder: right, do not fix it. Judge test-windows-live by its RESULT line; small follow-up: that run is red on "NOT A PASS".
 5. Before any switch of the PC's shared install, tell its users first. Gen3D isn't running: when it returns, tell it the PC is on lazpy.4 and its own save states need a check. If the macOS save-state leak check fails again, find the cause; do not raise the limit.
 Done, do not repeat: the Windows half (docs/reviews/p16-pc-report.md, peers told), the Linux scripts (p16-l3-report.md), the four C tests on Windows (p16-w4-report.md).
 Budget (Guy 2026-12-22): 2 expensive and 12 cheap agents; `sonnet` was checked today and is claude-sonnet-5-6.
