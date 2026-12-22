@@ -6,6 +6,9 @@ there) | ``guest_error`` | ``host_timeout`` (the run advances to ``LAZ_FAKE_AT``
 RunResult, or HostTimeout) | ``raise:TEXT`` (a plain RuntimeError), ``LAZ_FAKE_BOOT_FAIL`` = 1 (the boot raises BootError), ``LAZ_FAKE_AT`` = the batch frame it stops at (default 1), ``LAZ_FAKE_BOOT_S`` = boot delay seconds,
 ``LAZ_FAKE_RUN_S`` = seconds each run takes, ``LAZ_FAKE_DRAIN`` = the k (frames) a save-state drains, ``LAZ_FAKE_BREAK_AT`` = the batch frame a run stops at while a
 breakpoint is set (one stop per ``breakpoints.add``; lane P's names: ``regs``, ``step``, ``breakpoints``, ``watchpoints``). ``memory.read`` is a stub (see FakeMemory).
+``LAZ_FAKE_OPEN`` = 1 (opt-in) makes a breakpoint stop at batch frame N the way the host does (host/run.c): the frame it stops in is
+left OPEN, so the records of frames 1..N are applied and the run reports N - 1 frames. In this mode the fake keeps the held state the guest has
+(the real ``fold``) and writes it to ``fake-held.json`` after every run.
 """
 from __future__ import annotations
 
@@ -17,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from libazahar.inputs import Held, fold, held_after
 from libazahar.memory import Memory
 from libazahar.errors import ArgumentError, BootError, GuestError, GuestMemoryError, HostTimeout
 from libazahar.results import MemoryFault, RunResult, SaveInfo, Shot, Stats
@@ -135,6 +139,7 @@ class FakeEmu:
         self.breakpoints = FakePoints(self, "breakpoints")
         self.watchpoints = FakePoints(self, "watchpoints")
         self.armed = False
+        self.held = Held()                                      # what the guest holds (LAZ_FAKE_OPEN mode only)
         self.pc = 0x1019DC
         self.stereo = bool(stereo)
         if mic is not None:                                     # the real Emulator converts the WAV at boot: read it now
@@ -190,6 +195,22 @@ class FakeEmu:
         if stopped == "guest_exited":
             self.closed = True
         broke = os.environ.get("LAZ_FAKE_BREAK_AT")
+        opened = os.environ.get("LAZ_FAKE_OPEN") == "1"
+        if opened:
+            records, _ = fold(list(inputs), frames, self.held, home=True)
+            stop_here = bool(broke and self.armed and len(self.breakpoints) and int(broke) <= count and stopped == "frames")
+            self.held = held_after(records, int(broke) if stop_here else count, self.held)     # an open frame's records are applied
+            (self.workdir / "fake-held.json").write_text(json.dumps({"buttons": int(self.held.buttons),
+                                                                     "touch_down": self.held.touch_down}))
+            if stop_here:
+                self.frame_total -= count - (int(broke) - 1)
+                count = int(broke) - 1
+                self.armed = False
+                self.pc = self.breakpoints._rows[0]
+                result = RunResult(frames=count, stopped_by="breakpoint", first_frame=first, last_frame=self.frame_total,
+                                   frame_total=self.frame_total, vblanks=count, wall_s=0.0, message="", shots={}, fault=None)
+                object.__setattr__(result, "stop", FakeStop("breakpoint", 0, 0, 0, self.pc, True, 1))
+                return result
         if broke and self.armed and len(self.breakpoints) and int(broke) <= count and stopped == "frames":
             at_stop = int(broke)
             self.frame_total -= count - at_stop

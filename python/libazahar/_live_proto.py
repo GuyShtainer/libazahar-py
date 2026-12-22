@@ -38,3 +38,7 @@ def require(config: Dict[str, Any], what: str, needed: int = 2) -> None:
     """Raise ArgumentError (exit 2) when the session's protocol is below ``needed``."""
     if session_protocol(config) < needed:
         raise ArgumentError(restart_message(what, needed))
+
+LAST_FAILED_MARK = "last.json.failed"      # in the session folder while the holder's latest write of last.json has failed
+LAST_REFUSED = ("last.json could not be written after the latest call, so the file may show an older reply: "
+                "last is refused until a later call writes it (see holder.log)")

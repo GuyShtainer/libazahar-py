@@ -28,7 +28,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 from . import _cfg, _slots
 from . import elf as _elf
-from ._live_proto import LIVE_PROTOCOL, require as _require_protocol, restart_message
+from ._live_proto import LAST_FAILED_MARK, LAST_REFUSED, LIVE_PROTOCOL, require as _require_protocol, restart_message
 from ._live_sd import DEFAULT_LINK_MIN, check_rel, copy_out
 from ._live_spawn import route_name, spawn_holder
 from .emulator import sd_folder
@@ -760,6 +760,8 @@ class LiveSession:
 
     def last(self) -> Dict[str, Any]:
         """The last reply (``last.json``), also of an ended session."""
+        if (self.folder / LAST_FAILED_MARK).exists():       # the holder's latest write of last.json failed: the file may be stale
+            raise ArgumentError(LAST_REFUSED)
         data = _read_json(self.folder / "last.json")
         if data is None:
             raise ArgumentError("no reply yet: run a do first")
@@ -1071,7 +1073,7 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
         folder = session_folder(args.name)
         session = LiveSession(args.name, folder)
         if verb == "last":
-            return session.last() if _read_json(folder / "last.json") else _raise(ArgumentError("no reply yet: run a do first"))
+            return session.last()
         return session.copy_sd(args.rel, args.dest)
     _check_name(args.name)
     session = attach(args.name) if verb != "wait" else _attach_any(args.name)

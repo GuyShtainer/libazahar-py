@@ -27,7 +27,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from . import _abi, _slots
 from . import elf as _elf
 from ._live_sd import SdReport, check_rel, copy_out, guard, populate
-from ._live_proto import LIVE_PROTOCOL, SEARCH_SHOW
+from ._live_proto import LAST_FAILED_MARK, LAST_REFUSED, LIVE_PROTOCOL, SEARCH_SHOW
 from ._live_steps import MAX_FRAMES, Compiled, _held_by, compile_steps
 from .emulator import Emulator, sd_folder
 from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostError, HostTimeout, LibAzaharError,
@@ -137,6 +137,12 @@ def _item_kwargs(item: Any) -> Dict[str, Any]:
     return {"buttons": item}
 
 
+def _open_frame(result: Any) -> int:
+    """1 when ``result`` is a debug stop with 0 frames: that stop always left frame 1 open (host/run.c), so frame 1's
+    input records are in the guest although no frame ran; else 0."""
+    return 1 if result is not None and getattr(result, "stop", None) is not None and result.frames == 0 else 0
+
+
 class Recipe:
     """The input script of one segment (D11): header comments, ``# do`` comments and one record per change (7 fields, 9 when the C-stick is or was off centre, 15 from the first off-neutral motion on)."""
 
@@ -221,6 +227,8 @@ class Holder:
         self.ended = False
         self.pending: List[Any] = []                        # trailing releases not yet sent: they go in at frame 1 of the next run
         self.recipe_failed = False                          # the last recipe flush failed (D7): replies say so until one works
+        self.last_json_failed = False                       # the last write of last.json failed: ``last`` refuses until one works
+        self.recipe_incomplete: List[int] = []              # segments whose file lacks entries (the flush before a new segment failed)
         self.base_total = 0
         self.keep = False
         self.end_req: Optional[Tuple[str, Dict[str, Any]]] = None
@@ -242,8 +250,12 @@ class Holder:
             _log(traceback.format_exc())                     # first, so the end record's holder_log_tail shows the error's own line
             self._end(reason, error=f"{type(exc).__name__}: {exc}", **extra)
             return 0
-        threading.Thread(target=self._watch, daemon=True, name="live-watchdog").start()
-        self._loop()
+        try:
+            threading.Thread(target=self._watch, daemon=True, name="live-watchdog").start()
+            self._loop()
+        except Exception as exc:                             # an error outside a call (a thread that cannot start): end with a reason
+            _log(traceback.format_exc())
+            self._end("crashed", error=f"{type(exc).__name__}: {exc}")
         return 0
 
     def _take_holder_lock(self) -> bool:
@@ -371,6 +383,8 @@ class Holder:
     def _new_segment(self, base: int, state: Optional[str], first: bool = False, reset_sd: Optional[Path] = None) -> None:
         """Start the next recipe file. ``reset_sd`` is the SD snapshot a reset took (D4): the segment replays as a boot
         from that SD, so its ``# reset-sd:`` line makes ``live recipe`` pass it as ``--sd-seed``."""
+        if self.recipe is not None and not self._flush_recipe():
+            self.recipe_incomplete.append(self.segment)      # the old file lacks entries for good: replies and the end record say which
         self.segment += 1
         cfg = self.session
         header = [f"# libazahar live recipe, session {self.name}, segment {self.segment}",
@@ -448,7 +462,15 @@ class Holder:
                 outcome.append(False)
 
         worker = threading.Thread(target=challenge, daemon=True)
-        worker.start()
+        try:
+            worker.start()
+        except Exception as exc:                            # e.g. "can't start new thread": drop this connection, the holder lives
+            _log(f"holder: connection dropped, its thread did not start: {type(exc).__name__}: {exc}")
+            try:
+                conn.close()
+            except OSError:
+                pass
+            return False
         worker.join(client_wait_s())
         if worker.is_alive() or not outcome or not outcome[0]:
             try:
@@ -546,6 +568,8 @@ class Holder:
             self.end_req = ("crashed", {"error": f"{type(exc).__name__}: {exc}"})
         if self.recipe_failed:
             reply["recipe_failed"] = True
+        if self.recipe_incomplete:
+            reply["recipe_incomplete"] = list(self.recipe_incomplete)
         if self.end_req is not None:
             reason, fields = self.end_req
             self._end(reason, conn=conn, reply=reply, **fields)
@@ -563,8 +587,18 @@ class Holder:
         and the reply says ``last_json_failed`` (D7)."""
         try:
             _write_json(self.dir / "last.json", reply)
+            self.last_json_failed = False
+            try:
+                os.unlink(self.dir / LAST_FAILED_MARK)
+            except OSError:
+                pass
         except Exception as exc:
             _log(f"holder: last.json failed: {type(exc).__name__}: {exc}")
+            self.last_json_failed = True                    # ``last`` refuses until a write works (a stale file may survive)
+            try:
+                (self.dir / LAST_FAILED_MARK).write_text("1")       # the client's own read of last.json looks for it
+            except OSError:
+                pass
             reply["last_json_failed"] = True
             try:
                 os.unlink(self.dir / "last.json")
@@ -576,7 +610,11 @@ class Holder:
         """A reply that is small and always has ``error`` (so ``LiveSession.do`` raises it); for an end it keeps the reason."""
         error = reply.get("error")
         if not isinstance(error, dict):
-            error = {"class": "HostError", "message": "the reply could not be built (out of memory?); see holder.log"}
+            message = "the reply could not be built (out of memory?); see holder.log"
+            if reply.get("ok"):
+                message += ("; the call DID run (its inputs are in the guest and in the recipe): do not send it again, "
+                            "ask for status or last")
+            error = {"class": "HostError", "message": message}
         short: Dict[str, Any] = {"ok": False, "exit_code": reply.get("exit_code") or 13, "error": error}
         end = reply.get("end")
         if isinstance(end, dict):
@@ -671,7 +709,8 @@ class Holder:
                 self.pending = []                           # the first frame ran with them
             raise
         finally:
-            self._after_run(ran, comp, held_before, start_s, label or text, number)
+            self._after_run(ran, comp, held_before, start_s, label or text, number,
+                            opened=_open_frame(result))
         frames = result.frames if result is not None else 0
         stopped = result.stopped_by if result is not None else "frames"
         if result is not None:
@@ -686,7 +725,7 @@ class Holder:
             self.stopped = stop                             # exit line 10b: the session sits here until continue or step
         complete = result is None or ((frames == comp.frames or until_hit) and stopped not in ("fault", "guest_exited"))
         if (until_hit or stop is not None) and frames < comp.frames:
-            self.held = _held_by(held_before, [pair for pair in comp.items if pair[0] <= frames])
+            self.held = _held_by(held_before, [pair for pair in comp.items if pair[0] <= frames + _open_frame(result)])
             if comp.shots and comp.shots[-1] > frames:      # the automatic last shot was past the stop: shoot where it stopped
                 shots.append(self._take_shot(number))
         elif complete:
@@ -838,8 +877,10 @@ class Holder:
         except Exception:                                   # a dead worker: nothing is known
             return 0
 
-    def _after_run(self, frames: int, comp: Compiled, held_before: Held, start_s: int, text: str, number: int) -> None:
-        """The recipe's part of a ``do``: its comment and the records of the ``frames`` that ran."""
+    def _after_run(self, frames: int, comp: Compiled, held_before: Held, start_s: int, text: str, number: int,
+                   opened: int = 0) -> None:
+        """The recipe's part of a ``do``: its comment and the records of the ``frames`` that ran (plus ``opened``: the
+        frame 1 a debug stop left open, whose records are already in the guest)."""
         assert self.recipe is not None
         shown = " ".join(text.split())
         self.recipe.comment(f"do {number} frames {start_s + 1}..{start_s + frames}: {shown}")   # flushed at the end of this method
@@ -847,7 +888,7 @@ class Holder:
         step = _abi.AZH_INPUT_INTS
         for index in range(0, len(records), step):
             frame = records[index]
-            if frame <= frames:
+            if frame <= frames + opened:
                 self.recipe.record(start_s + frame, Held(*records[index + 1:index + step]))
         if frames == comp.frames and comp.trailing:
             self.recipe.record(start_s + frames + 1, comp.held_after)
@@ -1078,6 +1119,8 @@ class Holder:
                 "stopped": self.stopped}
 
     def _last(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        if self.last_json_failed:
+            raise ArgumentError(LAST_REFUSED)
         try:
             return json.loads((self.dir / "last.json").read_text(encoding="ascii"))
         except FileNotFoundError:
@@ -1141,18 +1184,24 @@ class Holder:
             total = self.emu.frame_total if self.emu is not None else self.last_total
         except Exception:
             total = self.last_total
+        recipe_ok = self._flush_recipe()                    # before the record is built, so the record can say it failed
         try:
             record = self._end_record(reason, total, fields)
+            if not recipe_ok:
+                record["recipe_failed"] = True
+            if self.recipe_incomplete:
+                record["recipe_incomplete"] = list(self.recipe_incomplete)
         except Exception as exc:                            # e.g. MemoryError: a short record beats none (D7)
             _log(f"holder: end record not built: {type(exc).__name__}: {exc}")
             record = {"reason": reason, "exit_code": EXIT_OF_REASON.get(reason, 13), "session": self.name,
                       "error": str(fields.get("error") or f"end record not built: {type(exc).__name__}: {exc}")}
+            if not recipe_ok:
+                record["recipe_failed"] = True
         wrote = self._quietly("end.json", lambda: _write_json(self.dir / "end.json", record))     # 1
         if conn is not None and reply is not None:                          # 2
             reply["end"] = record
             self._quietly("reply", lambda: self._send(conn, reply))
         self._quietly("emulator", lambda: self.emu is not None and self.emu.close())    # 3
-        self._flush_recipe()
         self._quietly("listener", self._close_listener)                     # 4
         if self.slot is not None:                                           # 5
             self._quietly("slot", self._release_live_slot)

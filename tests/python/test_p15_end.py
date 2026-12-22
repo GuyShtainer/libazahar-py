@@ -77,6 +77,7 @@ def test_8_end_json_fails_once_and_is_written_after_the_emulator_closes(cli, mon
     code, reply = cli("live", "do", "p1", "wait 3")
     assert code == 13 and reply["end"]["reason"] == "crashed", reply
     assert "RuntimeError: boom" in reply["end"]["holder_log_tail"]
+    assert _lock_is_free("p1", 20), "the holder is still ending"        # the lock goes last; end.json's second try comes before it
     on_disk = json.loads((_folder("p1") / "end.json").read_text())      # the second try wrote it
     assert on_disk["reason"] == "crashed" and "RuntimeError: boom" in on_disk["holder_log_tail"]
     assert "end step end.json failed" in (_folder("p1") / "holder.log").read_text()
@@ -89,6 +90,7 @@ def test_9_end_json_never_works_the_end_still_finishes(cli, monkeypatch: pytest.
     (_folder("p2") / "end.json.tmp").mkdir()
     code, reply = cli("live", "stop", "p2")
     assert code == 0 and reply["end"]["reason"] == "stopped", reply
+    assert _lock_is_free("p2", 20), "the holder is still ending"        # the reply comes before the sys folder is slimmed
     assert not (_folder("p2") / "end.json").exists() and not (_folder("p2") / "sys").exists()
     (_folder("p2") / "end.json.tmp").rmdir()
     _freed(cli, "p2")
@@ -107,7 +109,7 @@ def test_10_last_json_fails_the_stale_reply_is_never_shown(cli, monkeypatch: pyt
     blocker.rmdir()
     assert code == 0 and second["ok"] and second["last_json_failed"] is True, second
     code, none_yet = cli("live", "last", "p3", "--embed", "none")
-    assert code == 2 and "no reply yet" in json.dumps(none_yet), none_yet
+    assert code == 2 and "last is refused" in json.dumps(none_yet), none_yet       # fix15 step 7: refused, not "no reply yet"
     assert cli("live", "do", "p3", "wait 1", "--embed", "none")[0] == 0
     code, last = cli("live", "last", "p3", "--embed", "none")
     assert code == 0 and last["frame_total"] == 3
@@ -121,6 +123,7 @@ def test_11_a_reply_that_cannot_be_built_is_answered_short(cli, monkeypatch: pyt
     code, reply = cli("live", "do", "p4", "wait 3")
     assert code == 11 and reply["exit_code"] == 11 and reply["error"], reply
     assert reply["end"]["reason"] == "guest-error"
+    assert _lock_is_free("p4", 20), "the holder is still ending"
     assert json.loads((_folder("p4") / "end.json").read_text())["reason"] == "guest-error"
     _freed(cli, "p4", stop_next=False)
 

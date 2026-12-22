@@ -574,7 +574,7 @@ class Emulator:
             result = RunResult(frames=payload["frames"], stopped_by="guest_exited", first_frame=before + 1,
                                last_frame=payload["frame_total"], frame_total=payload["frame_total"],
                                vblanks=payload["vblanks"], wall_s=0.0, message=payload["message"],
-                               audio=_samples(b"") if audio else None)
+                               audio=_samples(b"") if audio_file is not None else None)
             _drop(audio_file)
             self.close()
             return result
@@ -584,7 +584,9 @@ class Emulator:
         else:
             samples, rate = None, 0
         result = self._result(_abi.Result.from_buffer_copy(payload), shot_frames, before, watch_sizes, samples, rate)
-        self._held = held_after(records, result.frames, prev)
+        # a debug stop with 0 frames always left frame 1 open: its input records are already in the guest (host/run.c)
+        opened = 1 if result.stop is not None and result.frames == 0 else 0
+        self._held = held_after(records, result.frames + opened, prev)
         if result.stopped_by == "guest_error":
             raise self._client.annotate(GuestError(result.message or "the guest stopped with a fatal error", result))
         if result.stopped_by == "guest_exited":      # one rule on both cores: after a guest exit the Emulator is closed
