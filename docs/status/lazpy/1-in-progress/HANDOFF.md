@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 21:15 (main loop, night flag still on; Guy typed at about 20:34)
+As of: 2026-12-22 21:35 (main loop, night flag still on; Guy typed at about 20:34)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -11,6 +11,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
 | laz-1600: PC gate 4, the fast suite on the PC (`runs/p16/stepb/pc-gate.sh 4`, log runs/p16/stepb/pc-gate-4.log) | PC, D:/lazpy/p8/p16-w, holds pc.lock | main | - | the log ends with "== done" or "== STOPPED" |
+| laz-1600: lane pc, all owed Windows rows (docs/briefs/p16-pc.md) | .claude/worktrees/p16-pc, branch p16-pc from d0409aa; PC D:/lazpy/p8/p16-w | a4034e133df453f0f | sonnet | report /tmp/libazahar-py-p16-pc-report.md |
 
 Cores lazpy.5: Mac in build-core; Windows D:/lazpy/p16/r5/tree/build-dev-r5/azahar_lazpy_dev.dll. Old cores: runs/p16/core-lazpy4, D:/lazpy/p16/core-lazpy4.
 live-remote-out/ in the repo root is another session's; leave it.
@@ -18,7 +19,7 @@ live-remote-out/ in the repo root is another session's; leave it.
 ## Next steps, in order
 1. W1 to W3 are green on the Windows core (item 1600, 21:33). Do not repeat them.
 2. Gate 4, the fast suite on the PC: 0 failed and only skips that skips_check knows. Write the result into item 1600.
-3. One fresh sonnet lane with docs/briefs/p16-pc.md (all owed Windows rows: core gate, camera, tags, live, states, wireless, end to end 33 to 40, the N9 socket check, drive letters with a space). First `git worktree add -b p16-pc .claude/worktrees/p16-pc main`, link vendor, dl and build-core, a storage row for the worktree and for runs/p16/pc, and the main sha in the brief. Two emulator copies at most on the PC, never touch WSL.
+3. When lane pc hands back: read its findings, merge with --no-ff --no-commit, land with `runs/p16/bin/finish.sh pc p16-pc <agent id> ...`.
 4. When our PC work is done tell the peers "3DS MCP" and "3DP" once.
 5. At a load under 10, still owed on the Mac: `bash runs/p16/stepb/gates.sh 1` (G1 was red only in its two load times, 3.50 and 2.74 s, limit 2.5, at load 32) and the same gate on the old core to compare; tests/python/test_state.py (6.84 s at load 50 in the full suite, its only red); the memory rows in test_reset_live.py and test_raw_state_live.py.
 6. Do not publish the camnfc and uds app files: an absolute build path is inside.
