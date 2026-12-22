@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-22 23:09
+asof: 2026-12-23 00:01
 ---
 # libazahar-py status: read this first
 
@@ -18,7 +18,7 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
   new Mac and Windows cores. The final review's fixes are in; the full Mac suite passed but for one load time on a busy Mac.
 ## Next
 - Phase 16: a few timing tests on a quiet Mac, the first real Linux build when the Mac has room (its scripts are merged,
-  nothing Linux has run yet), and the final records. The Windows half is done, its C tests too.
+  nothing Linux has run yet), the older slow tests on the PC with the new core (running), and the final records.
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.
