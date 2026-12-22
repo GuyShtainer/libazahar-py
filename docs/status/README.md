@@ -32,13 +32,12 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 - in-progress: `docs/status/lazpy/1-in-progress/500-phase-5-user-asks.md`
 - in-progress: `docs/status/lazpy/1-in-progress/530-new-sd-file-after-restore.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1600-phase-16-guest-devices.md`
-- in-progress: `docs/status/lazpy/1-in-progress/1610-audio-capture-macos.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1620-local-wireless.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1630-camera.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1640-nfc-tags.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1650-linux.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1660-amiitool-notice.md`
-- files: 0 in `3-waiting-on-guy/`, 0 in `4-not-started/`, 123 in `5-done/`, 0 in `6-parked/`
+- files: 0 in `3-waiting-on-guy/`, 0 in `4-not-started/`, 124 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)

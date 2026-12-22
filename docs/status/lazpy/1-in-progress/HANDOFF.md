@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 11:05 (main loop; phase 16: audio lane being merged, plan part A being written)
+As of: 2026-12-22 11:06 (main loop; phase 16: audio merged, plan part A being written)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -18,10 +18,10 @@ live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
 1. As each report lands: copy it into docs/reviews/, add or drop its storage row, book its hours row, act on what blocks another lane. Briefs: docs/briefs/p16-facts.md, p16-wireless.md.
-2. When the wireless design and sd reports are in (au is in): a second Opus planner writes part B (wireless, Linux, the SD fix, Mac audio) into the slots part A leaves
+2. When the wireless design and sd reports are in (au is in): a second Opus planner writes part B (wireless, Linux, the SD fix) into the slots part A leaves
    (one ABI bump 11, one live protocol bump 8, one core rebuild lazpy.5). Then one Opus review of both parts, a revision, then the build.
    Budget (Guy 2026-12-22): 2 expensive and 12 cheap agents at a time. The legal conditions in docs/reviews/p16-ip-report.md bind every lane.
-3. laz-530 and laz-1610 may merge before the plan if their fix is outside the core and their gate passes.
+3. laz-530 may merge before the plan if its fix is outside the core and its gate passes.
 4. Before any switch of the PC's shared install, tell its users first: a peer session has live sessions open there. Judge test-windows-live by its RESULT line.
    Main has local commits not pushed; no push and no release is granted for phase 16. Linux can only be proven by GitHub CI, so it needs a push grant.
 5. From a session that does not start in it: remove .claude/worktrees/end15 and branch end15 (merged), and drop its row (`storage_check.py --drop`).

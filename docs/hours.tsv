@@ -528,3 +528,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-22	laz-1650 Linux facts	phase-16	a9b5ef04b78306bb4	sonnet	measure	build	10:57	11:03	0.10	transcript
 2026-12-22	laz-1600 reports filed, legal conditions applied, notice item, briefs for plan A and the notice lane	phase-16	main	opus	main	process	11:00	11:03	0.05	date
 2026-12-22	laz-1610 audio on macOS proven, test added	phase-16	a51e40ae521cc7186	sonnet	measure	build	10:57	11:05	0.13	transcript
+2026-12-22	laz-1610 audio lane checked, rerun, merged; reports batch committed	phase-16	main	opus	main	process	11:04	11:06	0.03	date
