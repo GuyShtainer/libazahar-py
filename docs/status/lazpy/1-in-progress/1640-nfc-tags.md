@@ -19,6 +19,7 @@ Set by the plan and the legal consult.
 none yet
 - 2026-12-22 11:46 the plan is approved and lane N is building from b95c58c (brief `docs/briefs/p16-n.md`).
 - 2026-12-22 11:48 lane N merged: `python/libazahar/nfc.py` makes a made-up plain tag and refuses an encrypted one by its layout; 32 tests, a planted wrong check byte turns 3 red. No emulator has read the tag yet (lane C2).
+- 2026-12-22 15:07 lane C2, core patch 0022, is building from 07385ab (brief `docs/briefs/p16-c2.md`).
 
 ## Pointers
 - Plan section: `docs/plans/phase-16-a.md` 2.2, 4.2

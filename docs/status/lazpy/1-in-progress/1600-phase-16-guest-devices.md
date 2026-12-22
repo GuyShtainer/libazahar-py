@@ -30,6 +30,10 @@ Section 1 of `docs/plans/phase-16-a.md` and of `docs/plans/phase-16-b.md`.
 - 2026-12-22 13:36 Host review fixes merged (lane HF, docs/reviews/p16-hf-report.md): sized layout call (40 host exports), a refused reset or load changes nothing, a load that worked switches wireless off, a core byte count above the buffer is refused. Four plants red. On the lane: pytest not slow 1212 passed, 23 skipped. On merged main: test-host 309651 checks 0 failed, savedrain, guestbind, netbind, netrun 0 failed, 52 touched Python tests passed. Not run: Windows, Linux, a real core.
 - 2026-12-22 13:43 Merged main c5718e3 built and tested on the PC in its own job folder (runs/p16/pchost/out.txt): make check rc 0, test-host 308441 checks 0 failed, 52 ABI, layout and memory tests passed, and the Windows-only exit 13 test passed (1 passed). This closes the two Windows runs owed since lanes G and H.
 - 2026-12-22 13:45 C1 had stopped, not waited: its fifth planted fault crashed on a search string that matches three times, before any build. Woken with the cause; four of five faults are red.
+- 2026-12-22 15:07 Full suite on merged main 77e8c33 (14:08-14:46, runs/p16/main-suite.log): 1395 passed, 4 failed, 42 skipped. Rerun of the two files after `make build/mic-gate`: 5 passed, 1 failed.
+  The three microphone failures were my script: the helper `build/mic-gate` was older than the host library. The one left is `test_state.py::test_state_boot`, red twice on its time limit only
+  (7.88 s, then 13.43 s; limit 2.5 s). Inferred, not proven: machine load. In the same test the plain boot, which uses none of the new code, took 14.27 s and 38.27 s instead of about 5 s, and
+  the Mac had no idle CPU and 143 MB of unused memory. Owed: one run of `tests/python/test_state.py` on a quiet Mac.
 
 ## Pointers
 - Plan: part A `docs/plans/phase-16-a.md` and part B `docs/plans/phase-16-b.md`

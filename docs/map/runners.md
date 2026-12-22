@@ -47,6 +47,7 @@ LAZ_REQUIRE_EMULATOR=1 nice -n 10 python3 -m pytest -q -rs tests/python/test_rel
 
 The Python package and step D's tests (the slow ones run one Emulator at a time):
 ```
+make && make "build/mic-gate"   # before the full suite: mic-gate is out of date after every host build, and three microphone tests then refuse to start
 python3 -m venv .venv && .venv/bin/pip install -e .          # the Python package (editable install only)
 nice -n 10 python3 -m pytest -q -m "not slow" tests/python  # fast tests, no emulator: "49 passed"
 LAZ_REQUIRE_EMULATOR=1 nice -n 10 python3 -m pytest -q -rs tests/python   # step D's gate, about 70 s: "69 passed", 0 skipped

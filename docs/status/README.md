@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-22 13:46
+asof: 2026-12-22 15:07
 ---
 # libazahar-py status: read this first
 
@@ -13,12 +13,12 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 - Phase 16 is being built, at Guy's word. The plan is reviewed. Done and merged: audio capture on the Mac, the tag file and
   picture readers, the missing licence notices, the host side of camera, tags and wireless, the Linux host code, and the
   wireless test app, the host review's fixes, and the saved-state fix: after loading a state, older ones too, an app opens new
-  files in its own folder (in the shipped core after the rebuild at the end). Still being tested: the camera core patch.
-- Two copies exchange wireless packets with none lost. With three copies that join at the same moment, two get the same
-  id: a fault in Azahar; the fix is planned in our wireless core patch.
+  files in its own folder. The camera core patch is merged too. Both reach the shipped core with the rebuild at the end.
+- Being built: the core patch for NFC tags. The wireless core patch is done and tested, also with three
+  copies that join at once; it goes in after the tag patch, because both touch the same lines.
 ## Next
-- Phase 16: merge the camera patch, then the first real Linux build, the tag core patch, the wireless core patch, the Python layer and the live
-  commands. Then one core rebuild, the runs on the Mac and the PC, one review, and the docs.
+- Phase 16: the tag core patch, the first real Linux build, the Python layer, the live commands, then wireless in Python. Then one
+  core rebuild, the runs on the Mac and the PC, one review, and the docs.
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.

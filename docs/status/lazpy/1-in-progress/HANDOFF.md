@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 15:04 (main loop)
+As of: 2026-12-22 15:07 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,6 +9,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
+| laz-1640 core patch 0022, NFC tags (brief docs/briefs/p16-c2.md, notes runs/p16/c2/notes.md) | .claude/worktrees/p16-c2, tree runs/p16/devcore-a | ad602b714cd4c4ca5 | opus | its report is written |
 
 Finished and not merged on purpose: branch p16-w2 (a639252, wireless core patch 0023). It clashes with the camera patch in three small places, so
 merging it stops every core build from main. Merge it right before the rehearsal lane, which re-makes those places (docs/briefs/p16-stepb.md).
@@ -16,35 +17,34 @@ merging it stops every core build from main. Merge it right before the rehearsal
 live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. The full suite once on merged main: LAZ_CORE and LAZ_CORE_OLD as in docs/map/runners.md, LAZ_REQUIRE_EMULATOR=1, LAZ_OPTIONAL_INPUTS=sdopen_app
-   (why: laz-530, last evidence line). Log: runs/p16/main-suite.log.
-2. VS Code reload for Sonnet 5.6 (Guy 2026-12-22: "using sonnet 5.6 for all sonnets"). This session's client is 2.1.353, where `sonnet` still means 5.5; 2.1.355 is installed and gives 5.6 after
-   Guy reloads the window. C1 is in and the suite is the last thing to wait for: tell him then, and name the other sessions' running jobs, which a reload stops. Start no sonnet lane before it.
-   The reload stops W2 too: it commits per step and keeps notes, so wake it again with SendMessage and its id. After it, check that a new agent's transcript says claude-sonnet-5-6.
-3. Start, in this order: C2 (tree runs/p16/devcore-a, clean with 0021; 0025 applies on top, dry run 12-22), P after C2 has answered F5 (a tag placed before the first
-   frame; "no" means a host change first), L4 (first real Linux build in a small virtual machine, brief docs/briefs/p16-l4.md, base = main; only when no core build runs, the Mac lock is free,
-   over 30 % memory is free and 15 GB of disk), QL after P. Name the base commit in each dispatch. A refused lazpy.4 state in any lane is a stop for Guy.
-4. Last steps, briefs ready: docs/briefs/p16-stepb.md (part 1 = rehearsal lane, straight after W2: no core build from main between the two),
-   p16-w5a.md, p16-w5b.md, p16-e.md, p16-w6.md, p16-l3.md (any time after L4), p16-r.md. Fill in each "Fill in before dispatch" table from the lane reports.
-   Order: rehearsal, W5a, W5b, step B, E with W6, R. Rehearsal tree: patches 0021, 0022, 0023, 0025 in one tree and the checked-in export lists 12 -> 21 in one edit.
-   One ABI bump 11 (done), one live protocol bump 8 (lane QL), one core rebuild lazpy.5. Budget (Guy 2026-12-22): 2 expensive and 12 cheap agents. Legal conditions: docs/reviews/p16-ip-report.md.
-5. Run tools/pushcheck.py after every commit that adds a brief or a report: home paths, six-group addresses and private words fail it.
-6. Before any switch of the PC's shared install, tell its users first: a peer session has live sessions open there. Judge test-windows-live by its RESULT line.
+1. VS Code reload for Sonnet 5.6 (Guy 2026-12-22: "using sonnet 5.6 for all sonnets"). This session's client is 2.1.353, where `sonnet` still means 5.5; 2.1.355 is installed. Guy was told at the
+   time above that he can reload now. A reload stops the C2 agent: wake it with SendMessage and its id; it commits per step. Then check that a new sonnet agent's transcript says
+   claude-sonnet-5-6. Start no sonnet lane before that.
+2. Land C2: `git merge --no-ff --no-commit p16-c2`, then runs/p16/bin/finish.sh (usage in its head). Its answer to F5 (a tag placed before the first frame) decides P: "no" means a host change first.
+   If 0025 no longer applies on top of 0022, re-make 0025. A refused lazpy.4 state in any lane is a stop for Guy.
+3. Then P (docs/briefs/p16-p.md), QL after P (docs/briefs/p16-ql.md), and L4 (first real Linux build in a small virtual machine, docs/briefs/p16-l4.md): only before p16-w2 is merged, when no
+   core build runs, the Mac lock is free, over 30 % memory is free and 15 GB of disk. Name the base commit in each dispatch and fill in each "Fill in before dispatch" table from the lane reports.
+4. Run tests/python/test_state.py once on a quiet Mac (numbers and why: laz-1600, last evidence line). `make build/mic-gate` before any full suite; until step B the suite also needs
+   LAZ_OPTIONAL_INPUTS=sdopen_app.
+5. Last steps, briefs ready: docs/briefs/p16-stepb.md (part 1 = the rehearsal lane, straight after merging p16-w2: no core build from main between the two), p16-w5a.md, p16-w5b.md, p16-e.md,
+   p16-w6.md, p16-l3.md (any time after L4), p16-r.md. Order: rehearsal, W5a, W5b, step B, E with W6, R. Rehearsal tree: patches 0021, 0022, 0023, 0025 in one tree and the checked-in export lists
+   12 -> 21 in one edit. One live protocol bump 8 (QL), one core rebuild lazpy.5. Budget (Guy 2026-12-22): 2 expensive and 12 cheap agents. Legal conditions: docs/reviews/p16-ip-report.md.
+6. Run tools/pushcheck.py after every commit that adds a brief or a report: home paths, six-group addresses and private words fail it.
+7. Before any switch of the PC's shared install, tell its users first: a peer session has live sessions open there. Judge test-windows-live by its RESULT line.
    Main has local commits not pushed; no push and no release is granted for phase 16. Linux can only be proven by GitHub CI, so it needs a push grant:
    up to 5 pushes to a branch `linux-ci` (the first makes all phase 16 commits public). Ask Guy once, after the Mac and PC gates pass;
    in the same sitting ask whether the PC's shared install may switch to lazpy.5 after the review.
-7. From a session that does not start in it: remove the merged worktree and branch end15, and drop its row (`storage_check.py --drop`). Worktree p16-ws goes once W2 has taken its patch.
+8. From a session that does not start in it: remove the merged worktree and branch end15, and drop its row (`storage_check.py --drop`).
    laz-1660 stays open for one thing: the next release notes mention the added licence credits (amiitool, bimg, glslang C interface).
-8. Gen3D isn't running: when it returns, tell it the PC is on lazpy.4 and its own save states need a check.
-9. If the macOS save-state leak check fails again, find the cause; do not raise the limit. Small follow-up: the live CI run red on "NOT A PASS".
+9. Gen3D isn't running: when it returns, tell it the PC is on lazpy.4 and its own save states need a check.
+10. If the macOS save-state leak check fails again, find the cause; do not raise the limit. Small follow-up: the live CI run red on "NOT A PASS".
 
 ## Waiting on Guy (only what blocks a step above)
-- Reload the VS Code window once told that the camera lane is in (step 2).
+- Reload the VS Code window (step 1). It blocks the sonnet lanes P, QL and L4.
 - Older, not blocking: brew unpin openssl@3; actionlint on the PC.
 The full list is generated into `docs/status/README.md`.
 
 ## Pointers
-- Phase 16: docs/status/lazpy/1-in-progress/1600-phase-16-guest-devices.md and its steps 530, 1610 to 1650.
-- Phase 15 plan: docs/plans/phase-15.md; as-built review: docs/reviews/p15-asbuilt.md. The release: docs/status/lazpy/5-done/1400-release-v1-5-0.md.
-- Legal source half: runs/reviews/release-legal-audit-v1.5.0-source.md (SHIPPABLE). Commit map: docs/commit-map-g13.tsv.
+- Phase 16: docs/status/lazpy/1-in-progress/1600-phase-16-guest-devices.md and its steps 530, 1620 to 1660; plans docs/plans/phase-16-a.md and phase-16-b.md; rulings docs/briefs/p16-rev.md.
+- Lane reports: docs/reviews/p16-*-report.md (c1 and w2 are the newest).
 - Rules that bite every turn, and the stop list's place: `docs/map/rules.md`. Everything else: `docs/map/README.md`.
