@@ -500,7 +500,7 @@ def private_texts(rel: Path, repo: Path, tmp: Path, core_strings: str) -> dict[s
 NOTICE_PHRASES = ("The OpenSSL Project Authors", "Code from FAAD2 is copyright (c) Nero AG, www.nero.com",
                   "SIL OPEN FONT LICENSE Version 1.1", "Copyright 2011 - 2016 The Montserrat Project Authors",
                   "GNU Unifont 10.0.05", "Copyright (C) 1998-2017 Roman Czyborra", "848af47", "5e6b5df", "bbe60b5", "47cdc93",
-                  "open_source_archives")
+                  "open_source_archives", "Marcos Del Sol Vives", "Branimir Karadzic", "Viktor Latypov")
 
 
 def notices_phrase_findings(text: str) -> Items:
@@ -908,7 +908,7 @@ WIN_PIECES = ("Windows 11 and AMD and Intel GPUs are untested.",
 WIN_REJECT = ("work in progress, not proven", "no CI and no download", "nothing in this release runs on Windows")
 PLACEHOLDERS = ("<pick after W9>", "<from W7>", "<OPENSSLDIR from build.inputs>", "TO BE FILLED")
 WIN_NOTICE_PHRASES = ("The OpenSSL Project Authors", "SIL OPEN FONT LICENSE Version 1.1", "GNU Unifont 10.0.05", "mingw-w64",
-                      "winpthreads")
+                      "winpthreads", "Marcos Del Sol Vives")
 # the verbatim licence files of the linked runtime (ip-legal): one marker from each of winpthreads' COPYING and
 # COPYING.MinGW-w64-runtime.txt, plus a floor on the length. W2b1's mknotices writes both texts whole.
 WIN_LICENCE_MARKERS = ("Lockless Inc", "MinGW-w64 runtime licensing", "Redistributions in binary form must reproduce")

@@ -94,6 +94,36 @@ SRC_NOTICES = [
      "GPL-2.0-or-later", False),
     (r"Advanced Micro Devices", "Advanced Micro Devices, Inc. (the VMA SRW-lock class in vk_common.cpp, patch 0013)", "MIT", True),
 ]
+# Other projects' code inside a compiled file whose own notice is another project's (a second header). The scan reads
+# every header block of every compiled file, in src/ and in externals/, and exits 1 naming a file whose block no group names.
+# key -> (holder, short name, scope: "src" or an externals component, regex on the file's header, licence source, where from)
+# A licence source is a file under core/licences/ (fetched; URL and commit in the last field) or the (path under
+# externals/, first line, last line) of the licence a file's own header carries.
+LICENCES_DIR = Path(__file__).resolve().parent.parent / "core" / "licences"
+THIRD_PARTY = {
+    "amiitool": ("Marcos Del Sol Vives (socram8888), javiMaD and Michael Armbruster (amiitool)", "MIT", "src",
+                 r"socram8888/amiitool", "amiitool-LICENSE",
+                 "https://github.com/socram8888/amiitool, file LICENSE at commit 4fe80a1de5ae19e1a1a6a7faeca645dafd0189c3"),
+    "bimg": ("Branimir Karadzic (bimg: parts of dds-ktx.h)", "BSD-2-Clause", "dds-ktx", r"bkaradzic/bimg", "bimg-LICENSE",
+             "https://github.com/bkaradzic/bimg, file LICENSE at commit 8ac8ecf85671fb4923bf8e4ca53c1af38563298a"),
+    "glslang-c-interface": ("Viktor Latypov (the glslang C interface)", "BSD-2-Clause", "glslang",
+                            r"glslang_c_interface implementation by Viktor Latypov",
+                            ("glslang/glslang/Include/glslang_c_interface.h", 6, 30),
+                            "the licence in the header of glslang/Include/glslang_c_interface.h; the same text heads the "
+                            "other glslang C-interface files"),
+}
+# Licence identities a compiled externals file's header may carry besides its component's own licence text: a header
+# 'SPDX-License-Identifier:', a 'License:' line, or an 'MIT License' / 'BSD 2-Clause License' / Apache title. Any other one
+# is a second header no group names (exit 1). Checked against the 2126.2 tree.
+EXTERNAL_IDENTITIES = {
+    "dynarmic": {"0BSD"}, "glslang": {"Apache License"}, "httplib": {"MIT"}, "json": {"MIT"}, "mcl": {"MIT"},
+    "oaknut": {"MIT"}, "robin-map": {"MIT"}, "spirv-tools": {"Apache License"}, "vma": {"MIT"},
+    "vulkan-headers": {"Apache-2.0", "Apache-2.0 OR MIT"}, "xxHash": {"BSD-2-Clause"},
+    "dds-ktx": {"https://github.com/septag/dds-ktx#license-bsd-2-clause"},
+}
+IDENTITY_RE = re.compile(r"SPDX-License-Identifier:\s*([^\n*]*)|^\W*(MIT License|BSD [23]-Clause License)|License:\s*(\S+)|"
+                         r"Licensed under the (Apache License)", re.I | re.M)
+HEADER_LINES = 60
 # COPYING.NEWLIB of newlib 4.6.0 (sourceware newlib-cygwin.git, tag newlib-4.6.0; equal to devkitPro/newlib at b14e2e7)
 NEWLIB_SHA256 = "f3afe48e4bc6ed8466a42e9dacb6be1d8f9cbf5aac15cb8e474a5ccde8b40ef6"
 OWN_RE = re.compile(r"(Citra|Azahar) Emulator Project")
@@ -127,10 +157,11 @@ def dep_paths(deps: Path) -> set[str]:
     return paths
 
 
-def classify(paths: set[str], tree_name: str, keg: str) -> tuple[set[str], set[str], bool]:
-    """Return (component names, src/ files, uses OpenSSL); exit 1 on anything unknown."""
+def classify(paths: set[str], tree_name: str, keg: str) -> tuple[set[str], set[str], bool, set[str]]:
+    """Return (component names, src/ files, uses OpenSSL, externals/ files); exit 1 on anything unknown."""
     comps: set[str] = set()
     src: set[str] = set()
+    ext: set[str] = set()
     missing: set[str] = set()
     ssl = False
     for raw in sorted(paths):
@@ -147,11 +178,12 @@ def classify(paths: set[str], tree_name: str, keg: str) -> tuple[set[str], set[s
         elif found.group(1).startswith("externals/"):
             name = external_name(found.group(1), raw)
             (comps if name in COMPONENTS else missing).add(name)
+            ext.add(found.group(1))
         else:
             die(f"unclassified dependency path: {raw}")
     if missing:
         die(f"components missing from the table: {', '.join(sorted(missing))}")
-    return comps, src, ssl
+    return comps, src, ssl, ext
 
 
 def external_name(rel: str, raw: str) -> str:
@@ -196,8 +228,19 @@ def comment_block(lines: list[str], idx: int) -> str:
     return "\n".join(lines[lo:hi + 1])
 
 
-def scan_src(tree: Path, files: set[str]) -> dict[str, tuple[str, str, bool, set[str], set[str]]]:
-    """Group the src/ notices: regex -> (holder, short, verbatim, files, distinct blocks)."""
+def third_party_match(scope: str, header: str) -> str | None:
+    """The THIRD_PARTY key whose scope and header regex fit this header, if any."""
+    for key, (_holder, _short, where, pattern, _lic, _from) in THIRD_PARTY.items():
+        if where == scope and re.search(pattern, header):
+            return key
+    return None
+
+
+def scan_src(tree: Path, files: set[str], third: dict[str, set[str]]) -> dict[str, tuple[str, str, bool, set[str], set[str]]]:
+    """Group the src/ notices: regex -> (holder, short, verbatim, files, distinct blocks).
+
+    The first foreign block of a file picks its group. Every later foreign block (a second header) must fit a group of
+    SRC_NOTICES or THIRD_PARTY too; the third-party files are added to `third`. Exit 1 naming the file otherwise."""
     for path in (tree / "src" / "video_core" / "host_shaders").rglob("*"):
         if path.is_file():
             files.add(str(path.relative_to(tree)))
@@ -207,16 +250,54 @@ def scan_src(tree: Path, files: set[str]) -> dict[str, tuple[str, str, bool, set
         hits = [i for i, ln in enumerate(lines) if FLAG_RE.search(ln) and not OWN_RE.search(ln)]
         if not hits:
             continue
-        block = comment_block(lines, hits[0])
-        for pattern, holder, short, verbatim in SRC_NOTICES:
-            if re.search(pattern, block):
-                entry = groups.setdefault(pattern, (holder, short, verbatim, set(), set()))
-                entry[3].add(rel)
-                entry[4].add(block)
-                break
-        else:
-            die(f"src/ notice missing from the table: {rel}")
+        blocks = list(dict.fromkeys(comment_block(lines, i) for i in hits))
+        for n, block in enumerate(blocks):
+            key = third_party_match("src", block)
+            if key is not None:
+                third.setdefault(key, set()).add(rel)
+                continue
+            for pattern, holder, short, verbatim in SRC_NOTICES:
+                if re.search(pattern, block):
+                    if n == 0:
+                        entry = groups.setdefault(pattern, (holder, short, verbatim, set(), set()))
+                        entry[3].add(rel)
+                        entry[4].add(block)
+                    break
+            else:
+                die(f"src/ notice missing from the table: {rel}"
+                    + (f" (a second header: block {n + 1} of {len(blocks)}, which no group names)" if n else ""))
     return groups
+
+
+def scan_externals(tree: Path, files: set[str], third: dict[str, set[str]]) -> None:
+    """Every compiled externals file's header: a licence identity beside the component's own, or a THIRD_PARTY credit, is
+    a second header; one that no group names exits 1 naming the file."""
+    for rel in sorted(files):
+        comp = external_name(rel, rel)
+        header = "\n".join((tree / rel).read_text(errors="replace").split("\n")[:HEADER_LINES])
+        key = third_party_match(comp, header)
+        if key is not None:
+            third.setdefault(key, set()).add(os.path.normpath(rel))
+            continue
+        for found in IDENTITY_RE.findall(header):
+            ident = next(g for g in found if g).strip()
+            ident = "BSD-2-Clause" if ident.lower().startswith("bsd 2") else "MIT" if ident.lower().startswith("mit") else ident
+            if ident not in EXTERNAL_IDENTITIES.get(comp, set()):
+                die(f"externals/ second header missing from the table: {rel} carries licence {ident!r} that no group "
+                    f"names (component {comp})")
+
+
+def third_party_section(third: dict[str, set[str]], src: Path) -> str:
+    out = ["## Other projects' code inside those files\n",
+           "Files that carry a second header: the code of another project, under its own licence, inside a file whose "
+           "first notice is a different project's. Each licence text is verbatim from the named source.\n"]
+    for key in sorted(third, key=lambda k: THIRD_PARTY[k][0]):
+        holder, short, _scope, _pattern, lic, origin = THIRD_PARTY[key]
+        text = licence_text(src, lic) if not isinstance(lic, str) else (LICENCES_DIR / lic).read_text(errors="replace")
+        files = sorted(third[key])
+        out += [f"### {holder} ({short})\n", f"Source of the text: {origin}.\n",
+                "Files:\n" + "\n".join(f"- `{f}`" for f in files) + "\n", fence(text)]
+    return "\n".join(out)
 
 
 def fence(text: str) -> str:
@@ -508,7 +589,7 @@ def build(args: argparse.Namespace) -> str:
     keg = inputs.get("openssl_prefix") or die("build.inputs has no openssl_prefix") or ""
     tree, src = Path(args.tree), Path(args.src)
     deps = dep_paths(Path(args.deps))
-    comps, src_files, ssl = classify(deps, tree.resolve().name, keg)
+    comps, src_files, ssl, ext_files = classify(deps, tree.resolve().name, keg)
     libs = link_libs(Path(args.link))
     if not ssl or not OPENSSL_LIBS <= libs:
         raw = [w for w in Path(args.link).read_text(errors="replace").split() if "ssl" in w.lower() or "crypto" in w.lower()]
@@ -523,8 +604,13 @@ def build(args: argparse.Namespace) -> str:
             orphans.append(f"{lib} ({owner})")
     if orphans:
         die(f"linked libraries with no dependency path for their component: {', '.join(orphans)}")
-    parts = [header_section(inputs, pin.get("AZAHAR_COMMIT", "?"), args.target), src_section(scan_src(tree, src_files)),
-             "## Components\n"]
+    third: dict[str, set[str]] = {}
+    groups = scan_src(tree, src_files, third)
+    scan_externals(tree, ext_files, third)
+    parts = [header_section(inputs, pin.get("AZAHAR_COMMIT", "?"), args.target), src_section(groups)]
+    if third:
+        parts.append(third_party_section(third, src))
+    parts.append("## Components\n")
     for name in sorted(comps - {"open_source_archives"}):
         parts.append(component_section(name, src, libs, [k[6:] for k in sorted(inputs) if k.startswith("patch ")]))
     parts.append(openssl_section(Path(args.openssl), inputs.get("openssl_version", "?"), args.target))
