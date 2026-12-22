@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 11:46 (main loop; phase 16: wave 1 running, seven builders, and the wave 2 and 3 briefs being written)
+As of: 2026-12-22 11:48 (main loop; phase 16: wave 1 running, seven builders, and the wave 2 and 3 briefs being written)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,7 +10,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
 | laz-1630 C1 camera core patch 0021 (brief docs/briefs/p16-c1.md) | .claude/worktrees/p16-c1 | ae7dd226fdd3d6bb7 | sonnet | report in /tmp/libazahar-py-p16-c1-report.md |
-| laz-1640 N tag file module and checker (brief docs/briefs/p16-n.md) | .claude/worktrees/p16-n | acc152992bd5d1715 | sonnet | report in /tmp/libazahar-py-p16-n-report.md |
 | laz-1600 G picture reader, RAM check per session (brief docs/briefs/p16-g.md) | .claude/worktrees/p16-g | a62381535c5c0ba09 | sonnet | report in /tmp/libazahar-py-p16-g-report.md |
 | laz-1600 H host ABI 11, camera and NFC calls (brief docs/briefs/p16-h.md) | .claude/worktrees/p16-h | afb10ba15ceae6f5b | sonnet | report in /tmp/libazahar-py-p16-h-report.md |
 | laz-530 SD core patch 0025, state finds its SD folder (brief docs/briefs/p16-sd2.md) | .claude/worktrees/p16-sd | ae22d33786cc0974b | sonnet | report in /tmp/libazahar-py-p16-sd2-report.md |

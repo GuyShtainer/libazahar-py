@@ -5,6 +5,7 @@ from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, Hos
 from .inputs import Buttons, Circle, CStick, Motion, Touch
 from .pool import Pool
 from .memory import Domain, Memory, SearchResults
+from .nfc import NfcState, check_tag, make_test_tag
 from .title import TitleInfo, title_info
 from .results import MemoryFault, MicInfo, Registers, RunResult, SaveInfo, Shot, Stats, StopInfo, ThreadInfo, WatchRow
 
@@ -12,7 +13,7 @@ __version__ = "1.5.0"
 
 __all__ = ["Emulator", "Buttons", "Touch", "Circle", "CStick", "Motion", "RunResult", "StopInfo", "Registers", "MemoryFault", "Shot", "WatchRow", "Memory", "Domain", "SearchResults", "GuestMemoryError",
            "SaveInfo", "MicInfo", "Stats", "ThreadInfo", "LibAzaharError", "ArgumentError", "BootError", "GuestError", "HostTimeout", "HostCrashed", "StateError",
-           "NeedsLazpyCore", "SessionEnded", "SessionNotFound", "HostError", "Pool", "LoadWarning", "SlotTimeout", "TitleInfo", "title_info", "__version__"]
+           "NeedsLazpyCore", "SessionEnded", "SessionNotFound", "HostError", "Pool", "LoadWarning", "SlotTimeout", "TitleInfo", "title_info", "NfcState", "check_tag", "make_test_tag", "__version__"]
 
 
 def __getattr__(name: str):
