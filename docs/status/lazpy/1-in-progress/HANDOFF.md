@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 17:13 (main loop)
+As of: 2026-12-22 17:18 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -40,6 +40,8 @@ An agent shown as "waiting on its own background work" has not reported; merge o
 
 ## Waiting on Guy (only what blocks a step above)
 - Reload the VS Code window (step 3). It blocks the sonnet lanes: L4 and later ones.
+- (night) Sent to Guy through a peer session at 17:18, night mode on since 17:17: may the `linux-ci` branch be pushed (step 9), and may the PC's shared install switch to lazpy.5 after gates and review?
+  Neither goes by night default, and a yes passed on by a peer is not enough: he must say it in this session. Until then do the other steps; opus may take the small lanes.
 - Older, not blocking: brew unpin openssl@3; actionlint on the PC.
 The full list is generated into `docs/status/README.md`.
 
