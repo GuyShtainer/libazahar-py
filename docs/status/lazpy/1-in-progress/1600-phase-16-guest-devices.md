@@ -3,14 +3,15 @@ id: laz-1600
 title: lazpy
 order: 1600
 kind: phase
-page: Phase 16: fix files after a saved state, audio on the Mac, wireless between copies, camera, amiibo, Linux
+page: Phase 16: fix files after a saved state, audio on the Mac, wireless between copies, camera, NFC tags, Linux
 hours: phase-16
 ---
-# Phase 16: saved-state file fix, Mac audio, wireless, camera, amiibo, Linux
+# Phase 16: saved-state file fix, Mac audio, wireless, camera, NFC tags, Linux
 
 ## What it is
 Guy asked for all of it on 2026-12-22. Facts first, then one plan, one Opus review, a revision, then the build. Steps: laz-530 (new SD file
-after a restore), 1610 audio on macOS, 1620 local wireless, 1630 camera, 1640 amiibo, 1650 Linux.
+after a restore), 1610 audio on macOS, 1620 local wireless, 1630 camera, 1640 NFC tags, 1650 Linux,
+1660 a missing licence notice.
 
 ## Exit gate
 The gate section of the phase 16 plan, once written.

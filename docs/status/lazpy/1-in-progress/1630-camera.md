@@ -22,6 +22,11 @@ none yet
 - Plan section: none yet (the phase 16 plan comes after the facts)
 - Brief: `docs/briefs/p16-facts.md`
 - Review: none yet
+- Facts: `docs/reviews/p16-cam-report.md`
 
 ## Lessons and notes
 Read this part only when you work on this item. Blockers, numbers and Guy's words go here verbatim.
+- 2026-12-22 facts lane (source read, nothing run): no camera factory is registered in a libretro build, so the guest gets a blank picture. It needs a core patch of about
+  60 lines (a factory, the settings, a host call that sets the picture, modelled on the microphone patch 0018). Frames arrive at a fixed guest-time
+  delay, so equal pictures should give equal runs. Swap the picture only between `retro_run` calls.
+- Risk to test early: loading a state while a capture is running may schedule a second completion event.

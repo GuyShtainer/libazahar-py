@@ -22,6 +22,13 @@ none yet
 - Plan section: none yet (the phase 16 plan comes after the facts)
 - Brief: `docs/briefs/p16-facts.md`
 - Review: none yet
+- Facts: `docs/reviews/p16-lin-report.md`; legal consult: `docs/reviews/p16-ip-report.md`
 
 ## Lessons and notes
 Read this part only when you work on this item. Blockers, numbers and Guy's words go here verbatim.
+- 2026-12-22 11:03 legal consult (`docs/reviews/p16-ip-report.md`): fine with conditions for a release file: build without the key data, ship no system libraries, notices from the real link map, and upload
+  no CI artifact that has not passed the gates. A release still needs Guy's word and the release audit.
+- 2026-12-22 11:03 facts lane: about 350 to 450 lines for build-from-source plus two CI workflows; a release file adds 100 to 150 lines of tooling. The core's
+  own patches applied cleanly on Linux before. The old Linux port is not in this repo: redo about 13 edits from the notes the report names.
+  Azahar's own Linux recipe is gcc-12 with LTO off. Runs without a GPU on lavapipe. A worker outlives a dead parent until its batch ends (no kqueue): fix it in the port.
+- Recommended there: source only first. A release file needs Guy's own yes.
