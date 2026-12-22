@@ -1,4 +1,5 @@
 .github/workflows/core-win64.yml
+.github/workflows/test-linux.yml
 core
 tools/build-core-linux.sh
 tools/build-core-win64.sh

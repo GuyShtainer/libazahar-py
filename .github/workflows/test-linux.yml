@@ -1,0 +1,179 @@
+# Linux x86-64 on Ubuntu 24.04. Job host: the host builds and its C tests and the Python tests that need no core pass.
+# Job core-live: builds the core from the pinned source (tools/build-core-linux.sh), searches it for console key bytes,
+# and runs the slow tests (they boot the emulator) on lavapipe, a software Vulkan driver. Real GPUs and other
+# distributions are not tested. Nothing with a binary leaves a job: no file is uploaded or kept between runs.
+# The key headers are read only in the key search, into a folder outside the workspace, and are deleted at once.
+name: test-linux
+
+on:
+  workflow_dispatch:
+  # removed at the merge: the trial branch of this workflow
+  push:
+    branches: [linux-ci]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-linux-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc make binutils zlib1g-dev
+      - name: the runner
+        run: |
+          df -h .
+          nproc
+          gcc --version | head -n 1
+      - name: headers (libretro and Vulkan, pinned by sha256)
+        run: sh tools/fetch.sh --headers
+      - name: host checks, build and C tests
+        run: make check && make && make test-version && make test-host
+      - name: Python layer
+        run: python -m pip install -e . pytest numpy
+      - name: fast Python tests (no core)
+        run: python -m pytest -q -m "not slow" -rs --junitxml=fast.xml
+      - name: only the allowed skips
+        run: python -I tools/skips_check.py fast.xml --list linux
+
+  core-live:
+    needs: host
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc make binutils zlib1g-dev gcc-12 g++-12 cmake ninja-build \
+            pkg-config zstd perl nasm patch xz-utils python3
+      - name: the runner
+        run: |
+          df -h .
+          nproc
+          gcc-12 --version | head -n 1
+          g++-12 --version | head -n 1
+          cmake --version | head -n 1
+          ninja --version
+      - name: headers and the host
+        run: |
+          sh tools/fetch.sh --headers
+          time make
+      - name: the core (OpenSSL, patched tree, cmake, ninja, checks on the finished file)
+        run: |
+          start=$(date +%s)
+          LAZ_IMAGE="ubuntu-24.04/${ImageVersion:-unknown}" sh tools/build-core-linux.sh --build
+          echo "core build: $(( $(date +%s) - start )) s"
+          df -h .
+      - name: no console key bytes in the core (16-byte windows of the key headers)
+        run: |
+          set -eu
+          T="$RUNNER_TEMP/src.tar.xz"; K="$RUNNER_TEMP/keyhdr"
+          trap 'rm -rf "$K" "$T"' EXIT
+          pin() { sed -n "s/^$1=//p" core/PIN; }
+          URL="$(pin SRC_URL)"; SHA="$(pin SRC_SHA256)"; TOP="$(pin SRC_TOP)"; DROP="$(pin LAZ_CORE_DROP)"
+          curl -fsSL --retry 2 -o "$T" "$URL"
+          [ "$(sha256sum "$T" | cut -d' ' -f1)" = "$SHA" ] || { echo "the core/PIN tarball does not match its sha256"; exit 1; }
+          mkdir -p "$K"
+          set -f
+          N=0
+          for D in $DROP; do
+            case "$D" in
+              src/*) tar -xJf "$T" -C "$K" "$TOP/$D"; N=$((N + 1)) ;;
+            esac
+          done
+          set +f
+          echo "key headers extracted: $N (outside the workspace)"
+          [ "$N" = 3 ]
+          pinned() { sed -n "s/^$1=//p" core/PIN-nokeys; }
+          python3 -I - build-core/azahar_lazpy_libretro.so "$K/$TOP" "$(pinned OPENSSL_VERSION)" "-lazpy.$(pinned LAZPY_REV)" <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, "tests")
+          import gate_f2_pe as gate
+          core, keys, version, suffix = sys.argv[1:5]
+          arrays, windows, hits, findings = gate.window_findings(Path(core).read_bytes(), Path(keys), version, suffix, "")
+          for line in findings:
+              print("FAIL", line)
+          print(f"key search: arrays={arrays} windows={windows} hits={hits} findings={len(findings)}")
+          sys.exit(1 if findings or windows == 0 else 0)
+          PY
+      - name: lavapipe (Ubuntu's Mesa)
+        run: |
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1
+          shopt -s nullglob
+          icd=(/usr/share/vulkan/icd.d/lvp_icd*.json)
+          [ "${#icd[@]}" = 1 ] || { echo "want exactly one lvp_icd*.json, found ${#icd[@]}: ${icd[*]}"; exit 1; }
+          {
+            echo "VK_DRIVER_FILES=${icd[0]}"
+            echo "XDG_RUNTIME_DIR=/tmp"
+            echo "LAZ_CORE=$PWD/build-core/azahar_lazpy_libretro.so"
+          } >>"$GITHUB_ENV"
+      - name: the test app (pinned by sha256) and the Python layer
+        run: |
+          sh tools/fetch.sh --testapp
+          python -m pip install -e . pytest numpy
+      - name: one short boot must name lavapipe
+        id: lavapipe
+        run: |
+          python -m libazahar doctor 2>&1 | tee doctor.out || true
+          grep -Eiq '^[[:space:]]*vulkan: .*(lavapipe|llvmpipe)' doctor.out \
+            || { echo "the Vulkan device line does not name lavapipe"; exit 1; }
+      - name: the slow tests that need no second copy, emulator required
+        id: pytest
+        env:
+          LAZ_REQUIRE_EMULATOR: "1"
+          # a runner cannot make these: the probe and source test apps need devkitARM, and no older core is fetched here
+          LAZ_OPTIONAL_INPUTS: "probe_app camnfc_app uds_app sdopen_app old_core old4_core source_app"
+          # the default older core is the file just built, which is not older: name one that is not there
+          LAZ_CORE_OLD: "/nonexistent/no-lazpy2-core"
+        run: |
+          start=$(date +%s)
+          # test_stencil_readback_counts is left out as on the Windows runner's lavapipe (cleared depth reads back wrong)
+          code=0
+          python -m pytest -q -rs -m slow --junitxml=live.xml --ignore=tests/python/test_pool_live.py \
+            --deselect tests/python/test_stencil_live.py::test_stencil_readback_counts 2>&1 | tee pytest.out || code=$?
+          echo "slow tests: $(( $(date +%s) - start )) s"
+          exit "$code"
+      - name: every skip is on the linuxlive list
+        id: skips
+        if: ${{ !cancelled() }}
+        run: python -I tools/skips_check.py live.xml --list linuxlive
+      - name: result
+        if: always()
+        env:
+          LAVAPIPE: ${{ steps.lavapipe.outcome }}
+          PYTEST: ${{ steps.pytest.outcome }}
+          SKIPS: ${{ steps.skips.outcome }}
+        run: |
+          line=$(grep -E '^(=* )?[0-9]+ (passed|failed|skipped|error)' pytest.out 2>/dev/null | tail -n 1 || true)
+          echo "lavapipe step : $LAVAPIPE"
+          echo "pytest step   : $PYTEST"
+          echo "skips step    : $SKIPS"
+          echo "summary line  : $line"
+          if [ "$LAVAPIPE" = success ] && [ "$PYTEST" = success ] \
+            && [ "$SKIPS" = success ] && printf '%s' "$line" | grep -Eq '[0-9]+ passed' \
+            && ! printf '%s' "$line" | grep -Eq '[0-9]+ (failed|errors?)'; then
+            echo "RESULT: PASS (lavapipe)"
+          else
+            echo "RESULT: NOT A PASS"
+            exit 1
+          fi
