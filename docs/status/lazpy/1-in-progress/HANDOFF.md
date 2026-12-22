@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 20:38 (main loop, night flag still on; Guy typed at about 20:34)
+As of: 2026-12-22 20:43 (main loop, night flag still on; Guy typed at about 20:34)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -11,7 +11,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
 | laz-1600: G6, the full suite on main with core lazpy.5 (runs/p16/stepb/suite-main.sh, output runs/p16/stepb/g6.log) | main checkout, Mac lock g6 | main | - | g6.log ends with "== done" |
-| laz-1600: the as-built review on the Mac state (brief docs/briefs/p16-r.md, A = 5cfb22f, B = main at 20:33; report /tmp/libazahar-py-p16-r-report.md) | read-only | a10680bc272a66992 | opus | it reports |
 | laz-1600: the Windows core build (runs/p16/stepb/pc-build-core.sh, log runs/p16/stepb/pc-build.log) | PC, D:/lazpy/p16/r5/tree | main | - | the log ends with "== done" or "failed" (about 13 min) |
 
 Lanes e2 and w6 are merged (Mac halves). The Mac core lazpy.5 is in build-core; the old core for peers is runs/p16/core-lazpy4.
