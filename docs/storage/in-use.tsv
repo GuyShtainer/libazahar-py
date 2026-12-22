@@ -94,5 +94,6 @@ runs/p16/stepb	laz-1600 step B and rehearsal scratch and logs	2026-12-22	phase 1
 runs/p16/pcfast	laz-1600 logs of the fast test run on the PC	2026-12-22	phase 16 closed
 runs/p16/w5a	laz-1620 lane w5a output and logs	2026-12-22	phase 16 closed
 runs/p16/e	laz-1600 lane e output and logs	2026-12-22	phase 16 closed
-.claude/worktrees/p16-w5b	laz-1620 lane w5b worktree: the Wireless class	2026-12-22	p16-w5b merged
 runs/p16/w5b	laz-1620 lane w5b output, logs and lobby state	2026-12-22	phase 16 closed
+.claude/worktrees/p16-freeze	laz-1600 step B: the lazpy.5 freeze, prepared beside the w5b gate	2026-12-22	p16-freeze merged
+runs/p16/live-fix	laz-1600 logs of the live do/shot fix	2026-12-22	phase 16 closed

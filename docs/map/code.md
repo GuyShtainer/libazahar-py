@@ -48,4 +48,7 @@
 - `python/libazahar/_net_router.py`: wireless packets between copies: made-up addresses, parse, delivery order; pure, no emulator.
 - `tests/python/test_p16_wireless.py`: router, wireless worker ops, console ids, a copy in a link; no core needed.
 - `tests/python/test_p16_slots.py`: `acquire_many`, all or nothing.
+- `python/libazahar/wireless.py`: `Wireless`, a link of 2 to 8 copies stepped together, and `WirelessResult`.
+- `tests/python/test_p16_wireless_live.py`: the link on a real core with testapp-uds; one test per row N1 to N17 of the plan.
+  Its lobby state, made before A is pressed, is kept outside git with its recipe: `runs/p16/w5b/keep/`.
 - `tests/python/test_paths.py`: the default core path and the `LAZ_STOCK_CORE` skips.

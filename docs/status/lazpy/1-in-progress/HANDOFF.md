@@ -1,29 +1,27 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 18:21 (main loop, going again after the restart)
+As of: 2026-12-22 18:49 (main loop, night mode on)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-The main loop runs lane w5b's prepared emulator script in the background, under the Mac lock.
+The merge of the wireless class is being made.
 
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
-| laz-1620 lane w5b, the Wireless class, tip 0e6d5d6: its live tests' first run, `runs/p16/w5b/go1.sh` (logs live-first.log, numbers.log) | .claude/worktrees/p16-w5b; brief docs/briefs/p16-w5b.md; report runs/p16/w5b/report-partial.md | main | opus | live file green twice, report in /tmp |
 
+Ready and not merged: branch p16-freeze, tip 39ce476 (.claude/worktrees/p16-freeze, on top of 13b6a01): lazpy.5 in the pins and the release check, and an old core now fails the live tests.
 live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. Landed today: w5a (c872510), the `live do` fix (8783df7), lane e part one (d87d0f7). The next full suite is owed after w5b lands: `make build/mic-gate`, then
-   `bash runs/p16/bin/suite.sh` in the background (takes the Mac lock). Never merge into main while it runs: it imports main's Python files.
-2. Finish lane w5b: when go1.sh ends, read live-first.log and numbers.log. Then one opus agent with the brief, the partial report and the worktree fixes what is red, runs reds.py and the gate (exact commands in the partial report).
-3. Land w5b (item 1620) with finish.sh (the row above needs its agent id back: a02f86052749bca26, and its partial hours row goes first). Then in one commit: `__init__.py` exports `Wireless` and `WirelessResult`, the workflow
-   `LAZ_OPTIONAL_INPUTS` lines and skip-list lines from w5b's report. Before finish.sh drop storage rows whose path is gone, or it stops half way.
+1. Landed today: the wireless base and class (w5a, w5b), the `live do` fix, lane e part one.
+2. The full suite on main: `make build/mic-gate`, `bash runs/p16/bin/suite.sh` in the background (takes the Mac lock). Never merge into main while it runs: it imports main's Python files.
 4. Part two of lane e uses the app files in runs/p16/e/apps (apps.sha256 beside them). testapp-sdopen there was rebuilt in main; its .3dsx is byte-identical to the lane one. Do not publish the camnfc and uds ones: an absolute build path is inside.
-6. Step B, parts 2 and 3 of docs/briefs/p16-stepb.md: the one core rebuild (lazpy.5), Mac and PC. Starts when w5a and w5b are merged and w5b's live file is green twice on runs/p16/reh/azahar_lazpy_libretro.dylib (sha256 starts 70d118f8).
-   The PC half needs over 6 GB of free virtual memory there (see Waiting on Guy; read-only check: runs/p16/bin/pccommit.ps1 over ssh). At 17:36 the peer session with the WSL job left the PC to us; still tell it before the build and when done. Never touch WSL.
+5. p16-freeze: merge the new p16-w5b tip into it, run the fast suite there (the host build and its tests are green, logs runs/p16/stepb/freeze-*.log), then merge it.
+6. Step B, the rest of part 2 (steps 8 to 10) and part 3 (gates G1 to G6) of docs/briefs/p16-stepb.md: both lazpy.4 cores are kept in runs/p16/core-lazpy4 (copy the .dll to the PC's D:/lazpy/p16/core-lazpy4 before any build there), warn the peer sessions once, then the Mac build `nice -n 10 sh tools/build-core.sh --build` under the lock.
+   The PC half needs over 6 GB of free virtual memory there (see Waiting on Guy; read-only check: runs/p16/bin/pccommit.ps1 over ssh). Tell the peer session with the WSL job before the PC build and when done. Never touch WSL.
    A refused lazpy.4 state in any lane is a stop for Guy.
 7. Then docs/briefs/p16-e.md (part two: checks 39 and 40, the golden, the PC) with p16-w6.md, then p16-r.md (the as-built review), then the final records. Name the base commit in each dispatch and fill in each "Fill in before dispatch" table. Legal conditions: docs/reviews/p16-ip-report.md.
 8. L4 (first real Linux build in a small virtual machine, docs/briefs/p16-l4.md): only when no core build runs, the Mac lock is free, and over 30 % memory, 4 GB of swap and 15 GB of disk are free. Then p16-l3.md.
@@ -43,5 +41,5 @@ The full list is generated into `docs/status/README.md`.
 
 ## Pointers
 - Phase 16: docs/status/lazpy/1-in-progress/1600-phase-16-guest-devices.md and its steps 530, 1620 to 1660; plans docs/plans/phase-16-a.md and phase-16-b.md; rulings docs/briefs/p16-rev.md.
-- Lane reports: docs/reviews/p16-*-report.md; the three branches above have theirs under runs/p16/.
+- Lane reports: docs/reviews/p16-*-report.md; lane w5b's is under runs/p16/w5b/.
 - Rules that bite every turn, and the stop list's place: `docs/map/rules.md`. Everything else: `docs/map/README.md`.

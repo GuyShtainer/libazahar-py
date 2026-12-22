@@ -31,6 +31,7 @@ OPEN = [(60, Buttons.A), (65, 0)]           # frame 60: the app is up and opens 
 DATA = 4                                    # g_uds.stage: packets of another copy came in
 CONNECTED = (6, 9)                          # g_uds.status of a host and of a joiner
 SPECTATING = 10
+PACKET_TYPE_AT, DATA_PACKET = 4, 1          # in a packet of WirelessResult.packets: where its type is, and the type of app data
 
 # A worker that dies in these tests must not show macOS's "quit unexpectedly" window (rules.md rule 5): the signals of a
 # crash end it with their number as its exit code. faulthandler.enable() puts its own handlers in, so this comes after it.
@@ -374,9 +375,10 @@ def test_n17_a_spectator_hears_both_and_sends_nothing(uds_app, boot, workdir):
 
 # ---- N14: a breakpoint in a linked copy ----
 def test_n14_a_break_in_one_copy_loses_no_packet(uds_app, boot, workdir):
+    """302 frames first: the step that the break cuts then holds a data packet of the host (the app sends every 6 frames)."""
     with open_link(uds_app, boot, workdir, ["host", "join"], step=4) as link:
         _, b = link.copies
-        link.run(300, inputs=opens(link))
+        link.run(302, inputs=opens(link))
         assert [uds(emu)["stage"] for emu in link.copies] == [DATA, DATA]
         b.breakpoints.add("udsSendTo")
         result = link.run(60)
@@ -385,7 +387,11 @@ def test_n14_a_break_in_one_copy_loses_no_packet(uds_app, boot, workdir):
         at_stop = uds(b)
         assert at_stop["status"] in CONNECTED, at_stop
         b.breakpoints.remove("udsSendTo")
-        assert link.run(300).stopped_by == "frames"
+        rest = link.run(300)
+        assert rest.stopped_by == "frames"
+        # the host had finished the cut step (frames 1 to 4 of this call) before the break was reported
+        early = [raw[PACKET_TYPE_AT] for frame, copy, raw in rest.packets if copy == 0 and frame <= 4]
+        assert DATA_PACKET in early, f"the cut step held no data packet of the host: {early}"
         host, join = (uds(emu) for emu in link.copies)
     say("N14", "stopped after", result.frames, "whole frames; statuses", (host["status"], join["status"]))
     assert join["sent"] > at_stop["sent"] and join["f_lost"] == 0 and join["nodes"] == 2, join
