@@ -372,6 +372,7 @@ class Emulator:
     _group: Optional[_Group] = None         # set for a copy that Wireless opens
     _in_group = False                       # True while the copy is in a link: only the link runs its frames
     _stop: Optional[StopInfo] = None        # the last debug stop; cleared by the next run, a load or a reset
+    _open_frame = 0                         # 1 when that stop left a frame open (says nothing while _stop is None)
 
     def __init__(self, app: Union[str, Path], workdir: Union[str, Path], *, sd_seed: Union[str, Path, None] = None,
                  state: Union[str, Path, None] = None, core: Union[str, Path, None] = None, options: Options = None,
@@ -447,6 +448,8 @@ class Emulator:
                 self._second_boot(core, options, sd_seed, keyboard_text, empty_sd=_group is not None and sd_was_empty)
         except BaseException as exc:
             self.close()
+            if fresh_config and state is None and _group is not None:
+                _cfg.config_file(self._workdir).unlink(missing_ok=True)     # its ids may be random: the next open is a first one
             self._client.annotate(exc)
             raise
 
@@ -885,7 +888,12 @@ class Emulator:
     def _stop_of(self, raw: _abi.Result) -> Optional[StopInfo]:
         """The debug stop of a batch (breakpoint, watchpoint, thread switch), or None; remembered for ``regs()``."""
         self._stop = self._stop_info(raw) if raw.stop_reason in DEBUG_STOPS else None
+        self._open_frame = raw.frame_open
         return self._stop
+
+    def _frame_is_open(self) -> bool:
+        """True while the guest stands inside a frame that a debug stop or a step left open."""
+        return self._stop is not None and self._open_frame != 0
 
     @staticmethod
     def _stop_info(raw: _abi.Result) -> StopInfo:
@@ -1255,8 +1263,9 @@ class Emulator:
         if not 1 <= n <= _abi.AZH_STEP_MAX:
             raise ArgumentError(f"n must be an integer 1..{_abi.AZH_STEP_MAX}")
         self._drop_domains()
-        raw, _ = self._debug_request("step", (n,))
-        self._stop = self._stop_info(_abi.Result.from_buffer_copy(raw))
+        data, _ = self._debug_request("step", (n,))
+        raw = _abi.Result.from_buffer_copy(data)
+        self._stop, self._open_frame = self._stop_info(raw), raw.frame_open
         return self._stop
 
     def stats(self) -> Stats:
