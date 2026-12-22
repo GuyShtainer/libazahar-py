@@ -41,7 +41,8 @@ HOME_PLACEHOLDERS = {"you", "name", "user", "username", "me", "example", "runner
 HOME_RES = (re.compile(r"/Users/([^/\s'\"`:]+)/"), re.compile(r"/home/([^/\s'\"`:]+)/"),
             re.compile(r"[A-Za-z]:[\\/]+Users[\\/]+([^\\/\s'\"`:]+)[\\/]", re.IGNORECASE))
 MAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
-MAC_RE = re.compile(r"\b[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}\b")
+# One separator throughout, so a time range (hh:mm:ss-hh:mm:ss) does not count.
+MAC_RE = re.compile(r"\b[0-9A-Fa-f]{2}([:-])[0-9A-Fa-f]{2}(?:\1[0-9A-Fa-f]{2}){4}\b")
 # This tool and its tests hold made-up paths, addresses and the patterns themselves, so the built-in patterns skip
 # their added lines; the private words still apply there.
 SELF_FILES = {"tools/pushcheck.py", "tests/python/test_pushcheck.py"}

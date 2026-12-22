@@ -115,3 +115,12 @@ def test_stop_list_file_is_red(repo: Path) -> None:
 def test_empty_stdin_is_red(repo: Path) -> None:
     code, out = check(repo, needles="\n")
     assert code == 1 and "no private word" in out, out
+
+
+@pytest.mark.parametrize("text, red", [("at 01:20:09-01:20:33 it switched", False), ("aa:bb:cc:dd:ee:0f", True),
+                                       ("AA-BB-CC-DD-EE-0F", True)])
+def test_a_time_range_is_not_an_address(repo: Path, text: str, red: bool) -> None:
+    """Six pairs with one separator are an address; hh:mm:ss-hh:mm:ss is not."""
+    commit(repo, "notes.md", text + "\n")
+    _, out = check(repo)
+    assert ("MAC-like address" in out) is red, out
