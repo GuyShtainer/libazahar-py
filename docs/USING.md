@@ -538,6 +538,11 @@ app path, so a shared state carries it. An I/O failure while saving is a HostErr
 
 `SaveInfo.path` is a `pathlib.Path` (resolved, absolute).
 
+Restoring a state in a different workdir: with cores up to lazpy.4, restore in the same workdir path, or new files go to the folder the state was made in. From lazpy.5 a state follows the new workdir, states of lazpy.3 and .4 included.
+The new workdir has its own NAND. What the app wrote to NAND before the save is not there after a restore in another workdir.
+Mods (`load/mods`) are still read from the folder the state was made in.
+A state file holds the full path of the workdir it was made in. Keep that in mind before you share one.
+
 Debug lists (section 12d) are never saved in a state. Python keeps its own copy of `emu.breakpoints` and `emu.watchpoints` and re-applies them after `load_state`, `load_raw_state` and `reset` (a watch range that no longer maps is dropped with a `LoadWarning`). A save fails with a `StateError` ("continue it first with run() or step()") while a debug stop is pending, and after a `step()` until the next `run()`, load or reset; the host holds the stop until then, even after the call that returned it. One residue: a state saved after any watchpoint was ever added (even one added and removed) differs from the same state with none ever set in exactly one byte of the decompressed core stream (offset 14822554 in the zstd stream after the 360-byte headers; docs/reviews/p13-c2b-report.md); it loads on a session with no lists and the guest RAM after load equals. Breakpoints alone leave no residue.
 
 States are not integrity-checked. The state body is Azahar's own archive with no checksum, and our meta file does not
