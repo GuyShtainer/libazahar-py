@@ -17,6 +17,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from . import _abi, _host
 from .errors import HostCallError, LibAzaharError
+from .nfc import TAG_SIZE
 
 __all__ = ["main", "option_plan"]
 
@@ -70,11 +71,30 @@ def _stats(lib: ctypes.CDLL) -> Dict[str, Any]:
             "core_version": out.core_version.decode("utf-8", "replace"), "is_lazpy_core": bool(out.is_lazpy_core)}
 
 
+def _byte_pointer(data: Optional[bytes]) -> Any:
+    """A byte pointer to ``data`` itself, no copy (None gives NULL). The caller keeps ``data`` alive while it is used."""
+    return None if data is None else ctypes.cast(ctypes.c_char_p(data), ctypes.POINTER(ctypes.c_uint8))
+
+
+def _event_array(events: Sequence[Tuple[int, int, int, int, int, Optional[bytes]]]) -> Any:
+    """The ``azh_event`` array of ``(frame, kind, cam, w, h, bytes or None)`` tuples. Its ``data`` fields point into the
+    tuples' bytes, so ``events`` must outlive the ``azh_run`` that reads the array."""
+    out = (_abi.Event * len(events))()
+    for event, (frame, kind, cam, width, height, data) in zip(out, events):
+        event.frame, event.kind, event.cam, event.w, event.h = frame, kind, cam, width, height
+        event.len = 0 if data is None else len(data)
+        event.data = ctypes.cast(_byte_pointer(data), ctypes.c_void_p) if data is not None else None
+    return out
+
+
 def _op_run(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Any:
-    """One batch. With a third argument (a file path) the batch's audio is captured there and the reply is
-    ``(result bytes, stereo frames, rate)``; without it the reply is the result bytes alone."""
+    """One batch. With a third argument (a file path, or None) the batch's audio is captured there and the reply is
+    ``(result bytes, stereo frames, rate)``; without it the reply is the result bytes alone. The optional fourth is the
+    batch's camera and NFC events, ``(frame, kind, cam, w, h, bytes or None)`` each."""
     records, batch_bytes = args[0], args[1]
     audio_path = args[2] if len(args) > 2 else None
+    events = args[3] if len(args) > 3 else ()
+    event_array = _event_array(events)      # this and ``events`` stay referenced until azh_run has returned
     count = len(records) // _REC_BYTES
     buf = ctypes.create_string_buffer(bytes(records), max(len(records), 1))
     batch = _abi.Batch.from_buffer_copy(batch_bytes)
@@ -82,6 +102,8 @@ def _op_run(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Any:
     if audio_path:
         _host.call(lib, "azh_audio_capture", _c_str(audio_path))
     try:
+        if events:
+            _host.call(lib, "azh_events", event_array, len(events))
         _host.call(lib, "azh_run", ctypes.cast(buf, ctypes.c_void_p) if count else None, count, ctypes.byref(batch),
                    ctypes.byref(result))
         if not audio_path:
@@ -183,6 +205,39 @@ def _op_mic_info(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, int, int
     return int(delivered.value), int(due.value), int(state.value), int(live.value)
 
 
+def _op_camera(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    """The picture one lens shows from now on: ``(cam, rgb or None, w, h)``; None is black. The host copies the bytes."""
+    cam, rgb, width, height = args
+    _host.call(lib, "azh_camera", cam, _byte_pointer(rgb), width, height)
+
+
+def _op_nfc_place(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    """Put the tag ``args[0]`` (bytes) on the reader; the host copies it."""
+    (tag,) = args
+    _host.call(lib, "azh_nfc_place", _byte_pointer(tag), len(tag))
+
+
+def _op_nfc_read(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> bytes:
+    """The bytes of the tag on the reader, as the guest last left them."""
+    out = (ctypes.c_uint8 * TAG_SIZE)()
+    _host.call(lib, "azh_nfc_read", out, TAG_SIZE)
+    return bytes(out)
+
+
+def _op_nfc_remove(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> bytes:
+    """Take the tag off the reader; the reply is its bytes, read just before (the host's remove returns none)."""
+    data = _op_nfc_read(lib, args)
+    _host.call(lib, "azh_nfc_remove")
+    return data
+
+
+def _op_nfc_state(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, int]:
+    """``(reader state 0..6, 1 when a tag is on the reader)``."""
+    out = (ctypes.c_int32 * 2)()
+    _host.call(lib, "azh_nfc_state", out)
+    return int(out[0]), int(out[1])
+
+
 def _op_regs(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, ...]:
     """The 84 register words of thread ``tid`` (``AZH_TID_STOPPED``: the stopped thread)."""
     (tid,) = args
@@ -232,7 +287,9 @@ _OPS = {"start": _op_start, "run": _op_run, "set_input": _op_set_input, "shot": 
         "save_state": _op_save_state, "load_state": _op_load_state, "raw_save": _op_raw_save,
         "raw_load": _op_raw_load, "read": _op_read, "write": _op_write,
         "threads": _op_threads, "regs": _op_regs, "set_reg": _op_set_reg, "step": _op_step, "break": _op_break,
-        "watch": _op_watch, "mic_feed": _op_mic_feed, "mic_info": _op_mic_info, "reset": _op_reset, "probe": _op_probe, "stats": _op_stats, "close": _op_close}
+        "watch": _op_watch, "mic_feed": _op_mic_feed, "mic_info": _op_mic_info, "camera": _op_camera,
+        "nfc_place": _op_nfc_place, "nfc_remove": _op_nfc_remove, "nfc_read": _op_nfc_read, "nfc_state": _op_nfc_state,
+        "reset": _op_reset, "probe": _op_probe, "stats": _op_stats, "close": _op_close}
 
 
 def _flush_std() -> None:
