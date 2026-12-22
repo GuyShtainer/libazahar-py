@@ -320,16 +320,18 @@ Applies on top of 0020 with fuzz 0.
  
      if (port.is_trimming) {
          u32 trim_width;
-@@ -187,7 +189,7 @@
+@@ -187,7 +189,9 @@
  
      // launches a capture task asynchronously
      CameraConfig& camera = cameras[port.camera_id];
 -    port.capture_result = std::async(std::launch::async, [&camera, &port, this] {
 +    port.capture_result = std::async(std::launch::deferred, [&camera, &port, this] {
++        // libazahar-py (patch 0021): deferred, so a state load or a camera switch may have taken the camera away.
++        if (!camera.impl) return std::vector<u16>{};
          if (is_camera_reload_pending.exchange(false)) {
              // reinitialize the camera according to new settings
              camera.impl->StopCapture();
-@@ -209,7 +211,9 @@
+@@ -209,7 +213,9 @@
          return;
      LOG_WARNING(Service_CAM, "tries to cancel an ongoing receiving process.");
      system.CoreTiming().UnscheduleEvent(completion_event_callback, port_id);
@@ -340,7 +342,7 @@ Applies on top of 0020 with fuzz 0.
      ports[port_id].is_receiving = false;
  }
  
-@@ -1171,10 +1175,11 @@
+@@ -1171,10 +1177,11 @@
      camera.impl = Camera::CreateCamera(
          Settings::values.camera_name[camera_id], Settings::values.camera_config[camera_id],
          static_cast<Service::CAM::Flip>(Settings::values.camera_flip[camera_id]));

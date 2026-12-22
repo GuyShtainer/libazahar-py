@@ -36,6 +36,7 @@ Section 1 of `docs/plans/phase-16-a.md` and of `docs/plans/phase-16-b.md`.
   the Mac had no idle CPU and 143 MB of unused memory. Owed: one run of `tests/python/test_state.py` on a quiet Mac.
 - 2026-12-22 15:44 lane P (Python camera and tag calls) is building from 87e9d67. The core part of the final review is taken forward (`docs/briefs/p16-rcore.md`), because a core fault found after step B would cost a second rebuild on two machines.
 - 2026-12-22 15:56 core patches reviewed before the rebuild: GO AFTER FIXES. One blocker in 0023 (two networks in one group mix; with other sizes a write past a heap buffer), three should-fixes there, one in 0021; 0022 and 0025 sound; wireless opens no internet socket (read, not traced). Lane fix does the fixes (docs/reviews/p16-rcore-report.md)
+- 2026-12-22 16:14 core review findings closed: B1, S1, S2, S3 and nit 1 fixed in patch 0023 (branch p16-w2, tip 72e22c5), S4 in patch 0021 (on main; compiled, not proven live); three related faults found and fixed. Four copies in two networks each hear only their partner, missing 0, bad 0; the old core mixed them or died. Report: docs/reviews/p16-fix-report.md. A short re-check runs (docs/briefs/p16-recheck.md).
 
 ## Pointers
 - Plan: part A `docs/plans/phase-16-a.md` and part B `docs/plans/phase-16-b.md`

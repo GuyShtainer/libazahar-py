@@ -574,3 +574,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-22	laz-1600 tag patch landed, lane P and core review dispatched	phase-16	main	opus	main	process	15:07	15:44	0.62	date
 2026-12-22	laz-1600 laz-1600 early review of the core patches	phase-16	a596cca6dfdd340cc	opus	review	process	15:43	15:53	0.17	transcript
 2026-12-22	laz-1600 core review landed, fix lane briefed and dispatched, save	phase-16	main	opus	main	process	15:44	15:57	0.22	date
+2026-12-22	laz-1600 core patches 0023 and 0021: the review's five faults and three more, live rows on four copies	phase-16	a1a17b1597cc1d190	opus	build	build	15:56	16:12	0.27	transcript

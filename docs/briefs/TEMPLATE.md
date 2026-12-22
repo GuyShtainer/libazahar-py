@@ -15,7 +15,7 @@ library (load it by absolute path from the main checkout). Storage map: docs/sto
 Setup: <"worktree exists" | `git worktree add -b <lane> .claude/worktrees/<lane> main`>.
 
 ## Steps (<file> unless named)
-1. **<id>.** <change, with file:~line anchors>. Pin it in <test> with a planted fault that goes RED.
+1. **<id>.** <change, with file:~line anchors>. Pin it in <test> with a planted fault that goes RED (a planted crash: no popup, rule 5).
 2. ...
 N. **Gate**, once: `<exact command>`. Expect `<the summary line>`. Full output to a log; read it only on failure.
 

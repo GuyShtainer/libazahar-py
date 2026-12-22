@@ -24,6 +24,10 @@
 5. **Never open a window, never steal focus.** That is the point of the tool. The machine is shared with other
    sessions' emulators: on a real 3D scene each headless instance took about 0.5-0.8 GB, and three at once gave
    about 3.2x one instance's total (spike 2; spike 1's idle-menu ceiling did not hold). Cap instance counts; never kill another session's processes.
+   A crash of a Python process pops up "Python quit unexpectedly" on Guy's screen (2026-12-22). A run that may crash on purpose
+   (an old core, a planted fault) first sets the C handler of signals 4, 5, 6, 10 and 11 to `_exit`, in the process that loads the core:
+   `l = ctypes.CDLL(None); l.signal.argtypes = [ctypes.c_int, ctypes.c_void_p]; l.signal(11, ctypes.cast(l._exit, ctypes.c_void_p))`.
+   It then ends with the signal number as its exit code and no popup (measured). Set it after `faulthandler.enable()`, which would replace it.
 6. **Plans and reviews are opus only**: plan, one review loop, then execute (global rule since 2026-12-01; it was two). Cheap agents (sonnet) build from briefs.
 7. **Never quote a speed from an idle screen as the tool's speed.** Spike 1's ~50x was an idle menu. Speed claims
    need a guest-time check on a real scene.
