@@ -41,4 +41,4 @@ def require(config: Dict[str, Any], what: str, needed: int = 2) -> None:
 
 LAST_FAILED_MARK = "last.json.failed"      # in the session folder while the holder's latest write of last.json has failed
 LAST_REFUSED = ("last.json could not be written after the latest call, so the file may show an older reply: "
-                "last is refused until a later call writes it (see holder.log)")
+                "last is refused until a later call writes it; an ended session's last reply is lost (see holder.log)")

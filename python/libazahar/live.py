@@ -45,6 +45,7 @@ NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 DEFAULT_MAX = 2
 MAX_LIVE = 4
 POLL_S = 0.05
+GONE_WAIT_S = 1.0                    # how long a call waits for a silent holder's end record or its lock to go
 CLAIM_TRIES = 200
 LOCK_TRIES = 10
 LOCK_TRY_S = 0.02
@@ -526,8 +527,16 @@ class LiveSession:
         return _read_json(self.folder / "end.json")
 
     def _gone(self) -> LibAzaharError:
-        """The error for a holder that is not there: SessionEnded with its end record, or with a note."""
+        """The error for a holder that did not answer: SessionEnded with its end record, or with a note. A holder that
+        still holds its lock after a second dropped only this call, so it is not reported as ended."""
         end = self._end_record()
+        deadline = time.monotonic() + GONE_WAIT_S               # a killed holder's lock goes a moment after its connection
+        while end is None and _alive(self.folder) and time.monotonic() < deadline:
+            time.sleep(POLL_S)
+            end = self._end_record()
+        if end is None and _alive(self.folder):
+            return HostError(f"session {self.name} gave no answer to this call, but it still runs: ask live status {self.name}, "
+                             "then send the call again if it did not run (see holder.log)")
         if end is None:
             end = {"reason": "holder-died", "exit_code": 13, "holder_log_tail": _tail(self.folder / "holder.log")}
         return SessionEnded(self.name, end)

@@ -66,3 +66,15 @@ def test_the_documented_way_out_lets_go_of_a_combo_that_began_in_the_stopped_fra
     assert all(active(s) for f in last_frames(session, 3) for s in f.samples), "the combo is down"
     do(session, "up all; combo touch 160 120 circle 0 0 cstick 0 0 1; wait 5", 6)       # USING.md: keys, then touch and sticks
     assert all(neutral(s) for f in last_frames(session, 3) for s in f.samples), "everything is up"
+
+
+def test_a_stop_before_the_first_frame_with_the_automatic_shot_keeps_the_session(session) -> None:
+    code, reply, _ = session("live", "break", "of15", "add", "main")
+    assert code == 0, reply
+    code, reply, _ = session("live", "do", "of15", "wait 30")                   # the default shot: the host has no frame to shoot yet
+    assert code == 0 and reply["stopped_by"] == "breakpoint", reply
+    first = reply["frames"]
+    assert bool(reply["shots"]) == (first > 0), reply
+    assert session("live", "break", "of15", "clear")[0] == 0
+    code, reply, _ = session("live", "do", "of15", "wait 30") if not reply.get("stop") else session("live", "continue", "of15", 30)
+    assert code == 0 and reply["frames"] == 30, reply
