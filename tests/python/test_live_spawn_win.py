@@ -148,15 +148,26 @@ def test_exchange_picks_the_family_from_the_address(env: Path, monkeypatch: pyte
     assert families == ["AF_PIPE", "AF_UNIX"]
 
 
-def test_free_ram_need_is_two_gb_plus_point_six_per_copy(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_free_ram_need_is_two_gb_plus_point_nine_per_copy(monkeypatch: pytest.MonkeyPatch) -> None:
     from libazahar import _live_win
     monkeypatch.setenv("LAZ_LIVE_TESTING", "1")
-    monkeypatch.setenv("LAZ_LIVE_FREE_GB", "3.1")
-    with pytest.raises(HostError, match="free RAM 3.1 GB, need 3.2 GB"):
+    monkeypatch.setenv("LAZ_LIVE_FREE_GB", "3.7")
+    with pytest.raises(HostError, match="free RAM 3.7 GB, need 3.8 GB"):
         _live_win.check_ram(1)
-    monkeypatch.setenv("LAZ_LIVE_FREE_GB", "3.3")
+    monkeypatch.setenv("LAZ_LIVE_FREE_GB", "3.9")
     monkeypatch.setenv("LAZ_LIVE_FREE_COMMIT_GB", "3.5")
     _live_win.check_ram(1)
+
+
+def test_two_held_sessions_need_four_point_seven_gb(monkeypatch: pytest.MonkeyPatch) -> None:
+    from libazahar import _live_win
+    monkeypatch.setenv("LAZ_LIVE_TESTING", "1")
+    monkeypatch.setenv("LAZ_LIVE_FREE_GB", "4.6")
+    with pytest.raises(HostError, match="need 4.7 GB"):
+        _live_win.check_ram(2)
+    monkeypatch.setenv("LAZ_LIVE_FREE_GB", "4.8")
+    monkeypatch.setenv("LAZ_LIVE_FREE_COMMIT_GB", "3.5")
+    _live_win.check_ram(2)
 
 
 def test_low_commit_headroom_is_refused_after_the_ram_check(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -235,7 +246,7 @@ def test_the_session_folder_is_the_users_alone(env: Path, monkeypatch: pytest.Mo
 @_ON_WINDOWS
 def test_one_gb_free_is_exit_13_and_spawns_nothing(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
     monkeypatch.setenv("LAZ_LIVE_FREE_GB", "1")
-    with pytest.raises(HostError, match="free RAM 1.0 GB, need 2.6 GB") as info:
+    with pytest.raises(HostError, match="free RAM 1.0 GB, need 2.9 GB") as info:
         live.start("ram", env)
     assert live.exit_code_of(info.value) == 13
     assert not (live.live_root() / "ram").exists()
