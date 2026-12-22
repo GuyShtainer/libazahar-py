@@ -512,3 +512,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-22	laz-1500 as-built review of phase 15	phase-15	adb0a87d0460b66be	opus	review	process	02:00	02:05	0.09	transcript
 2026-12-22	laz-1500 build the review's 8 fixes and the 3 PC test faults	phase-15	ab5a7bb48ed711235	sonnet	build	build	02:06	02:22	0.27	transcript
 2026-12-22	laz-1500 PC test run read, fixes merged, first-frame test on the real core	phase-15	main	opus	main	build	02:05	02:28	0.38	date
+2026-12-22	laz-1500 re-check of the review fixes	phase-15	a909d4b4fa4de13e0	opus	review	process	02:28	02:33	0.08	transcript
+2026-12-22	laz-1500 re-check changes built and tested	phase-15	main	opus	main	build	02:28	02:36	0.13	date

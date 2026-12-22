@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 02:28 (main loop; v1.5.0 is published, phase 15 and its review fixes are merged on local main)
+As of: 2026-12-22 02:36 (main loop; v1.5.0 is published, phase 15 and its review fixes are merged on local main)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,7 +9,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| opus re-check of the review fixes (laz-1500), brief docs/briefs/p15-recheck.md | main f7017ad, read-only | a909d4b4fa4de13e0 | hands back |
+| the re-check's 4 small fixes (laz-1500): fast suite and real-core test, logs runs/p15/fix15b/ | .claude/worktrees/fix15b | main | run.sh ends; then merge |
 | all live tests on the fixed tree (laz-1500), log runs/p15/livereg.log in .claude/worktrees/end15 | Mac lock | main | the log has its last line |
 | v1.5.0 fresh-clone check (laz-1400), log runs/p14/pc15b/clone5.out | PC, lock D:/lazpy/p8/pc.lock | main | prints clone_check rc |
 

@@ -38,6 +38,9 @@ frames and reads both back in the guest (the test app), and the install sha it s
   planted faults RED. New test_p15_open_frame_live.py on the real core (Mac): "2 passed"; without the Emulator half "1 failed" (A went down again
   with the touch), without the holder half "1 failed" (the combo is not let go). `up all` lets go of keys only; touch and sticks need the 1-frame
   combo in USING.md, proven by the same test. Opus re-check and the live tests on f7017ad are running.
+- 2026-12-22 02:36 opus re-check (docs/reviews/p15-recheck.md): SHIP WITH CHANGES, the first-frame rule is right. Its 4 small changes, and the older
+  suspicion that a stop before the first frame with the automatic shot ends the session, are fixed in lane fix15b (tests, each RED without its fix
+  on the fake); fast suite and the real-core test are running.
 
 ## Pointers
 - Plan section: docs/plans/phase-15.md (brief docs/briefs/p15-plan.md)
