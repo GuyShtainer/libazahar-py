@@ -270,11 +270,20 @@ def scenario_f() -> None:
     report("f4", text[-1].startswith("exit f=200 "), f"last line {text[-1][:40]!r}")
 
 
+def exported_names_text(core: str) -> str:
+    """The exported symbol names, one per line, the Mach-O way with a leading underscore: ``nm -gU`` on macOS; on Linux
+    ``nm -D --defined-only`` (no underscore, maybe an ``@VERSION`` tail), the underscore put back."""
+    if sys.platform.startswith("linux"):
+        raw = subprocess.run(["nm", "-D", "--defined-only", core], capture_output=True, text=True, check=False).stdout
+        return "\n".join("_" + x.split()[-1].split("@")[0] for x in raw.splitlines() if x.strip())
+    return subprocess.run([NM, "-gU", core], capture_output=True, text=True, check=False).stdout
+
+
 def core_kind(core: str, want: str) -> str:
-    """auto: ``nm -gU`` lists _lazpy_read_memory -> lazpy, else stock."""
+    """auto: the exports list _lazpy_read_memory -> lazpy, else stock."""
     if want != "auto":
         return want
-    out = subprocess.run([NM, "-gU", core], capture_output=True, text=True, check=False).stdout
+    out = exported_names_text(core)
     return "lazpy" if "_lazpy_read_memory" in out else "stock"
 
 

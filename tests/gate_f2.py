@@ -206,7 +206,7 @@ def keyblob_findings(build_dir: Path, core: Path, src_root: Path, tree: Path, re
     if core.is_file():
         bad += _window_findings(core.read_bytes(), src_root)
         bad += _strings_findings(core, pin.get("OPENSSL_VERSION", "?"), suffix)
-        libs = run_text([OTOOL, "-L", str(core)])
+        libs = "\n".join(linkage(core))
         bad += [f"otool: links {m}" for m in sorted(set(re.findall(r"lib(?:ssl|crypto)[\w.-]*", libs)))]
     link = build_dir / "build" / "src" / "citra_libretro" / "CMakeFiles" / "citra_libretro.dir" / "link.txt"
     link_text = link.read_text(errors="replace") if link.is_file() else ""
@@ -235,7 +235,7 @@ def keyblob_records(build_dir: Path, core: Path, src_root: Path, tree: Path, rep
     frameworks = re.findall(r"-framework\s+(\S+)", text)
     libs = re.findall(r"(?<!\S)-l(\S+)", text)
     out.append(f"link line -framework: {frameworks}; -l: {libs}")
-    out.append("otool -L: " + " | ".join(x.strip().split(" (")[0] for x in run_text([OTOOL, "-L", str(core)]).splitlines()[1:]))
+    out.append("otool -L: " + " | ".join(linkage(core)))
     log = build_dir / "build.log"
     out.append("'built for newer 'macOS' version' lines in build.log: " +
                str(sum("built for newer 'macOS' version" in x for x in log.read_text(errors="replace").splitlines()) if log.is_file() else "no log"))
@@ -249,7 +249,20 @@ def def_names(src_root: Path) -> list[str]:
 
 
 def exported(core: Path) -> set[str]:
+    """The exported names with the Mach-O leading underscore: ``nm -gU`` on macOS; on Linux ``nm -D --defined-only``
+    (bare names, maybe an ``@VERSION`` tail), the underscore put back so the lists do not change."""
+    if sys.platform.startswith("linux"):
+        raw = run_text(["nm", "-D", "--defined-only", str(core)])
+        return {"_" + x.split()[-1].split("@")[0] for x in raw.splitlines() if x.strip()}
     return {x.split()[-1] for x in run_text([NM, "-gU", str(core)]).splitlines() if x.strip()}
+
+
+def linkage(core: Path) -> list[str]:
+    """What the core links against: ``otool -L`` on macOS (the first line is the file name); on Linux the NEEDED
+    entries of ``readelf -d``."""
+    if sys.platform.startswith("linux"):
+        return re.findall(r"Shared library: \[([^\]]+)\]", run_text(["readelf", "-d", str(core)]))
+    return [x.strip().split(" (")[0] for x in run_text([OTOOL, "-L", str(core)]).splitlines()[1:]]
 
 
 LAZPY_EXTRA = ["_lazpy_read_memory", "_lazpy_write_memory", "_lazpy_movie_play", "_lazpy_threads",

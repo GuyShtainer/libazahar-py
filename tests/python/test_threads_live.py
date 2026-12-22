@@ -95,6 +95,9 @@ def needs_rev2(core: Path) -> None:
     """Skip on a core without patch 0009 (lazpy.1), unless LAZ_REQUIRE_EMULATOR=1 (then fail)."""
     if sys.platform == "win32":                             # no nm: the export name sits in the PE export table
         out = "_lazpy_threads" if "lazpy_threads" in pe_exports(core) else ""
+    elif sys.platform.startswith("linux"):                  # bare names in the dynamic table
+        out = subprocess.run(["nm", "-D", "--defined-only", str(core)], capture_output=True, text=True, check=False).stdout
+        out = out.replace(" lazpy_threads", " _lazpy_threads")
     else:
         out = subprocess.run(["nm", "-gU", str(core)], capture_output=True, text=True, check=False).stdout
     if "_lazpy_threads" not in out:
@@ -152,7 +155,7 @@ def text_range() -> Tuple[int, int]:
     if sys.platform == "win32":
         return elf_info(ELF)[1]
     out = subprocess.run(["objdump", "-h", str(ELF)], capture_output=True, text=True, check=True).stdout
-    match = re.search(r"^\s*\d+ \.text\s+([0-9a-f]+) ([0-9a-f]+)", out, re.M)
+    match = re.search(r"^\s*\d+ \.text\s+([0-9a-f]+)\s+([0-9a-f]+)", out, re.M)
     assert match, "no .text in the test app's section headers"
     start = int(match.group(2), 16)
     return start, start + int(match.group(1), 16)
