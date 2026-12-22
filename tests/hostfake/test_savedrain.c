@@ -1,6 +1,6 @@
 /* test_savedrain.c: host/state.c against a fake core (laz-1104, review F13): a raw-state save and a raw-state load each
  * drain exactly once, i.e. call retro_serialize_size once. The fake core counts the calls; the frame counters and the
- * log are stubbed. Built by `make test-host` as build/test-savedrain (macOS half only). */
+ * log are stubbed. Built by `make test-host` as build/test-savedrain. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,15 +9,17 @@
 
 #include "azh_internal.h"
 #include "azh_pure.h"
+#include "fake_compat.h"
 
 azh_state azh_g;
 
-static int failed;
+static int failed, checks;
 static int size_calls, ser_calls, unser_calls;
 static int64_t frames, vblanks;
 
 static void check(int ok, const char *what)
 {
+    checks++;
     if (ok == 0) {
         printf("FAIL %s\n", what);
         failed++;
@@ -93,17 +95,18 @@ int azh__dbg_stopped(void) { return 0; }
 
 int main(void)
 {
-    char app[] = "/tmp/laz-savedrain-XXXXXX";
-    int fd = mkstemp(app);
+    char app[FAKE_TMP_CAP];
+    int fd;
     void *buf = NULL;
     size_t len = 0;
     int32_t k = -1;
 
-    if (fd < 0) {
+    fake_tmp(app, sizeof app, "laz-savedrain-XXXXXX");
+    fd = mkstemp(app);
+    if (fd < 0 || write(fd, "app", 3) != 3) {
         printf("FAIL cannot make a temp app file\n");
         return 1;
     }
-    (void)write(fd, "app", 3);
     close(fd);
     azh_g.phase = AZH_PH_BOOTED;
     azh_g.core.serialize_size = fake_size;
@@ -123,6 +126,6 @@ int main(void)
     check(unser_calls == 1, "a raw load unserializes once");
     azh__state_mem_free(buf);
     (void)unlink(app);
-    printf("test-savedrain: %d failed\n", failed);
+    printf("test-savedrain: %d checks, %d failed\n", checks, failed);
     return failed == 0 ? 0 : 1;
 }

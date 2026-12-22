@@ -1,9 +1,8 @@
 /* test_guestbind.c: host/guestdev.c against fake cores (laz-1600, lane H): the binding of the five exports (none 0, three
  * of five -1, all five 1), the order of checks of the five device calls and azh_events, the frozen texts, and the event
  * list's life (used once, dropped after an error, "frame N:" text, an event at frame 1 with a frame open refused and one at
- * frame 2 accepted). The fake cores are build/fakecore-{all,three,none}.dylib (tests/hostfake/fakecore_guest.c). The rest of
- * the host is stubbed. Built by `make test-host` as build/test-guestbind (macOS half only). */
-#include <dlfcn.h>
+ * frame 2 accepted). The fake cores are build/fakecore-{all,three,none}.{dylib,dll,so} (tests/hostfake/fakecore_guest.c). The rest of
+ * the host is stubbed. Built by `make test-host` as build/test-guestbind. */
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -11,15 +10,17 @@
 
 #include "azh_internal.h"
 #include "azh_pure.h"
+#include "fake_compat.h"
 
 azh_state azh_g;
 
-static int failed;
+static int failed, checks;
 static char last_err[256];
 static int midframe;
 
 static void check(int ok, const char *what)
 {
+    checks++;
     if (ok == 0) {
         printf("FAIL %s (last error: %s)\n", what, last_err);
         failed++;
@@ -233,9 +234,9 @@ static void test_events(void *all)
 
 int main(void)
 {
-    void *all = open_core("build/fakecore-all.dylib");
-    void *three = open_core("build/fakecore-three.dylib");
-    void *none = open_core("build/fakecore-none.dylib");
+    void *all = open_core("build/fakecore-all" FAKE_EXT);
+    void *three = open_core("build/fakecore-three" FAKE_EXT);
+    void *none = open_core("build/fakecore-none" FAKE_EXT);
 
     if (all == NULL || three == NULL || none == NULL) {
         return 1;
@@ -243,6 +244,6 @@ int main(void)
     test_bind(all, three, none);
     test_order(all, none);
     test_events(all);
-    printf("test-guestbind: %d failed\n", failed);
+    printf("test-guestbind: %d checks, %d failed\n", checks, failed);
     return failed == 0 ? 0 : 1;
 }
