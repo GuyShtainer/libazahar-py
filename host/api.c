@@ -670,6 +670,7 @@ static int run_checked(const int32_t *inputs, int32_t n, const azh_batch *b, azh
     int rc;
 
     assert(azh_g.phase >= AZH_PH_NONE && azh_g.phase <= AZH_PH_DEAD);
+    azh__net_batch_begin();                     /* ABI 11: first, so a refused call leaves no packets of the last batch */
     if (azh_g.phase != AZH_PH_BOOTED) {
         return azh_fail(AZH_E_ORDER, "azh_run: needs a successful azh_boot");
     }
@@ -687,11 +688,10 @@ static int run_checked(const int32_t *inputs, int32_t n, const azh_batch *b, azh
     if (azh__input_validate(inputs, n, b->frames, err, sizeof err) != AZH_OK) {
         return azh_fail(AZH_E_ARG, "azh_run: %s", err);
     }
-    azh__net_batch_begin();                     /* ABI 11: the last batch's packets are gone; a failed batch leaves none */
     memset(out, 0, sizeof *out);
     rc = azh_run_batch_inputs(inputs, n, b, out);
     if (rc != AZH_OK) {
-        azh__net_batch_begin();
+        azh__net_batch_begin();                 /* a failed batch leaves none either */
     }
     return rc;
 }
