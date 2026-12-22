@@ -43,3 +43,4 @@ Read this part only when you work on this item.
 - Way round it until then: boot and walk to the place, instead of restoring, when the app must open a new file.
 - Way round it, better: restore in the same workdir path as the run that saved it. Two copies started from one state in other workdirs share the saver's folder.
 - NAND, save data and ext-save paths have the same code but were not tested. Both peer sessions that use states were told on 2026-12-22.
+- 2026-12-22 11:21 plan section: `docs/plans/phase-16-b.md` 2 (patch 0025, changes the load only, so older states are repaired too; the Python sidecar of lane p16-sd is dropped, its test app kept). Not reviewed yet.

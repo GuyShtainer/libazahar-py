@@ -20,7 +20,7 @@ The gate section of the phase 16 plan, once written.
 none yet
 
 ## Pointers
-- Plan: part A `docs/plans/phase-16-a.md` (not reviewed yet); part B is being written
+- Plan: part A `docs/plans/phase-16-a.md` and part B `docs/plans/phase-16-b.md`; the one review is running (brief `docs/briefs/p16-review.md`)
 - Brief: `docs/briefs/p16-facts.md`
 - Review: none yet
 

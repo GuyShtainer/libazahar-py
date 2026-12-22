@@ -32,3 +32,4 @@ Read this part only when you work on this item. Blockers, numbers and Guy's word
   own patches applied cleanly on Linux before. The old Linux port is not in this repo: redo about 13 edits from the notes the report names.
   Azahar's own Linux recipe is gcc-12 with LTO off. Runs without a GPU on lavapipe. A worker outlives a dead parent until its batch ends (no kqueue): fix it in the port.
 - Recommended there: source only first. A release file needs Guy's own yes.
+- 2026-12-22 11:21 plan section: `docs/plans/phase-16-b.md` 5 (no core patch; host and fast tests in a local container first, then CI, which needs Guy's push grant). Not reviewed yet.
