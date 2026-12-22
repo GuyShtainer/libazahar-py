@@ -227,6 +227,8 @@ class Holder:
         self.ended = False
         self.pending: List[Any] = []                        # trailing releases not yet sent: they go in at frame 1 of the next run
         self.recipe_failed = False                          # the last recipe flush failed (D7): replies say so until one works
+        self.last_json_failed = False                       # the last write of last.json failed: ``last`` refuses until one works
+        self.recipe_incomplete: List[int] = []              # segments whose file lacks entries (the flush before a new segment failed)
         self.base_total = 0
         self.keep = False
         self.end_req: Optional[Tuple[str, Dict[str, Any]]] = None
@@ -381,6 +383,8 @@ class Holder:
     def _new_segment(self, base: int, state: Optional[str], first: bool = False, reset_sd: Optional[Path] = None) -> None:
         """Start the next recipe file. ``reset_sd`` is the SD snapshot a reset took (D4): the segment replays as a boot
         from that SD, so its ``# reset-sd:`` line makes ``live recipe`` pass it as ``--sd-seed``."""
+        if self.recipe is not None and not self._flush_recipe():
+            self.recipe_incomplete.append(self.segment)      # the old file lacks entries for good: replies and the end record say which
         self.segment += 1
         cfg = self.session
         header = [f"# libazahar live recipe, session {self.name}, segment {self.segment}",
@@ -564,6 +568,8 @@ class Holder:
             self.end_req = ("crashed", {"error": f"{type(exc).__name__}: {exc}"})
         if self.recipe_failed:
             reply["recipe_failed"] = True
+        if self.recipe_incomplete:
+            reply["recipe_incomplete"] = list(self.recipe_incomplete)
         if self.end_req is not None:
             reason, fields = self.end_req
             self._end(reason, conn=conn, reply=reply, **fields)
@@ -581,8 +587,10 @@ class Holder:
         and the reply says ``last_json_failed`` (D7)."""
         try:
             _write_json(self.dir / "last.json", reply)
+            self.last_json_failed = False
         except Exception as exc:
             _log(f"holder: last.json failed: {type(exc).__name__}: {exc}")
+            self.last_json_failed = True                    # ``last`` refuses until a write works (a stale file may survive)
             reply["last_json_failed"] = True
             try:
                 os.unlink(self.dir / "last.json")
@@ -594,7 +602,11 @@ class Holder:
         """A reply that is small and always has ``error`` (so ``LiveSession.do`` raises it); for an end it keeps the reason."""
         error = reply.get("error")
         if not isinstance(error, dict):
-            error = {"class": "HostError", "message": "the reply could not be built (out of memory?); see holder.log"}
+            message = "the reply could not be built (out of memory?); see holder.log"
+            if reply.get("ok"):
+                message += ("; the call DID run (its inputs are in the guest and in the recipe): do not send it again, "
+                            "ask for status or last")
+            error = {"class": "HostError", "message": message}
         short: Dict[str, Any] = {"ok": False, "exit_code": reply.get("exit_code") or 13, "error": error}
         end = reply.get("end")
         if isinstance(end, dict):
@@ -1099,6 +1111,9 @@ class Holder:
                 "stopped": self.stopped}
 
     def _last(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        if self.last_json_failed:
+            raise ArgumentError("last.json could not be written after the latest call, so the file may show an older reply: "
+                                "last is refused until a later call writes it (see holder.log)")
         try:
             return json.loads((self.dir / "last.json").read_text(encoding="ascii"))
         except FileNotFoundError:
@@ -1162,18 +1177,24 @@ class Holder:
             total = self.emu.frame_total if self.emu is not None else self.last_total
         except Exception:
             total = self.last_total
+        recipe_ok = self._flush_recipe()                    # before the record is built, so the record can say it failed
         try:
             record = self._end_record(reason, total, fields)
+            if not recipe_ok:
+                record["recipe_failed"] = True
+            if self.recipe_incomplete:
+                record["recipe_incomplete"] = list(self.recipe_incomplete)
         except Exception as exc:                            # e.g. MemoryError: a short record beats none (D7)
             _log(f"holder: end record not built: {type(exc).__name__}: {exc}")
             record = {"reason": reason, "exit_code": EXIT_OF_REASON.get(reason, 13), "session": self.name,
                       "error": str(fields.get("error") or f"end record not built: {type(exc).__name__}: {exc}")}
+            if not recipe_ok:
+                record["recipe_failed"] = True
         wrote = self._quietly("end.json", lambda: _write_json(self.dir / "end.json", record))     # 1
         if conn is not None and reply is not None:                          # 2
             reply["end"] = record
             self._quietly("reply", lambda: self._send(conn, reply))
         self._quietly("emulator", lambda: self.emu is not None and self.emu.close())    # 3
-        self._flush_recipe()
         self._quietly("listener", self._close_listener)                     # 4
         if self.slot is not None:                                           # 5
             self._quietly("slot", self._release_live_slot)
