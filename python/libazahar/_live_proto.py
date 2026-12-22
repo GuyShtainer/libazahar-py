@@ -10,17 +10,27 @@ shot reply, and ``stereo`` and ``mic`` in the ``status`` reply.
 Protocol 6: the regs, step, break, watch and continue ops, the ``home`` step, the ``home`` and ``exact_watch`` keys of
 session.json, ``stopped`` in ``status``.
 Protocol 7: the ``combo`` step.
+Protocol 8: the ``camera`` and ``nfc`` ops, the ``camera`` key of session.json (``live start --camera``), and ``camera``
+and ``nfc`` in ``status``.
 """
 from __future__ import annotations
 
+import hashlib
 from typing import Any, Dict
 
 from .errors import ArgumentError
 
-__all__ = ["LIVE_PROTOCOL", "SEARCH_SHOW", "session_protocol", "require", "restart_message"]
+__all__ = ["LIVE_PROTOCOL", "SEARCH_SHOW", "session_protocol", "require", "restart_message", "CAMERA_DIR", "NFC_DIR",
+           "copy_name"]
 
-LIVE_PROTOCOL = 7
+LIVE_PROTOCOL = 8
 SEARCH_SHOW = 200            # the addresses a ``search`` reply lists; the holder keeps them all for ``narrow``
+CAMERA_DIR, NFC_DIR = "camera", "nfc"      # the session folder's copies of pictures and tag files; the recipe names them
+
+
+def copy_name(data: bytes, suffix: str) -> str:
+    """The name of a session's copy of a picture or tag file: the first 12 hex digits of its sha256, then ``suffix``."""
+    return hashlib.sha256(data).hexdigest()[:12] + suffix
 
 
 def session_protocol(config: Dict[str, Any]) -> int:

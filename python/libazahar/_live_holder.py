@@ -7,6 +7,7 @@ pending reply, the emulator, the socket, the live slot, the slim-down, and ``hol
 """
 from __future__ import annotations
 
+import base64
 import faulthandler
 import hashlib
 import json
@@ -27,8 +28,9 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from . import _abi, _slots
 from . import elf as _elf
 from ._live_sd import SdReport, check_rel, copy_out, guard, populate
-from ._live_proto import LAST_FAILED_MARK, LAST_REFUSED, LIVE_PROTOCOL, SEARCH_SHOW
+from ._live_proto import CAMERA_DIR, LAST_FAILED_MARK, LAST_REFUSED, LIVE_PROTOCOL, NFC_DIR, SEARCH_SHOW, copy_name
 from ._live_steps import MAX_FRAMES, Compiled, _held_by, compile_steps
+from ._picture_in import camera_ids
 from .emulator import Emulator, sd_folder
 from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostError, HostTimeout, LibAzaharError,
                      NeedsLazpyCore, SlotTimeout, StateError, newest_shots)
@@ -138,9 +140,13 @@ def _item_kwargs(item: Any) -> Dict[str, Any]:
 
 
 def _open_frame(result: Any) -> int:
-    """1 when ``result`` is a debug stop with 0 frames: that stop always left frame 1 open (host/run.c), so frame 1's
-    input records are in the guest although no frame ran; else 0."""
-    return 1 if result is not None and getattr(result, "stop", None) is not None and result.frames == 0 else 0
+    """1 when ``result`` (None when the run raised) is a debug stop that left the frame after its last whole one open
+    (``RunResult.frame_open``, the host's own word): that frame's input records are in the guest although it did not
+    finish; else 0."""
+    return getattr(result, "frame_open", 0)
+
+
+LENSES = {camera_ids(which)[0]: which for which in ("outer_right", "inner", "outer_left")}     # lens id -> its own name
 
 
 class Recipe:
@@ -233,6 +239,7 @@ class Holder:
         self.keep = False
         self.end_req: Optional[Tuple[str, Dict[str, Any]]] = None
         self.serve_lock = threading.Lock()
+        self.pictures: Dict[int, str] = {}                  # lens id -> "PATH sha256=HEX" of the picture it shows now
         self._table: Optional[Dict[str, Any]] = None       # the ELF's symbols, read at the first peek
         self.results: Any = None                            # the last ``search``'s SearchResults, kept for ``narrow``
         self.idle_since = time.monotonic()
@@ -314,6 +321,10 @@ class Holder:
             extra["home"] = True
         if cfg.get("exact_watch"):
             extra["exact_watch"] = True
+        if cfg.get("camera"):
+            extra["camera"] = {which: Path(path) for which, path in cfg["camera"]}
+            for which, path in cfg["camera"]:
+                self.pictures.update(dict.fromkeys(camera_ids(which), f"{path} sha256={_file_sha256(path)}"))
         self.emu = self.factory(cfg["app"], self.dir, sd_seed=None, state=state, elf=cfg.get("elf"),
                                 boot_timeout=float(cfg["boot_timeout"]), **extra)
         if state is not None:
@@ -396,6 +407,7 @@ class Holder:
                   *([f"# keyboard-text: {cfg['keyboard_text']}"] if cfg.get("keyboard_text") is not None else []),
                   *(["# stereo: on"] if cfg.get("stereo") else []),
                   *([f"# mic: {cfg['mic']} sha256={_file_sha256(cfg['mic'])}"] if cfg.get("mic") else []),
+                  *[f"# camera: {LENSES[cam]}={text}" for cam, text in sorted(self.pictures.items())],
                   *(["# motion: on", f"# caveat: {GYRO_CAVEAT}"] if cfg.get("motion") else []),
                   *[f"# sd-file: {s}={r}" for s, r in cfg["sd_files"]],
                   *[f"# sd-link: {s}={r}" for s, r in cfg["sd_links"]],
@@ -651,7 +663,7 @@ class Holder:
         handlers = {"do": self._do, "shot": self._shot, "save_state": self._save_state, "load_state": self._load_state,
                     "peek": self._peek, "domains": self._domains, "search": self._search, "reset": self._reset, "threads": self._threads,
                     "regs": self._regs, "step": self._step, "break": self._break, "watch": self._watchpoint,
-                    "continue": self._continue, "copy_sd": self._copy_sd, "status": self._status, "last": self._last, "stop": self._stop}
+                    "continue": self._continue, "camera": self._camera, "nfc": self._nfc, "copy_sd": self._copy_sd, "status": self._status, "last": self._last, "stop": self._stop}
         if op not in handlers:
             raise ArgumentError(f"unknown op {op!r}")
         return handlers[op](args)
@@ -1006,6 +1018,91 @@ class Holder:
         reply["op"] = "continue"
         return reply
 
+    def _give_copy(self, folder: str, suffix: str, path: str, give: Callable[[Path], None]) -> Tuple[Path, str]:
+        """Copy the file ``path`` into the session's ``folder`` and call ``give`` with the copy; returns the copy and its
+        sha256. When the emulator refuses it no new copy stays, and the refusal names the caller's file."""
+        try:
+            data = Path(path).read_bytes()
+        except OSError as exc:
+            raise ArgumentError(f"{path} cannot be read: {exc.strerror or exc}") from exc
+        copy = self.dir / folder / copy_name(data, suffix)
+        known = copy.exists()
+        part = copy.with_name(copy.name + ".tmp")
+        try:
+            copy.parent.mkdir(mode=0o700, exist_ok=True)
+            part.write_bytes(data)
+            os.replace(part, copy)
+        except OSError as exc:                              # a full disk: the emulator got nothing and the session lives
+            part.unlink(missing_ok=True)
+            raise StateError(f"{path} cannot be copied into the session: {exc.strerror or exc}") from exc
+        try:
+            give(copy)
+        except BaseException as exc:
+            if not known:
+                copy.unlink(missing_ok=True)
+            if isinstance(exc, ArgumentError):
+                raise ArgumentError(str(exc).replace(str(copy), path).replace(copy.name, Path(path).name)) from exc
+            raise
+        return copy, hashlib.sha256(data).hexdigest()
+
+    def _note_change(self, key: str, text: str) -> int:
+        """Record a camera or tag change in the recipe as ``# key: FRAME text``; returns FRAME, the first that sees it."""
+        assert self.recipe is not None
+        frame = self._session_frame() + 1
+        self.recipe.comment(f"{key}: {frame} {text}")
+        self._flush_recipe()
+        return frame
+
+    def _camera(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live camera``: show the picture file ``path`` (null: black) on the lenses of ``which`` from the next frame on."""
+        self._refuse_while_stopped()
+        path, which = args.get("path"), args.get("which", "all")
+        if path is not None and (not isinstance(path, str) or not path):
+            raise ArgumentError("camera: path must be a file or null")
+        lenses = camera_ids(which)
+        if path is None:
+            self.emu.set_camera(None, which)
+            for cam in lenses:
+                self.pictures.pop(cam, None)
+            return self._debug_reply("camera", which=which, picture=None, frame=self._note_change("camera-at", f"{which} none"))
+        copy, digest = self._give_copy(CAMERA_DIR, ".png", path, lambda file: self.emu.set_camera(file, which))
+        shown = f"{copy} sha256={digest}"
+        self.pictures.update(dict.fromkeys(lenses, shown))
+        return self._debug_reply("camera", which=which, picture=str(copy), frame=self._note_change("camera-at", f"{which} {shown}"))
+
+    def _nfc(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live nfc``: ``do`` is place (the tag file ``path``), remove, read or state. A remove and a read reply with the
+        tag's bytes (``data``, base64) and their ``sha256``; only a place and a remove are changes the recipe records."""
+        self._refuse_while_stopped()
+        mode, path = args.get("do"), args.get("path")
+        if mode == "place":
+            if not isinstance(path, str) or not path:
+                raise ArgumentError("nfc place needs a tag file")
+            copy, digest = self._give_copy(NFC_DIR, ".bin", path, self.emu.nfc_place)
+            frame = self._note_change("nfc-at", f"{copy} sha256={digest}")
+            return self._debug_reply("nfc", mode=mode, tag=str(copy), frame=frame)
+        if mode == "state":
+            now = self.emu.nfc_state()
+            return self._debug_reply("nfc", mode=mode, state=now.state, tag_on=now.tag_on)
+        if mode not in ("remove", "read"):
+            raise ArgumentError("nfc: do must be place, remove, read or state")
+        data = self.emu.nfc_remove() if mode == "remove" else self.emu.nfc_read()
+        reply = self._debug_reply("nfc", mode=mode, data=base64.b64encode(data).decode("ascii"),
+                                  sha256=hashlib.sha256(data).hexdigest())
+        if mode == "remove":
+            reply["frame"] = self._note_change("nfc-at", "none")
+        return reply
+
+    def _nfc_status(self) -> Optional[Dict[str, Any]]:
+        """The reader's state for ``status``; None at a debug stop, on a core without the calls and when it cannot be read."""
+        if self.stopped is not None:
+            return None
+        try:
+            now = self.emu.nfc_state()
+        except LibAzaharError:
+            return None
+        return {"state": now.state, "tag_on": now.tag_on}
+
     def _save_wav(self, result: Any, number: int) -> Optional[Dict[str, Any]]:
         """The batch's audio as ``shots/do-NNNN.wav`` (None when the core gave no samples, e.g. after a guest exit)."""
         samples = result.audio
@@ -1120,7 +1217,7 @@ class Holder:
                 "idle_s": round(time.monotonic() - self.idle_since, 1), "segment": self.segment, "protocol": LIVE_PROTOCOL,
                 "stereo": bool(self.session.get("stereo")), "mic": self.session.get("mic"),
                 "home": bool(self.session.get("home")), "exact_watch": bool(self.session.get("exact_watch")),
-                "stopped": self.stopped}
+                "stopped": self.stopped, "camera": [LENSES[cam] for cam in sorted(self.pictures)], "nfc": self._nfc_status()}
 
     def _last(self, args: Dict[str, Any]) -> Dict[str, Any]:
         if self.last_json_failed:

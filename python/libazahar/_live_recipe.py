@@ -11,12 +11,14 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from ._cli import split_which
 from .errors import ArgumentError, SessionNotFound
 
 __all__ = ["recipe_reply", "session_folder"]
 
 _DO = re.compile(r"^# do \d+ frames \d+\.\.(\d+):")
 _DRAIN = re.compile(r"^# save-state .* drain frames \d+\.\.(\d+) not exact$")
+_AT = re.compile(r"^# (?:camera|nfc)-at: (\d+) ")
 _EXACT = re.compile(r"^# exact-inputs: (on|off); stop-on-fault: (on|off)")
 _FILE = re.compile(r"^recipe-(\d+)\.txt$")
 _DRAIN_NOTE = ("a save-state drains guest frames the recipe does not hold: the replay can differ from the live "
@@ -59,8 +61,13 @@ def _frames_run(lines: List[str]) -> Tuple[int, bool]:
 
 
 def _trim(lines: List[str], top: int) -> List[str]:
-    """The comments and the records of frames 1..``top``; a later record (the trailing release) is dropped."""
-    return [line for line in lines if line.startswith("#") or not line.strip() or 1 <= int(line.split()[0]) <= top]
+    """The comments and the records of frames 1..``top``; a later record (the trailing release) is dropped, and so is a
+    ``camera-at`` or ``nfc-at`` line of a later frame (a change after the last frame that ran)."""
+    def keep(line: str) -> bool:
+        if (match := _AT.match(line)):
+            return int(match.group(1)) <= top
+        return line.startswith("#") or not line.strip() or 1 <= int(line.split()[0]) <= top
+    return [line for line in lines if keep(line)]
 
 
 def _pair_flags(lines: List[str], key: str, flag: str) -> List[str]:
@@ -70,7 +77,22 @@ def _pair_flags(lines: List[str], key: str, flag: str) -> List[str]:
     return out
 
 
+def _device_flags(lines: List[str]) -> List[str]:
+    """``--camera``, ``--camera-at`` and ``--nfc-at`` from the ``camera``, ``camera-at`` and ``nfc-at`` lines."""
+    out: List[str] = []
+    for text in _values(lines, "camera"):                           # WHICH=PATH sha256=HEX
+        out += ["--camera", _file_and_hash(text)[0]]
+    for text in _values(lines, "camera-at"):                        # FRAME WHICH PATH sha256=HEX, or FRAME WHICH none
+        frame, which, rest = text.split(" ", 2)
+        out += ["--camera-at", f"{frame}:{which}={_file_and_hash(rest)[0]}"]
+    for text in _values(lines, "nfc-at"):                           # FRAME PATH sha256=HEX, or FRAME none
+        frame, rest = text.split(" ", 1)
+        out += ["--nfc-at", f"{frame}:{_file_and_hash(rest)[0]}"]
+    return out
+
+
 def _argv(lines: List[str], segment: int, top: int, trimmed: Path) -> List[str]:
+    """The replay command of a recipe's ``lines``, already cut to ``top`` frames; ``trimmed`` is the file they are in."""
     apps = _values(lines, "app")
     if not apps:
         raise ArgumentError("the recipe has no app line")
@@ -90,6 +112,7 @@ def _argv(lines: List[str], segment: int, top: int, trimmed: Path) -> List[str]:
     argv += ["--stereo"] * ("on" in _values(lines, "stereo"))       # live start --stereo: the right eye is saved too
     for text in _values(lines, "mic"):                              # live start --mic: the session's copy of the WAV
         argv += ["--mic", text.rpartition(" sha256=")[0] or text]
+    argv += _device_flags(lines)                                    # the session's copies of the pictures and tag files
     argv += ["--motion"] * ("on" in _values(lines, "motion"))       # live start --motion: the 15-field records reach the guest
     if segment == 1:
         seed = (_values(lines, "seed") or ["none"])[0].split(" (a replay")[0]
@@ -102,12 +125,30 @@ def _argv(lines: List[str], segment: int, top: int, trimmed: Path) -> List[str]:
     return argv
 
 
+def _file_and_hash(text: str) -> Tuple[str, str]:
+    """``PATH sha256=HEX`` as ``(path, hex)``; without a hash the hex is empty."""
+    path, sep, digest = text.rpartition(" sha256=")
+    return (path, digest) if sep else (text, "")
+
+
 def _hash_caveat(lines: List[str], key: str, what: str) -> List[str]:
     """m11: a caveat when the file a header line names (``# key: PATH sha256=HEX``) now differs from the recorded
     sha256, or is gone. ``what`` names it in the message."""
     values = _values(lines, key)
-    path, sep, want = values[0].rpartition(" sha256=") if values else ("", "", "")
-    if not sep:
+    return _file_caveat(*_file_and_hash(values[0]), what, "build" if key == "app" else "feed") if values else []
+
+
+def _device_caveats(lines: List[str]) -> List[str]:
+    """The same caveat for every ``camera``, ``camera-at`` and ``nfc-at`` line, once per file."""
+    named = [(split_which(text)[1], "camera picture", "picture") for text in _values(lines, "camera")]
+    named += [(text.split(" ", 2)[2], "camera picture", "picture") for text in _values(lines, "camera-at")]
+    named += [(text.split(" ", 1)[1], "tag file", "tag") for text in _values(lines, "nfc-at")]
+    return [caveat for text, what, noun in dict.fromkeys(named) for caveat in _file_caveat(*_file_and_hash(text), what, noun)]
+
+
+def _file_caveat(path: str, want: str, what: str, noun: str) -> List[str]:
+    """The caveat for one file and its recorded sha256 (none when ``want`` is empty)."""
+    if not want:
         return []
     try:
         digest = hashlib.sha256()
@@ -118,7 +159,7 @@ def _hash_caveat(lines: List[str], key: str, what: str) -> List[str]:
         return [f"the {what} {path} cannot be read now: the replay will not run until it is back"]
     if digest.hexdigest() != want:
         return [f"the {what} {path} has changed since the session (sha256 {digest.hexdigest()[:12]}.. now, "
-                f"{want[:12]}.. recorded): the replay runs a different {'build' if key == 'app' else 'feed'}"]
+                f"{want[:12]}.. recorded): the replay runs a different {noun}"]
     return []
 
 
@@ -149,8 +190,10 @@ def recipe_reply(name: str, segment: Optional[int] = None, out: Optional[Path] =
         raise ArgumentError(f"segment {chosen} ran no frames")
     path = Path(out) if out is not None else folder / f"recipe-{chosen}-T{top}.txt"
     path = path.resolve() if out is not None else path
-    path.write_text("\n".join(_trim(lines, top)) + "\n", encoding="utf-8")
+    lines = _trim(lines, top)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     argv = _argv(lines, chosen, top, path)
-    caveats = _values(lines, "caveat") + ([_DRAIN_NOTE] if drained else []) + _app_caveat(lines) + _hash_caveat(lines, "mic", "mic file")
+    caveats = _values(lines, "caveat") + ([_DRAIN_NOTE] if drained else []) + _app_caveat(lines) + \
+        _hash_caveat(lines, "mic", "mic file") + _device_caveats(lines)
     return {"ok": True, "exit_code": 0, "op": "recipe", "session": name, "segment": chosen, "frames": top,
             "path": str(path), "command": argv, "command_text": _text(argv), "caveats": caveats}

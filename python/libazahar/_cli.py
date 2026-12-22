@@ -1,4 +1,5 @@
-"""The command line: ``python -m libazahar doctor`` and ``python -m libazahar run`` (docs/USING.md section 2a).
+"""The command line: ``python -m libazahar`` with ``doctor``, ``run``, ``info``, ``make-test-tag`` and ``live``
+(docs/USING.md sections 2a and 2b).
 
 Standard library only. Exit codes follow the table in USING section 3: 0 ok, 1 a failed check, 2 bad usage or
 argument, 3 boot failure, 10 guest exited, 11 guest error, 12 timed out, 13 worker or host crashed or could not run.
@@ -20,9 +21,11 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from . import __version__, _abi, _host, _paths, _slots, elf as _elf
 from . import _live_sd
-from .emulator import Emulator, sd_folder
-from .errors import ArgumentError, BootError, GuestError, HostTimeout, LibAzaharError
+from ._picture_in import WHICH, load_picture
+from .emulator import Emulator, _tag_bytes, sd_folder
+from .errors import ArgumentError, BootError, GuestError, HostTimeout, LibAzaharError, StateError
 from .inputs import Buttons, Circle, CStick, Item, Motion, Touch
+from .nfc import make_test_tag
 from .results import RunResult
 
 __all__ = ["main", "parse_script", "to_jsonable"]
@@ -33,6 +36,7 @@ DOCTOR_FRAMES = 60
 MAX_SCRIPT_LINE = 511
 INT32_MIN, INT32_MAX = -(1 << 31), (1 << 31) - 1
 _NUMBER = re.compile(r"^-?(0[xX][0-9a-fA-F]+|[0-9]+)$")
+_AT = re.compile(r"^([0-9]+):(.+)$", re.DOTALL)
 _SKIP = object()       # a value that is not JSON (an array or bytes): left out
 
 
@@ -157,6 +161,89 @@ def _print_watch(result: RunResult, args: argparse.Namespace) -> None:
 
 
 # ---- --break and --watchpoint (USING section 12d) ----
+# ---- --camera, --nfc and their -at forms (USING 12e, 12f); live.py and _live_recipe.py use these parsers too ----
+def split_which(text: str) -> Tuple[str, str]:
+    """``[WHICH=]FILE`` as ``(which, file)``. ``WHICH=`` counts only when it is a camera name, so ``a=b.png`` is a file."""
+    which, equals, path = text.partition("=")
+    if not equals or which not in WHICH:
+        which, path = "all", text
+    if not path:
+        raise UsageError(f"{text!r} names no file: write [WHICH=]FILE, WHICH one of {', '.join(WHICH)}")
+    return which, path
+
+
+def split_at(text: str, flag: str) -> Tuple[int, str]:
+    """``FRAME:REST`` as ``(frame, rest)``. FRAME is the digits before the first colon, so ``120:C:\\a.png`` works."""
+    match = _AT.match(text)
+    if match is None:
+        raise UsageError(f"{flag} {text!r}: write FRAME:FILE or FRAME:none, FRAME a batch frame number")
+    return int(match.group(1)), match.group(2)
+
+
+def camera_map(texts: Sequence[str]) -> Dict[str, Path]:
+    """The ``--camera`` texts as ``Emulator(camera=)`` takes them; UsageError for a name given twice (the Emulator
+    refuses names that overlap)."""
+    pictures: Dict[str, Path] = {}
+    for text in texts:
+        which, path = split_which(text)
+        if which in pictures:
+            raise UsageError(f"--camera names {which} twice: give one picture for each of {', '.join(WHICH)}")
+        pictures[which] = Path(path)
+    return pictures
+
+
+def _camera_events(texts: Sequence[str]) -> List[Tuple[int, Optional[Path], str]]:
+    """The ``--camera-at`` texts as ``(frame, file or None, which)``; ``none`` (a file of that name is ``./none``) is black."""
+    events: List[Tuple[int, Optional[Path], str]] = []
+    for text in texts:
+        frame, rest = split_at(text, "--camera-at")
+        which, path = split_which(rest)
+        events.append((frame, None if path == "none" else Path(path), which))
+    return events
+
+
+def _nfc_events(texts: Sequence[str]) -> List[Tuple[int, Optional[Path]]]:
+    """The ``--nfc-at`` texts as ``(frame, file or None)``; ``none`` takes the tag off."""
+    pairs = [split_at(text, "--nfc-at") for text in texts]
+    return [(frame, None if path == "none" else Path(path)) for frame, path in pairs]
+
+
+@dataclasses.dataclass(frozen=True)
+class _Devices:
+    """The camera and tag options of ``run``, parsed: the boot pictures and the two event lists."""
+    boot: Dict[str, Path]
+    camera: List[Tuple[int, Optional[Path], str]]
+    nfc: List[Tuple[int, Optional[Path]]]
+
+    @classmethod
+    def parse(cls, args: argparse.Namespace) -> "_Devices":
+        return cls(camera_map(args.camera), _camera_events(args.camera_at), _nfc_events(args.nfc_at))
+
+    def run_kwargs(self) -> Dict[str, Any]:
+        """The events as ``Emulator.run`` keywords, every file read now, so a bad one is refused before the boot."""
+        kwargs: Dict[str, Any] = {}
+        if self.camera:
+            kwargs["camera"] = [(frame, None if path is None else load_picture(path), which)
+                                for frame, path, which in self.camera]
+        if self.nfc:
+            kwargs["nfc"] = [(frame, None if path is None else _tag_bytes(path)) for frame, path in self.nfc]
+        return kwargs
+
+
+def _save_tag(emu: Emulator, out: Path) -> Optional[Path]:
+    """``--nfc-out``: write the bytes of the tag on the reader to ``out``. When there is nothing to read (no tag, a closed
+    emulator, an open frame) say so on stderr, write no file and return None."""
+    try:
+        if emu.closed:
+            raise StateError("the guest exited and the emulator is closed")
+        data = emu.nfc_read()
+    except StateError as exc:
+        print(f"--nfc-out: {out} not written: {exc}", file=sys.stderr)
+        return None
+    out.write_bytes(data)
+    return out
+
+
 def _break_target(text: str) -> Any:
     """One ``--break`` value: an address (0x hex or decimal) as an int, else a symbol name (``NAME`` or ``NAME+OFFSET``)."""
     if not text:
@@ -232,14 +319,22 @@ def exit_code_of(exc: BaseException) -> int:
     return EXIT_CRASHED          # HostCrashed, HostError, StateError, SlotTimeout and any other library error
 
 
-def _check_batch(frames: int, shots: Sequence[int], inputs: Sequence[Tuple[int, Item]]) -> None:
-    """Refuse a shot or an input frame outside 1..frames before anything boots (the Emulator would, after the boot)."""
+def _check_batch(frames: int, shots: Sequence[int], inputs: Sequence[Tuple[int, Item]],
+                 events: Sequence[Tuple[str, Sequence[int]]] = ()) -> None:
+    """Refuse a shot, input, camera or tag frame outside 1..frames before anything boots (the Emulator would, after the
+    boot). ``events`` is ``(flag, its frames as given)``; these may not fall either."""
     for shot in shots:
         if not 1 <= shot <= frames:
             raise ArgumentError(f"--shot {shot} is outside the batch frames 1..{frames}")
     for frame, _ in inputs:
         if not 1 <= frame <= frames:
             raise ArgumentError(f"the input script has frame {frame}, outside the batch frames 1..{frames}")
+    for flag, listed in events:
+        for before, frame in zip([1, *listed], listed):
+            if not 1 <= frame <= frames:
+                raise ArgumentError(f"{flag} frame {frame} is outside the batch frames 1..{frames}")
+            if frame < before:
+                raise ArgumentError(f"{flag} frame {frame} comes after frame {before}: list them in frame order")
 
 
 def _sd_pairs(args: argparse.Namespace) -> Tuple[List[Tuple[Path, str]], List[Tuple[Path, str]]]:
@@ -251,11 +346,11 @@ def _sd_pairs(args: argparse.Namespace) -> Tuple[List[Tuple[Path, str]], List[Tu
 
 
 def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir: Path,
-              watch: List[Tuple[int, int]]
-              ) -> Tuple[RunResult, Optional[Any], Optional[List[Dict[str, Any]]], Optional[Dict[str, Any]]]:
+              watch: List[Tuple[int, int]], devices: _Devices
+              ) -> Tuple[RunResult, Optional[Any], Optional[List[Dict[str, Any]]], Optional[Dict[str, Any]], Optional[Path]]:
     """Boot, run, save; returns the result, the SaveInfo (None unless ``--save`` and the guest did not exit and did not
     stop on a debug stop, where a save would be refused), the ``--domains`` rows (None without the flag or after a guest
-    exit) and the registers of a debug stop (None without one)."""
+    exit), the registers of a debug stop (None without one) and the ``--nfc-out`` file (None when none was written)."""
     files, links = _sd_pairs(args)
     placed = bool(files or links)           # --sd-file / --sd-link: the SD is built here, as the live holder builds it
     kwargs: Dict[str, Any] = {"state": args.state, "sd_seed": None if placed else args.sd_seed}
@@ -277,8 +372,12 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         kwargs["home"] = True
     if args.exact_watch:
         kwargs["exact_watch"] = True
+    if devices.boot:
+        kwargs["camera"] = devices.boot
+    if args.nfc is not None:
+        kwargs["nfc"] = args.nfc
     run_kwargs: Dict[str, Any] = {"watch": watch, "watch_every": args.watch_every} if watch else {}
-    run_kwargs.update(exact_inputs=args.exact_inputs, stop_on_fault=args.stop_on_fault)
+    run_kwargs.update(exact_inputs=args.exact_inputs, stop_on_fault=args.stop_on_fault, **devices.run_kwargs())
     sd = sd_folder(workdir)
     if placed and args.state is None:
         _live_sd.populate(sd, args.sd_seed, files, links)
@@ -293,8 +392,9 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         result = emu.run(args.frames, inputs=inputs, shots=args.shot, **run_kwargs)
         regs = _debug_stop(result, emu)
         domains = _domain_rows(emu) if args.domains else None
+        tag_file = _save_tag(emu, args.nfc_out) if args.nfc_out is not None else None   # before a save drains frames
         saved = emu.save_state(args.save) if args.save and not emu.closed and result.stop is None else None
-    return result, saved, domains, regs
+    return result, saved, domains, regs, tag_file
 
 
 def _domain_rows(emu: Emulator) -> Optional[List[Dict[str, Any]]]:
@@ -305,7 +405,8 @@ def _domain_rows(emu: Emulator) -> Optional[List[Dict[str, Any]]]:
 
 
 def _print_result(result: RunResult, saved: Optional[Any], workdir: Path, args: argparse.Namespace,
-                  domains: Optional[List[Dict[str, Any]]] = None, regs: Optional[Dict[str, Any]] = None) -> None:
+                  domains: Optional[List[Dict[str, Any]]] = None, regs: Optional[Dict[str, Any]] = None,
+                  tag_file: Optional[Path] = None) -> None:
     print(f"frames={result.frames} stop={result.stopped_by} first={result.first_frame} last={result.last_frame} "
           f"vblanks={result.vblanks} wall={result.wall_s:.3f}")
     for frame in sorted(result.shots):
@@ -325,6 +426,8 @@ def _print_result(result: RunResult, saved: Optional[Any], workdir: Path, args: 
         print(f"domain {row['name']} base={row['base']:#010x} size={row['size']:#x}")
     if saved is not None:
         print(f"saved k={saved.k} frame={saved.frame_total} path={saved.path}")
+    if tag_file is not None:
+        print(f"nfc-out: {tag_file}")
     print(f"workdir: {workdir}")
 
 
@@ -353,7 +456,11 @@ def command_run(args: argparse.Namespace) -> int:
     workdir: Optional[Path] = None
     try:
         inputs = parse_script(args.inputs) if args.inputs else []
-        _check_batch(args.frames, args.shot, inputs)
+        devices = _Devices.parse(args)
+        _check_batch(args.frames, args.shot, inputs, (("--camera-at", [event[0] for event in devices.camera]),
+                                                      ("--nfc-at", [event[0] for event in devices.nfc])))
+        if args.nfc_out is not None and not args.nfc_out.resolve().parent.is_dir():
+            raise UsageError(f"--nfc-out {args.nfc_out}: its folder does not exist")
         watch = _check_watch(args)
         _sd_pairs(args)
         for target in args.break_:
@@ -361,7 +468,7 @@ def command_run(args: argparse.Namespace) -> int:
         for text in args.watchpoint:
             _watchpoint_spec(text)
         workdir = Path(args.workdir) if args.workdir is not None else Path(tempfile.mkdtemp(prefix="libazahar-run-"))
-        result, saved, domains, regs = _run_once(args, inputs, workdir, watch)
+        result, saved, domains, regs, tag_file = _run_once(args, inputs, workdir, watch, devices)
     except LibAzaharError as exc:
         return _report_failure(args, exc, workdir)
     except OSError as exc:
@@ -377,9 +484,11 @@ def command_run(args: argparse.Namespace) -> int:
             body["watch"] = _watch_json(result)
         if args.domains:
             body["domains"] = domains
+        if args.nfc_out is not None:
+            body["nfc_out"] = None if tag_file is None else str(tag_file.resolve())
         print(json.dumps(body))
     else:
-        _print_result(result, saved, workdir.resolve(), args, domains, regs)
+        _print_result(result, saved, workdir.resolve(), args, domains, regs, tag_file)
     return code
 
 
@@ -509,6 +618,25 @@ def command_doctor(args: argparse.Namespace) -> int:
 
 
 # ---- parser ----
+# ---- make-test-tag ----
+def command_make_test_tag(args: argparse.Namespace) -> int:
+    """``make-test-tag``: write a made-up tag file with ``libazahar.make_test_tag``; print its path and size."""
+    given = {"serial": args.serial, "name": args.name, "character_id": args.character, "app_id": args.app_id}
+    try:
+        data = make_test_tag(args.out, **{key: value for key, value in given.items() if value is not None})
+    except (LibAzaharError, OSError) as exc:
+        return _report_failure(args, exc, None)
+    print(f"{args.out.resolve()} {len(data)} bytes")
+    return EXIT_OK
+
+
+def _whole_number(text: str) -> int:
+    """argparse type: a decimal or 0x hex whole number (the range is the called function's to check)."""
+    if not _NUMBER.match(text):
+        raise argparse.ArgumentTypeError(f"{text!r} is not a decimal or 0x hex whole number")
+    return int(text, 0) if "x" in text.lower() else int(text, 10)
+
+
 def _positive_int(text: str) -> int:
     """argparse type: a whole number of 1 or more."""
     try:
@@ -531,10 +659,10 @@ def _bounded(top: int):
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """The argument parser: ``doctor`` and ``run``."""
+    """The argument parser of every command."""
     parser = argparse.ArgumentParser(prog="python -m libazahar", description="A headless, scriptable Azahar (docs/USING.md).")
     parser.add_argument("--version", action="version", version=f"libazahar {__version__}")
-    sub = parser.add_subparsers(dest="command", required=True, metavar="{doctor,run,info,live}")
+    sub = parser.add_subparsers(dest="command", required=True, metavar="{doctor,run,info,make-test-tag,live}")
     sub.add_parser("doctor", help="check the host, the core, the slots and a 60-frame boot of the test app",
                    description="Print the OS, Python, host and core, the slots in use and a 60-frame boot of the test app. "
                                "Exit 0 when every part works, else 1.")
@@ -543,6 +671,15 @@ def build_parser() -> argparse.ArgumentParser:
                                       "JSON object with --json. Exit 0, or 2 for a file that is not a 3DSX, CIA, CXI or 3DS file.")
     info.add_argument("app", metavar="APP", help="the .3dsx / .cia / .cxi / .3ds file to read")
     info.add_argument("--json", action="store_true", help="print one JSON object instead of lines")
+    tag = sub.add_parser("make-test-tag", help="write a made-up NFC tag file for testing your own app (no emulator)",
+                         description="Write a synthetic plain tag file (540 bytes) to OUT and print its path and size. It "
+                                     "is not a copy of any product and not signed (USING 12f).")
+    tag.add_argument("out", metavar="OUT", type=Path, help="the file to write")
+    tag.add_argument("--serial", type=_whole_number, metavar="N", help="the tag's serial number")
+    tag.add_argument("--name", metavar="TEXT", help="the name stored on the tag, at most 10 characters")
+    tag.add_argument("--character", type=_whole_number, metavar="N", help="the character number stored on the tag")
+    tag.add_argument("--app-id", type=_whole_number, metavar="N", help="give the tag an app area with this id")
+    tag.set_defaults(json=False)
     run = sub.add_parser("run", help="boot an app and run frames", description="Boot APP, run --frames frames, print one "
                          "summary (or one JSON object with --json). Exit codes: USING section 3.")
     run.add_argument("app", metavar="APP", help="the .3dsx / .cia / .elf file to run")
@@ -568,6 +705,17 @@ def build_parser() -> argparse.ArgumentParser:
                      help="render both eyes (side-by-side-full, factor 2): each --shot also saves <prefix>_right.png; touch is accepted in left-eye coordinates (USING 9)")
     run.add_argument("--mic", type=Path, metavar="FILE",
                      help="a WAV the guest hears as the microphone (8 or 16 bit PCM, mono or stereo, 8-192 kHz, at most 87 s at 48 kHz; USING 12c)")
+    run.add_argument("--camera", action="append", default=[], metavar="[WHICH=]FILE",
+                     help=f"a PNG the guest's cameras show from the start; WHICH is one of {', '.join(WHICH)} (default all); "
+                          "repeatable, one per lens; our core only (USING 12e)")
+    run.add_argument("--camera-at", action="append", default=[], metavar="FRAME:[WHICH=]FILE|none",
+                     help="change the picture before batch frame FRAME, none is black; repeatable, in frame order")
+    run.add_argument("--nfc", type=Path, metavar="FILE",
+                     help="a plain NFC tag file on the reader from the start; the file is only read; our core only (USING 12f)")
+    run.add_argument("--nfc-at", action="append", default=[], metavar="FRAME:FILE|none",
+                     help="put a tag on the reader before batch frame FRAME, none takes it off; repeatable, in frame order")
+    run.add_argument("--nfc-out", type=Path, metavar="FILE",
+                     help="after the run write the 540 bytes of the tag on the reader here (no tag: no file, a line on stderr)")
     run.add_argument("--break", dest="break_", action="append", default=[], metavar="ADDR|SYM",
                      help="stop at this code address (0x hex, decimal, or NAME[+OFFSET] from the ELF); repeatable, at most 64; "
                           "our core only, JIT only (USING 12d)")
@@ -622,4 +770,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return live.command_live(args)
     if args.command == "info":
         return command_info(args)
+    if args.command == "make-test-tag":
+        return command_make_test_tag(args)
     return command_doctor(args) if args.command == "doctor" else command_run(args)

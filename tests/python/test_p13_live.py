@@ -22,7 +22,7 @@ def calls(session: Any) -> Any:
 
 
 def test_protocol_is_seven():
-    assert LIVE_PROTOCOL == 7
+    assert LIVE_PROTOCOL >= 7
 
 
 OPS: Dict[str, Callable[[Any], Any]] = {

@@ -7,7 +7,7 @@ RunResult, or HostTimeout) | ``raise:TEXT`` (a plain RuntimeError), ``LAZ_FAKE_B
 ``LAZ_FAKE_RUN_S`` = seconds each run takes, ``LAZ_FAKE_RUN_TOUCH`` = a file written when a run starts (before that delay), ``LAZ_FAKE_DRAIN`` = the k (frames) a save-state drains, ``LAZ_FAKE_BREAK_AT`` = the batch frame a run stops at while a
 breakpoint is set (one stop per ``breakpoints.add``; lane P's names: ``regs``, ``step``, ``breakpoints``, ``watchpoints``). ``memory.read`` is a stub (see FakeMemory).
 ``LAZ_FAKE_OPEN`` = 1 (opt-in) makes a breakpoint stop at batch frame N the way the host does (host/run.c): the frame it stops in is
-left OPEN, so the records of frames 1..N are applied and the run reports N - 1 frames. In this mode the fake keeps the held state the guest has
+left OPEN (``RunResult.frame_open`` 1), so the records of frames 1..N are applied and the run reports N - 1 frames. In this mode the fake keeps the held state the guest has
 (the real ``fold``) and writes it to ``fake-held.json`` after every run.
 """
 from __future__ import annotations
@@ -22,10 +22,20 @@ from typing import Any, Dict, List, Optional
 
 from libazahar.inputs import Held, fold, held_after
 from libazahar.memory import Memory
-from libazahar.errors import ArgumentError, BootError, GuestError, GuestMemoryError, HostTimeout
+from libazahar._picture_in import load_picture
+from libazahar.errors import ArgumentError, BootError, GuestError, GuestMemoryError, HostTimeout, NeedsLazpyCore, StateError
+from libazahar.nfc import NfcState, check_tag
 from libazahar.results import MemoryFault, RunResult, SaveInfo, Shot, Stats
 
 _PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==")
+
+
+def _fake_tag(tag: Any) -> bytes:
+    """The bytes of a tag file, checked as the real Emulator does (its error names the file)."""
+    try:
+        return check_tag(Path(tag).read_bytes())
+    except ArgumentError as exc:
+        raise ArgumentError(f"{tag}: {exc}") from None
 
 
 @dataclass(frozen=True)
@@ -120,7 +130,7 @@ class FakeEmu:
                  options: Any = None, timeout: float = 60, boot_timeout: float = 300, fresh_sd: bool = False,
                  elf: Any = None, cheats: Any = None, keyboard_text: Any = None, motion: bool = False,
                  stereo: bool = False, mic: Any = None, home: bool = False,
-                 exact_watch: bool = False, **_: Any) -> None:
+                 exact_watch: bool = False, camera: Any = None, nfc: Any = None, **_: Any) -> None:
         time.sleep(float(os.environ.get("LAZ_FAKE_BOOT_S", "0")))
         if os.environ.get("LAZ_FAKE_BOOT_FAIL") == "1":
             raise BootError("fake boot failure")
@@ -133,7 +143,8 @@ class FakeEmu:
         self._log.write_text("fake boot\n")
         seen = {"cheats": None if cheats is None else str(cheats), "keyboard_text": keyboard_text, "motion": bool(motion),
                 "stereo": bool(stereo), "mic": None if mic is None else str(mic), "home": bool(home),
-                "exact_watch": bool(exact_watch)}
+                "exact_watch": bool(exact_watch),
+                **({} if camera is None else {"camera": {which: str(path) for which, path in camera.items()}})}
         self.input_calls: List[Any] = []
         self.calls: List[Any] = []                              # every debug call, in order: (name, op, args...)
         self.breakpoints = FakePoints(self, "breakpoints")
@@ -142,6 +153,9 @@ class FakeEmu:
         self.held = Held()                                      # what the guest holds (LAZ_FAKE_OPEN mode only)
         self.pc = 0x1019DC
         self.stereo = bool(stereo)
+        self.tag: Any = None if nfc is None else _fake_tag(nfc)  # the bytes on the reader
+        for picture in (camera or {}).values():
+            Path(picture).read_bytes()
         if mic is not None:                                     # the real Emulator converts the WAV at boot: read it now
             seen["mic_bytes"] = Path(mic).stat().st_size
         if cheats is not None:                                  # what the real Emulator does at boot: read the file now
@@ -210,7 +224,8 @@ class FakeEmu:
                 self.armed = False
                 self.pc = self.breakpoints._rows[0]
                 result = RunResult(frames=count, stopped_by="breakpoint", first_frame=first, last_frame=self.frame_total,
-                                   frame_total=self.frame_total, vblanks=count, wall_s=0.0, message="", shots={}, fault=None)
+                                   frame_total=self.frame_total, vblanks=count, wall_s=0.0, message="", shots={}, fault=None,
+                                   frame_open=1)
                 object.__setattr__(result, "stop", FakeStop("breakpoint", 0, 0, 0, self.pc, True, 1))
                 return result
         if broke and self.armed and len(self.breakpoints) and int(broke) <= count and stopped == "frames":
@@ -266,6 +281,45 @@ class FakeEmu:
         self.pc += 4 * n
         return FakeStop("frames", 0, 0, 0, self.pc, True, 1)
 
+    def _need_devices(self) -> None:
+        """The refusals every camera and tag call shares: ``LAZ_FAKE_NO_DEVICES`` = 1 plays a core without the calls."""
+        if os.environ.get("LAZ_FAKE_NO_DEVICES") == "1":
+            raise NeedsLazpyCore("camera / nfc needs core lazpy.5")
+
+    def set_camera(self, picture: Any, which: str = "all") -> None:
+        self._need_devices()
+        if picture is not None:
+            load_picture(picture)
+        self.note("set_camera", None if picture is None else str(picture), which, self.frame_total)
+
+    def nfc_place(self, tag: Any) -> None:
+        self._need_devices()
+        data = _fake_tag(tag)
+        if self.tag is not None:
+            raise StateError("a tag is on the reader: nfc_remove() first")
+        self.tag = data
+        self.note("nfc_place", str(tag), self.frame_total)
+
+    def nfc_read(self) -> bytes:
+        self._need_devices()
+        if self.tag is None:
+            raise StateError("no tag on the reader")
+        self.note("nfc_read", self.frame_total)
+        return self.tag
+
+    def nfc_remove(self) -> bytes:
+        self._need_devices()
+        if self.tag is None:
+            raise StateError("no tag on the reader")
+        data, self.tag = self.tag, None
+        self.note("nfc_remove", self.frame_total)
+        return data
+
+    def nfc_state(self) -> NfcState:
+        self._need_devices()
+        self.note("nfc_state", self.frame_total)
+        return NfcState("searching" if self.tag is None else "found", self.tag is not None)
+
     def threads(self) -> Any:
         from libazahar.results import ThreadInfo
         return (ThreadInfo(tid=1, pid=0xFFFFFFFF, status=1, status_name="running", core=0, priority=48, is_current=True,
@@ -288,6 +342,7 @@ class FakeEmu:
     def reset(self) -> None:
         """The core's reset: the frame counter keeps going, the log gets a line."""
         self.note_input("reset")
+        self.tag = None
         with self._log.open("a") as handle:
             handle.write(f"reset at frame {self.frame_total}\n")
 

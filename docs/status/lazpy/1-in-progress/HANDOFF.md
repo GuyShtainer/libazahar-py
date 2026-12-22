@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 17:18 (main loop)
+As of: 2026-12-22 17:21 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,7 +9,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
-| laz-1600 lane QL: camera and tags on the command line and in live sessions, protocol 8, docs (docs/briefs/p16-ql.md, base ef0c101); code committed, live tests running | .claude/worktrees/p16-ql, output in runs/p16/ql | aedc716d436caa6f8 | opus | report /tmp/libazahar-py-p16-ql-report.md |
 | laz-1620 lane w5a: Python base for local wireless (docs/briefs/p16-w5a.md, base a955cfb) | .claude/worktrees/p16-w5a, output in runs/p16/w5a | afabc7be15b52768f | opus | report /tmp/libazahar-py-p16-w5a-report.md |
 
 An agent shown as "waiting on its own background work" has not reported; merge only when its report file exists. live-remote-out/ in the repo root is another session's; leave it.

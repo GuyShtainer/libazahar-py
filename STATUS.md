@@ -7,6 +7,10 @@ are the prebuilt host, CI for outside users and an example (see "macOS in v1.3.0
 on the Windows PC; for macOS see "macOS in v1.2.0". Each item below names the work item (`laz-NNN`) whose
 Evidence, in `docs/status/lazpy/5-done/`, proves it. Nothing is listed as working that no gate ran.
 
+## In development, not released
+
+- Camera pictures and NFC tags for the guest, from Python, `run` and live sessions (needs core lazpy.5): works in the emulator on the Mac; PC run pending.
+
 ## New in 1.5.0
 
 Every line below ran on dev builds of the core on the Mac and, where it says so, on the PC. The release cores' own runs

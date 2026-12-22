@@ -24,18 +24,21 @@ import time
 from dataclasses import dataclass, field
 from multiprocessing.connection import AuthenticationError, Client
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 from . import _cfg, _paths, _slots
 from . import elf as _elf
-from ._live_proto import LAST_FAILED_MARK, LAST_REFUSED, LIVE_PROTOCOL, require as _require_protocol, restart_message
+from ._live_proto import (CAMERA_DIR, LAST_FAILED_MARK, LAST_REFUSED, LIVE_PROTOCOL, NFC_DIR, copy_name,
+                          require as _require_protocol, restart_message)
 from ._live_sd import DEFAULT_LINK_MIN, check_rel, copy_out
 from ._live_spawn import route_name, spawn_holder
 from .emulator import sd_folder
 from .errors import (ArgumentError, BootError, HostError, HostTimeout, LibAzaharError, SessionEnded, SessionNotFound,
                      SlotTimeout)
 from ._live_steps import MAX_FRAMES, _split as _split_steps
+from ._picture_in import WHICH, camera_ids
 from .memory import Domain
+from .nfc import NfcState
 from .results import SaveInfo, ThreadInfo
 from .title import TitleInfo, title_info
 
@@ -224,7 +227,7 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
           boot_timeout: float = 300, wait: bool = True, elf: Any = None,
           watch: Sequence[str] = (), motion: bool = False, cheats: Any = None,
           keyboard_text: Optional[str] = None, stereo: bool = False, mic: Any = None,
-          home: bool = False, exact_watch: bool = False) -> "LiveSession":
+          home: bool = False, exact_watch: bool = False, camera: Any = None) -> "LiveSession":
     """Start a live session ``name`` on ``app`` and return it (after ``ready`` unless ``wait=False``).
 
     ``sd_seed`` is a folder for the SD card; ``sd_files`` ``SRC=REL`` entries always copied (they replace the seed's
@@ -237,7 +240,8 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     characters, one line; not with ``state``). ``stereo=True`` also saves the right eye of every shot (the shot's ``right`` key);
     ``mic`` is a WAV file the guest hears as the microphone, copied into the session folder (live protocol 5; USING 12c).
     ``home=True`` lets the ``home`` step press HOME and ``exact_watch=True`` boots the emulator with exact watchpoints
-    (both boot-time, live protocol 6; USING 2b).
+    (both boot-time, live protocol 6; USING 2b). ``camera`` is the PNG file the guest's cameras show from the start, or
+    ``{which: file}`` as ``Emulator(camera=)`` takes it, copied into the session folder (live protocol 8; USING 12e).
     Raises ArgumentError (exit 2), BootError (3), HostTimeout (12) and
     HostError (13: cap full, ALONE, host crash).
     """
@@ -256,6 +260,7 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     files, links = _pairs(sd_files, "sd-file"), _pairs(sd_links, "sd-link")
     cheats_src = _check_cheats(cheats)
     mic_src = _check_mic(mic)
+    pictures = _check_camera(camera)
     _check_keyboard_text(keyboard_text, state)
     watches = resolve_watch(watch, elf)
     limit = _max_sessions(max_sessions)
@@ -285,11 +290,16 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
                   "route": route, "protocol": LIVE_PROTOCOL, "title": _title_of(app_path), "motion": bool(motion),
                   "cheats": str(folder / CHEATS_COPY) if cheats_src else None, "keyboard_text": keyboard_text,
                   "stereo": bool(stereo), "mic": str(folder / MIC_COPY) if mic_src else None,
-                  "home": bool(home), "exact_watch": bool(exact_watch)}
+                  "home": bool(home), "exact_watch": bool(exact_watch),
+                  "camera": [[which, str(folder / CAMERA_DIR / copy_name(data, ".png"))] for which, data in pictures]}
         if cheats_src is not None:                  # before the holder boots: the emulator reads the file at boot
             _write_private(folder / CHEATS_COPY, cheats_src.read_bytes())
         if mic_src is not None:                     # the holder's emulator converts it at boot
             _write_private(folder / MIC_COPY, mic_src.read_bytes())
+        if pictures:                                # the holder's emulator reads them at boot
+            (folder / CAMERA_DIR).mkdir(mode=0o700)
+        for (_, copy), (_, data) in zip(config["camera"], pictures):
+            _write_private(Path(copy), data)
         _write_private(folder / "session.json", json.dumps(config, ensure_ascii=True).encode("ascii"))
         _write_private(folder / "authkey", os.urandom(32))
         pid = spawn_holder(folder)
@@ -298,7 +308,8 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
         start_lock.release()
     session = LiveSession(name, folder, ready)
     old_keys = [(5, "--stereo and --mic")] * bool(stereo or mic_src is not None) + \
-               [(6, "--home and --exact-watch")] * bool(home or exact_watch)
+               [(6, "--home and --exact-watch")] * bool(home or exact_watch) + \
+               [(8, "--camera")] * bool(pictures)
     if old_keys and wait:
         try:
             for needed, what in old_keys:                        # a holder of older code ignores these keys: say so
@@ -328,6 +339,24 @@ def _check_mic(mic: Any) -> Optional[Path]:
     except OSError as exc:
         raise ArgumentError(f"mic file {mic} cannot be read: {exc.strerror or exc}") from exc
     return path
+
+
+def _check_camera(camera: Any) -> List[Tuple[str, bytes]]:
+    """``start(camera=)`` as ``(which, the file's bytes)`` pairs; ArgumentError for an unknown name or a file that cannot
+    be read. The emulator checks the pictures themselves at boot."""
+    if camera is None:
+        return []
+    named = camera if isinstance(camera, Mapping) else {"all": camera}
+    pairs: List[Tuple[str, bytes]] = []
+    for which, picture in named.items():
+        camera_ids(which)
+        if not isinstance(picture, (str, Path)):
+            raise ArgumentError(f"a live session's camera picture must be the path of a PNG file, not {type(picture).__name__}")
+        try:
+            pairs.append((which, Path(picture).read_bytes()))
+        except OSError as exc:
+            raise ArgumentError(f"camera picture {picture} cannot be read: {exc.strerror or exc}") from exc
+    return pairs
 
 
 def _check_cheats(cheats: Any) -> Optional[Path]:
@@ -613,12 +642,14 @@ class LiveSession:
         _require_protocol(_read_json(self.folder / "session.json") or {}, what, needed)
 
     def _need_flag_protocol(self) -> None:
-        """A session started with ``--stereo`` or ``--mic`` whose HOLDER reports a protocol below 5 gets the restart
-        message. The holder's own ``ready.json`` is read (``session.json`` is written by the new client and always says
+        """A session started with ``--stereo`` or ``--mic`` whose HOLDER reports a protocol below 5, or with ``--camera``
+        and below 8, gets the restart message. The holder's own ``ready.json`` is read (``session.json`` is written by the new client and always says
         5); a holder still booting has no ``ready.json`` yet, and ``start`` has already checked a waited start."""
         config = _read_json(self.folder / "session.json") or {}
         if config.get("stereo") or config.get("mic"):
             _require_protocol(_read_json(self.folder / "ready.json") or config, "--stereo and --mic", 5)
+        if config.get("camera"):
+            _require_protocol(_read_json(self.folder / "ready.json") or config, "--camera", 8)
 
     def _new_op(self, op: str, args: Dict[str, Any], what: str, wait: float = CALL_WAIT_S,
                 timeout: Optional[float] = None, needed: int = 2) -> Dict[str, Any]:
@@ -734,6 +765,43 @@ class LiveSession:
         reply = self._new_op("reset", {"shot": shot}, "reset", needed=3)
         _raise_for_error(reply)
         return reply
+
+    def set_camera(self, picture_path: Any, which: str = "all") -> None:
+        """Change what the guest's cameras show from the next frame on: a PNG file, or None for black. ``which`` is a
+        camera name (``Emulator.set_camera``). The session keeps a copy for its recipe. Protocol 8."""
+        _raise_for_error(self._camera_reply(picture_path, which))
+
+    def _camera_reply(self, picture_path: Any, which: str) -> Dict[str, Any]:
+        path = None if picture_path is None else str(Path(picture_path).resolve())
+        return self._new_op("camera", {"path": path, "which": which}, "camera", needed=8)
+
+    def _nfc_reply(self, mode: str, path: Any = None) -> Dict[str, Any]:
+        args = {"do": mode} if path is None else {"do": mode, "path": str(Path(path).resolve())}
+        return self._new_op("nfc", args, "nfc", needed=8)
+
+    def _nfc_data(self, mode: str) -> bytes:
+        reply = self._nfc_reply(mode)
+        _raise_for_error(reply)
+        return base64.b64decode(reply["data"])
+
+    def nfc_place(self, path: Any) -> None:
+        """Put the plain tag file ``path`` on the reader (``Emulator.nfc_place``); the file is only read, and the session
+        keeps a copy for its recipe. Protocol 8."""
+        _raise_for_error(self._nfc_reply("place", path))
+
+    def nfc_remove(self) -> bytes:
+        """Take the tag off the reader and return its 540 bytes with the guest's changes. Protocol 8."""
+        return self._nfc_data("remove")
+
+    def nfc_read(self) -> bytes:
+        """The 540 bytes of the tag on the reader now; it stays on. Protocol 8."""
+        return self._nfc_data("read")
+
+    def nfc_state(self) -> NfcState:
+        """The reader's state and whether a tag is on it (``Emulator.nfc_state``). Protocol 8."""
+        reply = self._nfc_reply("state")
+        _raise_for_error(reply)
+        return NfcState(reply["state"], reply["tag_on"])
 
     def shot(self) -> Dict[str, Any]:
         """A shot of the frame now (exit 2 before any frame ran)."""
@@ -900,7 +968,7 @@ def _clean_one(root: Path, folder: Path, all: bool, removed: List[str]) -> None:
     if all:
         shutil.rmtree(folder, ignore_errors=True)
     else:
-        keep = [f for f in folder.iterdir() if f.name in ("end.json", MIC_COPY) or re.match(r"recipe-.*\.txt$", f.name)]
+        keep = [f for f in folder.iterdir() if f.name in ("end.json", MIC_COPY, CAMERA_DIR, NFC_DIR) or re.match(r"recipe-.*\.txt$", f.name)]
         if not keep and not (folder / "end.json").exists() and _read_json(folder / "ready.json") is None \
                 and _read_json(folder / "session.json") is None:
             return
@@ -1054,17 +1122,39 @@ def _watch_args(args: argparse.Namespace) -> Dict[str, Any]:
     return {"op": args.op, "target": parts[0], "length": length, "kind": kind.lower()}
 
 
+def _nfc_verb(session: LiveSession, args: argparse.Namespace) -> Dict[str, Any]:
+    """``live nfc NAME place FILE | remove [--out F] | read --out F | state``; the client writes ``--out``."""
+    if (args.do == "place") != (args.file is not None):
+        raise ArgumentError("nfc takes a tag FILE for place and nothing for remove, read and state")
+    if args.out is not None and args.do not in ("remove", "read"):
+        raise ArgumentError(f"nfc {args.do} takes no --out")
+    if args.do == "read" and args.out is None:
+        raise ArgumentError("nfc read needs --out FILE")
+    out = None if args.out is None else args.out.resolve()
+    if out is not None and not out.parent.is_dir():         # before the tag comes off
+        raise ArgumentError(f"--out {args.out}: its folder does not exist")
+    reply = session._nfc_reply(args.do, args.file)
+    if out is None or not reply.get("ok"):
+        return reply
+    try:
+        out.write_bytes(base64.b64decode(reply["data"]))
+    except OSError as exc:                                  # the reply still has ``data``: a removed tag's bytes are not lost
+        return {**reply, **_failure(ArgumentError(f"--out {args.out} cannot be written: {exc.strerror or exc}"))}
+    return {**reply, "out": str(out)}
+
+
 def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
     """Run one verb and return its reply dict (with ``exit_code``)."""
     verb = args.verb
     if verb == "start":
+        from ._cli import camera_map
         session = start(args.name, args.app, sd_seed=args.sd_seed, sd_files=args.sd_file, sd_links=args.sd_link,
                         link_min=None if args.link_min is None else int(args.link_min * 1024 * 1024), state=args.state,
                         idle_min=args.idle, exact=False if args.no_exact else None, fault=args.fault, log=args.log,
                         max_sessions=args.max, slot_wait=args.slot_wait, boot_timeout=args.boot_timeout,
                         wait=not args.no_wait, elf=args.elf, watch=args.watch, motion=args.motion, cheats=args.cheats,
                         keyboard_text=args.keyboard_text, stereo=args.stereo, mic=args.mic, home=args.home,
-                        exact_watch=args.exact_watch)
+                        exact_watch=args.exact_watch, camera=camera_map(args.camera) or None)
         return {"ok": True, "exit_code": 0, "op": "start", **{"name": args.name}, **session.ready}
     if verb == "list":
         return {"ok": True, "exit_code": 0, "op": "list",
@@ -1110,6 +1200,10 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
         return session._new_op("search", _search_args(args), "search", needed=3)
     if verb == "reset":
         return session._new_op("reset", {"shot": args.shot}, "reset", needed=3)
+    if verb == "camera":
+        return session._camera_reply(None if args.file == "none" else args.file, args.which)
+    if verb == "nfc":
+        return _nfc_verb(session, args)
     if verb == "shot":
         return session.call("shot")
     if verb == "peek":
@@ -1206,6 +1300,9 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--cheats", type=Path, metavar="FILE", help="a Gateway cheat file, copied into the session and placed before boot (USING 14a)")
     p.add_argument("--stereo", action="store_true", help="also save the right eye of every shot (protocol 5; touch steps use left-eye coordinates; USING 9)")
     p.add_argument("--mic", type=Path, metavar="FILE", help="a WAV the guest hears as the microphone, copied into the session (protocol 5; USING 12c)")
+    p.add_argument("--camera", action="append", default=[], metavar="[WHICH=]FILE",
+                   help=f"a PNG the guest's cameras show from the start, copied into the session; WHICH is one of "
+                        f"{', '.join(WHICH)} (default all); repeatable (protocol 8; USING 12e)")
     p.add_argument("--home", action="store_true", help="let the home step press HOME (protocol 6; USING 2b)")
     p.add_argument("--exact-watch", action="store_true", help="boot with exact watchpoints, a stop at the access itself (protocol 6; USING 2b)")
     p.add_argument("--keyboard-text", metavar="TEXT", help="the text the app's keyboard returns, 1 to 10 characters (not with --state)")
@@ -1249,6 +1346,13 @@ def add_parser(sub: Any) -> None:
     p = verb("reset", "reset the guest (the SD card is snapshotted and a new recipe segment starts; protocol 3)")
     p.add_argument("--shot", action="store_true", help="run one frame after the reset and shoot it")
     embed_flag(p)
+    p = verb("camera", "change what the guest's cameras show from the next frame on (protocol 8; USING 12e)")
+    p.add_argument("file", metavar="FILE|none", help="a PNG file, or none for black")
+    p.add_argument("--which", choices=WHICH, default="all", help="the lenses that show it (default all)")
+    p = verb("nfc", "the emulated NFC reader: put a tag file on it, take it off, read it, or show its state (protocol 8; USING 12f)")
+    p.add_argument("do", choices=("place", "remove", "read", "state"))
+    p.add_argument("file", nargs="?", metavar="FILE", help="place: a plain tag file (it is only read)")
+    p.add_argument("--out", type=Path, metavar="F", help="remove and read: write the tag's 540 bytes here (read needs it)")
     p = verb("shot", "a shot of the frame now (exit 2 before any frame)")
     embed_flag(p)
     p = verb("save-state", "save a state")

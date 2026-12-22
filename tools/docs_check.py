@@ -28,6 +28,8 @@ FORBIDDEN = (
     "decrypt", "aes_keys", "keys.txt", "title.keys", "prod.keys", "seeddb", "boot9", "sysdata", "clcerta",
     "patreon", "ko-fi", "donate", "sponsor", "azahar-emu/azahar/releases/download",
 )
+# The legal review asks for this sentence word for word (docs/reviews/p16-ip-report.md, Wording); nothing else is excused.
+DISCLAIMER = "this project has no keys and cannot decrypt or sign a tag."
 FENCE = re.compile(r"^```")
 
 
@@ -158,7 +160,7 @@ def row_problems(cells: list[str], root: Path, files: set[str]) -> list[str]:
 def check_forbidden(docs: dict[str, str], root: Path) -> list[str]:
     out = []
     for name, text in docs.items():
-        low = text.lower()
+        low = text.lower().replace(DISCLAIMER, "")
         out += [f"{name}: {word!r}" for word in FORBIDDEN if word in low]
     return out
 
