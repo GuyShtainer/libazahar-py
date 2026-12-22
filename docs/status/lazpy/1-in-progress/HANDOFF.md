@@ -44,6 +44,8 @@ An agent shown as "waiting on its own background work" has not reported; merge o
   and may the PC's shared install switch to lazpy.5 after gates and review? Neither goes by night default, and a yes passed on by a peer is not enough: he must say it in this session.
   Relayed by a peer session at 17:33 (not typed here, so both still wait): on the push he picked no option and typed "Github tests? We test, its done and we push"; on the PC switch he picked "Yes, switch it (Recommended)"; on the VS Code reload "Ill reload later".
 - (night) Not blocking: the live progress page is behind docs/progress.html since 17:25. The publish tool refused twice by 17:30 ("needs its own approval"); try once at the next /progress.
+- (night) The PC's Windows Explorer holds 52.8 GB of memory commit (pid 17284, 1.9 of 63.9 GB virtual left at 17:36; cause unknown). It is Guy's program: ask him to restart Explorer (Task Manager, Windows Explorer, Restart) or the PC.
+  Until free virtual memory is over 6 GB (read-only check: runs/p16/bin/pccommit.ps1) step B's PC half cannot start. The Mac half goes on.
 - Older, not blocking: brew unpin openssl@3; actionlint on the PC.
 The full list is generated into `docs/status/README.md`.
 
