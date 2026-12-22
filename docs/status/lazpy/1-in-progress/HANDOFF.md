@@ -38,7 +38,8 @@ live-remote-out/ in the repo root is another session's; leave it.
 5. From a session that does not start in it: remove the merged worktree and branch end15, and drop its row (`storage_check.py --drop`).
    laz-1660 stays open for one thing: the next release notes mention the added licence credits (amiitool, bimg, glslang C interface).
 6. Gen3D isn't running: when it returns, tell it the PC is on lazpy.4 and its own save states need a check.
-7. If the macOS save-state leak check fails again, find the cause; do not raise the limit. Small follow-up: the live CI run red on "NOT A PASS".
+7. The live progress page is the 12:06 version of 2026-12-22 (the 12:16 republish was refused): republish at the next merge.
+8. If the macOS save-state leak check fails again, find the cause; do not raise the limit. Small follow-up: the live CI run red on "NOT A PASS".
 
 ## Waiting on Guy (only what blocks a step above)
 - Older, not blocking: brew unpin openssl@3; actionlint on the PC.
