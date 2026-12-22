@@ -119,6 +119,9 @@ PASS; the release-legal-audit says shippable. Plan: docs/plans/phase-14.md.
   "build\mic-gate.exe is missing": this route compiles nothing, but --app-dir puts the source-built app in place, so the tests ask for a compiled helper.
   A gap in the check, not in the release: the same tests passed on this PC on the build route (00:44, 0 failed). Fix on branch end15 (not merged):
   --no-build names `mic_gate` optional, so they skip; proof job runs/p14/pc15b/job6. No full rerun of the route is planned.
+- 2026-12-22 03:19 the no-compiler fix proven in that same PC clone (runs/p14/pc15b/mic6.out): as published "3 failed"; changed, `mic_gate` named optional "3 skipped"; changed,
+  not named "3 failed". On the Mac the 3 tests first failed for another reason: build/mic-gate (12-15) was older than libazhost.dylib (12-17). Rebuilt: "3 passed";
+  the test now fails with "is older than" when that happens (checked with an old file date: "3 failed"). Merged c8ed265. Step 13 is done.
 
 ## Pointers
 - Plan section: docs/plans/phase-14.md; the v1.4.0 route: docs/status/lazpy/5-done/911-*.md, 912-*.md
