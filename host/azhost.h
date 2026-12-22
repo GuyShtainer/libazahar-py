@@ -202,7 +202,7 @@ int azh_camera(int32_t cam, const uint8_t *rgb, int32_t w, int32_t h);
            (1..AZH_CAMERA_MAX_SIDE each) RGB bytes, rows top to bottom, 3 bytes a pixel; the host copies them. rgb NULL
            clears it to black (w and h are then ignored). Errors, in this order: AZH_E_ORDER before the boot,
            AZH_E_NEEDS_LAZPY_CORE ("camera / nfc needs core lazpy.5": the core lacks the exports; decided by the exports, not the
-           version text), AZH_E_ORDER with a frame open ("a frame is open: run on first"), AZH_E_ARG, then the core's
+           version text), AZH_E_ORDER "a frame is open: run on first", AZH_E_ARG, then the core's
            codes (AZH_E_ARG -3, others below). */
 int azh_nfc_place(const uint8_t *tag, int32_t len);
         /* ABI 11, core lazpy.5. Puts a plain NFC tag (len must be AZH_NFC_TAG_BYTES) on the reader; it stays until azh_nfc_remove.
