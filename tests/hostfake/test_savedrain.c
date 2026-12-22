@@ -63,6 +63,9 @@ void azh__events_drop(void)             /* ABI 11: the loads drop the camera / N
 {
 }
 
+int azh__net_on(void) { return 0; }                 /* ABI 11: wireless is never on in this test */
+void azh__net_batch_begin(void) {}
+
 int64_t azh__vblanks_total(void)
 {
     return vblanks;

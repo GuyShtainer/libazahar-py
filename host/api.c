@@ -315,6 +315,7 @@ static void teardown(void)
 int azh_close(void)
 {
     azh__events_drop();                 /* ABI 11 */
+    azh__net_drop();                    /* ABI 11: no call to the core: it is going away */
     teardown();
     return AZH_OK;
 }
@@ -508,6 +509,10 @@ int azh_reset(void)
 {
     assert(azh_g.phase >= AZH_PH_NONE && azh_g.phase <= AZH_PH_DEAD);
     azh__events_drop();                 /* ABI 11: a list is for the next batch of the old session only */
+    if (azh__net_on() != 0) {
+        (void)azh_net_enable(NULL);     /* ABI 11: tell the core off first (the reset reloads it) */
+    }
+    azh__net_drop();
     if (azh_g.phase != AZH_PH_BOOTED || azh_g.game_loaded == 0 || azh_g.core.reset == NULL) {
         return azh_fail(AZH_E_ORDER, "azh_reset: needs a successful azh_boot");
     }
@@ -662,8 +667,13 @@ static int run_checked(const int32_t *inputs, int32_t n, const azh_batch *b, azh
     if (azh__input_validate(inputs, n, b->frames, err, sizeof err) != AZH_OK) {
         return azh_fail(AZH_E_ARG, "azh_run: %s", err);
     }
+    azh__net_batch_begin();                     /* ABI 11: the last batch's packets are gone; a failed batch leaves none */
     memset(out, 0, sizeof *out);
-    return azh_run_batch_inputs(inputs, n, b, out);
+    rc = azh_run_batch_inputs(inputs, n, b, out);
+    if (rc != AZH_OK) {
+        azh__net_batch_begin();
+    }
+    return rc;
 }
 
 int azh_run(const int32_t *inputs, int32_t n, const azh_batch *b, azh_result *out)

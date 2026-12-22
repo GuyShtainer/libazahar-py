@@ -352,6 +352,9 @@ int azh__state_save(const char *path, int32_t *k_out)
     if (rc != AZH_OK) {
         return rc;
     }
+    if (azh__net_on() != 0) {
+        return azh_fail(AZH_E_ORDER, "%s", AZH_NET_SAVE_MSG);
+    }
     if (azh__dbg_stopped() != 0) {
         return azh_fail(AZH_E_ORDER, "azh_save_state: the guest is stopped at a breakpoint or a step; azh_run first (D4)");
     }
@@ -545,6 +548,7 @@ int azh__state_load(const char *path)
 
     assert(azh_g.phase >= AZH_PH_NONE && azh_g.phase <= AZH_PH_DEAD);
     azh__events_drop();                 /* ABI 11 */
+    azh__net_batch_begin();             /* ABI 11: the flag stays; the packets of the last batch go */
     if (azh_g.phase != AZH_PH_BOOTED) {
         return azh_fail(AZH_E_ORDER, "azh_load_state: needs a successful azh_boot");
     }
@@ -585,6 +589,9 @@ int azh__state_mem_save(void **buf_out, size_t *len_out, int32_t *k_out)
 
     if (rc != AZH_OK) {
         return rc;
+    }
+    if (azh__net_on() != 0) {
+        return azh_fail(AZH_E_ORDER, "%s", AZH_NET_SAVE_MSG);
     }
     if (azh__dbg_stopped() != 0) {
         return azh_fail(AZH_E_ORDER, "azh_state_mem_save: the guest is stopped at a breakpoint or a step; azh_run first (D4)");
@@ -643,6 +650,7 @@ int azh__state_mem_load(const void *buf, size_t len)
     int rc;
 
     azh__events_drop();                 /* ABI 11 */
+    azh__net_batch_begin();             /* ABI 11: the flag stays; the packets of the last batch go */
     rc = mem_ready("azh_state_mem_load");
     if (rc != AZH_OK) {
         return rc;

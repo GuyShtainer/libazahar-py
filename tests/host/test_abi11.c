@@ -1,4 +1,4 @@
-/* test_abi11.c: ABI 11 (laz-1600, lane H): the ABI number and the 35 exports, the struct sizes and offsets, the event
+/* test_abi11.c: ABI 11 (laz-1600, lane H): the ABI number and the 39 exports, the struct sizes and offsets, the event
  * list's checks (each rule at its nearest good and bad value), the camera argument check and the core code map. Pure
  * code only; the calls against a fake core are tests/hostfake/test_guestbind.c. */
 #include <stddef.h>
@@ -47,12 +47,12 @@ static int export_count(void)
 static void test_surface(void)
 {
     static const char *const names[] = { "azh_camera", "azh_nfc_place", "azh_nfc_remove", "azh_nfc_state", "azh_nfc_read",
-                                         "azh_events" };
+                                         "azh_events", "azh_net_enable", "azh_net_put", "azh_net_take", "azh_net_state" };
     size_t i;
 
     check(AZH_ABI_VERSION == 11, "abi 11");
     check(AZH_MAX_FIELDS == 256, "256 fields");
-    check(export_count() == 35, "35 exports, not %d", export_count());
+    check(export_count() == 39, "39 exports, not %d", export_count());
     for (i = 0; i < sizeof names / sizeof names[0]; i++) {
         check(exported(names[i]), "%s is exported", names[i]);
     }

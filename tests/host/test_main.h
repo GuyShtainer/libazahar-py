@@ -29,5 +29,6 @@ void test_abi10(void);
 void test_abi11(void);
 void test_motion(void);
 void test_mic(void);
+void test_net(void);
 
 #endif
