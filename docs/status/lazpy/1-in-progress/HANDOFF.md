@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 17:43 (main loop, stopped for a VS Code restart)
+As of: 2026-12-22 17:47 (main loop, stopped for a VS Code restart)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -18,8 +18,8 @@ Nothing runs. Three branches hold work that is not merged; all are committed and
 live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. Full suite on main: runs/p16/main-suite.log. If it has a SUITE_RC line, read the end of it. If not, it was cut by the restart at about 86 % with no failure so far: run `bash runs/p16/bin/suite.sh` in the background (about 40 min, takes the Mac lock;
-   `make build/mic-gate` first; if a stale lock is left, `sh tools/maclock.sh status`). Do not merge into main while it runs: it imports main's Python files. It needs LAZ_OPTIONAL_INPUTS=sdopen_app until step B (the script sets it).
+1. Full suite on main e0b6ae9 ended 17:47: 1515 passed, 64 skipped, 1 failed: tests/python/test_state.py::test_state_boot, the same one as in the 15:07 run (step 9 owes it a run on a quiet Mac). So w5a may land now.
+   Next full suite: `make build/mic-gate`, then `bash runs/p16/bin/suite.sh` in the background (25 to 40 min, takes the Mac lock). Never merge into main while it runs: it imports main's Python files.
 2. Land w5a: delete its /tmp line from docs/storage/in-use.tsv, `git merge -q --no-ff --no-commit p16-w5a`, add the three `docs/map/code.md` bullets from the end of its report, then runs/p16/bin/finish.sh (usage in its head; it now works from any session), item 1620.
    Extra paths: python/libazahar/{_net_router,_cfg,_client,_host,_slots,_worker,emulator,errors}.py tests/python/{test_p16_wireless,test_p16_slots,fakeworker}.py. If /tmp was cleared, copy the report back from runs/p16/w5a/report.md first. The p16-w5b branch holds w5a already.
 3. Finish lane w5b and lane e part one: one opus agent each (or wake the old ones with SendMessage if this same session goes on). Both need the Mac lock, so they take turns. Give the agent its brief, its partial report and its worktree.
