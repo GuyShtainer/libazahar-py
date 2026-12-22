@@ -65,7 +65,7 @@
      if (connection_status.status != NetworkStatus::ConnectedAsHost) {
          LOG_ERROR(Service_NWM, "Got deauthentication frame but we are not the host");
          return;
-@@ -509,9 +533,28 @@
+@@ -509,8 +533,27 @@
          return;
      }
  
@@ -73,7 +73,7 @@
 -    node_map.erase(packet.transmitter_address);
 +    LazpyRemoveNode(packet.transmitter_address);
 +}
- 
++
 +void NWM_UDS::LazpyLoseConnection() {
 +    const u16_le node_id = connection_status.network_node_id;
 +    connection_status = {};
@@ -92,10 +92,9 @@
 +void NWM_UDS::LazpyRemoveNode(const MacAddress& address) {
 +    Node node = node_map[address];
 +    node_map.erase(address);
-+
+ 
      if (!node.connected) {
          LOG_DEBUG(Service_NWM, "Received DeauthenticationFrame from a not connected MAC Address");
-         return;
 @@ -549,6 +592,20 @@
      }
  }
@@ -151,14 +150,13 @@
  }
  
  ConnectionStatus NWM_UDS::GetConnectionStatusHLE() {
-@@ -1070,6 +1133,20 @@
-     if (network_node_id == BroadcastNetworkNodeId) {
+@@ -1072,6 +1135,21 @@
          SendPacket(deauth);
-         SendPacket(deauth);
-+    }
-+
+     }
+ 
 +    if (LazpyNet::Enabled()) {
-+        // Forget who was thrown out, or HandleAuthenticationFrame refuses them for good.
++        // Forget who was thrown out. Otherwise we keep counting them, and HandleAuthenticationFrame ignores them until
++        // their next try to join has timed out and signed off.
 +        std::vector<MacAddress> ejected;
 +        for (const auto& [address, node] : node_map) {
 +            if (node.connected &&
@@ -169,10 +167,12 @@
 +        for (const auto& address : ejected) {
 +            LazpyRemoveNode(address);
 +        }
-     }
- 
++    }
++
      // This function always returns success if the status is valid.
-@@ -1122,6 +1199,13 @@
+     return ResultSuccess;
+ }
+@@ -1122,6 +1200,13 @@
      }
  
      // TODO(B3N30): Send 3 Deauth packets
@@ -186,7 +186,7 @@
  
      u16_le tmp_node_id = connection_status.network_node_id;
      connection_status = {};
-@@ -1642,6 +1726,10 @@
+@@ -1642,6 +1727,10 @@
  }
  
  Network::MacAddress NWM_UDS::GetMacAddress() {
@@ -197,7 +197,7 @@
      MacAddress mac;
  
      if (auto room_member = Network::GetRoomMember().lock();
-@@ -1713,6 +1801,7 @@
+@@ -1713,6 +1802,7 @@
          {0x0022, nullptr, "ScanOnConnection"},
          // clang-format on
      };
