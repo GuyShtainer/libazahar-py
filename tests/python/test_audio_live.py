@@ -95,3 +95,32 @@ def test_no_component_file_gives_silence(tone_app, workdir):
         assert fields["ndsp_started"] == "0"
     started = [dict(t.split("=", 1) for t in ln.split()) for ln in log if int(ln.split()[0].split("=")[1]) >= START_FRAME]
     assert started and all(int(f["ndspInit_rc"], 16) != 0 for f in started)
+
+
+def test_split_batches_join_and_repeat(tone_app, workdir):
+    """Two equal runs give equal samples, a run split in batches equals the same run in one batch (no gap or repeat at
+    the seam), and the pitch is within 1% on both channels (measured on the Mac: 0.001%)."""
+    seed = workdir / "seed"
+    write_component(seed)
+
+    def capture(name, plan):
+        emu = Emulator(tone_app, workdir / name, sd_seed=seed)
+        try:
+            parts = [emu.run(n, audio=True) for n in plan]
+        finally:
+            emu.close()
+        rows = [_rows(p.audio) for p in parts]
+        left = [v for r in rows for v in r[0]]
+        right = [v for r in rows for v in r[1]]
+        return left, right, parts[0].audio_rate
+
+    split_a = capture("a", [60, 100, 140])
+    split_b = capture("b", [60, 100, 140])
+    whole = capture("c", [300])
+    assert split_a[:2] == split_b[:2]                       # two equal runs, equal samples
+    assert split_a[:2] == whole[:2]                         # the seam adds, drops and repeats nothing
+    left, right, _ = split_a
+    assert len(left) > 0
+    rate = split_a[2] or 32728
+    assert abs(_frequency(left, rate) - 440.0) <= 0.01 * 440.0
+    assert abs(_frequency(right, rate) - 660.0) <= 0.01 * 660.0
