@@ -545,17 +545,23 @@ def write_session(ctx: Ctx, name: str, tag: bytes) -> dict:
 def row_t8(ctx: Ctx) -> str:
     """T8: the guest's writes come back out: the app area it wrote, and how often it flushed. Both tags are always run."""
     notes, bad = [], []
-    for name, tag, want in (("t8-new", make_tag(), 2), ("t8-own", make_tag(app_id=APP_ID), 1)):
-        got = bytes.fromhex(write_session(ctx, name, tag)["tags"]["end"]["hex"])
+    own = bytes(range(0x10, 0x10 + 0xD8))             # the app reads the area of a tag that is its own and writes it back
+    for name, tag, want, full in (("t8-new", make_tag(), 2, b"\xD8" * 0xD8),
+                                  ("t8-own", make_tag(app_id=APP_ID, app_data=own), 1, own)):
+        res = write_session(ctx, name, tag)
+        got = bytes.fromhex(res["tags"]["end"]["hex"])
         rose = be16(got, 0x29) - be16(tag, 0x29)
         area = got[0x0DC:0x0DC + 0xD8]
         notes.append(f"{name} write counter +{rose}, app area {area[:4].hex()}...")
-        if area != b"\xD8" * 0xD8:
-            bad.append(f"{name}: the app area is not all D8")
+        if area != full:
+            bad.append(f"{name}: the app area is not what the guest wrote")
+        crcs = [int(x.split()[1]) for x in res["log"].splitlines() if x.startswith("appcrc ")]
+        if crcs != [zlib.crc32(full)]:
+            bad.append(f"{name}: the guest read an area with crc {crcs}, want {zlib.crc32(full)}")
         if rose != want:
             bad.append(f"{name}: the write counter should rise by {want}")
     need(not bad, "; ".join(bad + notes))
-    return "app area all D8; " + "; ".join(notes)
+    return "app areas as the guest wrote them; " + "; ".join(notes)
 
 
 def row_t9(ctx: Ctx) -> str:
