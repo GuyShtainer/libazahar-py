@@ -34,13 +34,15 @@ static inline void fake_tmp(char *buf, size_t cap, const char *name)
     }
 }
 
-static inline char *mkdtemp(char *t)
+/* newer mingw-w64 declares its own mkdtemp, older has none: ours goes under its own name */
+static inline char *fake_mkdtemp(char *t)
 {
     if (_mktemp_s(t, strlen(t) + 1u) != 0 || _mkdir(t) != 0) {
         return NULL;
     }
     return t;
 }
+#define mkdtemp(t) fake_mkdtemp(t)
 
 /* dlopen(NULL): the running program, whose exported functions dlsym then finds */
 static inline void *fake_dlopen(const char *path)
