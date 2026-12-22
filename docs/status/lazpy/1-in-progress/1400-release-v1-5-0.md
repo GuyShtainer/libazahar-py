@@ -114,6 +114,11 @@ PASS; the release-legal-audit says shippable. Plan: docs/plans/phase-14.md.
 - 2026-12-22 01:28 PC boot smoke on the switched install, one other copy running: `GATE lane-pc PC PASS: host=pcn:3dcbd788a6 fp=e831daa6 wall=4s` (300 frames, A seen). The switch (step 14) is done; both PC users told.
 - 2026-12-22 01:39 first real user of v1.5.0 on the PC's shared install: 3DP reports its 14-state batch passed (PCJOB PASS, 01:35 to 01:39, no rerun; reported by that session, not run here). Its quiet window for the fresh-clone check comes after its last lanes.
 - 2026-12-22 01:48 macOS live rerun with the released host, 50923364774 on 42ecce4: 1185 passed, 105 skipped, 0 failed. test_raw_cycles_do_not_leak, which failed once in 50919665810 (23.5 MB over 100 cycles, limit 20 MiB), passed on the same commit and host. So it is not steady; one-time growth after the warm-up is the likely cause (inference, not measured). Limit left alone.
+- 2026-12-22 03:12 step 13, fresh clone from GitHub at the tag v1.5.0 on the PC, no-compiler route (02:22-03:03, logs runs/p14/pc15b/clone5/): clone, fetch of
+  the published files, quickstart and host-files ok; pytest "3 failed, 1253 passed, 34 skipped, 1 warning in 1937.12s". All 3 are test_p12_mic_host.py:
+  "build\mic-gate.exe is missing": this route compiles nothing, but --app-dir puts the source-built app in place, so the tests ask for a compiled helper.
+  A gap in the check, not in the release: the same tests passed on this PC on the build route (00:44, 0 failed). Fix on branch end15 (not merged):
+  --no-build names `mic_gate` optional, so they skip; proof job runs/p14/pc15b/job6. No full rerun of the route is planned.
 
 ## Pointers
 - Plan section: docs/plans/phase-14.md; the v1.4.0 route: docs/status/lazpy/5-done/911-*.md, 912-*.md

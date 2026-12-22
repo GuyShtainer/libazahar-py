@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 02:59 (main loop; v1.5.0 is published, phase 15 and its review fixes are merged on local main)
+As of: 2026-12-22 03:12 (main loop; v1.5.0 is published, phase 15 and its review fixes are merged on local main)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,19 +9,20 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| v1.5.0 fresh-clone check (laz-1400), log runs/p14/pc15b/clone5.out | PC, lock D:/lazpy/p8/pc.lock | main | prints clone_check rc |
+| helper proof for the no-compiler route (laz-1400), runs/p14/pc15b/job6, output mic6.out beside it | PC, lock D:/lazpy/p8/pc.lock | main | prints three result lines |
 
 - live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
 1. (laz-1400 step 13) macOS rerun: done 01:48, 0 failed. If the save-state leak check fails again later, find the cause; do not raise the limit.
-2. (laz-1400 step 13) PC fresh clone at v1.5.0 started 02:22 in 3DP's quiet window. When it ends, send 3DP (BW2-3DS) one line at once so it lifts its hold,
-   then write the result in the item.
+2. (laz-1400 step 13) PC fresh clone at v1.5.0: done 03:03, 1253 passed, 3 failed for a missing compiled helper (a gap in our check, see the item).
+   Read mic6.out (expect 3 failed, 3 skipped, 3 failed), then merge branch end15 into main. 3DP's hold is lifted.
 3. (laz-1400) Close: delete main-before-g13/p14rw/p14rw2/p14rw3 (their old ids are checked), ClearCache for own data (runs/p14 scratch, PC D:\lazpy\p14; the old phase 8
    and 9 worktrees wait for Guy), republish the page, move laz-1400 to 5-done.
-4. (laz-1500, laz-1510) All fixes merged (14c62ca), the opus re-check is answered. When the v1.5.0 check ends: run win2.sh from runs/p15/pc15/job2 with the PC helper runs/p8/bin/pc, remote folder D:/lazpy/p15/j2
-   (no emulator; uses the finished clone in D:/lazpy/p14). Then the PC lane (docs/briefs/p15-pc15.md, sonnet; at most two emulator copies in all on the
-   PC), then remove .claude/worktrees/end15 (this session's shell sits in it). Pushing phase 15 and its PC install need Guy's word.
+4. (laz-1500, laz-1510) All fixes merged (14c62ca), live tests on the Mac 341 passed, no-emulator tests on the PC 255 passed. Left: the emulator tests on
+   the PC (docs/briefs/p15-pc15.md steps 1, 2 and 3; the main loop runs them in the clone D:/lazpy/p14/clone/out/repo, branch p15b; count copies first, two
+   in all) and the commit number for COMMIT_PER_SESSION_GB. Then remove .claude/worktrees/end15 (this session's shell sits in it).
+   Pushing phase 15 and its PC install need Guy's word.
 5. Gen3D isn't running: when it returns, tell it the PC is on lazpy.4 and its own save states need a check.
 
 ## Waiting on Guy (only what blocks a step above)

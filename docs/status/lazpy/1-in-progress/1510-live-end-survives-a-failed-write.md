@@ -34,6 +34,8 @@ and the session lives on. Both on Mac and Windows.
   that differs on 3.10); with lane fix15. Still open on the PC: the 0.6 GB number, test 7, test 14.
 - 2026-12-22 02:28 review findings 3, 4, 6, 7, 8 and the three PC test faults fixed and merged (f7017ad); the PC rerun is still to do.
 - 2026-12-22 02:44 the 3 Windows test faults (tests, not code) are fixed in caea4cd; the rerun on the PC is runs/p15/pc15/job2 (branch p15b, 14c62ca).
+- 2026-12-22 03:12 the no-emulator Windows tests on the PC at 14c62ca (03:04-03:09, runs/p15/pc15/win2.out): "255 passed, 1 skipped" (the skip is APFS-only);
+  the 3 test faults of the run at 437b365 are gone.
 
 ## Pointers
 - Plan section: docs/plans/phase-15.md, sections D6 to D8 and lanes L2a, L2b
