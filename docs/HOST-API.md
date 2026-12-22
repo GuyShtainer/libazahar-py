@@ -66,6 +66,10 @@ error.
 | `azh_nfc_state` | (ABI 11, core lazpy.5) the reader's state (0..6) and whether a tag is on | `host/azhost.h` |
 | `azh_nfc_read` | (ABI 11, core lazpy.5) the tag on the reader as the guest last left it (540 bytes) | `host/azhost.h` |
 | `azh_events` | (ABI 11, core lazpy.5) a list of camera and tag changes the next `azh_run` applies at given frames | `host/azhost.h` |
+| `azh_net_enable` | (ABI 11, core lazpy.5) switches local wireless on for this copy with a 6-byte address, or off with NULL | `host/azhost.h` |
+| `azh_net_put` | (ABI 11, core lazpy.5) gives the app any number of wireless packets, before `azh_run` | `host/azhost.h` |
+| `azh_net_take` | (ABI 11, core lazpy.5) the packets the last batch sent, each behind its batch frame; empties the buffer | `host/azhost.h` |
+| `azh_net_state` | (ABI 11, core lazpy.5) open, open by the guest, connection status, node id | `host/azhost.h` |
 | `azh_abi_layout` | fills the layout record | `host/azhost.h` |
 | `azh_error` | the last error text | `host/azhost.h` |
 
@@ -252,6 +256,49 @@ The list is dropped however `azh_run` ends, and by `azh_close`, `azh_reset`, `az
 inside a frame (a breakpoint, watchpoint or thread-switch stop), else 0. A step at a frame boundary gives 0. The host sets
 it from its own open-frame flag, not from the core's step record. `AZH_MAX_FIELDS` is 256; the layout has 201 rows.
 The state meta ABI stays 3.
+
+### Local wireless (laz-1620; core lazpy.5)
+
+Four calls: `azh_net_enable(mac)`, `azh_net_put(buf, len)`, `azh_net_take(buf, cap, &len)` and `azh_net_state(out[4])`. They need a
+core that exports all four of `lazpy_net_enable`, `lazpy_net_take`, `lazpy_net_put` and `lazpy_net_state`; the host decides by the
+exports, never by the version text. A core with only some of the four is refused at `azh_open` (`AZH_E_CORE`, "half-exported core").
+The core keeps the packets the app sends in an outbox; after every finished frame the host empties it into a batch buffer, marks each
+packet with its frame, and `azh_net_take` hands the lot over once per batch. The batch buffer is 8 MiB and is allocated by
+`azh_net_enable`.
+
+**Order of checks**: not booted, `AZH_E_ORDER`; exports missing, `AZH_E_NEEDS_LAZPY_CORE` "local wireless needs core lazpy.5"; for
+`azh_net_enable` with an address and for `azh_net_put` only, a frame open, `AZH_E_ORDER` "a frame is open: run on first"; then the
+call's own state and arguments (`azh_net_put` while wireless is off: `AZH_E_ORDER` "wireless is off"; then `AZH_E_ARG`); then the core.
+`azh_net_enable(NULL)`, `azh_net_take` and `azh_net_state` work with a frame open: whole frames finished before a break have packets
+to give.
+
+**`azh_net_enable(mac)`**: after the boot, 6 bytes. The core's -2 (the app has wireless open already) is `AZH_E_ORDER` "the app
+already has local wireless open: join before the app opens it"; the core's -1 is `AZH_E_ORDER`; no memory for the buffers is
+`AZH_E_NOMEM` and wireless is off again. `azh_net_enable(NULL)` tells the core off, frees the buffers and is `AZH_OK` on any booted
+core with the exports. `azh_reset` and `azh_close` switch it off as well.
+
+**`azh_net_put(buf, len)`**: any number of packets (0 is fine), before `azh_run`. The whole buffer is checked before the first packet
+goes to the core (`AZH_E_ARG`, "azh_net_put: packet N: <why>", N the index of the first bad one); then one core call per packet. A
+packet nobody is listening for is dropped and the call is still `AZH_OK`; any other core refusal is `AZH_E_CORE`.
+
+**`azh_net_take(buf, cap, &len)`**: gives, for each packet sent in the last batch, an i32 `frame` (the batch frame it was sent in,
+little-endian) and then the packet. `*len` is the byte count (0 when wireless is off or nothing was sent) and the buffer is emptied. A
+`cap` below the bytes waiting is `AZH_E_ARG` with `*len` the size needed and nothing lost. Every `azh_run` empties the buffer first
+and a failed batch leaves it empty; both state loads empty it too.
+
+**`azh_net_state(out)`**: four int32 values: open, open by the guest, connection status, node id. It works whether or not
+`azh_net_enable` was called.
+
+**The packet**, little-endian, read and written byte by byte: `u32 size`, `u8 type`, `u8 channel`, `u8 src[6]`, `u8 dst[6]`,
+`u16 zero` (20 bytes), then `size` data bytes. `size` is at most 4096, `type` is 0 to 5 and `zero` is 0.
+
+**Limits.** At most 512 packets or 1 MiB sent by the app in one frame: more is `AZH_E_IO` "wireless: sent more than 512 packets or 1
+MiB in frame N" and the batch ends. At most 8 MiB in one batch's buffer: more is `AZH_E_IO` "wireless: more than 8 MiB in one batch
+by frame N"; N is the batch frame. `azh_step` leaves its frame open; the packets of that frame come with the `azh_run` that finishes it.
+
+**A copy with wireless on cannot be saved**, because a state does not hold the link: `azh_save_state` and `azh_state_mem_save` are
+`AZH_E_ORDER` "wireless: switched on for this copy, and a state cannot hold the link: switch it off first", with nothing written. Only
+the switch counts, never whether the app has wireless open. Loading a state keeps the switch.
 
 ## `azhost layout`
 
