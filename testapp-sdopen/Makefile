@@ -19,7 +19,7 @@ APP_AUTHOR  := libazahar-py
 OUTDIR      := $(CURDIR)/../build
 
 ARCH    := -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
-CFLAGS  := -g -std=gnu11 -Wall -Wextra -O2 -mword-relocations -ffunction-sections $(ARCH)
+CFLAGS  := -g -std=gnu11 -Wall -Wextra -Werror -O2 -mword-relocations -ffunction-sections $(ARCH)
 CFLAGS  += $(INCLUDE) -D__3DS__
 ASFLAGS := -g $(ARCH)
 LDFLAGS  = -specs=3dsx.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
