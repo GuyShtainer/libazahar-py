@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-22 15:07 (main loop)
+As of: 2026-12-22 15:40 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,7 +9,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
-| laz-1640 core patch 0022, NFC tags (brief docs/briefs/p16-c2.md, notes runs/p16/c2/notes.md) | .claude/worktrees/p16-c2, tree runs/p16/devcore-a | ad602b714cd4c4ca5 | opus | its report is written |
 
 Finished and not merged on purpose: branch p16-w2 (a639252, wireless core patch 0023). It clashes with the camera patch in three small places, so
 merging it stops every core build from main. Merge it right before the rehearsal lane, which re-makes those places (docs/briefs/p16-stepb.md).
