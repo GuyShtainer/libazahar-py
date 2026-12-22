@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-22 10:48
+asof: 2026-12-22 10:58
 ---
 # libazahar-py status: read this first
 
@@ -9,12 +9,11 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 ## Now
 - v1.5.0 is published on GitHub (2026-12-22): live sessions, feature parity with libmgba-py, HOME, right eye, microphone,
   registers, step, breakpoints and watchpoints. Its host and core run on the PC's shared install.
-- Phase 15 is on GitHub's main (no new release): one live step that holds touch, sticks and buttons together,
-  and a session that ends when the PC is out of memory still tells its caller why. It passes on the Mac and PC emulators,
-  and the PC's shared install has it for live sessions and scripts.
+- Phase 15 is on GitHub's main and on the PC's shared install: one live step that holds touch, sticks and buttons together.
+- Phase 16 has started, at Guy's word: the facts are being gathered for all of its parts.
 ## Next
-- Proposed: check whether a game can still open a new SD-card file after a saved state is loaded, and fix it if not.
-- After that no phase is planned. New work comes from the projects that use the library.
+- Phase 16: files after a saved state, audio capture on the Mac, local wireless between copies, a camera picture, NFC tags (amiibo),
+  Linux. First the facts, then one plan and its review, then the build.
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.
@@ -31,7 +30,14 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 <!-- generated:begin (python3 -I tools/mkprogress.py; do not edit by hand) -->
 ### libazahar-py (`docs/status/lazpy/`)
 - in-progress: `docs/status/lazpy/1-in-progress/500-phase-5-user-asks.md`
-- files: 0 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 123 in `5-done/`, 0 in `6-parked/`
+- in-progress: `docs/status/lazpy/1-in-progress/530-new-sd-file-after-restore.md`
+- in-progress: `docs/status/lazpy/1-in-progress/1600-phase-16-guest-devices.md`
+- in-progress: `docs/status/lazpy/1-in-progress/1610-audio-capture-macos.md`
+- in-progress: `docs/status/lazpy/1-in-progress/1620-local-wireless.md`
+- in-progress: `docs/status/lazpy/1-in-progress/1630-camera.md`
+- in-progress: `docs/status/lazpy/1-in-progress/1640-amiibo-nfc.md`
+- in-progress: `docs/status/lazpy/1-in-progress/1650-linux.md`
+- files: 0 in `3-waiting-on-guy/`, 0 in `4-not-started/`, 123 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)
