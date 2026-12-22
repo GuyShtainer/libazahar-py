@@ -14,7 +14,7 @@ Standing rules: `docs/map/rules.md` first. Commands: `docs/map/runners.md`. Plan
 
 **Order.** Merge W2, then part 1 at once. Between those two merges the patch series on main does **not** apply (0023 was written against a tree without 0021/0022), so nobody builds a core from main in that gap. Then W5a, W5b on the rehearsal core. Then part 2.
 
-## Part 1. The rehearsal (after C2, SD, W2, P, W3 are merged; before W5a)
+## Part 1. The rehearsal (after C2, SD, W2, W3, hf, P are merged; before W5a)
 Lane: sonnet, worktree `.claude/worktrees/p16-reh`, branch `p16-reh` from the base commit named in your dispatch. It owns `core/patches/0023*`, `0025*` (context only) and the export lists of step 3; nothing else. Commit exact paths, identity `Guy Shtainer <293649481+GuyShtainer@users.noreply.github.com>`,
 trailer `Co-Authored-By: <model> <noreply@anthropic.com>`. No push, no merge, no agents, no `git stash`. Mac lock: `sh tools/maclock.sh wait reh 7200` / `release reh`. Disk: stop below 20 GB free before the build, below 8 GB at any time.
 
@@ -52,7 +52,7 @@ trailer `Co-Authored-By: <model> <noreply@anthropic.com>`. No push, no merge, no
    **[main]** merges the lane, fast suite once, files the report, gives W5a and W5b the path `<CORE>`. `<REH>` stays until step B is green, then goes through ClearCache.
 
 ## Part 2. Freeze and build (all [main] unless marked)
-**Start only when:** C1, SD, C2, W2, W3, P, W5a, W5b are merged; W5b's live file is green twice on `<CORE>`; item 1660 is in (it is, 9284308); part 1's table is all PASS. L1, L4, QL and Linux do not hold it.
+**Start only when:** C1, SD, C2, W2, W3, hf, P, W5a, W5b are merged; W5b's live file is green twice on `<CORE>`; item 1660 is in (it is, 9284308); part 1's table is all PASS. L1, L4, QL and Linux do not hold it.
 
 6. **Freeze, one commit.**
    - `core/PIN` (:8) and `core/PIN-nokeys` (:13): `LAZPY_REV=5`. `core/patches/0005-lazpy-version.patch` (:9): `-lazpy.5`. The build scripts stop when these three differ.
