@@ -6,7 +6,11 @@ Usage: python3 -I untar_checked.py <tar.xz> <dest>
 Pre-scans the whole archive and refuses (prints "REFUSED: <member>: <why>", exit 1, writes nothing) a member that
 is absolute, has a ".." component, is a device or fifo, is outside one single top folder, or is a link whose
 resolved target leaves that top folder. Otherwise extracts with filter="data" and prints "top=<name> members=<N>".
+Python before 3.10.12 (3.10.11 is the last python.org installer of 3.10) has no filters: there the file modes are set
+to what filter="data" gives.
 """
+from __future__ import annotations
+
 import posixpath
 import sys
 import tarfile
@@ -47,6 +51,25 @@ def check_archive(tar_path: Path) -> tuple[str, int]:
     return top, len(members)
 
 
+def data_mode(member: tarfile.TarInfo) -> int:
+    """The mode filter="data" gives: no set-id bits, no group or other write, owner may read and write."""
+    if not member.isreg() and not member.islnk():
+        return 0o755
+    mode = (member.mode & 0o755) | 0o600
+    return mode if mode & 0o100 else mode & ~0o111
+
+
+def extract(archive: tarfile.TarFile, dest: Path) -> None:
+    """Extract an archive check_archive accepted, with filter="data" or, on an older Python, the same modes."""
+    if hasattr(tarfile, "data_filter"):
+        archive.extractall(dest, filter="data")
+        return
+    members = archive.getmembers()
+    for member in members:
+        member.mode = data_mode(member)
+    archive.extractall(dest, members=members)
+
+
 def main(argv: list[str]) -> int:
     """Check then extract; returns the process exit code."""
     if len(argv) != 3:
@@ -56,7 +79,7 @@ def main(argv: list[str]) -> int:
     top, count = check_archive(tar_path)
     dest.mkdir(parents=True, exist_ok=True)
     with tarfile.open(tar_path, "r:xz") as archive:
-        archive.extractall(dest, filter="data")
+        extract(archive, dest)
     print(f"top={top} members={count}")
     return 0
 
