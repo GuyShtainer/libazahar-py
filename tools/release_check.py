@@ -911,7 +911,8 @@ WIN_PIECES = ("Windows 11 and AMD and Intel GPUs are untested.",
 WIN_REJECT = ("work in progress, not proven", "no CI and no download", "nothing in this release runs on Windows")
 PLACEHOLDERS = ("<pick after W9>", "<from W7>", "<OPENSSLDIR from build.inputs>", "TO BE FILLED")
 WIN_NOTICE_PHRASES = ("The OpenSSL Project Authors", "SIL OPEN FONT LICENSE Version 1.1", "GNU Unifont 10.0.05", "mingw-w64",
-                      "winpthreads", "Marcos Del Sol Vives")
+                      "winpthreads", "Marcos Del Sol Vives",
+                      "bimg: parts of dds-ktx.h", "the glslang C interface")  # mknotices' headings for the two BSD-2 credits
 # the verbatim licence files of the linked runtime (ip-legal): one marker from each of winpthreads' COPYING and
 # COPYING.MinGW-w64-runtime.txt, plus a floor on the length. W2b1's mknotices writes both texts whole.
 WIN_LICENCE_MARKERS = ("Lockless Inc", "MinGW-w64 runtime licensing", "Redistributions in binary form must reproduce")
@@ -1903,6 +1904,10 @@ def inherit_self_test() -> tuple[int, int]:
         red("8 notices (staged NOTICES.md is not the repo's)", notices_bytes_findings(b"n", b"n", b"old", b"w", b"w"), "not the repo's")
         red("8 notices (macOS zip's NOTICES.md differs)", notices_bytes_findings(b"old", b"n", b"n", b"w", b"w"), "macOS zip's NOTICES.md")
         red("8 notices (Windows zip's NOTICES.md differs)", notices_bytes_findings(b"n", b"n", b"n", b"old", b"w"), "Windows zip's NOTICES.md")
+        good = " ".join(WIN_NOTICE_PHRASES + WIN_LICENCE_MARKERS) + " " + "x" * WIN_NOTICES_MIN_CHARS
+        green("8 notices (Windows credits)", windows_notices_findings(good))
+        for credit in ("bimg: parts of dds-ktx.h", "the glslang C interface"):
+            red(f"8 notices (credit missing: {credit})", windows_notices_findings(good.replace(credit, "")), f"lacks: {credit}")
         # 9: SOURCE.md
         text = (rel / "SOURCE.md").read_text()
         green("9 source (new macOS core, inherited test app)", source_md_v14_findings(text, names))
