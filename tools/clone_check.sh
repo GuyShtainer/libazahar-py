@@ -2,8 +2,8 @@
 # clone_check.sh: follow the README from a fresh clone, in a clean environment (step H; the main loop runs it at I2, I5).
 #
 #   sh tools/clone_check.sh --repo <path or URL> --branch <name> --out <dir> [--release-base <url>] [--until host]
-#                           [--stock-core <path>] [--fixture <dir>] [--old-core <path>] [--probe-app <dir>]
-#                           [--app-dir <dir>] [--no-build] [--dry-run]
+#                           [--stock-core <path>] [--fixture <dir>] [--old-core <path>] [--old4-core <path>]
+#                           [--probe-app <dir>] [--p16-apps <dir>] [--app-dir <dir>] [--no-build] [--dry-run]
 #
 # macOS: 1 clone; 2 the README's steps block (ends with the quickstart); 3 the build block, then the quickstart on the
 # freshly built test app; 4 the full test suite on the default core.
@@ -19,8 +19,12 @@
 #   --fixture DIR       copies DIR (a release's state fixture) to runs/release-fixtures/<name>/ in the clone
 #   --old-core PATH     sets LAZ_CORE_OLD (a lazpy.2 core: the lazpy.3 refusal and state-crossing tests need one;
 #                       no release ships it)
+#   --old4-core PATH    sets LAZ_CORE_OLD4 (the kept lazpy.4 core the phase 16 state-crossing test loads)
 #   --probe-app DIR     copies DIR's testapp-probe.3dsx and testapp-probe.elf to the clone's build/ (the fault, svc
 #                       0x11 and exit-watch tests need them; make testapp-probe needs devkitARM and no release ships it)
+#   --p16-apps DIR      copies DIR's testapp-camnfc, testapp-uds and testapp-sdopen (.3dsx and .elf each) to the clone's
+#                       build/ (the phase 16 camera, NFC, wireless and state-path tests need them; no release ships
+#                       them). All six files are needed. Copied where --probe-app is
 #   --app-dir DIR       copies DIR's testapp.3dsx and testapp.elf to the clone's build/, replacing the release test app
 #                       that fetch.sh put there (or the one the build route made): the release app ships no ELF and no
 #                       phase 11-13 hooks, so the source-app tests need the PC's or Mac's own build. Both routes (build
@@ -41,8 +45,8 @@
 # <out>/rc. No timing from this run belongs in a document.
 set -eu
 
-REPO=""; BRANCH=""; OUT=""; BASE=""; DRY=0; UNTIL=""; STOCK=""; FIXTURE=""; OLDCORE=""; PROBE=""; APPDIR=""; DESEL=""; NOBUILD=0
-usage() { echo "usage: sh tools/clone_check.sh --repo <path|url> --branch <name> --out <dir> [--release-base <url>] [--until host] [--stock-core <path>] [--fixture <dir>] [--old-core <path>] [--probe-app <dir>] [--app-dir <dir>] [--no-build] [--deselect <nodeid>]... [--dry-run]" >&2; exit 2; }
+REPO=""; BRANCH=""; OUT=""; BASE=""; DRY=0; UNTIL=""; STOCK=""; FIXTURE=""; OLDCORE=""; PROBE=""; APPDIR=""; DESEL=""; NOBUILD=0; OLD4=""; P16=""
+usage() { echo "usage: sh tools/clone_check.sh --repo <path|url> --branch <name> --out <dir> [--release-base <url>] [--until host] [--stock-core <path>] [--fixture <dir>] [--old-core <path>] [--old4-core <path>] [--probe-app <dir>] [--p16-apps <dir>] [--app-dir <dir>] [--no-build] [--deselect <nodeid>]... [--dry-run]" >&2; exit 2; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) [ $# -ge 2 ] || usage; REPO=$2; shift 2 ;;
@@ -54,6 +58,8 @@ while [ $# -gt 0 ]; do
     --fixture) [ $# -ge 2 ] || usage; FIXTURE=$2; shift 2 ;;
     --old-core) [ $# -ge 2 ] || usage; OLDCORE=$2; shift 2 ;;
     --probe-app) [ $# -ge 2 ] || usage; PROBE=$2; shift 2 ;;
+    --old4-core) [ $# -ge 2 ] || usage; OLD4=$2; shift 2 ;;
+    --p16-apps) [ $# -ge 2 ] || usage; P16=$2; shift 2 ;;
     --app-dir) [ $# -ge 2 ] || usage; APPDIR=$2; shift 2 ;;
     --deselect) [ $# -ge 2 ] || usage
       case "$2" in tests/python/*::*) ;; *) echo "clone_check: --deselect takes tests/python/<file>::<test>" >&2; exit 2 ;; esac
@@ -79,11 +85,20 @@ case "$OUT" in /*|?:*) ;; *) OUT="$PWD/$OUT" ;; esac      # absolute: the steps 
 [ -z "$OLDCORE" ] || case "$OLDCORE" in /*|?:*) ;; *) OLDCORE="$PWD/$OLDCORE" ;; esac
 [ -z "$PROBE" ] || case "$PROBE" in /*|?:*) ;; *) PROBE="$PWD/$PROBE" ;; esac
 [ -z "$APPDIR" ] || { if [ "$WIN" -eq 1 ]; then APPDIR=$(cygpath -m "$APPDIR" 2>/dev/null || echo "$APPDIR"); fi; case "$APPDIR" in /*|?:*) ;; *) APPDIR="$PWD/$APPDIR" ;; esac; }
+[ -z "$OLD4" ] || { if [ "$WIN" -eq 1 ]; then OLD4=$(cygpath -m "$OLD4" 2>/dev/null || echo "$OLD4"); fi; case "$OLD4" in /*|?:*) ;; *) OLD4="$PWD/$OLD4" ;; esac; }
+[ -z "$P16" ] || { if [ "$WIN" -eq 1 ]; then P16=$(cygpath -m "$P16" 2>/dev/null || echo "$P16"); fi; case "$P16" in /*|?:*) ;; *) P16="$PWD/$P16" ;; esac; }
 [ -z "$STOCK" ] || [ "$DRY" -eq 1 ] || [ -f "$STOCK" ] || { echo "clone_check: --stock-core $STOCK is not a file" >&2; exit 2; }
 [ -z "$FIXTURE" ] || [ "$DRY" -eq 1 ] || [ -f "$FIXTURE/fixture.json" ] || { echo "clone_check: --fixture $FIXTURE has no fixture.json" >&2; exit 2; }
 [ -z "$OLDCORE" ] || [ "$DRY" -eq 1 ] || [ -f "$OLDCORE" ] || { echo "clone_check: --old-core $OLDCORE is not a file" >&2; exit 2; }
 [ -z "$PROBE" ] || [ "$DRY" -eq 1 ] || { [ -f "$PROBE/testapp-probe.3dsx" ] && [ -f "$PROBE/testapp-probe.elf" ]; } || { echo "clone_check: --probe-app $PROBE lacks testapp-probe.3dsx or .elf" >&2; exit 2; }
 
+[ -z "$OLD4" ] || [ "$DRY" -eq 1 ] || [ -f "$OLD4" ] || { echo "clone_check: --old4-core $OLD4 is not a file" >&2; exit 2; }
+P16_FILES="testapp-camnfc.3dsx testapp-camnfc.elf testapp-uds.3dsx testapp-uds.elf testapp-sdopen.3dsx testapp-sdopen.elf"
+if [ -n "$P16" ] && [ "$DRY" -eq 0 ]; then
+  for name in $P16_FILES; do
+    [ -f "$P16/$name" ] || { echo "clone_check: --p16-apps $P16 lacks $name" >&2; exit 2; }
+  done
+fi
 [ -z "$APPDIR" ] || [ "$DRY" -eq 1 ] || { [ -f "$APPDIR/testapp.3dsx" ] && [ -f "$APPDIR/testapp.elf" ]; } || { echo "clone_check: --app-dir $APPDIR lacks testapp.3dsx or .elf" >&2; exit 2; }
 
 # q STRING: STRING as one single-quoted shell word (paths hold spaces on the PC)
@@ -136,6 +151,7 @@ make_cenv() {
     [ -z "$BASE" ] || printf ' LAZ_RELEASE_BASE=%s' "$(q "$BASE")"
     [ -z "$STOCK" ] || printf ' LAZ_STOCK_CORE=%s' "$(q "$STOCK")"
     [ -z "$OLDCORE" ] || printf ' LAZ_CORE_OLD=%s' "$(q "$OLDCORE")"
+    [ -z "$OLD4" ] || printf ' LAZ_CORE_OLD4=%s' "$(q "$OLD4")"
     echo ' "$@"'
   } > "$OUT/cenv.sh"
   # a portable load line: /proc/loadavg where there is one (MSYS2), else uptime's, else n/a
@@ -191,6 +207,7 @@ fi
 run_step clone "" "git clone --branch \"$BRANCH\" \"$REPO\" \"$CLONE\""
 [ -z "$DESEL" ] || note "deselected (not run here):$DESEL"
 [ -z "$OPTIN" ] || note "pytest gets ${OPTIN% }: tests that need a compiled helper skip"
+[ -z "$OLD4" ] || note "--old4-core: the clean environment gets LAZ_CORE_OLD4=$OLD4"
 
 # the README's no-compiler block after a marker, as a shell script (awk, as the Windows route below; docs_check.py has no such block)
 nocc_emit() { printf '%s' 'awk -v m="<!-- docs_check: '"$1"' -->" '"'"'f == 0 && index($0, m) { f = 1; next } f == 1 && /^```/ { if (inb) exit; inb = 1; next } f == 1 && inb { print }'"'"' README.md'; }
@@ -226,6 +243,11 @@ if [ "$UNTIL" != host ]; then
   [ -z "$APPDIR" ] || { note "--app-dir: build/testapp.3dsx and build/testapp.elf are replaced by $APPDIR's (the source-built test app), not the release's"
     run_step app-dir "" "mkdir -p \"$CLONE/build\" && cp \"$APPDIR/testapp.3dsx\" \"$APPDIR/testapp.elf\" \"$CLONE/build/\""; }
   [ -z "$PROBE" ] || run_step probe-app "" "mkdir -p \"$CLONE/build\" && cp \"$PROBE/testapp-probe.3dsx\" \"$PROBE/testapp-probe.elf\" \"$CLONE/build/\""
+  if [ -n "$P16" ]; then
+    P16_SRC=""
+    for name in $P16_FILES; do P16_SRC="$P16_SRC \"$P16/$name\""; done
+    run_step p16-apps "" "mkdir -p \"$CLONE/build\" && cp$P16_SRC \"$CLONE/build/\""
+  fi
   run_step pytest-install "" "cd \"$CLONE\" && $CENV $VENVPIP install pytest numpy"
   run_step pytest "" "cd \"$CLONE\" && $PYSTEP"
   if [ "$WIN" -eq 1 ]; then

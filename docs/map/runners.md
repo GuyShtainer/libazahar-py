@@ -84,6 +84,10 @@ python3 -I tools/docs_check.py                    # README numbers, the example 
 sh tools/clone_check.sh --repo "$PWD" --branch main --out runs/clone --release-base "file://$PWD/runs/release/v1.0.0"   # the fresh clone (I2)
 ```
 
+clone_check's optional inputs, which a fresh clone cannot make (its header says what each does): `--release-base`,
+`--stock-core`, `--fixture`, `--old-core`, `--app-dir`, `--probe-app`; for phase 16, `--p16-apps DIR` (testapp-camnfc,
+testapp-uds and testapp-sdopen, `.3dsx` and `.elf` each, all six) and `--old4-core PATH` (the kept lazpy.4 core).
+
 Step I's release tools (the README route fetches our core and the test app; `LAZ_STOCK_CORE` adds the core-comparison tests):
 ```
 tools/fetch.sh --moltenvk --headers --lazpy-core --testapp   # our core (default path dl/lazpy-core/) and the test app

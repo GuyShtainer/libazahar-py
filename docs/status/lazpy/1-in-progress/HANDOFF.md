@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-23 14:25 (main loop)
+As of: 2026-12-23 14:28 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,14 +10,14 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Item | Where | Agent id | Stops when |
 |---|---|---|---|---|
 | Release v1.6.0, order table steps 1 to 3 | laz-1700 | main checkout, runs/p17 | main | P1 is pushed |
-| Lane clone16: fresh clones can run the phase 16 tests | laz-1700 | .claude/worktrees/clone16 | aa3b14ae328a706c6 | gate lines in /tmp/libazahar-py-clone16-report.md |
+| Audit of the changes since the source audit (f5a3304e..main) | laz-1700 | read-only | a89ef22a338c625f5 | runs/reviews/release-legal-audit-v1.6.0-delta.md says SHIPPABLE |
 
 Cores lazpy.5 (dev builds): Mac in build-core; Windows D:/lazpy/p16/r5/tree/build-dev-r5/azahar_lazpy_dev.dll, also on the PC's shared install.
 live-remote-out/ in the repo root belongs to another project's runs; leave it.
 
 ## Next steps, in order
-1. The source audit says SHIPPABLE and its notes are dealt with (item 1700). docs16 is merged; read clone16's report.
-2. Merge clone16, then the auditor reads the merged diff; finish the PC half of the preflight (plan row 1).
+1. The source audit says SHIPPABLE and its notes are dealt with (item 1700). docs16 and clone16 are merged.
+2. Wait for the auditor's word on the merged diff; finish the PC half of the preflight (plan row 1).
 3. Plan row 3m: Mac fast suite, check 13 at P1's commit into runs/p17/check13-p1.txt, push check and push of main in one gated command.
 4. Plan rows 4a to 14, in order. Attested builds only after test-windows, test-linux and test.yml are green on P1. runs/p17/pre.sh is ready for row 10.
 5. Before row 4c tell the users of the PC's shared install that the release core's fingerprint differs; at row 12 ask Guy about switching it.
