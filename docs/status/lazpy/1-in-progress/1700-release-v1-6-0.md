@@ -36,6 +36,8 @@ docs/plans/phase-17.md section 1.
 - 2026-12-23 15:08 GitHub's tests on P1: test-windows green (both Pythons), test-windows-live green with "RESULT: PASS (lavapipe)"; test-linux's host job green, its core job still going. The Mac run (test) ended with no test run: GitHub had no Mac runner for 15 minutes ("The job was not acquired by Runner of type hosted"). Started again (run 51336511342).
 - 2026-12-23 15:08 the unpack fix on a real Python 3.10.11 (macOS arm64, no tar filters): 32 passed, the unpack and core-build tests.
 - 2026-12-23 15:08 row 5, the Mac gates on the release core (14:56 to 15:07, load 55 to 87; runs/p17/main/gates5.sum): old states 3 passed, state paths 4, camera and tags 20, live 3, gate_p16_c 13 passed 0 failed, audio 3, gate_c 28 passed 0 failed, wireless 16, "E2E: 39/40 PASS, 1 SKIP, 0 FAIL" golden equal; the Mac fixture v1.6.0 made (2126.2-lazpy.5, app ba106998) and 4 passed with it. Open: gate_f2's two state times (5.32 and 5.55 s, bound 2.5), all its other lines pass; runs/p17/main/f2-quiet.sh runs it again when the load is under 10.
+- 2026-12-23 15:30 row 3m done: all four GitHub runs on P1 c97d5047 are green. test (Mac, Python 3.14 and 3.10): 1467 passed, 22 skipped on each; test-linux: host 1466 passed, 23 skipped, core-live 104 passed, 133 skipped; test-windows green on both Pythons; test-windows-live "RESULT: PASS (lavapipe)".
+- 2026-12-23 15:30 rows 4a and 4b started on P1 at 15:28: core-win64 run 51344021098, host-bin run 51344027476.
 
 ## Pointers
 - Plan: docs/plans/phase-17.md (the differences), docs/plans/phase-14.md section 4 (the steps)

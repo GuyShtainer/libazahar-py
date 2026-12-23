@@ -635,3 +635,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-23	laz-1700 delta audit f5a3304e..b9aff18a	phase-17	a89ef22a338c625f5	opus	review	process	14:29	14:31	0.03	agent duration 121 s
 2026-12-23	laz-1700 two merges, audit notes, suite, scan, push check	phase-17	main	opus	main	process	14:18	14:32	0.23	date
 2026-12-23	laz-1700 P1 and its two CI fixes, the Mac release core, notices, test apps	phase-17	main	opus	main	process	14:32	14:56	0.40	date
+2026-12-23	laz-1700 Mac gates on the release core, GitHub's runs on P1, attested builds started	phase-17	main	opus	main	process	14:56	15:30	0.57	date
