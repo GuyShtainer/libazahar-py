@@ -53,7 +53,7 @@ jobs:
         run: python -I tools/skips_check.py fast.xml --list linux
 
   core-live:
-    # `needs: host` comes back with the first green run: until then one push should show the faults of both jobs
+    needs: host
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:

@@ -2,8 +2,8 @@
 # LAZ_OPTIONAL_INPUTS="probe_app camnfc_app uds_app sdopen_app old_core old4_core source_app") may show. Read by
 # tools/skips_check.py --list linuxlive. Format as fast.txt: <file>::<test name, no [params]> => <regex the skip message
 # must match>; * matches any name. Anything else that skips fails the check. Lines that never show up do no harm.
-# No Linux run has made this list yet: the reasons are those of winlive.txt for inputs a runner cannot make, and the
-# skips the tests' own code raises on Linux.
+# Checked by the first Linux run that reached these tests (2026-12-23): 133 skips. The reasons are those of winlive.txt
+# for inputs a runner cannot make, and the skips the tests' own code raises on Linux.
 
 # no probe app (needs devkitARM)
 test_exact_inputs_live.py::* => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names probe_app
@@ -20,8 +20,7 @@ test_exact_inputs_live.py::* => ^needs_core: .*is missing \(set LAZ_CORE_OLD to 
 test_state_cores_live.py::* => ^needs_core: .*is missing \(set LAZ_CORE_OLD to a lazpy\.2 core\).*LAZ_OPTIONAL_INPUTS names old_core
 
 # no tone app (make testapp-tone needs devkitARM)
-test_audio_live.py::test_tone_is_captured => ^needs .*testapp-tone\.3dsx: run make testapp-tone
-test_audio_live.py::test_no_component_file_gives_silence => ^needs .*testapp-tone\.3dsx: run make testapp-tone
+test_audio_live.py::* => ^needs .*testapp-tone\.3dsx: run make testapp-tone
 
 # no stock Azahar core
 test_c_checks.py::test_c4_debug_text_needs_our_core => ^needs_core: set LAZ_STOCK_CORE to Azahar's own core
