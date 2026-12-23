@@ -299,7 +299,7 @@
 +
 +// A state holds the absolute SD and NAND folder paths of the process that saved it. On load, the part of such a path up
 +// to the user folder is replaced by this process's user folder. The later of the last "/Azahar/sdmc/" and the last
-+// "/Azahar/nand/" is the marker (the part after it is our own folder names, never text from the guest); no marker:
++// "/Azahar/nand/" is the marker (the part after it is our folder names, or a plugin path the guest set); no marker:
 +// the string is returned as it is. user_dir ends with "/Azahar/".
 +inline std::string RebaseUserPath(const std::string& in, const std::string& user_dir) {
 +    const std::string sd = "/Azahar/sdmc/";

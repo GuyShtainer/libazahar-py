@@ -28,7 +28,7 @@ This file covers the core `azahar_lazpy_libretro.dylib` and the test app `testap
 - `0021-lazpy-camera.patch` sha256 9159dd9534a8713514233cf9f05c639bbc97a5c466d9c845068cdae28f841c39
 - `0022-lazpy-nfc.patch` sha256 7a6462196016d26b6f3d7d9f490be890ae120437a4ba21b491fc38f45fd8cd6a
 - `0023-lazpy-net.patch` sha256 7a9088fc6790170b0aca65904fc1902ad5683c6ba7297109eab0f19ebd964ff0
-- `0025-lazpy-state-paths.patch` sha256 d0a977e2b0ce211e8129e18c1e3714abfa007a02a5e0eda291da004ff3cc4806
+- `0025-lazpy-state-paths.patch` sha256 3d8f80eae9d9030d9ec94b83236cdd20434731497e23a6d692b99bba8eab9319
 
 Each changed file carries a 'Modified by libazahar-py' notice (patch 0000; patches 0007, 0008, 0010, 0011, 0013, 0016, 0017, 0018, 0019, 0020, 0021, 0022, 0023 and 0025 add their own for the files they change; patch 0020 also changes `src/core/arm/dynarmic/arm_dynarmic.h`, which carries no in-file notice yet). Removed before the build: three header files (`src/core/hw/default_keys.h` and the two `src/core/hle/service/http/ctr-common-1-*.h` headers; console key and certificate data, not used by this build) and `externals/libressl/`, the bundled LibreSSL, not used: this build links OpenSSL 3.
 
