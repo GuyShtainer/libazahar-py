@@ -35,9 +35,9 @@ def test_verdict_exit_1_when_the_pass_line_never_comes(host_paths, repo_root):
 
 
 def test_verdict_exit_12_when_the_worker_stops_answering(host_paths, repo_root):
-    """The heartbeat timeout fires only when the worker stops: freeze it after a second."""
+    """The heartbeat timeout fires only when the worker stops: freeze it right after its first frame."""
     done = run_example(host_paths, repo_root, LAZ_VERDICT_PASS_TEXT="no such line", LAZ_VERDICT_FRAMES="1000000",
-                       LAZ_VERDICT_TIMEOUT="3", LAZ_VERDICT_STOP_AFTER="1")
+                       LAZ_VERDICT_TIMEOUT="3", LAZ_VERDICT_STOP_AFTER="0")
     assert done.returncode == 12, done.stderr
     assert "timed out" in done.stderr
 

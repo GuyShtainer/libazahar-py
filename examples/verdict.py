@@ -9,8 +9,9 @@ import shutil
 import signal
 import sys
 import threading
+import time
 from pathlib import Path
-from typing import NoReturn
+from typing import Callable, NoReturn
 
 from libazahar import (ArgumentError, BootError, Emulator, GuestError, HostCrashed, HostError, HostTimeout,
                        LibAzaharError, SlotTimeout, StateError)
@@ -42,17 +43,33 @@ def finish(code: int, why: str) -> NoReturn:
     sys.exit(0)
 
 
-def kill_later(pid: int, seconds: float) -> None:
-    """Hard-kill the worker after ``seconds`` (the crash hook)."""
-    threading.Timer(seconds, lambda: os.kill(pid, getattr(signal, "SIGKILL", signal.SIGTERM))).start()
+def after_first_frame(emu: Emulator, seconds: float, act: Callable[[int], None]) -> None:
+    """Call ``act(pid)`` in the background, ``seconds`` after the emulator has run its first frame. Until then ``timeout``
+    does not count yet (``boot_timeout`` does), so a hook on wall time alone comes too early on a busy computer."""
+    pid, start = emu.pid, emu.frame_total
+
+    def wait_and_act() -> None:
+        while emu.frame_total <= start:
+            if emu.closed:
+                return
+            time.sleep(0.02)
+        time.sleep(seconds)
+        if not emu.closed:
+            act(pid)
+    threading.Thread(target=wait_and_act, daemon=True).start()
 
 
-def stop_later(pid: int, seconds: float) -> None:
-    """Freeze the worker after ``seconds``, so its heartbeat stops and ``timeout`` fires (the timeout hook; it borrows
-    the test helpers' suspend, which is SIGSTOP on POSIX and NtSuspendProcess on Windows)."""
+def kill(pid: int) -> None:
+    """Hard-kill the worker (the crash hook)."""
+    os.kill(pid, getattr(signal, "SIGKILL", signal.SIGTERM))
+
+
+def freeze(pid: int) -> None:
+    """Freeze the worker, so its heartbeat stops and ``timeout`` fires (the timeout hook; it borrows the test helpers'
+    suspend, which is SIGSTOP on POSIX and NtSuspendProcess on Windows)."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests" / "python"))
     from proc_helpers import suspend
-    threading.Timer(seconds, lambda: suspend(pid)).start()
+    suspend(pid)
 
 
 def main() -> None:
@@ -64,9 +81,9 @@ def main() -> None:
     try:
         with Emulator(app, work / "run", sd_seed=work / "seed") as emu:
             if KILL_AFTER is not None:
-                kill_later(emu.pid, KILL_AFTER)
+                after_first_frame(emu, KILL_AFTER, kill)
             if STOP_AFTER is not None:
-                stop_later(emu.pid, STOP_AFTER)
+                after_first_frame(emu, STOP_AFTER, freeze)
             result = emu.run_until(RESULT_FILE, PASS_TEXT, MAX_FRAMES, timeout=RUN_TIMEOUT)
             log = emu.sd / RESULT_FILE
             lines = log.read_text(errors="replace").splitlines() if log.exists() else []
