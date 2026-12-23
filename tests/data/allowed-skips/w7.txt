@@ -53,6 +53,9 @@ test_live_sd.py::test_clone_mode_is_equal_and_a_write_leaves_the_source_alone =>
 # (same reason as test_elf.py above; found by grepping the phase 10-13 test files for skips that fire on win32)
 test_p13_app_symbols.py::test_the_hook_targets_are_symbols_in_the_elf => ^no arm-none-eabi-nm
 
+# the PC's Python is 3.10; the Mac (3.14) runs this one
+test_p16_nfc_live.py::test_t18_a_state_names_neither_the_tag_file_nor_its_folder => ^unpacking a state needs Python 3\.14's compression\.zstd
+
 # three and four copies at once: the test PC's limit is two (phase 16, lane w6); these rows run on the Mac
 test_p16_wireless_live.py::test_n3_three_copies_and_one_leaves => ^three copies: the test PC's limit is two$
 test_p16_wireless_live.py::test_n16_a_full_network_lets_one_of_two_joiners_in => ^three copies: the test PC's limit is two$
