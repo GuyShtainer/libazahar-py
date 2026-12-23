@@ -611,3 +611,7 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-22	laz-1600 four fake-core C tests built and run on the PC, Linux targets written	phase-16	a4c89de02bdecd525	sonnet	build	build	22:41	23:07	0.43	transcript
 2026-12-22	laz-1600 lane w4 read and merged, both lanes landed, lessons and records saved	phase-16	main	opus	main	build	22:41	23:09	0.47	date
 2026-12-22	laz-1600 four steps closed against the plan, the older slow tests on the PC started, lessons and records saved	phase-16	main	opus	main	build	23:09	00:01	0.87	date
+2026-12-23	laz-1600 second PC run of the older slow tests queued	phase-16	main	opus	main	build	00:01	00:02	0.01	transcript
+2026-12-23	laz-1600 second PC run found no room, records, third run queued	phase-16	main	opus	main	build	01:33	01:34	0.01	transcript
+2026-12-23	laz-1600 third PC run read and recorded, script for the four big files, fourth run queued	phase-16	main	opus	main	build	03:34	03:40	0.11	transcript
+2026-12-23	laz-1600 slow stop: lessons, handoff, records	phase-16	main	opus	main	build	05:00	05:07	0.12	date
