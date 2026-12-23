@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-23 11:24 (main loop)
+As of: 2026-12-23 11:36 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,13 +9,13 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-1650: `make check`, the C tests and the fast suite on the PC for main's tip (`bash runs/p16/stepb/pc-gate.sh 14`, log runs/p16/l3/pc-gate-push1.log) | main | main | its "== done" line; it frees D:/lazpy/p8/pc.lock itself |
+| laz-1650: push 1 of 5, the `test-linux` run 51299426816 on GitHub for 1e355c6 (log goes to runs/p16/l3/run-1.log) | main | main | both jobs end; read its RESULT line (`gh run view 51299426816`) |
 
 Cores lazpy.5: Mac in build-core; Windows D:/lazpy/p16/r5/tree/build-dev-r5/azahar_lazpy_dev.dll, also on the PC's shared install.
 live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. When the PC gate is green (0 failed, every skip allowed): push 1 of 5 to `linux-ci`, that branch only (Guy said yes after the checks). Check and push in one gated command: `python3 -I tools/pushcheck.py --needles - --base origin/main --out runs/p16/l3/push-1.txt < runs/p16/bin/needles.txt && git push origin HEAD:linux-ci`. The legal audit and the key-byte scan passed on 4bc88af (item 1650); later commits need a look at their diff.
+1. Pushes to `linux-ci` (Guy said yes: up to 5, that branch only): 1 is used. Each next one is gated the same way, with push-2.txt and so on: `python3 -I tools/pushcheck.py --needles - --base origin/main --out runs/p16/l3/push-2.txt < runs/p16/bin/needles.txt && git push origin HEAD:linux-ci`. The legal audit covered 4bc88af; look at the diff of later commits yourself.
 2. Read the `test-linux` run to its end (about 75 minutes, two jobs, the RESULT line). Fix all its faults before the next push. Red after push 5: stop and tell Guy. No pull request from the branch, no `[skip ci]`.
 3. After green: docs/briefs/p16-l3.md, "Green": the `push:` trigger out, the README and STATUS texts of step 7 (docs/reviews/p16-l3-report.md), close 1650.
 4. Final records. Legal conditions: docs/reviews/p16-ip-report.md. laz-1660 stays open for the next release: licence credits (amiitool, bimg, glslang C interface, in the Windows notices too), and p16_core off the optional inputs of macos-live.yml and test-windows-live.yml once a release has lazpy.5.
