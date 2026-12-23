@@ -397,6 +397,9 @@ PRIVATE_PLANTS = [("Windows profile path", "C:\\Users\\x\\a"), ("Windows profile
                   ("Linux home path", "see /home/someone/x"), ("MSYS2 profile path", "see /c/Users/x/y"),
                   ("WSL profile path", "see /mnt/c/Users/x/y"), ("GitHub runner path", "see /home/runner/work/r/r"),
                   ("GitHub runner path", "D:\\a\\r\\r"), ("GitHub runner path", "C:\\Users\\runneradmin\\x")]
+# build-core-linux.sh looks for these prefixes in the core it built: this one line, in this one file, is a list and no leak
+LINUX_MARKS_FILE = "build-files:libazahar-py-core-build/tools/build-core-linux.sh"
+LINUX_MARKS_LINE = 'for MARK in /home/ /root/ /__w/ "$ROOT/" ${GITHUB_WORKSPACE:+"$GITHUB_WORKSPACE/"}; do'
 IPV4_RE = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 
@@ -446,6 +449,9 @@ def private_findings(texts: dict[str, str], needles: list[tuple[int, re.Pattern[
             for path in sorted(set(DKP_NEWLIB_RE.findall(shown))):
                 out.append(("NOTE", f"NOTE expected: {name} holds devkitPro's newlib build path {path}"))
             shown = DKP_NEWLIB_RE.sub("", shown)
+        if name == LINUX_MARKS_FILE and LINUX_MARKS_LINE in shown:
+            out.append(("NOTE", f"NOTE expected: {name} lists the path prefixes it refuses"))
+            shown = shown.replace(LINUX_MARKS_LINE, "", 1)
         for label, regex in PRIVATE_RES:
             if regex.search(shown):
                 out.append(("FAIL", f"{name} holds a {label}"))
@@ -1962,6 +1968,20 @@ def inherit_self_test() -> tuple[int, int]:
     return len(cases), cases.count(False)
 
 
+def linux_marks_self_test() -> tuple[int, int]:
+    """The marker line of build-core-linux.sh passes in its own file only, and hides nothing else there. Returns (cases, failed)."""
+    cases = [("its own line passes", LINUX_MARKS_FILE, LINUX_MARKS_LINE, False),
+             ("another runner path in that file fails", LINUX_MARKS_FILE, LINUX_MARKS_LINE + "\ncd /__w/r/r", True),
+             ("the same line twice fails", LINUX_MARKS_FILE, LINUX_MARKS_LINE + "\n" + LINUX_MARKS_LINE, True),
+             ("the line in another file fails", "SOURCE.md", LINUX_MARKS_LINE, True)]
+    failed = 0
+    for title, name, text, red in cases:
+        ok = any(kind == "FAIL" for kind, _t in private_findings({name: text}, [], False)) == red
+        print(f"{'ok  ' if ok else 'FAIL'} 7 private, the Linux build script's marker line: {title}")
+        failed += not ok
+    return len(cases), failed
+
+
 def self_test() -> int:
     """Check 13 with the reading copy absent must report SKIP (PEND under --pre-push), with no NOTE and no PASS."""
     import contextlib
@@ -1983,6 +2003,9 @@ def self_test() -> int:
     total, bad = host_self_test()
     failed += bad
     total += 2
+    more, bad = linux_marks_self_test()
+    failed += bad
+    total += more
     more, bad = inherit_self_test()
     failed += bad
     total += more
