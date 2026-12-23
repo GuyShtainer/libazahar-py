@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-23 16:11 (main loop)
+As of: 2026-12-23 16:13 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -21,7 +21,8 @@ The release core is .claude/worktrees/rel17/build-core/azahar_lazpy_libretro.dyl
    If its script gives up (exit 7), start it again or use the fallback for a Mac that stays busy: S9 in docs/plans/phase-14.md section 4, row 9a.
 2. A fix goes in first (a change in core/, host/, the Makefile, NOTICES or the release notes needs a new look by the release-legal-audit agent). Then the last commit,
    `sh runs/p17/stage.sh` (only the build-files line of SHA256SUMS may change), and `sh runs/p17/pre.sh <outdir> < runs/p16/bin/needles.txt`. No commit between that and the tag.
-3. Row 12: push main with `runs/p17/push.sh`, push the tag v1.6.0, then `gh release create --verify-tag --draft`, download the draft's files, compare with SHA256SUMS, make it public.
+3. Row 12: `bash runs/p17/push.sh v1.6.0`, then `bash runs/p17/publish.sh draft` (tag, push the tag, draft release, download, compare; it refuses unless main is pushed and
+   the staged files are of that commit), then `bash runs/p17/publish.sh go`. Its refusals were tried on 2026-12-23; the real run is still ahead.
 4. Row 13: the checks on the tag (docs/plans/phase-14.md section 4), the PC clone from GitHub, and the publish commit P3 (its list is in item 1700, line "row 11").
 5. Row 14: ask Guy about switching the PC's shared install to the release build. Before a switch, message both projects that use it. Until then never overwrite the main
    checkout's build-core/ (another project's PC jobs compare build.inputs with it). Then hours, items 1700 and 1660 to 5-done, ClearCache for runs/p17 and worktree rel17.
