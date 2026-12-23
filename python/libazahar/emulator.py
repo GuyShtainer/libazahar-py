@@ -327,6 +327,22 @@ def sd_folder(workdir: Union[str, Path]) -> Path:
     return Path(workdir) / "sys" / "Azahar" / "sdmc"
 
 
+def check_state_target(target: Path) -> None:
+    """Refuse a save path that cannot be written before the guest is touched: a save runs guest frames, so a write that
+    fails after them leaves the instance at an unknown frame. Makes the parent folder; tries the ``<path>.tmp`` the host
+    writes first. Raises StateError."""
+    if target.is_dir():
+        raise StateError(f"cannot write {target}: it is a folder")
+    probe = Path(f"{target}.tmp")
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with probe.open("ab"):
+            pass
+        probe.unlink()
+    except OSError as exc:
+        raise StateError(f"cannot write {target}: {exc.strerror or exc}") from exc
+
+
 class Emulator:
     """One emulator instance. Use as a context manager, or call :meth:`close`.
 
@@ -1018,10 +1034,11 @@ class Emulator:
     def save_state(self, path: Union[str, Path], timeout: Optional[float] = None) -> SaveInfo:
         """Save a state at ``path`` (plus ``<path>.sd/`` and ``<path>.meta``). ``SaveInfo.k`` is the number of guest
         VBlanks the save's drain ran; a state "at frame N" is at N + k. The wait grows with the SD's bytes that are
-        copied (``timeout`` seconds, if given, replaces it). Raises StateError."""
+        copied (``timeout`` seconds, if given, replaces it). Raises StateError; for a path that cannot be written, before
+        any guest frame runs."""
         self._live()
         target = str(Path(path).resolve())
-        Path(target).parent.mkdir(parents=True, exist_ok=True)
+        check_state_target(Path(target))
         _, k = self._client.request("save_state", (target,), self._state_wait(self._sd, timeout))
         return SaveInfo(path=Path(target), k=int(k), frame_total=self.frame_total)
 

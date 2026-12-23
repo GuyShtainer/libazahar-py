@@ -135,6 +135,8 @@ def test_testapp_session(cli, seed, tmp_path: Path) -> None:
 
     # 4: save, run, load, run: the same picture
     path = tmp_path / "st1"
+    code, refused, _ = cli("live", "save-state", "t1", Path(__file__) / "st1", "--embed", "none")      # the step fails, the session lives
+    assert code == 13 and refused["error"]["class"] == "StateError", refused
     code, saved, _ = cli("live", "save-state", "t1", path, "--embed", "none")
     assert code == 0, saved
     code, run_x, _ = cli("live", "do", "t1", "--b64", b64("wait 5"), "--embed", "none")

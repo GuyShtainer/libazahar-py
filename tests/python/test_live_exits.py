@@ -187,6 +187,21 @@ def test_save_state_reports_the_linked_bytes(cli, monkeypatch: pytest.MonkeyPatc
     assert got == 0 and reply["sd_linked_bytes"] == 100 and "sd_bytes" in reply
 
 
+def test_a_save_to_a_path_that_cannot_be_written_fails_only_that_step(cli, tmp_path: Path) -> None:
+    """A parent that is a file, then a folder as the path: exit 13 each, no guest frame, and the session goes on."""
+    blocker = tmp_path / "file"
+    blocker.write_text("x")
+    assert cli("live", "start", "g6", cli.app)[0] == 0
+    code, before = cli("live", "do", "g6", "wait 3", "--embed", "none")
+    assert code == 0
+    for bad in (blocker / "s.state", tmp_path):
+        got, reply = cli("live", "save-state", "g6", bad, "--embed", "none")
+        assert got == 13 and reply["error"]["class"] == "StateError" and "cannot write" in reply["error"]["message"]
+    got, saved = cli("live", "save-state", "g6", tmp_path / "s.state", "--embed", "none")
+    assert got == 0 and saved["frame_total"] == before["frame_total"]
+    assert blocker.read_text() == "x" and not (tmp_path / "s.state.tmp").exists()
+
+
 def test_k_a_source_changed_while_the_sd_was_built_fails_the_start(cli, monkeypatch: pytest.MonkeyPatch,
                                                                   tmp_path: Path) -> None:
     """m4 at start: the SD is built, the emulator boots slowly, the source changes: the boot ends 13."""

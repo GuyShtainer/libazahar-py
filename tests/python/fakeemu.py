@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from libazahar.emulator import check_state_target
 from libazahar.inputs import Held, fold, held_after
 from libazahar.memory import Memory
 from libazahar._picture_in import load_picture
@@ -329,6 +330,7 @@ class FakeEmu:
         self.note_input("set_input", *[f"{k}={v!r}" for k, v in sorted(kwargs.items())])
 
     def save_state(self, path: Any, timeout: Any = None) -> SaveInfo:
+        check_state_target(Path(path))                        # the real one's first step
         self.note_input("save_state")
         k = int(os.environ.get("LAZ_FAKE_DRAIN", "0"))        # the frames a real save-state drains (k)
         self.frame_total += k

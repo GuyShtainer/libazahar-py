@@ -234,7 +234,8 @@ A state costs the SD's copied bytes on disk: `save-state` copies the SD into `<P
 that folder's size and `sd_linked_bytes` the bytes of the SD's files with more than one link (best effort), which are
 hard-linked (Windows) or cloned (Mac) instead of copied. A `--sd-link` file therefore costs nothing on NTFS and APFS.
 The wait for `save-state` and `load-state` is the session's timeout plus 10 s plus the copied one-link bytes at 20 MB/s;
-`--timeout S` replaces it.
+`--timeout S` replaces it. A path that cannot be written is refused before the guest runs (exit 13, `StateError`) and the
+session goes on; a write that fails later, such as a full disk, ends it.
 
 The SD card is built in this order: the seed tree, then the `--sd-link` files, then the `--sd-file` copies (they replace
 the seed's file of that name). A file of `--link-min` MB or more (default 16) is cloned on macOS (APFS) or hard-linked on
