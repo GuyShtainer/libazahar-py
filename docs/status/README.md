@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-23 17:29
+asof: 2026-12-23 18:51
 ---
 # libazahar-py status: read this first
 
@@ -16,9 +16,8 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 - Linux x86-64 builds and passes in GitHub's CI since 2026-12-23: 1437 fast tests and 104 emulator tests on software Vulkan.
   Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
-- Release v1.6.0, on Guy's word: the files are ready and the legal audit passed (2026-12-23). GitHub's tests are green, and so are the PC's checks
-  and its fresh install. The Mac's fresh install passed 1,692 tests and failed 2: a speed
-  limit missed on a very busy Mac, and a test whose timing is wrong. Fix that test, repeat these on a quieter Mac, then release.
+- Publish v1.6.0, on Guy's word: the files are ready, the legal audit passed, and every check is green on the Mac, the PC and GitHub (2026-12-23).
+  Then the checks on the published version, on GitHub's machines and with a fresh install on the PC.
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.

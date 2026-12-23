@@ -641,3 +641,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-23	laz-1700 PC release gates and runner simulation (lane pc17)	phase-17	a9b752055aa052161	sonnet	measure	build	15:56	16:22	0.43	agent duration 1533 s
 2026-12-23	laz-1700 PC results recorded, PC clone read, allowed-skips line	phase-17	main	opus	main	process	16:11	16:51	0.67	date
 2026-12-23	laz-1700 Mac clone results read, cause of the verdict test's timeout, SlowStop wrap-up	phase-17	main	opus	main	process	16:51	17:29	0.63	date
+2026-12-23	laz-1700 test hook fixed, Mac checks repeated in parallel parts, records, push	phase-17	main	opus	main	process	18:27	18:51	0.40	date
