@@ -10,7 +10,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 Nothing. No lane is open; local main holds everything. v1.6.0 is not published: no tag, no draft. All its checks are green on the Mac and the PC.
 
 ## Next steps, in order
-1. Publish v1.6.0 (Guy's yes is in item 1700). Commit everything first, then no commit until the tag:
+1. First read GitHub's test runs on main at 778ab2f2 (`gh run list`): they had just started when this session ended, and must be green.
+   Then publish v1.6.0 (Guy's yes is in item 1700). Commit everything first, then no commit until the tag:
    `sh runs/p17/stage.sh` (only the build-files line of SHA256SUMS may change), `sh runs/p17/pre.sh runs/p17/pre3 < runs/p16/bin/needles.txt` (the known 37 history hits
    are the only FAIL allowed), `bash runs/p17/push.sh v1.6.0`, `bash runs/p17/publish.sh draft`, `bash runs/p17/publish.sh go`. The refusals were tried, the real run was not.
    A change in core/, host/, the Makefile, NOTICES or the release notes needs a new look by the release-legal-audit agent first.
