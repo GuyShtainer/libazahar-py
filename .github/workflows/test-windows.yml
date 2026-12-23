@@ -6,8 +6,6 @@ name: test-windows
 
 on:
   push:
-    branches-ignore: [linux-ci]
-    tags: ['**']  # a branch filter alone would stop the runs on tag pushes
   pull_request:
 
 permissions:

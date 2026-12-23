@@ -7,9 +7,6 @@ name: test-linux
 
 on:
   workflow_dispatch:
-  # the trial branch of this workflow only; removed after its first green run
-  push:
-    branches: [linux-ci]
 
 permissions:
   contents: read

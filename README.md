@@ -1,6 +1,6 @@
 # libazahar-py
 
-A headless host for Azahar's 3DS libretro core on macOS arm64 and Windows x64, plus a Python layer: no window, several copies at
+A headless host for Azahar's 3DS libretro core on macOS arm64 and Windows x64 (Linux x86-64: built from source, see Status), plus a Python layer: no window, several copies at
 once, buttons and touch, screenshots, savestates, and guest memory on our own core. It is for automated tests of 3DS
 homebrew, and it is named after libmgba-py.
 Unofficial: not affiliated with or endorsed by the Azahar project. Report libazahar-py issues here, not to Azahar.
@@ -12,7 +12,7 @@ a command line (`python -m libazahar doctor` and `run`), audio capture, image co
 errors that name their log; v1.3.0 adds the host prebuilt (no compiler needed), a recipe for running your own app in
 GitHub Actions (`docs/CI.md`) and a gymnasium-style example; v1.4.0 adds exact-frame inputs, a guest fault record, a guest-exit watch, an ELF symbol reader, new cores (lazpy.3 on both systems) and host ABI 6 (`docs/USING.md` and `STATUS.md` list them). v1.5.0 adds live sessions (an emulator that stays open between calls), memory search, reset and in-memory states, motion, cheats and keyboard text, the right eye and a WAV microphone feed, HOME, and registers, single step, breakpoints and exact watchpoints on new cores (lazpy.4 on both systems, host ABI 10). The main branch also has, not yet released: emulated cameras, NFC tags (made-up plain test tags), local wireless between copies in the emulator, and states that follow their working folder; all need core lazpy.5, which no release has, so the core of v1.5.0 does not have them. It runs 3DS homebrew headless, with inputs, shots, SD files, savestates, many instances at
 once and guest memory reads on our core; `STATUS.md` lists each item with the work that proved it. What does not work:
-macOS before 15 and Intel Macs, audio playback (capture works on Windows, not yet tested on macOS: `docs/USING.md` section 12b), anything with a window,
+macOS before 15 and Intel Macs, audio playback (capture works on Windows and macOS: `docs/USING.md` section 12b), anything with a window,
 and anything that is not homebrew.
 
 **Windows: proven on one PC.** The native Windows build (core, host library and Python layer, no WSL) was tested on
@@ -20,7 +20,10 @@ one machine: Windows 10 Pro 22H2, x64, an NVIDIA GeForce RTX 3060 with driver 61
 Server 2025 for the build, the fast tests and a load test of the core, and since v1.3.0 the emulator tests on a software
 Vulkan driver (best effort). Windows 11 and AMD and Intel GPUs are untested.
 You build the host yourself in MSYS2, or take the prebuilt one ("No compiler" below); the core comes from the release. A GPU driver with Vulkan is required.
-Linux is not supported.
+
+**Linux x86-64: built and tested in CI only**, on Ubuntu 24.04 with software Vulkan. Other distributions and real GPUs are
+not tested, and neither are the camera, NFC tags, local wireless and several copies at once there. No Linux file is released: you
+build the core (`tools/build-core-linux.sh`) and the host (`make`). This is on the main branch, not in v1.5.0.
 
 ## Measured numbers
 
@@ -199,6 +202,7 @@ certificates or encrypted titles. Our core is built without Azahar's built-in ke
 Nintendo 3DS is a trademark of Nintendo; this project is not affiliated with or endorsed by Nintendo or by the Azahar
 project.
 Windows is a trademark of the Microsoft group of companies. NVIDIA, GeForce and RTX are trademarks of NVIDIA
-Corporation. Vulkan is a trademark of the Khronos Group. They are named here only to say what this was tested on;
+Corporation. Vulkan is a trademark of the Khronos Group. Linux is a registered trademark of Linus Torvalds. Ubuntu is a
+trademark of Canonical Ltd. They are named here only to say what this was tested on;
 this project is not affiliated with or endorsed by them.
 amiibo is a trademark of Nintendo, named here only to describe the tag format the emulated reader expects.

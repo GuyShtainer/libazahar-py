@@ -23,6 +23,8 @@ Python with it.
 `python3 -m venv .venv && .venv/bin/pip install -e .` (the worker runs `python -I`, so a venv, not the user site).
 Editable install only: the package finds the repo (`build/`, `dl/`, `host/`) from its own folder; a plain install
 must set `LAZ_ROOT`. Needs macOS 15 or later on Apple silicon, or Windows x64 (section 15a), and Python 3.10 or newer (macOS's own `python3` is 3.9).
+Linux x86-64 is built and tested in CI only (Ubuntu 24.04, software Vulkan); no Linux file is released: build the core with
+`tools/build-core-linux.sh --build`, the host with `make`, and fetch the headers and the test app with `sh tools/fetch.sh`.
 `make` builds the host; `sh tools/fetch.sh --moltenvk --headers --lazpy-core --testapp` fetches MoltenVK, the headers,
 our core and the test app, each sha256-pinned. The README's Install section is the full route, with its own Windows steps.
 `fetch.sh` takes these flags: `--moltenvk` (macOS only), `--headers`, `--lazpy-core`, `--testapp`, `--host` and
@@ -511,12 +513,12 @@ the newest one taken, not the frame at the failure. The two fields survive pickl
 working folder that cannot be made, an unreadable option profile, and a missing core. The core error cannot name a
 `host.log` that was never written.
 
-**When the caller dies.** On Windows and macOS (live checks run on both) a worker ends when its caller
+**When the caller dies.** On Windows, macOS and Linux (live checks run on all three) a worker ends when its caller
 dies, however the caller dies, and its slot is free again. On Windows each worker is put in one Job object with kill-on-close (made at the first spawn), so even a worker inside a
 long batch ends with its caller; if the job cannot be made, one `RuntimeWarning` says so and the worker then ends only
 when the caller dies between batches. On macOS the worker watches its caller's process through `kqueue` and exits at
-once, mid-batch too. On Linux a worker ends only between batches (when the pipe closes); a caller that may be killed
-mid-batch should end the worker itself first (`close()`). The macOS path is covered by unit tests with a stand-in
+once, mid-batch too. On Linux it does the same through a pidfd, or looks every half second where Python has no
+`os.pidfd_open`. The macOS path is covered by unit tests with a stand-in
 `kqueue`, and its live check passed in the macOS CI emulator suite (`macos-live.yml` run 44741224096).
 
 A missing `sd_seed` folder is an `ArgumentError`; a `workdir` that cannot be made is a `HostError` naming the path; an

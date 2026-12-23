@@ -128,7 +128,9 @@ emulator run is not a hardware pass.
 
 ## What does not work yet
 
-- macOS before 15, Intel Macs and Linux. The core needs macOS 15 (see Known limits).
+- macOS before 15 and Intel Macs. The core needs macOS 15 (see Known limits).
+- Linux x86-64 beyond CI: it is built and tested on Ubuntu 24.04 with software Vulkan only (laz-1650). Not tested there: other
+  distributions, real GPUs, the camera, NFC tags, local wireless, and several copies at once. No Linux file is released.
 - Windows 11 and AMD and Intel GPUs: untested (see Windows below).
 - Poll-exact movies: our core exports `lazpy_movie_play`, but its playback loses step once an app starts the ZL/ZR
   service, so the host and Python do not call it (laz-833). Since 1.4.0 `exact_inputs=True` gives the exact frame for
@@ -232,7 +234,7 @@ skip when there is no test-app ELF, a longer boot wait, and the cross-system sta
 - A scripted download of Azahar's own core: removed before the first release. Our core is the default, and comparisons take
   `LAZ_STOCK_CORE`, a file you download yourself.
 - Out of scope (PLAN section 5), one line each:
-  - Linux: macOS arm64 first, then Windows (done in 1.1.0, above).
+  - Linux releases: no Linux file is released; the core and the host are built from source.
   - Audio playback: not built (capture is, USING section 12b).
   - Any window: the tool is headless.
   - Patching HID's touch truncation: four rows move by one pixel; documented.
