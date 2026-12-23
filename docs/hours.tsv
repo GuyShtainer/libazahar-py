@@ -638,3 +638,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-23	laz-1700 Mac gates on the release core, GitHub's runs on P1, attested builds started	phase-17	main	opus	main	process	14:56	15:30	0.57	date
 2026-12-23	laz-1700 audit of the staged v1.6.0 files	phase-17	af8c278f27913ae81	opus	review	process	16:08	16:11	0.04	agent duration 152 s
 2026-12-23	laz-1700 builds verified, staging, pins, release check exception, clone jobs, records	phase-17	main	opus	main	process	15:30	16:11	0.68	date
+2026-12-23	laz-1700 PC release gates and runner simulation (lane pc17)	phase-17	a9b752055aa052161	sonnet	measure	build	15:56	16:22	0.43	agent duration 1533 s

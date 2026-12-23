@@ -23,8 +23,8 @@ runs and test-linux have 0 failed in their summary lines, and the PC no-compiler
 2. **p16_core comes off `LAZ_OPTIONAL_INPUTS`** in macos-live.yml and test-windows-live.yml (N6), in the step-8 commit
    beside the new fetch.sh pins, not before: until then fetch.sh gives lazpy.4 and the rows cannot run. The probe,
    camnfc, uds and sdopen apps stay optional: the camnfc and uds app files are not published (an absolute build path is inside).
-   The same commit takes winlive.txt:56-57 (the T16 pair) and docs/CI.md:53 with it. Only those two tests start to run on the runners, so a
-   green run there does not prove phase 16. Pins in fetch.sh: :59, :67-68, :73-74, :76-77; comments :28, :31, :69, :227; REL_TAG_PREV stays v1.0.0.
+   The same commit takes winlive.txt:56-57 (the T16 pair) and docs/CI.md:53 with it. Corrected by the runner simulation (lane pc17): those two
+   skip on a runner all the same, because they need the source-built test app (`source_app`). A green run there proves nothing of phase 16. Pins in fetch.sh: :59, :67-68, :73-74, :76-77; comments :28, :31, :69, :227; REL_TAG_PREV stays v1.0.0.
    Steps 7 and 9c use `probe_app camnfc_app uds_app sdopen_app old_core old4_core source_app`, without p16_core.
 3. **Licence credits (laz-1660).** The notes name the added credits: amiitool (MIT), bimg and the glslang C interface
    (BSD-2), and that earlier releases lacked them. Read all three in NOTICES-windows-x64.md of the CI run by hand:

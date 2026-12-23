@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-23 16:13 (main loop)
+As of: 2026-12-23 16:22 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,15 +9,14 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Item | Where | Agent id | Stops when |
 |---|---|---|---|---|
-| Release v1.6.0, row 7: the runner simulation on the PC (row 6 is all green) | laz-1700 | brief docs/briefs/p17-pc.md; logs runs/p17/pc/logs, report runs/p17/pc-report.md | a9b752055aa052161 | its report |
-| Release v1.6.0, row 9b: fresh clone of the staged release on the PC, waits for the PC lock, then about an hour | laz-1700 | runs/p17/pc9b/clone.sh (sent with runs/p8/bin/pc to p17-9b), output runs/p17/clone/pc.out | main | `clone_check rc 0` in pc.out |
+| Release v1.6.0, row 9b: fresh clone of the staged release on the PC, about an hour from 16:20 | laz-1700 | runs/p17/pc9b/clone.sh (sent with runs/p8/bin/pc to p17-9b), output runs/p17/clone/pc.out | main | `clone_check rc 0` in pc.out |
 | Release v1.6.0, rows 9a and 9c: fresh clone and runner simulation on the Mac (holds the Mac lock) | laz-1700 | runs/p17/clone/mac.sh, output mac.out and sim.out beside it | main | `clone_check rc 0`, `sim rc 0` |
 | Release v1.6.0, row 5: gate_f2 again on a quiet Mac; every other Mac gate passed | laz-1700 | runs/p17/main/f2-quiet.sh, result in f2q.sum (waits up to 5 hours for a load under 10) | main | `f2q rc 0` |
 
 The release core is .claude/worktrees/rel17/build-core/azahar_lazpy_libretro.dylib (sha256 0451569e...). live-remote-out/ in the repo root belongs to another project's runs; leave it.
 
 ## Next steps, in order
-1. Read the results of the four rows above. A red row: once more alone, then its cause; no bound is loosened. gate_f2 had 2 red state times (5.32 and 5.55 s, bound 2.5) at load 87.
+1. Read the results of the three rows above. A red row: once more alone, then its cause; no bound is loosened. gate_f2 had 2 red state times (5.32 and 5.55 s, bound 2.5) at load 87.
    If its script gives up (exit 7), start it again or use the fallback for a Mac that stays busy: S9 in docs/plans/phase-14.md section 4, row 9a.
 2. A fix goes in first (a change in core/, host/, the Makefile, NOTICES or the release notes needs a new look by the release-legal-audit agent). Then the last commit,
    `sh runs/p17/stage.sh` (only the build-files line of SHA256SUMS may change), and `sh runs/p17/pre.sh <outdir> < runs/p16/bin/needles.txt`. No commit between that and the tag.
