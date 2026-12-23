@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-23 14:32 (main loop)
+As of: 2026-12-23 14:37 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,18 +9,21 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Item | Where | Agent id | Stops when |
 |---|---|---|---|---|
-| Release v1.6.0, order table row 3m: key scan and push check at main's HEAD, then the push (P1) | laz-1700 | main checkout, runs/p17/check13-p1.txt, runs/p17/push-p1.txt | main | origin/main is at P1 |
+| Release v1.6.0, row 3m: GitHub's tests on P1 = e6d9e020 (test-windows, test-windows-live, test-linux 51333322394, test 51333329018) | laz-1700 | GitHub; waiter runs/p17/ci-wait.sh, result runs/p17/ci-p1.txt | main | all four green, test-windows-live says `RESULT: PASS` |
+| Release v1.6.0, row 4c: the Mac release core, built at P1 in a separate checkout | laz-1700 | .claude/worktrees/rel17 (Mac lock lane rel17), build-core/build.log and build.exit there | main | build.exit says 0; then release the Mac lock |
 
 Cores lazpy.5 (dev builds): Mac in build-core; Windows D:/lazpy/p16/r5/tree/build-dev-r5/azahar_lazpy_dev.dll, also on the PC's shared install.
 live-remote-out/ in the repo root belongs to another project's runs; leave it.
 
 ## Next steps, in order
-1. Suite green and both audits SHIPPABLE (item 1700). If origin/main is not at main's HEAD: scan again into runs/p17/check13-p1.txt (needs `0 hits` and HEAD's sha).
-2. Then the push check (words from runs/p16/bin/needles.txt on stdin, docs/map/runners.md:123) and the push of main in one gated command. That push is P1.
-3. PC inputs with sums: runs/p17/pc-inputs.txt. The test apps go to the PC after row 5 rebuilds them.
-4. Dispatch test-linux and test.yml on P1; test-windows and test-windows-live start by themselves.
-5. Plan rows 4a to 14, in order. Attested builds only after those runs are green on P1. runs/p17/pre.sh is ready for row 10; rows 9a and 9b pass `--p16-apps` and `--old4-core`.
-6. Before row 4c tell the users of the PC's shared install that the release core's fingerprint differs; at row 12 ask Guy about switching it.
+1. Main is pushed: P1 = e6d9e020 (both gates clean, item 1700).
+2. All four runs green: plan rows 4a to 14, in order. 4a and 4b are dispatched at P1 (attestations are permanent), so main on GitHub stays at P1 until both have started.
+3. The release core lives in .claude/worktrees/rel17, not in the main checkout: another project needs the PC to keep matching build-core/build.inputs
+   (its PC runs last into the evening of 12-23). Never overwrite the main checkout's build-core/ before the PC install moves. Gates take LAZ_CORE and
+   `--build-dir` from rel17; staging takes LAZ_REL_CORE, LAZ_REL_INPUTS, LAZ_REL_BUILD, or runs inside rel17 at the release commit (tools/release_check.py:63 and :285 look in <repo>/build-core).
+4. PC inputs with sums: runs/p17/pc-inputs.txt. The test apps go to the PC after row 5 rebuilds them.
+5. runs/p17/pre.sh is ready for row 10; rows 9a and 9b pass `--p16-apps` and `--old4-core`.
+6. At row 12 ask Guy about switching the PC's shared install to the release build. Message both users of the install before a switch.
 7. Gen3D isn't running: when it returns, tell it the PC has core lazpy.5 and that its own save states need a check.
 Granted (Guy 2026-12-23, words in item 1700): push libazahar-py main and publish v1.6.0, only after the audit. Not granted: the PC's shared
 install on the release build, deleting remote branches. On the PC leave D:/lazpy/build/rosalina-mcp and D:/lazpy/tools alone; no restart
