@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-23 03:35 (main loop, night flag still on; Guy typed last at about 20:34)
+As of: 2026-12-23 05:00 SLOWSTOP (main loop, night flag still on; nothing new starts)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -11,7 +11,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | Model | Stops when |
 |---|---|---|---|---|
 | laz-1600: the last older slow tests on the PC with core lazpy.5, test_state.py and the 8 files after it (log runs/p16/stepb/pc-slow3.log) | PC D:/lazpy/p8/p16-w, script runs/p16/stepb/pcgate/slow2.sh | main | opus | its last file line, or "== STOPPED" when the PC has no room |
-| laz-1600: Mac rechecks and the first Linux build, when the Mac is quiet enough (steps 1 and 2) | main checkout | main | opus | each gate has its log line |
 
 Cores lazpy.5: Mac in build-core; Windows D:/lazpy/p16/r5/tree/build-dev-r5/azahar_lazpy_dev.dll. Old cores: runs/p16/core-lazpy4, D:/lazpy/p16/core-lazpy4.
 live-remote-out/ in the repo root is another session's; leave it.
