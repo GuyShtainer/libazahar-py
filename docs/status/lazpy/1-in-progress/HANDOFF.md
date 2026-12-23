@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-23 11:36 (main loop)
+As of: 2026-12-23 11:51 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,19 +9,20 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-1650: push 1 of 5, the `test-linux` run 51299426816 on GitHub for 1e355c6 (log goes to runs/p16/l3/run-1.log) | main | main | both jobs end; read its RESULT line (`gh run view 51299426816`) |
+| laz-1650: push 2 of 5, the `test-linux` run 51302251450 on GitHub for cee88f0, started 11:50 (watcher `bash runs/p16/l3/watch.sh 51302251450 runs/p16/l3/run-2.log`, background) | main | main | both jobs end, about 13:05; read its RESULT line (`gh run view 51302251450`) |
 
 Cores lazpy.5: Mac in build-core; Windows D:/lazpy/p16/r5/tree/build-dev-r5/azahar_lazpy_dev.dll, also on the PC's shared install.
 live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. Pushes to `linux-ci` (Guy said yes: up to 5, that branch only): 1 is used. Each next one is gated the same way, with push-2.txt and so on: `python3 -I tools/pushcheck.py --needles - --base origin/main --out runs/p16/l3/push-2.txt < runs/p16/bin/needles.txt && git push origin HEAD:linux-ci`. The legal audit covered 4bc88af; look at the diff of later commits yourself.
+1. Pushes to `linux-ci` (Guy said yes: up to 5, that branch only): 2 are used. Before each next one: `bash runs/p16/l3/xlinux.sh` (compiles the Linux half on the Mac), `bash runs/p16/l3/prepush.sh` (4 minutes), a clean tree. Gated in one command: `python3 -I tools/pushcheck.py --needles - --base origin/main --out runs/p16/l3/push-3.txt < runs/p16/bin/needles.txt && git push origin HEAD:linux-ci`. The legal audit covered 4bc88af; look at the diff of later commits yourself.
 2. Read the `test-linux` run to its end (about 75 minutes, two jobs, the RESULT line). Fix all its faults before the next push. Red after push 5: stop and tell Guy. No pull request from the branch, no `[skip ci]`.
-3. After green: docs/briefs/p16-l3.md, "Green": the `push:` trigger out, the README and STATUS texts of step 7 (docs/reviews/p16-l3-report.md), close 1650.
+3. After green: docs/briefs/p16-l3.md, "Green": the `push:` trigger out, `needs: host` back into core-live, the README and STATUS texts of step 7 (docs/reviews/p16-l3-report.md), close 1650.
 4. Final records. Legal conditions: docs/reviews/p16-ip-report.md. laz-1660 stays open for the next release: licence credits (amiitool, bimg, glslang C interface, in the Windows notices too), and p16_core off the optional inputs of macos-live.yml and test-windows-live.yml once a release has lazpy.5.
 5. Limits that hold for all of these: no push to main and no release is granted for phase 16. Do not publish the camnfc and uds app files (an absolute build path is inside). tools/release_check.py fails on the v1.5.0 folder: right, do not fix it. Judge test-windows-live by its RESULT line; small follow-up: that run is red on "NOT A PASS".
 6. Gen3D isn't running: when it returns, tell it the PC has core lazpy.5 and that its own save states need a check.
 7. Small, not started: a live `save` to a path that cannot be written ends the session (item 1600, last note).
+8. When 1650 closes, clean through ClearCache (this project only): runs/p16/l3/{zig,zcache,xtree,xz} and runs/p16/rawleak/tree; on the PC D:/lazpy/dl/{laz-p16.bundle,p16-core,p16up}.
 Do not restart the PC before asking the 3DS-MCP session: it builds there (D:/lazpy/build/rosalina-mcp; leave it and D:/lazpy/tools alone).
 Budget (Guy 2026-12-22): 2 expensive and 12 cheap agents.
 
