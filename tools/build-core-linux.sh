@@ -259,14 +259,17 @@ if printf '%s\n' "$LINKED" | grep -qi libressl; then die "the link line still na
 cp build-core/build/bin/Release/azahar_libretro.so "$SO.tmp"
 strip --strip-unneeded "$SO.tmp"
 
-# ---- the checks on the finished file. A refusal is one line, leaves no core in build-core/ and exits 1. ---------------
-refuse() { rm -f "$SO" "$SO.tmp"; die "REFUSED $*"; }
+# ---- the checks on the finished file. Each refusal is one line; all checks run, so one build shows every fault. Any
+# refusal leaves no core in build-core/ and exits 1 (at the end). ------------------------------------------------------
+NREFUSED=0
+refuse() { say "REFUSED $*" >&2; NREFUSED=$((NREFUSED + 1)); }
 
-# 1. the exports: 25 retro_* and 21 lazpy_*. Linux has no export list, so this rests on default visibility.
+# 1. the exports: 25 retro_* and 21 lazpy_* functions. Linux has no export list, so this rests on default visibility, and
+# the two extern "C" variables of patches 0016 and 0017 show too (the export lists of macOS and Windows hide them).
 nm -D --defined-only "$SO.tmp" >build-core/nm.txt || refuse "exports: nm failed"
 NAMES="$(awk '{print $NF}' build-core/nm.txt | sed 's/@.*//' | sort -u)"
 RETRO="$(printf '%s\n' "$NAMES" | grep '^retro_' | tr '\n' ' ' || true)"
-LAZPY="$(printf '%s\n' "$NAMES" | grep '^lazpy_' | tr '\n' ' ' || true)"
+LAZPY="$(printf '%s\n' "$NAMES" | grep '^lazpy_' | grep -vxE 'lazpy_home_on|lazpy_exact_inputs_flag' | tr '\n' ' ' || true)"
 NRETRO="$(printf '%s' "$RETRO" | wc -w | tr -d ' ')"
 NLAZPY="$(printf '%s' "$LAZPY" | wc -w | tr -d ' ')"
 [ "$NRETRO" -eq 25 ] && [ "$NLAZPY" -eq 21 ] \
@@ -312,6 +315,7 @@ SUFFIXES="$(grep -o -e '-lazpy\.[0-9][0-9]*' build-core/strings.txt | sort -u | 
   || refuse "strings: the version is not $TAG-lazpy.$REV (suffixes in the core: ${SUFFIXES:-none})"
 grep -q "OpenSSL $SSL_VER" build-core/strings.txt || say "note: no 'OpenSSL $SSL_VER' string in the core"
 
+if [ "$NREFUSED" -ne 0 ]; then rm -f "$SO" "$SO.tmp"; die "$NREFUSED checks refused the core: it is removed"; fi
 mv -f "$SO.tmp" "$SO"
 say "built $SO ($NRETRO retro_ and $NLAZPY lazpy_ exports; needs: $(printf '%s' "$NEEDED" | tr '\n' ' '))"
 say "build.inputs complete"

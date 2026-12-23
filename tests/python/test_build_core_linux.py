@@ -208,6 +208,25 @@ def test_a_bad_core_is_refused_with_its_own_line(
     assert (fake.root / "build-core/build.exit").read_text() == "1\n"
 
 
+def test_the_two_variables_of_our_patches_are_not_counted_as_exports(fake: Fake) -> None:
+    """Linux shows them (seen on GitHub, 2026-12-23: 23 names); any other extra name is still refused."""
+    fake.exports = RETRO + LAZPY + ["lazpy_home_on", "lazpy_exact_inputs_flag"]
+    assert fake.build().returncode == 0
+    fake.exports = [*fake.exports, "lazpy_other"]
+    done = fake.build()
+    assert done.returncode == 1 and "25 retro_ (want 25) and 22 lazpy_ (want 21)" in done.stdout + done.stderr
+
+
+def test_one_build_names_every_refusal(fake: Fake) -> None:
+    for name, field, value, _ in REFUSALS:
+        if name in ("exports", "runpath"):
+            setattr(fake, field, value)
+    done = fake.build()
+    refusals = [x for x in (done.stdout + done.stderr).splitlines() if "REFUSED" in x]
+    assert done.returncode == 1 and len(refusals) == 2, refusals
+    assert not list((fake.root / "build-core").glob("*.so*"))
+
+
 def _fetch(root: Path, *flags: str) -> subprocess.CompletedProcess[str]:
     environ = {"PATH": f"/usr/bin{os.pathsep}/bin", "LAZ_FETCH_OS": "Linux", "LAZ_ROOT": str(root),
                "LAZ_RELEASE_BASE": "file:///nonexistent", "HOME": str(root)}
