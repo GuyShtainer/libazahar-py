@@ -634,3 +634,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-23	laz-1700 lane clone16: phase 16 inputs for fresh clones	phase-17	aa3b14ae328a706c6	sonnet	build	process	14:18	14:28	0.17	agent duration 597 s
 2026-12-23	laz-1700 delta audit f5a3304e..b9aff18a	phase-17	a89ef22a338c625f5	opus	review	process	14:29	14:31	0.03	agent duration 121 s
 2026-12-23	laz-1700 two merges, audit notes, suite, scan, push check	phase-17	main	opus	main	process	14:18	14:32	0.23	date
+2026-12-23	laz-1700 P1 and its two CI fixes, the Mac release core, notices, test apps	phase-17	main	opus	main	process	14:32	14:56	0.40	date
