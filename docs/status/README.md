@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-23 16:51
+asof: 2026-12-23 17:29
 ---
 # libazahar-py status: read this first
 
@@ -17,7 +17,8 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
   Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
 - Release v1.6.0, on Guy's word: the files are ready and the legal audit passed (2026-12-23). GitHub's tests are green, and so are the PC's checks
-  and its fresh install. The Mac's fresh install is running and one speed check waits for a quieter Mac; then comes the release.
+  and its fresh install. The Mac's fresh install passed 1,692 tests and failed 2: a speed
+  limit missed on a very busy Mac, and a test whose timing is wrong. Fix that test, repeat these on a quieter Mac, then release.
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.
