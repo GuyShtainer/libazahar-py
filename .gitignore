@@ -29,6 +29,7 @@ aes_keys.txt
 seeddb.bin
 # Runs, builds, caches
 runs/
+live-remote-out/
 build/
 build-*/
 tmp/

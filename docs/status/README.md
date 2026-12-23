@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-23 05:07
+asof: 2026-12-23 11:24
 ---
 # libazahar-py status: read this first
 
@@ -8,18 +8,19 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 
 ## Now
 - v1.5.0 is published on GitHub (2026-12-22): live sessions, feature parity with libmgba-py, HOME, right eye, microphone,
-  registers, step, breakpoints and watchpoints. Its host and core run on the PC's shared install.
-- Phase 15 is on GitHub's main and on the PC's shared install: one live step that holds touch, sticks and buttons together.
+  registers, step, breakpoints and watchpoints.
+- Phase 15 is on GitHub's main: one live step that holds touch, sticks and buttons together.
 - Phase 16 is being built, at Guy's word. The plan is reviewed. Done and merged: audio capture on the Mac, the tag file and
   picture readers, the missing licence notices, the host side of camera, tags and wireless, the Linux host code, and the
   wireless test app, the host review's fixes, and the saved-state fix: after loading a state, older ones too, an app opens new
   files in its own folder. The camera and NFC tag core patches are merged too. All reach the shipped core with the rebuild at the end.
 - Camera, tags and wireless (2 to 8 linked copies) are merged with their user guide. Live tests and end-to-end checks are green on the
-  new Mac and Windows cores. The final review's fixes are in; the full Mac suite passed but for one load time on a busy Mac.
+  new Mac and Windows cores. The final review's fixes are in; the full Mac suite passed, and the one
+  load time that failed on a busy Mac passes on a quieter one. All older slow tests passed on the PC with the new core,
+  and the PC's shared install runs it since 2026-12-23.
 ## Next
-- Phase 16: a few timing tests on a quiet Mac, the first real Linux build when the Mac has room (its scripts are merged,
-  nothing Linux has run yet), the last 13 files of the older slow tests
-  on the PC (26 passed; the rest wait for free memory there), and the final records.
+- Phase 16: the legal audit of what gets published, then the first real Linux build on GitHub's machines
+  (a branch of its own, Guy said yes; nothing Linux has run yet), then the final records.
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.

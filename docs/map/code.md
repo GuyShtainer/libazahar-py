@@ -32,7 +32,8 @@
 - `README.md` (public, honest status), `LICENSE` (GPLv3), `CLAUDE.md` (agent guide), `.gitignore`, `.gitattributes` (LF checkouts, also on Windows),
   `pyproject.toml` (the editable install).
 - Ignored, never committed: `dl/` (the downloaded Azahar libretro core and MoltenVK), `vendor/` (libretro and Vulkan
-  headers), `runs/`, `.pytest_cache/`, `.venv/` (the editable-install venv), `roms/`, `sdmc/`, `build/` (host and
+  headers), `runs/`, `live-remote-out/` (default output of
+  `tools/live_remote.py`; the shots in it belong to whoever ran it), `.pytest_cache/`, `.venv/` (the editable-install venv), `roms/`, `sdmc/`, `build/` (host and
   test app output), `build-core/` (our core's build: `build.log`, `build.pid`, `build.exit`,
   `azahar_lazpy_libretro.dylib`), `.claude/` (lane worktrees under `.claude/worktrees/<lane>`).
 - `examples/`: runnable examples (`quickstart.py`, the README's block; `pool_shots.py`; `memory_watch.py`, our core

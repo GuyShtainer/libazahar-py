@@ -615,3 +615,6 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-23	laz-1600 second PC run found no room, records, third run queued	phase-16	main	opus	main	build	01:33	01:34	0.01	transcript
 2026-12-23	laz-1600 third PC run read and recorded, script for the four big files, fourth run queued	phase-16	main	opus	main	build	03:34	03:40	0.11	transcript
 2026-12-23	laz-1600 slow stop: lessons, handoff, records	phase-16	main	opus	main	build	05:00	05:07	0.12	date
+2026-12-23	laz-1600 Mac timing recheck, cause of the memory growth found and the leak tests changed, PC restarted, the rest of the older slow tests on the PC	phase-16	main	opus	main	build	10:05	10:59	0.9	date
+2026-12-23	laz-1650 legal audit of the commits before the first push to linux-ci	phase-16	afb7eee393e92a2d9	opus	review	build	11:08	11:13	0.09	agent duration 315 s
+2026-12-23	laz-1600 the PC's shared install to lazpy.5, leak tests proven, checks before the Linux push	phase-16	main	opus	main	build	10:59	11:24	0.42	date
