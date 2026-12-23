@@ -17,7 +17,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 import pytest
 
 from conftest import _exports, _missing
-from libazahar import Buttons, Emulator, HostCrashed, StateError, _cfg, _client
+from libazahar import Buttons, Emulator, HostCrashed, StateError, _cfg, _client, _live_win
 from libazahar.wireless import Wireless, WirelessResult
 
 pytestmark = pytest.mark.slow
@@ -172,8 +172,8 @@ def windows_sockets(pid: int) -> str:
     found = []
     for cmdlet, kind in WINDOWS_QUERIES:
         script = WINDOWS_SCRIPT.format(cmdlet=cmdlet, kind=kind, pid=pid)
-        done = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script], capture_output=True,
-                              text=True, timeout=120, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        done = subprocess.run([_live_win.powershell_path(), "-NoProfile", "-NonInteractive", "-Command", script],
+                              capture_output=True, text=True, timeout=120, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         assert done.returncode == 0 and not done.stderr.strip(), f"{cmdlet}: {done.returncode} {done.stderr}"
         found.append(done.stdout.strip())
     return "\n".join(part for part in found if part)
