@@ -625,3 +625,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-23	laz-1650 third Linux run read, skip lists fixed, records	phase-16	main	opus	main	build	12:48	12:49	0.02	date
 2026-12-23	laz-1650 checks on both machines and push 4, Linux texts prepared, records	phase-16	main	opus	main	build	12:49	13:00	0.18	date
 2026-12-23	laz-1650 green Linux run read, Linux texts, laz-1600 exit gates checked and closed	phase-16	main	opus	main	build	13:28	13:37	0.15	date
+2026-12-23	laz-1600 leftovers cleaned on both machines, handoff and page saved	phase-16	main	opus	main	process	13:37	13:49	0.20	date
