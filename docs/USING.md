@@ -571,7 +571,7 @@ app path, so a shared state carries it. An I/O failure while saving is a HostErr
 
 `SaveInfo.path` is a `pathlib.Path` (resolved, absolute).
 
-Restoring a state in a different workdir: with cores up to lazpy.4, restore in the same workdir path, or new files go to the folder the state was made in. From lazpy.5 a state follows the new workdir, states of lazpy.3 and .4 included.
+Restoring a state in a different workdir: with cores up to lazpy.4, restore in the same workdir path, or new files go to the folder the state was made in. From lazpy.5 a state follows the new workdir. Tested with states of lazpy.5 and .4; states of lazpy.3 load, but the workdir change was not tested with them.
 The new workdir has its own NAND. What the app wrote to NAND before the save is not there after a restore in another workdir.
 Mods (`load/mods`) are still read from the folder the state was made in.
 A state file holds the full path of the workdir it was made in. Keep that in mind before you share one.
@@ -862,7 +862,7 @@ emu.run(600, nfc=[(200, tag), (400, None)])          # on before frame 200, off 
 
 Use it to test your app's multiplayer with two or more copies of the emulator on one computer. It is the emulated local
 wireless (UDS): the copies see each other, and nothing else does. It needs core lazpy.5 (an older core raises
-`NeedsLazpyCore`, "local wireless needs core lazpy.5"). Releases carry that core from 1.6.0 (section 17).
+`NeedsLazpyCore`, "local wireless needs core lazpy.5"). The first release with that core is 1.6.0 (section 17).
 
 **Example 1: boot two copies and link them.** It uses our test app (`make testapp-uds`), which reads its role, host or
 join, from a file on its SD card, and opens local wireless when you press A. Run it from the repo root.

@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-23 14:29
+asof: 2026-12-23 14:32
 ---
 # libazahar-py status: read this first
 
@@ -10,13 +10,13 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 - v1.5.0 is published on GitHub (2026-12-22): live sessions, feature parity with libmgba-py, HOME, right eye, microphone,
   registers, step, breakpoints and watchpoints.
 - Phase 15 is on GitHub's main: one live step that holds touch, sticks and buttons together.
-- Phase 16 is done on local main, not pushed to GitHub's main and not released: emulated cameras, NFC tags, local wireless between 2 to 8
+- Phase 16 is on GitHub's main, not released yet: emulated cameras, NFC tags, local wireless between 2 to 8
   copies, audio capture on the Mac, saved states that follow their folder, and Linux. All tests are green on the Mac and
   the PC with core lazpy.5, and the PC's shared install runs that core since 2026-12-23.
 - Linux x86-64 builds and passes in GitHub's CI since 2026-12-23: 1437 fast tests and 104 emulator tests on software Vulkan.
   Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
-- Release v1.6.0 is being prepared on Guy's word: the legal audit of the source passed (2026-12-23); next the push to GitHub's main, new builds of the
+- Release v1.6.0 is being prepared on Guy's word: the legal audit of the source passed (2026-12-23); next GitHub's own tests on main, new builds of the
   core, the checks on both machines and the release itself, with the added licence credits.
 
 ## Features

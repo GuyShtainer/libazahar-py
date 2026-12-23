@@ -1,6 +1,6 @@
 # libazahar-py status
 
-As of 2026-12-23. v1.5.0 is the published release; v1.6.0 is staged, not published yet. The 1.6.0 items below are
+As of 2026-12-23. v1.5.0 is the published release; v1.6.0 is in preparation, not published yet. The 1.6.0 items below are
 the phase 15 and 16 work (laz-1500, laz-1600). The 1.5.0 items are
 the phase 10 to 13 work (laz-1000 to laz-1300); the 1.4.0 lines (phase 9, laz-901 to laz-912) stay below. The lines for
 v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the Python layer are as in v1.2.0; the items new in 1.3.0

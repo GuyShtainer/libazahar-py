@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-23 14:29 (main loop)
+As of: 2026-12-23 14:32 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,18 +9,15 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Item | Where | Agent id | Stops when |
 |---|---|---|---|---|
-| Release v1.6.0, order table row 3m: fast suite in three parts and the key-bytes scan at b9aff18a | laz-1700 | main checkout, runs/p17/fast3.sh, logs runs/p17/fast/ | main | three parts 0 failed; runs/p17/check13-p1.txt says 0 hits |
-| Audit of the changes since the source audit (f5a3304e..b9aff18a) | laz-1700 | read-only | a89ef22a338c625f5 | runs/reviews/release-legal-audit-v1.6.0-delta.md says SHIPPABLE |
-| PC half of the preflight: list of cores and apps with sums | laz-1700 | PC D:/lazpy/p8/p17pre, output runs/p17/pcpre/out.txt | main | the list is written |
+| Release v1.6.0, order table row 3m: key scan and push check at main's HEAD, then the push (P1) | laz-1700 | main checkout, runs/p17/check13-p1.txt, runs/p17/push-p1.txt | main | origin/main is at P1 |
 
 Cores lazpy.5 (dev builds): Mac in build-core; Windows D:/lazpy/p16/r5/tree/build-dev-r5/azahar_lazpy_dev.dll, also on the PC's shared install.
 live-remote-out/ in the repo root belongs to another project's runs; leave it.
 
 ## Next steps, in order
-1. Nothing is pushed. docs16 and clone16 are merged; the source audit's notes are dealt with (item 1700).
-2. From the PC list, write runs/p17/pc-inputs.txt: the path and sum of the stock, lazpy.2 and lazpy.4 cores, the probe, source and phase 16 apps. Ship what is missing.
-3. When suite, scan and delta audit are clean: push check with the private words on stdin and the push of main in one gated command. It also wants `0 hits`
-   and the pushed commit's sha in check13-p1.txt, so scan again if a commit came after b9aff18a. That push is P1.
+1. Suite green and both audits SHIPPABLE (item 1700). If origin/main is not at main's HEAD: scan again into runs/p17/check13-p1.txt (needs `0 hits` and HEAD's sha).
+2. Then the push check (words from runs/p16/bin/needles.txt on stdin, docs/map/runners.md:123) and the push of main in one gated command. That push is P1.
+3. PC inputs with sums: runs/p17/pc-inputs.txt. The test apps go to the PC after row 5 rebuilds them.
 4. Dispatch test-linux and test.yml on P1; test-windows and test-windows-live start by themselves.
 5. Plan rows 4a to 14, in order. Attested builds only after those runs are green on P1. runs/p17/pre.sh is ready for row 10; rows 9a and 9b pass `--p16-apps` and `--old4-core`.
 6. Before row 4c tell the users of the PC's shared install that the release core's fingerprint differs; at row 12 ask Guy about switching it.
