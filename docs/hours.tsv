@@ -622,3 +622,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-23	laz-1650 second Linux run: the host job's 7 failures read and fixed, lessons and records	phase-16	main	opus	main	build	11:51	12:00	0.15	date
 2026-12-23	laz-1650 core job of the second Linux run read and fixed; laz-1600 live save to a bad path keeps the session	phase-16	main	opus	main	build	12:00	12:15	0.25	date
 2026-12-23	laz-1650 checks on both machines and push 3, records	phase-16	main	opus	main	build	12:15	12:26	0.18	date
+2026-12-23	laz-1650 third Linux run read, skip lists fixed, records	phase-16	main	opus	main	build	12:48	12:49	0.02	date

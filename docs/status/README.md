@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-23 12:26
+asof: 2026-12-23 12:49
 ---
 # libazahar-py status: read this first
 
@@ -19,9 +19,9 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
   load time that failed on a busy Mac passes on a quieter one. All older slow tests passed on the PC with the new core,
   and the PC's shared install runs it since 2026-12-23.
 ## Next
-- Phase 16: the third Linux run works now (branch `linux-ci`, 3 of 5 pushes used). It should show the emulator tests on Linux
-  for the first time. The first two runs proved that the host, all C tests and the patched emulator core build on Linux; the
-  faults they found are fixed and pass on the Mac and the PC. After a green run: the Linux texts, then the final records.
+- Phase 16: the emulator runs on Linux (GitHub's Ubuntu 24.04, software Vulkan): 104 emulator tests and 1437 fast tests passed,
+  none failed. The third run (3 of 5 pushes used) is red only because one test skip was missing from our list of allowed skips. That is fixed;
+  push 4 should be the green run. Then the Linux texts and the final records.
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.

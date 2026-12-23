@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-23 12:26 (main loop)
+As of: 2026-12-23 12:49 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,13 +9,13 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-1650: `test-linux` run 51308889919 of push 3 (4c4726a), watcher `bash runs/p16/l3/watch-end.sh 51308889919 runs/p16/l3/run-3.log` | GitHub; watcher on the Mac | main | the run ends, by about 13:40; start the watcher again if the session is new |
+| laz-1650: checks before push 4 (Mac: `xlinux.sh` and `prepush.sh`, log runs/p16/l3/checks-4.log; PC: `pc-gate.sh 14`, log runs/p16/l3/pc-4.log), then push 4 and its run (watcher `watch-end.sh <run id> runs/p16/l3/run-4.log`) | Mac, PC, GitHub | main | the checks: about 10 minutes after the time above; the run: about 30 minutes after the push |
 
 Cores lazpy.5: Mac in build-core; Windows D:/lazpy/p16/r5/tree/build-dev-r5/azahar_lazpy_dev.dll, also on the PC's shared install.
 live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. When run 51308889919 ends, read its whole log and fix all its faults before the next push. A new push cancels a working run. New on Linux in this run: the fixed Python tests, the key search, lavapipe, the emulator tests. What runs 1 and 2 found: item 1650, its last evidence lines.
+1. When the checks are clean, push 4 (step 2). Run 3 passed every test on Linux; its one fault, a skip missing from the allowed list, is fixed (item 1650, last evidence line). Read run 4's log whole.
 2. Pushes to `linux-ci` (Guy said yes: up to 5, that branch only): 3 are used. Before the next one: `bash runs/p16/l3/xlinux.sh` (compiles the Linux half on the Mac), `bash runs/p16/l3/prepush.sh` (4 minutes), the PC gate `bash runs/p16/stepb/pc-gate.sh 14`, a clean tree. Then gated in one command: `python3 -I tools/pushcheck.py --needles - --base origin/main --out runs/p16/l3/push-4.txt < runs/p16/bin/needles.txt && git push origin HEAD:linux-ci`. The legal audit covered 4bc88af and the main loop read the changes up to 4c4726a; look at the diff of later commits yourself. Red after push 5: stop and tell Guy. No pull request from the branch, no `[skip ci]`.
 3. After green: docs/briefs/p16-l3.md, "Green": the `push:` trigger out, `needs: host` back into core-live, the README and STATUS texts of step 7 (docs/reviews/p16-l3-report.md), close 1650.
 4. Final records. Legal conditions: docs/reviews/p16-ip-report.md. laz-1660 stays open for the next release: licence credits (amiitool, bimg, glslang C interface, in the Windows notices too), and p16_core off the optional inputs of macos-live.yml and test-windows-live.yml once a release has lazpy.5.
