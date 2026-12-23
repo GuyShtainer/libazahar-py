@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-23 13:49
+asof: 2026-12-23 14:10
 ---
 # libazahar-py status: read this first
 
@@ -16,7 +16,8 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 - Linux x86-64 builds and passes in GitHub's CI since 2026-12-23: 1437 fast tests and 104 emulator tests on software Vulkan.
   Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
-- Guy decides: push phase 16 to GitHub's main and publish it as the next release, with the added licence credits.
+- Release v1.6.0 is being prepared on Guy's word: the legal audit first, then the push to GitHub's main, new builds of the
+  core, the checks on both machines and the release itself, with the added licence credits.
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.
@@ -33,8 +34,9 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 <!-- generated:begin (python3 -I tools/mkprogress.py; do not edit by hand) -->
 ### libazahar-py (`docs/status/lazpy/`)
 - in-progress: `docs/status/lazpy/1-in-progress/500-phase-5-user-asks.md`
-- waiting on Guy: `docs/status/lazpy/3-waiting-on-guy/1660-amiitool-notice.md`
-- files: 1 in `3-waiting-on-guy/`, 0 in `4-not-started/`, 130 in `5-done/`, 0 in `6-parked/`
+- in-progress: `docs/status/lazpy/1-in-progress/1660-amiitool-notice.md`
+- in-progress: `docs/status/lazpy/1-in-progress/1700-release-v1-6-0.md`
+- files: 0 in `3-waiting-on-guy/`, 0 in `4-not-started/`, 130 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)

@@ -1,30 +1,32 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-23 13:49 (main loop)
+As of: 2026-12-23 14:10 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-Nothing. Phase 16 is closed; local main is ahead of GitHub's main (e972b7d) by all of it.
+| What | Item | Where | Agent id | Stops when |
+|---|---|---|---|---|
+| Release v1.6.0, order table steps 1 to 3 | laz-1700 | main checkout, runs/p17 | main | the source audit says SHIPPABLE and P1 is pushed |
 
 Cores lazpy.5: Mac in build-core; Windows D:/lazpy/p16/r5/tree/build-dev-r5/azahar_lazpy_dev.dll, also on the PC's shared install.
 live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. Only on Guy's yes: push main, then the next release. Its list: item 1660, last evidence line. Before it: the whole legal audit (the last one covered 4bc88af), docs/reviews/p16-ip-report.md, the release steps in docs/map/runners.md. Do not publish the camnfc and uds app files (an absolute build path is inside). tools/release_check.py fails on the v1.5.0 folder: right, do not fix it. Judge test-windows-live by its RESULT line.
+1. Release v1.6.0 by docs/plans/phase-17.md section 3 (steps: docs/plans/phase-14.md section 4). Guy's word is in item 1700: audit first, then push main and publish; an audit problem stops the work and goes to Guy.
 2. Gen3D isn't running: when it returns, tell it the PC has core lazpy.5 and that its own save states need a check.
 3. On the PC leave D:/lazpy/build/rosalina-mcp and D:/lazpy/tools alone (3DS-MCP builds there), and do not restart it before asking that session.
-No push to main and no release is granted. The `linux-ci` grant is used up in purpose: its run is green (4 of 5 pushes).
+Granted: libazahar-py main and release v1.6.0, only after the audit. Not granted: the PC's shared install on the release build.
 Budget (Guy 2026-12-22): 2 expensive and 12 cheap agents.
 
 ## Waiting on Guy (only what blocks a step above)
-- Push phase 16 to GitHub's main and publish the next release? (item 1660)
-Open, not blocking: why Windows Explorer on the PC grew to 52.8 GB twice in two days; brew unpin openssl@3; actionlint on the PC.
+Nothing blocks. Ask later: move the PC's shared install to the v1.6.0 build; why Windows Explorer on the PC grew to 52.8 GB
+twice in two days; brew unpin openssl@3 (only after the release); actionlint on the PC.
 The full list is generated into `docs/status/README.md`.
 
 ## Pointers
-- Release leftovers: docs/status/lazpy/3-waiting-on-guy/1660-amiitool-notice.md. Phase 16: docs/status/lazpy/5-done/1600-phase-16-guest-devices.md; Linux: docs/status/lazpy/5-done/1650-linux.md.
+- Release: docs/status/lazpy/1-in-progress/1700-release-v1-6-0.md, docs/plans/phase-17.md; credits: docs/status/lazpy/1-in-progress/1660-amiitool-notice.md. Phase 16: docs/status/lazpy/5-done/1600-phase-16-guest-devices.md; Linux: docs/status/lazpy/5-done/1650-linux.md.
 - The way back on the PC's shared install: item 1600, evidence of 2026-12-23 11:04.
 - Rules that bite every turn, and the stop list's place: `docs/map/rules.md`. Everything else: `docs/map/README.md`.
