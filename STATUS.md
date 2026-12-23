@@ -1,17 +1,26 @@
 # libazahar-py status
 
-As of 2026-12-22. v1.5.0 is the published release. The 1.5.0 items below are
+As of 2026-12-23. v1.5.0 is the published release; v1.6.0 is staged, not published yet. The 1.6.0 items below are
+the phase 15 and 16 work (laz-1500, laz-1600). The 1.5.0 items are
 the phase 10 to 13 work (laz-1000 to laz-1300); the 1.4.0 lines (phase 9, laz-901 to laz-912) stay below. The lines for
 v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the Python layer are as in v1.2.0; the items new in 1.3.0
 are the prebuilt host, CI for outside users and an example (see "macOS in v1.3.0" below). The items new in 1.2.0 ran
 on the Windows PC; for macOS see "macOS in v1.2.0". Each item below names the work item (`laz-NNN`) whose
 Evidence, in `docs/status/lazpy/5-done/`, proves it. Nothing is listed as working that no gate ran.
 
-## Since 1.5.0 (not released)
+## New in 1.6.0
 
-All of this needs core lazpy.5, which no release has yet: you build it yourself. Every line ran in the emulator on the
-Mac only. The camera, tag and wireless live tests and the core gate passed again on the built core lazpy.5
-(2026-12-22). The Windows run of this phase is still pending.
+The camera, tag, wireless and folder lines need core lazpy.5. They ran in the emulator on lazpy.5 dev builds on the Mac
+and on the Windows PC (laz-1600). The release cores are built again; their runs are not listed here yet. An emulator run
+is not a hardware pass.
+
+- Mac, lazpy.5: a full suite on 2026-12-22 had fast "434 + 444 + 525 passed" and slow "119 + 106 passed, 1 failed", the one
+  failure the time bound of `test_state_boot` at load about 50; at load 6 `test_state.py` gave "3 passed" (laz-1600).
+- Windows PC, lazpy.5: "gate_c: 28 passed, 0 failed", "gate_p16_c: 13 passed, 0 failed", end to end "39/40 PASS, 1 SKIP,
+  0 FAIL". The fast suite: "1400 passed, 2 failed, 29 skipped"; both failures were a test's own fault, and after the fix
+  the four repaired files gave "70 passed, 1 skipped" (the whole suite was not run again). The older slow tests are
+  complete with no failure; `test_pool_live.py` was left out. Wireless N3, N7, N8, N10, N12, N14 to N17 and state rows S2
+  and S4 did not run on Windows (laz-1600).
 
 - Camera pictures for the guest, from Python, `run` and live sessions: core gate "gate_p16_c: 7 passed, 0 failed"
   (laz-1630).
@@ -21,6 +30,12 @@ Mac only. The camera, tag and wireless live tests and the core gate passed again
 - Local wireless between copies, from Python only (`docs/USING.md` section 12g): the 16 live rows, last run on the
   built core: "16 passed" (laz-1620).
 - A restored state follows its new working folder: the four rows, "4 passed, 9 warnings in 108.47s" (laz-530).
+- Audio capture tested on macOS: `tests/python/test_audio_live.py` "3 passed" (core lazpy.4, our tone app; laz-1610).
+- A live `combo` step holds touch, circle pad, C-stick and buttons together for N frames (live protocol 7; laz-1500).
+- Linux x86-64, built from source; no Linux file is released. In GitHub's CI only: fast suite "1437 passed, 0 failed, 23
+  skipped", slow tests "104 passed, 0 failed, 133 skipped" on software Vulkan (laz-1650).
+- The NOTICES files now credit amiitool, bimg and the glslang C interface, whose code is compiled into the cores
+  (laz-1660).
 
 ## New in 1.5.0
 
@@ -182,7 +197,7 @@ they ran in the hosted CI jobs on the release candidate (commit c0d9d82): the fa
 44741224096) had 429 passed, 25 skipped and 1 failed in both attempts, `test_state_boot` (3.3 and 3.4 s against its
 2.5 s bound on that shared runner, as at v1.1.0). The kqueue parent watch and the `lsof` slot lookup passed there. Its skips are Windows-only tests, the comparisons with Azahar's own core (not given to that job), four inputs that
 job lacks (a release fixture, the test app's ELF, two older cores), and the two audio tests: CI has no tone test app
-(no release ships it), so CI never ran audio capture on macOS. It was tested by hand on the Mac on 2026-12-22 (core lazpy.4, built tone app, arm64): the two audio live tests and a split-batch test pass, the pitch is within 0.01% and the live `do --audio` samples equal `run(audio=True)`.
+(no release ships it), so CI never ran audio capture on macOS. It was tested by hand on the Mac on 2026-12-22 (core lazpy.4, built tone app, arm64): the two audio live tests and a split-batch test pass (laz-1610), the pitch is within 0.01% and the live `do --audio` samples equal `run(audio=True)`.
 
 ## macOS in v1.1.0
 
@@ -207,7 +222,7 @@ skip when there is no test-app ELF, a longer boot wait, and the cross-system sta
   not load with it; make new states. The macOS core is unchanged since v1.0.0.
 - A multi-field record read from guest memory can be torn (some fields from the frame before); the watch list too.
 - One `azh_open` per process: the Python layer runs each Emulator in its own worker process.
-- Local wireless (not released) needs core lazpy.5, which no release has yet: build it yourself. A state cannot hold a
+- Local wireless (new in 1.6.0) needs core lazpy.5. A state cannot hold a
   link, the network password is not checked, and a pass says nothing about radio (`docs/USING.md` section 12g).
 - The slot cap counts only libazahar's own workers, not other emulators on the machine.
 - On macOS, the core, `libazhost.dylib` and `azhost` need macOS 15 or later (the core's OpenSSL is built for 15).

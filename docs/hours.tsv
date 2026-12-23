@@ -630,3 +630,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-23	laz-1700 review of the v1.6.0 plan	phase-17	aac53a2888ddaf584	opus	review	process	14:12	14:18	0.10	agent duration 352 s
 2026-12-23	laz-1700 briefs, three agents started, preflight, plan rev 1, clone lane brief	phase-17	main	opus	main	plan	14:10	14:18	0.13	date
 2026-12-23	laz-1700 source audit before the push of main	phase-17	a89ef22a338c625f5	opus	review	process	14:12	14:19	0.12	agent duration 443 s
+2026-12-23	laz-1700 lane docs16: 1.6.0 texts, credit checks	phase-17	aba11013de175321a	sonnet	build	process	14:12	14:26	0.23	agent duration 820 s

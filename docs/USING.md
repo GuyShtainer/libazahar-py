@@ -17,6 +17,9 @@ The additions of 1.5.0 (live sessions, the phase 11 and 12 methods, the debuggin
 in their sections (HOME, `regs`, `step`, `breakpoints`, `watchpoints`, `exact_watch`) need that core and raise
 `NeedsLazpyCore` on an older one; the rest works on the cores it says. v1.4.0's Python refuses a lazpy.4 core, so use the 1.5.0
 Python with it.
+The additions of 1.6.0 (the camera and NFC tag calls, local wireless, the live `combo` step) are promised from 1.6.0. The
+camera, tag and wireless calls need core lazpy.5 and raise `NeedsLazpyCore` on an older one. v1.5.0's host refuses a
+lazpy.5 core, so use the 1.6.0 Python and host with it.
 
 ## 1. Install
 
@@ -859,8 +862,7 @@ emu.run(600, nfc=[(200, tag), (400, None)])          # on before frame 200, off 
 
 Use it to test your app's multiplayer with two or more copies of the emulator on one computer. It is the emulated local
 wireless (UDS): the copies see each other, and nothing else does. It needs core lazpy.5 (an older core raises
-`NeedsLazpyCore`, "local wireless needs core lazpy.5"). No release has that core yet, so build it yourself (section 17)
-and set `LAZ_CORE` to it.
+`NeedsLazpyCore`, "local wireless needs core lazpy.5"). Releases carry that core from 1.6.0 (section 17).
 
 **Example 1: boot two copies and link them.** It uses our test app (`make testapp-uds`), which reads its role, host or
 join, from a file on its SD card, and opens local wireless when you press A. Run it from the repo root.
@@ -929,8 +931,7 @@ app opens it". A copy stopped inside a frame gives "copy 1: a frame is open: run
   4 and 10.
 - A run ends with a shorter step when `frames` is not a multiple of `step`. So with `step=4`, for example, `run(10)` twice is
   not the same as `run(20)`. Equal runs need equal calls.
-- Speed: plan for a copy in a pair running at about 0.5 to 0.7 of the speed of one copy alone. This is a rough figure from
-  an early trial on a busy Mac (load 45 to 54, 2026-12-22), not a measurement of this release.
+- A copy in a pair runs slower than one copy alone: each step waits for the slower copy. We have no measured figure.
 
 **What repeats.**
 
