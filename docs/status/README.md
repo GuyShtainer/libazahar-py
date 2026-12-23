@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-23 12:59
+asof: 2026-12-23 13:37
 ---
 # libazahar-py status: read this first
 
@@ -10,18 +10,13 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 - v1.5.0 is published on GitHub (2026-12-22): live sessions, feature parity with libmgba-py, HOME, right eye, microphone,
   registers, step, breakpoints and watchpoints.
 - Phase 15 is on GitHub's main: one live step that holds touch, sticks and buttons together.
-- Phase 16 is being built, at Guy's word. The plan is reviewed. Done and merged: audio capture on the Mac, the tag file and
-  picture readers, the missing licence notices, the host side of camera, tags and wireless, the Linux host code, and the
-  wireless test app, the host review's fixes, and the saved-state fix: after loading a state, older ones too, an app opens new
-  files in its own folder. The camera and NFC tag core patches are merged too. All reach the shipped core with the rebuild at the end.
-- Camera, tags and wireless (2 to 8 linked copies) are merged with their user guide. Live tests and end-to-end checks are green on the
-  new Mac and Windows cores. The final review's fixes are in; the full Mac suite passed, and the one
-  load time that failed on a busy Mac passes on a quieter one. All older slow tests passed on the PC with the new core,
-  and the PC's shared install runs it since 2026-12-23.
+- Phase 16 is done on local main, not pushed to GitHub's main and not released: emulated cameras, NFC tags, local wireless between 2 to 8
+  copies, audio capture on the Mac, saved states that follow their folder, and Linux. All tests are green on the Mac and
+  the PC with core lazpy.5, and the PC's shared install runs that core since 2026-12-23.
+- Linux x86-64 builds and passes in GitHub's CI since 2026-12-23: 1437 fast tests and 104 emulator tests on software Vulkan.
+  Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
-- Phase 16: the emulator runs on Linux (GitHub's Ubuntu 24.04, software Vulkan): 104 emulator tests and 1437 fast tests passed,
-  none failed. That third run is red only because one test skip was missing from our list of allowed skips. That is fixed;
-  the fourth run (4 of 5 pushes used) works now and should be the green one. Then the Linux texts and the final records.
+- Guy decides: push phase 16 to GitHub's main and publish it as the next release, with the added licence credits.
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.
@@ -38,10 +33,8 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 <!-- generated:begin (python3 -I tools/mkprogress.py; do not edit by hand) -->
 ### libazahar-py (`docs/status/lazpy/`)
 - in-progress: `docs/status/lazpy/1-in-progress/500-phase-5-user-asks.md`
-- in-progress: `docs/status/lazpy/1-in-progress/1600-phase-16-guest-devices.md`
-- in-progress: `docs/status/lazpy/1-in-progress/1650-linux.md`
-- in-progress: `docs/status/lazpy/1-in-progress/1660-amiitool-notice.md`
-- files: 0 in `3-waiting-on-guy/`, 0 in `4-not-started/`, 128 in `5-done/`, 0 in `6-parked/`
+- waiting on Guy: `docs/status/lazpy/3-waiting-on-guy/1660-amiitool-notice.md`
+- files: 1 in `3-waiting-on-guy/`, 0 in `4-not-started/`, 130 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)

@@ -22,6 +22,8 @@ licence header that no group names, and the next release notes mention the fix.
   missing credits, bimg and the glslang C interface (both BSD-2), added too. `tools/mknotices.py` exits 1 on a second header no group names.
 - Lane-reported: the old script fails 3 of the 5 new test cases. Rerun by the main loop: `test_mknotices.py` 5 passed, `release_check.py --self-test` 66 of 66.
 - Still open: the next release notes must mention the added credits; the Windows notices file is written by CI, so read it there at the next core build.
+- 2026-12-23 13:37 waits for the next release (Guy's word). At that release: the notes mention the added credits (amiitool, bimg, glslang C interface); read them in the Windows notices of the new core build; take `p16_core` off
+  `LAZ_OPTIONAL_INPUTS` in `macos-live.yml` and `test-windows-live.yml`; as-built finding N5 (docs/reviews/p16-r-report.md) at the next core build.
 
 ## Pointers
 - Plan section: none (a small fix, its brief is `docs/briefs/p16-notice.md`)

@@ -1,35 +1,30 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-23 12:59 (main loop)
+As of: 2026-12-23 13:37 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-| What | Where | Agent id | It stops when |
-|---|---|---|---|
-| laz-1650: `test-linux` run 51315275949 of push 4 (a78e0f4), watcher `bash runs/p16/l3/watch-end.sh 51315275949 runs/p16/l3/run-4.log` | GitHub; watcher on the Mac | main | the run ends, by about 13:30; start the watcher again if the session is new |
+Nothing. Phase 16 is closed; local main is ahead of GitHub's main (e972b7d) by all of it.
 
 Cores lazpy.5: Mac in build-core; Windows D:/lazpy/p16/r5/tree/build-dev-r5/azahar_lazpy_dev.dll, also on the PC's shared install.
 live-remote-out/ in the repo root is another session's; leave it.
 
 ## Next steps, in order
-1. When run 51315275949 ends, read its whole log. Green: step 3. Red: fix all its faults, then step 2.
-2. Pushes to `linux-ci` (Guy said yes: up to 5, that branch only): 4 are used. Before the next one: `bash runs/p16/l3/xlinux.sh` (compiles the Linux half on the Mac), `bash runs/p16/l3/prepush.sh` (4 minutes), the PC gate `bash runs/p16/stepb/pc-gate.sh 14`, a clean tree. Then gated in one command: `python3 -I tools/pushcheck.py --needles - --base origin/main --out runs/p16/l3/push-5.txt < runs/p16/bin/needles.txt && git push origin HEAD:linux-ci`. The legal audit covered 4bc88af and the main loop read the changes up to a78e0f4; look at the diff of later commits yourself. Red after push 5: stop and tell Guy. No pull request from the branch, no `[skip ci]`.
-3. After green: `python3 -I runs/p16/l3/green.py` (tested; writes the Linux texts and takes the trial triggers out of test-linux.yml and test-windows.yml), read its diff, make check and the fast suite, commit, close 1650. No push is needed for it.
-4. Final records. Legal conditions: docs/reviews/p16-ip-report.md. laz-1660 stays open for the next release: licence credits (amiitool, bimg, glslang C interface, in the Windows notices too), and p16_core off the optional inputs of macos-live.yml and test-windows-live.yml once a release has lazpy.5.
-5. Limits that hold for all of these: no push to main and no release is granted for phase 16. Do not publish the camnfc and uds app files (an absolute build path is inside). tools/release_check.py fails on the v1.5.0 folder: right, do not fix it. Judge test-windows-live by its RESULT line; small follow-up: that run is red on "NOT A PASS".
-6. Gen3D isn't running: when it returns, tell it the PC has core lazpy.5 and that its own save states need a check.
-7. When 1650 closes, clean through ClearCache (this project only): runs/p16/l3/{zig,zcache,xtree,xz} and runs/p16/rawleak/tree; on the PC D:/lazpy/dl/{laz-p16.bundle,p16-core,p16up}.
-Do not restart the PC before asking the 3DS-MCP session: it builds there (D:/lazpy/build/rosalina-mcp; leave it and D:/lazpy/tools alone).
+1. Leftovers of phase 16, through ClearCache (this project only): runs/p16/l3/{zig,zcache,xtree,xz} and runs/p16/rawleak/tree; on the PC D:/lazpy/dl/{laz-p16.bundle,p16-core,p16up}. Leave D:/lazpy/build/rosalina-mcp and D:/lazpy/tools alone (3DS-MCP builds there), and do not restart the PC before asking that session.
+2. Only on Guy's yes: push main, then the next release. Its list: item 1660, last evidence line. Before it: the whole legal audit (the last one covered 4bc88af), docs/reviews/p16-ip-report.md, the release steps in docs/map/runners.md. Do not publish the camnfc and uds app files (an absolute build path is inside). tools/release_check.py fails on the v1.5.0 folder: right, do not fix it. Judge test-windows-live by its RESULT line.
+3. Gen3D isn't running: when it returns, tell it the PC has core lazpy.5 and that its own save states need a check.
+No push to main and no release is granted. The `linux-ci` grant is used up in purpose: its run is green (4 of 5 pushes).
 Budget (Guy 2026-12-22): 2 expensive and 12 cheap agents.
 
 ## Waiting on Guy (only what blocks a step above)
-Nothing blocks a step. Open, not blocking: why Windows Explorer on the PC grew to 52.8 GB twice in two days; brew unpin openssl@3; actionlint on the PC.
+- Push phase 16 to GitHub's main and publish the next release? (item 1660)
+Open, not blocking: why Windows Explorer on the PC grew to 52.8 GB twice in two days; brew unpin openssl@3; actionlint on the PC.
 The full list is generated into `docs/status/README.md`.
 
 ## Pointers
-- Phase 16: docs/status/lazpy/1-in-progress/1600-phase-16-guest-devices.md and its open steps 1650 and 1660; plans docs/plans/phase-16-a.md and phase-16-b.md.
-- The Linux lane: docs/briefs/p16-l3.md and docs/reviews/p16-l3-report.md. The way back on the PC's shared install: item 1600, evidence of 2026-12-23 11:04.
+- Release leftovers: docs/status/lazpy/3-waiting-on-guy/1660-amiitool-notice.md. Phase 16: docs/status/lazpy/5-done/1600-phase-16-guest-devices.md; Linux: docs/status/lazpy/5-done/1650-linux.md.
+- The way back on the PC's shared install: item 1600, evidence of 2026-12-23 11:04.
 - Rules that bite every turn, and the stop list's place: `docs/map/rules.md`. Everything else: `docs/map/README.md`.

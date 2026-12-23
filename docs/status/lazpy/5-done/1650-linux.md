@@ -13,10 +13,9 @@ hours: -
 The host, the core and the Python layer build and run on x86-64 Linux, proven in GitHub's CI (no WSL on the PC).
 
 ## Exit gate
-Set by the plan.
+A green `test-linux` run: host and fast tests, the core built from source with no key bytes, the slow tests on software Vulkan (docs/briefs/p16-l3.md, "Green").
 
 ## Evidence
-none yet
 - 2026-12-22 11:46 the plan is approved and lane L1 is building from b95c58c (brief `docs/briefs/p16-l1.md`).
 - 2026-12-22 12:47 L1 merged (tip ee02eed): the host library, CLI and Python layer have a Linux half (Makefile, SHA-256 of our own, /proc and flock paths). On the Mac the merged tree is green: test-host 309623 checks, pytest 1213 passed 18 skipped, skips_check 0 problems; the macOS build commands are the same as v1.5.0 (test programs left out; a planted -O1 shows as different). Not proven: no Linux machine has built it yet, lane L4 is the first.
 - 2026-12-22 15:44 lane L4 is held: the Mac's swap had under 1 GB left of 23.5 and other projects' virtual machines run; a third one would slow every session.
@@ -31,6 +30,8 @@ none yet
 - 2026-12-23 12:25 PUSH 3 of 5 to `linux-ci`: 4c4726a (238 commits; runs/p16/l3/push-3.txt no FAIL; main untouched). Before it, on this commit: Linux compile check on the Mac rc 0; Mac fast suite 465 + 433 + 543 = 1441 passed, 0 failed, 19 skipped, `make check` rc 0, key-byte history scan 5742 blobs, 0 hits; PC `make check` rc 0, C tests 0 failed, fast suite 1411 passed, 49 skipped, all allowed. The changes since the legal audit (4bc88af) were read by the main loop. Run 51308889919, both jobs at the same time.
 - 2026-12-23 12:49 run 51308889919 (push 3, over 12:48; log runs/p16/l3/run-3.log): THE EMULATOR RUNS ON LINUX. Job host green: C tests 0 failed, fast suite 1437 passed, 23 skipped, all allowed; so the fixes for push 2's 7 failures hold on Linux. Job core-live: core built and accepted in under 13 min, key search 24 windows, 0 hits; doctor boots 60 frames on llvmpipe (LLVM 20.1.2), core 2126.2-lazpy.5; slow tests 104 passed, 0 failed, 133 skipped in 584 s. The job is red for one skip that was not on the linuxlive list: test_split_batches_join_and_repeat needs the tone app (devkitARM), like its two listed neighbours; it was added on 2026-12-22 and no list got it. winlive and w7 had the same gap. All three lists now have one row for the file that matches only the tone app's message; proven on a sample (three tone skips pass, another reason is refused). `needs: host` is back in core-live, so push 4 tries the final form. Not covered on Linux: camera, tags, wireless, probe and source-built app tests (no devkitARM there), two copies at once (test_pool_live is left out), stencil read-back.
 - 2026-12-23 12:58 PUSH 4 of 5 to `linux-ci`: a78e0f4 (241 commits; runs/p16/l3/push-4.txt no FAIL; main untouched). Before it, on this commit: Linux compile check on the Mac rc 0; Mac fast suite 465 + 433 + 544 = 1442 passed, 0 failed, 18 skipped, `make check` rc 0, key-byte history scan 5756 blobs, 0 hits; PC `make check` rc 0, C tests 0 failed, fast suite 1411 passed, 49 skipped, all allowed. Run 51315275949, core-live after host.
+- 2026-12-23 13:27 GREEN: run 51315275949 on a78e0f4 (push 4; log runs/p16/l3/run-4.log), every step passed, core-live after host. Host: C tests 0 failed (308447, 7, 63, 65, 80 checks); fast suite 1437 passed, 0 failed, 23 skipped, 0 problems. Core-live: core built and accepted, key search 24 windows, 0 hits; llvmpipe; slow tests 104 passed, 0 failed, 133 skipped, 0 problems; RESULT: PASS (lavapipe).
+- 2026-12-23 13:31 closed. README, STATUS, USING and the tools map say what CI proved and what it did not (other distributions, real GPUs, camera, tags, wireless, several copies). Trial triggers out of test-linux.yml and test-windows.yml (the latter equal to origin/main again); test-linux starts by hand once it is on main. Mac on these texts: fast suite 465 + 433 + 544 = 1442 passed, 0 failed, `make check` rc 0, 5760 blobs 0 hits. The fifth push was not needed. Branch `linux-ci` stays on GitHub.
 
 ## Pointers
 - Plan section: none yet (the phase 16 plan comes after the facts)

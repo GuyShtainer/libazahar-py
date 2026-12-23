@@ -69,11 +69,16 @@ Section 1 of `docs/plans/phase-16-a.md` and of `docs/plans/phase-16-b.md`.
 - 2026-12-23 10:12 Guy, asked in this session: the push of branch `linux-ci` = "Yes, after the checks (Recommended)" (up to 5 pushes, that branch only, each after the privacy check; main and releases untouched); the PC's shared install to lazpy.5 = "Yes, switch it (Recommended)" (tell its users first, keep the old core).
 - 2026-12-23 11:04 the PC's shared install runs core lazpy.5 (switched 11:03:25 to 11:04:13, after both sessions that use it answered that nothing of theirs was running). Native `deploy-win-85fabd93bf`, script `deploy-py-326786d8ee` (source 4bc88af), live code `4bc88afc1b` (live protocol 8). Host 5008e137... and core f5156693... are the files the PC tests passed with; no host, python, core or Makefile change between the tested 6b1e3dd and 4bc88af. The fingerprint is the same on Mac and PC (4d8f10c93a42), no stamp mismatch on either route. Smoke: "GATE lane-pc PC PASS" (300 frames, A seen); a live session held 10 frames, took a shot, saved, loaded, ran on and stopped, and the shot was read. Not checked: the users' own apps and states; both will do that. Way back: `C:/lazpy/STAMP.before-lazpy5.json`, `C:/lazpy/bin/job_native.before-lazpy5.py`, three `*.before-lazpy5.*` files in `D:/lazpy/live`; the old folders deploy-win-76f6a295f3, deploy-py-4093d29601 and live code a4854740b0 are still there.
 - 2026-12-23 11:24 the leak tests are fixed and proven on core lazpy.5. The raw-state test counts the median of five blocks of 20 cycles on macOS (elsewhere the number is a peak, so the whole growth counts, as before). Good code: "1 passed", 0.0 MB, blocks 48.9, -49.3, 0.0, 0.0, 0.0 (a buffer taken and given back once). A leak of one state per cycle planted in a copy of the sources: "1 failed", 104.9 MB, 21.0 in every block. Ten resets: -0.1 MB, twice. Limits unchanged. Logs: runs/p16/rawleak. Fast suite on the same tree, three parts: 465 + 429 + 541 passed, 0 failed, 18 skipped; `make check` rc 0.
+- 2026-12-23 13:27 Linux is proven in GitHub's CI (item 1650, run 51315275949): host, C tests and fast suite green, the core built from source with no key bytes, 104 slow tests passed on software Vulkan.
+- 2026-12-23 13:37 PHASE CLOSED. Each line of both exit gates has its test and a recorded pass above (part A: T1 to T14, old states, both suites, as-built review; part B: S, N and Linux rows). One deviation: part B line 7 wanted
+  the Linux host tried in a local container before the first push; the Mac never had the memory for it, so a cross-compile check with zig (which runs nothing) and the CI runs took its place. Not proven, as the plans say: real
+  hardware, commercial software, Linux on real graphics cards or other distributions, wireless, camera and tags on Linux. On Windows not run: wireless N3, N7, N8, N10, N12, N14 to N17, states S2 and S4 (the Mac ran them).
+  Left for a release, which needs Guy's word: item 1660.
 
 ## Pointers
 - Plan: part A `docs/plans/phase-16-a.md` and part B `docs/plans/phase-16-b.md`
 - Brief: `docs/briefs/p16-facts.md`
-- Review: `docs/reviews/p16-review.md`; the as-built review comes after step B
+- Review: `docs/reviews/p16-review.md`; as-built review `docs/reviews/p16-r-report.md`
 
 ## Lessons and notes
 Read this part only when you work on this item. Blockers, numbers and Guy's words go here verbatim.
