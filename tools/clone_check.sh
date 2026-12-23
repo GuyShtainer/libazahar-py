@@ -100,6 +100,13 @@ if [ "$WIN" -eq 1 ]; then
   PYBIN=$(cygpath -u "$PYHOME")
   [ -d "$PYBIN" ] || { echo "clone_check: the base interpreter folder from pyvenv.cfg is missing" >&2; exit 2; }
   VENVPY=".venv/Scripts/python.exe"; VENVPIP=".venv/Scripts/pip"
+elif [ "$(uname -s)" != Darwin ]; then
+  # Linux: the python3 on PATH, 3.10 or newer
+  PY3=$(command -v python3 || true)
+  [ -n "$PY3" ] && "$PY3" -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)" 2>/dev/null \
+    || { echo "clone_check: no python3 of 3.10 or newer on PATH" >&2; exit 2; }
+  PYBIN=$(dirname "$PY3")
+  VENVPY=".venv/bin/python"; VENVPIP=".venv/bin/pip"
 else
   # a Python 3.10+ as Requirements says: the 3.14 framework build, else the newest 3.1x one
   PYBIN=/Library/Frameworks/Python.framework/Versions/3.14/bin

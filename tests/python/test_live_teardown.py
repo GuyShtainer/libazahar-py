@@ -2,6 +2,7 @@
 with its descendants, and a listing that keeps failing is reported instead of hiding the holders."""
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import time
@@ -88,12 +89,30 @@ def test_a_booting_holder_with_no_holder_json_or_lock_yet_is_found_by_its_comman
         deadline = time.monotonic() + 5
         while not conftest._pids_naming(folder) and time.monotonic() < deadline:
             time.sleep(0.1)
+        assert holder.pid in conftest._pids_naming(folder), "the process list does not show the booting holder"
         conftest._stop_leaked_holders(tmp_path)
         holder.wait(timeout=5)                           # reap our own zombie
         assert _wait_dead(holder.pid), "the booting holder was left running"
     finally:
         liveproc.reap([holder.pid])
         holder.wait(timeout=5)
+
+
+def test_the_linux_process_list_is_read_from_proc(tmp_path):
+    """A made-up /proc: the folder is found among the arguments; a process that ended, one with no arguments (a kernel
+    thread) and entries that are no process are passed over."""
+    import conftest
+    for name, line in (("41", b"python3\0-c\0pass\0/tmp/a b/live/boot1\0"), ("42", b"python3\0/tmp/other\0"), ("2", b""),
+                       ("self", b"/tmp/a b/live/boot1\0"), (str(os.getpid()), b"/tmp/a b/live/boot1\0")):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "cmdline").write_bytes(line)
+    (tmp_path / "43").mkdir()                            # ended between the listing and the read
+    assert conftest._linux_pids_naming("/tmp/a b/live/boot1", tmp_path) == [41]
+
+
+def test_the_linux_cpu_time_is_user_plus_system():
+    stat = "77 (a (b) c) S 1 77 77 0 -1 4194304 500 0 0 0 250 50 9 9 20 0 1 0 12345 1 1"
+    assert liveproc.linux_stat_seconds(stat, 100) == 3.0
 
 
 def test_a_listing_that_keeps_failing_is_reported(monkeypatch):

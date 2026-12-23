@@ -22,7 +22,7 @@ else:
 
 from libazahar import _map  # noqa: E402
 
-if sys.platform == "darwin":        # like the real worker: end when the parent dies, even inside a batch
+if sys.platform != "win32":         # like the real worker: end when the parent dies, even inside a batch
     from libazahar import _worker  # noqa: E402
 
     _worker.start_parent_watch(os.getppid())

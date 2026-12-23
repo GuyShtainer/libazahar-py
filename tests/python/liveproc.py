@@ -75,8 +75,18 @@ def creation_times() -> Dict[int, int]:
     return found
 
 
+def linux_stat_seconds(stat: str, ticks: int) -> float:
+    """User plus system time of a ``/proc/<pid>/stat`` line. The name in brackets may hold spaces and brackets itself."""
+    fields = stat.rpartition(")")[2].split()            # fields[0] is the state, field 3 of proc(5)
+    return (int(fields[11]) + int(fields[12])) / ticks    # utime and stime, fields 14 and 15
+
+
 def cpu_seconds(pid: int) -> float:
-    """The CPU time process ``pid`` has used, user and kernel (``GetProcessTimes`` on Windows, ``ps -o time=`` elsewhere)."""
+    """The CPU time process ``pid`` has used, user and kernel (``GetProcessTimes`` on Windows, ``/proc`` on Linux, whose
+    ``ps`` shows whole seconds only, ``ps -o time=`` elsewhere)."""
+    if sys.platform.startswith("linux"):
+        with open(f"/proc/{pid}/stat", encoding="utf-8", errors="replace") as handle:
+            return linux_stat_seconds(handle.read(), os.sysconf("SC_CLK_TCK"))
     if not _WIN:
         text = subprocess.run(["ps", "-o", "time=", "-p", str(pid)], capture_output=True, text=True, check=True).stdout.strip()
         total = 0.0

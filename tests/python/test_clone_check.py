@@ -40,6 +40,25 @@ def test_without_app_dir_nothing_is_copied(tmp_path: Path) -> None:
     assert done.returncode == 0 and "app-dir" not in done.stdout
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows only: the route has its own Python rule")
+@pytest.mark.parametrize("version_ok", [True, False])
+def test_the_linux_route_takes_the_python_on_the_path(tmp_path: Path, version_ok: bool) -> None:
+    """A made-up Linux: ``uname`` says so, and the ``python3`` first on PATH is (or is not) 3.10 or newer."""
+    tools = tmp_path / "bin"
+    tools.mkdir()
+    for name, body in (("uname", "echo Linux"), ("python3", f"exit {0 if version_ok else 1}")):
+        (tools / name).write_text(f"#!/bin/sh\n{body}\n")
+        (tools / name).chmod(0o755)
+    done = subprocess.run(["sh", str(REPO / "tools" / "clone_check.sh"), "--repo", "r", "--branch", "b", "--out",
+                           str(tmp_path / "out"), "--dry-run"], capture_output=True, text=True, timeout=60,
+                          env={**os.environ, "PATH": f"{tools}{os.pathsep}{os.environ['PATH']}"})
+    assert "Frameworks" not in done.stdout + done.stderr
+    if version_ok:
+        assert done.returncode == 0 and "step pytest:" in done.stdout, done.stderr
+    else:
+        assert done.returncode == 2 and "3.10 or newer" in done.stderr
+
+
 def test_app_dir_needs_a_value(tmp_path: Path) -> None:
     assert dry_run(tmp_path, "--app-dir").returncode == 2
 

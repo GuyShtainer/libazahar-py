@@ -260,10 +260,27 @@ def repo_root() -> Path:
     return REPO
 
 
+def _linux_pids_naming(folder: str, proc: Path = Path("/proc")) -> list:
+    """``_pids_naming`` from ``/proc``: on GitHub's Ubuntu the ``ps -axo`` listing did not show the process (2026-12-23)."""
+    found = []
+    for entry in proc.iterdir():
+        if not entry.name.isdigit() or int(entry.name) == os.getpid():
+            continue
+        try:
+            words = (entry / "cmdline").read_bytes().split(b"\0")
+        except OSError:                                     # it ended, or it is not ours to read
+            continue
+        if folder in " ".join(os.fsdecode(word) for word in words):
+            found.append(int(entry.name))
+    return found
+
+
 def _pids_naming(folder: Path) -> list:
     """Pids of processes whose command line names ``folder`` (a holder still booting has no holder.json yet)."""
     import subprocess
     want = str(folder).replace("/", "\\").lower()
+    if sys.platform.startswith("linux"):
+        return _linux_pids_naming(str(folder))
     if sys.platform == "win32":
         # by full path: the Windows test environment (cenv.sh) has no powershell on PATH, and the lookup silently found
         # nothing (laz-1100 winreap)

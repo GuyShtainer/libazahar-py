@@ -49,6 +49,7 @@ jobs:
       - name: fast Python tests (no core)
         run: python -m pytest -q -m "not slow" -rs --junitxml=fast.xml
       - name: only the allowed skips
+        if: ${{ !cancelled() }}
         run: python -I tools/skips_check.py fast.xml --list linux
 
   core-live:
