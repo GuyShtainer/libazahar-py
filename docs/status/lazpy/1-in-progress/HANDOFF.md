@@ -10,6 +10,9 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Item | Where | Agent id | Stops when |
 |---|---|---|---|---|
 | Release v1.6.0, order table steps 1 to 3 | laz-1700 | main checkout, runs/p17 | main | the source audit says SHIPPABLE and P1 is pushed |
+| Source audit | laz-1700 | runs/reviews/release-legal-audit-v1.6.0-source.md | a89ef22a338c625f5 | report written |
+| Review of the release plan | laz-1700 | docs/reviews/p17-review.md | aac53a2888ddaf584 | report written |
+| Docs lane docs16 | laz-1700 | .claude/worktrees/docs16 | aba11013de175321a | gate lines in /tmp/libazahar-py-docs16-report.md |
 
 Cores lazpy.5: Mac in build-core; Windows D:/lazpy/p16/r5/tree/build-dev-r5/azahar_lazpy_dev.dll, also on the PC's shared install.
 live-remote-out/ in the repo root is another session's; leave it.
