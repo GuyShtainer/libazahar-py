@@ -627,3 +627,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-23	laz-1650 green Linux run read, Linux texts, laz-1600 exit gates checked and closed	phase-16	main	opus	main	build	13:28	13:37	0.15	date
 2026-12-23	laz-1600 leftovers cleaned on both machines, handoff and page saved	phase-16	main	opus	main	process	13:37	13:49	0.20	date
 2026-12-23	laz-1700 release v1.6.0 planned: v1.5.0 route read, delta plan, item, records	phase-17	main	opus	main	plan	14:07	14:10	0.05	date
+2026-12-23	laz-1700 review of the v1.6.0 plan	phase-17	aac53a2888ddaf584	opus	review	process	14:12	14:18	0.10	agent duration 352 s
+2026-12-23	laz-1700 briefs, three agents started, preflight, plan rev 1, clone lane brief	phase-17	main	opus	main	plan	14:10	14:18	0.13	date

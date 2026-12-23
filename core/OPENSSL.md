@@ -92,7 +92,7 @@ make install_dev
 
 The Linux core `build-core/azahar_lazpy_libretro.so` links its own static OpenSSL 3.6.5, built from the same source
 tarball (the `Source` line at the top, no patches). `tools/build-core-linux.sh` builds it on Ubuntu 24.04 with gcc-12,
-in CI. No Linux core is released. No CI run has built it yet.
+in CI (first green run 2026-12-23, `test-linux.yml`). No Linux core is released.
 
 - Configure and make lines (also recorded as `openssl_configure` and `openssl_make_dirs` in `build.inputs`; `<repo>` is
   the checkout):

@@ -17,6 +17,7 @@ docs/plans/phase-17.md section 1.
 
 ## Evidence
 - 2026-12-23 14:09 started on Guy's word (asked with the choices push and release / push main only / not yet): "Push and release (Recommended)". The option read: "I run the full legal audit first, add the missing licence credits, push main, then publish the next release. If the audit finds a problem, I stop and ask you."
+- 2026-12-23 14:18 plan review (docs/reviews/p17-review.md): go with changes, 1 blocker, 10 should-fix, 8 nits; all taken in plan rev 1. The blocker (fresh clones cannot run the phase 16 live tests) has its own lane, clone16.
 
 ## Pointers
 - Plan: docs/plans/phase-17.md (the differences), docs/plans/phase-14.md section 4 (the steps)
