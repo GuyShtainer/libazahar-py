@@ -3,16 +3,16 @@
 A shot right after reset is refused with the host's AZH_E_ORDER ("no frame has been delivered yet": only the ORDER
 paths of host/frame.c say it; HostError carries no code field, so the text is the proof); N frames after reset give the
 same guest log as a fresh boot; with LAZ_TEST_RESET_MESSAGE set the reload fails (BootError) and every call is refused
-(the host is DEAD); a domain probe adds under 20 host.log lines; 10 resets stay under +50 MB RSS.
+(the host is DEAD); a domain probe adds under 20 host.log lines; 10 resets hold under 50 MB more.
 Slow: run under the Mac lock (``sh tools/maclock.sh wait <lane> 3600``), ``LAZ_REQUIRE_EMULATOR=1``.
 """
 from __future__ import annotations
 
-import os
 import re
 
 import pytest
 
+import d_helpers as dh
 import testapp_log as tl
 from libazahar import Emulator
 from libazahar.errors import BootError, HostError
@@ -22,7 +22,7 @@ pytestmark = pytest.mark.slow
 FRAMES = 120
 NO_FRAME_TEXT = "no frame has been delivered yet"       # host/frame.c, azh_fail(AZH_E_ORDER, ...)
 MAX_PROBE_LOG_LINES = 20
-MAX_RESET_RSS_GROWTH = 50 * 1024 * 1024
+MAX_RESET_GROWTH = 50 * 1024 * 1024
 RESETS = 10
 
 
@@ -95,17 +95,15 @@ def test_a_domain_probe_adds_few_host_log_lines(host_paths, workdir):
 
 
 def test_ten_resets_do_not_leak(host_paths, workdir):
-    load = os.getloadavg()[0] if hasattr(os, "getloadavg") else 0.0     # Windows has no load average
-    if load >= 10:
-        pytest.skip(f"deferred to deploy: 1-minute load {load:.0f} is not under 10 (RSS gate)")
+    dh.skip_if_rss_is_noisy()
     with booted(host_paths, workdir, "r") as emu:
         emu.run(60)
         emu.reset()
         emu.run(2)                                       # warm up the buffers
-        base = emu.stats().peak_rss
+        base = dh.held_memory(emu)
         for _ in range(RESETS):
             emu.reset()
             emu.run(2)
-        grown = emu.stats().peak_rss - base
-    print(f"peak rss growth over {RESETS} resets: {grown / 1e6:.1f} MB")
-    assert grown < MAX_RESET_RSS_GROWTH
+        grown = dh.held_memory(emu) - base
+    print(f"memory growth over {RESETS} resets: {grown / 1e6:.1f} MB")
+    assert grown < MAX_RESET_GROWTH

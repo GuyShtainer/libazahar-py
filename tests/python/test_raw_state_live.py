@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 import hashlib
-import os
+import statistics
+import sys
 
 import pytest
 
@@ -71,25 +72,29 @@ def test_raw_refusals_leave_the_guest_running(host_paths, workdir, monkeypatch):
 
 
 def test_raw_cycles_do_not_leak(host_paths, workdir):
-    load = os.getloadavg()[0] if hasattr(os, "getloadavg") else 0.0   # Windows has no load average
-    if load >= 10:
-        pytest.skip(f"deferred to deploy: 1-minute load {load:.0f} is not under 10 (RSS gate)")
+    dh.skip_if_rss_is_noisy()
     with Emulator(host_paths.app, workdir / "c") as emu:
         emu.run(60)
-        # Warm up until the peak RSS holds still for 3 cycles (at most 30). The core grows its own memory over the
+        # Warm up until the held memory holds still for 3 cycles (at most 30). The core grows its own memory over the
         # first 2 to 10 loads (laz-1100 probe: 531 -> 1476 MB, then flat for 100 cycles), so one warm-up cycle
         # counted that one-time step as a leak. A real per-cycle leak never settles, and the 100 cycles then fail.
         settled, last = 0, 0
         for _ in range(30):
             emu.load_raw_state(emu.save_raw_state())
-            peak = emu.stats().peak_rss
+            peak = dh.held_memory(emu)
             settled = settled + 1 if peak == last else 0
             last = peak
             if settled >= 3:
                 break
-        base = emu.stats().peak_rss
-        for _ in range(100):
-            emu.load_raw_state(emu.save_raw_state())
-        grown = emu.stats().peak_rss - base
-    print(f"peak rss growth over 100 raw cycles: {grown / 1e6:.1f} MB")
+        # Five blocks of 20 cycles, and the median block counts: a leak grows in every block, while a buffer the system
+        # takes or gives back once (49 MB given back, 2026-12-23) moves one block only. Off macOS the number is a peak,
+        # which never falls and may start to rise late, so there the whole growth counts.
+        marks = [dh.held_memory(emu)]
+        for _ in range(5):
+            for _ in range(20):
+                emu.load_raw_state(emu.save_raw_state())
+            marks.append(dh.held_memory(emu))
+    blocks = [after - before for before, after in zip(marks, marks[1:])]
+    grown = 5 * statistics.median(blocks) if sys.platform == "darwin" else marks[-1] - marks[0]
+    print(f"memory growth over 100 raw cycles: {grown / 1e6:.1f} MB (blocks of 20: {[round(b / 1e6, 1) for b in blocks]})")
     assert grown < 20 * 1024 * 1024
