@@ -32,6 +32,7 @@ docs/plans/phase-17.md section 1.
 - 2026-12-23 14:56 row 4c: the Mac release core is built (14:36 to 14:54, build.exit 0) in .claude/worktrees/rel17/build-core: 2126.2-lazpy.5, sha256 0451569ebd738b3b..., head=e6d9e020. Against the dev core's build.inputs only the sums of patches 0020 and 0025 and the head line differ; nothing in core/ changed since. Mac lock released.
 - 2026-12-23 14:56 row 4d: NOTICES.md made again from that build is identical to the committed file (patches 0000 to 0025), so there is nothing to commit. The five small test apps rebuilt with unchanged sums; testapp is unchanged since its last source commit (runs/p17/main/testapps.txt).
 - 2026-12-23 14:56 row 5 started on that core: runs/p17/main/gates5.sh, results in runs/p17/main/gates5.sum. The Mac's load is above 60, so a red timing row is run again on a quieter Mac; no bound is loosened.
+- 2026-12-23 14:57 row 5, first results: v1.0.0, v1.4.0 and v1.5.0 states load (3 passed); gate_f2 has 2 FAIL lines, both the state time (5.32 and 5.55 s, bound 2.5) at load 87, its gate_c part 0 failed. It runs again on a quiet Mac. The PC brief (docs/briefs/p17-pc.md) and the pin script (runs/p17/pins.py, dry run passed) are ready.
 
 ## Pointers
 - Plan: docs/plans/phase-17.md (the differences), docs/plans/phase-14.md section 4 (the steps)
