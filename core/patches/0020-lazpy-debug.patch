@@ -222,7 +222,15 @@
      config.processor_id = GetID();
 --- a/src/core/arm/dynarmic/arm_dynarmic.h
 +++ b/src/core/arm/dynarmic/arm_dynarmic.h
-@@ -50,6 +50,8 @@
+@@ -1,6 +1,7 @@
+ // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0020 declares LazpyWatchHalt. Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
+@@ -50,6 +51,8 @@
      void LoadContext(const ThreadContext& ctx) override;
  
      void PrepareReschedule() override;

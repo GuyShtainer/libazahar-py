@@ -24,13 +24,13 @@ This file covers the core `azahar_lazpy_libretro.dylib` and the test app `testap
 - `0017-lazpy-gyro-exact.patch` sha256 9867ce4de5ff572f7d254918b073efbc32caf0997fe9c3d32767f54f638d4565
 - `0018-lazpy-mic-read-1024.patch` sha256 0868c9a7dc8637b79bc62fe94601308ff96be71ce16ec995ef257851b7ef7d8e
 - `0019-lazpy-stereo-touch.patch` sha256 ca9713f7b040a90f421d18d6ef67bb21c8022cec88b03a5dbecd0899bcc43336
-- `0020-lazpy-debug.patch` sha256 4a4f4fee838dd626f903d94cc88e7b8fc680f2cf3716b4ac328a9a017a023dfc
+- `0020-lazpy-debug.patch` sha256 e576e641dc27b5424c99fb44aed212922fe0cd5a8869398be1dbf40c90cf9cca
 - `0021-lazpy-camera.patch` sha256 9159dd9534a8713514233cf9f05c639bbc97a5c466d9c845068cdae28f841c39
 - `0022-lazpy-nfc.patch` sha256 7a6462196016d26b6f3d7d9f490be890ae120437a4ba21b491fc38f45fd8cd6a
 - `0023-lazpy-net.patch` sha256 7a9088fc6790170b0aca65904fc1902ad5683c6ba7297109eab0f19ebd964ff0
 - `0025-lazpy-state-paths.patch` sha256 3d8f80eae9d9030d9ec94b83236cdd20434731497e23a6d692b99bba8eab9319
 
-Each changed file carries a 'Modified by libazahar-py' notice (patch 0000; patches 0007, 0008, 0010, 0011, 0013, 0016, 0017, 0018, 0019, 0020, 0021, 0022, 0023 and 0025 add their own for the files they change; patch 0020 also changes `src/core/arm/dynarmic/arm_dynarmic.h`, which carries no in-file notice yet). Removed before the build: three header files (`src/core/hw/default_keys.h` and the two `src/core/hle/service/http/ctr-common-1-*.h` headers; console key and certificate data, not used by this build) and `externals/libressl/`, the bundled LibreSSL, not used: this build links OpenSSL 3.
+Each changed file carries a 'Modified by libazahar-py' notice (patch 0000; patches 0007, 0008, 0010, 0011, 0013, 0016, 0017, 0018, 0019, 0020, 0021, 0022, 0023 and 0025 add their own for the files they change). Removed before the build: three header files (`src/core/hw/default_keys.h` and the two `src/core/hle/service/http/ctr-common-1-*.h` headers; console key and certificate data, not used by this build) and `externals/libressl/`, the bundled LibreSSL, not used: this build links OpenSSL 3.
 
 ## Azahar
 

@@ -4,6 +4,7 @@ cores/
 vendor/
 *.dylib
 *.dll
+*.so
 *.exe
 *.zip
 *.tar

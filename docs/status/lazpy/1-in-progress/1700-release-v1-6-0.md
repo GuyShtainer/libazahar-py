@@ -19,6 +19,7 @@ docs/plans/phase-17.md section 1.
 - 2026-12-23 14:09 started on Guy's word (asked with the choices push and release / push main only / not yet): "Push and release (Recommended)". The option read: "I run the full legal audit first, add the missing licence credits, push main, then publish the next release. If the audit finds a problem, I stop and ask you."
 - 2026-12-23 14:18 plan review (docs/reviews/p17-review.md): go with changes, 1 blocker, 10 should-fix, 8 nits; all taken in plan rev 1. The blocker (fresh clones cannot run the phase 16 live tests) has its own lane, clone16.
 - 2026-12-23 14:19 source audit of v1.5.0..f5a3304e (304 commits): SHIPPABLE for the push of main, 0 blockers, 0 risk-accepts, 9 notes. It asks for the push check with the real word list and a fresh key-bytes scan at the pushed commit (both in plan row 3m). The staged files get their own audit (row 11).
+- 2026-12-23 14:21 audit notes: 1 and 2 fixed before (OPENSSL.md, plan section 4). 3 fixed: patch 0020 gives arm_dynarmic.h its notice; all 25 patches apply in order to the pinned source with no fuzz and no offset. 4 needs no change: the comment the IP report describes is Azahar's own, in uds_beacon.cpp above the zero key. 7 fixed (`*.so` ignored). 8 left: 31 of the 32 host .c files carry no licence line and `LICENSE` covers them. 5, 6 and 9 go with the docs lane. The auditor reads the diff since f5a3304e before the push.
 
 ## Pointers
 - Plan: docs/plans/phase-17.md (the differences), docs/plans/phase-14.md section 4 (the steps)
