@@ -16,7 +16,7 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 - Linux x86-64 builds and passes in GitHub's CI since 2026-12-23: 1437 fast tests and 104 emulator tests on software Vulkan.
   Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
-- Release v1.6.0 is being prepared on Guy's word: the legal audit first, then the push to GitHub's main, new builds of the
+- Release v1.6.0 is being prepared on Guy's word: the legal audit of the source passed (2026-12-23); next the push to GitHub's main, new builds of the
   core, the checks on both machines and the release itself, with the added licence credits.
 
 ## Features
