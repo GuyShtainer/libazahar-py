@@ -66,8 +66,8 @@ int azh__meta_format(const azh_state_meta *m, char *buf, size_t cap)
     return n;
 }
 
-/* a whole-string integer in [lo, hi] */
-static int parse_int(const char *v, long long lo, long long hi, long long *out)
+/* a whole-string integer in [lo, hi]; int64_t because its callers store one (on Linux that is a long) */
+static int parse_int(const char *v, long long lo, long long hi, int64_t *out)
 {
     char *end = NULL;
     long long x;
@@ -101,7 +101,7 @@ static int copy_text(char *dst, size_t cap, const char *v)
 /* store one value into t; 1 on success */
 static int store_value(azh_state_meta *t, int key, const char *v)
 {
-    long long x = 0;
+    int64_t x = 0;
 
     assert(t != NULL && key >= 0 && key < META_KEYS);
     switch (key) {

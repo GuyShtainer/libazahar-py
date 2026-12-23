@@ -97,7 +97,9 @@ static void emit(int level, const char *fmt, va_list ap)
     buf[len++] = '\n';
     (void)pthread_mutex_lock(&log_mx);
     if (log_fd >= 0 && level >= threshold) {
-        (void)write(log_fd, buf, len);     /* a failed log write has nowhere to be reported */
+        if (write(log_fd, buf, len) < 0) {
+            /* a failed log write has nowhere to be reported (an if, not a cast: gcc on Ubuntu warns about a cast write) */
+        }
     }
     (void)pthread_mutex_unlock(&log_mx);
 }

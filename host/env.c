@@ -54,7 +54,9 @@ static void exit_path(int stop_code, int exit_code)
     azh_map_sync();
     fd = azh__log_fd();
     if (fd >= 0) {
-        (void)write(fd, line, sizeof line - 1u);     /* nowhere to report a failed log write */
+        if (write(fd, line, sizeof line - 1u) < 0) {
+            /* nowhere to report a failed log write (an if, not a cast: gcc on Ubuntu warns about a cast write) */
+        }
     }
 #ifdef _WIN32
     azh_win_exit(exit_code);
