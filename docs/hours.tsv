@@ -619,3 +619,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-23	laz-1650 legal audit of the commits before the first push to linux-ci	phase-16	afb7eee393e92a2d9	opus	review	build	11:08	11:13	0.09	agent duration 315 s
 2026-12-23	laz-1600 the PC's shared install to lazpy.5, leak tests proven, checks before the Linux push	phase-16	main	opus	main	build	10:59	11:24	0.42	date
 2026-12-23	laz-1650 first Linux run red and fixed, Linux compile check on the Mac, checks and push 2, lessons and records	phase-16	main	opus	main	build	11:24	11:51	0.45	date
+2026-12-23	laz-1650 second Linux run: the host job's 7 failures read and fixed, lessons and records	phase-16	main	opus	main	build	11:51	12:00	0.15	date

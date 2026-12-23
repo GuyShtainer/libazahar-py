@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-23 11:51
+asof: 2026-12-23 12:00
 ---
 # libazahar-py status: read this first
 
@@ -19,8 +19,9 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
   load time that failed on a busy Mac passes on a quieter one. All older slow tests passed on the PC with the new core,
   and the PC's shared install runs it since 2026-12-23.
 ## Next
-- Phase 16: the second Linux run is on GitHub's machines now (branch `linux-ci`, push 2 of 5). The first stopped after a
-  minute on a type that differs on Linux; that is fixed. Fix what this one finds, then the final records.
+- Phase 16: the second Linux run is on GitHub's machines (branch `linux-ci`, push 2 of 5). Its first half is over: the host builds
+  and all C tests pass on Linux; 7 of 1430 Python tests failed, all in the tests and one tool, and are fixed on the Mac. The
+  emulator half runs until about 13:05. Fix what it finds, then push 3, then the final records.
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.
