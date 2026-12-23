@@ -53,8 +53,6 @@ test_p16_nfc_live.py::* => ^needs_core: .*testapp-camnfc\.3dsx is missing .*LAZ_
 test_p16_live_live.py::* => ^needs_core: .*testapp-camnfc\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names camnfc_app
 test_p16_state_paths_live.py::* => ^needs_core: .*testapp-sdopen\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names sdopen_app
 test_p16_wireless_live.py::* => ^needs_core: .*testapp-uds\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names uds_app
-test_p16_camera_live.py::test_t16_frame_open_counts_only_the_frame_the_stop_left_open => ^needs_core: .*it is older than lazpy\.5\); optional here \(LAZ_OPTIONAL_INPUTS names p16_core\)
-test_p16_camera_live.py::test_t16_a_button_pressed_on_the_open_frame_is_released_once => ^needs_core: .*it is older than lazpy\.5\); optional here \(LAZ_OPTIONAL_INPUTS names p16_core\)
 
 # three and four copies at once: the test PC's limit is two (phase 16, lane w6); these rows run on the Mac
 test_p16_wireless_live.py::test_n3_three_copies_and_one_leaves => ^three copies: the test PC's limit is two$

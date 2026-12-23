@@ -75,9 +75,9 @@ jobs:
         id: pytest
         env:
           LAZ_REQUIRE_EMULATOR: "1"
-          # a runner cannot make these three: the probe app and the source test app need devkitARM and no lazpy.2 core
+          # a runner cannot make these: the apps need devkitARM, and no lazpy.2 or lazpy.4 core
           # is fetched here. Their tests skip with that reason; the fresh-clone checks on the PC and the Mac run them.
-          LAZ_OPTIONAL_INPUTS: "probe_app camnfc_app uds_app sdopen_app old_core old4_core source_app p16_core"
+          LAZ_OPTIONAL_INPUTS: "probe_app camnfc_app uds_app sdopen_app old_core old4_core source_app"
           # GitHub's job forbids breakaway, so route a cannot start; every live test uses route b here
           LAZ_LIVE_ROUTE: "b"
         run: |
