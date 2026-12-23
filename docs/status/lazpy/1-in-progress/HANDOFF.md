@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-23 14:57 (main loop)
+As of: 2026-12-23 15:08 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,14 +9,14 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Item | Where | Agent id | Stops when |
 |---|---|---|---|---|
-| Release v1.6.0, row 3m: GitHub's four test runs on P1 = c97d5047 (origin/main) | laz-1700 | test 51336511342, test-linux 51336504932, test-windows-live 51336501724, test-windows 51336501748; waiter `bash runs/p17/ci-wait.sh c97d5047b5e9253abc67cf7a39712589b71d96db runs/p17/ci-p1b.txt` | main | all four green, test-windows-live says `RESULT: PASS` |
-| Release v1.6.0, row 5: the Mac gates on the release core, started 14:56 | laz-1700 | runs/p17/main/gates5.sh, sums in gates5.sum, logs in runs/p17/main/g5/ (Mac lock lane gates5) | main | the line `== done` |
+| Release v1.6.0, row 3m: GitHub's Mac and Linux runs on P1 = c97d5047 (origin/main); both Windows ones are green | laz-1700 | test 51336511342 (second try: no Mac runner was free), test-linux 51336504932; waiter `bash runs/p17/ci-wait.sh c97d5047b5e9253abc67cf7a39712589b71d96db runs/p17/ci-p1b.txt` | main | both green |
+| Release v1.6.0, row 5: gate_f2 again on a quiet Mac; every other Mac gate passed | laz-1700 | runs/p17/main/f2-quiet.sh, result in f2q.sum (waits up to 5 hours for a load under 10) | main | `f2q rc 0` |
 
 The release core is .claude/worktrees/rel17/build-core/azahar_lazpy_libretro.dylib (sha256 0451569e...). live-remote-out/ in the repo root belongs to another project's runs; leave it.
 
 ## Next steps, in order
-1. When row 5 ends: read gates5.sum. Red so far: only gate_f2's state time (5.3 and 5.6 s, bound 2.5) at load 87. Run f2 again alone when the load is under 10
-   (`bash runs/p17/main/gates5.sh f2 "<its command from the script>" 'PASS|FAIL'`); no bound is loosened. The fallback for a Mac that stays busy is S9 in docs/plans/phase-14.md section 4, row 9a.
+1. gate_f2's state time was 5.3 and 5.6 s (bound 2.5) at load 87; no bound is loosened. If the script gives up (exit 7), start it again or use the fallback
+   for a Mac that stays busy: S9 in docs/plans/phase-14.md section 4, row 9a.
 2. All four runs green: `gh workflow run core-win64.yml --ref main` and `gh workflow run host-bin.yml --ref main` (rows 4a, 4b; their attestations are permanent). Main on GitHub stays at
    c97d5047 until both have started; local commits are fine. Artifacts to runs/p17/attested, runs/p17/host-win and runs/p17/host-mac; verify each with `gh attestation verify`; read gate_f2.txt.
 3. Rows 6 and 7: dispatch lane pc17 (sonnet), brief docs/briefs/p17-pc.md, with BASE = local main and the DLL's sha256. Another project has PC runs into the evening of 12-23 that go first.
