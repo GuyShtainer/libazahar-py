@@ -6,7 +6,7 @@ sections 2 and 3. Item: `docs/status/lazpy/1-in-progress/1700-release-v1-6-0.md`
 
 **Stop rule:** if the code contradicts an anchor below, stop and report. A fix (tests and workflows only) is a patch file in the run folder; a product fault is
 written down with its input and log lines, not fixed.
-**The PC is shared, and another project's runs come first.** Hold `D:/lazpy/p8/pc.lock` (`mkdir`, an owner line, removed on EXIT) for each script, not for the
+**The PC is shared: two other lanes may hold one emulator copy each, without our lock.** Count all emulator copies before each start and wait while two run. Hold `D:/lazpy/p8/pc.lock` (`mkdir`, an owner line, removed on EXIT) for each script, not for the
 whole lane, so theirs can go between yours. At most two emulator copies on the whole machine, peers' included (`LAZ_MAX_INSTANCES=2`); before each emulator start free
 RAM >= 2 GB + 0.6 GB per copy and free commit >= 7 GB. No room: wait up to 45 minutes, then report. Never end a process whose command line is not in your folder, never
 restart the PC or a driver, never touch WSL, `D:/lazpy/build/rosalina-mcp`, `D:/lazpy/tools`, or the shared install. No recursive search over D:.

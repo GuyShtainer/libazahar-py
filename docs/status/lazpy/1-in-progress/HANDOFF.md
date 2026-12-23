@@ -19,7 +19,7 @@ The release core is .claude/worktrees/rel17/build-core/azahar_lazpy_libretro.dyl
    for a Mac that stays busy: S9 in docs/plans/phase-14.md section 4, row 9a.
 2. All four runs green: `gh workflow run core-win64.yml --ref main` and `gh workflow run host-bin.yml --ref main` (rows 4a, 4b; their attestations are permanent). Main on GitHub stays at
    c97d5047 until both have started; local commits are fine. Artifacts to runs/p17/attested, runs/p17/host-win and runs/p17/host-mac; verify each with `gh attestation verify`; read gate_f2.txt.
-3. Rows 6 and 7: dispatch lane pc17 (sonnet), brief docs/briefs/p17-pc.md, with BASE = local main and the DLL's sha256. Another project has PC runs into the evening of 12-23 that go first.
+3. Rows 6 and 7: dispatch lane pc17 (sonnet), brief docs/briefs/p17-pc.md, with BASE = local main and the DLL's sha256. 3DP's long PC run is done; two small lanes of its may hold one copy each, so the lane counts all copies before each start.
 4. Row 8: `tools/mkrelease.sh --inherit v1.0.0 --win-artifact ... --host-artifact-win ... --host-artifact-mac ... --out runs/release/v1.6.0` with LAZ_REL_CORE, LAZ_REL_INPUTS and LAZ_REL_BUILD
    from rel17; then `python3 -I runs/p17/pins.py` (dry run passed), docs/CI.md:53, commit, restage. tools/release_check.py:63 and :285 look in <repo>/build-core, so check with a repo that links rel17's.
 5. Rows 9 to 14 as in docs/plans/phase-17.md: clones pass `--p16-apps` and `--old4-core`; row 10 is runs/p17/pre.sh; row 11 audits the staged files; pushes go through runs/p17/push.sh <tag>.
