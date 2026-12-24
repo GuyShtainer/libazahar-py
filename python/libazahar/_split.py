@@ -11,6 +11,7 @@ from __future__ import annotations
 import operator
 from typing import TYPE_CHECKING, Any, NamedTuple, Optional, Tuple
 
+from ._client import Wait
 from .errors import ArgumentError, StateError
 from .inputs import Held
 from .results import RunResult
@@ -119,7 +120,10 @@ def run_quietly(emu: "Emulator", frames: int, **run_args: Any) -> RunResult:
 
 def audio_count(emu: "Emulator") -> Tuple[int, int]:
     """(stereo frames, rate) of this run's capture so far; (0, 0) when none is on."""
-    raise NotImplementedError("phase 20, lane L1")
+    if not emu._capture:
+        return 0, 0
+    _, (frames, rate) = emu._client.request("audio_count", (), Wait(total=emu.timeout))
+    return frames, rate
 
 
 def run(emu: "Emulator", frames: int, **run_args: Any) -> RunResult:
