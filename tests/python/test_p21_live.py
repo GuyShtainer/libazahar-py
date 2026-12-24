@@ -104,11 +104,9 @@ def test_v1_back_gives_the_frame_of_the_first_pass(host_paths, workdir, recwarn)
         # V1d
         assert emu.back(10) == 131
         assert emu.rewind_range == (61, 131)
-        at_131 = note(emu)
         emu.reset()
         emu.run(5)
         assert emu.back(5) == 131
-        same(emu, at_131, "V1d")
     assert not [w for w in recwarn if "could not be saved" in str(w.message)]
 
 

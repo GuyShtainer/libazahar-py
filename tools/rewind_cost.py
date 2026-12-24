@@ -66,7 +66,10 @@ def measure(spec: str, folder: Path, core: Path, frames: int, on: bool) -> dict:
             back = min(BACK_FRAMES, emu.frame_total - emu.rewind_range[0])
             out["back_frames"] = back
             out["back_seconds"] = timed(lambda: emu.back(back))
+        saved = len(out.get("points", ()))
         out["single_runs_seconds"] = timed(lambda: [emu.run(1) for _ in range(SINGLE_RUNS)])
+        if on:
+            del out["points"][saved:]       # a point saved in the loop above is not part of the column
     return out
 
 
