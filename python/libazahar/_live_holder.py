@@ -325,6 +325,14 @@ class Holder:
             extra["camera"] = {which: Path(path) for which, path in cfg["camera"]}
             for which, path in cfg["camera"]:
                 self.pictures.update(dict.fromkeys(camera_ids(which), f"{path} sha256={_file_sha256(path)}"))
+        if cfg.get("username") is not None:
+            extra["username"] = cfg["username"]
+        if cfg.get("birthday"):
+            extra["birthday"] = tuple(cfg["birthday"])
+        if cfg.get("patch"):
+            extra["patch"] = Path(cfg["patch"])
+        if cfg.get("mods"):
+            extra["mods"] = Path(cfg["mods"])
         self.emu = self.factory(cfg["app"], self.dir, sd_seed=None, state=state, elf=cfg.get("elf"),
                                 boot_timeout=float(cfg["boot_timeout"]), **extra)
         if state is not None:

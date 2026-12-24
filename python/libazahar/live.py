@@ -29,7 +29,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 from . import _appfile, _cfg, _paths, _slots
 from . import elf as _elf
 from ._live_proto import (CAMERA_DIR, LAST_FAILED_MARK, LAST_REFUSED, LIVE_PROTOCOL, NFC_DIR, copy_name,
-                          require as _require_protocol, restart_message)
+                          require as _require_protocol, restart_message, folder_digest)
 from ._live_sd import DEFAULT_LINK_MIN, check_rel, copy_out
 from ._live_spawn import route_name, spawn_holder
 from .emulator import sd_folder
@@ -228,7 +228,8 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
           boot_timeout: float = 300, wait: bool = True, elf: Any = None,
           watch: Sequence[str] = (), motion: bool = False, cheats: Any = None,
           keyboard_text: Optional[str] = None, stereo: bool = False, mic: Any = None,
-          home: bool = False, exact_watch: bool = False, camera: Any = None) -> "LiveSession":
+          home: bool = False, exact_watch: bool = False, camera: Any = None, username: Optional[str] = None,
+          birthday: Optional[Tuple[int, int]] = None, patch: Any = None, mods: Any = None) -> "LiveSession":
     """Start a live session ``name`` on ``app`` and return it (after ``ready`` unless ``wait=False``).
 
     ``sd_seed`` is a folder for the SD card; ``sd_files`` ``SRC=REL`` entries always copied (they replace the seed's
@@ -243,6 +244,8 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     ``home=True`` lets the ``home`` step press HOME and ``exact_watch=True`` boots the emulator with exact watchpoints
     (both boot-time, live protocol 6; USING 2b). ``camera`` is the PNG file the guest's cameras show from the start, or
     ``{which: file}`` as ``Emulator(camera=)`` takes it, copied into the session folder (live protocol 8; USING 12e).
+    ``username``, ``birthday`` ``(month, day)``, ``patch`` (an IPS or BPS file, copied into the session folder) and
+    ``mods`` (a folder of replaced files) are ``Emulator``'s (live protocol 9).
     Raises ArgumentError (exit 2), BootError (3), HostTimeout (12) and
     HostError (13: cap full, ALONE, host crash).
     """
@@ -267,6 +270,9 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     mic_src = _check_mic(mic)
     pictures = _check_camera(camera)
     _check_keyboard_text(keyboard_text, state)
+    _check_user(username, birthday, keyboard_text, state)
+    patch_src = _check_patch(patch)
+    mods_dir = _check_mods(mods)
     watches = resolve_watch(watch, elf)
     limit = _max_sessions(max_sessions)
     route = route_name()
@@ -296,11 +302,17 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
                   "cheats": str(folder / CHEATS_COPY) if cheats_src else None, "keyboard_text": keyboard_text,
                   "stereo": bool(stereo), "mic": str(folder / MIC_COPY) if mic_src else None,
                   "home": bool(home), "exact_watch": bool(exact_watch),
-                  "camera": [[which, str(folder / CAMERA_DIR / copy_name(data, ".png"))] for which, data in pictures]}
+                  "camera": [[which, str(folder / CAMERA_DIR / copy_name(data, ".png"))] for which, data in pictures],
+                  "username": username, "birthday": list(birthday) if birthday is not None else None,
+                  "patch": str(folder / PATCH_COPY) if patch_src else None,
+                  "mods": str(mods_dir) if mods_dir else None,
+                  "mods_sha256": folder_digest(mods_dir) if mods_dir else None}
         if cheats_src is not None:                  # before the holder boots: the emulator reads the file at boot
             _write_private(folder / CHEATS_COPY, cheats_src.read_bytes())
         if mic_src is not None:                     # the holder's emulator converts it at boot
             _write_private(folder / MIC_COPY, mic_src.read_bytes())
+        if patch_src is not None:                   # the holder's emulator applies it at boot
+            _write_private(folder / PATCH_COPY, patch_src.read_bytes())
         if pictures:                                # the holder's emulator reads them at boot
             (folder / CAMERA_DIR).mkdir(mode=0o700)
         for (_, copy), (_, data) in zip(config["camera"], pictures):
@@ -314,7 +326,9 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     session = LiveSession(name, folder, ready)
     old_keys = [(5, "--stereo and --mic")] * bool(stereo or mic_src is not None) + \
                [(6, "--home and --exact-watch")] * bool(home or exact_watch) + \
-               [(8, "--camera")] * bool(pictures)
+               [(8, "--camera")] * bool(pictures) + \
+               [(9, flag) for flag, value in (("--username", username), ("--birthday", birthday), ("--patch", patch),
+                                              ("--mods", mods)) if value is not None]
     if old_keys and wait:
         try:
             for needed, what in old_keys:                        # a holder of older code ignores these keys: say so
@@ -332,6 +346,47 @@ CHEATS_COPY = "cheats.txt"          # the session folder's copy of ``--cheats FI
 
 
 MIC_COPY = "mic.wav"                # the session folder's copy of ``--mic FILE``; the recipe's replay reads it
+
+
+PATCH_COPY = "patch.bin"            # the session folder's copy of ``--patch FILE`` (IPS or BPS, known by its bytes)
+
+
+def _check_user(username: Optional[str], birthday: Optional[Tuple[int, int]], keyboard_text: Optional[str],
+                state: Any) -> None:
+    """ArgumentError for a user name or birthday ``Emulator`` would refuse, or a name of two lines."""
+    if username is None and birthday is None:
+        return
+    if state is not None:
+        raise ArgumentError("username and birthday cannot be combined with a state: the state carries its own")
+    if birthday is not None:
+        _cfg.encode_birthday(birthday)
+    if username is None:
+        return
+    if keyboard_text is not None:
+        raise ArgumentError("username cannot be combined with keyboard_text: both set the console's user name")
+    _cfg.encode(username, "username")
+    if "\n" in username or "\r" in username:
+        raise ArgumentError("username must be one line")
+
+
+def _check_patch(patch: Any) -> Optional[Path]:
+    """The resolved patch file, or None; ArgumentError for a path that is not a file."""
+    if patch is None:
+        return None
+    path = Path(patch).resolve()
+    if not path.is_file():
+        raise ArgumentError(f"patch {patch} is not a file")
+    return path
+
+
+def _check_mods(mods: Any) -> Optional[Path]:
+    """The resolved mods folder, or None; ArgumentError for a path that is not a folder."""
+    if mods is None:
+        return None
+    path = Path(mods).resolve()
+    if not path.is_dir():
+        raise ArgumentError(f"mods {mods} is not a folder")
+    return path
 
 
 def _check_mic(mic: Any) -> Optional[Path]:
@@ -693,13 +748,16 @@ class LiveSession:
 
     def _need_flag_protocol(self) -> None:
         """A session started with ``--stereo`` or ``--mic`` whose HOLDER reports a protocol below 5, or with ``--camera``
-        and below 8, gets the restart message. The holder's own ``ready.json`` is read (``session.json`` is written by the new client and always says
+        and below 8, or with a protocol 9 start flag and below 9, gets the restart message. The holder's own ``ready.json`` is read (``session.json`` is written by the new client and always says
         5); a holder still booting has no ``ready.json`` yet, and ``start`` has already checked a waited start."""
         config = _read_json(self.folder / "session.json") or {}
         if config.get("stereo") or config.get("mic"):
             _require_protocol(_read_json(self.folder / "ready.json") or config, "--stereo and --mic", 5)
         if config.get("camera"):
             _require_protocol(_read_json(self.folder / "ready.json") or config, "--camera", 8)
+        for key in ("username", "birthday", "patch", "mods"):
+            if config.get(key) is not None:
+                _require_protocol(_read_json(self.folder / "ready.json") or config, f"--{key}", 9)
 
     def _new_op(self, op: str, args: Dict[str, Any], what: str, wait: float = CALL_WAIT_S,
                 timeout: Optional[float] = None, needed: int = 2) -> Dict[str, Any]:
@@ -1197,14 +1255,15 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
     """Run one verb and return its reply dict (with ``exit_code``)."""
     verb = args.verb
     if verb == "start":
-        from ._cli import camera_map
+        from ._cli import camera_map, parse_birthday
         session = start(args.name, args.app, sd_seed=args.sd_seed, sd_files=args.sd_file, sd_links=args.sd_link,
                         link_min=None if args.link_min is None else int(args.link_min * 1024 * 1024), state=args.state,
                         idle_min=args.idle, exact=False if args.no_exact else None, fault=args.fault, log=args.log,
                         max_sessions=args.max, slot_wait=args.slot_wait, boot_timeout=args.boot_timeout,
                         wait=not args.no_wait, elf=args.elf, watch=args.watch, motion=args.motion, cheats=args.cheats,
                         keyboard_text=args.keyboard_text, stereo=args.stereo, mic=args.mic, home=args.home,
-                        exact_watch=args.exact_watch, camera=camera_map(args.camera) or None)
+                        exact_watch=args.exact_watch, camera=camera_map(args.camera) or None, username=args.username,
+                        birthday=parse_birthday(args.birthday), patch=args.patch, mods=args.mods)
         return {"ok": True, "exit_code": 0, "op": "start", **{"name": args.name}, **session.ready}
     if verb == "list":
         return {"ok": True, "exit_code": 0, "op": "list",
@@ -1313,7 +1372,7 @@ def usage_error_reply(text: str, plain: bool) -> str:
 
 def add_parser(sub: Any) -> None:
     """Add the ``live`` subparser tree to ``sub`` (the subparsers action of ``_cli.build_parser``)."""
-    from ._cli import _bounded, _positive_int
+    from ._cli import _bounded, _positive_int, add_boot_flags
     live = sub.add_parser("live", help="live sessions: an emulator that stays open between calls",
                           description="Live sessions (docs/USING.md section 2b). JSON by default; --plain prints lines.")
     verbs = live.add_subparsers(dest="verb", required=True, metavar="VERB")
@@ -1358,6 +1417,7 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--home", action="store_true", help="let the home step press HOME (protocol 6; USING 2b)")
     p.add_argument("--exact-watch", action="store_true", help="boot with exact watchpoints, a stop at the access itself (protocol 6; USING 2b)")
     p.add_argument("--keyboard-text", metavar="TEXT", help="the text the app's keyboard returns, 1 to 10 characters (not with --state)")
+    add_boot_flags(p)
     p = verb("wait", "wait until a session is ready")
     p.add_argument("--timeout", type=float, metavar="S", help="give up after S seconds (exit 12)")
     p = verb("do", "run steps: press A 6; hold B 30; wait 10; touch 100 80; shot (docs/USING.md 2b)")
