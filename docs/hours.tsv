@@ -801,3 +801,6 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-24	laz-2700 plan of release 1.8.0	phase-27	a76136f09736532ba	opus	plan	process	23:32	23:41	0.14	transcript
 2026-12-24	laz-2700 review briefed; laz-2500 version tests fixed and merged	phase-27	main	opus	main	process	23:39	23:43	0.07	date
 2026-12-24	laz-2400 joined suites read, results in notes, STATUS and items; laz-2200 and 2300 closed	phase-24	main	opus	main	process	23:43	23:44	0.02	date
+2026-12-24	laz-2600 C2 part 2, rewind in live sessions	phase-26	ad11dd0494ff9690a	sonnet	build	build	23:38	23:47	0.15	transcript
+2026-12-24	laz-2700 review of the plan of release 1.8.0	phase-27	a70b699dcf3290333	opus	review	process	23:41	23:49	0.13	transcript
+2026-12-24	laz-2600 C2 part 2 read, exit code fixed, merged; laz-2400 rewrite rehearsed; records	phase-26	main	opus	main	process	23:45	23:51	0.10	date

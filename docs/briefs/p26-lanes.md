@@ -111,6 +111,7 @@ If a part passes 100 calls, commit what is green, stop and report.
 2. All three: `_refuse_while_stopped`. `textures` while the watch is off: exit 2, "switch it on first: live set NAME textures=on, then run a frame". `textures` right after a load: the plan's text.
 3. `stems` in a session: `_flush_pending` first; it drains frames as `save-state` does, so write the same drain line and refresh the marks as `_save_state` does. With `--rewind` on it is refused, with the reason.
 4. Help: "save the frame's textures"; no verb or flag promises all textures of an app.
+   Notes from C2 (`docs/reviews/p26-c2b-report.md`): with `--rewind` the emulator holds two cutters (`_Parts` in `_live_holder.py` and the Rewinder), which is why `stems` is refused there; without it, only a freeze may stay attached. The drain line of `stems` needs its words in `_DRAIN` and `_SPAN` of `_live_recipe.py`, or `live recipe` and `back` read past it. `textures`, `depth` and `stems` on an older session exit 2 with the restart text: add their three rows to `test_u8_a_new_verb_on_an_older_session`. Add `textures`, `depth`, `stems` to the protocol 9 text of `_live_proto.py`. Also add the missing command line `live status NAME` if `live list` cannot show the values of now; if it can, say so in the report and add nothing.
 5. Tests U7, one case per verb. **Fault:** `textures` answers while not watched → U7.
 
 ## V: live rows (about 90 calls)

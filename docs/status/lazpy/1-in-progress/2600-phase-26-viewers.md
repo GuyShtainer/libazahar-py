@@ -30,6 +30,7 @@ The tests of the phase 26 entry pass on both machines, and USING has one section
 - 2026-12-24 23:30 step 9 is on `p26` (891524c5): `gpu.picture`, `gpu.save_textures`, `gpu.depth_image`, `voices.stems`, and the result classes in the package. With `test_p25_controls.py` and `test_api.py`: 33 passed, 7 deselected in 1.15 s. Not run on a real core.
 - 2026-12-24 23:37 C2 part 1 is merged into `p26` (d65a8f90; lane acda0b8f, sonnet a4ebaefaaf7a8c419, `docs/reviews/p26-c2-report.md`): live `set`, `record`, `backtrace`, new `status` fields, recipe `set-at` lines and the four start flags. The lane's six files: 89 passed in 191.78 s; planted fault red. Fake emulator only. `run --record` and `save_dir` in `run --json` have no committed test: lane V covers them or main adds one.
 - 2026-12-24 23:39 the joined `p26` d65a8f90, eleven files (live, recipe, settings, controls, viewers, rewind, API), Mac, fake emulator: 145 passed, 7 deselected in 127.23s (0:02:07)
+- 2026-12-24 23:51 C2 part 2 is read and merged into `p26` (c6a7b419; sonnet ad11dd0494ff9690a, `docs/reviews/p26-c2b-report.md`): `live start --rewind`, `live back`; 116 passed on the fake host, two faults red. Main made `back` exit 2 on an older session, as every other command does (the plan had said 13), with one test row for each of the four new commands (15 passed). Unproven until the core runs it: real drains, a `back` that stops short, `back` at a debug stop.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:310`
