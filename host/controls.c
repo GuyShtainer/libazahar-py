@@ -465,3 +465,13 @@ void azh__controls_reapply(void)
         sent("the texture watch", fn.tex_watch(1));
     }
 }
+
+int azh__controls_drain(int *core_rc)
+{
+    assert(core_rc != NULL);
+    if (fn.drain == NULL) {
+        return 0;
+    }
+    *core_rc = fn.drain();
+    return 1;
+}

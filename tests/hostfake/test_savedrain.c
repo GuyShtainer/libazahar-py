@@ -9,6 +9,7 @@
 
 #include "azh_internal.h"
 #include "azh_pure.h"
+#include "controls.h"
 #include "fake_compat.h"
 
 azh_state azh_g;
@@ -92,6 +93,7 @@ int azh__copy_tree(const char *src, const char *dst) { (void)src; (void)dst; ret
 int azh__run_one_frame(int64_t *run_ns) { (void)run_ns; return AZH_E_IO; }
 int azh__sd_root(char *buf, size_t cap) { (void)buf; (void)cap; return AZH_E_IO; }
 int azh__dbg_stopped(void) { return 0; }
+int azh__controls_drain(int *core_rc) { (void)core_rc; return 0; }    /* ABI 12: a core with no lazpy_drain */
 
 int main(void)
 {
