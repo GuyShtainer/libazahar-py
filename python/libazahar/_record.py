@@ -8,6 +8,7 @@ Everything is written under temporary names beside the target and takes its name
 """
 from __future__ import annotations
 
+import contextlib
 import os
 import queue
 import signal
@@ -118,6 +119,13 @@ def _wait_growing(proc: subprocess.Popen, output: Path, timeout: float, stderr: 
                 raise _failure(proc, f"wrote nothing for {timeout:g} s and was killed", stderr) from None
     if code != 0 or not output.is_file() or output.stat().st_size == 0:
         raise _failure(proc, "could not finish the file", stderr)
+
+
+def _unlink(paths: Sequence[Path]) -> None:
+    """Remove temporary files. One that cannot be removed stays; no error replaces the one that brought us here."""
+    for path in paths:
+        with contextlib.suppress(OSError):
+            path.unlink(missing_ok=True)
 
 
 class _Encoder:
@@ -243,7 +251,8 @@ class _Sound:
 
     def abort(self) -> None:
         if self._wave is not None:
-            self._wave.close()
+            with contextlib.suppress(OSError):
+                self._wave.close()
 
 
 class _VideoFile:
@@ -289,8 +298,7 @@ class _VideoFile:
         temporaries = [self._video, self._joined, self._stderr]
         if self.sound is not None:
             temporaries.append(self.sound.path)
-        for path in temporaries:
-            path.unlink(missing_ok=True)
+        _unlink(temporaries)
 
 
 class _PngFile:
@@ -316,10 +324,11 @@ class _PngFile:
 
     def abort(self) -> None:
         self._writer.abort()
-        self._part.unlink(missing_ok=True)
+        temporaries = [self._part]
         if self.sound is not None:
             self.sound.abort()
-            self.sound.path.unlink(missing_ok=True)
+            temporaries.append(self.sound.path)
+        _unlink(temporaries)
 
 
 class Recorder(_split.Cutter):
@@ -453,11 +462,13 @@ class Recorder(_split.Cutter):
             warnings.warn(f"record(): {exc}", RuntimeWarning, stacklevel=2)
 
     def _fail(self, exc: BaseException) -> Exception:
-        """End the recording after a failure, remove the unfinished files and return the HostError to raise."""
+        """End the recording after a failure, remove the unfinished files and return the HostError to raise. It is also
+        kept for stop(): a run that failed for another reason drops it."""
         self.done = True
         _split.detach(self._emu, self)
         self.file.abort()
-        return self._emu._client.annotate(HostError(f"the recording failed: {exc}"))
+        self.error = self._emu._client.annotate(HostError(f"the recording failed: {exc}"))
+        return self.error
 
 
 class Recording:
@@ -473,11 +484,14 @@ class Recording:
         return self._recorder.frames
 
     def stop(self) -> None:
-        """Finish the file. Safe to call twice. HostError if it cannot be finished (or could not, at a close)."""
+        """Finish the file. HostError if it cannot be finished, or if the recording had failed before (also when a run
+        raised that error already). It says so once: a further call does nothing."""
         recorder = self._recorder
         _split.refuse_in_callback(recorder._emu, "Recording.stop")
-        recorder.finish()
-        error, recorder.error = recorder.error, None
+        try:
+            recorder.finish()
+        finally:
+            error, recorder.error = recorder.error, None
         if error is not None:
             raise error
 
@@ -491,7 +505,8 @@ class Recording:
         try:
             self.stop()
         except Exception as error:          # the block's own error must reach the caller
-            warnings.warn(f"record(): {error}", RuntimeWarning, stacklevel=2)
+            if error is not exc:
+                warnings.warn(f"record(): {error}", RuntimeWarning, stacklevel=2)
 
 
 def record(emu: "Emulator", path: Union[str, Path], *, screens: str = "both", every: int = DEFAULT_EVERY,

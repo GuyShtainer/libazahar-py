@@ -3,6 +3,10 @@
 The emulator is a real ``Emulator`` object around a fake worker client; :func:`run` calls the cutter methods in the order
 the splitter does.
 """
+import builtins
+import errno
+import io
+import random
 import shutil
 import subprocess
 import sys
@@ -153,6 +157,9 @@ def test_u7_a_bad_encoder_is_an_error_within_the_limit(emu, out, fake, tmp_path,
     assert time.monotonic() - started < 10
     assert not pid_alive(int((tmp_path / "ffmpeg.pid").read_text()))
     assert not list(out.iterdir()) and not list(emu.workdir.iterdir()) and emu._cutters == ()
+    if mode != "lingers":                   # the failure ended a run: stop() says it once more
+        with pytest.raises(HostError, match=f"(?s){text}"):
+            recording.stop()
     recording.stop()
     with record(emu, out / "next.mp4", audio=False, _command=fake("slow")):
         run(emu, 2)
@@ -221,3 +228,26 @@ def test_u9_a_real_ffmpeg_makes_the_film(emu, out):
     assert len(shown) == 400 * 240 * 4
     off = {n: sum(abs(a - b) for a, b in zip(shown[::4], bar(n)[::4])) for n in (14, 15, 16)}
     assert off[15] < min(off[14], off[16]), off         # picture 15 was taken at frame 15
+
+
+# ---- the fixes of the as-built review ----
+class FullDisk(io.FileIO):
+    def write(self, data):
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+
+@pytest.mark.parametrize("full", [".part.png", ".sound.wav"])
+def test_a_full_disk_is_a_host_error_and_leaves_nothing(emu, out, monkeypatch, full):
+    real = builtins.open
+
+    def opening(path, mode="r", *args, **kwargs):
+        if str(path).endswith(full):
+            return io.BufferedWriter(FullDisk(path, "w"), 4096)     # bytes stay unwritten: close fails too
+        return real(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "open", opening)
+    emu._client.map.picture = lambda frame: random.Random(frame).randbytes(400 * 240 * 4)     # does not compress
+    with pytest.raises(HostError, match="No space left"):
+        with record(emu, out / "clip.png"):
+            run(emu, 6, sounding=range(1, 7))
+    assert not list(out.iterdir()) and emu._cutters == ()
