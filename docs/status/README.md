@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-24 22:04
+asof: 2026-12-24 22:11
 ---
 # libazahar-py status: read this first
 
@@ -9,14 +9,13 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - v1.6.0 is published on GitHub (2026-12-24): emulated cameras, NFC tags, local wireless between 2 to 8 copies, audio capture on the Mac, saved states that follow their folder, Linux, and one live step that holds several inputs together.
 - The published version passed on GitHub's Windows machines, on a GitHub Mac with the released files, and as a fresh install on the PC (1663 passed, 0 failed). Not run: a build from source on a GitHub Mac, none was free.
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
-- Linux x86-64 builds and passes in GitHub's CI since 2026-12-23: 1437 fast tests and 104 emulator tests on software Vulkan.
-  Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
+- Linux x86-64 builds and passes in GitHub's CI since 2026-12-23: 1437 fast tests and 104 emulator tests on software Vulkan. Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
 - Nine phases for every remaining gap, planned, reviewed and revised on 2026-12-24 (`docs/plans/roadmap-2.md`): measure first; callbacks and video;
   rewind; debugging tools; game patches; release 1.7.0; one core rebuild (lid, battery, POWER, single sound channels); viewers; release 1.8.0.
-- Now: phase 20 (callbacks, freezing a value, key presses, recording) passed on the PC but for a test fault that is fixed, and its last full test runs on the Mac; phase 22 (debugging
-  tools) is joined, in review and gets its live tests; phase 23 (game patches, `.cia`) is joined and needs its first real boots; phases 21 (rewind) and 25 (core rebuild) are being built.
-  First answers: saving a state did not change the run (Mac and PC); a changed instruction in a running app takes effect only after a breakpoint is added and removed (Mac and PC).
+- Now: phase 20 (callbacks, freezing a value, key presses, recording) passed on the PC and the Mac but for test faults, now fixed; two test files run again, then it merges. Phase 22 (debugging
+  tools) passed its review and gets the last fixes and live tests; phase 23 (game patches, `.cia`) gets its first real boots and review; phases 21 (rewind) and 25 (core rebuild) are being built; phase 26 (viewers) is being planned.
+  First answers: saving a state did not change the run (Mac and PC); a load and the same input give the same memory, byte for byte (Mac); a changed instruction in a running app takes effect only after a breakpoint is added and removed (Mac and PC).
 - Fixed on `main`, goes out with 1.7.0: the memory search skipped the linear heap, an area every app uses.
 
 ## Features
@@ -43,7 +42,8 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - in-progress: `docs/status/lazpy/1-in-progress/2200-phase-22-debugger.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2300-phase-23-patches-and-cia.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2500-phase-25-core-rebuild.md`
-- files: 0 in `3-waiting-on-guy/`, 4 in `4-not-started/`, 134 in `5-done/`, 0 in `6-parked/`
+- in-progress: `docs/status/lazpy/1-in-progress/2600-phase-26-viewers.md`
+- files: 0 in `3-waiting-on-guy/`, 3 in `4-not-started/`, 134 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)
