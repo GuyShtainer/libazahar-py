@@ -69,6 +69,7 @@ The tests of the phase 25 entry pass for every row that ships, the full suite pa
 - 2026-12-25 01:11 a stale ABI pin (11) in test_reset_probe.py follows the host to 12 (a87705bf).
 - 2026-12-25 01:16 the edited change notices are proven: all 36 patches of `p26` a87705bf apply with fuzz 0 to the pinned source; the licence sweep says "36 patches, 23 files made, 65 changed, 0 gaps"; `make test-host` rc 0 (309681 checks, 0 failed); test_reset_probe.py "7 passed". The Mac release core started 01:14 in worktree core-180 (inputs: head=a87705bf, clean=yes).
 - 2026-12-25 01:20 Windows PC on the final host code (`p26` a87705bf, runs/p26/pcdev/job.log, 01:16 to 01:17): the kept DLL add80ded4289f349…, export check rc 0, ABI 12, boot rc 0, `test_p25_live.py` "17 passed in 12.24s". The Mac gates on the release core are set up in worktree core-180 and start when its build ends.
+- 2026-12-25 01:30 the first Windows build's late boot ran at 01:27 (sonnet ab9c65d68794a70f5, `docs/reviews/p25-pcdev-report.md`): 60 frames, rc 0, core 2126.2-lazpy.6, abi=12. That build (817e8d05…) is replaced by add80ded…, which ran the live files. Its two warnings concern dev builds only: MSYS2's OpenSSL 4.1.0, and 6309 extra exports; the shipped DLL comes from GitHub's job with OpenSSL 3.6.5 and an exact export check. On the PC C:/lazpy/w/p25 (1.7 GB) and D:/lazpy/p8/p25-dev can go in the clean-up.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:248`

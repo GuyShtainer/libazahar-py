@@ -845,3 +845,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-25	laz-2500 PC pass read, Mac gate folder beside the release core set up	phase-25	main	opus	main	build	01:16	01:20	0.07	date
 2026-12-25	laz-2600 check of the untried options started; lessons, handoff, page	phase-26	main	opus	main	build	01:20	01:21	0.02	date
 2026-12-25	laz-2600 untried options proved on Mac and PC, silent stem files fixed, texts	phase-26	main	opus	main	build	01:22	01:29	0.12	date
+2026-12-25	laz-2500 late boot of the first Windows build, report	phase-25	ab9c65d68794a70f5	sonnet	build	build	01:27	01:30	0.05	transcript
