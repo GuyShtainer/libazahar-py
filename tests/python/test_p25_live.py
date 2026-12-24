@@ -96,7 +96,8 @@ def _app(name: str) -> Path:
     for folder in folders:
         if (folder / f"{name}.3dsx").is_file() and (folder / f"{name}.elf").is_file():
             return (folder / f"{name}.3dsx").resolve()
-    _missing(folders[0] / f"{name}.3dsx", "set LAZ_P25_APPS to the phase's test apps", "lazpy_core")
+    _missing(folders[0] / f"{name}.3dsx", "the source-built test app: run make testapp testapp-tone (needs devkitARM)",
+             "source_app")
     raise AssertionError("unreachable")
 
 

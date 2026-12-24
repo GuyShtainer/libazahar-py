@@ -50,8 +50,9 @@ full commit sha. The sha256 pins live in `tools/fetch.sh` in that checkout, so t
 
 The live workflows of this repository (`test-windows.yml`, and the hosted-runner ones) set `LAZ_LIVE_ROUTE: "b"` on
 Windows: GitHub's Windows runners forbid breakaway from the job, so a live session starts by route b (`docs/USING.md`
-section 15a). They set `LAZ_OPTIONAL_INPUTS: "probe_app camnfc_app uds_app sdopen_app old_core old4_core source_app"`, the
-fixtures whose tests skip even under `LAZ_REQUIRE_EMULATOR=1`: the four source-built probe apps, a lazpy.2 and a lazpy.4
-core, and the source-built test app (`make testapp`; the release carries v1.0.0's, which cannot run the tests that use
+section 15a). They set
+`LAZ_OPTIONAL_INPUTS: "probe_app camnfc_app uds_app sdopen_app files_app old_core old4_core old5_core source_app"`, the
+fixtures whose tests skip even under `LAZ_REQUIRE_EMULATOR=1`: the five source-built probe apps, a lazpy.2, a lazpy.4
+and a lazpy.5 core, and the source-built test app (`make testapp`; the release carries v1.0.0's, which cannot run the tests that use
 the app's hooks). `examples/ci/macos.yml` pins
 v1.6.0.
