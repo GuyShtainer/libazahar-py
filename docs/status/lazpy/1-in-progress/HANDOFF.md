@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-24 20:26 (main loop)
+As of: 2026-12-24 20:31 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,7 +10,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-1900: picture cost, then state times on the PC, one script (sonnet waits for it) | the PC's D:/lazpy/p8/p19, results in runs/p19/pc/m3 and m1, output runs/p19/pc/chain.out | a97fae8d47c0e7d6f | its report /tmp/libazahar-py-p19-rpc-report.md is complete |
-| laz-2000: step S0, committed as WIP 6e00766c, its fast test run is open (sonnet) | .claude/worktrees/p20 on branch p20, log runs/p20/s0/fast.log | af07b66cfe41a3e31 | its report /tmp/libazahar-py-p20-s0-report.md is complete |
 
 The weekly usage limit cut an agent on 2026-12-24 20:21; the notice names Dec 28, 14:00 (Asia/Jerusalem) as the reset. Start no new agent before that, unless Guy says so.
 Cut then, to be resumed with SendMessage and not started again: laz-2300's planner (opus, a1dc3d462d1e80d13, brief docs/briefs/p23-plan.md); it had written no file.
@@ -19,9 +18,9 @@ laz-500 stays open for asks from other projects. No job runs on GitHub.
 ## Next steps, in order
 Limits for this session (Guy 2026-12-24 19:45): "I give you 1 more expensive agent and 6 more cheap ones. So you can plan and do phases in parallel": 2 opus and
 12 sonnet or haiku at once. Keep both opus slots on real work. Guy's test rule for every brief (20:07): each test necessary, the set minimal, started from the quickest state.
-1. When the two rows above end: read each report, move it to docs/reviews/ (the PC one only after a search for private words), write Evidence and hours, commit. If an agent was cut, its report says how to repeat the open command.
+1. When the row above ends: read its report, move it to docs/reviews/ (only after a search for private words), write Evidence and hours, commit. If an agent was cut, its report says how to repeat the open command.
 2. After the reset: resume the phase 23 planner; start one fresh opus review of docs/plans/phase-22.md (a brief like docs/briefs/p19-review.md, open points in section 6 of the plan), then its planner's one revision (a1f4714e64ae69a09).
-3. Phase 20: read S0's diff, merge main into p20 (it brings lane D's live.py), make the worktrees .claude/worktrees/p20-<lane> from p20 (link vendor and dl, add in-use rows) and dispatch L1 to L6 at once (docs/briefs/p20-lanes.md).
+3. Phase 20: S0 is done (p20 at 6e00766c, docs/reviews/p20-s0-report.md; give each lane its interface points, in item 2000's notes). Read its diff, link build/ too, see U5 red once, merge main into p20 (it brings lane D's live.py), make the worktrees .claude/worktrees/p20-<lane> from p20 (link vendor and dl, add in-use rows) and dispatch L1 to L6 at once (docs/briefs/p20-lanes.md).
    L5 owns live.py: give it laz-1902 too. Then LV, the gates of docs/plans/phase-20.md, its docs step, one as-built review (opus).
 4. Private side test (sonnet, brief runs/p19/side/brief.md, not in git), alone on the PC. After it, delete the PC tree D:/lazpy/p8/p19, which holds a game and save copy.
 5. Ask Guy when the Mac may be quiet for about 10 minutes, then run the Mac window (docs/plans/phase-19.md, section 4): M3, then M1. No lane builds or boots on the Mac meanwhile.
