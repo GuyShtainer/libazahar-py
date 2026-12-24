@@ -62,6 +62,7 @@ The tests of the phase 25 entry pass for every row that ships, the full suite pa
 - 2026-12-25 00:28 second Windows job started (main, runs/p26/pcdev): one clone of `p26` c6f8436a, core, host, boot, then the live files of phases 25 and 26, in a new folder on the SSD.
 - 2026-12-25 00:29 the audit's note on the core's refusal text is already met on `p25`: host/api.c `boot_failed` gives our sentence for an encrypted file; only 1.7.0 still passes the core's text on in the C tool.
 - 2026-12-25 00:44 first Windows run of the new core, PC, tree c6f8436a, log runs/p26/pcdev/job.log: built in 14.5 minutes (`-j4`), DLL 85952123 bytes, sha256 add80ded4289f349…; exports: 25 retro_, 39 lazpy_, the check against the export list rc 0; host ABI 12; boot rc 0; `test_p25_live.py` "17 passed in 13.09s". Guide, STATUS and README on `p26` (927e3138) name the PC. Still Mac only: the state test with lazpy.5.
+- 2026-12-25 00:57 the history clean-up is applied to `p25` (7c5567d9), `p25-i`, `p26` (5656aa20) and `p26-v` in one run: only docs/reviews/p20-s0-report.md differs, 0 of 200 commits shared with `main` got another id, the bad commit is no ancestor any more. Old tips: refs/backup/p24/<branch>; id map runs/p24/map-p25-p26.tsv. The licence sweep on `p26` again: 0 gaps. Before the release core is built: the legal look at patches 0026 to 0040 (phase-27.md section 7, first two points), not done yet.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:248`
