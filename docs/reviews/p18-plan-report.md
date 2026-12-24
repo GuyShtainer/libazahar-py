@@ -25,3 +25,14 @@ All are rows of phase 19 except the last.
 
 ## For the main session
 - Add a docs/storage/in-use.tsv row for this file, the hours row, and item files 1900 to 2700.
+
+
+# Revision 1 (2026-12-24)
+All 18 review findings were checked at the places they cite and taken; none refused (table in roadmap section 8).
+- State times recounted from 712 host.log files under runs/: save n=69, median 873 ms, lowest 260; load n=237, drain median 971, unpack median 1,658,
+  both together median 2,625. k = 0 in 69 file saves and 764 in-memory saves. In-memory saves have no time on record.
+- Beyond the review: hours of 20 and 21 raised too (finding 16's reason applies to them); cheats on/off and the code-write fix placed under "may drop";
+  press_power() without home=True sends only the close order, because the click would hang the app.
+- Not checked (nothing was run): the limits in phase 19 are proposals; the POWER and lid behaviour is read from libctru and Azahar source, not seen;
+  whether the real 3D scene's files are still at hand.
+The hours and "not checked" lines in the first part of this report are out of date where they differ.

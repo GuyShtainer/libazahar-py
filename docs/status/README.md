@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-24 19:39
+asof: 2026-12-24 19:44
 ---
 # libazahar-py status: read this first
 
@@ -16,8 +16,9 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 - Linux x86-64 builds and passes in GitHub's CI since 2026-12-23: 1437 fast tests and 104 emulator tests on software Vulkan.
   Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
-- A plan for every remaining gap, in nine phases (written and reviewed 2026-12-24, now in its one revision): rewind, debugging tools, a graphics viewer, single
-  sound channels, callbacks, game patches, video recording, lid, battery and POWER. One review and one revision, then phase by phase.
+- Nine phases for every remaining gap, planned, reviewed and revised on 2026-12-24 (`docs/plans/roadmap-2.md`): measure first; callbacks and video;
+  rewind; debugging tools; game patches; release 1.7.0; one core rebuild (lid, battery, POWER, single sound channels); viewers; release 1.8.0.
+- Now: the plan of phase 19, measure first. Nothing new is built until its results are in.
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.
@@ -34,8 +35,8 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 <!-- generated:begin (python3 -I tools/mkprogress.py; do not edit by hand) -->
 ### libazahar-py (`docs/status/lazpy/`)
 - in-progress: `docs/status/lazpy/1-in-progress/500-phase-5-user-asks.md`
-- in-progress: `docs/status/lazpy/1-in-progress/1800-roadmap-remaining-gaps.md`
-- files: 0 in `3-waiting-on-guy/`, 0 in `4-not-started/`, 132 in `5-done/`, 0 in `6-parked/`
+- in-progress: `docs/status/lazpy/1-in-progress/1900-phase-19-measure-first.md`
+- files: 0 in `3-waiting-on-guy/`, 8 in `4-not-started/`, 133 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)

@@ -2,7 +2,7 @@
 
 Written 2026-12-24 for item laz-1800, at commit c54f1be9 (host ABI 11, core lazpy.5). It recounts the 72 rows of `feature-gap.md`
 (2026-12-15) that were partial, missing or not possible: 27 are closed and 45 are open (21 partial, 20 missing, 4 that were
-called not possible). Nothing was run for this count.
+called not possible). Nothing was run for this count. Revised the same day after `docs/reviews/roadmap-2-review.md`.
 
 The last column of the tables says where a row goes in `docs/plans/roadmap-2.md`: a phase number, or out with the reason.
 
@@ -29,20 +29,20 @@ How each claim is marked: **[M]** read in this repo's code, docs or run logs; **
 
 | Row | Verdict now | Evidence today | Goes to |
 |---|---|---|---|
-| Cycle counter and frequency | missing | no export in `core/patches/`; the core has `GetGlobalTicks`, AZ src/core/core_timing.h:277 [C] | 25 |
+| Cycle counter and frequency | missing | no export in `core/patches/`; the core has `GetGlobalTicks`, AZ src/core/core_timing.h:277 [C] | 25, may drop |
 | Per-frame callback | partial | poll with `run_frame()` (`emulator.py:947`), no hook [M] | 20 |
 | Event callbacks | partial | stops come back in `RunResult.stopped_by` (`results.py:109`), no hook [M] | 20 |
 | Add, clear, read back keys | partial | `set_keys(raw)` only (`emulator.py:968`) [M] | 20 |
-| POWER button | missing | the core sends the signal only with a registered Home Menu, AZ src/core/hle/service/apt/applet_manager.cpp:1747-1759 [C] | 25 |
-| Lid and sleep | missing | `shell_open = true`, AZ src/core/hle/service/ptm/ptm.h:163; the sleep replies are stubs, AZ src/core/hle/service/apt/apt.cpp:998-1018 [C] | 25 |
+| POWER button | missing | the core sends the signal only with a registered Home Menu, AZ src/core/hle/service/apt/applet_manager.cpp:1747-1759 [C]; libctru takes the click as a jump to HOME, not as an order to close | 25 |
+| Lid and sleep | missing | `shell_open = true`, AZ src/core/hle/service/ptm/ptm.h:163; the sleep replies are stubs, AZ src/core/hle/service/apt/apt.cpp:998-1018 [C] | 25; the sleep messages may drop |
 | Battery level, charging | missing | level fixed at full, AZ src/core/hle/service/ptm/ptm.cpp:54; charging fixed, ptm.h:164; shared page set once, AZ src/core/hle/kernel/shared_page.cpp:75-79 [C] | 25 |
 | Circle Pad Pro on Old 3DS | partial | the default is a New 3DS, whose C-stick and ZL/ZR work (`host/options-default.txt:6`) [M] | out: the New 3DS mode gives the same inputs |
 | Higher-resolution capture | partial | PNG at any factor; raw pixels need factor 1 (`host/run.c:209`) [M] | out: PNG shots cover it |
 | Other screen layouts | partial | only the default layout is cropped (`host/crop.c`) [M] | out: both screens are always captured apart, so a caller can arrange them |
 | 3D slider while running | partial | fixed at boot: the host answers "nothing changed" (`host/env.c:187-189`), the core would re-read it, AZ src/citra_libretro/citra_libretro.cpp:227-231 [C] | 25 |
-| Depth buffer image | missing | no export; the address is in the GPU registers, AZ src/video_core/pica/regs_framebuffer.h:244 [C] | 26 |
+| Depth buffer image | missing | no export; the address is in the GPU registers, AZ src/video_core/pica/regs_framebuffer.h:244 [C] | 26, if the GPU registers make it into 25 |
 | Tile, sprite and surface viewers | missing | no export of GPU state in `core/patches/` [M] | 25 and 26 |
-| Texture dump, custom textures | partial | core options, off (`host/options-default.txt:20`), never tested, not in USING [M] | 26 |
+| Texture dump, custom textures | partial | core options, off (`host/options-default.txt:20`), never tested, not in USING [M] | 26, within the legal consult of 23 |
 | Encoded video | partial | shots and captured audio only [M] | 20 |
 | GPU command log | missing | no export [M] | out: phase 26's texture list and registers answer the usual questions |
 | Mute a sound channel | missing | no export; the mix loop is AZ src/audio_core/hle/hle.cpp:421-427 [C] | 25 |
@@ -51,27 +51,27 @@ How each claim is marked: **[M]** read in this repo's code, docs or run logs; **
 | Other processes' memory | missing | the app's process only (patch 0001) [M] | out: without system files no other process runs [I] |
 | Freeze a value | partial | by hand between batches [M] | 20 |
 | Thumbnail with a state | partial | a state is three paths, no picture (`emulator.py:1035`) [M] | 20 |
-| Rewind | missing | the parts exist: `save_raw_state` and `load_raw_state` (`emulator.py:1057`, `:1067`) [M] | 21 |
+| Rewind | missing | the parts exist: `save_raw_state` and `load_raw_state` (`emulator.py:1057`, `:1067`), and `save_state` with the SD (`:1034`) [M] | 21 |
 | States from another system | partial | refused on purpose (USING 15a) [M] | out: the state holds one build's memory layout |
 | Save-written signal | partial | the text stop on one SD file (`emulator.py:931`) [M] | 20 |
-| NAND, extdata and title saves | partial | only `sys/Azahar/sdmc` is copied with a state (`emulator.py:349`) [M] | 23 |
-| Boot or install a `.cia` | missing | the loader has no CIA case, AZ src/core/loader/loader.cpp:102-117 [C] | 23 for booting an unencrypted one; installing is out |
-| Game patches, LayeredFS | missing | nothing in Python; the core applies them to NCCH files only, AZ src/core/file_sys/ncch_container.cpp:509-552, `:576`, `:641`; the `.3dsx` loader has none [C] | 23 |
+| NAND, extdata and title saves | partial | only `sys/Azahar/sdmc` is copied with a state (`emulator.py:349`) [M] | 23, if its legal consult agrees |
+| Boot or install a `.cia` | missing | the loader has no CIA case, AZ src/core/loader/loader.cpp:102-117 [C] | 23 for booting an unencrypted homebrew one, if its legal consult agrees; installing is out |
+| Game patches, LayeredFS | missing | nothing in Python; the core applies them to NCCH files only, AZ src/core/file_sys/ncch_container.cpp:509-552, `:576`, `:641`; the `.3dsx` loader has none [C] | 23, for homebrew; the host must add the replaced files to a state's app check |
 | GDB connection | missing | Azahar's stub is forced off, AZ CMakeLists.txt:109-111, `:184-186` [C] | 22 |
 | Disassembly | missing | no disassembler in `python/libazahar/` [M] | 22 |
 | Call stack | partial | pc, lr and sp per thread (`emulator.py:1199`) [M] | 22 |
 | Log messages in Python | partial | `host.log` is a file (`emulator.py:349`) [M] | 20 |
 | Instruction trace | missing | `step(n)` runs up to 10,000 without a trace (`host/azhost.h:35`) [M] | out: a full trace needs a slow interpreter mode; step plus disassembly covers short ones |
-| Service call (IPC) log | missing | the recorder exists, AZ src/core/hle/kernel/ipc_debugger/recorder.h:109-111 [C] | 25 |
+| Service call (IPC) log | missing | the recorder exists, AZ src/core/hle/kernel/ipc_debugger/recorder.h:109-111 [C] | 25, may drop |
 | Cheats through the libretro call | not possible, now moot | still an empty function, AZ src/citra_libretro/citra_libretro.cpp:750-752; our own export can reach the engine, AZ src/core/cheats/cheats.h:36-48 [C] | 25, same work as the next row |
-| Turn cheats on and off while running | missing | loaded once at boot, AZ src/core/core.cpp:521-522 [C] | 25 |
+| Turn cheats on and off while running | missing | loaded once at boot, AZ src/core/core.cpp:521-522 [C] | 25, may drop |
 | Record inputs | partial | live recipes and input scripts only [M] | 21 (the journal) |
 | Play a `.ctm` movie | missing | exported by patch 0006, loses step, not called (laz-833) [M] | out: `exact_inputs=True` does the job; nobody has asked |
 | Online services | not possible | forced off, AZ CMakeLists.txt:109-111 [C] | out, checked again: roadmap section 7 |
 | User name, birthday | partial | the name can be set through `keyboard_text` (`_cfg.py:22`); the birthday sits in the same file, AZ src/core/hle/service/cfg/cfg.cpp:1191 [C] | 20 |
-| Console keys, encrypted titles | not possible | patch 0008: no key is ever loaded [M] | out, checked again: roadmap section 7 |
+| Console keys, encrypted titles | not possible | Azahar refuses encrypted files, AZ src/core/file_sys/ncch_container.cpp:239-241, `:270-272` [C], and this project never handles keys | out, checked again: roadmap section 7 |
 | HOME Menu, system applets | not possible | need Nintendo's own system files [C] | out, checked again: roadmap section 7 |
-| Pedometer | missing | the total is 0, AZ src/core/hle/service/ptm/ptm.cpp:101; `steps_per_hour`, AZ src/common/settings.h:510, has no libretro option [C] | 25 |
+| Pedometer | missing | the total is 0, AZ src/core/hle/service/ptm/ptm.cpp:101; `steps_per_hour`, AZ src/common/settings.h:510, has no libretro option [C] | 25, may drop |
 | 3GX plugins | missing | setting off, AZ src/common/settings.h:508; no libretro option [C] | out: it loads other people's plugins into titles; homebrew has no need |
 | Raw C access | partial | `host/azhost.h` is the promised C interface; `_host.py` stays private [M] | out: works as intended |
 

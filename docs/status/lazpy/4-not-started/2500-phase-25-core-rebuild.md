@@ -1,0 +1,27 @@
+---
+id: laz-2500
+title: lazpy
+order: 2500
+kind: phase
+page: One rebuild of the emulator core: lid, battery, POWER, muting single sound channels
+hours: phase-25
+---
+# Phase 25: one core rebuild
+
+## What it is
+Everything that needs the core, once: core lazpy.6, host ABI 13. Must have: lid, battery and charging, POWER, voices, texture list, drain without a
+save. May drop: sleep messages, steps, registers, lighter compression, cheats on and off, cycle counter, call log, code writes.
+
+## Exit gate
+The tests of the phase 25 entry pass for every row that ships, the full suite passes on both machines, and speed stays within the spread of lazpy.5.
+
+## Evidence
+none yet
+
+## Pointers
+- Plan section: `docs/plans/roadmap-2.md:248`
+- Review: none yet (the roadmap's: `docs/reviews/roadmap-2-review.md`)
+
+## Lessons and notes
+- Guy named sleep on 2026-12-24: that row is dropped last, and Guy is told.
+- A dropped row gets its own item here and ships no public name.

@@ -1,7 +1,7 @@
 # laz-1800: write the whole-scope plan for the remaining gaps (main checkout, two new files only, no commit)
 
 Standing rules: `docs/map/rules.md` (read first: what may never be written in this public repo). Orient with `docs/map/README.md`.
-Item: `docs/status/lazpy/1-in-progress/1800-roadmap-remaining-gaps.md` (Guy's words and the list of gaps).
+Item: `docs/status/lazpy/5-done/1800-roadmap-remaining-gaps.md` (Guy's words and the list of gaps).
 Also read `runs/p18/private.md`; nothing in it may be quoted or paraphrased in a tracked file.
 You plan only. Build nothing, start no emulator, start no agents, change no other file, do not commit.
 

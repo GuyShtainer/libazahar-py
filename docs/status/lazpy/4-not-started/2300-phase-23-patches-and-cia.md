@@ -1,0 +1,27 @@
+---
+id: laz-2300
+title: lazpy
+order: 2300
+kind: phase
+page: Patches and replaced files for homebrew, unencrypted homebrew .cia files
+hours: phase-23
+---
+# Phase 23: patches and replaced files for homebrew
+
+## What it is
+IPS and BPS patches on a copy, a mods folder for `.cxi`, unencrypted homebrew `.cia` files, saves outside the SD folder. Python and a small host
+change (ABI 12).
+
+## Exit gate
+The tests of the phase 23 entry pass on both machines, the legal consult's conditions are met, and the help text names only file types that boot.
+
+## Evidence
+none yet
+
+## Pointers
+- Plan section: `docs/plans/roadmap-2.md:217`
+- Review: none yet (the roadmap's: `docs/reviews/roadmap-2-review.md`)
+
+## Lessons and notes
+- First step: an ip-legal consult, which covers phase 26 too. Homebrew examples only.
+- If no unencrypted `.cxi` boots (phase 19), the mods folder and `.cia` move to phase 25.

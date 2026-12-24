@@ -1,7 +1,7 @@
 # laz-1800: the one adversarial review of the roadmap (read-only)
 
 Standing rules: `docs/map/rules.md` (read first). Under review: `docs/plans/roadmap-2.md` with `docs/research/feature-gap-2.md`. The ask, in Guy's
-words, and the list of gaps: `docs/status/lazpy/1-in-progress/1800-roadmap-remaining-gaps.md`. Background for you only: `runs/p18/private.md`; nothing
+words, and the list of gaps: `docs/status/lazpy/5-done/1800-roadmap-remaining-gaps.md`. Background for you only: `runs/p18/private.md`; nothing
 in it may be quoted or paraphrased in a tracked file.
 Change no file but your report. Build nothing, start no emulator, start no agents, do not commit.
 

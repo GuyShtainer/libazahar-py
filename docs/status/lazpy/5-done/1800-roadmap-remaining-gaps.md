@@ -22,6 +22,8 @@ The roadmap plan (roadmap-2 in docs/plans) is revised after its one review, and 
   possible, 27 are closed and 45 open. Report: `docs/reviews/p18-plan-report.md`. Its one review started at 19:30 (opus, af7cb20a8b42e7bd6) on `docs/briefs/p18-review.md`.
 - 2026-12-24 19:39 the review is back: GO AFTER FIXES, 0 blockers, 11 should-fix, 7 small (`docs/reviews/roadmap-2-review.md`). The main loop accepted all 18;
   the planner (opus, a4c56758e37fe6691) started the one revision at 19:39.
+- 2026-12-24 19:44 Rev 1 is written: all 18 findings fixed, none refused (roadmap section 8). Read by the main loop, no private detail in it. Nine item files made,
+  1900 to 2700. Done.
 
 ## Pointers
 - Plan: `docs/plans/roadmap-2.md`. Brief: `docs/briefs/p18-roadmap.md`. The first inventory: `docs/research/feature-gap.md`.

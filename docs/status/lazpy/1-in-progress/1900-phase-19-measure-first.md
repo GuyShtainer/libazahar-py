@@ -1,0 +1,26 @@
+---
+id: laz-1900
+title: lazpy
+order: 1900
+kind: phase
+page: Measure first: what saved states cost, what already works, and a private side test
+hours: phase-19
+---
+# Phase 19: measure first
+
+## What it is
+The facts the later plans rest on, measured before anything is built: state times, whether a save changes a run, the cost of a picture per frame,
+whether an unencrypted `.cxi` boots, unwind tables, code writes. It also holds a private side test, details kept outside the repo. No new feature.
+
+## Exit gate
+Each row of the phase 19 table has its answer and log in docs/research, and section 1 of the roadmap is confirmed or changed.
+
+## Evidence
+- 2026-12-24 19:44 the planner started (opus, ad17784802b8f739a) on `docs/briefs/p19-plan.md`.
+
+## Pointers
+- Plan section: `docs/plans/roadmap-2.md:146`
+- Review: none yet (the roadmap's: `docs/reviews/roadmap-2-review.md`)
+
+## Lessons and notes
+- Needs the PC switched on. It can change the order of the phases after it (roadmap section 1).
