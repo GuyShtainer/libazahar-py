@@ -129,6 +129,7 @@ class SaveInfo:
     path: Path
     k: int
     frame_total: int
+    thumbnail: Optional[Path] = None        # <path>.png when save_state(thumbnail=True) wrote it
 
 
 @dataclass(frozen=True)

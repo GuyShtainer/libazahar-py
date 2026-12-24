@@ -109,13 +109,26 @@ def _read_png(path: Union[str, Path]) -> Any:
 
 def _write_png(path: Path, pixels: Any) -> None:
     """Write an (H, W, 4) uint8 array in the host's own PNG layout."""
-    height, width = pixels.shape[:2]
-    raw = b"".join(b"\x00" + pixels[y].tobytes() for y in range(height))
+    _write_png_rows(path, pixels.shape[1], [row.tobytes() for row in pixels])
+
+
+def _write_screens_png(path: Path, top: bytes, bottom: bytes) -> None:
+    """Write both screens' RGBA bytes (400x240 and 320x240) as one 400x480 PNG, the bottom screen centred on black.
+    Standard library only."""
+    border = b"\x00\x00\x00\xff" * 40
+    rows = [top[y * 1600:(y + 1) * 1600] for y in range(240)]
+    rows += [border + bottom[y * 1280:(y + 1) * 1280] + border for y in range(240)]
+    _write_png_rows(path, 400, rows)
+
+
+def _write_png_rows(path: Path, width: int, rows: Sequence[bytes]) -> None:
+    """Write RGBA rows of ``width`` pixels, top to bottom, in the host's own PNG layout."""
+    raw = b"".join(b"\x00" + row for row in rows)
 
     def chunk(kind: bytes, body: bytes) -> bytes:
         return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
 
-    header = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    header = struct.pack(">IIBBBBB", width, len(rows), 8, 6, 0, 0, 0)
     path.write_bytes(_SIGNATURE + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(raw, 1)) + chunk(b"IEND", b""))
 
 

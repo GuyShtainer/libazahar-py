@@ -1,25 +1,31 @@
-"""The console user name (docs/plans/phase-11.md D8) and the console's own ids in the CFG save, patched in place.
+"""The console user name (docs/plans/phase-11.md D8), the birthday and the console's own ids in the CFG save, patched
+in place.
 
 The core's software keyboard answers with this name. The config file is ``0x8000`` bytes: ``u16 entries``, ``u16
 data offset``, then ``{u32 id, u32 offset, u16 size, u16 flags}`` per block; a block of 4 bytes or less has its data in
 the offset field. The file is never deleted: the core would draw a new random console id. The original name is kept in
-``config.lazpy-orig`` so a later default run sees it again.
+``config.lazpy-orig`` (the original birthday in ``config.lazpy-birthday``) so a later default run sees it again.
 """
 from __future__ import annotations
 
+import datetime
+import operator
 import struct
 from pathlib import Path
-from typing import Dict, Tuple
+from typing import Callable, Dict, Tuple
 
 from .errors import ArgumentError, HostError
 
 __all__ = ["MAX_CHARS", "ORIG_SUFFIX", "config_file", "find_block", "patch", "restore", "encode", "console_ids",
-           "set_console_ids"]
+           "set_console_ids", "encode_birthday", "patch_birthday", "restore_birthday"]
 
 USERNAME_BLOCK = 0xA0000
 USERNAME_SIZE = 28             # 10 UTF-16LE chars (20 bytes), a zero u32, the ng_word u32 (cfg.h UsernameBlock)
 MAX_CHARS = 10
 ORIG_SUFFIX = ".lazpy-orig"
+BIRTHDAY_BLOCK = 0xA0001
+BIRTHDAY_SIZE = 2              # u8 month, u8 day: small enough to sit in the row's offset field
+BIRTHDAY_SUFFIX = ".lazpy-birthday"
 NAND_ID = "0" * 32
 IN_ROW_BYTES = 4                # a block up to this size holds its data in the row's offset field
 CONSOLE_ID_BLOCKS = {0x90000: 8, 0x90001: 8, 0x90002: 4}       # block id: size; the core writes one id into the first two
@@ -30,18 +36,19 @@ def config_file(workdir: Path) -> Path:
     return (Path(workdir) / "sys" / "Azahar" / "nand" / "data" / NAND_ID / "sysdata" / "00010017" / "00000000" / "config")
 
 
-def encode(text: str) -> bytes:
-    """``text`` as the 20 name bytes: UTF-16LE, zero padded; 1 to 10 UTF-16 units and no NUL, else ArgumentError."""
+def encode(text: str, what: str = "keyboard_text") -> bytes:
+    """``text`` as the 20 name bytes: UTF-16LE, zero padded; 1 to 10 UTF-16 units and no NUL, else ArgumentError naming
+    the argument ``what``."""
     if not isinstance(text, str) or not text:
-        raise ArgumentError("keyboard_text must be a non-empty string")
+        raise ArgumentError(f"{what} must be a non-empty string")
     if "\0" in text:
-        raise ArgumentError("keyboard_text must not hold a NUL character")
+        raise ArgumentError(f"{what} must not hold a NUL character")
     try:
         raw = text.encode("utf-16-le")
     except UnicodeEncodeError:
-        raise ArgumentError("keyboard_text is not valid Unicode text") from None
+        raise ArgumentError(f"{what} is not valid Unicode text") from None
     if len(raw) > 2 * MAX_CHARS:
-        raise ArgumentError(f"keyboard_text is {len(raw) // 2} characters; the console name holds at most {MAX_CHARS}")
+        raise ArgumentError(f"{what} is {len(raw) // 2} characters; the console name holds at most {MAX_CHARS}")
     return raw.ljust(2 * MAX_CHARS, b"\0")
 
 
@@ -76,32 +83,51 @@ def _name_span(data: bytes) -> Tuple[int, int]:
     return offset, offset + 2 * MAX_CHARS
 
 
-def patch(path: Path, text: str) -> None:
-    """Set the console name in the config file at ``path`` in place. The first patch saves the original name bytes
-    next to the file (``config.lazpy-orig``); later patches keep that first copy."""
-    name = encode(text)
+def encode_birthday(birthday: Tuple[int, int]) -> bytes:
+    """``(month, day)`` as the 2 birthday bytes; a real date of a leap year (so 29 February is one), else
+    ArgumentError."""
+    try:
+        month, day = (operator.index(part) for part in birthday)
+        datetime.date(2000, month, day)
+    except (TypeError, ValueError, OverflowError):
+        raise ArgumentError(f"birthday must be (month, day) of a real date, not {birthday!r}") from None
+    return bytes((month, day))
+
+
+def _birthday_span(data: bytes) -> Tuple[int, int]:
+    row, _, size = _row(data, BIRTHDAY_BLOCK)
+    if size != BIRTHDAY_SIZE:
+        raise HostError(f"the config file's birthday block is {size} bytes, not {BIRTHDAY_SIZE}")
+    return row + 4, row + 4 + BIRTHDAY_SIZE
+
+
+Span = Callable[[bytes], Tuple[int, int]]       # config bytes to (start, end) of the bytes to patch
+
+
+def _patch_span(path: Path, span: Span, value: bytes, suffix: str) -> None:
+    """Write ``value`` over ``span`` of the config file in place; the first time, keep the old bytes in ``suffix``."""
     try:
         data = path.read_bytes()
-        start, end = _name_span(data)
-        orig = path.with_name(path.name + ORIG_SUFFIX)
+        start, end = span(data)
+        orig = path.with_name(path.name + suffix)
         if not orig.exists():
             orig.write_bytes(data[start:end])
         with open(path, "r+b") as handle:
             handle.seek(start)
-            handle.write(name)
+            handle.write(value)
     except OSError as exc:
         raise HostError(f"cannot patch the config file {path}: {exc.strerror or exc}") from exc
 
 
-def restore(path: Path) -> bool:
-    """Put the original name back and delete the saved copy; True when there was a saved copy to restore."""
-    orig = path.with_name(path.name + ORIG_SUFFIX)
+def _restore_span(path: Path, span: Span, suffix: str) -> bool:
+    """Undo ``_patch_span`` and delete the saved copy; True when there was one."""
+    orig = path.with_name(path.name + suffix)
     if not orig.is_file():
         return False
     try:
         saved = orig.read_bytes()
         if path.is_file():
-            start, end = _name_span(path.read_bytes())
+            start, end = span(path.read_bytes())
             if len(saved) != end - start:
                 raise HostError(f"{orig} is {len(saved)} bytes, not {end - start}")
             with open(path, "r+b") as handle:
@@ -111,6 +137,28 @@ def restore(path: Path) -> bool:
     except OSError as exc:
         raise HostError(f"cannot restore the config file {path}: {exc.strerror or exc}") from exc
     return True
+
+
+def patch(path: Path, text: str) -> None:
+    """Set the console name in the config file at ``path`` in place. The first patch saves the original name bytes
+    next to the file (``config.lazpy-orig``); later patches keep that first copy."""
+    _patch_span(path, _name_span, encode(text), ORIG_SUFFIX)
+
+
+def restore(path: Path) -> bool:
+    """Put the original name back and delete the saved copy; True when there was a saved copy to restore."""
+    return _restore_span(path, _name_span, ORIG_SUFFIX)
+
+
+def patch_birthday(path: Path, birthday: Tuple[int, int]) -> None:
+    """Set the console's birthday ``(month, day)`` in the config file at ``path`` in place; the original is saved next
+    to the file (``config.lazpy-birthday``) as ``patch`` does for the name."""
+    _patch_span(path, _birthday_span, encode_birthday(birthday), BIRTHDAY_SUFFIX)
+
+
+def restore_birthday(path: Path) -> bool:
+    """Put the original birthday back and delete the saved copy; True when there was a saved copy to restore."""
+    return _restore_span(path, _birthday_span, BIRTHDAY_SUFFIX)
 
 
 def console_ids(index: int) -> Dict[int, bytes]:
