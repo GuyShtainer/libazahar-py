@@ -1191,7 +1191,8 @@ without a target then needs an address). `how` says how each frame was found: `"
 - Without an ELF every frame after the first is guessed, has no name, and may be an old return address left on the stack.
   A caller that is still only in lr is not found.
 - `file` is the path the compiler wrote into the ELF: it can hold a folder name of the machine that built the app.
-- The ELF must be the one of this build: frames whose code differs from it are marked guessed.
+- The ELF must be the one of this build: where the code at any frame differs from it, every frame is marked guessed.
+- Unwind rules of CIE versions 3 and 4 (clang, Rust) are not read; the function's first instructions are used instead.
 - Unwind rules of CIE versions 3 and 4 (clang, Rust) are not read; the function's first instructions are used instead.
 
 ## 12l. GDB
