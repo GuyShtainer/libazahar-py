@@ -1,16 +1,15 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-25 01:21 (main loop, night mode since 00:53)
+As of: 2026-12-25 01:29 (main loop, night mode since 00:53)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-2500: Mac release core of lazpy.6, started 01:14 from a87705bf (clean) | worktree `core-180`, own `dl/azahar-src`; build-core/build.log and build.exit there | main | `build.exit` is written (about 18 minutes on a quiet machine, longer now) |
 | laz-2500: full Mac gates on that core (runs/p27/after-build.sh waits for the build, then runs gates-mac.sh) | worktree `core-180`, log runs/p27/gates.out there | main | "gates rc" is printed |
-| laz-2600: the options no real core has run yet (`run` and live: patch, mods, record, username, birthday, backtrace, stems), on the Mac dev core | runs/p26/cli/prove.py, run from `core-180` under the Mac lock | main | prove.log ends with "bad []" |
 
-Branch tips: `p26` and `p26-v` a87705bf (hold `main` up to c5ee3b6e and `p25`), `p25` and `p25-i` 7c5567d9. Old tips before the history clean-up: refs/backup/p24/<branch>. Nothing is pushed.
+Branch tips: `p26` and `p26-v` 4f2eb3c0 (hold `main` up to c5ee3b6e and `p25`); `core-180` stands on it too, its core and host files are those of a87705bf, `p25` and `p25-i` 7c5567d9. Old tips before the history clean-up: refs/backup/p24/<branch>. Nothing is pushed.
 
 ## Next steps, in order
 Limits for this session (Guy 2026-12-24 19:45): "I give you 1 more expensive agent and 6 more cheap ones. So you can plan and do phases in parallel": 2 opus and

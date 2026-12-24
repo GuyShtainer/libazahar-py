@@ -844,3 +844,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-25	laz-2600 main merged into p26; legal fixes, host text replaced where it arrives, tests; lessons, handoff, page	phase-26	main	opus	main	build	01:11	01:16	0.08	date
 2026-12-25	laz-2500 PC pass read, Mac gate folder beside the release core set up	phase-25	main	opus	main	build	01:16	01:20	0.07	date
 2026-12-25	laz-2600 check of the untried options started; lessons, handoff, page	phase-26	main	opus	main	build	01:20	01:21	0.02	date
+2026-12-25	laz-2600 untried options proved on Mac and PC, silent stem files fixed, texts	phase-26	main	opus	main	build	01:22	01:29	0.12	date

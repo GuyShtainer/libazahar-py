@@ -51,6 +51,9 @@ The tests of the phase 26 entry pass on both machines, and USING has one section
 - 2026-12-25 01:16 the PC pass on the final host code started (runs/p26/pcdev/job.log). It keeps the DLL add80ded4289f349…: since tree 437e177e only comment lines changed in the patches.
 - 2026-12-25 01:20 the PC pass on the final host code is green: `test_p26_live.py` "14 passed in 15.74s", tree a87705bf, guard quiet, lock released (runs/p26/pcdev/job.log).
 - 2026-12-25 01:21 a check of what no real core has run yet has started: `run --patch --mods --record --username --birthday` and live `backtrace`, `stems`, `--patch`, `--mods`, `--username`; one script, four short boots (runs/p26/cli/prove.py, log prove.log beside it). It lives outside the tree, so the full suite still counts for the release.
+- 2026-12-25 01:29 the untried options ran on the Mac's real core at 01:26, all right ("bad []", runs/p26/cli/prove-3.log; the first two logs hold faults of the script itself).
+- 2026-12-25 01:29 that check found one bug: `stems` in an app that switches its sound on during the run wrote 22 silent files, because setting a voice up moves its `sync_count`. Fixed on `p26` (96400f4e): such a voice no longer counts as sounding. The new row was red before ("1 failed, 4 passed") and green after ("5 passed"); on the real core `stems` now writes mix, voice-00 and voice-01.
+- 2026-12-25 01:29 the same check on the Windows PC, tree a39fb3cf, DLL add80ded4289f349…: "bad []", rc 0, guard quiet (runs/p26/cli/prove-pc.log). Texts on `p26` (4f2eb3c0) say both machines.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:310`
