@@ -1,4 +1,5 @@
-"""Rows U7 and U8 of phase 26 for the start flags of live protocol 9, against the fake-emulator holder (no core)."""
+"""Rows U7 and U8 of phase 26 for the start flags and verbs of live protocol 9, against the fake-emulator holder (no
+core)."""
 from __future__ import annotations
 
 import json
@@ -64,3 +65,57 @@ def test_u8_an_older_client_on_a_new_session(cli, monkeypatch) -> None:
     monkeypatch.setattr(live, "LIVE_PROTOCOL", 8)
     monkeypatch.setattr(_live_proto, "LIVE_PROTOCOL", 8)
     assert live.attach("new").do("wait 2", no_shot=True).frames == 2
+
+
+def started(cli, name: str) -> Path:
+    """A session that ran 3 frames; returns its folder."""
+    assert cli("live", "start", name, cli.app)[0] == 0
+    assert cli("live", "do", name, "wait 3", "--embed", "none")[0] == 0
+    return live.live_root() / name
+
+
+def calls(folder: Path) -> list:
+    return json.loads((folder / "calls.json").read_text())
+
+
+def test_u7_set(cli) -> None:
+    folder = started(cli, "s")
+    reply = live.attach("s").set({"cheat:two": False, "freeze:0x10000000": b"\x01\x02", "mute": "0,3", "textures": True})
+    assert reply["applied"] == ["cheat:two=off", "freeze:0x10000000=0102", "mute=0,3", "textures=on"] and reply["frame"] == 4
+    assert calls(folder) == [["cheat_set", 1, 0], ["write", 0x10000000, "0102"], ["voice_mask", 0], ["voice_mask", 9],
+                             ["tex_watch", 1]]
+    notes = [line for line in (folder / "recipe-1.txt").read_text().splitlines() if line.startswith("# set-at:")]
+    assert notes == ["# set-at: 4 cheat:two=off", "# set-at: 4 freeze:0x10000000=0102", "# set-at: 4 mute=0,3"]
+    code, reply = cli("live", "set", "s", "battery=1", "cheat:three=on")      # checked before the first is applied
+    assert code == 2 and "cheat:three=on" in reply["error"]["message"] and len(calls(folder)) == 5, reply
+
+
+def test_u7_record(cli, tmp_path: Path) -> None:
+    folder = started(cli, "f")
+    film = str((tmp_path / "a.png").resolve())
+    code, reply = cli("live", "record", "f", film, "--screens", "top", "--every", "2", "--no-audio")
+    assert code == 0 and reply["recording"] is True and reply["path"] == film, reply
+    assert calls(folder) == [["record", film, {"screens": "top", "every": 2, "audio": False}]]
+    code, reply = cli("live", "record", "f", "--stop")
+    assert code == 0 and (reply["recording"], reply["path"], reply["frames_recorded"]) == (False, film, 0), reply
+    assert cli("live", "record", "f", film)[0] == 0 and cli("live", "stop", "f")[0] == 0     # the end stops the film
+    assert [row[0] for row in calls(folder)] == ["record", "record_stop"] * 2
+
+
+def test_u7_backtrace(cli) -> None:
+    folder = started(cli, "b")
+    code, reply = cli("live", "backtrace", "b", "--tid", "1", "--limit", "2")
+    assert code == 0 and reply["tid"] == 1 and reply["backtrace"][0]["function"] == "main", reply
+    assert live.attach("b").backtrace(1, limit=2)[0].line == 3
+    assert calls(folder) == [["backtrace", 1, 2]] * 2
+
+
+def test_u7_status_values(cli, monkeypatch) -> None:
+    monkeypatch.setenv("LAZ_FAKE_NO_CYCLES", "1")
+    folder = started(cli, "v")
+    live.attach("v").set({"lid": "closed", "battery": 1, "slider": 0.5, "steps": "100/7", "mute": "3"})
+    got = live.attach("v").call("status")
+    assert {key: got[key] for key in ("lid", "battery", "slider", "steps", "mute", "cheats", "cycles", "save_dir")} == {
+        "lid": "closed", "battery": {"level": 1, "charging": False, "adapter": False}, "slider": 0.5, "steps": "100/7",
+        "mute": [3], "cheats": [{"name": "one", "enabled": False}, {"name": "two", "enabled": True}], "cycles": None,
+        "save_dir": str(folder / "save")}

@@ -39,6 +39,7 @@ from ._live_steps import MAX_FRAMES, _split as _split_steps
 from ._picture_in import WHICH, camera_ids
 from .memory import Domain
 from .nfc import NfcState
+from ._unwind import Frame
 from .results import SaveInfo, ThreadInfo
 from .title import TitleInfo, title_info
 
@@ -911,6 +912,53 @@ class LiveSession:
         _raise_for_error(reply)
         return NfcState(reply["state"], reply["tag_on"])
 
+    def set(self, values: Mapping[str, Any]) -> Dict[str, Any]:
+        """Change small controls from the next frame on: ``{"lid": "closed", "battery": 1}``, the keys and values of
+        ``run --set`` (``"cheat:NAME"``, ``"freeze:TARGET"``; a bool is on or off, bytes are a freeze's hex). All are
+        checked before the first is applied. Returns the reply (``applied``, ``frame``). Protocol 9."""
+        def word(value: Any) -> str:
+            if isinstance(value, bool):
+                return "on" if value else "off"
+            return value.hex() if isinstance(value, (bytes, bytearray)) else str(value)
+
+        reply = self._set_reply([f"{key}={word(value)}" for key, value in values.items()])
+        _raise_for_error(reply)
+        return reply
+
+    def _set_reply(self, pairs: Sequence[str]) -> Dict[str, Any]:
+        return self._new_op("set", {"pairs": list(pairs)}, "set", needed=9)
+
+    def record(self, path: Any, *, screens: Optional[str] = None, every: Optional[int] = None,
+               audio: bool = True) -> Dict[str, Any]:
+        """Record the screens and sound to ``path`` over the calls that follow (``Emulator.record``), until
+        ``record_stop()`` or the session's end. Protocol 9."""
+        reply = self._record_reply(path, screens, every, audio)
+        _raise_for_error(reply)
+        return reply
+
+    def record_stop(self) -> Dict[str, Any]:
+        """Finish the film; the reply has ``path``, ``audio_path`` and ``frames_recorded``. Protocol 9."""
+        reply = self._new_op("record", {"stop": True}, "record", needed=9)
+        _raise_for_error(reply)
+        return reply
+
+    def _record_reply(self, path: Any, screens: Optional[str], every: Optional[int], audio: bool) -> Dict[str, Any]:
+        args: Dict[str, Any] = {"path": str(Path(path).resolve()), "audio": audio}
+        args.update((key, value) for key, value in (("screens", screens), ("every", every)) if value is not None)
+        return self._new_op("record", args, "record", needed=9)
+
+    def backtrace(self, tid: Optional[int] = None, *, limit: int = 64) -> Tuple[Frame, ...]:
+        """The calls that led to where thread ``tid`` is now, innermost first (``Emulator.backtrace``). Protocol 9."""
+        reply = self._backtrace_reply(tid, limit)
+        _raise_for_error(reply)
+        return tuple(Frame(**row) for row in reply["backtrace"])
+
+    def _backtrace_reply(self, tid: Optional[int], limit: int) -> Dict[str, Any]:
+        args: Dict[str, Any] = {"limit": limit}
+        if tid is not None:
+            args["tid"] = tid
+        return self._new_op("backtrace", args, "backtrace", needed=9)
+
     def shot(self) -> Dict[str, Any]:
         """A shot of the frame now (exit 2 before any frame ran)."""
         self._need_flag_protocol()
@@ -1310,6 +1358,16 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
         return session._new_op("search", _search_args(args), "search", needed=3)
     if verb == "reset":
         return session._new_op("reset", {"shot": args.shot}, "reset", needed=3)
+    if verb == "set":
+        return session._set_reply(args.pairs)
+    if verb == "record":
+        if args.stop == (args.file is not None):
+            raise ArgumentError("record takes FILE to start, or --stop")
+        if args.stop:
+            return session._new_op("record", {"stop": True}, "record", needed=9)
+        return session._record_reply(args.file, args.screens, args.every, not args.no_audio)
+    if verb == "backtrace":
+        return session._backtrace_reply(args.tid, args.limit)
     if verb == "camera":
         return session._camera_reply(None if args.file == "none" else args.file, args.which)
     if verb == "nfc":
@@ -1458,6 +1516,18 @@ def add_parser(sub: Any) -> None:
     p = verb("reset", "reset the guest (the SD card is snapshotted and a new recipe segment starts; protocol 3)")
     p.add_argument("--shot", action="store_true", help="run one frame after the reset and shoot it")
     embed_flag(p)
+    p = verb("set", "change small controls from the next frame on: lid, battery, charging, adapter, power, slider, "
+                    "steps, mute, cheat:NAME, freeze:TARGET, textures (protocol 9)")
+    p.add_argument("pairs", nargs="+", metavar="KEY=VALUE", help="one word each, cut at its last =")
+    p = verb("record", "record the screens and sound over the calls that follow (protocol 9)")
+    p.add_argument("file", nargs="?", metavar="FILE", help=".mp4 .mkv .mov .webm need ffmpeg; .png needs none")
+    p.add_argument("--stop", action="store_true", help="finish the film")
+    p.add_argument("--screens", metavar="S", help="which screens (as Emulator.record; default both)")
+    p.add_argument("--every", type=int, metavar="N", help="keep every Nth frame")
+    p.add_argument("--no-audio", action="store_true", help="no sound")
+    p = verb("backtrace", "the calls that led to where a thread is now (also at a stop; protocol 9)")
+    p.add_argument("--tid", type=int, metavar="T", help="the thread (default: as regs)")
+    p.add_argument("--limit", type=int, default=64, metavar="N", help="at most N calls (default 64)")
     p = verb("camera", "change what the guest's cameras show from the next frame on (protocol 8; USING 12e)")
     p.add_argument("file", metavar="FILE|none", help="a PNG file, or none for black")
     p.add_argument("--which", choices=WHICH, default="all", help="the lenses that show it (default all)")

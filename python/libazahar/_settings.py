@@ -21,7 +21,7 @@ from .errors import ArgumentError, LibAzaharError
 if TYPE_CHECKING:
     from .emulator import Emulator
 
-__all__ = ["Setting", "SetCutter", "parse", "check", "apply", "apply_all", "text"]
+__all__ = ["Setting", "SetCutter", "parse", "check", "apply", "apply_all", "resolved", "text"]
 
 _ON_OFF = {"on": True, "off": False}
 _NUMBER = re.compile(r"[0-9]+")
@@ -110,7 +110,7 @@ def parse(pair: str) -> Setting:
     except ValueError as exc:
         raise ArgumentError(f"set {pair!r}: {exc}") from None
     target: Any = name or None
-    if key == "cheat" and name[:1] == "#" and _NUMBER.fullmatch(name[1:]):
+    if key == "cheat" and _is_index(name):
         target = int(name[1:])
     return Setting(key, target, value, pair)
 
@@ -118,6 +118,23 @@ def parse(pair: str) -> Setting:
 def text(setting: Setting) -> str:
     """The pair ``setting`` was parsed from."""
     return setting.pair
+
+
+def resolved(emu: "Emulator", setting: Setting) -> str:
+    """The pair as a live recipe keeps it: a freeze target as its address, a cheat by its name (``#N`` only where the
+    name would not find that cheat), so that two pairs for one thing read the same."""
+    word = setting.pair.rpartition("=")[2]
+    if setting.key == "freeze":
+        return f"freeze:0x{emu._address(setting.name):08x}={word}"
+    if setting.key == "cheat":
+        cheat = emu.cheats[setting.name]
+        by_name = emu.cheats[cheat.name].index == cheat.index and not _is_index(cheat.name)
+        return f"cheat:{cheat.name if by_name else f'#{cheat.index}'}={word}"
+    return setting.pair
+
+
+def _is_index(name: str) -> bool:
+    return name[:1] == "#" and _NUMBER.fullmatch(name[1:]) is not None
 
 
 # ---- the calls ----
@@ -197,8 +214,10 @@ def apply(emu: "Emulator", setting: Setting) -> None:
     CALLS[setting.key](emu, setting)
 
 
-def apply_all(emu: "Emulator", settings: Sequence[Setting]) -> None:
-    """Apply in order. A refusal of the emulator is raised again with the pair and those already applied in its text."""
+def apply_all(emu: "Emulator", settings: Sequence[Setting],
+              after: Optional[Callable[[Setting], None]] = None) -> None:
+    """Apply in order, calling ``after`` for each applied pair. A refusal of the emulator is raised again with the pair
+    and those already applied in its text."""
     for count, setting in enumerate(settings):
         try:
             apply(emu, setting)
@@ -206,6 +225,8 @@ def apply_all(emu: "Emulator", settings: Sequence[Setting]) -> None:
             done = ", ".join(repr(s.pair) for s in settings[:count]) or "none"
             exc.args = (f"set {setting.pair!r} (already applied: {done}): {exc.args[0]}", *exc.args[1:])
             raise
+        if after is not None:
+            after(setting)
 
 
 class SetCutter(_split.Cutter):

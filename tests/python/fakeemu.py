@@ -6,6 +6,8 @@ there) | ``guest_error`` | ``host_timeout`` (the run advances to ``LAZ_FAKE_AT``
 RunResult, or HostTimeout) | ``raise:TEXT`` (a plain RuntimeError), ``LAZ_FAKE_BOOT_FAIL`` = 1 (the boot raises BootError), ``LAZ_FAKE_AT`` = the batch frame it stops at (default 1), ``LAZ_FAKE_BOOT_S`` = boot delay seconds,
 ``LAZ_FAKE_RUN_S`` = seconds each run takes, ``LAZ_FAKE_RUN_TOUCH`` = a file written when a run starts (before that delay), ``LAZ_FAKE_DRAIN`` = the k (frames) a save-state drains, ``LAZ_FAKE_BREAK_AT`` = the batch frame a run stops at while a
 breakpoint is set (one stop per ``breakpoints.add``; lane P's names: ``regs``, ``step``, ``breakpoints``, ``watchpoints``). ``memory.read`` is a stub (see FakeMemory).
+The small controls of phase 25 go through the real ``_controls`` to ``_control``, which keeps their state (two cheats,
+``one`` and ``two``) and notes every change in ``calls.json``; ``LAZ_FAKE_NO_CYCLES`` = 1 plays a core without ``cycles``.
 ``LAZ_FAKE_OPEN`` = 1 (opt-in) makes a breakpoint stop at batch frame N the way the host does (host/run.c): the frame it stops in is
 left OPEN (``RunResult.frame_open`` 1), so the records of frames 1..N are applied and the run reports N - 1 frames. In this mode the fake keeps the held state the guest has
 (the real ``fold``) and writes it to ``fake-held.json`` after every run.
@@ -13,6 +15,7 @@ left OPEN (``RunResult.frame_open`` 1), so the records of frames 1..N are applie
 from __future__ import annotations
 
 import base64
+import functools
 import json
 import os
 import time
@@ -20,12 +23,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from libazahar import _controls, _split
 from libazahar.emulator import check_state_target
 from libazahar.inputs import Held, fold, held_after
 from libazahar.memory import Memory
 from libazahar._picture_in import load_picture
 from libazahar.errors import ArgumentError, BootError, GuestError, GuestMemoryError, HostTimeout, NeedsLazpyCore, StateError
 from libazahar.nfc import NfcState, check_tag
+from libazahar._unwind import Frame
 from libazahar.results import MemoryFault, RunResult, SaveInfo, Shot, Stats
 
 _PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==")
@@ -123,6 +128,20 @@ class FakeMemory:
             raise GuestMemoryError(f"unmapped page in 0x{addr:08x}+{length}", addr, length)
         return bytes((addr + i + self._emu.frame_total) & 0xFF for i in range(length))
 
+    def write(self, addr: int, data: bytes) -> None:
+        self.read(addr, len(data))                          # the same mapped run
+        self._emu.note("write", addr, data.hex())
+
+
+class FakeRecording:
+    """``Emulator.record``'s handle: no file is made."""
+
+    def __init__(self, emu: Any, path: Any) -> None:
+        self._emu, self.path, self.audio_path, self.frames = emu, Path(path), None, 0
+
+    def stop(self) -> None:
+        self._emu.note("record_stop", str(self.path))
+
 
 class FakeEmu:
     """Same constructor keywords as ``Emulator``; no process, no core."""
@@ -163,8 +182,83 @@ class FakeEmu:
             seen["cheats_text"] = Path(cheats).read_text() if Path(cheats).is_file() else None
         (self.workdir / "fake-boot.json").write_text(json.dumps(seen))
         (self.workdir / "env.json").write_text(json.dumps(sorted(os.environ)))     # what the holder's environment holds
+        self._cutters: tuple = ()
+        self._in_callback = self._in_group = False
+        self._slider: Optional[float] = None
+        self._switches: Dict[str, Any] = {"lid_get": 1, "battery_get": (5, 0, 0), "voice_mask": 0, "cheats": [0, 1]}
+        self.voices = _controls.Voices(self._control, functools.partial(_split.changed, self))
         if state is not None:
             self.load_state(state)
+
+    # ---- the small controls (phase 25) ----
+    def _control(self, op: str, *args: Any) -> Any:
+        state = self._switches
+        if op == "cycles":
+            if os.environ.get("LAZ_FAKE_NO_CYCLES") == "1":
+                raise NeedsLazpyCore("cycles needs a newer core")
+            return 1000 + self.frame_total
+        if op == "cheat_count":
+            return len(state["cheats"])
+        if op == "cheat_get":
+            return [b"one", b"two"][args[0]], state["cheats"][args[0]]
+        if op in ("lid_get", "battery_get"):
+            return state[op]
+        self.note(op, *args)
+        if op == "lid_set":
+            state["lid_get"] = args[0]
+        elif op == "battery_set":
+            state["battery_get"] = tuple(old if new < 0 else new for old, new in zip(state["battery_get"], args))
+        elif op == "cheat_set":
+            state["cheats"][args[0]] = args[1]
+        return None
+
+    def _live(self) -> None:
+        assert not self.closed
+
+    def _address(self, spec: Any) -> int:
+        try:
+            return int(spec, 0) if isinstance(spec, str) else spec
+        except ValueError:
+            raise ArgumentError(f"symbol {spec}: no ELF given") from None
+
+    def _frame_is_open(self) -> bool:
+        return False
+
+    @property
+    def lid(self) -> str:
+        return _controls.lid(self._control)
+
+    @property
+    def battery(self) -> _controls.Battery:
+        return _controls.battery(self._control)
+
+    @property
+    def slider(self) -> Optional[float]:
+        return self._slider
+
+    @property
+    def cycles(self) -> int:
+        return _controls.cycles(self._control)
+
+    @property
+    def cheats(self) -> _controls.Cheats:
+        return _controls.Cheats(self._control, functools.partial(_split.changed, self))
+
+    @property
+    def gpu(self) -> _controls.Gpu:
+        return _controls.Gpu(self._control, functools.partial(_split.changed, self))
+
+    @property
+    def save_dir(self) -> Path:
+        return self.workdir / "save"
+
+    def record(self, path: Any, **options: Any) -> FakeRecording:
+        self.note("record", str(path), options)
+        return FakeRecording(self, path)
+
+    def backtrace(self, tid: Any = None, *, limit: int = 64) -> Any:
+        self.note("backtrace", tid, limit)
+        return (Frame(pc=0x100000, function="main", file="a.c", line=3, how="pc", guessed=False),)
 
     def stats(self) -> Stats:
         return Stats(frames=self.frame_total, wall_s=0.0, user_s=0.0, sys_s=0.0, peak_rss=0, core_name="fake",
