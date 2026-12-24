@@ -24,6 +24,14 @@ Scripting calls (laz-2000; `docs/USING.md` sections 10, 12h to 12j and 14a):
   `press`/`release`/`keys`, `username=`, thumbnails, video files, a freeze across a load or reset. None of these calls
   ran on the real core on Windows.
 
+Patched apps and `.cia` files (laz-2300; `docs/USING.md` section 12m):
+- `Emulator(patch=, mods=)` and booting an unencrypted homebrew `.cia`. On the real core, on the Mac and on the Windows
+  PC, one test with our own files app (`test_p23_live.py`): a `.cia` with a BPS patch, a changed code file and a longer
+  replaced file boots from its copy, the original file is unchanged, and its state loads in another folder. Without an
+  emulator: damaged and oversized files are refused.
+- Not run on the real core: `patch=` on a `.3ds` or `.3dsx`, a replaced `code.bin` or `code.bps`, an IPS on a whole file, a
+  file near 4 GiB, and Linux. The test files were packed by one version of makerom (0.19.0).
+
 Fixes and speed-ups:
 - Pictures on Windows are much cheaper (laz-1903). Measured on the Windows PC (Windows 10, RTX 3060), machine quiet,
   2026-12-24, `tools/picture_cost.py`, lowest frames a second with a picture taken on every frame: our test app's 3D
