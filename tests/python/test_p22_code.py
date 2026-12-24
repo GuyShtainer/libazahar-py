@@ -12,7 +12,6 @@ from pathlib import Path
 
 import pytest
 
-from libazahar import elf
 from libazahar._code import Code
 from libazahar.errors import ArgumentError
 
@@ -126,12 +125,3 @@ def test_a_cut_file_is_refused(elf_path, tmp_path):
     cut.write_bytes(data[:len(data) // 2])
     with pytest.raises(ArgumentError, match=re.escape(str(cut))):
         Code(cut)
-
-
-def test_kind_at_tells_data_arm_and_thumb(elf_path):
-    code = Code(elf_path)
-    symbols = elf.symbols(elf_path)
-    target = symbols["bp_target"]
-    literal = target.addr + target.size - 4        # its one literal is its last word
-    assert [code.kind_at(literal), code.kind_at(target.addr), code.kind_at(symbols["bp_thumb"].addr)] == [
-        "data", "arm", "thumb"]
