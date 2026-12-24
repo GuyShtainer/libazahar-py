@@ -814,3 +814,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-25	laz-2700 lane N, licence lines of the patches	phase-27	aab03ace1e035aae1	sonnet	measure	process	00:00	00:01	0.02	transcript
 2026-12-25	laz-2700 lane T2, clone check with the lazpy.5 core	phase-27	a71fe1bffe45dc111	sonnet	build	build	00:00	00:01	0.02	transcript
 2026-12-25	laz-2700 T2 merged, N and T2 filed; laz-2600 lane G briefed; lessons, handoff, page	phase-27	main	opus	main	process	00:01	00:03	0.05	date
+2026-12-25	laz-2700 lane T1, staging and release check	phase-27	a497ce0be59f2c93c	sonnet	build	build	00:00	00:04	0.07	transcript
+2026-12-25	laz-2500 notice line corrected and the series applied; laz-2700 T1 read and merged	phase-25	main	opus	main	build	00:03	00:05	0.05	date

@@ -50,6 +50,7 @@ The tests of the phase 25 entry pass for every row that ships, the full suite pa
 - 2026-12-24 23:55 all 8 core faults are red in the rows they should break and the other rows stay green, on a core built with its fault switches on (`runs/p25/faultbuild.sh`, `runs/p25/i/faults.sh`): L1 "4 failed, 3 passed", L2 "1 failed, 2 passed", L3 "1 failed", L4 "1 failed, 2 passed", L5 "2 failed, 1 passed"; the same core with no fault on "17 passed in 13.44s". The dev core is unchanged (sha256 ca228622) and holds no fault switch.
 - 2026-12-24 23:56 the live results are in the user guide (`p25` 38e936fd, sonnet a2810e0bb0f4975c3, `docs/reviews/p25-marks-report.md`): no mark is left, docs_check 8 PASS, map_check OK; one wrong sentence corrected (objects kept from before a Wireless link are refused); claims no row proves are marked as not tested on the real core. Merged into `p26` (095e7adf).
 - 2026-12-25 00:03 to do before the release core is built: correct the wrong notice line in patch 0026 (the base patch, on `p25`) (`docs/reviews/p27-n-report.md`); the patch sum changes, so not later. The Windows dev build waits only for a free slot for its one boot.
+- 2026-12-25 00:05 the wrong notice line is out of patch 0026 (`p25` 49253023, comment only): all 36 patches apply to the clean source with fuzz 0 and no offset, sweep "0 gaps". Both dev cores (Mac, PC) were built before it, so the release core needs its own build, as planned.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:248`
