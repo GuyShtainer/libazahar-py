@@ -15,7 +15,7 @@ A new core and host for both systems, by the route of `docs/plans/phase-14.md` w
 Those plans' gates.
 
 ## Evidence
-none yet
+- 2026-12-24 23:32 brief of the plan written (`docs/briefs/p27-plan.md`); the plan is being written beside phases 25 and 26. The release itself waits for both and for 1.7.0.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:327`

@@ -41,6 +41,7 @@ The tests of the phase 25 entry pass for every row that ships, the full suite pa
 - 2026-12-24 23:20 the ABI 12 host builds on the Mac from `p25` 13061689. Started beside each other, brief `docs/briefs/p25-last.md`: the live tests (written first, run when the core is built), the user docs, and the as-built review of the host and Python side.
 - 2026-12-24 23:26 the user guide of the new controls is merged into `p25` (f3499138, `docs/reviews/p25-docs-report.md`); docs_check 8 PASS. 24 `p25 live` marks wait for the live rows. Found there: a `voices`, `gpu` or `cheats` object kept from before a Wireless link still sends; fix with the review's findings. No test covers `back()` past the first `set_battery`: L1 checks it.
 - 2026-12-24 23:28 lane I part one is committed on `p25-i` (e98976fa): 18 live tests of the new controls and the state test, collected and skipped cleanly without a core; none has run on a core yet. Part two waits for the core build with the fixes.
+- 2026-12-24 23:31 as-built review of host and Python side (`docs/reviews/p25-asbuilt-review.md`): SHIP WITH CHANGES, no blocker. All four findings accepted (encrypted-app message, two test gaps, objects kept from before a Wireless link); fix lane `p25-fix2`. No blocker, so no re-check.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:248`
