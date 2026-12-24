@@ -9,7 +9,7 @@ hours: phase-25
 # Phase 25: one core rebuild
 
 ## What it is
-Everything that needs the core, once: core lazpy.6, host ABI 13. Must have: lid, battery and charging, POWER, voices, texture list, drain without a
+Everything that needs the core, once: core lazpy.6, host ABI 12. Must have: lid, battery and charging, POWER, voices, texture list, drain without a
 save. May drop: sleep messages, steps, registers, lighter compression, cheats on and off, cycle counter, call log, code writes.
 
 ## Exit gate
@@ -27,3 +27,4 @@ The tests of the phase 25 entry pass for every row that ships, the full suite pa
 ## Lessons and notes
 - Guy named sleep on 2026-12-24: that row is dropped last, and Guy is told.
 - A dropped row gets its own item here and ships no public name.
+- From phase 23 (its review, S18): reword the core's "must be decrypted" text; `azhost run` prints it too.

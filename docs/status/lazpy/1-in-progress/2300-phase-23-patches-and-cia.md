@@ -10,7 +10,7 @@ hours: phase-23
 
 ## What it is
 IPS and BPS patches on a copy, a mods folder for `.cxi`, unencrypted homebrew `.cia` files, saves outside the SD folder. Python and a small host
-change (ABI 12).
+change (dropped by its plan, rev 2: Python only, no host change).
 
 ## Exit gate
 The tests of the phase 23 entry pass on both machines, the legal consult's conditions are met, and the help text names only file types that boot.
@@ -22,6 +22,7 @@ The tests of the phase 23 entry pass on both machines, the legal consult's condi
 - 2026-12-24 20:59 the planner resumed (opus, a1dc3d462d1e80d13).
 - 2026-12-24 21:06 the plan is written (`docs/plans/phase-23.md` rev 1, 5 to 8 h, report `docs/reviews/p23-plan-report.md`). It needs no host change: replaced files go into a copy of the app. The fresh review starts on `docs/briefs/p23-review.md`.
 - 2026-12-24 21:13 plan reviewed: go with changes, 0 blockers, 18 SHOULD, 10 NIT, all accepted. Report: `docs/reviews/p23-review.md`. The planner makes the one revision.
+- 2026-12-24 21:22 the plan is final (rev 2, `docs/plans/phase-23.md`): Python only, 5 to 8 h, all 28 findings taken; briefs `docs/briefs/p23-lanes.md`. Lanes A (patch readers), B (`.cxi`/`.cia` reader), C (RomFS, first half) and D (test app) start from branch `p23`.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:217`

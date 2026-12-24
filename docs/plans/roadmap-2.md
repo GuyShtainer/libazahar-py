@@ -21,9 +21,9 @@ hours summed from `docs/hours.tsv`, not clock time.
 | 20 | 2000 | Everyday scripting: callbacks, freeze, keys, video, small signals | Python | Windows pass | 11-15: phases 10 (11.14) and 11 (15.08, wide Python) |
 | 21 | 2100 | Rewind | Python | Windows pass | 5-11: phases 15 (4.75, one step and one fix) and 10 |
 | 22 | 2200 | Debugger: disassembly, call stack, GDB | Python | Windows pass | 11-15: phases 10 (one server and its protocol) and 11 (several parts) |
-| 23 | 2300 | Patches and replaced files for homebrew, unencrypted `.cia`, title saves | Python, host ABI 12 | yes, builds the host | about 15: phase 11 |
+| 23 | 2300 | Patches and replaced files for homebrew, unencrypted `.cia`, title saves | Python only | no | 5-8: its plan, rev 2 |
 | 24 | 2400 | Release 1.7.0: same core (lazpy.5), new host | release files | yes | about 6: phase 17 (6.14) |
-| 25 | 2500 | One core rebuild: lid, battery, POWER, voices, GPU state and more | core lazpy.6, host ABI 13, Python | yes, builds | 37-67: eight patches at the rates of phases 13 (22.83 h for five) and 16 (33.63 h for four); 23-42 if only the five must-have ones make it |
+| 25 | 2500 | One core rebuild: lid, battery, POWER, voices, GPU state and more | core lazpy.6, host ABI 12, Python | yes, builds | 37-67: eight patches at the rates of phases 13 (22.83 h for five) and 16 (33.63 h for four); 23-42 if only the five must-have ones make it |
 | 26 | 2600 | Viewers, and the new features in live sessions | Python | Windows pass | 11-15: phases 10 and 11 |
 | 27 | 2700 | Release 1.8.0 | release files | yes | 6-13: phases 17 (6.14) and 14 (12.96) |
 
@@ -228,7 +228,7 @@ Also: an unencrypted homebrew `.cia` boots by unpacking its first program in Pyt
   no NAND features). What it rejects is dropped or goes to Guy; "saves outside the SD folder" is the likeliest. All examples use homebrew. If patch
   code is copied from Azahar, its header and notice come along.
 - **Out:** encrypted files, installing titles, replacing files inside a `.3dsx`, plugins.
-- **Touches:** Python, and a small host change (ABI 12). For `.cxi` files the core already reads patches and replaced files from its `load/mods` folder
+- **Touches:** Python only (its plan, rev 2: a changed copy of the program boots, the host stays as it is). For `.cxi` files the core already reads patches and replaced files from its `load/mods` folder
   (AZ src/core/file_sys/ncch_container.cpp:509-552, 576, 641); the `.3dsx` loader has nothing, so Python patches the copy.
 - **States and patches:** with `patch=` the patched copy is the booted file, so the state's app check covers it. With `mods=` it does not: the host
   hashes only the booted file (`host/state.c:62`, `:397-415`). So Python hashes the mods folder and hands the hash to the host in a new call before
@@ -243,13 +243,13 @@ Also: an unencrypted homebrew `.cia` boots by unpacking its first program in Pyt
 
 ### Phase 24 (laz-2400): release 1.7.0
 - **Goal:** phases 20-23 reach users before the long core phase. Same route as `docs/plans/phase-17.md`; the core stays lazpy.5, the host library is
-  new (ABI 12).
+  new (dropped by its plan, rev 2: no host change).
 - **Out:** any feature. **Exit gate:** that plan's, with the new version. **Risk:** the audit finds something in new dependencies; capstone is only
   named, never shipped. **From Guy:** the word to push and the word to publish, each on its own. Without them phase 25 starts anyway and one release
   follows at 27.
 
 ### Phase 25 (laz-2500): one core rebuild
-- **Goal:** everything that needs the core, once. Core lazpy.6, host ABI 13.
+- **Goal:** everything that needs the core, once. Core lazpy.6, host ABI 12.
 ```python
 emu.close_lid(); emu.open_lid(); emu.set_battery(level=1, charging=False); emu.press_power(); emu.set_steps(1200)
 emu.voices.mute(3); emu.voices.solo(5); emu.set_slider(0.5); emu.cheats["Max HP"].enabled = False
@@ -370,7 +370,7 @@ And one that no emulator gives: real hardware timing. Frame budgets, core conten
 | 4 muting by skipping changes the sound | mixed into a scratch buffer; both write-backs named; the unmute test added (3.8, 25) |
 | 5 "frame N" promised too widely | random-bytes limit stated, held input stored, frame number with `k` above 0 defined (3.3, 21) |
 | 6 rule 2 clashes with saved state | rule 2 reworded; table per control for loads and rewind (25) |
-| 7 `mods=` escapes the app check | the host mixes a mods hash into both kinds of state; 23 is no longer Python only; ABI 12 there, 13 in 25 |
+| 7 `mods=` escapes the app check | the host mixes a mods hash into both kinds of state; 23 is Python only again by its plan, rev 2; ABI 12 comes in 25 |
 | 8 cube maps missed | noted in `GetTextureCube` too; a cube map in the test (3.7, 25) |
 | 9 wrong state timings | recounted from every `host.log`; "light scene" named; in-memory states timed in 19 |
 | 10 no legal consult | first step of 23, covers 26 |

@@ -110,7 +110,13 @@ runs/p20	laz-2000 phase 20 working notes and logs	2026-12-24	phase 20 closed
 .claude/worktrees/p22-g1	laz-2200 phase 22 lane g1	2026-12-24	the lane is merged into p22
 .claude/worktrees/p22-d	laz-2200 phase 22 lane d	2026-12-24	the lane is merged into p22
 .claude/worktrees/p22-b	laz-2200 phase 22 lane b	2026-12-24	the lane is merged into p22
-.claude/worktrees/p20-lv	laz-2000 phase 20 live rows	2026-12-24	the lane is merged into p20
 .claude/worktrees/p20-docs	laz-2000 phase 20 docs step	2026-12-24	the lane is merged into p20
 runs/p22	laz-2200 phase 22 lane logs, capstone	2026-12-24	phase 22 closed
 /tmp/libazahar-py-p22-g1-report.md	agent report	2026-12-24	moved to docs/reviews when it is read
+.claude/worktrees/p23	laz-2300 phase 23 integration branch	2026-12-24	phase 23 is merged
+.claude/worktrees/p23-a	laz-2300 phase 23 lane a	2026-12-24	the lane is merged into p23
+.claude/worktrees/p23-b	laz-2300 phase 23 lane b	2026-12-24	the lane is merged into p23
+.claude/worktrees/p23-c	laz-2300 phase 23 lane c	2026-12-24	the lane is merged into p23
+.claude/worktrees/p23-d	laz-2300 phase 23 lane d	2026-12-24	the lane is merged into p23
+runs/p23	laz-2300 phase 23 lane logs, packed test app	2026-12-24	phase 23 closed
+/tmp/libazahar-py-p20-docs-report.md	agent report	2026-12-24	moved to docs/reviews when it is read
