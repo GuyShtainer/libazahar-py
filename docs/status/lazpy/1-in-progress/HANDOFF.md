@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-24 19:50 (main loop)
+As of: 2026-12-24 19:53 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -12,7 +12,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | laz-1900: the plan of phase 19, measure first (opus, read-only) | main checkout, no commit: the phase 19 plan in docs/plans, runs/p19/side-test-plan.md | ad17784802b8f739a | its report /tmp/libazahar-py-p19-plan-report.md is written |
 | laz-2000: the plan of phase 20, everyday scripting (opus, read-only) | main checkout, no commit: the phase 20 plan in docs/plans | a73e41b59305411a7 | its report /tmp/libazahar-py-p20-plan-report.md is written |
 | laz-2200: what GDB asks a server, logged on a dummy one (sonnet) | runs/p19/gdb | a62e35d295edec269 | runs/p19/gdb/report.md is written |
-| laz-2500: option re-read and texture address facts from the source (sonnet) | runs/p19/facts25 | acf2262f9e0c250de | runs/p19/facts25/report.md is written |
 
 laz-500 stays open for asks from other projects. No job runs on GitHub, the Mac or the PC.
 

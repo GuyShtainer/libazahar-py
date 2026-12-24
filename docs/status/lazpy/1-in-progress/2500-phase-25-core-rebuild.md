@@ -17,6 +17,8 @@ The tests of the phase 25 entry pass for every row that ships, the full suite pa
 
 ## Evidence
 - 2026-12-24 19:46 facts for its plan: a source reading on re-reading options and texture addresses (sonnet, acf2262f9e0c250de). No feature is built yet.
+- Facts for the plan (2026-12-24, source reading only, nothing run): `docs/research/option-and-texture-facts.md`. The 3D slider gets
+  its own small export; re-reading all options on a running app is not clean.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:248`
