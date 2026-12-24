@@ -4,12 +4,13 @@ serialize function changes. Applies on top of 0026 with fuzz 0.
 
 --- a/src/citra_libretro/citra_libretro.cpp
 +++ b/src/citra_libretro/citra_libretro.cpp
-@@ -761,6 +761,23 @@
+@@ -761,6 +761,27 @@
      return true;
  }
  
 +// libazahar-py (patch 0031): lazpy_drain, the drain alone, so that a load need not build a state first. No HLE lock: it
-+// runs the guest loop. -1 no game is running, -5 stopped by the debugger (draining runs the guest), -2 not drained.
++// runs the guest loop. -1 no game is running, -5 stopped by the debugger (draining runs the guest, so also a stop it
++// hit itself), -2 not drained.
 +extern "C" int lazpy_drain(void) {
 +    try {
 +        Core::System& system = Core::System::GetInstance();
@@ -19,7 +20,10 @@ serialize function changes. Applies on top of 0026 with fuzz 0.
 +        if (Core::LazDbg::g.stopped) {
 +            return -5;
 +        }
-+        return DrainAsyncOperations(system) ? 0 : -2;
++        if (DrainAsyncOperations(system)) {
++            return 0;
++        }
++        return Core::LazDbg::g.stopped ? -5 : -2;
 +    } catch (...) {
 +        return -1;
 +    }
