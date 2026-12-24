@@ -23,7 +23,7 @@ laz-500 stays open for asks from other projects. No job runs on GitHub, the Mac 
 Not granted: a push of new work, publishing, switching the PC's shared install (Guy 2026-12-24: leave it), deleting remote branches. No PC restart before asking 3DS-MCP.
 
 ## Waiting on Guy (only what blocks a step above)
-- Nothing.
+- Nothing blocks. The progress page is not republished since 2026-12-24 19:13: the publish call was refused at 19:31, it needs Guy's approval.
 Ask later: delete GitHub's branches linux-ci and p9; why Windows Explorer on the PC grew to 52.8 GB twice (166 MB on 2026-12-24 18:15); `brew unpin openssl@3`; actionlint on the PC.
 Gen3D wasn't running: when it returns, tell it v1.6.0 is out, the PC has core lazpy.5, and its own save states need a check.
 The full list is generated into `docs/status/README.md`.
