@@ -119,6 +119,19 @@ def test_u7_record(cli, tmp_path: Path) -> None:
     assert [row[0] for row in calls(folder)] == ["record", "record_stop"] * 2
 
 
+def test_s2_a_film_that_fails_in_a_do_is_dropped_and_the_session_lives(cli, tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("LAZ_FAKE_STOP", "host_error")
+    monkeypatch.setenv("LAZ_FAKE_AT", "2")
+    assert cli("live", "start", "x", cli.app)[0] == 0
+    assert cli("live", "record", "x", tmp_path / "a.png")[0] == 0
+    code, reply = cli("live", "do", "x", "press A 3", "--embed", "none")
+    assert code == 13 and reply["frames"] == 2 and "recording failed" in reply["error"]["message"], reply
+    code, reply = cli("live", "record", "x", "--stop")
+    assert code == 2 and "no film" in reply["error"]["message"], reply
+    recipe = cli("live", "recipe", "x")[1]
+    assert recipe["frames"] == 2, recipe
+
+
 def test_u7_backtrace(cli) -> None:
     folder = started(cli, "b")
     code, reply = cli("live", "backtrace", "b", "--tid", "1", "--limit", "2")

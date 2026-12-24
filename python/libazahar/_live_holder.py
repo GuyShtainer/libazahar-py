@@ -750,7 +750,8 @@ class Holder:
         return self._rename_pair(top, bottom, total, f"do-{number:04d}-f{total:06d}", right[0] if right else None)
 
     def _run_steps(self, text: str, auto_shot: bool, label: Optional[str] = None, audio: bool = False) -> Dict[str, Any]:
-        """Compile and run one ``do`` and build its reply (D8). Raises what the emulator raises."""
+        """Compile and run one ``do`` and build its reply (D8). Raises what the emulator raises, except for a film that
+        fails while the emulator lives: that is an exit 13 reply."""
         comp = compile_steps(text, held=self.held, auto_shot=auto_shot)
         if not self.session.get("home") and any(isinstance(item, Buttons) and int(item) & int(Buttons.HOME) for _, item in comp.items):
             raise ArgumentError("the home step needs a session started with --home: start the session with --home")
@@ -769,6 +770,7 @@ class Holder:
         result = None
         ran = 0
         drains: List[Tuple[int, int]] = []
+        film_error: Optional[HostError] = None
         if self.parts is not None:
             self.parts.seen.clear()
         try:
@@ -784,10 +786,20 @@ class Holder:
             if ran > 0:
                 self.pending = []                           # the first frame ran with them
             raise
+        except HostError as exc:
+            if self.recording is None or self.emu.closed:
+                raise
+            film_error = exc                                # the film failed, not the emulator
+            drained = _length(self._drained(start_s, None))
+            ran = max(0, self._frames_before_error(exc, comp.frames + drained, start_s) - drained)
+            if ran > 0:
+                self.pending = []
         finally:
             drains = self._drained(start_s, result)
             self._after_run(ran, comp, held_before, start_s, label or text, number,
                             opened=_open_frame(result), drains=drains)
+        if film_error is not None:
+            return self._film_failed(film_error, comp, held_before, ran, number)
         frames = result.frames if result is not None else 0
         stopped = result.stopped_by if result is not None else "frames"
         if result is not None:
@@ -807,12 +819,7 @@ class Holder:
             if comp.shots and comp.shots[-1] > frames and (frames or self.have_frame):
                 shots.append(self._take_shot(number))
         elif complete:
-            if self.exact:
-                self.pending.extend(comp.trailing)          # applied at the start of the next frame run: the guest sees N whole frames
-            else:
-                for item in comp.trailing:
-                    self.emu.set_input(**_item_kwargs(item))
-            self.held = comp.held_after
+            self._end_of_steps(comp)
         if frames:
             self.have_frame = True
             self.stale = False
@@ -844,6 +851,34 @@ class Holder:
         else:
             self._guard_sd(reply)
         self._add_watch(reply)
+        return reply
+
+    def _end_of_steps(self, comp: Compiled) -> None:
+        """What follows the last frame of a whole ``do``: its trailing releases and the held input."""
+        if self.exact:
+            self.pending.extend(comp.trailing)              # applied at the start of the next frame run: the guest sees N whole frames
+        else:
+            for item in comp.trailing:
+                self.emu.set_input(**_item_kwargs(item))
+        self.held = comp.held_after
+
+    def _film_failed(self, exc: HostError, comp: Compiled, held_before: Held, ran: int, number: int) -> Dict[str, Any]:
+        """Drop the film that failed in a ``do`` after ``ran`` frames; the exit 13 reply. The session lives."""
+        try:
+            self._finish_recording()
+        except HostError as again:                          # a film says its failure once more when it is stopped
+            _log(f"holder: film dropped: {again}")
+        if ran == comp.frames:
+            self._end_of_steps(comp)
+        else:
+            self.held = _held_by(held_before, [pair for pair in comp.items if pair[0] <= ran])
+        if ran:
+            self.have_frame = True
+            self.stale = False
+        self.last_total = self.emu.frame_total
+        reply = {**self._error_reply(exc, 13), "op": "do", "session": self.name, "do": number, "frames": ran,
+                 "frame_total": self.last_total}
+        self._guard_sd(reply)
         return reply
 
     def _add_watch(self, reply: Dict[str, Any]) -> None:

@@ -3,7 +3,7 @@
 It keeps a frame counter, writes tiny PNGs, remembers ``frame_total`` in saved states and appends a line to
 ``host.log`` per run. Environment (read at run time): ``LAZ_FAKE_STOP`` = ``fault`` | ``guest_exited`` | ``sd_text`` (only with a stop file) (the run stops
 there) | ``guest_error`` | ``host_timeout`` (the run advances to ``LAZ_FAKE_AT``, then raises GuestError, carrying its
-RunResult, or HostTimeout) | ``raise:TEXT`` (a plain RuntimeError), ``LAZ_FAKE_BOOT_FAIL`` = 1 (the boot raises BootError), ``LAZ_FAKE_AT`` = the batch frame it stops at (default 1), ``LAZ_FAKE_BOOT_S`` = boot delay seconds,
+RunResult, or HostTimeout) | ``host_error`` (the run advances to ``LAZ_FAKE_AT``, then raises HostError, as a film that cannot be written) | ``raise:TEXT`` (a plain RuntimeError), ``LAZ_FAKE_BOOT_FAIL`` = 1 (the boot raises BootError), ``LAZ_FAKE_AT`` = the batch frame it stops at (default 1), ``LAZ_FAKE_BOOT_S`` = boot delay seconds,
 ``LAZ_FAKE_RUN_S`` = seconds each run takes, ``LAZ_FAKE_RUN_TOUCH`` = a file written when a run starts (before that delay), ``LAZ_FAKE_DRAIN`` = the k (frames) a save-state drains, ``LAZ_FAKE_BREAK_AT`` = the batch frame a run stops at while a
 breakpoint is set (one stop per ``breakpoints.add``; lane P's names: ``regs``, ``step``, ``breakpoints``, ``watchpoints``). ``memory.read`` is a stub (see FakeMemory).
 The small controls of phase 25 go through the real ``_controls`` to ``_control``, which keeps their state (two cheats,
@@ -33,7 +33,7 @@ from libazahar.emulator import check_state_target
 from libazahar.inputs import Held, fold, held_after
 from libazahar.memory import Memory
 from libazahar._picture_in import load_picture
-from libazahar.errors import ArgumentError, BootError, GuestError, GuestMemoryError, HostTimeout, NeedsLazpyCore, StateError
+from libazahar.errors import ArgumentError, BootError, GuestError, GuestMemoryError, HostError, HostTimeout, NeedsLazpyCore, StateError
 from libazahar.nfc import NfcState, check_tag
 from libazahar._unwind import Frame
 from libazahar.results import MemoryFault, RunResult, SaveInfo, Shot, Stats
@@ -316,9 +316,11 @@ class FakeEmu:
         at = int(os.environ.get("LAZ_FAKE_AT", "1"))
         if stop.startswith("raise:"):
             raise RuntimeError(stop[6:])
-        if stop in ("guest_error", "host_timeout"):
+        if stop in ("guest_error", "host_timeout", "host_error"):
             first = self.frame_total + 1
             self.frame_total += min(at, frames)
+            if stop == "host_error":
+                raise HostError("the recording failed: fake")
             if stop == "host_timeout":
                 raise HostTimeout("run", 1.0)
             raise GuestError("fake guest error", RunResult(
