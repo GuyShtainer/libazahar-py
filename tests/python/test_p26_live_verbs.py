@@ -119,3 +119,18 @@ def test_u7_status_values(cli, monkeypatch) -> None:
         "lid": "closed", "battery": {"level": 1, "charging": False, "adapter": False}, "slider": 0.5, "steps": "100/7",
         "mute": [3], "cheats": [{"name": "one", "enabled": False}, {"name": "two", "enabled": True}], "cycles": None,
         "save_dir": str(folder / "save")}
+
+
+def test_u7_rewind_and_back(cli, tmp_path: Path) -> None:
+    assert cli("live", "start", "r", cli.app, "--rewind=60,3,64")[0] == 0
+    folder = live.live_root() / "r"
+    assert json.loads((folder / "fake-boot.json").read_text())["rewind"] == [60, 3, 64]
+    assert cli("live", "do", "r", "wait 5", "--embed", "none")[0] == 0
+    assert cli("live", "record", "r", tmp_path / "f.png")[0] == 0
+    code, reply = cli("live", "back", "r", "2")
+    assert code == 2 and "stop the recording first" in reply["error"]["message"], reply
+    assert cli("live", "record", "r", "--stop")[0] == 0
+    reply = live.attach("r").back(2)
+    assert {key: reply[key] for key in ("op", "frame", "segment", "stale", "frame_total")} == \
+        {"op": "back", "frame": 3, "segment": 1, "stale": True, "frame_total": 3}
+    assert calls(folder)[-1] == ["back", 2]

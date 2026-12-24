@@ -15,15 +15,18 @@ from ._cli import split_which
 from ._live_proto import folder_digest
 from .errors import ArgumentError, SessionNotFound
 
-__all__ = ["recipe_reply", "session_folder", "kept_values"]
+__all__ = ["recipe_reply", "session_folder", "kept_values", "cut_entries"]
 
 _DO = re.compile(r"^# do \d+ frames \d+\.\.(\d+):")
-_DRAIN = re.compile(r"^# save-state .* drain frames \d+\.\.(\d+) not exact$")
+_DRAIN = re.compile(r"^# (?:save-state .*|rewind point) drain frames \d+\.\.(\d+) not exact$")
 _AT = re.compile(r"^# (?:camera|nfc|set)-at: (\d+) ")
 _SET = re.compile(r"^# set-at: (\d+) (.*)$")
 _EXACT = re.compile(r"^# exact-inputs: (on|off); stop-on-fault: (on|off)")
 _FILE = re.compile(r"^recipe-(\d+)\.txt$")
-_DRAIN_NOTE = ("a save-state drains guest frames the recipe does not hold: the replay can differ from the live "
+# the comments (without "# ") that cover frames, and those of one change at one frame
+_SPAN = re.compile(r"^(do \d+ frames |(?:save-state .*|rewind point) drain frames )(\d+)\.\.(\d+)(.*)$")
+_CHANGE = re.compile(r"^(?:camera|nfc|set)-at: (\d+) ")
+_DRAIN_NOTE = ("a save-state or a rewind point drains guest frames the recipe does not hold: the replay can differ from the live "
                "session from the drain on (the drain frames are not exact)")
 
 
@@ -88,6 +91,25 @@ def kept_values(lines: List[str], frame: int, *, lid: bool = False) -> List[str]
             continue
         kept[key] = pair
     return list(kept.values())
+
+
+def cut_entries(entries: List[Tuple[Any, ...]], frame: int) -> List[Tuple[Any, ...]]:
+    """A recipe's entries (``("c", comment)`` and ``("r", frame, held)``) as they were after ``frame``, for ``live
+    back``: no record, ``do``, drain or change that starts after it; a ``do`` or drain that spans it ends there."""
+    out: List[Tuple[Any, ...]] = []
+    for entry in entries:
+        if entry[0] == "r":
+            if entry[1] <= frame:
+                out.append(entry)
+            continue
+        span, change = _SPAN.match(entry[1]), _CHANGE.match(entry[1])
+        if span:
+            first, last = int(span.group(2)), int(span.group(3))
+            if first <= frame:
+                out.append(("c", f"{span.group(1)}{first}..{min(last, frame)}{span.group(4)}"))
+        elif change is None or int(change.group(1)) <= frame:
+            out.append(entry)
+    return out
 
 
 def _set_flags(lines: List[str]) -> List[str]:

@@ -37,6 +37,7 @@ from .errors import (ArgumentError, BootError, HostError, HostTimeout, LibAzahar
                      SlotTimeout)
 from ._live_steps import MAX_FRAMES, _split as _split_steps
 from ._picture_in import WHICH, camera_ids
+from ._rewind import Rewind
 from .memory import Domain
 from .nfc import NfcState
 from ._unwind import Frame
@@ -230,7 +231,8 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
           watch: Sequence[str] = (), motion: bool = False, cheats: Any = None,
           keyboard_text: Optional[str] = None, stereo: bool = False, mic: Any = None,
           home: bool = False, exact_watch: bool = False, camera: Any = None, username: Optional[str] = None,
-          birthday: Optional[Tuple[int, int]] = None, patch: Any = None, mods: Any = None) -> "LiveSession":
+          birthday: Optional[Tuple[int, int]] = None, patch: Any = None, mods: Any = None,
+          rewind: Any = None) -> "LiveSession":
     """Start a live session ``name`` on ``app`` and return it (after ``ready`` unless ``wait=False``).
 
     ``sd_seed`` is a folder for the SD card; ``sd_files`` ``SRC=REL`` entries always copied (they replace the seed's
@@ -247,6 +249,7 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     ``{which: file}`` as ``Emulator(camera=)`` takes it, copied into the session folder (live protocol 8; USING 12e).
     ``username``, ``birthday`` ``(month, day)``, ``patch`` (an IPS or BPS file, copied into the session folder) and
     ``mods`` (a folder of replaced files) are ``Emulator``'s (live protocol 9).
+    ``rewind`` (True for the defaults, or a ``Rewind``; not with ``mic``) lets ``back`` go back (live protocol 9).
     Raises ArgumentError (exit 2), BootError (3), HostTimeout (12) and
     HostError (13: cap full, ALONE, host crash).
     """
@@ -273,6 +276,7 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     _check_keyboard_text(keyboard_text, state)
     _check_user(username, birthday, keyboard_text, state)
     patch_src = _check_patch(patch)
+    rewind_args = _check_rewind(rewind, mic)
     mods_dir = _check_mods(mods)
     watches = resolve_watch(watch, elf)
     limit = _max_sessions(max_sessions)
@@ -307,7 +311,7 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
                   "username": username, "birthday": list(birthday) if birthday is not None else None,
                   "patch": str(folder / PATCH_COPY) if patch_src else None,
                   "mods": str(mods_dir) if mods_dir else None,
-                  "mods_sha256": folder_digest(mods_dir) if mods_dir else None}
+                  "mods_sha256": folder_digest(mods_dir) if mods_dir else None, "rewind": rewind_args}
         if cheats_src is not None:                  # before the holder boots: the emulator reads the file at boot
             _write_private(folder / CHEATS_COPY, cheats_src.read_bytes())
         if mic_src is not None:                     # the holder's emulator converts it at boot
@@ -329,7 +333,7 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
                [(6, "--home and --exact-watch")] * bool(home or exact_watch) + \
                [(8, "--camera")] * bool(pictures) + \
                [(9, flag) for flag, value in (("--username", username), ("--birthday", birthday), ("--patch", patch),
-                                              ("--mods", mods)) if value is not None]
+                                              ("--mods", mods), ("--rewind", rewind_args)) if value is not None]
     if old_keys and wait:
         try:
             for needed, what in old_keys:                        # a holder of older code ignores these keys: say so
@@ -368,6 +372,31 @@ def _check_user(username: Optional[str], birthday: Optional[Tuple[int, int]], ke
     _cfg.encode(username, "username")
     if "\n" in username or "\r" in username:
         raise ArgumentError("username must be one line")
+
+
+def _check_rewind(rewind: Any, mic: Any) -> Optional[List[int]]:
+    """``[every, keep, max_mb]`` of the session's rewind, or None; ArgumentError for another value or with ``mic``."""
+    if rewind is None or rewind is False:
+        return None
+    options = Rewind() if rewind is True else rewind
+    if not isinstance(options, Rewind):
+        raise ArgumentError(f"rewind must be True or a Rewind(), got {rewind!r}")
+    if mic is not None:
+        raise ArgumentError("rewind does not go with mic: a replay would hear other sound")
+    return [options.every, options.keep, options.max_mb]
+
+
+def _parse_rewind(text: Optional[str]) -> Any:
+    """``--rewind`` (the defaults) or ``--rewind=EVERY,KEEP,MB``."""
+    if text is None:
+        return None
+    if not text:
+        return True
+    try:
+        every, keep, max_mb = (int(word) for word in text.split(","))
+    except ValueError:
+        raise ArgumentError(f"--rewind takes EVERY,KEEP,MB (three integers), got {text!r}") from None
+    return Rewind(every, keep, max_mb)
 
 
 def _check_patch(patch: Any) -> Optional[Path]:
@@ -756,7 +785,7 @@ class LiveSession:
             _require_protocol(_read_json(self.folder / "ready.json") or config, "--stereo and --mic", 5)
         if config.get("camera"):
             _require_protocol(_read_json(self.folder / "ready.json") or config, "--camera", 8)
-        for key in ("username", "birthday", "patch", "mods"):
+        for key in ("username", "birthday", "patch", "mods", "rewind"):
             if config.get(key) is not None:
                 _require_protocol(_read_json(self.folder / "ready.json") or config, f"--{key}", 9)
 
@@ -946,6 +975,19 @@ class LiveSession:
         args: Dict[str, Any] = {"path": str(Path(path).resolve()), "audio": audio}
         args.update((key, value) for key, value in (("screens", screens), ("every", every)) if value is not None)
         return self._new_op("record", args, "record", needed=9)
+
+    def back(self, frames: int) -> Dict[str, Any]:
+        """Go back ``frames`` frames in this recipe segment (``Emulator.back``); the recipe forgets what came after.
+        The reply has ``frame``, ``segment`` and ``stale``. The session needs ``rewind``. Protocol 9."""
+        reply = self._back_reply(frames)
+        _raise_for_error(reply)
+        return reply
+
+    def _back_reply(self, frames: int) -> Dict[str, Any]:
+        try:
+            return self._new_op("back", {"frames": frames}, "back", needed=9)
+        except ArgumentError as exc:                # only the restart message: exit 13 for this verb (phase 26)
+            raise HostError(str(exc)) from exc
 
     def backtrace(self, tid: Optional[int] = None, *, limit: int = 64) -> Tuple[Frame, ...]:
         """The calls that led to where thread ``tid`` is now, innermost first (``Emulator.backtrace``). Protocol 9."""
@@ -1311,7 +1353,8 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
                         wait=not args.no_wait, elf=args.elf, watch=args.watch, motion=args.motion, cheats=args.cheats,
                         keyboard_text=args.keyboard_text, stereo=args.stereo, mic=args.mic, home=args.home,
                         exact_watch=args.exact_watch, camera=camera_map(args.camera) or None, username=args.username,
-                        birthday=parse_birthday(args.birthday), patch=args.patch, mods=args.mods)
+                        birthday=parse_birthday(args.birthday), patch=args.patch, mods=args.mods,
+                        rewind=_parse_rewind(args.rewind))
         return {"ok": True, "exit_code": 0, "op": "start", **{"name": args.name}, **session.ready}
     if verb == "list":
         return {"ok": True, "exit_code": 0, "op": "list",
@@ -1366,6 +1409,8 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
         if args.stop:
             return session._new_op("record", {"stop": True}, "record", needed=9)
         return session._record_reply(args.file, args.screens, args.every, not args.no_audio)
+    if verb == "back":
+        return session._back_reply(args.frames)
     if verb == "backtrace":
         return session._backtrace_reply(args.tid, args.limit)
     if verb == "camera":
@@ -1476,6 +1521,8 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--exact-watch", action="store_true", help="boot with exact watchpoints, a stop at the access itself (protocol 6; USING 2b)")
     p.add_argument("--keyboard-text", metavar="TEXT", help="the text the app's keyboard returns, 1 to 10 characters (not with --state)")
     add_boot_flags(p)
+    p.add_argument("--rewind", nargs="?", const="", metavar="EVERY,KEEP,MB",
+                   help="save points so that live back can go back; bare for Emulator's defaults (protocol 9)")
     p = verb("wait", "wait until a session is ready")
     p.add_argument("--timeout", type=float, metavar="S", help="give up after S seconds (exit 12)")
     p = verb("do", "run steps: press A 6; hold B 30; wait 10; touch 100 80; shot (docs/USING.md 2b)")
@@ -1528,6 +1575,8 @@ def add_parser(sub: Any) -> None:
     p = verb("backtrace", "the calls that led to where a thread is now (also at a stop; protocol 9)")
     p.add_argument("--tid", type=int, metavar="T", help="the thread (default: as regs)")
     p.add_argument("--limit", type=int, default=64, metavar="N", help="at most N calls (default 64)")
+    p = verb("back", "go back FRAMES frames; the recipe forgets what came after (needs start --rewind; protocol 9)")
+    p.add_argument("frames", type=int, metavar="FRAMES")
     p = verb("camera", "change what the guest's cameras show from the next frame on (protocol 8; USING 12e)")
     p.add_argument("file", metavar="FILE|none", help="a PNG file, or none for black")
     p.add_argument("--which", choices=WHICH, default="all", help="the lenses that show it (default all)")

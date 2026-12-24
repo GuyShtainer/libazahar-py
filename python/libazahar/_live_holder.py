@@ -13,6 +13,7 @@ import faulthandler
 import hashlib
 import json
 import os
+import re
 import secrets
 import shutil
 import stat
@@ -24,15 +25,16 @@ from array import array
 from multiprocessing.connection import (AuthenticationError, Connection, Listener, answer_challenge,
                                         deliver_challenge)
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from . import _abi, _settings, _slots
+from . import _abi, _freeze, _settings, _slots, _split
 from . import elf as _elf
 from ._live_sd import SdReport, check_rel, copy_out, guard, populate
 from ._live_proto import CAMERA_DIR, LAST_FAILED_MARK, LAST_REFUSED, LIVE_PROTOCOL, NFC_DIR, SEARCH_SHOW, copy_name
-from ._live_recipe import kept_values
+from ._live_recipe import cut_entries, kept_values
 from ._live_steps import MAX_FRAMES, Compiled, _held_by, compile_steps
 from ._picture_in import camera_ids
+from ._rewind import Rewind
 from .emulator import Emulator, sd_folder
 from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostError, HostTimeout, LibAzaharError,
                      NeedsLazpyCore, SlotTimeout, StateError, newest_shots)
@@ -141,6 +143,11 @@ def _item_kwargs(item: Any) -> Dict[str, Any]:
     return {"buttons": item}
 
 
+def _length(spans: Sequence[Tuple[int, int]]) -> int:
+    """The frames in ``(first, last)`` spans."""
+    return sum(last - first + 1 for first, last in spans)
+
+
 def _open_frame(result: Any) -> int:
     """1 when ``result`` (None when the run raised) is a debug stop that left the frame after its last whole one open
     (``RunResult.frame_open``, the host's own word): that frame's input records are in the guest although it did not
@@ -206,6 +213,17 @@ class Recipe:
         os.replace(tmp, self.path)
 
 
+class _Parts(_split.Cutter):
+    """With ``--rewind``: which frames each part of a run ran. A frame no part has was drained by a rewind point."""
+
+    def __init__(self) -> None:
+        self.seen: List[Tuple[int, int]] = []               # (first absolute frame, frames)
+
+    def part_done(self, part: _split.Part) -> None:
+        if part.frames:
+            self.seen.append((part.first, part.frames))
+
+
 class Holder:
     """One live session: boot, serve requests, end."""
 
@@ -249,6 +267,10 @@ class Holder:
         self._table: Optional[Dict[str, Any]] = None       # the ELF's symbols, read at the first peek
         self.results: Any = None                            # the last ``search``'s SearchResults, kept for ``narrow``
         self.recording: Any = None                          # the film of ``record``, until it is stopped
+        self.parts: Optional[_Parts] = None                 # only with --rewind
+        # of each ``do`` that left a release to the next run: (its first frame, its last run frame, its last frame,
+        # the trailing items, the held input after them), so that ``back`` can put the release back
+        self.releases: List[Tuple[int, int, int, Tuple[Any, ...], Held]] = []
         self.idle_since = time.monotonic()
 
     # ---- boot ----
@@ -340,6 +362,8 @@ class Holder:
             extra["patch"] = Path(cfg["patch"])
         if cfg.get("mods"):
             extra["mods"] = Path(cfg["mods"])
+        if cfg.get("rewind"):
+            extra["rewind"] = Rewind(*cfg["rewind"])
         self.emu = self.factory(cfg["app"], self.dir, sd_seed=None, state=state, elf=cfg.get("elf"),
                                 boot_timeout=float(cfg["boot_timeout"]), **extra)
         if state is not None:
@@ -347,6 +371,9 @@ class Holder:
         changed = guard(self.sd_report) if self.sd_report is not None else []
         if changed:                                         # m4: a linked source changed while the SD was built
             raise _SdLinkModified(changed)
+        if cfg.get("rewind"):
+            self.parts = _Parts()
+            _split.attach(self.emu, self.parts)
         stats = self.emu.stats()
         self.core = stats.core_version
         modern = _core_n(self.core) >= 3
@@ -406,14 +433,17 @@ class Holder:
                              f"words (1..{_abi.AZH_WATCH_MAX_WORDS}), and this entry is {entry['len']} bytes")
         return lines
 
-    def _new_segment(self, base: int, state: Optional[str], first: bool = False, reset_sd: Optional[Path] = None) -> None:
+    def _new_segment(self, base: int, state: Optional[str], first: bool = False, reset_sd: Optional[Path] = None,
+                     upto: int = sys.maxsize) -> None:
         """Start the next recipe file. ``reset_sd`` is the SD snapshot a reset took (D4): the segment replays as a boot
-        from that SD, so its ``# reset-sd:`` line makes ``live recipe`` pass it as ``--sd-seed``."""
+        from that SD, so its ``# reset-sd:`` line makes ``live recipe`` pass it as ``--sd-seed``. The values and freezes
+        in force at frame ``upto`` of the old segment are written into the new one."""
         if self.recipe is not None and not self._flush_recipe():
             self.recipe_incomplete.append(self.segment)      # the old file lacks entries for good: replies and the end record say which
         # the small controls and freezes stay over a load and a reset; a load brings its own lid
-        kept = [] if self.recipe is None else kept_values(self.recipe.comments(), sys.maxsize, lid=reset_sd is not None)
+        kept = [] if self.recipe is None else kept_values(self.recipe.comments(), upto, lid=reset_sd is not None)
         self.segment += 1
+        self.releases = []
         cfg = self.session
         header = [f"# libazahar live recipe, session {self.name}, segment {self.segment}",
                   f"# app: {cfg['app']} sha256={_file_sha256(cfg['app'])}",
@@ -612,7 +642,7 @@ class Holder:
             reason, fields = self.end_req
             self._end(reason, conn=conn, reply=reply, **fields)
             return
-        if op in ("do", "shot", "save_state", "load_state", "reset"):
+        if op in ("do", "shot", "save_state", "load_state", "reset", "back"):
             self._write_last(reply)
         self._send(conn, reply)
 
@@ -687,7 +717,7 @@ class Holder:
                     "peek": self._peek, "domains": self._domains, "search": self._search, "reset": self._reset, "threads": self._threads,
                     "regs": self._regs, "step": self._step, "break": self._break, "watch": self._watchpoint,
                     "continue": self._continue, "camera": self._camera, "nfc": self._nfc, "copy_sd": self._copy_sd, "status": self._status, "last": self._last, "stop": self._stop}
-        handlers.update(set=self._set, record=self._record, backtrace=self._backtrace)
+        handlers.update(set=self._set, record=self._record, backtrace=self._backtrace, back=self._back)
         if op not in handlers:
             raise ArgumentError(f"unknown op {op!r}")
         return handlers[op](args)
@@ -734,6 +764,9 @@ class Holder:
             shots.append(self._take_shot(number))
         result = None
         ran = 0
+        drains: List[Tuple[int, int]] = []
+        if self.parts is not None:
+            self.parts.seen.clear()
         try:
             if comp.frames:
                 stop = {"stop_file": comp.until.file, "stop_text": comp.until.text} if comp.until else {}
@@ -748,8 +781,9 @@ class Holder:
                 self.pending = []                           # the first frame ran with them
             raise
         finally:
+            drains = self._drained(start_s, result)
             self._after_run(ran, comp, held_before, start_s, label or text, number,
-                            opened=_open_frame(result))
+                            opened=_open_frame(result), drains=drains)
         frames = result.frames if result is not None else 0
         stopped = result.stopped_by if result is not None else "frames"
         if result is not None:
@@ -784,7 +818,7 @@ class Holder:
         reply = {"ok": True, "exit_code": 0, "op": "do", "session": self.name, "do": number, "frames": frames,
                  "frame_total": total, "stopped_by": stopped, "wall_s": round(time.monotonic() - began, 3),
                  "shots": shots, "log": lines, "log_more": more,
-                 "recipe": {"segment": self.segment, "frames": [start_s + 1, start_s + frames]},
+                 "recipe": {"segment": self.segment, "frames": [start_s + 1, start_s + frames + _length(drains)]},
                  "fault": None, "end": None}
         if audio:
             reply["audio"] = wav
@@ -917,21 +951,54 @@ class Holder:
         except Exception:                                   # a dead worker: nothing is known
             return 0
 
+    def _drained(self, start_s: int, result: Any) -> List[Tuple[int, int]]:
+        """The ``(first, last)`` session frames a rewind point drained in the run that began after ``start_s``: those
+        before and between its parts, and after the last one when the run returned a ``result``."""
+        if self.parts is None or not self.parts.seen:
+            return []
+        assert self.recipe is not None
+        gaps: List[Tuple[int, int]] = []
+        expected = start_s + 1
+        for first, count in self.parts.seen:
+            session = first - self.recipe.base
+            if session > expected:
+                gaps.append((expected, session - 1))
+            expected = session + count
+        if result is not None:
+            end = (result.frame_total if self.emu.closed else self.emu.frame_total) - self.recipe.base
+            if end >= expected:
+                gaps.append((expected, end))
+        return gaps
+
     def _after_run(self, frames: int, comp: Compiled, held_before: Held, start_s: int, text: str, number: int,
-                   opened: int = 0) -> None:
+                   opened: int = 0, drains: Sequence[Tuple[int, int]] = ()) -> None:
         """The recipe's part of a ``do``: its comment and the records of the ``frames`` that ran (plus ``opened``: the
-        frame 1 a debug stop left open, whose records are already in the guest)."""
+        frame 1 a debug stop left open, whose records are already in the guest). ``drains`` are the frames a rewind
+        point ran in between: each gets a line, and what comes after it moves by its length."""
         assert self.recipe is not None
         shown = " ".join(text.split())
-        self.recipe.comment(f"do {number} frames {start_s + 1}..{start_s + frames}: {shown}")   # flushed at the end of this method
+        last = start_s + frames + _length(drains)
+
+        def at(run_frame: int) -> int:
+            """The session frame of the run's frame ``run_frame``."""
+            frame = start_s + run_frame
+            for first, end in drains:
+                if first <= frame:
+                    frame += end - first + 1
+            return frame
+
+        self.recipe.comment(f"do {number} frames {start_s + 1}..{last}: {shown}")   # flushed at the end of this method
+        for first, end in drains:
+            self.recipe.comment(f"rewind point drain frames {first}..{end} not exact")
         records, _ = fold(list(comp.items), max(comp.frames, 1), held_before, home=bool(self.session.get("home"))) if comp.items else (array("i"), None)
         step = _abi.AZH_INPUT_INTS
         for index in range(0, len(records), step):
             frame = records[index]
             if frame <= frames + opened:
-                self.recipe.record(start_s + frame, Held(*records[index + 1:index + step]))
+                self.recipe.record(at(frame), Held(*records[index + 1:index + step]))
         if frames == comp.frames and comp.trailing:
-            self.recipe.record(start_s + frames + 1, comp.held_after)
+            self.recipe.record(at(frames + 1), comp.held_after)
+            self.releases.append((start_s + 1, at(frames), last, comp.trailing, comp.held_after))
         self._flush_recipe()
 
     def _flush_recipe(self) -> bool:
@@ -1309,6 +1376,115 @@ class Holder:
         else:
             self._guard_sd(reply)
         return reply
+
+    def _back(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live back``: ``Emulator.back``, then the recipe, the holder's own marks and the freezes are made to fit
+        frame F = now - FRAMES of this segment. Allowed at a debug stop."""
+        frames = args.get("frames")
+        if isinstance(frames, bool) or not isinstance(frames, int) or frames < 0:
+            raise ArgumentError("back: FRAMES must be an integer 0 or more")
+        if not self.session.get("rewind"):
+            raise StateError("back needs a session started with --rewind")
+        if self.recording is not None:
+            raise ArgumentError("a film is being recorded: stop the recording first")
+        assert self.recipe is not None
+        base, now = self.recipe.base, self.emu.frame_total
+        oldest = self.emu.rewind_range[0]
+        if now <= base or oldest >= now:
+            raise StateError("no frame of this segment to go back to")
+        oldest = max(base + 1, oldest)
+        if now - frames < oldest:
+            raise StateError(f"frame {now - frames - base} of this segment cannot be reached: the oldest frame back "
+                             f"reaches is {oldest - base}")
+        try:
+            self.emu.back(frames)
+        except StateError as exc:
+            if self.emu.closed or self.emu.frame_total == now:
+                raise                                       # nothing was loaded: nothing changes
+            self._back_ended_early(max(0, self.emu.frame_total - base))
+            raise StateError(f"{exc}; the recipe goes on in segment {self.segment}, which cannot be replayed") from exc
+        frame = self.emu.frame_total - base
+        self.recipe.entries = cut_entries(self.recipe.entries, frame)
+        self.recipe.last = self.recipe._previous()
+        self._guest_moved()
+        self._show_pictures(self.recipe.comments())
+        self.held = self.recipe.last or Held()
+        self.pending = []
+        releases, self.releases = [r for r in self.releases if r[0] <= frame and r[1] <= frame], []
+        for first, run_end, last, trailing, held_after in releases:
+            self.releases.append((first, run_end, min(last, frame), trailing, held_after))
+            if frame <= last:                               # F ends that do: its release waits again, as it did then
+                if self.exact:
+                    self.pending.extend(trailing)
+                else:
+                    for item in trailing:
+                        self.emu.set_input(**_item_kwargs(item))
+                self.held = held_after
+                self.recipe.record(frame + 1, held_after)
+        self._flush_recipe()
+        reply = self._debug_reply("back", frame=frame, segment=self.segment, frame_total=self.emu.frame_total,
+                                  stale=True, shots=[])
+        self._freeze_as_at(reply, self.recipe.comments(), frame)
+        self._guard_sd(reply)                               # the load wrote the SD card
+        return reply
+
+    def _back_ended_early(self, frame: int) -> None:
+        """``back`` loaded a point but the replay stopped at ``frame`` of the segment, short of the target: a new
+        segment starts there. No state file holds that frame, so the segment says it cannot be replayed."""
+        assert self.recipe is not None
+        entries = cut_entries(self.recipe.entries, frame)
+        records = [entry[2] for entry in entries if entry[0] == "r"]
+        self.held = records[-1] if records else Held()
+        self.pending = []
+        self._guest_moved()
+        self._show_pictures(self.recipe.header + [f"# {entry[1]}" for entry in entries if entry[0] == "c"])
+        self._new_segment(self.emu.frame_total, None, upto=frame)
+        assert self.recipe is not None
+        self.recipe.comment("caveat: this segment starts where a back ended early, a state no file holds: "
+                            "it cannot be replayed")
+        self._flush_recipe()
+        self._freeze_as_at({}, self.recipe.comments(), 1)
+
+    def _guest_moved(self) -> None:
+        """The marks a loaded state makes wrong."""
+        self.stopped = None
+        self.have_frame = True
+        self.stale = True
+        self.host_off = self._size(self.dir / "host.log")
+        self.sd_off = self._size(self._sd_log()) if self._sd_log() else 0
+
+    def _show_pictures(self, lines: List[str]) -> None:
+        """``self.pictures`` from the ``camera`` header and ``camera-at`` lines: the rewinder shows them again itself."""
+        self.pictures = {}
+        for line in lines:
+            match = re.match(r"# camera: (\w+)=(.*)$", line) or re.match(r"# camera-at: \d+ (\w+) (.*)$", line)
+            if match is None:
+                continue
+            for cam in camera_ids(match.group(1)):
+                if match.group(2) == "none":
+                    self.pictures.pop(cam, None)
+                else:
+                    self.pictures[cam] = match.group(2)
+
+    def _freeze_as_at(self, reply: Dict[str, Any], lines: List[str], frame: int) -> None:
+        """Make the frozen words those of the ``set-at`` lines up to ``frame``: rewind undoes a freeze's writes, not
+        the freeze. One whose address is not mapped now is named in the reply's ``not_frozen``."""
+        wanted: Dict[int, bytes] = {}
+        for pair in kept_values(lines, frame):
+            if pair.startswith("freeze:"):
+                address, _, word = pair[len("freeze:"):].partition("=")
+                wanted[int(address, 16)] = bytes.fromhex(word)
+        freezer = _freeze._freezer(self.emu)
+        attached = {} if freezer is None else {address: word[0] for address, word in freezer.words.items()}
+        for address, data in attached.items():
+            if wanted.get(address) != data:
+                _freeze.unfreeze(self.emu, address)
+        for address, data in wanted.items():
+            if attached.get(address) != data:
+                try:
+                    _freeze.freeze(self.emu, address, data)
+                except GuestMemoryError:
+                    reply.setdefault("not_frozen", []).append(f"0x{address:08x}")
 
     def _copy_sd(self, args: Dict[str, Any]) -> Dict[str, Any]:
         rel, dest = args.get("rel"), args.get("dest")
