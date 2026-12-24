@@ -1,28 +1,27 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-24 21:12 (main loop)
+As of: 2026-12-24 21:13 (main loop)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-2200: the one revision of the phase 22 plan (opus) | docs/plans/phase-22.md rev 2, docs/briefs/p22-lanes.md | a1f4714e64ae69a09 | both files are written |
-| laz-2300: review of the phase 23 plan (opus) | brief docs/briefs/p23-review.md | a00ae40764965ab17 | docs/reviews/p23-review.md is written |
+| laz-2300: the one revision of the phase 23 plan (opus) | docs/plans/phase-23.md rev 2, docs/briefs/p23-lanes.md | a1dc3d462d1e80d13 | both files are written |
 | laz-2000 lane L1: splitter (sonnet) | .claude/worktrees/p20-l1 | a8511551c0b1410c4 | /tmp/libazahar-py-p20-l1-report.md is complete |
-| laz-2000 lane L4: profile, thumbnail (sonnet) | .claude/worktrees/p20-l4 | af6267cbfd067b56f | /tmp/libazahar-py-p20-l4-report.md is complete |
 | laz-2000 lane L5: live hang (laz-1902), doctor (sonnet) | .claude/worktrees/p20-l5 | ac8950c9d7e48331b | /tmp/libazahar-py-p20-l5-report.md is complete |
 
-Lanes L2, L3 and L6 are merged into `p20`; laz-1903 is merged into main (only its Mac speed is open, step 8). A report file in /tmp can exist before its lane is done: wait for the notification.
+Lanes L2, L3, L4 and L6 are merged into `p20`; laz-1903 is merged into main (only its Mac speed is open, step 8). A report file in /tmp can exist before its lane is done: wait for the notification.
 Guy, 20:57: "keep working, we have much to do". If the usage limit cuts an agent, resume it with SendMessage and go on in the main session. No wake-up is scheduled; no job runs on GitHub.
 
 ## Next steps, in order
 Limits for this session (Guy 2026-12-24 19:45): "I give you 1 more expensive agent and 6 more cheap ones. So you can plan and do phases in parallel": 2 opus and
 12 sonnet or haiku at once. Keep both opus slots on real work. Guy's test rule for every brief (20:07): each test necessary, the set minimal, started from the quickest state.
-1. As each lane ends: read report and diff, merge (L1, L4, L5 into p20), then the main session's wiring (docs/plans/phase-20.md section 4: `Hook` and `Recording` in `__all__`, `RunResult` text, USING, STATUS).
+1. As each lane ends: read report and diff, merge (L1, L5 into p20), then the main session's wiring (docs/plans/phase-20.md section 4: `Hook` and `Recording` in `__all__`, `RunResult` text, USING, STATUS).
    Check L1 against the five points L3 and L6 rely on (docs/reviews/p20-l3-report.md and p20-l6-report.md, "What the splitter must do"). `DEFAULT_EVERY` stays 1 (PC: 151.9 frames a second at the lowest); the Mac window confirms it. L2's skip line and USING text: docs/reviews/p20-l2-report.md.
 2. laz-1904: one `tools/state_times.py` run on the PC with the workdir on `C:` (the drive test is done, the USB disk is the main cause). Do it before phase 21's plan.
 3. When phase 22's revision is in: read it, then start its lanes S0, then D, B and G1 from `p20` (docs/briefs/p22-lanes.md). The PC has GDB. The wiring and G2 wait for phase 20's merge into main.
-4. When phase 23's review is in: its planner's one revision (a1dc3d462d1e80d13), with lane briefs; then lanes A, B and D may start beside phase 20. Its two wirings and phase 22's run one after the other. Fix the ABI lines in roadmap-2.md and items 2300, 2500 (plan, section 6).
+4. When phase 23's revision is in: read it (docs/briefs/p23-lanes.md), then lanes A, B and D may start beside phase 20. Its two wirings and phase 22's run one after the other. Fix the ABI lines in roadmap-2.md and items 2300, 2500 (plan, section 6).
 5. Next opus work: the plan of phase 21 (rewind). It settles laz-1904 and the state kind first (docs/research/phase-19-measurements.md, M1).
 6. After the phase 20 lanes: LV (live rows, sonnet), the gates of docs/plans/phase-20.md, its docs step, one as-built review (opus).
 7. Private side test (sonnet, brief runs/p19/side/brief.md, not in git), alone on the PC. After it, delete the PC tree D:/lazpy/p8/p19, which holds a game and save copy (laz-1904 reads it before).
