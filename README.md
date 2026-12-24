@@ -15,6 +15,8 @@ once and guest memory reads on our core; `STATUS.md` lists each item with the wo
 macOS before 15 and Intel Macs, audio playback (capture works on Windows and macOS: `docs/USING.md` section 12b), anything with a window,
 and anything that is not homebrew.
 
+On `main`, not released: scripting calls and rewind (`docs/USING.md` sections 12h to 12k); `STATUS.md` says what has run.
+
 **Windows: proven on one PC.** The native Windows build (core, host library and Python layer, no WSL) was tested on
 one machine: Windows 10 Pro 22H2, x64, an NVIDIA GeForce RTX 3060 with driver 610.88, and Python 3.10.11. CI adds Windows
 Server 2025 for the build, the fast tests and a load test of the core, and since v1.3.0 the emulator tests on a software

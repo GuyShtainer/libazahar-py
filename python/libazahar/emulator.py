@@ -15,7 +15,7 @@ from array import array
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import _abi, _cfg, _cheats, _net_router, _paths, _slots, _split, _wav, elf as _elf, images
+from . import _abi, _cfg, _cheats, _net_router, _paths, _rewind, _slots, _split, _wav, elf as _elf, images
 from ._client import Wait, WorkerClient, reap_process
 from .debug import Breakpoints, Watchpoints
 from ._picture_in import WHICH, camera_ids, load_picture
@@ -358,7 +358,9 @@ class Emulator:
     the SD folder first and keeps the rest of ``sys/`` (the warm shader cache). ``timeout`` is how long the heartbeat
     may stand still during a ``run`` (no new frame), not a bound on the batch; ``boot_timeout`` covers ``start`` and
     the first frames (shader compiles). ``app`` and ``workdir`` are read-only; ``timeout`` and
-    ``boot_timeout`` (seconds) may be set at any time. ``motion=True`` adds ``citra_enable_motion=enabled`` so the guest
+    ``boot_timeout`` (seconds) may be set at any time. ``rewind`` (a
+    :class:`Rewind`, not with ``mic=``) saves a point in ``<workdir>/rewind`` every so many frames so that :meth:`back`
+    can return to an earlier frame; the points are deleted at :meth:`close` (USING 12k). ``motion=True`` adds ``citra_enable_motion=enabled`` so the guest
     reads the held :class:`Motion` (accel exact; gyro scaled by the core from the host's frame time, not repeatable);
     without it the core keeps its own emulated motion. ``stereo=True`` adds ``citra_render_3d=side-by-side-full`` and
     ``citra_resolution_factor=2`` (a clash with the same keys in ``options=`` is an ArgumentError): :meth:`shot` and
@@ -400,6 +402,7 @@ class Emulator:
     _stop_request: Optional[str] = None
     _capture = False
     _close_wanted: Optional[bool] = None      # not None while a split run can still close after its callbacks
+    _rewind: Optional["_rewind.Rewinder"] = None     # set by rewind=
 
     def __init__(self, app: Union[str, Path], workdir: Union[str, Path], *, sd_seed: Union[str, Path, None] = None,
                  state: Union[str, Path, None] = None, core: Union[str, Path, None] = None, options: Options = None,
@@ -408,7 +411,8 @@ class Emulator:
                  keyboard_text: Optional[str] = None, motion: bool = False, stereo: bool = False,
                  mic: Union[str, Path, None] = None, home: bool = False, exact_watch: bool = False,
                  camera: Any = None, nfc: Optional[Tag] = None, username: Optional[str] = None,
-                 birthday: Optional[Tuple[int, int]] = None, _group: Optional[_Group] = None) -> None:
+                 birthday: Optional[Tuple[int, int]] = None, rewind: Optional[_rewind.Rewind] = None,
+                 _group: Optional[_Group] = None) -> None:
         self.timeout = _seconds(timeout, "timeout")
         self.boot_timeout = _seconds(boot_timeout, "boot_timeout")
         self._app = Path(app).resolve()
@@ -443,6 +447,11 @@ class Emulator:
         self._home = _flag(home, "home")
         self._exact_watch = _flag(exact_watch, "exact_watch")
         self._mic_check(mic)
+        if rewind is not None:
+            if not isinstance(rewind, _rewind.Rewind):
+                raise ArgumentError(f"rewind= must be a Rewind(), got {rewind!r}")
+            if mic is not None:
+                raise ArgumentError("rewind= does not go with mic=: a replay would hear other sound")
         self._camera_boot = _boot_pictures(camera)
         self._nfc_boot = _tag_bytes(nfc) if nfc is not None else None
         self._group = _group
@@ -486,6 +495,8 @@ class Emulator:
             if fresh_config and state is None and patched:
                 self._second_boot(core, options, sd_seed, keyboard_text, birthday,
                                   empty_sd=_group is not None and sd_was_empty)
+            if rewind is not None:
+                _rewind.attach(self, rewind)         # last: both boots are over
         except BaseException as exc:
             self.close()
             if fresh_config and state is None and _group is not None:
@@ -1215,8 +1226,8 @@ class Emulator:
         _split.refuse_in_callback(self, "load_state")
         self._drop_domains()
         target = str(Path(path).resolve())
-        self._stop = None
         self._client.request("load_state", (target,), self._state_wait(Path(target + ".sd"), timeout))
+        self._stop = None                   # only now: a refused load leaves the stop
         _split.changed(self, "load", ())
         self._reapply_debug()
 
@@ -1242,8 +1253,8 @@ class Emulator:
         if not isinstance(data, (bytes, bytearray, memoryview)):
             raise ArgumentError("load_raw_state needs bytes")
         wait = Wait(total=float(timeout) if timeout is not None else self.timeout + STATE_EXTRA_S)
-        self._stop = None
         self._client.request("raw_load", (bytes(data),), wait)
+        self._stop = None
         self._drop_domains()                 # the saved layout can differ from the live one
         _split.changed(self, "raw_load", ())
         self._reapply_debug()
@@ -1262,6 +1273,27 @@ class Emulator:
         self._client.request("reset", (), Wait(total=self.boot_timeout))
         _split.changed(self, "reset", ())
         self._reapply_debug()
+
+    # ---- rewind ----
+    def back(self, frames: int) -> int:
+        """Go back ``frames`` frames (0 to ``frame_total - rewind_range[0]``) and return the frame the emulator is on:
+        where frame ``frame_total - frames`` had just ended. What came after it is forgotten. StateError without
+        ``rewind=``, inside a callback, when the frame cannot be reached, when the SD folder would not fit, when the saved
+        point is refused (nothing changed), when a failed load left the host dead (the emulator is then closed) or when
+        the replay ended early; ArgumentError for a bad ``frames``."""
+        return _rewind.back(self, frames)
+
+    @property
+    def rewind_range(self) -> Tuple[int, int]:
+        """(oldest frame :meth:`back` reaches now, ``frame_total``); both ``frame_total`` when there is none, as without
+        ``rewind=``."""
+        return _rewind.rewind_range(self)
+
+    def recorded_inputs(self) -> List[Tuple[int, Item]]:
+        """The inputs of the frames after the oldest one :meth:`back` reaches in the newest unbroken stretch, for
+        ``run(inputs=...)``: buttons, touch, pads and motion, not pokes, pictures, tags or ``exact_inputs``. StateError
+        without ``rewind=``."""
+        return _rewind.recorded_inputs(self)
 
     def set_mic(self, wav: Union[str, Path, None]) -> None:
         """Swap the microphone feed to the WAV ``wav`` (the same formats as ``mic=``), restarting it at sample 0; ``None``

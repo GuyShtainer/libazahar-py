@@ -24,6 +24,11 @@ Scripting calls (laz-2000; `docs/USING.md` sections 10, 12h to 12j and 14a):
   `press`/`release`/`keys`, `username=`, thumbnails, video files, a freeze across a load or reset. None of these calls
   ran on the real core on Windows.
 
+Rewind (laz-2100; `docs/USING.md` section 12k):
+- `Emulator(rewind=Rewind())`, `back`, `rewind_range` and `recorded_inputs`. Tested without an emulator, against
+  stand-ins. **Nothing of it has run on the real core**, on either system, and its cost is not measured. The test of
+  sound and film with points being saved (`test_p20_live.py`) was extended and not run.
+
 Fixes and speed-ups:
 - Pictures on Windows are much cheaper (laz-1903). Measured on the Windows PC (Windows 10, RTX 3060), machine quiet,
   2026-12-24, `tools/picture_cost.py`, lowest frames a second with a picture taken on every frame: our test app's 3D
