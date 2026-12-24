@@ -75,6 +75,7 @@ def test_only_the_no_compiler_route_skips_the_compiled_helper(tmp_path: Path, ro
 
 
 P16_FILES = [f"testapp-{app}.{kind}" for app in ("camnfc", "uds", "sdopen") for kind in ("3dsx", "elf")]
+P16_FILES += ["testapp-files.cia", "testapp-files.elf"]
 
 
 def real_run(tmp_path: Path, *extra: str) -> subprocess.CompletedProcess:
@@ -94,13 +95,12 @@ def app_folder(tmp_path: Path, without: str = "") -> Path:
 
 @pytest.mark.parametrize("route", [[], ["--no-build"]], ids=["build", "no-build"])
 @need_pc_venv
-def test_p16_apps_copies_the_six_files_before_pytest(tmp_path: Path, route: list) -> None:
+def test_p16_apps_copies_the_eight_files_before_pytest(tmp_path: Path, route: list) -> None:
     done = dry_run(tmp_path, "--p16-apps", "/apps/p16", *route)
     assert done.returncode == 0, done.stderr
     copy = [line for line in done.stdout.splitlines() if line.startswith("step p16-apps:")]
     assert len(copy) == 1 and "/build/" in copy[0], done.stdout
-    for name in P16_FILES:
-        assert re.search(rf'"[^"]*/apps/p16/{re.escape(name)}"', copy[0]), (name, copy[0])
+    assert sorted(re.findall(r'"[^"]*/apps/p16/([^"/]*)"', copy[0])) == sorted(P16_FILES), copy[0]  # no more, no fewer
     built = "step host-files:" if route else ("step host-tests:" if sys.platform == "win32" else "step quickstart-built:")
     assert done.stdout.index(built) < done.stdout.index("step p16-apps:") < done.stdout.index("step pytest:")
 

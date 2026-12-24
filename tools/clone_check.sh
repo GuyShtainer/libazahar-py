@@ -22,9 +22,10 @@
 #   --old4-core PATH    sets LAZ_CORE_OLD4 (the kept lazpy.4 core the phase 16 state-crossing test loads)
 #   --probe-app DIR     copies DIR's testapp-probe.3dsx and testapp-probe.elf to the clone's build/ (the fault, svc
 #                       0x11 and exit-watch tests need them; make testapp-probe needs devkitARM and no release ships it)
-#   --p16-apps DIR      copies DIR's testapp-camnfc, testapp-uds and testapp-sdopen (.3dsx and .elf each) to the clone's
-#                       build/ (the phase 16 camera, NFC, wireless and state-path tests need them; no release ships
-#                       them). All six files are needed. Copied where --probe-app is
+#   --p16-apps DIR      copies DIR's testapp-camnfc, testapp-uds and testapp-sdopen (.3dsx and .elf each) and
+#                       testapp-files (.cia and .elf) to the clone's build/ (the phase 16 camera, NFC, wireless and
+#                       state-path tests and the .cia tests need them; no release ships them). All eight files are
+#                       needed. Copied where --probe-app is
 #   --app-dir DIR       copies DIR's testapp.3dsx and testapp.elf to the clone's build/, replacing the release test app
 #                       that fetch.sh put there (or the one the build route made): the release app ships no ELF and no
 #                       phase 11-13 hooks, so the source-app tests need the PC's or Mac's own build. Both routes (build
@@ -93,7 +94,7 @@ case "$OUT" in /*|?:*) ;; *) OUT="$PWD/$OUT" ;; esac      # absolute: the steps 
 [ -z "$PROBE" ] || [ "$DRY" -eq 1 ] || { [ -f "$PROBE/testapp-probe.3dsx" ] && [ -f "$PROBE/testapp-probe.elf" ]; } || { echo "clone_check: --probe-app $PROBE lacks testapp-probe.3dsx or .elf" >&2; exit 2; }
 
 [ -z "$OLD4" ] || [ "$DRY" -eq 1 ] || [ -f "$OLD4" ] || { echo "clone_check: --old4-core $OLD4 is not a file" >&2; exit 2; }
-P16_FILES="testapp-camnfc.3dsx testapp-camnfc.elf testapp-uds.3dsx testapp-uds.elf testapp-sdopen.3dsx testapp-sdopen.elf"
+P16_FILES="testapp-camnfc.3dsx testapp-camnfc.elf testapp-uds.3dsx testapp-uds.elf testapp-sdopen.3dsx testapp-sdopen.elf testapp-files.cia testapp-files.elf"
 if [ -n "$P16" ] && [ "$DRY" -eq 0 ]; then
   for name in $P16_FILES; do
     [ -f "$P16/$name" ] || { echo "clone_check: --p16-apps $P16 lacks $name" >&2; exit 2; }
