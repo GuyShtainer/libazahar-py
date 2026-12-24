@@ -14,7 +14,7 @@ from typing import Dict, List, Optional, Tuple
 
 import pytest
 
-from libazahar import ArgumentError
+from libazahar import ArgumentError, _ncch
 from libazahar._romfs import build, read_tree
 
 NONE = 0xFFFFFFFF
@@ -124,6 +124,14 @@ def test_c1_build_and_look_up(tmp_path: Path) -> None:
     # An app without a RomFS.
     _, block = made(tmp_path / "only.romfs", None, sources(tmp_path / "three", {"a.txt": b"alone"}))
     assert find(block, "a.txt") == b"alone" and find(block, "b.txt") is None
+
+
+def test_c1_the_size_limit_before_a_byte_is_written(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(_ncch, "_COPY_LIMIT", 0x2000)
+    out = tmp_path / "out.romfs"
+    with pytest.raises(ArgumentError, match="would reach 4 GiB"):
+        build(out, None, sources(tmp_path / "in", {"big.bin": bytes(0x2000)}))
+    assert not out.exists()
 
 
 def ends(call) -> List[BaseException]:  # type: ignore[no-untyped-def]

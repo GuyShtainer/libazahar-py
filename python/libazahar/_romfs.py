@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import BinaryIO, Dict, Iterator, List, Mapping, Optional, Set, Tuple
 
+from . import _ncch
 from .errors import ArgumentError
 
 _HEADER = struct.Struct("<10I")          # own length; (offset, length) of four tables; offset of the file data
@@ -54,6 +55,7 @@ class _File:
 class _Dir:
     dirs: Dict[str, "_Dir"] = field(default_factory=dict)
     files: Dict[str, _File] = field(default_factory=dict)
+    folded: Optional[Dict[str, str]] = None      # _fold(name) -> name, made when a new name is first looked up
 
 
 class _Table:
@@ -179,12 +181,20 @@ def _hash_table_size(count: int) -> int:
     return count
 
 
-def _same_but_for_case(part: str, names: Mapping[str, object]) -> Optional[str]:
-    """The name that differs from ``part`` only in case (or in how an accent is encoded), else None."""
-    def fold(name: str) -> str:
-        return unicodedata.normalize("NFC", name).casefold()
+def _fold(name: str) -> str:
+    return unicodedata.normalize("NFC", name).casefold()
 
-    return next((name for name in names if fold(name) == fold(part)), None)
+
+def _same_but_for_case(part: str, node: _Dir) -> Optional[str]:
+    """The name in ``node`` that differs from ``part`` only in case (or in how an accent is encoded), else None; then
+    ``part`` is noted as a name of ``node``, which the caller adds. The folded names are kept, one dict per folder:
+    folding every name for every new one took seconds for some thousand new files."""
+    if node.folded is None:
+        node.folded = {}
+        for name in (*node.dirs, *node.files):
+            node.folded.setdefault(_fold(name), name)
+    other = node.folded.setdefault(_fold(part), part)
+    return None if other == part else other
 
 
 def _add(root: _Dir, key: str, source: Path, added: Set[int]) -> None:
@@ -202,7 +212,7 @@ def _add(root: _Dir, key: str, source: Path, added: Set[int]) -> None:
         path = "/".join(parts[:depth + 1])
         is_last = depth == len(parts) - 1
         if part not in node.dirs and part not in node.files:
-            other = _same_but_for_case(part, {**node.dirs, **node.files})
+            other = _same_but_for_case(part, node)
             if other is not None:
                 there = "/".join(parts[:depth] + [other])
                 raise ArgumentError(f"romfs/{path} and romfs/{there} differ only in case or accent encoding")
@@ -317,6 +327,9 @@ def build(out: Path, base: Optional[Tuple[Path, int, int]], files: Mapping[str, 
     for key in _sorted(files):
         _add(root, key, files[key], added)
     head, placed = _metadata(root)
+    end = _LEAD + len(head) + (placed[-1][0] + placed[-1][1].size if placed else 0)
+    if end >= _ncch._COPY_LIMIT:         # before a byte is written: many entries may share their data
+        raise ArgumentError(f"the copy of {out} would reach 4 GiB")
     with open(out, "wb") as target:
         target.write(bytes(_LEAD))
         target.write(head)
