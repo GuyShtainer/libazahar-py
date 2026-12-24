@@ -1,16 +1,19 @@
 """The GDB connection of an Emulator: ``emu.gdb_server()`` (docs/plans/phase-22.md 3.2 to 3.6).
 
-:class:`Session` answers one GDB. Everything runs in the thread of the caller of ``serve``, because the worker's client
-is not thread safe. GDB's breakpoints and watchpoints are only a wanted set until the guest goes on."""
+:class:`GdbServer` listens on 127.0.0.1, :class:`Session` answers one GDB and :class:`Poll` looks at the sockets between
+two frames. Everything runs in the thread of the caller of ``serve``, because the worker's client is not thread safe.
+GDB's breakpoints and watchpoints are only a wanted set until the guest goes on; a session removes what it added."""
 from __future__ import annotations
 
 import contextlib
+import os
 import select
 import socket
+import time
 from collections import deque
 from typing import TYPE_CHECKING, Callable, Deque, Dict, Iterator, List, NamedTuple, Optional, Set, Tuple
 
-from . import _abi
+from . import _abi, _split
 from . import _gdb_wire as wire
 from .debug import BREAK_MAX, WATCH_LEN_MAX, WATCH_MAX
 from .errors import ArgumentError, GuestError, GuestMemoryError, HostCrashed, HostError, HostTimeout, StateError
@@ -18,6 +21,15 @@ from .results import StopInfo, ThreadInfo
 
 if TYPE_CHECKING:
     from .emulator import Emulator
+
+HOST = "127.0.0.1"                  # never another address: the protocol has no password
+FIRST_BYTE_S = 5.0                  # a connection silent for this long does not count
+SELECT_S = 0.5                      # one wait for a socket while the guest stands, so that Ctrl-C is seen
+SEND_S = 10.0
+QUICK_PART_S = 0.1                  # while a part takes less, the next look comes after twice as many frames
+FIRST_CUT, LAST_CUT = 10, 160       # frames between two looks
+_FIRST_BYTES = b"+$-\x03"           # how GDB's side may begin; a web page's request does not
+_BUSY = b"E.busy: another debugger is connected"
 
 MEM_MAX = 0x2000                    # the longest ``m``: PacketSize / 2
 _REFUSED = (ArgumentError, GuestMemoryError, HostError, StateError)     # a request that failed: GDB gets E01
@@ -59,7 +71,7 @@ class Session:
         self.breaks: Set[Tuple[int, int]] = set()           # GDB's (Z type, address with bit 0 cleared)
         self.watches: Dict[int, Tuple[int, int]] = {}       # GDB's address -> (Z type, length)
         self.own_breaks: Set[int] = set()                   # what we put into emu.breakpoints
-        self.own_watches: Dict[int, Tuple[int, str]] = {}   # what we put into emu.watchpoints: address -> (length, kind)
+        self.own_watches: Dict[int, Tuple[int, str]] = {}   # ours in emu.watchpoints: address -> (length, kind)
         self.code_written = False                           # the translated code is stale until a DEL
         self.temporary: Optional[int] = None                # our breakpoint while we wait for a thread
         self.interrupted = False                            # a 0x03 came since the guest went on
@@ -112,6 +124,45 @@ class Session:
         for event in [e for e in self.events if e[0] == wire.INTERRUPT]:
             self.events.remove(event)
             self.interrupted = True
+
+    # ---- the session ----
+    def serve(self, first: bytes) -> str:
+        """Answer until the session is over and return why; ``first`` holds the bytes already read."""
+        self.feed(first)
+        while self.ended is None:
+            while self.events and self.ended is None:
+                kind, data = self.events.popleft()
+                if kind == wire.PACKET:
+                    with self._worker():
+                        self.handle(data)
+                elif kind == wire.NAK:
+                    self.send_raw(self._last_reply)
+                elif kind == wire.TOO_LONG:
+                    self.ended = "vanished"
+                # else a 0x03 while the guest stands: dropped
+            if self.ended is None:
+                self.turn_away()
+                if select.select([self.sock], [], [], SELECT_S)[0]:
+                    try:
+                        data = self.sock.recv(4096)
+                    except OSError:
+                        data = b""
+                    if data:
+                        self.feed(data)
+                    else:
+                        self.ended = "vanished"
+        return self.ended
+
+    def cleanup(self) -> None:
+        """Take out what this session put in, and nothing of the user's. Nothing is sent to a worker that is gone."""
+        self.drop_temporary()
+        if self.dead or self.emu._client.closed:
+            return
+        self.breaks.clear()
+        self.watches.clear()
+        self._apply_breaks()
+        self._apply_watches()
+        self.flush_code()                   # a write that no resume followed
 
     # ---- threads ----
     def _app(self, threads: Tuple[ThreadInfo, ...]) -> Optional[int]:
@@ -360,7 +411,7 @@ class Session:
             self.emu._debug_request("break", (_abi.AZH_DBG_DEL, 0))
         self.code_written = False
 
-    def _resume(self, packet: bytes) -> bytes:
+    def _resume(self, packet: bytes) -> Optional[bytes]:
         """``c``, ``s`` and ``vCont``; the signal of ``C`` and ``S`` is ignored. The answer is the next stop."""
         if packet.startswith(b"vCont;"):
             actions = [action.partition(b":") for action in packet[6:].split(b";") if action]
@@ -386,6 +437,9 @@ class Session:
         except (HostTimeout, HostCrashed):
             self.reply(b"X09")
             raise
+        if self.gone and not halt.exited:
+            self.ended = "vanished"
+            return None
         return self._halt_reply(halt)
 
     @contextlib.contextmanager
@@ -408,17 +462,23 @@ class Session:
 
     def _run(self) -> Optional[_Halt]:
         """One ``emu.run``. None: its frames all ran and nothing stopped it."""
+        poll = Poll(self)
+        _split.attach(self.emu, poll)
         try:
             with self._worker():
                 result = self.emu.run(RUN_FRAMES)
         except GuestError:
             self.crashed = True
             return _Halt(_SIGSEGV)
+        finally:
+            _split.detach(self.emu, poll)
         if self.emu._client.closed or result.stopped_by == "guest_exited":
             return _Halt(exited=True)
+        if self.gone:                           # the guest stays where it is
+            return _Halt(_SIGINT)
         if result.stop is not None:
             return _Halt(stop=result.stop)
-        if result.stopped_by == "interrupt":
+        if self.interrupted or result.stopped_by == "interrupt":
             return _Halt(_SIGINT)
         return None if result.stopped_by == "frames" else _Halt()
 
@@ -515,3 +575,141 @@ class Session:
             if stop.addr < addr + length and addr < end:
                 return b"%s:%x;" % (_WATCH_NAMES[kind], max(addr, stop.addr))
         return b""
+
+
+class Poll(_split.Cutter):
+    """Looks at the sockets between two frames of one run, and ends the run for a 0x03 or a client that is gone. The
+    first look comes after 10 frames; the distance doubles up to 160 while a part is quick."""
+
+    order = 70
+
+    def __init__(self, session: Session) -> None:
+        self.session = session
+        self._due = 0
+        self._distance = FIRST_CUT
+        self._began = 0.0
+
+    def next_cut(self, frame: int) -> int:
+        if self._due <= frame:              # a fixed frame: another cutter's shorter parts must not push it away
+            self._due = frame + self._distance
+        return self._due
+
+    def before_part(self, frame: int, is_open: bool) -> None:
+        self._stop_if_asked()
+        self._began = time.monotonic()
+
+    def part_done(self, part: _split.Part) -> None:
+        if part.first - 1 + part.frames >= self._due and time.monotonic() - self._began < QUICK_PART_S:
+            self._distance = min(2 * self._distance, LAST_CUT)
+        self.session.look()
+        self._stop_if_asked()
+
+    def _stop_if_asked(self) -> None:
+        if self.session.interrupted or self.session.gone:
+            _split.request_stop(self.session.emu, "interrupt")
+
+
+def _listen(port: int) -> socket.socket:
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        # Windows would let a second program bind the same port; elsewhere a fixed port must be free again at once
+        option = socket.SO_EXCLUSIVEADDRUSE if os.name == "nt" else socket.SO_REUSEADDR
+        listener.setsockopt(socket.SOL_SOCKET, option, 1)
+        listener.bind((HOST, port))
+        listener.listen(4)
+        listener.settimeout(1.0)
+    except OSError:
+        listener.close()
+        raise
+    return listener
+
+
+class GdbServer:
+    """A GDB remote server for one Emulator, on 127.0.0.1 only: ``target remote 127.0.0.1:<port>``. It has no password:
+    while it is open, any program on this computer can connect and then read and change the guest."""
+
+    def __init__(self, emu: "Emulator", port: int = 0) -> None:
+        """Listen on ``port`` (0: any free one, see :attr:`port`). ArgumentError for a bad port, NeedsLazpyCore on a
+        core without debugging, HostError when the port cannot be had."""
+        if isinstance(port, bool) or not isinstance(port, int) or not 0 <= port <= 0xFFFF:
+            raise ArgumentError(f"port {port!r} must be an integer 0..65535")
+        with contextlib.suppress(ArgumentError):            # the interpreter refuses it; NeedsLazpyCore goes out
+            emu._debug_request("break", (_abi.AZH_DBG_DEL, 0))
+        self._emu = emu
+        try:
+            self._listener: Optional[socket.socket] = _listen(port)
+        except OSError as exc:
+            raise emu._client.annotate(HostError(f"cannot listen on {HOST}:{port}: {exc}")) from exc
+        self.port: int = self._listener.getsockname()[1]
+
+    def serve(self, *, wait: Optional[float] = None) -> str:
+        """Take one GDB and answer it in this thread until that session is over: ``"detached"``, ``"killed"``,
+        ``"vanished"``, ``"exited"`` or ``"crashed"``; ``"no_client"`` when none came in ``wait`` seconds (None: for
+        ever). The breakpoints and watchpoints GDB set are removed at the end; yours stay. An error of a run (a hook's,
+        HostTimeout, HostCrashed) leaves this call."""
+        emu = self._emu
+        if self._listener is None:
+            raise emu._client.annotate(StateError("this GdbServer is closed"))
+        emu._refuse_in_group()
+        _split.refuse_in_callback(emu, "serve")
+        if emu._client.closed:
+            raise emu._client.annotate(HostError("the emulator is closed"))
+        client = self._accept(None if wait is None else time.monotonic() + wait)
+        if client is None:
+            return "no_client"
+        sock, first = client
+        with sock:
+            sock.settimeout(SEND_S)
+            session = Session(emu, sock, self._turn_away)
+            try:
+                session.probe()
+                return session.serve(first)
+            finally:
+                session.cleanup()
+
+    def _accept(self, deadline: Optional[float]) -> Optional[Tuple[socket.socket, bytes]]:
+        """The next connection that starts like GDB, with its first bytes; None at ``deadline``."""
+        assert self._listener is not None
+        while True:
+            left = SELECT_S if deadline is None else max(0.0, min(SELECT_S, deadline - time.monotonic()))
+            if select.select([self._listener], [], [], left)[0]:
+                with contextlib.suppress(OSError):          # gone before it was taken
+                    sock = self._listener.accept()[0]
+                    first = self._first_bytes(sock)
+                    if first:
+                        return sock, first
+                    sock.close()
+            if deadline is not None and time.monotonic() >= deadline:
+                return None
+
+    @staticmethod
+    def _first_bytes(sock: socket.socket) -> bytes:
+        """b"" for a connection that says nothing in time, is gone, or does not speak the protocol."""
+        sock.settimeout(FIRST_BYTE_S)
+        try:
+            data = sock.recv(4096)
+        except OSError:
+            return b""
+        return data if data and data[0] in _FIRST_BYTES else b""
+
+    def _turn_away(self) -> None:
+        """Tell a second client that the place is taken, and close it."""
+        if self._listener is None or not select.select([self._listener], [], [], 0)[0]:
+            return
+        with contextlib.suppress(OSError):
+            with self._listener.accept()[0] as other:
+                other.settimeout(1.0)
+                other.sendall(b"+" + wire.frame(_BUSY))
+                other.shutdown(socket.SHUT_WR)
+
+    def close(self) -> None:
+        """Stop listening. Safe to call twice."""
+        if self._listener is not None:
+            self._listener.close()
+            self._listener = None
+
+    def __enter__(self) -> "GdbServer":
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        self.close()

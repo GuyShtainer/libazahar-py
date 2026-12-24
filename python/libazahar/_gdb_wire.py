@@ -45,7 +45,7 @@ def frame(payload: bytes) -> bytes:
 
 
 class Framer:
-    """Cuts what GDB sends into events. Until ``no_ack`` is set, :meth:`feed` also gives the ``+`` or ``-`` to send back."""
+    """Cuts what GDB sends into events. Until ``no_ack`` is set, :meth:`feed` also gives the ``+``/``-`` to send back."""
 
     def __init__(self) -> None:
         self.no_ack = False
