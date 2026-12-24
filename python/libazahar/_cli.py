@@ -502,8 +502,11 @@ def command_run(args: argparse.Namespace) -> int:
     if tag_error is not None:
         code = exit_code_of(tag_error)
     if args.json:
+        saved_json = to_jsonable(saved)
+        if saved_json:
+            del saved_json["thumbnail"]         # run has no thumbnail switch yet, so its reply stays as it was
         body = {"ok": code == EXIT_OK, "exit_code": code, "workdir": str(workdir.resolve()),
-                "result": to_jsonable(result), "saved": to_jsonable(saved), "fault": to_jsonable(result.fault),
+                "result": to_jsonable(result), "saved": saved_json, "fault": to_jsonable(result.fault),
                 "stop": to_jsonable(result.stop), "regs": regs}
         if args.watch:
             body["watch"] = _watch_json(result)
