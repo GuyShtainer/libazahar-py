@@ -833,3 +833,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-25	laz-2500 open-frame guard, merge, live files; second Windows job; audit filed, lessons, handoff, page	phase-25	main	opus	main	build	00:23	00:28	0.08	date
 2026-12-25	laz-2600 fix round of the as-built review	phase-26	a88f4483e8e9a80a5	sonnet	build	build	00:24	00:34	0.16	transcript
 2026-12-25	laz-2600 fix round read, merged, live rows; re-check brief	phase-26	main	opus	main	build	00:28	00:38	0.17	date
+2026-12-25	laz-2700 lane D: release notes of 1.8.0	phase-27	acb4134ea8986dcdf	sonnet	build	build	00:39	00:41	0.03	transcript
+2026-12-25	laz-2700 release notes read, corrected, merged	phase-27	main	opus	main	build	00:41	00:41	0.02	date
