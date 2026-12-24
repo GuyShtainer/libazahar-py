@@ -796,7 +796,7 @@ be torn (some fields from the frame before); the watch list has the same propert
 
 **Writes to code** (on `main`, not released; core lazpy.4 and later). A write into the app's own code takes effect at
 once: the host drops the translated code of all cores, and breakpoints stay. It knows where the code is from the header
-of a `.3dsx`, `.cxi`, `.cia` or `.elf`; for other files it takes all of 0x00100000 to 0x04000000. Only code that the app
+of a `.3dsx`, `.cxi` or `.elf`; for other files, a `.cia` too, it takes all of 0x00100000 to 0x04000000. Only code that the app
 loads or makes itself, outside that range, still needs a push: `emu.breakpoints.add(addr)` and then
 `emu.breakpoints.remove(addr)` at an address with no breakpoint of your own.
 Tested on the real core (lazpy.6, on a Mac, with the test app): a write into a `.3dsx` app's code took effect. Not
