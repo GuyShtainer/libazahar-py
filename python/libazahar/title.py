@@ -152,8 +152,8 @@ def _from_cia(path: Path) -> TitleInfo:
 def title_info(app: Union[str, Path]) -> TitleInfo:
     """Read ``app`` and return its :class:`TitleInfo`.
 
-    Reads only the parts it needs (of a ``.3dsx``, the first 64 MiB). Raises ``ArgumentError`` when the file is missing or neither a 3DSX, a CIA, a CXI nor a 3DS file
-    (an ``.elf`` has no title: it is refused too). A known file with no SMDH gives empty titles, not an error.
+    Reads only the parts it needs (of a ``.3dsx``, the first 64 MiB). Raises ``ArgumentError`` when the file is
+    missing or neither a 3DSX, a CIA, a CXI nor a 3DS file (an ``.elf`` has no title: it is refused too). A known file with no SMDH gives empty titles, not an error.
     """
     path = Path(app)
     if not path.is_file():

@@ -150,7 +150,7 @@ def _unpack_code(packed: bytes, size: int) -> Optional[bytearray]:
 
 
 class Ncch:
-    """One NCCH program, ``at`` bytes into ``path``. The constructor reads its header and tests nothing but the magic."""
+    """One NCCH program, ``at`` bytes into ``path``. The constructor reads its header and tests only the magic."""
 
     def __init__(self, path: Path, at: int = 0) -> None:
         self.path = Path(path)
