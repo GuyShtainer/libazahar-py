@@ -5,6 +5,7 @@
 
 #include "../source/control.h"
 #include "../source/record.h"
+#include "../source/texfill.h"
 
 static int g_fail;
 
@@ -131,6 +132,58 @@ static void test_sys(void)
           "sys line refuses no data and a small buffer");
 }
 
+static void test_view(void)
+{
+    laz_control c;
+    char buf[LAZ_LOG_LINE_MAX];
+    check(parse("", &c) == 0 && c.view == 0, "view off by default");
+    check(parse("view=1\n", &c) == 0 && c.view == 1 && control_hooks(&c, buf, sizeof(buf)) == 4 &&
+              strcmp(buf, "view") == 0, "view key parses and is listed");
+    check(parse("view=2\n", &c) == 1 && c.view == 0, "bad view value keeps the key off");
+    check(parse("cheatword=1\nkbd=1\nmotion=1\nstereo=1\nmic=1\nhome=1\nbp=1\nwatch=1\nsys=1\nsys_refuse=1\n"
+                "sys_allow_at=5\ncube=1\nview=1\n", &c) == 0 && control_hooks(&c, buf, sizeof(buf)) == 83 &&
+              strcmp(buf, "cheatword,kbd,motion,stereo,mic,home,bp,watch,sys,sys_refuse,sys_allow_at,cube,view") == 0,
+          "all thirteen hooks listed");
+}
+
+// The 14 fillings differ from each other (Azahar's dump writes equal bytes once), and no ETC1 colour word in the
+// differential mode leaves 0..31. The word is read here as the hardware's 64-bit number, not with texfill's helper.
+static void test_texfill(void)
+{
+    static uint8_t data[LAZ_TEX_COUNT][LAZ_TEX_MAX_BYTES];
+    uint8_t *out[LAZ_TEX_COUNT];
+    for (int f = 0; f < LAZ_TEX_COUNT; f++) {
+        out[f] = data[f];
+    }
+    texfill_all(out);
+    for (unsigned a = 0; a < LAZ_TEX_COUNT; a++) {
+        for (unsigned b = a + 1u; b < LAZ_TEX_COUNT; b++) {
+            const uint32_t n = texfill_size(a) < texfill_size(b) ? texfill_size(a) : texfill_size(b);
+            check(memcmp(data[a], data[b], n) != 0, "two textures hold the same bytes");
+        }
+    }
+    uint32_t differential = 0;
+    for (unsigned f = LAZ_TEX_ETC1; f <= LAZ_TEX_ETC1A4; f++) {
+        const uint32_t block = f == LAZ_TEX_ETC1A4 ? 16u : 8u;
+        for (uint32_t at = block - 8u; at < texfill_size(f); at += block) {
+            uint64_t word = 0;
+            for (int i = 7; i >= 0; i--) {
+                word = word << 8 | data[f][at + (uint32_t)i];
+            }
+            if ((word >> 33 & 1u) == 0) {
+                continue;
+            }
+            differential++;
+            for (int low = 40; low <= 56; low += 8) {  // delta at 40, 48, 56; its base in the 5 bits above
+                const int delta = (int)((word >> low & 7u) ^ 4u) - 4;
+                const int second = (int)(word >> (low + 3) & 31u) + delta;
+                check(second >= 0 && second <= 31, "ETC1 differential colour leaves 0..31");
+            }
+        }
+    }
+    check(differential > 0, "no differential ETC1 word, so the rule was not exercised");
+}
+
 static void test_record(void)
 {
     laz_record r;
@@ -161,6 +214,8 @@ int main(void)
     test_record();
     test_hooks();
     test_sys();
+    test_view();
+    test_texfill();
     if (g_fail) {
         return 1;
     }

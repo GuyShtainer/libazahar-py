@@ -356,7 +356,7 @@ int main(void)
                 stencil_idle_frame();
             }
             stencil_exit();
-        } else if (g_ctl.mode3d && scene3d_init((int)g_ctl.stereo, (int)g_ctl.cube) != 0) {
+        } else if (g_ctl.mode3d && scene3d_init((int)g_ctl.stereo, (int)g_ctl.cube, (int)g_ctl.view) != 0) {
             put_event("scene3d init failed", 0, 0);
             rc = 1;
         } else {

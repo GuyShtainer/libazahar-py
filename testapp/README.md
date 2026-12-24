@@ -7,3 +7,25 @@ System keys (the lid, battery, steps, 3D slider and sleep checks; without them n
 - `sys_refuse=1`: `aptSetSleepAllowed(false)` at start.
 - `sys_allow_at=N`: `aptSetSleepAllowed(true)` at frame N.
 - `cube=1` (with `draw=3d`): every frame of the 3D scene also draws a 64 x 64 quad at x 40..104, y 88..152 (from the screen's bottom) with a cube map of six 8 x 8 RGBA8 faces, one colour each, in face order +X red, -X green, +Y blue, -Y yellow, +Z magenta, -Z cyan (in memory each texel is the bytes A B G R: the red face repeats `ff 00 00 ff`). The quad shows the +Z face. The texture list gives the face addresses.
+- `view=1` (with `draw=3d`): every frame of the 3D scene also draws 14 textured quads of 32 x 16, one per texture format, and two plain quads at two depths. Each texel covers one pixel (nearest filter, clamped), and the first row of a texture's memory is meant to be the quad's top row. No depth test or depth write for the 14; the app's alpha blend applies to them.
+  The bytes come from one xorshift32 (13, 17, 5) seeded with 2463534242, started once and running on across the 14 textures in format order, 4 bytes per step, low byte first (`source/texfill.h`). In ETC1 and ETC1A4 colour words in the differential mode whose second colour would leave 0..31, bit 33 is cleared.
+  Places on the top screen, in screen coordinates (top left corner, y from the top):
+
+| Format id | Name | x | y |
+|---|---|---|---|
+| 0 | RGBA8 | 280 | 184 |
+| 1 | RGB8 | 316 | 184 |
+| 2 | RGB5A1 | 352 | 184 |
+| 3 | RGB565 | 280 | 164 |
+| 4 | RGBA4 | 316 | 164 |
+| 5 | IA8 | 352 | 164 |
+| 6 | RG8 | 280 | 144 |
+| 7 | I8 | 316 | 144 |
+| 8 | A8 | 352 | 144 |
+| 9 | IA4 | 280 | 124 |
+| 10 | I4 | 316 | 124 |
+| 11 | A4 | 352 | 124 |
+| 12 | ETC1 | 280 | 104 |
+| 13 | ETC1A4 | 316 | 104 |
+
+  The two depth quads are 32 x 32 at screen y 58: x = 280 (vertex z 0.25, orange) and x = 316 (z 0.75, blue). They are drawn with depth test GEQUAL and depth write. **The one at x = 280 is meant to be nearer**: its depth values are larger than those at x = 316, and both differ from the cleared background (0).
