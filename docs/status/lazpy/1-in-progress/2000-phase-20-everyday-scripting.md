@@ -20,6 +20,10 @@ The tests of the phase 20 entry pass on the Mac and on Windows; a run with no ca
 - 2026-12-24 20:00 the plan is written (`docs/plans/phase-20.md` rev 1, 12 to 16 h, six lanes after one shared step); the fresh review started (opus, a32fd8bb0887626e5).
 - 2026-12-24 20:08 the review is back: go with changes, 4 blockers, 17 smaller findings, 7 nits, all accepted (`docs/reviews/p20-review.md`); the one revision started, with Guy's rule that every test is necessary, minimal and starts from the quickest state.
 - 2026-12-24 20:17 the plan is final (rev 2, green light): all 28 findings taken, live boots on the Mac cut from 24 to 7. Build briefs: `docs/briefs/p20-lanes.md`.
+- 2026-12-24 20:17 step S0, the shared base, started on branch `p20` (sonnet, af07b66cfe41a3e31).
+- 2026-12-24 20:26 step S0 is committed on branch `p20` (6e00766c, marked WIP): the splitter, the hooks and the thin methods; the gate test U5 passed on the unchanged code before any edit. Its fast test run is still open.
+- 2026-12-24 20:31 step S0 is done on `p20` (6e00766c, `docs/reviews/p20-s0-report.md`): fast tests 1369 passed, 39 skipped, 0 failed. Not proven: no emulator boot, the gate test U5 was never seen red, and some tests skipped because the worktree has no `build/`. Its diff is not read yet by the main session.
+- 2026-12-24 20:32 S0's diff read by the main session: it follows section 2 of the plan, nothing to change. U5 seen red with a planted `stop_every`, green again after the undo. Lanes can start from 6e00766c after main is merged into `p20`.
 
 ## Pointers
 - Plan: `docs/plans/phase-20.md`; its report `docs/reviews/p20-plan-report.md`; roadmap section `docs/plans/roadmap-2.md:163`
@@ -27,3 +31,5 @@ The tests of the phase 20 entry pass on the Mac and on Windows; a run with no ca
 
 ## Lessons and notes
 - Planned beside phase 19 since Guy raised the agent limits (2026-12-24 19:45). Phase 19 decides only whether video takes every frame.
+- For the lanes (from S0's report): a guest exit calls `self.close()` inside `_run_reply`, also under `run_quietly`, so L1's deferred close must cover it; `_split._stop_request` is "" while a part loop runs and None otherwise;
+  `nfc_wait_searching` in a callback returns 0 when the guest already searches (a gap in the plan). For phase 21: `changed("reg")` carries a stopped-thread id that `set_reg` refuses.

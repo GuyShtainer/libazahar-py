@@ -22,10 +22,13 @@ The tests of the phase 22 entry pass on the Mac, and on Windows with GDB where d
   Not tried: Thumb breakpoints, Windows, the `-i=mi` mode.
 - Source check (core patch 0020, not run): our watch hook fires after the load or store, while GDB on ARM expects the stop before it and
   steps once. So a GDB watch stop would show one instruction late. The plan decides: accept and document it, or hide the step in the server.
+- 2026-12-24 20:17 the planner started (opus, a1f4714e64ae69a09) on `docs/briefs/p22-plan.md`.
+- 2026-12-24 20:26 the plan is written, rev 1: `docs/plans/phase-22.md` (4 lanes, 7 tests without a boot, 2 boots on the Mac and 1 on the PC, 11 to 14 hours; `docs/reviews/p22-plan-report.md`). Not reviewed yet. It corrects the source check above: with `exact_watch=True` a watch stop already comes before the access.
 
 ## Pointers
-- Plan section: `docs/plans/roadmap-2.md:201`
+- Plan: `docs/plans/phase-22.md`; its section in the roadmap: `docs/plans/roadmap-2.md:201`
 - Review: none yet (the roadmap's: `docs/reviews/roadmap-2-review.md`)
 
 ## Lessons and notes
 - Needs phase 19's unwind and code-write answers and phase 20's batch splitter.
+- For its review: capstone is not installed on the Mac (one `pip install`, needed by lane D only), and nobody has looked whether the PC has `arm-none-eabi-gdb`.

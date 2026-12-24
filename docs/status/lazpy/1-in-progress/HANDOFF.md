@@ -1,49 +1,45 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-24 20:15 (main loop)
+As of: 2026-12-24 20:51 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-| What | Where | Agent id | It stops when |
-|---|---|---|---|
-| laz-1900: lane D, doc fixes and the two .cxi/.cia checks (sonnet) | .claude/worktrees/p19-d | ace3ed33b76d08e0b | its report /tmp/libazahar-py-p19-d-report.md |
-| laz-1900: lane T2, does saving change the run (sonnet) | .claude/worktrees/p19-t2 | ac73cdf8d7528cf8c | its report /tmp/libazahar-py-p19-t2-report.md |
-| laz-1900: lane T3, cost of a picture per frame (sonnet) | .claude/worktrees/p19-t3 | ac7e9a81c56a1b584 | its report /tmp/libazahar-py-p19-t3-report.md |
-| laz-2300: legal consult for phases 23 and 26 (opus) | main checkout, no commit | a39cab75cc8d70e88 | docs/research/legal-phase-23-26.md is written |
-| laz-2000: the one revision of the phase 20 plan (opus) | main checkout, no commit: docs/plans/phase-20.md | a73e41b59305411a7 | it replies; the plan says rev 2 |
+Nothing runs. Finished and not merged: branch p20 at 6e00766c (phase 20, step S0).
 
+The weekly usage limit cut an agent on 2026-12-24 20:21; the notice names Dec 28, 14:00 (Asia/Jerusalem) as the reset. Start no new agent before that, unless Guy says so.
+Cut then, to be resumed with SendMessage and not started again: laz-2300's planner (opus, a1dc3d462d1e80d13, brief docs/briefs/p23-plan.md); it had written no file.
 laz-500 stays open for asks from other projects. No job runs on GitHub.
 
 ## Next steps, in order
 Limits for this session (Guy 2026-12-24 19:45): "I give you 1 more expensive agent and 6 more cheap ones. So you can plan and do phases in parallel": 2 opus and
 12 sonnet or haiku at once. Keep both opus slots on real work. Guy's test rule for every brief (20:07): each test necessary, the set minimal, started from the quickest state.
-1. For each lane that reports: read its diff and report, move the report to docs/reviews/, merge with --no-ff, remove its worktree and its row in docs/storage/in-use.tsv, write item 1900's Evidence and the hours row.
-   Lane D goes first: L5 and the docs step of phase 20 wait for it.
-2. When T2 and T3 are in too (T1 is merged): brief and dispatch the PC run (docs/plans/phase-19.md, section 6, R-pc). The PC tree is ready; how to ship files and start a job: runs/p19/pc/report.md, "Next agent". Check the first log
-   rows of tools/quiet_run.py: its Windows branch has never run (docs/reviews/p19-b-report.md). The private test runs last on the PC; its Rev 2 section wins (runs/p19/side-test-plan.md); Guy allowed temporary pictures.
-3. Ask Guy when the Mac may be quiet for about 10 minutes, then run the Mac window (section 4 of the plan): M3, then M1.
-4. When the phase 20 revision is back: search it for private words, commit, do its step S0 on branch p20, then its lanes, side by side with 19 but outside the timing window.
-5. When the legal consult is back: commit it, put its answers into items 2300 and 2600. The next free opus slot: the plan of phase 22 (docs/research/gdb-packets.md, docs/research/unwind-tables.md, item 2200's notes),
-   then 21 once phase 19's state times are in.
-6. Results of 19 go to docs/research/phase-19-measurements.md; then confirm or change section 1 of the roadmap by section 7 of the plan. Phases follow each other without stopping.
-7. At phase 19's clean-up, clear about 250 MB of spent runs with ClearCache: runs/p19/scene/ try1 to try3, seed-wrong-save, repeat. Keep seed, core and try4.
+1. laz-1903 before phase 20's lanes L1 to L6: pictures cost 40 ms on Windows, the likely fix is a few lines in `host/vk.c` (the item says which). New host on both machines, then `tools/picture_cost.py` on the quiet PC. Its result sets `DEFAULT_EVERY` in `emulator.py` on p20.
+2. After the reset: resume the phase 23 planner; start one fresh opus review of docs/plans/phase-22.md (a brief like docs/briefs/p19-review.md, open points in section 6 of the plan), then its planner's one revision (a1f4714e64ae69a09).
+3. Phase 20: S0 is done (p20 at 6e00766c, docs/reviews/p20-s0-report.md; give each lane its interface points, in item 2000's notes). Its diff is read and right, U5 was seen red. Link build/ in each worktree too, merge main into p20 (it brings lane D's live.py), make the worktrees .claude/worktrees/p20-<lane> from p20 (link vendor and dl, add in-use rows) and dispatch L1 to L6 at once (docs/briefs/p20-lanes.md).
+   L5 owns live.py: give it laz-1902 too. Then LV, the gates of docs/plans/phase-20.md, its docs step, one as-built review (opus).
+4. Private side test (sonnet, brief runs/p19/side/brief.md, not in git), alone on the PC. After it, delete the PC tree D:/lazpy/p8/p19, which holds a game and save copy.
+5. Ask Guy when the Mac may be quiet for about 10 minutes, then run the Mac window (docs/plans/phase-19.md, section 4): M3, then M1. No lane builds or boots on the Mac meanwhile.
+6. Add the Mac's figures to docs/research/phase-19-measurements.md; then confirm or change section 1 of the roadmap by section 7 of the plan. The PC's state times are enough to start the plan of phase 21 in a free opus slot; it settles laz-1904 (slow file states, raw or file) first.
+7. After phase 22's revision, its lanes S0 and G1 may start beside phase 20 (new files only, no boot); D and B after S0.
+8. At phase 19's clean-up, clear about 250 MB of spent runs with ClearCache: runs/p19/scene/ try1 to try3, seed-wrong-save, repeat. Keep seed, core and try4.
+When merging a lane: commit main first, read diff and report, merge with --no-ff and -m, remove its worktree and its in-use row.
 
 Not granted: a push of new work, publishing, switching the PC's shared install (Guy 2026-12-24: leave it), deleting remote branches. No PC restart before asking 3DS-MCP.
 
 ## Waiting on Guy (only what blocks a step above)
-- The progress page online is from 2026-12-24 19:43 (version 1798134194-f0fb), before the nine phase items. Each publish needs his own yes; asked twice, no answer yet. It blocks nothing.
-- The PC has to stay on for step 2.
+- The progress page online is from 2026-12-24 19:43 (version 1798134194-f0fb), before the nine phase items. Each publish needs his own yes; asked, no answer yet. It blocks nothing.
+- The PC has to be on for steps 1 and 4; nothing runs there now.
 Ask later: delete GitHub's branches linux-ci and p9; why Windows Explorer on the PC grew to 52.8 GB twice (166 MB on 2026-12-24 18:15); `brew unpin openssl@3`; actionlint on the PC.
 Gen3D wasn't running: when it returns, tell it v1.6.0 is out, the PC has core lazpy.5, and its own save states need a check.
 The full list is generated into `docs/status/README.md`.
 
 ## Pointers
-- Items: 1900, 2000, 2200, 2300 and 2500 in this folder. Roadmap: docs/plans/roadmap-2.md. Open gaps: docs/research/feature-gap-2.md.
-- Phase 19: docs/plans/phase-19.md, lane briefs docs/briefs/p19-lanes.md, reports docs/reviews/p19-b-report.md and docs/reviews/p19-w-report.md. Working notes in runs/p19 (not in git; nothing private in it goes into a tracked file).
-- Phase 20: docs/plans/phase-20.md, docs/reviews/p20-review.md. Legal brief: docs/briefs/p23-legal.md.
+- Items: 1900, 2000, 2200, 2300 and 2500 in this folder; not started: 1902 (hang), 1903 (pictures), 1904 (file states). Roadmap: docs/plans/roadmap-2.md. Open gaps: docs/research/feature-gap-2.md.
+- Phase 19: docs/plans/phase-19.md, reports docs/reviews/p19-*.md. Working notes in runs/p19 (not in git; nothing private in it goes into a tracked file).
+- Phase 20: docs/plans/phase-20.md, docs/briefs/p20-lanes.md. Phase 22: docs/plans/phase-22.md. Legal conditions for 23 and 26: docs/research/legal-phase-23-26.md.
 - Guy's words on the roadmap: docs/status/lazpy/5-done/1800-roadmap-remaining-gaps.md.
 - The last release's scripts: runs/p17. State fixtures: runs/release-fixtures (Mac), D:/lazpy/p8/p17pre/fix (PC).
 - live-remote-out/ in the repo root is another project's; leave it.

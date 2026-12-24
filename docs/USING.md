@@ -613,7 +613,8 @@ no file: the SD card is left as it is (a file the guest wrote after the save sta
 must go back too. A tag on the reader is part of the state; a camera picture is not (the table in section 10). The save drains the guest as `save_state` does (`k` frames run, and the frame counters move on by
 `k`); the load puts the frame counters back to the saved ones, so 60 frames after a raw load give the same PNG hashes,
 log lines and `frames_run` as 60 frames after a `load_state` of a file saved at the same frame. The bytes are the
-core's whole state (hundreds of MB on a real game), so keep few of them. A buffer made by another app (its sha256 is in
+core's whole state, compressed by the core: 3.9 and 12.6 MB in the two real 3D scenes we measured. Saving and loading
+take time (0.3 to 7 s on record). A buffer made by another app (its sha256 is in
 the header; `LAZ_STATE_ANY_APP=1` overrides), cut, or damaged raises `StateError` and the guest keeps running as it was.
 The `bytes` are not checksummed beyond the header's length check, the same as file states. Like the other new methods,
 these are reached through `libazahar.emulator.Emulator` until `__init__.py` exports them.

@@ -686,3 +686,14 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-24	laz-1900 lane T3: picture cost script, fault, rehearsal	phase-19	ac7e9a81c56a1b584	sonnet	build	build	20:11	20:16	0.08	task duration 301 s
 2026-12-24	laz-2000 plan revision, rev 2	phase-20	a73e41b59305411a7	opus	plan	process	20:08	20:15	0.13	task duration 466 s
 2026-12-24	laz-2000 rev 2 read, build briefs, T3 merged, brief of the phase 22 plan	phase-20	main	opus	main	process	20:15	20:17	0.04	date
+2026-12-24	laz-2300 legal consult for phases 23 and 26	phase-23	a39cab75cc8d70e88	opus	consult	process	20:06	20:17	0.17	task duration 616 s
+2026-12-24	laz-1900 lane T2: save effect script, fault, the Mac's real run	phase-19	ac73cdf8d7528cf8c	sonnet	build	build	20:11	20:18	0.12	task duration 446 s
+2026-12-24	laz-1900 T2 read and merged, laz-2300 consult recorded, brief of its plan	phase-19	main	opus	main	process	20:17	20:20	0.05	date
+2026-12-24	laz-1900 lane D: doc fixes, .cxi and .cia checks (a hung test run inside)	phase-19	ace3ed33b76d08e0b	sonnet	build	build	20:07	20:25	0.30	transcript
+2026-12-24	laz-2200 plan of phase 22, rev 1	phase-22	a1f4714e64ae69a09	opus	plan	process	20:17	20:24	0.12	transcript
+2026-12-24	laz-2300 plan of phase 23, cut by the usage limit	phase-23	a1dc3d462d1e80d13	opus	plan	process	20:18	20:21	0.05	transcript
+2026-12-24	laz-1900 agents checked after the limit, the hang found and filed, D merged, lessons, handoff	phase-19	main	opus	main	process	20:20	20:26	0.10	date
+2026-12-24	laz-2000 step S0: shared base, gate test, fast tests	phase-20	af07b66cfe41a3e31	sonnet	build	build	20:17	20:31	0.24	transcript
+2026-12-24	laz-2000 S0 recorded, its diff read, gate test seen red	phase-20	main	opus	main	process	20:26	20:32	0.10	date
+2026-12-24	laz-1900 PC run: M2, M3 twice, M1	phase-19	a97fae8d47c0e7d6f	sonnet	measure	process	20:20	20:49	0.49	transcript
+2026-12-24	laz-1900 PC results recorded, picture cost traced to the host	phase-19	main	opus	main	process	20:49	20:51	0.03	date
