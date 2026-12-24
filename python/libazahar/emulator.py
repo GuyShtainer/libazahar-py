@@ -15,9 +15,10 @@ from array import array
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import _abi, _cfg, _cheats, _net_router, _paths, _slots, _split, _wav, elf as _elf, images
+from . import _abi, _appfile, _cfg, _cheats, _net_router, _paths, _slots, _split, _wav, elf as _elf, images
 from ._client import Wait, WorkerClient, reap_process
 from .debug import Breakpoints, Watchpoints
+from ._ncch import encrypted_error, is_refusal
 from ._picture_in import WHICH, camera_ids, load_picture
 from .errors import ArgumentError, BootError, GuestError, HostError, NeedsLazpyCore, StateError, refused_frame
 from .inputs import Buttons, Circle, CStick, Held, Motion, Item, Touch, _TouchUp, apply_item, check_buttons, fold, held_after
@@ -54,6 +55,10 @@ EVENT_CAMERA, EVENT_NFC_PLACE, EVENT_NFC_REMOVE = 1, 2, 3       # AZH_EV_* of ho
 Options = Union[Mapping[str, str], Sequence[Tuple[str, str]], None]
 Tag = Union[bytes, bytearray, memoryview, str, Path]
 Picture = Tuple[int, int, Optional[bytes]]                          # (width, height, rgb); (0, 0, None) is black
+# The core's own two sentences for an encrypted app (citra_libretro.cpp of Azahar 2126.2, retro_load_game).
+CORE_ENCRYPTED = ("must be decrypted before being used with Azahar",
+                  "This ROM is encrypted and must be decrypted before use with Azahar")
+BOOT_FOLDER = "libazahar-boot"          # in the workdir: the copy that boots for a .cia, patch= or mods=
 IN_GROUP_TEXT = "this copy is in a Wireless group: use link.run, or link.close() first"
 DeviceEvent = Tuple[int, int, int, int, int, Optional[bytes]]       # (frame, kind, cam, w, h, data): the worker's form
 
@@ -254,6 +259,15 @@ def _check_sd_file(name: str) -> str:
     return name
 
 
+def _path_or_none(value: Any, name: str) -> Optional[Path]:
+    """A ``patch=`` or ``mods=`` argument as a resolved path."""
+    if value is None:
+        return None
+    if not isinstance(value, (str, os.PathLike)):
+        raise ArgumentError(f"{name} must be a path or None, not {type(value).__name__}")
+    return Path(value).resolve()
+
+
 def _check_sd_seed(sd_seed: Union[str, Path, None]) -> None:
     if sd_seed is None:
         return
@@ -385,10 +399,16 @@ class Emulator:
     ``nfc`` (core lazpy.5) is a plain NFC tag (540 bytes, or the path of a tag file) on the reader from the start; see
     :meth:`nfc_place`. A tag file is only read, never written. Both are checked before anything boots. With ``state=`` the
     state's own tag comes back, so ``Emulator(state=S, nfc=T)`` is refused (StateError) when S holds a tag; the pictures are
-    not in a state: pass ``camera=`` again. Raises ArgumentError (also a ValueError; includes a missing
+    not in a state: pass ``camera=`` again.
+    ``app`` may be an unencrypted homebrew ``.cia``: its first program boots from a copy in ``<workdir>/libazahar-boot/``.
+    ``patch`` (an IPS or BPS file) is applied to such a copy: use it on an app you built or are allowed to change.
+    ``mods`` is a folder of replaced files for a ``.cxi`` or ``.cia``: ``romfs/<path>`` and one of ``code.bin``,
+    ``code.ips``, ``code.bps`` (USING 12m). ``app`` and ``title`` stay those of the file you named, which is never
+    changed; :attr:`save_dir` is where the app's save data lies. Raises ArgumentError (also a ValueError; includes a missing
     ``sd_seed`` folder), BootError, HostError (includes an unreadable profile), SlotTimeout, HostTimeout, HostCrashed.
     """
 
+    _boot_app: Optional[Path] = None        # the file that boots; None (test doubles): the app itself
     _stereo = False         # the class default: test doubles built without __init__ read it
     _option_pairs: Sequence[Tuple[str, str]] = ()       # every core option of this boot, the last one of a name wins
     _mic = False                # True when booted with mic= (the host then answers the core's microphone request)
@@ -417,7 +437,8 @@ class Emulator:
                  keyboard_text: Optional[str] = None, motion: bool = False, stereo: bool = False,
                  mic: Union[str, Path, None] = None, home: bool = False, exact_watch: bool = False,
                  camera: Any = None, nfc: Optional[Tag] = None, username: Optional[str] = None,
-                 birthday: Optional[Tuple[int, int]] = None, _group: Optional[_Group] = None) -> None:
+                 birthday: Optional[Tuple[int, int]] = None, patch: Union[str, Path, None] = None,
+                 mods: Union[str, Path, None] = None, _group: Optional[_Group] = None) -> None:
         self.timeout = _seconds(timeout, "timeout")
         self.boot_timeout = _seconds(boot_timeout, "boot_timeout")
         self._app = Path(app).resolve()
@@ -452,6 +473,11 @@ class Emulator:
         self._home = _flag(home, "home")
         self._exact_watch = _flag(exact_watch, "exact_watch")
         self._mic_check(mic)
+        patch, mods = _path_or_none(patch, "patch"), _path_or_none(mods, "mods")
+        if patch is not None and not patch.is_file():       # before fresh_sd empties anything
+            raise ArgumentError(f"patch: {patch} is not a file")
+        if mods is not None and not mods.is_dir():
+            raise ArgumentError(f"mods: {mods} is not a folder")
         self._camera_boot = _boot_pictures(camera)
         self._nfc_boot = _tag_bytes(nfc) if nfc is not None else None
         self._group = _group
@@ -472,6 +498,9 @@ class Emulator:
             sd_was_empty = _is_empty_folder(self._sd)       # also after fresh_sd
         except OSError as exc:
             raise HostError(f"cannot make the working folder {folder}: {exc.strerror or exc}") from exc
+        self._prepare_app(patch, mods, sd_seed)
+        if patch is not None and elf is None:
+            self._symbols = MappingProxyType(self._load_symbols(None))      # those of the patched copy
         self._mic_raw = self._workdir / "mic.raw"
         mic_feed = self._mic_make(mic) if mic is not None else None
         fresh_config = not _cfg.config_file(self._workdir).is_file()     # a first boot must make it (see _second_boot)
@@ -499,8 +528,31 @@ class Emulator:
             self.close()
             if fresh_config and state is None and _group is not None:
                 _cfg.config_file(self._workdir).unlink(missing_ok=True)     # its ids may be random: the next open is a first one
-            self._client.annotate(exc)
+            if not is_refusal(exc):         # that text stands alone: no "(evidence: ...)" behind it
+                self._client.annotate(exc)
             raise
+
+    def _prepare_app(self, patch: Optional[Path], mods: Optional[Path], sd_seed: Union[str, Path, None]) -> None:
+        """Set ``_boot_app``: the user's own file, or the copy in the workdir that boots in its place."""
+        changed = patch is not None or mods is not None
+        if changed:
+            self._check_overrides(self._app, sd_seed)
+        self._boot_app = _appfile.prepare(self._app, self._workdir / BOOT_FOLDER, patch, mods)
+        if changed:             # a patch may change the title id, and the core goes by the copy's
+            self._check_overrides(self._boot_app, sd_seed)
+
+    def _check_overrides(self, app: Path, sd_seed: Union[str, Path, None]) -> None:
+        """Refuse the core's own replaced files for the title id of ``app``."""
+        try:
+            title_id = title_info(app).title_id
+        except ArgumentError:
+            title_id = None             # an .elf has no program id
+        _appfile.check_other_overrides(title_id, self._workdir, self._sd, None if sd_seed is None else Path(sd_seed))
+
+    @property
+    def _booted(self) -> Path:
+        """The file the core gets: the prepared copy when there is one."""
+        return self._app if self._boot_app is None else self._boot_app
 
     def _new_client(self) -> WorkerClient:
         return WorkerClient(self._workdir, self._workdir / "host.map", self._workdir / "host.log", self._env,
@@ -522,7 +574,7 @@ class Emulator:
         patched, or the originals restored for the one that is None. A fresh workdir has no config file yet: see
         _second_boot."""
         try:
-            title_id = title_info(self._app).title_id or 0
+            title_id = title_info(self._booted).title_id or 0
         except ArgumentError:
             title_id = 0            # a .3dsx or .elf has no program id: the core uses 0
         _cheats.place(self._workdir, title_id, cheats)
@@ -570,7 +622,7 @@ class Emulator:
             return self._read_symbols(Path(elf))
         if self._app.suffix.lower() == ".elf":
             try:
-                return self._read_symbols(self._app)
+                return self._read_symbols(self._booted)
             except _elf.NoSymbolTable:
                 return {}
             except ArgumentError as exc:
@@ -646,10 +698,15 @@ class Emulator:
         self._client.spawn(self.boot_timeout)
         self._finalizer = weakref.finalize(self, reap_process, self._client.proc)
         args = (str(core_file), str(self._workdir / "sys"),
-                str(self._workdir / "host.log"), str(self._workdir / "host.map"), pairs, str(self.app),
+                str(self._workdir / "host.log"), str(self._workdir / "host.map"), pairs, str(self._booted),
                 str(Path(state).resolve()) if state is not None else None, lazpy_pairs,
                 str(self._mic_boot) if self._mic_boot is not None else None, self._debug_boot_options())
-        _, stats = self._client.request("start", args, Wait(total=self.boot_timeout))
+        try:
+            _, stats = self._client.request("start", args, Wait(total=self.boot_timeout))
+        except BootError as exc:
+            if any(sentence in str(exc) for sentence in CORE_ENCRYPTED):
+                raise encrypted_error(self._app) from None      # also the kinds only the core can look into
+            raise
         self._is_lazpy = bool(stats["is_lazpy_core"])
         self._place_boot_devices()
         if sd_seed is not None and state is not None:
@@ -697,6 +754,20 @@ class Emulator:
     def sd(self) -> Path:
         """The emulated SD card's folder."""
         return self._sd
+
+    @property
+    def save_dir(self) -> Optional[Path]:
+        """Where the running app's save data lies on the emulated SD card. It may not exist before the app makes its
+        save. None for an app without a title id (``.3dsx``, ``.elf``): its files are on :attr:`sd`."""
+        try:
+            title_id = title_info(self._booted).title_id
+        except ArgumentError:
+            title_id = None
+        if title_id is None:
+            return None
+        zeros = "0" * 32
+        return (self._sd / "Nintendo 3DS" / zeros / zeros / "title" / f"{title_id >> 32:08x}"
+                / f"{title_id & 0xFFFFFFFF:08x}" / "data" / "00000001")
 
     @property
     def pid(self) -> int:
