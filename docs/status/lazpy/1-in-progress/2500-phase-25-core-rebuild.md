@@ -33,6 +33,7 @@ The tests of the phase 25 entry pass for every row that ships, the full suite pa
 - 2026-12-24 22:56 the core join: 18 names added (39 in the export list on `p25`), all 36 patches and 14 stacks with parts left out apply at `--fuzz 0`, "lazpy sleep rule: all checks passed"; nothing linked yet, the Mac dev build is next (runs/p25/join/build.sh)
 - 2026-12-24 22:59 lane G (Python controls) is merged into `p25` (15adf051): "1 passed", its fault red; no emulator (`docs/reviews/p25-g-report.md`). Step P2 (`emulator.py`, `errors.py`) started from there. An opus review of the joined core patches runs beside it.
 - 2026-12-24 23:06 the Mac dev build of the joined core passes (build rc=0, 39 `lazpy_` names), not booted yet; step P2 is built and read (`p25-g` 7dc0ed58, 8 passed, `docs/reviews/p25-p2-report.md`), not merged yet.
+- 2026-12-24 23:09 step P2 is merged into `p25` (66d9af24): 8 passed, 7 deselected. The review of the joined core patches is in (`docs/reviews/p25-core-review.md`): go with changes, no blocker, 1 should, 4 nits, all accepted; fix brief `docs/briefs/p25-fixes.md`. A second Mac dev build follows the fixes, before the Windows build.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:248`

@@ -112,7 +112,5 @@ runs/p21	laz-2100 phase 21 measurement	2026-12-24	phase 21 closed
 .claude/worktrees/p25	laz-2500 phase 25 integration branch	2026-12-24	phase 25 is merged
 runs/p25	laz-2500 dev core tree, lazpy.5 core, lane logs	2026-12-24	phase 25 closed
 runs/p26	laz-2600 phase 26 lane logs	2026-12-24	phase 26 closed
-.claude/worktrees/p24-t1	laz-2400 phase 24 lane T1	2026-12-24	the lane is merged
-.claude/worktrees/p25-g	laz-2500 phase 25 step P2	2026-12-24	the lane is merged
 .claude/worktrees/p26	laz-2600 phase 26 integration branch	2026-12-24	phase 26 is merged
 runs/p24	laz-2400 release 1.7.0 work folder	2026-12-24	phase 24 closed
