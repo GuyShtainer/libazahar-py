@@ -105,6 +105,5 @@ runs/p17	laz-1700 logs and scripts of the v1.6.0 release, win32 state fixture, t
 runs/p18	laz-1800 roadmap working notes	2026-12-24	roadmap phases closed
 runs/p19	laz-1900 phase 19 working notes and logs	2026-12-24	phase 19 closed
 .claude/worktrees/p19-d	laz-1900 lane D: docs and the two .cxi/.cia checks	2026-12-24	the lane is merged
-.claude/worktrees/p19-t2	laz-1900 lane T2: save effect	2026-12-24	the lane is merged
 .claude/worktrees/p20	laz-2000 phase 20 integration branch, step S0	2026-12-24	phase 20 is merged
 runs/p20	laz-2000 phase 20 working notes and logs	2026-12-24	phase 20 closed

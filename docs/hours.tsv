@@ -687,3 +687,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-24	laz-2000 plan revision, rev 2	phase-20	a73e41b59305411a7	opus	plan	process	20:08	20:15	0.13	task duration 466 s
 2026-12-24	laz-2000 rev 2 read, build briefs, T3 merged, brief of the phase 22 plan	phase-20	main	opus	main	process	20:15	20:17	0.04	date
 2026-12-24	laz-2300 legal consult for phases 23 and 26	phase-23	a39cab75cc8d70e88	opus	consult	process	20:06	20:17	0.17	task duration 616 s
+2026-12-24	laz-1900 lane T2: save effect script, fault, the Mac's real run	phase-19	ac73cdf8d7528cf8c	sonnet	build	build	20:11	20:18	0.12	task duration 446 s
+2026-12-24	laz-1900 T2 read and merged, laz-2300 consult recorded, brief of its plan	phase-19	main	opus	main	process	20:17	20:20	0.05	date

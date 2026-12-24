@@ -34,6 +34,8 @@ Each row of the phase 19 table has its answer and log in docs/research, and sect
 - 2026-12-24 20:14 M6 on the PC (run 20:12:52 to 20:12:54, rc 0, PASS): the same answer and the same rows as the Mac, so it holds on x64 and arm64. Roadmap 3.5's route through the breakpoint list is needed and stays; the fix in the write export is not a must-have of phase 25. Not known: whether the add or the remove does it.
 - 2026-12-24 20:15 lane T1 merged (`tools/state_times.py`, `docs/reviews/p19-t1-report.md`): planted slowness red, a 2-round rehearsal of both scenes passed in 27 s on a loaded Mac, so none of its times count. Not run: Windows, the 4-minute stop, the LOADED verdict.
 - 2026-12-24 20:17 lane T3 merged (`tools/picture_cost.py`, `docs/reviews/p19-t3-report.md`): planted slowness red; even on a loaded Mac a run with a picture taken every frame stayed above 196 frames a second in both scenes (limit 60, one repeat). The 5-repeat run and Windows are still to come.
+- 2026-12-24 20:19 M2 on the Mac (lane T2, `tools/save_effect.py`, `docs/reviews/p19-t2-report.md`): saving a state, to a file or raw, changed nothing in all three scenes: pictures, sound, log rows, SD files and about 2,100 memory blocks equal the run without saves, and every save took 0 frames. Going back to frame 600 and running again gave the same pictures, log and SD files. Planted fault red, naming its block. One run per way. The script prints a difference after going back but does not fail on it (plan: it goes to phase 21). The PC is still to run.
+- 2026-12-24 20:20 the PC run (M2, M3, M1) started: sonnet, a97fae8d47c0e7d6f, brief `docs/briefs/p19-rpc.md`.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:146`
