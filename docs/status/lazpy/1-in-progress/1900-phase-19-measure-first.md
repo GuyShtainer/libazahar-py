@@ -39,6 +39,7 @@ Each row of the phase 19 table has its answer and log in docs/research, and sect
 - 2026-12-24 20:26 lane D merged (b2291bad, `docs/reviews/p19-d-report.md`): state sizes corrected, the help names .cxi and says a .cia cannot be run; 78 fast tests passed, docs_check PASS. M4 is complete on the Mac: 5 of 5 pictures equal between .3dsx and .cxi with draw=3d, planted draw=2d red (0 of 5), a .cia ends with exit code 3. Not run on Windows.
 - 2026-12-24 20:26 M2 on the PC (test app, 20:22): PASS, the same as the Mac: pictures, 2,098 log rows, SD files and 2,087 memory blocks equal, every save 0 frames. Its sound was all zero, so it says nothing there. M3 and M1 run there now as one job.
 - 2026-12-24 20:26 the weekly usage limit cut one agent at 20:21 (phase 23's planner; the notice names Dec 28, 14:00 as the reset). No new agents until then or until Guy says so.
+- 2026-12-24 20:51 the PC run is done (a97fae8d47c0e7d6f, `docs/reviews/p19-rpc-report.md`); figures in `docs/research/phase-19-measurements.md`. M3 FAIL on the quiet PC: a picture costs 40 ms, so one per frame gives 22 to 25 frames a second (limit 60) → laz-1903, with a very likely cause in `host/vk.c`. M1: one limit missed, a file save of the large app takes 4.8 s (limit 2), raw 0.6 s → laz-1904. No load over 10 s, so by the plan the phase order stands. Open: M3 and M1 on a quiet Mac, the private side test.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:146`

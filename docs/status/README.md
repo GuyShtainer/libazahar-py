@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-24 20:32
+asof: 2026-12-24 20:51
 ---
 # libazahar-py status: read this first
 
@@ -18,7 +18,7 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 ## Next
 - Nine phases for every remaining gap, planned, reviewed and revised on 2026-12-24 (`docs/plans/roadmap-2.md`): measure first; callbacks and video;
   rewind; debugging tools; game patches; release 1.7.0; one core rebuild (lid, battery, POWER, single sound channels); viewers; release 1.8.0.
-- Now: phase 19's last timings run on the PC; phase 20's base and the plan of phase 22 are written; the rest waits for the usage limit (Dec 28, 14:00).
+- Now: phase 19's PC timings are in (pictures and file states are slow on Windows, laz-1903 and 1904); phase 20's base and the plan of phase 22 are written; the rest waits for the usage limit (Dec 28, 14:00).
   First answers: saving a state did not change the run (Mac and PC); a changed instruction in a running app takes effect only after a breakpoint is added and removed (Mac and PC).
 - Fixed on `main`, goes out with 1.7.0: the memory search skipped the linear heap, an area every app uses.
 
@@ -42,7 +42,7 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 - in-progress: `docs/status/lazpy/1-in-progress/2200-phase-22-debugger.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2300-phase-23-patches-and-cia.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2500-phase-25-core-rebuild.md`
-- files: 0 in `3-waiting-on-guy/`, 5 in `4-not-started/`, 134 in `5-done/`, 0 in `6-parked/`
+- files: 0 in `3-waiting-on-guy/`, 7 in `4-not-started/`, 134 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)
