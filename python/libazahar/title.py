@@ -1,9 +1,10 @@
 """Title information of a 3DS app: the names in its SMDH, and the ids of an NCCH (docs/USING.md section 2a, ``info``).
 
 Standard library only. A ``.3dsx`` carries an SMDH when its extended header says so; a ``.cia`` carries one in its
-meta block; a ``.cxi`` or ``.3ds`` is read best effort from the NCCH header (the names of an encrypted ExeFS stay
-unread). The file is untrusted input: nothing in it runs, and every offset and size is checked against the file
-before a slice is taken. An unreadable or unknown file is an ``ArgumentError`` that names the path.
+meta block, else its first program's icon is used; a ``.cxi`` or ``.3ds`` gives the ids of its NCCH header and the
+names of its icon (an encrypted program gives ids only: nothing is decrypted). The file is untrusted input: nothing
+in it runs, and every offset and size is checked against the file before it is used. An unreadable or unknown file
+is an ``ArgumentError`` that names the path; a damaged part of a known one leaves its fields empty.
 """
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Union
 
+from ._ncch import Cia, Ncch
 from .errors import ArgumentError
 
 __all__ = ["TitleInfo", "title_info"]
@@ -27,13 +29,12 @@ _3DSX_MAGIC = b"3DSX"
 _3DSX_BASE_HEADER = 0x20             # a header this long has no SMDH
 _3DSX_EXT_HEADER = 0x2C              # then: smdh offset u32, smdh size u32, romfs offset u32 (at 0x20, 0x24, 0x28)
 _NCCH_MAGIC_AT = 0x100
-_NCCH_MIN = 0x200
 _NCSD_PART_TABLE = 0x120             # partition 0: offset and size in media units of 0x200
 _MEDIA_UNIT = 0x200
 _CIA_META_SMDH = 0x400               # the SMDH sits this far into the CIA meta block
-_CIA_ALIGN = 64
 _CIA_HEADER_SIZE = 0x2020
-_MAX_HEAD = 64 << 20                  # bytes read from the start of the file: every field sits in them
+_MAX_HEAD = 64 << 20                  # bytes of a .3dsx read from its start: its fields sit in them
+_HEAD = _NCSD_PART_TABLE + 8         # enough to know the kind, and an NCSD's partition 0
 
 
 @dataclass(frozen=True)
@@ -96,58 +97,76 @@ def _from_3dsx(path: Path, data: bytes) -> TitleInfo:
     return TitleInfo(path, "3dsx", short, long_, publisher)
 
 
-def _from_ncch(path: Path, data: bytes, kind: str = "ncch") -> TitleInfo:
-    if len(data) < _NCCH_MIN or data[_NCCH_MAGIC_AT:_NCCH_MAGIC_AT + 4] != b"NCCH":
-        raise ArgumentError(f"{path} has no NCCH header")
-    title_id = struct.unpack_from("<Q", data, 0x118)[0]
-    code = data[0x150:0x160].split(b"\0", 1)[0].decode("ascii", errors="replace")
-    return TitleInfo(path, kind, title_id=title_id, product_code=code)
+def _names(ncch: Ncch) -> tuple:
+    """(short, long, publisher) from the program's icon; empty for an encrypted or damaged one."""
+    try:
+        return _smdh_titles(ncch.icon())
+    except ArgumentError:
+        return "", "", ""
 
 
-def _from_ncsd(path: Path, data: bytes) -> TitleInfo:
-    if len(data) < _NCSD_PART_TABLE + 8:
+def _from_ncch(path: Path, kind: str = "ncch", at: int = 0) -> TitleInfo:
+    ncch = Ncch(path, at)
+    return TitleInfo(path, kind, *_names(ncch), title_id=ncch.title_id, product_code=ncch.product_code)
+
+
+def _from_ncsd(path: Path, head: bytes) -> TitleInfo:
+    if len(head) < _NCSD_PART_TABLE + 8:
         raise ArgumentError(f"{path} is too short for an NCSD header")
-    units, size_units = struct.unpack_from("<II", data, _NCSD_PART_TABLE)
-    inner = _slice(data, units * _MEDIA_UNIT, min(size_units * _MEDIA_UNIT, _NCCH_MIN))
-    found = _from_ncch(path, inner)
-    return TitleInfo(path, "ncsd", title_id=found.title_id, product_code=found.product_code)
+    units, size_units = struct.unpack_from("<II", head, _NCSD_PART_TABLE)
+    if not size_units:
+        raise ArgumentError(f"{path} has no NCCH header")
+    return _from_ncch(path, "ncsd", units * _MEDIA_UNIT)
 
 
-def _align(value: int) -> int:
-    return (value + _CIA_ALIGN - 1) // _CIA_ALIGN * _CIA_ALIGN
+def _meta_smdh(cia: Cia) -> bytes:
+    """The SMDH of the meta block behind the contents; ``b""`` when the file does not hold one."""
+    at = cia.meta_offset + _CIA_META_SMDH
+    if cia.meta_size < _CIA_META_SMDH + SMDH_MIN_BYTES or at + SMDH_MIN_BYTES > cia.path.stat().st_size:
+        return b""
+    with cia.path.open("rb") as handle:
+        handle.seek(at)
+        return handle.read(SMDH_MIN_BYTES)
 
 
-def _from_cia(path: Path, data: bytes) -> TitleInfo:
-    if len(data) < 0x20:
+def _from_cia(path: Path) -> TitleInfo:
+    if path.stat().st_size < 0x20:
         raise ArgumentError(f"{path} is too short for a CIA header")
-    header, _type, _version, certs, ticket, tmd, meta = struct.unpack_from("<IHHIIII", data, 0)
-    at = _align(header)
-    for part in (certs, ticket, tmd):
-        at = _align(at + part)
-    short, long_, publisher = "", "", ""
-    if meta >= _CIA_META_SMDH + SMDH_MIN_BYTES:
-        content = _align(at + meta)
-        short, long_, publisher = _smdh_titles(_slice(data, at + _CIA_META_SMDH, content - at - _CIA_META_SMDH))
-    return TitleInfo(path, "cia", short, long_, publisher)
+    try:
+        cia = Cia(path)
+    except ArgumentError:
+        return TitleInfo(path, "cia")
+    names = _smdh_titles(_meta_smdh(cia))
+    title_id, product_code = None, ""
+    try:
+        title_id = cia.title_id
+        program = Ncch(path, cia.program_offset)
+        title_id, product_code = program.title_id, program.product_code
+        if not names[0] and not any(c.encrypted for c in cia.contents if c.index == 0):
+            names = _names(program)
+    except ArgumentError:
+        pass                          # a broken title metadata or program: what was read so far stands
+    return TitleInfo(path, "cia", *names, title_id=title_id, product_code=product_code)
 
 
 def title_info(app: Union[str, Path]) -> TitleInfo:
     """Read ``app`` and return its :class:`TitleInfo`.
 
-    Reads the first 64 MiB only. Raises ``ArgumentError`` when the file is missing or neither a 3DSX, a CIA, a CXI nor a 3DS file
-    (an ``.elf`` has no title: it is refused too). A known file with no SMDH gives empty titles, not an error.
+    Reads only the parts it needs (of a ``.3dsx``, the first 64 MiB). Raises ``ArgumentError`` when the file is
+    missing or neither a 3DSX, a CIA, a CXI nor a 3DS file (an ``.elf`` has no title: it is refused too). A known file with no SMDH gives empty titles, not an error.
     """
     path = Path(app)
     if not path.is_file():
         raise ArgumentError(f"app {path} is not a file")
     with path.open("rb") as handle:
-        data = handle.read(_MAX_HEAD)
-    if data[:4] == _3DSX_MAGIC:
-        return _from_3dsx(path, data)
+        data = handle.read(_HEAD)
+        if data[:4] == _3DSX_MAGIC:
+            data += handle.read(_MAX_HEAD - len(data))
+            return _from_3dsx(path, data)
     if data[_NCCH_MAGIC_AT:_NCCH_MAGIC_AT + 4] == b"NCCH":
-        return _from_ncch(path, data)
+        return _from_ncch(path)
     if data[_NCCH_MAGIC_AT:_NCCH_MAGIC_AT + 4] == b"NCSD":
         return _from_ncsd(path, data)
     if len(data) >= 4 and struct.unpack_from("<I", data, 0)[0] == _CIA_HEADER_SIZE:
-        return _from_cia(path, data)
+        return _from_cia(path)
     raise ArgumentError(f"{path} is not a 3DSX, CIA, CXI or 3DS file")
