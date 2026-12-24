@@ -70,11 +70,31 @@ def test_domains_names_runs_and_stack():
         mem.domain("nope")
 
 
-def test_no_alias_window_is_probed():
+def test_windows_never_overlap():
+    spans = sorted((base, end) for _, base, end in memmod._WINDOWS)
+    assert all(end <= base for (_, end), (base, _) in zip(spans, spans[1:]))
+
+
+@pytest.mark.parametrize("base", (0x14000000, 0x30000000))
+def test_the_linear_heap_is_found_in_either_window(base):
+    mem = make({0x08000000: bytearray(PAGE), base: bytearray(2 * PAGE)})
+    mem.guest.runs[base][PAGE + 8:PAGE + 14] = b"needle"
+    assert mem.domain("linear") == Domain("linear", base, 2 * PAGE)
+    assert list(mem.search(b"needle")) == [base + PAGE + 8]                  # the default search covers it
+
+
+def test_a_window_name_searches_all_its_runs():
     mem = standard()
-    mem.domains()
-    assert mem.guest.probes == len(memmod._WINDOWS)
-    assert all(not 0x30000000 <= w[1] < 0x40000000 for w in memmod._WINDOWS)
+    for base in (0x08000000, 0x08010000):
+        mem.guest.runs[base][16:22] = b"needle"
+    assert list(mem.search(b"needle", domain="heap")) == [0x08000010, 0x08010010]
+    assert list(mem.search(b"needle", domain="heap.2")) == [0x08010010]
+
+
+def test_runs_in_both_linear_windows_get_their_own_names():
+    mem = make({0x14000000: bytearray(PAGE), 0x30000000: bytearray(PAGE)})
+    assert [d.name for d in mem.domains()] == ["linear", "linear.2"]
+    assert len(mem._select("linear")) == 2
 
 
 def test_domains_cached_then_dropped():

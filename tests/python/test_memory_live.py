@@ -234,6 +234,23 @@ def test_m4_unmapped_memory(host_paths, lazpy_core, workdir, seed):
         assert emu.run(1).stopped_by == "frames"
 
 
+def test_m8_default_search_covers_the_linear_heap(host_paths, lazpy_core, workdir, seed):
+    """The linear heap of a .3dsx sits at 0x30000000; v1.6.0 did not list or search it."""
+    emu, _, _ = boot(host_paths, lazpy_core, workdir, seed)
+    with emu:
+        linear = emu.memory.domain("linear")
+        assert linear.base == 0x30000000
+        marker = b"LAZ-LINEAR-PROBE"
+        at = linear.end - 64
+        old = emu.memory.read(at, len(marker))
+        assert list(emu.memory.search(marker)) == []
+        emu.memory.write(at, marker)
+        found = emu.memory.search(marker)
+        emu.memory.write(at, old)
+        assert list(found) == [at]
+        note(f"m8: linear 0x{linear.base:08x}+{linear.size}, the default search read {found.bytes_scanned} bytes")
+
+
 def test_m5_stock_core_refuses(host_paths, stock_core, workdir, seed):
     emu, glob, _ = boot(host_paths, stock_core, workdir, seed)
     with emu:

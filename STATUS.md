@@ -237,6 +237,9 @@ skip when there is no test-app ELF, a longer boot wait, and the cross-system sta
   finds none unless one is put at `cert.pem` in that folder (not tested). Homebrew tests do not need it.
 - On Windows each state load leaves about two Semaphore handles open in the core (laz-829); a long run of loads in one
   instance grows its handle count. A test tracks it; the fix needs a core patch.
+- v1.6.0 and earlier: `memory.domains()` and the default `memory.search()` miss the linear heap of every `.3dsx` (it sits at
+  0x30000000), and `search(domain="heap")` covers only the heap's first run. Reads and writes by address work. Fixed on
+  `main` (laz-1901), not in a release yet.
 - `python -m libazahar doctor` shows `pid unknown` for held slots on Windows.
 - `azhost` has no `--help`; an unknown first argument prints the usage and exits with 2.
 - The promise (semantic versioning from 1.0.0): until 2.0, the Python API, the C functions in `host/azhost.h`, the

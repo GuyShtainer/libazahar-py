@@ -26,12 +26,13 @@ _CHUNK = _abi.AZH_MEM_MAX_LEN - 4096     # search chunk size; _scan shrinks it s
 _MAX_PATTERN = 4096                      # longest bytes pattern a search takes (the overlap must leave room in a read)
 _NARROW_GAP = 256                        # narrow() reads one span for addresses closer than this
 _MODES = ("changed", "unchanged", "increased", "decreased", "equal")
-# (name, first address, end address): the guest windows of src/core/memory.h. The IPC mapping, the plugin framebuffer
-# and the aliases (the 0x30000000 new-linear window, the old linear alias of FCRAM) are not probed: no duplicates.
+# (name, first address, end address): the guest windows of src/core/memory.h. The linear heap has two
+# windows and the kernel gives an app one of them: 0x30000000 for kernel version 0x22C (system 8.0.0) and later, which
+# is every .3dsx, 0x14000000 before. The IPC mapping and the plugin framebuffer are not probed.
 _WINDOWS = (("image", 0x00100000, 0x04000000), ("heap", 0x08000000, 0x10000000), ("shared", 0x10000000, 0x14000000),
             ("linear", 0x14000000, 0x1C000000), ("extra", 0x1E800000, 0x1EC00000), ("vram", 0x1F000000, 0x1F600000),
             ("dsp", 0x1FF00000, 0x1FF80000), ("config", 0x1FF80000, 0x1FF81000), ("sharedpage", 0x1FF81000, 0x1FF82000),
-            ("tls", 0x1FF82000, 0x20000000))
+            ("tls", 0x1FF82000, 0x20000000), ("linear", 0x30000000, 0x40000000))
 _STACK_ADDR = 0x0FFFC000                 # the main thread's stack run sits inside the heap window and is named "stack"
 _DEFAULT_WINDOWS = ("image", "heap", "stack", "shared", "linear", "tls")     # VRAM, DSP, config, shared page: IO-like (D3)
 
@@ -283,17 +284,17 @@ class Memory:
             if self._probe is None:
                 raise ArgumentError("this Memory has no probe: domains need an Emulator")
             found: List[Domain] = []
+            counts: Dict[str, int] = {}                  # by name, not by window: "linear" has two windows
             for name, base, end in _WINDOWS:
                 pages = (end - base) // _PAGE
                 bitmap = self._probe(base, pages)
-                count = 0
                 for first, length in _runs(bitmap, pages):
                     addr = base + first * _PAGE
                     size = length * _PAGE
                     if name == "heap" and addr <= _STACK_ADDR < addr + size and addr + size == end:
                         found.append(Domain("stack", addr, size))
                         continue
-                    count += 1
+                    count = counts[name] = counts.get(name, 0) + 1
                     found.append(Domain(name if count == 1 else f"{name}.{count}", addr, size))
             self._domains = tuple(found)
         return self._domains
@@ -316,7 +317,7 @@ class Memory:
             if isinstance(item, Domain):
                 chosen.append(item)
                 continue
-            hits = [d for d in every if d.name == item] or [d for d in every if d.name.split(".")[0] == item]
+            hits = [d for d in every if item in (d.name, d.name.split(".")[0])]
             if not hits:
                 raise ArgumentError(f"no domain {item!r}; have {', '.join(d.name for d in every) or 'none'}")
             chosen.extend(hits)

@@ -705,7 +705,8 @@ name or a name defined twice at different addresses is an `ArgumentError`; `emu.
 **Domains.** `emu.memory.domains()` returns the mapped guest memory as `Domain(name, base, size)` runs, by address;
 `emu.memory.domain("heap")` returns one. A window with several runs gets `heap`, `heap.2`, ...; the main thread's stack is
 `stack`. The names are `image`, `heap`, `stack`, `shared`, `linear`, `extra`, `vram`, `dsp`, `config`, `sharedpage`, `tls`.
-The list comes from a quiet page probe (no host.log lines) and skips alias windows, so no address appears twice. It is
+`linear` is the linear heap, at 0x30000000 for every `.3dsx` and at 0x14000000 for apps built for system versions before
+8.0.0; v1.6.0 and earlier list and search only the second place. The list comes from a quiet page probe (no host.log lines). It is
 cached and dropped on `run`, `load_state`, `load_raw_state` and `reset`. The stock core raises `NeedsLazpyCore`. `run --domains` prints
 `domain NAME base=0x... size=0x...` after the run (and `"domains"` in `--json`; absent after a guest exit).
 
