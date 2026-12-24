@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-24 19:55
+asof: 2026-12-24 19:57
 ---
 # libazahar-py status: read this first
 
@@ -18,7 +18,8 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 ## Next
 - Nine phases for every remaining gap, planned, reviewed and revised on 2026-12-24 (`docs/plans/roadmap-2.md`): measure first; callbacks and video;
   rewind; debugging tools; game patches; release 1.7.0; one core rebuild (lid, battery, POWER, single sound channels); viewers; release 1.8.0.
-- Now, side by side: the plans of phase 19 (measure first) and phase 20 (callbacks, freeze, keys, video).
+- Now, side by side: the review of the phase 19 plan (measure first), a check that the real 3D scene still loads, and the plan of phase 20 (callbacks, freeze, keys, video).
+- Fixed on `main`, goes out with 1.7.0: the memory search skipped the linear heap, an area every app uses.
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.

@@ -20,6 +20,8 @@ Each row of the phase 19 table has its answer and log in docs/research, and sect
 
 - 2026-12-24 19:49 unwind tables measured (`docs/research/unwind-tables.md`): our code and libctru have entries, newlib (114 functions in the test app) and libstdc++ none,
   9 to 11 libctru stubs have a wrong empty one. `.ARM.exidx` is not worth reading; phase 22 reads prologues instead (roadmap 3.4).
+- 2026-12-24 19:56 the plan is written, Rev 0: `docs/plans/phase-19.md`; its review runs on `docs/briefs/p19-review.md`.
+- 2026-12-24 19:57 row M4 answered ahead of the revision: an unencrypted `.cxi` boots and equals the `.3dsx`, a `.cia` is refused cleanly (`docs/research/cxi-boot.md`).
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:146`
