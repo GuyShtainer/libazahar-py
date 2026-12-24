@@ -1,0 +1,190 @@
+libazahar-py patch 0027: the lid and the battery as the program is told of them (lazpy_lid_set, lazpy_lid_get,
+lazpy_battery_set, lazpy_battery_get, a new file citra_libretro/lazpy/system.cpp). The lid is the PTM service's own flag
+(a small accessor in ptm.h); the battery's one store is the shared page, which the PTM getters now read, so a save state
+holds both. The start values are as before: open, full, charging, adapter. No serialize function changes.
+Applies on top of 0026 with fuzz 0.
+
+--- /dev/null
++++ b/src/citra_libretro/lazpy/system.cpp
+@@ -0,0 +1,113 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0027). Exports: lazpy_lid_set, lazpy_lid_get, lazpy_battery_set,
++// lazpy_battery_get
++//
++// The lid and the battery, as the program is told of them. Call only between frames. Codes: 0 ok, -1 not running,
++// -3 a null pointer or a bad value. The battery has one store, the shared page, so a save state holds it.
++
++#include <memory>
++#include <mutex>
++
++#include "citra_libretro/lazpy/hooks.h"
++#include "core/core.h"
++#include "core/hle/kernel/kernel.h"
++#include "core/hle/kernel/shared_page.h"
++#include "core/hle/service/ptm/ptm.h"
++#include "core/hle/service/sm/sm.h"
++
++namespace {
++
++using Interface = Service::PTM::Module::Interface;
++
++// Runs `body` with the HLE lock held; -1 when no program is running.
++template <typename Body>
++int WithSystem(Body&& body) {
++    try {
++        Core::System& system = Core::System::GetInstance();
++        if (!system.IsPoweredOn()) {
++            return -1;
++        }
++        std::scoped_lock lock{system.Kernel().GetHLELock()};
++        return body(system);
++    } catch (...) {
++        return -1;
++    }
++}
++
++// The same on the PTM service, which holds the lid.
++template <typename Body>
++int WithPtm(Body&& body) {
++    return WithSystem([&body](Core::System& system) {
++        const auto ptm = system.ServiceManager().GetService<Interface>("ptm:u");
++        return ptm ? body(*ptm) : -1;
++    });
++}
++
++SharedPage::BatteryState& Battery(Core::System& system) {
++    return system.Kernel().GetSharedPageHandler().GetSharedPage().battery_state;
++}
++
++// -1 = leave as it is
++bool InRange(int value, int highest) {
++    return value >= -1 && value <= highest;
++}
++
++} // namespace
++
++// 1 opens the lid, 0 closes it. The same value again does nothing.
++extern "C" int lazpy_lid_set(int open) {
++    if (open != 0 && open != 1) {
++        return -3;
++    }
++    return WithPtm([open](Interface& ptm) {
++        const bool now_open = open == 1;
++        if (ptm.LazpyShellOpen() == now_open) {
++            return 0;
++        }
++        ptm.LazpySetShellOpen(now_open);
++        if (LazPy::sleep_hook) {
++            LazPy::sleep_hook(now_open ? LazPy::SleepEvent::Opened : LazPy::SleepEvent::Closed, 0);
++        }
++        return 0;
++    });
++}
++
++// 1 open, 0 closed, -1 not running.
++extern "C" int lazpy_lid_get(void) {
++    return WithPtm([](Interface& ptm) { return ptm.LazpyShellOpen() ? 1 : 0; });
++}
++
++// level 0..5, charging and adapter 0 or 1; -1 leaves a value as it is. Nothing is written when one value is bad.
++extern "C" int lazpy_battery_set(int level, int charging, int adapter) {
++    if (!InRange(level, 5) || !InRange(charging, 1) || !InRange(adapter, 1)) {
++        return -3;
++    }
++    return WithSystem([=](Core::System& system) {
++        SharedPage::BatteryState& battery = Battery(system);
++        if (level >= 0) {
++            battery.charge_level.Assign(static_cast<u8>(level));
++        }
++        if (charging >= 0) {
++            battery.is_charging.Assign(static_cast<u8>(charging));
++        }
++        if (adapter >= 0) {
++            battery.is_adapter_connected.Assign(static_cast<u8>(adapter));
++        }
++        return 0;
++    });
++}
++
++// out: level, charging, adapter.
++extern "C" int lazpy_battery_get(int out[3]) {
++    if (out == nullptr) {
++        return -3;
++    }
++    return WithSystem([out](Core::System& system) {
++        const SharedPage::BatteryState& battery = Battery(system);
++        out[0] = static_cast<int>(battery.charge_level.Value());
++        out[1] = static_cast<int>(battery.is_charging.Value());
++        out[2] = static_cast<int>(battery.is_adapter_connected.Value());
++        return 0;
++    });
++}
+--- a/src/core/hle/service/ptm/ptm.cpp
++++ b/src/core/hle/service/ptm/ptm.cpp
+@@ -4,6 +4,7 @@
+ // Modified by libazahar-py, 2026: patch 0027 (lid and battery exports).
+ // Modified by libazahar-py, 2026: patch 0034 (step counter).
+ 
++#include "citra_libretro/lazpy/fault.h"
+ #include "common/archives.h"
+ #include "common/common_paths.h"
+ #include "common/file_util.h"
+@@ -30,12 +31,17 @@
+ /// Values for the default gamecoin.dat file
+ static const GameCoin default_game_coin = {0x4F00, 42, 0, 0, 0, 2014, 12, 29};
+ 
++// libazahar-py (patch 0027): the shared page is the battery's one store.
++static const SharedPage::BatteryState& LazpyBattery(Core::System& system) {
++    return system.Kernel().GetSharedPageHandler().GetSharedPage().battery_state;
++}
++
+ void Module::Interface::GetAdapterState(Kernel::HLERequestContext& ctx) {
+     IPC::RequestParser rp(ctx);
+ 
+     IPC::RequestBuilder rb = rp.MakeBuilder(2, 0);
+     rb.Push(ResultSuccess);
+-    rb.Push(ptm->battery_is_charging);
++    rb.Push(LazpyBattery(ptm->system).is_adapter_connected != 0); // libazahar-py (patch 0027)
+ 
+     LOG_DEBUG(Service_PTM, "(STUBBED) called");
+ }
+@@ -53,7 +59,11 @@
+ 
+     IPC::RequestBuilder rb = rp.MakeBuilder(2, 0);
+     rb.Push(ResultSuccess);
+-    rb.Push(static_cast<u32>(ChargeLevels::CompletelyFull)); // Set to a completely full battery
++    u32 level = LazpyBattery(ptm->system).charge_level.Value(); // libazahar-py (patch 0027)
++    if (LAZPY_FAULT(battery)) {
++        level = static_cast<u32>(ChargeLevels::CompletelyFull);
++    }
++    rb.Push(level);
+ 
+     LOG_DEBUG(Service_PTM, "(STUBBED) called");
+ }
+@@ -63,7 +73,7 @@
+ 
+     IPC::RequestBuilder rb = rp.MakeBuilder(2, 0);
+     rb.Push(ResultSuccess);
+-    rb.Push(ptm->battery_is_charging);
++    rb.Push(LazpyBattery(ptm->system).is_charging != 0); // libazahar-py (patch 0027)
+ 
+     LOG_DEBUG(Service_PTM, "(STUBBED) called");
+ }
+--- a/src/core/hle/service/ptm/ptm.h
++++ b/src/core/hle/service/ptm/ptm.h
+@@ -59,6 +59,14 @@
+     public:
+         Interface(std::shared_ptr<Module> ptm, const char* name, u32 max_session);
+ 
++        // libazahar-py (patch 0027): the lid, for lazpy_lid_set and lazpy_lid_get.
++        bool LazpyShellOpen() const {
++            return ptm->shell_open;
++        }
++        void LazpySetShellOpen(bool open) {
++            ptm->shell_open = open;
++        }
++
+     protected:
+         /**
+          * It is unknown if GetAdapterState is the same as GetBatteryChargeState,
