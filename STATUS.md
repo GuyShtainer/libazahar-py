@@ -59,6 +59,13 @@ Fixes and speed-ups:
   session left an end record. Tested with a stand-in session on the Mac and the PC; the hang itself was not reproduced.
 - `doctor` names the process that holds a slot on Windows (tested on the PC).
 
+Pictures, sound per voice and more controls on the command line (`docs/USING.md` sections 2a, 2b, 10a and 12q to 12t):
+- `run --set`, `--record`, `--username`, `--birthday`, `--patch`, `--mods` and `save_dir` in `--json`. `--set` is tested on the Mac against a fake emulator; `--record` and `save_dir` of `run` have no test. (p26: core run pending)
+- Live protocol 9: `set`, `record`, `backtrace`, `back`, `textures`, `depth`, `stems`, more `status` values and the start flags `--username`, `--birthday`, `--patch`, `--mods`, `--rewind`. Tested on the Mac against a fake emulator only. (p26: core run pending)
+- `gpu.picture`, `gpu.save_textures`, `gpu.depth_image` and `voices.stems`. Tested on the Mac against made-up texel data and a fake emulator only. (p26: core run pending)
+- Azahar's texture dump and custom textures through `options=`: read from Azahar's code, never run. (p26: core run pending)
+- Nothing of this has run on a real core; Windows and Linux were not run. (p26: core run pending)
+
 ## New in 1.6.0
 
 The camera, tag, wireless and folder lines need core lazpy.5. They ran in the emulator on lazpy.5 dev builds on the Mac
