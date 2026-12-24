@@ -110,6 +110,46 @@ def test_u7_backtrace(cli) -> None:
     assert calls(folder) == [["backtrace", 1, 2]] * 2
 
 
+def test_u7_textures(cli) -> None:
+    started(cli, "t")
+    code, reply = cli("live", "textures", "t")
+    assert code == 2 and reply["error"]["message"] == \
+        "switch it on first: live set t textures=on, then run a frame", reply
+    live.attach("t").set({"textures": True})
+    reply = live.attach("t").textures()
+    assert Path(reply["path"]).read_bytes().startswith(b"\x89PNG") and reply["dropped"] == 1 and reply["skipped"] == []
+    assert reply["drawn"] == [{"number": 0, "size": [8, 8], "format": "RGBA8", "address": 0x1800_0000, "uses": 2,
+                               "box": reply["drawn"][0]["box"]}] and reply["drawn"][0]["box"][2:] == [8, 8]
+
+
+def test_u7_depth(cli, tmp_path: Path) -> None:
+    started(cli, "d")
+    live.attach("d").set({"textures": True})
+    code, reply = cli("live", "depth", "d", tmp_path / "z.png")
+    assert code == 0 and Path(reply["path"]).read_bytes().startswith(b"\x89PNG"), reply
+    assert {key: reply[key] for key in ("path", "size", "bits", "smallest", "largest")} == {
+        "path": str((tmp_path / "z.png").resolve()), "size": [8, 8], "bits": 16, "smallest": 0x0100, "largest": 0x7F7E}
+
+
+def test_u7_stems(cli, tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("LAZ_FAKE_DRAIN", "2")
+    folder = started(cli, "m")
+    out = (tmp_path / "out").resolve()
+    code, reply = cli("live", "stems", "m", out, "--frames", "30")
+    assert code == 0, reply
+    told = ("files", "mix", "rate", "frames", "rest", "clipped", "frame_total", "stale")
+    assert {key: reply[key] for key in told} == {
+        "files": {"1": str(out / "voice-01.wav")}, "mix": str(out / "mix.wav"), "rate": 32728, "frames": 30, "rest": 1,
+        "clipped": 0, "frame_total": 5, "stale": True}
+    assert calls(folder) == [["stems", str(out), 30]]
+    assert "# stems drain frames 4..5 not exact" in (folder / "recipe-1.txt").read_text().splitlines()
+    recipe = cli("live", "recipe", "m")[1]
+    assert recipe["frames"] == 5 and any("drain" in caveat for caveat in recipe["caveats"]), recipe
+    assert cli("live", "start", "w", cli.app, "--rewind")[0] == 0
+    code, reply = cli("live", "stems", "w", tmp_path / "no")
+    assert code == 13 and "rewind points" in reply["error"]["message"] and not (tmp_path / "no").exists(), reply
+
+
 def test_u7_status_values(cli, monkeypatch) -> None:
     monkeypatch.setenv("LAZ_FAKE_NO_CYCLES", "1")
     folder = started(cli, "v")
@@ -119,6 +159,7 @@ def test_u7_status_values(cli, monkeypatch) -> None:
         "lid": "closed", "battery": {"level": 1, "charging": False, "adapter": False}, "slider": 0.5, "steps": "100/7",
         "mute": [3], "cheats": [{"name": "one", "enabled": False}, {"name": "two", "enabled": True}], "cycles": None,
         "save_dir": str(folder / "save")}
+    assert cli("live", "status", "v")[1]["battery"] == got["battery"]
 
 
 def test_u7_rewind_and_back(cli, tmp_path: Path) -> None:
@@ -137,7 +178,8 @@ def test_u7_rewind_and_back(cli, tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("words", [("back", "old", "1"), ("set", "old", "lid=closed"), ("backtrace", "old"),
-                                   ("record", "old", "film.mkv")])
+                                   ("record", "old", "film.mkv"),
+                                   ("textures", "old"), ("depth", "old"), ("stems", "old", "out")])
 def test_u8_a_new_verb_on_an_older_session(cli, words) -> None:
     assert cli("live", "start", "old", cli.app)[0] == 0
     config = live.live_root() / "old" / "session.json"

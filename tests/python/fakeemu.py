@@ -21,12 +21,14 @@ import base64
 import functools
 import json
 import os
+import struct
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from libazahar import _controls, _split
+from libazahar._stems import Stems
 from libazahar.emulator import check_state_target
 from libazahar.inputs import Held, fold, held_after
 from libazahar.memory import Memory
@@ -194,7 +196,7 @@ class FakeEmu:
         self._in_callback = self._in_group = False
         self._slider: Optional[float] = None
         self._switches: Dict[str, Any] = {"lid_get": 1, "battery_get": (5, 0, 0), "voice_mask": 0, "cheats": [0, 1]}
-        self.voices = _controls.Voices(self._control, functools.partial(_split.changed, self))
+        self.voices = _controls.Voices(self._control, functools.partial(_split.changed, self), self._stems)
         if state is not None:
             self.load_state(state)
 
@@ -211,6 +213,15 @@ class FakeEmu:
             return [b"one", b"two"][args[0]], state["cheats"][args[0]]
         if op in ("lid_get", "battery_get"):
             return state[op]
+        if op == "tex_list":                        # one 8x8 RGBA8 texture and one 8x8 D16 depth target
+            if not state.get("tex_watch"):
+                raise StateError("azh_tex_list: textures are not watched (azh_tex_watch(1) first)")
+            if self.frame_total == self._floor:     # no frame since the boot or a load
+                return b"", 0
+            rows = ((0, 0, 0x1800_0000, 8, 8, 0, 1, 8, 2), (4, 0, 0x1F00_0000, 8, 8, 0, 1, 8, 3))
+            return b"".join(struct.pack("<16I", *row, *[0] * 7) for row in rows), 1
+        if op == "read_phys":
+            return bytes(range(args[1]))
         self.note(op, *args)
         if op == "lid_set":
             state["lid_get"] = args[0]
@@ -218,7 +229,20 @@ class FakeEmu:
             state["battery_get"] = tuple(old if new < 0 else new for old, new in zip(state["battery_get"], args))
         elif op == "cheat_set":
             state["cheats"][args[0]] = args[1]
+        elif op == "tex_watch":
+            state["tex_watch"] = args[0]
         return None
+
+    def _stems(self, folder: str, frames: int, *, inputs: Any = (), voices: Any = None) -> Stems:
+        """Files of one byte each; the state save's drain is ``LAZ_FAKE_DRAIN`` frames."""
+        self.note("stems", folder, frames)
+        self.frame_total += int(os.environ.get("LAZ_FAKE_DRAIN", "0"))
+        out = Path(folder)
+        out.mkdir(parents=True, exist_ok=True)
+        files = {1: out / "voice-01.wav"}
+        for path in (out / "mix.wav", *files.values()):
+            path.write_bytes(b"x")
+        return Stems(out, 32728, frames, out / "mix.wav", files, 1, 0)
 
     def _live(self) -> None:
         assert not self.closed
