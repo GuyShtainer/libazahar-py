@@ -1,11 +1,13 @@
-"""Row U11 of phase 20: the console name and birthday in the config file."""
+"""Row U11 of phase 20: the console name and birthday in the config file, and the thumbnail before a save."""
 import struct
 
 import pytest
 
-from libazahar import _cfg, _paths
+from libazahar import _abi, _cfg, _paths, images
 from libazahar.emulator import Emulator
 from libazahar.errors import ArgumentError
+
+from test_audio import FakeClient, make_emulator
 
 NAME_BEFORE = "AZAHAR".encode("utf-16-le").ljust(28, b"\0")
 BORN_BEFORE = b"\x0b\x07"
@@ -80,3 +82,42 @@ def test_username_is_the_keyboard_text_field(boots):
 def test_refused_before_any_boot(boots, arguments, message):
     with pytest.raises(ArgumentError, match=message):
         boots(**arguments)
+
+
+class ShotClient(FakeClient):
+    """test_audio's fake client with a host map that holds one known picture, and a save that answers."""
+
+    TOP = bytes(range(256)) * 1500
+    BOTTOM = bytes(range(255, -1, -1)) * 1200
+
+    def host_map(self):
+        return self
+
+    def frame_total(self):
+        return 7
+
+    def px_frame(self):
+        return 7
+
+    def pixels(self, screen):
+        return self.TOP if screen == _abi.AZH_SCREEN_TOP else self.BOTTOM
+
+    def request(self, op, args, wait, frame_before=0):
+        self.requests.append((op, args))
+        return "ok", 0
+
+
+def test_the_thumbnail_is_taken_before_the_save_and_holds_both_screens(tmp_path):
+    client = ShotClient()
+    emu = make_emulator(tmp_path, client)
+    emu._sd = tmp_path / "sd"
+    info = emu.save_state(tmp_path / "s.state", thumbnail=True)
+    assert [op for op, _ in client.requests] == ["shot", "save_state"]
+    assert info.thumbnail == tmp_path.resolve() / "s.state.png"
+    width, height, rgba = images._decode_png(info.thumbnail)
+    assert (width, height) == (400, 480)
+    assert rgba[:400 * 240 * 4] == client.TOP
+    lower = [rgba[y * 1600:(y + 1) * 1600] for y in range(240, 480)]
+    assert b"".join(row[160:1440] for row in lower) == client.BOTTOM
+    assert all(row[:160] == row[1440:] == b"\0\0\0\xff" * 40 for row in lower)
+    assert not list(tmp_path.glob("*.tmp"))

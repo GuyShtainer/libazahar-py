@@ -15,7 +15,7 @@ from array import array
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import _abi, _cfg, _cheats, _net_router, _paths, _slots, _split, _wav, elf as _elf
+from . import _abi, _cfg, _cheats, _net_router, _paths, _slots, _split, _wav, elf as _elf, images
 from ._client import Wait, WorkerClient, reap_process
 from .debug import Breakpoints, Watchpoints
 from ._picture_in import WHICH, camera_ids, load_picture
@@ -1142,16 +1142,42 @@ class Emulator:
             return Wait(total=float(timeout))
         return Wait(total=self.timeout + STATE_EXTRA_S + copy_bytes(folder) / STATE_COPY_BPS)
 
-    def save_state(self, path: Union[str, Path], timeout: Optional[float] = None) -> SaveInfo:
+    def save_state(self, path: Union[str, Path], timeout: Optional[float] = None, *,
+                   thumbnail: bool = False) -> SaveInfo:
         """Save a state at ``path`` (plus ``<path>.sd/`` and ``<path>.meta``). ``SaveInfo.k`` is the number of guest
         VBlanks the save's drain ran; a state "at frame N" is at N + k. The wait grows with the SD's bytes that are
         copied (``timeout`` seconds, if given, replaces it). Raises StateError; for a path that cannot be written, before
-        any guest frame runs."""
+        any guest frame runs.
+
+        ``thumbnail=True`` also writes both screens, as they are before the save, to ``<path>.png`` (400x480, the bottom
+        screen centred) and names it in ``SaveInfo.thumbnail``. It takes a new raw picture as :meth:`screens` does. When
+        the picture fails nothing is saved; when the save fails an older ``<path>.png`` stays. Without it an older
+        ``<path>.png`` is left alone."""
         self._live()
+        thumbnail = _flag(thumbnail, "thumbnail")
         target = str(Path(path).resolve())
         check_state_target(Path(target))
-        _, k = self._client.request("save_state", (target,), self._state_wait(self._sd, timeout))
-        return SaveInfo(path=Path(target), k=int(k), frame_total=self.frame_total)
+        picture = pending = None
+        if thumbnail:
+            picture, pending = Path(f"{target}.png"), Path(f"{target}.png.tmp")
+            if picture.is_dir():
+                raise StateError(f"cannot write {picture}: it is a folder")
+            top, bottom = self.screens()
+            try:
+                images._write_screens_png(pending, bytes(top), bytes(bottom))
+            except OSError as exc:
+                _drop(pending)
+                raise StateError(f"cannot write {picture}: {exc.strerror or exc}") from exc
+        try:
+            _, k = self._client.request("save_state", (target,), self._state_wait(self._sd, timeout))
+            if picture is not None:
+                try:
+                    os.replace(pending, picture)
+                except OSError as exc:
+                    raise StateError(f"the state is saved, but cannot write {picture}: {exc.strerror or exc}") from exc
+        finally:
+            _drop(pending)
+        return SaveInfo(path=Path(target), k=int(k), frame_total=self.frame_total, thumbnail=picture)
 
     def load_state(self, path: Union[str, Path], timeout: Optional[float] = None) -> None:
         """Restore a state made by the same app; the SD folder becomes the snapshot's. The wait grows with the
