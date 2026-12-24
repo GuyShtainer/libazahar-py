@@ -943,11 +943,14 @@ class LiveSession:
 
     def set(self, values: Mapping[str, Any]) -> Dict[str, Any]:
         """Change small controls from the next frame on: ``{"lid": "closed", "battery": 1}``, the keys and values of
-        ``run --set`` (``"cheat:NAME"``, ``"freeze:TARGET"``; a bool is on or off, bytes are a freeze's hex). All are
+        ``run --set`` (``"cheat:NAME"``, ``"freeze:TARGET"``; a bool is on or off, bytes are a freeze's hex, a tuple or
+        list is joined with commas, an empty one is ``none``). All are
         checked before the first is applied. Returns the reply (``applied``, ``frame``). Protocol 9."""
         def word(value: Any) -> str:
             if isinstance(value, bool):
                 return "on" if value else "off"
+            if isinstance(value, (tuple, list)):
+                return ",".join(map(str, value)) or "none"
             return value.hex() if isinstance(value, (bytes, bytearray)) else str(value)
 
         reply = self._set_reply([f"{key}={word(value)}" for key, value in values.items()])

@@ -151,9 +151,8 @@ def _set_slider(emu: "Emulator", setting: Setting) -> None:
 
 
 def _mute(emu: "Emulator", setting: Setting) -> None:
-    emu.voices.unmute()                          # the pair names the whole mask
-    if setting.value:
-        emu.voices.mute(*setting.value)
+    # the pair names the whole mask: one request, so a failure cannot leave all voices on
+    emu.voices._set(sum(1 << voice for voice in set(setting.value)))
 
 
 def _cheat(emu: "Emulator", setting: Setting) -> None:

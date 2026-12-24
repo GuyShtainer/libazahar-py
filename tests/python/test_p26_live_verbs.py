@@ -94,14 +94,14 @@ def test_n2_a_line_separator_in_a_name_does_not_cut_the_recipe(cli) -> None:
 
 def test_u7_set(cli) -> None:
     folder = started(cli, "s")
-    reply = live.attach("s").set({"cheat:two": False, "freeze:0x10000000": b"\x01\x02", "mute": "0,3", "textures": True})
+    reply = live.attach("s").set({"cheat:two": False, "freeze:0x10000000": b"\x01\x02", "mute": (0, 3), "textures": True})
     assert reply["applied"] == ["cheat:two=off", "freeze:0x10000000=0102", "mute=0,3", "textures=on"] and reply["frame"] == 4
-    assert calls(folder) == [["cheat_set", 1, 0], ["write", 0x10000000, "0102"], ["voice_mask", 0], ["voice_mask", 9],
+    assert calls(folder) == [["cheat_set", 1, 0], ["write", 0x10000000, "0102"], ["voice_mask", 9],
                              ["tex_watch", 1]]
     notes = [line for line in (folder / "recipe-1.txt").read_text().splitlines() if line.startswith("# set-at:")]
     assert notes == ["# set-at: 4 cheat:two=off", "# set-at: 4 freeze:0x10000000=0102", "# set-at: 4 mute=0,3"]
     code, reply = cli("live", "set", "s", "battery=1", "cheat:three=on")      # checked before the first is applied
-    assert code == 2 and "cheat:three=on" in reply["error"]["message"] and len(calls(folder)) == 5, reply
+    assert code == 2 and "cheat:three=on" in reply["error"]["message"] and len(calls(folder)) == 4, reply
 
 
 def test_b1_a_freeze_on_an_unmapped_address_applies_nothing(cli) -> None:
