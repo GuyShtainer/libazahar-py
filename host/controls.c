@@ -162,7 +162,9 @@ int azh__controls_bind(void *core_handle, const char **bad)
     return 0;
 }
 
-static int gate(const char *who, int have)
+/* booted, then the export; the calls that change something, and azh_read_phys (it flushes the GPU), also refuse an open
+ * frame: a value changed in the middle of a frame is not replayed at the same place */
+static int gate(const char *who, int have, int refuse_open_frame)
 {
     assert(who != NULL);
     assert(have == 0 || have == 1);
@@ -171,6 +173,9 @@ static int gate(const char *who, int have)
     }
     if (have == 0) {
         return azh_fail(AZH_E_NEEDS_LAZPY_CORE, "%s needs core lazpy.6", who);
+    }
+    if (refuse_open_frame != 0 && azh__dbg_midframe() != 0) {
+        return azh_fail(AZH_E_ORDER, "%s", AZH_FRAME_OPEN_MSG);
     }
     return AZH_OK;
 }
@@ -203,7 +208,7 @@ static int bad_arg(const char *who)
 
 int azh_lid_set(int32_t open)
 {
-    int rc = gate("azh_lid_set", fn.lid_set != NULL);
+    int rc = gate("azh_lid_set", fn.lid_set != NULL, 1);
 
     if (rc != AZH_OK) {
         return rc;
@@ -216,7 +221,7 @@ int azh_lid_set(int32_t open)
 
 int azh_lid_get(void)
 {
-    int rc = gate("azh_lid_get", fn.lid_get != NULL);
+    int rc = gate("azh_lid_get", fn.lid_get != NULL, 0);
 
     return rc != AZH_OK ? rc : count_result("azh_lid_get", fn.lid_get());
 }
@@ -224,7 +229,7 @@ int azh_lid_get(void)
 int azh_battery_set(int32_t level, int32_t charging, int32_t adapter)
 {
     const int32_t v[3] = { level, charging, adapter };
-    int rc = gate("azh_battery_set", fn.battery_set != NULL);
+    int rc = gate("azh_battery_set", fn.battery_set != NULL, 1);
     int i;
 
     if (rc != AZH_OK) {
@@ -243,7 +248,7 @@ int azh_battery_set(int32_t level, int32_t charging, int32_t adapter)
 int azh_battery_get(int32_t out[3])
 {
     int v[3] = { 0, 0, 0 };
-    int rc = gate("azh_battery_get", fn.battery_get != NULL);
+    int rc = gate("azh_battery_get", fn.battery_get != NULL, 0);
     int i;
 
     if (rc != AZH_OK) {
@@ -261,14 +266,14 @@ int azh_battery_get(int32_t out[3])
 
 int azh_power_press(void)
 {
-    int rc = gate("azh_power_press", fn.power_press != NULL);
+    int rc = gate("azh_power_press", fn.power_press != NULL, 1);
 
     return rc != AZH_OK ? rc : core_result("azh_power_press", fn.power_press(), 1);
 }
 
 int azh_voice_mask(uint32_t muted)
 {
-    int rc = gate("azh_voice_mask", fn.voice_mask != NULL);
+    int rc = gate("azh_voice_mask", fn.voice_mask != NULL, 1);
 
     if (rc != AZH_OK) {
         return rc;
@@ -286,7 +291,7 @@ int azh_voice_mask(uint32_t muted)
 
 int azh_voice_table(uint32_t *out, uint32_t row_words, uint32_t rows)
 {
-    int rc = gate("azh_voice_table", fn.voice_table != NULL);
+    int rc = gate("azh_voice_table", fn.voice_table != NULL, 0);
 
     if (rc != AZH_OK) {
         return rc;
@@ -299,7 +304,7 @@ int azh_voice_table(uint32_t *out, uint32_t row_words, uint32_t rows)
 
 int azh_tex_watch(int32_t on)
 {
-    int rc = gate("azh_tex_watch", fn.tex_watch != NULL);
+    int rc = gate("azh_tex_watch", fn.tex_watch != NULL, 1);
 
     if (rc != AZH_OK) {
         return rc;
@@ -317,7 +322,7 @@ int azh_tex_watch(int32_t on)
 
 int azh_tex_list(uint32_t *out, uint32_t row_words, uint32_t rows, uint32_t *dropped)
 {
-    int rc = gate("azh_tex_list", fn.tex_list != NULL);
+    int rc = gate("azh_tex_list", fn.tex_list != NULL, 0);
 
     if (rc != AZH_OK) {
         return rc;
@@ -333,16 +338,13 @@ int azh_tex_list(uint32_t *out, uint32_t row_words, uint32_t rows, uint32_t *dro
 
 int azh_read_phys(uint32_t addr, void *out, uint32_t len)
 {
-    int rc = gate("azh_read_phys", fn.read_phys != NULL);
+    int rc = gate("azh_read_phys", fn.read_phys != NULL, 1);
 
     if (rc != AZH_OK) {
         return rc;
     }
     if (out == NULL || len == 0u) {
         return bad_arg("azh_read_phys");
-    }
-    if (azh__dbg_midframe() != 0) {
-        return azh_fail(AZH_E_ORDER, "%s", AZH_FRAME_OPEN_MSG);       /* it flushes the GPU: between frames only */
     }
     rc = fn.read_phys(addr, out, len);
     if (rc == -3) {
@@ -353,7 +355,7 @@ int azh_read_phys(uint32_t addr, void *out, uint32_t len)
 
 int azh_slider(int32_t percent)
 {
-    int rc = gate("azh_slider", fn.slider != NULL);
+    int rc = gate("azh_slider", fn.slider != NULL, 1);
 
     if (rc != AZH_OK) {
         return rc;
@@ -370,7 +372,7 @@ int azh_slider(int32_t percent)
 
 int azh_steps(int32_t total, int32_t per_hour)
 {
-    int rc = gate("azh_steps", fn.steps != NULL);
+    int rc = gate("azh_steps", fn.steps != NULL, 1);
 
     if (rc != AZH_OK) {
         return rc;
@@ -388,7 +390,7 @@ int azh_steps(int32_t total, int32_t per_hour)
 
 int azh_cycles(uint64_t *out)
 {
-    int rc = gate("azh_cycles", fn.cycles != NULL);
+    int rc = gate("azh_cycles", fn.cycles != NULL, 0);
 
     if (rc != AZH_OK) {
         return rc;
@@ -398,7 +400,7 @@ int azh_cycles(uint64_t *out)
 
 int azh_cheat_count(void)
 {
-    int rc = gate("azh_cheat_count", fn.cheat_count != NULL);
+    int rc = gate("azh_cheat_count", fn.cheat_count != NULL, 0);
 
     return rc != AZH_OK ? rc : count_result("azh_cheat_count", fn.cheat_count());
 }
@@ -406,7 +408,7 @@ int azh_cheat_count(void)
 int azh_cheat_get(int32_t index, char *name, uint32_t max, int32_t *on)
 {
     int got = 0;
-    int rc = gate("azh_cheat_get", fn.cheat_get != NULL);
+    int rc = gate("azh_cheat_get", fn.cheat_get != NULL, 0);
 
     if (rc != AZH_OK) {
         return rc;
@@ -424,7 +426,7 @@ int azh_cheat_get(int32_t index, char *name, uint32_t max, int32_t *on)
 
 int azh_cheat_set(int32_t index, int32_t on)
 {
-    int rc = gate("azh_cheat_set", fn.cheat_set != NULL);
+    int rc = gate("azh_cheat_set", fn.cheat_set != NULL, 1);
 
     if (rc != AZH_OK) {
         return rc;
