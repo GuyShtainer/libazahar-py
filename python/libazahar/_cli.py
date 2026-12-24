@@ -7,6 +7,7 @@ argument, 3 boot failure, 10 guest exited, 11 guest error, 12 timed out, 13 work
 from __future__ import annotations
 
 import argparse
+import contextlib
 import dataclasses
 import json
 import os
@@ -19,7 +20,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from . import __version__, _abi, _host, _paths, _slots, elf as _elf
+from . import __version__, _abi, _cfg, _host, _paths, _settings, _slots, _split, elf as _elf
 from . import _live_sd
 from ._picture_in import WHICH, load_picture
 from .emulator import Emulator, _tag_bytes, sd_folder
@@ -180,6 +181,26 @@ def split_at(text: str, flag: str) -> Tuple[int, str]:
     return int(match.group(1)), match.group(2)
 
 
+def parse_birthday(text: Optional[str]) -> Optional[Tuple[int, int]]:
+    """``--birthday MM-DD`` as ``(month, day)``, or None when not given."""
+    if text is None:
+        return None
+    match = re.fullmatch(r"([0-9]{2})-([0-9]{2})", text)
+    if match is None:
+        raise UsageError(f"--birthday needs MM-DD, not {text!r}")
+    day = int(match.group(1)), int(match.group(2))
+    _cfg.encode_birthday(day)
+    return day
+
+
+def add_boot_flags(parser: argparse.ArgumentParser) -> None:
+    """The boot-time flags that ``run`` and ``live start`` share."""
+    parser.add_argument("--username", metavar="NAME", help="the console's user name, 1 to 10 characters (not with --state or --keyboard-text)")
+    parser.add_argument("--birthday", metavar="MM-DD", help="the console user's birthday (not with --state)")
+    parser.add_argument("--patch", type=Path, metavar="FILE", help="an IPS or BPS file. Applies the patch to a copy. Use it on an app you built or are allowed to change.")
+    parser.add_argument("--mods", type=Path, metavar="DIR", help="a folder of replaced files (code.bin or code.ips/bps, romfs/); the app is booted from a copy")
+
+
 def camera_map(texts: Sequence[str]) -> Dict[str, Path]:
     """The ``--camera`` texts as ``Emulator(camera=)`` takes them; UsageError for a name given twice (the Emulator
     refuses names that overlap)."""
@@ -206,6 +227,34 @@ def _nfc_events(texts: Sequence[str]) -> List[Tuple[int, Optional[Path]]]:
     """The ``--nfc-at`` texts as ``(frame, file or None)``; ``none`` takes the tag off."""
     pairs = [split_at(text, "--nfc-at") for text in texts]
     return [(frame, None if path == "none" else Path(path)) for frame, path in pairs]
+
+
+def _set_events(texts: Sequence[str], frames: int) -> List[Tuple[int, _settings.Setting]]:
+    """The ``--set`` texts as ``(frame, pair)``, in frame order; a frame's pairs keep the order given."""
+    events: List[Tuple[int, _settings.Setting]] = []
+    for text in texts:
+        match = _AT.match(text)
+        if match is None:
+            raise UsageError(f"--set {text!r}: write FRAME:KEY=VALUE, FRAME a batch frame number")
+        frame = int(match.group(1))
+        if not 1 <= frame <= frames:
+            raise UsageError(f"--set {text!r}: frame {frame} is outside the batch frames 1..{frames}")
+        events.append((frame, _settings.parse(match.group(2))))
+    return sorted(events, key=lambda event: event[0])
+
+
+def _run_with_settings(emu: Emulator, events: Sequence[Tuple[int, _settings.Setting]], frames: int,
+                       **run_kwargs: Any) -> RunResult:
+    """``emu.run`` with the ``--set`` pairs applied at their frames; all are checked before the first is applied."""
+    if not events:
+        return emu.run(frames, **run_kwargs)
+    _settings.check([setting for _, setting in events], emu)
+    cutter = _settings.SetCutter(emu, events)
+    _split.attach(emu, cutter)
+    try:
+        return emu.run(frames, **run_kwargs)
+    finally:
+        _split.detach(emu, cutter)       # a save after the run drains frames: nothing may be applied again
 
 
 @dataclasses.dataclass(frozen=True)
@@ -362,13 +411,14 @@ def _sd_pairs(args: argparse.Namespace) -> Tuple[List[Tuple[Path, str]], List[Tu
 
 
 def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir: Path,
-              watch: List[Tuple[int, int]], devices: _Devices
+              watch: List[Tuple[int, int]], devices: _Devices,
+              events: Sequence[Tuple[int, _settings.Setting]]
               ) -> Tuple[RunResult, Optional[Any], Optional[List[Dict[str, Any]]], Optional[Dict[str, Any]], Optional[Path],
-                         Optional[OSError]]:
+                         Optional[OSError], Optional[Path]]:
     """Boot, run, save; returns the result, the SaveInfo (None unless ``--save`` and the guest did not exit and did not
     stop on a debug stop, where a save would be refused), the ``--domains`` rows (None without the flag or after a guest
     exit), the registers of a debug stop (None without one), the ``--nfc-out`` file (None when none was written) and the
-    error that stopped its write (the save is still made then)."""
+    error that stopped its write (the save is still made then), and the app's save folder (None without one)."""
     files, links = _sd_pairs(args)
     placed = bool(files or links)           # --sd-file / --sd-link: the SD is built here, as the live holder builds it
     kwargs: Dict[str, Any] = {"state": args.state, "sd_seed": None if placed else args.sd_seed}
@@ -390,6 +440,14 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         kwargs["home"] = True
     if args.exact_watch:
         kwargs["exact_watch"] = True
+    if args.username is not None:
+        kwargs["username"] = args.username
+    if args.birthday is not None:
+        kwargs["birthday"] = parse_birthday(args.birthday)
+    if args.patch is not None:
+        kwargs["patch"] = args.patch
+    if args.mods is not None:
+        kwargs["mods"] = args.mods
     if devices.boot:
         kwargs["camera"] = devices.boot
     if args.nfc is not None:
@@ -407,7 +465,10 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         for text in args.watchpoint:
             target, length, kind = _watchpoint_spec(text)
             emu.watchpoints.add(target, length, kind)
-        result = emu.run(args.frames, inputs=inputs, shots=args.shot, **run_kwargs)
+        recording = emu.record(args.record) if args.record is not None else contextlib.nullcontext()
+        with recording:                     # the file is finished after the run, also after an error
+            result = _run_with_settings(emu, events, args.frames, inputs=inputs, shots=args.shot, **run_kwargs)
+        save_dir = getattr(emu, "save_dir", None)
         regs = _debug_stop(result, emu)
         domains = _domain_rows(emu) if args.domains else None
         tag_file, tag_error = None, None
@@ -417,7 +478,7 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
             except OSError as exc:
                 tag_error = exc                             # told already: the save and the result still follow
         saved = emu.save_state(args.save) if args.save and not emu.closed and result.stop is None else None
-    return result, saved, domains, regs, tag_file, tag_error
+    return result, saved, domains, regs, tag_file, tag_error, save_dir
 
 
 def _domain_rows(emu: Emulator) -> Optional[List[Dict[str, Any]]]:
@@ -485,13 +546,16 @@ def command_run(args: argparse.Namespace) -> int:
         if args.nfc_out is not None:
             _check_nfc_out(args.nfc_out)
         watch = _check_watch(args)
+        events = _set_events(args.set_, args.frames)
+        parse_birthday(args.birthday)
         _sd_pairs(args)
         for target in args.break_:
             _break_target(target)
         for text in args.watchpoint:
             _watchpoint_spec(text)
         workdir = Path(args.workdir) if args.workdir is not None else Path(tempfile.mkdtemp(prefix="libazahar-run-"))
-        result, saved, domains, regs, tag_file, tag_error = _run_once(args, inputs, workdir, watch, devices)
+        result, saved, domains, regs, tag_file, tag_error, save_dir = _run_once(args, inputs, workdir, watch, devices,
+                                                                               events)
     except LibAzaharError as exc:
         return _report_failure(args, exc, workdir)
     except OSError as exc:
@@ -507,7 +571,7 @@ def command_run(args: argparse.Namespace) -> int:
             del saved_json["thumbnail"]         # run has no thumbnail switch yet, so its reply stays as it was
         body = {"ok": code == EXIT_OK, "exit_code": code, "workdir": str(workdir.resolve()),
                 "result": to_jsonable(result), "saved": saved_json, "fault": to_jsonable(result.fault),
-                "stop": to_jsonable(result.stop), "regs": regs}
+                "stop": to_jsonable(result.stop), "regs": regs, "save_dir": to_jsonable(save_dir)}
         if args.watch:
             body["watch"] = _watch_json(result)
         if args.domains:
@@ -736,6 +800,12 @@ def build_parser() -> argparse.ArgumentParser:
                      help="read the --watch entries after every N-th frame (1..100000, default 1)")
     run.add_argument("--cheats", type=Path, metavar="FILE", help="a Gateway cheat file placed for this app (USING 14a)")
     run.add_argument("--keyboard-text", metavar="TEXT", help="the text the software keyboard returns, 1 to 10 characters (not with --state)")
+    run.add_argument("--set", dest="set_", action="append", default=[], metavar="FRAME:KEY=VALUE",
+                     help="set a control so that batch frame FRAME is the first to see it; KEY: lid, battery, charging, "
+                          "adapter, power, slider, steps, mute, cheat:NAME, freeze:TARGET, textures (USING); repeatable")
+    run.add_argument("--record", type=Path, metavar="FILE",
+                     help="record the screens and sound of the run (.mp4 .mkv .mov .webm need ffmpeg; .png needs none)")
+    add_boot_flags(run)
     run.add_argument("--motion", action="store_true",
                      help="let the guest read the script's accel and gyro fields (citra_enable_motion=enabled; USING 6b)")
     run.add_argument("--stereo", action="store_true",
