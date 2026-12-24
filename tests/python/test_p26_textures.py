@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from libazahar import _sheet, _textures, images
+from libazahar import _controls, _sheet, _textures, images
 from libazahar.errors import ArgumentError, StateError
 
 _PLACES = ((0, 0, 0), (1, 0, 1), (3, 5, 39), (13, 2, 89))          # (x, y, index in memory) of a 16x8 texture
@@ -193,3 +193,46 @@ def test_u3_upright_turn_of_a_target_240_wide():
     assert turned[0] == 1                           # out(0, 0) = memory(column 239, row 0)
     assert turned[239 * 8 + 5] == 2                 # out(5, 239) = memory(column 0, row 5)
     assert sum(turned) == 3
+
+
+def _listed(kind, address, width, height, number, uses):
+    """One row of the core's list, as the worker returns it."""
+    return _controls._TEXTURE_ROW.pack(kind, 0, address, width, height, number, 1, width, uses, 0, 0, 0, 0, 0, 0, 0)
+
+
+def test_u2_u3_the_calls_of_emu_gpu(tmp_path):
+    depth = bytearray(240 * 8 * 2)
+    depth[1877 * 2:1877 * 2 + 2] = b"\x34\x12"                             # column 239, row 0
+    listed = (b"".join((_listed(4, 0x3000, 8, 8, 0, 2), _listed(0, 0x1000, 16, 8, 0, 9), _listed(3, 0x2000, 240, 8, 0, 9),
+                        _listed(4, 0x4000, 240, 8, 0, 5), _listed(4, 0x5000, 8, 8, 0, 5))), 7)
+
+    def request(op, *args):
+        if op == "tex_list":
+            return listed
+        assert op == "read_phys"
+        address, size = args
+        if address == 0x2000:                       # RGBA8 is A, B, G, R in memory: red only at column 239, row 0
+            data = bytearray(size)
+            data[1877 * 4:1877 * 4 + 4] = b"\xff\x00\x00\xff"
+            return bytes(data)
+        return bytes(depth) if address == 0x4000 else _read(address, size)
+
+    gpu = _controls.Gpu(request, lambda kind, args: None)
+    texture, = gpu.textures()
+    picture = gpu.picture(texture)
+    assert (picture.width, picture.height) == (16, 8) and _pixel(picture.rgba, 16, 15, 7) == (10, 20, 30, 200)
+    screen = gpu.picture(gpu.targets()[1])                                  # a colour target 240 wide is turned
+    assert (screen.width, screen.height) == (8, 240) and _pixel(screen.rgba, 8, 0, 0) == (255, 0, 0, 255)
+
+    sheet = gpu.save_textures(tmp_path / "sheet.png", alpha=True)           # the targets are not in it
+    assert [row for _, row, _ in sheet.drawn] == [texture] and sheet.dropped == 7
+    assert _boxes(sheet) == [{(10, 20, 30, 200)}]
+
+    image = gpu.depth_image()                                               # most uses, the first of two equal ones
+    assert (image.width, image.height, image.bits, image.values[0]) == (8, 240, 16, 0x1234)
+    assert (gpu.depth_image(turn=False).width, gpu.depth_image(gpu.targets()[0]).width) == (240, 8)
+    with pytest.raises(ArgumentError):
+        gpu.depth_image(texture)
+    listed = (b"", 0)
+    with pytest.raises(StateError, match="no depth target"):
+        gpu.depth_image()

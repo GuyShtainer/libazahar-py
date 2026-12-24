@@ -11,12 +11,17 @@ from __future__ import annotations
 import operator
 import struct
 from dataclasses import dataclass
-from typing import Any, Callable, Iterator, List, Optional, Tuple, Union
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator, List, Optional, Tuple, Union
 
-from .errors import ArgumentError
+from . import _sheet, _textures
+from .errors import ArgumentError, StateError
 
 __all__ = ["Battery", "Voice", "Texture", "Target", "Voices", "Gpu", "Cheats", "Cheat", "set_lid", "lid", "set_battery",
            "battery", "press_power", "set_slider", "set_steps", "cycles"]
+
+if TYPE_CHECKING:
+    from ._stems import Stems
 
 Request = Callable[..., Any]
 Changed = Callable[[str, tuple], None]
@@ -26,6 +31,8 @@ _ALL_VOICES = (1 << VOICE_COUNT) - 1
 _VOICE_ROW = struct.Struct("<40I")
 _TEXTURE_ROW = struct.Struct("<16I")
 _TARGET_KINDS = (3, 4)                  # colour and depth target; 0..2 are textures
+_DEPTH = 4
+_SCREEN_LINES = 240                     # a target this wide holds a screen on its side
 _READ_MAX = 0x1000_0000                 # the largest memory region (FCRAM): no longer read can lie inside one
 _STEPS_MAX = 0x7FFF_FFFF
 _PER_HOUR_MAX = 0xFFFF                  # the core's history holds 16 bits an hour
@@ -160,8 +167,9 @@ def _voice(words: Tuple[int, ...]) -> Voice:
 class Voices:
     """Mute, solo and read the voices. Voice ids are 0..23."""
 
-    def __init__(self, request: Request, changed: Changed) -> None:
-        self._request, self._changed = request, changed
+    def __init__(self, request: Request, changed: Changed, stems: Optional[Callable[..., "Stems"]] = None) -> None:
+        """``stems`` does the work of :meth:`stems`: it needs the whole emulator, which this module does not know."""
+        self._request, self._changed, self._stems = request, changed, stems
         self._muted = 0
 
     @property
@@ -184,6 +192,15 @@ class Voices:
     def table(self) -> Tuple[Voice, ...]:
         """The 24 voices, in id order."""
         return tuple(_voice(words) for words in _VOICE_ROW.iter_unpack(self._request("voice_table")))
+
+    def stems(self, folder: Union[str, Path], frames: int = 600, *, inputs: Iterable[tuple] = (),
+              voices: Optional[Iterable[int]] = None) -> "Stems":
+        """Write one WAV file per voice into ``folder``: the same ``frames`` frames are run once per voice heard, each
+        time from this moment. ``inputs`` are played in every pass, ``voices`` limits the ids. Afterwards the app is
+        back at this moment."""
+        if self._stems is None:
+            raise StateError("these voices belong to no emulator: use emu.voices.stems()")
+        return self._stems(folder, frames, inputs=inputs, voices=voices)
 
     def _mask(self, ids: Tuple[int, ...]) -> int:
         mask = 0
@@ -254,6 +271,43 @@ class Gpu:
         address = _integer("address", address, 0, 0xFFFF_FFFF)
         size = _integer("size", size, 1, min(_READ_MAX, (1 << 32) - address))
         return self._request("read_phys", address, size)
+
+    def picture(self, row: Texture) -> _sheet.Picture:
+        """The texture or target as a picture, from memory as it is now. A target 240 wide holds a screen on its side
+        and is turned upright."""
+        rgba = _textures.decode(self._bytes(row), row.width, row.height, row.stride, row.format, row.kind)
+        if row.kind in _TARGET_KINDS and row.width == _SCREEN_LINES:
+            return _sheet.Picture(row.height, row.width, _textures.upright(row.width, row.height, rgba, 4))
+        return _sheet.Picture(row.width, row.height, rgba)
+
+    def save_textures(self, path: Union[str, Path], *, limit: int = 256, alpha: bool = False) -> _sheet.Sheet:
+        """Write one PNG with up to ``limit`` textures of the list, each with a label. A texture that cannot be drawn
+        is named in ``skipped``. ``alpha`` keeps the transparency. Raises ``StateError`` when the list is empty."""
+        rows, dropped = self._list()
+        return _sheet.draw([row for row in rows if not isinstance(row, Target)], self.read, path, limit=limit,
+                           alpha=alpha, dropped=dropped)
+
+    def depth_image(self, target: Optional[Target] = None, *, turn: Optional[bool] = None) -> _sheet.DepthImage:
+        """The raw values of a depth target; without one, of the depth target most draws used. ``turn`` turns it
+        upright, by default when it is 240 wide. Raises ``StateError`` when the list has no depth target."""
+        if target is None:
+            depths = [row for row in self.targets() if row.kind == _DEPTH]
+            if not depths:
+                raise StateError("no depth target was used in the last frame that drew")
+            target = max(depths, key=lambda row: row.uses)         # the first one when equal
+        if target.kind != _DEPTH:
+            raise ArgumentError("depth_image() needs a depth target (kind 4)")
+        width, height = target.width, target.height
+        values = _textures.depth_values(self._bytes(target), width, height, target.stride, target.format)
+        if turn is None:
+            turn = width == _SCREEN_LINES
+        if turn:
+            values = _textures.upright(width, height, values, 4)
+            width, height = height, width
+        return _sheet.DepthImage(width, height, _textures.bits_of(target.format), values)
+
+    def _bytes(self, row: Texture) -> bytes:
+        return self.read(row.address, _textures.size_of(row.width, row.height, row.stride, row.format, row.kind))
 
     def _list(self) -> Tuple[List[Texture], int]:
         """``(rows, dropped)``: every row, and the count of uses the core had no room for."""

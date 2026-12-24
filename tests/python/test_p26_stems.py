@@ -8,8 +8,8 @@ from typing import Any
 
 import pytest
 
-from libazahar import _stems
-from libazahar.errors import GuestError, HostError
+from libazahar import _controls, _stems
+from libazahar.errors import GuestError, HostError, StateError
 from libazahar.inputs import Buttons, Held, fold, held_after
 from libazahar.results import RunResult
 
@@ -183,3 +183,12 @@ def test_stems_voices_sums_clean_up_and_the_same_input_in_every_pass(tmp_path: P
     with pytest.raises(GuestError, match="the app exited"):
         _stems.stems(emu, tmp_path / "exit", FRAMES, inputs=inputs)
     assert sorted(path.name for path in (tmp_path / "exit").iterdir()) == ["mix.wav", "voice-00.wav"]
+
+
+def test_voices_stems_hands_everything_to_the_emulator() -> None:
+    calls: list = []
+    voices = _controls.Voices(None, None, lambda *args, **more: calls.append((args, more)) or "made")
+    assert voices.stems("out", 30, inputs=[(1, Buttons.A)], voices=(2,)) == "made"
+    assert calls == [(("out", 30), {"inputs": [(1, Buttons.A)], "voices": (2,)})]
+    with pytest.raises(StateError):
+        _controls.Voices(None, None).stems("out")

@@ -1507,17 +1507,18 @@ class Emulator:
 
     @property
     def voices(self) -> _controls.Voices:
-        """The sound's 24 voices: ``mute``, ``unmute``, ``solo``, ``muted``, ``table()``. StateError in a Wireless link;
-        allowed inside a callback."""
+        """The sound's 24 voices: ``mute``, ``unmute``, ``solo``, ``muted``, ``table()``, ``stems()``. StateError in a
+        Wireless link; all but ``stems()`` are allowed inside a callback."""
         changed = self._part_of_controls()
         if self._voices is None:
-            self._voices = _controls.Voices(self._control, changed)
+            from . import _stems            # it needs this module, as _hooks does
+            self._voices = _controls.Voices(self._control, changed, functools.partial(_stems.stems, self))
         return self._voices
 
     @property
     def gpu(self) -> _controls.Gpu:
-        """Textures, targets and physical memory: ``watch()``, ``textures()``, ``targets()``, ``read()``. StateError in a
-        Wireless link; allowed inside a callback."""
+        """Textures, targets and physical memory: ``watch()``, ``textures()``, ``targets()``, ``read()``, ``picture()``,
+        ``save_textures()``, ``depth_image()``. StateError in a Wireless link; allowed inside a callback."""
         changed = self._part_of_controls()
         return _controls.Gpu(self._control, changed)
 
