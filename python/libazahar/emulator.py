@@ -465,6 +465,10 @@ class Emulator:
         self._exact_watch = _flag(exact_watch, "exact_watch")
         self._mic_check(mic)
         patch, mods = _path_or_none(patch, "patch"), _path_or_none(mods, "mods")
+        if patch is not None and not patch.is_file():       # before fresh_sd empties anything
+            raise ArgumentError(f"patch: {patch} is not a file")
+        if mods is not None and not mods.is_dir():
+            raise ArgumentError(f"mods: {mods} is not a folder")
         self._camera_boot = _boot_pictures(camera)
         self._nfc_boot = _tag_bytes(nfc) if nfc is not None else None
         self._group = _group
@@ -521,13 +525,20 @@ class Emulator:
 
     def _prepare_app(self, patch: Optional[Path], mods: Optional[Path], sd_seed: Union[str, Path, None]) -> None:
         """Set ``_boot_app``: the user's own file, or the copy in the workdir that boots in its place."""
-        if patch is not None or mods is not None:
-            try:
-                title_id = title_info(self._app).title_id
-            except ArgumentError:
-                title_id = None         # an .elf has no program id
-            _appfile.check_other_overrides(title_id, self._workdir, self._sd, None if sd_seed is None else Path(sd_seed))
+        changed = patch is not None or mods is not None
+        if changed:
+            self._check_overrides(self._app, sd_seed)
         self._boot_app = _appfile.prepare(self._app, self._workdir / BOOT_FOLDER, patch, mods)
+        if changed:             # a patch may change the title id, and the core goes by the copy's
+            self._check_overrides(self._boot_app, sd_seed)
+
+    def _check_overrides(self, app: Path, sd_seed: Union[str, Path, None]) -> None:
+        """Refuse the core's own replaced files for the title id of ``app``."""
+        try:
+            title_id = title_info(app).title_id
+        except ArgumentError:
+            title_id = None             # an .elf has no program id
+        _appfile.check_other_overrides(title_id, self._workdir, self._sd, None if sd_seed is None else Path(sd_seed))
 
     @property
     def _booted(self) -> Path:

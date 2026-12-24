@@ -60,6 +60,14 @@ def test_c2_the_copy(tmp_path: Path) -> None:
     files(inputs / "mods", {"romfs/b.txt": NEW_B, "romfs/.DS_Store": b"hidden",
                             "exefs/code.ips": p23_patches.make_ips([(4, b"NEW!")])})
     files(boot, {"stranger.txt": b"not ours"})
+    elsewhere = files(tmp_path / "elsewhere", {"romfs": b"somebody's"})
+    scratch = boot.parent / "libazahar-romfs"           # as a killed start leaves it, or here: a link in its place
+    try:
+        scratch.symlink_to(elsewhere, target_is_directory=True)
+    except OSError:
+        files(scratch, {"romfs": b"left behind"})        # Windows without the right to make links
+    for name in ("romfs/Thumbs.db", "Desktop.ini"):
+        files(inputs / "mods", {name: b"made by Windows"})
     before = digests(inputs)
 
     out = prepare(app, boot, inputs / "fix.bps", inputs / "mods")
@@ -73,6 +81,7 @@ def test_c2_the_copy(tmp_path: Path) -> None:
     assert digests(inputs) == before
     assert sorted(os.listdir(boot)) == ["app.cxi", "stranger.txt"]
     assert os.listdir(boot.parent) == ["libazahar-boot"]                  # the RomFS scratch folder is gone
+    assert (elsewhere / "romfs").read_bytes() == b"somebody's"
     assert prepare(app, boot, inputs / "fix.bps", inputs / "mods").read_bytes() == whole
 
 
@@ -137,6 +146,20 @@ def test_c2_refusals_leave_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPat
         patched.setattr(_appfile.Ncch, "write", interrupted)
         refused("", app, folder="good", kind=KeyboardInterrupt)
 
+    # A file the core would read beside the copy.
+    (boot / "app.cxi.romfs").write_bytes(b"x")
+    with pytest.raises(ArgumentError, match="app.cxi.romfs would add files"):
+        prepare(app, boot, None, mods["good"])
+    (boot / "app.cxi.romfs").unlink()
+
+    # A failed start leaves the copy of the one before.
+    copy = prepare(app, boot, None, mods["good"])
+    was = copy.read_bytes()
+    with pytest.raises(HostError, match="missing.bps"):
+        prepare(app, boot, inputs / "missing.bps", None)
+    assert copy.read_bytes() == was and sorted(os.listdir(boot)) == ["app.cxi", "stranger.txt"]
+    copy.unlink()
+
     # An OSError on our own file: the copy's name is taken by a folder, so it cannot be moved into place.
     (boot / "app.cxi").mkdir()
     with pytest.raises(HostError, match="app.cxi"):
@@ -155,6 +178,10 @@ def test_c2_the_folders(tmp_path: Path) -> None:
     with pytest.raises(ArgumentError, match="lies in"):
         prepare(inside, boot, None, mods)
     assert inside.read_bytes() == ncch
+    patch = files(boot, {"fix.bps": b"BPS1"}) / "fix.bps"
+    with pytest.raises(ArgumentError, match="fix.bps lies in"):
+        prepare(files(tmp_path / "beside", {"app.cxi": ncch}) / "app.cxi", boot, patch, None)
+    assert patch.read_bytes() == b"BPS1"
 
     app = files(tmp_path / "in", {"app.cxi": ncch}) / "app.cxi"
     elsewhere = files(tmp_path / "elsewhere", {"app.cxi": b"somebody's", "app.part": b"somebody's"})
@@ -179,3 +206,13 @@ def test_c2_the_folders(tmp_path: Path) -> None:
     check(p23_files.TITLE_ID + 1)
     with pytest.raises(ArgumentError, match="luma"):
         check(p23_files.TITLE_ID)
+
+    # The SD card itself, and for an update the core's mods folder of the base app.
+    other = p23_files.TITLE_ID + 1
+    (tmp_path / "work" / "sdmc" / "luma" / "titles" / f"{other:016X}").mkdir(parents=True)
+    with pytest.raises(ArgumentError, match="luma"):
+        check(other)
+    base = 0x0004000000ABCD00
+    (tmp_path / "work" / "sys" / "Azahar" / "load" / "mods" / f"{base:016X}").mkdir(parents=True)
+    with pytest.raises(ArgumentError, match=f"{base:016X}"):
+        check(base | 0x0000000E00000000)
