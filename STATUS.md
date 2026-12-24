@@ -1,6 +1,6 @@
 # libazahar-py status
 
-As of 2026-12-23. v1.5.0 is the published release; v1.6.0 is in preparation, not published yet. The 1.6.0 items below are
+As of 2026-12-24. v1.6.0 is the published release (laz-1700). The 1.6.0 items below are
 the phase 15 and 16 work (laz-1500, laz-1600). The 1.5.0 items are
 the phase 10 to 13 work (laz-1000 to laz-1300); the 1.4.0 lines (phase 9, laz-901 to laz-912) stay below. The lines for
 v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the Python layer are as in v1.2.0; the items new in 1.3.0
@@ -11,8 +11,14 @@ Evidence, in `docs/status/lazpy/5-done/`, proves it. Nothing is listed as workin
 ## New in 1.6.0
 
 The camera, tag, wireless and folder lines need core lazpy.5. They ran in the emulator on lazpy.5 dev builds on the Mac
-and on the Windows PC (laz-1600). The release cores are built again; their runs are not listed here yet. An emulator run
-is not a hardware pass.
+and on the Windows PC (laz-1600). An emulator run is not a hardware pass.
+
+- The release cores (Mac built on the maintainer's machine, Windows built by GitHub), laz-1700, 2026-12-23. Mac: "gate_c 28 passed 0 failed",
+  "gate_p16_c 13 passed 0 failed", end to end "39/40 PASS, 1 SKIP, 0 FAIL", wireless 16 passed. A fresh clone's full suite:
+  "1698 passed, 0 failed, 32 skipped". An earlier run of it on a very busy Mac (load 40 to 82) failed two tests: the time bound of `test_state_boot`,
+  and a test whose own timing was wrong and is now fixed.
+- The release cores on the Windows PC, laz-1700: "gate_p16_c: 13 passed, 0 failed", end to end "39/40 PASS, 1 SKIP, 0 FAIL", wireless 5 passed.
+  A fresh clone's full suite: "1666 passed, 62 skipped, 2 deselected"; the two are the three-copy pool tests, left out because that PC runs two copies at most.
 
 - Mac, lazpy.5: a full suite on 2026-12-22 had fast "434 + 444 + 525 passed" and slow "119 + 106 passed, 1 failed", the one
   failure the time bound of `test_state_boot` at load about 50; at load 6 `test_state.py` gave "3 passed" (laz-1600).

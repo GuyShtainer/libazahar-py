@@ -1,19 +1,17 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-24 18:02 (main loop)
+As of: 2026-12-24 18:03 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-- laz-1700, main: v1.6.0 is pushed and tagged (5bc6e49c) and its draft release is checked; it is not public yet unless `gh release view v1.6.0 --json isDraft` says false.
+- laz-1700, main: v1.6.0 is public (18:03 on 2026-12-24). The publish commit P3 and the live tests on the tag (row 13).
 
 ## Next steps, in order
-1. Make the checked draft public: `bash runs/p17/publish.sh go` (Guy's yes is in item 1700; the permission check stopped it on 2026-12-24, so he allows the command himself).
-   Commits are fine again: the tag is set. Nothing in the 14 files may change.
-2. The publish commit P3: `python3 -I runs/p17/p3.py '"1698 passed, 0 failed, 32 skipped"'` writes the texts in README, STATUS, docs/CI.md and the CI example. Read the diff, run the docs
-   tests, commit, push with push.sh.
+1. Done: v1.6.0 is public.
+2. The publish commit P3 is made; push it with `bash runs/p17/push.sh p3` if origin/main is behind.
 3. Row 13, the checks on the tag (docs/plans/phase-14.md section 4): run the workflows test-windows-live and macos-live on v1.6.0 with `host: release`, then `host: build`.
 4. When the PC is on again (Guy shut it down on 2026-12-23): the PC's fresh clone from GitHub at v1.6.0, `clone_check --no-build`. Ask 3DS-MCP before any PC restart.
 5. Row 14: ask Guy about switching the PC's shared install to the release build. Message both projects that use it before any switch; until then never overwrite the main checkout's
