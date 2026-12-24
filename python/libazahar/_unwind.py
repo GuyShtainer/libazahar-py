@@ -515,3 +515,133 @@ def _choose(at_pc: List[_State], jumps: List[_State], complete: bool) -> Optiona
         return None
     first = usable[0]
     return _Prologue(first.depth, first.lr, first.saved, complete and len(set(at_pc)) == 1)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The walk
+
+
+class _Step(NamedTuple):
+    """From one frame to its caller: the return address (bit 0 = Thumb), the caller's sp and registers."""
+
+    ret: int
+    sp: int
+    registers: List[int]
+    how: str
+    sure: bool
+    last: bool = False
+
+
+def _word(read: Read, addr: int) -> int:
+    return int.from_bytes(read(addr & 0xFFFFFFFF, 4), "little")
+
+
+def _is_call(ret: int, half: Callable[[int], int]) -> bool:
+    """Whether the instruction before the return address ``ret`` (bit 0 = Thumb) calls. ``half`` reads 16 bits."""
+    addr = ret & ~1
+    if ret & 1:
+        last = half(addr - 2)
+        if last & 0xFF87 == 0x4780:
+            return True
+        return last & 0xF800 in (0xF800, 0xE800) and half(addr - 4) & 0xF800 == 0xF000
+    word = half(addr - 4) | half(addr - 2) << 16
+    if word >> 28 == 15:
+        return word & 0xFE000000 == 0xFA000000
+    return word & 0x0F000000 == 0x0B000000 or word & 0x0FFFFFF0 == 0x012FFF30
+
+
+def _follows_call(code: Code, ret: int) -> bool:
+    """``_is_call`` over the ELF: also False outside ``.text`` or where the marks give another state."""
+    text_start, text = code.section(".text")
+    addr = ret & ~1
+    before = addr - (2 if ret & 1 else 4)
+    if not (ret & 1 or not addr & 3) or not text_start + 4 <= addr < text_start + len(text):
+        return False
+    if code.kind_at(before) != ("thumb" if ret & 1 else "arm"):
+        return False
+    return _is_call(ret, lambda at: int.from_bytes(text[at - text_start:at - text_start + 2], "little"))
+
+
+def _from_lr(registers: List[int], sure: bool, last: bool = False) -> _Step:
+    return _Step(registers[_LR], registers[_SP], registers, "lr", sure, last)
+
+
+def _step(read: Read, code: Code, registers: List[int], pc: int, first: bool) -> Optional[_Step]:
+    """The caller of the frame at ``pc``, not yet checked; None ends the walk."""
+    text_start, text = code.section(".text")
+    lookup = pc if first else pc - 1
+    if first and not text_start <= pc < text_start + len(text):
+        return _from_lr(registers, sure=False)
+    rule = _rule_at(code, lookup)
+    if rule is not None:
+        return _step_cfi(read, rule, registers, first)
+    function = code.function_at(lookup)
+    if function is None:
+        # No start to read from, so nothing is known about sp: lr alone, and no further.
+        return _from_lr(registers, sure=False, last=True) if first else None
+    found = _read_prologue(code, function, lookup)
+    if found is None or (found.lr is None and not first):
+        return None
+    entry = registers[_SP] + found.depth
+    caller = list(registers)
+    for register, distance in found.saved:
+        caller[register] = _word(read, entry - distance)
+    caller[_SP] = entry
+    if found.lr is None:
+        return _Step(registers[_LR], entry, caller, "lr", found.sure)
+    return _Step(_word(read, entry - found.lr), entry, caller, "prologue", found.sure)
+
+
+def _step_cfi(read: Read, rule: _Rule, registers: List[int], first: bool) -> Optional[_Step]:
+    if rule.cfa_reg != _SP and rule.cfa_reg not in _CALLEE_SAVED:
+        return None
+    if _LR not in rule.saved and not first:
+        return None
+    cfa = (registers[rule.cfa_reg] + rule.cfa_offset) & 0xFFFFFFFF
+    caller = list(registers)
+    for register, offset in rule.saved.items():
+        caller[register] = _word(read, cfa + offset)
+    caller[_SP] = cfa
+    ret = caller[_LR] if _LR in rule.saved else registers[_LR]
+    return _Step(ret, cfa, caller, "cfi", True)
+
+
+def _frame(code: Optional[Code], lines: object, pc: int, lookup: int, how: str, guessed: bool) -> Frame:
+    function = code.function_at(lookup) if code is not None else None
+    place = lines.at(lookup) if lines is not None else None  # type: ignore[attr-defined]
+    file, line = place if place is not None else (None, None)
+    return Frame(pc, function.name if function is not None else None, file, line, how, guessed)
+
+
+def _walk_code(read: Read, regs: Registers, code: Code, lines: object, limit: int) -> List[Frame]:
+    registers = list(regs.r)
+    pc = registers[_PC] & ~1
+    frames = [_frame(code, lines, pc, pc, "pc", False)]
+    guessed = False
+    first = True
+    while len(frames) < limit:
+        try:
+            step = _step(read, code, registers, pc, first)
+        except GuestMemoryError:
+            break
+        if step is None or not _follows_call(code, step.ret):
+            break
+        if step.sp < registers[_SP] or (step.sp == registers[_SP] and not first):
+            break
+        guessed = guessed or not step.sure
+        pc, registers, first = step.ret & ~1, step.registers, False
+        frames.append(_frame(code, lines, pc, pc - 1, step.how, guessed))
+        if step.last:
+            break
+    return frames
+
+
+def walk(read: Read, regs: Registers, code: Optional[Code], lines: object, limit: int) -> Tuple[Frame, ...]:
+    """The call stack of a thread with the registers ``regs``, innermost first, at most ``limit`` frames (the first is
+    always there). ``read(addr, n)`` gives guest memory and raises ``GuestMemoryError``; ``code`` is None without an
+    ELF; ``lines`` is anything with ``at(addr) -> (file, line) or None``, or None. A broken stack never raises: the
+    frames found so far are returned."""
+    if code is None:
+        pc = regs.pc & ~1
+        return (_frame(None, lines, pc, pc, "pc", False),)
+    return tuple(_walk_code(read, regs, code, lines, limit))
