@@ -1166,6 +1166,50 @@ with Emulator("app.3dsx", "runs/film") as emu:
 - A killed script can leave temporary files (`<name>.lazpy-*`) beside the target.
 - One recording at a time. It takes new raw pictures, so arrays you still hold from `screens()` change.
 
+## 12k. Disassembly and the call stack
+
+```python
+with Emulator("app.3dsx", elf="app.elf") as emu:
+    emu.breakpoints.add("draw_menu")
+    emu.run(600)                             # stops when draw_menu is called
+    for ins in emu.disasm(count=4):          # from the pc of the stopped thread
+        print(hex(ins.addr), ins.text)       # 0x101a58 bl #0x11121c <svcSleepThread>
+    for frame in emu.backtrace():            # innermost first
+        print(frame.function, frame.file, frame.line, frame.how, frame.guessed)
+```
+
+`disasm(target=None, count=10, *, thumb=None)` reads the guest's memory, so patched code shows as patched. It needs
+`pip install libazahar-py[disasm]` (capstone). With an ELF, ARM, Thumb and literal data are told apart by the ELF's marks,
+and branch and literal targets are named. The list is shorter than `count` where mapped memory ends.
+
+`backtrace(tid=None, *, limit=64)` works at any time, for any thread. `how` says how each frame was found: `"pc"`, `"cfi"`
+(the ELF's unwind rules), `"prologue"` (the function's own code, for functions without rules), `"lr"`, `"scan"` (no ELF).
+- `guessed=True`: the reader is not sure of that frame, and every frame after it is guessed too. The list ends early
+  instead of showing a frame the reader cannot support.
+- Without an ELF every frame after the first is guessed, has no name, and may be an old return address left on the stack.
+  A caller that is still only in lr is not found.
+- `file` is the path the compiler wrote into the ELF: it can hold a folder name of the machine that built the app.
+
+## 12l. GDB
+
+```python
+with Emulator("app.3dsx", elf="app.elf", exact_watch=True) as emu, emu.gdb_server() as server:
+    print("target remote 127.0.0.1:%d" % server.port)      # type this in arm-none-eabi-gdb app.elf
+    why = server.serve(wait=120)                            # blocks here until the GDB session is over
+```
+
+- It listens on 127.0.0.1 only and has no password: while it is open, any program on this computer can connect, read and
+  change the guest.
+- One GDB at a time; a second one is told that the server is busy. `serve(wait=seconds)` returns `"no_client"` if nobody
+  came, else `"detached"`, `"killed"`, `"vanished"`, `"exited"` or `"crashed"`. It can be called again; between calls
+  nobody answers.
+- `on_frame` and the other callbacks run while the guest runs, so a script can press buttons while GDB is connected.
+- `watch` needs `Emulator(exact_watch=True)`; without it the stop comes a few instructions late.
+- Ctrl-C in GDB is seen within about 0.3 s. `kill` ends the session, not the emulator. A detach removes GDB's breakpoints
+  and watchpoints; yours stay, and stop the guest with a plain stop.
+- At most 64 breakpoints and 16 watchpoints, yours and GDB's together. With the interpreter instead of the JIT,
+  breakpoints are refused.
+
 ## 12. The Gen3D mapping
 
 Rows 1-17 of docs/research/gen3d-harness-needs.md:
@@ -1539,6 +1583,7 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `save_state(path, timeout=None, *, thumbnail=False)` returns a `SaveInfo` (section 10); `load_state(path, timeout=None)`; `threads()` returns a tuple of `ThreadInfo` (our core only).
   - `set_mic(wav)`, `mic_info()`: swap the microphone feed (`None` is silence) and read its counters; both need `mic=` at boot to do anything (section 12c). `MicInfo`: `delivered`, `due`, `state`, `bytes`.
   - `regs(tid=None)` returns `Registers`; `set_reg(index, value, tid=None)`; `step(n=1)` returns `StopInfo`; `breakpoints` (`add`, `remove`, `clear`, `len`, iteration) and `watchpoints` (`add(target, length=4, kind="w")`, `remove`, `clear`, iteration); all need core lazpy.4 (section 12d). `home=True` accepts `Buttons.HOME`; `exact_watch=True` makes a watch stop report the accessing instruction.
+  - `disasm(target=None, count=10, *, thumb=None)` returns `Instruction`s, `backtrace(tid=None, *, limit=64)` returns `Frame`s (section 12k); `gdb_server(port=0)` returns a `GdbServer` (section 12l).
   - `reset()`: the core's own reset (section 10b); waits up to `boot_timeout`; frame counters keep counting; a shot before the next frame raises `HostError`; a failed reload raises `BootError` and ends the instance.
   - `stats()`: a `Stats` snapshot. `close()`: stop the worker.
 - `Pool(n, app, root, **emulator_kwargs)`: `submit`, `map`, `close`; section 13.
@@ -1556,6 +1601,9 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
 - `SaveInfo`: `path` (`Path`), `k` (guest VBlanks the save's drain ran; a state "at frame N" is at N + k), `frame_total`, `thumbnail` (the PNG's `Path`, or None).
 - `Hook`: one callback or freeze; `remove()` (safe to call twice); context manager (sections 12h, 12i; not released yet).
 - `Recording`: a running recording; `path`, `audio_path` (the WAV beside an animated PNG, else None), `frames`, `stop()` (safe to call twice); context manager (section 12j; not released yet).
+- `Instruction`: one item of `disasm`: `addr`, `size`, `raw` (bytes), `text`, `symbol` (`"name+0x4"` or None); frozen (section 12k; not released yet).
+- `Frame`: one call of `backtrace`: `pc`, `function`, `file`, `line` (None when unknown), `how`, `guessed`; frozen (section 12k; not released yet).
+- `GdbServer`: what `gdb_server` returns: `port`, `serve(*, wait=None)`, `close()`; context manager (section 12l; not released yet).
 - `Stats`: `frames` (since boot), `wall_s`, `user_s`, `sys_s` (seconds), `peak_rss` (bytes), `core_name`, `core_version`, `is_lazpy_core`.
 - `ThreadInfo`: one guest thread: `tid`, `pid`, `status`, `status_name`, `core`, `priority`, `is_current`, `pc`, `lr`, `sp`, `cpsr`.
 - `LibAzaharError`: the base class of every error raised on purpose.
