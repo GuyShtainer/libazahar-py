@@ -56,9 +56,11 @@ EVENT_CAMERA, EVENT_NFC_PLACE, EVENT_NFC_REMOVE = 1, 2, 3       # AZH_EV_* of ho
 Options = Union[Mapping[str, str], Sequence[Tuple[str, str]], None]
 Tag = Union[bytes, bytearray, memoryview, str, Path]
 Picture = Tuple[int, int, Optional[bytes]]                          # (width, height, rgb); (0, 0, None) is black
-# The core's own two sentences for an encrypted app (citra_libretro.cpp of Azahar 2126.2, retro_load_game).
+# What a boot says for an encrypted app: the core's own two sentences (citra_libretro.cpp of Azahar 2126.2,
+# retro_load_game), which an older host passes on, and the host's one in their place (azh__boot_text).
 CORE_ENCRYPTED = ("must be decrypted before being used with Azahar",
-                  "This ROM is encrypted and must be decrypted before use with Azahar")
+                  "This ROM is encrypted and must be decrypted before use with Azahar",
+                  "is encrypted. libazahar runs unencrypted homebrew only")
 BOOT_FOLDER = "libazahar-boot"          # in the workdir: the copy that boots for a .cia, patch= or mods=
 IN_GROUP_TEXT = "this copy is in a Wireless group: use link.run, or link.close() first"
 DeviceEvent = Tuple[int, int, int, int, int, Optional[bytes]]       # (frame, kind, cam, w, h, data): the worker's form
@@ -1443,6 +1445,12 @@ class Emulator:
         _, value = self._client.request(op, args, Wait(total=self.timeout))
         return value
 
+    def _control_alone(self, op: str, *args: Any) -> Any:
+        """:meth:`_control` for voices, gpu and cheats: a script may keep these objects, so each request refuses a
+        link itself."""
+        self._refuse_in_group()
+        return self._control(op, *args)
+
     def _controlling(self, what: str) -> Callable[[str, tuple], None]:
         """The refusals of a change (closed, in a link, inside a callback); returns ``changed`` for ``_controls``."""
         self._live()
@@ -1511,7 +1519,7 @@ class Emulator:
         allowed inside a callback."""
         changed = self._part_of_controls()
         if self._voices is None:
-            self._voices = _controls.Voices(self._control, changed)
+            self._voices = _controls.Voices(self._control_alone, changed)
         return self._voices
 
     @property
@@ -1519,14 +1527,14 @@ class Emulator:
         """Textures, targets and physical memory: ``watch()``, ``textures()``, ``targets()``, ``read()``. StateError in a
         Wireless link; allowed inside a callback."""
         changed = self._part_of_controls()
-        return _controls.Gpu(self._control, changed)
+        return _controls.Gpu(self._control_alone, changed)
 
     @property
     def cheats(self) -> _controls.Cheats:
         """The loaded cheats' names; ``cheats[name or index].enabled`` switches one. StateError in a Wireless link;
         allowed inside a callback."""
         changed = self._part_of_controls()
-        return _controls.Cheats(self._control, changed)
+        return _controls.Cheats(self._control_alone, changed)
 
     # ---- camera and NFC (core lazpy.5) ----
     def _send_picture(self, cam: int, picture: Picture) -> None:

@@ -18,7 +18,8 @@ from test_p13_debug import FakeClient
 
 CODE = bytes(range(256)) * 16
 CORE_TEXTS = ("The game that you are trying to load must be decrypted before being used with Azahar.",
-              "This ROM is encrypted and must be decrypted before use with Azahar.")
+              "This ROM is encrypted and must be decrypted before use with Azahar.",
+              "app.zcxi is encrypted. libazahar runs unencrypted homebrew only.")      # the host's own
 
 
 class Client(FakeClient):

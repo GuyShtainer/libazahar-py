@@ -100,9 +100,13 @@ def test_the_emulator_tells_its_cutters_and_refuses_at_the_wrong_moment():
     assert listener.told[2:] == [("voice_mask", 0b1000)] == emu._client.sent[2:]
     assert emu.voices.muted == 0b1000                       # one object holds the mask
 
+    held_voices, held_gpu, held_cheats = emu.voices, emu.gpu, emu.cheats
     emu._in_group = True
     with pytest.raises(StateError, match="in a Wireless group"):
         emu.press_power()
+    for call in (lambda: held_voices.mute(3), held_gpu.watch, lambda: held_cheats["inf"]):
+        with pytest.raises(StateError, match="in a Wireless group"):     # an object fetched before the link
+            call()
     emu._in_group = False
 
     emu._client.closed = True
@@ -117,8 +121,8 @@ def test_an_order_refusal_of_a_control_is_a_state_error():
         assert isinstance(from_code(_abi.AZH_E_ORDER, "lid closed", op=op), StateError), op
 
 
-class LidClient(test_p21_rewind.FakeClient):
-    """Phase 21's fake host with a lid, which a state holds."""
+class ControlClient(test_p21_rewind.FakeClient):
+    """Phase 21's fake host with a lid, which a state holds, and the getters of the battery and of two cheats."""
 
     lid = 1
 
@@ -130,12 +134,15 @@ class LidClient(test_p21_rewind.FakeClient):
         elif op == "load_state":
             self.lid = self.lids[args[0]]
         reply = super().request(op, args, wait, frame_before)
-        return ("ok", self.lid) if op == "lid_get" else reply
+        if op == "cheat_get":
+            return "ok", (b"cheat", 1)
+        got = {"lid_get": self.lid, "battery_get": (5, 0, 0), "cheat_count": 2}
+        return ("ok", got[op]) if op in got else reply
 
 
 def test_p3_back_repeats_a_control_at_its_frame_and_undoes_a_later_one(tmp_path):
     emu, fake = test_p21_rewind.make(tmp_path)
-    fake.__class__ = LidClient
+    fake.__class__ = ControlClient
     _rewind.attach(emu, _rewind.Rewind(every=100))
 
     class Watcher(_split.Cutter):
@@ -148,9 +155,15 @@ def test_p3_back_repeats_a_control_at_its_frame_and_undoes_a_later_one(tmp_path)
     emu.set_slider(0.25)
     emu.run(10)                                             # the one point, at frame 1
     emu.close_lid()
+    emu.set_battery(3)
+    emu.set_battery(charging=True)                          # in two parts: kept as one
+    emu.press_power()
+    emu.cheats[0].enabled = False
+    emu.cheats[1].enabled = False
     emu.run(10)
     emu.set_slider(0.5)
     emu.set_steps(900)
+    emu.voices.mute(3)
     watcher = Watcher()
     _split.attach(emu, watcher)
     emu.run(10)
@@ -163,9 +176,12 @@ def test_p3_back_repeats_a_control_at_its_frame_and_undoes_a_later_one(tmp_path)
 
     del fake.requests[:]
     assert _rewind.back(emu, 15) == 15
-    assert sent() == [("load_state", (str(point.path),)), ("slider", (25,)), ("steps", (-1, -1)), ("tex_watch", (0,)),
-                      ("run", 9), ("lid_set", (0,)), ("run", 5)]
-    assert emu.lid == "closed" and emu.slider == 0.25
+    changes = [("lid_set", (0,)), ("battery_set", (3, -1, -1)), ("battery_set", (-1, 1, -1)), ("power_press", ()),
+               ("cheat_set", (0, 0)), ("cheat_set", (1, 0))]
+    assert sent() == [("load_state", (str(point.path),)), ("slider", (25,)), ("steps", (-1, -1)),
+                      ("voice_mask", (0,)), ("tex_watch", (0,)), ("battery_set", (5, 0, 0)), ("cheat_set", (0, 1)),
+                      ("cheat_set", (1, 1)), ("run", 9), *changes, ("run", 5)]
+    assert emu.lid == "closed" and emu.slider == 0.25 and emu.voices.muted == 0
 
     emu.run(5)                                              # to 20: then the same changes again, and back past none
     emu.set_slider(0.5)
@@ -175,9 +191,11 @@ def test_p3_back_repeats_a_control_at_its_frame_and_undoes_a_later_one(tmp_path)
     _split.detach(emu, watcher)
     del fake.requests[:]
     assert _rewind.back(emu, 5) == 25
-    assert [call for call in sent() if call[0] != "run"][-4:] == [
-        ("lid_set", (0,)), ("slider", (50,)), ("steps", (900, 0)), ("tex_watch", (1,))]
+    assert [call for call in sent() if call[0] != "run"][-9:] == [
+        *changes, ("slider", (50,)), ("steps", (900, 0)), ("tex_watch", (1,))]
     assert emu.slider == 0.5
+    emu.run(100)                                            # a second point: it holds the merged battery
+    assert emu._rewind.ring.points[-1].controls[("battery_set",)] == (3, 1, 0)
 
     def refuse(self, kind, args):
         if kind == "load":
