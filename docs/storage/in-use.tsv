@@ -117,3 +117,4 @@ runs/p24	laz-2400 release 1.7.0 work folder	2026-12-24	phase 24 closed
 .claude/worktrees/p26-v	laz-2600 lane V, live rows of phase 26	2026-12-24	the lane is merged
 /tmp/libazahar-py-p25-i-make.log	laz-2500 lane I make log	2026-12-24	the lane is merged
 runs/p27	laz-2700 release scripts and gate logs of 1.8.0	2026-12-24	phase 27 closed
+.claude/worktrees/p25-api	laz-2500 lane, docs of the host interface ABI 12	2026-12-25	the lane is merged

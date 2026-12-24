@@ -38,6 +38,8 @@ The tests of the phase 26 entry pass on both machines, and USING has one section
 - 2026-12-25 00:15 lane V is read and merged into `p26` (sonnet ad73dee80b2f8d4ed, `docs/reviews/p26-v-report.md`): 13 of 14 live rows green on the real core, four planted faults red. The red one was real: the 3D slider reached the app one frame after the battery. Fixed in core patch 0032 (`p25` cadfcbe7, it writes the shared page at once); on the rebuilt Mac core (4a9a8add) "14 passed in 19.76s". `p26` is now 659d4f2e.
 - 2026-12-25 00:15 the replay after a reset no longer closes a lid the session had open (`p26` 14bea1cc): "43 passed in 70.11s"; with the old rule planted two rows are red.
 - 2026-12-25 00:15 next: settle the lines marked `(p26: core run pending)`; the as-built review by brief `docs/briefs/p26-asbuilt.md` (opus).
+- 2026-12-25 00:17 the marked lines are settled on `p26` (f4ea43e5): STATUS.md, README.md and USING 2a, 2b, 10a, 12q to 12t say what the 14 live rows proved on the Mac and what only a stand-in or made-up data has tested; docs_check passes, no mark is left.
+- 2026-12-25 00:17 the as-built review (opus a5dc89341955369ef, brief `docs/briefs/p26-asbuilt.md`) is running on 659d4f2e.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:310`

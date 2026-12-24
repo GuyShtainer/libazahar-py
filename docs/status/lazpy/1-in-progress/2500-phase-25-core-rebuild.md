@@ -52,6 +52,8 @@ The tests of the phase 25 entry pass for every row that ships, the full suite pa
 - 2026-12-25 00:03 to do before the release core is built: correct the wrong notice line in patch 0026 (the base patch, on `p25`) (`docs/reviews/p27-n-report.md`); the patch sum changes, so not later. The Windows dev build waits only for a free slot for its one boot.
 - 2026-12-25 00:05 the wrong notice line is out of patch 0026 (`p25` 49253023, comment only): all 36 patches apply to the clean source with fuzz 0 and no offset, sweep "0 gaps". Both dev cores (Mac, PC) were built before it, so the release core needs its own build, as planned.
 - 2026-12-25 00:15 patch 0032 changed (`p25` cadfcbe7): `lazpy_slider` also writes the kernel's shared page, so the app sees the slider in the next frame. All 36 patches apply to the clean source, none rejected, no offset. The Mac dev core is rebuilt (4a9a8add; the old one kept in runs/p25/core-ca228622); phase 25's live file runs on it (`runs/p25/i/slider.log`). The PC's dev core has the old behaviour until its next build. To do: the licence sweep once more on the release-core commit.
+- 2026-12-25 00:17 phase 25's live file on the rebuilt Mac core (4a9a8add, `p25` cadfcbe7): "17 passed in 17.89s" (`runs/p25/i/slider.log`).
+- 2026-12-25 00:17 the interface docs lane (ABI 12 section of docs/HOST-API.md; sonnet a5479d4dcadbe22cc, worktree p25-api) started from cadfcbe7. It merges into `p25`, then `p25` into `p26`.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:248`
