@@ -51,9 +51,9 @@ static void test_surface(void)
                                          "azh_abi_layout", "azh_abi_layout_sized" };
     size_t i;
 
-    check(AZH_ABI_VERSION == 11, "abi 11");
+    check(AZH_ABI_VERSION >= 11, "abi 11");
     check(AZH_MAX_FIELDS == 256, "256 fields");
-    check(export_count() == 40, "40 exports, not %d", export_count());
+    check(export_count() == 56, "56 exports, not %d", export_count());
     for (i = 0; i < sizeof names / sizeof names[0]; i++) {
         check(exported(names[i]), "%s is exported", names[i]);
     }

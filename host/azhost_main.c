@@ -43,17 +43,23 @@ typedef struct {
     int n_opts;
 } args_t;
 
-static int usage_error(const char *what)
+static void print_usage(FILE *to)
 {
-    assert(what != NULL);
-    assert(AZH_EXIT_USAGE == 2);
-    fprintf(stderr, "UsageError: %s\n", what);
-    fprintf(stderr, "usage: azhost run <app> --sys <dir> --out <dir> --frames N[,N2,...] [--shot f1,f2,...]\n"
+    assert(to != NULL);
+    fprintf(to, "usage: azhost run <app> --sys <dir> --out <dir> --frames N[,N2,...] [--shot f1,f2,...]\n"
                     "              [--opt key=value]... [--profile file] [--lazpy-profile file|none] [--core path] [--mvk path] [--state file]\n"
                     "              [--inputs file] [--sd-seed dir] [--stop-file rel --stop-text t [--stop-every k] [--stop-new]]\n"
                     "              [--debug-stop t] [--wall-limit-ms ms] [--raw-shot f] [--print-last-line rel] [--save file]\n"
                     "              [--mic raw48k-mono-s16le-file]\n"
                     "       azhost layout\n");
+}
+
+static int usage_error(const char *what)
+{
+    assert(what != NULL);
+    assert(AZH_EXIT_USAGE == 2);
+    fprintf(stderr, "UsageError: %s\n", what);
+    print_usage(stderr);
     return AZH_EXIT_USAGE;
 }
 
@@ -740,6 +746,10 @@ int main(int argc, char **argv)
 #endif
     if (argc == 2 && strcmp(argv[1], "layout") == 0) {
         return print_layout();
+    }
+    if (argc == 2 && (strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0)) {
+        print_usage(stdout);
+        return 0;
     }
     rc = parse_args(argc, argv, &a);
 

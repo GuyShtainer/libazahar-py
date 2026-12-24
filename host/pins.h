@@ -7,8 +7,9 @@
    short hash (core/PIN AZAHAR_COMMIT), so the stock core may also report this; no suffixes ever follow it */
 #define AZH_STOCK_COMMIT "219d743"
 /* our core's suffixes: lazpy.1 (the first core, never released) and lazpy.2 (adds lazpy_threads) and lazpy.3 (exact inputs,
-   fault hook, svc 0x11) and lazpy.4 (HOME option, gyro pin, mic read 1024, stereo touch) and lazpy.5 (camera and NFC tag exports); the text is for messages */
-#define AZH_LAZPY_SUFFIXES { "-lazpy.1", "-lazpy.2", "-lazpy.3", "-lazpy.4", "-lazpy.5" }
-#define AZH_LAZPY_SUFFIX_TEXT "-lazpy.1, -lazpy.2, -lazpy.3, -lazpy.4 or -lazpy.5"
+   fault hook, svc 0x11) and lazpy.4 (HOME option, gyro pin, mic read 1024, stereo touch) and lazpy.5 (camera and NFC tag
+   exports) and lazpy.6 (system controls); the text is for messages */
+#define AZH_LAZPY_SUFFIXES { "-lazpy.1", "-lazpy.2", "-lazpy.3", "-lazpy.4", "-lazpy.5", "-lazpy.6" }
+#define AZH_LAZPY_SUFFIX_TEXT "-lazpy.1, -lazpy.2, -lazpy.3, -lazpy.4, -lazpy.5 or -lazpy.6"
 
 #endif
