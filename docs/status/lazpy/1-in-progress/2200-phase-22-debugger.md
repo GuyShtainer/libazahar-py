@@ -36,6 +36,7 @@ The tests of the phase 22 entry pass on the Mac, and on Windows with GDB where d
 - 2026-12-24 21:53 the as-built review started (`docs/briefs/p22-asbuilt.md`), beside lane G2.
 - 2026-12-24 22:11 the as-built review (opus, `docs/reviews/p22-asbuilt-review.md`): merge with fixes, no blocker; 9 SHOULD and 10 NIT, all accepted. Two fix lanes, X1 (damaged and packed ELF files) and X2 (GDB edges, guide), brief `docs/briefs/p22-fixes.md`. `p20` is merged in (f35449e3).
 - 2026-12-24 22:11 X2 is read and merged into `p22` (9c7a0391): "28 passed", seven planted faults red; all phase 22 tests on `p22` "43 passed" with capstone (`docs/reviews/p22-x2-report.md`). No test: a range step that never looks at the socket, and a session longer than one 100,000-frame run. The rest needs G2's real core.
+- 2026-12-24 22:13: lane X1 merged into `p22` (4cbde276): damaged and compressed debug sections, code compared with the ELF (S2, S3, S4, S7), eight planted faults red. All test_p22 files after the merge: "44 passed". Open, small: long DWARF 5 names given by offset are copied per entry; `.zdebug_*` sections are not read. Report: `docs/reviews/p22-x1-report.md`.
 
 ## Pointers
 - Plan: `docs/plans/phase-22.md`; its section in the roadmap: `docs/plans/roadmap-2.md:201`

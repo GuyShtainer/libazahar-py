@@ -21,6 +21,7 @@ The tests of the phase 21 entry pass on both machines; USING has the measured co
 - 2026-12-24 21:58 lane J (journal and ring, no emulator) is read and merged into `p21` (af446faf): "2 passed", eight planted faults red (`docs/reviews/p21-j-report.md`). Not proven: a replay on a real core. Lane R (the engine) starts from there; the memory answer changes one line of it and is sent to it later.
 - 2026-12-24 22:11 lane R (the rewind engine) is read and merged into `p21` (3fe92734): "6 passed" with the journal rows (`docs/reviews/p21-r-report.md`). Lane W (wiring) started. For it: a refused run must still tell the picture table about the camera events that acted.
 - 2026-12-24 22:11 step 0, the memory answer (`docs/reviews/p21-memory-report.md`, Mac): after a load and the same 60 frames every byte of 11 memory domains (136,404,992) is equal, two replays each, plain, stopped at a breakpoint inside a frame, and cut into 7-frame runs; a planted byte was found. So `STOP_IS_BREAK` stays False and V1a compares every block with no exclusions. Not checked: over 60 frames, writes, camera, NFC, a stop after the input starts, a real game, Windows.
+- 2026-12-24 22:13: lane W merged into `p21` (c846cc9b): `Emulator(rewind=Rewind())`, `back()`, `rewind_range`, `recorded_inputs()`. "86 passed, 1 skipped, 13 deselected", five planted faults red, no emulator booted. Report: `docs/reviews/p21-w-report.md`. The guide's rewind section is also called 12k: renumber it (12n) when `p21` meets `p22` and `p23`.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:184`
