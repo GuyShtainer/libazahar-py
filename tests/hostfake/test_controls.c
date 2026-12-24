@@ -48,6 +48,10 @@ int azh__dbg_midframe(void)
     return 0;
 }
 
+static void no_run(void)        /* the core's retro_run, which the texture watch hooks */
+{
+}
+
 static void *open_core(const char *path)
 {
     void *h = dlopen(path, RTLD_NOW | RTLD_LOCAL);
@@ -89,10 +93,12 @@ static void test_reapply(void)
     forget_calls();
     azh__controls_reapply();
     check(calls()[0] == '\0', "nothing set: nothing is sent");
-    check(azh_battery_set(2, -1, -1) == 0 && azh_slider(50) == 0, "battery and slider set");
+    check(azh_battery_set(2, -1, -1) == 0 && azh_slider(50) == 0 && azh_steps(900, 7) == 0, "battery, slider, steps");
+    check(azh_voice_mask(5u) == 0 && azh_cheat_set(0, 0) == 0 && azh_tex_watch(1) == 0, "mask, cheat, watch");
     forget_calls();
     azh__controls_reapply();
-    check(strcmp(calls(), "battery_set(2,-1,-1);slider(50,0,0);") == 0, "exactly those two calls are sent again");
+    check(strcmp(calls(), "battery_set(2,-1,-1);slider(50,0,0);steps(900,7,0);voice_mask(5,0,0);cheat_set(0,0,0);"
+                          "tex_watch(1,0,0);") == 0, "all six are sent again, with the values set");
 }
 
 int main(int argc, char **argv)
@@ -107,6 +113,7 @@ int main(int argc, char **argv)
         return 2;
     }
     azh_g.phase = AZH_PH_BOOTED;
+    azh_g.core.run = no_run;
     all = open_core(argv[1]);
     some = open_core(argv[2]);
     none = open_core(argv[3]);

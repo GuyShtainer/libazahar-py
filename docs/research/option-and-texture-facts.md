@@ -1,5 +1,10 @@
 # Phase 25/26 facts (source reading only; nothing built or run), 2026-12-24
 
+What was built from this (on `main`, core lazpy.6, not run yet): the slider got its own export (`lazpy_slider`, patch
+0032, any 0..100); texture and target lists and a read by physical address (`lazpy_read_phys`) are patch 0030. The
+linear heap bug noted below is fixed on `main` (laz-1901). The rest of this file is as it was read before the build.
+<!-- p25 live: L5 -->
+
 Marks: [R file:line] = read; [I] = inferred. Paths: A: = dl/azahar-src/unpacked/azahar-unified-source-2126.2/src/ ;
 B: = patched tree dl/azahar-src/build-src/azahar-unified-source-2126.2/src/ ; L: = projects/_reference/libctru/libctru/ ;
 other paths are relative to libazahar-py. Line numbers are A: unless marked B:.
