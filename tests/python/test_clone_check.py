@@ -1,4 +1,4 @@
-"""tools/clone_check.sh: what --app-dir, --p16-apps, --old4-core, --fixture, --tests and --until do, mostly by --dry-run; and the full PowerShell path of
+"""tools/clone_check.sh: what --app-dir, --p16-apps, --old4-core, --old5-core, --fixture, --tests and --until do, mostly by --dry-run; and the full PowerShell path of
 a live test a clone runs. Nothing is cloned and no emulator runs."""
 from __future__ import annotations
 
@@ -76,7 +76,7 @@ def test_only_the_no_compiler_route_skips_the_compiled_helper(tmp_path: Path, ro
 
 
 P16_FILES = [f"testapp-{app}.{kind}" for app in ("camnfc", "uds", "sdopen") for kind in ("3dsx", "elf")]
-P16_FILES += ["testapp-files.cia", "testapp-files.elf", "testapp-tone.3dsx"]
+P16_FILES += ["testapp-files.cia", "testapp-files.elf", "testapp-tone.3dsx", "testapp-tone.elf"]
 
 
 def real_run(tmp_path: Path, *extra: str) -> subprocess.CompletedProcess:
@@ -96,7 +96,7 @@ def app_folder(tmp_path: Path, without: str = "") -> Path:
 
 @pytest.mark.parametrize("route", [[], ["--no-build"]], ids=["build", "no-build"])
 @need_pc_venv
-def test_p16_apps_copies_the_nine_files_before_pytest(tmp_path: Path, route: list) -> None:
+def test_p16_apps_copies_the_ten_files_before_pytest(tmp_path: Path, route: list) -> None:
     done = dry_run(tmp_path, "--p16-apps", "/apps/p16", *route)
     assert done.returncode == 0, done.stderr
     copy = [line for line in done.stdout.splitlines() if line.startswith("step p16-apps:")]
@@ -109,34 +109,40 @@ def test_p16_apps_copies_the_nine_files_before_pytest(tmp_path: Path, route: lis
 @need_pc_venv
 def test_without_the_p16_options_nothing_of_them_shows(tmp_path: Path) -> None:
     done = dry_run(tmp_path)
-    assert done.returncode == 0 and "p16-apps" not in done.stdout and "old4" not in done.stdout
+    assert done.returncode == 0 and "p16-apps" not in done.stdout and "old4" not in done.stdout and "old5" not in done.stdout
 
 
+KEPT_CORES = [("--old4-core", "LAZ_CORE_OLD4"), ("--old5-core", "LAZ_CORE_OLD5")]
+
+
+@pytest.mark.parametrize("option,variable", KEPT_CORES)
 @need_pc_venv
-def test_old4_core_shows_in_the_dry_run(tmp_path: Path) -> None:
-    done = dry_run(tmp_path, "--old4-core", "/cores/lazpy4")
+def test_kept_core_shows_in_the_dry_run(tmp_path: Path, option: str, variable: str) -> None:
+    done = dry_run(tmp_path, option, "/cores/kept")
     assert done.returncode == 0, done.stderr
-    assert re.search(r"note: --old4-core: .*LAZ_CORE_OLD4=\S*/cores/lazpy4", done.stdout), done.stdout
+    assert re.search(rf"note: {option}: .*{variable}=\S*/cores/kept", done.stdout), done.stdout
 
 
+@pytest.mark.parametrize("option,variable", KEPT_CORES)
 @need_pc_venv
-def test_old4_core_reaches_the_clean_environment(tmp_path: Path) -> None:
+def test_kept_core_reaches_the_clean_environment(tmp_path: Path, option: str, variable: str) -> None:
     core = tmp_path / "a core"
     core.write_bytes(b"x")
-    done = real_run(tmp_path, "--old4-core", str(core))
+    done = real_run(tmp_path, option, str(core))
     assert done.returncode == 1 and "step clone failed" in done.stderr, done.stderr
-    seen = subprocess.run(["sh", str(tmp_path / "out" / "cenv.sh"), "sh", "-c", 'printf %s "$LAZ_CORE_OLD4"'],
+    seen = subprocess.run(["sh", str(tmp_path / "out" / "cenv.sh"), "sh", "-c", f'printf %s "${variable}"'],
                           capture_output=True, text=True, timeout=60, check=True).stdout
     assert seen and Path(seen).samefile(core), seen
 
 
+@pytest.mark.parametrize("option,variable", KEPT_CORES)
 @pytest.mark.parametrize("what", ["absent", "folder"])
-def test_old4_core_refuses_what_is_not_a_file(tmp_path: Path, what: str) -> None:
+def test_kept_core_refuses_what_is_not_a_file(tmp_path: Path, what: str, option: str, variable: str) -> None:
     core = tmp_path / what
     if what == "folder":
         core.mkdir()
-    done = real_run(tmp_path, "--old4-core", str(core))
-    assert done.returncode == 2 and f"{what} is not a file" in done.stderr, done.stderr
+    done = real_run(tmp_path, option, str(core))
+    assert done.returncode == 2 and f"{option} " in done.stderr and f"{what} is not a file" in done.stderr, done.stderr
     assert not (tmp_path / "out").exists()
 
 
@@ -147,7 +153,7 @@ def test_p16_apps_refuses_a_folder_that_lacks_one_file(tmp_path: Path, name: str
     assert not (tmp_path / "out").exists()
 
 
-@pytest.mark.parametrize("option", ["--p16-apps", "--old4-core"])
+@pytest.mark.parametrize("option", ["--p16-apps", "--old4-core", "--old5-core"])
 def test_the_p16_options_need_a_value(tmp_path: Path, option: str) -> None:
     assert dry_run(tmp_path, option).returncode == 2
 
