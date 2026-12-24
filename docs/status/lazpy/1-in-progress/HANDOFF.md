@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-24 23:38 (main loop)
+As of: 2026-12-24 23:39 (main loop)
 
 ## Running now
 | What | Where | Agent id | It stops when |
@@ -9,7 +9,6 @@ As of: 2026-12-24 23:38 (main loop)
 | laz-2400: whole suite, code of `main` fc16d45b, released core | the Mac under its lock, background task bdbcqxsyj, output runs/p24/mac.log and mac.xml | main | the task ends |
 | laz-2500: second Mac dev build of the new core with the review's fixes, waits for the Mac lock | background task bw4caawcm, runs/p25/join/build2.log | main | the log says build rc=0 |
 | laz-2600: lane C2 part 2, rewind in live sessions: `start --rewind`, verb `back` (sonnet) | worktree p26-c2 from `p26` d65a8f90, docs/briefs/p26-lanes.md "C2" part 2 | ad11dd0494ff9690a | its report |
-| laz-2600: tests of the joined `p26` d65a8f90 | background task b2dizll7t, its log p26-join.log in the session's scratchpad | main | the task ends |
 | laz-2500: first Windows dev build of the new core, ABI 12 host, one boot (sonnet) | the PC under its lock, C:/lazpy/w/p25; Mac folder runs/p25/pcdev; code of `p25` fdea356f | ab9c65d68794a70f5 | its report |
 | laz-2700: plan of release 1.8.0 (opus) | read-only, docs/briefs/p27-plan.md | a76136f09736532ba | its report |
 | laz-2400: rerun of the three microphone tests with a fresh helper, after the suite | background task b6ep8skje | main | the task ends |
