@@ -235,8 +235,6 @@ skip when there is no test-app ELF, a longer boot wait, and the cross-system sta
 - The guest's HTTPS finds a CA file only at OpenSSL's compiled-in paths: Homebrew's `openssl@3` on macOS. On Windows the
   compiled-in OPENSSLDIR is `C:/Program Files/Common Files/SSL` (since v1.2.0) and nothing is installed there, so it
   finds none unless one is put at `cert.pem` in that folder (not tested). Homebrew tests do not need it.
-- On Windows each state load leaves about two Semaphore handles open in the core (laz-829); a long run of loads in one
-  instance grows its handle count. A test tracks it; the fix needs a core patch.
 - v1.6.0 and earlier: `memory.domains()` and the default `memory.search()` miss the linear heap of every `.3dsx` (it sits at
   0x30000000), and `search(domain="heap")` covers only the heap's first run. Reads and writes by address work. Fixed on
   `main` (laz-1901), not in a release yet.
