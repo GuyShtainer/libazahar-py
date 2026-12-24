@@ -32,3 +32,4 @@ Those plans' gates.
 
 ## Lessons and notes
 - From Guy: the word to push and the word to publish.
+- 2026-12-25 01:21 what worktree `core-180` needed for the gates: links to `vendor`, `dl/azahar` and the other `dl` folders (its `dl/azahar-src` is its own), to runs/p9, p16, p17, release, p25/core-lazpy5 and the older fixtures; real folders runs/p27 (scripts copied, `BUILD_DIR=build-core`, `PY` = the venv in runs/p22, because the system Python has no capstone) and runs/release-fixtures; all seven test apps built there (`LAZ_MAKEROM` = the toolkit's makerom for `testapp-files`).

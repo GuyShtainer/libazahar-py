@@ -50,6 +50,7 @@ The tests of the phase 26 entry pass on both machines, and USING has one section
 - 2026-12-25 01:11 `main` with the 1.7.0 texts is merged into `p26` (e055ea26). Quick tests on it: 1697 passed, 358 skipped, 3 failed: two need a built host and pass in `p26-v`, the third was the ABI pin above, fixed.
 - 2026-12-25 01:16 the PC pass on the final host code started (runs/p26/pcdev/job.log). It keeps the DLL add80ded4289f349…: since tree 437e177e only comment lines changed in the patches.
 - 2026-12-25 01:20 the PC pass on the final host code is green: `test_p26_live.py` "14 passed in 15.74s", tree a87705bf, guard quiet, lock released (runs/p26/pcdev/job.log).
+- 2026-12-25 01:21 a check of what no real core has run yet has started: `run --patch --mods --record --username --birthday` and live `backtrace`, `stems`, `--patch`, `--mods`, `--username`; one script, four short boots (runs/p26/cli/prove.py, log prove.log beside it). It lives outside the tree, so the full suite still counts for the release.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:310`
