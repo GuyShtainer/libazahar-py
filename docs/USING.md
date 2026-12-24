@@ -21,8 +21,9 @@ The additions of 1.6.0 (the camera and NFC tag calls, local wireless, the live `
 camera, tag and wireless calls need core lazpy.5 and raise `NeedsLazpyCore` on an older one. v1.5.0's host refuses a
 lazpy.5 core, so use the 1.6.0 Python and host with it.
 The additions of 1.7.0 (callbacks, freeze, `press`/`release`/`keys`, recording, `username=`, `birthday=`,
-`patch=`, `mods=`, `save_dir`, `.cia` files, `save_state(thumbnail=True)`, the new `stopped_by` values and rewind; sections 10, 12h to 12j, 12m, 12n, 14a) are **not released yet**:
-they are on `main`, and they are promised from 1.7.0. `STATUS.md` says what has been tried.
+`patch=`, `mods=`, `save_dir`, `.cia` files, `save_state(thumbnail=True)`, the new `stopped_by` values, `disasm`,
+`backtrace`, `gdb_server` and rewind; sections 10, 12h to 12n, 14a) are new in 1.7.0 and promised from 1.7.0.
+`STATUS.md` says what has been tried.
 
 ## 1. Install
 
@@ -303,7 +304,7 @@ session with reason `crashed` and the call exits 13.
 A call that is waiting for its answer also watches the session's process. When that process has died and the
 connection does not end by itself, the call ends within a few seconds: exit 13 (`HostError`, "session NAME
 crashed"), or 14 (`SessionEnded`) when the session left an end record. This holds with no time limit too. A process
-that is alive is waited for as long as it takes. (On `main`; v1.6.0 could wait for ever here.)
+that is alive is waited for as long as it takes. (From 1.7.0; v1.6.0 could wait for ever here.)
 
 A client that connects to the holder and sends nothing is dropped after 5 s (the key challenge and the first request
 each get that long), so it cannot hold up the other calls. The holder runs with the allowlisted environment only (`LAZ_*`,
@@ -471,8 +472,8 @@ by sign and non-zero, never by value. On core lazpy.4 with `exact_inputs=True` t
 (our core only), `guest_break`, `guest_exited`, `guest_error`, `wall_limit`, `fault` (our lazpy.3 core, with `stop_on_fault=True`), `breakpoint`, `watchpoint` and `thread_switch` (our lazpy.4 core, section 12d; `result.stop` is a `StopInfo`). A guest crash is `guest_error`; a
 `svcBreak` or `bkpt` is `guest_break` and the guest runs on after it.
 
-Three more come with callbacks (section 12h, not released yet): `callback` (a callback called `stop_run()`), `closed` (a
-callback called `close()`) and `interrupt` (kept for the debugger connection of a later release; nothing sends it yet).
+Three more are new in 1.7.0 (section 12h): `callback` (a callback called `stop_run()`), `closed` (a
+callback called `close()`) and `interrupt` (a Ctrl-C in GDB, or a lost GDB connection, ended the run; section 12l).
 
 Fault stop: `run(..., stop_on_fault=True)` stops the batch on the first CPU load or store (a data access) of the guest that
 touches an unmapped address. `result.fault` is then a `MemoryFault(addr, pc, kind, size, frame, count)`: `kind` is
@@ -586,7 +587,7 @@ app path, so a shared state carries it. An I/O failure while saving is a HostErr
 `save_state(path, thumbnail=True)` also writes both screens, as they are just before the save, to `<path>.png`
 (400x480, the bottom screen centred), and `SaveInfo.thumbnail` is that path (else `None`). If the picture cannot be
 made, nothing is saved. A save without `thumbnail` leaves an older `<path>.png` alone. It takes a new raw picture, so
-arrays you still hold from `screens()` change. `run --save` has no switch for it. (Not released yet.)
+arrays you still hold from `screens()` change. `run --save` has no switch for it. (New in 1.7.0.)
 
 ```python
 from libazahar import Emulator
@@ -1028,7 +1029,7 @@ waiting for a slot. `Wireless.open` cannot: it takes all its slots at once, or n
 
 ## 12h. Callbacks
 
-Not released yet. A callback is your function, called while `run` or `run_until` goes on. It runs in your thread,
+New in 1.7.0. A callback is your function, called while `run` or `run_until` goes on. It runs in your thread,
 between two frames, never inside one. Each call below returns a `Hook`: `remove()` takes it away, and it is a context
 manager.
 
@@ -1090,7 +1091,7 @@ with Emulator("app.3dsx", "runs/hooks") as emu:
 
 ## 12i. Freeze and keys
 
-Not released yet. `press` and `release` change the held buttons one at a time:
+New in 1.7.0. `press` and `release` change the held buttons one at a time:
 
 ```python
 from libazahar import Emulator
@@ -1128,7 +1129,7 @@ address replaces the first.
 
 ## 12j. Recording
 
-Not released yet. `record` writes a film of the screens, with sound, from the call until `stop()` or the end of the
+New in 1.7.0. `record` writes a film of the screens, with sound, from the call until `stop()` or the end of the
 `with` block. Only frames that `run` and `run_until` run are filmed.
 
 ```python
@@ -1172,6 +1173,8 @@ with Emulator("app.3dsx", "runs/film") as emu:
 
 ## 12k. Disassembly and the call stack
 
+New in 1.7.0.
+
 ```python
 with Emulator("app.3dsx", "runs/stack", elf="app.elf") as emu:
     emu.breakpoints.add("draw_menu")
@@ -1202,6 +1205,8 @@ one, so give the tid when you want a certain thread. `how` says how each frame w
 
 ## 12l. GDB
 
+New in 1.7.0.
+
 ```python
 with Emulator("app.3dsx", "runs/gdb", elf="app.elf", exact_watch=True) as emu, emu.gdb_server() as server:
     print("target remote 127.0.0.1:%d" % server.port)      # type this in arm-none-eabi-gdb app.elf
@@ -1227,6 +1232,8 @@ with Emulator("app.3dsx", "runs/gdb", elf="app.elf", exact_watch=True) as emu, e
   breakpoints are refused.
 
 ## 12m. Patches, replaced files, `.cia` and save data
+
+New in 1.7.0.
 
 ```python
 from libazahar import Emulator
@@ -1280,7 +1287,7 @@ emulated console. The program is the same as in the `.cxi` it was packed from, s
 
 ## 12n. Rewind
 
-Not released yet. `Emulator(rewind=Rewind())` lets a script go back to an earlier frame. While it runs, a file state
+New in 1.7.0. `Emulator(rewind=Rewind())` lets a script go back to an earlier frame. While it runs, a file state
 with the SD folder (a "point") is saved every so many frames and every input and poke is noted; `back(n)` loads the
 newest point before the wanted frame and repeats what was noted. On the real core, on a Mac and on a Windows PC, with
 our test apps: going back and running again gave the same pictures, app log and memory, camera pictures and an NFC tag
@@ -1462,7 +1469,7 @@ ends it.
 `Emulator(username=...)` is the console's user name, the same field as `keyboard_text`: 1 to 10 characters, and passing
 both is an `ArgumentError`. `Emulator(birthday=(month, day))` sets the console's birthday: a real date (29 February is
 one). Neither works with `state=`. A fresh workdir boots twice for either, and a later run without them puts the
-original back. (Not released yet.)
+original back. (New in 1.7.0.)
 
 ```python
 from libazahar import Emulator
@@ -1488,7 +1495,7 @@ build variables below may change in a minor release:
 | `LAZ_MAX_INSTANCES` | the slot cap, 1 to 64 | 4 | Python |
 | `LAZ_SLOT_DIR` | the slot lock folder | macOS: `~/Library/Caches/libazahar-py/slots`; Windows: `%LOCALAPPDATA%\libazahar-py\slots` | Python |
 | `LAZ_SLOT_TIMEOUT` | seconds to wait for a slot | 3600 | Python |
-| `LAZ_FFMPEG` | the ffmpeg that `record` starts for video files (section 12j; not released yet) | the first on `PATH` | Python |
+| `LAZ_FFMPEG` | the ffmpeg that `record` starts for video files (section 12j; new in 1.7.0) | the first on `PATH` | Python |
 | `LAZ_PNG_LEVEL` | PNG compression, 0 to 9 (a bad value gives 1) | 1 | host |
 | `LAZ_LOG_LEVEL` | `host.log` threshold: `debug`, `info`, `warn`, `error` (or 0 to 3) | `info` | host |
 | `LAZ_ANY_CORE` | `1` accepts any core version | unset: only the stock core (`2126.2`, or `219d743` as Azahar's Windows build names it) and our core (`2126.2-lazpy.1` to `2126.2-lazpy.5`; this release's is `lazpy.5`) | host |
@@ -1542,7 +1549,7 @@ The 1.0 promise holds on Windows. These are the differences from macOS; nothing 
 | `LoadWarning` | can be raised | never raised |
 | Worker priority | a nice value | BELOW_NORMAL |
 | Slot folder (`LAZ_SLOT_DIR`) | `~/Library/Caches/libazahar-py/slots` | `%LOCALAPPDATA%\libazahar-py\slots`; `Slot.fd` is a HANDLE |
-| `doctor`: who holds a slot | `lsof` | the Restart Manager (on `main`; v1.6.0 prints `unknown`) |
+| `doctor`: who holds a slot | `lsof` | the Restart Manager (from 1.7.0; v1.6.0 prints `unknown`) |
 | Paths | any | ASCII only and under 260 characters: clone into a short path such as `C:\src` |
 | SD folder names | follows the volume | case-insensitive |
 | `runs/` behind a junction | n/a | not supported |
@@ -1705,9 +1712,9 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `app`, `workdir`: read-only `Path` properties. `timeout` (no-progress limit, default 30 s) and `boot_timeout` (default 300 s) may be set at any time.
   - `sd`: the emulated SD folder. `pid`: the worker's process id. `closed`: True after `close()`, a dead worker or a guest exit. `frame_total`: frames since boot. `memory`: guest memory (our core only). `symbols`: the ELF's symbols by name (read-only, empty without an ELF); `elf=` is a path, and an explicit one that cannot be read raises `ArgumentError` before the worker starts. `watch=` entries and `memory` addresses take a symbol name (section 12a).
   - `run(frames, *, ...)`, `run_until(file, text, max_frames, *, ...)`, `run_frame()` (one frame): return a `RunResult`. `run` and `run_until` take `camera=` (items `(frame, picture)` or `(frame, picture, which)`) and `nfc=` (items `(frame, tag)`): changes made before those frames of the batch, None for black or for taking the tag off.
-  - `on_frame(fn, *, every=1)`, `on_stop(fn)`, `on_log(fn, *, every=30)`, `on_save_written(fn, *, every=30)`: callbacks, each returns a `Hook`; `stop_run()` ends a run from inside one (section 12h). `username` and `birthday=(month, day)`: section 14a. (These and the next two lines are not released yet.)
+  - `on_frame(fn, *, every=1)`, `on_stop(fn)`, `on_log(fn, *, every=30)`, `on_save_written(fn, *, every=30)`: callbacks, each returns a `Hook`; `stop_run()` ends a run from inside one (section 12h). `username` and `birthday=(month, day)`: section 14a. (These and the next two lines are new in 1.7.0.)
   - `press(*keys)`, `release(*keys)`, the property `keys`; `freeze(target, value, *, size=4)` returns a `Hook`, `unfreeze(target=None)` (section 12i).
-  - `patch=`, `mods=` and the property `save_dir` (a `Path` or None): an app patched or with replaced files, in a copy (section 12m; not released yet).
+  - `patch=`, `mods=` and the property `save_dir` (a `Path` or None): an app patched or with replaced files, in a copy (section 12m; new in 1.7.0).
   - `record(path, *, screens="both", every=1, audio=True, ffmpeg=None, timeout=30.0)` returns a `Recording` (section 12j).
   - `set_camera(picture, which="all")`: the picture the guest's cameras show from now on, None is black (section 12e).
   - `nfc_place(tag)`; `nfc_remove()` and `nfc_read()` return the tag's bytes; `nfc_state()` returns an `NfcState`; `nfc_wait_searching(max_frames=600)` runs until the guest searches and returns the frames it ran (section 12f). They and `set_camera` need core lazpy.5.
@@ -1734,12 +1741,12 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
 - `Domain`: one guest memory domain (a named tuple): `name`, `base`, `size`.
 - `SearchResults`: what `Memory.search` found: `addresses`, `values()`, `width`, `truncated`, `bytes_scanned`, `len()` and iteration; `narrow(mode, value=None)` keeps the addresses that are `changed`, `unchanged`, `increased`, `decreased` or `equal` to `value` and returns itself.
 - `SaveInfo`: `path` (`Path`), `k` (guest VBlanks the save's drain ran; a state "at frame N" is at N + k), `frame_total`, `thumbnail` (the PNG's `Path`, or None).
-- `Hook`: one callback or freeze; `remove()` (safe to call twice); context manager (sections 12h, 12i; not released yet).
-- `Rewind`: the options of `Emulator(rewind=...)`: `every`, `keep`, `max_mb`; frozen (section 12n; not released yet). `emu.back(n)`, the properties `rewind_range` and `recorded_from` and `recorded_inputs()` go with it.
-- `Recording`: a running recording; `path`, `audio_path` (the WAV beside an animated PNG, else None), `frames`, `stop()` (safe to call twice); context manager (section 12j; not released yet).
-- `Instruction`: one item of `disasm`: `addr`, `size`, `raw` (bytes), `text`, `symbol` (`"name+0x4"` or None); frozen (section 12k; not released yet).
-- `Frame`: one call of `backtrace`: `pc`, `function`, `file`, `line` (None when unknown), `how`, `guessed`; frozen (section 12k; not released yet).
-- `GdbServer`: what `gdb_server` returns: `port`, `serve(*, wait=None)`, `close()`; context manager (section 12l; not released yet).
+- `Hook`: one callback or freeze; `remove()` (safe to call twice); context manager (sections 12h, 12i; new in 1.7.0).
+- `Rewind`: the options of `Emulator(rewind=...)`: `every`, `keep`, `max_mb`; frozen (section 12n; new in 1.7.0). `emu.back(n)`, the properties `rewind_range` and `recorded_from` and `recorded_inputs()` go with it.
+- `Recording`: a running recording; `path`, `audio_path` (the WAV beside an animated PNG, else None), `frames`, `stop()` (safe to call twice); context manager (section 12j; new in 1.7.0).
+- `Instruction`: one item of `disasm`: `addr`, `size`, `raw` (bytes), `text`, `symbol` (`"name+0x4"` or None); frozen (section 12k; new in 1.7.0).
+- `Frame`: one call of `backtrace`: `pc`, `function`, `file`, `line` (None when unknown), `how`, `guessed`; frozen (section 12k; new in 1.7.0).
+- `GdbServer`: what `gdb_server` returns: `port`, `serve(*, wait=None)`, `close()`; context manager (section 12l; new in 1.7.0).
 - `Stats`: `frames` (since boot), `wall_s`, `user_s`, `sys_s` (seconds), `peak_rss` (bytes), `core_name`, `core_version`, `is_lazpy_core`.
 - `ThreadInfo`: one guest thread: `tid`, `pid`, `status`, `status_name`, `core`, `priority`, `is_current`, `pc`, `lr`, `sp`, `cpsr`.
 - `LibAzaharError`: the base class of every error raised on purpose.
