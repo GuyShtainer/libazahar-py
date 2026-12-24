@@ -26,7 +26,7 @@ from multiprocessing.connection import AuthenticationError, Client, answer_chall
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import _cfg, _paths, _slots
+from . import _appfile, _cfg, _paths, _slots
 from . import elf as _elf
 from ._live_proto import (CAMERA_DIR, LAST_FAILED_MARK, LAST_REFUSED, LIVE_PROTOCOL, NFC_DIR, copy_name,
                           require as _require_protocol, restart_message)
@@ -250,6 +250,10 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     app_path = Path(app).resolve()
     if not app_path.is_file():
         raise ArgumentError(f"app {app} is not a file")
+    try:
+        _appfile.check_plain(app_path)      # here: from the holder the refusal comes back inside a traceback
+    except OSError as exc:
+        raise HostError(f"cannot read {app_path}: {exc.strerror or exc}") from exc
     if fault not in ("die", "off"):
         raise ArgumentError("fault must be die or off")
     if sd_seed is not None and not Path(sd_seed).is_dir():
