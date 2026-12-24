@@ -56,3 +56,6 @@ test_build_core_linux.py::* => ^POSIX sh scripts
 
 # ffmpeg is not needed to run libazahar; the fake tool covers the rest
 test_p20_record.py::test_u9_a_real_ffmpeg_makes_the_film => ^no ffmpeg and ffprobe on this machine
+
+# the quiet-machine tool reads the Mac's own process list
+test_p19_tools.py::test_planted_fault_runs_at_once_and_says_loaded => ^the Mac branch
