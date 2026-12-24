@@ -762,3 +762,6 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-24	laz-2500 lane A core base, Mac dev build	phase-25	a1297fa187886bfee	sonnet	build	build	22:05	22:32	0.45	transcript
 2026-12-24	laz-2300 lane L first boots	phase-23	a71d5dca13cc03b35	sonnet	build	build	21:59	22:33	0.55	transcript
 2026-12-24	laz-2100 lane L live rows, cost tool	phase-21	a8691d24bb94c4f8c	sonnet	build	build	22:13	22:35	0.37	transcript
+2026-12-24	laz-2600 revision of the plan, lane briefs	phase-26	aa35369121092a621	opus	plan	process	22:31	22:40	0.15	transcript
+2026-12-24	laz-2400 review of the 1.7.0 plan	phase-24	a62cb93ce829cd374	opus	review	process	22:32	22:42	0.17	transcript
+2026-12-24	laz-2000 merge into main, records, lessons	phase-20	main	opus	main	process	22:40	22:43	0.06	date
