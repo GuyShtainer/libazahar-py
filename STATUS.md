@@ -26,8 +26,10 @@ Scripting calls (laz-2000; `docs/USING.md` sections 10, 12h to 12j and 14a):
 
 Rewind (laz-2100; `docs/USING.md` section 12k):
 - `Emulator(rewind=Rewind())`, `back`, `rewind_range` and `recorded_inputs`. Tested without an emulator, against
-  stand-ins. **Nothing of it has run on the real core**, on either system, and its cost is not measured. The test of
-  sound and film with points being saved (`test_p20_live.py`) was extended and not run.
+  stand-ins, and on the real core with our test apps, on the Mac and on the Windows PC (`test_p21_live.py`: same
+  pictures, app log and all memory after `back` and the same frames; camera pictures and an NFC tag repeated;
+  `test_p20_live.py`: sound and picture in step with points being saved). Not run on the real core: a larger app, `back`
+  after a guest crash, a full disk, a load that fails. Its cost is not measured.
 
 Fixes and speed-ups:
 - Pictures on Windows are much cheaper (laz-1903). Measured on the Windows PC (Windows 10, RTX 3060), machine quiet,

@@ -124,10 +124,10 @@ def test_v3_sound_and_picture_start_together_without_a_break(host_paths, workdir
     if not TONE.is_file():
         _missing(TONE, "run make testapp-tone", "source_app")
     write_component(workdir / "seed")
-    with Emulator(TONE, workdir / "work", sd_seed=workdir / "seed", rewind=Rewind(every=10)) as emu:
+    with Emulator(TONE, workdir / "work", sd_seed=workdir / "seed", rewind=Rewind(every=10, keep=3)) as emu:
         with emu.record(workdir / "clip.png") as clip:
             result = emu.run(TONE_FRAMES, audio=True)
-        assert emu.rewind_range[0] < TONE_FRAMES                                # points were saved on the way
+        assert emu.rewind_range == (51, TONE_FRAMES)        # a point every 10 frames on the way, the last three kept
     assert not [w for w in recwarn if "could not be saved" in str(w.message)]
     assert clip.frames == TONE_FRAMES
     with wave.open(str(clip.audio_path), "rb") as sound:

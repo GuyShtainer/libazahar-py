@@ -1173,8 +1173,9 @@ with Emulator("app.3dsx", "runs/film") as emu:
 
 Not released yet. `Emulator(rewind=Rewind())` lets a script go back to an earlier frame. While it runs, a file state
 with the SD folder (a "point") is saved every so many frames and every input and poke is noted; `back(n)` loads the
-newest point before the wanted frame and repeats what was noted. This is tested against stand-ins only: it has **not
-run on the real core yet**, and its cost is **not measured yet**.
+newest point before the wanted frame and repeats what was noted. On the real core, on a Mac and on a Windows PC, with
+our test apps: going back and running again gave the same pictures, app log and memory, camera pictures and an NFC tag
+were repeated, and sound and picture stayed in step while points were saved. Its cost is **not measured yet**.
 
 ```python
 from libazahar import Emulator, Rewind
