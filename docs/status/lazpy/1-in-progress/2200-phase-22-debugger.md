@@ -16,6 +16,12 @@ The tests of the phase 22 entry pass on the Mac, and on Windows with GDB where d
 
 ## Evidence
 - 2026-12-24 19:46 facts for its plan: GDB's requests are being logged against a dummy server (sonnet, a62e35d295edec269). No feature is built yet.
+- Facts in (2026-12-24, GDB 14.1 against a dummy server, no emulator): `docs/research/gdb-packets.md`. For the plan: GDB removes and
+  reinserts every breakpoint at each stop, so only the difference is applied at resume; `Z0` must never get the empty reply (GDB then
+  writes into code); a watch stop is followed by one single step; a second client gets `E.busy: ...` and is closed.
+  Not tried: Thumb breakpoints, Windows, the `-i=mi` mode.
+- Source check (core patch 0020, not run): our watch hook fires after the load or store, while GDB on ARM expects the stop before it and
+  steps once. So a GDB watch stop would show one instruction late. The plan decides: accept and document it, or hide the step in the server.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:201`
