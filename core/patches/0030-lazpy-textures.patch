@@ -6,7 +6,7 @@ Applies on top of 0026 with fuzz 0.
 
 --- a/src/citra_libretro/lazpy/textures.cpp
 +++ b/src/citra_libretro/lazpy/textures.cpp
-@@ -0,0 +1,194 @@
+@@ -0,0 +1,196 @@
 +// Copyright 2026 libazahar-py
 +// Licensed under GPLv2 or any later version
 +// Modified by libazahar-py, 2026: new file (patch 0030). Exports: lazpy_tex_watch, lazpy_tex_frame, lazpy_tex_list,
@@ -147,7 +147,7 @@ Applies on top of 0026 with fuzz 0.
 +    });
 +}
 +
-+// A new frame begins: what was built is shown from now on. A frame that drew nothing leaves the shown list.
++// A new frame begins: what was built is kept until the new frame draws. A frame that drew nothing changes nothing.
 +extern "C" int lazpy_tex_frame(void) {
 +    return WithSystem([](Core::System&) {
 +        LazPy::TexWatch* watch = LazPy::tex_watch;
@@ -162,7 +162,7 @@ Applies on top of 0026 with fuzz 0.
 +    });
 +}
 +
-+// The shown list: at most `rows` rows of `row_words` words each, a longer row's rest zero. Returns the rows written.
++// The list of the frame just run: at most `rows` rows of `row_words` words each, a longer row's rest zero. Returns the rows written.
 +extern "C" int lazpy_tex_list(uint32_t* out, uint32_t row_words, uint32_t rows, uint32_t* dropped) {
 +    if (out == nullptr || row_words == 0 || rows == 0 || dropped == nullptr) {
 +        return -3;
@@ -172,7 +172,9 @@ Applies on top of 0026 with fuzz 0.
 +        if (watch == nullptr) {
 +            return -1;
 +        }
-+        const LazPy::TexList& list = watch->lists[watch->building ^ 1];
++        // The frame just run; one that drew nothing leaves the list of the frame before it.
++        const LazPy::TexList& built = watch->lists[watch->building];
++        const LazPy::TexList& list = built.count != 0 ? built : watch->lists[watch->building ^ 1];
 +        const uint32_t written = std::min(rows, list.count);
 +        const size_t copied = std::min<size_t>(row_words, sizeof(LazPy::TexRow) / sizeof(uint32_t));
 +        for (uint32_t i = 0; i < written; i++) {
