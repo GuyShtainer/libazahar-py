@@ -1,5 +1,5 @@
 /* azh_pure.h: prototypes of the pure modules (version.c, crop.c, png.c, input.c, match.c, msg.c, rawcopy.c,
- * statemeta.c, rawstate.c, watch.c, profile.c). They include only this header, azhost.h and <stdint.h>/<string.h>/zlib, never libretro or Vulkan,
+ * memtype.c, statemeta.c, rawstate.c, watch.c, profile.c). They include only this header, azhost.h and <stdint.h>/<string.h>/zlib, never libretro or Vulkan,
  * so the unit tests can link them alone. */
 #ifndef AZH_PURE_H
 #define AZH_PURE_H
@@ -13,6 +13,15 @@
 
 /* version.c: 1 when v is the pinned stock version, the stock version plus one of AZH_LAZPY_SUFFIXES exactly, or any_core. */
 int azh_version_ok(const char *v, int any_core);
+
+/* memtype.c: the readback buffer's memory type. flags[i] are type i's VkMemoryPropertyFlags, bits the buffer's
+ * memoryTypeBits. The first allowed type that is host-visible, coherent and cached (the CPU reads every byte of a
+ * picture, and uncached memory is slow to read); else the first host-visible coherent one. Coherent either way, so no
+ * invalidate call is needed. Returns 0 and *out, or -1 when no allowed type is host-visible and coherent. */
+#define AZH_MEM_HOST_VISIBLE  0x2u      /* the Vulkan values; vk.c asserts they match */
+#define AZH_MEM_HOST_COHERENT 0x4u
+#define AZH_MEM_HOST_CACHED   0x8u
+int azh_pick_memory_type(const uint32_t *flags, uint32_t count, uint32_t bits, uint32_t *out);
 
 /* crop.c: where the screens sit in a core frame. AZH_CROP_DEFAULT: the frame is 400f x 480f, top at (0,0) 400f x 240f,
  * bottom at (40f,240f) 320f x 240f (resolution factor f). AZH_CROP_SBS_FULL (citra_render_3d=side-by-side-full at factor 2,
