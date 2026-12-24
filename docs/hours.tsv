@@ -829,3 +829,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-24	laz-2500 first Windows build of the new core	phase-25	ab9c65d68794a70f5	sonnet	build	build	23:39	23:57	0.31	transcript
 2026-12-25	laz-2600 as-built review of phase 26	phase-26	a5dc89341955369ef	opus	review	process	00:15	00:22	0.12	transcript
 2026-12-25	laz-2400 suite settled, audit started; review filed, fix brief; lessons, handoff, page	phase-24	main	opus	main	build	00:20	00:23	0.07	date
+2026-12-25	laz-2400 source audit of 1.7.0	phase-24	a5eb52b95ddcd631d	opus	review	process	00:22	00:27	0.08	transcript
+2026-12-25	laz-2500 open-frame guard, merge, live files; second Windows job; audit filed, lessons, handoff, page	phase-25	main	opus	main	build	00:23	00:28	0.08	date

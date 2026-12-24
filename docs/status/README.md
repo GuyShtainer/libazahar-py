@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-25 00:23
+asof: 2026-12-25 00:28
 ---
 # libazahar-py status: read this first
 
@@ -11,9 +11,9 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
 - Linux x86-64 builds and passes in GitHub's CI since 2026-12-23: 1437 fast tests and 104 emulator tests on software Vulkan. Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
-- Nine phases for every remaining gap, planned, reviewed and revised on 2026-12-24 (`docs/plans/roadmap-2.md`): measure first; callbacks and video; rewind; debugging tools; game patches; release 1.7.0; one core rebuild (lid, battery, POWER, single sound channels); viewers; release 1.8.0.
-- Now: phases 20 (callbacks, freezing a value, key presses, recording), 21 (rewind), 22 (debugging tools) and 23 (game patches, `.cia`) are on `main`; their joined tests pass on the Mac and the PC; 22 and 23 are closed, 20 and 21 wait only for speed figures from a quiet Mac. The new core of phase 25 (lid, battery, POWER) passes its live tests on the Mac.
-  Phase 24 (release 1.7.0): its plan is final, its tools and texts are on `main`, the history clean-up is done, its release scripts are practised, and the audit before the push is running. Phase 25 (core rebuild): the new core passes all 17 live rows and the state test on the Mac, and its 8 planted faults are caught; it builds on Windows, where it has not been started yet. Phase 26 (viewers): everything is built and joined on its branch, and passes its 14 tests on the real new core on the Mac; its review found one serious fault, which is being fixed. Phase 27 (release 1.8.0): the plan is final, its tools and scripts are being written.
+- Nine phases for every remaining gap, planned, reviewed and revised on 2026-12-24 (`docs/plans/roadmap-2.md`): measure first; callbacks and video; rewind; debugging tools; patched files; release 1.7.0; one core rebuild (lid, battery, POWER, single sound channels); viewers; release 1.8.0.
+- Now: phases 20 (callbacks, freezing a value, key presses, recording), 21 (rewind), 22 (debugging tools) and 23 (patched files, `.cia`) are on `main`; their joined tests pass on the Mac and the PC; 22 and 23 are closed, 20 and 21 wait only for speed figures from a quiet Mac. The new core of phase 25 (lid, battery, POWER) passes its live tests on the Mac.
+  Phase 24 (release 1.7.0): its plan is final, its tools and texts are on `main`, the history clean-up is done, its release scripts are practised, and the audit before the push says it can ship; the push waits for Guy's word. Phase 25 (core rebuild): the new core passes all 17 live rows and the state test on the Mac, and its 8 planted faults are caught; its first Windows run is going. Phase 26 (viewers): everything is built and joined on its branch, and passes its 14 tests on the real new core on the Mac; its review found one serious fault, which is being fixed. Phase 27 (release 1.8.0): the plan is final, its tools and scripts are being written.
   First answers: saving a state did not change the run (Mac and PC); a load and the same input give the same memory, byte for byte (Mac); a changed instruction in a running app takes effect only after a breakpoint is added and removed (Mac and PC).
 - Fixed on `main`, goes out with 1.7.0: the memory search skipped the linear heap, an area every app uses.
 
