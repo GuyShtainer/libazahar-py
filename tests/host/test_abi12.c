@@ -88,6 +88,42 @@ static void test_code_range(void)
     check(start == AZH_CODE_BASE && end == AZH_CODE_END, "a short header: the whole code region");
 }
 
+/* program header `n` of an ELF32 at `off`: type, address, bytes in the file, flags */
+static void put_phdr(uint8_t *h, uint32_t off, uint32_t n, uint32_t type, uint32_t vaddr, uint32_t filesz,
+                     uint32_t flags)
+{
+    uint8_t *ph = h + off + n * 32u;
+
+    put32(ph, type);
+    put32(ph + 8, vaddr);
+    put32(ph + 16, filesz);
+    put32(ph + 24, flags);
+}
+
+static void test_code_range_elf(void)
+{
+    static uint8_t h[AZH_APP_HEADER_BYTES];
+    uint32_t start = 0;
+    uint32_t end = 0;
+
+    memset(h, 0, sizeof h);
+    memcpy(h, "\x7f" "ELF\x01\x01\x01", 7);
+    h[16] = 2;                                  /* ET_EXEC */
+    put32(h + 28, 52u);                         /* e_phoff */
+    h[42] = 32;                                 /* e_phentsize */
+    h[44] = 2;                                  /* e_phnum */
+    put_phdr(h, 52u, 0u, 1u, 0x00100000u, 0x4000u, 5u);     /* code: read and execute */
+    put_phdr(h, 52u, 1u, 1u, 0x00104000u, 0x1000u, 6u);     /* data: read and write */
+    azh__code_range(h, sizeof h, &start, &end);
+    check(start == 0x00100000u && end == 0x00104000u, ".elf range %x..%x", start, end);
+    write_case(start, end, ".elf");
+
+    put32(h + 28, 0x100u);                      /* headers at 0x100, of which only 0x110 bytes are read */
+    put_phdr(h, 0x100u, 0u, 1u, 0x00100000u, 0x4000u, 5u);  /* what a reader without the bound would take */
+    azh__code_range(h, 0x110u, &start, &end);
+    check(start == AZH_CODE_BASE && end == AZH_CODE_END, "an .elf with its headers outside: %x..%x", start, end);
+}
+
 static void test_boot_text(void)
 {
     char out[256];
@@ -104,5 +140,6 @@ void test_abi12(void)
 {
     test_rows();
     test_code_range();
+    test_code_range_elf();
     test_boot_text();
 }

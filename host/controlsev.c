@@ -9,6 +9,9 @@
 #include "azhost.h"
 #include "controls.h"
 
+#define ELF_HEADER_BYTES 52u
+#define ELF_PHDR_BYTES 32u
+
 int azh__switch_ok(int32_t v)
 {
     return v == 0 || v == 1;
@@ -134,6 +137,53 @@ static uint32_t le32(const uint8_t *p)
     return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
+static uint32_t le16(const uint8_t *p)
+{
+    assert(p != NULL);
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8);
+}
+
+/* The span of the executable PT_LOAD segments of a 32-bit little-endian ET_EXEC ELF (another type is moved when it is
+ * loaded). *size stays 0 when the len bytes read do not hold every program header, or there is no such segment. */
+static void elf_code_span(const uint8_t *head, size_t len, uint32_t *at, uint32_t *size)
+{
+    uint32_t lo = UINT32_MAX;
+    uint32_t hi = 0u;
+    size_t off;
+    size_t count;
+    size_t i;
+
+    assert(head != NULL && at != NULL && size != NULL);
+    assert(*size == 0u);
+    if (len < ELF_HEADER_BYTES || head[4] != 1u || head[5] != 1u || le16(head + 16) != 2u ||
+        le16(head + 42) != ELF_PHDR_BYTES) {
+        return;
+    }
+    off = le32(head + 28);
+    count = le16(head + 44);
+    if (off > len || count > (len - off) / ELF_PHDR_BYTES) {
+        return;
+    }
+    for (i = 0u; i < count; i++) {
+        const uint8_t *ph = head + off + i * ELF_PHDR_BYTES;
+        uint32_t vaddr = le32(ph + 8);
+        uint32_t filesz = le32(ph + 16);
+
+        if (le32(ph) != 1u || (le32(ph + 24) & 1u) == 0u || filesz == 0u) {     /* PT_LOAD, PF_X */
+            continue;
+        }
+        if (vaddr > UINT32_MAX - filesz) {
+            return;
+        }
+        lo = vaddr < lo ? vaddr : lo;
+        hi = vaddr + filesz > hi ? vaddr + filesz : hi;
+    }
+    if (hi > lo) {
+        *at = lo;
+        *size = hi - lo;
+    }
+}
+
 void azh__code_range(const uint8_t *head, size_t len, uint32_t *start, uint32_t *end)
 {
     uint32_t at = 0u;
@@ -147,6 +197,8 @@ void azh__code_range(const uint8_t *head, size_t len, uint32_t *start, uint32_t 
     } else if (len >= AZH_APP_HEADER_BYTES && memcmp(head + 0x100, "NCCH", 4) == 0) {
         at = le32(head + 0x210);                                    /* exheader at 0x200: text address at 0x10, */
         size = le32(head + 0x218);                                  /* text size at 0x18 */
+    } else if (len >= 4u && memcmp(head, "\x7f" "ELF", 4) == 0) {
+        elf_code_span(head, len, &at, &size);
     }
     if (size == 0u || at > UINT32_MAX - size) {
         at = AZH_CODE_BASE;
