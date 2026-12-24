@@ -13,9 +13,9 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from array import array
 from pathlib import Path, PureWindowsPath
-from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
+from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import _abi, _cfg, _cheats, _net_router, _paths, _slots, _wav, elf as _elf
+from . import _abi, _cfg, _cheats, _net_router, _paths, _slots, _split, _wav, elf as _elf, images
 from ._client import Wait, WorkerClient, reap_process
 from .debug import Breakpoints, Watchpoints
 from ._picture_in import WHICH, camera_ids, load_picture
@@ -26,10 +26,15 @@ from .nfc import STATE_NAMES, NfcState, check_tag
 from .results import MemoryFault, MicInfo, Registers, RunResult, SaveInfo, Shot, Stats, StopInfo, ThreadInfo, WatchRow
 from .title import TitleInfo, title_info
 
+if TYPE_CHECKING:
+    from ._hooks import Hook
+    from ._record import Recording
+
 __all__ = ["Emulator"]
 
 MAX_FRAMES = 100_000_000
 MAX_EVERY = 100_000
+DEFAULT_EVERY = 1        # record(every=): a picture of each frame keeps over 60 frames a second (phase 19, row M3)
 STATE_EXTRA_S = 10.0
 STATE_COPY_BPS = 20 * 1024 * 1024    # a slow-disk floor for the SD copy a state save or load makes (bytes per second)
 RECORD_FRAME_IGNORED = 1
@@ -379,6 +384,7 @@ class Emulator:
     """
 
     _stereo = False         # the class default: test doubles built without __init__ read it
+    _option_pairs: Sequence[Tuple[str, str]] = ()       # every core option of this boot, the last one of a name wins
     _mic = False                # True when booted with mic= (the host then answers the core's microphone request)
     _mic_boot: Optional[Path] = None
     _home = False               # True when booted with home=True (Buttons.HOME accepted)
@@ -389,6 +395,11 @@ class Emulator:
     _in_group = False                       # True while the copy is in a link: only the link runs its frames
     _stop: Optional[StopInfo] = None        # the last debug stop; cleared by the next run, a load or a reset
     _open_frame = 0                         # 1 when that stop left a frame open (says nothing while _stop is None)
+    _cutters: Tuple[_split.Cutter, ...] = ()        # the batch splitter's state: see _split.py
+    _in_callback = False
+    _stop_request: Optional[str] = None
+    _capture = False
+    _close_wanted: Optional[bool] = None      # not None while a split run can still close after its callbacks
 
     def __init__(self, app: Union[str, Path], workdir: Union[str, Path], *, sd_seed: Union[str, Path, None] = None,
                  state: Union[str, Path, None] = None, core: Union[str, Path, None] = None, options: Options = None,
@@ -396,7 +407,8 @@ class Emulator:
                  elf: Union[str, Path, None] = None, cheats: _cheats.Cheats = None,
                  keyboard_text: Optional[str] = None, motion: bool = False, stereo: bool = False,
                  mic: Union[str, Path, None] = None, home: bool = False, exact_watch: bool = False,
-                 camera: Any = None, nfc: Optional[Tag] = None, _group: Optional[_Group] = None) -> None:
+                 camera: Any = None, nfc: Optional[Tag] = None, username: Optional[str] = None,
+                 birthday: Optional[Tuple[int, int]] = None, _group: Optional[_Group] = None) -> None:
         self.timeout = _seconds(timeout, "timeout")
         self.boot_timeout = _seconds(boot_timeout, "boot_timeout")
         self._app = Path(app).resolve()
@@ -405,10 +417,20 @@ class Emulator:
             raise ArgumentError(f"app {self._app} is not a file")
         self._symbols: Mapping[str, _elf.Symbol] = MappingProxyType(self._load_symbols(elf))
         _check_sd_seed(sd_seed)
+        name_argument = "keyboard_text"
+        if username is not None:
+            if keyboard_text is not None:
+                raise ArgumentError("username and keyboard_text are the same console name: pass one of them")
+            keyboard_text, name_argument = username, "username"
         if keyboard_text is not None:
             if state is not None:
-                raise ArgumentError("keyboard_text cannot be combined with state=: the state carries its own console name")
-            _cfg.encode(keyboard_text)
+                raise ArgumentError(f"{name_argument} cannot be combined with state=: the state carries its own console "
+                                    "name")
+            _cfg.encode(keyboard_text, name_argument)
+        if birthday is not None:
+            if state is not None:
+                raise ArgumentError("birthday cannot be combined with state=: the state carries its own console birthday")
+            _cfg.encode_birthday(birthday)
         if isinstance(cheats, os.PathLike):
             cheats = Path(cheats)
         self._motion = bool(motion)
@@ -444,7 +466,7 @@ class Emulator:
         self._mic_raw = self._workdir / "mic.raw"
         mic_feed = self._mic_make(mic) if mic is not None else None
         fresh_config = not _cfg.config_file(self._workdir).is_file()     # a first boot must make it (see _second_boot)
-        self._prepare_files(cheats, keyboard_text)
+        self._prepare_files(cheats, keyboard_text, birthday)
         if _group is not None and state is None:
             self._write_address(_group.index)
         host = _paths.host_path()
@@ -460,8 +482,10 @@ class Emulator:
         try:
             self._mic_boot = mic_feed
             self._boot(core, options, sd_seed, state)
-            if fresh_config and state is None and (keyboard_text is not None or _group is not None):
-                self._second_boot(core, options, sd_seed, keyboard_text, empty_sd=_group is not None and sd_was_empty)
+            patched = keyboard_text is not None or birthday is not None or _group is not None
+            if fresh_config and state is None and patched:
+                self._second_boot(core, options, sd_seed, keyboard_text, birthday,
+                                  empty_sd=_group is not None and sd_was_empty)
         except BaseException as exc:
             self.close()
             if fresh_config and state is None and _group is not None:
@@ -483,9 +507,11 @@ class Emulator:
         except OSError as exc:
             raise HostError(f"cannot write {path}: {exc.strerror or exc}") from exc
 
-    def _prepare_files(self, cheats: _cheats.Cheats, keyboard_text: Optional[str]) -> None:
-        """Before boot: our cheat file placed (or removed when ``cheats`` is None) and the console name patched, or the
-        original name restored when ``keyboard_text`` is None. A fresh workdir has no config file yet: see _second_boot."""
+    def _prepare_files(self, cheats: _cheats.Cheats, keyboard_text: Optional[str],
+                       birthday: Optional[Tuple[int, int]]) -> None:
+        """Before boot: our cheat file placed (or removed when ``cheats`` is None); the console name and birthday
+        patched, or the originals restored for the one that is None. A fresh workdir has no config file yet: see
+        _second_boot."""
         try:
             title_id = title_info(self._app).title_id or 0
         except ArgumentError:
@@ -496,18 +522,25 @@ class Emulator:
             _cfg.restore(config)
         elif config.is_file():
             _cfg.patch(config, keyboard_text)
+        if birthday is None:
+            _cfg.restore_birthday(config)
+        elif config.is_file():
+            _cfg.patch_birthday(config, birthday)
 
     def _second_boot(self, core: Union[str, Path, None], options: Options, sd_seed: Union[str, Path, None],
-                     keyboard_text: Optional[str], empty_sd: bool) -> None:
-        """A fresh workdir: the first boot made the config file; stop it, patch the name and (for a copy of a link) the
-        console ids, boot again. ``empty_sd`` first drops what the first boot put on an SD card that was empty before it, so
+                     keyboard_text: Optional[str], birthday: Optional[Tuple[int, int]], empty_sd: bool) -> None:
+        """A fresh workdir: the first boot made the config file; stop it, patch the name, the birthday and (for a copy of
+        a link) the console ids, boot again. ``empty_sd`` first drops what the first boot put on an SD card that was empty before it, so
         the seed lands on an empty card again."""
         self._close(self.timeout)
         config = _cfg.config_file(self._workdir)
         if not config.is_file():
-            raise HostError(f"the first boot left no config file at {config}; cannot set the console's name and ids")
+            raise HostError(f"the first boot left no config file at {config}; cannot set the console's name, birthday "
+                            "and ids")
         if keyboard_text is not None:
             _cfg.patch(config, keyboard_text)
+        if birthday is not None:
+            _cfg.patch_birthday(config, birthday)
         if self._group is not None:
             _cfg.set_console_ids(config, self._group.index)
         if empty_sd:
@@ -575,6 +608,7 @@ class Emulator:
             pairs.append(MIC_OPTION)            # the profile has "none": the core would never ask for a microphone
         lazpy_file = _paths.lazpy_profile()
         lazpy_pairs = _read_profile(lazpy_file) if lazpy_file is not None else []
+        self._option_pairs = [*lazpy_pairs, *pairs]     # record() reads it: _record.check_resolution
         self._client.spawn(self.boot_timeout)
         self._finalizer = weakref.finalize(self, reap_process, self._client.proc)
         args = (str(core_file), str(self._workdir / "sys"),
@@ -656,6 +690,8 @@ class Emulator:
     def _memory_request(self, op: str, args: tuple) -> object:
         self._live()
         _, payload = self._client.request(op, args, Wait(total=self.timeout))
+        if op == "write":
+            _split.changed(self, "write", args)
         return payload
 
     def _drop_domains(self) -> None:
@@ -726,6 +762,25 @@ class Emulator:
         """
         self._live()
         self._refuse_in_group()
+        _split.refuse_in_callback(self, "run")
+        run_args: Dict[str, Any] = dict(
+            inputs=inputs, shots=shots, stop_file=stop_file, stop_text=stop_text, stop_every=stop_every,
+            stop_new=stop_new, debug_text=debug_text, wall_limit=wall_limit, timeout=timeout, watch=watch,
+            watch_every=watch_every, audio=audio, exact_inputs=exact_inputs, stop_on_fault=stop_on_fault,
+            camera=camera, nfc=nfc)
+        if self._cutters:
+            return _split.run(self, frames, **run_args)
+        return self._run_plain(frames, **run_args)
+
+    def _run_plain(self, frames: int, *, inputs: Iterable[Tuple[int, Item]] = (), shots: Iterable[int] = (),
+                   stop_file: Optional[str] = None, stop_text: Optional[str] = None, stop_every: int = 30,
+                   stop_new: bool = False, debug_text: Optional[str] = None, wall_limit: Optional[float] = None,
+                   timeout: Optional[float] = None, watch: Optional[Sequence[Tuple[Union[int, str], int]]] = None,
+                   watch_every: int = 1, audio: bool = False, exact_inputs: bool = False,
+                   stop_on_fault: bool = False, camera: Iterable[tuple] = (), nfc: Iterable[tuple] = ()) -> RunResult:
+        """One batch for the whole run, as 1.6.0 sends it: no cutter is called. Arguments as :meth:`run`."""
+        self._live()
+        self._refuse_in_group()
         inputs = list(inputs)
         self._drop_domains()
         batch, shot_frames = self._build_batch(frames, shots, stop_file, stop_text, stop_every, stop_new,
@@ -764,7 +819,12 @@ class Emulator:
 
     def _run_reply(self, request: Tuple[Any, ...], wait: Wait, before: int, audio_file: Optional[Path], records: Any,
                    prev: Any, shot_frames: List[int], watch_sizes: List[int]) -> RunResult:
-        """Send one batch and build its RunResult (the second half of :meth:`run`)."""
+        """Send one batch and build its RunResult (the second half of :meth:`run`), then act on how it ended."""
+        return self._end_run(self._send_run(request, wait, before, audio_file, records, prev, shot_frames, watch_sizes))
+
+    def _send_run(self, request: Tuple[Any, ...], wait: Wait, before: int, audio_file: Optional[Path], records: Any,
+                  prev: Any, shot_frames: List[int], watch_sizes: List[int]) -> RunResult:
+        """Send one batch and build its RunResult; nothing is raised or closed for how the guest ended it."""
         kind, payload = self._client.request("run", request, wait, frame_before=before)
         if kind == "exited":
             self._held = held_after(records, payload["frames"], prev)
@@ -773,7 +833,6 @@ class Emulator:
                                vblanks=payload["vblanks"], wall_s=0.0, message=payload["message"],
                                audio=_samples(b"") if audio_file is not None else None)
             _drop(audio_file)
-            self.close()
             return result
         if audio_file is not None:
             payload, count, rate = payload
@@ -782,10 +841,19 @@ class Emulator:
             samples, rate = None, 0
         result = self._result(_abi.Result.from_buffer_copy(payload), shot_frames, before, watch_sizes, samples, rate)
         self._held = held_after(records, result.frames + result.frame_open, prev)
+        return result
+
+    def _guest_error(self, result: RunResult) -> GuestError:
+        """The GuestError of a batch that ended with ``guest_error``."""
+        return self._client.annotate(GuestError(result.message or "the guest stopped with a fatal error", result))
+
+    def _end_run(self, result: RunResult) -> RunResult:
+        """Act on how a run ended: raise GuestError, or close after a guest exit; else return ``result``."""
         if result.stopped_by == "guest_error":
-            raise self._client.annotate(GuestError(result.message or "the guest stopped with a fatal error", result))
+            raise self._guest_error(result)
         if result.stopped_by == "guest_exited":      # one rule on both cores: after a guest exit the Emulator is closed
-            self._close(min(self.timeout, 5.0))      # a stalled retro_unload_game costs 5 s, not 30
+            # a worker that already died costs nothing to close; a stalled retro_unload_game costs 5 s, not 30
+            self._close(self.timeout if self._client.closed else min(self.timeout, 5.0))
         return result
 
     def _build_batch(self, frames: int, shots: Iterable[int], stop_file: Optional[str], stop_text: Optional[str],
@@ -948,6 +1016,75 @@ class Emulator:
         """Run exactly one frame."""
         return self.run(1)
 
+    # ---- callbacks, freeze, keys, recording (docs/plans/phase-20.md section 1) ----
+    def on_frame(self, fn: Callable[[int], object], *, every: int = 1) -> "Hook":
+        """Call ``fn(frame_total)`` after each frame whose absolute number is a multiple of ``every``."""
+        from ._hooks import on_frame
+        return on_frame(self, fn, every=every)
+
+    def on_stop(self, fn: Callable[[RunResult], object]) -> "Hook":
+        """Call ``fn(result)`` once after a run that did not end on its frame count."""
+        from ._hooks import on_stop
+        return on_stop(self, fn)
+
+    def on_log(self, fn: Callable[[str], object], *, every: int = 30) -> "Hook":
+        """Call ``fn(line)`` for each new whole line of ``host.log``, looked for every ``every`` frames.
+
+        The app's own debug prints are in ``host.log`` only when ``LAZ_LOG_LEVEL=debug`` was set before the boot."""
+        from ._hooks import on_log
+        return on_log(self, fn, every=every)
+
+    def on_save_written(self, fn: Callable[[str], object], *, every: int = 30) -> "Hook":
+        """Call ``fn(name)`` for each new or changed SD file, looked for every ``every`` frames."""
+        from ._hooks import on_save_written
+        return on_save_written(self, fn, every=every)
+
+    def stop_run(self) -> None:
+        """Inside a callback: end the run here, with ``stopped_by == "callback"``."""
+        from ._hooks import stop_run
+        stop_run(self)
+
+    def freeze(self, target: Union[int, str], value: Union[int, bytes], *, size: int = 4) -> "Hook":
+        """Keep ``value`` at ``target`` (an address or ``NAME+OFFSET``): written now and before every frame.
+
+        The app can still change it within a frame, and on code a freeze may do nothing. Runs are sent one frame at a
+        time meanwhile, so they are slower. A second freeze of one address replaces the first."""
+        from ._freeze import freeze
+        return freeze(self, target, value, size=size)
+
+    def unfreeze(self, target: Union[int, str, None] = None) -> None:
+        """Stop freezing ``target``, or everything."""
+        from ._freeze import unfreeze
+        unfreeze(self, target)
+
+    def press(self, *keys: Union[Buttons, int, str]) -> None:
+        """Hold these keys too (``Buttons`` values or names such as ``"A+B"``), from the next frame until
+        :meth:`release`. What was held before stays held."""
+        from ._freeze import press
+        press(self, *keys)
+
+    def release(self, *keys: Union[Buttons, int, str]) -> None:
+        """Let go of these keys; with none, of all buttons."""
+        from ._freeze import release
+        release(self, *keys)
+
+    @property
+    def keys(self) -> Buttons:
+        """The buttons held now."""
+        from ._freeze import keys
+        return keys(self)
+
+    def record(self, path: Union[str, Path], *, screens: str = "both", every: int = DEFAULT_EVERY, audio: bool = True,
+               ffmpeg: Union[str, Path, None] = None, timeout: float = 30.0) -> "Recording":
+        """Record the screens (and sound) to ``path`` from now until ``stop()``, which gives the file its name.
+
+        ``.mp4``, ``.mkv``, ``.mov`` and ``.webm`` need your own ffmpeg; ``.png`` (animated, with a ``.wav``) needs none.
+        No frame is dropped: a slow encoder makes the run wait. The sound of one ``run()`` is held in memory until it
+        ends (about 470 MB for an hour of guest time). A script killed before ``stop()`` or ``close()`` leaves
+        ``<name>.lazpy-*`` files beside ``path``."""
+        from ._record import record
+        return record(self, path, screens=screens, every=every, audio=audio, ffmpeg=ffmpeg, timeout=timeout)
+
     # ---- input now ----
     def set_input(self, buttons: Union[Buttons, int, None] = None, touch: Union[Touch, _TouchUp, None] = None,
                   circle: Optional[Circle] = None, cstick: Optional[CStick] = None,
@@ -964,6 +1101,7 @@ class Emulator:
                                        Wait(total=self.timeout))
         assert kind == "ok"
         self._held = held
+        _split.changed(self, "input", (held,))
 
     def set_keys(self, raw: int) -> None:
         """Hold exactly the buttons in ``raw`` (libmgba-py's name for the whole mask)."""
@@ -1031,16 +1169,42 @@ class Emulator:
             return Wait(total=float(timeout))
         return Wait(total=self.timeout + STATE_EXTRA_S + copy_bytes(folder) / STATE_COPY_BPS)
 
-    def save_state(self, path: Union[str, Path], timeout: Optional[float] = None) -> SaveInfo:
+    def save_state(self, path: Union[str, Path], timeout: Optional[float] = None, *,
+                   thumbnail: bool = False) -> SaveInfo:
         """Save a state at ``path`` (plus ``<path>.sd/`` and ``<path>.meta``). ``SaveInfo.k`` is the number of guest
         VBlanks the save's drain ran; a state "at frame N" is at N + k. The wait grows with the SD's bytes that are
         copied (``timeout`` seconds, if given, replaces it). Raises StateError; for a path that cannot be written, before
-        any guest frame runs."""
+        any guest frame runs.
+
+        ``thumbnail=True`` also writes both screens, as they are before the save, to ``<path>.png`` (400x480, the bottom
+        screen centred) and names it in ``SaveInfo.thumbnail``. It takes a new raw picture as :meth:`screens` does. When
+        the picture fails nothing is saved; when the save fails an older ``<path>.png`` stays. Without it an older
+        ``<path>.png`` is left alone."""
         self._live()
+        thumbnail = _flag(thumbnail, "thumbnail")
         target = str(Path(path).resolve())
         check_state_target(Path(target))
-        _, k = self._client.request("save_state", (target,), self._state_wait(self._sd, timeout))
-        return SaveInfo(path=Path(target), k=int(k), frame_total=self.frame_total)
+        picture = pending = None
+        if thumbnail:
+            picture, pending = Path(f"{target}.png"), Path(f"{target}.png.tmp")
+            if picture.is_dir():
+                raise StateError(f"cannot write {picture}: it is a folder")
+            top, bottom = self.screens()
+            try:
+                images._write_screens_png(pending, bytes(top), bytes(bottom))
+            except OSError as exc:
+                _drop(pending)
+                raise StateError(f"cannot write {picture}: {exc.strerror or exc}") from exc
+        try:
+            _, k = self._client.request("save_state", (target,), self._state_wait(self._sd, timeout))
+            if picture is not None:
+                try:
+                    os.replace(pending, picture)
+                except OSError as exc:
+                    raise StateError(f"the state is saved, but cannot write {picture}: {exc.strerror or exc}") from exc
+        finally:
+            _drop(pending)
+        return SaveInfo(path=Path(target), k=int(k), frame_total=self.frame_total, thumbnail=picture)
 
     def load_state(self, path: Union[str, Path], timeout: Optional[float] = None) -> None:
         """Restore a state made by the same app; the SD folder becomes the snapshot's. The wait grows with the
@@ -1048,10 +1212,12 @@ class Emulator:
         the NFC reader gets the state's tag, or none, and the tag that was on it is gone. Raises StateError."""
         self._live()
         self._refuse_in_group()
+        _split.refuse_in_callback(self, "load_state")
         self._drop_domains()
         target = str(Path(path).resolve())
         self._stop = None
         self._client.request("load_state", (target,), self._state_wait(Path(target + ".sd"), timeout))
+        _split.changed(self, "load", ())
         self._reapply_debug()
 
     def save_raw_state(self, timeout: Optional[float] = None) -> bytes:
@@ -1072,12 +1238,14 @@ class Emulator:
         ArgumentError for a non-bytes ``data``."""
         self._live()
         self._refuse_in_group()
+        _split.refuse_in_callback(self, "load_raw_state")
         if not isinstance(data, (bytes, bytearray, memoryview)):
             raise ArgumentError("load_raw_state needs bytes")
         wait = Wait(total=float(timeout) if timeout is not None else self.timeout + STATE_EXTRA_S)
         self._stop = None
         self._client.request("raw_load", (bytes(data),), wait)
         self._drop_domains()                 # the saved layout can differ from the live one
+        _split.changed(self, "raw_load", ())
         self._reapply_debug()
 
     def reset(self) -> None:
@@ -1088,9 +1256,11 @@ class Emulator:
         only ``close()`` works."""
         self._live()
         self._refuse_in_group()
+        _split.refuse_in_callback(self, "reset")
         self._drop_domains()
         self._stop = None
         self._client.request("reset", (), Wait(total=self.boot_timeout))
+        _split.changed(self, "reset", ())
         self._reapply_debug()
 
     def set_mic(self, wav: Union[str, Path, None]) -> None:
@@ -1103,7 +1273,9 @@ class Emulator:
         if not self._mic:
             raise ArgumentError("this emulator was booted without mic=: boot with mic= to swap feeds")
         path = self._mic_make(wav) if wav is not None else None
-        self._client.request("mic_feed", (str(path) if path is not None else None,), Wait(total=self.timeout))
+        fed = str(path) if path is not None else None
+        self._client.request("mic_feed", (fed,), Wait(total=self.timeout))
+        _split.changed(self, "mic", (fed,))
 
     def mic_info(self) -> MicInfo:
         """The microphone feed's counters: samples delivered to the core, samples due by frame count, 1 while the guest
@@ -1117,6 +1289,7 @@ class Emulator:
     def _send_picture(self, cam: int, picture: Picture) -> None:
         width, height, rgb = picture
         self._client.request("camera", (cam, rgb, width, height), Wait(total=self.timeout))
+        _split.changed(self, "camera", (cam, rgb, width, height))
 
     def set_camera(self, picture: Any, which: str = "all") -> None:
         """Change what the guest's cameras show, for every capture that completes from now on. ``picture`` is a PNG path,
@@ -1139,7 +1312,9 @@ class Emulator:
         ArgumentError for anything but a plain tag, StateError when a tag is already on or a frame is open, NeedsLazpyCore
         on a core before lazpy.5."""
         self._live()
-        self._client.request("nfc_place", (_tag_bytes(tag),), Wait(total=self.timeout))
+        data = _tag_bytes(tag)
+        self._client.request("nfc_place", (data,), Wait(total=self.timeout))
+        _split.changed(self, "nfc_place", (data,))
 
     def nfc_remove(self) -> bytes:
         """Take the NFC tag off the reader and return its 540 bytes as the guest last wrote them. Raises StateError when
@@ -1147,6 +1322,7 @@ class Emulator:
         self._live()
         _, data = self._client.request("nfc_remove", (), Wait(total=self.timeout))
         assert isinstance(data, bytes)
+        _split.changed(self, "nfc_remove", ())
         return data
 
     def nfc_read(self) -> bytes:
@@ -1266,7 +1442,9 @@ class Emulator:
             tid = _index(tid, "tid must be an integer")
             if not 0 <= tid < _abi.AZH_TID_STOPPED:
                 raise ArgumentError(f"tid {tid} must be 0..{_abi.AZH_TID_STOPPED - 1}")
-        self._debug_request("set_reg", (_abi.AZH_TID_STOPPED if tid is None else tid, index, value))
+        args = (_abi.AZH_TID_STOPPED if tid is None else tid, index, value)
+        self._debug_request("set_reg", args)
+        _split.changed(self, "reg", args)
 
     def step(self, n: int = 1) -> StopInfo:
         """Run ``n`` (1..10000) single instructions of the stopped thread, else core 0's current thread (core lazpy.4)
@@ -1274,6 +1452,7 @@ class Emulator:
         another thread hit a breakpoint, else ``"frames"`` (all ``n`` steps ran). The guest then counts as stopped: a
         state save is refused until the next ``run()``, load or reset. Raises ArgumentError for a bad ``n``."""
         self._live()
+        _split.refuse_in_callback(self, "step")
         if self._stop is None:                  # a stopped copy may step: its frame is open and stays its own
             self._refuse_in_group()
         n = _index(n, f"n must be an integer 1..{_abi.AZH_STEP_MAX}")
@@ -1283,6 +1462,7 @@ class Emulator:
         data, _ = self._debug_request("step", (n,))
         raw = _abi.Result.from_buffer_copy(data)
         self._stop, self._open_frame = self._stop_info(raw), raw.frame_open
+        _split.changed(self, "step", (n,))
         return self._stop
 
     def stats(self) -> Stats:
@@ -1297,9 +1477,18 @@ class Emulator:
         self._close(self.timeout)
 
     def _close(self, graceful: float) -> None:
-        self._client.close(graceful)
-        if self._finalizer is not None:
-            self._finalizer.detach()
+        if self._in_callback and self._close_wanted is not None:     # in a split run's callback: after it returns
+            self._close_wanted = True
+            if self._stop_request is not None:
+                _split.request_stop(self, "closed")
+            return
+        cutters, self._cutters = self._cutters, ()
+        try:
+            _split.closing(self, cutters)
+        finally:
+            self._client.close(graceful)
+            if self._finalizer is not None:
+                self._finalizer.detach()
 
     def __enter__(self) -> "Emulator":
         return self

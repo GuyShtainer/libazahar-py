@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import warnings
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Dict, List, Tuple
 
 import pytest
@@ -257,7 +258,7 @@ def test_a_range_that_no_longer_maps_is_dropped_with_a_load_warning(make):
 def reply_error(op: str, code: int, text: str) -> Exception:
     """The exception the real client raises for an ("err", code, text) reply to ``op``."""
     try:
-        WorkerClient._reply(None, op, ("err", code, text), 0)         # type: ignore[arg-type]
+        WorkerClient._reply(SimpleNamespace(reply_pending=True), op, ("err", code, text), 0)  # type: ignore[arg-type]
     except Exception as exc:    # noqa: BLE001 - the one under test
         return exc
     raise AssertionError("no error raised")

@@ -325,7 +325,7 @@ def test_doctor_counts_a_held_slot(tmp_path, monkeypatch):
         text, ok = _cli.slot_report()
     assert ok and text.splitlines()[0].startswith("1 of 2 in use")
     line = next(l for l in text.splitlines() if l.startswith(f"  slot {held.index}:"))
-    if shutil.which("lsof") and sys.platform != "win32":
+    if sys.platform == "win32" or shutil.which("lsof"):
         assert line == f"  slot {held.index}: pid {os.getpid()}"
     else:
         assert line.endswith("pid unknown")

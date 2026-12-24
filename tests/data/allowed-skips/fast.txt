@@ -6,6 +6,7 @@
 *::* => ^needs_core:
 
 # by design on one platform (the twin test runs on the other)
+test_p20_doctor.py::test_doctor_names_the_child_that_holds_a_slot => ^needs Windows: the Restart Manager
 test_slots.py::test_s5_load_warning => ^no load average on Windows
 test_slots.py::test_s5_windows_has_no_load_warning => ^Windows twin of test_s5
 test_client.py::test_windows_worker_runs_below_normal => ^the Windows priority class
@@ -52,3 +53,9 @@ test_p16_rebase_path.py::* => ^no C\+\+ compiler
 
 # the Linux build script and the Linux rows of fetch.sh are POSIX sh; the Mac and Linux runs test them
 test_build_core_linux.py::* => ^POSIX sh scripts
+
+# ffmpeg is not needed to run libazahar; the fake tool covers the rest
+test_p20_record.py::test_u9_a_real_ffmpeg_makes_the_film => ^no ffmpeg and ffprobe on this machine
+
+# the quiet-machine tool reads the Mac's own process list
+test_p19_tools.py::test_planted_fault_runs_at_once_and_says_loaded => ^the Mac branch
