@@ -36,6 +36,9 @@ Each row of the phase 19 table has its answer and log in docs/research, and sect
 - 2026-12-24 20:17 lane T3 merged (`tools/picture_cost.py`, `docs/reviews/p19-t3-report.md`): planted slowness red; even on a loaded Mac a run with a picture taken every frame stayed above 196 frames a second in both scenes (limit 60, one repeat). The 5-repeat run and Windows are still to come.
 - 2026-12-24 20:19 M2 on the Mac (lane T2, `tools/save_effect.py`, `docs/reviews/p19-t2-report.md`): saving a state, to a file or raw, changed nothing in all three scenes: pictures, sound, log rows, SD files and about 2,100 memory blocks equal the run without saves, and every save took 0 frames. Going back to frame 600 and running again gave the same pictures, log and SD files. Planted fault red, naming its block. One run per way. The script prints a difference after going back but does not fail on it (plan: it goes to phase 21). The PC is still to run.
 - 2026-12-24 20:20 the PC run (M2, M3, M1) started: sonnet, a97fae8d47c0e7d6f, brief `docs/briefs/p19-rpc.md`.
+- 2026-12-24 20:26 lane D merged (b2291bad, `docs/reviews/p19-d-report.md`): state sizes corrected, the help names .cxi and says a .cia cannot be run; 78 fast tests passed, docs_check PASS. M4 is complete on the Mac: 5 of 5 pictures equal between .3dsx and .cxi with draw=3d, planted draw=2d red (0 of 5), a .cia ends with exit code 3. Not run on Windows.
+- 2026-12-24 20:26 M2 on the PC (test app, 20:22): PASS, the same as the Mac: pictures, 2,098 log rows, SD files and 2,087 memory blocks equal, every save 0 frames. Its sound was all zero, so it says nothing there. M3 and M1 run there now as one job.
+- 2026-12-24 20:26 the weekly usage limit cut one agent at 20:21 (phase 23's planner; the notice names Dec 28, 14:00 as the reset). No new agents until then or until Guy says so.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:146`
@@ -43,3 +46,4 @@ Each row of the phase 19 table has its answer and log in docs/research, and sect
 
 ## Lessons and notes
 - Needs the PC switched on. It can change the order of the phases after it (roadmap section 1).
+- A live call without a time limit can wait forever for a dead session: laz-1902.

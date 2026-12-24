@@ -104,7 +104,6 @@ runs/p16/w4	laz-1600 lane w4: gate logs	2026-12-22	phase 16 closed
 runs/p17	laz-1700 logs and scripts of the v1.6.0 release, win32 state fixture, the core before step 4c (30 MB)	2026-12-23	the next release has reused its scripts
 runs/p18	laz-1800 roadmap working notes	2026-12-24	roadmap phases closed
 runs/p19	laz-1900 phase 19 working notes and logs	2026-12-24	phase 19 closed
-.claude/worktrees/p19-d	laz-1900 lane D: docs and the two .cxi/.cia checks	2026-12-24	the lane is merged
 .claude/worktrees/p20	laz-2000 phase 20 integration branch, step S0	2026-12-24	phase 20 is merged
 runs/p20	laz-2000 phase 20 working notes and logs	2026-12-24	phase 20 closed
 /tmp/libazahar-py-p19-rpc-report.md	laz-1900 PC run, report in progress	2026-12-24	report moved to docs/reviews

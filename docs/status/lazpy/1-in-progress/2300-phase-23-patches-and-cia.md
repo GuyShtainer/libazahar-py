@@ -18,6 +18,7 @@ The tests of the phase 23 entry pass on both machines, the legal consult's condi
 ## Evidence
 - 2026-12-24 20:06 the legal consult that opens this phase started (opus, ip-legal) on `docs/briefs/p23-legal.md`; it covers phase 26 too. No unencrypted-`.cxi` doubt is left (`docs/research/cxi-boot.md`).
 - 2026-12-24 20:17 the legal consult is in (`docs/research/legal-phase-23-26.md`): every part may be built, nothing for the owner to decide. Conditions: `.cia` and `.cxi` are checked in Python and refused unless plainly unencrypted, the ticket is never parsed, only patches made from our own test app are shipped, only the running app's saves are shown, the words follow its section 6. The planner started (opus, a1dc3d462d1e80d13, `docs/briefs/p23-plan.md`).
+- 2026-12-24 20:26 the planner stopped at 20:21 on the weekly usage limit, before it wrote a file. It is to be resumed (same agent id, SendMessage), not started again.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:217`
