@@ -316,7 +316,7 @@ def test_u4h_changes_reach_the_cutters_and_quiet_runs_do_not(fake, tmp_path):
 
 def test_u4i_a_copy_with_a_cutter_cannot_join_a_link(fake):
     _split.attach(fake, Spy())
-    with pytest.raises(StateError, match="hook, freeze or recording"):
+    with pytest.raises(StateError, match="hook, freeze, recording or rewind="):
         Wireless._join(object.__new__(Wireless), [fake])
     assert not (fake._workdir / "host.map.ops").exists()         # refused before the worker is asked anything
 

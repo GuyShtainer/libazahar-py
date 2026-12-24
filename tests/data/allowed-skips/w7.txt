@@ -10,10 +10,6 @@ test_threads_live.py::test_k_states_both_ways => ^set LAZ_CORE_LAZPY1 to a lazpy
 # a clone fetches the release test app, which ships no ELF for the symbol and .text lookups
 test_threads_live.py::test_k_threads => ^no build/testapp.elf
 
-# a clone check does not build the tone app (make testapp-tone needs devkitARM) and no release ships it; the tests
-# ran on the PC with a tone app built there (item 832)
-test_audio_live.py::* => ^needs .*testapp-tone\.3dsx: run make testapp-tone
-
 # a clone check does not build the probe app (make testapp-probe needs devkitARM) and no release ships it; it was built
 # once on the PC with r67.1 (item 905, lane probe9, evidence runs/p9/905/build.txt, git-ignored)
 test_probe_ring.py::test_built_app_names_the_fault_function => ^needs_core: no testapp-probe\.elf \(run make testapp-probe
@@ -69,3 +65,16 @@ test_build_core_linux.py::* => ^POSIX sh scripts
 test_p12_mic_host.py::test_ramp_rate_slope_and_repeat => ^needs_core: .*mic-gate.*optional here \(LAZ_OPTIONAL_INPUTS names mic_gate\)$
 test_p12_mic_host.py::test_loads_restart_at_sample_zero => ^needs_core: .*mic-gate.*optional here \(LAZ_OPTIONAL_INPUTS names mic_gate\)$
 test_p12_mic_host.py::test_no_feed_means_no_interface => ^needs_core: .*mic-gate.*optional here \(LAZ_OPTIONAL_INPUTS names mic_gate\)$
+
+# phases 20 to 23. ffmpeg is not needed to run libazahar, and the PC may have none (the fake tool covers the rest)
+test_p20_record.py::test_u9_a_real_ffmpeg_makes_the_film => ^no ffmpeg and ffprobe on this machine
+
+# the debugger's readers are judged by devkitARM's tools, which the PC may not have (as test_elf.py above)
+test_p22_code.py::* => ^no arm-none-eabi-
+test_p22_lines.py::* => ^no arm-none-eabi-
+test_p22_unwind.py::* => ^no arm-none-eabi-
+test_p22_disasm.py::* => ^no arm-none-eabi-
+test_p22_live.py::* => ^no arm-none-eabi-gdb
+
+# macOS-only branch: the quiet-machine tool reads the Mac's own process list
+test_p19_tools.py::test_planted_fault_runs_at_once_and_says_loaded => ^the Mac branch

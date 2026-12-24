@@ -17,7 +17,7 @@ import pytest
 import d_helpers as dh
 from conftest import REPO, _missing, need_source_app
 from dsp_component import write_component
-from libazahar import Emulator, _cfg, images
+from libazahar import Emulator, Rewind, _cfg, images
 from testapp_log import write_control
 
 pytestmark = pytest.mark.slow
@@ -120,13 +120,15 @@ def test_v2_the_core_keeps_the_birthday(live):
     assert data[start:end] == bytes((2, 29))
 
 
-def test_v3_sound_and_picture_start_together_without_a_break(host_paths, workdir):
+def test_v3_sound_and_picture_start_together_without_a_break(host_paths, workdir, recwarn):
     if not TONE.is_file():
         _missing(TONE, "run make testapp-tone", "source_app")
     write_component(workdir / "seed")
-    with Emulator(TONE, workdir / "work", sd_seed=workdir / "seed") as emu:
+    with Emulator(TONE, workdir / "work", sd_seed=workdir / "seed", rewind=Rewind(every=10, keep=3)) as emu:
         with emu.record(workdir / "clip.png") as clip:
             result = emu.run(TONE_FRAMES, audio=True)
+        assert emu.rewind_range == (51, TONE_FRAMES)        # a point every 10 frames on the way, the last three kept
+    assert not [w for w in recwarn if "could not be saved" in str(w.message)]
     assert clip.frames == TONE_FRAMES
     with wave.open(str(clip.audio_path), "rb") as sound:
         rate, count = sound.getframerate(), sound.getnframes()

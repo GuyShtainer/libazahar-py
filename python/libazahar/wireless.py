@@ -292,8 +292,8 @@ class Wireless:
         """Switch wireless on for every copy, or for none."""
         for index, emu in enumerate(emus):
             if emu._cutters:
-                raise emu._client.annotate(StateError(f"copy {index} has a hook, freeze or recording: remove it "
-                                                      "before joining"))
+                raise emu._client.annotate(StateError(f"copy {index} has a hook, freeze, recording or rewind=: remove "
+                                                      "it before joining"))
         for index, emu in enumerate(emus):
             is_open, by_guest, *_ = self._ask(emu, "net_state")
             if is_open or by_guest:

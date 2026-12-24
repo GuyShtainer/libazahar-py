@@ -1,6 +1,7 @@
 """The Emulator: one headless Azahar instance in its own worker process (docs/plans/phase-d.md 4.6)."""
 from __future__ import annotations
 
+import functools
 import operator
 import os
 import shutil
@@ -15,7 +16,7 @@ from array import array
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import _abi, _appfile, _cfg, _cheats, _net_router, _paths, _slots, _split, _wav, elf as _elf, images
+from . import _abi, _appfile, _cfg, _cheats, _controls, _net_router, _paths, _rewind, _slots, _split, _wav, elf as _elf, images
 from ._client import Wait, WorkerClient, reap_process
 from .debug import Breakpoints, Watchpoints
 from ._ncch import encrypted_error, is_refusal
@@ -378,7 +379,9 @@ class Emulator:
     the SD folder first and keeps the rest of ``sys/`` (the warm shader cache). ``timeout`` is how long the heartbeat
     may stand still during a ``run`` (no new frame), not a bound on the batch; ``boot_timeout`` covers ``start`` and
     the first frames (shader compiles). ``app`` and ``workdir`` are read-only; ``timeout`` and
-    ``boot_timeout`` (seconds) may be set at any time. ``motion=True`` adds ``citra_enable_motion=enabled`` so the guest
+    ``boot_timeout`` (seconds) may be set at any time. ``rewind`` (a
+    :class:`Rewind`, not with ``mic=``) saves a point in ``<workdir>/rewind`` every so many frames so that :meth:`back`
+    can return to an earlier frame; the points are deleted at :meth:`close` (USING 12n). ``motion=True`` adds ``citra_enable_motion=enabled`` so the guest
     reads the held :class:`Motion` (accel exact; gyro scaled by the core from the host's frame time, not repeatable);
     without it the core keeps its own emulated motion. ``stereo=True`` adds ``citra_render_3d=side-by-side-full`` and
     ``citra_resolution_factor=2`` (a clash with the same keys in ``options=`` is an ArgumentError): :meth:`shot` and
@@ -419,6 +422,8 @@ class Emulator:
     _nfc_boot: Optional[bytes] = None       # the tag put on the reader after every boot
     _group: Optional[_Group] = None         # set for a copy that Wireless opens
     _in_group = False                       # True while the copy is in a link: only the link runs its frames
+    _slider: Optional[float] = None         # what set_slider set: the host has no call that reads it
+    _voices: Optional[_controls.Voices] = None      # one object for the instance: it holds the mask
     _stop: Optional[StopInfo] = None        # the last debug stop; cleared by the next run, a load or a reset
     _open_frame = 0                         # 1 when that stop left a frame open (says nothing while _stop is None)
     _cutters: Tuple[_split.Cutter, ...] = ()        # the batch splitter's state: see _split.py
@@ -429,6 +434,8 @@ class Emulator:
     _code: Optional["Code"] = None          # that file's code map and line table, read when first needed
     _lines: Optional["Lines"] = None
     _close_wanted: Optional[bool] = None      # not None while a split run can still close after its callbacks
+    _rewind: Optional["_rewind.Rewinder"] = None     # set by rewind=
+    _gdb_servers: Optional["weakref.WeakSet[GdbServer]"] = None     # filled by GdbServer
 
     def __init__(self, app: Union[str, Path], workdir: Union[str, Path], *, sd_seed: Union[str, Path, None] = None,
                  state: Union[str, Path, None] = None, core: Union[str, Path, None] = None, options: Options = None,
@@ -438,7 +445,8 @@ class Emulator:
                  mic: Union[str, Path, None] = None, home: bool = False, exact_watch: bool = False,
                  camera: Any = None, nfc: Optional[Tag] = None, username: Optional[str] = None,
                  birthday: Optional[Tuple[int, int]] = None, patch: Union[str, Path, None] = None,
-                 mods: Union[str, Path, None] = None, _group: Optional[_Group] = None) -> None:
+                 mods: Union[str, Path, None] = None, rewind: Optional[_rewind.Rewind] = None,
+                 _group: Optional[_Group] = None) -> None:
         self.timeout = _seconds(timeout, "timeout")
         self.boot_timeout = _seconds(boot_timeout, "boot_timeout")
         self._app = Path(app).resolve()
@@ -473,6 +481,13 @@ class Emulator:
         self._home = _flag(home, "home")
         self._exact_watch = _flag(exact_watch, "exact_watch")
         self._mic_check(mic)
+        if rewind is not None:
+            if not isinstance(rewind, _rewind.Rewind):
+                raise ArgumentError(f"rewind= must be a Rewind(), got {rewind!r}")
+            if mic is not None:
+                raise ArgumentError("rewind= does not go with mic=: a replay would hear other sound")
+            if _group is not None:          # here: joining would refuse it only once every copy has booted
+                raise ArgumentError("rewind= does not go with Wireless: a link cannot go back")
         patch, mods = _path_or_none(patch, "patch"), _path_or_none(mods, "mods")
         if patch is not None and not patch.is_file():       # before fresh_sd empties anything
             raise ArgumentError(f"patch: {patch} is not a file")
@@ -524,6 +539,8 @@ class Emulator:
             if fresh_config and state is None and patched:
                 self._second_boot(core, options, sd_seed, keyboard_text, birthday,
                                   empty_sd=_group is not None and sd_was_empty)
+            if rewind is not None:
+                _rewind.attach(self, rewind)         # last: both boots are over
         except BaseException as exc:
             self.close()
             if fresh_config and state is None and _group is not None:
@@ -1320,8 +1337,8 @@ class Emulator:
         _split.refuse_in_callback(self, "load_state")
         self._drop_domains()
         target = str(Path(path).resolve())
-        self._stop = None
         self._client.request("load_state", (target,), self._state_wait(Path(target + ".sd"), timeout))
+        self._stop = None                   # only now: a refused load leaves the stop
         _split.changed(self, "load", ())
         self._reapply_debug()
 
@@ -1347,8 +1364,8 @@ class Emulator:
         if not isinstance(data, (bytes, bytearray, memoryview)):
             raise ArgumentError("load_raw_state needs bytes")
         wait = Wait(total=float(timeout) if timeout is not None else self.timeout + STATE_EXTRA_S)
-        self._stop = None
         self._client.request("raw_load", (bytes(data),), wait)
+        self._stop = None
         self._drop_domains()                 # the saved layout can differ from the live one
         _split.changed(self, "raw_load", ())
         self._reapply_debug()
@@ -1367,6 +1384,34 @@ class Emulator:
         self._client.request("reset", (), Wait(total=self.boot_timeout))
         _split.changed(self, "reset", ())
         self._reapply_debug()
+
+    # ---- rewind ----
+    def back(self, frames: int) -> int:
+        """Go back ``frames`` frames (0 to ``frame_total - rewind_range[0]``) and return the frame the emulator is on:
+        where frame ``frame_total - frames`` had just ended. What came after it is forgotten. StateError without
+        ``rewind=``, inside a callback, when the frame cannot be reached, when the SD folder would not fit, when the saved
+        point is refused (it was not loaded), when a failed load left the host dead (the emulator is then closed) or
+        when the replay ended early; ArgumentError for a bad ``frames``; HostTimeout and HostCrashed as in any call.
+        After an error look at ``closed`` and ``frame_total``: when the frame count moved, that is where you are."""
+        return _rewind.back(self, frames)
+
+    @property
+    def rewind_range(self) -> Tuple[int, int]:
+        """(oldest frame :meth:`back` reaches now, ``frame_total``); both ``frame_total`` when there is none, as without
+        ``rewind=``."""
+        return _rewind.rewind_range(self)
+
+    @property
+    def recorded_from(self) -> Optional[int]:
+        """The frame the first entry of :meth:`recorded_inputs` belongs to; None when that list is empty. Raises as that
+        does."""
+        return _rewind.recorded_from(self)
+
+    def recorded_inputs(self) -> List[Tuple[int, Item]]:
+        """The inputs of the frames after the oldest one :meth:`back` reaches in the newest unbroken stretch, for
+        ``run(inputs=...)``: buttons, touch, pads and motion, not pokes, pictures, tags or ``exact_inputs``. StateError
+        without ``rewind=`` and on a closed emulator."""
+        return _rewind.recorded_inputs(self)
 
     def set_mic(self, wav: Union[str, Path, None]) -> None:
         """Swap the microphone feed to the WAV ``wav`` (the same formats as ``mic=``), restarting it at sample 0; ``None``
@@ -1389,6 +1434,99 @@ class Emulator:
         _, raw = self._client.request("mic_info", (), Wait(total=self.timeout))
         delivered, due, state, live = raw
         return MicInfo(delivered=delivered, due=due, state=state, bytes=live)
+
+    # ---- system controls (core lazpy.6) ----
+    # Every one raises HostError after close() and NeedsLazpyCore on a core before lazpy.6. A load or a reset keeps what
+    # was set (the host sends it again).
+    def _control(self, op: str, *args: Any) -> Any:
+        self._live()
+        _, value = self._client.request(op, args, Wait(total=self.timeout))
+        return value
+
+    def _controlling(self, what: str) -> Callable[[str, tuple], None]:
+        """The refusals of a change (closed, in a link, inside a callback); returns ``changed`` for ``_controls``."""
+        self._live()
+        self._refuse_in_group()
+        _split.refuse_in_callback(self, what)
+        return functools.partial(_split.changed, self)
+
+    def _part_of_controls(self) -> Callable[[str, tuple], None]:
+        """As :meth:`_controlling`, for voices, gpu and cheats: allowed inside a callback."""
+        self._live()
+        self._refuse_in_group()
+        return functools.partial(_split.changed, self)
+
+    def close_lid(self) -> None:
+        """Close the lid, as the app is told it. A second close does nothing. StateError in a Wireless link and inside a
+        callback, as are the other changes down to :meth:`set_steps`."""
+        _controls.set_lid(self._control, self._controlling("close_lid"), False)
+
+    def open_lid(self) -> None:
+        """Open the lid. A second open does nothing."""
+        _controls.set_lid(self._control, self._controlling("open_lid"), True)
+
+    @property
+    def lid(self) -> str:
+        """``"open"`` or ``"closed"``."""
+        return _controls.lid(self._control)
+
+    def set_battery(self, level: Optional[int] = None, *, charging: Optional[bool] = None,
+                    adapter: Optional[bool] = None) -> None:
+        """Set what the app is told about the battery; None leaves that value. ``level`` is 0..5 (ArgumentError)."""
+        _controls.set_battery(self._control, self._controlling("set_battery"), level, charging=charging,
+                              adapter=adapter)
+
+    @property
+    def battery(self) -> _controls.Battery:
+        """What the app is told about the battery now."""
+        return _controls.battery(self._control)
+
+    def press_power(self) -> None:
+        """One press of POWER. StateError when the lid is closed, a message is unread or the app has not reached
+        ``aptInit``."""
+        _controls.press_power(self._control, self._controlling("press_power"))
+
+    def set_slider(self, value: Optional[float]) -> None:
+        """The 3D slider, 0.0..1.0; None goes back to the option's value. ArgumentError outside that."""
+        self._slider = _controls.set_slider(self._control, self._controlling("set_slider"), value)
+
+    @property
+    def slider(self) -> Optional[float]:
+        """What :meth:`set_slider` set, None when it is not set (the option's value then applies)."""
+        return self._slider
+
+    def set_steps(self, total: Optional[int], *, per_hour: Optional[int] = 0) -> None:
+        """The step counter: ``total`` 0..2147483647, ``per_hour`` 0..65535 (the steps of each past hour); None or -1
+        leaves that one to the core. ArgumentError outside that."""
+        _controls.set_steps(self._control, self._controlling("set_steps"), total, per_hour=per_hour)
+
+    @property
+    def cycles(self) -> int:
+        """The guest's CPU cycles so far; 268,111,856 are one second."""
+        return _controls.cycles(self._control)
+
+    @property
+    def voices(self) -> _controls.Voices:
+        """The sound's 24 voices: ``mute``, ``unmute``, ``solo``, ``muted``, ``table()``. StateError in a Wireless link;
+        allowed inside a callback."""
+        changed = self._part_of_controls()
+        if self._voices is None:
+            self._voices = _controls.Voices(self._control, changed)
+        return self._voices
+
+    @property
+    def gpu(self) -> _controls.Gpu:
+        """Textures, targets and physical memory: ``watch()``, ``textures()``, ``targets()``, ``read()``. StateError in a
+        Wireless link; allowed inside a callback."""
+        changed = self._part_of_controls()
+        return _controls.Gpu(self._control, changed)
+
+    @property
+    def cheats(self) -> _controls.Cheats:
+        """The loaded cheats' names; ``cheats[name or index].enabled`` switches one. StateError in a Wireless link;
+        allowed inside a callback."""
+        changed = self._part_of_controls()
+        return _controls.Cheats(self._control, changed)
 
     # ---- camera and NFC (core lazpy.5) ----
     def _send_picture(self, cam: int, picture: Picture) -> None:

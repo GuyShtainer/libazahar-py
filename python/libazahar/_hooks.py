@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 __all__ = ["Hook"]
 
 # the host's own lines of host.log (host/run.c, host/audio.c): on_log leaves them out
-_HOST_LINES = (b"[info] batch frames=", b"[info] audio capture to ")
+_HOST_LINES = (b"[info] batch frames=", b"[info] audio capture to ", b"[info] state save k=")
 
 
 class Hook:
@@ -110,10 +110,25 @@ class LogHook(_EveryCutter):
     def __init__(self, fn: Callable[[str], object], every: int, log: Path) -> None:
         super().__init__(fn, every)
         self._log = log
+        self._half = False              # the next whole line began before a load: not the script's
         try:
             self._offset = log.stat().st_size
         except FileNotFoundError:
             self._offset = 0
+
+    def changed(self, kind: str, args: tuple) -> None:
+        """After a load: go on at the end of the file, so that the lines of the load and of its replay stay out."""
+        if kind not in ("load", "raw_load"):
+            return
+        try:
+            with self._log.open("rb") as handle:
+                self._offset = handle.seek(0, os.SEEK_END)
+                handle.seek(max(0, self._offset - 1))
+                self._half = handle.read(1) not in (b"", b"\n")
+        except FileNotFoundError:
+            self._offset, self._half = 0, False
+        except OSError as exc:
+            raise HostError(f"cannot read {self._log}: {exc.strerror or exc}") from exc
 
     def run_ended(self, result: Optional[RunResult], samples: Any, rate: int) -> None:
         self._check()
@@ -132,7 +147,11 @@ class LogHook(_EveryCutter):
             raise HostError(f"cannot read {self._log}: {exc.strerror or exc}") from exc
         whole = data[:data.rfind(b"\n") + 1]        # half a line stays for the next check
         self._offset += len(whole)
-        for line in whole.split(b"\n")[:-1]:
+        lines = whole.split(b"\n")[:-1]
+        if self._half and lines:
+            del lines[0]
+            self._half = False
+        for line in lines:
             if not line.startswith(_HOST_LINES):
                 self._fn(line.decode("utf-8", errors="replace"))
 

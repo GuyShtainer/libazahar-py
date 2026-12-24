@@ -332,3 +332,25 @@ Licensed GPLv2 or later, as each file.
  _retro_set_environment
  _retro_set_video_refresh
  _retro_set_audio_sample
+@@ -47,3 +48,21 @@
+ _lazpy_net_take
+ _lazpy_net_put
+ _lazpy_net_state
++_lazpy_lid_set
++_lazpy_lid_get
++_lazpy_battery_set
++_lazpy_battery_get
++_lazpy_power_press
++_lazpy_voice_mask
++_lazpy_voice_table
++_lazpy_tex_watch
++_lazpy_tex_frame
++_lazpy_tex_list
++_lazpy_read_phys
++_lazpy_drain
++_lazpy_slider
++_lazpy_steps
++_lazpy_cycles
++_lazpy_cheat_count
++_lazpy_cheat_get
++_lazpy_cheat_set

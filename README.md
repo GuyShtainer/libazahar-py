@@ -7,13 +7,15 @@ Unofficial: not affiliated with or endorsed by the Azahar project. Report libaza
 
 ## Status
 
-v1.6.0 is the latest published release, with semantic versioning from 1.0.0 (`docs/USING.md` says what is covered). v1.1.0 added Windows; v1.2.0 added
+v1.6.0 is the latest published release, with semantic versioning from 1.0.0 (`docs/USING.md` says what is covered). 1.7.0 is in preparation: it adds scripting calls such as callbacks and recording, disassembly, call stacks and a GDB server, IPS and BPS patches and unencrypted homebrew `.cia` files, and much cheaper pictures on Windows, on the core of v1.6.0 (`docs/release-notes/v1.7.0.md`). v1.1.0 added Windows; v1.2.0 added
 a command line (`python -m libazahar doctor` and `run`), audio capture, image compare with a pass/fail example, and
 errors that name their log; v1.3.0 adds the host prebuilt (no compiler needed), a recipe for running your own app in
 GitHub Actions (`docs/CI.md`) and a gymnasium-style example; v1.4.0 adds exact-frame inputs, a guest fault record, a guest-exit watch, an ELF symbol reader, new cores (lazpy.3 on both systems) and host ABI 6 (`docs/USING.md` and `STATUS.md` list them). v1.5.0 adds live sessions (an emulator that stays open between calls), memory search, reset and in-memory states, motion, cheats and keyboard text, the right eye and a WAV microphone feed, HOME, and registers, single step, breakpoints and exact watchpoints on new cores (lazpy.4 on both systems, host ABI 10). v1.6.0 adds emulated cameras, NFC tags (made-up plain test tags), local wireless between copies in the emulator and states that follow their working folder, all on new cores (lazpy.5; the core of v1.5.0 does not have them), a live step that holds touch, sticks and buttons together, and Linux x86-64 built from source. It runs 3DS homebrew headless, with inputs, shots, SD files, savestates, many instances at
 once and guest memory reads on our core; `STATUS.md` lists each item with the work that proved it. What does not work:
 macOS before 15 and Intel Macs, audio playback (capture works on Windows and macOS: `docs/USING.md` section 12b), anything with a window,
 and anything that is not homebrew.
+
+On `main`, not released: scripting calls and rewind (`docs/USING.md` sections 12h to 12n); `STATUS.md` says what has run.
 
 **Windows: proven on one PC.** The native Windows build (core, host library and Python layer, no WSL) was tested on
 one machine: Windows 10 Pro 22H2, x64, an NVIDIA GeForce RTX 3060 with driver 610.88, and Python 3.10.11. CI adds Windows

@@ -768,3 +768,20 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-24	laz-2500 lane D, texture lists	phase-25	afb6b75609c77a807	sonnet	build	build	22:35	22:42	0.12	transcript
 2026-12-24	laz-2500 lane C, voices	phase-25	aa97055fedbc6c9d1	sonnet	build	build	22:35	22:44	0.15	transcript
 2026-12-24	laz-2500 merges of C and D, phase 22 into main, records, lessons	phase-25	main	opus	main	process	22:43	22:48	0.08	date
+2026-12-24	laz-2500 lane B, lid, battery, POWER, sleep	phase-25	a8c04399114aee292	sonnet	build	build	22:35	22:48	0.21	transcript
+2026-12-24	laz-2500 lane E, drain, slider, steps, cycles, cheats	phase-25	a0f058b1a8cb5dbff	sonnet	build	build	22:35	22:51	0.25	transcript
+2026-12-24	laz-2600 lane D, texture decoder and sheet	phase-26	ad6830d47a89a3ef0	sonnet	build	build	22:44	22:49	0.07	transcript
+2026-12-24	laz-2500 merges of B, E, phase 23 into main, records, lessons	phase-25	main	opus	main	process	22:48	22:52	0.07	date
+2026-12-24	laz-2600 lane S, stems	phase-26	aa8b3c40e32a2eec3	sonnet	build	build	22:44	22:47	0.05	transcript
+2026-12-24	laz-2600 lane T, test app view	phase-26	a2630c4b5492b27ee	sonnet	build	build	22:44	22:47	0.05	transcript
+2026-12-24	laz-2400 plan revision and lane briefs	phase-24	ad1fc5148cd77aece	opus	plan	process	22:44	22:54	0.16	transcript
+2026-12-24	laz-2500 join of the core lanes, p26 made, records	phase-25	main	opus	main	build	22:53	22:56	0.06	date
+2026-12-24	laz-2500 lane G, Python controls	phase-25	a77e1492c4338e755	sonnet	build	build	22:54	22:57	0.05	transcript
+2026-12-24	laz-2100 as-built review	phase-21	a832df9515c4b4dfa	opus	review	process	22:44	22:57	0.22	transcript
+2026-12-24	laz-2400 lane D, first half, texts	phase-24	a6b492b430681b010	sonnet	build	process	22:57	22:58	0.02	transcript
+2026-12-24	laz-1900 private side test	phase-19	aa9890dfeb6c98e91	sonnet	measure	process	22:42	23:00	0.31	transcript
+2026-12-24	laz-2400 lane T2, clone check	phase-24	acc23d43b30a1187f	sonnet	build	process	22:56	23:01	0.08	transcript
+2026-12-24	laz-2400 lane T1, staging and release check	phase-24	a1d0b3de2b8d43757	sonnet	build	process	22:56	23:03	0.11	transcript
+2026-12-24	laz-2500 step P2, controls in Python	phase-25	a207b68eaa5c15bca	sonnet	build	process	23:01	23:03	0.03	transcript
+2026-12-24	laz-2100 rewind fix round	phase-21	aad0d853f89c04706	sonnet	build	process	23:01	23:05	0.07	transcript
+2026-12-24	laz-2500 review of the joined core patches	phase-25	a78e73cc65d14ced1	opus	review	process	22:57	23:07	0.17	transcript

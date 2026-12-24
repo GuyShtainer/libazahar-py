@@ -4,6 +4,7 @@
 #   sh tools/clone_check.sh --repo <path or URL> --branch <name> --out <dir> [--release-base <url>] [--until host]
 #                           [--stock-core <path>] [--fixture <dir>] [--old-core <path>] [--old4-core <path>]
 #                           [--probe-app <dir>] [--p16-apps <dir>] [--app-dir <dir>] [--no-build] [--dry-run]
+#                           [--tests <file>]... [--deselect <nodeid>]... [--until quickstart]
 #
 # macOS: 1 clone; 2 the README's steps block (ends with the quickstart); 3 the build block, then the quickstart on the
 # freshly built test app; 4 the full test suite on the default core.
@@ -16,16 +17,18 @@
 # Nothing from another checkout is used: no linked dl/, no copied vendor/, no prebuilt build/. The named deviations:
 #   --release-base URL  sets LAZ_RELEASE_BASE (a release that is not published yet)
 #   --stock-core PATH   sets LAZ_STOCK_CORE in the clean environment (Azahar's own core, for the comparison tests)
-#   --fixture DIR       copies DIR (a release's state fixture) to runs/release-fixtures/<name>/ in the clone
+#   --fixture DIR       copies DIR (a release's state fixture) to runs/release-fixtures/<name>/ in the clone, on every
+#                       system, before pytest. DIR's fixture.json must name this system (win32, darwin or linux; no
+#                       "platform" means darwin): a fixture of another system would pass without loading its state
 #   --old-core PATH     sets LAZ_CORE_OLD (a lazpy.2 core: the lazpy.3 refusal and state-crossing tests need one;
 #                       no release ships it)
 #   --old4-core PATH    sets LAZ_CORE_OLD4 (the kept lazpy.4 core the phase 16 state-crossing test loads)
 #   --probe-app DIR     copies DIR's testapp-probe.3dsx and testapp-probe.elf to the clone's build/ (the fault, svc
 #                       0x11 and exit-watch tests need them; make testapp-probe needs devkitARM and no release ships it)
-#   --p16-apps DIR      copies DIR's testapp-camnfc, testapp-uds and testapp-sdopen (.3dsx and .elf each) and
-#                       testapp-files (.cia and .elf) to the clone's build/ (the phase 16 camera, NFC, wireless and
-#                       state-path tests and the .cia tests need them; no release ships them). All eight files are
-#                       needed. Copied where --probe-app is
+#   --p16-apps DIR      copies DIR's testapp-camnfc, testapp-uds and testapp-sdopen (.3dsx and .elf each),
+#                       testapp-files (.cia and .elf) and testapp-tone.3dsx to the clone's build/ (the phase 16 camera,
+#                       NFC, wireless and state-path tests, the .cia tests and the sound tests need them; no release ships
+#                       them). All nine files are needed. Copied where --probe-app is
 #   --app-dir DIR       copies DIR's testapp.3dsx and testapp.elf to the clone's build/, replacing the release test app
 #                       that fetch.sh put there (or the one the build route made): the release app ships no ELF and no
 #                       phase 11-13 hooks, so the source-app tests need the PC's or Mac's own build. Both routes (build
@@ -33,6 +36,10 @@
 #                       the log names the copy and --dry-run prints it
 #   --deselect NODEID   passes pytest --deselect NODEID (repeatable; a test the machine may not run, such as a 3-copy
 #                       pool test on a PC limited to 2 copies); the log names each one
+#   --tests FILE        pytest gets only the named tests/python/<name>.py files (repeatable). On every system a junit
+#                       file is written, there is no re-run, and tools/skips_check.py (list w7 on Windows, mac elsewhere)
+#                       requires a pass in each named file, and no skip in test_release_fixture.py
+#   --until quickstart  stops after the quickstart: no fixture, no app copies, no pytest (goes with --no-build)
 #   --until host        stops after the host build and `make test-host`: fetch.sh gets no --lazpy-core and no
 #                       --testapp (the Windows pin may not exist yet), and the venv, quickstart and pytest do not run
 #   --no-build          the README's no-compiler route instead of the build route: the steps are the block after
@@ -46,8 +53,8 @@
 # <out>/rc. No timing from this run belongs in a document.
 set -eu
 
-REPO=""; BRANCH=""; OUT=""; BASE=""; DRY=0; UNTIL=""; STOCK=""; FIXTURE=""; OLDCORE=""; PROBE=""; APPDIR=""; DESEL=""; NOBUILD=0; OLD4=""; P16=""
-usage() { echo "usage: sh tools/clone_check.sh --repo <path|url> --branch <name> --out <dir> [--release-base <url>] [--until host] [--stock-core <path>] [--fixture <dir>] [--old-core <path>] [--old4-core <path>] [--probe-app <dir>] [--p16-apps <dir>] [--app-dir <dir>] [--no-build] [--deselect <nodeid>]... [--dry-run]" >&2; exit 2; }
+REPO=""; BRANCH=""; OUT=""; BASE=""; DRY=0; UNTIL=""; STOCK=""; FIXTURE=""; OLDCORE=""; PROBE=""; APPDIR=""; DESEL=""; NOBUILD=0; OLD4=""; P16=""; TESTS=""
+usage() { echo "usage: sh tools/clone_check.sh --repo <path|url> --branch <name> --out <dir> [--release-base <url>] [--until host] [--stock-core <path>] [--fixture <dir>] [--old-core <path>] [--old4-core <path>] [--probe-app <dir>] [--p16-apps <dir>] [--app-dir <dir>] [--no-build] [--deselect <nodeid>]... [--tests <file>]... [--until quickstart] [--dry-run]" >&2; exit 2; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) [ $# -ge 2 ] || usage; REPO=$2; shift 2 ;;
@@ -66,14 +73,19 @@ while [ $# -gt 0 ]; do
       case "$2" in tests/python/*::*) ;; *) echo "clone_check: --deselect takes tests/python/<file>::<test>" >&2; exit 2 ;; esac
       case "$2" in *[!A-Za-z0-9_./:-]*) echo "clone_check: --deselect $2 holds an odd character" >&2; exit 2 ;; esac
       DESEL="$DESEL --deselect $2"; shift 2 ;;
+    --tests) [ $# -ge 2 ] || usage
+      case "$2" in tests/python/*/*|*::*) _ok=0 ;; tests/python/?*.py) _ok=1 ;; *) _ok=0 ;; esac
+      case "$2" in *[!A-Za-z0-9_./-]*) _ok=0 ;; esac
+      [ "$_ok" -eq 1 ] || { echo "clone_check: --tests takes tests/python/<name>.py, not $2" >&2; exit 2; }
+      TESTS="$TESTS $2"; shift 2 ;;
     --no-build) NOBUILD=1; shift ;;
     --dry-run) DRY=1; shift ;;
     *) usage ;;
   esac
 done
 [ -n "$REPO" ] && [ -n "$BRANCH" ] && [ -n "$OUT" ] || usage
-case "$UNTIL" in ""|host) ;; *) echo "clone_check: --until takes host" >&2; exit 2 ;; esac
-[ "$NOBUILD" -eq 0 ] || [ -z "$UNTIL" ] || { echo "clone_check: --no-build and --until host do not go together" >&2; exit 2; }
+case "$UNTIL" in ""|host|quickstart) ;; *) echo "clone_check: --until takes host or quickstart" >&2; exit 2 ;; esac
+[ "$NOBUILD" -eq 0 ] || [ "$UNTIL" != host ] || { echo "clone_check: --no-build and --until host do not go together" >&2; exit 2; }
 case "$OUT" in /|.|..|"") echo "clone_check: refusing --out '$OUT'" >&2; exit 2 ;; esac
 
 WIN=0
@@ -90,11 +102,17 @@ case "$OUT" in /*|?:*) ;; *) OUT="$PWD/$OUT" ;; esac      # absolute: the steps 
 [ -z "$P16" ] || { if [ "$WIN" -eq 1 ]; then P16=$(cygpath -m "$P16" 2>/dev/null || echo "$P16"); fi; case "$P16" in /*|?:*) ;; *) P16="$PWD/$P16" ;; esac; }
 [ -z "$STOCK" ] || [ "$DRY" -eq 1 ] || [ -f "$STOCK" ] || { echo "clone_check: --stock-core $STOCK is not a file" >&2; exit 2; }
 [ -z "$FIXTURE" ] || [ "$DRY" -eq 1 ] || [ -f "$FIXTURE/fixture.json" ] || { echo "clone_check: --fixture $FIXTURE has no fixture.json" >&2; exit 2; }
+if [ -n "$FIXTURE" ] && [ "$DRY" -eq 0 ]; then
+  # tests/python/test_release_fixture.py passes a fixture of another system without loading its state
+  if [ "$WIN" -eq 1 ]; then HERE=win32; elif [ "$(uname -s)" = Darwin ]; then HERE=darwin; else HERE=linux; fi
+  THERE=$(sed -n 's/.*"platform"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$FIXTURE/fixture.json" | head -n 1)
+  [ "${THERE:-darwin}" = "$HERE" ] || { echo "clone_check: --fixture $FIXTURE is a ${THERE:-darwin} fixture; this system is $HERE" >&2; exit 2; }
+fi
 [ -z "$OLDCORE" ] || [ "$DRY" -eq 1 ] || [ -f "$OLDCORE" ] || { echo "clone_check: --old-core $OLDCORE is not a file" >&2; exit 2; }
 [ -z "$PROBE" ] || [ "$DRY" -eq 1 ] || { [ -f "$PROBE/testapp-probe.3dsx" ] && [ -f "$PROBE/testapp-probe.elf" ]; } || { echo "clone_check: --probe-app $PROBE lacks testapp-probe.3dsx or .elf" >&2; exit 2; }
 
 [ -z "$OLD4" ] || [ "$DRY" -eq 1 ] || [ -f "$OLD4" ] || { echo "clone_check: --old4-core $OLD4 is not a file" >&2; exit 2; }
-P16_FILES="testapp-camnfc.3dsx testapp-camnfc.elf testapp-uds.3dsx testapp-uds.elf testapp-sdopen.3dsx testapp-sdopen.elf testapp-files.cia testapp-files.elf"
+P16_FILES="testapp-camnfc.3dsx testapp-camnfc.elf testapp-uds.3dsx testapp-uds.elf testapp-sdopen.3dsx testapp-sdopen.elf testapp-files.cia testapp-files.elf testapp-tone.3dsx"
 if [ -n "$P16" ] && [ "$DRY" -eq 0 ]; then
   for name in $P16_FILES; do
     [ -f "$P16/$name" ] || { echo "clone_check: --p16-apps $P16 lacks $name" >&2; exit 2; }
@@ -188,23 +206,24 @@ note() { if [ "$DRY" -eq 1 ]; then echo "note: $*"; else echo "== note: $*" >> "
 # step 4 rule: the suite fails unless it passes. On macOS only a failure of the named time-bound tests (TIMED, a grep
 # -E pattern; D's state-boot bound and the crash test's 1 s kill-to-raise bound) is re-run once, on the failed
 # tests only; any other failure, or a second one,
-# fails. On Windows there is no re-run: the junit file must describe the run that passed (skips_check reads it).
+# fails. On Windows, and with --tests, there is no re-run: the junit file must describe the run that passed
+# (skips_check reads it).
+NORERUN=$WIN; [ -z "$TESTS" ] || NORERUN=1
 TIMED="::test_state_boot|::test_sigsegv_raises_host_crashed_fast"
 LOADSH="$OUT/load.sh"
-export CENV PYTEST OUT TIMED LOADSH WIN
+export CENV PYTEST OUT TIMED LOADSH NORERUN
 PYSTEP='eval "$CENV $PYTEST -rfs" > "$OUT/pytest1.log" 2>&1; rc=$?; cat "$OUT/pytest1.log"; [ "$rc" -eq 0 ] && exit 0
-[ "$WIN" -eq 0 ] || { echo "pytest failed (no re-run on Windows)"; exit 1; }
+[ "$NORERUN" -eq 0 ] || { echo "pytest failed (no re-run on Windows or with --tests)"; exit 1; }
 n=$(grep -c "^FAILED" "$OUT/pytest1.log"); o=$(grep "^FAILED" "$OUT/pytest1.log" | grep -Evc "$TIMED")
 { [ "$n" -gt 0 ] && [ "$o" -eq 0 ]; } || { echo "failure outside the time-bound tests"; exit 1; }
 echo "time-bound failure; load: $(sh "$LOADSH")"; eval "$CENV $PYTEST --lf" && echo "time-bound rerun passed (load $(sh "$LOADSH"))"'
 
 # --no-build compiles nothing, so the tests that drive a compiled helper (build/mic-gate) skip there by name
 OPTIN=""; [ "$NOBUILD" -eq 0 ] || OPTIN="LAZ_OPTIONAL_INPUTS=mic_gate "
-if [ "$WIN" -eq 1 ]; then
-  PYTEST="${OPTIN}LAZ_REQUIRE_EMULATOR=1 $VENVPY -m pytest -q --junitxml=\"$OUT/junit.xml\" tests/python$DESEL"
-else
-  PYTEST="${OPTIN}LAZ_REQUIRE_EMULATOR=1 nice -n 10 $VENVPY -m pytest -q tests/python$DESEL"
-fi
+TARGETS=" tests/python"; [ -z "$TESTS" ] || TARGETS=$TESTS
+JUNIT=""; { [ "$WIN" -eq 0 ] && [ -z "$TESTS" ]; } || JUNIT=" --junitxml=\"$OUT/junit.xml\""
+NICE=""; [ "$WIN" -eq 1 ] || NICE="nice -n 10 "
+PYTEST="${OPTIN}LAZ_REQUIRE_EMULATOR=1 $NICE$VENVPY -m pytest -q$JUNIT$TARGETS$DESEL"
 run_step clone "" "git clone --branch \"$BRANCH\" \"$REPO\" \"$CLONE\""
 [ -z "$DESEL" ] || note "deselected (not run here):$DESEL"
 [ -z "$OPTIN" ] || note "pytest gets ${OPTIN% }: tests that need a compiled helper skip"
@@ -223,7 +242,7 @@ elif [ "$WIN" -eq 1 ]; then
   # --until host: no --lazpy-core and no --testapp, and nothing from the venv line on (the Windows pin may not exist yet).
   EMIT='awk -v m="<!-- docs_check: steps-win -->" '"'"'f == 0 && index($0, m) { f = 1; next } f == 1 && /^```/ { if (inb) exit; inb = 1; next } f == 1 && inb { print }'"'"' README.md'
   FILTER="grep -v -e '^pacman ' -e '^cd .*git clone'"
-  if [ -n "$UNTIL" ]; then
+  if [ "$UNTIL" = host ]; then
     FILTER="$FILTER | sed -e '/-m venv/,\$d' -e 's/ --lazpy-core//g' -e 's/ --testapp//g' -e 's|^sh tools/fetch.sh *\(#.*\)\{0,1\}\$|sh tools/fetch.sh --headers|'"
     note "--until host: fetch.sh runs as --headers, without the core and the test app (the Windows pin does not exist yet); venv, quickstart and pytest do not run"
   fi
@@ -236,11 +255,11 @@ else
   run_step quickstart-built "quickstart ok" "cd \"$CLONE\" && $CENV $VENVPY examples/quickstart.py build/testapp.3dsx"
 fi
 
-if [ "$UNTIL" != host ]; then
-  if [ "$WIN" -eq 1 ]; then
-    run_step quickstart "quickstart ok" "cd \"$CLONE\" && $CENV $VENVPY examples/quickstart.py"
-    [ -z "$FIXTURE" ] || run_step fixture "" "mkdir -p \"$CLONE/runs/release-fixtures\" && cp -R \"$FIXTURE\" \"$CLONE/runs/release-fixtures/$(basename "$FIXTURE")\""
-  fi
+if [ "$UNTIL" != host ] && [ "$WIN" -eq 1 ]; then
+  run_step quickstart "quickstart ok" "cd \"$CLONE\" && $CENV $VENVPY examples/quickstart.py"
+fi
+if [ -z "$UNTIL" ]; then
+  [ -z "$FIXTURE" ] || run_step fixture "" "mkdir -p \"$CLONE/runs/release-fixtures\" && cp -R \"$FIXTURE\" \"$CLONE/runs/release-fixtures/$(basename "$FIXTURE")\""
   [ -z "$APPDIR" ] || { note "--app-dir: build/testapp.3dsx and build/testapp.elf are replaced by $APPDIR's (the source-built test app), not the release's"
     run_step app-dir "" "mkdir -p \"$CLONE/build\" && cp \"$APPDIR/testapp.3dsx\" \"$APPDIR/testapp.elf\" \"$CLONE/build/\""; }
   [ -z "$PROBE" ] || run_step probe-app "" "mkdir -p \"$CLONE/build\" && cp \"$PROBE/testapp-probe.3dsx\" \"$PROBE/testapp-probe.elf\" \"$CLONE/build/\""
@@ -249,11 +268,14 @@ if [ "$UNTIL" != host ]; then
     for name in $P16_FILES; do P16_SRC="$P16_SRC \"$P16/$name\""; done
     run_step p16-apps "" "mkdir -p \"$CLONE/build\" && cp$P16_SRC \"$CLONE/build/\""
   fi
-  run_step pytest-install "" "cd \"$CLONE\" && $CENV $VENVPIP install pytest numpy"
+  run_step pytest-install "" "cd \"$CLONE\" && $CENV $VENVPIP install pytest numpy \"capstone>=5\""
+  [ -z "$TESTS" ] || note "--tests: only the named files, no re-run: $PYTEST"
   run_step pytest "" "cd \"$CLONE\" && $PYSTEP"
-  if [ "$WIN" -eq 1 ]; then
-    # every skip must be on the w7 list (plan section 6); skips_check.py is part of the tree, never stubbed here
-    run_step skips "" "cd \"$CLONE\" && [ -f tools/skips_check.py ] && $CENV $VENVPY -I tools/skips_check.py \"$OUT/junit.xml\" --list w7"
+  if [ "$WIN" -eq 1 ] || [ -n "$TESTS" ]; then
+    # every skip must be on the system's list (plan section 6); skips_check.py is part of the tree, never stubbed here
+    LIST=mac; [ "$WIN" -eq 0 ] || LIST=w7
+    MUST=""; for file in $TESTS; do MUST="$MUST --must-run ${file#tests/python/}"; done
+    run_step skips "" "cd \"$CLONE\" && [ -f tools/skips_check.py ] && $CENV $VENVPY -I tools/skips_check.py \"$OUT/junit.xml\" --list $LIST$MUST"
   fi
 fi
 
