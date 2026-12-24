@@ -16,10 +16,11 @@ The gates of `docs/plans/phase-17.md`, with the new version.
 
 ## Evidence
 - 2026-12-24 22:23 the planner started (opus, ad1fc5148cd77aece) on `docs/briefs/p24-plan.md`. Nothing is released or pushed.
+- 2026-12-24 22:32 the plan is written (`docs/plans/phase-24.md` rev 0, report `docs/reviews/p24-plan-report.md`): ten core-side files carried over from v1.6.0 byte for byte, two new host zips, one full suite per machine, two separate words from Guy. Lanes T (tools) and D (texts) can start before the merges. The fresh review runs (opus, a62cb93ce829cd374, `docs/briefs/p24-review.md`). Found: the push check fails on unpushed local history (commit 986afbdd), so nothing can be pushed before it is cleaned; build-core/ holds a dev build, so the joined suite must set LAZ_CORE to the core of v1.6.0's zip.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:241`
-- Review: none yet (the roadmap's: `docs/reviews/roadmap-2-review.md`)
+- Review: running (`docs/briefs/p24-review.md`)
 
 ## Lessons and notes
 - From Guy: the word to push and the word to publish, each on its own. Without them phase 25 starts anyway.

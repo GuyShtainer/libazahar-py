@@ -117,3 +117,4 @@ runs/p21	laz-2100 phase 21 measurement	2026-12-24	phase 21 closed
 .claude/worktrees/p25	laz-2500 phase 25 integration branch	2026-12-24	phase 25 is merged
 runs/p25	laz-2500 dev core tree, lazpy.5 core, lane logs	2026-12-24	phase 25 closed
 .claude/worktrees/p21-l	laz-2100 phase 21 lane l	2026-12-24	the lane is merged into p21
+/tmp/libazahar-py-p25-a-report.md	agent report	2026-12-24	moved to docs/reviews when it is read
