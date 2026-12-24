@@ -17,6 +17,15 @@ def _pad(data: bytes, border: int) -> bytes:
     return data + bytes(-len(data) % border)
 
 
+def make_smdh(short: str = "lazpy test app") -> bytes:
+    """An SMDH (icon) whose English short title is ``short``."""
+    blob = bytearray(0x36C0)
+    blob[:4] = b"SMDH"
+    raw = short.encode("utf-16-le")
+    blob[0x208:0x208 + len(raw)] = raw
+    return bytes(blob)
+
+
 def _exefs(sections: Sequence[tuple]) -> bytes:
     """An ExeFS of (name, bytes) sections: 8 entries of 16 bytes, then the data from byte 0x200."""
     head, body = bytearray(UNIT), b""

@@ -5,10 +5,11 @@ import struct
 import tracemalloc
 
 import pytest
-from p23_files import TITLE_ID, make_cia, make_ncch, make_ncsd, pack_code
+from p23_files import TITLE_ID, make_cia, make_ncch, make_ncsd, make_smdh, pack_code
 
 from libazahar import ArgumentError, BootError
 from libazahar import _ncch
+from libazahar.title import title_info
 
 CODE = bytes(range(256)) * 16
 
@@ -76,7 +77,7 @@ def test_code_icon_and_romfs_come_out(tmp_path):
 
 
 def test_a_program_leaves_a_cia_takes_new_code_and_romfs_and_lying_cias_are_refused(tmp_path):
-    icon, banner = b"SMDH" + bytes(100), b"banner bytes"
+    icon, banner = make_smdh("from the icon"), b"banner bytes"
     program = make_ncch(pack_code(b"old code" * 600), compress=True, icon=icon, banner=banner)
     other = make_ncch(CODE[::-1])
     app, out, copy = tmp_path / "app.cia", tmp_path / "app.cxi", tmp_path / "copy.cxi"
@@ -86,6 +87,13 @@ def test_a_program_leaves_a_cia_takes_new_code_and_romfs_and_lying_cias_are_refu
     cia.write_program(out)
     assert out.read_bytes() == program
     assert (cia.title_id, len(cia.contents), good[cia.meta_offset:]) == (TITLE_ID, 2, bytes(0x123))
+
+    info = title_info(app)                   # no SMDH in this short meta block: the program's icon names it
+    assert (info.short_title, info.title_id, info.product_code) == ("from the icon", TITLE_ID, "CTR-P-LAZF")
+    app.write_bytes(make_cia([program[:0x18F] + b"\x00" + program[0x190:]]))
+    info = title_info(app)
+    assert (info.short_title, info.title_id, info.product_code) == ("", TITLE_ID, "CTR-P-LAZF")
+    app.write_bytes(good)
 
     code, romfs = b"new code" * 700, tmp_path / "romfs.bin"
     romfs.write_bytes(bytes(0x1000) + b"new block".ljust(0x400, b"!"))
