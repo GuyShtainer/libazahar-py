@@ -13,6 +13,9 @@
 - `testapp-probe/`: a third 3DS test app (GPLv3): reads HID and IR_RST at about 0, 8 and 15 ms after VBlank, an
   unmapped store in `probe_fault_here`, svc 0x11, all in a fixed ring the host reads; `make testapp-probe`;
   reader `tests/python/probe_ring.py`; `testapp-probe/README.md`.
+- `testapp-connect/`: a small test app (GPLv3): one non-blocking TCP socket, `connect` repeated to 127.0.0.1, each
+  result's errno name in an SD file; `make testapp-connect`; live test `tests/python/test_p25_connect_live.py`;
+  `testapp-connect/README.md`.
 - `testapp-camnfc/`: a fourth 3DS test app (GPLv3): opens `cam:u` and `nfc:u`, captures frames, reads and writes a tag app
   area under our own id; state in the global `g_camnfc`; `make testapp-camnfc`; gate `tests/gate_p16_a.py`; `testapp-camnfc/README.md`.
 - `testapp-uds/`: a fifth 3DS test app (GPLv3): local wireless through `nwm::UDS`; a role file picks host or client, it sends
