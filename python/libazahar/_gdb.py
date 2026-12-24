@@ -633,6 +633,8 @@ class GdbServer:
         core without debugging, HostError when the port cannot be had."""
         if isinstance(port, bool) or not isinstance(port, int) or not 0 <= port <= 0xFFFF:
             raise ArgumentError(f"port {port!r} must be an integer 0..65535")
+        emu._refuse_in_group()
+        _split.refuse_in_callback(emu, "gdb_server")
         with contextlib.suppress(ArgumentError):            # the interpreter refuses it; NeedsLazpyCore goes out
             emu._debug_request("break", (_abi.AZH_DBG_DEL, 0))
         self._emu = emu
