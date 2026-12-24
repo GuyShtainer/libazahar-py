@@ -27,6 +27,7 @@ The tests of the phase 25 entry pass for every row that ships, the full suite pa
 - 2026-12-24 22:23 lane F (host side, ABI 12) read and merged into `p25` (c80e9036): make, `make check`, `make test-host` (309675 checks) and `make test-version` ok, 0 failed, `test_raw_state.py` "7 passed", four planted faults red (`docs/reviews/p25-f-report.md`). Not proven until a run on the new core: the three places that send kept values again, the call before each frame, the drain in a live session, dropping translated code after a write; Linux and Windows builds.
 - 2026-12-24 22:32 three details settled before lanes C and D, from phase 26's review: voice word 33 is the last buffer id, a texture row's stride is in pixels, a second `tex_watch(1)` empties the lists. No export is missing for the viewers, so one core rebuild is enough.
 - 2026-12-24 22:33 lane A read and merged into `p25` (cded2e19): base patch 0026, one export list, version lazpy.6; the Mac dev build is green (22:13 to 22:31), "20 passed", self-test "75 of 75 cases passed", 25 retro_ and 21 lazpy_ names, one planted fault red (`docs/reviews/p25-a-report.md`). Not proven: a boot of the new core, real Linux and Windows builds.
+- 2026-12-24 22:36 lanes B, C, D and E started from `p25` cded2e19.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:248`

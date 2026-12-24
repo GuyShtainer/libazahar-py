@@ -31,6 +31,7 @@ The tests of the phase 23 entry pass on both machines, the legal consult's condi
 - 2026-12-24 22:04 an as-built review of the joined code starts beside lane L (opus, brief `docs/briefs/p23-asbuilt.md`).
 - 2026-12-24 22:23 as-built review: merge with fixes, no blocker, 8 SHOULD and 10 NIT, all accepted (`docs/reviews/p23-asbuilt-review.md`). 31,723 damaged files gave only our own errors; 14 of 23 planted faults were not caught by the tests. Lane X makes the fixes (sonnet, a8e2f01592b9ffe97, `docs/briefs/p23-fixes.md`); N10 (release notes, STATUS) is the main session's after lane L.
 - 2026-12-24 22:28 lane X, the review's fixes (S1 to S8, N1 to N9), read and merged into `p23` (df135d73): "33 passed, 1 skipped", five planted faults red (`docs/reviews/p23-x-report.md`). Not proven: Windows, files near 4 GiB. Known limit: an app whose own name ends in `.part` can lose its older copy on a failed start.
+- 2026-12-24 22:36 lane L merged into `p23` (14a69cad): a patched `.cia` with replaced files boots and its state loads in another folder, Mac "1 passed in 6.80s", PC "1 passed in 3.54s"; both faults red on the Mac (`docs/reviews/p23-l-report.md`).
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:217`
