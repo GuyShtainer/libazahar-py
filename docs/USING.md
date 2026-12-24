@@ -1184,7 +1184,8 @@ and branch and literal targets are named. The list is shorter than `count` where
 
 `backtrace(tid=None, *, limit=64)` works at any time for a named thread; `tid=None` means the thread `regs()` reads. After
 a run that ended on its frame count there may be no current thread: then give a tid from `emu.threads()` (`disasm()`
-without a target then needs an address). `how` says how each frame was found: `"pc"`, `"cfi"` (the ELF's unwind rules),
+without a target then needs an address). Where there is one, it can be a library's thread instead of the app's main
+one, so give the tid when you want a certain thread. `how` says how each frame was found: `"pc"`, `"cfi"` (the ELF's unwind rules),
 `"prologue"` (the function's own code, for functions without rules), `"lr"`, `"scan"` (no ELF).
 - `guessed=True`: the reader is not sure of that frame, and every frame after it is guessed too. The list ends early
   instead of showing a frame the reader cannot support.
@@ -1193,7 +1194,7 @@ without a target then needs an address). `how` says how each frame was found: `"
 - `file` is the path the compiler wrote into the ELF: it can hold a folder name of the machine that built the app.
 - The ELF must be the one of this build: where the code at any frame differs from it, every frame is marked guessed.
 - Unwind rules of CIE versions 3 and 4 (clang, Rust) are not read; the function's first instructions are used instead.
-- Unwind rules of CIE versions 3 and 4 (clang, Rust) are not read; the function's first instructions are used instead.
+- A function that ended by jumping to another one (a tail call) is not on the stack: its caller is shown instead.
 
 ## 12l. GDB
 
