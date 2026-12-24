@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-24 19:44
+asof: 2026-12-24 19:46
 ---
 # libazahar-py status: read this first
 
@@ -18,7 +18,7 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 ## Next
 - Nine phases for every remaining gap, planned, reviewed and revised on 2026-12-24 (`docs/plans/roadmap-2.md`): measure first; callbacks and video;
   rewind; debugging tools; game patches; release 1.7.0; one core rebuild (lid, battery, POWER, single sound channels); viewers; release 1.8.0.
-- Now: the plan of phase 19, measure first. Nothing new is built until its results are in.
+- Now, side by side: the plans of phase 19 (measure first) and phase 20 (callbacks, freeze, keys, video), and fact finding for the debugging tools and the core rebuild.
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.
@@ -36,7 +36,10 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 ### libazahar-py (`docs/status/lazpy/`)
 - in-progress: `docs/status/lazpy/1-in-progress/500-phase-5-user-asks.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1900-phase-19-measure-first.md`
-- files: 0 in `3-waiting-on-guy/`, 8 in `4-not-started/`, 133 in `5-done/`, 0 in `6-parked/`
+- in-progress: `docs/status/lazpy/1-in-progress/2000-phase-20-everyday-scripting.md`
+- in-progress: `docs/status/lazpy/1-in-progress/2200-phase-22-debugger.md`
+- in-progress: `docs/status/lazpy/1-in-progress/2500-phase-25-core-rebuild.md`
+- files: 0 in `3-waiting-on-guy/`, 5 in `4-not-started/`, 133 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)

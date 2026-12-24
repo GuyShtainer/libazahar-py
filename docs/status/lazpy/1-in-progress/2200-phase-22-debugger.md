@@ -15,7 +15,7 @@ Disassembly (capstone, an optional extra), a call stack from the app's unwind ta
 The tests of the phase 22 entry pass on the Mac, and on Windows with GDB where devkitARM is installed.
 
 ## Evidence
-none yet
+- 2026-12-24 19:46 facts for its plan: GDB's requests are being logged against a dummy server (sonnet, a62e35d295edec269). No feature is built yet.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:201`
