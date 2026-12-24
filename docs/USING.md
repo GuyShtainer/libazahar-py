@@ -24,8 +24,8 @@ The additions of 1.7.0 (callbacks, freeze, `press`/`release`/`keys`, recording, 
 `patch=`, `mods=`, `save_dir`, `.cia` files, `save_state(thumbnail=True)`, the new `stopped_by` values and rewind; sections 10, 12h to 12j, 12m, 12n, 14a) are **not released yet**:
 they are on `main`, and they are promised from 1.7.0. `STATUS.md` says what has been tried.
 The system controls, voices, textures and cheat switches (sections 12o, 12p and 14a) are **not released yet** either:
-they are promised from 1.8.0. They need core lazpy.6, which no release carries. They have been tested on a Mac with this
-project's own test apps; Windows and Linux not yet; no real 3DS. Not every call is covered: the sections say what is not
+they are promised from 1.8.0. They need core lazpy.6, which no release carries. They have been tested on a Mac and
+one Windows PC with this project's own test apps; Linux not yet; no real 3DS. Not every call is covered: the sections say what is not
 tested on the real core.
 
 ## 1. Install
@@ -138,7 +138,7 @@ need ffmpeg, `.png` needs none). `--username NAME` (1 to 10 characters; not with
 `--birthday MM-DD` (not with `--state`), `--patch FILE` (an IPS or BPS file, applied to a copy; use it on an app you built
 or are allowed to change) and `--mods DIR` (a folder of replaced files, booted from a copy) are the `Emulator`
 arguments of sections 14a and 12m. Of these flags `run` has been
-run on a real core with `--set` only (on a Mac).
+run on a real core with `--set` only (on a Mac and a Windows PC).
 
 `python -m libazahar make-test-tag OUT [--serial N] [--name TEXT] [--character N] [--app-id N]` writes a made-up tag file
 for testing your own homebrew and prints its path and size (`make_test_tag`, section 12f).
@@ -252,7 +252,7 @@ from the segment's start) or `# camera-at: FRAME WHICH PATH sha256=HEX`, and a t
 leaves out a change after the last frame that ran, and adds a caveat when a copied file is missing or has changed.
 
 **Controls, film, calls, pictures and sound (protocol 9; not released yet, from 1.8.0).** Tested on the real core
-(on a Mac, with the test app): `set`, `record`, `textures`, `depth`, `back` and `--rewind`; the rest against a stand-in. An older session refuses each of them, and each start flag below, with
+(on a Mac and a Windows PC, with the test app): `set`, `record`, `textures`, `depth`, `back` and `--rewind`; the rest against a stand-in. An older session refuses each of them, and each start flag below, with
 exit 2 and the restart text.
 
 - `set NAME KEY=VALUE...` changes small controls from the next frame on, with the keys and values of `run --set` (section
@@ -768,7 +768,7 @@ A three-`do` session (a held button and a `down B` crossing a `do` boundary, zer
 differ from the drain on (the recipe says `not exact`), and segment 2 is reported, not promised. The fixed-input caveat
 stays: a replay in a fresh folder gets a new console ID, MAC and random bytes, so an app that reads them can differ.
 
-Controls in a recipe (not released yet; run on a real core, on a Mac, with battery, slider and the lid). `set` writes one `set-at: FRAME KEY=VALUE` line per pair,
+Controls in a recipe (not released yet; run on a real core, on a Mac and a Windows PC, with battery, slider and the lid). `set` writes one `set-at: FRAME KEY=VALUE` line per pair,
 `textures` excepted (the viewers change nothing the app sees), and `live recipe` turns each into `--set FRAME:KEY=VALUE`,
 leaving out changes after the last frame that ran. A freeze is recorded by its address, a cheat by its name. `load-state`
 and `reset` begin a new segment, and its first frame gets the values this session had set, the last one per key; a POWER
@@ -804,7 +804,7 @@ once: the host drops the translated code of all cores, and breakpoints stay. It 
 of a `.3dsx`, `.cxi` or `.elf`; for other files, a `.cia` too, it takes all of 0x00100000 to 0x04000000. Only code that the app
 loads or makes itself, outside that range, still needs a push: `emu.breakpoints.add(addr)` and then
 `emu.breakpoints.remove(addr)` at an address with no breakpoint of your own.
-Tested on the real core (lazpy.6, on a Mac, with the test app): a write into a `.3dsx` app's code took effect. Not
+Tested on the real core (lazpy.6, on a Mac and a Windows PC, with the test app): a write into a `.3dsx` app's code took effect. Not
 tested there: the other file kinds, the whole-range rule, that breakpoints stay, and older cores.
 
 **Watch list.** `run(frames, watch=[(addr, words), ...], watch_every=1)`: at most 32 entries of 1..256 u32 words. After
@@ -1402,7 +1402,7 @@ with Emulator("app.3dsx", "runs/back", rewind=Rewind(every=120)) as emu:
   steps, the voice mask, `gpu.watch()` and cheat switches. Changes made after the frame you go back to are undone, and
   `emu.slider` and `emu.voices.muted` follow. Once `back()` has gone back past your first `set_battery`, the three
   battery fields count as set by you: a later load keeps them and does not take the state's.
-  Tested on the real core (on a Mac, with the test app): `back()` undoes a `set_battery`, `set_slider` and `set_steps`
+  Tested on the real core (on a Mac and a Windows PC, with the test app): `back()` undoes a `set_battery`, `set_slider` and `set_steps`
   made after the frame. Not tested there: controls repeated forward, the lid, POWER, the voice mask, `gpu.watch()`, cheat
   switches, `emu.slider` and `voices.muted` following, the battery fields staying yours.
 - **Breaks.** After `set_reg`, `step`, `reset`, a change while a frame is open, an exception in a run, a
@@ -1442,7 +1442,7 @@ Not released yet (from 1.8.0). These calls need core lazpy.6; an older core rais
 ("`azh_<call> needs core lazpy.6`"). They change what the app is told. Only a real console proves what a closed lid or
 POWER does.
 
-Tested on a Mac with this project's own test apps; Windows and Linux not yet; no real 3DS.
+Tested on a Mac and one Windows PC with this project's own test apps; Linux not yet; no real 3DS.
 
 ```python
 from libazahar import Emulator
@@ -1540,7 +1540,7 @@ with Emulator("app.3dsx", "runs/look") as emu:
 
 **Voices**, ids 0 to 23.
 
-Tested on the real core (on a Mac, a test app with two voices): a muted voice leaves the mix and the other stays; after
+Tested on the real core (on a Mac and a Windows PC, a test app with two voices): a muted voice leaves the mix and the other stays; after
 `unmute` the samples are those of a run never muted; `table()` shows two enabled voices. Not tested there: `solo`,
 `muted`, the effect sends, the other `Voice` fields, very short sounds, the zeros after a load, and the error without the
 high-level engine.
@@ -1559,7 +1559,7 @@ high-level engine.
 
 **Textures and targets.**
 
-Tested on the real core (on a Mac, with the test app): the same list in two frames of one scene, the six faces of a
+Tested on the real core (on a Mac and a Windows PC, with the test app): the same list in two frames of one scene, the six faces of a
 cube (8x8 `RGBA8`), depth targets (`D16`) and the top screen's viewport. The test reads the list that `textures()` and
 `targets()` are cut from, not those two calls. Not tested there: `watch(False)`, a frame that drew nothing, the empty
 list after a load or reset, and the `StateError`s.
@@ -1590,7 +1590,7 @@ range past it. Not tested there: long reads, the GPU's copy being written back, 
 
 Not released yet (from 1.8.0), core lazpy.6. Writes one PNG with the textures your app's last frame used, so you can see
 what reached the GPU. **The pictures belong to the app's author. Save them from your own app.** Tested on the
-real core (on a Mac, with the test app): 14 formats equal Azahar's own dump. Cube and shadow textures: made-up data only.
+real core (on a Mac and a Windows PC, with the test app): 14 formats equal Azahar's own dump. Cube and shadow textures: made-up data only.
 
 ```python
 from libazahar import Emulator
@@ -1628,7 +1628,7 @@ In a live session: `python -m libazahar live set NAME textures=on`, then `do NAM
 ## 12r. Depth image
 
 Not released yet (from 1.8.0), core lazpy.6. A grey picture of the depth values the last frame left, to see what is in
-front of what. Tested on the real core (on a Mac, with the test app); a target with 24 bits of depth
+front of what. Tested on the real core (on a Mac and a Windows PC, with the test app); a target with 24 bits of depth
 against made-up data only.
 
 ```python
@@ -1656,7 +1656,7 @@ In a live session: `python -m libazahar live depth NAME [FILE]`, after `set NAME
 ## 12s. Voices and stems
 
 Not released yet (from 1.8.0), core lazpy.6. Writes the next stretch of sound as `mix.wav` and one WAV per voice heard,
-so you can tell which voice makes what. Tested on the real core (on a Mac, a test app with two voices).
+so you can tell which voice makes what. Tested on the real core (on a Mac and a Windows PC, a test app with two voices).
 
 ```python
 from libazahar import Buttons, Emulator
@@ -1693,7 +1693,7 @@ In a live session: `python -m libazahar live stems NAME DIR [--frames N]` (secti
 ## 12t. Azahar's texture dump and custom textures
 
 Azahar itself can save each texture it decodes as a PNG and draw your own PNG in its place; both are core options, off
-by default. Tested on the real core (on a Mac, with the test app): the dump of 14 textures, and one of
+by default. Tested on the real core (on a Mac and a Windows PC, with the test app): the dump of 14 textures, and one of
 them replaced. The rest of this section is read from Azahar's code.
 
 ```python
@@ -1840,7 +1840,7 @@ cheat file is never written. A switch is not in a save state; the host sends it 
 you switch off stops writing; what it already wrote stays. `emu.cheats` raises `StateError` in a Wireless link and may be
 used inside a callback.
 
-Tested on the real core (on a Mac, with the test app): a cheat from a list of code lines wrote its word, and wrote no more
+Tested on the real core (on a Mac and a Windows PC, with the test app): a cheat from a list of code lines wrote its word, and wrote no more
 after `enabled = False`. Not tested there: `len()`, the names, picking by name, switching on again, the switch being sent
 again after a load or reset, and the refusal in a Wireless link.
 
@@ -2028,7 +2028,7 @@ loads too; a call it does not have raises `NeedsLazpyCore`, which names the core
 
 The released core is lazpy.5. Core lazpy.6 (sections 12o and 12p, the cheat switches) is in no release: build it from
 `main` with `tools/build-core.sh`, and use the host and the Python package of the same checkout.
-Core lazpy.6 has been tested on a Mac with this project's own test apps; Windows and Linux not yet; no real 3DS.
+Core lazpy.6 has been tested on a Mac and one Windows PC with this project's own test apps; Linux not yet; no real 3DS.
 
 ## 18. Contributors
 

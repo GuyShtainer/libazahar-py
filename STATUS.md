@@ -41,12 +41,12 @@ Rewind (laz-2100; `docs/USING.md` section 12n):
 
 System controls (laz-2500; `docs/USING.md` sections 12a, 12o, 12p and 14a; core lazpy.6, which no release carries):
 - Lid and sleep, battery, POWER, 3D slider, steps, cycle counter, voices, texture and target lists, physical memory
-  reads, cheats on and off, code writes that take effect at once, and rewind repeating these controls. Tested on a Mac
-  with this project's own test apps, on a development build of the core: 17 rows of `test_p25_live.py` and the state test
-  with lazpy.5 (`test_state_cores_live.py`) passed. Not every call is covered: `docs/USING.md` says which are not tested
+  reads, cheats on and off, code writes that take effect at once, and rewind repeating these controls. Tested with
+  this project's own test apps on development builds of the core: the 17 rows of `test_p25_live.py` passed on a Mac and on
+  the Windows PC (Windows 10, RTX 3060); the state test with lazpy.5 (`test_state_cores_live.py`) passed on the Mac only. Not every call is covered: `docs/USING.md` says which are not tested
   on the real core; rewind is shown to undo battery, slider and steps, not to repeat controls. The host and the Python
-  layer are also tested against stand-ins; the sleep rule has its own C++ test (`make test-sleep-rule`). Windows and
-  Linux not yet; nothing was built or run on them for this.
+  layer are also tested against stand-ins; the sleep rule has its own C++ test (`make test-sleep-rule`). Linux
+  not yet; nothing was built or run there for this.
 - What they change is what the app is told. Only a real console proves what a closed lid or POWER does.
 
 Fixes and speed-ups:
@@ -60,11 +60,11 @@ Fixes and speed-ups:
 - `doctor` names the process that holds a slot on Windows (tested on the PC).
 
 Pictures, sound per voice and more controls on the command line (`docs/USING.md` sections 2a, 2b, 10a and 12q to 12t):
-- `run --set`, `--record`, `--username`, `--birthday`, `--patch`, `--mods` and `save_dir` in `--json`. On the real core, on the Mac, a replay with `--set` gave the same app log and last picture as the session it came from; the other flags are tested against a fake emulator only.
-- Live protocol 9: `set`, `record`, `backtrace`, `back`, `textures`, `depth`, `stems`, more `status` values and the start flags `--username`, `--birthday`, `--patch`, `--mods`, `--rewind`. On the real core, on the Mac (`tests/python/test_p26_live.py`, 14 passed): `set` (battery, slider, lid), `record`, `textures`, `depth`, `back` and `--rewind`, and battery and slider reach the app in the frame the reply names. `backtrace`, `stems`, `--username`, `--birthday`, `--patch` and `--mods` in a session: fake emulator only.
-- `gpu.picture`, `gpu.save_textures`, `gpu.depth_image` and `voices.stems`. On the real core, on the Mac: all 14 formats equal Azahar's own texture dump texel for texel, a colour target equals the screen, a near square is nearer than a far one, and two voices come out in two files whose sum is the mix. Only against made-up data: cube and shadow textures, depth targets with 24 bits.
-- Azahar's texture dump and custom textures through `options=`: on the real core, on the Mac, the dump wrote our 14 test textures and one of them was replaced by our own picture.
-- Windows, Linux and a real 3DS were not run.
+- `run --set`, `--record`, `--username`, `--birthday`, `--patch`, `--mods` and `save_dir` in `--json`. On the real core, on the Mac and the Windows PC, a replay with `--set` gave the same app log and last picture as the session it came from; the other flags are tested against a fake emulator only.
+- Live protocol 9: `set`, `record`, `backtrace`, `back`, `textures`, `depth`, `stems`, more `status` values and the start flags `--username`, `--birthday`, `--patch`, `--mods`, `--rewind`. On the real core, on the Mac and the Windows PC (`tests/python/test_p26_live.py`, 14 passed on each): `set` (battery, slider, lid), `record`, `textures`, `depth`, `back` and `--rewind`, and battery and slider reach the app in the frame the reply names. `backtrace`, `stems`, `--username`, `--birthday`, `--patch` and `--mods` in a session: fake emulator only.
+- `gpu.picture`, `gpu.save_textures`, `gpu.depth_image` and `voices.stems`. On the real core, on the Mac and the Windows PC: all 14 formats equal Azahar's own texture dump texel for texel, a colour target equals the screen, a near square is nearer than a far one, and two voices come out in two files whose sum is the mix. Only against made-up data: cube and shadow textures, depth targets with 24 bits.
+- Azahar's texture dump and custom textures through `options=`: on the real core, on the Mac and the Windows PC, the dump wrote our 14 test textures and one of them was replaced by our own picture.
+- Linux and a real 3DS were not run.
 
 ## New in 1.6.0
 
