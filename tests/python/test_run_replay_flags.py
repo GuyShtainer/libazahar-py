@@ -110,3 +110,12 @@ def test_a_bad_pair_is_exit_2_and_no_workdir(tmp_path, capsys, flag) -> None:
     code, out = go(capsys, "run", "a.3dsx", "--frames", 2, flag, "nopair", "--workdir", tmp_path / "w")
     assert code == 2 and "must be SRC=REL" in out.err
     assert not (tmp_path / "w").exists()
+
+
+def test_record_makes_the_film_and_json_names_save_dir(tmp_path, capsys) -> None:
+    work, film = tmp_path / "w", tmp_path / "film.png"
+    code, out = go(capsys, "run", "a.3dsx", "--frames", 5, "--record", film, "--json", "--workdir", work)
+    body = json.loads(out.out)
+    assert code == 0 and body["save_dir"] == str(work / "save"), body
+    assert [row for row in Recording.last.calls if row[0].startswith("record")] == \
+        [["record", str(film), {}], ["record_stop", str(film)]]
