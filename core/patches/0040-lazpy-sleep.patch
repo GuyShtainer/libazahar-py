@@ -1,0 +1,183 @@
+libazahar-py patch 0040: sleep messages for a closed lid (new files citra_libretro/lazpy/sleep_rule.h, the rule as one
+pure function, and sleep.cpp, which fills a hook of 0026). The stubs of the sleep replies and of AppletUtility command 4
+now call the hook, and a HOME press waits while the lid is closed or the wake-up is unread. Frames go on: only the program
+waits. SleepCancelledByOpen is never sent. Reads the lid through lazpy_lid_get of 0027. No serialize function changes.
+Applies on top of 0026 with fuzz 0.
+
+--- /dev/null
++++ b/src/citra_libretro/lazpy/sleep_rule.h
+@@ -0,0 +1,48 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0040). Which sleep message the program gets next.
++//
++// Pure, so that a test can compile it without the core (hooks.h adds only <cstdint> and declarations).
++
++#pragma once
++
++#include <cstdint>
++
++#include "hooks.h"
++
++namespace LazPy {
++
++// The numbers of Service::APT::Notification; sleep.cpp checks them. SleepCancelledByOpen (4) is never sent: libctru
++// does not wake a sleeping program on it, SleepAwake does.
++namespace SleepMsg {
++constexpr uint32_t None = 0;
++constexpr uint32_t Query = 3;
++constexpr uint32_t Accepted = 5;
++constexpr uint32_t Awake = 6;
++} // namespace SleepMsg
++
++// The new message for the Application slot, 0 = leave the slot alone. `unread` is what waits there, `read` is what the
++// program has just read (SleepEvent::Read only).
++inline uint32_t NextMessage(bool lid_open, uint32_t unread, SleepEvent event, uint32_t read) {
++    const bool empty = unread == SleepMsg::None;
++    switch (event) {
++    case SleepEvent::Closed:
++    case SleepEvent::Allow:
++        return !lid_open && empty ? SleepMsg::Query : SleepMsg::None;
++    case SleepEvent::Opened:
++        return lid_open && (empty || unread == SleepMsg::Query || unread == SleepMsg::Accepted) ? SleepMsg::Awake
++                                                                                              : SleepMsg::None;
++    case SleepEvent::Accept:
++        return !lid_open && (empty || unread == SleepMsg::Query) ? SleepMsg::Accepted : SleepMsg::None;
++    case SleepEvent::Complete:
++        return lid_open ? SleepMsg::Awake : SleepMsg::None;
++    case SleepEvent::Read: {
++        // another message arrived while the lid was closed: the question was never asked, or must be asked again
++        const bool other = read != SleepMsg::None && read != SleepMsg::Query && read != SleepMsg::Accepted;
++        return !lid_open && empty && other ? SleepMsg::Query : SleepMsg::None;
++    }
++    }
++    return SleepMsg::None;
++}
++
++} // namespace LazPy
+--- /dev/null
++++ b/src/citra_libretro/lazpy/sleep.cpp
+@@ -0,0 +1,43 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0040). Exports: none. Fills the sleep hook.
++//
++// Sleep is only what the program is told: frames go on. Nothing here is saved: the lid and the waiting message are in a
++// save state already.
++
++#include <cstdint>
++
++#include "citra_libretro/lazpy/hooks.h"
++#include "citra_libretro/lazpy/sleep_rule.h"
++#include "core/hle/service/apt/applet_manager.h"
++
++extern "C" int lazpy_lid_get(void); // patch 0027
++
++namespace {
++
++using Service::APT::Notification;
++
++static_assert(LazPy::SleepMsg::None == static_cast<uint32_t>(Notification::None));
++static_assert(LazPy::SleepMsg::Query == static_cast<uint32_t>(Notification::SleepQuery));
++static_assert(LazPy::SleepMsg::Accepted == static_cast<uint32_t>(Notification::SleepAccepted));
++static_assert(LazPy::SleepMsg::Awake == static_cast<uint32_t>(Notification::SleepAwake));
++
++// Runs with the HLE lock held (a service call, or lazpy_lid_set).
++void OnSleep(LazPy::SleepEvent event, uint32_t read) {
++    const int unread = LazPy::AppUnread();
++    const int lid = lazpy_lid_get();
++    if (unread < 0 || lid < 0) {
++        return;
++    }
++    const uint32_t message = LazPy::NextMessage(lid == 1, static_cast<uint32_t>(unread), event, read);
++    if (message != LazPy::SleepMsg::None) {
++        LazPy::AppSend(message);
++    }
++}
++
++const bool installed = [] {
++    LazPy::sleep_hook = OnSleep;
++    return true;
++}();
++
++} // namespace
+--- a/src/core/hle/service/apt/apt.cpp
++++ b/src/core/hle/service/apt/apt.cpp
+@@ -5,6 +5,8 @@
+ 
+ #include <boost/serialization/shared_ptr.hpp>
+ #include <boost/serialization/vector.hpp>
++#include "citra_libretro/lazpy/fault.h"
++#include "citra_libretro/lazpy/hooks.h"
+ #include "common/archives.h"
+ #include "common/common_paths.h"
+ #include "common/file_util.h"
+@@ -741,6 +743,13 @@
+         // whether the attempt succeeded. Since we don't implement any of the transition
+         // locking stuff yet, fake a success result to avoid app crashes.
+         out[0] = true;
++    }
++    // libazahar-py (patch 0040): command 4 (SleepIfShellClosed) is sent when the program allows sleep again. It
++    // carries no applet id.
++    if (utility_command == 0x4 && LazPy::sleep_hook) {
++        if (!LAZPY_FAULT(allow)) {
++            LazPy::sleep_hook(LazPy::SleepEvent::Allow, 0);
++        }
+     }
+ 
+     IPC::RequestBuilder rb = rp.MakeBuilder(2, 2);
+@@ -1003,6 +1012,13 @@
+ 
+     LOG_WARNING(Service_APT, "(STUBBED) called, from_app_id={:08X}, reply_value={:08X}",
+                 from_app_id, reply_value);
++    // libazahar-py (patch 0040): an ACCEPT of the application; REJECT and LATER change nothing.
++    if (from_app_id == AppletId::Application && reply_value == SleepQueryReply::Accept &&
++        LazPy::sleep_hook) {
++        if (!LAZPY_FAULT(accept)) {
++            LazPy::sleep_hook(LazPy::SleepEvent::Accept, 0);
++        }
++    }
+ 
+     IPC::RequestBuilder rb = rp.MakeBuilder(1, 0);
+     rb.Push(ResultSuccess);
+@@ -1013,6 +1029,10 @@
+     const auto from_app_id = rp.PopEnum<AppletId>();
+ 
+     LOG_WARNING(Service_APT, "(STUBBED) called, from_app_id={:08X}", from_app_id);
++    // libazahar-py (patch 0040): the application has gone to sleep.
++    if (from_app_id == AppletId::Application && LazPy::sleep_hook) {
++        LazPy::sleep_hook(LazPy::SleepEvent::Complete, 0);
++    }
+ 
+     IPC::RequestBuilder rb = rp.MakeBuilder(1, 0);
+     rb.Push(ResultSuccess);
+--- a/src/core/hle/service/apt/applet_manager.cpp
++++ b/src/core/hle/service/apt/applet_manager.cpp
+@@ -29,6 +29,7 @@
+ // libazahar-py: 1 when the boot option citra_lazpy_home is on (patch 0016). HOME then reaches the guest without a
+ // registered Home Menu; the power button stays gated.
+ extern "C" int lazpy_home_on = 0;
++extern "C" int lazpy_lid_get(void); // libazahar-py (patch 0027)
+ 
+ namespace Service::APT {
+ 
+@@ -1799,10 +1800,17 @@
+     const bool home_menu_registered = GetAppletSlot(AppletSlot::HomeMenu)->registered;
+     if (home_menu_registered || lazpy_home_on != 0) {
+         const bool home_state = home_button->GetStatus();
+-        if (home_state && !last_home_button_state) {
++        // libazahar-py (patch 0040): a press waits while the lid is closed or the wake-up is unread; the button's
++        // last state is then left, so that the next tick tries again.
++        const bool press = home_state && !last_home_button_state;
++        const bool wait = press && (lazpy_lid_get() == 0 ||
++                                    LazpyAppUnread() == static_cast<int>(Notification::SleepAwake));
++        if (press && !wait) {
+             SendNotification(Notification::HomeButtonSingle);
+         }
+-        last_home_button_state = home_state;
++        if (!wait) {
++            last_home_button_state = home_state;
++        }
+     }
+     if (home_menu_registered) {
+         const bool power_state = power_button->GetStatus();
