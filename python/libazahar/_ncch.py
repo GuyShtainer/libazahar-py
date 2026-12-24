@@ -10,11 +10,12 @@ file is an ``ArgumentError`` "<file> is damaged: ...". Standard library only.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import struct
 from dataclasses import dataclass
 from pathlib import Path
-from typing import BinaryIO, Optional, Tuple
+from typing import BinaryIO, Iterator, Optional, Tuple
 
 from .errors import ArgumentError, BootError
 
@@ -23,6 +24,7 @@ __all__ = ["ENCRYPTED_TEXT", "encrypted_error", "is_refusal", "check_plain", "Co
 ENCRYPTED_TEXT = "{} is encrypted. libazahar runs unencrypted homebrew only."
 _REFUSAL_MARK = "_encrypted_refusal"
 
+_PIECE = 1 << 20                     # large files are read and copied in pieces of this size
 _UNIT = 0x200                        # offsets and sizes of an NCCH and an NCSD count in these
 _MAGIC_AT = 0x100
 _FLAGS_AT = 0x18F                    # bit 0x04 set: the program is stored plain
@@ -67,6 +69,25 @@ def _read_at(handle: BinaryIO, path: Path, offset: int, count: int, what: str) -
     if len(data) != count:
         raise _damaged(path, f"{what} is cut short")
     return data
+
+
+def _pieces(handle: BinaryIO, path: Path, offset: int, size: int, what: str) -> Iterator[bytes]:
+    """The ``size`` bytes at ``offset``, 1 MiB at a time; "damaged" before the first one if they do not fit."""
+    if offset < 0 or size < 0 or offset + size > _size_of(handle):
+        raise _damaged(path, f"{what} lies past the end of the file")
+    handle.seek(offset)
+    while size:
+        piece = handle.read(min(size, _PIECE))
+        if not piece:
+            raise _damaged(path, f"{what} is cut short")
+        size -= len(piece)
+        yield piece
+
+
+def _check_target(out: Path, source: Path) -> None:
+    """Refuse to write onto the file that is being read."""
+    if out.exists() and os.path.samefile(out, source):
+        raise ArgumentError(f"{out} is the file being read")
 
 
 def _align(value: int, border: int) -> int:
@@ -169,6 +190,31 @@ class Cia:
         if first is None:
             raise _damaged(self.path, "its first program is missing")
         return first.offset
+
+    def write_program(self, out: Path) -> None:
+        """Write the first program (content index 0) to ``out`` and compare its sha256.
+
+        Raises ``ArgumentError`` when it is missing or damaged, :func:`encrypted_error` when its record says
+        encrypted. ``out`` is removed when anything fails.
+        """
+        out = Path(out)
+        offset = self.program_offset
+        first = self._first()
+        if first.encrypted:
+            raise encrypted_error(self.path)
+        _check_target(out, self.path)
+        digest = hashlib.sha256()
+        with self.path.open("rb") as source:
+            try:
+                with out.open("wb") as target:
+                    for piece in _pieces(source, self.path, offset, first.size, "the first program"):
+                        digest.update(piece)
+                        target.write(piece)
+                if digest.digest() != first.sha256:
+                    raise _damaged(self.path, "the first program does not match its sha256")
+            except BaseException:
+                out.unlink(missing_ok=True)
+                raise
 
 
 def _encrypted_ncch(handle: BinaryIO, at: int) -> bool:
