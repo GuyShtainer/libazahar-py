@@ -46,6 +46,7 @@ The tests of the phase 25 entry pass for every row that ships, the full suite pa
 - 2026-12-24 23:38 the first Windows dev build started on the PC (sonnet, ab9c65d68794a70f5), from `p25` fdea356f.
 - 2026-12-24 23:43: tests/python/test_abi.py still expected ABI 11 (7 failed); it now follows the constant and refuses an ABI 11 host too: 19 passed on `p25` 4d479379, merged into `p25-i` and `p26`.
 - 2026-12-24 23:51 the Mac dev core with the review's fixes is built (23:48, 36 patches, 0 rejects, lazpy.6, sha256 ca228622, `runs/p25/devcore-mac/`). Lane I part two runs the live rows on it since 23:49: its first boot.
+- 2026-12-24 23:54 the new Mac core boots and every live row passes at the first run (lane I part two, sonnet a8a36912c05899864, `docs/reviews/p25-i2-report.md`): L1 "7 passed", L2 to L5 "10 passed", states between lazpy.5 and lazpy.6 "1 passed"; median in-memory load 798 ms on lazpy.5, 556 ms on lazpy.6 (Mac in use). Host fault H6 red, then green. The 8 core faults wait for a fault build, which is running. `p25-i` is merged into `p25` (80c8fe32) and `p25` into `p26` (5fbb500d). Not proven: Windows, Linux, a real 3DS.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:248`
