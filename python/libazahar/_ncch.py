@@ -33,6 +33,9 @@ _UNIT = 0x200                        # offsets and sizes of an NCCH and an NCSD 
 _MAGIC_AT = 0x100
 _FLAGS_AT = 0x18F                    # bit 0x04 set: the program is stored plain
 _FLAG_PLAIN = 0x04
+_FLAG_NO_ROMFS = 0x02
+_CONTENT_SIZE_AT = 0x104             # in units
+_COPY_LIMIT = 1 << 32                # the core's RomFS offset has 32 bits
 _EXHEADER_SIZE_AT = 0x180
 _EXEFS_AT, _ROMFS_AT = 0x1A0, 0x1B0  # offset and size of the region, in units
 _EXH_HEAD = 0x40                     # the part of the exheader read here: the code set
@@ -243,6 +246,82 @@ class Ncch:
             if length <= _ROMFS_LEAD or start + length > _size_of(handle):
                 raise _damaged(self.path, "the RomFS does not fit in the file")
         return start + _ROMFS_LEAD, length - _ROMFS_LEAD
+
+    def write(self, out: Path, code: Optional[bytes], romfs: Optional[Path]) -> None:
+        """Write a copy of this program to ``out`` with new ``code`` and/or a new RomFS; None keeps the old one.
+
+        ``code`` is stored uncompressed, in a new ExeFS that holds the other sections as they are. ``romfs`` is a
+        file with the whole region (its first 0x1000 bytes stand before the level-3 block). Both are appended, so
+        every other byte of the program stays; the header hashes go stale, which the core does not check (a console
+        would refuse the copy). ``ArgumentError`` when the program does not start the file, is damaged, or the copy
+        would reach 4 GiB; :func:`encrypted_error` when it is not plain. ``out`` is removed when anything fails.
+        """
+        out = Path(out)
+        if self.at:
+            raise ArgumentError(f"{self.path}: only a program at the start of its file can be rewritten")
+        if not self.plain:
+            raise encrypted_error(self.path)
+        _check_target(out, self.path)
+        with self.path.open("rb") as source:
+            old_size = _size_of(source)
+            end = _align(old_size, _UNIT)
+            header = bytearray(self._header)
+            sections: list = []              # (name, offset, size) in the old file; offset None for the new code
+            if code is not None:
+                flags = self._exheader(source)[_EXH_FLAGS]
+                sections = self._sections(source)
+                names = [name for name, _, _ in sections]
+                if b".code".ljust(8, b"\0") not in names:
+                    raise _damaged(self.path, "there is no code")
+                number = names.index(b".code".ljust(8, b"\0"))
+                sections[number] = (names[number], None, len(code))
+                exefs_size = _UNIT + sum(_align(size, _UNIT) for _, _, size in sections)
+                struct.pack_into("<II", header, _EXEFS_AT, end // _UNIT, exefs_size // _UNIT)
+                exefs_head = bytearray(_read_at(source, self.path, self._region(_EXEFS_AT, "the ExeFS")[0], _UNIT,
+                                                "the ExeFS header"))
+                end += exefs_size
+            romfs_size = 0
+            if romfs is not None:
+                romfs_size = Path(romfs).stat().st_size
+                struct.pack_into("<II", header, _ROMFS_AT, end // _UNIT, _align(romfs_size, _UNIT) // _UNIT)
+                header[_FLAGS_AT] &= ~_FLAG_NO_ROMFS & 0xFF
+                end += _align(romfs_size, _UNIT)
+            if end >= _COPY_LIMIT:
+                raise ArgumentError(f"the copy of {self.path} would reach 4 GiB")
+            struct.pack_into("<I", header, _CONTENT_SIZE_AT, end // _UNIT)
+            try:
+                with out.open("wb") as target:
+                    def pad() -> None:
+                        target.write(bytes(-target.tell() % _UNIT))
+
+                    for piece in _pieces(source, self.path, 0, old_size, "the program"):
+                        target.write(piece)
+                    pad()
+                    if code is not None:
+                        exefs_head[:_EXEFS_ENTRIES * _EXEFS_ENTRY.size] = bytes(_EXEFS_ENTRIES * _EXEFS_ENTRY.size)
+                        at = 0
+                        for number, (name, _, size) in enumerate(sections):
+                            _EXEFS_ENTRY.pack_into(exefs_head, number * _EXEFS_ENTRY.size, name, at, size)
+                            at += _align(size, _UNIT)
+                        target.write(exefs_head)
+                        for _, offset, size in sections:
+                            for piece in ((code,) if offset is None else
+                                          _pieces(source, self.path, offset, size, "an ExeFS section")):
+                                target.write(piece)
+                            pad()
+                    if romfs is not None:
+                        with Path(romfs).open("rb") as block:
+                            for piece in _pieces(block, Path(romfs), 0, romfs_size, "the RomFS"):
+                                target.write(piece)
+                        pad()
+                    target.seek(0)
+                    target.write(header)
+                    if code is not None:
+                        target.seek(_UNIT + _EXH_FLAGS)
+                        target.write(bytes((flags & 0xFE,)))
+            except BaseException:
+                out.unlink(missing_ok=True)
+                raise
 
 
 @dataclass(frozen=True)

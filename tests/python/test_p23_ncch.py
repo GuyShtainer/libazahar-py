@@ -46,24 +46,6 @@ def damaged(call, what):
         call()
 
 
-def test_program_comes_out_of_a_cia_and_lying_cias_are_refused(tmp_path):
-    program, other = make_ncch(CODE), make_ncch(CODE[::-1])
-    app, out = tmp_path / "app.cia", tmp_path / "app.cxi"
-    good = make_cia([program, other], meta=bytes(0x123))
-    app.write_bytes(good)
-    cia = _ncch.Cia(app)
-    cia.write_program(out)
-    assert out.read_bytes() == program
-    assert (cia.title_id, len(cia.contents), good[cia.meta_offset:]) == (TITLE_ID, 2, bytes(0x123))
-    out.unlink()
-    for blob, what in ((good[:cia.program_offset + 64], "past the end"),
-                       (good.replace(program, program[:-1] + b"\x01"), "sha256"),
-                       (make_cia([program, other], present=[1]), "first program is missing")):
-        app.write_bytes(blob)
-        damaged(lambda: _ncch.Cia(app).write_program(out), what)
-        assert not out.exists()
-
-
 def test_code_icon_and_romfs_come_out(tmp_path):
     code = b"start of the code" + b"abcdefgh" * 600 + bytes(range(200)) + bytes(3000)
     packed = pack_code(code)
@@ -91,3 +73,37 @@ def test_code_icon_and_romfs_come_out(tmp_path):
     finally:
         tracemalloc.stop()
     assert "is damaged: the code claims" in str(caught.value)
+
+
+def test_a_program_leaves_a_cia_takes_new_code_and_romfs_and_lying_cias_are_refused(tmp_path):
+    icon, banner = b"SMDH" + bytes(100), b"banner bytes"
+    program = make_ncch(pack_code(b"old code" * 600), compress=True, icon=icon, banner=banner)
+    other = make_ncch(CODE[::-1])
+    app, out, copy = tmp_path / "app.cia", tmp_path / "app.cxi", tmp_path / "copy.cxi"
+    good = make_cia([program, other], meta=bytes(0x123))
+    app.write_bytes(good)
+    cia = _ncch.Cia(app)
+    cia.write_program(out)
+    assert out.read_bytes() == program
+    assert (cia.title_id, len(cia.contents), good[cia.meta_offset:]) == (TITLE_ID, 2, bytes(0x123))
+
+    code, romfs = b"new code" * 700, tmp_path / "romfs.bin"
+    romfs.write_bytes(bytes(0x1000) + b"new block".ljust(0x400, b"!"))
+    _ncch.Ncch(out).write(copy, code, romfs)
+    made, ncch = copy.read_bytes(), _ncch.Ncch(copy)
+    assert (ncch.code(), ncch.icon()) == (code, icon)
+    offset, size = ncch.romfs()
+    assert made[offset:offset + size] == romfs.read_bytes()[0x1000:]
+    with copy.open("rb") as handle:
+        at, length = ncch._section(handle, b"banner")
+    assert made[at:at + length] == banner
+    assert made[0x18F] == 0x05 and struct.unpack_from("<I", made, 0x104)[0] * 0x200 == len(made)
+    assert made[0x200:0x20D] == program[0x200:0x20D] and made[0x20E:len(program)] == program[0x20E:]
+
+    out.unlink()
+    for blob, what in ((good[:cia.program_offset + 64], "past the end"),
+                       (good.replace(program, program[:-1] + b"\x01"), "sha256"),
+                       (make_cia([program, other], present=[1]), "first program is missing")):
+        app.write_bytes(blob)
+        damaged(lambda: _ncch.Cia(app).write_program(out), what)
+        assert not out.exists()
