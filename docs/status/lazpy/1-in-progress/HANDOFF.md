@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-24 18:45 (main loop)
+As of: 2026-12-24 18:46 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,12 +9,12 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-1700: the last live test on the tag v1.6.0, macos-live with host=build (GitHub had no free Mac twice) | GitHub run 51620775309, restarted by a background watcher of this session | main | a Mac ran it, or 6 tries; result in runs/p17/ci-tag-51620775309.txt |
+| Nothing (laz-1700 is at its close) | - | main | - |
 
 v1.6.0 is public since 2026-12-24 18:03, tag on 5bc6e49c. No lane is open.
 
 ## Next steps, in order
-1. Read that run's summary line (want 0 failed; host=release had 1576 passed, 154 skipped). If the watcher is gone: `gh run view 51620775309`, and `gh run rerun 51620775309` when it says "not acquired by Runner".
+1. The live tests on the tag are done. macos-live host=build was not run (no free Mac at GitHub; dropped, see item 1700). Do not start it again unasked.
 2. If origin/main is behind: `bash runs/p17/push.sh p4` (key scan and push check first; pushing main is granted for this release).
 3. The PC's shared install (needs Guy's yes, below). It runs lazpy.5 from our own PC build since 2026-12-23 11:04; the release core is GitHub's build of the same patches. Steps: docs/plans/phase-14.md section 8, with v1.6.0's
    files (runs/p17/attested, runs/p17/host-win). Tell the 3DP and 3DS-MCP sessions before the switch and wait until neither runs anything there. Without a yes: leave it, and close the release.

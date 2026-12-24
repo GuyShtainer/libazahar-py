@@ -64,6 +64,7 @@ docs/plans/phase-17.md section 1.
 - 2026-12-24 18:44 row 13, the PC's fresh clone from GitHub at the tag, no-compiler route (18:16 to 18:43, runs/p17/pc13): clone at 5bc6e49, quickstart ok twice, "1663 passed, 65 skipped, 2 deselected, 1 warning in 1556.96s", 0 failed; lowest free RAM 6895 MB, two copies at most. clone_check ended rc 1 at its skips step only: the three mic_gate tests, which --no-build names optional, were not on the list w7. A gap in the check, not in the release. The list now takes these three with the "optional here" text only: the same junit file gives 0 problems, and with that text taken out 3 problems (the build route stays strict). The clone was not run again.
 - 2026-12-24 18:44 correction: at 18:04 the main loop told Guy the PC was off. That check never ran ssh (zsh does not split a command kept in a variable), so it proved nothing.
 - 2026-12-24 18:45 macos-live host=build, second try: again no Mac runner within 15 minutes, no test ran. A watcher starts it again, up to 6 times. Lessons are in the toolkit's learn skill (b1927bb).
+- 2026-12-24 18:46 row 13 closed without macos-live host=build: NOT RUN on the tag. GitHub had no free Mac twice; Guy asked why GitHub's machines matter ("you act as if i need them"), so the main loop stopped the watcher and cancelled run 51620775309. Not proven on the tag: a build from source on a clean Mac. It can be dispatched any time.
 
 ## Pointers
 - Plan: docs/plans/phase-17.md (the differences), docs/plans/phase-14.md section 4 (the steps)

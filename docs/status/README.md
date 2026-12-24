@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-23 18:51
+asof: 2026-12-24 18:46
 ---
 # libazahar-py status: read this first
 
@@ -7,17 +7,17 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md`.
 
 ## Now
-- v1.5.0 is published on GitHub (2026-12-22): live sessions, feature parity with libmgba-py, HOME, right eye, microphone,
-  registers, step, breakpoints and watchpoints.
-- Phase 15 is on GitHub's main: one live step that holds touch, sticks and buttons together.
-- Phase 16 is on GitHub's main, not released yet: emulated cameras, NFC tags, local wireless between 2 to 8
-  copies, audio capture on the Mac, saved states that follow their folder, and Linux. All tests are green on the Mac and
-  the PC with core lazpy.5, and the PC's shared install runs that core since 2026-12-23.
+- v1.6.0 is published on GitHub (2026-12-24): emulated cameras, NFC tags, local wireless between 2 to 8 copies, audio
+  capture on the Mac, saved states that follow their folder, Linux, and one live step that holds touch, sticks and
+  buttons together.
+- The published version passed on GitHub's Windows machines, on a GitHub Mac with the released files, and as a fresh
+  install on the PC (1663 passed, 0 failed). Not run: a build from source on a GitHub Mac, none was free.
+- The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
 - Linux x86-64 builds and passes in GitHub's CI since 2026-12-23: 1437 fast tests and 104 emulator tests on software Vulkan.
   Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
-- Publish v1.6.0, on Guy's word: the files are ready, the legal audit passed, and every check is green on the Mac, the PC and GitHub (2026-12-23).
-  Then the checks on the published version, on GitHub's machines and with a fresh install on the PC.
+- Move the PC's shared install to the published v1.6.0 build, on Guy's word.
+- Clean up the release's temporary files and close the release.
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.
