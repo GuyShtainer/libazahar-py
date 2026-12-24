@@ -6,6 +6,7 @@ from ._disasm import Instruction
 from ._gdb import GdbServer
 from ._hooks import Hook
 from ._record import Recording
+from ._rewind import Rewind
 from ._unwind import Frame
 from .inputs import Buttons, Circle, CStick, Motion, Touch
 from .pool import Pool
@@ -20,7 +21,7 @@ __version__ = "1.7.0"
 __all__ = ["Emulator", "Buttons", "Touch", "Circle", "CStick", "Motion", "RunResult", "StopInfo", "Registers", "MemoryFault", "Shot", "WatchRow", "Memory", "Domain", "SearchResults", "GuestMemoryError",
            "SaveInfo", "MicInfo", "Stats", "ThreadInfo", "LibAzaharError", "ArgumentError", "BootError", "GuestError", "HostTimeout", "HostCrashed", "StateError",
            "NeedsLazpyCore", "SessionEnded", "SessionNotFound", "HostError", "Pool", "LoadWarning", "SlotTimeout", "TitleInfo", "title_info", "NfcState", "check_tag", "make_test_tag", "Wireless", "WirelessResult", "Hook",
-           "Recording", "Instruction", "Frame", "GdbServer", "__version__"]
+           "Recording", "Instruction", "Frame", "GdbServer", "Rewind", "__version__"]
 
 
 def __getattr__(name: str):

@@ -10,6 +10,7 @@ import os
 import select
 import socket
 import time
+import weakref
 from collections import deque
 from typing import TYPE_CHECKING, Callable, Deque, Dict, Iterator, List, NamedTuple, Optional, Set, Tuple
 
@@ -639,6 +640,11 @@ def _listen(port: int) -> socket.socket:
     return listener
 
 
+def _refuse_rewind(emu: "Emulator") -> None:
+    if emu._rewind is not None:
+        raise emu._client.annotate(StateError("gdb_server() does not go with rewind=: boot without rewind="))
+
+
 class GdbServer:
     """A GDB remote server for one Emulator, on 127.0.0.1 only: ``target remote 127.0.0.1:<port>``. It has no password:
     while it is open, any program on this computer can connect and then read and change the guest."""
@@ -649,6 +655,7 @@ class GdbServer:
         if isinstance(port, bool) or not isinstance(port, int) or not 0 <= port <= 0xFFFF:
             raise ArgumentError(f"port {port!r} must be an integer 0..65535")
         emu._refuse_in_group()
+        _refuse_rewind(emu)
         _split.refuse_in_callback(emu, "gdb_server")
         with contextlib.suppress(ArgumentError):            # the interpreter refuses it; NeedsLazpyCore goes out
             emu._debug_request("break", (_abi.AZH_DBG_DEL, 0))
@@ -658,6 +665,9 @@ class GdbServer:
         except OSError as exc:
             raise emu._client.annotate(HostError(f"cannot listen on {HOST}:{port}: {exc}")) from exc
         self.port: int = self._listener.getsockname()[1]
+        if emu._gdb_servers is None:
+            emu._gdb_servers = weakref.WeakSet()
+        emu._gdb_servers.add(self)
 
     def serve(self, *, wait: Optional[float] = None) -> str:
         """Take one GDB and answer it in this thread until that session is over: ``"detached"``, ``"killed"``,
@@ -668,6 +678,7 @@ class GdbServer:
         if self._listener is None:
             raise emu._client.annotate(StateError("this GdbServer is closed"))
         emu._refuse_in_group()
+        _refuse_rewind(emu)
         _split.refuse_in_callback(emu, "serve")
         if wait is not None:
             from .emulator import _seconds          # here: emulator imports this module

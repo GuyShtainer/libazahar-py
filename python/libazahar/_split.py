@@ -416,6 +416,11 @@ class _Loop:
             emu._after_refusal(str(exc), records, prev, stopped)
             refused = refused_frame(str(exc))
             if refused is not None:                 # "frame N:" counts in the part: say the run's frame
+                # the camera events up to the refused frame have acted (on a shared frame they come first and cannot
+                # be refused), and no part_done will tell of them
+                for frame, kind, cam, width, height, picture in events:
+                    if kind == 1 and frame <= refused:                      # AZH_EV_CAMERA
+                        changed(emu, "camera", (cam, picture, width, height))
                 text = str(exc.args[0])
                 exc.args = (f"frame {done + refused}: " + text.split(": ", 1)[1], *exc.args[1:])
             raise
