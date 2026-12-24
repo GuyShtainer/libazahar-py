@@ -13,9 +13,9 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from array import array
 from pathlib import Path, PureWindowsPath
-from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
+from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import _abi, _cfg, _cheats, _net_router, _paths, _slots, _wav, elf as _elf
+from . import _abi, _cfg, _cheats, _net_router, _paths, _slots, _split, _wav, elf as _elf
 from ._client import Wait, WorkerClient, reap_process
 from .debug import Breakpoints, Watchpoints
 from ._picture_in import WHICH, camera_ids, load_picture
@@ -26,10 +26,15 @@ from .nfc import STATE_NAMES, NfcState, check_tag
 from .results import MemoryFault, MicInfo, Registers, RunResult, SaveInfo, Shot, Stats, StopInfo, ThreadInfo, WatchRow
 from .title import TitleInfo, title_info
 
+if TYPE_CHECKING:
+    from ._hooks import Hook
+    from ._record import Recording
+
 __all__ = ["Emulator"]
 
 MAX_FRAMES = 100_000_000
 MAX_EVERY = 100_000
+DEFAULT_EVERY = 1        # record(every=): phase 19's row M3 may make it 2
 STATE_EXTRA_S = 10.0
 STATE_COPY_BPS = 20 * 1024 * 1024    # a slow-disk floor for the SD copy a state save or load makes (bytes per second)
 RECORD_FRAME_IGNORED = 1
@@ -389,6 +394,10 @@ class Emulator:
     _in_group = False                       # True while the copy is in a link: only the link runs its frames
     _stop: Optional[StopInfo] = None        # the last debug stop; cleared by the next run, a load or a reset
     _open_frame = 0                         # 1 when that stop left a frame open (says nothing while _stop is None)
+    _cutters: Tuple[_split.Cutter, ...] = ()        # the batch splitter's state: see _split.py
+    _in_callback = False
+    _stop_request: Optional[str] = None
+    _capture = False
 
     def __init__(self, app: Union[str, Path], workdir: Union[str, Path], *, sd_seed: Union[str, Path, None] = None,
                  state: Union[str, Path, None] = None, core: Union[str, Path, None] = None, options: Options = None,
@@ -656,6 +665,8 @@ class Emulator:
     def _memory_request(self, op: str, args: tuple) -> object:
         self._live()
         _, payload = self._client.request(op, args, Wait(total=self.timeout))
+        if op == "write":
+            _split.changed(self, "write", args)
         return payload
 
     def _drop_domains(self) -> None:
@@ -724,6 +735,25 @@ class Emulator:
         frame ends the worker and the Emulator is closed). Raises ArgumentError for bad arguments, GuestError,
         HostTimeout, HostCrashed.
         """
+        self._live()
+        self._refuse_in_group()
+        _split.refuse_in_callback(self, "run")
+        run_args: Dict[str, Any] = dict(
+            inputs=inputs, shots=shots, stop_file=stop_file, stop_text=stop_text, stop_every=stop_every,
+            stop_new=stop_new, debug_text=debug_text, wall_limit=wall_limit, timeout=timeout, watch=watch,
+            watch_every=watch_every, audio=audio, exact_inputs=exact_inputs, stop_on_fault=stop_on_fault,
+            camera=camera, nfc=nfc)
+        if self._cutters:
+            return _split.run(self, frames, **run_args)
+        return self._run_plain(frames, **run_args)
+
+    def _run_plain(self, frames: int, *, inputs: Iterable[Tuple[int, Item]] = (), shots: Iterable[int] = (),
+                   stop_file: Optional[str] = None, stop_text: Optional[str] = None, stop_every: int = 30,
+                   stop_new: bool = False, debug_text: Optional[str] = None, wall_limit: Optional[float] = None,
+                   timeout: Optional[float] = None, watch: Optional[Sequence[Tuple[Union[int, str], int]]] = None,
+                   watch_every: int = 1, audio: bool = False, exact_inputs: bool = False,
+                   stop_on_fault: bool = False, camera: Iterable[tuple] = (), nfc: Iterable[tuple] = ()) -> RunResult:
+        """One batch for the whole run, as 1.6.0 sends it: no cutter is called. Arguments as :meth:`run`."""
         self._live()
         self._refuse_in_group()
         inputs = list(inputs)
@@ -948,6 +978,64 @@ class Emulator:
         """Run exactly one frame."""
         return self.run(1)
 
+    # ---- callbacks, freeze, keys, recording (docs/plans/phase-20.md section 1) ----
+    def on_frame(self, fn: Callable[[int], object], *, every: int = 1) -> "Hook":
+        """Call ``fn(frame_total)`` after each frame whose absolute number is a multiple of ``every``."""
+        from ._hooks import on_frame
+        return on_frame(self, fn, every=every)
+
+    def on_stop(self, fn: Callable[[RunResult], object]) -> "Hook":
+        """Call ``fn(result)`` once after a run that did not end on its frame count."""
+        from ._hooks import on_stop
+        return on_stop(self, fn)
+
+    def on_log(self, fn: Callable[[str], object], *, every: int = 30) -> "Hook":
+        """Call ``fn(line)`` for each new whole line of ``host.log``, looked for every ``every`` frames."""
+        from ._hooks import on_log
+        return on_log(self, fn, every=every)
+
+    def on_save_written(self, fn: Callable[[str], object], *, every: int = 30) -> "Hook":
+        """Call ``fn(name)`` for each new or changed SD file, looked for every ``every`` frames."""
+        from ._hooks import on_save_written
+        return on_save_written(self, fn, every=every)
+
+    def stop_run(self) -> None:
+        """Inside a callback: end the run here, with ``stopped_by == "callback"``."""
+        from ._hooks import stop_run
+        stop_run(self)
+
+    def freeze(self, target: Union[int, str], value: Union[int, bytes], *, size: int = 4) -> "Hook":
+        """Keep ``value`` at ``target`` (an address or ``NAME+OFFSET``): written now and before every frame."""
+        from ._freeze import freeze
+        return freeze(self, target, value, size=size)
+
+    def unfreeze(self, target: Union[int, str, None] = None) -> None:
+        """Stop freezing ``target``, or everything."""
+        from ._freeze import unfreeze
+        unfreeze(self, target)
+
+    def press(self, *keys: Union[Buttons, int, str]) -> None:
+        """Hold these keys too (``Buttons`` values or names such as ``"A+B"``)."""
+        from ._freeze import press
+        press(self, *keys)
+
+    def release(self, *keys: Union[Buttons, int, str]) -> None:
+        """Let go of these keys; with none, of all buttons."""
+        from ._freeze import release
+        release(self, *keys)
+
+    @property
+    def keys(self) -> Buttons:
+        """The buttons held now."""
+        from ._freeze import keys
+        return keys(self)
+
+    def record(self, path: Union[str, Path], *, screens: str = "both", every: int = DEFAULT_EVERY, audio: bool = True,
+               ffmpeg: Union[str, Path, None] = None, timeout: float = 30.0) -> "Recording":
+        """Record the screens (and sound) to ``path`` from now until ``stop()``."""
+        from ._record import record
+        return record(self, path, screens=screens, every=every, audio=audio, ffmpeg=ffmpeg, timeout=timeout)
+
     # ---- input now ----
     def set_input(self, buttons: Union[Buttons, int, None] = None, touch: Union[Touch, _TouchUp, None] = None,
                   circle: Optional[Circle] = None, cstick: Optional[CStick] = None,
@@ -964,6 +1052,7 @@ class Emulator:
                                        Wait(total=self.timeout))
         assert kind == "ok"
         self._held = held
+        _split.changed(self, "input", (held,))
 
     def set_keys(self, raw: int) -> None:
         """Hold exactly the buttons in ``raw`` (libmgba-py's name for the whole mask)."""
@@ -1048,10 +1137,12 @@ class Emulator:
         the NFC reader gets the state's tag, or none, and the tag that was on it is gone. Raises StateError."""
         self._live()
         self._refuse_in_group()
+        _split.refuse_in_callback(self, "load_state")
         self._drop_domains()
         target = str(Path(path).resolve())
         self._stop = None
         self._client.request("load_state", (target,), self._state_wait(Path(target + ".sd"), timeout))
+        _split.changed(self, "load", ())
         self._reapply_debug()
 
     def save_raw_state(self, timeout: Optional[float] = None) -> bytes:
@@ -1072,12 +1163,14 @@ class Emulator:
         ArgumentError for a non-bytes ``data``."""
         self._live()
         self._refuse_in_group()
+        _split.refuse_in_callback(self, "load_raw_state")
         if not isinstance(data, (bytes, bytearray, memoryview)):
             raise ArgumentError("load_raw_state needs bytes")
         wait = Wait(total=float(timeout) if timeout is not None else self.timeout + STATE_EXTRA_S)
         self._stop = None
         self._client.request("raw_load", (bytes(data),), wait)
         self._drop_domains()                 # the saved layout can differ from the live one
+        _split.changed(self, "raw_load", ())
         self._reapply_debug()
 
     def reset(self) -> None:
@@ -1088,9 +1181,11 @@ class Emulator:
         only ``close()`` works."""
         self._live()
         self._refuse_in_group()
+        _split.refuse_in_callback(self, "reset")
         self._drop_domains()
         self._stop = None
         self._client.request("reset", (), Wait(total=self.boot_timeout))
+        _split.changed(self, "reset", ())
         self._reapply_debug()
 
     def set_mic(self, wav: Union[str, Path, None]) -> None:
@@ -1103,7 +1198,9 @@ class Emulator:
         if not self._mic:
             raise ArgumentError("this emulator was booted without mic=: boot with mic= to swap feeds")
         path = self._mic_make(wav) if wav is not None else None
-        self._client.request("mic_feed", (str(path) if path is not None else None,), Wait(total=self.timeout))
+        fed = str(path) if path is not None else None
+        self._client.request("mic_feed", (fed,), Wait(total=self.timeout))
+        _split.changed(self, "mic", (fed,))
 
     def mic_info(self) -> MicInfo:
         """The microphone feed's counters: samples delivered to the core, samples due by frame count, 1 while the guest
@@ -1117,6 +1214,7 @@ class Emulator:
     def _send_picture(self, cam: int, picture: Picture) -> None:
         width, height, rgb = picture
         self._client.request("camera", (cam, rgb, width, height), Wait(total=self.timeout))
+        _split.changed(self, "camera", (cam, rgb, width, height))
 
     def set_camera(self, picture: Any, which: str = "all") -> None:
         """Change what the guest's cameras show, for every capture that completes from now on. ``picture`` is a PNG path,
@@ -1139,7 +1237,9 @@ class Emulator:
         ArgumentError for anything but a plain tag, StateError when a tag is already on or a frame is open, NeedsLazpyCore
         on a core before lazpy.5."""
         self._live()
-        self._client.request("nfc_place", (_tag_bytes(tag),), Wait(total=self.timeout))
+        data = _tag_bytes(tag)
+        self._client.request("nfc_place", (data,), Wait(total=self.timeout))
+        _split.changed(self, "nfc_place", (data,))
 
     def nfc_remove(self) -> bytes:
         """Take the NFC tag off the reader and return its 540 bytes as the guest last wrote them. Raises StateError when
@@ -1147,6 +1247,7 @@ class Emulator:
         self._live()
         _, data = self._client.request("nfc_remove", (), Wait(total=self.timeout))
         assert isinstance(data, bytes)
+        _split.changed(self, "nfc_remove", ())
         return data
 
     def nfc_read(self) -> bytes:
@@ -1266,7 +1367,9 @@ class Emulator:
             tid = _index(tid, "tid must be an integer")
             if not 0 <= tid < _abi.AZH_TID_STOPPED:
                 raise ArgumentError(f"tid {tid} must be 0..{_abi.AZH_TID_STOPPED - 1}")
-        self._debug_request("set_reg", (_abi.AZH_TID_STOPPED if tid is None else tid, index, value))
+        args = (_abi.AZH_TID_STOPPED if tid is None else tid, index, value)
+        self._debug_request("set_reg", args)
+        _split.changed(self, "reg", args)
 
     def step(self, n: int = 1) -> StopInfo:
         """Run ``n`` (1..10000) single instructions of the stopped thread, else core 0's current thread (core lazpy.4)
@@ -1274,6 +1377,7 @@ class Emulator:
         another thread hit a breakpoint, else ``"frames"`` (all ``n`` steps ran). The guest then counts as stopped: a
         state save is refused until the next ``run()``, load or reset. Raises ArgumentError for a bad ``n``."""
         self._live()
+        _split.refuse_in_callback(self, "step")
         if self._stop is None:                  # a stopped copy may step: its frame is open and stays its own
             self._refuse_in_group()
         n = _index(n, f"n must be an integer 1..{_abi.AZH_STEP_MAX}")
@@ -1283,6 +1387,7 @@ class Emulator:
         data, _ = self._debug_request("step", (n,))
         raw = _abi.Result.from_buffer_copy(data)
         self._stop, self._open_frame = self._stop_info(raw), raw.frame_open
+        _split.changed(self, "step", (n,))
         return self._stop
 
     def stats(self) -> Stats:
