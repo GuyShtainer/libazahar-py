@@ -24,6 +24,7 @@ licence header that no group names, and the next release notes mention the fix.
 - Still open: the next release notes must mention the added credits; the Windows notices file is written by CI, so read it there at the next core build.
 - 2026-12-23 13:37 waits for the next release (Guy's word). At that release: the notes mention the added credits (amiitool, bimg, glslang C interface); read them in the Windows notices of the new core build; take `p16_core` off
   `LAZ_OPTIONAL_INPUTS` in `macos-live.yml` and `test-windows-live.yml`; as-built finding N5 (docs/reviews/p16-r-report.md) at the next core build.
+- 2026-12-24 19:11 done with v1.6.0: the published notes (line 70) name amiitool, bimg and the glslang C interface; amiitool is in both published notices files, NOTICES.md and NOTICES-windows-x64.md; p16_core is off LAZ_OPTIONAL_INPUTS in both live workflows; N5's comment went into patch 0025 before the core build (plan phase-17 row 2n).
 
 ## Pointers
 - Plan section: none (a small fix, its brief is `docs/briefs/p16-notice.md`)

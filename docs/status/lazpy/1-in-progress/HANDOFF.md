@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-24 18:46 (main loop)
+As of: 2026-12-24 19:11 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,29 +9,22 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| Nothing (laz-1700 is at its close) | - | main | - |
+| Nothing (laz-500 stays open for asks) | - | main | - |
 
-v1.6.0 is public since 2026-12-24 18:03, tag on 5bc6e49c. No lane is open.
+v1.6.0 is public (2026-12-24 18:03) and its release is closed. No lane is open.
 
 ## Next steps, in order
-1. The live tests on the tag are done. macos-live host=build was not run (no free Mac at GitHub; dropped, see item 1700). Do not start it again unasked.
-2. If origin/main is behind: `bash runs/p17/push.sh p4` (key scan and push check first; pushing main is granted for this release).
-3. The PC's shared install (needs Guy's yes, below). It runs lazpy.5 from our own PC build since 2026-12-23 11:04; the release core is GitHub's build of the same patches. Steps: docs/plans/phase-14.md section 8, with v1.6.0's
-   files (runs/p17/attested, runs/p17/host-win). Tell the 3DP and 3DS-MCP sessions before the switch and wait until neither runs anything there. Without a yes: leave it, and close the release.
-4. Close: hours, items 1700 and 1660 to 5-done with their evidence, ClearCache for this project (runs/p17, worktree rel17, on the PC D:/lazpy/p17 and D:/lazpy/p8/p17-9b and p17-13; keep the fixture v1.6.0 and what runs/p17/pc-inputs.txt
-   names as used elsewhere), storage maps, /progress.
-5. Gen3D wasn't running: when it returns, tell it v1.6.0 is out, the PC has core lazpy.5, and its own save states need a check.
-Granted (Guy 2026-12-23, words in item 1700): push libazahar-py main and publish v1.6.0 (done). Not granted: the shared install's switch, deleting remote branches. No PC restart before asking 3DS-MCP.
-Budget (Guy 2026-12-22): 2 expensive and 12 cheap agents.
+1. No work is planned. Ask Guy what is next, or take an ask from Gen3D or 3DPlatinum into item laz-500.
+2. Gen3D wasn't running: when it returns, tell it v1.6.0 is out, the PC has core lazpy.5, and its own save states need a check.
+Not granted: switching the PC's shared install (Guy 2026-12-24: leave it), deleting remote branches, a push for new work. No PC restart before asking 3DS-MCP.
 
 ## Waiting on Guy (only what blocks a step above)
-- Step 3: may the PC's shared install move to the v1.6.0 release build?
-Ask later, nothing waits on them: delete GitHub's branches linux-ci and p9; why Windows Explorer on the PC grew to 52.8 GB twice (166 MB on 2026-12-24 18:15); `brew unpin openssl@3`; actionlint on the PC.
+- Nothing blocks.
+Ask later: delete GitHub's branches linux-ci and p9; why Windows Explorer on the PC grew to 52.8 GB twice (166 MB on 2026-12-24 18:15); `brew unpin openssl@3`; actionlint on the PC.
 The full list is generated into `docs/status/README.md`.
 
 ## Pointers
-- Items: docs/status/lazpy/1-in-progress/1700-release-v1-6-0.md (every result), docs/status/lazpy/1-in-progress/1660-amiitool-notice.md (credits).
-- Plan: docs/plans/phase-17.md, docs/plans/phase-14.md section 4 (row 14) and section 8 (the shared install).
-- The way back on the shared install: docs/status/lazpy/5-done/1600-phase-16-guest-devices.md, evidence of 2026-12-23 11:04.
-- PC results: runs/p17/pc13 (clone from GitHub). live-remote-out/ in the repo root is another project's; leave it.
+- The release's record: docs/status/lazpy/5-done/1700-release-v1-6-0.md. Its scripts for the next one: runs/p17 (push.sh, pre.sh, stage.sh, publish.sh, pc13/).
+- State fixtures for the next release: runs/release-fixtures (Mac), D:/lazpy/p8/p17pre/fix (PC), v1.6.0 in both.
+- live-remote-out/ in the repo root is another project's; leave it.
 - Rules that bite every turn: `docs/map/rules.md`. Everything else: `docs/map/README.md`.

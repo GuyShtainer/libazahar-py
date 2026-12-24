@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-24 18:46
+asof: 2026-12-24 19:11
 ---
 # libazahar-py status: read this first
 
@@ -16,8 +16,7 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 - Linux x86-64 builds and passes in GitHub's CI since 2026-12-23: 1437 fast tests and 104 emulator tests on software Vulkan.
   Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
-- Move the PC's shared install to the published v1.6.0 build, on Guy's word.
-- Clean up the release's temporary files and close the release.
+- Nothing is planned. New work starts from an ask by Guy or by a project that uses this tool.
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.
@@ -34,9 +33,7 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 <!-- generated:begin (python3 -I tools/mkprogress.py; do not edit by hand) -->
 ### libazahar-py (`docs/status/lazpy/`)
 - in-progress: `docs/status/lazpy/1-in-progress/500-phase-5-user-asks.md`
-- in-progress: `docs/status/lazpy/1-in-progress/1660-amiitool-notice.md`
-- in-progress: `docs/status/lazpy/1-in-progress/1700-release-v1-6-0.md`
-- files: 0 in `3-waiting-on-guy/`, 0 in `4-not-started/`, 130 in `5-done/`, 0 in `6-parked/`
+- files: 0 in `3-waiting-on-guy/`, 0 in `4-not-started/`, 132 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)

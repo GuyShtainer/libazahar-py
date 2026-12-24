@@ -65,6 +65,9 @@ docs/plans/phase-17.md section 1.
 - 2026-12-24 18:44 correction: at 18:04 the main loop told Guy the PC was off. That check never ran ssh (zsh does not split a command kept in a variable), so it proved nothing.
 - 2026-12-24 18:45 macos-live host=build, second try: again no Mac runner within 15 minutes, no test ran. A watcher starts it again, up to 6 times. Lessons are in the toolkit's learn skill (b1927bb).
 - 2026-12-24 18:46 row 13 closed without macos-live host=build: NOT RUN on the tag. GitHub had no free Mac twice; Guy asked why GitHub's machines matter ("you act as if i need them"), so the main loop stopped the watcher and cancelled run 51620775309. Not proven on the tag: a build from source on a clean Mac. It can be dispatched any time.
+- 2026-12-24 19:11 Guy, asked whether the PC's shared install moves to the published v1.6.0 build: "Leave it (Recommended)". It stays on our own PC build of lazpy.5.
+- 2026-12-24 19:11 row 14 done, clean-up through ClearCache after checking that the clones held no commit or edit this repo lacks and that the downloads equal GitHub's files. Mac: 11 parts of runs/p17 (2.3 GB to 30 MB; logs, scripts, the win32 state fixture and the core before step 4c stay) and the worktree rel17 (its core equals the published one). PC: D:/lazpy/p17/clone, clone-gh, pc and D:/lazpy/p8/p17-9b, p17-13 (3,548 MB); the v1.6.0 fixture moved to D:/lazpy/p8/p17pre/fix/v1.6.0, 6 files equal. Project now 12.99 GB of 30.
+- 2026-12-24 19:11 closed. One check of the plan's section 1 was not run: macos-live host=build on the tag (see 18:47).
 
 ## Pointers
 - Plan: docs/plans/phase-17.md (the differences), docs/plans/phase-14.md section 4 (the steps)
