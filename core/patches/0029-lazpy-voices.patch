@@ -266,8 +266,8 @@ Applies on top of 0026 with fuzz 0.
 +
 +/// One voice as it stands at the end of the last audio frame. Words 2, 3 and 4 describe the current buffer, the one
 +/// whose address, length and id the row holds, not the settings for buffers still to be queued.
-+/// Words 32 and 33 are not saved in a state: after a load they hold what they held before it, until the voice decodes
-+/// or finishes a buffer.
++/// Words 32 and 33 are not saved in a state, and a load makes the DSP anew: after a load they read 0 until the voice
++/// decodes or finishes a buffer.
 +struct VoiceRow {
 +    uint32_t enabled;                    // word 0
 +    uint32_t sync_count;                 // 1
