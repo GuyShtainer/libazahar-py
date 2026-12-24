@@ -38,7 +38,7 @@ _NO_PID = 0xFFFFFFFF
 _WATCH_NAMES = {2: b"watch", 3: b"rwatch", 4: b"awatch"}
 _ERROR, _OK = b"E01", b"OK"
 _SIGINT, _SIGTRAP, _SIGSEGV = 2, 5, 11
-RUN_FRAMES = 100_000_000            # the most one ``run`` takes; a longer session is several runs
+RUN_FRAMES = 100_000                # frames of one ``run``, which keeps a result per part; then it just runs again
 LOOK_EVERY = 200                    # steps of a range step between two looks at the socket
 
 
@@ -278,7 +278,8 @@ class Session:
         if name == b"qAttached":
             return b"1"
         if name == b"qfThreadInfo":
-            return b"m" + b",".join(b"%x" % t.tid for t in self.threads())
+            tids = [b"%x" % t.tid for t in self.threads()]
+            return b"m" + b",".join(tids) if tids else b"l"
         if name == b"qsThreadInfo":
             return b"l"
         if name == b"qC":
@@ -304,8 +305,8 @@ class Session:
         if len(data) != length:
             return _ERROR
         if data:                                    # GDB probes with "X addr,0:"
+            self.code_written = True         # first: a write that fails halfway has changed code too
             self.emu.memory.write(addr, data)
-            self.code_written = True
         return _OK
 
     def _write_register(self, rest: bytes) -> bytes:
@@ -447,11 +448,15 @@ class Session:
 
     @contextlib.contextmanager
     def _worker(self) -> Iterator[None]:
-        """Around a call that lets the guest go: after one of these errors the worker answers nothing more."""
+        """Around a call that reaches the worker: it answers nothing more after a timeout, a crash, or a Ctrl-C that
+        left a reply unread."""
         try:
             yield
-        except (HostTimeout, HostCrashed, KeyboardInterrupt):
+        except (HostTimeout, HostCrashed):
             self.dead = True
+            raise
+        except KeyboardInterrupt:
+            self.dead = self.dead or self.emu._client.reply_pending
             raise
 
     def _continue(self) -> _Halt:
@@ -585,7 +590,8 @@ class Session:
 
 class Poll(_split.Cutter):
     """Looks at the sockets between two frames of one run, and ends the run for a 0x03 or a client that is gone. The
-    first look comes after 10 frames; the distance doubles up to 160 while a part is quick."""
+    first look comes after 10 frames; the distance doubles up to 160 while a part is quick and shrinks again, down to
+    10, after a slow one."""
 
     order = 70
 
@@ -605,7 +611,10 @@ class Poll(_split.Cutter):
         self._began = time.monotonic()
 
     def part_done(self, part: _split.Part) -> None:
-        if part.first - 1 + part.frames >= self._due and time.monotonic() - self._began < QUICK_PART_S:
+        took = time.monotonic() - self._began
+        if took >= QUICK_PART_S:
+            self._distance = max(FIRST_CUT, int(self._distance * QUICK_PART_S / took))
+        elif part.first - 1 + part.frames >= self._due:
             self._distance = min(2 * self._distance, LAST_CUT)
         self.session.look()
         self._stop_if_asked()
@@ -660,6 +669,9 @@ class GdbServer:
             raise emu._client.annotate(StateError("this GdbServer is closed"))
         emu._refuse_in_group()
         _split.refuse_in_callback(emu, "serve")
+        if wait is not None:
+            from .emulator import _seconds          # here: emulator imports this module
+            wait = _seconds(wait, "wait")
         if emu._client.closed:
             raise emu._client.annotate(HostError("the emulator is closed"))
         client = self._accept(None if wait is None else time.monotonic() + wait)

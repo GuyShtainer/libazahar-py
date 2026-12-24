@@ -1506,7 +1506,8 @@ class Emulator:
     def backtrace(self, tid: Optional[int] = None, *, limit: int = 64) -> Tuple["Frame", ...]:
         """The calls that led to where thread ``tid`` is now (None: as ``regs``), innermost first, at most ``limit``.
         From the first frame with ``guessed`` on, the list may be wrong. Without an ELF every frame after the first is
-        such a guess and has no name. Works at any time (core lazpy.4)."""
+        such a guess and has no name. Works at any time for a named thread (core lazpy.4). After a run that ended on its
+        frame count there may be no current thread: then give a tid from ``emu.threads()``."""
         from ._unwind import walk
         limit = _index(limit, "limit must be an integer")
         if limit < 1:

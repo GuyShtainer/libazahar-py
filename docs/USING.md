@@ -1169,11 +1169,11 @@ with Emulator("app.3dsx", "runs/film") as emu:
 ## 12k. Disassembly and the call stack
 
 ```python
-with Emulator("app.3dsx", elf="app.elf") as emu:
+with Emulator("app.3dsx", "runs/stack", elf="app.elf") as emu:
     emu.breakpoints.add("draw_menu")
     emu.run(600)                             # stops when draw_menu is called
     for ins in emu.disasm(count=4):          # from the pc of the stopped thread
-        print(hex(ins.addr), ins.text)       # 0x101a58 bl #0x11121c <svcSleepThread>
+        print(hex(ins.addr), ins.text)       # 0x101a58 bl 0x11121c <svcSleepThread>
     for frame in emu.backtrace():            # innermost first
         print(frame.function, frame.file, frame.line, frame.how, frame.guessed)
 ```
@@ -1182,18 +1182,22 @@ with Emulator("app.3dsx", elf="app.elf") as emu:
 `pip install libazahar-py[disasm]` (capstone). With an ELF, ARM, Thumb and literal data are told apart by the ELF's marks,
 and branch and literal targets are named. The list is shorter than `count` where mapped memory ends.
 
-`backtrace(tid=None, *, limit=64)` works at any time, for any thread. `how` says how each frame was found: `"pc"`, `"cfi"`
-(the ELF's unwind rules), `"prologue"` (the function's own code, for functions without rules), `"lr"`, `"scan"` (no ELF).
+`backtrace(tid=None, *, limit=64)` works at any time for a named thread; `tid=None` means the thread `regs()` reads. After
+a run that ended on its frame count there may be no current thread: then give a tid from `emu.threads()` (`disasm()`
+without a target then needs an address). `how` says how each frame was found: `"pc"`, `"cfi"` (the ELF's unwind rules),
+`"prologue"` (the function's own code, for functions without rules), `"lr"`, `"scan"` (no ELF).
 - `guessed=True`: the reader is not sure of that frame, and every frame after it is guessed too. The list ends early
   instead of showing a frame the reader cannot support.
 - Without an ELF every frame after the first is guessed, has no name, and may be an old return address left on the stack.
   A caller that is still only in lr is not found.
 - `file` is the path the compiler wrote into the ELF: it can hold a folder name of the machine that built the app.
+- The ELF must be the one of this build: frames whose code differs from it are marked guessed.
+- Unwind rules of CIE versions 3 and 4 (clang, Rust) are not read; the function's first instructions are used instead.
 
 ## 12l. GDB
 
 ```python
-with Emulator("app.3dsx", elf="app.elf", exact_watch=True) as emu, emu.gdb_server() as server:
+with Emulator("app.3dsx", "runs/gdb", elf="app.elf", exact_watch=True) as emu, emu.gdb_server() as server:
     print("target remote 127.0.0.1:%d" % server.port)      # type this in arm-none-eabi-gdb app.elf
     why = server.serve(wait=120)                            # blocks here until the GDB session is over
 ```
@@ -1204,9 +1208,14 @@ with Emulator("app.3dsx", elf="app.elf", exact_watch=True) as emu, emu.gdb_serve
   came, else `"detached"`, `"killed"`, `"vanished"`, `"exited"` or `"crashed"`. It can be called again; between calls
   nobody answers.
 - `on_frame` and the other callbacks run while the guest runs, so a script can press buttons while GDB is connected.
-- `watch` needs `Emulator(exact_watch=True)`; without it the stop comes a few instructions late.
-- Ctrl-C in GDB is seen within about 0.3 s. `kill` ends the session, not the emulator. A detach removes GDB's breakpoints
-  and watchpoints; yours stay, and stop the guest with a plain stop.
+- `watch` stops at the exact instruction only with `Emulator(exact_watch=True)`; without it the stop comes a few
+  instructions late.
+- Ctrl-C in GDB is usually seen within about 0.3 s; the first look after a scene gets slower can take a few seconds.
+  `kill` ends the session, not the emulator.
+- A detach removes GDB's breakpoints and watchpoints; yours stay, and stop the guest with a plain stop. A breakpoint your
+  script adds at an address GDB already holds is removed with GDB's.
+- After a Ctrl-C in your script while the guest runs, only `close()` is useful. `emu.close()` leaves the port open until
+  `server.close()` (the `with` above does both).
 - At most 64 breakpoints and 16 watchpoints, yours and GDB's together. With the interpreter instead of the JIT,
   breakpoints are refused.
 
