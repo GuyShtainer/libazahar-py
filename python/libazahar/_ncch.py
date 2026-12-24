@@ -3,6 +3,10 @@
 Written from public format descriptions: NCCH and CIA after the 3dbrew wiki, with Azahar's source (GPLv2 or later)
 where a detail comes from it (2026-12-24).
 
+The LZSS decompression is ported from Azahar's ``src/core/file_sys/ncch_container.cpp``:
+Copyright 2017-2026 Citra Emulator Project / Azahar Emulator Project
+Licensed under GPLv2 or any later version
+
 Encrypted files are refused: there is no key and no decryption here. The ticket of a CIA is stepped over by its
 length. Signatures and hashes of the headers are not checked (a CIA's program is compared with its recorded sha256).
 The files are untrusted input: every offset and size is checked against the real file before it is used. A broken
@@ -15,7 +19,7 @@ import os
 import struct
 from dataclasses import dataclass
 from pathlib import Path
-from typing import BinaryIO, Iterator, Optional, Tuple
+from typing import BinaryIO, Iterator, List, Optional, Tuple
 
 from .errors import ArgumentError, BootError
 
@@ -29,6 +33,15 @@ _UNIT = 0x200                        # offsets and sizes of an NCCH and an NCSD 
 _MAGIC_AT = 0x100
 _FLAGS_AT = 0x18F                    # bit 0x04 set: the program is stored plain
 _FLAG_PLAIN = 0x04
+_EXHEADER_SIZE_AT = 0x180
+_EXEFS_AT, _ROMFS_AT = 0x1A0, 0x1B0  # offset and size of the region, in units
+_EXH_HEAD = 0x40                     # the part of the exheader read here: the code set
+_EXH_FLAGS, _EXH_PAGES = 0x0D, (0x14, 0x24, 0x34)     # bit 0: compressed code; page counts of text, ro, data
+_PAGE = 0x1000
+_EXEFS_ENTRY = struct.Struct("<8sII")
+_EXEFS_ENTRIES = 8                   # the header is one unit; section data follows it
+_MAX_SECTION = 128 << 20             # no ExeFS section, packed or unpacked, is read beyond this
+_ROMFS_LEAD = 0x1000                 # bytes of a RomFS region before its level-3 block
 _NCSD_PART_TABLE = 0x120             # partition 0: offset and size in units
 
 _CIA_HEADER = 0x2020
@@ -94,6 +107,45 @@ def _align(value: int, border: int) -> int:
     return (value + border - 1) // border * border
 
 
+def _unpack_code(packed: bytes, size: int) -> Optional[bytearray]:
+    """Backward LZSS: ``size`` bytes out of ``packed`` (``len(packed) <= size``), or None for a bad stream.
+
+    Ported from Azahar (see the head of this file); every index is checked, and ``index`` only moves down.
+    """
+    word = struct.unpack_from("<I", packed, len(packed) - 8)[0]
+    top, bottom = word >> 24, word & 0xFFFFFF
+    if top > len(packed) or bottom > len(packed):
+        return None
+    data = bytearray(size)
+    data[:len(packed)] = packed
+    out, index, stop = size, len(packed) - top, len(packed) - bottom
+    while index > stop:
+        index -= 1
+        control = packed[index]
+        for _ in range(8):
+            if index <= stop or index <= 0 or out <= 0:
+                break
+            if control & 0x80:
+                if index < 2:
+                    return None
+                index -= 2
+                segment = packed[index] | packed[index + 1] << 8
+                length, distance = (segment >> 12) + 3, (segment & 0x0FFF) + 2
+                if out < length:
+                    return None
+                for _ in range(length):
+                    if out + distance >= size:
+                        return None
+                    out -= 1
+                    data[out] = data[out + 1 + distance]
+            else:
+                index -= 1
+                out -= 1
+                data[out] = packed[index]
+            control <<= 1
+    return data
+
+
 class Ncch:
     """One NCCH program, ``at`` bytes into ``path``. The constructor reads its header and tests nothing but the magic."""
 
@@ -108,6 +160,89 @@ class Ncch:
         self.title_id: int = struct.unpack_from("<Q", header, 0x118)[0]
         self.product_code: str = header[0x150:0x160].split(b"\0", 1)[0].decode("ascii", errors="replace")
         self.plain: bool = bool(header[_FLAGS_AT] & _FLAG_PLAIN)
+
+    def _region(self, field: int, what: str) -> Optional[Tuple[int, int]]:
+        """(offset in the file, size) of the region named at ``field`` of the header; None when there is none."""
+        offset, size = struct.unpack_from("<II", self._header, field)
+        if not size:
+            return None
+        if not offset:
+            raise _damaged(self.path, f"{what} lies inside the header")
+        return self.at + offset * _UNIT, size * _UNIT
+
+    def _sections(self, handle: BinaryIO) -> List[Tuple[bytes, int, int]]:
+        """The ExeFS as (8-byte name, offset in the file, size), in the order of its header."""
+        region = self._region(_EXEFS_AT, "the ExeFS")
+        if region is None:
+            return []
+        start, length = region
+        if start + length > _size_of(handle):
+            raise _damaged(self.path, "the ExeFS lies past the end of the file")
+        head = _read_at(handle, self.path, start, _UNIT, "the ExeFS header")
+        found = []
+        for number in range(_EXEFS_ENTRIES):
+            name, offset, size = _EXEFS_ENTRY.unpack_from(head, number * _EXEFS_ENTRY.size)
+            if not size and name == bytes(8):
+                continue
+            if _UNIT + offset + size > length:
+                raise _damaged(self.path, "an ExeFS section lies outside the ExeFS")
+            found.append((name, start + _UNIT + offset, size))
+        return found
+
+    def _section(self, handle: BinaryIO, name: bytes) -> Optional[Tuple[int, int]]:
+        wanted = name.ljust(8, b"\0")
+        return next(((offset, size) for found, offset, size in self._sections(handle) if found == wanted), None)
+
+    def _exheader(self, handle: BinaryIO) -> bytes:
+        if not struct.unpack_from("<I", self._header, _EXHEADER_SIZE_AT)[0]:
+            raise _damaged(self.path, "there is no extended header")
+        return _read_at(handle, self.path, self.at + _UNIT, _EXH_HEAD, "the extended header")
+
+    def icon(self) -> bytes:
+        """The ExeFS icon (an SMDH) of a plain program; ``b""`` when it has none or is not plain."""
+        if not self.plain:
+            return b""
+        with self.path.open("rb") as handle:
+            found = self._section(handle, b"icon")
+            if found is None or found[1] > _MAX_SECTION:
+                return b""
+            return _read_at(handle, self.path, *found, "the icon")
+
+    def code(self) -> bytes:
+        """The program code (ExeFS ``.code``), unpacked when the exheader says it is compressed."""
+        with self.path.open("rb") as handle:
+            exheader = self._exheader(handle)
+            found = self._section(handle, b".code")
+            if found is None:
+                raise _damaged(self.path, "there is no code")
+            offset, size = found
+            if size > _MAX_SECTION:
+                raise _damaged(self.path, f"the code claims {size} bytes")
+            if not exheader[_EXH_FLAGS] & 1:
+                return _read_at(handle, self.path, offset, size, "the code")
+            if size < 8:
+                raise _damaged(self.path, "the compressed code is too short")
+            # the unpacked size stands in the last 4 bytes: judge it before anything of that size is made
+            unpacked = size + struct.unpack("<I", _read_at(handle, self.path, offset + size - 4, 4, "the code"))[0]
+            pages = sum(struct.unpack_from("<I", exheader, at)[0] for at in _EXH_PAGES)
+            if unpacked > min(pages * _PAGE, _MAX_SECTION):
+                raise _damaged(self.path, f"the code claims {unpacked} bytes")
+            packed = _read_at(handle, self.path, offset, size, "the code")
+        data = _unpack_code(packed, unpacked)
+        if data is None:
+            raise _damaged(self.path, "the compressed code is broken")
+        return bytes(data)
+
+    def romfs(self) -> Optional[Tuple[int, int]]:
+        """(offset in the file, size) of the RomFS level-3 block, or None when there is no RomFS."""
+        offset, size = struct.unpack_from("<II", self._header, _ROMFS_AT)
+        if not offset or not size:
+            return None
+        start, length = self.at + offset * _UNIT, size * _UNIT
+        with self.path.open("rb") as handle:
+            if length <= _ROMFS_LEAD or start + length > _size_of(handle):
+                raise _damaged(self.path, "the RomFS does not fit in the file")
+        return start + _ROMFS_LEAD, length - _ROMFS_LEAD
 
 
 @dataclass(frozen=True)

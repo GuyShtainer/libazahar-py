@@ -1,8 +1,11 @@
 """libazahar._ncch: rows B1 (encrypted forms) and B2 (bytes out and in) of phase 23. Fast, no emulator."""
 from __future__ import annotations
 
+import struct
+import tracemalloc
+
 import pytest
-from p23_files import TITLE_ID, make_cia, make_ncch, make_ncsd
+from p23_files import TITLE_ID, make_cia, make_ncch, make_ncsd, pack_code
 
 from libazahar import ArgumentError, BootError
 from libazahar import _ncch
@@ -59,3 +62,32 @@ def test_program_comes_out_of_a_cia_and_lying_cias_are_refused(tmp_path):
         app.write_bytes(blob)
         damaged(lambda: _ncch.Cia(app).write_program(out), what)
         assert not out.exists()
+
+
+def test_code_icon_and_romfs_come_out(tmp_path):
+    code = b"start of the code" + b"abcdefgh" * 600 + bytes(range(200)) + bytes(3000)
+    packed = pack_code(code)
+    assert len(packed) < len(code) // 4
+    icon, romfs = b"SMDH" + bytes(100), bytes(0x1000) + b"level three".ljust(0x200, b".")
+    app = tmp_path / "app.cxi"
+    app.write_bytes(make_ncch(packed, compress=True, icon=icon, banner=b"banner", romfs=romfs))
+    ncch = _ncch.Ncch(app)
+    assert (ncch.plain, ncch.title_id, ncch.product_code) == (True, TITLE_ID, "CTR-P-LAZF")
+    assert ncch.code() == code
+    assert ncch.icon() == icon
+    offset, size = ncch.romfs()
+    assert app.read_bytes()[offset:offset + size] == romfs[0x1000:]
+    app.write_bytes(make_ncch(CODE))
+    assert (_ncch.Ncch(app).code(), _ncch.Ncch(app).romfs(), _ncch.Ncch(app).icon()) == (CODE, None, b"")
+
+    # a footer that claims 2 GiB; the stream starts with a match, which fails at once if anything is unpacked
+    lie = b"\x00\x00\x80" + struct.pack("<II", 8 << 24 | 11, 0x7FFFFFF0)
+    app.write_bytes(make_ncch(lie, compress=True))
+    tracemalloc.start()
+    try:
+        with pytest.raises(ArgumentError) as caught:
+            _ncch.Ncch(app).code()
+        assert tracemalloc.get_traced_memory()[1] < 8 << 20
+    finally:
+        tracemalloc.stop()
+    assert "is damaged: the code claims" in str(caught.value)

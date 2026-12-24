@@ -87,3 +87,36 @@ def make_ncsd(ncch: bytes) -> bytes:
     header[0x100:0x104] = b"NCSD"
     struct.pack_into("<II", header, 0x120, len(header) // UNIT, (len(ncch) + UNIT - 1) // UNIT)
     return bytes(header) + ncch
+
+
+def pack_code(data: bytes, keep: int = 16) -> bytes:
+    """Backward LZSS as an NCCH holds compressed code: the first ``keep`` bytes stay as they are, the rest is packed
+    from the end, with literals and matches; the 8-byte footer is last."""
+    pos, stream = len(data), bytearray()         # ``stream`` in the order the unpacker reads it (downward)
+    while pos > keep:
+        control_at, control = len(stream), 0
+        stream.append(0)
+        for bit in range(8):
+            if pos <= keep:
+                break
+            length, distance = 0, 0
+            for trial in range(3, min(len(data) - pos, 0x1002) + 1):
+                run = 0
+                while run < min(18, pos - keep) and data[pos - 1 - run] == data[pos - 1 - run + trial]:
+                    run += 1
+                if run > length:
+                    length, distance = run, trial
+                if length == 18:
+                    break
+            if length >= 3:
+                word = (length - 3) << 12 | (distance - 3)
+                stream += bytes((word >> 8, word & 0xFF))
+                control |= 0x80 >> bit
+                pos -= length
+            else:
+                pos -= 1
+                stream.append(data[pos])
+        stream[control_at] = control
+    packed = data[:pos] + bytes(reversed(stream))
+    size = len(packed) + 8
+    return packed + struct.pack("<II", 8 << 24 | (len(stream) + 8), len(data) - size)
