@@ -19,7 +19,9 @@ _FIXED = {0x0B: 1, 0x05: 2, 0x06: 4, 0x07: 8, 0x1E: 16}       # data1, data2, da
 _STRING, _BLOCK, _STRP, _UDATA, _LINE_STRP = 0x08, 0x09, 0x0E, 0x0F, 0x1F
 _PATH, _DIRECTORY = 1, 2                                       # DW_LNCT_path, DW_LNCT_directory_index
 
-_Row = Tuple[int, Optional[Tuple[str, int]]]                   # address, (file, line) or None
+_File = Tuple[str, str]                                        # directory, name: joined only when asked for
+_Place = Optional[Tuple[_File, int]]                           # (file, line) or None
+_Row = Tuple[int, _Place]                                      # address, place
 
 
 class _Damaged(Exception):
@@ -75,13 +77,13 @@ class Lines:
         """Reads nothing yet."""
         self._code = code
         self._starts: Optional[List[int]] = None
-        self._ranges: List[Tuple[int, Optional[Tuple[str, int]]]] = []      # (end, (file, line)) per start
+        self._ranges: List[Tuple[int, _Place]] = []                        # (end, place) per start
 
     def at(self, addr: int) -> Optional[Tuple[str, int]]:
         """``(file, line)`` of the instruction at ``addr`` (bit 0 ignored), None where the table says nothing.
 
         ``file`` is joined with its directory when the table gives one. Raises ``ArgumentError`` naming the ELF when
-        the table is damaged."""
+        the length of a unit is damaged; a unit that is damaged inside gives no lines, the others stay."""
         if self._starts is None:
             self._load()
         addr &= ~1
@@ -89,11 +91,13 @@ class Lines:
         if index < 0:
             return None
         end, place = self._ranges[index]
-        return place if addr < end else None
+        if addr >= end or place is None:
+            return None
+        return posixpath.join(*place[0]), place[1]
 
     def _load(self) -> None:
         text_start, text = self._code.section(".text")
-        ranges: Dict[int, Tuple[int, Optional[Tuple[str, int]]]] = {}
+        ranges: Dict[int, Tuple[int, _Place]] = {}
         try:
             for rows, end in self._sequences():
                 if not text_start <= rows[0][0] < text_start + len(text):
@@ -121,7 +125,10 @@ class Lines:
             if end > len(data):
                 raise _Damaged("a unit is longer than the section")
             if length:
-                found += self._unit(_Reader(data, head.pos, end))
+                try:
+                    found += self._unit(_Reader(data, head.pos, end))
+                except _Damaged:
+                    pass                       # only this unit's lines are lost: its length says where the next is
             offset = end                       # always past the 4 bytes of the length
         return found
 
@@ -178,7 +185,7 @@ class Lines:
                     address = body.number(size - 1)
                 elif sub == 3 and version < 5:  # define_file
                     name = body.string()
-                    files.append(name)
+                    files.append(("", name))
             elif opcode == 1:                  # copy
                 add_row()
             elif opcode == 2:                  # advance_pc
@@ -197,7 +204,7 @@ class Lines:
         return sequences
 
     @staticmethod
-    def _files_old(unit: _Reader) -> List[str]:
+    def _files_old(unit: _Reader) -> List[_File]:
         """The file table before DWARF 5. Directory 0 is the compilation directory, which the table does not give."""
         directories = [""]
         while True:
@@ -205,7 +212,7 @@ class Lines:
             if not directory:
                 break
             directories.append(directory)
-        files: List[str] = []
+        files: List[_File] = []
         while True:
             name = unit.string()
             if not name:
@@ -215,17 +222,17 @@ class Lines:
             unit.uleb()                        # length
             if directory >= len(directories):
                 raise _Damaged(f"directory number {directory} is not in the table")
-            files.append(posixpath.join(directories[directory], name))
+            files.append((directories[directory], name))
 
-    def _files_v5(self, unit: _Reader) -> List[str]:
+    def _files_v5(self, unit: _Reader) -> List[_File]:
         """The file table of DWARF 5: directories, then files, each with its own entry format."""
         directories = [entry.get(_PATH, "") for entry in self._entries(unit)]
-        files: List[str] = []
+        files: List[_File] = []
         for entry in self._entries(unit):
             name, directory = entry.get(_PATH), entry.get(_DIRECTORY, 0)
             if not isinstance(name, str) or not isinstance(directory, int) or directory >= len(directories):
                 raise _Damaged("a file entry has no name or no such directory")
-            files.append(posixpath.join(str(directories[directory]), name))
+            files.append((str(directories[directory]), name))
         return files
 
     def _entries(self, unit: _Reader) -> List[dict]:

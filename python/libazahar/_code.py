@@ -5,6 +5,8 @@ this module reads the symbol table itself, with ``elf``'s checked readers. The f
 """
 from __future__ import annotations
 
+import struct
+import zlib
 from bisect import bisect_right
 from itertools import accumulate
 from pathlib import Path
@@ -17,6 +19,9 @@ from .errors import ArgumentError
 __all__ = ["Function", "Code"]
 
 _KINDS = {"$a": "arm", "$t": "thumb", "$d": "data"}
+_SHF_COMPRESSED = 0x800
+_CHDR = struct.Struct("<III")                  # compression type (1 is zlib), unpacked size, alignment
+_MAX_UNPACKED = 256 * 1024 * 1024
 
 
 class Function(NamedTuple):
@@ -81,13 +86,21 @@ class Code:
         return f"{function.name}+{offset:#x}" if offset else function.name
 
     def section(self, name: str) -> Tuple[int, bytes]:
-        """``(address, bytes)`` of the section ``name``; ``(0, b"")`` when there is none, no bytes for ``.bss``."""
-        return self._sections.get(name, (0, b""))
+        """``(address, bytes)`` of the section ``name``; ``(0, b"")`` when there is none, no bytes for ``.bss``.
+
+        A compressed section is unpacked at its first use; one that cannot be unpacked, or states more than 256 MB,
+        raises ``ArgumentError`` naming the file and the section."""
+        addr, body, packed = self._sections.get(name, (0, b"", False))
+        if packed:
+            body = _unpack(body, name, self.path)
+            self._sections[name] = (addr, body, False)
+        return addr, body
 
 
 def _load_sections(data: bytes, headers: List[Tuple[int, ...]],
-                   path: Path) -> Tuple[Dict[str, Tuple[int, bytes]], int]:
-    """Every section by name (the first of a name wins), and the index of ``.text`` (-1 when missing)."""
+                   path: Path) -> Tuple[Dict[str, Tuple[int, bytes, bool]], int]:
+    """Every section by name (the first of a name wins) as ``(address, bytes in the file, compressed)``, and the index
+    of ``.text`` (-1 when missing)."""
     names_index = _EHDR.unpack_from(data)[-1]
     if names_index >= len(headers):
         raise ArgumentError(f"{path}: the section names are in section {names_index}, which does not exist")
@@ -95,17 +108,38 @@ def _load_sections(data: bytes, headers: List[Tuple[int, ...]],
     if names_index:
         header = headers[names_index]
         names = _slice(data, header[4], header[5], path, "the section names")
-    found: Dict[str, Tuple[int, bytes]] = {}
+    found: Dict[str, Tuple[int, bytes, bool]] = {}
     text_index = -1
     for index, header in enumerate(headers):
-        name_at, kind, _flags, addr, offset, size = header[:6]
+        name_at, kind, flags, addr, offset, size = header[:6]
         name = _cstring(names, name_at if names_index else 0, path)
         body = b"" if kind == SHT_NOBITS or index == 0 else _slice(data, offset, size, path, f"section {index}")
         if name and name not in found:
-            found[name] = (addr, body)
+            found[name] = (addr, body, bool(flags & _SHF_COMPRESSED))
             if name == ".text":
                 text_index = index
     return found, text_index
+
+
+def _unpack(data: bytes, name: str, path: Path) -> bytes:
+    """The bytes of a compressed section, never more than the size its header states."""
+    where = f"{path}: compressed section {name}"
+    if len(data) < _CHDR.size:
+        raise ArgumentError(f"{where}: no compression header")
+    kind, size, _align = _CHDR.unpack_from(data)
+    if kind != 1:
+        raise ArgumentError(f"{where}: compression type {kind}, only zlib (1) is read")
+    if size > _MAX_UNPACKED:
+        raise ArgumentError(f"{where}: states {size} bytes, more than {_MAX_UNPACKED}")
+    unpacker = zlib.decompressobj()
+    try:
+        # One byte more than stated, so that a longer stream shows itself (and a stated 0 does not mean "no limit").
+        body = unpacker.decompress(data[_CHDR.size:], size + 1)
+    except zlib.error as exc:
+        raise ArgumentError(f"{where}: {exc}") from exc
+    if len(body) != size or not unpacker.eof:
+        raise ArgumentError(f"{where}: does not unpack to the {size} bytes its header states")
+    return body
 
 
 def _load_symbols(data: bytes, headers: List[Tuple[int, ...]], text_index: int,
