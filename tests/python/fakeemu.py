@@ -144,6 +144,12 @@ class FakeRecording:
     def __init__(self, emu: Any, path: Any) -> None:
         self._emu, self.path, self.audio_path, self.frames = emu, Path(path), None, 0
 
+    def __enter__(self) -> "FakeRecording":
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        self.stop()
+
     def stop(self) -> None:
         self._emu.note("record_stop", str(self.path))
 
