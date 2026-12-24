@@ -114,7 +114,7 @@ PUBLIC_NAMES = [
     "Emulator", "Buttons", "Touch", "Circle", "CStick", "Motion", "RunResult", "StopInfo", "Registers", "MemoryFault", "Shot", "WatchRow", "Memory", "Domain", "SearchResults", "GuestMemoryError",
     "SaveInfo", "MicInfo", "Stats", "ThreadInfo", "LibAzaharError", "ArgumentError", "BootError", "GuestError", "HostTimeout",
     "HostCrashed", "StateError", "NeedsLazpyCore", "HostError", "Pool", "LoadWarning", "SlotTimeout", "SessionEnded", "SessionNotFound", "TitleInfo", "title_info", "__version__", "NfcState", "check_tag", "make_test_tag", "Wireless", "WirelessResult",
-    "Hook", "Recording"]
+    "Hook", "Recording", "Instruction", "Frame", "GdbServer"]
 
 
 def test_all_snapshot():

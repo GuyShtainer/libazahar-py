@@ -28,8 +28,13 @@ from .results import MemoryFault, MicInfo, Registers, RunResult, SaveInfo, Shot,
 from .title import TitleInfo, title_info
 
 if TYPE_CHECKING:
+    from ._code import Code
+    from ._disasm import Instruction
+    from ._gdb import GdbServer
     from ._hooks import Hook
+    from ._lines import Lines
     from ._record import Recording
+    from ._unwind import Frame
 
 __all__ = ["Emulator"]
 
@@ -44,6 +49,7 @@ STEREO_OPTIONS = (("citra_render_3d", "side-by-side-full"), ("citra_resolution_f
 MIC_OPTION = ("citra_input_type", "frontend")      # the core asks for the microphone only with this input type
 HOME_OPTION = ("citra_lazpy_home", "on")            # core lazpy.4, boot only
 EXACT_WATCH_OPTION = ("citra_lazpy_exact_watch", "on")      # core lazpy.4, boot only
+CPSR_THUMB = 1 << 5
 DEBUG_STOPS = (_abi.AZH_STOP_BREAKPOINT, _abi.AZH_STOP_WATCHPOINT, _abi.AZH_STOP_THREAD_SWITCH)
 EVENT_CAMERA, EVENT_NFC_PLACE, EVENT_NFC_REMOVE = 1, 2, 3       # AZH_EV_* of host/azhost.h
 Options = Union[Mapping[str, str], Sequence[Tuple[str, str]], None]
@@ -419,6 +425,9 @@ class Emulator:
     _in_callback = False
     _stop_request: Optional[str] = None
     _capture = False
+    _elf_file: Optional[Tuple[Path, int, int]] = None      # the ELF with the symbols: (path, size, mtime_ns) at the boot
+    _code: Optional["Code"] = None          # that file's code map and line table, read when first needed
+    _lines: Optional["Lines"] = None
     _close_wanted: Optional[bool] = None      # not None while a split run can still close after its callbacks
 
     def __init__(self, app: Union[str, Path], workdir: Union[str, Path], *, sd_seed: Union[str, Path, None] = None,
@@ -610,10 +619,10 @@ class Emulator:
         empty table; one whose symbols do not parse also gives an empty table, with a warning: v1.3.0 ran such an app).
         An explicit ``elf=`` that cannot be read or parsed raises before anything is made."""
         if elf is not None:
-            return _elf.symbols(elf)
+            return self._read_symbols(Path(elf))
         if self._app.suffix.lower() == ".elf":
             try:
-                return _elf.symbols(self._booted)
+                return self._read_symbols(self._booted)
             except _elf.NoSymbolTable:
                 return {}
             except ArgumentError as exc:
@@ -621,6 +630,31 @@ class Emulator:
                               RuntimeWarning, stacklevel=3)
                 return {}
         return {}
+
+    def _read_symbols(self, path: Path) -> Dict[str, _elf.Symbol]:
+        """The symbols of the ELF at ``path``, which is from then on the file ``_code_map`` reads."""
+        path = path.absolute()                  # the script may change its folder before the first disasm()
+        symbols = _elf.symbols(path)
+        info = os.stat(path)
+        self._elf_file = (path, info.st_size, info.st_mtime_ns)
+        return symbols
+
+    def _code_map(self) -> Optional["Code"]:
+        """What the ELF says about its code, read once; None without an ELF. ArgumentError when the file is gone or is
+        not the one of the boot: its addresses would then name other code."""
+        if self._code is None and self._elf_file is not None:
+            from ._code import Code
+            from ._lines import Lines
+            path, size, changed = self._elf_file
+            try:
+                info = os.stat(path)
+            except OSError as exc:
+                raise ArgumentError(f"cannot read {path}: {exc.strerror or exc}") from exc
+            if (info.st_size, info.st_mtime_ns) != (size, changed):
+                raise ArgumentError(f"{path} changed since the boot; start the app again to use the new file")
+            self._code = Code(path)
+            self._lines = Lines(self._code)
+        return self._code
 
     @staticmethod
     def _mic_check(source: Any) -> None:
@@ -1516,6 +1550,49 @@ class Emulator:
         args = (_abi.AZH_TID_STOPPED if tid is None else tid, index, value)
         self._debug_request("set_reg", args)
         _split.changed(self, "reg", args)
+
+    def disasm(self, target: Union[int, str, None] = None, count: int = 10, *,
+               thumb: Optional[bool] = None) -> Tuple["Instruction", ...]:
+        """``count`` (1..4096) instructions of guest memory from ``target``: an address, ``NAME+OFFSET``, or None for the
+        pc of the thread ``regs()`` reads. The ELF says what is ARM, Thumb or data; where it does not, ``thumb`` does,
+        else bit 0 of the address, else the thread's state when the address is its pc. Needs
+        ``pip install libazahar-py[disasm]`` (ArgumentError without it). The list ends at an unmapped page."""
+        from ._disasm import disassemble
+        self._live()
+        addr = None if target is None else self._address(target)
+        if thumb is None and addr is not None and addr & 1:
+            thumb = True
+        if addr is None or thumb is None:
+            try:
+                regs = self.regs()
+            except (NeedsLazpyCore, ArgumentError):     # an older core, or no thread to read now
+                if addr is None:
+                    raise
+            else:
+                addr = regs.pc if addr is None else addr
+                if thumb is None and addr == regs.pc:
+                    thumb = bool(regs.cpsr & CPSR_THUMB)
+        return disassemble(self.memory.read, addr, count, self._code_map(), thumb)
+
+    def backtrace(self, tid: Optional[int] = None, *, limit: int = 64) -> Tuple["Frame", ...]:
+        """The calls that led to where thread ``tid`` is now (None: as ``regs``), innermost first, at most ``limit``.
+        From the first frame with ``guessed`` on, the list may be wrong. Without an ELF every frame after the first is
+        such a guess and has no name. Works at any time for a named thread (core lazpy.4). After a run that ended on its
+        frame count there may be no current thread: then give a tid from ``emu.threads()``."""
+        from ._unwind import walk
+        limit = _index(limit, "limit must be an integer")
+        if limit < 1:
+            raise ArgumentError(f"limit {limit} must be at least 1")
+        regs = self.regs(tid)
+        code = self._code_map()
+        return walk(self.memory.read, regs, code, self._lines, limit)
+
+    def gdb_server(self, port: int = 0) -> "GdbServer":
+        """A server for one GDB on 127.0.0.1 (``port`` 0: any free one): ``with emu.gdb_server() as server``, then
+        ``target remote 127.0.0.1:<server.port>`` in GDB while ``server.serve()`` runs. It has no password: while it is
+        open, any program on this computer can read and change the guest (core lazpy.4)."""
+        from ._gdb import GdbServer
+        return GdbServer(self, port)
 
     def step(self, n: int = 1) -> StopInfo:
         """Run ``n`` (1..10000) single instructions of the stopped thread, else core 0's current thread (core lazpy.4)

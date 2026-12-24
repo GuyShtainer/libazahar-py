@@ -1,0 +1,15 @@
+# laz-2300: as-built review of phase 23, game patches, replaced files and `.cia` (read-only)
+Standing rules: `docs/map/rules.md`. The change: `git diff p20...p23` without `docs/` (patch readers, `.cxi`/`.cia` reader, RomFS, `_appfile.py`, `title.py`, the wiring in `emulator.py`, the test app), and USING section 12m.
+Plan: `docs/plans/phase-23.md` (rev 2); its legal conditions: `docs/research/legal-phase-23-26.md`; lane reports `docs/reviews/p23-*-report.md`. Lane L (the live rows) is running in `.claude/worktrees/p23-l`: leave its files alone and do not review them.
+Read only: change nothing but your report. No build, no emulator, nothing on the PC, no agents, never the whole test suite. Short Python snippets against the code are welcome: a fault you reproduce is worth more than one you suspect.
+A copy to run snippets in: `.claude/worktrees/p23`, with `PYTHONPATH=<it>/python` and `python3`. Leave no files there. Our own packs to try things on: `runs/p23/D/testapp-files.*` (copy them to a temporary folder first).
+Ask: what does a user hit, and what claims more than it does? In particular:
+1. **Files from outside.** Damaged or hostile `.ips`, `.bps`, `.cia`, `.cxi`, RomFS: endless loops, huge memory or disk use from a small file, a bare exception instead of our error, a path in a RomFS or mods folder that leads out of its folder (`..`, absolute, links, names Windows refuses or treats as equal).
+2. **Encrypted files.** Is every one refused with our sentence, on each way in (`Emulator`, title info, the command line)? Is anything half encrypted let through? Is the ticket never parsed, and is no key material read, as the legal conditions say?
+3. **The caller's files.** Is the original app, patch or mods folder ever written to? What is left behind after a failure halfway, a full disk, a killed run, two emulators on one workdir, a second boot on the same workdir with other patches or none?
+4. **The prepared copy.** Which places should read the copy's path and which the caller's: messages, evidence, symbols, states (`state=` from a run with other patches), `reset()`, copies in a wireless group, live sessions, cheats, `save_dir` before the first save?
+5. **The checksums and offsets we write:** header hashes, RomFS offsets and sizes, alignment, a code section that is compressed, a patch that makes the file longer or shorter.
+6. **The docs** against the code: every name, default and error text in 12m, the help texts, `STATUS.md` and `docs/release-notes/v1.7.0.md`.
+7. **The tests:** which could pass with the feature broken, and which can go, by Guy's rule that each test is necessary and the set minimal?
+Report: `docs/reviews/p23-asbuilt-review.md` in the main checkout, at most 150 lines: verdict (merge, merge with fixes, do not merge), then BLOCKER, SHOULD, NIT, each with file:line, how it fails, the exact change, and whether you reproduced it; then what you checked and found right.
+Public repo: no home paths, no other project's name. Hand back in about 15 lines.
