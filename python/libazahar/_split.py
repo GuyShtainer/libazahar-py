@@ -12,19 +12,21 @@ import operator
 import os
 import stat
 import sys
+import time
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterable, List, NamedTuple, Optional, Sequence, Tuple
 
 from ._client import Wait
-from .errors import ArgumentError, HostError, StateError
-from .inputs import Held
+from .errors import ArgumentError, HostError, NeedsLazpyCore, StateError, refused_frame
+from .inputs import Held, fold
 from .results import RunResult, WatchRow
 
 if TYPE_CHECKING:
     from .emulator import Emulator
 
 NEVER = 1 << 62
+OFF_MULTIPLE = 100_000        # watch_every of a part that starts off a multiple (the largest run() takes)
 
 
 class Part(NamedTuple):
@@ -234,6 +236,220 @@ class _StopText:
         return False
 
 
+# ---- the part loop ----
+def _call(emu: "Emulator", cutters: Sequence[Cutter], name: str, *args: Any) -> None:
+    """Call one method of each cutter in order; the first that raises ends the calls."""
+    outer = emu._in_callback
+    emu._in_callback = True
+    try:
+        for cutter in cutters:
+            getattr(cutter, name)(*args)
+    finally:
+        emu._in_callback = outer
+
+
+def _call_each(emu: "Emulator", cutters: Sequence[Cutter], name: str, *args: Any) -> Optional[BaseException]:
+    """Call every cutter, also after one raised; the first exception is returned, not raised."""
+    first: Optional[BaseException] = None
+    for cutter in cutters:
+        try:
+            _call(emu, (cutter,), name, *args)
+        except BaseException as exc:
+            first = first or exc
+    return first
+
+
+def closing(emu: "Emulator", cutters: Sequence[Cutter]) -> None:
+    """``emulator_closing`` of every cutter; then the first exception is raised."""
+    error = _call_each(emu, cutters, "emulator_closing")
+    if error is not None:
+        raise error
+
+
+class _Loop:
+    """One split run: the arguments, checked for the whole run, and the parts sent so far."""
+
+    def __init__(self, emu: "Emulator", frames: int, *, inputs: Iterable = (), shots: Iterable[int] = (),
+                 stop_file: Optional[str] = None, stop_text: Optional[str] = None, stop_every: int = 30,
+                 stop_new: bool = False, debug_text: Optional[str] = None, wall_limit: Optional[float] = None,
+                 timeout: Optional[float] = None, watch: Optional[Sequence] = None, watch_every: int = 1,
+                 audio: bool = False, exact_inputs: bool = False, stop_on_fault: bool = False,
+                 camera: Iterable[tuple] = (), nfc: Iterable[tuple] = ()) -> None:
+        from .emulator import _device_events, _flag, _seconds          # emulator imports this module
+        self.emu = emu
+        self.inputs = list(inputs)
+        batch, self.shots = emu._build_batch(frames, shots, stop_file, stop_text, stop_every, stop_new,
+                                             debug_text, wall_limit)
+        self.total = batch.frames
+        self.exact_inputs = _flag(exact_inputs, "exact_inputs")
+        self.stop_on_fault = _flag(stop_on_fault, "stop_on_fault")
+        self.watch = list(watch) if watch is not None else []
+        emu._fill_watch(batch, self.watch, watch_every, emu._address)
+        self.watch_every = operator.index(watch_every)
+        self.events = _device_events(camera, nfc, self.total)
+        fold(self.inputs, self.total, emu._held, emu._home)          # a trial: a bad item fails before a frame runs
+        self.heartbeat = emu.timeout if timeout is None else _seconds(timeout, "timeout")
+        self.debug_text = debug_text
+        self.wall_limit = None if wall_limit is None else _seconds(wall_limit, "wall_limit")
+        self.stop_every = 0 if stop_file is None else operator.index(stop_every)
+        self.search_args = None if stop_file is None else (emu.sd / stop_file, stop_text.encode(), bool(stop_new))
+        self.search: Optional[_StopText] = None
+        self.parts: List[RunResult] = []
+        self.done = 0
+        self.died = False
+        self.begin = 0.0
+
+    def check_events(self) -> None:
+        """An old core or a list over the limit is refused here, before a frame runs."""
+        if self.events:
+            self.emu._client.request("events_check", (self.events,), Wait(total=self.emu.timeout))
+
+    def merged(self) -> RunResult:
+        return merge(self.parts, watch_every=self.watch_every if self.watch else 1, died=self.died)
+
+    def run(self) -> None:
+        emu = self.emu
+        self.begin = time.monotonic()
+        if self.search_args is not None:
+            self.search = _StopText(*self.search_args)
+        _call(emu, emu._cutters, "run_started", emu.frame_total + 1, self.total)
+        while self.step():
+            pass
+
+    def wall_left(self) -> Optional[float]:
+        return None if self.wall_limit is None else self.wall_limit - (time.monotonic() - self.begin)
+
+    def stop_here(self, reason: str) -> None:
+        self.parts[-1] = replace(self.parts[-1], stopped_by=reason)
+
+    def step(self) -> bool:
+        """One part and the calls of its cut; False ends the run."""
+        emu = self.emu
+        cutters = emu._cutters                      # a copy: what is added or removed now counts from the next cut
+        _call(emu, cutters, "before_part", emu.frame_total, emu._frame_is_open())
+        emu._drop_domains()
+        frame = emu.frame_total
+        dues = [(cutter, cutter.next_cut(frame)) for cutter in cutters]
+        length = next_length(self.done, self.total, frame, min((due for _, due in dues), default=NEVER),
+                             self.stop_every, self.watch_every if self.watch else 0)
+        result, part = self.send(length)
+        self.done += result.frames
+        stopped_by = result.stopped_by
+        if (self.search is not None and stopped_by in ("frames", "wall_limit")
+                and (self.done % self.stop_every == 0 or self.done == self.total)):
+            try:
+                if self.search.hit():
+                    stopped_by = "sd_text"
+            except HostError as exc:
+                raise emu._client.annotate(exc)
+        left = self.wall_left()
+        if stopped_by == "frames" and left is not None and left <= 0:
+            stopped_by = "wall_limit"
+        self.parts.append(replace(result, stopped_by=stopped_by))
+        _call(emu, cutters, "part_done", part)
+        if stopped_by in ("guest_exited", "guest_error") or emu._client.closed:
+            return False
+        now = emu.frame_total
+        _call(emu, [cutter for cutter, due in dues if due == now], "at_cut", now, emu._stop is not None)
+        if stopped_by != "frames":
+            return False
+        if emu._stop_request:
+            self.stop_here(emu._stop_request)
+            return False
+        if self.done >= self.total:
+            return False
+        left = self.wall_left()
+        if left is not None and left <= 0:          # used up in the callbacks of this cut: nothing more is sent
+            self.stop_here("wall_limit")
+            return False
+        return True
+
+    def send(self, length: int) -> Tuple[RunResult, Part]:
+        """The batch of the next ``length`` frames, folded from the held state of this moment."""
+        emu, done = self.emu, self.done
+        left = self.wall_left()
+        batch, shot_frames = emu._build_batch(length, slice_shots(self.shots, done, length), None, None, 30, False,
+                                              self.debug_text, None if left is None else max(0.001, left))
+        batch.exact_inputs = 1 if self.exact_inputs else 0
+        batch.stop_on_fault = 1 if self.stop_on_fault else 0
+        # a part that starts off a multiple gives only its end row
+        every = OFF_MULTIPLE if self.watch and done % self.watch_every else self.watch_every
+        sizes = emu._fill_watch(batch, self.watch, every, emu._address)
+        events = slice_events(self.events, done, length)
+        prev = emu._held
+        records, _ = fold(slice_inputs(self.inputs, done, length), length, prev, emu._home)
+        before = emu.frame_total
+        data = records.tobytes()
+        request: Tuple[Any, ...] = (data, bytes(batch))
+        if events:
+            request += (None, events)
+        stopped, emu._stop = emu._stop, None
+        try:
+            result = emu._send_run(request, Wait(heartbeat=self.heartbeat, first_heartbeat=emu.boot_timeout), before,
+                                   None, records, prev, shot_frames, sizes)
+        except (StateError, ArgumentError, NeedsLazpyCore) as exc:
+            emu._after_refusal(str(exc), records, prev, stopped)
+            refused = refused_frame(str(exc))
+            if refused is not None:                 # "frame N:" counts in the part: say the run's frame
+                text = str(exc.args[0])
+                exc.args = (f"frame {done + refused}: " + text.split(": ", 1)[1], *exc.args[1:])
+            raise
+        self.died = emu._client.closed
+        part = Part(before + 1, result.frames, result.frame_open, prev, data, events, self.exact_inputs)
+        return result, part
+
+
 def run(emu: "Emulator", frames: int, **run_args: Any) -> RunResult:
     """The split run; ``run_args`` are those of ``Emulator.run``."""
-    raise NotImplementedError("phase 20, lane L1")
+    from .emulator import _drop, _samples, _take
+    loop = _Loop(emu, frames, **run_args)
+    loop.check_events()
+    wants_audio = bool(run_args.get("audio"))
+    audio_file = emu._workdir / "audio.raw"
+    emu._close_wanted = False
+    error: Optional[BaseException] = None
+    result: Optional[RunResult] = None
+    samples, rate = None, 0
+    try:
+        if wants_audio or any(cutter.audio for cutter in emu._cutters):
+            emu._client.request("audio_start", (str(audio_file),), Wait(total=emu.timeout))
+            emu._capture = True
+        emu._stop_request = ""
+        loop.run()
+        result = loop.merged()
+    except BaseException as exc:
+        error = exc
+    emu._stop_request = None
+    if emu._capture:
+        emu._capture = False
+        try:
+            # after an interrupted request its reply is still on the way, and it would answer audio_stop
+            if not emu._client.closed and (error is None or isinstance(error, Exception)):
+                _, (count, rate) = emu._client.request("audio_stop", (), Wait(total=emu.timeout))
+                samples = _take(audio_file, count)
+        except BaseException as exc:
+            error = error or exc
+        finally:
+            _drop(audio_file)
+    if result is not None and wants_audio:
+        result = replace(result, audio=_samples(b"") if samples is None else samples, audio_rate=rate)
+    ended = result if result is not None else getattr(error, "result", None)
+    hook_error = _call_each(emu, emu._cutters, "run_ended", ended, samples, rate)
+    close_wanted, emu._close_wanted = emu._close_wanted, None
+    try:
+        if error is not None:
+            raise error
+        assert result is not None
+        guest = emu._guest_error(result) if result.stopped_by == "guest_error" else None
+        if hook_error is not None:
+            if guest is not None:
+                hook_error.__context__ = guest
+            raise hook_error
+        if guest is not None:
+            raise guest
+        return result
+    finally:
+        if result is not None and result.stopped_by == "guest_exited":
+            emu._close(emu.timeout if emu._client.closed else min(emu.timeout, 5.0))
+        elif close_wanted:
+            emu.close()

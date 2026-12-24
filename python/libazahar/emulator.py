@@ -398,6 +398,7 @@ class Emulator:
     _in_callback = False
     _stop_request: Optional[str] = None
     _capture = False
+    _close_wanted: Optional[bool] = None      # not None while a split run can still close after its callbacks
 
     def __init__(self, app: Union[str, Path], workdir: Union[str, Path], *, sd_seed: Union[str, Path, None] = None,
                  state: Union[str, Path, None] = None, core: Union[str, Path, None] = None, options: Options = None,
@@ -1415,9 +1416,18 @@ class Emulator:
         self._close(self.timeout)
 
     def _close(self, graceful: float) -> None:
-        self._client.close(graceful)
-        if self._finalizer is not None:
-            self._finalizer.detach()
+        if self._in_callback and self._close_wanted is not None:     # in a split run's callback: after it returns
+            self._close_wanted = True
+            if self._stop_request is not None:
+                _split.request_stop(self, "closed")
+            return
+        cutters, self._cutters = self._cutters, ()
+        try:
+            _split.closing(self, cutters)
+        finally:
+            self._client.close(graceful)
+            if self._finalizer is not None:
+                self._finalizer.detach()
 
     def __enter__(self) -> "Emulator":
         return self
