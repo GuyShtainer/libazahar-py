@@ -157,7 +157,7 @@ def fresh_findings(core: Path, build_dir: Path) -> list[str]:
     cache = Path(build_dir) / "build" / "CMakeCache.txt"
     if not core.is_file() or not cache.is_file() or core.stat().st_mtime <= cache.stat().st_mtime:
         return ["fresh: the core is missing, or not newer than build/CMakeCache.txt"]
-    return []
+    return g.fault_findings(core.read_bytes())
 
 
 def window_findings(core_bytes: bytes, src_root: Path, version: str, suffix: str, prefix: str) -> tuple[int, int, int, list[str]]:

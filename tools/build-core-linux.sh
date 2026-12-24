@@ -264,7 +264,7 @@ strip --strip-unneeded "$SO.tmp"
 NREFUSED=0
 refuse() { say "REFUSED $*" >&2; NREFUSED=$((NREFUSED + 1)); }
 
-# 1. the exports: 25 retro_* and 21 lazpy_* functions. Linux has no export list, so this rests on default visibility, and
+# 1. the exports: 25 retro_* and the lazpy_* functions of core/EXPORTS. Linux has no export list, so this rests on default visibility, and
 # the two extern "C" variables of patches 0016 and 0017 show too (the export lists of macOS and Windows hide them).
 nm -D --defined-only "$SO.tmp" >build-core/nm.txt || refuse "exports: nm failed"
 NAMES="$(awk '{print $NF}' build-core/nm.txt | sed 's/@.*//' | sort -u)"
@@ -272,8 +272,10 @@ RETRO="$(printf '%s\n' "$NAMES" | grep '^retro_' | tr '\n' ' ' || true)"
 LAZPY="$(printf '%s\n' "$NAMES" | grep '^lazpy_' | grep -vxE 'lazpy_home_on|lazpy_exact_inputs_flag' | tr '\n' ' ' || true)"
 NRETRO="$(printf '%s' "$RETRO" | wc -w | tr -d ' ')"
 NLAZPY="$(printf '%s' "$LAZPY" | wc -w | tr -d ' ')"
-[ "$NRETRO" -eq 25 ] && [ "$NLAZPY" -eq 21 ] \
-  || refuse "exports: $NRETRO retro_ (want 25) and $NLAZPY lazpy_ (want 21); found: $RETRO$LAZPY"
+WANT="$(python3 -I tools/core_exports.py --names | wc -l | tr -d ' ')"
+DIFF="$(printf '%s\n' "$LAZPY" | python3 -I tools/core_exports.py --compare)" || DIFF="; ${DIFF:-core/EXPORTS unreadable}"
+[ "$NRETRO" -eq 25 ] && [ -z "$DIFF" ] \
+  || refuse "exports: $NRETRO retro_ (want 25) and $NLAZPY lazpy_ (want $WANT)$DIFF; found: $RETRO$LAZPY"
 
 # 2. the needed libraries: the C and C++ runtime of the system, nothing else
 readelf -d "$SO.tmp" >build-core/readelf.txt || refuse "needed: readelf failed"
