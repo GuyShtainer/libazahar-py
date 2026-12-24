@@ -6,13 +6,13 @@ from __future__ import annotations
 
 import socket
 from collections import deque
-from typing import TYPE_CHECKING, Any, Deque, Dict, List, Optional, Set, Tuple
+from typing import TYPE_CHECKING, Deque, Dict, List, NamedTuple, Optional, Set, Tuple
 
 from . import _abi
 from . import _gdb_wire as wire
 from .debug import BREAK_MAX, WATCH_LEN_MAX, WATCH_MAX
-from .errors import ArgumentError, GuestMemoryError, HostError, StateError
-from .results import ThreadInfo
+from .errors import ArgumentError, GuestError, GuestMemoryError, HostCrashed, HostError, HostTimeout, StateError
+from .results import StopInfo, ThreadInfo
 
 if TYPE_CHECKING:
     from .emulator import Emulator
@@ -21,7 +21,10 @@ MEM_MAX = 0x2000                    # the longest ``m``: PacketSize / 2
 _REFUSED = (ArgumentError, GuestMemoryError, HostError, StateError)     # a request that failed: GDB gets E01
 _WATCH_KINDS = {2: "w", 3: "r", 4: "rw"}                                # Z2 watch, Z3 rwatch, Z4 awatch
 _NO_PID = 0xFFFFFFFF
+_WATCH_NAMES = {2: b"watch", 3: b"rwatch", 4: b"awatch"}
 _ERROR, _OK = b"E01", b"OK"
+_SIGINT, _SIGTRAP, _SIGSEGV = 2, 5, 11
+RUN_FRAMES = 100_000_000            # the most one ``run`` takes; a longer session is several runs
 
 
 def _range(text: bytes) -> Tuple[int, int]:
@@ -30,6 +33,14 @@ def _range(text: bytes) -> Tuple[int, int]:
     if not (0 <= addr <= 0xFFFFFFFF and length >= 0):
         raise ValueError(text)
     return addr, length
+
+
+class _Halt(NamedTuple):
+    """Why the guest stands: the signal GDB is told, the core's stop when there is one, or ``exited``."""
+
+    signal: int = _SIGTRAP
+    stop: Optional[StopInfo] = None
+    exited: bool = False
 
 
 class Session:
@@ -46,7 +57,9 @@ class Session:
         self.own_breaks: Set[int] = set()                   # what we put into emu.breakpoints
         self.own_watches: Dict[int, Tuple[int, str]] = {}   # what we put into emu.watchpoints: address -> (length, kind)
         self.code_written = False                           # the translated code is stale until a DEL
-        self.stop_signal = 5
+        self.crashed = False                                # the guest raised GuestError
+        self.dead = False                                   # the worker is gone: nothing can be cleaned up
+        self.stop_signal = _SIGTRAP
         self.stop_tid: Optional[int] = None                 # the thread of the last stop we told GDB
         self.g_thread = 0                                   # ``Hg``; 0: the stop's thread
         self._app_pid: Optional[int] = None
@@ -147,6 +160,10 @@ class Session:
             return _OK
         if head == b"T":
             return _OK if int(rest, 16) in [t.tid for t in self.threads()] else _ERROR
+        if head in (b"c", b"C", b"s", b"S") or packet.startswith(b"vCont;"):
+            return self._resume(packet)
+        if packet == b"vCont?":
+            return b"vCont;c;C;s;S;r"
         if packet == b"?":
             return self.stop_reply()
         if packet == b"QStartNoAckMode":
@@ -270,3 +287,108 @@ class Session:
             return False
         self.emu.memory.read(addr, length)          # an unmapped range raises: E01
         return True
+
+    # ---- resuming ----
+    def probe(self) -> None:
+        """The interpreter takes no breakpoint: a DEL of address 0, which is not set, tells. It costs nothing else."""
+        try:
+            self.emu._debug_request("break", (_abi.AZH_DBG_DEL, 0))
+        except ArgumentError:
+            self.jit = False
+
+    def _apply_breaks(self) -> None:
+        """Make our part of ``emu.breakpoints`` the wanted set less the user's: removals before additions."""
+        desired = self.wanted_breaks() - self.user_breaks()
+        present = set(self.emu.breakpoints)
+        for addr in sorted(self.own_breaks - desired):
+            if addr in present:                     # a hook may have removed it
+                self.emu.breakpoints.remove(addr)
+            self.own_breaks.discard(addr)
+        for addr in sorted(desired - (self.own_breaks & present)):
+            self.emu.breakpoints.add(addr)
+            self.own_breaks.add(addr)
+
+    def _apply_watches(self) -> None:
+        user = self.user_watches()
+        desired = {a: (n, _WATCH_KINDS[t]) for a, (t, n) in self.watches.items() if a not in user}
+        present = {a: (n, k) for a, n, k in self.emu.watchpoints}
+        for addr, entry in list(self.own_watches.items()):
+            if desired.get(addr) != entry:
+                if present.get(addr) == entry:
+                    self.emu.watchpoints.remove(addr)
+                del self.own_watches[addr]
+        for addr, entry in sorted(desired.items()):
+            if self.own_watches.get(addr) != entry or present.get(addr) != entry:
+                self.emu.watchpoints.add(addr, *entry)
+                self.own_watches[addr] = entry
+
+    def flush_code(self) -> None:
+        """After a write into memory: a DEL, listed or not, clears the translated code on every core."""
+        if self.code_written and self.jit:
+            self.emu._debug_request("break", (_abi.AZH_DBG_DEL, 0))
+        self.code_written = False
+
+    def _resume(self, packet: bytes) -> bytes:
+        """``c``, ``s`` and ``vCont``; the signal of ``C`` and ``S`` is ignored. The answer is the next stop."""
+        if packet.startswith(b"vCont;"):
+            actions = [action.partition(b":") for action in packet[6:].split(b";") if action]
+        else:
+            actions = [(packet[:1], b"", b"")]
+        for action, _, thread in actions:
+            if action[:1] not in (b"c", b"C"):
+                return b""                          # stepping is not here yet
+        if self.crashed:
+            self.ended = "crashed"
+            return b"X0b"
+        try:
+            halt = self._continue()
+        except (HostTimeout, HostCrashed):
+            self.dead = True
+            self.reply(b"X09")
+            raise
+        return self._halt_reply(halt)
+
+    def _continue(self) -> _Halt:
+        self._apply_breaks()
+        self._apply_watches()
+        self.flush_code()
+        while True:
+            halt = self._run()
+            if halt is not None:
+                return halt
+
+    def _run(self) -> Optional[_Halt]:
+        """One ``emu.run``. None: its frames all ran and nothing stopped it."""
+        try:
+            result = self.emu.run(RUN_FRAMES)
+        except GuestError:
+            self.crashed = True
+            return _Halt(_SIGSEGV)
+        if self.emu._client.closed or result.stopped_by == "guest_exited":
+            return _Halt(exited=True)
+        if result.stop is not None:
+            return _Halt(stop=result.stop)
+        if result.stopped_by == "interrupt":
+            return _Halt(_SIGINT)
+        return None if result.stopped_by == "frames" else _Halt()
+
+    def _halt_reply(self, halt: _Halt) -> bytes:
+        if halt.exited:
+            self.ended = "exited"
+            return b"W00"
+        self.stop_signal, self.g_thread = halt.signal, 0
+        if halt.stop is not None:
+            self.stop_tid = halt.stop.tid
+        self.stop_tid = self.current_tid()
+        return self._watch_field(halt.stop).join((b"T%02x" % halt.signal, self.stop_reply()[3:]))
+
+    def _watch_field(self, stop: Optional[StopInfo]) -> bytes:
+        """``watch:<addr>;`` for a stop in one of GDB's watched ranges: the first watched byte of the overlap, since GDB
+        matches by address and the access may start below the range. A watch that is only the user's gives nothing."""
+        if stop is None or stop.reason != "watchpoint":
+            return b""
+        end = stop.addr + max(stop.size, 1)
+        for addr, (kind, length) in sorted(self.watches.items()):
+            if stop.addr < addr + length and addr < end:
+                return b"%s:%x;" % (_WATCH_NAMES[kind], max(addr, stop.addr))
+        return b""
