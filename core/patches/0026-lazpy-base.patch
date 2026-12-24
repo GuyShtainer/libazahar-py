@@ -239,16 +239,15 @@ Licensed GPLv2 or later, as each file.
          if (slot_data.registered) {
 --- a/src/core/hle/service/apt/applet_manager.h
 +++ b/src/core/hle/service/apt/applet_manager.h
-@@ -1,6 +1,8 @@
+@@ -1,6 +1,7 @@
  // Copyright 2018-2026 Citra Emulator Project / Azahar Emulator Project
  // Licensed under GPLv2 or any later version
  // Refer to the license.txt file included.
 +// Modified by libazahar-py, 2026: patch 0026 (LazpyAppUnread and LazpyAppSend).
-+// Modified by libazahar-py, 2026: patch 0040 (sleep messages).
  
  #pragma once
  
-@@ -315,6 +317,11 @@
+@@ -315,6 +316,11 @@
      ResultVal<Notification> InquireNotification(AppletId app_id);
      Result SendNotification(Notification notification);
  
