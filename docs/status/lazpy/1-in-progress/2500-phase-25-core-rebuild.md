@@ -22,6 +22,7 @@ The tests of the phase 25 entry pass for every row that ships, the full suite pa
 - 2026-12-24 21:32 the planner started (opus, a84289e89a1d54834) on `docs/briefs/p25-plan.md`.
 - 2026-12-24 21:45 the plan is written (`docs/plans/phase-25.md` rev 1, 8 to 20 h, one patch file per part, `docs/reviews/p25-plan-report.md`); the fresh review runs (`docs/briefs/p25-review.md`).
 - 2026-12-24 21:51 the review is back: go with changes, 4 blockers, 12 smaller findings, 7 nits, all accepted (`docs/reviews/p25-review.md`). Four optional parts are cut before any building (item laz-2590). The one revision is running, with the lane briefs.
+- 2026-12-24 22:04 the plan is final (rev 2, `docs/plans/phase-25.md`, 7 to 18 h, the upper half likelier; briefs `docs/briefs/p25-lanes.md`; finding by finding `docs/reviews/p25-rev2-report.md`). Two halves of findings were refuted from the source: the app must always be sent the wake message, and options cannot change while running. The host clears translated code after a write into the program. Branch `p25` made from main; lanes A (base patch, export list, dev build), F (host, ABI 12) and H (test apps) start; B to E wait for A's build, G for F and the merges of phases 20, 22, 23.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:248`

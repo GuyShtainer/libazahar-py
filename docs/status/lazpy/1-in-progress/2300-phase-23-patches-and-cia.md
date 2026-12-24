@@ -28,6 +28,7 @@ The tests of the phase 23 entry pass on both machines, the legal consult's condi
 - 2026-12-24 21:32 at the wiring: `docs/map/runners.md` line 88 needs the eight files of `--p16-apps` and `make testapp-files` (devkitARM and makerom). The packs for lane L are in `runs/p23/D/`.
 - 2026-12-24 21:45 lane C is complete and merged into `p23` (89ee95dd, `docs/reviews/p23-c2-report.md`): all parts before the wiring W are in. Not proven: no prepared copy has booted, nothing ran on Windows. W waits for phase 20 in main.
 - 2026-12-24 21:58 the wiring W is on `p23` (82a5b992, map line 82fb6c1b), made after `p20` was merged into `p23`: `patch=`, `mods=`, `.cia` files, `save_dir`, help texts, USING section 12m. "70 passed, 1 skipped" on the files it touches, three planted faults red. Not proven: no prepared copy has booted on a core, nothing on Windows; `azhost run` still prints the core's own text for an encrypted app (phase 25). Next: lane L (live rows V1, V2), one full suite, one as-built review.
+- 2026-12-24 22:04 an as-built review of the joined code starts beside lane L (opus, brief `docs/briefs/p23-asbuilt.md`).
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:217`
