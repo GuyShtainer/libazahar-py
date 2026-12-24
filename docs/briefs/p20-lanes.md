@@ -29,7 +29,11 @@ until their lane lands: that is fine, and no stub modules for them. U5 and the f
 
 **L4 (profile and thumbnail).** Steps 4.1 to 4.3, row U11. `emulator.py` is shared with L1: stay inside the functions named in your line.
 
-**L5 (doctor).** Step 5.1, row U12. Starts only when phase 19's lane D is in `p20`. The proof is on the PC (below).
+**What S0 left for you** (all lanes): `docs/reviews/p20-s0-report.md` and the notes at the end of item laz-2000 (a guest exit calls `self.close()` inside `_run_reply`; `_split._stop_request` is "" while a part loop runs and None otherwise).
+`build` is linked too, so the test apps are there; never run `make` through that link.
+
+**L5 (doctor), and laz-1902.** Lane D is in `p20` now. L5 also owns `live.py`: fix laz-1902 there first (`docs/status/lazpy/1-in-progress/1902-live-call-can-hang.md`: a client with no time limit must notice that its session's process died and
+end with exit code 13; one unit test with the fake holder, red without the fix; do not change the wait of a live, busy session). Then step 5.1, row U12. Starts only when phase 19's lane D is in `p20`. The proof is on the PC (below).
 
 **L6 (callbacks).** Step 6.1, row U13.
 
