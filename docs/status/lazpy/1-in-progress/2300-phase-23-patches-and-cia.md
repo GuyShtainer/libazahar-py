@@ -24,6 +24,8 @@ The tests of the phase 23 entry pass on both machines, the legal consult's condi
 - 2026-12-24 21:13 plan reviewed: go with changes, 0 blockers, 18 SHOULD, 10 NIT, all accepted. Report: `docs/reviews/p23-review.md`. The planner makes the one revision.
 - 2026-12-24 21:22 the plan is final (rev 2, `docs/plans/phase-23.md`): Python only, 5 to 8 h, all 28 findings taken; briefs `docs/briefs/p23-lanes.md`. Lanes A (patch readers), B (`.cxi`/`.cia` reader), C (RomFS, first half) and D (test app) start from branch `p23`.
 - 2026-12-24 21:25 lane A (IPS and BPS readers) read and merged into `p23` (5f57e409): "4 passed", four planted faults red. Not proven: a patch made by another tool, anything near 1 GiB (`docs/reviews/p23-a-report.md`). For C: `prepare` checks both sizes on disk before it reads.
+- 2026-12-24 21:32 lanes C (RomFS, first half), D (test app as `.cxi` and `.cia`) and B (`.cxi`/`.cia` reader) read and merged into `p23` (7860e349): "50 passed, 1 skipped". B's output of a real makerom `.cia` equals its `.cxi`, and the unpacked code equals the ELF. Not proven: no pack has booted yet, nothing on Windows (`docs/reviews/p23-b-report.md`, `p23-c1-report.md`, `p23-d-report.md`). Lane C goes on with `prepare` and `check_other_overrides`.
+- 2026-12-24 21:32 at the wiring: `docs/map/runners.md` line 88 needs the eight files of `--p16-apps` and `make testapp-files` (devkitARM and makerom). The packs for lane L are in `runs/p23/D/`.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:217`
