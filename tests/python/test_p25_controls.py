@@ -1,8 +1,9 @@
-"""Rows P1 and P2 of docs/plans/phase-25.md: each control sends the right request, and the Emulator refuses it at the
-wrong moment (a fake request function and a fake client, no emulator)."""
+"""Rows P1 to P3 of docs/plans/phase-25.md: each control sends the right request, the Emulator refuses it at the wrong
+moment, and rewind repeats and undoes it (a fake request function and a fake client, no emulator)."""
 import pytest
+import test_p21_rewind
 
-from libazahar import _abi, _controls, _split, _worker
+from libazahar import _abi, _controls, _rewind, _split, _worker
 from libazahar.emulator import Emulator
 from libazahar.errors import CONTROL_OPS, HostError, StateError, from_code
 
@@ -114,3 +115,77 @@ def test_an_order_refusal_of_a_control_is_a_state_error():
     for op in CONTROL_OPS:
         assert op in _worker._OPS
         assert isinstance(from_code(_abi.AZH_E_ORDER, "lid closed", op=op), StateError), op
+
+
+class LidClient(test_p21_rewind.FakeClient):
+    """Phase 21's fake host with a lid, which a state holds."""
+
+    lid = 1
+
+    def request(self, op, args, wait, frame_before=0):
+        if op == "lid_set":
+            self.lid = args[0]
+        elif op == "save_state":
+            self.lids = {**getattr(self, "lids", {}), args[0]: self.lid}
+        elif op == "load_state":
+            self.lid = self.lids[args[0]]
+        reply = super().request(op, args, wait, frame_before)
+        return ("ok", self.lid) if op == "lid_get" else reply
+
+
+def test_p3_back_repeats_a_control_at_its_frame_and_undoes_a_later_one(tmp_path):
+    emu, fake = test_p21_rewind.make(tmp_path)
+    fake.__class__ = LidClient
+    _rewind.attach(emu, _rewind.Rewind(every=100))
+
+    class Watcher(_split.Cutter):
+        """Ordered after rewind: its change comes while rewind has a part pending."""
+
+        def before_part(self, frame, is_open):
+            if frame == 20:
+                emu.gpu.watch()
+
+    emu.set_slider(0.25)
+    emu.run(10)                                             # the one point, at frame 1
+    emu.close_lid()
+    emu.run(10)
+    emu.set_slider(0.5)
+    emu.set_steps(900)
+    watcher = Watcher()
+    _split.attach(emu, watcher)
+    emu.run(10)
+    _split.detach(emu, watcher)
+    point = emu._rewind.ring.points[0]
+
+    def sent():
+        return [(op, _abi.Batch.from_buffer_copy(args[1]).frames if op == "run" else args)
+                for op, args in fake.requests]
+
+    del fake.requests[:]
+    assert _rewind.back(emu, 15) == 15
+    assert sent() == [("load_state", (str(point.path),)), ("slider", (25,)), ("steps", (-1, -1)), ("tex_watch", (0,)),
+                      ("run", 9), ("lid_set", (0,)), ("run", 5)]
+    assert emu.lid == "closed" and emu.slider == 0.25
+
+    emu.run(5)                                              # to 20: then the same changes again, and back past none
+    emu.set_slider(0.5)
+    emu.set_steps(900)
+    _split.attach(emu, watcher)
+    emu.run(10)
+    _split.detach(emu, watcher)
+    del fake.requests[:]
+    assert _rewind.back(emu, 5) == 25
+    assert [call for call in sent() if call[0] != "run"][-4:] == [
+        ("lid_set", (0,)), ("slider", (50,)), ("steps", (900, 0)), ("tex_watch", (1,))]
+    assert emu.slider == 0.5
+
+    def refuse(self, kind, args):
+        if kind == "load":
+            raise HostError("cannot read the log")
+
+    emu.breakpoints.add(0x100)
+    _split.attach(emu, type("Raises", (_split.Cutter,), {"changed": refuse})())
+    del fake.requests[:]
+    with pytest.raises(HostError, match="cannot read the log"):
+        _rewind.back(emu, 1)
+    assert fake.requests[-1] == ("break", (_abi.AZH_DBG_ADD, 0x100))        # armed again although a listener raised
