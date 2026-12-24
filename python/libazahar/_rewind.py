@@ -1,6 +1,7 @@
 """Rewind (docs/plans/phase-21.md): while a script runs, a file state (a "point") is saved every so many frames and
-every input and poke is noted; :func:`back` loads the newest point before the wanted frame and repeats what was noted.
-The journal and the ring of points are in _journal.py; here are the options, the cutter that fills them and ``back``.
+every input, poke and system control (phase 25) is noted; :func:`back` loads the newest point before the wanted frame
+and repeats what was noted. The journal and the ring of points are in _journal.py; here are the options, the cutter that
+fills them and ``back``.
 
 Nothing here imports emulator.py or _hooks.py at the top: emulator.py imports this module.
 """
@@ -22,7 +23,8 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 from . import _abi, _split
 from ._client import Wait
 from ._journal import Journal, Point, Poke, Ring, pieces
-from .errors import ArgumentError, HostCrashed, HostError, HostTimeout, LibAzaharError, StateError
+from .errors import (ArgumentError, HostCrashed, HostError, HostTimeout, LibAzaharError, NeedsLazpyCore,
+                     StateError)
 from .inputs import Item
 
 if TYPE_CHECKING:
@@ -42,6 +44,11 @@ _NAME = re.compile(r"point-(\d+)(?:%s)?" % "|".join(re.escape(suffix) for suffix
 _DEAD_HOST = "needs a successful azh_boot"      # the host's refusal once a load has left it dead
 _BLACK = (None, 0, 0)                           # (rgb, width, height) of a lens that was never set
 _BOOT_TEXT = "boot with rewind=Rewind() to go back"
+# the system controls, by the worker op that changes each one
+_CONTROLS = frozenset(("lid_set", "battery_set", "power_press", "slider", "steps", "voice_mask", "tex_watch",
+                       "cheat_set"))
+# what a control without a getter is until it is set. The lid is in the states; battery and cheats are read
+_UNSET = {("slider",): (-1,), ("steps",): (-1, -1), ("voice_mask",): (0,), ("tex_watch",): (0,)}
 
 
 @dataclass(frozen=True)
@@ -141,6 +148,8 @@ class Rewinder(_split.Cutter):
         self._keep_files = False                # a close must not delete the points
         self._slow_told = False
         self._seen = self._look()
+        self._values: Dict[tuple, tuple] = dict(_UNSET)     # the controls as the host has them: {key: args}
+        self._unread = True                     # battery and cheats: to be read at the next point
 
     @property
     def _emu(self) -> "Emulator":
@@ -238,17 +247,20 @@ class Rewinder(_split.Cutter):
             self._drop(self.ring.clear())
             self._wanted, self._ran, self._pending = True, False, False
             self._last = self._end = None
+            self._unread = True
             return
         if kind == "camera":
             cam, rgb, width, height = args
             self._pictures[cam] = (rgb, width, height)
             if self._pending:           # from a refused run: the next before_part makes the break
                 return
+        if kind in _CONTROLS:
+            self._note(kind, args)      # also while a cut is pending: a later cutter's change must be journalled
         if kind in ("reg", "step", "reset"):
             self._break()
             if kind == "reset":
-                self._ran = False
-        elif kind in ("write", "camera", "nfc_place", "nfc_remove", "input"):
+                self._ran, self._unread = False, True
+        elif kind in _CONTROLS or kind in ("write", "camera", "nfc_place", "nfc_remove", "input"):
             if self._emu._frame_is_open():
                 self._break()
             elif kind != "input":               # input is in the next part's held state
@@ -256,6 +268,42 @@ class Rewinder(_split.Cutter):
                 if journal is not None:
                     journal.add_poke(self._emu.frame_total, kind, args)
                     self._weigh(journal)
+
+    # ---- the system controls ----
+    def _note(self, op: str, args: tuple) -> None:
+        """Keep what the host has after ``op``. The lid comes with a state and POWER is an event: neither is kept."""
+        if op in ("lid_set", "power_press"):
+            return
+        key = (op, args[0]) if op == "cheat_set" else (op,)
+        if op == "battery_set":
+            if key not in self._values:         # not read yet: the next point reads all three
+                return
+            args = tuple(old if new < 0 else new for old, new in zip(self._values[key], args))
+        self._values[key] = args
+
+    def _read_controls(self) -> None:
+        """Take in the battery and the cheat switches, which have getters; a core without them keeps none."""
+        request = self._emu._control
+        try:
+            battery = request("battery_get")
+            if battery:
+                self._values[("battery_set",)] = tuple(battery)
+        except NeedsLazpyCore:
+            pass
+        try:
+            for index in range(request("cheat_count") or 0):
+                self._values[("cheat_set", index)] = (index, request("cheat_get", index)[1])
+        except NeedsLazpyCore:
+            pass
+        self._unread = False
+
+    def _copy_controls(self) -> None:
+        """Make the emulator's own copies equal what was last sent."""
+        emu = self._emu
+        percent = self._values[("slider",)][0]
+        emu._slider = None if percent < 0 else percent / 100
+        if emu._voices is not None:
+            emu._voices._muted = self._values[("voice_mask",)][0]
 
     def run_ended(self, result: Any, samples: Any, rate: int) -> None:
         if result is not None and result.stopped_by == "guest_error":
@@ -289,8 +337,10 @@ class Rewinder(_split.Cutter):
         if info.frame_total != frame:       # the save ran frames that no journal holds
             self._break()
         size = sum(_file_bytes(path.parent / (path.name + suffix)) for suffix in SUFFIXES)
+        if self._unread:
+            self._read_controls()
         self.ring.add_point(Point(path, info.frame_total, size, _file_bytes(Path(f"{path}.sd")), dict(self._pictures),
-                                  Journal(info.frame_total)))
+                                  Journal(info.frame_total), dict(self._values)))
         self._drop(self.ring.evict(self.options.keep, self.options.max_mb * MB))
         self._wanted = False
         self._last = self._end = info.frame_total
@@ -379,8 +429,10 @@ class Rewinder(_split.Cutter):
             if not client.closed and not client.reply_pending:
                 # before anything that may raise: a ring left as it was would replay a forgotten future
                 self._settle(point, target, failure)
-                _split.changed(emu, "load", ())
-                emu._reapply_debug()
+                try:
+                    _split.changed(emu, "load", ())
+                finally:
+                    emu._reapply_debug()
         if failure is not None:
             raise client.annotate(StateError(f"the replay of frame {point.frame + 1} to {target} ended early "
                                              f"({failure}); now at frame {emu.frame_total}"))
@@ -400,16 +452,21 @@ class Rewinder(_split.Cutter):
             self._ran = now > point.frame
             self._last = self.ring.points[-1].frame if self.ring.points else None
         self._pending = False
+        self._copy_controls()
         self._seen = self._look()           # the load wrote the SD folder: not a change of the script's
 
     def _replay(self, point: Point, target: int) -> Optional[str]:
-        """Send the point's pictures, then its runs and pokes up to ``target``. Returns why it ended early, or None."""
+        """Send the point's pictures and controls, then its runs and pokes up to ``target``. Returns why it ended early,
+        or None."""
         emu = self._emu
         try:
             for cam in sorted({*self._pictures, *point.pictures}):
                 picture = point.pictures.get(cam, _BLACK)
                 if self._pictures.get(cam, _BLACK) != picture:      # a load keeps the pictures of now
                     self._poke("camera", (cam, *picture))
+            for key, args in point.controls.items():    # the load sent the host's newest values again
+                if self._values.get(key) != args:
+                    self._poke(key[0], args)
             for piece in pieces(point.journal, target, emu._held):
                 if isinstance(piece, Poke):
                     self._poke(piece.op, piece.args)
@@ -429,6 +486,8 @@ class Rewinder(_split.Cutter):
         if op == "camera":
             cam, rgb, width, height = args
             self._pictures[cam] = (rgb, width, height)
+        elif op in _CONTROLS:
+            self._note(op, args)
 
 
 def attach(emu: "Emulator", options: Rewind) -> None:
