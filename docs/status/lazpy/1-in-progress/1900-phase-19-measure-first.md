@@ -24,10 +24,12 @@ Each row of the phase 19 table has its answer and log in docs/research, and sect
 - 2026-12-24 19:57 row M4 answered ahead of the revision: an unencrypted `.cxi` boots and equals the `.3dsx`, a `.cia` is refused cleanly (`docs/research/cxi-boot.md`).
 - 2026-12-24 20:01 the real 3D scene still loads on the published core (picture read by the main session): the world is drawn at host frame 1669, the same frame in a repeat from a fresh folder with
   identical pictures. The screen still shows the flat game at that frame, so a run waits 180 more. A raw state there is 12,589,071 bytes, not the 3.9 MB of the plan. Loaded Mac: no speed figure counts.
+- 2026-12-24 20:02 the review is in (`docs/reviews/p19-review.md`): go with changes, 1 blocker, 12 SHOULD, 7 NIT, all accepted. The blocker: reading guest memory flushes the GPU cache, so the control
+  runs of "does saving change the run" were flushed too and the test could pass on a real difference. The planner's one revision started (opus, ad17784802b8f739a).
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:146`
-- Review: none yet (the roadmap's: `docs/reviews/roadmap-2-review.md`)
+- Review: `docs/reviews/p19-review.md`
 
 ## Lessons and notes
 - Needs the PC switched on. It can change the order of the phases after it (roadmap section 1).

@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-24 20:01
+asof: 2026-12-24 20:02
 ---
 # libazahar-py status: read this first
 
@@ -18,7 +18,7 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 ## Next
 - Nine phases for every remaining gap, planned, reviewed and revised on 2026-12-24 (`docs/plans/roadmap-2.md`): measure first; callbacks and video;
   rewind; debugging tools; game patches; release 1.7.0; one core rebuild (lid, battery, POWER, single sound channels); viewers; release 1.8.0.
-- Now, side by side: the reviews of the phase 19 plan (measure first) and the phase 20 plan (callbacks, freeze, keys, video). The real 3D scene for the speed tests still loads (checked 2026-12-24).
+- Now, side by side: the revision of the phase 19 plan (measure first) and the review of the phase 20 plan (callbacks, freeze, keys, video). The real 3D scene for the speed tests still loads (checked 2026-12-24).
 - Fixed on `main`, goes out with 1.7.0: the memory search skipped the linear heap, an area every app uses.
 
 ## Features
