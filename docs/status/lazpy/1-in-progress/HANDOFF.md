@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-24 21:06 (main loop)
+As of: 2026-12-24 21:07 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,7 +9,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-2200: review of the phase 22 plan (opus) | brief docs/briefs/p22-review.md | a1b2d3dad71871b7f | docs/reviews/p22-review.md is written |
+| laz-2200: the one revision of the phase 22 plan (opus) | docs/plans/phase-22.md rev 2, docs/briefs/p22-lanes.md | a1f4714e64ae69a09 | both files are written |
 | laz-2300: review of the phase 23 plan (opus) | brief docs/briefs/p23-review.md | a00ae40764965ab17 | docs/reviews/p23-review.md is written |
 | laz-1903: fast pictures on Windows (sonnet) | .claude/worktrees/p19-1903, the PC | ab2897500ff6f8c06 | /tmp/libazahar-py-p19-1903-report.md is complete |
 | laz-2000 lane L1: splitter (sonnet) | .claude/worktrees/p20-l1 | a8511551c0b1410c4 | /tmp/libazahar-py-p20-l1-report.md is complete |
