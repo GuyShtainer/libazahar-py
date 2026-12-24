@@ -6,7 +6,7 @@ Applies on top of 0026 with fuzz 0.
 
 --- a/src/citra_libretro/lazpy/textures.cpp
 +++ b/src/citra_libretro/lazpy/textures.cpp
-@@ -0,0 +1,196 @@
+@@ -0,0 +1,197 @@
 +// Copyright 2026 libazahar-py
 +// Licensed under GPLv2 or any later version
 +// Modified by libazahar-py, 2026: new file (patch 0030). Exports: lazpy_tex_watch, lazpy_tex_frame, lazpy_tex_list,
@@ -162,7 +162,8 @@ Applies on top of 0026 with fuzz 0.
 +    });
 +}
 +
-+// The list of the frame just run: at most `rows` rows of `row_words` words each, a longer row's rest zero. Returns the rows written.
++// The list of the frame just run: at most `rows` rows of `row_words` words each, a longer row's rest zero. Returns the
++// rows written.
 +extern "C" int lazpy_tex_list(uint32_t* out, uint32_t row_words, uint32_t rows, uint32_t* dropped) {
 +    if (out == nullptr || row_words == 0 || rows == 0 || dropped == nullptr) {
 +        return -3;
