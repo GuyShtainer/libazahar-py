@@ -90,6 +90,14 @@ def test_u7_set(cli) -> None:
     assert code == 2 and "cheat:three=on" in reply["error"]["message"] and len(calls(folder)) == 5, reply
 
 
+def test_b1_a_freeze_on_an_unmapped_address_applies_nothing(cli) -> None:
+    folder = started(cli, "u")
+    code, reply = cli("live", "set", "u", "battery=1", "freeze:0x00000000=00")
+    assert code == 2 and reply["error"]["class"] == "GuestMemoryError", reply
+    assert "freeze:0x00000000=00" in reply["error"]["message"] and not (folder / "calls.json").exists(), reply
+    assert cli("live", "status", "u")[0] == 0
+
+
 def test_u7_record(cli, tmp_path: Path) -> None:
     folder = started(cli, "f")
     film = str((tmp_path / "a.png").resolve())

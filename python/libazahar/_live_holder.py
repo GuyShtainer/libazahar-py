@@ -1187,20 +1187,23 @@ class Holder:
 
     def _set(self, args: Dict[str, Any]) -> Dict[str, Any]:
         """``live set``: all pairs are checked, then applied one by one from the next frame on; each but ``textures``
-        is a ``set-at`` line of the recipe."""
+        is a ``set-at`` line of the recipe. A freeze of a range that is not mapped is exit 2 and the session lives."""
         pairs = args.get("pairs")
         if not isinstance(pairs, list) or not pairs or not all(isinstance(pair, str) for pair in pairs):
             raise ArgumentError("set needs KEY=VALUE pairs")
         settings = [_settings.parse(pair) for pair in pairs]
         self._refuse_while_stopped()
-        _settings.check(settings, self.emu)
-        self._flush_pending()
+        try:
+            _settings.check(settings, self.emu, now=True)
+            self._flush_pending()
 
-        def note(setting: _settings.Setting) -> None:
-            if setting.key != "textures":
-                self._note_change("set-at", _settings.resolved(self.emu, setting))
+            def note(setting: _settings.Setting) -> None:
+                if setting.key != "textures":
+                    self._note_change("set-at", _settings.resolved(self.emu, setting))
 
-        _settings.apply_all(self.emu, settings, after=note)
+            _settings.apply_all(self.emu, settings, after=note)
+        except GuestMemoryError as exc:
+            return {**self._error_reply(exc, 2), "op": "set", "session": self.name}
         return self._debug_reply("set", applied=pairs, frame=self._session_frame() + 1)
 
     def _record(self, args: Dict[str, Any]) -> Dict[str, Any]:
