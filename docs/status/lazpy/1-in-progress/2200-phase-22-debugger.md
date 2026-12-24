@@ -27,6 +27,8 @@ The tests of the phase 22 entry pass on the Mac, and on Windows with GDB where d
 - 2026-12-24 20:59 the plan review started: opus, a1b2d3dad71871b7f, brief `docs/briefs/p22-review.md`.
 - 2026-12-24 21:07 the review is back: go with changes, 2 blockers (plan text only), 14 smaller findings, 7 nits, all accepted (`docs/reviews/p22-review.md`); the one revision started.
 - 2026-12-24 21:08 the PC has `arm-none-eabi-gdb.exe` (`C:/devkitPro/devkitARM/bin`, also on `D:`), so the GDB row can run there.
+- 2026-12-24 21:20 the plan is final (rev 2, 307d52b4), lane briefs `docs/briefs/p22-lanes.md`. Lanes S0 (a07ac9d1e732b0c17) and G1 (ab4ff8fc3b918bcad) started.
+- 2026-12-24 21:20 S0 (the code map) read and merged into `p22` with `p20`: "3 passed", the planted fault red (`docs/reviews/p22-s0-report.md`). Lanes D (disassembly) and B (call stack) started. capstone 5.0.7 is in `runs/p22/pylib` only.
 
 ## Pointers
 - Plan: `docs/plans/phase-22.md`; its section in the roadmap: `docs/plans/roadmap-2.md:201`

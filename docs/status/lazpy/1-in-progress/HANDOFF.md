@@ -1,30 +1,33 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-24 21:13 (main loop)
+As of: 2026-12-24 21:20 (main loop)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-2200: the one revision of the phase 22 plan (opus) | docs/plans/phase-22.md rev 2, docs/briefs/p22-lanes.md | a1f4714e64ae69a09 | both files are written |
 | laz-2300: the one revision of the phase 23 plan (opus) | docs/plans/phase-23.md rev 2, docs/briefs/p23-lanes.md | a1dc3d462d1e80d13 | both files are written |
-| laz-2000 lane L1: splitter (sonnet) | .claude/worktrees/p20-l1 | a8511551c0b1410c4 | /tmp/libazahar-py-p20-l1-report.md is complete |
-| laz-2000 lane L5: live hang (laz-1902), doctor (sonnet) | .claude/worktrees/p20-l5 | ac8950c9d7e48331b | /tmp/libazahar-py-p20-l5-report.md is complete |
+| laz-2000: phase 20 as-built review (opus) | read-only on p20 at e869fd4a | abc27a54ec2200ceb | /tmp/libazahar-py-p20-asbuilt-review.md is complete |
+| laz-2000 lane LV: live rows V2 to V4 (sonnet) | .claude/worktrees/p20-lv | a003d9e689ac9b0e1 | /tmp/libazahar-py-p20-lv-report.md is complete |
+| laz-2000 docs step (sonnet) | .claude/worktrees/p20-docs | a4d8067e48a728473 | /tmp/libazahar-py-p20-docs-report.md is complete |
+| laz-2200 lane G1: GDB server (sonnet) | .claude/worktrees/p22-g1 | ab4ff8fc3b918bcad | /tmp/libazahar-py-p22-g1-report.md is complete |
+| laz-2200 lane D: disassembly (sonnet) | .claude/worktrees/p22-d | aafe543b69798e94d | /tmp/libazahar-py-p22-d-report.md is complete |
+| laz-2200 lane B: call stack (sonnet) | .claude/worktrees/p22-b | a406673f46a3af00a | /tmp/libazahar-py-p22-b-report.md is complete |
 
-Lanes L2, L3, L4 and L6 are merged into `p20`; laz-1903 is merged into main (only its Mac speed is open, step 8). A report file in /tmp can exist before its lane is done: wait for the notification.
+All six build lanes of phase 20 are merged into `p20`. Branch `p22` (worktree .claude/worktrees/p22) holds p20 and lane S0. A whole fast test run on `p20` goes to runs/p20/main/fast-1.log.
+A report file in /tmp can exist before its lane is done: wait for the notification.
 Guy, 20:57: "keep working, we have much to do". If the usage limit cuts an agent, resume it with SendMessage and go on in the main session. No wake-up is scheduled; no job runs on GitHub.
 
 ## Next steps, in order
 Limits for this session (Guy 2026-12-24 19:45): "I give you 1 more expensive agent and 6 more cheap ones. So you can plan and do phases in parallel": 2 opus and
 12 sonnet or haiku at once. Keep both opus slots on real work. Guy's test rule for every brief (20:07): each test necessary, the set minimal, started from the quickest state.
-1. As each lane ends: read report and diff, merge (L1, L5 into p20), then the main session's wiring (docs/plans/phase-20.md section 4: `Hook` and `Recording` in `__all__`, `RunResult` text, USING, STATUS).
-   Check L1 against the five points L3 and L6 rely on (docs/reviews/p20-l3-report.md and p20-l6-report.md, "What the splitter must do"). `DEFAULT_EVERY` stays 1 (PC: 151.9 frames a second at the lowest); the Mac window confirms it. L2's skip line and USING text: docs/reviews/p20-l2-report.md.
-2. laz-1904: one `tools/state_times.py` run on the PC with the workdir on `C:` (the drive test is done, the USB disk is the main cause). Do it before phase 21's plan.
-3. When phase 22's revision is in: read it, then start its lanes S0, then D, B and G1 from `p20` (docs/briefs/p22-lanes.md). The PC has GDB. The wiring and G2 wait for phase 20's merge into main.
-4. When phase 23's revision is in: read it (docs/briefs/p23-lanes.md), then lanes A, B and D may start beside phase 20. Its two wirings and phase 22's run one after the other. Fix the ABI lines in roadmap-2.md and items 2300, 2500 (plan, section 6).
-5. Next opus work: the plan of phase 21 (rewind). It settles laz-1904 and the state kind first (docs/research/phase-19-measurements.md, M1).
-6. After the phase 20 lanes: LV (live rows, sonnet), the gates of docs/plans/phase-20.md, its docs step, one as-built review (opus).
-7. Private side test (sonnet, brief runs/p19/side/brief.md, not in git), alone on the PC. After it, delete the PC tree D:/lazpy/p8/p19, which holds a game and save copy (laz-1904 reads it before).
+1. Phase 20: merge LV and the docs step into `p20`, act on the as-built review, build the host in the p20 worktree (`make`; two fast tests need it), then the gates of docs/plans/phase-20.md: whole suite once on the Mac, the PC gate by the main session. Then merge `p20` into main; items 2000 and 1902 close with it.
+2. Phase 22: merge D, B and G1 into `p22`; the main session's wiring (docs/briefs/p22-lanes.md); then lane G2 (live rows). GDB on the PC: `C:/devkitPro/devkitARM/bin/arm-none-eabi-gdb.exe`, not the path in the brief.
+3. When phase 23's revision is in: read it (docs/briefs/p23-lanes.md), then lanes A, B and D may start. Its two wirings and phase 22's run one after the other. Fix the ABI lines in roadmap-2.md and items 2300, 2500 (plan, section 6).
+4. The next free opus slot: the plan of phase 21 (rewind), brief docs/briefs/p21-plan.md.
+5. `DEFAULT_EVERY` stays 1 (PC: 151.9 frames a second at the lowest); the Mac window (step 8) confirms it.
+6. laz-1904: the USB disk is the whole cause (file save 0.62 s on the SSD). It closes with phase 21's plan.
+7. Private side test (sonnet, brief runs/p19/side/brief.md, not in git), alone on the PC. After it, delete the PC tree D:/lazpy/p8/p19, which holds a game and save copy.
 8. Ask Guy when the Mac may be quiet for about 10 minutes, then run the Mac window (docs/plans/phase-19.md, section 4): M3 with the old and the new host (closes laz-1903), then M1. No lane builds or boots on the Mac meanwhile. Add the figures to docs/research/phase-19-measurements.md, then confirm section 1 of the roadmap by section 7 of that plan.
 9. At phase 19's clean-up, clear about 250 MB of spent runs with ClearCache: runs/p19/scene/ try1 to try3, seed-wrong-save, repeat. Keep seed, core and try4.
 When merging a lane: commit main first, merge with --no-ff and -m, search the report for private words, move it to docs/reviews/, remove the worktree, its branch and its in-use row, then Evidence, hours, commit.
@@ -33,7 +36,7 @@ Not granted: a push of new work, publishing, switching the PC's shared install (
 
 ## Waiting on Guy (only what blocks a step above)
 - The progress page online is from 2026-12-24 19:43 (version 1798134194-f0fb), before the nine phase items. Each publish needs his own yes; asked, no answer yet. It blocks nothing.
-- The PC has to stay on: lane L5 uses it now, then steps 2 and 7.
+- The PC has to stay on: steps 1, 2 and 7 use it.
 Ask later: delete GitHub's branches linux-ci and p9; why Windows Explorer on the PC grew to 52.8 GB twice (166 MB on 2026-12-24 18:15); `brew unpin openssl@3`; actionlint on the PC.
 Gen3D wasn't running: when it returns, tell it v1.6.0 is out, the PC has core lazpy.5, and its own save states need a check.
 The full list is generated into `docs/status/README.md`.
