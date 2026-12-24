@@ -11,6 +11,7 @@ from libazahar import _abi, _split, _worker
 from libazahar.emulator import Emulator
 from libazahar.errors import GuestError, HostCallError, HostError, StateError
 from libazahar.inputs import Buttons, Held
+from libazahar.wireless import Wireless
 from libazahar.results import MemoryFault, RunResult, Shot, StopInfo, WatchRow
 
 from test_audio import FakeLib
@@ -300,3 +301,10 @@ def test_u4h_changes_reach_the_cutters_and_quiet_runs_do_not(fake, tmp_path):
     assert [(kind, args) for kind, args in spy.seen("changed")][:1] == [("write", (4, b"a"))]
     assert [kind for kind, _ in spy.seen("changed")] == ["write", "input", "write", "load"]
     assert spy.seen("part_done")[0][0].held.buttons == int(Buttons.A)
+
+
+def test_u4i_a_copy_with_a_cutter_cannot_join_a_link(fake):
+    _split.attach(fake, Spy())
+    with pytest.raises(StateError, match="hook, freeze or recording"):
+        Wireless._join(object.__new__(Wireless), [fake])
+    assert not (fake._workdir / "host.map.ops").exists()         # refused before the worker is asked anything
