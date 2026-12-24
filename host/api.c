@@ -520,6 +520,7 @@ int azh_boot(const char *app, const char *state_or_null)
         azh_g.phase = AZH_PH_DEAD;
         return rc;
     }
+    azh__controls_app(app);             /* ABI 12: where its code is, for azh_write */
     azh_g.t_boot = mono_s();
     azh_g.phase = AZH_PH_BOOTED;        /* before the state boot: its warm-up frame needs it */
     if (state_or_null != NULL) {
@@ -801,7 +802,14 @@ int azh_write(uint32_t addr, uint32_t len, const void *buf)
 {
     int rc = memory_gate("azh_write");
 
-    return (rc != AZH_OK) ? rc : azh__mem_write(addr, len, buf);
+    if (rc != AZH_OK) {
+        return rc;
+    }
+    rc = azh__mem_write(addr, len, buf);
+    if (rc == AZH_OK) {
+        azh__controls_code_written(addr, len);      /* ABI 12: the new code runs at once */
+    }
+    return rc;
 }
 
 int azh_mem_probe(uint32_t addr, uint32_t pages, void *bitmap)

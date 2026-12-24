@@ -9,6 +9,7 @@
 #include <dlfcn.h>
 #endif
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "azh_internal.h"
@@ -78,6 +79,9 @@ static struct {
 
 static void (*real_run)(void);          /* retro_run while textures are watched, else NULL */
 
+static int (*core_break)(int op, uint32_t addr);        /* lazpy_break (lazpy.4), for code writes; NULL before */
+static uint32_t code_start = AZH_CODE_BASE, code_end = AZH_CODE_END;
+
 /* the core's retro_run while watching: a new list for every new frame (not for the rest of a stopped one) */
 static void run_with_tex(void)
 {
@@ -111,6 +115,8 @@ void azh__controls_forget(void)
     kept.mask_set = 0;
     kept.watch = 0;
     memset(kept.cheat, 0, sizeof kept.cheat);
+    code_start = AZH_CODE_BASE;
+    code_end = AZH_CODE_END;
 }
 
 /* one part: 1 bound, 0 absent, -1 only some of its exports */
@@ -137,12 +143,16 @@ static int bind_part(void *handle, const part_t *p)
 
 int azh__controls_bind(void *core_handle, const char **bad)
 {
+    void *br;
     int i;
 
     assert(core_handle != NULL && bad != NULL);
     memset(&fn, 0, sizeof fn);
     real_run = NULL;                    /* a new core: nothing of the old one is put back */
     azh__controls_forget();
+    br = dlsym(core_handle, "lazpy_break");     /* dbg.c checks that its whole group is there */
+    core_break = NULL;
+    memcpy(&core_break, &br, sizeof br);
     for (i = 0; i < PARTS; i++) {
         if (bind_part(core_handle, &parts[i]) < 0) {
             *bad = parts[i].all;
@@ -474,4 +484,31 @@ int azh__controls_drain(int *core_rc)
     }
     *core_rc = fn.drain();
     return 1;
+}
+
+void azh__controls_app(const char *app)
+{
+    uint8_t head[AZH_APP_HEADER_BYTES];
+    size_t n = 0u;
+    FILE *f;
+
+    assert(app != NULL);
+    f = fopen(app, "rb");
+    if (f != NULL) {
+        n = fread(head, 1, sizeof head, f);
+        (void)fclose(f);
+    }
+    azh__code_range(head, n, &code_start, &code_end);
+    assert(code_start < code_end);
+    azh_log(AZH_LOG_INFO, "app code 0x%08x..0x%08x", code_start, code_end);
+}
+
+/* lazpy_break clears the translated code of all cores for every operation, also for an address that is not in its list,
+ * and leaves the list alone. So a delete of 0xFFFFFFFC, which no breakpoint can have as a use, only makes the guest run
+ * the new bytes. The result says nothing (the address is not listed) and is ignored. */
+void azh__controls_code_written(uint32_t addr, uint32_t len)
+{
+    if (core_break != NULL && azh__range_hit(addr, len, code_start, code_end)) {
+        (void)core_break(AZH_DBG_DEL, 0xFFFFFFFCu);
+    }
 }

@@ -55,5 +55,8 @@ void azh__controls_reapply(void);       /* send what the caller has set again: a
 void azh__controls_forget(void);        /* azh_close: nothing is kept */
 /* 0: the core has no lazpy_drain. 1: it was called and *core_rc is what it returned (0 drained, -5 stopped, -2 not in 5 s). */
 int azh__controls_drain(int *core_rc);
+void azh__controls_app(const char *app);        /* at boot: keep the code range of the app file */
+/* after a good guest write: when it touches the app's code, drop the core's translated code */
+void azh__controls_code_written(uint32_t addr, uint32_t len);
 
 #endif
