@@ -1081,7 +1081,8 @@ with Emulator("app.3dsx", "runs/hooks") as emu:
 - `step()` calls no callbacks. `on_frame` is not called for a frame a debug stop left open, or for the frame of a
   guest exit.
 - While a hook, freeze or recording is there, `run` is sent to the emulator in parts, and `host.log` gets one
-  `batch frames=` line for each part. Such a copy cannot join a `Wireless` link, and a copy in a link cannot take one.
+  `batch frames=` line for each part. A watch list too big for one run may be accepted when the run is in parts. Such a
+  copy cannot join a `Wireless` link, and a copy in a link cannot take one.
 
 ## 12i. Freeze and keys
 
@@ -1105,7 +1106,8 @@ with Emulator("app.3dsx", "runs/keys", elf="app.elf") as emu:
 ```
 
 Key names, in any case: `A B X Y L R ZL ZR START SELECT UP DOWN LEFT RIGHT`, and `HOME` with `home=True`. `press` and
-`release` also take `Buttons` values. They act from the next frame, like `set_input`.
+`release` also take `Buttons` values. They act from the next frame, like `set_input`. Spaces around `+` are fine
+(`"A + B"`).
 
 `freeze(target, value, *, size=4)` keeps a value in guest memory (our core only, as `memory`). `target` is an address
 or a symbol name, as for `memory`. `value` is an `int` of `size` bytes (1, 2, 4 or 8; signed or unsigned) or `bytes`,
@@ -1141,17 +1143,24 @@ with Emulator("app.3dsx", "runs/film") as emu:
 `record(path, *, screens="both", every=1, audio=True, ffmpeg=None, timeout=30.0)`:
 
 - `path` ends in `.mp4`, `.mkv`, `.mov` or `.webm`, which need **your own ffmpeg** (none is shipped), or in `.png`,
-  which needs nothing. ffmpeg is taken from `ffmpeg=`, else `LAZ_FFMPEG`, else `PATH`. With none, `HostError`.
+  which needs nothing. ffmpeg is taken from `ffmpeg=`, else `LAZ_FFMPEG`, else `PATH`; a name without a folder
+  (`ffmpeg="ffmpeg"`) is looked up on `PATH`. With none, `HostError`.
 - A `.png` is an animated PNG, with the sound in `<name>.wav` beside it (`Recording.audio_path`). An older file of that
   name is replaced. A long animated PNG is big.
 - `screens`: `"both"` (400x480, the bottom screen centred), `"top"` (400x240) or `"bottom"` (320x240). Left eye only.
 - `every=N` keeps one picture for every N frames; the film still plays at the console's speed.
-- Sound stays in step with the picture. Where the app's sound is off, and for frames that ran outside `run` (`step()`,
+- Sound stays in step with the picture. With `every` above 1 a short silence may be placed up to `every` frames early or
+  late; the length stays right. The sound of one `run` is held in memory until it ends (about 470 MB for an hour of
+  guest time), so film long scenes in several runs. Where the app's sound is off, and for frames that ran outside `run` (`step()`,
   a save's extra frames), the recording has silence.
 - No picture is dropped. A slow encoder makes the run wait; `.webm` is slow.
 - `recording.frames` counts the pictures added. In a `.png`, equal pictures in a row are stored once and shown longer.
-- An ffmpeg that dies, takes no picture for `timeout` seconds, or stops writing while it finishes raises `HostError`.
-  The unfinished files are removed, and an older file of that name stays.
+- An ffmpeg that dies, takes no picture for `timeout` seconds, or stops writing while it finishes raises `HostError`,
+  and so does a full disk; `stop()` then says it once more. The unfinished files are removed, and an older file of that
+  name stays.
+- If only the last rename fails (the old film is open in a player), the finished film is kept as `<name>.lazpy-*` and
+  the error names it. The `.wav` takes its name before the `.png`.
+- A `citra_resolution_factor` other than 1 without `stereo=True` is refused (`ArgumentError`).
 - `close()`, a guest exit or a crash of the emulator finishes the file with the frames so far; if that fails, you get a
   `RuntimeWarning`, and `stop()` raises. With no frame recorded, no file is written.
 - A killed script can leave temporary files (`<name>.lazpy-*`) beside the target.
