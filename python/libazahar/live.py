@@ -984,10 +984,7 @@ class LiveSession:
         return reply
 
     def _back_reply(self, frames: int) -> Dict[str, Any]:
-        try:
-            return self._new_op("back", {"frames": frames}, "back", needed=9)
-        except ArgumentError as exc:                # only the restart message: exit 13 for this verb (phase 26)
-            raise HostError(str(exc)) from exc
+        return self._new_op("back", {"frames": frames}, "back", needed=9)
 
     def backtrace(self, tid: Optional[int] = None, *, limit: int = 64) -> Tuple[Frame, ...]:
         """The calls that led to where thread ``tid`` is now, innermost first (``Emulator.backtrace``). Protocol 9."""

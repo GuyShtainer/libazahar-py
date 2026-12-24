@@ -134,3 +134,14 @@ def test_u7_rewind_and_back(cli, tmp_path: Path) -> None:
     assert {key: reply[key] for key in ("op", "frame", "segment", "stale", "frame_total")} == \
         {"op": "back", "frame": 3, "segment": 1, "stale": True, "frame_total": 3}
     assert calls(folder)[-1] == ["back", 2]
+
+
+@pytest.mark.parametrize("words", [("back", "old", "1"), ("set", "old", "lid=closed"), ("backtrace", "old"),
+                                   ("record", "old", "film.mkv")])
+def test_u8_a_new_verb_on_an_older_session(cli, words) -> None:
+    assert cli("live", "start", "old", cli.app)[0] == 0
+    config = live.live_root() / "old" / "session.json"
+    config.write_text(json.dumps({**json.loads(config.read_text()), "protocol": 8}))
+    code, reply = cli("live", *words)
+    assert code == 2 and reply["error"]["message"] == \
+        f"{words[0]} needs live protocol 9: restart the session: it runs older code", reply
