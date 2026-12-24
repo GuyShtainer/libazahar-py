@@ -1,21 +1,18 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-24 17:56 (main loop)
+As of: 2026-12-24 18:02 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-- laz-1700, main: publishing v1.6.0 (step 1 below; GitHub's runs on 778ab2f2 are read). If this line is still here in a new session, look first at `gh release view v1.6.0` and `git ls-remote --tags origin`.
+- laz-1700, main: v1.6.0 is pushed and tagged (5bc6e49c) and its draft release is checked; it is not public yet unless `gh release view v1.6.0 --json isDraft` says false.
 
 ## Next steps, in order
-1. First read GitHub's test runs on main at 778ab2f2 (`gh run list`): they had just started when this session ended, and must be green.
-   Then publish v1.6.0 (Guy's yes is in item 1700). Commit everything first, then no commit until the tag:
-   `sh runs/p17/stage.sh` (only the build-files line of SHA256SUMS may change), `sh runs/p17/pre.sh runs/p17/pre3 < runs/p16/bin/needles.txt` (the known 37 history hits
-   are the only FAIL allowed), `bash runs/p17/push.sh v1.6.0`, `bash runs/p17/publish.sh draft`, `bash runs/p17/publish.sh go`. The refusals were tried, the real run was not.
-   A change in core/, host/, the Makefile, NOTICES or the release notes needs a new look by the release-legal-audit agent first.
-2. The publish commit P3: `python3 -I runs/p17/p3.py '<Mac clone result, from item 1700>'` writes the texts in README, STATUS, docs/CI.md and the CI example. Read the diff, run the docs
+1. Make the checked draft public: `bash runs/p17/publish.sh go` (Guy's yes is in item 1700; the permission check stopped it on 2026-12-24, so he allows the command himself).
+   Commits are fine again: the tag is set. Nothing in the 14 files may change.
+2. The publish commit P3: `python3 -I runs/p17/p3.py '"1698 passed, 0 failed, 32 skipped"'` writes the texts in README, STATUS, docs/CI.md and the CI example. Read the diff, run the docs
    tests, commit, push with push.sh.
 3. Row 13, the checks on the tag (docs/plans/phase-14.md section 4): run the workflows test-windows-live and macos-live on v1.6.0 with `host: release`, then `host: build`.
 4. When the PC is on again (Guy shut it down on 2026-12-23): the PC's fresh clone from GitHub at v1.6.0, `clone_check --no-build`. Ask 3DS-MCP before any PC restart.
