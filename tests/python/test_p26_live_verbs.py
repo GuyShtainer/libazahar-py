@@ -180,6 +180,15 @@ def test_u7_stems(cli, tmp_path: Path, monkeypatch) -> None:
     assert code == 13 and "rewind points" in reply["error"]["message"] and not (tmp_path / "no").exists(), reply
 
 
+def test_s3_stems_without_drain_frames_is_in_the_recipe(cli, tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("LAZ_FAKE_DRAIN", "0")
+    folder = started(cli, "z")
+    assert cli("live", "stems", "z", tmp_path / "out", "--frames", "30")[0] == 0
+    assert "# stems ran at frame 3, no drain frames" in (folder / "recipe-1.txt").read_text().splitlines()
+    recipe = cli("live", "recipe", "z")[1]
+    assert recipe["frames"] == 3 and any("SD card stays" in caveat for caveat in recipe["caveats"]), recipe
+
+
 def test_u7_status_values(cli, monkeypatch) -> None:
     monkeypatch.setenv("LAZ_FAKE_NO_CYCLES", "1")
     folder = started(cli, "v")

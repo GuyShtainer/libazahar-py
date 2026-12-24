@@ -62,6 +62,7 @@ RESET_CAVEAT = ("this segment starts at a reset: the replay is a fresh boot with
                 "matches only where a reset equals a boot from that SD")
 FREEZE_CAVEAT = ("a freeze is carried over a reset or load-state: its address must be mapped at frame 1 of the replay, "
                  "else the replay stops with an error")
+STEMS_CAVEAT = "stems ran here: what its passes wrote to the SD card stays, and the replay does not run them"
 MOTION_FIELDS = ("accel_x", "accel_y", "accel_z", "gyro_x", "gyro_y", "gyro_z")
 GYRO_CAVEAT = ("the gyro replays only roughly (the core scales it by wall-clock frame time): compare gyro lines by sign, "
                "accel lines exactly (USING section 6b)")
@@ -1320,7 +1321,7 @@ class Holder:
 
     def _stems(self, args: Dict[str, Any]) -> Dict[str, Any]:
         """``live stems``: ``Voices.stems``. Its state save drains frames as ``save-state`` does; the recipe says which,
-        also when a pass fails."""
+        also when a pass fails. Unless it was refused, it also says that stems ran, with no drain frames too."""
         self._refuse_while_stopped()
         folder = args.get("folder")
         if not isinstance(folder, str) or not folder:
@@ -1330,18 +1331,24 @@ class Holder:
                              "start a session without --rewind")
         assert self.recipe is not None
         self._flush_pending()
-        before, ran = self._session_frame(), False
+        before, ran, refused = self._session_frame(), False, False
         try:
             made = self.emu.voices.stems(folder, args.get("frames", 600))
             ran = True
+        except (ArgumentError, StateError, NeedsLazpyCore):
+            refused = True                                  # before the first pass
+            raise
         except HostError as exc:                            # e.g. a file that cannot be written: not the emulator's end
             if self.emu.closed:
                 raise
             return {**self._error_reply(exc, 13), "op": "stems", "session": self.name}
         finally:
             drained = 0 if self.emu.closed else self._session_frame() - before
-            if drained > 0:
-                self.recipe.comment(f"stems drain frames {before + 1}..{before + drained} not exact")
+            if drained > 0 or not refused:
+                self.recipe.comment(f"stems drain frames {before + 1}..{before + drained} not exact" if drained > 0
+                                    else f"stems ran at frame {before}, no drain frames")
+                if f"# caveat: {STEMS_CAVEAT}" not in self.recipe.comments():
+                    self.recipe.comment(f"caveat: {STEMS_CAVEAT}")
                 self._flush_recipe()
             if ran or drained > 0:
                 self._guest_moved()
