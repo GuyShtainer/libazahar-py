@@ -98,6 +98,15 @@ def test_b1_a_freeze_on_an_unmapped_address_applies_nothing(cli) -> None:
     assert cli("live", "status", "u")[0] == 0
 
 
+def test_s1_a_freeze_carried_over_a_reset_is_a_caveat(cli) -> None:
+    started(cli, "c")
+    live.attach("c").set({"freeze:0x10000000": b"\x01"})
+    assert cli("live", "reset", "c")[0] == 0 and cli("live", "do", "c", "wait 2", "--embed", "none")[0] == 0
+    recipe = cli("live", "recipe", "c")[1]
+    assert "1:freeze:0x10000000=01" in recipe["command"], recipe
+    assert any("mapped at frame 1" in caveat for caveat in recipe["caveats"]), recipe
+
+
 def test_u7_record(cli, tmp_path: Path) -> None:
     folder = started(cli, "f")
     film = str((tmp_path / "a.png").resolve())

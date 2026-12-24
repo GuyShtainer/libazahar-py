@@ -60,6 +60,8 @@ EXIT_OF_REASON = {"stopped": 0, "idle": 0, "alone": 0, "exited": 10, "fault": 11
                   "console": 13, "boot-failed": 3, "bad-argument": 2}
 RESET_CAVEAT = ("this segment starts at a reset: the replay is a fresh boot with the SD card the reset copied, so it "
                 "matches only where a reset equals a boot from that SD")
+FREEZE_CAVEAT = ("a freeze is carried over a reset or load-state: its address must be mapped at frame 1 of the replay, "
+                 "else the replay stops with an error")
 MOTION_FIELDS = ("accel_x", "accel_y", "accel_z", "gyro_x", "gyro_y", "gyro_z")
 GYRO_CAVEAT = ("the gyro replays only roughly (the core scales it by wall-clock frame time): compare gyro lines by sign, "
                "accel lines exactly (USING section 6b)")
@@ -468,6 +470,7 @@ class Holder:
                   f"core: {self.core}",
                   f"# caveat: {FIXED_INPUT_CAVEAT}",
                   *([f"# caveat: {RESET_CAVEAT}"] if reset_sd is not None else []),
+                  *([f"# caveat: {FREEZE_CAVEAT}"] if any(pair.startswith("freeze:") for pair in kept) else []),
                   "# frame buttons touch_x touch_y touch_down circle_x circle_y [cstick_x cstick_y [accel_x accel_y accel_z "
                   "gyro_x gyro_y gyro_z]]"]
         self.recipe = Recipe(self.dir / f"recipe-{self.segment}.txt", header, base)
