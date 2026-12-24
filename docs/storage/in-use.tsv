@@ -106,7 +106,11 @@ runs/p18	laz-1800 roadmap working notes	2026-12-24	roadmap phases closed
 runs/p19	laz-1900 phase 19 working notes and logs	2026-12-24	phase 19 closed
 .claude/worktrees/p20	laz-2000 phase 20 integration branch, step S0	2026-12-24	phase 20 is merged
 runs/p20	laz-2000 phase 20 working notes and logs	2026-12-24	phase 20 closed
-.claude/worktrees/p20-l1	laz-2000 phase 20 lane l1	2026-12-24	the lane is merged into p20
-.claude/worktrees/p20-l5	laz-2000 phase 20 lane l5	2026-12-24	the lane is merged into p20
-/tmp/libazahar-py-p20-l1-report.md	laz-2000 phase 20 lane l1 report	2026-12-24	moved to docs/reviews at the merge
-/tmp/libazahar-py-p20-l5-report.md	laz-2000 phase 20 lane l5 report	2026-12-24	moved to docs/reviews at the merge
+.claude/worktrees/p22	laz-2200 phase 22 integration branch	2026-12-24	phase 22 is merged
+.claude/worktrees/p22-g1	laz-2200 phase 22 lane g1	2026-12-24	the lane is merged into p22
+.claude/worktrees/p22-d	laz-2200 phase 22 lane d	2026-12-24	the lane is merged into p22
+.claude/worktrees/p22-b	laz-2200 phase 22 lane b	2026-12-24	the lane is merged into p22
+.claude/worktrees/p20-lv	laz-2000 phase 20 live rows	2026-12-24	the lane is merged into p20
+.claude/worktrees/p20-docs	laz-2000 phase 20 docs step	2026-12-24	the lane is merged into p20
+runs/p22	laz-2200 phase 22 lane logs, capstone	2026-12-24	phase 22 closed
+/tmp/libazahar-py-p22-g1-report.md	agent report	2026-12-24	moved to docs/reviews when it is read
