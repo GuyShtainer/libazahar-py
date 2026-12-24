@@ -31,6 +31,7 @@ Each row of the phase 19 table has its answer and log in docs/research, and sect
 - 2026-12-24 20:09 M6 on the Mac (lane W, `tests/p19_codewrite.py`, `docs/reviews/p19-w-report.md`): a written instruction reads back at once but is not used until a breakpoint is added and removed; undone the same way; planted fault red. Windows is still to run, so roadmap 3.5's detour stays for now.
 - 2026-12-24 20:11 lane B merged (`tools/scenes.py`, `tools/quiet_run.py`, 11 unit tests passed, all four scenes boot, planted fault red; `docs/reviews/p19-b-report.md`); its Windows branch has not run. Lanes T1 to T3 started.
 - 2026-12-24 20:12 lane P: the PC tree `D:/lazpy/p8/p19` is ready (published files checked by sum, quickstart passed, the real scene's 28 files complete but not booted there); report in `runs/p19/pc/report.md` (not in git).
+- 2026-12-24 20:14 M6 on the PC (run 20:12:52 to 20:12:54, rc 0, PASS): the same answer and the same rows as the Mac, so it holds on x64 and arm64. Roadmap 3.5's route through the breakpoint list is needed and stays; the fix in the write export is not a must-have of phase 25. Not known: whether the add or the remove does it.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:146`
