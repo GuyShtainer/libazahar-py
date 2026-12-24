@@ -12,6 +12,8 @@ import pytest
 
 from libazahar import _unwind
 from libazahar._code import Code
+from libazahar.errors import GuestMemoryError
+from libazahar.results import Registers
 from test_p22_code import _CALL, ELF, _run
 
 _FDE = re.compile(r" FDE cie=\S+ pc=([0-9a-f]+)\.\.")
@@ -72,3 +74,37 @@ def test_cfi_rows_equal_readelf(code: Code) -> None:
     print(f"CFI rows compared: {rows}")
     assert rows > 1000
     assert not wrong, f"{len(wrong)} of {rows}: {wrong[:5]}"
+
+
+def test_prologue_reader_equals_cfi_at_every_return_address(code: Code, listing: str) -> None:
+    compared = guessed = 0
+    failed: Dict[str, int] = {}
+    for address in (ret - 1 for ret in _returns(listing)):
+        rule = _unwind._rule_at(code, address)
+        if rule is None:
+            continue
+        function = code.function_at(address)
+        found = _unwind._read_prologue(code, function, address)
+        compared += 1
+        expected = (rule.cfa_reg, rule.cfa_offset, {number: -offset for number, offset in rule.saved.items()})
+        if found is not None:
+            saved = dict(found.saved)
+            if found.lr is not None:
+                saved[14] = found.lr
+            guessed += not found.sure
+            if (13, found.depth, saved) == expected:
+                continue
+        failed[function.name] = failed.get(function.name, 0) + 1
+    print(f"return addresses with rules: {compared}, guessed: {guessed}, not equal or without an answer: {failed}")
+    assert compared > 1000
+    assert set(failed) <= {"archive_rename"}
+
+
+@pytest.mark.parametrize("name, offset", [("memcpy", 0xD8), ("memcpy", 0xFC), ("strchr", 0xB0), ("strchr", 0x108),
+                                          ("strchr", 0x128)])
+def test_early_exit_after_a_push_in_the_text(code: Code, listing: str, name: str, offset: int) -> None:
+    address = _symbol(code, name) + offset
+    assert re.search(rf"^\s*{address:x}:\t.*\tbx(eq)?\tlr", listing, re.MULTILINE), "no bx lr there any more"
+    found = _unwind._read_prologue(code, code.function_at(address), address)
+    assert found is not None
+    assert (found.depth, found.lr, found.sure) == (0, None, True)

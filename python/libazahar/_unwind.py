@@ -193,3 +193,325 @@ def _rule_at(code: Code, addr: int) -> Optional[_Rule]:
         return None
     fde = fdes[index]
     return fde.rules[bisect_right(fde.addrs, addr) - 1]
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The prologue reader: what one instruction does to sp, lr and the flow
+
+
+class _Op(NamedTuple):
+    """``delta``: bytes sp moves down (None: a write the reader does not know). ``pushed``/``popped``: registers it
+    stores below or loads from the old sp, lowest address first. ``flow``: "next", "branch", "end" or "table"."""
+
+    size: int
+    delta: Optional[int] = 0
+    pushed: Tuple[int, ...] = ()
+    popped: Tuple[int, ...] = ()
+    lr_lost: bool = False
+    flow: str = "next"
+    target: int = 0
+    conditional: bool = False
+
+
+def _signed(value: int, bits: int) -> int:
+    return value - (1 << bits) if value & (1 << (bits - 1)) else value
+
+
+def _registers(mask: int) -> Tuple[int, ...]:
+    return tuple(index for index in range(16) if mask >> index & 1)
+
+
+def _write_to(register: int, size: int = 4, conditional: bool = False) -> _Op:
+    """An instruction that puts a value the reader does not know into ``register``."""
+    return _Op(size, delta=None if register == _SP else 0, lr_lost=register == _LR, conditional=conditional)
+
+
+def _decode_thumb(half: int, following: Optional[int], addr: int) -> _Op:
+    if half & 0xF800 == 0xF000 and following is not None and following & 0xF800 in (0xF800, 0xE800):
+        return _Op(4, lr_lost=True)
+    if half & 0xFE00 == 0xB400:
+        pushed = _registers((half & 0xFF) | (0x4000 if half & 0x100 else 0))
+        return _Op(2, delta=4 * len(pushed), pushed=pushed)
+    if half & 0xFE00 == 0xBC00:
+        popped = _registers((half & 0xFF) | (0x8000 if half & 0x100 else 0))
+        return _Op(2, delta=-4 * len(popped), popped=popped, flow="end" if half & 0x100 else "next")
+    if half & 0xFF00 == 0xB000:
+        amount = (half & 0x7F) * 4
+        return _Op(2, delta=amount if half & 0x80 else -amount)
+    if half & 0xFC00 == 0x4400:
+        kind, source = half >> 8 & 3, half >> 3 & 15
+        dest = (half & 7) | (half >> 4 & 8)
+        if kind == 3:
+            return _Op(2, lr_lost=True) if half & 0x80 else _Op(2, flow="end")
+        if kind == 1:
+            return _Op(2)
+        if dest == _PC:
+            return _Op(2, flow="end" if source == _LR else "table")
+        return _write_to(dest, size=2)
+    if half & 0xF000 == 0xD000:
+        condition = half >> 8 & 15
+        if condition == 15:
+            return _Op(2)
+        if condition == 14:
+            return _Op(2, flow="end")
+        return _Op(2, flow="branch", target=addr + 4 + _signed(half & 0xFF, 8) * 2, conditional=True)
+    if half & 0xF800 == 0xE000:
+        return _Op(2, flow="branch", target=addr + 4 + _signed(half & 0x7FF, 11) * 2)
+    return _Op(2)
+
+
+def _decode_arm(word: int, addr: int) -> _Op:
+    condition = word >> 28
+    if condition == 15:
+        return _Op(4, lr_lost=word & 0xFE000000 == 0xFA000000)
+    conditional = condition != 14
+    group = word >> 25 & 7
+    rn, rd = word >> 16 & 15, word >> 12 & 15
+    if word & 0x0FFFFFF0 == 0x012FFF10:
+        return _Op(4, flow="end", conditional=conditional)
+    if word & 0x0FFFFFF0 == 0x012FFF30:
+        return _Op(4, lr_lost=True, conditional=conditional)
+    if group == 5:
+        if word & 0x01000000:
+            return _Op(4, lr_lost=True, conditional=conditional)
+        return _Op(4, flow="branch", target=addr + 8 + _signed(word & 0xFFFFFF, 24) * 4, conditional=conditional)
+    if group in (0, 1):
+        return _decode_arm_data(word, conditional)
+    if group in (2, 3):
+        return _decode_arm_single(word, conditional)
+    if group == 4:
+        return _decode_arm_block(word, conditional)
+    return _decode_arm_coprocessor(word, conditional)
+
+
+def _decode_arm_data(word: int, conditional: bool) -> _Op:
+    """Data processing, multiplies, the extra loads and stores, and the miscellaneous instructions."""
+    immediate = bool(word & 0x02000000)
+    rn, rd = word >> 16 & 15, word >> 12 & 15
+    if not immediate and word & 0x90 == 0x90:
+        if word & 0x60:
+            return _decode_arm_extra(word, conditional)
+        lost = _LR in (rn, rd)
+        return _Op(4, delta=None if _SP in (rn, rd) and not word & 0x01000000 else 0, lr_lost=lost,
+                   conditional=conditional)
+    opcode, sets_flags = word >> 21 & 15, bool(word & 0x00100000)
+    if 8 <= opcode <= 11:
+        if sets_flags or rd == _PC:
+            return _Op(4)
+        return _write_to(rd, conditional=conditional)
+    if rd == _PC:
+        source = word & 15
+        if opcode == 13 and not immediate and source == _LR:
+            return _Op(4, flow="end", conditional=conditional)
+        return _Op(4, flow="table", conditional=conditional)
+    if rd == _SP and rn == _SP and immediate and opcode in (2, 4):
+        rotate = (word >> 8 & 15) * 2
+        value = word & 0xFF
+        value = (value >> rotate | value << (32 - rotate)) & 0xFFFFFFFF
+        return _Op(4, delta=value if opcode == 2 else -value, conditional=conditional)
+    return _write_to(rd, conditional=conditional)
+
+
+def _decode_arm_extra(word: int, conditional: bool) -> _Op:
+    """``ldrh``, ``strh``, ``ldrsb``, ``ldrsh``, ``ldrd`` and ``strd``."""
+    pre, up, immediate = word >> 24 & 1, word >> 23 & 1, word >> 22 & 1
+    load, kind = word >> 20 & 1, word >> 5 & 3
+    rn, rt = word >> 16 & 15, word >> 12 & 15
+    double = not load and kind in (2, 3)
+    loaded = (rt, rt + 1) if double and kind == 2 else (rt,) if load else ()
+    delta: Optional[int] = 0
+    pushed: Tuple[int, ...] = ()
+    popped: Tuple[int, ...] = ()
+    if rn == _SP and (not pre or word >> 21 & 1):
+        amount = (word >> 4 & 0xF0) | (word & 15)
+        delta = None if not immediate else -amount if up else amount
+        if double and kind == 3 and pre and not up:
+            pushed = (rt, rt + 1)
+        elif not pre and up:
+            popped = loaded
+    if _SP in loaded:
+        delta = None
+    return _Op(4, delta=delta, pushed=pushed, popped=popped, lr_lost=_LR in loaded and _LR not in popped,
+               conditional=conditional)
+
+
+def _decode_arm_single(word: int, conditional: bool) -> _Op:
+    """``ldr``, ``str``, their byte forms, and the media instructions that share the group."""
+    register_offset, pre, up = word >> 25 & 1, word >> 24 & 1, word >> 23 & 1
+    byte, load = word >> 22 & 1, word >> 20 & 1
+    rn, rt = word >> 16 & 15, word >> 12 & 15
+    if register_offset and word & 0x10:
+        return _write_to(rt, conditional=conditional)
+    delta: Optional[int] = 0
+    pushed: Tuple[int, ...] = ()
+    popped: Tuple[int, ...] = ()
+    if rn == _SP and (not pre or word >> 21 & 1):
+        amount = word & 0xFFF
+        delta = None if register_offset else -amount if up else amount
+        if not byte and not load and pre and not up:
+            pushed = (rt,)
+        elif not byte and load and not pre and up:
+            popped = (rt,)
+    flow = "next"
+    if load and rt == _PC:
+        flow = "table" if rn == _PC and register_offset else "end"
+    if load and rt == _SP:
+        delta = None
+    return _Op(4, delta=delta, pushed=pushed, popped=popped, flow=flow,
+               lr_lost=bool(load) and rt == _LR and not popped, conditional=conditional)
+
+
+def _decode_arm_block(word: int, conditional: bool) -> _Op:
+    """``ldm`` and ``stm``, ``push`` and ``pop``."""
+    pre, up, writeback, load = word >> 24 & 1, word >> 23 & 1, word >> 21 & 1, word >> 20 & 1
+    rn = word >> 16 & 15
+    regs = _registers(word & 0xFFFF)
+    flow = "end" if load and _PC in regs else "next"
+    delta: Optional[int] = 0
+    pushed: Tuple[int, ...] = ()
+    popped: Tuple[int, ...] = ()
+    if rn == _SP and writeback:
+        delta = -4 * len(regs) if up else 4 * len(regs)
+        if not load and pre and not up:
+            pushed = regs
+        elif load and up and not pre:
+            popped = regs
+    if load and _SP in regs:
+        delta = None
+    return _Op(4, delta=delta, pushed=pushed, popped=popped, flow=flow,
+               lr_lost=bool(load) and _LR in regs and not popped, conditional=conditional)
+
+
+def _decode_arm_coprocessor(word: int, conditional: bool) -> _Op:
+    """``vpush``, ``vpop`` and the other VFP moves; ``svc`` changes neither sp nor the user lr."""
+    if word & 0x0F000000 == 0x0F000000:
+        return _Op(4)
+    rn, rd = word >> 16 & 15, word >> 12 & 15
+    if word & 0x0FE00000 == 0x0C400000:
+        return _Op(4, lr_lost=bool(word & 0x00100000) and _LR in (rn, rd), conditional=conditional)
+    if word & 0x0E000000 == 0x0C000000:
+        if rn != _SP or not word >> 21 & 1:
+            return _Op(4)
+        amount = (word & 0xFF) * 4
+        return _Op(4, delta=-amount if word >> 23 & 1 else amount, conditional=conditional)
+    if word & 0x0F100010 == 0x0E100010 and rd != _PC:
+        return _write_to(rd, conditional=conditional)
+    return _Op(4)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The prologue reader: every path from the function's start to the pc
+
+_LOST = -1
+_STATES_PER_ADDRESS = 4
+
+
+class _State(NamedTuple):
+    """``depth``: bytes below the entry sp (None: unknown). ``lr``: None while in the register, ``_LOST``, or the
+    distance below the entry sp of its saved copy. ``saved``: ``(register, distance)`` of r4-r11."""
+
+    depth: Optional[int]
+    lr: Optional[int]
+    saved: Tuple[Tuple[int, int], ...]
+
+
+class _Prologue(NamedTuple):
+    depth: int
+    lr: Optional[int]
+    saved: Tuple[Tuple[int, int], ...]
+    sure: bool
+
+
+def _apply(state: _State, op: _Op) -> _State:
+    lr, saved = state.lr, dict(state.saved)
+    if op.lr_lost and lr is None:
+        lr = _LOST
+    if state.depth is None or op.delta is None:
+        return _State(None, lr, state.saved)
+    depth = state.depth + op.delta
+    for index, register in enumerate(op.pushed):
+        slot = depth - 4 * index
+        if register == _LR and lr is None:
+            lr = slot
+        elif register in _CALLEE_SAVED:
+            saved.setdefault(register, slot)
+    for index, register in enumerate(op.popped):
+        if register == _LR:
+            lr = None if lr == state.depth - 4 * index else _LOST
+    # What sp has moved above is gone: a saved lr that was not loaded back cannot be found again.
+    if lr is not None and lr > depth:
+        lr = _LOST
+    return _State(depth, lr, tuple(sorted((reg, slot) for reg, slot in saved.items() if slot <= depth)))
+
+
+def _fetch(code: Code, text_start: int, text: bytes, addr: int) -> Optional[_Op]:
+    """The instruction at ``addr``, None for data or past the section."""
+    kind = code.kind_at(addr)
+    at = addr - text_start
+    size = 2 if kind == "thumb" else 4
+    if kind == "data" or at < 0 or at + size > len(text):
+        return None
+    if kind == "arm":
+        return _decode_arm(int.from_bytes(text[at:at + 4], "little"), addr)
+    following = int.from_bytes(text[at + 2:at + 4], "little") if at + 4 <= len(text) else None
+    return _decode_thumb(int.from_bytes(text[at:at + 2], "little"), following, addr)
+
+
+def _read_prologue(code: Code, function: Function, pc: int) -> Optional[_Prologue]:
+    """The frame of ``function`` at the instruction that holds ``pc``, from every path that reaches it; None when the
+    reader cannot tell. ``sure`` is False when the paths differ or only a jump table leads there."""
+    text_start, text = code.section(".text")
+    at_pc: List[_State] = []
+    jumps: List[_State] = []
+    seen: Dict[int, List[_State]] = {}
+    complete = True
+    work: List[Tuple[int, _State]] = [(function.start, _State(0, None, ()))]
+    done = 0
+    while done < len(work):
+        addr, state = work[done]
+        done += 1
+        if not function.start <= addr < function.end:
+            continue
+        states = seen.setdefault(addr, [])
+        if state in states:
+            continue
+        if len(states) >= _STATES_PER_ADDRESS:
+            complete = False
+            continue
+        states.append(state)
+        op = _fetch(code, text_start, text, addr)
+        if op is None:
+            continue
+        if addr <= pc < addr + op.size:
+            at_pc.append(state)
+        following = addr + op.size
+        if op.flow == "branch":
+            work.append((op.target, state))
+            if op.conditional:
+                work.append((following, state))
+            continue
+        if op.flow == "table":
+            jumps.append(state)
+        if op.flow != "next":
+            if op.conditional:
+                work.append((following, state))
+            continue
+        after = _apply(state, op)
+        work.append((following, after))
+        if op.conditional and after != state:
+            work.append((following, state))
+    return _choose(at_pc, jumps, complete)
+
+
+def _choose(at_pc: List[_State], jumps: List[_State], complete: bool) -> Optional[_Prologue]:
+    if not at_pc:
+        if not jumps or len(set(jumps)) != 1:
+            return None
+        at_pc, complete = jumps[:1], False
+    if any(state.depth is None for state in at_pc):
+        return None
+    usable = [state for state in at_pc if state.lr != _LOST]
+    if not usable:
+        return None
+    first = usable[0]
+    return _Prologue(first.depth, first.lr, first.saved, complete and len(set(at_pc)) == 1)
