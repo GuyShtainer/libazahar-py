@@ -839,3 +839,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-25	laz-2600 re-check of the fix round	phase-26	a0377baa2a42dea8d	opus	review	process	00:38	00:46	0.13	transcript
 2026-12-25	laz-2600 re-check read; lessons, handoff, page	phase-26	main	opus	main	process	00:46	00:49	0.05	date
 2026-12-25	laz-2600 three fixes with rows, live on the Mac; history clean-up of p25 and p26; lessons, handoff	phase-26	main	opus	main	build	00:49	00:57	0.13	date
+2026-12-25	laz-2500 legal look at core patches 0026 to 0040	phase-25	aaf0a0d1b6c989c8d	opus	review	process	00:58	01:01	0.05	transcript
+2026-12-25	laz-2600 main merged into p26; legal fixes, host text replaced where it arrives, tests; lessons, handoff, page	phase-26	main	opus	main	build	00:57	01:11	0.23	date

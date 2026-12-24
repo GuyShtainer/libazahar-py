@@ -46,6 +46,8 @@ The tests of the phase 26 entry pass on both machines, and USING has one section
 - 2026-12-25 00:44 Windows PC, tree c6f8436a (before the fix round): `test_p26_live.py` "14 passed in 16.72s". The changed Python runs there again after the re-check.
 - 2026-12-25 00:49 Opus re-check of the fix round: ship with changes, B1 fixed, no blocker left (docs/reviews/p26-recheck-report.md). To fix now: a film that fails in the one frame of `load-state` or `reset --shot` ends the session; wrong frame count and replay lines when a rewind point drains at the last cut and the film then fails; any host error taken for the film's. May wait: MINOR 4, a sound failure at the end of a run hides a breakpoint stop, a fault or an app exit.
 - 2026-12-25 00:57 the re-check's SHOULD 1 to 3 and NIT 5, 6 are fixed on `p26` (437e177e before the history clean-up, 5656aa20 after it): five new rows red first, then test_p26_live_verbs.py "32 passed", the wider set "339 passed, 16 skipped"; the live file on the Mac "14 passed in 13.91s" (runs/p26/v/live-mac-2.log). MINOR 4 waits. The PC repeats both live files on the same code (runs/p26/pcdev/job.log).
+- 2026-12-25 01:11 Windows PC, final code (tree 437e177e): `test_p26_live.py` "14 passed in 15.78s"; Mac "14 passed in 13.91s" (runs/p26/v/live-mac-2.log).
+- 2026-12-25 01:11 `main` with the 1.7.0 texts is merged into `p26` (e055ea26). Quick tests on it: 1697 passed, 358 skipped, 3 failed: two need a built host and pass in `p26-v`, the third was the ABI pin above, fixed.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:310`
