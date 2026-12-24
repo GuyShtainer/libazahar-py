@@ -9,12 +9,13 @@ None while no part loop runs; the part loop sets it to ``""`` when it starts and
 from __future__ import annotations
 
 import operator
-from typing import TYPE_CHECKING, Any, NamedTuple, Optional, Tuple
+from dataclasses import replace
+from typing import TYPE_CHECKING, Any, Iterable, List, NamedTuple, Optional, Sequence, Tuple
 
 from ._client import Wait
 from .errors import ArgumentError, StateError
 from .inputs import Held
-from .results import RunResult
+from .results import RunResult, WatchRow
 
 if TYPE_CHECKING:
     from .emulator import Emulator
@@ -124,6 +125,59 @@ def audio_count(emu: "Emulator") -> Tuple[int, int]:
         return 0, 0
     _, (frames, rate) = emu._client.request("audio_count", (), Wait(total=emu.timeout))
     return frames, rate
+
+
+# ---- the arithmetic of a split run (pure) ----
+def next_length(done: int, total: int, frame: int, due: int, stop_every: int, watch_every: int) -> int:
+    """Frames of the next part: ``done`` of ``total`` have run, ``frame`` is ``frame_total`` now, ``due`` the nearest
+    cutter's absolute frame (> ``frame``; NEVER without one), ``stop_every`` and ``watch_every`` 0 when there is no stop
+    text or watch list. A part ends at each run-relative multiple of ``stop_every``; one that does not start on a multiple
+    of ``watch_every`` ends at the next one."""
+    length = total - done
+    if due != NEVER:
+        length = min(length, due - frame)
+    if stop_every:
+        length = min(length, stop_every - done % stop_every)
+    if watch_every and done % watch_every:
+        length = min(length, watch_every - done % watch_every)
+    if length < 1:
+        raise ValueError(f"no frame in the next part: {done} of {total} run, frame {frame}, a cut due at {due}")
+    return length
+
+
+def slice_shots(shots: Iterable[int], done: int, length: int) -> List[int]:
+    """The run's shot frames that fall into the part, counted from the part's start."""
+    return [frame - done for frame in shots if done < frame <= done + length]
+
+
+def slice_inputs(inputs: Iterable[tuple], done: int, length: int) -> List[tuple]:
+    """The run's ``(frame, item)`` pairs of the part, in their order, counted from the part's start."""
+    return [(frame - done, item) for frame, item in inputs if done < frame <= done + length]
+
+
+def slice_events(events: Iterable[tuple], done: int, length: int) -> tuple:
+    """The run's device events ``(frame, ...)`` of the part, counted from the part's start."""
+    return tuple((event[0] - done, *event[1:]) for event in events if done < event[0] <= done + length)
+
+
+def merge(parts: Sequence[RunResult], *, watch_every: int = 1, died: bool = False) -> RunResult:
+    """One RunResult of a run's parts, in their order (the table of section 2). A part's shots are keyed by its own
+    frames; its watch rows are absolute. ``died``: the worker died in the last part. ``audio`` is not merged."""
+    head, tail = parts[0], parts[-1]
+    shots = {}
+    rows: List[Tuple[int, WatchRow]] = []          # (run-relative frame, row)
+    done = 0
+    for part in parts:
+        for frame, shot in part.shots.items():
+            shots[done + frame] = replace(shot, frame=done + frame)
+        rows.extend((done + row.frame - part.first_frame + 1, row) for row in part.watch)
+        done += part.frames
+    # the host adds a row for a part's last frame: it stays only on a multiple or as the run's last whole frame
+    watch = tuple(row for index, row in rows if index % watch_every == 0 or index == done)
+    # after a death the last part's vblanks is already the total since boot
+    vblanks = tail.vblanks if died else sum(part.vblanks for part in parts)
+    return replace(tail, frames=done, first_frame=head.first_frame, vblanks=vblanks,
+                   wall_s=sum(part.wall_s for part in parts), shots=shots, watch=watch)
 
 
 def run(emu: "Emulator", frames: int, **run_args: Any) -> RunResult:
