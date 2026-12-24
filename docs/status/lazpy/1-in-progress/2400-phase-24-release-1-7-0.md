@@ -26,6 +26,7 @@ The gates of `docs/plans/phase-17.md`, with the new version.
 - 2026-12-24 23:09 lane T1 is merged (`9d77093b`), self-test on `main` "86 of 86 cases passed".
 - 2026-12-24 23:14 the joined suite of phases 20 to 23 runs on `main` fc16d45b, Mac (whole suite, released core) and PC (host built from the clone, live files of phases 20 to 23, fast suite). Lane D's second half (STATUS, USING, rewind paragraph) started.
 - 2026-12-24 23:15 lane D's second half is built and read (`p24-d2` 6655b261): STATUS, USING, README and the notes say 1.7.0; both faults red (`docs/reviews/p24-d2-report.md`). Its Windows sentences wait for the PC run.
+- 2026-12-24 23:26 joined `main` fc16d45b on the PC: host built, its own tests green; live files of phases 20 to 23 and sound 13 passed in 37.60 s on the released core; fast tests 1608 passed, 62 skipped, 0 failed in 706.90 s, every skip on the allowed list, no other emulator beside it (`runs/p24/pc.out`). The Mac suite is still running.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:241`

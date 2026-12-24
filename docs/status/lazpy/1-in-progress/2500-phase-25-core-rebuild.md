@@ -39,6 +39,8 @@ The tests of the phase 25 entry pass for every row that ships, the full suite pa
 - 2026-12-24 23:16 step P3 is built (`p25-p3` 284ed0b1, `docs/reviews/p25-p3-report.md`): `back()` repeats the eight kinds of control at their frames and undoes later values after the load; a listener that raises on "load" no longer skips the breakpoints. 55 passed, 2 deselected on the fake host, three faults red. Not merged yet, not run on a core. Limits: a control changed inside an open frame breaks the journal; `back()` past the first `set_battery` leaves the battery with the caller's values.
 - 2026-12-24 23:17 step P3 is read and merged into `p25` (13061689).
 - 2026-12-24 23:20 the ABI 12 host builds on the Mac from `p25` 13061689. Started beside each other, brief `docs/briefs/p25-last.md`: the live tests (written first, run when the core is built), the user docs, and the as-built review of the host and Python side.
+- 2026-12-24 23:26 the user guide of the new controls is merged into `p25` (f3499138, `docs/reviews/p25-docs-report.md`); docs_check 8 PASS. 24 `p25 live` marks wait for the live rows. Found there: a `voices`, `gpu` or `cheats` object kept from before a Wireless link still sends; fix with the review's findings. No test covers `back()` past the first `set_battery`: L1 checks it.
+- 2026-12-24 23:28 lane I part one is committed on `p25-i` (e98976fa): 18 live tests of the new controls and the state test, collected and skipped cleanly without a core; none has run on a core yet. Part two waits for the core build with the fixes.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:248`
