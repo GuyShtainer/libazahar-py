@@ -636,12 +636,62 @@ def _walk_code(read: Read, regs: Registers, code: Code, lines: object, limit: in
     return frames
 
 
+class _PageReader:
+    """``half(addr)`` over guest code, one request for each 4 KB page."""
+
+    def __init__(self, read: Read) -> None:
+        self._read = read
+        self._pages: Dict[int, Optional[bytes]] = {}
+
+    def half(self, addr: int) -> int:
+        page = addr & ~(_PAGE - 1)
+        if page not in self._pages:
+            try:
+                self._pages[page] = self._read(page, _PAGE)
+            except GuestMemoryError:
+                self._pages[page] = None
+        data = self._pages[page]
+        return 0 if data is None else int.from_bytes(data[addr - page:addr - page + 2], "little")
+
+    def follows_call(self, ret: int) -> bool:
+        """The value is checked before any code is read."""
+        if not _CODE_LOW <= ret <= _CODE_HIGH or (not ret & 1 and ret & 3):
+            return False
+        return _is_call(ret, self.half)
+
+
+def _scan(read: Read, regs: Registers, lines: object, limit: int) -> List[Frame]:
+    """Without an ELF: every word above sp that follows a call, all of them guessed."""
+    code_pages = _PageReader(read)
+    pc = regs.pc & ~1
+    frames = [_frame(None, lines, pc, pc, "pc", False)]
+
+    def keep(value: int, how: str) -> None:
+        if len(frames) < limit and code_pages.follows_call(value):
+            at = value & ~1
+            frames.append(_frame(None, lines, at, at - 1, how, True))
+
+    if not _CODE_LOW <= pc <= _CODE_HIGH:
+        keep(regs.r[_LR], "lr")
+    addr = (regs.r[_SP] + 3) & ~3
+    end = min(addr + _SCAN_BYTES, 0x100000000)
+    while addr < end and len(frames) < limit:
+        size = min(_PAGE - (addr & (_PAGE - 1)), end - addr)
+        try:
+            data = read(addr, size)
+        except GuestMemoryError:
+            break
+        for at in range(0, size, 4):
+            keep(int.from_bytes(data[at:at + 4], "little"), "scan")
+        addr += size
+    return frames
+
+
 def walk(read: Read, regs: Registers, code: Optional[Code], lines: object, limit: int) -> Tuple[Frame, ...]:
     """The call stack of a thread with the registers ``regs``, innermost first, at most ``limit`` frames (the first is
     always there). ``read(addr, n)`` gives guest memory and raises ``GuestMemoryError``; ``code`` is None without an
     ELF; ``lines`` is anything with ``at(addr) -> (file, line) or None``, or None. A broken stack never raises: the
     frames found so far are returned."""
     if code is None:
-        pc = regs.pc & ~1
-        return (_frame(None, lines, pc, pc, "pc", False),)
+        return tuple(_scan(read, regs, lines, limit))
     return tuple(_walk_code(read, regs, code, lines, limit))
