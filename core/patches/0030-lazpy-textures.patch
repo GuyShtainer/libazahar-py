@@ -1,0 +1,436 @@
+libazahar-py patch 0030: a list of the textures and render targets a frame's draws use, and a read of guest memory by
+physical address (lazpy_tex_watch, lazpy_tex_frame, lazpy_tex_list, lazpy_read_phys, new files citra_libretro/lazpy/textures.*).
+Each hook in the rasterizer cache and the two rasterizers is one null test while the list is off. No serialize function
+changes.
+Applies on top of 0026 with fuzz 0.
+
+--- a/src/citra_libretro/lazpy/textures.cpp
++++ b/src/citra_libretro/lazpy/textures.cpp
+@@ -0,0 +1,194 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0030). Exports: lazpy_tex_watch, lazpy_tex_frame, lazpy_tex_list,
++// lazpy_read_phys
++//
++// The textures and render targets the draws of a frame use, and a read of guest physical memory. Call only between
++// frames. Codes: 0 ok (lazpy_tex_list: the rows written), -1 not running (or not watched), -3 a bad value, -6 the
++// software renderer, which keeps no list.
++
++#include <algorithm>
++#include <array>
++#include <cassert>
++#include <cstdint>
++#include <cstring>
++#include <mutex>
++#include <new>
++#include <utility>
++
++#include "citra_libretro/lazpy/textures.h"
++#include "common/settings.h"
++#include "core/core.h"
++#include "core/hle/kernel/kernel.h"
++#include "core/memory.h"
++#include "video_core/gpu.h"
++
++namespace LazPy {
++
++TexWatch* tex_watch = nullptr;
++
++namespace {
++
++bool SameTexture(const TexRow& a, const TexRow& b) {
++    return a.kind == b.kind && a.face == b.face && a.address == b.address && a.width == b.width &&
++           a.height == b.height && a.format == b.format;
++}
++
++uint32_t TexHash(const TexRow& row) {
++    uint32_t hash = 2166136261u;
++    for (const uint32_t word : {row.kind, row.face, row.address, row.width, row.height, row.format}) {
++        hash = (hash ^ word) * 16777619u;
++    }
++    return hash ^ (hash >> 16);
++}
++
++} // namespace
++
++void TexList::Clear() {
++    count = 0;
++    dropped = 0;
++    slots.fill(0);
++}
++
++void TexList::Add(const TexRow& row) {
++    assert(count <= TexRowsMax);
++    uint32_t slot = TexHash(row) % TexSlots;
++    // A free slot always exists: there are twice as many slots as rows.
++    for (uint32_t probe = 0; probe < TexSlots; probe++, slot = (slot + 1) % TexSlots) {
++        if (slots[slot] == 0) {
++            break;
++        }
++        TexRow& old = rows[slots[slot] - 1];
++        if (SameTexture(old, row)) {
++            old.uses++;
++            old.viewport_pos = row.viewport_pos;
++            old.viewport_size = row.viewport_size;
++            return;
++        }
++    }
++    if (count == TexRowsMax) {
++        dropped++;
++        return;
++    }
++    assert(slots[slot] == 0);
++    rows[count] = row;
++    rows[count].uses = 1;
++    count++;
++    slots[slot] = static_cast<uint16_t>(count);
++}
++
++} // namespace LazPy
++
++namespace {
++
++// Runs `body` with the HLE lock held; -1 when no game is running.
++template <typename Body>
++int WithSystem(Body&& body) {
++    try {
++        Core::System& system = Core::System::GetInstance();
++        if (!system.IsPoweredOn()) {
++            return -1;
++        }
++        std::scoped_lock lock{system.Kernel().GetHLELock()};
++        return body(system);
++    } catch (...) {
++        return -1;
++    }
++}
++
++// Whether all of [addr, addr + len) lies in one region. The regions are those of MemorySystem::GetPhysMemRegionInfo,
++// which is private and also takes the address one past a region's end.
++bool InOneRegion(uint32_t addr, uint32_t len) {
++    constexpr std::array<std::pair<uint32_t, uint32_t>, 4> regions{{
++        {Memory::VRAM_PADDR, Memory::VRAM_SIZE},
++        {Memory::DSP_RAM_PADDR, Memory::DSP_RAM_SIZE},
++        {Memory::FCRAM_PADDR, Memory::FCRAM_N3DS_SIZE},
++        {Memory::N3DS_EXTRA_RAM_PADDR, Memory::N3DS_EXTRA_RAM_SIZE},
++    }};
++    const uint64_t end = uint64_t{addr} + len;
++    return std::any_of(regions.begin(), regions.end(), [&](const auto& region) {
++        return addr >= region.first && end <= uint64_t{region.first} + region.second;
++    });
++}
++
++} // namespace
++
++// 1 starts an empty list (again, if it is on already); 0 stops and frees it.
++extern "C" int lazpy_tex_watch(int on) {
++    if (on != 0 && on != 1) {
++        return -3;
++    }
++    return WithSystem([on](Core::System&) {
++        if (Settings::values.graphics_api.GetValue() == Settings::GraphicsAPI::Software) {
++            return -6;
++        }
++        if (on == 0) {
++            delete LazPy::tex_watch;
++            LazPy::tex_watch = nullptr;
++            return 0;
++        }
++        if (LazPy::tex_watch == nullptr) {
++            LazPy::tex_watch = new (std::nothrow) LazPy::TexWatch();
++            return LazPy::tex_watch == nullptr ? -1 : 0;
++        }
++        for (LazPy::TexList& list : LazPy::tex_watch->lists) {
++            list.Clear();
++        }
++        return 0;
++    });
++}
++
++// A new frame begins: what was built is shown from now on. A frame that drew nothing leaves the shown list.
++extern "C" int lazpy_tex_frame(void) {
++    return WithSystem([](Core::System&) {
++        LazPy::TexWatch* watch = LazPy::tex_watch;
++        if (watch == nullptr) {
++            return -1;
++        }
++        if (watch->lists[watch->building].count != 0) {
++            watch->building ^= 1;
++            watch->lists[watch->building].Clear();
++        }
++        return 0;
++    });
++}
++
++// The shown list: at most `rows` rows of `row_words` words each, a longer row's rest zero. Returns the rows written.
++extern "C" int lazpy_tex_list(uint32_t* out, uint32_t row_words, uint32_t rows, uint32_t* dropped) {
++    if (out == nullptr || row_words == 0 || rows == 0 || dropped == nullptr) {
++        return -3;
++    }
++    return WithSystem([=](Core::System&) {
++        const LazPy::TexWatch* watch = LazPy::tex_watch;
++        if (watch == nullptr) {
++            return -1;
++        }
++        const LazPy::TexList& list = watch->lists[watch->building ^ 1];
++        const uint32_t written = std::min(rows, list.count);
++        const size_t copied = std::min<size_t>(row_words, sizeof(LazPy::TexRow) / sizeof(uint32_t));
++        for (uint32_t i = 0; i < written; i++) {
++            uint32_t* row = out + size_t{i} * row_words;
++            std::memset(row, 0, size_t{row_words} * sizeof(uint32_t));
++            std::memcpy(row, &list.rows[i], copied * sizeof(uint32_t));
++        }
++        *dropped = list.dropped;
++        return static_cast<int>(written);
++    });
++}
++
++// Guest memory by physical address, as it is now; what the GPU still holds of it is written back first. Call only
++// between frames.
++extern "C" int lazpy_read_phys(uint32_t addr, void* out, uint32_t len) {
++    if (out == nullptr || len == 0 || !InOneRegion(addr, len)) {
++        return -3;
++    }
++    return WithSystem([=](Core::System& system) {
++        system.GPU().FlushRegion(addr, len);
++        const uint8_t* source = system.Memory().GetPhysicalPointer(addr);
++        if (source == nullptr) {
++            return -1;
++        }
++        std::memcpy(out, source, len);
++        return 0;
++    });
++}
+--- a/src/citra_libretro/lazpy/textures.h
++++ b/src/citra_libretro/lazpy/textures.h
+@@ -0,0 +1,71 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0030). The list of the textures and render targets of a frame.
++
++#pragma once
++
++#include <array>
++#include <cstddef>
++#include <cstdint>
++
++namespace LazPy {
++
++// Word 0 of a row.
++enum TexKind : uint32_t {
++    TexKind2D = 0,
++    TexKindCube = 1,
++    TexKindShadow = 2,
++    TexKindColourTarget = 3,
++    TexKindDepthTarget = 4,
++};
++
++// One row as lazpy_tex_list gives it: 16 words.
++struct TexRow {
++    uint32_t kind = 0;
++    uint32_t face = 0;          // cube face 1..6 (+X -X +Y -Y +Z -Z), 0 = not a cube face
++    uint32_t address = 0;       // physical
++    uint32_t width = 0;
++    uint32_t height = 0;
++    uint32_t format = 0;        // the PICA's numbers: texture, colour or depth format, as the kind says
++    uint32_t levels = 0;
++    uint32_t stride = 0;        // in PIXELS, for textures and targets alike
++    uint32_t uses = 0;          // how often the frame's draws named this row
++    uint32_t flipped = 0;       // bit 0
++    uint32_t viewport_pos = 0;  // left | bottom << 16 (targets, the last draw)
++    uint32_t viewport_size = 0; // width | height << 16 (targets, the last draw)
++    std::array<uint32_t, 4> zero{};
++};
++static_assert(sizeof(TexRow) == 16 * sizeof(uint32_t), "a texture row is 16 words");
++
++constexpr uint32_t TexRowsMax = 1024;
++constexpr uint32_t TexSlots = 2 * TexRowsMax; // a power of two, so the hash table is never more than half full
++
++// A texture's stride from bytes per row of 8x8 tiles to pixels; 0 for a format without a tile size.
++constexpr uint32_t TexStridePixels(std::ptrdiff_t tile_row_bytes, std::size_t tile_bytes) {
++    return tile_bytes == 0 ? 0 : static_cast<uint32_t>(tile_row_bytes * 8 / static_cast<std::ptrdiff_t>(tile_bytes));
++}
++
++// Rows in the order of their first use.
++struct TexList {
++    uint32_t count;
++    uint32_t dropped; // uses that found the list full and their row not in it
++    std::array<TexRow, TexRowsMax> rows;
++    std::array<uint16_t, TexSlots> slots; // row index + 1, 0 = free
++
++    void Clear();
++    // The same kind, face, address, width, height and format again: one more use, and the newer viewport.
++    void Add(const TexRow& row);
++};
++
++struct TexWatch {
++    std::array<TexList, 2> lists; // the one being built and the one shown
++    uint32_t building;
++
++    void Add(const TexRow& row) {
++        lists[building].Add(row);
++    }
++};
++
++extern TexWatch* tex_watch; // null = off; the hooks in video_core test only this
++
++} // namespace LazPy
+--- a/src/video_core/rasterizer_cache/rasterizer_cache.h
++++ b/src/video_core/rasterizer_cache/rasterizer_cache.h
+@@ -8,6 +8,8 @@
+ #include <type_traits>
+ #include <boost/container/small_vector.hpp>
+ #include <boost/range/iterator_range.hpp>
++#include "citra_libretro/lazpy/fault.h"
++#include "citra_libretro/lazpy/textures.h"
+ #include "common/alignment.h"
+ #include "common/logging/log.h"
+ #include "common/microprofile.h"
+@@ -557,6 +559,20 @@
+     const Pica::TexturingRegs::FullTextureConfig& config) {
+     const auto info = Pica::Texture::TextureInfo::FromPicaRegister(config.config, config.format);
+     const u32 max_level = MipLevels(info.width, info.height, config.config.lod.max_level) - 1;
++    if (LazPy::tex_watch) [[unlikely]] {
++        if (info.physical_address != 0) {
++            LazPy::tex_watch->Add({
++                .kind = info.is_shadow_source ? LazPy::TexKindShadow : LazPy::TexKind2D,
++                .address = info.physical_address,
++                .width = info.width,
++                .height = info.height,
++                .format = static_cast<u32>(info.format),
++                .levels = max_level + 1,
++                .stride = LazPy::TexStridePixels(info.stride,
++                                                 Pica::Texture::CalculateTileSize(info.format)),
++            });
++        }
++    }
+     const SurfaceId surface_id = GetTextureSurface(info, max_level);
+     return slot_surfaces[surface_id];
+ }
+@@ -636,6 +652,27 @@
+ 
+     const std::array addresses = {config.px, config.nx, config.py, config.ny, config.pz, config.nz};
+ 
++    // Every face on every use: the faces below are looked up only while the cube is new.
++    if (LazPy::tex_watch) [[unlikely]] {
++        if (new_surface || !LAZPY_FAULT(cube)) {
++            for (u32 i = 0; i < addresses.size(); i++) {
++                if (!addresses[i]) {
++                    continue;
++                }
++                LazPy::tex_watch->Add({
++                    .kind = LazPy::TexKindCube,
++                    .face = i + 1,
++                    .address = addresses[i],
++                    .width = config.width,
++                    .height = config.width,
++                    .format = static_cast<u32>(config.format),
++                    .levels = config.levels,
++                    .stride = config.width,
++                });
++            }
++        }
++    }
++
+     if (new_surface) {
+         Pica::Texture::TextureInfo info = {
+             .width = config.width,
+@@ -738,6 +775,34 @@
+     depth_params.addr = config.GetDepthBufferPhysicalAddress();
+     depth_params.pixel_format = PixelFormatFromDepthFormat(config.depth_format);
+     depth_params.UpdateParams();
++
++    if (LazPy::tex_watch) [[unlikely]] {
++        const u32 flipped = config.IsFlipped() ? 1 : 0;
++        const u32 viewport_pos = viewport_clamped.left | (viewport_clamped.bottom << 16);
++        const u32 viewport_size = viewport_clamped.GetWidth() | (viewport_clamped.GetHeight() << 16);
++        const auto add = [&](u32 kind, const SurfaceParams& buffer, u32 format) {
++            LazPy::tex_watch->Add({
++                .kind = kind,
++                .address = buffer.addr,
++                .width = buffer.width,
++                .height = buffer.height,
++                .format = format,
++                .levels = 1,
++                .stride = buffer.stride,
++                .flipped = flipped,
++                .viewport_pos = viewport_pos,
++                .viewport_size = viewport_size,
++            });
++        };
++        if (using_color_fb) {
++            add(LazPy::TexKindColourTarget, color_params,
++                static_cast<u32>(config.color_format.Value()));
++        }
++        if (using_depth_fb) {
++            add(LazPy::TexKindDepthTarget, depth_params,
++                static_cast<u32>(config.depth_format.Value()));
++        }
++    }
+ 
+     auto color_vp_interval = color_params.GetSubRectInterval(viewport_clamped);
+     auto depth_vp_interval = depth_params.GetSubRectInterval(viewport_clamped);
+--- a/src/video_core/renderer_opengl/gl_rasterizer.cpp
++++ b/src/video_core/renderer_opengl/gl_rasterizer.cpp
+@@ -3,6 +3,7 @@
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: patch 0030 (texture and render target list, physical read).
+ 
++#include "citra_libretro/lazpy/textures.h"
+ #include "common/alignment.h"
+ #include "common/assert.h"
+ #include "common/literals.h"
+@@ -751,6 +752,21 @@
+     for (CubeFace face : faces) {
+         const u32 binding = static_cast<u32>(face);
+         info.physical_address = regs.texturing.GetCubePhysicalAddress(face);
++        if (LazPy::tex_watch) [[unlikely]] {
++            if (info.physical_address != 0) {
++                LazPy::tex_watch->Add({
++                    .kind = LazPy::TexKindShadow,
++                    .face = binding + 1,
++                    .address = info.physical_address,
++                    .width = info.width,
++                    .height = info.height,
++                    .format = static_cast<u32>(info.format),
++                    .levels = 1,
++                    .stride = LazPy::TexStridePixels(info.stride,
++                                                     Pica::Texture::CalculateTileSize(info.format)),
++                });
++            }
++        }
+ 
+         VideoCore::SurfaceId surface_id = res_cache.GetTextureSurface(info);
+         Surface& surface = res_cache.GetSurface(surface_id);
+--- a/src/video_core/renderer_vulkan/vk_rasterizer.cpp
++++ b/src/video_core/renderer_vulkan/vk_rasterizer.cpp
+@@ -3,6 +3,7 @@
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: patch 0030 (texture and render target list, physical read).
+ 
++#include "citra_libretro/lazpy/textures.h"
+ #include "common/alignment.h"
+ #include "common/literals.h"
+ #include "common/logging/log.h"
+@@ -737,6 +738,21 @@
+     for (CubeFace face : faces) {
+         const u32 binding = static_cast<u32>(face);
+         info.physical_address = regs.texturing.GetCubePhysicalAddress(face);
++        if (LazPy::tex_watch) [[unlikely]] {
++            if (info.physical_address != 0) {
++                LazPy::tex_watch->Add({
++                    .kind = LazPy::TexKindShadow,
++                    .face = binding + 1,
++                    .address = info.physical_address,
++                    .width = info.width,
++                    .height = info.height,
++                    .format = static_cast<u32>(info.format),
++                    .levels = 1,
++                    .stride = LazPy::TexStridePixels(info.stride,
++                                                     Pica::Texture::CalculateTileSize(info.format)),
++                });
++            }
++        }
+ 
+         const VideoCore::SurfaceId surface_id = res_cache.GetTextureSurface(info);
+         Surface& surface = res_cache.GetSurface(surface_id);
