@@ -35,6 +35,7 @@ The gates of `docs/plans/phase-17.md`, with the new version.
 - 2026-12-25 00:18 `runs/p24/merged.txt` holds the 15 merges on main's own line since 20920c5b; `gates.sh`: "gates ok: marks and merge list, main da77aa5d". Next is the rewrite, plan step 2 (rehearsal, backup ref, reset, map).
 - 2026-12-25 00:20 the history clean-up of `main` is done (plan step 2). Rehearsal: main and p25 rewritten apart give the same new ids for all 200 shared commits. Installed: tree differs in one line of docs/reviews/p20-s0-report.md, 269 commits ahead before and after, `origin/main` still an ancestor; 229 new ids in `docs/commit-map-g24.tsv`; `gates.sh map` 9 ids, gates pass. Undo until the push: `git reset --keep refs/backup/p24/main`. Never push `--all` or `--mirror`.
 - 2026-12-25 00:20 from now on nothing is merged between `main`, `p25` and `p26` until those two are rewritten in one run with the same script and base 20920c5b.
+- 2026-12-25 00:23 plan step 3 is settled without a second full run: between the tested fc16d45b and `main` 29648474 only README.md and STATUS.md differ outside docs. The rows that run had left out: the disassembly file with capstone, 3 passed; the three microphone rows passed at 23:44. Not run: the 2 rows that need a lazpy.1 core and the 1 nice-level row. The source audit runs (opus, a5eb52b95ddcd631d, brief runs/p24/audit-source.md).
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:241`

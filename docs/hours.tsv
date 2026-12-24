@@ -826,3 +826,6 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-25	laz-2500 interface docs of ABI 12	phase-25	a5479d4dcadbe22cc	sonnet	build	build	00:15	00:17	0.04	transcript
 2026-12-25	laz-2400 merge list and gates; lane read; lessons, handoff, page	phase-24	main	opus	main	build	00:18	00:18	0.05	date
 2026-12-25	laz-2400 history clean-up of main; laz-2500 interface docs corrected and merged	phase-24	main	opus	main	build	00:19	00:20	0.03	date
+2026-12-24	laz-2500 first Windows build of the new core	phase-25	ab9c65d68794a70f5	sonnet	build	build	23:39	23:57	0.31	transcript
+2026-12-25	laz-2600 as-built review of phase 26	phase-26	a5dc89341955369ef	opus	review	process	00:15	00:22	0.12	transcript
+2026-12-25	laz-2400 suite settled, audit started; review filed, fix brief; lessons, handoff, page	phase-24	main	opus	main	build	00:20	00:23	0.07	date

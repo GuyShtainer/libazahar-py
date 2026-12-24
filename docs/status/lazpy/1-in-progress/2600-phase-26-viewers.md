@@ -40,6 +40,7 @@ The tests of the phase 26 entry pass on both machines, and USING has one section
 - 2026-12-25 00:15 next: settle the lines marked `(p26: core run pending)`; the as-built review by brief `docs/briefs/p26-asbuilt.md` (opus).
 - 2026-12-25 00:17 the marked lines are settled on `p26` (f4ea43e5): STATUS.md, README.md and USING 2a, 2b, 10a, 12q to 12t say what the 14 live rows proved on the Mac and what only a stand-in or made-up data has tested; docs_check passes, no mark is left.
 - 2026-12-25 00:17 the as-built review (opus a5dc89341955369ef, brief `docs/briefs/p26-asbuilt.md`) is running on 659d4f2e.
+- 2026-12-25 00:23 the as-built review is back (opus a5dc89341955369ef, `docs/reviews/p26-asbuilt-review.md`): ship with changes, 1 blocker (a freeze on an unmapped address ends a live session), 4 SHOULD, 5 NIT, all accepted. Brief of the one fix round: `docs/briefs/p26-fixes.md`; a re-check follows because of the blocker.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:310`
