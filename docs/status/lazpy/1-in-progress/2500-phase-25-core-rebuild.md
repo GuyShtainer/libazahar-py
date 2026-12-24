@@ -37,6 +37,7 @@ The tests of the phase 25 entry pass for every row that ships, the full suite pa
 - 2026-12-24 23:14 `main` with rewind is merged into `p25` (95571a2e): 143 passed, 15 skipped. Step P3 (rewind repeats the controls) started, brief `docs/briefs/p25-p3.md`; the core review's fixes are still being built.
 - 2026-12-24 23:15 the core review's five fixes are merged into `p25` (e826ebd2): test-host 309681 checks 0 failed, sleep rule table passes, all 36 patches and every left-out stack at `--fuzz 0`, three faults red (`docs/reviews/p25-fix-report.md`). Known limit: a state saved after the lid opens, before the app reads the wake-up, loses a POWER press that was waiting. The second Mac dev build is next.
 - 2026-12-24 23:16 step P3 is built (`p25-p3` 284ed0b1, `docs/reviews/p25-p3-report.md`): `back()` repeats the eight kinds of control at their frames and undoes later values after the load; a listener that raises on "load" no longer skips the breakpoints. 55 passed, 2 deselected on the fake host, three faults red. Not merged yet, not run on a core. Limits: a control changed inside an open frame breaks the journal; `back()` past the first `set_battery` leaves the battery with the caller's values.
+- 2026-12-24 23:17 step P3 is read and merged into `p25` (13061689).
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:248`

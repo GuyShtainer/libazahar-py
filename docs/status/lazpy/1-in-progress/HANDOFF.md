@@ -11,13 +11,12 @@ As of: 2026-12-24 23:16 (main loop)
 | laz-2500: second Mac dev build of the new core with the review's fixes, waits for the Mac lock | background task bw4caawcm, runs/p25/join/build2.log | main | the log says build rc=0 |
 | laz-2600: lane C1, settings and flags in live sessions (sonnet) | worktree p26-c1, docs/briefs/p26-lanes.md section C1 | a0e5160655be8939b | its report, as the brief says |
 
-Finished, report in, diff not read, not merged: `p25-p3` 284ed0b1 (docs/reviews/p25-p3-report.md). Branch tips: `p25` e826ebd2 (holds `main` with rewind, and the core fixes),
-`p26` f284d874 (holds `p25` 95571a2e, so not the core fixes). Nothing is pushed.
+Branch tips: `p25` 13061689 (holds `main` with rewind, the core fixes and step P3), `p26` f284d874 (holds `p25` 95571a2e, so neither of the last two). Nothing is pushed.
 
 ## Next steps, in order
 Limits for this session (Guy 2026-12-24 19:45): "I give you 1 more expensive agent and 6 more cheap ones. So you can plan and do phases in parallel": 2 opus and
 12 sonnet or haiku at once. Guy's test rule for every brief (20:07): each test necessary, the set minimal, started from the quickest state. The PC stays on tonight (Guy 22:40).
-1. Read the diff of `p25-p3`, merge it into `p25`, then `p25` into `p26` when lane C1 is done; read and merge C1 into `p26`.
+1. When lane C1 is done: read and merge it into `p26`, then merge `p25` into `p26`.
 2. Read both joined runs, fix what is red, write the result into the open items of phases 21 to 24 and at `<!-- step 7: suite results -->` in docs/release-notes/v1.7.0.md; the Windows sentences to
    update are listed in docs/reviews/p24-d2-report.md.
 3. After the dev build: a host (ABI 12) from `p25` in its own build/ folder, boot the test app with the new core. Then the PC dev build: copy the PC's lazpy.5 core to runs/p25/core-lazpy5/ there first; PC lock.
