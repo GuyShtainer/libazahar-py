@@ -241,6 +241,8 @@ class Rewinder(_split.Cutter):
         if kind == "camera":
             cam, rgb, width, height = args
             self._pictures[cam] = (rgb, width, height)
+            if self._pending:           # from a refused run: the next before_part makes the break
+                return
         if kind in ("reg", "step", "reset"):
             self._break()
             if kind == "reset":
