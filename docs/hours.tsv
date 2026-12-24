@@ -643,3 +643,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-23	laz-1700 Mac clone results read, cause of the verdict test's timeout, SlowStop wrap-up	phase-17	main	opus	main	process	16:51	17:29	0.63	date
 2026-12-23	laz-1700 test hook fixed, Mac checks repeated in parallel parts, records, push	phase-17	main	opus	main	process	18:27	18:51	0.40	date
 2026-12-24	laz-1700 GitHub runs read, staged, pushed, tagged, draft release checked	phase-17	main	opus	main	process	17:55	18:02	0.12	date
+2026-12-24	laz-1700 published, P3, live tests on the tag, PC clone from GitHub, allowed skips	phase-17	main	opus	main	process	18:03	18:44	0.68	date

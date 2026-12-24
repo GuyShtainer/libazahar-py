@@ -1,5 +1,5 @@
 # Skips the full Windows run (every test, LAZ_REQUIRE_EMULATOR=1, --stock-core and --fixture given) may show.
-# Read by tools/skips_check.py --list w7. Format as fast.txt. A needs_core skip is not allowed here: the core, the
+# Read by tools/skips_check.py --list w7. Format as fast.txt. A needs_core skip is not allowed here (but the three mic ones at the end): the core, the
 # stock core, the host and the fixture are all present. test_release_fixture.py and test_profile_format.py must run
 # and pass (skips_check.py checks that itself).
 
@@ -64,3 +64,8 @@ test_p16_wireless_live.py::test_n17_a_spectator_hears_both_and_sends_nothing => 
 
 # the Linux build script and the Linux rows of fetch.sh are POSIX sh; the Mac and Linux runs test them
 test_build_core_linux.py::* => ^POSIX sh scripts
+
+# clone_check --no-build compiles nothing and names mic_gate optional; without that name the message differs and stays refused
+test_p12_mic_host.py::test_ramp_rate_slope_and_repeat => ^needs_core: .*mic-gate.*optional here \(LAZ_OPTIONAL_INPUTS names mic_gate\)$
+test_p12_mic_host.py::test_loads_restart_at_sample_zero => ^needs_core: .*mic-gate.*optional here \(LAZ_OPTIONAL_INPUTS names mic_gate\)$
+test_p12_mic_host.py::test_no_feed_means_no_interface => ^needs_core: .*mic-gate.*optional here \(LAZ_OPTIONAL_INPUTS names mic_gate\)$

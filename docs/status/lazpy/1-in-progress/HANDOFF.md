@@ -7,7 +7,7 @@ This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It h
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-- laz-1700, main: v1.6.0 is public (18:03 on 2026-12-24). The publish commit P3 and the live tests on the tag (row 13).
+- laz-1700, main: v1.6.0 is public. Last live test on the tag: macos-live host=build, GitHub run 51620775309, second attempt (result goes to runs/p17/ci-tag-51620775309.txt).
 
 ## Next steps, in order
 1. Done: v1.6.0 is public.
