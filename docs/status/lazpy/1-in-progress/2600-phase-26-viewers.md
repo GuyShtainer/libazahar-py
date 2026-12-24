@@ -24,6 +24,7 @@ The tests of the phase 26 entry pass on both machines, and USING has one section
 - 2026-12-24 22:48 lanes D, S and T started.
 - 2026-12-24 22:52 lanes S (stems), T (test app) and D (decoder, sheet) done and read, no fault seen, not merged: branch `p26` comes from `p25` b12c0f92
 - 2026-12-24 22:56 branch `p26` made from `p25`; lanes T, S and D merged into it (53c370cf); reports docs/reviews/p26-{t,s,d}-report.md
+- 2026-12-24 23:14 `p25` is merged into `p26` (f284d874): 165 passed, 15 skipped, no emulator. Lane C1 (settings and flags in live sessions) started.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:310`

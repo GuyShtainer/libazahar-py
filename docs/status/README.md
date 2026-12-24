@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-24 23:09
+asof: 2026-12-24 23:14
 ---
 # libazahar-py status: read this first
 
@@ -12,7 +12,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - Linux x86-64 builds and passes in GitHub's CI since 2026-12-23: 1437 fast tests and 104 emulator tests on software Vulkan. Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
 - Nine phases for every remaining gap, planned, reviewed and revised on 2026-12-24 (`docs/plans/roadmap-2.md`): measure first; callbacks and video; rewind; debugging tools; game patches; release 1.7.0; one core rebuild (lid, battery, POWER, single sound channels); viewers; release 1.8.0.
-- Now: phases 20 (callbacks, freezing a value, key presses, recording), 22 (debugging tools) and 23 (game patches, `.cia`) are on `main`; their joined test run is next. Phase 21 (rewind) works on the real core on both machines; its last review found no blocker, its fixes are in, and its tests on the real core run once more before it goes to `main`.
+- Now: phases 20 (callbacks, freezing a value, key presses, recording), 21 (rewind), 22 (debugging tools) and 23 (game patches, `.cia`) are on `main`; their joined test run is going on the Mac and the PC. The new core of phase 25 (lid, battery, POWER) builds on the Mac and is not booted yet.
   Phase 24 (release 1.7.0): its plan is final, its tools and half of its texts are on `main`. Phase 25 (core rebuild): all parts and the Python calls are joined, the first Mac build passes, and a review found no blocker; its five small fixes are next. Phase 26 (viewers): its first three parts are merged into its branch.
   First answers: saving a state did not change the run (Mac and PC); a load and the same input give the same memory, byte for byte (Mac); a changed instruction in a running app takes effect only after a breakpoint is added and removed (Mac and PC).
 - Fixed on `main`, goes out with 1.7.0: the memory search skipped the linear heap, an area every app uses.

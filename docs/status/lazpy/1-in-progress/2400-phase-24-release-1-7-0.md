@@ -24,6 +24,8 @@ The gates of `docs/plans/phase-17.md`, with the new version.
 - 2026-12-24 23:05 lane T2 is merged (`4e2878dd`): the clone check refuses a fixture of another system, takes `--tests` and `--until quickstart`, and asks for nine app files; 37 passed on `main`, four faults red (`docs/reviews/p24-t2-report.md`). A real clone run is still to come (step 9).
 - 2026-12-24 23:06 lane T1 is built and read (`p24-t1` bc08cc77): carry mode in `mkrelease.sh` and `release_check.py`, self-test 86 of 86, ten faults red (`docs/reviews/p24-t1-report.md`). Not merged yet.
 - 2026-12-24 23:09 lane T1 is merged (`9d77093b`), self-test on `main` "86 of 86 cases passed".
+- 2026-12-24 23:14 the joined suite of phases 20 to 23 runs on `main` fc16d45b, Mac (whole suite, released core) and PC (host built from the clone, live files of phases 20 to 23, fast suite). Lane D's second half (STATUS, USING, rewind paragraph) started.
+- 2026-12-24 23:15 lane D's second half is built and read (`p24-d2` 6655b261): STATUS, USING, README and the notes say 1.7.0; both faults red (`docs/reviews/p24-d2-report.md`). Its Windows sentences wait for the PC run.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:241`

@@ -34,6 +34,8 @@ The tests of the phase 25 entry pass for every row that ships, the full suite pa
 - 2026-12-24 22:59 lane G (Python controls) is merged into `p25` (15adf051): "1 passed", its fault red; no emulator (`docs/reviews/p25-g-report.md`). Step P2 (`emulator.py`, `errors.py`) started from there. An opus review of the joined core patches runs beside it.
 - 2026-12-24 23:06 the Mac dev build of the joined core passes (build rc=0, 39 `lazpy_` names), not booted yet; step P2 is built and read (`p25-g` 7dc0ed58, 8 passed, `docs/reviews/p25-p2-report.md`), not merged yet.
 - 2026-12-24 23:09 step P2 is merged into `p25` (66d9af24): 8 passed, 7 deselected. The review of the joined core patches is in (`docs/reviews/p25-core-review.md`): go with changes, no blocker, 1 should, 4 nits, all accepted; fix brief `docs/briefs/p25-fixes.md`. A second Mac dev build follows the fixes, before the Windows build.
+- 2026-12-24 23:14 `main` with rewind is merged into `p25` (95571a2e): 143 passed, 15 skipped. Step P3 (rewind repeats the controls) started, brief `docs/briefs/p25-p3.md`; the core review's fixes are still being built.
+- 2026-12-24 23:15 the core review's five fixes are merged into `p25` (e826ebd2): test-host 309681 checks 0 failed, sleep rule table passes, all 36 patches and every left-out stack at `--fuzz 0`, three faults red (`docs/reviews/p25-fix-report.md`). Known limit: a state saved after the lid opens, before the app reads the wake-up, loses a POWER press that was waiting. The second Mac dev build is next.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:248`
