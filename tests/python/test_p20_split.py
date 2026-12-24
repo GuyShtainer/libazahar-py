@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from libazahar import _split, _worker
-from libazahar.errors import HostCallError
+from libazahar.errors import HostCallError, HostError
 from libazahar.results import MemoryFault, RunResult, Shot, StopInfo, WatchRow
 
 from test_audio import FakeLib
@@ -108,3 +108,23 @@ def test_u1_the_lengths_and_the_slices():
     assert _split.slice_shots([1, 4, 5, 8], 4, 4) == [1, 4]
     assert _split.slice_inputs([(9, "c"), (4, "a"), (5, "b"), (5, "d")], 4, 4) == [(1, "b"), (1, "d")]
     assert _split.slice_events([(4, "x"), (6, "y", 2)], 4, 4) == ((2, "y", 2),)
+
+
+# ---- U2: the stop text ----
+def test_u2_the_stop_text_rules(tmp_path):
+    log = tmp_path / "log.txt"
+    search = _split._StopText(log, b"ready f=80", False)
+    assert search.hit() is False                                  # no file
+    log.write_bytes(b"boot\nready ")
+    assert search.hit() is False
+    with log.open("ab") as file:
+        file.write(b"f=80\n")
+    assert search.hit() is True                                   # cut over two checks
+    log.write_bytes(b"ready f=80")                                # shorter: read again from the start
+    assert search.hit() is True
+    fresh = _split._StopText(log, b"ready f=80", True)
+    assert fresh.hit() is False                                   # only what is written from now on
+    folder = tmp_path / "folder"
+    folder.mkdir()
+    with pytest.raises(HostError, match="cannot read the SD file"):
+        _split._StopText(folder, b"x", False).hit()

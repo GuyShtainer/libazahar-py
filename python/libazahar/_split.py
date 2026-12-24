@@ -9,11 +9,15 @@ None while no part loop runs; the part loop sets it to ``""`` when it starts and
 from __future__ import annotations
 
 import operator
+import os
+import stat
+import sys
 from dataclasses import replace
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterable, List, NamedTuple, Optional, Sequence, Tuple
 
 from ._client import Wait
-from .errors import ArgumentError, StateError
+from .errors import ArgumentError, HostError, StateError
 from .inputs import Held
 from .results import RunResult, WatchRow
 
@@ -178,6 +182,56 @@ def merge(parts: Sequence[RunResult], *, watch_every: int = 1, died: bool = Fals
     vblanks = tail.vblanks if died else sum(part.vblanks for part in parts)
     return replace(tail, frames=done, first_frame=head.first_frame, vblanks=vblanks,
                    wall_s=sum(part.wall_s for part in parts), shots=shots, watch=watch)
+
+
+# ---- the stop text of a split run (the rules of host/match.c) ----
+class _StopText:
+    """Looks for ``text`` in the SD file ``path`` between parts: only unseen bytes are read and the last
+    ``len(text) - 1`` are kept, so a text written across two checks is found. ``new``: only what is written from now on."""
+
+    def __init__(self, path: Path, text: bytes, new: bool) -> None:
+        self.path, self.text = path, text
+        self.offset = 0
+        self.carry = b""
+        if new:
+            try:
+                self.offset = self._size()
+            except OSError:
+                pass
+
+    def _size(self) -> int:
+        found = os.stat(self.path)
+        if sys.platform == "win32" and stat.S_ISREG(found.st_mode):     # stale while the guest holds the file
+            with open(self.path, "rb") as file:
+                return os.fstat(file.fileno()).st_size
+        return found.st_size
+
+    def hit(self) -> bool:
+        """HostError when the path is there but cannot be read as a file; no file is no hit."""
+        try:
+            if not stat.S_ISREG(os.stat(self.path).st_mode):
+                raise HostError(f"cannot read the SD file {self.path}")
+            size = self._size()
+            if size < self.offset:
+                self.offset, self.carry = 0, b""
+            if size == self.offset:
+                return False
+            with open(self.path, "rb") as file:
+                file.seek(self.offset)
+                while self.offset < size:
+                    chunk = file.read(min(65536, size - self.offset))
+                    if not chunk:
+                        break
+                    self.offset += len(chunk)
+                    data = self.carry + chunk
+                    if self.text in data:
+                        return True
+                    self.carry = data[max(0, len(data) - len(self.text) + 1):]
+        except FileNotFoundError:
+            return False
+        except OSError as exc:
+            raise HostError(f"cannot read the SD file {self.path}") from exc
+        return False
 
 
 def run(emu: "Emulator", frames: int, **run_args: Any) -> RunResult:
