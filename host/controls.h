@@ -15,7 +15,7 @@
 #define AZH_CODE_BASE 0x00100000u       /* where an application's code is loaded */
 #define AZH_CODE_END 0x04000000u        /* the end of the region it can be in: the range when the file does not say */
 
-/* one row of lazpy_voice_table, decoded (words 33..39 are zero and not kept) */
+/* one row of lazpy_voice_table, decoded (word 33 is the last buffer id, 34..39 are spare; none of them is kept) */
 typedef struct {
     uint32_t enabled, sync_count, format, stereo, looping;
     float gains[3][4];                  /* words 5..16: 3 mixes of 4 */
@@ -42,7 +42,7 @@ void azh__voice_decode(const uint32_t words[AZH_VOICE_ROW_WORDS], azh__voice *ou
 void azh__tex_decode(const uint32_t words[AZH_TEX_ROW_WORDS], azh__tex *out);
 /* a core code as a host code and its sentence; power != 0 for lazpy_power_press, whose -1 and -3 say other things */
 int azh__controls_code(int core_rc, int power, const char **text);
-/* [start, end) of the app's code from the first bytes of its file: .3dsx, .cxi, else the whole code region */
+/* [start, end) of the app's code from the first bytes of its file: .3dsx, .cxi, .elf, else the whole code region */
 void azh__code_range(const uint8_t *head, size_t len, uint32_t *start, uint32_t *end);
 int azh__range_hit(uint32_t addr, uint32_t len, uint32_t start, uint32_t end);
 /* the core's boot message, or our sentence when it says the file is encrypted; out holds our sentence */

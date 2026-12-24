@@ -35,7 +35,8 @@ void Table() {
     constexpr bool Open = true;
     constexpr bool Shut = false;
     const auto next = [](bool lid, std::uint32_t unread, SleepEvent event, std::uint32_t read = None) {
-        return NextMessage(lid, unread, event, read);
+        std::uint32_t held = None;
+        return NextMessage(lid, unread, event, read, held);
     };
 
     Check("lid closes", next(Shut, None, SleepEvent::Closed), Query);
@@ -56,6 +57,13 @@ void Table() {
     Check("sleep completes, lid open", next(Open, None, SleepEvent::Complete), Awake);
     Check("sleep completes over an unread message", next(Open, Accepted, SleepEvent::Complete), Awake);
     Check("sleep completes, lid closed", next(Shut, None, SleepEvent::Complete), None);
+    for (const std::uint32_t power : {Click, Close}) { // the wake-up goes first, then the power message again
+        std::uint32_t held = None;
+        Check("sleep completes over a power message", NextMessage(Open, power, SleepEvent::Complete, None, held),
+              Awake);
+        Check("wake-up read, the power message again", NextMessage(Open, None, SleepEvent::Read, Awake, held), power);
+        Check("and only once", NextMessage(Open, None, SleepEvent::Read, Awake, held), None);
+    }
 
     Check("HOME read with the lid closed", next(Shut, None, SleepEvent::Read, Home), Query);
     Check("wake-up read with the lid closed", next(Shut, None, SleepEvent::Read, Awake), Query);
@@ -70,10 +78,11 @@ void Table() {
 struct Sim {
     bool lid_open = true;
     std::uint32_t unread = None;
-    std::uint32_t last = None; // the last sleep message that was put into the slot
+    std::uint32_t last = None; // the last message that the rule put into the slot
+    std::uint32_t held = None;
 
     void Event(SleepEvent event, std::uint32_t read = None) {
-        const std::uint32_t message = NextMessage(lid_open, unread, event, read);
+        const std::uint32_t message = NextMessage(lid_open, unread, event, read, held);
         if (message != None) {
             unread = message;
             last = message;
