@@ -102,3 +102,4 @@ runs/p16/pc	laz-1600 lane pc: logs of the Windows rows	2026-12-22	phase 16 close
 runs/p16/l3	laz-1650 lane l3: check logs, scratch unpack	2026-12-22	phase 16 closed
 runs/p16/w4	laz-1600 lane w4: gate logs	2026-12-22	phase 16 closed
 runs/p17	laz-1700 logs and scripts of the v1.6.0 release, win32 state fixture, the core before step 4c (30 MB)	2026-12-23	the next release has reused its scripts
+runs/p18	laz-1800 roadmap working notes	2026-12-24	roadmap phases closed
