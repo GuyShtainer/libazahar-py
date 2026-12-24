@@ -794,7 +794,12 @@ class Emulator:
 
     def _run_reply(self, request: Tuple[Any, ...], wait: Wait, before: int, audio_file: Optional[Path], records: Any,
                    prev: Any, shot_frames: List[int], watch_sizes: List[int]) -> RunResult:
-        """Send one batch and build its RunResult (the second half of :meth:`run`)."""
+        """Send one batch and build its RunResult (the second half of :meth:`run`), then act on how it ended."""
+        return self._end_run(self._send_run(request, wait, before, audio_file, records, prev, shot_frames, watch_sizes))
+
+    def _send_run(self, request: Tuple[Any, ...], wait: Wait, before: int, audio_file: Optional[Path], records: Any,
+                  prev: Any, shot_frames: List[int], watch_sizes: List[int]) -> RunResult:
+        """Send one batch and build its RunResult; nothing is raised or closed for how the guest ended it."""
         kind, payload = self._client.request("run", request, wait, frame_before=before)
         if kind == "exited":
             self._held = held_after(records, payload["frames"], prev)
@@ -803,7 +808,6 @@ class Emulator:
                                vblanks=payload["vblanks"], wall_s=0.0, message=payload["message"],
                                audio=_samples(b"") if audio_file is not None else None)
             _drop(audio_file)
-            self.close()
             return result
         if audio_file is not None:
             payload, count, rate = payload
@@ -812,10 +816,19 @@ class Emulator:
             samples, rate = None, 0
         result = self._result(_abi.Result.from_buffer_copy(payload), shot_frames, before, watch_sizes, samples, rate)
         self._held = held_after(records, result.frames + result.frame_open, prev)
+        return result
+
+    def _guest_error(self, result: RunResult) -> GuestError:
+        """The GuestError of a batch that ended with ``guest_error``."""
+        return self._client.annotate(GuestError(result.message or "the guest stopped with a fatal error", result))
+
+    def _end_run(self, result: RunResult) -> RunResult:
+        """Act on how a run ended: raise GuestError, or close after a guest exit; else return ``result``."""
         if result.stopped_by == "guest_error":
-            raise self._client.annotate(GuestError(result.message or "the guest stopped with a fatal error", result))
+            raise self._guest_error(result)
         if result.stopped_by == "guest_exited":      # one rule on both cores: after a guest exit the Emulator is closed
-            self._close(min(self.timeout, 5.0))      # a stalled retro_unload_game costs 5 s, not 30
+            # a worker that already died costs nothing to close; a stalled retro_unload_game costs 5 s, not 30
+            self._close(self.timeout if self._client.closed else min(self.timeout, 5.0))
         return result
 
     def _build_batch(self, frames: int, shots: Iterable[int], stop_file: Optional[str], stop_text: Optional[str],
