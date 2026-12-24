@@ -2,6 +2,8 @@
 from .emulator import Emulator
 from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostCrashed, HostError, HostTimeout, LibAzaharError,
                      NeedsLazpyCore, SessionEnded, SessionNotFound, StateError, LoadWarning, SlotTimeout)
+from ._hooks import Hook
+from ._record import Recording
 from .inputs import Buttons, Circle, CStick, Motion, Touch
 from .pool import Pool
 from .memory import Domain, Memory, SearchResults
@@ -14,7 +16,8 @@ __version__ = "1.6.0"
 
 __all__ = ["Emulator", "Buttons", "Touch", "Circle", "CStick", "Motion", "RunResult", "StopInfo", "Registers", "MemoryFault", "Shot", "WatchRow", "Memory", "Domain", "SearchResults", "GuestMemoryError",
            "SaveInfo", "MicInfo", "Stats", "ThreadInfo", "LibAzaharError", "ArgumentError", "BootError", "GuestError", "HostTimeout", "HostCrashed", "StateError",
-           "NeedsLazpyCore", "SessionEnded", "SessionNotFound", "HostError", "Pool", "LoadWarning", "SlotTimeout", "TitleInfo", "title_info", "NfcState", "check_tag", "make_test_tag", "Wireless", "WirelessResult", "__version__"]
+           "NeedsLazpyCore", "SessionEnded", "SessionNotFound", "HostError", "Pool", "LoadWarning", "SlotTimeout", "TitleInfo", "title_info", "NfcState", "check_tag", "make_test_tag", "Wireless", "WirelessResult", "Hook",
+           "Recording", "__version__"]
 
 
 def __getattr__(name: str):

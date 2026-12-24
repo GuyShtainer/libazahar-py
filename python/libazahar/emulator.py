@@ -34,7 +34,7 @@ __all__ = ["Emulator"]
 
 MAX_FRAMES = 100_000_000
 MAX_EVERY = 100_000
-DEFAULT_EVERY = 1        # record(every=): phase 19's row M3 may make it 2
+DEFAULT_EVERY = 1        # record(every=): a picture of each frame keeps over 60 frames a second (phase 19, row M3)
 STATE_EXTRA_S = 10.0
 STATE_COPY_BPS = 20 * 1024 * 1024    # a slow-disk floor for the SD copy a state save or load makes (bytes per second)
 RECORD_FRAME_IGNORED = 1
@@ -398,6 +398,7 @@ class Emulator:
     _in_callback = False
     _stop_request: Optional[str] = None
     _capture = False
+    _close_wanted: Optional[bool] = None      # not None while a split run can still close after its callbacks
 
     def __init__(self, app: Union[str, Path], workdir: Union[str, Path], *, sd_seed: Union[str, Path, None] = None,
                  state: Union[str, Path, None] = None, core: Union[str, Path, None] = None, options: Options = None,
@@ -816,7 +817,12 @@ class Emulator:
 
     def _run_reply(self, request: Tuple[Any, ...], wait: Wait, before: int, audio_file: Optional[Path], records: Any,
                    prev: Any, shot_frames: List[int], watch_sizes: List[int]) -> RunResult:
-        """Send one batch and build its RunResult (the second half of :meth:`run`)."""
+        """Send one batch and build its RunResult (the second half of :meth:`run`), then act on how it ended."""
+        return self._end_run(self._send_run(request, wait, before, audio_file, records, prev, shot_frames, watch_sizes))
+
+    def _send_run(self, request: Tuple[Any, ...], wait: Wait, before: int, audio_file: Optional[Path], records: Any,
+                  prev: Any, shot_frames: List[int], watch_sizes: List[int]) -> RunResult:
+        """Send one batch and build its RunResult; nothing is raised or closed for how the guest ended it."""
         kind, payload = self._client.request("run", request, wait, frame_before=before)
         if kind == "exited":
             self._held = held_after(records, payload["frames"], prev)
@@ -825,7 +831,6 @@ class Emulator:
                                vblanks=payload["vblanks"], wall_s=0.0, message=payload["message"],
                                audio=_samples(b"") if audio_file is not None else None)
             _drop(audio_file)
-            self.close()
             return result
         if audio_file is not None:
             payload, count, rate = payload
@@ -834,10 +839,19 @@ class Emulator:
             samples, rate = None, 0
         result = self._result(_abi.Result.from_buffer_copy(payload), shot_frames, before, watch_sizes, samples, rate)
         self._held = held_after(records, result.frames + result.frame_open, prev)
+        return result
+
+    def _guest_error(self, result: RunResult) -> GuestError:
+        """The GuestError of a batch that ended with ``guest_error``."""
+        return self._client.annotate(GuestError(result.message or "the guest stopped with a fatal error", result))
+
+    def _end_run(self, result: RunResult) -> RunResult:
+        """Act on how a run ended: raise GuestError, or close after a guest exit; else return ``result``."""
         if result.stopped_by == "guest_error":
-            raise self._client.annotate(GuestError(result.message or "the guest stopped with a fatal error", result))
+            raise self._guest_error(result)
         if result.stopped_by == "guest_exited":      # one rule on both cores: after a guest exit the Emulator is closed
-            self._close(min(self.timeout, 5.0))      # a stalled retro_unload_game costs 5 s, not 30
+            # a worker that already died costs nothing to close; a stalled retro_unload_game costs 5 s, not 30
+            self._close(self.timeout if self._client.closed else min(self.timeout, 5.0))
         return result
 
     def _build_batch(self, frames: int, shots: Iterable[int], stop_file: Optional[str], stop_text: Optional[str],
@@ -1450,9 +1464,18 @@ class Emulator:
         self._close(self.timeout)
 
     def _close(self, graceful: float) -> None:
-        self._client.close(graceful)
-        if self._finalizer is not None:
-            self._finalizer.detach()
+        if self._in_callback and self._close_wanted is not None:     # in a split run's callback: after it returns
+            self._close_wanted = True
+            if self._stop_request is not None:
+                _split.request_stop(self, "closed")
+            return
+        cutters, self._cutters = self._cutters, ()
+        try:
+            _split.closing(self, cutters)
+        finally:
+            self._client.close(graceful)
+            if self._finalizer is not None:
+                self._finalizer.detach()
 
     def __enter__(self) -> "Emulator":
         return self
