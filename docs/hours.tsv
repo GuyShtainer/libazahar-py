@@ -736,3 +736,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-24	laz-2100 plan review	phase-21	aff5aba9c27bcce88	opus	review	process	21:35	21:41	0.09	transcript
 2026-12-24	laz-2500 phase 25 plan	phase-25	a84289e89a1d54834	opus	plan	process	21:32	21:42	0.17	transcript
 2026-12-24	laz-2000/2200/2300 fixes merged, wiring, docs, PC gate, save	phase-22	main	opus	main	process	21:32	21:45	0.22	date
+2026-12-24	laz-2500 plan review	phase-25	ad18332dafac60cf3	opus	review	process	21:42	21:50	0.13	transcript

@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-24 21:45 (main loop)
+As of: 2026-12-24 21:51 (main loop)
 
 ## Running now
 | What | Where | Agent id | It stops when |
@@ -11,7 +11,7 @@ As of: 2026-12-24 21:45 (main loop)
 | laz-2100: revision of the rewind plan, lane briefs (opus) | docs/plans/phase-21.md, docs/briefs/p21-lanes.md | a46b48468e87360c4 | it reports rev 2 |
 | laz-2100: memory after load and replay (sonnet) | runs/p21/step0, brief docs/briefs/p21-memory.md | a4096e0f7bfef873e | /tmp/libazahar-py-p21-memory-report.md is complete |
 | laz-2200: lane G2, live debugger tests (sonnet) | .claude/worktrees/p22-g2, brief docs/briefs/p22-lanes.md, section G2 | a089b66005b3ef0c5 | /tmp/libazahar-py-p22-g2-report.md is complete |
-| laz-2500: review of the core rebuild plan (opus) | docs/briefs/p25-review.md | ad18332dafac60cf3 | docs/reviews/p25-review.md is complete |
+| laz-2500: revision of the core rebuild plan, lane briefs (opus) | docs/plans/phase-25.md, docs/briefs/p25-lanes.md | a84289e89a1d54834 | /tmp/libazahar-py-p25-rev2-report.md is complete |
 
 Branch tips: `p20` 0b2f8fb8 (review fixes in), `p22` 5438193a (wired, `p20` in, documented), `p23` 89ee95dd (all lanes before the wiring). A report in /tmp can exist before its lane is done: wait for the notification.
 Guy, 20:57: "keep working, we have much to do". If the usage limit cuts an agent, resume it with SendMessage and go on in the main session. No wake-up is scheduled; no job runs on GitHub.
@@ -23,7 +23,7 @@ Limits for this session (Guy 2026-12-24 19:45): "I give you 1 more expensive age
 2. Phase 22: whole fast suite on `p22` when the Mac is free (`PY=runs/p22/venv/bin/python` has capstone), a docs/map/runners.md line on that venv, merge G2, then one opus as-built review.
 3. Phase 23: wiring W by the main session after phase 20 is in main, not beside another wiring: `boot_dir = workdir / "libazahar-boot"`; `prepare` returns `app` itself when no copy is needed; call `check_other_overrides` after `fresh_sd` and before `prepare`; USING text in docs/reviews/p23-c2-report.md; docs/map/runners.md:88-92 needs `make testapp-files`. Then lane L (live rows). Rebuild any `--p16-apps` folder.
 4. Phase 21: after the revision, lane J (sonnet) from `p20`'s tip; R after J and the memory figures; then W and L. `rewind` and `gdb_server` must refuse each other: whichever is wired second writes it.
-   Phase 25: after its review, resume the planner a84289e89a1d54834 with SendMessage for the one revision and briefs.
+   Phase 25: after the revision, start its first lanes as docs/briefs/p25-lanes.md allows.
 5. `DEFAULT_EVERY` stays 1 (PC: 151.9 frames a second at the lowest); the Mac window (step 8) confirms it.
 6. laz-1904: the USB disk is the whole cause (file save 0.62 s on the SSD). It closes with phase 21's plan.
 7. Private side test (sonnet, brief runs/p19/side/brief.md, not in git), alone on the PC. After it, delete the PC tree D:/lazpy/p8/p19, which holds a game and save copy.

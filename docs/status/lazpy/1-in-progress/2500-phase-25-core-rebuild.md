@@ -21,10 +21,11 @@ The tests of the phase 25 entry pass for every row that ships, the full suite pa
   its own small export; re-reading all options on a running app is not clean.
 - 2026-12-24 21:32 the planner started (opus, a84289e89a1d54834) on `docs/briefs/p25-plan.md`.
 - 2026-12-24 21:45 the plan is written (`docs/plans/phase-25.md` rev 1, 8 to 20 h, one patch file per part, `docs/reviews/p25-plan-report.md`); the fresh review runs (`docs/briefs/p25-review.md`).
+- 2026-12-24 21:51 the review is back: go with changes, 4 blockers, 12 smaller findings, 7 nits, all accepted (`docs/reviews/p25-review.md`). Four optional parts are cut before any building (item laz-2590). The one revision is running, with the lane briefs.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:248`
-- Review: running (brief `docs/briefs/p25-review.md`)
+- Review: `docs/reviews/p25-review.md`
 
 ## Lessons and notes
 - Guy named sleep on 2026-12-24: that row is dropped last, and Guy is told.
