@@ -24,8 +24,9 @@ The additions of 1.7.0 (callbacks, freeze, `press`/`release`/`keys`, recording, 
 `patch=`, `mods=`, `save_dir`, `.cia` files, `save_state(thumbnail=True)`, the new `stopped_by` values and rewind; sections 10, 12h to 12j, 12m, 12n, 14a) are **not released yet**:
 they are on `main`, and they are promised from 1.7.0. `STATUS.md` says what has been tried.
 The system controls, voices, textures and cheat switches (sections 12o, 12p and 14a) are **not released yet** either:
-they are promised from 1.8.0. They need core lazpy.6, which no release carries, and nothing in them has run on it yet.
-<!-- p25 live: L1 -->
+they are promised from 1.8.0. They need core lazpy.6, which no release carries. They have been tested on a Mac with this
+project's own test apps; Windows and Linux not yet; no real 3DS. Not every call is covered: the sections say what is not
+tested on the real core.
 
 ## 1. Install
 
@@ -710,7 +711,6 @@ movie call; neither the host nor Python uses it (section 4). Calls that need our
 both cores is in section 16. From lazpy.6 our core also tells the app about the lid, the battery, POWER, the 3D slider
 and steps (section 12o), mutes voices, lists textures and reads physical memory (section 12p) and switches cheats on and
 off (section 14a).
-<!-- p25 live: L1 -->
 On the stock core the guest clock is the host's wall clock, read in UTC (section 10a).
 
 ## 12a. Guest memory (our core only)
@@ -729,7 +729,8 @@ once: the host drops the translated code of all cores, and breakpoints stay. It 
 of a `.3dsx`, `.cxi`, `.cia` or `.elf`; for other files it takes all of 0x00100000 to 0x04000000. Only code that the app
 loads or makes itself, outside that range, still needs a push: `emu.breakpoints.add(addr)` and then
 `emu.breakpoints.remove(addr)` at an address with no breakpoint of your own.
-<!-- p25 live: L1 -->
+Tested on the real core (lazpy.6, on a Mac, with the test app): a write into a `.3dsx` app's code took effect. Not
+tested there: the other file kinds, the whole-range rule, that breakpoints stay, and older cores.
 
 **Watch list.** `run(frames, watch=[(addr, words), ...], watch_every=1)`: at most 32 entries of 1..256 u32 words. After
 every `watch_every`-th batch frame, and after the last frame run, the host reads each entry; `result.watch` is a tuple
@@ -822,7 +823,6 @@ microphone); without `mic=` nothing changes and the guest sees no microphone.
 
 All of this needs core lazpy.4 (the stock core and older cores raise `NeedsLazpyCore`). To change code, just write it
 (section 12a, "Writes to code"). Adding and removing a breakpoint is needed only for code that the app loads itself.
-<!-- p25 live: L1 -->
 
 - `emu.regs(tid=None)` returns `Registers(r, cpsr, fpscr, fpexc, vfp, tid)`: `r` is r0-r15 (16 ints; `r[15]` and `.pc` are the pc), `vfp` 64 words. `tid=None` is the stopped thread after a stop, else core 0's current thread. `Registers.tid` is the tid the core says it read (word 83 of `azh_regs`, 84 words in all), so it cannot disagree with the registers; on an older core that does not say, Python labels it from the last stop or core 0's current thread (None if there is none). A `run()` that stops nothing makes the core forget the last stop's thread. `emu.set_reg(index, value, tid=None)` writes one word; the index is the core's order: 0-15 r0-r15, 16 cpsr, 17-80 the 64 VFP words, 81 fpscr, 82 fpexc. Writing the pc moves the thread.
 - `emu.step(n=1)` runs `n` guest instructions (1..10000, else `ArgumentError`) of the stopped thread (or core 0's current one) and returns a `StopInfo`; `reason` is `"thread_switch"` when the thread blocked first, else `"frames"` (all `n` ran).
@@ -1137,7 +1137,7 @@ address replaces the first.
   a frame the app can change it and read its own change; after a run, memory shows what the app wrote last.
 - On code, a freeze takes effect at once with core lazpy.4 and later (section 12a; on `main`, not released). The host
   drops the translated code at every write, so such a run is slower. With an older core it may do nothing.
-<!-- p25 live: L1 -->
+- A freeze writes as `memory.write` does. A freeze on code is not tested on the real core.
 - An unmapped address raises `GuestMemoryError` at the call. If it is unmapped later (after a `reset`), the write
   waits until it is mapped again. Freezes stay through `load_state` and `reset`.
 - While a debug stop has a frame open, nothing is written. Our write does not trip a watchpoint.
@@ -1328,7 +1328,9 @@ with Emulator("app.3dsx", "runs/back", rewind=Rewind(every=120)) as emu:
   `emu.slider` and `emu.voices.muted` follow. Once `back()` has gone back past your first `set_battery`, the three
   battery fields count as set by you: a later load keeps them and does not take the state's. A control changed while a
   frame is open is a break.
-<!-- p25 live: L1 -->
+  Tested on the real core (on a Mac, with the test app): `back()` undoes a `set_battery`, `set_slider` and `set_steps`
+  made after the frame. Not tested there: controls repeated forward, the lid, POWER, the voice mask, `gpu.watch()`, cheat
+  switches, `emu.slider` and `voices.muted` following, the battery fields staying yours, a change with a frame open.
 - **Breaks.** After `set_reg`, `step`, `reset`, a change while a frame is open, an exception in a run, a
   guest crash, a save that ran extra frames, or SD files you changed between runs, the frames between the change and
   the next point cannot be reached; older points stay. SD files changed inside a callback are not noticed.
@@ -1365,7 +1367,8 @@ with Emulator("app.3dsx", "runs/back", rewind=Rewind(every=120)) as emu:
 Not released yet (from 1.8.0). These calls need core lazpy.6; an older core raises `NeedsLazpyCore`
 ("`azh_<call> needs core lazpy.6`"). They change what the app is told. Only a real console proves what a closed lid or
 POWER does.
-<!-- p25 live: L1 -->
+
+Tested on a Mac with this project's own test apps; Windows and Linux not yet; no real 3DS.
 
 ```python
 from libazahar import Emulator
@@ -1394,32 +1397,35 @@ with Emulator("app.3dsx", "runs/sys") as emu:
 A value outside its range is an `ArgumentError`. The changes (`close_lid` to `set_steps`) raise `StateError` in a
 Wireless link and inside a callback. All of them raise `HostError` after `close()`.
 
+Not tested on the real core, of the table above: a second close or open, None leaving a value, the slider's None and
+rounding, `per_hour`, `emu.battery` and `emu.slider` read back, and the errors.
+
 **Sleep.**
-<!-- p25 live: L1 -->
 
 - A closed lid asks the app to sleep, as the system does; a libctru app gets `APTHOOK_ONSLEEP`, and `APTHOOK_ONWAKEUP`
   when the lid opens. An app that does not use libctru was not tried.
 - **Frames go on while the app sleeps**, because only the app waits. A console stops there.
 - An app that refuses sleep (`aptSetSleepAllowed(false)`) stays awake. When it allows sleep again with the lid still
   closed, it is asked again.
-<!-- p25 live: L2 -->
 - A HOME press waits while the lid is closed, or while a wake-up or POWER message is unread. It waits only while the
-  button is still held: released before then, it is lost.
-- The lid and a waiting message are in save states. After `reset()` the lid is open and nothing waits.
-- A state saved after the lid opens and before the app reads the wake-up loses a POWER press that was still waiting.
-- A state saved while the app sleeps and loaded on lazpy.5 cannot be woken.
-<!-- p25 live: L2 -->
+  button is still held: released before then, it is lost. Not tested on the real core.
+- The lid and a waiting message are in save states. After `reset()` the lid is open and nothing waits. Tested on the real
+  core: the closed lid in a state and the open lid after `reset()`, not the waiting message.
+- A state saved after the lid opens and before the app reads the wake-up loses a POWER press that was still waiting. Not
+  tested on the real core.
+- A state saved while the app sleeps and loaded on lazpy.5 cannot be woken (lazpy.5 has no lid call). Not tested.
 
 **POWER.** `press_power()` raises `StateError` when the lid is closed ("`the lid is closed`"), when a message to the app
 is still unread, or before the app has started its applet service (`aptInit`). Without `home=True` the app is ordered to
 close. With `home=True` it first gets the POWER button notice and, once it has read it and no real HOME Menu is there,
 the order to close. `aptMainLoop()` then returns false; when the app ends, the run stops with `guest_exited` and the
 emulator is closed (section 7).
-<!-- p25 live: L2 -->
-<!-- p25 live: L3 -->
+
+Tested on the real core (both ways of `home`, with a libctru test app): the app ends and the run stops with
+`guest_exited`. Not tested there: the three `StateError`s, the notice coming before the order, and that the emulator is
+closed afterwards.
 
 **After a load or a reset.**
-<!-- p25 live: L1 -->
 
 | What | After `load_state`, `load_raw_state` or `reset()` |
 |---|---|
@@ -1427,11 +1433,15 @@ emulator is closed (section 7).
 | battery fields, slider, steps, voice mask, cheat switches, `gpu.watch()` | what you set, sent again; what you never set is left to the state or the core |
 | a POWER press | not sent again |
 
+Tested on the real core: battery, slider and steps sent again after `load_raw_state` and `reset()`, the lid open after
+`reset()`, and, when the battery was never set, the state's battery and closed lid at a boot from a state. Not tested
+there: `load_state`, the voice mask, cheat switches and `gpu.watch()` sent again, a POWER press, a waiting message.
+
 ## 12p. Voices, textures, GPU memory
 
 Not released yet (from 1.8.0), core lazpy.6. `emu.voices` and `emu.gpu` raise `StateError` in a Wireless link; they may be
-used inside a callback. Do not keep one of these objects across a link: only getting it from `emu` is refused.
-<!-- p25 live: L1 -->
+used inside a callback. `voices`, `gpu` and `cheats` objects kept from before a Wireless link refuse inside the link too
+(`StateError`, "`this copy is in a Wireless group: use link.run, or link.close() first`"; not tested on the real core).
 
 ```python
 from libazahar import Emulator
@@ -1451,7 +1461,11 @@ with Emulator("app.3dsx", "runs/look") as emu:
 ```
 
 **Voices**, ids 0 to 23.
-<!-- p25 live: L4 -->
+
+Tested on the real core (on a Mac, a test app with two voices): a muted voice leaves the mix and the other stays; after
+`unmute` the samples are those of a run never muted; `table()` shows two enabled voices. Not tested there: `solo`,
+`muted`, the effect sends, the other `Voice` fields, very short sounds, the zeros after a load, and the error without the
+high-level engine.
 
 - `mute(*ids)` and `unmute(*ids)` (none named: all), `solo(voice)`, `muted` (a mask, bit n is voice n: what this object
   last set). A muted voice stays out of the mix and of the effect sends, so what an app reads back from those changes
@@ -1466,7 +1480,11 @@ with Emulator("app.3dsx", "runs/look") as emu:
 - Voices need the high-level sound engine; without it the calls raise `StateError`.
 
 **Textures and targets.**
-<!-- p25 live: L5 -->
+
+Tested on the real core (on a Mac, with the test app): the same list in two frames of one scene, the six faces of a
+cube (8x8 `RGBA8`), depth targets (`D16`) and the top screen's viewport. The test reads the list that `textures()` and
+`targets()` are cut from, not those two calls. Not tested there: `watch(False)`, a frame that drew nothing, the empty
+list after a load or reset, and the `StateError`s.
 
 - `gpu.watch()` must be switched on; `watch(False)` stops it. `textures()` and `targets()` give what the draws of the
   frame just run used, in the order of first use. A frame that drew nothing leaves the list of the frame before it.
@@ -1484,7 +1502,9 @@ with Emulator("app.3dsx", "runs/look") as emu:
 **now**, not as it was at a draw; the GPU's copy is written back first. It needs no `watch()`. A range that is not inside
 one memory region is an `ArgumentError`. It works only between frames: while a debug stop has a frame open it raises
 `StateError` ("`a frame is open: run on first`"). Texel layouts: `docs/research/option-and-texture-facts.md`.
-<!-- p25 live: L5 -->
+
+Of physical memory, tested on the real core: the texels of those faces, the last byte of VRAM, and `ArgumentError` for a
+range past it. Not tested there: long reads, the GPU's copy being written back, a read without `watch()`, a frame open.
 
 ## 12. The Gen3D mapping
 
@@ -1604,7 +1624,10 @@ lines) or a list of code lines (one enabled cheat is written around them: `["0XX
 cheat file is never written. A switch is not in a save state; the host sends it again after a load or a reset. A cheat
 you switch off stops writing; what it already wrote stays. `emu.cheats` raises `StateError` in a Wireless link and may be
 used inside a callback.
-<!-- p25 live: L1 -->
+
+Tested on the real core (on a Mac, with the test app): a cheat from a list of code lines wrote its word, and wrote no more
+after `enabled = False`. Not tested there: `len()`, the names, picking by name, switching on again, the switch being sent
+again after a load or reset, and the refusal in a Wireless link.
 
 ```python
 from pathlib import Path
@@ -1770,7 +1793,9 @@ Windows 10, an NVIDIA GPU. Windows 11 and AMD and Intel GPUs are untested.
 
 States move between the two cores both ways in the gate, but a state may not load across core versions. v1.6.0's host
 refuses a lazpy.6 core.
-<!-- p25 live: L6 -->
+A state written on lazpy.5 loads on lazpy.6 and the other way round, with the same frame count and screens 120 frames on
+(tested on a Mac with the test app, lid open, no control set). A state saved while the app sleeps is another matter
+(section 12o). That v1.6.0's host refuses lazpy.6 comes from its list of versions and is not tested.
 
 ## 17. Getting our core
 
@@ -1788,7 +1813,7 @@ loads too; a call it does not have raises `NeedsLazpyCore`, which names the core
 
 The released core is lazpy.5. Core lazpy.6 (sections 12o and 12p, the cheat switches) is in no release: build it from
 `main` with `tools/build-core.sh`, and use the host and the Python package of the same checkout.
-<!-- p25 live: L1 -->
+Core lazpy.6 has been tested on a Mac with this project's own test apps; Windows and Linux not yet; no real 3DS.
 
 ## 18. Contributors
 

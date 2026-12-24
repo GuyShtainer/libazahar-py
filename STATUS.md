@@ -41,11 +41,12 @@ Rewind (laz-2100; `docs/USING.md` section 12n):
 
 System controls (laz-2500; `docs/USING.md` sections 12a, 12o, 12p and 14a; core lazpy.6, which no release carries):
 - Lid and sleep, battery, POWER, 3D slider, steps, cycle counter, voices, texture and target lists, physical memory
-  reads, cheats on and off, code writes that take effect at once, and rewind repeating these controls. **None of it has
-  run on the new core.** A development build of the core was made on the Mac and not booted. The host and the Python
-  layer are tested without an emulator, against stand-ins; the sleep rule has its own C++ test (`make
-  test-sleep-rule`). Nothing was built or run on Windows or Linux for this.
-<!-- p25 live: L1 -->
+  reads, cheats on and off, code writes that take effect at once, and rewind repeating these controls. Tested on a Mac
+  with this project's own test apps, on a development build of the core: 17 rows of `test_p25_live.py` and the state test
+  with lazpy.5 (`test_state_cores_live.py`) passed. Not every call is covered: `docs/USING.md` says which are not tested
+  on the real core; rewind is shown to undo battery, slider and steps, not to repeat controls. The host and the Python
+  layer are also tested against stand-ins; the sleep rule has its own C++ test (`make test-sleep-rule`). Windows and
+  Linux not yet; nothing was built or run on them for this.
 - What they change is what the app is told. Only a real console proves what a closed lid or POWER does.
 
 Fixes and speed-ups:
