@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-24 22:48 (main loop)
+As of: 2026-12-24 22:52 (main loop)
 
 ## Running now
 | What | Where | Agent id | It stops when |
@@ -9,25 +9,22 @@ As of: 2026-12-24 22:48 (main loop)
 | laz-1900: a private side test (sonnet), alone on the PC, holds the PC lock | runs/p19/side/ (not in git) | aa9890dfeb6c98e91 | its notification; report runs/p19/side/report.md |
 | laz-2100: as-built review of rewind (opus) | brief docs/briefs/p21-asbuilt.md | a832df9515c4b4dfa | docs/reviews/p21-asbuilt-review.md is complete |
 | laz-2400: the one revision of the 1.7.0 plan (opus); writes docs/plans/phase-24.md and docs/briefs/p24-lanes.md in main's tree | main's tree, not committed | ad1fc5148cd77aece | /tmp/libazahar-py-p24-rev2-report.md is complete |
-| laz-2500: core lane B, lid, battery, POWER, sleep (sonnet), patches only, no build | .claude/worktrees/p25-b, brief docs/briefs/p25-lanes.md | a8c04399114aee292 | /tmp/libazahar-py-p25-b-report.md is complete |
-| laz-2500: core lane E, drain, slider, steps, cycles, cheats (sonnet), patches only, no build | .claude/worktrees/p25-e, brief docs/briefs/p25-lanes.md | a0f058b1a8cb5dbff | /tmp/libazahar-py-p25-e-report.md is complete |
-| laz-2600: lane D, texture decoder, depth image, sheet (sonnet) | .claude/worktrees/p26-d, brief docs/briefs/p26-lanes.md | ad6830d47a89a3ef0 | /tmp/libazahar-py-p26-d-report.md is complete |
 
-Branch tips: main holds `p20` and `p22`; `p23` 8222c7a1 (main is merged in, not tested, not on main yet); `p21` 9d2b2d69 (holds `p20` only); `p25` holds A, H, F, C and D. Done, to read and merge into the new `p26`: `p26-s` be196eda, `p26-t` b2d4920b. A report in /tmp can exist before its lane is done: wait for the notification.
+Branch tips: main 620f0476 holds phases 20, 22 and 23; `p21` 9d2b2d69 (holds `p20` only); `p25` b12c0f92 holds every core lane, F, H and main. Done and read, to merge into the new branch `p26` (made from `p25`): `p26-t` b2d4920b, `p26-s` be196eda, `p26-d` 355ff13f (reports in /tmp).
 The session now sits in the main checkout; use `git -C` and absolute paths for worktrees.
 
 ## Next steps, in order
 Limits for this session (Guy 2026-12-24 19:45): "I give you 1 more expensive agent and 6 more cheap ones. So you can plan and do phases in parallel": 2 opus and
 12 sonnet or haiku at once. Keep both opus slots on real work. Guy's test rule for every brief (20:07): each test necessary, the set minimal, started from the quickest state.
-1. Test `p23` in its worktree (the fast tests of phases 22 and 23 and test_api.py), then merge it into main with --no-ff; it holds main, so no conflict is left. Rebuild any `--p16-apps` folder with `make testapp-files`.
-   Records then: roadmap-2.md and items 2300 and 2500 name ABI 12 and 13; phase 23 needed no host change, so phase 25 becomes ABI 12.
-2. As each agent ends: read its report, merge its lane (B and E into `p25`; T, S and D into a new branch `p26`, made from the joined line of phases 20 to 23), act on the review of rewind and on the 1.7.0 revision.
-3. Rebuild main's host library with `make` (build/ is older than laz-1903's host change), then the fast tests and the live tests of phases 20 to 23 once, on the Mac (LAZ_CORE = v1.6.0's released core,
-   copy in runs/p19/cxi/core; build-core/ holds a dev build), and on the PC after the side test (model runs/p20/pcgate/).
+1. Start phase 25's lane G (sonnet, own worktree from `p25`, docs/briefs/p25-lanes.md section G, docs/reviews/p25-f-report.md): it may start now.
+2. Phase 25's join, the main session's (brief, "Main session"): the 18 new names from docs/reviews/p25-{b,c,d,e}-report.md into core/EXPORTS, `core_exports.py --patch`, all patches and every may-drop-left-out stack at
+   `--fuzz 0`, the Makefile rule for the sleep test (p25-b report), Mac incremental build in runs/p25/devcore-mac, then the PC build (first copy the PC's lazpy.5 core to runs/p25/core-lazpy5/ there). Make `p26` and merge its three lanes.
+3. The fast suite and the live tests of phases 20 to 23 once on main, on the Mac (host library rebuilt 22:51; LAZ_CORE = v1.6.0's released core, copy in runs/p19/cxi/core; build-core/ holds a dev build), and on the
+   PC after the side test (model runs/p20/pcgate/). Rebuild any `--p16-apps` folder with `make testapp-files`.
 4. Phase 21: after its review, the fixes, then merge. Its guide section 12k becomes 12n (emulator.py docstring, STATUS.md, README.md, the 1.7.0 release notes, the lists in USING). The refusal between
    rewind and gdb, with its U5 row, is the main session's at this merge. Then the one full suite on main.
-5. Phase 25: when B and E are in too, the join is the main session's (docs/briefs/p25-lanes.md, "Main session"). G needs phases 20, 22, 23 joined. Before any PC build of the core, copy the PC's lazpy.5 core to runs/p25/core-lazpy5/ there.
-6. Phase 24: after the revision, lane T (clone_check.sh only once `p23` is on main), lane D after steps 1 and 4. Commit 986afbdd (docs/reviews/p20-s0-report.md line 2) holds a private word and a home path; it is
+5. Phase 25 after the join: P2 (`emulator.py`) after G, P3 after phase 21, `__init__.py`, docs, the fault run; lane I last. Phase 26: C1 needs phase 21 on main too.
+6. Phase 24: after the revision, lane T, then lane D after step 4. Commit 986afbdd (docs/reviews/p20-s0-report.md line 2) holds a private word and a home path; it is
    in main and every open branch, not on GitHub. The plan of its clean-up: docs/reviews/p24-review.md, "Question 3". Tell Guy before it runs. No push before it.
 7. Clean-up of what is merged (reload the ClearCache skill first): on the PC `C:/lazpy/w/p20` and `D:/lazpy/p8/p20`; after the side test D:/lazpy/p8/p19, which holds a game and save copy
    (also the source of host and core for PC gates: copy those first). On the Mac about 250 MB in runs/p19/scene/ (try1 to try3, seed-wrong-save, repeat); keep seed, core and try4.

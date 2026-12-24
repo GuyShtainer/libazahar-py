@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-24 22:48
+asof: 2026-12-24 22:52
 ---
 # libazahar-py status: read this first
 
@@ -13,7 +13,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 ## Next
 - Nine phases for every remaining gap, planned, reviewed and revised on 2026-12-24 (`docs/plans/roadmap-2.md`): measure first; callbacks and video; rewind; debugging tools; game patches; release 1.7.0; one core rebuild (lid, battery, POWER, single sound channels); viewers; release 1.8.0.
 - Now: phase 20 (callbacks, freezing a value, key presses, recording) is on `main`; its cost is still to be measured on a quiet Mac. So is phase 22 (debugging tools); phase 23 (game patches, `.cia`)
-  merges next, then the joined tests run on both machines. Phase 21 (rewind) works on the real core on both machines and is in its last review; phase 25 (core rebuild) has two of its four core parts in, the other two are being written; phase 26 (viewers) has two of its first three parts written; the plan of release 1.7.0 is being revised.
+  merges next, then the joined tests run on both machines. Phase 21 (rewind) works on the real core on both machines and is in its last review; phase 25 (core rebuild) has two of its four core parts in, the other two are being written; phase 26 (viewers) has its first three parts written; the plan of release 1.7.0 is being revised.
   First answers: saving a state did not change the run (Mac and PC); a load and the same input give the same memory, byte for byte (Mac); a changed instruction in a running app takes effect only after a breakpoint is added and removed (Mac and PC).
 - Fixed on `main`, goes out with 1.7.0: the memory search skipped the linear heap, an area every app uses.
 

@@ -29,6 +29,7 @@ The tests of the phase 25 entry pass for every row that ships, the full suite pa
 - 2026-12-24 22:33 lane A read and merged into `p25` (cded2e19): base patch 0026, one export list, version lazpy.6; the Mac dev build is green (22:13 to 22:31), "20 passed", self-test "75 of 75 cases passed", 25 retro_ and 21 lazpy_ names, one planted fault red (`docs/reviews/p25-a-report.md`). Not proven: a boot of the new core, real Linux and Windows builds.
 - 2026-12-24 22:36 lanes B, C, D and E started from `p25` cded2e19.
 - 2026-12-24 22:48 lanes C and D merged into `p25`: patch 0029 (voices muted by mixing them into a buffer nothing reads, a table of 40 words for each voice) and 0030 (texture and render target lists, physical read). Accepted: the four memory regions listed again, since the core's own check is private; the voice table describes the buffer now playing; muting without the HLE sound is an error. Changed at the merge: the texture list is that of the frame just run, not the one before. Compile and patch checks only, no build and no boot (`docs/reviews/p25-c-report.md`, `docs/reviews/p25-d-report.md`; the report of D describes the list before that change).
+- 2026-12-24 22:52 core lanes B (lid, battery, POWER, sleep) and E (drain, slider, steps, cycles, cheats) merged into `p25`, then main (phases 20, 22, 23) joined it (b12c0f92). All core patches are written; nothing is linked or booted. 0..65535 is the range of steps per hour (P2 and USING must say so)
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:248`

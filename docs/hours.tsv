@@ -768,3 +768,7 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-24	laz-2500 lane D, texture lists	phase-25	afb6b75609c77a807	sonnet	build	build	22:35	22:42	0.12	transcript
 2026-12-24	laz-2500 lane C, voices	phase-25	aa97055fedbc6c9d1	sonnet	build	build	22:35	22:44	0.15	transcript
 2026-12-24	laz-2500 merges of C and D, phase 22 into main, records, lessons	phase-25	main	opus	main	process	22:43	22:48	0.08	date
+2026-12-24	laz-2500 lane B, lid, battery, POWER, sleep	phase-25	a8c04399114aee292	sonnet	build	build	22:35	22:48	0.21	transcript
+2026-12-24	laz-2500 lane E, drain, slider, steps, cycles, cheats	phase-25	a0f058b1a8cb5dbff	sonnet	build	build	22:35	22:51	0.25	transcript
+2026-12-24	laz-2600 lane D, texture decoder and sheet	phase-26	ad6830d47a89a3ef0	sonnet	build	build	22:44	22:49	0.07	transcript
+2026-12-24	laz-2500 merges of B, E, phase 23 into main, records, lessons	phase-25	main	opus	main	process	22:48	22:52	0.07	date

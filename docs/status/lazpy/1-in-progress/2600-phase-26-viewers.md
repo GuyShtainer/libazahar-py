@@ -22,6 +22,7 @@ The tests of the phase 26 entry pass on both machines, and USING has one section
 - 2026-12-24 22:32 the review is back: go with changes, 4 blockers, 10 smaller findings, 5 nits, all accepted (`docs/reviews/p26-review.md`); no second core rebuild is needed. The one revision runs (opus, aa35369121092a621), with the lane briefs. Cut: lane M, the live verbs `voices` and `disasm`.
 - 2026-12-24 22:43 the plan is final (rev 2, green light): 19 findings checked, none refused, two changed (`docs/reviews/p26-rev2-report.md`). Lane briefs D, S, T, C1, C2 (two parts), C3, V: `docs/briefs/p26-lanes.md`. Worktrees of D, S and T are made.
 - 2026-12-24 22:48 lanes D, S and T started.
+- 2026-12-24 22:52 lanes S (stems), T (test app) and D (decoder, sheet) done and read, no fault seen, not merged: branch `p26` comes from `p25` b12c0f92
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:310`
