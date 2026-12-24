@@ -1,13 +1,13 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-23 18:51 (main loop)
+As of: 2026-12-24 17:56 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
 
 ## Running now
-Nothing. No lane is open; local main holds everything. v1.6.0 is not published: no tag, no draft. All its checks are green on the Mac and the PC.
+- laz-1700, main: publishing v1.6.0 (step 1 below; GitHub's runs on 778ab2f2 are read). If this line is still here in a new session, look first at `gh release view v1.6.0` and `git ls-remote --tags origin`.
 
 ## Next steps, in order
 1. First read GitHub's test runs on main at 778ab2f2 (`gh run list`): they had just started when this session ended, and must be green.
