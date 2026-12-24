@@ -27,6 +27,8 @@ Each row of the phase 19 table has its answer and log in docs/research, and sect
 - 2026-12-24 20:02 the review is in (`docs/reviews/p19-review.md`): go with changes, 1 blocker, 12 SHOULD, 7 NIT, all accepted. The blocker: reading guest memory flushes the GPU cache, so the control
   runs of "does saving change the run" were flushed too and the test could pass on a real difference. The planner's one revision started (opus, ad17784802b8f739a).
 - 2026-12-24 20:06 the plan is revised (Rev 1, `docs/plans/phase-19.md`), the green light. First four lanes: D docs, B shared tools, W code writes, P the PC tree (`docs/briefs/p19-lanes.md`).
+- 2026-12-24 20:08 test plan trimmed on Guy's word ("nesessary, minimal and made with the most efficient way"): M1 takes two scenes and 10 rounds, not three and 20; M2 on the PC takes the 3D scene only.
+- 2026-12-24 20:09 M6 on the Mac (lane W, `tests/p19_codewrite.py`, `docs/reviews/p19-w-report.md`): a written instruction reads back at once but is not used until a breakpoint is added and removed; undone the same way; planted fault red. Windows is still to run, so roadmap 3.5's detour stays for now.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:146`

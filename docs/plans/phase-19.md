@@ -36,19 +36,19 @@ Shared parts, fixed here (lane B builds them, the others use them as written):
 - In the commands `C` = that machine's core file, `REAL` = the path above, `O` = `MAIN/runs/p19/<mac or pc>/<row>`. Write them out: zsh does not split a variable. The PC runs the same lines in MSYS2
   `bash -l` through the lane's `cenv.sh` (runners.md:131-144), `python` for `python3`.
 ### M1. Time of the four state calls (timing)
-- **Input:** `testapp-2d`, `testapp-3d`, `REAL`. **Tool:** new `tools/state_times.py`, using `load_now` (`tools/speed_table.py:69`).
-- **Command, both machines:** `nice -n 10 python3 -I tools/quiet_run.py --log O/load.tsv -- python3 -I tools/state_times.py --scene testapp-2d --scene testapp-3d --scene REAL --rounds 20 --core C --out O`
+- **Input:** `testapp-3d` and `REAL`, a small and a large state. **Tool:** new `tools/state_times.py`, using `load_now` (`tools/speed_table.py:69`).
+- **Command, both machines:** `nice -n 10 python3 -I tools/quiet_run.py --log O/load.tsv -- python3 -I tools/state_times.py --scene testapp-3d --scene REAL --rounds 10 --core C --out O`
 - **One round:** the four calls, `run(30)` between any two, so no call profits from the flush of the one before. Odd rounds: raw save, file save, raw load, file load; even rounds: file first in both
-  pairs. Then `run(60)`, timed, because `back()` pays for slow first frames too. 20 rounds in one instance; round 1, the cold one, is also shown alone. After 4 minutes a scene stops, never under 10 rounds.
+  pairs. Then `run(60)`, timed, because `back()` pays for slow first frames too. 10 rounds in one instance; round 1, the cold one, is also shown alone. After 4 minutes a scene stops, never under 6 rounds.
 - **Written down:** median, lowest, highest of each call; bytes and `k` from `host.log` (`raw state save k=... bytes=...`, `host/state.c:667`, and the `state save` and `state load` lines with their
   parts). `k` counts VBlanks only, so 0 does not prove that the guest stood still. State files are deleted after.
 - **Pass:** the worst save median is at most 1 s (test app) and 2 s (`REAL`), no load median over 10 s, every `k` 0. First sample for `REAL`: 12,589,071 bytes, 1.49 s at load 27 [M], near the limit.
 - **Else:** a slow save: rewind's spacing becomes 600 x (median / limit), rounded up to the next 600. A load median over 10 s: 21 moves behind 25. Any other `k`: the number rule of roadmap 3.3 gets its
   own test in 21. The file kind stays the default unless its save median is over 1.25 x the raw one; then 21's plan chooses again.
-- **Planted fault:** `--plant slow --rounds 3 --scene testapp-2d`: every save sleeps 3 s and every load 11 s inside the timed part. Both limits must fail.
+- **Planted fault:** `--plant slow --rounds 3 --scene testapp-3d`: every save sleeps 3 s and every load 11 s inside the timed part. Both limits must fail.
 ### M2. Does saving change the run?
 - **Input:** 1,800 frames of `walk` in `testapp-3d`, `tone` (it is there for the sound) and `REAL`. Not the 2D scene: the CPU draws it, so a flush has less to do [I]. **Tool:** new `tools/save_effect.py`.
-- **Command, Mac:** `nice -n 10 python3 -I tools/save_effect.py --scene testapp-3d --scene tone --scene REAL --core C --out O`. PC: without `REAL` (another GPU driver, same code). Not a timing run.
+- **Command, Mac:** `nice -n 10 python3 -I tools/save_effect.py --scene testapp-3d --scene tone --scene REAL --core C --out O`. PC: `testapp-3d` only: the GPU driver is what differs there, the sound code is the same. Not a timing run.
 - **Four runs per scene, each from a copy of the same base, in three batches of 600:** N1 and N2 save nothing; F makes a file state after 600 and 1,200; R a raw state there. N2 is the control.
 - **Memory is hashed once, after frame 1,800, in all four.** Reading memory flushes the GPU cache (AZ src/core/memory.cpp:213-221) [C], so a hash in the middle would do to N1 what a save does.
 - **Compared:** a picture every 100 frames (`run(shots=...)`); in `testapp-3d` every log row in all fields of `SAME`
@@ -133,7 +133,7 @@ and a draft table in `runs/p19/`; the main loop moves the tables. Then section 1
 | a fault that Python or the host can fix / one that needs the core | a fix phase before 20 / 25 moves forward to where the fix is needed |
 
 A fault with no quick cause becomes its own item and holds 20 only if 20 builds on that part.
-**Size of the tests.** One input per code path. M1 has three scenes because state size sets the time. M2 has one scene for 3D, one for sound and the real one. M6 is one instruction and one boot. *Too
+**Size of the tests.** One input per code path. M1 has two scenes because state size sets the time. M2 has one scene for 3D, one for sound and the real one. M6 is one instruction and one boot. *Too
 narrow?* One real scene, one Mac, one PC: enough to choose defaults, not to promise speeds. M6 patches core 1 only; the clearing runs on every core (patch 0020). *Overkill?* Cut: the two answered lanes and
 two of M6's three boots. M2 stays on the PC as the only check on another GPU driver. *Too edge-heavy?* No broken files and no many-copies case.
 ## 8. Hours, risks, what needs Guy
