@@ -32,6 +32,7 @@ The gates of `docs/plans/phase-17.md`, with the new version.
 - 2026-12-24 23:51 the history clean-up is rehearsed on two throwaway clones with `runs/p24/rewrite.sh` (23:46; the real repo untouched): `main` 257 commits before and after, 217 renamed, the tree differs only in line 2 of the one named file; `p25` 290 of 290, 250 renamed; the 200 rewritten commits both share got the same new ids, so `main` may be rewritten alone. `tools/pushcheck.py` on both clones and on the commits only `p26` has: 0 FAIL. Five local branches hold 986afbdd, no tag and no remote branch does.
 - 2026-12-24 23:56 the release scripts and both audit briefs are being written (sonnet afb695f9dceb27bd6, brief `docs/briefs/p24-scripts.md`), dry runs only; nothing is pushed or published by it.
 - 2026-12-25 00:15 the release scripts and both audit briefs are read and filed (sonnet afb695f9dceb27bd6, `docs/reviews/p24-scripts-report.md`): "test-scripts: 100 passed, 0 failed", dry runs on a throwaway clone. Not run: the suite, the clone checks, the PC job, any push or upload. Its six order notes are in the report; first `runs/p24/merged.txt`, then `gates.sh`, then `rewrite.sh`.
+- 2026-12-25 00:18 `runs/p24/merged.txt` holds the 15 merges on main's own line since 20920c5b; `gates.sh`: "gates ok: marks and merge list, main da77aa5d". Next is the rewrite, plan step 2 (rehearsal, backup ref, reset, map).
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:241`

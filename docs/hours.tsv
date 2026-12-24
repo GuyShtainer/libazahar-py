@@ -823,3 +823,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-25	laz-2400 release scripts of 1.7.0 and audit briefs	phase-24	afb695f9dceb27bd6	sonnet	build	build	23:55	00:11	0.26	transcript
 2026-12-25	laz-2600 lid and slider fixes, V merged; laz-2500 core rebuilt; laz-2400 scripts filed; lessons, handoff, page	phase-26	main	opus	main	build	00:09	00:15	0.10	date
 2026-12-25	laz-2600 marked guide lines settled, review and docs lane started; records	phase-26	main	opus	main	build	00:15	00:17	0.05	date
+2026-12-25	laz-2500 interface docs of ABI 12	phase-25	a5479d4dcadbe22cc	sonnet	build	build	00:15	00:17	0.04	transcript
+2026-12-25	laz-2400 merge list and gates; lane read; lessons, handoff, page	phase-24	main	opus	main	build	00:18	00:18	0.05	date
