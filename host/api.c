@@ -431,15 +431,6 @@ int azh_set_option(const char *key, const char *value)
     return azh_opts_set(key, value);
 }
 
-/* AZH_E_BOOT with the core's sentence, or ours for an encrypted file */
-static int boot_failed(const char *app, const char *core_msg)
-{
-    char ours[AZH_LASTMSG_MAX];
-
-    assert(app != NULL && core_msg != NULL);
-    return azh_fail(AZH_E_BOOT, "%s", azh__boot_text(core_msg, app, ours, sizeof ours));
-}
-
 static int boot_game(const char *app)
 {
     struct retro_game_info gi;
@@ -451,7 +442,7 @@ static int boot_game(const char *app)
     gi.path = app;
     azh_g.last_msg[0] = '\0';
     if (!azh_g.core.load_game(&gi)) {
-        return boot_failed(app, azh_g.last_msg[0] != '\0' ? azh_g.last_msg : "retro_load_game failed");
+        return azh_fail(AZH_E_BOOT, "%s", azh_g.last_msg[0] != '\0' ? azh_g.last_msg : "retro_load_game failed");
     }
     azh_g.game_loaded = 1;
     azh_g.core.get_system_av_info(&azh_g.av);
@@ -470,7 +461,7 @@ static int boot_game(const char *app)
     azh_g.hw.context_reset();       /* the core's Vulkan setup and System::Load run here */
     azh_g.in_reset = 0;
     if (azh_g.boot_failed != 0) {
-        return boot_failed(app, azh_g.last_msg);
+        return azh_fail(AZH_E_BOOT, "%s", azh_g.last_msg);
     }
     return AZH_OK;
 }

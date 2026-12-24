@@ -66,6 +66,11 @@ void azh__state_note_app(const char *app)
     assert(noted_app[0] != '\0' || app[0] == '\0');
 }
 
+const char *azh__state_app(void)
+{
+    return noted_app;
+}
+
 static double now_ms(void)
 {
     struct timespec t;

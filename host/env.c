@@ -6,6 +6,7 @@
 #include <unistd.h>
 
 #include "azh_internal.h"
+#include "controls.h"
 #ifdef _WIN32
 #include "plat/win_compat.h"
 #endif
@@ -82,10 +83,14 @@ static void on_guest_message(const char *text)
 static bool env_message(const void *data)
 {
     const struct retro_message *m = data;
+    char ours[AZH_LASTMSG_MAX];
     const char *text;
 
     assert(data != NULL);
     text = (m->msg != NULL) ? m->msg : "";
+    if (azh_g.phase != AZH_PH_BOOTED || azh_g.in_reset != 0 || azh_g.first_run_done == 0) {
+        text = azh__boot_text(text, azh__state_app(), ours, sizeof ours);   /* a load's message; later ones are the app's */
+    }
     azh_log(AZH_LOG_WARN, "core message: %s", text);
     snprintf(azh_g.last_msg, sizeof azh_g.last_msg, "%s", text);
     azh_map_set_message(azh_g.last_msg);
