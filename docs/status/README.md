@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-24 20:06
+asof: 2026-12-24 20:12
 ---
 # libazahar-py status: read this first
 
@@ -18,7 +18,8 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 ## Next
 - Nine phases for every remaining gap, planned, reviewed and revised on 2026-12-24 (`docs/plans/roadmap-2.md`): measure first; callbacks and video;
   rewind; debugging tools; game patches; release 1.7.0; one core rebuild (lid, battery, POWER, single sound channels); viewers; release 1.8.0.
-- Now, side by side: phase 19 is being built and measured, the phase 20 plan (callbacks, freeze, keys, video) is in review, and the legal check for phases 23 and 26 runs. The real 3D scene for the speed tests still loads (checked 2026-12-24).
+- Now, side by side: phase 19 is being measured, the phase 20 plan (callbacks, freeze, keys, video) gets its one revision, and the legal check
+  for phases 23 and 26 runs. First answer (Mac): a changed instruction in a running app takes effect only after a breakpoint is added and removed.
 - Fixed on `main`, goes out with 1.7.0: the memory search skipped the linear heap, an area every app uses.
 
 ## Features
