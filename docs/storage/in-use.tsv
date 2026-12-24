@@ -118,3 +118,4 @@ runs/p26	laz-2600 phase 26 lane logs	2026-12-24	phase 26 closed
 .claude/worktrees/p26	laz-2600 phase 26 integration branch	2026-12-24	phase 26 is merged
 runs/p24	laz-2400 release 1.7.0 work folder	2026-12-24	phase 24 closed
 /tmp/libazahar-py-p24-t2-report.md	agent report	2026-12-24	moved to docs/reviews when it is read
+/tmp/libazahar-py-p21-fix-report.md	laz-2100 phase 21 fix round report	2026-12-24	phase 21 is merged
