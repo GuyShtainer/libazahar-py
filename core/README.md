@@ -54,6 +54,15 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 
 There is no 0024, on purpose: the number stays unused.
 
+### Leaving a part of lazpy.6 out
+
+Four parts may be left out: cheats (0038), cycle counter (0035), steps (0034) and sleep (0040, last). For cheats,
+cycles and steps remove the patch file, its lines in `core/EXPORTS`, its row in `host/controls.c`, the Python name, its
+test and its paragraph in `docs/USING.md`, then run `python3 -I tools/core_exports.py --patch` and `--check`. Sleep has
+no export: remove the patch and its tests and paragraph; `close_lid()` then only sets the lid flag. The other parts
+belong together with the base (0026) and stay.
+<!-- p25 live: L1 -->
+
 ## Dropped from the tree
 
 No console keys and no Nintendo certificate. `tools/build-core.sh` deletes the files on the pin's `LAZ_CORE_DROP`
