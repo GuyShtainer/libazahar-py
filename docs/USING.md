@@ -20,6 +20,9 @@ Python with it.
 The additions of 1.6.0 (the camera and NFC tag calls, local wireless, the live `combo` step) are promised from 1.6.0. The
 camera, tag and wireless calls need core lazpy.5 and raise `NeedsLazpyCore` on an older one. v1.5.0's host refuses a
 lazpy.5 core, so use the 1.6.0 Python and host with it.
+The additions of 1.7.0 (callbacks, freeze, `press`/`release`/`keys`, recording, `username=`, `birthday=`,
+`save_state(thumbnail=True)` and the new `stopped_by` values; sections 10, 12h to 12j, 14a) are **not released yet**:
+they are on `main`, and they are promised from 1.7.0. `STATUS.md` says what has been tried.
 
 ## 1. Install
 
@@ -56,8 +59,8 @@ Vulkan device lines from that boot's `host.log` (`vulkan: unknown` when there wa
 0 when every part works, else 1. Without the test app the boot is skipped, the core's version is not shown, and the last
 line reads `doctor: ok (boot skipped: no test app)`. The slot check tries one slot at a time and lets go of it at once,
 so at most one is held, for a moment; an acquirer with a zero timeout can still lose that moment. The PIDs of the
-holders come from `lsof` where it exists and read `unknown` elsewhere (Windows included, and when `lsof` fails or is
-slow).
+holders come from `lsof` on macOS and Linux and from the Restart Manager on Windows, and read `unknown` when neither
+can tell. v1.6.0 and earlier print `unknown` on Windows.
 
 `python -m libazahar info APP [--json]` prints the title information of a `.3dsx`, `.cia`, `.cxi` or `.3ds` file without
 booting anything: `path`, `kind`, `short_title`, `long_title`, `publisher` (the SMDH, English first, else the first
@@ -297,6 +300,11 @@ off) ends with reason `idle` and exit code 0; a call that is still running is ne
 `dead`, and the next call gets exit 14 with the reason `holder-died`. A worker killed in the middle of a `do` ends the
 session with reason `crashed` and the call exits 13.
 
+A call that is waiting for its answer also watches the session's process. When that process has died and the
+connection does not end by itself, the call ends within a few seconds: exit 13 (`HostError`, "session NAME
+crashed"), or 14 (`SessionEnded`) when the session left an end record. This holds with no time limit too. A process
+that is alive is waited for as long as it takes. (On `main`; v1.6.0 could wait for ever here.)
+
 A client that connects to the holder and sends nothing is dropped after 5 s (the key challenge and the first request
 each get that long), so it cannot hold up the other calls. The holder runs with the allowlisted environment only (`LAZ_*`,
 `VK_*`, `MVK_*`, `PROCESSOR_*` and a short list of system names), not the caller's whole environment; the test seams
@@ -463,6 +471,9 @@ by sign and non-zero, never by value. On core lazpy.4 with `exact_inputs=True` t
 (our core only), `guest_break`, `guest_exited`, `guest_error`, `wall_limit`, `fault` (our lazpy.3 core, with `stop_on_fault=True`), `breakpoint`, `watchpoint` and `thread_switch` (our lazpy.4 core, section 12d; `result.stop` is a `StopInfo`). A guest crash is `guest_error`; a
 `svcBreak` or `bkpt` is `guest_break` and the guest runs on after it.
 
+Three more come with callbacks (section 12h, not released yet): `callback` (a callback called `stop_run()`), `closed` (a
+callback called `close()`) and `interrupt` (kept for the debugger connection of a later release; nothing sends it yet).
+
 Fault stop: `run(..., stop_on_fault=True)` stops the batch on the first CPU load or store (a data access) of the guest that
 touches an unmapped address. `result.fault` is then a `MemoryFault(addr, pc, kind, size, frame, count)`: `kind` is
 `"load"` or `"store"` as the host reports it (`"unknown"` for a kind code a later core adds), `count` the faults seen that batch (the first is kept). The `pc` is
@@ -570,6 +581,20 @@ leaves the instance unusable (later calls raise HostError); close it and boot ag
 app path, so a shared state carries it. An I/O failure while saving is a HostError, not a StateError.
 
 `SaveInfo.path` is a `pathlib.Path` (resolved, absolute).
+
+`save_state(path, thumbnail=True)` also writes both screens, as they are just before the save, to `<path>.png`
+(400x480, the bottom screen centred), and `SaveInfo.thumbnail` is that path (else `None`). If the picture cannot be
+made, nothing is saved. A save without `thumbnail` leaves an older `<path>.png` alone. It takes a new raw picture, so
+arrays you still hold from `screens()` change. `run --save` has no switch for it. (Not released yet.)
+
+```python
+from libazahar import Emulator
+
+with Emulator("app.3dsx", "runs/thumb") as emu:
+    emu.run(120)
+    info = emu.save_state("states/menu", thumbnail=True)
+    print(info.thumbnail)          # .../states/menu.png
+```
 
 Restoring a state in a different workdir: with cores up to lazpy.4, restore in the same workdir path, or new files go to the folder the state was made in. From lazpy.5 a state follows the new workdir. Tested with states of lazpy.5 and .4; states of lazpy.3 load, but the workdir change was not tested with them.
 The new workdir has its own NAND. What the app wrote to NAND before the save is not there after a restore in another workdir.
@@ -998,6 +1023,140 @@ internet sockets itself still opens real ones.
 There is no command line, live session or `Pool` form yet. If two scripts open their copies one by one, both can end up
 waiting for a slot. `Wireless.open` cannot: it takes all its slots at once, or none.
 
+## 12h. Callbacks
+
+Not released yet. A callback is your function, called while `run` or `run_until` goes on. It runs in your thread,
+between two frames, never inside one. Each call below returns a `Hook`: `remove()` takes it away, and it is a context
+manager.
+
+| Call | Your function gets | When it is looked at |
+|---|---|---|
+| `emu.on_frame(fn, *, every=1)` | the frame count since boot | at every `every`th frame (counted from boot) |
+| `emu.on_stop(fn)` | the `RunResult` | after a run that did not end on its frame count (also before a `GuestError`) |
+| `emu.on_log(fn, *, every=30)` | one line of `host.log` (`str`) | every `every` frames and when the run ends |
+| `emu.on_save_written(fn, *, every=30)` | an SD file's name, relative, with `/` | every `every` frames and when the run ends |
+
+`every` is 1 to 100000. A function that calls `emu.stop_run()` ends the run at that point, with
+`stopped_by == "callback"`. If the run ended for another reason at the same frame (a guest exit, say), that reason
+stands. `stop_run()` outside a callback, or in `on_stop`, is a `StateError`.
+
+```python
+from libazahar import Emulator
+
+with Emulator("app.3dsx", "runs/hooks") as emu:
+    saved = []
+
+    def check_log(line):
+        if line.startswith("[error]"):
+            emu.stop_run()
+
+    def tap_a(frame):
+        if frame % 120 == 0:
+            emu.press("A")
+        else:
+            emu.release("A")
+
+    emu.on_log(check_log)
+    emu.on_save_written(saved.append)
+    emu.on_stop(lambda result: print("stopped:", result.stopped_by))
+    with emu.on_frame(tap_a, every=60):
+        result = emu.run(600)
+    print(result.stopped_by, result.frames, saved)
+```
+
+- `on_log` gives whole lines added since you registered it, without the host's own `batch frames=` and
+  `audio capture to` lines. The app's own debug prints appear only with `LAZ_LOG_LEVEL=debug`, set before the
+  boot.
+- `on_save_written` reports a file that is new or has another size or time. What your script writes between runs is not
+  reported, deleted files are not reported, and links are not followed. A file the app is still writing may be
+  reported more than once.
+- A callback may read and write memory, press keys, take shots and save a state. New keys count from the next frame,
+  and a later `inputs=` item of the run still wins. A save that runs extra frames (`SaveInfo.k`) shifts the frame
+  numbers of the rest of the run.
+- A callback may not call `run`, `run_until`, `run_frame`, `step`, `load_state`, `load_raw_state`, `reset`,
+  `nfc_wait_searching`, `record` or `Recording.stop`: each is a `StateError`. `close()` is allowed: the run ends with
+  `stopped_by == "closed"`, you get its result, and then the emulator closes.
+- If a callback raises, the exception leaves `run()`. The frames stay run, and that run's `RunResult` is lost.
+  Ctrl-C leaves `run()` the same way; only `close()` is useful after it.
+- `step()` calls no callbacks. `on_frame` is not called for a frame a debug stop left open, or for the frame of a
+  guest exit.
+- While a hook, freeze or recording is there, `run` is sent to the emulator in parts, and `host.log` gets one
+  `batch frames=` line for each part. Such a copy cannot join a `Wireless` link, and a copy in a link cannot take one.
+
+## 12i. Freeze and keys
+
+Not released yet. `press` and `release` change the held buttons one at a time:
+
+```python
+from libazahar import Emulator
+
+with Emulator("app.3dsx", "runs/keys", elf="app.elf") as emu:
+    emu.press("A+B")               # held together with what was held
+    emu.run(10)
+    emu.release("A")               # B is still held
+    print(emu.keys)                # the Buttons held now
+    emu.release()                  # all buttons; touch, pads and motion stay
+
+    with emu.freeze("g_lives", 3, size=4):
+        emu.run(300)               # g_lives is 3 at the start of every frame
+    emu.freeze("g_timer", b"\x10\x00")
+    emu.run(60)
+    emu.unfreeze("g_timer")        # or emu.unfreeze() for everything
+```
+
+Key names, in any case: `A B X Y L R ZL ZR START SELECT UP DOWN LEFT RIGHT`, and `HOME` with `home=True`. `press` and
+`release` also take `Buttons` values. They act from the next frame, like `set_input`.
+
+`freeze(target, value, *, size=4)` keeps a value in guest memory (our core only, as `memory`). `target` is an address
+or a symbol name, as for `memory`. `value` is an `int` of `size` bytes (1, 2, 4 or 8; signed or unsigned) or `bytes`,
+written as they are. It returns a `Hook`; `unfreeze(target)` or `unfreeze()` also ends it. A second freeze of the same
+address replaces the first.
+
+- Freeze works **per frame**, not per instruction. The value is written when you call it and before every frame. Within
+  a frame the app can change it and read its own change; after a run, memory shows what the app wrote last.
+- On code, a freeze may do nothing.
+- An unmapped address raises `GuestMemoryError` at the call. If it is unmapped later (after a `reset`), the write
+  waits until it is mapped again. Freezes stay through `load_state` and `reset`.
+- While a debug stop has a frame open, nothing is written. Our write does not trip a watchpoint.
+- A run with a freeze is sent one frame at a time, so it is slower and `host.log` gets a line per frame.
+
+## 12j. Recording
+
+Not released yet. `record` writes a film of the screens, with sound, from the call until `stop()` or the end of the
+`with` block. Only frames that `run` and `run_until` run are filmed.
+
+```python
+from libazahar import Emulator
+
+with Emulator("app.3dsx", "runs/film") as emu:
+    with emu.record("clip.png") as recording:        # an animated PNG and clip.wav
+        emu.run(120)
+    print(recording.path, recording.audio_path, recording.frames)
+
+    film = emu.record("clip.mp4", screens="top", every=2)   # needs your ffmpeg
+    emu.run(120)
+    film.stop()
+```
+
+`record(path, *, screens="both", every=1, audio=True, ffmpeg=None, timeout=30.0)`:
+
+- `path` ends in `.mp4`, `.mkv`, `.mov` or `.webm`, which need **your own ffmpeg** (none is shipped), or in `.png`,
+  which needs nothing. ffmpeg is taken from `ffmpeg=`, else `LAZ_FFMPEG`, else `PATH`. With none, `HostError`.
+- A `.png` is an animated PNG, with the sound in `<name>.wav` beside it (`Recording.audio_path`). An older file of that
+  name is replaced. A long animated PNG is big.
+- `screens`: `"both"` (400x480, the bottom screen centred), `"top"` (400x240) or `"bottom"` (320x240). Left eye only.
+- `every=N` keeps one picture for every N frames; the film still plays at the console's speed.
+- Sound stays in step with the picture. Where the app's sound is off, and for frames that ran outside `run` (`step()`,
+  a save's extra frames), the recording has silence.
+- No picture is dropped. A slow encoder makes the run wait; `.webm` is slow.
+- `recording.frames` counts the pictures added. In a `.png`, equal pictures in a row are stored once and shown longer.
+- An ffmpeg that dies, takes no picture for `timeout` seconds, or stops writing while it finishes raises `HostError`.
+  The unfinished files are removed, and an older file of that name stays.
+- `close()`, a guest exit or a crash of the emulator finishes the file with the frames so far; if that fails, you get a
+  `RuntimeWarning`, and `stop()` raises. With no frame recorded, no file is written.
+- A killed script can leave temporary files (`<name>.lazpy-*`) beside the target.
+- One recording at a time. It takes new raw pictures, so arrays you still hold from `screens()` change.
+
 ## 12. The Gen3D mapping
 
 Rows 1-17 of docs/research/gen3d-harness-needs.md:
@@ -1120,6 +1279,18 @@ beside the file as `config.lazpy-orig`; a later run with `keyboard_text=None` re
 `AZAHAR` again. One text per boot; text the app's keyboard rejects leaves the app waiting, and the run's frame timeout
 ends it.
 
+`Emulator(username=...)` is the console's user name, the same field as `keyboard_text`: 1 to 10 characters, and passing
+both is an `ArgumentError`. `Emulator(birthday=(month, day))` sets the console's birthday: a real date (29 February is
+one). Neither works with `state=`. A fresh workdir boots twice for either, and a later run without them puts the
+original back. (Not released yet.)
+
+```python
+from libazahar import Emulator
+
+with Emulator("app.3dsx", "runs/who", username="TESTER", birthday=(2, 29)) as emu:
+    emu.run(60)
+```
+
 ## 15. Environment
 
 Library and host (the last column says who reads it). Only this first table is part of the promise; the test and
@@ -1137,6 +1308,7 @@ build variables below may change in a minor release:
 | `LAZ_MAX_INSTANCES` | the slot cap, 1 to 64 | 4 | Python |
 | `LAZ_SLOT_DIR` | the slot lock folder | macOS: `~/Library/Caches/libazahar-py/slots`; Windows: `%LOCALAPPDATA%\libazahar-py\slots` | Python |
 | `LAZ_SLOT_TIMEOUT` | seconds to wait for a slot | 3600 | Python |
+| `LAZ_FFMPEG` | the ffmpeg that `record` starts for video files (section 12j; not released yet) | the first on `PATH` | Python |
 | `LAZ_PNG_LEVEL` | PNG compression, 0 to 9 (a bad value gives 1) | 1 | host |
 | `LAZ_LOG_LEVEL` | `host.log` threshold: `debug`, `info`, `warn`, `error` (or 0 to 3) | `info` | host |
 | `LAZ_ANY_CORE` | `1` accepts any core version | unset: only the stock core (`2126.2`, or `219d743` as Azahar's Windows build names it) and our core (`2126.2-lazpy.1` to `2126.2-lazpy.5`; this release's is `lazpy.5`) | host |
@@ -1190,6 +1362,7 @@ The 1.0 promise holds on Windows. These are the differences from macOS; nothing 
 | `LoadWarning` | can be raised | never raised |
 | Worker priority | a nice value | BELOW_NORMAL |
 | Slot folder (`LAZ_SLOT_DIR`) | `~/Library/Caches/libazahar-py/slots` | `%LOCALAPPDATA%\libazahar-py\slots`; `Slot.fd` is a HANDLE |
+| `doctor`: who holds a slot | `lsof` | the Restart Manager (on `main`; v1.6.0 prints `unknown`) |
 | Paths | any | ASCII only and under 260 characters: clone into a short path such as `C:\src` |
 | SD folder names | follows the volume | case-insensitive |
 | `runs/` behind a junction | n/a | not supported |
@@ -1329,23 +1502,32 @@ Errors by their opening text. Each line is the start of `str(error)`; every erro
 | `copy N already has local wireless open` | `StateError` | The app opened wireless before the join: join first (section 12g). |
 | `this copy is in a Wireless group` | `StateError` | Use `link.run`, or `link.close()` before you run, save, load or reset one copy (section 12g). |
 | `wireless: copy N sent more than 512 packets` or `8 MiB in one step` | `HostError` | The app floods the link; the link has ended. Close it and fix the app (section 12g). |
+| `<call> inside a callback` | `StateError` | Call it after `run()` has returned (section 12h). |
+| `a recording is already running` | `StateError` | Call the first recording's `stop()`. |
+| `record(): no ffmpeg found` | `HostError` | Install ffmpeg, name it with `ffmpeg=` or `LAZ_FFMPEG`, or record a `.png`. |
+| `the recording failed` | `HostError` | ffmpeg or the disk failed; the text quotes it (section 12j). |
+| `unfreeze: nothing is frozen at` | `ArgumentError` | That address is not frozen; `unfreeze()` ends all. |
+| `session NAME crashed: its process ended` | `HostError` | The live session died while you waited: read `holder.log` and start it again. |
 | a savestate message | `StateError` | The state could not be saved, read or restored (section 10). |
 
 ## 20. API reference
 
 One line per name in `libazahar.__all__`. Units: seconds in Python, frames are guest VBlanks.
 
-- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame.
+- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame.
   - `app`, `workdir`: read-only `Path` properties. `timeout` (no-progress limit, default 30 s) and `boot_timeout` (default 300 s) may be set at any time.
   - `sd`: the emulated SD folder. `pid`: the worker's process id. `closed`: True after `close()`, a dead worker or a guest exit. `frame_total`: frames since boot. `memory`: guest memory (our core only). `symbols`: the ELF's symbols by name (read-only, empty without an ELF); `elf=` is a path, and an explicit one that cannot be read raises `ArgumentError` before the worker starts. `watch=` entries and `memory` addresses take a symbol name (section 12a).
   - `run(frames, *, ...)`, `run_until(file, text, max_frames, *, ...)`, `run_frame()` (one frame): return a `RunResult`. `run` and `run_until` take `camera=` (items `(frame, picture)` or `(frame, picture, which)`) and `nfc=` (items `(frame, tag)`): changes made before those frames of the batch, None for black or for taking the tag off.
+  - `on_frame(fn, *, every=1)`, `on_stop(fn)`, `on_log(fn, *, every=30)`, `on_save_written(fn, *, every=30)`: callbacks, each returns a `Hook`; `stop_run()` ends a run from inside one (section 12h). `username` and `birthday=(month, day)`: section 14a. (These and the next two lines are not released yet.)
+  - `press(*keys)`, `release(*keys)`, the property `keys`; `freeze(target, value, *, size=4)` returns a `Hook`, `unfreeze(target=None)` (section 12i).
+  - `record(path, *, screens="both", every=1, audio=True, ffmpeg=None, timeout=30.0)` returns a `Recording` (section 12j).
   - `set_camera(picture, which="all")`: the picture the guest's cameras show from now on, None is black (section 12e).
   - `nfc_place(tag)`; `nfc_remove()` and `nfc_read()` return the tag's bytes; `nfc_state()` returns an `NfcState`; `nfc_wait_searching(max_frames=600)` runs until the guest searches and returns the frames it ran (section 12f). They and `set_camera` need core lazpy.5.
   - `set_input(buttons, touch, circle, cstick, motion)`, `set_keys(raw)`: change the held input now. `motion=Motion(...)` sets the held sensors (section 6b).
   - `screens()`: both screens as read-only arrays (or `bytes`). `shot(prefix)`: save both screens as PNG, returns two `Path` (three under `stereo=True`, the third is `<prefix>_right.png`).
   - `right_eye()`: the right eye as a `(240, 400, 4)` uint8 copy; `stereo=True` only, else `ArgumentError`. An earlier `screens()` array then shows the right eye; copy it first.
   - `save_raw_state(timeout=None)` returns the state as `bytes` (no files, no SD copy); `load_raw_state(data, timeout=None)` restores it: the same app only, frame counters back to the saved ones, a refused buffer raises `StateError` and leaves the guest as it was (section 10b).
-  - `save_state(path)` returns a `SaveInfo`; `load_state(path)`; `threads()` returns a tuple of `ThreadInfo` (our core only).
+  - `save_state(path, timeout=None, *, thumbnail=False)` returns a `SaveInfo` (section 10); `load_state(path, timeout=None)`; `threads()` returns a tuple of `ThreadInfo` (our core only).
   - `set_mic(wav)`, `mic_info()`: swap the microphone feed (`None` is silence) and read its counters; both need `mic=` at boot to do anything (section 12c). `MicInfo`: `delivered`, `due`, `state`, `bytes`.
   - `regs(tid=None)` returns `Registers`; `set_reg(index, value, tid=None)`; `step(n=1)` returns `StopInfo`; `breakpoints` (`add`, `remove`, `clear`, `len`, iteration) and `watchpoints` (`add(target, length=4, kind="w")`, `remove`, `clear`, iteration); all need core lazpy.4 (section 12d). `home=True` accepts `Buttons.HOME`; `exact_watch=True` makes a watch stop report the accessing instruction.
   - `reset()`: the core's own reset (section 10b); waits up to `boot_timeout`; frame counters keep counting; a shot before the next frame raises `HostError`; a failed reload raises `BootError` and ends the instance.
@@ -1354,7 +1536,7 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
 - `Wireless(copies, *, step=1)`: a local wireless link between 2 to 8 open copies; `Wireless.open(app, workdirs, *, each, step, **emulator_kwargs)` boots and joins them. `copies`, `run(frames, *, inputs, shots, timeout)` (`inputs` and `shots` are dicts keyed by copy; `timeout` is as in `Emulator.run`), `close()`; context manager; needs core lazpy.5 (section 12g).
 - `WirelessResult`: what one `Wireless.run` did: `frames` (whole steps), `stopped_by`, `stopped` (a copy's index or None), `packets` (a tuple of `(frame, copy, bytes)` in delivery order, `copy` the sender), `shots` (`shots[copy][frame]` is a `Shot`).
 - `Buttons`: the button bits (libctru names plus `UP`, `DOWN`, `LEFT`, `RIGHT`); a value is the whole held mask. `Touch(x, y)` and `Touch.up`: the touch point; `Circle(x, y)`: the circle pad; `CStick(x, y)`: the C-stick; `Motion(accel_x, accel_y, accel_z, gyro_x, gyro_y, gyro_z)`: accelerometer in milli-g (lying flat `accel_z=-1000`, the default) and gyroscope in milli-degrees per second, held until changed, reaches the guest only with `Emulator(motion=True)`; the accel is exact, the gyro is scaled by the core from the host's frame time (section 6b); `MemoryFault`: `addr`, `pc` (approximate), `kind`, `size`, `frame`, `count`. `Buttons.HOME` (`1 << 12`) needs `Emulator(home=True)`.
-- `RunResult`: what one batch did (`frames`, `stopped_by`, `first_frame`, `last_frame`, `frame_total`, `vblanks`, `wall_s` in seconds, `message`, `shots`, `watch`, `frame_open` (1 when a debug stop ended the batch inside frame `frames + 1`, else 0), `fault` (a `MemoryFault` or None), `stop` (a `StopInfo` on a breakpoint, watchpoint or thread-switch stop, else None), `audio` and `audio_rate` (section 12b; `audio` is not compared)). New `stopped_by` values may be added; callers must accept unknown ones.
+- `RunResult`: what one batch did (`frames`, `stopped_by`, `first_frame`, `last_frame`, `frame_total`, `vblanks`, `wall_s` in seconds, `message`, `shots`, `watch`, `frame_open` (1 when a debug stop ended the batch inside frame `frames + 1`, else 0), `fault` (a `MemoryFault` or None), `stop` (a `StopInfo` on a breakpoint, watchpoint or thread-switch stop, else None), `audio` and `audio_rate` (section 12b; `audio` is not compared)). `"callback"`, `"closed"` and `"interrupt"` are new (section 7). New `stopped_by` values may be added; callers must accept unknown ones.
 - `Shot`: `frame` (batch frame), `top` and `bottom` (`Path`), `frame_total` (frames since boot), `right` (`Path` of the right eye under `stereo=True`, else None).
 - `WatchRow`: one row of a watch list: `frame`, `status`, `data` (one `bytes` per entry), and `u32(entry, word)`.
 - `title_info(app)` returns a `TitleInfo` (`path`, `kind` 3dsx/cia/ncch/ncsd, `short_title`, `long_title`, `publisher`, `title_id`, `product_code`; `as_dict()`) read from the file alone, no boot (section 2a "info"). `Emulator.title` gives the same for the running app.
@@ -1362,7 +1544,9 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
 - `StopInfo`: `reason` (`"breakpoint"`, `"watchpoint"`, `"thread_switch"`, or `"frames"` from `step`), `addr`, `value`, `size`, `pc`, `pc_exact`, `tid`; frozen. `Registers`: `r` (16), `cpsr`, `fpscr`, `fpexc`, `vfp` (64), `tid`, property `pc`; frozen (section 12d).
 - `Domain`: one guest memory domain (a named tuple): `name`, `base`, `size`.
 - `SearchResults`: what `Memory.search` found: `addresses`, `values()`, `width`, `truncated`, `bytes_scanned`, `len()` and iteration; `narrow(mode, value=None)` keeps the addresses that are `changed`, `unchanged`, `increased`, `decreased` or `equal` to `value` and returns itself.
-- `SaveInfo`: `path` (`Path`), `k` (guest VBlanks the save's drain ran; a state "at frame N" is at N + k), `frame_total`.
+- `SaveInfo`: `path` (`Path`), `k` (guest VBlanks the save's drain ran; a state "at frame N" is at N + k), `frame_total`, `thumbnail` (the PNG's `Path`, or None).
+- `Hook`: one callback or freeze; `remove()` (safe to call twice); context manager (sections 12h, 12i; not released yet).
+- `Recording`: a running recording; `path`, `audio_path` (the WAV beside an animated PNG, else None), `frames`, `stop()` (safe to call twice); context manager (section 12j; not released yet).
 - `Stats`: `frames` (since boot), `wall_s`, `user_s`, `sys_s` (seconds), `peak_rss` (bytes), `core_name`, `core_version`, `is_lazpy_core`.
 - `ThreadInfo`: one guest thread: `tid`, `pid`, `status`, `status_name`, `core`, `priority`, `is_current`, `pc`, `lr`, `sp`, `cpsr`.
 - `LibAzaharError`: the base class of every error raised on purpose.
