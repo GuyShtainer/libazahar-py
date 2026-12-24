@@ -20,6 +20,7 @@ The tests of the phase 23 entry pass on both machines, the legal consult's condi
 - 2026-12-24 20:17 the legal consult is in (`docs/research/legal-phase-23-26.md`): every part may be built, nothing for the owner to decide. Conditions: `.cia` and `.cxi` are checked in Python and refused unless plainly unencrypted, the ticket is never parsed, only patches made from our own test app are shipped, only the running app's saves are shown, the words follow its section 6. The planner started (opus, a1dc3d462d1e80d13, `docs/briefs/p23-plan.md`).
 - 2026-12-24 20:26 the planner stopped at 20:21 on the weekly usage limit, before it wrote a file. It is to be resumed (same agent id, SendMessage), not started again.
 - 2026-12-24 20:59 the planner resumed (opus, a1dc3d462d1e80d13).
+- 2026-12-24 21:06 the plan is written (`docs/plans/phase-23.md` rev 1, 5 to 8 h, report `docs/reviews/p23-plan-report.md`). It needs no host change: replaced files go into a copy of the app. The fresh review starts on `docs/briefs/p23-review.md`.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:217`
