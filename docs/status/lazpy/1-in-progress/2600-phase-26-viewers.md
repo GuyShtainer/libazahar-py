@@ -27,6 +27,7 @@ The tests of the phase 26 entry pass on both machines, and USING has one section
 - 2026-12-24 23:14 `p25` is merged into `p26` (f284d874): 165 passed, 15 skipped, no emulator. Lane C1 (settings and flags in live sessions) started.
 - 2026-12-24 23:23 lane C1 is read and merged into `p26` (42a121f0), then `p25` with the core fixes and rewind of the controls (05dab897): 121 passed, 9 skipped, fake host only. Three planted faults red (`docs/reviews/p26-c1-report.md`). A new start flag on an old session exits 2, not 13: the plan is corrected. Unproven: any run on a core; `run --record`, the boot flags and the "already applied" text have no committed test. For C2: `session.json` holds the start flags, `patch.bin` and `mods_sha256`, the recipe writes none of them yet.
 - 2026-12-24 23:26 lane C2 part 1 (live `set`, `record`, `backtrace`, recipe) runs from 05dab897. Step 9 (viewer calls) is main's, in worktree p26.
+- 2026-12-24 23:30 step 9 is on `p26` (891524c5): `gpu.picture`, `gpu.save_textures`, `gpu.depth_image`, `voices.stems`, and the result classes in the package. With `test_p25_controls.py` and `test_api.py`: 33 passed, 7 deselected in 1.15 s. Not run on a real core.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:310`

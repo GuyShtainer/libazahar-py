@@ -792,3 +792,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-24	laz-2500 last lanes of phase 25 briefed, C1 read and merged, records, lessons	phase-25	main	opus	main	process	23:18	23:23	0.08	date
 2026-12-24	laz-2500 user guide of the new controls	phase-25	a23389a5ffb347b16	sonnet	build	process	23:20	23:25	0.08	transcript
 2026-12-24	laz-2600 user guide merged, C2 part 1 briefed, viewer calls read, records	phase-26	main	opus	main	process	23:24	23:26	0.03	date
+2026-12-24	laz-2500 live tests written, part one	phase-25	a8a36912c05899864	sonnet	build	process	23:20	23:27	0.11	transcript
+2026-12-24	laz-2600 step 9 viewer calls	phase-26	main	opus	main	build	23:28	23:30	0.03	date
