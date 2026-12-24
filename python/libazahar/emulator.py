@@ -1,6 +1,7 @@
 """The Emulator: one headless Azahar instance in its own worker process (docs/plans/phase-d.md 4.6)."""
 from __future__ import annotations
 
+import functools
 import operator
 import os
 import shutil
@@ -15,7 +16,7 @@ from array import array
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import _abi, _appfile, _cfg, _cheats, _net_router, _paths, _slots, _split, _wav, elf as _elf, images
+from . import _abi, _appfile, _cfg, _cheats, _controls, _net_router, _paths, _slots, _split, _wav, elf as _elf, images
 from ._client import Wait, WorkerClient, reap_process
 from .debug import Breakpoints, Watchpoints
 from ._ncch import encrypted_error, is_refusal
@@ -419,6 +420,8 @@ class Emulator:
     _nfc_boot: Optional[bytes] = None       # the tag put on the reader after every boot
     _group: Optional[_Group] = None         # set for a copy that Wireless opens
     _in_group = False                       # True while the copy is in a link: only the link runs its frames
+    _slider: Optional[float] = None         # what set_slider set: the host has no call that reads it
+    _voices: Optional[_controls.Voices] = None      # one object for the instance: it holds the mask
     _stop: Optional[StopInfo] = None        # the last debug stop; cleared by the next run, a load or a reset
     _open_frame = 0                         # 1 when that stop left a frame open (says nothing while _stop is None)
     _cutters: Tuple[_split.Cutter, ...] = ()        # the batch splitter's state: see _split.py
@@ -1389,6 +1392,99 @@ class Emulator:
         _, raw = self._client.request("mic_info", (), Wait(total=self.timeout))
         delivered, due, state, live = raw
         return MicInfo(delivered=delivered, due=due, state=state, bytes=live)
+
+    # ---- system controls (core lazpy.6) ----
+    # Every one raises HostError after close() and NeedsLazpyCore on a core before lazpy.6. A load or a reset keeps what
+    # was set (the host sends it again).
+    def _control(self, op: str, *args: Any) -> Any:
+        self._live()
+        _, value = self._client.request(op, args, Wait(total=self.timeout))
+        return value
+
+    def _controlling(self, what: str) -> Callable[[str, tuple], None]:
+        """The refusals of a change (closed, in a link, inside a callback); returns ``changed`` for ``_controls``."""
+        self._live()
+        self._refuse_in_group()
+        _split.refuse_in_callback(self, what)
+        return functools.partial(_split.changed, self)
+
+    def _part_of_controls(self) -> Callable[[str, tuple], None]:
+        """As :meth:`_controlling`, for voices, gpu and cheats: allowed inside a callback."""
+        self._live()
+        self._refuse_in_group()
+        return functools.partial(_split.changed, self)
+
+    def close_lid(self) -> None:
+        """Close the lid, as the app is told it. A second close does nothing. StateError in a Wireless link and inside a
+        callback, as are the other changes down to :meth:`set_steps`."""
+        _controls.set_lid(self._control, self._controlling("close_lid"), False)
+
+    def open_lid(self) -> None:
+        """Open the lid. A second open does nothing."""
+        _controls.set_lid(self._control, self._controlling("open_lid"), True)
+
+    @property
+    def lid(self) -> str:
+        """``"open"`` or ``"closed"``."""
+        return _controls.lid(self._control)
+
+    def set_battery(self, level: Optional[int] = None, *, charging: Optional[bool] = None,
+                    adapter: Optional[bool] = None) -> None:
+        """Set what the app is told about the battery; None leaves that value. ``level`` is 0..5 (ArgumentError)."""
+        _controls.set_battery(self._control, self._controlling("set_battery"), level, charging=charging,
+                              adapter=adapter)
+
+    @property
+    def battery(self) -> _controls.Battery:
+        """What the app is told about the battery now."""
+        return _controls.battery(self._control)
+
+    def press_power(self) -> None:
+        """One press of POWER. StateError when the lid is closed, a message is unread or the app has not reached
+        ``aptInit``."""
+        _controls.press_power(self._control, self._controlling("press_power"))
+
+    def set_slider(self, value: Optional[float]) -> None:
+        """The 3D slider, 0.0..1.0; None goes back to the option's value. ArgumentError outside that."""
+        self._slider = _controls.set_slider(self._control, self._controlling("set_slider"), value)
+
+    @property
+    def slider(self) -> Optional[float]:
+        """What :meth:`set_slider` set, None when it is not set (the option's value then applies)."""
+        return self._slider
+
+    def set_steps(self, total: Optional[int], *, per_hour: Optional[int] = 0) -> None:
+        """The step counter: ``total`` 0..2147483647, ``per_hour`` 0..65535 (the steps of each past hour); None or -1
+        leaves that one to the core. ArgumentError outside that."""
+        _controls.set_steps(self._control, self._controlling("set_steps"), total, per_hour=per_hour)
+
+    @property
+    def cycles(self) -> int:
+        """The guest's CPU cycles so far; 268,111,856 are one second."""
+        return _controls.cycles(self._control)
+
+    @property
+    def voices(self) -> _controls.Voices:
+        """The sound's 24 voices: ``mute``, ``unmute``, ``solo``, ``muted``, ``table()``. StateError in a Wireless link;
+        allowed inside a callback."""
+        changed = self._part_of_controls()
+        if self._voices is None:
+            self._voices = _controls.Voices(self._control, changed)
+        return self._voices
+
+    @property
+    def gpu(self) -> _controls.Gpu:
+        """Textures, targets and physical memory: ``watch()``, ``textures()``, ``targets()``, ``read()``. StateError in a
+        Wireless link; allowed inside a callback."""
+        changed = self._part_of_controls()
+        return _controls.Gpu(self._control, changed)
+
+    @property
+    def cheats(self) -> _controls.Cheats:
+        """The loaded cheats' names; ``cheats[name or index].enabled`` switches one. StateError in a Wireless link;
+        allowed inside a callback."""
+        changed = self._part_of_controls()
+        return _controls.Cheats(self._control, changed)
 
     # ---- camera and NFC (core lazpy.5) ----
     def _send_picture(self, cam: int, picture: Picture) -> None:
