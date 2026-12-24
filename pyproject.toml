@@ -12,6 +12,7 @@ license = "GPL-3.0-or-later"
 
 [project.optional-dependencies]
 numpy = ["numpy"]
+disasm = ["capstone>=5"]
 
 [tool.setuptools]
 package-dir = {"" = "python"}
