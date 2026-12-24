@@ -94,6 +94,7 @@ class WorkerClient:
         self._hb_base = 0
         self._hb_moved = False
         self.closed = False
+        self.reply_pending = False      # True after a request whose reply was never read (it was interrupted)
 
     # ---- state ----
     @property
@@ -234,6 +235,7 @@ class WorkerClient:
     def _request(self, op: str, args: Sequence[Any], wait: Wait, frame_before: int) -> Tuple[str, Any]:
         if self.closed or self._proc is None or self._conn is None:
             raise HostError("the emulator is closed")
+        self.reply_pending = True
         try:
             self._conn.send((op, tuple(args)))
         except (BrokenPipeError, OSError):
@@ -275,6 +277,7 @@ class WorkerClient:
         raise HostError(f"{op}: wait loop ran out of polls")
 
     def _reply(self, op: str, msg: Any, frame_before: int) -> Tuple[str, Any]:
+        self.reply_pending = False
         kind = msg[0]
         if kind in ("ok", "hello"):
             return "ok", msg[1]
