@@ -749,3 +749,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-24	laz-2100/2200/2500 merges, briefs, Mac suite read, save	phase-22	main	opus	main	process	21:58	22:11	0.22	date
 2026-12-24	laz-2100 lane W rewind wiring	phase-21	a494a0ebc688b3d9d	sonnet	build	build	22:07	22:11	0.07	transcript
 2026-12-24	laz-2200 lane X1 damaged and packed ELF files	phase-22	a5a1ce5764bf1a564	sonnet	build	build	22:07	22:11	0.07	transcript
+2026-12-24	laz-2200 lane G2 live debugger tests, Mac and PC (with waits for locks)	phase-22	a089b66005b3ef0c5	sonnet	build	build	21:43	22:15	0.53	transcript
+2026-12-24	laz-2100/2200 merges, guide, save	phase-22	main	opus	main	process	22:11	22:16	0.08	date
