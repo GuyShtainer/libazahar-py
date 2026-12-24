@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-24 23:51
+asof: 2026-12-24 23:56
 ---
 # libazahar-py status: read this first
 
@@ -12,8 +12,8 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - Linux x86-64 builds and passes in GitHub's CI since 2026-12-23: 1437 fast tests and 104 emulator tests on software Vulkan. Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
 - Nine phases for every remaining gap, planned, reviewed and revised on 2026-12-24 (`docs/plans/roadmap-2.md`): measure first; callbacks and video; rewind; debugging tools; game patches; release 1.7.0; one core rebuild (lid, battery, POWER, single sound channels); viewers; release 1.8.0.
-- Now: phases 20 (callbacks, freezing a value, key presses, recording), 21 (rewind), 22 (debugging tools) and 23 (game patches, `.cia`) are on `main`; their joined tests pass on the Mac and the PC; 22 and 23 are closed, 20 and 21 wait only for speed figures from a quiet Mac. The new core of phase 25 (lid, battery, POWER) is built on the Mac and in its first live tests.
-  Phase 24 (release 1.7.0): its plan is final, its tools and texts are on `main`, the history clean-up is rehearsed. Phase 25 (core rebuild): all parts are joined, the core with the review's fixes is built on the Mac and runs its first live tests now; the Windows build is running. Phase 26 (viewers): the viewers and the live commands for lid, battery, recording, call stack and rewind are on its branch, tested on a fake emulator only; the viewer commands for live sessions are left to build. Phase 27 (release 1.8.0): planned and reviewed, its revision is running.
+- Now: phases 20 (callbacks, freezing a value, key presses, recording), 21 (rewind), 22 (debugging tools) and 23 (game patches, `.cia`) are on `main`; their joined tests pass on the Mac and the PC; 22 and 23 are closed, 20 and 21 wait only for speed figures from a quiet Mac. The new core of phase 25 (lid, battery, POWER) passes its live tests on the Mac.
+  Phase 24 (release 1.7.0): its plan is final, its tools and texts are on `main`, the history clean-up is rehearsed. Its release scripts are being written. Phase 25 (core rebuild): the new core passes all 17 live rows and the state test on the Mac, and its 8 planted faults are caught; the first Windows build is running. Phase 26 (viewers): the viewers and the live commands for lid, battery, recording, call stack and rewind are on its branch, tested on a fake emulator only; the viewer commands for live sessions are left to build. Phase 27 (release 1.8.0): planned and reviewed, its revision is running.
   First answers: saving a state did not change the run (Mac and PC); a load and the same input give the same memory, byte for byte (Mac); a changed instruction in a running app takes effect only after a breakpoint is added and removed (Mac and PC).
 - Fixed on `main`, goes out with 1.7.0: the memory search skipped the linear heap, an area every app uses.
 
