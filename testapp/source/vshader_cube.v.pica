@@ -1,0 +1,21 @@
+; SPDX-License-Identifier: GPL-3.0-or-later
+; libazahar-py test app: the cube-mapped quad (key cube=1). Position by projection, the input direction as the cube
+; texture coordinate.
+.fvec projection[4]
+.constf ones(1.0, 1.0, 1.0, 1.0)
+.out outpos position
+.out outtc0 texcoord0.st
+.out -      texcoord0w outtc0.p
+.alias inpos v0
+.alias indir v1
+
+.proc main
+	mov r0.xyz, inpos
+	mov r0.w, ones
+	dp4 outpos.x, projection[0], r0
+	dp4 outpos.y, projection[1], r0
+	dp4 outpos.z, projection[2], r0
+	dp4 outpos.w, projection[3], r0
+	mov outtc0, indir
+	end
+.end
