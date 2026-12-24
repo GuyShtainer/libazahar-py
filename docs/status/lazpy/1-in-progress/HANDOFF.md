@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-24 20:00 (main loop)
+As of: 2026-12-24 20:01 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,15 +10,15 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-1900: fresh review of the phase 19 plan (opus, read-only) | main checkout, no commit: docs/reviews and runs/p19/side-test-review.md | aa314f215ed22cfd8 | its report in docs/reviews is written |
-| laz-1900: does the real 3D scene still load, two tries (sonnet) | runs/p19/scene, Mac lock p19-scene | a12b951dd38122b05 | runs/p19/scene/report.md is written |
 | laz-2000: fresh review of the phase 20 plan (opus, read-only) | main checkout, no commit: docs/reviews | a32fd8bb0887626e5 | its report in docs/reviews is written |
 
+The scene probe left about 250 MB of spent runs (runs/p19/scene: try1 to try3, seed-wrong-save, repeat): clear them with ClearCache at phase 19's clean-up. Keep seed, core and try4.
 laz-500 stays open for asks from other projects. No job runs on GitHub or the PC.
 
 ## Next steps, in order
 Limits for this session (Guy 2026-12-24 19:45): "I give you 1 more expensive agent and 6 more cheap ones. So you can plan and do phases in parallel": 2 opus and
 12 sonnet or haiku at once. Keep both opus slots on real work.
-1. When the review is back: commit it, then send it to the phase 19 planner (ad17784802b8f739a, SendMessage) for the one revision, with the scene probe's report and
+1. When the review is back: commit it, then send it to the phase 19 planner (ad17784802b8f739a, SendMessage) for the one revision, with the scene probe's report (runs/p19/scene/report.md: it loads; keys, `settle` and state sizes differ from Rev 0) and
    docs/research/cxi-boot.md (row M4 is answered, so lane X goes) and laz-1901 (Python differs from v1.6.0). The private findings go by path only.
 2. When the phase 20 review is back: commit it, then send it to the phase 20 planner (a73e41b59305411a7, SendMessage) for the one revision.
 3. Build and measure by the plans' lanes, 19 and 20 side by side; 19's doc fixes merge before any lane of 20. One timing run at a time per machine, with nothing else on it. The PC must be on.

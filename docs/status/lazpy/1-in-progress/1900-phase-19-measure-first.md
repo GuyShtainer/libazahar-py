@@ -22,6 +22,8 @@ Each row of the phase 19 table has its answer and log in docs/research, and sect
   9 to 11 libctru stubs have a wrong empty one. `.ARM.exidx` is not worth reading; phase 22 reads prologues instead (roadmap 3.4).
 - 2026-12-24 19:56 the plan is written, Rev 0: `docs/plans/phase-19.md`; its review runs on `docs/briefs/p19-review.md`.
 - 2026-12-24 19:57 row M4 answered ahead of the revision: an unencrypted `.cxi` boots and equals the `.3dsx`, a `.cia` is refused cleanly (`docs/research/cxi-boot.md`).
+- 2026-12-24 20:01 the real 3D scene still loads on the published core (picture read by the main session): the world is drawn at host frame 1669, the same frame in a repeat from a fresh folder with
+  identical pictures. The screen still shows the flat game at that frame, so a run waits 180 more. A raw state there is 12,589,071 bytes, not the 3.9 MB of the plan. Loaded Mac: no speed figure counts.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:146`
