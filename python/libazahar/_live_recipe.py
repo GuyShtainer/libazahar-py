@@ -124,7 +124,7 @@ def _set_flags(lines: List[str]) -> List[str]:
 def _pair_flags(lines: List[str], key: str, flag: str) -> List[str]:
     out: List[str] = []
     for text in _values(lines, key):
-        out += [flag, text]
+        out += [f"{flag}={text}"] if text.startswith("-") else [flag, text]     # alone, -x would read as a flag
     return out
 
 
@@ -264,7 +264,8 @@ def recipe_reply(name: str, segment: Optional[int] = None, out: Optional[Path] =
     chosen = found[-1] if segment is None else segment
     if chosen not in found:
         raise ArgumentError(f"session {name} has no segment {chosen} (it has {found[0]}..{found[-1]})")
-    lines = (folder / f"recipe-{chosen}.txt").read_text(encoding="utf-8").splitlines()
+    # only a newline ends a line: a name may hold U+2028 and the like
+    lines = (folder / f"recipe-{chosen}.txt").read_text(encoding="utf-8").rstrip("\n").split("\n")
     top, drained = _frames_run(lines)
     if top == 0:
         raise ArgumentError(f"segment {chosen} ran no frames")

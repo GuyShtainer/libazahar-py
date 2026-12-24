@@ -78,6 +78,20 @@ def calls(folder: Path) -> list:
     return json.loads((folder / "calls.json").read_text())
 
 
+def test_n1_a_name_that_starts_with_a_dash_stays_one_word(cli) -> None:
+    assert cli("live", "start", "q", cli.app, "--username=-Ash")[0] == 0
+    assert cli("live", "do", "q", "wait 2", "--embed", "none")[0] == 0
+    recipe = cli("live", "recipe", "q")[1]
+    assert "--username=-Ash" in recipe["command"], recipe
+
+
+def test_n2_a_line_separator_in_a_name_does_not_cut_the_recipe(cli) -> None:
+    assert cli("live", "start", "l", cli.app, "--username", "a\u2028b")[0] == 0
+    assert cli("live", "do", "l", "wait 2", "--embed", "none")[0] == 0
+    code, recipe = cli("live", "recipe", "l")
+    assert code == 0 and "a\u2028b" in recipe["command"], recipe
+
+
 def test_u7_set(cli) -> None:
     folder = started(cli, "s")
     reply = live.attach("s").set({"cheat:two": False, "freeze:0x10000000": b"\x01\x02", "mute": "0,3", "textures": True})
