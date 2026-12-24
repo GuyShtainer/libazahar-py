@@ -18,6 +18,9 @@ Each row of the phase 19 table has its answer and log in docs/research, and sect
 ## Evidence
 - 2026-12-24 19:44 the planner started (opus, ad17784802b8f739a) on `docs/briefs/p19-plan.md`.
 
+- 2026-12-24 19:49 unwind tables measured (`docs/research/unwind-tables.md`): our code and libctru have entries, newlib (114 functions in the test app) and libstdc++ none,
+  9 to 11 libctru stubs have a wrong empty one. `.ARM.exidx` is not worth reading; phase 22 reads prologues instead (roadmap 3.4).
+
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:146`
 - Review: none yet (the roadmap's: `docs/reviews/roadmap-2-review.md`)

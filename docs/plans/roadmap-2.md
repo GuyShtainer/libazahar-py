@@ -6,6 +6,7 @@ top, a last release. The list of gaps and where each goes is `docs/research/feat
 | Rev | Date | By | What |
 |---|---|---|---|
 | 0 | 2026-12-24 | opus planner (laz-1800) | first version; nothing was built or run for it |
+| 1.1 | 2026-12-24 | main session | 3.4 follows the measured unwind tables (phase 19): a prologue reader instead of `.ARM.exidx` |
 | 1 | 2026-12-24 | same planner | after `docs/reviews/roadmap-2-review.md` (go after fixes): all 18 findings taken, listed in section 8 |
 
 `AZ` is `dl/azahar-src/unpacked/azahar-unified-source-2126.2/`. `apt.c` is libctru's `source/services/apt.c`, commit 9b55eda (the toolkit's reference
@@ -106,12 +107,14 @@ licence never touches ours. Without it, recording still works: an animated PNG p
   AZ src/citra_libretro/citra_libretro.cpp:692-710). The drain is about a third of a load on record; a small drain export should save most of it [I].
 
 ### 3.4 Call stack without frame pointers
-The apps' ELF files carry unwind tables in `.debug_frame` (853 entries in our test app, built `-g -O2`); `.ARM.exidx` is empty in them. So:
+Measured in phase 19 (`docs/research/unwind-tables.md`): our own compiled code and libctru have entries in `.debug_frame` (435 live ones in the test app),
+the C library (newlib) and libstdc++ have none, and `.ARM.exidx` would add almost nothing. So:
 1. with `elf=`: our own small reader of `.debug_frame`, standard library only; each frame is marked `how="cfi"`;
-2. for code without an entry (assembly stubs): the `lr` register for the first step;
+2. for code without an entry (the C library, assembly stubs) or with an empty one that pushes (some libctru system-call stubs): read the start of the
+   function (`push`, `sub sp`) to find the saved `lr`, marked `how="prologue"`; plain `lr` only where nothing was pushed;
 3. without an ELF: scan the stack for addresses that follow a call instruction, marked `how="scan"`, which means a guess.
 
-`.ARM.exidx` is added only if a C++ app shows it filled (measured in 19).
+`.ARM.exidx` is not read.
 
 ### 3.5 GDB: our own server, not Azahar's
 Azahar's stub is forced off in libretro builds (AZ CMakeLists.txt:109-111, 184-186) and hooks the same places as our debug patch 0020 (AZ
