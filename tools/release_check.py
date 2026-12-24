@@ -297,7 +297,7 @@ def keyblob_check(rel: Path, repo: Path, inputs: Path) -> Items:
     findings = gate_f2.keyblob_findings(repo / "build-core", core, repo / SRC_REL, repo / TREE_REL, repo)
     out += [("FAIL", f"keyblob: {item}") for item in findings]
     head = read_kv(inputs).get("head", "?")
-    out.append(("NOTE", f"build.inputs head={head} (translate with docs/commit-map-g13.tsv, then g9, then g8c, then g8b, then g8)"))
+    out.append(("NOTE", f"build.inputs head={head} (translate with docs/commit-map-g24.tsv, then g13, then g9, then g8c, then g8b, then g8)"))
     return out
 
 
@@ -1032,13 +1032,21 @@ def notices_bytes_findings(mac_zip: bytes, mac_staged: bytes, repo_notices: byte
 
 SOURCE_MD_NEW = ("new in this release", "The same bytes as release v1.0.0 (inherited, not rebuilt)")
 SOURCE_MD_OLD = ("unchanged: the same bytes", "(the same bytes as release v1.0.0)")
+# the whole sentence: the notes may also say that the macOS core has no attestation, which is another thing
+NOTES_HOST_UNATTESTED = "macOS host zip has no attestation"
 
 
-def source_md_v14_findings(text: str, names: list[str]) -> Items:
-    """SOURCE.md names every asset, says the macOS core is new, and says only the test app is v1.0.0's."""
+def source_md_v14_findings(text: str, names: list[str], notes: str) -> Items:
+    """SOURCE.md names every asset, says the macOS core is new, and says only the test app is v1.0.0's. It says a zip
+    has no attestation exactly when the release notes say so of the macOS host zip."""
     out = source_md_v11_findings(text, names)
     out += [("FAIL", f"SOURCE.md lacks '{piece}'") for piece in SOURCE_MD_NEW if piece not in text]
     out += [("FAIL", f"SOURCE.md still says '{piece}' (the v1.1.0 to v1.3.0 inherited-core wording)") for piece in SOURCE_MD_OLD if piece in text]
+    said, noted = NO_ATTESTATION in text, NOTES_HOST_UNATTESTED in norm_ws(notes)
+    if said and not noted:
+        out.append(("FAIL", f"SOURCE.md says '{NO_ATTESTATION}' and the release notes do not say '{NOTES_HOST_UNATTESTED}'"))
+    if noted and not said:
+        out.append(("FAIL", f"the release notes say '{NOTES_HOST_UNATTESTED}' and SOURCE.md does not say '{NO_ATTESTATION}'"))
     return out
 
 
@@ -1319,7 +1327,7 @@ def run_checks_v11(ctx: "Ctx", tmp: Path) -> list[tuple[str, Items]]:
                                                       repo_notices, zip_member(asset(rel, "win", "zip"), "NOTICES.md"), win_notices)
           + windows_notices_findings(win_notices.decode(errors="replace"))
           + (notices_check(rel, repo, args.pre_push, Path(args.link) if args.link else repo / LINK_REL, ctx.inputs_path) if live else []))
-    results.append(("9 source", source_md_v14_findings(texts["SOURCE.md"], names)))
+    results.append(("9 source", source_md_v14_findings(texts["SOURCE.md"], names, texts.get("release notes", ""))))
     guard("10 build-files", lambda: build_files_v11_check(rel, repo))
     fetch = ctx.fetch_text
     zip_name = asset(rel, "mac", "zip").name
@@ -2070,12 +2078,19 @@ def inherit_self_test() -> tuple[int, int]:
             red(f"8 notices (credit missing: {credit})", windows_notices_findings(good.replace(credit, "")), f"lacks: {credit}")
         # 9: SOURCE.md
         text = (rel / "SOURCE.md").read_text()
-        green("9 source (new macOS core, inherited test app)", source_md_v14_findings(text, names))
-        red("9 source (v1.1.0 wording: macOS core unchanged)", source_md_v14_findings(text + "The macOS core is unchanged: the same bytes.\n", names),
+        green("9 source (new macOS core, inherited test app)", source_md_v14_findings(text, names, ""))
+        red("9 source (v1.1.0 wording: macOS core unchanged)", source_md_v14_findings(text + "The macOS core is unchanged: the same bytes.\n", names, ""),
             "unchanged: the same bytes")
-        red("9 source (no 'new in this release')", source_md_v14_findings(text.replace("new in this release", "as before"), names), "new in this release")
-        red("9 source (test app not marked inherited)", source_md_v14_findings(text.replace("(inherited, not rebuilt)", ""), names), "inherited, not rebuilt")
-        red("9 source (an asset not named)", source_md_v14_findings(text.replace(mac, "x"), names), f"does not name {mac}")
+        red("9 source (no 'new in this release')", source_md_v14_findings(text.replace("new in this release", "as before"), names, ""), "new in this release")
+        red("9 source (test app not marked inherited)", source_md_v14_findings(text.replace("(inherited, not rebuilt)", ""), names, ""), "inherited, not rebuilt")
+        red("9 source (an asset not named)", source_md_v14_findings(text.replace(mac, "x"), names, ""), f"does not name {mac}")
+        local = text + "Built on the maintainer's Mac; it has no attestation.\n"
+        green("9 source (a Mac host zip built here, said in both)",
+              source_md_v14_findings(local, names, "The macOS host zip has no\nattestation."))
+        red("9 source (the notes speak only of the macOS core)", source_md_v14_findings(local, names, "The macOS core has no attestation."),
+            "the release notes do not say")
+        red("9 source (only the notes say the Mac host zip has none)",
+            source_md_v14_findings(text, names, "The macOS host zip has no attestation."), "SOURCE.md does not say")
         # 3: exports, 25 retro and the lazpy_ names of core/EXPORTS; no fault switch
         nm = "".join(f"0000 T _retro_f{i}\n" for i in range(25)) + "".join(f"0000 T {n}\n" for n in sorted(EXPORT_EXTRA))
         green(f"3 exports (25 retro and {len(EXPORT_EXTRA)} lazpy_)", exports_findings(nm))
