@@ -115,7 +115,7 @@ def test_other_app(host_paths, workdir, monkeypatch):
     monkeypatch.delenv("LAZ_STATE_ANY_APP", raising=False)
     with pytest.raises(StateError, match="another app") as caught:
         Emulator(other, wd_c, state=state)
-    assert str(host_paths.app) in str(caught.value)
+    assert str(host_paths.app.resolve()) in str(caught.value)
     hostmap = _map.HostMap(wd_c / "host.map")
     assert hostmap.valid() and hostmap.frame_total() == 0
     hostmap.close()
