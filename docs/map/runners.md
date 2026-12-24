@@ -86,7 +86,8 @@ sh tools/clone_check.sh --repo "$PWD" --branch main --out runs/clone --release-b
 
 clone_check's optional inputs, which a fresh clone cannot make (its header says what each does): `--release-base`,
 `--stock-core`, `--fixture`, `--old-core`, `--app-dir`, `--probe-app`; for phase 16, `--p16-apps DIR` (testapp-camnfc,
-testapp-uds and testapp-sdopen, `.3dsx` and `.elf` each, all six) and `--old4-core PATH` (the kept lazpy.4 core).
+testapp-uds and testapp-sdopen, `.3dsx` and `.elf` each, and testapp-files `.cia` and `.elf`, all eight; `make
+testapp-files` makes the last two) and `--old4-core PATH` (the kept lazpy.4 core).
 
 Step I's release tools (the README route fetches our core and the test app; `LAZ_STOCK_CORE` adds the core-comparison tests):
 ```

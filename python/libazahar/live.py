@@ -1327,7 +1327,7 @@ def add_parser(sub: Any) -> None:
                        help="embed the shots as base64 in the JSON: all (default), last or none")
 
     p = verb("start", "start a session (it keeps running after this call ends)")
-    p.add_argument("app", metavar="APP", help="the .3dsx, .elf or unencrypted .cxi file (a .cia cannot be run)")
+    p.add_argument("app", metavar="APP", help="the .3dsx, .elf, unencrypted .cxi or unencrypted homebrew .cia file to run")
     p.add_argument("--sd-seed", type=Path, metavar="DIR", help="a folder placed on the SD card")
     p.add_argument("--sd-file", action="append", default=[], metavar="SRC=REL", help="copy SRC to SD path REL, replacing the seed's file (repeatable)")
     p.add_argument("--sd-link", action="append", default=[], metavar="SRC=REL", help="clone or hard-link SRC to SD path REL (repeatable)")

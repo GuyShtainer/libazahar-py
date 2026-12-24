@@ -719,7 +719,7 @@ def build_parser() -> argparse.ArgumentParser:
     tag.set_defaults(json=False)
     run = sub.add_parser("run", help="boot an app and run frames", description="Boot APP, run --frames frames, print one "
                          "summary (or one JSON object with --json). Exit codes: USING section 3.")
-    run.add_argument("app", metavar="APP", help="the .3dsx, .elf or unencrypted .cxi file to run (a .cia cannot be run)")
+    run.add_argument("app", metavar="APP", help="the .3dsx, .elf, unencrypted .cxi or unencrypted homebrew .cia file to run")
     run.add_argument("--frames", type=_positive_int, required=True, metavar="N", help="guest frames to run (one frame = one VBlank)")
     run.add_argument("--inputs", type=Path, metavar="FILE", help="an azhost input script (USING section 4a)")
     run.add_argument("--shot", type=_positive_int, action="append", default=[], metavar="F", help="save both screens at batch frame F (repeatable)")

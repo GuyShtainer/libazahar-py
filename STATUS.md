@@ -293,7 +293,8 @@ skip when there is no test-app ELF, a longer boot wait, and the cross-system sta
   - Azahar's RPC server and gdb stub: not in libretro builds.
   - Commercial 3DS titles: not supported; the tests in this repository use our own test app. The real-scene speed rows are a
     user's homebrew (Gen3D) running a GBA game supplied locally, not distributed.
-  - `.cia` installs: the host loads `.3dsx`.
+  - Encrypted files: out. An unencrypted homebrew `.cia` boots from a copy in the workdir; nothing is put on the
+    emulated console.
   - PyPI: the route is a clone and an editable install.
   - Gen3D's adapter: Gen3D's own work.
 
