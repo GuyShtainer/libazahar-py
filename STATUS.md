@@ -26,10 +26,9 @@ Scripting calls (laz-2000; `docs/USING.md` sections 10, 12h to 12j and 14a):
 
 Debugger (laz-2200; `docs/USING.md` sections 12k and 12l):
 - `disasm` (capstone, an optional extra that you install), `backtrace` and `gdb_server`, on the real core with our test
-  app. On the Mac: call stacks and disassembly on live memory, a real `arm-none-eabi-gdb` with breakpoints, a watch,
-  single steps and a code write, and our own small client. On the Windows PC: the GDB server's tests without an
-  emulator, and the real GDB and our client against the real core (`test_p22_live.py`).
-- Not run on the real core: `disasm` and `backtrace` on Windows, `backtrace()` with no current thread, a GDB session
+  app. On the Mac and on the Windows PC (`test_p22_live.py`): call stacks and disassembly on live memory, a real
+  `arm-none-eabi-gdb` with breakpoints, a watch, single steps and a code write, and our own small client.
+- Not run on the real core: `backtrace()` with no current thread, a GDB session
   longer than 100,000 frames. Unwind rules of CIE versions 3 and 4 are not read.
 
 Patched apps and `.cia` files (laz-2300; `docs/USING.md` section 12m):

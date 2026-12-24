@@ -12,8 +12,8 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - Linux x86-64 builds and passes in GitHub's CI since 2026-12-23: 1437 fast tests and 104 emulator tests on software Vulkan. Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
 - Nine phases for every remaining gap, planned, reviewed and revised on 2026-12-24 (`docs/plans/roadmap-2.md`): measure first; callbacks and video; rewind; debugging tools; game patches; release 1.7.0; one core rebuild (lid, battery, POWER, single sound channels); viewers; release 1.8.0.
-- Now: phases 20 (callbacks, freezing a value, key presses, recording), 21 (rewind), 22 (debugging tools) and 23 (game patches, `.cia`) are on `main`; their joined test run is going on the Mac and the PC. The new core of phase 25 (lid, battery, POWER) builds on the Mac and is not booted yet.
-  Phase 24 (release 1.7.0): its plan is final, its tools and texts are on `main`. Phase 25 (core rebuild): all parts and the Python calls are joined, the first Mac build passes, and a review found no blocker and its five fixes are in; the second build waits for the test run, the live tests are written but not run, the user guide is in. Phase 26 (viewers): its viewers and the live commands for lid, battery, recording and call stack are on its branch, tested on a fake emulator only; rewind in live sessions is being built.
+- Now: phases 20 (callbacks, freezing a value, key presses, recording), 21 (rewind), 22 (debugging tools) and 23 (game patches, `.cia`) are on `main`; their joined tests pass on the Mac and the PC; 22 and 23 are closed, 20 and 21 wait only for speed figures from a quiet Mac. The new core of phase 25 (lid, battery, POWER) builds on the Mac and is not booted yet.
+  Phase 24 (release 1.7.0): its plan is final, its tools and texts are on `main`. Phase 25 (core rebuild): all parts and the Python calls are joined, the first Mac build passes, and a review found no blocker and its five fixes are in; the second build is running, the live tests are written but not run, the user guide is in. Phase 26 (viewers): its viewers and the live commands for lid, battery, recording and call stack are on its branch, tested on a fake emulator only; rewind in live sessions is being built.
   First answers: saving a state did not change the run (Mac and PC); a load and the same input give the same memory, byte for byte (Mac); a changed instruction in a running app takes effect only after a breakpoint is added and removed (Mac and PC).
 - Fixed on `main`, goes out with 1.7.0: the memory search skipped the linear heap, an area every app uses.
 
@@ -37,13 +37,11 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - in-progress: `docs/status/lazpy/1-in-progress/1904-file-states-slow-on-windows.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2000-phase-20-everyday-scripting.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2100-phase-21-rewind.md`
-- in-progress: `docs/status/lazpy/1-in-progress/2200-phase-22-debugger.md`
-- in-progress: `docs/status/lazpy/1-in-progress/2300-phase-23-patches-and-cia.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2400-phase-24-release-1-7-0.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2500-phase-25-core-rebuild.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2600-phase-26-viewers.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2700-phase-27-release-1-8-0.md`
-- files: 0 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 135 in `5-done/`, 0 in `6-parked/`
+- files: 0 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 137 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)

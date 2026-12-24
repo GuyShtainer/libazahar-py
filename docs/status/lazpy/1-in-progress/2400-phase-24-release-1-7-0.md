@@ -28,6 +28,7 @@ The gates of `docs/plans/phase-17.md`, with the new version.
 - 2026-12-24 23:15 lane D's second half is built and read (`p24-d2` 6655b261): STATUS, USING, README and the notes say 1.7.0; both faults red (`docs/reviews/p24-d2-report.md`). Its Windows sentences wait for the PC run.
 - 2026-12-24 23:26 joined `main` fc16d45b on the PC: host built, its own tests green; live files of phases 20 to 23 and sound 13 passed in 37.60 s on the released core; fast tests 1608 passed, 62 skipped, 0 failed in 706.90 s, every skip on the allowed list, no other emulator beside it (`runs/p24/pc.out`). The Mac suite is still running.
 - 2026-12-24 23:30 the Mac suite is at 56 %; three tests failed so far, all in `tests/python/test_p12_mic_host.py`: `test_ramp_rate_slope_and_repeat`, `test_loads_restart_at_sample_zero`, `test_no_feed_means_no_interface` (named by their place in the run). Cause not known yet; the PC's fast tests had no failure.
+- 2026-12-24 23:44 joined suite on the Mac (`main` fc16d45b, released core): "3 failed, 1890 passed, 34 skipped" in 1913 s; the three are microphone tests whose helper was older than the host library, and all three pass with it rebuilt (`runs/p24/mac.log`). `test_p22_live.py` with capstone: 3 passed. Results are in the notes and STATUS. Next: the history clean-up (plan, step 2).
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:241`

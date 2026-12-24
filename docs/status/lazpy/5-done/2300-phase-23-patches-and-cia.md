@@ -34,6 +34,7 @@ The tests of the phase 23 entry pass on both machines, the legal consult's condi
 - 2026-12-24 22:36 lane L merged into `p23` (14a69cad): a patched `.cia` with replaced files boots and its state loads in another folder, Mac "1 passed in 6.80s", PC "1 passed in 3.54s"; both faults red on the Mac (`docs/reviews/p23-l-report.md`).
 - 2026-12-24 22:48 `main` merged into `p23` (8222c7a1): two conflicts solved by hand, the guide (12k, 12l from phase 22, 12m from this one) and the symbols, now read by the reader that remembers its file, from the copy that boots. Not tested yet; tests first, then `main`.
 - 2026-12-24 22:52 merged into main (620f0476) after "103 passed, 16 skipped" (fast tests of phases 22 and 23); still to do: the joined suite and the live rows on main
+- 2026-12-24 23:44 closed: the live test passed on the joined `main` on the Mac and the PC, the as-built review found the ticket never parsed and no key code, and the help names .3dsx, .elf, unencrypted .cxi and unencrypted homebrew .cia.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:217`
