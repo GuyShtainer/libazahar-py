@@ -15,7 +15,7 @@ Phases 20 to 23 reach users before the long core rebuild. Same core (lazpy.5), n
 The gates of `docs/plans/phase-17.md`, with the new version.
 
 ## Evidence
-none yet
+- 2026-12-24 22:23 the planner started (opus, ad1fc5148cd77aece) on `docs/briefs/p24-plan.md`. Nothing is released or pushed.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:241`

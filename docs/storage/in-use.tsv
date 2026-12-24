@@ -113,11 +113,8 @@ runs/p23	laz-2300 phase 23 lane logs, packed test app	2026-12-24	phase 23 closed
 runs/p21	laz-2100 phase 21 measurement	2026-12-24	phase 21 closed
 .claude/worktrees/p21	laz-2100 phase 21 integration branch	2026-12-24	phase 21 is merged
 .claude/worktrees/p23-l	laz-2300 phase 23 lane l, live rows	2026-12-24	the lane is merged into p23
+.claude/worktrees/p23-x	laz-2300 phase 23 lane x, review fixes	2026-12-24	the lane is merged into p23
 .claude/worktrees/p25-a	laz-2500 phase 25 lane a	2026-12-24	the lane is merged into p25
-.claude/worktrees/p25-f	laz-2500 phase 25 lane f	2026-12-24	the lane is merged into p25
 .claude/worktrees/p25	laz-2500 phase 25 integration branch	2026-12-24	phase 25 is merged
 runs/p25	laz-2500 dev core tree, lazpy.5 core, lane logs	2026-12-24	phase 25 closed
 .claude/worktrees/p21-l	laz-2100 phase 21 lane l	2026-12-24	the lane is merged into p21
-/tmp/libazahar-py-p25-f-check.log	laz-2500 lane F log	2026-12-24	the lane is merged into p25
-/tmp/libazahar-py-p25-f-test.log	laz-2500 lane F log	2026-12-24	the lane is merged into p25
-/tmp/libazahar-py-p25-f-outside.patch	scratch of a running lane	2026-12-24	the lane is merged
