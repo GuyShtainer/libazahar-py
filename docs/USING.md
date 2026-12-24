@@ -767,10 +767,8 @@ Controls in a recipe (not released yet; not run on a real core). `set` writes on
 `textures` excepted (the viewers change nothing the app sees), and `live recipe` turns each into `--set FRAME:KEY=VALUE`,
 leaving out changes after the last frame that ran. A freeze is recorded by its address, a cheat by its name. `load-state`
 and `reset` begin a new segment, and its first frame gets the values this session had set, the last one per key; a POWER
-press and a `freeze:...=off` are not carried. **The lid differs:** after `load-state` it is the state's and no `lid` line
-is written. After `reset` a closed lid is written into the new segment, but the session's own lid is open (section 12o),
-so that replay closes a lid the session had open; send `set NAME lid=closed` (or `open`) after a `reset` to make the two
-agree. Lines that say `drain frames A..B not exact` mark frames a state save ran that the recipe does not hold: after
+press, a `freeze:...=off` and the lid are not carried: after `load-state` the lid is the state's, after `reset` it is open
+(section 12o). Lines that say `drain frames A..B not exact` mark frames a state save ran that the recipe does not hold: after
 `save-state`, after `stems`, and at a rewind point (`# rewind point drain ...`); the records after it move with them.
 
 ## 11. Stock core and our core

@@ -75,10 +75,10 @@ def _trim(lines: List[str], top: int) -> List[str]:
     return [line for line in lines if keep(line)]
 
 
-def kept_values(lines: List[str], frame: int, *, lid: bool = False) -> List[str]:
+def kept_values(lines: List[str], frame: int) -> List[str]:
     """The ``KEY=VALUE`` pairs in force at ``frame``, from the ``set-at`` lines of a recipe's ``lines`` up to that frame:
-    the last one of each key, in the order they were last set. Never ``power`` (a press is no value), ``lid`` only with
-    ``lid=True``, and nothing for a freeze that was taken off."""
+    the last one of each key, in the order they were last set. Never ``power`` (a press is no value) or ``lid``
+    (a load brings the state's, a reset opens it), and nothing for a freeze that was taken off."""
     kept: Dict[str, str] = {}
     for line in lines:
         match = _SET.match(line)
@@ -87,7 +87,7 @@ def kept_values(lines: List[str], frame: int, *, lid: bool = False) -> List[str]
         pair = match.group(2)
         key, _, word = pair.rpartition("=")
         kept.pop(key, None)
-        if key == "power" or (key == "lid" and not lid) or (key.startswith("freeze:") and word == "off"):
+        if key in ("power", "lid") or (key.startswith("freeze:") and word == "off"):
             continue
         kept[key] = pair
     return list(kept.values())

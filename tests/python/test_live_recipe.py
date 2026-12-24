@@ -268,6 +268,18 @@ def test_u6a_set_is_replayed_and_kept_over_a_load(cli, tmp_path) -> None:
     assert code == 0 and second["command"] == replay(cli, second, 5, "--set", "1:battery=2", "--state", str(state))
 
 
+def test_u6a_a_reset_keeps_the_battery_and_not_the_lid(cli) -> None:
+    session(cli, "r", steps="wait 3")
+    assert cli("live", "set", "r", "battery=2", "lid=closed")[0] == 0
+    assert cli("live", "do", "r", "wait 2", "--embed", "none")[0] == 0
+    code, reset = cli("live", "reset", "r")
+    assert code == 0, reset
+    assert cli("live", "do", "r", "wait 4", "--embed", "none")[0] == 0
+    code, printed = cli("live", "recipe", "r")                 # the core opens the lid at a reset
+    assert code == 0 and printed["command"] == replay(cli, printed, 4, "--set", "1:battery=2",
+                                                      "--sd-seed", reset["sd_snapshot"]), printed["command"]
+
+
 def test_u6b_the_start_flags_and_their_caveats(cli, tmp_path) -> None:
     folder = session(cli, "p", *flags(tmp_path), steps="wait 3")
     code, reply = cli("live", "recipe", "p")

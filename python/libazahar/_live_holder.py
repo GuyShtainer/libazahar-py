@@ -440,8 +440,8 @@ class Holder:
         in force at frame ``upto`` of the old segment are written into the new one."""
         if self.recipe is not None and not self._flush_recipe():
             self.recipe_incomplete.append(self.segment)      # the old file lacks entries for good: replies and the end record say which
-        # the small controls and freezes stay over a load and a reset; a load brings its own lid
-        kept = [] if self.recipe is None else kept_values(self.recipe.comments(), upto, lid=reset_sd is not None)
+        # the small controls and freezes stay over a load and a reset; the lid does not
+        kept = [] if self.recipe is None else kept_values(self.recipe.comments(), upto)
         self.segment += 1
         self.releases = []
         cfg = self.session
