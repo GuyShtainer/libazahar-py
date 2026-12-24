@@ -6,7 +6,29 @@ the phase 10 to 13 work (laz-1000 to laz-1300); the 1.4.0 lines (phase 9, laz-90
 v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the Python layer are as in v1.2.0; the items new in 1.3.0
 are the prebuilt host, CI for outside users and an example (see "macOS in v1.3.0" below). The items new in 1.2.0 ran
 on the Windows PC; for macOS see "macOS in v1.2.0". Each item below names the work item (`laz-NNN`) whose
-Evidence, in `docs/status/lazpy/5-done/`, proves it. Nothing is listed as working that no gate ran.
+Evidence, in `docs/status/lazpy/5-done/`, proves it. Nothing is listed as working that no gate ran. The next section is
+about code on `main` that no release has yet; its work is still open, so it says for each part what has been run.
+
+## New on `main`, not released
+
+Scripting calls (laz-2000; `docs/USING.md` sections 10, 12h to 12j and 14a):
+- A run can be cut into parts so that your code acts between frames. On the real core, on the Mac, a split run gave
+  the same result, app log, shots and watch rows as an unsplit one, and a key pressed between two parts took effect.
+- Callbacks (`on_frame`, `on_stop`, `on_log`, `on_save_written`, `stop_run`), `freeze`, `press`/`release`/`keys`,
+  `record`, `username=`, `birthday=` and `save_state(thumbnail=True)`. Tested without an emulator, against stand-ins.
+  The video path ran a real ffmpeg on the Mac; on Windows it has not. `on_stop` and `stop_run` have no test of their
+  own.
+<!-- LV: live results -->
+
+Fixes and speed-ups:
+- Pictures on Windows are much cheaper (laz-1903). Measured on the Windows PC (Windows 10, RTX 3060), machine quiet,
+  2026-12-24, `tools/picture_cost.py`, lowest frames a second with a picture taken on every frame: our test app's 3D
+  scene 454.8 (before: 24.5), a homebrew app drawing a real 3D scene 151.9 (before: 22.5). Pictures of our test app's
+  scene were byte for byte the same as v1.6.0's, on the PC and on the Mac. The Mac's speed was not timed. It needs a
+  new host build.
+- A live call no longer waits for ever for a session whose process has died (laz-1902): exit 13, or 14 when the
+  session left an end record. Tested with a stand-in session on the Mac and the PC; the hang itself was not reproduced.
+- `doctor` names the process that holds a slot on Windows (tested on the PC).
 
 ## New in 1.6.0
 
@@ -180,7 +202,8 @@ copies); they passed in the macOS CI emulator suite.
   no-compiler run shows that no build step runs; that PC still has a compiler installed.
 - Windows 11 and AMD and Intel GPUs are untested.
 - A GPU driver with Vulkan is required; nothing Vulkan is shipped.
-- No Windows speed figures. The instance cap stays 4.
+- No figures for how fast Windows runs the app; the cost of pictures was measured on `main` (above). The instance cap
+  stays 4.
 - Differences from macOS are in `docs/USING.md` section 15a.
 
 ## macOS in v1.3.0
@@ -238,7 +261,10 @@ skip when there is no test-app ELF, a longer boot wait, and the cross-system sta
 - v1.6.0 and earlier: `memory.domains()` and the default `memory.search()` miss the linear heap of every `.3dsx` (it sits at
   0x30000000), and `search(domain="heap")` covers only the heap's first run. Reads and writes by address work. Fixed on
   `main` (laz-1901), not in a release yet.
-- `python -m libazahar doctor` shows `pid unknown` for held slots on Windows.
+- v1.6.0 and earlier: `python -m libazahar doctor` shows `pid unknown` for held slots on Windows. Fixed on `main`.
+- On `main` (not released): a freeze is written per frame, so the app sees its own writes within a frame, and on code it
+  may do nothing. A callback that raises loses that run's result. A killed script can leave a recording's temporary
+  files. A long animated PNG is big.
 - `azhost` has no `--help`; an unknown first argument prints the usage and exits with 2.
 - The promise (semantic versioning from 1.0.0): until 2.0, the Python API, the C functions in `host/azhost.h`, the
   `azhost` command line and exit codes, and the input-script and option-profile formats change only in compatible ways.
