@@ -1,17 +1,18 @@
 libazahar-py patch 0032: the 3D slider while the game runs (lazpy_slider, a new file citra_libretro/lazpy/slider.cpp).
-It sets the factor_3d setting, which the input service copies to the guest at each pad tick; -1 gives the core option's
+It sets the factor_3d setting, which the input service copies to the guest at each pad tick, and writes the kernel's
+shared page at once, so a program sees the new value in the next frame and not one later; -1 gives the core option's
 value back. Applies on top of 0026 with fuzz 0.
 
 --- /dev/null
 +++ b/src/citra_libretro/lazpy/slider.cpp
-@@ -0,0 +1,36 @@
+@@ -0,0 +1,39 @@
 +// Copyright 2026 libazahar-py
 +// Licensed under GPLv2 or any later version
 +// Modified by libazahar-py, 2026: new file (patch 0032). Exports: lazpy_slider
 +//
-+// The 3D slider while the game runs; the input service copies the setting to the guest at each pad tick. Call only
-+// between frames. percent is 0..100, or -1 for the value the core option gave. Codes: 0 ok, -1 not running, -3 bad
-+// value.
++// The 3D slider while the game runs. The input service copies the setting to the guest only at its next pad tick, so
++// the shared page is written here too: the next frame sees the value. Call only between frames. percent is 0..100,
++// or -1 for the value the core option gave. Codes: 0 ok, -1 not running, -3 bad value.
 +
 +#include <mutex>
 +
@@ -19,6 +20,7 @@ value back. Applies on top of 0026 with fuzz 0.
 +#include "common/settings.h"
 +#include "core/core.h"
 +#include "core/hle/kernel/kernel.h"
++#include "core/hle/kernel/shared_page.h"
 +
 +extern "C" int lazpy_slider(int percent) {
 +    try {
@@ -36,6 +38,8 @@ value back. Applies on top of 0026 with fuzz 0.
 +            return 0;
 +        }
 +        Settings::values.factor_3d = percent < 0 ? from_option : static_cast<u32>(percent);
++        system.Kernel().GetSharedPageHandler().Set3DSlider(Settings::values.factor_3d.GetValue() /
++                                                           100.0f);
 +        return 0;
 +    } catch (...) {
 +        return -1;
