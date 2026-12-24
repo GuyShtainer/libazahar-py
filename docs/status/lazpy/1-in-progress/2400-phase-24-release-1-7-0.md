@@ -19,6 +19,7 @@ The gates of `docs/plans/phase-17.md`, with the new version.
 - 2026-12-24 22:32 the plan is written (`docs/plans/phase-24.md` rev 0, report `docs/reviews/p24-plan-report.md`): ten core-side files carried over from v1.6.0 byte for byte, two new host zips, one full suite per machine, two separate words from Guy. Lanes T (tools) and D (texts) can start before the merges. The fresh review runs (opus, a62cb93ce829cd374, `docs/briefs/p24-review.md`). Found: the push check fails on unpushed local history (commit 986afbdd), so nothing can be pushed before it is cleaned; build-core/ holds a dev build, so the joined suite must set LAZ_CORE to the core of v1.6.0's zip.
 - 2026-12-24 22:43 the review is back: go with changes, 4 blockers, 9 SHOULD, 6 NIT, all accepted (`docs/reviews/p24-review.md`). The carry-over proofs of section 2 were run again and pass. Next: the one revision by the planner.
 - 2026-12-24 22:48 the one revision is being written by the planner.
+- 2026-12-24 22:56 the plan is revised (rev 2) and the briefs of lanes T1, T2 and D are written (docs/reviews/p24-rev2-report.md): green light to build
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:241`
