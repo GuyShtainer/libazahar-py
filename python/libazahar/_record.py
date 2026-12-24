@@ -46,23 +46,40 @@ _SIDE = b"\x00\x00\x00\xff" * ((TOP_W - BOTTOM_W) // 2)        # opaque black le
 
 
 def find_ffmpeg(ffmpeg: Union[str, Path, None]) -> List[str]:
-    """The ffmpeg to start: ``ffmpeg``, else ``LAZ_FFMPEG``, else the first on ``PATH``. HostError when there is none.
+    """The ffmpeg to start: ``ffmpeg``, else ``LAZ_FFMPEG``, else the first on ``PATH``. A name without a folder is
+    looked up on ``PATH``; one with a folder is taken as it is. HostError when there is none.
 
     The search is our own: only absolute ``PATH`` entries, so a program in the current folder is never picked up."""
     given = ffmpeg if ffmpeg is not None else os.environ.get("LAZ_FFMPEG")
     if given:
+        if not os.path.dirname(given):
+            found = _on_path(str(given))
+            if found is not None:
+                return [found]
+            raise HostError(f"record(): no {given} on PATH; name your ffmpeg with ffmpeg= or LAZ_FFMPEG, or record to "
+                            "a .png file, which needs none")
         path = Path(given).resolve()
         if path.is_file() and os.access(path, os.X_OK):
             return [str(path)]
         raise HostError(f"record(): {path} is not a program; name your ffmpeg with ffmpeg= or LAZ_FFMPEG, or record to "
                         "a .png file, which needs none")
-    name = "ffmpeg.exe" if sys.platform == "win32" else "ffmpeg"
+    found = _on_path("ffmpeg")
+    if found is not None:
+        return [found]
+    raise HostError("record(): no ffmpeg found (ffmpeg=, LAZ_FFMPEG, PATH); install it, or record to a .png file, "
+                    "which needs none")
+
+
+def _on_path(name: str) -> Optional[str]:
+    """The first program ``name`` in an absolute ``PATH`` entry, else None. ``shutil.which`` would also look in the
+    current folder on Windows."""
+    if sys.platform == "win32" and not os.path.splitext(name)[1]:
+        name += ".exe"
     for folder in os.environ.get("PATH", os.defpath).split(os.pathsep):
         candidate = os.path.join(folder, name)
         if os.path.isabs(folder) and os.path.isfile(candidate) and os.access(candidate, os.X_OK):
-            return [candidate]
-    raise HostError("record(): no ffmpeg found (ffmpeg=, LAZ_FFMPEG, PATH); install it, or record to a .png file, "
-                    "which needs none")
+            return candidate
+    return None
 
 
 class _Failed(Exception):
@@ -76,8 +93,12 @@ def _spawn(argv: Sequence[str], stderr: Path, stdin: int) -> subprocess.Popen:
         options["creationflags"] = subprocess.CREATE_NO_WINDOW
     else:
         options["start_new_session"] = True
-    with open(stderr, "wb") as log:
-        proc = subprocess.Popen(list(argv), stderr=log, **options)
+    try:
+        with open(stderr, "wb") as log:
+            proc = subprocess.Popen(list(argv), stderr=log, **options)
+    except OSError:
+        _unlink([stderr])
+        raise
     _job.assign(proc)
     return proc
 

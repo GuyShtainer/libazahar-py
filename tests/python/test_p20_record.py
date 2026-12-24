@@ -19,7 +19,7 @@ from types import SimpleNamespace
 import pytest
 
 from libazahar import _abi, _record, _split
-from libazahar._record import record
+from libazahar._record import find_ffmpeg, record
 from libazahar.emulator import Emulator
 from libazahar.errors import HostError
 
@@ -320,3 +320,17 @@ def test_sound_that_comes_and_goes_between_two_looks_keeps_its_length(emu, out, 
         run(emu, 600, sounding={30 * beep + n for beep in range(20) for n in range(2, 7)})
     with wave.open(str(out / "clip.wav"), "rb") as sound:
         assert abs(sound.getnframes() - 600 * RATE * 100 // 5983) <= 2 * PER_FRAME
+
+
+def test_a_bare_ffmpeg_name_is_looked_up_on_path(tmp_path, monkeypatch):
+    program = tmp_path / ("myff.exe" if sys.platform == "win32" else "myff")
+    program.write_text("")
+    program.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert find_ffmpeg("myff") == [str(program)]
+
+
+def test_an_ffmpeg_that_cannot_start_leaves_nothing(emu, out, tmp_path):
+    with pytest.raises(HostError, match="cannot start"):
+        record(emu, out / "clip.mp4", _command=[str(tmp_path / "gone")])
+    assert not list(emu.workdir.iterdir()) and not list(out.iterdir()) and emu._cutters == ()
