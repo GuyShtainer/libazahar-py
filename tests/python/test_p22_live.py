@@ -21,6 +21,7 @@ from typing import Callable, Iterator
 import pytest
 
 from libazahar import Emulator
+from libazahar.errors import ArgumentError
 
 REPO = Path(__file__).resolve().parents[2]
 ELF = REPO / "build" / "testapp.elf"
@@ -124,6 +125,17 @@ def test_v1_backtrace_on_a_real_stack(host_paths, debug_core, tmp_path):
         _run_to(emu, "_localeconv_r")
         _walk_is(emu, ["_localeconv_r", "_svfprintf_r", "snprintf", "record_fmt_bp", "hooks_frame", "run_hooks",
                        "main"])
+
+        emu.breakpoints.clear()                 # after a run that ended on its frame count: no stopped thread
+        assert emu.run(60).stopped_by == "frames"
+        current = [t.tid for t in emu.threads() if t.is_current and t.core == 0]
+        if current:
+            assert emu.backtrace() == emu.backtrace(current[0])
+        else:
+            with pytest.raises(ArgumentError):
+                emu.backtrace()
+        later = [f.function for f in emu.backtrace(app)]
+        assert later[0] == "svcArbitrateAddressNoTimeout" and later[-1] == "main", later
     if first is None:
         pytest.skip("capstone is not installed")
     assert (first.addr, first.symbol) == (first_pc, "bp_target"), first
