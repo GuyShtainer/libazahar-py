@@ -43,6 +43,7 @@ The tests of the phase 25 entry pass for every row that ships, the full suite pa
 - 2026-12-24 23:28 lane I part one is committed on `p25-i` (e98976fa): 18 live tests of the new controls and the state test, collected and skipped cleanly without a core; none has run on a core yet. Part two waits for the core build with the fixes.
 - 2026-12-24 23:31 as-built review of host and Python side (`docs/reviews/p25-asbuilt-review.md`): SHIP WITH CHANGES, no blocker. All four findings accepted (encrypted-app message, two test gaps, objects kept from before a Wireless link); fix lane `p25-fix2`. No blocker, so no re-check.
 - 2026-12-24 23:36 the as-built review's four findings are fixed (eb7f38ff, sonnet aea0763b98d53b205, `docs/reviews/p25-fix2-report.md`) and merged into `p25`, `p25-i` and `p26`. The review had no blocker, so no re-check. Lane I part one's report: `docs/reviews/p25-i-report.md` (18 tests collected, all skipped without the new core). Nothing of phase 25 ran on a real core yet.
+- 2026-12-24 23:38 the first Windows dev build started on the PC (sonnet, ab9c65d68794a70f5), from `p25` fdea356f.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:248`
