@@ -53,7 +53,8 @@ def _table(emu: "Emulator") -> Sequence[Any]:
 
 def _seen(row: Any) -> Tuple[bool, Tuple[int, int, int]]:
     """(is it on, what a new sound changes) of a voice row. A sound shorter than a frame ends as off with buffer 0,
-    and only its last buffer id tells."""
+    and only its last buffer id tells. Setting a voice up moves ``sync_count`` alone: without a buffer id (0 is none)
+    that is no sound."""
     return bool(row.enabled), (row.sync_count, row.buffer_id, row.last_buffer_id)
 
 
@@ -71,7 +72,7 @@ class _Listener(_split.Cutter):
     def at_cut(self, frame: int, stopped: bool) -> None:
         now = [_seen(row) for row in _table(self._emu)]
         self.sounding.update(voice for voice, ((on, marks), (_, old)) in enumerate(zip(now, self._before))
-                             if on or marks != old)
+                             if on or (marks != old and any(marks[1:])))
         self._before = now
 
 

@@ -253,7 +253,8 @@ from the segment's start) or `# camera-at: FRAME WHICH PATH sha256=HEX`, and a t
 leaves out a change after the last frame that ran, and adds a caveat when a copied file is missing or has changed.
 
 **Controls, film, calls, pictures and sound (protocol 9; not released yet, from 1.8.0).** Tested on the real core
-(on a Mac and a Windows PC, with the test app): `set`, `record`, `textures`, `depth`, `back` and `--rewind`; the rest against a stand-in. An older session refuses each of them, and each start flag below, with
+with the test apps: `set`, `record`, `textures`, `depth`, `back` and `--rewind` on a Mac and a Windows PC; `backtrace`,
+`stems` and the other start flags once each, on a Mac only. An older session refuses each of them, and each start flag below, with
 exit 2 and the restart text.
 
 - `set NAME KEY=VALUE...` changes small controls from the next frame on, with the keys and values of `run --set` (section
@@ -1680,7 +1681,8 @@ In a live session: `python -m libazahar live stems NAME DIR [--frames N]` (secti
 
 - `stems(folder, frames=600, *, inputs=(), voices=None)` saves a state, then plays the same `frames` (1 to 36000) once
   with every voice and once per voice with the others muted, loading the state and giving the same `inputs` (as `run`
-  takes them) each time. A voice gets a file when it was on at a frame's end or its buffers moved during the mix.
+  takes them) each time. A voice gets a file when it was on at a frame's end or played a buffer during the mix;
+  a voice that is only set up, as all are when an app switches its sound on, gets none.
   `voices=(0, 3)` limits the voice files, not the mix.
 - It returns `Stems`: `folder`, `rate`, `frames`, `mix`, `files` (voice id to path), `rest` and `clipped`. `rest` is the
   largest difference between the mix and the sum of the voice files, in 16-bit sample units, over the samples where

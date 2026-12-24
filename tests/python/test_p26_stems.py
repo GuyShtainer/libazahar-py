@@ -39,7 +39,8 @@ def mixed(voices: tuple, frames: int = FRAMES) -> "array[int]":
 
 
 def row(voice: int, frame: int) -> SimpleNamespace:
-    """The voice table's row ``frame`` frames after the state. Voice 9 is idle but has old ids."""
+    """The voice table's row ``frame`` frames after the state. Voice 9 is idle but has old ids; voice 12 is
+    only set up during the pass, as every voice is when an app switches its sound on."""
     fields = dict(enabled=0, sync_count=0, buffer_id=0, last_buffer_id=0)
     if voice in (0, 1):
         fields.update(enabled=1, sync_count=1, buffer_id=1)
@@ -47,6 +48,8 @@ def row(voice: int, frame: int) -> SimpleNamespace:
         fields.update(last_buffer_id=7)
     if voice == 9:
         fields.update(sync_count=4, last_buffer_id=2)
+    if voice == 12 and frame >= ONE_FRAME:
+        fields.update(sync_count=1)
     return SimpleNamespace(**fields)
 
 
