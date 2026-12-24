@@ -156,8 +156,8 @@ jobs:
 
   attest-win:
     name: attest (Windows zip)
-    # last, and only when both builds passed: no attestation for a half-built release
-    needs: [build-win, build-mac]
+    # each zip is attested when its own build passed: a macOS runner that never starts does not cost the Windows zip its attestation
+    needs: [build-win]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -183,7 +183,7 @@ jobs:
 
   attest-mac:
     name: attest (macOS zip)
-    needs: [build-win, build-mac]
+    needs: [build-mac]
     runs-on: ubuntu-latest
     permissions:
       contents: read
