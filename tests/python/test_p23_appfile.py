@@ -4,14 +4,14 @@ from __future__ import annotations
 import hashlib
 import os
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Callable, Dict, Optional
 
 import pytest
 
 import p23_files
 import p23_patches
 from libazahar import ArgumentError, _appfile, _patch
-from libazahar._appfile import prepare
+from libazahar._appfile import check_other_overrides, prepare
 from libazahar._ncch import ENCRYPTED_TEXT, Ncch, is_refusal
 from libazahar._romfs import build, read_tree
 from libazahar.errors import BootError, HostError
@@ -169,3 +169,13 @@ def test_c2_the_folders(tmp_path: Path) -> None:
         with pytest.raises(ArgumentError, match="is a symlink"):
             prepare(app, link, None, mods)
         assert digests(elsewhere) == before
+
+    # Replaced files of the core's own kind, in the seed, the folder's name in lower case.
+    seed = tmp_path / "seed"
+    (seed / "luma" / "titles" / f"{p23_files.TITLE_ID:016x}").mkdir(parents=True)
+    check: Callable[[Optional[int]], None] = lambda title: check_other_overrides(title, tmp_path / "work",
+                                                                               tmp_path / "work" / "sdmc", seed)
+    check(None)
+    check(p23_files.TITLE_ID + 1)
+    with pytest.raises(ArgumentError, match="luma"):
+        check(p23_files.TITLE_ID)

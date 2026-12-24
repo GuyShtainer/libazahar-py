@@ -21,7 +21,7 @@ from ._ncch import Cia, Ncch, check_plain, encrypted_error, is_refusal
 from ._romfs import build
 from .errors import ArgumentError, BootError, HostError
 
-__all__ = ["prepare"]
+__all__ = ["prepare", "check_other_overrides"]
 
 _CODE_NAMES = ("code.bin", "code.ips", "code.bps")
 _ACCEPTED = "romfs/<path>, code.bin, code.ips, code.bps (the code files also under exefs/)"
@@ -213,3 +213,32 @@ def _make(app: Path, final: Path, parts: Tuple[Path, Path], patch: Optional[Path
     for ours in parts:
         if ours.name.casefold() != final.name.casefold():   # an app named *.part keeps its copy
             ours.unlink(missing_ok=True)
+
+
+def _folders(root: Path, names: Tuple[str, ...]) -> List[Path]:
+    """The folders ``root/name/...``, each name compared without case, as the Mac and Windows do."""
+    found = [root]
+    for name in names:
+        found = [child for folder in found if folder.is_dir() for child in folder.iterdir()
+                 if child.name.casefold() == name.casefold()]
+    return [folder for folder in found if folder.is_dir()]
+
+
+def check_other_overrides(title_id: Optional[int], workdir: Path, sd: Path, seed: Optional[Path]) -> None:
+    """Raise ``ArgumentError`` when the core would add files of its own to the app: a ``load/mods/<ID>`` folder in
+    the workdir, or ``luma/titles/<ID>`` on the SD card or in its seed. A state cannot see those files, so they do
+    not go together with ``patch=`` or ``mods=``. Nothing to check for an app without a title id."""
+    if title_id is None:
+        return
+    name = f"{title_id:016X}"
+    places = [(Path(workdir), ("sys", "Azahar", "load", "mods", name)), (Path(sd), ("luma", "titles", name))]
+    if seed is not None:
+        places.append((Path(seed), ("luma", "titles", name)))
+    try:
+        for root, names in places:
+            found = _folders(root, names)
+            if found:
+                raise ArgumentError(f"{found[0]} would add files to the app that a state cannot see; remove it to "
+                                    "use patch= or mods=")
+    except OSError as exc:
+        raise HostError(f"cannot look for other replaced files: {exc.filename}: {exc.strerror or exc}") from exc
