@@ -17,9 +17,11 @@ The host's log puts the difference in the copy of the SD card folder. Rewind (ph
 The cause is named from a measurement on the PC, and phase 21's plan says how rewind carries the SD folder within its time limit.
 
 ## Evidence
-none yet
+- 2026-12-24 21:08 source read: on Windows the SD folder is copied file by file with `CopyFileA` (`host/plat/win_sdcopy.c`), nothing slow in the code; on macOS the same step clones the files. The scene's folder is 28 files, 46 MB.
+- 2026-12-24 21:08 the PC's test folder is on `D:`, an external USB hard disk (WD My Passport, asked from Windows); `C:` is an NVMe SSD with 78 GB free. Windows Defender's live check is off; another antivirus may still scan that drive (seen on 2026-12-01). Likely cause: the USB disk, alone or with that scan. Not proven yet.
 
 ## Pointers
+- Proof to run when the PC lock is free: `runs/p19/1904/copy.ps1` (the same copy on both drives, 5 rounds, cleans up after itself).
 - Figures: `docs/research/phase-19-measurements.md`, M1.
 - Script: `tools/state_times.py`.
 

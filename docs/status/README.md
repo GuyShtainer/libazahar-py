@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-24 21:00
+asof: 2026-12-24 21:08
 ---
 # libazahar-py status: read this first
 
@@ -16,7 +16,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 ## Next
 - Nine phases for every remaining gap, planned, reviewed and revised on 2026-12-24 (`docs/plans/roadmap-2.md`): measure first; callbacks and video;
   rewind; debugging tools; game patches; release 1.7.0; one core rebuild (lid, battery, POWER, single sound channels); viewers; release 1.8.0.
-- Now: phase 19's PC timings are in (pictures and file states are slow on Windows, laz-1903 and 1904); phase 20's base and the plan of phase 22 are written; phase 20's six build lanes, the picture fix and the review of phase 22 run side by side.
+- Now: phase 20 is being built (callbacks, freezing a value and key presses are in its branch; the splitter, video, profile and live fixes follow); the plans of phases 22 and 23 are in review and revision; pictures and file states on the PC are being made faster (laz-1903, 1904).
   First answers: saving a state did not change the run (Mac and PC); a changed instruction in a running app takes effect only after a breakpoint is added and removed (Mac and PC).
 - Fixed on `main`, goes out with 1.7.0: the memory search skipped the linear heap, an area every app uses.
 
@@ -38,11 +38,12 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - in-progress: `docs/status/lazpy/1-in-progress/1900-phase-19-measure-first.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1902-live-call-can-hang.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1903-picture-40-ms-on-windows.md`
+- in-progress: `docs/status/lazpy/1-in-progress/1904-file-states-slow-on-windows.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2000-phase-20-everyday-scripting.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2200-phase-22-debugger.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2300-phase-23-patches-and-cia.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2500-phase-25-core-rebuild.md`
-- files: 0 in `3-waiting-on-guy/`, 5 in `4-not-started/`, 134 in `5-done/`, 0 in `6-parked/`
+- files: 0 in `3-waiting-on-guy/`, 4 in `4-not-started/`, 134 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)
@@ -54,7 +55,6 @@ The Now and Next lines above are written by hand; they are the page's Now block,
 
 ## Where everything else is
 - `docs/map/README.md`: the map index (code, tools, plans, rules, runners).
-- `docs/status/lazpy/<state>/`: one file per phase, step or ask. Open one only when you work on it; its last
-  section holds the lessons and notes.
+- `docs/status/lazpy/<state>/`: one file per phase, step or ask. Open one only when you work on it.
 - `docs/status/templates/`: the format (from 3DPlatinum's design, via Gen3D).
 - `docs/progress.html` is generated for Guy. Never read it to orient, never edit it.
