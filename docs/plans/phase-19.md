@@ -117,7 +117,7 @@ carries the change (prologue reading in 22).
 | R-mac | the window of section 4: M3, M1 | `runs/p19/mac/` | D, B, T1-T3, W merged; the word that the Mac is free | Mac, alone | a table per row, `quiet` or `loaded` |
 
 - D, B, W and P start at once, then T1-T3; a boot on the Mac takes the lock. R-pc and R-mac do not wait for each other. P copies no GBA game: the PC has the same file, found by sha256.
-- Phase 20 also edits `USING.md`, `_cli.py` and `live.py`: **D merges before its first step**, and its lanes then run beside these, outside the window. `tests/p19_codewrite.py` is a one-off; 22 turns it
+- Phase 20 also edits `USING.md`, `_cli.py` and `live.py`: **only its L5 and its docs step wait for D**; its other lanes run beside these, outside the window. `tests/p19_codewrite.py` is a one-off; 22 turns it
   into a test or deletes it. Every script is merged only with its planted fault seen RED.
 ## 7. Results, and the size of the tests
 One file, `docs/research/phase-19-measurements.md`: per row the question, the answer in one line, the table, quiet or loaded, date, sums, log path; M4 and M5 link their files. The R lanes and T2, W write JSON

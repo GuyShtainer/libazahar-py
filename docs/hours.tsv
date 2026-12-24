@@ -683,3 +683,6 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-24	laz-1900 M6 on the PC read and recorded, lane D checked	phase-19	main	opus	main	process	20:12	20:14	0.05	date
 2026-12-24	laz-1900 lane T1: state times script, fault, rehearsal	phase-19	ac0f05b1289b3852d	sonnet	build	build	20:11	20:14	0.06	task duration 224 s
 2026-12-24	laz-1900 lane T1 read and merged	phase-19	main	opus	main	process	20:14	20:15	0.02	date
+2026-12-24	laz-1900 lane T3: picture cost script, fault, rehearsal	phase-19	ac7e9a81c56a1b584	sonnet	build	build	20:11	20:16	0.08	task duration 301 s
+2026-12-24	laz-2000 plan revision, rev 2	phase-20	a73e41b59305411a7	opus	plan	process	20:08	20:15	0.13	task duration 466 s
+2026-12-24	laz-2000 rev 2 read, build briefs, T3 merged, brief of the phase 22 plan	phase-20	main	opus	main	process	20:15	20:17	0.04	date
