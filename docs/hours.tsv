@@ -780,3 +780,7 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-24	laz-2100 as-built review	phase-21	a832df9515c4b4dfa	opus	review	process	22:44	22:57	0.22	transcript
 2026-12-24	laz-2400 lane D, first half, texts	phase-24	a6b492b430681b010	sonnet	build	process	22:57	22:58	0.02	transcript
 2026-12-24	laz-1900 private side test	phase-19	aa9890dfeb6c98e91	sonnet	measure	process	22:42	23:00	0.31	transcript
+2026-12-24	laz-2400 lane T2, clone check	phase-24	acc23d43b30a1187f	sonnet	build	process	22:56	23:01	0.08	transcript
+2026-12-24	laz-2400 lane T1, staging and release check	phase-24	a1d0b3de2b8d43757	sonnet	build	process	22:56	23:03	0.11	transcript
+2026-12-24	laz-2500 step P2, controls in Python	phase-25	a207b68eaa5c15bca	sonnet	build	process	23:01	23:03	0.03	transcript
+2026-12-24	laz-2100 rewind fix round	phase-21	aad0d853f89c04706	sonnet	build	process	23:01	23:05	0.07	transcript

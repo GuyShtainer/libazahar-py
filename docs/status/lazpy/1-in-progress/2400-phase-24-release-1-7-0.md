@@ -21,6 +21,8 @@ The gates of `docs/plans/phase-17.md`, with the new version.
 - 2026-12-24 22:48 the one revision is being written by the planner.
 - 2026-12-24 22:56 the plan is revised (rev 2) and the briefs of lanes T1, T2 and D are written (docs/reviews/p24-rev2-report.md): green light to build
 - 2026-12-24 22:59 lane D, first half: version 1.7.0, README and release notes on `main`, wording checks clean, its fault red (`docs/reviews/p24-d-report.md`). STATUS and USING follow after phase 21.
+- 2026-12-24 23:05 lane T2 is merged (`4e2878dd`): the clone check refuses a fixture of another system, takes `--tests` and `--until quickstart`, and asks for nine app files; 37 passed on `main`, four faults red (`docs/reviews/p24-t2-report.md`). A real clone run is still to come (step 9).
+- 2026-12-24 23:06 lane T1 is built and read (`p24-t1` bc08cc77): carry mode in `mkrelease.sh` and `release_check.py`, self-test 86 of 86, ten faults red (`docs/reviews/p24-t1-report.md`). Not merged yet.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:241`
