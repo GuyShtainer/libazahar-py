@@ -23,6 +23,7 @@ Those plans' gates.
 - 2026-12-25 00:03 lane T2 is read and merged into `p25` (1b244357; sonnet a71fe1bffe45dc111, `docs/reviews/p27-t2-report.md`): the clone check knows the kept lazpy.5 core, ten app files, three workflows and the skip lists. After the merge: 43 passed in 3.47s, skip check 30 of 30; the lane's planted fault was red. Not run: a real clone, the live workflows, Windows, Linux.
 - 2026-12-25 00:05 lane T1 is read and merged into `p25` (80bb2434; sonnet a497ce0be59f2c93c, `docs/reviews/p27-t1-report.md`): `mkrelease.sh --host-mac-local` in inherit mode, and the release check compares the "no attestation" words of SOURCE.md and the notes. Self-test 91 of 91, planted fault red. It also repaired a case that was red on `p25` before (87 of 88). No staging was run.
 - 2026-12-25 00:09 lane S is in (sonnet ad4648515f8e2eb85, `docs/reviews/p27-s-report.md`): release scripts in runs/p27, "test-dry: 18 cases, BAD=0", one planted fault red; nothing reached GitHub. Not run: the full gates, staging, both clones, the real upload. After 1.7.0: read p3.py, vars.sh and pins.py again beside runs/p24; take p24's per-hit history list and the digest in the ok files. Decision by main: the notes lose "(not yet released)" before the public step, not after it, as in the 1.7.0 scripts.
+- 2026-12-25 00:39 lane D (release notes of 1.8.0, sonnet acb4134ea8986dcdf) started from `p26` f32b4e0e, worktree `p27-d`.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:327`
