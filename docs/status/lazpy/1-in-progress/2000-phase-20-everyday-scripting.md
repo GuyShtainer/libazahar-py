@@ -24,6 +24,7 @@ The tests of the phase 20 entry pass on the Mac and on Windows; a run with no ca
 - 2026-12-24 20:26 step S0 is committed on branch `p20` (6e00766c, marked WIP): the splitter, the hooks and the thin methods; the gate test U5 passed on the unchanged code before any edit. Its fast test run is still open.
 - 2026-12-24 20:31 step S0 is done on `p20` (6e00766c, `docs/reviews/p20-s0-report.md`): fast tests 1369 passed, 39 skipped, 0 failed. Not proven: no emulator boot, the gate test U5 was never seen red, and some tests skipped because the worktree has no `build/`. Its diff is not read yet by the main session.
 - 2026-12-24 20:32 S0's diff read by the main session: it follows section 2 of the plan, nothing to change. U5 seen red with a planted `stop_every`, green again after the undo. Lanes can start from 6e00766c after main is merged into `p20`.
+- 2026-12-24 20:59 lanes L1 to L6 started from p20 at 9e7bafaf (sonnet; ids in the handoff).
 
 ## Pointers
 - Plan: `docs/plans/phase-20.md`; its report `docs/reviews/p20-plan-report.md`; roadmap section `docs/plans/roadmap-2.md:163`

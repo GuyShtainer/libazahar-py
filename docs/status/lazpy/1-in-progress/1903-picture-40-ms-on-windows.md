@@ -18,7 +18,7 @@ On the quiet PC `tools/picture_cost.py` stays at 60 frames a second or more in b
 host's, and the Mac is not slower.
 
 ## Evidence
-none yet
+- 2026-12-24 20:59 the fix started: sonnet, ab2897500ff6f8c06, brief `docs/briefs/p19-1903.md`.
 
 ## Pointers
 - Figures: `docs/research/phase-19-measurements.md`, M3.
