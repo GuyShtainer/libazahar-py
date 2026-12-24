@@ -33,6 +33,8 @@ The gates of `docs/plans/phase-17.md`, with the new version.
 - 2026-12-24 23:56 the release scripts and both audit briefs are being written (sonnet afb695f9dceb27bd6, brief `docs/briefs/p24-scripts.md`), dry runs only; nothing is pushed or published by it.
 - 2026-12-25 00:15 the release scripts and both audit briefs are read and filed (sonnet afb695f9dceb27bd6, `docs/reviews/p24-scripts-report.md`): "test-scripts: 100 passed, 0 failed", dry runs on a throwaway clone. Not run: the suite, the clone checks, the PC job, any push or upload. Its six order notes are in the report; first `runs/p24/merged.txt`, then `gates.sh`, then `rewrite.sh`.
 - 2026-12-25 00:18 `runs/p24/merged.txt` holds the 15 merges on main's own line since 20920c5b; `gates.sh`: "gates ok: marks and merge list, main da77aa5d". Next is the rewrite, plan step 2 (rehearsal, backup ref, reset, map).
+- 2026-12-25 00:20 the history clean-up of `main` is done (plan step 2). Rehearsal: main and p25 rewritten apart give the same new ids for all 200 shared commits. Installed: tree differs in one line of docs/reviews/p20-s0-report.md, 269 commits ahead before and after, `origin/main` still an ancestor; 229 new ids in `docs/commit-map-g24.tsv`; `gates.sh map` 9 ids, gates pass. Undo until the push: `git reset --keep refs/backup/p24/main`. Never push `--all` or `--mirror`.
+- 2026-12-25 00:20 from now on nothing is merged between `main`, `p25` and `p26` until those two are rewritten in one run with the same script and base 20920c5b.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:241`
