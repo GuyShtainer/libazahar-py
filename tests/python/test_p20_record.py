@@ -21,7 +21,7 @@ import pytest
 from libazahar import _abi, _record, _split
 from libazahar._record import find_ffmpeg, record
 from libazahar.emulator import Emulator
-from libazahar.errors import HostError
+from libazahar.errors import ArgumentError, HostError
 
 from proc_helpers import pid_alive
 
@@ -334,3 +334,21 @@ def test_an_ffmpeg_that_cannot_start_leaves_nothing(emu, out, tmp_path):
     with pytest.raises(HostError, match="cannot start"):
         record(emu, out / "clip.mp4", _command=[str(tmp_path / "gone")])
     assert not list(emu.workdir.iterdir()) and not list(out.iterdir()) and emu._cutters == ()
+
+
+def test_a_picture_that_cannot_be_taken_ends_the_recording(emu, out, monkeypatch):
+    def refused(*args, **kwargs):
+        raise HostError("raw shots need a 400x240 top screen")
+
+    record(emu, out / "clip.png")
+    monkeypatch.setattr(emu._client, "request", refused)
+    with pytest.raises(HostError, match="the recording failed.*400x240"):
+        run(emu, 3)
+    assert emu._cutters == () and not list(out.iterdir())
+
+
+def test_a_resolution_factor_that_cannot_be_filmed_is_refused(emu, out):
+    emu._option_pairs = [("citra_resolution_factor", "1"), ("citra_resolution_factor", "2")]     # the last one wins
+    with pytest.raises(ArgumentError, match="resolution_factor"):
+        record(emu, out / "clip.png")
+    assert emu._cutters == () and not list(out.iterdir())

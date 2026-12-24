@@ -26,7 +26,7 @@ from . import _abi, _job, _split, _wav
 from ._apng import FPS_DEN, FPS_NUM, ApngWriter
 from ._client import Wait
 from .emulator import DEFAULT_EVERY, MAX_EVERY, _flag, _index, _seconds
-from .errors import ArgumentError, HostError, StateError
+from .errors import ArgumentError, HostError, LibAzaharError, StateError
 from .results import RunResult
 
 if TYPE_CHECKING:
@@ -80,6 +80,15 @@ def _on_path(name: str) -> Optional[str]:
         if os.path.isabs(folder) and os.path.isfile(candidate) and os.access(candidate, os.X_OK):
             return candidate
     return None
+
+
+def check_resolution(options: Sequence[Tuple[str, str]]) -> None:
+    """``options``: the core's (key, value) pairs of this boot, in the order they were set (the last one wins).
+    ArgumentError for a resolution factor other than 1 without side-by-side stereo: no raw picture can be taken there."""
+    last = dict(options)
+    factor = last.get("citra_resolution_factor", "1")
+    if factor != "1" and last.get("citra_render_3d") != "side-by-side-full":
+        raise ArgumentError(f"record(): citra_resolution_factor={factor} cannot be filmed; use 1, or stereo=True")
 
 
 class _Failed(Exception):
@@ -414,10 +423,11 @@ class Recorder(_split.Cutter):
         count = frame // self._every - self._slot   # over 1 after frames that ran unseen: the picture stands for them
         if count < 1:
             return
-        picture = self._picture()
         try:
-            self.file.add(picture, count)
-        except (_Failed, OSError) as exc:
+            self.file.add(self._picture(), count)
+        except (_Failed, OSError, LibAzaharError) as exc:
+            if isinstance(exc, LibAzaharError) and self._emu._client.closed:
+                raise                       # the worker died: run_ended keeps the frames so far
             raise self._fail(exc) from None
         self._slot += count
         self.frames += count
@@ -526,7 +536,8 @@ class Recorder(_split.Cutter):
         self.done = True
         _split.detach(self._emu, self)
         self.file.abort()
-        self.error = self._emu._client.annotate(HostError(f"the recording failed: {exc}"))
+        text = exc.args[0] if isinstance(exc, LibAzaharError) else exc     # str() would add its evidence twice
+        self.error = self._emu._client.annotate(HostError(f"the recording failed: {text}"))
         return self.error
 
 
@@ -577,6 +588,7 @@ def record(emu: "Emulator", path: Union[str, Path], *, screens: str = "both", ev
     picture, or write nothing while it finishes, before it is killed."""
     emu._live()
     _split.refuse_in_callback(emu, "record")
+    check_resolution(getattr(emu, "_option_pairs", ()))
     if screens not in SIZES:
         raise ArgumentError(f'screens must be "both", "top" or "bottom", got {screens!r}')
     message = f"every must be an integer 1..{MAX_EVERY}"
