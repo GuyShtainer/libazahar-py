@@ -819,3 +819,6 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-25	laz-2600 lane G, guide texts	phase-26	a3a8551343b385a4f	sonnet	build	build	00:03	00:07	0.06	transcript
 2026-12-25	laz-2700 lane S, release scripts of 1.8.0	phase-27	ad4648515f8e2eb85	sonnet	build	build	00:00	00:07	0.12	transcript
 2026-12-25	laz-2600 p25 and lane G merged into p26, lid over a reset checked; laz-2700 S filed; lessons, handoff, page	phase-26	main	opus	main	process	00:08	00:09	0.02	date
+2026-12-25	laz-2600 lane V, live rows on the real core	phase-26	ad73dee80b2f8d4ed	sonnet	build	build	00:00	00:10	0.17	transcript
+2026-12-25	laz-2400 release scripts of 1.7.0 and audit briefs	phase-24	afb695f9dceb27bd6	sonnet	build	build	23:55	00:11	0.26	transcript
+2026-12-25	laz-2600 lid and slider fixes, V merged; laz-2500 core rebuilt; laz-2400 scripts filed; lessons, handoff, page	phase-26	main	opus	main	build	00:09	00:15	0.10	date

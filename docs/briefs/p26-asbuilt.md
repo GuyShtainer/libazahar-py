@@ -1,0 +1,15 @@
+# laz-2600: as-built review of phase 26, viewers, stems and live protocol 9 (read-only)
+Standing rules: `docs/map/rules.md`. The change: `git diff p25...p26` without `docs/reviews/` (new `_textures.py`, `_sheet.py`, `_stems.py`, `_settings.py`; `_cli.py`, `_live_holder.py`, `_live_proto.py`, `_live_recipe.py`, `live.py`, `_controls.py`, `emulator.py`; the test app's texture scene) and USING sections 2a, 2b, 10a and 12q to 12t.
+Plan: `docs/plans/phase-26.md` on branch `p26` (section 5 is the test plan, section 7 the risks); lane reports `docs/reviews/p26-*-report.md`; legal conditions `docs/research/legal-phase-23-26.md`. The core patches had their own review: leave them out.
+What ran: 14 of 14 live rows on the new core on the Mac (`tests/python/test_p26_live.py`), the rest against a fake emulator. The main session is settling the "not run on a real core" sentences now: do not report those.
+Read only: change nothing but your report. No build, no emulator, nothing on the PC, no agents, never the whole test suite. Short Python snippets against `.claude/worktrees/p26` (`PYTHONPATH=<it>/python`, `python3`) are welcome: a fault you reproduce is worth more than one you suspect. Leave no files there.
+Ask: what does a user hit, and what claims more than it does? In particular:
+1. **Recipe and replay.** `set`, freeze, cheats, the lid, `back`, `load-state`, `reset`, `stems` and drained frames, in any order: does the printed command give the same run, and does it say so when it cannot?
+2. **The session process.** A verb that fails halfway (full disk, bad path, dead core, stopped at a breakpoint): is the session still usable, is every file closed, is no half file left, is no setting half applied? `stop` during a film.
+3. **Old and new mixed.** A protocol 8 session with this client and the other way round; core lazpy.5 or a stock core with each new call: a clear refusal and the right exit code, never a guess.
+4. **Texture decoding.** Sizes, mip levels, addresses at the end of memory, odd or hostile register values from a running app: endless loops, huge memory, a bare exception. Rotation and row order for textures against targets.
+5. **Stems.** Does the state come back exactly after the passes, also after an error in one pass? Clipping, silence, a voice that starts or ends inside the stretch.
+6. **Texts against the code:** names, defaults, limits, exit codes and error texts in the named sections, `--help` and `STATUS.md`.
+7. **The tests:** which could pass with the feature broken, and which can go? Guy's rule: each test necessary, the set minimal, started from the quickest state.
+Try to disprove each finding before you write it. Report: `/tmp/libazahar-py-p26-asbuilt-review.md`, at most 150 lines: verdict (ship, ship with changes, block), then BLOCKER, SHOULD, NIT, each with file:line, the failing input, the smallest fix, and whether you reproduced it; then what you checked and found right.
+Public repo: no home paths, no other project's name. Hand back in about 15 lines.

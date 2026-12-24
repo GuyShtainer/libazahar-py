@@ -35,6 +35,9 @@ The tests of the phase 26 entry pass on both machines, and USING has one section
 - 2026-12-25 00:00 lane V (live rows on the new core, five boots) started from efe85f26; brief `docs/briefs/p26-lanes.md`, last part.
 - 2026-12-25 00:03 lane G (guide texts, sonnet a3a8551343b385a4f) started from efe85f26, worktree p26-g; brief `docs/briefs/p26-lanes.md` "G". Its claims about a real core wait for lane V and are marked `(p26: core run pending)`.
 - 2026-12-25 00:09 `p25` (b6ef5ca5) and lane G (5cd45c3a; sonnet a3a8551343b385a4f, `docs/reviews/p26-g-report.md`) are merged into `p26`: guide sections 2a, 2b, 10a and 12q to 12t; "5 passed, 7 skipped", docs_check PASS. Its find, confirmed in the code: after `live reset` the new recipe segment carries `lid=closed`, but the real core opens the lid at a reset, so the replay differs. The plan's line on kept values was wrong too. Fix: `kept_values` never carries the lid; then the paragraph "The lid differs" in USING 10a changes. Lane V's third boot had one red row, the first frame that sees a `set` (V is on it).
+- 2026-12-25 00:15 lane V is read and merged into `p26` (sonnet ad73dee80b2f8d4ed, `docs/reviews/p26-v-report.md`): 13 of 14 live rows green on the real core, four planted faults red. The red one was real: the 3D slider reached the app one frame after the battery. Fixed in core patch 0032 (`p25` cadfcbe7, it writes the shared page at once); on the rebuilt Mac core (4a9a8add) "14 passed in 19.76s". `p26` is now 659d4f2e.
+- 2026-12-25 00:15 the replay after a reset no longer closes a lid the session had open (`p26` 14bea1cc): "43 passed in 70.11s"; with the old rule planted two rows are red.
+- 2026-12-25 00:15 next: settle the lines marked `(p26: core run pending)`; the as-built review by brief `docs/briefs/p26-asbuilt.md` (opus).
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:310`
