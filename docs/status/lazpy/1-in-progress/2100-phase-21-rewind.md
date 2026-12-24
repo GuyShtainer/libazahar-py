@@ -18,6 +18,7 @@ The tests of the phase 21 entry pass on both machines; USING has the measured co
 - 2026-12-24 21:25 the planner started (opus, a46b48468e87360c4) on `docs/briefs/p21-plan.md`.
 - 2026-12-24 21:45 the plan was written (`docs/plans/phase-21.md` rev 1, `docs/reviews/p21-plan-report.md`) and reviewed: go with changes, 4 blockers, 15 smaller findings, 6 nits, all accepted (`docs/reviews/p21-review.md`). The one revision is running, with the lane briefs; a memory measurement (step 0, `docs/briefs/p21-memory.md`) runs beside it.
 - 2026-12-24 21:53 the revision is done: `docs/plans/phase-21.md` rev 2 and `docs/briefs/p21-lanes.md` (lanes J, R, W, L; 3.5 to 5.8 h), every finding in. Branch `p21` made from `p20`; lane J (journal and ring) started. R waits for J and the memory answer.
+- 2026-12-24 21:58 lane J (journal and ring, no emulator) is read and merged into `p21` (af446faf): "2 passed", eight planted faults red (`docs/reviews/p21-j-report.md`). Not proven: a replay on a real core. Lane R (the engine) starts from there; the memory answer changes one line of it and is sent to it later.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:184`
