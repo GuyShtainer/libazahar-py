@@ -56,6 +56,7 @@ The tests of the phase 25 entry pass for every row that ships, the full suite pa
 - 2026-12-25 00:17 the interface docs lane (ABI 12 section of docs/HOST-API.md; sonnet a5479d4dcadbe22cc, worktree p25-api) started from cadfcbe7. It merges into `p25`, then `p25` into `p26`.
 - 2026-12-25 00:18 the ABI 12 section of docs/HOST-API.md is written (`p25-api` d46edd5a, sonnet a5479d4dcadbe22cc, `docs/reviews/p25-api-report.md`): 16 calls in header, exports and page, docs_check passes. Read, not merged yet. Before the merge, correct: the "Tested" lines (the slider in the next frame IS proven on core 4a9a8add, phase 26 live file; both files ran on it); in host/azhost.h the meaning of `*dropped` (uses, not rows) and voice word 33; the `face` text in _controls.py (a shadow row may hold binding + 1); the sentence in USING "Writes to code" that a `.cia` header gives the code range (it does not; the whole range is used).
 - 2026-12-25 00:18 open, from the same report: only `azh_read_phys` refuses an open frame; the setters pass (host/controls.c `gate()`), and a control changed inside an open frame breaks rewind's journal. Proposed: the setters refuse with AZH_E_ORDER "a frame is open: run on first", with a test; do it together with the phase 26 review's fixes, on `p25`.
+- 2026-12-25 00:19 the interface docs are corrected and merged into `p25` (68824c46), and `p25` into `p26` (636e0da4); docs_check passes on both. Only comments, a docstring and docs changed. The open-frame guard is still to do.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:248`

@@ -1,17 +1,16 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-25 00:18 (main loop)
+As of: 2026-12-25 00:19 (main loop)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-2500: first Windows dev build of the new core, ABI 12 host, one boot (sonnet; it waits on its own PC job; build, export check and ABI 12 passed, the boot is left) | the PC under its lock, C:/lazpy/w/p25; Mac folder runs/p25/pcdev | ab9c65d68794a70f5 | its report /tmp/libazahar-py-p25-pcdev-report.md |
 | laz-2600: as-built review of phase 26 (opus) | reads branch `p26` at 659d4f2e | a5dc89341955369ef | its report /tmp/libazahar-py-p26-asbuilt-review.md |
-| laz-2500: corrections to the interface docs, then merge `p25-api` into `p25` and `p25` into `p26` | worktree p25-api, branch `p25-api` d46edd5a; list in item 2500 | main | merged, docs_check passes |
 | laz-2400: history clean-up of `main` (gates passed on da77aa5d; merged.txt written) | docs/plans/phase-24.md step 2, runs/p24/rewrite.sh | main | map committed, `gates.sh map` and `gates.sh` pass |
 
-Branch tips: `p25` cadfcbe7 (slider fix), `p26` f4ea43e5 (`p25`, all lanes, lane V, the lid fix, the settled guide lines). `p25-i` and `p26-v` are merged; their worktrees hold built hosts for the live files (runs/p25/i/live.sh, runs/p26/v/live.sh). Nothing is pushed.
+Branch tips: `p25` 68824c46 (slider fix, interface docs), `p26` 636e0da4 (`p25`, all lanes, lane V, the lid fix, the settled guide lines). `p25-i` and `p26-v` are merged; their worktrees hold built hosts for the live files (runs/p25/i/live.sh, runs/p26/v/live.sh). Nothing is pushed.
 
 ## Next steps, in order
 Limits for this session (Guy 2026-12-24 19:45): "I give you 1 more expensive agent and 6 more cheap ones. So you can plan and do phases in parallel": 2 opus and
