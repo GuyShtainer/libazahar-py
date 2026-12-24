@@ -34,6 +34,7 @@ The tests of the phase 26 entry pass on both machines, and USING has one section
 - 2026-12-25 00:00 lane C3 is read and merged into `p26` (efe85f26; sonnet ab1b4548f1a96232c, `docs/reviews/p26-c3-report.md`): live `textures`, `depth`, `stems`, `status`; 79 passed on the fake host, planted fault red. Main added one refusal to `stems` (f10f0a47): armed breakpoints or watchpoints, because a pass would end at one; its fault was red. The joined branch, six files, fake host: 83 passed in 107.68s (0:01:47).
 - 2026-12-25 00:00 lane V (live rows on the new core, five boots) started from efe85f26; brief `docs/briefs/p26-lanes.md`, last part.
 - 2026-12-25 00:03 lane G (guide texts, sonnet a3a8551343b385a4f) started from efe85f26, worktree p26-g; brief `docs/briefs/p26-lanes.md` "G". Its claims about a real core wait for lane V and are marked `(p26: core run pending)`.
+- 2026-12-25 00:09 `p25` (b6ef5ca5) and lane G (5cd45c3a; sonnet a3a8551343b385a4f, `docs/reviews/p26-g-report.md`) are merged into `p26`: guide sections 2a, 2b, 10a and 12q to 12t; "5 passed, 7 skipped", docs_check PASS. Its find, confirmed in the code: after `live reset` the new recipe segment carries `lid=closed`, but the real core opens the lid at a reset, so the replay differs. The plan's line on kept values was wrong too. Fix: `kept_values` never carries the lid; then the paragraph "The lid differs" in USING 10a changes. Lane V's third boot had one red row, the first frame that sees a `set` (V is on it).
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:310`
