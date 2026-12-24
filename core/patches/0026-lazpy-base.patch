@@ -75,7 +75,7 @@ Licensed GPLv2 or later, as each file.
  // Licensed under GPLv2 or any later version
  // Refer to the license.txt file included.
  // Modified by libazahar-py, 2026: adds the lazpy_read_memory and lazpy_write_memory exports, a lazpy_movie_play export, a lazpy_threads export of every guest thread's registers, a lazpy_exact_inputs export with its VBlank hook, a lazpy_fault export with its unmapped-access hook, a lazpy_camera_frame export (patch 0021), the lazpy_nfc_place, lazpy_nfc_remove, lazpy_nfc_state and lazpy_nfc_read exports in lazpy_nfc.cpp (patch 0022), a break after a fatal-error message in retro_run, a debug stop that holds retro_run, a refused save while stopped and the watch pages stripped around a save (patch 0020), the Info log filter with Debug_Emulated at Debug, and no L3 screen swap while citra_lazpy_home is on. Licensed GPLv2 or later, as this file.
-+// Modified by libazahar-py, 2026: patch 0031 (drain of queued GPU work).
++// Modified by libazahar-py, 2026: patch 0031 (lazpy_drain: waits for pending async operations).
  
  #include "citra_libretro/lazpy_camera.h"
  #include "citra_libretro/lazpy_debug.h"
@@ -297,7 +297,7 @@ Licensed GPLv2 or later, as each file.
  // Copyright 2015-2026 Citra Emulator Project / Azahar Emulator Project
  // Licensed under GPLv2 or any later version
  // Refer to the license.txt file included.
-+// Modified by libazahar-py, 2026: patch 0030 (texture and render target list, physical read).
++// Modified by libazahar-py, 2026: patch 0030 (hooks for the texture and render target list).
  
  #pragma once
  
@@ -307,7 +307,7 @@ Licensed GPLv2 or later, as each file.
  // Copyright 2022-2026 Citra Emulator Project / Azahar Emulator Project
  // Licensed under GPLv2 or any later version
  // Refer to the license.txt file included.
-+// Modified by libazahar-py, 2026: patch 0030 (texture and render target list, physical read).
++// Modified by libazahar-py, 2026: patch 0030 (hooks for the texture and render target list).
  
  #include "common/alignment.h"
  #include "common/assert.h"
@@ -317,7 +317,7 @@ Licensed GPLv2 or later, as each file.
  // Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
  // Licensed under GPLv2 or any later version
  // Refer to the license.txt file included.
-+// Modified by libazahar-py, 2026: patch 0030 (texture and render target list, physical read).
++// Modified by libazahar-py, 2026: patch 0030 (hooks for the texture and render target list).
  
  #include "common/alignment.h"
  #include "common/literals.h"

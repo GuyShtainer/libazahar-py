@@ -52,16 +52,15 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0038-lazpy-cheats.patch` | `lazpy_cheat_count`, `lazpy_cheat_get`, `lazpy_cheat_set`: cheats on and off while running. |
 | `0040-lazpy-sleep.patch` | Sleep messages to the program when the lid closes and opens; no new export. The rule is in `sleep_rule.h`, tested by `make test-sleep-rule AZ_SRC=<patched source>`. |
 
-There is no 0024, on purpose: the number stays unused.
+The numbers 0024, 0033, 0036, 0037 and 0039 are unused, on purpose: no patch is missing.
 
 ### Leaving a part of lazpy.6 out
 
 Four parts may be left out: cheats (0038), cycle counter (0035), steps (0034) and sleep (0040, last). For cheats,
-cycles and steps remove the patch file, its lines in `core/EXPORTS`, its row in `host/controls.c`, the Python name, its
+cycles and steps remove the patch file, its "Modified by" lines in patch 0026, its lines in `core/EXPORTS`, its row in `host/controls.c`, the Python name, its
 test and its paragraph in `docs/USING.md`, then run `python3 -I tools/core_exports.py --patch` and `--check`. Sleep has
-no export: remove the patch and its tests and paragraph; `close_lid()` then only sets the lid flag. The other parts
+no export: remove the patch, its "Modified by" lines in patch 0026, its tests and its paragraph; `close_lid()` then only sets the lid flag. The other parts
 belong together with the base (0026) and stay.
-<!-- p25 live: L1 -->
 
 ## Dropped from the tree
 
@@ -88,7 +87,8 @@ fails when the two differ.
 
 ## Licenses
 
-Azahar is GPLv2 or later. Every patch hunk is GPLv2 or later, as the file it patches. OpenSSL 3 is Apache-2.0, which is
+Azahar is GPLv2 or later. Every patch hunk has the licence of the file it patches: GPLv2 or later for
+most, GPLv3 or later for `src/core/core.cpp`, 0BSD for dynarmic; the class copied from VMA in 0013 is MIT. OpenSSL 3 is Apache-2.0, which is
 compatible with GPLv3 but not GPLv2, so a published binary of this core is distributed under GPLv3 (Azahar's "or
 later" allows it).
 

@@ -1,7 +1,14 @@
 """GPU memory as pictures: textures, colour targets and depth targets of the PICA200, as pure functions on bytes.
 
-Written from the layout that Azahar's source describes (``video_core/texture/texture_decode.cpp``, ``etc1.cpp``,
-``common/color.h``, ``renderer_software/sw_framebuffer.cpp``; GPLv2-or-later). Memory holds tiles of 8x8 texels, row
+Written from Azahar's source (2126.2, read on 2026-12-24): ``video_core/texture/texture_decode.cpp``, ``etc1.cpp``,
+``video_core/utils.h``, ``common/color.h`` and ``renderer_software/sw_framebuffer.cpp``. The notices of those files
+stand here:
+
+    Copyright 2014, 2017 Citra Emulator Project
+    Copyright 2017-2026 Citra Emulator Project / Azahar Emulator Project
+    Licensed under GPLv2 or any later version
+
+Memory holds tiles of 8x8 texels, row
 by row; inside a tile the index interleaves ``x0 y0 x1 y1 x2 y2``. ``stride`` counts pixels.
 
 Kinds: 0 texture, 1 cube face, 2 shadow, 3 colour target, 4 depth target. ``format`` is the number of its kind or its

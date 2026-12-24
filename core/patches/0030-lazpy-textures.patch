@@ -377,7 +377,7 @@ Applies on top of 0026 with fuzz 0.
 +++ b/src/video_core/renderer_opengl/gl_rasterizer.cpp
 @@ -3,6 +3,7 @@
  // Refer to the license.txt file included.
- // Modified by libazahar-py, 2026: patch 0030 (texture and render target list, physical read).
+ // Modified by libazahar-py, 2026: patch 0030 (hooks for the texture and render target list).
  
 +#include "citra_libretro/lazpy/textures.h"
  #include "common/alignment.h"
@@ -409,7 +409,7 @@ Applies on top of 0026 with fuzz 0.
 +++ b/src/video_core/renderer_vulkan/vk_rasterizer.cpp
 @@ -3,6 +3,7 @@
  // Refer to the license.txt file included.
- // Modified by libazahar-py, 2026: patch 0030 (texture and render target list, physical read).
+ // Modified by libazahar-py, 2026: patch 0030 (hooks for the texture and render target list).
  
 +#include "citra_libretro/lazpy/textures.h"
  #include "common/alignment.h"
