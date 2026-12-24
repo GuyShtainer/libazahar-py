@@ -256,11 +256,13 @@ leaves out a change after the last frame that ran, and adds a caveat when a copi
 exit 2 and the restart text.
 
 - `set NAME KEY=VALUE...` changes small controls from the next frame on, with the keys and values of `run --set` (section
-  2a). All pairs are checked before the first is applied. The reply has `applied` and `frame`, the first frame that sees
-  them. Refused while the session is stopped (exit 2).
+  2a). All pairs are checked before the first is applied; here a freeze's range must also be mapped now (exit 2, nothing
+  applied). The reply has `applied` and `frame`, the first frame that sees them. A list or tuple given to
+  `LiveSession.set` is joined with commas. Refused while the session is stopped (exit 2).
 - `record NAME FILE` starts a film of the screens and sound that goes on over later calls; `record NAME --stop` finishes
   it, and so does the end of the session. The `--stop` reply has `path`, `audio_path` and `frames_recorded`. A second
   start, or a stop with no film, is exit 2; a film that cannot be written is exit 13 and the session lives (section 12j).
+  When it fails during a `do`, the film is dropped, the `do` ends there, and the frames that ran are in the recipe.
 - `backtrace NAME [--tid T] [--limit N]` (default 64) returns `backtrace`, the rows of `Emulator.backtrace` (section
   12k). It works while the session is stopped.
 - `back NAME FRAMES` goes back inside the current recipe segment; the session must have been started with `--rewind`
@@ -275,7 +277,9 @@ exit 2 and the restart text.
   list or no depth target is exit 13; the session lives. Refused while stopped.
 - `stems NAME DIR [--frames N]` writes the sound files of section 12s. Refused while stopped (exit 2) and in a session
   started with `--rewind` (exit 13); the other refusals of 12s are exit 13 or 2 as their error class says, and the
-  session lives. Afterwards the screen is stale until a frame runs.
+  session lives. Afterwards the screen is stale until a frame runs. A guest error inside a pass ends the session with
+  exit 11, after the state was put back. The recipe notes that stems ran, with a caveat that what its passes wrote to
+  the SD card stays.
 - `status NAME` also gives `lid`, `battery`, `slider`, `steps` (what this session set, such as `"100/7"`, or null: the
   counter cannot be read back), `mute` (the muted voice ids), `cheats` (`name`, `enabled`), `cycles` and `save_dir`; a
   value the emulator cannot give is null.
@@ -769,7 +773,8 @@ Controls in a recipe (not released yet; run on a real core, on a Mac, with batte
 leaving out changes after the last frame that ran. A freeze is recorded by its address, a cheat by its name. `load-state`
 and `reset` begin a new segment, and its first frame gets the values this session had set, the last one per key; a POWER
 press, a `freeze:...=off` and the lid are not carried: after `load-state` the lid is the state's, after `reset` it is open
-(section 12o). Lines that say `drain frames A..B not exact` mark frames a state save ran that the recipe does not hold: after
+(section 12o). A freeze carried this way is a caveat of the recipe: its address must be mapped at frame 1 of the replay,
+else the replay stops with an error. Lines that say `drain frames A..B not exact` mark frames a state save ran that the recipe does not hold: after
 `save-state`, after `stems`, and at a rewind point (`# rewind point drain ...`); the records after it move with them.
 
 ## 11. Stock core and our core
@@ -1680,7 +1685,7 @@ In a live session: `python -m libazahar live stems NAME DIR [--frames N]` (secti
   range, or a `folder` that already holds a `mix.wav`. A core without voices raises `NeedsLazpyCore`, and a closed
   emulator `HostError`.
 - `HostError` when a file cannot be written and `GuestError` when the app fails or exits in a pass; the files already
-  finished stay, and after an exit the emulator is closed.
+  finished stay (a WAV or PNG is written whole or not at all), and after an exit the emulator is closed.
 
 ## 12t. Azahar's texture dump and custom textures
 
