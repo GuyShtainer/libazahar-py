@@ -759,3 +759,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-24	laz-2600 review of the plan	phase-26	a7c2c808cff6e69fd	opus	review	process	22:21	22:30	0.15	transcript
 2026-12-24	laz-2400 plan of release 1.7.0	phase-24	ad1fc5148cd77aece	opus	plan	process	22:21	22:30	0.16	transcript
 2026-12-24	laz-2400/2500/2600 plan and review read, briefs, records	phase-24	main	opus	main	process	22:28	22:32	0.07	date
+2026-12-24	laz-2500 lane A core base, Mac dev build	phase-25	a1297fa187886bfee	sonnet	build	build	22:05	22:32	0.45	transcript
