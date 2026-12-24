@@ -10,7 +10,7 @@ hours: phase-23
 
 ## What it is
 IPS and BPS patches on a copy, a mods folder for `.cxi`, unencrypted homebrew `.cia` files, saves outside the SD folder. Python and a small host
-change (ABI 12).
+change (dropped by its plan, rev 2: Python only, no host change).
 
 ## Exit gate
 The tests of the phase 23 entry pass on both machines, the legal consult's conditions are met, and the help text names only file types that boot.
@@ -22,10 +22,15 @@ The tests of the phase 23 entry pass on both machines, the legal consult's condi
 - 2026-12-24 20:59 the planner resumed (opus, a1dc3d462d1e80d13).
 - 2026-12-24 21:06 the plan is written (`docs/plans/phase-23.md` rev 1, 5 to 8 h, report `docs/reviews/p23-plan-report.md`). It needs no host change: replaced files go into a copy of the app. The fresh review starts on `docs/briefs/p23-review.md`.
 - 2026-12-24 21:13 plan reviewed: go with changes, 0 blockers, 18 SHOULD, 10 NIT, all accepted. Report: `docs/reviews/p23-review.md`. The planner makes the one revision.
+- 2026-12-24 21:22 the plan is final (rev 2, `docs/plans/phase-23.md`): Python only, 5 to 8 h, all 28 findings taken; briefs `docs/briefs/p23-lanes.md`. Lanes A (patch readers), B (`.cxi`/`.cia` reader), C (RomFS, first half) and D (test app) start from branch `p23`.
+- 2026-12-24 21:25 lane A (IPS and BPS readers) read and merged into `p23` (5f57e409): "4 passed", four planted faults red. Not proven: a patch made by another tool, anything near 1 GiB (`docs/reviews/p23-a-report.md`). For C: `prepare` checks both sizes on disk before it reads.
+- 2026-12-24 21:32 lanes C (RomFS, first half), D (test app as `.cxi` and `.cia`) and B (`.cxi`/`.cia` reader) read and merged into `p23` (7860e349): "50 passed, 1 skipped". B's output of a real makerom `.cia` equals its `.cxi`, and the unpacked code equals the ELF. Not proven: no pack has booted yet, nothing on Windows (`docs/reviews/p23-b-report.md`, `p23-c1-report.md`, `p23-d-report.md`). Lane C goes on with `prepare` and `check_other_overrides`.
+- 2026-12-24 21:32 at the wiring: `docs/map/runners.md` line 88 needs the eight files of `--p16-apps` and `make testapp-files` (devkitARM and makerom). The packs for lane L are in `runs/p23/D/`.
+- 2026-12-24 21:45 lane C is complete and merged into `p23` (89ee95dd, `docs/reviews/p23-c2-report.md`): all parts before the wiring W are in. Not proven: no prepared copy has booted, nothing ran on Windows. W waits for phase 20 in main.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:217`
-- Review: none yet (the roadmap's: `docs/reviews/roadmap-2-review.md`)
+- Review: `docs/reviews/p23-review.md`
 
 ## Lessons and notes
 - First step: an ip-legal consult, which covers phase 26 too. Homebrew examples only.

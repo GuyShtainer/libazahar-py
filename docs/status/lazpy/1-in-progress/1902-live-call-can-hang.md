@@ -19,6 +19,7 @@ fake holder shows it, red without the fix.
 
 ## Evidence
 - 2026-12-24 20:59 the fix started as the first job of phase 20 lane L5: sonnet, ac8950c9d7e48331b.
+- 2026-12-24 21:20 fixed on `p20` (lane L5): with no time limit the client checks that the session holder lives; exit 13 for a dead holder, 14 when it left an end record. The macOS hang itself was never reproduced. Closes when `p20` is merged into main.
 
 ## Pointers
 - Code: `python/libazahar/live.py:600-613` (`_exchange`: `conn.recv_bytes()` when `timeout` is None).

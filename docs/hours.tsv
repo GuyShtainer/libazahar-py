@@ -711,3 +711,30 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-24	laz-2000 lane L4 profile, thumbnail	phase-20	af6267cbfd067b56f	sonnet	build	build	20:59	21:12	0.21	transcript
 2026-12-24	laz-2300 phase 23 plan reviewed	phase-23	a00ae40764965ab17	opus	review	process	21:07	21:13	0.11	transcript
 2026-12-24	laz-2000 lane L4 read and merged, phase 23 revision sent	phase-20	main	opus	main	process	21:12	21:13	0.04	date
+2026-12-24	laz-2200 phase 22 plan rev 2	phase-22	a1f4714e64ae69a09	opus	plan	process	21:07	21:14	0.11	transcript
+2026-12-24	laz-2000 lane L5 live hang, doctor	phase-20	ac8950c9d7e48331b	sonnet	build	build	20:59	21:14	0.25	transcript
+2026-12-24	laz-2000 lane L1 splitter	phase-20	a8511551c0b1410c4	sonnet	build	build	20:59	21:16	0.28	transcript
+2026-12-24	laz-2200 lane S0 code map	phase-22	a07ac9d1e732b0c17	sonnet	build	build	21:16	21:18	0.04	transcript
+2026-12-24	laz-2000/2200 lanes merged, wiring, agents started	phase-20	main	opus	main	process	21:13	21:20	0.12	date
+2026-12-24	laz-2300 phase 23 plan rev 2	phase-23	a1dc3d462d1e80d13	opus	plan	process	21:13	21:21	0.13	transcript
+2026-12-24	laz-2000 lane LV live rows	phase-20	a003d9e689ac9b0e1	sonnet	build	build	21:18	21:22	0.06	transcript
+2026-12-24	laz-2000 docs step	phase-20	a4d8067e48a728473	sonnet	build	build	21:18	21:23	0.07	transcript
+2026-12-24	laz-2200 lane D disassembly	phase-22	aafe543b69798e94d	sonnet	build	build	21:19	21:24	0.08	transcript
+2026-12-24	laz-2300 lane A patch readers	phase-23	a5a4390d5f224f4d1	sonnet	build	build	21:23	21:25	0.03	transcript
+2026-12-24	laz-2000/2200/2300 docs step, lanes D and A merged, save	phase-20	main	opus	main	process	21:20	21:25	0.10	date
+2026-12-24	laz-2300 lane C first half RomFS	phase-23	a9017acf3b4da2aaf	sonnet	build	build	21:23	21:26	0.04	transcript
+2026-12-24	laz-2300 lane D test app packs	phase-23	a86c0b34ced61ff56	sonnet	build	build	21:23	21:26	0.05	transcript
+2026-12-24	laz-2200 lane G1 GDB server	phase-22	ab4ff8fc3b918bcad	sonnet	build	build	21:16	21:26	0.17	transcript
+2026-12-24	laz-2300 lane B cxi and cia reader	phase-23	a03f969fd777dc5cc	sonnet	build	build	21:23	21:28	0.09	transcript
+2026-12-24	laz-2200 lane B call stack	phase-22	a406673f46a3af00a	sonnet	build	build	21:19	21:29	0.17	transcript
+2026-12-24	laz-2000 as-built review	phase-20	abc27a54ec2200ceb	opus	review	process	21:18	21:30	0.21	transcript
+2026-12-24	laz-2200/2300/2000 five lanes merged, fix briefs, save	phase-22	main	opus	main	process	21:25	21:32	0.12	date
+2026-12-24	laz-2300 lane C second half	phase-23	a9017acf3b4da2aaf	sonnet	build	build	21:30	21:33	0.05	transcript
+2026-12-24	laz-2100 phase 21 plan	phase-21	a46b48468e87360c4	opus	plan	process	21:21	21:34	0.21	transcript
+2026-12-24	laz-2000 fix lane F2 splitter	phase-20	abe45e03e6f306a60	sonnet	build	build	21:31	21:34	0.05	transcript
+2026-12-24	laz-2000 fix lane F1 recorder	phase-20	a4c41a034e676971d	sonnet	build	build	21:31	21:36	0.08	transcript
+2026-12-24	laz-2100 plan review	phase-21	aff5aba9c27bcce88	opus	review	process	21:35	21:41	0.09	transcript
+2026-12-24	laz-2500 phase 25 plan	phase-25	a84289e89a1d54834	opus	plan	process	21:32	21:42	0.17	transcript
+2026-12-24	laz-2000/2200/2300 fixes merged, wiring, docs, PC gate, save	phase-22	main	opus	main	process	21:32	21:45	0.22	date
+2026-12-24	laz-2500 plan review	phase-25	ad18332dafac60cf3	opus	review	process	21:42	21:50	0.13	transcript
+2026-12-24	laz-2100 plan revision, lane briefs	phase-21	a46b48468e87360c4	opus	plan	process	21:42	21:52	0.17	transcript

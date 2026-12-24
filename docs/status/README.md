@@ -1,22 +1,21 @@
 ---
-asof: 2026-12-24 21:08
+asof: 2026-12-24 21:45
 ---
 # libazahar-py status: read this first
 
 A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a Python layer. Public GPLv3, always publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md`.
 
 ## Now
-- v1.6.0 is published on GitHub (2026-12-24): emulated cameras, NFC tags, local wireless between 2 to 8 copies, audio capture on the Mac, saved states that follow their folder, Linux, and one live step that holds touch, sticks and
-  buttons together.
-- The published version passed on GitHub's Windows machines, on a GitHub Mac with the released files, and as a fresh
-  install on the PC (1663 passed, 0 failed). Not run: a build from source on a GitHub Mac, none was free.
+- v1.6.0 is published on GitHub (2026-12-24): emulated cameras, NFC tags, local wireless between 2 to 8 copies, audio capture on the Mac, saved states that follow their folder, Linux, and one live step that holds several inputs together.
+- The published version passed on GitHub's Windows machines, on a GitHub Mac with the released files, and as a fresh install on the PC (1663 passed, 0 failed). Not run: a build from source on a GitHub Mac, none was free.
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
 - Linux x86-64 builds and passes in GitHub's CI since 2026-12-23: 1437 fast tests and 104 emulator tests on software Vulkan.
   Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
 - Nine phases for every remaining gap, planned, reviewed and revised on 2026-12-24 (`docs/plans/roadmap-2.md`): measure first; callbacks and video;
   rewind; debugging tools; game patches; release 1.7.0; one core rebuild (lid, battery, POWER, single sound channels); viewers; release 1.8.0.
-- Now: phase 20 is being built (callbacks, freezing a value and key presses are in its branch; the splitter, video, profile and live fixes follow); the plans of phases 22 and 23 are in review and revision; pictures and file states on the PC are being made faster (laz-1903, 1904).
+- Now: phase 20 (callbacks, freezing a value, key presses, recording) is built, its review fixes are in, and its last full tests run on the Mac and the PC; phase 22 (debugging tools) is
+  joined and gets its live tests; phase 23 (game patches, `.cia`) is built up to the joining; the plans of phases 21 (rewind) and 25 (core rebuild) are written and in review or revision.
   First answers: saving a state did not change the run (Mac and PC); a changed instruction in a running app takes effect only after a breakpoint is added and removed (Mac and PC).
 - Fixed on `main`, goes out with 1.7.0: the memory search skipped the linear heap, an area every app uses.
 
@@ -40,6 +39,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - in-progress: `docs/status/lazpy/1-in-progress/1903-picture-40-ms-on-windows.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1904-file-states-slow-on-windows.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2000-phase-20-everyday-scripting.md`
+- in-progress: `docs/status/lazpy/1-in-progress/2100-phase-21-rewind.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2200-phase-22-debugger.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2300-phase-23-patches-and-cia.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2500-phase-25-core-rebuild.md`

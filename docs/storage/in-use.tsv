@@ -106,7 +106,11 @@ runs/p18	laz-1800 roadmap working notes	2026-12-24	roadmap phases closed
 runs/p19	laz-1900 phase 19 working notes and logs	2026-12-24	phase 19 closed
 .claude/worktrees/p20	laz-2000 phase 20 integration branch, step S0	2026-12-24	phase 20 is merged
 runs/p20	laz-2000 phase 20 working notes and logs	2026-12-24	phase 20 closed
-.claude/worktrees/p20-l1	laz-2000 phase 20 lane l1	2026-12-24	the lane is merged into p20
-.claude/worktrees/p20-l5	laz-2000 phase 20 lane l5	2026-12-24	the lane is merged into p20
-/tmp/libazahar-py-p20-l1-report.md	laz-2000 phase 20 lane l1 report	2026-12-24	moved to docs/reviews at the merge
-/tmp/libazahar-py-p20-l5-report.md	laz-2000 phase 20 lane l5 report	2026-12-24	moved to docs/reviews at the merge
+.claude/worktrees/p22	laz-2200 phase 22 integration branch	2026-12-24	phase 22 is merged
+runs/p22	laz-2200 phase 22 lane logs, capstone	2026-12-24	phase 22 closed
+.claude/worktrees/p23	laz-2300 phase 23 integration branch	2026-12-24	phase 23 is merged
+runs/p23	laz-2300 phase 23 lane logs, packed test app	2026-12-24	phase 23 closed
+.claude/worktrees/p22-g2	laz-2200 phase 22 lane g2	2026-12-24	the lane is merged into p22
+runs/p21	laz-2100 phase 21 measurement	2026-12-24	phase 21 closed
+.claude/worktrees/p21	laz-2100 phase 21 integration branch	2026-12-24	phase 21 is merged
+.claude/worktrees/p21-j	laz-2100 phase 21 lane j	2026-12-24	the lane is merged into p21
