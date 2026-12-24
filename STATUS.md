@@ -39,6 +39,15 @@ Rewind (laz-2100; `docs/USING.md` section 12n):
   `test_p20_live.py`: sound and picture in step with points being saved). Not run on the real core: a larger app, `back`
   after a guest crash, a full disk, a load that fails. Its cost is not measured.
 
+System controls (laz-2500; `docs/USING.md` sections 12a, 12o, 12p and 14a; core lazpy.6, which no release carries):
+- Lid and sleep, battery, POWER, 3D slider, steps, cycle counter, voices, texture and target lists, physical memory
+  reads, cheats on and off, code writes that take effect at once, and rewind repeating these controls. **None of it has
+  run on the new core.** A development build of the core was made on the Mac and not booted. The host and the Python
+  layer are tested without an emulator, against stand-ins; the sleep rule has its own C++ test (`make
+  test-sleep-rule`). Nothing was built or run on Windows or Linux for this.
+<!-- p25 live: L1 -->
+- What they change is what the app is told. Only a real console proves what a closed lid or POWER does.
+
 Fixes and speed-ups:
 - Pictures on Windows are much cheaper (laz-1903). Measured on the Windows PC (Windows 10, RTX 3060), machine quiet,
   2026-12-24, `tools/picture_cost.py`, lowest frames a second with a picture taken on every frame: our test app's 3D
@@ -281,10 +290,11 @@ skip when there is no test-app ELF, a longer boot wait, and the cross-system sta
   0x30000000), and `search(domain="heap")` covers only the heap's first run. Reads and writes by address work. Fixed on
   `main` (laz-1901), not in a release yet.
 - v1.6.0 and earlier: `python -m libazahar doctor` shows `pid unknown` for held slots on Windows. Fixed on `main`.
-- On `main` (not released): a freeze is written per frame, so the app sees its own writes within a frame, and on code it
-  may do nothing. A callback that raises loses that run's result. A killed script can leave a recording's temporary
+- On `main` (not released): a freeze is written per frame, so the app sees its own writes within a frame; on code it
+  takes effect with core lazpy.4 and later, not yet run. A callback that raises loses that run's result. A killed script can leave a recording's temporary
   files. A long animated PNG is big.
-- `azhost` has no `--help`; an unknown first argument prints the usage and exits with 2.
+- v1.6.0 and earlier: `azhost` has no `--help`. On `main`, `--help` and `-h` print the usage and exit with 0. An unknown
+  first argument prints the usage and exits with 2.
 - The promise (semantic versioning from 1.0.0): until 2.0, the Python API, the C functions in `host/azhost.h`, the
   `azhost` command line and exit codes, and the input-script and option-profile formats change only in compatible ways.
   `docs/USING.md` lists them.
