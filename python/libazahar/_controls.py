@@ -200,8 +200,8 @@ class Voices:
 @dataclass(frozen=True)
 class Texture:
     """One texture (``kind`` 0 2D, 1 cube face, 2 shadow) that the last listed frame's draws used. ``face`` is 1..6 (+X
-    -X +Y -Y +Z -Z) for a cube face, else 0. ``address`` is physical, ``stride`` counts pixels, ``format`` is a name, or
-    ``"0x.."`` for an unknown number. ``viewport`` is ``(left, bottom, width, height)``, all 0 for a texture."""
+    -X +Y -Y +Z -Z) for a cube face, may be set for a shadow, else 0. ``address`` is physical, ``stride`` counts pixels,
+    ``format`` is a name, or ``"0x.."`` for an unknown number. ``viewport`` is ``(left, bottom, width, height)``, all 0 for a texture."""
 
     kind: int
     face: int

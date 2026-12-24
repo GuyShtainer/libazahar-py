@@ -264,10 +264,10 @@ int azh_battery_set(int32_t level, int32_t charging, int32_t adapter);     /* le
 int azh_battery_get(int32_t out[3]);            /* level, charging, adapter */
 int azh_power_press(void);                      /* AZH_E_ORDER: lid closed, message unread, no applet service yet */
 int azh_voice_mask(uint32_t muted);             /* bit n mutes voice n of 24 */
-/* rows of 40 words (words 0..23 state, 24..32 ADPCM; see docs/plans/phase-25.md). Returns the rows written. */
+/* rows of 40 words (0..23 state, 24..32 ADPCM, 33 last ended buffer; docs/HOST-API.md). Returns the rows written. */
 int azh_voice_table(uint32_t *out, uint32_t row_words, uint32_t rows);
 int azh_tex_watch(int32_t on);
-/* rows of 16 words. Returns the rows written; *dropped counts the rows over the core's limit. AZH_E_ORDER while not
+/* rows of 16 words. Returns the rows written; *dropped counts the uses that found the list full. AZH_E_ORDER while not
  * watching. */
 int azh_tex_list(uint32_t *out, uint32_t row_words, uint32_t rows, uint32_t *dropped);
 int azh_read_phys(uint32_t addr, void *out, uint32_t len);      /* AZH_E_ARG: not inside one memory region */

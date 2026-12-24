@@ -3,7 +3,7 @@
 For C users, and for anyone reading the Python layer's worker. The Python layer (`python/libazahar/`) calls this
 library through `ctypes`; `docs/USING.md` is the guide to the Python side. The promise: the host and the Python layer
 are one unit and ship together, so the layout and the Python-to-host calls are checked at load time and may change in a
-1.x release (each change bumps `AZH_ABI_VERSION`, now 11); the C promise is at source level: the names, argument orders
+1.x release (each change bumps `AZH_ABI_VERSION`, now 12); the C promise is at source level: the names, argument orders
 and meanings of the `azh_*` functions and `AZH_*` constants in `host/azhost.h` do not change in 1.x, and struct
 layouts may grow.
 
@@ -15,7 +15,7 @@ pass to `azh_open`), MoltenVK, and the headers `tools/fetch.sh` puts in `vendor/
 
 ## The ABI version and the layout
 
-`AZH_ABI_VERSION` is 11 (`host/azhost.h`). `azh_abi_layout_sized(out, size)` fills an `azh_layout` with the size of every
+`AZH_ABI_VERSION` is 12 (`host/azhost.h`). `azh_abi_layout_sized(out, size)` fills an `azh_layout` with the size of every
 struct, the map's size and offsets, and one `fields[]` row (name, offset, size) per struct member. `size` is the caller's
 own `sizeof(azh_layout)`: any other size is `AZH_E_ARG` with both sizes in the text, and nothing is written. A caller checks
 the rows against its own view at load time, as `python/libazahar/_abi.py` does, and refuses a host whose layout differs.
@@ -73,6 +73,22 @@ error.
 | `azh_net_put` | (ABI 11, core lazpy.5) gives the app any number of wireless packets, before `azh_run` | `host/azhost.h` |
 | `azh_net_take` | (ABI 11, core lazpy.5) the packets the last batch sent, each behind its batch frame; empties the buffer | `host/azhost.h` |
 | `azh_net_state` | (ABI 11, core lazpy.5) open, open by the guest, connection status, node id | `host/azhost.h` |
+| `azh_lid_set` | (ABI 12, core lazpy.6) closes or opens the lid, as the app is told | `host/azhost.h` |
+| `azh_lid_get` | (ABI 12, core lazpy.6) 1 when the lid is open, 0 when closed | `host/azhost.h` |
+| `azh_battery_set` | (ABI 12, core lazpy.6) sets the battery level, charging and adapter the app is told | `host/azhost.h` |
+| `azh_battery_get` | (ABI 12, core lazpy.6) reads those three values | `host/azhost.h` |
+| `azh_power_press` | (ABI 12, core lazpy.6) one press of POWER | `host/azhost.h` |
+| `azh_voice_mask` | (ABI 12, core lazpy.6) mutes any of the 24 sound voices | `host/azhost.h` |
+| `azh_voice_table` | (ABI 12, core lazpy.6) the state of the voices, one row of words each | `host/azhost.h` |
+| `azh_tex_watch` | (ABI 12, core lazpy.6) starts or stops listing what each frame's draws use | `host/azhost.h` |
+| `azh_tex_list` | (ABI 12, core lazpy.6) the textures and render targets of that list | `host/azhost.h` |
+| `azh_read_phys` | (ABI 12, core lazpy.6) reads guest memory by physical address | `host/azhost.h` |
+| `azh_slider` | (ABI 12, core lazpy.6) moves the 3D slider | `host/azhost.h` |
+| `azh_steps` | (ABI 12, core lazpy.6) sets the step counter | `host/azhost.h` |
+| `azh_cycles` | (ABI 12, core lazpy.6) the guest's CPU cycles so far | `host/azhost.h` |
+| `azh_cheat_count` | (ABI 12, core lazpy.6) the number of loaded cheats | `host/azhost.h` |
+| `azh_cheat_get` | (ABI 12, core lazpy.6) a cheat's name and switch | `host/azhost.h` |
+| `azh_cheat_set` | (ABI 12, core lazpy.6) switches a cheat on or off | `host/azhost.h` |
 | `azh_abi_layout` | fills the head of the layout record (the sizes and offsets before `fields[]`), `n_fields` 0 | `host/azhost.h` |
 | `azh_abi_layout_sized` | (ABI 11) fills the whole layout record, rows included, when `size` is this host's `sizeof(azh_layout)` | `host/azhost.h` |
 | `azh_error` | the last error text | `host/azhost.h` |
@@ -109,8 +125,9 @@ rows) or from the layout record.
 
 ## The `azhost` command
 
-`azhost` runs the same calls from a shell. It has no `--help`: any first argument other than `run` or `layout` prints
-the usage to stderr and exits with 2. This is the text (`build/azhost usage 2>&1`):
+`azhost` runs the same calls from a shell. `azhost --help` (or `-h`), alone, prints the usage to stdout and exits with 0.
+Any other first argument than `run` or `layout` prints it to stderr and exits with 2. This is that text
+(`build/azhost usage 2>&1`):
 
 ```
 UsageError: expected: azhost run <app> ...
@@ -315,6 +332,123 @@ the switch counts, never whether the app has wireless open. A state load that wo
 (`azh_load_state`, `azh_state_mem_load`) switches wireless off, as a reset does: the link is not in a state, and the console address
 the guest reads comes from the state. To go on, call `azh_net_enable(mac)` again after the load; it is `AZH_E_ORDER` when the
 loaded state's app has wireless open already.
+
+## ABI 12: system controls (laz-2500; core lazpy.6)
+
+Sixteen calls: `azh_lid_set`, `azh_lid_get`, `azh_battery_set`, `azh_battery_get`, `azh_power_press`, `azh_voice_mask`,
+`azh_voice_table`, `azh_tex_watch`, `azh_tex_list`, `azh_read_phys`, `azh_slider`, `azh_steps`, `azh_cycles`,
+`azh_cheat_count`, `azh_cheat_get` and `azh_cheat_set`. They need core lazpy.6. The host decides by the core's exports,
+never by the version text. The exports come in parts: lid and battery; POWER; voices; textures and physical memory;
+drain; slider; steps; cycles; cheats. A core without a part gives `AZH_E_NEEDS_LAZPY_CORE` for that part's calls. A core
+with only some exports of a part is refused at `azh_open` (`AZH_E_CORE`, "half-exported core").
+
+**When.** After a successful `azh_boot`, between frames, on the thread that runs the frames. The host checks the boot. It
+does not check the thread. Of these calls only `azh_read_phys` is refused while a frame is open (a debug stop left it, see
+`frame_open`): `AZH_E_ORDER` "a frame is open: run on first". The host lets the other fifteen through with a frame open;
+what they do then is not tested.
+
+**Order of checks**: not booted, `AZH_E_ORDER`; export missing, `AZH_E_NEEDS_LAZPY_CORE` "<call> needs core lazpy.6"; the
+arguments, `AZH_E_ARG`; for `azh_read_phys` the open frame, and for `azh_tex_list` textures not watched, `AZH_E_ORDER`;
+then the core.
+
+**Returns.** `AZH_OK`, except: `azh_lid_get` returns 1 or 0, `azh_voice_table` and `azh_tex_list` the rows written,
+`azh_cheat_count` the count. All return a negative `AZH_E_*` code on error.
+
+**Core codes**: -1 `AZH_E_ORDER` (no running game or no such data: for the voice calls also a sound engine that is not
+the high-level one); -3 `AZH_E_ARG`; -4 and -5 `AZH_E_ORDER`; -6 `AZH_E_ORDER` "the software renderer keeps no texture
+list"; any other code `AZH_E_CORE`. For `azh_power_press` alone, -1 is "the app has not started its applet service yet"
+and -3 is `AZH_E_ORDER` "the lid is closed"; its -4 is "a message to the app is still unread". In Python the
+`AZH_E_ORDER` of these calls is a `StateError`.
+
+### The calls
+
+| Call | Arguments |
+|---|---|
+| `azh_lid_set(open)` | 0 closed, 1 open. The value it already has does nothing |
+| `azh_lid_get()` | none |
+| `azh_battery_set(level, charging, adapter)` | `level` 0..5, `charging` and `adapter` 0 or 1; -1 leaves that one. One bad value writes nothing |
+| `azh_battery_get(out)` | `int32_t out[3]`: level, charging, adapter |
+| `azh_power_press()` | none |
+| `azh_voice_mask(muted)` | bit n mutes voice n, 0..23; a higher bit is `AZH_E_ARG`. The mask replaces the one before |
+| `azh_voice_table(out, row_words, rows)` | `out` holds `row_words * rows` words; neither is 0 |
+| `azh_tex_watch(on)` | 0 or 1; 1 again empties the list |
+| `azh_tex_list(out, row_words, rows, &dropped)` | as for the voice table; `dropped` is not NULL |
+| `azh_read_phys(addr, out, len)` | `len` above 0, all of it inside one region: VRAM, DSP RAM, FCRAM or the New 3DS extra RAM. Else `AZH_E_ARG`. What the GPU still holds of the range is written back first |
+| `azh_slider(percent)` | 0..100, or -1 for the core option's value. The app sees the new value in the next frame |
+| `azh_steps(total, per_hour)` | each -1 (the core's own) or more; `per_hour`, the steps of each past hour, is at most 65535 (more is the core's `AZH_E_ARG`) |
+| `azh_cycles(&out)` | `uint64_t`: CPU cycles since boot, 268,111,856 a second |
+| `azh_cheat_count()` | none |
+| `azh_cheat_get(index, name, max, &on)` | `index` from 0 below the count; `name` gets at most `max - 1` bytes and a 0; `max` above 0; `on` 0 or 1 |
+| `azh_cheat_set(index, on)` | `index` from 0 below the count and at most 4095; `on` 0 or 1. The cheat file is not written |
+
+**The lid and POWER** change what the app is told. Frames go on while an app sleeps, because only the app waits. A closed
+lid asks the app to sleep; opening it wakes the app; a HOME press waits while the lid is closed. After `azh_power_press`
+an app booted without the core's HOME option is ordered to close. With the option it first gets the POWER click and, when
+it has read it and no HOME Menu is there, the order to close.
+
+**Rows.** Both calls write at most `rows` rows of `row_words` words of 32 bits. A longer row's rest is zero; a shorter row
+is cut.
+
+A voice row has 40 words, and there are 24 rows at most, in voice order, as they were at the end of the last audio frame.
+
+| Word | Value |
+|---|---|
+| 0, 1 | enabled; sync count |
+| 2, 3, 4 | the current buffer's format (0 PCM8, 1 PCM16, 2 ADPCM), mono or stereo (the DSP's own number), looping |
+| 5..16 | gains, 3 mixes of 4, float bits |
+| 17, 18 | rate multiplier, float bits; interpolation mode |
+| 19..22 | sample number; buffer physical address; buffer length in samples; buffer id (0 = none) |
+| 23 | buffers queued |
+| 24..31 | the 16 ADPCM coefficients, two per word, the first in the low half |
+| 32 | ADPCM yn1 (low half) and yn2 (high half), after the buffer was decoded |
+| 33 | id of the buffer that ended last |
+| 34..39 | zero |
+
+Words 32 and 33 read 0 after a load until the voice decodes or finishes a buffer. A muted voice still plays; it is left
+out of the mix.
+
+A texture row has 16 words. Rows come in the order of first use. The list is that of the last frame that drew. It keeps
+1024 rows; `dropped` counts the uses that found it full and their row not in it.
+
+| Word | Value |
+|---|---|
+| 0 | kind: 0 2D texture, 1 cube face, 2 shadow, 3 colour target, 4 depth target |
+| 1 | cube face 1..6 (+X -X +Y -Y +Z -Z); a shadow row may hold its binding + 1; else 0 |
+| 2, 3, 4 | physical address, width, height |
+| 5 | the PICA's format number: texture, colour or depth, by the kind |
+| 6, 7, 8 | levels; stride in pixels; uses |
+| 9 | bit 0: flipped |
+| 10, 11 | targets, from the last draw: viewport left and bottom, width and height (low and high 16 bits); else 0 |
+| 12..15 | zero |
+
+### Loads, resets and states
+
+What the caller set with `azh_battery_set`, `azh_slider`, `azh_steps`, `azh_voice_mask`, `azh_tex_watch` and
+`azh_cheat_set` is sent again after an `azh_load_state`, `azh_state_mem_load` or `azh_reset` that worked. A value left at
+-1, and a slider set back to -1, are not sent. A send the core refuses is a warning in `host.log`; the load still returns
+`AZH_OK`. The lid and POWER are not sent again. `azh_close` forgets everything.
+
+No struct, field or layout row was added, and the state meta ABI stays 3.
+
+### Also changed
+
+- **Loads drain first with the core's own drain** where it has one (lazpy.6). While the debugger holds a stop, a load is
+  `AZH_E_SAVESTATE` "the guest is stopped: run on first". A drain that does not finish is "drain timed out", as before.
+- **A write into the app's code takes effect at once** (`azh_write`, core lazpy.4 and later): the host drops the
+  translated code of all cores, and breakpoints stay. The code range comes from the header of a `.3dsx`, `.cxi` or ELF
+  file; for another file it is 0x00100000 to 0x04000000.
+- **An encrypted app** gets the `AZH_E_BOOT` text "<file> is encrypted. libazahar runs unencrypted homebrew only."
+
+### Tested
+
+On the Mac, on a lazpy.6 core with this project's test apps (`tests/python/test_p25_live.py`, through the Python layer):
+battery, slider and steps sent again after an in-memory load and a reset; a cheat switched off; the cycle count over 60
+frames; a code write; lid close, sleep and wake, also from a saved state; an app that allows sleep late; POWER with and
+without the HOME option; a muted voice; the texture and target list, and reads of physical memory. States written on
+lazpy.5 and lazpy.6 load on the other. The slider and the battery reach the app in the next frame
+(`tests/python/test_p26_live.py`). Not tested: voice mask, cheat and texture watch sent again, and `azh_load_state` for
+the values sent again. Windows and Linux
+builds of this version have not been run.
 
 ## `azhost layout`
 
