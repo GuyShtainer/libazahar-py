@@ -445,10 +445,10 @@ On the Mac, on a lazpy.6 core with this project's test apps (`tests/python/test_
 battery, slider and steps sent again after an in-memory load and a reset; a cheat switched off; the cycle count over 60
 frames; a code write; lid close, sleep and wake, also from a saved state; an app that allows sleep late; POWER with and
 without the HOME option; a muted voice; the texture and target list, and reads of physical memory. States written on
-lazpy.5 and lazpy.6 load on the other. That the slider reaches the app in the very next frame is not tested. Not tested
-either: voice mask, cheat and texture watch sent again, and `azh_load_state` for the values sent again. Windows and Linux
+lazpy.5 and lazpy.6 load on the other. The slider and the battery reach the app in the next frame
+(`tests/python/test_p26_live.py`). Not tested: voice mask, cheat and texture watch sent again, and `azh_load_state` for
+the values sent again. Windows and Linux
 builds of this version have not been run.
-The run was on the core from before patch 0032 changed the slider.
 
 ## `azhost layout`
 
