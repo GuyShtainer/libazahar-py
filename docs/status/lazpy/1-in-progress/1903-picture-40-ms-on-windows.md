@@ -19,13 +19,18 @@ host's, and the Mac is not slower.
 
 ## Evidence
 - 2026-12-24 20:59 the fix started: sonnet, ab2897500ff6f8c06, brief `docs/briefs/p19-1903.md`.
+- Fixed in 50d6cd17, merged into main 2026-12-24. PC, quiet, 2026-12-24 21:06 to 21:09: `tools/picture_cost.py`, lowest frames a second with a picture on
+every frame: testapp-3d 454.8, REAL 151.9 (were 24.5 and 22.5), "PASS". The host log: "memory type 4 (flags 0xe)". testapp-3d's pictures at frames 301, 400 and
+600 are byte-identical between the published v1.6.0 host and the new one on the PC and on the Mac. `make test-host`: Mac 309654, PC 308444 checks, 0 failed;
+the new check was red with the old choice ("the cached type wins (got 3)"). Mac speed was not timed.
+- Open: the Mac speed, timed old against new in the quiet Mac window (handoff). The Mac now logs memory type 1 (flags 0xf). Report: `docs/reviews/p19-1903-report.md`.
 
 ## Pointers
 - Figures: `docs/research/phase-19-measurements.md`, M3.
 - Code: `host/vk.c`, `pick_memory_type` (line 499) and `convert` (line 608).
 
 ## Lessons and notes
-- Very likely cause, not proven: the read-back buffer asks for host-visible and coherent memory only and takes the first match. The PC's card lists type 3 (visible, coherent)
+- Cause, proven by the fix: the read-back buffer asks for host-visible and coherent memory only and took the first match. The PC's card lists type 3 (visible, coherent)
   before type 4 (visible, coherent, cached), so the CPU reads uncached memory byte by byte.
 - Fix to try: first look for a type that is also `HOST_CACHED`, then fall back to today's choice. Keeping coherent in both searches means no invalidate call is needed.
 - It needs a new host build on both machines. No change to the core or the ABI is expected.

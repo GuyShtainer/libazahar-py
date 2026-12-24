@@ -36,6 +36,7 @@ int main(void)
     test_msg();
     test_rawcopy();
     test_crop();
+    test_memtype();
     test_png();
     test_sdcopy();
     test_sha256();

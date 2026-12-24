@@ -705,3 +705,6 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-24	laz-2200 phase 22 plan reviewed	phase-22	a1b2d3dad71871b7f	opus	review	process	20:59	21:06	0.12	transcript
 2026-12-24	laz-2200/2300 plan and review records, review brief	phase-23	main	opus	main	process	21:03	21:07	0.08	date
 2026-12-24	laz-1904 source read, lessons, handoff	phase-19	main	opus	main	process	21:07	21:09	0.04	date
+2026-12-24	laz-1903 fast pictures on Windows	phase-19	ab2897500ff6f8c06	sonnet	build	build	20:59	21:09	0.17	transcript
+2026-12-24	laz-2000 lane L2 recording	phase-20	aba4b6a408fbf0227	sonnet	build	build	20:59	21:10	0.18	transcript
+2026-12-24	laz-1903 and lane L2 read and merged, drive test	phase-19	main	opus	main	process	21:09	21:12	0.06	date

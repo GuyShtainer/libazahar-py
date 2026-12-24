@@ -26,6 +26,7 @@ The tests of the phase 20 entry pass on the Mac and on Windows; a run with no ca
 - 2026-12-24 20:32 S0's diff read by the main session: it follows section 2 of the plan, nothing to change. U5 seen red with a planted `stop_every`, green again after the undo. Lanes can start from 6e00766c after main is merged into `p20`.
 - 2026-12-24 20:59 lanes L1 to L6 started from p20 at 9e7bafaf (sonnet; ids in the handoff).
 - 2026-12-24 21:02 lanes L3 (freeze, press, release, keys) and L6 (callbacks) are merged into `p20` (8fb6a357), diffs read, the five phase 20 tests pass there. Not proven: a run with either on a real core (L1, then V2), the Windows branch of the save check, and `on_stop`/`stop_run` have no test row. Reports `docs/reviews/p20-l3-report.md`, `p20-l6-report.md`; their USING texts are in them.
+- 2026-12-24 21:12 lane L2 (recording) merged into `p20`: Mac "8 passed in 6.51s", PC "7 passed, 1 skipped in 6.10s" (no ffmpeg there); four planted faults red. Not run with the real splitter or a core yet. Report: `docs/reviews/p20-l2-report.md`.
 
 ## Pointers
 - Plan: `docs/plans/phase-20.md`; its report `docs/reviews/p20-plan-report.md`; roadmap section `docs/plans/roadmap-2.md:163`
