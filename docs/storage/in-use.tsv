@@ -114,5 +114,8 @@ runs/p26	laz-2600 phase 26 lane logs	2026-12-24	phase 26 closed
 .claude/worktrees/p26	laz-2600 phase 26 integration branch	2026-12-24	phase 26 is merged
 runs/p24	laz-2400 release 1.7.0 work folder	2026-12-24	phase 24 closed
 .claude/worktrees/p25-i	laz-2500 lane I, live rows	2026-12-24	the lane is merged
-.claude/worktrees/p26-c2	laz-2600 lanes C2 and C3, live rewind and viewer commands	2026-12-24	the lane is merged
+.claude/worktrees/p26-v	laz-2600 lane V, live rows of phase 26	2026-12-24	the lane is merged
 /tmp/libazahar-py-p25-i-make.log	laz-2500 lane I make log	2026-12-24	the lane is merged
+.claude/worktrees/p27-t1	laz-2700 lane T1, staging and release check	2026-12-24	the lane is merged
+.claude/worktrees/p27-t2	laz-2700 lane T2, clone check	2026-12-24	the lane is merged
+runs/p27	laz-2700 release scripts and gate logs of 1.8.0	2026-12-24	phase 27 closed

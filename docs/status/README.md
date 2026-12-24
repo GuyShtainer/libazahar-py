@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-24 23:56
+asof: 2026-12-25 00:00
 ---
 # libazahar-py status: read this first
 
@@ -13,7 +13,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 ## Next
 - Nine phases for every remaining gap, planned, reviewed and revised on 2026-12-24 (`docs/plans/roadmap-2.md`): measure first; callbacks and video; rewind; debugging tools; game patches; release 1.7.0; one core rebuild (lid, battery, POWER, single sound channels); viewers; release 1.8.0.
 - Now: phases 20 (callbacks, freezing a value, key presses, recording), 21 (rewind), 22 (debugging tools) and 23 (game patches, `.cia`) are on `main`; their joined tests pass on the Mac and the PC; 22 and 23 are closed, 20 and 21 wait only for speed figures from a quiet Mac. The new core of phase 25 (lid, battery, POWER) passes its live tests on the Mac.
-  Phase 24 (release 1.7.0): its plan is final, its tools and texts are on `main`, the history clean-up is rehearsed. Its release scripts are being written. Phase 25 (core rebuild): the new core passes all 17 live rows and the state test on the Mac, and its 8 planted faults are caught; the first Windows build is running. Phase 26 (viewers): the viewers and the live commands for lid, battery, recording, call stack and rewind are on its branch, tested on a fake emulator only; the viewer commands for live sessions are left to build. Phase 27 (release 1.8.0): planned and reviewed, its revision is running.
+  Phase 24 (release 1.7.0): its plan is final, its tools and texts are on `main`, the history clean-up is rehearsed. Its release scripts are being written. Phase 25 (core rebuild): the new core passes all 17 live rows and the state test on the Mac, and its 8 planted faults are caught; the first Windows build is running. Phase 26 (viewers): everything is built and joined on its branch, tested on a fake emulator; its tests on the real new core are running. Phase 27 (release 1.8.0): the plan is final, its tools and scripts are being written.
   First answers: saving a state did not change the run (Mac and PC); a load and the same input give the same memory, byte for byte (Mac); a changed instruction in a running app takes effect only after a breakpoint is added and removed (Mac and PC).
 - Fixed on `main`, goes out with 1.7.0: the memory search skipped the linear heap, an area every app uses.
 

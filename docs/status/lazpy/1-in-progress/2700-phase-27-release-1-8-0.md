@@ -18,6 +18,7 @@ Those plans' gates.
 - 2026-12-24 23:32 brief of the plan written (`docs/briefs/p27-plan.md`); the plan is being written beside phases 25 and 26. The release itself waits for both and for 1.7.0.
 - 2026-12-24 23:43: plan rev 1 written (docs/plans/phase-27.md, report docs/reviews/p27-plan-report.md), its review started. Choices Guy could flip: the push goes to a branch `release-1.8.0` first; the Windows core comes only from GitHub's build; the Mac core of phase 25 is carried over; one full suite per machine; 1.7.0 goes out first.
 - 2026-12-24 23:51 the review is in (`docs/reviews/p27-review.md`, opus a70b699dcf3290333): go with changes, 1 blocker, 14 SHOULD, 8 NIT, all accepted. The planner makes the one revision and the lane briefs.
+- 2026-12-25 00:00 the revision is in (`docs/plans/phase-27.md` rev 1, report `docs/reviews/p27-rev1-report.md`): all 23 findings checked and taken, four came out different from the review. Green light. Licence sweep of the 36 patches by the planner: 0 gaps. Lanes N, T1, S and T2 started (`docs/briefs/p27-lanes.md`); T1 and T2 from `p25` 38e936fd. D waits for phase 26's texts. Hours not measured: 6 to 8, plus 1 to 1.5 for the lanes (estimate).
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:327`

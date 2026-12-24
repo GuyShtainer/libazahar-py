@@ -124,3 +124,19 @@ If a part passes 100 calls, commit what is green, stop and report.
 6. Boots: 5. No other boot, no screenshot kept, no limit raised to make a row pass.
 
 **Faults,** one run of the row each: target turned the other way → `test_v1_target`; `set-at` one frame late → `test_v3_log` or `test_v4_replay`; `back` leaves the lid's line → `test_v4_replay`; the mix pass without the load → `test_v5_stems`.
+
+### V, added 2026-12-24 after C3 (this wins where it differs)
+**Start:** worktree `.claude/worktrees/p26-v`, branch `p26-v`, from `p26` efe85f26. Main's folder is `MAIN` = the repo's main checkout; write nothing there except under `MAIN/runs/p26/v/`.
+Build once in the worktree: `make` (host ABI 12) and the two test apps `testapp` and `testapp-tone` (`docs/map/runners.md`); do not use older builds of them. Every live run sets
+`LAZ_CORE=MAIN/runs/p25/devcore-mac/build-core/azahar_lazpy_libretro.dylib` (lazpy.6; check once that its sha256 starts with ca228622d8e6). Never touch that file. Copy the shape of `MAIN/runs/p25/i/live.sh` for the lock and the log.
+**From C3's report** (`docs/reviews/p26-c3-report.md`, "Notes for lane V"): after `set NAME textures=on` one frame must run before `textures` or `depth`.
+**Three things the fake emulator could not show.** Check them inside the five boots, with no new boot:
+1. V3: `live textures` before the watch is on gives exit 2 with the "switch it on first" text (the real core's own words must match what the holder looks for).
+2. V3: cheats and the four start flags are not needed. `status` after `back` shows battery and slider as set, and the lid open.
+3. V3: real rewind points drain frames. If the recipe has `drain` lines, V4 may differ from there on: report the exact frames and what differs. Do not loosen the row.
+**If `back` stays red after one fix round,** stop and report; plan risk 4 names the other way, and main decides.
+**No emulator needed, one small test each** in `tests/python/test_p26_live.py` or the file that fits: `run --record` writes the film, and `run --json` names `save_dir`. If a test for one exists already, skip it and say so.
+**A missing input** is reported as in `tests/python/test_p25_live.py`, but with the fixture name `source_app` and the reason
+`the source-built test app: run make testapp testapp-tone (needs devkitARM)`: GitHub's runners allow that skip and fail on another name.
+**Run on failure only once more.** A row that fails twice the same way is a finding with its log path, not a reason for a third try.
+Do not push, do not commit outside branch `p26-v`, do not start agents. Report: `/tmp/libazahar-py-p26-v-report.md`.

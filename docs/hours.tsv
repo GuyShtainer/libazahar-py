@@ -808,3 +808,6 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-24	laz-2500 fault build script, live tests merged, guide lane briefed, records	phase-25	main	opus	main	process	23:53	23:54	0.05	date
 2026-12-24	laz-2500 fault build and the 8 core faults; laz-2400 scripts briefed; lessons, handoff, page	phase-25	main	opus	main	process	23:54	23:56	0.05	date
 2026-12-24	laz-2500 live results into the user guide	phase-25	a2810e0bb0f4975c3	sonnet	build	build	23:54	23:56	0.04	transcript
+2026-12-24	laz-2600 lane C3, viewer commands in live sessions	phase-26	ab1b4548f1a96232c	sonnet	build	build	23:51	23:57	0.10	transcript
+2026-12-24	laz-2700 the one revision and the lane briefs	phase-27	a76136f09736532ba	opus	plan	process	23:49	23:59	0.16	transcript
+2026-12-24	laz-2600 C3 read, stems refusal, merge, lane V briefed; laz-2700 lanes dispatched; save	phase-26	main	opus	main	process	23:57	23:59	0.03	date
