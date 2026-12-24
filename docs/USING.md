@@ -254,7 +254,7 @@ leaves out a change after the last frame that ran, and adds a caveat when a copi
 
 **Controls, film, calls, pictures and sound (protocol 9; not released yet, from 1.8.0).** Tested on the real core
 with the test apps: `set`, `record`, `textures`, `depth`, `back` and `--rewind` on a Mac and a Windows PC; `backtrace`,
-`stems` and the other start flags once each, on a Mac only. An older session refuses each of them, and each start flag below, with
+`stems` and the other start flags once each, on a Mac and a Windows PC. An older session refuses each of them, and each start flag below, with
 exit 2 and the restart text.
 
 - `set NAME KEY=VALUE...` changes small controls from the next frame on, with the keys and values of `run --set` (section
