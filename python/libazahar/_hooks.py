@@ -138,11 +138,16 @@ class LogHook(_EveryCutter):
 
 
 def _file_stamp(path: str) -> Optional[Tuple[int, int]]:
-    """(size, mtime in ns) of a regular file; None for a link, another kind of thing or a file that is gone."""
+    """(size, mtime in ns) of a regular file; None for a link, another kind of thing or a file that is gone (on
+    Windows also one that is being deleted)."""
     try:
         info = os.lstat(path)
     except FileNotFoundError:
         return None
+    except PermissionError:
+        if sys.platform == "win32":     # a file whose delete is pending
+            return None
+        raise
     if not stat.S_ISREG(info.st_mode):
         return None
     if sys.platform == "win32":

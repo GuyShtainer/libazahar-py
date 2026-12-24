@@ -98,14 +98,16 @@ def test_no_component_file_gives_silence(tone_app, workdir):
 
 
 def test_split_batches_join_and_repeat(tone_app, workdir):
-    """Two equal runs give equal samples, a run split in batches equals the same run in one batch (no gap or repeat at
-    the seam), and the pitch is within 1% on both channels (measured on the Mac: 0.001%)."""
+    """Runs split in batches by the caller and by a callback give the samples of the same run in one batch (no gap or
+    repeat at the seam), and the pitch is within 1% on both channels (measured on the Mac: 0.001%)."""
     seed = workdir / "seed"
     write_component(seed)
 
-    def capture(name, plan):
+    def capture(name, plan, every=0):
         emu = Emulator(tone_app, workdir / name, sd_seed=seed)
         try:
+            if every:
+                emu.on_frame(lambda frame: None, every=every)
             parts = [emu.run(n, audio=True) for n in plan]
         finally:
             emu.close()
@@ -115,9 +117,9 @@ def test_split_batches_join_and_repeat(tone_app, workdir):
         return left, right, parts[0].audio_rate
 
     split_a = capture("a", [60, 100, 140])
-    split_b = capture("b", [60, 100, 140])
+    split_b = capture("b", [300], every=11)
     whole = capture("c", [300])
-    assert split_a[:2] == split_b[:2]                       # two equal runs, equal samples
+    assert split_b[:2] == whole[:2]                         # the callback's parts are joined right (phase 20)
     assert split_a[:2] == whole[:2]                         # the seam adds, drops and repeats nothing
     left, right, _ = split_a
     assert len(left) > 0

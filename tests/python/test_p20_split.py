@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import json
+import sys
 import time
+from array import array
 from pathlib import Path
 
 import pytest
@@ -112,7 +114,7 @@ def test_u1_the_lengths_and_the_slices():
     with pytest.raises(ValueError):
         _split.next_length(0, 9, 500, 500, 0, 0)
     assert _split.slice_shots([1, 4, 5, 8], 4, 4) == [1, 4]
-    assert _split.slice_inputs([(9, "c"), (4, "a"), (5, "b"), (5, "d")], 4, 4) == [(1, "b"), (1, "d")]
+    assert _split.slice_inputs([(4, "a"), (5, "b"), (5, "d"), (9, "c")], 4, 4) == [(1, "b"), (1, "d")]
     assert _split.slice_events([(4, "x"), (6, "y", 2)], 4, 4) == ((2, "y", 2),)
 
 
@@ -202,8 +204,9 @@ def test_u4a_a_raising_cutter(fake):
     first, second = Spy(3, 10, at_cut=boom("cut"), run_ended=boom("end")), Spy(3, 20)
     _split.attach(fake, first)
     _split.attach(fake, second)
-    with pytest.raises(RuntimeError, match="cut"):
+    with pytest.raises(RuntimeError, match="cut") as caught:
         fake.run(6)
+    assert str(caught.value.__context__) == "end"       # the recorder's or a hook's later failure is not lost
     assert second.seen("at_cut") == [] and second.seen("run_ended") == [(None, None, 0)]
     assert not fake._in_callback and fake._stop_request is None
     first.do = {}
@@ -233,10 +236,10 @@ def test_u4b_nested_run_and_close_in_a_callback(fake):
 def test_u4c_a_debug_stop_then_a_guest_error(fake):
     spy = Spy(4)
     _split.attach(fake, spy)
-    fake.script({"frames": 4, "stop": _abi.AZH_STOP_BREAKPOINT, "open": 1})
+    fake.script({"frames": 3, "stop": _abi.AZH_STOP_BREAKPOINT, "open": 1})
     result = fake.run(10)
     assert (result.stopped_by, result.frame_open) == ("breakpoint", 1)
-    assert spy.seen("at_cut") == [(4, True)] and spy.seen("run_ended")[0][0] == result
+    assert spy.seen("at_cut") == [] and spy.seen("run_ended")[0][0] == result
     spy.do["run_ended"] = boom("end")
     fake.script({"frames": 1, "stop": _abi.AZH_STOP_GUEST_ERROR})
     with pytest.raises(RuntimeError, match="end") as caught:
@@ -251,16 +254,24 @@ def test_u4d_ctrl_c_sends_no_audio_stop(fake, monkeypatch):
     wait = fake._client._wait
 
     def interrupted(op, *args):
-        reply = wait(op, *args)
         if op == "run":
+            assert fake._client._conn.poll(10)          # the reply is on the way and stays unread
             raise KeyboardInterrupt
-        return reply
+        return wait(op, *args)
 
     monkeypatch.setattr(fake._client, "_wait", interrupted)
     with pytest.raises(KeyboardInterrupt):
         fake.run(5, audio=True)
     assert fake.ops() == ["audio_start", "run"] and not (fake._workdir / "audio.raw").exists()
     assert spy.seen("run_ended") == [(None, None, 0)] and not fake._capture
+
+
+def test_u4d_system_exit_in_a_callback_still_stops_the_sound(fake):
+    _split.attach(fake, Spy(3, at_cut=lambda *args: sys.exit(3)))
+    with pytest.raises(SystemExit):
+        fake.run(5, audio=True)
+    assert fake.ops() == ["audio_start", "run", "audio_stop"]
+    assert not fake._capture and not (fake._workdir / "audio.raw").exists()
 
 
 def test_u4e_a_refused_event_counts_in_the_run(fake):
@@ -308,3 +319,55 @@ def test_u4i_a_copy_with_a_cutter_cannot_join_a_link(fake):
     with pytest.raises(StateError, match="hook, freeze or recording"):
         Wireless._join(object.__new__(Wireless), [fake])
     assert not (fake._workdir / "host.map.ops").exists()         # refused before the worker is asked anything
+
+
+def test_u4j_two_inputs_of_one_frame_keep_their_order_in_a_part(fake):
+    spy = Spy(3)
+    _split.attach(fake, spy)
+    fake.run(6, inputs=[(5, Buttons.A), (2, Buttons.X), (5, Buttons.B)])
+    sent = [array("i", part.records) for part, in spy.seen("part_done")]
+    assert [list(records[:2]) for records in sent] == [[2, int(Buttons.X)], [2, int(Buttons.B)]]
+
+
+def test_u4k_on_stop_gets_the_result_of_a_run_that_stopped_early(fake):
+    results = []
+    fake.on_stop(results.append)
+    fake.run(2)                                             # ends on its frame count: no call
+    fake.script({"frames": 1, "stop": _abi.AZH_STOP_BREAKPOINT})
+    stopped = fake.run(5)
+    assert results == [stopped] and stopped.stopped_by == "breakpoint"
+
+
+def test_u4l_stop_run_in_a_callback_ends_the_run(fake):
+    fake.on_frame(lambda frame: fake.stop_run(), every=3)
+    result = fake.run(10)
+    assert (result.frames, result.stopped_by) == (3, "callback") and fake.ops() == ["run"]
+
+
+def test_u4m_only_a_guest_error_hands_its_result_to_the_cutters(fake):
+    def fail(*args):
+        error = RuntimeError("own")
+        error.result = "not a RunResult"
+        raise error
+
+    spy = Spy(3, at_cut=fail)
+    _split.attach(fake, spy)
+    with pytest.raises(RuntimeError, match="own"):
+        fake.run(6)
+    assert spy.seen("run_ended") == [(None, None, 0)]
+
+
+def test_u4n_no_run_ended_when_the_sound_capture_cannot_start(fake, monkeypatch):
+    spy = Spy()
+    _split.attach(fake, spy)
+    request = fake._client.request
+
+    def refused(op, *args):
+        if op == "audio_start":
+            raise HostError("no capture")
+        return request(op, *args)
+
+    monkeypatch.setattr(fake._client, "request", refused)
+    with pytest.raises(HostError, match="no capture"):
+        fake.run(5, audio=True)
+    assert spy.calls == []

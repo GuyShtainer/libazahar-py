@@ -384,6 +384,7 @@ class Emulator:
     """
 
     _stereo = False         # the class default: test doubles built without __init__ read it
+    _option_pairs: Sequence[Tuple[str, str]] = ()       # every core option of this boot, the last one of a name wins
     _mic = False                # True when booted with mic= (the host then answers the core's microphone request)
     _mic_boot: Optional[Path] = None
     _home = False               # True when booted with home=True (Buttons.HOME accepted)
@@ -607,6 +608,7 @@ class Emulator:
             pairs.append(MIC_OPTION)            # the profile has "none": the core would never ask for a microphone
         lazpy_file = _paths.lazpy_profile()
         lazpy_pairs = _read_profile(lazpy_file) if lazpy_file is not None else []
+        self._option_pairs = [*lazpy_pairs, *pairs]     # record() reads it: _record.check_resolution
         self._client.spawn(self.boot_timeout)
         self._finalizer = weakref.finalize(self, reap_process, self._client.proc)
         args = (str(core_file), str(self._workdir / "sys"),
@@ -1026,7 +1028,9 @@ class Emulator:
         return on_stop(self, fn)
 
     def on_log(self, fn: Callable[[str], object], *, every: int = 30) -> "Hook":
-        """Call ``fn(line)`` for each new whole line of ``host.log``, looked for every ``every`` frames."""
+        """Call ``fn(line)`` for each new whole line of ``host.log``, looked for every ``every`` frames.
+
+        The app's own debug prints are in ``host.log`` only when ``LAZ_LOG_LEVEL=debug`` was set before the boot."""
         from ._hooks import on_log
         return on_log(self, fn, every=every)
 
@@ -1041,7 +1045,10 @@ class Emulator:
         stop_run(self)
 
     def freeze(self, target: Union[int, str], value: Union[int, bytes], *, size: int = 4) -> "Hook":
-        """Keep ``value`` at ``target`` (an address or ``NAME+OFFSET``): written now and before every frame."""
+        """Keep ``value`` at ``target`` (an address or ``NAME+OFFSET``): written now and before every frame.
+
+        The app can still change it within a frame, and on code a freeze may do nothing. Runs are sent one frame at a
+        time meanwhile, so they are slower. A second freeze of one address replaces the first."""
         from ._freeze import freeze
         return freeze(self, target, value, size=size)
 
@@ -1051,7 +1058,8 @@ class Emulator:
         unfreeze(self, target)
 
     def press(self, *keys: Union[Buttons, int, str]) -> None:
-        """Hold these keys too (``Buttons`` values or names such as ``"A+B"``)."""
+        """Hold these keys too (``Buttons`` values or names such as ``"A+B"``), from the next frame until
+        :meth:`release`. What was held before stays held."""
         from ._freeze import press
         press(self, *keys)
 
@@ -1068,7 +1076,12 @@ class Emulator:
 
     def record(self, path: Union[str, Path], *, screens: str = "both", every: int = DEFAULT_EVERY, audio: bool = True,
                ffmpeg: Union[str, Path, None] = None, timeout: float = 30.0) -> "Recording":
-        """Record the screens (and sound) to ``path`` from now until ``stop()``."""
+        """Record the screens (and sound) to ``path`` from now until ``stop()``, which gives the file its name.
+
+        ``.mp4``, ``.mkv``, ``.mov`` and ``.webm`` need your own ffmpeg; ``.png`` (animated, with a ``.wav``) needs none.
+        No frame is dropped: a slow encoder makes the run wait. The sound of one ``run()`` is held in memory until it
+        ends (about 470 MB for an hour of guest time). A script killed before ``stop()`` or ``close()`` leaves
+        ``<name>.lazpy-*`` files beside ``path``."""
         from ._record import record
         return record(self, path, screens=screens, every=every, audio=audio, ffmpeg=ffmpeg, timeout=timeout)
 

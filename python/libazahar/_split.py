@@ -13,12 +13,13 @@ import os
 import stat
 import sys
 import time
+from bisect import bisect_right
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterable, List, NamedTuple, Optional, Sequence, Tuple
 
 from ._client import Wait
-from .errors import ArgumentError, HostError, NeedsLazpyCore, StateError, refused_frame
+from .errors import ArgumentError, GuestError, HostError, NeedsLazpyCore, StateError, refused_frame
 from .inputs import Held, fold
 from .results import RunResult, WatchRow
 
@@ -151,19 +152,27 @@ def next_length(done: int, total: int, frame: int, due: int, stop_every: int, wa
     return length
 
 
-def slice_shots(shots: Iterable[int], done: int, length: int) -> List[int]:
-    """The run's shot frames that fall into the part, counted from the part's start."""
-    return [frame - done for frame in shots if done < frame <= done + length]
+# The run's lists come in frame order, so that a part is found by bisection: a run cut at every frame stays linear.
+_FRAME = operator.itemgetter(0)
 
 
-def slice_inputs(inputs: Iterable[tuple], done: int, length: int) -> List[tuple]:
-    """The run's ``(frame, item)`` pairs of the part, in their order, counted from the part's start."""
-    return [(frame - done, item) for frame, item in inputs if done < frame <= done + length]
+def slice_shots(shots: Sequence[int], done: int, length: int) -> List[int]:
+    """The run's shot frames (ascending) that fall into the part, counted from the part's start."""
+    return [frame - done for frame in shots[bisect_right(shots, done):bisect_right(shots, done + length)]]
 
 
-def slice_events(events: Iterable[tuple], done: int, length: int) -> tuple:
-    """The run's device events ``(frame, ...)`` of the part, counted from the part's start."""
-    return tuple((event[0] - done, *event[1:]) for event in events if done < event[0] <= done + length)
+def _part_of(items: Sequence[tuple], done: int, length: int) -> Sequence[tuple]:
+    return items[bisect_right(items, done, key=_FRAME):bisect_right(items, done + length, key=_FRAME)]
+
+
+def slice_inputs(inputs: Sequence[tuple], done: int, length: int) -> List[tuple]:
+    """The run's ``(frame, item)`` pairs (sorted by frame) of the part, counted from the part's start."""
+    return [(frame - done, item) for frame, item in _part_of(inputs, done, length)]
+
+
+def slice_events(events: Sequence[tuple], done: int, length: int) -> tuple:
+    """The run's device events ``(frame, ...)`` (sorted by frame) of the part, counted from the part's start."""
+    return tuple((event[0] - done, *event[1:]) for event in _part_of(events, done, length))
 
 
 def merge(parts: Sequence[RunResult], *, watch_every: int = 1, died: bool = False) -> RunResult:
@@ -259,6 +268,19 @@ def _call_each(emu: "Emulator", cutters: Sequence[Cutter], name: str, *args: Any
     return first
 
 
+def _chain(error: BaseException, later: BaseException) -> None:
+    """Put ``later`` at the end of ``error``'s chain, so that a traceback of ``error`` shows both."""
+    seen = set()
+    link = error
+    while link is not later and id(link) not in seen:
+        seen.add(id(link))
+        following = link.__cause__ or link.__context__
+        if following is None:
+            link.__context__, link.__suppress_context__ = later, False
+            return
+        link = following
+
+
 def closing(emu: "Emulator", cutters: Sequence[Cutter]) -> None:
     """``emulator_closing`` of every cutter; then the first exception is raised."""
     error = _call_each(emu, cutters, "emulator_closing")
@@ -277,7 +299,7 @@ class _Loop:
                  camera: Iterable[tuple] = (), nfc: Iterable[tuple] = ()) -> None:
         from .emulator import _device_events, _flag, _seconds          # emulator imports this module
         self.emu = emu
-        self.inputs = list(inputs)
+        self.inputs = [(frame, item) for frame, item in inputs]
         batch, self.shots = emu._build_batch(frames, shots, stop_file, stop_text, stop_every, stop_new,
                                              debug_text, wall_limit)
         self.total = batch.frames
@@ -288,6 +310,7 @@ class _Loop:
         self.watch_every = operator.index(watch_every)
         self.events = _device_events(camera, nfc, self.total)
         fold(self.inputs, self.total, emu._held, emu._home)          # a trial: a bad item fails before a frame runs
+        self.inputs.sort(key=_FRAME)                                  # stable: one frame's items keep their order
         self.heartbeat = emu.timeout if timeout is None else _seconds(timeout, "timeout")
         self.debug_text = debug_text
         self.wall_limit = None if wall_limit is None else _seconds(wall_limit, "wall_limit")
@@ -298,6 +321,7 @@ class _Loop:
         self.done = 0
         self.died = False
         self.begin = 0.0
+        self.started = False        # run_started was called: only then is run_ended due
 
     def check_events(self) -> None:
         """An old core or a list over the limit is refused here, before a frame runs."""
@@ -312,6 +336,7 @@ class _Loop:
         self.begin = time.monotonic()
         if self.search_args is not None:
             self.search = _StopText(*self.search_args)
+        self.started = True
         _call(emu, emu._cutters, "run_started", emu.frame_total + 1, self.total)
         while self.step():
             pass
@@ -424,7 +449,7 @@ def run(emu: "Emulator", frames: int, **run_args: Any) -> RunResult:
         emu._capture = False
         try:
             # after an interrupted request its reply is still on the way, and it would answer audio_stop
-            if not emu._client.closed and (error is None or isinstance(error, Exception)):
+            if not emu._client.closed and not emu._client.reply_pending:
                 _, (count, rate) = emu._client.request("audio_stop", (), Wait(total=emu.timeout))
                 samples = _take(audio_file, count)
         except BaseException as exc:
@@ -433,11 +458,13 @@ def run(emu: "Emulator", frames: int, **run_args: Any) -> RunResult:
             _drop(audio_file)
     if result is not None and wants_audio:
         result = replace(result, audio=_samples(b"") if samples is None else samples, audio_rate=rate)
-    ended = result if result is not None else getattr(error, "result", None)
-    hook_error = _call_each(emu, emu._cutters, "run_ended", ended, samples, rate)
+    ended = result if result is not None else error.result if isinstance(error, GuestError) else None
+    hook_error = _call_each(emu, emu._cutters, "run_ended", ended, samples, rate) if loop.started else None
     close_wanted, emu._close_wanted = emu._close_wanted, None
     try:
         if error is not None:
+            if hook_error is not None:
+                _chain(error, hook_error)
             raise error
         assert result is not None
         guest = emu._guest_error(result) if result.stopped_by == "guest_error" else None

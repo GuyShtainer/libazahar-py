@@ -47,6 +47,10 @@ def test_u10_key_names_and_the_held_mask(tmp_path):
         with pytest.raises(ArgumentError, match=text):
             emu.press(*bad)
     assert emu.keys == 0
+    emu.press("A + B")
+    assert emu.keys == Buttons.A | Buttons.B
+    with pytest.raises(ArgumentError, match="empty key name in 'A\\+'.*START"):
+        emu.press("A+")
     with_home = emulator(tmp_path, home=True)
     with_home.press("home")
     assert with_home.keys == Buttons.HOME
