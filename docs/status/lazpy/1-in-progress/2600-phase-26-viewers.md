@@ -48,6 +48,7 @@ The tests of the phase 26 entry pass on both machines, and USING has one section
 - 2026-12-25 00:57 the re-check's SHOULD 1 to 3 and NIT 5, 6 are fixed on `p26` (437e177e before the history clean-up, 5656aa20 after it): five new rows red first, then test_p26_live_verbs.py "32 passed", the wider set "339 passed, 16 skipped"; the live file on the Mac "14 passed in 13.91s" (runs/p26/v/live-mac-2.log). MINOR 4 waits. The PC repeats both live files on the same code (runs/p26/pcdev/job.log).
 - 2026-12-25 01:11 Windows PC, final code (tree 437e177e): `test_p26_live.py` "14 passed in 15.78s"; Mac "14 passed in 13.91s" (runs/p26/v/live-mac-2.log).
 - 2026-12-25 01:11 `main` with the 1.7.0 texts is merged into `p26` (e055ea26). Quick tests on it: 1697 passed, 358 skipped, 3 failed: two need a built host and pass in `p26-v`, the third was the ABI pin above, fixed.
+- 2026-12-25 01:16 the PC pass on the final host code started (runs/p26/pcdev/job.log). It keeps the DLL add80ded4289f349…: since tree 437e177e only comment lines changed in the patches.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:310`

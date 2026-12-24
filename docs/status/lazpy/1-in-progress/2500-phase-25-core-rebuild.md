@@ -67,6 +67,7 @@ The tests of the phase 25 entry pass for every row that ships, the full suite pa
 - 2026-12-25 01:11 legal look at core patches 0026 to 0040 before the release core (docs/reviews/p25-patches-legal.md): FIX FIRST for one untrue change notice; no keys, no decryption, no code list, no uncredited code. Fixed on `p26` (aa164f5c): four notices in 0026 with their context in 0030, licences and unused numbers in the core's README, Azahar's notice in `_textures.py`.
 - 2026-12-25 01:11 the note of 00:29 was wrong: the core's own text for an encrypted file still reached the log, a reset and the first frame. Now replaced where it arrives (0f0abf3b); test-netrun 84 checks, 0 failed, and 3 fail with the replacement taken out. The core's own text stays as it is, host side only: a choice Guy can flip, it costs a new core.
 - 2026-12-25 01:11 a stale ABI pin (11) in test_reset_probe.py follows the host to 12 (a87705bf).
+- 2026-12-25 01:16 the edited change notices are proven: all 36 patches of `p26` a87705bf apply with fuzz 0 to the pinned source; the licence sweep says "36 patches, 23 files made, 65 changed, 0 gaps"; `make test-host` rc 0 (309681 checks, 0 failed); test_reset_probe.py "7 passed". The Mac release core started 01:14 in worktree core-180 (inputs: head=a87705bf, clean=yes).
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:248`
