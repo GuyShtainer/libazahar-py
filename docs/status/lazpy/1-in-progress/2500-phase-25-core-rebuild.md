@@ -44,6 +44,7 @@ The tests of the phase 25 entry pass for every row that ships, the full suite pa
 - 2026-12-24 23:31 as-built review of host and Python side (`docs/reviews/p25-asbuilt-review.md`): SHIP WITH CHANGES, no blocker. All four findings accepted (encrypted-app message, two test gaps, objects kept from before a Wireless link); fix lane `p25-fix2`. No blocker, so no re-check.
 - 2026-12-24 23:36 the as-built review's four findings are fixed (eb7f38ff, sonnet aea0763b98d53b205, `docs/reviews/p25-fix2-report.md`) and merged into `p25`, `p25-i` and `p26`. The review had no blocker, so no re-check. Lane I part one's report: `docs/reviews/p25-i-report.md` (18 tests collected, all skipped without the new core). Nothing of phase 25 ran on a real core yet.
 - 2026-12-24 23:38 the first Windows dev build started on the PC (sonnet, ab9c65d68794a70f5), from `p25` fdea356f.
+- 2026-12-24 23:43: tests/python/test_abi.py still expected ABI 11 (7 failed); it now follows the constant and refuses an ABI 11 host too: 19 passed on `p25` 4d479379, merged into `p25-i` and `p26`.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:248`

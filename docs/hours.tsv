@@ -798,3 +798,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-24	laz-2500 four findings of the as-built review fixed	phase-25	aea0763b98d53b205	sonnet	build	build	23:31	23:35	0.05	transcript
 2026-12-24	laz-2600 live set, record, backtrace, recipe (C2 part 1)	phase-26	a4ebaefaaf7a8c419	sonnet	build	build	23:26	23:35	0.15	transcript
 2026-12-24	laz-2600 two merges, C2 part 2 briefed, records	phase-26	main	opus	main	process	23:36	23:38	0.03	date
+2026-12-24	laz-2700 plan of release 1.8.0	phase-27	a76136f09736532ba	opus	plan	process	23:32	23:41	0.14	transcript
+2026-12-24	laz-2700 review briefed; laz-2500 version tests fixed and merged	phase-27	main	opus	main	process	23:39	23:43	0.07	date
