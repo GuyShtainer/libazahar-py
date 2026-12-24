@@ -18,7 +18,7 @@ A client whose session process dies while it waits for the reply ends with the "
 fake holder shows it, red without the fix.
 
 ## Evidence
-none yet
+- 2026-12-24 20:59 the fix started as the first job of phase 20 lane L5: sonnet, ac8950c9d7e48331b.
 
 ## Pointers
 - Code: `python/libazahar/live.py:600-613` (`_exchange`: `conn.recv_bytes()` when `timeout` is None).

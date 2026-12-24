@@ -24,6 +24,9 @@ The tests of the phase 22 entry pass on the Mac, and on Windows with GDB where d
   steps once. So a GDB watch stop would show one instruction late. The plan decides: accept and document it, or hide the step in the server.
 - 2026-12-24 20:17 the planner started (opus, a1f4714e64ae69a09) on `docs/briefs/p22-plan.md`.
 - 2026-12-24 20:26 the plan is written, rev 1: `docs/plans/phase-22.md` (4 lanes, 7 tests without a boot, 2 boots on the Mac and 1 on the PC, 11 to 14 hours; `docs/reviews/p22-plan-report.md`). Not reviewed yet. It corrects the source check above: with `exact_watch=True` a watch stop already comes before the access.
+- 2026-12-24 20:59 the plan review started: opus, a1b2d3dad71871b7f, brief `docs/briefs/p22-review.md`.
+- 2026-12-24 21:07 the review is back: go with changes, 2 blockers (plan text only), 14 smaller findings, 7 nits, all accepted (`docs/reviews/p22-review.md`); the one revision started.
+- 2026-12-24 21:08 the PC has `arm-none-eabi-gdb.exe` (`C:/devkitPro/devkitARM/bin`, also on `D:`), so the GDB row can run there.
 
 ## Pointers
 - Plan: `docs/plans/phase-22.md`; its section in the roadmap: `docs/plans/roadmap-2.md:201`
