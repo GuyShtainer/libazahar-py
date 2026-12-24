@@ -498,18 +498,18 @@ static void free_readback_buffer(azh_vk *v)
 
 static int pick_memory_type(const azh_vk *v, uint32_t bits, uint32_t *out)
 {
-    const VkMemoryPropertyFlags want = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+    uint32_t flags[VK_MAX_MEMORY_TYPES] = { 0 };
     uint32_t i;
 
+    _Static_assert(AZH_MEM_HOST_VISIBLE == (int)VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT &&
+                   AZH_MEM_HOST_COHERENT == (int)VK_MEMORY_PROPERTY_HOST_COHERENT_BIT &&
+                   AZH_MEM_HOST_CACHED == (int)VK_MEMORY_PROPERTY_HOST_CACHED_BIT, "memory flag values");
     assert(out != NULL);
     assert(v->memprops.memoryTypeCount <= VK_MAX_MEMORY_TYPES);
     for (i = 0; i < v->memprops.memoryTypeCount; i++) {
-        if (((bits >> i) & 1u) != 0u && (v->memprops.memoryTypes[i].propertyFlags & want) == want) {
-            *out = i;
-            return 0;
-        }
+        flags[i] = v->memprops.memoryTypes[i].propertyFlags;
     }
-    return -1;
+    return azh_pick_memory_type(flags, v->memprops.memoryTypeCount, bits, out);
 }
 
 /* a host-visible buffer of at least bytes, replacing a smaller one (sizes logged) */
@@ -520,14 +520,14 @@ static int ensure_buffer(azh_vk *v, VkDeviceSize bytes)
     VkMemoryRequirements mr;
     VkMemoryAllocateInfo ma = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO };
     uint32_t type = 0;
+    VkDeviceSize old_cap;
 
     assert(bytes > 0);
     assert(v->fn.CreateBuffer != NULL);
     if (v->cap >= bytes) {
         return AZH_OK;
     }
-    azh_log(AZH_LOG_INFO, "readback buffer %llu -> %llu bytes", (unsigned long long)v->cap,
-            (unsigned long long)bytes);
+    old_cap = v->cap;
     free_readback_buffer(v);
     if (v->fn.CreateBuffer(v->ctx.device, &bc, NULL, &v->buf) != VK_SUCCESS) {
         return azh_fail(AZH_E_VULKAN, "vkCreateBuffer failed");
@@ -536,6 +536,9 @@ static int ensure_buffer(azh_vk *v, VkDeviceSize bytes)
     if (pick_memory_type(v, mr.memoryTypeBits, &type) != 0) {
         return azh_fail(AZH_E_VULKAN, "no host-visible coherent memory type");
     }
+    azh_log(AZH_LOG_INFO, "readback buffer %llu -> %llu bytes, memory type %u (flags 0x%x)",
+            (unsigned long long)old_cap, (unsigned long long)bytes, type,
+            (unsigned)v->memprops.memoryTypes[type].propertyFlags);
     ma.allocationSize = mr.size;
     ma.memoryTypeIndex = type;
     if (v->fn.AllocateMemory(v->ctx.device, &ma, NULL, &v->mem) != VK_SUCCESS ||

@@ -16,6 +16,7 @@ void test_match(void);
 void test_msg(void);
 void test_rawcopy(void);
 void test_crop(void);
+void test_memtype(void);
 void test_png(void);
 void test_sdcopy(void);
 void test_sha256(void);
