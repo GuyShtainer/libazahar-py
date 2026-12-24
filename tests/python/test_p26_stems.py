@@ -82,6 +82,8 @@ class FakeEmu:
     _in_group = False
     _in_callback = False
     _cutters: tuple = ()
+    breakpoints: tuple = ()
+    watchpoints: tuple = ()
 
     def __init__(self, fail: tuple = (0, "")) -> None:
         self.voices = FakeVoices(self)
@@ -183,6 +185,15 @@ def test_stems_voices_sums_clean_up_and_the_same_input_in_every_pass(tmp_path: P
     with pytest.raises(GuestError, match="the app exited"):
         _stems.stems(emu, tmp_path / "exit", FRAMES, inputs=inputs)
     assert sorted(path.name for path in (tmp_path / "exit").iterdir()) == ["mix.wav", "voice-00.wav"]
+
+
+@pytest.mark.parametrize("debug_list", ["breakpoints", "watchpoints"])
+def test_an_armed_debug_stop_is_refused_before_anything_is_written(tmp_path: Path, debug_list: str) -> None:
+    emu = FakeEmu()
+    setattr(emu, debug_list, [0x100000])
+    with pytest.raises(StateError, match="remove them first"):
+        _stems.stems(emu, tmp_path / "out", FRAMES)
+    assert not (tmp_path / "out").exists() and emu.frame_total == START
 
 
 def test_voices_stems_hands_everything_to_the_emulator() -> None:

@@ -18,16 +18,16 @@ from .errors import ArgumentError, SessionNotFound
 __all__ = ["recipe_reply", "session_folder", "kept_values", "cut_entries"]
 
 _DO = re.compile(r"^# do \d+ frames \d+\.\.(\d+):")
-_DRAIN = re.compile(r"^# (?:save-state .*|rewind point) drain frames \d+\.\.(\d+) not exact$")
+_DRAIN = re.compile(r"^# (?:save-state .*|rewind point|stems) drain frames \d+\.\.(\d+) not exact$")
 _AT = re.compile(r"^# (?:camera|nfc|set)-at: (\d+) ")
 _SET = re.compile(r"^# set-at: (\d+) (.*)$")
 _EXACT = re.compile(r"^# exact-inputs: (on|off); stop-on-fault: (on|off)")
 _FILE = re.compile(r"^recipe-(\d+)\.txt$")
 # the comments (without "# ") that cover frames, and those of one change at one frame
-_SPAN = re.compile(r"^(do \d+ frames |(?:save-state .*|rewind point) drain frames )(\d+)\.\.(\d+)(.*)$")
+_SPAN = re.compile(r"^(do \d+ frames |(?:save-state .*|rewind point|stems) drain frames )(\d+)\.\.(\d+)(.*)$")
 _CHANGE = re.compile(r"^(?:camera|nfc|set)-at: (\d+) ")
-_DRAIN_NOTE = ("a save-state or a rewind point drains guest frames the recipe does not hold: the replay can differ from the live "
-               "session from the drain on (the drain frames are not exact)")
+_DRAIN_NOTE = ("a save-state, stems or a rewind point drains guest frames the recipe does not hold: the replay can "
+               "differ from the live session from the drain on (the drain frames are not exact)")
 
 
 def session_folder(name: str) -> Path:

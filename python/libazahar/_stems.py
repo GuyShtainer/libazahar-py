@@ -109,6 +109,8 @@ def _check(emu: "Emulator", folder: Path, frames: int, voices: Optional[Iterable
     if any(not isinstance(cutter, _freeze.Freezer) for cutter in emu._cutters):
         raise emu._client.annotate(StateError("stems while a recording, rewind, hook or GDB server is attached: "
                                               "stop or remove it first"))
+    if emu.breakpoints or emu.watchpoints:              # a pass would end at one, in the middle of a file
+        raise emu._client.annotate(StateError("stems while breakpoints or watchpoints are set: remove them first"))
     frames_text = f"frames must be an integer 1..{MAX_STEM_FRAMES}"
     frames = _index(frames, frames_text)
     if not 1 <= frames <= MAX_STEM_FRAMES:

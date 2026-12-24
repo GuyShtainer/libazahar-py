@@ -642,7 +642,7 @@ class Holder:
             reason, fields = self.end_req
             self._end(reason, conn=conn, reply=reply, **fields)
             return
-        if op in ("do", "shot", "save_state", "load_state", "reset", "back"):
+        if op in ("do", "shot", "save_state", "load_state", "reset", "back", "stems"):
             self._write_last(reply)
         self._send(conn, reply)
 
@@ -717,7 +717,8 @@ class Holder:
                     "peek": self._peek, "domains": self._domains, "search": self._search, "reset": self._reset, "threads": self._threads,
                     "regs": self._regs, "step": self._step, "break": self._break, "watch": self._watchpoint,
                     "continue": self._continue, "camera": self._camera, "nfc": self._nfc, "copy_sd": self._copy_sd, "status": self._status, "last": self._last, "stop": self._stop}
-        handlers.update(set=self._set, record=self._record, backtrace=self._backtrace, back=self._back)
+        handlers.update(set=self._set, record=self._record, backtrace=self._backtrace, back=self._back,
+                        textures=self._textures, depth=self._depth, stems=self._stems)
         if op not in handlers:
             raise ArgumentError(f"unknown op {op!r}")
         return handlers[op](args)
@@ -1232,6 +1233,82 @@ class Holder:
         audio = recording.audio_path
         return {"path": str(recording.path), "frames_recorded": recording.frames,
                 "audio_path": None if audio is None else str(audio)}
+
+    def _view_path(self, args: Dict[str, Any], what: str) -> Path:
+        """Where ``textures`` or ``depth`` writes its PNG: the caller's file, else a numbered one beside the shots."""
+        path = args.get("path")
+        if path is None:
+            self.seq += 1
+            out = self.dir / "shots" / f"{what}-{self.seq:04d}-f{self.emu.frame_total:06d}.png"
+            out.parent.mkdir(parents=True, exist_ok=True)
+            return out
+        if not isinstance(path, str) or not path:
+            raise ArgumentError(f"{what}: the file must be a path")
+        return Path(path)
+
+    def _viewed(self, view: Callable[[], Any]) -> Any:
+        """``view()``; the core's refusal while nothing is watched becomes a usage error that says how to switch on."""
+        try:
+            return view()
+        except StateError as exc:
+            if "not watched" not in str(exc):
+                raise
+            raise ArgumentError(f"switch it on first: live set {self.name} textures=on, then run a frame") from exc
+
+    def _textures(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live textures``: one PNG with the textures of the last frame that drew."""
+        self._refuse_while_stopped()
+        path = self._view_path(args, "textures")
+        sheet = self._viewed(lambda: self.emu.gpu.save_textures(path))
+
+        def told(row: Any) -> Dict[str, Any]:
+            return {"size": [row.width, row.height], "format": row.format, "address": row.address, "uses": row.uses}
+
+        drawn = [{"number": number, **told(row), "box": list(box)} for number, row, box in sheet.drawn]
+        skipped = [{**told(row), "reason": reason} for row, reason in sheet.skipped]
+        return self._debug_reply("textures", path=str(sheet.path), drawn=drawn, skipped=skipped, dropped=sheet.dropped)
+
+    def _depth(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live depth``: a grey PNG of the depth target most draws used."""
+        self._refuse_while_stopped()
+        path = self._view_path(args, "depth")
+        image = self._viewed(self.emu.gpu.depth_image)
+        image.save(path)
+        return self._debug_reply("depth", path=str(path), size=[image.width, image.height], bits=image.bits,
+                                 smallest=min(image.values), largest=max(image.values))
+
+    def _stems(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live stems``: ``Voices.stems``. Its state save drains frames as ``save-state`` does; the recipe says which,
+        also when a pass fails."""
+        self._refuse_while_stopped()
+        folder = args.get("folder")
+        if not isinstance(folder, str) or not folder:
+            raise ArgumentError("stems needs a folder")
+        if self.session.get("rewind"):
+            raise StateError("stems in a session with --rewind: loading a state would throw the rewind points away; "
+                             "start a session without --rewind")
+        assert self.recipe is not None
+        self._flush_pending()
+        before, ran = self._session_frame(), False
+        try:
+            made = self.emu.voices.stems(folder, args.get("frames", 600))
+            ran = True
+        except HostError as exc:                            # e.g. a file that cannot be written: not the emulator's end
+            if self.emu.closed:
+                raise
+            return {**self._error_reply(exc, 13), "op": "stems", "session": self.name}
+        finally:
+            drained = 0 if self.emu.closed else self._session_frame() - before
+            if drained > 0:
+                self.recipe.comment(f"stems drain frames {before + 1}..{before + drained} not exact")
+                self._flush_recipe()
+            if ran or drained > 0:
+                self._guest_moved()
+        reply = self._debug_reply("stems", folder=str(made.folder), mix=str(made.mix),
+                                  files={str(voice): str(path) for voice, path in made.files.items()},
+                                  frames=made.frames, rate=made.rate, rest=made.rest, clipped=made.clipped, stale=True)
+        self._guard_sd(reply)                               # the passes run guest frames
+        return reply
 
     def _backtrace(self, args: Dict[str, Any]) -> Dict[str, Any]:
         """``live backtrace``: ``Emulator.backtrace``; allowed at a debug stop."""

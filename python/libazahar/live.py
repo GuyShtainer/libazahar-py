@@ -998,6 +998,36 @@ class LiveSession:
             args["tid"] = tid
         return self._new_op("backtrace", args, "backtrace", needed=9)
 
+    def textures(self, path: Any = None) -> Dict[str, Any]:
+        """Save the frame's textures as one PNG (``Gpu.save_textures``), at ``path`` or beside the shots. The watch must
+        be on (``set({"textures": True})``, then a frame). The reply has ``path``, ``drawn``, ``skipped`` and
+        ``dropped``. Protocol 9."""
+        reply = self._view_reply("textures", path)
+        _raise_for_error(reply)
+        return reply
+
+    def depth(self, path: Any = None) -> Dict[str, Any]:
+        """Save the frame's depth target as a grey PNG (``Gpu.depth_image``), at ``path`` or beside the shots; the watch
+        as for ``textures``. The reply has ``path``, ``size``, ``bits``, ``smallest`` and ``largest``. Protocol 9."""
+        reply = self._view_reply("depth", path)
+        _raise_for_error(reply)
+        return reply
+
+    def _view_reply(self, op: str, path: Any) -> Dict[str, Any]:
+        return self._new_op(op, {} if path is None else {"path": str(Path(path).resolve())}, op, needed=9)
+
+    def stems(self, folder: Any, frames: int = 600) -> Dict[str, Any]:
+        """Write ``mix.wav`` and one WAV per voice heard in the next ``frames`` frames into ``folder``
+        (``Voices.stems``); the app is then back at this moment, plus the frames a state save drains. Not with
+        ``rewind``. The reply has ``folder``, ``mix``, ``files``, ``rate``, ``frames``, ``rest`` and ``clipped``.
+        Protocol 9."""
+        reply = self._stems_reply(folder, frames)
+        _raise_for_error(reply)
+        return reply
+
+    def _stems_reply(self, folder: Any, frames: int) -> Dict[str, Any]:
+        return self._new_op("stems", {"folder": str(Path(folder).resolve()), "frames": frames}, "stems", needed=9)
+
     def shot(self) -> Dict[str, Any]:
         """A shot of the frame now (exit 2 before any frame ran)."""
         self._need_flag_protocol()
@@ -1410,6 +1440,12 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
         return session._back_reply(args.frames)
     if verb == "backtrace":
         return session._backtrace_reply(args.tid, args.limit)
+    if verb in ("textures", "depth"):
+        return session._view_reply(verb, args.file)
+    if verb == "stems":
+        return session._stems_reply(args.dir, args.frames)
+    if verb == "status":
+        return session.call("status")
     if verb == "camera":
         return session._camera_reply(None if args.file == "none" else args.file, args.which)
     if verb == "nfc":
@@ -1574,6 +1610,14 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--limit", type=int, default=64, metavar="N", help="at most N calls (default 64)")
     p = verb("back", "go back FRAMES frames; the recipe forgets what came after (needs start --rewind; protocol 9)")
     p.add_argument("frames", type=int, metavar="FRAMES")
+    p = verb("textures", "save the frame's textures as one PNG (needs set textures=on, then a frame; protocol 9)")
+    p.add_argument("file", nargs="?", metavar="FILE", help="the PNG (default: beside the shots)")
+    p = verb("depth", "save the frame's depth target as a grey PNG (needs set textures=on, then a frame; protocol 9)")
+    p.add_argument("file", nargs="?", metavar="FILE", help="the PNG (default: beside the shots)")
+    p = verb("stems", "one WAV per voice heard in the next frames, and mix.wav (not with start --rewind; protocol 9)")
+    p.add_argument("dir", metavar="DIR", help="the folder for the files; it must not hold a mix.wav")
+    p.add_argument("--frames", type=int, default=600, metavar="N", help="frames of each pass, 1..36000 (default 600)")
+    p = verb("status", "the session's frame, protocol, stop, and the small controls as they are now")
     p = verb("camera", "change what the guest's cameras show from the next frame on (protocol 8; USING 12e)")
     p.add_argument("file", metavar="FILE|none", help="a PNG file, or none for black")
     p.add_argument("--which", choices=WHICH, default="all", help="the lenses that show it (default all)")
