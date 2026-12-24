@@ -36,6 +36,7 @@ __all__ = ["Recording", "record"]
 
 VIDEO_SUFFIXES = (".mp4", ".mkv", ".mov", ".webm")
 RATE_FALLBACK = 32728                   # the core's sound rate, used when no run has told it
+MISSING_FRAMES = 1.5                    # sound missing between two looks up to this many frames is jitter, not silence
 QUEUE_FRAMES = 32                       # pictures that may wait for the encoder (24 MB at both screens)
 POLL_S = 0.05
 TAIL_BYTES = 2000                       # of ffmpeg's error output, quoted in the HostError
@@ -367,6 +368,8 @@ class Recorder(_split.Cutter):
         self._count = 0                     # this run's samples at the last look
         self._base = self._frame            # frame_total at this run's start
         self._gaps: List[Tuple[int, int]] = []      # this run's silence: (sample position, frames)
+        self._short = 0.0                   # samples that looks over several frames were short of, not yet silence
+        self._silent = True                 # the last look brought no sample
         self._between = 0                   # entries of _gaps for frames that ran before this run
 
     # ---- what the splitter calls ----
@@ -411,12 +414,13 @@ class Recorder(_split.Cutter):
             pcm = b""
             if samples is None:                         # the run's sound is lost: silence for all of it
                 del self._gaps[self._between:]
+                self._short = 0.0
                 if end > self._base:
                     self._gaps.append((0, end - self._base))
             else:
                 pcm = _wav._pcm(samples)
-                if end > self._frame and len(pcm) // 4 == self._count:
-                    self._gaps.append((self._count, end - self._frame))
+                if end > self._frame:
+                    self._note(end, len(pcm) // 4, rate)
             self._frame = end
             try:
                 self.file.sound.add(pcm, rate, self._gaps)
@@ -431,13 +435,27 @@ class Recorder(_split.Cutter):
 
     # ---- our own ----
     def _look(self, frame: int) -> None:
-        """Note silence for the frames since the last look if no sample came with them."""
+        """Note silence for the frames since the last look that no sample came with."""
         if not self.audio or frame <= self._frame:
             return
-        count = _split.audio_count(self._emu)[0]
-        if count == self._count:
-            self._gaps.append((count, frame - self._frame))
-        self._frame, self._count = frame, count
+        self._note(frame, *_split.audio_count(self._emu))
+
+    def _note(self, frame: int, count: int, rate: int) -> None:
+        """A look at ``frame``: this run has ``count`` samples. None new: the frames since the last look are silent. Over
+        several frames (``every`` above 1) a sound may start or stop between two looks, so the samples are counted: what
+        is short adds up and becomes silence, before the new samples if the last look was silent, else after them."""
+        frames, new = frame - self._frame, count - self._count
+        silent = new == 0
+        if silent:
+            self._gaps.append((count, frames))
+        elif frames > 1:
+            per_frame = (rate or RATE_FALLBACK) * FPS_DEN / FPS_NUM
+            self._short = max(self._short + frames * per_frame - new, -MISSING_FRAMES * per_frame)
+            if self._short > MISSING_FRAMES * per_frame:
+                missing = round(self._short / per_frame)
+                self._gaps.append((self._count if self._silent else count, missing))
+                self._short -= missing * per_frame
+        self._frame, self._count, self._silent = frame, count, silent
 
     def _picture(self) -> bytes:
         emu = self._emu

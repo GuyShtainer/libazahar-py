@@ -128,15 +128,20 @@ def run(emu, frames, sounding=(), lost=False):
     client.samples, samples = 0, array("h")
     for cutter in cutters:
         cutter.run_started(client.map.total + 1, frames)
+    due = None                              # as the splitter: before_part only where a part starts, at_cut where it ends
     for number in range(1, frames + 1):
-        for cutter in cutters:
-            cutter.before_part(client.map.total, False)
+        if due is None:
+            for cutter in cutters:
+                cutter.before_part(client.map.total, False)
+            due = min((cutter.next_cut(client.map.total) for cutter in cutters), default=_split.NEVER)
         client.map.total += 1
         if number in sounding:
             samples.extend([1000 + client.map.total] * (2 * PER_FRAME))
             client.samples += PER_FRAME
-        for cutter in cutters:
-            cutter.at_cut(client.map.total, False)
+        if client.map.total == due:
+            due = None
+            for cutter in cutters:
+                cutter.at_cut(client.map.total, False)
     result = SimpleNamespace(frame_total=client.map.total)
     for cutter in cutters:
         cutter.run_ended(result, None if lost else samples, RATE)
@@ -307,3 +312,11 @@ def test_ctrl_c_while_the_sound_is_joined_leaves_no_ffmpeg(emu, out, fake, tmp_p
         assert not list(out.iterdir()) and not list(emu.workdir.iterdir())
     finally:
         joiner[0].kill()                    # the old code leaves it running
+
+
+@pytest.mark.parametrize("every", [10, 2])     # 2: less than the margin is lost at each look, and it must still add up
+def test_sound_that_comes_and_goes_between_two_looks_keeps_its_length(emu, out, every):
+    with record(emu, out / "clip.png", every=every):
+        run(emu, 600, sounding={30 * beep + n for beep in range(20) for n in range(2, 7)})
+    with wave.open(str(out / "clip.wav"), "rb") as sound:
+        assert abs(sound.getnframes() - 600 * RATE * 100 // 5983) <= 2 * PER_FRAME
