@@ -1,4 +1,4 @@
-"""Lane p22-G2 (laz-2200), live: rows V1 to V3 of docs/plans/phase-22.md on the source-built test app (core lazpy.4).
+"""Lane p22-G2 (laz-2200), live: rows V1 to V3 of docs/plans/phase-22.md on the source-built test app (core lazpy.4 or later).
 
 V1 walks real stacks. V2 lets arm-none-eabi-gdb drive the real core, and V3 is a small client of our own, in the same
 boot after V2: Ctrl-C while the guest runs, then a client that vanishes. Every row that waits for another program or
