@@ -61,6 +61,7 @@ The tests of the phase 25 entry pass for every row that ships, the full suite pa
 - 2026-12-25 00:28 the open-frame guard is on `p25` (a95d00d9, 4c125849) and merged into `p26` (c6f8436a): the eight setters and `azh_read_phys` answer AZH_E_ORDER while a frame is open, the readers do not. test-controls 27 checks, 0 failed; with the old rule planted back 12 failed; the whole test-host passes. On the real core with that host (Mac): phase 25 17 passed in 11.26s, phase 26 14 passed in 13.43s. Open frame itself tested on a stand-in core only.
 - 2026-12-25 00:28 second Windows job started (main, runs/p26/pcdev): one clone of `p26` c6f8436a, core, host, boot, then the live files of phases 25 and 26, in a new folder on the SSD.
 - 2026-12-25 00:29 the audit's note on the core's refusal text is already met on `p25`: host/api.c `boot_failed` gives our sentence for an encrypted file; only 1.7.0 still passes the core's text on in the C tool.
+- 2026-12-25 00:44 first Windows run of the new core, PC, tree c6f8436a, log runs/p26/pcdev/job.log: built in 14.5 minutes (`-j4`), DLL 85952123 bytes, sha256 add80ded4289f349…; exports: 25 retro_, 39 lazpy_, the check against the export list rc 0; host ABI 12; boot rc 0; `test_p25_live.py` "17 passed in 13.09s". Guide, STATUS and README on `p26` (927e3138) name the PC. Still Mac only: the state test with lazpy.5.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:248`
