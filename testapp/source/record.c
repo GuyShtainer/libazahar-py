@@ -203,3 +203,27 @@ int record_fmt_w2(char *buf, size_t cap, const char *site, uint32_t a, uint32_t 
     return finish(snprintf(buf, cap, "w2 %s a=%08lx b=%08lx c=%08lx\n", site, (unsigned long)a, (unsigned long)b,
                            (unsigned long)c), cap);
 }
+
+int record_fmt_sys_start(char *buf, size_t cap, uintptr_t addr_answer)
+{
+    if (buf == NULL || cap == 0) {
+        return 0;
+    }
+    assert(cap > 0);
+    return finish(snprintf(buf, cap, "sys_start addr_answer=0x%08lx\n", (unsigned long)addr_answer), cap);
+}
+
+int record_fmt_sys(char *buf, size_t cap, uint32_t frame, const laz_sys *s)
+{
+    if (buf == NULL || cap == 0 || s == NULL) {
+        return 0;
+    }
+    assert(cap > 0);
+    return finish(snprintf(buf, cap,
+                           "sys f=%lu shell=%lu batt=%lu chg=%lu adp=%lu steps=%lu count=%lu slider=%lu page=%02lx "
+                           "answer=%02lx\n",
+                           (unsigned long)frame, (unsigned long)s->shell, (unsigned long)s->level,
+                           (unsigned long)s->charging, (unsigned long)s->adapter, (unsigned long)s->steps,
+                           (unsigned long)s->counting, (unsigned long)s->slider, (unsigned long)s->page,
+                           (unsigned long)s->answer), cap);
+}
