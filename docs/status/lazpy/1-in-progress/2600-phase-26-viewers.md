@@ -21,6 +21,7 @@ The tests of the phase 26 entry pass on both machines, and USING has one section
 - 2026-12-24 22:23 the plan is written (`docs/plans/phase-26.md` rev 1, 4 to 6 h, report `docs/reviews/p26-plan-report.md`): Python only plus one test app key, no core or host change; lanes D, S and T can start right after the revision. The fresh review runs (opus, a7c2c808cff6e69fd, `docs/briefs/p26-review.md`). Its side remark about the linear heap at 0x30000000 is out of date: laz-1901 fixed that on main.
 - 2026-12-24 22:32 the review is back: go with changes, 4 blockers, 10 smaller findings, 5 nits, all accepted (`docs/reviews/p26-review.md`); no second core rebuild is needed. The one revision runs (opus, aa35369121092a621), with the lane briefs. Cut: lane M, the live verbs `voices` and `disasm`.
 - 2026-12-24 22:43 the plan is final (rev 2, green light): 19 findings checked, none refused, two changed (`docs/reviews/p26-rev2-report.md`). Lane briefs D, S, T, C1, C2 (two parts), C3, V: `docs/briefs/p26-lanes.md`. Worktrees of D, S and T are made.
+- 2026-12-24 22:48 lanes D, S and T started.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:310`
