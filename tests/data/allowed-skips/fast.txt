@@ -62,3 +62,6 @@ test_p22_code.py::* => ^(no arm-none-eabi-|build/testapp\.elf missing: run make 
 test_p22_lines.py::* => ^(no arm-none-eabi-|build/testapp\.elf missing: run make testapp)
 test_p22_unwind.py::* => ^(no arm-none-eabi-|build/testapp\.elf missing: run make testapp)
 test_p22_disasm.py::* => ^(no arm-none-eabi-|build/testapp\.elf missing: run make testapp|capstone is not installed)
+
+# the quiet-machine tool reads the Mac's own process list
+test_p19_tools.py::test_planted_fault_runs_at_once_and_says_loaded => ^the Mac branch
