@@ -2222,7 +2222,8 @@ def carry_self_test() -> tuple[int, int]:
         red("(c) a file missing", f"missing ['{RT_ASSET}']", "1 assets", change=lambda rel, repo: (rel / RT_ASSET).unlink())
         red("(c) one file too many", "extra ['stray.txt']", "1 assets", change=lambda rel, repo: (rel / "stray.txt").write_text("x"))
         red("(d) the build archive named v1.7.0", "extra ['libazahar-py-core-build-v1.7.0.tar.gz']", "1 assets", change=build_named_new)
-        red("(e) LAZPY_REV=6", "LAZPY_REV is 6", "1b carry", pin={**STAND_PIN, "LAZPY_REV": "6"})
+        other = str(int(RELEASE_REV) + 1)
+        red(f"(e) LAZPY_REV={other}", f"LAZPY_REV is {other}", "1b carry", pin={**STAND_PIN, "LAZPY_REV": other})
         red("(f) the test app's source tag v1.7.0", "lacks the test app's sentence", "9 source",
             change=edit_source("at the tag v1.0.0.", "at the tag v1.7.0."))
         red("(g) 'new in this release' left in", "says 'new in this release'", "9 source",
