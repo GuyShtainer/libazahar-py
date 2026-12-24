@@ -788,3 +788,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-24	laz-2500 core review fixes	phase-25	ab57389f0ba454c9d	sonnet	build	process	23:09	23:14	0.08	transcript
 2026-12-24	laz-2400 lane D second half	phase-24	ad8ddb288ee5d2bf0	sonnet	build	process	23:13	23:14	0.03	transcript
 2026-12-24	laz-2500 step P3, rewind repeats the controls	phase-25	aed9fb01b687fd1c5	sonnet	build	process	23:13	23:16	0.05	transcript
+2026-12-24	laz-2600 lane C1, set values and start flags	phase-26	a0e5160655be8939b	sonnet	build	process	23:13	23:21	0.13	transcript
+2026-12-24	laz-2500 last lanes of phase 25 briefed, C1 read and merged, records, lessons	phase-25	main	opus	main	process	23:18	23:23	0.08	date

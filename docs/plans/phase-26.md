@@ -109,7 +109,7 @@ A verb only where a session gains something. **One verb `set` for all small cont
 4. *Controls:* lid, battery, slider, steps, mute and cheats go back through **phase 25's step P3**. Freezes are the holder's work, because rewind undoes their writes, not the freeze: those made after F are removed, those removed after F are put back.
 5. It is refused while a film is being recorded ("stop the recording first"), runs no extra frame, and answers with the frame, the segment and `stale`.
 
-**Protocol 9** only adds. An old client on a new session: every old request and reply keeps its fields. A new verb or start flag on a session of protocol 8: today's text, "... needs live protocol 9: restart the session: it runs older code", exit code 13. The viewers and `set` are refused while stopped in a frame; `backtrace` and `back` are not. Files go where `shot` puts its own, unless `FILE` names a place.
+**Protocol 9** only adds. An old client on a new session: every old request and reply keeps its fields. A new verb on a session of protocol 8: today's text, "... needs live protocol 9: restart the session: it runs older code", exit code 13. A new start flag there: exit code 2, as every earlier protocol does (corrected 2026-12-24, lane C1). The viewers and `set` are refused while stopped in a frame; `backtrace` and `back` are not. Files go where `shot` puts its own, unless `FILE` names a place.
 
 **Help texts** follow the legal note: "Applies the patch to a copy. Use it on an app you built or are allowed to change."; "replaced files"; "save the frame's textures".
 
