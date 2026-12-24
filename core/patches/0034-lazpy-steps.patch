@@ -1,0 +1,85 @@
+libazahar-py patch 0034: the step counter (lazpy_steps, a new file citra_libretro/lazpy/steps.cpp). PTM's pedometer
+state, step history and total step count read the set values; unset they answer as before. The values are not part of a
+save state and no serialize function changes. Applies on top of 0026 with fuzz 0, with or without 0027.
+
+--- /dev/null
++++ b/src/citra_libretro/lazpy/steps.cpp
+@@ -0,0 +1,31 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0034). Exports: lazpy_steps
++//
++// The step counter the guest reads from PTM: the total and the steps of each past hour. -1 leaves the core's own (no
++// total and not counting; the steps_per_hour setting). Kept outside save states. Call only between frames. Codes: 0 ok,
++// -1 not running, -3 bad value (below -1, or per_hour above 65535: the history holds 16 bits an hour).
++
++#include <mutex>
++
++#include "core/core.h"
++#include "core/hle/kernel/kernel.h"
++#include "core/hle/service/ptm/ptm.h"
++
++extern "C" int lazpy_steps(int32_t total, int32_t per_hour) {
++    try {
++        Core::System& system = Core::System::GetInstance();
++        if (!system.IsPoweredOn()) {
++            return -1;
++        }
++        std::scoped_lock lock{system.Kernel().GetHLELock()};
++        if (total < -1 || per_hour < -1 || per_hour > 0xFFFF) {
++            return -3;
++        }
++        Service::PTM::lazpy_steps_total = total;
++        Service::PTM::lazpy_steps_per_hour = per_hour;
++        return 0;
++    } catch (...) {
++        return -1;
++    }
++}
+--- a/src/core/hle/service/ptm/ptm.cpp
++++ b/src/core/hle/service/ptm/ptm.cpp
+@@ -73,7 +73,8 @@
+ 
+     IPC::RequestBuilder rb = rp.MakeBuilder(2, 0);
+     rb.Push(ResultSuccess);
+-    rb.Push(ptm->pedometer_is_counting);
++    // libazahar-py (patch 0034): counting once lazpy_steps set a total.
++    rb.Push(lazpy_steps_total >= 0 || ptm->pedometer_is_counting);
+ 
+     LOG_DEBUG(Service_PTM, "(STUBBED) called");
+ }
+@@ -87,7 +88,10 @@
+     ASSERT_MSG(sizeof(u16) * hours == buffer.GetSize(),
+                "Buffer for steps count has incorrect size");
+ 
+-    const u16_le steps_per_hour = Settings::values.steps_per_hour.GetValue();
++    // libazahar-py (patch 0034): the value of lazpy_steps when set.
++    const u16_le steps_per_hour = lazpy_steps_per_hour >= 0
++                                      ? static_cast<u16>(lazpy_steps_per_hour)
++                                      : Settings::values.steps_per_hour.GetValue();
+     for (u32 i = 0; i < hours; ++i) {
+         buffer.Write(&steps_per_hour, i * sizeof(u16), sizeof(u16));
+     }
+@@ -105,7 +109,8 @@
+ 
+     IPC::RequestBuilder rb = rp.MakeBuilder(2, 0);
+     rb.Push(ResultSuccess);
+-    rb.Push<u32>(0);
++    // libazahar-py (patch 0034): the total of lazpy_steps when set.
++    rb.Push<u32>(lazpy_steps_total >= 0 ? static_cast<u32>(lazpy_steps_total) : 0);
+ 
+     LOG_WARNING(Service_PTM, "(STUBBED) called");
+ }
+--- a/src/core/hle/service/ptm/ptm.h
++++ b/src/core/hle/service/ptm/ptm.h
+@@ -20,6 +20,10 @@
+ /// Id of the SharedExtData archive used by the PTM process
+ constexpr std::array<u8, 12> ptm_shared_extdata_id = {0, 0, 0, 0, 0x0B, 0, 0, 0xF0, 0, 0, 0, 0};
+ 
++// libazahar-py (patch 0034): the step counter set by lazpy_steps, -1 = not set. Not part of a save state.
++inline s32 lazpy_steps_total = -1;
++inline s32 lazpy_steps_per_hour = -1;
++
+ /// Charge levels used by PTM functions
+ enum class ChargeLevels : u32 {
+     CriticalBattery = 1,

@@ -1,0 +1,43 @@
+libazahar-py patch 0032: the 3D slider while the game runs (lazpy_slider, a new file citra_libretro/lazpy/slider.cpp).
+It sets the factor_3d setting, which the input service copies to the guest at each pad tick; -1 gives the core option's
+value back. Applies on top of 0026 with fuzz 0.
+
+--- /dev/null
++++ b/src/citra_libretro/lazpy/slider.cpp
+@@ -0,0 +1,36 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0032). Exports: lazpy_slider
++//
++// The 3D slider while the game runs; the input service copies the setting to the guest at each pad tick. Call only
++// between frames. percent is 0..100, or -1 for the value the core option gave. Codes: 0 ok, -1 not running, -3 bad
++// value.
++
++#include <mutex>
++
++#include "citra_libretro/lazpy/fault.h"
++#include "common/settings.h"
++#include "core/core.h"
++#include "core/hle/kernel/kernel.h"
++
++extern "C" int lazpy_slider(int percent) {
++    try {
++        Core::System& system = Core::System::GetInstance();
++        if (!system.IsPoweredOn()) {
++            return -1;
++        }
++        std::scoped_lock lock{system.Kernel().GetHLELock()};
++        if (percent < -1 || percent > 100) {
++            return -3;
++        }
++        // Read at the first call, before anything here has written the setting.
++        static const u32 from_option = Settings::values.factor_3d.GetValue();
++        if (LAZPY_FAULT(slider)) {
++            return 0;
++        }
++        Settings::values.factor_3d = percent < 0 ? from_option : static_cast<u32>(percent);
++        return 0;
++    } catch (...) {
++        return -1;
++    }
++}
