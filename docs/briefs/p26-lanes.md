@@ -140,3 +140,17 @@ Build once in the worktree: `make` (host ABI 12) and the two test apps `testapp`
 `the source-built test app: run make testapp testapp-tone (needs devkitARM)`: GitHub's runners allow that skip and fail on another name.
 **Run on failure only once more.** A row that fails twice the same way is a finding with its log path, not a reason for a third try.
 Do not push, do not commit outside branch `p26-v`, do not start agents. Report: `/tmp/libazahar-py-p26-v-report.md`.
+
+## G: guide texts of phase 26 (about 50 calls, sonnet, words only)
+**Start:** worktree `.claude/worktrees/p26-g`, branch `p26-g`, from `p26` efe85f26. The main checkout is read-only for you. No emulator, no build: lane V runs the core at the same time.
+**Files, and no others:** `docs/USING.md`, `STATUS.md`, `README.md` (one line), `testapp/README*` only where a control of this phase is missing. Never `docs/map/`, `docs/status/`, `docs/progress.html`, `docs/storage/`: main writes those.
+**Sources, in this order:** the code on your branch (it wins), then "Text for the docs" / "Text for the user guide" in `docs/reviews/p26-c1-report.md`, `p26-c2-report.md`, `p26-c2b-report.md`, `p26-c3-report.md`, then `docs/plans/phase-26.md` sections 1, 2 and 6. Read `docs/map/rules.md` first. The later sections 12n to 12p of USING show the tone and the length wanted.
+1. **New sections** after 12p, numbered on from it: "Texture viewer", "Depth image", "Voices and stems", "Azahar's texture dump and custom textures". Each: what it is for in one sentence, one short Python example, the matching live command, what it refuses and with which error, its limits (texel budget, reasons in `skipped`, what the numbers in the labels mean). 12p already covers the raw calls: point to it, do not repeat it.
+   - The first of them carries this line word for word: "The pictures belong to the app's author. Save them from your own app."
+   - Custom textures: name the option, the folder and the three keys of `pack.json`. No packs, no links to any.
+   - `stems` refuses: a session or emulator with rewind on, a running recording, armed breakpoints or watchpoints (added after C3's report), and what else `_stems.py` `_check` lists. It drains a few frames, as a file state does.
+2. **2a:** `run --set` with its keys, the start flags, `--record`, `save_dir` in `--json`. **2b:** `set` and its keys, `record`, `backtrace`, `back` with `start --rewind[=EVERY,KEEP,MB]`, `textures`, `depth`, `stems`, `status`; protocol 9; an older session refuses each new command and flag with exit 2 and the restart text. **10a:** `set-at` and drain lines, what a load and a reset keep (the lid differs). **20:** every new public name, checked against `python/libazahar/__init__.py`.
+3. **Truth:** `STATUS.md` says what is proven today: Mac, fake emulator for the live commands; nothing of this phase on a real core yet, Windows and Linux not run. Mark these lines so that main finds them again when lane V's result is in: end each with `(p26: core run pending)`. Claim nothing more in USING.
+4. Check every command and signature you write against `--help` or the code, not against a report. A report that contradicts the code is a finding.
+**Gate:** `python3 -I tools/docs_check.py` exit 0; `python3 -m pytest -q -p no:cacheprovider tests/python/test_api.py` green. No other test.
+**Report:** `/tmp/libazahar-py-p26-g-report.md`: commit, gate lines, sections written, each place where a report and the code differ, claims with no committed test. Commit on `p26-g` only; no push, no agents. Reply in about 15 lines.
