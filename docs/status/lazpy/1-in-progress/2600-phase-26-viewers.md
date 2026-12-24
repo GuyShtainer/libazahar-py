@@ -42,6 +42,7 @@ The tests of the phase 26 entry pass on both machines, and USING has one section
 - 2026-12-25 00:17 the as-built review (opus a5dc89341955369ef, brief `docs/briefs/p26-asbuilt.md`) is running on 659d4f2e.
 - 2026-12-25 00:23 the as-built review is back (opus a5dc89341955369ef, `docs/reviews/p26-asbuilt-review.md`): ship with changes, 1 blocker (a freeze on an unmapped address ends a live session), 4 SHOULD, 5 NIT, all accepted. Brief of the one fix round: `docs/briefs/p26-fixes.md`; a re-check follows because of the blocker.
 - 2026-12-25 00:28 the fix round of the as-built review runs on `p26-fix` (sonnet a88f4483e8e9a80a5, `docs/briefs/p26-fixes.md`); then one opus re-check of the blocker.
+- 2026-12-25 00:38 the fix round is read and merged into `p26` (f32b4e0e, `docs/reviews/p26-fix-report.md`): "292 passed, 40 skipped in 176.63s", docs_check PASS, the live rows on the Mac's real core "14 passed in 11.48s" (runs/p26/v/fix-p26.log). The opus re-check runs (a0377baa2a42dea8d, `docs/briefs/p26-recheck.md`).
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:310`
