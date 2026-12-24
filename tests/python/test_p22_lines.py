@@ -24,18 +24,45 @@ def _addr2line(path, addresses: list) -> list:
     return places
 
 
-def test_u1_lines_agree_with_addr2line(elf_path):  # noqa: F811
-    lines = Lines(Code(elf_path))
-    addresses = sorted(_function_symbols(elf_path)) + [address - 1 for address in _return_addresses(elf_path)]
-    assert len(addresses) > 1300
+# The app's own DWARF 5 tables are all assembly and name one file twice (as file 0 and as file 1), so they cannot tell
+# which of the two an index means. Here every entry differs.
+_THREE_FILES = """
+    .file 0 "/src" "zero.s"
+    .file 1 "one.s"
+    .file 2 "two.s"
+    .global _start
+_start:
+    .loc 1 10
+    nop
+    .loc 2 20
+    nop
+    .loc 0 30
+    nop
+"""
+
+
+def _compare(path, addresses: list) -> int:
+    """Assert that ``Lines`` and addr2line say the same at every address; how many of them have a line."""
+    lines = Lines(Code(path))
     wrong = []
     known = 0
-    for address, expected in zip(addresses, _addr2line(elf_path, addresses)):
+    for address, expected in zip(addresses, _addr2line(path, addresses)):
         place = lines.at(address)
         found = place and (posixpath.basename(place[0]), place[1])
         known += expected is not None
         if found != expected:
             wrong.append(f"{address:#x}: {found}, addr2line says {expected}")
+    assert not wrong, f"{len(wrong)} wrong, first: {wrong[:8]}"
+    return known
+
+
+def test_u1_lines_agree_with_addr2line(elf_path, tmp_path):  # noqa: F811
+    addresses = sorted(_function_symbols(elf_path)) + [address - 1 for address in _return_addresses(elf_path)]
+    assert len(addresses) > 1300
+    known = _compare(elf_path, addresses)
     print(f"U1 lines: {len(addresses)} addresses, {known} with a line")
     assert known > 1000
-    assert not wrong, f"{len(wrong)} wrong, first: {wrong[:8]}"
+
+    _run("as", "-gdwarf-5", "-o", str(tmp_path / "three.o"), stdin=_THREE_FILES)
+    _run("ld", "-Ttext=0x100000", "-o", str(tmp_path / "three.elf"), str(tmp_path / "three.o"))
+    assert _compare(tmp_path / "three.elf", [0x100000, 0x100004, 0x100008]) == 3
