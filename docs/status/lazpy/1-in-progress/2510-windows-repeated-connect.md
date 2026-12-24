@@ -1,0 +1,30 @@
+---
+id: laz-2510
+title: lazpy
+order: 2510
+kind: phase
+page: Windows only: an app that repeats a non-blocking TCP connect gets the wrong error
+hours: -
+---
+# A repeated TCP connect on Windows gives the app the wrong error
+
+## What it is
+An app that opens a non-blocking socket and calls connect again until it is through works on the Mac and fails on a Windows host. Windows answers the
+repeated call with other error numbers than a Mac or a 3DS, and the core passes them on unchanged. Reported by the native Gen-5 port on 2026-12-25.
+The fix is a small Windows-only core patch (`SOC_U::Connect`), on its own branch cut from `p26`.
+
+## Exit gate
+On the PC, a guest app that connects without blocking to a listener on the same PC gets EINPROGRESS, then EALREADY (or EISCONN at once), then EISCONN;
+to a closed port it gets ECONNREFUSED. The same app on the Mac gives the same words with the unchanged core. All patches apply with fuzz 0.
+
+## Evidence
+- 2026-12-25 01:43 measured on the PC with plain sockets (no emulator): the first connect gives 10035 (would block), a repeat while it is pending 10022 (invalid argument), a repeat once through 10056 (is connected). To a closed port, one call every 700 ms: 10035, 10022, 10022, 10035, 10022, 10022, with SO_ERROR 10061. So the app sees EAGAIN, then EINVAL, and a refusal never reaches it.
+
+## Pointers
+- Brief: `docs/briefs/p25-connect.md`
+- Lessons: the toolkit's learn skill, headless-host-run-lessons, last section
+
+## Lessons and notes
+- Plan: map 10035 from connect to EINPROGRESS; keep a "connect pending" mark in SocketHolder outside the saved state; while pending read SO_ERROR first and return it, then map 10022 to EALREADY; clear the mark when the connect ends. Windows only, connect only.
+- Workaround told to the app's session, not tried: poll for POLLOUT, then read SO_ERROR.
+- Taking it into 1.8.0 changes the patch series, so the Mac release core and its gates have to be made again. Unmerged until that is decided.
