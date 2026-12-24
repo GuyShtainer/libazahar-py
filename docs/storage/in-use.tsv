@@ -106,3 +106,10 @@ runs/p18	laz-1800 roadmap working notes	2026-12-24	roadmap phases closed
 runs/p19	laz-1900 phase 19 working notes and logs	2026-12-24	phase 19 closed
 .claude/worktrees/p20	laz-2000 phase 20 integration branch, step S0	2026-12-24	phase 20 is merged
 runs/p20	laz-2000 phase 20 working notes and logs	2026-12-24	phase 20 closed
+.claude/worktrees/p20-l1	laz-2000 phase 20 lane l1	2026-12-24	the lane is merged into p20
+.claude/worktrees/p20-l2	laz-2000 phase 20 lane l2	2026-12-24	the lane is merged into p20
+.claude/worktrees/p20-l3	laz-2000 phase 20 lane l3	2026-12-24	the lane is merged into p20
+.claude/worktrees/p20-l4	laz-2000 phase 20 lane l4	2026-12-24	the lane is merged into p20
+.claude/worktrees/p20-l5	laz-2000 phase 20 lane l5	2026-12-24	the lane is merged into p20
+.claude/worktrees/p20-l6	laz-2000 phase 20 lane l6	2026-12-24	the lane is merged into p20
+.claude/worktrees/p19-1903	laz-1903 fast pictures on Windows	2026-12-24	the lane is merged

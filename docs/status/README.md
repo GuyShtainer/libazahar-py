@@ -3,12 +3,10 @@ asof: 2026-12-24 20:51
 ---
 # libazahar-py status: read this first
 
-A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a Python layer. Public GPLv3, always
-publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md`.
+A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a Python layer. Public GPLv3, always publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md`.
 
 ## Now
-- v1.6.0 is published on GitHub (2026-12-24): emulated cameras, NFC tags, local wireless between 2 to 8 copies, audio
-  capture on the Mac, saved states that follow their folder, Linux, and one live step that holds touch, sticks and
+- v1.6.0 is published on GitHub (2026-12-24): emulated cameras, NFC tags, local wireless between 2 to 8 copies, audio capture on the Mac, saved states that follow their folder, Linux, and one live step that holds touch, sticks and
   buttons together.
 - The published version passed on GitHub's Windows machines, on a GitHub Mac with the released files, and as a fresh
   install on the PC (1663 passed, 0 failed). Not run: a build from source on a GitHub Mac, none was free.
@@ -18,7 +16,7 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 ## Next
 - Nine phases for every remaining gap, planned, reviewed and revised on 2026-12-24 (`docs/plans/roadmap-2.md`): measure first; callbacks and video;
   rewind; debugging tools; game patches; release 1.7.0; one core rebuild (lid, battery, POWER, single sound channels); viewers; release 1.8.0.
-- Now: phase 19's PC timings are in (pictures and file states are slow on Windows, laz-1903 and 1904); phase 20's base and the plan of phase 22 are written; the rest waits for the usage limit (Dec 28, 14:00).
+- Now: phase 19's PC timings are in (pictures and file states are slow on Windows, laz-1903 and 1904); phase 20's base and the plan of phase 22 are written; phase 20's six build lanes, the picture fix and the review of phase 22 run side by side.
   First answers: saving a state did not change the run (Mac and PC); a changed instruction in a running app takes effect only after a breakpoint is added and removed (Mac and PC).
 - Fixed on `main`, goes out with 1.7.0: the memory search skipped the linear heap, an area every app uses.
 
@@ -38,11 +36,13 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 ### libazahar-py (`docs/status/lazpy/`)
 - in-progress: `docs/status/lazpy/1-in-progress/500-phase-5-user-asks.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1900-phase-19-measure-first.md`
+- in-progress: `docs/status/lazpy/1-in-progress/1902-live-call-can-hang.md`
+- in-progress: `docs/status/lazpy/1-in-progress/1903-picture-40-ms-on-windows.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2000-phase-20-everyday-scripting.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2200-phase-22-debugger.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2300-phase-23-patches-and-cia.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2500-phase-25-core-rebuild.md`
-- files: 0 in `3-waiting-on-guy/`, 7 in `4-not-started/`, 134 in `5-done/`, 0 in `6-parked/`
+- files: 0 in `3-waiting-on-guy/`, 5 in `4-not-started/`, 134 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)
