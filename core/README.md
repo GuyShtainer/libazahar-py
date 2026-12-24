@@ -41,6 +41,16 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0023-lazpy-net.patch` | Local wireless through the host: exports `lazpy_net_enable`, `lazpy_net_take`, `lazpy_net_put`, `lazpy_net_state` in the new file `citra_libretro/lazpy_net.cpp`. What the app's wireless service sends waits in an outbox (512 packets or 1 MiB) and the host hands in what other copies sent. While enabled, a client learns that its host left or ejected it, the other clients learn who left, a spectator hears every node, an ejected client can join again at once, and clients that join together get their own node ids. `lazpy_net_put` refuses app data that names a size outside 14 to 1492 bytes and beacons outside 12 to 1024 bytes. Off until enabled; Download Play never uses it; the state format is unchanged |
 | `0025-lazpy-state-paths.patch` | On a state load, the SD, NAND, save-data and ext-data folder paths are moved into this process's own user folder (`src/common/lazpy_rebase.h`), so a restored guest opens new files in its own workdir. The save side and the state format are unchanged: a state file still holds the saver's full workdir path |
 | `0026-lazpy-base.patch` | The base of lazpy.6: every `.cpp` in `citra_libretro/lazpy/` is part of the build; `lazpy/fault.h` (fault switch, off in a released core) and `lazpy/hooks.h` (what the parts share); reading and writing the Application slot of the applet manager; the `.def` gains the names of `core/EXPORTS` that are newer than lazpy.5 |
+| `0027-lazpy-lid-battery.patch` | Lid and battery: exports `lazpy_lid_set`, `lazpy_lid_get`, `lazpy_battery_set`, `lazpy_battery_get`. The battery is written to the shared page, which PTM reads too. |
+| `0028-lazpy-power.patch` | POWER button: export `lazpy_power_press`, which sends the button notice and then the order to close. |
+| `0029-lazpy-voices.patch` | Sound channels: exports `lazpy_voice_mask` (muted voices stay out of the mix) and `lazpy_voice_table`. |
+| `0030-lazpy-textures.patch` | The textures and render targets that a frame's draws use (`lazpy_tex_watch`, `lazpy_tex_frame`, `lazpy_tex_list`) and a read of guest memory by physical address (`lazpy_read_phys`). |
+| `0031-lazpy-drain.patch` | `lazpy_drain`: finishes pending work before a state is loaded, without a save. |
+| `0032-lazpy-slider.patch` | `lazpy_slider`: the 3D slider while the program runs. |
+| `0034-lazpy-steps.patch` | `lazpy_steps`: the step counter and its history. |
+| `0035-lazpy-cycles.patch` | `lazpy_cycles`: the emulated cycle counter. |
+| `0038-lazpy-cheats.patch` | `lazpy_cheat_count`, `lazpy_cheat_get`, `lazpy_cheat_set`: cheats on and off while running. |
+| `0040-lazpy-sleep.patch` | Sleep messages to the program when the lid closes and opens; no new export. The rule is in `sleep_rule.h`, tested by `make test-sleep-rule AZ_SRC=<patched source>`. |
 
 There is no 0024, on purpose: the number stays unused.
 

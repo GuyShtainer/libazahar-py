@@ -412,3 +412,11 @@ clean:
 .PHONY: all win64 check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc testapp-uds testapp-sdopen testapp-files clean
 
 endif
+
+# The sleep rule of core patch 0040 as a plain program. AZ_SRC is the unpacked, patched Azahar source (the folder that
+# holds src/); not part of test-host, because a host build does not need the source.
+test-sleep-rule: tests/host/lazpy_sleep_rule_test.cpp
+	@mkdir -p build
+	c++ -std=c++20 -Wall -Wextra -Werror -I"$(AZ_SRC)/src/citra_libretro/lazpy" $< -o build/lazpy-sleep-rule
+	build/lazpy-sleep-rule
+.PHONY: test-sleep-rule
