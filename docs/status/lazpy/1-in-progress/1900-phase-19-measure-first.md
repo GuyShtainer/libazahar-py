@@ -26,6 +26,7 @@ Each row of the phase 19 table has its answer and log in docs/research, and sect
   identical pictures. The screen still shows the flat game at that frame, so a run waits 180 more. A raw state there is 12,589,071 bytes, not the 3.9 MB of the plan. Loaded Mac: no speed figure counts.
 - 2026-12-24 20:02 the review is in (`docs/reviews/p19-review.md`): go with changes, 1 blocker, 12 SHOULD, 7 NIT, all accepted. The blocker: reading guest memory flushes the GPU cache, so the control
   runs of "does saving change the run" were flushed too and the test could pass on a real difference. The planner's one revision started (opus, ad17784802b8f739a).
+- 2026-12-24 20:06 the plan is revised (Rev 1, `docs/plans/phase-19.md`), the green light. First four lanes: D docs, B shared tools, W code writes, P the PC tree (`docs/briefs/p19-lanes.md`).
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:146`

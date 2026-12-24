@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-24 20:02
+asof: 2026-12-24 20:06
 ---
 # libazahar-py status: read this first
 
@@ -18,7 +18,7 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 ## Next
 - Nine phases for every remaining gap, planned, reviewed and revised on 2026-12-24 (`docs/plans/roadmap-2.md`): measure first; callbacks and video;
   rewind; debugging tools; game patches; release 1.7.0; one core rebuild (lid, battery, POWER, single sound channels); viewers; release 1.8.0.
-- Now, side by side: the revision of the phase 19 plan (measure first) and the review of the phase 20 plan (callbacks, freeze, keys, video). The real 3D scene for the speed tests still loads (checked 2026-12-24).
+- Now, side by side: phase 19 is being built and measured, the phase 20 plan (callbacks, freeze, keys, video) is in review, and the legal check for phases 23 and 26 runs. The real 3D scene for the speed tests still loads (checked 2026-12-24).
 - Fixed on `main`, goes out with 1.7.0: the memory search skipped the linear heap, an area every app uses.
 
 ## Features
@@ -39,8 +39,9 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 - in-progress: `docs/status/lazpy/1-in-progress/1900-phase-19-measure-first.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2000-phase-20-everyday-scripting.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2200-phase-22-debugger.md`
+- in-progress: `docs/status/lazpy/1-in-progress/2300-phase-23-patches-and-cia.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2500-phase-25-core-rebuild.md`
-- files: 0 in `3-waiting-on-guy/`, 5 in `4-not-started/`, 134 in `5-done/`, 0 in `6-parked/`
+- files: 0 in `3-waiting-on-guy/`, 4 in `4-not-started/`, 134 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)

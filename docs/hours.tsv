@@ -671,3 +671,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-24	laz-1900 scene probe read and filed	phase-19	main	opus	main	process	20:01	20:01	0.02	date
 2026-12-24	laz-1900 review of the phase 19 plan	phase-19	aa314f215ed22cfd8	opus	review	process	19:56	20:01	0.09	task duration 332 s
 2026-12-24	laz-1900 review read, revision sent, records	phase-19	main	opus	main	process	20:01	20:02	0.02	date
+2026-12-24	laz-1900 revision of the phase 19 plan	phase-19	ad17784802b8f739a	opus	plan	process	20:02	20:05	0.05	task duration 168 s
+2026-12-24	laz-1900 lane briefs, published files unpacked, legal brief	phase-19	main	opus	main	process	20:05	20:06	0.03	date

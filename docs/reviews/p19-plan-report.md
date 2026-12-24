@@ -19,3 +19,9 @@ Gate: `python3 -I tools/map_check.py` OK. A grep of the tracked plan for private
 - That the test app is silent; that vram/linear are the only regions the flush touches.
 - The 15-minute guess for the Mac timing window.
 - Private plan: that the opening can be passed by the key pattern in it.
+
+# Revision (Rev 1, 2026-12-24)
+All findings of docs/reviews/p19-review.md taken; answers in section 9 of the plan. Private plan revised after its own review (all nine findings).
+Checked in the code for the revision: ReadBlock's flush (memory.cpp:213-221, 338-340), the raw save log line (host/state.c:667), the 0x4000000 read cap (_abi.py:97), watch_word written only with watch= (hooks.c:194-200),
+BootError -> exit 3 path (_cli.py:329), host sum in the Mac zip (20596f0bf419), console id rule (USING.md:649-651), scene.json format.
+Inferred: the 10-minute window, the PC loading the real scene, watch_word being inside domains().

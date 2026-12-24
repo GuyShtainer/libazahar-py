@@ -16,7 +16,7 @@ change (ABI 12).
 The tests of the phase 23 entry pass on both machines, the legal consult's conditions are met, and the help text names only file types that boot.
 
 ## Evidence
-none yet
+- 2026-12-24 20:06 the legal consult that opens this phase started (opus, ip-legal) on `docs/briefs/p23-legal.md`; it covers phase 26 too. No unencrypted-`.cxi` doubt is left (`docs/research/cxi-boot.md`).
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:217`
