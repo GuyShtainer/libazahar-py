@@ -60,6 +60,9 @@ EXIT_OF_REASON = {"stopped": 0, "idle": 0, "alone": 0, "exited": 10, "fault": 11
                   "console": 13, "boot-failed": 3, "bad-argument": 2}
 RESET_CAVEAT = ("this segment starts at a reset: the replay is a fresh boot with the SD card the reset copied, so it "
                 "matches only where a reset equals a boot from that SD")
+FREEZE_CAVEAT = ("a freeze is carried over a reset or load-state: its address must be mapped at frame 1 of the replay, "
+                 "else the replay stops with an error")
+STEMS_CAVEAT = "stems ran here: what its passes wrote to the SD card stays, and the replay does not run them"
 MOTION_FIELDS = ("accel_x", "accel_y", "accel_z", "gyro_x", "gyro_y", "gyro_z")
 GYRO_CAVEAT = ("the gyro replays only roughly (the core scales it by wall-clock frame time): compare gyro lines by sign, "
                "accel lines exactly (USING section 6b)")
@@ -468,6 +471,7 @@ class Holder:
                   f"core: {self.core}",
                   f"# caveat: {FIXED_INPUT_CAVEAT}",
                   *([f"# caveat: {RESET_CAVEAT}"] if reset_sd is not None else []),
+                  *([f"# caveat: {FREEZE_CAVEAT}"] if any(pair.startswith("freeze:") for pair in kept) else []),
                   "# frame buttons touch_x touch_y touch_down circle_x circle_y [cstick_x cstick_y [accel_x accel_y accel_z "
                   "gyro_x gyro_y gyro_z]]"]
         self.recipe = Recipe(self.dir / f"recipe-{self.segment}.txt", header, base)
@@ -747,7 +751,8 @@ class Holder:
         return self._rename_pair(top, bottom, total, f"do-{number:04d}-f{total:06d}", right[0] if right else None)
 
     def _run_steps(self, text: str, auto_shot: bool, label: Optional[str] = None, audio: bool = False) -> Dict[str, Any]:
-        """Compile and run one ``do`` and build its reply (D8). Raises what the emulator raises."""
+        """Compile and run one ``do`` and build its reply (D8). Raises what the emulator raises, except for a film that
+        fails while the emulator lives: that is an exit 13 reply."""
         comp = compile_steps(text, held=self.held, auto_shot=auto_shot)
         if not self.session.get("home") and any(isinstance(item, Buttons) and int(item) & int(Buttons.HOME) for _, item in comp.items):
             raise ArgumentError("the home step needs a session started with --home: start the session with --home")
@@ -766,6 +771,7 @@ class Holder:
         result = None
         ran = 0
         drains: List[Tuple[int, int]] = []
+        film_error: Optional[HostError] = None
         if self.parts is not None:
             self.parts.seen.clear()
         try:
@@ -781,10 +787,20 @@ class Holder:
             if ran > 0:
                 self.pending = []                           # the first frame ran with them
             raise
+        except HostError as exc:
+            if self.recording is None or self.emu.closed:
+                raise
+            film_error = exc                                # the film failed, not the emulator
+            drained = _length(self._drained(start_s, None))
+            ran = max(0, self._frames_before_error(exc, comp.frames + drained, start_s) - drained)
+            if ran > 0:
+                self.pending = []
         finally:
             drains = self._drained(start_s, result)
             self._after_run(ran, comp, held_before, start_s, label or text, number,
                             opened=_open_frame(result), drains=drains)
+        if film_error is not None:
+            return self._film_failed(film_error, comp, held_before, ran, number)
         frames = result.frames if result is not None else 0
         stopped = result.stopped_by if result is not None else "frames"
         if result is not None:
@@ -804,12 +820,7 @@ class Holder:
             if comp.shots and comp.shots[-1] > frames and (frames or self.have_frame):
                 shots.append(self._take_shot(number))
         elif complete:
-            if self.exact:
-                self.pending.extend(comp.trailing)          # applied at the start of the next frame run: the guest sees N whole frames
-            else:
-                for item in comp.trailing:
-                    self.emu.set_input(**_item_kwargs(item))
-            self.held = comp.held_after
+            self._end_of_steps(comp)
         if frames:
             self.have_frame = True
             self.stale = False
@@ -841,6 +852,34 @@ class Holder:
         else:
             self._guard_sd(reply)
         self._add_watch(reply)
+        return reply
+
+    def _end_of_steps(self, comp: Compiled) -> None:
+        """What follows the last frame of a whole ``do``: its trailing releases and the held input."""
+        if self.exact:
+            self.pending.extend(comp.trailing)              # applied at the start of the next frame run: the guest sees N whole frames
+        else:
+            for item in comp.trailing:
+                self.emu.set_input(**_item_kwargs(item))
+        self.held = comp.held_after
+
+    def _film_failed(self, exc: HostError, comp: Compiled, held_before: Held, ran: int, number: int) -> Dict[str, Any]:
+        """Drop the film that failed in a ``do`` after ``ran`` frames; the exit 13 reply. The session lives."""
+        try:
+            self._finish_recording()
+        except HostError as again:                          # a film says its failure once more when it is stopped
+            _log(f"holder: film dropped: {again}")
+        if ran == comp.frames:
+            self._end_of_steps(comp)
+        else:
+            self.held = _held_by(held_before, [pair for pair in comp.items if pair[0] <= ran])
+        if ran:
+            self.have_frame = True
+            self.stale = False
+        self.last_total = self.emu.frame_total
+        reply = {**self._error_reply(exc, 13), "op": "do", "session": self.name, "do": number, "frames": ran,
+                 "frame_total": self.last_total}
+        self._guard_sd(reply)
         return reply
 
     def _add_watch(self, reply: Dict[str, Any]) -> None:
@@ -1187,20 +1226,23 @@ class Holder:
 
     def _set(self, args: Dict[str, Any]) -> Dict[str, Any]:
         """``live set``: all pairs are checked, then applied one by one from the next frame on; each but ``textures``
-        is a ``set-at`` line of the recipe."""
+        is a ``set-at`` line of the recipe. A freeze of a range that is not mapped is exit 2 and the session lives."""
         pairs = args.get("pairs")
         if not isinstance(pairs, list) or not pairs or not all(isinstance(pair, str) for pair in pairs):
             raise ArgumentError("set needs KEY=VALUE pairs")
         settings = [_settings.parse(pair) for pair in pairs]
         self._refuse_while_stopped()
-        _settings.check(settings, self.emu)
-        self._flush_pending()
+        try:
+            _settings.check(settings, self.emu, now=True)
+            self._flush_pending()
 
-        def note(setting: _settings.Setting) -> None:
-            if setting.key != "textures":
-                self._note_change("set-at", _settings.resolved(self.emu, setting))
+            def note(setting: _settings.Setting) -> None:
+                if setting.key != "textures":
+                    self._note_change("set-at", _settings.resolved(self.emu, setting))
 
-        _settings.apply_all(self.emu, settings, after=note)
+            _settings.apply_all(self.emu, settings, after=note)
+        except GuestMemoryError as exc:
+            return {**self._error_reply(exc, 2), "op": "set", "session": self.name}
         return self._debug_reply("set", applied=pairs, frame=self._session_frame() + 1)
 
     def _record(self, args: Dict[str, Any]) -> Dict[str, Any]:
@@ -1279,7 +1321,7 @@ class Holder:
 
     def _stems(self, args: Dict[str, Any]) -> Dict[str, Any]:
         """``live stems``: ``Voices.stems``. Its state save drains frames as ``save-state`` does; the recipe says which,
-        also when a pass fails."""
+        also when a pass fails. Unless it was refused, it also says that stems ran, with no drain frames too."""
         self._refuse_while_stopped()
         folder = args.get("folder")
         if not isinstance(folder, str) or not folder:
@@ -1289,18 +1331,24 @@ class Holder:
                              "start a session without --rewind")
         assert self.recipe is not None
         self._flush_pending()
-        before, ran = self._session_frame(), False
+        before, ran, refused = self._session_frame(), False, False
         try:
             made = self.emu.voices.stems(folder, args.get("frames", 600))
             ran = True
+        except (ArgumentError, StateError, NeedsLazpyCore):
+            refused = True                                  # before the first pass
+            raise
         except HostError as exc:                            # e.g. a file that cannot be written: not the emulator's end
             if self.emu.closed:
                 raise
             return {**self._error_reply(exc, 13), "op": "stems", "session": self.name}
         finally:
             drained = 0 if self.emu.closed else self._session_frame() - before
-            if drained > 0:
-                self.recipe.comment(f"stems drain frames {before + 1}..{before + drained} not exact")
+            if drained > 0 or not refused:
+                self.recipe.comment(f"stems drain frames {before + 1}..{before + drained} not exact" if drained > 0
+                                    else f"stems ran at frame {before}, no drain frames")
+                if f"# caveat: {STEMS_CAVEAT}" not in self.recipe.comments():
+                    self.recipe.comment(f"caveat: {STEMS_CAVEAT}")
                 self._flush_recipe()
             if ran or drained > 0:
                 self._guest_moved()

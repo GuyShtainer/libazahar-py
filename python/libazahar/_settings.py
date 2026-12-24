@@ -151,9 +151,8 @@ def _set_slider(emu: "Emulator", setting: Setting) -> None:
 
 
 def _mute(emu: "Emulator", setting: Setting) -> None:
-    emu.voices.unmute()                          # the pair names the whole mask
-    if setting.value:
-        emu.voices.mute(*setting.value)
+    # the pair names the whole mask: one request, so a failure cannot leave all voices on
+    emu.voices._set(sum(1 << voice for voice in set(setting.value)))
 
 
 def _cheat(emu: "Emulator", setting: Setting) -> None:
@@ -182,10 +181,11 @@ CALLS: Dict[str, Callable[["Emulator", Setting], None]] = {
 }
 
 
-def check(settings: Sequence[Setting], emu: Optional["Emulator"]) -> None:
+def check(settings: Sequence[Setting], emu: Optional["Emulator"], *, now: bool = False) -> None:
     """Refuse, before anything is applied, what only the booted emulator knows: a cheat that is not loaded, a freeze
     target that does not resolve, ``off`` for one that will not be frozen by then. ``settings`` are in the order they
-    will be applied. With no emulator yet there is nothing to do: ``parse`` has checked the values."""
+    will be applied. With ``now`` they are applied at once, so a freeze's range must be mapped at this moment too
+    (GuestMemoryError). With no emulator yet there is nothing to do: ``parse`` has checked the values."""
     if emu is None:
         return
     freezer = _freeze._freezer(emu) if any(s.key == "freeze" for s in settings) else None
@@ -197,6 +197,8 @@ def check(settings: Sequence[Setting], emu: Optional["Emulator"]) -> None:
             elif setting.key == "freeze":
                 addr = emu._address(setting.name)
                 if setting.value is not None:
+                    if now:
+                        emu.memory.read(addr, len(setting.value))
                     frozen.add(addr)
                 elif addr in frozen:
                     frozen.discard(addr)

@@ -48,7 +48,7 @@ def test_u5_each_key_does_its_call_at_its_frame(fake) -> None:
         (3, "battery_set", (3, -1, -1)),            # frame 1: before the first part
         (7, "lid_set", (0,)), (7, "battery_set", (2, -1, -1)), (7, "battery_set", (-1, 1, -1)),
         (7, "battery_set", (-1, -1, 0)), (7, "power_press", ()), (7, "slider", (50,)), (7, "steps", (100, 7)),
-        (7, "voice_mask", (0,)), (7, "voice_mask", (0b1001,)), (7, "cheat_set", (0, 1)), (7, "tex_watch", (1,))]
+        (7, "voice_mask", (0b1001,)), (7, "cheat_set", (0, 1)), (7, "tex_watch", (1,))]
     assert [row for row in changes if row[1] == "write"] == \
         [(frame, "write", (0x100000, b"\x01\x02")) for frame in (7, 8, 9, 10)]     # frozen from the next part on
     assert fake._slider == 0.5 and fake.frame_total == 11

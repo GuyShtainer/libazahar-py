@@ -78,16 +78,47 @@ def calls(folder: Path) -> list:
     return json.loads((folder / "calls.json").read_text())
 
 
+def test_n1_a_name_that_starts_with_a_dash_stays_one_word(cli) -> None:
+    assert cli("live", "start", "q", cli.app, "--username=-Ash")[0] == 0
+    assert cli("live", "do", "q", "wait 2", "--embed", "none")[0] == 0
+    recipe = cli("live", "recipe", "q")[1]
+    assert "--username=-Ash" in recipe["command"], recipe
+
+
+def test_n2_a_line_separator_in_a_name_does_not_cut_the_recipe(cli) -> None:
+    assert cli("live", "start", "l", cli.app, "--username", "a\u2028b")[0] == 0
+    assert cli("live", "do", "l", "wait 2", "--embed", "none")[0] == 0
+    code, recipe = cli("live", "recipe", "l")
+    assert code == 0 and "a\u2028b" in recipe["command"], recipe
+
+
 def test_u7_set(cli) -> None:
     folder = started(cli, "s")
-    reply = live.attach("s").set({"cheat:two": False, "freeze:0x10000000": b"\x01\x02", "mute": "0,3", "textures": True})
+    reply = live.attach("s").set({"cheat:two": False, "freeze:0x10000000": b"\x01\x02", "mute": (0, 3), "textures": True})
     assert reply["applied"] == ["cheat:two=off", "freeze:0x10000000=0102", "mute=0,3", "textures=on"] and reply["frame"] == 4
-    assert calls(folder) == [["cheat_set", 1, 0], ["write", 0x10000000, "0102"], ["voice_mask", 0], ["voice_mask", 9],
+    assert calls(folder) == [["cheat_set", 1, 0], ["write", 0x10000000, "0102"], ["voice_mask", 9],
                              ["tex_watch", 1]]
     notes = [line for line in (folder / "recipe-1.txt").read_text().splitlines() if line.startswith("# set-at:")]
     assert notes == ["# set-at: 4 cheat:two=off", "# set-at: 4 freeze:0x10000000=0102", "# set-at: 4 mute=0,3"]
     code, reply = cli("live", "set", "s", "battery=1", "cheat:three=on")      # checked before the first is applied
-    assert code == 2 and "cheat:three=on" in reply["error"]["message"] and len(calls(folder)) == 5, reply
+    assert code == 2 and "cheat:three=on" in reply["error"]["message"] and len(calls(folder)) == 4, reply
+
+
+def test_b1_a_freeze_on_an_unmapped_address_applies_nothing(cli) -> None:
+    folder = started(cli, "u")
+    code, reply = cli("live", "set", "u", "battery=1", "freeze:0x00000000=00")
+    assert code == 2 and reply["error"]["class"] == "GuestMemoryError", reply
+    assert "freeze:0x00000000=00" in reply["error"]["message"] and not (folder / "calls.json").exists(), reply
+    assert cli("live", "status", "u")[0] == 0
+
+
+def test_s1_a_freeze_carried_over_a_reset_is_a_caveat(cli) -> None:
+    started(cli, "c")
+    live.attach("c").set({"freeze:0x10000000": b"\x01"})
+    assert cli("live", "reset", "c")[0] == 0 and cli("live", "do", "c", "wait 2", "--embed", "none")[0] == 0
+    recipe = cli("live", "recipe", "c")[1]
+    assert "1:freeze:0x10000000=01" in recipe["command"], recipe
+    assert any("mapped at frame 1" in caveat for caveat in recipe["caveats"]), recipe
 
 
 def test_u7_record(cli, tmp_path: Path) -> None:
@@ -100,6 +131,19 @@ def test_u7_record(cli, tmp_path: Path) -> None:
     assert code == 0 and (reply["recording"], reply["path"], reply["frames_recorded"]) == (False, film, 0), reply
     assert cli("live", "record", "f", film)[0] == 0 and cli("live", "stop", "f")[0] == 0     # the end stops the film
     assert [row[0] for row in calls(folder)] == ["record", "record_stop"] * 2
+
+
+def test_s2_a_film_that_fails_in_a_do_is_dropped_and_the_session_lives(cli, tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("LAZ_FAKE_STOP", "host_error")
+    monkeypatch.setenv("LAZ_FAKE_AT", "2")
+    assert cli("live", "start", "x", cli.app)[0] == 0
+    assert cli("live", "record", "x", tmp_path / "a.png")[0] == 0
+    code, reply = cli("live", "do", "x", "press A 3", "--embed", "none")
+    assert code == 13 and reply["frames"] == 2 and "recording failed" in reply["error"]["message"], reply
+    code, reply = cli("live", "record", "x", "--stop")
+    assert code == 2 and "no film" in reply["error"]["message"], reply
+    recipe = cli("live", "recipe", "x")[1]
+    assert recipe["frames"] == 2, recipe
 
 
 def test_u7_backtrace(cli) -> None:
@@ -148,6 +192,15 @@ def test_u7_stems(cli, tmp_path: Path, monkeypatch) -> None:
     assert cli("live", "start", "w", cli.app, "--rewind")[0] == 0
     code, reply = cli("live", "stems", "w", tmp_path / "no")
     assert code == 13 and "rewind points" in reply["error"]["message"] and not (tmp_path / "no").exists(), reply
+
+
+def test_s3_stems_without_drain_frames_is_in_the_recipe(cli, tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("LAZ_FAKE_DRAIN", "0")
+    folder = started(cli, "z")
+    assert cli("live", "stems", "z", tmp_path / "out", "--frames", "30")[0] == 0
+    assert "# stems ran at frame 3, no drain frames" in (folder / "recipe-1.txt").read_text().splitlines()
+    recipe = cli("live", "recipe", "z")[1]
+    assert recipe["frames"] == 3 and any("SD card stays" in caveat for caveat in recipe["caveats"]), recipe
 
 
 def test_u7_status_values(cli, monkeypatch) -> None:

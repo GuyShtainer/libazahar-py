@@ -28,6 +28,7 @@ import pytest
 import testapp_log
 from conftest import _missing
 from dsp_component import write_component
+from libazahar._apng import FPS_DEN
 from libazahar import Emulator, images
 from libazahar.emulator import sd_folder
 from test_live_session_live import MAIN
@@ -314,10 +315,16 @@ def test_v3_files(v3: Dict[str, Any]) -> None:
 
 
 def test_v3_film(v3: Dict[str, Any]) -> None:
-    assert v3["record"]["frames_recorded"] == 60
+    assert v3["record"]["frames_recorded"] == 60                    # the frames that ran while the film was on
     data = v3["film"].read_bytes()                                 # an animated PNG: acTL holds its frame count
-    pictures = struct.unpack_from(">I", data, data.index(b"acTL") + 4)[0]
-    assert data.startswith(b"\x89PNG") and pictures >= 1, pictures
+    assert data.startswith(b"\x89PNG")
+    at, covered = 8, 0                          # equal pictures are stored once and shown longer: add up the delays
+    while at < len(data):
+        length, kind = struct.unpack_from(">I4s", data, at)
+        if kind == b"fcTL":
+            covered += struct.unpack_from(">H", data, at + 8 + 20)[0] // FPS_DEN
+        at += 12 + length
+    assert covered == v3["record"]["frames_recorded"], covered
 
 
 def test_v3_log(v3: Dict[str, Any]) -> None:
