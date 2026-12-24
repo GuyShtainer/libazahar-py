@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-24 20:09 (main loop)
+As of: 2026-12-24 20:11 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,7 +10,9 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-1900: lane D, doc fixes (sonnet) | .claude/worktrees/p19-d | ace3ed33b76d08e0b | its report /tmp/libazahar-py-p19-d-report.md |
-| laz-1900: lane B, shared test tools (sonnet) | .claude/worktrees/p19-b | abe04d9ece12c0124 | its report /tmp/libazahar-py-p19-b-report.md |
+| laz-1900: lane T1, time of saving and loading states (sonnet) | .claude/worktrees/p19-t1 | ac0f05b1289b3852d | its report /tmp/libazahar-py-p19-t1-report.md |
+| laz-1900: lane T2, does saving change the run (sonnet) | .claude/worktrees/p19-t2 | ac73cdf8d7528cf8c | its report /tmp/libazahar-py-p19-t2-report.md |
+| laz-1900: lane T3, cost of a picture per frame (sonnet) | .claude/worktrees/p19-t3 | ac7e9a81c56a1b584 | its report /tmp/libazahar-py-p19-t3-report.md |
 | laz-1900: lane P, the PC tree (sonnet) | PC: D:/lazpy/p8/p19 | a30b11cca93a29c40 | its report /tmp/libazahar-py-p19-p-report.md |
 | laz-2300: legal consult for phases 23 and 26 (opus) | main checkout, no commit | a39cab75cc8d70e88 | docs/research/legal-phase-23-26.md is written |
 | laz-2000: the one revision of the phase 20 plan (opus) | main checkout, no commit: docs/plans/phase-20.md | a73e41b59305411a7 | it replies; the plan says rev 2 |
@@ -21,7 +23,7 @@ laz-500 stays open for asks from other projects. No job runs on GitHub.
 ## Next steps, in order
 Limits for this session (Guy 2026-12-24 19:45): "I give you 1 more expensive agent and 6 more cheap ones. So you can plan and do phases in parallel": 2 opus and
 12 sonnet or haiku at once. Keep both opus slots on real work.
-1. Phase 19 (docs/plans/phase-19.md, section 6): merge lane D first, then B (W is merged); then dispatch T1 to T3 (sonnet), then the PC run. The Mac timing window needs Guy's word that the Mac is free.
+1. Phase 19 (docs/plans/phase-19.md, section 6): merge lane D as soon as it reports (S0's docs step and L5 of phase 20 wait for it), then T1 to T3; then the PC run (W and B are merged). The Mac timing window needs Guy's word that the Mac is free.
    The private test runs last on the PC; its Rev 2 section wins (runs/p19/side-test-plan.md). Guy gave his word on temporary pictures (20:07).
 2. When the phase 20 revision is back: search it for private words, commit, do step S0 on branch `p20`, then its six lanes.
    Guy's test rule for every brief: each test is necessary, the set is minimal, and it starts from the quickest state (load a saved state, do not walk twice).

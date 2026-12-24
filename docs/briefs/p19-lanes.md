@@ -33,3 +33,19 @@ Model: `MAIN/runs/p17/pc13/` (lock, room check, guard; copy them and change the 
 folders of the project that owns the scene, and link or copy it there on the PC. Not found: stop, say so, and leave the real scene out. Never list or open `C:\lazpy\games-private`, NAND backups or key files.
 Do not touch `D:/lazpy/tools`, the PC's shared install, WSL, or another project's running programs. No restart.
 Then one quickstart boot on the published core. Hand back the sums, the free RAM and commit you saw, and whether the real scene's files are complete.
+
+# laz-1900: the three measuring scripts (T1, T2, T3)
+"All lanes" above holds word for word. Worktrees `.claude/worktrees/p19-t1`, `-t2`, `-t3` exist (from a main that has `tools/scenes.py` and `tools/quiet_run.py`; how to use them: `docs/reviews/p19-b-report.md`, "For users").
+Read the plan's section 2, the shared parts of 3, your own row, section 4 and your line in section 6. You touch only the one script of your line and your folder under `MAIN/runs/p19/mac/`.
+
+**Guy's rule for tests (2026-12-24): each one is necessary, the set is minimal, and it starts from the quickest state.** So: run your planted fault once, your real or rehearsal run once, and nothing "to be sure".
+Develop against `testapp-3d` (a boot of seconds); take `REAL` only for the last run. A pure helper needs a unit test only if a mistake in it would not show in the planted fault. Tell apart what you measured and what you infer.
+- The scripts also run on Windows (Python 3 on the PC): no shell calls, `pathlib` paths, no Mac-only module. Say that this is untested.
+- `REAL` = `MAIN/runs/p19/scene/scene.json`, read only. Its work folders hold the game file: delete them at the end of each run, also after an error.
+- The JSON holds sums of core, host and app, the machine, `quiet` or `loaded`, and every raw number. Print a short table a person can read, then the one verdict line.
+
+**T1 (M1, `tools/state_times.py`).** Planted: `--plant slow --rounds 3 --scene testapp-3d`; both limits must fail. Then one rehearsal with `--rounds 2` on both scenes. No timing from it counts; hand back how long the
+whole command took, so that the quiet window can be sized.
+**T2 (M2, `tools/save_effect.py`).** Planted: only N1, N2 and F, scene `testapp-3d`; the report must name the poked block. Then the real run of the plan, once, with all three scenes: this one counts, on a loaded Mac too.
+If N1 and N2 differ in a scene, do not loosen the comparison: report the first difference and stop. Hash in 64 KB blocks without holding all copies of memory at once.
+**T3 (M3, `tools/picture_cost.py`).** Planted: `--plant slow --repeats 1 --scene testapp-3d`; way (c) must fail. Then one rehearsal with `--repeats 1` on both scenes. Same hand-back as T1.

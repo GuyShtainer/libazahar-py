@@ -676,3 +676,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-24	laz-2000 review of the phase 20 plan	phase-20	a32fd8bb0887626e5	opus	review	process	20:00	20:06	0.11	task duration 385 s
 2026-12-24	laz-2000 review read, revision sent, tests of 19 trimmed	phase-20	main	opus	main	process	20:07	20:08	0.05	date
 2026-12-24	laz-1900 lane W: code writes, script and Mac run	phase-19	af940a81f3bb57490	sonnet	measure	build	20:06	20:08	0.03	task duration 102 s
+2026-12-24	laz-1900 lane B: shared scenes and quiet runner	phase-19	abe04d9ece12c0124	sonnet	build	build	20:06	20:10	0.06	task duration 220 s
+2026-12-24	laz-1900 lanes W and B read and merged, briefs of T1-T3	phase-19	main	opus	main	process	20:08	20:11	0.05	date
