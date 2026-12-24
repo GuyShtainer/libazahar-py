@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-24 19:57 (main loop)
+As of: 2026-12-24 20:00 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -11,7 +11,7 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 |---|---|---|---|
 | laz-1900: fresh review of the phase 19 plan (opus, read-only) | main checkout, no commit: docs/reviews and runs/p19/side-test-review.md | aa314f215ed22cfd8 | its report in docs/reviews is written |
 | laz-1900: does the real 3D scene still load, two tries (sonnet) | runs/p19/scene, Mac lock p19-scene | a12b951dd38122b05 | runs/p19/scene/report.md is written |
-| laz-2000: the plan of phase 20, everyday scripting (opus, read-only) | main checkout, no commit: the phase 20 plan in docs/plans | a73e41b59305411a7 | its report /tmp/libazahar-py-p20-plan-report.md is written |
+| laz-2000: fresh review of the phase 20 plan (opus, read-only) | main checkout, no commit: docs/reviews | a32fd8bb0887626e5 | its report in docs/reviews is written |
 
 laz-500 stays open for asks from other projects. No job runs on GitHub or the PC.
 
@@ -20,7 +20,7 @@ Limits for this session (Guy 2026-12-24 19:45): "I give you 1 more expensive age
 12 sonnet or haiku at once. Keep both opus slots on real work.
 1. When the review is back: commit it, then send it to the phase 19 planner (ad17784802b8f739a, SendMessage) for the one revision, with the scene probe's report and
    docs/research/cxi-boot.md (row M4 is answered, so lane X goes) and laz-1901 (Python differs from v1.6.0). The private findings go by path only.
-2. When the phase 20 plan is back: move its report into docs/reviews, search the plan for private words, commit, one fresh opus review (model it on docs/briefs/p19-review.md), its planner's one revision.
+2. When the phase 20 review is back: commit it, then send it to the phase 20 planner (a73e41b59305411a7, SendMessage) for the one revision.
 3. Build and measure by the plans' lanes, 19 and 20 side by side; 19's doc fixes merge before any lane of 20. One timing run at a time per machine, with nothing else on it. The PC must be on.
 4. The next opus slot that frees up: the ip-legal consult for phases 23 and 26, then the plan of phase 22 (docs/research/gdb-packets.md, docs/research/unwind-tables.md, the notes in item 2200),
    then 21 once phase 19's state times are in.
@@ -35,7 +35,7 @@ The full list is generated into `docs/status/README.md`.
 
 ## Pointers
 - Items: 1900, 2000, 2200 and 2500 in this folder. Roadmap: docs/plans/roadmap-2.md. Open gaps: docs/research/feature-gap-2.md.
-- Plan and review brief of 19: docs/plans/phase-19.md, docs/briefs/p19-review.md. Brief of 20: docs/briefs/p20-plan.md. Working notes: runs/p19 (not in git; nothing private in it ever goes into a tracked file).
+- Plan and review brief of 19: docs/plans/phase-19.md, docs/briefs/p19-review.md. Plan and review brief of 20: docs/plans/phase-20.md, docs/briefs/p20-review.md. Working notes: runs/p19 (not in git; nothing private in it ever goes into a tracked file).
 - Guy's words on the roadmap: docs/status/lazpy/5-done/1800-roadmap-remaining-gaps.md.
 - The last release's scripts: runs/p17. State fixtures: runs/release-fixtures (Mac), D:/lazpy/p8/p17pre/fix (PC).
 - live-remote-out/ in the repo root is another project's; leave it.

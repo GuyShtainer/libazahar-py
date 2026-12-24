@@ -665,3 +665,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-24	laz-2200 and laz-1900 results filed, review brief	phase-19	main	opus	main	process	19:54	19:56	0.05	date
 2026-12-24	laz-1900 cxi boot measured	phase-19	main	opus	main	process	19:56	19:57	0.02	date
 2026-12-24	laz-1900 lessons, handoff, status page	phase-19	main	opus	main	process	19:57	19:57	0.03	date
+2026-12-24	laz-2000 plan of phase 20	phase-20	a73e41b59305411a7	opus	plan	process	19:45	19:59	0.23	task duration 815 s
+2026-12-24	laz-2000 plan read, review brief, records	phase-20	main	opus	main	process	19:59	20:00	0.03	date

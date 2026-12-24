@@ -17,10 +17,11 @@ The tests of the phase 20 entry pass on the Mac and on Windows; a run with no ca
 
 ## Evidence
 - 2026-12-24 19:46 the planner started (opus, a73e41b59305411a7) on `docs/briefs/p20-plan.md`, side by side with phase 19.
+- 2026-12-24 20:00 the plan is written (`docs/plans/phase-20.md` rev 1, 12 to 16 h, six lanes after one shared step); the fresh review started (opus, a32fd8bb0887626e5).
 
 ## Pointers
-- Plan section: `docs/plans/roadmap-2.md:163`
-- Review: none yet (the roadmap's: `docs/reviews/roadmap-2-review.md`)
+- Plan: `docs/plans/phase-20.md`; its report `docs/reviews/p20-plan-report.md`; roadmap section `docs/plans/roadmap-2.md:163`
+- Review: running, brief `docs/briefs/p20-review.md`
 
 ## Lessons and notes
 - Planned beside phase 19 since Guy raised the agent limits (2026-12-24 19:45). Phase 19 decides only whether video takes every frame.
