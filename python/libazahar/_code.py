@@ -34,6 +34,7 @@ class Code:
     def __init__(self, path: Path) -> None:
         """Raises ``ArgumentError`` naming ``path`` when the file cannot be read, is not an ELF32 little-endian ARM
         file, has no symbol table, or has a header, section or name that lies outside it."""
+        self.path = path
         try:
             data = Path(path).read_bytes()
         except OSError as exc:
@@ -63,9 +64,13 @@ class Code:
     def kind_at(self, addr: int) -> str:
         """``"arm"``, ``"thumb"`` or ``"data"`` for an address of ``.text``; ``"arm"`` outside it or with no mark."""
         index = bisect_right(self._mark_addrs, addr) - 1
-        if index < 0 or not self._text_start <= addr < self._text_end:
+        if index < 0 or not self.covers(addr):
             return "arm"
         return self._mark_kinds[index]
+
+    def covers(self, addr: int) -> bool:
+        """Whether ``addr`` lies in ``.text``, the only section ``kind_at`` knows."""
+        return self._text_start <= addr < self._text_end
 
     def label(self, addr: int) -> Optional[str]:
         """``"name"`` or ``"name+0x4"`` for ``addr`` (bit 0 ignored), None outside every function."""

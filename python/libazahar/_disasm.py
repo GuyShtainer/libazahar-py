@@ -36,8 +36,8 @@ def disassemble(read: Callable[[int, int], bytes], addr: int, count: int, code: 
                 thumb: Optional[bool]) -> Tuple[Instruction, ...]:
     """Up to ``count`` (1..4096) instructions from ``addr`` (bit 0 ignored) of the memory ``read(addr, n)``.
 
-    With ``code`` its marks choose ARM, Thumb or data at each address and ``thumb`` is not looked at; without it,
-    ``thumb`` true means Thumb, else ARM. The list is shorter than ``count`` where it reaches an unmapped page.
+    In the ``.text`` of ``code`` its marks choose ARM, Thumb or data and ``thumb`` is not looked at; elsewhere, or
+    without ``code``, ``thumb`` true means Thumb, else ARM. The list is shorter than ``count`` where it reaches an unmapped page.
     Raises ``ArgumentError`` for a bad ``count`` or without capstone, ``GuestMemoryError`` when ``addr`` is unmapped.
     """
     try:
@@ -68,7 +68,7 @@ def disassemble(read: Callable[[int, int], bytes], addr: int, count: int, code: 
             chunk = block[at - addr:at - addr + 4]
         if not chunk:
             break
-        if code is not None:
+        if code is not None and code.covers(at):
             kind = code.kind_at(at)
         else:
             kind = "thumb" if thumb else "arm"

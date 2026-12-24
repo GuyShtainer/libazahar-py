@@ -48,6 +48,19 @@ def test_u2_code_literals_thumb_and_patched_bytes(elf_path):  # noqa: F811
     assert found["bp_target"][-1].text == f".word 0x{symbols['__bss_start__'].addr:08x}"
 
 
+def test_u2_outside_text_the_caller_chooses_the_mode(elf_path):  # noqa: F811
+    pytest.importorskip("capstone", reason="capstone is not installed")
+    code = Code(elf_path)
+    outside = 0x08000000
+    assert not code.covers(outside)
+
+    def read(addr: int, size: int) -> bytes:
+        return (b"\x70\x47" * 4)[:size]            # Thumb "bx lr", twice in every word
+
+    assert [(one.size, one.text) for one in disassemble(read, outside, 2, code, True)] == [(2, "bx lr")] * 2
+    assert disassemble(read, outside, 1, code, None)[0].size == 4
+
+
 def test_u2_without_capstone_the_error_names_the_extra(monkeypatch):
     monkeypatch.setitem(sys.modules, "capstone", None)
 

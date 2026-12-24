@@ -103,8 +103,7 @@ class Lines:
                     if following > start:
                         ranges[start] = (following, place)
         except _Damaged as exc:
-            path = getattr(self._code, "path", "the ELF")
-            raise ArgumentError(f"{path}: damaged .debug_line: {exc}") from exc
+            raise ArgumentError(f"{self._code.path}: damaged .debug_line: {exc}") from exc
         self._starts = sorted(ranges)
         self._ranges = [ranges[start] for start in self._starts]
 
