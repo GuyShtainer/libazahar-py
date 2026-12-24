@@ -78,6 +78,7 @@ class Session:
         self.gone = False                                   # the client closed its end
         self.crashed = False                                # the guest raised GuestError
         self.dead = False                                   # the worker is gone: nothing can be cleaned up
+        self.run_error: Optional[Exception] = None          # what a run raised, a user's hook most likely
         self.stop_signal = _SIGTRAP
         self.stop_tid: Optional[int] = None                 # the thread of the last stop we told GDB
         self.g_thread = 0                                   # ``Hg``; 0: the stop's thread
@@ -216,7 +217,9 @@ class Session:
         """Answer one packet. A packet we do not know gets the empty answer; one that cannot be done gets E01."""
         try:
             answer = self._answer(packet)
-        except (ValueError, *_REFUSED):         # ArgumentError is a ValueError too
+        except (ValueError, *_REFUSED) as exc:  # ArgumentError is a ValueError too
+            if exc is self.run_error:           # not a bad packet: the script must see it
+                raise
             answer = _ERROR
         if answer is not None:
             self.reply(answer)
@@ -470,6 +473,9 @@ class Session:
         except GuestError:
             self.crashed = True
             return _Halt(_SIGSEGV)
+        except Exception as exc:
+            self.run_error = exc
+            raise
         finally:
             _split.detach(self.emu, poll)
         if self.emu._client.closed or result.stopped_by == "guest_exited":

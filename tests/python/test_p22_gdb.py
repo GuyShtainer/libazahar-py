@@ -573,3 +573,20 @@ def test_every_end(monkeypatch: pytest.MonkeyPatch, name: str, end: Callable, fi
     # after a guest exit the emulator is closed: there is no worker left to tell
     assert list(emu.breakpoints) == ([OURS, USER] if why == "exited" else [USER])
     assert not emu._cutters or name == "stop_run"
+
+
+def test_an_error_of_a_hook_leaves_serve() -> None:
+    """A ValueError too: it must not look like a packet that GDB got wrong."""
+    class Broken(_split.Cutter):
+        def next_cut(self, frame: int) -> int:
+            return frame + 1
+
+        def at_cut(self, frame: int, stopped: bool) -> None:
+            raise ValueError("a hook's own mistake")
+
+    emu = FakeEmu(Thread(1, 0, TEXT + 0x1000, True))
+    emu.breakpoints.add(USER)
+    _split.attach(emu, Broken())                                 # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="a hook's own mistake"):
+        talk(emu, lambda gdb: gdb.send(b"vCont;c"))
+    assert list(emu.breakpoints) == [USER]
