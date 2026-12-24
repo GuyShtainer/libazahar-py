@@ -370,7 +370,7 @@ make_source_md
 make_core_zip
 cp "$OSSL" "$OUT/$OSSL_ASSET"
 cp "$SNAP" "$OUT/$SNAP_ASSET"
-git archive --format=tar.gz --prefix=libazahar-py-core-build/ -o "$OUT/$BUILD_ASSET" HEAD core tools/build-core.sh tools/untar_checked.py
+git archive --format=tar.gz --prefix=libazahar-py-core-build/ -o "$OUT/$BUILD_ASSET" HEAD core tools/build-core.sh tools/core_exports.py tools/untar_checked.py
 cp "$APP" "$OUT/testapp.3dsx"
 cp NOTICES.md "$OUT/NOTICES.md"
 add_host_zips

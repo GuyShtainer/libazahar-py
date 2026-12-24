@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import os
 import re
 import shutil
@@ -25,6 +26,17 @@ def _use_repo_paths() -> None:
         if p not in sys.path:
             sys.path.insert(0, p)
 
+
+def _core_exports():
+    """tools/core_exports.py, loaded by its path (this module adds nothing to sys.path at import)."""
+    spec = importlib.util.spec_from_file_location("core_exports", REPO / "tools" / "core_exports.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+core_exports = _core_exports()
+FAULT_MARK = b"LAZPY_FAULT"     # the environment variable a core built with LAZPY_FAULTS 1 reads
 OPENSSL_RE = re.compile(r"OpenSSL|openssl@3")
 DROP_BASENAMES_EXTRA = ("libressl",)
 NM = "/usr/bin/nm"
@@ -204,7 +216,8 @@ def keyblob_findings(build_dir: Path, core: Path, src_root: Path, tree: Path, re
         bad.append("PIN: LAZ_CORE_DROP is empty")
     bad += _od_findings(build_dir, drop)
     if core.is_file():
-        bad += _window_findings(core.read_bytes(), src_root)
+        data = core.read_bytes()
+        bad += _window_findings(data, src_root) + fault_findings(data)
         bad += _strings_findings(core, pin.get("OPENSSL_VERSION", "?"), suffix)
         libs = "\n".join(linkage(core))
         bad += [f"otool: links {m}" for m in sorted(set(re.findall(r"lib(?:ssl|crypto)[\w.-]*", libs)))]
@@ -216,6 +229,11 @@ def keyblob_findings(build_dir: Path, core: Path, src_root: Path, tree: Path, re
     if "libressl" in link_text.lower():
         bad.append("link.txt: holds libressl")
     return bad
+
+
+def fault_findings(data: bytes) -> list[str]:
+    """A core built with the fault switch on (citra_libretro/lazpy/fault.h) may never ship."""
+    return [f"faults: the core holds the bytes {FAULT_MARK.decode()} (built with LAZPY_FAULTS 1)"] if FAULT_MARK in data else []
 
 
 def keyblob_records(build_dir: Path, core: Path, src_root: Path, tree: Path, repo: Path) -> list[str]:
@@ -265,16 +283,13 @@ def linkage(core: Path) -> list[str]:
     return [x.strip().split(" (")[0] for x in run_text([OTOOL, "-L", str(core)]).splitlines()[1:]]
 
 
-LAZPY_EXTRA = ["_lazpy_read_memory", "_lazpy_write_memory", "_lazpy_movie_play", "_lazpy_threads",
-               "_lazpy_exact_inputs", "_lazpy_fault",
-               "_lazpy_break", "_lazpy_stop", "_lazpy_step", "_lazpy_regs", "_lazpy_set_reg", "_lazpy_watch",
-               "_lazpy_camera_frame", "_lazpy_nfc_place", "_lazpy_nfc_remove", "_lazpy_nfc_state", "_lazpy_nfc_read",
-               "_lazpy_net_enable", "_lazpy_net_take", "_lazpy_net_put", "_lazpy_net_state"]
+LAZPY_EXTRA = ["_" + name for name in core_exports.names()]
 
 
 def symbol_findings(ours: Path, stock: Path, src_root: Path, extra: list[str] = ()) -> tuple[list[str], list[str]]:
-    """(findings for ours, findings for stock); the expected sets come from SRC's libretro.osx.def, plus ``extra`` for ours."""
-    names = set(def_names(src_root))
+    """(findings for ours, findings for stock). The retro_ names come from SRC's libretro.osx.def; ours also exports
+    the names of core/EXPORTS and ``extra``."""
+    names = {name for name in def_names(src_root) if name.startswith("_retro_")}
     res = []
     for core, want in ((ours, names | set(LAZPY_EXTRA) | set(extra)), (stock, names)):
         have = exported(core)

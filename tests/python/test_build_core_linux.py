@@ -24,10 +24,11 @@ SSL = "3.6.5"
 TOP = "src-top"
 CORE = "build-core/azahar_lazpy_libretro.so"
 RETRO = [f"retro_f{n}" for n in range(25)]
-LAZPY = [f"lazpy_f{n}" for n in range(21)]
+LAZPY = [line.split()[1] for line in (REPO / "core/EXPORTS").read_text(encoding="ascii").splitlines()
+         if line.strip() and not line.startswith("#")]
 NEEDED = ["libstdc++.so.6", "libm.so.6", "libmvec.so.1", "libgcc_s.so.1", "libc.so.6", "ld-linux-x86-64.so.2"]
 GOOD_DEPS = [f"obj/a{n}.o: #deps 1, deps mtime 1 (VALID)\n    ../src/a{n}.h\n\n" for n in range(1000)]
-GOOD_CORE = ["\x7fELF stub", "2126.2", "-lazpy.5", f"OpenSSL {SSL} 1 Jan 2026", "/usr/lib/ssl"]
+GOOD_CORE = ["\x7fELF stub", "2126.2", "-lazpy.6", f"OpenSSL {SSL} 1 Jan 2026", "/usr/lib/ssl"]
 
 STUBS = {
     "id": 'echo "${STUB_UID:-1000}"',
@@ -98,7 +99,8 @@ class Fake:
         for folder in ("tools", "tests", "core/patches"):
             (self.root / folder).mkdir(parents=True)
         self.stub.mkdir()
-        for name in ("tools/untar_checked.py", "tests/gate_f2_pe.py", "tests/gate_f2.py"):
+        for name in ("tools/untar_checked.py", "tools/core_exports.py", "core/EXPORTS", "tests/gate_f2_pe.py",
+                     "tests/gate_f2.py"):
             shutil.copy(REPO / name, self.root / name)
         _tar(self.root / "dl/src.tar.xz", "w:xz", {f"{TOP}/a.txt": "old\n", f"{TOP}/REMOVED.txt": "keys\n"})
         ossl = self.root / f"dl/openssl-src/openssl-{SSL}.tar.gz"
@@ -106,13 +108,13 @@ class Fake:
         _tar(ossl, "w:gz", {f"openssl-{SSL}/Configure": configure})
         (self.root / "core/OPENSSL.md").write_text(f"- Source: openssl-{SSL}.tar.gz\n  sha256 {_sha(ossl)}\n")
         (self.root / "core/patches/0005-lazpy-version.patch").write_text(
-            '--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-old\n+"-lazpy.5";\n'
+            '--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-old\n+"-lazpy.6";\n'
         )
         tar = self.root / "dl/src.tar.xz"
         pin = {
             "AZAHAR_TAG": "2126.2", "AZAHAR_COMMIT": "c0ffee", "SRC_URL": "file:///nonexistent",
             "SRC_SHA256": _sha(tar), "SRC_SIZE": tar.stat().st_size, "SRC_FILE": "dl/src.tar.xz", "SRC_TOP": TOP,
-            "LAZ_CORE_DROP": "REMOVED.txt", "OPENSSL_VERSION": SSL, "LAZPY_REV": "5",
+            "LAZ_CORE_DROP": "REMOVED.txt", "OPENSSL_VERSION": SSL, "LAZPY_REV": "6",
         }
         (self.root / "core/PIN-nokeys").write_text("".join(f"{k}={v}\n" for k, v in pin.items()))
         self.bin = self.stub / "bin"
@@ -152,7 +154,7 @@ def fake(tmp_path: Path) -> Fake:
 def test_a_good_build_leaves_the_core_and_its_inputs(fake: Fake) -> None:
     done = fake.build()
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "built build-core/azahar_lazpy_libretro.so (25 retro_ and 21 lazpy_ exports" in done.stdout
+    assert f"built build-core/azahar_lazpy_libretro.so (25 retro_ and {len(LAZPY)} lazpy_ exports" in done.stdout
     assert (fake.root / CORE).read_text(encoding="latin-1").startswith("\x7fELF stub")
     assert (fake.root / "build-core/build.exit").read_text() == "0\n"
     call = (fake.stub / "configure-call.txt").read_text()
@@ -178,7 +180,8 @@ def test_root_is_refused(fake: Fake) -> None:
 
 
 REFUSALS = [
-    ("exports", "exports", RETRO[1:] + LAZPY, "exports: 24 retro_ (want 25) and 21 lazpy_ (want 21); found: retro_f"),
+    ("exports", "exports", RETRO[1:] + LAZPY, f"exports: 24 retro_ (want 25) and {len(LAZPY)} lazpy_ (want {len(LAZPY)}); found: retro_f"),
+    ("missing-name", "exports", RETRO + LAZPY[1:], f"missing: {LAZPY[0]}; found: retro_f"),
     ("needed", "needed", NEEDED + ["libssl.so.3"], "needed: the core needs libssl.so.3 "),
     ("runpath", "dynamic", [" 0x1d (RUNPATH)  Library runpath: [$ORIGIN]\n"],
      "rpath: the core has 0x1d (RUNPATH) Library runpath: [$ORIGIN]"),
@@ -190,8 +193,8 @@ REFUSALS = [
     ("key-text", "core", GOOD_CORE + ["x default_keys_enc x"], "key data: the core holds the text 'default_keys_enc'"),
     ("build-path", "core", GOOD_CORE + ["/home/someone/a.cpp"], "strings: a build path (/home/) is in the core: "),
     ("libressl", "core", GOOD_CORE + ["LibreSSL 4.0"], "strings: libressl is in the core: LibreSSL 4.0"),
-    ("version", "core", [x.replace("-lazpy.5", "-lazpy.4") for x in GOOD_CORE],
-     "strings: the version is not 2126.2-lazpy.5 (suffixes in the core: -lazpy.4)"),
+    ("version", "core", [x.replace("-lazpy.6", "-lazpy.4") for x in GOOD_CORE],
+     "strings: the version is not 2126.2-lazpy.6 (suffixes in the core: -lazpy.4)"),
 ]
 
 
@@ -214,7 +217,8 @@ def test_the_two_variables_of_our_patches_are_not_counted_as_exports(fake: Fake)
     assert fake.build().returncode == 0
     fake.exports = [*fake.exports, "lazpy_other"]
     done = fake.build()
-    assert done.returncode == 1 and "25 retro_ (want 25) and 22 lazpy_ (want 21)" in done.stdout + done.stderr
+    want = f"25 retro_ (want 25) and {len(LAZPY) + 1} lazpy_ (want {len(LAZPY)}); extra: lazpy_other; found"
+    assert done.returncode == 1 and want in done.stdout + done.stderr
 
 
 def test_one_build_names_every_refusal(fake: Fake) -> None:

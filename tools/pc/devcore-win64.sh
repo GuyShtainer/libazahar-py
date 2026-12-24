@@ -72,7 +72,8 @@ case "$MODE" in
     [ -d "$TREE" ] || die "no tree: run src first"
     mkdir -p "$OUT"
     { echo EXPORTS; grep -v '^#' "$TREE/src/citra_libretro/libretro.osx.def" | sed 's/^_//'; } >"$OUT/libretro.win.def"
-    [ "$(grep -c lazpy_ "$OUT/libretro.win.def")" -gt 0 ] || die "libretro.win.def holds no lazpy_ exports"
+    DIFF="$(grep '^lazpy_' "$OUT/libretro.win.def" | python3 -I tools/core_exports.py --compare)" \
+      || die "libretro.win.def does not hold the exports of core/EXPORTS; $DIFF"
     # same fstat shim as the cross build (mingw-w64 13+: libretro branch of common/file_util.cpp passes a _stat64)
     printf '#include <sys/stat.h>\nstatic inline int fstat(int fd, struct _stat64 *s) { return _fstat64(fd, s); }\n' >"$OUT/win64-fstat.h"
     unset CI GITHUB_ACTIONS
