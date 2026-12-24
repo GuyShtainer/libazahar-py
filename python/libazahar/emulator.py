@@ -405,7 +405,8 @@ class Emulator:
                  elf: Union[str, Path, None] = None, cheats: _cheats.Cheats = None,
                  keyboard_text: Optional[str] = None, motion: bool = False, stereo: bool = False,
                  mic: Union[str, Path, None] = None, home: bool = False, exact_watch: bool = False,
-                 camera: Any = None, nfc: Optional[Tag] = None, _group: Optional[_Group] = None) -> None:
+                 camera: Any = None, nfc: Optional[Tag] = None, username: Optional[str] = None,
+                 birthday: Optional[Tuple[int, int]] = None, _group: Optional[_Group] = None) -> None:
         self.timeout = _seconds(timeout, "timeout")
         self.boot_timeout = _seconds(boot_timeout, "boot_timeout")
         self._app = Path(app).resolve()
@@ -414,10 +415,20 @@ class Emulator:
             raise ArgumentError(f"app {self._app} is not a file")
         self._symbols: Mapping[str, _elf.Symbol] = MappingProxyType(self._load_symbols(elf))
         _check_sd_seed(sd_seed)
+        name_argument = "keyboard_text"
+        if username is not None:
+            if keyboard_text is not None:
+                raise ArgumentError("username and keyboard_text are the same console name: pass one of them")
+            keyboard_text, name_argument = username, "username"
         if keyboard_text is not None:
             if state is not None:
-                raise ArgumentError("keyboard_text cannot be combined with state=: the state carries its own console name")
-            _cfg.encode(keyboard_text)
+                raise ArgumentError(f"{name_argument} cannot be combined with state=: the state carries its own console "
+                                    "name")
+            _cfg.encode(keyboard_text, name_argument)
+        if birthday is not None:
+            if state is not None:
+                raise ArgumentError("birthday cannot be combined with state=: the state carries its own console birthday")
+            _cfg.encode_birthday(birthday)
         if isinstance(cheats, os.PathLike):
             cheats = Path(cheats)
         self._motion = bool(motion)
@@ -453,7 +464,7 @@ class Emulator:
         self._mic_raw = self._workdir / "mic.raw"
         mic_feed = self._mic_make(mic) if mic is not None else None
         fresh_config = not _cfg.config_file(self._workdir).is_file()     # a first boot must make it (see _second_boot)
-        self._prepare_files(cheats, keyboard_text)
+        self._prepare_files(cheats, keyboard_text, birthday)
         if _group is not None and state is None:
             self._write_address(_group.index)
         host = _paths.host_path()
@@ -469,8 +480,10 @@ class Emulator:
         try:
             self._mic_boot = mic_feed
             self._boot(core, options, sd_seed, state)
-            if fresh_config and state is None and (keyboard_text is not None or _group is not None):
-                self._second_boot(core, options, sd_seed, keyboard_text, empty_sd=_group is not None and sd_was_empty)
+            patched = keyboard_text is not None or birthday is not None or _group is not None
+            if fresh_config and state is None and patched:
+                self._second_boot(core, options, sd_seed, keyboard_text, birthday,
+                                  empty_sd=_group is not None and sd_was_empty)
         except BaseException as exc:
             self.close()
             if fresh_config and state is None and _group is not None:
@@ -492,9 +505,11 @@ class Emulator:
         except OSError as exc:
             raise HostError(f"cannot write {path}: {exc.strerror or exc}") from exc
 
-    def _prepare_files(self, cheats: _cheats.Cheats, keyboard_text: Optional[str]) -> None:
-        """Before boot: our cheat file placed (or removed when ``cheats`` is None) and the console name patched, or the
-        original name restored when ``keyboard_text`` is None. A fresh workdir has no config file yet: see _second_boot."""
+    def _prepare_files(self, cheats: _cheats.Cheats, keyboard_text: Optional[str],
+                       birthday: Optional[Tuple[int, int]]) -> None:
+        """Before boot: our cheat file placed (or removed when ``cheats`` is None); the console name and birthday
+        patched, or the originals restored for the one that is None. A fresh workdir has no config file yet: see
+        _second_boot."""
         try:
             title_id = title_info(self._app).title_id or 0
         except ArgumentError:
@@ -505,18 +520,25 @@ class Emulator:
             _cfg.restore(config)
         elif config.is_file():
             _cfg.patch(config, keyboard_text)
+        if birthday is None:
+            _cfg.restore_birthday(config)
+        elif config.is_file():
+            _cfg.patch_birthday(config, birthday)
 
     def _second_boot(self, core: Union[str, Path, None], options: Options, sd_seed: Union[str, Path, None],
-                     keyboard_text: Optional[str], empty_sd: bool) -> None:
-        """A fresh workdir: the first boot made the config file; stop it, patch the name and (for a copy of a link) the
-        console ids, boot again. ``empty_sd`` first drops what the first boot put on an SD card that was empty before it, so
+                     keyboard_text: Optional[str], birthday: Optional[Tuple[int, int]], empty_sd: bool) -> None:
+        """A fresh workdir: the first boot made the config file; stop it, patch the name, the birthday and (for a copy of
+        a link) the console ids, boot again. ``empty_sd`` first drops what the first boot put on an SD card that was empty before it, so
         the seed lands on an empty card again."""
         self._close(self.timeout)
         config = _cfg.config_file(self._workdir)
         if not config.is_file():
-            raise HostError(f"the first boot left no config file at {config}; cannot set the console's name and ids")
+            raise HostError(f"the first boot left no config file at {config}; cannot set the console's name, birthday "
+                            "and ids")
         if keyboard_text is not None:
             _cfg.patch(config, keyboard_text)
+        if birthday is not None:
+            _cfg.patch_birthday(config, birthday)
         if self._group is not None:
             _cfg.set_console_ids(config, self._group.index)
         if empty_sd:
