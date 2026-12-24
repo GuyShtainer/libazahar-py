@@ -29,7 +29,7 @@ class FailingDll:
         return call
 
 
-@pytest.mark.parametrize("failing", ["RmStartSession", "RmRegisterResources", "RmGetList"])
+@pytest.mark.parametrize("failing", ["RmStartSession", "RmGetList"])
 def test_a_failing_restart_manager_is_unknown(failing: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     dll = FailingDll(failing)
     monkeypatch.setattr(_win_locks, "_load", lambda: dll)

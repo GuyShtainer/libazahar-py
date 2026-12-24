@@ -1,6 +1,10 @@
 """Row U13 of phase 20: on_log hands out whole lines only; on_save_written does not report what the script itself wrote
 between two runs. Real files, a fake emulator, the cutters called as the splitter calls them.
 """
+import os
+import sys
+
+from libazahar import _hooks
 from test_audio import FakeClient, make_emulator
 
 
@@ -44,3 +48,14 @@ def test_u13_only_what_changed_during_a_run_is_reported(tmp_path):
     cut(emu, 2)         # nothing changes in this run
     hook.run_ended(None, None, 0)
     assert names == []
+
+
+def test_u13_a_file_that_lstat_may_not_read_on_windows_is_skipped(tmp_path, monkeypatch):
+    (tmp_path / "going.bin").write_bytes(b"x")
+
+    def denied(path):
+        raise PermissionError(13, "delete pending", path)
+
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(os, "lstat", denied)
+    assert _hooks._scan(tmp_path) == {}
