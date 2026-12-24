@@ -1467,8 +1467,8 @@ A value outside its range is an `ArgumentError`. The changes (`close_lid` to `se
 Wireless link and inside a callback. All of them raise `HostError` after `close()`.
 
 While a debug stop has a frame open (`RunResult.frame_open`), these changes, the voice mask and `gpu.watch()`
-(section 12p) and the cheat switches (section 14a) raise `StateError` ("`a frame is open: run on first`") and change nothing: call `run` once, then
-change it. Reading a value works. Tested on a stand-in core only.
+(section 12p) and the cheat switches (section 14a) raise `StateError` ("`a frame is open: run on first`") and change
+nothing: call `run` once, then change it. Reading a value works. Tested on a stand-in core only.
 
 Not tested on the real core, of the table above: a second close or open, None leaving a value, the slider's None and
 rounding, `per_hour`, `emu.battery` and `emu.slider` read back, and the errors.
