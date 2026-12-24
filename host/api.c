@@ -10,6 +10,7 @@
 #include <time.h>
 
 #include "azh_internal.h"
+#include "controls.h"
 #ifdef _WIN32
 #include "plat/win_compat.h"
 #else
@@ -336,6 +337,7 @@ int azh_close(void)
 {
     azh__events_drop();                 /* ABI 11 */
     azh__net_drop();                    /* ABI 11: no call to the core: it is going away */
+    azh__controls_forget();             /* ABI 12: nothing is kept */
     teardown();
     return AZH_OK;
 }
@@ -429,6 +431,15 @@ int azh_set_option(const char *key, const char *value)
     return azh_opts_set(key, value);
 }
 
+/* AZH_E_BOOT with the core's sentence, or ours for an encrypted file */
+static int boot_failed(const char *app, const char *core_msg)
+{
+    char ours[AZH_LASTMSG_MAX];
+
+    assert(app != NULL && core_msg != NULL);
+    return azh_fail(AZH_E_BOOT, "%s", azh__boot_text(core_msg, app, ours, sizeof ours));
+}
+
 static int boot_game(const char *app)
 {
     struct retro_game_info gi;
@@ -440,7 +451,7 @@ static int boot_game(const char *app)
     gi.path = app;
     azh_g.last_msg[0] = '\0';
     if (!azh_g.core.load_game(&gi)) {
-        return azh_fail(AZH_E_BOOT, "%s", azh_g.last_msg[0] != '\0' ? azh_g.last_msg : "retro_load_game failed");
+        return boot_failed(app, azh_g.last_msg[0] != '\0' ? azh_g.last_msg : "retro_load_game failed");
     }
     azh_g.game_loaded = 1;
     azh_g.core.get_system_av_info(&azh_g.av);
@@ -459,7 +470,7 @@ static int boot_game(const char *app)
     azh_g.hw.context_reset();       /* the core's Vulkan setup and System::Load run here */
     azh_g.in_reset = 0;
     if (azh_g.boot_failed != 0) {
-        return azh_fail(AZH_E_BOOT, "%s", azh_g.last_msg);
+        return boot_failed(app, azh_g.last_msg);
     }
     return AZH_OK;
 }
@@ -556,6 +567,7 @@ int azh_reset(void)
     }
     azh__mic_rewind_all();              /* ABI 9 */
     azh__dbg_clear();                   /* ABI 10: the core dropped its stop and lists with the reload (D4) */
+    azh__controls_reapply();            /* ABI 12 */
     azh_log(AZH_LOG_INFO, "reset at frame %lld", (long long)azh_g.abs_frames);
     return AZH_OK;
 }
@@ -737,6 +749,7 @@ int azh_load_state(const char *path)
     if (rc == AZH_OK) {
         azh__mic_rewind_all();          /* ABI 9: the core re-created the mic; the feed restarts at 0 */
         azh__dbg_clear();               /* ABI 10: no stop, no listed breakpoints (the core cleared them, D4) */
+        azh__controls_reapply();        /* ABI 12 */
     }
     return rc;
 }
@@ -758,6 +771,7 @@ int azh_state_mem_load(const void *buf, size_t len)
     if (rc == AZH_OK) {
         azh__mic_rewind_all();          /* ABI 9 */
         azh__dbg_clear();               /* ABI 10 */
+        azh__controls_reapply();        /* ABI 12 */
     }
     return rc;
 }

@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define AZH_ABI_VERSION 11                      /* 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
+#define AZH_ABI_VERSION 12                      /* 12: the system controls (core lazpy.6): azh_lid_*, azh_battery_*, azh_power_press, azh_voice_*, azh_tex_*, azh_read_phys, azh_slider, azh_steps, azh_cycles, azh_cheat_*; 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
                                                    4: azh_threads (core lazpy.2) */
 #define AZH_STATE_META_ABI 3                    /* the abi= of a state's meta file: states did not change in 4 or 5 */
 
@@ -253,6 +253,31 @@ int azh_abi_layout(azh_layout *out);
 int azh_abi_layout_sized(void *out, uint32_t size);
         /* ABI 11. The whole azh_layout, fields[] and n_fields included; size is the caller's own sizeof(azh_layout). Any
            other size, or out NULL: AZH_E_ARG with both sizes in the text and nothing written. Works in any state. */
+/* ABI 12: the system controls (core lazpy.6). All need a successful azh_boot and are called between frames on the
+ * emulation thread. A core without the call's export: AZH_E_NEEDS_LAZPY_CORE. The core's codes: AZH_E_ARG (a refused
+ * value), AZH_E_ORDER (not running, a message unread, the guest stopped by the debugger, the software renderer).
+ * What the caller set with azh_battery_set, azh_slider, azh_steps, azh_voice_mask, azh_tex_watch and azh_cheat_set
+ * is sent again after azh_load_state, azh_state_mem_load and azh_reset; the lid and POWER are not. */
+int azh_lid_set(int32_t open);                  /* 0 closed, 1 open */
+int azh_lid_get(void);                          /* 1 open, 0 closed, or a negative code */
+int azh_battery_set(int32_t level, int32_t charging, int32_t adapter);     /* level 0..5, others 0 or 1; -1 = leave */
+int azh_battery_get(int32_t out[3]);            /* level, charging, adapter */
+int azh_power_press(void);                      /* AZH_E_ORDER: lid closed, message unread, no applet service yet */
+int azh_voice_mask(uint32_t muted);             /* bit n mutes voice n of 24 */
+/* rows of 40 words (words 0..23 state, 24..32 ADPCM; see docs/plans/phase-25.md). Returns the rows written. */
+int azh_voice_table(uint32_t *out, uint32_t row_words, uint32_t rows);
+int azh_tex_watch(int32_t on);
+/* rows of 16 words. Returns the rows written; *dropped counts the rows over the core's limit. AZH_E_ORDER while not
+ * watching. */
+int azh_tex_list(uint32_t *out, uint32_t row_words, uint32_t rows, uint32_t *dropped);
+int azh_read_phys(uint32_t addr, void *out, uint32_t len);      /* AZH_E_ARG: not inside one memory region */
+int azh_slider(int32_t percent);                /* 0..100; -1 = the option's value */
+int azh_steps(int32_t total, int32_t per_hour); /* -1 = the core's own */
+int azh_cycles(uint64_t *out);
+int azh_cheat_count(void);                      /* the count, or a negative code */
+int azh_cheat_get(int32_t index, char *name, uint32_t max, int32_t *on);       /* name is cut to max, 0-terminated */
+int azh_cheat_set(int32_t index, int32_t on);   /* index 0..count-1; over 4095 is AZH_E_ARG */
+
 const char *azh_error(void);
 
 #endif

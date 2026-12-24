@@ -48,4 +48,10 @@ int azh__range_hit(uint32_t addr, uint32_t len, uint32_t start, uint32_t end);
 /* the core's boot message, or our sentence when it says the file is encrypted; out holds our sentence */
 const char *azh__boot_text(const char *core_msg, const char *app, char *out, size_t cap);
 
+/* ---- controls.c ---- */
+/* 0; -1 when the core has only some exports of a part (*bad names that part's exports). A part with none is left unbound. */
+int azh__controls_bind(void *core_handle, const char **bad);
+void azh__controls_reapply(void);       /* send what the caller has set again: after a load or a reset */
+void azh__controls_forget(void);        /* azh_close: nothing is kept */
+
 #endif
