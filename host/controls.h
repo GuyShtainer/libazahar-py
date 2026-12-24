@@ -1,0 +1,51 @@
+/* controls.h (ABI 12, core lazpy.6): the host's side of the system controls. The pure parts (controlsev.c: range checks,
+ * row decoding, the app's code range, the texts) need nothing but this header; controls.c binds the core's exports,
+ * keeps what the caller set and sends it again. Public calls are declared in azhost.h. */
+#ifndef AZH_CONTROLS_H
+#define AZH_CONTROLS_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#define AZH_VOICES 24
+#define AZH_VOICE_ROW_WORDS 40
+#define AZH_TEX_ROW_WORDS 16
+#define AZH_CHEATS_KEPT 4096            /* cheat switches the host can send again: indexes 0..4095 */
+#define AZH_APP_HEADER_BYTES 0x21C      /* enough of an app file to find its code range */
+#define AZH_CODE_BASE 0x00100000u       /* where an application's code is loaded */
+#define AZH_CODE_END 0x04000000u        /* the end of the region it can be in: the range when the file does not say */
+
+/* one row of lazpy_voice_table, decoded (words 33..39 are zero and not kept) */
+typedef struct {
+    uint32_t enabled, sync_count, format, stereo, looping;
+    float gains[3][4];                  /* words 5..16: 3 mixes of 4 */
+    float rate;
+    uint32_t interpolation, sample, buffer_addr, buffer_len, buffer_id, queue_len;
+    int16_t adpcm[16];                  /* words 24..31, two per word, the first in the low half */
+    int16_t yn1, yn2;
+} azh__voice;
+
+/* one row of lazpy_tex_list, decoded (words 12..15 are zero and not kept) */
+typedef struct {
+    uint32_t kind, face, addr, width, height, format, levels, stride, uses, flipped;
+    uint32_t left, bottom, vp_width, vp_height;
+} azh__tex;
+
+/* ---- pure (controlsev.c): the range checks return 1 for a good value ---- */
+int azh__switch_ok(int32_t v);                          /* 0 or 1 */
+int azh__battery_ok(int32_t level, int32_t charging, int32_t adapter);     /* -1 = leave; level 0..5, others 0 or 1 */
+int azh__slider_ok(int32_t percent);                    /* -1 = the option's value; 0..100 */
+int azh__mask_ok(uint32_t muted);                       /* 24 voices */
+int azh__steps_ok(int32_t total, int32_t per_hour);     /* -1 = the core's own */
+int azh__rows_ok(const void *out, uint32_t row_words, uint32_t rows);
+void azh__voice_decode(const uint32_t words[AZH_VOICE_ROW_WORDS], azh__voice *out);
+void azh__tex_decode(const uint32_t words[AZH_TEX_ROW_WORDS], azh__tex *out);
+/* a core code as a host code and its sentence; power != 0 for lazpy_power_press, whose -1 and -3 say other things */
+int azh__controls_code(int core_rc, int power, const char **text);
+/* [start, end) of the app's code from the first bytes of its file: .3dsx, .cxi, else the whole code region */
+void azh__code_range(const uint8_t *head, size_t len, uint32_t *start, uint32_t *end);
+int azh__range_hit(uint32_t addr, uint32_t len, uint32_t start, uint32_t end);
+/* the core's boot message, or our sentence when it says the file is encrypted; out holds our sentence */
+const char *azh__boot_text(const char *core_msg, const char *app, char *out, size_t cap);
+
+#endif

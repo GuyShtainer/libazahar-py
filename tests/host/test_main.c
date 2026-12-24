@@ -49,6 +49,7 @@ int main(void)
     test_abi9();
     test_abi10();
     test_abi11();
+    test_abi12();
     test_motion();
     test_mic();
     test_net();
