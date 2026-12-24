@@ -16,7 +16,7 @@ The textures a frame used as pictures, the depth image, sound per voice, and the
 The tests of the phase 26 entry pass on both machines, and USING has one section per viewer.
 
 ## Evidence
-none yet
+- 2026-12-24 20:17 the legal consult covers this phase (`docs/research/legal-phase-23-26.md`, section 4): the texture viewer may be built; sample pictures only from our own test app; Azahar's texture dump and custom textures are described with our own art, no packs and no links.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:310`

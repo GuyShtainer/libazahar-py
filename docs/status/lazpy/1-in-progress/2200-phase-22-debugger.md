@@ -22,6 +22,7 @@ The tests of the phase 22 entry pass on the Mac, and on Windows with GDB where d
   Not tried: Thumb breakpoints, Windows, the `-i=mi` mode.
 - Source check (core patch 0020, not run): our watch hook fires after the load or store, while GDB on ARM expects the stop before it and
   steps once. So a GDB watch stop would show one instruction late. The plan decides: accept and document it, or hide the step in the server.
+- 2026-12-24 20:17 the planner started (opus, a1f4714e64ae69a09) on `docs/briefs/p22-plan.md`.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:201`

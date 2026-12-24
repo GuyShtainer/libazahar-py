@@ -20,6 +20,7 @@ The tests of the phase 20 entry pass on the Mac and on Windows; a run with no ca
 - 2026-12-24 20:00 the plan is written (`docs/plans/phase-20.md` rev 1, 12 to 16 h, six lanes after one shared step); the fresh review started (opus, a32fd8bb0887626e5).
 - 2026-12-24 20:08 the review is back: go with changes, 4 blockers, 17 smaller findings, 7 nits, all accepted (`docs/reviews/p20-review.md`); the one revision started, with Guy's rule that every test is necessary, minimal and starts from the quickest state.
 - 2026-12-24 20:17 the plan is final (rev 2, green light): all 28 findings taken, live boots on the Mac cut from 24 to 7. Build briefs: `docs/briefs/p20-lanes.md`.
+- 2026-12-24 20:17 step S0, the shared base, started on branch `p20` (sonnet, af07b66cfe41a3e31).
 
 ## Pointers
 - Plan: `docs/plans/phase-20.md`; its report `docs/reviews/p20-plan-report.md`; roadmap section `docs/plans/roadmap-2.md:163`
