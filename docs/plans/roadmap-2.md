@@ -90,9 +90,7 @@ licence never touches ours. Without it, recording still works: an animated PNG p
   (lowest to median save). Default: one every 600 frames, about 10 guest seconds; in that light scene it adds 45-152%. At the guest's own 60 frames a
   second it is 3-9% of the time. A heavier scene has larger states but also runs slower, so its share can go either way; phase 19 measures one.
 - **Where:** by default a file state **with the SD folder**, in a ring in the working folder, limited by count and by MB. The SD part costs almost
-  nothing with small folders. The option `sd=False` keeps in-memory states without the SD, for apps with a big SD folder; there `back()` refuses with
-  a clear error when the SD changed since the state. That cannot be the default: our own test app writes to its SD log every frame
-  (`testapp/source/main.c:321`).
+  nothing with small folders. (An option to keep in-memory states without the SD was cut: `phase-21.md` section 1.)
 - **Going back:** load the state before the wanted frame and replay the recorded inputs. The buttons, touch and circle pad held at the state are
   stored with it, because a load does not restore them (`docs/USING.md:638`).
 - **How exact:** the frame comes back the same, except where the app uses random bytes from the process or SSL services, which are not fixed
@@ -186,13 +184,13 @@ Windows.
 
 ### Phase 21 (laz-2100): rewind
 ```python
-emu = Emulator(app, rewind=Rewind(every=600, keep=20, max_mb=200))     # sd=False: states in memory, without the SD
+emu = Emulator(app, rewind=Rewind(every=600, keep=20, max_mb=1024))
 emu.run(5000)
 emu.back(120)              # frame 4880; emu.rewind_range tells how far back it can go
 emu.recorded_inputs()      # the inputs of the window, to replay elsewhere
 ```
 - **Out:** rewind across a wireless link; running backwards smoothly (one step back costs a load and a replay).
-- **Touches:** Python only (`save_state`, `load_state`, the in-memory pair for `sd=False`, the splitter).
+- **Touches:** Python only (`save_state`, `load_state`, the splitter). `sd=False` was cut and `max_mb` raised to 1024 (`phase-21.md` section 1).
 - **Measure before its plan:** state times and whether saving changes the run (19).
 - **Test idea:** `back(n)` gives the same picture and memory hash as the first pass, at a state, between two, and at the oldest; buttons held across a
   state are held again; a poke in the window is replayed; with the SD on, the test app's log file is back at its old length; with `sd=False`, an SD
