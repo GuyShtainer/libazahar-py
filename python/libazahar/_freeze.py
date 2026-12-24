@@ -122,7 +122,9 @@ def _mask(emu: "Emulator", keys: Tuple[_Key, ...]) -> int:
         if not isinstance(key, str):
             mask |= check_buttons(key, emu._home)
             continue
-        for name in key.upper().split("+"):
+        for name in map(str.strip, key.upper().split("+")):
+            if not name:
+                raise ArgumentError(f"empty key name in {key!r} (keys: {listed})")
             if name not in _key_names(True):
                 raise ArgumentError(f"unknown key {name!r} (keys: {listed})")
             mask |= int(Buttons[name])
