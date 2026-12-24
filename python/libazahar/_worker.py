@@ -125,6 +125,40 @@ def _op_run(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Any:
             lib.azh_audio_capture(None)     # stop and close the file; a failure here must not hide the real error
 
 
+def _op_audio_start(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    """Capture the sound of the batches from now on into the file ``args[0]`` (a split run: one capture, many batches)."""
+    (path,) = args
+    _host.call(lib, "azh_audio_capture", _c_str(path))
+
+
+def _audio_info(lib: ctypes.CDLL) -> Tuple[int, int]:
+    frames, rate = ctypes.c_int64(0), ctypes.c_int32(0)
+    _host.call(lib, "azh_audio_info", ctypes.byref(frames), ctypes.byref(rate))
+    return int(frames.value), int(rate.value)
+
+
+def _op_audio_count(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, int]:
+    """``(stereo frames, rate)`` of the capture so far; the capture stays on."""
+    return _audio_info(lib)
+
+
+def _op_audio_stop(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, int]:
+    """End the capture: ``(stereo frames, rate)``; the file is closed in every case."""
+    try:
+        return _audio_info(lib)
+    finally:
+        lib.azh_audio_capture(None)     # a failure here must not hide the real error
+
+
+def _op_events_check(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    """Give the host a whole run's camera and NFC events and take them back: an old core, or a list over the limit,
+    is refused here, before any frame runs."""
+    (events,) = args
+    event_array = _event_array(events)
+    _host.call(lib, "azh_events", event_array, len(events))
+    _host.call(lib, "azh_events", None, 0)
+
+
 def _op_net_enable(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
     """Switch local wireless on with the 6-byte address ``args[0]``, or off with None. An all-zero address is refused here,
     because the host does not check it: a copy that is still connecting would take another's node list as its own."""
@@ -328,7 +362,8 @@ def _op_close(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
     _host.call(lib, "azh_close")
 
 
-_OPS = {"start": _op_start, "run": _op_run, "net_enable": _op_net_enable, "net_run": _op_net_run,
+_OPS = {"start": _op_start, "run": _op_run, "audio_start": _op_audio_start, "audio_count": _op_audio_count,
+        "audio_stop": _op_audio_stop, "events_check": _op_events_check, "net_enable": _op_net_enable, "net_run": _op_net_run,
         "net_state": _op_net_state, "set_input": _op_set_input, "shot": _op_shot,
         "save_state": _op_save_state, "load_state": _op_load_state, "raw_save": _op_raw_save,
         "raw_load": _op_raw_load, "read": _op_read, "write": _op_write,

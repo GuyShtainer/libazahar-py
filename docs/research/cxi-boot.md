@@ -5,6 +5,7 @@ Row M4 of `docs/plans/phase-19.md`. Mac, published core lazpy.5 (sha256 0451569e
   frames 600 to 604 are identical (both screens), and all 604 log rows agree in `f`, `k`, `tx`, `ty`. No key was pressed, so input is not proven by this.
 - [M] `python -m libazahar info` says `ncch` and gives the title id and product code; the no-encryption bit (byte 0x18F, 0x04) is set.
 - [M] The `.cia` made from the same ELF is refused: `BootError: Failed to obtain loader for the specified ROM.`, no crash. `info` says `cia` with empty fields.
-- Not tried: Windows (the loader is the same code), a `.cxi` with a RomFS, `APP_SYSTEM_MODE_EXT=Legacy` (not needed, the first pack ran).
+- Later the same day (phase 23, lane L): a rebuilt copy of a `.cia`'s program, compressed code and a RomFS, boots on the Mac and on the Windows PC (`docs/reviews/p23-l-report.md`).
+- Not tried: `APP_SYSTEM_MODE_EXT=Legacy` (not needed, the first pack ran).
 So `.cxi` and `mods=` can stay in phase 23, and a `.cia` has to be unpacked to its `.cxi` first.
 - [M] 2026-12-24, second check with something drawn: with `draw=3d`, 5 of 5 pictures of the `.cxi` equal the `.3dsx`; with a planted `draw=2d` none does. On the command line a `.cia` ends with exit code 3.

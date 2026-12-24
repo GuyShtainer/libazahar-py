@@ -46,7 +46,7 @@ def make_cia(*, ticket: int = 0x350, tmd: int = 0xB34) -> bytes:
     certs, meta = 0xA00, 0x3AC0
     head = struct.pack("<IHHIIIIQ", 0x2020, 0, 0, certs, ticket, tmd, meta, 0x1000).ljust(0x2020, b"\0")
     at = 0x2040
-    for part in (certs, ticket, tmd):
+    for part in (certs, ticket, tmd, 0x1000):            # the meta block comes after the contents
         at = (at + part + 63) // 64 * 64
     return head.ljust(at, b"\0") + bytes(0x400) + smdh() + bytes(meta - 0x400 - SMDH_BYTES) + bytes(32)
 

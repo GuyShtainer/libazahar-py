@@ -29,7 +29,7 @@ class HostPaths(NamedTuple):
 # the needs_core marker (set below). tools/skips_check.py allows exactly such skips in the fast tier.
 NEEDS_CORE = "needs_core: "
 CORE_FIXTURES = {"host_lib", "host_paths", "stock_core", "lazpy_core", "lazpy3_core", "old_core", "probe_app", "camnfc_app", "uds_app", "sdopen_app",
-                 "old4_core", "old5_core"}
+                 "files_app", "old4_core", "old5_core"}
 
 
 def pytest_collection_modifyitems(items: list) -> None:
@@ -208,6 +208,16 @@ def sdopen_app() -> tuple:
     for path in (app, elf):
         if not path.is_file():
             _missing(path, "build the SD-open app (make testapp-sdopen)", "sdopen_app")
+    return app, elf
+
+
+@pytest.fixture(scope="session")
+def files_app() -> tuple:
+    """(the files test app's .cia, its .elf): ``build/testapp-files.*`` (``make testapp-files``)."""
+    app, elf = REPO / "build" / "testapp-files.cia", REPO / "build" / "testapp-files.elf"
+    for path in (app, elf):
+        if not path.is_file():
+            _missing(path, "build the files app (make testapp-files, needs makerom)", "files_app")
     return app, elf
 
 

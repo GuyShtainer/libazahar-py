@@ -50,6 +50,7 @@ The Python package and step D's tests (the slow ones run one Emulator at a time)
 make && make "build/mic-gate"   # before the full suite: mic-gate is out of date after every host build, and three microphone tests then refuse to start
 python3 -m venv .venv && .venv/bin/pip install -e .          # the Python package (editable install only)
 nice -n 10 python3 -m pytest -q -m "not slow" tests/python  # fast tests, no emulator: "49 passed"
+nice -n 10 runs/p22/venv/bin/python -m pytest -q tests/python/test_p22_disasm.py   # has capstone; without it the disassembly test is a skip
 LAZ_REQUIRE_EMULATOR=1 nice -n 10 python3 -m pytest -q -rs tests/python   # step D's gate, about 70 s: "69 passed", 0 skipped
 LAZ_CORE=build-core/azahar_lazpy_libretro.dylib LAZ_REQUIRE_EMULATOR=1 nice -n 10 python3 -m pytest -q tests/python/test_c_checks.py   # C's checks on our core: "10 passed"
 LAZ_TEST_PLANT_RED=1 LAZ_REQUIRE_EMULATOR=1 nice -n 10 python3 -m pytest -q tests/python/test_state.py -k test_state_boot   # must FAIL: "lines differ"
@@ -86,7 +87,8 @@ sh tools/clone_check.sh --repo "$PWD" --branch main --out runs/clone --release-b
 
 clone_check's optional inputs, which a fresh clone cannot make (its header says what each does): `--release-base`,
 `--stock-core`, `--fixture`, `--old-core`, `--app-dir`, `--probe-app`; for phase 16, `--p16-apps DIR` (testapp-camnfc,
-testapp-uds and testapp-sdopen, `.3dsx` and `.elf` each, all six) and `--old4-core PATH` (the kept lazpy.4 core).
+testapp-uds and testapp-sdopen, `.3dsx` and `.elf` each, and testapp-files `.cia` and `.elf`, all eight; `make
+testapp-files` makes the last two) and `--old4-core PATH` (the kept lazpy.4 core).
 
 Step I's release tools (the README route fetches our core and the test app; `LAZ_STOCK_CORE` adds the core-comparison tests):
 ```

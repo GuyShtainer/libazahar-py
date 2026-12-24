@@ -22,11 +22,11 @@ import stat
 import sys
 import time
 from dataclasses import dataclass, field
-from multiprocessing.connection import AuthenticationError, Client
+from multiprocessing.connection import AuthenticationError, Client, answer_challenge, deliver_challenge
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import _cfg, _paths, _slots
+from . import _appfile, _cfg, _paths, _slots
 from . import elf as _elf
 from ._live_proto import (CAMERA_DIR, LAST_FAILED_MARK, LAST_REFUSED, LIVE_PROTOCOL, NFC_DIR, copy_name,
                           require as _require_protocol, restart_message)
@@ -48,6 +48,7 @@ NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 DEFAULT_MAX = 2
 MAX_LIVE = 4
 POLL_S = 0.05
+WATCH_STEP_S = 0.5                   # how often a call that waits looks whether its holder still runs
 GONE_WAIT_S = 1.0                    # how long a call waits for a silent holder's end record or its lock to go
 CLAIM_TRIES = 200
 LOCK_TRIES = 10
@@ -249,6 +250,10 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     app_path = Path(app).resolve()
     if not app_path.is_file():
         raise ArgumentError(f"app {app} is not a file")
+    try:
+        _appfile.check_plain(app_path)      # here: from the holder the refusal comes back inside a traceback
+    except OSError as exc:
+        raise HostError(f"cannot read {app_path}: {exc.strerror or exc}") from exc
     if fault not in ("die", "off"):
         raise ArgumentError("fault must be die or off")
     if sd_seed is not None and not Path(sd_seed).is_dir():
@@ -542,6 +547,20 @@ class SessionInfo:
 
 
 # ---- a connection to one holder ----
+class _Watched:
+    """A connection as the authkey challenge uses it: every read first waits for the holder, watching that it lives."""
+
+    def __init__(self, session: "LiveSession", conn: Any, info: Dict[str, Any]) -> None:
+        self.session, self.conn, self.info = session, conn, info
+
+    def send_bytes(self, data: bytes) -> None:
+        self.conn.send_bytes(data)
+
+    def recv_bytes(self, maxlength: Optional[int] = None) -> bytes:
+        self.session._await_holder(self.conn, self.info)
+        return self.conn.recv_bytes(maxlength)
+
+
 class LiveSession:
     """A handle on one session. Each method opens one connection, sends one request and closes it, so any number of
     processes can attach to the same session; calls are serialised by ``call.lock``."""
@@ -601,21 +620,52 @@ class LiveSession:
         key = (self.folder / "authkey").read_bytes()
         try:
             family = "AF_PIPE" if str(info["address"]).startswith("\\\\.\\pipe\\") else "AF_UNIX"
-            conn = Client(info["address"], family=family, authkey=key)
-        except AuthenticationError as exc:
-            raise HostError(f"the holder refused the key: {exc}") from exc
+            conn = Client(info["address"], family=family, authkey=None)
         except (OSError, EOFError):
             raise self._gone() from None
         try:
+            answer_challenge(_Watched(self, conn, info), key)          # what Client(authkey=) does, but watched
+            deliver_challenge(_Watched(self, conn, info), key)
             conn.send_bytes(json.dumps({"op": op, "args": args}, ensure_ascii=True).encode("ascii"))
-            if timeout is not None and not conn.poll(timeout):
+            if not self._await_holder(conn, info, timeout):
                 raise HostTimeout(op, timeout)
             return json.loads(conn.recv_bytes())
+        except AuthenticationError as exc:
+            raise HostError(f"the holder refused the key: {exc}") from exc
         except (EOFError, ConnectionError, OSError):
             time.sleep(0.2)                         # the holder writes end.json before it closes the connection
             raise self._gone() from None
         finally:
             conn.close()
+
+    def _await_holder(self, conn: Any, info: Dict[str, Any], timeout: Optional[float] = None) -> bool:
+        """Wait until ``conn`` can be read (True) or ``timeout`` seconds passed (False; None: no limit).
+
+        A holder can die without the connection ever reaching its end (laz-1902), so while it waits this looks at the
+        holder's lock: once it is free and nothing arrives for ``GONE_WAIT_S`` more, HostError (13, "crashed") when the
+        holder left no end record, else SessionEnded (14). A live holder is waited for as long as it takes.
+        """
+        deadline = None if timeout is None else time.monotonic() + timeout
+        while True:
+            step = WATCH_STEP_S if deadline is None else min(WATCH_STEP_S, max(deadline - time.monotonic(), 0.0))
+            if conn.poll(step):
+                return True
+            if self._holder_left(info):
+                if conn.poll(GONE_WAIT_S):          # its last bytes or its end of file may still be on the way
+                    return True
+                if self._end_record() is not None:
+                    raise self._gone()
+                raise HostError(f"session {self.name} crashed: its process ended while this call waited for the answer "
+                                "(see holder.log)")
+            if deadline is not None and time.monotonic() >= deadline:
+                return False
+
+    def _holder_left(self, info: Dict[str, Any]) -> bool:
+        """True when the holder ``info`` names is gone: its lock is free, or a later start of this name holds it."""
+        if not _held(self.folder / "holder.lock"):
+            return True
+        now = _read_json(self.folder / "holder.json")
+        return now is not None and now != info
 
     # -- the verbs --
     def wait(self, timeout: Optional[float] = None) -> Dict[str, Any]:
@@ -1281,7 +1331,7 @@ def add_parser(sub: Any) -> None:
                        help="embed the shots as base64 in the JSON: all (default), last or none")
 
     p = verb("start", "start a session (it keeps running after this call ends)")
-    p.add_argument("app", metavar="APP", help="the .3dsx, .elf or unencrypted .cxi file (a .cia cannot be run)")
+    p.add_argument("app", metavar="APP", help="the .3dsx, .elf, unencrypted .cxi or unencrypted homebrew .cia file to run")
     p.add_argument("--sd-seed", type=Path, metavar="DIR", help="a folder placed on the SD card")
     p.add_argument("--sd-file", action="append", default=[], metavar="SRC=REL", help="copy SRC to SD path REL, replacing the seed's file (repeatable)")
     p.add_argument("--sd-link", action="append", default=[], metavar="SRC=REL", help="clone or hard-link SRC to SD path REL (repeatable)")

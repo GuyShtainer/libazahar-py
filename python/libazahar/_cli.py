@@ -502,8 +502,11 @@ def command_run(args: argparse.Namespace) -> int:
     if tag_error is not None:
         code = exit_code_of(tag_error)
     if args.json:
+        saved_json = to_jsonable(saved)
+        if saved_json:
+            del saved_json["thumbnail"]         # run has no thumbnail switch yet, so its reply stays as it was
         body = {"ok": code == EXIT_OK, "exit_code": code, "workdir": str(workdir.resolve()),
-                "result": to_jsonable(result), "saved": to_jsonable(saved), "fault": to_jsonable(result.fault),
+                "result": to_jsonable(result), "saved": saved_json, "fault": to_jsonable(result.fault),
                 "stop": to_jsonable(result.stop), "regs": regs}
         if args.watch:
             body["watch"] = _watch_json(result)
@@ -554,8 +557,8 @@ def _slot_is_free(folder: Path, index: int) -> bool:
 
 def slot_report() -> Tuple[str, bool]:
     """The slots: how many are in use and the PIDs holding them. Probes one slot at a time, taking it and letting go
-    at once, so a free slot is held for microseconds and never two together. PIDs come from ``lsof`` where it exists,
-    else ``unknown`` (Windows has no stock tool)."""
+    at once, so a free slot is held for microseconds and never two together. PIDs come from the Restart Manager on
+    Windows and from ``lsof`` where it exists, else ``unknown``."""
     cap, folder = _slots.cap(), _slots.slot_dir()
     held = [index for index in range(cap) if not _slot_is_free(folder, index)]
     lines = [f"{len(held)} of {cap} in use ({folder})"]
@@ -564,10 +567,17 @@ def slot_report() -> Tuple[str, bool]:
 
 
 def _holder_pid(lock: Path) -> str:
-    """The pid holding a lock file, via ``lsof -t`` (not on Windows); ``unknown`` when it cannot be told or ``lsof``
-    fails or is slow."""
+    """The pid holding a lock file, via ``lsof -t``, on Windows via the Restart Manager (``_win_locks``); ``unknown``
+    when it cannot be told, or the tool fails or is slow."""
+    if sys.platform == "win32":
+        from . import _win_locks
+        try:
+            found = _win_locks.holders(lock)
+        except OSError:
+            return "unknown"
+        return ",".join(str(pid) for pid in found) or "unknown"
     tool = shutil.which("lsof")
-    if tool is None or sys.platform == "win32":
+    if tool is None:
         return "unknown"
     try:
         done = subprocess.run([tool, "-t", "--", str(lock)], capture_output=True, text=True, check=False, timeout=20)
@@ -709,7 +719,7 @@ def build_parser() -> argparse.ArgumentParser:
     tag.set_defaults(json=False)
     run = sub.add_parser("run", help="boot an app and run frames", description="Boot APP, run --frames frames, print one "
                          "summary (or one JSON object with --json). Exit codes: USING section 3.")
-    run.add_argument("app", metavar="APP", help="the .3dsx, .elf or unencrypted .cxi file to run (a .cia cannot be run)")
+    run.add_argument("app", metavar="APP", help="the .3dsx, .elf, unencrypted .cxi or unencrypted homebrew .cia file to run")
     run.add_argument("--frames", type=_positive_int, required=True, metavar="N", help="guest frames to run (one frame = one VBlank)")
     run.add_argument("--inputs", type=Path, metavar="FILE", help="an azhost input script (USING section 4a)")
     run.add_argument("--shot", type=_positive_int, action="append", default=[], metavar="F", help="save both screens at batch frame F (repeatable)")
