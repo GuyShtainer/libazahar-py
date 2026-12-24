@@ -76,7 +76,7 @@ def _frozen_bytes(value: Union[int, bytes], size: int) -> bytes:
 
 
 def freeze(emu: "Emulator", target: Union[int, str], value: Union[int, bytes], *, size: int = 4) -> Hook:
-    """Keep ``value`` at ``target``. Returns a Hook; raises ArgumentError, GuestMemoryError (unmapped), NeedsLazpyCore."""
+    """Keep ``value`` at ``target``. Returns a Hook. Raises ArgumentError, GuestMemoryError, NeedsLazpyCore."""
     emu._live()
     data = _frozen_bytes(value, size)
     addr = emu._address(target)
