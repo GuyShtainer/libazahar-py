@@ -8,7 +8,8 @@ from typing import Any
 
 import pytest
 
-from libazahar import _controls, _stems
+from libazahar import _controls, _stems, images
+from libazahar._wav import write_wav
 from libazahar.errors import GuestError, HostError, StateError
 from libazahar.inputs import Buttons, Held, fold, held_after
 from libazahar.results import RunResult
@@ -203,3 +204,21 @@ def test_voices_stems_hands_everything_to_the_emulator() -> None:
     assert calls == [(("out", 30), {"inputs": [(1, Buttons.A)], "voices": (2,)})]
     with pytest.raises(StateError):
         _controls.Voices(None, None).stems("out")
+
+
+def test_s4_a_full_disk_keeps_the_older_file_whole(tmp_path: Path, monkeypatch) -> None:
+    write = Path.write_bytes
+
+    def full(path: Path, data: bytes) -> int:
+        write(path, data[:4])                               # what a full disk leaves behind
+        raise OSError(28, "No space left on device")
+
+    for name in ("mix.wav", "t.png"):
+        (tmp_path / name).write_bytes(b"older")
+    monkeypatch.setattr(Path, "write_bytes", full)
+    with pytest.raises(OSError):
+        write_wav(tmp_path / "mix.wav", array("h", [1, 2]), 32000)
+    with pytest.raises(OSError):
+        images._write_png_rows(tmp_path / "t.png", 1, [bytes(4)])
+    assert sorted((path.name, path.read_bytes()) for path in tmp_path.iterdir()) == \
+        [("mix.wav", b"older"), ("t.png", b"older")]

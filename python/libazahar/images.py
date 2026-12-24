@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Sequence, Tuple, Union
 
+from ._paths import write_whole
 from .errors import ArgumentError
 
 __all__ = ["digest", "compare", "CompareResult", "stats", "ImageStats"]
@@ -122,14 +123,14 @@ def _write_screens_png(path: Path, top: bytes, bottom: bytes) -> None:
 
 
 def _write_png_rows(path: Path, width: int, rows: Sequence[bytes]) -> None:
-    """Write RGBA rows of ``width`` pixels, top to bottom, in the host's own PNG layout."""
+    """Write RGBA rows of ``width`` pixels, top to bottom, in the host's own PNG layout, whole or not at all."""
     raw = b"".join(b"\x00" + row for row in rows)
 
     def chunk(kind: bytes, body: bytes) -> bytes:
         return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
 
     header = struct.pack(">IIBBBBB", width, len(rows), 8, 6, 0, 0, 0)
-    path.write_bytes(_SIGNATURE + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(raw, 1)) + chunk(b"IEND", b""))
+    write_whole(path, _SIGNATURE + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(raw, 1)) + chunk(b"IEND", b""))
 
 
 def _picture(item: Picture, name: str) -> Any:
