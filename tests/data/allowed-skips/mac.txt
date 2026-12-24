@@ -1,0 +1,7 @@
+# Skips a clone check on the Mac may show: clone_check.sh --tests with the six files of phase 24 plan section 6
+# (test_p20_live, test_p20_split_live, test_p21_live, test_p22_live, test_p23_live, test_release_fixture). Read by
+# tools/skips_check.py --list mac. Format as fast.txt. Every core, host and app is present, so a needs_core skip is not
+# allowed; capstone is installed by clone_check; test_release_fixture.py may not skip at all (--must-run).
+
+# the debugger's GDB row needs devkitARM's gdb
+test_p22_live.py::* => ^no arm-none-eabi-gdb

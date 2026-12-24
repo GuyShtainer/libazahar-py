@@ -1,7 +1,8 @@
-"""tools/clone_check.sh: what --app-dir, --p16-apps and --old4-core do, mostly by --dry-run; and the full PowerShell path of
+"""tools/clone_check.sh: what --app-dir, --p16-apps, --old4-core, --fixture, --tests and --until do, mostly by --dry-run; and the full PowerShell path of
 a live test a clone runs. Nothing is cloned and no emulator runs."""
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -75,7 +76,7 @@ def test_only_the_no_compiler_route_skips_the_compiled_helper(tmp_path: Path, ro
 
 
 P16_FILES = [f"testapp-{app}.{kind}" for app in ("camnfc", "uds", "sdopen") for kind in ("3dsx", "elf")]
-P16_FILES += ["testapp-files.cia", "testapp-files.elf"]
+P16_FILES += ["testapp-files.cia", "testapp-files.elf", "testapp-tone.3dsx"]
 
 
 def real_run(tmp_path: Path, *extra: str) -> subprocess.CompletedProcess:
@@ -95,7 +96,7 @@ def app_folder(tmp_path: Path, without: str = "") -> Path:
 
 @pytest.mark.parametrize("route", [[], ["--no-build"]], ids=["build", "no-build"])
 @need_pc_venv
-def test_p16_apps_copies_the_eight_files_before_pytest(tmp_path: Path, route: list) -> None:
+def test_p16_apps_copies_the_nine_files_before_pytest(tmp_path: Path, route: list) -> None:
     done = dry_run(tmp_path, "--p16-apps", "/apps/p16", *route)
     assert done.returncode == 0, done.stderr
     copy = [line for line in done.stdout.splitlines() if line.startswith("step p16-apps:")]
@@ -149,6 +150,53 @@ def test_p16_apps_refuses_a_folder_that_lacks_one_file(tmp_path: Path, name: str
 @pytest.mark.parametrize("option", ["--p16-apps", "--old4-core"])
 def test_the_p16_options_need_a_value(tmp_path: Path, option: str) -> None:
     assert dry_run(tmp_path, option).returncode == 2
+
+
+@pytest.mark.parametrize("route", [[], ["--no-build"]], ids=["build", "no-build"])
+@need_pc_venv
+def test_the_fixture_is_copied_on_this_system(tmp_path: Path, route: list) -> None:
+    done = dry_run(tmp_path, "--fixture", "/fix/v9.9.9", *route)
+    assert done.returncode == 0, done.stderr
+    copy = [line for line in done.stdout.splitlines() if line.startswith("step fixture:")]
+    assert len(copy) == 1 and "/runs/release-fixtures/v9.9.9" in copy[0], done.stdout
+    assert done.stdout.index("step fixture:") < done.stdout.index("step pytest:")
+
+
+@pytest.mark.parametrize("name", ["tests/test_a.py", "tests/python/test_a.txt", "tests/python/sub/test_a.py",
+                                  "tests/python/test_a.py::test_b", "tests/python/test a.py"])
+def test_tests_refuses_a_bad_name(tmp_path: Path, name: str) -> None:
+    done = dry_run(tmp_path, "--tests", name)
+    assert done.returncode == 2 and "--tests takes" in done.stderr, done.stderr
+
+
+@need_pc_venv
+def test_tests_leads_to_the_files_the_junit_file_and_must_run(tmp_path: Path) -> None:
+    done = dry_run(tmp_path, "--tests", "tests/python/test_a.py", "--tests", "tests/python/test_b.py")
+    assert done.returncode == 0, done.stderr
+    lines = done.stdout.splitlines()
+    note = [line for line in lines if line.startswith("note: --tests:")]
+    assert len(note) == 1 and re.search(r'--junitxml="[^"]*/junit\.xml" tests/python/test_a\.py tests/python/test_b\.py$',
+                                        note[0]), done.stdout
+    listed = "w7" if sys.platform == "win32" else "mac"
+    skips = [line for line in lines if line.startswith("step skips:")]
+    assert len(skips) == 1 and skips[0].endswith(f"--list {listed} --must-run test_a.py --must-run test_b.py"), done.stdout
+
+
+@need_pc_venv
+def test_until_quickstart_stops_before_pytest(tmp_path: Path) -> None:
+    done = dry_run(tmp_path, "--until", "quickstart", "--no-build", "--fixture", "/fix/v9.9.9")
+    assert done.returncode == 0, done.stderr
+    assert "step steps:" in done.stdout and "step pytest" not in done.stdout and "step fixture:" not in done.stdout
+
+
+def test_a_fixture_of_another_system_is_refused(tmp_path: Path) -> None:
+    fixture = tmp_path / "v9.9.9"
+    fixture.mkdir()
+    other = "darwin" if sys.platform == "win32" else "win32"
+    (fixture / "fixture.json").write_text(json.dumps({"tag": "v9.9.9", "platform": other}, indent=1))
+    done = real_run(tmp_path, "--fixture", str(fixture))
+    assert done.returncode == 2 and f"is a {other} fixture" in done.stderr, done.stderr
+    assert not (tmp_path / "out").exists()
 
 
 def test_the_socket_query_starts_powershell_by_its_full_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -21,7 +21,7 @@ The additions of 1.6.0 (the camera and NFC tag calls, local wireless, the live `
 camera, tag and wireless calls need core lazpy.5 and raise `NeedsLazpyCore` on an older one. v1.5.0's host refuses a
 lazpy.5 core, so use the 1.6.0 Python and host with it.
 The additions of 1.7.0 (callbacks, freeze, `press`/`release`/`keys`, recording, `username=`, `birthday=`,
-`patch=`, `mods=`, `save_dir`, `.cia` files, `save_state(thumbnail=True)` and the new `stopped_by` values; sections 10, 12h to 12j, 12m, 14a) are **not released yet**:
+`patch=`, `mods=`, `save_dir`, `.cia` files, `save_state(thumbnail=True)`, the new `stopped_by` values and rewind; sections 10, 12h to 12j, 12m, 12n, 14a) are **not released yet**:
 they are on `main`, and they are promised from 1.7.0. `STATUS.md` says what has been tried.
 
 ## 1. Install
@@ -677,6 +677,8 @@ For an app that reads the console ID or MAC: a fresh folder gives a different ID
 only the SD. Run the first time in that folder to draw the ID, then boot each repeat in the same folder with
 `fresh_sd=True` (it clears the SD and keeps the config, so the ID stays). Do not use a new folder per run for such an app.
 
+Rewind (section 12n) repeats a stretch from a saved point; the rows above that are not fixed are not fixed there either.
+
 Held input in practice: input is held "across batches" (section 4). Holding A, saving, loading the state and running
 on leaves A down; booting a second instance from that state leaves A up. Release everything with `set_input` before a
 reset so the next run starts clean.
@@ -1066,7 +1068,8 @@ with Emulator("app.3dsx", "runs/hooks") as emu:
 ```
 
 - `on_log` gives whole lines added since you registered it, without the host's own `batch frames=` and
-  `audio capture to` lines. The app's own debug prints appear only with `LAZ_LOG_LEVEL=debug`, set before the
+  `audio capture to` and `state save` lines, and without the lines a load writes (`load_state`, `load_raw_state`,
+  `back()` and its replay), your own loads and saves included. The app's own debug prints appear only with `LAZ_LOG_LEVEL=debug`, set before the
   boot.
 - `on_save_written` reports a file that is new or has another size or time. What your script writes between runs is not
   reported, deleted files are not reported, and links are not followed. A file the app is still writing may be
@@ -1217,6 +1220,7 @@ with Emulator("app.3dsx", "runs/gdb", elf="app.elf", exact_watch=True) as emu, e
   `kill` ends the session, not the emulator.
 - A detach removes GDB's breakpoints and watchpoints; yours stay, and stop the guest with a plain stop. A breakpoint your
   script adds at an address GDB already holds is removed with GDB's.
+- `gdb_server` does not go with `rewind=` (section 12n): it is refused on such an emulator.
 - After a Ctrl-C in your script while the guest runs, only `close()` is useful. `emu.close()` leaves the port open until
   `server.close()` (the `with` above does both).
 - At most 64 breakpoints and 16 watchpoints, yours and GDB's together. With the interpreter instead of the JIT,
@@ -1273,6 +1277,65 @@ emulated console. The program is the same as in the `.cxi` it was packed from, s
   2.5 times the size of the result: some 2.5 GiB at the limit.
 - The command line and live sessions take a `.cia` too, but have no flags for `patch=` and `mods=` yet. The C program
   `azhost run` takes no `.cia`.
+
+## 12n. Rewind
+
+Not released yet. `Emulator(rewind=Rewind())` lets a script go back to an earlier frame. While it runs, a file state
+with the SD folder (a "point") is saved every so many frames and every input and poke is noted; `back(n)` loads the
+newest point before the wanted frame and repeats what was noted. On the real core, on a Mac and on a Windows PC, with
+our test apps: going back and running again gave the same pictures, app log and memory, camera pictures and an NFC tag
+were repeated, and sound and picture stayed in step while points were saved.
+
+```python
+from libazahar import Emulator, Rewind
+
+with Emulator("app.3dsx", "runs/back", rewind=Rewind(every=120)) as emu:
+    emu.run(600)
+    print(emu.rewind_range)        # (oldest frame back() reaches, 600)
+    emu.back(60)                   # returns 540: frame 540 has just ended
+```
+
+| Call | What it does |
+|---|---|
+| `Rewind(every=600, keep=20, max_mb=1024)` | a point every `every` frames (10 to 100000), at most `keep` points (1 to 1000) and `max_mb` MiB (1 to 1000000) |
+| `emu.back(n)` | goes back `n` frames and returns the frame it is on now; pokes made after it are undone, and the inputs held there are held. What came after is forgotten: there is no way forward |
+| `emu.rewind_range` | `(oldest frame back() reaches, frame_total)`; both are `frame_total` when there is nothing to go back to |
+| `emu.recorded_inputs()` | the inputs after the oldest reachable frame of the newest unbroken stretch, for `run(inputs=...)` |
+| `emu.recorded_from` | the frame the list's first entry belongs to (None when the list is empty): go back to the frame before it, then run the list. After a break it is not `rewind_range[0] + 1` |
+
+- **What is repeated** at its frame: buttons, touch, pads, accelerometer, `exact_inputs=`, memory writes (also a freeze's),
+  `set_camera`, `nfc_place`, `nfc_remove` and a run's `camera=` and `nfc=`. `recorded_inputs()` holds only buttons,
+  touch, pads and motion: not pokes, pictures or tags, and for exact gyro pass `exact_inputs=` again.
+- **Breaks.** After `set_reg`, `step`, `reset`, a change while a frame is open, an exception in a run, a
+  guest crash, a save that ran extra frames, or SD files you changed between runs, the frames between the change and
+  the next point cannot be reached; older points stay. SD files changed inside a callback are not noticed.
+  `load_state` and `load_raw_state` of your own delete every point (a refused load deletes nothing). An empty folder or a
+  link that you add to or remove from the SD card between runs is no break, and a replay runs without the change.
+- **Refused:** `mic=` with `rewind=` (a replay would hear other sound); `back()` in a callback; `Wireless.open` with
+  `rewind=`, and joining a link; `gdb_server` on an emulator with `rewind=` (section 12l).
+- With `keep=1` nothing can be reached right after a point is saved. A freeze made after the frame you go back to goes
+  on after `back()`; only its earlier writes are undone.
+- **What may differ.** The gyroscope without `exact_inputs=True` is scaled by the host's frame time (section 6b), so a
+  replay gives the guest other values. Random bytes from the process and SSL services are not fixed (section 10a).
+  Cheats may act some frames earlier or later after a load, and so may a write to code. To check a replay yourself, note
+  `screens()` (copy the arrays) and a memory read, call `back`, run the same frames and compare.
+- **What is not taken back.** NAND files (system saves, shared data) are in no state and keep their later content. On
+  Windows an SD file with more than one hard link is copied as a link, so a later write changes the point too.
+  `back()` removes SD files your script put there since the point. The replay is not filmed and calls no callbacks; a
+  recording goes on and shows the jump.
+- **Cost** in time is **not measured**; the defaults `every=600, keep=20` are a first choice.
+- **Disk.** Points are in `<workdir>/rewind`, each with a copy of the SD folder. While one is saved the disk holds one
+  more than the limits say, and the newest point stays even when it is larger than `max_mb` alone. `close()` deletes
+  them; a killed script leaves them, and the next emulator with `rewind=` in that workdir deletes them.
+- **A point that cannot be saved** (a full disk, say) gives a `RuntimeWarning` and the run goes on; the next try is
+  `every // 10` frames later. A save that takes over 2 s warns once: put the workdir on an SSD, or raise `every`.
+- **Errors of `back()`** are `StateError`s: the frame cannot be reached (the text names the reachable ones); there is
+  not enough free space for the point's SD folder (nothing changed); the point is refused (it was not loaded); the
+  replay ended early (the text names the frame the guest is on now). After any error of `back()`, look at `closed` and
+  `frame_total`: when the frame count moved, that is where you are. `HostTimeout` and `HostCrashed` come as in any call.
+  If a load fails after the SD folder was emptied, the emulator is closed and the SD folder is incomplete: the point
+  files are **kept** in `<workdir>/rewind`. Copy the named point (with its `.sd` and `.meta`) out before the next boot
+  with `rewind=` in that workdir; `Emulator(state=...)` can boot it.
 
 ## 12. The Gen3D mapping
 
@@ -1638,7 +1701,7 @@ Errors by their opening text. Each line is the start of `str(error)`; every erro
 
 One line per name in `libazahar.__all__`. Units: seconds in Python, frames are guest VBlanks.
 
-- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame.
+- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame.
   - `app`, `workdir`: read-only `Path` properties. `timeout` (no-progress limit, default 30 s) and `boot_timeout` (default 300 s) may be set at any time.
   - `sd`: the emulated SD folder. `pid`: the worker's process id. `closed`: True after `close()`, a dead worker or a guest exit. `frame_total`: frames since boot. `memory`: guest memory (our core only). `symbols`: the ELF's symbols by name (read-only, empty without an ELF); `elf=` is a path, and an explicit one that cannot be read raises `ArgumentError` before the worker starts. `watch=` entries and `memory` addresses take a symbol name (section 12a).
   - `run(frames, *, ...)`, `run_until(file, text, max_frames, *, ...)`, `run_frame()` (one frame): return a `RunResult`. `run` and `run_until` take `camera=` (items `(frame, picture)` or `(frame, picture, which)`) and `nfc=` (items `(frame, tag)`): changes made before those frames of the batch, None for black or for taking the tag off.
@@ -1672,6 +1735,7 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
 - `SearchResults`: what `Memory.search` found: `addresses`, `values()`, `width`, `truncated`, `bytes_scanned`, `len()` and iteration; `narrow(mode, value=None)` keeps the addresses that are `changed`, `unchanged`, `increased`, `decreased` or `equal` to `value` and returns itself.
 - `SaveInfo`: `path` (`Path`), `k` (guest VBlanks the save's drain ran; a state "at frame N" is at N + k), `frame_total`, `thumbnail` (the PNG's `Path`, or None).
 - `Hook`: one callback or freeze; `remove()` (safe to call twice); context manager (sections 12h, 12i; not released yet).
+- `Rewind`: the options of `Emulator(rewind=...)`: `every`, `keep`, `max_mb`; frozen (section 12n; not released yet). `emu.back(n)`, the properties `rewind_range` and `recorded_from` and `recorded_inputs()` go with it.
 - `Recording`: a running recording; `path`, `audio_path` (the WAV beside an animated PNG, else None), `frames`, `stop()` (safe to call twice); context manager (section 12j; not released yet).
 - `Instruction`: one item of `disasm`: `addr`, `size`, `raw` (bytes), `text`, `symbol` (`"name+0x4"` or None); frozen (section 12k; not released yet).
 - `Frame`: one call of `backtrace`: `pc`, `function`, `file`, `line` (None when unknown), `how`, `guessed`; frozen (section 12k; not released yet).

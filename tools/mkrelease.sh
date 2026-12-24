@@ -23,7 +23,16 @@
 # lists them. The tag is the name of the --out folder; it must be v<pyproject version>.
 # LAZ_INHERIT_BASE=<url> replaces the v1.0.0 page (tests, file://); the pinned digests still apply.
 #
-# The prebuilt host zips (v1.3.0 and later; both modes): --host-artifact-win DIR and --host-artifact-mac DIR each name the
+# Carry mode (a release whose core is v1.6.0's; needs git, curl, zip's unzip, shasum or sha256sum):
+#   mkrelease.sh --inherit v1.6.0 --out DIR --host-artifact-win DIR --host-artifact-mac DIR [--host-mac-local]
+# Nothing is built. Ten files are v1.6.0's, byte for byte: both core zips, both notices, the build tarball, the source,
+# OpenSSL, system-archive and mingw tarballs and testapp.3dsx. v1.6.0's SHA256SUMS is checked against the pinned digest
+# V1_6_0_SHA256SUMS, then v1.6.0's SOURCE.md and each of the ten against its line. New: the two host zips, SOURCE.md and
+# SHA256SUMS. Refused unless core/, NOTICES.md and the files of tools/build-files.txt (test-linux.yml apart) are the same at
+# HEAD as at the tag v1.6.0. --host-mac-local says in SOURCE.md that the macOS host was built here and has no attestation.
+# The tag rule and LAZ_INHERIT_BASE are as in inherit mode.
+#
+# The prebuilt host zips (v1.3.0 and later; all modes): --host-artifact-win DIR and --host-artifact-mac DIR each name the
 # folder of one host-bin.yml artifact. A folder holds exactly one zip, libazahar-py-host-<version>-windows-x64.zip or
 # -macos-arm64.zip (<version> is the tag without the v); it must hold exactly the two binaries, LICENSE and a SOURCE.md
 # that names a commit (the Windows zip also NOTICES.md). The zip is copied byte for byte into the release and listed in SHA256SUMS. Without either flag
@@ -32,6 +41,8 @@ set -eu
 
 # the GitHub digest of v1.0.0's SHA256SUMS: the anchor of everything inherited
 V1_0_0_SHA256SUMS=288c2a257948498bb5c0f4e56a582ee311fd6654aa523b51fc85876e5ce19bec
+# the same anchor of carry mode: the digest of v1.6.0's SHA256SUMS
+V1_6_0_SHA256SUMS=fa67c53cd168f7436797b33f20c6a4eb8705255f83a63c31e12783e173e0b6ce
 
 # citra_system_archives snapshot, commit f470e0c9d341db73b8a24880295d2eab4cd81660 (our own downloaded bytes)
 SNAP_SHA=faada632bdad4f5d437998aa1ce20a72715e55999387538b7f3ee6aca135d7a3
@@ -39,8 +50,9 @@ SNAP_SHA=faada632bdad4f5d437998aa1ce20a72715e55999387538b7f3ee6aca135d7a3
 NEWLIB_SHA=f3afe48e4bc6ed8466a42e9dacb6be1d8f9cbf5aac15cb8e474a5ccde8b40ef6
 
 usage() { echo "usage: $0 <tag> [--host-artifact-win DIR] [--host-artifact-mac DIR]   (for example v1.0.0)
-       $0 --inherit v1.0.0 --win-artifact DIR --out DIR [--no-runtime-source] [--host-artifact-win DIR] [--host-artifact-mac DIR]" >&2; exit 2; }
-INHERIT=""; WINART=""; WOUT=""; NO_RT=0; TAG=""; HOST_WIN_DIR=""; HOST_MAC_DIR=""
+       $0 --inherit v1.0.0 --win-artifact DIR --out DIR [--no-runtime-source] [--host-artifact-win DIR] [--host-artifact-mac DIR]
+       $0 --inherit v1.6.0 --out DIR --host-artifact-win DIR --host-artifact-mac DIR [--host-mac-local]" >&2; exit 2; }
+INHERIT=""; WINART=""; WOUT=""; NO_RT=0; TAG=""; HOST_WIN_DIR=""; HOST_MAC_DIR=""; MAC_LOCAL=0
 if [ "${1:-}" = --inherit ]; then
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -50,10 +62,16 @@ if [ "${1:-}" = --inherit ]; then
       --no-runtime-source) NO_RT=1; shift ;;
       --host-artifact-win) [ $# -ge 2 ] || usage; HOST_WIN_DIR=$2; shift 2 ;;
       --host-artifact-mac) [ $# -ge 2 ] || usage; HOST_MAC_DIR=$2; shift 2 ;;
+      --host-mac-local) MAC_LOCAL=1; shift ;;
       *) usage ;;
     esac
   done
-  [ -n "$INHERIT" ] && [ -n "$WINART" ] && [ -n "$WOUT" ] || usage
+  [ -n "$INHERIT" ] && [ -n "$WOUT" ] || usage
+  if [ "$INHERIT" = v1.6.0 ]; then
+    [ -z "$WINART" ] && [ "$NO_RT" -eq 0 ] && [ -n "$HOST_WIN_DIR" ] && [ -n "$HOST_MAC_DIR" ] || usage
+  else
+    [ -n "$WINART" ] && [ "$MAC_LOCAL" -eq 0 ] || usage
+  fi
 else
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -207,6 +225,101 @@ win_release() {
   echo "SHA256SUMS sha256 $(sha_of "$OUT/SHA256SUMS")"
 }
 
+# ---- carry mode: the core is v1.6.0's, so its ten files are copied; only the host zips, SOURCE.md and SHA256SUMS are new --
+carry_release() {
+  case "$WOUT" in /*|?:*) OUT=$WOUT ;; *) OUT="$ROOT/$WOUT" ;; esac
+  TAG=$(basename "$OUT")
+  _ver=$(sed -n 's/^version *= *"\(.*\)"/\1/p' pyproject.toml | head -1)
+  [ "$TAG" = "v$_ver" ] || die "the --out folder is named $TAG, but pyproject's version is $_ver"
+  [ -f tools/build-files.txt ] || die "tools/build-files.txt is missing"
+  git rev-parse -q --verify "refs/tags/$INHERIT" >/dev/null || die "tag $INHERIT is not in this clone (git fetch --tags)"
+  # shellcheck disable=SC2046  # intentional split: one repo path per line, none with a space
+  git diff --quiet "$INHERIT" HEAD -- core NOTICES.md $(tr -d '\r' < tools/build-files.txt) ':!.github/workflows/test-linux.yml' \
+    || die "core/, NOTICES.md or a build file differs from $INHERIT: its core cannot be carried over"
+  AZTAG=$(pin AZAHAR_TAG); REV=$(pin LAZPY_REV); OSV=$(pin OPENSSL_VERSION)
+  MAC_ZIP="azahar_lazpy_libretro-$AZTAG-lazpy.$REV-macos-arm64.zip"
+  WIN_ZIP="azahar_lazpy_libretro-$AZTAG-lazpy.$REV-windows-x64.zip"
+  SRC_ASSET="azahar-unified-source-$AZTAG-lazpy-nokeys.tar.xz"
+  OSSL_ASSET="openssl-$OSV.tar.gz"
+  SNAP_ASSET="citra_system_archives-f470e0c.tar.gz"
+  BUILD_ASSET="libazahar-py-core-build-$INHERIT.tar.gz"
+  RT=mingw-w64-runtime-source.tar
+  TEN="$MAC_ZIP $WIN_ZIP NOTICES.md NOTICES-windows-x64.md $BUILD_ASSET $SRC_ASSET $OSSL_ASSET $SNAP_ASSET $RT testapp.3dsx"
+
+  BASE="${LAZ_INHERIT_BASE:-https://github.com/GuyShtainer/libazahar-py/releases/download/$INHERIT}"
+  INH="$OUT.inherit"
+  if [ -z "${LAZ_INHERIT_BASE:-}" ]; then echo "note   inherited assets come from the live $INHERIT release page"; else echo "note   LAZ_INHERIT_BASE is set: a stand-in page, not the live release (a real run leaves it unset)"; fi
+  rm -rf "$OUT" "$INH"; mkdir -p "$OUT" "$INH"
+  curl -fsSL --retry 2 -o "$INH/SHA256SUMS" "$BASE/SHA256SUMS" || die "download failed: $BASE/SHA256SUMS"
+  [ "$(sha_of "$INH/SHA256SUMS")" = "$V1_6_0_SHA256SUMS" ] || die "v1.6.0's SHA256SUMS does not match V1_6_0_SHA256SUMS"
+  echo "ok     v1.6.0 SHA256SUMS matches the pin"
+  for name in SOURCE.md $TEN; do
+    _line=$(grep -c "^[0-9a-f]\{64\}  $name\$" "$INH/SHA256SUMS" || true)
+    [ "$_line" -eq 1 ] || die "v1.6.0's SHA256SUMS has $_line line(s) for $name"
+    _want=$(sed -n "s/^\([0-9a-f]\{64\}\)  $name\$/\1/p" "$INH/SHA256SUMS")
+    curl -fsSL --retry 2 -o "$INH/$name" "$BASE/$name" || die "download failed: $BASE/$name"
+    [ "$(sha_of "$INH/$name")" = "$_want" ] || die "$name does not match v1.6.0's SHA256SUMS line"
+    echo "ok     $name"
+  done
+  for name in $TEN; do cp "$INH/$name" "$OUT/$name"; done
+
+  add_host_zips
+  carry_source_md > "$OUT/SOURCE.md"
+  _names=$(cd "$OUT" && ls | LC_ALL=C sort)
+  # shellcheck disable=SC2086  # intentional split of the sorted asset names
+  (cd "$OUT" && $SUM256 $_names > "$OUT.sums")
+  mv "$OUT.sums" "$OUT/SHA256SUMS"
+  rm -rf "$INH"
+  echo "staged $OUT:"
+  (cd "$OUT" && ls -l | sed 's/^/  /')
+  echo "SHA256SUMS sha256 $(sha_of "$OUT/SHA256SUMS")"
+}
+
+# carry mode's SOURCE.md: both cores are v1.6.0's; the test app's section is v1.6.0's own, word for word
+carry_source_md() {
+  _app=$(awk '/^## /{p = ($0 == "## `testapp.3dsx`")} p' "$INH/SOURCE.md")
+  [ -n "$_app" ] || die "v1.6.0's SOURCE.md has no testapp.3dsx section"
+  _core="The same bytes as release $INHERIT (inherited, not rebuilt)."
+  _src="\`$BUILD_ASSET\` (the patches, pins, options and build script of both builds), \`$SRC_ASSET\`, \`$OSSL_ASSET\`"
+  echo "# SOURCE"
+  echo
+  echo "Release $TAG of libazahar-py. Each binary below is listed with the assets on this page that are its corresponding source. \`SHA256SUMS\` has the sha256 of every asset."
+  echo
+  echo "## \`$MAC_ZIP\` (macOS 15 or later, arm64)"
+  echo
+  echo "$_core Source: $_src and \`$SNAP_ASSET\`. The zip's own \`SOURCE.md\` and \`build.inputs\` say how it was built. Its notices are \`NOTICES.md\`, which is also inside this zip."
+  echo
+  echo "## \`$WIN_ZIP\` (Windows, x64)"
+  echo
+  echo "$_core Source: $_src, \`$SNAP_ASSET\` and \`$RT\` (the source of libstdc++, libgcc, winpthreads and the mingw-w64 C runtime, which are linked in statically). The zip's own \`SOURCE.md\` and \`build.inputs\` say how it was built. Its notices are \`NOTICES-windows-x64.md\`, which is also inside the zip as \`NOTICES.md\`. Do not use the macOS \`NOTICES.md\` for this zip."
+  echo
+  printf '%s\n' "$_app"
+  echo
+  echo "## Notices"
+  echo
+  echo "Both notices files are release $INHERIT's: \`NOTICES.md\` goes with the macOS zip, \`NOTICES-windows-x64.md\` goes with the Windows zip."
+  host_source_md
+}
+
+# one SOURCE.md section per host zip in $OUT
+host_source_md() {
+  for _h in "$OUT"/libazahar-py-host-*.zip; do
+    [ -f "$_h" ] || continue
+    _built="Built by the \`host-bin\` workflow and attested there."
+    case "$(basename "$_h")" in
+      *macos*) [ "$MAC_LOCAL" -eq 0 ] || _built="Built on the maintainer's Mac with the steps of the \`host-bin\` workflow; it has no attestation." ;;
+    esac
+    echo
+    echo "## \`$(basename "$_h")\`"
+    echo
+    echo "The prebuilt host (libazhost and azhost, no core). Source: this repository at the tag $TAG; the zip's own \`SOURCE.md\` names the commit it was built from. $_built"
+    case "$(basename "$_h")" in
+      *windows*) echo "It carries its own \`NOTICES.md\` (zlib, winpthreads, the mingw-w64 runtime, libgcc)." ;;
+      *macos*) echo "It links system libraries only, so it carries no notices file." ;;
+    esac
+  done
+}
+
 # the Windows zip's own SOURCE.md: the binary, its inputs, the pieces linked in
 win_zip_source_md() {
   echo "# SOURCE"
@@ -248,17 +361,7 @@ top_source_md() {
   echo "## Notices"
   echo
   echo "\`NOTICES.md\` goes with the macOS zip (written for this release's macOS core, not release $INHERIT's). \`NOTICES-windows-x64.md\` goes with the Windows zip."
-  for _h in "$OUT"/libazahar-py-host-*.zip; do
-    [ -f "$_h" ] || continue
-    echo
-    echo "## \`$(basename "$_h")\`"
-    echo
-    echo "The prebuilt host (libazhost and azhost, no core). Source: this repository at the tag $TAG; the zip's own \`SOURCE.md\` names the commit it was built from. Built by the \`host-bin\` workflow and attested there."
-    case "$(basename "$_h")" in
-      *windows*) echo "It carries its own \`NOTICES.md\` (zlib, winpthreads, the mingw-w64 runtime, libgcc)." ;;
-      *macos*) echo "It links system libraries only, so it carries no notices file." ;;
-    esac
-  done
+  host_source_md
 }
 
 # ---- the source asset: Azahar's tarball minus the drop list, plus a note member (first) ----------------------------
@@ -332,6 +435,7 @@ make_core_zip() {
   (cd "$STG/zip" && zip -X -9 -q "$_abs" COPYING-azahar.txt LICENSE NOTICES.md SOURCE.md azahar_lazpy_libretro.dylib build.inputs)
 }
 
+if [ "$INHERIT" = v1.6.0 ]; then carry_release; exit 0; fi
 if [ -n "$INHERIT" ]; then win_release; exit 0; fi
 
 CORE="${LAZ_REL_CORE:-build-core/azahar_lazpy_libretro.dylib}"

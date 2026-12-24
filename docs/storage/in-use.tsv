@@ -106,19 +106,12 @@ runs/p18	laz-1800 roadmap working notes	2026-12-24	roadmap phases closed
 runs/p19	laz-1900 phase 19 working notes and logs	2026-12-24	phase 19 closed
 runs/p20	laz-2000 phase 20 working notes and logs	2026-12-24	phase 20 closed
 runs/p22	laz-2200 phase 22 lane logs, capstone	2026-12-24	phase 22 closed
-.claude/worktrees/p23	laz-2300 phase 23 integration branch	2026-12-24	phase 23 is merged
 runs/p23	laz-2300 phase 23 lane logs, packed test app	2026-12-24	phase 23 closed
 runs/p21	laz-2100 phase 21 measurement	2026-12-24	phase 21 closed
 .claude/worktrees/p21	laz-2100 phase 21 integration branch	2026-12-24	phase 21 is merged
 .claude/worktrees/p25	laz-2500 phase 25 integration branch	2026-12-24	phase 25 is merged
 runs/p25	laz-2500 dev core tree, lazpy.5 core, lane logs	2026-12-24	phase 25 closed
-.claude/worktrees/p25-b	laz-2500 phase 25 lane b, core patches	2026-12-24	the lane is merged into p25
-.claude/worktrees/p25-e	laz-2500 phase 25 lane e, core patches	2026-12-24	the lane is merged into p25
-.claude/worktrees/p26-d	laz-2600 phase 26 lane d	2026-12-24	the lane is merged into p26
-.claude/worktrees/p26-s	laz-2600 phase 26 lane s	2026-12-24	the lane is merged into p26
-.claude/worktrees/p26-t	laz-2600 phase 26 lane t	2026-12-24	the lane is merged into p26
 runs/p26	laz-2600 phase 26 lane logs	2026-12-24	phase 26 closed
-/tmp/libazahar-py-p26-s-report.md	agent report	2026-12-24	moved to docs/reviews when it is read
-/tmp/libazahar-py-p26-t-report.md	agent report	2026-12-24	moved to docs/reviews when it is read
-/tmp/libazahar-py-p25-b-report.md	agent report	2026-12-24	moved to docs/reviews when it is read
-/tmp/libazahar-py-p26-d-report.md	agent report	2026-12-24	moved to docs/reviews when it is read
+.claude/worktrees/p26	laz-2600 phase 26 integration branch	2026-12-24	phase 26 is merged
+runs/p24	laz-2400 release 1.7.0 work folder	2026-12-24	phase 24 closed
+.claude/worktrees/p25-fix	laz-2500 core review fixes	2026-12-24	the lane is merged

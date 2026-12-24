@@ -32,6 +32,13 @@ Patched apps and `.cia` files (laz-2300; `docs/USING.md` section 12m):
 - Not run on the real core: `patch=` on a `.3ds` or `.3dsx`, a replaced `code.bin` or `code.bps`, an IPS on a whole file, a
   file near 4 GiB, and Linux. The test files were packed by one version of makerom (0.19.0).
 
+Rewind (laz-2100; `docs/USING.md` section 12n):
+- `Emulator(rewind=Rewind())`, `back`, `rewind_range` and `recorded_inputs`. Tested without an emulator, against
+  stand-ins, and on the real core with our test apps, on the Mac and on the Windows PC (`test_p21_live.py`: same
+  pictures, app log and all memory after `back` and the same frames; camera pictures and an NFC tag repeated;
+  `test_p20_live.py`: sound and picture in step with points being saved). Not run on the real core: a larger app, `back`
+  after a guest crash, a full disk, a load that fails. Its cost is not measured.
+
 Fixes and speed-ups:
 - Pictures on Windows are much cheaper (laz-1903). Measured on the Windows PC (Windows 10, RTX 3060), machine quiet,
   2026-12-24, `tools/picture_cost.py`, lowest frames a second with a picture taken on every frame: our test app's 3D

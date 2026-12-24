@@ -104,6 +104,7 @@ class FakeEmu:
     def __init__(self, *threads: Thread) -> None:
         self._client, self.memory = FakeClient(), FakeMemory()
         self._in_callback, self._in_group = False, False
+        self._rewind = self._gdb_servers = None
         self._cutters: Tuple[_split.Cutter, ...] = ()
         self._stop_request: Optional[str] = None
         self._stop: Optional[StopInfo] = None
