@@ -114,3 +114,4 @@ runs/p23	laz-2300 phase 23 lane logs, packed test app	2026-12-24	phase 23 closed
 runs/p21	laz-2100 phase 21 measurement	2026-12-24	phase 21 closed
 .claude/worktrees/p21	laz-2100 phase 21 integration branch	2026-12-24	phase 21 is merged
 .claude/worktrees/p21-r	laz-2100 phase 21 lane r	2026-12-24	the lane is merged into p21
+.claude/worktrees/p23-l	laz-2300 phase 23 lane l, live rows	2026-12-24	the lane is merged into p23
