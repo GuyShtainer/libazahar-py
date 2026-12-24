@@ -24,6 +24,7 @@ The tests of the phase 21 entry pass on both machines; USING has the measured co
 - 2026-12-24 22:13: lane W merged into `p21` (c846cc9b): `Emulator(rewind=Rewind())`, `back()`, `rewind_range`, `recorded_inputs()`. "86 passed, 1 skipped, 13 deselected", five planted faults red, no emulator booted. Report: `docs/reviews/p21-w-report.md`. The guide's rewind section is also called 12k: renumber it (12n) when `p21` meets `p22` and `p23`.
 - 2026-12-24 22:36 lane L merged into `p21` (9d2b2d69): V1 to V3 green on the real core, Mac "3 passed in 78.10s", PC "7 passed in 36.95s" and "5 passed in 6.30s". Faults V1a, V1b, V2, V3 red; V1d's own compare never saw its fault (red at V1b's). V3's row was strengthened. Cost not measured (`docs/reviews/p21-l-report.md`).
 - 2026-12-24 22:48 the as-built review started (brief `docs/briefs/p21-asbuilt.md`).
+- 2026-12-24 22:59 the as-built review is in (`docs/reviews/p21-asbuilt-review.md`): merge with fixes, no blocker, 7 findings, 10 nits, all accepted. The worst: a `back()` left by an exception kept the forgotten future. The fix round, with `main` merged into `p21`, started (`docs/briefs/p21-fixes.md`).
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:184`

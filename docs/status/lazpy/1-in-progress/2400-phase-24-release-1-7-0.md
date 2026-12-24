@@ -20,6 +20,7 @@ The gates of `docs/plans/phase-17.md`, with the new version.
 - 2026-12-24 22:43 the review is back: go with changes, 4 blockers, 9 SHOULD, 6 NIT, all accepted (`docs/reviews/p24-review.md`). The carry-over proofs of section 2 were run again and pass. Next: the one revision by the planner.
 - 2026-12-24 22:48 the one revision is being written by the planner.
 - 2026-12-24 22:56 the plan is revised (rev 2) and the briefs of lanes T1, T2 and D are written (docs/reviews/p24-rev2-report.md): green light to build
+- 2026-12-24 22:59 lane D, first half: version 1.7.0, README and release notes on `main`, wording checks clean, its fault red (`docs/reviews/p24-d-report.md`). STATUS and USING follow after phase 21.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:241`

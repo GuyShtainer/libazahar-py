@@ -1,19 +1,18 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-24 22:56 (main loop)
+As of: 2026-12-24 22:59 (main loop)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-1900: a private side test (sonnet), alone on the PC, holds the PC lock | runs/p19/side/ (not in git) | aa9890dfeb6c98e91 | its notification; report runs/p19/side/report.md |
-| laz-2100: as-built review of rewind (opus) | brief docs/briefs/p21-asbuilt.md | a832df9515c4b4dfa | docs/reviews/p21-asbuilt-review.md is complete |
-| laz-2500: lane G, Python controls (sonnet) | .claude/worktrees/p25-g | a77e1492c4338e755 | /tmp/libazahar-py-p25-g-report.md is complete |
+| laz-2500: opus review of the joined core patches, read only | brief in its dispatch; tip 03f62c47 | a78e73cc65d14ced1 | docs/reviews/p25-core-review.md is complete |
 | laz-2400: lane T1, staging and release check (sonnet) | .claude/worktrees/p24-t1 | a1d0b3de2b8d43757 | /tmp/libazahar-py-p24-t1-report.md is complete |
 | laz-2400: lane T2, clone check (sonnet) | .claude/worktrees/p24-t2 | acc23d43b30a1187f | /tmp/libazahar-py-p24-t2-report.md is complete |
 | laz-2500: Mac dev build of the joined core lazpy.6, under the Mac lock (task bk4gf1k4c) | runs/p25/join/build.sh, build.log | main | build.log ends with "build rc=" |
 
-Branch tips: main holds phases 20, 22 and 23 (code tip 620f0476); `p21` 9d2b2d69 (holds `p20` only); `p25` 03f62c47 holds every core lane, F, H, main and the join (39 exports); `p26` 53c370cf is made from `p25` b12c0f92 and
+Branch tips: main holds phases 20, 22 and 23 (code tip 620f0476); `p21` 9d2b2d69 (holds `p20` only); `p25` 15adf051 holds every core lane, F, G, H, main and the join (39 exports; core tip 03f62c47); `p26` 53c370cf is made from `p25` b12c0f92 and
 holds lanes T, S and D. The shell sits in the toolkit root: use `git -C` and absolute paths.
 
 ## Next steps, in order
@@ -23,10 +22,9 @@ Limits for this session (Guy 2026-12-24 19:45): "I give you 1 more expensive age
    A link error in a may-drop part: drop order 0038, 0035, 0034, 0040. My edit to 0030 (`lazpy_tex_list` shows the frame just run) was never compiled before this build.
 2. The fast suite and the live tests of phases 20 to 23 once on main, on the Mac (LAZ_CORE = v1.6.0's released core, copy in runs/p19/cxi/core; build-core/ holds a dev build), and on the PC after the side test
    (model runs/p20/pcgate/). Rebuild any `--p16-apps` folder with `make testapp-files`.
-3. Lane G in: merge into `p25`, then P2 (`emulator.py`, its lines are in G's report), then `p25` into `p26`. P3 after phase 21. Then `__init__.py`, docs, the fault run; lane I last (needs the joined dev core).
-4. Phase 21: after its review the fixes, then merge. Its guide section 12k becomes 12n (emulator.py docstring, STATUS.md, README.md, the 1.7.0 release notes, the lists in USING). The refusal between
-   rewind and gdb, with its U5 row, is the main session's at this merge. Then the one full suite on main. Phase 26's lane C1 needs phases 21 and 25 (P2) in `p26`.
-5. Phase 24: merge T1, then T2; lane D (texts; brief ready) may start on its steps 1 to 3 now, steps 4 and 5 after phase 21. Then the history rewrite (plan, step 2): commit 986afbdd (docs/reviews/p20-s0-report.md
+3. P2 (`emulator.py`, `errors.py`; lines in docs/reviews/p25-g-report.md) in, then `p25` into `p26`. P3 after phase 21. Then `__init__.py`, docs, the fault run; lane I last (needs the joined dev core).
+4. Phase 21: the fix round (docs/briefs/p21-fixes.md) also merges main into `p21` and renumbers the guide section to 12n; read it, rerun its live rows on Mac and PC, merge into main. Then the one full suite on main. Phase 26's lane C1 needs phases 21 and 25 (P2) in `p26`.
+5. Phase 24: merge T1, then T2; lane D's first half is on main, its steps 4 and 5 (STATUS, USING) after phase 21. Then the history rewrite (plan, step 2): commit 986afbdd (docs/reviews/p20-s0-report.md
    line 2) holds a private word and a home path; it is in main and every open branch, not on GitHub. About 168 commits on main get new ids. Rehearse first, tell Guy before it runs, no lane writing. No push before it.
 6. The reviser's idea, not decided: at the release push the tag, publish, and push main last, so that installs from main never fail for some minutes (docs/reviews/p24-rev2-report.md).
 7. Clean-up of what is merged (reload the ClearCache skill first): on the PC `C:/lazpy/w/p20` and `D:/lazpy/p8/p20`; after the side test D:/lazpy/p8/p19, which holds a game and save copy
