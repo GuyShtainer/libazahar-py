@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-24 20:31 (main loop)
+As of: 2026-12-24 20:32 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -20,7 +20,7 @@ Limits for this session (Guy 2026-12-24 19:45): "I give you 1 more expensive age
 12 sonnet or haiku at once. Keep both opus slots on real work. Guy's test rule for every brief (20:07): each test necessary, the set minimal, started from the quickest state.
 1. When the row above ends: read its report, move it to docs/reviews/ (only after a search for private words), write Evidence and hours, commit. If an agent was cut, its report says how to repeat the open command.
 2. After the reset: resume the phase 23 planner; start one fresh opus review of docs/plans/phase-22.md (a brief like docs/briefs/p19-review.md, open points in section 6 of the plan), then its planner's one revision (a1f4714e64ae69a09).
-3. Phase 20: S0 is done (p20 at 6e00766c, docs/reviews/p20-s0-report.md; give each lane its interface points, in item 2000's notes). Read its diff, link build/ too, see U5 red once, merge main into p20 (it brings lane D's live.py), make the worktrees .claude/worktrees/p20-<lane> from p20 (link vendor and dl, add in-use rows) and dispatch L1 to L6 at once (docs/briefs/p20-lanes.md).
+3. Phase 20: S0 is done (p20 at 6e00766c, docs/reviews/p20-s0-report.md; give each lane its interface points, in item 2000's notes). Its diff is read and right, U5 was seen red. Link build/ in each worktree too, merge main into p20 (it brings lane D's live.py), make the worktrees .claude/worktrees/p20-<lane> from p20 (link vendor and dl, add in-use rows) and dispatch L1 to L6 at once (docs/briefs/p20-lanes.md).
    L5 owns live.py: give it laz-1902 too. Then LV, the gates of docs/plans/phase-20.md, its docs step, one as-built review (opus).
 4. Private side test (sonnet, brief runs/p19/side/brief.md, not in git), alone on the PC. After it, delete the PC tree D:/lazpy/p8/p19, which holds a game and save copy.
 5. Ask Guy when the Mac may be quiet for about 10 minutes, then run the Mac window (docs/plans/phase-19.md, section 4): M3, then M1. No lane builds or boots on the Mac meanwhile.
