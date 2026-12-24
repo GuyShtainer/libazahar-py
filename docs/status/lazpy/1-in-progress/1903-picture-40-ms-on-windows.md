@@ -18,7 +18,10 @@ On the quiet PC `tools/picture_cost.py` stays at 60 frames a second or more in b
 host's, and the Mac is not slower.
 
 ## Evidence
-none yet
+Commit 50d6cd17 (branch p19-1903, not merged yet). PC, quiet, 2026-12-24 21:06 to 21:09: `tools/picture_cost.py`, lowest frames a second with a picture on
+every frame: testapp-3d 454.8, REAL 151.9 (were 24.5 and 22.5), "PASS". The host log: "memory type 4 (flags 0xe)". testapp-3d's pictures at frames 301, 400 and
+600 are byte-identical between the published v1.6.0 host and the new one on the PC and on the Mac. `make test-host`: Mac 309654, PC 308444 checks, 0 failed;
+the new check was red with the old choice ("the cached type wins (got 3)"). Mac speed was not timed.
 
 ## Pointers
 - Figures: `docs/research/phase-19-measurements.md`, M3.

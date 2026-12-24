@@ -38,6 +38,8 @@ Median / lowest / highest seconds over 10 rounds:
 - Very likely cause (read in the source and on the PC, not yet proven by a fix): `pick_memory_type` in `host/vk.c` takes the first memory type that is host-visible and
   coherent. On this card that is type 3, which is not cached; type 4 is the same plus cached. `convert` then reads it byte by byte: 192,000 pixels, 3 reads each, and
   40 ms / 576,000 is about 70 ns a read, in the range of uncached memory. Item laz-1903.
+- **Fixed and proven (2026-12-24 21:09, PC, quiet):** with the cached type (4) the lowest rates are 454.8 (`testapp-3d`) and 151.9 (`REAL`) frames a second with a
+  picture on every frame; a picture costs 1.5 and 2.5 ms. Each scene ends on the same picture as the run above.
 - Mac: a loaded rehearsal showed 1 to 2 ms a picture; the quiet run is open.
 
 ## M4: does an unencrypted .cxi boot?
