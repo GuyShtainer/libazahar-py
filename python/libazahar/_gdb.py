@@ -4,9 +4,11 @@
 is not thread safe. GDB's breakpoints and watchpoints are only a wanted set until the guest goes on."""
 from __future__ import annotations
 
+import contextlib
+import select
 import socket
 from collections import deque
-from typing import TYPE_CHECKING, Deque, Dict, List, NamedTuple, Optional, Set, Tuple
+from typing import TYPE_CHECKING, Callable, Deque, Dict, Iterator, List, NamedTuple, Optional, Set, Tuple
 
 from . import _abi
 from . import _gdb_wire as wire
@@ -25,6 +27,7 @@ _WATCH_NAMES = {2: b"watch", 3: b"rwatch", 4: b"awatch"}
 _ERROR, _OK = b"E01", b"OK"
 _SIGINT, _SIGTRAP, _SIGSEGV = 2, 5, 11
 RUN_FRAMES = 100_000_000            # the most one ``run`` takes; a longer session is several runs
+LOOK_EVERY = 200                    # steps of a range step between two looks at the socket
 
 
 def _range(text: bytes) -> Tuple[int, int]:
@@ -46,8 +49,9 @@ class _Halt(NamedTuple):
 class Session:
     """One connected GDB. ``ended`` is None while the session goes on, else the word ``serve`` returns."""
 
-    def __init__(self, emu: "Emulator", sock: socket.socket) -> None:
-        self.emu, self.sock = emu, sock
+    def __init__(self, emu: "Emulator", sock: socket.socket, turn_away: Callable[[], None] = lambda: None) -> None:
+        """``turn_away`` answers a second client that waits to be let in."""
+        self.emu, self.sock, self.turn_away = emu, sock, turn_away
         self.framer = wire.Framer()
         self.events: Deque[wire.Event] = deque()
         self.ended: Optional[str] = None
@@ -57,11 +61,15 @@ class Session:
         self.own_breaks: Set[int] = set()                   # what we put into emu.breakpoints
         self.own_watches: Dict[int, Tuple[int, str]] = {}   # what we put into emu.watchpoints: address -> (length, kind)
         self.code_written = False                           # the translated code is stale until a DEL
+        self.temporary: Optional[int] = None                # our breakpoint while we wait for a thread
+        self.interrupted = False                            # a 0x03 came since the guest went on
+        self.gone = False                                   # the client closed its end
         self.crashed = False                                # the guest raised GuestError
         self.dead = False                                   # the worker is gone: nothing can be cleaned up
         self.stop_signal = _SIGTRAP
         self.stop_tid: Optional[int] = None                 # the thread of the last stop we told GDB
         self.g_thread = 0                                   # ``Hg``; 0: the stop's thread
+        self.c_thread = 0                                   # ``Hc``, for a bare ``s``
         self._app_pid: Optional[int] = None
         self._last_reply = b""
 
@@ -83,6 +91,27 @@ class Session:
         if acks:
             self.send_raw(acks)
         self.events.extend(events)
+
+    def look(self) -> None:
+        """A look at the sockets while the guest runs: a 0x03, a client that is gone, a second client. Packets are
+        kept for later."""
+        self.turn_away()
+        if self.gone or not select.select([self.sock], [], [], 0)[0]:
+            return
+        try:
+            data = self.sock.recv(4096)
+        except OSError:
+            data = b""
+        if data:
+            self.feed(data)
+            self.take_interrupts()
+        else:
+            self.gone = True
+
+    def take_interrupts(self) -> None:
+        for event in [e for e in self.events if e[0] == wire.INTERRUPT]:
+            self.events.remove(event)
+            self.interrupted = True
 
     # ---- threads ----
     def _app(self, threads: Tuple[ThreadInfo, ...]) -> Optional[int]:
@@ -126,9 +155,10 @@ class Session:
     def _g_tid(self) -> Optional[int]:
         return self.g_thread if self.g_thread > 0 else self.current_tid()
 
-    def stop_reply(self) -> bytes:
+    def stop_reply(self, watch: bytes = b"") -> bytes:
+        """``T<signal>``, the watch field if any, and the thread."""
         tid = self.current_tid()
-        return b"T%02x" % self.stop_signal + (b"" if tid is None else b"thread:%x;" % tid)
+        return b"T%02x" % self.stop_signal + watch + (b"" if tid is None else b"thread:%x;" % tid)
 
     # ---- packets ----
     def handle(self, packet: bytes) -> None:
@@ -157,6 +187,8 @@ class Session:
         if head == b"H":
             if rest[:1] == b"g":
                 self.g_thread = int(rest[1:], 16)
+            elif rest[:1] == b"c":
+                self.c_thread = int(rest[1:], 16)
             return _OK
         if head == b"T":
             return _OK if int(rest, 16) in [t.tid for t in self.threads()] else _ERROR
@@ -260,7 +292,7 @@ class Session:
         return _OK
 
     def user_breaks(self) -> Set[int]:
-        return {a & ~1 for a in self.emu.breakpoints if a not in self.own_breaks}
+        return {a & ~1 for a in self.emu.breakpoints if a not in self.own_breaks and a != self.temporary}
 
     def wanted_breaks(self) -> Set[int]:
         return {addr for _, addr in self.breaks}
@@ -334,19 +366,36 @@ class Session:
             actions = [action.partition(b":") for action in packet[6:].split(b";") if action]
         else:
             actions = [(packet[:1], b"", b"")]
-        for action, _, thread in actions:
-            if action[:1] not in (b"c", b"C"):
-                return b""                          # stepping is not here yet
+        step = next((a for a in actions if a[0][:1] in (b"s", b"S", b"r")), None)
+        if step is None:
+            go = self._continue
+        else:                                       # only the named thread moves, whatever else the packet says
+            action, _, thread = step
+            tid = int(thread, 16) if thread else self.c_thread
+            if tid <= 0:
+                tid = self.current_tid() or 0
+            low, high = _range(action[1:]) if action[:1] == b"r" else (0, 0)
+            go = lambda: self._step(tid, low, high)
         if self.crashed:
             self.ended = "crashed"
             return b"X0b"
+        self.interrupted = False
+        self.take_interrupts()                      # one that came right behind the resume counts
         try:
-            halt = self._continue()
+            halt = go()
         except (HostTimeout, HostCrashed):
-            self.dead = True
             self.reply(b"X09")
             raise
         return self._halt_reply(halt)
+
+    @contextlib.contextmanager
+    def _worker(self) -> Iterator[None]:
+        """Around a call that lets the guest go: after one of these errors the worker answers nothing more."""
+        try:
+            yield
+        except (HostTimeout, HostCrashed, KeyboardInterrupt):
+            self.dead = True
+            raise
 
     def _continue(self) -> _Halt:
         self._apply_breaks()
@@ -360,7 +409,8 @@ class Session:
     def _run(self) -> Optional[_Halt]:
         """One ``emu.run``. None: its frames all ran and nothing stopped it."""
         try:
-            result = self.emu.run(RUN_FRAMES)
+            with self._worker():
+                result = self.emu.run(RUN_FRAMES)
         except GuestError:
             self.crashed = True
             return _Halt(_SIGSEGV)
@@ -372,6 +422,79 @@ class Session:
             return _Halt(_SIGINT)
         return None if result.stopped_by == "frames" else _Halt()
 
+    def _step(self, tid: int, low: int, high: int) -> _Halt:
+        """One step of ``tid``; with a range, steps until the pc leaves it or stands on a breakpoint."""
+        self._apply_watches()
+        self.flush_code()
+        steps = 0
+        while True:
+            halt, plain = self._step_one(tid)
+            if not plain or halt.stop is None:
+                return halt
+            pc = halt.stop.pc & ~1
+            if not low <= pc < high or pc in self.wanted_breaks() | self.user_breaks():
+                return halt
+            steps += 1
+            if steps % LOOK_EVERY == 0:
+                self.look()
+                if self.interrupted or self.gone:
+                    return _Halt(_SIGINT, halt.stop)
+
+    def _step_one(self, tid: int) -> Tuple[_Halt, bool]:
+        """One instruction of thread ``tid``. The bool is True for a step that simply ran; False when the thread blocked
+        or something else ended it, which also ends a range.
+
+        The core steps the thread ``regs()`` reads, so ``emu.step`` is called only when that is ``tid``; else, and when
+        the step blocked the thread, the guest runs until ``tid`` is back at its saved pc."""
+        switched: Optional[StopInfo] = None
+        while True:
+            if switched is None and self._regs_tid() == tid:
+                try:
+                    with self._worker():
+                        stop = self.emu.step(1)
+                except GuestError:
+                    self.crashed = True
+                    return _Halt(_SIGSEGV), False
+                if stop.reason != "thread_switch":
+                    return _Halt(stop=stop), stop.reason == "frames"
+                switched = stop
+            thread = next((t for t in self.emu.threads() if t.tid == tid), None)
+            if thread is None:
+                return _Halt(), False
+            arrived, halt = self._wait_for(tid, thread.pc & ~1, _Halt(stop=switched))
+            if not arrived or switched is not None:
+                return halt, False
+
+    def _wait_for(self, tid: int, addr: int, give_up: _Halt) -> Tuple[bool, _Halt]:
+        """Run until thread ``tid`` hits ``addr``, with a breakpoint of our own there that is removed again. (True, that
+        stop), or (False, why the run ended first); (False, ``give_up``) when no breakpoint can be set."""
+        self._apply_breaks()
+        self._apply_watches()
+        if addr not in {a & ~1 for a in self.emu.breakpoints}:
+            if not self.jit or len(self.emu.breakpoints) >= BREAK_MAX:
+                return False, give_up
+            self.emu.breakpoints.add(addr)
+            self.temporary = addr
+        try:
+            while True:
+                halt = self._run()
+                if halt is None:
+                    continue
+                stop = halt.stop
+                if stop is None or stop.reason != "breakpoint" or stop.pc & ~1 != addr:
+                    return False, halt
+                if stop.tid == tid:
+                    return True, halt
+                if addr in self.wanted_breaks() | self.user_breaks():
+                    return False, halt
+        finally:
+            self.drop_temporary()
+
+    def drop_temporary(self) -> None:
+        addr, self.temporary = self.temporary, None
+        if addr is not None and not self.dead and not self.emu._client.closed and addr in set(self.emu.breakpoints):
+            self.emu.breakpoints.remove(addr)
+
     def _halt_reply(self, halt: _Halt) -> bytes:
         if halt.exited:
             self.ended = "exited"
@@ -380,7 +503,7 @@ class Session:
         if halt.stop is not None:
             self.stop_tid = halt.stop.tid
         self.stop_tid = self.current_tid()
-        return self._watch_field(halt.stop).join((b"T%02x" % halt.signal, self.stop_reply()[3:]))
+        return self.stop_reply(self._watch_field(halt.stop))
 
     def _watch_field(self, stop: Optional[StopInfo]) -> bytes:
         """``watch:<addr>;`` for a stop in one of GDB's watched ranges: the first watched byte of the overlap, since GDB
