@@ -271,6 +271,8 @@ class _VideoFile:
                 "-video_size", f"{size[0]}x{size[1]}", "-framerate", f"{FPS_NUM}/{FPS_DEN * every}", "-i", "pipe:0",
                 "-an", "-pix_fmt", "yuv420p", str(self._video)]
         self._encoder = _Encoder(argv, self._video, self._stderr, timeout)
+        self._joiner: Optional[subprocess.Popen] = None     # the ffmpeg that joins the sound
+        self._kept: Optional[Path] = None           # a finished film that could not take its name
 
     def add(self, picture: bytes, count: int) -> None:
         for _ in range(count):
@@ -283,13 +285,20 @@ class _VideoFile:
             self.sound.close()
             argv = [*self._command, "-hide_banner", "-loglevel", "error", "-y", "-i", str(self._video), "-i",
                     str(self.sound.path), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", str(self._joined)]
-            _wait_growing(_spawn(argv, self._stderr, subprocess.DEVNULL), self._joined, self._timeout, self._stderr)
+            self._joiner = _spawn(argv, self._stderr, subprocess.DEVNULL)
+            _wait_growing(self._joiner, self._joined, self._timeout, self._stderr)
             whole = self._joined
-        os.replace(whole, self._path)
+        try:
+            os.replace(whole, self._path)
+        except OSError as exc:
+            self._kept = whole
+            raise _Failed(f"{exc}; the finished film is kept as {whole}") from exc
         self._remove()
 
     def abort(self) -> None:
         self._encoder.abort()
+        if self._joiner is not None:
+            _kill(self._joiner)                     # a Ctrl-C does not reach it, and it writes to a file we remove
         if self.sound is not None:
             self.sound.abort()
         self._remove()
@@ -298,7 +307,7 @@ class _VideoFile:
         temporaries = [self._video, self._joined, self._stderr]
         if self.sound is not None:
             temporaries.append(self.sound.path)
-        _unlink(temporaries)
+        _unlink([path for path in temporaries if path != self._kept])
 
 
 class _PngFile:
@@ -310,6 +319,7 @@ class _PngFile:
         self._part = path.with_name(f"{stem}.part.png")
         self.sound = _Sound(path.with_name(f"{stem}.sound.wav")) if sound else None
         self._writer = ApngWriter(self._part, *size)
+        self._kept: Tuple[Path, ...] = ()           # finished files that could not take their names
 
     def add(self, picture: bytes, count: int) -> None:
         self._writer.add(picture, count * self._every)
@@ -318,9 +328,18 @@ class _PngFile:
         self._writer.close()
         if self.sound is not None:
             self.sound.close()
-        os.replace(self._part, self._path)
-        if self.sound is not None:
-            os.replace(self.sound.path, self._path.with_suffix(".wav"))
+        moves = [(self._part, self._path)]
+        if self.sound is not None:                  # the sound first: if that fails, neither file is changed
+            moves.insert(0, (self.sound.path, self._path.with_suffix(".wav")))
+        for done, (source, target) in enumerate(moves):
+            try:
+                os.replace(source, target)
+            except OSError as exc:
+                self._kept = tuple(temporary for temporary, _ in moves[done:])
+                text = f"{exc}; the finished film is kept as {' and '.join(map(str, self._kept))}"
+                if done:
+                    text += f", its sound is {moves[0][1]}"
+                raise _Failed(text) from exc
 
     def abort(self) -> None:
         self._writer.abort()
@@ -328,7 +347,7 @@ class _PngFile:
         if self.sound is not None:
             self.sound.abort()
             temporaries.append(self.sound.path)
-        _unlink(temporaries)
+        _unlink([path for path in temporaries if path not in self._kept])
 
 
 class Recorder(_split.Cutter):
@@ -436,7 +455,8 @@ class Recorder(_split.Cutter):
         return b"".join((bytes(hostmap.pixels(_abi.AZH_SCREEN_TOP)), *rows))
 
     def finish(self) -> None:
-        """End the recording and give the file its name. HostError when that fails; nothing is left behind then."""
+        """End the recording and give the file its name. HostError when that fails; nothing is left behind then, except a
+        finished film that could not be renamed (the error names it)."""
         if self.done:
             return
         self.done = True

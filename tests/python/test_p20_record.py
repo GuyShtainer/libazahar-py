@@ -6,6 +6,7 @@ the splitter does.
 import builtins
 import errno
 import io
+import os
 import random
 import shutil
 import subprocess
@@ -17,7 +18,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from libazahar import _abi, _split
+from libazahar import _abi, _record, _split
 from libazahar._record import record
 from libazahar.emulator import Emulator
 from libazahar.errors import HostError
@@ -34,6 +35,13 @@ mode, pid_file, argv = sys.argv[1], sys.argv[2], sys.argv[3:]
 open(pid_file, "w").write(str(os.getpid()))
 with open(argv[-1], "wb") as out:
     if "-map" in argv:                                   # the pass that joins the sound
+        if mode == "joins":
+            out.write(b"the joined film")
+            sys.exit(0)
+        if mode == "join_hangs":
+            out.write(b"half a film")
+            out.flush()
+            time.sleep(600)
         out.write(b"half a file")
         sys.exit("join refused")
     if mode == "stuck":
@@ -251,3 +259,51 @@ def test_a_full_disk_is_a_host_error_and_leaves_nothing(emu, out, monkeypatch, f
         with record(emu, out / "clip.png"):
             run(emu, 6, sounding=range(1, 7))
     assert not list(out.iterdir()) and emu._cutters == ()
+
+
+@pytest.mark.parametrize("name, locked, kept, left", [
+    ("clip.mp4", "clip.mp4", [".joined.mp4"], []),
+    ("clip.png", "clip.wav", [".part.png", ".sound.wav"], []),       # nothing has its name yet
+    ("clip.png", "clip.png", [".part.png"], ["clip.wav"]),
+])
+def test_a_failed_last_rename_keeps_the_finished_film(emu, out, fake, monkeypatch, name, locked, kept, left):
+    real = os.replace
+
+    def replace(source, target):
+        if os.path.basename(target) == locked:
+            raise PermissionError(errno.EACCES, "it is open in a player")
+        real(source, target)
+
+    monkeypatch.setattr(os, "replace", replace)
+    recording = record(emu, out / name, _command=fake("joins") if name.endswith(".mp4") else None)
+    run(emu, 3, sounding=(1, 2, 3))
+    with pytest.raises(HostError, match="open in a player.*kept as") as failure:
+        recording.stop()
+    found = sorted(p.name for p in out.iterdir())
+    temporaries = [p for p in found if ".lazpy-" in p]
+    assert len(temporaries) == len(kept) and all(any(p.endswith(tail) for p in temporaries) for tail in kept), found
+    assert all(p in str(failure.value) for p in temporaries), failure.value
+    assert [p for p in found if p not in temporaries] == left and not list(emu.workdir.iterdir())
+
+
+def test_ctrl_c_while_the_sound_is_joined_leaves_no_ffmpeg(emu, out, fake, tmp_path, monkeypatch):
+    joiner = []
+
+    def interrupted(proc, output, timeout, stderr):
+        while not (output.exists() and output.stat().st_size):
+            time.sleep(0.01)
+        joiner.append(proc)
+        raise KeyboardInterrupt
+
+    wait = _record._wait_growing
+    monkeypatch.setattr(_record, "_wait_growing", lambda proc, output, *rest:
+                        (interrupted if ".joined" in output.name else wait)(proc, output, *rest))
+    recording = record(emu, out / "clip.mp4", _command=fake("join_hangs"))
+    run(emu, 3)
+    with pytest.raises(KeyboardInterrupt):
+        recording.stop()
+    try:
+        assert joiner[0].returncode is not None and not pid_alive(joiner[0].pid)     # killed and reaped
+        assert not list(out.iterdir()) and not list(emu.workdir.iterdir())
+    finally:
+        joiner[0].kill()                    # the old code leaves it running
