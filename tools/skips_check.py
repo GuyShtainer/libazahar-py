@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Check a pytest junit file: every skipped test must be on the named list, with its message.
 
-    python3 -I tools/skips_check.py <junit.xml> --list fast|w7|winlive|linux|linuxlive
+    python3 -I tools/skips_check.py <junit.xml> --list fast|w7|mac|winlive|linux|linuxlive [--must-run FILE]...
     python3 -I tools/skips_check.py --self-test
 
 Lists live in tests/data/allowed-skips/<name>.txt (format at the top of each). Exit 0 only when:
   - the file holds at least one test, and none failed or errored;
   - every skipped test is on the list and its message matches that line's regex;
-  - with --list w7, test_release_fixture.py and test_profile_format.py each ran at least one test that passed.
+  - with --list w7, test_release_fixture.py and test_profile_format.py each ran at least one test that passed;
+  - with --must-run FILE (repeatable), the named files replace that w7 pair: each has a test that passed, and
+    test_release_fixture.py, when named, has no skipped test.
 Prints one line per skip: ``ALLOWED <nodeid>`` or ``NOT ALLOWED <nodeid>: <message>``, then a summary line.
 Exit 1 on any breach, 2 on a bad call or an unreadable file.
 """
@@ -22,7 +24,8 @@ from pathlib import Path
 from typing import List, NamedTuple, Optional, Tuple
 
 LISTS = Path(__file__).resolve().parents[1] / "tests" / "data" / "allowed-skips"
-MUST_RUN = {"w7": ("test_release_fixture.py", "test_profile_format.py")}
+FIXTURE_TEST = "test_release_fixture.py"
+MUST_RUN = {"w7": (FIXTURE_TEST, "test_profile_format.py")}
 
 
 class Case(NamedTuple):
@@ -78,8 +81,8 @@ def allowed(case: Case, rules: List[Tuple[str, "re.Pattern[str]"]]) -> bool:
     return False
 
 
-def check(junit: Path, list_name: str) -> int:
-    """Run the check; print the lines; return the exit code."""
+def check(junit: Path, list_name: str, must_run: Optional[List[str]] = None) -> int:
+    """Run the check; print the lines; return the exit code. ``must_run`` file names replace the list's MUST_RUN."""
     cases = parse_junit(junit)
     rules = load_list(list_name)
     bad = 0
@@ -96,10 +99,14 @@ def check(junit: Path, list_name: str) -> int:
             else:
                 print(f"NOT ALLOWED {case.nodeid}: {case.message}")
                 bad += 1
-    for name in MUST_RUN.get(list_name, ()):
-        ran = [c for c in cases if c.nodeid.split("::")[0].endswith(name) and c.outcome == "passed"]
-        if not ran:
+    for name in must_run or MUST_RUN.get(list_name, ()):
+        of_file = [c for c in cases if c.nodeid.split("::")[0].endswith(name)]
+        if not any(c.outcome == "passed" for c in of_file):
             print(f"FAIL {name}: no test of it ran and passed")
+            bad += 1
+        # a fixture that skips beside one that passes is a state nobody loaded
+        if must_run and name == FIXTURE_TEST and any(c.outcome == "skipped" for c in of_file):
+            print(f"FAIL {name}: a test of it was skipped")
             bad += 1
     skips = sum(c.outcome == "skipped" for c in cases)
     print(f"skips_check: {len(cases)} tests, {skips} skipped, {bad} problems (list {list_name})")
@@ -116,7 +123,7 @@ def _xml(cases: List[Tuple[str, str, str, str]]) -> str:
 
 
 def self_test() -> int:
-    """Plant junit files and check the verdicts. Each case: (name, list, cases, wanted exit code)."""
+    """Plant junit files and check the verdicts. Each case: (name, list, cases, wanted exit code[, must-run files])."""
     py = "tests.python."
     good_w7 = [(py + "test_release_fixture", "test_release_fixture_loads[v1.0.0]", "", ""),
                (py + "test_profile_format", "test_profile_case[a]", "", "")]
@@ -164,14 +171,21 @@ def self_test() -> int:
            "the fallback matters where the job is the mid-batch guard")], 0),
         ("linuxlive: an unlisted skip is refused", "linuxlive",
          [(py + "test_x", "test_a", "skipped", "the fallback matters where the job is the mid-batch guard")], 1),
+        ("must-run: all good", "mac", good_w7, 0, ["test_release_fixture.py", "test_profile_format.py"]),
+        ("must-run: a named file is missing", "mac", good_w7, 1, ["test_release_fixture.py", "test_p20_live.py"]),
+        ("must-run: a named file with only a skip", "mac",
+         good_w7 + [(py + "test_p22_live", "test_v2_gdb", "skipped", "no arm-none-eabi-gdb")], 1, ["test_p22_live.py"]),
+        ("must-run: the fixture passed once and skipped once", "fast",
+         good_w7 + [(py + "test_release_fixture", "test_release_fixture_loads[v1.1.0]", "skipped", "needs_core: x")], 1,
+         ["test_release_fixture.py"]),
     ]
     failed = 0
     with tempfile.TemporaryDirectory() as tmp:
-        for number, (label, list_name, cases, want) in enumerate(table):
+        for number, (label, list_name, cases, want, *must_run) in enumerate(table):
             junit = Path(tmp) / f"planted{number}.xml"
             junit.write_text(_xml(cases), encoding="utf-8")
             print(f"--- {label}")
-            got = check(junit, list_name)
+            got = check(junit, list_name, *must_run)
             if got != want:
                 print(f"SELF-TEST FAIL: {label}: exit {got}, wanted {want}")
                 failed += 1
@@ -182,7 +196,8 @@ def self_test() -> int:
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("junit", nargs="?", type=Path)
-    parser.add_argument("--list", dest="list_name", choices=("fast", "w7", "winlive", "linux", "linuxlive"))
+    parser.add_argument("--list", dest="list_name", choices=("fast", "w7", "mac", "winlive", "linux", "linuxlive"))
+    parser.add_argument("--must-run", action="append", metavar="FILE", help="a test file that must have a pass")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args(argv)
     if args.self_test:
@@ -191,7 +206,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         parser.print_usage(sys.stderr)
         return 2
     try:
-        return check(args.junit, args.list_name)
+        return check(args.junit, args.list_name, args.must_run)
     except (OSError, ET.ParseError) as exc:
         print(f"skips_check: cannot read {args.junit}: {exc}", file=sys.stderr)
         return 2
