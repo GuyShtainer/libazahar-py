@@ -13,7 +13,8 @@ Protocol 7: the ``combo`` step.
 Protocol 8: the ``camera`` and ``nfc`` ops, the ``camera`` key of session.json (``live start --camera``), and ``camera``
 and ``nfc`` in ``status``.
 Protocol 9: the ``username``, ``birthday``, ``patch``, ``mods`` and ``mods_sha256`` keys of session.json (``live start
---username --birthday --patch --mods``).
+--username --birthday --patch --mods``), the ``set``, ``record`` and ``backtrace`` ops, and the values of now,
+``cycles`` and ``save_dir`` in ``status``.
 """
 from __future__ import annotations
 

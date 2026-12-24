@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from test_live_cli import cli  # noqa: F401  (the fixture)
+from test_p26_live_verbs import flags
 
 
 def records(path: Path) -> list:
@@ -240,3 +241,38 @@ def test_m2_a_save_state_with_a_drain_keeps_frame_numbers_and_says_not_exact(cli
     assert code == 0 and reply["frames"] == 14 and any("drain" in c for c in reply["caveats"]), reply
     frames = [int(r[0]) for r in records(folder / "recipe-1.txt")]
     assert frames == sorted(frames) and len(frames) == len(set(frames)) and min(f for f in frames if f > 7) >= 10, frames
+
+
+def replay(cli: Any, reply: dict, frames: int, *tail: str) -> list:
+    """The whole command ``live recipe`` should print for an app-only session."""
+    return ["python", "-m", "libazahar", "run", str(cli.app.resolve()), "--frames", str(frames), "--inputs",
+            reply["path"], "--exact-inputs", "--stop-on-fault", "--shot", str(frames), *tail]
+
+
+def test_u6a_set_is_replayed_and_kept_over_a_load(cli, tmp_path) -> None:
+    state = tmp_path / "p.state"
+    session(cli, "k", steps="wait 3")
+    assert cli("live", "save-state", "k", state, "--embed", "none")[0] == 0
+    assert cli("live", "set", "k", "battery=2")[0] == 0
+    assert cli("live", "set", "k", "lid=closed")[0] == 0
+    assert cli("live", "do", "k", "wait 2", "--embed", "none")[0] == 0
+    code, first = cli("live", "recipe", "k")
+    assert code == 0 and first["command"] == replay(cli, first, 5, "--set", "4:battery=2", "--set", "4:lid=closed")
+    assert cli("live", "load-state", "k", state, "--embed", "none")[0] == 0      # runs one frame
+    assert cli("live", "do", "k", "wait 4", "--embed", "none")[0] == 0
+    code, second = cli("live", "recipe", "k")                  # the battery is kept; the lid comes from the state
+    assert code == 0 and second["command"] == replay(cli, second, 5, "--set", "1:battery=2", "--state", str(state))
+
+
+def test_u6b_the_start_flags_and_their_caveats(cli, tmp_path) -> None:
+    folder = session(cli, "p", *flags(tmp_path), steps="wait 3")
+    code, reply = cli("live", "recipe", "p")
+    copy, mods = folder / "patch.bin", (tmp_path / "mods").resolve()
+    assert code == 0 and reply["command"] == replay(cli, reply, 3, "--username", "Ash", "--birthday", "02-29",
+                                                     "--patch", str(copy), "--mods", str(mods))
+    assert not any("has changed" in caveat for caveat in reply["caveats"])
+    copy.write_bytes(b"PATCHother")
+    (mods / "romfs" / "a.txt").write_bytes(b"two")
+    changed = [caveat.split(" has changed")[0] for caveat in cli("live", "recipe", "p")[1]["caveats"]
+               if "has changed" in caveat]
+    assert changed == [f"the patch file {copy}", f"the mods folder {mods}"]

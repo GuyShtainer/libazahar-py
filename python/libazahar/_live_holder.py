@@ -8,6 +8,7 @@ pending reply, the emulator, the socket, the live slot, the slim-down, and ``hol
 from __future__ import annotations
 
 import base64
+import dataclasses
 import faulthandler
 import hashlib
 import json
@@ -25,10 +26,11 @@ from multiprocessing.connection import (AuthenticationError, Connection, Listene
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from . import _abi, _slots
+from . import _abi, _settings, _slots
 from . import elf as _elf
 from ._live_sd import SdReport, check_rel, copy_out, guard, populate
 from ._live_proto import CAMERA_DIR, LAST_FAILED_MARK, LAST_REFUSED, LIVE_PROTOCOL, NFC_DIR, SEARCH_SHOW, copy_name
+from ._live_recipe import kept_values
 from ._live_steps import MAX_FRAMES, Compiled, _held_by, compile_steps
 from ._picture_in import camera_ids
 from .emulator import Emulator, sd_folder
@@ -159,6 +161,10 @@ class Recipe:
         self.entries: List[Tuple[Any, ...]] = []            # ("c", text) or ("r", frame, held)
         self.last: Optional[Held] = None
 
+    def comments(self) -> List[str]:
+        """The header and comment lines as the file holds them, in order."""
+        return self.header + [f"# {entry[1]}" for entry in self.entries if entry[0] == "c"]
+
     def comment(self, text: str) -> None:
         """Add a ``# do`` comment; it reaches the file with the next ``flush`` (D7: a failed flush keeps the entries)."""
         self.entries.append(("c", text))
@@ -242,6 +248,7 @@ class Holder:
         self.pictures: Dict[int, str] = {}                  # lens id -> "PATH sha256=HEX" of the picture it shows now
         self._table: Optional[Dict[str, Any]] = None       # the ELF's symbols, read at the first peek
         self.results: Any = None                            # the last ``search``'s SearchResults, kept for ``narrow``
+        self.recording: Any = None                          # the film of ``record``, until it is stopped
         self.idle_since = time.monotonic()
 
     # ---- boot ----
@@ -404,6 +411,8 @@ class Holder:
         from that SD, so its ``# reset-sd:`` line makes ``live recipe`` pass it as ``--sd-seed``."""
         if self.recipe is not None and not self._flush_recipe():
             self.recipe_incomplete.append(self.segment)      # the old file lacks entries for good: replies and the end record say which
+        # the small controls and freezes stay over a load and a reset; a load brings its own lid
+        kept = [] if self.recipe is None else kept_values(self.recipe.comments(), sys.maxsize, lid=reset_sd is not None)
         self.segment += 1
         cfg = self.session
         header = [f"# libazahar live recipe, session {self.name}, segment {self.segment}",
@@ -415,6 +424,10 @@ class Holder:
                   *([f"# keyboard-text: {cfg['keyboard_text']}"] if cfg.get("keyboard_text") is not None else []),
                   *(["# stereo: on"] if cfg.get("stereo") else []),
                   *([f"# mic: {cfg['mic']} sha256={_file_sha256(cfg['mic'])}"] if cfg.get("mic") else []),
+                  *([f"# username: {cfg['username']}"] if cfg.get("username") is not None else []),
+                  *(["# birthday: {:02d}-{:02d}".format(*cfg["birthday"])] if cfg.get("birthday") else []),
+                  *([f"# patch: {cfg['patch']} sha256={_file_sha256(cfg['patch'])}"] if cfg.get("patch") else []),
+                  *([f"# mods: {cfg['mods']} sha256={cfg['mods_sha256']}"] if cfg.get("mods") else []),
                   *[f"# camera: {LENSES[cam]}={text}" for cam, text in sorted(self.pictures.items())],
                   *(["# motion: on", f"# caveat: {GYRO_CAVEAT}"] if cfg.get("motion") else []),
                   *[f"# sd-file: {s}={r}" for s, r in cfg["sd_files"]],
@@ -430,6 +443,8 @@ class Holder:
         self.recipe = Recipe(self.dir / f"recipe-{self.segment}.txt", header, base)
         if not first:
             self.recipe.record(1, self.held, force=True)
+        for pair in kept:
+            self.recipe.comment(f"set-at: 1 {pair}")
         if first:
             self.recipe.flush()                             # a boot whose folder cannot be written fails here
         else:
@@ -672,6 +687,7 @@ class Holder:
                     "peek": self._peek, "domains": self._domains, "search": self._search, "reset": self._reset, "threads": self._threads,
                     "regs": self._regs, "step": self._step, "break": self._break, "watch": self._watchpoint,
                     "continue": self._continue, "camera": self._camera, "nfc": self._nfc, "copy_sd": self._copy_sd, "status": self._status, "last": self._last, "stop": self._stop}
+        handlers.update(set=self._set, record=self._record, backtrace=self._backtrace)
         if op not in handlers:
             raise ArgumentError(f"unknown op {op!r}")
         return handlers[op](args)
@@ -1101,6 +1117,88 @@ class Holder:
             reply["frame"] = self._note_change("nfc-at", "none")
         return reply
 
+    def _set(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live set``: all pairs are checked, then applied one by one from the next frame on; each but ``textures``
+        is a ``set-at`` line of the recipe."""
+        pairs = args.get("pairs")
+        if not isinstance(pairs, list) or not pairs or not all(isinstance(pair, str) for pair in pairs):
+            raise ArgumentError("set needs KEY=VALUE pairs")
+        settings = [_settings.parse(pair) for pair in pairs]
+        self._refuse_while_stopped()
+        _settings.check(settings, self.emu)
+        self._flush_pending()
+
+        def note(setting: _settings.Setting) -> None:
+            if setting.key != "textures":
+                self._note_change("set-at", _settings.resolved(self.emu, setting))
+
+        _settings.apply_all(self.emu, settings, after=note)
+        return self._debug_reply("set", applied=pairs, frame=self._session_frame() + 1)
+
+    def _record(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live record``: start a film at ``path``, or with ``stop`` finish it. A film that fails to start or to
+        finish is exit 13 and the session lives."""
+        try:
+            if args.get("stop"):
+                if self.recording is None:
+                    raise ArgumentError("no film is being recorded")
+                return self._debug_reply("record", recording=False, **self._finish_recording())
+            if self.recording is not None:
+                raise ArgumentError("a film is being recorded already: stop the recording first")
+            path = args.get("path")
+            if not isinstance(path, str) or not path:
+                raise ArgumentError("record needs a file")
+            options = {key: args[key] for key in ("screens", "every", "audio") if key in args}
+            self.recording = self.emu.record(path, **options)
+        except HostError as exc:                            # e.g. no ffmpeg: not the emulator's end
+            if self.emu.closed:
+                raise
+            return {**self._error_reply(exc, 13), "op": "record", "session": self.name}
+        return self._debug_reply("record", recording=True, path=str(self.recording.path))
+
+    def _finish_recording(self) -> Dict[str, Any]:
+        """Stop the film, if there is one, and name its files."""
+        recording, self.recording = self.recording, None
+        if recording is None:
+            return {}
+        recording.stop()
+        audio = recording.audio_path
+        return {"path": str(recording.path), "frames_recorded": recording.frames,
+                "audio_path": None if audio is None else str(audio)}
+
+    def _backtrace(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live backtrace``: ``Emulator.backtrace``; allowed at a debug stop."""
+        tid, limit = args.get("tid"), args.get("limit", 64)
+        if tid is not None and (isinstance(tid, bool) or not isinstance(tid, int)):
+            raise ArgumentError("backtrace: tid must be an integer")
+        if isinstance(limit, bool) or not isinstance(limit, int):
+            raise ArgumentError("backtrace: limit must be an integer")
+        rows = [dataclasses.asdict(frame) for frame in self.emu.backtrace(tid, limit=limit)]
+        return self._debug_reply("backtrace", tid=tid, backtrace=rows, stopped=self.stopped)
+
+    @staticmethod
+    def _read_now(read: Callable[[], Any]) -> Any:
+        """One ``status`` field; None when the emulator cannot give it."""
+        try:
+            return read()
+        except LibAzaharError:
+            return None
+
+    def _values_now(self) -> Dict[str, Any]:
+        """The small controls as they are now, ``cycles`` and ``save_dir`` for ``status``. The host cannot read the step
+        counter back, so ``steps`` is what this session set, else None."""
+        emu, now = self.emu, self._read_now
+        assert self.recipe is not None
+        steps = next((pair.partition("=")[2] for pair in kept_values(self.recipe.comments(), sys.maxsize)
+                      if pair.startswith("steps=")), None)
+        return {"lid": now(lambda: emu.lid), "battery": now(lambda: dataclasses.asdict(emu.battery)),
+                "slider": now(lambda: emu.slider), "steps": steps,
+                "mute": now(lambda: [voice for voice in range(24) if emu.voices.muted >> voice & 1]),
+                "cheats": now(lambda: [{"name": name, "enabled": emu.cheats[index].enabled}
+                                       for index, name in enumerate(emu.cheats)]),
+                "cycles": now(lambda: emu.cycles),
+                "save_dir": now(lambda: None if emu.save_dir is None else str(emu.save_dir))}
+
     def _nfc_status(self) -> Optional[Dict[str, Any]]:
         """The reader's state for ``status``; None at a debug stop, on a core without the calls and when it cannot be read."""
         if self.stopped is not None:
@@ -1225,7 +1323,8 @@ class Holder:
                 "idle_s": round(time.monotonic() - self.idle_since, 1), "segment": self.segment, "protocol": LIVE_PROTOCOL,
                 "stereo": bool(self.session.get("stereo")), "mic": self.session.get("mic"),
                 "home": bool(self.session.get("home")), "exact_watch": bool(self.session.get("exact_watch")),
-                "stopped": self.stopped, "camera": [LENSES[cam] for cam in sorted(self.pictures)], "nfc": self._nfc_status()}
+                "stopped": self.stopped, "camera": [LENSES[cam] for cam in sorted(self.pictures)], "nfc": self._nfc_status(),
+                **self._values_now()}
 
     def _last(self, args: Dict[str, Any]) -> Dict[str, Any]:
         if self.last_json_failed:
@@ -1239,6 +1338,10 @@ class Holder:
         self.keep = bool(args.get("keep"))
         self.end_req = ("stopped", {})
         reply = {"ok": True, "exit_code": 0, "op": "stop", "session": self.name}
+        try:
+            self._finish_recording()                        # before the reply: the film is whole when stop returns
+        except LibAzaharError as exc:
+            reply["record_note"] = f"the film was not finished: {type(exc).__name__}: {exc}"
         self._guard_sd(reply)
         return reply
 
@@ -1310,6 +1413,7 @@ class Holder:
         if conn is not None and reply is not None:                          # 2
             reply["end"] = record
             self._quietly("reply", lambda: self._send(conn, reply))
+        self._quietly("recording", self._finish_recording)                  # an end without ``stop``
         self._quietly("emulator", lambda: self.emu is not None and self.emu.close())    # 3
         self._quietly("listener", self._close_listener)                     # 4
         if self.slot is not None:                                           # 5
