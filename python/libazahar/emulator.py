@@ -34,7 +34,7 @@ __all__ = ["Emulator"]
 
 MAX_FRAMES = 100_000_000
 MAX_EVERY = 100_000
-DEFAULT_EVERY = 1        # record(every=): phase 19's row M3 may make it 2
+DEFAULT_EVERY = 1        # record(every=): a picture of each frame keeps over 60 frames a second (phase 19, row M3)
 STATE_EXTRA_S = 10.0
 STATE_COPY_BPS = 20 * 1024 * 1024    # a slow-disk floor for the SD copy a state save or load makes (bytes per second)
 RECORD_FRAME_IGNORED = 1

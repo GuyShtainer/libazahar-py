@@ -103,7 +103,10 @@ class RunResult:
     (``stopped_by`` is then ``"breakpoint"``, ``"watchpoint"`` or ``"thread_switch"``), else ``None``; the guest is
     stopped there until the next ``run()`` or ``step()``. ``frame_open`` is 1 when the batch ended inside frame
     ``frames + 1`` (a debug stop): that frame is not counted, but the guest already has its inputs, and the next ``run()``
-    finishes it as its frame 1. It is 0 when the batch ended between two frames."""
+    finishes it as its frame 1. It is 0 when the batch ended between two frames.
+
+    A run with callbacks can also end with ``stopped_by`` ``"callback"`` (a callback asked for it), ``"closed"`` (a
+    callback closed the Emulator) or ``"interrupt"`` (a GDB client pressed Ctrl-C)."""
 
     frames: int
     stopped_by: str
