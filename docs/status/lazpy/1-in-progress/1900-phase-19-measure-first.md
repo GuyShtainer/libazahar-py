@@ -32,6 +32,7 @@ Each row of the phase 19 table has its answer and log in docs/research, and sect
 - 2026-12-24 20:11 lane B merged (`tools/scenes.py`, `tools/quiet_run.py`, 11 unit tests passed, all four scenes boot, planted fault red; `docs/reviews/p19-b-report.md`); its Windows branch has not run. Lanes T1 to T3 started.
 - 2026-12-24 20:12 lane P: the PC tree `D:/lazpy/p8/p19` is ready (published files checked by sum, quickstart passed, the real scene's 28 files complete but not booted there); report in `runs/p19/pc/report.md` (not in git).
 - 2026-12-24 20:14 M6 on the PC (run 20:12:52 to 20:12:54, rc 0, PASS): the same answer and the same rows as the Mac, so it holds on x64 and arm64. Roadmap 3.5's route through the breakpoint list is needed and stays; the fix in the write export is not a must-have of phase 25. Not known: whether the add or the remove does it.
+- 2026-12-24 20:15 lane T1 merged (`tools/state_times.py`, `docs/reviews/p19-t1-report.md`): planted slowness red, a 2-round rehearsal of both scenes passed in 27 s on a loaded Mac, so none of its times count. Not run: Windows, the 4-minute stop, the LOADED verdict.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:146`

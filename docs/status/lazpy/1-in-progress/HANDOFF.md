@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-24 20:14 (main loop)
+As of: 2026-12-24 20:15 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -10,7 +10,6 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-1900: lane D, doc fixes and the two .cxi/.cia checks (sonnet) | .claude/worktrees/p19-d | ace3ed33b76d08e0b | its report /tmp/libazahar-py-p19-d-report.md |
-| laz-1900: lane T1, time of saving and loading states (sonnet) | .claude/worktrees/p19-t1 | ac0f05b1289b3852d | its report /tmp/libazahar-py-p19-t1-report.md |
 | laz-1900: lane T2, does saving change the run (sonnet) | .claude/worktrees/p19-t2 | ac73cdf8d7528cf8c | its report /tmp/libazahar-py-p19-t2-report.md |
 | laz-1900: lane T3, cost of a picture per frame (sonnet) | .claude/worktrees/p19-t3 | ac7e9a81c56a1b584 | its report /tmp/libazahar-py-p19-t3-report.md |
 | laz-2300: legal consult for phases 23 and 26 (opus) | main checkout, no commit | a39cab75cc8d70e88 | docs/research/legal-phase-23-26.md is written |
@@ -23,7 +22,7 @@ Limits for this session (Guy 2026-12-24 19:45): "I give you 1 more expensive age
 12 sonnet or haiku at once. Keep both opus slots on real work. Guy's test rule for every brief (20:07): each test necessary, the set minimal, started from the quickest state.
 1. For each lane that reports: read its diff and report, move the report to docs/reviews/, merge with --no-ff, remove its worktree and its row in docs/storage/in-use.tsv, write item 1900's Evidence and the hours row.
    Lane D goes first: L5 and the docs step of phase 20 wait for it.
-2. When T1 to T3 are in: brief and dispatch the PC run (docs/plans/phase-19.md, section 6, R-pc). The PC tree is ready; how to ship files and start a job: runs/p19/pc/report.md, "Next agent". Check the first log
+2. When T2 and T3 are in too (T1 is merged): brief and dispatch the PC run (docs/plans/phase-19.md, section 6, R-pc). The PC tree is ready; how to ship files and start a job: runs/p19/pc/report.md, "Next agent". Check the first log
    rows of tools/quiet_run.py: its Windows branch has never run (docs/reviews/p19-b-report.md). The private test runs last on the PC; its Rev 2 section wins (runs/p19/side-test-plan.md); Guy allowed temporary pictures.
 3. Ask Guy when the Mac may be quiet for about 10 minutes, then run the Mac window (section 4 of the plan): M3, then M1.
 4. When the phase 20 revision is back: search it for private words, commit, do its step S0 on branch p20, then its lanes, side by side with 19 but outside the timing window.
