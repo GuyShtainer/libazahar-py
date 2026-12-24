@@ -134,7 +134,7 @@ def test_u7_record(cli, tmp_path: Path) -> None:
 
 
 def test_s2_a_film_that_fails_in_a_do_is_dropped_and_the_session_lives(cli, tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("LAZ_FAKE_STOP", "host_error")
+    monkeypatch.setenv("LAZ_FAKE_STOP", "film_error")
     monkeypatch.setenv("LAZ_FAKE_AT", "2")
     assert cli("live", "start", "x", cli.app)[0] == 0
     assert cli("live", "record", "x", tmp_path / "a.png")[0] == 0
@@ -144,6 +144,46 @@ def test_s2_a_film_that_fails_in_a_do_is_dropped_and_the_session_lives(cli, tmp_
     assert code == 2 and "no film" in reply["error"]["message"], reply
     recipe = cli("live", "recipe", "x")[1]
     assert recipe["frames"] == 2, recipe
+
+
+@pytest.mark.parametrize("verb", ["load-state", "reset"])
+def test_s2_a_film_that_fails_in_the_shown_frame_of_a_load_or_reset(cli, tmp_path: Path, monkeypatch, verb: str) -> None:
+    monkeypatch.setenv("LAZ_FAKE_STOP", "film_error")
+    started(cli, "y")
+    assert cli("live", "save-state", "y", tmp_path / "a.state")[0] == 0
+    assert cli("live", "record", "y", tmp_path / "a.png")[0] == 0
+    code, reply = cli("live", verb, "y", *([tmp_path / "a.state"] if verb == "load-state" else ["--shot"]))
+    assert code == 13 and "recording failed" in reply["error"]["message"] and reply["shots"] == [], reply
+    assert cli("live", "do", "y", "wait 1", "--embed", "none")[0] == 0        # the film is gone, the session lives
+
+
+@pytest.mark.parametrize("steps, ran, last, records", [
+    ("hold A 5", 5, 12, ["4 ", "13 "]),                                       # every frame ran, then 4 drain frames
+    ("hold A 3; hold B 3; until log.txt HIT 10", 2, 9, ["4 "])])              # the text at frame 2: B was never pressed
+def test_s2_drain_frames_before_the_film_fails_are_no_run_frames(cli, tmp_path: Path, monkeypatch, steps: str, ran: int,
+                                                                 last: int, records: list) -> None:
+    for name, value in (("STOP", "film_end"), ("AT", "2"), ("TAIL", "4")):
+        monkeypatch.setenv(f"LAZ_FAKE_{name}", value)
+    assert cli("live", "start", "e", cli.app, "--rewind")[0] == 0
+    assert cli("live", "do", "e", "wait 3", "--embed", "none")[0] == 0
+    assert cli("live", "record", "e", tmp_path / "a.png")[0] == 0
+    code, reply = cli("live", "do", "e", steps, "--embed", "none")
+    assert code == 13 and reply["frames"] == ran and reply["frame_total"] == last, reply
+    lines = (live.live_root() / "e" / "recipe-1.txt").read_text().splitlines()
+    assert any(line.startswith(f"# do 2 frames 4..{last}:") for line in lines), lines
+    assert f"# rewind point drain frames {last - 3}..{last} not exact" in lines, lines
+    found = [line for line in lines if line[:1].isdigit()]
+    assert len(found) == len(records) and all(map(str.startswith, found, records)), found
+
+
+def test_s2_an_error_that_is_not_the_films_ends_the_session(cli, tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("LAZ_FAKE_STOP", "host_error")
+    assert cli("live", "start", "h", cli.app)[0] == 0
+    assert cli("live", "record", "h", tmp_path / "a.png")[0] == 0
+    code, reply = cli("live", "do", "h", "wait 5", "--embed", "none")
+    assert code == 13 and "cannot read the SD file" in reply["error"]["message"], reply
+    assert reply["end"]["reason"] == "crashed", reply
+    assert cli("live", "do", "h", "wait 1", "--embed", "none")[0] == 14
 
 
 def test_u7_backtrace(cli) -> None:

@@ -3,7 +3,7 @@
 It keeps a frame counter, writes tiny PNGs, remembers ``frame_total`` in saved states and appends a line to
 ``host.log`` per run. Environment (read at run time): ``LAZ_FAKE_STOP`` = ``fault`` | ``guest_exited`` | ``sd_text`` (only with a stop file) (the run stops
 there) | ``guest_error`` | ``host_timeout`` (the run advances to ``LAZ_FAKE_AT``, then raises GuestError, carrying its
-RunResult, or HostTimeout) | ``host_error`` (the run advances to ``LAZ_FAKE_AT``, then raises HostError, as a film that cannot be written) | ``raise:TEXT`` (a plain RuntimeError), ``LAZ_FAKE_BOOT_FAIL`` = 1 (the boot raises BootError), ``LAZ_FAKE_AT`` = the batch frame it stops at (default 1), ``LAZ_FAKE_BOOT_S`` = boot delay seconds,
+RunResult, or HostTimeout) | ``host_error`` (the run advances to ``LAZ_FAKE_AT``, then raises HostError) | ``film_error`` (while a film is on the run goes on to ``LAZ_FAKE_AT``, then the film fails) | ``film_end`` (the run ends as without it, by a stop text at ``LAZ_FAKE_AT`` too, runs ``LAZ_FAKE_TAIL`` drain frames, then the film fails) | ``raise:TEXT`` (a plain RuntimeError), ``LAZ_FAKE_BOOT_FAIL`` = 1 (the boot raises BootError), ``LAZ_FAKE_AT`` = the batch frame it stops at (default 1), ``LAZ_FAKE_BOOT_S`` = boot delay seconds,
 ``LAZ_FAKE_RUN_S`` = seconds each run takes, ``LAZ_FAKE_RUN_TOUCH`` = a file written when a run starts (before that delay), ``LAZ_FAKE_DRAIN`` = the k (frames) a save-state drains, ``LAZ_FAKE_BREAK_AT`` = the batch frame a run stops at while a
 breakpoint is set (one stop per ``breakpoints.add``; lane P's names: ``regs``, ``step``, ``breakpoints``, ``watchpoints``). ``memory.read`` is a stub (see FakeMemory).
 The small controls of phase 25 go through the real ``_controls`` to ``_control``, which keeps their state (two cheats,
@@ -143,6 +143,7 @@ class FakeRecording:
 
     def __init__(self, emu: Any, path: Any) -> None:
         self._emu, self.path, self.audio_path, self.frames = emu, Path(path), None, 0
+        self._error: Any = None
 
     def __enter__(self) -> "FakeRecording":
         return self
@@ -152,6 +153,12 @@ class FakeRecording:
 
     def stop(self) -> None:
         self._emu.note("record_stop", str(self.path))
+        self._emu.film = None
+
+    def fail(self) -> HostError:
+        """The error of a film that cannot be written, kept as the real one keeps it."""
+        self._error = HostError("the recording failed: fake")
+        return self._error
 
 
 class FakeEmu:
@@ -176,6 +183,7 @@ class FakeEmu:
                 "stereo": bool(stereo), "mic": None if mic is None else str(mic), "home": bool(home),
                 "exact_watch": bool(exact_watch),
                 **({} if camera is None else {"camera": {which: str(path) for which, path in camera.items()}})}
+        self.film: Any = None                                   # the running FakeRecording
         self.rewinds = rewind is not None
         if rewind is not None:
             seen["rewind"] = [rewind.every, rewind.keep, rewind.max_mb]
@@ -292,7 +300,8 @@ class FakeEmu:
 
     def record(self, path: Any, **options: Any) -> FakeRecording:
         self.note("record", str(path), options)
-        return FakeRecording(self, path)
+        self.film = FakeRecording(self, path)
+        return self.film
 
     def backtrace(self, tid: Any = None, *, limit: int = 64) -> Any:
         self.note("backtrace", tid, limit)
@@ -316,18 +325,22 @@ class FakeEmu:
         at = int(os.environ.get("LAZ_FAKE_AT", "1"))
         if stop.startswith("raise:"):
             raise RuntimeError(stop[6:])
-        if stop in ("guest_error", "host_timeout", "host_error"):
+        if stop in ("guest_error", "host_timeout", "host_error") or (stop == "film_error" and self.film is not None):
             first = self.frame_total + 1
             self.frame_total += min(at, frames)
+            if stop == "film_error":
+                if self.rewinds:
+                    self._rewind_run(first, min(at, frames), list(inputs), frames)
+                raise self.film.fail()
             if stop == "host_error":
-                raise HostError("the recording failed: fake")
+                raise HostError("cannot read the SD file log.txt: fake")
             if stop == "host_timeout":
                 raise HostTimeout("run", 1.0)
             raise GuestError("fake guest error", RunResult(
                 frames=min(at, frames), stopped_by="guest_error", first_frame=first, last_frame=self.frame_total,
                 frame_total=self.frame_total, vblanks=min(at, frames), wall_s=0.0, message="", shots={}, fault=None))
         count, stopped, fault = frames, "frames", None
-        if stop == "sd_text" and stop_file is not None and at <= frames:     # the text shows up at frame ``at``
+        if stop in ("sd_text", "film_end") and stop_file is not None and at <= frames:     # the text shows up at frame ``at``
             count, stopped = at, "sd_text"
         if stop in ("fault", "guest_exited") and at <= frames and (stop != "fault" or stop_on_fault):
             count, stopped = at, stop
@@ -337,6 +350,9 @@ class FakeEmu:
         self.frame_total += count
         if self.rewinds:
             self._rewind_run(first, count, list(inputs), frames)
+        if stop == "film_end" and self.film is not None:
+            self.frame_total += int(os.environ.get("LAZ_FAKE_TAIL", "0"))
+            raise self.film.fail()
         made: Dict[int, Shot] = {}
         for frame in shots:
             if frame <= count:

@@ -788,15 +788,17 @@ class Holder:
                 self.pending = []                           # the first frame ran with them
             raise
         except HostError as exc:
-            if self.recording is None or self.emu.closed:
+            if self.recording is None or self.emu.closed or exc is not self.recording._error:
                 raise
             film_error = exc                                # the film failed, not the emulator
-            drained = _length(self._drained(start_s, None))
-            ran = max(0, self._frames_before_error(exc, comp.frames + drained, start_s) - drained)
+            if self.parts is not None:                      # frame_total may hold drain frames: count the parts
+                ran = sum(count for _, count in self.parts.seen)
+            else:
+                ran = self._frames_before_error(exc, comp.frames, start_s)
             if ran > 0:
                 self.pending = []
         finally:
-            drains = self._drained(start_s, result)
+            drains = self._drained(start_s, result, whole=result is not None or film_error is not None)
             self._after_run(ran, comp, held_before, start_s, label or text, number,
                             opened=_open_frame(result), drains=drains)
         if film_error is not None:
@@ -877,8 +879,10 @@ class Holder:
             self.have_frame = True
             self.stale = False
         self.last_total = self.emu.frame_total
+        lines, more = self._log_delta()
         reply = {**self._error_reply(exc, 13), "op": "do", "session": self.name, "do": number, "frames": ran,
-                 "frame_total": self.last_total}
+                 "frame_total": self.last_total, "stopped_by": "film", "shots": [], "log": lines, "log_more": more,
+                 "fault": None}
         self._guard_sd(reply)
         return reply
 
@@ -991,9 +995,9 @@ class Holder:
         except Exception:                                   # a dead worker: nothing is known
             return 0
 
-    def _drained(self, start_s: int, result: Any) -> List[Tuple[int, int]]:
+    def _drained(self, start_s: int, result: Any, whole: bool) -> List[Tuple[int, int]]:
         """The ``(first, last)`` session frames a rewind point drained in the run that began after ``start_s``: those
-        before and between its parts, and after the last one when the run returned a ``result``."""
+        before and between its parts, and with ``whole`` (the run came to its end) also after the last one."""
         if self.parts is None or not self.parts.seen:
             return []
         assert self.recipe is not None
@@ -1004,7 +1008,7 @@ class Holder:
             if session > expected:
                 gaps.append((expected, session - 1))
             expected = session + count
-        if result is not None:
+        if whole:
             end = (result.frame_total if self.emu.closed else self.emu.frame_total) - self.recipe.base
             if end >= expected:
                 gaps.append((expected, end))
@@ -1471,6 +1475,8 @@ class Holder:
         shown = self._run_steps("wait 1", auto_shot=True)
         for key in ("frames", "frame_total", "shots", "stopped_by", "fault", "ok", "exit_code", "log", "log_more"):
             reply[key] = shown[key]
+        if "error" in shown:                                # the film failed in this frame
+            reply["error"] = shown["error"]
 
     def _reset(self, args: Dict[str, Any]) -> Dict[str, Any]:
         """``live reset``: snapshot the SD the way a state does, reset the guest, start a new recipe segment that replays

@@ -196,8 +196,8 @@ def stems(emu: "Emulator", folder: Union[str, Path], frames: int = 600, *, input
 
     StateError: not the HLE sound, stopped inside a frame, in a callback or a wireless group, booted with ``mic=``, or
     with a recording, rewind, hook or GDB server attached. ArgumentError: ``frames`` not 1..36000, a bad voice id, or
-    ``folder`` already holds a ``mix.wav``. GuestError when the app fails or exits in a pass; finished files stay, and
-    after an exit the emulator is closed. HostError when the folder or a file cannot be written.
+    ``folder`` cannot be made or already holds a ``mix.wav``. GuestError when the app fails or exits in a pass; finished files stay, and
+    after an exit the emulator is closed. HostError when a file cannot be written.
     """
     folder = Path(folder).resolve()
     frames, wanted = _check(emu, folder, frames, voices)
@@ -205,7 +205,7 @@ def stems(emu: "Emulator", folder: Union[str, Path], frames: int = 600, *, input
     try:
         folder.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
-        raise emu._client.annotate(HostError(f"cannot make the folder {folder}: {exc.strerror or exc}")) from exc
+        raise ArgumentError(f"cannot make the folder {folder}: {exc.strerror or exc}") from exc
     muted, held = emu.voices.muted, emu._held
     state = emu.save_raw_state()
     try:

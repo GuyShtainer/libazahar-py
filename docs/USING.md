@@ -1688,7 +1688,7 @@ In a live session: `python -m libazahar live stems NAME DIR [--frames N]` (secti
   range, or a `folder` that already holds a `mix.wav`. A core without voices raises `NeedsLazpyCore`, and a closed
   emulator `HostError`.
 - `HostError` when a file cannot be written and `GuestError` when the app fails or exits in a pass; the files already
-  finished stay (a WAV or PNG is written whole or not at all), and after an exit the emulator is closed.
+  finished stay (a WAV or PNG is written whole or not at all; a symlink of that name is replaced, not followed), and after an exit the emulator is closed.
 
 ## 12t. Azahar's texture dump and custom textures
 
