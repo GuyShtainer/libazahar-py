@@ -22,7 +22,7 @@ Limits for this session (Guy 2026-12-24 19:45): "I give you 1 more expensive age
    own build/ folder, boot the test app. Then the PC dev build: copy the PC's lazpy.5 core to runs/p25/core-lazpy5/ there first; PC lock.
 3. Merge P3 into `p25`, then `p25` into `p26`; merge C1 into `p26`. Then phase 25: docs, the fault run, lane I last (test_p25_live.py L1 to L5, test_state_cores_live.py L6), release builds, as-built review.
 4. Phase 26 after C1: main's step 9 (recipe in docs/reviews/p26-d-report.md), C2 as two agents in sequence, C3, V, docs, PC runs, as-built review.
-5. Phase 24: lane D (`p24-d2` 6655b261, read, docs/reviews/p24-d2-report.md) goes into `main`; update its Windows sentences with the PC run. A Mac host zip built here must not say "GitHub-hosted runner" in its SOURCE.md. Then the history rewrite (plan, step 2): commit 986afbdd
+5. Phase 24: lane D is on `main` (bc402337); update its Windows sentences with the PC run (list in docs/reviews/p24-d2-report.md). A Mac host zip built here must not say "GitHub-hosted runner" in its SOURCE.md. Then the history rewrite (plan, step 2): commit 986afbdd
    (docs/reviews/p20-s0-report.md line 2) holds a private word and a home path, not on GitHub. Rehearse first, tell Guy before it runs, no lane writing. No push before it.
 6. Clean-up through the ClearCache skill: finished phase folders on the PC and runs/p19/scene/ tries on the Mac; copy the core out of D:/lazpy/p8/p19 first.
 
