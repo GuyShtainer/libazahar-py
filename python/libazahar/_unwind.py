@@ -3,12 +3,13 @@
 A frame is stepped with the ELF's ``.debug_frame`` rules (``"cfi"``); a function without them is read from its start
 to the pc (``"prologue"``, or ``"lr"`` while the return address is still in the register). Without an ELF the stack
 is scanned for return addresses (``"scan"``). A confident wrong frame is the worst result: where the reader is not
-sure the frame is marked ``guessed``, and where it cannot tell, the walk ends.
+sure the frame is marked ``guessed``, and where it cannot tell, the walk ends. Where the guest's code at a frame is
+not the ELF's, every frame is marked ``guessed``.
 """
 from __future__ import annotations
 
 from bisect import bisect_right
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
 
@@ -32,7 +33,7 @@ class Frame:
     """One call of the stack. ``pc`` (bit 0 clear) is the thread's pc in the first frame and the return address in the
     others, whose ``function``, ``file`` and ``line`` are those of the call before it. ``how`` says how this frame was
     found: ``"pc"``, ``"cfi"``, ``"prologue"``, ``"lr"`` or ``"scan"``. ``guessed``: the reader is not sure of this
-    frame or of one before it."""
+    frame or of one before it, or the guest's code at some frame is not the ELF's."""
 
     pc: int
     function: Optional[str]
@@ -64,7 +65,7 @@ class _Fde(NamedTuple):
 class _Cie(NamedTuple):
     code_align: int
     data_align: int
-    program: bytes
+    initial: _Rule
 
 
 class _Cursor:
@@ -89,6 +90,8 @@ class _Cursor:
             shift += 7
             if not byte & 0x80:
                 return value - (1 << shift) if signed and byte & 0x40 else value
+            if shift >= 70:
+                raise ValueError("a LEB128 number is too long")
 
 
 def _parse_cie(body: _Cursor) -> _Cie:
@@ -98,57 +101,63 @@ def _parse_cie(body: _Cursor) -> _Cie:
     code_align, data_align = body.uleb(), body.uleb(signed=True)
     if body.fixed(1) != _LR:
         raise ValueError("a CIE whose return address is not lr")
-    return _Cie(code_align, data_align, body.data[body.at:])
+    cie = _Cie(code_align, data_align, _Rule(_SP, 0, {}))
+    _addrs, rules, _has_rules = _run_program(cie, body.data[body.at:], 0, 1 << 32)
+    if len(rules) != 1:
+        raise ValueError("a CIE whose program advances")
+    return cie._replace(initial=rules[0])
 
 
-def _run_program(cie: _Cie, program: bytes, start: int) -> Tuple[List[int], List[_Rule], bool]:
-    """The rows of one FDE as ``(addresses, rules, has_rules)``. An opcode outside the list raises ``ValueError``."""
-    cfa_reg, cfa_offset = _SP, 0
-    saved: Dict[int, int] = {}
+def _run_program(cie: _Cie, program: bytes, start: int, end: int) -> Tuple[List[int], List[_Rule], bool]:
+    """The rows of one program as ``(addresses, rules, has_rules)``, from the CIE's end state. An opcode outside the
+    list, or an advance past ``end``, raises ``ValueError``."""
+    cfa_reg, cfa_offset = cie.initial.cfa_reg, cie.initial.cfa_offset
+    saved = dict(cie.initial.saved)
     stack: List[Tuple[int, int, Dict[int, int]]] = []
     location = start
     addrs: List[int] = []
     rules: List[_Rule] = []
     has_rules = False
-    for part, own in ((cie.program, False), (program, True)):
-        ops = _Cursor(part)
-        while ops.left():
-            opcode = ops.fixed(1)
-            high, low = opcode >> 6, opcode & 0x3F
-            advance = None
-            if high == 1:
-                advance = low
-            elif opcode in (0x02, 0x03, 0x04):
-                advance = ops.fixed(1 << (opcode - 2))
-            elif opcode == 0x00:
-                continue
-            if advance is not None:
-                addrs.append(location)
-                rules.append(_Rule(cfa_reg, cfa_offset, dict(saved)))
-                location += advance * cie.code_align
-                continue
-            has_rules = has_rules or own
-            if high == 2 or opcode == 0x05:
-                register = low if high == 2 else ops.uleb()
-                offset = ops.uleb() * cie.data_align
-                if register in _CALLEE_SAVED or register == _LR:
-                    saved[register] = offset
-            elif high == 3 or opcode == 0x06:
-                saved.pop(low if high == 3 else ops.uleb(), None)
-            elif opcode == 0x0A:
-                stack.append((cfa_reg, cfa_offset, dict(saved)))
-            elif opcode == 0x0B:
-                if not stack:
-                    raise ValueError("restore_state with nothing remembered")
-                cfa_reg, cfa_offset, saved = stack.pop()
-            elif opcode == 0x0C:
-                cfa_reg, cfa_offset = ops.uleb(), ops.uleb()
-            elif opcode == 0x0D:
-                cfa_reg = ops.uleb()
-            elif opcode == 0x0E:
-                cfa_offset = ops.uleb()
-            else:
-                raise ValueError(f"unknown CFA opcode {opcode:#x}")
+    ops = _Cursor(program)
+    while ops.left():
+        opcode = ops.fixed(1)
+        high, low = opcode >> 6, opcode & 0x3F
+        advance = None
+        if high == 1:
+            advance = low
+        elif opcode in (0x02, 0x03, 0x04):
+            advance = ops.fixed(1 << (opcode - 2))
+        elif opcode == 0x00:
+            continue
+        if advance is not None:
+            addrs.append(location)
+            rules.append(_Rule(cfa_reg, cfa_offset, dict(saved)))
+            location += advance * cie.code_align
+            if location > end:
+                raise ValueError("a program that advances past its function")
+            continue
+        has_rules = True
+        if high == 2 or opcode == 0x05:
+            register = low if high == 2 else ops.uleb()
+            offset = ops.uleb() * cie.data_align
+            if register in _CALLEE_SAVED or register == _LR:
+                saved[register] = offset
+        elif high == 3 or opcode == 0x06:
+            saved.pop(low if high == 3 else ops.uleb(), None)
+        elif opcode == 0x0A:
+            stack.append((cfa_reg, cfa_offset, dict(saved)))
+        elif opcode == 0x0B:
+            if not stack:
+                raise ValueError("restore_state with nothing remembered")
+            cfa_reg, cfa_offset, saved = stack.pop()
+        elif opcode == 0x0C:
+            cfa_reg, cfa_offset = ops.uleb(), ops.uleb()
+        elif opcode == 0x0D:
+            cfa_reg = ops.uleb()
+        elif opcode == 0x0E:
+            cfa_offset = ops.uleb()
+        else:
+            raise ValueError(f"unknown CFA opcode {opcode:#x}")
     addrs.append(location)
     rules.append(_Rule(cfa_reg, cfa_offset, dict(saved)))
     return addrs, rules, has_rules
@@ -177,7 +186,7 @@ def _cfi_table(code: Code) -> Tuple[List[int], List[_Fde]]:
             start, size = body.fixed(4), body.fixed(4)
             if not text_start <= start < text_start + len(text) or pointer not in cies:
                 continue
-            addrs, rules, has_rules = _run_program(cies[pointer], body.data[body.at:], start)
+            addrs, rules, has_rules = _run_program(cies[pointer], body.data[body.at:], start, start + size)
         except ValueError:
             continue
         if has_rules:
@@ -613,10 +622,25 @@ def _frame(code: Optional[Code], lines: object, pc: int, lookup: int, how: str, 
     return Frame(pc, function.name if function is not None else None, file, line, how, guessed)
 
 
+def _matches_elf(read: Read, code: Code, addr: int) -> bool:
+    """Whether the guest's word at ``addr`` is the ELF's; True outside ``.text``, False where it cannot be read."""
+    text_start, text = code.section(".text")
+    at = (addr & ~3) - text_start
+    if not 0 <= at < len(text):
+        return True
+    expected = text[at:at + 4]
+    try:
+        return read(text_start + at, len(expected)) == expected
+    except GuestMemoryError:
+        return False
+
+
 def _walk_code(read: Read, regs: Registers, code: Code, lines: object, limit: int) -> List[Frame]:
     registers = list(regs.r)
     pc = registers[_PC] & ~1
     frames = [_frame(code, lines, pc, pc, "pc", False)]
+    # The frames are read from the ELF: where the guest runs other code, none of them can be trusted.
+    same = _matches_elf(read, code, pc)
     guessed = False
     first = True
     while len(frames) < limit:
@@ -631,9 +655,10 @@ def _walk_code(read: Read, regs: Registers, code: Code, lines: object, limit: in
         guessed = guessed or not step.sure
         pc, registers, first = step.ret & ~1, step.registers, False
         frames.append(_frame(code, lines, pc, pc - 1, step.how, guessed))
+        same = same and _matches_elf(read, code, pc - 1)
         if step.last:
             break
-    return frames
+    return frames if same else [replace(frame, guessed=True) for frame in frames]
 
 
 class _PageReader:

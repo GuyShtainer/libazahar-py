@@ -66,3 +66,23 @@ def test_u1_lines_agree_with_addr2line(elf_path, tmp_path):  # noqa: F811
     _run("as", "-gdwarf-5", "-o", str(tmp_path / "three.o"), stdin=_THREE_FILES)
     _run("ld", "-Ttext=0x100000", "-o", str(tmp_path / "three.elf"), str(tmp_path / "three.o"))
     assert _compare(tmp_path / "three.elf", [0x100000, 0x100004, 0x100008]) == 3
+
+
+def test_a_damaged_unit_loses_only_its_own_lines(elf_path, tmp_path):  # noqa: F811
+    for name, line in (("first", 10), ("second", 20)):
+        source = f'.file 1 "{name}.s"\n.global {name}\n{name}:\n.loc 1 {line}\nnop\n'
+        _run("as", "-gdwarf-5", "-o", str(tmp_path / f"{name}.o"), stdin=source)
+    linked = tmp_path / "two.elf"
+    _run("ld", "-e", "first", "-Ttext=0x100000", "-o", str(linked), str(tmp_path / "first.o"),
+         str(tmp_path / "second.o"))
+    whole = Lines(Code(linked))
+    second = whole.at(0x100004)
+    assert [posixpath.basename(whole.at(0x100000)[0]), posixpath.basename(second[0])] == ["first.s", "second.s"]
+
+    data = bytearray(linked.read_bytes())
+    table = Code(linked).section(".debug_line")[1]
+    assert data.count(table) == 1
+    data[data.index(table) + 4] = 0xFF                 # the version of the first unit
+    linked.write_bytes(bytes(data))
+    lines = Lines(Code(linked))
+    assert [lines.at(0x100000), lines.at(0x100004)] == [None, second]
