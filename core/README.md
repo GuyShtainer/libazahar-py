@@ -51,6 +51,7 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0035-lazpy-cycles.patch` | `lazpy_cycles`: the emulated cycle counter. |
 | `0038-lazpy-cheats.patch` | `lazpy_cheat_count`, `lazpy_cheat_get`, `lazpy_cheat_set`: cheats on and off while running. |
 | `0040-lazpy-sleep.patch` | Sleep messages to the program when the lid closes and opens; no new export. The rule is in `sleep_rule.h`, tested by `make test-sleep-rule AZ_SRC=<patched source>`. |
+| `0041-lazpy-connect.patch` | Windows only: a repeated non-blocking TCP connect gives the program EINPROGRESS, then EALREADY, then the result (EISCONN, or the failed connect's SO_ERROR, e.g. ECONNREFUSED), not EAGAIN and EINVAL; no new export; the state format is unchanged |
 
 The numbers 0024, 0033, 0036, 0037 and 0039 are unused, on purpose: no patch is missing.
 

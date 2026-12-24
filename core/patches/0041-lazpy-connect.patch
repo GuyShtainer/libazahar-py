@@ -1,0 +1,76 @@
+libazahar-py patch 0041: a repeated non-blocking connect on a Windows host gives the program the words of a 3DS. Winsock
+answers the first call with "would block", a repeat with "invalid argument", and a refusal only through SO_ERROR, so the
+program saw EAGAIN, then EINVAL, and never ECONNREFUSED. Now: EINPROGRESS, then EALREADY, then the result (EISCONN, or
+the SO_ERROR of a failed connect). Windows only, connect only; no new export; no serialize function changes.
+Applies on top of 0040 with fuzz 0.
+
+--- a/src/core/hle/service/soc/soc_u.cpp
++++ b/src/core/hle/service/soc/soc_u.cpp
+@@ -1,6 +1,7 @@
+ // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0041 (a repeated connect on a Windows host).
+ 
+ #include <algorithm>
+ #include <cstring>
+@@ -1820,10 +1821,38 @@
+ 
+     ctx.RunAsync(
+         [async_data](Kernel::HLERequestContext& ctx) {
++#ifdef _WIN32
++            // libazahar-py (patch 0041): a repeated connect on Winsock does not say how the first one ended, SO_ERROR
++            // does. A failure found there is the result, and connect is not called, which would start a new attempt.
++            SocketHolder& pending_holder = *async_data->fd_info;
++            if (pending_holder.connect_pending) {
++                int so_error = 0;
++                int so_error_len = sizeof(so_error);
++                if (::getsockopt(pending_holder.socket_fd, SOL_SOCKET, SO_ERROR,
++                                 reinterpret_cast<char*>(&so_error), &so_error_len) == 0 &&
++                    so_error != 0) {
++                    pending_holder.connect_pending = false;
++                    async_data->ret = SOCKET_ERROR_VALUE;
++                    async_data->connect_error = so_error;
++                    return 0;
++                }
++            }
++#endif // _WIN32
+             async_data->ret = ::connect(async_data->fd_info->socket_fd,
+                                         reinterpret_cast<sockaddr*>(&async_data->input_addr.first),
+                                         async_data->input_addr.second);
+             async_data->connect_error = (async_data->ret == SOCKET_ERROR_VALUE) ? GET_ERRNO : 0;
++#ifdef _WIN32
++            // libazahar-py (patch 0041): Winsock's words for a connect under way become those of a 3DS.
++            if (async_data->connect_error == WSAEWOULDBLOCK) {
++                async_data->connect_error = WSAEINPROGRESS;
++                pending_holder.connect_pending = true;
++            } else if (async_data->connect_error == WSAEINVAL && pending_holder.connect_pending) {
++                async_data->connect_error = WSAEALREADY;
++            } else {
++                pending_holder.connect_pending = false;
++            }
++#endif // _WIN32
+             return 0;
+         },
+         [async_data](Kernel::HLERequestContext& ctx) {
+--- a/src/core/hle/service/soc/soc_u.h
++++ b/src/core/hle/service/soc/soc_u.h
+@@ -1,6 +1,7 @@
+ // Copyright 2014-2025 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0041 (a repeated connect on a Windows host).
+ 
+ #pragma once
+ 
+@@ -36,6 +37,10 @@
+ 
+     u32 ownerProcess = 0;
+ 
++    // libazahar-py (patch 0041): a non-blocking connect is under way on a Windows host; only Connect uses it. Not in
++    // serialize: the host socket it describes does not come back from a saved state, and the state format stays.
++    bool connect_pending = false;
++
+ private:
+     template <class Archive>
+     void serialize(Archive& ar, const unsigned int) {
