@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-24 21:00 (main loop)
+As of: 2026-12-24 21:02 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -14,10 +14,8 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 | laz-1903: fast pictures on Windows (sonnet) | .claude/worktrees/p19-1903, the PC | ab2897500ff6f8c06 | /tmp/libazahar-py-p19-1903-report.md is complete |
 | laz-2000 lane L1: splitter (sonnet) | .claude/worktrees/p20-l1 | a8511551c0b1410c4 | /tmp/libazahar-py-p20-l1-report.md is complete |
 | laz-2000 lane L2: recording (sonnet) | .claude/worktrees/p20-l2 | aba4b6a408fbf0227 | /tmp/libazahar-py-p20-l2-report.md is complete |
-| laz-2000 lane L3: freeze and keys (sonnet) | .claude/worktrees/p20-l3 | ae44ee926bb84401f | /tmp/libazahar-py-p20-l3-report.md is complete |
 | laz-2000 lane L4: profile, thumbnail (sonnet) | .claude/worktrees/p20-l4 | af6267cbfd067b56f | /tmp/libazahar-py-p20-l4-report.md is complete |
 | laz-2000 lane L5: live hang (laz-1902), doctor (sonnet) | .claude/worktrees/p20-l5 | ac8950c9d7e48331b | /tmp/libazahar-py-p20-l5-report.md is complete |
-| laz-2000 lane L6: callbacks (sonnet) | .claude/worktrees/p20-l6 | a8f962b7856ade734 | /tmp/libazahar-py-p20-l6-report.md is complete |
 
 Guy, 20:57: "keep working, we have much to do". The usage limit cut an agent at 20:21; if one is cut again, resume it with SendMessage, and the main session goes on by itself.
 The wake-up of Dec 28 is cancelled on Guy's word. laz-500 stays open for asks from other projects. No job runs on GitHub.

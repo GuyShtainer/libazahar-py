@@ -698,3 +698,6 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-24	laz-1900 PC run: M2, M3 twice, M1	phase-19	a97fae8d47c0e7d6f	sonnet	measure	process	20:20	20:49	0.49	transcript
 2026-12-24	laz-1900 PC results recorded, picture cost traced to the host	phase-19	main	opus	main	process	20:49	20:51	0.03	date
 2026-12-24	laz-1900/2000 briefs, lane worktrees, nine agents started	phase-20	main	opus	main	process	20:51	20:59	0.13	date
+2026-12-24	laz-2000 lane L6: callbacks	phase-20	a8f962b7856ade734	sonnet	build	build	20:59	21:01	0.04	transcript
+2026-12-24	laz-2000 lane L3: freeze and keys	phase-20	ae44ee926bb84401f	sonnet	build	build	20:59	21:01	0.04	transcript
+2026-12-24	laz-2000 lanes L3 and L6 read and merged	phase-20	main	opus	main	process	21:01	21:02	0.03	date
