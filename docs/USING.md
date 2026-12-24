@@ -1396,11 +1396,10 @@ with Emulator("app.3dsx", "runs/back", rewind=Rewind(every=120)) as emu:
 - **System controls** (sections 12o, 12p, 14a) are repeated at their frames too: the lid, the battery, POWER, the slider,
   steps, the voice mask, `gpu.watch()` and cheat switches. Changes made after the frame you go back to are undone, and
   `emu.slider` and `emu.voices.muted` follow. Once `back()` has gone back past your first `set_battery`, the three
-  battery fields count as set by you: a later load keeps them and does not take the state's. A control changed while a
-  frame is open is a break.
+  battery fields count as set by you: a later load keeps them and does not take the state's.
   Tested on the real core (on a Mac, with the test app): `back()` undoes a `set_battery`, `set_slider` and `set_steps`
   made after the frame. Not tested there: controls repeated forward, the lid, POWER, the voice mask, `gpu.watch()`, cheat
-  switches, `emu.slider` and `voices.muted` following, the battery fields staying yours, a change with a frame open.
+  switches, `emu.slider` and `voices.muted` following, the battery fields staying yours.
 - **Breaks.** After `set_reg`, `step`, `reset`, a change while a frame is open, an exception in a run, a
   guest crash, a save that ran extra frames, or SD files you changed between runs, the frames between the change and
   the next point cannot be reached; older points stay. SD files changed inside a callback are not noticed.
@@ -1466,6 +1465,10 @@ with Emulator("app.3dsx", "runs/sys") as emu:
 
 A value outside its range is an `ArgumentError`. The changes (`close_lid` to `set_steps`) raise `StateError` in a
 Wireless link and inside a callback. All of them raise `HostError` after `close()`.
+
+While a debug stop has a frame open (`RunResult.frame_open`), these changes, the voice mask and `gpu.watch()`
+(section 12p) and the cheat switches (section 14a) raise `StateError` ("`a frame is open: run on first`") and change nothing: call `run` once, then
+change it. Reading a value works. Tested on a stand-in core only.
 
 Not tested on the real core, of the table above: a second close or open, None leaving a value, the slider's None and
 rounding, `per_hour`, `emu.battery` and `emu.slider` read back, and the errors.

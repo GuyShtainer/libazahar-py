@@ -8,12 +8,14 @@
 #include <string.h>
 
 #include "azh_internal.h"
+#include "azh_pure.h"
 #include "controls.h"
 #include "fake_compat.h"
 
 azh_state azh_g;
 
 static int failed, checks;
+static int midframe;
 static char last_err[256];
 static const char *(*calls)(void);
 static void (*forget_calls)(void);
@@ -45,7 +47,7 @@ void azh_log(int level, const char *fmt, ...)
 
 int azh__dbg_midframe(void)
 {
-    return 0;
+    return midframe;
 }
 
 static void no_run(void)        /* the core's retro_run, which the texture watch hooks */
@@ -101,6 +103,31 @@ static void test_reapply(void)
                           "tex_watch(1,0,0);") == 0, "all six are sent again, with the values set");
 }
 
+/* a debug stop left a frame open: every call that changes something is refused, before its arguments are looked at, and
+ * the calls that only read still work */
+static void test_open_frame(void)
+{
+    uint8_t byte = 0u;
+    int i;
+
+    midframe = 1;
+    forget_calls();
+    for (i = 0; i < 9; i++) {
+        const int rc = i == 0 ? azh_lid_set(0) : i == 1 ? azh_battery_set(2, -1, -1) : i == 2 ? azh_power_press()
+                     : i == 3 ? azh_voice_mask(1u) : i == 4 ? azh_tex_watch(1) : i == 5 ? azh_slider(101)
+                     : i == 6 ? azh_steps(1, 1) : i == 7 ? azh_cheat_set(0, 1) : azh_read_phys(0x18000000u, &byte, 1u);
+
+        check(rc == AZH_E_ORDER && strcmp(last_err, AZH_FRAME_OPEN_MSG) == 0, "open frame: refused");
+        last_err[0] = '\0';
+    }
+    check(calls()[0] == '\0', "open frame: no change reaches the core");
+    azh__controls_reapply();
+    check(calls()[0] == '\0', "open frame: a refused value is not kept");
+    check(azh_lid_get() >= 0, "open frame: reading still works");
+    midframe = 0;
+    check(azh_lid_set(1) == AZH_OK, "the frame is done: allowed again");
+}
+
 int main(int argc, char **argv)
 {
     const char *bad = NULL;
@@ -129,6 +156,7 @@ int main(int argc, char **argv)
         return 1;
     }
     test_bounds();
+    test_open_frame();
     test_reapply();
     printf("test-controls: %d checks, %d failed\n", checks, failed);
     return failed == 0 ? 0 : 1;

@@ -343,13 +343,14 @@ drain; slider; steps; cycles; cheats. A core without a part gives `AZH_E_NEEDS_L
 with only some exports of a part is refused at `azh_open` (`AZH_E_CORE`, "half-exported core").
 
 **When.** After a successful `azh_boot`, between frames, on the thread that runs the frames. The host checks the boot. It
-does not check the thread. Of these calls only `azh_read_phys` is refused while a frame is open (a debug stop left it, see
-`frame_open`): `AZH_E_ORDER` "a frame is open: run on first". The host lets the other fifteen through with a frame open;
-what they do then is not tested.
+does not check the thread. While a frame is open (a debug stop left it, see `frame_open`), `azh_read_phys` and the eight
+calls that change something are refused with `AZH_E_ORDER` "a frame is open: run on first", and nothing is kept:
+`azh_lid_set`, `azh_battery_set`, `azh_power_press`, `azh_voice_mask`, `azh_tex_watch`, `azh_slider`, `azh_steps` and
+`azh_cheat_set`. The calls that only read a value are let through.
 
 **Order of checks**: not booted, `AZH_E_ORDER`; export missing, `AZH_E_NEEDS_LAZPY_CORE` "<call> needs core lazpy.6"; the
-arguments, `AZH_E_ARG`; for `azh_read_phys` the open frame, and for `azh_tex_list` textures not watched, `AZH_E_ORDER`;
-then the core.
+open frame, `AZH_E_ORDER`; the arguments, `AZH_E_ARG`; for `azh_tex_list` textures not watched, `AZH_E_ORDER`; then the
+core.
 
 **Returns.** `AZH_OK`, except: `azh_lid_get` returns 1 or 0, `azh_voice_table` and `azh_tex_list` the rows written,
 `azh_cheat_count` the count. All return a negative `AZH_E_*` code on error.

@@ -254,7 +254,8 @@ int azh_abi_layout_sized(void *out, uint32_t size);
         /* ABI 11. The whole azh_layout, fields[] and n_fields included; size is the caller's own sizeof(azh_layout). Any
            other size, or out NULL: AZH_E_ARG with both sizes in the text and nothing written. Works in any state. */
 /* ABI 12: the system controls (core lazpy.6). All need a successful azh_boot and are called between frames on the
- * emulation thread. A core without the call's export: AZH_E_NEEDS_LAZPY_CORE. The core's codes: AZH_E_ARG (a refused
+ * emulation thread; while a debug stop has a frame open, azh_read_phys and the calls that change something are
+ * AZH_E_ORDER. A core without the call's export: AZH_E_NEEDS_LAZPY_CORE. The core's codes: AZH_E_ARG (a refused
  * value), AZH_E_ORDER (not running, a message unread, the guest stopped by the debugger, the software renderer).
  * What the caller set with azh_battery_set, azh_slider, azh_steps, azh_voice_mask, azh_tex_watch and azh_cheat_set
  * is sent again after azh_load_state, azh_state_mem_load and azh_reset; the lid and POWER are not. */
