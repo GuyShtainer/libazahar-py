@@ -1,11 +1,15 @@
 """``live recipe`` against the fake-emulator holder (fast, no core): the trimmed script and the replay command."""
 from __future__ import annotations
 
+import functools
+import json
+import operator
 import os
 import time
 from pathlib import Path
 from typing import Any
 
+from libazahar.inputs import Buttons
 from test_live_cli import cli  # noqa: F401  (the fixture)
 from test_p26_live_verbs import flags
 
@@ -276,3 +280,54 @@ def test_u6b_the_start_flags_and_their_caveats(cli, tmp_path) -> None:
     changed = [caveat.split(" has changed")[0] for caveat in cli("live", "recipe", "p")[1]["caveats"]
                if "has changed" in caveat]
     assert changed == [f"the patch file {copy}", f"the mods folder {mods}"]
+
+
+def buttons(*keys: Buttons) -> int:
+    return int(functools.reduce(operator.or_, keys))
+
+
+def test_u6c_back_forgets_what_came_after(cli, tmp_path) -> None:
+    folder = session(cli, "b", "--rewind", steps="down A; wait 3")
+    assert cli("live", "set", "b", "battery=2")[0] == 0
+    for steps in ("wait 4; down B; wait 4", "up all; wait 3"):
+        assert cli("live", "do", "b", steps, "--embed", "none")[0] == 0
+    assert cli("live", "set", "b", "freeze:0x10000000=0102")[0] == 0
+    code, reply = cli("live", "back", "b", 5)                   # frame 14 back to 9, inside the first later do
+    assert code == 0 and (reply["frame"], reply["segment"], reply["stale"]) == (9, 1, True), reply
+    lines = (folder / "recipe-1.txt").read_text().splitlines()
+    assert [line.split(":")[0] for line in lines if line.startswith(("# do ", "# set-at"))] == \
+        ["# do 1 frames 1..3", "# set-at", "# do 2 frames 4..9"]
+    a_b = buttons(Buttons.A, Buttons.B)
+    assert [row[:2] for row in records(folder / "recipe-1.txt")] == [["1", str(int(Buttons.A))], ["8", str(a_b)]]
+    code, printed = cli("live", "recipe", "b")
+    assert printed["command"] == replay(cli, printed, 9, "--set", "4:battery=2")
+    written = (folder / "calls.json").read_text().count('"write"')
+    assert cli("live", "do", "b", "press X 1", "--embed", "none")[0] == 0
+    assert (folder / "calls.json").read_text().count('"write"') == written       # the freeze is gone
+    # the holder's held input is the guest's: a press is added to it and taken off again
+    assert json.loads((folder / "fake-held.json").read_text())["buttons"] == a_b
+    assert [row[:2] for row in records(folder / "recipe-1.txt")][2:] == \
+        [["10", str(buttons(Buttons.A, Buttons.B, Buttons.X))], ["11", str(a_b)]]
+
+
+def test_u6d_back_does_not_cross_a_reset(cli, tmp_path) -> None:
+    session(cli, "d", "--rewind", steps="wait 100")
+    code, reset = cli("live", "reset", "d")
+    assert code == 0, reset
+    code, refused = cli("live", "back", "d", 30)
+    assert code == 13 and refused["error"]["message"] == "no frame of this segment to go back to", refused
+    assert cli("live", "do", "d", "wait 10", "--embed", "none")[0] == 0
+    code, printed = cli("live", "recipe", "d")
+    assert printed["segment"] == 2
+    assert printed["command"] == replay(cli, printed, 10, "--sd-seed", reset["sd_snapshot"])
+
+
+def test_u6e_a_drain_inside_a_do_moves_what_comes_after(cli, tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("LAZ_FAKE_REWIND_DRAIN", "2:2")
+    folder = session(cli, "e", "--rewind", steps="wait 4; press A 2; wait 2")     # 9 frames, the press at 5
+    text = (folder / "recipe-1.txt").read_text()
+    assert "# do 1 frames 1..11:" in text and "# rewind point drain frames 3..4 not exact" in text, text
+    assert [row[:2] for row in records(folder / "recipe-1.txt")] == [["7", str(int(Buttons.A))], ["9", "0"]]
+    code, printed = cli("live", "recipe", "e")
+    assert printed["command"] == replay(cli, printed, 11)
+    assert any("rewind point drains" in caveat for caveat in printed["caveats"]), printed["caveats"]

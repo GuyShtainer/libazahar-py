@@ -14,7 +14,8 @@ Protocol 8: the ``camera`` and ``nfc`` ops, the ``camera`` key of session.json (
 and ``nfc`` in ``status``.
 Protocol 9: the ``username``, ``birthday``, ``patch``, ``mods`` and ``mods_sha256`` keys of session.json (``live start
 --username --birthday --patch --mods``), the ``set``, ``record`` and ``backtrace`` ops, and the values of now,
-``cycles`` and ``save_dir`` in ``status``.
+``cycles`` and ``save_dir`` in ``status``; the ``rewind`` key of session.json (``live start --rewind``) and the
+``back`` op.
 """
 from __future__ import annotations
 

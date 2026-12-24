@@ -8,6 +8,9 @@ RunResult, or HostTimeout) | ``raise:TEXT`` (a plain RuntimeError), ``LAZ_FAKE_B
 breakpoint is set (one stop per ``breakpoints.add``; lane P's names: ``regs``, ``step``, ``breakpoints``, ``watchpoints``). ``memory.read`` is a stub (see FakeMemory).
 The small controls of phase 25 go through the real ``_controls`` to ``_control``, which keeps their state (two cheats,
 ``one`` and ``two``) and notes every change in ``calls.json``; ``LAZ_FAKE_NO_CYCLES`` = 1 plays a core without ``cycles``.
+With ``rewind=`` the fake calls its cutters as a run does (``before_part``, ``part_done``), keeps the held input of
+every frame and has ``back`` and ``rewind_range``; ``LAZ_FAKE_REWIND_DRAIN`` = ``AT:K`` plays a point that drains K frames
+after batch frame AT of a run.
 ``LAZ_FAKE_OPEN`` = 1 (opt-in) makes a breakpoint stop at batch frame N the way the host does (host/run.c): the frame it stops in is
 left OPEN (``RunResult.frame_open`` 1), so the records of frames 1..N are applied and the run reports N - 1 frames. In this mode the fake keeps the held state the guest has
 (the real ``fold``) and writes it to ``fake-held.json`` after every run.
@@ -150,7 +153,7 @@ class FakeEmu:
                  options: Any = None, timeout: float = 60, boot_timeout: float = 300, fresh_sd: bool = False,
                  elf: Any = None, cheats: Any = None, keyboard_text: Any = None, motion: bool = False,
                  stereo: bool = False, mic: Any = None, home: bool = False,
-                 exact_watch: bool = False, camera: Any = None, nfc: Any = None, **_: Any) -> None:
+                 exact_watch: bool = False, camera: Any = None, nfc: Any = None, rewind: Any = None, **_: Any) -> None:
         time.sleep(float(os.environ.get("LAZ_FAKE_BOOT_S", "0")))
         if os.environ.get("LAZ_FAKE_BOOT_FAIL") == "1":
             raise BootError("fake boot failure")
@@ -165,6 +168,11 @@ class FakeEmu:
                 "stereo": bool(stereo), "mic": None if mic is None else str(mic), "home": bool(home),
                 "exact_watch": bool(exact_watch),
                 **({} if camera is None else {"camera": {which: str(path) for which, path in camera.items()}})}
+        self.rewinds = rewind is not None
+        if rewind is not None:
+            seen["rewind"] = [rewind.every, rewind.keep, rewind.max_mb]
+        self._history: Dict[int, Held] = {}                     # rewind: frame_total -> the input held in that frame
+        self._floor = 0                                         # rewind: nothing before the boot or the last load
         self.input_calls: List[Any] = []
         self.calls: List[Any] = []                              # every debug call, in order: (name, op, args...)
         self.breakpoints = FakePoints(self, "breakpoints")
@@ -295,6 +303,8 @@ class FakeEmu:
                 fault = MemoryFault(addr=4, pc=0x100000, kind="load", size=4, frame=self.frame_total + at, count=1)
         first = self.frame_total + 1
         self.frame_total += count
+        if self.rewinds:
+            self._rewind_run(first, count, list(inputs), frames)
         made: Dict[int, Shot] = {}
         for frame in shots:
             if frame <= count:
@@ -337,6 +347,41 @@ class FakeEmu:
         return RunResult(frames=count, stopped_by=stopped, first_frame=first, last_frame=self.frame_total,
                          frame_total=self.frame_total, vblanks=count, wall_s=0.0, message="", shots=made, fault=fault,
                          audio=self._audio(count) if audio else None, audio_rate=32000 if audio else 0)
+
+    def _rewind_run(self, first: int, count: int, inputs: list, frames: int) -> None:
+        """The cutter calls of a run of ``count`` frames from ``first``, cut in two by a drain when one is asked for."""
+        at, _, drain = os.environ.get("LAZ_FAKE_REWIND_DRAIN", "0:0").partition(":")
+        parts = [(first, count)]
+        if 0 < int(at) < count:
+            parts = [(first, int(at)), (first + int(at) + int(drain), count - int(at))]
+            self.frame_total += int(drain)
+        records, after = fold(inputs, frames, self.held, home=True)
+        done = 0
+        for start, length in parts:
+            for cutter in self._cutters:
+                cutter.before_part(start - 1, False)
+            for index in range(length):
+                self._history[start + index] = held_after(records, done + index + 1, self.held)
+            for cutter in self._cutters:
+                cutter.part_done(_split.Part(start, length, 0, self.held, b"", (), True))
+            done += length
+        self._keep_held(held_after(records, count, self.held))
+
+    def _keep_held(self, held: Held) -> None:
+        self.held = held
+        (self.workdir / "fake-held.json").write_text(json.dumps({"buttons": int(held.buttons),
+                                                                 "touch_down": held.touch_down}))
+
+    @property
+    def rewind_range(self) -> "tuple[int, int]":
+        return min(self._floor + 1, self.frame_total), self.frame_total
+
+    def back(self, frames: int) -> int:
+        self.note("back", frames)
+        self.frame_total -= frames
+        self._keep_held(self._history.get(self.frame_total, Held()))
+        _split.changed(self, "load", ())
+        return self.frame_total
 
     @staticmethod
     def _audio(count: int) -> Any:
@@ -433,7 +478,7 @@ class FakeEmu:
 
     def load_state(self, path: Any, timeout: Any = None) -> None:
         self.note_input("load_state")
-        self.frame_total = int(Path(path).read_text())
+        self.frame_total = self._floor = int(Path(path).read_text())
 
     def reset(self) -> None:
         """The core's reset: the frame counter keeps going, the log gets a line."""
