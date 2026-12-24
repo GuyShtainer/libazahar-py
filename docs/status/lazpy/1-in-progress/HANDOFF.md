@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-25 01:44 (main loop, night mode since 00:53)
+As of: 2026-12-25 01:47 (main loop, night mode since 00:53)
 
 ## Running now
 | What | Where | Agent id | It stops when |
@@ -14,7 +14,7 @@ Branch tips: `p26` and `p26-v` 4f2eb3c0 (hold `main` up to c5ee3b6e and `p25`); 
 ## Next steps, in order
 Limits for this session (Guy 2026-12-24 19:45): "I give you 1 more expensive agent and 6 more cheap ones. So you can plan and do phases in parallel": 2 opus and
 12 sonnet or haiku at once. Guy's test rule for every brief (20:07): each test necessary, the set minimal, started from the quickest state. The PC stays on tonight (Guy 22:40).
-1. Read the gates in `core-180`. They end with BAD=1 even when all else is green: their first step (gate_f2) ran with wrong folders, since fixed in the script. Read e2e, suite and fixture on their own. gate_f2 run alone is green but for two time bounds of a state save (load 49): repeat it on a quiet Mac. Then `runs/p27/source-check.sh`. Keep the whole build-core folder and its patched tree there until 1.8.0 is public.
+1. Read the gates in `core-180`. They end with BAD=1 even when all else is green: their first step (gate_f2) ran with wrong folders, since fixed in the script. e2e is read: 38 of 40, the red row is the golden record, made old by the test app, not by the core (item 2500); record it again on `p26` (tests/python/test_p11_golden.py with LAZ_P11_GOLDEN_RECORD=1, core and app of `core-180`, then tests/golden_diff.py). The same row is red in the suite. Read suite and fixture on their own. gate_f2 run alone is green but for two time bounds of a state save (load 49): repeat it on a quiet Mac. Then `runs/p27/source-check.sh`. Keep the whole build-core folder and its patched tree there until 1.8.0 is public.
    When laz-2510 reports: read its diff, keep it unmerged. Taking it into 1.8.0 costs a new Mac release core and these gates again.
 2. The shipped Windows core comes only from GitHub's core-win64 job (phase 27); the PC rows of phases 25 and 26 are green on the PC's own core (17 and 14 passed).
 3. Speed figures when the load is under 10 (48 at 01:43): the old and new host's picture cost (closes laz-1903), runs/p20/lv/v4_cost.py (closes laz-2000), tools/rewind_cost.py (closes laz-2100), tools/speed_table.py lazpy.5 against lazpy.6 (laz-2500). Figures go to docs/research/phase-19-measurements.md.
