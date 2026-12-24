@@ -7,7 +7,7 @@ into our own `azahar_lazpy_libretro.dylib`.
 ## Pin
 
 `core/PIN` (plain `KEY=value` lines, read with `sed`, never sourced): Azahar tag 2126.2, commit
-`219d743a1e698101fe1ab8bef43e6563126c3c27`, the unified source tarball URL, its size and sha256, and `LAZPY_REV=5`.
+`219d743a1e698101fe1ab8bef43e6563126c3c27`, the unified source tarball URL, its size and sha256, and `LAZPY_REV=6`.
 `core/PIN-nokeys` (the build's default) is the same pin with our stripped source asset as the tarball.
 The tarball is verified (size and sha256) before anything is unpacked; a present file that fails is refused and kept.
 
@@ -20,7 +20,7 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0002-lazpy-options.patch` | seven core options: deterministic async operations, async FS operations, instant debug log, init clock, init time, init ticks type, init ticks override (0 to 4294967295; defaults equal stock) |
 | `0003-lazpy-run-returns-on-error.patch` | `retro_run` returns after a fatal-error message instead of looping |
 | `0004-lazpy-log-filter.patch` | log level Info, with the emulated program's debug output (`Debug_Emulated`) at Debug |
-| `0005-lazpy-version.patch` | library version string gets the suffix `-lazpy.5` (`build-core.sh` checks it equals the pin's `LAZPY_REV`) |
+| `0005-lazpy-version.patch` | library version string gets the suffix `-lazpy.6` (`build-core.sh` checks it equals the pin's `LAZPY_REV`) |
 | `0006-lazpy-movie-play.patch` | `lazpy_movie_play(path)` plays a `.ctm` movie from the next boot |
 | `0007-lazpy-no-default-clcert.patch` | the HTTP service no longer falls back to a built-in ClCertA certificate and key; a missing console file is an error |
 | `0008-lazpy-no-key-loading.patch` | `GetKeysStream()` returns an empty stream: no AES, RSA or ECC keys are ever loaded (Azahar's `sysdata/keys.txt` is never read, and there is no built-in blob). |
@@ -40,6 +40,7 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0022-lazpy-nfc.patch` | NFC tag: exports `lazpy_nfc_place(tag, 540)`, `lazpy_nfc_remove()`, `lazpy_nfc_state(out[2])` (device state 0..6, tag on), `lazpy_nfc_read(tag, 540)` in the new file `citra_libretro/lazpy_nfc.cpp` (0 ok, -1 not running, -2 not a plain tag, -3 null or wrong size, -4 a tag is on, -5 none on). The bytes live in the string the device already saves, so a state carries the tag; plain layout only, no file and no key is read, a flush writes back into the bytes; a tag may be placed before the guest searches and stays on until removed (no 3 s timer); unused areas are filled with zeros, not random bytes. No serialize change |
 | `0023-lazpy-net.patch` | Local wireless through the host: exports `lazpy_net_enable`, `lazpy_net_take`, `lazpy_net_put`, `lazpy_net_state` in the new file `citra_libretro/lazpy_net.cpp`. What the app's wireless service sends waits in an outbox (512 packets or 1 MiB) and the host hands in what other copies sent. While enabled, a client learns that its host left or ejected it, the other clients learn who left, a spectator hears every node, an ejected client can join again at once, and clients that join together get their own node ids. `lazpy_net_put` refuses app data that names a size outside 14 to 1492 bytes and beacons outside 12 to 1024 bytes. Off until enabled; Download Play never uses it; the state format is unchanged |
 | `0025-lazpy-state-paths.patch` | On a state load, the SD, NAND, save-data and ext-data folder paths are moved into this process's own user folder (`src/common/lazpy_rebase.h`), so a restored guest opens new files in its own workdir. The save side and the state format are unchanged: a state file still holds the saver's full workdir path |
+| `0026-lazpy-base.patch` | The base of lazpy.6: every `.cpp` in `citra_libretro/lazpy/` is part of the build; `lazpy/fault.h` (fault switch, off in a released core) and `lazpy/hooks.h` (what the parts share); reading and writing the Application slot of the applet manager; the `.def` gains the names of `core/EXPORTS` that are newer than lazpy.5 |
 
 There is no 0024, on purpose: the number stays unused.
 
@@ -60,6 +61,10 @@ version (from `opensslv.h` and `libcrypto.a`), checks that configure picked the 
 link line names them, and fails if the core links an SSL dylib or still carries LibreSSL. `build-core/build.inputs` records the tarball, pin, script, every patch, the
 drop list, the OpenSSL archives (sha256 each), the repo head and whether the tree was clean.
 
+`core/EXPORTS` is the one list of the `lazpy_` names the core exports. The build scripts, the gates and the release
+check read it through `tools/core_exports.py`; `--patch` writes the `.def` hunk of patch 0026 from it and `--check`
+fails when the two differ.
+
 `core/options-lazpy.txt` holds the option lines our core's runs add on top of the default profile.
 
 ## Licenses
@@ -77,7 +82,7 @@ lists them with their sha256):
 - OpenSSL's own `openssl-3.6.5.tar.gz`, the source of the statically linked OpenSSL (`core/OPENSSL.md` says how those
   libraries were built);
 - `citra_system_archives-f470e0c.tar.gz`, a snapshot of the generator behind the compiled-in system archives;
-- the build files (`core/`, `tools/build-core.sh`, `tools/untar_checked.py`).
+- the build files (`core/`, `tools/build-core.sh`, `tools/untar_checked.py`, `tools/core_exports.py`).
 
 `core/PIN-nokeys` is the pin for rebuilding from the source asset (`LAZ_CORE_PIN=core/PIN-nokeys`); `core/PIN` pins
 Azahar's original tarball, which this project does not redistribute. `NOTICES.md` (generated by `tools/mknotices.py`)
