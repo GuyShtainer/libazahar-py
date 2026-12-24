@@ -6,6 +6,7 @@ count in ``acTL`` is written when the file is closed.
 """
 from __future__ import annotations
 
+import contextlib
 import struct
 import zlib
 from pathlib import Path
@@ -80,5 +81,6 @@ class ApngWriter:
         self._file.close()
 
     def abort(self) -> None:
-        """Close the file without finishing it (the caller removes it)."""
-        self._file.close()
+        """Close the file without finishing it (the caller removes it). Never raises OSError."""
+        with contextlib.suppress(OSError):          # a full disk: the flush fails again, the file is closed all the same
+            self._file.close()
