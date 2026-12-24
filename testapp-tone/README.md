@@ -9,3 +9,6 @@ The app's audio library looks for a component file on the SD card; the tests see
 (`tests/python/dsp_component.py`), which Azahar's high-level DSP ignores apart from logging its hash.
 `test_no_component_file_gives_silence` in `tests/python/test_audio_live.py` shows what happens without it. Driven by
 `tests/python/test_audio_live.py`.
+With the line `voices=2` in `sdmc:/tone/control.txt`, channel 1 also plays 880 Hz at amplitude 4000 on both sides from
+the same frame (60), and at guest frame 150 channel 0's volume goes from 1.0 to 0.5 (its 440 Hz and 660 Hz halve),
+once; the log then has the line `frame=150 voices=2 volume=0.5`. Without the file the sound and the log are unchanged.

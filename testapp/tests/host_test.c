@@ -107,6 +107,30 @@ static void test_hooks(void)
               strcmp(buf, "motion f=10 ax=1 ay=-2 az=3 gx=-4 gy=5 gz=-6\n") == 0, "motion line format");
 }
 
+static void test_sys(void)
+{
+    laz_control c;
+    char buf[LAZ_LOG_LINE_MAX];
+    check(parse("", &c) == 0 && c.sys == 0 && c.sys_refuse == 0 && c.sys_allow_at == 0 && c.cube == 0,
+          "sys keys off by default");
+    check(parse("sys=2\nsys_refuse=1\nsys_allow_at=90\ncube=1\n", &c) == 0 && c.sys == 2 && c.sys_refuse == 1 &&
+              c.sys_allow_at == 90 && c.cube == 1, "sys keys parse");
+    check(parse("sys=0\nsys_refuse=2\nsys_allow_at=x\ncube=2\n", &c) == 4 && c.sys == 0 && c.sys_refuse == 0 &&
+              c.sys_allow_at == 0 && c.cube == 0, "bad sys values keep the keys off");
+    check(parse("cheatword=1\nkbd=1\nmotion=1\nstereo=1\nmic=1\nhome=1\nbp=1\nwatch=1\nsys=1\nsys_refuse=1\n"
+                "sys_allow_at=5\ncube=1\n", &c) == 0 && control_hooks(&c, buf, sizeof(buf)) == 78 &&
+              strcmp(buf, "cheatword,kbd,motion,stereo,mic,home,bp,watch,sys,sys_refuse,sys_allow_at,cube") == 0,
+          "all twelve hooks listed");
+    const laz_sys s = {1, 3, 0, 4, 1234, 5, 600, 0x0e, 0x51};  // every field differs, so a swap shows
+    check(record_fmt_sys(buf, sizeof(buf), 8, &s) > 0 &&
+              strcmp(buf, "sys f=8 shell=1 batt=3 chg=0 adp=4 steps=1234 count=5 slider=600 page=0e answer=51\n") == 0,
+          "sys line format");
+    check(record_fmt_sys_start(buf, sizeof(buf), 0x100abc) > 0 && strcmp(buf, "sys_start addr_answer=0x00100abc\n") == 0,
+          "sys_start line format");
+    check(record_fmt_sys(buf, sizeof(buf), 8, NULL) == 0 && record_fmt_sys(buf, 8, 8, &s) == 0,
+          "sys line refuses no data and a small buffer");
+}
+
 static void test_record(void)
 {
     laz_record r;
@@ -136,6 +160,7 @@ int main(void)
     test_control();
     test_record();
     test_hooks();
+    test_sys();
     if (g_fail) {
         return 1;
     }
