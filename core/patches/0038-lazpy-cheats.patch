@@ -1,0 +1,76 @@
+libazahar-py patch 0038: the loaded cheats by index and their on/off switches (lazpy_cheat_count, lazpy_cheat_get,
+lazpy_cheat_set, a new file citra_libretro/lazpy/cheats.cpp). The cheat file is not written. Applies on top of 0026 with
+fuzz 0.
+
+--- /dev/null
++++ b/src/citra_libretro/lazpy/cheats.cpp
+@@ -0,0 +1,69 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0038). Exports: lazpy_cheat_count, lazpy_cheat_get, lazpy_cheat_set
++//
++// The cheats loaded from the game's cheat file, by index, and their switches. A switch is not written to the file and
++// is not part of a save state. Call only between frames. Codes: 0 ok (the count for lazpy_cheat_count), -1 not running,
++// -3 an index out of range, a null pointer or no room for a name.
++
++#include <cstddef>
++#include <cstdint>
++#include <mutex>
++#include <string>
++
++#include "citra_libretro/lazpy/fault.h"
++#include "core/cheats/cheat_base.h"
++#include "core/cheats/cheats.h"
++#include "core/core.h"
++#include "core/hle/kernel/kernel.h"
++
++namespace {
++
++// Runs `body` on the cheat list with the HLE lock held; -1 when no game is running.
++template <typename Body>
++int WithCheats(Body&& body) {
++    try {
++        Core::System& system = Core::System::GetInstance();
++        if (!system.IsPoweredOn()) {
++            return -1;
++        }
++        std::scoped_lock lock{system.Kernel().GetHLELock()};
++        return body(system.CheatEngine().GetCheats());
++    } catch (...) {
++        return -1;
++    }
++}
++
++} // namespace
++
++extern "C" int lazpy_cheat_count(void) {
++    return WithCheats([](auto cheats) { return static_cast<int>(cheats.size()); });
++}
++
++// name takes at most max - 1 bytes of the cheat's name and always ends with 0; on is 0 or 1.
++extern "C" int lazpy_cheat_get(int i, char* name, uint32_t max, int* on) {
++    return WithCheats([=](auto cheats) {
++        if (i < 0 || static_cast<std::size_t>(i) >= cheats.size() || name == nullptr || max == 0 ||
++            on == nullptr) {
++            return -3;
++        }
++        const std::string full = cheats[i]->GetName();
++        const std::size_t length = full.copy(name, max - 1);
++        name[length] = '\0';
++        *on = cheats[i]->IsEnabled() ? 1 : 0;
++        return 0;
++    });
++}
++
++extern "C" int lazpy_cheat_set(int i, int on) {
++    return WithCheats([=](auto cheats) {
++        if (i < 0 || static_cast<std::size_t>(i) >= cheats.size()) {
++            return -3;
++        }
++        if (LAZPY_FAULT(cheat)) {
++            return 0;
++        }
++        cheats[i]->SetEnabled(on != 0);
++        return 0;
++    });
++}
