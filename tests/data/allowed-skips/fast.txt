@@ -58,6 +58,7 @@ test_build_core_linux.py::* => ^POSIX sh scripts
 test_p20_record.py::test_u9_a_real_ffmpeg_makes_the_film => ^no ffmpeg and ffprobe on this machine
 
 # the debugger's readers: devkitARM's tools judge them, capstone is an extra, and the test app is built, not kept
+test_p22_api.py::* => ^build/testapp\.elf missing: run make testapp
 test_p22_code.py::* => ^(no arm-none-eabi-|build/testapp\.elf missing: run make testapp)
 test_p22_lines.py::* => ^(no arm-none-eabi-|build/testapp\.elf missing: run make testapp)
 test_p22_unwind.py::* => ^(no arm-none-eabi-|build/testapp\.elf missing: run make testapp)
