@@ -1065,7 +1065,7 @@ with Emulator("app.3dsx", "runs/hooks") as emu:
 ```
 
 - `on_log` gives whole lines added since you registered it, without the host's own `batch frames=` and
-  `audio capture to` lines. The app's own debug prints are expected only with `LAZ_LOG_LEVEL=debug`, set before the
+  `audio capture to` lines. The app's own debug prints appear only with `LAZ_LOG_LEVEL=debug`, set before the
   boot.
 - `on_save_written` reports a file that is new or has another size or time. What your script writes between runs is not
   reported, deleted files are not reported, and links are not followed. A file the app is still writing may be

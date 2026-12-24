@@ -15,10 +15,14 @@ Scripting calls (laz-2000; `docs/USING.md` sections 10, 12h to 12j and 14a):
 - A run can be cut into parts so that your code acts between frames. On the real core, on the Mac, a split run gave
   the same result, app log, shots and watch rows as an unsplit one, and a key pressed between two parts took effect.
 - Callbacks (`on_frame`, `on_stop`, `on_log`, `on_save_written`, `stop_run`), `freeze`, `press`/`release`/`keys`,
-  `record`, `username=`, `birthday=` and `save_state(thumbnail=True)`. Tested without an emulator, against stand-ins.
+  `record`, `username=`, `birthday=` and `save_state(thumbnail=True)`. All are tested without an emulator, against stand-ins.
   The video path ran a real ffmpeg on the Mac; on Windows it has not. `on_stop` and `stop_run` have no test of their
   own.
-<!-- LV: live results -->
+- On the real core, on the Mac (`tests/python/test_p20_live.py`, 5 passed): log and save callbacks fire, a freeze holds
+  its value and trips no watchpoint, a recorded picture equals the host's own shot of that frame, the birthday is kept,
+  and picture and sound start together with no break in the sound. Not run on the real core: `on_stop`, `stop_run`,
+  `press`/`release`/`keys`, `username=`, thumbnails, video files, a freeze across a load or reset. None of these calls
+  ran on the real core on Windows.
 
 Fixes and speed-ups:
 - Pictures on Windows are much cheaper (laz-1903). Measured on the Windows PC (Windows 10, RTX 3060), machine quiet,
