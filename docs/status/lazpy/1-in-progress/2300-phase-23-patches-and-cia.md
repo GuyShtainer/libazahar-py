@@ -21,6 +21,7 @@ The tests of the phase 23 entry pass on both machines, the legal consult's condi
 - 2026-12-24 20:26 the planner stopped at 20:21 on the weekly usage limit, before it wrote a file. It is to be resumed (same agent id, SendMessage), not started again.
 - 2026-12-24 20:59 the planner resumed (opus, a1dc3d462d1e80d13).
 - 2026-12-24 21:06 the plan is written (`docs/plans/phase-23.md` rev 1, 5 to 8 h, report `docs/reviews/p23-plan-report.md`). It needs no host change: replaced files go into a copy of the app. The fresh review starts on `docs/briefs/p23-review.md`.
+- 2026-12-24 21:13 plan reviewed: go with changes, 0 blockers, 18 SHOULD, 10 NIT, all accepted. Report: `docs/reviews/p23-review.md`. The planner makes the one revision.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:217`
