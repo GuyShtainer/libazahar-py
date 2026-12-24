@@ -47,7 +47,8 @@ _BOOT_TEXT = "boot with rewind=Rewind() to go back"
 @dataclass(frozen=True)
 class Rewind:
     """What ``Emulator(rewind=...)`` keeps: a point every ``every`` frames (10..100,000), at most ``keep`` points
-    (1..1000) and ``max_mb`` MiB of them (1..1,000,000; the newest point stays even when it is larger alone).
+    (1..1000) and ``max_mb`` MiB of them (1..1,000,000; the newest point stays even when it is larger alone). With
+    ``keep=1`` nothing can be reached right after a point is saved.
     ArgumentError for a value outside its range or one that is not an integer."""
 
     every: int = 600
@@ -277,17 +278,14 @@ class Rewinder(_split.Cutter):
             if emu._client.closed:
                 raise
             reason = exc.args[0] if exc.args else exc
-            warnings.warn(f"rewind: a point at frame {frame} could not be saved ({reason}); trying again in "
-                          f"{self._gap} frames", RuntimeWarning, stacklevel=2)
             _delete(path)
             self._break()
             self._last = frame
+            # last: under -W error the warning raises, and the clean-up must have run
+            warnings.warn(f"rewind: a point at frame {frame} could not be saved ({reason}); trying again in "
+                          f"{self._gap} frames", RuntimeWarning, stacklevel=2)
             return
         took = time.monotonic() - began
-        if took > SLOW_SAVE_S and not self._slow_told:
-            self._slow_told = True
-            warnings.warn(f"rewind: saving a point took {took:.1f} s: put the workdir on an SSD, or raise every=",
-                          RuntimeWarning, stacklevel=2)
         if info.frame_total != frame:       # the save ran frames that no journal holds
             self._break()
         size = sum(_file_bytes(path.parent / (path.name + suffix)) for suffix in SUFFIXES)
@@ -296,6 +294,10 @@ class Rewinder(_split.Cutter):
         self._drop(self.ring.evict(self.options.keep, self.options.max_mb * MB))
         self._wanted = False
         self._last = self._end = info.frame_total
+        if took > SLOW_SAVE_S and not self._slow_told:
+            self._slow_told = True
+            warnings.warn(f"rewind: saving a point took {took:.1f} s: put the workdir on an SSD, or raise every=",
+                          RuntimeWarning, stacklevel=2)
 
     # ---- going back ----
     def back(self, frames: int) -> int:
@@ -315,11 +317,11 @@ class Rewinder(_split.Cutter):
         target = now - count
         point = self.ring.find(target)
         if point is None:
-            oldest, newest = self.ring.range(now)
+            oldest, _ = self.ring.range(now)
             below, above = ("none" if frame is None else frame for frame in self.ring.nearest(target))
-            raise client.annotate(StateError(f"frame {target} cannot be reached: back() reaches {oldest} to {newest}; "
+            raise client.annotate(StateError(f"frame {target} cannot be reached: back() reaches from {oldest}; "
                                              f"nearest: {below} before it, {above} after it"))
-        free = shutil.disk_usage(emu.sd).free
+        free = shutil.disk_usage(emu.workdir).free
         if free < point.sd_bytes:       # the host empties the live SD folder before it copies the point's
             raise client.annotate(StateError(
                 f"not enough free space to put the SD folder back: {-(-point.sd_bytes // MB)} MB needed, "
@@ -352,8 +354,8 @@ class Rewinder(_split.Cutter):
                     "it")) from exc
             self._break()
             reason = exc.args[0] if exc.args else exc
-            raise client.annotate(StateError(f"the point at frame {point.frame} was refused ({reason}); the emulator "
-                                             "is as it was")) from exc
+            raise client.annotate(StateError(f"the point at frame {point.frame} was refused ({reason}); the point was "
+                                             "not loaded")) from exc
 
     def _host_is_dead(self) -> bool:
         """After a failed load: a harmless call that only a dead host refuses with its no-boot text."""
@@ -370,29 +372,35 @@ class Rewinder(_split.Cutter):
         emu = self._emu
         client = emu._client
         emu._stop = None
+        failure: Optional[str] = "it was interrupted"
         try:
             failure = self._replay(point, target)
         finally:
             if not client.closed and not client.reply_pending:
+                # before anything that may raise: a ring left as it was would replay a forgotten future
+                self._settle(point, target, failure)
                 _split.changed(emu, "load", ())
                 emu._reapply_debug()
+        if failure is not None:
+            raise client.annotate(StateError(f"the replay of frame {point.frame + 1} to {target} ended early "
+                                             f"({failure}); now at frame {emu.frame_total}"))
+
+    def _settle(self, point: Point, target: int, failure: Optional[str]) -> None:
+        """Make the ring and the cutter's marks fit where the guest is after a replay from ``point``."""
+        emu = self._emu
         if failure is None:
             self._drop(self.ring.cut_after(target))
             self._wanted, self._ran = False, True
             self._end, self._last = target, self.ring.points[-1].frame
-        elif not client.closed:
+        else:
             now = emu.frame_total
             self._drop(self.ring.cut_after(now + 1))    # points ahead of where the guest stands now are of no use
             self._end = now
             self._break()
             self._ran = now > point.frame
             self._last = self.ring.points[-1].frame if self.ring.points else None
-        if not client.closed:
-            self._pending = False
-            self._seen = self._look()           # the load wrote the SD folder: not a change of the script's
-        if failure is not None:
-            raise client.annotate(StateError(f"the replay of frame {point.frame + 1} to {target} ended early "
-                                             f"({failure})"))
+        self._pending = False
+        self._seen = self._look()           # the load wrote the SD folder: not a change of the script's
 
     def _replay(self, point: Point, target: int) -> Optional[str]:
         """Send the point's pictures, then its runs and pokes up to ``target``. Returns why it ended early, or None."""
@@ -428,6 +436,8 @@ def attach(emu: "Emulator", options: Rewind) -> None:
     ArgumentError unless ``options`` is a :class:`Rewind`; HostError when the rewind folder cannot be made."""
     if not isinstance(options, Rewind):
         raise ArgumentError(f"rewind= must be a Rewind(), got {options!r}")
+    if any(server._listener is not None for server in emu._gdb_servers or ()):
+        raise emu._client.annotate(StateError("rewind= does not go with gdb_server(): close the server first"))
     rewinder = Rewinder(emu, options)
     _split.attach(emu, rewinder)
     emu._rewind = rewinder
@@ -441,9 +451,10 @@ def _rewinder(emu: "Emulator") -> Rewinder:
 
 def back(emu: "Emulator", frames: int) -> int:
     """Go back ``frames`` frames and return the frame the emulator is on. StateError without ``rewind=``, when the frame
-    cannot be reached, when the SD folder would not fit, when the point is refused (nothing changed), when a failed load
-    left the host dead (the emulator is then closed) or when the replay ended early. ArgumentError for a bad
-    ``frames``."""
+    cannot be reached, when the SD folder would not fit, when the point is refused (it was not loaded), when a failed
+    load left the host dead (the emulator is then closed) or when the replay ended early. ArgumentError for a bad
+    ``frames``; HostTimeout and HostCrashed as in any call. After an error look at ``emu.closed`` and
+    ``emu.frame_total``: when the frame count moved, that is where the guest is."""
     return _rewinder(emu).back(frames)
 
 
@@ -455,5 +466,15 @@ def rewind_range(emu: "Emulator") -> Tuple[int, int]:
 
 def recorded_inputs(emu: "Emulator") -> List[Tuple[int, Item]]:
     """The inputs after the oldest reachable frame of the newest unbroken stretch, for ``run(inputs=...)``. StateError
-    without ``rewind=``."""
-    return _rewinder(emu).ring.recorded()
+    without ``rewind=`` and on a closed emulator."""
+    rewinder = _rewinder(emu)
+    emu._live()
+    return rewinder.ring.recorded()
+
+
+def recorded_from(emu: "Emulator") -> Optional[int]:
+    """The frame the first entry of :func:`recorded_inputs` belongs to; None when the list is empty. Raises as that
+    does."""
+    rewinder = _rewinder(emu)
+    emu._live()
+    return rewinder.ring.recorded_from()

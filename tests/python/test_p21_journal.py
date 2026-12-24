@@ -4,7 +4,7 @@ from __future__ import annotations
 from array import array
 from pathlib import Path
 
-from libazahar._journal import Journal, Point, Poke, Ring, Run, pieces
+from libazahar._journal import ENTRY_BYTES, POKE_BYTES, Journal, Point, Poke, Ring, Run, pieces
 from libazahar._split import Part
 from libazahar.inputs import Buttons, Circle, CStick, Held, Motion, Touch, fold, held_after
 
@@ -39,7 +39,7 @@ def test_the_journal_gives_back_what_was_sent():
     assert [frame for frame, _ in journal.inputs] == [101, 102, 103, 104, 107, 111]
     assert journal.pokes[-1] == (112, "nfc_place", (b"tag",))
     # 6 entries; 5 pokes; the one picture, the write's 2 bytes and the tag's 3
-    assert journal.bytes == 6 * 200 + 5 * 100 + 24 + 2 + 3
+    assert journal.bytes == 6 * ENTRY_BYTES + 5 * POKE_BYTES + 24 + 2 + 3
 
     held = never                                                   # what the emulator holds after the load
     frame, seen, timeline = journal.frame, {}, []
@@ -121,12 +121,13 @@ def test_the_ring_knows_what_it_reaches():
     assert ring.nearest(0) == (None, 1) and ring.nearest(99) == (60, None)
     assert ring.range(60) == (1, 60)
     assert ring.recorded() == _all_of(2) + [(4, Buttons(4))]       # only what is behind the hole, from frame 52
+    assert ring.recorded_from() == 52                              # not range()'s first frame
 
     # both limits: 5 points of 1000, their journals, and the one picture counted once
     total = 5 * 1000 + sum(point.journal.bytes for point in ring.points) + 500
     assert ring.evict(5, total) == []
     assert ring.evict(4, total) == _paths(0)
-    total -= 1000 + 200
+    total -= 1000 + ENTRY_BYTES
     assert ring.evict(4, total) == []
     assert ring.evict(4, total - 1) == _paths(10)
     assert ring.range(60) == (21, 60)
@@ -137,7 +138,7 @@ def test_the_ring_knows_what_it_reaches():
     journal.add_poke(33, "write", (0, b"cd"))                      # made once 33 had ended
     assert ring.cut_after(33) == _paths(50)
     assert (journal.end, journal.broken_at) == (33, None)
-    assert journal.pokes == [(32, "write", (0, b"ab"))] and journal.bytes == 200 + 100 + 2
+    assert journal.pokes == [(32, "write", (0, b"ab"))] and journal.bytes == ENTRY_BYTES + POKE_BYTES + 2
     journal.add_part(_part(34, 6, _buttons(8)))
     assert ring.find(39).frame == 30 and ring.range(39) == (21, 39)
     assert ring.recorded() == _all_of(2) + [(13, Buttons(8))]      # one stretch again, from frame 22

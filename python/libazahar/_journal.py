@@ -17,8 +17,8 @@ if TYPE_CHECKING:
     from ._split import Part
 
 MAX_RUN = 100_000           # the longest replayed run
-ENTRY_BYTES = 200           # what one input entry counts
-POKE_BYTES = 100            # what one poke counts, plus the length of its data
+ENTRY_BYTES = 300           # what one input entry counts
+POKE_BYTES = 170             # what one poke counts, plus the length of its data
 
 _DATA_ARG = {"write": 1, "camera": 1, "nfc_place": 0}       # where a poke's args hold its data
 _EVENT_OPS = {1: "camera", 2: "nfc_place", 3: "nfc_remove"}         # AZH_EV_*
@@ -262,11 +262,20 @@ class Ring:
         self.points = []
         return gone
 
+    def recorded_from(self) -> Optional[int]:
+        """The absolute frame of the first entry of :meth:`recorded`; None when that list is empty."""
+        origin, out = self._recorded()
+        return origin + out[0][0] if out else None
+
     def recorded(self) -> List[Tuple[int, Item]]:
         """The inputs of the newest stretch without a break, for ``run(inputs=...)``: frame 1 is the second frame after
         the stretch's oldest point and carries all that is held there; then only changes."""
+        return self._recorded()[1]
+
+    def _recorded(self) -> Tuple[int, List[Tuple[int, Item]]]:
+        """(the frame the list counts from, :meth:`recorded`)."""
         if not self.points or self.points[-1].journal.broken_at is not None:
-            return []
+            return 0, []
         start = len(self.points) - 1
         while start and self.points[start - 1].journal.broken_at is None:
             start -= 1
@@ -283,4 +292,4 @@ class Ring:
                 if state != held:
                     out.extend((frame - origin, item) for item in items(held, state))
                     held = state
-        return out
+        return origin, out

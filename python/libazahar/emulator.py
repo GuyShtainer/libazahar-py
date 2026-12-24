@@ -432,6 +432,7 @@ class Emulator:
     _lines: Optional["Lines"] = None
     _close_wanted: Optional[bool] = None      # not None while a split run can still close after its callbacks
     _rewind: Optional["_rewind.Rewinder"] = None     # set by rewind=
+    _gdb_servers: Optional["weakref.WeakSet[GdbServer]"] = None     # filled by GdbServer
 
     def __init__(self, app: Union[str, Path], workdir: Union[str, Path], *, sd_seed: Union[str, Path, None] = None,
                  state: Union[str, Path, None] = None, core: Union[str, Path, None] = None, options: Options = None,
@@ -482,6 +483,8 @@ class Emulator:
                 raise ArgumentError(f"rewind= must be a Rewind(), got {rewind!r}")
             if mic is not None:
                 raise ArgumentError("rewind= does not go with mic=: a replay would hear other sound")
+            if _group is not None:          # here: joining would refuse it only once every copy has booted
+                raise ArgumentError("rewind= does not go with Wireless: a link cannot go back")
         patch, mods = _path_or_none(patch, "patch"), _path_or_none(mods, "mods")
         if patch is not None and not patch.is_file():       # before fresh_sd empties anything
             raise ArgumentError(f"patch: {patch} is not a file")
@@ -1384,8 +1387,9 @@ class Emulator:
         """Go back ``frames`` frames (0 to ``frame_total - rewind_range[0]``) and return the frame the emulator is on:
         where frame ``frame_total - frames`` had just ended. What came after it is forgotten. StateError without
         ``rewind=``, inside a callback, when the frame cannot be reached, when the SD folder would not fit, when the saved
-        point is refused (nothing changed), when a failed load left the host dead (the emulator is then closed) or when
-        the replay ended early; ArgumentError for a bad ``frames``."""
+        point is refused (it was not loaded), when a failed load left the host dead (the emulator is then closed) or
+        when the replay ended early; ArgumentError for a bad ``frames``; HostTimeout and HostCrashed as in any call.
+        After an error look at ``closed`` and ``frame_total``: when the frame count moved, that is where you are."""
         return _rewind.back(self, frames)
 
     @property
@@ -1394,10 +1398,16 @@ class Emulator:
         ``rewind=``."""
         return _rewind.rewind_range(self)
 
+    @property
+    def recorded_from(self) -> Optional[int]:
+        """The frame the first entry of :meth:`recorded_inputs` belongs to; None when that list is empty. Raises as that
+        does."""
+        return _rewind.recorded_from(self)
+
     def recorded_inputs(self) -> List[Tuple[int, Item]]:
         """The inputs of the frames after the oldest one :meth:`back` reaches in the newest unbroken stretch, for
         ``run(inputs=...)``: buttons, touch, pads and motion, not pokes, pictures, tags or ``exact_inputs``. StateError
-        without ``rewind=``."""
+        without ``rewind=`` and on a closed emulator."""
         return _rewind.recorded_inputs(self)
 
     def set_mic(self, wav: Union[str, Path, None]) -> None:

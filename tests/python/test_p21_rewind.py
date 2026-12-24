@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from libazahar import _abi, _rewind, _split
+from libazahar import _abi, _gdb, _rewind, _split
 from libazahar.debug import Breakpoints, Watchpoints
 from libazahar.emulator import Emulator
 from libazahar.errors import ArgumentError, GuestError, HostError, StateError
@@ -202,7 +202,7 @@ def test_u4_back_sends_the_right_requests(tmp_path, monkeypatch):
 
     emu._stop = stop = object()
     fake.fail["load_state"] = [StateError("bad file")]
-    with pytest.raises(StateError, match=r"point at frame 1 was refused \(bad file\); the emulator is as it was"):
+    with pytest.raises(StateError, match=r"point at frame 1 was refused \(bad file\); the point was not loaded"):
         _rewind.back(emu, 5)
     assert [op for op, _ in fake.requests] == ["load_state", "audio_count"]
     assert emu._stop is stop and not emu.closed and broken(emu) == [(1, 30)]
@@ -246,7 +246,7 @@ def test_u5_the_engines_refusals(tmp_path):
     for bad in (-1, True, 1.5):
         with pytest.raises(ArgumentError, match="frames must be an integer 0 or more"):
             _rewind.back(emu, bad)
-    with pytest.raises(StateError, match="frame 0 cannot be reached: back.. reaches 0 to 0; nearest: none before"):
+    with pytest.raises(StateError, match="frame 0 cannot be reached: back.. reaches from 0; nearest: none before"):
         _rewind.back(emu, 0)
     emu.run(30)
     emu.set_reg(0, 1)
@@ -254,7 +254,7 @@ def test_u5_the_engines_refusals(tmp_path):
     emu.set_reg(0, 1)                                               # one frame after a point: the next is at 42
     emu.run(30)
     assert _rewind.rewind_range(emu) == (2, 70) and _rewind.recorded_inputs(emu)
-    with pytest.raises(StateError, match="frame 1 cannot be reached: back.. reaches 2 to 70; nearest: none before it, "
+    with pytest.raises(StateError, match="frame 1 cannot be reached: back.. reaches from 2; nearest: none before it, "
                                          "2 after it"):
         _rewind.back(emu, 69)
     with pytest.raises(StateError, match="frame 41 cannot be reached.*nearest: 40 before it, 43 after it"):
@@ -262,3 +262,115 @@ def test_u5_the_engines_refusals(tmp_path):
     _split.attach(emu, type("Back", (_split.Cutter,), {"run_ended": lambda self, *args: _rewind.back(emu, 1)})())
     with pytest.raises(StateError, match="back inside a callback"):
         emu.run(1)
+
+
+@pytest.mark.parametrize("how", ["a cutter raises", "an interrupt"])
+def test_a_back_left_by_an_exception_keeps_no_forgotten_future(tmp_path, how):
+    emu, fake = make(tmp_path, _rewind.Rewind(every=100))
+    emu.run(200)
+    emu._memory_request("write", (8, b"w"))                         # so that the replay is two runs
+    emu.run(150)
+    emu._memory_request("write", (8, b"x"))
+    assert [point.frame for point in emu._rewind.ring.points] == [1, 100, 200, 300]
+
+    if how == "a cutter raises":
+        def refuse(self, kind, args):
+            if kind == "load":
+                raise HostError("cannot read the log")
+
+        _split.attach(emu, type("Raises", (_split.Cutter,), {"changed": refuse})())
+        with pytest.raises(HostError, match="cannot read the log"):
+            _rewind.back(emu, 100)
+    else:
+        fake.fail["run"] = [KeyboardInterrupt()]
+        with pytest.raises(KeyboardInterrupt):
+            _rewind.back(emu, 100)
+
+    assert [point.frame for point in emu._rewind.ring.points] == [1, 100, 200]
+    emu.run(150)
+    assert fake.saves[4:] and emu._rewind.ring.points[-1].frame > 200      # points of the new past
+
+
+def test_gdb_and_rewind_refuse_each_other_and_open_no_port(tmp_path, monkeypatch):
+    def no_port(port):
+        raise AssertionError("a port was opened")
+
+    monkeypatch.setattr(_gdb, "_listen", no_port)
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    emu, fake = make(tmp_path / "a", _rewind.Rewind())
+    with pytest.raises(StateError, match=r"gdb_server\(\) does not go with rewind=: boot without rewind="):
+        _gdb.GdbServer(emu)
+    assert fake.requests == []
+
+    monkeypatch.setattr(_gdb, "_listen", lambda port: SimpleNamespace(getsockname=lambda: ("", 1), close=lambda: None))
+    emu, _ = make(tmp_path / "b")
+    server = _gdb.GdbServer(emu)
+    with pytest.raises(StateError, match=r"rewind= does not go with gdb_server\(\): close the server first"):
+        _rewind.attach(emu, _rewind.Rewind())
+    server.close()
+    _rewind.attach(emu, _rewind.Rewind())
+
+
+POKES = [("write", (8, b"w")), ("camera", (0, b"abc", 1, 1)), ("nfc_place", (b"tag",)), ("nfc_remove", ())]
+CHANGES = ([(kind, args, False, "poke") for kind, args in POKES]
+           + [(kind, args, True, "break") for kind, args in POKES]
+           + [("input", (), False, "none"), ("input", (), True, "break")]
+           + [(kind, (), False, "break") for kind in ("reg", "step", "reset")]
+           + [(kind, (), False, "gone") for kind in ("load", "raw_load")])
+
+
+@pytest.mark.parametrize("kind, args, frame_open, want", CHANGES)
+def test_what_a_change_from_outside_does_to_the_journal(tmp_path, kind, args, frame_open, want):
+    emu, _ = make(tmp_path, _rewind.Rewind(every=100))
+    emu.run(10)
+    if frame_open:
+        emu._stop, emu._open_frame = object(), 1
+    _split.changed(emu, kind, args)
+    points = emu._rewind.ring.points
+    if want == "gone":
+        assert points == []
+    else:
+        assert broken(emu) == [(1, 10 if want == "break" else None)]
+        assert points[0].journal.pokes == ([(10, kind, args)] if want == "poke" else [])
+
+
+def test_exact_inputs_drained_frames_and_close(tmp_path):
+    emu, fake = make(tmp_path, _rewind.Rewind(every=20))
+    loads, drain = [], [0]
+    _split.attach(emu, type("Spy", (_split.Cutter,), {"changed": lambda self, kind, args: loads.append(kind)})())
+
+    def request(op, args, wait, frame_before=0, plain=fake.request):
+        reply = plain(op, args, wait, frame_before)
+        if op != "save_state":
+            return reply
+        k, drain[0] = drain[0], 0
+        fake.final_frame_total += k
+        fake.saved[args[0]] += k
+        return "ok", k
+
+    fake.request = request
+
+    def replayed(frames):
+        del fake.requests[:]
+        _rewind.back(emu, frames)
+        batches = [_abi.Batch.from_buffer_copy(sent[1]) for op, sent in fake.requests if op == "run"]
+        return [(batch.frames, batch.exact_inputs) for batch in batches]
+
+    emu.run(30, exact_inputs=True)
+    emu.run(30)
+    assert replayed(25) == [(10, 1), (5, 0)] and emu.frame_total == 35
+    assert [point.frame for point in emu._rewind.ring.points] == [1, 20] and loads == ["load"]
+    assert replayed(10) == [(5, 1)]                                 # 25: before the change
+    emu.run(10)
+    assert replayed(2) == [(5, 1), (8, 0)]                          # the forgotten change at 31 is gone
+
+    drain[0] = 2
+    emu.save_state(tmp_path / "mine")                               # the script's own save ran 2 frames
+    emu.run(1)
+    assert broken(emu)[-2] == (20, 33)
+    drain[0] = 2
+    emu.run(20)                                                     # so did the point's at 40
+    assert broken(emu)[-3:] == [(20, 33), (35, 40), (42, None)]
+    emu.close()
+    assert list((tmp_path / "rewind").iterdir()) == []
