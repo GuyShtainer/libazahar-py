@@ -1,48 +1,55 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-24 21:52 (main loop)
+As of: 2026-12-24 23:01 (main loop)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-2000: whole suite on `p20`, Mac (holds the Mac lock) | results in the session scratchpad, p20-suite.log and p20-junit.xml | main | the background job bj8m6hwnh ends |
-| laz-2100: revision of the rewind plan, lane briefs (opus) | docs/plans/phase-21.md, docs/briefs/p21-lanes.md | a46b48468e87360c4 | it reports rev 2 |
-| laz-2100: memory after load and replay (sonnet) | runs/p21/step0, brief docs/briefs/p21-memory.md | a4096e0f7bfef873e | /tmp/libazahar-py-p21-memory-report.md is complete |
-| laz-2200: lane G2, live debugger tests (sonnet) | .claude/worktrees/p22-g2, brief docs/briefs/p22-lanes.md, section G2 | a089b66005b3ef0c5 | /tmp/libazahar-py-p22-g2-report.md is complete |
-| laz-2500: revision of the core rebuild plan, lane briefs (opus) | docs/plans/phase-25.md, docs/briefs/p25-lanes.md | a84289e89a1d54834 | /tmp/libazahar-py-p25-rev2-report.md is complete |
+| laz-2500: opus review of the joined core patches, read only | reads .claude/worktrees/p25 (core tip 03f62c47) | a78e73cc65d14ced1 | docs/reviews/p25-core-review.md is complete |
+| laz-2400: lane T1, staging and release check (sonnet) | .claude/worktrees/p24-t1 | a1d0b3de2b8d43757 | /tmp/libazahar-py-p24-t1-report.md is complete |
+| laz-2400: lane T2, clone check (sonnet) | .claude/worktrees/p24-t2 | acc23d43b30a1187f | /tmp/libazahar-py-p24-t2-report.md is complete |
+| laz-2500: Mac dev build of the joined core lazpy.6, under the Mac lock (task bk4gf1k4c) | runs/p25/join/build.sh, build.log | main | build.log ends with "build rc=" |
 
-Branch tips: `p20` 15100b26 (review fixes in, test fix after the gates), `p22` 5438193a (wired, `p20` in, documented), `p23` 89ee95dd (all lanes before the wiring). A report in /tmp can exist before its lane is done: wait for the notification.
-Guy, 20:57: "keep working, we have much to do". If the usage limit cuts an agent, resume it with SendMessage and go on in the main session. No wake-up is scheduled; no job runs on GitHub.
+Branch tips: main holds phases 20, 22 and 23 and the first half of the 1.7.0 texts (64bcba3e, version 1.7.0, not released); `p21` 9d2b2d69 (holds `p20` only); `p25` and `p25-g` 15adf051 hold every core lane, F, G, H, main and the
+join (39 exports); `p26` 53c370cf is made from `p25` b12c0f92 and holds lanes T, S and D. The shell sits in the toolkit root: use `git -C` and absolute paths.
 
 ## Next steps, in order
 Limits for this session (Guy 2026-12-24 19:45): "I give you 1 more expensive agent and 6 more cheap ones. So you can plan and do phases in parallel": 2 opus and
 12 sonnet or haiku at once. Keep both opus slots on real work. Guy's test rule for every brief (20:07): each test necessary, the set minimal, started from the quickest state.
-1. Phase 20: the PC gate is done (item 2000, last Evidence line). Read the Mac suite: its three failures in test_p13_debug.py are fixed in 15100b26, any other is new. Then V4 when the load is under 10 (runs/p20/lv/v4_cost.py), or note it as open for the Mac window (step 8); merge `p20` into main; items 2000 and 1902 close. Delete `C:/lazpy/w/p20` and `D:/lazpy/p8/p20` on the PC.
-2. Phase 22: whole fast suite on `p22` when the Mac is free (`PY=runs/p22/venv/bin/python` has capstone), a docs/map/runners.md line on that venv, merge G2, then one opus as-built review.
-3. Phase 23: wiring W by the main session after phase 20 is in main, not beside another wiring: `boot_dir = workdir / "libazahar-boot"`; `prepare` returns `app` itself when no copy is needed; call `check_other_overrides` after `fresh_sd` and before `prepare`; USING text in docs/reviews/p23-c2-report.md; docs/map/runners.md:88-92 needs `make testapp-files`. Then lane L (live rows). Rebuild any `--p16-apps` folder.
-4. Phase 21: after the revision, lane J (sonnet) from `p20`'s tip; R after J and the memory figures; then W and L. `rewind` and `gdb_server` must refuse each other: whichever is wired second writes it.
-   Phase 25: after the revision, start its first lanes as docs/briefs/p25-lanes.md allows.
-5. `DEFAULT_EVERY` stays 1 (PC: 151.9 frames a second at the lowest); the Mac window (step 8) confirms it.
-6. laz-1904: the USB disk is the whole cause (file save 0.62 s on the SSD). It closes with phase 21's plan.
-7. Private side test (sonnet, brief runs/p19/side/brief.md, not in git), alone on the PC. After it, delete the PC tree D:/lazpy/p8/p19, which holds a game and save copy.
-8. Ask Guy when the Mac may be quiet for about 10 minutes, then run the Mac window (docs/plans/phase-19.md, section 4): M3 with the old and the new host (closes laz-1903), then M1. No lane builds or boots on the Mac meanwhile. Add the figures to docs/research/phase-19-measurements.md, then confirm section 1 of the roadmap by section 7 of that plan.
-9. At phase 19's clean-up, clear about 250 MB of spent runs with ClearCache: runs/p19/scene/ try1 to try3, seed-wrong-save, repeat. Keep seed, core and try4.
-When merging a lane: commit main first, merge with --no-ff and -m, search the report for private words, move it to docs/reviews/, remove the worktree, its branch and its in-use row, then Evidence, hours, commit.
+1. If no row above names them, dispatch two sonnet agents now: the rewind fix round (docs/briefs/p21-fixes.md, worktree p21; it also merges main and renumbers the guide section to 12n), and step P2 (docs/briefs/p25-p2.md, worktree p25-g).
+2. When the Mac build ends: `nm -gU` shows 39 `lazpy_` names, a boot of the test app, then the PC dev build (first copy the PC's lazpy.5 core to runs/p25/core-lazpy5/ there; needs the PC lock; the PC is free since the side test ended).
+   A link error in a may-drop part: drop order 0038, 0035, 0034, 0040. My edit to 0030 (`lazpy_tex_list` shows the frame just run) was never compiled before this build.
+3. The fast suite and the live tests of phases 20 to 23 once on main, on the Mac (LAZ_CORE = v1.6.0's released core, copy in runs/p19/cxi/core; build-core/ holds a dev build), and on the PC (free now)
+   (model runs/p20/pcgate/). Rebuild any `--p16-apps` folder with `make testapp-files`.
+4. P2 in: merge into `p25`, then `p25` into `p26`. P3 after phase 21 (a new kind must not copy the journal's early return while a cut is pending). Then docs, the fault run; lane I last (needs the joined dev core).
+5. The rewind fixes in: read them, rerun the live rows on Mac and PC, merge `p21` into main. Then the one full suite on main. Phase 26's lane C1 needs phases 21 and 25 (P2) in `p26`, and the review's rule for a `back`
+   that fails after it moved (docs/reviews/p21-asbuilt-review.md, last part but one).
+6. Phase 24: merge T1, then T2; lane D's steps 4 and 5 (STATUS, USING) after phase 21, with the notes' sentences on Windows brought up to date (the PC did run the callbacks live). Then the history rewrite (plan, step 2):
+   commit 986afbdd (docs/reviews/p20-s0-report.md line 2) holds a private word and a home path; it is in main and every open branch, not on GitHub. About 170 commits on main get new ids.
+   Rehearse first, tell Guy before it runs, no lane writing. No push before it.
+7. The reviser's idea, not decided: at the release push the tag, publish, and push main last, so that installs from main never fail for some minutes (docs/reviews/p24-rev2-report.md).
+8. Clean-up of what is merged (reload the ClearCache skill first): on the PC `C:/lazpy/w/p20` and `D:/lazpy/p8/p20`; and D:/lazpy/p8/p19 (the side test is done), which holds a game and save copy
+   (also the source of host and core for PC gates: copy those first). On the Mac about 250 MB in runs/p19/scene/ (try1 to try3, seed-wrong-save, repeat); keep seed, core and try4.
+9. Ask Guy when the Mac may be quiet for about 10 minutes, then run the Mac window (docs/plans/phase-19.md, section 4): M3 with the old and the new host (closes laz-1903), M1, V4 (runs/p20/lv/v4_cost.py, load under 10;
+   closes laz-2000 with `test_state_boot` inside 2.5 s), rewind's cost (tools/rewind_cost.py). No lane builds or boots on the Mac meanwhile. Add the figures to docs/research/phase-19-measurements.md,
+   then confirm section 1 of the roadmap by section 7 of that plan. `DEFAULT_EVERY` stays 1 unless this window says otherwise.
+10. laz-1904 closes with phase 21's plan (the USB disk was the whole cause).
+When merging a lane: commit main first, merge with --no-ff and -m and check its exit code, search the report for private words, move it to docs/reviews/, remove the worktree, its branch and its in-use row, then Evidence, hours, commit.
 
 Not granted: a push of new work, publishing, switching the PC's shared install (Guy 2026-12-24: leave it), deleting remote branches. No PC restart before asking 3DS-MCP.
 
 ## Waiting on Guy (only what blocks a step above)
 - The progress page online is from 2026-12-24 19:43 (version 1798134194-f0fb), before the nine phase items. Each publish needs his own yes; asked, no answer yet. It blocks nothing.
-- The PC has to stay on: steps 1, 2 and 7 use it.
+- Nothing for the PC: Guy keeps it on tonight (2026-12-24 about 22:40).
 Ask later: delete GitHub's branches linux-ci and p9; why Windows Explorer on the PC grew to 52.8 GB twice (166 MB on 2026-12-24 18:15); `brew unpin openssl@3`; actionlint on the PC.
 Gen3D wasn't running: when it returns, tell it v1.6.0 is out, the PC has core lazpy.5, and its own save states need a check.
 The full list is generated into `docs/status/README.md`.
 
 ## Pointers
-- Items: 1900, 1902, 1903, 1904, 2000, 2100, 2200, 2300 and 2500 in this folder. Roadmap: docs/plans/roadmap-2.md. Open gaps: docs/research/feature-gap-2.md.
-- Phase 19: docs/plans/phase-19.md, reports docs/reviews/p19-*.md. Working notes in runs/p19 (not in git; nothing private in it goes into a tracked file).
-- Phase 20: docs/plans/phase-20.md, docs/briefs/p20-lanes.md. Phase 22: docs/plans/phase-22.md, docs/reviews/p22-review.md. Phases 21, 23, 25: docs/plans/phase-21.md, phase-23.md, phase-25.md; legal conditions for 23 and 26: docs/research/legal-phase-23-26.md.
+- Items: 1900, 1903, 1904, 2000, 2100, 2200, 2300, 2400, 2500 and 2600 in this folder. Roadmap: docs/plans/roadmap-2.md. Open gaps: docs/research/feature-gap-2.md.
+- Plans: docs/plans/phase-19.md to phase-26.md. Lane briefs: docs/briefs/p20-lanes.md to p26-lanes.md. Reviews and lane reports: docs/reviews/.
+- Working notes of phase 19, with the side test's report, in runs/p19 (not in git; nothing private in it goes into a tracked file). Legal conditions for 23 and 26: docs/research/legal-phase-23-26.md.
 - Guy's words on the roadmap: docs/status/lazpy/5-done/1800-roadmap-remaining-gaps.md.
 - The last release's scripts: runs/p17. State fixtures: runs/release-fixtures (Mac), D:/lazpy/p8/p17pre/fix (PC).
 - live-remote-out/ in the repo root is another project's; leave it.

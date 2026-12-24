@@ -15,9 +15,10 @@ from array import array
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import _abi, _cfg, _cheats, _net_router, _paths, _rewind, _slots, _split, _wav, elf as _elf, images
+from . import _abi, _appfile, _cfg, _cheats, _net_router, _paths, _rewind, _slots, _split, _wav, elf as _elf, images
 from ._client import Wait, WorkerClient, reap_process
 from .debug import Breakpoints, Watchpoints
+from ._ncch import encrypted_error, is_refusal
 from ._picture_in import WHICH, camera_ids, load_picture
 from .errors import ArgumentError, BootError, GuestError, HostError, NeedsLazpyCore, StateError, refused_frame
 from .inputs import Buttons, Circle, CStick, Held, Motion, Item, Touch, _TouchUp, apply_item, check_buttons, fold, held_after
@@ -27,8 +28,13 @@ from .results import MemoryFault, MicInfo, Registers, RunResult, SaveInfo, Shot,
 from .title import TitleInfo, title_info
 
 if TYPE_CHECKING:
+    from ._code import Code
+    from ._disasm import Instruction
+    from ._gdb import GdbServer
     from ._hooks import Hook
+    from ._lines import Lines
     from ._record import Recording
+    from ._unwind import Frame
 
 __all__ = ["Emulator"]
 
@@ -43,11 +49,16 @@ STEREO_OPTIONS = (("citra_render_3d", "side-by-side-full"), ("citra_resolution_f
 MIC_OPTION = ("citra_input_type", "frontend")      # the core asks for the microphone only with this input type
 HOME_OPTION = ("citra_lazpy_home", "on")            # core lazpy.4, boot only
 EXACT_WATCH_OPTION = ("citra_lazpy_exact_watch", "on")      # core lazpy.4, boot only
+CPSR_THUMB = 1 << 5
 DEBUG_STOPS = (_abi.AZH_STOP_BREAKPOINT, _abi.AZH_STOP_WATCHPOINT, _abi.AZH_STOP_THREAD_SWITCH)
 EVENT_CAMERA, EVENT_NFC_PLACE, EVENT_NFC_REMOVE = 1, 2, 3       # AZH_EV_* of host/azhost.h
 Options = Union[Mapping[str, str], Sequence[Tuple[str, str]], None]
 Tag = Union[bytes, bytearray, memoryview, str, Path]
 Picture = Tuple[int, int, Optional[bytes]]                          # (width, height, rgb); (0, 0, None) is black
+# The core's own two sentences for an encrypted app (citra_libretro.cpp of Azahar 2126.2, retro_load_game).
+CORE_ENCRYPTED = ("must be decrypted before being used with Azahar",
+                  "This ROM is encrypted and must be decrypted before use with Azahar")
+BOOT_FOLDER = "libazahar-boot"          # in the workdir: the copy that boots for a .cia, patch= or mods=
 IN_GROUP_TEXT = "this copy is in a Wireless group: use link.run, or link.close() first"
 DeviceEvent = Tuple[int, int, int, int, int, Optional[bytes]]       # (frame, kind, cam, w, h, data): the worker's form
 
@@ -248,6 +259,15 @@ def _check_sd_file(name: str) -> str:
     return name
 
 
+def _path_or_none(value: Any, name: str) -> Optional[Path]:
+    """A ``patch=`` or ``mods=`` argument as a resolved path."""
+    if value is None:
+        return None
+    if not isinstance(value, (str, os.PathLike)):
+        raise ArgumentError(f"{name} must be a path or None, not {type(value).__name__}")
+    return Path(value).resolve()
+
+
 def _check_sd_seed(sd_seed: Union[str, Path, None]) -> None:
     if sd_seed is None:
         return
@@ -360,7 +380,7 @@ class Emulator:
     the first frames (shader compiles). ``app`` and ``workdir`` are read-only; ``timeout`` and
     ``boot_timeout`` (seconds) may be set at any time. ``rewind`` (a
     :class:`Rewind`, not with ``mic=``) saves a point in ``<workdir>/rewind`` every so many frames so that :meth:`back`
-    can return to an earlier frame; the points are deleted at :meth:`close` (USING 12k). ``motion=True`` adds ``citra_enable_motion=enabled`` so the guest
+    can return to an earlier frame; the points are deleted at :meth:`close` (USING 12n). ``motion=True`` adds ``citra_enable_motion=enabled`` so the guest
     reads the held :class:`Motion` (accel exact; gyro scaled by the core from the host's frame time, not repeatable);
     without it the core keeps its own emulated motion. ``stereo=True`` adds ``citra_render_3d=side-by-side-full`` and
     ``citra_resolution_factor=2`` (a clash with the same keys in ``options=`` is an ArgumentError): :meth:`shot` and
@@ -381,10 +401,16 @@ class Emulator:
     ``nfc`` (core lazpy.5) is a plain NFC tag (540 bytes, or the path of a tag file) on the reader from the start; see
     :meth:`nfc_place`. A tag file is only read, never written. Both are checked before anything boots. With ``state=`` the
     state's own tag comes back, so ``Emulator(state=S, nfc=T)`` is refused (StateError) when S holds a tag; the pictures are
-    not in a state: pass ``camera=`` again. Raises ArgumentError (also a ValueError; includes a missing
+    not in a state: pass ``camera=`` again.
+    ``app`` may be an unencrypted homebrew ``.cia``: its first program boots from a copy in ``<workdir>/libazahar-boot/``.
+    ``patch`` (an IPS or BPS file) is applied to such a copy: use it on an app you built or are allowed to change.
+    ``mods`` is a folder of replaced files for a ``.cxi`` or ``.cia``: ``romfs/<path>`` and one of ``code.bin``,
+    ``code.ips``, ``code.bps`` (USING 12m). ``app`` and ``title`` stay those of the file you named, which is never
+    changed; :attr:`save_dir` is where the app's save data lies. Raises ArgumentError (also a ValueError; includes a missing
     ``sd_seed`` folder), BootError, HostError (includes an unreadable profile), SlotTimeout, HostTimeout, HostCrashed.
     """
 
+    _boot_app: Optional[Path] = None        # the file that boots; None (test doubles): the app itself
     _stereo = False         # the class default: test doubles built without __init__ read it
     _option_pairs: Sequence[Tuple[str, str]] = ()       # every core option of this boot, the last one of a name wins
     _mic = False                # True when booted with mic= (the host then answers the core's microphone request)
@@ -401,6 +427,9 @@ class Emulator:
     _in_callback = False
     _stop_request: Optional[str] = None
     _capture = False
+    _elf_file: Optional[Tuple[Path, int, int]] = None      # the ELF with the symbols: (path, size, mtime_ns) at the boot
+    _code: Optional["Code"] = None          # that file's code map and line table, read when first needed
+    _lines: Optional["Lines"] = None
     _close_wanted: Optional[bool] = None      # not None while a split run can still close after its callbacks
     _rewind: Optional["_rewind.Rewinder"] = None     # set by rewind=
 
@@ -411,7 +440,8 @@ class Emulator:
                  keyboard_text: Optional[str] = None, motion: bool = False, stereo: bool = False,
                  mic: Union[str, Path, None] = None, home: bool = False, exact_watch: bool = False,
                  camera: Any = None, nfc: Optional[Tag] = None, username: Optional[str] = None,
-                 birthday: Optional[Tuple[int, int]] = None, rewind: Optional[_rewind.Rewind] = None,
+                 birthday: Optional[Tuple[int, int]] = None, patch: Union[str, Path, None] = None,
+                 mods: Union[str, Path, None] = None, rewind: Optional[_rewind.Rewind] = None,
                  _group: Optional[_Group] = None) -> None:
         self.timeout = _seconds(timeout, "timeout")
         self.boot_timeout = _seconds(boot_timeout, "boot_timeout")
@@ -452,6 +482,11 @@ class Emulator:
                 raise ArgumentError(f"rewind= must be a Rewind(), got {rewind!r}")
             if mic is not None:
                 raise ArgumentError("rewind= does not go with mic=: a replay would hear other sound")
+        patch, mods = _path_or_none(patch, "patch"), _path_or_none(mods, "mods")
+        if patch is not None and not patch.is_file():       # before fresh_sd empties anything
+            raise ArgumentError(f"patch: {patch} is not a file")
+        if mods is not None and not mods.is_dir():
+            raise ArgumentError(f"mods: {mods} is not a folder")
         self._camera_boot = _boot_pictures(camera)
         self._nfc_boot = _tag_bytes(nfc) if nfc is not None else None
         self._group = _group
@@ -472,6 +507,9 @@ class Emulator:
             sd_was_empty = _is_empty_folder(self._sd)       # also after fresh_sd
         except OSError as exc:
             raise HostError(f"cannot make the working folder {folder}: {exc.strerror or exc}") from exc
+        self._prepare_app(patch, mods, sd_seed)
+        if patch is not None and elf is None:
+            self._symbols = MappingProxyType(self._load_symbols(None))      # those of the patched copy
         self._mic_raw = self._workdir / "mic.raw"
         mic_feed = self._mic_make(mic) if mic is not None else None
         fresh_config = not _cfg.config_file(self._workdir).is_file()     # a first boot must make it (see _second_boot)
@@ -501,8 +539,31 @@ class Emulator:
             self.close()
             if fresh_config and state is None and _group is not None:
                 _cfg.config_file(self._workdir).unlink(missing_ok=True)     # its ids may be random: the next open is a first one
-            self._client.annotate(exc)
+            if not is_refusal(exc):         # that text stands alone: no "(evidence: ...)" behind it
+                self._client.annotate(exc)
             raise
+
+    def _prepare_app(self, patch: Optional[Path], mods: Optional[Path], sd_seed: Union[str, Path, None]) -> None:
+        """Set ``_boot_app``: the user's own file, or the copy in the workdir that boots in its place."""
+        changed = patch is not None or mods is not None
+        if changed:
+            self._check_overrides(self._app, sd_seed)
+        self._boot_app = _appfile.prepare(self._app, self._workdir / BOOT_FOLDER, patch, mods)
+        if changed:             # a patch may change the title id, and the core goes by the copy's
+            self._check_overrides(self._boot_app, sd_seed)
+
+    def _check_overrides(self, app: Path, sd_seed: Union[str, Path, None]) -> None:
+        """Refuse the core's own replaced files for the title id of ``app``."""
+        try:
+            title_id = title_info(app).title_id
+        except ArgumentError:
+            title_id = None             # an .elf has no program id
+        _appfile.check_other_overrides(title_id, self._workdir, self._sd, None if sd_seed is None else Path(sd_seed))
+
+    @property
+    def _booted(self) -> Path:
+        """The file the core gets: the prepared copy when there is one."""
+        return self._app if self._boot_app is None else self._boot_app
 
     def _new_client(self) -> WorkerClient:
         return WorkerClient(self._workdir, self._workdir / "host.map", self._workdir / "host.log", self._env,
@@ -524,7 +585,7 @@ class Emulator:
         patched, or the originals restored for the one that is None. A fresh workdir has no config file yet: see
         _second_boot."""
         try:
-            title_id = title_info(self._app).title_id or 0
+            title_id = title_info(self._booted).title_id or 0
         except ArgumentError:
             title_id = 0            # a .3dsx or .elf has no program id: the core uses 0
         _cheats.place(self._workdir, title_id, cheats)
@@ -569,10 +630,10 @@ class Emulator:
         empty table; one whose symbols do not parse also gives an empty table, with a warning: v1.3.0 ran such an app).
         An explicit ``elf=`` that cannot be read or parsed raises before anything is made."""
         if elf is not None:
-            return _elf.symbols(elf)
+            return self._read_symbols(Path(elf))
         if self._app.suffix.lower() == ".elf":
             try:
-                return _elf.symbols(self._app)
+                return self._read_symbols(self._booted)
             except _elf.NoSymbolTable:
                 return {}
             except ArgumentError as exc:
@@ -580,6 +641,31 @@ class Emulator:
                               RuntimeWarning, stacklevel=3)
                 return {}
         return {}
+
+    def _read_symbols(self, path: Path) -> Dict[str, _elf.Symbol]:
+        """The symbols of the ELF at ``path``, which is from then on the file ``_code_map`` reads."""
+        path = path.absolute()                  # the script may change its folder before the first disasm()
+        symbols = _elf.symbols(path)
+        info = os.stat(path)
+        self._elf_file = (path, info.st_size, info.st_mtime_ns)
+        return symbols
+
+    def _code_map(self) -> Optional["Code"]:
+        """What the ELF says about its code, read once; None without an ELF. ArgumentError when the file is gone or is
+        not the one of the boot: its addresses would then name other code."""
+        if self._code is None and self._elf_file is not None:
+            from ._code import Code
+            from ._lines import Lines
+            path, size, changed = self._elf_file
+            try:
+                info = os.stat(path)
+            except OSError as exc:
+                raise ArgumentError(f"cannot read {path}: {exc.strerror or exc}") from exc
+            if (info.st_size, info.st_mtime_ns) != (size, changed):
+                raise ArgumentError(f"{path} changed since the boot; start the app again to use the new file")
+            self._code = Code(path)
+            self._lines = Lines(self._code)
+        return self._code
 
     @staticmethod
     def _mic_check(source: Any) -> None:
@@ -623,10 +709,15 @@ class Emulator:
         self._client.spawn(self.boot_timeout)
         self._finalizer = weakref.finalize(self, reap_process, self._client.proc)
         args = (str(core_file), str(self._workdir / "sys"),
-                str(self._workdir / "host.log"), str(self._workdir / "host.map"), pairs, str(self.app),
+                str(self._workdir / "host.log"), str(self._workdir / "host.map"), pairs, str(self._booted),
                 str(Path(state).resolve()) if state is not None else None, lazpy_pairs,
                 str(self._mic_boot) if self._mic_boot is not None else None, self._debug_boot_options())
-        _, stats = self._client.request("start", args, Wait(total=self.boot_timeout))
+        try:
+            _, stats = self._client.request("start", args, Wait(total=self.boot_timeout))
+        except BootError as exc:
+            if any(sentence in str(exc) for sentence in CORE_ENCRYPTED):
+                raise encrypted_error(self._app) from None      # also the kinds only the core can look into
+            raise
         self._is_lazpy = bool(stats["is_lazpy_core"])
         self._place_boot_devices()
         if sd_seed is not None and state is not None:
@@ -674,6 +765,20 @@ class Emulator:
     def sd(self) -> Path:
         """The emulated SD card's folder."""
         return self._sd
+
+    @property
+    def save_dir(self) -> Optional[Path]:
+        """Where the running app's save data lies on the emulated SD card. It may not exist before the app makes its
+        save. None for an app without a title id (``.3dsx``, ``.elf``): its files are on :attr:`sd`."""
+        try:
+            title_id = title_info(self._booted).title_id
+        except ArgumentError:
+            title_id = None
+        if title_id is None:
+            return None
+        zeros = "0" * 32
+        return (self._sd / "Nintendo 3DS" / zeros / zeros / "title" / f"{title_id >> 32:08x}"
+                / f"{title_id & 0xFFFFFFFF:08x}" / "data" / "00000001")
 
     @property
     def pid(self) -> int:
@@ -1477,6 +1582,49 @@ class Emulator:
         args = (_abi.AZH_TID_STOPPED if tid is None else tid, index, value)
         self._debug_request("set_reg", args)
         _split.changed(self, "reg", args)
+
+    def disasm(self, target: Union[int, str, None] = None, count: int = 10, *,
+               thumb: Optional[bool] = None) -> Tuple["Instruction", ...]:
+        """``count`` (1..4096) instructions of guest memory from ``target``: an address, ``NAME+OFFSET``, or None for the
+        pc of the thread ``regs()`` reads. The ELF says what is ARM, Thumb or data; where it does not, ``thumb`` does,
+        else bit 0 of the address, else the thread's state when the address is its pc. Needs
+        ``pip install libazahar-py[disasm]`` (ArgumentError without it). The list ends at an unmapped page."""
+        from ._disasm import disassemble
+        self._live()
+        addr = None if target is None else self._address(target)
+        if thumb is None and addr is not None and addr & 1:
+            thumb = True
+        if addr is None or thumb is None:
+            try:
+                regs = self.regs()
+            except (NeedsLazpyCore, ArgumentError):     # an older core, or no thread to read now
+                if addr is None:
+                    raise
+            else:
+                addr = regs.pc if addr is None else addr
+                if thumb is None and addr == regs.pc:
+                    thumb = bool(regs.cpsr & CPSR_THUMB)
+        return disassemble(self.memory.read, addr, count, self._code_map(), thumb)
+
+    def backtrace(self, tid: Optional[int] = None, *, limit: int = 64) -> Tuple["Frame", ...]:
+        """The calls that led to where thread ``tid`` is now (None: as ``regs``), innermost first, at most ``limit``.
+        From the first frame with ``guessed`` on, the list may be wrong. Without an ELF every frame after the first is
+        such a guess and has no name. Works at any time for a named thread (core lazpy.4). After a run that ended on its
+        frame count there may be no current thread: then give a tid from ``emu.threads()``."""
+        from ._unwind import walk
+        limit = _index(limit, "limit must be an integer")
+        if limit < 1:
+            raise ArgumentError(f"limit {limit} must be at least 1")
+        regs = self.regs(tid)
+        code = self._code_map()
+        return walk(self.memory.read, regs, code, self._lines, limit)
+
+    def gdb_server(self, port: int = 0) -> "GdbServer":
+        """A server for one GDB on 127.0.0.1 (``port`` 0: any free one): ``with emu.gdb_server() as server``, then
+        ``target remote 127.0.0.1:<server.port>`` in GDB while ``server.serve()`` runs. It has no password: while it is
+        open, any program on this computer can read and change the guest (core lazpy.4)."""
+        from ._gdb import GdbServer
+        return GdbServer(self, port)
 
     def step(self, n: int = 1) -> StopInfo:
         """Run ``n`` (1..10000) single instructions of the stopped thread, else core 0's current thread (core lazpy.4)

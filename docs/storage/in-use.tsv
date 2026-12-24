@@ -104,13 +104,17 @@ runs/p16/w4	laz-1600 lane w4: gate logs	2026-12-22	phase 16 closed
 runs/p17	laz-1700 logs and scripts of the v1.6.0 release, win32 state fixture, the core before step 4c (30 MB)	2026-12-23	the next release has reused its scripts
 runs/p18	laz-1800 roadmap working notes	2026-12-24	roadmap phases closed
 runs/p19	laz-1900 phase 19 working notes and logs	2026-12-24	phase 19 closed
-.claude/worktrees/p20	laz-2000 phase 20 integration branch, step S0	2026-12-24	phase 20 is merged
 runs/p20	laz-2000 phase 20 working notes and logs	2026-12-24	phase 20 closed
-.claude/worktrees/p22	laz-2200 phase 22 integration branch	2026-12-24	phase 22 is merged
 runs/p22	laz-2200 phase 22 lane logs, capstone	2026-12-24	phase 22 closed
-.claude/worktrees/p23	laz-2300 phase 23 integration branch	2026-12-24	phase 23 is merged
 runs/p23	laz-2300 phase 23 lane logs, packed test app	2026-12-24	phase 23 closed
-.claude/worktrees/p22-g2	laz-2200 phase 22 lane g2	2026-12-24	the lane is merged into p22
 runs/p21	laz-2100 phase 21 measurement	2026-12-24	phase 21 closed
 .claude/worktrees/p21	laz-2100 phase 21 integration branch	2026-12-24	phase 21 is merged
-.claude/worktrees/p21-j	laz-2100 phase 21 lane j	2026-12-24	the lane is merged into p21
+.claude/worktrees/p25	laz-2500 phase 25 integration branch	2026-12-24	phase 25 is merged
+runs/p25	laz-2500 dev core tree, lazpy.5 core, lane logs	2026-12-24	phase 25 closed
+runs/p26	laz-2600 phase 26 lane logs	2026-12-24	phase 26 closed
+.claude/worktrees/p24-t1	laz-2400 phase 24 lane T1	2026-12-24	the lane is merged
+.claude/worktrees/p24-t2	laz-2400 phase 24 lane T2	2026-12-24	the lane is merged
+.claude/worktrees/p25-g	laz-2500 phase 25 step P2	2026-12-24	the lane is merged
+.claude/worktrees/p26	laz-2600 phase 26 integration branch	2026-12-24	phase 26 is merged
+runs/p24	laz-2400 release 1.7.0 work folder	2026-12-24	phase 24 closed
+/tmp/libazahar-py-p24-t2-report.md	agent report	2026-12-24	moved to docs/reviews when it is read

@@ -24,7 +24,15 @@ Scripting calls (laz-2000; `docs/USING.md` sections 10, 12h to 12j and 14a):
   `press`/`release`/`keys`, `username=`, thumbnails, video files, a freeze across a load or reset. None of these calls
   ran on the real core on Windows.
 
-Rewind (laz-2100; `docs/USING.md` section 12k):
+Patched apps and `.cia` files (laz-2300; `docs/USING.md` section 12m):
+- `Emulator(patch=, mods=)` and booting an unencrypted homebrew `.cia`. On the real core, on the Mac and on the Windows
+  PC, one test with our own files app (`test_p23_live.py`): a `.cia` with a BPS patch, a changed code file and a longer
+  replaced file boots from its copy, the original file is unchanged, and its state loads in another folder. Without an
+  emulator: damaged and oversized files are refused.
+- Not run on the real core: `patch=` on a `.3ds` or `.3dsx`, a replaced `code.bin` or `code.bps`, an IPS on a whole file, a
+  file near 4 GiB, and Linux. The test files were packed by one version of makerom (0.19.0).
+
+Rewind (laz-2100; `docs/USING.md` section 12n):
 - `Emulator(rewind=Rewind())`, `back`, `rewind_range` and `recorded_inputs`. Tested without an emulator, against
   stand-ins, and on the real core with our test apps, on the Mac and on the Windows PC (`test_p21_live.py`: same
   pictures, app log and all memory after `back` and the same frames; camera pictures and an NFC tag repeated;
@@ -300,7 +308,8 @@ skip when there is no test-app ELF, a longer boot wait, and the cross-system sta
   - Azahar's RPC server and gdb stub: not in libretro builds.
   - Commercial 3DS titles: not supported; the tests in this repository use our own test app. The real-scene speed rows are a
     user's homebrew (Gen3D) running a GBA game supplied locally, not distributed.
-  - `.cia` installs: the host loads `.3dsx`.
+  - Encrypted files: out. An unencrypted homebrew `.cia` boots from a copy in the workdir; nothing is put on the
+    emulated console.
   - PyPI: the route is a clone and an editable install.
   - Gen3D's adapter: Gen3D's own work.
 

@@ -28,7 +28,7 @@ Each row of the phase 19 table has its answer and log in docs/research, and sect
   runs of "does saving change the run" were flushed too and the test could pass on a real difference. The planner's one revision started (opus, ad17784802b8f739a).
 - 2026-12-24 20:06 the plan is revised (Rev 1, `docs/plans/phase-19.md`), the green light. First four lanes: D docs, B shared tools, W code writes, P the PC tree (`docs/briefs/p19-lanes.md`).
 - 2026-12-24 20:08 test plan trimmed on Guy's word ("nesessary, minimal and made with the most efficient way"): M1 takes two scenes and 10 rounds, not three and 20; M2 on the PC takes the 3D scene only.
-- 2026-12-24 20:09 M6 on the Mac (lane W, `tests/p19_codewrite.py`, `docs/reviews/p19-w-report.md`): a written instruction reads back at once but is not used until a breakpoint is added and removed; undone the same way; planted fault red. Windows is still to run, so roadmap 3.5's detour stays for now.
+- 2026-12-24 20:09 M6 on the Mac (lane W, tests/p19_codewrite.py (removed by phase 22, in git before 5a7dcf82), `docs/reviews/p19-w-report.md`): a written instruction reads back at once but is not used until a breakpoint is added and removed; undone the same way; planted fault red. Windows is still to run, so roadmap 3.5's detour stays for now.
 - 2026-12-24 20:11 lane B merged (`tools/scenes.py`, `tools/quiet_run.py`, 11 unit tests passed, all four scenes boot, planted fault red; `docs/reviews/p19-b-report.md`); its Windows branch has not run. Lanes T1 to T3 started.
 - 2026-12-24 20:12 lane P: the PC tree `D:/lazpy/p8/p19` is ready (published files checked by sum, quickstart passed, the real scene's 28 files complete but not booted there); report in `runs/p19/pc/report.md` (not in git).
 - 2026-12-24 20:14 M6 on the PC (run 20:12:52 to 20:12:54, rc 0, PASS): the same answer and the same rows as the Mac, so it holds on x64 and arm64. Roadmap 3.5's route through the breakpoint list is needed and stays; the fix in the write export is not a must-have of phase 25. Not known: whether the add or the remove does it.
@@ -40,6 +40,7 @@ Each row of the phase 19 table has its answer and log in docs/research, and sect
 - 2026-12-24 20:26 M2 on the PC (test app, 20:22): PASS, the same as the Mac: pictures, 2,098 log rows, SD files and 2,087 memory blocks equal, every save 0 frames. Its sound was all zero, so it says nothing there. M3 and M1 run there now as one job.
 - 2026-12-24 20:26 the weekly usage limit cut one agent at 20:21 (phase 23's planner; the notice names Dec 28, 14:00 as the reset). No new agents until then or until Guy says so.
 - 2026-12-24 20:51 the PC run is done (a97fae8d47c0e7d6f, `docs/reviews/p19-rpc-report.md`); figures in `docs/research/phase-19-measurements.md`. M3 FAIL on the quiet PC: a picture costs 40 ms, so one per frame gives 22 to 25 frames a second (limit 60) → laz-1903, with a very likely cause in `host/vk.c`. M1: one limit missed, a file save of the large app takes 4.8 s (limit 2), raw 0.6 s → laz-1904. No load over 10 s, so by the plan the phase order stands. Open: M3 and M1 on a quiet Mac, the private side test.
+- 2026-12-24 23:01 a private side test is done on the PC, details kept outside the repo. It changes nothing in the roadmap's order.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:146`

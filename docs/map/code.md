@@ -19,6 +19,8 @@
   numbered packets with checksums; state in the global `g_uds`; `make testapp-uds`; `testapp-uds/README.md`.
 - `testapp-sdopen/`: a sixth 3DS test app (GPLv3): each button opens a new file on the SD card, in ext data or in NAND, so a test sees
   which folder a restored state writes to; `make testapp-sdopen`; `testapp-sdopen/README.md`.
+- `testapp-files/`: a seventh 3DS test app (GPLv3): reads two files from its RomFS and writes a save, packed as `.cxi` and
+  `.cia` for the patch and replaced-file tests; `make testapp-files`; `testapp-files/README.md`.
 - `core/`: our patched Azahar libretro core: `core/PIN` (the pinned 2126.2 source), `core/patches/` 0000-0006
   (notices, memory exports, repeatable-run options, retro_run returns on error, log filter, version suffix,
   movie play), `core/options-lazpy.txt`, `core/README.md`.

@@ -1,0 +1,30 @@
+---
+id: laz-2400
+title: lazpy
+order: 2400
+kind: phase
+page: Release 1.7.0
+hours: phase-24
+---
+# Phase 24: release 1.7.0
+
+## What it is
+Phases 20 to 23 reach users before the long core rebuild. Same core (lazpy.5), new host.
+
+## Exit gate
+The gates of `docs/plans/phase-17.md`, with the new version.
+
+## Evidence
+- 2026-12-24 22:23 the planner started (opus, ad1fc5148cd77aece) on `docs/briefs/p24-plan.md`. Nothing is released or pushed.
+- 2026-12-24 22:32 the plan is written (`docs/plans/phase-24.md` rev 0, report `docs/reviews/p24-plan-report.md`): ten core-side files carried over from v1.6.0 byte for byte, two new host zips, one full suite per machine, two separate words from Guy. Lanes T (tools) and D (texts) can start before the merges. The fresh review runs (opus, a62cb93ce829cd374, `docs/briefs/p24-review.md`). Found: the push check fails on unpushed local history (commit 986afbdd), so nothing can be pushed before it is cleaned; build-core/ holds a dev build, so the joined suite must set LAZ_CORE to the core of v1.6.0's zip.
+- 2026-12-24 22:43 the review is back: go with changes, 4 blockers, 9 SHOULD, 6 NIT, all accepted (`docs/reviews/p24-review.md`). The carry-over proofs of section 2 were run again and pass. Next: the one revision by the planner.
+- 2026-12-24 22:48 the one revision is being written by the planner.
+- 2026-12-24 22:56 the plan is revised (rev 2) and the briefs of lanes T1, T2 and D are written (docs/reviews/p24-rev2-report.md): green light to build
+- 2026-12-24 22:59 lane D, first half: version 1.7.0, README and release notes on `main`, wording checks clean, its fault red (`docs/reviews/p24-d-report.md`). STATUS and USING follow after phase 21.
+
+## Pointers
+- Plan section: `docs/plans/roadmap-2.md:241`
+- Review: running (`docs/briefs/p24-review.md`)
+
+## Lessons and notes
+- From Guy: the word to push and the word to publish, each on its own. Without them phase 25 starts anyway.

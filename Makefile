@@ -66,6 +66,9 @@ testapp-uds:
 testapp-sdopen:
 	$(MAKE) -C testapp-sdopen
 
+testapp-files:
+	$(MAKE) -C testapp-files
+
 # step C's pure-C unit tests: no core, no Vulkan. -ffp-contract=off keeps the float32 touch model exact.
 TEST_SRC = host/plat/sha256.c host/input.c host/match.c host/msg.c host/rawcopy.c host/crop.c host/memtype.c host/png.c host/sdcopy.c host/statemeta.c host/rawstate.c host/watch.c host/guestev.c host/netframe.c host/profile.c host/mic.c \
            $(wildcard tests/host/*.c)
@@ -112,7 +115,7 @@ build/test-host: $(TEST_SRC) $(HEADERS) $(wildcard tests/host/*.h)
 clean:
 	rm -rf build/libazhost.dylib build/azhost build/test-version build/test-host build/test-savedrain build/test-guestbind build/test-netbind build/test-netrun build/netcore-all.dylib build/netcore-three.dylib build/netcore-none.dylib build/fakecore-all.dylib build/fakecore-three.dylib build/fakecore-none.dylib build/obj
 
-.PHONY: all check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc testapp-uds testapp-sdopen clean win64 test-version-win test-host-win check-obinary
+.PHONY: all check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc testapp-uds testapp-sdopen testapp-files clean win64 test-version-win test-host-win check-obinary
 
 else ifeq ($(HOST_OS),Linux)
 
@@ -185,6 +188,9 @@ testapp-uds:
 testapp-sdopen:
 	$(MAKE) -C testapp-sdopen
 
+testapp-files:
+	$(MAKE) -C testapp-files
+
 TEST_SRC = host/plat/sha256.c host/input.c host/match.c host/msg.c host/rawcopy.c host/crop.c host/memtype.c host/png.c host/sdcopy.c host/statemeta.c host/rawstate.c host/watch.c host/guestev.c host/netframe.c host/profile.c host/mic.c \
            $(wildcard tests/host/*.c)
 
@@ -229,7 +235,7 @@ build/test-host: $(TEST_SRC) $(HEADERS) $(wildcard tests/host/*.h)
 clean:
 	rm -rf build/libazhost.so build/libazhost.map build/azhost build/mic-gate build/test-version build/test-host build/test-savedrain build/test-guestbind build/test-netbind build/test-netrun build/netcore-all.so build/netcore-three.so build/netcore-none.so build/fakecore-all.so build/fakecore-three.so build/fakecore-none.so build/obj
 
-.PHONY: all check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc testapp-uds testapp-sdopen clean
+.PHONY: all check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc testapp-uds testapp-sdopen testapp-files clean
 
 else
 
@@ -367,9 +373,12 @@ testapp-uds:
 testapp-sdopen:
 	$(MAKE) -C testapp-sdopen
 
+testapp-files:
+	$(MAKE) -C testapp-files
+
 clean:
 	rm -rf build/libazhost.dll build/azhost.exe build/test-version.exe build/test-host.exe build/test-savedrain.exe build/test-guestbind.exe build/test-netbind.exe build/test-netrun.exe build/netcore-all.dll build/netcore-three.dll build/netcore-none.dll build/fakecore-all.dll build/fakecore-three.dll build/fakecore-none.dll $(WIN_DIR)
 
-.PHONY: all win64 check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc testapp-uds testapp-sdopen clean
+.PHONY: all win64 check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc testapp-uds testapp-sdopen testapp-files clean
 
 endif
