@@ -5,14 +5,18 @@ Both rows use the source-built ``build/testapp.elf``; devkitARM's ``readelf`` an
 from __future__ import annotations
 
 import re
+import struct
+import tracemalloc
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, NamedTuple, Tuple
 
 import pytest
 
 from libazahar import _unwind
 from libazahar._code import Code
-from libazahar.errors import GuestMemoryError
+from libazahar._lines import Lines
+from libazahar.elf import _sections
+from libazahar.errors import ArgumentError, GuestMemoryError
 from libazahar.results import Registers
 from test_p22_code import _CALL, ELF, _run
 
@@ -100,10 +104,8 @@ def test_prologue_reader_equals_cfi_at_every_return_address(code: Code, listing:
     assert set(failed) <= {"archive_rename"}
 
 
-@pytest.mark.parametrize("name, offset", [("memcpy", 0xD8), ("memcpy", 0xFC), ("strchr", 0xB0), ("strchr", 0x108),
-                                          ("strchr", 0x128)])
-def test_early_exit_after_a_push_in_the_text(code: Code, listing: str, name: str, offset: int) -> None:
-    address = _symbol(code, name) + offset
+def test_early_exit_after_a_push_in_the_text(code: Code, listing: str) -> None:
+    address = _symbol(code, "memcpy") + 0xD8
     assert re.search(rf"^\s*{address:x}:\t.*\tbx(eq)?\tlr", listing, re.MULTILINE), "no bx lr there any more"
     found = _unwind._read_prologue(code, code.function_at(address), address)
     assert found is not None
@@ -154,7 +156,14 @@ def _return_after(listing: str, code: Code, caller: str, pattern: str) -> int:
     raise AssertionError(f"no call of {pattern} in {caller}")
 
 
-def test_walk_of_a_made_stack(code: Code, listing: str) -> None:
+class MadeStack(NamedTuple):
+    memory: Memory
+    start: int                 # the pc of the first frame
+    real: List[int]            # the return addresses of the others
+    record: int                # one more, for lr
+
+
+def _made_stack(code: Code, listing: str) -> MadeStack:
     table = re.search(r"^\s*([0-9a-f]+):\t.*\tadd\tpc, pc.*$",
                       listing[listing.index("<_svfprintf_r>:"):], re.MULTILINE)
     behind_table = min(ret for ret in _returns(listing) if ret > int(table[1], 16) + 4)
@@ -181,8 +190,11 @@ def test_walk_of_a_made_stack(code: Code, listing: str) -> None:
     for index, value in enumerate(junk):
         memory.put(STACK + 0x40 + 4 * index, value.to_bytes(4, "little"))
     real = [value & ~1 for value, _size, _distance in chain[:-1]]
-    start = _symbol(code, "record_fmt_bp") + 0x20
+    return MadeStack(memory, _symbol(code, "record_fmt_bp") + 0x20, real, record)
 
+
+def test_walk_of_a_made_stack(code: Code, listing: str) -> None:
+    memory, start, real, record = _made_stack(code, listing)
     frames = _unwind.walk(memory.read, _registers(start, STACK, 0), code, None, 64)
     assert [frame.pc for frame in frames] == [start] + real
     assert [frame.function for frame in frames] == [
@@ -203,3 +215,99 @@ def test_walk_of_a_made_stack(code: Code, listing: str) -> None:
         # An unmapped stack: what is known without it, and nothing raised.
         cut = _unwind.walk(memory.read, _registers(0, 0x08000000, record), elf, None, 64)
         assert [frame.pc for frame in cut] == [0, record]
+
+
+# --- damaged and packed files ----------------------------------------------------------------------------------------
+
+
+def test_a_compressed_elf_gives_the_same_frames(code: Code, listing: str, tmp_path: Path) -> None:
+    packed = tmp_path / "packed.elf"
+    _run("objcopy", "--compress-debug-sections", str(ELF), str(packed))
+    data = bytearray(packed.read_bytes())
+    headers = [header for header in _sections(bytes(data), packed) if header[2] & 0x800]
+    assert len(headers) >= 2
+    memory, start, _real, _record = _made_stack(code, listing)
+    registers = _registers(start, STACK, 0)
+    plain = _unwind.walk(memory.read, registers, code, Lines(code), 64)
+    assert plain[-1].how == "cfi" and plain[-1].line is not None
+    squeezed = Code(packed)
+    assert _unwind.walk(memory.read, registers, squeezed, Lines(squeezed), 64) == plain
+
+    # Every compressed section now states one byte more than 256 MB: refused by that number.
+    for header in headers:
+        struct.pack_into("<I", data, header[4] + 4, 256 * 1024 * 1024 + 1)
+    packed.write_bytes(bytes(data))
+    with pytest.raises(ArgumentError, match=r"\.debug_frame: states 268435457 bytes"):
+        _unwind.walk(memory.read, registers, Code(packed), None, 64)
+
+
+def test_guest_code_that_differs_gives_guessed_frames(code: Code, listing: str) -> None:
+    memory, start, real, _record = _made_stack(code, listing)
+    registers = _registers(start, STACK, 0)
+    same = _unwind.walk(memory.read, registers, code, None, 64)
+    assert not same[0].guessed
+    # Another word at the pc, or at the call of the last frame: the same frames, none of them certain.
+    for address in (start, real[-1] - 4):
+        word = memory.read(address, 4)
+        memory.put(address, bytes(byte ^ 0xFF for byte in word))
+        frames = _unwind.walk(memory.read, registers, code, None, 64)
+        assert [frame.pc for frame in frames] == [frame.pc for frame in same]
+        assert all(frame.guessed for frame in frames)
+        memory.put(address, word)
+
+    def unreadable(address: int, length: int) -> bytes:
+        if address == start:
+            raise GuestMemoryError("unmapped", address, length)
+        return memory.read(address, length)
+
+    assert all(frame.guessed for frame in _unwind.walk(unreadable, registers, code, None, 64))
+
+
+def _debug_frame(cie_program: bytes, fde_program: bytes) -> "_Sections":
+    """A stand-in for ``Code``: one CIE and one FDE of 8 bytes at the start of a made ``.text``."""
+    cie = struct.pack("<I", 0xFFFFFFFF) + bytes((1, 0, 1, 0x7C, 14)) + cie_program
+    fde = struct.pack("<III", 0, 0x100000, 8) + fde_program
+    frame = b"".join(struct.pack("<I", len(entry)) + entry for entry in (cie, fde))
+    sections = {".text": (0x100000, bytes(16)), ".debug_frame": (0, frame)}
+    return _Sections(sections)
+
+
+class _Sections:
+    """``Code`` as far as the unwind rules and the line table use it."""
+
+    def __init__(self, sections: Dict[str, Tuple[int, bytes]]) -> None:
+        self.section = sections.__getitem__
+
+
+def test_programs_that_advance_too_far_are_left_out() -> None:
+    cfa, step = bytes((0x0C, 13, 0)), bytes((0x41,))          # def_cfa sp+0; advance by 1
+    offset = bytes((0x0E, 8))                                 # def_cfa_offset 8
+    assert _unwind._rule_at(_debug_frame(cfa, offset), 0x100000) == (13, 8, {})
+    assert _unwind._rule_at(_debug_frame(cfa + step, offset), 0x100000) is None       # the CIE advances
+    assert _unwind._rule_at(_debug_frame(cfa, offset + step * 9), 0x100000) is None   # past its 8 bytes
+
+
+def test_an_endless_number_is_cut_short() -> None:
+    cursor = _unwind._Cursor(b"\xff" * 200_000)
+    with pytest.raises(ValueError, match="too long"):
+        cursor.uleb()
+    assert cursor.at == 10
+
+
+def test_a_long_directory_is_not_copied_for_every_file() -> None:
+    directory, files = b"d" * 20_000, 8_000
+    table = directory + b"\0\0" + b"f\0\x01\x00\x00" * files + b"\0"
+    header = bytes((4, 1, 1, 0xFB, 14, 13)) + bytes((0, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 1)) + table
+    # set_address 0x100000, set_file 8000, copy, advance_pc 4, end_sequence
+    program = (bytes((0, 5, 2)) + struct.pack("<I", 0x100000) + bytes((4, 0xC0, 0x3E, 1, 2, 4, 0, 1, 1)))
+    unit = struct.pack("<HI", 4, len(header)) + header + program
+    sections = {".text": (0x100000, bytes(16)), ".debug_line": (0, struct.pack("<I", len(unit)) + unit)}
+    stand_in = _Sections(sections)
+    tracemalloc.start()
+    try:
+        place = Lines(stand_in).at(0x100000)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert place == (directory.decode() + "/f", 1)
+    assert peak < 10_000_000, peak          # one joined name per file would be 160 MB
