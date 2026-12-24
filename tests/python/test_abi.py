@@ -41,7 +41,7 @@ def test_the_old_call_writes_only_the_head(host_lib):
     buffer = filled_buffer()
     assert lib.azh_abi_layout(buffer) == 0
     head = _abi.Layout.from_buffer_copy(buffer)
-    assert HEAD_BYTES == 52 and head.abi == 11 and head.size_layout == 10292 and head.n_fields == 0
+    assert HEAD_BYTES == 52 and head.abi == _abi.AZH_ABI_VERSION and head.size_layout == 10292 and head.n_fields == 0
     assert bytes(buffer)[HEAD_BYTES:] == bytes([FILL]) * (len(buffer) - HEAD_BYTES)
 
 
@@ -83,11 +83,11 @@ def test_wrong_abi(layout):
         _abi.check_layout(bad)
 
 
-@pytest.mark.parametrize("old", [4, 5, 6, 8, 9, 10])
+@pytest.mark.parametrize("old", [4, 5, 6, 8, 9, 10, 11])
 def test_an_older_host_is_refused(layout, old):
     bad = copy(layout)
     bad.abi = old                        # 4: before the audio calls; 5: before exact inputs and the fault stop
-    with pytest.raises(HostError, match=f"host abi {old}, Python abi 11"):
+    with pytest.raises(HostError, match=f"host abi {old}, Python abi {_abi.AZH_ABI_VERSION}"):
         _abi.check_layout(bad)
 
 
