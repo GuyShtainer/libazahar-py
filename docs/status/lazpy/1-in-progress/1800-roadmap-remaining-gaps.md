@@ -20,10 +20,12 @@ The roadmap plan (roadmap-2 in docs/plans) is revised after its one review, and 
 - 2026-12-24 19:19 the planner started (opus, a4c56758e37fe6691) on docs/briefs/p18-roadmap.md.
 - 2026-12-24 19:31 the plan is written: nine phases, 19 to 27 (`docs/plans/roadmap-2.md`), and the recount (`docs/research/feature-gap-2.md`): of 72 rows once partial, missing or not
   possible, 27 are closed and 45 open. Report: `docs/reviews/p18-plan-report.md`. Its one review started at 19:30 (opus, af7cb20a8b42e7bd6) on `docs/briefs/p18-review.md`.
+- 2026-12-24 19:39 the review is back: GO AFTER FIXES, 0 blockers, 11 should-fix, 7 small (`docs/reviews/roadmap-2-review.md`). The main loop accepted all 18;
+  the planner (opus, a4c56758e37fe6691) started the one revision at 19:39.
 
 ## Pointers
 - Plan: `docs/plans/roadmap-2.md`. Brief: `docs/briefs/p18-roadmap.md`. The first inventory: `docs/research/feature-gap.md`.
-- Review: docs/reviews, roadmap-2-review (being written)
+- Review: `docs/reviews/roadmap-2-review.md`.
 
 ## Lessons and notes
 - The gaps named to Guy on 2026-12-24: rewind; disassembly, call stack, GDB connection; a sprite/tile (texture) viewer; muting single sound

@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-24 19:31 (main loop)
+As of: 2026-12-24 19:39 (main loop)
 
 This file lives in docs/status/lazpy/1-in-progress/, beside its item files. It holds only what
 the next session needs to act now, and points at the rest. Goals, rules, decisions and history live elsewhere.
@@ -9,13 +9,13 @@ the next session needs to act now, and points at the rest. Goals, rules, decisio
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-1800: the one review of the roadmap (opus, read-only) | main checkout, one new file, no commit | af7cb20a8b42e7bd6 | docs/reviews/roadmap-2-review.md is written |
+| laz-1800: the one revision of the roadmap (opus) | main checkout: docs/plans/roadmap-2.md, docs/research/feature-gap-2.md, no commit | a4c56758e37fe6691 | both files are revised (Rev 1) and its report is back |
 
 laz-500 stays open for asks from other projects. No job runs on GitHub, the Mac or the PC.
 
 ## Next steps, in order
-1. When the review is back: rule on each finding, add the main loop's own points (last lines of item 1800), and send all of it to the planner
-   (a4c56758e37fe6691; if it is gone, a fresh opus agent) for the one revision of docs/plans/roadmap-2.md. The revision is the green light.
+1. When the revision is back: check it against docs/reviews/roadmap-2-review.md (all 18 findings accepted at 19:39), search both files for private words,
+   run the checks, commit. If the agent is gone, a fresh opus agent does the same revision. The revision is the green light.
 2. One item file per phase from docs/status/templates/item.md: 1900 in 2-next/, 2000 to 2700 in 4-not-started/ (`hours: phase-19` and so on). Close laz-1800.
    Show Guy the phase list and the choices he may flip (roadmap section 5). Don't wait for an answer.
 3. Phase 19 (measure first, and a private side test, details kept outside the repo): its own short plan, one opus review, revision, then the runs. It decides the later order.

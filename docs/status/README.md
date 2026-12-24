@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-24 19:31
+asof: 2026-12-24 19:39
 ---
 # libazahar-py status: read this first
 
@@ -16,7 +16,7 @@ publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md
 - Linux x86-64 builds and passes in GitHub's CI since 2026-12-23: 1437 fast tests and 104 emulator tests on software Vulkan.
   Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
-- A plan for every remaining gap, in nine phases (written 2026-12-24, now in its one review): rewind, debugging tools, a graphics viewer, single
+- A plan for every remaining gap, in nine phases (written and reviewed 2026-12-24, now in its one revision): rewind, debugging tools, a graphics viewer, single
   sound channels, callbacks, game patches, video recording, lid, battery and POWER. One review and one revision, then phase by phase.
 
 ## Features
