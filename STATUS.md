@@ -1,15 +1,15 @@
 # libazahar-py status
 
-As of 2026-12-24. v1.6.0 is the published release (laz-1700). The 1.6.0 items below are
+As of 2026-12-24. v1.6.0 is the published release (laz-1700); 1.7.0 is in preparation. The 1.6.0 items below are
 the phase 15 and 16 work (laz-1500, laz-1600). The 1.5.0 items are
 the phase 10 to 13 work (laz-1000 to laz-1300); the 1.4.0 lines (phase 9, laz-901 to laz-912) stay below. The lines for
 v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the Python layer are as in v1.2.0; the items new in 1.3.0
 are the prebuilt host, CI for outside users and an example (see "macOS in v1.3.0" below). The items new in 1.2.0 ran
 on the Windows PC; for macOS see "macOS in v1.2.0". Each item below names the work item (`laz-NNN`) whose
 Evidence, in `docs/status/lazpy/5-done/`, proves it. Nothing is listed as working that no gate ran. The next section is
-about code on `main` that no release has yet; its work is still open, so it says for each part what has been run.
+about 1.7.0, which is not published yet; its work is still open, so it says for each part what has been run.
 
-## New on `main`, not released
+## New in 1.7.0
 
 Scripting calls (laz-2000; `docs/USING.md` sections 10, 12h to 12j and 14a):
 - A run can be cut into parts so that your code acts between frames. On the real core, on the Mac, a split run gave
@@ -21,8 +21,15 @@ Scripting calls (laz-2000; `docs/USING.md` sections 10, 12h to 12j and 14a):
 - On the real core, on the Mac (`tests/python/test_p20_live.py`, 5 passed): log and save callbacks fire, a freeze holds
   its value and trips no watchpoint, a recorded picture equals the host's own shot of that frame, the birthday is kept,
   and picture and sound start together with no break in the sound. Not run on the real core: `on_stop`, `stop_run`,
-  `press`/`release`/`keys`, `username=`, thumbnails, video files, a freeze across a load or reset. None of these calls
-  ran on the real core on Windows.
+  `press`/`release`/`keys`, `username=`, thumbnails, video files, a freeze across a load or reset. The callback, freeze
+  and recording tests also passed on the Windows PC (2026-12-24).
+
+Debugger (laz-2200; `docs/USING.md` sections 12k and 12l):
+- `disasm` (capstone, an optional extra that you install), `backtrace` and `gdb_server`, on the real core with our test
+  app. On the Mac and on the Windows PC (`test_p22_live.py`): call stacks and disassembly on live memory, a real
+  `arm-none-eabi-gdb` with breakpoints, a watch, single steps and a code write, and our own small client.
+- Not run on the real core: `backtrace()` with no current thread, a GDB session
+  longer than 100,000 frames. Unwind rules of CIE versions 3 and 4 are not read.
 
 Patched apps and `.cia` files (laz-2300; `docs/USING.md` section 12m):
 - `Emulator(patch=, mods=)` and booting an unencrypted homebrew `.cia`. On the real core, on the Mac and on the Windows
@@ -238,8 +245,8 @@ copies); they passed in the macOS CI emulator suite.
   no-compiler run shows that no build step runs; that PC still has a compiler installed.
 - Windows 11 and AMD and Intel GPUs are untested.
 - A GPU driver with Vulkan is required; nothing Vulkan is shipped.
-- No figures for how fast Windows runs the app; the cost of pictures was measured on `main` (above). The instance cap
-  stays 4.
+- No Windows speed figures except the cost of pictures. That one was measured on this PC (see "New in 1.7.0"). The
+  instance cap stays 4.
 - Differences from macOS are in `docs/USING.md` section 15a.
 
 ## macOS in v1.3.0
@@ -295,11 +302,12 @@ skip when there is no test-app ELF, a longer boot wait, and the cross-system sta
   compiled-in OPENSSLDIR is `C:/Program Files/Common Files/SSL` (since v1.2.0) and nothing is installed there, so it
   finds none unless one is put at `cert.pem` in that folder (not tested). Homebrew tests do not need it.
 - v1.6.0 and earlier: `memory.domains()` and the default `memory.search()` miss the linear heap of every `.3dsx` (it sits at
-  0x30000000), and `search(domain="heap")` covers only the heap's first run. Reads and writes by address work. Fixed on
-  `main` (laz-1901), not in a release yet.
-- v1.6.0 and earlier: `python -m libazahar doctor` shows `pid unknown` for held slots on Windows. Fixed on `main`.
-- On `main` (not released): a freeze is written per frame, so the app sees its own writes within a frame; on code it
-  takes effect with core lazpy.4 and later, not yet run. A callback that raises loses that run's result. A killed script can leave a recording's temporary
+  0x30000000), and `search(domain="heap")` covers only the heap's first run. Reads and writes by address work. Fixed in
+  1.7.0 (laz-1901).
+- v1.6.0 and earlier: `python -m libazahar doctor` shows `pid unknown` for held slots on Windows. Fixed in 1.7.0.
+- New in 1.7.0: a freeze is written per frame, so the app sees its own writes within a frame; on code it
+  may do nothing. From 1.8.0 (not released yet) a freeze on code takes effect with core lazpy.4 and later; that is not
+  yet run on the real core. A callback that raises loses that run's result. A killed script can leave a recording's temporary
   files. A long animated PNG is big.
 - v1.6.0 and earlier: `azhost` has no `--help`. On `main`, `--help` and `-h` print the usage and exit with 0. An unknown
   first argument prints the usage and exits with 2.

@@ -1,0 +1,34 @@
+---
+id: laz-2700
+title: lazpy
+order: 2700
+kind: phase
+page: Release 1.8.0
+hours: phase-27
+---
+# Phase 27: release 1.8.0
+
+## What it is
+A new core and host for both systems, by the route of `docs/plans/phase-14.md` with phase 17's changes.
+
+## Exit gate
+Those plans' gates.
+
+## Evidence
+- 2026-12-24 23:32 brief of the plan written (`docs/briefs/p27-plan.md`); the plan is being written beside phases 25 and 26. The release itself waits for both and for 1.7.0.
+- 2026-12-24 23:43: plan rev 1 written (docs/plans/phase-27.md, report docs/reviews/p27-plan-report.md), its review started. Choices Guy could flip: the push goes to a branch `release-1.8.0` first; the Windows core comes only from GitHub's build; the Mac core of phase 25 is carried over; one full suite per machine; 1.7.0 goes out first.
+- 2026-12-24 23:51 the review is in (`docs/reviews/p27-review.md`, opus a70b699dcf3290333): go with changes, 1 blocker, 14 SHOULD, 8 NIT, all accepted. The planner makes the one revision and the lane briefs.
+- 2026-12-25 00:00 the revision is in (`docs/plans/phase-27.md` rev 1, report `docs/reviews/p27-rev1-report.md`): all 23 findings checked and taken, four came out different from the review. Green light. Licence sweep of the 36 patches by the planner: 0 gaps. Lanes N, T1, S and T2 started (`docs/briefs/p27-lanes.md`); T1 and T2 from `p25` 38e936fd. D waits for phase 26's texts. Hours not measured: 6 to 8, plus 1 to 1.5 for the lanes (estimate).
+- 2026-12-25 00:03 lane N is done (sonnet aab03ace1e035aae1, `docs/reviews/p27-n-report.md`): "36 patches, 23 files made, 65 changed, 0 gaps" at `p25` 38e936fd; the planted gap was found. One wrong notice, no licence gap: patch 0026 (the base patch, on `p25`) writes "patch 0040 (sleep messages)" into `applet_manager.h`, which patch 0040 never changes. Run the sweep again on the commit the release core is built from.
+- 2026-12-25 00:03 lane T2 is read and merged into `p25` (1b244357; sonnet a71fe1bffe45dc111, `docs/reviews/p27-t2-report.md`): the clone check knows the kept lazpy.5 core, ten app files, three workflows and the skip lists. After the merge: 43 passed in 3.47s, skip check 30 of 30; the lane's planted fault was red. Not run: a real clone, the live workflows, Windows, Linux.
+- 2026-12-25 00:05 lane T1 is read and merged into `p25` (80bb2434; sonnet a497ce0be59f2c93c, `docs/reviews/p27-t1-report.md`): `mkrelease.sh --host-mac-local` in inherit mode, and the release check compares the "no attestation" words of SOURCE.md and the notes. Self-test 91 of 91, planted fault red. It also repaired a case that was red on `p25` before (87 of 88). No staging was run.
+- 2026-12-25 00:09 lane S is in (sonnet ad4648515f8e2eb85, `docs/reviews/p27-s-report.md`): release scripts in runs/p27, "test-dry: 18 cases, BAD=0", one planted fault red; nothing reached GitHub. Not run: the full gates, staging, both clones, the real upload. After 1.7.0: read p3.py, vars.sh and pins.py again beside runs/p24; take p24's per-hit history list and the digest in the ok files. Decision by main: the notes lose "(not yet released)" before the public step, not after it, as in the 1.7.0 scripts.
+- 2026-12-25 00:39 lane D (release notes of 1.8.0, sonnet acb4134ea8986dcdf) started from `p26` f32b4e0e, worktree `p27-d`.
+- 2026-12-25 00:41 lane D is read and merged into `p26` (1a1e3337, `docs/reviews/p27-d-report.md`): the notes pass the wording check, one planted fault red. Gaps: Mac core and gates and old states (step 4), Linux and attestations (7), Windows core (8), fresh installs (11). Writes to code ARE in 1.8.0 (the host does them, USING 12a); only the core patch for them was cut, so line 165 of the plan means that patch. STATUS.md on `p26` lacks "No Windows speed figures except the cost of pictures."; main has it and it must survive the merge.
+
+## Pointers
+- Plan section: `docs/plans/roadmap-2.md:327`
+- Review: none yet (the roadmap's: `docs/reviews/roadmap-2-review.md`)
+
+## Lessons and notes
+- From Guy: the word to push and the word to publish.

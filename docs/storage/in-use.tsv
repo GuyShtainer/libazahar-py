@@ -108,10 +108,12 @@ runs/p20	laz-2000 phase 20 working notes and logs	2026-12-24	phase 20 closed
 runs/p22	laz-2200 phase 22 lane logs, capstone	2026-12-24	phase 22 closed
 runs/p23	laz-2300 phase 23 lane logs, packed test app	2026-12-24	phase 23 closed
 runs/p21	laz-2100 phase 21 measurement	2026-12-24	phase 21 closed
-.claude/worktrees/p21	laz-2100 phase 21 integration branch	2026-12-24	phase 21 is merged
 .claude/worktrees/p25	laz-2500 phase 25 integration branch	2026-12-24	phase 25 is merged
 runs/p25	laz-2500 dev core tree, lazpy.5 core, lane logs	2026-12-24	phase 25 closed
 runs/p26	laz-2600 phase 26 lane logs	2026-12-24	phase 26 closed
 .claude/worktrees/p26	laz-2600 phase 26 integration branch	2026-12-24	phase 26 is merged
 runs/p24	laz-2400 release 1.7.0 work folder	2026-12-24	phase 24 closed
-.claude/worktrees/p25-fix	laz-2500 core review fixes	2026-12-24	the lane is merged
+.claude/worktrees/p25-i	laz-2500 lane I, live rows	2026-12-24	the lane is merged
+.claude/worktrees/p26-v	laz-2600 lane V, live rows of phase 26	2026-12-24	the lane is merged
+/tmp/libazahar-py-p25-i-make.log	laz-2500 lane I make log	2026-12-24	the lane is merged
+runs/p27	laz-2700 release scripts and gate logs of 1.8.0	2026-12-24	phase 27 closed

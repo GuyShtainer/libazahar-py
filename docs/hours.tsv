@@ -785,3 +785,57 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-24	laz-2500 step P2, controls in Python	phase-25	a207b68eaa5c15bca	sonnet	build	process	23:01	23:03	0.03	transcript
 2026-12-24	laz-2100 rewind fix round	phase-21	aad0d853f89c04706	sonnet	build	process	23:01	23:05	0.07	transcript
 2026-12-24	laz-2500 review of the joined core patches	phase-25	a78e73cc65d14ced1	opus	review	process	22:57	23:07	0.17	transcript
+2026-12-24	laz-2500 core review fixes	phase-25	ab57389f0ba454c9d	sonnet	build	process	23:09	23:14	0.08	transcript
+2026-12-24	laz-2400 lane D second half	phase-24	ad8ddb288ee5d2bf0	sonnet	build	process	23:13	23:14	0.03	transcript
+2026-12-24	laz-2500 step P3, rewind repeats the controls	phase-25	aed9fb01b687fd1c5	sonnet	build	process	23:13	23:16	0.05	transcript
+2026-12-24	laz-2600 lane C1, set values and start flags	phase-26	a0e5160655be8939b	sonnet	build	process	23:13	23:21	0.13	transcript
+2026-12-24	laz-2500 last lanes of phase 25 briefed, C1 read and merged, records, lessons	phase-25	main	opus	main	process	23:18	23:23	0.08	date
+2026-12-24	laz-2500 user guide of the new controls	phase-25	a23389a5ffb347b16	sonnet	build	process	23:20	23:25	0.08	transcript
+2026-12-24	laz-2600 user guide merged, C2 part 1 briefed, viewer calls read, records	phase-26	main	opus	main	process	23:24	23:26	0.03	date
+2026-12-24	laz-2500 live tests written, part one	phase-25	a8a36912c05899864	sonnet	build	process	23:20	23:27	0.11	transcript
+2026-12-24	laz-2600 step 9 viewer calls	phase-26	main	opus	main	build	23:28	23:30	0.03	date
+2026-12-24	laz-2500 as-built review of host and Python side	phase-25	a33233137efbf8b6c	opus	review	process	23:20	23:31	0.19	transcript
+2026-12-24	laz-2500 four findings of the as-built review fixed	phase-25	aea0763b98d53b205	sonnet	build	build	23:31	23:35	0.05	transcript
+2026-12-24	laz-2600 live set, record, backtrace, recipe (C2 part 1)	phase-26	a4ebaefaaf7a8c419	sonnet	build	build	23:26	23:35	0.15	transcript
+2026-12-24	laz-2600 two merges, C2 part 2 briefed, records	phase-26	main	opus	main	process	23:36	23:38	0.03	date
+2026-12-24	laz-2700 plan of release 1.8.0	phase-27	a76136f09736532ba	opus	plan	process	23:32	23:41	0.14	transcript
+2026-12-24	laz-2700 review briefed; laz-2500 version tests fixed and merged	phase-27	main	opus	main	process	23:39	23:43	0.07	date
+2026-12-24	laz-2400 joined suites read, results in notes, STATUS and items; laz-2200 and 2300 closed	phase-24	main	opus	main	process	23:43	23:44	0.02	date
+2026-12-24	laz-2600 C2 part 2, rewind in live sessions	phase-26	ad11dd0494ff9690a	sonnet	build	build	23:38	23:47	0.15	transcript
+2026-12-24	laz-2700 review of the plan of release 1.8.0	phase-27	a70b699dcf3290333	opus	review	process	23:41	23:49	0.13	transcript
+2026-12-24	laz-2600 C2 part 2 read, exit code fixed, merged; laz-2400 rewrite rehearsed; records	phase-26	main	opus	main	process	23:45	23:51	0.10	date
+2026-12-24	laz-2500 lane I part two, live rows on the new core	phase-25	a8a36912c05899864	sonnet	build	build	23:49	23:52	0.05	transcript
+2026-12-24	laz-2500 fault build script, live tests merged, guide lane briefed, records	phase-25	main	opus	main	process	23:53	23:54	0.05	date
+2026-12-24	laz-2500 fault build and the 8 core faults; laz-2400 scripts briefed; lessons, handoff, page	phase-25	main	opus	main	process	23:54	23:56	0.05	date
+2026-12-24	laz-2500 live results into the user guide	phase-25	a2810e0bb0f4975c3	sonnet	build	build	23:54	23:56	0.04	transcript
+2026-12-24	laz-2600 lane C3, viewer commands in live sessions	phase-26	ab1b4548f1a96232c	sonnet	build	build	23:51	23:57	0.10	transcript
+2026-12-24	laz-2700 the one revision and the lane briefs	phase-27	a76136f09736532ba	opus	plan	process	23:49	23:59	0.16	transcript
+2026-12-24	laz-2600 C3 read, stems refusal, merge, lane V briefed; laz-2700 lanes dispatched; save	phase-26	main	opus	main	process	23:57	23:59	0.03	date
+2026-12-25	laz-2700 lane N, licence lines of the patches	phase-27	aab03ace1e035aae1	sonnet	measure	process	00:00	00:01	0.02	transcript
+2026-12-25	laz-2700 lane T2, clone check with the lazpy.5 core	phase-27	a71fe1bffe45dc111	sonnet	build	build	00:00	00:01	0.02	transcript
+2026-12-25	laz-2700 T2 merged, N and T2 filed; laz-2600 lane G briefed; lessons, handoff, page	phase-27	main	opus	main	process	00:01	00:03	0.05	date
+2026-12-25	laz-2700 lane T1, staging and release check	phase-27	a497ce0be59f2c93c	sonnet	build	build	00:00	00:04	0.07	transcript
+2026-12-25	laz-2500 notice line corrected and the series applied; laz-2700 T1 read and merged	phase-25	main	opus	main	build	00:03	00:05	0.05	date
+2026-12-25	laz-2600 lane G, guide texts	phase-26	a3a8551343b385a4f	sonnet	build	build	00:03	00:07	0.06	transcript
+2026-12-25	laz-2700 lane S, release scripts of 1.8.0	phase-27	ad4648515f8e2eb85	sonnet	build	build	00:00	00:07	0.12	transcript
+2026-12-25	laz-2600 p25 and lane G merged into p26, lid over a reset checked; laz-2700 S filed; lessons, handoff, page	phase-26	main	opus	main	process	00:08	00:09	0.02	date
+2026-12-25	laz-2600 lane V, live rows on the real core	phase-26	ad73dee80b2f8d4ed	sonnet	build	build	00:00	00:10	0.17	transcript
+2026-12-25	laz-2400 release scripts of 1.7.0 and audit briefs	phase-24	afb695f9dceb27bd6	sonnet	build	build	23:55	00:11	0.26	transcript
+2026-12-25	laz-2600 lid and slider fixes, V merged; laz-2500 core rebuilt; laz-2400 scripts filed; lessons, handoff, page	phase-26	main	opus	main	build	00:09	00:15	0.10	date
+2026-12-25	laz-2600 marked guide lines settled, review and docs lane started; records	phase-26	main	opus	main	build	00:15	00:17	0.05	date
+2026-12-25	laz-2500 interface docs of ABI 12	phase-25	a5479d4dcadbe22cc	sonnet	build	build	00:15	00:17	0.04	transcript
+2026-12-25	laz-2400 merge list and gates; lane read; lessons, handoff, page	phase-24	main	opus	main	build	00:18	00:18	0.05	date
+2026-12-25	laz-2400 history clean-up of main; laz-2500 interface docs corrected and merged	phase-24	main	opus	main	build	00:19	00:20	0.03	date
+2026-12-24	laz-2500 first Windows build of the new core	phase-25	ab9c65d68794a70f5	sonnet	build	build	23:39	23:57	0.31	transcript
+2026-12-25	laz-2600 as-built review of phase 26	phase-26	a5dc89341955369ef	opus	review	process	00:15	00:22	0.12	transcript
+2026-12-25	laz-2400 suite settled, audit started; review filed, fix brief; lessons, handoff, page	phase-24	main	opus	main	build	00:20	00:23	0.07	date
+2026-12-25	laz-2400 source audit of 1.7.0	phase-24	a5eb52b95ddcd631d	opus	review	process	00:22	00:27	0.08	transcript
+2026-12-25	laz-2500 open-frame guard, merge, live files; second Windows job; audit filed, lessons, handoff, page	phase-25	main	opus	main	build	00:23	00:28	0.08	date
+2026-12-25	laz-2600 fix round of the as-built review	phase-26	a88f4483e8e9a80a5	sonnet	build	build	00:24	00:34	0.16	transcript
+2026-12-25	laz-2600 fix round read, merged, live rows; re-check brief	phase-26	main	opus	main	build	00:28	00:38	0.17	date
+2026-12-25	laz-2700 lane D: release notes of 1.8.0	phase-27	acb4134ea8986dcdf	sonnet	build	build	00:39	00:41	0.03	transcript
+2026-12-25	laz-2700 release notes read, corrected, merged	phase-27	main	opus	main	build	00:41	00:41	0.02	date
+2026-12-25	laz-2500 first Windows run of the new core read, texts; lessons, handoff, page	phase-25	main	opus	main	build	00:41	00:44	0.05	date
+2026-12-25	laz-2600 re-check of the fix round	phase-26	a0377baa2a42dea8d	opus	review	process	00:38	00:46	0.13	transcript
+2026-12-25	laz-2600 re-check read; lessons, handoff, page	phase-26	main	opus	main	process	00:46	00:49	0.05	date
+2026-12-25	laz-2600 three fixes with rows, live on the Mac; history clean-up of p25 and p26; lessons, handoff	phase-26	main	opus	main	build	00:49	00:57	0.13	date

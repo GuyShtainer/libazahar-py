@@ -109,7 +109,7 @@ A verb only where a session gains something. **One verb `set` for all small cont
 4. *Controls:* lid, battery, slider, steps, mute and cheats go back through **phase 25's step P3**. Freezes are the holder's work, because rewind undoes their writes, not the freeze: those made after F are removed, those removed after F are put back.
 5. It is refused while a film is being recorded ("stop the recording first"), runs no extra frame, and answers with the frame, the segment and `stale`.
 
-**Protocol 9** only adds. An old client on a new session: every old request and reply keeps its fields. A new verb or start flag on a session of protocol 8: today's text, "... needs live protocol 9: restart the session: it runs older code", exit code 13. The viewers and `set` are refused while stopped in a frame; `backtrace` and `back` are not. Files go where `shot` puts its own, unless `FILE` names a place.
+**Protocol 9** only adds. An old client on a new session: every old request and reply keeps its fields. A new verb on a session of protocol 8: today's text, "... needs live protocol 9: restart the session: it runs older code", exit code 2, as every earlier protocol does; a new start flag there the same (corrected 2026-12-24, lanes C1 and C2). The viewers and `set` are refused while stopped in a frame; `backtrace` and `back` are not. Files go where `shot` puts its own, unless `FILE` names a place.
 
 **Help texts** follow the legal note: "Applies the patch to a copy. Use it on an app you built or are allowed to change."; "replaced files"; "save the frame's textures".
 
@@ -162,7 +162,7 @@ Each boot saves one in-memory state when the app is ready; parts that need the s
 | U5 | each `set` key does its call at its frame; one bad pair applies nothing | one good pair per key at frame 5, one of them also at **frame 1**; a cheat named `a=b: c`; one bad value per kind | pytest with `fakeemu.py`: calls and frames |
 | U6 | the recipe repeats and forgets the right things | (a) two `set`, a load; (b) the four start flags, then the patch file changed; (c) `do`, `set`, `do`, `do`, a freeze, `back` into the first of the two later `do`; (d) `do 100`, `reset`, `back 30`, `do 10`; (e) a rewind point that drains 2 frames inside a `do` with a later press | pytest: the exact printed command; (b) the caveat; (c) freeze gone, held input right; (d) refused with the text, then the reset's own command |
 | U7 | each new verb and start flag | one fake session, one call each | pytest, one case per verb: reply fields; `Emulator` arguments |
-| U8 | both directions of protocol 9 | a protocol 8 session file and a new verb; a client set to 8 on a new session: one `do` | pytest: restart text and exit code 13; the `do` works |
+| U8 | both directions of protocol 9 | a protocol 8 session file and a new verb; a client set to 8 on a new session: one `do` | pytest: restart text and exit code 2; the `do` works |
 
 **Live**, `test_p26_live.py`, one boot per row
 
