@@ -44,6 +44,7 @@ The tests of the phase 26 entry pass on both machines, and USING has one section
 - 2026-12-25 00:28 the fix round of the as-built review runs on `p26-fix` (sonnet a88f4483e8e9a80a5, `docs/briefs/p26-fixes.md`); then one opus re-check of the blocker.
 - 2026-12-25 00:38 the fix round is read and merged into `p26` (f32b4e0e, `docs/reviews/p26-fix-report.md`): "292 passed, 40 skipped in 176.63s", docs_check PASS, the live rows on the Mac's real core "14 passed in 11.48s" (runs/p26/v/fix-p26.log). The opus re-check runs (a0377baa2a42dea8d, `docs/briefs/p26-recheck.md`).
 - 2026-12-25 00:44 Windows PC, tree c6f8436a (before the fix round): `test_p26_live.py` "14 passed in 16.72s". The changed Python runs there again after the re-check.
+- 2026-12-25 00:49 Opus re-check of the fix round: ship with changes, B1 fixed, no blocker left (docs/reviews/p26-recheck-report.md). To fix now: a film that fails in the one frame of `load-state` or `reset --shot` ends the session; wrong frame count and replay lines when a rewind point drains at the last cut and the film then fails; any host error taken for the film's. May wait: MINOR 4, a sound failure at the end of a run hides a breakpoint stop, a fault or an app exit.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:310`
