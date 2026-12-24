@@ -3,6 +3,11 @@
 The emulator is a real ``Emulator`` object around a fake worker client; :func:`run` calls the cutter methods in the order
 the splitter does.
 """
+import builtins
+import errno
+import io
+import os
+import random
 import shutil
 import subprocess
 import sys
@@ -13,10 +18,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from libazahar import _abi, _split
-from libazahar._record import record
+from libazahar import _abi, _record, _split
+from libazahar._record import find_ffmpeg, record
 from libazahar.emulator import Emulator
-from libazahar.errors import HostError
+from libazahar.errors import ArgumentError, HostError
 
 from proc_helpers import pid_alive
 
@@ -30,6 +35,13 @@ mode, pid_file, argv = sys.argv[1], sys.argv[2], sys.argv[3:]
 open(pid_file, "w").write(str(os.getpid()))
 with open(argv[-1], "wb") as out:
     if "-map" in argv:                                   # the pass that joins the sound
+        if mode == "joins":
+            out.write(b"the joined film")
+            sys.exit(0)
+        if mode == "join_hangs":
+            out.write(b"half a film")
+            out.flush()
+            time.sleep(600)
         out.write(b"half a file")
         sys.exit("join refused")
     if mode == "stuck":
@@ -116,15 +128,20 @@ def run(emu, frames, sounding=(), lost=False):
     client.samples, samples = 0, array("h")
     for cutter in cutters:
         cutter.run_started(client.map.total + 1, frames)
+    due = None                              # as the splitter: before_part only where a part starts, at_cut where it ends
     for number in range(1, frames + 1):
-        for cutter in cutters:
-            cutter.before_part(client.map.total, False)
+        if due is None:
+            for cutter in cutters:
+                cutter.before_part(client.map.total, False)
+            due = min((cutter.next_cut(client.map.total) for cutter in cutters), default=_split.NEVER)
         client.map.total += 1
         if number in sounding:
             samples.extend([1000 + client.map.total] * (2 * PER_FRAME))
             client.samples += PER_FRAME
-        for cutter in cutters:
-            cutter.at_cut(client.map.total, False)
+        if client.map.total == due:
+            due = None
+            for cutter in cutters:
+                cutter.at_cut(client.map.total, False)
     result = SimpleNamespace(frame_total=client.map.total)
     for cutter in cutters:
         cutter.run_ended(result, None if lost else samples, RATE)
@@ -153,6 +170,9 @@ def test_u7_a_bad_encoder_is_an_error_within_the_limit(emu, out, fake, tmp_path,
     assert time.monotonic() - started < 10
     assert not pid_alive(int((tmp_path / "ffmpeg.pid").read_text()))
     assert not list(out.iterdir()) and not list(emu.workdir.iterdir()) and emu._cutters == ()
+    if mode != "lingers":                   # the failure ended a run: stop() says it once more
+        with pytest.raises(HostError, match=f"(?s){text}"):
+            recording.stop()
     recording.stop()
     with record(emu, out / "next.mp4", audio=False, _command=fake("slow")):
         run(emu, 2)
@@ -221,3 +241,114 @@ def test_u9_a_real_ffmpeg_makes_the_film(emu, out):
     assert len(shown) == 400 * 240 * 4
     off = {n: sum(abs(a - b) for a, b in zip(shown[::4], bar(n)[::4])) for n in (14, 15, 16)}
     assert off[15] < min(off[14], off[16]), off         # picture 15 was taken at frame 15
+
+
+# ---- the fixes of the as-built review ----
+class FullDisk(io.FileIO):
+    def write(self, data):
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+
+@pytest.mark.parametrize("full", [".part.png", ".sound.wav"])
+def test_a_full_disk_is_a_host_error_and_leaves_nothing(emu, out, monkeypatch, full):
+    real = builtins.open
+
+    def opening(path, mode="r", *args, **kwargs):
+        if str(path).endswith(full):
+            return io.BufferedWriter(FullDisk(path, "w"), 4096)     # bytes stay unwritten: close fails too
+        return real(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "open", opening)
+    emu._client.map.picture = lambda frame: random.Random(frame).randbytes(400 * 240 * 4)     # does not compress
+    with pytest.raises(HostError, match="No space left"):
+        with record(emu, out / "clip.png"):
+            run(emu, 6, sounding=range(1, 7))
+    assert not list(out.iterdir()) and emu._cutters == ()
+
+
+@pytest.mark.parametrize("name, locked, kept, left", [
+    ("clip.mp4", "clip.mp4", [".joined.mp4"], []),
+    ("clip.png", "clip.wav", [".part.png", ".sound.wav"], []),       # nothing has its name yet
+    ("clip.png", "clip.png", [".part.png"], ["clip.wav"]),
+])
+def test_a_failed_last_rename_keeps_the_finished_film(emu, out, fake, monkeypatch, name, locked, kept, left):
+    real = os.replace
+
+    def replace(source, target):
+        if os.path.basename(target) == locked:
+            raise PermissionError(errno.EACCES, "it is open in a player")
+        real(source, target)
+
+    monkeypatch.setattr(os, "replace", replace)
+    recording = record(emu, out / name, _command=fake("joins") if name.endswith(".mp4") else None)
+    run(emu, 3, sounding=(1, 2, 3))
+    with pytest.raises(HostError, match="open in a player.*kept as") as failure:
+        recording.stop()
+    found = sorted(p.name for p in out.iterdir())
+    temporaries = [p for p in found if ".lazpy-" in p]
+    assert len(temporaries) == len(kept) and all(any(p.endswith(tail) for p in temporaries) for tail in kept), found
+    assert all(p in str(failure.value) for p in temporaries), failure.value
+    assert [p for p in found if p not in temporaries] == left and not list(emu.workdir.iterdir())
+
+
+def test_ctrl_c_while_the_sound_is_joined_leaves_no_ffmpeg(emu, out, fake, tmp_path, monkeypatch):
+    joiner = []
+
+    def interrupted(proc, output, timeout, stderr):
+        while not (output.exists() and output.stat().st_size):
+            time.sleep(0.01)
+        joiner.append(proc)
+        raise KeyboardInterrupt
+
+    wait = _record._wait_growing
+    monkeypatch.setattr(_record, "_wait_growing", lambda proc, output, *rest:
+                        (interrupted if ".joined" in output.name else wait)(proc, output, *rest))
+    recording = record(emu, out / "clip.mp4", _command=fake("join_hangs"))
+    run(emu, 3)
+    with pytest.raises(KeyboardInterrupt):
+        recording.stop()
+    try:
+        assert joiner[0].returncode is not None and not pid_alive(joiner[0].pid)     # killed and reaped
+        assert not list(out.iterdir()) and not list(emu.workdir.iterdir())
+    finally:
+        joiner[0].kill()                    # the old code leaves it running
+
+
+@pytest.mark.parametrize("every", [10, 2])     # 2: less than the margin is lost at each look, and it must still add up
+def test_sound_that_comes_and_goes_between_two_looks_keeps_its_length(emu, out, every):
+    with record(emu, out / "clip.png", every=every):
+        run(emu, 600, sounding={30 * beep + n for beep in range(20) for n in range(2, 7)})
+    with wave.open(str(out / "clip.wav"), "rb") as sound:
+        assert abs(sound.getnframes() - 600 * RATE * 100 // 5983) <= 2 * PER_FRAME
+
+
+def test_a_bare_ffmpeg_name_is_looked_up_on_path(tmp_path, monkeypatch):
+    program = tmp_path / ("myff.exe" if sys.platform == "win32" else "myff")
+    program.write_text("")
+    program.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert find_ffmpeg("myff") == [str(program)]
+
+
+def test_an_ffmpeg_that_cannot_start_leaves_nothing(emu, out, tmp_path):
+    with pytest.raises(HostError, match="cannot start"):
+        record(emu, out / "clip.mp4", _command=[str(tmp_path / "gone")])
+    assert not list(emu.workdir.iterdir()) and not list(out.iterdir()) and emu._cutters == ()
+
+
+def test_a_picture_that_cannot_be_taken_ends_the_recording(emu, out, monkeypatch):
+    def refused(*args, **kwargs):
+        raise HostError("raw shots need a 400x240 top screen")
+
+    record(emu, out / "clip.png")
+    monkeypatch.setattr(emu._client, "request", refused)
+    with pytest.raises(HostError, match="the recording failed.*400x240"):
+        run(emu, 3)
+    assert emu._cutters == () and not list(out.iterdir())
+
+
+def test_a_resolution_factor_that_cannot_be_filmed_is_refused(emu, out):
+    emu._option_pairs = [("citra_resolution_factor", "1"), ("citra_resolution_factor", "2")]     # the last one wins
+    with pytest.raises(ArgumentError, match="resolution_factor"):
+        record(emu, out / "clip.png")
+    assert emu._cutters == () and not list(out.iterdir())

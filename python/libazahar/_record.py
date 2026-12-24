@@ -8,6 +8,7 @@ Everything is written under temporary names beside the target and takes its name
 """
 from __future__ import annotations
 
+import contextlib
 import os
 import queue
 import signal
@@ -25,7 +26,7 @@ from . import _abi, _job, _split, _wav
 from ._apng import FPS_DEN, FPS_NUM, ApngWriter
 from ._client import Wait
 from .emulator import DEFAULT_EVERY, MAX_EVERY, _flag, _index, _seconds
-from .errors import ArgumentError, HostError, StateError
+from .errors import ArgumentError, HostError, LibAzaharError, StateError
 from .results import RunResult
 
 if TYPE_CHECKING:
@@ -35,6 +36,7 @@ __all__ = ["Recording", "record"]
 
 VIDEO_SUFFIXES = (".mp4", ".mkv", ".mov", ".webm")
 RATE_FALLBACK = 32728                   # the core's sound rate, used when no run has told it
+MISSING_FRAMES = 1.5                    # sound missing between two looks up to this many frames is jitter, not silence
 QUEUE_FRAMES = 32                       # pictures that may wait for the encoder (24 MB at both screens)
 POLL_S = 0.05
 TAIL_BYTES = 2000                       # of ffmpeg's error output, quoted in the HostError
@@ -44,23 +46,49 @@ _SIDE = b"\x00\x00\x00\xff" * ((TOP_W - BOTTOM_W) // 2)        # opaque black le
 
 
 def find_ffmpeg(ffmpeg: Union[str, Path, None]) -> List[str]:
-    """The ffmpeg to start: ``ffmpeg``, else ``LAZ_FFMPEG``, else the first on ``PATH``. HostError when there is none.
+    """The ffmpeg to start: ``ffmpeg``, else ``LAZ_FFMPEG``, else the first on ``PATH``. A name without a folder is
+    looked up on ``PATH``; one with a folder is taken as it is. HostError when there is none.
 
     The search is our own: only absolute ``PATH`` entries, so a program in the current folder is never picked up."""
     given = ffmpeg if ffmpeg is not None else os.environ.get("LAZ_FFMPEG")
     if given:
+        if not os.path.dirname(given):
+            found = _on_path(str(given))
+            if found is not None:
+                return [found]
+            raise HostError(f"record(): no {given} on PATH; name your ffmpeg with ffmpeg= or LAZ_FFMPEG, or record to "
+                            "a .png file, which needs none")
         path = Path(given).resolve()
         if path.is_file() and os.access(path, os.X_OK):
             return [str(path)]
         raise HostError(f"record(): {path} is not a program; name your ffmpeg with ffmpeg= or LAZ_FFMPEG, or record to "
                         "a .png file, which needs none")
-    name = "ffmpeg.exe" if sys.platform == "win32" else "ffmpeg"
+    found = _on_path("ffmpeg")
+    if found is not None:
+        return [found]
+    raise HostError("record(): no ffmpeg found (ffmpeg=, LAZ_FFMPEG, PATH); install it, or record to a .png file, "
+                    "which needs none")
+
+
+def _on_path(name: str) -> Optional[str]:
+    """The first program ``name`` in an absolute ``PATH`` entry, else None. ``shutil.which`` would also look in the
+    current folder on Windows."""
+    if sys.platform == "win32" and not os.path.splitext(name)[1]:
+        name += ".exe"
     for folder in os.environ.get("PATH", os.defpath).split(os.pathsep):
         candidate = os.path.join(folder, name)
         if os.path.isabs(folder) and os.path.isfile(candidate) and os.access(candidate, os.X_OK):
-            return [candidate]
-    raise HostError("record(): no ffmpeg found (ffmpeg=, LAZ_FFMPEG, PATH); install it, or record to a .png file, "
-                    "which needs none")
+            return candidate
+    return None
+
+
+def check_resolution(options: Sequence[Tuple[str, str]]) -> None:
+    """``options``: the core's (key, value) pairs of this boot, in the order they were set (the last one wins).
+    ArgumentError for a resolution factor other than 1 without side-by-side stereo: no raw picture can be taken there."""
+    last = dict(options)
+    factor = last.get("citra_resolution_factor", "1")
+    if factor != "1" and last.get("citra_render_3d") != "side-by-side-full":
+        raise ArgumentError(f"record(): citra_resolution_factor={factor} cannot be filmed; use 1, or stereo=True")
 
 
 class _Failed(Exception):
@@ -74,8 +102,12 @@ def _spawn(argv: Sequence[str], stderr: Path, stdin: int) -> subprocess.Popen:
         options["creationflags"] = subprocess.CREATE_NO_WINDOW
     else:
         options["start_new_session"] = True
-    with open(stderr, "wb") as log:
-        proc = subprocess.Popen(list(argv), stderr=log, **options)
+    try:
+        with open(stderr, "wb") as log:
+            proc = subprocess.Popen(list(argv), stderr=log, **options)
+    except OSError:
+        _unlink([stderr])
+        raise
     _job.assign(proc)
     return proc
 
@@ -118,6 +150,13 @@ def _wait_growing(proc: subprocess.Popen, output: Path, timeout: float, stderr: 
                 raise _failure(proc, f"wrote nothing for {timeout:g} s and was killed", stderr) from None
     if code != 0 or not output.is_file() or output.stat().st_size == 0:
         raise _failure(proc, "could not finish the file", stderr)
+
+
+def _unlink(paths: Sequence[Path]) -> None:
+    """Remove temporary files. One that cannot be removed stays; no error replaces the one that brought us here."""
+    for path in paths:
+        with contextlib.suppress(OSError):
+            path.unlink(missing_ok=True)
 
 
 class _Encoder:
@@ -243,7 +282,8 @@ class _Sound:
 
     def abort(self) -> None:
         if self._wave is not None:
-            self._wave.close()
+            with contextlib.suppress(OSError):
+                self._wave.close()
 
 
 class _VideoFile:
@@ -262,6 +302,8 @@ class _VideoFile:
                 "-video_size", f"{size[0]}x{size[1]}", "-framerate", f"{FPS_NUM}/{FPS_DEN * every}", "-i", "pipe:0",
                 "-an", "-pix_fmt", "yuv420p", str(self._video)]
         self._encoder = _Encoder(argv, self._video, self._stderr, timeout)
+        self._joiner: Optional[subprocess.Popen] = None     # the ffmpeg that joins the sound
+        self._kept: Optional[Path] = None           # a finished film that could not take its name
 
     def add(self, picture: bytes, count: int) -> None:
         for _ in range(count):
@@ -274,13 +316,20 @@ class _VideoFile:
             self.sound.close()
             argv = [*self._command, "-hide_banner", "-loglevel", "error", "-y", "-i", str(self._video), "-i",
                     str(self.sound.path), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", str(self._joined)]
-            _wait_growing(_spawn(argv, self._stderr, subprocess.DEVNULL), self._joined, self._timeout, self._stderr)
+            self._joiner = _spawn(argv, self._stderr, subprocess.DEVNULL)
+            _wait_growing(self._joiner, self._joined, self._timeout, self._stderr)
             whole = self._joined
-        os.replace(whole, self._path)
+        try:
+            os.replace(whole, self._path)
+        except OSError as exc:
+            self._kept = whole
+            raise _Failed(f"{exc}; the finished film is kept as {whole}") from exc
         self._remove()
 
     def abort(self) -> None:
         self._encoder.abort()
+        if self._joiner is not None:
+            _kill(self._joiner)                     # a Ctrl-C does not reach it, and it writes to a file we remove
         if self.sound is not None:
             self.sound.abort()
         self._remove()
@@ -289,8 +338,7 @@ class _VideoFile:
         temporaries = [self._video, self._joined, self._stderr]
         if self.sound is not None:
             temporaries.append(self.sound.path)
-        for path in temporaries:
-            path.unlink(missing_ok=True)
+        _unlink([path for path in temporaries if path != self._kept])
 
 
 class _PngFile:
@@ -302,6 +350,7 @@ class _PngFile:
         self._part = path.with_name(f"{stem}.part.png")
         self.sound = _Sound(path.with_name(f"{stem}.sound.wav")) if sound else None
         self._writer = ApngWriter(self._part, *size)
+        self._kept: Tuple[Path, ...] = ()           # finished files that could not take their names
 
     def add(self, picture: bytes, count: int) -> None:
         self._writer.add(picture, count * self._every)
@@ -310,16 +359,26 @@ class _PngFile:
         self._writer.close()
         if self.sound is not None:
             self.sound.close()
-        os.replace(self._part, self._path)
-        if self.sound is not None:
-            os.replace(self.sound.path, self._path.with_suffix(".wav"))
+        moves = [(self._part, self._path)]
+        if self.sound is not None:                  # the sound first: if that fails, neither file is changed
+            moves.insert(0, (self.sound.path, self._path.with_suffix(".wav")))
+        for done, (source, target) in enumerate(moves):
+            try:
+                os.replace(source, target)
+            except OSError as exc:
+                self._kept = tuple(temporary for temporary, _ in moves[done:])
+                text = f"{exc}; the finished film is kept as {' and '.join(map(str, self._kept))}"
+                if done:
+                    text += f", its sound is {moves[0][1]}"
+                raise _Failed(text) from exc
 
     def abort(self) -> None:
         self._writer.abort()
-        self._part.unlink(missing_ok=True)
+        temporaries = [self._part]
         if self.sound is not None:
             self.sound.abort()
-            self.sound.path.unlink(missing_ok=True)
+            temporaries.append(self.sound.path)
+        _unlink([path for path in temporaries if path not in self._kept])
 
 
 class Recorder(_split.Cutter):
@@ -339,6 +398,8 @@ class Recorder(_split.Cutter):
         self._count = 0                     # this run's samples at the last look
         self._base = self._frame            # frame_total at this run's start
         self._gaps: List[Tuple[int, int]] = []      # this run's silence: (sample position, frames)
+        self._short = 0.0                   # samples that looks over several frames were short of, not yet silence
+        self._silent = True                 # the last look brought no sample
         self._between = 0                   # entries of _gaps for frames that ran before this run
 
     # ---- what the splitter calls ----
@@ -362,10 +423,11 @@ class Recorder(_split.Cutter):
         count = frame // self._every - self._slot   # over 1 after frames that ran unseen: the picture stands for them
         if count < 1:
             return
-        picture = self._picture()
         try:
-            self.file.add(picture, count)
-        except (_Failed, OSError) as exc:
+            self.file.add(self._picture(), count)
+        except (_Failed, OSError, LibAzaharError) as exc:
+            if isinstance(exc, LibAzaharError) and self._emu._client.closed:
+                raise                       # the worker died: run_ended keeps the frames so far
             raise self._fail(exc) from None
         self._slot += count
         self.frames += count
@@ -383,12 +445,13 @@ class Recorder(_split.Cutter):
             pcm = b""
             if samples is None:                         # the run's sound is lost: silence for all of it
                 del self._gaps[self._between:]
+                self._short = 0.0
                 if end > self._base:
                     self._gaps.append((0, end - self._base))
             else:
                 pcm = _wav._pcm(samples)
-                if end > self._frame and len(pcm) // 4 == self._count:
-                    self._gaps.append((self._count, end - self._frame))
+                if end > self._frame:
+                    self._note(end, len(pcm) // 4, rate)
             self._frame = end
             try:
                 self.file.sound.add(pcm, rate, self._gaps)
@@ -403,13 +466,27 @@ class Recorder(_split.Cutter):
 
     # ---- our own ----
     def _look(self, frame: int) -> None:
-        """Note silence for the frames since the last look if no sample came with them."""
+        """Note silence for the frames since the last look that no sample came with."""
         if not self.audio or frame <= self._frame:
             return
-        count = _split.audio_count(self._emu)[0]
-        if count == self._count:
-            self._gaps.append((count, frame - self._frame))
-        self._frame, self._count = frame, count
+        self._note(frame, *_split.audio_count(self._emu))
+
+    def _note(self, frame: int, count: int, rate: int) -> None:
+        """A look at ``frame``: this run has ``count`` samples. None new: the frames since the last look are silent. Over
+        several frames (``every`` above 1) a sound may start or stop between two looks, so the samples are counted: what
+        is short adds up and becomes silence, before the new samples if the last look was silent, else after them."""
+        frames, new = frame - self._frame, count - self._count
+        silent = new == 0
+        if silent:
+            self._gaps.append((count, frames))
+        elif frames > 1:
+            per_frame = (rate or RATE_FALLBACK) * FPS_DEN / FPS_NUM
+            self._short = max(self._short + frames * per_frame - new, -MISSING_FRAMES * per_frame)
+            if self._short > MISSING_FRAMES * per_frame:
+                missing = round(self._short / per_frame)
+                self._gaps.append((self._count if self._silent else count, missing))
+                self._short -= missing * per_frame
+        self._frame, self._count, self._silent = frame, count, silent
 
     def _picture(self) -> bytes:
         emu = self._emu
@@ -427,7 +504,8 @@ class Recorder(_split.Cutter):
         return b"".join((bytes(hostmap.pixels(_abi.AZH_SCREEN_TOP)), *rows))
 
     def finish(self) -> None:
-        """End the recording and give the file its name. HostError when that fails; nothing is left behind then."""
+        """End the recording and give the file its name. HostError when that fails; nothing is left behind then, except a
+        finished film that could not be renamed (the error names it)."""
         if self.done:
             return
         self.done = True
@@ -453,11 +531,14 @@ class Recorder(_split.Cutter):
             warnings.warn(f"record(): {exc}", RuntimeWarning, stacklevel=2)
 
     def _fail(self, exc: BaseException) -> Exception:
-        """End the recording after a failure, remove the unfinished files and return the HostError to raise."""
+        """End the recording after a failure, remove the unfinished files and return the HostError to raise. It is also
+        kept for stop(): a run that failed for another reason drops it."""
         self.done = True
         _split.detach(self._emu, self)
         self.file.abort()
-        return self._emu._client.annotate(HostError(f"the recording failed: {exc}"))
+        text = exc.args[0] if isinstance(exc, LibAzaharError) else exc     # str() would add its evidence twice
+        self.error = self._emu._client.annotate(HostError(f"the recording failed: {text}"))
+        return self.error
 
 
 class Recording:
@@ -473,11 +554,14 @@ class Recording:
         return self._recorder.frames
 
     def stop(self) -> None:
-        """Finish the file. Safe to call twice. HostError if it cannot be finished (or could not, at a close)."""
+        """Finish the file. HostError if it cannot be finished, or if the recording had failed before (also when a run
+        raised that error already). It says so once: a further call does nothing."""
         recorder = self._recorder
         _split.refuse_in_callback(recorder._emu, "Recording.stop")
-        recorder.finish()
-        error, recorder.error = recorder.error, None
+        try:
+            recorder.finish()
+        finally:
+            error, recorder.error = recorder.error, None
         if error is not None:
             raise error
 
@@ -491,7 +575,8 @@ class Recording:
         try:
             self.stop()
         except Exception as error:          # the block's own error must reach the caller
-            warnings.warn(f"record(): {error}", RuntimeWarning, stacklevel=2)
+            if error is not exc:
+                warnings.warn(f"record(): {error}", RuntimeWarning, stacklevel=2)
 
 
 def record(emu: "Emulator", path: Union[str, Path], *, screens: str = "both", every: int = DEFAULT_EVERY,
@@ -503,6 +588,7 @@ def record(emu: "Emulator", path: Union[str, Path], *, screens: str = "both", ev
     picture, or write nothing while it finishes, before it is killed."""
     emu._live()
     _split.refuse_in_callback(emu, "record")
+    check_resolution(getattr(emu, "_option_pairs", ()))
     if screens not in SIZES:
         raise ArgumentError(f'screens must be "both", "top" or "bottom", got {screens!r}')
     message = f"every must be an integer 1..{MAX_EVERY}"
