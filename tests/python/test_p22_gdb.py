@@ -9,13 +9,14 @@ import threading
 import time
 from collections import deque
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Callable, Deque, Dict, List, Optional, Tuple
 
 import pytest
 
 from libazahar import _gdb, _split, debug
 from libazahar import _gdb_wire as wire
-from libazahar.errors import ArgumentError, GuestError, GuestMemoryError
+from libazahar.errors import ArgumentError, GuestError, GuestMemoryError, HostTimeout
 from libazahar.results import Registers, RunResult, StopInfo, ThreadInfo
 
 ADD, DEL = 1, 2                     # the core's list operations
@@ -85,6 +86,7 @@ class FakeMemory:
 
 class FakeClient:
     closed = False
+    reply_pending = False
 
     def annotate(self, exc: BaseException) -> BaseException:
         return exc
@@ -180,6 +182,8 @@ class FakeEmu:
         if kind == "watch":
             tid, addr, size = what
             return "watchpoint", self._stand("watchpoint", self.by_tid[tid], addr, size)
+        if kind == "timeout":
+            raise HostTimeout("run", 1.0)
         if kind == "exit":
             return "guest_exited", None
         assert kind == "crash"
@@ -285,8 +289,10 @@ def talk(emu: FakeEmu, script: Callable[[Gdb], None], first: Callable[[int], Non
 
         thread = threading.Thread(target=client, daemon=True)
         thread.start()
-        why = server.serve(wait=ROW_LIMIT_S)
-        thread.join(ROW_LIMIT_S)
+        try:
+            why = server.serve(wait=ROW_LIMIT_S)
+        finally:                                                 # also when serve raises: the client has its answer
+            thread.join(ROW_LIMIT_S)
     if failed:
         raise failed[0]
     assert not thread.is_alive()
@@ -390,9 +396,9 @@ def test_a_full_list_is_refused_at_the_packet() -> None:
         assert gdb.ask(b"Z0,108000,4") == b"OK"
         assert gdb.ask(b"Z0,108004,4") == b"E01"
         assert gdb.ask(b"Z0,100000,4") == b"OK"                  # the user's own takes no slot
-        assert gdb.ask(b"D") == b"OK"
+        assert gdb.ask(b"vKill;a410") == b"OK"
 
-    talk(emu, script)
+    assert talk(emu, script) == "killed"
     assert len(emu.breakpoints) == 63
     assert not [c for c in emu.calls[before:] if c[0] == "break" and c[2]]
 
@@ -476,10 +482,6 @@ def end_detach(gdb: Gdb, emu: FakeEmu, port: int) -> bytes:
     return gdb.ask(b"D")
 
 
-def end_kill(gdb: Gdb, emu: FakeEmu, port: int) -> bytes:
-    return gdb.ask(b"vKill;a410")
-
-
 def end_vanish(gdb: Gdb, emu: FakeEmu, port: int) -> None:
     gdb.send(b"vCont;c")                                         # gone while the guest runs
 
@@ -537,7 +539,6 @@ def silent(port: int) -> None:
 
 ENDS = [
     ("detach", end_detach, None, "detached", b"OK"),
-    ("kill", end_kill, None, "killed", b"OK"),
     ("vanish", end_vanish, None, "vanished", None),
     ("ctrl-c", end_interrupt, None, "detached", b"T02thread:1;"),
     ("stop_run", end_stop_run, None, "detached", b"T05thread:1;"),
@@ -590,3 +591,82 @@ def test_an_error_of_a_hook_leaves_serve() -> None:
     with pytest.raises(ValueError, match="a hook's own mistake"):
         talk(emu, lambda gdb: gdb.send(b"vCont;c"))
     assert list(emu.breakpoints) == [USER]
+
+
+# ---- the server's error paths ----
+def test_a_run_that_times_out_answers_x09_and_sends_the_worker_nothing_more() -> None:
+    emu = three_threads()
+    answers: List[bytes] = []
+
+    def script(gdb: Gdb) -> None:
+        assert gdb.ask(b"Z0,100100,4") == b"OK"
+        emu.script.append(("timeout",))
+        answers.append(gdb.ask(b"vCont;c"))
+
+    with pytest.raises(HostTimeout):
+        talk(emu, script)
+    assert answers == [b"X09"]
+    assert breaks(emu) == [(ADD, TEXT + 0x100)]                  # no DEL
+
+
+@pytest.mark.parametrize("unread", [True, False], ids=["a reply unread", "nothing unread"])
+def test_a_ctrl_c_in_the_script_cleans_up_only_a_worker_that_answers(unread: bool) -> None:
+    emu = three_threads()
+
+    def interrupted_read(addr: int, length: int) -> bytes:
+        emu._client.reply_pending = unread
+        raise KeyboardInterrupt
+
+    def script(gdb: Gdb) -> None:
+        assert gdb.ask(b"Z0,100100,4") == b"OK"
+        emu.script.append(("hit", 0x10, TEXT + 0x100))
+        assert gdb.ask(b"c") == b"T05thread:10;"
+        emu.memory.read = interrupted_read                       # type: ignore[method-assign]
+        gdb.send(b"m100000,4")
+
+    with pytest.raises(KeyboardInterrupt):
+        talk(emu, script)
+    assert list(emu.breakpoints) == ([TEXT + 0x100] if unread else [])
+
+
+def test_the_interpreter_refuses_a_breakpoint_at_the_packet() -> None:
+    class Interpreter(FakeEmu):
+        def _debug_request(self, op: str, args: tuple) -> None:
+            if op == "break":
+                raise ArgumentError("the interpreter takes no breakpoint")
+
+    emu = Interpreter(Thread(1, 0, TEXT + 0x1000, True))
+
+    def script(gdb: Gdb) -> None:
+        assert gdb.ask(b"Z0,100100,4") == b"E01"
+        assert gdb.ask(b"D") == b"OK"
+
+    talk(emu, script)
+
+
+def test_serve_gives_up_after_its_wait_and_checks_it() -> None:
+    answers: List[str] = []
+    with _gdb.GdbServer(three_threads()) as server:              # type: ignore[arg-type]
+        for bad in (float("nan"), "5"):
+            with pytest.raises(ArgumentError, match="wait must be a number of seconds"):
+                server.serve(wait=bad)                           # type: ignore[arg-type]
+        # in a thread, so that a wait that never ends turns the row red
+        thread = threading.Thread(target=lambda: answers.append(server.serve(wait=0.05)), daemon=True)
+        thread.start()
+        thread.join(3.0)
+        assert answers == ["no_client"]
+
+
+def test_the_looks_come_further_apart_while_quick_and_closer_when_slow(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = [0.0]
+    monkeypatch.setattr(_gdb, "time", SimpleNamespace(monotonic=lambda: now[0]))
+    poll = _gdb.Poll(SimpleNamespace(look=lambda: None, interrupted=False, gone=False))   # type: ignore[arg-type]
+    frame, lengths = 0, []
+    for seconds_per_frame in [0.0001] * 8 + [0.03] * 3:          # 160 quick frames take 16 ms, 10 slow ones 0.3 s
+        due = poll.next_cut(frame)
+        poll.before_part(frame, False)
+        now[0] += (due - frame) * seconds_per_frame
+        poll.part_done(_split.Part(frame + 1, due - frame, 0, None, b"", (), False))
+        lengths.append(due - frame)
+        frame = due
+    assert lengths == [10, 20, 40, 80, 160, 160, 160, 160, 160, 10, 10]
