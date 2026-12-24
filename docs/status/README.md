@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-24 22:56
+asof: 2026-12-24 23:01
 ---
 # libazahar-py status: read this first
 
@@ -12,8 +12,8 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - Linux x86-64 builds and passes in GitHub's CI since 2026-12-23: 1437 fast tests and 104 emulator tests on software Vulkan. Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
 - Nine phases for every remaining gap, planned, reviewed and revised on 2026-12-24 (`docs/plans/roadmap-2.md`): measure first; callbacks and video; rewind; debugging tools; game patches; release 1.7.0; one core rebuild (lid, battery, POWER, single sound channels); viewers; release 1.8.0.
-- Now: phases 20 (callbacks, freezing a value, key presses, recording), 22 (debugging tools) and 23 (game patches, `.cia`) are on `main`; their joined test run is next. Phase 21 (rewind) works on the real core on both machines and is in its last review.
-  Phase 24 (release 1.7.0): its plan is final and the tools are being built. Phase 25 (core rebuild): all parts are joined and the first build runs. Phase 26 (viewers): its first three parts are merged into its branch.
+- Now: phases 20 (callbacks, freezing a value, key presses, recording), 22 (debugging tools) and 23 (game patches, `.cia`) are on `main`; their joined test run is next. Phase 21 (rewind) works on the real core on both machines; its last review found no blocker and its fixes are next.
+  Phase 24 (release 1.7.0): its plan is final, half of its texts are on `main` and the tools are being built. Phase 25 (core rebuild): all parts and the Python calls are joined, and the first build runs. Phase 26 (viewers): its first three parts are merged into its branch.
   First answers: saving a state did not change the run (Mac and PC); a load and the same input give the same memory, byte for byte (Mac); a changed instruction in a running app takes effect only after a breakpoint is added and removed (Mac and PC).
 - Fixed on `main`, goes out with 1.7.0: the memory search skipped the linear heap, an area every app uses.
 
