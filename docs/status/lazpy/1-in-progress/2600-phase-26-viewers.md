@@ -49,6 +49,7 @@ The tests of the phase 26 entry pass on both machines, and USING has one section
 - 2026-12-25 01:11 Windows PC, final code (tree 437e177e): `test_p26_live.py` "14 passed in 15.78s"; Mac "14 passed in 13.91s" (runs/p26/v/live-mac-2.log).
 - 2026-12-25 01:11 `main` with the 1.7.0 texts is merged into `p26` (e055ea26). Quick tests on it: 1697 passed, 358 skipped, 3 failed: two need a built host and pass in `p26-v`, the third was the ABI pin above, fixed.
 - 2026-12-25 01:16 the PC pass on the final host code started (runs/p26/pcdev/job.log). It keeps the DLL add80ded4289f349…: since tree 437e177e only comment lines changed in the patches.
+- 2026-12-25 01:20 the PC pass on the final host code is green: `test_p26_live.py` "14 passed in 15.74s", tree a87705bf, guard quiet, lock released (runs/p26/pcdev/job.log).
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:310`
