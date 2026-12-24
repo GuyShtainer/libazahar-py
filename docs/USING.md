@@ -137,7 +137,8 @@ run with its error, and the message lists the pairs already applied. The calls b
 need ffmpeg, `.png` needs none). `--username NAME` (1 to 10 characters; not with `--state` or `--keyboard-text`),
 `--birthday MM-DD` (not with `--state`), `--patch FILE` (an IPS or BPS file, applied to a copy; use it on an app you built
 or are allowed to change) and `--mods DIR` (a folder of replaced files, booted from a copy) are the `Emulator`
-arguments of sections 14a and 12m. `run` has not been run with these flags on a real core.
+arguments of sections 14a and 12m. Of these flags `run` has been
+run on a real core with `--set` only (on a Mac).
 
 `python -m libazahar make-test-tag OUT [--serial N] [--name TEXT] [--character N] [--app-id N]` writes a made-up tag file
 for testing your own homebrew and prints its path and size (`make_test_tag`, section 12f).
@@ -250,8 +251,8 @@ from the segment's start) or `# camera-at: FRAME WHICH PATH sha256=HEX`, and a t
 (`none` for no picture and for a removed tag). `live recipe` turns them into `--camera`, `--camera-at` and `--nfc-at`,
 leaves out a change after the last frame that ran, and adds a caveat when a copied file is missing or has changed.
 
-**Controls, film, calls, pictures and sound (protocol 9; not released yet, from 1.8.0).** These have been tested against
-a stand-in emulator on a Mac, not on a real core. An older session refuses each of them, and each start flag below, with
+**Controls, film, calls, pictures and sound (protocol 9; not released yet, from 1.8.0).** Tested on the real core
+(on a Mac, with the test app): `set`, `record`, `textures`, `depth`, `back` and `--rewind`; the rest against a stand-in. An older session refuses each of them, and each start flag below, with
 exit 2 and the restart text.
 
 - `set NAME KEY=VALUE...` changes small controls from the next frame on, with the keys and values of `run --set` (section
@@ -763,7 +764,7 @@ A three-`do` session (a held button and a `down B` crossing a `do` boundary, zer
 differ from the drain on (the recipe says `not exact`), and segment 2 is reported, not promised. The fixed-input caveat
 stays: a replay in a fresh folder gets a new console ID, MAC and random bytes, so an app that reads them can differ.
 
-Controls in a recipe (not released yet; not run on a real core). `set` writes one `set-at: FRAME KEY=VALUE` line per pair,
+Controls in a recipe (not released yet; run on a real core, on a Mac, with battery, slider and the lid). `set` writes one `set-at: FRAME KEY=VALUE` line per pair,
 `textures` excepted (the viewers change nothing the app sees), and `live recipe` turns each into `--set FRAME:KEY=VALUE`,
 leaving out changes after the last frame that ran. A freeze is recorded by its address, a cheat by its name. `load-state`
 and `reset` begin a new segment, and its first frame gets the values this session had set, the last one per key; a POWER
@@ -1580,8 +1581,8 @@ range past it. Not tested there: long reads, the GPU's copy being written back, 
 ## 12q. Texture viewer
 
 Not released yet (from 1.8.0), core lazpy.6. Writes one PNG with the textures your app's last frame used, so you can see
-what reached the GPU. **The pictures belong to the app's author. Save them from your own app.** Tested without an
-emulator, against made-up texel data; not run on a real core yet.
+what reached the GPU. **The pictures belong to the app's author. Save them from your own app.** Tested on the
+real core (on a Mac, with the test app): 14 formats equal Azahar's own dump. Cube and shadow textures: made-up data only.
 
 ```python
 from libazahar import Emulator
@@ -1619,7 +1620,8 @@ In a live session: `python -m libazahar live set NAME textures=on`, then `do NAM
 ## 12r. Depth image
 
 Not released yet (from 1.8.0), core lazpy.6. A grey picture of the depth values the last frame left, to see what is in
-front of what. Tested without an emulator, against made-up data; not run on a real core yet.
+front of what. Tested on the real core (on a Mac, with the test app); a target with 24 bits of depth
+against made-up data only.
 
 ```python
 from libazahar import Emulator
@@ -1646,7 +1648,7 @@ In a live session: `python -m libazahar live depth NAME [FILE]`, after `set NAME
 ## 12s. Voices and stems
 
 Not released yet (from 1.8.0), core lazpy.6. Writes the next stretch of sound as `mix.wav` and one WAV per voice heard,
-so you can tell which voice makes what. Tested without an emulator, against a stand-in; not run on a real core yet.
+so you can tell which voice makes what. Tested on the real core (on a Mac, a test app with two voices).
 
 ```python
 from libazahar import Buttons, Emulator
@@ -1683,7 +1685,8 @@ In a live session: `python -m libazahar live stems NAME DIR [--frames N]` (secti
 ## 12t. Azahar's texture dump and custom textures
 
 Azahar itself can save each texture it decodes as a PNG and draw your own PNG in its place; both are core options, off
-by default. **Nothing in this section has been run on a real core yet**; it is read from Azahar's code.
+by default. Tested on the real core (on a Mac, with the test app): the dump of 14 textures, and one of
+them replaced. The rest of this section is read from Azahar's code.
 
 ```python
 from libazahar import Emulator

@@ -60,11 +60,11 @@ Fixes and speed-ups:
 - `doctor` names the process that holds a slot on Windows (tested on the PC).
 
 Pictures, sound per voice and more controls on the command line (`docs/USING.md` sections 2a, 2b, 10a and 12q to 12t):
-- `run --set`, `--record`, `--username`, `--birthday`, `--patch`, `--mods` and `save_dir` in `--json`. `--set` is tested on the Mac against a fake emulator; `--record` and `save_dir` of `run` have no test. (p26: core run pending)
-- Live protocol 9: `set`, `record`, `backtrace`, `back`, `textures`, `depth`, `stems`, more `status` values and the start flags `--username`, `--birthday`, `--patch`, `--mods`, `--rewind`. Tested on the Mac against a fake emulator only. (p26: core run pending)
-- `gpu.picture`, `gpu.save_textures`, `gpu.depth_image` and `voices.stems`. Tested on the Mac against made-up texel data and a fake emulator only. (p26: core run pending)
-- Azahar's texture dump and custom textures through `options=`: read from Azahar's code, never run. (p26: core run pending)
-- Nothing of this has run on a real core; Windows and Linux were not run. (p26: core run pending)
+- `run --set`, `--record`, `--username`, `--birthday`, `--patch`, `--mods` and `save_dir` in `--json`. On the real core, on the Mac, a replay with `--set` gave the same app log and last picture as the session it came from; the other flags are tested against a fake emulator only.
+- Live protocol 9: `set`, `record`, `backtrace`, `back`, `textures`, `depth`, `stems`, more `status` values and the start flags `--username`, `--birthday`, `--patch`, `--mods`, `--rewind`. On the real core, on the Mac (`tests/python/test_p26_live.py`, 14 passed): `set` (battery, slider, lid), `record`, `textures`, `depth`, `back` and `--rewind`, and battery and slider reach the app in the frame the reply names. `backtrace`, `stems`, `--username`, `--birthday`, `--patch` and `--mods` in a session: fake emulator only.
+- `gpu.picture`, `gpu.save_textures`, `gpu.depth_image` and `voices.stems`. On the real core, on the Mac: all 14 formats equal Azahar's own texture dump texel for texel, a colour target equals the screen, a near square is nearer than a far one, and two voices come out in two files whose sum is the mix. Only against made-up data: cube and shadow textures, depth targets with 24 bits.
+- Azahar's texture dump and custom textures through `options=`: on the real core, on the Mac, the dump wrote our 14 test textures and one of them was replaced by our own picture.
+- Windows, Linux and a real 3DS were not run.
 
 ## New in 1.6.0
 
