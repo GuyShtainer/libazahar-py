@@ -1,0 +1,30 @@
+libazahar-py patch 0031: the drain of async work alone (lazpy_drain, in citra_libretro.cpp beside DrainAsyncOperations),
+so that a state load need not build a state first. -5 while the debugger holds a stop, -2 when not drained in 5 s. No
+serialize function changes. Applies on top of 0026 with fuzz 0.
+
+--- a/src/citra_libretro/citra_libretro.cpp
++++ b/src/citra_libretro/citra_libretro.cpp
+@@ -761,6 +761,23 @@
+     return true;
+ }
+ 
++// libazahar-py (patch 0031): lazpy_drain, the drain alone, so that a load need not build a state first. No HLE lock: it
++// runs the guest loop. -1 no game is running, -5 stopped by the debugger (draining runs the guest), -2 not drained.
++extern "C" int lazpy_drain(void) {
++    try {
++        Core::System& system = Core::System::GetInstance();
++        if (!system.IsPoweredOn()) {
++            return -1;
++        }
++        if (Core::LazDbg::g.stopped) {
++            return -5;
++        }
++        return DrainAsyncOperations(system) ? 0 : -2;
++    } catch (...) {
++        return -1;
++    }
++}
++
+ std::optional<std::vector<u8>> savestate = {};
+ 
+ size_t retro_serialize_size() {
