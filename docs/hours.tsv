@@ -718,3 +718,7 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-24	laz-2000/2200 lanes merged, wiring, agents started	phase-20	main	opus	main	process	21:13	21:20	0.12	date
 2026-12-24	laz-2300 phase 23 plan rev 2	phase-23	a1dc3d462d1e80d13	opus	plan	process	21:13	21:21	0.13	transcript
 2026-12-24	laz-2000 lane LV live rows	phase-20	a003d9e689ac9b0e1	sonnet	build	build	21:18	21:22	0.06	transcript
+2026-12-24	laz-2000 docs step	phase-20	a4d8067e48a728473	sonnet	build	build	21:18	21:23	0.07	transcript
+2026-12-24	laz-2200 lane D disassembly	phase-22	aafe543b69798e94d	sonnet	build	build	21:19	21:24	0.08	transcript
+2026-12-24	laz-2300 lane A patch readers	phase-23	a5a4390d5f224f4d1	sonnet	build	build	21:23	21:25	0.03	transcript
+2026-12-24	laz-2000/2200/2300 docs step, lanes D and A merged, save	phase-20	main	opus	main	process	21:20	21:25	0.10	date

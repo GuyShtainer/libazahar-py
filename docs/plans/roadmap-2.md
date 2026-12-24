@@ -243,7 +243,7 @@ Also: an unencrypted homebrew `.cia` boots by unpacking its first program in Pyt
 
 ### Phase 24 (laz-2400): release 1.7.0
 - **Goal:** phases 20-23 reach users before the long core phase. Same route as `docs/plans/phase-17.md`; the core stays lazpy.5, the host library is
-  new (dropped by its plan, rev 2: no host change).
+  new (laz-1903: faster pictures; the ABI stays 11. Phase 23 itself changes no host code).
 - **Out:** any feature. **Exit gate:** that plan's, with the new version. **Risk:** the audit finds something in new dependencies; capstone is only
   named, never shipped. **From Guy:** the word to push and the word to publish, each on its own. Without them phase 25 starts anyway and one release
   follows at 27.
