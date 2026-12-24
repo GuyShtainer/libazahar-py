@@ -26,10 +26,11 @@ The tests of the phase 23 entry pass on both machines, the legal consult's condi
 - 2026-12-24 21:25 lane A (IPS and BPS readers) read and merged into `p23` (5f57e409): "4 passed", four planted faults red. Not proven: a patch made by another tool, anything near 1 GiB (`docs/reviews/p23-a-report.md`). For C: `prepare` checks both sizes on disk before it reads.
 - 2026-12-24 21:32 lanes C (RomFS, first half), D (test app as `.cxi` and `.cia`) and B (`.cxi`/`.cia` reader) read and merged into `p23` (7860e349): "50 passed, 1 skipped". B's output of a real makerom `.cia` equals its `.cxi`, and the unpacked code equals the ELF. Not proven: no pack has booted yet, nothing on Windows (`docs/reviews/p23-b-report.md`, `p23-c1-report.md`, `p23-d-report.md`). Lane C goes on with `prepare` and `check_other_overrides`.
 - 2026-12-24 21:32 at the wiring: `docs/map/runners.md` line 88 needs the eight files of `--p16-apps` and `make testapp-files` (devkitARM and makerom). The packs for lane L are in `runs/p23/D/`.
+- 2026-12-24 21:45 lane C is complete and merged into `p23` (89ee95dd, `docs/reviews/p23-c2-report.md`): all parts before the wiring W are in. Not proven: no prepared copy has booted, nothing ran on Windows. W waits for phase 20 in main.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:217`
-- Review: none yet (the roadmap's: `docs/reviews/roadmap-2-review.md`)
+- Review: `docs/reviews/p23-review.md`
 
 ## Lessons and notes
 - First step: an ip-legal consult, which covers phase 26 too. Homebrew examples only.

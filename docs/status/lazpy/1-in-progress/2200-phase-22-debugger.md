@@ -32,10 +32,11 @@ The tests of the phase 22 entry pass on the Mac, and on Windows with GDB where d
 - 2026-12-24 21:25 lane D (disassembly, source lines) read and merged into `p22` (dc2bfd73): "7 passed" with lane S0's rows, both planted faults red. At the merge: `thumb=` now counts outside `.text`, and a damaged line table names the ELF. Not run on live memory or on Windows (`docs/reviews/p22-d-report.md`).
 - 2026-12-24 21:32 lanes G1 (GDB server) and B (call stack) read and merged into `p22` (cc9cdb99): all phase 22 tests "33 passed, 2 skipped" (capstone not installed). At the merge of G1 a fault was fixed (d5161e09): an error raised by a user's callback during a run was answered as `E01` and lost; now it leaves `serve`. Lane B: 1,312 unwind rows equal readelf's, 1,350 return addresses, 22 guessed, 11 not found (all in `archive_rename`). Not proven: a live stack, a real GDB, Windows (`docs/reviews/p22-g1-report.md`, `p22-b-report.md`). Left: the main session's wiring (step 4.1), then lane G2.
 - 2026-12-24 21:32 for the wiring: `gdb_server(port=0)` returns `GdbServer(self, port)`; `backtrace` refuses `limit` below 1; export `Frame`, `Instruction`, `GdbServer`; extra `disasm = ["capstone>=5"]`; a file name from `Lines` can hold the build machine's paths; phase 21's rewind and `serve` must refuse each other.
+- 2026-12-24 21:45 the public calls `disasm`, `backtrace` and `gdb_server` are wired (f09f31a6), `p20` merged in (aa0e32aa), user docs and skip rules added (5438193a): "38 passed" for the phase 22 tests, docs check all PASS. Lane G2 (live rows, Mac and PC) started. Not run yet: the whole fast suite on `p22`.
 
 ## Pointers
 - Plan: `docs/plans/phase-22.md`; its section in the roadmap: `docs/plans/roadmap-2.md:201`
-- Review: none yet (the roadmap's: `docs/reviews/roadmap-2-review.md`)
+- Review: `docs/reviews/p22-review.md`
 
 ## Lessons and notes
 - Needs phase 19's unwind and code-write answers and phase 20's batch splitter.

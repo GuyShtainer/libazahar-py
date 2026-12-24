@@ -16,10 +16,11 @@ The tests of the phase 21 entry pass on both machines; USING has the measured co
 
 ## Evidence
 - 2026-12-24 21:25 the planner started (opus, a46b48468e87360c4) on `docs/briefs/p21-plan.md`.
+- 2026-12-24 21:45 the plan was written (`docs/plans/phase-21.md` rev 1, `docs/reviews/p21-plan-report.md`) and reviewed: go with changes, 4 blockers, 15 smaller findings, 6 nits, all accepted (`docs/reviews/p21-review.md`). The one revision is running, with the lane briefs; a memory measurement (step 0, `docs/briefs/p21-memory.md`) runs beside it.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:184`
-- Review: none yet (the roadmap's: `docs/reviews/roadmap-2-review.md`)
+- Review: `docs/reviews/p21-review.md`
 
 ## Lessons and notes
 - Needs phase 19's state times and phase 20's batch splitter.
