@@ -1,13 +1,12 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-24 22:23 (main loop)
+As of: 2026-12-24 22:24 (main loop)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-2000: rerun of test_state.py and test_p13_debug.py on `p20`, waits for the Mac lock as p20re | scratchpad p20-re.sh, full log p20-re.log | main | the background job b99rmfui1 ends |
-| laz-2200: whole quick suite on `p22` with capstone, no lock | scratchpad p22-fast.log | main | the background job boc2ys6i9 ends |
 | laz-2100: lane L, first rewind runs on the real core, Mac and PC (sonnet) | .claude/worktrees/p21-l, brief docs/briefs/p21-lanes.md | a8691d24bb94c4f8c | /tmp/libazahar-py-p21-l-report.md is complete |
 | laz-2300: lane L, first real boots of patched apps and `.cia` (sonnet), PC then Mac | .claude/worktrees/p23-l, brief docs/briefs/p23-lanes.md | a71d5dca13cc03b35 | /tmp/libazahar-py-p23-l-report.md is complete |
 | laz-2300: lane X, fixes of the as-built review (sonnet) | .claude/worktrees/p23-x, brief docs/briefs/p23-fixes.md | a8e2f01592b9ffe97 | /tmp/libazahar-py-p23-x-report.md is complete |
@@ -15,7 +14,7 @@ As of: 2026-12-24 22:23 (main loop)
 | laz-2500: lane A, base patch and Mac dev build of the core (sonnet), holds the Mac lock since 22:13 | .claude/worktrees/p25-a, brief docs/briefs/p25-lanes.md | a1297fa187886bfee | /tmp/libazahar-py-p25-a-report.md is complete; a list may call it completed while its build runs |
 | laz-2600: review of the phase 26 plan (opus), writes docs/reviews/ in the main checkout | brief docs/briefs/p26-review.md | a7c2c808cff6e69fd | its notification |
 
-Branch tips: `p20` a9d95c22, `p21` c846cc9b, `p22` 06fa006b, `p23` 40c3e5fe (all three hold `p20`), `p25` c80e9036 (H and F in). A report in /tmp can exist before its lane is done: wait for the notification.
+Branch tips: `p20` a9d95c22, `p21` c846cc9b, `p22` 7ef21f06, `p23` 40c3e5fe (all three hold `p20`), `p25` c80e9036 (H and F in). A report in /tmp can exist before its lane is done: wait for the notification.
 The session sits in .claude/worktrees/p22: use `git -C` and absolute paths, and do not remove that worktree while it does.
 Guy, 20:57: "keep working, we have much to do". If the usage limit cuts an agent, resume it with SendMessage and go on in the main session. No wake-up is scheduled; no job runs on GitHub.
 
@@ -23,7 +22,7 @@ Guy, 20:57: "keep working, we have much to do". If the usage limit cuts an agent
 Limits for this session (Guy 2026-12-24 19:45): "I give you 1 more expensive agent and 6 more cheap ones. So you can plan and do phases in parallel": 2 opus and
 12 sonnet or haiku at once. Keep both opus slots on real work. Guy's test rule for every brief (20:07): each test necessary, the set minimal, started from the quickest state.
 1. Phase 20: the 22:11 rerun gave "1 failed, 18 passed" and the test's name was cut off, so no merge before the cause is known. When the new rerun is green or the cause is a test's own, merge `p20` into main; items 2000 and 1902 close; V4 (runs/p20/lv/v4_cost.py, load under 10) moves to the Mac window (step 8). Delete `C:/lazpy/w/p20` and `D:/lazpy/p8/p20` on the PC.
-2. Phase 22: every lane is in. When its quick suite is green and `p20` is on main: add a docs/map/runners.md line on `runs/p22/venv/bin/python` (it has capstone; without it V1 ends as a skip) and merge `p22`. The emulator tests of 20 to 23 run once together, on the joined main.
+2. Phase 22: every lane is in, its quick suite passed (one list of names updated after it). When `p20` is on main: add a docs/map/runners.md line on `runs/p22/venv/bin/python` (it has capstone; without it V1 ends as a skip) and merge `p22`. The emulator tests of 20 to 23 run once together, on the joined main.
 3. Phase 23: merge L and X, then N10 of its review (release notes, STATUS). Rebuild any `--p16-apps` folder with `make testapp-files`. Merge, then the one full suite on the joined main. USING sections 12k and 12l come from `p22`, 12m from `p23`.
    Records then: roadmap-2.md and items 2300 and 2500 name ABI 12 and 13; phase 23 needed no host change, so phase 25 becomes ABI 12.
 4. Phase 21: merge lane L (live rows), then the as-built review (opus). Its guide section is also called 12k: renumber it 12n (emulator.py docstring, STATUS.md, README.md, the 1.7.0 release notes, the lists in USING). The refusal between rewind and gdb, with its U5 row, is the main session's when `p21` and `p22` meet.
