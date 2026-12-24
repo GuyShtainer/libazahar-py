@@ -1189,9 +1189,9 @@ refused. An IPS file does not: it is applied to whatever you name, so prefer BPS
 | `code.bin` | replaces the program code (uncompressed, exactly as long as the app's own) |
 | `code.ips`, `code.bps` | patches the uncompressed code (offset = address minus 0x100000); the length must stay |
 
-At most one of the three code names; each may also lie under `exefs/`. Hidden files are skipped. Any other name, a link, an
-empty folder and a `romfs/` name that differs from the app's only in upper and lower case are an `ArgumentError`. With
-both arguments the patch goes first.
+At most one of the three code names; each may also lie under `exefs/`. Hidden files are skipped, and so are `Thumbs.db`
+and `desktop.ini`. Any other name, a link, a folder without any file and a `romfs/` name that differs from the app's only
+in upper and lower case are an `ArgumentError`. With both arguments the patch goes first.
 
 **`.cia`**: an unencrypted homebrew `.cia` boots from its first program; the others are not read. Nothing is put on the
 emulated console. The program is the same as in the `.cxi` it was packed from, so both share saved states.
@@ -1199,15 +1199,23 @@ emulated console. The program is the same as in the `.cxi` it was packed from, s
 - **Your file is only read.** What boots is `<workdir>/libazahar-boot/<name>`, made only for a `.cia`, `patch=` or
   `mods=`, and made again at each boot. `emu.app` and `emu.title` stay those of the file you named. Such a copy is for this
   tool only: its checksums are not renewed, and a console would not take it.
+- **The boot folder.** Use one open emulator per workdir when a copy boots: a second start replaces the file the first one
+  resets from. The copy stays after `close()`, also when the next boot needs none. No input (app, patch, replaced file) may
+  lie in `libazahar-boot/`. The files beside your app (`app.cxi.romfs` and so on) are not used once a copy boots, and the
+  same names beside the copy are refused. While a copy is made, `<workdir>/libazahar-romfs/` is this tool's own: it is
+  removed before and after, also the one a killed start left.
 - **Encrypted files** are refused with `BootError`: "`<file>` is encrypted. libazahar runs unencrypted homebrew only."
+  The `info` command is the exception: for an encrypted `.cia` it prints the ids and no names.
 - **Saved states** belong to the bytes that booted: a state made with a patch or replaced files loads only with the same
-  ones (section 10). Files the core itself adds are not seen by that check: `sys/Azahar/load/mods/<ID>/` in the workdir and
+  ones (section 10); with other ones the error says "state is for another app" and names the copy in `libazahar-boot/`, so
+  give the same `patch=` and `mods=`. Files the core itself adds are not seen by that check: `sys/Azahar/load/mods/<ID>/` in the workdir and
   `luma/titles/<ID>/` on the SD card are refused together with `patch=` or `mods=`, but without them they work as before,
   and so do `app.cxi.romfs`, `app.cxi.exefs`, `app.cxi.exheader` and `app.cxi.exefsdir/` beside your app.
 - **`save_dir`** is where your app's save data lies on the emulated SD card. It may not exist before the app makes its
   save. It is None for a `.3dsx` or `.elf`, which have no title id: their files are on `emu.sd`.
 - **With an `.elf`**, `patch=` and no `elf=`, the symbols are those of the patched copy.
-- An app file or a patch over 1 GiB is refused when a patch has to be applied.
+- An app file or a patch over 1 GiB is refused when a patch has to be applied. Patching happens in memory and takes about
+  2.5 times the size of the result: some 2.5 GiB at the limit.
 - The command line and live sessions take a `.cia` too, but have no flags for `patch=` and `mods=` yet. The C program
   `azhost run` takes no `.cia`.
 
@@ -1558,6 +1566,13 @@ Errors by their opening text. Each line is the start of `str(error)`; every erro
 | `wireless: copy N sent more than 512 packets` or `8 MiB in one step` | `HostError` | The app floods the link; the link has ended. Close it and fix the app (section 12g). |
 | `<call> inside a callback` | `StateError` | Call it after `run()` has returned (section 12h). |
 | `a recording is already running` | `StateError` | Call the first recording's `stop()`. |
+| `<file> is encrypted` | `BootError` | Only unencrypted homebrew runs; there are no keys here (section 12m). |
+| `<file> is damaged:` | `ArgumentError` | The `.cxi`, `.cia` or patch is broken or cut short: build or copy it again. |
+| `<file> is neither an IPS nor a BPS file` | `ArgumentError` | `patch=` takes one of the two, known by its first bytes. |
+| `This patch was made for a different file` | `ArgumentError` | A BPS names its source: apply it to that file, or make the patch again. |
+| `mods= needs a .cxi or .cia` | `ArgumentError` | Replaced files need one of the two; for other apps use `patch=`. |
+| `<folder> would add files to the app that a state cannot see` | `ArgumentError` | Remove the folder or file it names, or boot without `patch=` and `mods=` (section 12m). |
+| `cannot prepare <app>:` | `HostError` | The copy could not be read or written: check the disk space and the rights of the path named. |
 | `record(): no ffmpeg found` | `HostError` | Install ffmpeg, name it with `ffmpeg=` or `LAZ_FFMPEG`, or record a `.png`. |
 | `the recording failed` | `HostError` | ffmpeg or the disk failed; the text quotes it (section 12j). |
 | `unfreeze: nothing is frozen at` | `ArgumentError` | That address is not frozen; `unfreeze()` ends all. |
