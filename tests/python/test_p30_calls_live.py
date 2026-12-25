@@ -124,6 +124,16 @@ def test_c3_a_load_and_a_reset_leave_marks_and_one_binding(run: Run) -> None:
     assert not twice, "\n".join(map(str, twice[:10]))
 
 
+def test_c3_off_and_on_again_keeps_the_rows(run: Run) -> None:
+    kept = _calls.last(run.workdir, 1)[0]
+    run.emu.calls.watch(False)
+    run.emu.run(2)
+    run.emu.calls.watch(True)
+    run.emu.run(1)
+    rows = _calls.last(run.workdir, 4096)
+    assert (kept.number, kept.frame, kept.thread) in [(c.number, c.frame, c.thread) for c in rows], f"gone: {kept}"
+
+
 def test_c4_a_dead_worker_leaves_calls_txt(run: Run) -> None:
     run.run_to(C2_FRAME)
     frame = run.emu.frame_total

@@ -395,7 +395,8 @@ AZH_SIZE_IS(azh_draw_row, AZH_DRAW_WORDS * 4u);
  * azh_load_state, azh_state_mem_load and azh_reset (the draw list is then empty).
  * Worker operations (python/libazahar/_worker.py): "calls_watch" (path, mode), "draw_watch" (on), "draw_list" ()
  * -> (rows as bytes, AZH_DRAW_WORDS words each; dropped). */
-int azh_calls_watch(const char *path, int32_t mode);        /* path: the ring file to make; unused with mode off */
+int azh_calls_watch(const char *path, int32_t mode);        /* path: the ring file to make; unused with mode off.
+ * Off then on with the same path keeps the rows; another path makes a new file. azh_close switches the log off. */
 int azh_draw_watch(int32_t on);
 int azh_draw_list(uint32_t *out, uint32_t row_words, uint32_t rows, uint32_t *dropped);    /* returns the rows */
 
