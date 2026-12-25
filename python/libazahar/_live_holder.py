@@ -27,7 +27,7 @@ from multiprocessing.connection import (AuthenticationError, Connection, Listene
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from . import _abi, _freeze, _settings, _slots, _split
+from . import _abi, _calls, _freeze, _settings, _slots, _split
 from . import elf as _elf
 from ._live_sd import SdReport, check_rel, copy_out, guard, populate
 from ._live_proto import CAMERA_DIR, LAST_FAILED_MARK, LAST_REFUSED, LIVE_PROTOCOL, NFC_DIR, SEARCH_SHOW, copy_name
@@ -722,7 +722,8 @@ class Holder:
                     "regs": self._regs, "step": self._step, "break": self._break, "watch": self._watchpoint,
                     "continue": self._continue, "camera": self._camera, "nfc": self._nfc, "copy_sd": self._copy_sd, "status": self._status, "last": self._last, "stop": self._stop}
         handlers.update(set=self._set, record=self._record, backtrace=self._backtrace, back=self._back,
-                        textures=self._textures, depth=self._depth, stems=self._stems)
+                        textures=self._textures, depth=self._depth, stems=self._stems,
+                        calls=self._calls_op, draws=self._draws_op)
         if op not in handlers:
             raise ArgumentError(f"unknown op {op!r}")
         return handlers[op](args)
@@ -1229,8 +1230,8 @@ class Holder:
         return reply
 
     def _set(self, args: Dict[str, Any]) -> Dict[str, Any]:
-        """``live set``: all pairs are checked, then applied one by one from the next frame on; each but ``textures``
-        is a ``set-at`` line of the recipe. A freeze of a range that is not mapped is exit 2 and the session lives."""
+        """``live set``: all pairs are checked, then applied one by one from the next frame on; each but the ones that
+        only watch (``textures``, ``calls``, ``draws``) is a ``set-at`` line of the recipe. A freeze of a range that is not mapped is exit 2 and the session lives."""
         pairs = args.get("pairs")
         if not isinstance(pairs, list) or not pairs or not all(isinstance(pair, str) for pair in pairs):
             raise ArgumentError("set needs KEY=VALUE pairs")
@@ -1241,7 +1242,7 @@ class Holder:
             self._flush_pending()
 
             def note(setting: _settings.Setting) -> None:
-                if setting.key != "textures":
+                if setting.key not in _settings.WATCHES:
                     self._note_change("set-at", _settings.resolved(self.emu, setting))
 
             _settings.apply_all(self.emu, settings, after=note)
@@ -1292,14 +1293,14 @@ class Holder:
             raise ArgumentError(f"{what}: the file must be a path")
         return Path(path)
 
-    def _viewed(self, view: Callable[[], Any]) -> Any:
+    def _viewed(self, view: Callable[[], Any], key: str = "textures") -> Any:
         """``view()``; the core's refusal while nothing is watched becomes a usage error that says how to switch on."""
         try:
             return view()
         except StateError as exc:
             if "not watched" not in str(exc):
                 raise
-            raise ArgumentError(f"switch it on first: live set {self.name} textures=on, then run a frame") from exc
+            raise ArgumentError(f"switch it on first: live set {self.name} {key}=on, then run a frame") from exc
 
     def _textures(self, args: Dict[str, Any]) -> Dict[str, Any]:
         """``live textures``: one PNG with the textures of the last frame that drew."""
@@ -1322,6 +1323,30 @@ class Holder:
         image.save(path)
         return self._debug_reply("depth", path=str(path), size=[image.width, image.height], bits=image.bits,
                                  smallest=min(image.values), largest=max(image.values))
+
+    def _calls_op(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live calls``: the newest rows of the call log and the threads that wait, read from ``calls.ring``; the
+        emulator is not asked, so it works at a stop too."""
+        try:
+            rows = _calls.last(self.dir, args.get("last", 20))
+            waits = _calls.waiting(self.dir)
+        except HostError as exc:
+            if not str(exc).startswith("no call log"):
+                raise
+            raise ArgumentError(f"switch it on first: live set {self.name} calls=on, then run a frame") from exc
+        text = str(rows).splitlines()
+        if waits:
+            text += ["waiting threads:", *str(waits).splitlines()]
+        return self._debug_reply("calls", calls=[dataclasses.asdict(row) for row in rows],
+                                 waiting=[dataclasses.asdict(wait) for wait in waits], lost=rows.lost,
+                                 skipped=rows.skipped, threads_over=waits.threads_over, text=text)
+
+    def _draws_op(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live draws``: what the last full frame drew, filled and copied."""
+        self._refuse_while_stopped()
+        rows = self._viewed(self.emu.gpu.draws, "draws")
+        return self._debug_reply("draws", draws=[dataclasses.asdict(row) for row in rows], dropped=rows.dropped,
+                                 text=str(rows).splitlines())
 
     def _stems(self, args: Dict[str, Any]) -> Dict[str, Any]:
         """``live stems``: ``Voices.stems``. Its state save drains frames as ``save-state`` does; the recipe says which,
@@ -1764,7 +1789,7 @@ class Holder:
     def _slim(self, reason: str) -> None:
         stopped = reason == "stopped"
         sd = sd_folder(self.dir)
-        targets = [self.dir / "host.map"]
+        targets = [self.dir / "host.map", self.dir / _calls.RING_NAME]     # calls.txt stays
         sys_dir = self.dir / "sys"
         if stopped and not self.keep:
             targets.append(sys_dir)

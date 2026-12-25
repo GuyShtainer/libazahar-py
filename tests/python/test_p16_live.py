@@ -70,7 +70,7 @@ def replay_args(reply: dict) -> Any:
 
 
 def test_protocol_is_nine() -> None:
-    assert LIVE_PROTOCOL == 9
+    assert LIVE_PROTOCOL == 10
 
 
 # ---- start --camera ----

@@ -3,7 +3,8 @@
 A pair is one word, cut at its last ``=``, so a cheat name may hold ``=``, ``:``, ``,`` or spaces:
 ``lid=open|closed``, ``battery=0..5``, ``charging=on|off``, ``adapter=on|off``, ``power=press``, ``slider=0..1``,
 ``steps=TOTAL[/PER_HOUR]``, ``mute=0,3|none``, ``cheat:NAME=on|off`` (``cheat:#N``: the cheat with index N),
-``freeze:TARGET=HEX|off``, ``textures=on|off``.
+``freeze:TARGET=HEX|off``, ``textures=on|off``, ``calls=on|off|services`` (the call log), ``draws=on|off`` (the
+draw list).
 
 ``parse`` refuses a bad value, ``check`` what only the booted emulator knows, and ``apply_all`` applies. The calls are
 the request functions of ``_controls``, so they work from inside a part loop, where the public setters are refused.
@@ -15,18 +16,20 @@ import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from . import _controls, _freeze, _split
+from . import _calls, _controls, _freeze, _split
 from .errors import ArgumentError, LibAzaharError
 
 if TYPE_CHECKING:
     from .emulator import Emulator
 
-__all__ = ["Setting", "SetCutter", "parse", "check", "apply", "apply_all", "resolved", "text"]
+__all__ = ["Setting", "SetCutter", "WATCHES", "parse", "check", "apply", "apply_all", "resolved", "text"]
 
 _ON_OFF = {"on": True, "off": False}
 _NUMBER = re.compile(r"[0-9]+")
 _HEX = re.compile(r"(?:[0-9a-fA-F]{2}){1,64}")
 _NAMED = ("cheat", "freeze")                  # the keys that carry a name after a ':'
+WATCHES = ("textures", "calls", "draws")     # they only watch: no line of a live recipe
+_CALL_MODES = {"on": True, "off": False, "services": "services"}
 
 
 @dataclass(frozen=True)
@@ -50,6 +53,12 @@ def _on_off(word: str) -> bool:
     if word not in _ON_OFF:
         raise ValueError(f"on or off is needed, not {word!r}")
     return _ON_OFF[word]
+
+
+def _call_mode(word: str) -> Any:
+    if word not in _CALL_MODES:
+        raise ValueError(f"on, off or services is needed, not {word!r}")
+    return _CALL_MODES[word]
 
 
 def _lid(word: str) -> bool:
@@ -93,7 +102,7 @@ def _frozen(word: str) -> Optional[bytes]:
 _VALUES: Dict[str, Callable[[str], Any]] = {
     "lid": _lid, "battery": functools.partial(_number, high=5), "charging": _on_off, "adapter": _on_off,
     "power": _power, "slider": _slider, "steps": _steps, "mute": _voices, "cheat": _on_off, "freeze": _frozen,
-    "textures": _on_off}
+    "textures": _on_off, "calls": _call_mode, "draws": _on_off}
 
 
 def parse(pair: str) -> Setting:
@@ -166,6 +175,13 @@ def _freeze_one(emu: "Emulator", setting: Setting) -> None:
         _freeze.freeze(emu, setting.name, setting.value)
 
 
+def _draws(emu: "Emulator", setting: Setting) -> None:
+    if setting.value:                   # as gpu.watch(draws=True): the rows name their textures
+        emu.gpu.watch(True, draws=True)
+    else:                               # the list alone: textures=on stays
+        _controls._send(emu._control, _changed(emu), "draw_watch", 0)
+
+
 CALLS: Dict[str, Callable[["Emulator", Setting], None]] = {
     "lid": lambda emu, s: _controls.set_lid(emu._control, _changed(emu), s.value),
     "battery": functools.partial(_set_battery, "level"),
@@ -178,6 +194,9 @@ CALLS: Dict[str, Callable[["Emulator", Setting], None]] = {
     "cheat": _cheat,
     "freeze": _freeze_one,
     "textures": lambda emu, s: emu.gpu.watch(s.value),
+    # not through _changed: going back must not switch the log off (the library's calls.watch does the same)
+    "calls": lambda emu, s: _calls.watch(emu._control, emu.workdir, s.value),
+    "draws": _draws,
 }
 
 

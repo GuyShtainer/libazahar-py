@@ -945,7 +945,8 @@ class LiveSession:
         """Change small controls from the next frame on: ``{"lid": "closed", "battery": 1}``, the keys and values of
         ``run --set`` (``"cheat:NAME"``, ``"freeze:TARGET"``; a bool is on or off, bytes are a freeze's hex, a tuple or
         list is joined with commas, an empty one is ``none``). All are
-        checked before the first is applied. Returns the reply (``applied``, ``frame``). Protocol 9."""
+        checked before the first is applied. Returns the reply (``applied``, ``frame``). Protocol 9; the keys
+        ``calls`` (the call log: a bool or ``"services"``) and ``draws`` (the draw list) need protocol 10."""
         def word(value: Any) -> str:
             if isinstance(value, bool):
                 return "on" if value else "off"
@@ -958,7 +959,32 @@ class LiveSession:
         return reply
 
     def _set_reply(self, pairs: Sequence[str]) -> Dict[str, Any]:
+        new = next((key for key in (pair.rpartition("=")[0] for pair in pairs) if key in ("calls", "draws")), None)
+        if new is not None:
+            return self._new_op("set", {"pairs": list(pairs)}, f"set {new}", needed=10)
         return self._new_op("set", {"pairs": list(pairs)}, "set", needed=9)
+
+    def calls(self, n: int = 20) -> Dict[str, Any]:
+        """The newest ``n`` rows of the call log and the threads that wait (``Emulator.calls``). The log must be on
+        (``set({"calls": True})``, then a frame). The reply has ``calls``, ``waiting`` (dicts of ``Call`` and
+        ``ThreadWait``), ``lost``, ``skipped``, ``threads_over`` and ``text`` (the lines). It hides nothing: the rows
+        can hold a user name, a friend key and file paths. Protocol 10."""
+        reply = self._calls_reply(n)
+        _raise_for_error(reply)
+        return reply
+
+    def _calls_reply(self, n: int) -> Dict[str, Any]:
+        return self._new_op("calls", {"last": n}, "calls", needed=10)
+
+    def draws(self) -> Dict[str, Any]:
+        """What the last full frame drew (``Gpu.draws``). The list must be on (``set({"draws": True})``, then a frame).
+        The reply has ``draws`` (dicts of ``Draw``), ``dropped`` and ``text`` (the lines). Protocol 10."""
+        reply = self._draws_reply()
+        _raise_for_error(reply)
+        return reply
+
+    def _draws_reply(self) -> Dict[str, Any]:
+        return self._new_op("draws", {}, "draws", needed=10)
 
     def record(self, path: Any, *, screens: Optional[str] = None, every: Optional[int] = None,
                audio: bool = True) -> Dict[str, Any]:
@@ -1234,7 +1260,9 @@ def _plain(reply: Dict[str, Any]) -> str:
     """The reply as lines: ``key=value`` facts, one line per shot and log line, then ``exit_code``."""
     lines: List[str] = []
     for key, value in reply.items():
-        if key in ("shots", "log", "end", "error", "fault", "exit_code", "recipe"):
+        if key in ("shots", "log", "end", "error", "fault", "exit_code", "recipe", "text"):
+            continue
+        if key in ("calls", "waiting", "draws") and "text" in reply:      # ``text`` says them as lines
             continue
         if isinstance(value, (dict, list)):
             value = json.dumps(value, ensure_ascii=True)
@@ -1242,6 +1270,7 @@ def _plain(reply: Dict[str, Any]) -> str:
     for shot in reply.get("shots") or []:
         lines.append(f"shot {shot['frame_total']}: {shot['top']} {shot['bottom']}" + (f" {shot['right']}" if shot.get("right") else ""))
     lines.extend(reply.get("log") or [])
+    lines.extend(reply.get("text") or [])
     if reply.get("recipe"):
         lines.append(f"recipe segment={reply['recipe']['segment']} frames={reply['recipe']['frames'][0]}..{reply['recipe']['frames'][1]}")
     if isinstance(reply.get("fault"), dict):  # start's reply has "fault": True (the watch is on), not a record
@@ -1445,6 +1474,10 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
         return session._backtrace_reply(args.tid, args.limit)
     if verb in ("textures", "depth"):
         return session._view_reply(verb, args.file)
+    if verb == "calls":
+        return session._calls_reply(args.last)
+    if verb == "draws":
+        return session._draws_reply()
     if verb == "stems":
         return session._stems_reply(args.dir, args.frames)
     if verb == "status":
@@ -1600,7 +1633,7 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--shot", action="store_true", help="run one frame after the reset and shoot it")
     embed_flag(p)
     p = verb("set", "change small controls from the next frame on: lid, battery, charging, adapter, power, slider, "
-                    "steps, mute, cheat:NAME, freeze:TARGET, textures (protocol 9)")
+                    "steps, mute, cheat:NAME, freeze:TARGET, textures (protocol 9), calls=on|off|services, draws=on|off (10)")
     p.add_argument("pairs", nargs="+", metavar="KEY=VALUE", help="one word each, cut at its last =")
     p = verb("record", "record the screens and sound over the calls that follow (protocol 9)")
     p.add_argument("file", nargs="?", metavar="FILE", help=".mp4 .mkv .mov .webm need ffmpeg; .png needs none")
@@ -1617,6 +1650,10 @@ def add_parser(sub: Any) -> None:
     p.add_argument("file", nargs="?", metavar="FILE", help="the PNG (default: beside the shots)")
     p = verb("depth", "save the frame's depth target as a grey PNG (needs set textures=on, then a frame; protocol 9)")
     p.add_argument("file", nargs="?", metavar="FILE", help="the PNG (default: beside the shots)")
+    p = verb("calls", "the newest calls the app made to the system, and the threads that wait (needs set calls=on; "
+                      "it hides nothing; protocol 10)")
+    p.add_argument("--last", type=int, default=20, metavar="N", help="the newest N rows (default 20, at most 4096)")
+    p = verb("draws", "what the last frame drew, filled and copied (needs set draws=on, then a frame; protocol 10)")
     p = verb("stems", "one WAV per voice heard in the next frames, and mix.wav (not with start --rewind; protocol 9)")
     p.add_argument("dir", metavar="DIR", help="the folder for the files; it must not hold a mix.wav")
     p.add_argument("--frames", type=int, default=600, metavar="N", help="frames of each pass, 1..36000 (default 600)")
