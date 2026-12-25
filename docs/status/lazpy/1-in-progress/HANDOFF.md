@@ -1,22 +1,23 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-25 02:45 (main loop, night mode since 00:53)
+As of: 2026-12-25 02:53 (main loop, night mode since 00:53)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-2510: one review of core patch 0041 before the release core is built; brief `docs/briefs/p25-connect-review.md` | read only, on worktree `p26` | a87bccc6e01fede28 | docs/reviews/p25-connect-review.md is written |
+| laz-2510: core patch 0041 rewritten after its review (two blockers); brief `docs/briefs/p25-connect-2.md` | worktree `p25-c`, output runs/p25/connect | a736f756e0ac898e6 | its report /tmp/libazahar-py-p25-connect2-report.md is finished |
 
-Branch tips: `p26` 45254201 (holds `p25` 7c5567d9 and `main` up to c5ee3b6e), `p26-v` 4f2eb3c0, `p25-c` 3844b01a (merged into `p26`); `core-180` stands on 00906f14, its core and host files are those of a87705bf. Old tips before the history clean-up: refs/backup/p24/<branch>. Nothing is pushed.
+Branch tips: `p26` 45254201 (holds the first 0041, `p25` 7c5567d9 and `main` up to c5ee3b6e), `p26-v` 4f2eb3c0, `p25-c` 3844b01a when the rewrite began; `core-180` stands on 00906f14, its core and host files are those of a87705bf. Old tips before the history clean-up: refs/backup/p24/<branch>. Nothing is pushed.
 
 ## Next steps, in order
 Limits for this session (Guy 2026-12-24 19:45): "I give you 1 more expensive agent and 6 more cheap ones. So you can plan and do phases in parallel": 2 opus and
 12 sonnet or haiku at once. Guy's test rule for every brief (20:07): each test necessary, the set minimal, started from the quickest state. The PC stays on tonight (Guy 22:40).
-1. laz-2510: act on the review (docs/reviews/p25-connect-review.md); a patch change goes into `p26` first. List the connect test where the review says, in docs/plans/phase-27.md and runs/p27/clone-mac.sh.
-2. laz-2500: in `core-180` check out the new `p26` tip and make the Mac release core of lazpy.6 again (18 to 25 minutes; keep a copy of the dylib 25057cda… until the new one is good), then runs/p27/after-build.sh there: gates and the full suite on the final tree.
-   Then `sh runs/p27/source-check.sh <core-180>/build-core/build.inputs - p26` and the connect rows on that core. The repaired tests are green (item 2500).
-3. Tell the asking session (BW2-3DS) when the fix is in a released core; it knows the branch result.
+1. laz-2510: read the diff and the words of both machines; file the report in docs/reviews; merge `p25-c` into `p26`. The review found blockers, so the opus reviewer (a87bccc6e01fede28, resume it) checks the rewrite once more.
+   Then docs/plans/phase-27.md: `testapp-connect` in the make line (:44) and the connect test in step 8 (:50).
+2. laz-2500, only after that yes: in `core-180` run `bash runs/p27/rebuild.sh <p26 tip>` in the background: keeps the old dylib in runs/p27/core-before, builds the test app and the Mac release core of lazpy.6 (18 to 25 minutes), then all gates and the full suite.
+   Then `sh runs/p27/source-check.sh <core-180>/build-core/build.inputs - p26` from the main checkout. The repaired tests are green (item 2500).
+3. BW2-3DS knows the branch result and the way round it; tell it when the fix is in a released core.
 4. The shipped Windows core comes only from GitHub's core-win64 job (phase 27); the PC rows of phases 25 and 26 are green on the PC's own core (17 and 14 passed).
 5. When the load is under 10 (51 at 02:24): gate_f2's two time bounds and test_state_boot; the old and new host's picture cost (closes laz-1903), runs/p20/lv/v4_cost.py (closes laz-2000), tools/rewind_cost.py (closes laz-2100), tools/speed_table.py lazpy.5 against lazpy.6 (laz-2500). Figures go to docs/research/phase-19-measurements.md.
 6. Phase 24, only after Guy's own push word: write runs/p24/word-push, `bash runs/p24/push.sh p1`, then docs/plans/phase-24.md steps 6 to 14 and docs/reviews/p24-scripts-report.md. Never push with --all or --mirror; delete the refs/backup/p24 refs once the push is confirmed. A Mac host zip built here must not say "GitHub-hosted runner" in its SOURCE.md. **`p25` and `p26` do not go into `main` before 1.7.0 is out.**

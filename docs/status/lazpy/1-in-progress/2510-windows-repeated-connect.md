@@ -15,13 +15,14 @@ The fix is a small Windows-only core patch (`SOC_U::Connect`), on its own branch
 
 ## Exit gate
 On the PC, a guest app that connects without blocking to a listener on the same PC gets EINPROGRESS, then EALREADY (or EISCONN at once), then EISCONN;
-to a closed port it gets ECONNREFUSED. The same app on the Mac gives the same words with the unchanged core. All patches apply with fuzz 0.
+to a closed port it gets ECONNREFUSED. On the Mac the same, and after a refusal a repeat never reads as connected. All patches apply with fuzz 0.
 
 ## Evidence
 - 2026-12-25 01:43 measured on the PC with plain sockets (no emulator): the first connect gives 10035 (would block), a repeat while it is pending 10022 (invalid argument), a repeat once through 10056 (is connected). To a closed port, one call every 700 ms: 10035, 10022, 10022, 10035, 10022, 10022, with SO_ERROR 10061. So the app sees EAGAIN, then EINVAL, and a refusal never reaches it.
 - 2026-12-25 02:24 patch 0041 is built and proven on the PC (branch p25-c 0024be91, c3015c9e): with the old DLL the two rows fail (EAGAIN, then EINVAL), with the new one (bc283b23…) they pass (EINPROGRESS, EALREADY, ECONNREFUSED; EINPROGRESS, EISCONN), and `test_p25_live.py` passes 17 of 17. Read by the main loop: sound.
 - 2026-12-25 02:24 found by the same lane: on a Mac a refused connect is answered with EISCONN on the repeat (plain sockets, 3 of 3), so a program believes it is connected. The exit gate's "same words on the Mac with the unchanged core" was wrong. The patch is widened: the SO_ERROR step runs on every host. The same agent does it.
 - 2026-12-25 02:45 the widened patch is proven on both machines and merged into `p26` (45254201, 37 patches, licence sweep 0 gaps). A refused connect gave EISCONN on the Mac before and ECONNREFUSED after; on the PC EAGAIN/EINVAL before, EALREADY then ECONNREFUSED after; to a listener EINPROGRESS, EISCONN on both. `test_p25_live.py` on the PC 17 of 17. Dev cores only. Report: docs/reviews/p25-connect-report.md. Chosen: it goes into 1.8.0, so the Mac release core is made again after one review.
+- 2026-12-25 02:53 the review (docs/reviews/p25-connect-review.md, 02:52) says the core may not be built yet. On a Mac every connect after the first refusal still reads as connected, and the worker thread writes into a socket record that a close may have freed. Measured on the PC at 02:52, twice the same: SO_ERROR keeps 10061 after it is read and through the next attempt, `select` with exceptfds tells the two apart. The patch is rewritten (docs/briefs/p25-connect-2.md): getpeername on a Mac, select on Windows, nothing on Linux.
 
 ## Pointers
 - Brief: `docs/briefs/p25-connect.md`
@@ -31,3 +32,4 @@ to a closed port it gets ECONNREFUSED. The same app on the Mac gives the same wo
 - Plan: map 10035 from connect to EINPROGRESS; keep a "connect pending" mark in SocketHolder outside the saved state; while pending read SO_ERROR first and return it, then map 10022 to EALREADY; clear the mark when the connect ends. Windows only, connect only.
 - Workaround told to the app's session, not tried: poll for POLLOUT, then read SO_ERROR.
 - Taking it into 1.8.0 changes the patch series, so the Mac release core and its gates have to be made again. Unmerged until that is decided.
+- For a new item, not this patch: GetSockOpt hands the app the host's own SO_ERROR number (61 or 10061, not the console's 14 for a refused connect), so an app can use it only as "is it 0".

@@ -853,3 +853,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-25	laz-2510 connect fix read and widened, records, save	phase-25	main	opus	main	build	02:25	02:25	0.05	date
 2026-12-25	laz-2510 connect fix on both hosts, small app and test	phase-25	a736f756e0ac898e6	sonnet	build	build	01:44	02:43	0.98	transcript
 2026-12-25	laz-2510 merged, records, review brief	phase-25	main	opus	main	build	02:43	02:46	0.05	date
+2026-12-25	laz-2510 review of core patch 0041	phase-25	a87bccc6e01fede28	opus	review	process	02:46	02:52	0.11	transcript
+2026-12-25	laz-2510 PC check of SO_ERROR, rewrite brief, lessons, save	phase-25	main	opus	main	build	02:52	02:53	0.05	date
