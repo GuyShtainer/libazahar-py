@@ -54,6 +54,7 @@ The tests of the phase 26 entry pass on both machines, and USING has one section
 - 2026-12-25 01:29 the untried options ran on the Mac's real core at 01:26, all right ("bad []", runs/p26/cli/prove-3.log; the first two logs hold faults of the script itself).
 - 2026-12-25 01:29 that check found one bug: `stems` in an app that switches its sound on during the run wrote 22 silent files, because setting a voice up moves its `sync_count`. Fixed on `p26` (96400f4e): such a voice no longer counts as sounding. The new row was red before ("1 failed, 4 passed") and green after ("5 passed"); on the real core `stems` now writes mix, voice-00 and voice-01.
 - 2026-12-25 01:29 the same check on the Windows PC, tree a39fb3cf, DLL add80ded4289f349…: "bad []", rc 0, guard quiet (runs/p26/cli/prove-pc.log). Texts on `p26` (4f2eb3c0) say both machines.
+- 2026-12-25 10:13 closed: merged into `main` with c9116b04; both reviews' findings are fixed, the live file passed 14 of 14 on the Mac and on the PC, and USING has sections 12q to 12t. It ships with 1.8.0 (laz-2700).
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:310`

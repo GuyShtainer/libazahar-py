@@ -1,13 +1,32 @@
 # libazahar-py status
 
-As of 2026-12-25. v1.7.0 is the published release (laz-2400). The 1.6.0 items below are
+As of 2026-12-25. v1.7.0 is the published release (laz-2400); v1.8.0 is in preparation, not published yet (laz-2700). The 1.6.0 items below are
 the phase 15 and 16 work (laz-1500, laz-1600). The 1.5.0 items are
 the phase 10 to 13 work (laz-1000 to laz-1300); the 1.4.0 lines (phase 9, laz-901 to laz-912) stay below. The lines for
 v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the Python layer are as in v1.2.0; the items new in 1.3.0
 are the prebuilt host, CI for outside users and an example (see "macOS in v1.3.0" below). The items new in 1.2.0 ran
 on the Windows PC; for macOS see "macOS in v1.2.0". Each item below names the work item (`laz-NNN`) whose
-Evidence, in `docs/status/lazpy/5-done/`, proves it. Nothing is listed as working that no gate ran. The next section is
-about 1.7.0; it says for each part what has been run.
+Evidence, in `docs/status/lazpy/5-done/`, proves it. Nothing is listed as working that no gate ran. The next two sections are
+about 1.8.0 and 1.7.0; they say for each part what has been run.
+
+## New in 1.8.0
+
+System controls (laz-2500; `docs/USING.md` sections 12a, 12o, 12p and 14a; core lazpy.6):
+- Lid and sleep, battery, POWER, 3D slider, steps, cycle counter, voices, texture and target lists, physical memory
+  reads, cheats on and off, code writes that take effect at once, and rewind repeating these controls. Tested with
+  this project's own test apps on development builds of the core: the 17 rows of `test_p25_live.py` passed on a Mac and on
+  the Windows PC (Windows 10, RTX 3060); the state test with lazpy.5 (`test_state_cores_live.py`) passed on the Mac only. Not every call is covered: `docs/USING.md` says which are not tested
+  on the real core; rewind is shown to undo battery, slider and steps, not to repeat controls. The host and the Python
+  layer are also tested against stand-ins; the sleep rule has its own C++ test (`make test-sleep-rule`). Linux
+  not yet; nothing was built or run there for this.
+- What they change is what the app is told. Only a real console proves what a closed lid or POWER does.
+
+Pictures, sound per voice and more controls on the command line (`docs/USING.md` sections 2a, 2b, 10a and 12q to 12t):
+- `run --set`, `--record`, `--username`, `--birthday`, `--patch`, `--mods` and `save_dir` in `--json`. On the real core, on the Mac and the Windows PC, a replay with `--set` gave the same app log and last picture as the session it came from; the other flags ran once each on the real core on both (2026-12-25): a patched `.cia` with replaced files showed both changes in the app's memory, a film was written, the app's keyboard returned the user name, and the birthday was in the settings file.
+- Live protocol 9: `set`, `record`, `backtrace`, `back`, `textures`, `depth`, `stems`, more `status` values and the start flags `--username`, `--birthday`, `--patch`, `--mods`, `--rewind`. On the real core, on the Mac and the Windows PC (`tests/python/test_p26_live.py`, 14 passed on each): `set` (battery, slider, lid), `record`, `textures`, `depth`, `back` and `--rewind`, and battery and slider reach the app in the frame the reply names. `backtrace`, `stems`, `--username`, `--birthday`, `--patch` and `--mods` in a session: once each on the real core on both (2026-12-25).
+- `gpu.picture`, `gpu.save_textures`, `gpu.depth_image` and `voices.stems`. On the real core, on the Mac and the Windows PC: all 14 formats equal Azahar's own texture dump texel for texel, a colour target equals the screen, a near square is nearer than a far one, and two voices come out in two files whose sum is the mix. Only against made-up data: cube and shadow textures, depth targets with 24 bits.
+- Azahar's texture dump and custom textures through `options=`: on the real core, on the Mac and the Windows PC, the dump wrote our 14 test textures and one of them was replaced by our own picture.
+- Linux and a real 3DS were not run.
 
 ## New in 1.7.0
 
@@ -47,16 +66,6 @@ Rewind (laz-2100; `docs/USING.md` section 12n):
   after a guest crash, a full disk, a load that fails. Its cost is not measured on a quiet
   machine; figures from a loaded PC are in `docs/research/phase-19-measurements.md`.
 
-System controls (laz-2500; `docs/USING.md` sections 12a, 12o, 12p and 14a; core lazpy.6, which no release carries):
-- Lid and sleep, battery, POWER, 3D slider, steps, cycle counter, voices, texture and target lists, physical memory
-  reads, cheats on and off, code writes that take effect at once, and rewind repeating these controls. Tested with
-  this project's own test apps on development builds of the core: the 17 rows of `test_p25_live.py` passed on a Mac and on
-  the Windows PC (Windows 10, RTX 3060); the state test with lazpy.5 (`test_state_cores_live.py`) passed on the Mac only. Not every call is covered: `docs/USING.md` says which are not tested
-  on the real core; rewind is shown to undo battery, slider and steps, not to repeat controls. The host and the Python
-  layer are also tested against stand-ins; the sleep rule has its own C++ test (`make test-sleep-rule`). Linux
-  not yet; nothing was built or run there for this.
-- What they change is what the app is told. Only a real console proves what a closed lid or POWER does.
-
 Fixes and speed-ups:
 - Pictures on Windows are much cheaper (laz-1903). Measured on the Windows PC (Windows 10, RTX 3060), machine quiet,
   2026-12-24, `tools/picture_cost.py`, lowest frames a second with a picture taken on every frame: our test app's 3D
@@ -68,13 +77,6 @@ Fixes and speed-ups:
   session left an end record. Tested with a stand-in session on the Mac and the PC; the hang itself was not reproduced.
 - `doctor` names the process that holds a slot on Windows (tested on the PC).
 - Fresh installs of the staged v1.7.0 files: Mac: 13 live tests of the new features and the state from v1.6.0 passed, and going back to v1.6.0 worked (2026-12-25); Windows PC: the full suite passed, without the two tests that need three copies at once (2026-12-25).
-
-Pictures, sound per voice and more controls on the command line (`docs/USING.md` sections 2a, 2b, 10a and 12q to 12t):
-- `run --set`, `--record`, `--username`, `--birthday`, `--patch`, `--mods` and `save_dir` in `--json`. On the real core, on the Mac and the Windows PC, a replay with `--set` gave the same app log and last picture as the session it came from; the other flags ran once each on the real core on both (2026-12-25): a patched `.cia` with replaced files showed both changes in the app's memory, a film was written, the app's keyboard returned the user name, and the birthday was in the settings file.
-- Live protocol 9: `set`, `record`, `backtrace`, `back`, `textures`, `depth`, `stems`, more `status` values and the start flags `--username`, `--birthday`, `--patch`, `--mods`, `--rewind`. On the real core, on the Mac and the Windows PC (`tests/python/test_p26_live.py`, 14 passed on each): `set` (battery, slider, lid), `record`, `textures`, `depth`, `back` and `--rewind`, and battery and slider reach the app in the frame the reply names. `backtrace`, `stems`, `--username`, `--birthday`, `--patch` and `--mods` in a session: once each on the real core on both (2026-12-25).
-- `gpu.picture`, `gpu.save_textures`, `gpu.depth_image` and `voices.stems`. On the real core, on the Mac and the Windows PC: all 14 formats equal Azahar's own texture dump texel for texel, a colour target equals the screen, a near square is nearer than a far one, and two voices come out in two files whose sum is the mix. Only against made-up data: cube and shadow textures, depth targets with 24 bits.
-- Azahar's texture dump and custom textures through `options=`: on the real core, on the Mac and the Windows PC, the dump wrote our 14 test textures and one of them was replaced by our own picture.
-- Linux and a real 3DS were not run.
 
 ## New in 1.6.0
 
@@ -309,7 +311,7 @@ skip when there is no test-app ELF, a longer boot wait, and the cross-system sta
   1.7.0 (laz-1901).
 - v1.6.0 and earlier: `python -m libazahar doctor` shows `pid unknown` for held slots on Windows. Fixed in 1.7.0.
 - New in 1.7.0: a freeze is written per frame, so the app sees its own writes within a frame; on code it
-  may do nothing. From 1.8.0 (not released yet) a freeze on code takes effect with core lazpy.4 and later; that is not
+  may do nothing. From 1.8.0 a freeze on code takes effect with core lazpy.4 and later; that is not
   yet run on the real core. A callback that raises loses that run's result. A killed script can leave a recording's temporary
   files. A long animated PNG is big.
 - v1.6.0 and earlier: `azhost` has no `--help`. On `main`, `--help` and `-h` print the usage and exit with 0. An unknown

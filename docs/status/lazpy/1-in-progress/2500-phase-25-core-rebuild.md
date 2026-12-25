@@ -79,6 +79,7 @@ The tests of the phase 25 entry pass for every row that ships, the full suite pa
 - 2026-12-25 03:00 the Mac release core is made again from p26 15f870d3, with patch 0041: runs/p27/rebuild.sh runs in `core-180` (the build, then all gates and the full suite). The core of 02:20 (25057cda) is kept in runs/p27/core-before until the new one is good.
 - 2026-12-25 04:02 the Mac release core with patch 0041 is built: sha256 e0cce53567923651daf384117c915f664ed67eafd9ee825ddc522f132574f924, head 15f870d3, source check all PASS. Full suite 2034 passed, 1 failed (test_state_boot, 5.64 s against 2.5 s), 31 skipped (Windows only, or an old core not given). gate_f2: only its two time bounds red (2.71 and 2.79 s against 2.5 s). Load 42 to 57 all along, so these three wait for a quiet Mac. End-to-end 39 of 40, 1 skip, 0 fail: a first run had row 40 red because the output folder still held two files of the 01:44 run; run again in an empty folder it passes, and gates-mac.sh now always starts with one. Fixture v1.8.0 made again from this core: ok.
 - 2026-12-25 08:14 lazpy.5 against lazpy.6 on the PC, three alternating rounds, loaded: 2559/2573/2567 against 2644/2602/2563 frames/s, no slowdown. The Mac figure is open.
+- 2026-12-25 10:13 merged into `main` with c9116b04. Stays open for three things that need a quiet Mac: test_state_boot, gate_f2's two time bounds, and the speed of lazpy.5 against lazpy.6 (`runs/p25/quiet/quiet.sh`; the time bounds by hand). They must be green before 1.8.0 is published.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:248`

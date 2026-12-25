@@ -24,8 +24,9 @@ The additions of 1.7.0 (callbacks, freeze, `press`/`release`/`keys`, recording, 
 `patch=`, `mods=`, `save_dir`, `.cia` files, `save_state(thumbnail=True)`, the new `stopped_by` values, `disasm`,
 `backtrace`, `gdb_server` and rewind; sections 10, 12h to 12n, 14a) are new in 1.7.0 and promised from 1.7.0.
 `STATUS.md` says what has been tried.
-The system controls, voices, textures and cheat switches (sections 12o, 12p and 14a) are **not released yet**:
-they are promised from 1.8.0. They need core lazpy.6, which no release carries. They have been tested on a Mac and
+The system controls, voices, textures and cheat switches (sections 12o, 12p and 14a) and the texture, depth
+and sound files (sections 12q to 12s) are new in 1.8.0 and promised from 1.8.0, as are the new `run` flags and live commands (sections 2a and 2b).
+The calls that need core lazpy.6 raise `NeedsLazpyCore` on an older one. v1.7.0's host refuses a lazpy.6 core, so use the 1.8.0 Python and host with it. They have been tested on a Mac and
 one Windows PC with this project's own test apps; Linux not yet; no real 3DS. Not every call is covered: the sections say what is not
 tested on the real core.
 
@@ -113,7 +114,7 @@ has the key `nfc_out`. A folder or a read-only file as `--nfc-out` is refused be
 to `--frames`; that, every picture and every tag file are checked before anything boots (exit 2). A file named `none` is
 given as `./none`.
 
-Controls, film and boot flags of `run` (not released yet, from 1.8.0). `--set FRAME:KEY=VALUE` (repeatable) changes a
+Controls, film and boot flags of `run` (from 1.8.0). `--set FRAME:KEY=VALUE` (repeatable) changes a
 small control so that batch frame FRAME, 1 to `--frames`, is the first to see it; one frame's pairs apply in the order
 given. The keys:
 
@@ -252,7 +253,7 @@ from the segment's start) or `# camera-at: FRAME WHICH PATH sha256=HEX`, and a t
 (`none` for no picture and for a removed tag). `live recipe` turns them into `--camera`, `--camera-at` and `--nfc-at`,
 leaves out a change after the last frame that ran, and adds a caveat when a copied file is missing or has changed.
 
-**Controls, film, calls, pictures and sound (protocol 9; not released yet, from 1.8.0).** Tested on the real core
+**Controls, film, calls, pictures and sound (protocol 9; from 1.8.0).** Tested on the real core
 with the test apps: `set`, `record`, `textures`, `depth`, `back` and `--rewind` on a Mac and a Windows PC; `backtrace`,
 `stems` and the other start flags once each, on a Mac and a Windows PC. An older session refuses each of them, and each start flag below, with
 exit 2 and the restart text.
@@ -770,7 +771,7 @@ A three-`do` session (a held button and a `down B` crossing a `do` boundary, zer
 differ from the drain on (the recipe says `not exact`), and segment 2 is reported, not promised. The fixed-input caveat
 stays: a replay in a fresh folder gets a new console ID, MAC and random bytes, so an app that reads them can differ.
 
-Controls in a recipe (not released yet; run on a real core, on a Mac and a Windows PC, with battery, slider and the lid). `set` writes one `set-at: FRAME KEY=VALUE` line per pair,
+Controls in a recipe (from 1.8.0; run on a real core, on a Mac and a Windows PC, with battery, slider and the lid). `set` writes one `set-at: FRAME KEY=VALUE` line per pair,
 `textures` excepted (the viewers change nothing the app sees), and `live recipe` turns each into `--set FRAME:KEY=VALUE`,
 leaving out changes after the last frame that ran. A freeze is recorded by its address, a cheat by its name. `load-state`
 and `reset` begin a new segment, and its first frame gets the values this session had set, the last one per key; a POWER
@@ -801,7 +802,7 @@ be torn (some fields from the frame before); the watch list has the same propert
 (negative, past 4 GiB, length 0 or over 64 MiB) is an `ArgumentError`. On the stock core every memory call and every
 `watch=` raises `NeedsLazpyCore`.
 
-**Writes to code** (not released yet, from 1.8.0; core lazpy.4 and later). A write into the app's own code takes effect at
+**Writes to code** (from 1.8.0; core lazpy.4 and later). A write into the app's own code takes effect at
 once: the host drops the translated code of all cores, and breakpoints stay. It knows where the code is from the header
 of a `.3dsx`, `.cxi` or `.elf`; for other files, a `.cia` too, it takes all of 0x00100000 to 0x04000000. Only code that the app
 loads or makes itself, outside that range, still needs a push: `emu.breakpoints.add(addr)` and then
@@ -1212,7 +1213,7 @@ address replaces the first.
 
 - Freeze works **per frame**, not per instruction. The value is written when you call it and before every frame. Within
   a frame the app can change it and read its own change; after a run, memory shows what the app wrote last.
-- On code, a freeze takes effect at once with core lazpy.4 and later (section 12a; not released yet, from 1.8.0). The host
+- On code, a freeze takes effect at once with core lazpy.4 and later (section 12a; from 1.8.0). The host
   drops the translated code at every write, so such a run is slower. With an older core it may do nothing.
 - A freeze writes as `memory.write` does. A freeze on code is not tested on the real core.
 - An unmapped address raises `GuestMemoryError` at the call. If it is unmapped later (after a `reset`), the write
@@ -1447,7 +1448,7 @@ with Emulator("app.3dsx", "runs/back", rewind=Rewind(every=120)) as emu:
 
 ## 12o. System controls
 
-Not released yet (from 1.8.0). These calls need core lazpy.6; an older core raises `NeedsLazpyCore`
+New in 1.8.0. These calls need core lazpy.6; an older core raises `NeedsLazpyCore`
 ("`azh_<call> needs core lazpy.6`"). They change what the app is told. Only a real console proves what a closed lid or
 POWER does.
 
@@ -1526,7 +1527,7 @@ there: `load_state`, the voice mask, cheat switches and `gpu.watch()` sent again
 
 ## 12p. Voices, textures, GPU memory
 
-Not released yet (from 1.8.0), core lazpy.6. `emu.voices` and `emu.gpu` raise `StateError` in a Wireless link; they may be
+New in 1.8.0, core lazpy.6. `emu.voices` and `emu.gpu` raise `StateError` in a Wireless link; they may be
 used inside a callback. `voices`, `gpu` and `cheats` objects kept from before a Wireless link refuse inside the link too
 (`StateError`, "`this copy is in a Wireless group: use link.run, or link.close() first`"; not tested on the real core).
 
@@ -1597,7 +1598,7 @@ range past it. Not tested there: long reads, the GPU's copy being written back, 
 
 ## 12q. Texture viewer
 
-Not released yet (from 1.8.0), core lazpy.6. Writes one PNG with the textures your app's last frame used, so you can see
+New in 1.8.0, core lazpy.6. Writes one PNG with the textures your app's last frame used, so you can see
 what reached the GPU. **The pictures belong to the app's author. Save them from your own app.** Tested on the
 real core (on a Mac and a Windows PC, with the test app): 14 formats equal Azahar's own dump. Cube and shadow textures: made-up data only.
 
@@ -1636,7 +1637,7 @@ In a live session: `python -m libazahar live set NAME textures=on`, then `do NAM
 
 ## 12r. Depth image
 
-Not released yet (from 1.8.0), core lazpy.6. A grey picture of the depth values the last frame left, to see what is in
+New in 1.8.0, core lazpy.6. A grey picture of the depth values the last frame left, to see what is in
 front of what. Tested on the real core (on a Mac and a Windows PC, with the test app); a target with 24 bits of depth
 against made-up data only.
 
@@ -1664,7 +1665,7 @@ In a live session: `python -m libazahar live depth NAME [FILE]`, after `set NAME
 
 ## 12s. Voices and stems
 
-Not released yet (from 1.8.0), core lazpy.6. Writes the next stretch of sound as `mix.wav` and one WAV per voice heard,
+New in 1.8.0, core lazpy.6. Writes the next stretch of sound as `mix.wav` and one WAV per voice heard,
 so you can tell which voice makes what. Tested on the real core (on a Mac and a Windows PC, a test app with two voices).
 
 ```python
@@ -1843,7 +1844,7 @@ lines) or a list of code lines (one enabled cheat is written around them: `["0XX
 - After `reset()` an edited cheat file is not read again: the core keeps the loaded cheats for the same title id.
 - The cheat folder is under the PC's `sys/` too; the Windows paths are run in the phase 11 PC deploy step.
 
-**On and off while the app runs** (core lazpy.6; not released yet, from 1.8.0). `emu.cheats` lists the loaded cheats:
+**On and off while the app runs** (core lazpy.6; from 1.8.0). `emu.cheats` lists the loaded cheats:
 `len()` and iteration give their names. `emu.cheats["name"]` (the first cheat of that name, else `KeyError`) or
 `emu.cheats[0]` (from 0, else `IndexError`) is a `Cheat` with `index`, `name` and `enabled`, which you can set. The
 cheat file is never written. A switch is not in a save state; the host sends it again after a load or a reset. A cheat
@@ -1907,7 +1908,7 @@ build variables below may change in a minor release:
 | `LAZ_FFMPEG` | the ffmpeg that `record` starts for video files (section 12j; new in 1.7.0) | the first on `PATH` | Python |
 | `LAZ_PNG_LEVEL` | PNG compression, 0 to 9 (a bad value gives 1) | 1 | host |
 | `LAZ_LOG_LEVEL` | `host.log` threshold: `debug`, `info`, `warn`, `error` (or 0 to 3) | `info` | host |
-| `LAZ_ANY_CORE` | `1` accepts any core version | unset: only the stock core (`2126.2`, or `219d743` as Azahar's Windows build names it) and our core (`2126.2-lazpy.1` to `2126.2-lazpy.5`; this release's is `lazpy.5`) | host |
+| `LAZ_ANY_CORE` | `1` accepts any core version | unset: only the stock core (`2126.2`, or `219d743` as Azahar's Windows build names it) and our core (`2126.2-lazpy.1` to `2126.2-lazpy.6`; this release's is `lazpy.6`) | host |
 | `MVK_CONFIG_LOG_LEVEL` | MoltenVK's log level | 1 | host |
 | `LAZ_STATE_ANY_APP` | `1` loads a state made with another build of the app | unset | host |
 
@@ -2036,8 +2037,7 @@ patches; `core/OPENSSL.md` covers OpenSSL. The core needs macOS 15 or later (cor
 lazpy.1 header said 11.0, although its OpenSSL already needed 15). An older lazpy core
 loads too; a call it does not have raises `NeedsLazpyCore`, which names the core it needs.
 
-The released core is lazpy.5. Core lazpy.6 (sections 12o and 12p, the cheat switches) is in no release: build it from
-`main` with `tools/build-core.sh`, and use the host and the Python package of the same checkout.
+The core of 1.8.0 is lazpy.6. Use the host and the Python package of the same release with it.
 Core lazpy.6 has been tested on a Mac and one Windows PC with this project's own test apps; Linux not yet; no real 3DS.
 
 ## 18. Contributors
@@ -2135,8 +2135,8 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `press(*keys)`, `release(*keys)`, the property `keys`; `freeze(target, value, *, size=4)` returns a `Hook`, `unfreeze(target=None)` (section 12i).
   - `patch=`, `mods=` and the property `save_dir` (a `Path` or None): an app patched or with replaced files, in a copy (section 12m; new in 1.7.0).
   - `record(path, *, screens="both", every=1, audio=True, ffmpeg=None, timeout=30.0)` returns a `Recording` (section 12j).
-  - `close_lid()`, `open_lid()`, the property `lid`; `set_battery(level=None, *, charging=None, adapter=None)`, `battery`; `press_power()`; `set_slider(value)`, `slider`; `set_steps(total, *, per_hour=0)`; `cycles`; all need core lazpy.6 (section 12o; not released yet).
-  - `voices`, `gpu` (section 12p) and `cheats` (section 14a): core lazpy.6; not released yet.
+  - `close_lid()`, `open_lid()`, the property `lid`; `set_battery(level=None, *, charging=None, adapter=None)`, `battery`; `press_power()`; `set_slider(value)`, `slider`; `set_steps(total, *, per_hour=0)`; `cycles`; all need core lazpy.6 (section 12o; from 1.8.0).
+  - `voices`, `gpu` (section 12p) and `cheats` (section 14a): core lazpy.6; from 1.8.0.
   - `set_camera(picture, which="all")`: the picture the guest's cameras show from now on, None is black (section 12e).
   - `nfc_place(tag)`; `nfc_remove()` and `nfc_read()` return the tag's bytes; `nfc_state()` returns an `NfcState`; `nfc_wait_searching(max_frames=600)` runs until the guest searches and returns the frames it ran (section 12f). They and `set_camera` need core lazpy.5.
   - `set_input(buttons, touch, circle, cstick, motion)`, `set_keys(raw)`: change the held input now. `motion=Motion(...)` sets the held sensors (section 6b).
@@ -2165,10 +2165,10 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
 - `Hook`: one callback or freeze; `remove()` (safe to call twice); context manager (sections 12h, 12i; new in 1.7.0).
 - `Rewind`: the options of `Emulator(rewind=...)`: `every`, `keep`, `max_mb`; frozen (section 12n; new in 1.7.0). `emu.back(n)`, the properties `rewind_range` and `recorded_from` and `recorded_inputs()` go with it.
 - `Recording`: a running recording; `path`, `audio_path` (the WAV beside an animated PNG, else None), `frames`, `stop()` (safe to call twice); context manager (section 12j; new in 1.7.0).
-- `Battery`: `level` (0 to 5), `charging`, `adapter`; frozen (section 12o; not released yet, as the next four lines).
+- `Battery`: `level` (0 to 5), `charging`, `adapter`; frozen (section 12o; from 1.8.0, as the next four lines).
 - `Voices`: `emu.voices`: `mute`, `unmute`, `solo`, `muted`, `table()`, `stems(folder, frames=600, *, inputs=(), voices=None)` (section 12s; returns `Stems`). `Voice`: one row of `table()`; frozen (section 12p).
 - `Gpu`: `emu.gpu`: `watch(on=True)`, `textures()`, `targets()`, `read(address, size)`, `picture(row)`, `save_textures(path, *, limit=256, alpha=False)`, `depth_image(target=None, *, turn=None)` (sections 12q and 12r). `Texture` and `Target` (a `Texture`): one entry of the lists; frozen (section 12p).
-- `Picture`: `width`, `height`, `rgba`, `save(path)`. `Sheet`: `path`, `drawn`, `skipped`, `dropped`. `DepthImage`: `width`, `height`, `bits`, `values`, `save(path)`. `Stems`: `folder`, `rate`, `frames`, `mix`, `files`, `rest`, `clipped`. All frozen; not released yet (sections 12q to 12s).
+- `Picture`: `width`, `height`, `rgba`, `save(path)`. `Sheet`: `path`, `drawn`, `skipped`, `dropped`. `DepthImage`: `width`, `height`, `bits`, `values`, `save(path)`. `Stems`: `folder`, `rate`, `frames`, `mix`, `files`, `rest`, `clipped`. All frozen; from 1.8.0 (sections 12q to 12s).
 - `Cheats`: `emu.cheats`: `len()`, iteration over names, `[name or index]`. `Cheat`: `index`, `name`, `enabled` (section 14a).
 - `Instruction`: one item of `disasm`: `addr`, `size`, `raw` (bytes), `text`, `symbol` (`"name+0x4"` or None); frozen (section 12k; new in 1.7.0).
 - `Frame`: one call of `backtrace`: `pc`, `function`, `file`, `line` (None when unknown), `how`, `guessed`; frozen (section 12k; new in 1.7.0).
@@ -2201,14 +2201,14 @@ Audio (section 12b):
 
 Live sessions (section 2b; `from libazahar import live`, a lazy import; `SessionEnded` and `SessionNotFound` are in
 `libazahar.__all__`):
-- `live.start(name, app, *, sd_seed, sd_files, sd_links, link_min, state, idle_min=30, exact, fault="die", log, max_sessions, slot_wait=60, boot_timeout=300, wait=True, elf, watch=(), motion=False, cheats=None, keyboard_text=None, stereo=False, mic=None, home=False, exact_watch=False, camera=None, username=None, birthday=None, patch=None, mods=None, rewind=None)`: start a session and return a `LiveSession`; the holder keeps running after your process ends. `motion=True` lets the step `motion AX AY AZ GX GY GZ N` reach the guest, `cheats` is a cheat file and `keyboard_text` (1 to 10 characters, not with `state`) answers the software keyboard, all as `live start --motion/--cheats/--keyboard-text` (live protocol 4, section 2b); `stereo=True` adds the shot replies' `right` path and `mic` (a WAV path) feeds the microphone (live protocol 5); `home=True` lets the `home` step press HOME and `exact_watch=True` boots with exact watchpoints (live protocol 6); `camera` (a PNG path, or a dict of them by lens name) sets the pictures (live protocol 8); `username`, `birthday`, `patch`, `mods` and `rewind` are the `Emulator` arguments (live protocol 9, section 2b; not released yet). Raises `ArgumentError` (exit 2), `BootError` (3), `HostTimeout` (12) and `HostError` (13: cap full, ALONE, a host crash).
+- `live.start(name, app, *, sd_seed, sd_files, sd_links, link_min, state, idle_min=30, exact, fault="die", log, max_sessions, slot_wait=60, boot_timeout=300, wait=True, elf, watch=(), motion=False, cheats=None, keyboard_text=None, stereo=False, mic=None, home=False, exact_watch=False, camera=None, username=None, birthday=None, patch=None, mods=None, rewind=None)`: start a session and return a `LiveSession`; the holder keeps running after your process ends. `motion=True` lets the step `motion AX AY AZ GX GY GZ N` reach the guest, `cheats` is a cheat file and `keyboard_text` (1 to 10 characters, not with `state`) answers the software keyboard, all as `live start --motion/--cheats/--keyboard-text` (live protocol 4, section 2b); `stereo=True` adds the shot replies' `right` path and `mic` (a WAV path) feeds the microphone (live protocol 5); `home=True` lets the `home` step press HOME and `exact_watch=True` boots with exact watchpoints (live protocol 6); `camera` (a PNG path, or a dict of them by lens name) sets the pictures (live protocol 8); `username`, `birthday`, `patch`, `mods` and `rewind` are the `Emulator` arguments (live protocol 9, section 2b; from 1.8.0). Raises `ArgumentError` (exit 2), `BootError` (3), `HostTimeout` (12) and `HostError` (13: cap full, ALONE, a host crash).
 - `live.attach(name)`: a `LiveSession` for a running session. Raises `SessionNotFound`, or `SessionEnded` (with `.end`, the end record) when it has ended.
 - `LiveSession`: `name`, `folder`, `ready` (the ready record: `pid`, `worker_pid`, `session`, `exact`, `fault`, `core`, `sd`). `do(steps, *, no_shot=False, audio=False, wait, timeout)` returns a `DoResult` (a fault or a guest exit is a result with `exit_code` 11 or 10, not an exception; `audio=True` fills `DoResult.audio` with the segment's WAV path, frames and rate; steps include `drag` and a last `until`, section 2b); `shot()`; `save_state(path)` returns a `SaveInfo`; `load_state(path, show=True)`; `copy_sd(rel, dest)`; `threads()` returns a tuple of `ThreadInfo` (live protocol 2, core lazpy.2 or later); `domains()` returns a tuple of `Domain`; `search(value, *, width, domain, limit)` returns the reply dict (`count`, `addresses`, `values`, `more`, `width`, `truncated`, `bytes_scanned`) and the holder keeps the results; `narrow(mode, value=None)` narrows them; `reset(shot=False)` snapshots the SD, resets and starts a new recipe segment (these four need live protocol 3; section 2b); `last()`; `wait(timeout=None)`; `stop(keep=False)` returns the end record; `call(op, args)` sends one raw request and returns the reply dict. A call on a session that is not running raises `SessionEnded`; a busy session or a holder that died in the call raises `HostError`.
 - `LiveSession.regs(tid=None)`, `.step(n=1)`, `.breakpoint(op, target=None)`, `.watchpoint(op, target=None, length=4, kind="w")` and `.continue_(frames=60)` (live protocol 6) return the holder's reply dict (section 2b, Debugging); a protocol 5 session raises `ArgumentError` with the restart text.
 - `LiveSession.set_camera(picture, which="all")` (a PNG path or None), `.nfc_place(path)`, `.nfc_remove()` and `.nfc_read()` (the tag's bytes) and `.nfc_state()` (an `NfcState`): live protocol 8, sections 2b, 12e and 12f.
-- `LiveSession.set(mapping)` (True and False are on and off, bytes a freeze's hex), `.record(path, *, screens=None, every=None, audio=True)`, `.record_stop()`, `.back(frames)`, `.textures(path=None)`, `.depth(path=None)` and `.stems(folder, frames=600)` return the reply dict; `.backtrace(tid=None, *, limit=64)` returns `Frame`s; `call("status")` returns the status reply. Live protocol 9 (section 2b; not released yet).
+- `LiveSession.set(mapping)` (True and False are on and off, bytes a freeze's hex), `.record(path, *, screens=None, every=None, audio=True)`, `.record_stop()`, `.back(frames)`, `.textures(path=None)`, `.depth(path=None)` and `.stems(folder, frames=600)` return the reply dict; `.backtrace(tid=None, *, limit=64)` returns `Frame`s; `call("status")` returns the status reply. Live protocol 9 (section 2b; from 1.8.0).
 - `live.sessions(all=False)`: a list of `SessionInfo` (`name`, `state`, `pid`, `frames`, `idle_s`, `app`, `size_mb`, `route`, `folder`). `live.clean(all=False, older_than_h=0.0)`: the names removed. `live.exit_code_of(exc)`: the exit code of an error, 14 for `SessionNotFound` and `SessionEnded`.
 - `SessionEnded`: the session is not running; `.name`, `.end`. `SessionNotFound`: no session of that name.
 
 Command line (section 2a):
-- `python -m libazahar doctor` and `python -m libazahar run APP --frames N [--inputs FILE] [--shot F ...] [--state P] [--save P] [--json] [--workdir DIR] [--sd-seed DIR] [--timeout S] [--elf PATH] [--watch TARGET:WORDS ...] [--watch-every N] [--camera [WHICH=]FILE ...] [--camera-at FRAME:[WHICH=]FILE|none ...] [--nfc FILE] [--nfc-at FRAME:FILE|none ...] [--nfc-out FILE] [--set FRAME:KEY=VALUE ...] [--record FILE] [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR]`; `python -m libazahar make-test-tag OUT [--serial N] [--name TEXT] [--character N] [--app-id N]`. All take `--help`. The module `libazahar._cli` is private; the commands, their flags, the `--json` keys (`ok`, `exit_code`, `workdir`, `result`, `saved`, `save_dir` (not released yet), `error`) and the exit codes of section 3 are the promise.
+- `python -m libazahar doctor` and `python -m libazahar run APP --frames N [--inputs FILE] [--shot F ...] [--state P] [--save P] [--json] [--workdir DIR] [--sd-seed DIR] [--timeout S] [--elf PATH] [--watch TARGET:WORDS ...] [--watch-every N] [--camera [WHICH=]FILE ...] [--camera-at FRAME:[WHICH=]FILE|none ...] [--nfc FILE] [--nfc-at FRAME:FILE|none ...] [--nfc-out FILE] [--set FRAME:KEY=VALUE ...] [--record FILE] [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR]`; `python -m libazahar make-test-tag OUT [--serial N] [--name TEXT] [--character N] [--app-id N]`. All take `--help`. The module `libazahar._cli` is private; the commands, their flags, the `--json` keys (`ok`, `exit_code`, `workdir`, `result`, `saved`, `save_dir` (from 1.8.0), `error`) and the exit codes of section 3 are the promise.
