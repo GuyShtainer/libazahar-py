@@ -85,3 +85,4 @@ runs/p30	laz-3000 dev core tree of lazpy.7, lane logs	2026-12-25	1.9.0 is public
 .claude/worktrees/p30-b	laz-3000 lane B, call log	2026-12-25	the lane is merged
 .claude/worktrees/p30-c	laz-3000 lane C, draw list	2026-12-25	the lane is merged
 /tmp/libazahar-py-p30-a-report.md	laz-3000 lane A report	2026-12-25	phase 30 is merged
+/tmp/libazahar-py-p30-c-report.md	laz-3000 lane C report	2026-12-25	phase 30 is merged

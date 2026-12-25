@@ -1,13 +1,13 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-25 17:35 (main loop; v1.8.0 is public since 2026-12-25 13:39, tag on 19b1225f, core lazpy.6, ABI 12, live protocol 9)
+As of: 2026-12-25 17:41 (main loop; v1.8.0 is public since 2026-12-25 13:39, tag on 19b1225f, core lazpy.6, ABI 12, live protocol 9)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-3000 lane B: call log (brief docs/briefs/p30-B.md) | worktree p30-b, runs/p30/devcore-mac-b | ae7593d2153bd397f (sonnet) | rows C1 to C5 green and red |
-| laz-3000 lane C: draw list (brief docs/briefs/p30-C.md) | worktree p30-c, runs/p30/devcore-mac-c | a77272d71bfcb9315 (sonnet) | row D1 green and red |
+| laz-3000 lane A part 2: kept core, curl line, lighter states (brief docs/briefs/p30-A.md) | worktree p30, runs/p30/devcore-mac | a032771b9f363858c (sonnet) | rows S1 to S4 |
 | laz-2900 lane M: measurement, compare tool, Windows fixture (brief docs/briefs/p29-M.md) | worktree p29-m, runs/p29 | af215ec3ceef5724e (sonnet) | decisions (a) to (d) are given |
 
 ## Next steps, in order
