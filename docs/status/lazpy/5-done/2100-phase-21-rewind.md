@@ -29,6 +29,7 @@ The tests of the phase 21 entry pass on both machines; USING has the measured co
 - 2026-12-24 23:14 rewind is on `main` (fc16d45b). Live rows on the released core, Mac, after the fix round: "9 passed, 1 skipped in 36.16s" (skip: capstone not installed there); after the merge "152 passed, 3 skipped, 19 deselected". Left: the joined run on the PC and the cost on a quiet machine. The open point (a listener that raises on "load") is point 6 of `docs/briefs/p25-p3.md`.
 - 2026-12-24 23:44 joined run done: the rewind live tests pass on the released core on the Mac and the PC. Left: the cost on a quiet machine, then its figures in USING.
 - 2026-12-25 08:14 Rewind's cost on the PC, loaded: testapp-3d 4110 to 729 frames/s, a large scene 263 to 185; 0.48 and 0.67 s a point (docs/research/phase-19-measurements.md). The Mac figure is open.
+- 2026-12-25 13:40 the cost on the Mac is measured (0.39 to 0.54 s a point, 1.23 s to go back 300 frames) and is in USING, section 12n, for one setting (`every=600`). Done. (`docs/research/phase-19-measurements.md`, last section)
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:184`

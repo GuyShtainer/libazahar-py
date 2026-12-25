@@ -2,7 +2,7 @@
 
 One section per row of `docs/plans/phase-19.md`. Windows PC: Windows 10, RTX 3060, 16 logical CPUs, Python 3.10.11 without numpy, core `ffc7e9fd2e4e`,
 host `d65d85e6a36f` (the published v1.6.0 files). `testapp-3d` is our test app; `REAL` is a large 3D homebrew app with a 12.55 MB state.
-Still open: M3 and M1 on a quiet Mac. Raw logs are in `runs/p19/` (not in git); the lane's report is `docs/reviews/p19-rpc-report.md`.
+Still open: M1 on a quiet Mac (only a load is timed there, last section). Raw logs are in `runs/p19/` (not in git); the lane's report is `docs/reviews/p19-rpc-report.md`.
 
 ## M1: how long do saving and loading a state take?
 **PC, quiet, 2026-12-24 20:44 to 20:47: one limit missed.** A file save of the large app takes 4.8 s (limit 2 s). A raw save (memory only) takes 0.6 s.
@@ -41,7 +41,7 @@ Median / lowest / highest seconds over 10 rounds:
   40 ms / 576,000 is about 70 ns a read, in the range of uncached memory. Item laz-1903.
 - **Fixed and proven (2026-12-24 21:09, PC, quiet):** with the cached type (4) the lowest rates are 454.8 (`testapp-3d`) and 151.9 (`REAL`) frames a second with a
   picture on every frame; a picture costs 1.5 and 2.5 ms. Each scene ends on the same picture as the run above.
-- Mac: a loaded rehearsal showed 1 to 2 ms a picture; the quiet run is open.
+- Mac: about 0.8 ms a picture; see the last section.
 
 ## M4: does an unencrypted .cxi boot?
 **Yes, on the Mac**, with the same pictures as the `.3dsx`; a `.cia` is refused with exit code 3. Not run on Windows. `docs/research/cxi-boot.md`.
@@ -66,4 +66,18 @@ quiet: other programs used 14 to 21 % of the CPU all night (limit 10 %), so ever
 | lazpy.5, frames/s | 2559 | 2573 | 2567 | 2567 |
 | lazpy.6, frames/s | 2644 | 2602 | 2563 | 2602 |
 
-The new core is not slower here. The Mac figures are still open.
+The new core is not slower here. The Mac figures are in the next section.
+
+## On the Mac (2026-12-25, 11:41 to 12:19, load 4 to 8, one copy)
+
+The tools still say "machine loaded" (the Mac had other programs open), so small differences below are not results.
+
+- **A picture on every frame** (`tools/picture_cost.py`, `testapp-3d`, 5 repeats of 600 frames, lowest / median frames a second; the same
+  lazpy.5 core): v1.6.0's host and Python layer 785.5 / 901.6, today's 740.9 / 829.6. About 0.8 ms a picture on both; the
+  limit is 60 frames a second. The runs were an hour apart at different loads, so they do not show which one is faster.
+- **`run(1)`, v1.6.0 against today** (rounds in turn): median 0.2383 ms and 0.2279 ms. The difference (4.4 %) is inside v1.6.0's own spread.
+- **Rewind** (`testapp-3d`, 1800 frames, a point about every 600): 2692 frames a second off, 697 on. A point costs 0.39 to 0.54 s and
+  250 to 367 KB; going back 300 frames takes 1.23 s.
+- **lazpy.5 against lazpy.6** (3 rounds in turn, one copy, frames a second): 3865, 3948, 3951 and 3587, 3975, 3974. The new
+  core is not slower; the low first round of lazpy.6 ran at the highest load (7.5).
+- **Load a state** (1.11 s, limit 2.5 s): `gate_f2` "0 FAIL".

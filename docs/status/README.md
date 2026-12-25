@@ -1,21 +1,20 @@
 ---
-asof: 2026-12-25 10:13
+asof: 2026-12-25 13:41
 ---
 # libazahar-py status: read this first
 
 A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a Python layer. Public GPLv3, always publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md`.
 
 ## Now
-- v1.7.0 is published on GitHub (2026-12-25 10:03): callbacks between frames, freezing a value, single-button presses, video recording, going back to an earlier frame, disassembly, call stacks and GDB, patched apps and `.cia` files, and much cheaper pictures on Windows. The core is v1.6.0's.
-- The published version installs from GitHub and runs its example on the Mac and on the PC; the same files passed the full suite on the PC. v1.6.0 (2026-12-24) brought cameras, NFC tags, local wireless, audio on the Mac and Linux.
+- v1.8.0 is published on GitHub (2026-12-25 13:39), with a new emulator core and host for the Mac and Windows: lid and sleep, battery, POWER, the 3D slider, single sound channels, textures and depth as pictures, code changes that work at once, and more control of a live session and of the command line.
+- The published version installs from GitHub and runs its example on the Mac and on the PC; the same files passed the full suite on the PC (1984 passed, 0 failed). The new features were not tried on Linux or on a real console.
+- v1.7.0 (2026-12-25) brought callbacks between frames, video recording, rewind, debugging tools, patched apps and `.cia` files.
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
-- Linux x86-64 builds and passes in GitHub's CI since 2026-12-23: 1437 fast tests and 104 emulator tests on software Vulkan. Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
+- Linux x86-64 builds in GitHub's CI: 1736 fast tests and 105 emulator tests pass on software Vulkan. 14 more need a test app that machine does not have, so that job is red. Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
-- Nine phases for every remaining gap, planned, reviewed and revised on 2026-12-24 (`docs/plans/roadmap-2.md`): measure first; callbacks and video; rewind; debugging tools; patched files; release 1.7.0; one core rebuild (lid, battery, POWER, single sound channels); viewers; release 1.8.0.
-- Now: release 1.8.0 (phase 27). Phases 20 to 24 are out with 1.7.0; 20 and 21 wait only for speed figures from a quiet Mac.
-  Phase 25 (core rebuild): the new core passes all 17 live rows and the state test on the Mac, and its 8 planted faults are caught; on the Windows PC it builds, starts and passes the same 17 rows. Its release build for the Mac, with the network fix (repeated connect), passes the full gates (2034 passed; one time limit missed on a busy Mac). Phase 26 (viewers, a live film): built, reviewed and fixed on its branch; its 14 tests pass on the real new core on the Mac and the PC. The legal look at the new core's patches is done and its fixes are in; its first Mac release core passed its tests. A fault in repeated TCP connects (Mac and Windows) is being fixed a second time after a review found two faults in the first fix; then that core is built again and all its tests run once more. Phase 27 (release 1.8.0): its scripts are ready and its release notes are written, with marked gaps for results that are not in yet.
-  First answers: saving a state did not change the run (Mac and PC); a load and the same input give the same memory, byte for byte (Mac); a changed instruction in a running app takes effect only after a breakpoint is added and removed (Mac and PC).
-- Fixed in 1.7.0: the memory search skipped the linear heap, an area every app uses.
+- The nine phases of 2026-12-24 (`docs/plans/roadmap-2.md`) are all out with 1.7.0 and 1.8.0. No new phase is planned yet.
+- Small and open: the tests that stop on GitHub's Linux machine; saving states to files is slow on Windows for large apps (laz-1904).
+  First answers: saving a state did not change the run (Mac and PC); a load and the same input give the same memory, byte for byte (Mac).
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.
@@ -33,13 +32,8 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 ### libazahar-py (`docs/status/lazpy/`)
 - in-progress: `docs/status/lazpy/1-in-progress/500-phase-5-user-asks.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1900-phase-19-measure-first.md`
-- in-progress: `docs/status/lazpy/1-in-progress/1903-picture-40-ms-on-windows.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1904-file-states-slow-on-windows.md`
-- in-progress: `docs/status/lazpy/1-in-progress/2000-phase-20-everyday-scripting.md`
-- in-progress: `docs/status/lazpy/1-in-progress/2100-phase-21-rewind.md`
-- in-progress: `docs/status/lazpy/1-in-progress/2500-phase-25-core-rebuild.md`
-- in-progress: `docs/status/lazpy/1-in-progress/2700-phase-27-release-1-8-0.md`
-- files: 0 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 140 in `5-done/`, 0 in `6-parked/`
+- files: 0 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 145 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)

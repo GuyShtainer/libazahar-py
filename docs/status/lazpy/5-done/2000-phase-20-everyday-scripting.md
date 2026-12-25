@@ -40,6 +40,7 @@ The tests of the phase 20 entry pass on the Mac and on Windows; a run with no ca
 - 2026-12-24 22:36 rerun of the two files with a full log: "1 failed, 18 passed". The failure is `test_state_boot`, at its time limit only: state boot 7.11 s against 2.5 s at load 44; every content check before it passed. Next: the old code at the same load as a control.
 - 2026-12-24 22:43 control run at load 68 to 87: `test_state_boot` failed with main's old code too (6.54 and 8.47 s) as with `p20` (7.45 and 9.40 s), limit 2.5 s: the busy Mac is the cause; a small slowdown is not ruled out. `p20` is merged into main (acaf7732). Open, so the item stays here: V4, the cost of a run without a callback, and the 2.5 s limit, both in the quiet Mac window.
 - 2026-12-24 23:44 joined suite on the Mac: `test_state_boot` passed there, inside its 2.5 s limit. Left: V4, the cost of a run without a callback, in the quiet Mac window.
+- 2026-12-25 13:40 V4, the last open row: `run(1)` without a callback takes 0.2383 ms (v1.6.0) and 0.2279 ms (today), medians on the Mac; the difference is inside the spread. Done. (`docs/research/phase-19-measurements.md`, last section)
 
 ## Pointers
 - Plan: `docs/plans/phase-20.md`; its report `docs/reviews/p20-plan-report.md`; roadmap section `docs/plans/roadmap-2.md:163`

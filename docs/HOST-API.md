@@ -449,7 +449,8 @@ without the HOME option; a muted voice; the texture and target list, and reads o
 lazpy.5 and lazpy.6 load on the other. The slider and the battery reach the app in the next frame
 (`tests/python/test_p26_live.py`). Not tested: voice mask, cheat and texture watch sent again, and `azh_load_state` for
 the values sent again. `tests/python/test_p26_live.py`
-also passed on one Windows PC. A Linux build of this version has not been run.
+also passed on one Windows PC. On Linux this version was built and run in GitHub's
+CI only, and these tests did not run there (they need the app built from source; `STATUS.md`).
 
 ## `azhost layout`
 

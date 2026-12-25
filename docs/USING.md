@@ -1431,8 +1431,9 @@ with Emulator("app.3dsx", "runs/back", rewind=Rewind(every=120)) as emu:
   Windows an SD file with more than one hard link is copied as a link, so a later write changes the point too.
   `back()` removes SD files your script put there since the point. The replay is not filmed and calls no callbacks; a
   recording goes on and shows the jump.
-- **Cost** in time is **not measured on a quiet machine** (figures from a loaded PC:
-  `docs/research/phase-19-measurements.md`); the defaults `every=600, keep=20` are a first choice.
+- **Cost** with the small test app and `every=600`, on a Mac with some other load: 0.4 to 0.5 s and 0.25 to 0.37 MB a point, about 700
+  frames a second instead of 2700, and 1.2 s to go back 300 frames. Loaded PC and a large app: `docs/research/phase-19-measurements.md`.
+  The defaults `every=600, keep=20` are a first choice.
 - **Disk.** Points are in `<workdir>/rewind`, each with a copy of the SD folder. While one is saved the disk holds one
   more than the limits say, and the newest point stays even when it is larger than `max_mb` alone. `close()` deletes
   them; a killed script leaves them, and the next emulator with `rewind=` in that workdir deletes them.

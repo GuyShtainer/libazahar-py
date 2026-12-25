@@ -24,6 +24,7 @@ every frame: testapp-3d 454.8, REAL 151.9 (were 24.5 and 22.5), "PASS". The host
 600 are byte-identical between the published v1.6.0 host and the new one on the PC and on the Mac. `make test-host`: Mac 309654, PC 308444 checks, 0 failed;
 the new check was red with the old choice ("the cached type wins (got 3)"). Mac speed was not timed.
 - Open: the Mac speed, timed old against new in the quiet Mac window (handoff). The Mac now logs memory type 1 (flags 0xf). Report: `docs/reviews/p19-1903-report.md`.
+- 2026-12-25 13:40 the Mac's speed is measured: a picture on every frame, lowest 785.5 frames a second with v1.6.0's host and Python, 740.9 with today's, an hour apart at different loads; about 0.8 ms a picture on both, limit 60 a second. Done. (`docs/research/phase-19-measurements.md`, last section)
 
 ## Pointers
 - Figures: `docs/research/phase-19-measurements.md`, M3.

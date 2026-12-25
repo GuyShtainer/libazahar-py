@@ -42,6 +42,13 @@ Those plans' gates.
 - 2026-12-25 11:16 step 7, Linux: run 51760247654 failed at a58a940f in one step only, "only the allowed skips": the host builds, C tests 308477 checks 0 failed, fast Python 1736 passed, 39 skipped; 16 of those skips were not in linux.txt (phases 20 and 22: no devkitARM, no ffmpeg, one Windows-only). So its second job (builds lazpy.6 on Linux and runs it) never started. Added: the 16 to linux.txt; the camera test of phase 21 and the files-app test of phase 23 to linuxlive.txt and winlive.txt, found by reading the tests, not yet seen in a run. Only these three lists change, no test and no code, so the proofs of steps 3 to 8 stand. The one retry the plan allows starts from the commit with this line; runs/p27/p1.sha stays a58a940f.
 - 2026-12-25 11:56 step 4's rest: on the quieter Mac (load under 8) test_state_boot passed and gate_f2 is "0 FAIL" (a state loads in 1.11 s, bound 2.5; `runs/p27/quiet-f2.log`). No time limit is open any more.
 - 2026-12-25 11:56 step 7, Linux, the one retry (run 51761587694 at 569b4e41): job `host` green; `core-live` built lazpy.6, the key search found nothing, 105 passed, 0 failed, 164 skipped, 14 errors in setup, so red. All 14 are missing input, not Linux: the released test app (ba106998…) has none of the viewer's textures and the runner has no testapp.elf. Shown on the Mac with the same core: released app 0 textures, source-built app 14. No third run; the texts say what ran and that the new calls were not tried on Linux.
+- 2026-12-25 11:58 step 10 at P2 (19b1225f): 14 files, equal to the first staging; the check before a push: 22 PASS, check 12's 37 history hits are, by id, the ones accepted for 1.7.0.
+- 2026-12-25 12:02 step 11, Mac: fresh clone, the quickstart, test_p25_live 17 and test_release_fixture 1 passed; back to v1.7.0 works; v1.7.0 refuses the new core; the restore commit gives v1.7.0's tree.
+- 2026-12-25 12:03 step 12: audit of the staged files SHIPPABLE, 0 blockers, 5 notes (`runs/p27/audit-assets.md`); its text notes are in the commit after the release.
+- 2026-12-25 13:00 step 11, PC: 1984 passed, 0 failed, 76 skipped, 2 deselected in 50:28, but clone_check rc 1: w7.txt did not name "no arm-none-eabi-objdump" for the call-stack test. That test run alone on the same clone, with objdump's listing made on the Mac from the same ELF: passed. The list is corrected and passes on that run's junit file.
+- 2026-12-25 step 13: Guy, asked with that said: "Publish (Recommended)". The pc line of install.ok was written by hand on that word.
+- 2026-12-25 13:39 steps 13 and 14: the tag v1.8.0 is on 19b1225f, 14 files downloaded back equal, public, `main` moved to it.
+- 2026-12-25 13:41 step 15, installs from GitHub: Mac quickstart ok; PC quickstart ok (52 MB, 37 s), both at 19b1225f.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:327`
@@ -54,3 +61,5 @@ Those plans' gates.
 - After 1.8.0, tests only: `_app` in test_p26_live.py takes any build/testapp.3dsx, so on a runner it gets the released app (use `need_source_app`); test_p22_live.py's module fixtures boot before its `_source_app` check (make that one module-wide); test_p20_live.py's tone row needs its line in linuxlive.txt. Then run test-linux again.
 - `tests/fetch_fallback.sh` is in no suite and no GitHub job, so it stayed red unseen since lazpy.4: run it by hand whenever fetch.sh changes, and again after step 9b's pins.
 - `tools/build-core.sh` has the same curl line; it stays as it is until the next core, because a change there voids the core. The missing file stops it at the next command.
+- A changed test can add a new skip message on a machine without the tool: run `tools/skips_check.py` on that machine's junit file before staging, or add the row in the same commit.
+- `runs/p8/bin/pc` shows its output only at the end (grep and sed hold it back); look at the PC's own log files for progress.

@@ -1,6 +1,6 @@
 # libazahar-py status
 
-As of 2026-12-25. v1.7.0 is the published release (laz-2400); v1.8.0 is in preparation, not published yet (laz-2700). The 1.6.0 items below are
+As of 2026-12-25. v1.8.0 is the published release (laz-2700). The 1.6.0 items below are
 the phase 15 and 16 work (laz-1500, laz-1600). The 1.5.0 items are
 the phase 10 to 13 work (laz-1000 to laz-1300); the 1.4.0 lines (phase 9, laz-901 to laz-912) stay below. The lines for
 v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the Python layer are as in v1.2.0; the items new in 1.3.0
@@ -27,6 +27,7 @@ System controls (laz-2500; `docs/USING.md` sections 12a, 12o, 12p and 14a; core 
   Linux, in GitHub's CI only (software Vulkan, core lazpy.6 built from source there): 1736 fast tests passed, 39 skipped;
   emulator tests 105 passed, 0 failed, 164 skipped, and 14 stopped in their setup, because CI has the released test app and
   no symbol file, and these tests need the app built from source. The CI job is red for that reason.
+- Fresh installs of the staged v1.8.0 files (2026-12-25): Mac: the quickstart, the 17 live tests of the system controls and v1.6.0's saved state passed, and going back to v1.7.0 worked; v1.7.0 refuses the new core, as meant. Windows PC: a fresh clone by the README's no-compiler steps, then the full suite: 1984 passed, 0 failed, 76 skipped, 2 left out (three copies at once). The skip check was red for one of the skips: the call-stack test needs `arm-none-eabi-objdump`, which that PC lacks and the list of allowed skips did not name. The same test then passed on the same clone with the tool's output made on the Mac from the same app file.
 - What they change is what the app is told. Only a real console proves what a closed lid or POWER does.
 
 Pictures, sound per voice and more controls on the command line (`docs/USING.md` sections 2a, 2b, 10a and 12q to 12t):
