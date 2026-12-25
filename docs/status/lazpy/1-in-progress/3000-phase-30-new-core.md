@@ -29,7 +29,8 @@ The test plan of section 4.5 passes on the Mac release core and the PC dev core;
 - 2026-12-25 18:07 lane B merged into `p30` (18ebd9e5; lane tip 94aae10a; report /tmp/libazahar-py-p30-b-report.md): rows C1 to C5 green, each planted fault red once.
 - 2026-12-25 18:07 step 3, Mac half (0083b8ff on `p30`): `Emulator(calls=)`, `emu.calls`, `calls_path` on GuestError, HostTimeout and HostCrashed, `calls.txt` after a fault. Joined dev core with faults on, without 0037: `runs/p30/core-join/azahar_lazpy_libretro.dylib` (made by `runs/p30/join-core.sh` in lane B's tree; 44 exports; both patches come off again without fuzz).
   On it: C1 to C4 4 passed, C5 and D1 passed, `draw_drop` turns D1 red; the 43 test files that touch the changed code 702 passed, 41 skipped, 3 failed, and those 3 (C1 to C3) passed after `make testapp`.
-- Open in step 3: the PC dev build. Last one: `runs/p25/pcdev/up/job.sh`, PC folder C:/lazpy/w/p25, 15 minutes, helper `tools/pc/devcore-win64.sh`. Rows there: C1 to C4, D1 (S2 and S4 only if 0037 comes in).
+- 2026-12-25 18:24 step 3, PC half (ade74dab on `p30`), step 3 is done: joined dev core with faults on, without 0037, built on the PC by `runs/p30/pcdev/up/job.sh` (log `runs/p30/pcdev/job.log`; 39 patches, 0 rejects; 44 exports match core/EXPORTS; host builds, abi=13; one boot ok). C1 to C5 and D1: 10 passed on Windows.
+  Core: `C:/lazpy/w/p30/build-dev/azahar_lazpy_dev.dll` (sha256 dd5991d8...), job files in D:/lazpy/p8/p30-dev and p30look; both PC folders go when 1.9.0 is public. S2 and S4 run there only if 0037 comes in, after a rebuild.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-3.md` section 4
@@ -39,5 +40,5 @@ The test plan of section 4.5 passes on the Mac release core and the PC dev core;
 - Guy, 2026-12-25: the call log shows everything by default; lighter states are built even for a small gain; the draw list may wait. The search for the draw behind a point (`who_drew`) is cut; he was told.
 - From lane A, for the as-built review and step 3: the core writes the "reset" and "loaded" marks, not the host; `lazpy_frame` also comes with an unchanged number (the draw list empties only on a new one); changed outside its list: tests/host/test_abi11.c, test_memory.py, test_raw_state.py, test_reset_probe.py;
   `release_check` stays red until the 1.9.0 zips and `fetch.sh` are set (RELEASE_REV 7). A core tree is cloned with `runs/p30/clone-tree.sh`, a plain copy does not build.
-- C1 to C4 need a test app built from this tree (`make testapp`): with an older `build/testapp.3dsx` they fail with "NoneType has no attribute group" or "main thread is not among the waiting ones". To do in step 4: the fixture skips cleanly on an older app (`need_source_app` in conftest.py), as GitHub's machines fetch the released app.
+- C1 to C4 need a test app built from this tree (`make testapp`): with an older `build/testapp.3dsx` they fail with "NoneType has no attribute group" or "main thread is not among the waiting ones". The fixture now skips on such an app (ade74dab).
 - For O1 (row speed): `busy`, `badcall` and `hang` act only while home, bp, watch or sys is set, so use `--control busy=1 --control sys=1000000 --calls`.

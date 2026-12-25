@@ -896,3 +896,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-25	laz-3000 lane A judged, quiet repeat of row S1 set up	phase-30	main	opus	main	process	18:00	18:01	0.02	date
 2026-12-25	laz-3000 lane B, call log	phase-30	ae7593d2153bd397f	sonnet	build	build	17:35	18:01	0.44	duration
 2026-12-25	laz-3000 step 3, join, calls= in Python, Mac dev core	phase-30	main	opus	main	build	18:01	18:07	0.10	date
+2026-12-25	laz-3000 step 3, PC dev core and its rows	phase-30	main	opus	main	build	18:07	18:24	0.28	date
