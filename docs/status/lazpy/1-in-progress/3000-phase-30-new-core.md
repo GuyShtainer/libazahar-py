@@ -20,6 +20,8 @@ The test plan of section 4.5 passes on the Mac release core and the PC dev core;
 - 2026-12-25 17:35 lanes B (call log, `docs/briefs/p30-B.md`) and C (draw list, `docs/briefs/p30-C.md`) run from that base. Lane A's part 2 (kept core lazpy.6, curl line, lighter states) waits for phase 29's decisions (a) to (c): send it to agent a032771b9f363858c, or to a fresh sonnet with `docs/briefs/p30-A.md`.
 - 2026-12-25 17:41 lane C merged into `p30` (6fba5f84; tip 70712a81): row D1 green 4 passed, red with `draw_drop` 2 failed. Not proven live, for the as-built review: vertices sent one by one, texture copies, more than 2048 rows, an empty frame. `docs/USING.md` still lacks the draw list (step 4).
 - 2026-12-25 17:41 decisions of phase 29 (`runs/p29/shares.json`; shares hold on a busy Mac): (a) remove string growth (12.1 / 10.6 % of a save, small / large scene), string copy (6.5 / 3.8 %) and the clearing (6.7 / 5.2 %); packing itself 26 / 47 %; (b) level 1 or 3 by row S1; (c) system time 20.7 / 17.7 %, so the buffer is kept while rewind is on; (d) waits for a quiet run. Lane A part 2 started with them.
+- 2026-12-25 17:54 phase 29 is closed and confirms decisions (a) to (c); (d): no speed number in the release text without a quiet run (row O1). Under load a raw save takes 0.27 s (small scene) and 0.51 s (large).
+- 2026-12-25 17:54 limit of the lighter states: the largest part besides packing is the walk over the object tree (34.8 / 19.1 %), which plan 3.4 does not list and patch 0037 does not touch. Growth, copy and clearing together give at most about 25 / 20 %; more can come only from the packing level (row S1).
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-3.md` section 4

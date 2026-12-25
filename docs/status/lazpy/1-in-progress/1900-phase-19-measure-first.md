@@ -41,6 +41,7 @@ Each row of the phase 19 table has its answer and log in docs/research, and sect
 - 2026-12-24 20:26 the weekly usage limit cut one agent at 20:21 (phase 23's planner; the notice names Dec 28, 14:00 as the reset). No new agents until then or until Guy says so.
 - 2026-12-24 20:51 the PC run is done (a97fae8d47c0e7d6f, `docs/reviews/p19-rpc-report.md`); figures in `docs/research/phase-19-measurements.md`. M3 FAIL on the quiet PC: a picture costs 40 ms, so one per frame gives 22 to 25 frames a second (limit 60) → laz-1903, with a very likely cause in `host/vk.c`. M1: one limit missed, a file save of the large app takes 4.8 s (limit 2), raw 0.6 s → laz-1904. No load over 10 s, so by the plan the phase order stands. Open: M3 and M1 on a quiet Mac, the private side test.
 - 2026-12-24 23:01 a private side test is done on the PC, details kept outside the repo. It changes nothing in the roadmap's order.
+- 2026-12-25 17:54 M1 was taken again by phase 29, but under load (30 to 63), so it does not count. The quiet run is row O1 of phase 30.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:146`

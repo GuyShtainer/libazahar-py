@@ -890,3 +890,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-25	laz-3000 base read, orders for lanes B and C	phase-30	main	opus	main	process	17:35	17:35	0.00	date
 2026-12-25	laz-3000 lane C, draw list	phase-30	a77272d71bfcb9315	sonnet	build	build	17:35	17:41	0.10	duration
 2026-12-25	laz-3000 lane C merged, decisions for lighter states	phase-30	main	opus	main	process	17:41	17:41	0.00	date
+2026-12-25	laz-2900 lane M, shares, compare tool, Windows fixture	phase-29	af215ec3ceef5724e	sonnet	measure	build	17:12	17:53	0.64	duration
+2026-12-25	laz-2900 closed, records	phase-29	main	opus	main	process	17:53	17:54	0.02	date

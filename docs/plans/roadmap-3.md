@@ -63,7 +63,7 @@ T and M run side by side. T uses the Mac lock for its two short test runs, M for
 Not done: building the test app on GitHub. The same tests run on the Mac and the PC with the real app.
 
 ### 3.3 Slow saves on the PC (idea 4, laz-1904)
-**Measured 2026-12-24** (`docs/status/lazpy/1-in-progress/1904-file-states-slow-on-windows.md`): 28 files, 46 MB, copied five times: 0.61 to 1.44 s on the USB disk, 0.03 to 0.04 s on
+**Measured 2026-12-24** (`docs/status/lazpy/5-done/1904-file-states-slow-on-windows.md`): 28 files, 46 MB, copied five times: 0.61 to 1.44 s on the USB disk, 0.03 to 0.04 s on
 the SSD. A file save of the large app: 4.8 s on the USB disk, 0.623 s on the SSD, 0.603 s in memory. So our code adds 0.02 s. Texts:
 1. Lane T, `docs/USING.md`, on states: "A file save copies the SD folder. Put the working folder on an SSD: a file save of a large app took 4.8 s on a USB disk and 0.6 s on an SSD."
 2. Lane M, `docs/research/phase-19-measurements.md`, M1: "unexplained (laz-1904)" becomes "slow on the USB disk (the disk itself, many small files or the virus scan: not
