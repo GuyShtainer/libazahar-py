@@ -49,6 +49,7 @@ Those plans' gates.
 - 2026-12-25 step 13: Guy, asked with that said: "Publish (Recommended)". The pc line of install.ok was written by hand on that word.
 - 2026-12-25 13:39 steps 13 and 14: the tag v1.8.0 is on 19b1225f, 14 files downloaded back equal, public, `main` moved to it.
 - 2026-12-25 13:41 step 15, installs from GitHub: Mac quickstart ok; PC quickstart ok (52 MB, 37 s), both at 19b1225f.
+- 2026-12-25 13:55 step 16: the published texts are on `main` (d9206e09), the branch is deleted on GitHub. test-windows on it is green (Python 3.10 and 3.14). test-windows-live (run 51779501758, optional): 111 passed, 0 failed, 158 skipped, 14 errors in setup (no source-built app there, as on Linux), and the tone row of test_p20_live.py is missing in winlive.txt too; red like its last five runs.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:327`
