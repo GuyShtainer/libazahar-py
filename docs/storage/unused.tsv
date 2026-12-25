@@ -1,3 +1,2 @@
 path	since	why
-.claude/worktrees/p25-c	2026-12-25	merged into p26 (15f870d3), item 2510 done
-runs/p25/quiet-old	2026-12-25	old side of the quiet speed runs, figures in docs/research/phase-19-measurements.md
+.claude/worktrees/_evidence	2026-12-25	copies of upstream source texts that the clean-up tool kept from the merged lane p25-c; goes with the merged lanes p25, p25-i, p26, p26-v after phase 29 measured
