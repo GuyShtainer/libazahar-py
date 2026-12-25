@@ -1452,6 +1452,9 @@ with Emulator("app.3dsx", "runs/back", rewind=Rewind(every=120)) as emu:
 - **Cost** with the small test app and `every=600`, on a Mac with some other load: 0.4 to 0.5 s and 0.25 to 0.37 MB a point, about 700
   frames a second instead of 2700, and 1.2 s to go back 300 frames. Loaded PC and a large app: `docs/research/phase-19-measurements.md`.
   The defaults `every=600, keep=20` are a first choice.
+- **Lighter points (core lazpy.7).** A state is saved into one buffer that starts at the size of the last one, packed
+  in one piece and handed over without a further copy, which is meant to make a point cost less. There is nothing to
+  switch on, and the file format is Azahar's own.
 - **Disk.** Points are in `<workdir>/rewind`, each with a copy of the SD folder. While one is saved the disk holds one
   more than the limits say, and the newest point stays even when it is larger than `max_mb` alone. `close()` deletes
   them; a killed script leaves them, and the next emulator with `rewind=` in that workdir deletes them.

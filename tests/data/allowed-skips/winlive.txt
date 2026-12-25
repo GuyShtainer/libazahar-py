@@ -64,3 +64,4 @@ test_p16_wireless_live.py::test_n17_a_spectator_hears_both_and_sends_nothing => 
 # phases 21 and 23: the camera and NFC app and the files app (devkitARM)
 test_p21_live.py::test_v2_pictures_and_a_tag_go_back_and_are_repeated => ^needs_core: .*testapp-camnfc\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names camnfc_app
 test_p23_live.py::* => ^needs_core: .*testapp-files\.cia is missing .*LAZ_OPTIONAL_INPUTS names files_app
+test_p30_states_live.py::* => ^needs a core with the fault switches on \(a dev build\)
