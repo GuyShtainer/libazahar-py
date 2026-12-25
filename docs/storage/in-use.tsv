@@ -89,3 +89,5 @@ runs/p30	laz-3000 dev core tree of lazpy.7, lane logs	2026-12-25	1.9.0 is public
 runs/p31	laz-3100 release scripts and logs	2026-12-26	1.9.0 is public
 /tmp/libazahar-py-p30-review.md	laz-3000 as-built review	2026-12-26	phase 30 is merged
 /tmp/libazahar-py-p31-prep-report.md	laz-3100 preparation report	2026-12-26	1.9.0 is public
+/tmp/libazahar-py-p30-fix-report.md	laz-3000 fix round report	2026-12-26	phase 30 is merged
+.claude/worktrees/p30s	laz-3000 lighter states on the fixed tree	2026-12-26	phase 30 is merged
