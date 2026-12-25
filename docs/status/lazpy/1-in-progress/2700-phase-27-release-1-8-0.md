@@ -26,6 +26,7 @@ Those plans' gates.
 - 2026-12-25 00:39 lane D (release notes of 1.8.0, sonnet acb4134ea8986dcdf) started from `p26` f32b4e0e, worktree `p27-d`.
 - 2026-12-25 00:41 lane D is read and merged into `p26` (1a1e3337, `docs/reviews/p27-d-report.md`): the notes pass the wording check, one planted fault red. Gaps: Mac core and gates and old states (step 4), Linux and attestations (7), Windows core (8), fresh installs (11). Writes to code ARE in 1.8.0 (the host does them, USING 12a); only the core patch for them was cut, so line 165 of the plan means that patch. STATUS.md on `p26` lacks "No Windows speed figures except the cost of pictures."; main has it and it must survive the merge.
 - 2026-12-25 08:21 clean-up with Guy's word "Move to Trash (Recommended)": of the 52 waiting rows, 15 are still used by gates, tests or releases and stay with a new owner; the rest and five old parts of runs/p9 go to the Trash.
+- 2026-12-25 10:09 1.7.0 is public and its last texts are pushed (b8d94afd), so step 1 is open. Checked: `p26` 15f870d3 holds `p25` and `p26-v` and not 986afbdd; a trial merge into `main` (nothing written) conflicts only in README.md and docs/storage/in-use.tsv. From the merge until step 14 nobody pushes `main`. runs/p27 against runs/p24: the ok files of p27 hold only HEAD, not the digest of SHA256SUMS; p3.py there must be checked against the texts after the merge.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:327`

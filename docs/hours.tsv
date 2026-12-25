@@ -866,3 +866,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-25	laz-2400 asset audit of the staged release	phase-24	a4c9a8eece8e5fb0c	opus	review	process	08:29	08:33	0.07	transcript
 2026-12-25	laz-2400 staging, checks, fresh installs on both machines, wind-down	phase-24	main	opus	main	build	08:21	09:16	0.92	date
 2026-12-25	laz-2400 published, installs from GitHub, texts and records	phase-24	main	opus	main	process	09:57	10:07	0.18	date
+2026-12-25	laz-2700 scripts compared, preconditions and trial merge	phase-27	main	opus	main	process	10:07	10:09	0.03	date
