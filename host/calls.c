@@ -18,7 +18,7 @@
 
 #define RING_PATH_MAX 1024u
 
-static void *ring;                      /* the mapping the core writes into, NULL while the log is off */
+static void *ring;                      /* the mapping of the last ring file, kept while the log is off */
 static char ring_path[RING_PATH_MAX];
 
 /* a new, empty ring file of the ring's size, mapped; NULL on failure */
@@ -68,12 +68,8 @@ int azh_calls_watch(const char *path, int32_t mode)
         return azh_fail(AZH_E_ARG, "azh_calls_watch: a value or a size is out of range");
     }
     if (mode == AZH_CALLS_OFF) {
-        rc = azh__calls_core_watch("azh_calls_watch", NULL, 0u, AZH_CALLS_OFF);
-        if (rc == AZH_OK) {
-            ring_unmap(ring);           /* the file stays, with its rows */
-            ring = NULL;
-        }
-        return rc;
+        /* the mapping stays: switching on again for the same file finds its rows */
+        return azh__calls_core_watch("azh_calls_watch", NULL, 0u, AZH_CALLS_OFF);
     }
     /* a second watch of the same file keeps the mapping, so the rows stay */
     if (ring == NULL || strcmp(path, ring_path) != 0) {
@@ -94,4 +90,17 @@ int azh_calls_watch(const char *path, int32_t mode)
     }
     assert(rc != AZH_OK || ring != NULL);
     return rc;
+}
+
+void azh__calls_close(void)
+{
+    if (ring != NULL) {                 /* refused on a stopped or dead core, which writes no more */
+        (void)azh__calls_core_watch("azh_close", NULL, 0u, AZH_CALLS_OFF);
+    }
+}
+
+void azh__calls_drop(void)
+{
+    ring_unmap(ring);                   /* the file stays, with its rows */
+    ring = NULL;
 }

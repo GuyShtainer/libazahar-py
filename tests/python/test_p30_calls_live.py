@@ -1,5 +1,5 @@
-"""The call log on a real core (phase 30, rows C1 to C4): one boot of the test app, which makes two refused requests at
-its frame 60, starts a thread that sleeps over and over and hangs its main thread, both at its frame 100. The rows run
+"""The call log on a real core (phase 30, rows C1 to C4): one boot of the test app, which at its frame 60 makes two
+refused requests and three calls nothing implements and starts a thread that sleeps once and spins, then starts a thread that sleeps over and over and hangs its main thread, both at its frame 100. The rows run
 in file order on that one boot; C4 kills the worker."""
 from __future__ import annotations
 
@@ -15,7 +15,8 @@ from conftest import need_source_app
 from libazahar import Emulator, HostCrashed, HostError, _calls
 
 C1_FRAME, C2_FRAME, BATTERY = 90, 400, 3
-WAIT_SYNCH_1, SEND_SYNC = 0x24, 0x32
+SLEEP, WAIT_SYNCH_1, SEND_SYNC = 0x0A, 0x24, 0x32
+SPIN_SLEEP_NS, NO_COMMAND = 1234567, 0x07FF0000
 
 
 class Run:
@@ -73,8 +74,25 @@ def test_c1_rows_say_what_the_app_sent_and_got(run: Run) -> None:
     refused = {(c.kind, c.svc, c.result): c for c in run.rows if c.status == "done" and c.result & 0x8000_0000}
     assert ("svc", SEND_SYNC, none) in refused, str(run.rows)
     assert ("service", SEND_SYNC, closed) in refused, str(run.rows)
-    left = [c for c in run.rows if c.thread == run.main_thread() and c.kind == "service" and c.status != "done"]
+    left = [c for c in run.rows
+            if c.thread == run.main_thread() and c.kind == "service" and c.status not in ("done", "not_implemented")]
     assert not left, "\n".join(map(str, left))
+
+
+def test_c1_a_call_azahar_does_not_implement_says_so(run: Run) -> None:
+    unknown = [c for c in run.rows if c.status == "not_implemented"]
+    service = [(c.port, c.function or c.request[0]) for c in unknown if c.kind == "service"]
+    # the first is the app's own start: Azahar has no handler for it and answers success
+    assert service == [("ptm:sysm", "ConfigureNew3DSCPU"), ("ptm:u", NO_COMMAND)], str(run.rows)
+    assert sorted(c.svc for c in unknown if c.kind == "svc") == [0x04, 0xFF], str(run.rows)
+    assert all(str(c).endswith("not implemented") and "->" not in str(c) for c in unknown), unknown
+
+
+def test_c1_a_thread_that_woke_and_spins_is_not_waiting(run: Run) -> None:
+    sleeps = [c for c in run.rows if c.kind == "svc" and c.svc == SLEEP and c.request[0] == SPIN_SLEEP_NS]
+    assert len(sleeps) == 1, str(run.rows)
+    assert sleeps[0].status == "unseen", str(sleeps[0])
+    assert sleeps[0].thread not in [wait.thread for wait in _calls.waiting(run.workdir)]
 
 
 def test_c2_a_hang_shows_the_call_it_waits_in(run: Run) -> None:
@@ -104,6 +122,16 @@ def test_c3_a_load_and_a_reset_leave_marks_and_one_binding(run: Run) -> None:
     # bound twice, the second callback would close the first one's row as "result not seen"
     twice = [c for c in rows[start:] if c.kind == "service" and c.status == "unseen"]
     assert not twice, "\n".join(map(str, twice[:10]))
+
+
+def test_c3_off_and_on_again_keeps_the_rows(run: Run) -> None:
+    kept = _calls.last(run.workdir, 1)[0]
+    run.emu.calls.watch(False)
+    run.emu.run(2)
+    run.emu.calls.watch(True)
+    run.emu.run(1)
+    rows = _calls.last(run.workdir, 4096)
+    assert (kept.number, kept.frame, kept.thread) in [(c.number, c.frame, c.thread) for c in rows], f"gone: {kept}"
 
 
 def test_c4_a_dead_worker_leaves_calls_txt(run: Run) -> None:

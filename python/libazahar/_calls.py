@@ -35,7 +35,7 @@ _THREADS_AT = _ROWS_AT + _ROWS * _ROW.size
 RING_BYTES = _THREADS_AT + _THREADS * _ENTRY_BYTES
 
 _KINDS = {1: "service", 2: "svc", 3: "mark"}
-_STATUSES = {1: "done", 2: "waiting", 3: "unseen", 4: "before_log"}
+_STATUSES = {1: "done", 2: "waiting", 3: "unseen", 4: "before_log", 5: "not_implemented"}
 _ENTRY_LIVE = 1
 _WAITING_THREAD = range(2, 8)
 _THREAD_NAMES = ("running", "ready", "wait_arbiter", "wait_sleep", "wait_ipc", "wait_synch_any", "wait_synch_all",
@@ -44,7 +44,7 @@ _SUMMARIES = {0: "success", 1: "nothing happened", 2: "would block", 3: "out of 
               5: "invalid state", 6: "not supported", 7: "invalid argument", 8: "wrong argument", 9: "canceled",
               10: "status changed", 11: "internal"}
 _SVC_NAMES = dict((int(number, 16), name) for number, name in (item.split(":") for item in (
-    "01:ControlMemory 02:QueryMemory 08:CreateThread 09:ExitThread 0A:SleepThread 0B:GetThreadPriority "
+    "01:ControlMemory 02:QueryMemory 03:ExitProcess 08:CreateThread 09:ExitThread 0A:SleepThread 0B:GetThreadPriority "
     "0C:SetThreadPriority 11:GetCurrentProcessorNumber 12:Run 13:CreateMutex 14:ReleaseMutex 15:CreateSemaphore "
     "16:ReleaseSemaphore 17:CreateEvent 18:SignalEvent 19:ClearEvent 1A:CreateTimer 1B:SetTimer 1C:CancelTimer "
     "1D:ClearTimer 1E:CreateMemoryBlock 1F:MapMemoryBlock 20:UnmapMemoryBlock 21:CreateAddressArbiter "
@@ -55,7 +55,10 @@ _SVC_NAMES = dict((int(number, 16), name) for number, name in (item.split(":") f
     "3D:OutputDebugString 47:CreatePort 48:CreateSessionToPort 49:CreateSession 4A:AcceptSession "
     "4F:ReplyAndReceive 50:BindInterrupt 51:UnbindInterrupt 52:InvalidateProcessDataCache "
     "53:StoreProcessDataCache 54:FlushProcessDataCache 55:StartInterProcessDma 56:StopDma 57:GetDmaState "
-    "70:ControlProcessMemory 75:CreateProcess 76:TerminateProcess 7D:QueryProcessMemory").split()))
+    "70:ControlProcessMemory 75:CreateProcess 76:TerminateProcess 7D:QueryProcessMemory 90:ConvertVaToPa").split()))
+# The system calls that return no Result (Azahar's svc.cpp declares them so): ExitProcess, ExitThread, SleepThread,
+# GetCurrentProcessorNumber, GetSystemTick, Break, OutputDebugString, ConvertVaToPa. r0 is no result code there.
+_NO_RESULT = frozenset((0x03, 0x09, 0x0A, 0x11, 0x28, 0x3C, 0x3D, 0x90))
 
 Request = Callable[..., Any]
 
@@ -67,8 +70,10 @@ def _text(raw: bytes) -> str:
 @dataclass(frozen=True)
 class Call:
     """One row: a service request, a system call or a mark. ``status`` is ``done``, ``waiting``, ``unseen`` (it came
-    back after a wait, its result was not seen) or ``before_log`` (the thread waited before the log began, which call
-    is not known). ``request`` and ``answer`` hold the first 8 words; the ``_count``s are the true numbers."""
+    back after a wait, its result was not seen), ``before_log`` (the thread waited before the log began, which call
+    is not known) or ``not_implemented`` (Azahar has no handler for it: nothing was done, and ``result`` means
+    nothing). Some system calls return no result (SleepThread, GetSystemTick): ``result`` means nothing there either.
+    ``request`` and ``answer`` hold the first 8 words; the ``_count``s are the true numbers."""
 
     number: int
     frame: int
@@ -103,8 +108,12 @@ class Call:
             name, what = f"svc 0x{self.svc:02X}", _SVC_NAMES.get(self.svc, "?")
         if self.status == "waiting":
             end = f"waiting, {max(self.now - self.frame, 0)} frames"
+        elif self.kind == "svc" and self.svc in _NO_RESULT and self.status in ("done", "unseen"):
+            end = "returned, no result"
         elif self.status == "unseen":
             end = "returned, result not seen"
+        elif self.status == "not_implemented":
+            end = "not implemented"
         else:
             end = f"-> 0x{self.result:08X}"
             if self.result & 0x8000_0000:
@@ -247,10 +256,13 @@ def write_text(workdir: Union[str, Path]) -> Optional[Path]:
 def forget(workdir: Union[str, Path]) -> None:
     """Delete an earlier boot's ``calls.ring`` and ``calls.txt``."""
     for name in (RING_NAME, TEXT_NAME):
+        path = Path(workdir) / name
         try:
-            (Path(workdir) / name).unlink()
+            path.unlink()
         except FileNotFoundError:
             pass
+        except PermissionError as exc:      # Windows: a mapped or open file cannot be deleted
+            raise HostError(f"cannot delete {path}: another program holds it open") from exc
 
 
 def mode_of(calls: Union[bool, str, None]) -> int:

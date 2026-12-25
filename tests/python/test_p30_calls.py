@@ -1,10 +1,12 @@
-"""The call log's reader on a ring file written here (phase 30, row C5): no emulator."""
+"""The call log's reader on a ring file written here (phase 30, row C5) and on rows built here: no emulator."""
 from __future__ import annotations
 
 import struct
 from pathlib import Path
 
-from libazahar import _calls
+import pytest
+
+from libazahar import HostError, _calls
 
 ROWS, THREADS = 4096, 64
 HEAD = struct.Struct("<IIQQI9I")
@@ -58,3 +60,25 @@ def test_c5_calls_txt_starts_with_the_warning(tmp_path: Path) -> None:
     assert str(_calls.last(tmp_path, 1)[0]) in lines
     _calls.forget(tmp_path)
     assert not path.exists() and not (tmp_path / "calls.ring").exists()
+
+
+def test_a_system_call_without_a_result_prints_none() -> None:
+    for status, end in (("done", "returned, no result"), ("unseen", "returned, no result"),
+                        ("waiting", "waiting, 0 frames")):
+        tick = _calls.Call(0, 598, 598, "svc", 1, 3, status, 0x28, 0xC8804478, (), 0, (), 0, "", "", "")
+        assert str(tick) == f"frame 598  thread 3  svc 0x28   GetSystemTick        {end}"
+
+
+def test_an_unimplemented_row_prints_no_result() -> None:
+    call = _calls._call(row(0, 3, status=5), 0, NOW)
+    assert call.status == "not_implemented"
+    assert str(call) == "frame 598  thread 3  fs:USER    OpenFile             not implemented"
+
+
+def test_forget_names_the_file_it_cannot_delete(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def held(path: Path) -> None:
+        raise PermissionError(13, "held")
+
+    monkeypatch.setattr(Path, "unlink", held)
+    with pytest.raises(HostError, match="calls.ring: another program holds it open"):
+        _calls.forget(tmp_path)

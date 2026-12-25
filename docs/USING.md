@@ -134,7 +134,7 @@ given. The keys:
 | `mute` | the whole set of muted voices: `0,3`, or `none` |
 | `cheat:NAME` (`cheat:#N` is by index) | `on` or `off` |
 | `freeze:TARGET` | `HEX` (1 to 64 bytes in memory order, no `0x`) or `off` |
-| `textures` | `on` or `off`: the watch of section 12q |
+| `textures` | `on` or `off`: the watch of section 12q; `off` also stops the draw list (section 12v) |
 | `calls` | `on`, `off` or `services`: the call log of section 12u (from 1.9.0; core lazpy.7) |
 | `draws` | `on` or `off`: the draw list of section 12v (from 1.9.0; core lazpy.7); `on` also switches `textures` on |
 
@@ -1788,18 +1788,24 @@ frame 598  thread 12  svc 0x24   WaitSynchronization1 waiting, 2 frames
 ```
 
 - `calls=True` logs service requests and system calls; `calls="services"` the service requests only (and refused ones).
-  `emu.calls.watch(False)` stops it. Calls made before the log began are not in it.
+  `emu.calls.watch(False)` stops it; switching it on again in the same work folder keeps the rows. Calls made before the
+  log began are not in it.
 - The log holds the newest 4096 rows; `last(n)` says how many older rows were lost. An app that makes thousands of system
   calls a frame fills it within a few frames: use `calls="services"`.
 - `waiting()` lists the threads that wait, each with its last call, as of the last frame, state load or reset. A thread
   that already waited when the log began says that its call is not known. The table holds 64 threads.
 - A state load and a reset leave a mark row and keep the older rows.
+- `not implemented`: Azahar has no handler for this service command or, with `calls=True`, for this system call number.
+  Nothing was done, and no result is shown; to the app a service command looks like it succeeded. Ordinary apps make
+  such calls too: the test app's start has `ptm:sysm ConfigureNew3DSCPU`.
+- A system call that returns no result (`SleepThread`, `GetSystemTick`) says `returned, no result`.
 - `calls.ring` and `calls.txt` are deleted at the next boot in that work folder.
 - `python -m libazahar run APP --calls` and the live verbs are in sections 2a and 2b.
 - **Not there:** the contents of buffers, a stop at a chosen call, and calls made before the log was on.
 - **Tested** on the real core on a Mac with the test app: the request and answer words, a refused call, a hang, a state
-  load, a reset, `calls.txt` after a dead worker, `calls="services"`, `run --calls` and the live verbs. **Not tested:**
-  an app that restarts itself and calls Azahar does not implement.
+  load, a reset, `calls.txt` after a dead worker, `calls="services"`, `run --calls`, the live verbs, an unknown service
+  command, two unknown system call numbers and a thread that sleeps once and then spins. **Not tested:** an app that
+  restarts itself.
 
 ## 12v. The draw list
 
@@ -1825,8 +1831,9 @@ with Emulator("app.3dsx", "runs/draws") as emu:
 - `watch(draws=True)` also switches the texture list on (section 12q); `watch(False)` stops both.
 - Inside a frame that a debug stop holds open, `draws()` raises `StateError`. Without `watch(draws=True)` it raises
   `StateError` too.
-- **Tested** on the real core on a Mac with the test app: 14 textured quads and 2 depth quads, in order. **Not tested:**
-  fills, copies and texture copies, vertices sent one by one, indexed draws on the fast path, geometry-shader draws, more
+- **Tested** on the real core on a Mac with the test app, in order: 4 fills, 19 draws (14 textured quads and 2 depth
+  quads among them) and 2 screen copies. **Not tested:**
+  texture copies, vertices sent one by one, indexed draws on the fast path, geometry-shader draws, more
   than 2048 rows and the empty frame of a 30 frames a second app.
 
 ## 12. The Gen3D mapping

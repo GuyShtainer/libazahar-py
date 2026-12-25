@@ -337,8 +337,10 @@ int azh_close(void)
 {
     azh__events_drop();                 /* ABI 11 */
     azh__net_drop();                    /* ABI 11: no call to the core: it is going away */
+    azh__calls_close();                 /* ABI 13 */
     azh__controls_forget();             /* ABI 12: nothing is kept */
     teardown();
+    azh__calls_drop();                  /* ABI 13 */
     return AZH_OK;
 }
 
