@@ -880,3 +880,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-25	laz-2700 installs checked, publishing, follow-up texts	phase-27	main	opus	main	process	13:01	13:41	0.67	date
 2026-12-25	laz-2800 plan of 1.9.0, rev 0	phase-28	a6325bb7c70a1577a	opus	plan	process	16:46	16:55	0.15	duration
 2026-12-25	laz-2800 brief, review order; old copies cleaned on Mac and PC	phase-28	main	opus	main	process	16:46	16:55	0.15	date
+2026-12-25	laz-2800 review of the plan	phase-28	a35bfd98f14cb3026	opus	review	process	16:55	17:03	0.13	duration
+2026-12-25	laz-2800 Guy's choices, storage map, revision order	phase-28	main	opus	main	process	16:56	17:03	0.12	date
