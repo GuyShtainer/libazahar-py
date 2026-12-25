@@ -58,7 +58,8 @@ fi
 DOWNLOADED=0
 if [ ! -f "$TARBALL" ]; then
   say "fetch $URL"
-  curl -fsSL --retry 2 -o "$TARBALL.part" "$URL" || die "download failed"
+  # the file is looked at too: macOS's curl 8.14.1 with --retry can exit 0 after a failed download
+  { curl -fsSL --retry 2 -o "$TARBALL.part" "$URL" && [ -s "$TARBALL.part" ]; } || die "download failed"
   mv "$TARBALL.part" "$TARBALL"
   DOWNLOADED=1
 fi

@@ -140,7 +140,7 @@ jobs:
         env:
           LAZ_REQUIRE_EMULATOR: "1"
           # a runner cannot make these: the probe and source test apps need devkitARM, and no older core is fetched here
-          LAZ_OPTIONAL_INPUTS: "probe_app camnfc_app uds_app sdopen_app files_app old_core old4_core old5_core source_app"
+          LAZ_OPTIONAL_INPUTS: "probe_app camnfc_app uds_app sdopen_app files_app old_core old4_core old6_core source_app"
           # the default older core is the file just built, which is not older: name one that is not there
           LAZ_CORE_OLD: "/nonexistent/no-lazpy2-core"
         run: |

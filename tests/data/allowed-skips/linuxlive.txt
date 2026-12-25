@@ -1,5 +1,5 @@
 # Skips the Linux CI live job (ubuntu-24.04, software Vulkan, pytest -m slow, LAZ_REQUIRE_EMULATOR=1,
-# LAZ_OPTIONAL_INPUTS="probe_app camnfc_app uds_app sdopen_app files_app old_core old4_core old5_core source_app") may show. Read by
+# LAZ_OPTIONAL_INPUTS="probe_app camnfc_app uds_app sdopen_app files_app old_core old4_core old6_core source_app") may show. Read by
 # tools/skips_check.py --list linuxlive. Format as fast.txt: <file>::<test name, no [params]> => <regex the skip message
 # must match>; * matches any name. Anything else that skips fails the check. Lines that never show up do no harm.
 # Checked by the first Linux run that reached these tests (2026-12-23): 133 skips. The reasons are those of winlive.txt
@@ -17,7 +17,7 @@ test_live_session_live.py::test_probe_fault_ends_session => ^needs_core: .*testa
 
 # no lazpy.2 core on a runner
 test_exact_inputs_live.py::* => ^needs_core: .*is missing \(set LAZ_CORE_OLD to a lazpy\.2 core\).*LAZ_OPTIONAL_INPUTS names old_core
-test_state_cores_live.py::* => ^needs_core: .*is missing \(set LAZ_CORE_OLD5 to the kept lazpy\.5 core\).*LAZ_OPTIONAL_INPUTS names old5_core
+test_state_cores_live.py::* => ^needs_core: .*is missing \(set LAZ_CORE_OLD6 to the kept lazpy\.6 core\).*LAZ_OPTIONAL_INPUTS names old6_core
 
 # no tone app (make testapp-tone needs devkitARM)
 test_audio_live.py::* => ^needs .*testapp-tone\.3dsx: run make testapp-tone
