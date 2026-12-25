@@ -19,6 +19,7 @@ from libazahar import Emulator
 pytestmark = pytest.mark.slow
 
 REPO = Path(__file__).resolve().parents[2]
+ROWS = 25                                               # every row of the frame: 4 fills, 19 draws, 2 screen copies
 FORMATS = ("RGBA8", "RGB8", "RGB5A1", "RGB565", "RGBA4", "IA8", "RG8", "I8", "A8", "IA4", "I4", "A4", "ETC1", "ETC1A4")
 
 
@@ -79,9 +80,9 @@ def test_d1_fills_and_copies(d1: Dict[str, Any]) -> None:
     kinds = [row.kind for row in rows]
     assert kinds == ["fill"] * 4 + ["draw"] * (len(rows) - 6) + ["copy"] * 2, rows
     assert [row.screen for row in rows[-2:]] == ["bottom", "top"]
-    assert [row.number for row in rows] == list(range(len(rows))) and rows.dropped == 0
+    assert [row.number for row in rows] == list(range(ROWS)) and rows.dropped == 0
 
 
 def test_d1_after_a_load(d1: Dict[str, Any]) -> None:
     assert d1["first_before"] == () and d1["again_before"] == ()
-    assert d1["again"] == d1["first"] and d1["first"]
+    assert d1["again"] == d1["first"] and len(d1["first"]) == ROWS
