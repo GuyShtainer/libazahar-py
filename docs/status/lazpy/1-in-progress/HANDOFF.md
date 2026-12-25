@@ -6,7 +6,7 @@ As of: 2026-12-25 18:07 (main loop; v1.8.0 is public since 2026-12-25 13:39, tag
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-3000 step 4: live verbs, `run --calls`, protocol 10, guide, row V1 | worktree p30 | a146774197f3b5330 | report at /tmp/libazahar-py-p30-step4-report.md |
+| laz-3000 step 5: as-built review (opus), then one fix round | read-only on p30 | main | review at /tmp/libazahar-py-p30-review.md |
 | laz-3000 row S1 on a quiet Mac (runs/p30/s1q.sh, result in runs/p30/s1q/out.log) | runs/p30/s1q | main | one quiet run is judged, or 08:00 |
 
 ## Next steps, in order
