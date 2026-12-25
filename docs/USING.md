@@ -29,6 +29,11 @@ and sound files (sections 12q to 12s) are new in 1.8.0 and promised from 1.8.0, 
 The calls that need core lazpy.6 raise `NeedsLazpyCore` on an older one. v1.7.0's host refuses a lazpy.6 core, so use the 1.8.0 Python and host with it. They have been tested on a Mac and
 one Windows PC with this project's own test apps; Linux not yet; no real 3DS. Not every call is covered: the sections say what is not
 tested on the real core.
+The call log, the draw list, the live verbs `calls` and `draws`, `set calls=` and `draws=` and `run --calls` (sections
+12u, 12v, 2a and 2b) are new in 1.9.0 and promised from 1.9.0. They need core lazpy.7; an older core raises
+`NeedsLazpyCore`. v1.8.0's host refuses a lazpy.7 core, so use the 1.9.0 Python and host with it. They have been tried
+with development cores on a Mac and one Windows PC with this project's own test app; Linux not yet; no real 3DS. The
+sections say what is not tested.
 
 ## 1. Install
 
@@ -130,15 +135,15 @@ given. The keys:
 | `cheat:NAME` (`cheat:#N` is by index) | `on` or `off` |
 | `freeze:TARGET` | `HEX` (1 to 64 bytes in memory order, no `0x`) or `off` |
 | `textures` | `on` or `off`: the watch of section 12q |
-| `calls` | `on`, `off` or `services`: the call log of section 12u (core lazpy.7) |
-| `draws` | `on` or `off`: the draw list of section 12v (core lazpy.7); `on` also switches `textures` on |
+| `calls` | `on`, `off` or `services`: the call log of section 12u (from 1.9.0; core lazpy.7) |
+| `draws` | `on` or `off`: the draw list of section 12v (from 1.9.0; core lazpy.7); `on` also switches `textures` on |
 
 The line is cut at its last `=`. Every pair is checked before the first is applied (an unknown key or a bad value, a
 cheat that is not loaded, a freeze target that does not resolve, `off` for something not frozen): exit 2, and the
 message names the pair. A pair the emulator refuses at its frame, such as `power=press` with the lid closed, ends the
 run with its error, and the message lists the pairs already applied. The calls behind the keys are in sections 12i, 12o,
 12p and 14a, with their limits. `--record FILE` films the run (`Emulator.record`, section 12j; `.mp4 .mkv .mov .webm`
-need ffmpeg, `.png` needs none). `--calls` logs the calls the app makes to the system from the first frame
+need ffmpeg, `.png` needs none). `--calls` (from 1.9.0) logs the calls the app makes to the system from the first frame
 (`--calls services`: service requests only; section 12u) and writes the newest ones to `calls.txt` in the work folder:
 the line `calls: PATH`, or the `--json` key `calls_path`. **The log hides nothing: read it before you share it.**
 `--username NAME` (1 to 10 characters; not with `--state` or `--keyboard-text`),
@@ -296,7 +301,7 @@ exit 2 and the restart text.
   gone. `start --rewind` keeps rewind points with `Emulator`'s defaults (`Rewind(every=600, keep=20, max_mb=1024)`);
   `--rewind=EVERY,KEEP,MB` sets them. Not with `--mic`.
 
-**The call log and the draw list (protocol 10, core lazpy.7).** `set NAME calls=on` (or `calls=services`) starts the
+**The call log and the draw list (protocol 10, core lazpy.7; from 1.9.0).** `set NAME calls=on` (or `calls=services`) starts the
 call log and `calls NAME [--last N]` (default 20) returns the newest rows (`calls`), the threads that wait (`waiting`),
 `lost`, `skipped`, `threads_over` and the same as lines (`text`; `--plain` prints them). It reads the log's file, so it
 also works while the session is stopped. `set NAME draws=on`, a frame, then `draws NAME` returns `draws`, `dropped` and
@@ -1758,7 +1763,7 @@ There is no live command and no `run` flag for these options; they are `options=
 
 ## 12u. The call log
 
-Core lazpy.7. What did the app ask the system for, what did it get back, and what is it still waiting for?
+New in 1.9.0, core lazpy.7. What did the app ask the system for, what did it get back, and what is it still waiting for?
 
 **The log hides nothing, and there is no option to hide anything.** It shows what the app and the system exchange: the
 profile's user name and friend key, the console's number, content seeds, step counts, title numbers and file paths. They
@@ -1799,7 +1804,7 @@ frame 598  thread 12  svc 0x24   WaitSynchronization1 waiting, 2 frames
 
 ## 12v. The draw list
 
-Core lazpy.7. Something is wrong on the screen: what did the frame draw, where to, and with which textures?
+New in 1.9.0, core lazpy.7. Something is wrong on the screen: what did the frame draw, where to, and with which textures?
 
 ```python
 from libazahar import Emulator
@@ -2001,7 +2006,7 @@ build variables below may change in a minor release:
 | `LAZ_FFMPEG` | the ffmpeg that `record` starts for video files (section 12j; new in 1.7.0) | the first on `PATH` | Python |
 | `LAZ_PNG_LEVEL` | PNG compression, 0 to 9 (a bad value gives 1) | 1 | host |
 | `LAZ_LOG_LEVEL` | `host.log` threshold: `debug`, `info`, `warn`, `error` (or 0 to 3) | `info` | host |
-| `LAZ_ANY_CORE` | `1` accepts any core version | unset: only the stock core (`2126.2`, or `219d743` as Azahar's Windows build names it) and our core (`2126.2-lazpy.1` to `2126.2-lazpy.6`; this release's is `lazpy.6`) | host |
+| `LAZ_ANY_CORE` | `1` accepts any core version | unset: only the stock core (`2126.2`, or `219d743` as Azahar's Windows build names it) and our core (`2126.2-lazpy.1` to `2126.2-lazpy.7`; this release's is `lazpy.7`) | host |
 | `MVK_CONFIG_LOG_LEVEL` | MoltenVK's log level | 1 | host |
 | `LAZ_STATE_ANY_APP` | `1` loads a state made with another build of the app | unset | host |
 
@@ -2106,6 +2111,7 @@ Windows 10, an NVIDIA GPU. Windows 11 and AMD and Intel GPUs are untested.
 | Thread registers (`emu.threads()`) | lazpy.2 only (lazpy.1: `NeedsLazpyCore`) | `NeedsLazpyCore` |
 | Lid, battery, POWER, 3D slider, steps, cycles (section 12o) | lazpy.6 (older: `NeedsLazpyCore`) | `NeedsLazpyCore` |
 | Voices, textures, physical memory, cheat switches (sections 12p, 14a) | lazpy.6 (older: `NeedsLazpyCore`) | `NeedsLazpyCore` |
+| Call log, draw list (sections 12u, 12v) | lazpy.7 (older: `NeedsLazpyCore`) | `NeedsLazpyCore` |
 | Exact repeats | yes (gated) | no: recorded as a difference only |
 | Poll-exact movies | our core exports it; the host and Python do not use it | no |
 | Option profile | `core/options-lazpy.txt` first (section 14) | the default profile only |
@@ -2114,7 +2120,8 @@ States move between the two cores both ways in the gate, but a state may not loa
 refuses a lazpy.6 core.
 A state written on lazpy.5 loads on lazpy.6 and the other way round, with the same frame count and screens 120 frames on
 (tested on a Mac with the test app, lid open, no control set). A state saved while the app sleeps is another matter
-(section 12o). That v1.6.0's host refuses lazpy.6 comes from its list of versions and is not tested.
+(section 12o). That v1.6.0's host refuses lazpy.6 comes from its list of versions and is not tested. v1.8.0's host refuses a lazpy.7
+core, for the same reason.
 
 ## 17. Getting our core
 
@@ -2130,8 +2137,9 @@ patches; `core/OPENSSL.md` covers OpenSSL. The core needs macOS 15 or later (cor
 lazpy.1 header said 11.0, although its OpenSSL already needed 15). An older lazpy core
 loads too; a call it does not have raises `NeedsLazpyCore`, which names the core it needs.
 
-The core of 1.8.0 is lazpy.6. Use the host and the Python package of the same release with it.
-Core lazpy.6 has been tested on a Mac and one Windows PC with this project's own test apps; no real 3DS. On Linux it was built and
+The core of 1.9.0 is lazpy.7. Use the host and the Python package of the same release with it.
+The calls new in lazpy.7 have been tried with development cores only, on a Mac and one Windows PC.
+Core lazpy.6, the core of 1.8.0, was tested on a Mac and one Windows PC with this project's own test apps; no real 3DS. On Linux it was built and
 run in CI only, without its new calls.
 
 ## 18. Contributors
@@ -2293,7 +2301,7 @@ Evidence on failure and parent death:
 Audio (section 12b):
 - `run(frames, *, ..., audio=False)` and `run_until(file, text, max_frames, *, ..., audio=False)`: with `audio=True` the batch's audio is kept in `RunResult.audio` and `RunResult.audio_rate`. Both are keyword-only argument and field names new in 1.2.0; the host's `azh_audio_capture` and `azh_audio_info` are in `docs/HOST-API.md`.
 
-The call log and the draw list (sections 12u and 12v; core lazpy.7):
+The call log and the draw list (sections 12u and 12v; core lazpy.7; from 1.9.0):
 - `Emulator(..., calls=True | "services")`, `emu.calls.watch(calls=True)`, `emu.calls.last(n=20)` (a list of `Call`) and
   `emu.calls.waiting()` (a list of `ThreadWait`). **The log hides nothing.**
 - `emu.gpu.watch(draws=True)`, then `emu.gpu.draws()`: a tuple of `Draw`, with `.dropped`.
@@ -2312,4 +2320,4 @@ Live sessions (section 2b; `from libazahar import live`, a lazy import; `Session
 - `SessionEnded`: the session is not running; `.name`, `.end`. `SessionNotFound`: no session of that name.
 
 Command line (section 2a):
-- `python -m libazahar doctor` and `python -m libazahar run APP --frames N [--inputs FILE] [--shot F ...] [--state P] [--save P] [--json] [--workdir DIR] [--sd-seed DIR] [--timeout S] [--elf PATH] [--watch TARGET:WORDS ...] [--watch-every N] [--camera [WHICH=]FILE ...] [--camera-at FRAME:[WHICH=]FILE|none ...] [--nfc FILE] [--nfc-at FRAME:FILE|none ...] [--nfc-out FILE] [--set FRAME:KEY=VALUE ...] [--record FILE] [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--calls [services]]`; `python -m libazahar make-test-tag OUT [--serial N] [--name TEXT] [--character N] [--app-id N]`. All take `--help`. The module `libazahar._cli` is private; the commands, their flags, the `--json` keys (`ok`, `exit_code`, `workdir`, `result`, `saved`, `save_dir` (from 1.8.0), `calls_path` (with `--calls`), `error`) and the exit codes of section 3 are the promise.
+- `python -m libazahar doctor` and `python -m libazahar run APP --frames N [--inputs FILE] [--shot F ...] [--state P] [--save P] [--json] [--workdir DIR] [--sd-seed DIR] [--timeout S] [--elf PATH] [--watch TARGET:WORDS ...] [--watch-every N] [--camera [WHICH=]FILE ...] [--camera-at FRAME:[WHICH=]FILE|none ...] [--nfc FILE] [--nfc-at FRAME:FILE|none ...] [--nfc-out FILE] [--set FRAME:KEY=VALUE ...] [--record FILE] [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--calls [services]]` (`--calls` from 1.9.0); `python -m libazahar make-test-tag OUT [--serial N] [--name TEXT] [--character N] [--app-id N]`. All take `--help`. The module `libazahar._cli` is private; the commands, their flags, the `--json` keys (`ok`, `exit_code`, `workdir`, `result`, `saved`, `save_dir` (from 1.8.0), `calls_path` (with `--calls`, from 1.9.0), `error`) and the exit codes of section 3 are the promise.

@@ -3,7 +3,7 @@
 For C users, and for anyone reading the Python layer's worker. The Python layer (`python/libazahar/`) calls this
 library through `ctypes`; `docs/USING.md` is the guide to the Python side. The promise: the host and the Python layer
 are one unit and ship together, so the layout and the Python-to-host calls are checked at load time and may change in a
-1.x release (each change bumps `AZH_ABI_VERSION`, now 12); the C promise is at source level: the names, argument orders
+1.x release (each change bumps `AZH_ABI_VERSION`, now 13); the C promise is at source level: the names, argument orders
 and meanings of the `azh_*` functions and `AZH_*` constants in `host/azhost.h` do not change in 1.x, and struct
 layouts may grow.
 
@@ -15,7 +15,7 @@ pass to `azh_open`), MoltenVK, and the headers `tools/fetch.sh` puts in `vendor/
 
 ## The ABI version and the layout
 
-`AZH_ABI_VERSION` is 12 (`host/azhost.h`). `azh_abi_layout_sized(out, size)` fills an `azh_layout` with the size of every
+`AZH_ABI_VERSION` is 13 (`host/azhost.h`). `azh_abi_layout_sized(out, size)` fills an `azh_layout` with the size of every
 struct, the map's size and offsets, and one `fields[]` row (name, offset, size) per struct member. `size` is the caller's
 own `sizeof(azh_layout)`: any other size is `AZH_E_ARG` with both sizes in the text, and nothing is written. A caller checks
 the rows against its own view at load time, as `python/libazahar/_abi.py` does, and refuses a host whose layout differs.
@@ -89,6 +89,9 @@ error.
 | `azh_cheat_count` | (ABI 12, core lazpy.6) the number of loaded cheats | `host/azhost.h` |
 | `azh_cheat_get` | (ABI 12, core lazpy.6) a cheat's name and switch | `host/azhost.h` |
 | `azh_cheat_set` | (ABI 12, core lazpy.6) switches a cheat on or off | `host/azhost.h` |
+| `azh_calls_watch` | (ABI 13, core lazpy.7) starts or stops the log of the calls the app makes to the system, in a ring file the host maps | `host/azhost.h` |
+| `azh_draw_watch` | (ABI 13, core lazpy.7) starts or stops the list of each frame's draws, fills and copies | `host/azhost.h` |
+| `azh_draw_list` | (ABI 13, core lazpy.7) the rows of that list | `host/azhost.h` |
 | `azh_abi_layout` | fills the head of the layout record (the sizes and offsets before `fields[]`), `n_fields` 0 | `host/azhost.h` |
 | `azh_abi_layout_sized` | (ABI 11) fills the whole layout record, rows included, when `size` is this host's `sizeof(azh_layout)` | `host/azhost.h` |
 | `azh_error` | the last error text | `host/azhost.h` |
@@ -451,6 +454,30 @@ lazpy.5 and lazpy.6 load on the other. The slider and the battery reach the app 
 the values sent again. `tests/python/test_p26_live.py`
 also passed on one Windows PC. On Linux this version was built and run in GitHub's
 CI only, and these tests did not run there (they need the app built from source; `STATUS.md`).
+
+## ABI 13: the call log and the draw list (core lazpy.7)
+
+Three calls, all off until asked for. They only read the guest and change no state file. `host/azhost.h` holds the one
+description of the core's exports, the ring file and the row layouts; this section does not repeat the fields.
+
+- `azh_calls_watch(path, mode)`: `mode` is `AZH_CALLS_OFF`, `AZH_CALLS_SERVICES` or `AZH_CALLS_ALL`. It makes the ring
+  file at `path` (an `azh_call_head`, `AZH_CALL_ROWS` rows of `azh_call_row` and `AZH_CALL_THREADS` entries of
+  `azh_call_thread`), and the core writes into it. `path` is not used with `AZH_CALLS_OFF`. A file that cannot be made
+  is `AZH_E_IO`. **The log hides nothing**: the rows can hold a profile's user name, a friend code and file paths.
+- `azh_draw_watch(on)`: starts or stops the draw list.
+- `azh_draw_list(out, row_words, rows, dropped)`: copies the rows of the last frame as `azh_draw_row`
+  (`AZH_DRAW_WORDS` words each), returns their count and sets `*dropped` to the rows the list could not hold. Without
+  `azh_draw_watch(1)` it is `AZH_E_ORDER`.
+
+The calls are for a booted host, on the emulation thread, between frames; a frame that a debug stop holds open is
+refused with `AZH_E_ORDER`. A core without the export gives `AZH_E_NEEDS_LAZPY_CORE`. What was switched on is switched on
+again after `azh_load_state`, `azh_state_mem_load` and `azh_reset`; the draw list is then empty and the log gets a mark
+row. The worker's operations are `calls_watch`, `draw_watch` and `draw_list`.
+
+No struct of the layout check changed; the state meta ABI stays 3.
+
+**Tested** through the Python layer on development builds of the core, on a Mac and one Windows PC, with this project's
+test app (`tests/python/test_p30_calls_live.py`, `test_p30_draws_live.py`). Not tried on Linux or a real 3DS.
 
 ## `azhost layout`
 

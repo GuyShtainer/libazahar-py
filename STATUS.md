@@ -1,13 +1,29 @@
 # libazahar-py status
 
-As of 2026-12-25. v1.8.0 is the published release (laz-2700). The 1.6.0 items below are
+As of 2026-12-26. v1.8.0 is the published release (laz-2700); v1.9.0 is in preparation, not published yet (laz-3100). The 1.6.0 items below are
 the phase 15 and 16 work (laz-1500, laz-1600). The 1.5.0 items are
 the phase 10 to 13 work (laz-1000 to laz-1300); the 1.4.0 lines (phase 9, laz-901 to laz-912) stay below. The lines for
 v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the Python layer are as in v1.2.0; the items new in 1.3.0
 are the prebuilt host, CI for outside users and an example (see "macOS in v1.3.0" below). The items new in 1.2.0 ran
 on the Windows PC; for macOS see "macOS in v1.2.0". Each item below names the work item (`laz-NNN`) whose
-Evidence, in `docs/status/lazpy/5-done/`, proves it. Nothing is listed as working that no gate ran. The next two sections are
-about 1.8.0 and 1.7.0; they say for each part what has been run.
+Evidence, in `docs/status/lazpy/5-done/`, proves it. Nothing is listed as working that no gate ran. The next sections are
+about 1.9.0, 1.8.0 and 1.7.0; they say for each part what has been run.
+
+## New in 1.9.0
+
+In preparation (laz-3000; `docs/USING.md` sections 2a, 2b, 12u and 12v; core lazpy.7, host ABI 13, live protocol 10).
+Everything below ran on development builds of the core with this project's own test app. The release core is not built
+yet.
+- The call log: service requests and system calls with their answers, the threads that wait, `calls.txt` after a fault.
+  Five tests (request and answer words, a hang after the list is full, state load and reset, a dead worker, torn and
+  overflowing rows) passed on a Mac and on the Windows PC (Windows 10, RTX 3060); the last needs no emulator. **The log
+  hides nothing.** Not tried: an app that restarts itself, calls Azahar does not implement.
+- The draw list: one test (14 textured quads and 2 depth quads, in order) passed on both machines. Not tried: fills,
+  copies and texture copies, vertices sent one by one, indexed draws on the fast path, geometry-shader draws, more than
+  2048 rows, an empty frame.
+- The live verbs `calls` and `draws`, `set calls=` and `draws=`, and `run --calls`: on the real core, on the Mac only.
+- Not measured: what the log costs, on or off.
+- Not tried: Linux; a real 3DS.
 
 ## New in 1.8.0
 
