@@ -77,6 +77,7 @@ def test_only_the_no_compiler_route_skips_the_compiled_helper(tmp_path: Path, ro
 
 P16_FILES = [f"testapp-{app}.{kind}" for app in ("camnfc", "uds", "sdopen") for kind in ("3dsx", "elf")]
 P16_FILES += ["testapp-files.cia", "testapp-files.elf", "testapp-tone.3dsx", "testapp-tone.elf"]
+P16_FILES += ["testapp-connect.3dsx", "testapp-connect.elf"]
 
 
 def real_run(tmp_path: Path, *extra: str) -> subprocess.CompletedProcess:

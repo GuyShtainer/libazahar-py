@@ -2,13 +2,16 @@
 
 Two rows, one boot each: a listener of this test, and a port that refuses (bound and closed again before the boot: a
 socket that stays bound without listening is not refused on a Mac, the attempt stays under way). With the core's patch
-0041 every host gives the usual (POSIX) answers: EINPROGRESS, EALREADY, then EISCONN or the reason it failed.
+0041 the first answers are the usual (POSIX) ones: EINPROGRESS, EALREADY, then EISCONN or the reason it failed. The app
+calls twice more after a refusal: a Mac host says ECONNABORTED (that socket cannot connect again), a Windows host starts a
+new attempt (EINPROGRESS, then EALREADY for the about 2 s until it is refused), a Linux host is the core's own answer.
 
 Environment as test_p25_live.py: LAZ_P25_APPS (testapp-connect, .3dsx and .elf; make testapp-connect), LAZ_P25_RUN."""
 from __future__ import annotations
 
 import re
 import socket
+import sys
 import time
 from pathlib import Path
 from typing import List
@@ -24,7 +27,8 @@ MAX_FRAMES = 600
 # 20 calls span more wall time than the 2 s a Windows host takes to give up on a refused port
 FRAME_PAUSE = 0.03
 THROUGH = r"EINPROGRESS( EALREADY)* (EISCONN|OK)|OK"
-REFUSED = r"EINPROGRESS( EALREADY)* ECONNREFUSED"
+AFTER_REFUSED = {"darwin": "ECONNABORTED ECONNABORTED", "win32": "EINPROGRESS EALREADY"}
+REFUSED = r"EINPROGRESS( EALREADY)* ECONNREFUSED " + AFTER_REFUSED.get(sys.platform, "EINPROGRESS (EALREADY|ECONNREFUSED)")
 
 
 def _words(core: Path, row: str, port: int) -> List[str]:

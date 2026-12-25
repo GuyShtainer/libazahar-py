@@ -1,9 +1,8 @@
-libazahar-py patch 0041: a repeated non-blocking connect gives the program the usual (POSIX) answers: EINPROGRESS,
-EALREADY, then EISCONN or the reason it failed. A host does not always say by itself that the first attempt failed: on a
-Mac host the repeat of a refused connect gave EISCONN ("connected"), and Winsock answers the first call with "would
-block", a repeat with "invalid argument" and a refusal only through SO_ERROR, so the program saw EAGAIN, then EINVAL,
-and never ECONNREFUSED. Now, on every host, a pending SO_ERROR is the result of the repeat and connect is not called; on
-a Windows host Winsock's two words are translated too. Connect only; no new export; no serialize function changes.
+libazahar-py patch 0041: the answers of a repeated non-blocking connect. On a Windows host: EINPROGRESS, EALREADY, then
+EISCONN or the reason it failed (before: EAGAIN and EINVAL, and never the reason; Winsock tells it only through
+SO_ERROR, read once select reports the failure). On a Mac host a failed connect no longer reads as EISCONN: the reason
+once, then ECONNABORTED (such a socket cannot connect again). Linux hosts are left as they are. The part that waits
+works on copies, since another thread may close the socket. Connect only; no new export; no serialize function changes.
 Applies on top of 0040 with fuzz 0.
 
 --- a/src/core/hle/service/soc/soc_u.cpp
@@ -16,50 +15,100 @@ Applies on top of 0040 with fuzz 0.
  
  #include <algorithm>
  #include <cstring>
-@@ -1820,10 +1821,43 @@
+@@ -1797,7 +1798,8 @@
+ 
+     struct AsyncData {
+         // Input
+-        SocketHolder* fd_info;
++        SocketHolder::SOCKET socket_fd;
++        bool connect_pending;
+         std::pair<sockaddr_storage, socklen_t> input_addr;
+         u32 socket_handle;
+         u32 pid;
+@@ -1808,7 +1810,9 @@
+     };
+ 
+     auto async_data = std::make_shared<AsyncData>();
+-    async_data->fd_info = &holder;
++    // libazahar-py (patch 0041): copies, because another thread may close the socket while connect waits.
++    async_data->socket_fd = holder.socket_fd;
++    async_data->connect_pending = holder.connect_pending;
+     async_data->pid = pid;
+ 
+     CTRSockAddr ctr_input_addr;
+@@ -1820,13 +1824,70 @@
  
      ctx.RunAsync(
          [async_data](Kernel::HLERequestContext& ctx) {
-+            // libazahar-py (patch 0041): the repeat of a non-blocking connect does not always say that the first one
-+            // failed (a Mac host answers EISCONN, Winsock EINVAL), SO_ERROR does. A failure found there is the result,
-+            // and connect is not called.
-+            SocketHolder& pending_holder = *async_data->fd_info;
-+            if (pending_holder.connect_pending) {
+-            async_data->ret = ::connect(async_data->fd_info->socket_fd,
++#ifdef _WIN32
++            // libazahar-py (patch 0041): Winsock tells a failed non-blocking connect only through SO_ERROR; a repeat
++            // would start a new attempt. SO_ERROR stays set after it is read and while the next attempt is under way,
++            // so it is read only when select reports the socket in exceptfds (a failed connect). A failure found
++            // there is the result, and connect is not called.
++            if (async_data->connect_pending) {
++                fd_set failed;
++                FD_ZERO(&failed);
++                FD_SET(async_data->socket_fd, &failed);
++                timeval at_once{};
 +                int so_error = 0;
 +                socklen_t so_error_len = sizeof(so_error);
-+                if (::getsockopt(pending_holder.socket_fd, SOL_SOCKET, SO_ERROR,
++                if (::select(0, nullptr, nullptr, &failed, &at_once) == 1 &&
++                    ::getsockopt(async_data->socket_fd, SOL_SOCKET, SO_ERROR,
 +                                 reinterpret_cast<char*>(&so_error), &so_error_len) == 0 &&
 +                    so_error != 0) {
-+                    pending_holder.connect_pending = false;
++                    async_data->connect_pending = false;
 +                    async_data->ret = SOCKET_ERROR_VALUE;
 +                    async_data->connect_error = so_error;
 +                    return 0;
 +                }
 +            }
-             async_data->ret = ::connect(async_data->fd_info->socket_fd,
++#endif // _WIN32
++            async_data->ret = ::connect(async_data->socket_fd,
                                          reinterpret_cast<sockaddr*>(&async_data->input_addr.first),
                                          async_data->input_addr.second);
              async_data->connect_error = (async_data->ret == SOCKET_ERROR_VALUE) ? GET_ERRNO : 0;
 +#ifdef _WIN32
-+            // libazahar-py (patch 0041): note a connect under way. Winsock's words for it become the POSIX ones.
++            // libazahar-py (patch 0041): Winsock's words for a connect under way become the POSIX ones.
 +            if (async_data->connect_error == WSAEWOULDBLOCK) {
 +                async_data->connect_error = WSAEINPROGRESS;
-+                pending_holder.connect_pending = true;
-+            } else if (async_data->connect_error == WSAEINVAL && pending_holder.connect_pending) {
++                async_data->connect_pending = true;
++            } else if (async_data->connect_error == WSAEALREADY ||
++                       (async_data->connect_error == WSAEINVAL && async_data->connect_pending)) {
 +                async_data->connect_error = WSAEALREADY;
++                async_data->connect_pending = true;
 +            } else {
-+                pending_holder.connect_pending = false;
++                async_data->connect_pending = false;
 +            }
-+#else
-+            if (async_data->connect_error == EINPROGRESS) {
-+                pending_holder.connect_pending = true;
-+            } else if (async_data->connect_error != EALREADY) {
-+                pending_holder.connect_pending = false;
++#elif defined(__APPLE__)
++            // libazahar-py (patch 0041): macOS answers EISCONN also after a failed connect. Without a peer it is no
++            // connection: give the reason, or ECONNABORTED when the reason was read before.
++            if (async_data->connect_error == EISCONN) {
++                sockaddr_storage peer;
++                socklen_t peer_len = sizeof(peer);
++                if (::getpeername(async_data->socket_fd, reinterpret_cast<sockaddr*>(&peer),
++                                  &peer_len) != 0) {
++                    int so_error = 0;
++                    socklen_t so_error_len = sizeof(so_error);
++                    ::getsockopt(async_data->socket_fd, SOL_SOCKET, SO_ERROR, &so_error,
++                                 &so_error_len);
++                    async_data->connect_error = so_error != 0 ? so_error : ECONNABORTED;
++                }
 +            }
-+#endif // _WIN32
++#endif
              return 0;
          },
-         [async_data](Kernel::HLERequestContext& ctx) {
+-        [async_data](Kernel::HLERequestContext& ctx) {
++        [this, async_data](Kernel::HLERequestContext& ctx) {
++            // libazahar-py (patch 0041): the socket may have been closed while connect waited.
++            if (const auto it = created_sockets.find(async_data->socket_handle);
++                it != created_sockets.end()) {
++                it->second.connect_pending = async_data->connect_pending;
++            }
++
+             if (async_data->ret != 0) {
+                 async_data->ret = TranslateError(async_data->connect_error);
+             }
 --- a/src/core/hle/service/soc/soc_u.h
 +++ b/src/core/hle/service/soc/soc_u.h
 @@ -1,6 +1,7 @@
@@ -74,8 +123,8 @@ Applies on top of 0040 with fuzz 0.
  
      u32 ownerProcess = 0;
  
-+    // libazahar-py (patch 0041): a non-blocking connect is under way; only Connect uses it. Not in serialize: the host
-+    // socket it describes does not come back from a saved state, and the state format stays.
++    // libazahar-py (patch 0041): a non-blocking connect is under way (kept on a Windows host only); only Connect uses
++    // it. Not in serialize: a load closes the host sockets, and the state format stays.
 +    bool connect_pending = false;
 +
  private:

@@ -29,6 +29,7 @@ static const char *name_of(int error, char *spare, size_t size)
     case ECONNREFUSED: return "ECONNREFUSED";
     case EINVAL: return "EINVAL";
     case EAGAIN: return "EAGAIN";
+    case ECONNABORTED: return "ECONNABORTED";
     default: snprintf(spare, size, "errno=%d", error); return spare;
     }
 }
@@ -53,12 +54,16 @@ static const char *run(FILE *log, int port)
     to.sin_family = AF_INET;
     to.sin_port = htons((u16)port);
     to.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    for (int call = 1; call <= CALLS; call++) {
+    int last = CALLS;
+    int refused = 0;
+    for (int call = 1; call <= last; call++) {
         const int error = connect(s, (struct sockaddr *)&to, sizeof to) == 0 ? 0 : errno;
         char spare[24];
         fprintf(log, "%d %s\n", call, name_of(error, spare, sizeof spare));
-        if (error == 0 || error == EISCONN || error == ECONNREFUSED) { break; }
-        svcSleepThread(GAP_NS);
+        // after the first refusal two more calls, whatever they give: what a socket that failed answers next
+        if (!refused && (error == 0 || error == EISCONN)) { break; }
+        if (!refused && error == ECONNREFUSED) { refused = 1; last = call + 2; }
+        if (call < last) { svcSleepThread(GAP_NS); }
     }
     close(s);
     return NULL;
