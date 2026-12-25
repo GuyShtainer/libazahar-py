@@ -38,6 +38,7 @@ The gates of `docs/plans/phase-17.md`, with the new version.
 - 2026-12-25 00:23 plan step 3 is settled without a second full run: between the tested fc16d45b and `main` 29648474 only README.md and STATUS.md differ outside docs. The rows that run had left out: the disassembly file with capstone, 3 passed; the three microphone rows passed at 23:44. Not run: the 2 rows that need a lazpy.1 core and the 1 nice-level row. The source audit runs (opus, a5eb52b95ddcd631d, brief runs/p24/audit-source.md).
 - 2026-12-25 00:28 plan step 4, the source audit, is back (opus a5eb52b95ddcd631d, `docs/reviews/release-legal-audit-v1.7.0-source.md`): SHIPPABLE at 29648474 plus the docs commit 46b9a17d; 0 blockers, 5 notes. Its one gate, the key-byte history scan, runs inside runs/p24/push.sh at the commit being pushed. Notes: the C tool still passes on the core's own refusal text (planned in item 2500); Windows picture figures stay as a choice of Guy's; the status page now says "patched files"; delete the backup ref after the push; licence lines in host/memtype.c and older tools at leisure. Next: Guy's word for the push.
 - 2026-12-25 00:29 push rehearsed at 6d1be6e0, nothing pushed: gates ok, key-byte history scan 7268 blobs and 0 hits, pushcheck rc 0 with 0 FAIL lines.
+- 2026-12-25 08:10 Guy, in this project's chat: "Push (Recommended)" for 1.7.0's main; the progress page "Replace it"; old test runs of November and early December "Move to Trash". Publishing the release needs his second word.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:241`

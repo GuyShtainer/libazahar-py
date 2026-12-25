@@ -59,14 +59,12 @@ runs/p11	laz-1100 phase 11 run output (one folder per lane)	2026-12-15	phase 11 
 runs/p11/d3	laz-1105 D3 PC logs and scripts	2026-12-15	phase 11 R done
 runs/p11/d4	laz-1110 D4 PC logs and scripts	2026-12-15	phase 11 R done
 runs/p11/d4f	laz-1100 final D4 PC logs	2026-12-15	phase 11 closed
-runs/p11-e2e	laz-1100 E2E proof outputs (mac, pc)	2026-12-15	the phase 11 release ships
 runs/p11/rawleak	laz-1100 raw-state leak lane logs and probe	2026-12-15	phase 11 closed
 runs/p11/winreap	laz-1100 Windows teardown lane logs and probe	2026-12-15	phase 11 closed
 runs/p12	laz-1200 phase 12 lane logs (app, spikes, deploys)	2026-12-15	phase 12 closed
 runs/p11/close	laz-1100 phase 11 PC close logs	2026-12-15	phase 11 closed
 runs/p12/d2	laz-1200 D2 PC deploy scripts, repo snapshot for the PC, logs	2026-12-15	phase 12 closed
 runs/p12/stereo-py	laz-1113 L3a gate logs and shots	2026-12-15	phase 12 closed
-runs/p12/e2e-lane	laz-1113/1114 E end-to-end run: mac logs, stereo/mic work folders, RED log	2026-12-16	phase 12 closed
 runs/p12/live	laz-1113/1114 L4 gate logs (fast, live-gate)	2026-12-16	phase 12 closed
 runs/p12/pc2	laz-1113/1114 PC run of E2E phase 12 and the L4 live gate: repo snapshot, scripts, logs	2026-12-16	phase 12 closed
 runs/p12/d2b	laz-1200 D2b PC run: set_mic x100 RSS loop, stereo cost pair; repo snapshot, scripts, logs	2026-12-16	phase 12 closed
@@ -81,16 +79,12 @@ runs/p14	laz-1400 purge request text and old commit ids, logs, the core before s
 runs/p15	phase 15 test logs	2026-12-22	laz-1500 done
 runs/p16	laz-1600 run output of every lane	2026-12-22	phase 16 closed
 runs/p16/core-lazpy4	laz-530 lazpy.4 Mac core, the old side of the state tests	2026-12-22	phase 16 closed
-runs/p16/ws	laz-1620 spike outputs, golden folders and core-spike.dylib	2026-12-22	laz-1620 done
-runs/p16/w2	laz-1620 lane w2: core, driver, logs	2026-12-22	phase 16 closed
 runs/p16/devcore-a	laz-1630 core dev tree with patch 0021, C2 continues in it	2026-12-22	older patch copies only, build deleted 2026-12-23
 runs/p16/c1	laz-1630 lane c1: kept states (T5 a and b, lazpy.4 old state), fault logs	2026-12-22	phase 16 closed
 runs/p16/c2	laz-1640 lane c2: gate output, kept states	2026-12-22	phase 16 closed
 runs/p16/p	laz-1600 lane P: test output, kept states	2026-12-22	phase 16 closed
 runs/p16/rcore	laz-1600 early core review: small test programs	2026-12-22	phase 16 closed
-runs/p16/fix	laz-1600 lanes fix and fix2: fixed cores and patches, row logs	2026-12-22	phase 16 closed
 runs/p16/reh	laz-1600 rehearsal core tree and build (lazpy.5, not the shipped one)	2026-12-22	test output cited by item 1600, build deleted 2026-12-23
-runs/p16/stepb	laz-1600 step B and rehearsal scratch and logs	2026-12-22	phase 16 closed
 runs/p16/pcfast	laz-1600 logs of the fast test run on the PC	2026-12-22	phase 16 closed
 runs/p16/w5a	laz-1620 lane w5a output and logs	2026-12-22	phase 16 closed
 runs/p16/e	laz-1600 lane e output and logs	2026-12-22	phase 16 closed
@@ -118,5 +112,4 @@ runs/p24	laz-2400 release 1.7.0 work folder	2026-12-24	phase 24 closed
 /tmp/libazahar-py-p25-i-make.log	laz-2500 lane I make log	2026-12-24	the lane is merged
 runs/p27	laz-2700 release scripts and gate logs of 1.8.0	2026-12-24	phase 27 closed
 .claude/worktrees/core-180	laz-2500 Mac release core of 1.8.0: its own dl and patched tree, whole build-core kept	2026-12-25	1.8.0 is public
-.claude/worktrees/p25-c	laz-2510 repeated connect on Windows	2026-12-25	the lane is merged or dropped
 runs/p25/connect	laz-2510 run output	2026-12-25	the lane is merged or dropped

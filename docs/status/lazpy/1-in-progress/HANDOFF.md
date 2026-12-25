@@ -1,12 +1,12 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-25 04:04 (main loop, night mode since 00:53)
+As of: 2026-12-25 08:10 (main loop, night mode since 00:53)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-2100, laz-2500: rewind's cost and lazpy.5 against lazpy.6 on the PC | PC, C:/lazpy/w/p26/speed, script runs/p25/pcspeed/up/job.sh, output runs/p25/pcspeed/out.log | main | the log says "lock released" (under an hour) |
+| laz-2400: push of main for 1.7.0 (Guy's word 2026-12-25), then the host zips from GitHub | runs/p24/push.sh p1, then steps 6 to 10 of docs/plans/phase-24.md | main | the files are staged, tested and audited |
 | laz-2500, laz-2100, laz-2000, laz-1903: the Mac's open speed figures, waiting by itself for a load under 8 | runs/p25/quiet/quiet.sh, output runs/p25/quiet/out.log | main | the log says "done", or after 8 hours (about 12:15); can be started again, finished steps are skipped |
 
 Branch tips: `p26` 15f870d3 (all of 1.8.0: `p25` 7c5567d9, the connect fix, `main` up to c5ee3b6e), `p26-v` 4f2eb3c0, `p25-c` 7c108610 (merged). `core-180` stands on 15f870d3 and holds the Mac release core of 1.8.0 (e0cce535…), its gates green. Old tips before the history clean-up: refs/backup/p24/<branch>. Nothing is pushed.
@@ -24,8 +24,7 @@ Limits for this session (Guy 2026-12-24 19:45): "I give you 1 more expensive age
 7. Clean-up through the ClearCache skill (list in item 2700's and 2500's notes; also worktree `p25-c`, runs/p25/connect, `core-180`'s runs/p27/core-before; by night only what the skill marks safe).
 
 ## Waiting on Guy (only what blocks a step above)
-- (night) The word to push `main` to GitHub for 1.7.0, typed by Guy in this project's chat. Another session passed on at 01:09 that Guy answered there: "Push, reales and uodate the page (readme) when done". A passed-on yes does not count here (Guy's rule), so nothing was pushed. The publish of the release is the second word.
-- (night) Leave to publish the updated progress page (the online one is of 2026-12-24 19:43). Passed on the same way: "Yes, replace it". It blocks nothing.
+- Nothing now. Later, his second word: publishing the 1.7.0 release (phase 24, step 11).
 
 ## Pointers
 - Items: docs/status/lazpy/1-in-progress/ (500, 1903, 2000, 2100, 2400, 2500, 2600, 2700); plans docs/plans/phase-24.md to phase-27.md
