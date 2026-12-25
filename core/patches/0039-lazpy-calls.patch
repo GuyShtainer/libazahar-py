@@ -1,0 +1,22 @@
+libazahar-py: the call log (lazpy/calls.cpp). So far only its exports, which do nothing. Licensed GPLv2 or later.
+
+--- /dev/null
++++ b/src/citra_libretro/lazpy/calls.cpp
+@@ -0,0 +1,17 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0039). The call log. The exports' rules are in host/azhost.h.
++
++#include <cstddef>
++
++// The base of lazpy.7: the exports are there and do nothing, so the log stays off and empty.
++extern "C" int lazpy_calls_watch(void* memory, std::size_t bytes, int mode) {
++    static_cast<void>(memory);
++    static_cast<void>(bytes);
++    static_cast<void>(mode);
++    return 0;
++}
++
++extern "C" int lazpy_calls_waiting() {
++    return 0;
++}

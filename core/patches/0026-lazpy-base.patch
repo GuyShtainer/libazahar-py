@@ -2,6 +2,8 @@ libazahar-py: the base of lazpy.6, on which the later patches add their parts. E
 part of the build; lazpy/fault.h is the fault switch (off in a released core); lazpy/hooks.h holds what the parts share;
 the Application slot of the applet manager can be read and written; and the .def gains the exports of core/EXPORTS that
 are newer than lazpy.5 (that last hunk is written by tools/core_exports.py --patch; the .def stays the last file here).
+For lazpy.7 it also holds the hooks of the call log (patch 0039) and of the draw list (patch 0042), their reload
+calls in citra_libretro.cpp and the export lazpy_frame.
 The "Modified by" lines of all the later parts are added here too, so that no two parts touch the same line.
 Licensed GPLv2 or later, as each file.
 
@@ -71,14 +73,40 @@ Licensed GPLv2 or later, as each file.
  target_link_libraries(citra_libretro_common PRIVATE citra_common citra_core video_core libretro tsl::robin_map)
 --- a/src/citra_libretro/citra_libretro.cpp
 +++ b/src/citra_libretro/citra_libretro.cpp
-@@ -2,6 +2,7 @@
+@@ -2,9 +2,12 @@
  // Licensed under GPLv2 or any later version
  // Refer to the license.txt file included.
  // Modified by libazahar-py, 2026: adds the lazpy_read_memory and lazpy_write_memory exports, a lazpy_movie_play export, a lazpy_threads export of every guest thread's registers, a lazpy_exact_inputs export with its VBlank hook, a lazpy_fault export with its unmapped-access hook, a lazpy_camera_frame export (patch 0021), the lazpy_nfc_place, lazpy_nfc_remove, lazpy_nfc_state and lazpy_nfc_read exports in lazpy_nfc.cpp (patch 0022), a break after a fatal-error message in retro_run, a debug stop that holds retro_run, a refused save while stopped and the watch pages stripped around a save (patch 0020), the Info log filter with Debug_Emulated at Debug, and no L3 screen swap while citra_lazpy_home is on. Licensed GPLv2 or later, as this file.
 +// Modified by libazahar-py, 2026: patch 0031 (lazpy_drain: waits for pending async operations).
++// Modified by libazahar-py, 2026: patch 0026 (the call log and the draw list are told of a reset and a state load). Licensed GPLv2 or later, as this file.
  
  #include "citra_libretro/lazpy_camera.h"
  #include "citra_libretro/lazpy_debug.h"
++#include "citra_libretro/lazpy/hooks.h"
+ #include <list>
+ #include <numeric>
+ #include <vector>
+@@ -568,6 +571,7 @@
+     emu_instance->game_loaded = do_load_game();
+     emu_instance->first_run_loop = true;
+     Core::LazDbg::OnReload(); // libazahar-py (patch 0020): no stop, no breakpoints, every core's cache cleared
++    LazPy::Reloaded(LazPy::Reload::Reset);
+ }
+ 
+ /**
+@@ -816,10 +820,12 @@
+     try {
+         const bool loaded = system.LoadStateBuffer(std::move(buffer));
+         Core::LazDbg::OnReload(); // libazahar-py (patch 0020): the guest changed under the lists
++        LazPy::Reloaded(LazPy::Reload::State);
+         return loaded;
+     } catch (const std::exception& e) {
+         LOG_ERROR(Frontend, "Error loading state: {}", e.what());
+         Core::LazDbg::OnReload();
++        LazPy::Reloaded(LazPy::Reload::State);
+         return false;
+     }
+ }
 --- /dev/null
 +++ b/src/citra_libretro/lazpy/fault.h
 @@ -0,0 +1,31 @@
@@ -115,7 +143,7 @@ Licensed GPLv2 or later, as each file.
 +#endif
 --- /dev/null
 +++ b/src/citra_libretro/lazpy/hooks.cpp
-@@ -0,0 +1,40 @@
+@@ -0,0 +1,70 @@
 +// Copyright 2026 libazahar-py
 +// Licensed under GPLv2 or any later version
 +// Modified by libazahar-py, 2026: new file (patch 0026). The shared hooks and the Application slot.
@@ -130,6 +158,26 @@ Licensed GPLv2 or later, as each file.
 +
 +void (*sleep_hook)(SleepEvent event, uint32_t read) = nullptr;
 +void (*power_after_read)(uint32_t read) = nullptr;
++void (*calls_frame)(uint64_t frame) = nullptr;
++void (*draws_frame)(uint64_t frame) = nullptr;
++void (*calls_reload)(Reload why) = nullptr;
++void (*draws_reload)(Reload why) = nullptr;
++void (*svc_before)(uint32_t number) = nullptr;
++void (*svc_after)(uint32_t number) = nullptr;
++void (*app_restarted)() = nullptr;
++void (*draw_arrays)(Pica::PicaCore& pica, bool indexed) = nullptr;
++void (*draw_immediate)(Pica::PicaCore& pica) = nullptr;
++void (*gpu_fill)(const Pica::MemoryFillConfig& config) = nullptr;
++void (*gpu_transfer)(const Pica::DisplayTransferConfig& config) = nullptr;
++
++void Reloaded(Reload why) {
++    if (calls_reload) {
++        calls_reload(why);
++    }
++    if (draws_reload) {
++        draws_reload(why);
++    }
++}
 +
 +namespace {
 +
@@ -156,9 +204,19 @@ Licensed GPLv2 or later, as each file.
 +}
 +
 +} // namespace LazPy
++
++// The host calls this before retro_run, only while one of the two lists is on and no frame is open.
++extern "C" void lazpy_frame(uint64_t frame) {
++    if (LazPy::calls_frame) {
++        LazPy::calls_frame(frame);
++    }
++    if (LazPy::draws_frame) {
++        LazPy::draws_frame(frame);
++    }
++}
 --- /dev/null
 +++ b/src/citra_libretro/lazpy/hooks.h
-@@ -0,0 +1,21 @@
+@@ -0,0 +1,47 @@
 +// Copyright 2026 libazahar-py
 +// Licensed under GPLv2 or any later version
 +// Modified by libazahar-py, 2026: new file (patch 0026). What the parts share.
@@ -166,6 +224,12 @@ Licensed GPLv2 or later, as each file.
 +#pragma once
 +
 +#include <cstdint>
++
++namespace Pica {
++class PicaCore;
++struct MemoryFillConfig;
++struct DisplayTransferConfig;
++} // namespace Pica
 +
 +namespace LazPy {
 +
@@ -179,7 +243,57 @@ Licensed GPLv2 or later, as each file.
 +int AppUnread();            // the Application slot's message, 0 = none, -1 = not registered
 +bool AppSend(uint32_t msg); // to the Application slot, whatever slot is active; false = not registered
 +
++// The call log (patch 0039) and the draw list (patch 0042). Every pointer is null until that part sets it, and a call
++// site tests it before the call. The rows the two parts fill are described in the host's header, host/azhost.h.
++enum class Reload { Reset, State }; // retro_reset; retro_unserialize, good or not
++extern void (*calls_frame)(uint64_t frame); // from lazpy_frame: a new frame with this number starts
++extern void (*draws_frame)(uint64_t frame);
++extern void (*calls_reload)(Reload why); // the guest was replaced: drop what points into the old one
++extern void (*draws_reload)(Reload why);
++void Reloaded(Reload why); // calls both
++
++// Call sites that patch 0039 adds. They run on the emulation thread with the kernel's HLE lock held.
++extern void (*svc_before)(uint32_t number); // SVC::CallSVC, before the handler: the registers are the call's
++extern void (*svc_after)(uint32_t number);  // after the handler: the registers are the answer's
++extern void (*app_restarted)();             // the end of System::Reset
++
++// Call sites that patch 0042 adds, above every renderer. The registers are the draw's own at that moment.
++extern void (*draw_arrays)(Pica::PicaCore& pica, bool indexed);
++extern void (*draw_immediate)(Pica::PicaCore& pica); // once per vertex
++extern void (*gpu_fill)(const Pica::MemoryFillConfig& config);
++extern void (*gpu_transfer)(const Pica::DisplayTransferConfig& config);
++
 +} // namespace LazPy
+--- a/src/core/core.cpp
++++ b/src/core/core.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv3 or any later version
+ // Refer to the LICENSE.txt file included.
+ // Modified by libazahar-py, 2026: patch 0020 adds the debug single-step branch in ExecuteCore and skips the remaining cores once a debug stop is set. Licensed GPLv3 or later, as this file.
++// Modified by libazahar-py, 2026: patch 0039 (the call log is told of an app restart). Licensed GPLv3 or later, as this file.
+ 
+ #include <stdexcept>
+ #include <utility>
+--- a/src/core/hle/kernel/ipc_debugger/recorder.cpp
++++ b/src/core/hle/kernel/ipc_debugger/recorder.cpp
+@@ -1,6 +1,7 @@
+ // Copyright 2019 Citra Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0039 (session names for the call log). Licensed GPLv2 or later, as this file.
+ 
+ #include "common/assert.h"
+ #include "common/logging/log.h"
+--- a/src/core/hle/kernel/svc.cpp
++++ b/src/core/hle/kernel/svc.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: implements svc 0x11, GetCurrentProcessorNumber. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: patch 0039 (system calls for the call log). Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <array>
 --- a/src/core/hle/service/apt/applet_manager.cpp
 +++ b/src/core/hle/service/apt/applet_manager.cpp
 @@ -2,10 +2,13 @@
@@ -247,18 +361,18 @@ Licensed GPLv2 or later, as each file.
  
  #pragma once
  
-@@ -315,6 +316,11 @@
+@@ -314,6 +315,11 @@
+ 
      ResultVal<Notification> InquireNotification(AppletId app_id);
      Result SendNotification(Notification notification);
- 
++
 +    /// libazahar-py: the Application slot's unread message (None = 0), or -1 while it is not registered.
 +    int LazpyAppUnread();
 +    /// libazahar-py: puts a message into the Application slot, whatever slot is active; false = not registered.
 +    bool LazpyAppSend(Notification notification);
-+
+ 
      Result PrepareToStartLibraryApplet(AppletId applet_id);
      Result PreloadLibraryApplet(AppletId applet_id);
-     Result FinishPreloadingLibraryApplet(AppletId applet_id);
 --- a/src/core/hle/service/apt/apt.cpp
 +++ b/src/core/hle/service/apt/apt.cpp
 @@ -1,6 +1,7 @@
@@ -291,6 +405,36 @@ Licensed GPLv2 or later, as each file.
  
  #pragma once
  
+--- a/src/core/savestate.cpp
++++ b/src/core/savestate.cpp
+@@ -1,6 +1,7 @@
+ // Copyright 2020-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0037 (lighter states). Licensed GPLv2 or later, as this file.
+ 
+ #include <chrono>
+ #include <sstream>
+--- a/src/video_core/gpu.cpp
++++ b/src/video_core/gpu.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: calls g_vblank_hook at the top of the VBlank callback. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: patch 0042 (fills and copies for the draw list). Licensed GPLv2 or later, as this file.
+ 
+ #include "common/archives.h"
+ #include "common/hacks/hack_manager.h"
+--- a/src/video_core/pica/pica_core.cpp
++++ b/src/video_core/pica/pica_core.cpp
+@@ -1,6 +1,7 @@
+ // Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0042 (draws for the draw list). Licensed GPLv2 or later, as this file.
+ 
+ #include "common/arch.h"
+ #include "common/archives.h"
 --- a/src/video_core/rasterizer_cache/rasterizer_cache.h
 +++ b/src/video_core/rasterizer_cache/rasterizer_cache.h
 @@ -1,6 +1,7 @@
@@ -331,7 +475,7 @@ Licensed GPLv2 or later, as each file.
  _retro_set_environment
  _retro_set_video_refresh
  _retro_set_audio_sample
-@@ -47,3 +48,21 @@
+@@ -47,3 +48,26 @@
  _lazpy_net_take
  _lazpy_net_put
  _lazpy_net_state
@@ -353,3 +497,8 @@ Licensed GPLv2 or later, as each file.
 +_lazpy_cheat_count
 +_lazpy_cheat_get
 +_lazpy_cheat_set
++_lazpy_frame
++_lazpy_calls_watch
++_lazpy_calls_waiting
++_lazpy_draw_watch
++_lazpy_draw_list

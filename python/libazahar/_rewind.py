@@ -46,9 +46,10 @@ _BLACK = (None, 0, 0)                           # (rgb, width, height) of a lens
 _BOOT_TEXT = "boot with rewind=Rewind() to go back"
 # the system controls, by the worker op that changes each one
 _CONTROLS = frozenset(("lid_set", "battery_set", "power_press", "slider", "steps", "voice_mask", "tex_watch",
-                       "cheat_set"))
+                       "cheat_set", "calls_watch", "draw_watch"))
 # what a control without a getter is until it is set. The lid is in the states; battery and cheats are read
-_UNSET = {("slider",): (-1,), ("steps",): (-1, -1), ("voice_mask",): (0,), ("tex_watch",): (0,)}
+_UNSET = {("slider",): (-1,), ("steps",): (-1, -1), ("voice_mask",): (0,), ("tex_watch",): (0,),
+          ("calls_watch",): ("", 0), ("draw_watch",): (0,)}
 
 
 @dataclass(frozen=True)

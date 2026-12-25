@@ -1,0 +1,27 @@
+libazahar-py: the draw list (lazpy/draws.cpp). So far only its exports, which do nothing. Licensed GPLv2 or later.
+
+--- /dev/null
++++ b/src/citra_libretro/lazpy/draws.cpp
+@@ -0,0 +1,22 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0042). The draw list. The exports' rules are in host/azhost.h.
++
++#include <cstdint>
++
++// The base of lazpy.7: the exports are there and do nothing, so the list stays off and empty.
++extern "C" int lazpy_draw_watch(int on) {
++    static_cast<void>(on);
++    return 0;
++}
++
++extern "C" int lazpy_draw_list(std::uint32_t* out, std::uint32_t row_words, std::uint32_t rows,
++                               std::uint32_t* dropped) {
++    static_cast<void>(out);
++    static_cast<void>(row_words);
++    static_cast<void>(rows);
++    if (dropped != nullptr) {
++        *dropped = 0;
++    }
++    return 0;
++}
