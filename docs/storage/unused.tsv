@@ -6,3 +6,14 @@ runs/p16/w2	2026-12-25	its phase is closed and released, no script uses it
 runs/p12/e2e-lane	2026-12-25	its phase is closed and released, no script uses it
 runs/p11-e2e	2026-12-25	its phase is closed and released, no script uses it
 .claude/worktrees/p25-c	2026-12-25	merged into p26 (15f870d3), item 2510 done
+runs/p27/clone-mac	2026-12-25	copy or test clone of a published release, no script uses it
+runs/p27/gh-mac	2026-12-25	copy or test clone of a published release, no script uses it
+runs/p27/pre	2026-12-25	copy or test clone of a published release, no script uses it
+runs/p27/audit-unpack	2026-12-25	copy or test clone of a published release, no script uses it
+runs/p27/pc-pay	2026-12-25	copy or test clone of a published release, no script uses it
+runs/p27/dl	2026-12-25	copy or test clone of a published release, no script uses it
+runs/p27/stage1	2026-12-25	copy or test clone of a published release, no script uses it
+runs/p24/clone-mac	2026-12-25	copy or test clone of a published release, no script uses it
+runs/p24/pub-mac	2026-12-25	copy or test clone of a published release, no script uses it
+runs/p24/dl	2026-12-25	copy or test clone of a published release, no script uses it
+runs/p24/pc-pay	2026-12-25	copy or test clone of a published release, no script uses it
