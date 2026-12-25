@@ -448,8 +448,8 @@ frames; a code write; lid close, sleep and wake, also from a saved state; an app
 without the HOME option; a muted voice; the texture and target list, and reads of physical memory. States written on
 lazpy.5 and lazpy.6 load on the other. The slider and the battery reach the app in the next frame
 (`tests/python/test_p26_live.py`). Not tested: voice mask, cheat and texture watch sent again, and `azh_load_state` for
-the values sent again. Windows and Linux
-builds of this version have not been run.
+the values sent again. `tests/python/test_p26_live.py`
+also passed on one Windows PC. A Linux build of this version has not been run.
 
 ## `azhost layout`
 

@@ -314,7 +314,7 @@ skip when there is no test-app ELF, a longer boot wait, and the cross-system sta
   may do nothing. From 1.8.0 a freeze on code takes effect with core lazpy.4 and later; that is not
   yet run on the real core. A callback that raises loses that run's result. A killed script can leave a recording's temporary
   files. A long animated PNG is big.
-- v1.6.0 and earlier: `azhost` has no `--help`. On `main`, `--help` and `-h` print the usage and exit with 0. An unknown
+- v1.6.0 and earlier: `azhost` has no `--help`. From 1.8.0, `--help` and `-h` print the usage and exit with 0. An unknown
   first argument prints the usage and exits with 2.
 - The promise (semantic versioning from 1.0.0): until 2.0, the Python API, the C functions in `host/azhost.h`, the
   `azhost` command line and exit codes, and the input-script and option-profile formats change only in compatible ways.

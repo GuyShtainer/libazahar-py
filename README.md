@@ -177,7 +177,7 @@ print("quickstart ok")
 | Input, shots, SD files, savestates | yes (laz-220, laz-320) | yes (laz-220) |
 | Guest memory reads and writes, the watch list | yes (laz-330) | no: `NeedsLazpyCore` |
 | Debug-text stop | yes (laz-320) | no: `NeedsLazpyCore` |
-| Lid, battery, POWER, 3D slider, steps, voices, textures, cheat switches | lazpy.6, built from `main`; run on a Mac and one Windows PC | no: `NeedsLazpyCore` |
+| Lid, battery, POWER, 3D slider, steps, voices, textures, cheat switches | lazpy.6 (from 1.8.0); run on a Mac and one Windows PC | no: `NeedsLazpyCore` |
 | Exact repeats | yes (laz-320) | no: repeats are not exact |
 | Poll-exact movies | not tested | no |
 

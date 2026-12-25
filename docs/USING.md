@@ -139,8 +139,8 @@ run with its error, and the message lists the pairs already applied. The calls b
 need ffmpeg, `.png` needs none). `--username NAME` (1 to 10 characters; not with `--state` or `--keyboard-text`),
 `--birthday MM-DD` (not with `--state`), `--patch FILE` (an IPS or BPS file, applied to a copy; use it on an app you built
 or are allowed to change) and `--mods DIR` (a folder of replaced files, booted from a copy) are the `Emulator`
-arguments of sections 14a and 12m. Of these flags `run` has been
-run on a real core with `--set` only (on a Mac and a Windows PC).
+arguments of sections 14a and 12m. On the real core, on a Mac and a
+Windows PC, a replay with `--set` gave the same app log and last picture as its session; the other flags ran once each.
 
 `python -m libazahar make-test-tag OUT [--serial N] [--name TEXT] [--character N] [--app-id N]` writes a made-up tag file
 for testing your own homebrew and prints its path and size (`make_test_tag`, section 12f).
@@ -1490,9 +1490,9 @@ rounding, `per_hour`, `emu.battery` and `emu.slider` read back, and the errors.
 
 **Sleep.**
 
-- A closed lid asks the app to sleep, as the system does; a libctru app gets `APTHOOK_ONSLEEP`, and `APTHOOK_ONWAKEUP`
+- A closed lid asks the app to sleep; a libctru app gets `APTHOOK_ONSLEEP`, and `APTHOOK_ONWAKEUP`
   when the lid opens. An app that does not use libctru was not tried.
-- **Frames go on while the app sleeps**, because only the app waits. A console stops there.
+- **Frames go on while the app sleeps**, because only the app waits. What a console does then was not compared.
 - An app that refuses sleep (`aptSetSleepAllowed(false)`) stays awake. When it allows sleep again with the lid still
   closed, it is asked again.
 - A HOME press waits while the lid is closed, or while a wake-up or POWER message is unread. It waits only while the
@@ -1705,7 +1705,8 @@ In a live session: `python -m libazahar live stems NAME DIR [--frames N]` (secti
 
 Azahar itself can save each texture it decodes as a PNG and draw your own PNG in its place; both are core options, off
 by default. Tested on the real core (on a Mac and a Windows PC, with the test app): the dump of 14 textures, and one of
-them replaced. The rest of this section is read from Azahar's code.
+them replaced. The rest of this section is read from Azahar's code. The pictures belong to the app's author: save them
+from your own app.
 
 ```python
 from libazahar import Emulator
