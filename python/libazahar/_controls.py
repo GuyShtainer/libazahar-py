@@ -14,8 +14,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator, List, Optional, Tuple, Union
 
-from . import _sheet, _textures
-from .errors import ArgumentError, StateError
+from . import _draws, _sheet, _textures
+from .errors import ArgumentError, NeedsLazpyCore, StateError
 
 __all__ = ["Battery", "Voice", "Texture", "Target", "Voices", "Gpu", "Cheats", "Cheat", "set_lid", "lid", "set_battery",
            "battery", "press_power", "set_slider", "set_steps", "cycles"]
@@ -253,9 +253,24 @@ class Gpu:
     def __init__(self, request: Request, changed: Changed) -> None:
         self._request, self._changed = request, changed
 
-    def watch(self, on: bool = True) -> None:
-        """Start or stop listing what each frame's draws use."""
+    def watch(self, on: bool = True, draws: bool = False) -> None:
+        """Start or stop listing what each frame's draws use. ``draws=True`` also keeps the list of the draws
+        themselves (:meth:`draws`; core lazpy.7); ``watch(False)`` stops both."""
+        if draws:                           # first: a core that cannot do it changes nothing
+            _send(self._request, self._changed, "draw_watch", int(bool(on)))
         _send(self._request, self._changed, "tex_watch", int(bool(on)))
+        if not on and not draws:
+            try:
+                _send(self._request, self._changed, "draw_watch", 0)
+            except NeedsLazpyCore:          # an older core has no draw list to stop
+                pass
+
+    def draws(self) -> _draws.Draws:
+        """What the last frame drew, filled and copied, in order; needs ``watch(draws=True)`` before that frame. A
+        frame that draws nothing (an app at 30 frames a second) gives an empty list: run one more frame. StateError
+        inside an open frame."""
+        data, dropped = self._request("draw_list")
+        return _draws.rows(data, dropped, _TEXTURE_FORMATS, _COLOUR_FORMATS)
 
     def textures(self) -> Tuple[Texture, ...]:
         """The textures of the list, in the order of their first use."""
