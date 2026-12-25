@@ -120,3 +120,4 @@ runs/p27	laz-2700 release scripts and gate logs of 1.8.0	2026-12-24	phase 27 clo
 .claude/worktrees/core-180	laz-2500 Mac release core of 1.8.0: its own dl and patched tree, whole build-core kept	2026-12-25	1.8.0 is public
 .claude/worktrees/p25-c	laz-2510 repeated connect on Windows	2026-12-25	the lane is merged or dropped
 runs/p25/connect	laz-2510 run output	2026-12-25	the lane is merged or dropped
+/tmp/libazahar-py-p25-c-report.md	agent report	2026-12-25	moved to docs/reviews when it is read
