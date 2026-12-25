@@ -19,6 +19,10 @@ System controls (laz-2500; `docs/USING.md` sections 12a, 12o, 12p and 14a; core 
   on the real core; rewind is shown to undo battery, slider and steps, not to repeat controls. The host and the Python
   layer are also tested against stand-ins; the sleep rule has its own C++ test (`make test-sleep-rule`). Linux
   not yet; nothing was built or run there for this.
+- The release cores (2026-12-25, laz-2700). Windows core and host as GitHub built them, on the Windows PC: `test_p25_live.py`
+  17, `test_p26_live.py` 14 and `test_p25_connect_live.py` 2 passed; end to end 39 of 40 with 1 skip, golden record equal;
+  v1.6.0's saved state loads. macOS core: full suite 2034 passed, 31 skipped, 1 failed (`test_state_boot`, 5.64 s against
+  2.5 s at a load of 42 to 57); end to end 39 of 40 with 1 skip; `gate_f2` red on its two time limits only, for the same reason.
 - What they change is what the app is told. Only a real console proves what a closed lid or POWER does.
 
 Pictures, sound per voice and more controls on the command line (`docs/USING.md` sections 2a, 2b, 10a and 12q to 12t):
