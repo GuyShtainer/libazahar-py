@@ -15,7 +15,7 @@ Core lazpy.7, host ABI 13, live protocol 10: the call log (must), lighter states
 The test plan of section 4.5 passes on the Mac release core and the PC dev core; one opus as-built review without an open blocker.
 
 ## Evidence
-none yet
+- 2026-12-25 17:17 lane A builds the base (brief `docs/briefs/p30-A.md`, branch and worktree `p30`, core tree `runs/p30/devcore-mac`). Order after it: main reads the base, writes the briefs p30-B and p30-C (lists B and C of plan 4.4), starts both from the base commit in worktrees p30-b and p30-c, and sends lane A part 2 with phase 29's decisions (a) to (c).
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-3.md` section 4

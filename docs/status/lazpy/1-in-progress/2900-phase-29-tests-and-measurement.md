@@ -16,7 +16,8 @@ that shapes the lighter states. It also remakes the 1.8.0 Windows state fixture.
 The test plan of section 3.6 passes, and the four decisions of section 3.4 are written into item 3000.
 
 ## Evidence
-none yet
+- 2026-12-25 17:17 lane T merged (4485bf33; tip e317d389): without the source-built app 8 skipped, 14 errors before, 22 skipped, 0 errors after; `skips_check` 0 problems for linuxlive and winlive; with the app 16 passed, 1 skipped (capstone missing in that Python); check 40's clearing step passes. GitHub confirms after the next push.
+- Lane M runs: decisions (a) to (d) open.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-3.md` section 3
@@ -25,3 +26,4 @@ none yet
 ## Lessons and notes
 - 2026-12-25: the 1.8.0 Windows fixture was made in the PC's release clone and, as far as the records show, went with that clone when the main loop deleted the release copies.
   No loss: `tools/mkfixture.py` makes it again from the public release (lane M). Lesson: look for a fixture inside a clone before deleting it, and copy it out first.
+- `docs/map/runners.md` gap found by lane T: the main checkout's `build-core/` dylib is older than lazpy.6 (no `lazpy_lid_set`); tests that need lazpy.6 use the core in `runs/release/v1.8.0/`.

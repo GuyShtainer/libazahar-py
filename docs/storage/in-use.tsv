@@ -77,6 +77,8 @@ runs/p27	laz-2700 release scripts and gate logs of 1.8.0	2026-12-24	phase 27 clo
 .claude/worktrees/core-180	laz-2500 Mac release core of 1.8.0: its own dl and patched tree, whole build-core kept	2026-12-25	1.9.0's core is built (phase 29 measures with its unstripped build)
 runs/p25/connect	laz-2510 run output	2026-12-25	the lane is merged or dropped
 runs/p28	laz-2800 plan notes of 1.9.0	2026-12-25	phase 28 closed
-.claude/worktrees/p29-t	laz-2900 lane T, live tests and texts	2026-12-25	the lane is merged
 .claude/worktrees/p29-m	laz-2900 lane M, compare tool and the measurement's text	2026-12-25	the lane is merged
 runs/p29	laz-2900 measurements, a core with function names, the 1.8.0 Windows fixture	2026-12-25	1.9.0 is public
+.claude/worktrees/p30	laz-3000 phase 30 integration branch, lane A	2026-12-25	phase 30 is merged
+runs/p30	laz-3000 dev core tree of lazpy.7, lane logs	2026-12-25	1.9.0 is public
+/tmp/libazahar-py-p29-t-report.md	laz-2900 lane T report	2026-12-25	phase 29 is closed
