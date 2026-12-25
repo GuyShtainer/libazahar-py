@@ -85,3 +85,5 @@ runs/p30	laz-3000 dev core tree of lazpy.7, lane logs	2026-12-25	1.9.0 is public
 /tmp/libazahar-py-p30-b-report.md	laz-3000 lane B report	2026-12-25	phase 30 is merged
 .claude/worktrees/p30-c	laz-3000 row S1 runs from it (runs/p30/s1q.sh)	2026-12-25	row S1 is judged
 /tmp/libazahar-py-p30-step4-report.md	laz-3000 step 4 report	2026-12-26	phase 30 is merged
+.claude/worktrees/p31	laz-3100 release texts	2026-12-26	phase 30 and 31 are merged
+runs/p31	laz-3100 release scripts and logs	2026-12-26	1.9.0 is public

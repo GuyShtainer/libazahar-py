@@ -15,7 +15,8 @@ The route of phase 27 with 1.9.0's numbers. The push of the branch and the publi
 1.9.0 is public, and it installs from GitHub on the Mac and the PC.
 
 ## Evidence
-none yet
+- 2026-12-25 23:54 Guy's yes to the push of the branch `release-1.9.0`, once review, full tests and legal check have passed (item 3000 has the words). Publishing is asked again.
+- 2026-12-26 00:15 preparation started on branch `p31` (from p30, 2690d90b): changed numbers, texts, scripts in `runs/p31`; brief `runs/p31/brief-prep.md`. It pushes, stages and builds nothing.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-3.md` section 5
