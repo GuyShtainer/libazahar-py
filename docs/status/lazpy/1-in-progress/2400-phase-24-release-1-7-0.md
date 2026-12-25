@@ -39,6 +39,8 @@ The gates of `docs/plans/phase-17.md`, with the new version.
 - 2026-12-25 00:28 plan step 4, the source audit, is back (opus a5eb52b95ddcd631d, `docs/reviews/release-legal-audit-v1.7.0-source.md`): SHIPPABLE at 29648474 plus the docs commit 46b9a17d; 0 blockers, 5 notes. Its one gate, the key-byte history scan, runs inside runs/p24/push.sh at the commit being pushed. Notes: the C tool still passes on the core's own refusal text (planned in item 2500); Windows picture figures stay as a choice of Guy's; the status page now says "patched files"; delete the backup ref after the push; licence lines in host/memtype.c and older tools at leisure. Next: Guy's word for the push.
 - 2026-12-25 00:29 push rehearsed at 6d1be6e0, nothing pushed: gates ok, key-byte history scan 7268 blobs and 0 hits, pushcheck rc 0 with 0 FAIL lines.
 - 2026-12-25 08:10 Guy, in this project's chat: "Push (Recommended)" for 1.7.0's main; the progress page "Replace it"; old test runs of November and early December "Move to Trash". Publishing the release needs his second word.
+- 2026-12-25 08:14 main pushed to GitHub at 08:13 with Guy's word: 20920c5b to 88382dc3, key scan 0 hits, push check 0 FAIL. The host zips build there (run 51737800699).
+- 2026-12-25 08:21 plan steps 6 and 7 are done: GitHub run 51737800699 green (both hosts built and attested); each zip's SOURCE.md names 88382dc3 and `gh attestation verify` passes; `tools/fetch.sh` names v1.7.0 with both hashes (win 6e84acd7, mac bbcd88aa). 13 test apps built from a fresh clone with one sums file. The five backup refs of the history clean-up are deleted: each differed from its new tip by the one intended line.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:241`

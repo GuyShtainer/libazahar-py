@@ -28,6 +28,7 @@ The tests of the phase 21 entry pass on both machines; USING has the measured co
 - 2026-12-24 23:06 the fix round is built and read (`p21` 8d08995c, `main` merged in): all review findings fixed, 59 passed, 7 skipped, live rows not rerun (`docs/reviews/p21-fix-report.md`). Open: a listener that raises on "load" in `back()` still skips putting breakpoints back.
 - 2026-12-24 23:14 rewind is on `main` (fc16d45b). Live rows on the released core, Mac, after the fix round: "9 passed, 1 skipped in 36.16s" (skip: capstone not installed there); after the merge "152 passed, 3 skipped, 19 deselected". Left: the joined run on the PC and the cost on a quiet machine. The open point (a listener that raises on "load") is point 6 of `docs/briefs/p25-p3.md`.
 - 2026-12-24 23:44 joined run done: the rewind live tests pass on the released core on the Mac and the PC. Left: the cost on a quiet machine, then its figures in USING.
+- 2026-12-25 08:14 Rewind's cost on the PC, loaded: testapp-3d 4110 to 729 frames/s, a large scene 263 to 185; 0.48 and 0.67 s a point (docs/research/phase-19-measurements.md). The Mac figure is open.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:184`

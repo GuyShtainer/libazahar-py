@@ -51,3 +51,19 @@ Median / lowest / highest seconds over 10 rounds:
 
 ## M6: does a changed instruction take effect in a running app?
 **Only after a breakpoint is added and removed**, on both machines. `docs/reviews/p19-w-report.md`.
+
+## Rewind's cost and lazpy.5 against lazpy.6 on the PC (2026-12-25, 04:04 to 08:09)
+One Windows PC, one emulator at a time, both cores built on that PC (not the released files; the build settings may differ). It was never
+quiet: other programs used 14 to 21 % of the CPU all night (limit 10 %), so every row is marked "loaded".
+
+| Scene | frames/s, rewind off | frames/s, rewind on | s per point | MiB per point | 300 frames back | 300 single steps off | on |
+|---|---|---|---|---|---|---|---|
+| testapp-3d | 4110 | 729 | 0.48 | 0.3 | 0.94 s | 0.11 s | 1.17 s |
+| a large scene | 263 | 185 | 0.67 | 58.6 | 2.33 s | 1.22 s | 4.64 s |
+
+| Core, test app, one copy, 20 s | round 1 | round 2 | round 3 | middle |
+|---|---|---|---|---|
+| lazpy.5, frames/s | 2559 | 2573 | 2567 | 2567 |
+| lazpy.6, frames/s | 2644 | 2602 | 2563 | 2602 |
+
+The new core is not slower here. The Mac figures are still open.

@@ -111,8 +111,8 @@ LAZ_STOCK_CORE=<Azahar's own core> .venv/bin/python -m pytest -q tests/python   
 - A lane worktree builds and boots only with two git-ignored links to the main checkout: `ln -s <MAIN>/vendor vendor;
   ln -s <MAIN>/dl dl`. Without dl/ every boot fails with BootError "cannot load MoltenVK" (phase 11 L2a's first gate, 2026-12-15).
 - Where Mac runs go: builds and tests in the lane's worktree (link MAIN's `build-core/` dylib in, as above); the dev core
-  tree is `runs/p9/devcore-mac` in the main checkout (one owner at a time); records under `runs/p9/<step>/` (ignored).
-- The Mac dev core tree (`runs/p9/devcore-mac`) needs its own copies of `dl/azahar-src/src-nokeys.tar.xz` (`cp -c`),
+  tree is `runs/p25/devcore-mac` in the main checkout (one owner at a time); records under `runs/p9/<step>/` (ignored).
+- The Mac dev core tree (`runs/p25/devcore-mac`) needs its own copies of `dl/azahar-src/src-nokeys.tar.xz` (`cp -c`),
   `core/` and `tools/` (build-core.sh runs `tools/untar_checked.py` from LAZ_ROOT; without it the unpack is refused).
   Build: `LAZ_ROOT=<tree> LAZ_CORE_PIN=<tree>/core/PIN-nokeys LAZ_CORE_PATCHES=<tree>/core/patches LAZ_CORE_LTO=OFF
   sh <tree>/tools/build-core.sh --build` under the Mac lock: about 27 minutes (2026-12-03); the unstripped dylib is

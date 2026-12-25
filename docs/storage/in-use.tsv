@@ -1,57 +1,20 @@
 path	owner	made	frees_when
-runs/archive-e-speed	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/b-022756-2d	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/b-022756-3d	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/b-022756-boot	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/b-022756-ev-break	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/b-022756-ev-exit	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/b-022756-ev-ready	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/b-022756-make.txt	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/b-022756-red.txt	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/c-a-inputs.txt	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/c-b-inputs.txt	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/c-gate	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/c-gate.rc	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/clone-v1.out	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/core-88cc	older runs, kept pending Guy's word (night 2026-12-15)	2026-12-08	Guy says delete
-runs/core-lazpy1	older runs, kept pending Guy's word (night 2026-12-15)	2026-12-08	Guy says delete
-runs/core-v1-build.log	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/d-pytest	older runs, kept pending Guy's word (night 2026-12-15)	2026-12-08	Guy says delete
-runs/e-pytest	older runs, kept pending Guy's word (night 2026-12-15)	2026-12-03	Guy says delete
-runs/f2	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/g	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/g8	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/g8b	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/g8d	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-17	Guy says delete
-runs/i2	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/i3	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/i5-v1.0.0	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-17	Guy says delete
-runs/j	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/k	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/memory_watch	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/mkfixture-work	older runs, kept pending Guy's word (night 2026-12-15)	2026-12-03	Guy says delete
+runs/c-gate	test or example output, made again by each run	2026-11-13	never (made again)
+runs/c-gate.rc	test or example output, made again by each run	2026-11-13	never (made again)
+runs/f2	test or example output, made again by each run	2026-11-13	never (made again)
+runs/g	test or example output, made again by each run	2026-11-13	never (made again)
+runs/k	test or example output, made again by each run	2026-11-13	never (made again)
+runs/memory_watch	test or example output, made again by each run	2026-11-13	never (made again)
 runs/p10	laz-1000 live session (request, plan inputs, run output)	2026-12-15	phase 10 closes
-runs/p3	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/p7	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-26	Guy says delete
-runs/p8	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-20	Guy says delete
-runs/p9	older runs, kept pending Guy's word (night 2026-12-15)	2026-12-08	Guy says delete
-runs/pool_shots	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/quickstart	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/release	older runs, kept pending Guy's word (night 2026-12-15)	2026-12-03	Guy says delete
-runs/release-fixtures	older runs, kept pending Guy's word (night 2026-12-15)	2026-12-03	Guy says delete
-runs/review-p4	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/reviews	older runs, kept pending Guy's word (night 2026-12-15)	2026-12-03	Guy says delete
-runs/spike2	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-12	Guy says delete
-runs/stencil	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/step-i	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/v4	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/v7	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/v8-mkrelease-1.log	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/v8-mkrelease-2.log	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/v8-sums-1.txt	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/verdict	older runs, kept pending Guy's word (night 2026-12-15)	2026-12-03	Guy says delete
-runs/wt-k	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
-runs/wt-m	older runs, kept pending Guy's word (night 2026-12-15)	2026-11-13	Guy says delete
+runs/p8	the PC helper scripts (runs/p8/bin)	2026-11-20	never
+runs/p9	phase 9 records, the lazpy.2 and lazpy.3 cores for the old-core tests, the Mac lock	2026-12-08	the old-core tests are dropped
+runs/pool_shots	test or example output, made again by each run	2026-11-13	never (made again)
+runs/quickstart	test or example output, made again by each run	2026-11-13	never (made again)
+runs/release	staged files of published releases (mkrelease --inherit reads them)	2026-12-03	never (small set; a newer release replaces the oldest)
+runs/release-fixtures	state fixtures of published releases (test_release_fixture.py)	2026-12-03	never
+runs/reviews	records the audit briefs name	2026-12-03	the audits of 1.7.0 and 1.8.0 are done
+runs/stencil	test or example output, made again by each run	2026-11-13	never (made again)
+runs/verdict	test or example output, made again by each run	2026-12-03	never (made again)
 dl	standing download cache (tools/fetch.sh; ClearCache ASK)	2026-12-08	never (rebuildable cache)
 build-core	standing core build (ClearCache ASK)	2026-12-08	never (rebuildable cache)
 build	standing host build	2026-12-08	never (rebuildable cache)

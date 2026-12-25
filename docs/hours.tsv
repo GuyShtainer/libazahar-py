@@ -860,3 +860,6 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-25	laz-2510 merge, laz-2500 rebuild started, records	phase-25	main	opus	main	build	02:58	03:00	0.05	date
 2026-12-25	laz-2500 gates read, end-to-end rerun, fixture, records	phase-25	main	opus	main	build	03:57	04:02	0.08	date
 2026-12-25	lessons, save, next measurements read	phase-25	main	opus	main	process	04:02	04:03	0.02	date
+2026-12-25	laz-2500 laz-2100 speed jobs started, leftovers scanned	phase-25	main	opus	main	build	04:03	04:07	0.07	date
+2026-12-25	laz-2400 push of main, host zips started, records, save	phase-24	main	opus	main	process	07:58	08:14	0.27	date
+2026-12-25	laz-2400 host zips checked and pinned, test apps, clean-up, save	phase-24	main	opus	main	build	08:14	08:21	0.12	date
