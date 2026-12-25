@@ -856,3 +856,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-25	laz-2510 review of core patch 0041	phase-25	a87bccc6e01fede28	opus	review	process	02:46	02:52	0.11	transcript
 2026-12-25	laz-2510 PC check of SO_ERROR, rewrite brief, lessons, save	phase-25	main	opus	main	build	02:52	02:53	0.05	date
 2026-12-25	laz-2510 patch 0041 rewritten, both machines	phase-25	a736f756e0ac898e6	sonnet	build	build	02:53	02:58	0.07	transcript
+2026-12-25	laz-2510 re-check of core patch 0041	phase-25	a87bccc6e01fede28	opus	review	process	02:58	02:59	0.02	transcript
+2026-12-25	laz-2510 merge, laz-2500 rebuild started, records	phase-25	main	opus	main	build	02:58	03:00	0.05	date

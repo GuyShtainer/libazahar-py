@@ -181,3 +181,34 @@ Windows, not the 3DS's 14 for ECONNREFUSED. The workaround told to the app's ses
 - Legal: dated, true notices in both changed files; our own code; no keys, no title id; the app's files carry our GPLv3 lines; README and notes claim no console comparison.
 
 core may be built: no (B1 and B2 change the patch; do S1 and S2 in the same edit, and S3's PC check first)
+
+## Re-check of 7c108610
+
+Read 2026-12-25 02:58: `git diff 45254201 7c108610`, the lane's logs in `runs/p25/connect/`, the pinned source. The patch applies at fuzz 0 to a scratch
+copy of the two pinned files (no other patch touches them). `P` is now the new 0041. No build, no emulator, nothing on the PC.
+
+**Closed as written**
+- **B1**, P:83-97. `mac2-red.log`: ECONNREFUSED, EISCONN, EISCONN on the old patch; `mac2-green.log`: ECONNREFUSED, ECONNABORTED, ECONNABORTED. The no-pause gap is proven
+  by plain sockets only, with the same lines.
+- **B2**, by reading. The waiting part touches only `async_data`; no holder pointer is left (P:22-24, 33-35). The mark is written on the emulator thread after
+  `created_sockets.find` (P:103-107). `socket_handle` is set before RunAsync, and handles are not reused in a session.
+- **S1.** Nothing of ours runs in the waiting part on Linux; the mark stays false there. By reading, not compiled.
+- **S2**, P:76-79. By reading: no run made Winsock itself say WSAEALREADY.
+- **S4.** Both closed rows red on the old patch, green on the new one, for the right reason (PC: `ECONNREFUSED EINPROGRESS ECONNREFUSED`, then `... EINPROGRESS EALREADY`).
+- **S5.** The app is in `clone_check.sh`, its text and its test; `phase-27.md` lines 44 and 50 have it too.
+- **S6.** Patch text, README row and notes say Windows and Mac only, Linux as it was. N1 is done as well.
+
+**The select gate (P:49-65) is right**
+- It matches the PC check: exceptfds True after a refusal, False at once in the next attempt although SO_ERROR is still 10061. `pc-green.log` shows it through the emulator.
+- Exceptfds also reports out-of-band data on a connected socket. SO_ERROR was 0 after a success in the PC check, so `so_error != 0` lets connect answer EISCONN. Keep that condition.
+- *Closed meanwhile* (reasoning): select fails (-1, not 1), connect gives WSAENOTSOCK, which `error_map` knows, and the result part finds no holder and writes nothing.
+  If Windows gave the same host handle to a new socket in that instant, connect would act on it; Azahar without 0041 has that race too.
+- *Made blocking in between* (reasoning): select does not depend on the mode. A failure not told yet is told; an attempt still under way gives EALREADY at once, not a wait;
+  after a told refusal the mark is off, so it is a plain blocking connect. A refusal between select and connect becomes a blocking new attempt with its own answer.
+
+**New from the rewrite:** nothing that needs a change. One thing to know: two guest threads that repeat connect on the same socket at the same moment can overwrite each
+other's mark, so one Windows answer may be the old EINVAL. Rare, no memory risk, no false "connected": leave.
+
+**Still not proven on an emulator:** closing during a waiting connect, blocking in between, a state saved during a pending connect, any Linux run. None of them holds the build.
+
+core may be built: yes
