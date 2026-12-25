@@ -134,11 +134,12 @@ get() {
   mkdir -p "$(dirname "$_file")"
   rm -f "$_file"
   echo "fetch  $_url"
-  if ! curl -fsSL --retry 2 -o "$_file" "$_url"; then
+  # the file is looked at too: macOS's curl 8.14.1 with --retry exits 0 after a failed download
+  if ! curl -fsSL --retry 2 -o "$_file" "$_url" || [ ! -s "$_file" ]; then
     rm -f "$_file"
     [ -n "$_fb" ] || die "download failed: $_url${MISSING_HINT:+ ($MISSING_HINT)}"
     echo "fetch  $_fb"
-    curl -fsSL --retry 2 -o "$_file" "$_fb" || { rm -f "$_file"; die "download failed: $_fb"; }
+    { curl -fsSL --retry 2 -o "$_file" "$_fb" && [ -s "$_file" ]; } || { rm -f "$_file"; die "download failed: $_fb"; }
     _fell=1
   fi
   _got=$(sha_of "$_file")

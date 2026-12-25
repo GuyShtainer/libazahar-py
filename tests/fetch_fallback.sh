@@ -11,8 +11,10 @@ trap 'rm -rf "$T"' EXIT
 if command -v shasum >/dev/null 2>&1; then sha() { shasum -a 256 "$1" | cut -d' ' -f1; }; else sha() { sha256sum "$1" | cut -d' ' -f1; }; fi
 
 CUR="$T/cur"; PREV="$T/prev"; mkdir -p "$CUR" "$PREV" "$T/pack"
-MAC_ZIP=azahar_lazpy_libretro-2126.2-lazpy.3-macos-arm64.zip
-WIN_ZIP=azahar_lazpy_libretro-2126.2-lazpy.3-windows-x64.zip
+# the names fetch.sh pins now, so that a new core needs no edit here
+MAC_ZIP=$(sed -n 's/^LAZPY_CORE_ZIP=//p' "$HERE/tools/fetch.sh")
+WIN_ZIP=$(sed -n 's/^LAZPY_CORE_ZIP_WIN=//p' "$HERE/tools/fetch.sh")
+[ -n "$MAC_ZIP" ] && [ -n "$WIN_ZIP" ] || { echo "FAIL no core zip names in tools/fetch.sh"; exit 1; }
 
 # stand-in assets: harmless text, never a real core
 pack() {  # pack ZIP CORE_FILE TEXT DEST
@@ -68,8 +70,8 @@ run_fetch() {
 }
 has() { grep -q "$1" "$T/out"; }
 
-# 1: the test app is missing from the current page: it falls back and prints the notice; the macOS zip (lazpy.3, only in
-# the current release) never falls back, even though the previous page holds a file of that name here
+# 1: the test app is missing from the current page: it falls back and prints the notice; the macOS zip (only on
+# the current page) never falls back, even though the previous page holds a file of that name here
 PREV_ON=1; run_fetch Darwin --testapp
 if [ "$RC" -eq 0 ] && has "fell back to v1.0.0 for testapp.3dsx" && [ -f "$T/root/build/testapp.3dsx" ]; then
   pass "test app missing from current: falls back to v1.0.0 and prints the notice"; else fail "fallback"; cat "$T/out"; fi
