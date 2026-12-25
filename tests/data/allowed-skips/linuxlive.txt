@@ -53,3 +53,7 @@ test_handles_live.py::test_handles_flat_over_loads_windows => ^the leak was meas
 test_parent_death.py::test_live_parent_death_between_batches_without_the_job => ^the fallback matters where the job is the mid-batch guard$
 test_live_spawn_win.py::* => ^Windows only$
 test_live_sd.py::test_clone_mode_is_equal_and_a_write_leaves_the_source_alone => ^cp -c is an APFS clone
+
+# phases 21 and 23: the camera and NFC app and the files app (devkitARM)
+test_p21_live.py::test_v2_pictures_and_a_tag_go_back_and_are_repeated => ^needs_core: .*testapp-camnfc\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names camnfc_app
+test_p23_live.py::* => ^needs_core: .*testapp-files\.cia is missing .*LAZ_OPTIONAL_INPUTS names files_app

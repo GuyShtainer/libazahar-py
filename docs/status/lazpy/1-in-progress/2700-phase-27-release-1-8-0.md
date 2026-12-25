@@ -39,6 +39,7 @@ Those plans' gates.
 - 2026-12-25 11:07 step 9a: first staging, 14 files, from f0150ca1; `pins.py --check`: all edits match.
 - 2026-12-25 11:12 step 8, the Windows PC with GitHub's DLL (6df1bca3…) and host (abi=12), log runs/p27/pc.out: test_p25_live 17 passed, test_p26_live 14 passed, test_p25_connect_live 2 passed (186.67 s), end to end 39 of 40 with 1 skip and the golden record equal, fixture v1.8.0 made (win32, 2126.2-lazpy.6), test_release_fixture 2 passed (v1.6.0 and v1.8.0); guard quiet, BAD=0.
 - 2026-12-25 11:13 step 9b: pins written from the first staging's sums; tests/fetch_fallback.sh 15 passed; notes and STATUS carry the figures. Open: the Linux line (run 51760247654). Licence credits since 1.7.0: no new third party (diff of both NOTICES files: patch lines, our own files, one sentence).
+- 2026-12-25 11:16 step 7, Linux: run 51760247654 failed at a58a940f in one step only, "only the allowed skips": the host builds, C tests 308477 checks 0 failed, fast Python 1736 passed, 39 skipped; 16 of those skips were not in linux.txt (phases 20 and 22: no devkitARM, no ffmpeg, one Windows-only). So its second job (builds lazpy.6 on Linux and runs it) never started. Added: the 16 to linux.txt; the camera test of phase 21 and the files-app test of phase 23 to linuxlive.txt and winlive.txt, found by reading the tests, not yet seen in a run. Only these three lists change, no test and no code, so the proofs of steps 3 to 8 stand. The one retry the plan allows starts from the commit with this line; runs/p27/p1.sha stays a58a940f.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:327`
@@ -47,5 +48,6 @@ Those plans' gates.
 ## Lessons and notes
 - From Guy: the word to push and the word to publish.
 - 2026-12-25 01:21 what worktree `core-180` needed for the gates: links to `vendor`, `dl/azahar` and the other `dl` folders (its `dl/azahar-src` is its own), to runs/p9, p16, p17, release, p25/core-lazpy5 and the older fixtures; real folders runs/p27 (scripts copied, `BUILD_DIR=build-core`, `PY` = the venv in runs/p22, because the system Python has no capstone) and runs/release-fixtures; all seven test apps built there (`LAZ_MAKEROM` = the toolkit's makerom for `testapp-files`).
+- The lists in tests/data/allowed-skips for GitHub's optional jobs (linux, linuxlive, winlive) are only read there: a phase that adds a test with a skip adds its row in the same commit.
 - `tests/fetch_fallback.sh` is in no suite and no GitHub job, so it stayed red unseen since lazpy.4: run it by hand whenever fetch.sh changes, and again after step 9b's pins.
 - `tools/build-core.sh` has the same curl line; it stays as it is until the next core, because a change there voids the core. The missing file stops it at the next command.

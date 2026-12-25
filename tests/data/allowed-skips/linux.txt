@@ -24,3 +24,13 @@ test_parent_death.py::test_an_assign_that_raises_leaves_no_worker_running => ^th
 
 # macOS only: test_live_sd.py:33
 test_live_sd.py::test_clone_mode_is_equal_and_a_write_leaves_the_source_alone => ^cp -c is an APFS clone
+
+# phases 20 and 22. No ffmpeg on the runner (test_p20_record.py:225; the fake tool covers the rest); no devkitARM, so no
+# build/testapp.elf (test_p22_code.py:74, test_p22_unwind.py:31); the Restart Manager is Windows only (test_p20_doctor.py:43)
+test_p20_record.py::test_u9_a_real_ffmpeg_makes_the_film => ^no ffmpeg and ffprobe on this machine
+test_p20_doctor.py::test_doctor_names_the_child_that_holds_a_slot => ^needs Windows: the Restart Manager
+test_p22_api.py::* => ^build/testapp\.elf missing: run make testapp
+test_p22_code.py::* => ^build/testapp\.elf missing: run make testapp
+test_p22_disasm.py::* => ^build/testapp\.elf missing: run make testapp
+test_p22_lines.py::* => ^build/testapp\.elf missing: run make testapp
+test_p22_unwind.py::* => ^build/testapp\.elf missing: run make testapp

@@ -60,3 +60,7 @@ test_p16_wireless_live.py::test_n3_three_copies_and_one_leaves => ^three copies:
 test_p16_wireless_live.py::test_n16_a_full_network_lets_one_of_two_joiners_in => ^three copies: the test PC's limit is two$
 test_p16_wireless_live.py::test_n15_two_pairs_in_one_link_do_not_hear_each_other => ^three and four copies run on the Mac only$
 test_p16_wireless_live.py::test_n17_a_spectator_hears_both_and_sends_nothing => ^three and four copies run on the Mac only$
+
+# phases 21 and 23: the camera and NFC app and the files app (devkitARM)
+test_p21_live.py::test_v2_pictures_and_a_tag_go_back_and_are_repeated => ^needs_core: .*testapp-camnfc\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names camnfc_app
+test_p23_live.py::* => ^needs_core: .*testapp-files\.cia is missing .*LAZ_OPTIONAL_INPUTS names files_app
