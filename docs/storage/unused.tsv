@@ -1,5 +1,5 @@
 path	since	why
 .claude/worktrees/_evidence	2026-12-25	copies of upstream source texts that the clean-up tool kept from the merged lane p25-c; goes with the merged lanes p25, p25-i, p26, p26-v after phase 29 measured
 .claude/worktrees/p29-m	2026-12-25	lane M is merged
-.claude/worktrees/p30-c	2026-12-25	lane C is merged into p30
 /tmp/libazahar-py-p29-t-report.md	2026-12-25	phase 29 is closed
+.claude/worktrees/p30-b	2026-12-25	lane B is merged into p30
