@@ -41,10 +41,15 @@ The gates of `docs/plans/phase-17.md`, with the new version.
 - 2026-12-25 08:10 Guy, in this project's chat: "Push (Recommended)" for 1.7.0's main; the progress page "Replace it"; old test runs of November and early December "Move to Trash". Publishing the release needs his second word.
 - 2026-12-25 08:14 main pushed to GitHub at 08:13 with Guy's word: 20920c5b to 88382dc3, key scan 0 hits, push check 0 FAIL. The host zips build there (run 51737800699).
 - 2026-12-25 08:21 plan steps 6 and 7 are done: GitHub run 51737800699 green (both hosts built and attested); each zip's SOURCE.md names 88382dc3 and `gh attestation verify` passes; `tools/fetch.sh` names v1.7.0 with both hashes (win 6e84acd7, mac bbcd88aa). 13 test apps built from a fresh clone with one sums file. The five backup refs of the history clean-up are deleted: each differed from its new tip by the one intended line.
+- 2026-12-25 08:28 staged: 14 files (SHA256SUMS 8777a10a), release check passed (20 PASS, 37 history hits, 0 new). 08:32 Mac, fresh install from the staged files: 13 live tests in 2:00, the way back to v1.6.0 ok. 08:33 asset audit (opus a4c9a8eece8e5fb0c): SHIPPABLE, 0 blockers, 6 notes. 09:16 PC, fresh install and full suite passed in 2475 s, at most 2 copies, the two three-copy tests left out; its first start had stopped because a clean-up had removed the v1.6.0 state fixture.
+- 2026-12-25 10:01 Guy, question box in this project's session: "Publish (Recommended)"; the dated speed figures stay in the notes.
+- 2026-12-25 10:03 published: main 82f097e7 pushed, tag v1.7.0 on it, the draft's 14 files equal to the staged ones, then public (`gh release view`: "libazahar-py 1.7.0 v1.7.0 false false 14").
+- 2026-12-25 10:05 installed from GitHub as a new user, up to the quickstart: Mac 15 s, PC 29 s, both at 82f097e7 (`runs/p24/pub-mac.out`, `pub-pc.out`). GitHub's own Windows live tests passed on main; its slower Windows job was still running at 10:06.
+- 2026-12-25 10:07 the "published" texts and the audit's notes 2 to 5 are in the files; closed. The release text on GitHub's page keeps the wording that was audited: the small additions are only in docs/release-notes/v1.7.0.md.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:241`
-- Review: running (`docs/briefs/p24-review.md`)
+- Review: `docs/reviews/p24-review.md`; audit: `runs/reviews/release-legal-audit-v1.7.0.md`
 
 ## Lessons and notes
 - From Guy: the word to push and the word to publish, each on its own. Without them phase 25 starts anyway.

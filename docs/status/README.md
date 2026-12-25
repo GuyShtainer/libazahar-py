@@ -1,21 +1,21 @@
 ---
-asof: 2026-12-25 08:21
+asof: 2026-12-25 10:07
 ---
 # libazahar-py status: read this first
 
 A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a Python layer. Public GPLv3, always publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md`.
 
 ## Now
-- v1.6.0 is published on GitHub (2026-12-24): emulated cameras, NFC tags, local wireless between 2 to 8 copies, audio capture on the Mac, saved states that follow their folder, Linux, and one live step that holds several inputs together.
-- The published version passed on GitHub's Windows machines, on a GitHub Mac with the released files, and as a fresh install on the PC (1663 passed, 0 failed). Not run: a build from source on a GitHub Mac, none was free.
+- v1.7.0 is published on GitHub (2026-12-25 10:03): callbacks between frames, freezing a value, single-button presses, video recording, going back to an earlier frame, disassembly, call stacks and GDB, patched apps and `.cia` files, and much cheaper pictures on Windows. The core is v1.6.0's.
+- The published version installs from GitHub and runs its example on the Mac and on the PC; the same files passed the full suite on the PC. v1.6.0 (2026-12-24) brought cameras, NFC tags, local wireless, audio on the Mac and Linux.
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
 - Linux x86-64 builds and passes in GitHub's CI since 2026-12-23: 1437 fast tests and 104 emulator tests on software Vulkan. Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
 - Nine phases for every remaining gap, planned, reviewed and revised on 2026-12-24 (`docs/plans/roadmap-2.md`): measure first; callbacks and video; rewind; debugging tools; patched files; release 1.7.0; one core rebuild (lid, battery, POWER, single sound channels); viewers; release 1.8.0.
-- Now: phases 20 (callbacks, freezing a value, key presses, recording), 21 (rewind), 22 (debugging tools) and 23 (patched files, `.cia`) are on `main`; their joined tests pass on the Mac and the PC; 22 and 23 are closed, 20 and 21 wait only for speed figures from a quiet Mac. The new core of phase 25 (lid, battery, POWER) passes its live tests on the Mac.
-  Phase 24 (release 1.7.0): its plan is final, its tools and texts are on `main`, the history clean-up is done, its release scripts are practised, the audit says it can ship, and `main` is on GitHub since 2026-12-25 08:13 with Guy's word; GitHub has built and signed both host files; next the whole set is tested and audited. Phase 25 (core rebuild): the new core passes all 17 live rows and the state test on the Mac, and its 8 planted faults are caught; on the Windows PC it builds, starts and passes the same 17 rows. Its release build for the Mac, with the network fix (repeated connect), passes the full gates (2034 passed; one time limit missed on a busy Mac). Phase 26 (viewers, a live film): built, reviewed and fixed on its branch; its 14 tests pass on the real new core on the Mac and the PC. The legal look at the new core's patches is done and its fixes are in; its first Mac release core passed its tests. A fault in repeated TCP connects (Mac and Windows) is being fixed a second time after a review found two faults in the first fix; then that core is built again and all its tests run once more. Phase 27 (release 1.8.0): its scripts are ready and its release notes are written, with marked gaps for results that are not in yet.
+- Now: release 1.8.0 (phase 27). Phases 20 to 24 are out with 1.7.0; 20 and 21 wait only for speed figures from a quiet Mac.
+  Phase 25 (core rebuild): the new core passes all 17 live rows and the state test on the Mac, and its 8 planted faults are caught; on the Windows PC it builds, starts and passes the same 17 rows. Its release build for the Mac, with the network fix (repeated connect), passes the full gates (2034 passed; one time limit missed on a busy Mac). Phase 26 (viewers, a live film): built, reviewed and fixed on its branch; its 14 tests pass on the real new core on the Mac and the PC. The legal look at the new core's patches is done and its fixes are in; its first Mac release core passed its tests. A fault in repeated TCP connects (Mac and Windows) is being fixed a second time after a review found two faults in the first fix; then that core is built again and all its tests run once more. Phase 27 (release 1.8.0): its scripts are ready and its release notes are written, with marked gaps for results that are not in yet.
   First answers: saving a state did not change the run (Mac and PC); a load and the same input give the same memory, byte for byte (Mac); a changed instruction in a running app takes effect only after a breakpoint is added and removed (Mac and PC).
-- Fixed on `main`, goes out with 1.7.0: the memory search skipped the linear heap, an area every app uses.
+- Fixed in 1.7.0: the memory search skipped the linear heap, an area every app uses.
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.
@@ -37,11 +37,10 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - in-progress: `docs/status/lazpy/1-in-progress/1904-file-states-slow-on-windows.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2000-phase-20-everyday-scripting.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2100-phase-21-rewind.md`
-- in-progress: `docs/status/lazpy/1-in-progress/2400-phase-24-release-1-7-0.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2500-phase-25-core-rebuild.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2600-phase-26-viewers.md`
 - in-progress: `docs/status/lazpy/1-in-progress/2700-phase-27-release-1-8-0.md`
-- files: 0 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 138 in `5-done/`, 0 in `6-parked/`
+- files: 0 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 139 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)
