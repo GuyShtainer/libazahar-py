@@ -35,6 +35,8 @@ Those plans' gates.
 - 2026-12-25 10:41 step 6: Guy, question box: "Push the branch (Recommended)". `push.sh p1`: key scan 0 hits, push check 0 FAIL; origin's `release-1.8.0` is a58a940f (P1), `main` there unmoved. Both builds started.
 - 2026-12-25 10:43 steps 3 and 4: the Mac core e0cce535… is carried. Between its head 15f870d3 and P1 only the version line, tools/fetch.sh and tests/fetch_fallback.sh differ in the code, so its full suite and end-to-end check count. NOTICES.md is made again from its build: all 37 patches named. Its fixture v1.8.0 is in runs/release-fixtures ("fixture ok: 2126.2-lazpy.6"). Open from step 4: gate_f2's two time bounds, on a quiet Mac.
 - 2026-12-25 10:43 step 8's job is ready: runs/p27/pc/job.sh (live files of 25 and 26, connect, end-to-end, fixture), payload by runs/p27/after-ci.sh, which also checks where GitHub's files come from.
+- 2026-12-25 11:06 step 7: core-win64 (51757018200), host-bin (51757021316) and test-windows (51757030154: 1686 passed, 89 skipped on Python 3.10 and 3.14) are green at a58a940f. runs/p27/after-ci.sh: the DLL and both host zips are attested for that commit; source-check 13 PASS for both cores, 0 other. The PC job of step 8 started.
+- 2026-12-25 11:07 step 9a: first staging, 14 files, from f0150ca1; `pins.py --check`: all edits match.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:327`
