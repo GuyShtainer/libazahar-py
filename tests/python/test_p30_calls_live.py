@@ -23,7 +23,7 @@ class Run:
         self.emu, self.workdir = emu, workdir
         emu.run(C1_FRAME)
         try:
-            self.rows = _calls.last(workdir, 4096)     # taken now: the ring wraps later
+            self.rows = emu.calls.last(4096)     # taken now: the ring wraps later
         except HostError:
             self.rows = None                           # no readable log: each row's own test says what is missing
         self.log = (emu.sd / "testapp" / "log.txt").read_text().splitlines()
@@ -54,8 +54,7 @@ class Run:
 def run(host_paths, lazpy_core, tmp_path_factory):
     base = tmp_path_factory.mktemp("p30-calls")
     testapp_log.write_control(base / "seed", sys=1, badcall=60, busy=100, hang=100)
-    with Emulator(host_paths.app, base / "w", sd_seed=base / "seed", core=lazpy_core) as emu:
-        _calls.watch(emu._control, base / "w")          # after step 3: calls=True above, and this line goes
+    with Emulator(host_paths.app, base / "w", sd_seed=base / "seed", core=lazpy_core, calls=True) as emu:
         emu.set_battery(BATTERY)
         yield Run(emu, base / "w")
 
@@ -113,10 +112,10 @@ def test_c4_a_dead_worker_leaves_calls_txt(run: Run) -> None:
     with pytest.raises(HostCrashed) as caught:
         run.emu.run(1)
     text = run.workdir / "calls.txt"
-    assert getattr(caught.value, "calls_path", None) == text, "no calls.txt for the error"
+    assert caught.value.calls_path == text, "no calls.txt for the error"
     lines = text.read_text(encoding="utf-8").splitlines()
     assert lines[0] == _calls.WARNING
     assert any(line.startswith(f"frame {frame}  thread ") for line in lines), "no row of the last frame"
     message = str(caught.value)
     assert not any(line in message for line in lines if line.startswith("frame "))
-    # after step 3 (errors.py prints it): assert str(text) in message
+    assert str(text) in message

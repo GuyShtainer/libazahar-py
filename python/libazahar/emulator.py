@@ -16,7 +16,7 @@ from array import array
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import _abi, _appfile, _cfg, _cheats, _controls, _net_router, _paths, _rewind, _slots, _split, _wav, elf as _elf, images
+from . import _abi, _appfile, _calls, _cfg, _cheats, _controls, _net_router, _paths, _rewind, _slots, _split, _wav, elf as _elf, images
 from ._client import Wait, WorkerClient, reap_process
 from .debug import Breakpoints, Watchpoints
 from ._ncch import encrypted_error, is_refusal
@@ -405,6 +405,9 @@ class Emulator:
     :meth:`nfc_place`. A tag file is only read, never written. Both are checked before anything boots. With ``state=`` the
     state's own tag comes back, so ``Emulator(state=S, nfc=T)`` is refused (StateError) when S holds a tag; the pictures are
     not in a state: pass ``camera=`` again.
+    ``calls`` (core lazpy.7) switches the call log on before the first frame: ``True`` for every system call and service
+    request, ``"services"`` for the service requests only. Read it through :attr:`calls`. It hides nothing: the log can hold
+    a user name, a friend key and file paths.
     ``app`` may be an unencrypted homebrew ``.cia``: its first program boots from a copy in ``<workdir>/libazahar-boot/``.
     ``patch`` (an IPS or BPS file) is applied to such a copy: use it on an app you built or are allowed to change.
     ``mods`` is a folder of replaced files for a ``.cxi`` or ``.cia``: ``romfs/<path>`` and one of ``code.bin``,
@@ -420,6 +423,7 @@ class Emulator:
     _mic_boot: Optional[Path] = None
     _home = False               # True when booted with home=True (Buttons.HOME accepted)
     _exact_watch = False
+    _calls_mode: Union[bool, str, None] = None      # calls=: switched on after every boot
     _camera_boot: Mapping[int, Picture] = MappingProxyType({})      # lens id -> picture, sent after every boot
     _nfc_boot: Optional[bytes] = None       # the tag put on the reader after every boot
     _group: Optional[_Group] = None         # set for a copy that Wireless opens
@@ -448,7 +452,7 @@ class Emulator:
                  camera: Any = None, nfc: Optional[Tag] = None, username: Optional[str] = None,
                  birthday: Optional[Tuple[int, int]] = None, patch: Union[str, Path, None] = None,
                  mods: Union[str, Path, None] = None, rewind: Optional[_rewind.Rewind] = None,
-                 _group: Optional[_Group] = None) -> None:
+                 calls: Union[bool, str, None] = None, _group: Optional[_Group] = None) -> None:
         self.timeout = _seconds(timeout, "timeout")
         self.boot_timeout = _seconds(boot_timeout, "boot_timeout")
         self._app = Path(app).resolve()
@@ -482,6 +486,8 @@ class Emulator:
         self._mic = mic is not None
         self._home = _flag(home, "home")
         self._exact_watch = _flag(exact_watch, "exact_watch")
+        _calls.mode_of(calls)           # refuses a bad value before anything boots
+        self._calls_mode = calls
         self._mic_check(mic)
         if rewind is not None:
             if not isinstance(rewind, _rewind.Rewind):
@@ -732,7 +738,10 @@ class Emulator:
             shutil.copytree(sd_seed, self._sd, symlinks=False, dirs_exist_ok=True)
 
     def _place_boot_devices(self) -> None:
-        """Right after a boot, before its first frame: the pictures of ``camera=`` and the tag of ``nfc=``."""
+        """Right after a boot, before its first frame: the log of ``calls=``, the pictures of ``camera=`` and the tag of
+        ``nfc=``."""
+        if self._calls_mode:
+            _calls.watch(self._control, self._workdir, self._calls_mode)
         for cam, picture in self._camera_boot.items():
             self._send_picture(cam, picture)
         if self._nfc_boot is not None:
@@ -975,6 +984,8 @@ class Emulator:
         """Act on how a run ended: raise GuestError, or close after a guest exit; else return ``result``."""
         if result.stopped_by == "guest_error":
             raise self._guest_error(result)
+        if result.stopped_by == "fault":
+            _calls.write_text(self._workdir)
         if result.stopped_by == "guest_exited":      # one rule on both cores: after a guest exit the Emulator is closed
             # a worker that already died costs nothing to close; a stalled retro_unload_game costs 5 s, not 30
             self._close(self.timeout if self._client.closed else min(self.timeout, 5.0))
@@ -1529,6 +1540,12 @@ class Emulator:
         ``save_textures()``, ``depth_image()``. StateError in a Wireless link; allowed inside a callback."""
         changed = self._part_of_controls()
         return _controls.Gpu(self._control_alone, changed)
+
+    @property
+    def calls(self) -> _calls.Calls:
+        """The call log: ``watch()``, ``last(n)``, ``waiting()``. The last two only read files, so they also work after
+        the emulator has ended. Allowed in a Wireless link and inside a callback."""
+        return _calls.Calls(self._control, self._workdir)
 
     @property
     def cheats(self) -> _controls.Cheats:

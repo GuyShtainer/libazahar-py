@@ -19,10 +19,12 @@ class LibAzaharError(Exception):
     An error raised by a live instance (BootError, GuestError, HostTimeout, HostCrashed, StateError, HostError,
     GuestMemoryError) also carries ``workdir`` and ``log_path`` (both None on the others); its text then names
     ``host.log`` and the newest shot under ``shots/`` (both PNGs of a top and bottom pair), if any. The shot folder
-    is read the first time the text is asked for, not when the error is made."""
+    is read the first time the text is asked for, not when the error is made. With the call log on (``calls=``), a
+    GuestError, HostTimeout or HostCrashed also carries ``calls_path``: the last calls, in ``<workdir>/calls.txt``."""
 
     workdir: Optional[Path] = None
     log_path: Optional[Path] = None
+    calls_path: Optional[Path] = None
     _shot_name: Optional[str] = None
     _shot_looked: bool = False
 
@@ -35,12 +37,17 @@ class LibAzaharError(Exception):
                 self._shot_looked = True
             text += f"\n(evidence: {self.log_path}"
             text += f"; newest shot taken: {self._shot_name})" if self._shot_name else "; no shot taken)"
+        if self.calls_path is not None:
+            text += f"\n(calls: {self.calls_path})"
         return text
+
+
+EVIDENCE_FIELDS = ("workdir", "log_path", "calls_path", "_shot_name", "_shot_looked")
 
 
 def _state(exc: LibAzaharError) -> dict:
     """The evidence fields, so a pickled error keeps them (a custom ``__reduce__`` would drop ``__dict__``)."""
-    return {k: v for k, v in exc.__dict__.items() if k in ("workdir", "log_path", "_shot_name", "_shot_looked")}
+    return {k: v for k, v in exc.__dict__.items() if k in EVIDENCE_FIELDS}
 
 
 def _shot_key(path: Path) -> tuple:
