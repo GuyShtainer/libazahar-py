@@ -850,3 +850,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-25	laz-2500 end-to-end red row traced to the test app, save	phase-25	main	opus	main	build	01:45	01:47	0.05	date
 2026-12-25	laz-2500 golden record made again, source check of the release core	phase-25	main	opus	main	build	01:47	01:49	0.05	date
 2026-12-25	laz-2500 full Mac gates read, six stale tests repaired	phase-25	main	opus	main	build	02:20	02:24	0.1	date
+2026-12-25	laz-2510 connect fix read and widened, records, save	phase-25	main	opus	main	build	02:25	02:25	0.05	date
