@@ -6,6 +6,13 @@
 
 enum { LAZ_MAX_VALUE_DIGITS = 8 };
 
+static const laz_control *g_last;
+
+const laz_control *control_last(void)
+{
+    return g_last;
+}
+
 void control_defaults(laz_control *ctl)
 {
     if (ctl == NULL) {
@@ -115,6 +122,15 @@ static int apply_line(const char *line, uint32_t n, laz_control *ctl)
     if (key_is(line, klen, "view")) {
         return parse_number(val, vlen, 1, 1, &ctl->view);
     }
+    if (key_is(line, klen, "busy")) {
+        return parse_number(val, vlen, 1, 1000000u, &ctl->busy);
+    }
+    if (key_is(line, klen, "badcall")) {
+        return parse_number(val, vlen, 1, 1000000u, &ctl->badcall);
+    }
+    if (key_is(line, klen, "hang")) {
+        return parse_number(val, vlen, 1, 1000000u, &ctl->hang);
+    }
     return 0;
 }
 
@@ -148,6 +164,7 @@ uint32_t control_parse(const char *text, uint32_t len, laz_control *ctl)
         return 0;
     }
     control_defaults(ctl);
+    g_last = ctl;
     if (text == NULL) {
         return 0;
     }
@@ -180,7 +197,8 @@ uint32_t control_hooks(const laz_control *ctl, char *buf, uint32_t cap)
     } hooks[] = {{ctl->cheatword, "cheatword"}, {ctl->kbd, "kbd"}, {ctl->motion, "motion"},
                  {ctl->stereo, "stereo"}, {ctl->mic, "mic"}, {ctl->home, "home"}, {ctl->bp, "bp"},
                  {ctl->watch, "watch"}, {ctl->sys, "sys"}, {ctl->sys_refuse, "sys_refuse"},
-                 {ctl->sys_allow_at, "sys_allow_at"}, {ctl->cube, "cube"}, {ctl->view, "view"}};
+                 {ctl->sys_allow_at, "sys_allow_at"}, {ctl->cube, "cube"}, {ctl->view, "view"},
+                 {ctl->busy, "busy"}, {ctl->badcall, "badcall"}, {ctl->hang, "hang"}};
     uint32_t len = 0;
     for (uint32_t i = 0; i < sizeof(hooks) / sizeof(hooks[0]); i++) {
         if (!hooks[i].on) {

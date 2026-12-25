@@ -15,7 +15,7 @@ from multiprocessing.connection import Connection
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
-from . import _abi, _job, _map, _slots
+from . import _abi, _calls, _job, _map, _slots
 from .errors import GuestError, HostCrashed, HostError, HostTimeout, LibAzaharError, attach_evidence, from_code
 
 __all__ = ["Wait", "WorkerClient", "worker_argv", "tail_lines"]
@@ -131,7 +131,11 @@ class WorkerClient:
     # ---- spawn ----
     def annotate(self, exc: BaseException) -> BaseException:
         """Give a live-instance error its ``workdir``, ``log_path`` and shot hint (see errors.attach_evidence)."""
-        return attach_evidence(exc, self.workdir, self.log_path)
+        attach_evidence(exc, self.workdir, self.log_path)
+        # the call log, when there is one, goes into calls.txt beside the error's other evidence
+        if isinstance(exc, (GuestError, HostTimeout, HostCrashed)) and getattr(exc, "calls_path", None) is None:
+            exc.calls_path = _calls.write_text(self.workdir)
+        return exc
 
     def spawn(self, boot_timeout: float) -> None:
         """Start the worker and wait for its hello. Raises HostError (the worker's fatal text) or HostCrashed."""
@@ -147,6 +151,7 @@ class WorkerClient:
             self.map_path.unlink()
         except FileNotFoundError:
             pass
+        _calls.forget(self.workdir)
         if self._given_slot is not None and self._given_slot.fd < 0:
             raise HostError("the slot given to this emulator is already released")
         own = _slots.acquire() if self._take_slot else None         # may wait; nothing to undo if it raises
