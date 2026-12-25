@@ -366,6 +366,13 @@ def check_wireless_pair(ctx) -> str:
             f"sha {shas[0][:12]} in both runs")
 
 
+def clear_state(path: Path) -> None:
+    """Delete an earlier run's state at ``path``: the file, its ``.meta`` and its ``.sd`` folder."""
+    path.unlink(missing_ok=True)
+    Path(f"{path}.meta").unlink(missing_ok=True)
+    shutil.rmtree(f"{path}.sd", ignore_errors=True)
+
+
 def check_after_wireless(ctx) -> str:
     """40. no save while linked; after close() copy 0 saves, and the state runs on in a new folder."""
     from libazahar import Emulator, StateError
@@ -373,7 +380,7 @@ def check_after_wireless(ctx) -> str:
     app, elf = beside(ctx, "testapp-uds")
     folders, each = uds_folders(ctx, "after")
     path, loader = ctx.out / "after-wireless.state", ctx.out / "after-loader"
-    path.unlink(missing_ok=True)
+    clear_state(path)
     shutil.rmtree(loader, ignore_errors=True)
     with Emulator(app, folders[0], core=ctx.core, elf=elf, **each[0]) as host, \
             Emulator(app, folders[1], core=ctx.core, elf=elf, **each[1]) as join:

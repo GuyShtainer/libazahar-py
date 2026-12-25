@@ -654,6 +654,9 @@ a real game's state is larger, so time your own. A `load_state` that fails after
 leaves the instance unusable (later calls raise HostError); close it and boot again. The meta's `app=` is the absolute
 app path, so a shared state carries it. An I/O failure while saving is a HostError, not a StateError.
 
+A file save copies the SD folder. Put the working folder on an SSD: a file save of a large app took 4.8 s on a USB
+disk and 0.6 s on an SSD.
+
 `SaveInfo.path` is a `pathlib.Path` (resolved, absolute).
 
 `save_state(path, thumbnail=True)` also writes both screens, as they are just before the save, to `<path>.png`

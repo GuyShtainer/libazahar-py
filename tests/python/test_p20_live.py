@@ -122,7 +122,7 @@ def test_v2_the_core_keeps_the_birthday(live):
 
 def test_v3_sound_and_picture_start_together_without_a_break(host_paths, workdir, recwarn):
     if not TONE.is_file():
-        _missing(TONE, "run make testapp-tone", "source_app")
+        _missing(TONE, "the source-built test app: run make testapp-tone (needs devkitARM)", "source_app")
     write_component(workdir / "seed")
     with Emulator(TONE, workdir / "work", sd_seed=workdir / "seed", rewind=Rewind(every=10, keep=3)) as emu:
         with emu.record(workdir / "clip.png") as clip:
