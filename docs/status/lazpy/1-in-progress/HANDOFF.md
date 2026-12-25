@@ -1,24 +1,25 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-25 13:55 (main loop; v1.8.0 is public since 2026-12-25 13:39, tag on 19b1225f, core lazpy.6, ABI 12, live protocol 9)
+As of: 2026-12-25 16:46 (main loop; v1.8.0 is public since 2026-12-25 13:39, tag on 19b1225f, core lazpy.6, ABI 12, live protocol 9)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
+| laz-2800: review of the plan of 1.9.0 (brief docs/briefs/p28-review.md) | docs/reviews/roadmap-3-review.md | a35bfd98f14cb3026 (opus) | the review is written |
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.
-1. Guy was asked (13:5x) whether the six old folders may go; his answer decides step 2's first part.
-2. Clean-up through ClearCache, own project only. The six folders in runs/p24/helpers/six.txt (0.8 GB) hold patch drafts and notes of phase 16: only on Guy's yes. The Mac's release copies are gone (2026-12-25, 2.4 GB). Without asking: runs/p25/quiet-old; on the PC D:/lazpy/p24, D:/lazpy/p8/p24-*, D:/lazpy/p27, D:/lazpy/p8/p27-*, C:/lazpy/w/p27. Keep D:/lazpy/p17/pc/fixture-v1.6.0, runs/release and the worktree `core-180` (the release core's build).
+1. laz-2800, Guy 2026-12-25: "Plan them all. Good ideas" (five ideas, in the item). The plan is written: docs/plans/roadmap-3.md, rev 0 (phases 29, 30, 31; 7 to 14 h). Its one fresh opus review runs; then an opus revision that answers every finding, then build. Questions the plan has for Guy go to him at once.
+2. Clean-up through ClearCache, own project only. The six old phase 16 folders are gone (Guy's yes, 2026-12-25; project 11.09 GB). The Mac's release copies are gone (2026-12-25, 2.4 GB). The PC's release copies are gone too (2026-12-25, 3.9 GB). runs/p25/quiet-old and the worktree p25-c (merged) are being deleted. Keep D:/lazpy/p17/pc/fixture-v1.6.0, runs/release and the worktree `core-180` (the release core's build).
 3. Small test fixes, next version: the 14 live tests that stop in setup on GitHub's Linux and Windows machines for want of the source-built app (item 2700, lessons); check_after_wireless in tests/p16_e2e_checks.py clears one of its state's three files; the curl line in tools/build-core.sh with the next core.
-4. laz-1904 (file states slow on Windows for large apps) and laz-1900 (M1, saving a state on a quiet Mac) are the open steps. No new phase is planned: ask Guy what he wants next.
+4. laz-1900: M1, saving a state on a quiet Mac, is the one open row. laz-1904 is part of laz-2800's plan.
 
 ## Waiting on Guy (only what blocks a step above)
-- The six old folders of phase 16 (0.8 GB): delete or keep.
+- Nothing now.
 
 ## Pointers
-- Items: docs/status/lazpy/1-in-progress/ (500, 1900, 1904); the release: docs/status/lazpy/5-done/2700-phase-27-release-1-8-0.md; a fault in 1.8.0: docs/plans/phase-27.md section 8, "After publishing"
+- Items: docs/status/lazpy/1-in-progress/ (500, 1900, 1904, 2800); the release: docs/status/lazpy/5-done/2700-phase-27-release-1-8-0.md; a fault in 1.8.0: docs/plans/phase-27.md section 8, "After publishing"
 - Next release: copy runs/p27's scripts; vars.sh is the only file with version names.
 - Sessions of this project open in this folder: .claude/settings.local.json hides the skills and tools it never used.
 - Rules: docs/map/rules.md; commands: docs/map/runners.md; storage: docs/storage/README.md

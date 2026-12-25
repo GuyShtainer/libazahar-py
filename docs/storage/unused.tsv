@@ -1,8 +1,3 @@
 path	since	why
-runs/p16/stepb	2026-12-25	its phase is closed and released, no script uses it
-runs/p16/ws	2026-12-25	its phase is closed and released, no script uses it
-runs/p16/fix	2026-12-25	its phase is closed and released, no script uses it
-runs/p16/w2	2026-12-25	its phase is closed and released, no script uses it
-runs/p12/e2e-lane	2026-12-25	its phase is closed and released, no script uses it
-runs/p11-e2e	2026-12-25	its phase is closed and released, no script uses it
 .claude/worktrees/p25-c	2026-12-25	merged into p26 (15f870d3), item 2510 done
+runs/p25/quiet-old	2026-12-25	old side of the quiet speed runs, figures in docs/research/phase-19-measurements.md

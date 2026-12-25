@@ -12,7 +12,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
 - Linux x86-64 builds in GitHub's CI: 1736 fast tests and 105 emulator tests pass on software Vulkan. 14 more need a test app that machine does not have, so that job is red. Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
-- The nine phases of 2026-12-24 (`docs/plans/roadmap-2.md`) are all out with 1.7.0 and 1.8.0. No new phase is planned yet.
+- The nine phases of 2026-12-24 (`docs/plans/roadmap-2.md`) are all out with 1.7.0 and 1.8.0. Version 1.9.0 is being planned (laz-2800): a log of system calls, faster rewind, a list of draw calls, faster saves on Windows, full tests on GitHub.
 - Small and open: the tests that stop on GitHub's Linux machine; saving states to files is slow on Windows for large apps (laz-1904).
   First answers: saving a state did not change the run (Mac and PC); a load and the same input give the same memory, byte for byte (Mac).
 
@@ -33,6 +33,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - in-progress: `docs/status/lazpy/1-in-progress/500-phase-5-user-asks.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1900-phase-19-measure-first.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1904-file-states-slow-on-windows.md`
+- in-progress: `docs/status/lazpy/1-in-progress/2800-phase-28-plan-1-9-0.md`
 - files: 0 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 145 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
