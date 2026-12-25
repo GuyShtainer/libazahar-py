@@ -1,16 +1,14 @@
 """laz-2510: what a program sees when it repeats a non-blocking TCP connect, on a real app (testapp-connect).
 
-Two rows, one boot each: a listener of this test, and a port that refuses (bound, never listening, so nothing else gets
-it). The core's patch 0041 makes a Windows host answer with a 3DS's words; a Mac and Linux host do so unchanged, except
-that a Mac host answers the repeat of a refused connect with EISCONN, not ECONNREFUSED (measured 2026-12-25 with plain
-sockets; the patch is Windows only and leaves that as it is).
+Two rows, one boot each: a listener of this test, and a port that refuses (bound and closed again before the boot: a
+socket that stays bound without listening is not refused on a Mac, the attempt stays under way). With the core's patch
+0041 every host gives the usual (POSIX) answers: EINPROGRESS, EALREADY, then EISCONN or the reason it failed.
 
 Environment as test_p25_live.py: LAZ_P25_APPS (testapp-connect, .3dsx and .elf; make testapp-connect), LAZ_P25_RUN."""
 from __future__ import annotations
 
 import re
 import socket
-import sys
 import time
 from pathlib import Path
 from typing import List
@@ -26,7 +24,7 @@ MAX_FRAMES = 600
 # 20 calls span more wall time than the 2 s a Windows host takes to give up on a refused port
 FRAME_PAUSE = 0.03
 THROUGH = r"EINPROGRESS( EALREADY)* (EISCONN|OK)|OK"
-REFUSED = r"EINPROGRESS( EALREADY)* " + ("EISCONN" if sys.platform == "darwin" else "ECONNREFUSED")
+REFUSED = r"EINPROGRESS( EALREADY)* ECONNREFUSED"
 
 
 def _words(core: Path, row: str, port: int) -> List[str]:
@@ -51,8 +49,11 @@ def _words(core: Path, row: str, port: int) -> List[str]:
 def test_repeated_connect(core6: Path, row: str, expected: str) -> None:  # noqa: F811
     with socket.socket() as other:
         other.bind(("127.0.0.1", 0))
+        port = other.getsockname()[1]
         if row == "listener":
             other.listen(1)
-        words = _words(core6, row, other.getsockname()[1])
+        else:
+            other.close()
+        words = _words(core6, row, port)
     assert not {"EINVAL", "EAGAIN"} & set(words), words
     assert re.fullmatch(expected, " ".join(words)), words
