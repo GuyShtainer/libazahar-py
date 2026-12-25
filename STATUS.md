@@ -22,6 +22,8 @@ yet.
   copies and texture copies, vertices sent one by one, indexed draws on the fast path, geometry-shader draws, more than
   2048 rows, an empty frame.
 - The live verbs `calls` and `draws`, `set calls=` and `draws=`, and `run --calls`: on the real core, on the Mac only.
+- Lighter states: the core saves a state with one copy less, which is meant to make a rewind point cost less. Not shown
+  by a measurement; not tried on the release core.
 - Not measured: what the log costs, on or off.
 - Not tried: Linux; a real 3DS.
 
