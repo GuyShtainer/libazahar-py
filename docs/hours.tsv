@@ -900,3 +900,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-25	laz-3000 speed row refused, goodnight round, Guy's answers, step 4 briefed	phase-30	main	opus	main	process	23:41	23:56	0.25	date
 2026-12-26	laz-3000 step 4, live verbs, run --calls, protocol 10, guide	phase-30	a146774197f3b5330	sonnet	build	build	23:56	00:13	0.29	duration
 2026-12-26	laz-3000 step 5, as-built review	phase-30	aa0009ff42615912f	opus	review	build	00:14	00:21	0.12	duration
+2026-12-26	laz-3100 preparation, texts and scripts	phase-31	a50c0fd4c7589827a	sonnet	build	process	00:15	00:23	0.13	date

@@ -7,7 +7,6 @@ As of: 2026-12-25 18:07 (main loop; v1.8.0 is public since 2026-12-25 13:39, tag
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-3000 step 5: fix round after the as-built review (sonnet) | worktree p30 | a7b4a7aaf569c1580 | report at /tmp/libazahar-py-p30-fix-report.md |
-| laz-3100 preparation: 1.9.0 texts and release scripts (sonnet) | worktree p31 | a50c0fd4c7589827a | report at /tmp/libazahar-py-p31-prep-report.md |
 | laz-3000 row S1 on a quiet Mac (runs/p30/s1q.sh, result in runs/p30/s1q/out.log) | runs/p30/s1q | main | one quiet run is judged, or 08:00 |
 
 ## Next steps, in order
