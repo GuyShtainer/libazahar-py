@@ -4,14 +4,14 @@ in file order on that one boot; C4 kills the worker."""
 from __future__ import annotations
 
 import collections
-import os
 import re
-import signal
 from pathlib import Path
 
 import pytest
 
+import liveproc
 import testapp_log
+from conftest import need_source_app
 from libazahar import Emulator, HostCrashed, HostError, _calls
 
 C1_FRAME, C2_FRAME, BATTERY = 90, 400, 3
@@ -52,6 +52,7 @@ class Run:
 
 @pytest.fixture(scope="module")
 def run(host_paths, lazpy_core, tmp_path_factory):
+    need_source_app()           # badcall=, busy= and hang= are not in the released app
     base = tmp_path_factory.mktemp("p30-calls")
     testapp_log.write_control(base / "seed", sys=1, badcall=60, busy=100, hang=100)
     with Emulator(host_paths.app, base / "w", sd_seed=base / "seed", core=lazpy_core, calls=True) as emu:
@@ -108,7 +109,7 @@ def test_c3_a_load_and_a_reset_leave_marks_and_one_binding(run: Run) -> None:
 def test_c4_a_dead_worker_leaves_calls_txt(run: Run) -> None:
     run.run_to(C2_FRAME)
     frame = run.emu.frame_total
-    os.kill(run.emu.pid, signal.SIGKILL)
+    liveproc.kill(run.emu.pid)
     with pytest.raises(HostCrashed) as caught:
         run.emu.run(1)
     text = run.workdir / "calls.txt"
