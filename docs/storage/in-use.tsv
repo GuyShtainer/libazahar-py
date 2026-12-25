@@ -82,3 +82,6 @@ runs/p29	laz-2900 measurements, a core with function names, the 1.8.0 Windows fi
 .claude/worktrees/p30	laz-3000 phase 30 integration branch, lane A	2026-12-25	phase 30 is merged
 runs/p30	laz-3000 dev core tree of lazpy.7, lane logs	2026-12-25	1.9.0 is public
 /tmp/libazahar-py-p29-t-report.md	laz-2900 lane T report	2026-12-25	phase 29 is closed
+.claude/worktrees/p30-b	laz-3000 lane B, call log	2026-12-25	the lane is merged
+.claude/worktrees/p30-c	laz-3000 lane C, draw list	2026-12-25	the lane is merged
+/tmp/libazahar-py-p30-a-report.md	laz-3000 lane A report	2026-12-25	phase 30 is merged

@@ -886,3 +886,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-25	laz-2900 opened, two lane briefs, worktrees	phase-29	main	opus	main	process	17:13	17:14	0.02	date
 2026-12-25	laz-2900 lane T, live tests and texts	phase-29	ae7aabe0a251088b2	sonnet	build	build	17:14	17:16	0.03	duration
 2026-12-25	laz-2900 merge of lane T, laz-3000 opened, lane A's order	phase-29	main	opus	main	process	17:14	17:17	0.05	date
+2026-12-25	laz-3000 lane A part 1, base of lazpy.7	phase-30	a032771b9f363858c	sonnet	build	build	17:17	17:35	0.29	duration
+2026-12-25	laz-3000 base read, orders for lanes B and C	phase-30	main	opus	main	process	17:35	17:35	0.00	date

@@ -16,6 +16,8 @@ The test plan of section 4.5 passes on the Mac release core and the PC dev core;
 
 ## Evidence
 - 2026-12-25 17:17 lane A builds the base (brief `docs/briefs/p30-A.md`, branch and worktree `p30`, core tree `runs/p30/devcore-mac`). Order after it: main reads the base, writes the briefs p30-B and p30-C (lists B and C of plan 4.4), starts both from the base commit in worktrees p30-b and p30-c, and sends lane A part 2 with phase 29's decisions (a) to (c).
+- 2026-12-25 17:35 the base is ready: 3d4d6c6d on branch `p30` (44 names, core says lazpy.7, all patches fuzz 0; host checks 0 failed; pytest 345 passed, 7 skipped; an old test app boots, new calls answer off or empty). The two layouts and hooks are described in `host/azhost.h`, block "ABI 13".
+- 2026-12-25 17:35 lanes B (call log, `docs/briefs/p30-B.md`) and C (draw list, `docs/briefs/p30-C.md`) run from that base. Lane A's part 2 (kept core lazpy.6, curl line, lighter states) waits for phase 29's decisions (a) to (c): send it to agent a032771b9f363858c, or to a fresh sonnet with `docs/briefs/p30-A.md`.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-3.md` section 4
@@ -23,3 +25,5 @@ The test plan of section 4.5 passes on the Mac release core and the PC dev core;
 
 ## Lessons and notes
 - Guy, 2026-12-25: the call log shows everything by default; lighter states are built even for a small gain; the draw list may wait. The search for the draw behind a point (`who_drew`) is cut; he was told.
+- From lane A, for the as-built review and step 3: the core writes the "reset" and "loaded" marks, not the host; `lazpy_frame` also comes with an unchanged number (the draw list empties only on a new one); changed outside its list: tests/host/test_abi11.c, test_memory.py, test_raw_state.py, test_reset_probe.py;
+  `release_check` stays red until the 1.9.0 zips and `fetch.sh` are set (RELEASE_REV 7). A core tree is cloned with `runs/p30/clone-tree.sh`, a plain copy does not build.
