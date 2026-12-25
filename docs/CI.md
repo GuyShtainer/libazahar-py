@@ -54,4 +54,4 @@ section 15a). They set `LAZ_OPTIONAL_INPUTS: "probe_app camnfc_app uds_app sdope
 fixtures whose tests skip even under `LAZ_REQUIRE_EMULATOR=1`: the four source-built probe apps, a lazpy.2 and a lazpy.4
 core, and the source-built test app (`make testapp`; the release carries v1.0.0's, which cannot run the tests that use
 the app's hooks). `examples/ci/macos.yml` pins
-v1.6.0.
+v1.7.0.

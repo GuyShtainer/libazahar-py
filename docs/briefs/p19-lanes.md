@@ -30,7 +30,7 @@ Report each step's rows (calls, value, difference), so that the answer can be re
 **P (the PC tree).** Everything under `D:/lazpy/p8/p19`; local side in `MAIN/runs/p19/pc/`. Upload and run with `MAIN/runs/p8/bin/pc <dir> p19 <script>` (tar over ssh, the script in MSYS2 bash; never inline bash through PowerShell).
 Model: `MAIN/runs/p17/pc13/` (lock, room check, guard; copy them and change the guard's path filter to your own folder). Put there: the two published Windows zips of `MAIN/runs/release/v1.6.0/` (check them against
 `SHA256SUMS`), main's `python/`, `tests/` and `tools/`, the three test apps, and the real scene's app and seed with a `scene.json` of PC paths. **The seed's game file is not copied:** find the same file (same sha256) on the PC, only in the
-folders of the project that owns the scene, and link or copy it there on the PC. Not found: stop, say so, and leave the real scene out. Never list or open `C:\lazpy\games-private`, NAND backups or key files.
+folders of the project that owns the scene, and link or copy it there on the PC. Not found: stop, say so, and leave the real scene out. Never list or open private folders, NAND backups or key files.
 Do not touch `D:/lazpy/tools`, the PC's shared install, WSL, or another project's running programs. No restart.
 Then one quickstart boot on the published core. Hand back the sums, the free RAM and commit you saw, and whether the real scene's files are complete.
 

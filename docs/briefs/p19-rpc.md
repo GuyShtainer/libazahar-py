@@ -19,7 +19,7 @@ Each run is necessary, the set is minimal, and it starts from the quickest state
 
 ## Limits
 One job at a time, under the shared lock (`job.sh` takes it). No restart, no change of the power plan, no program stopped that you did not start. Never touch `D:/lazpy/tools`, `D:/lazpy/build/rosalina-mcp`, the shared install, WSL or
-`C:\lazpy\games-private`. Start no agents.
+private folders. Start no agents.
 
 ## Hand-back
 `/tmp/libazahar-py-p19-rpc-report.md`: a table per row (every median, lowest, highest; bytes; `k`; frames a second of the three ways; same or different for M2), `quiet` or `loaded` with the load numbers, sums of core, host and app, start and end

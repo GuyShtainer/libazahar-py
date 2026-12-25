@@ -1,13 +1,13 @@
 # libazahar-py status
 
-As of 2026-12-24. v1.6.0 is the published release (laz-1700); 1.7.0 is in preparation. The 1.6.0 items below are
+As of 2026-12-25. v1.7.0 is the published release (laz-2400). The 1.6.0 items below are
 the phase 15 and 16 work (laz-1500, laz-1600). The 1.5.0 items are
 the phase 10 to 13 work (laz-1000 to laz-1300); the 1.4.0 lines (phase 9, laz-901 to laz-912) stay below. The lines for
 v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the Python layer are as in v1.2.0; the items new in 1.3.0
 are the prebuilt host, CI for outside users and an example (see "macOS in v1.3.0" below). The items new in 1.2.0 ran
 on the Windows PC; for macOS see "macOS in v1.2.0". Each item below names the work item (`laz-NNN`) whose
 Evidence, in `docs/status/lazpy/5-done/`, proves it. Nothing is listed as working that no gate ran. The next section is
-about 1.7.0, which is not published yet; its work is still open, so it says for each part what has been run.
+about 1.7.0; it says for each part what has been run.
 
 ## New in 1.7.0
 
@@ -44,17 +44,20 @@ Rewind (laz-2100; `docs/USING.md` section 12n):
   stand-ins, and on the real core with our test apps, on the Mac and on the Windows PC (`test_p21_live.py`: same
   pictures, app log and all memory after `back` and the same frames; camera pictures and an NFC tag repeated;
   `test_p20_live.py`: sound and picture in step with points being saved). Not run on the real core: a larger app, `back`
-  after a guest crash, a full disk, a load that fails. Its cost is not measured.
+  after a guest crash, a full disk, a load that fails. Its cost is not measured on a quiet
+  machine; figures from a loaded PC are in `docs/research/phase-19-measurements.md`.
 
 Fixes and speed-ups:
 - Pictures on Windows are much cheaper (laz-1903). Measured on the Windows PC (Windows 10, RTX 3060), machine quiet,
   2026-12-24, `tools/picture_cost.py`, lowest frames a second with a picture taken on every frame: our test app's 3D
-  scene 454.8 (before: 24.5), a homebrew app drawing a real 3D scene 151.9 (before: 22.5). Pictures of our test app's
+  scene 454.8 (before: 24.5), a homebrew app drawing a real 3D scene (game data supplied
+  locally, not distributed) 151.9 (before: 22.5). Pictures of our test app's
   scene were byte for byte the same as v1.6.0's, on the PC and on the Mac. The Mac's speed was not timed. It needs a
   new host build.
 - A live call no longer waits for ever for a session whose process has died (laz-1902): exit 13, or 14 when the
   session left an end record. Tested with a stand-in session on the Mac and the PC; the hang itself was not reproduced.
 - `doctor` names the process that holds a slot on Windows (tested on the PC).
+- Fresh installs of the staged v1.7.0 files: Mac: 13 live tests of the new features and the state from v1.6.0 passed, and going back to v1.6.0 worked (2026-12-25); Windows PC: the full suite passed, without the two tests that need three copies at once (2026-12-25).
 
 ## New in 1.6.0
 
