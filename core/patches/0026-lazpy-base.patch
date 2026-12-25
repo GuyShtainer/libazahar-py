@@ -143,7 +143,7 @@ Licensed GPLv2 or later, as each file.
 +#endif
 --- /dev/null
 +++ b/src/citra_libretro/lazpy/hooks.cpp
-@@ -0,0 +1,70 @@
+@@ -0,0 +1,71 @@
 +// Copyright 2026 libazahar-py
 +// Licensed under GPLv2 or any later version
 +// Modified by libazahar-py, 2026: new file (patch 0026). The shared hooks and the Application slot.
@@ -164,6 +164,7 @@ Licensed GPLv2 or later, as each file.
 +void (*draws_reload)(Reload why) = nullptr;
 +void (*svc_before)(uint32_t number) = nullptr;
 +void (*svc_after)(uint32_t number) = nullptr;
++void (*svc_unknown)(uint32_t number) = nullptr;
 +void (*app_restarted)() = nullptr;
 +void (*draw_arrays)(Pica::PicaCore& pica, bool indexed) = nullptr;
 +void (*draw_immediate)(Pica::PicaCore& pica) = nullptr;
@@ -216,7 +217,7 @@ Licensed GPLv2 or later, as each file.
 +}
 --- /dev/null
 +++ b/src/citra_libretro/lazpy/hooks.h
-@@ -0,0 +1,47 @@
+@@ -0,0 +1,48 @@
 +// Copyright 2026 libazahar-py
 +// Licensed under GPLv2 or any later version
 +// Modified by libazahar-py, 2026: new file (patch 0026). What the parts share.
@@ -255,6 +256,7 @@ Licensed GPLv2 or later, as each file.
 +// Call sites that patch 0039 adds. They run on the emulation thread with the kernel's HLE lock held.
 +extern void (*svc_before)(uint32_t number); // SVC::CallSVC, before the handler: the registers are the call's
 +extern void (*svc_after)(uint32_t number);  // after the handler: the registers are the answer's
++extern void (*svc_unknown)(uint32_t number); // a number with no handler: nothing runs, the registers stay the call's
 +extern void (*app_restarted)();             // the end of System::Reset
 +
 +// Call sites that patch 0042 adds, above every renderer. The registers are the draw's own at that moment.
@@ -405,16 +407,6 @@ Licensed GPLv2 or later, as each file.
  
  #pragma once
  
---- a/src/core/savestate.cpp
-+++ b/src/core/savestate.cpp
-@@ -1,6 +1,7 @@
- // Copyright 2020-2026 Citra Emulator Project / Azahar Emulator Project
- // Licensed under GPLv2 or any later version
- // Refer to the license.txt file included.
-+// Modified by libazahar-py, 2026: patch 0037 (lighter states). Licensed GPLv2 or later, as this file.
- 
- #include <chrono>
- #include <sstream>
 --- a/src/video_core/gpu.cpp
 +++ b/src/video_core/gpu.cpp
 @@ -2,6 +2,7 @@

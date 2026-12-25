@@ -35,7 +35,7 @@ _THREADS_AT = _ROWS_AT + _ROWS * _ROW.size
 RING_BYTES = _THREADS_AT + _THREADS * _ENTRY_BYTES
 
 _KINDS = {1: "service", 2: "svc", 3: "mark"}
-_STATUSES = {1: "done", 2: "waiting", 3: "unseen", 4: "before_log"}
+_STATUSES = {1: "done", 2: "waiting", 3: "unseen", 4: "before_log", 5: "not_implemented"}
 _ENTRY_LIVE = 1
 _WAITING_THREAD = range(2, 8)
 _THREAD_NAMES = ("running", "ready", "wait_arbiter", "wait_sleep", "wait_ipc", "wait_synch_any", "wait_synch_all",
@@ -67,8 +67,9 @@ def _text(raw: bytes) -> str:
 @dataclass(frozen=True)
 class Call:
     """One row: a service request, a system call or a mark. ``status`` is ``done``, ``waiting``, ``unseen`` (it came
-    back after a wait, its result was not seen) or ``before_log`` (the thread waited before the log began, which call
-    is not known). ``request`` and ``answer`` hold the first 8 words; the ``_count``s are the true numbers."""
+    back after a wait, its result was not seen), ``before_log`` (the thread waited before the log began, which call
+    is not known) or ``not_implemented`` (Azahar has no handler for it: nothing was done, and ``result`` means
+    nothing). ``request`` and ``answer`` hold the first 8 words; the ``_count``s are the true numbers."""
 
     number: int
     frame: int
@@ -105,6 +106,8 @@ class Call:
             end = f"waiting, {max(self.now - self.frame, 0)} frames"
         elif self.status == "unseen":
             end = "returned, result not seen"
+        elif self.status == "not_implemented":
+            end = "not implemented"
         else:
             end = f"-> 0x{self.result:08X}"
             if self.result & 0x8000_0000:

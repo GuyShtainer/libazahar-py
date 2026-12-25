@@ -308,15 +308,18 @@ int azh_cheat_set(int32_t index, int32_t on);   /* index 0..count-1; over 4095 i
  * seq = 2n+1, fills the row, then stores seq = 2n+2 with release order, then head.rows_written = n+1; a reader skips
  * a row whose seq is odd, not the expected one, or changes while it copies. seq 0: never written. A thread entry's
  * seq is odd while it is written and even after. A new thread takes a free entry, then the entry of an ended thread;
- * head.threads_over counts those that found none. A blocking system call's row says AZH_CALL_WAITING; its result is
- * "not seen" (AZH_CALL_UNSEEN) once the thread makes its next call. A successful SendSyncRequest (0x32) makes no
- * system-call row when the mode is services or all (its service row says more); a failed one closes the thread's open
- * service row with that result, else writes an svc row. */
+ * head.threads_over counts the threads that have none now. A blocking system call's row says AZH_CALL_WAITING; its
+ * result is "not seen" (AZH_CALL_UNSEEN) once the thread makes its next call or no longer waits after a frame.
+ * A service request with a command Azahar does not implement, and (mode all) a system call number it has no handler
+ * for, say AZH_CALL_UNIMPLEMENTED: nothing was done, and no result is to be read. A successful SendSyncRequest (0x32)
+ * makes no system-call row when the mode is services or all (its service row says more); a failed one closes the
+ * thread's open service row with that result, else writes an svc row. */
 enum { AZH_CALLS_OFF = 0, AZH_CALLS_SERVICES = 1, AZH_CALLS_ALL = 2 };
 enum { AZH_CALL_SERVICE = 1, AZH_CALL_SVC = 2, AZH_CALL_MARK = 3 };    /* azh_call_row.kind; a mark's text is in path */
 enum { AZH_CALL_DONE = 1 /* the answer is in the row */, AZH_CALL_WAITING = 2 /* not answered yet */,
        AZH_CALL_UNSEEN = 3 /* returned after a wait; the result was not seen */,
-       AZH_CALL_BEFORE_LOG = 4 /* was waiting before the log: which call is not known */ };
+       AZH_CALL_BEFORE_LOG = 4 /* was waiting before the log: which call is not known */,
+       AZH_CALL_UNIMPLEMENTED = 5 /* Azahar has no handler for it */ };
 /* azh_call_thread.status: the kernel's ThreadStatus. 2..7 are waiting */
 enum { AZH_THREAD_RUNNING = 0, AZH_THREAD_READY = 1, AZH_THREAD_WAIT_ARB = 2, AZH_THREAD_WAIT_SLEEP = 3,
        AZH_THREAD_WAIT_IPC = 4, AZH_THREAD_WAIT_SYNCH_ANY = 5, AZH_THREAD_WAIT_SYNCH_ALL = 6,

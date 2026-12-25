@@ -29,7 +29,7 @@ typedef struct {
     uint32_t cube;         // 0 = off; 1 = draw a cube-mapped quad in the 3D scene
     uint32_t view;         // 0 = off; 1 = draw the 14 texture quads and two depth quads in the 3D scene
     uint32_t busy;         // 0 = off; N = from frame N a second thread sleeps 0.1 ms over and over (lazpy.7)
-    uint32_t badcall;      // 0 = off; N = at frame N send a request on handle 0 and one on a session whose other side is closed
+    uint32_t badcall;      // 0 = off; N = at frame N make refused and unimplemented calls, and start a thread that sleeps once and spins
     uint32_t hang;         // 0 = off; N = at frame N the main thread waits for an event nobody signals
     uint32_t error_count;  // number of bad lines (recorded in error_line)
     uint32_t error_line[LAZ_CONTROL_MAX_LINES + 1];  // 1-based line numbers
