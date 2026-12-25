@@ -1,146 +1,144 @@
 # Roadmap 3: version 1.9.0, five ideas in three phases
 
-First what needs no new core, with the one measurement that decides the riskiest part. Then one rebuild of the core with everything that needs it. Then
-the release.
+First what needs no new core, with one measurement that shapes the lighter states. Then one rebuild of the core with everything that needs it. Then the release.
 
 | Rev | Date | By | What |
 |---|---|---|---|
-| 0 | 2026-12-25 | opus planner (laz-2800) | first version, from reading, old logs and two small timings; no core was built and no emulator was run |
+| 0 | 2026-12-25 | opus planner (laz-2800) | first version, from reading, old logs and two small timings |
+| 1 | 2026-12-25 | opus planner (laz-2800) | answers all 23 findings of `docs/reviews/roadmap-3-review.md` (table in section 9) and builds in Guy's three choices (section 7) |
 
-`AZ` is `dl/azahar-src/build-src/azahar-unified-source-2126.2/src/`. **[M]** measured, **[R]** read in the code or a record, **[A]** assumed: each [A] that a
-step rests on is checked as that step's first act. New names are proposals. Hours are summed from `docs/hours.tsv`; they are not clock time.
+`AZ` is `dl/azahar-src/build-src/azahar-unified-source-2126.2/src/` (in the worktree `core-180` for lazpy.6). **[M]** measured, **[R]** read, **[A]** assumed: a
+lane checks each [A] of its part first. Hours are summed from `docs/hours.tsv`; they are not clock time.
 
 ## 1. The phases
 
 | Phase | Item | What | Touches | PC | Hours | Basis |
 |---|---|---|---|---|---|---|
-| 29 | 2900 | Tests on GitHub, slow saves explained, where a save's time goes | tests, docs | no | 1.0-2.5 | phase 18 (0.46, small fixes), phase 19 (2.95, a much wider set of measurements) |
-| 30 | 3000 | One new core: call log, lighter states, draw list | core lazpy.7, ABI 13, protocol 10 | yes, builds | 4.0-7.5 | phase 25 (6.15, ten core parts) and 26 (3.01, viewers and live verbs); three parts here, but each is bigger |
+| 29 | 2900 | Tests on GitHub, slow saves explained, where a save's time goes | tests, tools, docs | one short job | 1.0-2.3 | phase 18 (0.46), phase 19 (2.95, a much wider set of measurements) |
+| 30 | 3000 | One new core: call log, lighter states, draw list | core lazpy.7, ABI 13, protocol 10 | yes, builds | 3.5-6.4 | phase 25 (6.15, ten core parts), phase 26 (3.01); three parts here |
 | 31 | 3100 | Release 1.9.0 | release files | yes | 2.0-4.0 | phase 27 (2.37, the same route); the high end is a second round of files |
 
-Together 7 to 14 hours.
+Together 6.5 to 13 hours; the lower half is more likely.
 
-### What becomes of the five ideas
 | # | Idea | Answer |
 |---|---|---|
-| 1 | Log of system calls | Phase 30, **must**. Azahar already has a recorder for service calls in our core, switched off, so only a small part is new |
-| 2 | Lighter states | Phase 30, **only if** phase 29's measurement says a save gets at least 30 % faster. The packed size is not the problem: a small app's state is 209 KB packed and 303 MB unpacked [M] |
-| 3 | List of draw calls | Phase 30, same rebuild, **the first part to drop** |
-| 4 | Faster file saves on Windows | **No code.** The cause is the slow USB disk of the test PC, not Windows and not our code [M]. Phase 29 corrects the records |
+| 1 | Log of system calls | Phase 30, **must**. Azahar has a recorder for service calls in our core, switched off; a small part is new |
+| 2 | Lighter states | Phase 30, built even for a small gain. If a save is not faster at all, the patch leaves the branch |
+| 3 | List of draw calls | Phase 30, same rebuild (it shares the hook header and `host/controls.c`, and alone it would cost a second release). **The first part to drop** |
+| 4 | Faster file saves on Windows | **No code**: the delay is gone on an SSD [M]. Phase 29 corrects the texts |
 | 5 | The 14 live tests on GitHub | Phase 29, tests only |
-
-### Why the draw list goes into the same rebuild
-- It shares files with the call log: the hook header, `core/EXPORTS`, `host/controls.c`, the state-load path.
-- Alone it would cost a second round of core gates on two machines and a second release: about 2.4 hours (phase 27) and two more words from Guy.
-- It comes last on the branch and has its own patch, so it can be left out without touching the other two.
 
 ## 2. Rules for all three phases
 1. The 1.x promise holds: no call changes its meaning, every new thing is off by default, standard library only.
-2. **States:** a state written by lazpy.5 or lazpy.6 loads on lazpy.7 of the same system. No `serialize` function changes. `AZH_STATE_META_ABI` stays 3.
-   A state holds nothing of the call log or the draw list. After a load the host switches them on again, as `host/controls.c:450-479` does for the
-   texture list [R].
+2. **States:** a state of lazpy.5 or lazpy.6 loads on lazpy.7 of the same system. No `serialize` function changes. `AZH_STATE_META_ABI` stays 3. A state holds nothing of the
+   call log or the draw list. After a load or a reset the **host** switches them on again (`host/controls.c`, `azh__controls_reapply`); the core only drops its old binding.
 3. Proof uses our own test apps. A phase that adds a skip adds its row in `tests/data/allowed-skips/` in the same commit.
-4. One plan review and one as-built review per phase, by one opus. The review of this file is the plan review of phases 29 and 30.
-5. The files under the key paths of the Azahar source are never opened.
+4. The review of this file is the plan review of phases 29 and 30. Phase 30 gets one as-built review by one opus.
+5. At most one opus and three sonnets at once. No two lanes write one file at the same time; a file outside a lane's list is not touched, but named in its report.
+6. The files under the key paths of the Azahar source are never opened.
 
 ## 3. Phase 29: what needs no new core (item 2900)
 
-**Goal.** GitHub's live runs end green or with an honest skip. The records say why saves were slow on the PC. We know what a rewind point spends its time on.
+**Goal.** GitHub's live runs end green or with an honest skip. The texts say why saves were slow on the PC. We know what a rewind point spends its time on.
+
+### 3.1 Lanes
+| Lane | Work | Files it writes | Hours |
+|---|---|---|---|
+| T (sonnet) | 3.2, 3.3, 3.5 | `tests/python/test_p26_live.py`, `test_p22_live.py`, `test_p20_live.py`, `tests/p16_e2e_checks.py`, `docs/USING.md` | 0.3-0.8 |
+| M (sonnet) | 3.4: the measurement, the compare tool, the Windows fixture | `runs/p29/` (not in git), `tools/state_compare.py`, `tests/python/test_state_compare.py`, `docs/research/phase-19-measurements.md` | 0.4-0.9 |
+| main | merge, records, storage rows for `runs/p29`, decisions (a) to (d) into item 3000 | records | 0.3-0.6 |
+
+T and M run side by side. T uses the Mac lock for its two short test runs, M for its measurements (`sh tools/maclock.sh wait <lane>`, then `release`).
 
 ### 3.2 The 14 live tests (idea 5)
-**Cause [R]:** GitHub's machines have no devkitARM, so they fetch the released test app. That app has none of the newer test scenes and comes without its
-`.elf`. Two files do not notice this in time:
+**Cause [R]:** GitHub's machines have no devkitARM, so they fetch the released test app, without the newer scenes and without `.elf`. The 14 are 12 rows of
+`test_p26_live.py` and two of `test_p22_live.py`. Changes:
 
-| File | Problem | Change |
-|---|---|---|
-| `tests/python/test_p26_live.py:58-62` | `_app` accepts any `build/testapp.3dsx`, so the released app passes | for `testapp`, call `need_source_app()` (`tests/python/conftest.py:57`) first |
-| `tests/python/test_p22_live.py:39-43` | the check runs per test, but `gdb_emu` (:147) boots once per module, before it | make the check `scope="module"`; pytest runs such an automatic fixture before the others of its scope |
-| `tests/python/test_p20_live.py:125` | its skip text "run make testapp-tone" is in no list | one row each in `linuxlive.txt` and `winlive.txt` |
+| File | Change |
+|---|---|
+| `tests/python/test_p26_live.py:58-62` | `_app`: for `testapp`, call `need_source_app()` (`tests/python/conftest.py:57`) before the file check |
+| `tests/python/test_p22_live.py:39-43` | the automatic fixture `_source_app` gets `scope="module"`, so it skips before `gdb_emu` (:147) boots |
+| `tests/python/test_p20_live.py:125` | the skip text becomes "the source-built test app: run make testapp-tone (needs devkitARM)"; the lists' wildcard row then matches, no new row |
 
-**Refused:** building the test app on GitHub. It needs a devkitARM container and a file passed between jobs; these machines are
-optional, and the same tests run on the Mac and on the PC with the real app.
+Not done: building the test app on GitHub. The same tests run on the Mac and the PC with the real app.
 
 ### 3.3 Slow saves on the PC (idea 4, laz-1904)
-**Measured on 2026-12-24** (`docs/status/lazpy/1-in-progress/1904-file-states-slow-on-windows.md`):
+**Measured 2026-12-24** (`docs/status/lazpy/1-in-progress/1904-file-states-slow-on-windows.md`): 28 files, 46 MB, copied five times: 0.61 to 1.44 s on the USB disk, 0.03 to 0.04 s on
+the SSD. A file save of the large app: 4.8 s on the USB disk, 0.623 s on the SSD, 0.603 s in memory. So our code adds 0.02 s. Texts:
+1. Lane T, `docs/USING.md`, on states: "A file save copies the SD folder. Put the working folder on an SSD: a file save of a large app took 4.8 s on a USB disk and 0.6 s on an SSD."
+2. Lane M, `docs/research/phase-19-measurements.md`, M1: "unexplained (laz-1904)" becomes "slow on the USB disk (the disk itself, many small files or the virus scan: not
+   separated); gone on the SSD". Main closes item 1904.
 
-| What | USB disk | SSD |
-|---|---|---|
-| the same 28 files, 46 MB, copied five times | 0.61 to 1.44 s | 0.03 to 0.04 s |
-| file save of the large app, quiet PC | (4.8 s in the old run) | 0.623 s, against 0.603 s in memory |
+### 3.4 Where a rewind point's time goes (shapes idea 2)
+**Known [M]:** a point costs 0.39 to 0.54 s, nearly all inside the core; its state is 303 MB unpacked. **Known [R]** (`AZ core/savestate.cpp:245-280`, `common/zstd_compression.cpp`):
+the core writes into a growing string, copies the string, fills a packing buffer of about 304 MB with zeros, packs, and copies the result. Not known: how the time divides.
 
-So the disk explains it, and our code adds 0.02 s. There is nothing to speed up. The work is texts. In `docs/research/phase-19-measurements.md`, M1's "unexplained
-(laz-1904)" becomes the result above. `docs/USING.md`, on states, gets: "A file save copies the SD folder. Put the working folder on an SSD: on a USB disk a 46 MB
-folder took up to 1.4 s instead of 0.04 s." Rewind already warns once when a point takes over 2 s (`python/libazahar/_rewind.py:347-350`) [R]. Item 1904 is closed.
+**Steps of lane M, in this order:**
+1. `mkdir -p runs/p29`. Copy the unstripped build of the released lazpy.6: `cp -c .claude/worktrees/core-180/build-core/build/bin/Release/azahar_libretro.dylib
+   runs/p29/azahar_lazpy_syms.dylib`. It is the same build as the shipped file, before `strip` (same `dwarfdump --uuid`), so shares **and** seconds come from this one core. The
+   name must hold "lazpy": the tools judge by it. Check: `nm runs/p29/azahar_lazpy_syms.dylib | grep -c SaveStateBuffer` is not 0.
+2. Write `runs/p29/shares.py`: open a scene with `open_scene` of `tools/scenes.py`, call `save_raw_state` in a loop for 20 s, meanwhile run `sample <emu.pid> 10 -file
+   runs/p29/sample-<scene>.txt`, and take `ps -o utime=,stime= -p <emu.pid>` before and after the loop. First act: on `testapp-3d`, `SaveStateBuffer` stands in the output.
+   Run it for `testapp-3d` and the large scene, `runs/p19/scene/scene.json`.
+3. Divide the samples under `SaveStateBuffer`, by the functions named there, into: reading memory out, string growth, string copy, clearing the packing buffer, packing, copying the result, other;
+   beside it the GPU flush (`AZ core/core.cpp:982`). Two parts the compiler merged are reported as one, with a note. Write shares and the system-time share to `runs/p29/shares.json`.
+4. Baseline, the open row M1 of item 1900: `python3 -I tools/quiet_run.py --log runs/p29/quiet.tsv --max-wait 1800 -- python3 -I tools/state_times.py --scene testapp-3d --scene
+   runs/p19/scene/scene.json --rounds 10 --core runs/p29/azahar_lazpy_syms.dylib --out runs/p29/times`.
+5. `python3 -I tools/rewind_cost.py testapp-3d --workdir runs/p29/w --frames 1800 --core runs/p29/azahar_lazpy_syms.dylib --json runs/p29/rewind-1800.json`, then the same with 3600.
+   The two give the cost per point without the start; more than step 4's save time means that something **after** a save costs time too.
+6. Shares, seconds, the word quiet or loaded, and the four decisions go into `docs/research/phase-19-measurements.md` as one new section.
 
-**Refused:** skipping SD files that "look unchanged". A wrong guess gives a state with the wrong save data, to win 0.02 s.
+**What holds on a busy Mac:** the shares, the sizes, the system-time share, and a comparison of two cores in turn whose difference is above the spread. **What does not:** seconds
+and frames per second. They are marked "loaded" and taken again when the Mac is quiet, at the latest before the release text; phase 30 does not wait for them.
 
-### 3.4 Where a rewind point's time goes (decides idea 2)
-- A point costs 0.39 to 0.54 s on the Mac and 0.48 s on the PC [M] (`docs/research/phase-19-measurements.md`, the last two sections).
-- Writing the state takes 0.3 to 2.4 ms and the SD folder 0.4 to 3.6 ms; all the rest is inside the core [M, `serialize_ms`, `write_ms`, `sd_ms` in old
-  `host.log` files of small apps].
-- Inside, the core writes 303 MB into a growing string, copies the string, packs it, and copies the result (`AZ core/savestate.cpp:245-280`) [R].
-- One copy of 303 MB takes about 0.05 s [M].
+| Decision | Rule |
+|---|---|
+| (a) which costs 0037 removes | string growth, string copy and the clearing: each with at least 5 % of a save in one scene. Smaller ones stay as they are |
+| (b) packing level 1 or 3 | 0037 builds both behind a switch; row S1 of 4.5 decides. Numbers so far [M]: 0.03 s and 0.12 s saved for 8 to 9 % more size |
+| (c) keep the buffer between saves while rewind is on | yes if system time (fresh memory) is at least 15 % of the loop's CPU time; else free it after each save |
+| (d) what the release text says | seconds before and after from a quiet run; without one, "rewind points are cheaper" and no number |
 
-| Packing alone (the zstd tool, CPU time, busy Mac) [M] | level 3 (today) | level 1 |
-|---|---|---|
-| small app | 0.17 s, 209 KB | 0.14 s, 227 KB |
-| large scene | 0.35 s, 12.7 MB | 0.23 s, 13.7 MB |
+**The compare tool**, `tools/state_compare.py --old F [F ...] --new F [F ...]`, over `state_times.json` files, standard library only. Per scene and side it joins the rounds of
+all files. *Spread* = the larger of the two sides' gaps between the third and the eighth of ten sorted rounds. It prints one line per scene and quantity and PASS (exit 0) only if in **both** scenes:
+the median raw save is faster by more than the spread; file save, both loads and the 60 frames after each are not slower by more than the spread; the packed size is at most 1.15
+times the old one. No gain gives "EQUAL" and exit 1; fewer than ten rounds a side is an error.
 
-So a lower level alone saves 0.03 s of about 0.45 s for a small app. It cannot reach 30 %; the copies must go too. How the rest of the time divides is
-**not known** [A: string growth and copies are 0.1 to 0.2 s].
+**The Windows fixture of 1.8.0** (needed by row S2). On the PC, in an own folder and under the lock `D:/lazpy/p8/pc.lock`: clone the tag v1.8.0, `sh tools/fetch.sh --lazpy-core --host
+--testapp`, `python -I tools/mkfixture.py v1.8.0 --app <the fetched testapp.3dsx>`. Keep it as `D:/lazpy/p29/fixture-v1.8.0` and copy it to `runs/p29/fixture-win-v1.8.0`. Pass:
+`fixture.json` has `win32` and core sha256 `6df1bca3...`. PC off: the same job is the first act of the PC build in phase 30, step 3. The one of 1.6.0 exists:
+`D:/lazpy/p17/pc/fixture-v1.6.0`, copy in `runs/p17/pc/fixture-win/v1.6.0`.
 
-**The measurement**, no rebuild, on a quiet Mac (`tools/quiet_run.py`):
-1. A loop of `save_raw_state` on `testapp-3d` and on the large scene with the released lazpy.6 core, while macOS `sample` watches our own worker process
-   for 10 s. First act: see whether the released core still has function names. If not, use a dev core kept from phase 25.
-2. Divide the time into: reading out memory, string growth, string copy, packing, the GPU flush (`AZ core/core.cpp:982`), other.
-3. `tools/rewind_cost.py` once with `--frames 1800` and once with 3600. The 1800 frames lose 1.9 s; if that is three points, each costs 0.64 s, more than its
-   0.39 to 0.54 s, so something after a save may cost time too [A: the GPU caches fill again].
-
-**Rule:** the sum of growth, copies and the level 3 to level 1 difference is the most we can win. If that is **at least 30 % of a save** in both scenes,
-0037 is built. If not, it is cut before any code is written, and item 2590 gets the numbers.
-
-**What Guy can expect:** with points 40 % cheaper, the rewind run goes from 697 to roughly 1000 frames a second, not to 2692 (inference). Going
-further means fewer points: `every=` already does that.
-
-### 3.5 Small leftovers, same phase
-`check_after_wireless` (`tests/p16_e2e_checks.py:376-377`) deletes the old state but not its `.meta` and `.sd`: delete all three. Item 1900's M1, state times on a quiet
-Mac, comes out of 3.4's run. `tools/build-core.sh:61`: with macOS's curl, `--retry` can hide a failed download; that fix waits for phase 30, because a change there
-voids a core.
+### 3.5 Small leftover
+`check_after_wireless` (`tests/p16_e2e_checks.py:376-377`) deletes the old state but not its `.meta` and `.sd`: delete all three.
 
 ### 3.6 Test plan
 | Behaviour | Input | Tool | Pass |
 |---|---|---|---|
-| Without the source-built app every row of `test_p22_live`, `test_p26_live` skips, none errors | on the Mac, an own worktree with the released app as `build/testapp.3dsx` and no `.elf`; the runner's `LAZ_OPTIONAL_INPUTS` | pytest on both and `test_p20_live.py`, then `tools/skips_check.py --list linuxlive` and `--list winlive` | 0 errors, 0 failed, every skip listed |
-| With it they still run | the normal checkout | the same two files | as today: 14 passed in `test_p26_live`, no skip that was not there before |
-| The tone row's skip is listed | no `testapp-tone.3dsx` | in the first run | listed |
-| `check_after_wireless` clears all three files | leftover `.meta` and `.sd` placed by hand | the check alone | gone before the first boot |
-| GitHub agrees | `test-linux`, `test-windows-live`, after the push of phase 31 | GitHub | green, or "not run" after one retry |
+| Without the source-built app every row that needs it skips, none errors | an own worktree on the Mac with the released app (`runs/release/v1.0.0/testapp.3dsx`, or `tools/fetch.sh --testapp`) as `build/testapp.3dsx`, no `.elf`, no tone app; `LAZ_OPTIONAL_INPUTS` as in `test-linux.yml:143` | pytest on `test_p22_live`, `test_p26_live`, `test_p20_live`, then `tools/skips_check.py` with `linuxlive` and with `winlive` | 0 errors, 0 failed, every skip listed (before the change: 14 errors) |
+| With it they still run | the normal checkout | the first two files | no skip that was not there before |
+| `check_after_wireless` clears all three files | leftover `.meta` and `.sd` placed by hand | the clearing step alone | all gone |
+| The compare tool tells faster, equal and slower apart | JSON files the test writes: new 20 % faster; the same file twice; the first pair swapped; size 1.2 times | `test_state_compare.py`, no emulator | exit 0, 1, 1, 1 |
 
-**Size.** Too narrow? Both causes of the 14 errors are reproduced on the Mac, so GitHub only confirms. Overkill? No full suite here: only test files and texts
-change. Too edge-heavy? No, a machine without devkitARM is the common case for a stranger's clone.
-
-**Work and risks.** One sonnet does 3.2, 3.3 and 3.5 (0.3-0.8 h). One sonnet measures 3.4 (0.3-0.8 h). Review, merge and records take 0.4-0.9 h. **Must:** 3.2, 3.3, 3.4.
-**May drop:** 3.5. **Risk:** the Mac is not quiet; then the shares of `sample` still hold, the seconds do not, and the result says so.
+**Size.** Not too narrow: the cause of the 14 errors is reproduced on the Mac, GitHub only confirms it after phase 31's push. No overkill: no full suite, since only test files, a tool and texts
+change. Not edge-heavy: a machine without devkitARM is what a stranger has. **Must:** all but 3.5.
 
 ## 4. Phase 30: one new core (item 3000): lazpy.7, host ABI 13, live protocol 10
 
 | Patch | Part | New exports | Must |
 |---|---|---|---|
-| 0005, 0026 | version text; hook header, dated "Modified by" lines | `lazpy_frame` | yes |
-| 0039 | call log, `lazpy/calls.cpp` | `lazpy_calls_watch`, `lazpy_calls_list`, `lazpy_calls_waiting` | yes; its svc half may drop |
-| 0037 | lighter states, `core/savestate.cpp` | none | only if 3.4 says so |
-| 0042 | draw list, `lazpy/draws.cpp` | `lazpy_draw_watch`, `lazpy_draw_list`, `lazpy_draw_limit` | may drop, first |
+| 0005, 0026 | version text; hook pointers in the hook header, dated "Modified by" lines | `lazpy_frame` | yes |
+| 0039 | call log: `lazpy/calls.cpp`, hook calls in `svc.cpp`, `recorder.cpp`, `core.cpp` | `lazpy_calls_watch`, `lazpy_calls_waiting` | yes; its svc rows may drop |
+| 0037 | lighter states, `core/savestate.cpp` | none | yes, unless S1 shows no gain |
+| 0042 | draw list: `lazpy/draws.cpp`, hook calls in `pica_core.cpp`, `gpu.cpp` | `lazpy_draw_watch`, `lazpy_draw_list` | may drop, first |
 
-39 exports become 46. `lazpy_frame(number)` tells both lists that a new frame starts; the host calls it before each `retro_run`, as it does today for the
-texture list (`host/controls.c:86-93`) [R], and only while a list is on. The curl line of 3.5 is fixed before the first release build.
+39 exports become 44. `lazpy_frame(number)` tells both lists that a new frame starts. The host calls it before `retro_run`, only while a list is on, and not while a frame is
+still open (`azh__dbg_midframe()`), as `run_with_tex` does (`host/controls.c:86-93`).
 
 ### 4.1 The call log (idea 1)
-
 **Goal.** Before a hang or a crash: what did the app ask the system for, what did it get back, and what is it still waiting for?
 
-**What a user types:**
 ```python
-with Emulator("game.3dsx", "work", calls=True) as emu:     # or emu.calls.watch() later; calls="services" without svc
+with Emulator("game.3dsx", "work", calls=True) as emu:     # or emu.calls.watch() later; calls="services" leaves out system calls
     emu.run(600)
     for call in emu.calls.last(20):
         print(call)
@@ -150,200 +148,196 @@ with Emulator("game.3dsx", "work", calls=True) as emu:     # or emu.calls.watch(
 frame 598  thread 12  fs:USER   OpenFile             -> 0xC8804478  (not found)
 frame 598  thread 12  svc 0x24  WaitSynchronization1  waiting, 2 frames
 ```
-In a live session: `set NAME calls=on`, then `calls NAME [--last N]`. On the command line: `run --calls`.
-After a `GuestError`, a fault, `HostTimeout` or `HostCrashed`, the last 50 lines are written to `<workdir>/calls.txt` and the error text names that file.
-**What exists [R].** `AZ core/hle/kernel/ipc_debugger/recorder.cpp` records each service request: process, thread, port, function name, command words, and a
-status Sent, Handling or Handled. A call that never gets its answer stays unanswered, and that is the hang. The core tests its on/off switch at every service
-call already (`svc.cpp:675`, `hle_ipc.cpp:171, 233`, and at the reply).
+Live session: `set NAME calls=on`, then `calls NAME [--last N]`. Command line: `run --calls`. After a `GuestError`, a fault, `HostTimeout` or `HostCrashed` the last 50 lines
+and `waiting()` are written to `<workdir>/calls.txt`; the error text names that file and never quotes it.
 
-**What is new:**
-- `lazpy/calls.cpp` binds a callback to that recorder and copies each record into a ring of rows with a fixed size.
-- One hook in `SVC::CallSVC` (`AZ core/hle/kernel/svc.cpp:2446`) for system calls: number, r0 to r3 before, r0 and r1 after. A call that blocks gets its
-  result later, when the thread wakes, so its row says "waiting" until the same thread makes its next call; its result is then shown as "not seen".
-  `SendSyncRequest` (0x32) is left out of the svc rows, because the service row says more.
-- Host: `azh_calls_*` in a new `host/calls.c`, one row in the table `parts` of `host/controls.c`. Python: new `python/libazahar/_calls.py`.
-- **The ring's memory comes from the host**: a mapped file `<workdir>/calls.ring`, like `host.map` (`host/hostmap.c:60`) [R]. So it outlives a dead worker
-  process, and Python can read it after `HostCrashed`.
+**The file.** The host makes `<workdir>/calls.ring`, a mapped file like `host.map` (`host/hostmap.c`), and gives its memory to `lazpy_calls_watch(memory, bytes, mode)`, mode 0 off,
+1 services, 2 all. Python reads the file only, so it also works when the worker is dead. It holds a head (frame now, rows written), 4096 rows of 256 bytes and a table of 64 threads.
+- A row: sequence number, kind (service, svc, mark), frame, process, thread, status, svc number, result, the first 8 words of request and answer with their true counts, port, function, path (its end, if too long).
+- **Whole rows only.** One call changes its row up to three times. The writer makes the sequence number odd before a change and even after it, with release order. Python reads it before and after;
+  odd or changed means skip the row and count it. `last()` says how many rows were lost to wrapping and how many were skipped.
+- **The thread table** keeps each thread's last call, which a busy thread cannot push out. A new thread takes a free row, then the row of an ended thread; what still does not fit is counted
+  and `waiting()` says so. The host calls `lazpy_calls_waiting()` at the end of each batch and after each load or reset: it writes every thread's present status into the table.
+  Waiting means one of WaitArb, WaitSleep, WaitIPC, WaitSynchAny, WaitSynchAll, WaitHleEvent (`AZ core/hle/kernel/thread.h:50-61`); an ended thread never waits.
 
-**Size limits.** 4096 rows of 256 bytes, 1 MB; the first 8 words of a request and of its answer, with the true count. Beside the ring a table of the last call
-of each of up to 64 threads: a busy sound thread can push a hung thread's last call out of the ring, but not out of this table. `last()` says how many older
-rows were lost.
+**Service rows.** `lazpy/calls.cpp` binds a callback to Azahar's recorder (`AZ core/hle/kernel/ipc_debugger/recorder.cpp`), which gives process, thread, port, function, words and status. The recorder finds a
+name only through the port, so files and folders have none: in `SetRequestInfo`, when the port is empty, take the name from the session's own handler
+(`parent->server->hle_handler` as `Service::ServiceFrameworkBase`, `GetFunctionName`), and put the session's name, which is the file's path, into the row.
 
-**Off:** service calls cost nothing new, because the test is there today; system calls get one null test. Shown in 4.5.
+**System-call rows.** One hook around the call in `SVC::CallSVC` (`svc.cpp`, about :2446): number and r0 to r3 before, r0 and r1 after. A call that blocks says "waiting"; its result is
+"not seen" once the thread makes its next call. **`SendSyncRequest` (0x32) makes no row when it succeeds**, but in modes 1 and 2 the hook looks at its result. On an error
+it closes the thread's open service row with that result (the other side had closed the session); if there is none it writes an svc row (a bad handle returns before the recorder sees it, `svc.cpp:675`).
 
-**State load and rewind.** A load makes a new kernel and with it a new recorder that is switched off (`AZ core/hle/kernel/kernel.cpp:43`) [R]. The part binds again
-in the place where the breakpoints are put back (patch 0020, `OnReload`). The ring keeps its rows and gets one row "state loaded, frame N"; the thread table is
-emptied, because the threads are others. Frames that `back()` plays again are logged again, after that row.
+**Start, load, reset.** `lazpy_calls_watch` always unbinds first, gives the kernel a **fresh** recorder (`RestoreIPCRecorder` with a new one), empties the thread table, and fills it
+from the kernel's thread list: a thread already waiting gets "waiting since before the log, call not known". So nothing is bound twice.
+- `retro_reset` and a state load both reach `OnReload`: the core drops its binding, the host's `azh__controls_reapply` calls watch again and writes a mark row "reset" or "state loaded, frame N". The ring keeps its rows.
+- An app that restarts itself or starts another goes through `System::Reset()` (`AZ core/core.cpp:823`), which the host does not see and which keeps the old recorder. A hook at the end of that function
+  does the same steps inside the core, mark "app restarted".
 
-**Private data.** By default a row shows service, function, result code and sizes for every service. The **words** are shown only for services on a short list
-without personal data: `srv:`, `fs:USER` and its files and folders, `gsp::Gpu`, `gsp::Lcd`, `APT:*`, `dsp::DSP`, `hid:*`, `ptm:*`, `ndm:u`, `y2r:u`, `csnd:SND`, `mic:u`,
-`err:f`. Everything else shows "words hidden": the friend service returns the user's name and friend key in its words (`AZ core/hle/service/frd/frd.cpp:93, 109`)
-[R], and nearby consoles, cards and accounts are alike. Within `fs:USER` the content seed (`fs_user.cpp:1374`) is hidden too. `last(private=True)` shows all;
-`calls.txt` and live sessions never do. File names and typed text are not in the words but in buffers and shared memory (`AZ core/hle/applets/swkbd.cpp:116-118`),
-which the log does not copy [R]. Because `calls.ring` holds the raw words, a normal close deletes it, and after a crash Python deletes it once `calls.txt` is written. If Python itself is killed the file stays; the guide says so.
+**Everything is shown.** No list of services, no hiding option. First line of `calls.txt`: "Unhidden log: it can hold a user name, friend key, console number and file paths. Read it before you post it."
+The guide says beside `calls=True`:
+- the log shows what the app and the system exchange: the profile's user name and friend key, the console's number, content seeds, step counts, title numbers, file paths. They are real only if your emulator holds real
+  console data. Text typed on the keyboard and the contents of files are not copied;
+- it is in `calls.ring` and `calls.txt` in the work folder (one pair per job folder of a pool), in a live session's folder and its `_ended/` copy, and in what `calls NAME` prints. Look before you
+  post; keep the work folder out of git;
+- `calls=True` with an app that makes thousands of system calls a frame fills the ring in a few frames: use `calls="services"`.
 
-**Refused:** the contents of buffers; an on/off per service in the core (Python filters); stopping the app at a call (breakpoints do that); logging before
-`watch()`.
-
-**First acts (minutes each):**
-1. Files and folders opened through `fs:USER` have no port of their own [A]: see what name their rows get, and use the session's name if it is empty.
-2. Switched on in the middle of a call, the recorder logs "No request is associated with the thread" once per waiting thread [R]. Give it a new recorder at each
-   switching on, so that nothing old is left.
-3. After a system call the current thread is still the caller [A], so its status tells whether it waits.
-
-**Risks.** An app with thousands of system calls a frame fills the ring in a few frames: `calls="services"` is the answer, and the guide says so. The recorder makes
-several small allocations a call; its cost when on is measured and written down, without a limit.
+**Clean-up.** `calls.ring` and `calls.txt` are deleted at the next boot, beside the map (`python/libazahar/_client.py:147`). A live session that ends deletes the ring (`_live_holder.py:1767`, `targets`);
+`end.json` gets no tail of the log.
+**Not done:** contents of buffers, stopping the app at a call, calls from before `watch()`.
+**First act:** after a system call the current thread is still the caller, so its status tells whether it waits [R, seen by the review]; print one row to confirm.
 
 ### 4.2 Lighter states (idea 2)
+**Goal.** A rewind point costs less. Users type nothing new. In `AZ core/savestate.cpp:245-280` and `:282-325`, as far as decision (a) says:
+1. Write into our own buffer that starts at the size of the last state, instead of a growing string. Load straight from the unpacked buffer, without the copy into a string.
+2. Our own packing call, in `savestate.cpp`: `ZSTD_compress` in one piece into memory that is **not cleared first**, directly behind the header. Never stream without the size: old cores read it from the frame's head.
+   The shared function in `common/zstd_compression.cpp` stays as it is.
+3. On a zstd error or a failed allocation free the buffers and throw. `retro_serialize_size` catches that already and the host reports a failed save; today a zstd error would give a "state" that is only a header.
+4. The level: 1, and in a dev build 3 while `LAZPY_FAULT` holds `pack_level3`. A second switch, `pack_fail_once`, makes the packer fail one time. First act: `LAZPY_FAULTS` also reaches the `core` library [A].
+5. The buffer is freed after each save, or kept while rewind is on: decision (c).
 
-**Goal.** A rewind point costs at least 30 % less. Users type nothing new.
-
-**Change**, all in `AZ core/savestate.cpp:245-280` and `:309-315`:
-- Write into our own buffer, which starts at the size of the last state, instead of a growing string. This removes the growth and the string copy.
-- Load straight from the unpacked buffer, without the copy into a string.
-- Pack with level 1 instead of 3. Our own call in `savestate.cpp`; the shared function in `common/zstd_compression.cpp` stays as it is for other users.
-
-**The format does not change.** The packed data is still one zstd frame with its size in the header, which the reader needs (`zstd_compression.cpp`,
-`GetDecompressedSize`) [R], and any zstd reader opens any level. So old states load on the new core, and new states on old cores.
-**File states get it too**, through the same function. That matters because rewind uses file states (`python/libazahar/_rewind.py`) [R].
-**Accepted when** `save_raw_state` is at least 30 % faster in **both** scenes and the packed state at most 1.5 times as large. Otherwise the patch leaves the
-branch, and the core is built without it.
-
-**Refused:** leaving out empty memory pages or saving only differences: a new format that lazpy.6 could not read, and rewind points that depend on each
-other. Keeping the 303 MB buffer between saves by default: that is memory for every emulator copy. If 3.4 shows that fresh memory is the cost, the buffer is
-kept only while rewind is on.
+Any zstd reader opens any level, so old states load on the new core and new ones on old cores. File states, which rewind uses, go through the same function.
+**Accepted when** `tools/state_compare.py` says PASS for lazpy.6 against lazpy.7. EQUAL or slower: the patch leaves the branch. **The level is judged apart:** level 1 stays only
+if it alone saves at least 0.05 s of the median raw save in the large scene; else 3.
+**Not done:** leaving out empty pages or saving differences: lazpy.6 could not read that.
 
 ### 4.3 The draw list (idea 3)
-
-**Goal.** Something wrong is on the screen: which draw step put it there?
-
-**What a user types:**
+**Goal.** Something wrong is on the screen: what did the frame draw, where to, and with which textures?
 ```python
 emu.gpu.watch(draws=True)
 emu.run(1)
 for draw in emu.gpu.draws():                 # number, kind, vertices, target, textures, blend, tests
     print(draw)
-draw = emu.gpu.who_drew(300, 110)            # the draw that gave this point of the top screen its colour, or None
 ```
 ```
 draw 23  strip, 4 vertices  -> colour 0x18000000 240x400 RGBA8  texture 0x1F1A2000 32x16 ETC1  blend off  depth off
 copy 31  0x18000000 -> 0x18119400  (top screen)
 ```
-In a live session: `draws NAME [--at X,Y]`.
-
-**What is new:**
-- Hooks above all renderers, so one place serves each of them: `PicaCore::DrawArrays` (`AZ video_core/pica/pica_core.cpp:1047`), `DrawImmediate` (:1009), and in
-  `video_core/gpu.cpp` the fill (:418) and the copy (:457). A row is read from the GPU registers at that moment. Unlike the register export cut in phase
-  25 (0033, "only the last draw"), it describes every draw.
-- `DrawImmediate` runs once per **vertex** [R], so vertices that follow each other become one row.
-- `lazpy_draw_limit(n)`: in the frames that follow, draws after number `n` are skipped. The app does not notice: the time a draw takes is still counted
-  (`pica_core.cpp:1077-1079`) [R]. The limit is off at boot and after every load.
-- `who_drew` is Python only: save in memory, then repeat the frame with different limits and halve the range until the draw is found; at the end load the state
-  again. About 8 repeats for 200 draws, each with a load of 0.3 to 1.1 s: 3 to 9 s. It looks at the **render target** that the copy row says was copied to the
-  screen, not at the screen itself, which may show it one frame later.
-- Host: `azh_draw_*`; Python: `_draws.py`, and `Gpu` in `_controls.py:250` gets the calls.
-
-**Size limits.** 2048 rows of 128 bytes per frame and a count of what did not fit. The list holds the last full frame.
-**Off:** one null test per draw. **State load and rewind:** the list is emptied; the host switches it on again.
-**Refused:** changing draws, shaders or vertices; a picture per draw stored in the core (`limit` plus `emu.gpu.picture` gives it); the stereo right eye in `who_drew`;
-use while a film is recorded, during rewind's own replay, or stopped inside a frame (`StateError`).
-
-**First acts:** the same frame, repeated from an in-memory state without a limit, gives the same target picture [A]; without that, `who_drew` is cut and only the
-list stays. And: skipping a draw inside an unfinished strip leaves nothing behind for the next frame [A].
-
-**Risks.** A pixel that changes colour and back can name an earlier draw; the guide says "a draw that changed this point". A frame that draws nothing (an app at 30
-frames a second) gives an empty list; the text says "run one more frame".
+In a live session: `draws NAME`.
+- Hooks above all renderers: the top of `PicaCore::DrawArrays` (`AZ video_core/pica/pica_core.cpp:1047`, it contains the fast path), `DrawImmediate` (:1009), and in `video_core/gpu.cpp` the fill (:418) and the copy
+  (:457). A row is read from the GPU registers at that moment. `DrawImmediate` runs once per **vertex**: vertices that follow each other become one row.
+- 2048 rows of 128 bytes a frame, and a count of what did not fit. `draws()` gives the last full frame. After a load or reset the list is empty and the host switches it on again.
+- Host: `azh_draw_watch`, `azh_draw_list`. Python: new `_draws.py`; `Gpu` in `_controls.py` gets `watch(on=True, draws=False)` and `draws()`.
+- A frame that draws nothing (an app at 30 frames a second) gives an empty list; the text says "run one more frame". Inside an open frame, `draws()` raises `StateError`.
 
 ### 4.4 Steps and lanes
-At most one opus and three sonnets at once. Each lane is a whole part: core patch, host, Python, its own test script.
+| Step | Who | Work | Files it writes | Hours |
+|---|---|---|---|---|
+| 1 | sonnet A | **Base first**, as one commit for B and C: version lazpy.7, ABI 13, 44 names with bodies that do nothing, row layouts, operations of the worker, hook pointers. **Then** the kept core lazpy.6 as test input, the curl line, then 0037 with S1 to S4 | list A | 0.7-1.1 |
+| 2 | sonnet B | from the base: 4.1 without the live verbs, `busy=`, `hang=`, `badcall=` in the test app, rows C1 to C5; O1's options | list B | 0.6-1.1 |
+| 2 | sonnet C | from the base: 4.3 without the live verb, row D1 | list C | 0.4-0.8 |
+| 3 | main | join; `calls=` and `calls.txt` in `emulator.py`, texts in `errors.py`; Mac dev build with fault switches; right after it the PC dev build | `python/libazahar/emulator.py`, `errors.py` | 0.5-0.8 |
+| 4 | sonnet B | live verbs, `run --calls`, protocol 10, the guide for all three parts, V1 | `_live_proto.py`, `_live_holder.py`, the live client and command-line files, `docs/USING.md`, `tests/python/test_p30_verbs_live.py` | 0.3-0.5 |
+| 5 | opus | as-built review of core, host and Python together; one fix round | its review file | 0.4-0.8 |
+| 6 | main | O1; licence lines and legal look at the patches **before** the release core (a changed comment makes a new core); Mac release core, gates, full suite once | records | 0.6-1.3 |
 
-| Step | Who | Work | Hours |
-|---|---|---|---|
-| 0 | opus | review of this plan, one revision; both before phase 29 starts | 0.3-0.5 |
-| 1 | sonnet A | base: 0005, 0026 with all hook pointers, all 46 names in `core/EXPORTS`, `lazpy_frame`, ABI 13, empty parts; then 0037 with its timing | 0.6-1.0 |
-| 2 | sonnet B | from step 1's base: 0039, `host/calls.c`, `_calls.py`, `hang=N` in the test app | 0.6-1.2 |
-| 2 | sonnet C | from the same base: 0042, `host/draws.c`, `_draws.py` | 0.6-1.2 |
-| 3 | main | join; `emulator.py`, `errors.py` texts; Mac dev build with fault switches, PC dev build right after it | 0.6-0.9 |
-| 4 | sonnet B | live verbs, `run --calls`, protocol 10, guide | 0.3-0.6 |
-| 5 | opus | as-built review of core and host together; a fix round | 0.4-0.8 |
-| 6 | main | licence lines, legal look at the new patches, Mac release core, gates, full suite once | 0.6-1.3 |
+- **List A:** `core/patches/` 0005, 0026, 0037 and the empty 0039 and 0042, `core/EXPORTS`, `core/PIN`, `core/PIN-nokeys`, `core/README.md` (also its line on unused numbers), `host/azhost.h`, `pins.h`, `controls.c`,
+  `libazhost.exports`, empty `calls.c` and `draws.c`, `Makefile`; `python/libazahar/_abi.py`, `_host.py`, `_worker.py`, `_rewind.py` (`_CONTROLS`, `_UNSET`), the operation table in `errors.py`; `tests/python/fakeemu.py`, `test_abi.py`,
+  `conftest.py`, `test_state_cores_live.py`, `test_clone_check.py`, `test_p30_states_live.py`; `tests/data/allowed-skips/linuxlive.txt`, `winlive.txt`; `tools/clone_check.sh`, `tools/release_check.py` (`RELEASE_REV`), `tools/build-core.sh:61`
+  (curl's `--retry` can hide a failed download); `docs/CI.md`, workflows `test-linux.yml`, `macos-live.yml`, `test-windows-live.yml`. After the base commit A leaves 0039, 0042, `calls.c` and `draws.c` to B and C.
+- **List B:** 0039, `host/calls.c`, `python/libazahar/_calls.py`, `_client.py`, `testapp/source/control.c`, `hooks.c`, `testapp/README.md`, `tools/speed_table.py`, `tests/python/test_p30_calls.py` (no emulator), `test_p30_calls_live.py`.
+- **List C:** 0042, `host/draws.c`, `python/libazahar/_draws.py`, `_controls.py`, `tests/python/test_p30_draws_live.py`.
 
-No two lanes write one file: A alone changes 0026, `EXPORTS` and the ABI files, main alone `emulator.py`. The licence look comes **before** the release core (lesson
-of 1.8.0: a changed comment in a patch makes a new core).
+**The kept core lazpy.6 (lane A):** `old5_core` becomes `old6_core`, `LAZ_CORE_OLD5` becomes `LAZ_CORE_OLD6`, `--old5-core` becomes `--old6-core`, and its check of 21 names becomes 39, in: `tests/python/conftest.py:32, 245-260`, `test_state_cores_live.py`,
+`test_clone_check.py:116`, `tools/clone_check.sh:27, 180, 238`, both skip lists, `docs/CI.md:54`, `test-linux.yml:143`, `macos-live.yml:52`, `test-windows-live.yml:80`. The file is the shipped one, from `runs/release/v1.8.0/`.
 
-**Leaving a part out:** remove its patch, its lines in 0026 and `core/EXPORTS`, its host and Python file and its guide paragraph (`core/README.md:58-65`). Order: draw
-list, then `who_drew` alone if only that fails, then the svc half of the log, then lighter states. The service log with `waiting()` is not dropped.
+**Leaving a part out:** `core/README.md`, "Leaving a part out". Order: draw list (if it is not green when the others are joined), then the svc rows of the log, then lighter states. The service log with `waiting()` is not
+dropped. All drops fall before step 6, so none costs a second release core.
 
 ### 4.5 Test plan
-Each script runs in its lane; the full suite runs once, on the final joined tree with the release core. New rows are in `tests/python/test_p30_live.py`, one boot per
-group. "Fault" is the planted fault that must turn the row red.
+A lane runs its own rows; the full suite runs once, in step 6. "Fault" is the planted fault that must turn the row red, through `LAZPY_FAULT` in a dev build unless it says otherwise.
 
-| # | Behaviour | Input | Tool | Pass | Fault |
-|---|---|---|---|---|---|
-| C1 | a service call is logged with its answer | `testapp`, `sys=1`: asks for the battery every frame and logs what it got | live test | the row's reply word equals the app's own log line of that frame | reply not copied |
-| C2 | a hang names its call | `testapp`, new key `hang=N`: waits at frame N for an event nobody signals | live test | `waiting()` has that thread with svc 0x24 and frame N, 300 frames later | thread table off |
-| C3 | a load keeps the log working | C1's boot: raw save, load, 10 frames | live test | mark row, then new rows | no binding after a load |
-| C4 | the ring survives a dead worker | C1's boot: the test kills its own worker | live test | `calls.txt` has rows up to the last batch; `calls.ring` is gone | ring in private memory |
-| C5 | private words are hidden, lost rows are counted | made-up rows: friend service, `fs:USER` seed, `ptm:u`; a ring that has wrapped | unit test of `_calls.py` | hidden, hidden, shown; the exact count | friend service on the open list |
-| S1 | a save is 30 % faster, at most 1.5 times as large | `testapp-3d` and the large scene, lazpy.6 and lazpy.7 in turn, 10 rounds, quiet Mac | `tools/state_times.py`, `rewind_cost.py` once | both limits hold | `--plant slow` |
-| S2 | old states load | v1.6.0 fixture (lazpy.5) and v1.8.0 fixture (lazpy.6), Mac and Windows files | `test_release_fixture.py` | loads and runs 300 frames, 0 skipped | one byte of the fixture flipped, 100 before its end |
-| S3 | states cross both ways | lazpy.6 and lazpy.7 on one machine | `test_state_cores_live.py`, now with lazpy.6 as the older core | same frame count, same picture digest | the new state written without its unpacked size |
-| D1 | each draw has its row | `testapp`, `draw=3d view=1`: 14 textured quads and 2 depth quads in a known order | live test | among the frame's rows these 16, in that order; texture addresses equal `gpu.textures()` | the hook drops every second draw |
-| D2 | the right draw is named | the same frame, the middle of the ETC1 quad, and an empty corner | live test | the ETC1 row; the clear or `None` | the limit counts from the wrong end |
-| D3 | nothing is left behind | the same boot after D2, 60 frames | live test | same picture digest as a run that never used it | the limit stays on after a load |
-| O1 | off costs nothing | `testapp-3d`, lists off, lazpy.6 and lazpy.7 in turn, 3 rounds of 20 s | the speed script of phase 25 | the middle within 3 %; if the machine is loaded, "no result", not a pass | none: a comparison |
-| V1 | verbs work, an old session refuses them | one session: `set calls=on`, `do`, `calls`, `draws --at`; a protocol 9 holder | one test each | rows come back; "needs live protocol 10" | the protocol check removed |
+New keys of the test app (lane B): `busy=N`: from frame N a second thread makes a cheap system call every 0.1 ms. `badcall=N`: at frame N one `SendSyncRequest` on handle 0 and one on a session of the app's own whose other
+side is closed. `hang=N`: at frame N the main thread waits for an event nobody signals. **C1 to C4 are one boot** of `testapp` with `sys=1 badcall=60 busy=100 hang=100`.
 
-On the PC: `test_p30_live.py` and S2 on the dev core. S3's second direction and S1 stay on the Mac, because the packing code is the same on both. The full suite on the
-PC runs once, in phase 31, with the shipped file.
+| # | Behaviour | Input | Pass | Fault |
+|---|---|---|---|---|
+| C1 | service calls are logged with their answers, files by name, failed calls with their error | run to frame 90 | the battery row's word equals the app's own `sys` line of that frame; a file row has function `Write` and the path of `testapp/log.txt`; both bad calls have a row with their error; the main thread is not left "Sent" | reply not copied; 0x32 not looked at |
+| C2 | a hang names its call, after the ring has wrapped | run on to frame 400 | lost rows above 0; `waiting()` has the main thread with a wait call and frame 100 | thread table off |
+| C3 | load and reset keep the log working | in-memory save at 400, load, 1 frame; then reset, 30 frames | after the load: a mark, and the main thread waits, "call not known"; after the reset: a mark, and exactly one battery row per frame | table not filled from the kernel; old binding kept |
+| C4 | the log survives a dead worker | the test kills its own worker (`emu.pid`) | `HostCrashed` names `calls.txt` and holds none of its lines; the file has the warning, then rows of the last batch | ring in private memory |
+| C5 | torn, lost and overflowing rows are counted | a ring file the test writes: one odd row, a wrapped ring, 65 threads, one ended and one running thread; no emulator | the exact counts; neither of the two waits | the test runs once with the odd-row check patched out |
+| S1 | a save is faster, files hardly larger | `testapp-3d`, `runs/p19/scene/scene.json`; dev cores in the order lazpy.6 (`runs/p25/devcore-mac`), 7, 7, 6, `state_times.py --rounds 5` each; then the same with `pack_level3` | `state_compare.py`: PASS; the level by 4.2's rule | the files swapped: exit 1 |
+| S2 | old states load | fixtures v1.6.0 and v1.8.0: Mac `runs/release-fixtures/`, Windows as in 3.4 | `test_release_fixture.py`: loads, runs 300 frames, 0 skipped | a copy of each state cut 100 bytes short: refused |
+| S3 | states cross both ways | lazpy.6 (`LAZ_CORE_OLD6`) and lazpy.7 on the Mac | `test_state_cores_live.py`: same frame count and picture digest; the old core refuses a new call with `NeedsLazpyCore`, "needs core lazpy.7" | the state written without its unpacked size |
+| S4 | a failed save is an error, not a file | `testapp`, `pack_fail_once` | first save `StateError`, second save loads | `pack_fail_once` is the fault: today's code gives a header only |
+| D1 | each draw has its row | `testapp`, `draw=3d view=1` | the 14 textured quads and 2 depth quads (`testapp/README.md`) in that order; addresses equal `gpu.textures()`; after a load and 2 frames the same rows again | every second draw dropped |
+| O1 | off costs nothing | `speed_table.py --instances 1 --seconds 20` with the new `--control busy=1`: lazpy.6, lazpy.7 off, lazpy.7 with the new `--calls`; 7 rounds in turn, quiet Mac | median of "off" at most one spread below lazpy.6 (spread: the gap between the second and the sixth of lazpy.6's seven sorted rounds) | "log on" must be slower than that limit; if not, the row is "no result", not a pass |
+| V1 | verbs work across versions | one session: `set calls=on`, `do`, `calls`, `draws`; a protocol 9 holder and a protocol 9 client, simulated as in `test_p26_live_verbs.py` | rows come back; the old holder: "needs live protocol 10"; the old client's verbs work; after the end no `calls.ring` in `_ended/` | the protocol check removed |
 
-**Size.** Too narrow? The service calls that Azahar does not implement, and geometry-shader and vertex-by-vertex draws, have no live row. The first is one status
-value that Azahar sets itself; the other two pass the same two hooks, and no test app of ours draws that way, so the guide does not claim them as tested. Overkill? S2 and
-S3 look alike but read different files: real old ones, and new ones on an old core. Too edge-heavy? C4 is the only rare case, and it is what "before a crash" means.
-Lazpy.5 is not crossed by hand again: its fixture covers the reader.
+O1 on a busy Mac is run again, not judged. On the PC: C1 to C4, D1, S2 and S4 on the dev core. S1 and S3 stay on the Mac: the packing code is the same. The PC's one full suite runs in phase 31 on the
+shipped file, so S2 needs `D:/lazpy/p29/fixture-v1.8.0` there too.
 
-### 4.6 Risks of the phase
-Lighter states may miss 30 %: phase 29 says so before any code, and nothing else depends on them. The draw list may grow: it is last, has its own patch, and is cut
-if it is not green when the other two are joined. A compiler problem on one system: the PC dev build runs right after the join, not at the end. The PC may be off:
-everything up to step 5 goes on without it; step 6 and phase 31 wait.
+**Size.** Too narrow? Not proven live: an app that restarts itself (no test app does), calls Azahar does not implement, geometry-shader draws; the guide does not claim them, and the as-built review reads the first. Overkill?
+S2 and S3 read different files: real old ones, and new ones on an old core. Too edge-heavy? C4, C5 and S4 are the rare cases; C4 is what "before a crash" means, and C5 needs no emulator.
+
+### 4.6 Risks
+The Mac may stay busy: S1 still holds if the gain is above the spread, O1 waits for a quiet hour before step 6. The recorder makes small allocations per call; the cost when on is written down from O1, without a limit. A compiler problem
+on one system shows in the PC dev build of step 3. If the PC is off, all up to step 5 goes on; step 6's end and phase 31 wait.
 
 ## 5. Phase 31: release 1.9.0 (item 3100)
-The route of `docs/plans/phase-27.md`, step for step, with its scripts copied from `runs/p27/`. That release needs a short file of its own with the changed numbers
-(its section 5 lists every place), not a new plan.
+The route of `docs/plans/phase-27.md`, step for step, with its scripts from `runs/p27/` (`vars.sh` holds the version names) and a short file with the changed numbers (its section 5 lists every place), not a new plan.
 
-1. Version 1.9.0, texts, test apps. Source audit by `release-legal-audit`: new are the three patches, the private-data list and the wording. The log is a debugging tool for
-   the user's own app, and the text says only that.
+1. Version 1.9.0, texts, test apps. Source audit by `release-legal-audit`: new are the patches 0037, 0039, 0042 and the wording. The log is a debugging tool for the user's own app, and the text says only that. The
+   privacy lines of 4.1 stand in the release notes too.
 2. **Guy's word: push** the branch `release-1.9.0`, not `main`: with a new ABI, `main` would stop working for everyone until the release exists.
 3. Windows core and both host packages from GitHub. The Mac core is carried over if `source-check.sh` passes, else built again.
 4. First look at the Windows file on the PC; staging, pins, staging again; fresh installs on both machines, with the PC's one full suite; audit of the files.
 5. **Guy's word: publish.** Then the tag, 14 files, `main`, the "published" texts, clean-up through ClearCache.
 
-**Lessons of 1.8.0 built in:** `tools/skips_check.py` reads each machine's own result file before staging. `tests/fetch_fallback.sh` runs by hand after the pins,
-because no suite holds it. The missing developer tool on the PC has its row in `w7.txt` since 1.8.0, so the install check can be green. GitHub's test machines get
-one retry, then "not run". Fixtures of v1.9.0 are kept for the next version.
-**Tests.** Only what belongs to the shipped files: the gates on the core, the full suite once on the PC, the new live file and the old fixtures on the Mac from a fresh
-clone, quickstart from GitHub on both. A state of 1.6.0 and one of 1.8.0 load on both systems. **Size:** nothing of phase 30 is run again on an unchanged file; the
-"carried when" table of `phase-27.md` section 2 decides that.
-**Risks.** A fix in `core/` after the push means new cores and all of steps 3 to 5 again: that is the high end of the hours. **Must:** all of it. **Refused:** a release
-without the audit, or with a red install check.
+**Lessons of 1.8.0 built in:** `tools/skips_check.py` reads each machine's own result file before staging. `tests/fetch_fallback.sh` runs by hand after the pins, because no suite holds it. GitHub's test machines get
+one retry, then "not run". Fixtures of v1.9.0 are made on **both** systems and kept.
+**Tests.** Only what belongs to the shipped files: the gates on the core, the full suite once on the PC, the new live files and the old fixtures on the Mac from a fresh clone, quickstart from GitHub on both. Nothing of phase 30
+runs again on an unchanged file ("carried when", `phase-27.md` section 2).
+**Risks.** A fix in `core/` after the push means new cores and steps 3 to 5 again: the high end of the hours. **Refused:** a release without the audit, or with a red install check.
 
 ## 6. Old versions against new ones
 | Pair | What must happen | Proof |
 |---|---|---|
 | state of lazpy.5 or lazpy.6 on lazpy.7, same system | loads | S2 |
 | state of lazpy.7 on lazpy.6 | loads; not promised in the guide | S3 |
-| state of the other system | refused, as today | the same test file |
-| core lazpy.6 with the new host | old calls work; new ones: `NeedsLazpyCore`, "needs core lazpy.7" | one row in `test_p30_live.py` |
+| state of the other system | refused, as today | `test_release_fixture.py`, unchanged |
+| core lazpy.6 with the new host | old calls work; new ones: `NeedsLazpyCore`, "needs core lazpy.7" | S3 |
 | ABI 12 host with new Python | `HostError` "host abi 12, Python abi 13" | `test_abi.py` |
 | a 1.9.0 client on a 1.8.0 session | old verbs work, new ones name protocol 10 | V1 |
+| a 1.8.0 client on a 1.9.0 session | old verbs work | V1 |
 
-## 7. What only Guy can decide
-1. **May the draw list wait if it holds up the rest?** Recommended: yes. It is in 1.9.0 when it is green with the others; if not, 1.9.0 goes out without it.
-2. **Hide private values in the call log by default?** Recommended: yes. Names, friend codes and the like show as "words hidden"; a user can switch them on for himself.
-3. **If lighter states gain less than 30 %, leave them out?** Recommended: yes. Then rewind stays as it is and `every=` is the way to make it cheaper.
+## 7. Decided by Guy, 2026-12-25
+1. The draw list may wait: 1.9.0 may go out without it.
+2. The call log shows everything by default. The guide and the first line of `calls.txt` warn.
+3. Lighter states are built even for a gain under 30 %. "Not faster at all" still takes the patch out.
 
-The push and the publishing of 1.9.0 each need his own word, later.
+The push and the publishing of 1.9.0 each need their own word, later. Nothing else is open.
 
 ## 8. Not in this plan
-The raw GPU registers (0033) and code writes that act by themselves (0036): the draw rows and the breakpoint trick replace them. No new promise for Linux:
-`test-linux` builds the new core when GitHub runs it. Nothing here runs on a real 3DS.
+- `who_drew` and `lazpy_draw_limit` (which draw coloured this point): 3 to 9 s of loads and replays a question, files written again each time, and skipped draws leave traces.
+- The raw GPU registers (0033) and code writes that act by themselves (0036): the draw rows and the breakpoint trick replace them.
+- Skipping SD files that "look unchanged" in a save: a wrong guess gives a wrong save, to win 0.02 s.
+- A new promise for Linux: `test-linux` builds the new core when GitHub runs it. Nothing here runs on a real 3DS.
+
+## 9. The review's findings
+| Finding | What changed | Section |
+|---|---|---|
+| S1 failed 0x32 | the hook looks at its result, closes the open row or writes one; `badcall=` in C1 | 4.1, 4.5 |
+| S2 empty after a load | table filled from the kernel's thread list at each start; C3 loads during the hang | 4.1, 4.5 |
+| S3 reset | fresh recorder and mark at every reload; C3 resets. One correction: `retro_reset` does not call `System::Reset` (`citra_libretro.cpp:566-572`), only an app's own restart does, so that path gets its own hook | 4.1, 4.5 |
+| S4 two ways | the host's way | 2 |
+| S5 torn row | sequence number per row, odd and even; C5 | 4.1, 4.5 |
+| S6 65th thread | rows of ended threads first, then a count; only real wait statuses | 4.1, 4.5 |
+| S7 file names | name from the session's handler, path shown; the wrong sentence is gone | 4.1 |
+| S8 hiding | all hiding code gone; guide text, clean-up and error rule written out | 4.1, 5 |
+| S9 what the measurement decides | four decisions with a rule each; the 30 % rule and "1000 frames" are gone | 3.4 |
+| S10 stripped cores | unstripped file, but not the one named: `core-180` holds lazpy.6's own (same UUID as the shipped file), so its seconds count too | 3.4 |
+| S11 cleared buffer | in the list of costs; own call packs into uncleared memory, in one piece | 3.4, 4.2 |
+| S12 packing errors | throw and free; row S4 | 4.2, 4.5 |
+| S13 acceptance | `tools/state_compare.py`, 1.15 times, level judged apart. The "plus 5 %" fault is not used (a core 30 % faster stays faster); the swap and the equal pair are | 3.4, 4.2 |
+| S14 `who_drew` | cut with the limit. 44 exports, not 45: Python reads the log's file, so `lazpy_calls_list` is not needed | 4, 4.3, 8 |
+| S15 tests and lanes | Windows fixtures named or made, `old6_core` in lane A, O1 with 7 rounds and a control, ring wraps in C2, own test files, file lists | 3.4, 4.4, 4.5 |
+| S16 USB wording | both texts taken over | 3.3 |
+| N1 no 3.1 | the lanes stand there | 3.1 |
+| N2 tone row | skip text changed, no new list row | 3.2 |
+| N3 flipped byte | the state is cut short instead | 4.5 |
+| N4 drop order | settled by S14 | 4.4 |
+| N5 old client, new session | row added | 6, 4.5 |
+| N6 C1 only battery | a file row in the same boot | 4.5 |
+| N7 hours | phase 30 is 3.5 to 6.4, the lower half more likely | 1 |
