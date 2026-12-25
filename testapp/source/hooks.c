@@ -5,7 +5,9 @@
 #include <3ds.h>
 #include <assert.h>
 #include <stddef.h>
+#include <stdio.h>
 
+#include "control.h"
 #include "record.h"
 #include "w2.h"
 #include "sdlog.h"
@@ -14,6 +16,7 @@ enum {
     LAZ_CORE1_STACK = 0x4000,
     LAZ_LOOP_ITERATIONS = 5,
     LAZ_SLEEP_NS = 1000000,
+    LAZ_BUSY_NS = 100000,
 };
 
 volatile uint32_t watch_word;
@@ -26,6 +29,8 @@ static volatile uint32_t g_spin_sum;
 static volatile uint32_t g_core1_value;
 static volatile int g_core1_stop;
 static uint32_t g_core1_logged;
+static Thread g_busy_thread;
+static volatile int g_busy_stop;
 static Thread g_core1_thread;
 static aptHookCookie g_cookie;
 static int g_hook_on;
@@ -184,6 +189,61 @@ static void bp_frame(uint32_t f)
     put(buf, record_fmt_bp(buf, sizeof(buf), f, a, b, c));
 }
 
+// busy=N: a system call every 0.1 ms (the sleep is the call), at a higher priority than the main thread
+static void busy_main(void *arg)
+{
+    (void)arg;
+    while (!g_busy_stop) {
+        svcSleepThread(LAZ_BUSY_NS);
+    }
+}
+
+// badcall=N: two requests the kernel refuses, on no handle and on a session whose server side is closed
+static void bad_calls(uint32_t f)
+{
+    char buf[LAZ_LOG_LINE_MAX];
+    const Result none = svcSendSyncRequest(0);
+    Result closed = 0;
+    Handle server = 0;
+    Handle client = 0;
+    if (R_SUCCEEDED(svcCreateSession(&server, &client))) {
+        (void)svcCloseHandle(server);
+        closed = svcSendSyncRequest(client);
+        (void)svcCloseHandle(client);
+    }
+    put(buf, snprintf(buf, sizeof(buf), "badcall f=%lu none=%08lx closed=%08lx\n", (unsigned long)f,
+                      (unsigned long)none, (unsigned long)closed));
+}
+
+// The keys of the call log's test (busy, badcall, hang). They act only while one of home, bp, watch and sys is on,
+// since main.c calls hooks_frame only then.
+static void calls_frame(uint32_t f)
+{
+    char buf[LAZ_LOG_LINE_MAX];
+    const laz_control *ctl = control_last();
+    if (ctl == NULL) {
+        return;
+    }
+    if (ctl->badcall == f) {
+        bad_calls(f);
+    }
+    if (ctl->busy != 0u && f >= ctl->busy && g_busy_thread == NULL) {
+        s32 prio = 0x30;
+        (void)svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
+        g_busy_thread = threadCreate(busy_main, NULL, LAZ_CORE1_STACK, prio - 1, -2, false);
+        if (g_busy_thread == NULL) {
+            put(buf, record_fmt_apt(buf, sizeof(buf), "busy thread failed", f));
+        }
+    }
+    if (ctl->hang == f) {
+        Handle never = 0;
+        put(buf, record_fmt_apt(buf, sizeof(buf), "hang", f));
+        if (R_SUCCEEDED(svcCreateEvent(&never, RESET_ONESHOT))) {
+            (void)svcWaitSynchronization(never, U64_MAX);
+        }
+    }
+}
+
 void hooks_frame(uint32_t f, uint32_t home, uint32_t bp, uint32_t watch)
 {
     char buf[LAZ_LOG_LINE_MAX];
@@ -215,10 +275,17 @@ void hooks_frame(uint32_t f, uint32_t home, uint32_t bp, uint32_t watch)
     if (watch == 2u && f == LAZ_WATCH2_FRAME) {
         w2_run();
     }
+    calls_frame(f);
 }
 
 void hooks_exit(void)
 {
+    if (g_busy_thread != NULL) {
+        g_busy_stop = 1;
+        threadJoin(g_busy_thread, U64_MAX);
+        threadFree(g_busy_thread);
+        g_busy_thread = NULL;
+    }
     if (g_core1_thread != NULL) {
         g_core1_stop = 1;
         threadJoin(g_core1_thread, U64_MAX);
