@@ -69,8 +69,8 @@ def replay_args(reply: dict) -> Any:
     return devices
 
 
-def test_protocol_is_eight() -> None:
-    assert LIVE_PROTOCOL == 8
+def test_protocol_is_nine() -> None:
+    assert LIVE_PROTOCOL == 9
 
 
 # ---- start --camera ----

@@ -8,10 +8,12 @@ pending reply, the emulator, the socket, the live slot, the slim-down, and ``hol
 from __future__ import annotations
 
 import base64
+import dataclasses
 import faulthandler
 import hashlib
 import json
 import os
+import re
 import secrets
 import shutil
 import stat
@@ -23,14 +25,16 @@ from array import array
 from multiprocessing.connection import (AuthenticationError, Connection, Listener, answer_challenge,
                                         deliver_challenge)
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from . import _abi, _slots
+from . import _abi, _freeze, _settings, _slots, _split
 from . import elf as _elf
 from ._live_sd import SdReport, check_rel, copy_out, guard, populate
 from ._live_proto import CAMERA_DIR, LAST_FAILED_MARK, LAST_REFUSED, LIVE_PROTOCOL, NFC_DIR, SEARCH_SHOW, copy_name
+from ._live_recipe import cut_entries, kept_values
 from ._live_steps import MAX_FRAMES, Compiled, _held_by, compile_steps
 from ._picture_in import camera_ids
+from ._rewind import Rewind
 from .emulator import Emulator, sd_folder
 from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostError, HostTimeout, LibAzaharError,
                      NeedsLazpyCore, SlotTimeout, StateError, newest_shots)
@@ -56,6 +60,9 @@ EXIT_OF_REASON = {"stopped": 0, "idle": 0, "alone": 0, "exited": 10, "fault": 11
                   "console": 13, "boot-failed": 3, "bad-argument": 2}
 RESET_CAVEAT = ("this segment starts at a reset: the replay is a fresh boot with the SD card the reset copied, so it "
                 "matches only where a reset equals a boot from that SD")
+FREEZE_CAVEAT = ("a freeze is carried over a reset or load-state: its address must be mapped at frame 1 of the replay, "
+                 "else the replay stops with an error")
+STEMS_CAVEAT = "stems ran here: what its passes wrote to the SD card stays, and the replay does not run them"
 MOTION_FIELDS = ("accel_x", "accel_y", "accel_z", "gyro_x", "gyro_y", "gyro_z")
 GYRO_CAVEAT = ("the gyro replays only roughly (the core scales it by wall-clock frame time): compare gyro lines by sign, "
                "accel lines exactly (USING section 6b)")
@@ -139,6 +146,11 @@ def _item_kwargs(item: Any) -> Dict[str, Any]:
     return {"buttons": item}
 
 
+def _length(spans: Sequence[Tuple[int, int]]) -> int:
+    """The frames in ``(first, last)`` spans."""
+    return sum(last - first + 1 for first, last in spans)
+
+
 def _open_frame(result: Any) -> int:
     """1 when ``result`` (None when the run raised) is a debug stop that left the frame after its last whole one open
     (``RunResult.frame_open``, the host's own word): that frame's input records are in the guest although it did not
@@ -158,6 +170,10 @@ class Recipe:
         self.base = base                                    # frame_total at the segment's frame 0
         self.entries: List[Tuple[Any, ...]] = []            # ("c", text) or ("r", frame, held)
         self.last: Optional[Held] = None
+
+    def comments(self) -> List[str]:
+        """The header and comment lines as the file holds them, in order."""
+        return self.header + [f"# {entry[1]}" for entry in self.entries if entry[0] == "c"]
 
     def comment(self, text: str) -> None:
         """Add a ``# do`` comment; it reaches the file with the next ``flush`` (D7: a failed flush keeps the entries)."""
@@ -198,6 +214,17 @@ class Recipe:
         tmp = self.path.with_name(self.path.name + ".tmp")
         tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
         os.replace(tmp, self.path)
+
+
+class _Parts(_split.Cutter):
+    """With ``--rewind``: which frames each part of a run ran. A frame no part has was drained by a rewind point."""
+
+    def __init__(self) -> None:
+        self.seen: List[Tuple[int, int]] = []               # (first absolute frame, frames)
+
+    def part_done(self, part: _split.Part) -> None:
+        if part.frames:
+            self.seen.append((part.first, part.frames))
 
 
 class Holder:
@@ -242,6 +269,11 @@ class Holder:
         self.pictures: Dict[int, str] = {}                  # lens id -> "PATH sha256=HEX" of the picture it shows now
         self._table: Optional[Dict[str, Any]] = None       # the ELF's symbols, read at the first peek
         self.results: Any = None                            # the last ``search``'s SearchResults, kept for ``narrow``
+        self.recording: Any = None                          # the film of ``record``, until it is stopped
+        self.parts: Optional[_Parts] = None                 # only with --rewind
+        # of each ``do`` that left a release to the next run: (its first frame, its last run frame, its last frame,
+        # the trailing items, the held input after them), so that ``back`` can put the release back
+        self.releases: List[Tuple[int, int, int, Tuple[Any, ...], Held]] = []
         self.idle_since = time.monotonic()
 
     # ---- boot ----
@@ -325,6 +357,16 @@ class Holder:
             extra["camera"] = {which: Path(path) for which, path in cfg["camera"]}
             for which, path in cfg["camera"]:
                 self.pictures.update(dict.fromkeys(camera_ids(which), f"{path} sha256={_file_sha256(path)}"))
+        if cfg.get("username") is not None:
+            extra["username"] = cfg["username"]
+        if cfg.get("birthday"):
+            extra["birthday"] = tuple(cfg["birthday"])
+        if cfg.get("patch"):
+            extra["patch"] = Path(cfg["patch"])
+        if cfg.get("mods"):
+            extra["mods"] = Path(cfg["mods"])
+        if cfg.get("rewind"):
+            extra["rewind"] = Rewind(*cfg["rewind"])
         self.emu = self.factory(cfg["app"], self.dir, sd_seed=None, state=state, elf=cfg.get("elf"),
                                 boot_timeout=float(cfg["boot_timeout"]), **extra)
         if state is not None:
@@ -332,6 +374,9 @@ class Holder:
         changed = guard(self.sd_report) if self.sd_report is not None else []
         if changed:                                         # m4: a linked source changed while the SD was built
             raise _SdLinkModified(changed)
+        if cfg.get("rewind"):
+            self.parts = _Parts()
+            _split.attach(self.emu, self.parts)
         stats = self.emu.stats()
         self.core = stats.core_version
         modern = _core_n(self.core) >= 3
@@ -391,12 +436,17 @@ class Holder:
                              f"words (1..{_abi.AZH_WATCH_MAX_WORDS}), and this entry is {entry['len']} bytes")
         return lines
 
-    def _new_segment(self, base: int, state: Optional[str], first: bool = False, reset_sd: Optional[Path] = None) -> None:
+    def _new_segment(self, base: int, state: Optional[str], first: bool = False, reset_sd: Optional[Path] = None,
+                     upto: int = sys.maxsize) -> None:
         """Start the next recipe file. ``reset_sd`` is the SD snapshot a reset took (D4): the segment replays as a boot
-        from that SD, so its ``# reset-sd:`` line makes ``live recipe`` pass it as ``--sd-seed``."""
+        from that SD, so its ``# reset-sd:`` line makes ``live recipe`` pass it as ``--sd-seed``. The values and freezes
+        in force at frame ``upto`` of the old segment are written into the new one."""
         if self.recipe is not None and not self._flush_recipe():
             self.recipe_incomplete.append(self.segment)      # the old file lacks entries for good: replies and the end record say which
+        # the small controls and freezes stay over a load and a reset; the lid does not
+        kept = [] if self.recipe is None else kept_values(self.recipe.comments(), upto)
         self.segment += 1
+        self.releases = []
         cfg = self.session
         header = [f"# libazahar live recipe, session {self.name}, segment {self.segment}",
                   f"# app: {cfg['app']} sha256={_file_sha256(cfg['app'])}",
@@ -407,6 +457,10 @@ class Holder:
                   *([f"# keyboard-text: {cfg['keyboard_text']}"] if cfg.get("keyboard_text") is not None else []),
                   *(["# stereo: on"] if cfg.get("stereo") else []),
                   *([f"# mic: {cfg['mic']} sha256={_file_sha256(cfg['mic'])}"] if cfg.get("mic") else []),
+                  *([f"# username: {cfg['username']}"] if cfg.get("username") is not None else []),
+                  *(["# birthday: {:02d}-{:02d}".format(*cfg["birthday"])] if cfg.get("birthday") else []),
+                  *([f"# patch: {cfg['patch']} sha256={_file_sha256(cfg['patch'])}"] if cfg.get("patch") else []),
+                  *([f"# mods: {cfg['mods']} sha256={cfg['mods_sha256']}"] if cfg.get("mods") else []),
                   *[f"# camera: {LENSES[cam]}={text}" for cam, text in sorted(self.pictures.items())],
                   *(["# motion: on", f"# caveat: {GYRO_CAVEAT}"] if cfg.get("motion") else []),
                   *[f"# sd-file: {s}={r}" for s, r in cfg["sd_files"]],
@@ -417,11 +471,14 @@ class Holder:
                   f"core: {self.core}",
                   f"# caveat: {FIXED_INPUT_CAVEAT}",
                   *([f"# caveat: {RESET_CAVEAT}"] if reset_sd is not None else []),
+                  *([f"# caveat: {FREEZE_CAVEAT}"] if any(pair.startswith("freeze:") for pair in kept) else []),
                   "# frame buttons touch_x touch_y touch_down circle_x circle_y [cstick_x cstick_y [accel_x accel_y accel_z "
                   "gyro_x gyro_y gyro_z]]"]
         self.recipe = Recipe(self.dir / f"recipe-{self.segment}.txt", header, base)
         if not first:
             self.recipe.record(1, self.held, force=True)
+        for pair in kept:
+            self.recipe.comment(f"set-at: 1 {pair}")
         if first:
             self.recipe.flush()                             # a boot whose folder cannot be written fails here
         else:
@@ -589,7 +646,7 @@ class Holder:
             reason, fields = self.end_req
             self._end(reason, conn=conn, reply=reply, **fields)
             return
-        if op in ("do", "shot", "save_state", "load_state", "reset"):
+        if op in ("do", "shot", "save_state", "load_state", "reset", "back", "stems"):
             self._write_last(reply)
         self._send(conn, reply)
 
@@ -664,6 +721,8 @@ class Holder:
                     "peek": self._peek, "domains": self._domains, "search": self._search, "reset": self._reset, "threads": self._threads,
                     "regs": self._regs, "step": self._step, "break": self._break, "watch": self._watchpoint,
                     "continue": self._continue, "camera": self._camera, "nfc": self._nfc, "copy_sd": self._copy_sd, "status": self._status, "last": self._last, "stop": self._stop}
+        handlers.update(set=self._set, record=self._record, backtrace=self._backtrace, back=self._back,
+                        textures=self._textures, depth=self._depth, stems=self._stems)
         if op not in handlers:
             raise ArgumentError(f"unknown op {op!r}")
         return handlers[op](args)
@@ -692,7 +751,8 @@ class Holder:
         return self._rename_pair(top, bottom, total, f"do-{number:04d}-f{total:06d}", right[0] if right else None)
 
     def _run_steps(self, text: str, auto_shot: bool, label: Optional[str] = None, audio: bool = False) -> Dict[str, Any]:
-        """Compile and run one ``do`` and build its reply (D8). Raises what the emulator raises."""
+        """Compile and run one ``do`` and build its reply (D8). Raises what the emulator raises, except for a film that
+        fails while the emulator lives: that is an exit 13 reply."""
         comp = compile_steps(text, held=self.held, auto_shot=auto_shot)
         if not self.session.get("home") and any(isinstance(item, Buttons) and int(item) & int(Buttons.HOME) for _, item in comp.items):
             raise ArgumentError("the home step needs a session started with --home: start the session with --home")
@@ -710,6 +770,10 @@ class Holder:
             shots.append(self._take_shot(number))
         result = None
         ran = 0
+        drains: List[Tuple[int, int]] = []
+        film_error: Optional[HostError] = None
+        if self.parts is not None:
+            self.parts.seen.clear()
         try:
             if comp.frames:
                 stop = {"stop_file": comp.until.file, "stop_text": comp.until.text} if comp.until else {}
@@ -723,9 +787,22 @@ class Holder:
             if ran > 0:
                 self.pending = []                           # the first frame ran with them
             raise
+        except HostError as exc:
+            if self.recording is None or self.emu.closed or exc is not self.recording._error:
+                raise
+            film_error = exc                                # the film failed, not the emulator
+            if self.parts is not None:                      # frame_total may hold drain frames: count the parts
+                ran = sum(count for _, count in self.parts.seen)
+            else:
+                ran = self._frames_before_error(exc, comp.frames, start_s)
+            if ran > 0:
+                self.pending = []
         finally:
+            drains = self._drained(start_s, result, whole=result is not None or film_error is not None)
             self._after_run(ran, comp, held_before, start_s, label or text, number,
-                            opened=_open_frame(result))
+                            opened=_open_frame(result), drains=drains)
+        if film_error is not None:
+            return self._film_failed(film_error, comp, held_before, ran, number)
         frames = result.frames if result is not None else 0
         stopped = result.stopped_by if result is not None else "frames"
         if result is not None:
@@ -745,12 +822,7 @@ class Holder:
             if comp.shots and comp.shots[-1] > frames and (frames or self.have_frame):
                 shots.append(self._take_shot(number))
         elif complete:
-            if self.exact:
-                self.pending.extend(comp.trailing)          # applied at the start of the next frame run: the guest sees N whole frames
-            else:
-                for item in comp.trailing:
-                    self.emu.set_input(**_item_kwargs(item))
-            self.held = comp.held_after
+            self._end_of_steps(comp)
         if frames:
             self.have_frame = True
             self.stale = False
@@ -760,7 +832,7 @@ class Holder:
         reply = {"ok": True, "exit_code": 0, "op": "do", "session": self.name, "do": number, "frames": frames,
                  "frame_total": total, "stopped_by": stopped, "wall_s": round(time.monotonic() - began, 3),
                  "shots": shots, "log": lines, "log_more": more,
-                 "recipe": {"segment": self.segment, "frames": [start_s + 1, start_s + frames]},
+                 "recipe": {"segment": self.segment, "frames": [start_s + 1, start_s + frames + _length(drains)]},
                  "fault": None, "end": None}
         if audio:
             reply["audio"] = wav
@@ -782,6 +854,36 @@ class Holder:
         else:
             self._guard_sd(reply)
         self._add_watch(reply)
+        return reply
+
+    def _end_of_steps(self, comp: Compiled) -> None:
+        """What follows the last frame of a whole ``do``: its trailing releases and the held input."""
+        if self.exact:
+            self.pending.extend(comp.trailing)              # applied at the start of the next frame run: the guest sees N whole frames
+        else:
+            for item in comp.trailing:
+                self.emu.set_input(**_item_kwargs(item))
+        self.held = comp.held_after
+
+    def _film_failed(self, exc: HostError, comp: Compiled, held_before: Held, ran: int, number: int) -> Dict[str, Any]:
+        """Drop the film that failed in a ``do`` after ``ran`` frames; the exit 13 reply. The session lives."""
+        try:
+            self._finish_recording()
+        except HostError as again:                          # a film says its failure once more when it is stopped
+            _log(f"holder: film dropped: {again}")
+        if ran == comp.frames:
+            self._end_of_steps(comp)
+        else:
+            self.held = _held_by(held_before, [pair for pair in comp.items if pair[0] <= ran])
+        if ran:
+            self.have_frame = True
+            self.stale = False
+        self.last_total = self.emu.frame_total
+        lines, more = self._log_delta()
+        reply = {**self._error_reply(exc, 13), "op": "do", "session": self.name, "do": number, "frames": ran,
+                 "frame_total": self.last_total, "stopped_by": "film", "shots": [], "log": lines, "log_more": more,
+                 "fault": None}
+        self._guard_sd(reply)
         return reply
 
     def _add_watch(self, reply: Dict[str, Any]) -> None:
@@ -893,21 +995,54 @@ class Holder:
         except Exception:                                   # a dead worker: nothing is known
             return 0
 
+    def _drained(self, start_s: int, result: Any, whole: bool) -> List[Tuple[int, int]]:
+        """The ``(first, last)`` session frames a rewind point drained in the run that began after ``start_s``: those
+        before and between its parts, and with ``whole`` (the run came to its end) also after the last one."""
+        if self.parts is None or not self.parts.seen:
+            return []
+        assert self.recipe is not None
+        gaps: List[Tuple[int, int]] = []
+        expected = start_s + 1
+        for first, count in self.parts.seen:
+            session = first - self.recipe.base
+            if session > expected:
+                gaps.append((expected, session - 1))
+            expected = session + count
+        if whole:
+            end = (result.frame_total if self.emu.closed else self.emu.frame_total) - self.recipe.base
+            if end >= expected:
+                gaps.append((expected, end))
+        return gaps
+
     def _after_run(self, frames: int, comp: Compiled, held_before: Held, start_s: int, text: str, number: int,
-                   opened: int = 0) -> None:
+                   opened: int = 0, drains: Sequence[Tuple[int, int]] = ()) -> None:
         """The recipe's part of a ``do``: its comment and the records of the ``frames`` that ran (plus ``opened``: the
-        frame 1 a debug stop left open, whose records are already in the guest)."""
+        frame 1 a debug stop left open, whose records are already in the guest). ``drains`` are the frames a rewind
+        point ran in between: each gets a line, and what comes after it moves by its length."""
         assert self.recipe is not None
         shown = " ".join(text.split())
-        self.recipe.comment(f"do {number} frames {start_s + 1}..{start_s + frames}: {shown}")   # flushed at the end of this method
+        last = start_s + frames + _length(drains)
+
+        def at(run_frame: int) -> int:
+            """The session frame of the run's frame ``run_frame``."""
+            frame = start_s + run_frame
+            for first, end in drains:
+                if first <= frame:
+                    frame += end - first + 1
+            return frame
+
+        self.recipe.comment(f"do {number} frames {start_s + 1}..{last}: {shown}")   # flushed at the end of this method
+        for first, end in drains:
+            self.recipe.comment(f"rewind point drain frames {first}..{end} not exact")
         records, _ = fold(list(comp.items), max(comp.frames, 1), held_before, home=bool(self.session.get("home"))) if comp.items else (array("i"), None)
         step = _abi.AZH_INPUT_INTS
         for index in range(0, len(records), step):
             frame = records[index]
             if frame <= frames + opened:
-                self.recipe.record(start_s + frame, Held(*records[index + 1:index + step]))
+                self.recipe.record(at(frame), Held(*records[index + 1:index + step]))
         if frames == comp.frames and comp.trailing:
-            self.recipe.record(start_s + frames + 1, comp.held_after)
+            self.recipe.record(at(frames + 1), comp.held_after)
+            self.releases.append((start_s + 1, at(frames), last, comp.trailing, comp.held_after))
         self._flush_recipe()
 
     def _flush_recipe(self) -> bool:
@@ -1093,6 +1228,173 @@ class Holder:
             reply["frame"] = self._note_change("nfc-at", "none")
         return reply
 
+    def _set(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live set``: all pairs are checked, then applied one by one from the next frame on; each but ``textures``
+        is a ``set-at`` line of the recipe. A freeze of a range that is not mapped is exit 2 and the session lives."""
+        pairs = args.get("pairs")
+        if not isinstance(pairs, list) or not pairs or not all(isinstance(pair, str) for pair in pairs):
+            raise ArgumentError("set needs KEY=VALUE pairs")
+        settings = [_settings.parse(pair) for pair in pairs]
+        self._refuse_while_stopped()
+        try:
+            _settings.check(settings, self.emu, now=True)
+            self._flush_pending()
+
+            def note(setting: _settings.Setting) -> None:
+                if setting.key != "textures":
+                    self._note_change("set-at", _settings.resolved(self.emu, setting))
+
+            _settings.apply_all(self.emu, settings, after=note)
+        except GuestMemoryError as exc:
+            return {**self._error_reply(exc, 2), "op": "set", "session": self.name}
+        return self._debug_reply("set", applied=pairs, frame=self._session_frame() + 1)
+
+    def _record(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live record``: start a film at ``path``, or with ``stop`` finish it. A film that fails to start or to
+        finish is exit 13 and the session lives."""
+        try:
+            if args.get("stop"):
+                if self.recording is None:
+                    raise ArgumentError("no film is being recorded")
+                return self._debug_reply("record", recording=False, **self._finish_recording())
+            if self.recording is not None:
+                raise ArgumentError("a film is being recorded already: stop the recording first")
+            path = args.get("path")
+            if not isinstance(path, str) or not path:
+                raise ArgumentError("record needs a file")
+            options = {key: args[key] for key in ("screens", "every", "audio") if key in args}
+            self.recording = self.emu.record(path, **options)
+        except HostError as exc:                            # e.g. no ffmpeg: not the emulator's end
+            if self.emu.closed:
+                raise
+            return {**self._error_reply(exc, 13), "op": "record", "session": self.name}
+        return self._debug_reply("record", recording=True, path=str(self.recording.path))
+
+    def _finish_recording(self) -> Dict[str, Any]:
+        """Stop the film, if there is one, and name its files."""
+        recording, self.recording = self.recording, None
+        if recording is None:
+            return {}
+        recording.stop()
+        audio = recording.audio_path
+        return {"path": str(recording.path), "frames_recorded": recording.frames,
+                "audio_path": None if audio is None else str(audio)}
+
+    def _view_path(self, args: Dict[str, Any], what: str) -> Path:
+        """Where ``textures`` or ``depth`` writes its PNG: the caller's file, else a numbered one beside the shots."""
+        path = args.get("path")
+        if path is None:
+            self.seq += 1
+            out = self.dir / "shots" / f"{what}-{self.seq:04d}-f{self.emu.frame_total:06d}.png"
+            out.parent.mkdir(parents=True, exist_ok=True)
+            return out
+        if not isinstance(path, str) or not path:
+            raise ArgumentError(f"{what}: the file must be a path")
+        return Path(path)
+
+    def _viewed(self, view: Callable[[], Any]) -> Any:
+        """``view()``; the core's refusal while nothing is watched becomes a usage error that says how to switch on."""
+        try:
+            return view()
+        except StateError as exc:
+            if "not watched" not in str(exc):
+                raise
+            raise ArgumentError(f"switch it on first: live set {self.name} textures=on, then run a frame") from exc
+
+    def _textures(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live textures``: one PNG with the textures of the last frame that drew."""
+        self._refuse_while_stopped()
+        path = self._view_path(args, "textures")
+        sheet = self._viewed(lambda: self.emu.gpu.save_textures(path))
+
+        def told(row: Any) -> Dict[str, Any]:
+            return {"size": [row.width, row.height], "format": row.format, "address": row.address, "uses": row.uses}
+
+        drawn = [{"number": number, **told(row), "box": list(box)} for number, row, box in sheet.drawn]
+        skipped = [{**told(row), "reason": reason} for row, reason in sheet.skipped]
+        return self._debug_reply("textures", path=str(sheet.path), drawn=drawn, skipped=skipped, dropped=sheet.dropped)
+
+    def _depth(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live depth``: a grey PNG of the depth target most draws used."""
+        self._refuse_while_stopped()
+        path = self._view_path(args, "depth")
+        image = self._viewed(self.emu.gpu.depth_image)
+        image.save(path)
+        return self._debug_reply("depth", path=str(path), size=[image.width, image.height], bits=image.bits,
+                                 smallest=min(image.values), largest=max(image.values))
+
+    def _stems(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live stems``: ``Voices.stems``. Its state save drains frames as ``save-state`` does; the recipe says which,
+        also when a pass fails. Unless it was refused, it also says that stems ran, with no drain frames too."""
+        self._refuse_while_stopped()
+        folder = args.get("folder")
+        if not isinstance(folder, str) or not folder:
+            raise ArgumentError("stems needs a folder")
+        if self.session.get("rewind"):
+            raise StateError("stems in a session with --rewind: loading a state would throw the rewind points away; "
+                             "start a session without --rewind")
+        assert self.recipe is not None
+        self._flush_pending()
+        before, ran, refused = self._session_frame(), False, False
+        try:
+            made = self.emu.voices.stems(folder, args.get("frames", 600))
+            ran = True
+        except (ArgumentError, StateError, NeedsLazpyCore):
+            refused = True                                  # before the first pass
+            raise
+        except HostError as exc:                            # e.g. a file that cannot be written: not the emulator's end
+            if self.emu.closed:
+                raise
+            return {**self._error_reply(exc, 13), "op": "stems", "session": self.name}
+        finally:
+            drained = 0 if self.emu.closed else self._session_frame() - before
+            if drained > 0 or not refused:
+                self.recipe.comment(f"stems drain frames {before + 1}..{before + drained} not exact" if drained > 0
+                                    else f"stems ran at frame {before}, no drain frames")
+                if f"# caveat: {STEMS_CAVEAT}" not in self.recipe.comments():
+                    self.recipe.comment(f"caveat: {STEMS_CAVEAT}")
+                self._flush_recipe()
+            if ran or drained > 0:
+                self._guest_moved()
+        reply = self._debug_reply("stems", folder=str(made.folder), mix=str(made.mix),
+                                  files={str(voice): str(path) for voice, path in made.files.items()},
+                                  frames=made.frames, rate=made.rate, rest=made.rest, clipped=made.clipped, stale=True)
+        self._guard_sd(reply)                               # the passes run guest frames
+        return reply
+
+    def _backtrace(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live backtrace``: ``Emulator.backtrace``; allowed at a debug stop."""
+        tid, limit = args.get("tid"), args.get("limit", 64)
+        if tid is not None and (isinstance(tid, bool) or not isinstance(tid, int)):
+            raise ArgumentError("backtrace: tid must be an integer")
+        if isinstance(limit, bool) or not isinstance(limit, int):
+            raise ArgumentError("backtrace: limit must be an integer")
+        rows = [dataclasses.asdict(frame) for frame in self.emu.backtrace(tid, limit=limit)]
+        return self._debug_reply("backtrace", tid=tid, backtrace=rows, stopped=self.stopped)
+
+    @staticmethod
+    def _read_now(read: Callable[[], Any]) -> Any:
+        """One ``status`` field; None when the emulator cannot give it."""
+        try:
+            return read()
+        except LibAzaharError:
+            return None
+
+    def _values_now(self) -> Dict[str, Any]:
+        """The small controls as they are now, ``cycles`` and ``save_dir`` for ``status``. The host cannot read the step
+        counter back, so ``steps`` is what this session set, else None."""
+        emu, now = self.emu, self._read_now
+        assert self.recipe is not None
+        steps = next((pair.partition("=")[2] for pair in kept_values(self.recipe.comments(), sys.maxsize)
+                      if pair.startswith("steps=")), None)
+        return {"lid": now(lambda: emu.lid), "battery": now(lambda: dataclasses.asdict(emu.battery)),
+                "slider": now(lambda: emu.slider), "steps": steps,
+                "mute": now(lambda: [voice for voice in range(24) if emu.voices.muted >> voice & 1]),
+                "cheats": now(lambda: [{"name": name, "enabled": emu.cheats[index].enabled}
+                                       for index, name in enumerate(emu.cheats)]),
+                "cycles": now(lambda: emu.cycles),
+                "save_dir": now(lambda: None if emu.save_dir is None else str(emu.save_dir))}
+
     def _nfc_status(self) -> Optional[Dict[str, Any]]:
         """The reader's state for ``status``; None at a debug stop, on a core without the calls and when it cannot be read."""
         if self.stopped is not None:
@@ -1173,6 +1475,8 @@ class Holder:
         shown = self._run_steps("wait 1", auto_shot=True)
         for key in ("frames", "frame_total", "shots", "stopped_by", "fault", "ok", "exit_code", "log", "log_more"):
             reply[key] = shown[key]
+        if "error" in shown:                                # the film failed in this frame
+            reply["error"] = shown["error"]
 
     def _reset(self, args: Dict[str, Any]) -> Dict[str, Any]:
         """``live reset``: snapshot the SD the way a state does, reset the guest, start a new recipe segment that replays
@@ -1204,6 +1508,115 @@ class Holder:
             self._guard_sd(reply)
         return reply
 
+    def _back(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live back``: ``Emulator.back``, then the recipe, the holder's own marks and the freezes are made to fit
+        frame F = now - FRAMES of this segment. Allowed at a debug stop."""
+        frames = args.get("frames")
+        if isinstance(frames, bool) or not isinstance(frames, int) or frames < 0:
+            raise ArgumentError("back: FRAMES must be an integer 0 or more")
+        if not self.session.get("rewind"):
+            raise StateError("back needs a session started with --rewind")
+        if self.recording is not None:
+            raise ArgumentError("a film is being recorded: stop the recording first")
+        assert self.recipe is not None
+        base, now = self.recipe.base, self.emu.frame_total
+        oldest = self.emu.rewind_range[0]
+        if now <= base or oldest >= now:
+            raise StateError("no frame of this segment to go back to")
+        oldest = max(base + 1, oldest)
+        if now - frames < oldest:
+            raise StateError(f"frame {now - frames - base} of this segment cannot be reached: the oldest frame back "
+                             f"reaches is {oldest - base}")
+        try:
+            self.emu.back(frames)
+        except StateError as exc:
+            if self.emu.closed or self.emu.frame_total == now:
+                raise                                       # nothing was loaded: nothing changes
+            self._back_ended_early(max(0, self.emu.frame_total - base))
+            raise StateError(f"{exc}; the recipe goes on in segment {self.segment}, which cannot be replayed") from exc
+        frame = self.emu.frame_total - base
+        self.recipe.entries = cut_entries(self.recipe.entries, frame)
+        self.recipe.last = self.recipe._previous()
+        self._guest_moved()
+        self._show_pictures(self.recipe.comments())
+        self.held = self.recipe.last or Held()
+        self.pending = []
+        releases, self.releases = [r for r in self.releases if r[0] <= frame and r[1] <= frame], []
+        for first, run_end, last, trailing, held_after in releases:
+            self.releases.append((first, run_end, min(last, frame), trailing, held_after))
+            if frame <= last:                               # F ends that do: its release waits again, as it did then
+                if self.exact:
+                    self.pending.extend(trailing)
+                else:
+                    for item in trailing:
+                        self.emu.set_input(**_item_kwargs(item))
+                self.held = held_after
+                self.recipe.record(frame + 1, held_after)
+        self._flush_recipe()
+        reply = self._debug_reply("back", frame=frame, segment=self.segment, frame_total=self.emu.frame_total,
+                                  stale=True, shots=[])
+        self._freeze_as_at(reply, self.recipe.comments(), frame)
+        self._guard_sd(reply)                               # the load wrote the SD card
+        return reply
+
+    def _back_ended_early(self, frame: int) -> None:
+        """``back`` loaded a point but the replay stopped at ``frame`` of the segment, short of the target: a new
+        segment starts there. No state file holds that frame, so the segment says it cannot be replayed."""
+        assert self.recipe is not None
+        entries = cut_entries(self.recipe.entries, frame)
+        records = [entry[2] for entry in entries if entry[0] == "r"]
+        self.held = records[-1] if records else Held()
+        self.pending = []
+        self._guest_moved()
+        self._show_pictures(self.recipe.header + [f"# {entry[1]}" for entry in entries if entry[0] == "c"])
+        self._new_segment(self.emu.frame_total, None, upto=frame)
+        assert self.recipe is not None
+        self.recipe.comment("caveat: this segment starts where a back ended early, a state no file holds: "
+                            "it cannot be replayed")
+        self._flush_recipe()
+        self._freeze_as_at({}, self.recipe.comments(), 1)
+
+    def _guest_moved(self) -> None:
+        """The marks a loaded state makes wrong."""
+        self.stopped = None
+        self.have_frame = True
+        self.stale = True
+        self.host_off = self._size(self.dir / "host.log")
+        self.sd_off = self._size(self._sd_log()) if self._sd_log() else 0
+
+    def _show_pictures(self, lines: List[str]) -> None:
+        """``self.pictures`` from the ``camera`` header and ``camera-at`` lines: the rewinder shows them again itself."""
+        self.pictures = {}
+        for line in lines:
+            match = re.match(r"# camera: (\w+)=(.*)$", line) or re.match(r"# camera-at: \d+ (\w+) (.*)$", line)
+            if match is None:
+                continue
+            for cam in camera_ids(match.group(1)):
+                if match.group(2) == "none":
+                    self.pictures.pop(cam, None)
+                else:
+                    self.pictures[cam] = match.group(2)
+
+    def _freeze_as_at(self, reply: Dict[str, Any], lines: List[str], frame: int) -> None:
+        """Make the frozen words those of the ``set-at`` lines up to ``frame``: rewind undoes a freeze's writes, not
+        the freeze. One whose address is not mapped now is named in the reply's ``not_frozen``."""
+        wanted: Dict[int, bytes] = {}
+        for pair in kept_values(lines, frame):
+            if pair.startswith("freeze:"):
+                address, _, word = pair[len("freeze:"):].partition("=")
+                wanted[int(address, 16)] = bytes.fromhex(word)
+        freezer = _freeze._freezer(self.emu)
+        attached = {} if freezer is None else {address: word[0] for address, word in freezer.words.items()}
+        for address, data in attached.items():
+            if wanted.get(address) != data:
+                _freeze.unfreeze(self.emu, address)
+        for address, data in wanted.items():
+            if attached.get(address) != data:
+                try:
+                    _freeze.freeze(self.emu, address, data)
+                except GuestMemoryError:
+                    reply.setdefault("not_frozen", []).append(f"0x{address:08x}")
+
     def _copy_sd(self, args: Dict[str, Any]) -> Dict[str, Any]:
         rel, dest = args.get("rel"), args.get("dest")
         if not isinstance(rel, str) or not isinstance(dest, str):
@@ -1217,7 +1630,8 @@ class Holder:
                 "idle_s": round(time.monotonic() - self.idle_since, 1), "segment": self.segment, "protocol": LIVE_PROTOCOL,
                 "stereo": bool(self.session.get("stereo")), "mic": self.session.get("mic"),
                 "home": bool(self.session.get("home")), "exact_watch": bool(self.session.get("exact_watch")),
-                "stopped": self.stopped, "camera": [LENSES[cam] for cam in sorted(self.pictures)], "nfc": self._nfc_status()}
+                "stopped": self.stopped, "camera": [LENSES[cam] for cam in sorted(self.pictures)], "nfc": self._nfc_status(),
+                **self._values_now()}
 
     def _last(self, args: Dict[str, Any]) -> Dict[str, Any]:
         if self.last_json_failed:
@@ -1231,6 +1645,10 @@ class Holder:
         self.keep = bool(args.get("keep"))
         self.end_req = ("stopped", {})
         reply = {"ok": True, "exit_code": 0, "op": "stop", "session": self.name}
+        try:
+            self._finish_recording()                        # before the reply: the film is whole when stop returns
+        except LibAzaharError as exc:
+            reply["record_note"] = f"the film was not finished: {type(exc).__name__}: {exc}"
         self._guard_sd(reply)
         return reply
 
@@ -1302,6 +1720,7 @@ class Holder:
         if conn is not None and reply is not None:                          # 2
             reply["end"] = record
             self._quietly("reply", lambda: self._send(conn, reply))
+        self._quietly("recording", self._finish_recording)                  # an end without ``stop``
         self._quietly("emulator", lambda: self.emu is not None and self.emu.close())    # 3
         self._quietly("listener", self._close_listener)                     # 4
         if self.slot is not None:                                           # 5

@@ -148,8 +148,9 @@ class HostCrashed(LibAzaharError):
 
 
 class StateError(LibAzaharError):
-    """A savestate could not be saved, read or restored (AZH_E_SAVESTATE), or a camera or NFC call came at a moment the
-    guest's state does not allow (a tag already on the reader, none on it, a frame left open)."""
+    """A savestate could not be saved, read or restored (AZH_E_SAVESTATE), or a camera, NFC or system control call came at a
+    moment the guest's state does not allow (a tag already on the reader, none on it, a frame left open, the lid closed
+    at a POWER press)."""
 
 
 class NeedsLazpyCore(LibAzaharError):
@@ -236,6 +237,8 @@ INTERPRETER_TEXT = ("breakpoints are refused under the interpreter (citra_use_cp
 
 GUEST_DEVICE_OPS = ("camera", "nfc_place", "nfc_remove", "nfc_read", "nfc_state")
 WIRELESS_OPS = ("net_enable", "net_run", "net_state")
+CONTROL_OPS = ("lid_set", "lid_get", "battery_set", "battery_get", "power_press", "voice_mask", "voice_table",
+               "tex_watch", "tex_list", "read_phys", "slider", "steps", "cycles", "cheat_count", "cheat_get", "cheat_set")
 _REFUSED_AT = re.compile(r"frame (\d+): ")
 
 
@@ -253,13 +256,13 @@ def _is_guest_device_order(text: str, op: str) -> bool:
 def from_code(code: int, text: str, during_start: bool = False, op: str = "") -> Exception:
     """Map an AZH_E_* code and the host's text to the exception to raise (ArgumentError for AZH_E_ARG). ``op`` is the
     worker op that failed: a save that is refused while the guest is stopped or in a wireless link (AZH_E_ORDER) is a
-    StateError, and so is a wireless, camera or NFC call or event at the wrong moment; a break
+    StateError, and so is a wireless, camera, NFC or system control call at the wrong moment, or such an event; a break
     under the interpreter (AZH_E_UNSUPPORTED) and a watch range that is not mapped are ArgumentErrors."""
     if code == _abi.AZH_E_ORDER and op in ("save_state", "raw_save"):
         if text.startswith("wireless:"):
             return StateError(WIRELESS_SAVE_TEXT)
         return StateError(f"{STOPPED_SAVE_TEXT} ({text})")
-    if code == _abi.AZH_E_ORDER and (op in WIRELESS_OPS or _is_guest_device_order(text, op)):
+    if code == _abi.AZH_E_ORDER and (op in WIRELESS_OPS or op in CONTROL_OPS or _is_guest_device_order(text, op)):
         return StateError(text)
     if code == _abi.AZH_E_UNSUPPORTED and op == "break":
         return ArgumentError(f"{INTERPRETER_TEXT} ({text})")

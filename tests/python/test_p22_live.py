@@ -22,6 +22,7 @@ import pytest
 
 from libazahar import Emulator
 from libazahar.errors import ArgumentError
+from test_p22_code import _run, app_chain
 
 REPO = Path(__file__).resolve().parents[2]
 ELF = REPO / "build" / "testapp.elf"
@@ -105,11 +106,12 @@ def _walk_is(emu: Emulator, names: list) -> None:
 
 def test_v1_backtrace_on_a_real_stack(host_paths, debug_core, tmp_path):
     """Each breakpoint is added at the stop before it: the two newlib functions run all the time."""
+    app_frames = [name for name, _size in app_chain(_run("objdump", "-d", str(ELF)))]
     with _boot(tmp_path, debug_core, "bp=1\n") as emu:
         emu.breakpoints.add("bp_target")
         _run_to(emu, "bp_target")
         first_pc = emu.regs().pc
-        _walk_is(emu, ["bp_target", "hooks_frame", "run_hooks", "main"])
+        _walk_is(emu, ["bp_target", *app_frames])
         app = emu.regs().tid
         pid = next(t.pid for t in emu.threads() if t.tid == app)
         stacks = {t.tid: [f.function for f in emu.backtrace(t.tid)] for t in emu.threads() if t.pid == pid}
@@ -118,13 +120,12 @@ def test_v1_backtrace_on_a_real_stack(host_paths, debug_core, tmp_path):
 
         emu.breakpoints.add("bp_thumb_leaf")
         _run_to(emu, "bp_thumb_leaf")
-        _walk_is(emu, ["bp_thumb_leaf", "bp_thumb", "hooks_frame", "run_hooks", "main"])
+        _walk_is(emu, ["bp_thumb_leaf", "bp_thumb", *app_frames])
         emu.breakpoints.add("_svfprintf_r")
         _run_to(emu, "_svfprintf_r")
         emu.breakpoints.add("_localeconv_r")
         _run_to(emu, "_localeconv_r")
-        _walk_is(emu, ["_localeconv_r", "_svfprintf_r", "snprintf", "record_fmt_bp", "hooks_frame", "run_hooks",
-                       "main"])
+        _walk_is(emu, ["_localeconv_r", "_svfprintf_r", "snprintf", "record_fmt_bp", *app_frames])
 
         emu.breakpoints.clear()                 # after a run that ended on its frame count: no stopped thread
         assert emu.run(60).stopped_by == "frames"

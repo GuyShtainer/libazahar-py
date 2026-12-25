@@ -12,18 +12,24 @@ session.json, ``stopped`` in ``status``.
 Protocol 7: the ``combo`` step.
 Protocol 8: the ``camera`` and ``nfc`` ops, the ``camera`` key of session.json (``live start --camera``), and ``camera``
 and ``nfc`` in ``status``.
+Protocol 9: the ``username``, ``birthday``, ``patch``, ``mods`` and ``mods_sha256`` keys of session.json (``live start
+--username --birthday --patch --mods``), the ``set``, ``record`` and ``backtrace`` ops, and the values of now,
+``cycles`` and ``save_dir`` in ``status``; the ``rewind`` key of session.json (``live start --rewind``) and the
+``back`` op, and the ``textures``, ``depth`` and ``stems`` ops.
 """
 from __future__ import annotations
 
 import hashlib
+from pathlib import Path
 from typing import Any, Dict
 
+from ._appfile import _SYSTEM_FILES
 from .errors import ArgumentError
 
 __all__ = ["LIVE_PROTOCOL", "SEARCH_SHOW", "session_protocol", "require", "restart_message", "CAMERA_DIR", "NFC_DIR",
-           "copy_name"]
+           "copy_name", "folder_digest"]
 
-LIVE_PROTOCOL = 8
+LIVE_PROTOCOL = 9
 SEARCH_SHOW = 200            # the addresses a ``search`` reply lists; the holder keeps them all for ``narrow``
 CAMERA_DIR, NFC_DIR = "camera", "nfc"      # the session folder's copies of pictures and tag files; the recipe names them
 
@@ -31,6 +37,22 @@ CAMERA_DIR, NFC_DIR = "camera", "nfc"      # the session folder's copies of pict
 def copy_name(data: bytes, suffix: str) -> str:
     """The name of a session's copy of a picture or tag file: the first 12 hex digits of its sha256, then ``suffix``."""
     return hashlib.sha256(data).hexdigest()[:12] + suffix
+
+
+def folder_digest(folder: Path) -> str:
+    """The sha256 over the names, sizes and contents of the files of a ``mods`` folder, in name order. Hidden files,
+    those Windows makes by itself and symlinks are not counted."""
+    files = {path.relative_to(folder).as_posix(): path for path in folder.rglob("*")
+             if path.is_file() and not path.is_symlink()}
+    digest = hashlib.sha256()
+    for name in sorted(files):
+        if any(part.startswith(".") for part in name.split("/")) or files[name].name.casefold() in _SYSTEM_FILES:
+            continue
+        digest.update(f"{name}\0{files[name].stat().st_size}\0".encode("utf-8", "surrogateescape"))
+        with files[name].open("rb") as handle:
+            for block in iter(lambda: handle.read(1 << 20), b""):
+                digest.update(block)
+    return digest.hexdigest()
 
 
 def session_protocol(config: Dict[str, Any]) -> int:

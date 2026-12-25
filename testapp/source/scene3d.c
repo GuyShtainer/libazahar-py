@@ -8,8 +8,10 @@
 #include <math.h>
 #include <string.h>
 
+#include "cube.h"
 #include "draw2d.h"
 #include "font.h"
+#include "textures.h"
 #include "vshader_shbin.h"
 
 typedef struct {
@@ -27,6 +29,7 @@ static int g_uloc_projection;
 static C3D_Mtx g_projection;
 static vertex *g_vbo;  // two triangles in linear memory, used on alternate frames
 static int g_c3d_up, g_c2d_up, g_shader_up;
+static int g_cube_on, g_view_on;  // keys cube=1 and view=1
 
 static u32 rgb32(uint32_t rgb)
 {
@@ -54,7 +57,7 @@ static int shader_init(void)
     return g_vbo == NULL ? -1 : 0;
 }
 
-int scene3d_init(int stereo)
+int scene3d_init(int stereo, int cube, int view)
 {
     if (!C3D_Init(C3D_DEFAULT_CMDBUF_SIZE)) {
         return -1;
@@ -75,7 +78,15 @@ int scene3d_init(int stereo)
             return -1;
         }
     }
-    return shader_init();
+    if (shader_init() != 0) {
+        return -1;
+    }
+    g_cube_on = cube;
+    g_view_on = view;
+    if (cube && cube_init() != 0) {
+        return -1;
+    }
+    return view ? textures_init() : 0;
 }
 
 void scene3d_begin(void)
@@ -165,6 +176,12 @@ void scene3d_draw(uint32_t frame)
     }
     C3D_FrameDrawOn(g_top);
     draw_triangle(frame);
+    if (g_cube_on) {
+        cube_draw(&g_projection);
+    }
+    if (g_view_on) {
+        textures_draw(&g_projection);
+    }
     C2D_Prepare();
     C2D_SceneBegin(g_top);
     draw_markers_c2d(1);
@@ -176,6 +193,10 @@ void scene3d_draw(uint32_t frame)
 
 void scene3d_exit(void)
 {
+    cube_exit();
+    textures_exit();
+    g_cube_on = 0;
+    g_view_on = 0;
     if (g_vbo != NULL) {
         linearFree(g_vbo);
         g_vbo = NULL;

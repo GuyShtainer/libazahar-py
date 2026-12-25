@@ -6,7 +6,7 @@ from __future__ import annotations
 import operator
 from array import array
 from bisect import bisect_left, bisect_right
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, NamedTuple, Optional, Set, Tuple, Union
 
@@ -182,7 +182,8 @@ def pieces(journal: Journal, target: int, held: Held) -> List[Union[Run, Poke]]:
 @dataclass
 class Point:
     """One saved point: its state file, its frame, what it takes on disk, the pictures set then
-    (``{lens: (rgb, width, height)}``) and the journal from it on."""
+    (``{lens: (rgb, width, height)}``), the journal from it on and the system controls set then (``{key: args}``, the
+    key is ``(op,)`` or ``("cheat_set", index)``)."""
 
     path: Path
     frame: int
@@ -190,6 +191,7 @@ class Point:
     sd_bytes: int
     pictures: Dict[int, Tuple[Optional[bytes], int, int]]
     journal: Journal
+    controls: Dict[tuple, tuple] = field(default_factory=dict)
 
 
 def _reach(point: Point) -> int:

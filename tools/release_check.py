@@ -51,6 +51,7 @@ if sys.version_info < (3, 10):  # the PC's default python is 3.7: use LAZ_WIN_PY
 
 import argparse
 import hashlib
+import importlib.util
 import io
 import itertools
 import json
@@ -76,14 +77,12 @@ FORBIDDEN_DIRS = ("dl", "vendor", "runs", "sdmc", "nand", "sysdata")
 KEY_WORDS = ("keys.txt", "aes_keys", "seeddb", "boot9", "title.keys")
 LONG_HEX_RUN = re.compile(r"(0x[0-9a-fA-F]{1,2}[\s,]+){7}0x[0-9a-fA-F]{1,2}")
 ZIP_NAMES = ["COPYING-azahar.txt", "LICENSE", "NOTICES.md", "SOURCE.md", "azahar_lazpy_libretro.dylib", "build.inputs"]
-# the twenty-one lazpy_ exports: lazpy.3's six, then 0020's break, stop, step, regs, set_reg and watch (docs/research/p9-design.md item 1): 0006, 0009, 0012 (exact inputs), 0014 (fault);
-# then phase 16: 0021 (camera), 0022 (the four nfc names), 0023 (the four net names)
-EXPORT_EXTRA = {"_lazpy_read_memory", "_lazpy_write_memory", "_lazpy_movie_play", "_lazpy_threads", "_lazpy_exact_inputs",
-                "_lazpy_fault",
-                "_lazpy_break", "_lazpy_stop", "_lazpy_step", "_lazpy_regs", "_lazpy_set_reg", "_lazpy_watch",
-                "_lazpy_camera_frame", "_lazpy_nfc_place", "_lazpy_nfc_remove", "_lazpy_nfc_state", "_lazpy_nfc_read",
-                "_lazpy_net_enable", "_lazpy_net_take", "_lazpy_net_put", "_lazpy_net_state"}
-RELEASE_REV = "5"  # the lazpy revision of the cores the next release carries (lazpy.5; v1.5.0 had lazpy.4) (core/PIN LAZPY_REV, the zip names, fetch.sh)
+# the lazpy_ exports: the list of core/EXPORTS, read by tools/core_exports.py
+_SPEC = importlib.util.spec_from_file_location("core_exports", Path(__file__).resolve().with_name("core_exports.py"))
+core_exports = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(core_exports)
+EXPORT_EXTRA = {"_" + name for name in core_exports.names()}
+RELEASE_REV = "6"  # the lazpy revision of the cores the next release carries (core/PIN LAZPY_REV, the zip names, fetch.sh)
 OSSL_EXPECTED = ("/opt/homebrew/etc/openssl@3", "/opt/homebrew/Cellar/openssl@3/")
 # devkitPro's newlib is built on its maintainer's machine; its assert strings (dtoa.c, mprec.c) carry that build
 # path into every devkitARM program, the test app included. A third-party toolchain path, not ours: a NOTE, not a FAIL.
@@ -298,29 +297,35 @@ def keyblob_check(rel: Path, repo: Path, inputs: Path) -> Items:
     findings = gate_f2.keyblob_findings(repo / "build-core", core, repo / SRC_REL, repo / TREE_REL, repo)
     out += [("FAIL", f"keyblob: {item}") for item in findings]
     head = read_kv(inputs).get("head", "?")
-    out.append(("NOTE", f"build.inputs head={head} (translate with docs/commit-map-g13.tsv, then g9, then g8c, then g8b, then g8)"))
+    out.append(("NOTE", f"build.inputs head={head} (translate with docs/commit-map-g24.tsv, then g13, then g9, then g8c, then g8b, then g8)"))
     return out
 
 
 # ------------------------------------------------------------------------------------------- 3-5 binary
+def fault_switch_findings(core_bytes: bytes, repo: Path) -> Items:
+    """No shipped core may be built with the fault switch on (the macOS core: gate_f2.keyblob_findings)."""
+    sys.path.insert(0, str(repo / "tests"))
+    import gate_f2
+    return [("FAIL", item) for item in gate_f2.fault_findings(core_bytes)]
+
+
 def exports_findings(nm_text: str) -> Items:
     names = {line.split()[-1] for line in nm_text.splitlines() if len(line.split()) >= 3}
     retro = {n for n in names if n.startswith("_retro_")}
     out: Items = []
     if len(retro) != 25:
         out.append(("FAIL", f"{len(retro)} _retro_* exports, expected 25"))
-    if names - retro != EXPORT_EXTRA:
-        out.append(("FAIL", f"other exports are {sorted(names - retro)}"))
+    delta = core_exports.difference(names - retro, EXPORT_EXTRA)
+    if delta:
+        out.append(("FAIL", f"other exports than core/EXPORTS: {delta}"))
     return out
 
 
-def win_def_count_findings(script_text: str) -> Items:
-    """tools/build-core-win64.sh counts the lazpy_ lines of the Windows .def; the count must be the number of lazpy_ exports."""
-    found = re.search(r'lazpy_ build-core/libretro\.win\.def\)" -eq (\d+) \]', script_text)
-    if found is None:
-        return [("FAIL", "tools/build-core-win64.sh has no lazpy_ export count for libretro.win.def")]
-    if int(found.group(1)) != len(EXPORT_EXTRA):
-        return [("FAIL", f"tools/build-core-win64.sh counts {found.group(1)} lazpy_ exports, the release has {len(EXPORT_EXTRA)}")]
+def win_def_check_findings(script_text: str) -> Items:
+    """tools/build-core-win64.sh must compare the lazpy_ lines of the Windows .def with core/EXPORTS, as sets."""
+    wanted = r"grep '\^lazpy_' build-core/libretro\.win\.def \| python3 -I tools/core_exports\.py --compare\)"
+    if re.search(wanted, script_text) is None:
+        return [("FAIL", "tools/build-core-win64.sh does not compare libretro.win.def with core/EXPORTS")]
     return []
 
 
@@ -646,11 +651,11 @@ def snapshot_findings(rel: Path, repo: Path) -> Items:
 def build_files_check(rel: Path, repo: Path) -> Items:
     built = asset(rel, "mac", "build")
     fresh = run(["git", "-C", str(repo), "archive", "--format=tar.gz", "--prefix=libazahar-py-core-build/", "HEAD", "core",
-                 "tools/build-core.sh", "tools/untar_checked.py"]).stdout
+                 "tools/build-core.sh", "tools/core_exports.py", "tools/untar_checked.py"]).stdout
     out: Items = []
     if fresh != built.read_bytes():
         out.append(("FAIL", "the build-files asset differs from a fresh git archive of HEAD"))
-    dirty = git(repo, "status", "--porcelain", "--", "core", "tools/build-core.sh", "tools/untar_checked.py").splitlines()
+    dirty = git(repo, "status", "--porcelain", "--", "core", "tools/build-core.sh", "tools/core_exports.py", "tools/untar_checked.py").splitlines()
     if dirty:
         out.append(("PEND", "not committed yet: " + ", ".join(line[3:] for line in dirty)))
     return out
@@ -912,7 +917,7 @@ V1_0_0_SHA256SUMS = "288c2a257948498bb5c0f4e56a582ee311fd6654aa523b51fc85876e5ce
 INHERIT_BASE = "https://github.com/GuyShtainer/libazahar-py/releases/download/{tag}"
 ZIP_NAMES_WIN = ["COPYING-azahar.txt", "LICENSE", "NOTICES.md", "SOURCE.md", "azahar_lazpy_libretro.dll", "build.inputs"]
 RT_ASSET = "mingw-w64-runtime-source.tar"
-BUILD_FILES_REQUIRED = {"core", "tools/build-core.sh", "tools/build-core-win64.sh", "tools/toolchain-win64.cmake", "tools/untar_checked.py",
+BUILD_FILES_REQUIRED = {"core", "tools/build-core.sh", "tools/build-core-win64.sh", "tools/toolchain-win64.cmake", "tools/untar_checked.py", "tools/core_exports.py",
                         ".github/workflows/core-win64.yml", "tools/build-files.txt"}
 GATE_F2_LINES = [r"gate_f2 1 target=win64", r"head=[0-9a-f]{40}", r"image=ubuntu:26\.04@sha256:[0-9a-f]{64}",
                  r"core=azahar_lazpy_libretro\.dll", r"core_sha256=[0-9a-f]{64}", r"PASS droplist cmake",
@@ -1027,13 +1032,21 @@ def notices_bytes_findings(mac_zip: bytes, mac_staged: bytes, repo_notices: byte
 
 SOURCE_MD_NEW = ("new in this release", "The same bytes as release v1.0.0 (inherited, not rebuilt)")
 SOURCE_MD_OLD = ("unchanged: the same bytes", "(the same bytes as release v1.0.0)")
+# the whole sentence: the notes may also say that the macOS core has no attestation, which is another thing
+NOTES_HOST_UNATTESTED = "macOS host zip has no attestation"
 
 
-def source_md_v14_findings(text: str, names: list[str]) -> Items:
-    """SOURCE.md names every asset, says the macOS core is new, and says only the test app is v1.0.0's."""
+def source_md_v14_findings(text: str, names: list[str], notes: str) -> Items:
+    """SOURCE.md names every asset, says the macOS core is new, and says only the test app is v1.0.0's. It says a zip
+    has no attestation exactly when the release notes say so of the macOS host zip."""
     out = source_md_v11_findings(text, names)
     out += [("FAIL", f"SOURCE.md lacks '{piece}'") for piece in SOURCE_MD_NEW if piece not in text]
     out += [("FAIL", f"SOURCE.md still says '{piece}' (the v1.1.0 to v1.3.0 inherited-core wording)") for piece in SOURCE_MD_OLD if piece in text]
+    said, noted = NO_ATTESTATION in text, NOTES_HOST_UNATTESTED in norm_ws(notes)
+    if said and not noted:
+        out.append(("FAIL", f"SOURCE.md says '{NO_ATTESTATION}' and the release notes do not say '{NOTES_HOST_UNATTESTED}'"))
+    if noted and not said:
+        out.append(("FAIL", f"the release notes say '{NOTES_HOST_UNATTESTED}' and SOURCE.md does not say '{NO_ATTESTATION}'"))
     return out
 
 
@@ -1299,7 +1312,8 @@ def run_checks_v11(ctx: "Ctx", tmp: Path) -> list[tuple[str, Items]]:
         results += [(name, skip) for name in ("2 keyblob (macOS)", "3 exports (macOS)", "4 version (macOS)", "5 linkage (macOS)")]
     dll_strings = texts["win core strings"]
     results.append(("4 version (Windows)", version_findings(dll_strings)))
-    results.append(("3 exports (Windows .def count)", win_def_count_findings(read_text(repo / "tools" / "build-core-win64.sh"))))
+    results.append(("3 exports (Windows .def check)", win_def_check_findings(read_text(repo / "tools" / "build-core-win64.sh"))))
+    results.append(("3 no fault switch (Windows)", fault_switch_findings(win_dll, repo)))
     mac_openssl = (openssl_findings(repo / f"dl/openssl-src/openssl-{pin['OPENSSL_VERSION']}.tar.gz", rel / f"openssl-{pin['OPENSSL_VERSION']}.tar.gz",
                                     ctx.openssl_md, sbom_sha(Path(ctx.inputs.get("openssl_prefix", "/nonexistent"))), ctx.inputs.get("openssl_version", "?"),
                                     pin["OPENSSL_VERSION"], args.pre_push) + keg_findings(ctx.inputs, args.pre_push)) if live else []
@@ -1313,7 +1327,7 @@ def run_checks_v11(ctx: "Ctx", tmp: Path) -> list[tuple[str, Items]]:
                                                       repo_notices, zip_member(asset(rel, "win", "zip"), "NOTICES.md"), win_notices)
           + windows_notices_findings(win_notices.decode(errors="replace"))
           + (notices_check(rel, repo, args.pre_push, Path(args.link) if args.link else repo / LINK_REL, ctx.inputs_path) if live else []))
-    results.append(("9 source", source_md_v14_findings(texts["SOURCE.md"], names)))
+    results.append(("9 source", source_md_v14_findings(texts["SOURCE.md"], names, texts.get("release notes", ""))))
     guard("10 build-files", lambda: build_files_v11_check(rel, repo))
     fetch = ctx.fetch_text
     zip_name = asset(rel, "mac", "zip").name
@@ -1947,7 +1961,7 @@ def host_self_test() -> tuple[int, int]:
     return len(cases), bad
 
 
-STAND_PIN = {"AZAHAR_TAG": "2126.2", "LAZPY_REV": "5", "OPENSSL_VERSION": "3.6.5"}
+STAND_PIN = {"AZAHAR_TAG": "2126.2", "LAZPY_REV": "6", "OPENSSL_VERSION": "3.6.5"}
 STAND_TAG = "v9.9.9"
 
 
@@ -2045,7 +2059,7 @@ def inherit_self_test() -> tuple[int, int]:
         red("1b inherit (core/PIN LAZPY_REV is 4)", inherit_findings(sums, rel, {**STAND_PIN, "LAZPY_REV": "4"}, repo, anchor), "LAZPY_REV is 4")
         old_zip = rel / "azahar_lazpy_libretro-2126.2-lazpy.4-macos-arm64.zip"
         r, p, s = variant("rev3", lambda r, p: (r / mac).rename(r / old_zip.name))
-        red("1b inherit (a lazpy.4 macOS zip)", new_core_findings(parse_sums(s.decode()), [r / old_zip.name], STAND_PIN), "is not a lazpy.5 zip")
+        red("1b inherit (a lazpy.4 macOS zip)", new_core_findings(parse_sums(s.decode()), [r / old_zip.name], STAND_PIN), "is not a lazpy.6 zip")
         # 1: the asset set
         r, p, s = variant("oldbuild", lambda r, p: (r / f"libazahar-py-core-build-{STAND_TAG}.tar.gz").rename(r / "libazahar-py-core-build-v1.0.0.tar.gz"))
         red("1 assets (v1.0.0's build tarball instead of this release's)", assets_findings_v11(r, names, STAND_PIN), "asset set differs")
@@ -2064,22 +2078,32 @@ def inherit_self_test() -> tuple[int, int]:
             red(f"8 notices (credit missing: {credit})", windows_notices_findings(good.replace(credit, "")), f"lacks: {credit}")
         # 9: SOURCE.md
         text = (rel / "SOURCE.md").read_text()
-        green("9 source (new macOS core, inherited test app)", source_md_v14_findings(text, names))
-        red("9 source (v1.1.0 wording: macOS core unchanged)", source_md_v14_findings(text + "The macOS core is unchanged: the same bytes.\n", names),
+        green("9 source (new macOS core, inherited test app)", source_md_v14_findings(text, names, ""))
+        red("9 source (v1.1.0 wording: macOS core unchanged)", source_md_v14_findings(text + "The macOS core is unchanged: the same bytes.\n", names, ""),
             "unchanged: the same bytes")
-        red("9 source (no 'new in this release')", source_md_v14_findings(text.replace("new in this release", "as before"), names), "new in this release")
-        red("9 source (test app not marked inherited)", source_md_v14_findings(text.replace("(inherited, not rebuilt)", ""), names), "inherited, not rebuilt")
-        red("9 source (an asset not named)", source_md_v14_findings(text.replace(mac, "x"), names), f"does not name {mac}")
-        # 3: exports, 25 retro and the twenty-one lazpy_ names
+        red("9 source (no 'new in this release')", source_md_v14_findings(text.replace("new in this release", "as before"), names, ""), "new in this release")
+        red("9 source (test app not marked inherited)", source_md_v14_findings(text.replace("(inherited, not rebuilt)", ""), names, ""), "inherited, not rebuilt")
+        red("9 source (an asset not named)", source_md_v14_findings(text.replace(mac, "x"), names, ""), f"does not name {mac}")
+        local = text + "Built on the maintainer's Mac; it has no attestation.\n"
+        green("9 source (a Mac host zip built here, said in both)",
+              source_md_v14_findings(local, names, "The macOS host zip has no\nattestation."))
+        red("9 source (the notes speak only of the macOS core)", source_md_v14_findings(local, names, "The macOS core has no attestation."),
+            "the release notes do not say")
+        red("9 source (only the notes say the Mac host zip has none)",
+            source_md_v14_findings(text, names, "The macOS host zip has no attestation."), "SOURCE.md does not say")
+        # 3: exports, 25 retro and the lazpy_ names of core/EXPORTS; no fault switch
         nm = "".join(f"0000 T _retro_f{i}\n" for i in range(25)) + "".join(f"0000 T {n}\n" for n in sorted(EXPORT_EXTRA))
-        green("3 exports (25 retro and 21 lazpy_)", exports_findings(nm))
+        green(f"3 exports (25 retro and {len(EXPORT_EXTRA)} lazpy_)", exports_findings(nm))
         red("3 exports (_lazpy_fault missing)", exports_findings(nm.replace("0000 T _lazpy_fault\n", "")), "other exports")
         red("3 exports (the four lazpy.2 names only)", exports_findings(nm.replace("0000 T _lazpy_fault\n", "").replace("0000 T _lazpy_exact_inputs\n", "")),
             "other exports")
         red("3 exports (a stray symbol)", exports_findings(nm + "0000 T _extra_symbol\n"), "other exports")
         script = read_text(root / "tools" / "build-core-win64.sh")
-        green("3 exports (Windows .def count equals the export list)", win_def_count_findings(script))
-        red("3 exports (Windows .def count still 4)", win_def_count_findings(script.replace("-eq 21 ]", "-eq 4 ]")), "counts 4 lazpy_ exports")
+        green("3 exports (Windows .def compared with core/EXPORTS)", win_def_check_findings(script))
+        red("3 exports (Windows .def no longer compared)", win_def_check_findings(script.replace("core_exports.py --compare", "core_exports.py --names")),
+            "does not compare")
+        green("3 no fault switch", fault_switch_findings(b"a core with lazpy_fault only", root))
+        red("3 no fault switch (a core built with faults)", fault_switch_findings(b"xx LAZPY_FAULT yy", root), "LAZPY_FAULTS 1")
         # 10: the build tarball carries both build scripts
         members = [f"libazahar-py-core-build/{path}" for path in listed]
         green("10 build-files (both build scripts)", build_member_findings(members, listed))
@@ -2091,9 +2115,9 @@ def inherit_self_test() -> tuple[int, int]:
         fetch = ("https://github.com/GuyShtainer/libazahar-py/releases/download/\n"
                  f"REL_TAG={STAND_TAG}\nREL_TAG_PREV=v1.0.0\nLAZPY_CORE_ZIP={mac}\nLAZPY_CORE_SHA={'a' * 64}\nTESTAPP_SHA={'b' * 64}\n"
                  f"LAZPY_CORE_ZIP_WIN={win}\nLAZPY_CORE_SHA_WIN={'c' * 64}\n")
-        green("11 pins (lazpy.5 names and pins)", pins_findings(fetch, mac, "a" * 64, "b" * 64, STAND_TAG, False)
+        green("11 pins (lazpy.6 names and pins)", pins_findings(fetch, mac, "a" * 64, "b" * 64, STAND_TAG, False)
               + pins_v11_findings(fetch, win, "c" * 64, "v1.0.0", False))
-        red("11 pins (fetch.sh names a lazpy.4 macOS zip)", pins_findings(fetch.replace("lazpy.5-macos", "lazpy.4-macos"), mac, "a" * 64, "b" * 64, STAND_TAG, False),
+        red("11 pins (fetch.sh names a lazpy.4 macOS zip)", pins_findings(fetch.replace("lazpy.6-macos", "lazpy.4-macos"), mac, "a" * 64, "b" * 64, STAND_TAG, False),
             "another core zip")
         red("11 pins (fetch.sh REL_TAG is the old tag)", pins_findings(fetch.replace(f"REL_TAG={STAND_TAG}", "REL_TAG=v1.3.0"), mac, "a" * 64, "b" * 64, STAND_TAG, False),
             "REL_TAG is v1.3.0")
@@ -2213,7 +2237,8 @@ def carry_self_test() -> tuple[int, int]:
         red("(c) a file missing", f"missing ['{RT_ASSET}']", "1 assets", change=lambda rel, repo: (rel / RT_ASSET).unlink())
         red("(c) one file too many", "extra ['stray.txt']", "1 assets", change=lambda rel, repo: (rel / "stray.txt").write_text("x"))
         red("(d) the build archive named v1.7.0", "extra ['libazahar-py-core-build-v1.7.0.tar.gz']", "1 assets", change=build_named_new)
-        red("(e) LAZPY_REV=6", "LAZPY_REV is 6", "1b carry", pin={**STAND_PIN, "LAZPY_REV": "6"})
+        other = str(int(RELEASE_REV) + 1)
+        red(f"(e) LAZPY_REV={other}", f"LAZPY_REV is {other}", "1b carry", pin={**STAND_PIN, "LAZPY_REV": other})
         red("(f) the test app's source tag v1.7.0", "lacks the test app's sentence", "9 source",
             change=edit_source("at the tag v1.0.0.", "at the tag v1.7.0."))
         red("(g) 'new in this release' left in", "says 'new in this release'", "9 source",

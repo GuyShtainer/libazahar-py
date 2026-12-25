@@ -21,6 +21,7 @@
 # checked against the pinned digest V1_0_0_SHA256SUMS first, then each of the four against its line, then against the pins
 # this repo already holds. The macOS core must not be v1.0.0's: its name and its bytes are refused if v1.0.0's SHA256SUMS
 # lists them. The tag is the name of the --out folder; it must be v<pyproject version>.
+# --host-mac-local (only with --host-artifact-mac) says in SOURCE.md that the macOS host was built here and has no attestation.
 # LAZ_INHERIT_BASE=<url> replaces the v1.0.0 page (tests, file://); the pinned digests still apply.
 #
 # Carry mode (a release whose core is v1.6.0's; needs git, curl, zip's unzip, shasum or sha256sum):
@@ -50,7 +51,7 @@ SNAP_SHA=faada632bdad4f5d437998aa1ce20a72715e55999387538b7f3ee6aca135d7a3
 NEWLIB_SHA=f3afe48e4bc6ed8466a42e9dacb6be1d8f9cbf5aac15cb8e474a5ccde8b40ef6
 
 usage() { echo "usage: $0 <tag> [--host-artifact-win DIR] [--host-artifact-mac DIR]   (for example v1.0.0)
-       $0 --inherit v1.0.0 --win-artifact DIR --out DIR [--no-runtime-source] [--host-artifact-win DIR] [--host-artifact-mac DIR]
+       $0 --inherit v1.0.0 --win-artifact DIR --out DIR [--no-runtime-source] [--host-artifact-win DIR] [--host-artifact-mac DIR [--host-mac-local]]
        $0 --inherit v1.6.0 --out DIR --host-artifact-win DIR --host-artifact-mac DIR [--host-mac-local]" >&2; exit 2; }
 INHERIT=""; WINART=""; WOUT=""; NO_RT=0; TAG=""; HOST_WIN_DIR=""; HOST_MAC_DIR=""; MAC_LOCAL=0
 if [ "${1:-}" = --inherit ]; then
@@ -70,7 +71,8 @@ if [ "${1:-}" = --inherit ]; then
   if [ "$INHERIT" = v1.6.0 ]; then
     [ -z "$WINART" ] && [ "$NO_RT" -eq 0 ] && [ -n "$HOST_WIN_DIR" ] && [ -n "$HOST_MAC_DIR" ] || usage
   else
-    [ -n "$WINART" ] && [ "$MAC_LOCAL" -eq 0 ] || usage
+    [ -n "$WINART" ] || usage
+    [ "$MAC_LOCAL" -eq 0 ] || [ -n "$HOST_MAC_DIR" ] || usage
   fi
 else
   while [ $# -gt 0 ]; do
@@ -391,7 +393,7 @@ make_source_md() {
     echo
     echo "What the binary is: \`azahar_lazpy_libretro.dylib\`, macOS 15 or later, arm64. Azahar $AZTAG (commit $(pin AZAHAR_COMMIT)) with libazahar-py's patches, built with OpenSSL $OSV linked statically. Release tag: $TAG."
     echo
-    echo "Built at repository commit $(inp head) (translate older SHAs with \`docs/commit-map-g13.tsv\`, then docs/commit-map-g9.tsv, then docs/commit-map-g8c.tsv, then docs/commit-map-g8b.tsv, then docs/commit-map-g8.tsv)."
+    echo "Built at repository commit $(inp head) (translate older SHAs with \`docs/commit-map-g24.tsv\`, then docs/commit-map-g13.tsv, then docs/commit-map-g9.tsv, then docs/commit-map-g8c.tsv, then docs/commit-map-g8b.tsv, then docs/commit-map-g8.tsv)."
     echo
     echo "The build script \`tools/build-core.sh\` has sha256 $(inp script). The patches, in order:"
     echo
@@ -474,7 +476,7 @@ make_source_md
 make_core_zip
 cp "$OSSL" "$OUT/$OSSL_ASSET"
 cp "$SNAP" "$OUT/$SNAP_ASSET"
-git archive --format=tar.gz --prefix=libazahar-py-core-build/ -o "$OUT/$BUILD_ASSET" HEAD core tools/build-core.sh tools/untar_checked.py
+git archive --format=tar.gz --prefix=libazahar-py-core-build/ -o "$OUT/$BUILD_ASSET" HEAD core tools/build-core.sh tools/core_exports.py tools/untar_checked.py
 cp "$APP" "$OUT/testapp.3dsx"
 cp NOTICES.md "$OUT/NOTICES.md"
 add_host_zips

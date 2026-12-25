@@ -16,6 +16,7 @@
 #include <unistd.h>
 
 #include "azh_internal.h"
+#include "controls.h"
 
 #ifdef _WIN32                                    /* BCrypt SHA-256 (win_compat.c) under the CommonCrypto names */
 #define CC_SHA256_DIGEST_LENGTH 32
@@ -63,6 +64,11 @@ void azh__state_note_app(const char *app)
         noted_sha[0] = '\0';                      /* a save or load says so when it needs the hash */
     }
     assert(noted_app[0] != '\0' || app[0] == '\0');
+}
+
+const char *azh__state_app(void)
+{
+    return noted_app;
 }
 
 static double now_ms(void)
@@ -488,6 +494,25 @@ static void drop_batch_leftovers(void)
     azh__net_batch_begin();
 }
 
+/* a load drains the guest's async work first: lazpy_drain where the core has it (ABI 12), else by asking for the size */
+static int drain_before_load(void)
+{
+    int rc = 0;
+
+    assert(azh_g.core.serialize_size != NULL);
+    if (azh__controls_drain(&rc) != 0) {
+        if (rc == 0) {
+            return AZH_OK;
+        }
+        if (rc == -5) {
+            return azh_fail(AZH_E_SAVESTATE, "the guest is stopped: run on first");
+        }
+    } else if (azh_g.core.serialize_size() != 0u) {
+        return AZH_OK;
+    }
+    return azh_fail(AZH_E_SAVESTATE, "drain timed out (the guest kept async work pending; see host.log)");
+}
+
 /* steps 3 to 5 on a buffer the caller owns */
 static int restore_core(const char *path, const void *buf, restore_t *r)
 {
@@ -496,8 +521,9 @@ static int restore_core(const char *path, const void *buf, restore_t *r)
 
     assert(path != NULL && buf != NULL && r != NULL && r->bytes > 0u);
     drop_batch_leftovers();
-    if (azh_g.core.serialize_size() == 0u) {
-        return azh_fail(AZH_E_SAVESTATE, "drain timed out (the guest kept async work pending; see host.log)");
+    rc = drain_before_load();
+    if (rc != AZH_OK) {
+        return rc;
     }
     r->drain_ms = now_ms() - t0;
     t0 = now_ms();
@@ -697,8 +723,9 @@ int azh__state_mem_load(const void *buf, size_t len)
         azh_log(AZH_LOG_WARN, "raw state is for another app; going on because LAZ_STATE_ANY_APP=1");
     }
     drop_batch_leftovers();
-    if (azh_g.core.serialize_size() == 0u) {
-        return azh_fail(AZH_E_SAVESTATE, "drain timed out (the guest kept async work pending; see host.log)");
+    rc = drain_before_load();
+    if (rc != AZH_OK) {
+        return rc;
     }
     if (!azh_g.core.unserialize((const uint8_t *)buf + AZH_RAW_HDR_BYTES, (size_t)h.payload)) {
         azh_g.phase = AZH_PH_DEAD;          /* the core may be half restored */

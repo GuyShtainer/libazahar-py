@@ -1,8 +1,10 @@
 """Where things live: the repo root, the host library, the core, MoltenVK and the option profile (all absolute)."""
 from __future__ import annotations
 
+import contextlib
 import os
 import sys
+import uuid
 from pathlib import Path
 from typing import Optional
 
@@ -86,3 +88,16 @@ def lazpy_profile() -> Optional[Path]:
         return path
     path = (repo_root() / "core" / "options-lazpy.txt").resolve()
     return path if path.is_file() else None
+
+
+def write_whole(path: Path, data: bytes) -> None:
+    """Write ``data`` to ``path`` whole or not at all: to a temporary name in the same folder, then ``os.replace``. On an
+    error (OSError) the temporary file is removed and an older ``path`` stays as it was."""
+    temporary = path.with_name(f".lazpy-{uuid.uuid4().hex}.tmp")
+    try:
+        temporary.write_bytes(data)
+        os.replace(temporary, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            temporary.unlink()
+        raise

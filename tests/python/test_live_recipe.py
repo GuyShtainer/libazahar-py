@@ -1,12 +1,17 @@
 """``live recipe`` against the fake-emulator holder (fast, no core): the trimmed script and the replay command."""
 from __future__ import annotations
 
+import functools
+import json
+import operator
 import os
 import time
 from pathlib import Path
 from typing import Any
 
+from libazahar.inputs import Buttons
 from test_live_cli import cli  # noqa: F401  (the fixture)
+from test_p26_live_verbs import flags
 
 
 def records(path: Path) -> list:
@@ -240,3 +245,101 @@ def test_m2_a_save_state_with_a_drain_keeps_frame_numbers_and_says_not_exact(cli
     assert code == 0 and reply["frames"] == 14 and any("drain" in c for c in reply["caveats"]), reply
     frames = [int(r[0]) for r in records(folder / "recipe-1.txt")]
     assert frames == sorted(frames) and len(frames) == len(set(frames)) and min(f for f in frames if f > 7) >= 10, frames
+
+
+def replay(cli: Any, reply: dict, frames: int, *tail: str) -> list:
+    """The whole command ``live recipe`` should print for an app-only session."""
+    return ["python", "-m", "libazahar", "run", str(cli.app.resolve()), "--frames", str(frames), "--inputs",
+            reply["path"], "--exact-inputs", "--stop-on-fault", "--shot", str(frames), *tail]
+
+
+def test_u6a_set_is_replayed_and_kept_over_a_load(cli, tmp_path) -> None:
+    state = tmp_path / "p.state"
+    session(cli, "k", steps="wait 3")
+    assert cli("live", "save-state", "k", state, "--embed", "none")[0] == 0
+    assert cli("live", "set", "k", "battery=2")[0] == 0
+    assert cli("live", "set", "k", "lid=closed")[0] == 0
+    assert cli("live", "do", "k", "wait 2", "--embed", "none")[0] == 0
+    code, first = cli("live", "recipe", "k")
+    assert code == 0 and first["command"] == replay(cli, first, 5, "--set", "4:battery=2", "--set", "4:lid=closed")
+    assert cli("live", "load-state", "k", state, "--embed", "none")[0] == 0      # runs one frame
+    assert cli("live", "do", "k", "wait 4", "--embed", "none")[0] == 0
+    code, second = cli("live", "recipe", "k")                  # the battery is kept; the lid comes from the state
+    assert code == 0 and second["command"] == replay(cli, second, 5, "--set", "1:battery=2", "--state", str(state))
+
+
+def test_u6a_a_reset_keeps_the_battery_and_not_the_lid(cli) -> None:
+    session(cli, "r", steps="wait 3")
+    assert cli("live", "set", "r", "battery=2", "lid=closed")[0] == 0
+    assert cli("live", "do", "r", "wait 2", "--embed", "none")[0] == 0
+    code, reset = cli("live", "reset", "r")
+    assert code == 0, reset
+    assert cli("live", "do", "r", "wait 4", "--embed", "none")[0] == 0
+    code, printed = cli("live", "recipe", "r")                 # the core opens the lid at a reset
+    assert code == 0 and printed["command"] == replay(cli, printed, 4, "--set", "1:battery=2",
+                                                      "--sd-seed", reset["sd_snapshot"]), printed["command"]
+
+
+def test_u6b_the_start_flags_and_their_caveats(cli, tmp_path) -> None:
+    folder = session(cli, "p", *flags(tmp_path), steps="wait 3")
+    code, reply = cli("live", "recipe", "p")
+    copy, mods = folder / "patch.bin", (tmp_path / "mods").resolve()
+    assert code == 0 and reply["command"] == replay(cli, reply, 3, "--username", "Ash", "--birthday", "02-29",
+                                                     "--patch", str(copy), "--mods", str(mods))
+    assert not any("has changed" in caveat for caveat in reply["caveats"])
+    copy.write_bytes(b"PATCHother")
+    (mods / "romfs" / "a.txt").write_bytes(b"two")
+    changed = [caveat.split(" has changed")[0] for caveat in cli("live", "recipe", "p")[1]["caveats"]
+               if "has changed" in caveat]
+    assert changed == [f"the patch file {copy}", f"the mods folder {mods}"]
+
+
+def buttons(*keys: Buttons) -> int:
+    return int(functools.reduce(operator.or_, keys))
+
+
+def test_u6c_back_forgets_what_came_after(cli, tmp_path) -> None:
+    folder = session(cli, "b", "--rewind", steps="down A; wait 3")
+    assert cli("live", "set", "b", "battery=2")[0] == 0
+    for steps in ("wait 4; down B; wait 4", "up all; wait 3"):
+        assert cli("live", "do", "b", steps, "--embed", "none")[0] == 0
+    assert cli("live", "set", "b", "freeze:0x10000000=0102")[0] == 0
+    code, reply = cli("live", "back", "b", 5)                   # frame 14 back to 9, inside the first later do
+    assert code == 0 and (reply["frame"], reply["segment"], reply["stale"]) == (9, 1, True), reply
+    lines = (folder / "recipe-1.txt").read_text().splitlines()
+    assert [line.split(":")[0] for line in lines if line.startswith(("# do ", "# set-at"))] == \
+        ["# do 1 frames 1..3", "# set-at", "# do 2 frames 4..9"]
+    a_b = buttons(Buttons.A, Buttons.B)
+    assert [row[:2] for row in records(folder / "recipe-1.txt")] == [["1", str(int(Buttons.A))], ["8", str(a_b)]]
+    code, printed = cli("live", "recipe", "b")
+    assert printed["command"] == replay(cli, printed, 9, "--set", "4:battery=2")
+    written = (folder / "calls.json").read_text().count('"write"')
+    assert cli("live", "do", "b", "press X 1", "--embed", "none")[0] == 0
+    assert (folder / "calls.json").read_text().count('"write"') == written       # the freeze is gone
+    # the holder's held input is the guest's: a press is added to it and taken off again
+    assert json.loads((folder / "fake-held.json").read_text())["buttons"] == a_b
+    assert [row[:2] for row in records(folder / "recipe-1.txt")][2:] == \
+        [["10", str(buttons(Buttons.A, Buttons.B, Buttons.X))], ["11", str(a_b)]]
+
+
+def test_u6d_back_does_not_cross_a_reset(cli, tmp_path) -> None:
+    session(cli, "d", "--rewind", steps="wait 100")
+    code, reset = cli("live", "reset", "d")
+    assert code == 0, reset
+    code, refused = cli("live", "back", "d", 30)
+    assert code == 13 and refused["error"]["message"] == "no frame of this segment to go back to", refused
+    assert cli("live", "do", "d", "wait 10", "--embed", "none")[0] == 0
+    code, printed = cli("live", "recipe", "d")
+    assert printed["segment"] == 2
+    assert printed["command"] == replay(cli, printed, 10, "--sd-seed", reset["sd_snapshot"])
+
+
+def test_u6e_a_drain_inside_a_do_moves_what_comes_after(cli, tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("LAZ_FAKE_REWIND_DRAIN", "2:2")
+    folder = session(cli, "e", "--rewind", steps="wait 4; press A 2; wait 2")     # 9 frames, the press at 5
+    text = (folder / "recipe-1.txt").read_text()
+    assert "# do 1 frames 1..11:" in text and "# rewind point drain frames 3..4 not exact" in text, text
+    assert [row[:2] for row in records(folder / "recipe-1.txt")] == [["7", str(int(Buttons.A))], ["9", "0"]]
+    code, printed = cli("live", "recipe", "e")
+    assert printed["command"] == replay(cli, printed, 11)
+    assert any("rewind point drains" in caveat for caveat in printed["caveats"]), printed["caveats"]

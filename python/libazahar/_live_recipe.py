@@ -12,17 +12,22 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from ._cli import split_which
+from ._live_proto import folder_digest
 from .errors import ArgumentError, SessionNotFound
 
-__all__ = ["recipe_reply", "session_folder"]
+__all__ = ["recipe_reply", "session_folder", "kept_values", "cut_entries"]
 
 _DO = re.compile(r"^# do \d+ frames \d+\.\.(\d+):")
-_DRAIN = re.compile(r"^# save-state .* drain frames \d+\.\.(\d+) not exact$")
-_AT = re.compile(r"^# (?:camera|nfc)-at: (\d+) ")
+_DRAIN = re.compile(r"^# (?:save-state .*|rewind point|stems) drain frames \d+\.\.(\d+) not exact$")
+_AT = re.compile(r"^# (?:camera|nfc|set)-at: (\d+) ")
+_SET = re.compile(r"^# set-at: (\d+) (.*)$")
 _EXACT = re.compile(r"^# exact-inputs: (on|off); stop-on-fault: (on|off)")
 _FILE = re.compile(r"^recipe-(\d+)\.txt$")
-_DRAIN_NOTE = ("a save-state drains guest frames the recipe does not hold: the replay can differ from the live "
-               "session from the drain on (the drain frames are not exact)")
+# the comments (without "# ") that cover frames, and those of one change at one frame
+_SPAN = re.compile(r"^(do \d+ frames |(?:save-state .*|rewind point|stems) drain frames )(\d+)\.\.(\d+)(.*)$")
+_CHANGE = re.compile(r"^(?:camera|nfc|set)-at: (\d+) ")
+_DRAIN_NOTE = ("a save-state, stems or a rewind point drains guest frames the recipe does not hold: the replay can "
+               "differ from the live session from the drain on (the drain frames are not exact)")
 
 
 def session_folder(name: str) -> Path:
@@ -62,7 +67,7 @@ def _frames_run(lines: List[str]) -> Tuple[int, bool]:
 
 def _trim(lines: List[str], top: int) -> List[str]:
     """The comments and the records of frames 1..``top``; a later record (the trailing release) is dropped, and so is a
-    ``camera-at`` or ``nfc-at`` line of a later frame (a change after the last frame that ran)."""
+    ``camera-at``, ``nfc-at`` or ``set-at`` line of a later frame (a change after the last frame that ran)."""
     def keep(line: str) -> bool:
         if (match := _AT.match(line)):
             return int(match.group(1)) <= top
@@ -70,10 +75,56 @@ def _trim(lines: List[str], top: int) -> List[str]:
     return [line for line in lines if keep(line)]
 
 
+def kept_values(lines: List[str], frame: int) -> List[str]:
+    """The ``KEY=VALUE`` pairs in force at ``frame``, from the ``set-at`` lines of a recipe's ``lines`` up to that frame:
+    the last one of each key, in the order they were last set. Never ``power`` (a press is no value) or ``lid``
+    (a load brings the state's, a reset opens it), and nothing for a freeze that was taken off."""
+    kept: Dict[str, str] = {}
+    for line in lines:
+        match = _SET.match(line)
+        if match is None or int(match.group(1)) > frame:
+            continue
+        pair = match.group(2)
+        key, _, word = pair.rpartition("=")
+        kept.pop(key, None)
+        if key in ("power", "lid") or (key.startswith("freeze:") and word == "off"):
+            continue
+        kept[key] = pair
+    return list(kept.values())
+
+
+def cut_entries(entries: List[Tuple[Any, ...]], frame: int) -> List[Tuple[Any, ...]]:
+    """A recipe's entries (``("c", comment)`` and ``("r", frame, held)``) as they were after ``frame``, for ``live
+    back``: no record, ``do``, drain or change that starts after it; a ``do`` or drain that spans it ends there."""
+    out: List[Tuple[Any, ...]] = []
+    for entry in entries:
+        if entry[0] == "r":
+            if entry[1] <= frame:
+                out.append(entry)
+            continue
+        span, change = _SPAN.match(entry[1]), _CHANGE.match(entry[1])
+        if span:
+            first, last = int(span.group(2)), int(span.group(3))
+            if first <= frame:
+                out.append(("c", f"{span.group(1)}{first}..{min(last, frame)}{span.group(4)}"))
+        elif change is None or int(change.group(1)) <= frame:
+            out.append(entry)
+    return out
+
+
+def _set_flags(lines: List[str]) -> List[str]:
+    """``--set FRAME:KEY=VALUE`` from the ``set-at`` lines."""
+    out: List[str] = []
+    for text in _values(lines, "set-at"):
+        frame, pair = text.split(" ", 1)
+        out += ["--set", f"{frame}:{pair}"]
+    return out
+
+
 def _pair_flags(lines: List[str], key: str, flag: str) -> List[str]:
     out: List[str] = []
     for text in _values(lines, key):
-        out += [flag, text]
+        out += [f"{flag}={text}"] if text.startswith("-") else [flag, text]     # alone, -x would read as a flag
     return out
 
 
@@ -109,10 +160,16 @@ def _argv(lines: List[str], segment: int, top: int, trimmed: Path) -> List[str]:
     argv += _pair_flags(lines, "cheats", "--cheats")
     if state.startswith("none"):                                    # a state carries its own console name: no --keyboard-text with it
         argv += _pair_flags(lines, "keyboard-text", "--keyboard-text")
+        argv += _pair_flags(lines, "username", "--username") + _pair_flags(lines, "birthday", "--birthday")
     argv += ["--stereo"] * ("on" in _values(lines, "stereo"))       # live start --stereo: the right eye is saved too
     for text in _values(lines, "mic"):                              # live start --mic: the session's copy of the WAV
         argv += ["--mic", text.rpartition(" sha256=")[0] or text]
+    for text in _values(lines, "patch"):                            # live start --patch: the session's copy
+        argv += ["--patch", _file_and_hash(text)[0]]
+    for text in _values(lines, "mods"):
+        argv += ["--mods", _file_and_hash(text)[0]]
     argv += _device_flags(lines)                                    # the session's copies of the pictures and tag files
+    argv += _set_flags(lines)
     argv += ["--motion"] * ("on" in _values(lines, "motion"))       # live start --motion: the 15-field records reach the guest
     if segment == 1:
         seed = (_values(lines, "seed") or ["none"])[0].split(" (a replay")[0]
@@ -135,7 +192,23 @@ def _hash_caveat(lines: List[str], key: str, what: str) -> List[str]:
     """m11: a caveat when the file a header line names (``# key: PATH sha256=HEX``) now differs from the recorded
     sha256, or is gone. ``what`` names it in the message."""
     values = _values(lines, key)
-    return _file_caveat(*_file_and_hash(values[0]), what, "build" if key == "app" else "feed") if values else []
+    noun = {"app": "build", "patch": "patch"}.get(key, "feed")
+    return _file_caveat(*_file_and_hash(values[0]), what, noun) if values else []
+
+
+def _mods_caveat(lines: List[str]) -> List[str]:
+    """The same caveat for the ``mods`` folder: its digest covers the names, sizes and contents of its files."""
+    values = _values(lines, "mods")
+    if not values:
+        return []
+    path, want = _file_and_hash(values[0])
+    digest: Optional[str] = None
+    if Path(path).is_dir():                             # a folder that is gone would digest as an empty one
+        try:
+            digest = folder_digest(Path(path))
+        except OSError:
+            pass
+    return _digest_caveat(path, want, digest, "mods folder", "set of files")
 
 
 def _device_caveats(lines: List[str]) -> List[str]:
@@ -156,9 +229,16 @@ def _file_caveat(path: str, want: str, what: str, noun: str) -> List[str]:
             for chunk in iter(lambda: handle.read(1 << 20), b""):
                 digest.update(chunk)
     except OSError:
+        return _digest_caveat(path, want, None, what, noun)
+    return _digest_caveat(path, want, digest.hexdigest(), what, noun)
+
+
+def _digest_caveat(path: str, want: str, digest: Optional[str], what: str, noun: str) -> List[str]:
+    """The caveat for a recorded sha256 ``want`` and the one read now (None: it cannot be read)."""
+    if digest is None:
         return [f"the {what} {path} cannot be read now: the replay will not run until it is back"]
-    if digest.hexdigest() != want:
-        return [f"the {what} {path} has changed since the session (sha256 {digest.hexdigest()[:12]}.. now, "
+    if digest != want:
+        return [f"the {what} {path} has changed since the session (sha256 {digest[:12]}.. now, "
                 f"{want[:12]}.. recorded): the replay runs a different {noun}"]
     return []
 
@@ -184,7 +264,8 @@ def recipe_reply(name: str, segment: Optional[int] = None, out: Optional[Path] =
     chosen = found[-1] if segment is None else segment
     if chosen not in found:
         raise ArgumentError(f"session {name} has no segment {chosen} (it has {found[0]}..{found[-1]})")
-    lines = (folder / f"recipe-{chosen}.txt").read_text(encoding="utf-8").splitlines()
+    # only a newline ends a line: a name may hold U+2028 and the like
+    lines = (folder / f"recipe-{chosen}.txt").read_text(encoding="utf-8").rstrip("\n").split("\n")
     top, drained = _frames_run(lines)
     if top == 0:
         raise ArgumentError(f"segment {chosen} ran no frames")
@@ -194,6 +275,7 @@ def recipe_reply(name: str, segment: Optional[int] = None, out: Optional[Path] =
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     argv = _argv(lines, chosen, top, path)
     caveats = _values(lines, "caveat") + ([_DRAIN_NOTE] if drained else []) + _app_caveat(lines) + \
-        _hash_caveat(lines, "mic", "mic file") + _device_caveats(lines)
+        _hash_caveat(lines, "mic", "mic file") + _hash_caveat(lines, "patch", "patch file") + _mods_caveat(lines) + \
+        _device_caveats(lines)
     return {"ok": True, "exit_code": 0, "op": "recipe", "session": name, "segment": chosen, "frames": top,
             "path": str(path), "command": argv, "command_text": _text(argv), "caveats": caveats}

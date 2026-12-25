@@ -1,0 +1,355 @@
+libazahar-py: the base of lazpy.6, on which the later patches add their parts. Every .cpp in citra_libretro/lazpy/ is
+part of the build; lazpy/fault.h is the fault switch (off in a released core); lazpy/hooks.h holds what the parts share;
+the Application slot of the applet manager can be read and written; and the .def gains the exports of core/EXPORTS that
+are newer than lazpy.5 (that last hunk is written by tools/core_exports.py --patch; the .def stays the last file here).
+The "Modified by" lines of all the later parts are added here too, so that no two parts touch the same line.
+Licensed GPLv2 or later, as each file.
+
+--- a/src/audio_core/hle/hle.cpp
++++ b/src/audio_core/hle/hle.cpp
+@@ -1,6 +1,7 @@
+ // Copyright 2017-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0029 (voice table and mute).
+ 
+ #include <algorithm>
+ 
+--- a/src/audio_core/hle/hle.h
++++ b/src/audio_core/hle/hle.h
+@@ -1,6 +1,7 @@
+ // Copyright 2017-2025 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0029 (voice table and mute).
+ 
+ #pragma once
+ 
+--- a/src/audio_core/hle/source.cpp
++++ b/src/audio_core/hle/source.cpp
+@@ -1,6 +1,7 @@
+ // Copyright 2016-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0029 (voice table and mute).
+ 
+ #include <algorithm>
+ #include <array>
+--- a/src/audio_core/hle/source.h
++++ b/src/audio_core/hle/source.h
+@@ -1,6 +1,7 @@
+ // Copyright 2016-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0029 (voice table and mute).
+ 
+ #pragma once
+ 
+--- a/src/citra_libretro/CMakeLists.txt
++++ b/src/citra_libretro/CMakeLists.txt
+@@ -1,7 +1,11 @@
+ # Modified by libazahar-py, 2026: patch 0023 adds lazpy_net.cpp and lazpy_net.h. Licensed GPLv2 or later, as this file.
++# Modified by libazahar-py, 2026: patch 0026 (every .cpp in lazpy/ is part of the build).
+ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin/$<CONFIG>)
+ set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${PROJECT_SOURCE_DIR}/CMakeModules)
+ 
++# libazahar-py: one part of our hooks per file; a new file needs no edit here
++file(GLOB LAZPY_PARTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lazpy/*.cpp)
++
+ # Object library for libretro code (can be linked into both shared lib and tests)
+ add_library(citra_libretro_common OBJECT
+         emu_window/libretro_window.cpp
+@@ -21,7 +25,8 @@
+         lazpy_debug.h
+         lazpy_nfc.cpp
+         lazpy_net.cpp
+-        lazpy_net.h)
++        lazpy_net.h
++        ${LAZPY_PARTS})
+ 
+ target_compile_definitions(citra_libretro_common PRIVATE HAVE_LIBRETRO)
+ target_link_libraries(citra_libretro_common PRIVATE citra_common citra_core video_core libretro tsl::robin_map)
+--- a/src/citra_libretro/citra_libretro.cpp
++++ b/src/citra_libretro/citra_libretro.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: adds the lazpy_read_memory and lazpy_write_memory exports, a lazpy_movie_play export, a lazpy_threads export of every guest thread's registers, a lazpy_exact_inputs export with its VBlank hook, a lazpy_fault export with its unmapped-access hook, a lazpy_camera_frame export (patch 0021), the lazpy_nfc_place, lazpy_nfc_remove, lazpy_nfc_state and lazpy_nfc_read exports in lazpy_nfc.cpp (patch 0022), a break after a fatal-error message in retro_run, a debug stop that holds retro_run, a refused save while stopped and the watch pages stripped around a save (patch 0020), the Info log filter with Debug_Emulated at Debug, and no L3 screen swap while citra_lazpy_home is on. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: patch 0031 (lazpy_drain: waits for pending async operations).
+ 
+ #include "citra_libretro/lazpy_camera.h"
+ #include "citra_libretro/lazpy_debug.h"
+--- /dev/null
++++ b/src/citra_libretro/lazpy/fault.h
+@@ -0,0 +1,31 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0026). The fault switch of the parts in this directory.
++
++#pragma once
++
++// A build with LAZPY_FAULTS 1 can break one part on purpose, to see its test fail: LAZPY_FAULT(name) is then true while
++// `name` is in the comma list of the environment variable LAZPY_FAULT. A released core is built with 0, where the macro
++// is `false` and leaves no trace; the release checks refuse a core that holds the variable's name.
++#ifndef LAZPY_FAULTS
++#define LAZPY_FAULTS 0
++#endif
++
++#if LAZPY_FAULTS
++#include <cstdlib>
++#include <string>
++
++namespace LazPy {
++inline bool FaultOn(const char* name) {
++    const char* list = std::getenv("LAZPY_FAULT");
++    if (list == nullptr) {
++        return false;
++    }
++    const std::string all = std::string(",") + list + ",";
++    return all.find(std::string(",") + name + ",") != std::string::npos;
++}
++} // namespace LazPy
++#define LAZPY_FAULT(name) (LazPy::FaultOn(#name))
++#else
++#define LAZPY_FAULT(name) false
++#endif
+--- /dev/null
++++ b/src/citra_libretro/lazpy/hooks.cpp
+@@ -0,0 +1,40 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0026). The shared hooks and the Application slot.
++
++#include <memory>
++#include "citra_libretro/lazpy/hooks.h"
++#include "core/core.h"
++#include "core/hle/service/apt/applet_manager.h"
++#include "core/hle/service/apt/apt.h"
++
++namespace LazPy {
++
++void (*sleep_hook)(SleepEvent event, uint32_t read) = nullptr;
++void (*power_after_read)(uint32_t read) = nullptr;
++
++namespace {
++
++/// Null while no program runs or the APT service is not there.
++std::shared_ptr<Service::APT::AppletManager> Applets() {
++    Core::System& system = Core::System::GetInstance();
++    if (!system.IsPoweredOn()) {
++        return nullptr;
++    }
++    const auto apt = Service::APT::GetModule(system);
++    return apt ? apt->GetAppletManager() : nullptr;
++}
++
++} // namespace
++
++int AppUnread() {
++    const auto applets = Applets();
++    return applets ? applets->LazpyAppUnread() : -1;
++}
++
++bool AppSend(uint32_t msg) {
++    const auto applets = Applets();
++    return applets && applets->LazpyAppSend(static_cast<Service::APT::Notification>(msg));
++}
++
++} // namespace LazPy
+--- /dev/null
++++ b/src/citra_libretro/lazpy/hooks.h
+@@ -0,0 +1,21 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0026). What the parts share.
++
++#pragma once
++
++#include <cstdint>
++
++namespace LazPy {
++
++enum class SleepEvent { Closed, Opened, Allow, Accept, Complete, Read };
++
++extern void (*sleep_hook)(SleepEvent event, uint32_t read); // patch 0040; null = no sleep messages
++extern void (*power_after_read)(uint32_t read);             // patch 0028
++
++// The two calls below take no lock: a caller outside the emulated kernel (an export) holds the kernel's HLE lock, and
++// the hooks above already run inside a service call.
++int AppUnread();            // the Application slot's message, 0 = none, -1 = not registered
++bool AppSend(uint32_t msg); // to the Application slot, whatever slot is active; false = not registered
++
++} // namespace LazPy
+--- a/src/core/hle/service/apt/applet_manager.cpp
++++ b/src/core/hle/service/apt/applet_manager.cpp
+@@ -2,10 +2,13 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: an option-gated HOME button that needs no Home Menu (citra_lazpy_home). Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: patch 0026 (LazpyAppUnread, LazpyAppSend and the hooks on a message read).
++// Modified by libazahar-py, 2026: patch 0040 (sleep messages).
+ 
+ #include "common/archives.h"
+ #include "common/file_util.h"
+ #include "common/settings.h"
++#include "citra_libretro/lazpy/hooks.h"
+ #include "core/core.h"
+ #include "core/frontend/input.h"
+ #include "core/hle/applets/applet.h"
+@@ -536,6 +539,16 @@
+         if (slot_data->registered) {
+             auto notification = slot_data->notification;
+             slot_data->notification = Notification::None;
++            // libazahar-py: tell the hooks that the application has read its message
++            if (slot == AppletSlot::Application && notification != Notification::None) {
++                const auto read = static_cast<uint32_t>(notification);
++                if (LazPy::power_after_read) {
++                    LazPy::power_after_read(read);
++                }
++                if (LazPy::sleep_hook) {
++                    LazPy::sleep_hook(LazPy::SleepEvent::Read, read);
++                }
++            }
+             return notification;
+         }
+     }
+@@ -556,8 +569,23 @@
+ 
+     return {ErrorDescription::NotFound, ErrorModule::Applet, ErrorSummary::NotFound,
+             ErrorLevel::Status};
++}
++
++int AppletManager::LazpyAppUnread() {
++    const auto slot_data = GetAppletSlot(AppletSlot::Application);
++    return slot_data->registered ? static_cast<int>(slot_data->notification) : -1;
+ }
+ 
++bool AppletManager::LazpyAppSend(Notification notification) {
++    const auto slot_data = GetAppletSlot(AppletSlot::Application);
++    if (!slot_data->registered) {
++        return false;
++    }
++    slot_data->notification = notification;
++    slot_data->notification_event->Signal();
++    return true;
++}
++
+ void AppletManager::SendNotificationToAll(Notification notification) {
+     for (auto& slot_data : applet_slots) {
+         if (slot_data.registered) {
+--- a/src/core/hle/service/apt/applet_manager.h
++++ b/src/core/hle/service/apt/applet_manager.h
+@@ -1,6 +1,7 @@
+ // Copyright 2018-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0026 (LazpyAppUnread and LazpyAppSend).
+ 
+ #pragma once
+ 
+@@ -315,6 +316,11 @@
+     ResultVal<Notification> InquireNotification(AppletId app_id);
+     Result SendNotification(Notification notification);
+ 
++    /// libazahar-py: the Application slot's unread message (None = 0), or -1 while it is not registered.
++    int LazpyAppUnread();
++    /// libazahar-py: puts a message into the Application slot, whatever slot is active; false = not registered.
++    bool LazpyAppSend(Notification notification);
++
+     Result PrepareToStartLibraryApplet(AppletId applet_id);
+     Result PreloadLibraryApplet(AppletId applet_id);
+     Result FinishPreloadingLibraryApplet(AppletId applet_id);
+--- a/src/core/hle/service/apt/apt.cpp
++++ b/src/core/hle/service/apt/apt.cpp
+@@ -1,6 +1,7 @@
+ // Copyright 2015-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0040 (sleep messages).
+ 
+ #include <boost/serialization/shared_ptr.hpp>
+ #include <boost/serialization/vector.hpp>
+--- a/src/core/hle/service/ptm/ptm.cpp
++++ b/src/core/hle/service/ptm/ptm.cpp
+@@ -1,6 +1,8 @@
+ // Copyright 2015-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0027 (lid and battery exports).
++// Modified by libazahar-py, 2026: patch 0034 (step counter).
+ 
+ #include "common/archives.h"
+ #include "common/common_paths.h"
+--- a/src/core/hle/service/ptm/ptm.h
++++ b/src/core/hle/service/ptm/ptm.h
+@@ -1,6 +1,8 @@
+ // Copyright 2015-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0027 (lid and battery exports).
++// Modified by libazahar-py, 2026: patch 0034 (step counter).
+ 
+ #pragma once
+ 
+--- a/src/video_core/rasterizer_cache/rasterizer_cache.h
++++ b/src/video_core/rasterizer_cache/rasterizer_cache.h
+@@ -1,6 +1,7 @@
+ // Copyright 2015-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0030 (hooks for the texture and render target list).
+ 
+ #pragma once
+ 
+--- a/src/video_core/renderer_opengl/gl_rasterizer.cpp
++++ b/src/video_core/renderer_opengl/gl_rasterizer.cpp
+@@ -1,6 +1,7 @@
+ // Copyright 2022-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0030 (hooks for the texture and render target list).
+ 
+ #include "common/alignment.h"
+ #include "common/assert.h"
+--- a/src/video_core/renderer_vulkan/vk_rasterizer.cpp
++++ b/src/video_core/renderer_vulkan/vk_rasterizer.cpp
+@@ -1,6 +1,7 @@
+ // Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0030 (hooks for the texture and render target list).
+ 
+ #include "common/alignment.h"
+ #include "common/literals.h"
+--- a/src/citra_libretro/libretro.osx.def
++++ b/src/citra_libretro/libretro.osx.def
+@@ -1,6 +1,7 @@
+ #LIBRARY "libretro"
+ #EXPORTS
+ # Modified by libazahar-py, 2026: exports lazpy_read_memory, lazpy_write_memory, lazpy_movie_play, lazpy_threads, lazpy_exact_inputs, lazpy_fault, lazpy_break, lazpy_stop, lazpy_step, lazpy_regs, lazpy_set_reg, lazpy_watch, lazpy_camera_frame, lazpy_nfc_place, lazpy_nfc_remove, lazpy_nfc_state, lazpy_nfc_read, lazpy_net_enable, lazpy_net_take, lazpy_net_put and lazpy_net_state. Licensed GPLv2 or later, as this file.
++# Modified by libazahar-py, 2026: patch 0026 appends the lazpy_ names of core/EXPORTS newer than lazpy.5.
+ _retro_set_environment
+ _retro_set_video_refresh
+ _retro_set_audio_sample
+@@ -47,3 +48,21 @@
+ _lazpy_net_take
+ _lazpy_net_put
+ _lazpy_net_state
++_lazpy_lid_set
++_lazpy_lid_get
++_lazpy_battery_set
++_lazpy_battery_get
++_lazpy_power_press
++_lazpy_voice_mask
++_lazpy_voice_table
++_lazpy_tex_watch
++_lazpy_tex_frame
++_lazpy_tex_list
++_lazpy_read_phys
++_lazpy_drain
++_lazpy_slider
++_lazpy_steps
++_lazpy_cycles
++_lazpy_cheat_count
++_lazpy_cheat_get
++_lazpy_cheat_set

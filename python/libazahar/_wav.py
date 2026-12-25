@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 from typing import Any, Union
 
+from ._paths import write_whole
 from .errors import ArgumentError
 
 __all__ = ["wav_bytes", "write_wav", "read_wav_48k_mono", "MIC_MAX_BYTES", "MIC_RATE"]
@@ -42,9 +43,9 @@ def wav_bytes(samples: Any, rate: int) -> bytes:
 
 
 def write_wav(path: Path, samples: Any, rate: int) -> int:
-    """Write the WAV file to ``path``; returns the number of stereo frames in it."""
+    """Write the WAV file to ``path``, whole or not at all; returns the number of stereo frames in it."""
     data = wav_bytes(samples, rate)
-    Path(path).write_bytes(data)
+    write_whole(Path(path), data)
     return (len(data) - HEADER_BYTES) // 4
 
 

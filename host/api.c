@@ -10,6 +10,7 @@
 #include <time.h>
 
 #include "azh_internal.h"
+#include "controls.h"
 #ifdef _WIN32
 #include "plat/win_compat.h"
 #else
@@ -336,6 +337,7 @@ int azh_close(void)
 {
     azh__events_drop();                 /* ABI 11 */
     azh__net_drop();                    /* ABI 11: no call to the core: it is going away */
+    azh__controls_forget();             /* ABI 12: nothing is kept */
     teardown();
     return AZH_OK;
 }
@@ -509,6 +511,7 @@ int azh_boot(const char *app, const char *state_or_null)
         azh_g.phase = AZH_PH_DEAD;
         return rc;
     }
+    azh__controls_app(app);             /* ABI 12: where its code is, for azh_write */
     azh_g.t_boot = mono_s();
     azh_g.phase = AZH_PH_BOOTED;        /* before the state boot: its warm-up frame needs it */
     if (state_or_null != NULL) {
@@ -556,6 +559,7 @@ int azh_reset(void)
     }
     azh__mic_rewind_all();              /* ABI 9 */
     azh__dbg_clear();                   /* ABI 10: the core dropped its stop and lists with the reload (D4) */
+    azh__controls_reapply();            /* ABI 12 */
     azh_log(AZH_LOG_INFO, "reset at frame %lld", (long long)azh_g.abs_frames);
     return AZH_OK;
 }
@@ -737,6 +741,7 @@ int azh_load_state(const char *path)
     if (rc == AZH_OK) {
         azh__mic_rewind_all();          /* ABI 9: the core re-created the mic; the feed restarts at 0 */
         azh__dbg_clear();               /* ABI 10: no stop, no listed breakpoints (the core cleared them, D4) */
+        azh__controls_reapply();        /* ABI 12 */
     }
     return rc;
 }
@@ -758,6 +763,7 @@ int azh_state_mem_load(const void *buf, size_t len)
     if (rc == AZH_OK) {
         azh__mic_rewind_all();          /* ABI 9 */
         azh__dbg_clear();               /* ABI 10 */
+        azh__controls_reapply();        /* ABI 12 */
     }
     return rc;
 }
@@ -787,7 +793,14 @@ int azh_write(uint32_t addr, uint32_t len, const void *buf)
 {
     int rc = memory_gate("azh_write");
 
-    return (rc != AZH_OK) ? rc : azh__mem_write(addr, len, buf);
+    if (rc != AZH_OK) {
+        return rc;
+    }
+    rc = azh__mem_write(addr, len, buf);
+    if (rc == AZH_OK) {
+        azh__controls_code_written(addr, len);      /* ABI 12: the new code runs at once */
+    }
+    return rc;
 }
 
 int azh_mem_probe(uint32_t addr, uint32_t pages, void *bitmap)

@@ -24,6 +24,10 @@ The additions of 1.7.0 (callbacks, freeze, `press`/`release`/`keys`, recording, 
 `patch=`, `mods=`, `save_dir`, `.cia` files, `save_state(thumbnail=True)`, the new `stopped_by` values, `disasm`,
 `backtrace`, `gdb_server` and rewind; sections 10, 12h to 12n, 14a) are new in 1.7.0 and promised from 1.7.0.
 `STATUS.md` says what has been tried.
+The system controls, voices, textures and cheat switches (sections 12o, 12p and 14a) are **not released yet**:
+they are promised from 1.8.0. They need core lazpy.6, which no release carries. They have been tested on a Mac and
+one Windows PC with this project's own test apps; Linux not yet; no real 3DS. Not every call is covered: the sections say what is not
+tested on the real core.
 
 ## 1. Install
 
@@ -109,11 +113,40 @@ has the key `nfc_out`. A folder or a read-only file as `--nfc-out` is refused be
 to `--frames`; that, every picture and every tag file are checked before anything boots (exit 2). A file named `none` is
 given as `./none`.
 
+Controls, film and boot flags of `run` (not released yet, from 1.8.0). `--set FRAME:KEY=VALUE` (repeatable) changes a
+small control so that batch frame FRAME, 1 to `--frames`, is the first to see it; one frame's pairs apply in the order
+given. The keys:
+
+| Key | Value |
+|---|---|
+| `lid` | `open` or `closed` |
+| `battery` | 0 to 5 |
+| `charging`, `adapter` | `on` or `off` |
+| `power` | `press` |
+| `slider` | 0 to 1 |
+| `steps` | `TOTAL` or `TOTAL/PER_HOUR` |
+| `mute` | the whole set of muted voices: `0,3`, or `none` |
+| `cheat:NAME` (`cheat:#N` is by index) | `on` or `off` |
+| `freeze:TARGET` | `HEX` (1 to 64 bytes in memory order, no `0x`) or `off` |
+| `textures` | `on` or `off`: the watch of section 12q |
+
+The line is cut at its last `=`. Every pair is checked before the first is applied (an unknown key or a bad value, a
+cheat that is not loaded, a freeze target that does not resolve, `off` for something not frozen): exit 2, and the
+message names the pair. A pair the emulator refuses at its frame, such as `power=press` with the lid closed, ends the
+run with its error, and the message lists the pairs already applied. The calls behind the keys are in sections 12i, 12o,
+12p and 14a, with their limits. `--record FILE` films the run (`Emulator.record`, section 12j; `.mp4 .mkv .mov .webm`
+need ffmpeg, `.png` needs none). `--username NAME` (1 to 10 characters; not with `--state` or `--keyboard-text`),
+`--birthday MM-DD` (not with `--state`), `--patch FILE` (an IPS or BPS file, applied to a copy; use it on an app you built
+or are allowed to change) and `--mods DIR` (a folder of replaced files, booted from a copy) are the `Emulator`
+arguments of sections 14a and 12m. Of these flags `run` has been
+run on a real core with `--set` only (on a Mac and a Windows PC).
+
 `python -m libazahar make-test-tag OUT [--serial N] [--name TEXT] [--character N] [--app-id N]` writes a made-up tag file
 for testing your own homebrew and prints its path and size (`make_test_tag`, section 12f).
 
 `--json` prints one object. On success: `ok`, `exit_code`, `workdir`, `result` (every field of `RunResult`, with the
-paths of the shots; arrays and bytes are left out) and `saved` (or `null`). After a guest exit: `ok` false, `exit_code`
+paths of the shots; arrays and bytes are left out), `saved` (or `null`) and `save_dir` (the app's save folder, or `null`
+when the core cannot give it; section 12m). After a guest exit: `ok` false, `exit_code`
 10, `result` filled (`stopped_by` is `guest_exited`) and `saved` `null`, with no `error`. On an error: `ok` false, `exit_code`, `workdir` (`null` when the error
 came before the folder was made) and `error` with `class`, `message`, `workdir` and `log_path` (the last two are `null`
 when the error has no instance behind it). The exit codes are those of section 3: 0, 2 (a bad argument or flag), 3 (boot failed), 10 (the guest
@@ -132,9 +165,9 @@ keeps lines). For replaying a session's recorded inputs see section 10a (`recipe
 
 Verbs: `start NAME APP [--sd-seed DIR] [--sd-file SRC=REL]... [--sd-link SRC=REL]... [--link-min MB] [--state P]
 [--idle MIN] [--log REL] [--no-exact] [--fault die|off] [--max N] [--slot-wait S] [--boot-timeout S] [--no-wait]
-[--elf P] [--watch TARGET:BYTES]... [--motion] [--cheats FILE] [--keyboard-text TEXT] [--stereo] [--mic FILE] [--home] [--exact-watch] [--camera [WHICH=]FILE]...`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
+[--elf P] [--watch TARGET:BYTES]... [--motion] [--cheats FILE] [--keyboard-text TEXT] [--stereo] [--mic FILE] [--home] [--exact-watch] [--camera [WHICH=]FILE]... [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--rewind[=EVERY,KEEP,MB]]`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
 [--timeout S]`; `shot NAME`; `peek NAME TARGET LEN`; `threads NAME`; `domains NAME`; `search NAME VALUE [--width W] [--domain D]... [--limit N]`
-and `search NAME --narrow OP [VALUE]`; `reset NAME [--shot]`; `regs NAME [--tid T]`; `step NAME [N]`; `break NAME add|del|clear [ADDR|SYM]`; `watch NAME add|del|clear [SYM|ADDR[:LEN][:r|w|rw]]`; `continue NAME [FRAMES]`; `camera NAME FILE|none [--which W]`; `nfc NAME place FILE`, `nfc NAME remove [--out F]`, `nfc NAME read --out F` and `nfc NAME state`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `copy-sd NAME REL DEST`; `last
+and `search NAME --narrow OP [VALUE]`; `reset NAME [--shot]`; `regs NAME [--tid T]`; `step NAME [N]`; `break NAME add|del|clear [ADDR|SYM]`; `watch NAME add|del|clear [SYM|ADDR[:LEN][:r|w|rw]]`; `continue NAME [FRAMES]`; `camera NAME FILE|none [--which W]`; `nfc NAME place FILE`, `nfc NAME remove [--out F]`, `nfc NAME read --out F` and `nfc NAME state`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `set NAME KEY=VALUE...`; `record NAME [FILE] [--stop] [--screens S] [--every N] [--no-audio]`; `backtrace NAME [--tid T] [--limit N]`; `back NAME FRAMES`; `textures NAME [FILE]`; `depth NAME [FILE]`; `stems NAME DIR [--frames N]`; `status NAME`; `copy-sd NAME REL DEST`; `last
 NAME`; `stop NAME [--keep]`; `list [--all]`; `clean [--all] [--older-than H]`; and `recipe`, which section 10a
 describes. `NAME` is 1 to 32 characters of `A-Z a-z 0-9 _ -`.
 
@@ -182,9 +215,9 @@ Limits per `do`: 36,000 frames, 4,096 steps and 64 shots, the automatic one incl
 `threads`, one object per guest thread (`tid`, `pid`, `status`, `status_name`, `core`, `priority`, `is_current`, `pc`,
 `lr`, `sp`, `cpsr`); it needs our core lazpy.2 or later (exit 13 otherwise).
 
-Live protocol number: `session.json`, `ready.json` and the `status` reply carry `protocol` (8 now; a session of an
+Live protocol number: `session.json`, `ready.json` and the `status` reply carry `protocol` (9 now; a session of an
 older version has none, which counts as 1). `until`, `drag`, `--audio` and `threads` need 2, `domains`, `search` and
-`reset` need 3, the `motion` step needs 4, `--stereo` and `--mic` need 5, the `home` step and the debugging calls need 6, the `combo` step needs 7, and `--camera`, `camera` and `nfc` need 8 (checked on `do` and `shot`, and at `start` against the holder's `ready.json`): on an older session they fail at once with exit 2, "<verb> needs live protocol N: restart the session: it
+`reset` need 3, the `motion` step needs 4, `--stereo` and `--mic` need 5, the `home` step and the debugging calls need 6, the `combo` step needs 7, `--camera`, `camera` and `nfc` need 8, and `set`, `record`, `backtrace`, `back`, `textures`, `depth`, `stems` and the start flags `--username`, `--birthday`, `--patch`, `--mods` and `--rewind` need 9 (`do` and `shot` are checked, and a start flag is checked at `start` against the holder's `ready.json`): on an older session they fail at once with exit 2, "<verb> needs live protocol N: restart the session: it
 runs older code" (stop it and start it again). A session keeps the code it started with, so this happens after an
 upgrade of a session that was already running.
 
@@ -218,6 +251,44 @@ while stopped and on a core without the calls). The recipe records a picture as 
 from the segment's start) or `# camera-at: FRAME WHICH PATH sha256=HEX`, and a tag as `# nfc-at: FRAME PATH sha256=HEX`
 (`none` for no picture and for a removed tag). `live recipe` turns them into `--camera`, `--camera-at` and `--nfc-at`,
 leaves out a change after the last frame that ran, and adds a caveat when a copied file is missing or has changed.
+
+**Controls, film, calls, pictures and sound (protocol 9; not released yet, from 1.8.0).** Tested on the real core
+with the test apps: `set`, `record`, `textures`, `depth`, `back` and `--rewind` on a Mac and a Windows PC; `backtrace`,
+`stems` and the other start flags once each, on a Mac and a Windows PC. An older session refuses each of them, and each start flag below, with
+exit 2 and the restart text.
+
+- `set NAME KEY=VALUE...` changes small controls from the next frame on, with the keys and values of `run --set` (section
+  2a). All pairs are checked before the first is applied; here a freeze's range must also be mapped now (exit 2, nothing
+  applied). The reply has `applied` and `frame`, the first frame that sees them. A list or tuple given to
+  `LiveSession.set` is joined with commas. Refused while the session is stopped (exit 2).
+- `record NAME FILE` starts a film of the screens and sound that goes on over later calls; `record NAME --stop` finishes
+  it, and so does the end of the session. The `--stop` reply has `path`, `audio_path` and `frames_recorded`. A second
+  start, or a stop with no film, is exit 2; a film that cannot be written is exit 13 and the session lives (section 12j).
+  When it fails during a `do`, the film is dropped, the `do` ends there, and the frames that ran are in the recipe.
+- `backtrace NAME [--tid T] [--limit N]` (default 64) returns `backtrace`, the rows of `Emulator.backtrace` (section
+  12k). It works while the session is stopped.
+- `back NAME FRAMES` goes back inside the current recipe segment; the session must have been started with `--rewind`
+  (exit 13 otherwise). The recipe forgets the frames after that point, and held input, camera pictures and freezes are
+  what they were then; lid, battery, slider, steps, mute and cheats go by `Emulator.back` (section 12n). The reply has
+  `frame`, `segment`, `frame_total`, `shots` (empty) and `stale`: run a frame before a `shot`. Stop a film first (exit
+  2). A frame older than the oldest point, or a segment with no frame to go back to, is exit 13. A freeze that cannot be
+  put back is named in `not_frozen`. A `back` that ends early goes on in a new recipe segment that cannot be replayed,
+  and says so. It works while the session is stopped.
+- `textures NAME [FILE]` and `depth NAME [FILE]` write the pictures of sections 12q and 12r (without `FILE`, into the
+  session's `shots/`). Switch the watch on first and run a frame: `set NAME textures=on` (exit 2 otherwise). An empty
+  list or no depth target is exit 13; the session lives. Refused while stopped.
+- `stems NAME DIR [--frames N]` writes the sound files of section 12s. Refused while stopped (exit 2) and in a session
+  started with `--rewind` (exit 13); the other refusals of 12s are exit 13 or 2 as their error class says, and the
+  session lives. Afterwards the screen is stale until a frame runs. A guest error inside a pass ends the session with
+  exit 11, after the state was put back. The recipe notes that stems ran, with a caveat that what its passes wrote to
+  the SD card stays.
+- `status NAME` also gives `lid`, `battery`, `slider`, `steps` (what this session set, such as `"100/7"`, or null: the
+  counter cannot be read back), `mute` (the muted voice ids), `cheats` (`name`, `enabled`), `cycles` and `save_dir`; a
+  value the emulator cannot give is null.
+- `start --username NAME --birthday MM-DD --patch FILE --mods DIR` are the flags of `run` (section 2a); the recipe header
+  records them (the patch and the mods with their sha256) and `live recipe` adds a caveat when the copy has changed or
+  gone. `start --rewind` keeps rewind points with `Emulator`'s defaults (`Rewind(every=600, keep=20, max_mb=1024)`);
+  `--rewind=EVERY,KEEP,MB` sets them. Not with `--mic`.
 
 **`domains`, `search` and `reset` (protocol 3; our core only for the first two).** `domains NAME` returns `domains`,
 one `{"name", "base", "size"}` per run of mapped guest pages (the same list as `emu.memory.domains()`, section 12a).
@@ -699,13 +770,24 @@ A three-`do` session (a held button and a `down B` crossing a `do` boundary, zer
 differ from the drain on (the recipe says `not exact`), and segment 2 is reported, not promised. The fixed-input caveat
 stays: a replay in a fresh folder gets a new console ID, MAC and random bytes, so an app that reads them can differ.
 
+Controls in a recipe (not released yet; run on a real core, on a Mac and a Windows PC, with battery, slider and the lid). `set` writes one `set-at: FRAME KEY=VALUE` line per pair,
+`textures` excepted (the viewers change nothing the app sees), and `live recipe` turns each into `--set FRAME:KEY=VALUE`,
+leaving out changes after the last frame that ran. A freeze is recorded by its address, a cheat by its name. `load-state`
+and `reset` begin a new segment, and its first frame gets the values this session had set, the last one per key; a POWER
+press, a `freeze:...=off` and the lid are not carried: after `load-state` the lid is the state's, after `reset` it is open
+(section 12o). A freeze carried this way is a caveat of the recipe: its address must be mapped at frame 1 of the replay,
+else the replay stops with an error. Lines that say `drain frames A..B not exact` mark frames a state save ran that the recipe does not hold: after
+`save-state`, after `stems`, and at a rewind point (`# rewind point drain ...`); the records after it move with them.
+
 ## 11. Stock core and our core
 
 Stock: SD text stops, guest errors, savestates (the same log fields after a state restore, gated on the test app).
 Repeats are exact only on our core, where the repeat gates run (PLAN 2.4); on the stock core they record the
 difference only. Our patched core adds debug text, memory reads and the watch list (section 12a). It also exports a
 movie call; neither the host nor Python uses it (section 4). Calls that need our core raise `NeedsLazpyCore`. The table of
-both cores is in section 16.
+both cores is in section 16. From lazpy.6 our core also tells the app about the lid, the battery, POWER, the 3D slider
+and steps (section 12o), mutes voices, lists textures and reads physical memory (section 12p) and switches cheats on and
+off (section 14a).
 On the stock core the guest clock is the host's wall clock, read in UTC (section 10a).
 
 ## 12a. Guest memory (our core only)
@@ -718,6 +800,14 @@ be torn (some fields from the frame before); the watch list has the same propert
 (address 0 included) raises `GuestMemoryError` (`.addr`, `.length`); a failed write changes nothing. A bad range
 (negative, past 4 GiB, length 0 or over 64 MiB) is an `ArgumentError`. On the stock core every memory call and every
 `watch=` raises `NeedsLazpyCore`.
+
+**Writes to code** (not released yet, from 1.8.0; core lazpy.4 and later). A write into the app's own code takes effect at
+once: the host drops the translated code of all cores, and breakpoints stay. It knows where the code is from the header
+of a `.3dsx`, `.cxi` or `.elf`; for other files, a `.cia` too, it takes all of 0x00100000 to 0x04000000. Only code that the app
+loads or makes itself, outside that range, still needs a push: `emu.breakpoints.add(addr)` and then
+`emu.breakpoints.remove(addr)` at an address with no breakpoint of your own.
+Tested on the real core (lazpy.6, on a Mac and a Windows PC, with the test app): a write into a `.3dsx` app's code took effect. Not
+tested there: the other file kinds, the whole-range rule, that breakpoints stay, and older cores.
 
 **Watch list.** `run(frames, watch=[(addr, words), ...], watch_every=1)`: at most 32 entries of 1..256 u32 words. After
 every `watch_every`-th batch frame, and after the last frame run, the host reads each entry; `result.watch` is a tuple
@@ -808,7 +898,8 @@ microphone); without `mic=` nothing changes and the guest sees no microphone.
 
 ## 12d. Registers, step, breakpoints and watchpoints (our lazpy.4 core)
 
-All of this needs core lazpy.4 (the stock core and older cores raise `NeedsLazpyCore`).
+All of this needs core lazpy.4 (the stock core and older cores raise `NeedsLazpyCore`). To change code, just write it
+(section 12a, "Writes to code"). Adding and removing a breakpoint is needed only for code that the app loads itself.
 
 - `emu.regs(tid=None)` returns `Registers(r, cpsr, fpscr, fpexc, vfp, tid)`: `r` is r0-r15 (16 ints; `r[15]` and `.pc` are the pc), `vfp` 64 words. `tid=None` is the stopped thread after a stop, else core 0's current thread. `Registers.tid` is the tid the core says it read (word 83 of `azh_regs`, 84 words in all), so it cannot disagree with the registers; on an older core that does not say, Python labels it from the last stop or core 0's current thread (None if there is none). A `run()` that stops nothing makes the core forget the last stop's thread. `emu.set_reg(index, value, tid=None)` writes one word; the index is the core's order: 0-15 r0-r15, 16 cpsr, 17-80 the 64 VFP words, 81 fpscr, 82 fpexc. Writing the pc moves the thread.
 - `emu.step(n=1)` runs `n` guest instructions (1..10000, else `ArgumentError`) of the stopped thread (or core 0's current one) and returns a `StopInfo`; `reason` is `"thread_switch"` when the thread blocked first, else `"frames"` (all `n` ran).
@@ -1121,7 +1212,9 @@ address replaces the first.
 
 - Freeze works **per frame**, not per instruction. The value is written when you call it and before every frame. Within
   a frame the app can change it and read its own change; after a run, memory shows what the app wrote last.
-- On code, a freeze may do nothing.
+- On code, a freeze takes effect at once with core lazpy.4 and later (section 12a; not released yet, from 1.8.0). The host
+  drops the translated code at every write, so such a run is slower. With an older core it may do nothing.
+- A freeze writes as `memory.write` does. A freeze on code is not tested on the real core.
 - An unmapped address raises `GuestMemoryError` at the call. If it is unmapped later (after a `reset`), the write
   waits until it is mapped again. Freezes stay through `load_state` and `reset`.
 - While a debug stop has a frame open, nothing is written. Our write does not trip a watchpoint.
@@ -1313,6 +1406,13 @@ with Emulator("app.3dsx", "runs/back", rewind=Rewind(every=120)) as emu:
 - **What is repeated** at its frame: buttons, touch, pads, accelerometer, `exact_inputs=`, memory writes (also a freeze's),
   `set_camera`, `nfc_place`, `nfc_remove` and a run's `camera=` and `nfc=`. `recorded_inputs()` holds only buttons,
   touch, pads and motion: not pokes, pictures or tags, and for exact gyro pass `exact_inputs=` again.
+- **System controls** (sections 12o, 12p, 14a) are repeated at their frames too: the lid, the battery, POWER, the slider,
+  steps, the voice mask, `gpu.watch()` and cheat switches. Changes made after the frame you go back to are undone, and
+  `emu.slider` and `emu.voices.muted` follow. Once `back()` has gone back past your first `set_battery`, the three
+  battery fields count as set by you: a later load keeps them and does not take the state's.
+  Tested on the real core (on a Mac and a Windows PC, with the test app): `back()` undoes a `set_battery`, `set_slider` and `set_steps`
+  made after the frame. Not tested there: controls repeated forward, the lid, POWER, the voice mask, `gpu.watch()`, cheat
+  switches, `emu.slider` and `voices.muted` following, the battery fields staying yours.
 - **Breaks.** After `set_reg`, `step`, `reset`, a change while a frame is open, an exception in a run, a
   guest crash, a save that ran extra frames, or SD files you changed between runs, the frames between the change and
   the next point cannot be reached; older points stay. SD files changed inside a callback are not noticed.
@@ -1324,7 +1424,7 @@ with Emulator("app.3dsx", "runs/back", rewind=Rewind(every=120)) as emu:
   on after `back()`; only its earlier writes are undone.
 - **What may differ.** The gyroscope without `exact_inputs=True` is scaled by the host's frame time (section 6b), so a
   replay gives the guest other values. Random bytes from the process and SSL services are not fixed (section 10a).
-  Cheats may act some frames earlier or later after a load, and so may a write to code. To check a replay yourself, note
+  Cheats may act some frames earlier or later after a load. To check a replay yourself, note
   `screens()` (copy the arrays) and a memory read, call `back`, run the same frames and compare.
 - **What is not taken back.** NAND files (system saves, shared data) are in no state and keep their later content. On
   Windows an SD file with more than one hard link is copied as a link, so a later write changes the point too.
@@ -1344,6 +1444,292 @@ with Emulator("app.3dsx", "runs/back", rewind=Rewind(every=120)) as emu:
   If a load fails after the SD folder was emptied, the emulator is closed and the SD folder is incomplete: the point
   files are **kept** in `<workdir>/rewind`. Copy the named point (with its `.sd` and `.meta`) out before the next boot
   with `rewind=` in that workdir; `Emulator(state=...)` can boot it.
+
+## 12o. System controls
+
+Not released yet (from 1.8.0). These calls need core lazpy.6; an older core raises `NeedsLazpyCore`
+("`azh_<call> needs core lazpy.6`"). They change what the app is told. Only a real console proves what a closed lid or
+POWER does.
+
+Tested on a Mac and one Windows PC with this project's own test apps; Linux not yet; no real 3DS.
+
+```python
+from libazahar import Emulator
+
+with Emulator("app.3dsx", "runs/sys") as emu:
+    emu.run(120)
+    emu.set_battery(2, charging=False, adapter=False)
+    emu.set_slider(0.5)
+    emu.set_steps(1200, per_hour=300)
+    emu.close_lid()
+    emu.run(60)                    # frames go on while the app sleeps
+    emu.open_lid()
+    emu.run(60)
+    print(emu.lid, emu.battery, emu.slider, emu.cycles)
+```
+
+| Call | What it does |
+|---|---|
+| `emu.close_lid()`, `emu.open_lid()`, `emu.lid` | close or open the lid; a second close or open does nothing. `lid` is `"open"` or `"closed"` |
+| `emu.set_battery(level=None, *, charging=None, adapter=None)`, `emu.battery` | `level` 0 to 5, the other two True or False; None leaves that one. `battery` is a `Battery(level, charging, adapter)`. At the start: 5, charging, adapter in |
+| `emu.press_power()` | one press of POWER |
+| `emu.set_slider(value)`, `emu.slider` | the 3D slider, 0.0 to 1.0, kept in whole percents; None goes back to the core option's value. `slider` is what you set here, None when not set; it is not read from the core |
+| `emu.set_steps(total, *, per_hour=0)` | the step counter: `total` 0 to 2147483647, `per_hour` (the steps of each past hour) 0 to 65535; None or -1 leaves that one to the core |
+| `emu.cycles` | the guest's CPU cycles so far; 268,111,856 are one second |
+
+A value outside its range is an `ArgumentError`. The changes (`close_lid` to `set_steps`) raise `StateError` in a
+Wireless link and inside a callback. All of them raise `HostError` after `close()`.
+
+While a debug stop has a frame open (`RunResult.frame_open`), these changes, the voice mask and `gpu.watch()`
+(section 12p) and the cheat switches (section 14a) raise `StateError` ("`a frame is open: run on first`") and change
+nothing: call `run` once, then change it. Reading a value works. Tested on a stand-in core only.
+
+Not tested on the real core, of the table above: a second close or open, None leaving a value, the slider's None and
+rounding, `per_hour`, `emu.battery` and `emu.slider` read back, and the errors.
+
+**Sleep.**
+
+- A closed lid asks the app to sleep, as the system does; a libctru app gets `APTHOOK_ONSLEEP`, and `APTHOOK_ONWAKEUP`
+  when the lid opens. An app that does not use libctru was not tried.
+- **Frames go on while the app sleeps**, because only the app waits. A console stops there.
+- An app that refuses sleep (`aptSetSleepAllowed(false)`) stays awake. When it allows sleep again with the lid still
+  closed, it is asked again.
+- A HOME press waits while the lid is closed, or while a wake-up or POWER message is unread. It waits only while the
+  button is still held: released before then, it is lost. Not tested on the real core.
+- The lid and a waiting message are in save states. After `reset()` the lid is open and nothing waits. Tested on the real
+  core: the closed lid in a state and the open lid after `reset()`, not the waiting message.
+- A state saved after the lid opens and before the app reads the wake-up loses a POWER press that was still waiting. Not
+  tested on the real core.
+- A state saved while the app sleeps and loaded on lazpy.5 cannot be woken (lazpy.5 has no lid call). Not tested.
+
+**POWER.** `press_power()` raises `StateError` when the lid is closed ("`the lid is closed`"), when a message to the app
+is still unread, or before the app has started its applet service (`aptInit`). Without `home=True` the app is ordered to
+close. With `home=True` it first gets the POWER button notice and, once it has read it and no real HOME Menu is there,
+the order to close. `aptMainLoop()` then returns false; when the app ends, the run stops with `guest_exited` and the
+emulator is closed (section 7).
+
+Tested on the real core (both ways of `home`, with a libctru test app): the app ends and the run stops with
+`guest_exited`. Not tested there: the three `StateError`s, the notice coming before the order, and that the emulator is
+closed afterwards.
+
+**After a load or a reset.**
+
+| What | After `load_state`, `load_raw_state` or `reset()` |
+|---|---|
+| lid, a waiting message | the state's; after `reset()` open, with none |
+| battery fields, slider, steps, voice mask, cheat switches, `gpu.watch()` | what you set, sent again; what you never set is left to the state or the core |
+| a POWER press | not sent again |
+
+Tested on the real core: battery, slider and steps sent again after `load_raw_state` and `reset()`, the lid open after
+`reset()`, and, when the battery was never set, the state's battery and closed lid at a boot from a state. Not tested
+there: `load_state`, the voice mask, cheat switches and `gpu.watch()` sent again, a POWER press, a waiting message.
+
+## 12p. Voices, textures, GPU memory
+
+Not released yet (from 1.8.0), core lazpy.6. `emu.voices` and `emu.gpu` raise `StateError` in a Wireless link; they may be
+used inside a callback. `voices`, `gpu` and `cheats` objects kept from before a Wireless link refuse inside the link too
+(`StateError`, "`this copy is in a Wireless group: use link.run, or link.close() first`"; not tested on the real core).
+
+```python
+from libazahar import Emulator
+
+with Emulator("app.3dsx", "runs/look") as emu:
+    emu.gpu.watch()                          # before the frames you want listed
+    emu.run(120)
+    emu.voices.solo(0)                       # every voice but 0 is muted
+    emu.run(30)
+    for number, voice in enumerate(emu.voices.table()):
+        if voice.enabled:
+            print(number, voice.format, voice.rate, hex(voice.buffer_address))
+    for tex in emu.gpu.textures():
+        print(tex.format, tex.width, tex.height, hex(tex.address))
+    first = emu.gpu.read(0x18000000, 64)     # the first 64 bytes of VRAM, as they are now
+    emu.voices.unmute()
+```
+
+**Voices**, ids 0 to 23.
+
+Tested on the real core (on a Mac and a Windows PC, a test app with two voices): a muted voice leaves the mix and the other stays; after
+`unmute` the samples are those of a run never muted; `table()` shows two enabled voices. Not tested there: `solo`,
+`muted`, the effect sends, the other `Voice` fields, very short sounds, the zeros after a load, and the error without the
+high-level engine.
+
+- `mute(*ids)` and `unmute(*ids)` (none named: all), `solo(voice)`, `muted` (a mask, bit n is voice n: what this object
+  last set). A muted voice stays out of the mix and of the effect sends, so what an app reads back from those changes
+  too. Its position and volume ramp run on as if it were heard.
+- `table()` returns 24 `Voice`s in id order, as they were at the end of the last audio frame: `enabled`, `sync_count`,
+  `format` (0 PCM8, 1 PCM16, 2 ADPCM), `mono_or_stereo`, `looping`, `gains` (3 mixes of 4), `rate`, `interpolation`,
+  `sample_number`, `buffer_address` (physical), `buffer_length`, `buffer_id`, `queue_length`, `adpcm_coeffs`,
+  `adpcm_yn1`, `adpcm_yn2`, `last_buffer_id`.
+- A sound that starts and ends inside one audio frame shows as off; only `last_buffer_id` tells.
+- `adpcm_yn1`, `adpcm_yn2` and `last_buffer_id` read 0 after a load until the voice decodes again. The ADPCM start values
+  of a buffer are not kept: a reader of your own starts from 0 and takes the scale from the data's first byte.
+- Voices need the high-level sound engine; without it the calls raise `StateError`.
+
+**Textures and targets.**
+
+Tested on the real core (on a Mac and a Windows PC, with the test app): the same list in two frames of one scene, the six faces of a
+cube (8x8 `RGBA8`), depth targets (`D16`) and the top screen's viewport. The test reads the list that `textures()` and
+`targets()` are cut from, not those two calls. Not tested there: `watch(False)`, a frame that drew nothing, the empty
+list after a load or reset, and the `StateError`s.
+
+- `gpu.watch()` must be switched on; `watch(False)` stops it. `textures()` and `targets()` give what the draws of the
+  frame just run used, in the order of first use. A frame that drew nothing leaves the list of the frame before it.
+- After a load or a reset the list is empty until a frame runs. At most 1024 entries are kept for a frame; the rest are
+  not listed.
+- Without `watch()` both raise `StateError` ("`textures are not watched`"); with the software renderer `watch()` raises
+  `StateError`.
+- A `Texture` has `kind` (0 2D, 1 cube face, 2 shadow), `face` (1 to 6 for +X -X +Y -Y +Z -Z, else 0), `address`
+  (physical), `width`, `height`, `format` (a name such as `"RGBA8"` or `"ETC1"`, or `"0x.."`), `levels`, `stride`
+  (pixels), `uses`, `flipped` and `viewport`. A `Target` has the same fields (`kind` 3 colour, 4 depth; depth formats
+  `"D16"`, `"D24"`, `"D24S8"`); its `viewport` `(left, bottom, width, height)` is the last draw's.
+- Shadow textures and a list past 1024 entries were not tried.
+
+**Physical memory.** `gpu.read(address, size)` returns `size` bytes (1 to 256 MiB) at a physical address, as memory is
+**now**, not as it was at a draw; the GPU's copy is written back first. It needs no `watch()`. A range that is not inside
+one memory region is an `ArgumentError`. It works only between frames: while a debug stop has a frame open it raises
+`StateError` ("`a frame is open: run on first`"). Texel layouts: `docs/research/option-and-texture-facts.md`.
+
+Pictures of the lists and sound per voice are in sections 12q to 12t.
+
+Of physical memory, tested on the real core: the texels of those faces, the last byte of VRAM, and `ArgumentError` for a
+range past it. Not tested there: long reads, the GPU's copy being written back, a read without `watch()`, a frame open.
+
+## 12q. Texture viewer
+
+Not released yet (from 1.8.0), core lazpy.6. Writes one PNG with the textures your app's last frame used, so you can see
+what reached the GPU. **The pictures belong to the app's author. Save them from your own app.** Tested on the
+real core (on a Mac and a Windows PC, with the test app): 14 formats equal Azahar's own dump. Cube and shadow textures: made-up data only.
+
+```python
+from libazahar import Emulator
+
+with Emulator("app.3dsx", "runs/look") as emu:
+    emu.gpu.watch()                              # before the frames you want listed
+    emu.run(60)
+    sheet = emu.gpu.save_textures("textures.png")
+    for number, row, box in sheet.drawn:
+        print(number, row.format, row.width, row.height, box)
+    for row, reason in sheet.skipped:
+        print(hex(row.address), reason)
+    emu.gpu.picture(emu.gpu.targets()[0]).save("target.png")      # one texture or target on its own
+```
+
+In a live session: `python -m libazahar live set NAME textures=on`, then `do NAME "wait 1"`, then
+`live textures NAME [FILE]` (section 2b).
+
+- `save_textures(path, *, limit=256, alpha=False)` draws the textures of the list of section 12p; targets are left out.
+  It returns a `Sheet`: `path`, `drawn` (`(number, row, (x, y, width, height))`), `skipped` (`(row, reason)`) and
+  `dropped` (uses the list had no room for). `alpha=True` keeps the transparency, else every texture is drawn opaque.
+- A label reads `#N WxH FORMAT ADDRESS xUSES`: N counts the textures of the list from 0, ADDRESS is physical and USES is
+  how many draws used it. A cube face adds its face (`+X` to `-Z`); a picture shrunk to fit adds `1/2`, `1/4` or `1/8`
+  (a side over 512 pixels is shrunk).
+- `picture(row)` returns a `Picture` (`width`, `height`, `rgba`, `save(path)`) and keeps the alpha. A target 240 wide is
+  turned upright. Shadow textures and depth targets are shown grey.
+- A `skipped` reason is `over the limit` (`limit` textures are drawn), `over the texel budget` (4,194,304 texels per
+  sheet, not settable; smaller textures after it are still tried) or the error's own text: an unknown format, or memory
+  that is not inside one region.
+- Refused: without `watch()` `StateError` ("`textures are not watched`"); an empty list `StateError` ("`no texture was
+  used yet: run a frame first`"); inside a frame a debug stop holds open `StateError` ("`a frame is open: run on
+  first`"); a path that cannot be written `ArgumentError`; the software renderer cannot watch (`StateError`).
+- The pictures show memory as it is now, not as it was at the draw, and only the first level of a mipmap.
+
+## 12r. Depth image
+
+Not released yet (from 1.8.0), core lazpy.6. A grey picture of the depth values the last frame left, to see what is in
+front of what. Tested on the real core (on a Mac and a Windows PC, with the test app); a target with 24 bits of depth
+against made-up data only.
+
+```python
+from libazahar import Emulator
+
+with Emulator("app.3dsx", "runs/look") as emu:
+    emu.gpu.watch()
+    emu.run(60)
+    depth = emu.gpu.depth_image()                # the depth target most draws used
+    depth.save("depth.png")
+    print(depth.width, depth.height, depth.bits, min(depth.values), max(depth.values))
+```
+
+In a live session: `python -m libazahar live depth NAME [FILE]`, after `set NAME textures=on` and a frame (section 2b).
+
+- `depth_image(target=None, *, turn=None)` returns a `DepthImage`: `width`, `height`, `bits` (16 or 24), `values` (an
+  `array('I')` of raw values, row by row, without the stencil byte) and `save(path)`. Without `target` it takes the depth
+  target with the most uses, the first when equal; pass one of `gpu.targets()` to pick the other screen's. `turn=None`
+  turns a target 240 wide upright.
+- In the saved PNG 0 is black, and the smallest to the largest of the other values run from dark grey (64) to white:
+  larger is brighter. The greys are stretched per picture, so compare `values`, not pixels, across pictures.
+- Refused: no depth target in the list `StateError` ("`no depth target was used in the last frame that drew`"); a
+  `target` that is not a depth target `ArgumentError`; and the refusals of section 12q for the watch and an open frame.
+
+## 12s. Voices and stems
+
+Not released yet (from 1.8.0), core lazpy.6. Writes the next stretch of sound as `mix.wav` and one WAV per voice heard,
+so you can tell which voice makes what. Tested on the real core (on a Mac and a Windows PC, a test app with two voices).
+
+```python
+from libazahar import Buttons, Emulator
+
+with Emulator("app.3dsx", "runs/sound") as emu:
+    emu.run(120)
+    made = emu.voices.stems("stems", 300, inputs=[(30, Buttons.A)])
+    print(made.mix, made.rate, made.frames, made.rest, made.clipped)
+    for voice, path in made.files.items():
+        print(voice, path)
+```
+
+In a live session: `python -m libazahar live stems NAME DIR [--frames N]` (section 2b).
+
+- `stems(folder, frames=600, *, inputs=(), voices=None)` saves a state, then plays the same `frames` (1 to 36000) once
+  with every voice and once per voice with the others muted, loading the state and giving the same `inputs` (as `run`
+  takes them) each time. A voice gets a file when it was on at a frame's end or played a buffer during the mix;
+  a voice that is only set up, as all are when an app switches its sound on, gets none.
+  `voices=(0, 3)` limits the voice files, not the mix.
+- It returns `Stems`: `folder`, `rate`, `frames`, `mix`, `files` (voice id to path), `rest` and `clipped`. `rest` is the
+  largest difference between the mix and the sum of the voice files, in 16-bit sample units, over the samples where
+  nothing is at the 16-bit limit; with `voices=` it includes the voices left out. `clipped` counts the samples left out.
+- Afterwards, also after an error, your muted voices, the held input and the state are put back. The emulator is then
+  at the start frame plus the frames the state save drains (section 10). Files the app writes on the SD stay.
+- A state holds no voice filter, interpolation history or ADPCM decoder, so a file can begin with a click, and the mix can
+  differ from a recording of the same stretch.
+- Refused with `StateError`: inside a frame a debug stop holds open; inside a callback; in a Wireless link; with `mic=`;
+  while a recording, rewind, hook (`on_frame` and the like) or GDB server is attached (a freeze may stay); while
+  breakpoints or watchpoints are set; without the high-level sound engine. `ArgumentError`: `frames` or a voice id out of
+  range, or a `folder` that already holds a `mix.wav`. A core without voices raises `NeedsLazpyCore`, and a closed
+  emulator `HostError`.
+- `HostError` when a file cannot be written and `GuestError` when the app fails or exits in a pass; the files already
+  finished stay (a WAV or PNG is written whole or not at all; a symlink of that name is replaced, not followed), and after an exit the emulator is closed.
+
+## 12t. Azahar's texture dump and custom textures
+
+Azahar itself can save each texture it decodes as a PNG and draw your own PNG in its place; both are core options, off
+by default. Tested on the real core (on a Mac and a Windows PC, with the test app): the dump of 14 textures, and one of
+them replaced. The rest of this section is read from Azahar's code.
+
+```python
+from libazahar import Emulator
+
+# dump: PNG files appear under runs/dump/sys/Azahar/dump/textures/<title id>/
+with Emulator("app.3dsx", "runs/dump", options={"citra_dump_textures": "enabled"}) as emu:
+    emu.run(120)
+
+# custom: put pack.json and your PNG files in runs/own/sys/Azahar/load/textures/<title id>/ before this boot
+with Emulator("app.3dsx", "runs/own", options={"citra_custom_textures": "enabled"}) as emu:
+    emu.run(120)
+    emu.shot("own")
+```
+
+There is no live command and no `run` flag for these options; they are `options=` at boot.
+
+- `<title id>` is the folder Azahar names for the app; look in the dump folder for it.
+- A dumped file is named `tex1_{W}x{H}_{hash}_{format id}_mip{level}.png`, with the first row of memory on top. There is
+  one file per content, so two textures with the same bytes give one. Only sizes that are powers of two are dumped. A
+  second thread writes the files, so one may appear a moment late.
+- A custom texture is a PNG in the load folder under the name the dump gave. You write `pack.json` there yourself, with
+  all three keys: `{"options": {"skip_mipmap": true, "flip_png_files": true, "use_new_hash": true}}`. Without it Azahar
+  uses its old hash and the dumped names do not match.
+- `options=` raises `ArgumentError` for a pair that is not one `key=value` line (section 14). Nothing else is checked by
+  this package: a file Azahar does not match or cannot read leaves the app's own texture.
 
 ## 12. The Gen3D mapping
 
@@ -1456,6 +1842,28 @@ lines) or a list of code lines (one enabled cheat is written around them: `["0XX
   reconnects the cheat engine, so the cheat applies within a few frames after the load.
 - After `reset()` an edited cheat file is not read again: the core keeps the loaded cheats for the same title id.
 - The cheat folder is under the PC's `sys/` too; the Windows paths are run in the phase 11 PC deploy step.
+
+**On and off while the app runs** (core lazpy.6; not released yet, from 1.8.0). `emu.cheats` lists the loaded cheats:
+`len()` and iteration give their names. `emu.cheats["name"]` (the first cheat of that name, else `KeyError`) or
+`emu.cheats[0]` (from 0, else `IndexError`) is a `Cheat` with `index`, `name` and `enabled`, which you can set. The
+cheat file is never written. A switch is not in a save state; the host sends it again after a load or a reset. A cheat
+you switch off stops writing; what it already wrote stays. `emu.cheats` raises `StateError` in a Wireless link and may be
+used inside a callback.
+
+Tested on the real core (on a Mac and a Windows PC, with the test app): a cheat from a list of code lines wrote its word, and wrote no more
+after `enabled = False`. Not tested there: `len()`, the names, picking by name, switching on again, the switch being sent
+again after a load or reset, and the refusal in a Wireless link.
+
+```python
+from pathlib import Path
+from libazahar import Emulator
+
+with Emulator("app.3dsx", "runs/cheat", cheats=Path("cheats.txt")) as emu:
+    emu.run(60)
+    print(list(emu.cheats))
+    emu.cheats[0].enabled = False
+    emu.run(60)
+```
 
 `Emulator(keyboard_text=...)` and `run --keyboard-text TEXT` set the text the app's software keyboard returns. The
 core answers every keyboard with the console's user name, so this sets that name: 1 to 10 characters (UTF-16 units),
@@ -1602,11 +2010,17 @@ Windows 10, an NVIDIA GPU. Windows 11 and AMD and Intel GPUs are untested.
 | Guest memory, the watch list (`emu.memory`, `watch=`) | yes | `NeedsLazpyCore` |
 | Debug-text stop (`debug_text=`) | yes | `NeedsLazpyCore` |
 | Thread registers (`emu.threads()`) | lazpy.2 only (lazpy.1: `NeedsLazpyCore`) | `NeedsLazpyCore` |
+| Lid, battery, POWER, 3D slider, steps, cycles (section 12o) | lazpy.6 (older: `NeedsLazpyCore`) | `NeedsLazpyCore` |
+| Voices, textures, physical memory, cheat switches (sections 12p, 14a) | lazpy.6 (older: `NeedsLazpyCore`) | `NeedsLazpyCore` |
 | Exact repeats | yes (gated) | no: recorded as a difference only |
 | Poll-exact movies | our core exports it; the host and Python do not use it | no |
 | Option profile | `core/options-lazpy.txt` first (section 14) | the default profile only |
 
-States move between the two cores both ways in the gate, but a state may not load across core versions.
+States move between the two cores both ways in the gate, but a state may not load across core versions. v1.6.0's host
+refuses a lazpy.6 core.
+A state written on lazpy.5 loads on lazpy.6 and the other way round, with the same frame count and screens 120 frames on
+(tested on a Mac with the test app, lid open, no control set). A state saved while the app sleeps is another matter
+(section 12o). That v1.6.0's host refuses lazpy.6 comes from its list of versions and is not tested.
 
 ## 17. Getting our core
 
@@ -1621,6 +2035,10 @@ default); to start from Azahar's original tarball instead, set `LAZ_CORE_PIN=cor
 patches; `core/OPENSSL.md` covers OpenSSL. The core needs macOS 15 or later (core lazpy.2's header says 15.0; the
 lazpy.1 header said 11.0, although its OpenSSL already needed 15). An older lazpy core
 loads too; a call it does not have raises `NeedsLazpyCore`, which names the core it needs.
+
+The released core is lazpy.5. Core lazpy.6 (sections 12o and 12p, the cheat switches) is in no release: build it from
+`main` with `tools/build-core.sh`, and use the host and the Python package of the same checkout.
+Core lazpy.6 has been tested on a Mac and one Windows PC with this project's own test apps; Linux not yet; no real 3DS.
 
 ## 18. Contributors
 
@@ -1717,6 +2135,8 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `press(*keys)`, `release(*keys)`, the property `keys`; `freeze(target, value, *, size=4)` returns a `Hook`, `unfreeze(target=None)` (section 12i).
   - `patch=`, `mods=` and the property `save_dir` (a `Path` or None): an app patched or with replaced files, in a copy (section 12m; new in 1.7.0).
   - `record(path, *, screens="both", every=1, audio=True, ffmpeg=None, timeout=30.0)` returns a `Recording` (section 12j).
+  - `close_lid()`, `open_lid()`, the property `lid`; `set_battery(level=None, *, charging=None, adapter=None)`, `battery`; `press_power()`; `set_slider(value)`, `slider`; `set_steps(total, *, per_hour=0)`; `cycles`; all need core lazpy.6 (section 12o; not released yet).
+  - `voices`, `gpu` (section 12p) and `cheats` (section 14a): core lazpy.6; not released yet.
   - `set_camera(picture, which="all")`: the picture the guest's cameras show from now on, None is black (section 12e).
   - `nfc_place(tag)`; `nfc_remove()` and `nfc_read()` return the tag's bytes; `nfc_state()` returns an `NfcState`; `nfc_wait_searching(max_frames=600)` runs until the guest searches and returns the frames it ran (section 12f). They and `set_camera` need core lazpy.5.
   - `set_input(buttons, touch, circle, cstick, motion)`, `set_keys(raw)`: change the held input now. `motion=Motion(...)` sets the held sensors (section 6b).
@@ -1745,6 +2165,11 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
 - `Hook`: one callback or freeze; `remove()` (safe to call twice); context manager (sections 12h, 12i; new in 1.7.0).
 - `Rewind`: the options of `Emulator(rewind=...)`: `every`, `keep`, `max_mb`; frozen (section 12n; new in 1.7.0). `emu.back(n)`, the properties `rewind_range` and `recorded_from` and `recorded_inputs()` go with it.
 - `Recording`: a running recording; `path`, `audio_path` (the WAV beside an animated PNG, else None), `frames`, `stop()` (safe to call twice); context manager (section 12j; new in 1.7.0).
+- `Battery`: `level` (0 to 5), `charging`, `adapter`; frozen (section 12o; not released yet, as the next four lines).
+- `Voices`: `emu.voices`: `mute`, `unmute`, `solo`, `muted`, `table()`, `stems(folder, frames=600, *, inputs=(), voices=None)` (section 12s; returns `Stems`). `Voice`: one row of `table()`; frozen (section 12p).
+- `Gpu`: `emu.gpu`: `watch(on=True)`, `textures()`, `targets()`, `read(address, size)`, `picture(row)`, `save_textures(path, *, limit=256, alpha=False)`, `depth_image(target=None, *, turn=None)` (sections 12q and 12r). `Texture` and `Target` (a `Texture`): one entry of the lists; frozen (section 12p).
+- `Picture`: `width`, `height`, `rgba`, `save(path)`. `Sheet`: `path`, `drawn`, `skipped`, `dropped`. `DepthImage`: `width`, `height`, `bits`, `values`, `save(path)`. `Stems`: `folder`, `rate`, `frames`, `mix`, `files`, `rest`, `clipped`. All frozen; not released yet (sections 12q to 12s).
+- `Cheats`: `emu.cheats`: `len()`, iteration over names, `[name or index]`. `Cheat`: `index`, `name`, `enabled` (section 14a).
 - `Instruction`: one item of `disasm`: `addr`, `size`, `raw` (bytes), `text`, `symbol` (`"name+0x4"` or None); frozen (section 12k; new in 1.7.0).
 - `Frame`: one call of `backtrace`: `pc`, `function`, `file`, `line` (None when unknown), `how`, `guessed`; frozen (section 12k; new in 1.7.0).
 - `GdbServer`: what `gdb_server` returns: `port`, `serve(*, wait=None)`, `close()`; context manager (section 12l; new in 1.7.0).
@@ -1776,13 +2201,14 @@ Audio (section 12b):
 
 Live sessions (section 2b; `from libazahar import live`, a lazy import; `SessionEnded` and `SessionNotFound` are in
 `libazahar.__all__`):
-- `live.start(name, app, *, sd_seed, sd_files, sd_links, link_min, state, idle_min=30, exact, fault="die", log, max_sessions, slot_wait=60, boot_timeout=300, wait=True, elf, watch=(), motion=False, cheats=None, keyboard_text=None, stereo=False, mic=None, home=False, exact_watch=False, camera=None)`: start a session and return a `LiveSession`; the holder keeps running after your process ends. `motion=True` lets the step `motion AX AY AZ GX GY GZ N` reach the guest, `cheats` is a cheat file and `keyboard_text` (1 to 10 characters, not with `state`) answers the software keyboard, all as `live start --motion/--cheats/--keyboard-text` (live protocol 4, section 2b); `stereo=True` adds the shot replies' `right` path and `mic` (a WAV path) feeds the microphone (live protocol 5); `home=True` lets the `home` step press HOME and `exact_watch=True` boots with exact watchpoints (live protocol 6); `camera` (a PNG path, or a dict of them by lens name) sets the pictures (live protocol 8). Raises `ArgumentError` (exit 2), `BootError` (3), `HostTimeout` (12) and `HostError` (13: cap full, ALONE, a host crash).
+- `live.start(name, app, *, sd_seed, sd_files, sd_links, link_min, state, idle_min=30, exact, fault="die", log, max_sessions, slot_wait=60, boot_timeout=300, wait=True, elf, watch=(), motion=False, cheats=None, keyboard_text=None, stereo=False, mic=None, home=False, exact_watch=False, camera=None, username=None, birthday=None, patch=None, mods=None, rewind=None)`: start a session and return a `LiveSession`; the holder keeps running after your process ends. `motion=True` lets the step `motion AX AY AZ GX GY GZ N` reach the guest, `cheats` is a cheat file and `keyboard_text` (1 to 10 characters, not with `state`) answers the software keyboard, all as `live start --motion/--cheats/--keyboard-text` (live protocol 4, section 2b); `stereo=True` adds the shot replies' `right` path and `mic` (a WAV path) feeds the microphone (live protocol 5); `home=True` lets the `home` step press HOME and `exact_watch=True` boots with exact watchpoints (live protocol 6); `camera` (a PNG path, or a dict of them by lens name) sets the pictures (live protocol 8); `username`, `birthday`, `patch`, `mods` and `rewind` are the `Emulator` arguments (live protocol 9, section 2b; not released yet). Raises `ArgumentError` (exit 2), `BootError` (3), `HostTimeout` (12) and `HostError` (13: cap full, ALONE, a host crash).
 - `live.attach(name)`: a `LiveSession` for a running session. Raises `SessionNotFound`, or `SessionEnded` (with `.end`, the end record) when it has ended.
 - `LiveSession`: `name`, `folder`, `ready` (the ready record: `pid`, `worker_pid`, `session`, `exact`, `fault`, `core`, `sd`). `do(steps, *, no_shot=False, audio=False, wait, timeout)` returns a `DoResult` (a fault or a guest exit is a result with `exit_code` 11 or 10, not an exception; `audio=True` fills `DoResult.audio` with the segment's WAV path, frames and rate; steps include `drag` and a last `until`, section 2b); `shot()`; `save_state(path)` returns a `SaveInfo`; `load_state(path, show=True)`; `copy_sd(rel, dest)`; `threads()` returns a tuple of `ThreadInfo` (live protocol 2, core lazpy.2 or later); `domains()` returns a tuple of `Domain`; `search(value, *, width, domain, limit)` returns the reply dict (`count`, `addresses`, `values`, `more`, `width`, `truncated`, `bytes_scanned`) and the holder keeps the results; `narrow(mode, value=None)` narrows them; `reset(shot=False)` snapshots the SD, resets and starts a new recipe segment (these four need live protocol 3; section 2b); `last()`; `wait(timeout=None)`; `stop(keep=False)` returns the end record; `call(op, args)` sends one raw request and returns the reply dict. A call on a session that is not running raises `SessionEnded`; a busy session or a holder that died in the call raises `HostError`.
 - `LiveSession.regs(tid=None)`, `.step(n=1)`, `.breakpoint(op, target=None)`, `.watchpoint(op, target=None, length=4, kind="w")` and `.continue_(frames=60)` (live protocol 6) return the holder's reply dict (section 2b, Debugging); a protocol 5 session raises `ArgumentError` with the restart text.
 - `LiveSession.set_camera(picture, which="all")` (a PNG path or None), `.nfc_place(path)`, `.nfc_remove()` and `.nfc_read()` (the tag's bytes) and `.nfc_state()` (an `NfcState`): live protocol 8, sections 2b, 12e and 12f.
+- `LiveSession.set(mapping)` (True and False are on and off, bytes a freeze's hex), `.record(path, *, screens=None, every=None, audio=True)`, `.record_stop()`, `.back(frames)`, `.textures(path=None)`, `.depth(path=None)` and `.stems(folder, frames=600)` return the reply dict; `.backtrace(tid=None, *, limit=64)` returns `Frame`s; `call("status")` returns the status reply. Live protocol 9 (section 2b; not released yet).
 - `live.sessions(all=False)`: a list of `SessionInfo` (`name`, `state`, `pid`, `frames`, `idle_s`, `app`, `size_mb`, `route`, `folder`). `live.clean(all=False, older_than_h=0.0)`: the names removed. `live.exit_code_of(exc)`: the exit code of an error, 14 for `SessionNotFound` and `SessionEnded`.
 - `SessionEnded`: the session is not running; `.name`, `.end`. `SessionNotFound`: no session of that name.
 
 Command line (section 2a):
-- `python -m libazahar doctor` and `python -m libazahar run APP --frames N [--inputs FILE] [--shot F ...] [--state P] [--save P] [--json] [--workdir DIR] [--sd-seed DIR] [--timeout S] [--elf PATH] [--watch TARGET:WORDS ...] [--watch-every N] [--camera [WHICH=]FILE ...] [--camera-at FRAME:[WHICH=]FILE|none ...] [--nfc FILE] [--nfc-at FRAME:FILE|none ...] [--nfc-out FILE]`; `python -m libazahar make-test-tag OUT [--serial N] [--name TEXT] [--character N] [--app-id N]`. All take `--help`. The module `libazahar._cli` is private; the commands, their flags, the `--json` keys (`ok`, `exit_code`, `workdir`, `result`, `saved`, `error`) and the exit codes of section 3 are the promise.
+- `python -m libazahar doctor` and `python -m libazahar run APP --frames N [--inputs FILE] [--shot F ...] [--state P] [--save P] [--json] [--workdir DIR] [--sd-seed DIR] [--timeout S] [--elf PATH] [--watch TARGET:WORDS ...] [--watch-every N] [--camera [WHICH=]FILE ...] [--camera-at FRAME:[WHICH=]FILE|none ...] [--nfc FILE] [--nfc-at FRAME:FILE|none ...] [--nfc-out FILE] [--set FRAME:KEY=VALUE ...] [--record FILE] [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR]`; `python -m libazahar make-test-tag OUT [--serial N] [--name TEXT] [--character N] [--app-id N]`. All take `--help`. The module `libazahar._cli` is private; the commands, their flags, the `--json` keys (`ok`, `exit_code`, `workdir`, `result`, `saved`, `save_dir` (not released yet), `error`) and the exit codes of section 3 are the promise.

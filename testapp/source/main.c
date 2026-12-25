@@ -14,6 +14,7 @@
 #include "scene3d.h"
 #include "sdlog.h"
 #include "stencil.h"
+#include "sys.h"
 
 enum {
     LAZ_FRAME_CAP = 100000000,
@@ -25,7 +26,7 @@ enum {
     LAZ_MOTION_EVERY = 10,
     LAZ_MIC_EVERY = 10,
     LAZ_MIC_BUF = 0x30000,            // the shared buffer: 0x1000-aligned, as micInit requires
-    LAZ_HOOKS_MAX = 64,
+    LAZ_HOOKS_MAX = 96,
 };
 
 static laz_control g_ctl;
@@ -133,7 +134,7 @@ static int app_init(void)
     if (g_ctl.stereo) {
         gfxSet3D(true);
     }
-    hooks_init(g_ctl.home, g_ctl.bp);
+    hooks_init(g_ctl.home, g_ctl.bp, g_ctl.sys);
     if (g_ctl.mic) {
         mic_start();
     }
@@ -151,6 +152,7 @@ static int app_init(void)
     for (uint32_t i = 0; i < g_ctl.error_count && i < LAZ_CONTROL_MAX_LINES + 1u; i++) {
         put(buf, record_fmt_control_error(buf, sizeof(buf), g_ctl.error_line[i]));
     }
+    sys_start(g_ctl.sys, g_ctl.sys_refuse);
     return 0;
 }
 
@@ -299,8 +301,11 @@ static void run_hooks(uint32_t f)
     if (g_ctl.mic && g_mic_buf != NULL && f % LAZ_MIC_EVERY == 0) {
         hook_mic(f);
     }
-    if ((g_ctl.home | g_ctl.bp | g_ctl.watch) != 0) {
+    if ((g_ctl.home | g_ctl.bp | g_ctl.watch | g_ctl.sys) != 0) {
         hooks_frame(f, g_ctl.home, g_ctl.bp, g_ctl.watch);
+    }
+    if ((g_ctl.sys | g_ctl.sys_allow_at) != 0) {
+        sys_frame(f, g_ctl.sys, g_ctl.sys_allow_at);
     }
 }
 
@@ -308,6 +313,7 @@ static void main_loop(void)
 {
     const int mode3d = g_ctl.mode3d;
     int leave = 0;
+    uint32_t last = 0;
     assert(mode3d == 0 || mode3d == 1);
     assert(g_ctl.boot_frames < LAZ_FRAME_CAP);
     for (uint32_t f = g_ctl.boot_frames + 1u; f <= LAZ_FRAME_CAP && !leave && aptMainLoop(); f++) {
@@ -318,6 +324,7 @@ static void main_loop(void)
         if (g_ctl.kbd && f == g_ctl.boot_frames + 1u) {
             hook_kbd(f);
         }
+        last = f;
         log_frame(f, v);
         run_hooks(f);
         leave = run_events(f, v);
@@ -327,6 +334,10 @@ static void main_loop(void)
         } else {
             draw_frame_2d(f);
         }
+    }
+    if (g_ctl.sys != 0 && aptShouldClose()) {  // the system told the app to close (POWER)
+        char buf[LAZ_LOG_LINE_MAX];
+        put(buf, record_fmt_apt(buf, sizeof(buf), "exit", last));
     }
 }
 
@@ -345,7 +356,7 @@ int main(void)
                 stencil_idle_frame();
             }
             stencil_exit();
-        } else if (g_ctl.mode3d && scene3d_init((int)g_ctl.stereo) != 0) {
+        } else if (g_ctl.mode3d && scene3d_init((int)g_ctl.stereo, (int)g_ctl.cube, (int)g_ctl.view) != 0) {
             put_event("scene3d init failed", 0, 0);
             rc = 1;
         } else {
@@ -360,6 +371,7 @@ int main(void)
         (void)HIDUSER_DisableAccelerometer();
     }
     mic_stop();
+    sys_stop();
     hooks_exit();
     sdlog_close();
     free(g_heap_record);

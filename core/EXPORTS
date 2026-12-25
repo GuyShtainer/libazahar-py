@@ -1,0 +1,43 @@
+# The export list of our libazahar-py core: every lazpy_ symbol it must export, one per line as `part name`.
+# `old` = exported since lazpy.5 or before; any other part is the number of the patch that adds the name.
+# Read by tools/core_exports.py (and through it the build scripts, the gates and the release check).
+# After a change: python3 -I tools/core_exports.py --patch (rewrites the .def hunk of patch 0026), then --check.
+old lazpy_read_memory
+old lazpy_write_memory
+old lazpy_movie_play
+old lazpy_threads
+old lazpy_exact_inputs
+old lazpy_fault
+old lazpy_break
+old lazpy_stop
+old lazpy_step
+old lazpy_regs
+old lazpy_set_reg
+old lazpy_watch
+old lazpy_camera_frame
+old lazpy_nfc_place
+old lazpy_nfc_remove
+old lazpy_nfc_state
+old lazpy_nfc_read
+old lazpy_net_enable
+old lazpy_net_take
+old lazpy_net_put
+old lazpy_net_state
+0027 lazpy_lid_set
+0027 lazpy_lid_get
+0027 lazpy_battery_set
+0027 lazpy_battery_get
+0028 lazpy_power_press
+0029 lazpy_voice_mask
+0029 lazpy_voice_table
+0030 lazpy_tex_watch
+0030 lazpy_tex_frame
+0030 lazpy_tex_list
+0030 lazpy_read_phys
+0031 lazpy_drain
+0032 lazpy_slider
+0034 lazpy_steps
+0035 lazpy_cycles
+0038 lazpy_cheat_count
+0038 lazpy_cheat_get
+0038 lazpy_cheat_set

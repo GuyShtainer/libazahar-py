@@ -2,11 +2,14 @@
 from .emulator import Emulator
 from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostCrashed, HostError, HostTimeout, LibAzaharError,
                      NeedsLazpyCore, SessionEnded, SessionNotFound, StateError, LoadWarning, SlotTimeout)
+from ._controls import Battery, Cheat, Cheats, Gpu, Target, Texture, Voice, Voices
 from ._disasm import Instruction
 from ._gdb import GdbServer
 from ._hooks import Hook
 from ._record import Recording
 from ._rewind import Rewind
+from ._sheet import DepthImage, Picture, Sheet
+from ._stems import Stems
 from ._unwind import Frame
 from .inputs import Buttons, Circle, CStick, Motion, Touch
 from .pool import Pool
@@ -21,7 +24,9 @@ __version__ = "1.7.0"
 __all__ = ["Emulator", "Buttons", "Touch", "Circle", "CStick", "Motion", "RunResult", "StopInfo", "Registers", "MemoryFault", "Shot", "WatchRow", "Memory", "Domain", "SearchResults", "GuestMemoryError",
            "SaveInfo", "MicInfo", "Stats", "ThreadInfo", "LibAzaharError", "ArgumentError", "BootError", "GuestError", "HostTimeout", "HostCrashed", "StateError",
            "NeedsLazpyCore", "SessionEnded", "SessionNotFound", "HostError", "Pool", "LoadWarning", "SlotTimeout", "TitleInfo", "title_info", "NfcState", "check_tag", "make_test_tag", "Wireless", "WirelessResult", "Hook",
-           "Recording", "Instruction", "Frame", "GdbServer", "Rewind", "__version__"]
+           "Recording", "Instruction", "Frame", "GdbServer", "Rewind",
+           "Battery", "Voice", "Texture", "Target", "Voices", "Gpu", "Cheats", "Cheat",
+           "Picture", "Sheet", "DepthImage", "Stems", "__version__"]
 
 
 def __getattr__(name: str):

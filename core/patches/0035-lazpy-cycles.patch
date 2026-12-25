@@ -1,0 +1,36 @@
+libazahar-py patch 0035: the emulated clock in CPU cycles (lazpy_cycles, a new file citra_libretro/lazpy/cycles.cpp).
+Read only. Applies on top of 0026 with fuzz 0.
+
+--- /dev/null
++++ b/src/citra_libretro/lazpy/cycles.cpp
+@@ -0,0 +1,30 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0035). Exports: lazpy_cycles
++//
++// The emulated clock in CPU cycles since boot (268,111,856 a second). Call only between frames. Codes: 0 ok, -1 not
++// running, -3 a null pointer.
++
++#include <cstdint>
++#include <mutex>
++
++#include "core/core.h"
++#include "core/core_timing.h"
++#include "core/hle/kernel/kernel.h"
++
++extern "C" int lazpy_cycles(uint64_t* out) {
++    try {
++        Core::System& system = Core::System::GetInstance();
++        if (!system.IsPoweredOn()) {
++            return -1;
++        }
++        std::scoped_lock lock{system.Kernel().GetHLELock()};
++        if (out == nullptr) {
++            return -3;
++        }
++        *out = static_cast<uint64_t>(system.CoreTiming().GetGlobalTicks());
++        return 0;
++    } catch (...) {
++        return -1;
++    }
++}

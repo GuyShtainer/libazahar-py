@@ -3,9 +3,14 @@
 It keeps a frame counter, writes tiny PNGs, remembers ``frame_total`` in saved states and appends a line to
 ``host.log`` per run. Environment (read at run time): ``LAZ_FAKE_STOP`` = ``fault`` | ``guest_exited`` | ``sd_text`` (only with a stop file) (the run stops
 there) | ``guest_error`` | ``host_timeout`` (the run advances to ``LAZ_FAKE_AT``, then raises GuestError, carrying its
-RunResult, or HostTimeout) | ``raise:TEXT`` (a plain RuntimeError), ``LAZ_FAKE_BOOT_FAIL`` = 1 (the boot raises BootError), ``LAZ_FAKE_AT`` = the batch frame it stops at (default 1), ``LAZ_FAKE_BOOT_S`` = boot delay seconds,
+RunResult, or HostTimeout) | ``host_error`` (the run advances to ``LAZ_FAKE_AT``, then raises HostError) | ``film_error`` (while a film is on the run goes on to ``LAZ_FAKE_AT``, then the film fails) | ``film_end`` (the run ends as without it, by a stop text at ``LAZ_FAKE_AT`` too, runs ``LAZ_FAKE_TAIL`` drain frames, then the film fails) | ``raise:TEXT`` (a plain RuntimeError), ``LAZ_FAKE_BOOT_FAIL`` = 1 (the boot raises BootError), ``LAZ_FAKE_AT`` = the batch frame it stops at (default 1), ``LAZ_FAKE_BOOT_S`` = boot delay seconds,
 ``LAZ_FAKE_RUN_S`` = seconds each run takes, ``LAZ_FAKE_RUN_TOUCH`` = a file written when a run starts (before that delay), ``LAZ_FAKE_DRAIN`` = the k (frames) a save-state drains, ``LAZ_FAKE_BREAK_AT`` = the batch frame a run stops at while a
 breakpoint is set (one stop per ``breakpoints.add``; lane P's names: ``regs``, ``step``, ``breakpoints``, ``watchpoints``). ``memory.read`` is a stub (see FakeMemory).
+The small controls of phase 25 go through the real ``_controls`` to ``_control``, which keeps their state (two cheats,
+``one`` and ``two``) and notes every change in ``calls.json``; ``LAZ_FAKE_NO_CYCLES`` = 1 plays a core without ``cycles``.
+With ``rewind=`` the fake calls its cutters as a run does (``before_part``, ``part_done``), keeps the held input of
+every frame and has ``back`` and ``rewind_range``; ``LAZ_FAKE_REWIND_DRAIN`` = ``AT:K`` plays a point that drains K frames
+after batch frame AT of a run.
 ``LAZ_FAKE_OPEN`` = 1 (opt-in) makes a breakpoint stop at batch frame N the way the host does (host/run.c): the frame it stops in is
 left OPEN (``RunResult.frame_open`` 1), so the records of frames 1..N are applied and the run reports N - 1 frames. In this mode the fake keeps the held state the guest has
 (the real ``fold``) and writes it to ``fake-held.json`` after every run.
@@ -13,19 +18,24 @@ left OPEN (``RunResult.frame_open`` 1), so the records of frames 1..N are applie
 from __future__ import annotations
 
 import base64
+import functools
 import json
 import os
+import struct
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from libazahar import _controls, _split
+from libazahar._stems import Stems
 from libazahar.emulator import check_state_target
 from libazahar.inputs import Held, fold, held_after
 from libazahar.memory import Memory
 from libazahar._picture_in import load_picture
-from libazahar.errors import ArgumentError, BootError, GuestError, GuestMemoryError, HostTimeout, NeedsLazpyCore, StateError
+from libazahar.errors import ArgumentError, BootError, GuestError, GuestMemoryError, HostError, HostTimeout, NeedsLazpyCore, StateError
 from libazahar.nfc import NfcState, check_tag
+from libazahar._unwind import Frame
 from libazahar.results import MemoryFault, RunResult, SaveInfo, Shot, Stats
 
 _PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==")
@@ -123,6 +133,33 @@ class FakeMemory:
             raise GuestMemoryError(f"unmapped page in 0x{addr:08x}+{length}", addr, length)
         return bytes((addr + i + self._emu.frame_total) & 0xFF for i in range(length))
 
+    def write(self, addr: int, data: bytes) -> None:
+        self.read(addr, len(data))                          # the same mapped run
+        self._emu.note("write", addr, data.hex())
+
+
+class FakeRecording:
+    """``Emulator.record``'s handle: no file is made."""
+
+    def __init__(self, emu: Any, path: Any) -> None:
+        self._emu, self.path, self.audio_path, self.frames = emu, Path(path), None, 0
+        self._error: Any = None
+
+    def __enter__(self) -> "FakeRecording":
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        self.stop()
+
+    def stop(self) -> None:
+        self._emu.note("record_stop", str(self.path))
+        self._emu.film = None
+
+    def fail(self) -> HostError:
+        """The error of a film that cannot be written, kept as the real one keeps it."""
+        self._error = HostError("the recording failed: fake")
+        return self._error
+
 
 class FakeEmu:
     """Same constructor keywords as ``Emulator``; no process, no core."""
@@ -131,7 +168,7 @@ class FakeEmu:
                  options: Any = None, timeout: float = 60, boot_timeout: float = 300, fresh_sd: bool = False,
                  elf: Any = None, cheats: Any = None, keyboard_text: Any = None, motion: bool = False,
                  stereo: bool = False, mic: Any = None, home: bool = False,
-                 exact_watch: bool = False, camera: Any = None, nfc: Any = None, **_: Any) -> None:
+                 exact_watch: bool = False, camera: Any = None, nfc: Any = None, rewind: Any = None, **_: Any) -> None:
         time.sleep(float(os.environ.get("LAZ_FAKE_BOOT_S", "0")))
         if os.environ.get("LAZ_FAKE_BOOT_FAIL") == "1":
             raise BootError("fake boot failure")
@@ -146,6 +183,12 @@ class FakeEmu:
                 "stereo": bool(stereo), "mic": None if mic is None else str(mic), "home": bool(home),
                 "exact_watch": bool(exact_watch),
                 **({} if camera is None else {"camera": {which: str(path) for which, path in camera.items()}})}
+        self.film: Any = None                                   # the running FakeRecording
+        self.rewinds = rewind is not None
+        if rewind is not None:
+            seen["rewind"] = [rewind.every, rewind.keep, rewind.max_mb]
+        self._history: Dict[int, Held] = {}                     # rewind: frame_total -> the input held in that frame
+        self._floor = 0                                         # rewind: nothing before the boot or the last load
         self.input_calls: List[Any] = []
         self.calls: List[Any] = []                              # every debug call, in order: (name, op, args...)
         self.breakpoints = FakePoints(self, "breakpoints")
@@ -163,8 +206,106 @@ class FakeEmu:
             seen["cheats_text"] = Path(cheats).read_text() if Path(cheats).is_file() else None
         (self.workdir / "fake-boot.json").write_text(json.dumps(seen))
         (self.workdir / "env.json").write_text(json.dumps(sorted(os.environ)))     # what the holder's environment holds
+        self._cutters: tuple = ()
+        self._in_callback = self._in_group = False
+        self._slider: Optional[float] = None
+        self._switches: Dict[str, Any] = {"lid_get": 1, "battery_get": (5, 0, 0), "voice_mask": 0, "cheats": [0, 1]}
+        self.voices = _controls.Voices(self._control, functools.partial(_split.changed, self), self._stems)
         if state is not None:
             self.load_state(state)
+
+    # ---- the small controls (phase 25) ----
+    def _control(self, op: str, *args: Any) -> Any:
+        state = self._switches
+        if op == "cycles":
+            if os.environ.get("LAZ_FAKE_NO_CYCLES") == "1":
+                raise NeedsLazpyCore("cycles needs a newer core")
+            return 1000 + self.frame_total
+        if op == "cheat_count":
+            return len(state["cheats"])
+        if op == "cheat_get":
+            return [b"one", b"two"][args[0]], state["cheats"][args[0]]
+        if op in ("lid_get", "battery_get"):
+            return state[op]
+        if op == "tex_list":                        # one 8x8 RGBA8 texture and one 8x8 D16 depth target
+            if not state.get("tex_watch"):
+                raise StateError("azh_tex_list: textures are not watched (azh_tex_watch(1) first)")
+            if self.frame_total == self._floor:     # no frame since the boot or a load
+                return b"", 0
+            rows = ((0, 0, 0x1800_0000, 8, 8, 0, 1, 8, 2), (4, 0, 0x1F00_0000, 8, 8, 0, 1, 8, 3))
+            return b"".join(struct.pack("<16I", *row, *[0] * 7) for row in rows), 1
+        if op == "read_phys":
+            return bytes(range(args[1]))
+        self.note(op, *args)
+        if op == "lid_set":
+            state["lid_get"] = args[0]
+        elif op == "battery_set":
+            state["battery_get"] = tuple(old if new < 0 else new for old, new in zip(state["battery_get"], args))
+        elif op == "cheat_set":
+            state["cheats"][args[0]] = args[1]
+        elif op == "tex_watch":
+            state["tex_watch"] = args[0]
+        return None
+
+    def _stems(self, folder: str, frames: int, *, inputs: Any = (), voices: Any = None) -> Stems:
+        """Files of one byte each; the state save's drain is ``LAZ_FAKE_DRAIN`` frames."""
+        self.note("stems", folder, frames)
+        self.frame_total += int(os.environ.get("LAZ_FAKE_DRAIN", "0"))
+        out = Path(folder)
+        out.mkdir(parents=True, exist_ok=True)
+        files = {1: out / "voice-01.wav"}
+        for path in (out / "mix.wav", *files.values()):
+            path.write_bytes(b"x")
+        return Stems(out, 32728, frames, out / "mix.wav", files, 1, 0)
+
+    def _live(self) -> None:
+        assert not self.closed
+
+    def _address(self, spec: Any) -> int:
+        try:
+            return int(spec, 0) if isinstance(spec, str) else spec
+        except ValueError:
+            raise ArgumentError(f"symbol {spec}: no ELF given") from None
+
+    def _frame_is_open(self) -> bool:
+        return False
+
+    @property
+    def lid(self) -> str:
+        return _controls.lid(self._control)
+
+    @property
+    def battery(self) -> _controls.Battery:
+        return _controls.battery(self._control)
+
+    @property
+    def slider(self) -> Optional[float]:
+        return self._slider
+
+    @property
+    def cycles(self) -> int:
+        return _controls.cycles(self._control)
+
+    @property
+    def cheats(self) -> _controls.Cheats:
+        return _controls.Cheats(self._control, functools.partial(_split.changed, self))
+
+    @property
+    def gpu(self) -> _controls.Gpu:
+        return _controls.Gpu(self._control, functools.partial(_split.changed, self))
+
+    @property
+    def save_dir(self) -> Path:
+        return self.workdir / "save"
+
+    def record(self, path: Any, **options: Any) -> FakeRecording:
+        self.note("record", str(path), options)
+        self.film = FakeRecording(self, path)
+        return self.film
+
+    def backtrace(self, tid: Any = None, *, limit: int = 64) -> Any:
+        self.note("backtrace", tid, limit)
+        return (Frame(pc=0x100000, function="main", file="a.c", line=3, how="pc", guessed=False),)
 
     def stats(self) -> Stats:
         return Stats(frames=self.frame_total, wall_s=0.0, user_s=0.0, sys_s=0.0, peak_rss=0, core_name="fake",
@@ -184,16 +325,22 @@ class FakeEmu:
         at = int(os.environ.get("LAZ_FAKE_AT", "1"))
         if stop.startswith("raise:"):
             raise RuntimeError(stop[6:])
-        if stop in ("guest_error", "host_timeout"):
+        if stop in ("guest_error", "host_timeout", "host_error") or (stop == "film_error" and self.film is not None):
             first = self.frame_total + 1
             self.frame_total += min(at, frames)
+            if stop == "film_error":
+                if self.rewinds:
+                    self._rewind_run(first, min(at, frames), list(inputs), frames)
+                raise self.film.fail()
+            if stop == "host_error":
+                raise HostError("cannot read the SD file log.txt: fake")
             if stop == "host_timeout":
                 raise HostTimeout("run", 1.0)
             raise GuestError("fake guest error", RunResult(
                 frames=min(at, frames), stopped_by="guest_error", first_frame=first, last_frame=self.frame_total,
                 frame_total=self.frame_total, vblanks=min(at, frames), wall_s=0.0, message="", shots={}, fault=None))
         count, stopped, fault = frames, "frames", None
-        if stop == "sd_text" and stop_file is not None and at <= frames:     # the text shows up at frame ``at``
+        if stop in ("sd_text", "film_end") and stop_file is not None and at <= frames:     # the text shows up at frame ``at``
             count, stopped = at, "sd_text"
         if stop in ("fault", "guest_exited") and at <= frames and (stop != "fault" or stop_on_fault):
             count, stopped = at, stop
@@ -201,6 +348,11 @@ class FakeEmu:
                 fault = MemoryFault(addr=4, pc=0x100000, kind="load", size=4, frame=self.frame_total + at, count=1)
         first = self.frame_total + 1
         self.frame_total += count
+        if self.rewinds:
+            self._rewind_run(first, count, list(inputs), frames)
+        if stop == "film_end" and self.film is not None:
+            self.frame_total += int(os.environ.get("LAZ_FAKE_TAIL", "0"))
+            raise self.film.fail()
         made: Dict[int, Shot] = {}
         for frame in shots:
             if frame <= count:
@@ -243,6 +395,41 @@ class FakeEmu:
         return RunResult(frames=count, stopped_by=stopped, first_frame=first, last_frame=self.frame_total,
                          frame_total=self.frame_total, vblanks=count, wall_s=0.0, message="", shots=made, fault=fault,
                          audio=self._audio(count) if audio else None, audio_rate=32000 if audio else 0)
+
+    def _rewind_run(self, first: int, count: int, inputs: list, frames: int) -> None:
+        """The cutter calls of a run of ``count`` frames from ``first``, cut in two by a drain when one is asked for."""
+        at, _, drain = os.environ.get("LAZ_FAKE_REWIND_DRAIN", "0:0").partition(":")
+        parts = [(first, count)]
+        if 0 < int(at) < count:
+            parts = [(first, int(at)), (first + int(at) + int(drain), count - int(at))]
+            self.frame_total += int(drain)
+        records, after = fold(inputs, frames, self.held, home=True)
+        done = 0
+        for start, length in parts:
+            for cutter in self._cutters:
+                cutter.before_part(start - 1, False)
+            for index in range(length):
+                self._history[start + index] = held_after(records, done + index + 1, self.held)
+            for cutter in self._cutters:
+                cutter.part_done(_split.Part(start, length, 0, self.held, b"", (), True))
+            done += length
+        self._keep_held(held_after(records, count, self.held))
+
+    def _keep_held(self, held: Held) -> None:
+        self.held = held
+        (self.workdir / "fake-held.json").write_text(json.dumps({"buttons": int(held.buttons),
+                                                                 "touch_down": held.touch_down}))
+
+    @property
+    def rewind_range(self) -> "tuple[int, int]":
+        return min(self._floor + 1, self.frame_total), self.frame_total
+
+    def back(self, frames: int) -> int:
+        self.note("back", frames)
+        self.frame_total -= frames
+        self._keep_held(self._history.get(self.frame_total, Held()))
+        _split.changed(self, "load", ())
+        return self.frame_total
 
     @staticmethod
     def _audio(count: int) -> Any:
@@ -339,7 +526,7 @@ class FakeEmu:
 
     def load_state(self, path: Any, timeout: Any = None) -> None:
         self.note_input("load_state")
-        self.frame_total = int(Path(path).read_text())
+        self.frame_total = self._floor = int(Path(path).read_text())
 
     def reset(self) -> None:
         """The core's reset: the frame counter keeps going, the log gets a line."""

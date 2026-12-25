@@ -27,9 +27,9 @@ uint32_t bp_spin(uint32_t n);   // ~6 instructions an iteration; a long run of t
 
 extern volatile uint32_t watch_word;  // stored at frame 150 (0xC0FFEE00 + frame), read back at frame 160
 
-// Called once after the control file is parsed: home 1/2 and bp 2 need setup (0 = off).
-void hooks_init(uint32_t home, uint32_t bp);
-// Called every frame f when any of the three keys is on.
+// Called once after the control file is parsed: home 1/2, bp 2 and sys need setup (0 = off).
+void hooks_init(uint32_t home, uint32_t bp, uint32_t sys);
+// Called every frame f when any of the four keys is on (it also keeps the frame number for the APT hook's lines).
 void hooks_frame(uint32_t f, uint32_t home, uint32_t bp, uint32_t watch);
 // Stop the core-1 thread and drop the apt hook. Safe when nothing was started.
 void hooks_exit(void);

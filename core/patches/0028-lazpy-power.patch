@@ -1,0 +1,78 @@
+libazahar-py patch 0028: the POWER button as the program is told of it (lazpy_power_press, a new file
+citra_libretro/lazpy/power.cpp). With the HOME option on the program gets the click, and the order to close once it has
+read it and no HOME Menu is registered; without the option only the order. Refused with the lid closed or a message
+unread. Fills a hook of 0026 and reads the lid through lazpy_lid_get of 0027.
+Applies on top of 0026 with fuzz 0.
+
+--- /dev/null
++++ b/src/citra_libretro/lazpy/power.cpp
+@@ -0,0 +1,69 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0028). Exports: lazpy_power_press
++//
++// The POWER button, as the program is told of it. Call only between frames. Codes: 0 sent, -1 not running or the
++// program has not started its applet service, -3 the lid is closed, -4 a message to the program is still unread.
++
++#include <cstdint>
++#include <mutex>
++
++#include "citra_libretro/lazpy/fault.h"
++#include "citra_libretro/lazpy/hooks.h"
++#include "core/core.h"
++#include "core/hle/kernel/kernel.h"
++#include "core/hle/service/apt/applet_manager.h"
++#include "core/hle/service/apt/apt.h"
++
++extern "C" int lazpy_home_on; // patch 0016, applet_manager.cpp
++extern "C" int lazpy_lid_get(void); // patch 0027
++
++namespace {
++
++using Service::APT::Notification;
++
++constexpr auto Click = static_cast<uint32_t>(Notification::PowerButtonClick);
++constexpr auto Close = static_cast<uint32_t>(Notification::OrderToClose);
++
++// A registered HOME Menu. IsRegistered() says yes with the HOME option on even without one, so ask for its attributes.
++bool HomeMenuThere() {
++    const auto apt = Service::APT::GetModule(Core::System::GetInstance());
++    return apt && apt->GetAppletManager()->GetAttribute(Service::APT::AppletId::HomeMenu).Succeeded();
++}
++
++// libctru answers a click by asking for HOME and waits: with no HOME Menu to run, the order to close follows.
++void AfterRead(uint32_t read) {
++    if (read != Click || HomeMenuThere()) {
++        return;
++    }
++    if (LAZPY_FAULT(power)) {
++        return;
++    }
++    LazPy::AppSend(Close);
++}
++
++const bool installed = [] {
++    LazPy::power_after_read = AfterRead;
++    return true;
++}();
++
++} // namespace
++
++// With the HOME option on the program first gets the click, without it only the order to close.
++extern "C" int lazpy_power_press(void) {
++    try {
++        const int lid = lazpy_lid_get(); // -1 also when no program runs
++        if (lid <= 0) {
++            return lid < 0 ? -1 : -3;
++        }
++        Core::System& system = Core::System::GetInstance();
++        std::scoped_lock lock{system.Kernel().GetHLELock()};
++        const int unread = LazPy::AppUnread();
++        if (unread != 0) {
++            return unread < 0 ? -1 : -4;
++        }
++        return LazPy::AppSend(lazpy_home_on != 0 ? Click : Close) ? 0 : -1;
++    } catch (...) {
++        return -1;
++    }
++}

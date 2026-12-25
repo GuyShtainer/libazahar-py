@@ -29,6 +29,8 @@ static uint32_t g_core1_logged;
 static Thread g_core1_thread;
 static aptHookCookie g_cookie;
 static int g_hook_on;
+static int g_log_suspend;   // home=2: suspend and restore
+static int g_log_sleep;     // sys=N: sleep and wake
 static volatile uint32_t g_apt_frame;
 
 static void put(const char *line, int len)
@@ -135,20 +137,29 @@ static void on_apt(APT_HookType hook, void *param)
 {
     char buf[LAZ_LOG_LINE_MAX];
     (void)param;
-    if (hook == APTHOOK_ONSUSPEND) {
+    // APTHOOK_ONEXIT is not handled here: libctru calls it from aptExit, after the log and the SD card are closed.
+    // main.c writes the "exit" line instead.
+    if (g_log_sleep && hook == APTHOOK_ONSLEEP) {
+        put(buf, record_fmt_apt(buf, sizeof(buf), "sleep", g_apt_frame));
+    } else if (g_log_sleep && hook == APTHOOK_ONWAKEUP) {
+        put(buf, record_fmt_apt(buf, sizeof(buf), "wake", g_apt_frame));
+    } else if (g_log_suspend && hook == APTHOOK_ONSUSPEND) {
         put(buf, record_fmt_apt(buf, sizeof(buf), "suspend", g_apt_frame));
-    } else if (hook == APTHOOK_ONRESTORE) {
+    } else if (g_log_suspend && hook == APTHOOK_ONRESTORE) {
         put(buf, record_fmt_apt(buf, sizeof(buf), "restore", g_apt_frame));
     }
 }
 
-void hooks_init(uint32_t home, uint32_t bp)
+void hooks_init(uint32_t home, uint32_t bp, uint32_t sys)
 {
     char buf[LAZ_LOG_LINE_MAX];
     assert(home <= 2u && bp <= 2u);
     if (home == 1u) {
         aptSetHomeAllowed(false);
-    } else if (home == 2u) {
+    }
+    g_log_suspend = home == 2u;
+    g_log_sleep = sys != 0u;
+    if (g_log_suspend || g_log_sleep) {
         aptHook(&g_cookie, on_apt, NULL);
         g_hook_on = 1;
     }

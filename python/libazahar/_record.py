@@ -553,6 +553,11 @@ class Recording:
     def frames(self) -> int:
         return self._recorder.frames
 
+    @property
+    def _error(self) -> Optional[Exception]:
+        """The failure that ended the recording, the very object the run raised; None before one and after stop()."""
+        return self._recorder.error
+
     def stop(self) -> None:
         """Finish the file. HostError if it cannot be finished, or if the recording had failed before (also when a run
         raised that error already). It says so once: a further call does nothing."""

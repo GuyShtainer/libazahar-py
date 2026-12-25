@@ -16,6 +16,10 @@ macOS before 15 and Intel Macs, audio playback (capture works on Windows and mac
 and anything that is not homebrew.
 
 New in 1.7.0: the calls of `docs/USING.md` sections 12h to 12n; `STATUS.md` says what has run.
+System controls, voices, textures and cheat switches (sections 12o, 12p and 14a) are on `main` for version 1.8.0. They
+need core lazpy.6, which no release carries. They have been tested on a Mac and one Windows PC with this project's own
+test apps; Linux not yet; no real 3DS. `docs/USING.md` says which calls are not tested on the real core.
+Also on `main`, not released, run on a Mac and one Windows PC: texture and depth pictures, sound per voice and more live commands (sections 12q to 12t).
 
 **Windows: proven on one PC.** The native Windows build (core, host library and Python layer, no WSL) was tested on
 one machine: Windows 10 Pro 22H2, x64, an NVIDIA GeForce RTX 3060 with driver 610.88, and Python 3.10.11. CI adds Windows
@@ -174,6 +178,7 @@ print("quickstart ok")
 | Input, shots, SD files, savestates | yes (laz-220, laz-320) | yes (laz-220) |
 | Guest memory reads and writes, the watch list | yes (laz-330) | no: `NeedsLazpyCore` |
 | Debug-text stop | yes (laz-320) | no: `NeedsLazpyCore` |
+| Lid, battery, POWER, 3D slider, steps, voices, textures, cheat switches | lazpy.6, built from `main`; run on a Mac and one Windows PC | no: `NeedsLazpyCore` |
 | Exact repeats | yes (laz-320) | no: repeats are not exact |
 | Poll-exact movies | not tested | no |
 

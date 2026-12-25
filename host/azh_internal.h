@@ -331,6 +331,7 @@ void azh__counters_get(int64_t *frame_total, int64_t *vblanks_total);
 int azh__sd_root(char *buf, size_t cap);                /* <sysdir>/Azahar/sdmc */
 /* state.c: step D owns it; C1 creates the stub */
 void azh__state_note_app(const char *app);              /* api.c's azh_boot calls it on every boot */
+const char *azh__state_app(void);                       /* the path of the last azh_boot; "" before one */
 int azh__state_boot(const char *app, const char *state_path);
 int azh__state_save(const char *path, int32_t *k_out);
 int azh__state_load(const char *path);

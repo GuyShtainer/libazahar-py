@@ -29,7 +29,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 from . import _appfile, _cfg, _paths, _slots
 from . import elf as _elf
 from ._live_proto import (CAMERA_DIR, LAST_FAILED_MARK, LAST_REFUSED, LIVE_PROTOCOL, NFC_DIR, copy_name,
-                          require as _require_protocol, restart_message)
+                          require as _require_protocol, restart_message, folder_digest)
 from ._live_sd import DEFAULT_LINK_MIN, check_rel, copy_out
 from ._live_spawn import route_name, spawn_holder
 from .emulator import sd_folder
@@ -37,8 +37,10 @@ from .errors import (ArgumentError, BootError, HostError, HostTimeout, LibAzahar
                      SlotTimeout)
 from ._live_steps import MAX_FRAMES, _split as _split_steps
 from ._picture_in import WHICH, camera_ids
+from ._rewind import Rewind
 from .memory import Domain
 from .nfc import NfcState
+from ._unwind import Frame
 from .results import SaveInfo, ThreadInfo
 from .title import TitleInfo, title_info
 
@@ -228,7 +230,9 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
           boot_timeout: float = 300, wait: bool = True, elf: Any = None,
           watch: Sequence[str] = (), motion: bool = False, cheats: Any = None,
           keyboard_text: Optional[str] = None, stereo: bool = False, mic: Any = None,
-          home: bool = False, exact_watch: bool = False, camera: Any = None) -> "LiveSession":
+          home: bool = False, exact_watch: bool = False, camera: Any = None, username: Optional[str] = None,
+          birthday: Optional[Tuple[int, int]] = None, patch: Any = None, mods: Any = None,
+          rewind: Any = None) -> "LiveSession":
     """Start a live session ``name`` on ``app`` and return it (after ``ready`` unless ``wait=False``).
 
     ``sd_seed`` is a folder for the SD card; ``sd_files`` ``SRC=REL`` entries always copied (they replace the seed's
@@ -243,6 +247,9 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     ``home=True`` lets the ``home`` step press HOME and ``exact_watch=True`` boots the emulator with exact watchpoints
     (both boot-time, live protocol 6; USING 2b). ``camera`` is the PNG file the guest's cameras show from the start, or
     ``{which: file}`` as ``Emulator(camera=)`` takes it, copied into the session folder (live protocol 8; USING 12e).
+    ``username``, ``birthday`` ``(month, day)``, ``patch`` (an IPS or BPS file, copied into the session folder) and
+    ``mods`` (a folder of replaced files) are ``Emulator``'s (live protocol 9).
+    ``rewind`` (True for the defaults, or a ``Rewind``; not with ``mic``) lets ``back`` go back (live protocol 9).
     Raises ArgumentError (exit 2), BootError (3), HostTimeout (12) and
     HostError (13: cap full, ALONE, host crash).
     """
@@ -267,6 +274,10 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     mic_src = _check_mic(mic)
     pictures = _check_camera(camera)
     _check_keyboard_text(keyboard_text, state)
+    _check_user(username, birthday, keyboard_text, state)
+    patch_src = _check_patch(patch)
+    rewind_args = _check_rewind(rewind, mic)
+    mods_dir = _check_mods(mods)
     watches = resolve_watch(watch, elf)
     limit = _max_sessions(max_sessions)
     route = route_name()
@@ -296,11 +307,17 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
                   "cheats": str(folder / CHEATS_COPY) if cheats_src else None, "keyboard_text": keyboard_text,
                   "stereo": bool(stereo), "mic": str(folder / MIC_COPY) if mic_src else None,
                   "home": bool(home), "exact_watch": bool(exact_watch),
-                  "camera": [[which, str(folder / CAMERA_DIR / copy_name(data, ".png"))] for which, data in pictures]}
+                  "camera": [[which, str(folder / CAMERA_DIR / copy_name(data, ".png"))] for which, data in pictures],
+                  "username": username, "birthday": list(birthday) if birthday is not None else None,
+                  "patch": str(folder / PATCH_COPY) if patch_src else None,
+                  "mods": str(mods_dir) if mods_dir else None,
+                  "mods_sha256": folder_digest(mods_dir) if mods_dir else None, "rewind": rewind_args}
         if cheats_src is not None:                  # before the holder boots: the emulator reads the file at boot
             _write_private(folder / CHEATS_COPY, cheats_src.read_bytes())
         if mic_src is not None:                     # the holder's emulator converts it at boot
             _write_private(folder / MIC_COPY, mic_src.read_bytes())
+        if patch_src is not None:                   # the holder's emulator applies it at boot
+            _write_private(folder / PATCH_COPY, patch_src.read_bytes())
         if pictures:                                # the holder's emulator reads them at boot
             (folder / CAMERA_DIR).mkdir(mode=0o700)
         for (_, copy), (_, data) in zip(config["camera"], pictures):
@@ -314,7 +331,9 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     session = LiveSession(name, folder, ready)
     old_keys = [(5, "--stereo and --mic")] * bool(stereo or mic_src is not None) + \
                [(6, "--home and --exact-watch")] * bool(home or exact_watch) + \
-               [(8, "--camera")] * bool(pictures)
+               [(8, "--camera")] * bool(pictures) + \
+               [(9, flag) for flag, value in (("--username", username), ("--birthday", birthday), ("--patch", patch),
+                                              ("--mods", mods), ("--rewind", rewind_args)) if value is not None]
     if old_keys and wait:
         try:
             for needed, what in old_keys:                        # a holder of older code ignores these keys: say so
@@ -332,6 +351,72 @@ CHEATS_COPY = "cheats.txt"          # the session folder's copy of ``--cheats FI
 
 
 MIC_COPY = "mic.wav"                # the session folder's copy of ``--mic FILE``; the recipe's replay reads it
+
+
+PATCH_COPY = "patch.bin"            # the session folder's copy of ``--patch FILE`` (IPS or BPS, known by its bytes)
+
+
+def _check_user(username: Optional[str], birthday: Optional[Tuple[int, int]], keyboard_text: Optional[str],
+                state: Any) -> None:
+    """ArgumentError for a user name or birthday ``Emulator`` would refuse, or a name of two lines."""
+    if username is None and birthday is None:
+        return
+    if state is not None:
+        raise ArgumentError("username and birthday cannot be combined with a state: the state carries its own")
+    if birthday is not None:
+        _cfg.encode_birthday(birthday)
+    if username is None:
+        return
+    if keyboard_text is not None:
+        raise ArgumentError("username cannot be combined with keyboard_text: both set the console's user name")
+    _cfg.encode(username, "username")
+    if "\n" in username or "\r" in username:
+        raise ArgumentError("username must be one line")
+
+
+def _check_rewind(rewind: Any, mic: Any) -> Optional[List[int]]:
+    """``[every, keep, max_mb]`` of the session's rewind, or None; ArgumentError for another value or with ``mic``."""
+    if rewind is None or rewind is False:
+        return None
+    options = Rewind() if rewind is True else rewind
+    if not isinstance(options, Rewind):
+        raise ArgumentError(f"rewind must be True or a Rewind(), got {rewind!r}")
+    if mic is not None:
+        raise ArgumentError("rewind does not go with mic: a replay would hear other sound")
+    return [options.every, options.keep, options.max_mb]
+
+
+def _parse_rewind(text: Optional[str]) -> Any:
+    """``--rewind`` (the defaults) or ``--rewind=EVERY,KEEP,MB``."""
+    if text is None:
+        return None
+    if not text:
+        return True
+    try:
+        every, keep, max_mb = (int(word) for word in text.split(","))
+    except ValueError:
+        raise ArgumentError(f"--rewind takes EVERY,KEEP,MB (three integers), got {text!r}") from None
+    return Rewind(every, keep, max_mb)
+
+
+def _check_patch(patch: Any) -> Optional[Path]:
+    """The resolved patch file, or None; ArgumentError for a path that is not a file."""
+    if patch is None:
+        return None
+    path = Path(patch).resolve()
+    if not path.is_file():
+        raise ArgumentError(f"patch {patch} is not a file")
+    return path
+
+
+def _check_mods(mods: Any) -> Optional[Path]:
+    """The resolved mods folder, or None; ArgumentError for a path that is not a folder."""
+    if mods is None:
+        return None
+    path = Path(mods).resolve()
+    if not path.is_dir():
+        raise ArgumentError(f"mods {mods} is not a folder")
+    return path
 
 
 def _check_mic(mic: Any) -> Optional[Path]:
@@ -693,13 +778,16 @@ class LiveSession:
 
     def _need_flag_protocol(self) -> None:
         """A session started with ``--stereo`` or ``--mic`` whose HOLDER reports a protocol below 5, or with ``--camera``
-        and below 8, gets the restart message. The holder's own ``ready.json`` is read (``session.json`` is written by the new client and always says
+        and below 8, or with a protocol 9 start flag and below 9, gets the restart message. The holder's own ``ready.json`` is read (``session.json`` is written by the new client and always says
         5); a holder still booting has no ``ready.json`` yet, and ``start`` has already checked a waited start."""
         config = _read_json(self.folder / "session.json") or {}
         if config.get("stereo") or config.get("mic"):
             _require_protocol(_read_json(self.folder / "ready.json") or config, "--stereo and --mic", 5)
         if config.get("camera"):
             _require_protocol(_read_json(self.folder / "ready.json") or config, "--camera", 8)
+        for key in ("username", "birthday", "patch", "mods", "rewind"):
+            if config.get(key) is not None:
+                _require_protocol(_read_json(self.folder / "ready.json") or config, f"--{key}", 9)
 
     def _new_op(self, op: str, args: Dict[str, Any], what: str, wait: float = CALL_WAIT_S,
                 timeout: Optional[float] = None, needed: int = 2) -> Dict[str, Any]:
@@ -852,6 +940,96 @@ class LiveSession:
         reply = self._nfc_reply("state")
         _raise_for_error(reply)
         return NfcState(reply["state"], reply["tag_on"])
+
+    def set(self, values: Mapping[str, Any]) -> Dict[str, Any]:
+        """Change small controls from the next frame on: ``{"lid": "closed", "battery": 1}``, the keys and values of
+        ``run --set`` (``"cheat:NAME"``, ``"freeze:TARGET"``; a bool is on or off, bytes are a freeze's hex, a tuple or
+        list is joined with commas, an empty one is ``none``). All are
+        checked before the first is applied. Returns the reply (``applied``, ``frame``). Protocol 9."""
+        def word(value: Any) -> str:
+            if isinstance(value, bool):
+                return "on" if value else "off"
+            if isinstance(value, (tuple, list)):
+                return ",".join(map(str, value)) or "none"
+            return value.hex() if isinstance(value, (bytes, bytearray)) else str(value)
+
+        reply = self._set_reply([f"{key}={word(value)}" for key, value in values.items()])
+        _raise_for_error(reply)
+        return reply
+
+    def _set_reply(self, pairs: Sequence[str]) -> Dict[str, Any]:
+        return self._new_op("set", {"pairs": list(pairs)}, "set", needed=9)
+
+    def record(self, path: Any, *, screens: Optional[str] = None, every: Optional[int] = None,
+               audio: bool = True) -> Dict[str, Any]:
+        """Record the screens and sound to ``path`` over the calls that follow (``Emulator.record``), until
+        ``record_stop()`` or the session's end. Protocol 9."""
+        reply = self._record_reply(path, screens, every, audio)
+        _raise_for_error(reply)
+        return reply
+
+    def record_stop(self) -> Dict[str, Any]:
+        """Finish the film; the reply has ``path``, ``audio_path`` and ``frames_recorded``. Protocol 9."""
+        reply = self._new_op("record", {"stop": True}, "record", needed=9)
+        _raise_for_error(reply)
+        return reply
+
+    def _record_reply(self, path: Any, screens: Optional[str], every: Optional[int], audio: bool) -> Dict[str, Any]:
+        args: Dict[str, Any] = {"path": str(Path(path).resolve()), "audio": audio}
+        args.update((key, value) for key, value in (("screens", screens), ("every", every)) if value is not None)
+        return self._new_op("record", args, "record", needed=9)
+
+    def back(self, frames: int) -> Dict[str, Any]:
+        """Go back ``frames`` frames in this recipe segment (``Emulator.back``); the recipe forgets what came after.
+        The reply has ``frame``, ``segment`` and ``stale``. The session needs ``rewind``. Protocol 9."""
+        reply = self._back_reply(frames)
+        _raise_for_error(reply)
+        return reply
+
+    def _back_reply(self, frames: int) -> Dict[str, Any]:
+        return self._new_op("back", {"frames": frames}, "back", needed=9)
+
+    def backtrace(self, tid: Optional[int] = None, *, limit: int = 64) -> Tuple[Frame, ...]:
+        """The calls that led to where thread ``tid`` is now, innermost first (``Emulator.backtrace``). Protocol 9."""
+        reply = self._backtrace_reply(tid, limit)
+        _raise_for_error(reply)
+        return tuple(Frame(**row) for row in reply["backtrace"])
+
+    def _backtrace_reply(self, tid: Optional[int], limit: int) -> Dict[str, Any]:
+        args: Dict[str, Any] = {"limit": limit}
+        if tid is not None:
+            args["tid"] = tid
+        return self._new_op("backtrace", args, "backtrace", needed=9)
+
+    def textures(self, path: Any = None) -> Dict[str, Any]:
+        """Save the frame's textures as one PNG (``Gpu.save_textures``), at ``path`` or beside the shots. The watch must
+        be on (``set({"textures": True})``, then a frame). The reply has ``path``, ``drawn``, ``skipped`` and
+        ``dropped``. Protocol 9."""
+        reply = self._view_reply("textures", path)
+        _raise_for_error(reply)
+        return reply
+
+    def depth(self, path: Any = None) -> Dict[str, Any]:
+        """Save the frame's depth target as a grey PNG (``Gpu.depth_image``), at ``path`` or beside the shots; the watch
+        as for ``textures``. The reply has ``path``, ``size``, ``bits``, ``smallest`` and ``largest``. Protocol 9."""
+        reply = self._view_reply("depth", path)
+        _raise_for_error(reply)
+        return reply
+
+    def _view_reply(self, op: str, path: Any) -> Dict[str, Any]:
+        return self._new_op(op, {} if path is None else {"path": str(Path(path).resolve())}, op, needed=9)
+
+    def stems(self, folder: Any, frames: int = 600) -> Dict[str, Any]:
+        """Write ``mix.wav`` and one WAV per voice heard in the next ``frames`` frames into ``folder``
+        (``Voices.stems``); the app is then back at this moment, plus the frames a state save drains. Not with
+        ``rewind``. The reply has ``folder``, ``mix``, ``files``, ``rate``, ``frames``, ``rest`` and ``clipped``.
+        Protocol 9."""
+        reply = self._stems_reply(folder, frames)
+        _raise_for_error(reply)
+        return reply
+
+    def _stems_reply(self, folder: Any, frames: int) -> Dict[str, Any]:
+        return self._new_op("stems", {"folder": str(Path(folder).resolve()), "frames": frames}, "stems", needed=9)
 
     def shot(self) -> Dict[str, Any]:
         """A shot of the frame now (exit 2 before any frame ran)."""
@@ -1197,14 +1375,16 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
     """Run one verb and return its reply dict (with ``exit_code``)."""
     verb = args.verb
     if verb == "start":
-        from ._cli import camera_map
+        from ._cli import camera_map, parse_birthday
         session = start(args.name, args.app, sd_seed=args.sd_seed, sd_files=args.sd_file, sd_links=args.sd_link,
                         link_min=None if args.link_min is None else int(args.link_min * 1024 * 1024), state=args.state,
                         idle_min=args.idle, exact=False if args.no_exact else None, fault=args.fault, log=args.log,
                         max_sessions=args.max, slot_wait=args.slot_wait, boot_timeout=args.boot_timeout,
                         wait=not args.no_wait, elf=args.elf, watch=args.watch, motion=args.motion, cheats=args.cheats,
                         keyboard_text=args.keyboard_text, stereo=args.stereo, mic=args.mic, home=args.home,
-                        exact_watch=args.exact_watch, camera=camera_map(args.camera) or None)
+                        exact_watch=args.exact_watch, camera=camera_map(args.camera) or None, username=args.username,
+                        birthday=parse_birthday(args.birthday), patch=args.patch, mods=args.mods,
+                        rewind=_parse_rewind(args.rewind))
         return {"ok": True, "exit_code": 0, "op": "start", **{"name": args.name}, **session.ready}
     if verb == "list":
         return {"ok": True, "exit_code": 0, "op": "list",
@@ -1251,6 +1431,24 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
         return session._new_op("search", _search_args(args), "search", needed=3)
     if verb == "reset":
         return session._new_op("reset", {"shot": args.shot}, "reset", needed=3)
+    if verb == "set":
+        return session._set_reply(args.pairs)
+    if verb == "record":
+        if args.stop == (args.file is not None):
+            raise ArgumentError("record takes FILE to start, or --stop")
+        if args.stop:
+            return session._new_op("record", {"stop": True}, "record", needed=9)
+        return session._record_reply(args.file, args.screens, args.every, not args.no_audio)
+    if verb == "back":
+        return session._back_reply(args.frames)
+    if verb == "backtrace":
+        return session._backtrace_reply(args.tid, args.limit)
+    if verb in ("textures", "depth"):
+        return session._view_reply(verb, args.file)
+    if verb == "stems":
+        return session._stems_reply(args.dir, args.frames)
+    if verb == "status":
+        return session.call("status")
     if verb == "camera":
         return session._camera_reply(None if args.file == "none" else args.file, args.which)
     if verb == "nfc":
@@ -1313,7 +1511,7 @@ def usage_error_reply(text: str, plain: bool) -> str:
 
 def add_parser(sub: Any) -> None:
     """Add the ``live`` subparser tree to ``sub`` (the subparsers action of ``_cli.build_parser``)."""
-    from ._cli import _bounded, _positive_int
+    from ._cli import _bounded, _positive_int, add_boot_flags
     live = sub.add_parser("live", help="live sessions: an emulator that stays open between calls",
                           description="Live sessions (docs/USING.md section 2b). JSON by default; --plain prints lines.")
     verbs = live.add_subparsers(dest="verb", required=True, metavar="VERB")
@@ -1358,6 +1556,9 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--home", action="store_true", help="let the home step press HOME (protocol 6; USING 2b)")
     p.add_argument("--exact-watch", action="store_true", help="boot with exact watchpoints, a stop at the access itself (protocol 6; USING 2b)")
     p.add_argument("--keyboard-text", metavar="TEXT", help="the text the app's keyboard returns, 1 to 10 characters (not with --state)")
+    add_boot_flags(p)
+    p.add_argument("--rewind", nargs="?", const="", metavar="EVERY,KEEP,MB",
+                   help="save points so that live back can go back; bare for Emulator's defaults (protocol 9)")
     p = verb("wait", "wait until a session is ready")
     p.add_argument("--timeout", type=float, metavar="S", help="give up after S seconds (exit 12)")
     p = verb("do", "run steps: press A 6; hold B 30; wait 10; touch 100 80; shot (docs/USING.md 2b)")
@@ -1398,6 +1599,28 @@ def add_parser(sub: Any) -> None:
     p = verb("reset", "reset the guest (the SD card is snapshotted and a new recipe segment starts; protocol 3)")
     p.add_argument("--shot", action="store_true", help="run one frame after the reset and shoot it")
     embed_flag(p)
+    p = verb("set", "change small controls from the next frame on: lid, battery, charging, adapter, power, slider, "
+                    "steps, mute, cheat:NAME, freeze:TARGET, textures (protocol 9)")
+    p.add_argument("pairs", nargs="+", metavar="KEY=VALUE", help="one word each, cut at its last =")
+    p = verb("record", "record the screens and sound over the calls that follow (protocol 9)")
+    p.add_argument("file", nargs="?", metavar="FILE", help=".mp4 .mkv .mov .webm need ffmpeg; .png needs none")
+    p.add_argument("--stop", action="store_true", help="finish the film")
+    p.add_argument("--screens", metavar="S", help="which screens (as Emulator.record; default both)")
+    p.add_argument("--every", type=int, metavar="N", help="keep every Nth frame")
+    p.add_argument("--no-audio", action="store_true", help="no sound")
+    p = verb("backtrace", "the calls that led to where a thread is now (also at a stop; protocol 9)")
+    p.add_argument("--tid", type=int, metavar="T", help="the thread (default: as regs)")
+    p.add_argument("--limit", type=int, default=64, metavar="N", help="at most N calls (default 64)")
+    p = verb("back", "go back FRAMES frames; the recipe forgets what came after (needs start --rewind; protocol 9)")
+    p.add_argument("frames", type=int, metavar="FRAMES")
+    p = verb("textures", "save the frame's textures as one PNG (needs set textures=on, then a frame; protocol 9)")
+    p.add_argument("file", nargs="?", metavar="FILE", help="the PNG (default: beside the shots)")
+    p = verb("depth", "save the frame's depth target as a grey PNG (needs set textures=on, then a frame; protocol 9)")
+    p.add_argument("file", nargs="?", metavar="FILE", help="the PNG (default: beside the shots)")
+    p = verb("stems", "one WAV per voice heard in the next frames, and mix.wav (not with start --rewind; protocol 9)")
+    p.add_argument("dir", metavar="DIR", help="the folder for the files; it must not hold a mix.wav")
+    p.add_argument("--frames", type=int, default=600, metavar="N", help="frames of each pass, 1..36000 (default 600)")
+    p = verb("status", "the session's frame, protocol, stop, and the small controls as they are now")
     p = verb("camera", "change what the guest's cameras show from the next frame on (protocol 8; USING 12e)")
     p.add_argument("file", metavar="FILE|none", help="a PNG file, or none for black")
     p.add_argument("--which", choices=WHICH, default="all", help="the lenses that show it (default all)")

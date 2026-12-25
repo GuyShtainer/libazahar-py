@@ -9,6 +9,7 @@ import shutil
 import subprocess
 from collections import defaultdict
 from pathlib import Path
+from typing import Dict, List, Tuple
 
 import pytest
 
@@ -37,6 +38,34 @@ def _tool(name: str) -> str:
 
 def _run(name: str, *args: str, stdin: str = "") -> str:
     return subprocess.run([_tool(name), *args], input=stdin, capture_output=True, text=True, check=True).stdout
+
+
+def app_chain(listing: str) -> List[Tuple[str, int]]:
+    """The test app's functions from ``hooks_frame`` out to ``main``, each with the size of its frame, as they are in
+    this build: the compiler may put ``run_hooks`` into its caller, and frame sizes follow the sources."""
+    calls: Dict[str, str] = {}                          # function -> the first that calls it
+    sizes: Dict[str, int] = {}
+    name, prologue = "", False
+    for line in listing.splitlines():
+        head = re.match(r"^[0-9a-f]+ <([^>]+)>:$", line)
+        if head:
+            name, prologue = head[1], True
+            sizes[name] = 0
+            continue
+        call = re.search(r"\tbl\t[0-9a-f]+ <([^>+]+)>", line)
+        if call:
+            calls.setdefault(call[1], name)
+            prologue = False
+        pushed, taken = re.search(r"\tpush\t\{([^}]+)\}", line), re.search(r"\tsub\tsp, sp, #(\d+)", line)
+        if prologue and pushed:
+            sizes[name] += 4 * len(pushed[1].split(","))
+        elif prologue and taken:
+            sizes[name] += int(taken[1])
+    chain = ["hooks_frame"]
+    while chain[-1] != "main":
+        chain.append(calls[chain[-1]])
+        assert len(chain) < 8, chain
+    return [(one, sizes[one]) for one in chain]
 
 
 @pytest.fixture(scope="module")

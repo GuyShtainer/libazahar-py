@@ -179,7 +179,8 @@ printf '#!/bin/sh\nexec x86_64-w64-mingw32-gcc-ar-posix "$@"\n' >build-core/tool
 chmod +x build-core/toolbin/x86_64-w64-mingw32.static-gcc-ar
 export PATH="$ROOT/build-core/toolbin:$PATH"
 { echo EXPORTS; grep -v '^#' "$TREE/src/citra_libretro/libretro.osx.def" | sed 's/^_//'; } >build-core/libretro.win.def
-[ "$(grep -c lazpy_ build-core/libretro.win.def)" -eq 21 ] || die "libretro.win.def does not hold the 21 lazpy_ exports (read_memory, write_memory, movie_play, threads, exact_inputs, fault, break, stop, step, regs, set_reg, watch, camera_frame, nfc_place, nfc_remove, nfc_state, nfc_read, net_enable, net_take, net_put, net_state)"
+DIFF="$(grep '^lazpy_' build-core/libretro.win.def | python3 -I tools/core_exports.py --compare)" \
+  || die "libretro.win.def does not hold the exports of core/EXPORTS; $DIFF"
 # mingw-w64 13: fstat() takes `struct stat*`, but common/file_util.cpp:551-552 (libretro branch) passes a `_stat64` (MSVC builds
 # get `#define fstat _fstat64` there). A force-included C++ overload fixes that one call and leaves every other file's fstat
 # alone (a global -Dfstat broke fmt and boost). C++ only; no source patch.

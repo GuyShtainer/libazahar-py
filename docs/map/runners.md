@@ -14,6 +14,10 @@ RUNNER=azhost tests/gate-b.sh                    # step B's gate through azhost 
 build/azhost run <app.3dsx> --sys runs/x/sys --out runs/x/out --frames 600 --shot 300,600
 make test-host                                   # pure host modules, seconds: "test-host: 307743 checks, 0 failed"
 build/azhost layout                              # the ABI table, also checked by the check target
+make testapp testapp-tone                        # the apps of the phase 25 system checks (keys sys=, sys_refuse=1, sys_allow_at=, cube=1; tone app: voices=2)
+make test-sleep-rule                             # patch 0040's sleep rule in C++; set AZ_SRC to the patched source
+python3 -I tools/core_exports.py --check         # the .def of patch 0026 matches core/EXPORTS (--patch rewrites it)
+python3 -m pytest -q tests/python/test_p25_controls.py   # the system controls in Python and in rewind, no emulator
 ```
 
 Step C's gate, a few minutes, needs our core and build/testapp.3dsx; run it in the background and wait on the rc file

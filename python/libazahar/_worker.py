@@ -354,6 +354,98 @@ def _op_watch(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> int:
     return int(count.value)
 
 
+def _op_lid_set(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    (is_open,) = args
+    _host.call(lib, "azh_lid_set", is_open)
+
+
+def _op_lid_get(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> int:
+    """1 open, 0 closed."""
+    return _host.call(lib, "azh_lid_get")
+
+
+def _op_battery_set(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    """``(level, charging, adapter)``; -1 leaves that value."""
+    level, charging, adapter = args
+    _host.call(lib, "azh_battery_set", level, charging, adapter)
+
+
+def _op_battery_get(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, int, int]:
+    out = (ctypes.c_int32 * 3)()
+    _host.call(lib, "azh_battery_get", out)
+    return int(out[0]), int(out[1]), int(out[2])
+
+
+def _op_power_press(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    _host.call(lib, "azh_power_press")
+
+
+def _op_voice_mask(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    (muted,) = args
+    _host.call(lib, "azh_voice_mask", muted)
+
+
+def _op_voice_table(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> bytes:
+    """The voice rows as they are, 40 words for each."""
+    words, rows = 40, 24
+    out = (ctypes.c_uint32 * (words * rows))()
+    written = _host.call(lib, "azh_voice_table", out, words, rows)
+    return bytes(out)[: written * words * 4]
+
+
+def _op_tex_watch(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    (on,) = args
+    _host.call(lib, "azh_tex_watch", on)
+
+
+def _op_tex_list(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[bytes, int]:
+    """``(rows, dropped)``: the listed rows as they are, 16 words for each (the core lists at most 1024)."""
+    words, rows = 16, 1024
+    out, dropped = (ctypes.c_uint32 * (words * rows))(), ctypes.c_uint32(0)
+    written = _host.call(lib, "azh_tex_list", out, words, rows, ctypes.byref(dropped))
+    return bytes(out)[: written * words * 4], int(dropped.value)
+
+
+def _op_read_phys(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> bytes:
+    addr, length = args
+    out = (ctypes.c_uint8 * length)()
+    _host.call(lib, "azh_read_phys", addr, out, length)
+    return bytes(out)
+
+
+def _op_slider(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    (percent,) = args
+    _host.call(lib, "azh_slider", percent)
+
+
+def _op_steps(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    total, per_hour = args
+    _host.call(lib, "azh_steps", total, per_hour)
+
+
+def _op_cycles(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> int:
+    out = ctypes.c_uint64(0)
+    _host.call(lib, "azh_cycles", ctypes.byref(out))
+    return int(out.value)
+
+
+def _op_cheat_count(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> int:
+    return _host.call(lib, "azh_cheat_count")
+
+
+def _op_cheat_get(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[bytes, int]:
+    """``(name, on)`` of cheat ``args[0]``; a name longer than 1023 bytes is cut."""
+    (index,) = args
+    name, on = (ctypes.c_uint8 * 1024)(), ctypes.c_int32(0)
+    _host.call(lib, "azh_cheat_get", index, name, len(name), ctypes.byref(on))
+    return bytes(name).split(b"\0", 1)[0], int(on.value)
+
+
+def _op_cheat_set(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    index, on = args
+    _host.call(lib, "azh_cheat_set", index, on)
+
+
 def _op_stats(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Dict[str, Any]:
     return _stats(lib)
 
@@ -370,7 +462,12 @@ _OPS = {"start": _op_start, "run": _op_run, "audio_start": _op_audio_start, "aud
         "threads": _op_threads, "regs": _op_regs, "set_reg": _op_set_reg, "step": _op_step, "break": _op_break,
         "watch": _op_watch, "mic_feed": _op_mic_feed, "mic_info": _op_mic_info, "camera": _op_camera,
         "nfc_place": _op_nfc_place, "nfc_remove": _op_nfc_remove, "nfc_read": _op_nfc_read, "nfc_state": _op_nfc_state,
-        "reset": _op_reset, "probe": _op_probe, "stats": _op_stats, "close": _op_close}
+        "reset": _op_reset, "probe": _op_probe, "stats": _op_stats, "close": _op_close,
+        "lid_set": _op_lid_set, "lid_get": _op_lid_get, "battery_set": _op_battery_set,
+        "battery_get": _op_battery_get, "power_press": _op_power_press, "voice_mask": _op_voice_mask,
+        "voice_table": _op_voice_table, "tex_watch": _op_tex_watch, "tex_list": _op_tex_list,
+        "read_phys": _op_read_phys, "slider": _op_slider, "steps": _op_steps, "cycles": _op_cycles,
+        "cheat_count": _op_cheat_count, "cheat_get": _op_cheat_get, "cheat_set": _op_cheat_set}
 
 
 def _flush_std() -> None:

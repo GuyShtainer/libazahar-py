@@ -98,7 +98,7 @@ A verb only where a session gains something. **One verb `set` for all small cont
 **Recipe.**
 - Every `set` pair except `textures` writes `# set-at: FRAME KEY=VALUE` (FRAME = the first that sees it, as `camera-at`), and the printed command gets `--set FRAME:KEY=VALUE`.
 - `--username`, `--birthday`, `--patch` and `--mods` get a header line and their flag in the printed command. Patch and mods carry a digest, with a caveat line when the file is gone or changed (as `_hash_caveat` does for the app).
-- A new segment (load, reset) starts with the kept values: battery, charging, adapter, slider, steps, mute, cheats, freezes at frame 1; after a load the lid comes from the state. One pure function computes them **from the recipe's own lines** (header and `set-at` up to a frame); `back` uses it too, so nothing is kept twice.
+- A new segment (load, reset) starts with the kept values: battery, charging, adapter, slider, steps, mute, cheats, freezes at frame 1; the lid is never kept: after a load it is the state's, after a reset it is open. One pure function computes them **from the recipe's own lines** (header and `set-at` up to a frame); `back` uses it too, so nothing is kept twice.
 - `stems` drains frames like `save-state` and writes the same `drain` comment. `record` and the viewers do not touch the guest and write nothing.
 - **A rewind point can drain frames in the middle of a `do`** [C `_rewind.py` `_save`]. The holder keeps the `Part`s of each run through a small cutter; a gap before or between parts is drained frames. It writes a `drain` line for the gap and moves the later records of that `do` by its length, so frame numbers stay true. Such a recipe carries the caveat that exists.
 

@@ -23,6 +23,11 @@ typedef struct {
     uint32_t home;         // 0 = off; 1 = HOME presses are rejected and logged; 2 = aptHook logs suspend/restore (laz-1300)
     uint32_t bp;           // 0 = off; 1 = call the breakpoint targets at frame 120; 2 = also a core-1 thread (laz-1300)
     uint32_t watch;        // 0 = off; 1 = store watch_word at frame 150, read it back at frame 160; 2 = also the w2 sites at frame 170 (laz-1300)
+    uint32_t sys;          // 0 = off; N = log one "sys" line every N frames, and log sleep, wake and exit (lazpy.6)
+    uint32_t sys_refuse;   // 0 = off; 1 = aptSetSleepAllowed(false) at start
+    uint32_t sys_allow_at; // 0 = off; N = aptSetSleepAllowed(true) at frame N
+    uint32_t cube;         // 0 = off; 1 = draw a cube-mapped quad in the 3D scene
+    uint32_t view;         // 0 = off; 1 = draw the 14 texture quads and two depth quads in the 3D scene
     uint32_t error_count;  // number of bad lines (recorded in error_line)
     uint32_t error_line[LAZ_CONTROL_MAX_LINES + 1];  // 1-based line numbers
 } laz_control;
@@ -35,7 +40,7 @@ void control_defaults(laz_control *ctl);
 // keeps the default for that line.
 uint32_t control_parse(const char *text, uint32_t len, laz_control *ctl);
 
-// The enabled hook keys of `ctl` as a comma list in fixed order (cheatword,kbd,motion,stereo,mic,home,bp,watch) into buf;
+// The enabled hook keys of `ctl` as a comma list in fixed order (cheatword,kbd,motion,stereo,mic,home,bp,watch,sys,sys_refuse,sys_allow_at,cube,view) into buf;
 // "" when none. Returns the length, or 0 when buf is NULL or cap is too small (buf then holds "" if cap > 0).
 uint32_t control_hooks(const laz_control *ctl, char *buf, uint32_t cap);
 

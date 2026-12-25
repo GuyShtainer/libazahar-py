@@ -100,6 +100,21 @@ static int apply_line(const char *line, uint32_t n, laz_control *ctl)
     if (key_is(line, klen, "watch")) {
         return parse_number(val, vlen, 1, 2, &ctl->watch);
     }
+    if (key_is(line, klen, "sys")) {
+        return parse_number(val, vlen, 1, 1000000u, &ctl->sys);
+    }
+    if (key_is(line, klen, "sys_refuse")) {
+        return parse_number(val, vlen, 1, 1, &ctl->sys_refuse);
+    }
+    if (key_is(line, klen, "sys_allow_at")) {
+        return parse_number(val, vlen, 1, 1000000u, &ctl->sys_allow_at);
+    }
+    if (key_is(line, klen, "cube")) {
+        return parse_number(val, vlen, 1, 1, &ctl->cube);
+    }
+    if (key_is(line, klen, "view")) {
+        return parse_number(val, vlen, 1, 1, &ctl->view);
+    }
     return 0;
 }
 
@@ -164,7 +179,8 @@ uint32_t control_hooks(const laz_control *ctl, char *buf, uint32_t cap)
         const char *name;
     } hooks[] = {{ctl->cheatword, "cheatword"}, {ctl->kbd, "kbd"}, {ctl->motion, "motion"},
                  {ctl->stereo, "stereo"}, {ctl->mic, "mic"}, {ctl->home, "home"}, {ctl->bp, "bp"},
-                 {ctl->watch, "watch"}};
+                 {ctl->watch, "watch"}, {ctl->sys, "sys"}, {ctl->sys_refuse, "sys_refuse"},
+                 {ctl->sys_allow_at, "sys_allow_at"}, {ctl->cube, "cube"}, {ctl->view, "view"}};
     uint32_t len = 0;
     for (uint32_t i = 0; i < sizeof(hooks) / sizeof(hooks[0]); i++) {
         if (!hooks[i].on) {

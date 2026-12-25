@@ -473,6 +473,28 @@ static void remove_dirs(const char *dir)
     check(rmdir(dir) == 0, "the temp folder is empty at the end");
 }
 
+/* the core's sentence for an encrypted file is replaced where it arrives: at a boot, a reset and the first frame */
+static void test_boot_message(void)
+{
+    static const char raw[] = "This ROM is encrypted and must be decrypted before use with Azahar.";
+    static const char ours[] = "game.3ds is encrypted. libazahar runs unencrypted homebrew only.";
+    struct retro_message m = { raw, 60 };
+    int i;
+
+    azh__state_note_app("/no/such/game.3ds");
+    for (i = 0; i < 4; i++) {                   /* a boot, a reset, the first frame, a running app */
+        azh_g.phase = i == 0 ? AZH_PH_OPEN : AZH_PH_BOOTED;
+        azh_g.in_reset = i == 1;
+        azh_g.first_run_done = i != 2;
+        azh_g.last_msg[0] = '\0';
+        check(azh_env(RETRO_ENVIRONMENT_SET_MESSAGE, &m) && strcmp(azh_g.last_msg, i < 3 ? ours : raw) == 0,
+              i < 3 ? "a load's message is ours" : "a running app's message is kept");
+    }
+    azh_g.in_reset = 0;
+    azh_g.boot_failed = 0;
+    azh_g.last_msg[0] = '\0';
+}
+
 int main(int argc, char **argv)
 {
     char dir[FAKE_TMP_CAP];
@@ -501,6 +523,7 @@ int main(int argc, char **argv)
     test_reset();
     test_raw_load();
     test_slot_load(dir);
+    test_boot_message();
     remove_dirs(dir);
     printf("test-netrun: %d checks, %d failed\n", checks, failed);
     return failed == 0 ? 0 : 1;
