@@ -6,6 +6,8 @@ As of: 2026-12-25 18:07 (main loop; v1.8.0 is public since 2026-12-25 13:39, tag
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
+| laz-3000 step 4: live verbs, `run --calls`, protocol 10, guide, row V1 | worktree p30 | a146774197f3b5330 | report at /tmp/libazahar-py-p30-step4-report.md |
+| laz-3000 row S1 on a quiet Mac (runs/p30/s1q.sh, result in runs/p30/s1q/out.log) | runs/p30/s1q | main | one quiet run is judged, or 08:00 |
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.
@@ -15,7 +17,7 @@ Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's t
 4. laz-1900: M1, saving a state on a quiet Mac, is the one open row; it is taken with row O1 of phase 30.
 
 ## Waiting on Guy (only what blocks a step above)
-- Nothing now.
+- Publishing 1.9.0 (laz-3100): his own word, asked when the files are staged. The push of `release-1.9.0` has his yes (2026-12-25), on the conditions in item 3000.
 
 ## Pointers
 - Items: docs/status/lazpy/1-in-progress/ (500, 1900, 3000); the release: docs/status/lazpy/5-done/2700-phase-27-release-1-8-0.md; a fault in 1.8.0: docs/plans/phase-27.md section 8, "After publishing"
