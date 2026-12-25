@@ -1,6 +1,6 @@
 """Lane p22-D (laz-2200), no emulator: ``_disasm.disassemble`` over the ``.text`` of ``build/testapp.elf``.
 
-Row U2 of docs/plans/phase-22.md. objdump judges addresses and sizes; the two texts are typed.
+Row U2 of docs/plans/phase-22.md. objdump judges addresses and sizes; the instruction's text is typed.
 """
 from __future__ import annotations
 
@@ -45,7 +45,8 @@ def test_u2_code_literals_thumb_and_patched_bytes(elf_path):  # noqa: F811
         assert [(one.addr, one.size) for one in found[name]] == expected, name
     assert len(found["bp_target"]) == 9
     assert found["bp_target"][2].text == "add r3, r3, #0x64"
-    assert found["bp_target"][-1].text == f".word 0x{symbols['__bss_start__'].addr:08x}"
+    literal = re.search(r"\t\.word\t(0x[0-9a-f]{8})", _run("objdump", "-d", "--disassemble=bp_target", str(elf_path)))
+    assert found["bp_target"][-1].text == f".word {literal[1]}"
 
 
 def test_u2_outside_text_the_caller_chooses_the_mode(elf_path):  # noqa: F811

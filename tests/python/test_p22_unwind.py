@@ -18,7 +18,7 @@ from libazahar._lines import Lines
 from libazahar.elf import _sections
 from libazahar.errors import ArgumentError, GuestMemoryError
 from libazahar.results import Registers
-from test_p22_code import _CALL, ELF, _run
+from test_p22_code import _CALL, ELF, _run, app_chain
 
 _FDE = re.compile(r" FDE cie=\S+ pc=([0-9a-f]+)\.\.")
 STACK = 0x0FFF0000
@@ -170,16 +170,18 @@ def _made_stack(code: Code, listing: str) -> MadeStack:
     record = _return_after(listing, code, "record_fmt_bp", "<snprintf>")
     thumb = _return_after(listing, code, "bp_thumb", "<bp_thumb_leaf>") | 1
     ctru_exit = _symbol(code, "__ctru_exit")
-    # For each frame but the last, from the prologues of record_fmt_bp, bp_thumb, _svfprintf_r, snprintf, hooks_frame,
-    # run_hooks and main: (the return address it saved, its size, how far below its top that address lies).
+    app = app_chain(listing)
+    callers = [name for name, _size in app[1:]]
+    # For each frame but the last, from the prologues of record_fmt_bp, bp_thumb, _svfprintf_r, snprintf and the app's
+    # own functions: (the return address it saved, its size, how far below its top that address lies).
     chain = [(thumb, 24, 4),
              (behind_table, 4, 4),
              (_return_after(listing, code, "snprintf", "<_svfprintf_r>"), 792, 4),
              (record, 152, 12),
              (_return_after(listing, code, "hooks_frame", "<record_fmt_bp>"), 24, 4),
-             (_return_after(listing, code, "run_hooks", "<hooks_frame>"), 552, 4),
-             (_return_after(listing, code, "main", "<run_hooks>"), 576, 4),
-             (ctru_exit, 312, 4)]
+             *((_return_after(listing, code, caller, f"<{name}>"), size, 4)
+               for (name, size), caller in zip(app, callers)),
+             (ctru_exit, app[-1][1], 4)]
     memory = Memory(code)
     top = STACK
     for value, size, distance in chain:
@@ -195,12 +197,13 @@ def _made_stack(code: Code, listing: str) -> MadeStack:
 
 def test_walk_of_a_made_stack(code: Code, listing: str) -> None:
     memory, start, real, record = _made_stack(code, listing)
+    app = [name for name, _size in app_chain(listing)]
     frames = _unwind.walk(memory.read, _registers(start, STACK, 0), code, None, 64)
     assert [frame.pc for frame in frames] == [start] + real
     assert [frame.function for frame in frames] == [
-        "record_fmt_bp", "bp_thumb", "_svfprintf_r", "snprintf", "record_fmt_bp", "hooks_frame", "run_hooks", "main"]
-    assert [frame.how for frame in frames] == ["pc", "cfi", "prologue", "prologue", "prologue", "cfi", "cfi", "cfi"]
-    assert [frame.guessed for frame in frames] == [False] * 3 + [True] * 5
+        "record_fmt_bp", "bp_thumb", "_svfprintf_r", "snprintf", "record_fmt_bp", *app]
+    assert [frame.how for frame in frames] == ["pc", "cfi", "prologue", "prologue", "prologue"] + ["cfi"] * len(app)
+    assert [frame.guessed for frame in frames] == [False] * 3 + [True] * (2 + len(app))
     assert _unwind.walk(memory.read, _registers(start, STACK, 0), code, None, 3) == frames[:3]
 
     scanned = _unwind.walk(memory.read, _registers(start, STACK, 0), None, None, 64)
