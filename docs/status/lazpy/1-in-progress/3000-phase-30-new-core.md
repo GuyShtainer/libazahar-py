@@ -31,6 +31,7 @@ The test plan of section 4.5 passes on the Mac release core and the PC dev core;
   On it: C1 to C4 4 passed, C5 and D1 passed, `draw_drop` turns D1 red; the 43 test files that touch the changed code 702 passed, 41 skipped, 3 failed, and those 3 (C1 to C3) passed after `make testapp`.
 - 2026-12-25 18:24 step 3, PC half (ade74dab on `p30`), step 3 is done: joined dev core with faults on, without 0037, built on the PC by `runs/p30/pcdev/up/job.sh` (log `runs/p30/pcdev/job.log`; 39 patches, 0 rejects; 44 exports match core/EXPORTS; host builds, abi=13; one boot ok). C1 to C5 and D1: 10 passed on Windows.
   Core: `C:/lazpy/w/p30/build-dev/azahar_lazpy_dev.dll` (sha256 dd5991d8...), job files in D:/lazpy/p8/p30-dev and p30look; both PC folders go when 1.9.0 is public. S2 and S4 run there only if 0037 comes in, after a rebuild.
+- 2026-12-25 21:12 row S1: three tries (19:08, 20:43, 21:12), all "loaded", so thrown away unread; `p30-0037` is still not judged. Each started just under the limit (load 5.6 to 6.0) and went over it once the run's own work was added. The Mac idles at 5 to 6 because the VS Code C++ helper (cpptools), a VS Code helper, suggestd and the macOS storage scan each hold about one core for hours. The limit stays 6. Waiting again is useless until those are gone: then run `runs/p30/s1q.sh` again, on an idle load of about 4 or less.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-3.md` section 4

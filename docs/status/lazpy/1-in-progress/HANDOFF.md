@@ -6,11 +6,10 @@ As of: 2026-12-25 18:07 (main loop; v1.8.0 is public since 2026-12-25 13:39, tag
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-3000 row S1 again on a quiet Mac (runs/p30/s1q.sh, result in runs/p30/s1q/out.log) | runs/p30/s1q | main | one quiet run is judged, or 02:00 |
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.
-1. laz-3000 (plan section 4): the call log and the draw list are joined in `p30`; step 3 is done on the Mac and the PC (rows C1 to C5 and D1 pass on both); next is step 4 (live verbs, `run --calls`, protocol 10, guide, row V1; one sonnet agent); merge `p30-0037` only if the quiet row S1 says PASS. Then steps 4 to 6 of the plan. Guy said yes to building; the push and the release (laz-3100) need his own word each.
+1. laz-3000 (plan section 4): the call log and the draw list are joined in `p30`; step 3 is done on the Mac and the PC (rows C1 to C5 and D1 pass on both); next is step 4 (live verbs, `run --calls`, protocol 10, guide, row V1; one sonnet agent); merge `p30-0037` only if the quiet row S1 says PASS. S1 is not judged yet: three tries were too loaded; look at the idle load first (item 3000, last evidence line), then start `runs/p30/s1q.sh` in the background. Then steps 4 to 6 of the plan. Guy said yes to building; the push and the release (laz-3100) need his own word each.
 2. Clean-up through ClearCache, own project only. The six old phase 16 folders are gone (Guy's yes, 2026-12-25; project 11.09 GB). The Mac's release copies are gone (2026-12-25, 2.4 GB). The PC's release copies are gone too (2026-12-25, 3.9 GB). Next clean-up (phase 29 has measured): the rows of docs/storage/unused.tsv and the merged lanes p25, p25-i, p26, p26-v. Keep runs/p25/devcore-mac (lazpy.6) until row S1 is done. Keep D:/lazpy/p17/pc/fixture-v1.6.0, runs/release and the worktree `core-180` (the release core's build).
 3. The curl line in tools/build-core.sh goes with the new core (lane A, part 2).
 4. laz-1900: M1, saving a state on a quiet Mac, is the one open row; it is taken with row O1 of phase 30.
