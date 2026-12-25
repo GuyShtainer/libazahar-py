@@ -17,7 +17,8 @@ Median / lowest / highest seconds over 10 rounds:
 | file save / raw save | 1.05 | 7.88 |
 
 - The host's log puts the difference in the SD card part: 1.2 to 5.4 s per save and 2.2 to 3.9 s per load for `REAL`. The PC's test folder is on a USB hard disk: the same 46 MB copy takes 0.6 to 1.4 s there and
-  0.03 to 0.04 s on the PC's SSD (2026-12-24 21:10). The rest of the host's 1.2 to 5.4 s is unexplained (laz-1904).
+  0.03 to 0.04 s on the PC's SSD (2026-12-24 21:10). The rest of the host's 1.2 to 5.4 s is slow on the USB disk (the disk itself, many small files or the virus scan: not
+  separated); gone on the SSD, where a file save of the large app took 0.623 s against 0.603 s in memory (4.8 s on the USB disk).
 - By the plan's rules: no load is over 10 s, so rewind keeps its place; the ratio is over 1.25, so phase 21's plan chooses the kind of state again; the script's
   rewind spacing is 1800 frames.
 - Mac: a loaded rehearsal only, so no figure.
@@ -81,3 +82,44 @@ The tools still say "machine loaded" (the Mac had other programs open), so small
 - **lazpy.5 against lazpy.6** (3 rounds in turn, one copy, frames a second): 3865, 3948, 3951 and 3587, 3975, 3974. The new
   core is not slower; the low first round of lazpy.6 ran at the highest load (7.5).
 - **Load a state** (1.11 s, limit 2.5 s): `gate_f2` "0 FAIL".
+
+## Where a rewind point's time goes (2026-12-25, Mac, loaded)
+The unstripped build of the released lazpy.6 (`dwarfdump --uuid` equal to the lane's `build-core` file), 12-CPU Mac, never quiet: every second below is **loaded**.
+**Shares:** a worker saved raw states back to back for 20 s while `sample` watched it for 10 s (load 30 and 39). Raw files in `runs/p29/` (not in git).
+
+| Part of one save (percent of the samples under `SaveStateBuffer`) | testapp-3d | large scene |
+|---|---|---|
+| walking the object tree (boost bookkeeping) | 34.8 | 19.1 |
+| reading memory out | 13.8 | 11.1 |
+| string growth (with the zeroing of the new room) | 12.1 | 10.6 |
+| string copy | 6.5 | 3.8 |
+| clearing the packing buffer | 6.7 | 5.2 |
+| packing (zstd, level 3) | 26.1 | 46.8 |
+| copying the result (merged into `SaveStateBuffer` by the compiler: its own samples) | 0.0 | 3.1 |
+| other | 0.0 | 0.2 |
+| GPU flush | none sampled | none sampled |
+
+- No frames run between the saves, so the GPU had nothing to flush; the cost of a flush after real frames is not measured here.
+- System time of the worker process over the loop: **20.7 %** and **17.7 %** of its CPU time.
+- Raw state: 227 KB and 12.6 MB packed. A save in the loop took 0.38 s and 0.73 s.
+
+**Seconds, loaded** (`state_times.py`, 10 rounds, median; waited 30 minutes for a quiet Mac, then ran at load 12 to 30):
+
+| Call | testapp-3d | large scene |
+|---|---|---|
+| raw save | 0.271 | 0.512 |
+| file save | 0.287 | 0.590 |
+| raw load | 0.592 | 0.878 |
+| file load | 0.551 | 0.798 |
+| 60 frames after a load | 0.041 | 0.283 |
+
+**Rewind** (`rewind_cost.py`, `testapp-3d`, load 30 to 63): frames a second off and on, 842 / 410 over 1800 frames and 862 / 502 over 3600; a point took 0.64 s and 0.53 s on average
+(4 and 7 points). By the difference of the two runs, less the frames themselves, a point is 0.25 s. The two ways disagree and step 4 ran at a lower load, so **whether something
+after a save costs time too is not shown**.
+
+**Decisions for patch 0037** (roadmap 3, section 3.4):
+- (a) Remove **all three**: string growth (12.1 / 10.6 %), string copy (6.5 / 3.8 %) and the clearing (6.7 / 5.2 %) each reach 5 % in at least one scene. Together 25 % and 20 %
+  of a save: the most that this part can gain. The object-tree walk and reading memory out stay.
+- (b) Packing is 26 % and 47 % of a save. 0037 builds levels 1 and 3 behind a switch; row S1 decides.
+- (c) **Keep the buffer** between saves while rewind is on: system time is 20.7 % and 17.7 %, at least 15 %.
+- (d) No quiet run yet: the release text says "rewind points are cheaper" and no number, unless steps 4 and 5 are taken again on a quiet Mac before it is written.
