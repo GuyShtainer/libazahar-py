@@ -17,7 +17,8 @@ Median / lowest / highest seconds over 10 rounds:
 | file save / raw save | 1.05 | 7.88 |
 
 - The host's log puts the difference in the SD card part: 1.2 to 5.4 s per save and 2.2 to 3.9 s per load for `REAL`. The PC's test folder is on a USB hard disk: the same 46 MB copy takes 0.6 to 1.4 s there and
-  0.03 to 0.04 s on the PC's SSD (2026-12-24 21:10). The rest of the host's 1.2 to 5.4 s is unexplained (laz-1904).
+  0.03 to 0.04 s on the PC's SSD (2026-12-24 21:10). The rest of the host's 1.2 to 5.4 s is slow on the USB disk (the disk itself, many small files or the virus scan: not
+  separated); gone on the SSD, where a file save of the large app took 0.623 s against 0.603 s in memory (4.8 s on the USB disk).
 - By the plan's rules: no load is over 10 s, so rewind keeps its place; the ratio is over 1.25, so phase 21's plan chooses the kind of state again; the script's
   rewind spacing is 1800 frames.
 - Mac: a loaded rehearsal only, so no figure.
