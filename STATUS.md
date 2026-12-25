@@ -17,12 +17,16 @@ System controls (laz-2500; `docs/USING.md` sections 12a, 12o, 12p and 14a; core 
   this project's own test apps on development builds of the core: the 17 rows of `test_p25_live.py` passed on a Mac and on
   the Windows PC (Windows 10, RTX 3060); the state test with lazpy.5 (`test_state_cores_live.py`) passed on the Mac only. Not every call is covered: `docs/USING.md` says which are not tested
   on the real core; rewind is shown to undo battery, slider and steps, not to repeat controls. The host and the Python
-  layer are also tested against stand-ins; the sleep rule has its own C++ test (`make test-sleep-rule`). Linux
-  not yet; nothing was built or run there for this.
+  layer are also tested against stand-ins; the sleep rule has its own C++ test (`make test-sleep-rule`). Linux:
+  not yet for these calls.
 - The release cores (2026-12-25, laz-2700). Windows core and host as GitHub built them, on the Windows PC: `test_p25_live.py`
   17, `test_p26_live.py` 14 and `test_p25_connect_live.py` 2 passed; end to end 39 of 40 with 1 skip, golden record equal;
   v1.6.0's saved state loads. macOS core: full suite 2034 passed, 31 skipped, 1 failed (`test_state_boot`, 5.64 s against
   2.5 s at a load of 42 to 57); end to end 39 of 40 with 1 skip; `gate_f2` red on its two time limits only, for the same reason.
+  Run again the same day at a load under 8: `test_state_boot` passed, `gate_f2` "0 FAIL", a state loads in 1.11 s.
+  Linux, in GitHub's CI only (software Vulkan, core lazpy.6 built from source there): 1736 fast tests passed, 39 skipped;
+  emulator tests 105 passed, 0 failed, 164 skipped, and 14 stopped in their setup, because CI has the released test app and
+  no symbol file, and these tests need the app built from source. The CI job is red for that reason.
 - What they change is what the app is told. Only a real console proves what a closed lid or POWER does.
 
 Pictures, sound per voice and more controls on the command line (`docs/USING.md` sections 2a, 2b, 10a and 12q to 12t):
