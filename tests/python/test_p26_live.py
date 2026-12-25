@@ -26,7 +26,7 @@ from typing import Any, Dict, Iterator, List, Tuple
 import pytest
 
 import testapp_log
-from conftest import _missing
+from conftest import _missing, need_source_app
 from dsp_component import write_component
 from libazahar._apng import FPS_DEN
 from libazahar import Emulator, images
@@ -56,6 +56,8 @@ def _core(core: Path) -> Path:
 
 
 def _app(name: str) -> Path:
+    if name == "testapp":       # its rows use scenes and hooks that the released app lacks
+        need_source_app()
     path = REPO / "build" / f"{name}.3dsx"
     if not path.is_file():
         _missing(path, NO_APP, "source_app")

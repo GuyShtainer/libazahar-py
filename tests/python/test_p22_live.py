@@ -36,7 +36,7 @@ STORED = 0xC0FFEE96             # watch_word as frame 150 stores it
 pytestmark = pytest.mark.slow
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture(scope="module", autouse=True)
 def _source_app() -> None:
     """Every row needs the source-built test app for its symbols."""
     from conftest import need_source_app
