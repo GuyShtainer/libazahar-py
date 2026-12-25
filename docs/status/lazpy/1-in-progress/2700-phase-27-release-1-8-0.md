@@ -37,6 +37,8 @@ Those plans' gates.
 - 2026-12-25 10:43 step 8's job is ready: runs/p27/pc/job.sh (live files of 25 and 26, connect, end-to-end, fixture), payload by runs/p27/after-ci.sh, which also checks where GitHub's files come from.
 - 2026-12-25 11:06 step 7: core-win64 (51757018200), host-bin (51757021316) and test-windows (51757030154: 1686 passed, 89 skipped on Python 3.10 and 3.14) are green at a58a940f. runs/p27/after-ci.sh: the DLL and both host zips are attested for that commit; source-check 13 PASS for both cores, 0 other. The PC job of step 8 started.
 - 2026-12-25 11:07 step 9a: first staging, 14 files, from f0150ca1; `pins.py --check`: all edits match.
+- 2026-12-25 11:12 step 8, the Windows PC with GitHub's DLL (6df1bca3…) and host (abi=12), log runs/p27/pc.out: test_p25_live 17 passed, test_p26_live 14 passed, test_p25_connect_live 2 passed (186.67 s), end to end 39 of 40 with 1 skip and the golden record equal, fixture v1.8.0 made (win32, 2126.2-lazpy.6), test_release_fixture 2 passed (v1.6.0 and v1.8.0); guard quiet, BAD=0.
+- 2026-12-25 11:13 step 9b: pins written from the first staging's sums; tests/fetch_fallback.sh 15 passed; notes and STATUS carry the figures. Open: the Linux line (run 51760247654). Licence credits since 1.7.0: no new third party (diff of both NOTICES files: patch lines, our own files, one sentence).
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:327`
