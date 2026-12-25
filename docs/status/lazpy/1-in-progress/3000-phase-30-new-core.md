@@ -36,6 +36,7 @@ The test plan of section 4.5 passes on the Mac release core and the PC dev core;
 - 2026-12-25 23:56 step 4 started (brief `runs/p30/brief-step4.md`, branch `p30`). Row S1 waits again with `runs/p30/s1q.sh`; it now starts only on a load under 4.5, the limit during the run stays 6.
 - 2026-12-26 00:14 step 4 is done on `p30` (8b26289b..2690d90b, report /tmp/libazahar-py-p30-step4-report.md): live verbs `calls` and `draws`, `set calls=`/`draws=on|off`, protocol 10, `run --calls`, guide. Without an emulator 829 passed, 11 skipped (Windows only); real core 90 passed and 1 error (missing `build/testapp-probe.3dsx`; copied from runs/p9/905, then 1 passed); planted fault red. 2690d90b (guide text of the lighter states) is dropped if 0037 stays out.
 - 2026-12-26 00:14 step 5 started: as-built review, brief `runs/p30/brief-review.md`, result /tmp/libazahar-py-p30-review.md. The Mac's load is over 250 from other work, so row S1 waits.
+- 2026-12-26 00:21 step 5, as-built review (by reading, /tmp/libazahar-py-p30-review.md): `p30` SHIP WITH CHANGES, no blocker; 0037 SHIP WITH CHANGES and only after a quiet PASS of S1. Fix round started (`runs/p30/brief-fixes.md`): findings 1 to 4 and 9 to 17. Left: 5 to 8 belong to 0037 (its kept buffers are cut before a merge), 18 is only suspected. No blocker, so no second review.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-3.md` section 4
