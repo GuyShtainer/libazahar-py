@@ -60,4 +60,5 @@ The tests of the phase 26 entry pass on both machines, and USING has one section
 - Review: `docs/reviews/p26-review.md`
 
 ## Lessons and notes
+- Wish of an app project, 2026-12-25, no hurry: live sessions have no setting for the 3D slider; batch runs reach it through the core option citra_factor_3d. Not planned yet.
 - Needs phase 25's core and phase 23's legal consult.

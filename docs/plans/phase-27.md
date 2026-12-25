@@ -117,7 +117,7 @@ Gate: `git grep -niE "not released yet|in no release|no release carries|not run 
 | A 1.7.0 client on a 1.8.0 session | works | the same file (simulated older client) |
 
 ## 7. Legal audit: what is new since 1.7.0
-- **Core** (this and the next point before the Mac release core is built): patches 0026 to 0040. Files of our own carry "Copyright 2026 libazahar-py" and "GPLv2 or any later version"; changed Azahar files carry a dated change notice; NOTICES.md is made from the build that ships.
+- **Core** (this and the next point before the Mac release core is built): patches 0026 to 0041. Files of our own carry "Copyright 2026 libazahar-py" and "GPLv2 or any later version"; changed Azahar files carry a dated change notice; NOTICES.md is made from the build that ships.
 - **Textures (26):** the decoder is written from Azahar's source, so it carries that notice and is never called "clean room". Words of `docs/research/legal-phase-23-26.md` sections 4 and 6: "save them from your own app"; no pack is shipped or linked; no "rip".
 - **Pictures and sounds** in docs and tests come from our own test apps. **Cheats:** no code list, no title id. **Sleep, lid, battery:** "what the app is told", not console behaviour.
 - **Encrypted files:** the one sentence, exactly, from host and Python; the core's own text never reaches a user.
