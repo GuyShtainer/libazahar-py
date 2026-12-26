@@ -16,7 +16,7 @@ from test_p34_links_live import make_file
 
 pytestmark = pytest.mark.slow
 
-PRESS = "press Y 5; wait 20"         # 26 frames: 5 held, 1 for the release, 20
+PRESS = "press Y 5; wait 600"        # 606 frames: 5 held, 1 for the release, 600 for the file work (real time on Windows)
 
 
 def test_b7_a_state_without_its_file_goes_on_from_the_command_line_and_live(cli, sdopen_app, tmp_path: Path) -> None:
@@ -28,9 +28,9 @@ def test_b7_a_state_without_its_file_goes_on_from_the_command_line_and_live(cli,
     state = tmp_path / "library" / "held.state"
     state.parent.mkdir()
 
-    code, out, _ = cli("run", app, "--steps", f"wait 90; {PRESS}; shot", "--exact-inputs", "--json",
+    code, out, _ = cli("run", app, "--steps", f"wait 600; {PRESS}; shot", "--exact-inputs", "--json",
                        "--workdir", tmp_path / "one", *link, "--save", state, "--leave-links-out")
-    assert code == 0 and out["result"]["frames"] == 116 and len(out["result"]["shots"]) == 1, out
+    assert code == 0 and out["result"]["frames"] == 1206 and len(out["result"]["shots"]) == 1, out
     log = (sd_folder(tmp_path / "one") / "sd530" / "log.txt").read_text()
     assert f"data={first}" in log and f"data={second}" not in log
     assert Path(f"{state}.links").is_file() and not Path(f"{state}.meta").exists()

@@ -911,6 +911,10 @@ option. A folder that already has IDs gets the fixed ones. It is refused with `s
 and it cannot be given to `Wireless.open` (each copy of a link already has fixed IDs of its own). `Wireless(...)`
 refuses two such emulators as well: they have the same MAC.
 
+**Fixed waits and the app's file work on Windows.** There the app's calls that open or write files take real time, and the emulator
+runs on meanwhile: in our test app one press that writes files took 30 to 100 frames, on a Mac none. A button pressed
+in that stretch can be missed. Wait for something the app shows or stores (`until`, section 2b) or leave a wide wait.
+
 Rewind (section 12n) repeats a stretch from a saved point; the rows above that are not fixed are not fixed there either.
 
 Held input in practice: input is held "across batches" (section 4). Holding A, saving, loading the state and running
