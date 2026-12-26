@@ -23,6 +23,8 @@ The four rows of the table in the plan section: carried sums, a 1.10.0 state loa
 
 - 2026-12-26 20:05 branch `release-1.11.0` pushed at 47c1b091 (0 hits, 0 FAIL); host-bin run 51984273873: Windows passed, the Mac job got no machine from GitHub on the first try (19:57) and was run again. First staging made, pins in the commit of this line.
 
+- 2026-12-26 20:39 full suite on the PC in a fresh clone of 69b3a412 with the staged files: 2074 passed, 78 skipped, 2 failed, both in `test_p34_links.py` and both the test's own fault: its stand-in host wrote `.meta` with Windows line ends (the product keeps the bytes), and the holder test did not expect the console window the PC's test run has. Fixed in the commit of this line, tests only.
+
 ## Pointers
 - Plan section: `docs/plans/roadmap-4.md:150`
 - Brief of the tool change: `runs/p35/brief-tools.md`, report to `runs/p35/report-tools.md`
