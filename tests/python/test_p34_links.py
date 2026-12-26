@@ -4,6 +4,7 @@ The fake client writes the files of a state as the host does: ``.meta`` removed 
 copied to ``<path>.sd`` (files with a second link are linked, as the Windows host does)."""
 from __future__ import annotations
 
+import ctypes
 import hashlib
 import json
 import os
@@ -59,7 +60,7 @@ class FakeClient:
             path.write_bytes(b"STATE %d" % self.saves)
             shutil.rmtree(f"{path}.sd", ignore_errors=True)
             shutil.copytree(self.sd, f"{path}.sd", copy_function=host_copy)
-            meta.write_text(f"meta of save {self.saves}\n")
+            meta.write_bytes(f"meta of save {self.saves}\n".encode())
             return "ok", 2
         assert op == "load_state"
         self.loads.append({"path": path, "sd": hash_tree(Path(f"{path}.sd")), "meta": Path(f"{path}.meta").read_text(),
@@ -489,6 +490,8 @@ def test_the_live_holder_hands_the_pairs_of_the_state_to_the_emulator(tmp_path, 
     holder.factory = factory
     monkeypatch.setattr(holder_class, "_take_live_slot", lambda self: None)
     monkeypatch.setenv("LAZ_SLOT_TIMEOUT", "1")
+    if sys.platform == "win32":                                   # a holder has no console; the test's own process may
+        monkeypatch.setattr(ctypes.windll.kernel32, "GetConsoleWindow", lambda: 0)
     with pytest.raises(Booted):
         holder._boot()
     assert [rel for _, rel in seen["sd_links"]] == [PLACE]
