@@ -1,12 +1,13 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-26 22:10 SLOWSTOP (main loop; v1.11.0 is public, tag on ea6fc907, core lazpy.8, ABI 13, live protocol 10)
+As of: 2026-12-26 22:13 SLOWSTOP DONE (main loop; v1.11.0 is public, tag on ea6fc907, core lazpy.8, ABI 13, live protocol 10)
 
 ## Running now
 Nothing.
 
 ## Next steps, in order
+First: `git push origin main` after the push check (the records of the slow stop are local).
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.
 1. Clean-up, through ClearCache: /tmp/p34-review-R, /tmp/p34-review-R2, /tmp/p35-dry.4HAXRo, /tmp/p35-sums.xFafKk; on the PC D:/lazpy/p8/p34, p34b, p34c and D:/lazpy/p35 (first keep what a release fixture of v1.11.0 needs, as for 1.10.0); worktrees p34-b, p36-a, p36-b, p36-c; runs/p35/stage2 once its files are where the next carry takes them. The Mac disk was 94% full.
 2. laz-3600, finished and not merged: merge `p36-plan` (94328473, worktree .claude/worktrees/p36) into main (docs/hours.tsv and README conflict: keep both sides), status checks, push. The tests passed on the Mac and the PC; only code the merge changes is tested again.

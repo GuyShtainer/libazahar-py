@@ -1,19 +1,19 @@
 ---
-asof: 2026-12-26 12:27
+asof: 2026-12-26 22:13
 ---
 # libazahar-py status: read this first
 
 A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a Python layer. Public GPLv3, always publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md`.
 
 ## Now
-- v1.9.0 is published on GitHub (2026-12-26 09:31), with a new emulator core and host for the Mac and Windows: a log of the system calls an app makes, and a list of what each frame drew.
-- The published version installs from GitHub and runs its example on the Mac and on the PC; the same files passed the full suite on the PC (2010 passed, 0 failed). The new features were not tried on Linux or on a real console.
-- v1.8.0 (2026-12-25) brought lid and sleep, battery, POWER, the 3D slider, single sound channels, textures and depth as pictures, and code changes that work at once.
+- v1.11.0 is published on GitHub (2026-12-26 22:08): text steps such as "press A; wait 30" in one call, big data files that a saved state can leave out, and the same console ids in every new working folder. The emulator core is the one of v1.10.0.
+- It installs from GitHub and runs its example on the Mac and on the PC. The full suite on the PC: 2074 passed, 2 failed; both were faults of the tests, fixed, and that test file then passed. Not tried on Linux or on a real console.
+- v1.10.0 (2026-12-26 18:06) made saving a state faster, which also helps rewind.
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
 - Linux x86-64 builds in GitHub's CI: 1736 fast tests and 105 emulator tests pass on software Vulkan. 14 more need a test app that machine does not have, so that job is red. Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
-- The next version, 1.10.0: saving a state is faster, which also helps rewind. On one quiet Windows PC, with development builds, a save to a file took 0.32 s instead of 0.65 s in a large 3D scene; copying the SD folder is unchanged. New cores and the release tests are under way (laz-3200).
-- Small and open: how long a saved state takes on a quiet Mac (laz-1900). The call log is measured: about 5 % of the speed while it is on, nothing measurable while it is off (test app, PC).
+- 1.12.0 is built, reviewed and tested on the Mac and the PC, not merged yet: one file lists your saved states and one command makes the old ones again after a rebuild; start-up arguments for an app; fixed ids and left-out files in live sessions. Next: clean up, merge, release.
+- Small and open: how long a saved state takes on a quiet Mac (laz-1900).
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.
