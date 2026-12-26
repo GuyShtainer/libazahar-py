@@ -860,7 +860,7 @@ named here so a test does not lean on it. The last column of the table says, for
 | Tick seed and clock base (`core/options-lazpy.txt`: fixed ticks, fixed start time) | Fixed on our core. `citra_init_ticks_override` picks the seed (section 14); two seeds give a different tick count, and the guest's clock reading shifts with it (a seed of 1000000 ticks moves `osGetTime` by about 3 to 4 ms). The host's time zone does not reach the guest: see below the table | `svcGetSystemTick`, `osGetTime`, `time()` | measured (tick count, `osGetTime` reading, three host time zones; `time()` from the code) |
 | Asynchronous file and service timing (deterministic async operations, async file system off) | Fixed on our core. The stock core ignores some of these options, so the profile in force is itself an input: compare runs only under one core and one profile | any call that waits on the file system or a service | from the code |
 | Random bytes from the process and SSL services | Not fixed. They come from the host's own randomness; fixing them needs a core change | `PS_GenerateRandomBytes`, `SSLC_GenerateRandomData` | from the code |
-| Console ID and Wi-Fi MAC | A fresh working folder draws them at random, so they are not fixed there. A reused folder keeps the ones it drew | the services that return the console's unique ID and MAC | from the code |
+| Console ID and Wi-Fi MAC | A fresh working folder draws them at random, so they are not fixed there, unless `fixed_ids=True` (below). A reused folder keeps the ones it has | the services that return the console's unique ID and MAC | from the code |
 | Working folder reuse (SD, NAND, config, shader cache) | Fixed only if the folder is the same. Use a new folder for each run you want to repeat (`fresh_sd=True` clears just the SD) | every file the app reads or writes | measured (fresh folders repeat); the rest from the code |
 | Exact inputs and fault stop | Per batch: both flags are off at the start of each batch and are not kept in a savestate. After `load_state` pass them again | `run` | measured (`test_exact_inputs_live.py`, `test_fault_live.py`) |
 | A tag's dates and bytes after the guest wrote to it | Fixed on one machine: equal runs give equal bytes, and the dates come from the guest's fixed clock. Never compare them between two machines: the core works the dates out through the machine's local time | `nfc_read`, `nfc_remove`, `--nfc-out` | measured on one Mac (`test_p16_nfc_live.py`); two machines never compared |
@@ -877,7 +877,16 @@ there is no way to turn the pin off.
 
 For an app that reads the console ID or MAC: a fresh folder gives a different ID each run, so keep one folder and reset
 only the SD. Run the first time in that folder to draw the ID, then boot each repeat in the same folder with
-`fresh_sd=True` (it clears the SD and keeps the config, so the ID stays). Do not use a new folder per run for such an app.
+`fresh_sd=True` (it clears the SD and keeps the config, so the ID stays). Do not use a new folder per run for such an app,
+unless you fix the IDs:
+
+**The same start in a fresh folder: `Emulator(fixed_ids=True)` and `run --fixed-ids` (from 1.11.0).** The console ID and
+Wi-Fi MAC are then the same in every working folder. What we saw: in one game, on one Mac, the same console ID and MAC
+made the same steps give the same random encounter in two fresh folders, where random ids gave two. It does not fix
+random bytes the app asks for, nor another machine's timing. The first boot in a fresh folder takes two starts (an SD
+card that was empty is emptied again between them). The IDs stay in the folder, also for later boots without the
+option. A folder that already has IDs gets the fixed ones. It is refused with `state=` (the state carries its own IDs),
+and it cannot be given to `Wireless.open` (each copy of a link already has fixed IDs of its own).
 
 Rewind (section 12n) repeats a stretch from a saved point; the rows above that are not fixed are not fixed there either.
 
