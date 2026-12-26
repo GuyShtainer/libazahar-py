@@ -67,3 +67,4 @@ runs/p33	laz-3300 brief, needs search and draft of roadmap 4, read by the lanes	
 runs/p34	laz-3400: reports, logs, push script	2026-12-26	1.11.0 is public
 .claude/worktrees/p34-b	laz-3400 lane B: linked files, fixed ids	2026-12-26	1.11.0 is public
 runs/p35	laz-3500: release 1.11.0, scripts and reports	2026-12-26	1.11.0 is public
+.claude/worktrees/p36	laz-3600: plan of the version after 1.11.0, draft and review in its runs/p36	2026-12-26	1.12.0 is public

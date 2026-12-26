@@ -21,6 +21,8 @@ The four rows of the table in the plan section: carried sums, a 1.10.0 state loa
 
 - 2026-12-26 19:41 source audit of 407395e4 (`runs/p35/audit-source.md`): code, ids, linked files and licences clean; two blockers, wording only, fixed: the notes claimed fixed ids on Windows without a run (test B5 then passed there with the code of 407395e4 and f35c9fe8, 1 passed), and three records described a commercial game's content (now neutral). The older wording is in the public history (ea3d3360): names only, no game content; a rewrite would be Guy's decision.
 
+- 2026-12-26 20:05 branch `release-1.11.0` pushed at 47c1b091 (0 hits, 0 FAIL); host-bin run 51984273873: Windows passed, the Mac job got no machine from GitHub on the first try (19:57) and was run again. First staging made, pins in the commit of this line.
+
 ## Pointers
 - Plan section: `docs/plans/roadmap-4.md:150`
 - Brief of the tool change: `runs/p35/brief-tools.md`, report to `runs/p35/report-tools.md`
