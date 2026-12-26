@@ -245,6 +245,7 @@ class Holder:
         self.lock: Optional[_slots.Slot] = None
         self.slot: Optional[Tuple[int, int, Path]] = None
         self.sd_report: Optional[SdReport] = None
+        self.state_left_out: set = set()                    # only with leave_links_out: the places --state left out
         self.exact = False
         self.fault_on = False
         self.core = ""
@@ -337,16 +338,22 @@ class Holder:
         args = dict(sd_files=[(Path(s), r) for s, r in cfg["sd_files"]], sd_links=[(Path(s), r) for s, r in cfg["sd_links"]],
                     link_min=cfg["link_min"])
         state = cfg.get("state")
-        own: list = []                                      # sd-link pairs the state left out: the Emulator places them
+        own: list = []                                      # sd-link pairs that Emulator(sd_links=) places
         named = set() if state is None else left_out(Path(state))
+        leave = bool(cfg.get("leave_links_out"))
+        if leave:                                           # all of them: the guest never gets your own file
+            own, args["sd_links"] = args["sd_links"], []
+            self.state_left_out = named
         if state is None:
             self.sd_report = populate(sd, seed, **args)
-        elif named:
+        elif named and not leave:
             own = [pair for pair in args["sd_links"] if pair[1].casefold() in named]
             args["sd_links"] = [pair for pair in args["sd_links"] if pair[1].casefold() not in named]
         extra: Dict[str, Any] = {}                          # only what the session asked for: the factory's defaults stay
         if own:
             extra["sd_links"] = own
+        if cfg.get("fixed_ids"):
+            extra["fixed_ids"] = True
         if cfg.get("cheats"):
             extra["cheats"] = Path(cfg["cheats"])
         if cfg.get("keyboard_text") is not None:
@@ -379,7 +386,7 @@ class Holder:
                                 boot_timeout=float(cfg["boot_timeout"]), **extra)
         if state is not None:
             self.sd_report = populate(sd, seed, **args)
-            if named:
+            if named or (leave and own):
                 self.emu._replace_shadowed(seed, skip=[rel for _, rel in args["sd_files"]])
         changed = guard(self.sd_report) if self.sd_report is not None else []
         if changed:                                         # m4: a linked source changed while the SD was built
@@ -458,6 +465,10 @@ class Holder:
         self.segment += 1
         self.releases = []
         cfg = self.session
+        files, links = cfg["sd_files"], cfg["sd_links"]
+        if cfg.get("leave_links_out"):      # replayed as copies (run --leave-links-out needs --save): not your own file
+            files = files + [pair for pair in links if pair[1].casefold() not in self.state_left_out]
+            links = [pair for pair in links if pair[1].casefold() in self.state_left_out]
         header = [f"# libazahar live recipe, session {self.name}, segment {self.segment}",
                   f"# app: {cfg['app']} sha256={_file_sha256(cfg['app'])}",
                   *([f"# elf: {cfg['elf']}"] if cfg.get("elf") else []),
@@ -473,8 +484,9 @@ class Holder:
                   *([f"# mods: {cfg['mods']} sha256={cfg['mods_sha256']}"] if cfg.get("mods") else []),
                   *[f"# camera: {LENSES[cam]}={text}" for cam, text in sorted(self.pictures.items())],
                   *(["# motion: on", f"# caveat: {GYRO_CAVEAT}"] if cfg.get("motion") else []),
-                  *[f"# sd-file: {s}={r}" for s, r in cfg["sd_files"]],
-                  *[f"# sd-link: {s}={r}" for s, r in cfg["sd_links"]],
+                  *[f"# sd-file: {s}={r}" for s, r in files],
+                  *[f"# sd-link: {s}={r}" for s, r in links],
+                  *(["# fixed-ids: on"] if cfg.get("fixed_ids") else []),
                   *([f"# reset-sd: {reset_sd}"] if reset_sd is not None else []),
                   f"# state: {state or ('none (a boot after a reset)' if reset_sd is not None else 'none (a boot)')}",
                   f"# exact-inputs: {'on' if self.exact else 'off'}; stop-on-fault: {'on' if self.fault_on else 'off'}; "
@@ -1471,7 +1483,10 @@ class Holder:
         self._flush_pending()
         before = self._session_frame()
         before_links = _tree_link_bytes(sd_folder(self.dir))
-        info = self.emu.save_state(path, timeout=_state_timeout(args))
+        switch = bool(self.session.get("leave_links_out"))      # both: a session without it saves as 1.11.0 did
+        linked = self.emu._links if switch else ()
+        leave = {"leave_links_out": True} if linked else {}
+        info = self.emu.save_state(path, timeout=_state_timeout(args), **leave)
         self.recipe.comment(f"save-state {info.path} k={info.k} drain frames {before + 1}..{before + info.k} not exact")
         self._flush_recipe()
         if info.k:
@@ -1481,6 +1496,8 @@ class Holder:
         reply = {"ok": True, "exit_code": 0, "op": "save_state", "session": self.name, "path": str(info.path),
                  "k": info.k, "frame_total": info.frame_total, "shots": [shot] if shot else [],
                  "sd_bytes": _tree_bytes(Path(str(info.path) + ".sd")), "sd_linked_bytes": before_links}
+        if switch:
+            reply["left_out"] = [link.place for link in linked]
         self._guard_sd(reply)                               # the drain runs guest frames
         return reply
 

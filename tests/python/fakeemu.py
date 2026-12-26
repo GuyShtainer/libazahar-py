@@ -25,6 +25,7 @@ import struct
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Dict, List, Optional
 
 from libazahar import _controls, _split
@@ -168,7 +169,8 @@ class FakeEmu:
                  options: Any = None, timeout: float = 60, boot_timeout: float = 300, fresh_sd: bool = False,
                  elf: Any = None, cheats: Any = None, keyboard_text: Any = None, motion: bool = False,
                  stereo: bool = False, mic: Any = None, home: bool = False,
-                 exact_watch: bool = False, camera: Any = None, nfc: Any = None, rewind: Any = None, **_: Any) -> None:
+                 exact_watch: bool = False, camera: Any = None, nfc: Any = None, rewind: Any = None,
+                 sd_links: Any = (), fixed_ids: bool = False, **_: Any) -> None:
         time.sleep(float(os.environ.get("LAZ_FAKE_BOOT_S", "0")))
         if os.environ.get("LAZ_FAKE_BOOT_FAIL") == "1":
             raise BootError("fake boot failure")
@@ -182,7 +184,10 @@ class FakeEmu:
         seen = {"cheats": None if cheats is None else str(cheats), "keyboard_text": keyboard_text, "motion": bool(motion),
                 "stereo": bool(stereo), "mic": None if mic is None else str(mic), "home": bool(home),
                 "exact_watch": bool(exact_watch),
-                **({} if camera is None else {"camera": {which: str(path) for which, path in camera.items()}})}
+                **({} if camera is None else {"camera": {which: str(path) for which, path in camera.items()}}),
+                **({"sd_links": [rel for _, rel in sd_links]} if sd_links else {}),
+                **({"fixed_ids": True} if fixed_ids else {})}
+        self._links: tuple = tuple(SimpleNamespace(place=rel) for _, rel in sd_links)    # the linked files now
         self.film: Any = None                                   # the running FakeRecording
         self.rewinds = rewind is not None
         if rewind is not None:
@@ -212,7 +217,9 @@ class FakeEmu:
         self._switches: Dict[str, Any] = {"lid_get": 1, "battery_get": (5, 0, 0), "voice_mask": 0, "cheats": [0, 1]}
         self.voices = _controls.Voices(self._control, functools.partial(_split.changed, self), self._stems)
         if state is not None:
+            placed = self._links
             self.load_state(state)
+            self._links = placed                             # placed after the state boot, as the real one
 
     # ---- the small controls (phase 25) ----
     def _control(self, op: str, *args: Any) -> Any:
@@ -526,9 +533,15 @@ class FakeEmu:
     def set_input(self, **kwargs: Any) -> None:
         self.note_input("set_input", *[f"{k}={v!r}" for k, v in sorted(kwargs.items())])
 
-    def save_state(self, path: Any, timeout: Any = None) -> SaveInfo:
+    def _replace_shadowed(self, seed: Any, skip: Any = ()) -> None:
+        self.note("replace_shadowed", None if seed is None else str(seed), list(skip))
+
+    def save_state(self, path: Any, timeout: Any = None, *, leave_links_out: bool = False) -> SaveInfo:
         check_state_target(Path(path))                        # the real one's first step
         self.note_input("save_state")
+        if leave_links_out:
+            assert self._links, "the real one refuses: no file is linked"
+            self.note("leave_links_out", [link.place for link in self._links])
         k = int(os.environ.get("LAZ_FAKE_DRAIN", "0"))        # the frames a real save-state drains (k)
         self.frame_total += k
         Path(path).write_text(str(self.frame_total))
@@ -536,6 +549,7 @@ class FakeEmu:
 
     def load_state(self, path: Any, timeout: Any = None) -> None:
         self.note_input("load_state")
+        self._links = ()                                      # the real one, for a whole state
         self.frame_total = self._floor = int(Path(path).read_text())
 
     def reset(self) -> None:

@@ -26,13 +26,13 @@ from multiprocessing.connection import AuthenticationError, Client, answer_chall
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import _appfile, _cfg, _paths, _slots
+from . import _appfile, _cfg, _links, _live_sd, _paths, _slots
 from . import elf as _elf
 from ._live_proto import (CAMERA_DIR, LAST_FAILED_MARK, LAST_REFUSED, LIVE_PROTOCOL, NFC_DIR, copy_name,
                           require as _require_protocol, restart_message, folder_digest)
 from ._live_sd import DEFAULT_LINK_MIN, check_rel, copy_out
 from ._live_spawn import route_name, spawn_holder
-from .emulator import sd_folder
+from .emulator import REWIND_LINKS, sd_folder
 from .errors import (ArgumentError, BootError, HostError, HostTimeout, LibAzaharError, SessionEnded, SessionNotFound,
                      SlotTimeout)
 from ._live_steps import MAX_FRAMES, _split as _split_steps
@@ -232,7 +232,7 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
           keyboard_text: Optional[str] = None, stereo: bool = False, mic: Any = None,
           home: bool = False, exact_watch: bool = False, camera: Any = None, username: Optional[str] = None,
           birthday: Optional[Tuple[int, int]] = None, patch: Any = None, mods: Any = None,
-          rewind: Any = None) -> "LiveSession":
+          rewind: Any = None, fixed_ids: bool = False, leave_links_out: bool = False) -> "LiveSession":
     """Start a live session ``name`` on ``app`` and return it (after ``ready`` unless ``wait=False``).
 
     ``sd_seed`` is a folder for the SD card; ``sd_files`` ``SRC=REL`` entries always copied (they replace the seed's
@@ -250,6 +250,10 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     ``username``, ``birthday`` ``(month, day)``, ``patch`` (an IPS or BPS file, copied into the session folder) and
     ``mods`` (a folder of replaced files) are ``Emulator``'s (live protocol 9).
     ``rewind`` (True for the defaults, or a ``Rewind``; not with ``mic``) lets ``back`` go back (live protocol 9).
+    ``fixed_ids=True`` gives the console the same ids in every new session (not with ``state``).
+    ``leave_links_out=True`` places the ``sd_links`` files as ``Emulator(sd_links=)`` does, so never your own file, and
+    every ``save_state`` of the session leaves them out (needs ``sd_links`` or a ``state`` that left files out; both
+    switches are live protocol 11).
     Raises ArgumentError (exit 2), BootError (3), HostTimeout (12) and
     HostError (13: cap full, ALONE, host crash).
     """
@@ -277,6 +281,10 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     _check_user(username, birthday, keyboard_text, state)
     patch_src = _check_patch(patch)
     rewind_args = _check_rewind(rewind, mic)
+    if fixed_ids and state is not None:
+        raise ArgumentError("--fixed-ids does not go with --state: the state has its own ids")
+    if leave_links_out:
+        _check_leave_links_out(files, links, state, rewind_args)
     mods_dir = _check_mods(mods)
     watches = resolve_watch(watch, elf)
     limit = _max_sessions(max_sessions)
@@ -299,7 +307,7 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     try:
         config = {"name": name, "app": str(app_path), "elf": str(Path(elf).resolve()) if elf else None,
                   "sd_seed": str(Path(sd_seed).resolve()) if sd_seed else None, "sd_files": files, "sd_links": links,
-                  "watch": watches, "link_min": DEFAULT_LINK_MIN if link_min is None else int(link_min),
+                  "watch": watches, "link_min": _link_min(link_min, leave_links_out),
                   "state": str(Path(state).resolve()) if state else None, "idle_min": idle_min, "exact": exact,
                   "fault": fault, "log": log, "max": limit, "slot_wait": slot_wait, "boot_timeout": boot_timeout,
                   "live_root": str(root), "env": allowed_env(dict(os.environ)), "created": time.time(),
@@ -311,7 +319,8 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
                   "username": username, "birthday": list(birthday) if birthday is not None else None,
                   "patch": str(folder / PATCH_COPY) if patch_src else None,
                   "mods": str(mods_dir) if mods_dir else None,
-                  "mods_sha256": folder_digest(mods_dir) if mods_dir else None, "rewind": rewind_args}
+                  "mods_sha256": folder_digest(mods_dir) if mods_dir else None, "rewind": rewind_args,
+                  "fixed_ids": bool(fixed_ids), "leave_links_out": bool(leave_links_out)}
         if cheats_src is not None:                  # before the holder boots: the emulator reads the file at boot
             _write_private(folder / CHEATS_COPY, cheats_src.read_bytes())
         if mic_src is not None:                     # the holder's emulator converts it at boot
@@ -333,7 +342,8 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
                [(6, "--home and --exact-watch")] * bool(home or exact_watch) + \
                [(8, "--camera")] * bool(pictures) + \
                [(9, flag) for flag, value in (("--username", username), ("--birthday", birthday), ("--patch", patch),
-                                              ("--mods", mods), ("--rewind", rewind_args)) if value is not None]
+                                              ("--mods", mods), ("--rewind", rewind_args)) if value is not None] + \
+               [(11, "--fixed-ids")] * bool(fixed_ids) + [(11, "--leave-links-out")] * bool(leave_links_out)
     if old_keys and wait:
         try:
             for needed, what in old_keys:                        # a holder of older code ignores these keys: say so
@@ -345,6 +355,30 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
                 pass
             raise
     return session
+
+
+def _check_leave_links_out(files: Sequence[Sequence[str]], links: Sequence[Sequence[str]], state: Any,
+                           rewind: Optional[List[int]]) -> None:
+    """The refusals of ``leave_links_out=True``, before anything is made (ArgumentError, exit 2)."""
+    both = {rel.casefold() for _, rel in files} & {rel.casefold() for _, rel in links}
+    if both:
+        raise ArgumentError(f"--leave-links-out: {', '.join(sorted(both))} is named by both --sd-file and --sd-link")
+    _links.check_places([rel for _, rel in links])      # the Emulator places them and would refuse in the holder
+    if not links:
+        if state is None:
+            raise ArgumentError("--leave-links-out needs --sd-link: no file is linked")
+        if not _links.left_out(Path(state)):
+            raise ArgumentError("--leave-links-out needs --sd-link: the state left no file out")
+    if rewind is not None and _links.way() == "link":
+        raise ArgumentError(REWIND_LINKS)
+
+
+def _link_min(link_min: Optional[int], leave_links_out: bool) -> int:
+    """The size from which a seed file is linked. With ``leave_links_out`` on the ``link`` way, nothing of the seed is
+    hard-linked, so that no state shares bytes with its source."""
+    if leave_links_out and _live_sd.default_mode() == "link":
+        return sys.maxsize
+    return DEFAULT_LINK_MIN if link_min is None else int(link_min)
 
 
 CHEATS_COPY = "cheats.txt"          # the session folder's copy of ``--cheats FILE``; the recipe's replay reads it
@@ -1413,7 +1447,8 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
                         keyboard_text=args.keyboard_text, stereo=args.stereo, mic=args.mic, home=args.home,
                         exact_watch=args.exact_watch, camera=camera_map(args.camera) or None, username=args.username,
                         birthday=parse_birthday(args.birthday), patch=args.patch, mods=args.mods,
-                        rewind=_parse_rewind(args.rewind))
+                        rewind=_parse_rewind(args.rewind), fixed_ids=args.fixed_ids,
+                        leave_links_out=args.leave_links_out)
         return {"ok": True, "exit_code": 0, "op": "start", **{"name": args.name}, **session.ready}
     if verb == "list":
         return {"ok": True, "exit_code": 0, "op": "list",
@@ -1567,6 +1602,10 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--sd-file", action="append", default=[], metavar="SRC=REL", help="copy SRC to SD path REL, replacing the seed's file (repeatable)")
     p.add_argument("--sd-link", action="append", default=[], metavar="SRC=REL", help="clone or hard-link SRC to SD path REL (repeatable)")
     p.add_argument("--link-min", type=float, metavar="MB", help="seed files of this many MB or more are cloned or linked (default 16)")
+    p.add_argument("--fixed-ids", action="store_true",
+                   help="the same console ids in every new session (not with --state)")
+    p.add_argument("--leave-links-out", action="store_true",
+                   help="keep the --sd-link files out of every saved state; the guest then never gets the source file")
     p.add_argument("--state", type=Path, metavar="P", help="boot from this savestate")
     p.add_argument("--idle", type=float, default=30, metavar="MIN", help="end after this many idle minutes (default 30, 0 = never)")
     p.add_argument("--log", metavar="REL", help="an SD file whose new lines each do reports")

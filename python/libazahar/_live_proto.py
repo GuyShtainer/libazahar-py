@@ -17,6 +17,8 @@ Protocol 9: the ``username``, ``birthday``, ``patch``, ``mods`` and ``mods_sha25
 ``cycles`` and ``save_dir`` in ``status``; the ``rewind`` key of session.json (``live start --rewind``) and the
 ``back`` op, and the ``textures``, ``depth`` and ``stems`` ops.
 Protocol 10: the ``calls`` and ``draws`` ops, and the ``calls`` and ``draws`` keys of ``set``.
+Protocol 11: the ``fixed_ids`` and ``leave_links_out`` keys of session.json (``live start --fixed-ids
+--leave-links-out``).
 """
 from __future__ import annotations
 
@@ -30,7 +32,7 @@ from .errors import ArgumentError
 __all__ = ["LIVE_PROTOCOL", "SEARCH_SHOW", "session_protocol", "require", "restart_message", "CAMERA_DIR", "NFC_DIR",
            "copy_name", "folder_digest"]
 
-LIVE_PROTOCOL = 10
+LIVE_PROTOCOL = 11
 SEARCH_SHOW = 200            # the addresses a ``search`` reply lists; the holder keeps them all for ``narrow``
 CAMERA_DIR, NFC_DIR = "camera", "nfc"      # the session folder's copies of pictures and tag files; the recipe names them
 
