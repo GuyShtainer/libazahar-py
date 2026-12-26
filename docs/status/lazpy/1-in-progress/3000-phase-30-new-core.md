@@ -58,3 +58,4 @@ The test plan of section 4.5 passes on the Mac release core and the PC dev core;
   `release_check` stays red until the 1.9.0 zips and `fetch.sh` are set (RELEASE_REV 7). A core tree is cloned with `runs/p30/clone-tree.sh`, a plain copy does not build.
 - C1 to C4 need a test app built from this tree (`make testapp`): with an older `build/testapp.3dsx` they fail with "NoneType has no attribute group" or "main thread is not among the waiting ones". The fixture now skips on such an app (ade74dab).
 - For O1 (row speed): `busy`, `badcall` and `hang` act only while home, bp, watch or sys is set, so use `--control busy=1 --control sys=1000000 --calls`.
+- 2026-12-26 09:57 Row S1 is done: PASS on the PC, figures in laz-2590. Open here: row O1 only (waits for a quiet Mac).
