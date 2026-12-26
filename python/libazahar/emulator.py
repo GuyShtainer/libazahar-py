@@ -10,7 +10,7 @@ import struct
 import sys
 import warnings
 import weakref
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 from array import array
 from pathlib import Path, PureWindowsPath
@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, 
 
 from . import _abi, _appfile, _calls, _cfg, _cheats, _controls, _net_router, _paths, _rewind, _slots, _split, _wav, elf as _elf, images
 from ._client import Wait, WorkerClient, reap_process
+from ._live_steps import compile_steps
 from .debug import Breakpoints, Watchpoints
 from ._ncch import encrypted_error, is_refusal
 from ._picture_in import WHICH, camera_ids, load_picture
@@ -355,6 +356,14 @@ def sd_folder(workdir: Union[str, Path]) -> Path:
     return Path(workdir) / "sys" / "Azahar" / "sdmc"
 
 
+def _input_kwargs(item: Item) -> Dict[str, Item]:
+    """The :meth:`Emulator.set_input` keyword of one input item."""
+    for kinds, name in (((Touch, _TouchUp), "touch"), (Circle, "circle"), (CStick, "cstick"), (Motion, "motion")):
+        if isinstance(item, kinds):
+            return {name: item}
+    return {"buttons": item}
+
+
 def check_state_target(target: Path) -> None:
     """Refuse a save path that cannot be written before the guest is touched: a save runs guest frames, so a write that
     fails after them leaves the instance at an unknown frame. Makes the parent folder; tries the ``<path>.tmp`` the host
@@ -442,6 +451,7 @@ class Emulator:
     _close_wanted: Optional[bool] = None      # not None while a split run can still close after its callbacks
     _rewind: Optional["_rewind.Rewinder"] = None     # set by rewind=
     _gdb_servers: Optional["weakref.WeakSet[GdbServer]"] = None     # filled by GdbServer
+    _kept: Tuple[Item, ...] = ()        # do(exact_inputs=True): releases due at frame 1 of the next run
 
     def __init__(self, app: Union[str, Path], workdir: Union[str, Path], *, sd_seed: Union[str, Path, None] = None,
                  state: Union[str, Path, None] = None, core: Union[str, Path, None] = None, options: Options = None,
@@ -839,6 +849,8 @@ class Emulator:
 
     def _set_group_member(self, on: bool) -> None:
         """``Wireless`` says that this copy joined (True) or left (False) its link."""
+        if on:
+            self._send_kept()           # a link runs its copies without run()
         self._in_group = on
 
     def _refuse_in_group(self) -> None:
@@ -901,9 +913,95 @@ class Emulator:
             stop_new=stop_new, debug_text=debug_text, wall_limit=wall_limit, timeout=timeout, watch=watch,
             watch_every=watch_every, audio=audio, exact_inputs=exact_inputs, stop_on_fault=stop_on_fault,
             camera=camera, nfc=nfc)
+        kept, self._kept = self._kept, ()       # taken out first: a cutter can save a state in the middle of the run
+        if not kept:
+            return self._run_split(frames, run_args)
+        before = self.frame_total
+        try:
+            # first at frame 1: fold() sorts stably, so the caller's own item on that frame wins
+            run_args["inputs"] = [*((1, item) for item in kept), *inputs]
+            return self._run_split(frames, run_args)
+        except BaseException:
+            if not self.closed and self.frame_total == before:      # refused: the release was not delivered
+                self._kept = kept
+            raise
+
+    def _run_split(self, frames: int, run_args: Dict[str, Any]) -> RunResult:
         if self._cutters:
             return _split.run(self, frames, **run_args)
         return self._run_plain(frames, **run_args)
+
+    # ---- the step language ----
+    def do(self, text: str, *, audio: bool = False, exact_inputs: bool = False,
+           stop_on_fault: bool = False) -> RunResult:
+        """Run ``text`` in the step language of ``live do`` (USING section 2b) and return the RunResult of
+        :meth:`run`; ``audio``, ``exact_inputs`` and ``stop_on_fault`` are those of ``run``. Example::
+
+            emu.do("press A 5; wait 25; touch 202 215; until app/log.txt READY 600; shot")
+
+        Only ``shot`` steps make shots, keyed by frame within this call. A ``shot`` before the first step that runs
+        frames shows the last frame of an earlier run and is ``result.shots[0]``. Steps that run no frame (``down A``)
+        give a result with 0 frames.
+
+        The release after the last frame (``press``, ``hold``, ``touch`` ... let go one frame later) is sent at once
+        with :meth:`set_input`. With ``exact_inputs=True`` it is kept and goes in at frame 1 of the next run, so that
+        the guest sees whole frames; ``set_input``, a state save or load, ``reset``, ``back`` and ``record`` send it
+        first. After an early stop (``until`` found its text before the last frame, a breakpoint or watchpoint, a
+        fault, a guest exit) the steps' tail is not applied: the input of the last frame run stays held.
+
+        Raises ArgumentError before anything runs for a bad step, ``home`` without ``Emulator(home=True)``, ``motion``
+        without ``Emulator(motion=True)`` and a ``shot`` before the first frame; otherwise as ``run``.
+        """
+        self._live()
+        self._refuse_in_group()
+        _split.refuse_in_callback(self, "do")
+        audio, exact = _flag(audio, "audio"), _flag(exact_inputs, "exact_inputs")
+        stop_on_fault = _flag(stop_on_fault, "stop_on_fault")
+        if not isinstance(text, str):
+            raise ArgumentError(f"do: the steps must be a str, got {text!r}")
+        compiled = compile_steps(text, held=self._held_with_kept(), auto_shot=False)
+        items = [item for _, item in compiled.items] + list(compiled.trailing)
+        if not self._home and any(isinstance(item, Buttons) and int(item) & int(Buttons.HOME) for item in items):
+            raise ArgumentError("the home step needs Emulator(home=True)")
+        if not self._motion and any(isinstance(item, Motion) for item in items):
+            raise ArgumentError("the motion step needs Emulator(motion=True): the guest ignores it otherwise")
+        first: Dict[int, Shot] = {}
+        if compiled.shot_at_start:
+            total = self.frame_total
+            if total == 0:
+                raise ArgumentError("shot: no frame yet: run first")
+            top, bottom, *right = self.shot(self._shots_dir / f"do_{total:06d}")
+            first[0] = Shot(0, top, bottom, total, right[0] if right else None)
+        if compiled.frames:
+            stop = {} if compiled.until is None else {"stop_file": compiled.until.file,
+                                                      "stop_text": compiled.until.text}
+            result = self.run(compiled.frames, inputs=compiled.items, shots=compiled.shots, audio=audio,
+                              exact_inputs=exact, stop_on_fault=stop_on_fault, **stop)
+        else:
+            total = self.frame_total
+            result = RunResult(frames=0, stopped_by="frames", first_frame=total + 1, last_frame=total,
+                               frame_total=total, vblanks=0, wall_s=0.0)
+        whole = (result.frames == compiled.frames and result.stop is None and not self.closed
+                 and result.stopped_by not in ("fault", "guest_exited"))
+        if whole and compiled.trailing:
+            if exact:
+                self._kept += compiled.trailing         # after 0 frames an earlier release is still waiting
+            else:
+                for item in compiled.trailing:
+                    self.set_input(**_input_kwargs(item))
+        return replace(result, shots={**first, **result.shots}) if first else result
+
+    def _held_with_kept(self) -> Held:
+        """The held input with the releases that are still to be sent."""
+        held = self._held
+        for item in self._kept:
+            held = apply_item(held, item, self._home)
+        return held
+
+    def _send_kept(self) -> None:
+        """Send the kept releases now: called before anything but :meth:`run` changes, saves or replaces input."""
+        if self._kept:
+            self.set_input()
 
     def _run_plain(self, frames: int, *, inputs: Iterable[Tuple[int, Item]] = (), shots: Iterable[int] = (),
                    stop_file: Optional[str] = None, stop_text: Optional[str] = None, stop_every: int = 30,
@@ -1195,19 +1293,21 @@ class Emulator:
     def press(self, *keys: Union[Buttons, int, str]) -> None:
         """Hold these keys too (``Buttons`` values or names such as ``"A+B"``), from the next frame until
         :meth:`release`. What was held before stays held."""
+        self._send_kept()
         from ._freeze import press
         press(self, *keys)
 
     def release(self, *keys: Union[Buttons, int, str]) -> None:
         """Let go of these keys; with none, of all buttons."""
+        self._send_kept()
         from ._freeze import release
         release(self, *keys)
 
     @property
     def keys(self) -> Buttons:
         """The buttons held now."""
-        from ._freeze import keys
-        return keys(self)
+        self._live()
+        return Buttons(self._held_with_kept().buttons)
 
     def record(self, path: Union[str, Path], *, screens: str = "both", every: int = DEFAULT_EVERY, audio: bool = True,
                ffmpeg: Union[str, Path, None] = None, timeout: float = 30.0) -> "Recording":
@@ -1217,6 +1317,8 @@ class Emulator:
         No frame is dropped: a slow encoder makes the run wait. The sound of one ``run()`` is held in memory until it
         ends (about 470 MB for an hour of guest time). A script killed before ``stop()`` or ``close()`` leaves
         ``<name>.lazpy-*`` files beside ``path``."""
+        self._live()
+        self._send_kept()
         from ._record import record
         return record(self, path, screens=screens, every=every, audio=audio, ffmpeg=ffmpeg, timeout=timeout)
 
@@ -1228,14 +1330,14 @@ class Emulator:
 
         ``motion`` reaches the guest only when the Emulator was made with ``motion=True``."""
         self._live()
-        held = self._held
+        held = self._held_with_kept()
         for item in (buttons, touch, circle, cstick, motion):
             if item is not None:
                 held = apply_item(held, item, self._home)
         kind, _ = self._client.request("set_input", (held.as_record(RECORD_FRAME_IGNORED),),
                                        Wait(total=self.timeout))
         assert kind == "ok"
-        self._held = held
+        self._held, self._kept = held, ()
         _split.changed(self, "input", (held,))
 
     def set_keys(self, raw: int) -> None:
@@ -1324,6 +1426,8 @@ class Emulator:
             picture, pending = Path(f"{target}.png"), Path(f"{target}.png.tmp")
             if picture.is_dir():
                 raise StateError(f"cannot write {picture}: it is a folder")
+        self._send_kept()
+        if picture is not None:
             top, bottom = self.screens()
             try:
                 images._write_screens_png(pending, bytes(top), bytes(bottom))
@@ -1348,6 +1452,7 @@ class Emulator:
         self._live()
         self._refuse_in_group()
         _split.refuse_in_callback(self, "load_state")
+        self._send_kept()
         self._drop_domains()
         target = str(Path(path).resolve())
         self._client.request("load_state", (target,), self._state_wait(Path(target + ".sd"), timeout))
@@ -1360,6 +1465,7 @@ class Emulator:
         No SD folder and no files; the save drains the guest as ``save_state`` does. ``timeout`` seconds, if given,
         replaces the default wait (this instance's timeout plus STATE_EXTRA_S). Raises StateError."""
         self._live()
+        self._send_kept()
         wait = Wait(total=float(timeout) if timeout is not None else self.timeout + STATE_EXTRA_S)
         _, data = self._client.request("raw_save", (), wait)
         assert isinstance(data, bytes)
@@ -1376,6 +1482,7 @@ class Emulator:
         _split.refuse_in_callback(self, "load_raw_state")
         if not isinstance(data, (bytes, bytearray, memoryview)):
             raise ArgumentError("load_raw_state needs bytes")
+        self._send_kept()
         wait = Wait(total=float(timeout) if timeout is not None else self.timeout + STATE_EXTRA_S)
         self._client.request("raw_load", (bytes(data),), wait)
         self._stop = None
@@ -1392,6 +1499,7 @@ class Emulator:
         self._live()
         self._refuse_in_group()
         _split.refuse_in_callback(self, "reset")
+        self._send_kept()
         self._drop_domains()
         self._stop = None
         self._client.request("reset", (), Wait(total=self.boot_timeout))
@@ -1406,6 +1514,8 @@ class Emulator:
         point is refused (it was not loaded), when a failed load left the host dead (the emulator is then closed) or
         when the replay ended early; ArgumentError for a bad ``frames``; HostTimeout and HostCrashed as in any call.
         After an error look at ``closed`` and ``frame_total``: when the frame count moved, that is where you are."""
+        if self._rewind is not None and not self._in_callback and not self._in_group:     # else back() refuses
+            self._send_kept()
         return _rewind.back(self, frames)
 
     @property
@@ -1530,9 +1640,13 @@ class Emulator:
         Wireless link; all but ``stems()`` are allowed inside a callback."""
         changed = self._part_of_controls()
         if self._voices is None:
-            from . import _stems            # it needs this module, as _hooks does
-            self._voices = _controls.Voices(self._control_alone, changed, functools.partial(_stems.stems, self))
+            self._voices = _controls.Voices(self._control_alone, changed, self._stems)
         return self._voices
+
+    def _stems(self, *args: Any, **kwargs: Any) -> Any:
+        from . import _stems as module           # it needs this module, as _hooks does
+        self._send_kept()                        # it puts the held input it finds at its start back at its end
+        return module.stems(self, *args, **kwargs)
 
     @property
     def gpu(self) -> _controls.Gpu:
@@ -1794,6 +1908,7 @@ class Emulator:
             if self._stop_request is not None:
                 _split.request_stop(self, "closed")
             return
+        self._kept = ()
         cutters, self._cutters = self._cutters, ()
         try:
             _split.closing(self, cutters)
