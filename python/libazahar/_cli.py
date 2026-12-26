@@ -18,10 +18,11 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
 from . import __version__, _abi, _calls, _cfg, _host, _paths, _settings, _slots, _split, elf as _elf
-from . import _live_sd
+from . import _links, _live_sd
+from ._live_steps import compile_steps
 from ._picture_in import WHICH, load_picture
 from .emulator import Emulator, _tag_bytes, sd_folder
 from .errors import ArgumentError, BootError, GuestError, HostTimeout, LibAzaharError, StateError
@@ -243,18 +244,26 @@ def _set_events(texts: Sequence[str], frames: int) -> List[Tuple[int, _settings.
     return sorted(events, key=lambda event: event[0])
 
 
-def _run_with_settings(emu: Emulator, events: Sequence[Tuple[int, _settings.Setting]], frames: int,
-                       **run_kwargs: Any) -> RunResult:
-    """``emu.run`` with the ``--set`` pairs applied at their frames; all are checked before the first is applied."""
+@contextlib.contextmanager
+def _settings_applied(emu: Emulator, events: Sequence[Tuple[int, _settings.Setting]]) -> Iterator[None]:
+    """The ``--set`` pairs applied at their frames by the run inside; all are checked before the first is applied."""
     if not events:
-        return emu.run(frames, **run_kwargs)
+        yield
+        return
     _settings.check([setting for _, setting in events], emu)
     cutter = _settings.SetCutter(emu, events)
     _split.attach(emu, cutter)
     try:
-        return emu.run(frames, **run_kwargs)
+        yield
     finally:
         _split.detach(emu, cutter)       # a save after the run drains frames: nothing may be applied again
+
+
+def _run_with_settings(emu: Emulator, events: Sequence[Tuple[int, _settings.Setting]], frames: int,
+                       **run_kwargs: Any) -> RunResult:
+    """``emu.run`` with the ``--set`` pairs applied at their frames."""
+    with _settings_applied(emu, events):
+        return emu.run(frames, **run_kwargs)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -410,9 +419,47 @@ def _sd_pairs(args: argparse.Namespace) -> Tuple[List[Tuple[Path, str]], List[Tu
     return files, links
 
 
+def _check_leave_links_out(args: argparse.Namespace, files: Sequence[Tuple[Path, str]],
+                           links: Sequence[Tuple[Path, str]]) -> None:
+    """The refusals of ``--leave-links-out``, before anything is made (ArgumentError, exit 2)."""
+    if not args.leave_links_out:
+        return
+    if args.save is None:
+        raise ArgumentError("--leave-links-out needs --save")
+    if not links and args.state is None:
+        raise ArgumentError("--leave-links-out needs --sd-link: no file is linked")
+    both = {rel.casefold() for _, rel in files} & {rel.casefold() for _, rel in links}
+    if both:
+        raise ArgumentError(f"--leave-links-out: {', '.join(sorted(both))} is named by both --sd-file and --sd-link")
+
+
+def _steps_text(value: str) -> str:
+    """The steps of ``--steps``: the value itself, or the text of FILE for ``@FILE``."""
+    if not value.startswith("@"):
+        return value
+    try:
+        return Path(value[1:]).read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError) as exc:
+        raise UsageError(f"--steps: cannot read {value[1:]}: {getattr(exc, 'strerror', None) or exc}") from exc
+
+
+def _batch_length(args: argparse.Namespace) -> Tuple[Optional[str], int]:
+    """``(steps text or None, frames of the batch)``; refuses a flag that --steps replaces (argparse already wants
+    exactly one of --frames and --steps)."""
+    if args.steps is None:
+        return None, args.frames
+    given = (("--inputs", args.inputs is not None), ("--shot", args.shot),
+             ("--watch", args.watch), ("--camera-at", args.camera_at), ("--nfc-at", args.nfc_at))
+    for flag, present in given:
+        if present:
+            raise UsageError(f"--steps does not go with {flag}")
+    text = _steps_text(args.steps)
+    return text, compile_steps(text, auto_shot=False).frames
+
+
 def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir: Path,
               watch: List[Tuple[int, int]], devices: _Devices,
-              events: Sequence[Tuple[int, _settings.Setting]]
+              events: Sequence[Tuple[int, _settings.Setting]], steps: Optional[str] = None
               ) -> Tuple[RunResult, Optional[Any], Optional[List[Dict[str, Any]]], Optional[Dict[str, Any]], Optional[Path],
                          Optional[OSError], Optional[Path]]:
     """Boot, run, save; returns the result, the SaveInfo (None unless ``--save`` and the guest did not exit and did not
@@ -420,7 +467,18 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
     exit), the registers of a debug stop (None without one), the ``--nfc-out`` file (None when none was written) and the
     error that stopped its write (the save is still made then), and the app's save folder (None without one)."""
     files, links = _sd_pairs(args)
-    placed = bool(files or links)           # --sd-file / --sd-link: the SD is built here, as the live holder builds it
+    placed = bool(files or links) or args.leave_links_out       # the SD is built here, as the live holder builds it
+    own: List[Tuple[Path, str]] = []                            # the --sd-link pairs that Emulator(sd_links=) places
+    if args.leave_links_out:
+        own, links = links, []
+    named = _links.left_out(args.state) if args.state is not None and placed else set()
+    if args.leave_links_out and not own and not named:          # before the frames, not at the save
+        raise ArgumentError("--leave-links-out needs --sd-link: the state left no file out")
+    if named and not args.leave_links_out:                      # too late for those once the state has loaded
+        own = [pair for pair in links if pair[1].casefold() in named]
+        links = [pair for pair in links if pair[1].casefold() not in named]
+    # --leave-links-out: nothing of the seed is hard-linked, so that no state shares bytes with its source
+    link_min = sys.maxsize if args.leave_links_out and _live_sd.default_mode() == "link" else _live_sd.DEFAULT_LINK_MIN
     kwargs: Dict[str, Any] = {"state": args.state, "sd_seed": None if placed else args.sd_seed}
     if args.timeout is not None:
         kwargs["timeout"] = args.timeout
@@ -454,14 +512,22 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         kwargs["nfc"] = args.nfc
     if args.calls is not None:
         kwargs["calls"] = args.calls
+    if own:
+        kwargs["sd_links"] = own
+    if args.fixed_ids:
+        kwargs["fixed_ids"] = True
     run_kwargs: Dict[str, Any] = {"watch": watch, "watch_every": args.watch_every} if watch else {}
     run_kwargs.update(exact_inputs=args.exact_inputs, stop_on_fault=args.stop_on_fault, **devices.run_kwargs())
     sd = sd_folder(workdir)
+    report = None
     if placed and args.state is None:
-        _live_sd.populate(sd, args.sd_seed, files, links)
+        _links.check_outside(own, sd)                           # Emulator checks it too, but populate writes first
+        report = _live_sd.populate(sd, args.sd_seed, files, links, link_min)
     with Emulator(args.app, workdir, **kwargs) as emu:
         if placed and args.state is not None:
-            _live_sd.populate(sd, args.sd_seed, files, links)
+            report = _live_sd.populate(sd, args.sd_seed, files, links, link_min)
+            if named or own:
+                emu._replace_shadowed(args.sd_seed, skip=[rel for _, rel in files])
         for target in args.break_:
             emu.breakpoints.add(_break_target(target))
         for text in args.watchpoint:
@@ -469,7 +535,11 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
             emu.watchpoints.add(target, length, kind)
         recording = emu.record(args.record) if args.record is not None else contextlib.nullcontext()
         with recording:                     # the file is finished after the run, also after an error
-            result = _run_with_settings(emu, events, args.frames, inputs=inputs, shots=args.shot, **run_kwargs)
+            if steps is None:
+                result = _run_with_settings(emu, events, args.frames, inputs=inputs, shots=args.shot, **run_kwargs)
+            else:
+                with _settings_applied(emu, events):
+                    result = emu.do(steps, exact_inputs=args.exact_inputs, stop_on_fault=args.stop_on_fault)
         save_dir = getattr(emu, "save_dir", None)
         regs = _debug_stop(result, emu)
         domains = _domain_rows(emu) if args.domains else None
@@ -479,7 +549,12 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
                 tag_file = _save_tag(emu, args.nfc_out)     # before a save drains frames
             except OSError as exc:
                 tag_error = exc                             # told already: the save and the result still follow
-        saved = emu.save_state(args.save) if args.save and not emu.closed and result.stop is None else None
+        leave = {"leave_links_out": True} if args.leave_links_out else {}
+        saved = emu.save_state(args.save, **leave) if args.save and not emu.closed and result.stop is None else None
+    changed = [] if report is None or not links else _live_sd.guard(report)
+    if changed:
+        print(f"sd-link: the source of {', '.join(changed)} changed during the run (the app writes to the linked file "
+              "itself)", file=sys.stderr)
     return result, saved, domains, regs, tag_file, tag_error, save_dir
 
 
@@ -534,30 +609,33 @@ def _report_failure(args: argparse.Namespace, exc: BaseException, workdir: Optio
 
 
 def command_run(args: argparse.Namespace) -> int:
-    """``run``: boot APP, run ``--frames`` frames, print one summary (or one JSON object); returns the exit code.
+    """``run``: boot APP, run ``--frames`` frames or the ``--steps``, print one summary (or one JSON object); returns the
+    exit code.
 
     The arguments and the script are checked before the working folder is made or anything boots. A library error or an
     ``OSError`` (a folder that cannot be made) exits by the table; only a bug in this code exits 1.
     """
     workdir: Optional[Path] = None
     try:
+        steps, frames = _batch_length(args)
         inputs = parse_script(args.inputs) if args.inputs else []
         devices = _Devices.parse(args)
-        _check_batch(args.frames, args.shot, inputs, (("--camera-at", [event[0] for event in devices.camera]),
-                                                      ("--nfc-at", [event[0] for event in devices.nfc])))
+        if steps is None:
+            _check_batch(frames, args.shot, inputs, (("--camera-at", [event[0] for event in devices.camera]),
+                                                     ("--nfc-at", [event[0] for event in devices.nfc])))
         if args.nfc_out is not None:
             _check_nfc_out(args.nfc_out)
         watch = _check_watch(args)
-        events = _set_events(args.set_, args.frames)
+        events = _set_events(args.set_, frames)
         parse_birthday(args.birthday)
-        _sd_pairs(args)
+        _check_leave_links_out(args, *_sd_pairs(args))
         for target in args.break_:
             _break_target(target)
         for text in args.watchpoint:
             _watchpoint_spec(text)
         workdir = Path(args.workdir) if args.workdir is not None else Path(tempfile.mkdtemp(prefix="libazahar-run-"))
         result, saved, domains, regs, tag_file, tag_error, save_dir = _run_once(args, inputs, workdir, watch, devices,
-                                                                               events)
+                                                                               events, steps)
     except LibAzaharError as exc:
         return _report_failure(args, exc, workdir)
     except OSError as exc:
@@ -788,14 +866,23 @@ def build_parser() -> argparse.ArgumentParser:
     tag.add_argument("--character", type=_whole_number, metavar="N", help="the character number stored on the tag")
     tag.add_argument("--app-id", type=_whole_number, metavar="N", help="give the tag an app area with this id")
     tag.set_defaults(json=False)
-    run = sub.add_parser("run", help="boot an app and run frames", description="Boot APP, run --frames frames, print one "
-                         "summary (or one JSON object with --json). Exit codes: USING section 3.")
+    run = sub.add_parser("run", help="boot an app and run frames", description="Boot APP, run --frames frames (or the --steps), "
+                         "print one summary (or one JSON object with --json). Exit codes: USING section 3.")
     run.add_argument("app", metavar="APP", help="the .3dsx, .elf, unencrypted .cxi or unencrypted homebrew .cia file to run")
-    run.add_argument("--frames", type=_positive_int, required=True, metavar="N", help="guest frames to run (one frame = one VBlank)")
+    length = run.add_mutually_exclusive_group(required=True)
+    length.add_argument("--frames", type=_positive_int, metavar="N", help="guest frames to run (one frame = one VBlank)")
+    length.add_argument("--steps", metavar="TEXT|@FILE",
+                     help="instead of --frames and --inputs: the step language of 'live do' (USING section 2b), as text or "
+                          "@FILE; shots come from its shot steps (not with --shot, --watch, --camera-at, --nfc-at)")
     run.add_argument("--inputs", type=Path, metavar="FILE", help="an azhost input script (USING section 4a)")
     run.add_argument("--shot", type=_positive_int, action="append", default=[], metavar="F", help="save both screens at batch frame F (repeatable)")
     run.add_argument("--state", type=Path, metavar="P", help="boot from this savestate")
     run.add_argument("--save", type=Path, metavar="P", help="save a state here after the run")
+    run.add_argument("--leave-links-out", action="store_true",
+                     help="with --save: keep the --sd-link files out of the state; the guest then never gets the source "
+                          "file itself (USING)")
+    run.add_argument("--fixed-ids", action="store_true",
+                     help="the same console ids and wireless address in every working folder (not with --state)")
     run.add_argument("--json", action="store_true", help="print one JSON object instead of the summary")
     run.add_argument("--workdir", type=Path, metavar="DIR", help="the working folder (default: a new temporary one, kept)")
     run.add_argument("--sd-seed", type=Path, metavar="DIR", help="a folder copied onto the emulated SD card")

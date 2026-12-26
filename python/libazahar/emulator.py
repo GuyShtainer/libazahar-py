@@ -10,18 +10,21 @@ import struct
 import sys
 import warnings
 import weakref
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 from array import array
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import _abi, _appfile, _calls, _cfg, _cheats, _controls, _net_router, _paths, _rewind, _slots, _split, _wav, elf as _elf, images
+from . import _abi, _appfile, _calls, _cfg, _cheats, _controls, _links, _net_router, _paths, _rewind, _slots, _split, _wav, elf as _elf, images
 from ._client import Wait, WorkerClient, reap_process
+from ._live_sd import check_rel
+from ._live_steps import compile_steps
 from .debug import Breakpoints, Watchpoints
 from ._ncch import encrypted_error, is_refusal
 from ._picture_in import WHICH, camera_ids, load_picture
-from .errors import ArgumentError, BootError, GuestError, HostError, NeedsLazpyCore, StateError, refused_frame
+from .errors import (ArgumentError, BootError, GuestError, HostError, LibAzaharError, NeedsLazpyCore, StateError,
+                     refused_frame)
 from .inputs import Buttons, Circle, CStick, Held, Motion, Item, Touch, _TouchUp, apply_item, check_buttons, fold, held_after
 from .memory import Memory
 from .nfc import STATE_NAMES, NfcState, check_tag
@@ -62,6 +65,7 @@ CORE_ENCRYPTED = ("must be decrypted before being used with Azahar",
                   "This ROM is encrypted and must be decrypted before use with Azahar",
                   "is encrypted. libazahar runs unencrypted homebrew only")
 BOOT_FOLDER = "libazahar-boot"          # in the workdir: the copy that boots for a .cia, patch= or mods=
+REWIND_LINKS = "rewind= does not go with linked files here: every rewind point would hold a full copy of them"
 IN_GROUP_TEXT = "this copy is in a Wireless group: use link.run, or link.close() first"
 DeviceEvent = Tuple[int, int, int, int, int, Optional[bytes]]       # (frame, kind, cam, w, h, data): the worker's form
 
@@ -355,6 +359,19 @@ def sd_folder(workdir: Union[str, Path]) -> Path:
     return Path(workdir) / "sys" / "Azahar" / "sdmc"
 
 
+def _input_kwargs(item: Item) -> Dict[str, Item]:
+    """The :meth:`Emulator.set_input` keyword of one input item."""
+    for kinds, name in (((Touch, _TouchUp), "touch"), (Circle, "circle"), (CStick, "cstick"), (Motion, "motion")):
+        if isinstance(item, kinds):
+            return {name: item}
+    return {"buttons": item}
+
+
+def _rename_in(exc: BaseException, private: Path, path: Path) -> None:
+    """Name the user's own state in an error text, not the private copy that the host was given."""
+    exc.args = tuple(arg.replace(str(private), str(path)) if isinstance(arg, str) else arg for arg in exc.args)
+
+
 def check_state_target(target: Path) -> None:
     """Refuse a save path that cannot be written before the guest is touched: a save runs guest frames, so a write that
     fails after them leaves the instance at an unknown frame. Makes the parent folder; tries the ``<path>.tmp`` the host
@@ -389,6 +406,12 @@ class Emulator:
     ``citra_resolution_factor=2`` (a clash with the same keys in ``options=`` is an ArgumentError): :meth:`shot` and
     batch shots then also save the right eye (``<prefix>_right.png``, ``Shot.right``), :meth:`right_eye` returns it as
     an array; touch works as without it (``Touch(x, y)`` is in the left eye's 320x240 coordinates).
+
+    ``sd_links`` is a list of ``(source file, SD place)`` pairs, for a big game file. The guest never gets your file: on
+    macOS it gets an APFS clone, on Windows a hard link to a private copy in ``<workdir>/libazahar-links`` (``close`` deletes
+    that folder; the file on the SD card stays),
+    on Linux a copy. They land after ``sd_seed`` and ``state``. See :meth:`save_state` for states without them.
+    ``fixed_ids=True`` gives the console the same ids and wireless address in every working folder (not with ``state=``).
     ``home=True`` (core lazpy.4, boot only) lets the guest see the HOME button: ``Buttons.HOME`` is then accepted and
     the mask is 0xDFFF; without it ``Buttons.HOME`` is an ArgumentError. ``exact_watch=True`` (lazpy.4, boot only) makes a
     watchpoint stop report the accessing instruction's pc (``StopInfo.pc_exact``); without it the stop lands after the
@@ -442,6 +465,11 @@ class Emulator:
     _close_wanted: Optional[bool] = None      # not None while a split run can still close after its callbacks
     _rewind: Optional["_rewind.Rewinder"] = None     # set by rewind=
     _gdb_servers: Optional["weakref.WeakSet[GdbServer]"] = None     # filled by GdbServer
+    _kept: Tuple[Item, ...] = ()        # do(exact_inputs=True): releases due at frame 1 of the next run
+    _links: Tuple[_links.Link, ...] = ()       # the files linked onto the SD card now
+    _store: Optional[_links.Store] = None
+    _overrides: Mapping[str, Path] = MappingProxyType({})     # sd_links= by case folded place
+    _fixed_ids = False
 
     def __init__(self, app: Union[str, Path], workdir: Union[str, Path], *, sd_seed: Union[str, Path, None] = None,
                  state: Union[str, Path, None] = None, core: Union[str, Path, None] = None, options: Options = None,
@@ -452,7 +480,8 @@ class Emulator:
                  camera: Any = None, nfc: Optional[Tag] = None, username: Optional[str] = None,
                  birthday: Optional[Tuple[int, int]] = None, patch: Union[str, Path, None] = None,
                  mods: Union[str, Path, None] = None, rewind: Optional[_rewind.Rewind] = None,
-                 calls: Union[bool, str, None] = None, _group: Optional[_Group] = None) -> None:
+                 calls: Union[bool, str, None] = None, sd_links: Iterable[Tuple[Union[str, Path], str]] = (),
+                 fixed_ids: bool = False, _group: Optional[_Group] = None) -> None:
         self.timeout = _seconds(timeout, "timeout")
         self.boot_timeout = _seconds(boot_timeout, "boot_timeout")
         self._app = Path(app).resolve()
@@ -501,6 +530,7 @@ class Emulator:
             raise ArgumentError(f"patch: {patch} is not a file")
         if mods is not None and not mods.is_dir():
             raise ArgumentError(f"mods: {mods} is not a folder")
+        extra_links, saved = self._links_check(sd_links, state, fixed_ids, rewind, _group)
         self._camera_boot = _boot_pictures(camera)
         self._nfc_boot = _tag_bytes(nfc) if nfc is not None else None
         self._group = _group
@@ -521,6 +551,7 @@ class Emulator:
             sd_was_empty = _is_empty_folder(self._sd)       # also after fresh_sd
         except OSError as exc:
             raise HostError(f"cannot make the working folder {folder}: {exc.strerror or exc}") from exc
+        self._link_store().trim()       # what an emulator that was not closed left behind
         self._prepare_app(patch, mods, sd_seed)
         if patch is not None and elf is None:
             self._symbols = MappingProxyType(self._load_symbols(None))      # those of the patched copy
@@ -530,6 +561,10 @@ class Emulator:
         self._prepare_files(cheats, keyboard_text, birthday)
         if _group is not None and state is None:
             self._write_address(_group.index)
+        if self._fixed_ids:
+            self._write_address(0)
+            if not fresh_config:
+                _cfg.set_console_ids(_cfg.config_file(self._workdir), 0)
         host = _paths.host_path()
         env = dict(os.environ)
         # The core measures its fixed start time against 2000-01-01 in the host's local zone (std::mktime), so the
@@ -542,16 +577,17 @@ class Emulator:
         self._finalizer: Optional[weakref.finalize] = None
         try:
             self._mic_boot = mic_feed
-            self._boot(core, options, sd_seed, state)
-            patched = keyboard_text is not None or birthday is not None or _group is not None
+            self._boot(core, options, sd_seed, state, extra_links, saved)
+            alone = _group is not None or self._fixed_ids      # its console ids are ours, not random
+            patched = keyboard_text is not None or birthday is not None or alone
             if fresh_config and state is None and patched:
                 self._second_boot(core, options, sd_seed, keyboard_text, birthday,
-                                  empty_sd=_group is not None and sd_was_empty)
+                                  empty_sd=alone and sd_was_empty, links=extra_links)
             if rewind is not None:
                 _rewind.attach(self, rewind)         # last: both boots are over
         except BaseException as exc:
             self.close()
-            if fresh_config and state is None and _group is not None:
+            if fresh_config and state is None and (_group is not None or self._fixed_ids):
                 _cfg.config_file(self._workdir).unlink(missing_ok=True)     # its ids may be random: the next open is a first one
             if not is_refusal(exc):         # that text stands alone: no "(evidence: ...)" behind it
                 self._client.annotate(exc)
@@ -614,9 +650,10 @@ class Emulator:
             _cfg.patch_birthday(config, birthday)
 
     def _second_boot(self, core: Union[str, Path, None], options: Options, sd_seed: Union[str, Path, None],
-                     keyboard_text: Optional[str], birthday: Optional[Tuple[int, int]], empty_sd: bool) -> None:
+                     keyboard_text: Optional[str], birthday: Optional[Tuple[int, int]], empty_sd: bool,
+                     links: Sequence[Tuple[Path, str]] = ()) -> None:
         """A fresh workdir: the first boot made the config file; stop it, patch the name, the birthday and (for a copy of
-        a link) the console ids, boot again. ``empty_sd`` first drops what the first boot put on an SD card that was empty before it, so
+        a link, and for ``fixed_ids``) the console ids, boot again. ``empty_sd`` first drops what the first boot put on an SD card that was empty before it, so
         the seed lands on an empty card again."""
         self._close(self.timeout)
         config = _cfg.config_file(self._workdir)
@@ -629,6 +666,8 @@ class Emulator:
             _cfg.patch_birthday(config, birthday)
         if self._group is not None:
             _cfg.set_console_ids(config, self._group.index)
+        if self._fixed_ids:
+            _cfg.set_console_ids(config, 0)
         if empty_sd:
             try:
                 _clear_sd(self._sd)
@@ -637,7 +676,7 @@ class Emulator:
                 raise HostError(f"cannot empty the SD folder {self._sd}: {exc.strerror or exc}") from exc
         self._client = self._new_client()
         self._finalizer = None
-        self._boot(core, options, sd_seed, None)
+        self._boot(core, options, sd_seed, None, links)
 
     def _load_symbols(self, elf: Union[str, Path, None]) -> Dict[str, _elf.Symbol]:
         """The ELF symbol table: from ``elf=``, else from the app when it is an ``.elf`` (a stripped one gives an
@@ -702,14 +741,73 @@ class Emulator:
             raise ArgumentError(f"symbol {spec}: no ELF given (Emulator(elf=...))")
         return _elf.resolve(self._symbols, spec)
 
+    def _links_check(self, sd_links: Iterable[Tuple[Union[str, Path], str]], state: Union[str, Path, None],
+                     fixed_ids: bool, rewind: Optional[_rewind.Rewind], group: Optional[_Group]
+                     ) -> Tuple[List[Tuple[Path, str]], Optional[_links.Saved]]:
+        """The refusals of ``sd_links=``, of a state with files left out and of ``fixed_ids=``, before anything is made.
+        Returns the pairs that the state does not name, and what the state left out."""
+        self._fixed_ids = _flag(fixed_ids, "fixed_ids")
+        if self._fixed_ids and state is not None:
+            raise ArgumentError("fixed_ids cannot be combined with state=: the state carries its own console ids")
+        if self._fixed_ids and group is not None:
+            raise ArgumentError("fixed_ids does not go with Wireless: each copy of a link already has its own fixed ids")
+        pairs = _links.check_pairs(sd_links)
+        saved = _links.read_links(Path(state).resolve()) if state is not None else None
+        if rewind is not None and (pairs or saved is not None) and _links.way() == "link":
+            raise ArgumentError(REWIND_LINKS)
+        _links.check_outside(pairs, sd_folder(self._workdir))
+        self._overrides = {place.casefold(): source for source, place in pairs}
+        if saved is None:
+            return pairs, None
+        named = {link.place.casefold() for link in saved.files}
+        extra = [(source, place) for source, place in pairs if place.casefold() not in named]
+        _links.check_places([link.place for link in saved.files] + [place for _, place in extra])
+        self._link_store().check_sources(saved, self._overrides, sd_folder(self._workdir))     # refused before anything is made
+        return extra, saved
+
+    def _place_links(self, pairs: Iterable[Tuple[Union[str, Path], str]]) -> None:
+        """Place each ``(source, place)`` on the SD card and remember it."""
+        for source, place in pairs:
+            dest = self._sd / check_rel(place, self._sd)
+            if dest.is_dir():
+                raise ArgumentError(f"sd_links: {place} is a folder on the SD card")
+            try:
+                link = self._link_store().place(Path(source), dest, place)
+            except OSError as exc:
+                raise HostError(f"cannot place {source} at {dest}: {exc.strerror or exc}") from exc
+            self._links = (*(old for old in self._links if old.place.casefold() != place.casefold()), link)
+
+    def _replace_shadowed(self, seed: Union[str, Path, None], skip: Iterable[str] = ()) -> None:
+        """A seed copied after a state boot lands on top of the linked files: put those back (not the places in
+        ``skip``, which the caller filled on purpose)."""
+        if seed is None:
+            return
+        left = {place.casefold() for place in skip}
+        self._place_links([(link.source, link.place) for link in self._links
+                           if link.place.casefold() not in left and (Path(seed) / link.place).is_file()])
+        self._link_store().trim(self._links)
+
+    def _link_store(self) -> _links.Store:
+        if self._store is None:
+            self._store = _links.Store(self._workdir)
+        return self._store
+
     def _boot(self, core: Union[str, Path, None], options: Options, sd_seed: Union[str, Path, None],
-              state: Union[str, Path, None]) -> None:
+              state: Union[str, Path, None], links: Sequence[Tuple[Path, str]] = (),
+              saved: Optional[_links.Saved] = None) -> None:
         core_file = _paths.core_path(None if core is None else str(core))
         if not core_file.is_file():
             raise BootError(f"core {core_file} is missing: run tools/fetch.sh --lazpy-core, or set LAZ_CORE (or core=) "
                             "to a core file")
-        if sd_seed is not None and state is None:
-            shutil.copytree(sd_seed, self._sd, symlinks=False, dirs_exist_ok=True)
+        self._links = ()
+        if state is None:
+            for _, place in links:      # the name goes before the seed: a copy onto a hard link writes into its file
+                dest = self._sd / check_rel(place, self._sd)
+                if dest.is_file():
+                    dest.unlink()
+            if sd_seed is not None:
+                shutil.copytree(sd_seed, self._sd, symlinks=False, dirs_exist_ok=True)
+            self._place_links(links)
         pairs = _read_profile(_paths.profile_path()) + _pairs(options)
         if self._motion:
             pairs.append(MOTION_OPTION)         # the profile has it disabled: the core then keeps its own motion
@@ -722,20 +820,39 @@ class Emulator:
         self._option_pairs = [*lazpy_pairs, *pairs]     # record() reads it: _record.check_resolution
         self._client.spawn(self.boot_timeout)
         self._finalizer = weakref.finalize(self, reap_process, self._client.proc)
+        state_file = None if state is None else Path(state).resolve()
+        placed: List[_links.Link] = []
+        if state_file is not None and saved is not None:
+            sources = self._link_store().check_sources(saved, self._overrides, self._sd)
+            state_file, placed = self._link_store().build_copy(state_file, saved, sources)
         args = (str(core_file), str(self._workdir / "sys"),
                 str(self._workdir / "host.log"), str(self._workdir / "host.map"), pairs, str(self._booted),
-                str(Path(state).resolve()) if state is not None else None, lazpy_pairs,
+                None if state_file is None else str(state_file), lazpy_pairs,
                 str(self._mic_boot) if self._mic_boot is not None else None, self._debug_boot_options())
         try:
             _, stats = self._client.request("start", args, Wait(total=self.boot_timeout))
         except BootError as exc:
             if any(sentence in str(exc) for sentence in CORE_ENCRYPTED):
                 raise encrypted_error(self._app) from None      # also the kinds only the core can look into
+            if saved is not None:
+                _rename_in(exc, state_file, Path(state).resolve())
             raise
+        except LibAzaharError as exc:
+            if saved is not None:
+                _rename_in(exc, state_file, Path(state).resolve())
+            raise
+        finally:
+            if saved is not None:
+                self._link_store().trim(placed)
+        if saved is not None:                      # else the files placed above are the list
+            self._links = tuple(placed)
         self._is_lazpy = bool(stats["is_lazpy_core"])
         self._place_boot_devices()
-        if sd_seed is not None and state is not None:
-            shutil.copytree(sd_seed, self._sd, symlinks=False, dirs_exist_ok=True)
+        if state is not None:
+            if sd_seed is not None:
+                shutil.copytree(sd_seed, self._sd, symlinks=False, dirs_exist_ok=True)
+                self._replace_shadowed(sd_seed)
+            self._place_links(links)
 
     def _place_boot_devices(self) -> None:
         """Right after a boot, before its first frame: the log of ``calls=``, the pictures of ``camera=`` and the tag of
@@ -839,6 +956,8 @@ class Emulator:
 
     def _set_group_member(self, on: bool) -> None:
         """``Wireless`` says that this copy joined (True) or left (False) its link."""
+        if on:
+            self._send_kept()           # a link runs its copies without run()
         self._in_group = on
 
     def _refuse_in_group(self) -> None:
@@ -901,9 +1020,95 @@ class Emulator:
             stop_new=stop_new, debug_text=debug_text, wall_limit=wall_limit, timeout=timeout, watch=watch,
             watch_every=watch_every, audio=audio, exact_inputs=exact_inputs, stop_on_fault=stop_on_fault,
             camera=camera, nfc=nfc)
+        kept, self._kept = self._kept, ()       # taken out first: a cutter can save a state in the middle of the run
+        if not kept:
+            return self._run_split(frames, run_args)
+        before = self.frame_total
+        try:
+            # first at frame 1: fold() sorts stably, so the caller's own item on that frame wins
+            run_args["inputs"] = [*((1, item) for item in kept), *inputs]
+            return self._run_split(frames, run_args)
+        except BaseException:
+            if not self.closed and self.frame_total == before:      # refused: the release was not delivered
+                self._kept = kept
+            raise
+
+    def _run_split(self, frames: int, run_args: Dict[str, Any]) -> RunResult:
         if self._cutters:
             return _split.run(self, frames, **run_args)
         return self._run_plain(frames, **run_args)
+
+    # ---- the step language ----
+    def do(self, text: str, *, audio: bool = False, exact_inputs: bool = False,
+           stop_on_fault: bool = False) -> RunResult:
+        """Run ``text`` in the step language of ``live do`` (USING section 2b) and return the RunResult of
+        :meth:`run`; ``audio``, ``exact_inputs`` and ``stop_on_fault`` are those of ``run``. Example::
+
+            emu.do("press A 5; wait 25; touch 202 215; until app/log.txt READY 600; shot")
+
+        Only ``shot`` steps make shots, keyed by frame within this call. A ``shot`` before the first step that runs
+        frames shows the last frame of an earlier run and is ``result.shots[0]``. Steps that run no frame (``down A``)
+        give a result with 0 frames.
+
+        The release after the last frame (``press``, ``hold``, ``touch`` ... let go one frame later) is sent at once
+        with :meth:`set_input`. With ``exact_inputs=True`` it is kept and goes in at frame 1 of the next run, so that
+        the guest sees whole frames; ``set_input``, a state save or load, ``reset``, ``back`` and ``record`` send it
+        first. After an early stop (``until`` found its text before the last frame, a breakpoint or watchpoint, a
+        fault, a guest exit) the steps' tail is not applied: the input of the last frame run stays held.
+
+        Raises ArgumentError before anything runs for a bad step, ``home`` without ``Emulator(home=True)``, ``motion``
+        without ``Emulator(motion=True)`` and a ``shot`` before the first frame; otherwise as ``run``.
+        """
+        self._live()
+        self._refuse_in_group()
+        _split.refuse_in_callback(self, "do")
+        audio, exact = _flag(audio, "audio"), _flag(exact_inputs, "exact_inputs")
+        stop_on_fault = _flag(stop_on_fault, "stop_on_fault")
+        if not isinstance(text, str):
+            raise ArgumentError(f"do: the steps must be a str, got {text!r}")
+        compiled = compile_steps(text, held=self._held_with_kept(), auto_shot=False)
+        items = [item for _, item in compiled.items] + list(compiled.trailing)
+        if not self._home and any(isinstance(item, Buttons) and int(item) & int(Buttons.HOME) for item in items):
+            raise ArgumentError("the home step needs Emulator(home=True)")
+        if not self._motion and any(isinstance(item, Motion) for item in items):
+            raise ArgumentError("the motion step needs Emulator(motion=True): the guest ignores it otherwise")
+        first: Dict[int, Shot] = {}
+        if compiled.shot_at_start:
+            total = self.frame_total
+            if total == 0:
+                raise ArgumentError("shot: no frame yet: run first")
+            top, bottom, *right = self.shot(self._shots_dir / f"do_{total:06d}")
+            first[0] = Shot(0, top, bottom, total, right[0] if right else None)
+        if compiled.frames:
+            stop = {} if compiled.until is None else {"stop_file": compiled.until.file,
+                                                      "stop_text": compiled.until.text}
+            result = self.run(compiled.frames, inputs=compiled.items, shots=compiled.shots, audio=audio,
+                              exact_inputs=exact, stop_on_fault=stop_on_fault, **stop)
+        else:
+            total = self.frame_total
+            result = RunResult(frames=0, stopped_by="frames", first_frame=total + 1, last_frame=total,
+                               frame_total=total, vblanks=0, wall_s=0.0)
+        whole = (result.frames == compiled.frames and result.stop is None and not self.closed
+                 and result.stopped_by not in ("fault", "guest_exited"))
+        if whole and compiled.trailing:
+            if exact:
+                self._kept += compiled.trailing         # after 0 frames an earlier release is still waiting
+            else:
+                for item in compiled.trailing:
+                    self.set_input(**_input_kwargs(item))
+        return replace(result, shots={**first, **result.shots}) if first else result
+
+    def _held_with_kept(self) -> Held:
+        """The held input with the releases that are still to be sent."""
+        held = self._held
+        for item in self._kept:
+            held = apply_item(held, item, self._home)
+        return held
+
+    def _send_kept(self) -> None:
+        """Send the kept releases now: called before anything but :meth:`run` changes, saves or replaces input."""
+        if self._kept:
+            self.set_input()
 
     def _run_plain(self, frames: int, *, inputs: Iterable[Tuple[int, Item]] = (), shots: Iterable[int] = (),
                    stop_file: Optional[str] = None, stop_text: Optional[str] = None, stop_every: int = 30,
@@ -1195,19 +1400,21 @@ class Emulator:
     def press(self, *keys: Union[Buttons, int, str]) -> None:
         """Hold these keys too (``Buttons`` values or names such as ``"A+B"``), from the next frame until
         :meth:`release`. What was held before stays held."""
+        self._send_kept()
         from ._freeze import press
         press(self, *keys)
 
     def release(self, *keys: Union[Buttons, int, str]) -> None:
         """Let go of these keys; with none, of all buttons."""
+        self._send_kept()
         from ._freeze import release
         release(self, *keys)
 
     @property
     def keys(self) -> Buttons:
         """The buttons held now."""
-        from ._freeze import keys
-        return keys(self)
+        self._live()
+        return Buttons(self._held_with_kept().buttons)
 
     def record(self, path: Union[str, Path], *, screens: str = "both", every: int = DEFAULT_EVERY, audio: bool = True,
                ffmpeg: Union[str, Path, None] = None, timeout: float = 30.0) -> "Recording":
@@ -1217,6 +1424,8 @@ class Emulator:
         No frame is dropped: a slow encoder makes the run wait. The sound of one ``run()`` is held in memory until it
         ends (about 470 MB for an hour of guest time). A script killed before ``stop()`` or ``close()`` leaves
         ``<name>.lazpy-*`` files beside ``path``."""
+        self._live()
+        self._send_kept()
         from ._record import record
         return record(self, path, screens=screens, every=every, audio=audio, ffmpeg=ffmpeg, timeout=timeout)
 
@@ -1228,14 +1437,14 @@ class Emulator:
 
         ``motion`` reaches the guest only when the Emulator was made with ``motion=True``."""
         self._live()
-        held = self._held
+        held = self._held_with_kept()
         for item in (buttons, touch, circle, cstick, motion):
             if item is not None:
                 held = apply_item(held, item, self._home)
         kind, _ = self._client.request("set_input", (held.as_record(RECORD_FRAME_IGNORED),),
                                        Wait(total=self.timeout))
         assert kind == "ok"
-        self._held = held
+        self._held, self._kept = held, ()
         _split.changed(self, "input", (held,))
 
     def set_keys(self, raw: int) -> None:
@@ -1305,7 +1514,7 @@ class Emulator:
         return Wait(total=self.timeout + STATE_EXTRA_S + copy_bytes(folder) / STATE_COPY_BPS)
 
     def save_state(self, path: Union[str, Path], timeout: Optional[float] = None, *,
-                   thumbnail: bool = False) -> SaveInfo:
+                   thumbnail: bool = False, leave_links_out: bool = False) -> SaveInfo:
         """Save a state at ``path`` (plus ``<path>.sd/`` and ``<path>.meta``). ``SaveInfo.k`` is the number of guest
         VBlanks the save's drain ran; a state "at frame N" is at N + k. The wait grows with the SD's bytes that are
         copied (``timeout`` seconds, if given, replaces it). Raises StateError; for a path that cannot be written, before
@@ -1314,16 +1523,31 @@ class Emulator:
         ``thumbnail=True`` also writes both screens, as they are before the save, to ``<path>.png`` (400x480, the bottom
         screen centred) and names it in ``SaveInfo.thumbnail``. It takes a new raw picture as :meth:`screens` does. When
         the picture fails nothing is saved; when the save fails an older ``<path>.png`` stays. Without it an older
-        ``<path>.png`` is left alone."""
+        ``<path>.png`` is left alone.
+
+        ``leave_links_out=True`` keeps the files of ``sd_links=`` out of the state: ``<path>.links`` then stands in place
+        of ``<path>.meta``, and a load takes each file from its source again, which must not have changed. When the app
+        wrote to such a file or deleted it, or its source changed, StateError names it and the state is saved whole.
+        ArgumentError when there is no linked file. ``<path>.links`` holds the full path of each source. Every save
+        removes an older ``<path>.links``."""
         self._live()
         thumbnail = _flag(thumbnail, "thumbnail")
+        leave_out = _flag(leave_links_out, "leave_links_out")
+        if leave_out and not self._links:
+            raise ArgumentError("leave_links_out=True, but no file is linked: make the Emulator with sd_links=")
         target = str(Path(path).resolve())
         check_state_target(Path(target))
+        for link in self._links if leave_out else ():
+            if _links.within(Path(link.source), Path(f"{target}.sd")):
+                raise ArgumentError(f"leave_links_out=True would delete {link.source}, the source of {link.place}: it lies "
+                                    "in the state that this save replaces. Save to another path, or keep the file elsewhere")
         picture = pending = None
         if thumbnail:
             picture, pending = Path(f"{target}.png"), Path(f"{target}.png.tmp")
             if picture.is_dir():
                 raise StateError(f"cannot write {picture}: it is a folder")
+        self._send_kept()
+        if picture is not None:
             top, bottom = self.screens()
             try:
                 images._write_screens_png(pending, bytes(top), bytes(bottom))
@@ -1331,7 +1555,9 @@ class Emulator:
                 _drop(pending)
                 raise StateError(f"cannot write {picture}: {exc.strerror or exc}") from exc
         try:
-            _, k = self._client.request("save_state", (target,), self._state_wait(self._sd, timeout))
+            with _links.old_links_removed(Path(target)):
+                _, k = self._client.request("save_state", (target,), self._state_wait(self._sd, timeout))
+            self._link_store().finish_save(Path(target), self._links, leave_out)
             if picture is not None:
                 try:
                     os.replace(pending, picture)
@@ -1348,18 +1574,44 @@ class Emulator:
         self._live()
         self._refuse_in_group()
         _split.refuse_in_callback(self, "load_state")
+        self._send_kept()
         self._drop_domains()
-        target = str(Path(path).resolve())
-        self._client.request("load_state", (target,), self._state_wait(Path(target + ".sd"), timeout))
+        target = Path(path).resolve()
+        saved = _links.read_links(target)
+        if saved is None:
+            self._client.request("load_state", (str(target),), self._state_wait(Path(f"{target}.sd"), timeout))
+            self._links = ()
+            self._link_store().trim()
+        else:
+            self._load_left_out(target, saved, timeout)
         self._stop = None                   # only now: a refused load leaves the stop
         _split.changed(self, "load", ())
         self._reapply_debug()
+
+    def _load_left_out(self, target: Path, saved: _links.Saved, timeout: Optional[float]) -> None:
+        """Load the state at ``target`` through a private copy with its left-out files put in."""
+        if self._rewind is not None and _links.way() == "link":
+            raise ArgumentError(REWIND_LINKS)
+        store = self._link_store()
+        sources = store.check_sources(saved, self._overrides, self._sd)
+        keep = self._links
+        try:
+            private, placed = store.build_copy(target, saved, sources)
+            try:
+                self._client.request("load_state", (str(private),), self._state_wait(Path(f"{private}.sd"), timeout))
+            except LibAzaharError as exc:
+                _rename_in(exc, private, target)
+                raise
+            keep = self._links = tuple(placed)
+        finally:
+            store.trim(keep)
 
     def save_raw_state(self, timeout: Optional[float] = None) -> bytes:
         """An in-memory state: the core's state as ``bytes`` behind a small header (frame counters, the app's sha256).
         No SD folder and no files; the save drains the guest as ``save_state`` does. ``timeout`` seconds, if given,
         replaces the default wait (this instance's timeout plus STATE_EXTRA_S). Raises StateError."""
         self._live()
+        self._send_kept()
         wait = Wait(total=float(timeout) if timeout is not None else self.timeout + STATE_EXTRA_S)
         _, data = self._client.request("raw_save", (), wait)
         assert isinstance(data, bytes)
@@ -1376,6 +1628,7 @@ class Emulator:
         _split.refuse_in_callback(self, "load_raw_state")
         if not isinstance(data, (bytes, bytearray, memoryview)):
             raise ArgumentError("load_raw_state needs bytes")
+        self._send_kept()
         wait = Wait(total=float(timeout) if timeout is not None else self.timeout + STATE_EXTRA_S)
         self._client.request("raw_load", (bytes(data),), wait)
         self._stop = None
@@ -1392,6 +1645,7 @@ class Emulator:
         self._live()
         self._refuse_in_group()
         _split.refuse_in_callback(self, "reset")
+        self._send_kept()
         self._drop_domains()
         self._stop = None
         self._client.request("reset", (), Wait(total=self.boot_timeout))
@@ -1406,6 +1660,8 @@ class Emulator:
         point is refused (it was not loaded), when a failed load left the host dead (the emulator is then closed) or
         when the replay ended early; ArgumentError for a bad ``frames``; HostTimeout and HostCrashed as in any call.
         After an error look at ``closed`` and ``frame_total``: when the frame count moved, that is where you are."""
+        if self._rewind is not None and not self._in_callback and not self._in_group:     # else back() refuses
+            self._send_kept()
         return _rewind.back(self, frames)
 
     @property
@@ -1530,9 +1786,13 @@ class Emulator:
         Wireless link; all but ``stems()`` are allowed inside a callback."""
         changed = self._part_of_controls()
         if self._voices is None:
-            from . import _stems            # it needs this module, as _hooks does
-            self._voices = _controls.Voices(self._control_alone, changed, functools.partial(_stems.stems, self))
+            self._voices = _controls.Voices(self._control_alone, changed, self._stems)
         return self._voices
+
+    def _stems(self, *args: Any, **kwargs: Any) -> Any:
+        from . import _stems as module           # it needs this module, as _hooks does
+        self._send_kept()                        # it puts the held input it finds at its start back at its end
+        return module.stems(self, *args, **kwargs)
 
     @property
     def gpu(self) -> _controls.Gpu:
@@ -1794,6 +2054,7 @@ class Emulator:
             if self._stop_request is not None:
                 _split.request_stop(self, "closed")
             return
+        self._kept = ()
         cutters, self._cutters = self._cutters, ()
         try:
             _split.closing(self, cutters)
@@ -1801,6 +2062,8 @@ class Emulator:
             self._client.close(graceful)
             if self._finalizer is not None:
                 self._finalizer.detach()
+            if self._store is not None:
+                self._store.trim()
 
     def __enter__(self) -> "Emulator":
         return self

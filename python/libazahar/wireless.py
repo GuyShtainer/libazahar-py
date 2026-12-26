@@ -178,6 +178,10 @@ def _check_copies(copies: Sequence[Emulator]) -> None:
             raise ArgumentError(f"copy {index} is closed")
         if emu._in_group:
             raise ArgumentError(f"copy {index} is already in a Wireless group")
+    fixed = [index for index, emu in enumerate(copies) if emu._fixed_ids]
+    if len(fixed) > 1:
+        raise ArgumentError(f"copies {fixed[0]} and {fixed[1]} were both made with fixed_ids=True, so they have the same "
+                            "wireless address: make them without it, or let Wireless.open make the copies")
     versions = [(stats.core_name, stats.core_version) for stats in (emu.stats() for emu in copies)]
     for index, version in enumerate(versions):
         if version != versions[0]:

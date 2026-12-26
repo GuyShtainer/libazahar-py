@@ -34,3 +34,4 @@ test_p22_code.py::* => ^build/testapp\.elf missing: run make testapp
 test_p22_disasm.py::* => ^build/testapp\.elf missing: run make testapp
 test_p22_lines.py::* => ^build/testapp\.elf missing: run make testapp
 test_p22_unwind.py::* => ^build/testapp\.elf missing: run make testapp
+test_p34_links.py::test_on_the_link_way_a_state_does_not_share_bytes_with_the_guest => ^Linux places copies

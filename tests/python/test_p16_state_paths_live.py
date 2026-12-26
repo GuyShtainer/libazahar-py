@@ -24,11 +24,26 @@ ZSTD_MAGIC = b"\x28\xb5\x2f\xfd"
 OK_KINDS = {"B": (3, 5, 4), "X": (11, 8, 7, 10), "L": (12, 13), "R": (14, 15)}
 
 
+def loops(emu: Emulator, count: int) -> None:
+    """Run until the app went ``count`` more times around its main loop. On Windows its file calls take real time, and
+    50 to 100 frames pass meanwhile, so a fixed number of frames is not enough."""
+    def seen() -> int:
+        return struct.unpack("<I", emu.memory.read("g_sd530", 12)[8:])[0]
+    target = seen() + count
+    for _ in range(6000):
+        if seen() >= target:
+            return
+        emu.run(1)
+    raise AssertionError(f"the app went around its loop {seen() - target + count} times in 6000 frames, not {count}")
+
+
 def press(emu: Emulator, button: Buttons) -> None:
+    """One press, and the file work it starts done."""
+    loops(emu, 1)
     emu.set_input(button)
-    emu.run(3)
+    loops(emu, 3)
     emu.set_input(Buttons(0))
-    emu.run(6)
+    loops(emu, 3)
 
 
 def records(emu: Emulator) -> list:
