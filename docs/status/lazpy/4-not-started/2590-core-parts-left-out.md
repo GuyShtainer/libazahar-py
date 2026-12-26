@@ -26,3 +26,4 @@ none yet
 - Registers: they describe only the last draw, so they give no usable depth picture; the render target list in patch 0030 does.
 - Code writes: adding and removing a breakpoint after the write works today (phase 19, M6), so the host can do it.
 - Lighter states: worth it only if a save is at least 30 % faster and at most 1.5 times as large; never measured.
+- 2026-12-26 04:02 Lighter states: built and tested in phase 30 on branch `p30-states` (Guy, 2026-12-25: "Build it anyway"), left out of 1.9.0 because no quiet speed run was possible that night. First step of the next version: row S1 on a quiet machine, then merge.

@@ -42,6 +42,7 @@ The test plan of section 4.5 passes on the Mac release core and the PC dev core;
 - 2026-12-26 02:13 Lighter states on the fixed tree done on `p30-states` (3365ef89, 35279b2a; report /tmp/libazahar-py-p30-states-report.md): kept buffers cut, own notice and licence line, 40 patches with fuzz 0. PC: dev builds of plain `p30` and of the lighter one; C1 to C5, D1, V1 20 passed; S2 2 passed, its planted fault 2 failed as it must; S4 1 passed. Mac: 26 passed.
 - 2026-12-26 02:13 Row S1 on the PC is NOT judged: three tries "loaded" (other CPU 14.1, 14.3, 13.9 %, limit 10), numbers not read. Cause: two PowerShell searches left by an earlier session of this project (PID 22344 since 2026-12-24 22:18, PID 23048 since 23:03), each a full core. Not stopped: this session did not start them. Row S1 on the Mac still waits for load under 4.5.
 - 2026-12-26 02:13 Deadline set before any quiet number exists: if row S1 has no quiet run on the Mac by 04:00, the release core is built without 0037 and 0037 waits for the next version (a night decision, logged in the handoff then). A trial merge of `p30-states` into `p31` has no conflict.
+- 2026-12-26 04:02 Row S1 found no quiet Mac by 04:00 (load 41 then, other work): the deadline rule applies, 0037 stays out of lazpy.7. `p31` 3706744d takes its texts back; `p31` is merged into `main` (2384c84a). The finished work waits on `p30-states` (35279b2a, tested, legally clean) with the PC builds of both forms for a later speed row.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-3.md` section 4
