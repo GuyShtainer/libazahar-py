@@ -66,3 +66,4 @@ runs/mkfixture-work	laz-3200 leftovers of making fixture v1.10.0	2026-12-26	1.10
 runs/p33	laz-3300 brief, needs search and draft of roadmap 4, read by the lanes	2026-12-26	phase 34 is merged
 runs/p34	laz-3300 step 0: where the differing encounter comes from	2026-12-26	1.11.0 is public
 .claude/worktrees/p34-a	laz-3400 lane A: steps	2026-12-26	phase 34 is merged
+.claude/worktrees/p34-b	laz-3400 lane B: linked files, fixed ids	2026-12-26	phase 34 is merged

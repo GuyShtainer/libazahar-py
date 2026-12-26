@@ -124,7 +124,8 @@ file name must copy `.links` too, and that `.links` holds the full path of the s
 
 | # | Behaviour | Exact input | Tool, where | Pass | Red |
 |---|---|---|---|---|---|
-| A1 | `do` equals `live do` | `testapp.3dsx`, `CASE1` of `test_live_recipe_live.py:24`, then `wait 5`; once by `emu.do`, once by a live session, exact inputs on | `test_p34_steps_live.py`, Mac | the app's log is equal on every frame | the last release sent at once |
+| A1 | `do` equals `live do` | `testapp.3dsx`, `CASE1` of `test_live_recipe_live.py:24`, then `wait 5`; once by `emu.do`, once by a live session, exact inputs on | `test_p34_steps_live.py`, Mac | the app's log is equal on every frame | the last release dropped |
+| A1b | The last frame before a kept release is whole | probe app, `hold A 3` then `wait 3`, exact inputs on | `test_p34_steps_live.py`, Mac | A is seen in the same 3 frames at all three read times | the last release sent at once |
 | A2 | The kept release: first in the next `run`; sent before a load and before a save; still kept after a refused run | `hold A 3` with exact inputs, then each of the four | `test_p34_steps.py`, fake client | the requests in the expected order | release not sent before the load |
 | A3 | Refusals, and steps without frames | `shot` first, `home`, `motion`, `down A` | same file | the error's type and text; 0 frames | - |
 | A4 | `run --steps` | three steps; with `--frames`; with neither | same file, through the command line | the call reaches `do`; 2; 2 | - |
@@ -142,7 +143,7 @@ file name must copy `.links` too, and that `.links` holds the full path of the s
 Edge cases are those that would give a **wrong** result without a word: a lost release, a changed original, a changed state, a file not put back. Loading a plain state on the old path is in the full suite of phase 35, which does not run here.
 
 ### 4.8 Risks
-- The kept release (4.3) is where a quiet fault can hide; A1 compares every frame for that reason.
+- The kept release (4.3) is where a quiet fault can hide. A1 cannot see it: the test app reads the buttons once, at the start of a frame, so a release sent at once passes (measured 2026-12-26). Row A1b does: the probe app reads 0, 8 and 15 ms into a frame. The host latches the held input when a batch starts (`host/run.c`, `azh__core_flags_begin`) and puts the items of frame 1 in after that, so a release sent early cuts the last frame short.
 - Windows needs room for one copy of the game file per running emulator, and the copy takes time at each boot and each load of a left-out state. The guide says so.
 - `.links` keeps the state unreadable for tools that look for `.meta` by name; that is meant, and the guide names it.
 
