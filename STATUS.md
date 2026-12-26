@@ -12,8 +12,8 @@ about 1.9.0, 1.8.0 and 1.7.0; they say for each part what has been run.
 ## New in 1.9.0
 
 In preparation (laz-3000; `docs/USING.md` sections 2a, 2b, 12u and 12v; core lazpy.7, host ABI 13, live protocol 10).
-Everything below ran on development builds of the core with this project's own test app. The Mac release core is
-built; the Windows one is not yet.
+The lines below ran on development builds of the core with this project's own test app; the release cores have their
+own line.
 - The call log: service requests and system calls with their answers, the threads that wait, `calls.txt` after a fault.
   Its tests (request and answer words, calls that Azahar does not implement, a hang after the list is full, state load
   and reset, a dead worker, torn and overflowing rows) passed on a Mac and on the Windows PC (Windows 10, RTX 3060); the
@@ -22,6 +22,11 @@ built; the Windows one is not yet.
   copies, vertices sent one by one, indexed draws on the fast path, geometry-shader draws, more than 2048 rows, an empty
   frame.
 - The live verbs `calls` and `draws`, `set calls=` and `draws=`, and `run --calls`: on the real core, on both machines.
+- The release cores (2026-12-26, laz-3100). Windows core and host as GitHub built them, on the Windows PC: the call log 7,
+  the draw list 4 and the live verbs 4 passed; end to end 39 of 40 with 1 skip, golden record equal; v1.8.0's saved state
+  loads. macOS core: `gate_f2` 0 failures; full suite 2060 passed, 32 skipped, 1 failed; end to end 38 of 40 with 1 skip and
+  1 failed. Both failures are one start-up tick count in the recorded default run, which moves when the test app grows; it was
+  recorded again (nothing else in the record moved) and both checks then passed.
 - Not measured: what the log costs, on or off.
 - Not tried: Linux; a real 3DS.
 

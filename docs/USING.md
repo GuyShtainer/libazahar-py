@@ -32,7 +32,7 @@ tested on the real core.
 The call log, the draw list, the live verbs `calls` and `draws`, `set calls=` and `draws=` and `run --calls` (sections
 12u, 12v, 2a and 2b) are new in 1.9.0 and promised from 1.9.0. They need core lazpy.7; an older core raises
 `NeedsLazpyCore`. v1.8.0's host refuses a lazpy.7 core, so use the 1.9.0 Python and host with it. They have been tried
-with development cores on a Mac and one Windows PC with this project's own test app; Linux not yet; no real 3DS. The
+on a Mac and one Windows PC with this project's own test app; Linux not yet; no real 3DS. The
 sections say what is not tested.
 
 ## 1. Install
