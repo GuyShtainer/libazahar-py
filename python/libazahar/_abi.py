@@ -199,6 +199,9 @@ _STRUCTS: Dict[str, type] = {"shot": ShotReq, "watch": Watch, "batch": Batch, "r
                              "thread": Thread, "layout": Layout, "event": Event}
 
 
+_STALE = ": the host and the Python code are of different versions: run `make` or `tools/fetch.sh --host`"
+
+
 def _fail(text: str) -> Exception:
     from .errors import HostError  # late: errors imports this module's constants
     return HostError(f"ABI mismatch: {text}")
@@ -207,7 +210,7 @@ def _fail(text: str) -> Exception:
 def _check_struct_row(cls: type, name: str, field: str, offset: int, size: int) -> None:
     if field == "__size__":
         if ctypes.sizeof(cls) != size:
-            raise _fail(f"{name}: host size {size}, ctypes size {ctypes.sizeof(cls)}")
+            raise _fail(f"{name}: host size {size}, ctypes size {ctypes.sizeof(cls)}{_STALE}")
         return
     member = getattr(cls, field, None)
     if member is None or not hasattr(member, "offset"):
@@ -270,9 +273,9 @@ def check_layout(layout: Layout, structs: Optional[Dict[str, type]] = None,
         from . import _map
         map_rows = _map.rows
     if layout.size_layout != ctypes.sizeof(Layout):
-        raise _fail(f"size_layout {layout.size_layout}, ctypes {ctypes.sizeof(Layout)}")
+        raise _fail(f"size_layout {layout.size_layout}, ctypes {ctypes.sizeof(Layout)}{_STALE}")
     if layout.abi != AZH_ABI_VERSION:
-        raise _fail(f"host abi {layout.abi}, Python abi {AZH_ABI_VERSION}")
+        raise _fail(f"host abi {layout.abi}, Python abi {AZH_ABI_VERSION}{_STALE}")
     n_fields = layout.n_fields
     if not 0 < n_fields <= AZH_MAX_FIELDS:
         raise _fail(f"n_fields {n_fields}")
