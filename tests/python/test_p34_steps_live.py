@@ -1,0 +1,38 @@
+"""Emulator.do(exact_inputs=True) gives the guest the same input, frame by frame, as a live session (phase 34, A1)."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from libazahar import Emulator
+from libazahar.emulator import sd_folder
+from test_live_recipe_live import CASE1, do, first_difference, live_rows, start
+from test_live_session_live import REPO, cli, frame_rows, note  # noqa: F401  (cli is a fixture)
+
+pytestmark = pytest.mark.slow
+
+NEXT = "wait 5"         # the release after CASE1's last step (R let go) has to arrive in this call
+
+
+def test_do_gives_the_same_frames_as_a_live_session(cli, seed, tmp_path: Path) -> None:
+    start(cli, seed, "q1")
+    first = do(cli, "q1", CASE1)
+    do(cli, "q1", NEXT)
+    live = live_rows(cli, "q1", tmp_path)
+    code, done, _ = cli("live", "stop", "q1")
+    assert code == 0, done
+
+    work = tmp_path / "do"
+    with Emulator(REPO / "build" / "testapp.3dsx", work, sd_seed=seed(marker=1)) as emu:
+        one = emu.do(CASE1, exact_inputs=True)
+        two = emu.do(NEXT, exact_inputs=True)
+    mine = frame_rows(sd_folder(work) / "testapp" / "log.txt")
+
+    total = one.frames + two.frames
+    assert two.frame_total == total and first["shots"]
+    assert max(live) > one.frames + 1, "the live log ends before the frame that shows the release"
+    diff = first_difference(live, mine, total)
+    note(f"p34 A1: T={one.frames}+{two.frames}, live log ends at f={max(live)}; "
+         f"first differing (frame, field, live, do): {diff}")
+    assert diff is None, diff
