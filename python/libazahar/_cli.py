@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
 from . import __version__, _abi, _calls, _cfg, _host, _paths, _settings, _slots, _split, elf as _elf
-from . import _live_sd
+from . import _links, _live_sd
 from ._live_steps import compile_steps
 from ._picture_in import WHICH, load_picture
 from .emulator import Emulator, _tag_bytes, sd_folder
@@ -419,6 +419,20 @@ def _sd_pairs(args: argparse.Namespace) -> Tuple[List[Tuple[Path, str]], List[Tu
     return files, links
 
 
+def _check_leave_links_out(args: argparse.Namespace, files: Sequence[Tuple[Path, str]],
+                           links: Sequence[Tuple[Path, str]]) -> None:
+    """The refusals of ``--leave-links-out``, before anything is made (ArgumentError, exit 2)."""
+    if not args.leave_links_out:
+        return
+    if args.save is None:
+        raise ArgumentError("--leave-links-out needs --save")
+    if not links and args.state is None:
+        raise ArgumentError("--leave-links-out needs --sd-link: no file is linked")
+    both = {rel.casefold() for _, rel in files} & {rel.casefold() for _, rel in links}
+    if both:
+        raise ArgumentError(f"--leave-links-out: {', '.join(sorted(both))} is named by both --sd-file and --sd-link")
+
+
 def _steps_text(value: str) -> str:
     """The steps of ``--steps``: the value itself, or the text of FILE for ``@FILE``."""
     if not value.startswith("@"):
@@ -453,7 +467,16 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
     exit), the registers of a debug stop (None without one), the ``--nfc-out`` file (None when none was written) and the
     error that stopped its write (the save is still made then), and the app's save folder (None without one)."""
     files, links = _sd_pairs(args)
-    placed = bool(files or links)           # --sd-file / --sd-link: the SD is built here, as the live holder builds it
+    placed = bool(files or links) or args.leave_links_out       # the SD is built here, as the live holder builds it
+    own: List[Tuple[Path, str]] = []                            # the --sd-link pairs that Emulator(sd_links=) places
+    if args.leave_links_out:
+        own, links = links, []
+    named = _links.left_out(args.state) if args.state is not None and placed else set()
+    if named and not args.leave_links_out:                      # too late for those once the state has loaded
+        own = [pair for pair in links if pair[1].casefold() in named]
+        links = [pair for pair in links if pair[1].casefold() not in named]
+    # --leave-links-out: nothing of the seed is hard-linked, so that no state shares bytes with its source
+    link_min = sys.maxsize if args.leave_links_out and _live_sd.default_mode() == "link" else _live_sd.DEFAULT_LINK_MIN
     kwargs: Dict[str, Any] = {"state": args.state, "sd_seed": None if placed else args.sd_seed}
     if args.timeout is not None:
         kwargs["timeout"] = args.timeout
@@ -487,14 +510,21 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         kwargs["nfc"] = args.nfc
     if args.calls is not None:
         kwargs["calls"] = args.calls
+    if own:
+        kwargs["sd_links"] = own
+    if args.fixed_ids:
+        kwargs["fixed_ids"] = True
     run_kwargs: Dict[str, Any] = {"watch": watch, "watch_every": args.watch_every} if watch else {}
     run_kwargs.update(exact_inputs=args.exact_inputs, stop_on_fault=args.stop_on_fault, **devices.run_kwargs())
     sd = sd_folder(workdir)
+    report = None
     if placed and args.state is None:
-        _live_sd.populate(sd, args.sd_seed, files, links)
+        report = _live_sd.populate(sd, args.sd_seed, files, links, link_min)
     with Emulator(args.app, workdir, **kwargs) as emu:
         if placed and args.state is not None:
-            _live_sd.populate(sd, args.sd_seed, files, links)
+            report = _live_sd.populate(sd, args.sd_seed, files, links, link_min)
+            if named:
+                emu._replace_shadowed(args.sd_seed, skip=[rel for _, rel in files])
         for target in args.break_:
             emu.breakpoints.add(_break_target(target))
         for text in args.watchpoint:
@@ -516,7 +546,12 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
                 tag_file = _save_tag(emu, args.nfc_out)     # before a save drains frames
             except OSError as exc:
                 tag_error = exc                             # told already: the save and the result still follow
-        saved = emu.save_state(args.save) if args.save and not emu.closed and result.stop is None else None
+        leave = {"leave_links_out": True} if args.leave_links_out else {}
+        saved = emu.save_state(args.save, **leave) if args.save and not emu.closed and result.stop is None else None
+    changed = [] if report is None or not links else _live_sd.guard(report)
+    if changed:
+        print(f"sd-link: the source of {', '.join(changed)} changed during the run (the app writes to the linked file "
+              "itself)", file=sys.stderr)
     return result, saved, domains, regs, tag_file, tag_error, save_dir
 
 
@@ -590,7 +625,7 @@ def command_run(args: argparse.Namespace) -> int:
         watch = _check_watch(args)
         events = _set_events(args.set_, frames)
         parse_birthday(args.birthday)
-        _sd_pairs(args)
+        _check_leave_links_out(args, *_sd_pairs(args))
         for target in args.break_:
             _break_target(target)
         for text in args.watchpoint:
@@ -840,6 +875,11 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--shot", type=_positive_int, action="append", default=[], metavar="F", help="save both screens at batch frame F (repeatable)")
     run.add_argument("--state", type=Path, metavar="P", help="boot from this savestate")
     run.add_argument("--save", type=Path, metavar="P", help="save a state here after the run")
+    run.add_argument("--leave-links-out", action="store_true",
+                     help="with --save: keep the --sd-link files out of the state; the guest then never gets the source "
+                          "file itself (USING)")
+    run.add_argument("--fixed-ids", action="store_true",
+                     help="the same console ids and wireless address in every working folder (not with --state)")
     run.add_argument("--json", action="store_true", help="print one JSON object instead of the summary")
     run.add_argument("--workdir", type=Path, metavar="DIR", help="the working folder (default: a new temporary one, kept)")
     run.add_argument("--sd-seed", type=Path, metavar="DIR", help="a folder copied onto the emulated SD card")

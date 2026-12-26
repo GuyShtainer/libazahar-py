@@ -29,6 +29,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from . import _abi, _calls, _freeze, _settings, _slots, _split
 from . import elf as _elf
+from ._links import left_out
 from ._live_sd import SdReport, check_rel, copy_out, guard, populate
 from ._live_proto import CAMERA_DIR, LAST_FAILED_MARK, LAST_REFUSED, LIVE_PROTOCOL, NFC_DIR, SEARCH_SHOW, copy_name
 from ._live_recipe import cut_entries, kept_values
@@ -336,9 +337,16 @@ class Holder:
         args = dict(sd_files=[(Path(s), r) for s, r in cfg["sd_files"]], sd_links=[(Path(s), r) for s, r in cfg["sd_links"]],
                     link_min=cfg["link_min"])
         state = cfg.get("state")
+        own: list = []                                      # sd-link pairs the state left out: the Emulator places them
+        named = set() if state is None else left_out(Path(state))
         if state is None:
             self.sd_report = populate(sd, seed, **args)
+        elif named:
+            own = [pair for pair in args["sd_links"] if pair[1].casefold() in named]
+            args["sd_links"] = [pair for pair in args["sd_links"] if pair[1].casefold() not in named]
         extra: Dict[str, Any] = {}                          # only what the session asked for: the factory's defaults stay
+        if own:
+            extra["sd_links"] = own
         if cfg.get("cheats"):
             extra["cheats"] = Path(cfg["cheats"])
         if cfg.get("keyboard_text") is not None:
@@ -371,6 +379,8 @@ class Holder:
                                 boot_timeout=float(cfg["boot_timeout"]), **extra)
         if state is not None:
             self.sd_report = populate(sd, seed, **args)
+            if named:
+                self.emu._replace_shadowed(seed, skip=[rel for _, rel in args["sd_files"]])
         changed = guard(self.sd_report) if self.sd_report is not None else []
         if changed:                                         # m4: a linked source changed while the SD was built
             raise _SdLinkModified(changed)
