@@ -50,6 +50,28 @@ puts `libazhost` and `azhost` in `build/` (`.dylib` and no suffix on macOS, `.dl
 compiler is needed; it is never part of the default set, and a plain `--host` replaces a host you built with `make` (a host already identical to the release's is left alone). The README's
 "No compiler" section has the steps.
 
+### Run from a release, not from the working tree
+
+Scripts that run from a checkout you also edit or pull get every change at once, half-done ones too. Give them a second
+clone at a release tag, one folder per version (`vX.Y.Z` is the tag you want):
+
+```sh
+git clone --branch vX.Y.Z https://github.com/GuyShtainer/libazahar-py libazahar-py-X.Y.Z
+cd libazahar-py-X.Y.Z
+sh tools/fetch.sh --moltenvk --host --lazpy-core --testapp     # macOS; on Windows leave out --moltenvk
+python3 -m venv .venv && .venv/bin/pip install -e .            # Windows: python, and .venv/Scripts/pip
+.venv/bin/python examples/quickstart.py                        # Windows: .venv/Scripts/python
+```
+
+Your scripts run with that folder's `.venv`, so the folder they use is the version they use. `LAZ_ROOT`, `LAZ_HOST`,
+`LAZ_CORE` and `LAZ_MVK`, when set, point away from it: unset them. To change over, make the new version's folder beside
+the old one, run your tests with its `.venv`, then point your scripts at it and keep the old folder until you are done
+with its states (a state may not load on another core).
+
+A host and a Python layer of different versions are refused with `ABI mismatch: ... the host and the Python code are of
+different versions: run `make` or `tools/fetch.sh --host``. Run one of the two in the folder of the Python code you use:
+`make` builds the host from that checkout, `sh tools/fetch.sh --host` fetches the release's host.
+
 ## 2. Paths and environment
 
 Every variable is in the table in section 15. An instance folder `workdir/` holds `host.log`, `host.map`, `shots/` and
