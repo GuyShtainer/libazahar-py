@@ -23,6 +23,8 @@ A plan with its test plan, one adversarial review, the revision. Then the first 
 - 2026-12-26 20:17 first check of plan 4.4 passed on the Mac: `testapp.3dsx` read `3 [b'sdmc:/testapp.3dsx', b'--level', b'3']`, and `0 []` without the option. So start-up arguments need no new core, and lane C is built.
 - 2026-12-26 20:18 building starts: lanes A (library), B (live sessions) and C (arguments), three worktrees, no shared file.
 
+- 2026-12-26 20:39 lanes A, B, C and D are joined on `p36-plan` (ba8494a5): library L1 to L8, live V1 to V3, arguments A1 and A2 pass on the Mac, every planted fault red; the guide's commands ran on a real core on the Mac. Nothing ran on Windows yet. As-built review running (ac8510099af9869aa, brief `runs/p36/brief-R.md`, report `runs/p36/review-built.md`). After it: fixes, merge of main into the branch, fast tests of the phase, the PC job (L8, V3, A2 and the fast p36 files), the Windows lines in the guide.
+
 ## Pointers
 - Plan: `docs/plans/roadmap-5.md`
 - Review: `runs/p36/roadmap-5-review.md` in the worktree p36 (not in the repo); answers in section 10 of the plan
