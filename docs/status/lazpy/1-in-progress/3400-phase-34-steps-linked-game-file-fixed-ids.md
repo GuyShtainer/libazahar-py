@@ -29,6 +29,8 @@ The test plan of phase 34 passes on the joined branch, the as-built review has n
 - Measured: on the PC the test app's file calls take real time while the emulator runs on at about 700 frames a second, so 30 to 100 frames and more pass and a short press is missed, with or without linked files. On the Mac no frame passes. The tests now follow the app's loop counter or its log; the guide has a warning (10a).
 - 2026-12-26 19:15 as-built review: BLOCK, 4 blockers (breakpoints lost after a plain load; a linked source deleted by a boot on its own SD folder, or by a save over the state that holds it; a user's files in `<workdir>/links/` deleted), 3 should-fix, 3 notes. Report `runs/p34/review.md`.
 - 2026-12-26 19:24 all ten answered in 0e4c0b98 on `p34-b`. The private folder is now `<workdir>/libazahar-links/`. The new tests: 9 red on the old code, green on the new. Fast tier 1827 passed, 2 failed (a test's stand-in for `_boot` with too few arguments, fixed since: 6 passed); live on the Mac 6 passed. Windows was not run again after the fixes; the full suite of phase 35 covers it.
+- 2026-12-26 19:28 re-check: SHIP WITH CHANGES, nine of ten closed. Open: `run --leave-links-out` without `--state` wrote the seed over a source on its own SD card before it refused; two Linux faults in the tests; a parent folder that may not be read. Report `runs/p34/review2.md`.
+- 2026-12-26 19:30 all fixed in caac18f9 on `p34-b`: 2 new tests red on the old code, 146 passed on the new (links, steps, command line, debug files); docs_check clean.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-4.md`, section 4

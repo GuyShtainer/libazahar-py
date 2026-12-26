@@ -15,7 +15,7 @@ The release of phase 34. The core, its sources, the notices and the test app are
 The four rows of the table in the plan section: carried sums, a 1.10.0 state loads, 1.10.0 refuses a state with files left out, fresh installs with the one full suite on the PC. Then Guy's word to publish.
 
 ## Evidence
-none yet
+- 2026-12-26 19:30 release tools, branch `p35-tools`, tip f9c19b25 (16e2bb21, 6ccb0792, f9c19b25), not merged: carry mode takes v1.10.0, one variable for the tag and one for its sum in each tool. Self-test 91 of 91; good files 15 PASS rows, no fault of the carried files; one changed byte in a core zip refused by both tools. Report `runs/p35/report-tools.md`.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-4.md:150`
@@ -25,3 +25,6 @@ none yet
 ## Lessons and notes
 - From 1.10.0: the PC's fresh install waits for 6500 MB of free memory before it starts (`clone-pc.sh`); at 5.5 GB the fourth emulator copy was refused.
 - `git diff v1.10.0 p34-b` over `core`, `NOTICES.md` and the files of `tools/build-files.txt` is empty (2026-12-26), so carry mode fits.
+- Carry mode crashed since 1.7.0 (a renamed function): its self-test runs only `carry_rows`, never `run_checks_carry`, so a run on real files is the only proof of it.
+- The scripts of `runs/p32` for a carried core: `P=runs/p32`, the folder names and the lock names stand in most of them, not only in `vars.sh`. To change: `stage.sh` (no core folder, no Windows core artifact: `--inherit v1.10.0`, the two host folders), `pre.sh` (no `source-check.sh`, no `--gate-f2`, a build folder with the carried core), `after-ci.sh` (host files only), `pins.py` (REL_TAG_PREV becomes v1.10.0, the core sums stay), `p3.py` (new texts), `clone-pc.sh` (6500 MB; the v1.10.0 fixture on the PC), `clone-mac.sh` (the core of 1.11.0 is the one of 1.10.0, so v1.10.0 does not refuse it: that row goes).
+- Test app `testapp-sdopen` has a new button: take the `.3dsx` and `.elf` of `p34-b`'s `build/`, not of `runs/p32/apps`.
