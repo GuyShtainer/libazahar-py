@@ -8,6 +8,9 @@ Each reads the core from `LAZ_CORE`, else the library's default.
 
 - `quickstart.py`: boots the test app, holds A, takes a shot, checks the frame count, both screen sizes and A in the
   app's log. Either core. `.venv/bin/python examples/quickstart.py`
+- `steps_and_states.py`: drives the test app with `Emulator.do`, links a made-up game file onto the SD card, saves a
+  state without it (`leave_links_out=True`), loads it and checks the file is back. Either core.
+  `.venv/bin/python examples/steps_and_states.py`
 - `pool_shots.py`: five instances through a `Pool`, one shot each, in separate folders. Either core. It warns that
   `Pool(5)` is above the default cap of 4, so the fifth job waits for a slot; that is the cap working.
   `.venv/bin/python examples/pool_shots.py`

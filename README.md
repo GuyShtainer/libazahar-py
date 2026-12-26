@@ -2,7 +2,8 @@
 
 A headless host for Azahar's 3DS libretro core on macOS arm64 and Windows x64 (Linux x86-64: built from source, see Status), plus a Python layer: no window, several copies at
 once, buttons and touch, screenshots, savestates, and guest memory on our own core. It is for automated tests of 3DS
-homebrew, and it is named after libmgba-py.
+homebrew, and it is named after libmgba-py. Short text steps (`press A; wait 30`) drive it from Python or the command
+line, and a big game file can stay outside the saved states (`examples/steps_and_states.py`).
 Unofficial: not affiliated with or endorsed by the Azahar project. Report libazahar-py issues here, not to Azahar.
 
 ## Status

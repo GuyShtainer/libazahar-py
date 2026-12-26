@@ -50,6 +50,28 @@ puts `libazhost` and `azhost` in `build/` (`.dylib` and no suffix on macOS, `.dl
 compiler is needed; it is never part of the default set, and a plain `--host` replaces a host you built with `make` (a host already identical to the release's is left alone). The README's
 "No compiler" section has the steps.
 
+### Run from a release, not from the working tree
+
+Scripts that run from a checkout you also edit or pull get every change at once, half-done ones too. Give them a second
+clone at a release tag, one folder per version (`vX.Y.Z` is the tag you want):
+
+```sh
+git clone --branch vX.Y.Z https://github.com/GuyShtainer/libazahar-py libazahar-py-X.Y.Z
+cd libazahar-py-X.Y.Z
+sh tools/fetch.sh --moltenvk --host --lazpy-core --testapp     # macOS; on Windows leave out --moltenvk
+python3 -m venv .venv && .venv/bin/pip install -e .            # Windows: python, and .venv/Scripts/pip
+.venv/bin/python examples/quickstart.py                        # Windows: .venv/Scripts/python
+```
+
+Your scripts run with that folder's `.venv`, so the folder they use is the version they use. `LAZ_ROOT`, `LAZ_HOST`,
+`LAZ_CORE` and `LAZ_MVK`, when set, point away from it: unset them. To change over, make the new version's folder beside
+the old one, run your tests with its `.venv`, then point your scripts at it and keep the old folder until you are done
+with its states (a state may not load on another core).
+
+A host and a Python layer of different versions are refused with `ABI mismatch: ... the host and the Python code are of
+different versions: run `make` or `tools/fetch.sh --host``. Run one of the two in the folder of the Python code you use:
+`make` builds the host from that checkout, `sh tools/fetch.sh --host` fetches the release's host.
+
 ## 2. Paths and environment
 
 Every variable is in the table in section 15. An instance folder `workdir/` holds `host.log`, `host.map`, `shots/` and
@@ -80,6 +102,9 @@ earlier give none for a `.cia`). A file without an SMDH gives empty names. `--js
 one that is none of those four formats exits 2 with `ArgumentError: ...` (with `--json`, the error object of `run`).
 The same data is `libazahar.title.title_info(path)` and `Emulator.title`.
 
+From 1.11.0 `run` also takes `--steps TEXT|@FILE` in place of `--frames` and `--inputs` (section 2b), `--fixed-ids`
+(section 10a), and `--leave-links-out` with `--save` (section 10, "A big game file outside the states").
+
 Local wireless has no command line form yet: use `Wireless` from Python (section 12g).
 
 `python -m libazahar run APP --frames N [--inputs FILE] [--shot F ...] [--state P] [--save P] [--json]` boots `APP`,
@@ -108,7 +133,9 @@ gains a top-level `fault`, the `MemoryFault` as an object or `null`), and `--sd-
 (each may repeat, as in `live start`) build the SD card by the same order as a live session: the `--sd-seed` tree first
 (big seed files cloned or hard-linked), then the links, then the files, which replace whatever is at their path. With
 either of the last two, `run` builds the SD itself before it boots (after the boot when `--state` is given) and the seed
-is not passed to the emulator. A pair with no `=` or a bad `REL` exits 2 before the working folder is made.
+is not passed to the emulator. On Windows and Linux `--sd-link` links your own file, so an app that writes to it changes the original;
+after a run that ends without an error, `run` says so in one line on stderr (`sd-link: the source of ... changed`),
+with no new exit code. The safe way is `--leave-links-out` or `Emulator(sd_links=)` (section 10). A pair with no `=` or a bad `REL` exits 2 before the working folder is made.
 
 Camera and tag flags of `run` (core lazpy.5; an older core exits 13). `--camera [WHICH=]FILE` (repeatable) is the PNG the
 guest's cameras show from the start, and `--camera-at FRAME:[WHICH=]FILE|none` (repeatable) changes it before that batch
@@ -201,6 +228,42 @@ Steps for `do` (joined by `;` or newlines):
 | `shot` | 0 | a shot of the frame now |
 
 A release that ends a `do` (the last step is a `hold`, `circle`, `cstick`, `motion` or `combo`, or a lone `down` or `up`) is applied exactly at the start of the next frame run (exact inputs on), so the guest sees N whole frames; with `--no-exact` it is set at once, as before.
+
+**The same steps without a session: `Emulator.do` and `run --steps` (from 1.11.0).** `emu.do(text)` runs the steps of
+the table above and returns the `RunResult` of `run`:
+
+```python
+from libazahar import Emulator
+
+with Emulator("app.3dsx", "runs/steps") as emu:
+    result = emu.do("wait 90; press A 5; wait 25; touch 202 215; until app/log.txt READY 600; shot")
+    print(result.stopped_by, result.shots)
+    emu.do("press A 5; wait 25; " * 10)      # there are no loops: repeat the text
+```
+
+It takes `audio`, `exact_inputs` and `stop_on_fault`, all off as in `run` (a live session has exact inputs on unless it
+was started with `--no-exact`). Only `shot` steps make shots, keyed by the frame within the call; no last shot is added.
+A `shot` before the first step that runs frames shows the last frame of an earlier run (`result.shots[0]`). Steps that
+run no frame (`down A`) give a result with 0 frames. A `shot` before any frame has ever run, `home` without
+`Emulator(home=True)`, `motion` without `motion=True` and a bad step raise `ArgumentError` before anything runs. The
+limits of a `do` below (frames, steps, shots) hold here too.
+
+**The release after the last frame.** A `press`, `hold` or `touch` lets go one frame after its own last frame. When it
+is the last step, no frame of this call is left for that. With `exact_inputs=False` the release is sent at once, with
+`set_input`. With `exact_inputs=True` it is kept and goes in at frame 1 of the next `run` or `do`, where your own input
+for that frame wins. The held input is latched when a run starts, before the inputs of its frame 1 are put in, so a
+release sent early would be seen before the last frame ends, by an app that reads the buttons late in the frame.
+`set_input` (so also `press`, `release`, `set_keys`), a state save or load (file or in memory), `reset`, `back`,
+`record`, `voices.stems` and joining a `Wireless` link send a kept release first; `step` does not; `close` forgets it.
+`emu.keys` already counts it as let go.
+
+After an early stop (`until` found its text before the last frame, a breakpoint or watchpoint, a fault, a guest exit)
+the steps' last release is not applied: the input of the last frame run stays held.
+
+`python -m libazahar run APP --steps TEXT` (or `--steps @FILE`, a UTF-8 file) does the same from the command line. It
+replaces `--frames` and `--inputs`, and it does not go with `--shot`, `--watch`, `--camera-at` or `--nfc-at`: shots come
+from `shot` steps. `--set`, `--exact-inputs`, `--stop-on-fault` and `--save` work as with `--frames`, and `home` and
+`motion` steps need `--home` and `--motion`.
 
 Debugging (live protocol 6, core lazpy.4; the same calls as `Emulator.regs/step/breakpoints/watchpoints`). `break` and
 `watch` targets are an address or a symbol of `--elf` (`NAME+OFFSET` allowed); `watch` takes `:LEN` (1..4096, default 4)
@@ -331,7 +394,8 @@ picture as `load-state` followed by `wait 4`.
 
 A state costs the SD's copied bytes on disk: `save-state` copies the SD into `<P>.sd/`, and the reply's `sd_bytes` is
 that folder's size and `sd_linked_bytes` the bytes of the SD's files with more than one link (best effort), which are
-hard-linked (Windows) or cloned (Mac) instead of copied. A `--sd-link` file therefore costs nothing on NTFS and APFS.
+hard-linked (Windows) or cloned (Mac) instead of copied. A `--sd-link` file therefore costs nothing on NTFS and APFS
+(on NTFS it is your own file, so writes reach the original).
 The wait for `save-state` and `load-state` is the session's timeout plus 10 s plus the copied one-link bytes at 20 MB/s;
 `--timeout S` replaces it. A path that cannot be written is refused before the guest runs (exit 13, `StateError`) and the
 session goes on; a write that fails later, such as a full disk, ends it.
@@ -341,7 +405,8 @@ the seed's file of that name). A file of `--link-min` MB or more (default 16) is
 Windows instead of copied; a guard ends the session (reason `sd-link-modified`, exit 13) if a linked file's source changed
 while it ran. It looks at the end of the SD build (a start whose source changed fails with exit 13), after every `do`,
 `save-state` and `load-state`, and at `stop` (which then exits 13 and keeps the SD card). A symlink loop in a seed folder is
-walked once, not followed again. `--log REL` names an
+walked once, not followed again. On Windows and Linux `--sd-link` links your own file, so an app that writes to it changes the original: the guard tells you, it does not undo it. The safe way is
+`Emulator(sd_links=)` (section 10). `--log REL` names an
 SD file whose new lines each `do` reports. `copy-sd` copies a file out of a running session, or of an ended one; like `last` and `recipe` it takes a plain name or `_ended/<name>-<stamp>`.
 
 **`peek` and `--watch` (guest memory, our core only).** `start --elf P` gives the session the app's symbols. `peek NAME
@@ -661,7 +726,7 @@ time at factor 2 stereo; no RSS premium could be told from the run-to-run swing.
 ## 10. Savestates
 
 `save_state(path)` writes three files: the state, its meta and an SD snapshot (`<path>.sd`); it makes the parent
-folder. `SaveInfo.k >= 0`: a state taken at frame N is at N + k. `Emulator(app, workdir, state=path)` boots the app,
+folder. A big game file can stay outside them ("A big game file outside the states", below). `SaveInfo.k >= 0`: a state taken at frame N is at N + k. `Emulator(app, workdir, state=path)` boots the app,
 checks its sha256 against the meta (the core's own program-id check does nothing for a `.3dsx`; set
 `LAZ_STATE_ANY_APP=1` after a deliberate rebuild), restores the SD snapshot (then the seed on top) and the state. States
 may not survive a core change. NAND files are not snapshotted (they reopen from the new instance's NAND) and the
@@ -716,6 +781,69 @@ bytes in tests loaded and ran; a change in a field the loader validates is refus
 states as you saved them and copy them with a checksum. A later minor version may add a checksum to the meta (with a
 meta version bump) and will still read states saved without one.
 
+### A big game file outside the states
+
+An app that reads a large game file from the SD card puts that file into every state. From 1.11.0 the file can stay
+where you keep it:
+
+```python
+from libazahar import Emulator
+
+links = [("owned/game.bin", "app/game.bin")]         # (your file, its place on the SD card)
+with Emulator("app.3dsx", "runs/game", sd_links=links) as emu:
+    emu.do("wait 300")
+    emu.save_state("states/title", leave_links_out=True)
+    emu.load_state("states/title")
+```
+
+**Placing.** `sd_links=` is a list of `(source file, SD place)` pairs. The guest never gets your file itself. The links
+land after `sd_seed` and `state=`, so they replace a seed file at the same place.
+
+| System | What the guest gets | Cost |
+|---|---|---|
+| Mac | an APFS clone, which parts from your file at the first write; a copy when cloning fails | a clone takes no extra disk |
+| Windows | a hard link to a private copy in `<workdir>/links/`, made for each emulator and deleted by `close()`. The host then links it instead of copying it at each save and load | one copy of the file on disk for each running emulator, and the time to copy it at each boot and each load of a state that left it out |
+| Linux | a copy | a copy of the file for each emulator |
+
+**Saving.** `save_state(path, leave_links_out=True)`, or `run --save P --leave-links-out`, writes `<path>.links` in
+place of `<path>.meta` and takes the linked files out of `<path>.sd`. First each linked file in the state is compared
+with its source by sha256. A plain save keeps the files in the state; on Windows it then gives the state its own copy of
+each, so the running guest cannot change a saved state. Every save removes an older `<path>.links`.
+
+**Loading.** `load_state`, `Emulator(state=...)`, `run --state` and a live session check each source (it is there, with
+the same size and sha256), build a private copy of the state in `<workdir>/links/`, put the files in and load that. The
+saved state is never written, so two emulators can load it at once. After a load the emulator's linked files are the
+state's. After a plain state there are none, and `leave_links_out=True` then raises `ArgumentError`.
+
+**What is refused.**
+
+| When | Error |
+|---|---|
+| `leave_links_out=True` with no linked file | `ArgumentError`, nothing is saved |
+| the app wrote to a linked file or deleted it, or its source changed, at a save with the option | `StateError` with the file's name. The state is saved whole and can be loaded |
+| at a load, a source is missing, has another size or holds other bytes | `StateError` with the file's name, before the state is loaded |
+| the state file is not the size `<path>.links` was written for, or `.links` is damaged | `StateError` |
+| `sd_links=` with a source that is not a file, a bad SD place, a folder at that place, or one place given twice | `ArgumentError` |
+| `rewind=` with linked files, on Windows and Linux | `ArgumentError`: a rewind point would share bytes with the running guest |
+
+**Another machine.** `<path>.links` holds the full path of each source. Where the file is somewhere else, name it with
+`Emulator(..., state=P, sd_links=[(new_source, "app/game.bin")])`, with the same SD place. It must have the same sha256.
+(A state still loads only on the system that made it, section 15a.)
+
+**Before you copy or share such a state.**
+
+- It has `<path>.links` where a whole state has `<path>.meta`. A tool of yours that copies states by file name must copy
+  `.links` too.
+- Versions before 1.11.0 refuse it as "not a complete state".
+- `.links` holds the full path of your source file, so do not publish it.
+
+**Command line.** `run --leave-links-out` needs `--save`, and `--sd-link` or `--state`. With it, `--sd-link` files are
+placed as `sd_links=` places them, and one SD place must not be named by both `--sd-file` and `--sd-link`. A live session
+loads a state with files left out but cannot save one.
+
+These calls have run on a real core on a Mac only, not on Windows or Linux yet; the command-line flags have not run on a
+real core.
+
 ## 10b. Reset and in-memory states
 
 ### Reset
@@ -754,7 +882,7 @@ named here so a test does not lean on it. The last column of the table says, for
 | Tick seed and clock base (`core/options-lazpy.txt`: fixed ticks, fixed start time) | Fixed on our core. `citra_init_ticks_override` picks the seed (section 14); two seeds give a different tick count, and the guest's clock reading shifts with it (a seed of 1000000 ticks moves `osGetTime` by about 3 to 4 ms). The host's time zone does not reach the guest: see below the table | `svcGetSystemTick`, `osGetTime`, `time()` | measured (tick count, `osGetTime` reading, three host time zones; `time()` from the code) |
 | Asynchronous file and service timing (deterministic async operations, async file system off) | Fixed on our core. The stock core ignores some of these options, so the profile in force is itself an input: compare runs only under one core and one profile | any call that waits on the file system or a service | from the code |
 | Random bytes from the process and SSL services | Not fixed. They come from the host's own randomness; fixing them needs a core change | `PS_GenerateRandomBytes`, `SSLC_GenerateRandomData` | from the code |
-| Console ID and Wi-Fi MAC | A fresh working folder draws them at random, so they are not fixed there. A reused folder keeps the ones it drew | the services that return the console's unique ID and MAC | from the code |
+| Console ID and Wi-Fi MAC | A fresh working folder draws them at random, so they are not fixed there, unless `fixed_ids=True` (below). A reused folder keeps the ones it has | the services that return the console's unique ID and MAC | from the code |
 | Working folder reuse (SD, NAND, config, shader cache) | Fixed only if the folder is the same. Use a new folder for each run you want to repeat (`fresh_sd=True` clears just the SD) | every file the app reads or writes | measured (fresh folders repeat); the rest from the code |
 | Exact inputs and fault stop | Per batch: both flags are off at the start of each batch and are not kept in a savestate. After `load_state` pass them again | `run` | measured (`test_exact_inputs_live.py`, `test_fault_live.py`) |
 | A tag's dates and bytes after the guest wrote to it | Fixed on one machine: equal runs give equal bytes, and the dates come from the guest's fixed clock. Never compare them between two machines: the core works the dates out through the machine's local time | `nfc_read`, `nfc_remove`, `--nfc-out` | measured on one Mac (`test_p16_nfc_live.py`); two machines never compared |
@@ -771,7 +899,17 @@ there is no way to turn the pin off.
 
 For an app that reads the console ID or MAC: a fresh folder gives a different ID each run, so keep one folder and reset
 only the SD. Run the first time in that folder to draw the ID, then boot each repeat in the same folder with
-`fresh_sd=True` (it clears the SD and keeps the config, so the ID stays). Do not use a new folder per run for such an app.
+`fresh_sd=True` (it clears the SD and keeps the config, so the ID stays). Do not use a new folder per run for such an app,
+unless you fix the IDs:
+
+**The same start in a fresh folder: `Emulator(fixed_ids=True)` and `run --fixed-ids` (from 1.11.0).** The console ID and
+Wi-Fi MAC are then the same in every working folder. What we saw: in one game, on one Mac, the same console ID and MAC
+made the same steps give the same random encounter in two fresh folders, where random ids gave two. It does not fix
+random bytes the app asks for, nor another machine's timing. The first boot in a fresh folder takes two starts (an SD
+card that was empty is emptied again between them). The IDs stay in the folder, also for later boots without the
+option. A folder that already has IDs gets the fixed ones. It is refused with `state=` (the state carries its own IDs),
+and it cannot be given to `Wireless.open` (each copy of a link already has fixed IDs of its own). Do not join
+two such emulators with `Wireless(...)` yourself either: they have the same MAC, and nothing refuses it.
 
 Rewind (section 12n) repeats a stretch from a saved point; the rows above that are not fixed are not fixed there either.
 
@@ -1452,6 +1590,7 @@ with Emulator("app.3dsx", "runs/back", rewind=Rewind(every=120)) as emu:
   `screens()` (copy the arrays) and a memory read, call `back`, run the same frames and compare.
 - **What is not taken back.** NAND files (system saves, shared data) are in no state and keep their later content. On
   Windows an SD file with more than one hard link is copied as a link, so a later write changes the point too.
+  With `sd_links=` files, `rewind=` is refused on Windows and Linux (section 10).
   `back()` removes SD files your script put there since the point. The replay is not filmed and calls no callbacks; a
   recording goes on and shows the jump.
 - **Cost** with the small test app and `every=600`, on a Mac with some other load: 0.4 to 0.5 s and 0.25 to 0.37 MB a point, about 700
@@ -2080,7 +2219,7 @@ The 1.0 promise holds on Windows. These are the differences from macOS; nothing 
 | Live session: the control channel | an AF_UNIX socket in the session folder | a named pipe `\\.\pipe\libazahar-live-<NAME>-<16 random hex>`, opened as the first instance (a squatted name fails the boot) and guarded by the session's key |
 | Live session folder access | mode 0700 | `icacls` removes inheritance and grants full control to the current user alone (by SID); the live root is protected once (marker `.protected`) so `slots/`, the claim and lock files and every new folder inherit it, and each session folder is protected while still empty, before any file is made in it; if that fails the start is exit 13 and the empty folder is removed |
 | Live session memory check | none | a start needs free RAM of at least 2 GB plus 0.9 GB per live session (those running and this one), and on Windows also free commit headroom of at least 2 GB plus 1.4 GB (measured with the test app: about 1.3 GB while running, about 1.1 GB more for a moment while a state is saved); otherwise exit 13 "free RAM x GB, need y GB" or "commit headroom x GB, need y GB (free RAM z GB): close programs that use much virtual memory" |
-| Live session SD files | a file above `--link-min` is cloned (copy-on-write) | the file is a hard link (the report says `linked`); change the source while the session runs and the session ends with `sd-link-modified`. Keep the seed on the same drive as the session folder |
+| Live session SD files | a file above `--link-min` is cloned (copy-on-write) | the file is a hard link (the report says `linked`), so an app that writes to a `--sd-link` file changes the original; change the source while the session runs and the session ends with `sd-link-modified`. Keep the seed on the same drive as the session folder |
 | `LAZ_LIVE_ALONE_FILE` (a reserved machine) | the file ends and refuses sessions | the same; a deployment sets it in its launcher's environment file |
 
 No windows: the worker and `azhost.exe` create no top-level window, hidden ones included. A live test on Windows lists
@@ -2164,6 +2303,19 @@ macOS from Azahar's releases page yourself and set `LAZ_STOCK_CORE` to the file.
 without it. To run your own app in GitHub Actions, see `docs/CI.md`. Build the test app with the line in the README (`make testapp` needs `DEVKITPRO` and `DEVKITARM` set and
 devkitARM first in `PATH`).
 
+## 18a. Which of your own helpers can go
+
+**Take the old helper out first**: one that replaces `save_state` with a function of the path alone breaks the new
+`leave_links_out` option. The calls below are from 1.11.0.
+
+| Your helper | Use instead |
+|---|---|
+| functions that press a button and wait | `emu.do("press A 5; wait 25")`, repeated as `emu.do("press A 5; wait 25; " * 10)` (section 2b) |
+| code that keeps a copy of the game file out of your states | `Emulator(sd_links=...)` and `save_state(path, leave_links_out=True)` (section 10) |
+| work-arounds for the C-stick | the step `cstick X Y N` in `emu.do`, or a `CStick` item in `run(inputs=...)` (section 6a) |
+| long fixed waits for a save to be written | the step `until FILE TEXT N`, last in `emu.do`, or `run_until` (section 3) |
+| prepared console ID and MAC files | `Emulator(fixed_ids=True)` (section 10a) |
+
 ## 19. Troubleshooting
 
 - `BootError: cannot load core <path>: dlopen(...) ... (no such file)`: no core at that path. Run
@@ -2187,6 +2339,9 @@ devkitARM first in `PATH`).
   A path error at start usually means a long or non-ASCII folder: clone into `C:\src`.
 - The guest never sees the picture or the tag: it has not opened the camera or the reader yet (`nfc_state()` says `off`).
   That is not an error. A tag that comes back unchanged was never written by the guest.
+- No sound (the app's sound library fails to start, captured audio is empty): libctru looks for `3ds/dspfirm.cdc` on the
+  SD card. Any small made-up file there lets it start, since the core's DSP does not run it (put it in your `sd_seed`;
+  `tests/python/dsp_component.py` writes one). Never take or share a console's own file.
 
 Errors by their opening text. Each line is the start of `str(error)`; every error raised once the worker has started ends with the
 `host.log` and newest-shot line (section 8), so look at the log first.
@@ -2241,9 +2396,10 @@ Errors by their opening text. Each line is the start of `str(error)`; every erro
 
 One line per name in `libazahar.__all__`. Units: seconds in Python, frames are guest VBlanks.
 
-- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame.
+- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls, sd_links, fixed_ids)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame.
   - `app`, `workdir`: read-only `Path` properties. `timeout` (no-progress limit, default 30 s) and `boot_timeout` (default 300 s) may be set at any time.
   - `sd`: the emulated SD folder. `pid`: the worker's process id. `closed`: True after `close()`, a dead worker or a guest exit. `frame_total`: frames since boot. `memory`: guest memory (our core only). `symbols`: the ELF's symbols by name (read-only, empty without an ELF); `elf=` is a path, and an explicit one that cannot be read raises `ArgumentError` before the worker starts. `watch=` entries and `memory` addresses take a symbol name (section 12a).
+  - `do(text, *, audio=False, exact_inputs=False, stop_on_fault=False)`: run the step language of `live do` and return a `RunResult` (section 2b; from 1.11.0).
   - `run(frames, *, ...)`, `run_until(file, text, max_frames, *, ...)`, `run_frame()` (one frame): return a `RunResult`. `run` and `run_until` take `camera=` (items `(frame, picture)` or `(frame, picture, which)`) and `nfc=` (items `(frame, tag)`): changes made before those frames of the batch, None for black or for taking the tag off.
   - `on_frame(fn, *, every=1)`, `on_stop(fn)`, `on_log(fn, *, every=30)`, `on_save_written(fn, *, every=30)`: callbacks, each returns a `Hook`; `stop_run()` ends a run from inside one (section 12h). `username` and `birthday=(month, day)`: section 14a. (These and the next two lines are new in 1.7.0.)
   - `press(*keys)`, `release(*keys)`, the property `keys`; `freeze(target, value, *, size=4)` returns a `Hook`, `unfreeze(target=None)` (section 12i).
@@ -2257,7 +2413,7 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `screens()`: both screens as read-only arrays (or `bytes`). `shot(prefix)`: save both screens as PNG, returns two `Path` (three under `stereo=True`, the third is `<prefix>_right.png`).
   - `right_eye()`: the right eye as a `(240, 400, 4)` uint8 copy; `stereo=True` only, else `ArgumentError`. An earlier `screens()` array then shows the right eye; copy it first.
   - `save_raw_state(timeout=None)` returns the state as `bytes` (no files, no SD copy); `load_raw_state(data, timeout=None)` restores it: the same app only, frame counters back to the saved ones, a refused buffer raises `StateError` and leaves the guest as it was (section 10b).
-  - `save_state(path, timeout=None, *, thumbnail=False)` returns a `SaveInfo` (section 10); `load_state(path, timeout=None)`; `threads()` returns a tuple of `ThreadInfo` (our core only).
+  - `save_state(path, timeout=None, *, thumbnail=False, leave_links_out=False)` returns a `SaveInfo` (section 10; `sd_links=` and `leave_links_out` from 1.11.0); `load_state(path, timeout=None)`; `threads()` returns a tuple of `ThreadInfo` (our core only).
   - `set_mic(wav)`, `mic_info()`: swap the microphone feed (`None` is silence) and read its counters; both need `mic=` at boot to do anything (section 12c). `MicInfo`: `delivered`, `due`, `state`, `bytes`.
   - `regs(tid=None)` returns `Registers`; `set_reg(index, value, tid=None)`; `step(n=1)` returns `StopInfo`; `breakpoints` (`add`, `remove`, `clear`, `len`, iteration) and `watchpoints` (`add(target, length=4, kind="w")`, `remove`, `clear`, iteration); all need core lazpy.4 (section 12d). `home=True` accepts `Buttons.HOME`; `exact_watch=True` makes a watch stop report the accessing instruction.
   - `disasm(target=None, count=10, *, thumb=None)` returns `Instruction`s, `backtrace(tid=None, *, limit=64)` returns `Frame`s (section 12k); `gdb_server(port=0)` returns a `GdbServer` (section 12l).
@@ -2332,4 +2488,4 @@ Live sessions (section 2b; `from libazahar import live`, a lazy import; `Session
 - `SessionEnded`: the session is not running; `.name`, `.end`. `SessionNotFound`: no session of that name.
 
 Command line (section 2a):
-- `python -m libazahar doctor` and `python -m libazahar run APP --frames N [--inputs FILE] [--shot F ...] [--state P] [--save P] [--json] [--workdir DIR] [--sd-seed DIR] [--timeout S] [--elf PATH] [--watch TARGET:WORDS ...] [--watch-every N] [--camera [WHICH=]FILE ...] [--camera-at FRAME:[WHICH=]FILE|none ...] [--nfc FILE] [--nfc-at FRAME:FILE|none ...] [--nfc-out FILE] [--set FRAME:KEY=VALUE ...] [--record FILE] [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--calls [services]]` (`--calls` from 1.9.0); `python -m libazahar make-test-tag OUT [--serial N] [--name TEXT] [--character N] [--app-id N]`. All take `--help`. The module `libazahar._cli` is private; the commands, their flags, the `--json` keys (`ok`, `exit_code`, `workdir`, `result`, `saved`, `save_dir` (from 1.8.0), `calls_path` (with `--calls`, from 1.9.0), `error`) and the exit codes of section 3 are the promise.
+- `python -m libazahar doctor` and `python -m libazahar run APP (--frames N | --steps TEXT|@FILE) [--inputs FILE] [--shot F ...] [--state P] [--save P] [--leave-links-out] [--fixed-ids] [--json] [--workdir DIR] [--sd-seed DIR] [--timeout S] [--elf PATH] [--watch TARGET:WORDS ...] [--watch-every N] [--camera [WHICH=]FILE ...] [--camera-at FRAME:[WHICH=]FILE|none ...] [--nfc FILE] [--nfc-at FRAME:FILE|none ...] [--nfc-out FILE] [--set FRAME:KEY=VALUE ...] [--record FILE] [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--calls [services]]` (`--calls` from 1.9.0); `python -m libazahar make-test-tag OUT [--serial N] [--name TEXT] [--character N] [--app-id N]`. All take `--help`. The module `libazahar._cli` is private; the commands, their flags, the `--json` keys (`ok`, `exit_code`, `workdir`, `result`, `saved`, `save_dir` (from 1.8.0), `calls_path` (with `--calls`, from 1.9.0), `error`) and the exit codes of section 3 are the promise.
