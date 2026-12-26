@@ -2302,6 +2302,19 @@ macOS from Azahar's releases page yourself and set `LAZ_STOCK_CORE` to the file.
 without it. To run your own app in GitHub Actions, see `docs/CI.md`. Build the test app with the line in the README (`make testapp` needs `DEVKITPRO` and `DEVKITARM` set and
 devkitARM first in `PATH`).
 
+## 18a. Which of your own helpers can go
+
+**Take the old helper out first**: one that replaces `save_state` with a function of the path alone breaks the new
+`leave_links_out` option. The calls below are from 1.11.0.
+
+| Your helper | Use instead |
+|---|---|
+| functions that press a button and wait | `emu.do("press A 5; wait 25")`, repeated as `emu.do("press A 5; wait 25; " * 10)` (section 2b) |
+| code that keeps a copy of the game file out of your states | `Emulator(sd_links=...)` and `save_state(path, leave_links_out=True)` (section 10) |
+| work-arounds for the C-stick | the step `cstick X Y N` in `emu.do`, or a `CStick` item in `run(inputs=...)` (section 6a) |
+| long fixed waits for a save to be written | the step `until FILE TEXT N`, last in `emu.do`, or `run_until` (section 3) |
+| prepared console ID and MAC files | `Emulator(fixed_ids=True)` (section 10a) |
+
 ## 19. Troubleshooting
 
 - `BootError: cannot load core <path>: dlopen(...) ... (no such file)`: no core at that path. Run
