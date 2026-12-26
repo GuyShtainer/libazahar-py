@@ -1802,7 +1802,7 @@ frame 598  thread 12  svc 0x24   WaitSynchronization1 waiting, 2 frames
 - `calls.ring` and `calls.txt` are deleted at the next boot in that work folder.
 - `python -m libazahar run APP --calls` and the live verbs are in sections 2a and 2b.
 - **Not there:** the contents of buffers, a stop at a chosen call, and calls made before the log was on.
-- **Tested** on the real core on a Mac with the test app: the request and answer words, a refused call, a hang, a state
+- **Tested** on the real core on a Mac and a Windows PC with the test app: the request and answer words, a refused call, a hang, a state
   load, a reset, `calls.txt` after a dead worker, `calls="services"`, `run --calls`, the live verbs, an unknown service
   command, two unknown system call numbers and a thread that sleeps once and then spins. **Not tested:** an app that
   restarts itself.
@@ -1831,7 +1831,7 @@ with Emulator("app.3dsx", "runs/draws") as emu:
 - `watch(draws=True)` also switches the texture list on (section 12q); `watch(False)` stops both.
 - Inside a frame that a debug stop holds open, `draws()` raises `StateError`. Without `watch(draws=True)` it raises
   `StateError` too.
-- **Tested** on the real core on a Mac with the test app, in order: 4 fills, 19 draws (14 textured quads and 2 depth
+- **Tested** on the real core on a Mac and a Windows PC with the test app, in order: 4 fills, 19 draws (14 textured quads and 2 depth
   quads among them) and 2 screen copies. **Not tested:**
   texture copies, vertices sent one by one, indexed draws on the fast path, geometry-shader draws, more
   than 2048 rows and the empty frame of a 30 frames a second app.

@@ -15,14 +15,13 @@ In preparation (laz-3000; `docs/USING.md` sections 2a, 2b, 12u and 12v; core laz
 Everything below ran on development builds of the core with this project's own test app. The release core is not built
 yet.
 - The call log: service requests and system calls with their answers, the threads that wait, `calls.txt` after a fault.
-  Five tests (request and answer words, a hang after the list is full, state load and reset, a dead worker, torn and
-  overflowing rows) passed on a Mac, and with an earlier development build on the Windows PC (Windows 10, RTX 3060); the
-  last needs no emulator. Calls that Azahar does not implement passed on a Mac only. **The log hides nothing.** Not
-  tried: an app that restarts itself.
-- The draw list: one test (14 textured quads and 2 depth quads, in order) passed on a Mac, and with an earlier
-  development build on the Windows PC. Fills and screen copies passed on a Mac only. Not tried: texture copies, vertices sent one by one, indexed draws on the fast path, geometry-shader draws, more than
-  2048 rows, an empty frame.
-- The live verbs `calls` and `draws`, `set calls=` and `draws=`, and `run --calls`: on the real core, on the Mac only.
+  Its tests (request and answer words, calls that Azahar does not implement, a hang after the list is full, state load
+  and reset, a dead worker, torn and overflowing rows) passed on a Mac and on the Windows PC (Windows 10, RTX 3060); the
+  last needs no emulator. **The log hides nothing.** Not tried: an app that restarts itself.
+- The draw list: one frame (4 fills, 19 draws, 2 screen copies, in order) passed on both machines. Not tried: texture
+  copies, vertices sent one by one, indexed draws on the fast path, geometry-shader draws, more than 2048 rows, an empty
+  frame.
+- The live verbs `calls` and `draws`, `set calls=` and `draws=`, and `run --calls`: on the real core, on both machines.
 - Lighter states: the core saves a state with one copy less, which is meant to make a rewind point cost less. Not shown
   by a measurement; not tried on the release core.
 - Not measured: what the log costs, on or off.
