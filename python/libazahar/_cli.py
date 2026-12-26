@@ -18,10 +18,11 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
 from . import __version__, _abi, _calls, _cfg, _host, _paths, _settings, _slots, _split, elf as _elf
 from . import _live_sd
+from ._live_steps import compile_steps
 from ._picture_in import WHICH, load_picture
 from .emulator import Emulator, _tag_bytes, sd_folder
 from .errors import ArgumentError, BootError, GuestError, HostTimeout, LibAzaharError, StateError
@@ -243,18 +244,26 @@ def _set_events(texts: Sequence[str], frames: int) -> List[Tuple[int, _settings.
     return sorted(events, key=lambda event: event[0])
 
 
-def _run_with_settings(emu: Emulator, events: Sequence[Tuple[int, _settings.Setting]], frames: int,
-                       **run_kwargs: Any) -> RunResult:
-    """``emu.run`` with the ``--set`` pairs applied at their frames; all are checked before the first is applied."""
+@contextlib.contextmanager
+def _settings_applied(emu: Emulator, events: Sequence[Tuple[int, _settings.Setting]]) -> Iterator[None]:
+    """The ``--set`` pairs applied at their frames by the run inside; all are checked before the first is applied."""
     if not events:
-        return emu.run(frames, **run_kwargs)
+        yield
+        return
     _settings.check([setting for _, setting in events], emu)
     cutter = _settings.SetCutter(emu, events)
     _split.attach(emu, cutter)
     try:
-        return emu.run(frames, **run_kwargs)
+        yield
     finally:
         _split.detach(emu, cutter)       # a save after the run drains frames: nothing may be applied again
+
+
+def _run_with_settings(emu: Emulator, events: Sequence[Tuple[int, _settings.Setting]], frames: int,
+                       **run_kwargs: Any) -> RunResult:
+    """``emu.run`` with the ``--set`` pairs applied at their frames."""
+    with _settings_applied(emu, events):
+        return emu.run(frames, **run_kwargs)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -410,9 +419,34 @@ def _sd_pairs(args: argparse.Namespace) -> Tuple[List[Tuple[Path, str]], List[Tu
     return files, links
 
 
+def _steps_text(value: str) -> str:
+    """The steps of ``--steps``: the value itself, or the text of FILE for ``@FILE``."""
+    if not value.startswith("@"):
+        return value
+    try:
+        return Path(value[1:]).read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError) as exc:
+        raise UsageError(f"--steps: cannot read {value[1:]}: {getattr(exc, 'strerror', None) or exc}") from exc
+
+
+def _batch_length(args: argparse.Namespace) -> Tuple[Optional[str], int]:
+    """``(steps text or None, frames of the batch)`` from ``--frames`` or ``--steps``; refuses a bad mix of flags."""
+    if args.steps is None:
+        if args.frames is None:
+            raise UsageError("give --frames N or --steps TEXT")
+        return None, args.frames
+    given = (("--frames", args.frames is not None), ("--inputs", args.inputs is not None), ("--shot", args.shot),
+             ("--watch", args.watch), ("--camera-at", args.camera_at), ("--nfc-at", args.nfc_at))
+    for flag, present in given:
+        if present:
+            raise UsageError(f"--steps does not go with {flag}")
+    text = _steps_text(args.steps)
+    return text, compile_steps(text, auto_shot=False).frames
+
+
 def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir: Path,
               watch: List[Tuple[int, int]], devices: _Devices,
-              events: Sequence[Tuple[int, _settings.Setting]]
+              events: Sequence[Tuple[int, _settings.Setting]], steps: Optional[str] = None
               ) -> Tuple[RunResult, Optional[Any], Optional[List[Dict[str, Any]]], Optional[Dict[str, Any]], Optional[Path],
                          Optional[OSError], Optional[Path]]:
     """Boot, run, save; returns the result, the SaveInfo (None unless ``--save`` and the guest did not exit and did not
@@ -469,7 +503,11 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
             emu.watchpoints.add(target, length, kind)
         recording = emu.record(args.record) if args.record is not None else contextlib.nullcontext()
         with recording:                     # the file is finished after the run, also after an error
-            result = _run_with_settings(emu, events, args.frames, inputs=inputs, shots=args.shot, **run_kwargs)
+            if steps is None:
+                result = _run_with_settings(emu, events, args.frames, inputs=inputs, shots=args.shot, **run_kwargs)
+            else:
+                with _settings_applied(emu, events):
+                    result = emu.do(steps, exact_inputs=args.exact_inputs, stop_on_fault=args.stop_on_fault)
         save_dir = getattr(emu, "save_dir", None)
         regs = _debug_stop(result, emu)
         domains = _domain_rows(emu) if args.domains else None
@@ -534,21 +572,24 @@ def _report_failure(args: argparse.Namespace, exc: BaseException, workdir: Optio
 
 
 def command_run(args: argparse.Namespace) -> int:
-    """``run``: boot APP, run ``--frames`` frames, print one summary (or one JSON object); returns the exit code.
+    """``run``: boot APP, run ``--frames`` frames or the ``--steps``, print one summary (or one JSON object); returns the
+    exit code.
 
     The arguments and the script are checked before the working folder is made or anything boots. A library error or an
     ``OSError`` (a folder that cannot be made) exits by the table; only a bug in this code exits 1.
     """
     workdir: Optional[Path] = None
     try:
+        steps, frames = _batch_length(args)
         inputs = parse_script(args.inputs) if args.inputs else []
         devices = _Devices.parse(args)
-        _check_batch(args.frames, args.shot, inputs, (("--camera-at", [event[0] for event in devices.camera]),
-                                                      ("--nfc-at", [event[0] for event in devices.nfc])))
+        if steps is None:
+            _check_batch(frames, args.shot, inputs, (("--camera-at", [event[0] for event in devices.camera]),
+                                                     ("--nfc-at", [event[0] for event in devices.nfc])))
         if args.nfc_out is not None:
             _check_nfc_out(args.nfc_out)
         watch = _check_watch(args)
-        events = _set_events(args.set_, args.frames)
+        events = _set_events(args.set_, frames)
         parse_birthday(args.birthday)
         _sd_pairs(args)
         for target in args.break_:
@@ -557,7 +598,7 @@ def command_run(args: argparse.Namespace) -> int:
             _watchpoint_spec(text)
         workdir = Path(args.workdir) if args.workdir is not None else Path(tempfile.mkdtemp(prefix="libazahar-run-"))
         result, saved, domains, regs, tag_file, tag_error, save_dir = _run_once(args, inputs, workdir, watch, devices,
-                                                                               events)
+                                                                               events, steps)
     except LibAzaharError as exc:
         return _report_failure(args, exc, workdir)
     except OSError as exc:
@@ -788,10 +829,13 @@ def build_parser() -> argparse.ArgumentParser:
     tag.add_argument("--character", type=_whole_number, metavar="N", help="the character number stored on the tag")
     tag.add_argument("--app-id", type=_whole_number, metavar="N", help="give the tag an app area with this id")
     tag.set_defaults(json=False)
-    run = sub.add_parser("run", help="boot an app and run frames", description="Boot APP, run --frames frames, print one "
-                         "summary (or one JSON object with --json). Exit codes: USING section 3.")
+    run = sub.add_parser("run", help="boot an app and run frames", description="Boot APP, run --frames frames (or the --steps), "
+                         "print one summary (or one JSON object with --json). Exit codes: USING section 3.")
     run.add_argument("app", metavar="APP", help="the .3dsx, .elf, unencrypted .cxi or unencrypted homebrew .cia file to run")
-    run.add_argument("--frames", type=_positive_int, required=True, metavar="N", help="guest frames to run (one frame = one VBlank)")
+    run.add_argument("--frames", type=_positive_int, metavar="N", help="guest frames to run (one frame = one VBlank)")
+    run.add_argument("--steps", metavar="TEXT|@FILE",
+                     help="instead of --frames and --inputs: the step language of 'live do' (USING section 2b), as text or "
+                          "@FILE; shots come from its shot steps (not with --shot, --watch, --camera-at, --nfc-at)")
     run.add_argument("--inputs", type=Path, metavar="FILE", help="an azhost input script (USING section 4a)")
     run.add_argument("--shot", type=_positive_int, action="append", default=[], metavar="F", help="save both screens at batch frame F (repeatable)")
     run.add_argument("--state", type=Path, metavar="P", help="boot from this savestate")
