@@ -17,6 +17,7 @@ into roadmap 4: phases, order, test plan. No code.
 
 ## Evidence
 - 2026-12-26 18:18 Guy: "yes, duh... obviously! keep building next" (after 1.10.0 was published; the clean-up and the next work). The planner starts.
+- 2026-12-26 18:25 rev 0 is written (`runs/p33/roadmap-4.md`): 1.11.0 without a new core; steps in plain scripts, one linked game file outside the states, a state library, texts. Its one review runs.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-4.md` when written; before it `docs/plans/roadmap-3.md`

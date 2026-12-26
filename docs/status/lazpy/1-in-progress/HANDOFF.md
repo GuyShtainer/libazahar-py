@@ -1,12 +1,12 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-26 18:18 (main loop; v1.10.0 is public since 2026-12-26 18:06, tag on 3548fa4f, core lazpy.8, ABI 13, live protocol 10)
+As of: 2026-12-26 18:26 (main loop; v1.10.0 is public since 2026-12-26 18:06, tag on 3548fa4f, core lazpy.8, ABI 13, live protocol 10)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-3300: roadmap 4, what the next version brings (opus, brief `runs/p33/brief-plan.md`) | runs/p33/roadmap-4.md | a386ea6f1ddb3cbae | the draft is written |
+| laz-3300: review of roadmap 4, rev 0 (opus, brief `runs/p33/brief-review.md`) | runs/p33/review.md | a2cdc64b44df3f295 | the review is written |
 | laz-3300, beside it: clean-up after 1.10.0 on both machines (sonnet) | runs/, the PC; report /tmp/libazahar-py-cleanup-1100-report.md | ade75522db55ad94c | the report is written |
 
 ## Next steps, in order
