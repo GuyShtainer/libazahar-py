@@ -930,4 +930,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-26	laz-3300 step 0: console ids and the differing encounter	phase-33	a3315d8fe71655564	sonnet	measure	build	18:33	18:37	0.07	date
 2026-12-26	laz-3300 roadmap 4, rev 1 and the lanes' briefs	phase-33	a386ea6f1ddb3cbae	opus	plan	process	18:33	18:40	0.13	date
 2026-12-26	laz-3400 lane A: Emulator.do and run --steps	phase-34	a11b2c108d3a76ffc	sonnet	build	build	18:43	18:50	0.11	duration
-2026-12-26	laz-3400 lane B: linked files left out of states, fixed ids	phase-34	a321b4d8cbbb59a68	sonnet	build	build	18:56	19:07	0.18	duration
+2026-12-26	laz-3400 lane B: linked files left out of states, fixed ids	phase-34	a321b4d8cbbb59a68	sonnet	build	build	18:51	19:02	0.18	duration

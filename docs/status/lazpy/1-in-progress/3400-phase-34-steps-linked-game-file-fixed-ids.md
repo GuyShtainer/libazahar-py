@@ -28,8 +28,8 @@ The test plan of phase 34 passes on the joined branch, the as-built review has n
 - Briefs: `runs/p34/brief-A.md`, `brief-B.md`, `brief-D.md`
 
 ## Lessons and notes
-- Main's row B7, `tests/python/test_p34_cli_live.py` on `p34-b`: `run --steps --leave-links-out`, then `run --state` and a live session from that state, on the real core (the lanes had only fakes for these).
-- PC job: `python -m pytest -q -rs tests/python/test_p34_links_live.py -k "b1 or b2 or b3"`: 3 passed, 1 skipped, 1 deselected expected; then the plant of B2 (`_links.Store._copy_tree`, `os.link` for `shutil.copyfile`: red). Files and memory: lane B's report, "For main".
+- Main's row B7, `test_p34_cli_live.py` in the tests of `p34-b`: `run --steps --leave-links-out`, then `run --state` and a live session from that state, on the real core (the lanes had only fakes for these).
+- PC job: pytest on `test_p34_links_live.py` of `p34-b` with `-k "b1 or b2 or b3"`: 3 passed, 1 skipped, 1 deselected expected; then the plant of B2 (`_links.Store._copy_tree`, `os.link` for `shutil.copyfile`: red). Files and memory: lane B's report, "For main".
 - For the review: `rewind=` with linked files is refused on Linux too, where files are plain copies; an older `.links` comes back after a refused save; the changed-source line of `run --sd-link`, the rewind refusal of `load_state` and the path in error texts have no test.
 - Not proven yet, for the review and phase 35: a live run of the `run --steps` command, `do` with until, home, motion or shot on an emulator, Windows, the full suite.
 - Emulator tests in a worktree: `/usr/local/bin/python3` (the shell's first python3 has no pytest) and the released core from `dl/lazpy-core`.
