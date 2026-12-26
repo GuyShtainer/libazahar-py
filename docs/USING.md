@@ -1792,6 +1792,8 @@ frame 598  thread 12  svc 0x24   WaitSynchronization1 waiting, 2 frames
 - `waiting()` lists the threads that wait, each with its last call, as of the last frame, state load or reset. A thread
   that already waited when the log began says that its call is not known. The table holds 64 threads.
 - A state load and a reset leave a mark row and keep the older rows.
+- Speed: with the log on, the test app making a system call every 0.1 ms ran about 5 % slower on one Windows PC; with
+  it off no cost could be measured (2026-12-26). An app that makes more calls pays more.
 - `not implemented`: Azahar has no handler for this service command or, with `calls=True`, for this system call number.
   Nothing was done, and no result is shown; to the app a service command looks like it succeeded. Ordinary apps make
   such calls too: the test app's start has `ptm:sysm ConfigureNew3DSCPU`.

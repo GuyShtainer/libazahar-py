@@ -50,3 +50,4 @@ Each row of the phase 19 table has its answer and log in docs/research, and sect
 ## Lessons and notes
 - Needs the PC switched on. It can change the order of the phases after it (roadmap section 1).
 - A live call without a time limit can wait forever for a dead session: laz-1902.
+- 2026-12-26 12:27 Correction: row O1 of phase 30 (cost of the call log, now PASS) does not answer M1. M1 is the time of a saved state on a quiet Mac. The PC has it: phase 19's own run, and row S1 of 2026-12-26 (raw save 0.62 s for the real scene, 0.46 s for the test app, lazpy.6 packing). Only the Mac figure is open; nothing waits for it. Take it with the next version's speed run.

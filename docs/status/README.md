@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-26 09:34
+asof: 2026-12-26 12:27
 ---
 # libazahar-py status: read this first
 
@@ -12,8 +12,8 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
 - Linux x86-64 builds in GitHub's CI: 1736 fast tests and 105 emulator tests pass on software Vulkan. 14 more need a test app that machine does not have, so that job is red. Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
-- The next version: faster rewind. It is built and tested on its own branch; its speed still has to be measured on a quiet Mac (laz-2590).
-- Small and open: what the call log costs in speed, on a quiet Mac (laz-3000).
+- The next version: faster rewind. It is built and tested on its own branch; on the PC a rewind save takes less than half the time (0.62 to 0.29 s for a real scene). Its plan, new cores and the release tests come next (laz-2590).
+- Small and open: how long a saved state takes on a quiet Mac (laz-1900). The call log is measured: about 5 % of the speed while it is on, nothing measurable while it is off (test app, PC).
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.
@@ -31,8 +31,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 ### libazahar-py (`docs/status/lazpy/`)
 - in-progress: `docs/status/lazpy/1-in-progress/500-phase-5-user-asks.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1900-phase-19-measure-first.md`
-- in-progress: `docs/status/lazpy/1-in-progress/3000-phase-30-new-core.md`
-- files: 0 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 149 in `5-done/`, 0 in `6-parked/`
+- files: 0 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 150 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)
