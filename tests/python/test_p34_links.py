@@ -256,6 +256,19 @@ def test_a_source_on_the_emulators_own_sd_card_is_refused(tmp_path, fresh):
     assert source.read_bytes() == GAME
 
 
+def test_a_parent_folder_we_may_not_read_does_not_refuse_a_source(tmp_path, game, monkeypatch):
+    real = Path.is_dir
+
+    def is_dir(path, **options):                                # what Python up to 3.13 does at the root of a share
+        if path == game.resolve().parent:
+            raise PermissionError(13, "Permission denied")
+        return real(path, **options)
+
+    (tmp_path / "sd").mkdir()
+    monkeypatch.setattr(Path, "is_dir", is_dir)
+    assert not _links.within(game, tmp_path / "sd")
+
+
 def test_a_state_whose_source_is_on_the_emulators_own_sd_card_is_refused(emu, tmp_path):
     state = left_out_state(emu, tmp_path)
     source = emu._sd / "kept.bin"
@@ -320,8 +333,7 @@ def test_a_running_rewind_refuses_a_left_out_state_only_where_files_are_hard_lin
     ({"fixed_ids": 1}, "fixed_ids"),
 ])
 def test_the_arguments_are_refused_before_anything_is_made(tmp_path, game, monkeypatch, arguments, words):
-    monkeypatch.setenv("LAZ_LIVE_SD_MODE", "link")               # where rewind= and linked files do not go together
-    monkeypatch.setenv("LAZ_LIVE_TESTING", "1")
+    monkeypatch.setattr(_links, "way", lambda: "link")           # where rewind= and linked files do not go together
     app = tmp_path / "app.3dsx"
     app.write_bytes(b"3DSX")
     if "sd_links" in arguments:
@@ -359,6 +371,22 @@ def test_run_refuses_leave_links_out(tmp_path, game, capsys, extra, words):
     extra = [item.replace("GAME", str(game)).replace("PLAIN", str(plain)) for item in extra]
     code, _, err = run_cli(capsys, "run", "app.3dsx", "--frames", "1", "--workdir", str(tmp_path / "work"), *extra)
     assert code == 2 and words in err and not (tmp_path / "work").exists()
+
+
+def test_run_refuses_a_source_on_its_own_sd_card_before_it_writes_there(tmp_path, game, capsys):
+    from test_cli import run_cli
+
+    app, work = tmp_path / "app.3dsx", tmp_path / "work"
+    app.write_bytes(b"3DSX")
+    source = sd_folder(work) / PLACE
+    source.parent.mkdir(parents=True)
+    source.write_bytes(GAME)
+    other = tmp_path / "other.bin"
+    other.write_bytes(OTHER)
+    code, _, err = run_cli(capsys, "run", str(app), "--frames", "1", "--workdir", str(work), "--leave-links-out",
+                           "--save", str(tmp_path / "a.state"), "--sd-link", f"{source}=app/copy.bin",
+                           "--sd-file", f"{other}={PLACE}")
+    assert code == 2 and "own SD card" in err and source.read_bytes() == GAME
 
 
 def test_run_puts_the_link_back_over_a_seed_after_a_plain_state(tmp_path, game, monkeypatch, capsys):

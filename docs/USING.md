@@ -824,9 +824,9 @@ state's. After a plain state there are none, and `leave_links_out=True` then rai
 | at a load, a source is missing, has another size or holds other bytes | `StateError` with the file's name, before the state is loaded |
 | the state file is not the size `<path>.links` was written for, or `.links` is damaged | `StateError` |
 | `sd_links=` with a source that is not a file, a bad SD place, a folder at that place, or one place given twice | `ArgumentError` |
-| `rewind=` with linked files, on Windows | `ArgumentError`: every rewind point would hold a full copy of them |
+| `rewind=` with linked files, on Windows | `ArgumentError`: every rewind point would hold a full copy of them. On Linux it is allowed, but a disk without reflinks (ext4) has the same cost |
 | a source on the emulator's own SD card | `ArgumentError`, or `StateError` when a state names it: a boot or a load would remove it |
-| `leave_links_out=True` over a state whose `.sd` folder holds the source | `ArgumentError`, nothing is saved: the save would delete the source |
+| `leave_links_out=True` over a state whose `.sd` folder holds the source | `ArgumentError`, nothing is saved: the save would delete the source. A plain save there is not refused: it replaces the whole `.sd` folder, as always |
 
 **Another machine.** `<path>.links` holds the full path of each source. Where the file is somewhere else, name it with
 `Emulator(..., state=P, sd_links=[(new_source, "app/game.bin")])`, with the same SD place. It must have the same sha256.

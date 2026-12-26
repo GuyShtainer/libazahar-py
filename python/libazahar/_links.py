@@ -85,7 +85,16 @@ def within(file: Path, folder: Path) -> bool:
     """True when ``file`` lies in ``folder``, by the folder itself, not by its spelling (case, symlinks). OSError."""
     if not folder.is_dir():
         return False
-    return any(os.path.samefile(parent, folder) for parent in file.resolve().parents if parent.is_dir())
+    # os.path.isdir, not Path.is_dir: before Python 3.14 that raises for a parent we may not read (the root of a share)
+    return any(os.path.samefile(parent, folder) for parent in file.resolve().parents if os.path.isdir(parent))
+
+
+def check_outside(pairs: Iterable[Tuple[Path, str]], sd: Path) -> None:
+    """ArgumentError when a source lies on the SD card ``sd`` that it would be placed on."""
+    for source, _ in pairs:
+        if within(source, sd):
+            raise ArgumentError(f"sd_links: source {source} lies on this emulator's own SD card, where it would be "
+                                "replaced: keep it elsewhere")
 
 
 # ---- <path>.links ----

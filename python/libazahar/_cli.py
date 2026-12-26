@@ -521,6 +521,7 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
     sd = sd_folder(workdir)
     report = None
     if placed and args.state is None:
+        _links.check_outside(own, sd)                           # Emulator checks it too, but populate writes first
         report = _live_sd.populate(sd, args.sd_seed, files, links, link_min)
     with Emulator(args.app, workdir, **kwargs) as emu:
         if placed and args.state is not None:

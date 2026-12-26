@@ -408,7 +408,8 @@ class Emulator:
     an array; touch works as without it (``Touch(x, y)`` is in the left eye's 320x240 coordinates).
 
     ``sd_links`` is a list of ``(source file, SD place)`` pairs, for a big game file. The guest never gets your file: on
-    macOS it gets an APFS clone, on Windows a hard link to a private copy in ``<workdir>/libazahar-links`` (deleted by ``close``),
+    macOS it gets an APFS clone, on Windows a hard link to a private copy in ``<workdir>/libazahar-links`` (``close`` deletes
+    that folder; the file on the SD card stays),
     on Linux a copy. They land after ``sd_seed`` and ``state``. See :meth:`save_state` for states without them.
     ``fixed_ids=True`` gives the console the same ids and wireless address in every working folder (not with ``state=``).
     ``home=True`` (core lazpy.4, boot only) lets the guest see the HOME button: ``Buttons.HOME`` is then accepted and
@@ -754,10 +755,7 @@ class Emulator:
         saved = _links.read_links(Path(state).resolve()) if state is not None else None
         if rewind is not None and (pairs or saved is not None) and _links.way() == "link":
             raise ArgumentError(REWIND_LINKS)
-        for source, _ in pairs:
-            if _links.within(source, sd_folder(self._workdir)):
-                raise ArgumentError(f"sd_links: source {source} lies on this emulator's own SD card, where it would be "
-                                    "replaced: keep it elsewhere")
+        _links.check_outside(pairs, sd_folder(self._workdir))
         self._overrides = {place.casefold(): source for source, place in pairs}
         if saved is None:
             return pairs, None
