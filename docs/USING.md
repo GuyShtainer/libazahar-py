@@ -80,6 +80,9 @@ earlier give none for a `.cia`). A file without an SMDH gives empty names. `--js
 one that is none of those four formats exits 2 with `ArgumentError: ...` (with `--json`, the error object of `run`).
 The same data is `libazahar.title.title_info(path)` and `Emulator.title`.
 
+From 1.11.0 `run` also takes `--steps TEXT|@FILE` in place of `--frames` and `--inputs` (section 2b), `--fixed-ids`
+(section 10a), and `--leave-links-out` with `--save` (section 10, "A big game file outside the states").
+
 Local wireless has no command line form yet: use `Wireless` from Python (section 12g).
 
 `python -m libazahar run APP --frames N [--inputs FILE] [--shot F ...] [--state P] [--save P] [--json]` boots `APP`,
@@ -201,6 +204,42 @@ Steps for `do` (joined by `;` or newlines):
 | `shot` | 0 | a shot of the frame now |
 
 A release that ends a `do` (the last step is a `hold`, `circle`, `cstick`, `motion` or `combo`, or a lone `down` or `up`) is applied exactly at the start of the next frame run (exact inputs on), so the guest sees N whole frames; with `--no-exact` it is set at once, as before.
+
+**The same steps without a session: `Emulator.do` and `run --steps` (from 1.11.0).** `emu.do(text)` runs the steps of
+the table above and returns the `RunResult` of `run`:
+
+```python
+from libazahar import Emulator
+
+with Emulator("app.3dsx", "runs/steps") as emu:
+    result = emu.do("wait 90; press A 5; wait 25; touch 202 215; until app/log.txt READY 600; shot")
+    print(result.stopped_by, result.shots)
+    emu.do("press A 5; wait 25; " * 10)      # there are no loops: repeat the text
+```
+
+It takes `audio`, `exact_inputs` and `stop_on_fault`, all off as in `run` (a live session has exact inputs on unless it
+was started with `--no-exact`). Only `shot` steps make shots, keyed by the frame within the call; no last shot is added.
+A `shot` before the first step that runs frames shows the last frame of an earlier run (`result.shots[0]`). Steps that
+run no frame (`down A`) give a result with 0 frames. A `shot` before any frame has ever run, `home` without
+`Emulator(home=True)`, `motion` without `motion=True` and a bad step raise `ArgumentError` before anything runs. The
+limits of a `do` below (frames, steps, shots) hold here too.
+
+**The release after the last frame.** A `press`, `hold` or `touch` lets go one frame after its own last frame. When it
+is the last step, no frame of this call is left for that. With `exact_inputs=False` the release is sent at once, with
+`set_input`. With `exact_inputs=True` it is kept and goes in at frame 1 of the next `run` or `do`, where your own input
+for that frame wins. The held input is latched when a run starts, before the inputs of its frame 1 are put in, so a
+release sent early would be seen before the last frame ends, by an app that reads the buttons late in the frame.
+`set_input` (so also `press`, `release`, `set_keys`), a state save or load (file or in memory), `reset`, `back`,
+`record`, `voices.stems` and joining a `Wireless` link send a kept release first; `step` does not; `close` forgets it.
+`emu.keys` already counts it as let go.
+
+After an early stop (`until` found its text before the last frame, a breakpoint or watchpoint, a fault, a guest exit)
+the steps' last release is not applied: the input of the last frame run stays held.
+
+`python -m libazahar run APP --steps TEXT` (or `--steps @FILE`, a UTF-8 file) does the same from the command line. It
+replaces `--frames` and `--inputs`, and it does not go with `--shot`, `--watch`, `--camera-at` or `--nfc-at`: shots come
+from `shot` steps. `--set`, `--exact-inputs`, `--stop-on-fault` and `--save` work as with `--frames`, and `home` and
+`motion` steps need `--home` and `--motion`.
 
 Debugging (live protocol 6, core lazpy.4; the same calls as `Emulator.regs/step/breakpoints/watchpoints`). `break` and
 `watch` targets are an address or a symbol of `--elf` (`NAME+OFFSET` allowed); `watch` takes `:LEN` (1..4096, default 4)
@@ -2244,6 +2283,7 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
 - `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame.
   - `app`, `workdir`: read-only `Path` properties. `timeout` (no-progress limit, default 30 s) and `boot_timeout` (default 300 s) may be set at any time.
   - `sd`: the emulated SD folder. `pid`: the worker's process id. `closed`: True after `close()`, a dead worker or a guest exit. `frame_total`: frames since boot. `memory`: guest memory (our core only). `symbols`: the ELF's symbols by name (read-only, empty without an ELF); `elf=` is a path, and an explicit one that cannot be read raises `ArgumentError` before the worker starts. `watch=` entries and `memory` addresses take a symbol name (section 12a).
+  - `do(text, *, audio=False, exact_inputs=False, stop_on_fault=False)`: run the step language of `live do` and return a `RunResult` (section 2b; from 1.11.0).
   - `run(frames, *, ...)`, `run_until(file, text, max_frames, *, ...)`, `run_frame()` (one frame): return a `RunResult`. `run` and `run_until` take `camera=` (items `(frame, picture)` or `(frame, picture, which)`) and `nfc=` (items `(frame, tag)`): changes made before those frames of the batch, None for black or for taking the tag off.
   - `on_frame(fn, *, every=1)`, `on_stop(fn)`, `on_log(fn, *, every=30)`, `on_save_written(fn, *, every=30)`: callbacks, each returns a `Hook`; `stop_run()` ends a run from inside one (section 12h). `username` and `birthday=(month, day)`: section 14a. (These and the next two lines are new in 1.7.0.)
   - `press(*keys)`, `release(*keys)`, the property `keys`; `freeze(target, value, *, size=4)` returns a `Hook`, `unfreeze(target=None)` (section 12i).
@@ -2332,4 +2372,4 @@ Live sessions (section 2b; `from libazahar import live`, a lazy import; `Session
 - `SessionEnded`: the session is not running; `.name`, `.end`. `SessionNotFound`: no session of that name.
 
 Command line (section 2a):
-- `python -m libazahar doctor` and `python -m libazahar run APP --frames N [--inputs FILE] [--shot F ...] [--state P] [--save P] [--json] [--workdir DIR] [--sd-seed DIR] [--timeout S] [--elf PATH] [--watch TARGET:WORDS ...] [--watch-every N] [--camera [WHICH=]FILE ...] [--camera-at FRAME:[WHICH=]FILE|none ...] [--nfc FILE] [--nfc-at FRAME:FILE|none ...] [--nfc-out FILE] [--set FRAME:KEY=VALUE ...] [--record FILE] [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--calls [services]]` (`--calls` from 1.9.0); `python -m libazahar make-test-tag OUT [--serial N] [--name TEXT] [--character N] [--app-id N]`. All take `--help`. The module `libazahar._cli` is private; the commands, their flags, the `--json` keys (`ok`, `exit_code`, `workdir`, `result`, `saved`, `save_dir` (from 1.8.0), `calls_path` (with `--calls`, from 1.9.0), `error`) and the exit codes of section 3 are the promise.
+- `python -m libazahar doctor` and `python -m libazahar run APP (--frames N | --steps TEXT|@FILE) [--inputs FILE] [--shot F ...] [--state P] [--save P] [--leave-links-out] [--fixed-ids] [--json] [--workdir DIR] [--sd-seed DIR] [--timeout S] [--elf PATH] [--watch TARGET:WORDS ...] [--watch-every N] [--camera [WHICH=]FILE ...] [--camera-at FRAME:[WHICH=]FILE|none ...] [--nfc FILE] [--nfc-at FRAME:FILE|none ...] [--nfc-out FILE] [--set FRAME:KEY=VALUE ...] [--record FILE] [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--calls [services]]` (`--calls` from 1.9.0); `python -m libazahar make-test-tag OUT [--serial N] [--name TEXT] [--character N] [--app-id N]`. All take `--help`. The module `libazahar._cli` is private; the commands, their flags, the `--json` keys (`ok`, `exit_code`, `workdir`, `result`, `saved`, `save_dir` (from 1.8.0), `calls_path` (with `--calls`, from 1.9.0), `error`) and the exit codes of section 3 are the promise.
