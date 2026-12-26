@@ -1,0 +1,372 @@
+libazahar-py patch 0042: the list of what the last frame drew, filled and copied, in order (lazpy_draw_watch,
+lazpy_draw_list; citra_libretro/lazpy/draws.cpp). Hooks at the top of PicaCore::DrawArrays and DrawImmediate and at the
+GPU's memory fill and copy; each is one null test while the list is off. They only read. No serialize function changes.
+Licensed GPLv2 or later.
+Applies on top of 0026 with fuzz 0.
+
+--- /dev/null
++++ b/src/citra_libretro/lazpy/draws.cpp
+@@ -0,0 +1,299 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0042). Exports: lazpy_draw_watch, lazpy_draw_list
++//
++// The draw list: one row for each draw, memory fill, display transfer and texture copy of a frame, read from the GPU
++// registers as it starts. It sits above every renderer and only reads. The row and the exports' rules are in
++// host/azhost.h.
++
++#include <algorithm>
++#include <array>
++#include <cstddef>
++#include <cstdint>
++#include <cstring>
++#include <mutex>
++#include <new>
++
++#include "citra_libretro/lazpy/fault.h"
++#include "citra_libretro/lazpy/hooks.h"
++#include "core/core.h"
++#include "core/hle/kernel/kernel.h"
++#include "video_core/gpu.h"
++#include "video_core/pica/pica_core.h"
++
++namespace {
++
++// The host's azh_draw_row, word for word.
++struct DrawRow {
++    uint32_t number, kind, vertices, topology;
++    uint32_t addr, width, height, format;
++    uint32_t source_addr, source_width, source_height, source_format;
++    std::array<uint32_t, 3> tex_addr, tex_size, tex_format;
++    uint32_t blend_on, blend;
++    uint32_t tests, depth_func, alpha_func, stencil_func;
++    uint32_t depth_addr, value, screen;
++    std::array<uint32_t, 2> reserved;
++};
++static_assert(sizeof(DrawRow) == 32 * sizeof(uint32_t), "a draw row is 32 words");
++
++enum : uint32_t { KindDraw = 1, KindFill = 2, KindCopy = 3, KindTextureCopy = 4 };
++enum : uint32_t { TestDepth = 1, TestAlpha = 2, TestStencil = 4 };
++enum : uint32_t { ScreenNone = 0, ScreenTop = 1, ScreenBottom = 2 };
++constexpr uint32_t DrawRowsMax = 2048;
++
++struct DrawList {
++    uint64_t frame = ~uint64_t{0}; // no frame yet
++    uint32_t count = 0;
++    uint32_t dropped = 0;
++    // The last row seen, stored or not, while it is one of vertices sent one by one: the next vertex with the same
++    // state belongs to it.
++    DrawRow last{};
++    bool merging = false;
++    bool merging_stored = false;
++    bool second = false; // the fault draw_drop
++    std::array<DrawRow, DrawRowsMax> rows;
++
++    void Clear() {
++        count = 0;
++        dropped = 0;
++        merging = false;
++    }
++
++    // false = the list is full.
++    bool Add(DrawRow row) {
++        if (count == DrawRowsMax) {
++            dropped++;
++            return false;
++        }
++        row.number = count;
++        rows[count++] = row;
++        return true;
++    }
++};
++
++DrawList* draw_list = nullptr; // null = off
++
++DrawRow DrawState(const Pica::PicaCore& pica) {
++    const auto& regs = pica.regs.internal;
++    const auto& framebuffer = regs.framebuffer.framebuffer;
++    const auto& merger = regs.framebuffer.output_merger;
++    DrawRow row{};
++    row.kind = KindDraw;
++    row.topology = static_cast<uint32_t>(regs.pipeline.triangle_topology.Value());
++    row.addr = framebuffer.GetColorBufferPhysicalAddress();
++    row.width = framebuffer.GetWidth();
++    row.height = framebuffer.GetHeight();
++    row.format = static_cast<uint32_t>(framebuffer.color_format.Value());
++    const auto textures = regs.texturing.GetTextures();
++    for (std::size_t unit = 0; unit < textures.size(); unit++) {
++        const auto& texture = textures[unit];
++        const uint32_t address = texture.config.GetPhysicalAddress();
++        if (!texture.enabled || address == 0) {
++            continue;
++        }
++        row.tex_addr[unit] = address;
++        row.tex_size[unit] = (static_cast<uint32_t>(texture.config.width) << 16) |
++                             static_cast<uint32_t>(texture.config.height);
++        row.tex_format[unit] = static_cast<uint32_t>(texture.format);
++    }
++    row.blend_on = merger.alphablend_enable != 0 ? 1 : 0;
++    static_assert(sizeof(merger.alpha_blending) == sizeof(row.blend));
++    std::memcpy(&row.blend, &merger.alpha_blending, sizeof(row.blend));
++    if (merger.depth_test_enable != 0) {
++        row.tests |= TestDepth;
++        row.depth_func = static_cast<uint32_t>(merger.depth_test_func.Value());
++    }
++    if (merger.alpha_test.enable != 0) {
++        row.tests |= TestAlpha;
++        row.alpha_func = static_cast<uint32_t>(merger.alpha_test.func.Value());
++    }
++    if (merger.stencil_test.enable != 0 && regs.framebuffer.HasStencil()) {
++        row.tests |= TestStencil;
++        row.stencil_func = static_cast<uint32_t>(merger.stencil_test.func.Value());
++    }
++    if ((row.tests & (TestDepth | TestStencil)) != 0 ||
++        (merger.depth_write_enable != 0 && framebuffer.allow_depth_stencil_write != 0)) {
++        row.depth_addr = framebuffer.GetDepthBufferPhysicalAddress();
++    }
++    return row;
++}
++
++void OnDrawArrays(Pica::PicaCore& pica, bool) {
++    if (draw_list == nullptr) {
++        return;
++    }
++    draw_list->merging = false;
++    if (LAZPY_FAULT(draw_drop)) {
++        draw_list->second = !draw_list->second;
++        if (!draw_list->second) {
++            return;
++        }
++    }
++    DrawRow row = DrawState(pica);
++    row.vertices = pica.regs.internal.pipeline.num_vertices;
++    draw_list->Add(row);
++}
++
++// Once per vertex.
++void OnDrawImmediate(Pica::PicaCore& pica) {
++    if (draw_list == nullptr) {
++        return;
++    }
++    const DrawRow row = DrawState(pica);
++    if (draw_list->merging && std::memcmp(&row, &draw_list->last, sizeof(row)) == 0) {
++        if (draw_list->merging_stored) {
++            draw_list->rows[draw_list->count - 1].vertices++;
++        }
++        return;
++    }
++    DrawRow first = row;
++    first.vertices = 1;
++    draw_list->merging_stored = draw_list->Add(first);
++    draw_list->last = row;
++    draw_list->merging = true;
++}
++
++void OnFill(const Pica::MemoryFillConfig& config) {
++    if (draw_list == nullptr) {
++        return;
++    }
++    const uint32_t start = config.GetStartAddress();
++    const uint32_t end = config.GetEndAddress();
++    DrawRow row{};
++    row.kind = KindFill;
++    row.addr = start;
++    row.width = end > start ? end - start : 0;           // bytes
++    row.format = (config.control >> 8) & 3;              // 0 16-bit, 1 24-bit, 2 or 3 32-bit values
++    row.value = config.value_32bit;
++    draw_list->merging = false;
++    draw_list->Add(row);
++}
++
++void OnTransfer(const Pica::DisplayTransferConfig& config) {
++    if (draw_list == nullptr) {
++        return;
++    }
++    DrawRow row{};
++    row.addr = config.GetPhysicalOutputAddress();
++    row.source_addr = config.GetPhysicalInputAddress();
++    if (config.is_texture_copy) {
++        row.kind = KindTextureCopy;
++        row.width = config.texture_copy.size & ~0xFu;    // bytes
++    } else {
++        row.kind = KindCopy;
++        row.width = config.output_width;
++        row.height = config.output_height;
++        row.format = static_cast<uint32_t>(config.output_format.Value());
++        row.source_width = config.input_width;
++        row.source_height = config.input_height;
++        row.source_format = static_cast<uint32_t>(config.input_format.Value());
++    }
++    draw_list->merging = false;
++    draw_list->Add(row);
++}
++
++void OnFrame(uint64_t frame) {
++    if (draw_list != nullptr && draw_list->frame != frame) {
++        draw_list->frame = frame;
++        draw_list->Clear();
++    }
++}
++
++void Stop() {
++    LazPy::draws_frame = nullptr;
++    LazPy::draws_reload = nullptr;
++    LazPy::draw_arrays = nullptr;
++    LazPy::draw_immediate = nullptr;
++    LazPy::gpu_fill = nullptr;
++    LazPy::gpu_transfer = nullptr;
++    delete draw_list;
++    draw_list = nullptr;
++}
++
++// After a reset or a state load the host switches the list on again.
++void OnReload(LazPy::Reload) {
++    Stop();
++}
++
++// Which screen shows the buffer at `address`, by the LCD's own registers as they are now: at the copy itself the
++// buffer may not have been given to the screen yet.
++uint32_t ScreenOf(const Pica::PicaCore& pica, uint32_t address) {
++    const auto& top = pica.regs.framebuffer_config[0];
++    const auto& bottom = pica.regs.framebuffer_config[1];
++    if (address == 0) {
++        return ScreenNone;
++    }
++    if (address == top.address_left1 || address == top.address_left2 || address == top.address_right1 ||
++        address == top.address_right2) {
++        return ScreenTop;
++    }
++    if (address == bottom.address_left1 || address == bottom.address_left2) {
++        return ScreenBottom;
++    }
++    return ScreenNone;
++}
++
++// Runs `body` with the HLE lock held; -1 when no game is running.
++template <typename Body>
++int WithSystem(Body&& body) {
++    try {
++        Core::System& system = Core::System::GetInstance();
++        if (!system.IsPoweredOn()) {
++            return -1;
++        }
++        std::scoped_lock lock{system.Kernel().GetHLELock()};
++        return body(system);
++    } catch (...) {
++        return -1;
++    }
++}
++
++} // namespace
++
++// 1 starts an empty list (again, if it is on already); 0 stops and frees it.
++extern "C" int lazpy_draw_watch(int on) {
++    return WithSystem([on](Core::System&) {
++        Stop();
++        if (on == 0) {
++            return 0;
++        }
++        draw_list = new (std::nothrow) DrawList();
++        if (draw_list == nullptr) {
++            return -1;
++        }
++        LazPy::draws_frame = OnFrame;
++        LazPy::draws_reload = OnReload;
++        LazPy::draw_arrays = OnDrawArrays;
++        LazPy::draw_immediate = OnDrawImmediate;
++        LazPy::gpu_fill = OnFill;
++        LazPy::gpu_transfer = OnTransfer;
++        return 0;
++    });
++}
++
++// The rows of the frame since the last lazpy_frame: at most `rows` rows of `row_words` words each, a longer row's rest
++// zero. Returns the rows written; *dropped = the rows that found the list full.
++extern "C" int lazpy_draw_list(uint32_t* out, uint32_t row_words, uint32_t rows, uint32_t* dropped) {
++    if (out == nullptr || row_words == 0 || rows == 0 || dropped == nullptr) {
++        return -3;
++    }
++    return WithSystem([=](Core::System& system) {
++        if (draw_list == nullptr) {
++            return -1;
++        }
++        const Pica::PicaCore& pica = system.GPU().PicaCore();
++        const uint32_t written = std::min(rows, draw_list->count);
++        const std::size_t copied = std::min<std::size_t>(row_words, sizeof(DrawRow) / sizeof(uint32_t));
++        for (uint32_t i = 0; i < written; i++) {
++            DrawRow row = draw_list->rows[i];
++            if (row.kind == KindCopy || row.kind == KindTextureCopy) {
++                row.screen = ScreenOf(pica, row.addr);
++            }
++            uint32_t* target = out + std::size_t{i} * row_words;
++            std::memset(target, 0, std::size_t{row_words} * sizeof(uint32_t));
++            std::memcpy(target, &row, copied * sizeof(uint32_t));
++        }
++        *dropped = draw_list->dropped;
++        return static_cast<int>(written);
++    });
++}
+--- a/src/video_core/pica/pica_core.cpp
++++ b/src/video_core/pica/pica_core.cpp
+@@ -3,6 +3,7 @@
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: patch 0042 (draws for the draw list). Licensed GPLv2 or later, as this file.
+ 
++#include "citra_libretro/lazpy/hooks.h"
+ #include "common/arch.h"
+ #include "common/archives.h"
+ #include "common/microprofile.h"
+@@ -1008,6 +1009,10 @@
+ }
+ 
+ void PicaCore::DrawImmediate() {
++    if (LazPy::draw_immediate) [[unlikely]] {
++        LazPy::draw_immediate(*this);
++    }
++
+     // Compile the vertex shader.
+     shader_engine->SetupBatch(vs_setup, regs.internal.vs.main_offset);
+ 
+@@ -1048,6 +1053,10 @@
+ void PicaCore::DrawArrays(bool is_indexed) {
+     MICROPROFILE_SCOPE(GPU_Drawing);
+ 
++    if (LazPy::draw_arrays) [[unlikely]] {
++        LazPy::draw_arrays(*this, is_indexed);
++    }
++
+     // Track vertex in the debug recorder.
+     if (debug_context) {
+         debug_context->OnEvent(DebugContext::Event::IncomingPrimitiveBatch, nullptr);
+--- a/src/video_core/gpu.cpp
++++ b/src/video_core/gpu.cpp
+@@ -4,6 +4,7 @@
+ // Modified by libazahar-py, 2026: calls g_vblank_hook at the top of the VBlank callback. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py, 2026: patch 0042 (fills and copies for the draw list). Licensed GPLv2 or later, as this file.
+ 
++#include "citra_libretro/lazpy/hooks.h"
+ #include "common/archives.h"
+ #include "common/hacks/hack_manager.h"
+ #include "common/microprofile.h"
+@@ -423,6 +424,10 @@
+         return;
+     }
+ 
++    if (LazPy::gpu_fill) [[unlikely]] {
++        LazPy::gpu_fill(config);
++    }
++
+     // Perform memory fill.
+     if (!impl->rasterizer->AccelerateFill(config)) {
+         impl->sw_blitter->MemoryFill(config);
+@@ -458,6 +463,10 @@
+ 
+     MICROPROFILE_SCOPE(GPU_DisplayTransfer);
+ 
++    if (LazPy::gpu_transfer) [[unlikely]] {
++        LazPy::gpu_transfer(config);
++    }
++
+     // Notify debugger about the display transfer.
+     if (impl->debug_context) {
+         impl->debug_context->OnEvent(Pica::DebugContext::Event::IncomingDisplayTransfer, nullptr);

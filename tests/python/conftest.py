@@ -29,7 +29,7 @@ class HostPaths(NamedTuple):
 # the needs_core marker (set below). tools/skips_check.py allows exactly such skips in the fast tier.
 NEEDS_CORE = "needs_core: "
 CORE_FIXTURES = {"host_lib", "host_paths", "stock_core", "lazpy_core", "lazpy3_core", "old_core", "probe_app", "camnfc_app", "uds_app", "sdopen_app",
-                 "files_app", "old4_core", "old5_core"}
+                 "files_app", "old4_core", "old6_core"}
 
 
 def pytest_collection_modifyitems(items: list) -> None:
@@ -242,22 +242,22 @@ def old4_core() -> Path:
 
 
 @pytest.fixture(scope="session")
-def old5_core() -> Path:
-    """The kept lazpy.5 core: ``LAZ_CORE_OLD5``, else ``runs/p25/core-lazpy5/azahar_lazpy_libretro<suffix>``. It must
-    export lazpy_net_state and hold exactly 21 ``lazpy_`` names."""
+def old6_core() -> Path:
+    """The kept lazpy.6 core: ``LAZ_CORE_OLD6``, else ``runs/p30/core-lazpy6/azahar_lazpy_libretro<suffix>``. It must
+    export lazpy_lid_set and hold exactly 39 ``lazpy_`` names."""
     from libazahar import _paths
-    env = os.environ.get("LAZ_CORE_OLD5")
-    core = Path(env) if env else REPO / "runs" / "p25" / "core-lazpy5" / f"azahar_lazpy_libretro{_paths.SUFFIX}"
+    env = os.environ.get("LAZ_CORE_OLD6")
+    core = Path(env) if env else REPO / "runs" / "p30" / "core-lazpy6" / f"azahar_lazpy_libretro{_paths.SUFFIX}"
     if not core.is_file():
-        _missing(core, "set LAZ_CORE_OLD5 to the kept lazpy.5 core", "old5_core")
-    if not _exports(core, "lazpy_net_state"):
-        pytest.fail(f"{core} does not export lazpy_net_state: LAZ_CORE_OLD5 must name a lazpy.5 core")
+        _missing(core, "set LAZ_CORE_OLD6 to the kept lazpy.6 core", "old6_core")
+    if not _exports(core, "lazpy_lid_set"):
+        pytest.fail(f"{core} does not export lazpy_lid_set: LAZ_CORE_OLD6 must name a lazpy.6 core")
     nm = shutil.which("nm")
     if nm is not None and sys.platform == "darwin":
         listing = subprocess.run([nm, "-gU", str(core)], capture_output=True, text=True, check=True).stdout
         count = len({line.split()[-1] for line in listing.splitlines() if "lazpy_" in line})
-        if count != 21:
-            pytest.fail(f"{core} holds {count} lazpy_ names, not 21: LAZ_CORE_OLD5 must name a lazpy.5 core")
+        if count != 39:
+            pytest.fail(f"{core} holds {count} lazpy_ names, not 39: LAZ_CORE_OLD6 must name a lazpy.6 core")
     return core
 
 

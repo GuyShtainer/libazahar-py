@@ -3,6 +3,10 @@
 
     nice -n 10 python3 -I tools/speed_table.py --app build/testapp.3dsx --core <path> [--core <path2>]
         [--cap-core <path>] [--instances 1,2,3,4] [--seconds 60] [--extra-rows | --only-extra] --out runs/e-speed
+        [--control KEY=VALUE ...] [--calls]
+
+--control adds a line to the test app's control file of the instance rows (busy=1 also needs a key that makes the app
+call its per-frame hooks, e.g. sys=1000000); --calls switches the call log on in them (core lazpy.7).
 
 Test-app numbers are a light scene (docs/map/rules.md 7), not a game's. 4-instance rows run only on the cap core.
 Instances go through the real slot folder with ``LAZ_MAX_INSTANCES`` set to 4 for this process.
@@ -22,7 +26,7 @@ REPO = Path(__file__).resolve().parents[1]
 for _folder in (REPO / "python", REPO / "tests"):
     sys.path.insert(0, str(_folder))
 import testapp_log  # noqa: E402
-from libazahar import Emulator, _slots  # noqa: E402
+from libazahar import Emulator, _calls, _slots  # noqa: E402
 
 TICKS_PER_FRAME = 4_481_136
 CLOCK_HZ = 268_111_856
@@ -144,9 +148,9 @@ def option_lines(workdir):
     return out
 
 
-def make_seed(folder):
-    """An SD seed folder whose control file draws in 3D."""
-    testapp_log.write_control(folder, draw="3d")
+def make_seed(folder, control=()):
+    """An SD seed folder whose control file draws in 3D, plus the ``KEY=VALUE`` lines of ``control``."""
+    testapp_log.write_control(folder, **{"draw": "3d", **dict(item.split("=", 1) for item in control)})
     return folder
 
 
@@ -181,8 +185,10 @@ def instance(args, core, folder, barrier, out, index):
     emu = None
     try:
         begin = time.time()
-        emu = Emulator(args.app, folder, sd_seed=make_seed(folder.parent / f"seed{index}"), core=core,
+        emu = Emulator(args.app, folder, sd_seed=make_seed(folder.parent / f"seed{index}", args.control), core=core,
                        boot_timeout=BOOT_TIMEOUT)
+        if args.calls:
+            _calls.watch(emu._control, folder.resolve())
         emu.run(WARMUP_FRAMES)
         wait = time.time() - begin
         barrier.wait()
@@ -315,6 +321,8 @@ def parse_args(argv):
     group.add_argument("--extra-rows", action="store_true")
     group.add_argument("--only-extra", action="store_true")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--control", action="append", default=[], metavar="KEY=VALUE")
+    ap.add_argument("--calls", action="store_true")
     return ap.parse_args(argv)
 
 

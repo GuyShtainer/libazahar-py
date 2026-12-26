@@ -1,5 +1,5 @@
-/* controls.c (ABI 12): the system controls of core lazpy.6: lid, battery, POWER, voices, textures and GPU memory,
- * the 3D slider, steps, the cycle counter and cheats. One table row per part of the core binds its exports (all, none,
+/* controls.c (ABI 12 and 13): the system controls of core lazpy.6 (lid, battery, POWER, voices, textures and GPU
+ * memory, the 3D slider, steps, the cycle counter and cheats) and the core's side of lazpy.7's call log and draw list. One table row per part of the core binds its exports (all, none,
  * or a half-exported core); what the caller set is kept and sent again after a load or a reset. Everything runs on the
  * thread that calls retro_run, between frames. The pure parts (ranges, codes, texts) are in controlsev.c. */
 #include <assert.h>
@@ -36,6 +36,11 @@ static struct {
     int (*cheat_count)(void);
     int (*cheat_get)(int i, char *name, uint32_t max, int *on);
     int (*cheat_set)(int i, int on);
+    void (*frame)(uint64_t frame);
+    int (*calls_watch)(void *memory, size_t bytes, int mode);
+    int (*calls_waiting)(void);
+    int (*draw_watch)(int on);
+    int (*draw_list)(uint32_t *out, uint32_t row_words, uint32_t rows, uint32_t *dropped);
 } fn;
 
 #define PART_MAX 4
@@ -63,6 +68,11 @@ static const part_t parts[] = {
     { 1, { "lazpy_cycles" }, { AT(cycles) }, "lazpy_cycles" },
     { 3, { "lazpy_cheat_count", "lazpy_cheat_get", "lazpy_cheat_set" },
       { AT(cheat_count), AT(cheat_get), AT(cheat_set) }, "lazpy_cheat_count, lazpy_cheat_get, lazpy_cheat_set" },
+    { 1, { "lazpy_frame" }, { AT(frame) }, "lazpy_frame" },
+    { 2, { "lazpy_calls_watch", "lazpy_calls_waiting" }, { AT(calls_watch), AT(calls_waiting) },
+      "lazpy_calls_watch, lazpy_calls_waiting" },
+    { 2, { "lazpy_draw_watch", "lazpy_draw_list" }, { AT(draw_watch), AT(draw_list) },
+      "lazpy_draw_watch, lazpy_draw_list" },
 };
 #define PARTS ((int)(sizeof parts / sizeof parts[0]))
 
@@ -75,29 +85,43 @@ static struct {
     uint32_t mask;
     int mask_set, watch;
     int8_t cheat[AZH_CHEATS_KEPT];
-} kept = { { -1, -1, -1 }, -1, { -1, -1 }, 0u, 0, 0, { 0 } };
+    void *calls_memory;
+    size_t calls_bytes;
+    int calls_mode, draws;
+} kept = { { -1, -1, -1 }, -1, { -1, -1 }, 0u, 0, 0, { 0 }, NULL, 0u, AZH_CALLS_OFF, 0 };
 
-static void (*real_run)(void);          /* retro_run while textures are watched, else NULL */
+static void (*real_run)(void);          /* retro_run while textures, calls or draws are watched, else NULL */
 
 static int (*core_break)(int op, uint32_t addr);        /* lazpy_break (lazpy.4), for code writes; NULL before */
 static uint32_t code_start = AZH_CODE_BASE, code_end = AZH_CODE_END;
 
-/* the core's retro_run while watching: a new list for every new frame (not for the rest of a stopped one) */
-static void run_with_tex(void)
+/* the core's retro_run while watching: a new list for every new frame (not for the rest of a stopped one), and after
+ * it the threads' status for the call log */
+static void run_watched(void)
 {
-    assert(real_run != NULL && fn.tex_frame != NULL);
+    assert(real_run != NULL);
     if (azh__dbg_midframe() == 0) {
-        (void)fn.tex_frame();
+        if (kept.watch != 0) {
+            (void)fn.tex_frame();
+        }
+        if (kept.calls_mode != AZH_CALLS_OFF || kept.draws != 0) {
+            fn.frame((uint64_t)azh_g.abs_frames + 1u);
+        }
     }
     real_run();
+    if (kept.calls_mode != AZH_CALLS_OFF) {
+        (void)fn.calls_waiting();
+    }
 }
 
-static void hook_run(int on)
+/* put the hook in or take it out, as what is watched says */
+static void hook_update(void)
 {
-    assert(on == 0 || on == 1);
+    const int on = kept.watch != 0 || kept.calls_mode != AZH_CALLS_OFF || kept.draws != 0;
+
     if (on != 0 && real_run == NULL) {
         real_run = azh_g.core.run;
-        azh_g.core.run = run_with_tex;
+        azh_g.core.run = run_watched;
     } else if (on == 0 && real_run != NULL) {
         azh_g.core.run = real_run;
         real_run = NULL;
@@ -107,13 +131,17 @@ static void hook_run(int on)
 
 void azh__controls_forget(void)
 {
-    hook_run(0);
     kept.battery[0] = kept.battery[1] = kept.battery[2] = -1;
     kept.slider = -1;
     kept.steps[0] = kept.steps[1] = -1;
     kept.mask = 0u;
     kept.mask_set = 0;
     kept.watch = 0;
+    kept.calls_memory = NULL;
+    kept.calls_bytes = 0u;
+    kept.calls_mode = AZH_CALLS_OFF;
+    kept.draws = 0;
+    hook_update();
     memset(kept.cheat, 0, sizeof kept.cheat);
     code_start = AZH_CODE_BASE;
     code_end = AZH_CODE_END;
@@ -164,7 +192,7 @@ int azh__controls_bind(void *core_handle, const char **bad)
 
 /* booted, then the export; the calls that change something, and azh_read_phys (it flushes the GPU), also refuse an open
  * frame: a value changed in the middle of a frame is not replayed at the same place */
-static int gate(const char *who, int have, int refuse_open_frame)
+static int gate_core(const char *who, int have, int refuse_open_frame, const char *core)
 {
     assert(who != NULL);
     assert(have == 0 || have == 1);
@@ -172,12 +200,17 @@ static int gate(const char *who, int have, int refuse_open_frame)
         return azh_fail(AZH_E_ORDER, "%s: needs a successful azh_boot", who);
     }
     if (have == 0) {
-        return azh_fail(AZH_E_NEEDS_LAZPY_CORE, "%s needs core lazpy.6", who);
+        return azh_fail(AZH_E_NEEDS_LAZPY_CORE, "%s needs core %s", who, core);
     }
     if (refuse_open_frame != 0 && azh__dbg_midframe() != 0) {
         return azh_fail(AZH_E_ORDER, "%s", AZH_FRAME_OPEN_MSG);
     }
     return AZH_OK;
+}
+
+static int gate(const char *who, int have, int refuse_open_frame)
+{
+    return gate_core(who, have, refuse_open_frame, "lazpy.6");
 }
 
 /* a core code as this call's result */
@@ -315,7 +348,7 @@ int azh_tex_watch(int32_t on)
     rc = core_result("azh_tex_watch", fn.tex_watch(on), 0);
     if (rc == AZH_OK) {
         kept.watch = on;
-        hook_run(on);
+        hook_update();
     }
     return rc;
 }
@@ -441,6 +474,63 @@ int azh_cheat_set(int32_t index, int32_t on)
     return rc;
 }
 
+int azh__calls_core_watch(const char *who, void *memory, size_t bytes, int mode)
+{
+    int rc = gate_core(who, fn.calls_watch != NULL && fn.frame != NULL, 1, "lazpy.7");
+
+    if (rc != AZH_OK) {
+        return rc;
+    }
+    if (mode < AZH_CALLS_OFF || mode > AZH_CALLS_ALL) {
+        return bad_arg(who);
+    }
+    if (mode != AZH_CALLS_OFF) {
+        fn.frame((uint64_t)azh_g.abs_frames);      /* the frame now, for the ring's head */
+    }
+    rc = core_result(who, fn.calls_watch(memory, bytes, mode), 0);
+    if (rc == AZH_OK) {
+        kept.calls_memory = memory;
+        kept.calls_bytes = bytes;
+        kept.calls_mode = mode;
+        hook_update();
+    }
+    return rc;
+}
+
+int azh__draws_core_watch(const char *who, int on)
+{
+    int rc = gate_core(who, fn.draw_watch != NULL && fn.frame != NULL, 1, "lazpy.7");
+
+    if (rc != AZH_OK) {
+        return rc;
+    }
+    if (!azh__switch_ok(on)) {
+        return bad_arg(who);
+    }
+    rc = core_result(who, fn.draw_watch(on), 0);
+    if (rc == AZH_OK) {
+        kept.draws = on;
+        hook_update();
+    }
+    return rc;
+}
+
+int azh__draws_core_list(const char *who, uint32_t *out, uint32_t row_words, uint32_t rows, uint32_t *dropped)
+{
+    int rc = gate_core(who, fn.draw_list != NULL, 1, "lazpy.7");
+
+    if (rc != AZH_OK) {
+        return rc;
+    }
+    if (!azh__rows_ok(out, row_words, rows) || dropped == NULL) {
+        return bad_arg(who);
+    }
+    if (kept.draws == 0) {
+        return azh_fail(AZH_E_ORDER, "%s: draws are not watched (azh_draw_watch(1) first)", who);
+    }
+    return count_result(who, fn.draw_list(out, row_words, rows, dropped));
+}
+
 static void sent(const char *what, int core_rc)
 {
     assert(what != NULL);
@@ -475,6 +565,14 @@ void azh__controls_reapply(void)
     }
     if (kept.watch != 0) {
         sent("the texture watch", fn.tex_watch(1));
+    }
+    if (kept.calls_mode != AZH_CALLS_OFF) {        /* the core writes the mark row, with the frame told here */
+        fn.frame((uint64_t)azh_g.abs_frames);
+        sent("the call log", fn.calls_watch(kept.calls_memory, kept.calls_bytes, kept.calls_mode));
+        sent("the threads of the call log", fn.calls_waiting());
+    }
+    if (kept.draws != 0) {
+        sent("the draw watch", fn.draw_watch(1));
     }
 }
 

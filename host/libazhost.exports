@@ -54,3 +54,6 @@ _azh_cycles
 _azh_cheat_count
 _azh_cheat_get
 _azh_cheat_set
+_azh_calls_watch
+_azh_draw_watch
+_azh_draw_list

@@ -234,6 +234,12 @@ class FakeEmu:
                 return b"", 0
             rows = ((0, 0, 0x1800_0000, 8, 8, 0, 1, 8, 2), (4, 0, 0x1F00_0000, 8, 8, 0, 1, 8, 3))
             return b"".join(struct.pack("<16I", *row, *[0] * 7) for row in rows), 1
+        if op == "draw_list":                       # one draw of four vertices into an RGBA8 240x400 target
+            if not state.get("draw_watch"):
+                raise StateError("azh_draw_list: draws are not watched (azh_draw_watch(1) first)")
+            if self.frame_total == self._floor:     # no frame since the boot or a load
+                return b"", 0
+            return struct.pack("<32I", 0, 1, 4, 1, 0x1800_0000, 240, 400, 0, *[0] * 24), 0
         if op == "read_phys":
             return bytes(range(args[1]))
         self.note(op, *args)
@@ -245,6 +251,10 @@ class FakeEmu:
             state["cheats"][args[0]] = args[1]
         elif op == "tex_watch":
             state["tex_watch"] = args[0]
+        elif op == "calls_watch":                   # (path, mode): no ring file is made here
+            state["calls_watch"] = args[1]
+        elif op == "draw_watch":
+            state["draw_watch"] = args[0]
         return None
 
     def _stems(self, folder: str, frames: int, *, inputs: Any = (), voices: Any = None) -> Stems:

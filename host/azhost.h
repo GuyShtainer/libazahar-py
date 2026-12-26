@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define AZH_ABI_VERSION 12                      /* 12: the system controls (core lazpy.6): azh_lid_*, azh_battery_*, azh_power_press, azh_voice_*, azh_tex_*, azh_read_phys, azh_slider, azh_steps, azh_cycles, azh_cheat_*; 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
+#define AZH_ABI_VERSION 13                      /* 13: the call log and the draw list (core lazpy.7): azh_calls_watch, azh_draw_watch, azh_draw_list; 12: the system controls (core lazpy.6): azh_lid_*, azh_battery_*, azh_power_press, azh_voice_*, azh_tex_*, azh_read_phys, azh_slider, azh_steps, azh_cycles, azh_cheat_*; 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
                                                    4: azh_threads (core lazpy.2) */
 #define AZH_STATE_META_ABI 3                    /* the abi= of a state's meta file: states did not change in 4 or 5 */
 
@@ -278,6 +278,127 @@ int azh_cycles(uint64_t *out);
 int azh_cheat_count(void);                      /* the count, or a negative code */
 int azh_cheat_get(int32_t index, char *name, uint32_t max, int32_t *on);       /* name is cut to max, 0-terminated */
 int azh_cheat_set(int32_t index, int32_t on);   /* index 0..count-1; over 4095 is AZH_E_ARG */
+
+/* ABI 13: the call log and the draw list (core lazpy.7). This block is the one description of both: the core's exports
+ * and hooks, the row layouts, the host's calls and the worker's operations. Both are off until asked for, only read
+ * the guest, and change no state file. All values are little-endian, as the CPU writes them.
+ *
+ * Core side. Exports (core/EXPORTS):
+ *   void lazpy_frame(uint64_t frame)          a new frame starts; its number is frame_total after it has run. The host
+ *                                             calls it before retro_run, only while a list is on and no frame is open.
+ *                                             It also calls it with the number of the last frame run (before a calls
+ *                                             watch): the draw list is emptied only when the number changes
+ *   int lazpy_calls_watch(void *memory, size_t bytes, int mode)   mode AZH_CALLS_*; memory holds the ring below,
+ *                                             bytes >= AZH_CALL_RING_BYTES; mode off ignores memory. 0, -1 no game,
+ *                                             -3 refused. It always drops the old binding first. After a reset, a
+ *                                             state load or an app restart it writes a mark row; the rows stay
+ *   int lazpy_calls_waiting(void)             writes every thread's present status into the thread table; the host
+ *                                             calls it after each frame and after a load or a reset. 0 or -1
+ *   int lazpy_draw_watch(int on)              0, -1 no game
+ *   int lazpy_draw_list(uint32_t *out, uint32_t row_words, uint32_t rows, uint32_t *dropped)
+ *                                             the rows of the frame since the last lazpy_frame: the count copied,
+ *                                             -1 not watching; *dropped = rows that found the list full
+ * Hooks (lazpy/hooks.h in patch 0026; a part sets its own pointers inside its watch export): calls_frame and
+ * draws_frame (from lazpy_frame), calls_reload and draws_reload (Reload::Reset from retro_reset, Reload::State from
+ * retro_unserialize: the core drops its binding, the host then watches again), svc_before / svc_after and
+ * app_restarted (patch 0039 adds their call sites), draw_arrays, draw_immediate, gpu_fill, gpu_transfer (patch 0042).
+ *
+ * The ring (calls.ring, a file the host maps): azh_call_head, then AZH_CALL_ROWS azh_call_row, then AZH_CALL_THREADS
+ * azh_call_thread. Python only reads the file. Row number n (from 0) lives at n % AZH_CALL_ROWS. Its writer stores
+ * seq = 2n+1, fills the row, then stores seq = 2n+2 with release order, then head.rows_written = n+1; a reader skips
+ * a row whose seq is odd, not the expected one, or changes while it copies. seq 0: never written. A thread entry's
+ * seq is odd while it is written and even after. A new thread takes a free entry, then the entry of an ended thread;
+ * head.threads_over counts the threads that have none now. A blocking system call's row says AZH_CALL_WAITING; its
+ * result is "not seen" (AZH_CALL_UNSEEN) once the thread makes its next call or no longer waits after a frame.
+ * A service request with a command Azahar does not implement, and (mode all) a system call number it has no handler
+ * for, say AZH_CALL_UNIMPLEMENTED: nothing was done, and no result is to be read. A successful SendSyncRequest (0x32)
+ * makes no system-call row when the mode is services or all (its service row says more); a failed one closes the
+ * thread's open service row with that result, else writes an svc row. */
+enum { AZH_CALLS_OFF = 0, AZH_CALLS_SERVICES = 1, AZH_CALLS_ALL = 2 };
+enum { AZH_CALL_SERVICE = 1, AZH_CALL_SVC = 2, AZH_CALL_MARK = 3 };    /* azh_call_row.kind; a mark's text is in path */
+enum { AZH_CALL_DONE = 1 /* the answer is in the row */, AZH_CALL_WAITING = 2 /* not answered yet */,
+       AZH_CALL_UNSEEN = 3 /* returned after a wait; the result was not seen */,
+       AZH_CALL_BEFORE_LOG = 4 /* was waiting before the log: which call is not known */,
+       AZH_CALL_UNIMPLEMENTED = 5 /* Azahar has no handler for it */ };
+/* azh_call_thread.status: the kernel's ThreadStatus. 2..7 are waiting */
+enum { AZH_THREAD_RUNNING = 0, AZH_THREAD_READY = 1, AZH_THREAD_WAIT_ARB = 2, AZH_THREAD_WAIT_SLEEP = 3,
+       AZH_THREAD_WAIT_IPC = 4, AZH_THREAD_WAIT_SYNCH_ANY = 5, AZH_THREAD_WAIT_SYNCH_ALL = 6,
+       AZH_THREAD_WAIT_HLE_EVENT = 7, AZH_THREAD_DORMANT = 8, AZH_THREAD_DEAD = 9 };
+enum { AZH_ENTRY_FREE = 0, AZH_ENTRY_LIVE = 1, AZH_ENTRY_ENDED = 2 };  /* azh_call_thread.state */
+
+#define AZH_CALL_MAGIC 0x4C43414Cu              /* "LACL": azh_call_head.magic, written by the core's watch */
+#define AZH_CALL_ROWS 4096u
+#define AZH_CALL_THREADS 64u
+#define AZH_CALL_WORDS 8                        /* words kept of a request and of an answer */
+
+typedef struct {
+    uint32_t magic, mode;                       /* AZH_CALL_MAGIC, AZH_CALLS_* */
+    uint64_t frame;                             /* the frame now (lazpy_frame) */
+    uint64_t rows_written;
+    uint32_t threads_over, reserved[9];
+} azh_call_head;                                /* 64 bytes */
+
+typedef struct {
+    uint64_t seq;
+    uint64_t frame;
+    uint32_t kind, process, thread;             /* AZH_CALL_*, process id, thread id */
+    uint32_t status, svc, result;               /* AZH_CALL_DONE ..; svc number (0x32 on a service row); the result */
+    uint32_t request_count, answer_count;       /* true word counts; the arrays keep the first AZH_CALL_WORDS */
+    uint32_t request[AZH_CALL_WORDS];           /* service: command buffer; svc: r0-r3 before */
+    uint32_t answer[AZH_CALL_WORDS];            /* service: command buffer; svc: r0, r1 after */
+    char port[16];                              /* 0-terminated, cut if longer; empty for a session without a port */
+    char function[48];                          /* 0-terminated; empty when not known */
+    char path[80];                              /* the session's name (a file path), its end if too long */
+} azh_call_row;                                 /* 256 bytes */
+
+typedef struct {
+    uint64_t seq;
+    uint32_t state, process, thread, status;    /* AZH_ENTRY_*, ids, AZH_THREAD_* now */
+    uint32_t reserved[2];
+    azh_call_row last;                          /* a copy of the thread's last row; last.seq 0 = none yet */
+} azh_call_thread;                              /* 288 bytes */
+
+#define AZH_CALL_RING_BYTES (sizeof(azh_call_head) + AZH_CALL_ROWS * sizeof(azh_call_row) \
+                             + AZH_CALL_THREADS * sizeof(azh_call_thread))
+
+/* One row of the draw list: 32 words, read from the GPU registers when the draw, fill or copy starts. Formats are the
+ * PICA200's own register numbers. Fields a kind does not use are 0. */
+enum { AZH_DRAW_DRAW = 1, AZH_DRAW_FILL = 2, AZH_DRAW_COPY = 3 /* display transfer */, AZH_DRAW_TEXCOPY = 4 };
+enum { AZH_DRAW_TEST_DEPTH = 1, AZH_DRAW_TEST_ALPHA = 2, AZH_DRAW_TEST_STENCIL = 4 };
+#define AZH_DRAW_ROWS 2048u
+#define AZH_DRAW_WORDS 32u
+
+typedef struct {
+    uint32_t number, kind, vertices, topology;  /* from 0 in the frame; vertices and the topology register of a draw */
+    uint32_t addr, width, height, format;       /* the target: colour buffer, filled range (width = bytes), or copy
+                                                   destination; physical addresses */
+    uint32_t source_addr, source_width, source_height, source_format;       /* copies */
+    uint32_t tex_addr[3], tex_size[3], tex_format[3];       /* draws; tex_size = width << 16 | height, 0 = unit off */
+    uint32_t blend_on, blend;                   /* 0 or 1; the blend function register */
+    uint32_t tests, depth_func, alpha_func, stencil_func;   /* AZH_DRAW_TEST_* that are on, and their functions */
+    uint32_t depth_addr, value, screen;         /* value of a fill; screen a copy feeds: 0 none, 1 top, 2 bottom */
+    uint32_t reserved[2];
+} azh_draw_row;                                 /* 128 bytes */
+
+#ifdef __cplusplus
+#define AZH_SIZE_IS(type, bytes) static_assert(sizeof(type) == (bytes), #type " layout")
+#else
+#define AZH_SIZE_IS(type, bytes) _Static_assert(sizeof(type) == (bytes), #type " layout")
+#endif
+AZH_SIZE_IS(azh_call_head, 64);
+AZH_SIZE_IS(azh_call_row, 256);
+AZH_SIZE_IS(azh_call_thread, 288);
+AZH_SIZE_IS(azh_draw_row, AZH_DRAW_WORDS * 4u);
+
+/* Host calls. Booted, on the emulation thread, between frames; the switches and azh_draw_list refuse an open frame
+ * (AZH_E_ORDER). A core without the export: AZH_E_NEEDS_LAZPY_CORE. What was switched on is switched on again after
+ * azh_load_state, azh_state_mem_load and azh_reset (the draw list is then empty).
+ * Worker operations (python/libazahar/_worker.py): "calls_watch" (path, mode), "draw_watch" (on), "draw_list" ()
+ * -> (rows as bytes, AZH_DRAW_WORDS words each; dropped). */
+int azh_calls_watch(const char *path, int32_t mode);        /* path: the ring file to make; unused with mode off.
+ * Off then on with the same path keeps the rows; another path makes a new file. azh_close switches the log off. */
+int azh_draw_watch(int32_t on);
+int azh_draw_list(uint32_t *out, uint32_t row_words, uint32_t rows, uint32_t *dropped);    /* returns the rows */
 
 const char *azh_error(void);
 

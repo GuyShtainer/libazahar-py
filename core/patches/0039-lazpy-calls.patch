@@ -1,0 +1,612 @@
+libazahar-py: the call log (lazpy/calls.cpp): every system call and service request written into the host's ring,
+with the hooks' call sites in the SVC dispatcher and at the end of an app restart, and the name of a request's
+function on a session without a port. Off until lazpy_calls_watch. Licensed GPLv2 or later.
+
+diff --git a/src/citra_libretro/lazpy/calls.cpp b/src/citra_libretro/lazpy/calls.cpp
+new file mode 100644
+--- /dev/null
++++ b/src/citra_libretro/lazpy/calls.cpp
+@@ -0,0 +1,521 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0039). The call log. The exports' rules are in host/azhost.h.
++
++#include <cstddef>
++#include <cstdio>
++#include <cstring>
++#include <memory>
++#include <string>
++#include <unordered_map>
++#include <unordered_set>
++#include <vector>
++#include "citra_libretro/lazpy/fault.h"
++#include "citra_libretro/lazpy/hooks.h"
++#include "core/arm/arm_interface.h"
++#include "core/core.h"
++#include "core/hle/kernel/ipc_debugger/recorder.h"
++#include "core/hle/kernel/kernel.h"
++#include "core/hle/kernel/process.h"
++#include "core/hle/kernel/thread.h"
++
++// Everything here runs on the thread that runs the guest, so nothing is locked for its own sake. The ring is written
++// for a reader that may look at it after this process has died.
++namespace {
++// The layouts and numbers of host/azhost.h, "ABI 13"
++constexpr u32 ModeOff = 0, ModeServices = 1, ModeAll = 2;
++constexpr u32 KindService = 1, KindSvc = 2, KindMark = 3;
++constexpr u32 StatusDone = 1, StatusWaiting = 2, StatusUnseen = 3, StatusBeforeLog = 4,
++              StatusNotImplemented = 5;
++constexpr u32 EntryFree = 0, EntryLive = 1, EntryEnded = 2;
++constexpr u32 Magic = 0x4C43414C;
++constexpr u32 RowCount = 4096, ThreadCount = 64, WordCount = 8;
++constexpr u32 SendSyncRequest = 0x32;
++
++struct Head {
++    u32 magic, mode;
++    u64 frame, rows_written;
++    u32 threads_over, reserved[9];
++};
++struct Row {
++    u64 seq, frame;
++    u32 kind, process, thread;
++    u32 status, svc, result;
++    u32 request_count, answer_count;
++    u32 request[WordCount], answer[WordCount];
++    char port[16], function[48], path[80];
++};
++struct Entry {
++    u64 seq;
++    u32 state, process, thread, status;
++    u32 reserved[2];
++    Row last;
++};
++static_assert(sizeof(Head) == 64 && sizeof(Row) == 256 && sizeof(Entry) == 288, "ring layout");
++constexpr std::size_t RingBytes = sizeof(Head) + RowCount * sizeof(Row) + ThreadCount * sizeof(Entry);
++
++// What is kept of one thread
++struct Caller {
++    int entry = -1;      // its place in the thread table, -1 none yet, -2 none while the table is full
++    bool open = false;   // `row` is not answered yet
++    int record = 0;      // the recorder's request of an open service row
++    u64 number = 0;      // where `row` is in the ring
++    u32 args[4] = {};    // r0-r3 before the call in progress
++    Row row{};
++};
++
++Head* head;
++Row* rows;
++Entry* entries;
++void* memory_kept;
++std::size_t bytes_kept;
++u32 mode = ModeOff;
++u64 frame_now;
++const char* pending_mark; // written by the next watch
++bool recorder_bound;
++std::unordered_map<u32, Caller> callers;
++std::shared_ptr<Kernel::Thread> caller; // the thread inside the system call, from svc_before to svc_after
++
++Core::System& System() {
++    return Core::System::GetInstance();
++}
++
++u32 ProcessOf(const Kernel::Thread& thread) {
++    const auto process = thread.owner_process.lock();
++    return process ? process->process_id : 0;
++}
++
++bool IsWaiting(Kernel::ThreadStatus status) {
++    return status >= Kernel::ThreadStatus::WaitArb && status <= Kernel::ThreadStatus::WaitHleEvent;
++}
++
++void Put(u64 number, Row& row) {
++    Row& slot = rows[number % RowCount];
++    row.seq = 2 * number + 2;
++    __atomic_store_n(&slot.seq, 2 * number + 1, __ATOMIC_RELAXED);
++    __atomic_thread_fence(__ATOMIC_RELEASE);
++    std::memcpy(reinterpret_cast<char*>(&slot) + sizeof(u64), reinterpret_cast<const char*>(&row) + sizeof(u64),
++                sizeof(Row) - sizeof(u64));
++    __atomic_store_n(&slot.seq, row.seq, __ATOMIC_RELEASE);
++}
++
++u64 Append(Row& row) {
++    const u64 number = head->rows_written;
++    Put(number, row);
++    __atomic_store_n(&head->rows_written, number + 1, __ATOMIC_RELEASE);
++    return number;
++}
++
++// Writes one thread table entry: its sequence number is odd while the fields change
++template <typename Change>
++void Write(Entry& entry, Change change) {
++    const u64 seq = entry.seq;
++    __atomic_store_n(&entry.seq, seq + 1, __ATOMIC_RELAXED);
++    __atomic_thread_fence(__ATOMIC_RELEASE);
++    change(entry);
++    __atomic_store_n(&entry.seq, seq + 2, __ATOMIC_RELEASE);
++}
++
++// The thread's entry, taking one if it has none: a free one, else an ended thread's. Null if there is no room.
++Entry* EntryOf(Caller& state, u32 thread, u32 process) {
++    if (LAZPY_FAULT(calls_no_threads)) {
++        return nullptr;
++    }
++    if (state.entry >= 0 && entries[state.entry].thread == thread && entries[state.entry].state == EntryLive) {
++        return &entries[state.entry];
++    }
++    int found = -1;
++    for (u32 wanted : {EntryFree, EntryEnded}) {
++        for (u32 i = 0; i < ThreadCount && found < 0; i++) {
++            if (entries[i].state == wanted) {
++                found = static_cast<int>(i);
++            }
++        }
++    }
++    if (found < 0) {
++        if (state.entry != -2) { // counted once, and tried again at its next call
++            state.entry = -2;
++            head->threads_over++;
++        }
++        return nullptr;
++    }
++    if (state.entry == -2) {
++        head->threads_over--;
++    }
++    state.entry = found;
++    Write(entries[found], [&](Entry& entry) {
++        entry.state = EntryLive;
++        entry.process = process;
++        entry.thread = thread;
++        entry.status = 0;
++        std::memset(&entry.last, 0, sizeof(entry.last));
++    });
++    return &entries[found];
++}
++
++void SetThread(Caller& state, u32 thread, u32 process, Kernel::ThreadStatus status, const Row* last) {
++    if (Entry* entry = EntryOf(state, thread, process)) {
++        Write(*entry, [&](Entry& out) {
++            out.status = static_cast<u32>(status);
++            out.state = status == Kernel::ThreadStatus::Dead ? EntryEnded : EntryLive;
++            if (last) {
++                out.last = *last;
++            }
++        });
++    }
++}
++
++// Puts the state's row where it is read: its ring slot (unless the ring has wrapped past it) and the thread's entry
++void Publish(Caller& state, Kernel::ThreadStatus status) {
++    if (head->rows_written - state.number <= RowCount) {
++        Put(state.number, state.row);
++    }
++    SetThread(state, state.row.thread, state.row.process, status, &state.row);
++}
++
++void Start(Caller& state, u32 kind, u32 process, u32 thread, u32 svc) {
++    state.row = {};
++    state.row.frame = frame_now;
++    state.row.kind = kind;
++    state.row.process = process;
++    state.row.thread = thread;
++    state.row.svc = svc;
++    state.row.status = StatusWaiting;
++    state.number = Append(state.row);
++    state.open = true;
++}
++
++// An open row of a thread that has moved on: its result was not seen
++void Forget(Caller& state, Kernel::ThreadStatus status) {
++    if (state.open) {
++        state.row.status = StatusUnseen;
++        state.open = false;
++        Publish(state, status);
++    }
++}
++
++void Before(u32 number) {
++    auto& manager = System().Kernel().GetCurrentThreadManager();
++    Kernel::Thread* current = manager.GetCurrentThread();
++    if (current == nullptr) {
++        return;
++    }
++    caller = SharedFrom(current);
++    Caller& state = callers[caller->thread_id];
++    Forget(state, caller->status);
++    for (int i = 0; i < 4; i++) {
++        state.args[i] = System().GetRunningCore().GetReg(i);
++    }
++    if (mode == ModeAll && number != SendSyncRequest) {
++        Start(state, KindSvc, ProcessOf(*caller), caller->thread_id, number);
++        state.row.request_count = 4;
++        std::memcpy(state.row.request, state.args, sizeof(state.args));
++        Publish(state, caller->status);
++    }
++}
++
++void After(u32 number) {
++    if (!caller) {
++        return;
++    }
++    const auto thread = std::move(caller);
++    caller.reset();
++    Caller& state = callers[thread->thread_id];
++    const u32 r0 = System().GetRunningCore().GetReg(0);
++    const u32 r1 = System().GetRunningCore().GetReg(1);
++    if (number == SendSyncRequest) {
++        if (static_cast<s32>(r0) >= 0 || LAZPY_FAULT(calls_no_0x32)) {
++            return;
++        }
++        // Refused: the open service row ends with this result; a call that never reached the recorder gets its own
++        if (!(state.open && state.row.kind == KindService)) {
++            Start(state, KindSvc, ProcessOf(*thread), thread->thread_id, number);
++            state.row.request_count = 4;
++            std::memcpy(state.row.request, state.args, sizeof(state.args));
++        }
++    } else if (!(state.open && state.row.kind == KindSvc)) {
++        SetThread(state, thread->thread_id, ProcessOf(*thread), thread->status, nullptr);
++        return;
++    }
++    Row& row = state.row;
++    if (number != SendSyncRequest && thread->status == Kernel::ThreadStatus::Dead) {
++        Forget(state, thread->status);
++        return;
++    }
++    const bool waiting = number != SendSyncRequest && IsWaiting(thread->status);
++    row.status = waiting ? StatusWaiting : StatusDone;
++    state.open = waiting;
++    if (!waiting) {
++        row.result = r0;
++        row.answer_count = 2;
++        row.answer[0] = r0;
++        row.answer[1] = r1;
++    }
++    Publish(state, thread->status);
++}
++
++// A number Azahar has no function for: nothing runs, so its row is closed at once
++void Unknown(u32 number) {
++    Kernel::Thread* current = System().Kernel().GetCurrentThreadManager().GetCurrentThread();
++    if (current == nullptr || mode != ModeAll) {
++        return;
++    }
++    Caller& state = callers[current->thread_id];
++    Forget(state, current->status);
++    Start(state, KindSvc, ProcessOf(*current), current->thread_id, number);
++    state.open = false;
++    state.row.status = StatusNotImplemented;
++    state.row.request_count = 4;
++    for (int i = 0; i < 4; i++) {
++        state.row.request[i] = System().GetRunningCore().GetReg(i);
++    }
++    Publish(state, current->status);
++}
++
++// A session or port name without the suffix the kernel adds for the client's side; its end if it is too long
++template <std::size_t N>
++void Name(char (&out)[N], std::string name) {
++    const std::string suffix = "_Client";
++    if (name.size() >= suffix.size() && name.compare(name.size() - suffix.size(), suffix.size(), suffix) == 0) {
++        name.resize(name.size() - suffix.size());
++    }
++    const std::size_t skip = name.size() > N - 1 ? name.size() - (N - 1) : 0;
++    std::snprintf(out, N, "%s", name.c_str() + skip);
++}
++
++u32 Words(u32 (&out)[WordCount], const std::vector<u32>& words) {
++    for (std::size_t i = 0; i < words.size() && i < WordCount; i++) {
++        out[i] = words[i];
++    }
++    return static_cast<u32>(words.size());
++}
++
++// The IPC recorder tells of a request three times: sent, being handled, handled
++void OnRequest(const IPCDebugger::RequestRecord& record) {
++    if (mode == ModeOff) {
++        return;
++    }
++    const u32 thread = static_cast<u32>(record.client_thread.id);
++    Caller& state = callers[thread];
++    Row& row = state.row;
++    using IPCDebugger::RequestStatus;
++    const bool mine = state.open && row.kind == KindService && state.record == record.id;
++    // A reply that comes after the call has left the kernel wakes its thread. The status as the kernel then has it is
++    // written by lazpy_calls_waiting after the frame.
++    const auto away = record.translated_reply_cmdbuf.empty() ? Kernel::ThreadStatus::WaitIPC
++                                                             : Kernel::ThreadStatus::Ready;
++    const auto status = caller && caller->thread_id == thread ? caller->status : away;
++    if (record.status == RequestStatus::Sent) {
++        Forget(state, status);
++        Start(state, KindService, static_cast<u32>(record.client_process.id), thread, SendSyncRequest);
++        state.record = record.id;
++        Name(row.port, record.client_port.name);
++        Name(row.path, record.client_session.name);
++    } else if (!mine) {
++        return;
++    } else if (record.status == RequestStatus::Handling) {
++        row.request_count = Words(row.request, record.untranslated_request_cmdbuf);
++        std::snprintf(row.function, sizeof(row.function), "%s", record.function_name.c_str());
++    } else if (!record.translated_reply_cmdbuf.empty()) {
++        if (!LAZPY_FAULT(calls_no_reply)) {
++            row.answer_count = Words(row.answer, record.translated_reply_cmdbuf);
++            row.result = row.answer_count > 1 ? record.translated_reply_cmdbuf[1] : 0;
++        }
++        row.status = record.status == RequestStatus::HLEUnimplemented ? StatusNotImplemented : StatusDone;
++        state.open = false;
++    }
++    Publish(state, status);
++}
++
++// Every thread the kernel has, on every core
++std::vector<std::shared_ptr<Kernel::Thread>> Threads() {
++    std::vector<std::shared_ptr<Kernel::Thread>> all;
++    for (u32 core = 0; core < System().GetNumCores(); core++) {
++        for (const auto& thread : System().Kernel().GetThreadManager(core).GetThreadList()) {
++            all.push_back(thread);
++        }
++    }
++    return all;
++}
++
++void Mark(const char* text) {
++    Row row{};
++    row.frame = frame_now;
++    row.kind = KindMark;
++    row.status = StatusDone;
++    std::snprintf(row.path, sizeof(row.path), "%s", text);
++    Append(row);
++}
++
++void Hooks(bool on);
++
++// Binds the log to the running kernel. The rows of `memory` stay; the thread table starts anew.
++void Bind(void* memory, std::size_t bytes, u32 wanted) {
++    auto& kernel = System().Kernel();
++    memory_kept = memory;
++    bytes_kept = bytes;
++    char* base = static_cast<char*>(memory);
++#if LAZPY_FAULTS
++    static std::vector<u64> elsewhere(RingBytes / sizeof(u64));
++    if (LAZPY_FAULT(calls_private)) {
++        base = reinterpret_cast<char*>(elsewhere.data());
++    }
++#endif
++    head = reinterpret_cast<Head*>(base);
++    rows = reinterpret_cast<Row*>(base + sizeof(Head));
++    entries = reinterpret_cast<Entry*>(base + sizeof(Head) + RowCount * sizeof(Row));
++    if (head->magic != Magic) {
++        std::memset(base, 0, RingBytes);
++        head->magic = Magic;
++    }
++    head->mode = wanted;
++    head->frame = frame_now;
++    head->threads_over = 0;
++    // Under the sequence number, so that a reader of the file never takes a half-cleared entry
++    for (u32 i = 0; i < ThreadCount; i++) {
++        Write(entries[i], [](Entry& entry) {
++            std::memset(reinterpret_cast<char*>(&entry) + sizeof(u64), 0, sizeof(Entry) - sizeof(u64));
++        });
++    }
++    mode = wanted;
++    callers.clear();
++    caller.reset();
++
++    // A new recorder drops whatever an earlier watch bound to the old one
++    if (!(LAZPY_FAULT(calls_keep_binding) && recorder_bound)) {
++        kernel.RestoreIPCRecorder(std::make_unique<IPCDebugger::Recorder>());
++    }
++    kernel.GetIPCRecorder().BindCallback(OnRequest);
++    kernel.GetIPCRecorder().SetEnabled(true);
++    recorder_bound = true;
++    Hooks(true);
++
++    if (pending_mark) {
++        Mark(pending_mark);
++        pending_mark = nullptr;
++    }
++    if (LAZPY_FAULT(calls_no_fill)) {
++        return;
++    }
++    for (const auto& thread : Threads()) {
++        Caller& state = callers[thread->thread_id];
++        const u32 process = ProcessOf(*thread);
++        if (IsWaiting(thread->status)) {
++            Row row{};
++            row.seq = 2;
++            row.frame = frame_now;
++            row.kind = KindSvc;
++            row.process = process;
++            row.thread = thread->thread_id;
++            row.status = StatusBeforeLog;
++            SetThread(state, thread->thread_id, process, thread->status, &row);
++        } else {
++            SetThread(state, thread->thread_id, process, thread->status, nullptr);
++        }
++    }
++}
++
++void OnFrame(u64 frame) {
++    frame_now = frame;
++    if (mode != ModeOff) {
++        head->frame = frame;
++    }
++}
++
++// The guest was replaced: its kernel, recorder and threads are gone. The host watches again, which writes the mark.
++void OnReload(LazPy::Reload why) {
++    if (mode == ModeOff) {
++        return;
++    }
++    static char text[64];
++    if (why == LazPy::Reload::Reset) {
++        std::snprintf(text, sizeof(text), "reset");
++    } else {
++        std::snprintf(text, sizeof(text), "state loaded");
++    }
++    pending_mark = text;
++    recorder_bound = false;
++    callers.clear();
++    caller.reset();
++}
++
++// System::Reset made a new kernel and carried the recorder over: thread ids start again
++void OnAppRestart() {
++    if (mode != ModeOff && System().IsPoweredOn()) {
++        std::scoped_lock lock{System().Kernel().GetHLELock()};
++        pending_mark = "app restarted";
++        recorder_bound = false;
++        Bind(memory_kept, bytes_kept, mode);
++    }
++}
++
++void Hooks(bool on) {
++    LazPy::svc_before = on ? Before : nullptr;
++    LazPy::svc_after = on ? After : nullptr;
++    LazPy::svc_unknown = on ? Unknown : nullptr;
++    LazPy::app_restarted = on ? OnAppRestart : nullptr;
++    if (on) {
++        LazPy::calls_reload = OnReload;
++    }
++}
++
++// The host tells the frame number before it first watches, so this hook is set from the start
++[[maybe_unused]] const bool frame_hook = (LazPy::calls_frame = OnFrame, true);
++} // namespace
++
++extern "C" int lazpy_calls_watch(void* memory, std::size_t bytes, int wanted) {
++    if (!System().IsPoweredOn()) {
++        return -1;
++    }
++    if (wanted < static_cast<int>(ModeOff) || wanted > static_cast<int>(ModeAll) ||
++        (wanted != ModeOff && (memory == nullptr || bytes < RingBytes))) {
++        return -3;
++    }
++    auto& kernel = System().Kernel();
++    std::scoped_lock lock{kernel.GetHLELock()};
++    if (wanted == static_cast<int>(ModeOff)) {
++        Hooks(false);
++        if (recorder_bound) {
++            kernel.RestoreIPCRecorder(std::make_unique<IPCDebugger::Recorder>());
++            recorder_bound = false;
++        }
++        mode = ModeOff;
++        pending_mark = nullptr;
++        callers.clear();
++        caller.reset();
++        return 0;
++    }
++    Bind(memory, bytes, static_cast<u32>(wanted));
++    return 0;
++}
++
++extern "C" int lazpy_calls_waiting() {
++    if (mode == ModeOff || !System().IsPoweredOn()) {
++        return -1;
++    }
++    std::scoped_lock lock{System().Kernel().GetHLELock()};
++    std::unordered_set<u32> alive;
++    for (const auto& thread : Threads()) {
++        alive.insert(thread->thread_id);
++        Caller& state = callers[thread->thread_id];
++        // A system call that has woken without making another: it came back, and its result was not seen
++        if (state.open && state.row.kind == KindSvc && !IsWaiting(thread->status)) {
++            Forget(state, thread->status);
++        }
++        SetThread(state, thread->thread_id, ProcessOf(*thread), thread->status, nullptr);
++    }
++    for (auto it = callers.begin(); it != callers.end();) {
++        if (alive.count(it->first)) {
++            ++it;
++            continue;
++        }
++        Caller& state = it->second;
++        Forget(state, Kernel::ThreadStatus::Dead);
++        SetThread(state, it->first, state.row.process, Kernel::ThreadStatus::Dead, nullptr);
++        if (state.entry == -2) {
++            head->threads_over--;
++        }
++        it = callers.erase(it);
++    }
++    return 0;
++}
+diff --git a/src/core/core.cpp b/src/core/core.cpp
+--- a/src/core/core.cpp
++++ b/src/core/core.cpp
+@@ -24,6 +24,7 @@
+ #endif
+ #include "core/arm/dyncom/arm_dyncom.h"
+ #include "core/cheats/cheats.h"
++#include "citra_libretro/lazpy/hooks.h"
+ #include "core/core.h"
+ #include "core/core_timing.h"
+ #include "core/dumping/backend.h"
+@@ -849,6 +850,9 @@
+     // Reload the system with the same setting
+     [[maybe_unused]] const System::ResultStatus result =
+         Load(*m_emu_window, m_filepath, m_secondary_window);
++    if (LazPy::app_restarted) { // the call log binds to the new kernel
++        LazPy::app_restarted();
++    }
+ }
+ 
+ void System::ApplySettings() {
+diff --git a/src/core/hle/kernel/ipc_debugger/recorder.cpp b/src/core/hle/kernel/ipc_debugger/recorder.cpp
+--- a/src/core/hle/kernel/ipc_debugger/recorder.cpp
++++ b/src/core/hle/kernel/ipc_debugger/recorder.cpp
+@@ -96,13 +96,17 @@
+     // Function name
+     ASSERT_MSG(client_session_map.count(thread_id), "Client session is missing");
+     const auto& client_session = client_session_map[thread_id];
+-    if (client_session->parent->port &&
+-        client_session->parent->port->GetServerPort()->hle_handler) {
+-
+-        record.function_name = std::dynamic_pointer_cast<Service::ServiceFrameworkBase>(
+-                                   client_session->parent->port->GetServerPort()->hle_handler)
+-                                   ->GetFunctionName({record.untranslated_request_cmdbuf[0]});
++    // A session made without a port (a file, a folder) has its handler on the server's side
++    std::shared_ptr<Kernel::SessionRequestHandler> handler;
++    if (client_session->parent->port) {
++        handler = client_session->parent->port->GetServerPort()->hle_handler;
++    } else if (client_session->parent->server) {
++        handler = client_session->parent->server->hle_handler;
+     }
++    const auto service = std::dynamic_pointer_cast<Service::ServiceFrameworkBase>(handler);
++    if (service && !record.untranslated_request_cmdbuf.empty()) {
++        record.function_name = service->GetFunctionName({record.untranslated_request_cmdbuf[0]});
++    }
+     client_session_map.erase(thread_id);
+ 
+     InvokeCallbacks(record);
+diff --git a/src/core/hle/kernel/svc.cpp b/src/core/hle/kernel/svc.cpp
+--- a/src/core/hle/kernel/svc.cpp
++++ b/src/core/hle/kernel/svc.cpp
+@@ -15,6 +15,7 @@
+ #include "common/settings.h"
+ #include "core/arm/arm_interface.h"
+ #include "core/arm/exception_handler.h"
++#include "citra_libretro/lazpy/hooks.h"
+ #include "core/core.h"
+ #include "core/core_timing.h"
+ #ifdef ENABLE_GDBSTUB
+@@ -2459,10 +2460,22 @@
+     if (info) {
+         if (info->func) {
+             system.GetRunningCore().GetTimer().AddTicks(info->cycles);
++            const auto before = LazPy::svc_before; // the call log; null while it is off
++            if (before) {
++                before(immediate);
++            }
+             (this->*(info->func))();
++            if (before && LazPy::svc_after) {
++                LazPy::svc_after(immediate);
++            }
+         } else {
+             LOG_ERROR(Kernel_SVC, "unimplemented SVC function {:02X} {}(..)", info->id, info->name);
++            if (LazPy::svc_unknown) {
++                LazPy::svc_unknown(immediate);
++            }
+         }
++    } else if (LazPy::svc_unknown) { // a number past the table
++        LazPy::svc_unknown(immediate);
+     }
+     system.perf_stats->EndSVCProcessing();
+ }

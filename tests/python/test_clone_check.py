@@ -1,4 +1,4 @@
-"""tools/clone_check.sh: what --app-dir, --p16-apps, --old4-core, --old5-core, --fixture, --tests and --until do, mostly by --dry-run; and the full PowerShell path of
+"""tools/clone_check.sh: what --app-dir, --p16-apps, --old4-core, --old6-core, --fixture, --tests and --until do, mostly by --dry-run; and the full PowerShell path of
 a live test a clone runs. Nothing is cloned and no emulator runs."""
 from __future__ import annotations
 
@@ -110,10 +110,10 @@ def test_p16_apps_copies_the_ten_files_before_pytest(tmp_path: Path, route: list
 @need_pc_venv
 def test_without_the_p16_options_nothing_of_them_shows(tmp_path: Path) -> None:
     done = dry_run(tmp_path)
-    assert done.returncode == 0 and "p16-apps" not in done.stdout and "old4" not in done.stdout and "old5" not in done.stdout
+    assert done.returncode == 0 and "p16-apps" not in done.stdout and "old4" not in done.stdout and "old6" not in done.stdout
 
 
-KEPT_CORES = [("--old4-core", "LAZ_CORE_OLD4"), ("--old5-core", "LAZ_CORE_OLD5")]
+KEPT_CORES = [("--old4-core", "LAZ_CORE_OLD4"), ("--old6-core", "LAZ_CORE_OLD6")]
 
 
 @pytest.mark.parametrize("option,variable", KEPT_CORES)
@@ -154,7 +154,7 @@ def test_p16_apps_refuses_a_folder_that_lacks_one_file(tmp_path: Path, name: str
     assert not (tmp_path / "out").exists()
 
 
-@pytest.mark.parametrize("option", ["--p16-apps", "--old4-core", "--old5-core"])
+@pytest.mark.parametrize("option", ["--p16-apps", "--old4-core", "--old6-core"])
 def test_the_p16_options_need_a_value(tmp_path: Path, option: str) -> None:
     assert dry_run(tmp_path, option).returncode == 2
 

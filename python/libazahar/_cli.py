@@ -20,7 +20,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from . import __version__, _abi, _cfg, _host, _paths, _settings, _slots, _split, elf as _elf
+from . import __version__, _abi, _calls, _cfg, _host, _paths, _settings, _slots, _split, elf as _elf
 from . import _live_sd
 from ._picture_in import WHICH, load_picture
 from .emulator import Emulator, _tag_bytes, sd_folder
@@ -452,6 +452,8 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         kwargs["camera"] = devices.boot
     if args.nfc is not None:
         kwargs["nfc"] = args.nfc
+    if args.calls is not None:
+        kwargs["calls"] = args.calls
     run_kwargs: Dict[str, Any] = {"watch": watch, "watch_every": args.watch_every} if watch else {}
     run_kwargs.update(exact_inputs=args.exact_inputs, stop_on_fault=args.stop_on_fault, **devices.run_kwargs())
     sd = sd_folder(workdir)
@@ -565,6 +567,7 @@ def command_run(args: argparse.Namespace) -> int:
         code = EXIT_GUEST_ERROR
     if tag_error is not None:
         code = exit_code_of(tag_error)
+    calls_file = None if args.calls is None else _calls.write_text(workdir.resolve())    # None: nothing to write
     if args.json:
         saved_json = to_jsonable(saved)
         if saved_json:
@@ -578,11 +581,15 @@ def command_run(args: argparse.Namespace) -> int:
             body["domains"] = domains
         if args.nfc_out is not None:
             body["nfc_out"] = None if tag_file is None else str(tag_file.resolve())
+        if args.calls is not None:
+            body["calls_path"] = None if calls_file is None else str(calls_file)
         if tag_error is not None:
             body["error"] = _error_json(tag_error)
         print(json.dumps(body))
     else:
         _print_result(result, saved, workdir.resolve(), args, domains, regs, tag_file)
+        if calls_file is not None:
+            print(f"calls: {calls_file}")
     return code
 
 
@@ -802,7 +809,10 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--keyboard-text", metavar="TEXT", help="the text the software keyboard returns, 1 to 10 characters (not with --state)")
     run.add_argument("--set", dest="set_", action="append", default=[], metavar="FRAME:KEY=VALUE",
                      help="set a control so that batch frame FRAME is the first to see it; KEY: lid, battery, charging, "
-                          "adapter, power, slider, steps, mute, cheat:NAME, freeze:TARGET, textures (USING); repeatable")
+                          "adapter, power, slider, steps, mute, cheat:NAME, freeze:TARGET, textures, calls, draws (USING); repeatable")
+    run.add_argument("--calls", nargs="?", const=True, choices=("services",),
+                     help="log the calls the app makes to the system (services: service requests only); the last ones go to "
+                          "calls.txt in the work folder. It hides nothing: read it before you share it")
     run.add_argument("--record", type=Path, metavar="FILE",
                      help="record the screens and sound of the run (.mp4 .mkv .mov .webm need ffmpeg; .png needs none)")
     add_boot_flags(run)

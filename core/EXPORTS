@@ -41,3 +41,8 @@ old lazpy_net_state
 0038 lazpy_cheat_count
 0038 lazpy_cheat_get
 0038 lazpy_cheat_set
+0026 lazpy_frame
+0039 lazpy_calls_watch
+0039 lazpy_calls_waiting
+0042 lazpy_draw_watch
+0042 lazpy_draw_list

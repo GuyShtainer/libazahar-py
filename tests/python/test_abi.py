@@ -83,7 +83,7 @@ def test_wrong_abi(layout):
         _abi.check_layout(bad)
 
 
-@pytest.mark.parametrize("old", [4, 5, 6, 8, 9, 10, 11])
+@pytest.mark.parametrize("old", [4, 5, 6, 8, 9, 10, 11, 12])
 def test_an_older_host_is_refused(layout, old):
     bad = copy(layout)
     bad.abi = old                        # 4: before the audio calls; 5: before exact inputs and the fault stop

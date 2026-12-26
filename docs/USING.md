@@ -29,6 +29,11 @@ and sound files (sections 12q to 12s) are new in 1.8.0 and promised from 1.8.0, 
 The calls that need core lazpy.6 raise `NeedsLazpyCore` on an older one. v1.7.0's host refuses a lazpy.6 core, so use the 1.8.0 Python and host with it. They have been tested on a Mac and
 one Windows PC with this project's own test apps; Linux not yet; no real 3DS. Not every call is covered: the sections say what is not
 tested on the real core.
+The call log, the draw list, the live verbs `calls` and `draws`, `set calls=` and `draws=` and `run --calls` (sections
+12u, 12v, 2a and 2b) are new in 1.9.0 and promised from 1.9.0. They need core lazpy.7; an older core raises
+`NeedsLazpyCore`. v1.8.0's host refuses a lazpy.7 core, so use the 1.9.0 Python and host with it. They have been tried
+with development cores on a Mac and one Windows PC with this project's own test app; Linux not yet; no real 3DS. The
+sections say what is not tested.
 
 ## 1. Install
 
@@ -129,14 +134,19 @@ given. The keys:
 | `mute` | the whole set of muted voices: `0,3`, or `none` |
 | `cheat:NAME` (`cheat:#N` is by index) | `on` or `off` |
 | `freeze:TARGET` | `HEX` (1 to 64 bytes in memory order, no `0x`) or `off` |
-| `textures` | `on` or `off`: the watch of section 12q |
+| `textures` | `on` or `off`: the watch of section 12q; `off` also stops the draw list (section 12v) |
+| `calls` | `on`, `off` or `services`: the call log of section 12u (from 1.9.0; core lazpy.7) |
+| `draws` | `on` or `off`: the draw list of section 12v (from 1.9.0; core lazpy.7); `on` also switches `textures` on |
 
 The line is cut at its last `=`. Every pair is checked before the first is applied (an unknown key or a bad value, a
 cheat that is not loaded, a freeze target that does not resolve, `off` for something not frozen): exit 2, and the
 message names the pair. A pair the emulator refuses at its frame, such as `power=press` with the lid closed, ends the
 run with its error, and the message lists the pairs already applied. The calls behind the keys are in sections 12i, 12o,
 12p and 14a, with their limits. `--record FILE` films the run (`Emulator.record`, section 12j; `.mp4 .mkv .mov .webm`
-need ffmpeg, `.png` needs none). `--username NAME` (1 to 10 characters; not with `--state` or `--keyboard-text`),
+need ffmpeg, `.png` needs none). `--calls` (from 1.9.0) logs the calls the app makes to the system from the first frame
+(`--calls services`: service requests only; section 12u) and writes the newest ones to `calls.txt` in the work folder:
+the line `calls: PATH`, or the `--json` key `calls_path`. **The log hides nothing: read it before you share it.**
+`--username NAME` (1 to 10 characters; not with `--state` or `--keyboard-text`),
 `--birthday MM-DD` (not with `--state`), `--patch FILE` (an IPS or BPS file, applied to a copy; use it on an app you built
 or are allowed to change) and `--mods DIR` (a folder of replaced files, booted from a copy) are the `Emulator`
 arguments of sections 14a and 12m. On the real core, on a Mac and a
@@ -168,7 +178,7 @@ Verbs: `start NAME APP [--sd-seed DIR] [--sd-file SRC=REL]... [--sd-link SRC=REL
 [--idle MIN] [--log REL] [--no-exact] [--fault die|off] [--max N] [--slot-wait S] [--boot-timeout S] [--no-wait]
 [--elf P] [--watch TARGET:BYTES]... [--motion] [--cheats FILE] [--keyboard-text TEXT] [--stereo] [--mic FILE] [--home] [--exact-watch] [--camera [WHICH=]FILE]... [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--rewind[=EVERY,KEEP,MB]]`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
 [--timeout S]`; `shot NAME`; `peek NAME TARGET LEN`; `threads NAME`; `domains NAME`; `search NAME VALUE [--width W] [--domain D]... [--limit N]`
-and `search NAME --narrow OP [VALUE]`; `reset NAME [--shot]`; `regs NAME [--tid T]`; `step NAME [N]`; `break NAME add|del|clear [ADDR|SYM]`; `watch NAME add|del|clear [SYM|ADDR[:LEN][:r|w|rw]]`; `continue NAME [FRAMES]`; `camera NAME FILE|none [--which W]`; `nfc NAME place FILE`, `nfc NAME remove [--out F]`, `nfc NAME read --out F` and `nfc NAME state`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `set NAME KEY=VALUE...`; `record NAME [FILE] [--stop] [--screens S] [--every N] [--no-audio]`; `backtrace NAME [--tid T] [--limit N]`; `back NAME FRAMES`; `textures NAME [FILE]`; `depth NAME [FILE]`; `stems NAME DIR [--frames N]`; `status NAME`; `copy-sd NAME REL DEST`; `last
+and `search NAME --narrow OP [VALUE]`; `reset NAME [--shot]`; `regs NAME [--tid T]`; `step NAME [N]`; `break NAME add|del|clear [ADDR|SYM]`; `watch NAME add|del|clear [SYM|ADDR[:LEN][:r|w|rw]]`; `continue NAME [FRAMES]`; `camera NAME FILE|none [--which W]`; `nfc NAME place FILE`, `nfc NAME remove [--out F]`, `nfc NAME read --out F` and `nfc NAME state`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `set NAME KEY=VALUE...`; `record NAME [FILE] [--stop] [--screens S] [--every N] [--no-audio]`; `backtrace NAME [--tid T] [--limit N]`; `back NAME FRAMES`; `textures NAME [FILE]`; `depth NAME [FILE]`; `calls NAME [--last N]`; `draws NAME`; `stems NAME DIR [--frames N]`; `status NAME`; `copy-sd NAME REL DEST`; `last
 NAME`; `stop NAME [--keep]`; `list [--all]`; `clean [--all] [--older-than H]`; and `recipe`, which section 10a
 describes. `NAME` is 1 to 32 characters of `A-Z a-z 0-9 _ -`.
 
@@ -216,9 +226,9 @@ Limits per `do`: 36,000 frames, 4,096 steps and 64 shots, the automatic one incl
 `threads`, one object per guest thread (`tid`, `pid`, `status`, `status_name`, `core`, `priority`, `is_current`, `pc`,
 `lr`, `sp`, `cpsr`); it needs our core lazpy.2 or later (exit 13 otherwise).
 
-Live protocol number: `session.json`, `ready.json` and the `status` reply carry `protocol` (9 now; a session of an
+Live protocol number: `session.json`, `ready.json` and the `status` reply carry `protocol` (10 now; a session of an
 older version has none, which counts as 1). `until`, `drag`, `--audio` and `threads` need 2, `domains`, `search` and
-`reset` need 3, the `motion` step needs 4, `--stereo` and `--mic` need 5, the `home` step and the debugging calls need 6, the `combo` step needs 7, `--camera`, `camera` and `nfc` need 8, and `set`, `record`, `backtrace`, `back`, `textures`, `depth`, `stems` and the start flags `--username`, `--birthday`, `--patch`, `--mods` and `--rewind` need 9 (`do` and `shot` are checked, and a start flag is checked at `start` against the holder's `ready.json`): on an older session they fail at once with exit 2, "<verb> needs live protocol N: restart the session: it
+`reset` need 3, the `motion` step needs 4, `--stereo` and `--mic` need 5, the `home` step and the debugging calls need 6, the `combo` step needs 7, `--camera`, `camera` and `nfc` need 8, and `set`, `record`, `backtrace`, `back`, `textures`, `depth`, `stems` and the start flags `--username`, `--birthday`, `--patch`, `--mods` and `--rewind` need 9, and `calls`, `draws` and the `calls` and `draws` keys of `set` need 10 (`do` and `shot` are checked, and a start flag is checked at `start` against the holder's `ready.json`): on an older session they fail at once with exit 2, "<verb> needs live protocol N: restart the session: it
 runs older code" (stop it and start it again). A session keeps the code it started with, so this happens after an
 upgrade of a session that was already running.
 
@@ -290,6 +300,14 @@ exit 2 and the restart text.
   records them (the patch and the mods with their sha256) and `live recipe` adds a caveat when the copy has changed or
   gone. `start --rewind` keeps rewind points with `Emulator`'s defaults (`Rewind(every=600, keep=20, max_mb=1024)`);
   `--rewind=EVERY,KEEP,MB` sets them. Not with `--mic`.
+
+**The call log and the draw list (protocol 10, core lazpy.7; from 1.9.0).** `set NAME calls=on` (or `calls=services`) starts the
+call log and `calls NAME [--last N]` (default 20) returns the newest rows (`calls`), the threads that wait (`waiting`),
+`lost`, `skipped`, `threads_over` and the same as lines (`text`; `--plain` prints them). It reads the log's file, so it
+also works while the session is stopped. `set NAME draws=on`, a frame, then `draws NAME` returns `draws`, `dropped` and
+`text`; it is refused while stopped. Without the switch each is exit 2 and says which `set` to use. Neither is a line of
+the recipe. A session that ends deletes its `calls.ring`; a `calls.txt` written for an error stays in the session's
+folder and its `_ended/` copy. Sections 12u and 12v say what the rows hold; **the call log hides nothing.**
 
 **`domains`, `search` and `reset` (protocol 3; our core only for the first two).** `domains NAME` returns `domains`,
 one `{"name", "base", "size"}` per run of mapped guest pages (the same list as `emu.memory.domains()`, section 12a).
@@ -579,7 +597,9 @@ per frame grows `host.log` by about a line per frame.
 killed and reaped. `SlotTimeout` is a `HostTimeout` (`.op == "slot"`, `.seconds`) raised when no machine-wide slot
 frees up (section 13). `HostCrashed`: the worker died (a signal gives a negative code). Every error class survives
 pickling, so errors cross a process pool. `StateError`: section 10.
-`NeedsLazpyCore`: the call needs our patched core. `HostError`: wrong call order, I/O, memory, ABI mismatch, missing
+`NeedsLazpyCore`: the call needs our patched core.
+With the call log on (section 12u), a `GuestError`, `HostTimeout` or `HostCrashed` also has `calls_path`: the newest calls
+and the waiting threads, in `<workdir>/calls.txt`. The error text names that file and never quotes it. `HostError`: wrong call order, I/O, memory, ABI mismatch, missing
 host, an unsupported call, a guest exit outside `run`. `ArgumentError` (also a `ValueError`) for every bad argument. The crash tests leave a macOS
 crash report each run. On the stock core a guest-exit result has `wall_s` 0.0 and no `shots`. `boot_timeout`
 (default 300 s) covers boot and the first frames' shader compiles. A long batch is not a hang while the heartbeat moves.
@@ -1737,6 +1757,82 @@ There is no live command and no `run` flag for these options; they are `options=
 - `options=` raises `ArgumentError` for a pair that is not one `key=value` line (section 14). Nothing else is checked by
   this package: a file Azahar does not match or cannot read leaves the app's own texture.
 
+## 12u. The call log
+
+New in 1.9.0, core lazpy.7. What did the app ask the system for, what did it get back, and what is it still waiting for?
+
+**The log hides nothing, and there is no option to hide anything.** It shows what the app and the system exchange: the
+profile's user name and friend key, the console's number, content seeds, step counts, title numbers and file paths. They
+are real only if your emulator holds real console data. The contents of buffers, such as file contents and text typed on
+the keyboard, are not copied: a row has the first 8 words of the request and of the answer. The log is in `calls.ring`
+and `calls.txt` in the work folder (one pair per job folder of a pool), in a live session's folder and its `_ended/`
+copy, and in what `live calls` prints. **A log you share can hold a name or a friend code.** Read it before you post it,
+and keep the work folder out of git.
+
+```python
+from libazahar import Emulator
+
+with Emulator("app.3dsx", "runs/calls", calls=True) as emu:   # or emu.calls.watch() later
+    emu.run(600)
+    for call in emu.calls.last(20):
+        print(call)
+    print(emu.calls.waiting())
+```
+
+```
+frame 598  thread 12  fs:USER    OpenFile             -> 0xC8804478  (not found)
+frame 598  thread 12  svc 0x24   WaitSynchronization1 waiting, 2 frames
+```
+
+- `calls=True` logs service requests and system calls; `calls="services"` the service requests only (and refused ones).
+  `emu.calls.watch(False)` stops it; switching it on again in the same work folder keeps the rows. Calls made before the
+  log began are not in it.
+- The log holds the newest 4096 rows; `last(n)` says how many older rows were lost. An app that makes thousands of system
+  calls a frame fills it within a few frames: use `calls="services"`.
+- `waiting()` lists the threads that wait, each with its last call, as of the last frame, state load or reset. A thread
+  that already waited when the log began says that its call is not known. The table holds 64 threads.
+- A state load and a reset leave a mark row and keep the older rows.
+- `not implemented`: Azahar has no handler for this service command or, with `calls=True`, for this system call number.
+  Nothing was done, and no result is shown; to the app a service command looks like it succeeded. Ordinary apps make
+  such calls too: the test app's start has `ptm:sysm ConfigureNew3DSCPU`.
+- A system call that returns no result (`SleepThread`, `GetSystemTick`) says `returned, no result`.
+- `calls.ring` and `calls.txt` are deleted at the next boot in that work folder.
+- `python -m libazahar run APP --calls` and the live verbs are in sections 2a and 2b.
+- **Not there:** the contents of buffers, a stop at a chosen call, and calls made before the log was on.
+- **Tested** on the real core on a Mac and a Windows PC with the test app: the request and answer words, a refused call, a hang, a state
+  load, a reset, `calls.txt` after a dead worker, `calls="services"`, `run --calls`, the live verbs, an unknown service
+  command, two unknown system call numbers and a thread that sleeps once and then spins. **Not tested:** an app that
+  restarts itself.
+
+## 12v. The draw list
+
+New in 1.9.0, core lazpy.7. Something is wrong on the screen: what did the frame draw, where to, and with which textures?
+
+```python
+from libazahar import Emulator
+
+with Emulator("app.3dsx", "runs/draws") as emu:
+    emu.run(60)
+    emu.gpu.watch(draws=True)
+    emu.run(1)
+    for draw in emu.gpu.draws():
+        print(draw)
+```
+
+- A row has a number, a kind (`draw`, `fill`, `copy` or `texture copy`), and for a draw its vertex count and topology,
+  the target's address, size and format, the textures that were switched on, the blend register and the tests, all as the
+  GPU's registers were when it started. A field its kind does not use is 0, empty or None.
+- `draws()` gives the last full frame. A frame that draws nothing (an app at 30 frames a second draws every second frame)
+  gives an empty list: run one more frame. So does a `draws()` right after a state load.
+- A frame holds 2048 rows; `.dropped` counts the rows that did not fit.
+- `watch(draws=True)` also switches the texture list on (section 12q); `watch(False)` stops both.
+- Inside a frame that a debug stop holds open, `draws()` raises `StateError`. Without `watch(draws=True)` it raises
+  `StateError` too.
+- **Tested** on the real core on a Mac and a Windows PC with the test app, in order: 4 fills, 19 draws (14 textured quads and 2 depth
+  quads among them) and 2 screen copies. **Not tested:**
+  texture copies, vertices sent one by one, indexed draws on the fast path, geometry-shader draws, more
+  than 2048 rows and the empty frame of a 30 frames a second app.
+
 ## 12. The Gen3D mapping
 
 Rows 1-17 of docs/research/gen3d-harness-needs.md:
@@ -1913,7 +2009,7 @@ build variables below may change in a minor release:
 | `LAZ_FFMPEG` | the ffmpeg that `record` starts for video files (section 12j; new in 1.7.0) | the first on `PATH` | Python |
 | `LAZ_PNG_LEVEL` | PNG compression, 0 to 9 (a bad value gives 1) | 1 | host |
 | `LAZ_LOG_LEVEL` | `host.log` threshold: `debug`, `info`, `warn`, `error` (or 0 to 3) | `info` | host |
-| `LAZ_ANY_CORE` | `1` accepts any core version | unset: only the stock core (`2126.2`, or `219d743` as Azahar's Windows build names it) and our core (`2126.2-lazpy.1` to `2126.2-lazpy.6`; this release's is `lazpy.6`) | host |
+| `LAZ_ANY_CORE` | `1` accepts any core version | unset: only the stock core (`2126.2`, or `219d743` as Azahar's Windows build names it) and our core (`2126.2-lazpy.1` to `2126.2-lazpy.7`; this release's is `lazpy.7`) | host |
 | `MVK_CONFIG_LOG_LEVEL` | MoltenVK's log level | 1 | host |
 | `LAZ_STATE_ANY_APP` | `1` loads a state made with another build of the app | unset | host |
 
@@ -2018,6 +2114,7 @@ Windows 10, an NVIDIA GPU. Windows 11 and AMD and Intel GPUs are untested.
 | Thread registers (`emu.threads()`) | lazpy.2 only (lazpy.1: `NeedsLazpyCore`) | `NeedsLazpyCore` |
 | Lid, battery, POWER, 3D slider, steps, cycles (section 12o) | lazpy.6 (older: `NeedsLazpyCore`) | `NeedsLazpyCore` |
 | Voices, textures, physical memory, cheat switches (sections 12p, 14a) | lazpy.6 (older: `NeedsLazpyCore`) | `NeedsLazpyCore` |
+| Call log, draw list (sections 12u, 12v) | lazpy.7 (older: `NeedsLazpyCore`) | `NeedsLazpyCore` |
 | Exact repeats | yes (gated) | no: recorded as a difference only |
 | Poll-exact movies | our core exports it; the host and Python do not use it | no |
 | Option profile | `core/options-lazpy.txt` first (section 14) | the default profile only |
@@ -2026,7 +2123,8 @@ States move between the two cores both ways in the gate, but a state may not loa
 refuses a lazpy.6 core.
 A state written on lazpy.5 loads on lazpy.6 and the other way round, with the same frame count and screens 120 frames on
 (tested on a Mac with the test app, lid open, no control set). A state saved while the app sleeps is another matter
-(section 12o). That v1.6.0's host refuses lazpy.6 comes from its list of versions and is not tested.
+(section 12o). That v1.6.0's host refuses lazpy.6 comes from its list of versions and is not tested. v1.8.0's host refuses a lazpy.7
+core, for the same reason.
 
 ## 17. Getting our core
 
@@ -2042,8 +2140,9 @@ patches; `core/OPENSSL.md` covers OpenSSL. The core needs macOS 15 or later (cor
 lazpy.1 header said 11.0, although its OpenSSL already needed 15). An older lazpy core
 loads too; a call it does not have raises `NeedsLazpyCore`, which names the core it needs.
 
-The core of 1.8.0 is lazpy.6. Use the host and the Python package of the same release with it.
-Core lazpy.6 has been tested on a Mac and one Windows PC with this project's own test apps; no real 3DS. On Linux it was built and
+The core of 1.9.0 is lazpy.7. Use the host and the Python package of the same release with it.
+The calls new in lazpy.7 have been tried with development cores only, on a Mac and one Windows PC.
+Core lazpy.6, the core of 1.8.0, was tested on a Mac and one Windows PC with this project's own test apps; no real 3DS. On Linux it was built and
 run in CI only, without its new calls.
 
 ## 18. Contributors
@@ -2133,7 +2232,7 @@ Errors by their opening text. Each line is the start of `str(error)`; every erro
 
 One line per name in `libazahar.__all__`. Units: seconds in Python, frames are guest VBlanks.
 
-- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame.
+- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame.
   - `app`, `workdir`: read-only `Path` properties. `timeout` (no-progress limit, default 30 s) and `boot_timeout` (default 300 s) may be set at any time.
   - `sd`: the emulated SD folder. `pid`: the worker's process id. `closed`: True after `close()`, a dead worker or a guest exit. `frame_total`: frames since boot. `memory`: guest memory (our core only). `symbols`: the ELF's symbols by name (read-only, empty without an ELF); `elf=` is a path, and an explicit one that cannot be read raises `ArgumentError` before the worker starts. `watch=` entries and `memory` addresses take a symbol name (section 12a).
   - `run(frames, *, ...)`, `run_until(file, text, max_frames, *, ...)`, `run_frame()` (one frame): return a `RunResult`. `run` and `run_until` take `camera=` (items `(frame, picture)` or `(frame, picture, which)`) and `nfc=` (items `(frame, tag)`): changes made before those frames of the batch, None for black or for taking the tag off.
@@ -2205,6 +2304,11 @@ Evidence on failure and parent death:
 Audio (section 12b):
 - `run(frames, *, ..., audio=False)` and `run_until(file, text, max_frames, *, ..., audio=False)`: with `audio=True` the batch's audio is kept in `RunResult.audio` and `RunResult.audio_rate`. Both are keyword-only argument and field names new in 1.2.0; the host's `azh_audio_capture` and `azh_audio_info` are in `docs/HOST-API.md`.
 
+The call log and the draw list (sections 12u and 12v; core lazpy.7; from 1.9.0):
+- `Emulator(..., calls=True | "services")`, `emu.calls.watch(calls=True)`, `emu.calls.last(n=20)` (a list of `Call`) and
+  `emu.calls.waiting()` (a list of `ThreadWait`). **The log hides nothing.**
+- `emu.gpu.watch(draws=True)`, then `emu.gpu.draws()`: a tuple of `Draw`, with `.dropped`.
+
 Live sessions (section 2b; `from libazahar import live`, a lazy import; `SessionEnded` and `SessionNotFound` are in
 `libazahar.__all__`):
 - `live.start(name, app, *, sd_seed, sd_files, sd_links, link_min, state, idle_min=30, exact, fault="die", log, max_sessions, slot_wait=60, boot_timeout=300, wait=True, elf, watch=(), motion=False, cheats=None, keyboard_text=None, stereo=False, mic=None, home=False, exact_watch=False, camera=None, username=None, birthday=None, patch=None, mods=None, rewind=None)`: start a session and return a `LiveSession`; the holder keeps running after your process ends. `motion=True` lets the step `motion AX AY AZ GX GY GZ N` reach the guest, `cheats` is a cheat file and `keyboard_text` (1 to 10 characters, not with `state`) answers the software keyboard, all as `live start --motion/--cheats/--keyboard-text` (live protocol 4, section 2b); `stereo=True` adds the shot replies' `right` path and `mic` (a WAV path) feeds the microphone (live protocol 5); `home=True` lets the `home` step press HOME and `exact_watch=True` boots with exact watchpoints (live protocol 6); `camera` (a PNG path, or a dict of them by lens name) sets the pictures (live protocol 8); `username`, `birthday`, `patch`, `mods` and `rewind` are the `Emulator` arguments (live protocol 9, section 2b; from 1.8.0). Raises `ArgumentError` (exit 2), `BootError` (3), `HostTimeout` (12) and `HostError` (13: cap full, ALONE, a host crash).
@@ -2213,8 +2317,10 @@ Live sessions (section 2b; `from libazahar import live`, a lazy import; `Session
 - `LiveSession.regs(tid=None)`, `.step(n=1)`, `.breakpoint(op, target=None)`, `.watchpoint(op, target=None, length=4, kind="w")` and `.continue_(frames=60)` (live protocol 6) return the holder's reply dict (section 2b, Debugging); a protocol 5 session raises `ArgumentError` with the restart text.
 - `LiveSession.set_camera(picture, which="all")` (a PNG path or None), `.nfc_place(path)`, `.nfc_remove()` and `.nfc_read()` (the tag's bytes) and `.nfc_state()` (an `NfcState`): live protocol 8, sections 2b, 12e and 12f.
 - `LiveSession.set(mapping)` (True and False are on and off, bytes a freeze's hex), `.record(path, *, screens=None, every=None, audio=True)`, `.record_stop()`, `.back(frames)`, `.textures(path=None)`, `.depth(path=None)` and `.stems(folder, frames=600)` return the reply dict; `.backtrace(tid=None, *, limit=64)` returns `Frame`s; `call("status")` returns the status reply. Live protocol 9 (section 2b; from 1.8.0).
+- `LiveSession.calls(n=20)` and `.draws()` return the reply dict; `set` takes the keys `calls` and `draws`. Live protocol
+  10 (section 2b).
 - `live.sessions(all=False)`: a list of `SessionInfo` (`name`, `state`, `pid`, `frames`, `idle_s`, `app`, `size_mb`, `route`, `folder`). `live.clean(all=False, older_than_h=0.0)`: the names removed. `live.exit_code_of(exc)`: the exit code of an error, 14 for `SessionNotFound` and `SessionEnded`.
 - `SessionEnded`: the session is not running; `.name`, `.end`. `SessionNotFound`: no session of that name.
 
 Command line (section 2a):
-- `python -m libazahar doctor` and `python -m libazahar run APP --frames N [--inputs FILE] [--shot F ...] [--state P] [--save P] [--json] [--workdir DIR] [--sd-seed DIR] [--timeout S] [--elf PATH] [--watch TARGET:WORDS ...] [--watch-every N] [--camera [WHICH=]FILE ...] [--camera-at FRAME:[WHICH=]FILE|none ...] [--nfc FILE] [--nfc-at FRAME:FILE|none ...] [--nfc-out FILE] [--set FRAME:KEY=VALUE ...] [--record FILE] [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR]`; `python -m libazahar make-test-tag OUT [--serial N] [--name TEXT] [--character N] [--app-id N]`. All take `--help`. The module `libazahar._cli` is private; the commands, their flags, the `--json` keys (`ok`, `exit_code`, `workdir`, `result`, `saved`, `save_dir` (from 1.8.0), `error`) and the exit codes of section 3 are the promise.
+- `python -m libazahar doctor` and `python -m libazahar run APP --frames N [--inputs FILE] [--shot F ...] [--state P] [--save P] [--json] [--workdir DIR] [--sd-seed DIR] [--timeout S] [--elf PATH] [--watch TARGET:WORDS ...] [--watch-every N] [--camera [WHICH=]FILE ...] [--camera-at FRAME:[WHICH=]FILE|none ...] [--nfc FILE] [--nfc-at FRAME:FILE|none ...] [--nfc-out FILE] [--set FRAME:KEY=VALUE ...] [--record FILE] [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--calls [services]]` (`--calls` from 1.9.0); `python -m libazahar make-test-tag OUT [--serial N] [--name TEXT] [--character N] [--app-id N]`. All take `--help`. The module `libazahar._cli` is private; the commands, their flags, the `--json` keys (`ok`, `exit_code`, `workdir`, `result`, `saved`, `save_dir` (from 1.8.0), `calls_path` (with `--calls`, from 1.9.0), `error`) and the exit codes of section 3 are the promise.

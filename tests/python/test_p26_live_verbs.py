@@ -34,7 +34,7 @@ def flags(tmp_path: Path) -> list:
 def test_u7_the_start_flags_reach_the_emulator(cli, tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("LAZ_LIVE_HOLDER_SNIPPET", DUMPS)
     code, ready = cli("live", "start", "c1", cli.app, *flags(tmp_path))
-    assert code == 0 and ready["protocol"] == 9, ready
+    assert code == 0 and ready["protocol"] == 10, ready
     session = live.live_root() / "c1"
     copy = session / "patch.bin"
     assert json.loads((session / "got.json").read_text()) == {
@@ -61,7 +61,7 @@ def test_u8_an_older_session_says_restart(cli, tmp_path: Path, monkeypatch, whic
 
 def test_u8_an_older_client_on_a_new_session(cli, monkeypatch) -> None:
     code, ready = cli("live", "start", "new", cli.app)
-    assert code == 0 and ready["protocol"] == 9, ready
+    assert code == 0 and ready["protocol"] == 10, ready
     monkeypatch.setattr(live, "LIVE_PROTOCOL", 8)
     monkeypatch.setattr(_live_proto, "LIVE_PROTOCOL", 8)
     assert live.attach("new").do("wait 2", no_shot=True).frames == 2

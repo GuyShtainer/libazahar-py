@@ -59,4 +59,13 @@ void azh__controls_app(const char *app);        /* at boot: keep the code range 
 /* after a good guest write: when it touches the app's code, drop the core's translated code */
 void azh__controls_code_written(uint32_t addr, uint32_t len);
 
+/* ---- the call log and the draw list (ABI 13): the core's side of calls.c and draws.c ---- */
+/* gate, the export, keep the arguments for azh__controls_reapply, hook retro_run. memory stays the caller's and must
+ * outlive the watch; mode AZH_CALLS_OFF takes (NULL, 0). */
+int azh__calls_core_watch(const char *who, void *memory, size_t bytes, int mode);
+void azh__calls_close(void);    /* azh_close, before the core goes: the log off */
+void azh__calls_drop(void);     /* azh_close, after the core went: the ring unmapped */
+int azh__draws_core_watch(const char *who, int on);
+int azh__draws_core_list(const char *who, uint32_t *out, uint32_t row_words, uint32_t rows, uint32_t *dropped);
+
 #endif

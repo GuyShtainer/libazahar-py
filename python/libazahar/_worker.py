@@ -406,6 +406,24 @@ def _op_tex_list(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[bytes, int]:
     return bytes(out)[: written * words * 4], int(dropped.value)
 
 
+def _op_calls_watch(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    path, mode = args
+    _host.call(lib, "azh_calls_watch", _c_str(path), mode)
+
+
+def _op_draw_watch(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    (on,) = args
+    _host.call(lib, "azh_draw_watch", on)
+
+
+def _op_draw_list(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[bytes, int]:
+    """``(rows, dropped)``: the rows of the last frame as they are, 32 words for each (the core lists at most 2048)."""
+    words, rows = 32, 2048
+    out, dropped = (ctypes.c_uint32 * (words * rows))(), ctypes.c_uint32(0)
+    written = _host.call(lib, "azh_draw_list", out, words, rows, ctypes.byref(dropped))
+    return bytes(out)[: written * words * 4], int(dropped.value)
+
+
 def _op_read_phys(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> bytes:
     addr, length = args
     out = (ctypes.c_uint8 * length)()
@@ -467,7 +485,8 @@ _OPS = {"start": _op_start, "run": _op_run, "audio_start": _op_audio_start, "aud
         "battery_get": _op_battery_get, "power_press": _op_power_press, "voice_mask": _op_voice_mask,
         "voice_table": _op_voice_table, "tex_watch": _op_tex_watch, "tex_list": _op_tex_list,
         "read_phys": _op_read_phys, "slider": _op_slider, "steps": _op_steps, "cycles": _op_cycles,
-        "cheat_count": _op_cheat_count, "cheat_get": _op_cheat_get, "cheat_set": _op_cheat_set}
+        "cheat_count": _op_cheat_count, "cheat_get": _op_cheat_get, "cheat_set": _op_cheat_set,
+        "calls_watch": _op_calls_watch, "draw_watch": _op_draw_watch, "draw_list": _op_draw_list}
 
 
 def _flush_std() -> None:
