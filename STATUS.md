@@ -296,8 +296,9 @@ copies); they passed in the macOS CI emulator suite.
   no-compiler run shows that no build step runs; that PC still has a compiler installed.
 - Windows 11 and AMD and Intel GPUs are untested.
 - A GPU driver with Vulkan is required; nothing Vulkan is shipped.
-- No Windows speed figures except the cost of pictures. That one was measured on this PC (see "New in 1.7.0"). The
-  instance cap stays 4.
+- The only Windows speed figures are the cost of pictures and of the call log, and the time to save and load a state.
+  They were measured on this PC (see "New in 1.7.0", `docs/USING.md` section 12u and "New in 1.10.0"). The instance cap
+  stays 4.
 - Differences from macOS are in `docs/USING.md` section 15a.
 
 ## macOS in v1.3.0

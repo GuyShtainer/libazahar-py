@@ -30,6 +30,7 @@ Then the release route of phase 31. The push and the publishing need Guy's own w
 - 2026-12-26 15:59 step 7, first half: first staging rc 0, 14 files (runs/p32/stage1/v1.10.0); pins.py set tools/fetch.sh to v1.10.0 and lazpy.8; fetch_fallback 15 passed, 0 failed; the fetch tests 44 passed. Not committed yet: it goes into P2.
 - 2026-12-26 15:59 step 6: PC first look on GitHub's DLL and host, BAD=0: end to end 39 PASS, 1 SKIP, 0 FAIL, golden equal; fixture tests 3 passed, state tests 3 passed; the v1.10.0 fixture made (runs/p32/pc-look.run).
 - 2026-12-26 15:59 step 7: "Tested" texts and pins = P2; the text gate leaves history lines only.
+- 2026-12-26 16:02 pre.sh refused P2: release_check's fixed sentence on Windows speed figures (WIN_PIECES) was no longer true with 1.10.0's figures. Sentence corrected in the check, the notes and STATUS; P2 is the commit with this line. History needles: 37 hits, the same as accepted for 1.9.0.
 
 ## Pointers
 - Plan section: `docs/plans/phase-32.md`; what 0037 is: `docs/plans/roadmap-3.md` section 4.2

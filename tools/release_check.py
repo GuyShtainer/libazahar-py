@@ -925,7 +925,8 @@ GATE_F2_LINES = [r"gate_f2 1 target=win64", r"head=[0-9a-f]{40}", r"image=ubuntu
                  r"PASS pe machine=x86-64", r"PASS imports n=(\d+)", r"END"]
 WIN_PIECES = ("Windows 11 and AMD and Intel GPUs are untested.",
               "CI adds Windows Server 2025 for the build, the fast tests and the core load test.",
-              "No Windows speed figures except the cost of pictures.", "Windows 10 Pro 22H2", "RTX 3060", "Python 3.10.11",
+              "The only Windows speed figures are the cost of pictures and of the call log, and the time to save and load a state.",
+              "Windows 10 Pro 22H2", "RTX 3060", "Python 3.10.11",
               "A GPU driver with Vulkan is required")
 WIN_REJECT = ("work in progress, not proven", "no CI and no download", "nothing in this release runs on Windows")
 PLACEHOLDERS = ("<pick after W9>", "<from W7>", "<OPENSSLDIR from build.inputs>", "TO BE FILLED")
