@@ -14,11 +14,23 @@ from .library import MadeState, StateLibrary
 __all__ = ["add_parser", "command_states"]
 
 
+class _VerbParser(argparse.ArgumentParser):
+    """Takes state names behind an option too (``make FILE --app APP NAME``), which argparse before Python 3.12
+    refuses: it settles ``[NAME ...]`` as empty right after FILE."""
+
+    def parse_known_args(self, args: Any = None, namespace: Any = None) -> Any:
+        space, rest = super().parse_known_args(args, namespace)
+        if hasattr(space, "names"):
+            space.names = [*(space.names or []), *(word for word in rest if not word.startswith("-"))]
+            rest = [word for word in rest if word.startswith("-")]
+        return space, rest
+
+
 def add_parser(sub: Any) -> None:
     """Add the ``states`` subparser tree to ``sub`` (the subparsers action of ``_cli.build_parser``)."""
     states = sub.add_parser("states", help="a library of saved states: what is old, and make it again",
                             description="The states of one INI file (docs/USING.md).")
-    verbs = states.add_subparsers(dest="verb", required=True, metavar="{list,make,path}")
+    verbs = states.add_subparsers(dest="verb", required=True, metavar="{list,make,path}", parser_class=_VerbParser)
 
     def verb(name: str, help_text: str, json_flag: bool = True) -> argparse.ArgumentParser:
         p = verbs.add_parser(name, help=help_text, description=help_text)

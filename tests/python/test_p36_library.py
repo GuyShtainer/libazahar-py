@@ -526,11 +526,12 @@ def test_l6_a_wait_that_runs_out_writes_nothing(tmp_path, monkeypatch, capsys):
 
 def test_l6_path_of_an_old_state(tmp_path, capsys):
     from libazahar._cli import main
+    from libazahar.library import _quoted
     file = project(tmp_path)
     lib = StateLibrary(file)
     with pytest.raises(StateError) as caught:
         lib.path("a")
-    assert str(caught.value) == (f"state a is old: missing. Make it: python -m libazahar states make {file} a")
+    assert str(caught.value) == (f"state a is old: missing. Make it: python -m libazahar states make {_quoted(file)} a")
     assert main(["states", "path", str(file), "a"]) == 1
     assert Fake.made == []
     lib.make()
@@ -679,6 +680,9 @@ def test_l1_app_folder_and_json_on_the_command_line(tmp_path, capsys):
     reply = json.loads(capsys.readouterr().out)
     assert reply["ok"] is True and [(s["name"], s["result"]) for s in reply["states"]] == [("c", "made")]
     assert (folder / "c" / "state").is_file() and not (file.parent / "states").exists()
+    with pytest.raises(SystemExit) as stop:
+        main(["states", "make", str(file), "--bogus", "c"])
+    assert stop.value.code == 2 and "--bogus" in capsys.readouterr().err
     assert main(["states", "list", *given, "--json"]) == 0
     reply = json.loads(capsys.readouterr().out)
     assert [s["fresh"] for s in reply["states"]] == [False, False, True] and reply["not_in_the_file"] == []
