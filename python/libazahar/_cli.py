@@ -1,4 +1,5 @@
-"""The command line: ``python -m libazahar`` with ``doctor``, ``run``, ``info``, ``make-test-tag`` and ``live``
+"""The command line: ``python -m libazahar`` with ``doctor``, ``run``, ``info``, ``make-test-tag``, ``live``
+and ``states``
 (docs/USING.md sections 2a and 2b).
 
 Standard library only. Exit codes follow the table in USING section 3: 0 ok, 1 a failed check, 2 bad usage or
@@ -848,7 +849,7 @@ def build_parser() -> argparse.ArgumentParser:
     """The argument parser of every command."""
     parser = argparse.ArgumentParser(prog="python -m libazahar", description="A headless, scriptable Azahar (docs/USING.md).")
     parser.add_argument("--version", action="version", version=f"libazahar {__version__}")
-    sub = parser.add_subparsers(dest="command", required=True, metavar="{doctor,run,info,make-test-tag,live}")
+    sub = parser.add_subparsers(dest="command", required=True, metavar="{doctor,run,info,make-test-tag,live,states}")
     sub.add_parser("doctor", help="check the host, the core, the slots and a 60-frame boot of the test app",
                    description="Print the OS, Python, host and core, the slots in use and a 60-frame boot of the test app. "
                                "Exit 0 when every part works, else 1.")
@@ -939,8 +940,9 @@ def build_parser() -> argparse.ArgumentParser:
                      help="copy SRC to SD path REL, replacing the seed's file (repeatable)")
     run.add_argument("--sd-link", action="append", default=[], metavar="SRC=REL",
                      help="clone or hard-link SRC to SD path REL (repeatable)")
-    from . import live
+    from . import _library_cli, live
     live.add_parser(sub)
+    _library_cli.add_parser(sub)
     return parser
 
 
@@ -972,6 +974,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.command == "live":
         from . import live
         return live.command_live(args)
+    if args.command == "states":
+        from . import _library_cli
+        return _library_cli.command_states(args)
     if args.command == "info":
         return command_info(args)
     if args.command == "make-test-tag":

@@ -12,6 +12,7 @@ from ._sheet import DepthImage, Picture, Sheet
 from ._stems import Stems
 from ._unwind import Frame
 from .inputs import Buttons, Circle, CStick, Motion, Touch
+from .library import StateLibrary
 from .pool import Pool
 from .memory import Domain, Memory, SearchResults
 from .nfc import NfcState, check_tag, make_test_tag
@@ -26,7 +27,7 @@ __all__ = ["Emulator", "Buttons", "Touch", "Circle", "CStick", "Motion", "RunRes
            "NeedsLazpyCore", "SessionEnded", "SessionNotFound", "HostError", "Pool", "LoadWarning", "SlotTimeout", "TitleInfo", "title_info", "NfcState", "check_tag", "make_test_tag", "Wireless", "WirelessResult", "Hook",
            "Recording", "Instruction", "Frame", "GdbServer", "Rewind",
            "Battery", "Voice", "Texture", "Target", "Voices", "Gpu", "Cheats", "Cheat",
-           "Picture", "Sheet", "DepthImage", "Stems", "__version__"]
+           "Picture", "Sheet", "DepthImage", "Stems", "StateLibrary", "__version__"]
 
 
 def __getattr__(name: str):
