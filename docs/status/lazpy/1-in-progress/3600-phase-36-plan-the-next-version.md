@@ -25,6 +25,9 @@ A plan with its test plan, one adversarial review, the revision. Then the first 
 
 - 2026-12-26 20:39 lanes A, B, C and D are joined on `p36-plan` (ba8494a5): library L1 to L8, live V1 to V3, arguments A1 and A2 pass on the Mac, every planted fault red; the guide's commands ran on a real core on the Mac. Nothing ran on Windows yet. As-built review running (ac8510099af9869aa, brief `runs/p36/brief-R.md`, report `runs/p36/review-built.md`). After it: fixes, merge of main into the branch, fast tests of the phase, the PC job (L8, V3, A2 and the fast p36 files), the Windows lines in the guide.
 
+- 2026-12-26 20:55 as-built review: SHIP WITH CHANGES, 0 blockers, 5 SHOULD, 13 NIT (`runs/p36/review-built.md`); about 3,800 simulated kills lost no state. Fix round from 20:55 by lane A's builder in the worktree p36-a (a1c47c89eb0cba5e9), all findings. Rulings: `left_out` only with the switch; a foreign folder is never replaced; the fields of `StateStatus` and `MadeState` are under the 1.x promise.
+- Next: merge p36-a into p36-plan (fast-forward), skip lists for the new symlink test, `bash runs/p36/pc-send.sh` (the PC job, in the clone the 1.11.0 run left there: do not clear `D:/lazpy/p35` before it), the Windows lines of the guide (2b, 10, 10a, README), then one merge to main after 1.11.0 is public.
+
 ## Pointers
 - Plan: `docs/plans/roadmap-5.md`
 - Review: `runs/p36/roadmap-5-review.md` in the worktree p36 (not in the repo); answers in section 10 of the plan
