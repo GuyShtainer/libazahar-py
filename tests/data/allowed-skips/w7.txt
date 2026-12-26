@@ -79,3 +79,5 @@ test_p30_states_live.py::* => ^needs a core with the fault switches on \(a dev b
 
 # macOS-only branch: the quiet-machine tool reads the Mac's own process list
 test_p19_tools.py::test_planted_fault_runs_at_once_and_says_loaded => ^the Mac branch
+# only the Mac has a second way to place a linked file
+test_p34_links_live.py::test_b3_the_app_writes_to_a_linked_file => ^the second run of the Mac: elsewhere

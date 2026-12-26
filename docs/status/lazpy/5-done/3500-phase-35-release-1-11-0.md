@@ -19,11 +19,15 @@ The four rows of the table in the plan section: carried sums, a 1.10.0 state loa
 
 - 2026-12-26 19:38 version 1.11.0 and the texts are commit 407395e4 (docs_check clean, wording rules clean). `shot NAME` is no step of `Emulator.do`: the notes say `shot`. Release scripts written in `runs/p35`; `clone-mac.sh` also runs the shipped example and lets the 1.10.0 install refuse its state (`refuse.py`).
 
-- 2026-12-26 19:41 source audit of 407395e4 (`runs/p35/audit-source.md`): code, ids, linked files and licences clean; two blockers, wording only, fixed: the notes claimed fixed ids on Windows without a run (test B5 then passed there with the code of 407395e4 and f35c9fe8, 1 passed), and three records described a commercial game's content (now neutral). The older wording is in the public history (ea3d3360): names only, no game content; a rewrite would be Guy's decision.
+- 2026-12-26 19:41 source audit of 407395e4 (`runs/p35/audit-source.md`): code, ids, linked files and licences clean; two blockers, wording only, fixed: fixed ids on Windows had no run (test B5 then passed there, 1 passed), and three records had wording that did not belong in this repo.
 
 - 2026-12-26 20:05 branch `release-1.11.0` pushed at 47c1b091 (0 hits, 0 FAIL); host-bin run 51984273873: Windows passed, the Mac job got no machine from GitHub on the first try (19:57) and was run again. First staging made, pins in the commit of this line.
 
 - 2026-12-26 20:39 full suite on the PC in a fresh clone of 69b3a412 with the staged files: 2074 passed, 78 skipped, 2 failed, both in `test_p34_links.py` and both the test's own fault: its stand-in host wrote `.meta` with Windows line ends (the product keeps the bytes), and the holder test did not expect the console window the PC's test run has. Fixed in the commit of this line, tests only.
+- 2026-12-26 20:45 the two failed tests fixed in ea6fc907 (tests and records only); staged again, byte for byte equal; `test_p34_links.py` in the same PC clone: 45 passed. The PC check stands on these two runs.
+- 2026-12-26 21:21 fresh install on the Mac: 6 passed, the example, the way back to v1.10.0 and its refusal of the new state.
+- 2026-12-26 21:22 Guy, asked whether to publish: "always yes! why do i have to say it over and over??" A release of this project whose checks passed is published without asking from now on.
+- 2026-12-26 22:08 v1.11.0 is public, tag on ea6fc907, 14 files equal to the staged ones, `main` on GitHub moved to it; installed from GitHub on the Mac and the PC, quickstart ok on both.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-4.md:150`

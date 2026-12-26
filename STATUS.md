@@ -1,6 +1,6 @@
 # libazahar-py status
 
-As of 2026-12-26. v1.10.0 is the published release (laz-3200); v1.11.0 is in preparation, not published yet (laz-3500). The 1.6.0 items below are
+As of 2026-12-26. v1.11.0 is the published release (laz-3500). The 1.6.0 items below are
 the phase 15 and 16 work (laz-1500, laz-1600). The 1.5.0 items are
 the phase 10 to 13 work (laz-1000 to laz-1300); the 1.4.0 lines (phase 9, laz-901 to laz-912) stay below. The lines for
 v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the Python layer are as in v1.2.0; the items new in 1.3.0
@@ -11,7 +11,7 @@ about 1.11.0, 1.10.0, 1.9.0, 1.8.0 and 1.7.0; they say for each part what has be
 
 ## New in 1.11.0
 
-In preparation (laz-3500; `docs/USING.md` sections 2b, 10, 10a and 18a; core lazpy.8, host ABI 13 and live protocol 10, as in 1.10.0).
+Published in v1.11.0 (laz-3500; `docs/USING.md` sections 2b, 10, 10a and 18a; core lazpy.8, host ABI 13 and live protocol 10, as in 1.10.0).
 The cores are the files of v1.10.0; the lines below ran with them and this project's own test apps (laz-3400).
 - Text steps in one call: `Emulator.do("press A; wait 30")` and `run --steps`. On the Mac, the same steps through `do`
   and through a live session gave the app the same input on every frame.
@@ -21,6 +21,7 @@ The cores are the files of v1.10.0; the lines below ran with them and this proje
 - Fixed ids: `fixed_ids=True` gives the same console ids and wireless address in every new working folder. Tried on both.
 - An app that reads or writes files on the Windows PC can miss a short button press, because the emulator runs on while the
   file call waits. This is not new; `docs/USING.md` says how to wait for the app itself.
+- Fresh installs of the staged v1.11.0 files: on the PC, a fresh clone by the README's no-compiler steps, then the full suite: 2074 passed, 2 failed, 78 skipped. Both failures were faults of the tests (Windows line ends in a stand-in; a console window the test did not expect); after the fix, which changed only tests and records, that test file passed in the same clone (45 passed), and the suite was not run whole again. One skip was missing from the list of allowed skips and is on it now. On the Mac, the same steps and three test files (saved states, live sessions, the v1.10.0 fixture): 6 passed; the shipped example works; going back to v1.10.0 in the same clone works, and v1.10.0 refuses a state with files left out, as it should.
 - Not tried: Linux, apart from the tests that need no emulator, run on the Mac with the Linux way of placing files; a real 3DS.
 
 ## New in 1.10.0
