@@ -2338,6 +2338,9 @@ devkitARM first in `PATH`).
   A path error at start usually means a long or non-ASCII folder: clone into `C:\src`.
 - The guest never sees the picture or the tag: it has not opened the camera or the reader yet (`nfc_state()` says `off`).
   That is not an error. A tag that comes back unchanged was never written by the guest.
+- No sound (the app's sound library fails to start, captured audio is empty): libctru looks for `3ds/dspfirm.cdc` on the
+  SD card. Any small made-up file there lets it start, since the core's DSP does not run it (put it in your `sd_seed`;
+  `tests/python/dsp_component.py` writes one). Never take or share a console's own file.
 
 Errors by their opening text. Each line is the start of `str(error)`; every error raised once the worker has started ends with the
 `host.log` and newest-shot line (section 8), so look at the log first.
