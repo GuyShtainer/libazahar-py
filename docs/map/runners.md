@@ -63,7 +63,8 @@ build/azhost run <app.3dsx> --frames N --save runs/x.state   # a state from the 
 ```
 `LAZ_REQUIRE_EMULATOR=1` turns a missing host, core or app into a failure; `LAZ_CORE` picks the core (the header
 line prints its kind); the debug-text check c4 uses the stock core and skips unless `LAZ_STOCK_CORE` names one. In a worktree, link MAIN's
-build-core/azahar_lazpy_libretro.dylib into its own build-core/ first; never run tools/build-core.sh there.
+dl/lazpy-core/azahar_lazpy_libretro.dylib (the released core, from `tools/fetch.sh --lazpy-core`) into its own build-core/ first;
+MAIN's build-core/ can be versions behind. Never run tools/build-core.sh there.
 
 Our patched core (detached, nice'd; `--configure-only` stops after the patches and configure):
 ```
@@ -114,7 +115,7 @@ LAZ_STOCK_CORE=<Azahar's own core> .venv/bin/python -m pytest -q tests/python   
   `MACLOCK_PLANT_RED=1` must fail).
 - A lane worktree builds and boots only with two git-ignored links to the main checkout: `ln -s <MAIN>/vendor vendor;
   ln -s <MAIN>/dl dl`. Without dl/ every boot fails with BootError "cannot load MoltenVK" (phase 11 L2a's first gate, 2026-12-15).
-- Where Mac runs go: builds and tests in the lane's worktree (link MAIN's `build-core/` dylib in, as above); the dev core
+- Where Mac runs go: builds and tests in the lane's worktree (link the released core in, as above); the dev core
   tree is `runs/p25/devcore-mac` in the main checkout (one owner at a time); records under `runs/p9/<step>/` (ignored).
 - The Mac dev core tree (`runs/p25/devcore-mac`) needs its own copies of `dl/azahar-src/src-nokeys.tar.xz` (`cp -c`),
   `core/` and `tools/` (build-core.sh runs `tools/untar_checked.py` from LAZ_ROOT; without it the unpack is refused).

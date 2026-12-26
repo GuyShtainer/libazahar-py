@@ -20,10 +20,11 @@ into roadmap 4: phases, order, test plan. No code.
 - 2026-12-26 18:25 rev 0 is written (`runs/p33/roadmap-4.md`): 1.11.0 without a new core; steps in plain scripts, one linked game file outside the states, a state library, texts. Its one review runs.
 - 2026-12-26 18:32 the review: GO WITH CHANGES, 5 BLOCKER, 12 SHOULD, 6 NIT (`runs/p33/review.md`). The planner works them in as rev 1; step 0 is measured beside it.
 - 2026-12-26 18:37 step 0 measured on the Mac with 1.10.0 (`runs/p34/step0.md`): random console ids gave two different encounters; the same console id and mac.txt in two fresh folders gave the same one, screens byte-identical. Part 4 is built. Not separated: mac.txt alone, random bytes; not run on the PC.
+- 2026-12-26 18:42 rev 1 is in `docs/plans/roadmap-4.md`, all 23 findings answered in its section 8. The state library is cut (it removes about 200 lines in one project, none in the other). Exit gate met.
 
 ## Pointers
-- Plan section: `docs/plans/roadmap-4.md` when written; before it `docs/plans/roadmap-3.md`
-- Review: none yet
+- Plan section: `docs/plans/roadmap-4.md`
+- Review: `docs/reviews/roadmap-4-review.md`
 
 ## Lessons and notes
 - A script that publishes is refused by auto mode when Guy's word for it is only in a file of an earlier session: test first with a script that

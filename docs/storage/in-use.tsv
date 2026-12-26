@@ -63,5 +63,6 @@ runs/p31	laz-3100 release scripts and logs	2026-12-26	1.11.0 is public (cleaned 
 runs/p32	laz-3200 phase 32 briefs, builds and release staging	2026-12-26	1.11.0 is public (its scripts are copied for the next release)
 .claude/worktrees/rel32	laz-3200 Mac release core of 1.10.0	2026-12-26	1.11.0 is public, or the project ends
 runs/mkfixture-work	laz-3200 leftovers of making fixture v1.10.0	2026-12-26	1.10.0 is public
-runs/p33	laz-3300 brief, needs search and draft of roadmap 4	2026-12-26	roadmap 4 is reviewed and committed
+runs/p33	laz-3300 brief, needs search and draft of roadmap 4, read by the lanes	2026-12-26	phase 34 is merged
 runs/p34	laz-3300 step 0: where the differing encounter comes from	2026-12-26	1.11.0 is public
+.claude/worktrees/p34-a	laz-3400 lane A: steps	2026-12-26	phase 34 is merged
