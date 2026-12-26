@@ -1468,7 +1468,7 @@ def run_checks_carry(ctx: "Ctx", tmp: Path) -> list[tuple[str, Items]]:
         ("4 version (macOS)", version_findings(mac_strings)),
         ("5 linkage (macOS)", linkage_findings(ctx.otool_text, mac_strings)),
         ("4 version (Windows)", version_findings(texts["win core strings"])),
-        ("3 exports (Windows .def count)", win_def_count_findings(read_text(repo / "tools" / "build-core-win64.sh"))),
+        ("3 exports (Windows .def check)", win_def_check_findings(read_text(repo / "tools" / "build-core-win64.sh"))),
         ("6 openssl", openssl_v11_findings(openssl, ctx.openssl_md, pin["OPENSSL_VERSION"], pin["OPENSSL_VERSION"])
          + windows_openssl_findings(read_kv(inputs_path), ctx.openssl_md, openssl)),
         ("7 private", private_findings(texts, needles, True, allowed)),
