@@ -505,6 +505,15 @@ def test_a_join_checks_its_arguments_before_anything_changes(link_of):
     assert all(not emu._client.ops("net_enable", "net_state") for emu in emus) and not a._in_group
 
 
+def test_two_copies_with_the_same_fixed_ids_are_refused(link_of):
+    a, b, c = link_of(3)
+    a._fixed_ids = c._fixed_ids = True
+    with pytest.raises(ArgumentError, match="^copies 0 and 2 were both made with fixed_ids=True"):
+        Wireless([a, b, c])
+    assert not any(emu._in_group or emu._client.ops("net_enable") for emu in (a, b, c))
+    Wireless([a, b]).close()        # one of them alone clashes with nothing
+
+
 def test_a_refused_join_changes_no_copy(link_of):
     a, b = link_of(2)
     b._client.state = (1, 1, 9, 1)

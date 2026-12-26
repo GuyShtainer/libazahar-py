@@ -908,8 +908,8 @@ made the same steps give the same random encounter in two fresh folders, where r
 random bytes the app asks for, nor another machine's timing. The first boot in a fresh folder takes two starts (an SD
 card that was empty is emptied again between them). The IDs stay in the folder, also for later boots without the
 option. A folder that already has IDs gets the fixed ones. It is refused with `state=` (the state carries its own IDs),
-and it cannot be given to `Wireless.open` (each copy of a link already has fixed IDs of its own). Do not join
-two such emulators with `Wireless(...)` yourself either: they have the same MAC, and nothing refuses it.
+and it cannot be given to `Wireless.open` (each copy of a link already has fixed IDs of its own). `Wireless(...)`
+refuses two such emulators as well: they have the same MAC.
 
 Rewind (section 12n) repeats a stretch from a saved point; the rows above that are not fixed are not fixed there either.
 
