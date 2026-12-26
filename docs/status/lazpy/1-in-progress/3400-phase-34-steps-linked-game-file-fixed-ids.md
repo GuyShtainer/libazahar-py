@@ -27,10 +27,12 @@ The test plan of phase 34 passes on the joined branch, the as-built review has n
 - 2026-12-26 19:12 lane D built (the guide, tip edf0310d), joined into `p34-b`. `Wireless(...)` now refuses two copies made with `fixed_ids=True` (f3f83e36; its test was red without the check). The new example ran on the released core on the Mac: ok.
 - 2026-12-26 19:12 Windows, tip 28d90e84: B1, B2, B3 passed (3 passed, 1 skipped, 1 deselected); B7 passed three times of three; the planted fault of B2 went red on the state's own `log.txt`. The first tries failed for faults of the test, not of the library: a payload without `host/options-default.txt`, no `USERNAME`, the planted file left in the PC's tree, and fixed waits.
 - Measured: on the PC the test app's file calls take real time while the emulator runs on at about 700 frames a second, so 30 to 100 frames and more pass and a short press is missed, with or without linked files. On the Mac no frame passes. The tests now follow the app's loop counter or its log; the guide has a warning (10a).
+- 2026-12-26 19:15 as-built review: BLOCK, 4 blockers (breakpoints lost after a plain load; a linked source deleted by a boot on its own SD folder, or by a save over the state that holds it; a user's files in `<workdir>/links/` deleted), 3 should-fix, 3 notes. Report `runs/p34/review.md`.
+- 2026-12-26 19:24 all ten answered in 0e4c0b98 on `p34-b`. The private folder is now `<workdir>/libazahar-links/`. The new tests: 9 red on the old code, green on the new. Fast tier 1827 passed, 2 failed (a test's stand-in for `_boot` with too few arguments, fixed since: 6 passed); live on the Mac 6 passed. Windows was not run again after the fixes; the full suite of phase 35 covers it.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-4.md`, section 4
-- Review: runs now, brief `runs/p34/brief-R.md`, report to `runs/p34/review.md`
+- Review: `runs/p34/review.md` (BLOCK, answered); re-check brief `runs/p34/brief-R2.md`, report to `runs/p34/review2.md`
 - Briefs: `runs/p34/brief-A.md`, `brief-B.md`, `brief-D.md`
 
 ## Lessons and notes
@@ -41,3 +43,4 @@ The test plan of phase 34 passes on the joined branch, the as-built review has n
 - Emulator tests in a worktree: `/usr/local/bin/python3` (the shell's first python3 has no pytest) and the released core from `dl/lazpy-core`.
 - Main's own rows: B6 (step 0's recipe once more through the new option), the PC job, the join.
 - The old `--sd-link` on Windows still hard-links the owner's own file. It is documented 1.x behaviour; it stays in 1.11.0 with a plain warning unless Guy says otherwise.
+- A lane's gate must hold the tests of every function it edits, not only its own new file: the lost breakpoint line and the `_boot` stand-in were red in older test files that neither lane ran. One fast tier (6 minutes) belongs before the review.
