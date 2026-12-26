@@ -24,4 +24,10 @@ into roadmap 4: phases, order, test plan. No code.
 - Review: none yet
 
 ## Lessons and notes
-- Nothing yet.
+- A script that publishes is refused by auto mode when Guy's word for it is only in a file of an earlier session: test first with a script that
+  publishes nothing, ask in the chat, then publish.
+- The planner's own drop order if time runs short: part 4, then part 3. Its three warnings: the button release after the last step (4.3); 1.10.0
+  cannot refuse a state whose game file was left out (4.8); `mkrelease.sh` and `release_check.py` carry a core only from v1.6.0 (section 5).
+- Commits since 8873d5d1 are not pushed. `runs/p32/push.sh p3` cannot push them (it also deletes the release branch); use its checks with a plain push.
+- Three dev core trees of about 1.4 GB each stay (runs/p25/devcore-mac, runs/p30/devcore-mac, runs/p30/devcore-mac-b); a phase without a new core
+  needs none of them, so settle which one stays at the next clean-up.
