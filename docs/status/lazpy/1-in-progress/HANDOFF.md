@@ -6,7 +6,8 @@ As of: 2026-12-26 14:38 (main loop; v1.9.0 is public since 2026-12-26 09:31, tag
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-3200 review of the plan of 1.10.0 | runs/p32/plan-review.md | a34da725010c2e701 | the review file is written |
+| laz-3200 step 0b: release scripts and draft texts | runs/p32 | a50ed498886345cc3 | runs/p32/report-0b.md is written |
+| laz-3200 step 1: merge p30-states, versions | main, docs/plans/phase-32.md | main | commit C, tests green |
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.
