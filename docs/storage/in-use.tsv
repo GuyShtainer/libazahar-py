@@ -39,24 +39,9 @@ runs/p9/core-lazpy3	lazpy.3 Mac core (phase 12 core, moved from runs/p13/b) for 
 runs/debug_break	examples/debug_break.py output (remade on every run, small)	2026-12-17	never (example output; delete any time)
 runs/p14	laz-1400 purge request text and old commit ids, logs, the core before step 4c	2026-12-22	phase 16 closed (the purge was dropped by Guy)
 runs/p15	phase 15 test logs	2026-12-22	laz-1500 done
-runs/p16	laz-1600 run output of every lane	2026-12-22	1.10.0 is public
-runs/p16/core-lazpy4	laz-530 lazpy.4 Mac core, the old side of the state tests	2026-12-22	phase 16 closed
+runs/p16	laz-1600 run output of every lane	2026-12-22	1.11.0 is public (cleaned 2026-12-26; old cores, scripts and cited logs stay)
+runs/p16/core-lazpy4	laz-530 lazpy.4 Mac core, the old side of the state tests	2026-12-22	1.11.0 is public (cleaned 2026-12-26; old cores, scripts and cited logs stay)
 runs/p16/devcore-a	laz-1630 core dev tree with patch 0021, C2 continues in it	2026-12-22	older patch copies only, build deleted 2026-12-23
-runs/p16/c1	laz-1630 lane c1: kept states (T5 a and b, lazpy.4 old state), fault logs	2026-12-22	phase 16 closed
-runs/p16/c2	laz-1640 lane c2: gate output, kept states	2026-12-22	phase 16 closed
-runs/p16/p	laz-1600 lane P: test output, kept states	2026-12-22	phase 16 closed
-runs/p16/rcore	laz-1600 early core review: small test programs	2026-12-22	phase 16 closed
-runs/p16/reh	laz-1600 rehearsal core tree and build (lazpy.5, not the shipped one)	2026-12-22	test output cited by item 1600, build deleted 2026-12-23
-runs/p16/pcfast	laz-1600 logs of the fast test run on the PC	2026-12-22	phase 16 closed
-runs/p16/w5a	laz-1620 lane w5a output and logs	2026-12-22	phase 16 closed
-runs/p16/e	laz-1600 lane e output and logs	2026-12-22	phase 16 closed
-runs/p16/w5b	laz-1620 lane w5b output, logs and lobby state	2026-12-22	phase 16 closed
-runs/p16/live-fix	laz-1600 logs of the live do/shot fix	2026-12-22	phase 16 closed
-runs/p16/e2	laz-1600 lane e part two logs	2026-12-22	phase 16 closed
-runs/p16/w6	laz-1620 lane w6 logs	2026-12-22	phase 16 closed
-runs/p16/pc	laz-1600 lane pc: logs of the Windows rows	2026-12-22	phase 16 closed
-runs/p16/l3	laz-1650 lane l3: check logs, scratch unpack	2026-12-22	phase 16 closed
-runs/p16/w4	laz-1600 lane w4: gate logs	2026-12-22	phase 16 closed
 runs/p17	laz-1700 logs and scripts of the v1.6.0 release, win32 state fixture, the core before step 4c (30 MB)	2026-12-23	the next release has reused its scripts
 runs/p18	laz-1800 roadmap working notes	2026-12-24	roadmap phases closed
 runs/p19	laz-1900 phase 19 working notes and logs	2026-12-24	phase 19 closed
@@ -64,20 +49,18 @@ runs/p20	laz-2000 phase 20 working notes and logs	2026-12-24	phase 20 closed
 runs/p22	laz-2200 phase 22 lane logs, capstone	2026-12-24	phase 22 closed
 runs/p23	laz-2300 phase 23 lane logs, packed test app	2026-12-24	phase 23 closed
 runs/p21	laz-2100 phase 21 measurement	2026-12-24	phase 21 closed
-runs/p25	laz-2500 dev core tree, lazpy.5 core, lane logs	2026-12-24	1.10.0 is public
+runs/p25	laz-2500 dev core tree, lazpy.5 core, lane logs	2026-12-24	1.11.0 is public (cleaned 2026-12-26; old cores, scripts and cited logs stay)
 runs/p26	laz-2600 phase 26 lane logs	2026-12-24	phase 26 closed
 runs/p24	laz-2400 release 1.7.0 work folder	2026-12-24	phase 24 closed
 runs/p27	laz-2700 release scripts and gate logs of 1.8.0	2026-12-24	phase 27 closed
 .claude/worktrees/core-180	laz-2500 Mac release core of 1.8.0: its own dl and patched tree, whole build-core kept	2026-12-25	1.9.0's core is built (phase 29 measures with its unstripped build)
 runs/p25/connect	laz-2510 run output	2026-12-25	the lane is merged or dropped
 runs/p28	laz-2800 plan notes of 1.9.0	2026-12-25	phase 28 closed
-runs/p29	laz-2900 measurements, a core with function names, the 1.8.0 Windows fixture	2026-12-25	1.10.0 is public
-runs/p30	laz-3000 dev core tree of lazpy.7, lane logs	2026-12-25	1.10.0 is public
-runs/p31	laz-3100 release scripts and logs	2026-12-26	1.10.0 is public
-.claude/worktrees/p30s	laz-3000 lighter states on the fixed tree	2026-12-26	1.10.0 is public
-.claude/worktrees/rel31	laz-3100 Mac release core of 1.9.0	2026-12-26	1.10.0 is public
-runs/p32	laz-3200 phase 32 briefs, builds and release staging	2026-12-26	1.10.0 is public
+runs/p29	laz-2900 measurements, a core with function names, the 1.8.0 Windows fixture	2026-12-25	1.11.0 is public (cleaned 2026-12-26; old cores, scripts and cited logs stay)
+runs/p30	laz-3000 dev core tree of lazpy.7, lane logs	2026-12-25	1.11.0 is public (cleaned 2026-12-26; old cores, scripts and cited logs stay)
+runs/p31	laz-3100 release scripts and logs	2026-12-26	1.11.0 is public (cleaned 2026-12-26; old cores, scripts and cited logs stay)
+.claude/worktrees/rel31	laz-3100 Mac release core of 1.9.0	2026-12-26	1.11.0 is public (cleaned 2026-12-26; old cores, scripts and cited logs stay)
+runs/p32	laz-3200 phase 32 briefs, builds and release staging	2026-12-26	1.11.0 is public (its scripts are copied for the next release)
 .claude/worktrees/rel32	laz-3200 Mac release core of 1.10.0	2026-12-26	1.11.0 is public, or the project ends
-runs/d-pytest	laz-3200 leftovers of the Mac state tests	2026-12-26	1.10.0 is public
 runs/mkfixture-work	laz-3200 leftovers of making fixture v1.10.0	2026-12-26	1.10.0 is public
 runs/p33	laz-3300 brief, needs search and draft of roadmap 4	2026-12-26	roadmap 4 is reviewed and committed

@@ -38,6 +38,7 @@ Then the release route of phase 31. The push and the publishing need Guy's own w
 - 2026-12-26 18:06 step 10: v1.10.0 is public, tag on 3548fa4f, 14 files equal to the staged ones, `main` on GitHub moved to it.
 - 2026-12-26 18:07 step 11: installed from GitHub on the Mac (15 s) and the PC (24 s), both to the quickstart. Exit gate met.
 - The audit's NIT on the release notes (the attestation is on the DLL, not the zip) is fixed in the repo with P3; the text on the GitHub release page still has the old sentence.
+- 2026-12-26 clean-up done: Mac 4.4 GB, PC 6.6 GB freed; the PC's v1.10.0 fixture is now D:/lazpy/p32/fixture-v1.10.0, 6 of 6 files equal (`runs/p32/cleanup-report.md`).
 
 ## Pointers
 - Plan section: `docs/plans/phase-32.md`; what 0037 is: `docs/plans/roadmap-3.md` section 4.2

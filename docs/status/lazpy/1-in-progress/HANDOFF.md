@@ -1,20 +1,18 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-26 18:26 (main loop; v1.10.0 is public since 2026-12-26 18:06, tag on 3548fa4f, core lazpy.8, ABI 13, live protocol 10)
+As of: 2026-12-26 18:31 (main loop; v1.10.0 is public since 2026-12-26 18:06, tag on 3548fa4f, core lazpy.8, ABI 13, live protocol 10)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-3300: review of roadmap 4, rev 0 (opus, brief `runs/p33/brief-review.md`) | runs/p33/review.md | a2cdc64b44df3f295 | the review is written |
-| laz-3300, beside it: clean-up after 1.10.0 on both machines (sonnet) | runs/, the PC; report /tmp/libazahar-py-cleanup-1100-report.md | ade75522db55ad94c | the report is written |
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.
-1. When the clean-up reports: drop the rows it names from `docs/storage/in-use.tsv`, commit.
-2. When the draft is there: one adversarial opus review (result `runs/p33/review.md`), revise, `docs/plans/roadmap-4.md` and `docs/reviews/roadmap-4-review.md`, commit, then build its first phase without asking (Guy 2026-12-26: "keep building next").
-3. laz-1900: M1, how long a saved state takes on a quiet Mac; nothing waits for it, take it with the next speed run.
-4. laz-500: the open asks of users, in its item file.
+1. When the review is there (`runs/p33/review.md`): revise, `docs/plans/roadmap-4.md` and `docs/reviews/roadmap-4-review.md`, commit, then build its first phase without asking (Guy 2026-12-26: "keep building next").
+2. laz-1900: M1, how long a saved state takes on a quiet Mac; nothing waits for it, take it with the next speed run.
+3. laz-500: the open asks of users, in its item file.
 
 ## Waiting on Guy (only what blocks a step above)
 - Nothing.
