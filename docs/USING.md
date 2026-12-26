@@ -83,7 +83,7 @@ copied and keeps the rest of `sys/` (it refuses an SD folder that is a symlink).
 
 ## 2a. The command line
 
-`python -m libazahar --help` lists these commands (`doctor`, `run`, `info`, `make-test-tag`, `live`), and each has its own `--help`. Nothing here needs more than the
+`python -m libazahar --help` lists these commands (`doctor`, `run`, `info`, `make-test-tag`, `live`, `states`), and each has its own `--help`. Nothing here needs more than the
 standard library. The package declares no console script, so use `python -m libazahar`.
 
 `python -m libazahar doctor` prints the OS, Python, the host library (path and ABI number), the core (path), the slots
@@ -104,6 +104,9 @@ The same data is `libazahar.title.title_info(path)` and `Emulator.title`.
 
 From 1.11.0 `run` also takes `--steps TEXT|@FILE` in place of `--frames` and `--inputs` (section 2b), `--fixed-ids`
 (section 10a), and `--leave-links-out` with `--save` (section 10, "A big game file outside the states").
+
+From 1.12.0 `python -m libazahar states list|make|path FILE` works with a library of saved states (section 10, "A library of
+states").
 
 Local wireless has no command line form yet: use `Wireless` from Python (section 12g).
 
@@ -203,7 +206,7 @@ keeps lines). For replaying a session's recorded inputs see section 10a (`recipe
 
 Verbs: `start NAME APP [--sd-seed DIR] [--sd-file SRC=REL]... [--sd-link SRC=REL]... [--link-min MB] [--state P]
 [--idle MIN] [--log REL] [--no-exact] [--fault die|off] [--max N] [--slot-wait S] [--boot-timeout S] [--no-wait]
-[--elf P] [--watch TARGET:BYTES]... [--motion] [--cheats FILE] [--keyboard-text TEXT] [--stereo] [--mic FILE] [--home] [--exact-watch] [--camera [WHICH=]FILE]... [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--rewind[=EVERY,KEEP,MB]]`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
+[--elf P] [--watch TARGET:BYTES]... [--motion] [--cheats FILE] [--keyboard-text TEXT] [--stereo] [--mic FILE] [--home] [--exact-watch] [--camera [WHICH=]FILE]... [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--rewind[=EVERY,KEEP,MB]] [--fixed-ids] [--leave-links-out]`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
 [--timeout S]`; `shot NAME`; `peek NAME TARGET LEN`; `threads NAME`; `domains NAME`; `search NAME VALUE [--width W] [--domain D]... [--limit N]`
 and `search NAME --narrow OP [VALUE]`; `reset NAME [--shot]`; `regs NAME [--tid T]`; `step NAME [N]`; `break NAME add|del|clear [ADDR|SYM]`; `watch NAME add|del|clear [SYM|ADDR[:LEN][:r|w|rw]]`; `continue NAME [FRAMES]`; `camera NAME FILE|none [--which W]`; `nfc NAME place FILE`, `nfc NAME remove [--out F]`, `nfc NAME read --out F` and `nfc NAME state`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `set NAME KEY=VALUE...`; `record NAME [FILE] [--stop] [--screens S] [--every N] [--no-audio]`; `backtrace NAME [--tid T] [--limit N]`; `back NAME FRAMES`; `textures NAME [FILE]`; `depth NAME [FILE]`; `calls NAME [--last N]`; `draws NAME`; `stems NAME DIR [--frames N]`; `status NAME`; `copy-sd NAME REL DEST`; `last
 NAME`; `stop NAME [--keep]`; `list [--all]`; `clean [--all] [--older-than H]`; and `recipe`, which section 10a
@@ -289,9 +292,9 @@ Limits per `do`: 36,000 frames, 4,096 steps and 64 shots, the automatic one incl
 `threads`, one object per guest thread (`tid`, `pid`, `status`, `status_name`, `core`, `priority`, `is_current`, `pc`,
 `lr`, `sp`, `cpsr`); it needs our core lazpy.2 or later (exit 13 otherwise).
 
-Live protocol number: `session.json`, `ready.json` and the `status` reply carry `protocol` (10 now; a session of an
+Live protocol number: `session.json`, `ready.json` and the `status` reply carry `protocol` (11 now, from 1.12.0; a session of an
 older version has none, which counts as 1). `until`, `drag`, `--audio` and `threads` need 2, `domains`, `search` and
-`reset` need 3, the `motion` step needs 4, `--stereo` and `--mic` need 5, the `home` step and the debugging calls need 6, the `combo` step needs 7, `--camera`, `camera` and `nfc` need 8, and `set`, `record`, `backtrace`, `back`, `textures`, `depth`, `stems` and the start flags `--username`, `--birthday`, `--patch`, `--mods` and `--rewind` need 9, and `calls`, `draws` and the `calls` and `draws` keys of `set` need 10 (`do` and `shot` are checked, and a start flag is checked at `start` against the holder's `ready.json`): on an older session they fail at once with exit 2, "<verb> needs live protocol N: restart the session: it
+`reset` need 3, the `motion` step needs 4, `--stereo` and `--mic` need 5, the `home` step and the debugging calls need 6, the `combo` step needs 7, `--camera`, `camera` and `nfc` need 8, and `set`, `record`, `backtrace`, `back`, `textures`, `depth`, `stems` and the start flags `--username`, `--birthday`, `--patch`, `--mods` and `--rewind` need 9, `calls`, `draws` and the `calls` and `draws` keys of `set` need 10, and the start flags `--fixed-ids` and `--leave-links-out` need 11 (`do` and `shot` are checked, and a start flag is checked at `start` against the holder's `ready.json`): on an older session they fail at once with exit 2, "<verb> needs live protocol N: restart the session: it
 runs older code" (stop it and start it again). A session keeps the code it started with, so this happens after an
 upgrade of a session that was already running.
 
@@ -371,6 +374,49 @@ also works while the session is stopped. `set NAME draws=on`, a frame, then `dra
 `text`; it is refused while stopped. Without the switch each is exit 2 and says which `set` to use. Neither is a line of
 the recipe. A session that ends deletes its `calls.ring`; a `calls.txt` written for an error stays in the session's
 folder and its `_ended/` copy. Sections 12u and 12v say what the rows hold; **the call log hides nothing.**
+
+**`start --fixed-ids` and `--leave-links-out` (protocol 11; from 1.12.0).** Both are chosen at `start` and hold for the
+whole session. From Python they are `live.start(..., fixed_ids=True, leave_links_out=True)`. Without them a session starts,
+saves and replies as it did in 1.11.0.
+
+```sh
+python -m libazahar live start demo build/testapp.3dsx --fixed-ids --sd-link owned/game.bin=app/game.bin --leave-links-out
+python -m libazahar live save-state demo runs/demo-live/title      # the reply has "left_out": ["app/game.bin"]
+python -m libazahar live stop demo
+```
+
+`owned/game.bin` stands for a big file of your own; none comes with this project.
+
+`--fixed-ids` gives the console the same made-up ids in every new session, as `Emulator(fixed_ids=True)` does (section
+10a). It does not go with `--state` (exit 2: the state has its own ids). The recipe header gains `# fixed-ids: on`, and
+the replay gets `--fixed-ids` in every segment that boots without a state, also after `reset`.
+
+`--leave-links-out` places the `--sd-link` files as `Emulator(sd_links=)` does (section 10, "A big game file outside the
+states"), so the guest never gets your own file, and every `save-state` of the session leaves them out. There is no switch
+per save.
+
+- It needs `--sd-link`, or a `--state` that left files out. It is refused with exit 2, before anything starts, without
+  either, when one SD place is named by both `--sd-file` and `--sd-link` or twice by `--sd-link`, and with `--rewind` on
+  Windows.
+- On Windows and Linux `--link-min` is then ignored: no seed file is hard-linked. A Mac clones big seed files as before.
+- The `save-state` reply gains `left_out`, the list of SD places that were left out. It is `[]` when nothing is linked
+  (after a `load-state` of a whole state, for example), and that save is a whole one. `LiveSession.save_state` returns a
+  `SaveInfo`, which does not carry the list.
+- When the app wrote to a linked file, deleted it, or its source changed, `save-state` fails with the `StateError` of
+  section 10 (exit 13), and the state is saved whole.
+- The recipe records the linked files as `# sd-file:` lines, so a replay gets copies of them, not your own file. Files a
+  `--state` had left out stay `# sd-link:` lines.
+
+A session without the switch saves whole states, also when it was started from a state that left files out.
+
+**Older code.** A session that 1.11.0 started goes on answering its verbs; it has neither option, and its `save-state`
+reply has no `left_out`. When the process that holds a new session turns out to run older code, a `start` with either flag
+is refused with exit 2, "--fixed-ids needs live protocol 11: restart the session: it runs older code", and the session is
+stopped. With `--no-wait` that check does not run, so look at `protocol` in `live status`. The `live recipe` of 1.11.0,
+asked about a 1.12.0 session, does not know `# fixed-ids:`, so the replay it prints draws random ids.
+
+On a real core these two have run on a Mac, not on Linux yet. There, the replay command with `--fixed-ids` was not run,
+and `--leave-links-out` with a `--state` that left files out was tested with a stand-in emulator only.
 
 **`domains`, `search` and `reset` (protocol 3; our core only for the first two).** `domains NAME` returns `domains`,
 one `{"name", "base", "size"}` per run of mapped guest pages (the same list as `emu.memory.domains()`, section 12a).
@@ -726,7 +772,8 @@ time at factor 2 stereo; no RSS premium could be told from the run-to-run swing.
 ## 10. Savestates
 
 `save_state(path)` writes three files: the state, its meta and an SD snapshot (`<path>.sd`); it makes the parent
-folder. A big game file can stay outside them ("A big game file outside the states", below). `SaveInfo.k >= 0`: a state taken at frame N is at N + k. `Emulator(app, workdir, state=path)` boots the app,
+folder. A big game file can stay outside them ("A big game file outside the states", below), and from 1.12.0 a list of states can be kept and made again
+from one file ("A library of states", below). `SaveInfo.k >= 0`: a state taken at frame N is at N + k. `Emulator(app, workdir, state=path)` boots the app,
 checks its sha256 against the meta (the core's own program-id check does nothing for a `.3dsx`; set
 `LAZ_STATE_ANY_APP=1` after a deliberate rebuild), restores the SD snapshot (then the seed on top) and the state. States
 may not survive a core change. NAND files are not snapshotted (they reopen from the new instance's NAND) and the
@@ -841,9 +888,149 @@ state's. After a plain state there are none, and `leave_links_out=True` then rai
 
 **Command line.** `run --leave-links-out` needs `--save`, and `--sd-link` or `--state`. With it, `--sd-link` files are
 placed as `sd_links=` places them, and one SD place must not be named by both `--sd-file` and `--sd-link`. A live session
-loads a state with files left out but cannot save one.
+loads a state with files left out. It saves one only when it was started with `--leave-links-out` (section 2b; from
+1.12.0); any other session saves whole states.
 
 These calls and the command-line flags have run on a real core on a Mac and on one Windows PC, not on Linux yet.
+
+### A library of states (from 1.12.0)
+
+A test that needs a menu or a map should load a saved state, not walk there, and when the app is rebuilt its states are
+old. A state library is one INI file that says what each state shows and how it is made; one command makes again only the
+states that are old.
+
+**The example, `examples/states.ini`,** is a pattern to copy. The app, the seed and the game file it names are not in this
+repository, so `states list examples/states.ini` shows both states as old and says the app is not there.
+
+| Line | What it says |
+|---|---|
+| `# A library of saved states. ...` and `#   python -m libazahar states make ...` | comments. A comment has a line of its own: there are none behind a value, because `;` parts the steps |
+| `[library]` | the settings of the whole file |
+| `app = ../build/app.3dsx` | the app. Every path counts from the INI file's folder; `/` works on Windows too |
+| `folder = states` | where the states are kept (here `examples/states/`). Without it: the INI file's name without its ending, beside it |
+| `seed = seeds/plain` | the SD folder a state without a parent starts with. Without it: an empty card |
+| `links =` and `owned/game.bin=app/game.bin` | one `SOURCE=SD/PLACE` per indented line: a big file of your own, placed as `sd_links=` places it and left out of every state |
+| `fixed_ids = yes` | `Emulator(fixed_ids=)` for states without a parent (a child has its parent's ids). `yes` is the default |
+| `[title]` | one state; the section's name is the state's name |
+| `shows = title screen, no menu` | one line for people: what the state shows. Changing it does not make the state old |
+| `steps =` and the two indented lines | how to get there, in the steps of `emu.do` (section 2b). Each line is one `do`, so each line may end in one `until` |
+| `wait 300; until app/log.txt READY 1800` | run 300 frames, then up to 1800 more until the SD file `app/log.txt` holds `READY` |
+| `press START 10; wait 120` | START for 10 frames, then 120 frames more |
+| `[menu]` | a second state |
+| `parent = title` | it starts from the state `title`, not from a boot |
+| `shows = main menu, first line chosen` | what it shows |
+| `steps = press START 10; wait 150` | one line of steps |
+
+Two more keys exist. `stop_on_fault = no` in `[library]` lets a bad memory access of the app pass (the default, `yes`,
+fails the state). `seed = DIR` in a state's own section gives a state without a parent another card; it does not go with
+`parent`. A name is 1 to 40 of `A-Z a-z 0-9 _ -`, not a name Windows keeps for itself (`con`, `nul` and the like), and
+no two names may differ only in upper and lower case.
+
+**The file is refused** before any emulator starts, with `ArgumentError` (exit 2) naming the file and, where it can, the
+section: an unknown key; a section or key twice; a bad name; an unknown parent or parents in a circle; `seed` with
+`parent`; no `shows` or no `steps`; a bad step; a `home`, `motion` or `shot` step (a library has none); no app; a
+`fixed_ids` or `stop_on_fault` that is not `yes` or `no`; a bad `links` line; a library folder that is a file, is or lies
+in a seed, or holds the app, a seed or a linked source.
+
+**Try it with the test app.** Save this as `runs/demo.ini` in the repository folder (`runs/` is ignored by git), with
+`build/testapp.3dsx` there:
+
+```ini
+[library]
+app = ../build/testapp.3dsx
+folder = demo-states
+
+[title]
+shows = the test app, running
+steps = wait 30; until testapp/log.txt f=60 600
+
+[menu]
+parent = title
+shows = one button later
+steps = press A 10; wait 30
+```
+
+```sh
+python -m libazahar states list runs/demo.ini                # both are old: missing
+python -m libazahar states make runs/demo.ini                # makes title, then menu
+python -m libazahar states path runs/demo.ini menu           # prints the path of menu's state file
+python -m libazahar live start demo build/testapp.3dsx --state "$(python -m libazahar states path runs/demo.ini menu)"
+python -m libazahar live stop demo
+```
+
+**The commands.** All three take `--app APP` and `--folder DIR`, which win over the file's keys; a relative path there
+counts from the folder you are in.
+
+| Command | What it does | Exit codes |
+|---|---|---|
+| `states list FILE [--json]` | one line per state: `fresh`, or `old` and why, then what it shows. A kept state whose section is gone is listed as `not in the file`. No emulator, nothing is written | 0, whatever it finds; 2 a bad file |
+| `states make FILE [NAME ...] [--force] [--json]` | makes the states that are not fresh, parents first, one emulator at a time. With names: those and the parents they need. `--force` makes the named states (all, without names) although they are fresh | 0 every state asked for is fresh; 1 one failed or was skipped; 2 a bad file or name, or a missing app, seed or source; 13 no room, or the wait for a slot or another maker ran out |
+| `states path FILE NAME` | prints the state file of NAME | 0; 1 the state is old (the reason is on stderr); 2 a bad file or name |
+
+**In a test,** one line gives the state, made first when it is old:
+
+```python
+from libazahar import Emulator, StateLibrary
+
+lib = StateLibrary("runs/demo.ini")
+with Emulator(lib.app, "runs/demo-test", state=lib.path("menu", make=True)) as emu:
+    emu.run(60)
+```
+
+`lib.app` is the app the states were made with. `lib.path(name)` without `make=True` raises `StateError` when the state is
+old, and its text says why and gives the command that makes it. With `make=True`, a making that fails raises `StateError`
+with the reason. Call `path(..., make=True)` **before** you open emulators of your own: the maker needs a slot of the cap,
+and a test that holds the last slot while it waits for the maker stops both until the time runs out.
+`lib.status()` and `lib.make()` are what `list` and `make` print (section 20).
+
+**When a state is old.** The first reason that applies is shown.
+
+| Reason shown | What happened |
+|---|---|
+| `the app is not there: ...`, `the seed is not there: ...`, `PLACE: its source ... is not there` | something a making needs is gone |
+| `missing` | the state was never made |
+| `damaged: ...` | a part of the state folder, such as `record.json` or `state.sd`, is gone or unreadable, or `state` has another size. The bytes of a state are not checked |
+| `made on macos` (or `windows`, `linux`) | made on another system; states do not cross (section 15a) |
+| `the app was rebuilt` | the app file's sha256 changed |
+| `the core is not there: ...`, `the core changed (it was ...)` | the core file's sha256 changed |
+| `the recipe changed` | `steps` (also how they are split into lines), `parent`, `fixed_ids` or `stop_on_fault` changed |
+| `the seed changed` | a file or folder in the seed changed, hidden files and what symlinks lead to included (the system's own files, such as `.DS_Store`, do not count) |
+| `the linked files changed`, `PLACE changed` | a linked file was added or removed in the INI, or a source holds other bytes |
+| `PLACE moved` | the state names its source by full path, and that file is no longer there as it was. Making the state again writes the new path |
+| `its parent NAME is old`, `its parent NAME was made again` | the state comes from an earlier parent |
+| `cannot be read: ...` | a file could not be read |
+
+The option profile, the `LAZ_*` variables (a `LAZ_CORE` that names another core file does count) and the libazahar
+version are not compared. So after `make --force title`, `menu` is old until the next `make`. A build that puts the time
+or a path into the app makes every state old at each build: correct, but slow.
+
+**When a making fails,** the old state stays, still marked old, and nothing replaces it. A new state is made beside the
+old one, loaded and run for 60 frames, and only then takes its place. The reason is printed, for example `steps line 1:
+READY did not come in app/log.txt`, `steps line 2: the app stopped (guest_error)`, or `steps line 1: READY is already in
+app/log.txt: name a word that comes later` (a child's card starts with its parent's log, so its `until` needs a later
+word). The children of a failed state are `skipped`; other states go on. `<folder>/.work/<name>/` keeps `host.log` and the
+last picture. A folder `<folder>/<name>` that holds files other than a state's is never replaced.
+
+A rebuilt app can lead the same steps to another screen. An `until` line catches that; otherwise `make` only compares the
+pictures and prints `(picture changed: look at .../state.png)`, so look.
+
+**Two tests asking at once.** One maker works in a folder at a time. The second waits, then looks again what is old and
+makes only that, so it usually finds the state fresh. It waits as long as `LAZ_SLOT_TIMEOUT` says (3600 s), then fails
+with `HostError`. There is no lock for readers: do not `--force` or rebuild while other tests load the states.
+
+**On disk** there is one copy of each state, `<folder>/<name>/` with `state`, `state.sd/`, `state.meta` or `state.links`,
+`state.png` and `record.json`. Nothing deletes a state whose section you removed. On Windows each boot first makes the
+memory check of `live start`, and a folder with an open file in it cannot be replaced (`... is in use`).
+
+**Never do this.**
+
+- Do not keep the states folder in git: add it to `.gitignore`. States are large, work only on the system that made
+  them, and hold full paths of your machine (`.links` those of your source files).
+- Do not put a big game file in the seed: every state then holds a whole copy. Link it with `links`. The exception is a
+  file the app writes to, which cannot be left out (the reason says `keep what the app writes in another file`); keeping
+  it in the seed works, at that cost.
+
+The library has run with a real core on a Mac, not on Linux yet.
 
 ## 10b. Reset and in-memory states
 
@@ -911,13 +1098,38 @@ card that was empty is emptied again between them). The IDs stay in the folder, 
 option. A folder that already has IDs gets the fixed ones. It is refused with `state=` (the state carries its own IDs),
 and it cannot be given to `Wireless.open` (each copy of a link already has fixed IDs of its own). `Wireless(...)`
 refuses two such emulators as well: they have the same MAC. It does not notice two folders that got the fixed IDs in
-an earlier boot and are opened without the option now.
+an earlier boot and are opened without the option now. From 1.12.0 `live start --fixed-ids` does the same for a live
+session (section 2b), and a state library has `fixed_ids` on by default (section 10).
 
 **Fixed waits and the app's file work on Windows.** There the app's calls that open or write files take real time, and the emulator
 runs on meanwhile: in our test app one press that writes files took 30 to 100 frames, on a Mac none. A button pressed
 in that stretch can be missed. Wait for something the app shows or stores (`until`, section 2b) or leave a wide wait.
 
 Rewind (section 12n) repeats a stretch from a saved point; the rows above that are not fixed are not fixed there either.
+
+**Start-up arguments: `Emulator(args=)` (from 1.12.0).** A test can tell the app what to do at start, as a command line
+would: `args` is a list of strings that a libctru `.3dsx` app gets as `argv` in `main`. It needs no change to the app.
+
+```python
+from libazahar import Emulator
+
+with Emulator("build/testapp.3dsx", "runs/args", args=["--level", "3"]) as emu:
+    emu.run(60)
+```
+
+The app sees `argc` 3: `argv[0]` is `sdmc:/testapp.3dsx` (`sdmc:/` and the app's file name, which the emulator adds),
+then `--level` and `3`. The list is written into guest memory at the boot, before the first frame, and again after
+`reset()`. With `args=None`, the default, nothing is written and the app has no arguments; `args=[]` gives `argc` 1,
+the name alone. `Wireless.open` and `Pool` pass `args` on to each `Emulator`; `run`, `live` and the state library have no
+flag or key for it.
+
+Refused with `ArgumentError` before the first frame: `state=` (the app has started already); a single string instead of
+a list; an item that is not a `str`, holds a zero byte or is not valid Unicode; a file that does not begin with `3DSX`
+(so also `.cia` and `.elf`); an app without libctru's `_prm` mark; and a list that does not fit in the free end of the
+app's read-only segment ("args need N bytes, the app has room for M"). It needs our core. libctru itself drops a last
+argument of exactly 17 characters whose 9th to 16th characters are `_3DSLINK`: it takes it for its network loader's.
+
+It has run with a real core on a Mac, not on Linux yet.
 
 Held input in practice: input is held "across batches" (section 4). Holding A, saving, loading the state and running
 on leaves A down; booting a second instance from that state leaves A up. Release everything with `set_input` before a
@@ -2321,6 +2533,8 @@ devkitARM first in `PATH`).
 | work-arounds for the C-stick | the step `cstick X Y N` in `emu.do`, or a `CStick` item in `run(inputs=...)` (section 6a) |
 | long fixed waits for a save to be written | the step `until FILE TEXT N`, last in `emu.do`, or `run_until` (section 3) |
 | prepared console ID and MAC files | `Emulator(fixed_ids=True)` (section 10a) |
+| a script that makes your test states again after a rebuild (from 1.12.0) | a state library: `states make FILE` and `StateLibrary(FILE).path(name, make=True)` (section 10) |
+| a file on the SD card or a memory write that only tells a `.3dsx` app what to do at start (from 1.12.0) | `Emulator(args=[...])`, when the app reads `argv` (section 10a) |
 
 ## 19. Troubleshooting
 
@@ -2402,7 +2616,7 @@ Errors by their opening text. Each line is the start of `str(error)`; every erro
 
 One line per name in `libazahar.__all__`. Units: seconds in Python, frames are guest VBlanks.
 
-- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls, sd_links, fixed_ids)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame.
+- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls, sd_links, fixed_ids, args)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame. `args` (a list of strings) is a libctru `.3dsx` app's `argv` behind its own name (section 10a; from 1.12.0).
   - `app`, `workdir`: read-only `Path` properties. `timeout` (no-progress limit, default 30 s) and `boot_timeout` (default 300 s) may be set at any time.
   - `sd`: the emulated SD folder. `pid`: the worker's process id. `closed`: True after `close()`, a dead worker or a guest exit. `frame_total`: frames since boot. `memory`: guest memory (our core only). `symbols`: the ELF's symbols by name (read-only, empty without an ELF); `elf=` is a path, and an explicit one that cannot be read raises `ArgumentError` before the worker starts. `watch=` entries and `memory` addresses take a symbol name (section 12a).
   - `do(text, *, audio=False, exact_inputs=False, stop_on_fault=False)`: run the step language of `live do` and return a `RunResult` (section 2b; from 1.11.0).
@@ -2426,6 +2640,7 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `reset()`: the core's own reset (section 10b); waits up to `boot_timeout`; frame counters keep counting; a shot before the next frame raises `HostError`; a failed reload raises `BootError` and ends the instance.
   - `stats()`: a `Stats` snapshot. `close()`: stop the worker.
 - `Pool(n, app, root, **emulator_kwargs)`: `submit`, `map`, `close`; section 13.
+- `StateLibrary(file, app=None, folder=None)`: the states of one INI file (section 10, "A library of states"; from 1.12.0). `app` (a read-only `Path`); `status()` returns a tuple of `StateStatus` in file order (`name`, `shows`, `parent`, `fresh`, `why`, `path`, `picture`, `made`; `picture` and `made` are None until the state was made); `make(names=None, *, force=False, report=None)` returns a tuple of `MadeState` (`name`, `result`: `made`, `fresh`, `failed` or `skipped`, `why`, `seconds`, `picture_changed`), and `report` is called with each; `path(name, make=False)` returns the state file. `StateStatus` and `MadeState` are in `libazahar.library`.
 - `Wireless(copies, *, step=1)`: a local wireless link between 2 to 8 open copies; `Wireless.open(app, workdirs, *, each, step, **emulator_kwargs)` boots and joins them. `copies`, `run(frames, *, inputs, shots, timeout)` (`inputs` and `shots` are dicts keyed by copy; `timeout` is as in `Emulator.run`), `close()`; context manager; needs core lazpy.5 (section 12g).
 - `WirelessResult`: what one `Wireless.run` did: `frames` (whole steps), `stopped_by`, `stopped` (a copy's index or None), `packets` (a tuple of `(frame, copy, bytes)` in delivery order, `copy` the sender), `shots` (`shots[copy][frame]` is a `Shot`).
 - `Buttons`: the button bits (libctru names plus `UP`, `DOWN`, `LEFT`, `RIGHT`); a value is the whole held mask. `Touch(x, y)` and `Touch.up`: the touch point; `Circle(x, y)`: the circle pad; `CStick(x, y)`: the C-stick; `Motion(accel_x, accel_y, accel_z, gyro_x, gyro_y, gyro_z)`: accelerometer in milli-g (lying flat `accel_z=-1000`, the default) and gyroscope in milli-degrees per second, held until changed, reaches the guest only with `Emulator(motion=True)`; the accel is exact, the gyro is scaled by the core from the host's frame time (section 6b); `MemoryFault`: `addr`, `pc` (approximate), `kind`, `size`, `frame`, `count`. `Buttons.HOME` (`1 << 12`) needs `Emulator(home=True)`.
@@ -2482,7 +2697,7 @@ The call log and the draw list (sections 12u and 12v; core lazpy.7; from 1.9.0):
 
 Live sessions (section 2b; `from libazahar import live`, a lazy import; `SessionEnded` and `SessionNotFound` are in
 `libazahar.__all__`):
-- `live.start(name, app, *, sd_seed, sd_files, sd_links, link_min, state, idle_min=30, exact, fault="die", log, max_sessions, slot_wait=60, boot_timeout=300, wait=True, elf, watch=(), motion=False, cheats=None, keyboard_text=None, stereo=False, mic=None, home=False, exact_watch=False, camera=None, username=None, birthday=None, patch=None, mods=None, rewind=None)`: start a session and return a `LiveSession`; the holder keeps running after your process ends. `motion=True` lets the step `motion AX AY AZ GX GY GZ N` reach the guest, `cheats` is a cheat file and `keyboard_text` (1 to 10 characters, not with `state`) answers the software keyboard, all as `live start --motion/--cheats/--keyboard-text` (live protocol 4, section 2b); `stereo=True` adds the shot replies' `right` path and `mic` (a WAV path) feeds the microphone (live protocol 5); `home=True` lets the `home` step press HOME and `exact_watch=True` boots with exact watchpoints (live protocol 6); `camera` (a PNG path, or a dict of them by lens name) sets the pictures (live protocol 8); `username`, `birthday`, `patch`, `mods` and `rewind` are the `Emulator` arguments (live protocol 9, section 2b; from 1.8.0). Raises `ArgumentError` (exit 2), `BootError` (3), `HostTimeout` (12) and `HostError` (13: cap full, ALONE, a host crash).
+- `live.start(name, app, *, sd_seed, sd_files, sd_links, link_min, state, idle_min=30, exact, fault="die", log, max_sessions, slot_wait=60, boot_timeout=300, wait=True, elf, watch=(), motion=False, cheats=None, keyboard_text=None, stereo=False, mic=None, home=False, exact_watch=False, camera=None, username=None, birthday=None, patch=None, mods=None, rewind=None, fixed_ids=False, leave_links_out=False)`: start a session and return a `LiveSession`; the holder keeps running after your process ends. `motion=True` lets the step `motion AX AY AZ GX GY GZ N` reach the guest, `cheats` is a cheat file and `keyboard_text` (1 to 10 characters, not with `state`) answers the software keyboard, all as `live start --motion/--cheats/--keyboard-text` (live protocol 4, section 2b); `stereo=True` adds the shot replies' `right` path and `mic` (a WAV path) feeds the microphone (live protocol 5); `home=True` lets the `home` step press HOME and `exact_watch=True` boots with exact watchpoints (live protocol 6); `camera` (a PNG path, or a dict of them by lens name) sets the pictures (live protocol 8); `username`, `birthday`, `patch`, `mods` and `rewind` are the `Emulator` arguments (live protocol 9, section 2b; from 1.8.0); `fixed_ids` and `leave_links_out` are `live start --fixed-ids` and `--leave-links-out` (live protocol 11, section 2b; from 1.12.0). Raises `ArgumentError` (exit 2), `BootError` (3), `HostTimeout` (12) and `HostError` (13: cap full, ALONE, a host crash).
 - `live.attach(name)`: a `LiveSession` for a running session. Raises `SessionNotFound`, or `SessionEnded` (with `.end`, the end record) when it has ended.
 - `LiveSession`: `name`, `folder`, `ready` (the ready record: `pid`, `worker_pid`, `session`, `exact`, `fault`, `core`, `sd`). `do(steps, *, no_shot=False, audio=False, wait, timeout)` returns a `DoResult` (a fault or a guest exit is a result with `exit_code` 11 or 10, not an exception; `audio=True` fills `DoResult.audio` with the segment's WAV path, frames and rate; steps include `drag` and a last `until`, section 2b); `shot()`; `save_state(path)` returns a `SaveInfo`; `load_state(path, show=True)`; `copy_sd(rel, dest)`; `threads()` returns a tuple of `ThreadInfo` (live protocol 2, core lazpy.2 or later); `domains()` returns a tuple of `Domain`; `search(value, *, width, domain, limit)` returns the reply dict (`count`, `addresses`, `values`, `more`, `width`, `truncated`, `bytes_scanned`) and the holder keeps the results; `narrow(mode, value=None)` narrows them; `reset(shot=False)` snapshots the SD, resets and starts a new recipe segment (these four need live protocol 3; section 2b); `last()`; `wait(timeout=None)`; `stop(keep=False)` returns the end record; `call(op, args)` sends one raw request and returns the reply dict. A call on a session that is not running raises `SessionEnded`; a busy session or a holder that died in the call raises `HostError`.
 - `LiveSession.regs(tid=None)`, `.step(n=1)`, `.breakpoint(op, target=None)`, `.watchpoint(op, target=None, length=4, kind="w")` and `.continue_(frames=60)` (live protocol 6) return the holder's reply dict (section 2b, Debugging); a protocol 5 session raises `ArgumentError` with the restart text.
