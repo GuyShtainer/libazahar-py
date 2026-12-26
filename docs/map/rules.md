@@ -19,7 +19,8 @@
    snapshot, the build files). Azahar's own stock core is never fetched by a script; it is used only when a person
    sets `LAZ_STOCK_CORE` to a copy they obtained themselves, for tests that compare cores.
 4. **Commit identity:** `Guy Shtainer <293649481+GuyShtainer@users.noreply.github.com>`, trailer
-   `Co-Authored-By: <model> <noreply@anthropic.com>`. Exact paths, never `commit -a`. **No push** unless Guy says;
+   `Co-Authored-By: <model> <noreply@anthropic.com>`. Exact paths, never `commit -a`. Push without asking once the push check and the
+   key scan are clean (Guy 2026-12-26: "Stop asking. Push always"); agents never push, only the main loop;
    `release-legal-audit` runs before the first push and every release.
 5. **Never open a window, never steal focus.** That is the point of the tool. The machine is shared with other
    sessions' emulators: on a real 3D scene each headless instance took about 0.5-0.8 GB, and three at once gave
