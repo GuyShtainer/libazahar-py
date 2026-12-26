@@ -918,3 +918,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-26	laz-3200 review worked in, scripts lane briefed	phase-32	main	opus	main	process	14:42	14:48	0.10	date
 2026-12-26	laz-3200 release scripts and draft texts of 1.10.0	phase-32	a50ed498886345cc3	sonnet	build	build	14:48	14:51	0.05	duration
 2026-12-26	laz-3200 source audit of 1.10.0	phase-32	a1ef501a788be9188	opus	review	build	14:59	15:02	0.04	duration
+2026-12-26	laz-3200 merge, versions, texts, Mac release core and its tests	phase-32	main	opus	main	build	14:48	15:15	0.45	date
