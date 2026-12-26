@@ -19,6 +19,8 @@ The four rows of the table in the plan section: carried sums, a 1.10.0 state loa
 
 - 2026-12-26 19:38 version 1.11.0 and the texts are commit 407395e4 (docs_check clean, wording rules clean). `shot NAME` is no step of `Emulator.do`: the notes say `shot`. Release scripts written in `runs/p35`; `clone-mac.sh` also runs the shipped example and lets the 1.10.0 install refuse its state (`refuse.py`).
 
+- 2026-12-26 19:41 source audit of 407395e4 (`runs/p35/audit-source.md`): code, ids, linked files and licences clean; two blockers, wording only, fixed: the notes claimed fixed ids on Windows without a run (test B5 then passed there with the code of 407395e4 and f35c9fe8, 1 passed), and three records described a commercial game's content (now neutral). The older wording is in the public history (ea3d3360): names only, no game content; a rewrite would be Guy's decision.
+
 ## Pointers
 - Plan section: `docs/plans/roadmap-4.md:150`
 - Brief of the tool change: `runs/p35/brief-tools.md`, report to `runs/p35/report-tools.md`

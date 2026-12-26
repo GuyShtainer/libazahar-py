@@ -783,8 +783,8 @@ meta version bump) and will still read states saved without one.
 
 ### A big game file outside the states
 
-An app that reads a large game file from the SD card puts that file into every state. From 1.11.0 the file can stay
-where you keep it:
+A homebrew app that reads a large data file from the SD card puts that file into every state. From 1.11.0 the file can
+stay where you keep it. You supply the file; none comes with this project:
 
 ```python
 from libazahar import Emulator
@@ -843,8 +843,7 @@ state's. After a plain state there are none, and `leave_links_out=True` then rai
 placed as `sd_links=` places them, and one SD place must not be named by both `--sd-file` and `--sd-link`. A live session
 loads a state with files left out but cannot save one.
 
-These calls have run on a real core on a Mac only, not on Windows or Linux yet; the command-line flags have not run on a
-real core.
+These calls and the command-line flags have run on a real core on a Mac and on one Windows PC, not on Linux yet.
 
 ## 10b. Reset and in-memory states
 
@@ -905,9 +904,9 @@ only the SD. Run the first time in that folder to draw the ID, then boot each re
 unless you fix the IDs:
 
 **The same start in a fresh folder: `Emulator(fixed_ids=True)` and `run --fixed-ids` (from 1.11.0).** The console ID and
-Wi-Fi MAC are then the same in every working folder. What we saw: in one game, on one Mac, the same console ID and MAC
-made the same steps give the same random encounter in two fresh folders, where random ids gave two. It does not fix
-random bytes the app asks for, nor another machine's timing. The first boot in a fresh folder takes two starts (an SD
+Wi-Fi MAC are then the same in every working folder. They are made-up values, not those of a real console.
+What we saw: in one app, on one Mac, the same console ID and MAC made the same steps give the same random result in two
+fresh folders, where random ids gave two. It does not fix random bytes the app asks for, nor another machine's timing. The first boot in a fresh folder takes two starts (an SD
 card that was empty is emptied again between them). The IDs stay in the folder, also for later boots without the
 option. A folder that already has IDs gets the fixed ones. It is refused with `state=` (the state carries its own IDs),
 and it cannot be given to `Wireless.open` (each copy of a link already has fixed IDs of its own). `Wireless(...)`
