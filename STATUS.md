@@ -1,6 +1,6 @@
 # libazahar-py status
 
-As of 2026-12-26. v1.9.0 is the published release (laz-3100); v1.10.0 is in preparation, not published yet (laz-3200). The 1.6.0 items below are
+As of 2026-12-26. v1.10.0 is the published release (laz-3200). The 1.6.0 items below are
 the phase 15 and 16 work (laz-1500, laz-1600). The 1.5.0 items are
 the phase 10 to 13 work (laz-1000 to laz-1300); the 1.4.0 lines (phase 9, laz-901 to laz-912) stay below. The lines for
 v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the Python layer are as in v1.2.0; the items new in 1.3.0
@@ -11,7 +11,7 @@ about 1.10.0, 1.9.0, 1.8.0 and 1.7.0; they say for each part what has been run.
 
 ## New in 1.10.0
 
-In preparation (laz-3200; `docs/USING.md`, "Lighter points"; core lazpy.8, host ABI 13, live protocol 10).
+Published in v1.10.0 (laz-3200; `docs/USING.md`, "Lighter points"; core lazpy.8, host ABI 13, live protocol 10).
 - Saving a state is faster. On one quiet Windows PC, with development builds of the core, saving a state to a file
   took 0.32 s instead of 0.65 s in a large 3D scene, and 0.21 s instead of 0.47 s in this project's 3D test app. The
   state files were 9 % and 7 % larger. Loading changed little: 0.73 s instead of 0.81 s in the large scene, no clear
@@ -21,6 +21,7 @@ In preparation (laz-3200; `docs/USING.md`, "Lighter points"; core lazpy.8, host 
   two copies less than before. The files are a little larger.
 - The release cores (2026-12-26): end to end 39 of 40 checks passed and 1 skipped, on the Mac and on the Windows PC. The
   tests of saved states passed on both, and states saved with v1.8.0 and v1.9.0 load on the PC.
+- Fresh installs of the staged v1.10.0 files: on the PC, a fresh clone by the README's no-compiler steps, then the full suite: 2009 passed, 1 failed, 77 skipped (all on the list of allowed skips), 2 left out (three copies at once). The one failure was the check for free memory refusing a fourth copy (5.5 GB free, 5.6 GB needed); run again alone in the same clone, that test passed. On the Mac, the same steps and two test files (saved states and the v1.9.0 fixture): 4 passed; going back to v1.9.0 in the same clone works, and v1.9.0 refuses the new core as it should.
 - Not tried with lazpy.8: Linux; a real 3DS.
 
 ## New in 1.9.0

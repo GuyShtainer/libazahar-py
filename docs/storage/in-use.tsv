@@ -67,14 +67,12 @@ runs/p21	laz-2100 phase 21 measurement	2026-12-24	phase 21 closed
 runs/p25	laz-2500 dev core tree, lazpy.5 core, lane logs	2026-12-24	1.10.0 is public
 runs/p26	laz-2600 phase 26 lane logs	2026-12-24	phase 26 closed
 runs/p24	laz-2400 release 1.7.0 work folder	2026-12-24	phase 24 closed
-/tmp/libazahar-py-p25-i-make.log	laz-2500 lane I make log	2026-12-24	the lane is merged
 runs/p27	laz-2700 release scripts and gate logs of 1.8.0	2026-12-24	phase 27 closed
 .claude/worktrees/core-180	laz-2500 Mac release core of 1.8.0: its own dl and patched tree, whole build-core kept	2026-12-25	1.9.0's core is built (phase 29 measures with its unstripped build)
 runs/p25/connect	laz-2510 run output	2026-12-25	the lane is merged or dropped
 runs/p28	laz-2800 plan notes of 1.9.0	2026-12-25	phase 28 closed
 runs/p29	laz-2900 measurements, a core with function names, the 1.8.0 Windows fixture	2026-12-25	1.10.0 is public
 runs/p30	laz-3000 dev core tree of lazpy.7, lane logs	2026-12-25	1.10.0 is public
-/tmp/libazahar-py-p29-m-report.md	laz-2900 lane M report	2026-12-25	phase 30 is merged
 runs/p31	laz-3100 release scripts and logs	2026-12-26	1.10.0 is public
 .claude/worktrees/p30s	laz-3000 lighter states on the fixed tree	2026-12-26	1.10.0 is public
 .claude/worktrees/rel31	laz-3100 Mac release core of 1.9.0	2026-12-26	1.10.0 is public
