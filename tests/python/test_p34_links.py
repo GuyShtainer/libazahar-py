@@ -290,3 +290,68 @@ def test_run_refuses_leave_links_out(tmp_path, game, capsys, extra, words):
     extra = [item.replace("GAME", str(game)) for item in extra]
     code, _, err = run_cli(capsys, "run", "app.3dsx", "--frames", "1", "--workdir", str(tmp_path / "work"), *extra)
     assert code == 2 and words in err and not (tmp_path / "work").exists()
+
+
+# ---- run and the live holder: who places a --sd-link pair ----
+class Booted(Exception):
+    pass
+
+
+def left_out_json(state: Path, place: str) -> None:
+    state.write_bytes(b"S")
+    row = {"place": place, "source": "/nowhere", "size": 1, "mtime_ns": 1, "sha256": "0"}
+    Path(f"{state}.links").write_text(json.dumps({"version": 1, "state_size": 1, "meta": "m", "files": [row]}))
+
+
+@pytest.mark.parametrize("flag", [False, True])
+def test_run_hands_the_pairs_of_the_state_to_the_emulator(tmp_path, game, monkeypatch, capsys, flag):
+    from libazahar import _cli
+    from test_cli import FakeEmu, run_cli
+
+    seen = {}
+
+    class Emu(FakeEmu):
+        def _replace_shadowed(self, seed, skip=()):
+            seen["replaced"] = True
+
+        def save_state(self, path, **kwargs):
+            seen["save"] = kwargs
+            return super().save_state(path)
+
+    FakeEmu.outcome = FakeEmu.last = None
+    monkeypatch.setattr(_cli, "Emulator", Emu)
+    state, work = tmp_path / "a.state", tmp_path / "work"
+    left_out_json(state, PLACE)
+    extra = ["--leave-links-out", "--save", str(tmp_path / "b.state")] if flag else []
+    code, _, err = run_cli(capsys, "run", "app.3dsx", "--frames", "1", "--workdir", str(work), "--state", str(state),
+                           "--sd-link", f"{game}=App/Game.bin", "--sd-link", f"{game}=other.bin", *extra)
+    assert code == 0, err
+    placed = [rel for _, rel in Emu.last.kwargs["sd_links"]]
+    on_sd = sorted(hash_tree(work / "sys" / "Azahar" / "sdmc"))
+    assert placed == (["App/Game.bin", "other.bin"] if flag else ["App/Game.bin"])
+    assert on_sd == ([] if flag else ["other.bin"]) and seen["replaced"] and Emu.last.kwargs["sd_seed"] is None
+    assert seen.get("save") == ({"leave_links_out": True} if flag else None)
+
+
+def test_the_live_holder_hands_the_pairs_of_the_state_to_the_emulator(tmp_path, game, monkeypatch):
+    from libazahar import _live_holder
+
+    state = tmp_path / "a.state"
+    left_out_json(state, PLACE)
+    holder_class = next(v for v in vars(_live_holder).values() if isinstance(v, type) and "_take_live_slot" in vars(v))
+    holder = object.__new__(holder_class)
+    holder.dir, seen = tmp_path / "session", {}
+    holder.session = {"slot_wait": 1, "sd_seed": None, "sd_files": [], "link_min": 1 << 30, "state": str(state),
+                      "sd_links": [(str(game), PLACE), (str(game), "other.bin")], "app": "app.3dsx",
+                      "boot_timeout": 1}
+
+    def factory(app, workdir, **kwargs):
+        seen.update(kwargs)
+        raise Booted
+
+    holder.factory = factory
+    monkeypatch.setattr(holder_class, "_take_live_slot", lambda self: None)
+    monkeypatch.setenv("LAZ_SLOT_TIMEOUT", "1")
+    with pytest.raises(Booted):
+        holder._boot()
+    assert [rel for _, rel in seen["sd_links"]] == [PLACE]
