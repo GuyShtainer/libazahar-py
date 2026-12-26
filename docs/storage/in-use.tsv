@@ -68,4 +68,3 @@ runs/p34	laz-3300 step 0: where the differing encounter comes from	2026-12-26	1.
 .claude/worktrees/p34-a	laz-3400 lane A: steps	2026-12-26	phase 34 is merged
 .claude/worktrees/p34-b	laz-3400 lane B: linked files, fixed ids	2026-12-26	phase 34 is merged
 .claude/worktrees/p34-d	laz-3400 lane D: the guide	2026-12-26	phase 34 is merged
-/tmp/libazahar-py-p34-b-report.md	laz-3400 lane B: its report, lane D reads it	2026-12-26	lane D is done (then to runs/p34)

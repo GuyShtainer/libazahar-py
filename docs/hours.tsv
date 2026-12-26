@@ -931,3 +931,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-26	laz-3300 roadmap 4, rev 1 and the lanes' briefs	phase-33	a386ea6f1ddb3cbae	opus	plan	process	18:33	18:40	0.13	date
 2026-12-26	laz-3400 lane A: Emulator.do and run --steps	phase-34	a11b2c108d3a76ffc	sonnet	build	build	18:43	18:50	0.11	duration
 2026-12-26	laz-3400 lane B: linked files left out of states, fixed ids	phase-34	a321b4d8cbbb59a68	sonnet	build	build	18:51	19:02	0.18	duration
+2026-12-26	laz-3400 lane D: the guide	phase-34	acbc392af1a24d2db	sonnet	build	build	19:02	19:06	0.06	duration
+2026-12-26	laz-3400 join, Windows runs, tests that wait for the app	phase-34	main	opus	main	build	19:07	19:12	0.08	date

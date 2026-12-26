@@ -24,10 +24,13 @@ The test plan of phase 34 passes on the joined branch, the as-built review has n
 
 - 2026-12-26 19:06 B6 on the released core (Mac): two boots with `fixed_ids=True` met the same Patrat, male, level 2, at frame 725, both screens byte-identical to step 0's fixed runs. Two random boots: Patrat male level 2 at frame 755, Purrloin female level 2 at frame 875. So random ids can meet the same Pokemon by chance, on another frame.
 - 2026-12-26 19:06 B7 (tip b3998a13 on `p34-b`): 1 passed, on the released core. `press Y 5` is 6 frames (5 held, 1 for the release).
+- 2026-12-26 19:12 lane D built (the guide, tip edf0310d), joined into `p34-b`. `Wireless(...)` now refuses two copies made with `fixed_ids=True` (f3f83e36; its test was red without the check). The new example ran on the released core on the Mac: ok.
+- 2026-12-26 19:12 Windows, tip 28d90e84: B1, B2, B3 passed (3 passed, 1 skipped, 1 deselected); B7 passed three times of three; the planted fault of B2 went red on the state's own `log.txt`. The first tries failed for faults of the test, not of the library: a payload without `host/options-default.txt`, no `USERNAME`, the planted file left in the PC's tree, and fixed waits.
+- Measured: on the PC the test app's file calls take real time while the emulator runs on at about 700 frames a second, so 30 to 100 frames and more pass and a short press is missed, with or without linked files. On the Mac no frame passes. The tests now follow the app's loop counter or its log; the guide has a warning (10a).
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-4.md`, section 4
-- Review: none yet
+- Review: runs now, brief `runs/p34/brief-R.md`, report to `runs/p34/review.md`
 - Briefs: `runs/p34/brief-A.md`, `brief-B.md`, `brief-D.md`
 
 ## Lessons and notes
