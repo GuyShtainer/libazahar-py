@@ -949,3 +949,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-26	laz-3600 lane D, guide	phase-36	a898c06d7f427e751	sonnet	build	build	20:34	20:39	0.08	duration
 2026-12-26	laz-3500 audit of the staged files	phase-35	a6da03e640a96b03c	opus	review	process	20:08	20:12	0.05	duration
 2026-12-26	laz-3600 as-built review	phase-36	ac8510099af9869aa	opus	review	process	20:39	20:55	0.25	duration
+2026-12-26	laz-3600 fixes after the as-built review	phase-36	a1c47c89eb0cba5e9	sonnet	build	build	20:55	20:59	0.07	duration

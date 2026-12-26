@@ -39,7 +39,7 @@ sections say what is not tested.
 The library of saved states (`StateLibrary`, the fields of `StateStatus` and `MadeState` in `libazahar.library`, the
 `states` command and its INI file; section 10), `args=` (section 10a) and `live start --fixed-ids` and
 `--leave-links-out` (section 2b) are new in 1.12.0 and promised from 1.12.0. They need no new core; `args=` needs the
-lazpy core. They have been tried on a Mac; Linux not yet; no real 3DS.
+lazpy core. They have been tried on a Mac and one Windows PC; Linux not yet; no real 3DS.
 
 ## 1. Install
 
@@ -421,7 +421,7 @@ is refused with exit 2, "--fixed-ids needs live protocol 11: restart the session
 stopped. With `--no-wait` that check does not run, so look at `protocol` in `live status`. The `live recipe` of 1.11.0,
 asked about a 1.12.0 session, does not know `# fixed-ids:`, so the replay it prints draws random ids.
 
-On a real core these two have run on a Mac, not on Linux yet. There, the replay command with `--fixed-ids` was not run,
+On a real core these two have run on a Mac and one Windows PC, not on Linux yet. The replay command with `--fixed-ids` was not run on either,
 and `--leave-links-out` with a `--state` that left files out was tested with a stand-in emulator only.
 
 **`domains`, `search` and `reset` (protocol 3; our core only for the first two).** `domains NAME` returns `domains`,
@@ -1041,7 +1041,7 @@ the other states too. Nothing is lost: close what holds the folder and run `make
   file the app writes to, which cannot be left out (the reason says `keep what the app writes in another file`); keeping
   it in the seed works, at that cost.
 
-The library has run with a real core on a Mac, not on Linux yet.
+The library has run with a real core on a Mac and one Windows PC, not on Linux yet.
 
 ## 10b. Reset and in-memory states
 

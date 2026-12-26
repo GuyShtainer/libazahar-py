@@ -18,8 +18,8 @@ and anything that is not homebrew.
 
 New in 1.12.0 (in preparation): one INI file lists your saved states, and `states make` makes again only those that a
 rebuild made old; `live start` takes `--fixed-ids` and `--leave-links-out`; `Emulator(args=)` gives a `.3dsx` app its
-`argv` (`docs/USING.md` sections 2b, 10 and 10a). They have run on a Mac with this project's own test app; Linux not
-yet; no real 3DS.
+`argv` (`docs/USING.md` sections 2b, 10 and 10a). They have run on a Mac and one Windows PC with this project's
+own test app; Linux not yet; no real 3DS.
 
 New in 1.11.0 (in preparation): `emu.do("press A; wait 30")` and `run --steps` run text steps in one call, `sd_links=`
 places a big game file that a saved state can leave out, and `fixed_ids=True` gives every copy the same console ids
