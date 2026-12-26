@@ -69,7 +69,7 @@ def replay_args(reply: dict) -> Any:
     return devices
 
 
-def test_protocol_is_nine() -> None:
+def test_live_protocol_number() -> None:
     assert LIVE_PROTOCOL == 11
 
 
