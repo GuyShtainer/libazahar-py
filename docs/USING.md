@@ -111,7 +111,9 @@ gains a top-level `fault`, the `MemoryFault` as an object or `null`), and `--sd-
 (each may repeat, as in `live start`) build the SD card by the same order as a live session: the `--sd-seed` tree first
 (big seed files cloned or hard-linked), then the links, then the files, which replace whatever is at their path. With
 either of the last two, `run` builds the SD itself before it boots (after the boot when `--state` is given) and the seed
-is not passed to the emulator. A pair with no `=` or a bad `REL` exits 2 before the working folder is made.
+is not passed to the emulator. On Windows and Linux `--sd-link` links your own file, so an app that writes to it changes the original;
+after a run that ends without an error, `run` says so in one line on stderr (`sd-link: the source of ... changed`),
+with no new exit code. The safe way is `--leave-links-out` or `Emulator(sd_links=)` (section 10). A pair with no `=` or a bad `REL` exits 2 before the working folder is made.
 
 Camera and tag flags of `run` (core lazpy.5; an older core exits 13). `--camera [WHICH=]FILE` (repeatable) is the PNG the
 guest's cameras show from the start, and `--camera-at FRAME:[WHICH=]FILE|none` (repeatable) changes it before that batch
@@ -370,7 +372,8 @@ picture as `load-state` followed by `wait 4`.
 
 A state costs the SD's copied bytes on disk: `save-state` copies the SD into `<P>.sd/`, and the reply's `sd_bytes` is
 that folder's size and `sd_linked_bytes` the bytes of the SD's files with more than one link (best effort), which are
-hard-linked (Windows) or cloned (Mac) instead of copied. A `--sd-link` file therefore costs nothing on NTFS and APFS.
+hard-linked (Windows) or cloned (Mac) instead of copied. A `--sd-link` file therefore costs nothing on NTFS and APFS
+(on NTFS it is your own file, so writes reach the original).
 The wait for `save-state` and `load-state` is the session's timeout plus 10 s plus the copied one-link bytes at 20 MB/s;
 `--timeout S` replaces it. A path that cannot be written is refused before the guest runs (exit 13, `StateError`) and the
 session goes on; a write that fails later, such as a full disk, ends it.
@@ -380,7 +383,8 @@ the seed's file of that name). A file of `--link-min` MB or more (default 16) is
 Windows instead of copied; a guard ends the session (reason `sd-link-modified`, exit 13) if a linked file's source changed
 while it ran. It looks at the end of the SD build (a start whose source changed fails with exit 13), after every `do`,
 `save-state` and `load-state`, and at `stop` (which then exits 13 and keeps the SD card). A symlink loop in a seed folder is
-walked once, not followed again. `--log REL` names an
+walked once, not followed again. On Windows and Linux `--sd-link` links your own file, so an app that writes to it changes the original: the guard tells you, it does not undo it. The safe way is
+`Emulator(sd_links=)` (section 10). `--log REL` names an
 SD file whose new lines each `do` reports. `copy-sd` copies a file out of a running session, or of an ended one; like `last` and `recipe` it takes a plain name or `_ended/<name>-<stamp>`.
 
 **`peek` and `--watch` (guest memory, our core only).** `start --elf P` gives the session the app's symbols. `peek NAME
@@ -1554,6 +1558,7 @@ with Emulator("app.3dsx", "runs/back", rewind=Rewind(every=120)) as emu:
   `screens()` (copy the arrays) and a memory read, call `back`, run the same frames and compare.
 - **What is not taken back.** NAND files (system saves, shared data) are in no state and keep their later content. On
   Windows an SD file with more than one hard link is copied as a link, so a later write changes the point too.
+  With `sd_links=` files, `rewind=` is refused on Windows and Linux (section 10).
   `back()` removes SD files your script put there since the point. The replay is not filmed and calls no callbacks; a
   recording goes on and shows the jump.
 - **Cost** with the small test app and `every=600`, on a Mac with some other load: 0.4 to 0.5 s and 0.25 to 0.37 MB a point, about 700
@@ -2182,7 +2187,7 @@ The 1.0 promise holds on Windows. These are the differences from macOS; nothing 
 | Live session: the control channel | an AF_UNIX socket in the session folder | a named pipe `\\.\pipe\libazahar-live-<NAME>-<16 random hex>`, opened as the first instance (a squatted name fails the boot) and guarded by the session's key |
 | Live session folder access | mode 0700 | `icacls` removes inheritance and grants full control to the current user alone (by SID); the live root is protected once (marker `.protected`) so `slots/`, the claim and lock files and every new folder inherit it, and each session folder is protected while still empty, before any file is made in it; if that fails the start is exit 13 and the empty folder is removed |
 | Live session memory check | none | a start needs free RAM of at least 2 GB plus 0.9 GB per live session (those running and this one), and on Windows also free commit headroom of at least 2 GB plus 1.4 GB (measured with the test app: about 1.3 GB while running, about 1.1 GB more for a moment while a state is saved); otherwise exit 13 "free RAM x GB, need y GB" or "commit headroom x GB, need y GB (free RAM z GB): close programs that use much virtual memory" |
-| Live session SD files | a file above `--link-min` is cloned (copy-on-write) | the file is a hard link (the report says `linked`); change the source while the session runs and the session ends with `sd-link-modified`. Keep the seed on the same drive as the session folder |
+| Live session SD files | a file above `--link-min` is cloned (copy-on-write) | the file is a hard link (the report says `linked`), so an app that writes to a `--sd-link` file changes the original; change the source while the session runs and the session ends with `sd-link-modified`. Keep the seed on the same drive as the session folder |
 | `LAZ_LIVE_ALONE_FILE` (a reserved machine) | the file ends and refuses sessions | the same; a deployment sets it in its launcher's environment file |
 
 No windows: the worker and `azhost.exe` create no top-level window, hidden ones included. A live test on Windows lists
