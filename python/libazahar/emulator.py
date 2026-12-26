@@ -842,7 +842,8 @@ class Emulator:
         finally:
             if saved is not None:
                 self._link_store().trim(placed)
-        self._links = tuple(placed)
+        if saved is not None:                      # else the files placed above are the list
+            self._links = tuple(placed)
         self._is_lazpy = bool(stats["is_lazpy_core"])
         self._place_boot_devices()
         if state is not None:
