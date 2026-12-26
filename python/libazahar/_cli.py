@@ -430,12 +430,11 @@ def _steps_text(value: str) -> str:
 
 
 def _batch_length(args: argparse.Namespace) -> Tuple[Optional[str], int]:
-    """``(steps text or None, frames of the batch)`` from ``--frames`` or ``--steps``; refuses a bad mix of flags."""
+    """``(steps text or None, frames of the batch)``; refuses a flag that --steps replaces (argparse already wants
+    exactly one of --frames and --steps)."""
     if args.steps is None:
-        if args.frames is None:
-            raise UsageError("give --frames N or --steps TEXT")
         return None, args.frames
-    given = (("--frames", args.frames is not None), ("--inputs", args.inputs is not None), ("--shot", args.shot),
+    given = (("--inputs", args.inputs is not None), ("--shot", args.shot),
              ("--watch", args.watch), ("--camera-at", args.camera_at), ("--nfc-at", args.nfc_at))
     for flag, present in given:
         if present:
@@ -832,8 +831,9 @@ def build_parser() -> argparse.ArgumentParser:
     run = sub.add_parser("run", help="boot an app and run frames", description="Boot APP, run --frames frames (or the --steps), "
                          "print one summary (or one JSON object with --json). Exit codes: USING section 3.")
     run.add_argument("app", metavar="APP", help="the .3dsx, .elf, unencrypted .cxi or unencrypted homebrew .cia file to run")
-    run.add_argument("--frames", type=_positive_int, metavar="N", help="guest frames to run (one frame = one VBlank)")
-    run.add_argument("--steps", metavar="TEXT|@FILE",
+    length = run.add_mutually_exclusive_group(required=True)
+    length.add_argument("--frames", type=_positive_int, metavar="N", help="guest frames to run (one frame = one VBlank)")
+    length.add_argument("--steps", metavar="TEXT|@FILE",
                      help="instead of --frames and --inputs: the step language of 'live do' (USING section 2b), as text or "
                           "@FILE; shots come from its shot steps (not with --shot, --watch, --camera-at, --nfc-at)")
     run.add_argument("--inputs", type=Path, metavar="FILE", help="an azhost input script (USING section 4a)")

@@ -157,10 +157,15 @@ def test_run_steps_reaches_do(capsys, tmp_path, steps_emu):
 
 
 @pytest.mark.parametrize("extra, message", [
-    (["--steps", "wait 1", "--frames", "5"], "--steps does not go with --frames"),
-    ([], "give --frames N or --steps TEXT"),
+    (["--steps", "wait 1", "--frames", "5"], "not allowed with argument"),
+    ([], "one of the arguments --frames --steps is required"),
+    (["--steps", "wait 1", "--shot", "1"], "--steps does not go with --shot"),
 ])
 def test_run_wants_exactly_one_of_steps_and_frames(capsys, tmp_path, steps_emu, extra, message):
-    code, out, err = run_cli(capsys, "run", "app.3dsx", "--workdir", str(tmp_path / "w"), *extra)
-    assert code == 2 and message in out + err
+    try:
+        code = _cli.main(["run", "app.3dsx", "--workdir", str(tmp_path / "w"), *extra])
+    except SystemExit as exit_:                 # argparse's own refusals leave this way
+        code = exit_.code
+    out = capsys.readouterr()
+    assert code == 2 and message in out.out + out.err
     assert FakeEmu.last is None
