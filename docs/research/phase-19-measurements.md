@@ -122,4 +122,4 @@ after a save costs time too is not shown**.
   of a save: the most that this part can gain. The object-tree walk and reading memory out stay.
 - (b) Packing is 26 % and 47 % of a save. 0037 builds levels 1 and 3 behind a switch; row S1 decides.
 - (c) **Keep the buffer** between saves while rewind is on: system time is 20.7 % and 17.7 %, at least 15 %.
-- (d) No quiet run yet: the release text says "rewind points are cheaper" and no number, unless steps 4 and 5 are taken again on a quiet Mac before it is written.
+- (d) No quiet run yet: the release text says "rewind points are cheaper" and no number, unless steps 4 and 5 are taken again on a quiet Mac before it is written. (2026-12-26: patch 0037 was left out of 1.9.0, so its release text says nothing about rewind points.)

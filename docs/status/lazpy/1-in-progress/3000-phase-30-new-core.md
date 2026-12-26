@@ -3,7 +3,7 @@ id: laz-3000
 title: lazpy
 order: 3000
 kind: phase
-page: New emulator core: a log of system calls, faster rewind and a list of draw calls
+page: New emulator core: a log of system calls and a list of draw calls (faster rewind waits for the next version)
 hours: phase-30
 ---
 # Phase 30: one new core with three parts
