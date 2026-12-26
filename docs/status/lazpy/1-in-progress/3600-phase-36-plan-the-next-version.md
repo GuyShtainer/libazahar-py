@@ -24,4 +24,6 @@ A plan with its test plan, one adversarial review, the revision. Then the first 
 - Review: none yet
 
 ## Lessons and notes
+- 2026-12-26 20:07 release 1.11.0 runs beside this; its resume notes are `runs/p35/notes.md` in the main folder. After the review (report `runs/p36/roadmap-5-review.md` in the worktree): revise the plan, push check, move it to `docs/plans/roadmap-5.md`, build the lanes from here.
+- A new worktree or `runs/` folder needs its row in `docs/storage/in-use.tsv` before the next commit anywhere (the commit hook refuses).
 - Built on the branch `p36-plan` until 1.11.0 is out: main must not move between staging and publishing.
