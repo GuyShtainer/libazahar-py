@@ -45,6 +45,8 @@ The test plan of section 4.5 passes on the Mac release core and the PC dev core;
 - 2026-12-26 04:02 Row S1 found no quiet Mac by 04:00 (load 41 then, other work): the deadline rule applies, 0037 stays out of lazpy.7. `p31` 3706744d takes its texts back; `p31` is merged into `main` (2384c84a). The finished work waits on `p30-states` (35279b2a, tested, legally clean) with the PC builds of both forms for a later speed row.
 - 2026-12-26 09:34 v1.9.0 is public with the call log and the draw list. Lighter states follow in the next version: Guy, 2026-12-26, "Publish (Recommended)", asked with faster rewind left out. Open here: row O1 (what the call log costs), on a quiet Mac.
 - 2026-12-26 09:47 Rows O1 (`runs/p30/o1q.sh`, 7 rounds in turn: lazpy.6, lazpy.7 log off, log on) and S1 (`runs/p30/s1q.sh`) wait in the background for a quiet Mac, up to 8 h; results in runs/p30/o1q/out.log and runs/p30/s1q/out.log. Only a run called "quiet" counts. A 3-second try of O1's script on a loaded Mac worked; its numbers do not count.
+- 2026-12-26 09:48 Guy: "And yes, no leftover processes". The two PowerShell searches on the PC (22344, 23048) are stopped, checked by command line and start date first; nothing else of this project runs on either machine. He also said it was a shame to wait for him: his yes had come through another session in the morning and the PC stood free. Lesson: stop what this project itself started as soon as it is spent; never leave it to a question.
+- 2026-12-26 09:49 Row S1 runs on the PC again (`runs/p30/states/up3`, s1.sh, log runs/p30/states/s1.log), beside the wait on the Mac. If the PC's run is "quiet" and judged, end the Mac's S1 wait.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-3.md` section 4

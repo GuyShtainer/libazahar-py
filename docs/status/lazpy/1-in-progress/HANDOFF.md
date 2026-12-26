@@ -6,16 +6,17 @@ As of: 2026-12-26 09:34 (main loop; v1.9.0 is public since 2026-12-26 09:31, tag
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
+| laz-3000 row S1 on the PC, three tries | runs/p30/states/s1.log | main | the log ends with a verdict or "no quiet run" |
 | laz-3000 rows O1 and S1 wait for a quiet Mac | runs/p30/o1q, runs/p30/s1q | main | out.log of each has its rc line |
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.
-1. Clean-up through ClearCache, own project only: the rows of docs/storage/unused.tsv. Keep core-180, rel31, p30s, runs/release, runs/p25/devcore-mac, runs/p30/core-lazpy6 and D:/lazpy/p17/pc/fixture-v1.6.0. Copy C:/lazpy/w/p31/runs/release-fixtures/v1.9.0 out before that folder goes.
+1. Clean-up through ClearCache, own project only (scan.py --only running since 09:37, list and log in the session's scratchpad; dry run first, then --apply): the rows of docs/storage/unused.tsv. Keep core-180, rel31, p30s, runs/release, runs/p25/devcore-mac, runs/p30/core-lazpy6 and D:/lazpy/p17/pc/fixture-v1.6.0. Copy C:/lazpy/w/p31/runs/release-fixtures/v1.9.0 out before that folder goes.
 2. laz-3000: row O1, what the call log costs, on a quiet Mac; it also gives M1 of laz-1900.
 3. The next version (laz-2590): row S1 on a quiet machine, then merge `p30-states` (35279b2a). It needs new cores and all release tests.
 
 ## Waiting on Guy (only what blocks a step above)
-- May the two leftover PowerShell searches on the PC be stopped (PID 22344 and 23048, both from an earlier session of this project, running since 2026-12-24)? They use two full cores and make every speed test on the PC "loaded". Recommended: yes.
+- Nothing.
 
 ## Pointers
 - Items: docs/status/lazpy/1-in-progress/ (500, 1900, 3000); the release: docs/status/lazpy/5-done/3100-phase-31-release-1-9-0.md; a fault in a release: docs/plans/phase-27.md section 8, "After publishing"
