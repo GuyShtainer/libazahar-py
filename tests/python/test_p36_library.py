@@ -5,7 +5,12 @@ A stand-in takes the place of the Emulator. It writes what a save writes and lea
 """
 from __future__ import annotations
 
+import json
+import os
+import shlex
 import shutil
+import subprocess
+import sys
 import threading
 from pathlib import Path
 from types import SimpleNamespace
@@ -13,7 +18,7 @@ from types import SimpleNamespace
 import pytest
 
 from libazahar import StateLibrary, _links, _live_win, library
-from libazahar.errors import ArgumentError, HostError, StateError
+from libazahar.errors import ArgumentError, GuestError, HostError, StateError
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -27,11 +32,14 @@ class Fake:
     on_save = staticmethod(lambda emu, path: None)
     on_proof = staticmethod(lambda emu: None)
     pictures: dict = {}
+    fixed: dict = {}
 
     def __init__(self, app, workdir, *, core, sd_links=(), sd_seed=None, fixed_ids=True, state=None):
         self.name = Path(workdir).name
-        self.sd = Path(workdir) / "sdmc"
-        Path(workdir).mkdir(parents=True, exist_ok=True)
+        self.sd = Path(workdir) / "sys" / "Azahar" / "sdmc"
+        self.sd.parent.mkdir(parents=True, exist_ok=True)
+        if state is None:
+            Fake.fixed[self.name] = fixed_ids
         (Path(workdir) / "host.log").write_text("the log of the stand-in\n")
         if state is not None:
             shutil.copytree(f"{state}.sd", self.sd)
@@ -50,7 +58,9 @@ class Fake:
         return False
 
     def do(self, line, stop_on_fault=True):
-        Fake.on_step(self, line)
+        stopped = Fake.on_step(self, line)
+        if stopped:
+            return SimpleNamespace(stopped_by=stopped)
         words = line.split()
         if "until" in words:
             at = words.index("until")
@@ -74,8 +84,7 @@ class Fake:
         assert Path(path).is_file()
 
     def run(self, frames, stop_on_fault=True):
-        Fake.on_proof(self)
-        return SimpleNamespace(stopped_by="frames")
+        return SimpleNamespace(stopped_by=Fake.on_proof(self) or "frames")
 
     def stats(self):
         return SimpleNamespace(core_version="fake-1")
@@ -95,6 +104,7 @@ def stand_in(monkeypatch, tmp_path):
     Fake.on_save = staticmethod(lambda emu, path: None)
     Fake.on_proof = staticmethod(lambda emu: None)
     Fake.pictures = {}
+    Fake.fixed = {}
     return core
 
 
@@ -289,13 +299,17 @@ def test_l2_every_reason_an_old_state_has(tmp_path, stand_in, monkeypatch):
                         "c": "the seed changed"}
     (seed / ".hidden").unlink()
 
-    behind = tmp_path / "behind"
+
+def test_l2_a_seed_follows_its_symlinks(tmp_path):
+    file = project(tmp_path)
+    seed, behind = file.parent / "seed", tmp_path / "behind"
     behind.mkdir()
     (behind / "file").write_text("one")
     try:
         (seed / "linked").symlink_to(behind, target_is_directory=True)
-    except OSError:                     # Windows without the right to make links: everything above has run
+    except OSError:                     # Windows without the right to make links
         pytest.skip("this system cannot make symlinks")
+    lib = StateLibrary(file)
     lib.make()
     assert why(lib)["a"] == ""
     (behind / "file").write_text("two!")
@@ -370,7 +384,7 @@ def test_l3_parents_come_first_whatever_the_file_order(tmp_path):
            "[other]\nshows = x\nsteps = wait 1\n[mum]\nshows = x\nsteps = wait 1\n"
     lib = StateLibrary(project(tmp_path, text))
     assert results(lib.make(["kid"])) == [("mum", "made"), ("kid", "made")]
-    assert results(lib.make(["kid"])) == [("kid", "fresh")]
+    assert results(lib.make("kid")) == [("kid", "fresh")]          # one name, not its letters
     with pytest.raises(ArgumentError, match="no state 'nobody'"):
         lib.make(["nobody"])
 
@@ -544,3 +558,131 @@ def test_l7_no_room_on_windows_ends_the_making_and_keeps_the_state(tmp_path, mon
     from libazahar._cli import main
     assert main(["states", "make", str(file), "a", "--force"]) == 13
     assert Fake.made == [] and folder_bytes(states / "a") == old
+
+
+# ---- the safety code ----
+def test_l4_a_work_folder_that_cannot_be_cleared_fails_the_state(tmp_path, monkeypatch):
+    file = project(tmp_path)
+    work = file.parent.resolve() / "states" / ".work" / "c"
+    (work / "sys").mkdir(parents=True)
+    real = shutil.rmtree
+    monkeypatch.setattr(shutil, "rmtree", lambda path, *a, **k: None if Path(path) == work else real(path, *a, **k))
+    done = StateLibrary(file).make(["c"])
+    assert results(done) == [("c", "failed")] and "is in use and cannot be cleared" in done[0].why
+    assert Fake.made == [] and not (file.parent / "states" / "c").exists()
+
+
+def test_l4_a_stop_an_error_and_a_written_link_fail_the_state(tmp_path):
+    file = project(tmp_path)
+    states = file.parent / "states"
+    lib = StateLibrary(file)
+    lib.make(["c"])
+    old = folder_bytes(states / "c")
+
+    def raising(exc):
+        def hook(*_):
+            raise exc
+        return hook
+
+    for name, hook, expected in (
+            ("on_step", lambda emu, line: "fault", "steps line 1: the app stopped (fault)"),
+            ("on_step", lambda emu, line: "guest_exited", "steps line 1: the app stopped (guest_exited)"),
+            ("on_step", raising(GuestError("planted")), "steps line 1: the app stopped (guest_error)"),
+            ("on_proof", lambda emu: "fault", "the new state was loaded and the app stopped (fault)"),
+            ("on_proof", raising(GuestError("planted")), "planted"),
+            ("on_save", raising(StateError("cannot leave g out: the app wrote to it")),
+             "the app wrote to it; keep what the app writes in another file")):
+        setattr(Fake, name, staticmethod(hook))
+        done = lib.make(["c"], force=True)
+        assert results(done) == [("c", "failed")] and expected in done[0].why, done
+        assert folder_bytes(states / "c") == old
+        setattr(Fake, name, staticmethod(lambda *a: None))
+
+
+def test_l5_a_swap_that_cannot_finish_keeps_the_old_state(tmp_path, monkeypatch):
+    file = project(tmp_path)
+    states = file.parent / "states"
+    lib = StateLibrary(file)
+    lib.make(["c"])
+    old = folder_bytes(states / "c")
+    monkeypatch.setattr(library, "RENAME_TRIES_S", 0.0)
+    real = os.rename
+
+    def no_new(source, dest):               # the new folder cannot take the place: the old one is put back
+        if Path(source).name == ".new-c":
+            raise OSError("planted")
+        real(source, dest)
+
+    def nothing_in(source, dest):           # and the put-back fails too: .old-c stays
+        if Path(dest).name == "c":
+            raise OSError("planted")
+        real(source, dest)
+
+    def interrupted(source, dest):          # Ctrl-C right after the new folder took its place
+        real(source, dest)
+        if Path(source).name == ".new-c":
+            raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "rename", no_new)
+        done = lib.make(["c"], force=True)
+        assert results(done) == [("c", "failed")] and "is in use" in done[0].why
+        assert folder_bytes(states / "c") == old
+        patch.setattr(os, "rename", nothing_in)
+        assert results(lib.make(["c"], force=True)) == [("c", "failed")]
+        assert not (states / "c").exists() and folder_bytes(states / ".old-c") == old
+        with pytest.raises(HostError, match="cannot repair the library folder"):
+            lib.make(["c"])
+        assert folder_bytes(states / ".old-c") == old
+    assert results(lib.make(["c"])) == [("c", "fresh")] and folder_bytes(states / "c") == old
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "rename", interrupted)
+        with pytest.raises(KeyboardInterrupt):
+            lib.make(["c"], force=True)
+    assert results(lib.make(["c"])) == [("c", "fresh")] and not (states / ".old-c").exists()
+
+
+def test_l5_repair_beside_a_half_or_a_foreign_folder(tmp_path):
+    file = project(tmp_path)
+    states = file.parent / "states"
+    lib = StateLibrary(file)
+    lib.make(["c"])
+    old = folder_bytes(states / "c")
+    (states / "c").rename(states / ".old-c")
+    (states / "c").mkdir()                                  # half a state: no record.json
+    (states / "c" / "state").write_bytes(b"half")
+    assert results(lib.make(["c"])) == [("c", "fresh")] and folder_bytes(states / "c") == old
+    (states / "c").rename(states / ".old-c")
+    (states / "c").mkdir()
+    (states / "c" / "mine.txt").write_bytes(b"somebody's")
+    assert results(lib.make(["c"])) == [("c", "failed")]
+    assert folder_bytes(states / ".old-c") == old and folder_bytes(states / "c") == {"mine.txt": b"somebody's"}
+
+
+def test_l1_the_switches_reach_the_emulator(tmp_path):
+    lib = StateLibrary(project(tmp_path))
+    lib.make(["c"])
+    assert Fake.fixed == {"c": True}
+    text = THREE.replace("seed = seed\n", "seed = seed\nfixed_ids = no\n")
+    (tmp_path / "project" / "states.ini").write_text(text)
+    StateLibrary(tmp_path / "project" / "states.ini").make(["c"])
+    assert Fake.fixed == {"c": False}
+
+
+def test_l1_app_folder_and_json_on_the_command_line(tmp_path, capsys):
+    from libazahar._cli import main
+    file = project(tmp_path)
+    app, folder = tmp_path / "another app.3dsx", tmp_path / "elsewhere"
+    app.write_bytes(b"app two")
+    given = [str(file), "--app", str(app), "--folder", str(folder)]
+    assert main(["states", "make", *given, "c", "--json"]) == 0
+    reply = json.loads(capsys.readouterr().out)
+    assert reply["ok"] is True and [(s["name"], s["result"]) for s in reply["states"]] == [("c", "made")]
+    assert (folder / "c" / "state").is_file() and not (file.parent / "states").exists()
+    assert main(["states", "list", *given, "--json"]) == 0
+    reply = json.loads(capsys.readouterr().out)
+    assert [s["fresh"] for s in reply["states"]] == [False, False, True] and reply["not_in_the_file"] == []
+    with pytest.raises(StateError) as caught:
+        StateLibrary(file, app=app, folder=folder).path("a")
+    quoted = subprocess.list2cmdline([str(app)]) if sys.platform == "win32" else shlex.quote(str(app))
+    assert f" --app {quoted} " in str(caught.value) and quoted != str(app)

@@ -4,7 +4,7 @@ It keeps a frame counter, writes tiny PNGs, remembers ``frame_total`` in saved s
 ``host.log`` per run. Environment (read at run time): ``LAZ_FAKE_STOP`` = ``fault`` | ``guest_exited`` | ``sd_text`` (only with a stop file) (the run stops
 there) | ``guest_error`` | ``host_timeout`` (the run advances to ``LAZ_FAKE_AT``, then raises GuestError, carrying its
 RunResult, or HostTimeout) | ``host_error`` (the run advances to ``LAZ_FAKE_AT``, then raises HostError) | ``film_error`` (while a film is on the run goes on to ``LAZ_FAKE_AT``, then the film fails) | ``film_end`` (the run ends as without it, by a stop text at ``LAZ_FAKE_AT`` too, runs ``LAZ_FAKE_TAIL`` drain frames, then the film fails) | ``raise:TEXT`` (a plain RuntimeError), ``LAZ_FAKE_BOOT_FAIL`` = 1 (the boot raises BootError), ``LAZ_FAKE_AT`` = the batch frame it stops at (default 1), ``LAZ_FAKE_BOOT_S`` = boot delay seconds,
-``LAZ_FAKE_RUN_S`` = seconds each run takes, ``LAZ_FAKE_RUN_TOUCH`` = a file written when a run starts (before that delay), ``LAZ_FAKE_DRAIN`` = the k (frames) a save-state drains, ``LAZ_FAKE_BREAK_AT`` = the batch frame a run stops at while a
+``LAZ_FAKE_RUN_S`` = seconds each run takes, ``LAZ_FAKE_RUN_TOUCH`` = a file written when a run starts (before that delay), ``LAZ_FAKE_DRAIN`` = the k (frames) a save-state drains, ``LAZ_FAKE_SAVE_REFUSE`` = 1 (the save drains, then raises StateError), ``LAZ_FAKE_BREAK_AT`` = the batch frame a run stops at while a
 breakpoint is set (one stop per ``breakpoints.add``; lane P's names: ``regs``, ``step``, ``breakpoints``, ``watchpoints``). ``memory.read`` is a stub (see FakeMemory).
 The small controls of phase 25 go through the real ``_controls`` to ``_control``, which keeps their state (two cheats,
 ``one`` and ``two``) and notes every change in ``calls.json``; ``LAZ_FAKE_NO_CYCLES`` = 1 plays a core without ``cycles``.
@@ -544,6 +544,8 @@ class FakeEmu:
             self.note("leave_links_out", [link.place for link in self._links])
         k = int(os.environ.get("LAZ_FAKE_DRAIN", "0"))        # the frames a real save-state drains (k)
         self.frame_total += k
+        if os.environ.get("LAZ_FAKE_SAVE_REFUSE") == "1":
+            raise StateError("planted: the save is refused after its drain")
         Path(path).write_text(str(self.frame_total))
         return SaveInfo(path=Path(path), k=k, frame_total=self.frame_total)
 

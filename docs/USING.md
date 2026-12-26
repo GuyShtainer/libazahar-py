@@ -34,6 +34,12 @@ The call log, the draw list, the live verbs `calls` and `draws`, `set calls=` an
 `NeedsLazpyCore`. v1.8.0's host refuses a lazpy.7 core, so use the 1.9.0 Python and host with it. They have been tried
 on a Mac and one Windows PC with this project's own test app; Linux not yet; no real 3DS. The
 sections say what is not tested.
+1.10.0 adds no call. The additions of 1.11.0 (`Emulator.do` and `run --steps`, `sd_links=` and `leave_links_out`,
+`fixed_ids`; sections 2a, 2b, 10 and 10a) are promised from 1.11.0.
+The library of saved states (`StateLibrary`, the fields of `StateStatus` and `MadeState` in `libazahar.library`, the
+`states` command and its INI file; section 10), `args=` (section 10a) and `live start --fixed-ids` and
+`--leave-links-out` (section 2b) are new in 1.12.0 and promised from 1.12.0. They need no new core; `args=` needs the
+lazpy core. They have been tried on a Mac; Linux not yet; no real 3DS.
 
 ## 1. Install
 
@@ -1008,7 +1014,8 @@ or a path into the app makes every state old at each build: correct, but slow.
 old one, loaded and run for 60 frames, and only then takes its place. The reason is printed, for example `steps line 1:
 READY did not come in app/log.txt`, `steps line 2: the app stopped (guest_error)`, or `steps line 1: READY is already in
 app/log.txt: name a word that comes later` (a child's card starts with its parent's log, so its `until` needs a later
-word). The children of a failed state are `skipped`; other states go on. `<folder>/.work/<name>/` keeps `host.log` and the
+word). The children of a failed state are `skipped`; other states go on. A core file that is not there also fails the
+state (`the core is not there: ...`, exit 1), unlike a missing app, seed or source (exit 2). `<folder>/.work/<name>/` keeps `host.log` and the
 last picture. A folder `<folder>/<name>` that holds files other than a state's is never replaced.
 
 A rebuilt app can lead the same steps to another screen. An `until` line catches that; otherwise `make` only compares the
@@ -1021,6 +1028,10 @@ with `HostError`. There is no lock for readers: do not `--force` or rebuild whil
 **On disk** there is one copy of each state, `<folder>/<name>/` with `state`, `state.sd/`, `state.meta` or `state.links`,
 `state.png` and `record.json`. Nothing deletes a state whose section you removed. On Windows each boot first makes the
 memory check of `live start`, and a folder with an open file in it cannot be replaced (`... is in use`).
+
+If a swap of an old and a new state was cut off, the next `make` finishes or undoes it first. While it cannot (a program
+still holds a file open), every `make` in that folder ends with `cannot repair the library folder ...` (exit 13), for
+the other states too. Nothing is lost: close what holds the folder and run `make` again.
 
 **Never do this.**
 
@@ -2640,7 +2651,7 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `reset()`: the core's own reset (section 10b); waits up to `boot_timeout`; frame counters keep counting; a shot before the next frame raises `HostError`; a failed reload raises `BootError` and ends the instance.
   - `stats()`: a `Stats` snapshot. `close()`: stop the worker.
 - `Pool(n, app, root, **emulator_kwargs)`: `submit`, `map`, `close`; section 13.
-- `StateLibrary(file, app=None, folder=None)`: the states of one INI file (section 10, "A library of states"; from 1.12.0). `app` (a read-only `Path`); `status()` returns a tuple of `StateStatus` in file order (`name`, `shows`, `parent`, `fresh`, `why`, `path`, `picture`, `made`; `picture` and `made` are None until the state was made); `make(names=None, *, force=False, report=None)` returns a tuple of `MadeState` (`name`, `result`: `made`, `fresh`, `failed` or `skipped`, `why`, `seconds`, `picture_changed`), and `report` is called with each; `path(name, make=False)` returns the state file. `StateStatus` and `MadeState` are in `libazahar.library`.
+- `StateLibrary(file, app=None, folder=None)`: the states of one INI file (section 10, "A library of states"; from 1.12.0). `app` (a read-only `Path`); `status()` returns a tuple of `StateStatus` in file order (`name`, `shows`, `parent`, `fresh`, `why`, `path`, `picture`, `made`; `picture` and `made` are None until the state was made); `make(names=None, *, force=False, report=None)` returns a tuple of `MadeState` (`name`, `result`: `made`, `fresh`, `failed` or `skipped`, `why`, `seconds`, `picture_changed`), and `report` is called with each; `path(name, make=False)` returns the state file. `StateStatus` and `MadeState` are in `libazahar.library`; their fields are under the 1.x promise (fields may be added, none renamed or removed).
 - `Wireless(copies, *, step=1)`: a local wireless link between 2 to 8 open copies; `Wireless.open(app, workdirs, *, each, step, **emulator_kwargs)` boots and joins them. `copies`, `run(frames, *, inputs, shots, timeout)` (`inputs` and `shots` are dicts keyed by copy; `timeout` is as in `Emulator.run`), `close()`; context manager; needs core lazpy.5 (section 12g).
 - `WirelessResult`: what one `Wireless.run` did: `frames` (whole steps), `stopped_by`, `stopped` (a copy's index or None), `packets` (a tuple of `(frame, copy, bytes)` in delivery order, `copy` the sender), `shots` (`shots[copy][frame]` is a `Shot`).
 - `Buttons`: the button bits (libctru names plus `UP`, `DOWN`, `LEFT`, `RIGHT`); a value is the whole held mask. `Touch(x, y)` and `Touch.up`: the touch point; `Circle(x, y)`: the circle pad; `CStick(x, y)`: the C-stick; `Motion(accel_x, accel_y, accel_z, gyro_x, gyro_y, gyro_z)`: accelerometer in milli-g (lying flat `accel_z=-1000`, the default) and gyroscope in milli-degrees per second, held until changed, reaches the guest only with `Emulator(motion=True)`; the accel is exact, the gyro is scaled by the core from the host's frame time (section 6b); `MemoryFault`: `addr`, `pc` (approximate), `kind`, `size`, `frame`, `count`. `Buttons.HOME` (`1 << 12`) needs `Emulator(home=True)`.

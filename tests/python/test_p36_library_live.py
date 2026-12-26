@@ -100,7 +100,7 @@ def test_l8_two_states_are_made_kept_and_made_again(host_paths, tmp_path, monkey
     assert "NEVERSAID did not come" in done[1].why
     assert (states / "menu" / "record.json").read_bytes() == old
     assert (states / ".work" / "menu" / "host.log").is_file()
-    assert not (states / ".work" / "menu" / "sdmc").exists()
+    assert not (states / ".work" / "menu" / "sys").exists()
     with pytest.raises(StateError, match="the recipe changed"):
         lib.path("menu")
     file.write_text(INI)
