@@ -18,9 +18,11 @@ Then the release route of phase 31. The push and the publishing need Guy's own w
 ## Evidence
 - 2026-12-26 14:37 opened. Guy, 2026-12-26: "Than why did you stop?", and earlier the same day: keep working until the backlog is done. Row S1 passed (laz-2590). `p30-states` joins `main` without a conflict (trial merge).
 - 2026-12-26 14:37 the planner runs (opus, brief `runs/p32/brief-plan.md`); it writes phase 32's plan file.
+- 2026-12-26 14:42 the plan is written, Rev 0 (`docs/plans/phase-32.md`): packing level 1, core lazpy.8, ABI 13 and protocol 10 stay. Its one review runs (opus, result `runs/p32/plan-review.md`).
+- 2026-12-26 14:42 step 0a done: the PC fixture v1.9.0 is copied to D:/lazpy/p32/fixture-v1.9.0, 6 files with equal sums.
 
 ## Pointers
-- Plan section: not written yet (phase 32's own file in docs/plans); what 0037 is: `docs/plans/roadmap-3.md` section 4.2
+- Plan section: `docs/plans/phase-32.md`; what 0037 is: `docs/plans/roadmap-3.md` section 4.2
 - Review: none yet
 
 ## Lessons and notes
