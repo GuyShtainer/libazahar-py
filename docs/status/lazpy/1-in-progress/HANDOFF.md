@@ -6,6 +6,7 @@ As of: 2026-12-26 09:34 (main loop; v1.9.0 is public since 2026-12-26 09:31, tag
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
+| laz-3000 rows O1 and S1 wait for a quiet Mac | runs/p30/o1q, runs/p30/s1q | main | out.log of each has its rc line |
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.
