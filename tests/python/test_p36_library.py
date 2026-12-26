@@ -292,7 +292,10 @@ def test_l2_every_reason_an_old_state_has(tmp_path, stand_in, monkeypatch):
     behind = tmp_path / "behind"
     behind.mkdir()
     (behind / "file").write_text("one")
-    (seed / "linked").symlink_to(behind, target_is_directory=True)
+    try:
+        (seed / "linked").symlink_to(behind, target_is_directory=True)
+    except OSError:                     # Windows without the right to make links: everything above has run
+        pytest.skip("this system cannot make symlinks")
     lib.make()
     assert why(lib)["a"] == ""
     (behind / "file").write_text("two!")
