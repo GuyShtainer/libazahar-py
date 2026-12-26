@@ -23,6 +23,7 @@ The route of phase 27 with 1.9.0's numbers. The push of the branch and the publi
 - 2026-12-26 00:37 The audit's look at 0037: it must add its change notice in savestate.cpp itself, needs a licence line in its header and its row in core/README.md. Handed to the agent on `p30-states`; the final patch gets one more legal look before the release core is built.
 - 2026-12-26 02:14 Second legal look (same report, "Second look"): the final 0037 (35279b2a) may be merged and pushed, no blocker. If it goes in: "two copies less" instead of "one copy less", files a little larger (packing level 1), and only speed numbers of this form. `p31` texts now say the new tests passed on both machines (63d1dd62). Test apps of 1.9.0 built from `p31` into runs/p31/apps (16 files, sums checked). The PC has the v1.8.0 fixture and the old cores 2 and 4.
 - 2026-12-26 04:02 `main` holds everything of 1.9.0 (2384c84a). Order for the push: Guy's yes needs review, full tests AND legal check first, so the Mac core, the gates and the full suite come before the push, not beside it as in phase 27. The legal look also covers the commits of `main` that the audit did not see.
+- 2026-12-26 04:04 C = d188d0ea. The Mac release core builds in `.claude/worktrees/rel31` (started 04:02, own `dl/azahar-src`, the other `dl` folders linked). Host of C: make, check, test-version, test-host, mic-gate all pass. runs/p31/gates-mac.sh now takes the patched tree of rel31 and the venv in runs/p22 (the system Python has no capstone).
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-3.md` section 5

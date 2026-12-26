@@ -7,6 +7,7 @@ As of: 2026-12-25 18:07 (main loop; v1.8.0 is public since 2026-12-25 13:39, tag
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-3100 Mac release core of 1.9.0, then its gates and the full suite | .claude/worktrees/rel31, runs/p31 | main | build.exit 0, gates-mac BAD=0 |
+| laz-3100 third legal look, what main adds to the audited branch (opus, reads only) | main d188d0ea | a4e8481497a39af5f | section "Third look" in /tmp/libazahar-py-p31-audit-source.md |
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.
