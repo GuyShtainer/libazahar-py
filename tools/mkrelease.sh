@@ -24,13 +24,13 @@
 # --host-mac-local (only with --host-artifact-mac) says in SOURCE.md that the macOS host was built here and has no attestation.
 # LAZ_INHERIT_BASE=<url> replaces the v1.0.0 page (tests, file://); the pinned digests still apply.
 #
-# Carry mode (a release whose core is v1.6.0's; needs git, curl, zip's unzip, shasum or sha256sum):
-#   mkrelease.sh --inherit v1.6.0 --out DIR --host-artifact-win DIR --host-artifact-mac DIR [--host-mac-local]
-# Nothing is built. Ten files are v1.6.0's, byte for byte: both core zips, both notices, the build tarball, the source,
-# OpenSSL, system-archive and mingw tarballs and testapp.3dsx. v1.6.0's SHA256SUMS is checked against the pinned digest
-# V1_6_0_SHA256SUMS, then v1.6.0's SOURCE.md and each of the ten against its line. New: the two host zips, SOURCE.md and
-# SHA256SUMS. Refused unless core/, NOTICES.md and the files of tools/build-files.txt (test-linux.yml apart) are the same at
-# HEAD as at the tag v1.6.0. --host-mac-local says in SOURCE.md that the macOS host was built here and has no attestation.
+# Carry mode (a release whose core is the carried release's, CARRY_TAG below; needs git, curl, zip's unzip, shasum or sha256sum):
+#   mkrelease.sh --inherit <CARRY_TAG> --out DIR --host-artifact-win DIR --host-artifact-mac DIR [--host-mac-local]
+# Nothing is built. Ten files are the carried release's, byte for byte: both core zips, both notices, the build tarball, the
+# source, OpenSSL, system-archive and mingw tarballs and testapp.3dsx. Its SHA256SUMS is checked against the pinned digest
+# CARRY_SUMS_SHA256, then its SOURCE.md and each of the ten against its line. New: the two host zips, SOURCE.md and
+# SHA256SUMS. Refused unless core/, NOTICES.md and the files of tools/build-files.txt are the same at HEAD as at the tag
+# CARRY_TAG. --host-mac-local says in SOURCE.md that the macOS host was built here and has no attestation.
 # The tag rule and LAZ_INHERIT_BASE are as in inherit mode.
 #
 # The prebuilt host zips (v1.3.0 and later; all modes): --host-artifact-win DIR and --host-artifact-mac DIR each name the
@@ -42,8 +42,9 @@ set -eu
 
 # the GitHub digest of v1.0.0's SHA256SUMS: the anchor of everything inherited
 V1_0_0_SHA256SUMS=288c2a257948498bb5c0f4e56a582ee311fd6654aa523b51fc85876e5ce19bec
-# the same anchor of carry mode: the digest of v1.6.0's SHA256SUMS
-V1_6_0_SHA256SUMS=fa67c53cd168f7436797b33f20c6a4eb8705255f83a63c31e12783e173e0b6ce
+# carry mode: the release whose core is carried over, and the digest of its SHA256SUMS
+CARRY_TAG=v1.10.0
+CARRY_SUMS_SHA256=54e3c8e22702ae75126cc7dd676d8e5435628784982b39ba51581144f9b9cd79
 
 # citra_system_archives snapshot, commit f470e0c9d341db73b8a24880295d2eab4cd81660 (our own downloaded bytes)
 SNAP_SHA=faada632bdad4f5d437998aa1ce20a72715e55999387538b7f3ee6aca135d7a3
@@ -52,7 +53,7 @@ NEWLIB_SHA=f3afe48e4bc6ed8466a42e9dacb6be1d8f9cbf5aac15cb8e474a5ccde8b40ef6
 
 usage() { echo "usage: $0 <tag> [--host-artifact-win DIR] [--host-artifact-mac DIR]   (for example v1.0.0)
        $0 --inherit v1.0.0 --win-artifact DIR --out DIR [--no-runtime-source] [--host-artifact-win DIR] [--host-artifact-mac DIR [--host-mac-local]]
-       $0 --inherit v1.6.0 --out DIR --host-artifact-win DIR --host-artifact-mac DIR [--host-mac-local]" >&2; exit 2; }
+       $0 --inherit $CARRY_TAG --out DIR --host-artifact-win DIR --host-artifact-mac DIR [--host-mac-local]" >&2; exit 2; }
 INHERIT=""; WINART=""; WOUT=""; NO_RT=0; TAG=""; HOST_WIN_DIR=""; HOST_MAC_DIR=""; MAC_LOCAL=0
 if [ "${1:-}" = --inherit ]; then
   while [ $# -gt 0 ]; do
@@ -68,7 +69,7 @@ if [ "${1:-}" = --inherit ]; then
     esac
   done
   [ -n "$INHERIT" ] && [ -n "$WOUT" ] || usage
-  if [ "$INHERIT" = v1.6.0 ]; then
+  if [ "$INHERIT" = "$CARRY_TAG" ]; then
     [ -z "$WINART" ] && [ "$NO_RT" -eq 0 ] && [ -n "$HOST_WIN_DIR" ] && [ -n "$HOST_MAC_DIR" ] || usage
   else
     [ -n "$WINART" ] || usage
@@ -227,7 +228,7 @@ win_release() {
   echo "SHA256SUMS sha256 $(sha_of "$OUT/SHA256SUMS")"
 }
 
-# ---- carry mode: the core is v1.6.0's, so its ten files are copied; only the host zips, SOURCE.md and SHA256SUMS are new --
+# ---- carry mode: the core is the carried release's, so its ten files are copied; only the host zips, SOURCE.md and SHA256SUMS are new --
 carry_release() {
   case "$WOUT" in /*|?:*) OUT=$WOUT ;; *) OUT="$ROOT/$WOUT" ;; esac
   TAG=$(basename "$OUT")
@@ -236,7 +237,7 @@ carry_release() {
   [ -f tools/build-files.txt ] || die "tools/build-files.txt is missing"
   git rev-parse -q --verify "refs/tags/$INHERIT" >/dev/null || die "tag $INHERIT is not in this clone (git fetch --tags)"
   # shellcheck disable=SC2046  # intentional split: one repo path per line, none with a space
-  git diff --quiet "$INHERIT" HEAD -- core NOTICES.md $(tr -d '\r' < tools/build-files.txt) ':!.github/workflows/test-linux.yml' \
+  git diff --quiet "$INHERIT" HEAD -- core NOTICES.md $(tr -d '\r' < tools/build-files.txt) \
     || die "core/, NOTICES.md or a build file differs from $INHERIT: its core cannot be carried over"
   AZTAG=$(pin AZAHAR_TAG); REV=$(pin LAZPY_REV); OSV=$(pin OPENSSL_VERSION)
   MAC_ZIP="azahar_lazpy_libretro-$AZTAG-lazpy.$REV-macos-arm64.zip"
@@ -253,14 +254,14 @@ carry_release() {
   if [ -z "${LAZ_INHERIT_BASE:-}" ]; then echo "note   inherited assets come from the live $INHERIT release page"; else echo "note   LAZ_INHERIT_BASE is set: a stand-in page, not the live release (a real run leaves it unset)"; fi
   rm -rf "$OUT" "$INH"; mkdir -p "$OUT" "$INH"
   curl -fsSL --retry 2 -o "$INH/SHA256SUMS" "$BASE/SHA256SUMS" || die "download failed: $BASE/SHA256SUMS"
-  [ "$(sha_of "$INH/SHA256SUMS")" = "$V1_6_0_SHA256SUMS" ] || die "v1.6.0's SHA256SUMS does not match V1_6_0_SHA256SUMS"
-  echo "ok     v1.6.0 SHA256SUMS matches the pin"
+  [ "$(sha_of "$INH/SHA256SUMS")" = "$CARRY_SUMS_SHA256" ] || die "$INHERIT's SHA256SUMS does not match CARRY_SUMS_SHA256"
+  echo "ok     $INHERIT SHA256SUMS matches the pin"
   for name in SOURCE.md $TEN; do
     _line=$(grep -c "^[0-9a-f]\{64\}  $name\$" "$INH/SHA256SUMS" || true)
-    [ "$_line" -eq 1 ] || die "v1.6.0's SHA256SUMS has $_line line(s) for $name"
+    [ "$_line" -eq 1 ] || die "$INHERIT's SHA256SUMS has $_line line(s) for $name"
     _want=$(sed -n "s/^\([0-9a-f]\{64\}\)  $name\$/\1/p" "$INH/SHA256SUMS")
     curl -fsSL --retry 2 -o "$INH/$name" "$BASE/$name" || die "download failed: $BASE/$name"
-    [ "$(sha_of "$INH/$name")" = "$_want" ] || die "$name does not match v1.6.0's SHA256SUMS line"
+    [ "$(sha_of "$INH/$name")" = "$_want" ] || die "$name does not match $INHERIT's SHA256SUMS line"
     echo "ok     $name"
   done
   for name in $TEN; do cp "$INH/$name" "$OUT/$name"; done
@@ -277,10 +278,10 @@ carry_release() {
   echo "SHA256SUMS sha256 $(sha_of "$OUT/SHA256SUMS")"
 }
 
-# carry mode's SOURCE.md: both cores are v1.6.0's; the test app's section is v1.6.0's own, word for word
+# carry mode's SOURCE.md: both cores are the carried release's; the test app's section is that release's own, word for word
 carry_source_md() {
   _app=$(awk '/^## /{p = ($0 == "## `testapp.3dsx`")} p' "$INH/SOURCE.md")
-  [ -n "$_app" ] || die "v1.6.0's SOURCE.md has no testapp.3dsx section"
+  [ -n "$_app" ] || die "$INHERIT's SOURCE.md has no testapp.3dsx section"
   _core="The same bytes as release $INHERIT (inherited, not rebuilt)."
   _src="\`$BUILD_ASSET\` (the patches, pins, options and build script of both builds), \`$SRC_ASSET\`, \`$OSSL_ASSET\`"
   echo "# SOURCE"
@@ -437,7 +438,7 @@ make_core_zip() {
   (cd "$STG/zip" && zip -X -9 -q "$_abs" COPYING-azahar.txt LICENSE NOTICES.md SOURCE.md azahar_lazpy_libretro.dylib build.inputs)
 }
 
-if [ "$INHERIT" = v1.6.0 ]; then carry_release; exit 0; fi
+if [ "$INHERIT" = "$CARRY_TAG" ]; then carry_release; exit 0; fi
 if [ -n "$INHERIT" ]; then win_release; exit 0; fi
 
 CORE="${LAZ_REL_CORE:-build-core/azahar_lazpy_libretro.dylib}"
