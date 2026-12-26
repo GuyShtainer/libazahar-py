@@ -170,3 +170,12 @@ def test_v2_the_old_verbs_work_on_an_older_holder(cli, tmp_path: Path, monkeypat
     assert cli("live", "do", "old", "wait 2", "--embed", "none")[0] == 0
     assert save(cli, "old", tmp_path / "p.state")["ok"]
     assert cli("live", "set", "old", "battery=1")[0] == 0
+
+
+def test_v1_a_refused_save_that_ran_frames_says_not_exact(cli, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LAZ_FAKE_DRAIN", "3")
+    monkeypatch.setenv("LAZ_FAKE_SAVE_REFUSE", "1")
+    folder = started(cli, "no-save")
+    code, reply = cli("live", "save-state", "no-save", tmp_path / "p.state", "--embed", "none")
+    assert code != 0 and "planted" in reply["error"]["message"], reply
+    assert "was refused, drain frames 4..6 not exact" in (folder / "recipe-1.txt").read_text()

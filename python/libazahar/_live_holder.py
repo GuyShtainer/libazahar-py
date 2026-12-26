@@ -1486,7 +1486,14 @@ class Holder:
         switch = bool(self.session.get("leave_links_out"))      # both: a session without it saves as 1.11.0 did
         linked = self.emu._links if switch else ()
         leave = {"leave_links_out": True} if linked else {}
-        info = self.emu.save_state(path, timeout=_state_timeout(args), **leave)
+        try:
+            info = self.emu.save_state(path, timeout=_state_timeout(args), **leave)
+        except Exception:
+            ran = self._session_frame() - before            # a refusal after the drain: those frames ran all the same
+            if ran > 0:
+                self.recipe.comment(f"save-state {path} was refused, drain frames {before + 1}..{before + ran} not exact")
+                self._flush_recipe()
+            raise
         self.recipe.comment(f"save-state {info.path} k={info.k} drain frames {before + 1}..{before + info.k} not exact")
         self._flush_recipe()
         if info.k:
