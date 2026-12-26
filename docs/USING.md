@@ -1457,6 +1457,13 @@ with Emulator("app.3dsx", "runs/back", rewind=Rewind(every=120)) as emu:
 - **Cost** with the small test app and `every=600`, on a Mac with some other load: 0.4 to 0.5 s and 0.25 to 0.37 MB a point, about 700
   frames a second instead of 2700, and 1.2 s to go back 300 frames. Loaded PC and a large app: `docs/research/phase-19-measurements.md`.
   The defaults `every=600, keep=20` are a first choice.
+- **Lighter points (core lazpy.8).** A state is written into one buffer that starts at about the size of the last one
+  and is packed in one piece, with two copies less than before. There is nothing to switch on, and the file format is
+  Azahar's own. Saving a state is faster. On one quiet Windows PC, with development builds of the core, saving a state
+  to a file took 0.32 s instead of 0.65 s in a large 3D scene, and 0.21 s instead of 0.47 s in this project's 3D test
+  app. The state files were 9 % and 7 % larger. Loading changed little: 0.73 s instead of 0.81 s in the large scene,
+  no clear difference in the test app. Copying the SD folder, which is part of every rewind point, is unchanged. Not
+  measured on a Mac or with the released files.
 - **Disk.** Points are in `<workdir>/rewind`, each with a copy of the SD folder. While one is saved the disk holds one
   more than the limits say, and the newest point stays even when it is larger than `max_mb` alone. `close()` deletes
   them; a killed script leaves them, and the next emulator with `rewind=` in that workdir deletes them.
@@ -2011,7 +2018,7 @@ build variables below may change in a minor release:
 | `LAZ_FFMPEG` | the ffmpeg that `record` starts for video files (section 12j; new in 1.7.0) | the first on `PATH` | Python |
 | `LAZ_PNG_LEVEL` | PNG compression, 0 to 9 (a bad value gives 1) | 1 | host |
 | `LAZ_LOG_LEVEL` | `host.log` threshold: `debug`, `info`, `warn`, `error` (or 0 to 3) | `info` | host |
-| `LAZ_ANY_CORE` | `1` accepts any core version | unset: only the stock core (`2126.2`, or `219d743` as Azahar's Windows build names it) and our core (`2126.2-lazpy.1` to `2126.2-lazpy.7`; this release's is `lazpy.7`) | host |
+| `LAZ_ANY_CORE` | `1` accepts any core version | unset: only the stock core (`2126.2`, or `219d743` as Azahar's Windows build names it) and our core (`2126.2-lazpy.1` to `2126.2-lazpy.8`; this release's is `lazpy.8`) | host |
 | `MVK_CONFIG_LOG_LEVEL` | MoltenVK's log level | 1 | host |
 | `LAZ_STATE_ANY_APP` | `1` loads a state made with another build of the app | unset | host |
 
@@ -2126,7 +2133,7 @@ refuses a lazpy.6 core.
 A state written on lazpy.5 loads on lazpy.6 and the other way round, with the same frame count and screens 120 frames on
 (tested on a Mac with the test app, lid open, no control set). A state saved while the app sleeps is another matter
 (section 12o). That v1.6.0's host refuses lazpy.6 comes from its list of versions and is not tested. v1.8.0's host refuses a lazpy.7
-core, for the same reason.
+core, for the same reason. v1.9.0's host refuses a lazpy.8 core in the same way.
 
 ## 17. Getting our core
 
@@ -2142,7 +2149,7 @@ patches; `core/OPENSSL.md` covers OpenSSL. The core needs macOS 15 or later (cor
 lazpy.1 header said 11.0, although its OpenSSL already needed 15). An older lazpy core
 loads too; a call it does not have raises `NeedsLazpyCore`, which names the core it needs.
 
-The core of 1.9.0 is lazpy.7. Use the host and the Python package of the same release with it.
+The core of 1.10.0 is lazpy.8. Use the host and the Python package of the same release with it. It adds no call to lazpy.7.
 The calls new in lazpy.7 have been tried on a Mac and one Windows PC.
 Core lazpy.6, the core of 1.8.0, was tested on a Mac and one Windows PC with this project's own test apps; no real 3DS. On Linux it was built and
 run in CI only, without its new calls.

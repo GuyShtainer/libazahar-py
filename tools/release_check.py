@@ -82,7 +82,7 @@ _SPEC = importlib.util.spec_from_file_location("core_exports", Path(__file__).re
 core_exports = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(core_exports)
 EXPORT_EXTRA = {"_" + name for name in core_exports.names()}
-RELEASE_REV = "7"  # the lazpy revision of the cores the next release carries (core/PIN LAZPY_REV, the zip names, fetch.sh)
+RELEASE_REV = "8"  # the lazpy revision of the cores the next release carries (core/PIN LAZPY_REV, the zip names, fetch.sh)
 OSSL_EXPECTED = ("/opt/homebrew/etc/openssl@3", "/opt/homebrew/Cellar/openssl@3/")
 # devkitPro's newlib is built on its maintainer's machine; its assert strings (dtoa.c, mprec.c) carry that build
 # path into every devkitARM program, the test app included. A third-party toolchain path, not ours: a NOTE, not a FAIL.

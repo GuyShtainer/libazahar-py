@@ -75,6 +75,7 @@ test_p22_lines.py::* => ^no arm-none-eabi-
 test_p22_unwind.py::* => ^no arm-none-eabi-
 test_p22_disasm.py::* => ^no arm-none-eabi-
 test_p22_live.py::* => ^no arm-none-eabi-(gdb|objdump)
+test_p30_states_live.py::* => ^needs a core with the fault switches on \(a dev build\)
 
 # macOS-only branch: the quiet-machine tool reads the Mac's own process list
 test_p19_tools.py::test_planted_fault_runs_at_once_and_says_loaded => ^the Mac branch

@@ -1,13 +1,26 @@
 # libazahar-py status
 
-As of 2026-12-26. v1.9.0 is the published release (laz-3100). The 1.6.0 items below are
+As of 2026-12-26. v1.9.0 is the published release (laz-3100); v1.10.0 is in preparation, not published yet (laz-3200). The 1.6.0 items below are
 the phase 15 and 16 work (laz-1500, laz-1600). The 1.5.0 items are
 the phase 10 to 13 work (laz-1000 to laz-1300); the 1.4.0 lines (phase 9, laz-901 to laz-912) stay below. The lines for
 v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the Python layer are as in v1.2.0; the items new in 1.3.0
 are the prebuilt host, CI for outside users and an example (see "macOS in v1.3.0" below). The items new in 1.2.0 ran
 on the Windows PC; for macOS see "macOS in v1.2.0". Each item below names the work item (`laz-NNN`) whose
 Evidence, in `docs/status/lazpy/5-done/`, proves it. Nothing is listed as working that no gate ran. The next sections are
-about 1.9.0, 1.8.0 and 1.7.0; they say for each part what has been run.
+about 1.10.0, 1.9.0, 1.8.0 and 1.7.0; they say for each part what has been run.
+
+## New in 1.10.0
+
+In preparation (laz-3200; `docs/USING.md`, "Lighter points"; core lazpy.8, host ABI 13, live protocol 10).
+- Saving a state is faster. On one quiet Windows PC, with development builds of the core, saving a state to a file
+  took 0.32 s instead of 0.65 s in a large 3D scene, and 0.21 s instead of 0.47 s in this project's 3D test app. The
+  state files were 9 % and 7 % larger. Loading changed little: 0.73 s instead of 0.81 s in the large scene, no clear
+  difference in the test app. Copying the SD folder, which is part of every rewind point, is unchanged. Not measured
+  on a Mac or with the released files.
+- A state is written into one buffer that starts at about the size of the last one and is packed in one piece, with
+  two copies less than before. The files are a little larger.
+- The release cores: not run yet.
+- Not tried with lazpy.8: Linux; a real 3DS.
 
 ## New in 1.9.0
 
