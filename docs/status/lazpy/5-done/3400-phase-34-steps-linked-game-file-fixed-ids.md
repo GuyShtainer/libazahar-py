@@ -31,6 +31,7 @@ The test plan of phase 34 passes on the joined branch, the as-built review has n
 - 2026-12-26 19:24 all ten answered in 0e4c0b98 on `p34-b`. The private folder is now `<workdir>/libazahar-links/`. The new tests: 9 red on the old code, green on the new. Fast tier 1827 passed, 2 failed (a test's stand-in for `_boot` with too few arguments, fixed since: 6 passed); live on the Mac 6 passed. Windows was not run again after the fixes; the full suite of phase 35 covers it.
 - 2026-12-26 19:28 re-check: SHIP WITH CHANGES, nine of ten closed. Open: `run --leave-links-out` without `--state` wrote the seed over a source on its own SD card before it refused; two Linux faults in the tests; a parent folder that may not be read. Report `runs/p34/review2.md`.
 - 2026-12-26 19:30 all fixed in caac18f9 on `p34-b`: 2 new tests red on the old code, 146 passed on the new (links, steps, command line, debug files); docs_check clean.
+- 2026-12-26 19:33 merged to main in 3492ef72. The fast tier on caac18f9: 1831 passed, 23 skipped, 0 failed (four parts at once, 4 minutes instead of 6); the skip check named one test, skipped because the run was at low priority; run again at normal priority: passed. Windows runs the final code in the full suite of phase 35.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-4.md`, section 4

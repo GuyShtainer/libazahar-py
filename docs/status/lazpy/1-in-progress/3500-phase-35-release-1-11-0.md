@@ -15,7 +15,7 @@ The release of phase 34. The core, its sources, the notices and the test app are
 The four rows of the table in the plan section: carried sums, a 1.10.0 state loads, 1.10.0 refuses a state with files left out, fresh installs with the one full suite on the PC. Then Guy's word to publish.
 
 ## Evidence
-- 2026-12-26 19:30 release tools, branch `p35-tools`, tip f9c19b25 (16e2bb21, 6ccb0792, f9c19b25), not merged: carry mode takes v1.10.0, one variable for the tag and one for its sum in each tool. Self-test 91 of 91; good files 15 PASS rows, no fault of the carried files; one changed byte in a core zip refused by both tools. Report `runs/p35/report-tools.md`.
+- 2026-12-26 19:30 release tools, branch `p35-tools`, tip f9c19b25 (16e2bb21, 6ccb0792, f9c19b25), merged in 9af92d29: carry mode takes v1.10.0, one variable for the tag and one for its sum in each tool. Self-test 91 of 91; good files 15 PASS rows, no fault of the carried files; one changed byte in a core zip refused by both tools. Report `runs/p35/report-tools.md`.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-4.md:150`
