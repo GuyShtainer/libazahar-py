@@ -700,7 +700,7 @@ time at factor 2 stereo; no RSS premium could be told from the run-to-run swing.
 ## 10. Savestates
 
 `save_state(path)` writes three files: the state, its meta and an SD snapshot (`<path>.sd`); it makes the parent
-folder. `SaveInfo.k >= 0`: a state taken at frame N is at N + k. `Emulator(app, workdir, state=path)` boots the app,
+folder. A big game file can stay outside them ("A big game file outside the states", below). `SaveInfo.k >= 0`: a state taken at frame N is at N + k. `Emulator(app, workdir, state=path)` boots the app,
 checks its sha256 against the meta (the core's own program-id check does nothing for a `.3dsx`; set
 `LAZ_STATE_ANY_APP=1` after a deliberate rebuild), restores the SD snapshot (then the seed on top) and the state. States
 may not survive a core change. NAND files are not snapshotted (they reopen from the new instance's NAND) and the
@@ -754,6 +754,69 @@ hold one either. A state file with changed bytes may load and run wrongly instea
 bytes in tests loaded and ran; a change in a field the loader validates is refused with a `StateError`). Keep your
 states as you saved them and copy them with a checksum. A later minor version may add a checksum to the meta (with a
 meta version bump) and will still read states saved without one.
+
+### A big game file outside the states
+
+An app that reads a large game file from the SD card puts that file into every state. From 1.11.0 the file can stay
+where you keep it:
+
+```python
+from libazahar import Emulator
+
+links = [("owned/game.bin", "app/game.bin")]         # (your file, its place on the SD card)
+with Emulator("app.3dsx", "runs/game", sd_links=links) as emu:
+    emu.do("wait 300")
+    emu.save_state("states/title", leave_links_out=True)
+    emu.load_state("states/title")
+```
+
+**Placing.** `sd_links=` is a list of `(source file, SD place)` pairs. The guest never gets your file itself. The links
+land after `sd_seed` and `state=`, so they replace a seed file at the same place.
+
+| System | What the guest gets | Cost |
+|---|---|---|
+| Mac | an APFS clone, which parts from your file at the first write; a copy when cloning fails | a clone takes no extra disk |
+| Windows | a hard link to a private copy in `<workdir>/links/`, made for each emulator and deleted by `close()`. The host then links it instead of copying it at each save and load | one copy of the file on disk for each running emulator, and the time to copy it at each boot and each load of a state that left it out |
+| Linux | a copy | a copy of the file for each emulator |
+
+**Saving.** `save_state(path, leave_links_out=True)`, or `run --save P --leave-links-out`, writes `<path>.links` in
+place of `<path>.meta` and takes the linked files out of `<path>.sd`. First each linked file in the state is compared
+with its source by sha256. A plain save keeps the files in the state; on Windows it then gives the state its own copy of
+each, so the running guest cannot change a saved state. Every save removes an older `<path>.links`.
+
+**Loading.** `load_state`, `Emulator(state=...)`, `run --state` and a live session check each source (it is there, with
+the same size and sha256), build a private copy of the state in `<workdir>/links/`, put the files in and load that. The
+saved state is never written, so two emulators can load it at once. After a load the emulator's linked files are the
+state's. After a plain state there are none, and `leave_links_out=True` then raises `ArgumentError`.
+
+**What is refused.**
+
+| When | Error |
+|---|---|
+| `leave_links_out=True` with no linked file | `ArgumentError`, nothing is saved |
+| the app wrote to a linked file or deleted it, or its source changed, at a save with the option | `StateError` with the file's name. The state is saved whole and can be loaded |
+| at a load, a source is missing, has another size or holds other bytes | `StateError` with the file's name, before the state is loaded |
+| the state file is not the size `<path>.links` was written for, or `.links` is damaged | `StateError` |
+| `sd_links=` with a source that is not a file, a bad SD place, a folder at that place, or one place given twice | `ArgumentError` |
+| `rewind=` with linked files, on Windows and Linux | `ArgumentError`: a rewind point would share bytes with the running guest |
+
+**Another machine.** `<path>.links` holds the full path of each source. Where the file is somewhere else, name it with
+`Emulator(..., state=P, sd_links=[(new_source, "app/game.bin")])`, with the same SD place. It must have the same sha256.
+(A state still loads only on the system that made it, section 15a.)
+
+**Before you copy or share such a state.**
+
+- It has `<path>.links` where a whole state has `<path>.meta`. A tool of yours that copies states by file name must copy
+  `.links` too.
+- Versions before 1.11.0 refuse it as "not a complete state".
+- `.links` holds the full path of your source file, so do not publish it.
+
+**Command line.** `run --leave-links-out` needs `--save`, and `--sd-link` or `--state`. With it, `--sd-link` files are
+placed as `sd_links=` places them, and one SD place must not be named by both `--sd-file` and `--sd-link`. A live session
+loads a state with files left out but cannot save one.
+
+These calls have run on a real core on a Mac only, not on Windows or Linux yet; the command-line flags have not run on a
+real core.
 
 ## 10b. Reset and in-memory states
 
@@ -2280,7 +2343,7 @@ Errors by their opening text. Each line is the start of `str(error)`; every erro
 
 One line per name in `libazahar.__all__`. Units: seconds in Python, frames are guest VBlanks.
 
-- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame.
+- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls, sd_links, fixed_ids)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame.
   - `app`, `workdir`: read-only `Path` properties. `timeout` (no-progress limit, default 30 s) and `boot_timeout` (default 300 s) may be set at any time.
   - `sd`: the emulated SD folder. `pid`: the worker's process id. `closed`: True after `close()`, a dead worker or a guest exit. `frame_total`: frames since boot. `memory`: guest memory (our core only). `symbols`: the ELF's symbols by name (read-only, empty without an ELF); `elf=` is a path, and an explicit one that cannot be read raises `ArgumentError` before the worker starts. `watch=` entries and `memory` addresses take a symbol name (section 12a).
   - `do(text, *, audio=False, exact_inputs=False, stop_on_fault=False)`: run the step language of `live do` and return a `RunResult` (section 2b; from 1.11.0).
@@ -2297,7 +2360,7 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `screens()`: both screens as read-only arrays (or `bytes`). `shot(prefix)`: save both screens as PNG, returns two `Path` (three under `stereo=True`, the third is `<prefix>_right.png`).
   - `right_eye()`: the right eye as a `(240, 400, 4)` uint8 copy; `stereo=True` only, else `ArgumentError`. An earlier `screens()` array then shows the right eye; copy it first.
   - `save_raw_state(timeout=None)` returns the state as `bytes` (no files, no SD copy); `load_raw_state(data, timeout=None)` restores it: the same app only, frame counters back to the saved ones, a refused buffer raises `StateError` and leaves the guest as it was (section 10b).
-  - `save_state(path, timeout=None, *, thumbnail=False)` returns a `SaveInfo` (section 10); `load_state(path, timeout=None)`; `threads()` returns a tuple of `ThreadInfo` (our core only).
+  - `save_state(path, timeout=None, *, thumbnail=False, leave_links_out=False)` returns a `SaveInfo` (section 10; `sd_links=` and `leave_links_out` from 1.11.0); `load_state(path, timeout=None)`; `threads()` returns a tuple of `ThreadInfo` (our core only).
   - `set_mic(wav)`, `mic_info()`: swap the microphone feed (`None` is silence) and read its counters; both need `mic=` at boot to do anything (section 12c). `MicInfo`: `delivered`, `due`, `state`, `bytes`.
   - `regs(tid=None)` returns `Registers`; `set_reg(index, value, tid=None)`; `step(n=1)` returns `StopInfo`; `breakpoints` (`add`, `remove`, `clear`, `len`, iteration) and `watchpoints` (`add(target, length=4, kind="w")`, `remove`, `clear`, iteration); all need core lazpy.4 (section 12d). `home=True` accepts `Buttons.HOME`; `exact_watch=True` makes a watch stop report the accessing instruction.
   - `disasm(target=None, count=10, *, thumb=None)` returns `Instruction`s, `backtrace(tid=None, *, limit=64)` returns `Frame`s (section 12k); `gdb_server(port=0)` returns a `GdbServer` (section 12l).
