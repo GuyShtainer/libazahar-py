@@ -67,9 +67,4 @@ Nothing of phase 30 runs again on an unchanged file ("carried when", `phase-27.m
 - Copy a state fixture out of a release clone before the clone is deleted (phase 29).
 
 ## 6. Legal audit and Guy's two words
-**Lighter states (patch 0037, branch `p30-0037`) are not decided.** This note and the sentences about them in the guide,
-the README, STATUS and the release notes are one commit. If 0037 stays out, drop it. If it comes in: one more patch in
-the table above and in `NOTICES.md`, its own test rows, the part that keeps the buffers cut first, and a Windows build
-of it before the release.
-
 New since `v1.8.0` for `release-legal-audit`: patches 0039 (call log) and 0042 (draw list), the changes to 0005 and 0026, and the wording. The log is a debugging tool for the user's own app; the privacy warning of `docs/USING.md` section 12u stands in the release notes too. Push of `release-1.9.0` (not `main`) and publishing each need Guy's own word; the main session writes `runs/p31/word-push` and `word-publish`.

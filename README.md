@@ -19,9 +19,6 @@ New in 1.9.0 (in preparation): the call log and the draw list (`docs/USING.md` s
 nothing, so read it before you share it. They have been tried with development cores on a Mac and one Windows PC with this
 project's own test app; Linux not yet; no real 3DS.
 
-Also in 1.9.0 (in preparation): the core saves a state with one copy less, which is meant to make a rewind point cost
-less. No measurement shows that yet.
-
 New in 1.8.0: system controls, voices, textures and cheat switches (`docs/USING.md` sections 12o, 12p and 14a), texture
 and depth pictures, sound per voice and more live commands (sections 2b and 12q to 12t). Most need core lazpy.6. They have
 been tested on a Mac and one Windows PC with this project's own test apps; Linux not yet; no real 3DS. `docs/USING.md`
