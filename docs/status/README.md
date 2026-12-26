@@ -1,20 +1,19 @@
 ---
-asof: 2026-12-25 13:41
+asof: 2026-12-26 09:34
 ---
 # libazahar-py status: read this first
 
 A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a Python layer. Public GPLv3, always publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md`.
 
 ## Now
-- v1.8.0 is published on GitHub (2026-12-25 13:39), with a new emulator core and host for the Mac and Windows: lid and sleep, battery, POWER, the 3D slider, single sound channels, textures and depth as pictures, code changes that work at once, and more control of a live session and of the command line.
-- The published version installs from GitHub and runs its example on the Mac and on the PC; the same files passed the full suite on the PC (1984 passed, 0 failed). The new features were not tried on Linux or on a real console.
-- v1.7.0 (2026-12-25) brought callbacks between frames, video recording, rewind, debugging tools, patched apps and `.cia` files.
+- v1.9.0 is published on GitHub (2026-12-26 09:31), with a new emulator core and host for the Mac and Windows: a log of the system calls an app makes, and a list of what each frame drew.
+- The published version installs from GitHub and runs its example on the Mac and on the PC; the same files passed the full suite on the PC (2010 passed, 0 failed). The new features were not tried on Linux or on a real console.
+- v1.8.0 (2026-12-25) brought lid and sleep, battery, POWER, the 3D slider, single sound channels, textures and depth as pictures, and code changes that work at once.
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
 - Linux x86-64 builds in GitHub's CI: 1736 fast tests and 105 emulator tests pass on software Vulkan. 14 more need a test app that machine does not have, so that job is red. Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
-- The nine phases of 2026-12-24 (`docs/plans/roadmap-2.md`) are all out with 1.7.0 and 1.8.0. Version 1.9.0 is being built (`docs/plans/roadmap-3.md`, laz-2900, 3000, 3100): a log of system calls, a list of draw calls, faster saves on Windows, full tests on GitHub.
-- Small and open: the tests that stop on GitHub's Linux machine; saving states to files is slow on Windows for large apps (laz-1904).
-  First answers: saving a state did not change the run (Mac and PC); a load and the same input give the same memory, byte for byte (Mac).
+- The next version: faster rewind. It is built and tested on its own branch; its speed still has to be measured on a quiet Mac (laz-2590).
+- Small and open: what the call log costs in speed, on a quiet Mac (laz-3000).
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.
@@ -33,8 +32,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - in-progress: `docs/status/lazpy/1-in-progress/500-phase-5-user-asks.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1900-phase-19-measure-first.md`
 - in-progress: `docs/status/lazpy/1-in-progress/3000-phase-30-new-core.md`
-- in-progress: `docs/status/lazpy/1-in-progress/3100-phase-31-release-1-9-0.md`
-- files: 0 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 148 in `5-done/`, 0 in `6-parked/`
+- files: 0 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 149 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)

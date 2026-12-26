@@ -1,27 +1,23 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-25 18:07 (main loop; v1.8.0 is public since 2026-12-25 13:39, tag on 19b1225f, core lazpy.6, ABI 12, live protocol 9)
+As of: 2026-12-26 09:34 (main loop; v1.9.0 is public since 2026-12-26 09:31, tag on 4d21ffb9, core lazpy.7, ABI 13, live protocol 10)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-3100 second staging, check before the push, fresh installs on the Mac and the PC, audit of the files | runs/p31, D:/lazpy/p31 | main | pre.ok, install.ok with both machines, audit SHIPPABLE |
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.
-1. laz-3100 (plan docs/plans/phase-31.md, route phase-27.md section 3, steps 10 to 12): branch `release-1.9.0` is on GitHub, its files pass on both machines. Left: `stage.sh runs/release/v1.9.0`, `pre.sh`, `clone-mac.sh`, `send-pc.sh`, skips_check, legal audit of the files. Then stop: publishing is Guy's word
-2. Clean-up through ClearCache, own project only. The six old phase 16 folders are gone (Guy's yes, 2026-12-25; project 11.09 GB). The Mac's release copies are gone (2026-12-25, 2.4 GB). The PC's release copies are gone too (2026-12-25, 3.9 GB). Next clean-up (phase 29 has measured): the rows of docs/storage/unused.tsv and the merged lanes p25, p25-i, p26, p26-v. Keep runs/p25/devcore-mac (lazpy.6) until row S1 is done. Keep D:/lazpy/p17/pc/fixture-v1.6.0, runs/release and the worktree `core-180` (the release core's build).
-3. The curl line in tools/build-core.sh goes with the new core (lane A, part 2).
-4. laz-1900: M1, saving a state on a quiet Mac, is the one open row; it is taken with row O1 of phase 30.
+1. Clean-up through ClearCache, own project only: the rows of docs/storage/unused.tsv. Keep core-180, rel31, p30s, runs/release, runs/p25/devcore-mac, runs/p30/core-lazpy6 and D:/lazpy/p17/pc/fixture-v1.6.0. Copy C:/lazpy/w/p31/runs/release-fixtures/v1.9.0 out before that folder goes.
+2. laz-3000: row O1, what the call log costs, on a quiet Mac; it also gives M1 of laz-1900.
+3. The next version (laz-2590): row S1 on a quiet machine, then merge `p30-states` (35279b2a). It needs new cores and all release tests.
 
 ## Waiting on Guy (only what blocks a step above)
-- Publishing 1.9.0 (laz-3100): his own word, asked when the files are staged. The push of `release-1.9.0` has his yes (2026-12-25), on the conditions in item 3000.
-- (night) May the two leftover PowerShell searches on the PC be stopped (PID 22344 and 23048, both from an earlier session of this project, running since 2026-12-24)? They use two full cores and make every speed test on the PC "loaded". Recommended: yes.
-- NIGHT DECISION 2026-12-26 04:02: lighter save states (faster rewind) without a quiet speed run: into 1.9.0 or not? | took: left out, next version (rule set 02:13, before any number) | others: put them in unmeasured; hold 1.9.0 until a quiet run | switch costs: about 3 h: merge `p30-states`, texts, new Mac and Windows cores, all release tests | work: 3706744d, 2384c84a
+- May the two leftover PowerShell searches on the PC be stopped (PID 22344 and 23048, both from an earlier session of this project, running since 2026-12-24)? They use two full cores and make every speed test on the PC "loaded". Recommended: yes.
 
 ## Pointers
-- Items: docs/status/lazpy/1-in-progress/ (500, 1900, 3000); the release: docs/status/lazpy/5-done/2700-phase-27-release-1-8-0.md; a fault in 1.8.0: docs/plans/phase-27.md section 8, "After publishing"
-- Next release: copy runs/p27's scripts; vars.sh is the only file with version names.
+- Items: docs/status/lazpy/1-in-progress/ (500, 1900, 3000); the release: docs/status/lazpy/5-done/3100-phase-31-release-1-9-0.md; a fault in a release: docs/plans/phase-27.md section 8, "After publishing"
+- Next release: copy runs/p31's scripts; vars.sh is the only file with version names.
 - Sessions of this project open in this folder: .claude/settings.local.json hides the skills and tools it never used.
 - Rules: docs/map/rules.md; commands: docs/map/runners.md; storage: docs/storage/README.md

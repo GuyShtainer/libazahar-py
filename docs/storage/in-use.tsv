@@ -77,23 +77,9 @@ runs/p27	laz-2700 release scripts and gate logs of 1.8.0	2026-12-24	phase 27 clo
 runs/p25/connect	laz-2510 run output	2026-12-25	the lane is merged or dropped
 runs/p28	laz-2800 plan notes of 1.9.0	2026-12-25	phase 28 closed
 runs/p29	laz-2900 measurements, a core with function names, the 1.8.0 Windows fixture	2026-12-25	1.9.0 is public
-.claude/worktrees/p30	laz-3000 phase 30 integration branch, lane A	2026-12-25	phase 30 is merged
 runs/p30	laz-3000 dev core tree of lazpy.7, lane logs	2026-12-25	1.9.0 is public
-/tmp/libazahar-py-p30-a-report.md	laz-3000 lane A report	2026-12-25	phase 30 is merged
-/tmp/libazahar-py-p30-c-report.md	laz-3000 lane C report	2026-12-25	phase 30 is merged
 /tmp/libazahar-py-p29-m-report.md	laz-2900 lane M report	2026-12-25	phase 30 is merged
-/tmp/libazahar-py-p30-b-report.md	laz-3000 lane B report	2026-12-25	phase 30 is merged
 .claude/worktrees/p30-c	laz-3000 row S1 runs from it (runs/p30/s1q.sh)	2026-12-25	row S1 is judged
-/tmp/libazahar-py-p30-step4-report.md	laz-3000 step 4 report	2026-12-26	phase 30 is merged
-.claude/worktrees/p31	laz-3100 release texts	2026-12-26	phase 30 and 31 are merged
 runs/p31	laz-3100 release scripts and logs	2026-12-26	1.9.0 is public
-/tmp/libazahar-py-p30-review.md	laz-3000 as-built review	2026-12-26	phase 30 is merged
-/tmp/libazahar-py-p31-prep-report.md	laz-3100 preparation report	2026-12-26	1.9.0 is public
-/tmp/libazahar-py-p30-fix-report.md	laz-3000 fix round report	2026-12-26	phase 30 is merged
 .claude/worktrees/p30s	laz-3000 lighter states on the fixed tree	2026-12-26	phase 30 is merged
-/tmp/libazahar-py-p31-audit-source.md	laz-3100 legal audit of the source	2026-12-26	1.9.0 is public
-/tmp/libazahar-py-p30-states-report.md	laz-3000 lighter states report	2026-12-26	phase 30 is merged
 .claude/worktrees/rel31	laz-3100 Mac release core of 1.9.0	2026-12-26	2.0.0 or the next core ships
-runs/d-pytest	laz-3100 test work folders of the full suite	2026-12-26	1.9.0 is public
-runs/e-pytest	laz-3100 test work folders of the full suite	2026-12-26	1.9.0 is public
-runs/mkfixture-work	laz-3100 work folder of the v1.9.0 fixture	2026-12-26	1.9.0 is public

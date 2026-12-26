@@ -7,7 +7,7 @@ Unofficial: not affiliated with or endorsed by the Azahar project. Report libaza
 
 ## Status
 
-v1.8.0 is the latest published release, with semantic versioning from 1.0.0 (`docs/USING.md` says what is covered). 1.9.0 is in preparation: it adds a log of the calls your app makes to the system and a list of what each frame drew, as debugging tools for your own app, on new cores (lazpy.7, host ABI 13; `docs/release-notes/v1.9.0.md`). 1.8.0 adds system controls (lid, battery, POWER, 3D slider, steps), a switch for each sound voice and each cheat, pictures of textures and depth, sound written voice by voice and more live commands, on new cores (lazpy.6 on both systems, host ABI 12; `docs/release-notes/v1.8.0.md`). 1.7.0 adds scripting calls such as callbacks and recording, going back to an earlier frame, disassembly, call stacks and a GDB server, IPS and BPS patches and unencrypted homebrew `.cia` files, and much cheaper pictures on Windows, on the core of v1.6.0 (`docs/release-notes/v1.7.0.md`). v1.1.0 added Windows; v1.2.0 added
+v1.9.0 is the latest published release, with semantic versioning from 1.0.0 (`docs/USING.md` says what is covered). 1.9.0 adds a log of the calls your app makes to the system and a list of what each frame drew, as debugging tools for your own app, on new cores (lazpy.7, host ABI 13; `docs/release-notes/v1.9.0.md`). 1.8.0 adds system controls (lid, battery, POWER, 3D slider, steps), a switch for each sound voice and each cheat, pictures of textures and depth, sound written voice by voice and more live commands, on new cores (lazpy.6 on both systems, host ABI 12; `docs/release-notes/v1.8.0.md`). 1.7.0 adds scripting calls such as callbacks and recording, going back to an earlier frame, disassembly, call stacks and a GDB server, IPS and BPS patches and unencrypted homebrew `.cia` files, and much cheaper pictures on Windows, on the core of v1.6.0 (`docs/release-notes/v1.7.0.md`). v1.1.0 added Windows; v1.2.0 added
 a command line (`python -m libazahar doctor` and `run`), audio capture, image compare with a pass/fail example, and
 errors that name their log; v1.3.0 adds the host prebuilt (no compiler needed), a recipe for running your own app in
 GitHub Actions (`docs/CI.md`) and a gymnasium-style example; v1.4.0 adds exact-frame inputs, a guest fault record, a guest-exit watch, an ELF symbol reader, new cores (lazpy.3 on both systems) and host ABI 6 (`docs/USING.md` and `STATUS.md` list them). v1.5.0 adds live sessions (an emulator that stays open between calls), memory search, reset and in-memory states, motion, cheats and keyboard text, the right eye and a WAV microphone feed, HOME, and registers, single step, breakpoints and exact watchpoints on new cores (lazpy.4 on both systems, host ABI 10). v1.6.0 adds emulated cameras, NFC tags (made-up plain test tags), local wireless between copies in the emulator and states that follow their working folder, all on new cores (lazpy.5; the core of v1.5.0 does not have them), a live step that holds touch, sticks and buttons together, and Linux x86-64 built from source. It runs 3DS homebrew headless, with inputs, shots, SD files, savestates, many instances at
@@ -15,8 +15,8 @@ once and guest memory reads on our core; `STATUS.md` lists each item with the wo
 macOS before 15 and Intel Macs, audio playback (capture works on Windows and macOS: `docs/USING.md` section 12b), anything with a window,
 and anything that is not homebrew.
 
-New in 1.9.0 (in preparation): the call log and the draw list (`docs/USING.md` sections 12u and 12v; core lazpy.7). The log hides
-nothing, so read it before you share it. They have been tried with development cores on a Mac and one Windows PC with this
+New in 1.9.0: the call log and the draw list (`docs/USING.md` sections 12u and 12v; core lazpy.7). The log hides
+nothing, so read it before you share it. They have been tried on a Mac and one Windows PC with this
 project's own test app; Linux not yet; no real 3DS.
 
 New in 1.8.0: system controls, voices, textures and cheat switches (`docs/USING.md` sections 12o, 12p and 14a), texture
@@ -182,7 +182,7 @@ print("quickstart ok")
 | Guest memory reads and writes, the watch list | yes (laz-330) | no: `NeedsLazpyCore` |
 | Debug-text stop | yes (laz-320) | no: `NeedsLazpyCore` |
 | Lid, battery, POWER, 3D slider, steps, voices, textures, cheat switches | lazpy.6 (from 1.8.0); run on a Mac and one Windows PC | no: `NeedsLazpyCore` |
-| Call log, draw list | lazpy.7 (from 1.9.0); tried on a Mac and one Windows PC with development cores | no: `NeedsLazpyCore` |
+| Call log, draw list | lazpy.7 (from 1.9.0); tried on a Mac and one Windows PC | no: `NeedsLazpyCore` |
 | Exact repeats | yes (laz-320) | no: repeats are not exact |
 | Poll-exact movies | not tested | no |
 

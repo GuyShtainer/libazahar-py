@@ -32,6 +32,13 @@ The route of phase 27 with 1.9.0's numbers. The push of the branch and the publi
 - 2026-12-26 05:23 P1 = ca468f8f pushed to GitHub as `release-1.9.0` (key scan 0 hits, pushcheck 0 FAIL); `main` there did not move. GitHub: core-win64, host-bin and test-windows all succeeded (05:22). after-ci.sh: three attestations and 13 source checks pass; DLL sha256 5d4a0c943cdca74bf8f6d40e78ac4260e707fac9477cd9737aa30259521ad678.
 - 2026-12-26 05:23 First staging done (runs/p31/stage1/v1.9.0, 14 files), pins written into tools/fetch.sh (not committed yet), fetch_fallback 15 cases pass. The PC tests GitHub's files (runs/p31/pc/job.sh, output runs/p31/pc-look.run). Then: "Tested" texts in STATUS.md, docs/release-notes/v1.9.0.md (P2, together with the pins), second staging `stage.sh runs/release/v1.9.0`, `pre.sh`, clone-mac.sh and send-pc.sh, audit of the files, then stop for Guy's word.
 - 2026-12-26 05:26 PC, GitHub's DLL and host (05:23 to 05:25): calls 7, draws 4, verbs 4 passed; e2e 39 of 40, 1 skip, golden equal; fixture v1.9.0 made (C:/lazpy/w/p31/runs/release-fixtures/v1.9.0, to be kept); v1.8.0's state loads; BAD=0. Results are in STATUS.md and the notes; pins and texts are P2.
+- 2026-12-26 05:28 second staging at P2 (4d21ffb9): runs/release/v1.9.0, 14 files, pre.sh ok; check 12's 37 history hits are the ones already public. The first start of both fresh installs stopped at once: the scripts in runs/p31 passed `--old5-core`, which clone_check.sh no longer has; taken out of the two scripts.
+- 2026-12-26 05:33 audit of the staged files SHIPPABLE, 0 blockers, 6 notes (`runs/p31/audit-assets.md`); its text notes are in the commit after the release. No log was kept of the Mac's golden check after the new record; the PC passed the same check.
+- 2026-12-26 05:33 Mac fresh install: quickstart, four test files 16 passed, back to v1.8.0 works, v1.8.0 refuses the new core, the restore commit gives v1.8.0's tree.
+- 2026-12-26 06:01 PC fresh install: 2010 passed, 0 failed, 76 skipped (0 problems on list w7), 2 deselected, 1805 s.
+- 2026-12-26 Guy, asked with these results and that faster rewind is left out: "Publish (Recommended)".
+- 2026-12-26 09:31 the tag v1.9.0 is on 4d21ffb9, 14 files downloaded back equal, public, `main` moved to it.
+- 2026-12-26 09:34 installs from GitHub: quickstart ok on the Mac and on the PC.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-3.md` section 5
@@ -39,3 +46,6 @@ The route of phase 27 with 1.9.0's numbers. The push of the branch and the publi
 
 ## Lessons and notes
 - Lesson of phase 29: copy a state fixture out of a release clone before the clone is deleted.
+- Run an install script's checker with `--dry-run` before the long run: an option that was dropped stops it only then.
+- clone-mac.sh takes the Mac lock itself; do not take it around the script.
+- The Mac line of install.ok and audit.ok are written by hand after reading the results; send-pc.sh writes the PC line.

@@ -3,3 +3,17 @@ path	since	why
 .claude/worktrees/p29-m	2026-12-25	lane M is merged
 /tmp/libazahar-py-p29-t-report.md	2026-12-25	phase 29 is closed
 .claude/worktrees/p30-b	2026-12-25	lane B is merged into p30
+.claude/worktrees/p30	2026-12-26	laz-3000 phase 30 integration branch, lane A; 1.9.0 is public
+/tmp/libazahar-py-p30-a-report.md	2026-12-26	laz-3000 lane A report; 1.9.0 is public
+/tmp/libazahar-py-p30-c-report.md	2026-12-26	laz-3000 lane C report; 1.9.0 is public
+/tmp/libazahar-py-p30-b-report.md	2026-12-26	laz-3000 lane B report; 1.9.0 is public
+/tmp/libazahar-py-p30-step4-report.md	2026-12-26	laz-3000 step 4 report; 1.9.0 is public
+.claude/worktrees/p31	2026-12-26	laz-3100 release texts; 1.9.0 is public
+/tmp/libazahar-py-p30-review.md	2026-12-26	laz-3000 as-built review; 1.9.0 is public
+/tmp/libazahar-py-p31-prep-report.md	2026-12-26	laz-3100 preparation report; 1.9.0 is public
+/tmp/libazahar-py-p30-fix-report.md	2026-12-26	laz-3000 fix round report; 1.9.0 is public
+/tmp/libazahar-py-p31-audit-source.md	2026-12-26	laz-3100 legal audit of the source; 1.9.0 is public
+/tmp/libazahar-py-p30-states-report.md	2026-12-26	laz-3000 lighter states report; 1.9.0 is public
+runs/d-pytest	2026-12-26	laz-3100 test work folders of the full suite; 1.9.0 is public
+runs/e-pytest	2026-12-26	laz-3100 test work folders of the full suite; 1.9.0 is public
+runs/mkfixture-work	2026-12-26	laz-3100 work folder of the v1.9.0 fixture; 1.9.0 is public

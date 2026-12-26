@@ -2141,7 +2141,7 @@ lazpy.1 header said 11.0, although its OpenSSL already needed 15). An older lazp
 loads too; a call it does not have raises `NeedsLazpyCore`, which names the core it needs.
 
 The core of 1.9.0 is lazpy.7. Use the host and the Python package of the same release with it.
-The calls new in lazpy.7 have been tried with development cores only, on a Mac and one Windows PC.
+The calls new in lazpy.7 have been tried on a Mac and one Windows PC.
 Core lazpy.6, the core of 1.8.0, was tested on a Mac and one Windows PC with this project's own test apps; no real 3DS. On Linux it was built and
 run in CI only, without its new calls.
 

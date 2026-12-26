@@ -55,4 +55,4 @@ section 15a). They set
 fixtures whose tests skip even under `LAZ_REQUIRE_EMULATOR=1`: the five source-built probe apps, a lazpy.2, a lazpy.4
 and a lazpy.6 core, and the source-built test app (`make testapp`; the release carries v1.0.0's, which cannot run the tests that use
 the app's hooks). `examples/ci/macos.yml` pins
-v1.8.0.
+v1.9.0.

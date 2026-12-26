@@ -1,6 +1,6 @@
 # libazahar-py status
 
-As of 2026-12-26. v1.8.0 is the published release (laz-2700); v1.9.0 is in preparation, not published yet (laz-3100). The 1.6.0 items below are
+As of 2026-12-26. v1.9.0 is the published release (laz-3100). The 1.6.0 items below are
 the phase 15 and 16 work (laz-1500, laz-1600). The 1.5.0 items are
 the phase 10 to 13 work (laz-1000 to laz-1300); the 1.4.0 lines (phase 9, laz-901 to laz-912) stay below. The lines for
 v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the Python layer are as in v1.2.0; the items new in 1.3.0
@@ -11,7 +11,7 @@ about 1.9.0, 1.8.0 and 1.7.0; they say for each part what has been run.
 
 ## New in 1.9.0
 
-In preparation (laz-3000; `docs/USING.md` sections 2a, 2b, 12u and 12v; core lazpy.7, host ABI 13, live protocol 10).
+Published in v1.9.0 (laz-3000; `docs/USING.md` sections 2a, 2b, 12u and 12v; core lazpy.7, host ABI 13, live protocol 10).
 The lines below ran on development builds of the core with this project's own test app; the release cores have their
 own line.
 - The call log: service requests and system calls with their answers, the threads that wait, `calls.txt` after a fault.
@@ -28,6 +28,7 @@ own line.
   1 failed. Both failures are one start-up tick count in the recorded default run, which moves when the test app grows; it was
   recorded again (nothing else in the record moved) and both checks then passed.
 - Not measured: what the log costs, on or off.
+- Fresh installs of the staged v1.9.0 files: on the PC, a fresh clone by the README's no-compiler steps, then the full suite: 2010 passed, 0 failed, 76 skipped (all on the list of allowed skips), 2 left out (three copies at once). On the Mac, the same steps and four test files (the new calls, the draw list, the new verbs and the 1.8.0 fixture): 16 passed; going back to v1.8.0 in the same clone works, and v1.8.0 refuses the new core as it should.
 - Not tried: Linux; a real 3DS.
 
 ## New in 1.8.0
