@@ -802,7 +802,7 @@ land after `sd_seed` and `state=`, so they replace a seed file at the same place
 | System | What the guest gets | Cost |
 |---|---|---|
 | Mac | an APFS clone, which parts from your file at the first write; a copy when cloning fails | a clone takes no extra disk |
-| Windows | a hard link to a private copy in `<workdir>/links/`, made for each emulator and deleted by `close()`. The host then links it instead of copying it at each save and load | one copy of the file on disk for each running emulator, and the time to copy it at each boot and each load of a state that left it out |
+| Windows | a hard link to a private copy in `<workdir>/libazahar-links/`, made for each emulator and removed by `close()` (the file on the SD card stays, so the disk space does too). The host then links it instead of copying it at each save and load | one copy of the file on disk for each running emulator, and the time to copy it at each boot and each load of a state that left it out |
 | Linux | a copy | a copy of the file for each emulator |
 
 **Saving.** `save_state(path, leave_links_out=True)`, or `run --save P --leave-links-out`, writes `<path>.links` in
@@ -811,7 +811,7 @@ with its source by sha256. A plain save keeps the files in the state; on Windows
 each, so the running guest cannot change a saved state. Every save removes an older `<path>.links`.
 
 **Loading.** `load_state`, `Emulator(state=...)`, `run --state` and a live session check each source (it is there, with
-the same size and sha256), build a private copy of the state in `<workdir>/links/`, put the files in and load that. The
+the same size and sha256), build a private copy of the state in `<workdir>/libazahar-links/`, put the files in and load that. The
 saved state is never written, so two emulators can load it at once. After a load the emulator's linked files are the
 state's. After a plain state there are none, and `leave_links_out=True` then raises `ArgumentError`.
 
@@ -824,7 +824,9 @@ state's. After a plain state there are none, and `leave_links_out=True` then rai
 | at a load, a source is missing, has another size or holds other bytes | `StateError` with the file's name, before the state is loaded |
 | the state file is not the size `<path>.links` was written for, or `.links` is damaged | `StateError` |
 | `sd_links=` with a source that is not a file, a bad SD place, a folder at that place, or one place given twice | `ArgumentError` |
-| `rewind=` with linked files, on Windows and Linux | `ArgumentError`: a rewind point would share bytes with the running guest |
+| `rewind=` with linked files, on Windows | `ArgumentError`: every rewind point would hold a full copy of them |
+| a source on the emulator's own SD card | `ArgumentError`, or `StateError` when a state names it: a boot or a load would remove it |
+| `leave_links_out=True` over a state whose `.sd` folder holds the source | `ArgumentError`, nothing is saved: the save would delete the source |
 
 **Another machine.** `<path>.links` holds the full path of each source. Where the file is somewhere else, name it with
 `Emulator(..., state=P, sd_links=[(new_source, "app/game.bin")])`, with the same SD place. It must have the same sha256.
@@ -909,7 +911,8 @@ random bytes the app asks for, nor another machine's timing. The first boot in a
 card that was empty is emptied again between them). The IDs stay in the folder, also for later boots without the
 option. A folder that already has IDs gets the fixed ones. It is refused with `state=` (the state carries its own IDs),
 and it cannot be given to `Wireless.open` (each copy of a link already has fixed IDs of its own). `Wireless(...)`
-refuses two such emulators as well: they have the same MAC.
+refuses two such emulators as well: they have the same MAC. It does not notice two folders that got the fixed IDs in
+an earlier boot and are opened without the option now.
 
 **Fixed waits and the app's file work on Windows.** There the app's calls that open or write files take real time, and the emulator
 runs on meanwhile: in our test app one press that writes files took 30 to 100 frames, on a Mac none. A button pressed
@@ -1594,7 +1597,7 @@ with Emulator("app.3dsx", "runs/back", rewind=Rewind(every=120)) as emu:
   `screens()` (copy the arrays) and a memory read, call `back`, run the same frames and compare.
 - **What is not taken back.** NAND files (system saves, shared data) are in no state and keep their later content. On
   Windows an SD file with more than one hard link is copied as a link, so a later write changes the point too.
-  With `sd_links=` files, `rewind=` is refused on Windows and Linux (section 10).
+  With `sd_links=` files, `rewind=` is refused on Windows (section 10).
   `back()` removes SD files your script put there since the point. The replay is not filmed and calls no callbacks; a
   recording goes on and shows the jump.
 - **Cost** with the small test app and `every=600`, on a Mac with some other load: 0.4 to 0.5 s and 0.25 to 0.37 MB a point, about 700

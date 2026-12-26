@@ -36,7 +36,7 @@ def boots(tmp_path, monkeypatch):
     """Open an Emulator with no worker: the first boot makes the config file; returns what each boot found in it."""
     seen = []
 
-    def boot(self, core, options, sd_seed, state):
+    def boot(self, core, options, sd_seed, state, *_links):
         config = _cfg.config_file(self.workdir)
         seen.append(config.read_bytes() if config.exists() else None)
         if seen[-1] is None:

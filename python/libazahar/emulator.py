@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, 
 
 from . import _abi, _appfile, _calls, _cfg, _cheats, _controls, _links, _net_router, _paths, _rewind, _slots, _split, _wav, elf as _elf, images
 from ._client import Wait, WorkerClient, reap_process
-from ._live_sd import check_rel, default_mode
+from ._live_sd import check_rel
 from ._live_steps import compile_steps
 from .debug import Breakpoints, Watchpoints
 from ._ncch import encrypted_error, is_refusal
@@ -65,6 +65,7 @@ CORE_ENCRYPTED = ("must be decrypted before being used with Azahar",
                   "This ROM is encrypted and must be decrypted before use with Azahar",
                   "is encrypted. libazahar runs unencrypted homebrew only")
 BOOT_FOLDER = "libazahar-boot"          # in the workdir: the copy that boots for a .cia, patch= or mods=
+REWIND_LINKS = "rewind= does not go with linked files here: every rewind point would hold a full copy of them"
 IN_GROUP_TEXT = "this copy is in a Wireless group: use link.run, or link.close() first"
 DeviceEvent = Tuple[int, int, int, int, int, Optional[bytes]]       # (frame, kind, cam, w, h, data): the worker's form
 
@@ -407,7 +408,7 @@ class Emulator:
     an array; touch works as without it (``Touch(x, y)`` is in the left eye's 320x240 coordinates).
 
     ``sd_links`` is a list of ``(source file, SD place)`` pairs, for a big game file. The guest never gets your file: on
-    macOS it gets an APFS clone, on Windows a hard link to a private copy in ``<workdir>/links`` (deleted by ``close``),
+    macOS it gets an APFS clone, on Windows a hard link to a private copy in ``<workdir>/libazahar-links`` (deleted by ``close``),
     on Linux a copy. They land after ``sd_seed`` and ``state``. See :meth:`save_state` for states without them.
     ``fixed_ids=True`` gives the console the same ids and wireless address in every working folder (not with ``state=``).
     ``home=True`` (core lazpy.4, boot only) lets the guest see the HOME button: ``Buttons.HOME`` is then accepted and
@@ -751,16 +752,19 @@ class Emulator:
             raise ArgumentError("fixed_ids does not go with Wireless: each copy of a link already has its own fixed ids")
         pairs = _links.check_pairs(sd_links)
         saved = _links.read_links(Path(state).resolve()) if state is not None else None
-        if rewind is not None and (pairs or saved is not None) and default_mode() == "link":
-            raise ArgumentError("rewind= does not go with linked files here: its points would share bytes with the "
-                                "running guest")
+        if rewind is not None and (pairs or saved is not None) and _links.way() == "link":
+            raise ArgumentError(REWIND_LINKS)
+        for source, _ in pairs:
+            if _links.within(source, sd_folder(self._workdir)):
+                raise ArgumentError(f"sd_links: source {source} lies on this emulator's own SD card, where it would be "
+                                    "replaced: keep it elsewhere")
         self._overrides = {place.casefold(): source for source, place in pairs}
         if saved is None:
             return pairs, None
         named = {link.place.casefold() for link in saved.files}
         extra = [(source, place) for source, place in pairs if place.casefold() not in named]
         _links.check_places([link.place for link in saved.files] + [place for _, place in extra])
-        self._link_store().check_sources(saved, self._overrides)     # refused before anything is made
+        self._link_store().check_sources(saved, self._overrides, sd_folder(self._workdir))     # refused before anything is made
         return extra, saved
 
     def _place_links(self, pairs: Iterable[Tuple[Union[str, Path], str]]) -> None:
@@ -821,7 +825,7 @@ class Emulator:
         state_file = None if state is None else Path(state).resolve()
         placed: List[_links.Link] = []
         if state_file is not None and saved is not None:
-            sources = self._link_store().check_sources(saved, self._overrides)
+            sources = self._link_store().check_sources(saved, self._overrides, self._sd)
             state_file, placed = self._link_store().build_copy(state_file, saved, sources)
         args = (str(core_file), str(self._workdir / "sys"),
                 str(self._workdir / "host.log"), str(self._workdir / "host.map"), pairs, str(self._booted),
@@ -1535,6 +1539,10 @@ class Emulator:
             raise ArgumentError("leave_links_out=True, but no file is linked: make the Emulator with sd_links=")
         target = str(Path(path).resolve())
         check_state_target(Path(target))
+        for link in self._links if leave_out else ():
+            if _links.within(Path(link.source), Path(f"{target}.sd")):
+                raise ArgumentError(f"leave_links_out=True would delete {link.source}, the source of {link.place}: it lies "
+                                    "in the state that this save replaces. Save to another path, or keep the file elsewhere")
         picture = pending = None
         if thumbnail:
             picture, pending = Path(f"{target}.png"), Path(f"{target}.png.tmp")
@@ -1580,14 +1588,14 @@ class Emulator:
             self._load_left_out(target, saved, timeout)
         self._stop = None                   # only now: a refused load leaves the stop
         _split.changed(self, "load", ())
+        self._reapply_debug()
 
     def _load_left_out(self, target: Path, saved: _links.Saved, timeout: Optional[float]) -> None:
         """Load the state at ``target`` through a private copy with its left-out files put in."""
-        if self._rewind is not None and default_mode() == "link":
-            raise ArgumentError("rewind= does not go with linked files here: its points would share bytes with the "
-                                "running guest")
+        if self._rewind is not None and _links.way() == "link":
+            raise ArgumentError(REWIND_LINKS)
         store = self._link_store()
-        sources = store.check_sources(saved, self._overrides)
+        sources = store.check_sources(saved, self._overrides, self._sd)
         keep = self._links
         try:
             private, placed = store.build_copy(target, saved, sources)
@@ -1599,7 +1607,6 @@ class Emulator:
             keep = self._links = tuple(placed)
         finally:
             store.trim(keep)
-        self._reapply_debug()
 
     def save_raw_state(self, timeout: Optional[float] = None) -> bytes:
         """An in-memory state: the core's state as ``bytes`` behind a small header (frame counters, the app's sha256).

@@ -1,7 +1,7 @@
 """Game files linked onto the SD card and left out of states (docs/plans/roadmap-4.md 4.4). No emulator in here.
 
 The owner's file is never given to the guest. ``way()`` says what the guest gets instead: ``clone`` (macOS: an APFS
-clone, else a copy), ``link`` (Windows: a hard link to a private copy in ``<workdir>/links/``, which the host then links
+clone, else a copy), ``link`` (Windows: a hard link to a private copy in ``<workdir>/libazahar-links/``, which the host then links
 instead of copying at each save and load) or ``copy`` (Linux).
 
 A state saved with its files left out has ``<path>.links`` (JSON) in place of ``<path>.meta``; when ``.meta`` is there
@@ -13,6 +13,7 @@ import contextlib
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -30,7 +31,7 @@ BLOCK = 1024 * 1024
 @dataclass(frozen=True)
 class Link:
     """One linked file: its SD place, the owner's file and what that file held when it was placed. ``private`` is the
-    copy in ``<workdir>/links/`` that the SD place is a hard link to (the ``link`` way only)."""
+    copy in ``<workdir>/libazahar-links/`` that the SD place is a hard link to (the ``link`` way only)."""
 
     place: str
     source: str
@@ -78,6 +79,13 @@ def check_pairs(sd_links: Iterable[Tuple[Any, str]]) -> List[Tuple[Path, str]]:
         pairs.append((source.resolve(), check_rel(place)))
     check_places([place for _, place in pairs])
     return pairs
+
+
+def within(file: Path, folder: Path) -> bool:
+    """True when ``file`` lies in ``folder``, by the folder itself, not by its spelling (case, symlinks). OSError."""
+    if not folder.is_dir():
+        return False
+    return any(os.path.samefile(parent, folder) for parent in file.resolve().parents if parent.is_dir())
 
 
 # ---- <path>.links ----
@@ -145,10 +153,10 @@ def _clone_or_copy(source: Path, dest: Path) -> None:
 
 
 class Store:
-    """The linked files of one emulator: its ``<workdir>/links`` folder and the sha256 of each source seen."""
+    """The linked files of one emulator: its ``<workdir>/libazahar-links`` folder and the sha256 of each source seen."""
 
     def __init__(self, workdir: Path) -> None:
-        self.folder = Path(workdir) / "links"
+        self.folder = Path(workdir) / "libazahar-links"
         self._sums: Dict[str, Tuple[int, int, str]] = {}      # source: (size, mtime_ns, sha256)
         self._made = 0
 
@@ -198,7 +206,7 @@ class Store:
         """What this class makes in the folder: numbered private copies and ``state-<n>`` folders. Nothing else."""
         if self.folder.is_symlink() or not self.folder.is_dir():
             return []
-        return [p for p in self.folder.iterdir() if p.name.isdigit() or p.name.startswith("state-")]
+        return [p for p in self.folder.iterdir() if re.fullmatch(r"(state-)?[0-9]+", p.name)]
 
     def trim(self, links: Iterable[Link] = ()) -> None:
         """Delete what ``links`` do not use; a delete that fails is not an error. The folder goes when it is empty."""
@@ -233,9 +241,10 @@ class Store:
                     os.replace(path + ".unshare", path)
 
     # ---- load ----
-    def check_sources(self, saved: Saved, overrides: Mapping[str, Path]) -> List[Link]:
+    def check_sources(self, saved: Saved, overrides: Mapping[str, Path], sd: Path) -> List[Link]:
         """The files of ``saved`` with the sources to take them from (``overrides`` by case folded place). StateError
-        with the file's name for a source that is missing or is not the file that was left out."""
+        with the file's name for a source that is missing, is not the file that was left out, or lies on the emulator's
+        own SD card ``sd``, which the load empties."""
         links = []
         for row in saved.files:
             source = Path(overrides.get(row.place.casefold(), row.source))
@@ -243,6 +252,8 @@ class Store:
             try:
                 if not source.is_file():
                     raise StateError(f"{what} is missing")
+                if within(source, sd):
+                    raise StateError(f"{what} lies on this emulator's own SD card, which a load empties: keep it elsewhere")
                 size = os.stat(source).st_size
                 if size != row.size:
                     raise StateError(f"{what} is {size} bytes, not {row.size}: it is not the same file")
@@ -370,7 +381,8 @@ def _mark(path: Path) -> Optional[Tuple[int, int, int]]:
 @contextlib.contextmanager
 def old_links_removed(path: Path) -> Iterator[None]:
     """Remove ``<path>.links`` for the host's save inside. A save that fails before it wrote the state file (a refusal)
-    gets it back: the old state is still there and must still load."""
+    gets it back: the old state is still there and must still load. Not when a ``.meta`` stood beside it: then the state
+    was saved whole by an older version, and ``.links`` belongs to the one before."""
     links_file = Path(f"{path}.links")
     try:
         old = links_file.read_bytes()
@@ -378,7 +390,7 @@ def old_links_removed(path: Path) -> Iterator[None]:
         old = None
     except OSError as exc:
         raise StateError(f"cannot read {links_file}: {exc.strerror or exc}") from exc
-    before = _mark(path)
+    before, stale = _mark(path), Path(f"{path}.meta").exists()
     if old is not None:
         try:
             links_file.unlink()
@@ -387,7 +399,7 @@ def old_links_removed(path: Path) -> Iterator[None]:
     try:
         yield
     except BaseException:
-        if old is not None and _mark(path) == before:
+        if old is not None and not stale and _mark(path) == before:
             with contextlib.suppress(OSError):
                 links_file.write_bytes(old)
         raise

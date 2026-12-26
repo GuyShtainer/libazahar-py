@@ -472,6 +472,8 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
     if args.leave_links_out:
         own, links = links, []
     named = _links.left_out(args.state) if args.state is not None and placed else set()
+    if args.leave_links_out and not own and not named:          # before the frames, not at the save
+        raise ArgumentError("--leave-links-out needs --sd-link: the state left no file out")
     if named and not args.leave_links_out:                      # too late for those once the state has loaded
         own = [pair for pair in links if pair[1].casefold() in named]
         links = [pair for pair in links if pair[1].casefold() not in named]
@@ -523,7 +525,7 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
     with Emulator(args.app, workdir, **kwargs) as emu:
         if placed and args.state is not None:
             report = _live_sd.populate(sd, args.sd_seed, files, links, link_min)
-            if named:
+            if named or own:
                 emu._replace_shadowed(args.sd_seed, skip=[rel for _, rel in files])
         for target in args.break_:
             emu.breakpoints.add(_break_target(target))

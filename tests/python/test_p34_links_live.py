@@ -52,7 +52,7 @@ def test_b1_a_linked_file_reaches_the_guest_and_the_original_is_not_shared(sdope
             assert _links.way() == "link" and os.stat(inside).st_nlink == 2
         press(emu, Buttons.A)
         assert last(emu, 1) == (0, 31, head) and last(emu, 2) == (0, 31, head)
-    assert not (workdir / "work" / "links").exists()
+    assert not (workdir / "work" / "libazahar-links").exists()
 
 
 def test_b2_a_file_held_open_over_a_save_and_a_load_left_out_of_the_state(sdopen_app, lazpy_core, workdir):

@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from libazahar import ArgumentError, Emulator, Rewind, StateError, _links
+from libazahar.emulator import sd_folder
 from libazahar.inputs import Held
 
 GAME = bytes(range(256)) * 16
@@ -229,16 +230,80 @@ def test_on_the_link_way_a_state_does_not_share_bytes_with_the_guest(tmp_path, g
         guest.write(b"written by the guest")
     assert (Path(f"{state}.sd") / PLACE).read_bytes() == GAME and game.read_bytes() == GAME
     emu._store.trim()
-    assert not (emu._workdir / "links").exists()
+    assert not (emu._workdir / "libazahar-links").exists()
 
 
 def test_the_links_folder_keeps_what_is_not_ours(tmp_path, game):
-    folder = tmp_path / "links"
+    folder = tmp_path / "libazahar-links"
     (folder / "state-9").mkdir(parents=True)
+    (folder / "state-battle").mkdir()
     (folder / "4").write_bytes(b"left over")
     (folder / "mine.txt").write_text("the user's")
     _links.Store(tmp_path).trim()
-    assert [p.name for p in folder.iterdir()] == ["mine.txt"]
+    assert sorted(p.name for p in folder.iterdir()) == ["mine.txt", "state-battle"]
+
+
+# ---- a source is never lost ----
+@pytest.mark.parametrize("fresh", [False, True])
+def test_a_source_on_the_emulators_own_sd_card_is_refused(tmp_path, fresh):
+    app, work = tmp_path / "app.3dsx", tmp_path / "work"
+    app.write_bytes(b"3DSX")
+    source = sd_folder(work) / PLACE
+    source.parent.mkdir(parents=True)
+    source.write_bytes(GAME)
+    with pytest.raises(ArgumentError, match="own SD card"):
+        Emulator(app, work, fresh_sd=fresh, sd_links=[(source, PLACE)])
+    assert source.read_bytes() == GAME
+
+
+def test_a_state_whose_source_is_on_the_emulators_own_sd_card_is_refused(emu, tmp_path):
+    state = left_out_state(emu, tmp_path)
+    source = emu._sd / "kept.bin"
+    source.write_bytes(GAME)
+    links = Path(f"{state}.links")
+    data = json.loads(links.read_text())
+    data["files"][0]["source"] = str(source)
+    links.write_text(json.dumps(data))
+    loads = len(emu._client.loads)
+    with pytest.raises(StateError, match="own SD card"):
+        emu.load_state(state)
+    assert source.read_bytes() == GAME and len(emu._client.loads) == loads
+
+
+def test_a_save_that_would_delete_the_source_is_refused(tmp_path):
+    emu = make_emulator(tmp_path)
+    state = tmp_path / "lib" / "whole.state"
+    source = Path(f"{state}.sd") / PLACE
+    source.parent.mkdir(parents=True)
+    source.write_bytes(GAME)
+    emu._place_links([(source, PLACE)])
+    with pytest.raises(ArgumentError, match="would delete"):
+        emu.save_state(state, leave_links_out=True)
+    assert source.read_bytes() == GAME and not state.exists()
+
+
+def test_a_refused_save_does_not_bring_back_links_of_an_older_state(emu, tmp_path, monkeypatch):
+    state = left_out_state(emu, tmp_path)
+    Path(f"{state}.meta").write_text("saved whole by 1.10.0")
+
+    def request(op, args, wait, *_):
+        Path(f"{args[0]}.meta").unlink()             # the host's order: .meta goes first
+        raise StateError("drain")
+
+    monkeypatch.setattr(emu._client, "request", request)
+    with pytest.raises(StateError, match="drain"):
+        emu.save_state(state)
+    assert not Path(f"{state}.links").exists()
+
+
+def test_a_running_rewind_refuses_a_left_out_state_only_where_files_are_hard_links(emu, tmp_path, monkeypatch):
+    state = left_out_state(emu, tmp_path)
+    monkeypatch.setattr(emu, "_rewind", object(), raising=False)
+    monkeypatch.setattr(_links, "way", lambda: "link")
+    with pytest.raises(ArgumentError, match="rewind="):
+        emu.load_state(state)
+    monkeypatch.setattr(_links, "way", lambda: "copy")
+    emu.load_state(state)
 
 
 # ---- the arguments, refused before anything is made ----
@@ -281,15 +346,59 @@ def test_a_missing_source_of_a_state_is_refused_before_anything_is_made(emu, tmp
 @pytest.mark.parametrize("extra, words", [
     (["--leave-links-out", "--sd-link", "GAME=app/game.bin"], "needs --save"),
     (["--leave-links-out", "--save", "a.state"], "needs --sd-link"),
+    (["--leave-links-out", "--save", "a.state", "--state", "PLAIN"], "left no file out"),
     (["--leave-links-out", "--save", "a.state", "--sd-link", "GAME=app/game.bin", "--sd-file", "GAME=App/game.bin"],
      "both"),
 ])
 def test_run_refuses_leave_links_out(tmp_path, game, capsys, extra, words):
     from test_cli import run_cli
 
-    extra = [item.replace("GAME", str(game)) for item in extra]
+    plain = tmp_path / "plain.state"
+    plain.write_bytes(b"S")
+    Path(f"{plain}.meta").write_text("m")
+    extra = [item.replace("GAME", str(game)).replace("PLAIN", str(plain)) for item in extra]
     code, _, err = run_cli(capsys, "run", "app.3dsx", "--frames", "1", "--workdir", str(tmp_path / "work"), *extra)
     assert code == 2 and words in err and not (tmp_path / "work").exists()
+
+
+def test_run_puts_the_link_back_over_a_seed_after_a_plain_state(tmp_path, game, monkeypatch, capsys):
+    from libazahar import _cli
+    from test_cli import FakeEmu, run_cli
+
+    calls = []
+
+    class Emu(FakeEmu):
+        def _replace_shadowed(self, seed, skip=()):
+            calls.append(Path(seed).name)
+
+        def save_state(self, path, **kwargs):
+            return super().save_state(path)
+
+    FakeEmu.outcome = FakeEmu.last = None
+    monkeypatch.setattr(_cli, "Emulator", Emu)
+    state, seed = tmp_path / "plain.state", tmp_path / "seed"
+    state.write_bytes(b"S")
+    Path(f"{state}.meta").write_text("m")
+    (seed / PLACE).parent.mkdir(parents=True)
+    (seed / PLACE).write_bytes(OTHER)
+    code, _, err = run_cli(capsys, "run", "app.3dsx", "--frames", "1", "--workdir", str(tmp_path / "work"), "--state",
+                           str(state), "--sd-seed", str(seed), "--sd-link", f"{game}={PLACE}", "--leave-links-out",
+                           "--save", str(tmp_path / "b.state"))
+    assert code == 0 and calls == ["seed"], err
+
+
+def test_run_tells_that_the_app_wrote_into_the_original_of_a_hard_link(tmp_path, monkeypatch, capsys):
+    from libazahar import _cli, _live_sd
+    from test_cli import FakeEmu, run_cli
+
+    FakeEmu.outcome = FakeEmu.last = None
+    monkeypatch.setattr(_cli, "Emulator", FakeEmu)
+    monkeypatch.setattr(_live_sd, "guard", lambda report: [PLACE])
+    big = tmp_path / "big.bin"
+    big.write_bytes(GAME)
+    code, _, err = run_cli(capsys, "run", "app.3dsx", "--frames", "1", "--workdir", str(tmp_path / "work"),
+                           "--sd-link", f"{big}={PLACE}")
+    assert code == 0 and f"sd-link: the source of {PLACE} changed during the run" in err
 
 
 # ---- run and the live holder: who places a --sd-link pair ----
