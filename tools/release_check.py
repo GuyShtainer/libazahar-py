@@ -1445,16 +1445,20 @@ def carry_rows(sums: bytes, rel: Path, pin: dict[str, str], repo: Path, tag: str
 def run_checks_carry(ctx: "Ctx", tmp: Path) -> list[tuple[str, Items]]:
     """Every check of a release in carry mode."""
     args, repo, rel, pin = ctx.args, ctx.repo, ctx.rel, ctx.pin
+    try:
+        sums = load_inherit_sums(args)
+        changed = carried_bytes_findings(sums, rel, pin)
+    except OSError as error:
+        changed = [("FAIL", f"{CARRY_TAG}'s SHA256SUMS or a carried file could not be read: {error}")]
+    if changed:                                                 # the checks below open those zips
+        return [("1b carry", [*changed, ("FAIL", "the other checks were not run on changed files")])]
     win_zip = asset(rel, "win", "zip")
     inputs_path = tmp / "win-build.inputs"
     inputs_path.write_bytes(zip_member(win_zip, "build.inputs"))
     texts = private_texts_v11(rel, repo, pin)
     needles = load_needles(os.environ.get("LAZ_PRIVATE_NEEDLES"))
     notes = texts.get("release notes", "")
-    try:
-        results = carry_rows(load_inherit_sums(args), rel, pin, repo, rel.name, notes)
-    except OSError as error:
-        results = [("1b carry", [("FAIL", f"{CARRY_TAG}'s SHA256SUMS could not be read: {error}")])]
+    results = carry_rows(sums, rel, pin, repo, rel.name, notes)
     mac_strings = prepare_binary(ctx, tmp)
     openssl = rel / f"openssl-{pin['OPENSSL_VERSION']}.tar.gz"
     # NOTICES.md is the carried release's by hash (1b), so the upstream addresses it quoted then are still the only ones in it
