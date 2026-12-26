@@ -40,7 +40,8 @@ own line.
   loads. macOS core: `gate_f2` 0 failures; full suite 2060 passed, 32 skipped, 1 failed; end to end 38 of 40 with 1 skip and
   1 failed. Both failures are one start-up tick count in the recorded default run, which moves when the test app grows; it was
   recorded again (nothing else in the record moved) and both checks then passed.
-- Not measured: what the log costs, on or off.
+- The log's cost, on one Windows PC with the test app making a system call every 0.1 ms: about 5 % slower with it on,
+  no measurable cost with it off (2026-12-26, laz-3000). Not measured on a Mac.
 - Fresh installs of the staged v1.9.0 files: on the PC, a fresh clone by the README's no-compiler steps, then the full suite: 2010 passed, 0 failed, 76 skipped (all on the list of allowed skips), 2 left out (three copies at once). On the Mac, the same steps and four test files (the new calls, the draw list, the new verbs and the 1.8.0 fixture): 16 passed; going back to v1.8.0 in the same clone works, and v1.8.0 refuses the new core as it should.
 - Not tried: Linux; a real 3DS.
 

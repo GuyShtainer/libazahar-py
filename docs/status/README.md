@@ -12,7 +12,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
 - Linux x86-64 builds in GitHub's CI: 1736 fast tests and 105 emulator tests pass on software Vulkan. 14 more need a test app that machine does not have, so that job is red. Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
-- The next version: faster rewind. It is built and tested on its own branch; on the PC a rewind save takes less than half the time (0.62 to 0.29 s for a real scene). Its plan, new cores and the release tests come next (laz-2590).
+- The next version, 1.10.0: saving a state is faster, which also helps rewind. On one quiet Windows PC, with development builds, a save to a file took 0.32 s instead of 0.65 s in a large 3D scene; copying the SD folder is unchanged. New cores and the release tests are under way (laz-3200).
 - Small and open: how long a saved state takes on a quiet Mac (laz-1900). The call log is measured: about 5 % of the speed while it is on, nothing measurable while it is off (test app, PC).
 
 ## Features
