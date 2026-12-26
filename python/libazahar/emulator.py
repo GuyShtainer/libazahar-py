@@ -16,7 +16,7 @@ from array import array
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import _abi, _appfile, _calls, _cfg, _cheats, _controls, _links, _net_router, _paths, _rewind, _slots, _split, _wav, elf as _elf, images
+from . import _abi, _appfile, _args, _calls, _cfg, _cheats, _controls, _links, _net_router, _paths, _rewind, _slots, _split, _wav, elf as _elf, images
 from ._client import Wait, WorkerClient, reap_process
 from ._live_sd import check_rel
 from ._live_steps import compile_steps
@@ -431,6 +431,10 @@ class Emulator:
     ``calls`` (core lazpy.7) switches the call log on before the first frame: ``True`` for every system call and service
     request, ``"services"`` for the service requests only. Read it through :attr:`calls`. It hides nothing: the log can hold
     a user name, a friend key and file paths.
+    ``args`` (a list of strings, core lazpy) reaches a libctru ``.3dsx`` app as its ``argv``, behind
+    ``sdmc:/<app file name>``; it is written at the boot and again after :meth:`reset`. None (the default) writes nothing.
+    Not with ``state=`` (the app has started already); refused before the first frame for another kind of file, an app
+    without libctru's ``_prm`` mark or a list that does not fit.
     ``app`` may be an unencrypted homebrew ``.cia``: its first program boots from a copy in ``<workdir>/libazahar-boot/``.
     ``patch`` (an IPS or BPS file) is applied to such a copy: use it on an app you built or are allowed to change.
     ``mods`` is a folder of replaced files for a ``.cxi`` or ``.cia``: ``romfs/<path>`` and one of ``code.bin``,
@@ -470,6 +474,7 @@ class Emulator:
     _store: Optional[_links.Store] = None
     _overrides: Mapping[str, Path] = MappingProxyType({})     # sd_links= by case folded place
     _fixed_ids = False
+    _args_place: Optional[Tuple[int, bytes]] = None     # args=: (guest address, bytes), written at every boot and reset
 
     def __init__(self, app: Union[str, Path], workdir: Union[str, Path], *, sd_seed: Union[str, Path, None] = None,
                  state: Union[str, Path, None] = None, core: Union[str, Path, None] = None, options: Options = None,
@@ -481,7 +486,7 @@ class Emulator:
                  birthday: Optional[Tuple[int, int]] = None, patch: Union[str, Path, None] = None,
                  mods: Union[str, Path, None] = None, rewind: Optional[_rewind.Rewind] = None,
                  calls: Union[bool, str, None] = None, sd_links: Iterable[Tuple[Union[str, Path], str]] = (),
-                 fixed_ids: bool = False, _group: Optional[_Group] = None) -> None:
+                 fixed_ids: bool = False, args: Optional[Sequence[str]] = None, _group: Optional[_Group] = None) -> None:
         self.timeout = _seconds(timeout, "timeout")
         self.boot_timeout = _seconds(boot_timeout, "boot_timeout")
         self._app = Path(app).resolve()
@@ -530,6 +535,9 @@ class Emulator:
             raise ArgumentError(f"patch: {patch} is not a file")
         if mods is not None and not mods.is_dir():
             raise ArgumentError(f"mods: {mods} is not a folder")
+        arg_list = None if args is None else _args.check(args)
+        if arg_list is not None and state is not None:
+            raise ArgumentError("args cannot be combined with state=: the app has started already")
         extra_links, saved = self._links_check(sd_links, state, fixed_ids, rewind, _group)
         self._camera_boot = _boot_pictures(camera)
         self._nfc_boot = _tag_bytes(nfc) if nfc is not None else None
@@ -555,6 +563,8 @@ class Emulator:
         self._prepare_app(patch, mods, sd_seed)
         if patch is not None and elf is None:
             self._symbols = MappingProxyType(self._load_symbols(None))      # those of the patched copy
+        if arg_list is not None:
+            self._args_place = _args.place(self._booted, arg_list)
         self._mic_raw = self._workdir / "mic.raw"
         mic_feed = self._mic_make(mic) if mic is not None else None
         fresh_config = not _cfg.config_file(self._workdir).is_file()     # a first boot must make it (see _second_boot)
@@ -855,14 +865,22 @@ class Emulator:
             self._place_links(links)
 
     def _place_boot_devices(self) -> None:
-        """Right after a boot, before its first frame: the log of ``calls=``, the pictures of ``camera=`` and the tag of
-        ``nfc=``."""
+        """Right after a boot, before its first frame: the list of ``args=``, the log of ``calls=``, the pictures of
+        ``camera=`` and the tag of ``nfc=``."""
+        self._write_args()
         if self._calls_mode:
             _calls.watch(self._control, self._workdir, self._calls_mode)
         for cam, picture in self._camera_boot.items():
             self._send_picture(cam, picture)
         if self._nfc_boot is not None:
             self._client.request("nfc_place", (self._nfc_boot,), Wait(total=self.timeout))
+
+    def _write_args(self) -> None:
+        """Put the list of ``args=`` into the guest and point the app's table at it."""
+        if self._args_place is not None:
+            address, blob = self._args_place
+            self.memory.write(address, blob)
+            self.memory.write_u32(_args.POINTER, address)
 
     def _debug_boot_options(self) -> List[Tuple[str, str]]:
         """The boot options only core lazpy.4 knows, for the flags that were asked for."""
@@ -1650,6 +1668,7 @@ class Emulator:
         self._stop = None
         self._client.request("reset", (), Wait(total=self.boot_timeout))
         _split.changed(self, "reset", ())
+        self._write_args()
         self._reapply_debug()
 
     # ---- rewind ----
