@@ -15,7 +15,9 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
+import subprocess
 import sys
 import time
 import uuid
@@ -46,7 +48,7 @@ _HEADER = re.compile(r"\s*\[(.+)\]")
 _LEFT_OUT_OF_SUMS = frozenset(_SYSTEM_FILES) | {".ds_store"}
 # what a state folder may hold; a folder with anything else is somebody else's and is never replaced
 _PARTS = frozenset({"state", "state.sd", "state.meta", "state.links", "state.png", "state.png.tmp", "state.links.tmp",
-                    "state.tmp", "record.json"}) | _LEFT_OUT_OF_SUMS
+                    "state.tmp", "state.sd.old", "state.sd.tmp", "state.meta.tmp", "record.json"}) | _LEFT_OUT_OF_SUMS
 _ON_WINDOWS = sys.platform == "win32"
 _SUMS = _links.Store(Path("."))      # only its sha(): sums by path for the life of the process (plan 4.2, "once")
 
@@ -300,7 +302,7 @@ def _tree_sum(seed: Optional[Path]) -> str:
     digest = hashlib.sha256()
     for place, path in _walk(seed):
         line = f"d\0{place}\0" if path is None else f"f\0{place}\0{_SUMS.sha(path)}\0"
-        digest.update(line.encode("utf-8", "surrogateescape"))
+        digest.update(line.encode("utf-8", "surrogatepass"))      # a name that is not valid text is summed too
     return digest.hexdigest()
 
 
@@ -410,7 +412,7 @@ def _swap(new: Path, target: Path, old: Path) -> None:
         _rename(target, old)
     try:
         _rename(new, target)
-    except BaseException:
+    except _Failed:
         if had:
             _rename(old, target)
         raise
@@ -456,6 +458,12 @@ def _check_room() -> None:
     if _ON_WINDOWS:
         from . import _live_win
         _live_win.check_ram(0)
+
+
+def _quoted(value: Union[str, Path]) -> str:
+    """``value`` as one word of the command that is suggested."""
+    text = str(value)
+    return subprocess.list2cmdline([text]) if sys.platform == "win32" else shlex.quote(text)
 
 
 class StateLibrary:
@@ -506,7 +514,8 @@ class StateLibrary:
             except _Failed as exc:
                 known[name] = str(exc)
             except OSError as exc:
-                known[name] = f"cannot be read: {exc.filename or ''} {exc.strerror or exc}"
+                what = " ".join(str(part) for part in (exc.filename, exc.strerror or exc) if part)
+                known[name] = f"cannot be read: {what}"
         return known[name]
 
     def _missing_input(self, state: _State) -> str:
@@ -588,8 +597,8 @@ class StateLibrary:
         return self._settings.folder / name / "state"
 
     def _command(self, name: str) -> str:
-        given = "".join(f" {flag} {value}" for flag, value in self._given if value is not None)
-        return f"python -m libazahar states make {self._file} {name}{given}"
+        given = "".join(f" {flag} {_quoted(value)}" for flag, value in self._given if value is not None)
+        return f"python -m libazahar states make {_quoted(self._file)} {name}{given}"
 
     # ---- making ----
     def make(self, names: Optional[Iterable[str]] = None, *, force: bool = False,
@@ -599,7 +608,9 @@ class StateLibrary:
         :class:`MadeState`. A state that fails keeps its old folder, and its children are skipped.
 
         HostError when there is no room or the wait for another maker runs out; SlotTimeout when no slot came free."""
-        asked = list(self._states) if names is None else list(names)
+        if names is None:
+            names = list(self._states)
+        asked = [names] if isinstance(names, str) else list(names)
         self._check_known(asked)
         order = self._order(asked)
         for name in order:
@@ -713,6 +724,8 @@ class StateLibrary:
             stamps = self._stamps(state)
             record = self._ingredients(state)
             shutil.rmtree(work, ignore_errors=True)
+            if os.path.lexists(work):           # the app would boot on the card of an earlier making
+                raise _Failed(f"{work} is in use and cannot be cleared")
             shutil.rmtree(new, ignore_errors=True)
             new.mkdir()
             record.update(self._run_recipe(state, stamps, new / "state", work))
