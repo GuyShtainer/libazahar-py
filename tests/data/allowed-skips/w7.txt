@@ -38,6 +38,7 @@ test_api.py::test_long_batch_outlives_a_short_timeout => not longer than the tim
 
 # Developer Mode is off, so a plain user cannot make a symlink
 test_arguments.py::test_clear_sd_refuses_a_symlink => cannot create a symlink
+test_p36_library.py::test_l2_every_reason_an_old_state_has => ^this system cannot make symlinks$
 
 # Mac-side tools and Mac-only features (copied from fast.txt, step B3 of laz-1400): the Mac fast tier runs them, and
 # a Windows run skips them by design
