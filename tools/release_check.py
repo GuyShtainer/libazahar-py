@@ -13,13 +13,13 @@ v1.0.0's bytes, checked against the pinned digest of v1.0.0's SHA256SUMS (downlo
 --inherit-sums FILE; either way it must match the pin), and neither core may be v1.0.0's. The Windows zip is checked from
 --gate-f2 (the CI artifact's gate_f2.txt: shared contract 1). The macOS checks (keyblob, exports, linkage, notices,
 OpenSSL keg) run on the Mac, where build-core/ holds the core; without it each is a SKIP (a FAIL under --pre-push).
---inherit v1.6.0 (carry mode) checks a release staged by `mkrelease.sh --inherit v1.6.0`: nothing of the core is new. Ten
-files are v1.6.0's bytes (both core zips, both notices, the build tarball, the source, OpenSSL, system-archive and mingw
-tarballs, testapp.3dsx), checked against the pinned digest of v1.6.0's SHA256SUMS; both host zips are new and must be
-there (14 files in all). core/, NOTICES.md and the build files must be the same at HEAD as at the tag v1.6.0. --gate-f2 is
-not asked for and --plant-red is refused. The macOS string checks (exports, version, linkage, minos) read the staged zip,
-so they run on a Mac.
-    python3 -I tools/release_check.py <dir> --inherit v1.6.0 [--inherit-sums FILE] [--skip-pins] [--pre-push]
+--inherit <CARRY_TAG> (carry mode) checks a release staged by `mkrelease.sh --inherit <CARRY_TAG>`: nothing of the core is
+new. Ten files are the carried release's bytes (both core zips, both notices, the build tarball, the source, OpenSSL,
+system-archive and mingw tarballs, testapp.3dsx), checked against the pinned digest of its SHA256SUMS
+(CARRY_SUMS_SHA256); both host zips are new and must be there (14 files in all). core/, NOTICES.md and the build files
+must be the same at HEAD as at the tag CARRY_TAG. --gate-f2 is not asked for and --plant-red is refused. The macOS string
+checks (exports, version, linkage, minos) read the staged zip, so they run on a Mac.
+    python3 -I tools/release_check.py <dir> --inherit <CARRY_TAG> [--inherit-sums FILE] [--skip-pins] [--pre-push]
 
 --plant-red exits 0 when every plant failed on its own reason, 2 when one did not.
 
@@ -1161,7 +1161,7 @@ def build_member_findings(members: list[str], listed: list[str]) -> Items:
 
 
 def build_files_v11_check(rel: Path, repo: Path, ref: str = "HEAD") -> Items:
-    """The build tarball against tools/build-files.txt and a fresh `git archive` of ref (HEAD, or v1.6.0 in carry mode)."""
+    """The build tarball against tools/build-files.txt and a fresh `git archive` of ref (HEAD, or CARRY_TAG in carry mode)."""
     raw = read_text(repo / "tools" / "build-files.txt")
     if not raw or "" in raw.rstrip("\n").split("\n"):
         return [("FAIL", "tools/build-files.txt is missing, empty or has a blank line")]
@@ -1353,11 +1353,11 @@ def run_checks_v11(ctx: "Ctx", tmp: Path) -> list[tuple[str, Items]]:
     return results
 
 
-# ------------------------------------------------------------------------------------------- carry mode (--inherit v1.6.0)
-# A release staged by `mkrelease.sh --inherit v1.6.0`: the core is v1.6.0's, so its ten files are v1.6.0's bytes.
-CARRY_TAG = "v1.6.0"
-V1_6_0_SHA256SUMS = "fa67c53cd168f7436797b33f20c6a4eb8705255f83a63c31e12783e173e0b6ce"
-CARRY_DIFF_SKIP = ":!.github/workflows/test-linux.yml"  # phase 23 added an optional input to it; it builds no released file
+# ------------------------------------------------------------------------------------------- carry mode (--inherit CARRY_TAG)
+# A release staged by `mkrelease.sh --inherit <CARRY_TAG>`: the core is the carried release's, so its ten files are that
+# release's bytes.
+CARRY_TAG = "v1.10.0"
+CARRY_SUMS_SHA256 = "54e3c8e22702ae75126cc7dd676d8e5435628784982b39ba51581144f9b9cd79"
 SOURCE_MD_CARRIED = f"The same bytes as release {CARRY_TAG} (inherited, not rebuilt)."
 SOURCE_MD_APP = ("The same bytes as release v1.0.0 (inherited, not rebuilt). Source: the `testapp/` folder of this repository "
                  "at the tag v1.0.0.")
@@ -1365,7 +1365,7 @@ NO_ATTESTATION = "has no attestation"
 
 
 def carried_names(pin: dict[str, str]) -> list[str]:
-    """The ten files of v1.6.0 that the release carries unchanged."""
+    """The ten files of the carried release that the release carries unchanged."""
     return sorted([*core_zip_names(pin), *inherited_names(pin), "NOTICES.md", "NOTICES-windows-x64.md",
                    f"libazahar-py-core-build-{CARRY_TAG}.tar.gz", RT_ASSET])
 
@@ -1376,26 +1376,26 @@ def expected_assets_carry(pin: dict[str, str], tag: str) -> list[str]:
     return sorted(carried_names(pin) + hosts + ["SOURCE.md", "SHA256SUMS"])
 
 
-def carried_bytes_findings(sums: bytes, rel: Path, pin: dict[str, str], anchor: str = V1_6_0_SHA256SUMS) -> Items:
-    """v1.6.0's SHA256SUMS against the pinned digest, then each of the ten files against its line."""
+def carried_bytes_findings(sums: bytes, rel: Path, pin: dict[str, str], anchor: str = CARRY_SUMS_SHA256) -> Items:
+    """The carried release's SHA256SUMS against the pinned digest, then each of the ten files against its line."""
     if sha256_bytes(sums) != anchor:
-        return [("FAIL", "v1.6.0's SHA256SUMS does not match the pinned digest V1_6_0_SHA256SUMS")]
+        return [("FAIL", f"{CARRY_TAG}'s SHA256SUMS does not match the pinned digest CARRY_SUMS_SHA256")]
     lines = parse_sums(sums.decode(errors="replace"))
     out: Items = []
     for name in carried_names(pin):
         if name not in lines:
-            out.append(("FAIL", f"v1.6.0's SHA256SUMS has no line for {name}"))
+            out.append(("FAIL", f"{CARRY_TAG}'s SHA256SUMS has no line for {name}"))
         elif not (rel / name).is_file() or sha256_file(rel / name) != lines[name]:
-            out.append(("FAIL", f"{name} differs from v1.6.0's SHA256SUMS line (not the v1.6.0 bytes)"))
+            out.append(("FAIL", f"{name} differs from {CARRY_TAG}'s SHA256SUMS line (not the {CARRY_TAG} bytes)"))
     return out
 
 
 def carry_source_diff_findings(repo: Path) -> Items:
-    """core/, NOTICES.md and the build files are the same at HEAD as at v1.6.0: the source still matches the binaries."""
+    """core/, NOTICES.md and the build files are the same at HEAD as at the carried tag: the source still matches the binaries."""
     listed = read_text(repo / "tools" / "build-files.txt").split()
     if not listed:
         return [("FAIL", "tools/build-files.txt is missing or empty")]
-    done = run(["git", "-C", str(repo), "diff", "--quiet", CARRY_TAG, "HEAD", "--", "core", "NOTICES.md", *listed, CARRY_DIFF_SKIP])
+    done = run(["git", "-C", str(repo), "diff", "--quiet", CARRY_TAG, "HEAD", "--", "core", "NOTICES.md", *listed])
     if done.returncode == 0:
         return []
     if done.returncode == 1:
@@ -1404,8 +1404,8 @@ def carry_source_diff_findings(repo: Path) -> Items:
 
 
 def carry_findings(sums: bytes, rel: Path, pin: dict[str, str], repo: Path, tag: str,
-                   anchor: str = V1_6_0_SHA256SUMS) -> Items:
-    """The ten files are v1.6.0's, both host zips are there, core/PIN has the release's revision, the source is unchanged."""
+                   anchor: str = CARRY_SUMS_SHA256) -> Items:
+    """The ten files are the carried release's, both host zips are there, core/PIN has the release's revision, the source is unchanged."""
     out = carried_bytes_findings(sums, rel, pin, anchor)
     out += [("FAIL", f"{host_zip_name(tag, key)} is missing") for key in HOST_KINDS if not (rel / host_zip_name(tag, key)).is_file()]
     if pin.get("LAZPY_REV") != RELEASE_REV:
@@ -1414,7 +1414,7 @@ def carry_findings(sums: bytes, rel: Path, pin: dict[str, str], repo: Path, tag:
 
 
 def carry_source_md_findings(text: str, names: list[str], notes: str) -> Items:
-    """SOURCE.md names every asset, calls both cores v1.6.0's and the test app v1.0.0's, and calls nothing new. A Mac host
+    """SOURCE.md names every asset, calls both cores the carried release's and the test app v1.0.0's, and calls nothing new. A Mac host
     zip without an attestation is said in the release notes too."""
     out = source_md_v11_findings(text, names)
     count = text.count(SOURCE_MD_CARRIED)
@@ -1423,14 +1423,14 @@ def carry_source_md_findings(text: str, names: list[str], notes: str) -> Items:
     if SOURCE_MD_APP not in text:
         out.append(("FAIL", f"SOURCE.md lacks the test app's sentence '{SOURCE_MD_APP}'"))
     if "new in this release" in text:
-        out.append(("FAIL", "SOURCE.md says 'new in this release': the core is v1.6.0's"))
+        out.append(("FAIL", f"SOURCE.md says 'new in this release': the core is {CARRY_TAG}'s"))
     if NO_ATTESTATION in text and NO_ATTESTATION not in norm_ws(notes):
         out.append(("FAIL", f"SOURCE.md says '{NO_ATTESTATION}' and the release notes do not"))
     return out
 
 
 def carry_rows(sums: bytes, rel: Path, pin: dict[str, str], repo: Path, tag: str, notes: str,
-               anchor: str = V1_6_0_SHA256SUMS) -> list[tuple[str, Items]]:
+               anchor: str = CARRY_SUMS_SHA256) -> list[tuple[str, Items]]:
     """The checks that are carry mode's own (--self-test runs exactly these on stand-ins)."""
     names = expected_assets_carry(pin, tag)
     by_hash: Items = []
@@ -1438,26 +1438,30 @@ def carry_rows(sums: bytes, rel: Path, pin: dict[str, str], repo: Path, tag: str
         by_hash = [("FAIL", "1b's hash check failed, so nothing stands in for these checks")]
     return [("1 assets", assets_findings_v11(rel, names, pin)),
             ("1b carry", carry_findings(sums, rel, pin, repo, tag, anchor)),
-            ("2 gate_f2, keyblob, OpenSSL keg and notices rebuild (not run: the core files are v1.6.0's by hash, see 1b)", by_hash),
+            ("2 gate_f2, keyblob, OpenSSL keg and notices rebuild (not run: the core files are the carried release's by hash, see 1b)", by_hash),
             ("9 source", carry_source_md_findings(read_text(rel / "SOURCE.md"), names, notes))]
 
 
 def run_checks_carry(ctx: "Ctx", tmp: Path) -> list[tuple[str, Items]]:
-    """Every check of a release that carries v1.6.0's core over."""
+    """Every check of a release in carry mode."""
     args, repo, rel, pin = ctx.args, ctx.repo, ctx.rel, ctx.pin
+    try:
+        sums = load_inherit_sums(args)
+        changed = carried_bytes_findings(sums, rel, pin)
+    except OSError as error:
+        changed = [("FAIL", f"{CARRY_TAG}'s SHA256SUMS or a carried file could not be read: {error}")]
+    if changed:                                                 # the checks below open those zips
+        return [("1b carry", [*changed, ("FAIL", "the other checks were not run on changed files")])]
     win_zip = asset(rel, "win", "zip")
     inputs_path = tmp / "win-build.inputs"
     inputs_path.write_bytes(zip_member(win_zip, "build.inputs"))
     texts = private_texts_v11(rel, repo, pin)
     needles = load_needles(os.environ.get("LAZ_PRIVATE_NEEDLES"))
     notes = texts.get("release notes", "")
-    try:
-        results = carry_rows(load_inherit_sums(args), rel, pin, repo, rel.name, notes)
-    except OSError as error:
-        results = [("1b carry", [("FAIL", f"v1.6.0's SHA256SUMS could not be read: {error}")])]
+    results = carry_rows(sums, rel, pin, repo, rel.name, notes)
     mac_strings = prepare_binary(ctx, tmp)
     openssl = rel / f"openssl-{pin['OPENSSL_VERSION']}.tar.gz"
-    # NOTICES.md is v1.6.0's by hash (1b), so the upstream addresses it quoted then are still the only ones in it
+    # NOTICES.md is the carried release's by hash (1b), so the upstream addresses it quoted then are still the only ones in it
     allowed = frozenset(a for a in EMAIL_RE.findall(texts["NOTICES.md"]) if a.lower().endswith("@gmail.com"))
     win_notices = (rel / "NOTICES-windows-x64.md").read_bytes()
     repo_notices = (repo / "NOTICES.md").read_bytes() if (repo / "NOTICES.md").is_file() else b""
@@ -1468,7 +1472,7 @@ def run_checks_carry(ctx: "Ctx", tmp: Path) -> list[tuple[str, Items]]:
         ("4 version (macOS)", version_findings(mac_strings)),
         ("5 linkage (macOS)", linkage_findings(ctx.otool_text, mac_strings)),
         ("4 version (Windows)", version_findings(texts["win core strings"])),
-        ("3 exports (Windows .def count)", win_def_count_findings(read_text(repo / "tools" / "build-core-win64.sh"))),
+        ("3 exports (Windows .def check)", win_def_check_findings(read_text(repo / "tools" / "build-core-win64.sh"))),
         ("6 openssl", openssl_v11_findings(openssl, ctx.openssl_md, pin["OPENSSL_VERSION"], pin["OPENSSL_VERSION"])
          + windows_openssl_findings(read_kv(inputs_path), ctx.openssl_md, openssl)),
         ("7 private", private_findings(texts, needles, True, allowed)),
@@ -2141,12 +2145,12 @@ def inherit_self_test() -> tuple[int, int]:
     return len(cases), cases.count(False)
 
 
-CARRY_STAND_TAG = "v1.7.0"
+CARRY_STAND_TAG = "v1.11.0"
 
 
 def carry_stand_in(root: Path) -> tuple[Path, Path, bytes]:
-    """A carried-over release of stand-in bytes, a throwaway git repo tagged v1.6.0, and v1.6.0's SHA256SUMS text."""
-    repo = temp_git_repo(root, "repo", {"core/PIN": "LAZPY_REV=5\n", "tools/build-files.txt": "core\ntools/build-files.txt\n",
+    """A carried-over release of stand-in bytes, a throwaway git repo with the carried tag, and that release's SHA256SUMS text."""
+    repo = temp_git_repo(root, "repo", {"core/PIN": f"LAZPY_REV={RELEASE_REV}\n", "tools/build-files.txt": "core\ntools/build-files.txt\n",
                                         "NOTICES.md": "notices\n"})
     _git_try(repo, "tag", CARRY_TAG)
     rel = root / "rel"
@@ -2154,7 +2158,7 @@ def carry_stand_in(root: Path) -> tuple[Path, Path, bytes]:
     mac, win = core_zip_names(STAND_PIN)
     licence = HOST_LICENCE.encode()
     for name in carried_names(STAND_PIN):
-        (rel / name).write_bytes(f"v1.6.0 bytes of {name}".encode())
+        (rel / name).write_bytes(f"{CARRY_TAG} bytes of {name}".encode())
     _write_zip(rel / mac, {n: licence if n == "LICENSE" else b"mac " + n.encode() for n in ZIP_NAMES})
     _write_zip(rel / win, {n: licence if n == "LICENSE" else b"win " + n.encode() for n in ZIP_NAMES_WIN})
     sums = "".join(f"{sha256_file(rel / n)}  {n}\n" for n in carried_names(STAND_PIN)).encode()
@@ -2183,7 +2187,7 @@ def carry_self_test() -> tuple[int, int]:
         numbers = itertools.count()
 
         def rows(change=None, pin: dict[str, str] = STAND_PIN, notes: str = "notes"):  # type: ignore[no-untyped-def]
-            """carry_rows on a fresh stand-in after change(rel, repo); change may return other v1.6.0 sums."""
+            """carry_rows on a fresh stand-in after change(rel, repo); change may return other sums of the carried release."""
             root = tmp / str(next(numbers))
             root.mkdir()
             rel, repo, sums = carry_stand_in(root)
@@ -2216,7 +2220,7 @@ def carry_self_test() -> tuple[int, int]:
             (rel / mac).write_bytes(bytes(data))
 
         def build_named_new(rel: Path, repo: Path) -> None:
-            (rel / f"libazahar-py-core-build-{CARRY_TAG}.tar.gz").rename(rel / "libazahar-py-core-build-v1.7.0.tar.gz")
+            (rel / f"libazahar-py-core-build-{CARRY_TAG}.tar.gz").rename(rel / f"libazahar-py-core-build-{CARRY_STAND_TAG}.tar.gz")
 
         def edit_source(old: str, new: str):  # type: ignore[no-untyped-def]
             def change(rel: Path, repo: Path) -> None:
@@ -2225,23 +2229,23 @@ def carry_self_test() -> tuple[int, int]:
             return change
 
         def core_changed(rel: Path, repo: Path) -> None:
-            (repo / "core" / "PIN").write_text("LAZPY_REV=5\n# changed\n")
+            (repo / "core" / "PIN").write_text(f"LAZPY_REV={RELEASE_REV}\n# changed\n")
             _git_try(repo, "commit", "-q", "-a", "-m", "a changed file under core/")
 
         def no_host(rel: Path, repo: Path) -> None:
             (rel / host_zip_name(CARRY_STAND_TAG, "win")).unlink()
             _write_sums(rel)
 
-        red("(a) v1.6.0's sums file with one byte changed", "pinned digest", "1b carry", change=sums_byte)
+        red(f"(a) {CARRY_TAG}'s sums file with one byte changed", "pinned digest", "1b carry", change=sums_byte)
         red("(a) and the line of the checks not run is no PASS then", "nothing stands in", good[2][0], change=sums_byte)
-        red("(b) a core zip with one byte changed", f"{mac} differs from v1.6.0", "1b carry", change=core_byte)
+        red("(b) a core zip with one byte changed", f"{mac} differs from {CARRY_TAG}", "1b carry", change=core_byte)
         red("(c) a file missing", f"missing ['{RT_ASSET}']", "1 assets", change=lambda rel, repo: (rel / RT_ASSET).unlink())
         red("(c) one file too many", "extra ['stray.txt']", "1 assets", change=lambda rel, repo: (rel / "stray.txt").write_text("x"))
-        red("(d) the build archive named v1.7.0", "extra ['libazahar-py-core-build-v1.7.0.tar.gz']", "1 assets", change=build_named_new)
+        red(f"(d) the build archive named {CARRY_STAND_TAG}", f"extra ['libazahar-py-core-build-{CARRY_STAND_TAG}.tar.gz']", "1 assets", change=build_named_new)
         other = str(int(RELEASE_REV) + 1)
         red(f"(e) LAZPY_REV={other}", f"LAZPY_REV is {other}", "1b carry", pin={**STAND_PIN, "LAZPY_REV": other})
-        red("(f) the test app's source tag v1.7.0", "lacks the test app's sentence", "9 source",
-            change=edit_source("at the tag v1.0.0.", "at the tag v1.7.0."))
+        red(f"(f) the test app's source tag {CARRY_STAND_TAG}", "lacks the test app's sentence", "9 source",
+            change=edit_source("at the tag v1.0.0.", f"at the tag {CARRY_STAND_TAG}."))
         red("(g) 'new in this release' left in", "says 'new in this release'", "9 source",
             change=edit_source("names every asset:", "names every asset; the macOS core is new in this release:"))
         red("(h) a changed file under core/", f"differs from {CARRY_TAG}", "1b carry", change=core_changed)
@@ -2322,7 +2326,7 @@ def main(argv: list[str]) -> int:
     with tempfile.TemporaryDirectory(prefix="release_check.") as name:
         tmp = Path(name)
         if args.inherit:
-            build_tag = CARRY_TAG if carry else Path(args.dir).resolve().name  # carry mode ships v1.6.0's build tarball
+            build_tag = CARRY_TAG if carry else Path(args.dir).resolve().name  # carry mode ships the carried release's build tarball
             BUILD_TAG.update(mac=build_tag, win=build_tag)  # one build tarball since v1.4.0
         try:
             try:
