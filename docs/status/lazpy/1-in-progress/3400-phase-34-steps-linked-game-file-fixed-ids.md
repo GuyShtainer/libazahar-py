@@ -22,6 +22,9 @@ The test plan of phase 34 passes on the joined branch, the as-built review has n
 - 2026-12-26 19:04 lane B built, tip e8e3df71, core lazpy.8 (694e04be): 83 tests without an emulator, 8 live (B1, B2, B3 twice, B5, the state tests), all passed on the Mac; the planted faults of B2 to B5 went red. Its first live run found a normal boot forgetting its linked files; fixed. Lane D (the guide) started on `p34-d`.
 - Correction: step 0 ran on the main folder's old `build-core` (lazpy.5), not on 1.10.0's lazpy.8. Row B6 repeats it on the released core with two fixed and two random runs (`runs/p34/live2.sh`, results in `runs/p34/out/go-released.log`).
 
+- 2026-12-26 19:06 B6 on the released core (Mac): two boots with `fixed_ids=True` met the same Patrat, male, level 2, at frame 725, both screens byte-identical to step 0's fixed runs. Two random boots: Patrat male level 2 at frame 755, Purrloin female level 2 at frame 875. So random ids can meet the same Pokemon by chance, on another frame.
+- 2026-12-26 19:06 B7 (tip b3998a13 on `p34-b`): 1 passed, on the released core. `press Y 5` is 6 frames (5 held, 1 for the release).
+
 ## Pointers
 - Plan section: `docs/plans/roadmap-4.md`, section 4
 - Review: none yet
