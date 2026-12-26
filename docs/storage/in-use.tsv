@@ -64,3 +64,4 @@ runs/p32	laz-3200 phase 32 briefs, builds and release staging	2026-12-26	1.11.0 
 .claude/worktrees/rel32	laz-3200 Mac release core of 1.10.0	2026-12-26	1.11.0 is public, or the project ends
 runs/mkfixture-work	laz-3200 leftovers of making fixture v1.10.0	2026-12-26	1.10.0 is public
 runs/p33	laz-3300 brief, needs search and draft of roadmap 4	2026-12-26	roadmap 4 is reviewed and committed
+runs/p34	laz-3300 step 0: where the differing encounter comes from	2026-12-26	1.11.0 is public
