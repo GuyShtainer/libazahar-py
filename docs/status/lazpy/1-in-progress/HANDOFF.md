@@ -6,8 +6,8 @@ As of: 2026-12-25 18:07 (main loop; v1.8.0 is public since 2026-12-25 13:39, tag
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-3000 PC dev build of the fixed p30, lighter states, row S1 on the PC (sonnet) | worktree p30s, PC C:/lazpy/w/p30 | a8397c499c52170ce | report at /tmp/libazahar-py-p30-states-report.md |
 | laz-3000 row S1 on a quiet Mac (runs/p30/s1q.sh, result in runs/p30/s1q/out.log) | runs/p30/s1q | main | one quiet run is judged, or 08:00 |
+| laz-3100 second legal look at the final 0037 (opus, reads only) | branch p30-states | a4e8481497a39af5f | section "Second look" in /tmp/libazahar-py-p31-audit-source.md |
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.
@@ -18,6 +18,7 @@ Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's t
 
 ## Waiting on Guy (only what blocks a step above)
 - Publishing 1.9.0 (laz-3100): his own word, asked when the files are staged. The push of `release-1.9.0` has his yes (2026-12-25), on the conditions in item 3000.
+- (night) May the two leftover PowerShell searches on the PC be stopped (PID 22344 and 23048, both from an earlier session of this project, running since 2026-12-24)? They use two full cores and make every speed test on the PC "loaded". Recommended: yes.
 
 ## Pointers
 - Items: docs/status/lazpy/1-in-progress/ (500, 1900, 3000); the release: docs/status/lazpy/5-done/2700-phase-27-release-1-8-0.md; a fault in 1.8.0: docs/plans/phase-27.md section 8, "After publishing"
