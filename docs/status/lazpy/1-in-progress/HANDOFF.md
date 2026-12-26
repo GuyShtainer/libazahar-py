@@ -6,7 +6,7 @@ As of: 2026-12-25 18:07 (main loop; v1.8.0 is public since 2026-12-25 13:39, tag
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-3100 gates and full suite on the built Mac release core of 1.9.0 | .claude/worktrees/rel31, runs/p31 | main | gates-mac ends with BAD=0 |
+| laz-3100 GitHub builds of the pushed branch `release-1.9.0`, then the PC test of their files | GitHub, runs/p31 | main | after-ci.sh and the PC run pass |
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.

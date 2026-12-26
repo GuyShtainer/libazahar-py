@@ -2,7 +2,7 @@
  "frames": 600,
  "log": [
   "start mode=2d break_at=0 exit_at=0 ready_at=0 boot_frames=0 hooks=",
-  "f=1 v=0 s=4764910 k=00000000 tx=0 ty=0 td=0 cx=0 cy=0",
+  "f=1 v=0 s=4764944 k=00000000 tx=0 ty=0 td=0 cx=0 cy=0",
   "f=2 v=1 s=8985506 k=00000000 tx=0 ty=0 td=0 cx=0 cy=0",
   "f=3 v=2 s=13466642 k=00000000 tx=0 ty=0 td=0 cx=0 cy=0",
   "f=4 v=3 s=17947778 k=00000000 tx=0 ty=0 td=0 cx=0 cy=0",

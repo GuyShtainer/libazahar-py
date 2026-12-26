@@ -94,3 +94,6 @@ runs/p31	laz-3100 release scripts and logs	2026-12-26	1.9.0 is public
 /tmp/libazahar-py-p31-audit-source.md	laz-3100 legal audit of the source	2026-12-26	1.9.0 is public
 /tmp/libazahar-py-p30-states-report.md	laz-3000 lighter states report	2026-12-26	phase 30 is merged
 .claude/worktrees/rel31	laz-3100 Mac release core of 1.9.0	2026-12-26	2.0.0 or the next core ships
+runs/d-pytest	laz-3100 test work folders of the full suite	2026-12-26	1.9.0 is public
+runs/e-pytest	laz-3100 test work folders of the full suite	2026-12-26	1.9.0 is public
+runs/mkfixture-work	laz-3100 work folder of the v1.9.0 fixture	2026-12-26	1.9.0 is public
