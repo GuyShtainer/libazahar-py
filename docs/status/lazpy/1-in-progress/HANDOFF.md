@@ -7,7 +7,6 @@ As of: 2026-12-25 18:07 (main loop; v1.8.0 is public since 2026-12-25 13:39, tag
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-3000 row S1 on a quiet Mac (runs/p30/s1q.sh, result in runs/p30/s1q/out.log) | runs/p30/s1q | main | one quiet run is judged, or 08:00 |
-| laz-3100 second legal look at the final 0037 (opus, reads only) | branch p30-states | a4e8481497a39af5f | section "Second look" in /tmp/libazahar-py-p31-audit-source.md |
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.
