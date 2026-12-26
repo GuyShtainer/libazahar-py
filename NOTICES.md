@@ -9,7 +9,7 @@ This file covers the core `azahar_lazpy_libretro.dylib` and the test app `testap
 - `0002-lazpy-options.patch` sha256 8af03320ad8d5ddc98a1d022281295ba015bf80e81ddce53a0f9b11e17588ca9
 - `0003-lazpy-run-returns-on-error.patch` sha256 368d51a5f60efd58d5ce53393c33f5d285bd16d495b5d23c5bbc0e228d75c0b2
 - `0004-lazpy-log-filter.patch` sha256 3d82964983bf4f2017f554c2e0510c75dc7fd29ddba2c6c3428c3acd7a079bcc
-- `0005-lazpy-version.patch` sha256 d25c6074361e43022f168b24a0b03c4a8418df9f18fba449552eb4ff0364c91c
+- `0005-lazpy-version.patch` sha256 19160e34b455b8400d26aba8e54695181b941c5783a24e99277150d7431325d5
 - `0006-lazpy-movie-play.patch` sha256 9f88010a9bb55bb517069691b5aa01862b374bbc8ee2e3f54f7f647427cae373
 - `0007-lazpy-no-default-clcert.patch` sha256 7eb5907673a8cfec279a77d6f1cc4a01425f93cea5accf7a0b09a95efd215110
 - `0008-lazpy-no-key-loading.patch` sha256 30cbf8fe8bbe2fd088aba3d66c324ca7a6166126f4e1e6d90f897c7c296687bf
@@ -29,7 +29,7 @@ This file covers the core `azahar_lazpy_libretro.dylib` and the test app `testap
 - `0022-lazpy-nfc.patch` sha256 7a6462196016d26b6f3d7d9f490be890ae120437a4ba21b491fc38f45fd8cd6a
 - `0023-lazpy-net.patch` sha256 7a9088fc6790170b0aca65904fc1902ad5683c6ba7297109eab0f19ebd964ff0
 - `0025-lazpy-state-paths.patch` sha256 3d8f80eae9d9030d9ec94b83236cdd20434731497e23a6d692b99bba8eab9319
-- `0026-lazpy-base.patch` sha256 ac70f3d8fe1bafd2d6b0fe8010b416dc9e5c9036cf837778514c68af4108943e
+- `0026-lazpy-base.patch` sha256 d18df9a6eca196466ab41cba6ab04bb02e6e01396fe85a4710e5fd8d8f268ca2
 - `0027-lazpy-lid-battery.patch` sha256 caa081b2fc1236b2e998473233f5629e0e42606ea2574f6b7deb10876b24765e
 - `0028-lazpy-power.patch` sha256 58828c27f2f3e915ef5cec6b4c2697ab3fd0004ba79b1a31ab634c19c3e948d0
 - `0029-lazpy-voices.patch` sha256 b0d3e827b2762ff82163d2a621e3044b7952534876141887d9d6867460423c33
@@ -39,10 +39,12 @@ This file covers the core `azahar_lazpy_libretro.dylib` and the test app `testap
 - `0034-lazpy-steps.patch` sha256 35355e5eaa8e06dd13bbed7222bb087d23d30d28a0ded9571c5e16e6c76b028d
 - `0035-lazpy-cycles.patch` sha256 8d84952473cdc861c56dfa33b12d2d7481246a4f1dbdf3ef5a9fa18a503edf5a
 - `0038-lazpy-cheats.patch` sha256 529db9b44e04154f9ac31011332e7c95d289267f4f7b52ae5cee8a07c1322af5
+- `0039-lazpy-calls.patch` sha256 d31c9f26c7a87a844ec88975712b282e78dc65f9a844734fc49563dc057d49db
 - `0040-lazpy-sleep.patch` sha256 8fa32023311fdafa48a550f6e0dbed1d5e089a6ba30e38a37696bd464bb496a5
 - `0041-lazpy-connect.patch` sha256 38b66cddc11ca86df66528906f1f2c2ffcbbd376ac26442d0da0d53c03498395
+- `0042-lazpy-draws.patch` sha256 ff7a5cf86493bd0edb8506e59d89aaa2b4f0bebd01dde1b9c6c71921d6ea697d
 
-Each changed file carries a 'Modified by libazahar-py' notice (patch 0000; patches 0007, 0008, 0010, 0011, 0013, 0016, 0017, 0018, 0019, 0020, 0021, 0022, 0023, 0025, 0026, 0027, 0028, 0029, 0030, 0032, 0034, 0035, 0038, 0040 and 0041 add their own for the files they change). Removed before the build: three header files (`src/core/hw/default_keys.h` and the two `src/core/hle/service/http/ctr-common-1-*.h` headers; console key and certificate data, not used by this build) and `externals/libressl/`, the bundled LibreSSL, not used: this build links OpenSSL 3.
+Each changed file carries a 'Modified by libazahar-py' notice (patch 0000; patches 0007, 0008, 0010, 0011, 0013, 0016, 0017, 0018, 0019, 0020, 0021, 0022, 0023, 0025, 0026, 0027, 0028, 0029, 0030, 0032, 0034, 0035, 0038, 0039, 0040, 0041 and 0042 add their own for the files they change). Removed before the build: three header files (`src/core/hw/default_keys.h` and the two `src/core/hle/service/http/ctr-common-1-*.h` headers; console key and certificate data, not used by this build) and `externals/libressl/`, the bundled LibreSSL, not used: this build links OpenSSL 3.
 
 ## Azahar
 
@@ -333,8 +335,10 @@ Files:
 ### libazahar-py (our own new files, added by the patches in core/patches) (GPL-2.0-or-later)
 
 Files:
+- `src/citra_libretro/lazpy/calls.cpp`
 - `src/citra_libretro/lazpy/cheats.cpp`
 - `src/citra_libretro/lazpy/cycles.cpp`
+- `src/citra_libretro/lazpy/draws.cpp`
 - `src/citra_libretro/lazpy/fault.h`
 - `src/citra_libretro/lazpy/hooks.cpp`
 - `src/citra_libretro/lazpy/hooks.h`

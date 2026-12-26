@@ -25,6 +25,7 @@ The route of phase 27 with 1.9.0's numbers. The push of the branch and the publi
 - 2026-12-26 04:02 `main` holds everything of 1.9.0 (2384c84a). Order for the push: Guy's yes needs review, full tests AND legal check first, so the Mac core, the gates and the full suite come before the push, not beside it as in phase 27. The legal look also covers the commits of `main` that the audit did not see.
 - 2026-12-26 04:04 C = d188d0ea. The Mac release core builds in `.claude/worktrees/rel31` (started 04:02, own `dl/azahar-src`, the other `dl` folders linked). Host of C: make, check, test-version, test-host, mic-gate all pass. runs/p31/gates-mac.sh now takes the patched tree of rel31 and the venv in runs/p22 (the system Python has no capstone).
 - 2026-12-26 04:06 Third legal look (d188d0ea and e2342283): SHIPPABLE for the branch push, no blocker, three text notes, all fixed in the next commit (STATUS on the Mac core with the build's result). `core`, `host`, `python` and `testapp` equal the audited c1086333. Still open: key scan and pushcheck on the final head (push.sh runs both).
+- 2026-12-26 04:13 Mac release core of C built (exit 0 at 04:11, 44 exports, -lazpy.7, sha256 f7dd9a4d6e3570a16abf9ee13b01ad0c018e7cce0854c1fc8a8dbb9456034bec). NOTICES.md made from its build: 39 patches, calls.cpp and draws.cpp listed, no local paths. core_exports --check passes. The last text note of the legal look (STATUS, release core) is fixed. Next: runs/p31/gates-mac.sh with the full suite.
 
 ## Pointers
 - Plan section: `docs/plans/roadmap-3.md` section 5

@@ -6,11 +6,11 @@ As of: 2026-12-25 18:07 (main loop; v1.8.0 is public since 2026-12-25 13:39, tag
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-3100 Mac release core of 1.9.0, then its gates and the full suite | .claude/worktrees/rel31, runs/p31 | main | build.exit 0, gates-mac BAD=0 |
+| laz-3100 gates and full suite on the built Mac release core of 1.9.0 | .claude/worktrees/rel31, runs/p31 | main | gates-mac ends with BAD=0 |
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.
-1. laz-3100 (plan docs/plans/phase-31.md, route phase-27.md): Mac release core in `.claude/worktrees/rel31` (faults off), NOTICES.md from its build, `runs/p31/gates-mac.sh` with the full suite once, a short legal look at what the audit has not seen, then `runs/p31/word-push` and the push of `release-1.9.0` only (Guy's yes, conditions in item 3000), GitHub builds, tests on both machines, staging, file audit. Then stop: publishing needs Guy. Row O1 (log cost, closes laz-3000 and M1 of laz-1900) needs a quiet Mac.
+1. laz-3100 (plan docs/plans/phase-31.md, route phase-27.md): the Mac release core (`.claude/worktrees/rel31`) and NOTICES.md are done; `runs/p31/gates-mac.sh` with the full suite once (review and legal look passed), then `runs/p31/word-push` and the push of `release-1.9.0` only (Guy's yes, conditions in item 3000), GitHub builds, tests on both machines, staging, file audit. Then stop: publishing needs Guy. Row O1 (log cost, closes laz-3000 and M1 of laz-1900) needs a quiet Mac.
 2. Clean-up through ClearCache, own project only. The six old phase 16 folders are gone (Guy's yes, 2026-12-25; project 11.09 GB). The Mac's release copies are gone (2026-12-25, 2.4 GB). The PC's release copies are gone too (2026-12-25, 3.9 GB). Next clean-up (phase 29 has measured): the rows of docs/storage/unused.tsv and the merged lanes p25, p25-i, p26, p26-v. Keep runs/p25/devcore-mac (lazpy.6) until row S1 is done. Keep D:/lazpy/p17/pc/fixture-v1.6.0, runs/release and the worktree `core-180` (the release core's build).
 3. The curl line in tools/build-core.sh goes with the new core (lane A, part 2).
 4. laz-1900: M1, saving a state on a quiet Mac, is the one open row; it is taken with row O1 of phase 30.

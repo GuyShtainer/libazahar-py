@@ -12,8 +12,8 @@ about 1.9.0, 1.8.0 and 1.7.0; they say for each part what has been run.
 ## New in 1.9.0
 
 In preparation (laz-3000; `docs/USING.md` sections 2a, 2b, 12u and 12v; core lazpy.7, host ABI 13, live protocol 10).
-Everything below ran on development builds of the core with this project's own test app. The release core is not built
-yet.
+Everything below ran on development builds of the core with this project's own test app. The Mac release core is
+built; the Windows one is not yet.
 - The call log: service requests and system calls with their answers, the threads that wait, `calls.txt` after a fault.
   Its tests (request and answer words, calls that Azahar does not implement, a hang after the list is full, state load
   and reset, a dead worker, torn and overflowing rows) passed on a Mac and on the Windows PC (Windows 10, RTX 3060); the
