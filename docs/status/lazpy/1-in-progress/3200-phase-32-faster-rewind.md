@@ -26,6 +26,10 @@ Then the release route of phase 31. The push and the publishing need Guy's own w
 - 2026-12-26 15:15 step 3 done: the Mac release core (694e04be, built from f734cf75, no fault switches). End to end 39 PASS, 1 SKIP, 0 FAIL, golden equal; seven state files 21 passed, 0 skipped (old fixtures, crossing with lazpy.6, rewind, memory); fixture v1.10.0 made. `gate_f2`: the first run had one red, saving a state took 2.58 s against a limit of 2.5 s at load 28; run again at load 13: 0 FAIL (1.57 and 1.98 s). NOTICES.md made from this build: 40 patches. Logs: `runs/p32/gates/`.
 - 2026-12-26 15:35 step 4: Guy, question box: "Push the branch (Recommended)" (13 commits to `release-1.10.0`, GitHub's builds, later fixes to that branch before the release; nothing published). Pushed: P1 = 6194d663, key scan 0 hits, pushcheck 0 FAIL. GitHub's runs: core-win64 51955161994, host-bin 51955165125, test-windows 51955146634.
 - 2026-12-26 15:36 Guy: "Stop asking. Push always". Pushes in this project need no question any more, after clean checks. Making a release public is still his word.
+- 2026-12-26 15:59 step 5: GitHub built P1 6194d663: core-win64 51955161994, host-bin 51955165125, test-windows 51955146634 all success; the three files attested, source-check 13 PASS, 0 other.
+- 2026-12-26 15:59 step 7, first half: first staging rc 0, 14 files (runs/p32/stage1/v1.10.0); pins.py set tools/fetch.sh to v1.10.0 and lazpy.8; fetch_fallback 15 passed, 0 failed; the fetch tests 44 passed. Not committed yet: it goes into P2.
+- 2026-12-26 15:59 step 6: PC first look on GitHub's DLL and host, BAD=0: end to end 39 PASS, 1 SKIP, 0 FAIL, golden equal; fixture tests 3 passed, state tests 3 passed; the v1.10.0 fixture made (runs/p32/pc-look.run).
+- 2026-12-26 15:59 step 7: "Tested" texts and pins = P2; the text gate leaves history lines only.
 
 ## Pointers
 - Plan section: `docs/plans/phase-32.md`; what 0037 is: `docs/plans/roadmap-3.md` section 4.2

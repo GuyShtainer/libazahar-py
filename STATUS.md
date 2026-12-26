@@ -19,7 +19,8 @@ In preparation (laz-3200; `docs/USING.md`, "Lighter points"; core lazpy.8, host 
   on a Mac or with the released files.
 - A state is written into one buffer that starts at about the size of the last one and is packed in one piece, with
   two copies less than before. The files are a little larger.
-- The release cores: not run yet.
+- The release cores (2026-12-26): end to end 39 of 40 checks passed and 1 skipped, on the Mac and on the Windows PC. The
+  tests of saved states passed on both, and states saved with v1.8.0 and v1.9.0 load on the PC.
 - Not tried with lazpy.8: Linux; a real 3DS.
 
 ## New in 1.9.0
