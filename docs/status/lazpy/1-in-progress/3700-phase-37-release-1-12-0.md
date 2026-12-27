@@ -17,6 +17,7 @@ The three rows of the table in section 5 of the plan: carried sums, a 1.11.0 sta
 ## Evidence
 - 2026-12-27 13:24 version 1.12.0, notes and status texts written (docs_check clean). Release scripts in `runs/p37`, made from `runs/p35`: names in `vars.sh` (live protocol 11), the carried release's checksum list from GitHub in `inh/` (equal to the pinned sum), `loadprev.py` for the 1.11.0 state on the Mac. Syntax checked, not run.
 - 2026-12-27 13:30 source audit of 2e87fa6c (opus a8d3d877ba3cb651a, runs/p37/audit-source.md): 0 blockers, 4 should-fix, 8 small; content, privacy, licences and core clean. The four and six of the small ones are fixed in the texts (no code changed); two optional ones left (the example's file name, names in roadmap-5). The line "the states of 1.10.0 and 1.11.0 load" stands only if `loadprev.py` passes on both machines (in `clone-mac.sh` and `clone-pc.sh`).
+- 2026-12-27 13:47 STOPPED on Guy's word ("i only wanted you to clear storage"). Before that the branch `release-1.12.0` was pushed at 188d4d72 and host-bin run 52102089806 started; the run is cancelled, nothing was staged or published.
 
 ## Pointers
 - Plan: docs/plans/roadmap-5.md, section 5
