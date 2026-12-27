@@ -958,3 +958,6 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-27	laz-3700 version, texts, release scripts	phase-37	main	opus	main	build	13:21	13:24	0.05	date
 2026-12-27	laz-3700 source audit	phase-37	a8d3d877ba3cb651a	opus	review	process			0.08	agent duration 290 s
 2026-12-27	laz-3700 audit fixes, records	phase-37	main	opus	main	build	13:30	13:30	0.05	date
+2026-12-27	laz-3700 clean-up of the PC	phase-37	main	opus	main	process	14:05	14:09	0.07	date
+2026-12-27	laz-3700 clean-up of the PC	phase-37	main	opus	main	process	14:39	14:42	0.05	date
+2026-12-27	laz-3700 clean-up of the PC	phase-37	main	opus	main	process	15:29	15:38	0.15	date

@@ -26,3 +26,5 @@ The three rows of the table in section 5 of the plan: carried sums, a 1.11.0 sta
 ## Lessons and notes
 - `push.sh p3` of an old release refuses once main holds the next version's code; main goes to GitHub with the release branch and after publishing.
 - Owed: `loadprev.py` on the PC (the published 1.11.0 is in D:/lazpy/p35/gh/repo: run its example there, load the state in the new clone; add it to `clone-pc.sh`). So keep D:/lazpy/p35/gh until then.
+- 2026-12-27 15:38: the clean-up of finished folders on the PC is done: 4.70 GB on C:, 3.78 GB on D:; small test logs in runs/p37/pc-logs/p37-logs.zip (sha256 checked).
+- PC over ssh (measured 2026-12-27): plain `cmd` is devkitPro's, so call C:/Windows/System32/cmd.exe; `scp` refuses the user name with a space, so small files go as base64 over ssh; write PowerShell with Python or a quoted heredoc, never with zsh `echo` (it reads the backslashes); a check that counts 0 files is a failed check; one deletion at a time on D:.
