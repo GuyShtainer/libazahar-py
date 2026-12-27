@@ -80,3 +80,4 @@ Read this part only when you work on this item. Blockers, numbers and Guy's word
   2000000000, inside a 32-bit long. The input.c strtoll fix needs a -2147483648 test. tools/check-obinary.sh (9
   O_BINARY sites, hostmap.c the ninth) needs map lines and a call from make check at handover.
 - 2026-12-25 01:43 Still open: the phase takes asks as they come and closes only when Guy closes it. The one ask being worked on is laz-2510 (a TCP connect repeated on Windows, from the native Gen-5 port).
+- 2026-12-27 15:40 Still open: the phase takes asks as they come and closes only when Guy closes it; no work on it is planned now.

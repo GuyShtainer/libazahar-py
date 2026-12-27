@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-26 22:13
+asof: 2026-12-27 15:40
 ---
 # libazahar-py status: read this first
 
@@ -12,7 +12,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
 - Linux x86-64 builds in GitHub's CI: 1736 fast tests and 105 emulator tests pass on software Vulkan. 14 more need a test app that machine does not have, so that job is red. Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
-- 1.12.0 is built, reviewed, tested on the Mac and the PC and merged; its release waits for Guy's go: one file lists your saved states and one command makes the old ones again after a rebuild; start-up arguments for an app; fixed ids and left-out files in live sessions. Next: clean up, merge, release.
+- 1.12.0 is built, reviewed, tested on the Mac and the PC and merged; its release waits for Guy's go: one file lists your saved states and one command makes the old ones again after a rebuild; start-up arguments for an app; fixed ids and left-out files in live sessions.
 - Small and open: how long a saved state takes on a quiet Mac (laz-1900).
 
 ## Features

@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-27 15:38 (main loop; v1.11.0 is public, tag on ea6fc907, core lazpy.8, ABI 13, live protocol 10)
+As of: 2026-12-27 15:40 SLOWSTOP DONE (main loop; v1.11.0 is public, tag on ea6fc907, core lazpy.8, ABI 13, live protocol 10)
 
 ## Running now
 Nothing. The branch of the stopped release: `release-1.12.0` at 188d4d72, on GitHub.
@@ -17,7 +17,6 @@ Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's t
 
 ## Waiting on Guy (only what blocks a step above)
 - laz-3700: his word to go on with the release of 1.12.0. After it, no more questions: "always yes! why do i have to say it over and over??" (2026-12-26).
-- May runs' old folder `live-remote-out` go (0.3 GB, 7,186 test screenshots of 16 to 25 December, on the Mac)? Kept until he says yes.
 
 ## Pointers
 - Items: docs/status/lazpy/1-in-progress/ (500, 1900) and 3-waiting-on-guy/ (3700); the plan of 1.12.0: docs/plans/roadmap-5.md; the last release: docs/status/lazpy/5-done/3500-phase-35-release-1-11-0.md and runs/p35/notes.md; a fault in a release: docs/plans/phase-27.md section 8, "After publishing"
