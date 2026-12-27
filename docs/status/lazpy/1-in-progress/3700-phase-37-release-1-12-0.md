@@ -1,0 +1,26 @@
+---
+id: laz-3700
+title: lazpy
+order: 3700
+kind: phase
+page: Release 1.12.0: a library of saved states, two live-session options and start-up arguments, with the same emulator core
+hours: phase-37
+---
+# Release 1.12.0
+
+## What it is
+The release of phase 36 (laz-3600). The core, its sources, the notices and the test app are the files of 1.10.0, byte for byte; the Python code, the texts and the two host zips are new.
+
+## Exit gate
+The three rows of the table in section 5 of the plan: carried sums, a 1.11.0 state with a file left out loads, fresh installs with the one full suite on the PC. Then it is published without asking (Guy 2026-12-26: "always yes! why do i have to say it over and over??").
+
+## Evidence
+- 2026-12-27 13:24 version 1.12.0, notes and status texts written (docs_check clean). Release scripts in `runs/p37`, made from `runs/p35`: names in `vars.sh` (live protocol 11), the carried release's checksum list from GitHub in `inh/` (equal to the pinned sum), `loadprev.py` for the 1.11.0 state on the Mac. Syntax checked, not run.
+
+## Pointers
+- Plan: docs/plans/roadmap-5.md, section 5
+- Notes: docs/release-notes/v1.12.0.md
+
+## Lessons and notes
+- `push.sh p3` of an old release refuses once main holds the next version's code; main goes to GitHub with the release branch and after publishing.
+- Owed: `loadprev.py` on the PC (the published 1.11.0 is in D:/lazpy/p35/gh/repo: run its example there, load the state in the new clone; add it to `clone-pc.sh`). So keep D:/lazpy/p35/gh until then.

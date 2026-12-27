@@ -1,13 +1,26 @@
 # libazahar-py status
 
-As of 2026-12-26. v1.11.0 is the published release (laz-3500). The 1.6.0 items below are
+As of 2026-12-26. v1.11.0 is the published release (laz-3500); v1.12.0 is in preparation, not published yet (laz-3700). The 1.6.0 items below are
 the phase 15 and 16 work (laz-1500, laz-1600). The 1.5.0 items are
 the phase 10 to 13 work (laz-1000 to laz-1300); the 1.4.0 lines (phase 9, laz-901 to laz-912) stay below. The lines for
 v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the Python layer are as in v1.2.0; the items new in 1.3.0
 are the prebuilt host, CI for outside users and an example (see "macOS in v1.3.0" below). The items new in 1.2.0 ran
 on the Windows PC; for macOS see "macOS in v1.2.0". Each item below names the work item (`laz-NNN`) whose
 Evidence, in `docs/status/lazpy/5-done/`, proves it. Nothing is listed as working that no gate ran. The next sections are
-about 1.11.0, 1.10.0, 1.9.0, 1.8.0 and 1.7.0; they say for each part what has been run.
+about 1.12.0, 1.11.0, 1.10.0, 1.9.0, 1.8.0 and 1.7.0; they say for each part what has been run.
+
+## New in 1.12.0
+
+In preparation (laz-3700; `docs/USING.md` sections 2b, 10 and 10a; core lazpy.8 and host ABI 13 as in 1.10.0, live protocol 11).
+The cores are the files of v1.10.0; the lines below ran with them and this project's own test app (laz-3600).
+- A library of saved states: one INI file, `StateLibrary` and `states list|make|path`. On the Mac and on the Windows PC a
+  library of two states was made, used, and made again after the app file changed; a step that never came true left the old
+  state in place. Its order, lock and repair rules were tested without an emulator.
+- `live start --fixed-ids` and `--leave-links-out`: two sessions one after the other had the same ids, and a saved state
+  left the linked file out and loaded again. Run on both. The replay command with `--fixed-ids` was not run, and
+  `--leave-links-out` with a state that had left files out was tested with a stand-in emulator only.
+- `Emulator(args=)`: the test app got its arguments, also after a reset. Run on both.
+- Not tried: Linux with an emulator; a real 3DS.
 
 ## New in 1.11.0
 
