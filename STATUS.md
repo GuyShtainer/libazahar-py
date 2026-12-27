@@ -1,6 +1,6 @@
 # libazahar-py status
 
-As of 2026-12-26. v1.11.0 is the published release (laz-3500); v1.12.0 is in preparation, not published yet (laz-3700). The 1.6.0 items below are
+As of 2026-12-27. v1.11.0 is the published release (laz-3500); v1.12.0 is in preparation, not published yet (laz-3700). The 1.6.0 items below are
 the phase 15 and 16 work (laz-1500, laz-1600). The 1.5.0 items are
 the phase 10 to 13 work (laz-1000 to laz-1300); the 1.4.0 lines (phase 9, laz-901 to laz-912) stay below. The lines for
 v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the Python layer are as in v1.2.0; the items new in 1.3.0
@@ -15,7 +15,8 @@ In preparation (laz-3700; `docs/USING.md` sections 2b, 10 and 10a; core lazpy.8 
 The cores are the files of v1.10.0; the lines below ran with them and this project's own test app (laz-3600).
 - A library of saved states: one INI file, `StateLibrary` and `states list|make|path`. On the Mac and on the Windows PC a
   library of two states was made, used, and made again after the app file changed; a step that never came true left the old
-  state in place. Its order, lock and repair rules were tested without an emulator.
+  state in place. That run used `StateLibrary` from Python; the `states` commands ran on a real core on the Mac only. Its
+  order, lock and repair rules were tested without an emulator.
 - `live start --fixed-ids` and `--leave-links-out`: two sessions one after the other had the same ids, and a saved state
   left the linked file out and loaded again. Run on both. The replay command with `--fixed-ids` was not run, and
   `--leave-links-out` with a state that had left files out was tested with a stand-in emulator only.

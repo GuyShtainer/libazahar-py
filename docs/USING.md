@@ -142,7 +142,7 @@ gains a top-level `fault`, the `MemoryFault` as an object or `null`), and `--sd-
 (each may repeat, as in `live start`) build the SD card by the same order as a live session: the `--sd-seed` tree first
 (big seed files cloned or hard-linked), then the links, then the files, which replace whatever is at their path. With
 either of the last two, `run` builds the SD itself before it boots (after the boot when `--state` is given) and the seed
-is not passed to the emulator. On Windows and Linux `--sd-link` links your own file, so an app that writes to it changes the original;
+is not passed to the emulator. On Windows and Linux `--sd-link` links your own file, so an app that writes to it, or to a hard-linked seed file, changes the original;
 after a run that ends without an error, `run` says so in one line on stderr (`sd-link: the source of ... changed`),
 with no new exit code. The safe way is `--leave-links-out` or `Emulator(sd_links=)` (section 10). A pair with no `=` or a bad `REL` exits 2 before the working folder is made.
 
@@ -457,7 +457,7 @@ the seed's file of that name). A file of `--link-min` MB or more (default 16) is
 Windows instead of copied; a guard ends the session (reason `sd-link-modified`, exit 13) if a linked file's source changed
 while it ran. It looks at the end of the SD build (a start whose source changed fails with exit 13), after every `do`,
 `save-state` and `load-state`, and at `stop` (which then exits 13 and keeps the SD card). A symlink loop in a seed folder is
-walked once, not followed again. On Windows and Linux `--sd-link` links your own file, so an app that writes to it changes the original: the guard tells you, it does not undo it. The safe way is
+walked once, not followed again. On Windows and Linux `--sd-link` links your own file, so an app that writes to it, or to a hard-linked seed file, changes the original: the guard tells you, it does not undo it. The safe way is
 `Emulator(sd_links=)` (section 10). `--log REL` names an
 SD file whose new lines each `do` reports. `copy-sd` copies a file out of a running session, or of an ended one; like `last` and `recipe` it takes a plain name or `_ended/<name>-<stamp>`.
 
@@ -1138,9 +1138,9 @@ Refused with `ArgumentError` before the first frame: `state=` (the app has start
 a list; an item that is not a `str`, holds a zero byte or is not valid Unicode; a file that does not begin with `3DSX`
 (so also `.cia` and `.elf`); an app without libctru's `_prm` mark; and a list that does not fit in the free end of the
 app's read-only segment ("args need N bytes, the app has room for M"). It needs our core. libctru itself drops a last
-argument of exactly 17 characters whose 9th to 16th characters are `_3DSLINK`: it takes it for its network loader's.
+argument of exactly 17 characters that ends in `_3DSLINK_`: it takes it for its network loader's.
 
-It has run with a real core on a Mac, not on Linux yet.
+It has run with a real core on a Mac and one Windows PC, not on Linux yet.
 
 Held input in practice: input is held "across batches" (section 4). Holding A, saving, loading the state and running
 on leaves A down; booting a second instance from that state leaves A up. Release everything with `set_input` before a
@@ -2448,7 +2448,7 @@ The 1.0 promise holds on Windows. These are the differences from macOS; nothing 
 | Live session: the control channel | an AF_UNIX socket in the session folder | a named pipe `\\.\pipe\libazahar-live-<NAME>-<16 random hex>`, opened as the first instance (a squatted name fails the boot) and guarded by the session's key |
 | Live session folder access | mode 0700 | `icacls` removes inheritance and grants full control to the current user alone (by SID); the live root is protected once (marker `.protected`) so `slots/`, the claim and lock files and every new folder inherit it, and each session folder is protected while still empty, before any file is made in it; if that fails the start is exit 13 and the empty folder is removed |
 | Live session memory check | none | a start needs free RAM of at least 2 GB plus 0.9 GB per live session (those running and this one), and on Windows also free commit headroom of at least 2 GB plus 1.4 GB (measured with the test app: about 1.3 GB while running, about 1.1 GB more for a moment while a state is saved); otherwise exit 13 "free RAM x GB, need y GB" or "commit headroom x GB, need y GB (free RAM z GB): close programs that use much virtual memory" |
-| Live session SD files | a file above `--link-min` is cloned (copy-on-write) | the file is a hard link (the report says `linked`), so an app that writes to a `--sd-link` file changes the original; change the source while the session runs and the session ends with `sd-link-modified`. Keep the seed on the same drive as the session folder |
+| Live session SD files | a file above `--link-min` is cloned (copy-on-write) | the file is a hard link (the report says `linked`), so an app that writes to a `--sd-link` file or to a hard-linked seed file changes the original; change the source while the session runs and the session ends with `sd-link-modified`. Keep the seed on the same drive as the session folder |
 | `LAZ_LIVE_ALONE_FILE` (a reserved machine) | the file ends and refuses sessions | the same; a deployment sets it in its launcher's environment file |
 
 No windows: the worker and `azhost.exe` create no top-level window, hidden ones included. A live test on Windows lists

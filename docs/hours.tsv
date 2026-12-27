@@ -956,3 +956,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-27	laz-3500 clean-up of the release copies on the Mac	phase-35	main	opus	main	process	13:06	13:18	0.20	date
 2026-12-27	laz-3600 merge into main, push	phase-36	main	opus	main	build	13:18	13:21	0.05	date
 2026-12-27	laz-3700 version, texts, release scripts	phase-37	main	opus	main	build	13:21	13:24	0.05	date
+2026-12-27	laz-3700 source audit	phase-37	a8d3d877ba3cb651a	opus	review	process			0.08	agent duration 290 s
+2026-12-27	laz-3700 audit fixes, records	phase-37	main	opus	main	build	13:30	13:30	0.05	date
