@@ -87,7 +87,7 @@ Step H's docs gate and the examples (each example with `nice -n 10`; `LAZ_CORE` 
 ```
 python3 -I tools/docs_check.py                    # README numbers, the example and steps blocks, links, claims (step H's gate)
 .venv/bin/python examples/quickstart.py           # prints "quickstart ok"
-sh tools/clone_check.sh --repo "$PWD" --branch main --out runs/clone --release-base "file://$PWD/runs/release/v1.0.0"   # the fresh clone (I2)
+sh tools/clone_check.sh --repo "$PWD" --branch main --out runs/clone --release-base "file://$PWD/runs/release/v1.11.0"   # the fresh clone (I2)
 ```
 
 clone_check's optional inputs, which a fresh clone cannot make (its header says what each does): `--release-base`,
@@ -98,8 +98,8 @@ testapp-files` makes the last two) and `--old4-core PATH` (the kept lazpy.4 core
 Step I's release tools (the README route fetches our core and the test app; `LAZ_STOCK_CORE` adds the core-comparison tests):
 ```
 tools/fetch.sh --moltenvk --headers --lazpy-core --testapp   # our core (default path dl/lazpy-core/) and the test app
-tools/mkrelease.sh v1.0.0                                    # stage the release in runs/release/v1.0.0/ (about 100 s)
-python3 -I tools/release_check.py runs/release/v1.0.0        # the release checks (--skip-pins before I2, --pre-push before a push, --plant-red)
+tools/mkrelease.sh v1.0.0                                    # stage the release in runs/release/v1.11.0/ (about 100 s)
+python3 -I tools/release_check.py runs/release/v1.11.0        # the release checks (--skip-pins before I2, --pre-push before a push, --plant-red)
 python3 -I tools/mknotices.py --link <link.txt> --deps build-core/build --tree <build-src tree> --src <unpacked tree> --inputs build-core/build.inputs --openssl dl/openssl-src/openssl-3.6.5.tar.gz --sysarch dl/sysarch-src/citra_system_archives-f470e0c.tar.gz --ofl dl/font-licences/Montserrat-v4.001-OFL.txt --unifont dl/font-licences/unifont-10.0.05-notice.txt --newlib dl/newlib-licence/COPYING.NEWLIB-4.6.0 > NOTICES.md
 LAZ_STOCK_CORE=<Azahar's own core> .venv/bin/python -m pytest -q tests/python   # adds the core-comparison tests; unset, they skip
 ```
@@ -116,8 +116,8 @@ LAZ_STOCK_CORE=<Azahar's own core> .venv/bin/python -m pytest -q tests/python   
 - A lane worktree builds and boots only with two git-ignored links to the main checkout: `ln -s <MAIN>/vendor vendor;
   ln -s <MAIN>/dl dl`. Without dl/ every boot fails with BootError "cannot load MoltenVK" (phase 11 L2a's first gate, 2026-12-15).
 - Where Mac runs go: builds and tests in the lane's worktree (link the released core in, as above); the dev core
-  tree is `runs/p25/devcore-mac` in the main checkout (one owner at a time); records under `runs/p9/<step>/` (ignored).
-- The Mac dev core tree (`runs/p25/devcore-mac`) needs its own copies of `dl/azahar-src/src-nokeys.tar.xz` (`cp -c`),
+  tree is `runs/p30/devcore-mac` in the main checkout (one owner at a time); records under `runs/p9/<step>/` (ignored).
+- The Mac dev core tree (`runs/p30/devcore-mac`) needs its own copies of `dl/azahar-src/src-nokeys.tar.xz` (`cp -c`),
   `core/` and `tools/` (build-core.sh runs `tools/untar_checked.py` from LAZ_ROOT; without it the unpack is refused).
   Build: `LAZ_ROOT=<tree> LAZ_CORE_PIN=<tree>/core/PIN-nokeys LAZ_CORE_PATCHES=<tree>/core/patches LAZ_CORE_LTO=OFF
   sh <tree>/tools/build-core.sh --build` under the Mac lock: about 27 minutes (2026-12-03); the unstripped dylib is
