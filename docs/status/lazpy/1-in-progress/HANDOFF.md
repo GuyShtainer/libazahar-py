@@ -17,6 +17,7 @@ Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's t
 
 ## Waiting on Guy (only what blocks a step above)
 - laz-3700: his word to go on with the release of 1.12.0. After it, no more questions: "always yes! why do i have to say it over and over??" (2026-12-26).
+- The live progress page is not republished since 2026-12-26: the publish of 2026-12-27 15:40 needs his approval. Then /progress sends docs/progress.html, which is current.
 
 ## Pointers
 - Items: docs/status/lazpy/1-in-progress/ (500, 1900) and 3-waiting-on-guy/ (3700); the plan of 1.12.0: docs/plans/roadmap-5.md; the last release: docs/status/lazpy/5-done/3500-phase-35-release-1-11-0.md and runs/p35/notes.md; a fault in a release: docs/plans/phase-27.md section 8, "After publishing"
