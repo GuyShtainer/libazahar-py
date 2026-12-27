@@ -954,3 +954,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-26	laz-3500 push, staging, pre-release checks	phase-35	main	opus	main	build	19:38	20:07	0.48	notes
 2026-12-26	laz-3500 slow stop: lessons, handoff, page	phase-35	main	opus	main	process	22:12	22:13	0.02	date
 2026-12-27	laz-3500 clean-up of the release copies on the Mac	phase-35	main	opus	main	process	13:06	13:18	0.20	date
+2026-12-27	laz-3600 merge into main, push	phase-36	main	opus	main	build	13:18	13:21	0.05	date
