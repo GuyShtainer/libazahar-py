@@ -53,21 +53,18 @@ runs/p25	laz-2500 dev core tree, lazpy.5 core, lane logs	2026-12-24	1.11.0 is pu
 runs/p26	laz-2600 phase 26 lane logs	2026-12-24	phase 26 closed
 runs/p24	laz-2400 release 1.7.0 work folder	2026-12-24	phase 24 closed
 runs/p27	laz-2700 release scripts and gate logs of 1.8.0	2026-12-24	phase 27 closed
-.claude/worktrees/core-180	laz-2500 Mac release core of 1.8.0: its own dl and patched tree, whole build-core kept	2026-12-25	1.9.0's core is built (phase 29 measures with its unstripped build)
 runs/p25/connect	laz-2510 run output	2026-12-25	the lane is merged or dropped
 runs/p28	laz-2800 plan notes of 1.9.0	2026-12-25	phase 28 closed
 runs/p29	laz-2900 measurements, a core with function names, the 1.8.0 Windows fixture	2026-12-25	1.11.0 is public (cleaned 2026-12-26; old cores, scripts and cited logs stay)
 runs/p30	laz-3000 dev core tree of lazpy.7, lane logs	2026-12-25	1.11.0 is public (cleaned 2026-12-26; old cores, scripts and cited logs stay)
 runs/p31	laz-3100 release scripts and logs	2026-12-26	1.11.0 is public (cleaned 2026-12-26; old cores, scripts and cited logs stay)
-.claude/worktrees/rel31	laz-3100 Mac release core of 1.9.0	2026-12-26	1.11.0 is public (cleaned 2026-12-26; old cores, scripts and cited logs stay)
 runs/p32	laz-3200 phase 32 briefs, builds and release staging	2026-12-26	1.11.0 is public (its scripts are copied for the next release)
-.claude/worktrees/rel32	laz-3200 Mac release core of 1.10.0	2026-12-26	1.11.0 is public, or the project ends
 runs/mkfixture-work	laz-3200 leftovers of making fixture v1.10.0	2026-12-26	1.10.0 is public
 runs/p33	laz-3300 brief, needs search and draft of roadmap 4, read by the lanes	2026-12-26	phase 34 is merged
 runs/p34	laz-3400: reports, logs, push script	2026-12-26	1.11.0 is public
-.claude/worktrees/p34-b	laz-3400 lane B: linked files, fixed ids	2026-12-26	1.11.0 is public
 runs/p35	laz-3500: release 1.11.0, scripts and reports	2026-12-26	1.11.0 is public
 .claude/worktrees/p36	laz-3600: plan of the version after 1.11.0, draft and review in its runs/p36	2026-12-26	1.12.0 is public
 .claude/worktrees/p36-a	laz-3600 lane a: state library, joined into p36-plan	2026-12-26	the review's fixes are in
 .claude/worktrees/p36-b	laz-3600 lane b: live session options, joined into p36-plan	2026-12-26	the review's fixes are in
 .claude/worktrees/p36-c	laz-3600 lane c: start-up arguments, joined into p36-plan	2026-12-26	the review's fixes are in
+runs/release-cores	the Windows zips of lazpy.5 and lazpy.6, read by the release scripts (vars.sh)	2026-12-27	no release tests an upgrade from them
