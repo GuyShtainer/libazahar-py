@@ -41,10 +41,10 @@ and `python -m libazahar hunt LIB.ini --replay FOLDER`.
 7. **A finding's folder:** `steps.txt` (state + steps), `host.log`, both screens before and at the failure, the place in the code and the app's threads. After
    `HostTimeout` or `HostCrashed`: steps, log and the last look's pictures.
 
-## 4. Compare two builds
-Out of 1.13.0 unless gate **G2** passes: 0 of 12 seeds `apart` between two builds with no visible change (a wrong "apart" in every second run and nobody reads
-the report twice). `apart` = 2 looks in a row, 300 frames apart, whose picture is in none of the other build's 9 pictures around that look. M1 so far, without
-`exact_inputs`, wild moves: 4 of 6 for both older builds, so it fails there. The last try is gentle moves (12 frames or more) with `exact_inputs`; the numbers go in the item.
+## 4. Compare two builds: out of 1.13.0
+Gate **G2** asked for 0 of 12 seeds `apart` between two builds with no visible change (more, and nobody reads the report twice). `apart` = 2 looks in a row, 300
+frames apart, whose picture is in none of the other build's 9 pictures around that look. M1 gave 1 of 12 at best (gentle moves, `exact_inputs`), so it failed.
+Numbers: `docs/research/hunt-trial.md`, last section.
 
 ## 5. Steps
 | Step | What | Who |

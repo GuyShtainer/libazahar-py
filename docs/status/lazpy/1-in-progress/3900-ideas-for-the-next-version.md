@@ -27,6 +27,8 @@ Guy picks. For the crash hunter the first step is a small trial on one of his ga
 - 2026-12-28 the plan, Rev 0: `docs/plans/phase-39.md` (idea 1, with idea 2 behind a gate). Ideas 3 and 4 stay kept, not started.
 - 2026-12-28 21:04 opus review of the plan: GO WITH CHANGES, 2 blockers (`docs/reviews/p39-review.md`). 21:06 Rev 1 takes all of it; brief `docs/briefs/p39-B.md`.
   M1, wild moves: 4 of 6 seeds walk apart between builds, so the comparison is out unless the last try (gentle, `exact_inputs`) gives 0 of 12.
+- 2026-12-28 21:14 M1's last try: 1 of 12, so G2 failed and the comparison (idea 2) is out of 1.13.0; it stays kept as an idea, with two ways to try next
+  (`docs/research/hunt-trial.md`, last section).
 
 ## Pointers
 - Earlier list and what starts each item: `docs/plans/roadmap-5.md` sections 1 and 7; core parts left out: `docs/status/lazpy/4-not-started/2590-core-parts-left-out.md`

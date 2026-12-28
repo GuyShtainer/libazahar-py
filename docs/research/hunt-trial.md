@@ -20,3 +20,15 @@ became equal again later. For seed 2 the look was repeated within 4 frames eithe
 - against one older build every difference went away: timing only;
 - against the other, looks 1 to 4 stayed different, 5 to 12 did not. The picture shows the player half a step further, the room the same: a press
   landed on another game frame, so the runs walked apart and met again. It is not a change of the build. This false alarm is the main risk of idea 2.
+
+## M1: how often two builds walk apart (measured 2026-12-28)
+The newest build of the young port against an older one, the same seeds, 3,600 frames, a look every 300 frames with the other build's 9 pictures around it.
+`apart` = 2 looks in a row with no equal picture.
+| Moves | `exact_inputs` | Against the older build | Against the build with no known visible change |
+|---|---|---|---|
+| wild, as in the trial | no | 4 of 6 | 4 of 6 |
+| gentle: holds of 12 frames or more, 12 or more between | no | 1 of 6 | 1 of 6 |
+| gentle | yes | not run | **1 of 12** |
+
+Gentle moves help most. The one seed left was unequal at 4 looks in a row and then equal again, so asking for 3 looks would not remove it. Not looked at: whether
+that seed shows a true difference. A next try could compare a state in memory instead of the picture, or load a state every 300 frames so that drift cannot grow.
