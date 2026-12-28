@@ -8,7 +8,7 @@ import pytest
 
 from libazahar import hunt
 from libazahar.elf import Symbol
-from libazahar.errors import SlotTimeout
+from libazahar.errors import BootError, HostCrashed, SlotTimeout
 from libazahar.inputs import Buttons
 
 EVENTS = [f"press A {i + 1}; wait 1" for i in range(30)]
@@ -63,6 +63,7 @@ class Stand:
     """An emulator with a still picture that changes only when ``reacts`` is pressed."""
 
     symbols: dict = {}
+    screen_raises = None
 
     def __init__(self, *_args, reacts=None, raises=None, **_kw):
         self.closed, self.reacts, self.raises, self.picture = False, reacts, raises, b"a"
@@ -81,6 +82,8 @@ class Stand:
         return type("Result", (), {"stopped_by": "frames", "frames": count})()
 
     def screens(self):
+        if self.screen_raises is not None:
+            raise self.screen_raises
         return self.picture, b""
 
     def shot(self, _prefix):
@@ -122,3 +125,37 @@ def test_a_still_picture_that_reacts_to_start_is_not_stuck(tmp_path, reacts, kin
     assert outcome.kind == kind
     if kind == "stuck":
         assert outcome.frame == 300 and outcome.key.startswith("stuck:title:")
+
+
+class Library:
+    """What ``hunt`` asks of a state library."""
+
+    def __init__(self, folder: Path):
+        self.app = folder / "app.3dsx"
+
+    def path(self, _name, make=False):
+        return self.app.with_name("s.state")
+
+
+def test_an_error_outside_run_keeps_the_report_and_only_own_folders_go(tmp_path, monkeypatch):
+    out = tmp_path / "project"
+    (out / "work").mkdir(parents=True)
+    (out / "work" / "mine.txt").write_text("keep")
+    opened = []
+
+    def factory(*_args, **_kw):
+        if opened:
+            raise BootError("the app is gone")
+        opened.append(Stand())
+        opened[0].screen_raises = HostCrashed(-11, 11)
+        return opened[0]
+
+    monkeypatch.setattr(hunt, "Emulator", factory)
+    with pytest.raises(BootError):
+        hunt.hunt(Library(tmp_path), tmp_path / "lib.ini", ["title"], sessions=2, frames=600, copies=1, out=out,
+                  say=lambda _line: None)
+    report = (out / "report.md").read_text(encoding="utf-8")
+    assert "Ended early: BootError the app is gone (1 of 2 sessions finished)" in report
+    assert "HostCrashed:signal 11" in report and (out / "finding-01-HostCrashed" / "steps.txt").is_file()
+    assert sorted(p.name for p in out.iterdir()) == ["finding-01-HostCrashed", "report.md", "work"]
+    assert (out / "work" / "mine.txt").read_text() == "keep"

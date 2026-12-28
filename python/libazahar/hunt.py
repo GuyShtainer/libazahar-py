@@ -13,15 +13,16 @@ import hashlib
 import random
 import re
 import shutil
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass, field
+import tempfile
+from concurrent.futures import ThreadPoolExecutor, as_completed, wait
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple, Union
 
 from ._live_steps import KEY_NAMES, MAX_FRAMES, compile_steps
-from .elf import Symbol
+from .elf import Symbol, symbols as read_symbols
 from .emulator import Emulator
-from .errors import (ArgumentError, GuestError, HostCrashed, HostTimeout, LibAzaharError, SlotTimeout)
+from .errors import (ArgumentError, GuestError, HostCrashed, HostError, HostTimeout, LibAzaharError, SlotTimeout)
 from .inputs import Buttons, CStick, Circle, Touch
 from .library import StateLibrary
 
@@ -174,6 +175,7 @@ class Outcome:
     text: str = ""
     place: Tuple[str, ...] = ()
     workdir: Optional[Path] = None
+    probes: Tuple[str, ...] = ()        # one line per round of extra presses: they are not among the events
 
 
 Runner = Callable[[Sequence[str]], Outcome]
@@ -239,7 +241,8 @@ def shrink(events: Sequence[str], found: Outcome, run: Runner) -> Tuple[List[str
     total = sum(event_frames(e) for e in events)
     empty = [f"wait {total}"]
     if same(empty):
-        return _drop_waits(empty, same), same.runs
+        upto = [f"wait {found.frame}"]                  # nothing after the failure
+        return (upto if 0 < found.frame < total and same(upto) else empty), same.runs
     best = list(events)
     cut = cut_after(best, found.frame)
     if len(cut) < len(best) and same(cut):
@@ -274,13 +277,13 @@ def settle(events: Sequence[str], found: Outcome, run: Runner, fresh: Runner) ->
 
 
 # ---- the runner ----
-def _probes(keys: Sequence[str], touch: bool) -> Iterator[Tuple[Tuple[int, Any], Tuple[int, Any]]]:
+def _probes(keys: Sequence[str], touch: bool) -> Iterator[Tuple[str, Tuple[Tuple[int, Any], Tuple[int, Any]]]]:
     """The extra presses that test a still picture: only what the caller allows."""
     for key in PROBE_KEYS:
         if key in keys:
-            yield (1, Buttons[key]), (1 + PROBE_HELD, Buttons(0))
+            yield key, ((1, Buttons[key]), (1 + PROBE_HELD, Buttons(0)))
     if touch:
-        yield (1, Touch(160, 120)), (1 + PROBE_HELD, Touch.up)
+        yield "tap", ((1, Touch(160, 120)), (1 + PROBE_HELD, Touch.up))
 
 
 def _digest(emu: Any) -> str:
@@ -299,6 +302,8 @@ class EmulatorRunner:
         self.app, self.state, self.state_name, self.workdir = app, state, state_name, Path(workdir)
         self.elf, self.keys, self.touch, self.factory = elf, tuple(keys), touch, factory
         self._emu: Optional[Any] = None
+        self._done = 0                          # movie frames of the run in progress
+        self._probed: List[str] = []
 
     def close(self) -> None:
         if self._emu is not None:
@@ -327,10 +332,16 @@ class EmulatorRunner:
         self._emu = self.factory(self.app, self.workdir, state=self.state, elf=self.elf)
         return self._emu
 
-    def _picture(self, name: str) -> None:
-        """Keep both screens as ``<workdir>/<name>_*.png``; no picture is no reason to lose a finding."""
-        with contextlib.suppress(LibAzaharError, OSError):
+    def _picture(self, name: str, failed: bool = False) -> None:
+        """Keep both screens as ``<workdir>/<name>_*.png``; no picture is no reason to lose a finding. A picture that
+        takes the emulator with it ends the run, unless the run has ``failed`` already."""
+        try:
             self._emu.shot(self.workdir / name)
+        except LibAzaharError:
+            if self._emu.closed and not failed:
+                raise
+        except OSError:
+            pass
 
     def _log_from(self, offset: int) -> str:
         try:
@@ -344,14 +355,32 @@ class EmulatorRunner:
             old.unlink()
         log = self.workdir / "host.log"
         offset = log.stat().st_size if log.is_file() else 0
+        self._done, self._probed = 0, []
+        try:
+            outcome = self._play(emu, events, offset)
+        except SlotTimeout:
+            raise
+        except HostTimeout as exc:
+            outcome = Outcome("HostTimeout", f"HostTimeout:{self.state_name}", self._done, str(exc), (), self.workdir)
+        except HostCrashed as exc:
+            how = f"signal {exc.signal}" if exc.signal else f"exit code {exc.returncode}"
+            outcome = Outcome("HostCrashed", f"HostCrashed:{how}", self._done, str(exc), (), self.workdir)
+        except HostError as exc:
+            if not emu.closed:
+                raise
+            outcome = Outcome("HostCrashed", "HostCrashed:closed", self._done, str(exc), (), self.workdir)
+        return replace(outcome, probes=tuple(self._probed))
+
+    def _play(self, emu: Any, events: Sequence[str], offset: int) -> Outcome:
         movie = compile_steps("\n".join(events), auto_shot=False)
         sent = next((sum(event_frames(e) for e in events[:i]) for i in _real(events)), None)
         looks: List[str] = []
         done = 0
         while done < movie.frames:
-            # One frame goes first: a picture asked for after a load and before any frame crashes the worker.
+            # One frame goes first: the picture "before" needs a frame after the load.
             count = 1 if done == 0 else min(LOOK - done % LOOK, movie.frames - done)
             part = [(f - done, item) for f, item in movie.items if done < f <= done + count]
+            self._done = done + count
             ended = self._batch(emu, count, part, done, offset)
             if ended is not None:
                 return ended
@@ -368,11 +397,15 @@ class EmulatorRunner:
                 if ended is not None:
                     return ended
                 looks.clear()
-        return Outcome("ok", workdir=self.workdir)
+        return Outcome("ok", frame=done, workdir=self.workdir)
 
     def _test_still(self, emu: Any, picture: str, done: int, offset: int) -> Optional[Outcome]:
         """Try the extra presses on a still picture: ``stuck`` when none changes it, None when one does."""
-        for items in _probes(self.keys, self.touch):
+        tried: List[str] = []
+        self._probed.append("")
+        for name, items in _probes(self.keys, self.touch):
+            tried.append(name)
+            self._probed[-1] = f"extra presses at frame {done}: {', '.join(tried)}"
             ended = self._batch(emu, PROBE, items, done, offset)
             if ended is not None:
                 return ended
@@ -380,7 +413,7 @@ class EmulatorRunner:
                 return None
         first = done - (STILL - 1) * LOOK
         place = self._place(emu)
-        self._picture("at")
+        self._picture("at", failed=True)
         return Outcome("stuck", f"stuck:{self.state_name}:{picture}", first,
                        f"looks stuck: the picture of frame {first} stayed", place, self.workdir)
 
@@ -389,16 +422,9 @@ class EmulatorRunner:
         """Run ``count`` frames; the Outcome when the run ends there, else None."""
         try:
             result = emu.run(count, inputs=items, exact_inputs=True, stop_on_fault=True)
-        except SlotTimeout:
-            raise
         except GuestError as exc:
             frames = getattr(exc.result, "frames", count)
             return self._failed(emu, "guest_error", done + frames, str(exc), offset)
-        except HostTimeout as exc:
-            return Outcome("HostTimeout", f"HostTimeout:{self.state_name}", done + count, str(exc), (), self.workdir)
-        except HostCrashed as exc:
-            how = f"signal {exc.signal}" if exc.signal else f"exit code {exc.returncode}"
-            return Outcome("HostCrashed", f"HostCrashed:{how}", done + count, str(exc), (), self.workdir)
         frame = done + result.frames
         if result.stopped_by == "frames":
             return None
@@ -409,7 +435,7 @@ class EmulatorRunner:
             name = _name(emu.symbols, fault.pc)
             text = f"unmapped {fault.kind} of {fault.size} bytes at 0x{fault.addr:08X}, pc {name} (0x{fault.pc:08X})"
             place = self._place(emu, fault.pc)
-            self._picture("at")
+            self._picture("at", failed=True)
             return Outcome("fault", f"fault:{name}", frame, text, place, self.workdir)
         return self._failed(emu, result.stopped_by, frame, result.message, offset)
 
@@ -417,7 +443,7 @@ class EmulatorRunner:
         """The Outcome of a guest error or break."""
         key = log_key(kind, self._log_from(offset), emu.symbols, message)
         place = self._place(emu)
-        self._picture("at")
+        self._picture("at", failed=True)
         return Outcome(kind, key, frame, message, place, self.workdir)
 
     def _place(self, emu: Any, pc: Optional[int] = None) -> Tuple[str, ...]:
@@ -454,26 +480,29 @@ class Plan:
     app: Path
     states: Mapping[str, Path]
     out: Path
+    work: Path                  # made by this hunt, and removed by it
     elf: Optional[Path] = None
     keys: Tuple[str, ...] = tuple(KEY_WEIGHTS)
     touch: bool = True
-    factory: Callable[..., Any] = field(default=Emulator, compare=False)
+    factory: Optional[Callable[..., Any]] = field(default=None, compare=False)     # None: Emulator
 
     def runner(self, state: str, work: str) -> EmulatorRunner:
-        return EmulatorRunner(self.app, self.states[state], state, self.out / "work" / work, elf=self.elf,
-                              keys=self.keys, touch=self.touch, factory=self.factory)
+        return EmulatorRunner(self.app, self.states[state], state, self.work / work, elf=self.elf,
+                              keys=self.keys, touch=self.touch, factory=self.factory or Emulator)
 
 
 def write_finding(folder: Path, plan: Plan, session: Session, settled: Settled) -> None:
     """One finding's folder: ``steps.txt``, ``host.log``, the pictures and ``place.txt``."""
-    folder.mkdir(parents=True)
+    folder.mkdir(parents=True, exist_ok=True)
     outcome = settled.outcome
     head = [_TITLE, f"# state: {session.state}", f"# key: {outcome.key}", f"# keys: {','.join(plan.keys)}",
             f"# touch: {'yes' if plan.touch else 'no'}", f"# seed: {session.seed}"]
     if settled.unconfirmed:
         head.append("# unconfirmed: the short list did not fail in a new emulator; this is the uncut session")
+    head += [f"# {line}" for line in outcome.probes]
     (folder / "steps.txt").write_text("\n".join([*head, *settled.events]) + "\n", encoding="utf-8")
-    (folder / "place.txt").write_text("\n".join([outcome.text, "", *outcome.place]) + "\n", encoding="utf-8")
+    place = [outcome.text, *outcome.probes, "", *outcome.place]
+    (folder / "place.txt").write_text("\n".join(place) + "\n", encoding="utf-8")
     if outcome.workdir is not None:
         for source in [outcome.workdir / "host.log", *sorted(outcome.workdir.glob("*.png"))]:
             if source.is_file():
@@ -497,14 +526,18 @@ def read_finding(folder: Union[str, Path]) -> Tuple[Dict[str, str], List[str]]:
 
 def _summary(session: Session) -> str:
     outcome = session.outcome
-    what = outcome.kind if outcome.kind in ("ok", "guest_exited") else f"{outcome.key} at frame {outcome.frame}"
+    if outcome.kind == "ok":
+        what = "ok"
+    else:
+        what = f"{outcome.kind if outcome.kind == 'guest_exited' else outcome.key} at frame {outcome.frame}"
     return f"session {session.number:02d}  state {session.state}  seed {session.seed}: {what}"
 
 
-def _report(plan: Plan, sessions: Sequence[Session], found: Sequence[Tuple[str, Session, Settled]]) -> str:
+def _report(plan: Plan, sessions: Sequence[Session], found: Sequence[Tuple[str, Session, Settled]],
+            notes: Sequence[str] = ()) -> str:
     lines = ["# Hunt report", "", f"App: {plan.app.name}",
-             f"Symbols: {plan.elf.name}" if plan.elf else "Symbols: none (no .elf), so places are addresses",
-             f"Keys: {' '.join(plan.keys)}; touch: {'yes' if plan.touch else 'no'}", "",
+             f"Symbols: {plan.elf.name}" if plan.elf else "Symbols: none, so places are addresses",
+             f"Keys: {' '.join(plan.keys)}; touch: {'yes' if plan.touch else 'no'}", *notes, "",
              f"## Findings: {len(found)}", ""]
     for folder, session, settled in found:
         same = sum(1 for s in sessions if s.outcome.key == session.outcome.key)
@@ -523,39 +556,68 @@ def _report(plan: Plan, sessions: Sequence[Session], found: Sequence[Tuple[str, 
     return "\n".join(lines) + "\n"
 
 
+def _trim(workdir: Path, keep: bool) -> None:
+    """An SD card per session adds up: a session's folder goes, or keeps only its log and pictures."""
+    if not keep:
+        shutil.rmtree(workdir, ignore_errors=True)
+        return
+    for path in list(workdir.iterdir()) if workdir.is_dir() else []:
+        if path.name != "host.log" and path.suffix != ".png":
+            if path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path, ignore_errors=True)
+            else:
+                with contextlib.suppress(OSError):
+                    path.unlink()
+
+
 def _play(plan: Plan, number: int, state: str, seed: int, frames: int) -> Session:
     events = make_events(seed, frames, plan.keys, plan.touch)
     with plan.runner(state, f"s{number:02d}") as runner:
         outcome = runner(events)
-    if outcome.kind not in FINDING_KINDS:
-        shutil.rmtree(runner.workdir, ignore_errors=True)      # an SD card per session adds up
+    _trim(runner.workdir, keep=outcome.kind in FINDING_KINDS)
     return Session(number, state, seed, tuple(events), outcome)
 
 
-def _play_all(plan: Plan, sessions: int, frames: int, seed: int, copies: int,
-              say: Callable[[str], None]) -> List[Session]:
+def _play_all(plan: Plan, sessions: int, frames: int, seed: int, copies: int, say: Callable[[str], None],
+              played: List[Session]) -> None:
+    """Fill ``played`` with the finished sessions, also when one raises and the hunt ends early."""
     names = list(plan.states)
     with ThreadPoolExecutor(max_workers=copies) as pool:
         jobs = [pool.submit(_play, plan, i, names[i % len(names)], seed + i, frames) for i in range(sessions)]
         try:
             for job in as_completed(jobs):
-                say(_summary(job.result()))
-        except BaseException:
+                played.append(job.result())
+                say(_summary(played[-1]))
+        except BaseException as exc:
             for job in jobs:
                 job.cancel()
+            if isinstance(exc, Exception):              # an interrupt keeps what it has
+                wait(jobs)
+                played += [j.result() for j in jobs
+                           if not j.cancelled() and j.exception() is None and j.result() not in played]
             raise
-    return [job.result() for job in jobs]
+        finally:
+            played.sort(key=lambda s: s.number)
 
 
-def _settle_all(plan: Plan, sessions: Sequence[Session],
-                say: Callable[[str], None]) -> List[Tuple[str, Session, Settled]]:
-    """One finding per key (the first session of it), shortened and written."""
+def _first_of_each_key(sessions: Sequence[Session]) -> List[Session]:
     first: Dict[str, Session] = {}
     for session in sessions:
         if session.outcome.kind in FINDING_KINDS:
             first.setdefault(session.outcome.key, session)
-    found = []
-    for number, session in enumerate(first.values(), 1):
+    return list(first.values())
+
+
+def _keep(plan: Plan, session: Session, settled: Settled, found: List[Tuple[str, Session, Settled]]) -> None:
+    name = f"finding-{len(found) + 1:02d}-{session.outcome.kind}"
+    write_finding(plan.out / name, plan, session, settled)
+    found.append((name, session, settled))
+
+
+def _settle_all(plan: Plan, sessions: Sequence[Session], say: Callable[[str], None],
+                found: List[Tuple[str, Session, Settled]]) -> None:
+    """One finding per key (the first session of it), shortened and written into ``found``."""
+    for number, session in enumerate(_first_of_each_key(sessions), 1):
         say(f"finding {number}: {session.outcome.key}, shortening")
         with plan.runner(session.state, f"f{number:02d}-shrink") as run:
             fresh_work = f"f{number:02d}-proof"
@@ -566,17 +628,46 @@ def _settle_all(plan: Plan, sessions: Sequence[Session],
                     return proof(events)
 
             settled = settle(session.events, session.outcome, run, fresh)
-        name = f"finding-{number:02d}-{session.outcome.kind}"
-        write_finding(plan.out / name, plan, session, settled)
-        found.append((name, session, settled))
-    return found
+        _keep(plan, session, settled, found)
 
 
-def _symbols_file(app: Path, elf: Union[str, Path, None]) -> Optional[Path]:
+def _hunt_in(plan: Plan, sessions: int, frames: int, seed: int, copies: int, say: Callable[[str], None],
+             notes: Sequence[str]) -> int:
+    """Play, shorten and report; the report is written however it ends. Returns the number of findings."""
+    played: List[Session] = []
+    found: List[Tuple[str, Session, Settled]] = []
+    ended: List[str] = []
+    try:
+        _play_all(plan, sessions, frames, seed, copies, say, played)
+        _settle_all(plan, played, say, found)
+    except BaseException as exc:
+        first = (str(exc).splitlines() or [""])[0]
+        ended = [f"Ended early: {type(exc).__name__} {first}".rstrip() +
+                 f" ({len(played)} of {sessions} sessions finished)"]
+        for session in _first_of_each_key(played)[len(found):]:          # not shortened: the whole session
+            _keep(plan, session, Settled(session.events, session.outcome, unconfirmed=True), found)
+        raise
+    finally:
+        (plan.out / "report.md").write_text(_report(plan, played, found, [*notes, *ended]), encoding="utf-8")
+        shutil.rmtree(plan.work, ignore_errors=True)
+    return len(found)
+
+
+def _symbols_file(app: Path, elf: Union[str, Path, None]) -> Tuple[Optional[Path], List[str]]:
+    """(the ELF with the symbols or None, lines for the report). A named one that cannot be read is an error; the one
+    that only happens to lie beside the app is then left out."""
     if elf is not None:
-        return Path(elf).resolve()
+        path = Path(elf).resolve()
+        read_symbols(path)
+        return path, []
     beside = app.with_suffix(".elf")
-    return beside if beside.is_file() else None
+    if not beside.is_file():
+        return None, []
+    try:
+        read_symbols(beside)
+    except ArgumentError as exc:
+        return None, [f"Note: {beside.name} beside the app is not used: {(str(exc).splitlines() or [''])[0]}"]
+    return beside, []
 
 
 def _out_folder(lib_file: Path, out: Union[str, Path, None]) -> Path:
@@ -612,36 +703,42 @@ def hunt(lib: StateLibrary, lib_file: Union[str, Path], names: Sequence[str] = (
     if not chosen:
         raise ArgumentError("the library has no states")
     folder = _out_folder(Path(lib_file), out)
+    symbols_file, notes = _symbols_file(lib.app, elf)
+    for note in notes:
+        say(note)
     states = {name: lib.path(name, make=True) for name in chosen}
-    plan = Plan(lib.app, states, folder, _symbols_file(lib.app, elf), tuple(k for k in KEY_WEIGHTS if k in keys), touch)
     folder.mkdir(parents=True, exist_ok=True)
-    try:
-        played = _play_all(plan, sessions, frames, seed, copies, say)
-        found = _settle_all(plan, played, say)
-    finally:
-        shutil.rmtree(folder / "work", ignore_errors=True)
-    (folder / "report.md").write_text(_report(plan, played, found), encoding="utf-8")
-    return len(found), folder
+    work = Path(tempfile.mkdtemp(prefix="work-", dir=folder))       # only this is removed, never a folder found here
+    plan = Plan(lib.app, states, folder, work, symbols_file, tuple(k for k in KEY_WEIGHTS if k in keys), touch)
+    return _hunt_in(plan, sessions, frames, seed, copies, say, notes), folder
 
 
 def replay(lib: StateLibrary, finding: Union[str, Path], *, elf: Union[str, Path, None] = None,
            say: Callable[[str], None] = print) -> bool:
-    """Play a finding's ``steps.txt`` once in a new emulator. True while something fails, with the same key or
-    another one (``say`` tells which)."""
+    """Play a finding's ``steps.txt`` once in a new emulator. False only when the whole list ran with no failure;
+    ``say`` tells what happened."""
     head, events = read_finding(finding)
     name = head["state"]
-    work = Path(finding).resolve() / "replay"
-    plan = Plan(lib.app, {name: lib.path(name, make=True)}, work, _symbols_file(lib.app, elf),
-                tuple(head["keys"].split(",")), head["touch"] == "yes")
+    if "unconfirmed" in head:
+        say("this finding was never confirmed: it did not fail again in a new emulator")
+    symbols_file, notes = _symbols_file(lib.app, elf)
+    for note in notes:
+        say(note)
+    states = {name: lib.path(name, make=True)}
+    folder = Path(finding).resolve()
+    work = Path(tempfile.mkdtemp(prefix="replay-", dir=folder))
+    plan = Plan(lib.app, states, folder, work, symbols_file, tuple(head["keys"].split(",")), head["touch"] == "yes")
     try:
         with plan.runner(name, "run") as runner:
             outcome = runner(events)
     finally:
         shutil.rmtree(work, ignore_errors=True)
-    if outcome.kind not in FINDING_KINDS:
+    if outcome.kind == "ok":
         say(f"nothing fails (was {head['key']})")
         return False
-    if outcome.key == head["key"]:
+    if outcome.kind == "guest_exited":
+        say(f"the app closed itself at frame {outcome.frame}, the failure was not reached (was {head['key']})")
+    elif outcome.key == head["key"]:
         say(f"still fails: {outcome.key} at frame {outcome.frame}")
     else:
         say(f"fails differently: {outcome.key} at frame {outcome.frame} (was {head['key']})")

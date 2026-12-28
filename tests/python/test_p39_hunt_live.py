@@ -36,7 +36,8 @@ def test_h2_a_two_key_fault_is_found_shortened_and_replayed(probe_app, host_path
     assert len(chords) == 1
     ini = library(tmp_path, probe_app[0], "probe/control.txt", "fault_keys=L,R\n")
     out = tmp_path / "out"
-    done = cli(ini, "--sessions", 1, "--frames", 600, "--seed", SEED, "--keys", "L,R", "--out", out)
+    # session 0 has the chord; session 1 (seed + 1) runs beside it in the second copy
+    done = cli(ini, "--sessions", 2, "--frames", 600, "--seed", SEED, "--keys", "L,R", "--out", out)
     assert done.returncode == 1, done.stdout + done.stderr
     finding = out / "finding-01-fault"
     head, events = hunt.read_finding(finding)

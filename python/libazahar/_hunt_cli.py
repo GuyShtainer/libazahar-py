@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from typing import Any
 
 from . import _cli
@@ -52,3 +53,6 @@ def command_hunt(args: argparse.Namespace) -> int:
         return _cli.EXIT_FAILED if count else _cli.EXIT_OK
     except (LibAzaharError, OSError) as exc:
         return _cli._report_failure(args, exc, None)
+    except KeyboardInterrupt:
+        print("interrupted: the report holds what was finished", file=sys.stderr)
+        return 130
