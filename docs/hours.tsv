@@ -975,3 +975,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-28	laz-3900 M1 with exact input, gate G2, records	phase-39	main	opus	measure	process	21:07	21:14	0.13	date
 2026-12-28	laz-3900 the Python crash popups: cause, host fix, test	phase-39	main	opus	main	build	21:25	21:27	0.08	date
 2026-12-28	laz-3900 the crash hunter, built with its tests	phase-39	ab7eb84b2d1dfa7d2	sonnet	build	build	21:05	21:29	0.40	transcript
+2026-12-28	laz-3900 the crash fix checked and merged	phase-39	main	opus	main	build	21:29	21:34	0.12	date

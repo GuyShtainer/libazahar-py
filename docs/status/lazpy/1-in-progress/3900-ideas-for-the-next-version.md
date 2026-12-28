@@ -35,6 +35,8 @@ Guy picks. For the crash hunter the first step is a small trial on one of his ga
 - 2026-12-28 21:29 step B built: branch p39-hunt, 2ce43d8f, 6 commits; "1921 passed, 22 skipped", live "2 passed", 4 planted faults RED (/tmp/libazahar-py-p39-hunt-report.md).
   Unproven live: guest_error, guest_break, HostTimeout, HostCrashed, more than 1 session, a hunt without an .elf. The as-built review covers both branches.
   The fix: the app that crashed gets the refusal 3 of 3 times (branch p39-shotfix, b2f746c9).
+- 2026-12-28 21:34 the fix is merged and main's host rebuilt: reset, raw state, state and go-back tests 14 of 14; `load_state`, `load_raw_state` and `Emulator(state=)` all refuse the shot
+  and work one frame later, on the test app and the probe app. No Python crash report since 21:16. Not run on Windows yet: the push's test-windows and the release check do that.
 
 ## Pointers
 - Earlier list and what starts each item: `docs/plans/roadmap-5.md` sections 1 and 7; core parts left out: `docs/status/lazpy/4-not-started/2590-core-parts-left-out.md`
