@@ -108,7 +108,7 @@ python3 -m venv .venv && .venv/bin/pip install -e .             # the Python lay
 ### No compiler (the prebuilt host)
 
 A release from v1.3.0 on carries the host, already built: `libazhost` and `azhost`, attested by the release workflow
-(in 1.12.0 the macOS zip was built on the maintainer's Mac and is not attested).
+(in 1.12.0 and 1.13.0 the macOS zip was built on the maintainer's Mac and is not attested).
 `fetch.sh --host` downloads the zip for your system, checks its sha256 against a pin in `tools/fetch.sh`, and puts the
 two files where the Python layer looks for them (`build/`). You then need no compiler and no `make`
 (no Xcode command-line tools to build with, no MSYS2 compiler), only `git`, `curl`, `unzip` and Python 3.10 or newer.
