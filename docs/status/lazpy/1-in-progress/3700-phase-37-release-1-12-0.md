@@ -19,6 +19,7 @@ The three rows of the table in section 5 of the plan: carried sums, a 1.11.0 sta
 - 2026-12-27 13:30 source audit of 2e87fa6c (opus a8d3d877ba3cb651a, runs/p37/audit-source.md): 0 blockers, 4 should-fix, 8 small; content, privacy, licences and core clean. The four and six of the small ones are fixed in the texts (no code changed); two optional ones left (the example's file name, names in roadmap-5). The line "the states of 1.10.0 and 1.11.0 load" stands only if `loadprev.py` passes on both machines (in `clone-mac.sh` and `clone-pc.sh`).
 - 2026-12-27 13:47 STOPPED on Guy's word ("i only wanted you to clear storage"). Before that the branch `release-1.12.0` was pushed at 188d4d72 and host-bin run 52102089806 started; the run is cancelled, nothing was staged or published.
 - 2026-12-28 12:33 Guy: "continue libazahar-py": the release goes on. The PC is on; the pins script finds all its edits.
+- 2026-12-28 13:06 branch `release-1.12.0` pushed at 1bd9467c (key scan and push check clean); host-bin run 52276840957: the Windows zip passed and is attested; the Mac job got no machine from GitHub, twice, so the Mac host zip is built here with that job's steps (runs/p37/mac-local.sh, host C tests passed) and has no attestation (route of docs/plans/phase-27.md). First staging made, pins in the commit of this line.
 
 ## Pointers
 - Plan: docs/plans/roadmap-5.md, section 5
