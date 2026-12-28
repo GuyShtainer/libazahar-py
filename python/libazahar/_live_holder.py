@@ -1515,7 +1515,7 @@ class Holder:
         self._flush_pending()
         self.emu.load_state(path, timeout=_state_timeout(args))
         self.stopped = None                                 # D4: a load clears the core's stop
-        self.have_frame = True
+        self.have_frame = False                             # the host refuses a shot until a frame has run
         self.stale = True
         self.host_off = self._size(self.dir / "host.log")
         self.sd_off = self._size(self._sd_log()) if self._sd_log() else 0
@@ -1638,7 +1638,8 @@ class Holder:
     def _guest_moved(self) -> None:
         """The marks a loaded state makes wrong."""
         self.stopped = None
-        self.have_frame = True
+        rewinder = self.emu._rewind
+        self.have_frame = rewinder is None or not rewinder.at_point()
         self.stale = True
         self.host_off = self._size(self.dir / "host.log")
         self.sd_off = self._size(self._sd_log()) if self._sd_log() else 0

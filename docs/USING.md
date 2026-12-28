@@ -442,7 +442,8 @@ matches the live session only when a reset is equivalent to a boot from the same
 recipe's caveat line says so).
 
 `load-state` runs one frame and shoots it unless `--no-show`, so `save-state` followed by `wait 5` gives the same
-picture as `load-state` followed by `wait 4`.
+picture as `load-state` followed by `wait 4`. After `--no-show` a `shot` is
+refused (exit 2) until a frame has run.
 
 A state costs the SD's copied bytes on disk: `save-state` copies the SD into `<P>.sd/`, and the reply's `sd_bytes` is
 that folder's size and `sd_linked_bytes` the bytes of the SD's files with more than one link (best effort), which are

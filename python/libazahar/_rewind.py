@@ -388,6 +388,11 @@ class Rewinder(_split.Cutter):
                 self._keep_files = False
         return emu.frame_total
 
+    def at_point(self) -> bool:
+        """The guest stands on a kept point: after a ``back`` that means its replay ended before the first frame (one
+        that works always runs a frame), so there is no picture yet."""
+        return bool(self.ring.points) and self.ring.points[-1].frame >= self._emu.frame_total
+
     def _load(self, point: Point) -> None:
         """Load the point, past ``emu.load_state``, which would tell the cutters and arm the breakpoints too early."""
         emu = self._emu

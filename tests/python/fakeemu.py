@@ -165,6 +165,8 @@ class FakeRecording:
 class FakeEmu:
     """Same constructor keywords as ``Emulator``; no process, no core."""
 
+    _rewind = None                                           # the fake keeps no points: see back()
+
     def __init__(self, app: Any, workdir: Any, *, sd_seed: Any = None, state: Any = None, core: Any = None,
                  options: Any = None, timeout: float = 60, boot_timeout: float = 300, fresh_sd: bool = False,
                  elf: Any = None, cheats: Any = None, keyboard_text: Any = None, motion: bool = False,
