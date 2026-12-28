@@ -58,7 +58,7 @@ VKH_SHA=5c5c6f64fcce28a24cc934143a048707af036a858e4ed11d7f71fe016006ecda
 # our release: the tag, the base URL and the two assets' sha256 (filled at release time; TBD makes the flag die)
 REL_TAG=v1.12.0
 # REL_TAG_PREV is the page the inherited test app falls back to; no core falls back to it
-REL_TAG_PREV=v1.11.0
+REL_TAG_PREV=v1.10.0
 REL_BASE="${LAZ_RELEASE_BASE:-https://github.com/GuyShtainer/libazahar-py/releases/download/$REL_TAG}"
 # the previous release's page: LAZ_RELEASE_BASE_PREV, else (only when LAZ_RELEASE_BASE is not set) the GitHub page
 if [ -n "${LAZ_RELEASE_BASE_PREV:-}" ]; then REL_BASE_PREV=$LAZ_RELEASE_BASE_PREV

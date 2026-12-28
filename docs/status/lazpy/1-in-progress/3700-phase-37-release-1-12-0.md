@@ -20,6 +20,7 @@ The three rows of the table in section 5 of the plan: carried sums, a 1.11.0 sta
 - 2026-12-27 13:47 STOPPED on Guy's word ("i only wanted you to clear storage"). Before that the branch `release-1.12.0` was pushed at 188d4d72 and host-bin run 52102089806 started; the run is cancelled, nothing was staged or published.
 - 2026-12-28 12:33 Guy: "continue libazahar-py": the release goes on. The PC is on; the pins script finds all its edits.
 - 2026-12-28 13:06 branch `release-1.12.0` pushed at 1bd9467c (key scan and push check clean); host-bin run 52276840957: the Windows zip passed and is attested; the Mac job got no machine from GitHub, twice, so the Mac host zip is built here with that job's steps (runs/p37/mac-local.sh, host C tests passed) and has no attestation (route of docs/plans/phase-27.md). First staging made, pins in the commit of this line.
+- 2026-12-28 13:07 the first release check stopped on two faults of the release scripts, none of the files: the check's clone had no tag of the carried release (v1.10.0), and fetch.sh's fallback page must be the carried release, not the one before. Both fixed; staged again.
 
 ## Pointers
 - Plan: docs/plans/roadmap-5.md, section 5
@@ -30,3 +31,5 @@ The three rows of the table in section 5 of the plan: carried sums, a 1.11.0 sta
 - Owed: `loadprev.py` on the PC (the published 1.11.0 is in D:/lazpy/p35/gh/repo: run its example there, load the state in the new clone; add it to `clone-pc.sh`). So keep D:/lazpy/p35/gh until then.
 - 2026-12-27 15:38: the clean-up of finished folders on the PC is done: 4.70 GB on C:, 3.78 GB on D:; small test logs in runs/p37/pc-logs/p37-logs.zip (sha256 checked).
 - PC over ssh (measured 2026-12-27): plain `cmd` is devkitPro's, so call C:/Windows/System32/cmd.exe; `scp` refuses the user name with a space, so small files go as base64 over ssh; write PowerShell with Python or a quoted heredoc, never with zsh `echo` (it reads the backslashes); a check that counts 0 files is a failed check; one deletion at a time on D:.
+- When the carried release is not the one before (first in 1.12.0: core of 1.10.0, previous 1.11.0): the bundle of `pre.sh` needs both tags, and `REL_TAG_PREV` stays the carried release.
+- GitHub's Mac job can fail with "not acquired by Runner" after 15 minutes. One retry, then `mac-local.sh` and `after-local.sh` (under a minute to build; needs MACOSX_DEPLOYMENT_TARGET=15.0, or the library asks for the Mac's own version).
