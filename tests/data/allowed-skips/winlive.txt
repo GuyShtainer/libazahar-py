@@ -9,6 +9,7 @@
 test_exact_inputs_live.py::* => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names probe_app
 test_exit_watch_live.py::* => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names probe_app
 test_fault_live.py::* => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names probe_app
+test_p39_hunt_live.py::test_h2_a_two_key_fault_is_found_shortened_and_replayed => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names probe_app
 test_svc11_live.py::* => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names probe_app
 test_live_harden_live.py::* => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names probe_app
 test_p15_combo_live.py::test_combo_reaches_the_guest_together_and_lets_go_together => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names probe_app
