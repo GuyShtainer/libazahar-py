@@ -1,0 +1,30 @@
+---
+id: laz-3900
+title: lazpy
+order: 3900
+kind: phase
+page: Ideas for the next version: an automatic crash hunter, a comparison of two builds, an easier install, Linux finished
+hours: phase-39
+---
+# Ideas for the next version (1.13.0)
+
+## What it is
+Four ideas of 2026-12-28, in the recommended order. Guy: "Remeber these." That keeps them; it is not yet a go to build.
+1. **Crash hunter (recommended first).** Starts from saved states, presses buttons and touches the screen in many ways, watches for crashes and freezes. Each find comes with the shortest list of presses that repeats it, a screenshot and the place in the code. Repeatable runs, states, crash records and the pool are there; it should need no new core. Possible users: Gen3D, 3DPlatinum, the BW2 port, for example overnight on the PC.
+2. **What changed between two builds.** The same steps on the old and the new app; the first frame that differs, both pictures side by side, and the change in speed. Rests on the same repeatable runs.
+3. **Easier install.** A plain `pip install`. It means publishing on PyPI under Guy's name: his word first, then the legal audit.
+4. **Finish Linux.** Builds, 105 emulator tests pass on GitHub's machine, 14 need a test app it does not have; never run on a real graphics card.
+
+Left alone, nobody asked: infrared between copies, raw graphics registers, repeatable random bytes (`docs/plans/roadmap-5.md` section 7).
+
+## Exit gate
+Guy picks. For the crash hunter the first step is a small trial on one of his games: does it find anything real? Only then the plan, its test plan, one review.
+
+## Evidence
+none yet
+
+## Pointers
+- Earlier list and what starts each item: `docs/plans/roadmap-5.md` sections 1 and 7; core parts left out: `docs/status/lazpy/4-not-started/2590-core-parts-left-out.md`
+
+## Lessons and notes
+- 2026-12-28 checked by search: no crash hunter, build comparison or pip package exists here. The 3DS-MCP project has a tool named `n3ds_explore_emu`; read what it does before planning idea 1.

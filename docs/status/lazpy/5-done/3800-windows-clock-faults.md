@@ -28,3 +28,5 @@ A test per fault that fails on the old code every time, the touched test files g
 - 1.12.0 has both faults. Neither harms a saved state, and a real rebuild takes longer than one tick, so no release for them alone.
 - GitHub's Windows runs of the release commit were still going when 1.12.0 was published; read them before publishing next time.
 - Read the job's result, not the run's: `gh run view <id> --json jobs`; test-windows-live always ends as success.
+- GitHub at 93bdd8fd: test-windows and the live job are both green, the live job for the first time since 1.11.0.
+- 2026-12-28 cleared 465 MB of finished runs (91 `host.map` files, the release clones in runs/p24, p32 and p35); the project is 5.92 GB.

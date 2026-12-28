@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-28 16:46
+asof: 2026-12-28 20:18
 ---
 # libazahar-py status: read this first
 
@@ -12,7 +12,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
 - Linux x86-64 builds in GitHub's CI: 1736 fast tests and 105 emulator tests pass on software Vulkan. 14 more need a test app that machine does not have, so that job is red. Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
-- No open asks from the projects that use it; their next ask decides the next version.
+- Ideas for 1.13.0, waiting for Guy's pick: an automatic crash hunter (recommended, a small trial on one game first), a comparison of two builds, a plain pip install, finishing Linux. No asks from other projects are open.
 - Small and open: how long a saved state takes on a quiet Mac (laz-1900).
 
 ## Features
@@ -31,7 +31,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 ### libazahar-py (`docs/status/lazpy/`)
 - in-progress: `docs/status/lazpy/1-in-progress/500-phase-5-user-asks.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1900-phase-19-measure-first.md`
-- files: 0 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 157 in `5-done/`, 0 in `6-parked/`
+- files: 0 in `3-waiting-on-guy/`, 2 in `4-not-started/`, 157 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)

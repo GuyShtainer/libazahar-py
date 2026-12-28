@@ -968,3 +968,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-28	laz-3700 release: PC result, publishing, texts, records	phase-37	main	opus	main	process	16:11	16:20	0.15	date
 2026-12-28	laz-3800 two Windows clock faults: measure, fix, tests, records	phase-38	main	opus	main	process	16:38	16:47	0.15	date
 2026-12-28	laz-3800 GitHub's results read, the live job's skip list	phase-38	main	opus	main	process	17:00	17:01	0.03	date
+2026-12-28	ideas for the next version, clean-up, lessons, handoff, page	phase-38	main	opus	main	process	20:08	20:18	0.17	date
