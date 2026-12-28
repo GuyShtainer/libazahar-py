@@ -21,7 +21,10 @@ Left alone, nobody asked: infrared between copies, raw graphics registers, repea
 Guy picks. For the crash hunter the first step is a small trial on one of his games: does it find anything real? Only then the plan, its test plan, one review.
 
 ## Evidence
-none yet
+- 2026-12-28 20:46 Guy, asked which idea to start: "Doesnt matter. Just plan it right and dont overdo the test". Started with idea 1's trial.
+- 2026-12-28 20:58 trial done (`docs/research/hunt-trial.md`): 38 seeds on two apps, nothing found, both planted faults caught, a seed repeats exactly. Two builds
+  stay in step on one seed, with short false alarms.
+- 2026-12-28 the plan, Rev 0: `docs/plans/phase-39.md` (idea 1, with idea 2 behind a gate). Ideas 3 and 4 stay kept, not started.
 
 ## Pointers
 - Earlier list and what starts each item: `docs/plans/roadmap-5.md` sections 1 and 7; core parts left out: `docs/status/lazpy/4-not-started/2590-core-parts-left-out.md`
