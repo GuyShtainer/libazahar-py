@@ -6,12 +6,12 @@ As of: 2026-12-28 21:52 (main loop; v1.12.0 is public, tag on c8c20a60, core laz
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-4000: release scripts for 1.13.0 made from runs/p37, not run | runs/p40 | main | the scripts name 1.13.0 and pass a syntax check |
+| laz-4000: the source audit of the release commit, then its fixes | runs/p40/audit-source.md | main | the audit's verdict is in and its findings are fixed |
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.
 1. laz-500: an open ask of a user goes first, if one came in (its item file). None is open now.
-2. laz-4000, release 1.13.0: version and notes are on main. Now the scripts (runs/p37 to runs/p40) and the source audit; both are local.
+2. laz-4000, release 1.13.0: version, notes, README, STATUS and the scripts (runs/p40) are ready. Now the source audit, local.
    No push or release overnight (Guy was told 12-28); both wait for his morning.
 3. laz-1900: M1, how long a saved state takes on a quiet Mac; nothing waits for it, take it with the next speed run.
 4. Before publishing, GitHub's test-windows and the live job must be green on the release commit, read per job.

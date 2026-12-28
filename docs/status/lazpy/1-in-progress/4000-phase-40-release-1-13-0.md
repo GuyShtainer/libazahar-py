@@ -15,7 +15,8 @@ The release of phase 39 (laz-3900) and of the two Windows clock faults (laz-3800
 As for 1.12.0 (laz-3700): the carried files keep their sums; a 1.12.0 state loads; fresh installs on the Mac and the PC, with the one full suite on the PC; the audits of the source and of the staged files pass; GitHub's test-windows and live job are green on the release commit, read per job. Pushing and publishing wait for Guy's morning.
 
 ## Evidence
-- 2026-12-28 version 1.13.0 and the release notes written on main, not pushed. README, STATUS and `examples/ci/macos.yml` change with the staging: no text says 1.13.0 is out before it is.
+- 2026-12-28 version 1.13.0 and the release notes written on main, not pushed. `examples/ci/macos.yml` and `docs/CI.md` change when it is public.
+- 2026-12-28 21:54 the release scripts are in runs/p40, made from runs/p37; syntax and both text scripts' `--check` pass, nothing run. README and STATUS name 1.13.0 as in preparation.
 
 ## Pointers
 - Notes: docs/release-notes/v1.13.0.md; the scripts to copy: runs/p37 (vars.sh first); what went wrong last time: laz-3700, "Lessons and notes"
