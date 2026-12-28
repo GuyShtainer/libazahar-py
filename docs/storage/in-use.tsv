@@ -66,7 +66,5 @@ runs/p35	laz-3500: release 1.11.0, scripts and reports	2026-12-26	1.11.0 is publ
 runs/release-cores	the Windows zips of lazpy.5 and lazpy.6, read by the release scripts (vars.sh)	2026-12-27	no release tests an upgrade from them
 runs/p37	laz-3700: release 1.12.0, scripts and reports	2026-12-27	the release after 1.12.0 is public
 runs/p36	laz-3600: reports of its three lanes, small text files	2026-12-27	1.12.0 is public
-runs/p39	laz-3900 crash hunter trial (script, start state, rows, shots)	2026-12-28	laz-3900 closed
-.claude/worktrees/p39-hunt	laz-3900 hunt lane (branch p39-hunt)	2026-12-28	p39-hunt merged into main
-/tmp/libazahar-py-p39-hunt-report.md	laz-3900 hunt lane report	2026-12-28	the main loop has read it
-.claude/worktrees/p39-shotfix	laz-3900 fix: a shot right after a state load, output in runs/p39/shotfix	2026-12-28	merged into main
+runs/p39	laz-3900 crash hunter trial (script, start state, rows, shots)	2026-12-28	1.13.0 is public
+runs/p40	laz-4000: release 1.13.0, scripts and reports	2026-12-28	the release after 1.13.0 is public

@@ -3,7 +3,7 @@ id: laz-3900
 title: lazpy
 order: 3900
 kind: phase
-page: Ideas for the next version: an automatic crash hunter, a comparison of two builds, an easier install, Linux finished
+page: The crash hunter: one command plays an app at random and reports what breaks, with the steps that repeat it
 hours: phase-39
 ---
 # Ideas for the next version (1.13.0)
@@ -44,6 +44,8 @@ Guy picks. For the crash hunter the first step is a small trial on one of his ga
 - 2026-12-28 21:46 opus re-check: OK, both blockers cured, 2 should-fix and 2 small ones, all wording, fixed in dd01c2f1 ("8 passed").
 - 2026-12-28 21:49 fast suite on the joined tree 1911feb3, in four parts: 338 + 612 + 263 + 709 = 1922 passed, 22 skipped, 0 failed (runs/p39/joined). Merged: b7084f4e, 67a49125.
 - 2026-12-28 21:48 by hand on the port: 12 sessions of 3,600 frames in 286 s with its state made first, nothing found (runs/p39/hand/port-hunt). Gen3D runs at 21:50.
+- 2026-12-28 21:51 by hand on Gen3D: 12 sessions of 3,600 frames in 164 s with its state made first, start picture checked, nothing found (runs/p39/hand/gen3d-hunt). Done.
+  Ideas 2, 3 and 4 are kept in laz-4100.
 
 ## Pointers
 - Earlier list and what starts each item: `docs/plans/roadmap-5.md` sections 1 and 7; core parts left out: `docs/status/lazpy/4-not-started/2590-core-parts-left-out.md`
