@@ -11,6 +11,8 @@ Settings: `sdmc:/probe/control.txt`, one `key=value` per line, `#` comments, dec
   result is in the header (`ir_init_rc`). Whether the service takes that second call as a new period is unproven.
 - `fault_frame=N`: at frame N, inside `probe_fault_here` (a `noinline` function), a store to the unmapped address 4.
   The ring is complete up to that frame first; `fault_state` is 1 before the store, 2 if it returns. Absent = never.
+- `fault_keys=L,R`: the same store in every frame whose first reading has all these keys held (names as in the step
+  language; UP to RIGHT are the d-pad). Absent = never.
 - `exit_at=N`: leave the loop at frame N. Absent = run until the host stops it.
 Frame 1 calls svc 0x11 (`svcGetProcessorID`) once; its value is in the header.
 
