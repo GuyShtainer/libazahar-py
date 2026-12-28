@@ -541,8 +541,7 @@ int azh_reset(void)
         (void)azh_net_enable(NULL);     /* ABI 11: tell the core off first (the reset reloads it) */
     }
     azh__net_drop();
-    azh_g.vk.img_valid = 0;
-    azh_g.frame_kind = 0;
+    azh__frame_forget();
     azh_g.cb_calls = 0;
     azh_g.cb_null = 0;
     azh_g.in_reset = 1;

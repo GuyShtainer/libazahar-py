@@ -27,6 +27,16 @@ Guy picks. For the crash hunter the first step is a small trial on one of his ga
 - 2026-12-28 the plan, Rev 0: `docs/plans/phase-39.md` (idea 1, with idea 2 behind a gate). Ideas 3 and 4 stay kept, not started.
 - 2026-12-28 21:04 opus review of the plan: GO WITH CHANGES, 2 blockers (`docs/reviews/p39-review.md`). 21:06 Rev 1 takes all of it; brief `docs/briefs/p39-B.md`.
   M1, wild moves: 4 of 6 seeds walk apart between builds, so the comparison is out unless the last try (gentle, `exact_inputs`) gives 0 of 12.
+- 2026-12-28 21:14 M1's last try: 1 of 12, so G2 failed and the comparison (idea 2) is out of 1.13.0; it stays kept as an idea, with two ways to try next
+  (`docs/research/hunt-trial.md`, last section).
+- 2026-12-28 21:27 Guy: "i get python errors, fix them". Six "Python quit" popups, 21:15 to 21:16, from the build lane's first tries: a shot right after `load_state`,
+  before a frame has run, reads the image the core freed in the load and kills the worker (signal 11, `azh_vk_readback`). In every release up to 1.12.0; `reset` already
+  cleared it. Fix on branch p39-shotfix: both loads forget the image, the shot is a `HostError`, one test. Checks in runs/p39/shotfix.
+- 2026-12-28 21:29 step B built: branch p39-hunt, 2ce43d8f, 6 commits; "1921 passed, 22 skipped", live "2 passed", 4 planted faults RED (/tmp/libazahar-py-p39-hunt-report.md).
+  Unproven live: guest_error, guest_break, HostTimeout, HostCrashed, more than 1 session, a hunt without an .elf. The as-built review covers both branches.
+  The fix: the app that crashed gets the refusal 3 of 3 times (branch p39-shotfix, b2f746c9).
+- 2026-12-28 21:34 the fix is merged and main's host rebuilt: reset, raw state, state and go-back tests 14 of 14; `load_state`, `load_raw_state` and `Emulator(state=)` all refuse the shot
+  and work one frame later, on the test app and the probe app. No Python crash report since 21:16. Not run on Windows yet: the push's test-windows and the release check do that.
 
 ## Pointers
 - Earlier list and what starts each item: `docs/plans/roadmap-5.md` sections 1 and 7; core parts left out: `docs/status/lazpy/4-not-started/2590-core-parts-left-out.md`

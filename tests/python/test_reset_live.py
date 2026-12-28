@@ -50,6 +50,23 @@ def test_shot_right_after_reset_is_refused_with_the_order_code(host_paths, workd
         assert top.is_file() and bottom.is_file()
 
 
+def test_shot_right_after_a_load_is_refused_and_never_reads_the_old_image(host_paths, workdir):
+    """The core may free its last image in a load: reading it killed the worker (signal 11, 2026-12-28)."""
+    with booted(host_paths, workdir, "load") as emu:
+        emu.run(60)
+        emu.save_state(workdir / "st" / "state")
+        raw = emu.save_raw_state()
+        emu.run(1)
+        for name, load in (("file", lambda: emu.load_state(workdir / "st" / "state")),
+                           ("raw", lambda: emu.load_raw_state(raw))):
+            load()
+            with pytest.raises(HostError, match=NO_FRAME_TEXT) as info:
+                emu.shot(workdir / name)
+            assert type(info.value) is HostError         # a refusal: the worker lives on
+            emu.run(1)
+            assert all(path.is_file() for path in emu.shot(workdir / f"{name}-later"))
+
+
 def test_frames_after_reset_equal_a_fresh_boot(host_paths, workdir):
     with booted(host_paths, workdir, "fresh") as emu:
         emu.run(FRAMES)

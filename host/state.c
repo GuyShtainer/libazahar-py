@@ -534,6 +534,7 @@ static int restore_core(const char *path, const void *buf, restore_t *r)
         return rc;
     }
     t0 = now_ms();
+    azh__frame_forget();
     if (!azh_g.core.unserialize(buf, r->bytes)) {
         return azh_fail(AZH_E_SAVESTATE, "the core refused the state (another core build; see host.log)");
     }
@@ -727,6 +728,7 @@ int azh__state_mem_load(const void *buf, size_t len)
     if (rc != AZH_OK) {
         return rc;
     }
+    azh__frame_forget();
     if (!azh_g.core.unserialize((const uint8_t *)buf + AZH_RAW_HDR_BYTES, (size_t)h.payload)) {
         azh_g.phase = AZH_PH_DEAD;          /* the core may be half restored */
         azh_log(AZH_LOG_ERROR, "raw load failed inside the core; the instance is closed");

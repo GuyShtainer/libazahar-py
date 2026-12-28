@@ -1102,7 +1102,8 @@ and marked `unconfirmed`. `stuck` is only cut after the first equal picture.
 `emu.reset()` resets the guest as the console's reset does: the core shuts the app down, loads it again and makes a new
 renderer. The SD card is left as it is (make a new `Emulator` for a clean SD), and the frame counters keep going. The
 frames after a reset log the same lines as a fresh boot of the same app. A `shot()` right after `reset()` raises
-`HostError` (nothing has been drawn yet); run one frame and it works. `reset()` waits `boot_timeout` (default 300 s),
+`HostError` (nothing has been drawn yet); run one frame and it works. So does a `shot()`, `screens()` or `thumbnail=True`
+right after `load_state`, `load_raw_state` or a `back` that lands on a saved point (up to 1.12.0 such a shot could crash the worker). `reset()` waits `boot_timeout` (default 300 s),
 not `timeout`, because it is a boot. The camera pictures stay and the reader is empty afterwards (the table in section 10). If the reload fails it raises `BootError`, and the emulator is dead: only
 `close()` works. Python methods that are not yet exported by `libazahar/__init__.py` are reached through
 `libazahar.emulator.Emulator`.
