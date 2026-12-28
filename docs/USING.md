@@ -1043,6 +1043,58 @@ the other states too. Nothing is lost: close what holds the folder and run `make
 
 The library has run with a real core on a Mac and one Windows PC, not on Linux yet.
 
+## 10c. The crash hunter
+
+`hunt` plays your app at random from the states of a library (above) and reports what broke. It presses buttons, holds
+two together, taps one button several times, pushes the circle pad, taps and drags the bottom screen, and waits in
+between. HOME and POWER are never used.
+
+```
+python -m libazahar hunt LIB.ini [STATE ...] [--sessions 24] [--frames 3600] [--seed 1] [--copies 2]
+                         [--keys A,B,...] [--no-touch] [--elf FILE] [--out DIR]
+python -m libazahar hunt LIB.ini --replay FOLDER
+```
+
+The start places are the library's states (all of them, or those you name); an old one is made again first. Session
+`i` takes state `i` modulo their number and seed `S + i`, so the same command plays the same sessions. `--keys` limits
+the buttons and `--no-touch` leaves the screen alone. `--elf` names the symbols; without it the `.elf` beside the app is
+used when there is one, and places are addresses when there is none. It prints one line per session and writes
+`report.md` and one folder per finding into `--out` (default `LIB-hunt` beside the INI file, then `-2`, `-3`; a folder
+that already holds a report is refused). `--copies` emulators run at once, within the machine's slots (section 13).
+
+Exit code 0: nothing found. 1: findings. Anything else is the CLI's code for the error (section 3); a state that cannot
+be made, or no free slot, ends the command that way.
+
+| A session ends with | It means |
+|---|---|
+| `fault` | the app read or wrote memory that is not mapped |
+| `guest_error`, `guest_break` | the app reported a fatal error, or stopped on `svcBreak` |
+| `HostTimeout`, `HostCrashed` | the emulator itself stopped answering, or died |
+| `stuck` | the report says "looks stuck": four pictures, 300 frames apart, were equal although input was sent, and stayed so after B, A, START, each direction and a tap (only those you allow) |
+| `guest_exited` | the app closed itself: listed, not a finding. If START does that, run again with `--keys` without START |
+| `ok` | the session ran to its end |
+
+Findings with the same key are one finding: the failing function for a fault; the function of the crash report's PC (its
+caller when that is an `svc` wrapper) for an error or break; the start state and the picture for `stuck`.
+
+**A finding's folder** holds `steps.txt` (the start state, the key and the steps, one move per line), `place.txt` (what
+happened, the failing function and the app's threads), `host.log` and both screens before and at the failure. After
+`HostTimeout` or `HostCrashed` there are the steps, the log and the last pictures only. For `fault`, `guest_error` and
+`guest_break` the steps are shortened first (60 runs at most): no input at all, nothing after the failure, fewer moves,
+fewer waits. The short list is then run once in a new emulator; when it does not fail there, the whole session is kept
+and marked `unconfirmed`. `stuck` is only cut after the first equal picture.
+
+`--replay FOLDER` plays a finding's steps once. It exits 1 while something still fails, also when the key is another one
+(it says so), and 0 when nothing fails: run it after your fix.
+
+**What it cannot tell you.**
+
+- Random play can show that a fault is there, never that there is none.
+- "Looks stuck" can be a screen that is meant to be still and ignores those buttons, such as an app that draws nothing.
+  Look at the pictures.
+- A fault that needs a long exact path is better reached with a state of the library placed close to it.
+- It has run on a Mac with this project's own test apps; not on Windows or Linux, and no real 3DS.
+
 ## 10b. Reset and in-memory states
 
 ### Reset
