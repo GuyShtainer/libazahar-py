@@ -13,6 +13,7 @@ test_svc11_live.py::* => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPT
 test_live_harden_live.py::* => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names probe_app
 test_p15_combo_live.py::test_combo_reaches_the_guest_together_and_lets_go_together => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names probe_app
 test_p15_open_frame_live.py::* => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names probe_app
+test_p34_steps_live.py::test_a_kept_release_comes_after_the_whole_last_frame => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names probe_app
 test_live_session_live.py::test_probe_fault_ends_session => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names probe_app
 test_exact_inputs_live.py::* => ^needs_core: .*is missing \(set LAZ_CORE_OLD to a lazpy\.2 core\).*LAZ_OPTIONAL_INPUTS names old_core
 test_state_cores_live.py::* => ^needs_core: .*is missing \(set LAZ_CORE_OLD6 to the kept lazpy\.6 core\).*LAZ_OPTIONAL_INPUTS names old6_core
@@ -54,6 +55,8 @@ test_p16_camera_live.py::* => ^needs_core: .*testapp-camnfc\.3dsx is missing .*L
 test_p16_nfc_live.py::* => ^needs_core: .*testapp-camnfc\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names camnfc_app
 test_p16_live_live.py::* => ^needs_core: .*testapp-camnfc\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names camnfc_app
 test_p16_state_paths_live.py::* => ^needs_core: .*testapp-sdopen\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names sdopen_app
+test_p34_cli_live.py::test_b7_a_state_without_its_file_goes_on_from_the_command_line_and_live => ^needs_core: .*testapp-sdopen\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names sdopen_app
+test_p34_links_live.py::* => ^needs_core: .*testapp-sdopen\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names sdopen_app
 test_p16_wireless_live.py::* => ^needs_core: .*testapp-uds\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names uds_app
 
 # three and four copies at once: the test PC's limit is two (phase 16, lane w6); these rows run on the Mac
