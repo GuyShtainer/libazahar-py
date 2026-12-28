@@ -1586,7 +1586,8 @@ class Emulator:
         return SaveInfo(path=Path(target), k=int(k), frame_total=self.frame_total, thumbnail=picture)
 
     def load_state(self, path: Union[str, Path], timeout: Optional[float] = None) -> None:
-        """Restore a state made by the same app; the SD folder becomes the snapshot's. The wait grows with the
+        """Restore a state made by the same app; the SD folder becomes the snapshot's. A shot needs one frame
+        run first, as after :meth:`reset`. The wait grows with the
         state's copied SD bytes (``timeout`` seconds, if given, replaces it). The camera keeps the pictures it shows now;
         the NFC reader gets the state's tag, or none, and the tag that was on it is gone. Raises StateError."""
         self._live()

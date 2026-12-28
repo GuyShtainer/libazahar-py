@@ -195,6 +195,14 @@ typedef struct {
 
 extern azh_state azh_g;
 
+/* before a reset or a state load: the core may free the image it presented last, so a shot before the next frame is
+ * AZH_E_ORDER and never reads that image */
+static inline void azh__frame_forget(void)
+{
+    azh_g.vk.img_valid = 0;
+    azh_g.frame_kind = 0;
+}
+
 /* error text (api.c) */
 int azh_fail(int code, const char *fmt, ...) __attribute__((format(AZH_FMT, 2, 3)));
 
