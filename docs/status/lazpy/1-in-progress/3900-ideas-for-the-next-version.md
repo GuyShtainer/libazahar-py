@@ -29,6 +29,9 @@ Guy picks. For the crash hunter the first step is a small trial on one of his ga
   M1, wild moves: 4 of 6 seeds walk apart between builds, so the comparison is out unless the last try (gentle, `exact_inputs`) gives 0 of 12.
 - 2026-12-28 21:14 M1's last try: 1 of 12, so G2 failed and the comparison (idea 2) is out of 1.13.0; it stays kept as an idea, with two ways to try next
   (`docs/research/hunt-trial.md`, last section).
+- 2026-12-28 21:27 Guy: "i get python errors, fix them". Six "Python quit" popups, 21:15 to 21:16, from the build lane's first tries: a shot right after `load_state`,
+  before a frame has run, reads the image the core freed in the load and kills the worker (signal 11, `azh_vk_readback`). In every release up to 1.12.0; `reset` already
+  cleared it. Fix on branch p39-shotfix: both loads forget the image, the shot is a `HostError`, one test. Checks in runs/p39/shotfix.
 
 ## Pointers
 - Earlier list and what starts each item: `docs/plans/roadmap-5.md` sections 1 and 7; core parts left out: `docs/status/lazpy/4-not-started/2590-core-parts-left-out.md`
