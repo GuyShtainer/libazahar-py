@@ -69,3 +69,4 @@ runs/p36	laz-3600: reports of its three lanes, small text files	2026-12-27	1.12.
 runs/p39	laz-3900 crash hunter trial (script, start state, rows, shots)	2026-12-28	laz-3900 closed
 .claude/worktrees/p39-hunt	laz-3900 lane: the crash hunter, output in runs/p39/hunt	2026-12-28	the lane is merged and reviewed
 .claude/worktrees/p39-shotfix	laz-3900 fix: a shot right after a state load, output in runs/p39/shotfix	2026-12-28	merged into main
+/tmp/libazahar-py-p39-hunt-report.md	laz-3900 lane: the builder report, read by the as-built review	2026-12-28	the lane is merged and reviewed

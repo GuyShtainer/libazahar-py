@@ -32,6 +32,9 @@ Guy picks. For the crash hunter the first step is a small trial on one of his ga
 - 2026-12-28 21:27 Guy: "i get python errors, fix them". Six "Python quit" popups, 21:15 to 21:16, from the build lane's first tries: a shot right after `load_state`,
   before a frame has run, reads the image the core freed in the load and kills the worker (signal 11, `azh_vk_readback`). In every release up to 1.12.0; `reset` already
   cleared it. Fix on branch p39-shotfix: both loads forget the image, the shot is a `HostError`, one test. Checks in runs/p39/shotfix.
+- 2026-12-28 21:29 step B built: branch p39-hunt, 2ce43d8f, 6 commits; "1921 passed, 22 skipped", live "2 passed", 4 planted faults RED (/tmp/libazahar-py-p39-hunt-report.md).
+  Unproven live: guest_error, guest_break, HostTimeout, HostCrashed, more than 1 session, a hunt without an .elf. The as-built review covers both branches.
+  The fix: the app that crashed gets the refusal 3 of 3 times (branch p39-shotfix, b2f746c9).
 
 ## Pointers
 - Earlier list and what starts each item: `docs/plans/roadmap-5.md` sections 1 and 7; core parts left out: `docs/status/lazpy/4-not-started/2590-core-parts-left-out.md`
