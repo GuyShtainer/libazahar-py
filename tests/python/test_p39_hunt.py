@@ -141,7 +141,7 @@ def test_an_error_outside_run_keeps_the_report_and_only_own_folders_go(tmp_path,
     out = tmp_path / "project"
     (out / "work").mkdir(parents=True)
     (out / "work" / "mine.txt").write_text("keep")
-    opened = []
+    opened, said = [], []
 
     def factory(*_args, **_kw):
         if opened:
@@ -153,9 +153,11 @@ def test_an_error_outside_run_keeps_the_report_and_only_own_folders_go(tmp_path,
     monkeypatch.setattr(hunt, "Emulator", factory)
     with pytest.raises(BootError):
         hunt.hunt(Library(tmp_path), tmp_path / "lib.ini", ["title"], sessions=2, frames=600, copies=1, out=out,
-                  say=lambda _line: None)
+                  say=said.append)
+    assert said[-1] == f"1 finding(s); report: {out / 'report.md'}"
     report = (out / "report.md").read_text(encoding="utf-8")
     assert "Ended early: BootError the app is gone (1 of 2 sessions finished)" in report
-    assert "HostCrashed:signal 11" in report and (out / "finding-01-HostCrashed" / "steps.txt").is_file()
+    steps = (out / "finding-01-HostCrashed" / "steps.txt").read_text(encoding="utf-8")
+    assert "HostCrashed:signal 11" in report and "# unconfirmed: not tried again, the hunt ended early" in steps
     assert sorted(p.name for p in out.iterdir()) == ["finding-01-HostCrashed", "report.md", "work"]
     assert (out / "work" / "mine.txt").read_text() == "keep"

@@ -46,13 +46,12 @@ def command_hunt(args: argparse.Namespace) -> int:
             return _cli.EXIT_FAILED if failing else _cli.EXIT_OK
         keys = tuple(hunt.KEY_WEIGHTS) if args.keys is None else tuple(
             k for k in args.keys.upper().split(",") if k)
-        count, folder = hunt.hunt(lib, args.file, args.names, sessions=args.sessions, frames=args.frames,
-                                  seed=args.seed, copies=args.copies, keys=keys, touch=not args.no_touch,
-                                  elf=args.elf, out=args.out, say=say)
-        say(f"{count} finding(s); report: {folder / 'report.md'}")
+        count, _ = hunt.hunt(lib, args.file, args.names, sessions=args.sessions, frames=args.frames,
+                              seed=args.seed, copies=args.copies, keys=keys, touch=not args.no_touch,
+                              elf=args.elf, out=args.out, say=say)
         return _cli.EXIT_FAILED if count else _cli.EXIT_OK
     except (LibAzaharError, OSError) as exc:
         return _cli._report_failure(args, exc, None)
     except KeyboardInterrupt:
-        print("interrupted: the report holds what was finished", file=sys.stderr)
+        print("interrupted", file=sys.stderr)
         return 130

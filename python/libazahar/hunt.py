@@ -45,6 +45,8 @@ _REGS = re.compile(r"\bLR\s+0x([0-9A-Fa-f]{1,8})\s+PC\s+0x([0-9A-Fa-f]{1,8})")
 _NUMBERS = re.compile(r"0x[0-9A-Fa-f]+|[0-9]+")
 _HEAD = re.compile(r"^# ([a-z]+): (.*)$")
 _TITLE = "# libazahar hunt finding"
+NOT_AGAIN = "it did not fail again in a new emulator"
+NOT_TRIED = "not tried again, the hunt ended early"
 
 
 # ---- moves ----
@@ -258,7 +260,7 @@ class Settled:
 
     events: Tuple[str, ...]
     outcome: Outcome
-    unconfirmed: bool = False
+    unconfirmed: str = ""       # why, for people
 
 
 def settle(events: Sequence[str], found: Outcome, run: Runner, fresh: Runner) -> Settled:
@@ -272,7 +274,7 @@ def settle(events: Sequence[str], found: Outcome, run: Runner, fresh: Runner) ->
         short = list(events)
     proof = fresh(short)
     if proof.key != found.key:
-        return Settled(tuple(events), found, unconfirmed=True)
+        return Settled(tuple(events), found, unconfirmed=NOT_AGAIN)
     return Settled(tuple(short), proof)
 
 
@@ -498,7 +500,7 @@ def write_finding(folder: Path, plan: Plan, session: Session, settled: Settled) 
     head = [_TITLE, f"# state: {session.state}", f"# key: {outcome.key}", f"# keys: {','.join(plan.keys)}",
             f"# touch: {'yes' if plan.touch else 'no'}", f"# seed: {session.seed}"]
     if settled.unconfirmed:
-        head.append("# unconfirmed: the short list did not fail in a new emulator; this is the uncut session")
+        head.append(f"# unconfirmed: {settled.unconfirmed}; this is the uncut session")
     head += [f"# {line}" for line in outcome.probes]
     (folder / "steps.txt").write_text("\n".join([*head, *settled.events]) + "\n", encoding="utf-8")
     place = [outcome.text, *outcome.probes, "", *outcome.place]
@@ -541,7 +543,7 @@ def _report(plan: Plan, sessions: Sequence[Session], found: Sequence[Tuple[str, 
              f"## Findings: {len(found)}", ""]
     for folder, session, settled in found:
         same = sum(1 for s in sessions if s.outcome.key == session.outcome.key)
-        note = " (unconfirmed: steps.txt is the uncut session)" if settled.unconfirmed else ""
+        note = f" (unconfirmed: {settled.unconfirmed}; steps.txt is the uncut session)" if settled.unconfirmed else ""
         lines += [f"- `{folder}/`: {settled.outcome.key}; {same} session(s); first from state {session.state}, seed "
                   f"{session.seed}{note}", f"  {settled.outcome.text.splitlines()[0]}"]
     if any(s.outcome.kind == "stuck" for s in sessions):
@@ -645,11 +647,12 @@ def _hunt_in(plan: Plan, sessions: int, frames: int, seed: int, copies: int, say
         ended = [f"Ended early: {type(exc).__name__} {first}".rstrip() +
                  f" ({len(played)} of {sessions} sessions finished)"]
         for session in _first_of_each_key(played)[len(found):]:          # not shortened: the whole session
-            _keep(plan, session, Settled(session.events, session.outcome, unconfirmed=True), found)
+            _keep(plan, session, Settled(session.events, session.outcome, unconfirmed=NOT_TRIED), found)
         raise
     finally:
         (plan.out / "report.md").write_text(_report(plan, played, found, [*notes, *ended]), encoding="utf-8")
         shutil.rmtree(plan.work, ignore_errors=True)
+        say(f"{len(found)} finding(s); report: {plan.out / 'report.md'}")
     return len(found)
 
 
@@ -666,7 +669,8 @@ def _symbols_file(app: Path, elf: Union[str, Path, None]) -> Tuple[Optional[Path
     try:
         read_symbols(beside)
     except ArgumentError as exc:
-        return None, [f"Note: {beside.name} beside the app is not used: {(str(exc).splitlines() or [''])[0]}"]
+        why = (str(exc).splitlines() or [""])[0].replace(str(beside), beside.name)      # a report may be shared
+        return None, [f"Note: {beside.name} beside the app is not used: {why}"]
     return beside, []
 
 
@@ -720,7 +724,7 @@ def replay(lib: StateLibrary, finding: Union[str, Path], *, elf: Union[str, Path
     head, events = read_finding(finding)
     name = head["state"]
     if "unconfirmed" in head:
-        say("this finding was never confirmed: it did not fail again in a new emulator")
+        say(f"this finding was never confirmed: {head['unconfirmed']}")
     symbols_file, notes = _symbols_file(lib.app, elf)
     for note in notes:
         say(note)
