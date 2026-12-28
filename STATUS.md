@@ -1,6 +1,6 @@
 # libazahar-py status
 
-As of 2026-12-27. v1.11.0 is the published release (laz-3500); v1.12.0 is in preparation, not published yet (laz-3700). The 1.6.0 items below are
+As of 2026-12-28. v1.12.0 is the published release (laz-3700). The 1.6.0 items below are
 the phase 15 and 16 work (laz-1500, laz-1600). The 1.5.0 items are
 the phase 10 to 13 work (laz-1000 to laz-1300); the 1.4.0 lines (phase 9, laz-901 to laz-912) stay below. The lines for
 v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the Python layer are as in v1.2.0; the items new in 1.3.0
@@ -11,7 +11,7 @@ about 1.12.0, 1.11.0, 1.10.0, 1.9.0, 1.8.0 and 1.7.0; they say for each part wha
 
 ## New in 1.12.0
 
-In preparation (laz-3700; `docs/USING.md` sections 2b, 10 and 10a; core lazpy.8 and host ABI 13 as in 1.10.0, live protocol 11).
+Published in v1.12.0 (laz-3700; `docs/USING.md` sections 2b, 10 and 10a; core lazpy.8 and host ABI 13 as in 1.10.0, live protocol 11).
 The cores are the files of v1.10.0; the lines below ran with them and this project's own test app (laz-3600).
 - A library of saved states: one INI file, `StateLibrary` and `states list|make|path`. On the Mac and on the Windows PC a
   library of two states was made, used, and made again after the app file changed; a step that never came true left the old
@@ -21,6 +21,8 @@ The cores are the files of v1.10.0; the lines below ran with them and this proje
   left the linked file out and loaded again. Run on both. The replay command with `--fixed-ids` was not run, and
   `--leave-links-out` with a state that had left files out was tested with a stand-in emulator only.
 - `Emulator(args=)`: the test app got its arguments, also after a reset. Run on both.
+- Fresh installs of the staged v1.12.0 files: on the PC, a fresh clone by the README's no-compiler steps, then the full suite: 2157 passed, 78 skipped (all on the list of allowed skips), 2 left out (tests that start a pool of copies). On the Mac, the same steps and three test files (saved states, live sessions, the v1.10.0 fixture): 6 passed, in a second run; in the first, on a very busy Mac, starting from a state took 3.2 s, over the test's limit of 2.5 s. On both, a state that the published v1.11.0 saved with a file left out loads in v1.12.0. Going back to v1.11.0 in the same clone works on the Mac.
+- The macOS host zip of this release was built on the maintainer's Mac, not by GitHub, and has no attestation; the Windows one has.
 - Not tried: Linux with an emulator; a real 3DS.
 
 ## New in 1.11.0

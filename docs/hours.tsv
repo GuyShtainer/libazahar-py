@@ -962,3 +962,7 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-27	laz-3700 clean-up of the PC	phase-37	main	opus	main	process	14:39	14:42	0.05	date
 2026-12-27	laz-3700 clean-up of the PC	phase-37	main	opus	main	process	15:29	15:38	0.15	date
 2026-12-27	laz-3700 slow stop: lessons, records, page	phase-37	main	opus	main	process	15:39	15:40	0.02	date
+2026-12-28	laz-3700 release: branch, GitHub build, local Mac host, staging	phase-37	main	opus	main	process	12:33	13:13	0.67	date
+2026-12-28	laz-3700 audit of the staged files	phase-37	a74cec483b01d8a93	opus	review	process	13:09	13:12	0.05	transcript
+2026-12-28	laz-3700 release: PC restart, second PC run started	phase-37	main	opus	main	process	15:21	15:24	0.05	date
+2026-12-28	laz-3700 release: PC result, publishing, texts, records	phase-37	main	opus	main	process	16:11	16:17	0.10	date
