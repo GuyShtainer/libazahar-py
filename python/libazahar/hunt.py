@@ -344,20 +344,22 @@ class EmulatorRunner:
             old.unlink()
         log = self.workdir / "host.log"
         offset = log.stat().st_size if log.is_file() else 0
-        self._picture("before")
         movie = compile_steps("\n".join(events), auto_shot=False)
         sent = next((sum(event_frames(e) for e in events[:i]) for i in _real(events)), None)
         looks: List[str] = []
         done = 0
         while done < movie.frames:
-            count = min(LOOK, movie.frames - done)
+            # One frame goes first: a picture asked for after a load and before any frame crashes the worker.
+            count = 1 if done == 0 else min(LOOK - done % LOOK, movie.frames - done)
             part = [(f - done, item) for f, item in movie.items if done < f <= done + count]
             ended = self._batch(emu, count, part, done, offset)
             if ended is not None:
                 return ended
             done += count
-            if count < LOOK:
-                break
+            if done % LOOK:
+                if done == 1:
+                    self._picture("before")
+                continue
             looks.append(_digest(emu))
             self._picture("before")
             still = len(looks) >= STILL and len(set(looks[-STILL:])) == 1
@@ -377,9 +379,10 @@ class EmulatorRunner:
             if _digest(emu) != picture:
                 return None
         first = done - (STILL - 1) * LOOK
+        place = self._place(emu)
         self._picture("at")
         return Outcome("stuck", f"stuck:{self.state_name}:{picture}", first,
-                       f"looks stuck: the picture of frame {first} stayed", self._place(emu), self.workdir)
+                       f"looks stuck: the picture of frame {first} stayed", place, self.workdir)
 
     def _batch(self, emu: Any, count: int, items: Sequence[Tuple[int, Any]], done: int,
                offset: int) -> Optional[Outcome]:
@@ -405,15 +408,17 @@ class EmulatorRunner:
             fault = result.fault
             name = _name(emu.symbols, fault.pc)
             text = f"unmapped {fault.kind} of {fault.size} bytes at 0x{fault.addr:08X}, pc {name} (0x{fault.pc:08X})"
+            place = self._place(emu, fault.pc)
             self._picture("at")
-            return Outcome("fault", f"fault:{name}", frame, text, self._place(emu, fault.pc), self.workdir)
+            return Outcome("fault", f"fault:{name}", frame, text, place, self.workdir)
         return self._failed(emu, result.stopped_by, frame, result.message, offset)
 
     def _failed(self, emu: Any, kind: str, frame: int, message: str, offset: int) -> Outcome:
         """The Outcome of a guest error or break."""
         key = log_key(kind, self._log_from(offset), emu.symbols, message)
+        place = self._place(emu)
         self._picture("at")
-        return Outcome(kind, key, frame, message, self._place(emu), self.workdir)
+        return Outcome(kind, key, frame, message, place, self.workdir)
 
     def _place(self, emu: Any, pc: Optional[int] = None) -> Tuple[str, ...]:
         """Where the code is: the failing function, then every thread (with its calls when there are symbols)."""
