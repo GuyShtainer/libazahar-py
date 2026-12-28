@@ -51,7 +51,7 @@ Numbers: `docs/research/hunt-trial.md`, last section.
 |---|---|---|
 | A | M1, gate G2 | main loop, done |
 | B | sections 2 and 3; `fault_keys=` in testapp-probe; tests; a section in `docs/USING.md` | one sonnet lane |
-| C | one opus as-built review, fixes; one hand run each on Gen3D and the port; then the release phase | opus, main loop |
+| C | one opus as-built review, fixes; one hand run on each of two larger apps; then the release phase | opus, main loop |
 
 ## 6. Test plan
 | # | Behaviour | Input | Tool | Pass | Red |

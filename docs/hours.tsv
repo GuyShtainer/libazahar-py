@@ -982,3 +982,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-28	laz-3900 re-check of the fix round	phase-39	a66f4cb1e929e7bbb	opus	review	build	21:42	21:46	0.07	transcript
 2026-12-28	laz-3900 wording fixes, joined suite, merge, hand runs	phase-39	main	opus	main	build	21:45	21:50	0.08	date
 2026-12-28	laz-4000 release texts, records, the release scripts	phase-40	main	opus	main	build	21:50	21:54	0.07	date
+2026-12-28	laz-4000 source audit	phase-40	a21f55508a581231d	opus	review	process	21:54	21:58	0.07	transcript
+2026-12-28	laz-4000 the audit's fixes	phase-40	main	opus	main	build	21:58	21:59	0.02	date

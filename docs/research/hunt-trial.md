@@ -5,9 +5,9 @@ A session: load a saved state, 3,600 frames of random presses, chords, mashing, 
 
 | What | Result |
 |---|---|
-| Gen3D, one start state, 25 seeds | no crash, bad memory access or stuck picture; end screens in menus, bag, map, settings, a house, a game reset |
+| A first app, one start state, 25 seeds | no crash, bad memory access or stuck picture; end screens in menus, bag, map, settings, a house, a game reset |
 | A second app, a young port, one start state, 13 seeds | none either; end screens in dialogs, menus, the save prompt |
-| Same seed twice (Gen3D) | same 12 pictures, same end |
+| Same seed twice (the first app) | same 12 pictures, same end |
 | Planted store to address 4 at app frame 700 | caught, `stopped_by=fault`, frame 703 of the emulator |
 | Planted hang at app frame 700 | caught as four equal pictures in a row |
 | Cost | 10 to 35 s a session, nearly all of it frames; state boot included |

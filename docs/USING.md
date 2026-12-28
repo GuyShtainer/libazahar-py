@@ -1217,7 +1217,8 @@ that both die inside one helper (`memcpy`, `strlen`) are one finding.
 
 **A finding's folder** holds `steps.txt` (the start state, the key and the steps, one move per line), `place.txt` (what
 happened, the failing function and the app's threads), `host.log` and both screens before and at the failure. After
-`HostTimeout` or `HostCrashed` there are the steps, the log and the last pictures only. For `fault`, `guest_error` and
+`HostTimeout` or `HostCrashed` there are the steps, the log and the last pictures only. `host.log` holds paths of your
+machine: look at it before you share a folder. For `fault`, `guest_error` and
 `guest_break` the steps are shortened first (60 runs at most): no input at all, nothing after the failure, fewer moves,
 fewer waits. The short list is then run once in a new emulator; when it does not fail there, the whole session is kept
 and marked `unconfirmed`. `stuck` is only cut after the first equal picture.

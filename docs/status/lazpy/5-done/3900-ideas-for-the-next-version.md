@@ -35,16 +35,16 @@ Guy picks. For the crash hunter the first step is a small trial on one of his ga
 - 2026-12-28 21:29 step B built: branch p39-hunt, 2ce43d8f, 6 commits; "1921 passed, 22 skipped", live "2 passed", 4 planted faults RED (/tmp/libazahar-py-p39-hunt-report.md).
   Unproven live: guest_error, guest_break, HostTimeout, HostCrashed, more than 1 session, a hunt without an .elf. The as-built review covers both branches.
   The fix: the app that crashed gets the refusal 3 of 3 times (branch p39-shotfix, b2f746c9).
-- 2026-12-28 21:34 the fix is merged and main's host rebuilt: reset, raw state, state and go-back tests 14 of 14; `load_state`, `load_raw_state` and `Emulator(state=)` all refuse the shot
-  and work one frame later, on the test app and the probe app. No Python crash report since 21:16. Not run on Windows yet: the push's test-windows and the release check do that.
+- 2026-12-28 21:34 the fix is merged and main's host rebuilt: reset, raw state, state and go-back tests 14 of 14; `load_state` and `Emulator(state=)` refuse the shot
+  and work one frame later on the test app and the probe app, `load_raw_state` on the test app. No Python crash report since 21:16. Not run on Windows yet: the push's test-windows and the release check do that.
 - 2026-12-28 21:37 opus as-built review: BLOCK, 2 blockers in the hunter (`--out` could delete a `work` folder of the user; an emulator error outside `run` lost the report)
   and a hole of the crash fix: `live load-state --no-show`, then a shot, ended the live session.
 - 2026-12-28 21:43 the fix round: hunter 39f0a284 (all findings; "8 passed", live "2 passed", both blockers' planted faults RED), live session af125504 (the shot is refused
-  with exit 2 and the session goes on; 100 tests in 6 files pass; one real session went back 14 single frames, each shot worked). Both lanes joined as 1911feb3.
+  with exit 2 and the session goes on; 100 tests in 6 files pass; one real session went back 14 single frames, each shot worked; after `load-state --no-show` its shot was refused with exit 2, and one frame later a shot worked). Both lanes joined as 1911feb3.
 - 2026-12-28 21:46 opus re-check: OK, both blockers cured, 2 should-fix and 2 small ones, all wording, fixed in dd01c2f1 ("8 passed").
 - 2026-12-28 21:49 fast suite on the joined tree 1911feb3, in four parts: 338 + 612 + 263 + 709 = 1922 passed, 22 skipped, 0 failed (runs/p39/joined). Merged: b7084f4e, 67a49125.
-- 2026-12-28 21:48 by hand on the port: 12 sessions of 3,600 frames in 286 s with its state made first, nothing found (runs/p39/hand/port-hunt). Gen3D runs at 21:50.
-- 2026-12-28 21:51 by hand on Gen3D: 12 sessions of 3,600 frames in 164 s with its state made first, start picture checked, nothing found (runs/p39/hand/gen3d-hunt). Done.
+- 2026-12-28 21:48 by hand on the port: 12 sessions of 3,600 frames in 286 s with its state made first, nothing found (runs/p39/hand/port-hunt). The first app runs at 21:50.
+- 2026-12-28 21:51 by hand on the first app: 12 sessions of 3,600 frames in 164 s with its state made first, start picture checked, nothing found (runs/p39/hand). Done.
   Ideas 2, 3 and 4 are kept in laz-4100.
 
 ## Pointers

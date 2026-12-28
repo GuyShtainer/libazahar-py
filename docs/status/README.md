@@ -12,7 +12,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
 - Linux x86-64 builds in GitHub's CI: 1736 fast tests and 105 emulator tests pass on software Vulkan. 14 more need a test app that machine does not have, so that job is red. Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
 ## Next
-- Ideas for 1.13.0, waiting for Guy's pick: an automatic crash hunter (recommended, a small trial on one game first), a comparison of two builds, a plain pip install, finishing Linux. No asks from other projects are open.
+- Release 1.13.0 (laz-4000): the crash hunter and the fix of a crash after loading a saved state. Written, not pushed or published yet. Kept for later (laz-4100): a comparison of two builds, a plain pip install, finishing Linux. No asks from other projects are open.
 - Small and open: how long a saved state takes on a quiet Mac (laz-1900).
 
 ## Features

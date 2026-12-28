@@ -17,6 +17,7 @@ As for 1.12.0 (laz-3700): the carried files keep their sums; a 1.12.0 state load
 ## Evidence
 - 2026-12-28 version 1.13.0 and the release notes written on main, not pushed. `examples/ci/macos.yml` and `docs/CI.md` change when it is public.
 - 2026-12-28 21:54 the release scripts are in runs/p40, made from runs/p37; syntax and both text scripts' `--check` pass, nothing run. README and STATUS name 1.13.0 as in preparation.
+- 2026-12-28 key scan (8446 blobs, 0 hits) and push check clean at 0cfa7457. Source audit of it (opus a21f55508a581231d, runs/p40/audit-source.md): SHIPPABLE, 0 blockers, 3 should-fix, 6 small, all texts; fixed 21:59. After the PC's full suite: `published.py --hunt-on-pc` only if the two live hunt tests passed there, not skipped.
 
 ## Pointers
 - Notes: docs/release-notes/v1.13.0.md; the scripts to copy: runs/p37 (vars.sh first); what went wrong last time: laz-3700, "Lessons and notes"

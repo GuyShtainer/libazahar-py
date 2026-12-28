@@ -15,10 +15,11 @@ In preparation (laz-4000; `docs/USING.md` section 10c; core lazpy.8, host ABI 13
 The cores are the files of v1.10.0; the lines below ran with them (laz-3900, laz-3800).
 - The crash hunter, `hunt states.ini`: on the Mac it found a planted bad memory access and a planted hang in this
   project's test apps, shortened the steps of the first and repeated it in a new emulator. On two larger apps it
-  played 12 sessions of 3,600 frames each and found nothing. Findings of the kinds `guest_error`, `guest_break`,
-  `HostTimeout` and `HostCrashed` were tested with a stand-in emulator only, and Ctrl-C with real emulators was not tried.
+  played 12 sessions of 3,600 frames each and found nothing. Findings of the kinds `HostTimeout`
+  and `HostCrashed` were tried with a stand-in emulator only. For `guest_error` and `guest_break` only the rule that names
+  their function was tested, on a sample report. Ctrl-C with real emulators was not tried.
 - The fix of the crash after loading a state: on the Mac a shot before the first frame is refused, and works one frame
-  later, after `load_state`, `load_raw_state` and `Emulator(state=)`, on two test apps; a live session goes on after the refusal.
+  later, after `load_state` and `Emulator(state=)` on two test apps and `load_raw_state` on one; a live session goes on after the refusal.
 - Two clock faults on Windows (laz-3800): a linked file rewritten at once with the same size was missed 8 times in 1000 on the
   Windows PC by the old code, 0 times by the new. `live clean` missing a session made just before was not reproduced there; its cause is likely, and fixed.
 - Not tried: the hunter and the crash fix on Windows or Linux; a real 3DS.
