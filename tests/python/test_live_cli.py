@@ -131,6 +131,12 @@ def test_save_and_load_state_verbs(cli, tmp_path: Path) -> None:
     cli("live", "do", "c8", "wait 3", "--embed", "none")
     code, loaded = cli("live", "load-state", "c8", path, "--no-show")
     assert code == 0 and loaded["frame_total"] == 6
+    code, refused = cli("live", "shot", "c8")                   # no frame since the load: refused, the session lives
+    assert code == 2 and "no frame yet" in refused["error"]["message"], refused
+    code, again = cli("live", "save-state", "c8", tmp_path / "st2", "--embed", "none")
+    assert code == 0 and again["shots"] == [], again          # the fake drains no frame
+    assert cli("live", "do", "c8", "wait 1", "--embed", "none")[0] == 0
+    assert cli("live", "shot", "c8")[0] == 0
     cli("live", "stop", "c8")
 
 
