@@ -940,9 +940,10 @@ def build_parser() -> argparse.ArgumentParser:
                      help="copy SRC to SD path REL, replacing the seed's file (repeatable)")
     run.add_argument("--sd-link", action="append", default=[], metavar="SRC=REL",
                      help="clone or hard-link SRC to SD path REL (repeatable)")
-    from . import _library_cli, live
+    from . import _hunt_cli, _library_cli, live
     live.add_parser(sub)
     _library_cli.add_parser(sub)
+    _hunt_cli.add_parser(sub)
     return parser
 
 
@@ -977,6 +978,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.command == "states":
         from . import _library_cli
         return _library_cli.command_states(args)
+    if args.command == "hunt":
+        from . import _hunt_cli
+        return _hunt_cli.command_hunt(args)
     if args.command == "info":
         return command_info(args)
     if args.command == "make-test-tag":

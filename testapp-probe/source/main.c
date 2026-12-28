@@ -111,7 +111,7 @@ static void do_frame(uint32_t frame, const probe_settings *st)
 {
     probe_header *h = &g_probe_ring.hdr;
     probe_slot *slot = &g_probe_ring.slot[frame % PROBE_NSLOTS];
-    const int is_fault = st->fault_frame != 0 && frame == st->fault_frame;
+    int is_fault = st->fault_frame != 0 && frame == st->fault_frame;
     if (frame == SVC_FRAME) {
         h->svc11_value = svcGetProcessorID();       // svc 0x11
         h->svc11_frame = frame;
@@ -119,11 +119,13 @@ static void do_frame(uint32_t frame, const probe_settings *st)
     }
     memset(slot, 0, sizeof *slot);
     slot->frame = frame;
-    slot->flags = is_fault ? 1u : 0u;
     slot->t_vblank = svcGetSystemTick();
     for (uint32_t i = 0; i < PROBE_NSAMPLES; i++) {
         read_sample(&slot->sample[i], slot->t_vblank, k_target_ms[i]);
     }
+    const uint32_t held = slot->sample[0].hid_keys | slot->sample[0].ir_keys;
+    is_fault = is_fault || (st->fault_keys != 0 && (held & st->fault_keys) == st->fault_keys);
+    slot->flags = is_fault ? 1u : 0u;
     slot->t_end = svcGetSystemTick();
     __atomic_store_n(&h->head, frame + 1u, __ATOMIC_RELEASE);
     if (is_fault) {

@@ -30,6 +30,48 @@ static int key_is(const char *key, uint32_t klen, const char *name)
     return strlen(name) == klen && memcmp(key, name, klen) == 0;
 }
 
+typedef struct {
+    const char *name;
+    uint32_t bit;            // libctru's KEY_* bit
+} key_bit;
+
+static const key_bit k_keys[] = {
+    {"A", 1u << 0},      {"B", 1u << 1},      {"SELECT", 1u << 2},  {"START", 1u << 3},
+    {"RIGHT", 1u << 4},  {"LEFT", 1u << 5},   {"UP", 1u << 6},      {"DOWN", 1u << 7},
+    {"R", 1u << 8},      {"L", 1u << 9},      {"X", 1u << 10},      {"Y", 1u << 11},
+    {"ZL", 1u << 14},    {"ZR", 1u << 15},
+};
+
+static uint32_t key_of(const char *name, uint32_t len)
+{
+    for (uint32_t i = 0; i < sizeof k_keys / sizeof k_keys[0]; i++) {
+        if (key_is(name, len, k_keys[i].name)) {
+            return k_keys[i].bit;
+        }
+    }
+    return 0;
+}
+
+// "L,R": every name must be a key; `out` is written only when the whole list is good.
+static int parse_keys(const char *s, uint32_t n, uint32_t *out)
+{
+    assert(s != NULL && out != NULL);
+    uint32_t mask = 0;
+    uint32_t start = 0;
+    for (uint32_t i = 0; i <= n; i++) {
+        if (i == n || s[i] == ',') {
+            const uint32_t bit = key_of(s + start, i - start);
+            if (bit == 0) {
+                return 0;
+            }
+            mask |= bit;
+            start = i + 1u;
+        }
+    }
+    *out = mask;
+    return 1;
+}
+
 static int apply_line(const char *line, uint32_t n, probe_settings *out)
 {
     assert(line != NULL && out != NULL);
@@ -45,6 +87,9 @@ static int apply_line(const char *line, uint32_t n, probe_settings *out)
     }
     if (key_is(line, klen, "fault_frame")) {
         return parse_number(val, vlen, 1u, 1000000u, &out->fault_frame);
+    }
+    if (key_is(line, klen, "fault_keys")) {
+        return parse_keys(val, vlen, &out->fault_keys);
     }
     if (key_is(line, klen, "exit_at")) {
         return parse_number(val, vlen, 1u, 1000000u, &out->exit_at);
