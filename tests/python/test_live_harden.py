@@ -247,6 +247,16 @@ def test_m7_a_start_survives_a_probe_holding_start_lock(env, monkeypatch) -> Non
         session.stop()
 
 
+def test_clean_takes_a_folder_whose_time_is_ahead_of_the_clock(env) -> None:  # noqa: F811
+    folder = live.live_root() / "ahead"
+    folder.mkdir(parents=True)
+    (folder / "end.json").write_text("{}")
+    later = time.time() + 30
+    os.utime(folder, (later, later))
+    assert live.clean(all=True, older_than_h=1) == []
+    assert live.clean(all=True) == ["ahead"]
+
+
 def test_m7_clean_skips_a_name_whose_claim_is_held(env) -> None:  # noqa: F811
     from libazahar import _slots, live
     root = live.live_root()

@@ -17,6 +17,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Set, Tuple
@@ -26,6 +27,7 @@ from .errors import ArgumentError, StateError
 
 VERSION = 1
 BLOCK = 1024 * 1024
+SETTLED_NS = 2_500_000_000      # a file this old when it was summed cannot change again within the same clock tick
 
 
 @dataclass(frozen=True)
@@ -171,7 +173,7 @@ class Store:
 
     def sha(self, source: Path) -> str:
         """The sha256 of ``source``, worked out again only when its size or time changed. OSError when unreadable."""
-        info = os.stat(source)
+        info, now = os.stat(source), time.time_ns()
         known = self._sums.get(str(source))
         if known is not None and known[:2] == (info.st_size, info.st_mtime_ns):
             return known[2]
@@ -179,8 +181,16 @@ class Store:
         with open(source, "rb") as reader:
             for block in iter(lambda: reader.read(BLOCK), b""):
                 digest.update(block)
-        self._sums[str(source)] = (info.st_size, info.st_mtime_ns, digest.hexdigest())
+        self._keep(source, info, now, digest.hexdigest())
         return digest.hexdigest()
+
+    def _keep(self, source: Path, info: os.stat_result, now: int, digest: str) -> None:
+        """Remember a sum, but not of a file written just before ``now``: a second write in the same tick of the file
+        clock (15 ms on Windows, 2 s on FAT) can leave size and time as they were."""
+        if abs(now - info.st_mtime_ns) > SETTLED_NS:
+            self._sums[str(source)] = (info.st_size, info.st_mtime_ns, digest)
+        else:
+            self._sums.pop(str(source), None)
 
     def _next(self, prefix: str = "") -> Path:
         self.folder.mkdir(parents=True, exist_ok=True)
@@ -193,12 +203,12 @@ class Store:
         dest.parent.mkdir(parents=True, exist_ok=True)
         if dest.is_symlink() or dest.is_file():
             dest.unlink()
-        info = os.stat(source)
+        info, now = os.stat(source), time.time_ns()
         chosen, private, digest = way(), None, None
         if chosen == "link":
             private = self._next()
             digest = _copy_hash(source, private)
-            self._sums[str(source)] = (info.st_size, info.st_mtime_ns, digest)
+            self._keep(source, info, now, digest)
             try:
                 os.link(private, dest)
             except OSError:                                    # no hard links here: a plain copy

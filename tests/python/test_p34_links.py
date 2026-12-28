@@ -10,6 +10,7 @@ import json
 import os
 import shutil
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -495,3 +496,17 @@ def test_the_live_holder_hands_the_pairs_of_the_state_to_the_emulator(tmp_path, 
     with pytest.raises(Booted):
         holder._boot()
     assert [rel for _, rel in seen["sd_links"]] == [PLACE]
+
+
+def test_a_sum_is_kept_only_for_a_file_that_had_settled(tmp_path):
+    store, file = _links.Store(tmp_path / "store"), tmp_path / "app"
+
+    def write(data: bytes, when: int) -> str:
+        file.write_bytes(data)
+        os.utime(file, ns=(when, when))
+        return store.sha(file)
+
+    now = time.time_ns()
+    assert write(b"app one", now) != write(b"app two", now)            # same size, same tick: read again
+    old = now - 60_000_000_000
+    assert write(b"app one", old) == write(b"app two", old)            # settled: known by size and time, not read

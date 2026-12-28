@@ -1242,7 +1242,8 @@ def clean(all: bool = False, older_than_h: float = 0.0) -> List[str]:
             if claim is None:
                 continue
         try:
-            if _alive(folder) or time.time() - folder.stat().st_mtime < older_than_h * 3600:
+            age = max(0.0, time.time() - folder.stat().st_mtime)     # a new folder's time can lie just ahead of the clock
+            if _alive(folder) or age < older_than_h * 3600:
                 continue
             _clean_one(root, folder, all, removed)
         finally:
