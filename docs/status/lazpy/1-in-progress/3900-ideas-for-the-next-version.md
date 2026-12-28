@@ -37,6 +37,10 @@ Guy picks. For the crash hunter the first step is a small trial on one of his ga
   The fix: the app that crashed gets the refusal 3 of 3 times (branch p39-shotfix, b2f746c9).
 - 2026-12-28 21:34 the fix is merged and main's host rebuilt: reset, raw state, state and go-back tests 14 of 14; `load_state`, `load_raw_state` and `Emulator(state=)` all refuse the shot
   and work one frame later, on the test app and the probe app. No Python crash report since 21:16. Not run on Windows yet: the push's test-windows and the release check do that.
+- 2026-12-28 21:37 opus as-built review: BLOCK, 2 blockers in the hunter (`--out` could delete a `work` folder of the user; an emulator error outside `run` lost the report)
+  and a hole of the crash fix: `live load-state --no-show`, then a shot, ended the live session.
+- 2026-12-28 21:43 the fix round: hunter 39f0a284 (all findings; "8 passed", live "2 passed", both blockers' planted faults RED), live session af125504 (the shot is refused
+  with exit 2 and the session goes on; 100 tests in 6 files pass; one real session went back 14 single frames, each shot worked). Both lanes joined as 1911feb3.
 
 ## Pointers
 - Earlier list and what starts each item: `docs/plans/roadmap-5.md` sections 1 and 7; core parts left out: `docs/status/lazpy/4-not-started/2590-core-parts-left-out.md`

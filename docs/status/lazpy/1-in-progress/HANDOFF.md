@@ -1,17 +1,18 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-28 21:34 (main loop; v1.12.0 is public, tag on c8c20a60, core lazpy.8 of v1.10.0, ABI 13, live protocol 11)
+As of: 2026-12-28 21:43 (main loop; v1.12.0 is public, tag on c8c20a60, core lazpy.8 of v1.10.0, ABI 13, live protocol 11)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-3900: opus as-built review of p39-hunt and p39-shotfix | read-only in both worktrees | a66f4cb1e929e7bbb | docs/reviews/p39-built-review.md is written |
+| laz-3900: opus re-check of the fix round (the as-built review found 2 blockers) | read-only in both worktrees | a66f4cb1e929e7bbb | "Re-check" stands in docs/reviews/p39-built-review.md |
+| laz-3900: the fast suite on the joined tree (p39-hunt merged into p39-shotfix) | runs/p39/joined/fast.sh | main | its four parts have ended |
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.
 1. laz-500: an open ask of a user goes first, if one came in (its item file). None is open now.
-2. laz-3900: take the review's findings into p39-hunt, merge it, one hand run each on Gen3D and the port,
+2. laz-3900: when the re-check says OK and the suite is green, merge p39-shotfix (it holds both lanes) into main, one hand run each on Gen3D and the port,
    then the release phase. No push or release overnight (told the night session 12-28); the release waits for the morning.
 3. laz-1900: M1, how long a saved state takes on a quiet Mac; nothing waits for it, take it with the next speed run.
 4. The next release takes along what is on main since 1.12.0 (laz-3800, two Windows clock faults; the crash of a shot right after a state load). Before publishing, GitHub's test-windows and the live job must be green on the release commit, read per job.
