@@ -1,0 +1,24 @@
+---
+id: laz-4000
+title: lazpy
+order: 4000
+kind: phase
+page: Release 1.13.0: the crash hunter and the fix of a crash after loading a saved state, with the same emulator core
+hours: phase-40
+---
+# Release 1.13.0
+
+## What it is
+The release of phase 39 (laz-3900) and of the two Windows clock faults (laz-3800). The core, its sources, the notices and the test app are the files of 1.10.0, byte for byte; the Python code, the texts and the two host zips are new.
+
+## Exit gate
+As for 1.12.0 (laz-3700): the carried files keep their sums; a 1.12.0 state loads; fresh installs on the Mac and the PC, with the one full suite on the PC; the audits of the source and of the staged files pass; GitHub's test-windows and live job are green on the release commit, read per job. Pushing and publishing wait for Guy's morning.
+
+## Evidence
+- 2026-12-28 version 1.13.0 and the release notes written on main, not pushed. README, STATUS and `examples/ci/macos.yml` change with the staging: no text says 1.13.0 is out before it is.
+
+## Pointers
+- Notes: docs/release-notes/v1.13.0.md; the scripts to copy: runs/p37 (vars.sh first); what went wrong last time: laz-3700, "Lessons and notes"
+
+## Lessons and notes
+- The notes say both host zips are attested. If GitHub has no Mac again, use the wording of the 1.12.0 notes.

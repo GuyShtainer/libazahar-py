@@ -979,3 +979,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-28	laz-3900 the crash hunter and the crash fix, as-built review	phase-39	a66f4cb1e929e7bbb	opus	review	build	21:33	21:37	0.06	transcript
 2026-12-28	laz-3900 the hunter's fix round	phase-39	ab7eb84b2d1dfa7d2	sonnet	build	build	21:37	21:42	0.08	transcript
 2026-12-28	laz-3900 the live session after a load, lanes joined, records	phase-39	main	opus	main	build	21:37	21:43	0.10	date
+2026-12-28	laz-3900 re-check of the fix round	phase-39	a66f4cb1e929e7bbb	opus	review	build	21:42	21:46	0.07	transcript
+2026-12-28	laz-3900 wording fixes, joined suite, merge, hand runs	phase-39	main	opus	main	build	21:45	21:50	0.08	date

@@ -41,9 +41,14 @@ Guy picks. For the crash hunter the first step is a small trial on one of his ga
   and a hole of the crash fix: `live load-state --no-show`, then a shot, ended the live session.
 - 2026-12-28 21:43 the fix round: hunter 39f0a284 (all findings; "8 passed", live "2 passed", both blockers' planted faults RED), live session af125504 (the shot is refused
   with exit 2 and the session goes on; 100 tests in 6 files pass; one real session went back 14 single frames, each shot worked). Both lanes joined as 1911feb3.
+- 2026-12-28 21:46 opus re-check: OK, both blockers cured, 2 should-fix and 2 small ones, all wording, fixed in dd01c2f1 ("8 passed").
+- 2026-12-28 21:49 fast suite on the joined tree 1911feb3, in four parts: 338 + 612 + 263 + 709 = 1922 passed, 22 skipped, 0 failed (runs/p39/joined). Merged: b7084f4e, 67a49125.
+- 2026-12-28 21:48 by hand on the port: 12 sessions of 3,600 frames in 286 s with its state made first, nothing found (runs/p39/hand/port-hunt). Gen3D runs at 21:50.
 
 ## Pointers
 - Earlier list and what starts each item: `docs/plans/roadmap-5.md` sections 1 and 7; core parts left out: `docs/status/lazpy/4-not-started/2590-core-parts-left-out.md`
 
 ## Lessons and notes
+- `until FILE TEXT N` takes TEXT as it stands: quote marks count as part of it, and it is refused when the text is in the file already.
+- `ring.find` takes a point before the target, so a `back` that works always runs a frame; a shot after it is fine.
 - 2026-12-28 checked by search: no crash hunter, build comparison or pip package exists here. The 3DS-MCP project has a tool named `n3ds_explore_emu`; read what it does before planning idea 1.

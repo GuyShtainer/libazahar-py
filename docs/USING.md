@@ -1052,7 +1052,7 @@ The library has run with a real core on a Mac and one Windows PC, not on Linux y
 renderer. The SD card is left as it is (make a new `Emulator` for a clean SD), and the frame counters keep going. The
 frames after a reset log the same lines as a fresh boot of the same app. A `shot()` right after `reset()` raises
 `HostError` (nothing has been drawn yet); run one frame and it works. So does a `shot()`, `screens()` or `thumbnail=True`
-right after `load_state`, `load_raw_state` or a `back` that lands on a saved point (up to 1.12.0 such a shot could crash the worker). `reset()` waits `boot_timeout` (default 300 s),
+right after `load_state` or `load_raw_state` (up to 1.12.0 such a shot could crash the worker). `reset()` waits `boot_timeout` (default 300 s),
 not `timeout`, because it is a boot. The camera pictures stay and the reader is empty afterwards (the table in section 10). If the reload fails it raises `BootError`, and the emulator is dead: only
 `close()` works. Python methods that are not yet exported by `libazahar/__init__.py` are reached through
 `libazahar.emulator.Emulator`.
@@ -1172,7 +1172,7 @@ press, a `freeze:...=off` and the lid are not carried: after `load-state` the li
 else the replay stops with an error. Lines that say `drain frames A..B not exact` mark frames a state save ran that the recipe does not hold: after
 `save-state`, after `stems`, and at a rewind point (`# rewind point drain ...`); the records after it move with them.
 
-## 10c. The crash hunter
+## 10c. The crash hunter (from 1.13.0)
 
 `hunt` plays your app at random from the states of a library (above) and reports what broke. It presses buttons, holds
 two together, taps one button several times, pushes the circle pad, taps and drags the bottom screen, and waits in
@@ -1237,7 +1237,7 @@ timing.
 - "Looks stuck" can be a screen that is meant to be still and ignores those buttons, such as an app that draws nothing.
   Look at the pictures.
 - A fault that needs a long exact path is better reached with a state of the library placed close to it.
-- It has run on a Mac with this project's own test apps; not on Windows or Linux, and no real 3DS.
+- It has run on a Mac, with this project's own test apps and two larger apps; not on Windows or Linux, and no real 3DS.
 
 ## 11. Stock core and our core
 
