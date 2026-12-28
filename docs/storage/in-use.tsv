@@ -63,7 +63,6 @@ runs/mkfixture-work	laz-3200 leftovers of making fixture v1.10.0	2026-12-26	1.10
 runs/p33	laz-3300 brief, needs search and draft of roadmap 4, read by the lanes	2026-12-26	phase 34 is merged
 runs/p34	laz-3400: reports, logs, push script	2026-12-26	1.11.0 is public
 runs/p35	laz-3500: release 1.11.0, scripts and reports	2026-12-26	1.11.0 is public
-.claude/worktrees/p36	laz-3600: plan of the version after 1.11.0, draft and review in its runs/p36	2026-12-26	1.12.0 is public
 runs/release-cores	the Windows zips of lazpy.5 and lazpy.6, read by the release scripts (vars.sh)	2026-12-27	no release tests an upgrade from them
-runs/p37	laz-3700: release 1.12.0, scripts and reports	2026-12-27	1.12.0 is public
+runs/p37	laz-3700: release 1.12.0, scripts and reports	2026-12-27	the release after 1.12.0 is public
 runs/p36	laz-3600: reports of its three lanes, small text files	2026-12-27	1.12.0 is public

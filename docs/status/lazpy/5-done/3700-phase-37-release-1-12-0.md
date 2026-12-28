@@ -40,3 +40,5 @@ The three rows of the table in section 5 of the plan: carried sums, a 1.11.0 sta
 - A suite run in a clone puts its own `build/testapp.3dsx` there (`--app-dir`), so a state of the published app is refused after it ("state is for another app"). A state check after the suite names the published app itself (`loadprev.py <state> <app>`).
 - The PC restarted uncleanly at 13:16 (event 41, no crash code) and the ssh session hung for two hours: `runs/p8/bin/pc` now has a keep-alive (30 s, 6 misses).
 - A time limit missed on a busy Mac: `mac-again.sh` waits for a 1-minute load under 12, then repeats the whole check with the same limit.
+- 2026-12-28 16:20 cleared after the release: about 1.4 GB on the Mac, 1.8 GB on the PC, the worktree p36 (its reports are in runs/p36/plan). Kept: runs/p37 scripts, notes.md and evidence/ (PC suite logs, Mac build log), runs/release/v1.12.0.
+- ClearCache deletes a run folder only when docs/storage/unused.tsv lists it; list it first, then `scan.py --look --apply --only`.
