@@ -9,6 +9,9 @@ from conftest import need_source_app
 
 from libazahar import hunt
 
+REPO = Path(__file__).resolve().parents[2]
+# -I keeps the environment's paths out, so the child is told where this checkout's package is
+MAIN = f"import sys; sys.path.insert(0, {str(REPO / 'python')!r}); from libazahar._cli import main; sys.exit(main())"
 SEED = 8          # make_events(8, 600, L R): one chord, the fourth event (checked below)
 
 
@@ -24,7 +27,7 @@ def library(folder: Path, app: Path, control: str, text: str) -> Path:
 
 
 def cli(*args: object) -> "subprocess.CompletedProcess[str]":
-    return subprocess.run([sys.executable, "-m", "libazahar", "hunt", *map(str, args)], capture_output=True,
+    return subprocess.run([sys.executable, "-I", "-c", MAIN, "hunt", *map(str, args)], capture_output=True,
                           text=True, timeout=600)
 
 
