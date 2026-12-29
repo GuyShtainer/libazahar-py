@@ -240,6 +240,10 @@ static void test_faults(void)
     check(parse("uploads=8\ndraw=2d\n", &c) == 0 && c.uploads == 8 && c.mode3d == 1, "uploads turns the 3D scene on");
     check(parse("uploads=16\n", &c) == 0 && c.uploads == 16u && parse("uploads=17\n", &c) == 1 && c.uploads == 0 &&
               c.mode3d == 0, "uploads bounds");
+    check(parse("limits=1\ncore1=1\nsvcinfo=1\nsdtime=1\ngputime=1\n", &c) == 0 && c.limits == 1 && c.core1 == 1 &&
+              c.svcinfo == 1 && c.sdtime == 1 && c.gputime == 1 && c.mode3d == 0, "the phase 54 keys");
+    check(parse("mix=30\n", &c) == 0 && c.mix == 30u && c.mode3d == 1, "mix turns the 3D scene on");
+    check(parse("limits=2\ngputime=0\n", &c) == 2 && c.limits == 0 && c.gputime == 0, "phase 54 bounds");
     check(parse("jump=60:000400000FF3fe00\n", &c) == 0 && c.jump_at == 60 && c.jump_title == 0x000400000ff3fe00ull &&
               control_hooks(&c, buf, sizeof(buf)) == 4 && strcmp(buf, "jump") == 0, "jump parses");
     const char *bad[] = {"jump=60\n", "jump=:000400000ff3fe00\n", "jump=0:000400000ff3fe00\n", "jump=60:\n",
