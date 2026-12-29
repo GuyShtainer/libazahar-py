@@ -1,9 +1,13 @@
 """Which code ran (docs/plans/phase-45.md, test R1): names from the marks, the table and its answers, with a made-up
-function list, line table and marks. No emulator."""
+function list, line table and marks; then the three cases where the table must not name too few tests. No emulator."""
 from __future__ import annotations
 
+import pytest
+
+from libazahar import ArgumentError
 from libazahar._code import Function
-from libazahar._cover import CODE_START, Cover, full_run, marked, read, reached
+from libazahar._cover import CODE_START, Cover, full_run, marked, put, read, reached
+from libazahar._cover import tests_of_files as ask_files      # not under its own name: pytest would collect it
 from libazahar._cli import main
 from libazahar._lines import Lines
 
@@ -82,3 +86,46 @@ def test_names_table_and_answers(tmp_path, capsys):
     assert _ask(capsys, table, "--files", "source/a.c")[::2] == (
         3, "run all: test 'two' of the marked full run has no entry")
     assert _ask(capsys, table, "--test", "two")[0] == 2
+
+
+def _entry(*files):
+    return {"app": "x", "functions": ["f"], "files": list(files), "outside": 0}
+
+
+def test_an_entry_without_files_means_run_all(tmp_path):
+    table = tmp_path / "tests.json"
+    put(table, "game", _entry("/r/common.c"))
+    put(table, "lib", _entry())                       # as from an ELF built without -g, that holds the same common.c
+    full_run(table)
+    tests, reason = ask_files(read(table), ["common.c"])
+    assert tests == [] and reason is not None and "'lib'" in reason
+
+
+def test_save_refuses_when_nothing_is_marked(tmp_path):
+    table = tmp_path / "tests.json"
+    with pytest.raises(ArgumentError):
+        _record(tmp_path, table, "slow", "app", [])   # as under the interpreter, which marks nothing
+    assert not table.exists()
+
+
+def test_a_name_that_is_another_file_of_this_checkout(tmp_path, monkeypatch):
+    top, elsewhere = tmp_path / "repo", tmp_path / "other"
+    for name in ("a/util.c", "lib/a/util.c"):
+        (top / name).parent.mkdir(parents=True, exist_ok=True)
+        (top / name).write_text("")
+        (elsewhere / name).parent.mkdir(parents=True, exist_ok=True)
+        (elsewhere / name).write_text("")
+    (top / ".git").mkdir()
+    table = tmp_path / "tests.json"
+    put(table, "one", _entry((top / "lib/a/util.c").as_posix()))
+    full_run(table)
+    monkeypatch.chdir(top)
+    assert ask_files(read(table), ["a/util.c"])[1] is not None      # a/util.c ran in no test
+    assert ask_files(read(table), ["lib/a/util.c"]) == (["one"], None)
+    monkeypatch.chdir(top / "lib")                    # from a folder inside: both ways of writing the name
+    assert ask_files(read(table), ["lib/a/util.c"]) == (["one"], None)
+    assert ask_files(read(table), ["a/util.c"]) == (["one"], None)
+    put(table, "one", _entry((elsewhere / "lib/a/util.c").as_posix()))   # recorded in another checkout: by the ends
+    full_run(table)
+    monkeypatch.chdir(top)
+    assert ask_files(read(table), ["a/util.c"]) == (["one"], None)

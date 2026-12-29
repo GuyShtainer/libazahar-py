@@ -2,9 +2,11 @@ libazahar-py patch 0045: the 804 MHz mode of a New 3DS, only with the boot optio
 stock core keeps the mode and saves it in states, but its clock never follows; now the clock is three times the set
 percentage while the mode is on, set again after a state load and when the options are applied. ConfigureNew3DSCPU
 (osSetSpeedupEnable in libctru) gets a handler: it switches the mode on a New 3DS and does nothing on an Old one. With the
-option off neither the handler nor the clock exists. No serialize function changes.
+option off neither the handler nor the clock exists. A tick count that the faster clock scales to less than one now takes
+one tick off the time slice: before, a loop of one or two ticks never ended its slice and the emulator hung (stock Azahar
+does the same with its clock set over 100 %). No serialize function changes.
 Licensed GPLv2 or later.
-Applies on top of 0027, 0034, 0039 and 0044 with fuzz 0.
+Applies on top of 0012, 0027, 0034, 0039 and 0044 with fuzz 0.
 
 --- a/src/citra_libretro/core_settings.cpp
 +++ b/src/citra_libretro/core_settings.cpp
@@ -112,6 +114,31 @@ Applies on top of 0027, 0034, 0039 and 0044 with fuzz 0.
          timing->UnlockEventQueue();
          cheat_engine.Connect(cheats_pid);
  
+--- a/src/core/core_timing.cpp
++++ b/src/core/core_timing.cpp
+@@ -3,6 +3,7 @@
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: adds Timing::IsEventScheduled. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py, 2026: patch 0044 (busy ticks). Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: patch 0045 (a scaled tick count is never none). Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <random>
+@@ -189,7 +190,13 @@
+ }
+ 
+ void Timing::Timer::AddTicks(u64 ticks) {
+-    downcount -= static_cast<u64>(ticks * cpu_clock_scale);
++    u64 scaled = static_cast<u64>(ticks * cpu_clock_scale);
++    // libazahar-py (patch 0045): a clock over 100 % scales one or two ticks to none. A run would then take nothing off
++    // the slice, so a loop that short would never end it. At 100 % and under, nothing changes.
++    if (scaled == 0 && ticks > 0) {
++        scaled = 1;
++    }
++    downcount -= scaled;
+ }
+ 
+ u64 Timing::Timer::GetIdleTicks() const {
 --- a/src/core/hle/kernel/kernel.cpp
 +++ b/src/core/hle/kernel/kernel.cpp
 @@ -1,10 +1,12 @@
