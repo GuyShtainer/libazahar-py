@@ -70,5 +70,4 @@ runs/p39	laz-3900 crash hunter trial (script, start state, rows, shots)	2026-12-
 runs/p40	laz-4000: release 1.13.0, scripts and reports	2026-12-28	the release after 1.13.0 is public
 runs/p41	laz-4100 and its sisters: trials, briefs, lane outputs of roadmap 6	2026-12-29	1.15.0 is public
 runs/p41/42-a	laz-4200 gate G2: scripts, scenes, pictures	2026-12-29	the as-built review of 42 and 46 is done
-.claude/worktrees/50-fix	laz-5000 fixes of the as-built review	2026-12-29	the lane is merged
 runs/p50	laz-5000: release 1.14.0, scripts and reports	2026-12-29	the release after 1.14.0 is public

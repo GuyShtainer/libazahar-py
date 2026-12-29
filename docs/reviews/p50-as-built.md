@@ -99,3 +99,62 @@ Fix: run `gh attestation verify ZIP --signer-workflow ... --source-digest ...` o
 - `_cli.py`: the doctor command only in part. `docs/USING.md`: the added lines, not the whole guide.
 - No emulator, no test suite, no Windows or Linux run; no workflow was started. No attestation was verified.
 - Network: only read-only HEAD requests by the scratch copy of `mkpins.py` (finding 2); nothing was sent.
+
+## Re-check of the fixes (branch 50-fix, 99fcb971)
+
+**READY.** Both blockers are gone and no new blocker came in. Findings 1-3 and 5-8 are fixed; finding 4 is fixed only for a picture
+that moves as a whole (R1, SHOULD, a few lines). My own scripts from the review ran again on the lane's code, with stand-ins and
+no emulator; the lane's gate was not repeated.
+
+| Finding | Now | What I saw |
+|---|---|---|
+| 1 own `work/` deleted | fixed | a planted `work/letter.txt` and `a.txt` in `--out` survive a whole run; nothing of the run's work folder is left |
+| 2 pins before publishing | fixed | `mkpins.py --from` on a stand-in v1.14.0 folder (the real 1.13.0 files, host zips renamed): pins.json written, `mkpins: ok`; only MoltenVK's size came from a server |
+| 3 stop in play 2 or 3 | fixed | all four cases (older, newer, play 2, play 3): 0 cells, and "the app stopped" under Not compared |
+| 4 nothing holds still | half | everything moves: "nothing holds still here". The top screen moves and the bottom one is still: see R1 |
+| 5 equal `--steps` names | fixed | refused, exit 2, nothing made |
+| 6 full draw list | fixed | 2100 against 4200 draws: "draw list full before in 1 frames, draw list full now in 1 frames"; `--against` says "cannot tell", exit 1 (the lane's test) |
+| 7 own `report.md`, order of checks | fixed | "# My report" survives, exit 2; a mistyped `--old` makes no folder |
+| 8 attestations | fixed | row 1e on the real 1.13.0 folder: no finding; a changed zip: FAIL (404, no attestation); another commit: FAIL |
+
+**A second `compare` into the same `--out` is now refused** (exit 2, "already holds report.md, places: name another folder").
+Without `--out` three runs gave `lib-compare`, `-2`, `-3`. That is the rule `hunt` has, and the guide says it. Its price is R3.
+
+**The new rows.** 1e: not asking for the branch is right. The signer workflow, the zip's own sha256 and the commit are checked, and the
+commit is the one the zip names; `runs/p50/after-ci.sh` also requires that commit to be an ancestor of HEAD. In `core-linux.yml` the attest
+job runs only after the load test and the leak check. 11b: good folder no finding, changed staged file FAIL. `--from` stops on a staged
+file with another sha256.
+
+### New findings
+
+**R1. SHOULD: a scene that moves in part still reads "0 cells differ at the looks".** `_compare_cli.py:271-274`, `_compare.nothing_still`.
+The new text comes only when not one of the 432 cells holds still. Proven: the whole top screen moves and shows other colours in the two
+builds, the bottom screen is still and equal: "0 cells differ at the looks", nothing else. This is the common case (a moving 3D
+scene above a still menu), and 240 of the 432 cells were never compared. Fix: always print the number compared at that look, e.g.
+"0 of the 192 cells that hold still differ (240 move and were not compared)". Not a reason to hold the release: the
+guide says only still cells are compared, and the report gives no verdict. I would still take it in before 1.14.0.
+
+**R2. NIT: a `speed` run that ends in an error leaves its `work-XXXX` folder** in `LIB-speed`. `_speed_cli.py:91-111`: the
+`rmtree` is not in a `finally`. Proven with an app that stops. It is new: the old fixed name `work` was used again, now each failed run
+adds a folder with an emulated SD card. Fix: `try/finally`, as in `_compare_cli._play`.
+
+**R3. NIT: every default `compare` makes all states of both builds again and keeps them** (`LIB-compare-N/old`, `/new`); before, fresh ones were
+used again. Read. Cost: the walk to each place twice per run, and the disk space of the states. Fix, later: keep the states in one place
+beside the library, or say in the guide that old `-N` folders can be deleted.
+
+**R4. NIT: `hunt --map` whose map cannot be written now says "no map: ..." and can exit 0** (`hunt.py`, `_hunt_in`); it was an error before. Read.
+Fix: write the report's line first, then let the error out when the hunt itself had none.
+
+**R5. NIT: row 1e says nothing about a zip whose SOURCE.md section has neither sentence** ("attested there" or "has no attestation").
+`release_check.py`, `attest_findings`, `if not said: continue`. Proven: with the sentence taken out, no finding. If the wording in `mkrelease.sh` changes, the
+row passes without checking. Fix: FAIL for a host or Linux zip with neither. For 1.14.0 `after-ci.sh` checks the zips by itself.
+
+**R6. NIT: `mkpins.py --from DIR` with a file missing in DIR** still ends in the raw `HTTPError: 404` without the name. Proven. Fix: name the address.
+
+Nit 14 (memory) is only partly better: `_look` drops a piece's cells, but all pieces of the newer build are played first, so their cells
+are all held at once. About half of my old estimate; not measured.
+
+**Left on purpose:** 10, the unpinned `build` in `pypi.yml`, and 17: none should stop the release.
+
+**Not checked:** a real Linux zip in row 1e (none is staged), the new step of `pypi.yml` (read only; it looks right), Windows and Linux.
+Network: read-only requests to GitHub, by `gh attestation verify` and by `mkpins.py`.

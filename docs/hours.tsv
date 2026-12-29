@@ -1019,3 +1019,7 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-29	laz-4200 compare, laz-4600 speed watch part 1	phase-42	a25514345f2826128	sonnet	build	build	09:36	10:06	0.5	transcript
 2026-12-29	laz-5000 notes draft; merge of 42-a, review brief	phase-50	main	opus	main	build	10:06	10:08	0.03	date
 2026-12-29	laz-4200, laz-4600 hand run on two real apps	phase-42	main	opus	main	measure	10:08	10:11	0.1	date
+2026-12-29	laz-5000 as-built review	phase-50	a30376d84804f0d57	opus	review	process	10:07	10:14	0.11	transcript
+2026-12-29	laz-5000 fixes of the review	phase-50	a25514345f2826128	sonnet	build	build	10:14	10:26	0.21	transcript
+2026-12-29	laz-5000 re-check of the fixes	phase-50	a30376d84804f0d57	opus	review	process	10:27	10:29	0.04	transcript
+2026-12-29	laz-5000 release scripts, last fixes, merge, version	phase-50	main	opus	main	process	10:14	10:30	0.27	date

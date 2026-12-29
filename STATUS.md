@@ -1,13 +1,28 @@
 # libazahar-py status
 
-As of 2026-12-29. v1.13.0 is the published release (laz-4000). The 1.6.0 items below are
+As of 2026-12-29. v1.13.0 is the published release (laz-4000); v1.14.0 is in preparation, not published yet (laz-5000). The 1.6.0 items below are
 the phase 15 and 16 work (laz-1500, laz-1600). The 1.5.0 items are
 the phase 10 to 13 work (laz-1000 to laz-1300); the 1.4.0 lines (phase 9, laz-901 to laz-912) stay below. The lines for
 v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the Python layer are as in v1.2.0; the items new in 1.3.0
 are the prebuilt host, CI for outside users and an example (see "macOS in v1.3.0" below). The items new in 1.2.0 ran
 on the Windows PC; for macOS see "macOS in v1.2.0". Each item below names the work item (`laz-NNN`) whose
 Evidence, in `docs/status/lazpy/5-done/`, proves it. Nothing is listed as working that no gate ran. The next sections are
-about 1.13.0, 1.12.0, 1.11.0, 1.10.0, 1.9.0, 1.8.0 and 1.7.0; they say for each part what has been run.
+about 1.14.0, 1.13.0, 1.12.0, 1.11.0, 1.10.0, 1.9.0, 1.8.0 and 1.7.0; they say for each part what has been run.
+
+## New in 1.14.0
+
+In preparation (laz-5000; `docs/USING.md` sections 1, 10c, 10d, 21 and 22; core lazpy.8 and host ABI 13 as in 1.13.0, live protocol 12).
+The macOS and Windows cores are the files of v1.10.0; the lines below ran with them.
+- The map of screens, `hunt --map` (laz-4100): a by-product of the hunt. A trial of a smarter explorer found no more screens than
+  plain random play, so there is none.
+- Two builds side by side, `compare` (laz-4200): it shows pictures and gives no verdict. The rule for a verdict was tried and dropped:
+  it reported 16 of 432 pieces between builds without a visible change. Two builds of each of two larger apps were compared on the Mac.
+- The speed watch, `speed` (laz-4700): draws, vertices, app frames and frames to a place, counted in the emulator. Not a real 3DS's speed.
+- Old 3DS or New 3DS, `model=` and `--model` (laz-4600): the core's own two models, both at the same clock.
+- Linux x86-64 files (laz-4300): built, loaded and leak checked by GitHub; the release's kind of files gave equal pictures on Ubuntu 24.04,
+  Debian 13 and Fedora 45 with software Vulkan. No real graphics card, no Linux desktop, and several copies at once (`Pool`) not tried.
+- The pip package (laz-4900) holds no binaries.
+- Not tried: a real 3DS.
 
 ## New in 1.13.0
 
