@@ -27,5 +27,5 @@ Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's t
 - Core gates: runs/p51/core/report.md, run.sh and gate.py there (they use worktree 51-core and the ABI 13 host in runs/p50/gh-mac: keep both until step 5 is done). Python side: runs/p51/py/report.md
 - Shared with other projects: build-core/ here and C:/lazpy on the PC hold lazpy.5 (C:/lazpy/STAMP.json); tell the other sessions before any change.
 - On the PC stay: D:/lazpy/p50/gh (the published 1.14.0, for the next release's state check), D:/lazpy/p32/fixture-v1.10.0 and fixture-v1.9.0, C:/lazpy/deploy-*. To clear there: D:/lazpy/p40/gh, D:/lazpy/p50/clone, D:/lazpy/p8/p51-red.
-- To clear with ClearCache at the start of the next session (about 960 MB, release leftovers): runs/p50/{pre,clone-mac,pc-pay,pc-pay2,stage1}, runs/p41/{hand-cs/*/{old,new},map-hand,nin}, runs/p51/core/tmp; the scan of 2026-12-29 was stopped before it listed anything.
+- To clear with ClearCache once the fix lane is done: runs/p51/core/tmp. The release leftovers of 1.14.0 were cleared 2026-12-29 21:0x; the scripts that sat in them are in runs/p50/keep-scripts, notes in runs/p41/keep.
 - Rules: docs/map/rules.md; commands: docs/map/runners.md; storage: docs/storage/README.md
