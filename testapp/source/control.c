@@ -110,6 +110,9 @@ static int apply_fault_key(const char *key, uint32_t klen, const char *val, uint
     if (key_is(key, klen, "uploads")) {
         return parse_number(val, vlen, 1, LAZ_UPLOADS_MAX, &ctl->uploads);
     }
+    if (key_is(key, klen, "irrst")) {
+        return parse_number(val, vlen, 1, 1, &ctl->irrst);
+    }
     if (key_is(key, klen, "jump")) {
         return parse_jump(val, vlen, ctl);
     }
@@ -283,7 +286,7 @@ uint32_t control_hooks(const laz_control *ctl, char *buf, uint32_t cap)
                  {ctl->busy, "busy"}, {ctl->badcall, "badcall"}, {ctl->hang, "hang"},
                  {ctl->rooms, "rooms"}, {ctl->load, "load"}, {ctl->fast, "fast"},
                  {ctl->abort_at, "abort"}, {ctl->undef_at, "undef"}, {ctl->spin_at, "spin"},
-                 {ctl->uploads, "uploads"}, {ctl->jump_at, "jump"}};
+                 {ctl->uploads, "uploads"}, {ctl->irrst, "irrst"}, {ctl->jump_at, "jump"}};
     uint32_t len = 0;
     for (uint32_t i = 0; i < sizeof(hooks) / sizeof(hooks[0]); i++) {
         if (!hooks[i].on) {

@@ -1,5 +1,8 @@
 # Using libazahar-py
 
+**Agents: read [AGENTS.md](AGENTS.md) first** (`python -m libazahar guide` prints it): one call per task, what
+proves it, and the traps.
+
 A headless Azahar for 3DS homebrew: no window, many copies at once, inputs, screenshots, SD files, savestates, and
 guest memory on our own core. Plain sections. This guide makes no speed claim; the README's table has the numbers, each
 with its scene, load and date. "The stock core" means Azahar's own libretro core; "our core" is the patched build
@@ -243,7 +246,7 @@ keeps lines). For replaying a session's recorded inputs see section 10a (`recipe
 
 Verbs: `start NAME APP [--sd-seed DIR] [--sd-file SRC=REL]... [--sd-link SRC=REL]... [--link-min MB] [--state P]
 [--idle MIN] [--log REL] [--no-exact] [--fault die|off] [--max N] [--slot-wait S] [--boot-timeout S] [--no-wait]
-[--elf P] [--watch TARGET:BYTES]... [--motion] [--cheats FILE] [--keyboard-text TEXT] [--stereo] [--mic FILE] [--home] [--exact-watch] [--camera [WHICH=]FILE]... [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--rewind[=EVERY,KEEP,MB]] [--fixed-ids] [--leave-links-out]`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
+[--elf P] [--watch TARGET:BYTES]... [--motion] [--cheats FILE] [--keyboard-text TEXT] [--stereo] [--mic FILE] [--home] [--exact-watch] [--camera [WHICH=]FILE]... [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--rewind[=EVERY,KEEP,MB]] [--fixed-ids] [--leave-links-out] [--keep] [--installed FILE]...`; `symbols NAME [PATTERN]`; `where NAME`; `poke NAME TARGET HEX|--u32 V`; `inject NAME hang|abort|break|undo [--tid N]`; `reboot NAME [--shot]`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
 [--timeout S]`; `shot NAME`; `peek NAME TARGET LEN`; `threads NAME`; `domains NAME`; `search NAME VALUE [--width W] [--domain D]... [--limit N]`
 and `search NAME --narrow OP [VALUE]`; `reset NAME [--shot]`; `regs NAME [--tid T]`; `step NAME [N]`; `break NAME add|del|clear [ADDR|SYM]`; `watch NAME add|del|clear [SYM|ADDR[:LEN][:r|w|rw]]`; `continue NAME [FRAMES]`; `camera NAME FILE|none [--which W]`; `nfc NAME place FILE`, `nfc NAME remove [--out F]`, `nfc NAME read --out F` and `nfc NAME state`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `set NAME KEY=VALUE...`; `record NAME [FILE] [--stop] [--screens S] [--every N] [--no-audio]`; `backtrace NAME [--tid T] [--limit N]`; `back NAME FRAMES`; `textures NAME [FILE]`; `depth NAME [FILE]`; `calls NAME [--last N]`; `draws NAME`; `stems NAME DIR [--frames N]`; `status NAME`; `copy-sd NAME REL DEST`; `last
 NAME`; `stop NAME [--keep]`; `list [--all]`; `clean [--all] [--older-than H]`; and `recipe`, which section 10a
@@ -454,6 +457,19 @@ asked about a 1.12.0 session, does not know `# fixed-ids:`, so the replay it pri
 
 On a real core these two have run on a Mac and one Windows PC, and on Linux only in this project's own tests on GitHub's machine (software Vulkan). The replay command with `--fixed-ids` was not run on either,
 and `--leave-links-out` with a `--state` that left files out was tested with a stand-in emulator only.
+
+**Hang, crash and fault verbs (protocol 13).** `symbols NAME [PATTERN]` lists at most 50 symbols of the `--elf` (part of
+a name, or a glob). `where NAME` lists every thread, the main one first, with its state, function and backtrace.
+`backtrace` without `--tid` takes the main thread, but at a debug stop the stopped thread; the reply names which.
+`poke NAME TARGET HEX` (or `--u32 V`) writes once. `inject NAME hang|abort|break` puts a fault at a thread's pc and
+`inject NAME undo` takes it out. The patched code may be a shared wrapper, so another thread can hit the fault too;
+`undo` sends such threads back. Saving a state is refused until `undo`. Run some frames before the first `inject`: at
+frame 0 the program may not be loaded yet. `poke` and `inject` mark the recipe incomplete. `reboot NAME` is a cold start
+on the same SD card. `start --keep` keeps the session when the program crashes, faults or exits: `reboot`, `load-state`
+and `stop` still work, the other verbs answer exit 13. `start --installed FILE` (needs `--home`) installs another title
+for the app to jump to; `installed=` cannot go with a state. `LAZ_LIVE_BRIEF=1` (or `--brief`) drops pictures, the app
+log and host lines from replies. A read-only SD card has no live verb: it is `Emulator.sd_read_only` (Python, not on
+Windows).
 
 **`domains`, `search` and `reset` (protocol 3; our core only for the first two).** `domains NAME` returns `domains`,
 one `{"name", "base", "size"}` per run of mapped guest pages (the same list as `emu.memory.domains()`, section 12a).
@@ -1366,7 +1382,12 @@ Limits for an app's threads, events and locks are the same on both.
 4. The graphics chip's time is a rough guess, about twice as fast as a real one, and the same on both models
    (400 ns per triangle).
 5. The C-stick, ZL and ZR still answer on the Old model; a real one has none without the extra pad.
-6. With a core before lazpy.9, an app that starts a thread on core 2 or 3 without asking for the console first may end
+6. Some limits are only logged, never refused (memory commit, threads, events), and a thread on core 1 starts
+   without `APT_SetAppCpuTimeLimit`, so both can work here and fail on a console.
+7. New-only hardware services (MVD, QTM) and NFC answer on the Old model too.
+8. A `.3dsx` is given the 96 MB memory mode, so running out of memory on an Old 3DS can stay hidden. To test a program
+   that ships as `.cia` for the Old 3DS, run its `.cxi`, which keeps the memory mode of its header.
+9. With a core before lazpy.9, an app that starts a thread on core 2 or 3 without asking for the console first may end
    the emulator (HostCrashed) on the Old model. From lazpy.9 the thread is refused with an error, as on the console
    (`0xD8E007FD`), and a title whose header names such a core is not loaded.
 
@@ -2682,6 +2703,9 @@ with):
 |---|---|---|
 | `LAZ_LIVE_DIR` | the folder of all live sessions | macOS: `~/Library/Caches/libazahar-py/live`; Windows: `%LOCALAPPDATA%\libazahar-py\live` |
 | `LAZ_LIVE_MAX` | live sessions allowed at once, 1 to 4 (`--max` wins) | 2 |
+| `LAZ_LIVE_BRIEF` | `1` makes live replies short (as `--brief`) | unset |
+| `LAZ_LOG_MAX_MB` | the most `host.log` may hold, in MB; past it no more core lines are written | 256 |
+| `LAZ_CRASH_REPORT` | `1` keeps the system's crash window when a host or worker process crashes (macOS, Linux) | unset |
 | `LAZ_LIVE_ALONE_FILE` | a path: while that file exists, `start` exits 13 (`PC reserved (ALONE)`) and a running session ends with reason `alone` once no call is running | unset |
 | `LAZ_LIVE_ALONE_OK` | `1` lets the owner of the reservation in: `start` is allowed and the session is not ended for it | unset |
 | `LAZ_LIVE_ALONE_S` | seconds between the holder's looks for the ALONE file | 30 |
@@ -2859,6 +2883,15 @@ devkitARM first in `PATH`).
 - No sound (the app's sound library fails to start, captured audio is empty): libctru looks for `3ds/dspfirm.cdc` on the
   SD card. Any small made-up file there lets it start, since the core's DSP does not run it (put it in your `sd_seed`;
   `tests/python/dsp_component.py` writes one). Never take or share a console's own file.
+
+**Find a hang.** In a live session with `--elf`: `do 'wait 60'`, then `where`; `threads[0]` is the main thread, with its
+function and `backtrace` lines. Run more frames and ask again: the same function and no progress is a hang. `run`
+with a `--frames` limit, or `until` in `do`, ends a wait that never comes.
+
+**Find a crash.** Start with `--elf` and `--keep`. The `do` that crashes answers exit 11 with `error.class`
+`GuestError` (the message has the type, the address and the function), or `stopped_by` `fault` with `fault.function`,
+`fault.pc_hex` and `fault.addr`. `host.log` in the session folder has the whole report. In Python, `GuestError` has
+`.where`, `.pc` and `.thread`.
 
 Errors by their opening text. Each line is the start of `str(error)`; every error raised once the worker has started ends with the
 `host.log` and newest-shot line (section 8), so look at the log first.

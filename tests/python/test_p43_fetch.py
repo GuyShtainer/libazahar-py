@@ -292,8 +292,9 @@ def test_errors_name_fetch_outside_a_checkout(user, monkeypatch, tmp_path):
 
 def test_mkpins_check_holds_and_sees_a_difference(tmp_path):
     assert mkpins.check(REPO) == []
-    for name in ("tools/fetch.sh", "host/options-default.txt", "core/options-lazpy.txt",
-                 *(f"{mkpins.DATA}/{n}" for n in ("pins.json", "options-default.txt", "options-lazpy.txt"))):
+    for name in ("tools/fetch.sh", "host/options-default.txt", "core/options-lazpy.txt", "docs/AGENTS.md",
+                 *(f"{mkpins.DATA}/{n}" for n in ("pins.json", "options-default.txt", "options-lazpy.txt",
+                                                "AGENTS.md"))):
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(REPO / name, tmp_path / name)
     script = tmp_path / "tools/fetch.sh"

@@ -53,6 +53,10 @@ int record_fmt_kbd(char *buf, size_t cap, uint32_t frame, int button, const char
 int record_fmt_mic(char *buf, size_t cap, uint32_t frame, uint32_t off, int first, int last, uint32_t n);
 int record_fmt_motion(char *buf, size_t cap, uint32_t frame, int ax, int ay, int az, int gx, int gy, int gz);
 
+// Key "irrst": the result of irrstInit(), then per frame what ir:rst reads (only when that result is success).
+int record_fmt_irrst_start(char *buf, size_t cap, uint32_t rc);                                       // "irrst rc=8hex"
+int record_fmt_irrst(char *buf, size_t cap, uint32_t frame, int zl, int zr, int cx, int cy);
+
 // Phase 13 hook lines (laz-1300). Written only when their control key is set.
 int record_fmt_home_rejected(char *buf, size_t cap, uint32_t frame);          // "home_rejected=1 frame=N"
 int record_fmt_apt(char *buf, size_t cap, const char *kind, uint32_t frame);  // "<kind> frame=N" (suspend, restore)

@@ -40,6 +40,7 @@ typedef struct {
     uint32_t undef_at;     // undef=F, 0 = off: at frame F an undefined instruction (crash_undef), after the read
     uint32_t spin_at;      // spin=F, 0 = off: at frame F the main thread loops for ever (spin_forever)
     uint32_t uploads;      // uploads=N, 0 = off: N changed 512x512 textures every frame; turns draw=3d on
+    uint32_t irrst;        // irrst=1: call irrstInit() and log what ir:rst reads each frame (ZL, ZR, C-stick)
     uint32_t jump_at;      // jump=F:TITLEID, 0 = off: at frame F the app leaves and jumps to the installed title
     uint64_t jump_title;   // that title's id, 0 when jump_at is 0
     uint32_t error_count;  // number of bad lines (recorded in error_line)
@@ -57,7 +58,7 @@ uint32_t control_parse(const char *text, uint32_t len, laz_control *ctl);
 // The `ctl` of the last control_parse, NULL before the first: hooks.c reads the keys main.c does not hand it.
 const laz_control *control_last(void);
 
-// The enabled hook keys of `ctl` as a comma list in fixed order (cheatword,kbd,motion,stereo,mic,home,bp,watch,sys,sys_refuse,sys_allow_at,cube,view,busy,badcall,hang,rooms,load,fast,abort,undef,spin,uploads,jump) into buf;
+// The enabled hook keys of `ctl` as a comma list in fixed order (cheatword,kbd,motion,stereo,mic,home,bp,watch,sys,sys_refuse,sys_allow_at,cube,view,busy,badcall,hang,rooms,load,fast,abort,undef,spin,uploads,irrst,jump) into buf;
 // "" when none. Returns the length, or 0 when buf is NULL or cap is too small (buf then holds "" if cap > 0).
 uint32_t control_hooks(const laz_control *ctl, char *buf, uint32_t cap);
 

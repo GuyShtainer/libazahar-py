@@ -127,6 +127,24 @@ int record_fmt_kbd(char *buf, size_t cap, uint32_t frame, int button, const char
     return finish(snprintf(buf, cap, "kbd f=%lu button=%d text=%s\n", (unsigned long)frame, button, clean), cap);
 }
 
+int record_fmt_irrst_start(char *buf, size_t cap, uint32_t rc)
+{
+    if (buf == NULL || cap == 0) {
+        return 0;
+    }
+    assert(cap > 0);
+    return finish(snprintf(buf, cap, "irrst rc=%08lx\n", (unsigned long)rc), cap);
+}
+
+int record_fmt_irrst(char *buf, size_t cap, uint32_t frame, int zl, int zr, int cx, int cy)
+{
+    if (buf == NULL || cap == 0) {
+        return 0;
+    }
+    assert(cap > 0);
+    return finish(snprintf(buf, cap, "irrst f=%lu zl=%d zr=%d cx=%d cy=%d\n", (unsigned long)frame, zl, zr, cx, cy), cap);
+}
+
 int record_fmt_motion(char *buf, size_t cap, uint32_t frame, int ax, int ay, int az, int gx, int gy, int gz)
 {
     if (buf == NULL || cap == 0) {

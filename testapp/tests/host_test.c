@@ -225,6 +225,11 @@ static void test_faults(void)
 {
     laz_control c;
     char buf[LAZ_LOG_LINE_MAX];
+    check(parse("irrst=1\n", &c) == 0 && c.irrst == 1 && c.mode3d == 0 && control_hooks(&c, buf, sizeof(buf)) == 5 &&
+              strcmp(buf, "irrst") == 0 && parse("irrst=2\n", &c) == 1 && c.irrst == 0, "irrst parses and is listed");
+    check(record_fmt_irrst_start(buf, sizeof(buf), 0xd8e007f7u) > 0 && strcmp(buf, "irrst rc=d8e007f7\n") == 0 &&
+              record_fmt_irrst(buf, sizeof(buf), 10, 1, 0, -146, 146) > 0 &&
+              strcmp(buf, "irrst f=10 zl=1 zr=0 cx=-146 cy=146\n") == 0, "irrst line formats");
     check(parse("", &c) == 0 && c.abort_at == 0 && c.undef_at == 0 && c.spin_at == 0 && c.uploads == 0 &&
               c.jump_at == 0 && c.jump_title == 0, "fault keys off by default");
     check(parse("abort=60\nundef=61\nspin=1000000\n", &c) == 0 && c.abort_at == 60 && c.undef_at == 61 &&
@@ -246,9 +251,9 @@ static void test_faults(void)
     const char *all = "cheatword=1\nkbd=1\nmotion=1\nstereo=1\nmic=1\nhome=1\nbp=1\nwatch=1\nsys=1\nsys_refuse=1\n"
                       "sys_allow_at=5\ncube=1\nview=1\nbusy=1\nbadcall=1\nhang=1\n";
     check(parse(all, &c) == 0, "sixteen lines");
-    c.rooms = c.load = c.fast = c.abort_at = c.undef_at = c.spin_at = c.uploads = c.jump_at = 1;
+    c.rooms = c.load = c.fast = c.abort_at = c.undef_at = c.spin_at = c.uploads = c.jump_at = c.irrst = 1;
     char hooks[160];  // LAZ_HOOKS_MAX of main.c
-    check(control_hooks(&c, hooks, sizeof(hooks)) == 147 &&
+    check(control_hooks(&c, hooks, sizeof(hooks)) == 153 &&
               record_fmt_start(buf, sizeof(buf), 0x1000, 0x2000, 32, 1, 1000000, 1000000, 1000000, 10000, hooks) > 0,
           "every hook key fits the list and the start line");
 }

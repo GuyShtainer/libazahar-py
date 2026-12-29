@@ -1,4 +1,5 @@
-"""Phase 53, A10: tools/measure_compare.py on two made-up result files. No emulator."""
+"""Phase 53, A10: tools/measure_compare.py on two made-up result files; section 8: the agent guide and its shipped
+copy. No emulator."""
 from __future__ import annotations
 
 import subprocess
@@ -50,3 +51,9 @@ def test_bad_line_is_named_by_number(tmp_path: Path) -> None:
     done = _run(good, bad)
     assert done.returncode == 2 and done.stdout == ""
     assert f"{bad} line 3: 5 tab-separated fields, not 7" in done.stderr
+
+
+def test_agent_guide_copy_is_the_guide() -> None:
+    guide = (REPO / "docs" / "AGENTS.md").read_bytes()
+    assert len(guide) <= 8192
+    assert (REPO / "python" / "libazahar" / "data" / "AGENTS.md").read_bytes() == guide, "run tools/mkpins.py"

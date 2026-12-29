@@ -43,6 +43,7 @@ static volatile uint32_t g_cheat_word = 0x1A2B3C4Du;  // opt-in hook "cheatword"
 static volatile uint32_t g_vblank;
 static uint32_t g_spin_buf[LAZ_SPIN_WORDS];
 static uint32_t g_xorshift = 2463534242u;
+static int g_irrst_on;  // key "irrst": 1 only when irrstInit() succeeded
 static u8 *g_mic_buf;  // opt-in hook "mic" (laz-1200): NULL unless micInit succeeded
 static uint32_t g_room = 1u;      // rooms=N: the room shown
 static uint32_t g_room_entered;   // the first frame it was shown
@@ -99,6 +100,17 @@ static void mic_stop(void)
         free(g_mic_buf);
         g_mic_buf = NULL;
     }
+}
+
+// What ir:rst itself reads (not hid): ZL, ZR and the C-stick of this frame.
+static void hook_irrst(uint32_t f)
+{
+    char buf[LAZ_LOG_LINE_MAX];
+    circlePosition stick = {0, 0};
+    irrstScanInput();
+    const u32 held = irrstKeysHeld();
+    irrstCstickRead(&stick);
+    put(buf, record_fmt_irrst(buf, sizeof(buf), f, (held & KEY_ZL) != 0, (held & KEY_ZR) != 0, stick.dx, stick.dy));
 }
 
 // The mic row: the last-sample offset, the first and the newest PCM16 sample, and the count of non-zero samples.
@@ -165,6 +177,11 @@ static int app_init(void)
         put(buf, record_fmt_control_error(buf, sizeof(buf), g_ctl.error_line[i]));
     }
     sys_start(g_ctl.sys, g_ctl.sys_refuse);
+    if (g_ctl.irrst) {  // after the start line, so the first line of the log stays "start"
+        const Result rc = irrstInit();
+        g_irrst_on = R_SUCCEEDED(rc);
+        put(buf, record_fmt_irrst_start(buf, sizeof(buf), (uint32_t)rc));
+    }
     return 0;
 }
 
@@ -343,6 +360,9 @@ static void run_hooks(uint32_t f)
     if (g_ctl.load != 0) {
         hooks_load(g_ctl.load);
     }
+    if (g_irrst_on) {
+        hook_irrst(f);
+    }
     if (g_ctl.mic && g_mic_buf != NULL && f % LAZ_MIC_EVERY == 0) {
         hook_mic(f);
     }
@@ -427,6 +447,9 @@ int main(void)
         (void)HIDUSER_DisableAccelerometer();
     }
     mic_stop();
+    if (g_irrst_on) {
+        irrstExit();
+    }
     sys_stop();
     hooks_exit();
     sdlog_close();

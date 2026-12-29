@@ -22,7 +22,8 @@ from typing import Any, Dict, List, Optional, Sequence
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = "python/libazahar/data"
-PROFILES = (("host/options-default.txt", "options-default.txt"), ("core/options-lazpy.txt", "options-lazpy.txt"))
+PROFILES = (("host/options-default.txt", "options-default.txt"), ("core/options-lazpy.txt", "options-lazpy.txt"),
+            ("docs/AGENTS.md", "AGENTS.md"))
 RELEASES = "https://github.com/GuyShtainer/libazahar-py/releases"
 _ASSIGN = re.compile(r'^([A-Z][A-Z0-9_]*)=("?)([^"\s;]*)\2\s*(?:#.*)?$')
 _USE = re.compile(r"\$\{?([A-Z][A-Z0-9_]*)\}?")
