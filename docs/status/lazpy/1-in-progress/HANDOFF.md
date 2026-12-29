@@ -1,13 +1,13 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-29 07:34 (main loop; v1.13.0 is public, tag on 86105043, core lazpy.8 of v1.10.0, ABI 13, live protocol 11)
+As of: 2026-12-29 07:36 (main loop; v1.13.0 is public, tag on 86105043, core lazpy.8 of v1.10.0, ABI 13, live protocol 11)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-4100: explorer trial, gate G1 (brief runs/p41/briefs/41-A.md) | runs/p41/trial, Mac lock | ab8eb517a1cf14c48 | it reports G1 |
-| laz-4300: Python fetch, the wheel, the workflow; no upload (43-AB.md) | worktree 43-ab | a5b7111d439c03b79 | its gate is green |
+| laz-4300: fetch and the wheel are on main; next the same on Windows, from the built wheel (runs/p41/43-ab/dist) | the PC, fetch --testapp + doctor | main | both print ok |
 | laz-4700: GitHub's Linux job builds the test apps itself, first real run | branch 47-a on GitHub, run 52456262938 | main | the run ends: green → 47 B, merge; red → fix in worktree 47-a |
 | laz-4900: Rev 1 of the plan for both consoles, after its review (runs/p41/review-49.md) | runs/p41/plans/phase-49.md | a67f82bbd91faba16 | it reports; then file the plan and start 49-A after 43-AB is merged |
 

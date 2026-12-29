@@ -996,3 +996,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-29	laz-4900 review of the phase 49 plan, then the crash as an Old 3DS	phase-49	a63f0dddb11ee7bd5	opus	review	process	07:24	07:34	0.17	transcript
 2026-12-29	laz-4700 audit of the test apps, stopped on Guy's word	phase-47	ae86e073c88d837b0	opus	review	process	07:22	07:23	0.02	transcript
 2026-12-29	laz-4700 push of 47-a, laz-4900 answers to a user session	phase-47	main	opus	main	process	07:23	07:34	0.18	date
+2026-12-29	laz-4300 steps A and B, fetch and the wheel	phase-43	a5b7111d439c03b79	sonnet	build	build	07:19	07:36	0.28	transcript
+2026-12-29	laz-4300 merge, test and guide fix	phase-43	main	opus	main	build	07:35	07:36	0.04	date

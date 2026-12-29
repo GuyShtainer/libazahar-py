@@ -2464,6 +2464,8 @@ with Emulator("app.3dsx", "runs/who", username="TESTER", birthday=(2, 29)) as em
 
 Library and host (the last column says who reads it). Only this first table is part of the promise; the test and
 build variables below may change in a minor release:
+The defaults are those of a checkout. An installed package without one looks for the host, the core and MoltenVK in the
+folder `python -m libazahar fetch` fills (section 1), and brings both option profiles itself.
 
 | Variable | What it does | Default | Read by |
 |---|---|---|---|

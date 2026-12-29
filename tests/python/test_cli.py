@@ -365,6 +365,7 @@ def test_holder_pid_survives_a_slow_or_broken_lsof(monkeypatch, tmp_path):
 
 
 def test_doctor_without_a_boot_says_so_in_the_last_line(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(_cli._paths, "fetched_dir", lambda: tmp_path / "nothing-fetched")
     monkeypatch.setattr(_cli, "_check_host", lambda: ("host", True))
     monkeypatch.setattr(_cli, "_check_core", lambda: ("core", True))
     monkeypatch.setattr(_cli, "slot_report", lambda: ("0 of 1 in use", True))

@@ -16,10 +16,12 @@ The plan's P gates, a clean legal audit, then TestPyPI and PyPI. Guy makes the a
 
 ## Evidence
 - 2026-12-29 07:18 steps A and B start (lane 43-ab); nothing is uploaded.
+- 2026-12-29 07:36 steps A and B merged (lane tip 258b05de; report runs/p41/43-ab-report.md). Lane suite: 1906 passed, 48 skipped. From the wheel alone, in an empty folder on the Mac: fetch, then doctor with a 60-frame boot, ok. Planted: sum check off and wrong system's pins, both red.
+- Not shown yet: Windows, the workflow itself (never run), any upload. Before the first upload: the legal audit of wheel, sdist and page text.
 
 ## Pointers
 - Plan: `docs/plans/phase-43.md`
 - Review: `docs/reviews/p41-47-review.md`
 
 ## Lessons and notes
-none yet
+- At each release: `python3 -I tools/mkpins.py` after the pins in `tools/fetch.sh` change, and commit `python/libazahar/data/`; README and guide say "from 1.14.0".
