@@ -192,6 +192,7 @@ class Point:
     pictures: Dict[int, Tuple[Optional[bytes], int, int]]
     journal: Journal
     controls: Dict[tuple, tuple] = field(default_factory=dict)
+    title: Optional[int] = None             # the title id that ran when it was saved; None: the core does not say
 
 
 def _reach(point: Point) -> int:

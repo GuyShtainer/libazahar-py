@@ -12,6 +12,7 @@ import libazahar.emulator
 from libazahar import Emulator
 
 from test_p53_core2_events import END, ENDED, HOME, RESUME, RUNNING, SUSPEND, SUSPENDED, ask, boot, events
+from test_p53_core2_events import raw_events  # noqa: F401
 
 pytestmark = pytest.mark.slow
 

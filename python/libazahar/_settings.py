@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from . import _calls, _controls, _freeze, _split
-from .errors import ArgumentError, LibAzaharError, NeedsLazpyCore
+from .errors import ArgumentError, LibAzaharError
 
 if TYPE_CHECKING:
     from .emulator import Emulator
@@ -111,7 +111,6 @@ def _app(word: str) -> str:
     return word
 
 
-_NEWER = ("net", "app")            # known keys whose calls need core lazpy.10
 
 
 _VALUES: Dict[str, Callable[[str], Any]] = {
@@ -133,8 +132,6 @@ def parse(pair: str) -> Setting:
         value = _VALUES[key](word)
     except ValueError as exc:
         raise ArgumentError(f"set {pair!r}: {exc}") from None
-    if key in _NEWER:
-        raise NeedsLazpyCore(f"set {pair!r}: needs core lazpy.10 or newer")
     target: Any = name or None
     if key == "cheat" and _is_index(name):
         target = int(name[1:])
@@ -214,13 +211,15 @@ CALLS: Dict[str, Callable[["Emulator", Setting], None]] = {
     # not through _changed: going back must not switch the log off (the library's calls.watch does the same)
     "calls": lambda emu, s: _calls.watch(emu._control, emu.workdir, s.value),
     "draws": _draws,
-    "net": lambda emu, s: _needs_newer(s),          # parse() has refused them already
-    "app": lambda emu, s: _needs_newer(s),
+    "net": lambda emu, s: _set_net(emu, s.value),
+    "app": lambda emu, s: _controls._send(emu._control, _changed(emu), f"home_{s.value}"),
 }
 
 
-def _needs_newer(setting: Setting) -> None:
-    raise NeedsLazpyCore(f"set {setting.pair!r}: needs core lazpy.10 or newer")
+def _set_net(emu: "Emulator", mode: str) -> None:
+    from .emulator import NET_MODES
+    _controls._send(emu._control, _changed(emu), "net_mode", NET_MODES[mode])
+    emu._net = mode                     # reset() sets it again
 
 
 def check(settings: Sequence[Setting], emu: Optional["Emulator"], *, now: bool = False) -> None:

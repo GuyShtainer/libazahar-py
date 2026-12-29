@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from libazahar import ArgumentError, Emulator, GuestError, NeedsLazpyCore, StateError, _inject, _install, _settings, _split, emulator
+from libazahar import ArgumentError, Emulator, GuestError, StateError, _inject, _install, _settings, _split, emulator
 
 
 def bare(**state: Any) -> Emulator:
@@ -106,10 +106,38 @@ def test_installed_is_refused(paths: Any, home: bool, state: Any, message: str) 
         _install.check(paths, home, state)
 
 
-@pytest.mark.parametrize("pair", ["net=off", "net=loopback", "app=resume"])
-def test_the_settings_of_the_next_core_are_named(pair: str) -> None:
-    with pytest.raises(NeedsLazpyCore, match="needs core lazpy.10 or newer"):
-        _settings.parse(pair)
+@pytest.mark.parametrize("pair, request_sent", [
+    ("net=off", ("net_mode", 1)), ("net=loopback", ("net_mode", 2)),
+    ("app=resume", ("home_resume",)), ("app=close", ("home_close",)),
+])
+def test_the_net_and_app_settings_send_their_request(pair: str, request_sent: tuple) -> None:
+    sent: "list[tuple]" = []
+    emu = bare(_control=lambda op, *args: sent.append((op, *args)), _cutters=[], _net="on")
+    setting = _settings.parse(pair)
+    _settings.CALLS[setting.key](emu, setting)
+    assert sent == [request_sent]
+    assert emu._net == (pair[4:] if pair.startswith("net=") else "on")
+
+
+@pytest.mark.parametrize("kwargs, message", [
+    ({"home": "held"}, "home must be"), ({"after_end": "go"}, "after_end"), ({"net": "lan"}, "net must be"),
+    ({"app_memory": 48}, "app_memory"), ({"app_memory": 64}, "for a .3dsx"),
+])
+def test_a_wrong_new_argument_is_refused_before_a_boot(tmp_path: Path, kwargs: dict, message: str) -> None:
+    app = tmp_path / "app.cxi"
+    app.write_bytes(b"x")
+    with pytest.raises(ArgumentError, match=message):
+        Emulator(app, tmp_path / "work", **kwargs)
+    assert not (tmp_path / "work").exists()
+
+
+def test_a_damaged_title_file_is_a_state_error(tmp_path: Path) -> None:
+    assert emulator._saved_title(tmp_path / "s") is None
+    (tmp_path / "s.title").write_text("0004000000abcd00\n")
+    assert emulator._saved_title(tmp_path / "s") == 0x0004000000ABCD00
+    (tmp_path / "s.title").write_text("junk")
+    with pytest.raises(StateError, match="damaged"):
+        emulator._saved_title(tmp_path / "s")
 
 
 def test_a_wrong_value_of_a_new_setting_is_a_value_error() -> None:

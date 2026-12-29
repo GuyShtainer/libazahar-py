@@ -29,7 +29,8 @@ from .errors import (ArgumentError, BootError, GuestError, HostError, LibAzaharE
 from .inputs import Buttons, Circle, CStick, Held, Motion, Item, Touch, _TouchUp, apply_item, check_buttons, fold, held_after
 from .memory import Memory
 from .nfc import STATE_NAMES, NfcState, check_tag
-from .results import MemoryFault, MicInfo, Picture, Registers, RunResult, SaveInfo, Shot, Stats, StopInfo, ThreadInfo, WatchRow
+from .results import (AppEvent, Crash, MemoryFault, MicInfo, Picture, Registers, Running, RunResult, SaveInfo, Shot, Stats,
+                      StopInfo, ThreadInfo, WatchRow)
 from .title import TitleInfo, title_info
 
 if TYPE_CHECKING:
@@ -53,6 +54,15 @@ MOTION_OPTION = ("citra_enable_motion", "enabled")
 STEREO_OPTIONS = (("citra_render_3d", "side-by-side-full"), ("citra_resolution_factor", "2"))
 MIC_OPTION = ("citra_input_type", "frontend")      # the core asks for the microphone only with this input type
 HOME_OPTION = ("citra_lazpy_home", "on")            # core lazpy.4, boot only
+HOLD_OPTION = ("citra_lazpy_home", "hold")          # core lazpy.10, as the three below
+STAY_OPTION = ("citra_lazpy_stay", "on")
+NET_OPTION = "citra_lazpy_net"
+MEMORY_OPTION = "citra_lazpy_3dsx_memory"
+APP_MEMORY = (32, 64, 72, 80, 96)                   # MB
+NET_MODES = {"on": 0, "off": 1, "loopback": 2}      # azh_net_mode
+APP_KINDS = {_abi.AZH_APP_START: "start", _abi.AZH_APP_END: "end", _abi.AZH_APP_JUMP: "jump",
+             _abi.AZH_APP_SUSPEND: "suspend", _abi.AZH_APP_RESUME: "resume", _abi.AZH_APP_CRASH: "crash"}
+APP_STATES = {1: "running", 2: "suspended", 3: "ended", 4: "crashed"}       # 0 is "none"
 EXACT_WATCH_OPTION = ("citra_lazpy_exact_watch", "on")      # core lazpy.4, boot only
 SPEEDUP_OPTION = ("citra_lazpy_speedup", "on")              # core lazpy.9, boot only
 CPSR_THUMB = 1 << 5
@@ -383,6 +393,25 @@ def _rename_in(exc: BaseException, private: Path, path: Path) -> None:
     exc.args = tuple(arg.replace(str(private), str(path)) if isinstance(arg, str) else arg for arg in exc.args)
 
 
+def _title_file(state: Path) -> Path:
+    """``<state>.title``: 16 hex digits, only beside a state saved in another title than the booted one."""
+    return Path(f"{state}.title")
+
+
+def _saved_title(state: Path) -> Optional[int]:
+    """The title id in ``<state>.title``, None without the file; StateError for a damaged one."""
+    path = _title_file(state)
+    try:
+        text = path.read_text(encoding="ascii").strip()
+    except FileNotFoundError:
+        return None
+    except (OSError, UnicodeDecodeError) as exc:
+        raise StateError(f"cannot read {path}: {exc}") from exc
+    if len(text) != 16 or any(c not in "0123456789abcdefABCDEF" for c in text):
+        raise StateError(f"{path} is damaged: 16 hex digits are expected")
+    return int(text, 16)
+
+
 def check_state_target(target: Path) -> None:
     """Refuse a save path that cannot be written before the guest is touched: a save runs guest frames, so a write that
     fails after them leaves the instance at an unknown frame. Makes the parent folder; tries the ``<path>.tmp`` the host
@@ -449,8 +478,22 @@ class Emulator:
     installed titles before the boot, so that the program can jump to one. After a jump the guest clock starts again,
     and breakpoints, cheats, the call log and symbols still belong to the first program: do not load a state from
     before a jump after it.
+    ``home="hold"`` (core lazpy.10) is ``home=True`` in which HOME suspends the program and it stays suspended
+    (:attr:`suspended`) until :meth:`resume_app` or :meth:`close_app`; the program's other threads go on while it is
+    held, unless it stops them itself.
+    ``after_end="stay"`` (core lazpy.10, default ``"close"``): when the program ends or crashes, :meth:`run` returns at
+    that frame with ``stopped_by`` ``"app_ended"`` or ``"app_crashed"`` instead of closing or raising GuestError. Later
+    runs keep the last picture; memory, threads and registers stay readable; then :meth:`reboot` or :meth:`load_state`.
+    It wins over ``stop_on_fault``.
+    ``net`` (core lazpy.10) is the program's network: ``"on"`` (default), ``"off"`` (the console says it has no
+    connection, every lookup and connection fails) or ``"loopback"`` (only 127.0.0.0/8, ``::1`` and ``localhost``;
+    other names are refused without asking a name server). :meth:`set_net` changes it while the program runs.
+    ``app_memory`` (core lazpy.10, ``.3dsx`` only) is the memory the program gets, in MB: 32, 64, 72, 80 or 96.
     ``free_state_buffers=True`` (macOS) makes the worker give the memory of a saved or loaded state back to the system
-    instead of keeping it; other systems accept it and do nothing.
+    instead of keeping it; other systems accept it and do nothing. It is off by default because states then take longer:
+    measured on one Mac, a worker with a loaded state holds 514 MB with it and 865 MB without (775 MB and about 1735 MB
+    after three saves), while the median of a save went from 0.145 to 0.167 s and of a load from 0.136 to 0.182 s (save
+    plus load 23 % slower).
     ``args`` (a list of strings, core lazpy) reaches a libctru ``.3dsx`` app as its ``argv``, behind
     ``sdmc:/<app file name>``; it is written at the boot and again after :meth:`reset`. None (the default) writes nothing.
     Not with ``state=`` (the app has started already); refused before the first frame for another kind of file, an app
@@ -485,6 +528,9 @@ class Emulator:
     _last_picture: Optional[Tuple[Any, Any]] = None    # (top, bottom) of the last picture() call
     _injections: Tuple["_inject.Injection", ...] = ()  # inject() not yet undone
     _crashed = False                        # the emulator has reported a crash of this guest
+    _apps = False                           # the core tells what runs (lazpy.10)
+    _title_boot: Optional[int] = None       # the title id of the booted app, and of the one that runs now
+    _title_now: Optional[int] = None
     _user_closed = False                    # close() was called: reboot() is over
     _stop: Optional[StopInfo] = None        # the last debug stop; cleared by the next run, a load or a reset
     _open_frame = 0                         # 1 when that stop left a frame open (says nothing while _stop is None)
@@ -510,13 +556,14 @@ class Emulator:
                  timeout: float = 30.0, boot_timeout: float = 300.0, fresh_sd: bool = False,
                  elf: Union[str, Path, None] = None, cheats: _cheats.Cheats = None,
                  keyboard_text: Optional[str] = None, motion: bool = False, stereo: bool = False,
-                 mic: Union[str, Path, None] = None, home: bool = False, exact_watch: bool = False,
+                 mic: Union[str, Path, None] = None, home: Union[bool, str] = False, exact_watch: bool = False,
                  camera: Any = None, nfc: Optional[Tag] = None, username: Optional[str] = None,
                  birthday: Optional[Tuple[int, int]] = None, patch: Union[str, Path, None] = None,
                  mods: Union[str, Path, None] = None, rewind: Optional[_rewind.Rewind] = None,
                  installed: Iterable[Union[str, Path]] = (), calls: Union[bool, str, None] = None, sd_links: Iterable[Tuple[Union[str, Path], str]] = (),
                  fixed_ids: bool = False, args: Optional[Sequence[str]] = None, model: Optional[str] = None,
-                 speedup: bool = False, free_state_buffers: bool = FREE_STATE_BUFFERS, _group: Optional[_Group] = None) -> None:
+                 speedup: bool = False, free_state_buffers: bool = FREE_STATE_BUFFERS, after_end: str = "close",
+                 net: str = "on", app_memory: Optional[int] = None, _group: Optional[_Group] = None) -> None:
         self.timeout = _seconds(timeout, "timeout")
         self.boot_timeout = _seconds(boot_timeout, "boot_timeout")
         self._app = Path(app).resolve()
@@ -555,7 +602,28 @@ class Emulator:
             if clash:
                 raise ArgumentError(f"stereo=True sets {', '.join(sorted(clash))}: remove it from options=")
         self._mic = mic is not None
-        self._home = _flag(home, "home")
+        self._hold = isinstance(home, str) and home == "hold"
+        if isinstance(home, str) and not self._hold:
+            raise ArgumentError(f"home must be True, False or 'hold', not {home!r}")
+        self._home = self._hold or _flag(home, "home")
+        if after_end not in ("close", "stay"):
+            raise ArgumentError(f"after_end must be 'close' or 'stay', not {after_end!r}")
+        self._stay = after_end == "stay"
+        if net not in tuple(NET_MODES):
+            raise ArgumentError(f"net must be 'on', 'off' or 'loopback', not {net!r}")
+        self._net = self._net_boot = net
+        if app_memory is not None:
+            if isinstance(app_memory, bool) or app_memory not in APP_MEMORY:
+                raise ArgumentError(f"app_memory must be one of {', '.join(map(str, APP_MEMORY))} (MB) or None, "
+                                    f"not {app_memory!r}")
+            if self._app.suffix.lower() != ".3dsx":
+                raise ArgumentError("app_memory is for a .3dsx: other apps say themselves how much memory they get")
+        self._app_memory = None if app_memory is None else int(app_memory)
+        if state is not None:
+            title = _saved_title(Path(state).resolve())
+            if title is not None:
+                raise StateError(f"this state was saved in title {title:016x}, and state= boots the app's own: boot "
+                                 "without state=, let the program reach that title, then load_state()")
         self._exact_watch = _flag(exact_watch, "exact_watch")
         self._speedup = _flag(speedup, "speedup")
         self._free_state_buffers = _flag(free_state_buffers, "free_state_buffers")
@@ -927,6 +995,14 @@ class Emulator:
         if saved is not None:                      # else the files placed above are the list
             self._links = tuple(placed)
         self._is_lazpy = bool(stats["is_lazpy_core"])
+        self._apps = self._is_lazpy
+        self._title_now = None
+        self._ask_title()
+        self._title_boot = self._title_now
+        wanted = [name for name, on in (("home='hold'", self._hold), ("after_end='stay'", self._stay),
+                                        ("net=", self._net != "on"), ("app_memory=", self._app_memory)) if on]
+        if wanted and not self._apps:
+            raise NeedsLazpyCore(f"{', '.join(wanted)} needs core lazpy.10 or newer")
         self._place_boot_devices()
         if state is not None:
             if sd_seed is not None:
@@ -954,8 +1030,95 @@ class Emulator:
 
     def _debug_boot_options(self) -> List[Tuple[str, str]]:
         """The boot options only our core knows, for the flags that were asked for."""
-        return ([HOME_OPTION] if self._home else []) + ([EXACT_WATCH_OPTION] if self._exact_watch else []) \
-            + ([SPEEDUP_OPTION] if self._speedup else [])
+        home = [HOLD_OPTION if self._hold else HOME_OPTION] if self._home else []
+        return home + ([EXACT_WATCH_OPTION] if self._exact_watch else []) + ([SPEEDUP_OPTION] if self._speedup else []) \
+            + ([STAY_OPTION] if self._stay else []) + ([(NET_OPTION, self._net)] if self._net != "on" else []) \
+            + ([(MEMORY_OPTION, str(self._app_memory))] if self._app_memory else [])
+
+    # ---- what runs (core lazpy.10) ----
+    def _ask_title(self) -> None:
+        """Note which title runs now; a core without the question turns the whole feature off."""
+        if not self._apps:
+            return
+        try:
+            row = self._control("running")
+        except NeedsLazpyCore:
+            self._apps = False
+            return
+        self._title_now = row["title_id"] if row and row["state"] else None
+
+    def _take_events(self) -> Tuple[AppEvent, ...]:
+        """The events that wait in the host; the running title is asked anew, one of them may be a jump."""
+        rows, dropped = self._control("app_events")
+        if dropped:
+            warnings.warn(f"{dropped} app events were lost: run() in shorter batches", RuntimeWarning, stacklevel=2)
+        self._ask_title()
+        return tuple(AppEvent(row["frame"], APP_KINDS.get(row["kind"], str(row["kind"])), row["title_id"],
+                              row["name"].decode("utf-8", "replace"), row["detail"].decode("utf-8", "replace"),
+                              row["pc"], row["lr"], row["tid"]) for row in rows)
+
+    @property
+    def running(self) -> Optional[Running]:
+        """What runs now, or None when the core says nothing does. NeedsLazpyCore before core lazpy.10. After a state
+        load a program that had ended and one that had crashed both read ``"ended"``."""
+        self._live()
+        if not self._apps:
+            raise NeedsLazpyCore("running needs core lazpy.10 or newer")
+        row = self._control("running")
+        if not row or not row["state"]:
+            return None
+        title_id = row["title_id"]
+        file = self._app if title_id == self._title_boot else next(
+            (title.source for title in self._installed if title.title_id == title_id), None)
+        return Running(title_id, row["name"].decode("utf-8", "replace"), file,
+                       APP_STATES.get(row["state"], str(row["state"])))
+
+    @property
+    def suspended(self) -> bool:
+        """True while HOME holds the program (``home="hold"``). NeedsLazpyCore before core lazpy.10."""
+        running = self.running
+        return running is not None and running.state == "suspended"
+
+    def resume_app(self) -> None:
+        """Let the program that HOME holds go on. StateError when none is held ("press HOME first") or when a HOME Menu
+        runs, in a Wireless link and inside a callback."""
+        changed = self._controlling("resume_app")
+        _controls._send(self._control, changed, "home_resume")
+
+    def close_app(self, frames: int = 600) -> RunResult:
+        """Ask the program that HOME holds to end, as closing it from the HOME Menu does, and run until its ``end`` event;
+        returns the RunResult of those frames. StateError as :meth:`resume_app`, and when the program has not ended
+        within ``frames`` frames (the emulator stays usable). Without ``after_end="stay"`` the booted program's end closes
+        the emulator, as any exit does."""
+        limit = _index(frames, f"close_app: frames must be an integer, not {frames!r}")
+        if limit < 1:
+            raise ArgumentError(f"close_app: frames must be 1 or more, not {limit}")
+        changed = self._controlling("close_app")
+        _controls._send(self._control, changed, "home_close")
+        parts: List[RunResult] = []
+        while len(parts) < limit:
+            parts.append(self.run(1))
+            last = parts[-1]
+            if last.stopped_by in ("app_ended", "guest_exited") or any(e.kind == "end" for e in last.events):
+                return _split.merge(parts)
+            if last.stopped_by != "frames":
+                break
+        raise StateError(f"the program did not end within {limit} frames after it was asked to")
+
+    def set_net(self, mode: str) -> None:
+        """Change the program's network while it runs: ``"on"``, ``"off"`` or ``"loopback"`` (see ``net=``); ``"off"``
+        also ends open connections. It stays over :meth:`reset`; :meth:`reboot` starts with ``net=`` again. StateError in a
+        Wireless link and inside a callback, NeedsLazpyCore before core lazpy.10."""
+        if mode not in tuple(NET_MODES):
+            raise ArgumentError(f"set_net: the mode is 'on', 'off' or 'loopback', not {mode!r}")
+        changed = self._controlling("set_net")
+        _controls._send(self._control, changed, "net_mode", NET_MODES[mode])
+        self._net = mode
+
+    def _check_title(self, saved: Optional[int]) -> None:
+        """StateError, before the load is asked for, when a state of title ``saved`` meets another running title."""
+        if saved is not None and self._title_now is not None and saved != self._title_now:
+            raise StateError(f"this state was saved in title {saved:016x}, this emulator runs {self._title_now:016x}")
 
     # ---- properties ----
     @property
@@ -1271,8 +1434,14 @@ class Emulator:
             samples = _take(audio_file, count)
         else:
             samples, rate = None, 0
-        result = self._result(_abi.Result.from_buffer_copy(payload), shot_frames, before, watch_sizes, samples, rate)
+        raw = _abi.Result.from_buffer_copy(payload)
+        result = self._result(raw, shot_frames, before, watch_sizes, samples, rate)
         self._held = held_after(records, result.frames + result.frame_open, prev)
+        if raw.app_events > 0:
+            result = replace(result, events=self._take_events())
+        if result.stopped_by == "app_crashed":      # after_end="stay": reported, not raised; no inject undo after it
+            self._crashed = True
+            _calls.write_text(self._workdir)
         return result
 
     def _guest_error(self, result: RunResult) -> GuestError:
@@ -1416,7 +1585,24 @@ class Emulator:
                          vblanks=raw.vblanks, wall_s=raw.wall_s, message=raw.message.decode("utf-8", "replace"),
                          shots=done, watch=self._watch_rows(raw.watch_rows, watch_sizes or []), audio=audio,
                          audio_rate=audio_rate, fault=self._fault(raw), stop=self._stop_of(raw),
-                         frame_open=raw.frame_open)
+                         frame_open=raw.frame_open, crash=self._crash_of(raw))
+
+    def _crash_of(self, raw: _abi.Result) -> Optional[Crash]:
+        """The crash report of a batch, or None."""
+        if not raw.err_type:
+            return None
+        pc = raw.err_pc or None
+        return Crash(raw.err_type.decode("utf-8", "replace"), pc, raw.err_lr or None,
+                     raw.err_tid if raw.err_tid >= 0 else None, self._place(pc))
+
+    def _place(self, pc: Optional[int]) -> Optional[str]:
+        """The function at ``pc``, when both are there."""
+        if pc is None or self._elf_file is None:
+            return None
+        try:
+            return self._code_map().label(pc)
+        except ArgumentError:                   # the ELF changed on disk: the crash is still reported
+            return None
 
     def _stop_of(self, raw: _abi.Result) -> Optional[StopInfo]:
         """The debug stop of a batch (breakpoint, watchpoint, thread switch), or None; remembered for ``regs()``."""
@@ -1668,6 +1854,7 @@ class Emulator:
             with _links.old_links_removed(Path(target)):
                 _, k = self._client.request("save_state", (target,), self._state_wait(self._sd, timeout))
             self._link_store().finish_save(Path(target), self._links, leave_out)
+            self._note_title(Path(target))
             if picture is not None:
                 try:
                     os.replace(pending, picture)
@@ -1677,19 +1864,35 @@ class Emulator:
             _drop(pending)
         return SaveInfo(path=Path(target), k=int(k), frame_total=self.frame_total, thumbnail=picture)
 
+    def _note_title(self, target: Path) -> None:
+        """Keep ``<target>.title`` beside a state of another title than the booted one; remove an older one else."""
+        path = _title_file(target)
+        try:
+            if self._title_now is None or self._title_now == self._title_boot:
+                path.unlink(missing_ok=True)
+            else:
+                path.write_text(f"{self._title_now:016x}\n", encoding="ascii")
+        except OSError as exc:
+            raise StateError(f"the state is saved, but cannot write {path}: {exc.strerror or exc}") from exc
+
     def load_state(self, path: Union[str, Path], timeout: Optional[float] = None) -> None:
         """Restore a state made by the same app; the SD folder becomes the snapshot's. A shot needs one frame
         run first, as after :meth:`reset`. The wait grows with the
-        state's copied SD bytes (``timeout`` seconds, if given, replaces it). The camera keeps the pictures it shows now;
+        state's copied SD bytes (``timeout`` seconds, if given, replaces it). A state saved in another title than the one
+        that runs now is refused (core lazpy.10; ``<path>.title`` names a title other than the booted one). The camera
+        keeps the pictures it shows now;
         the NFC reader gets the state's tag, or none, and the tag that was on it is gone. Raises StateError."""
         self._live()
         self._refuse_in_group()
         _split.refuse_in_callback(self, "load_state")
         if self._model is not None:
             _model.check(_model.state_model(path), self._model)      # the core would die on the other console's state
+        target = Path(path).resolve()
+        if target.is_file():                # a missing state: the host says so
+            saved_in = _saved_title(target)
+            self._check_title(self._title_boot if saved_in is None else saved_in)
         self._send_kept()
         self._drop_domains()
-        target = Path(path).resolve()
         saved = _links.read_links(target)
         if saved is None:
             self._client.request("load_state", (str(target),), self._state_wait(Path(f"{target}.sd"), timeout))
@@ -1698,6 +1901,7 @@ class Emulator:
         else:
             self._load_left_out(target, saved, timeout)
         self._forget_guest()                # only now: a refused load leaves the stop
+        self._ask_title()
         _split.changed(self, "load", ())
         self._reapply_debug()
 
@@ -1747,6 +1951,7 @@ class Emulator:
         wait = Wait(total=float(timeout) if timeout is not None else self.timeout + STATE_EXTRA_S)
         self._client.request("raw_load", (bytes(data),), wait)
         self._forget_guest()                 # the saved layout can differ from the live one
+        self._ask_title()
         _split.changed(self, "raw_load", ())
         self._reapply_debug()
 
@@ -1765,6 +1970,9 @@ class Emulator:
         self._client.request("reset", (), Wait(total=self.boot_timeout))
         self._starts += 1
         self._forget_guest()
+        if self._net != self._net_boot:             # set_net stays, whatever the core's reload did with it
+            self._control("net_mode", NET_MODES[self._net])
+        self._ask_title()
         _split.changed(self, "reset", ())
         self._write_args()
         self._reapply_debug()
@@ -1792,6 +2000,7 @@ class Emulator:
         _inject.restore_card(self._workdir, self._sd)
         self._forget_guest()
         self._held, self._kept, self._voices = Held(), (), None
+        self._net = self._net_boot
         self._client = self._new_client()
         self._finalizer = None
         try:

@@ -20,6 +20,12 @@ NO_TITLE = 0x0004000000ABCD00
 HOME = 1 << 12
 
 
+@pytest.fixture(autouse=True)
+def raw_events(monkeypatch):
+    """These tests read the host's own rows, so ``run()`` does not take them first (test_p53_lib_w2_live.py does)."""
+    monkeypatch.setattr(Emulator, "_take_events", lambda emu: ())
+
+
 def jump_app(work: Path) -> Path:
     """``LAZ_JUMP_ELF`` (with its .smdh) packed as a title. The released test app cannot reach the jump: libctru's
     chainloader asks APT to jump only when a HOME Menu is registered, so this app is the test app with ``jump=`` made

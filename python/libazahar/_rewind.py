@@ -39,14 +39,14 @@ SLOW_SAVE_S = 2.0
 DELETE_RETRY_S = 0.2
 FOLDER = "rewind"
 # a point and what a save cut short leaves beside it (host/state.c)
-SUFFIXES = ("", ".sd", ".meta", ".tmp", ".sd.tmp", ".sd.old", ".meta.tmp")
+SUFFIXES = ("", ".sd", ".meta", ".tmp", ".sd.tmp", ".sd.old", ".meta.tmp", ".title")
 _NAME = re.compile(r"point-(\d+)(?:%s)?" % "|".join(re.escape(suffix) for suffix in SUFFIXES[1:]))
 _DEAD_HOST = "needs a successful azh_boot"      # the host's refusal once a load has left it dead
 _BLACK = (None, 0, 0)                           # (rgb, width, height) of a lens that was never set
 _BOOT_TEXT = "boot with rewind=Rewind() to go back"
 # the system controls, by the worker op that changes each one
 _CONTROLS = frozenset(("lid_set", "battery_set", "power_press", "slider", "steps", "voice_mask", "tex_watch",
-                       "cheat_set", "calls_watch", "draw_watch"))
+                       "cheat_set", "calls_watch", "draw_watch", "net_mode", "home_resume", "home_close"))
 # what a control without a getter is until it is set. The lid is in the states; battery and cheats are read
 _UNSET = {("slider",): (-1,), ("steps",): (-1, -1), ("voice_mask",): (0,), ("tex_watch",): (0,),
           ("calls_watch",): ("", 0), ("draw_watch",): (0,)}
@@ -150,6 +150,9 @@ class Rewinder(_split.Cutter):
         self._slow_told = False
         self._seen = self._look()
         self._values: Dict[tuple, tuple] = dict(_UNSET)     # the controls as the host has them: {key: args}
+        if emu._apps:                                       # a core without it has no net_mode to set back
+            from .emulator import NET_MODES
+            self._values[("net_mode",)] = (NET_MODES[emu._net],)
         self._unread = True                     # battery and cheats: to be read at the next point
 
     @property
@@ -272,8 +275,8 @@ class Rewinder(_split.Cutter):
 
     # ---- the system controls ----
     def _note(self, op: str, args: tuple) -> None:
-        """Keep what the host has after ``op``. The lid comes with a state and POWER is an event: neither is kept."""
-        if op in ("lid_set", "power_press"):
+        """Keep what the host has after ``op``. The lid comes with a state and POWER and the two HOME calls are events: none is kept."""
+        if op in ("lid_set", "power_press", "home_resume", "home_close"):
             return
         key = (op, args[0]) if op == "cheat_set" else (op,)
         if op == "battery_set":
@@ -303,6 +306,9 @@ class Rewinder(_split.Cutter):
         emu = self._emu
         percent = self._values[("slider",)][0]
         emu._slider = None if percent < 0 else percent / 100
+        if ("net_mode",) in self._values:
+            from .emulator import NET_MODES
+            emu._net = next(name for name, code in NET_MODES.items() if code == self._values[("net_mode",)][0])
         if emu._voices is not None:
             emu._voices._muted = self._values[("voice_mask",)][0]
 
@@ -343,7 +349,7 @@ class Rewinder(_split.Cutter):
         if self._unread:
             self._read_controls()
         self.ring.add_point(Point(path, info.frame_total, size, _file_bytes(Path(f"{path}.sd")), dict(self._pictures),
-                                  Journal(info.frame_total), dict(self._values)))
+                                  Journal(info.frame_total), dict(self._values), emu._title_now))
         self._drop(self.ring.evict(self.options.keep, self.options.max_mb * MB))
         self._wanted = False
         self._last = self._end = info.frame_total
@@ -374,6 +380,7 @@ class Rewinder(_split.Cutter):
             below, above = ("none" if frame is None else frame for frame in self.ring.nearest(target))
             raise client.annotate(StateError(f"frame {target} cannot be reached: back() reaches from {oldest}; "
                                              f"nearest: {below} before it, {above} after it"))
+        emu._check_title(point.title)       # a point of the title before a jump is not loaded
         free = shutil.disk_usage(emu.workdir).free
         if free < point.sd_bytes:       # the host empties the live SD folder before it copies the point's
             raise client.annotate(StateError(
@@ -481,7 +488,7 @@ class Rewinder(_split.Cutter):
                     self._poke(piece.op, piece.args)
                     continue
                 result = _split.run_quietly(emu, piece.frames, inputs=piece.inputs, exact_inputs=piece.exact)
-                if result.frames != piece.frames or result.stopped_by != "frames":
+                if result.frames != piece.frames or result.stopped_by not in ("frames", "app_ended", "app_crashed"):
                     return f"{result.frames} of {piece.frames} frames ran, stopped by {result.stopped_by}"
         except (HostTimeout, HostCrashed):
             raise

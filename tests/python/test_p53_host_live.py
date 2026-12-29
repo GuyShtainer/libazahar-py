@@ -68,6 +68,12 @@ def test_a_crash_after_a_bad_read_names_it_without_stop_on_fault(tmp_path):
         check_log(emu)
 
 
+@pytest.fixture(autouse=True)
+def raw_events(monkeypatch):
+    """These tests read the host's own rows, so ``run()`` does not take them first (test_p53_lib_w2_live.py does)."""
+    monkeypatch.setattr(Emulator, "_take_events", lambda emu: ())
+
+
 def rows(emu: Emulator) -> list:
     return [(r["kind"], r["detail"].decode()) for r in emu._client.request("app_events", (), Wait(total=30.0))[1][0]]
 

@@ -7,6 +7,7 @@ import pytest
 
 from libazahar import GuestError
 from test_p53_core2_events import CRASH, CRASHED, END, ENDED, RUNNING, START, ask, boot, events
+from test_p53_core2_events import raw_events  # noqa: F401
 
 pytestmark = pytest.mark.slow
 
