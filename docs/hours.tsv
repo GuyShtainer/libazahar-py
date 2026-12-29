@@ -1027,3 +1027,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-29	laz-5000 staging, the audit's corrections, speed test fix	phase-50	main	opus	main	process	10:30	10:55	0.42	date
 2026-12-29	laz-5000 last release check, installs, published, records	phase-50	main	opus	main	process	10:55	12:00	1.08	date
 2026-12-29	laz-4900 core faults for 1.15.0: the HOME crash found and traced	phase-49	main	opus	main	process	12:00	12:08	0.13	date
+2026-12-29	laz-4900 step C1: the three red runs on the PC	phase-49	main	opus	main	measure	12:09	12:11	0.03	date

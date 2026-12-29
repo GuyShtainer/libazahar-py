@@ -25,6 +25,7 @@ One plain setting for the console: the Old 3DS has 2 cores and less memory; the 
 - 2026-12-29 08:01 part A merged (lane tip 014b1488; report runs/p41/49-a-report.md). Fast suite 1290 + 648 passed, one expected value (live protocol 11 → 12) fixed and its file green again; live 10 passed. Measured: memory byte 2 on Old, 6 on New; a state unpacks to 164,293,407 bytes on Old, 302,738,595 on New. Four planted faults red. Not shown: Windows, Linux, real hardware, an app that uses core 2.
 - 2026-12-29 08:02 by hand on the real core: `run` as old and as new, a state of the other console refused (exit 13), `states make` as old, `hunt` on both. All as planned (runs/p41/49-hand.run).
 - 2026-12-29 11:59 part 1 is public in v1.14.0 (tag on 30c81f78). Next: step C1 of phase 49, on the PC, with the cube map fix.
+- 2026-12-29 12:11 step C1 done, on the PC with the published 1.14.0 (core lazpy.8), one process per case. Red: `testapp-probe` with `thread_core=2` as Old = HostCrashed 0xC0000005, as New it runs 60 frames with rc 0. Red: HOME in `testapp-files.cia`, started directly = HostCrashed 0xC0000005, the log's last line is `unknown GetPointer @ 0x1f180000`. Not red on Windows: `cube=1` with five state loads, so that crash is seen on the Mac only. Next: step C2.
 
 ## Pointers
 - Plan: `docs/plans/phase-49.md`
