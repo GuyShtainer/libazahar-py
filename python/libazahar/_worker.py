@@ -447,6 +447,24 @@ def _op_cycles(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> int:
     return int(out.value)
 
 
+def _op_cover_watch(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    start, size = args
+    _host.call(lib, "azh_cover_watch", start, size)
+
+
+def _op_cover_read(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> bytes:
+    (length,) = args
+    out = (ctypes.c_uint8 * length)()
+    written = _host.call(lib, "azh_cover_read", out, length)
+    return bytes(out)[:written]
+
+
+def _op_busy(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, ...]:
+    out = (ctypes.c_uint64 * 4)()
+    _host.call(lib, "azh_busy", out)
+    return tuple(int(value) for value in out)
+
+
 def _op_cheat_count(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> int:
     return _host.call(lib, "azh_cheat_count")
 
@@ -486,7 +504,8 @@ _OPS = {"start": _op_start, "run": _op_run, "audio_start": _op_audio_start, "aud
         "voice_table": _op_voice_table, "tex_watch": _op_tex_watch, "tex_list": _op_tex_list,
         "read_phys": _op_read_phys, "slider": _op_slider, "steps": _op_steps, "cycles": _op_cycles,
         "cheat_count": _op_cheat_count, "cheat_get": _op_cheat_get, "cheat_set": _op_cheat_set,
-        "calls_watch": _op_calls_watch, "draw_watch": _op_draw_watch, "draw_list": _op_draw_list}
+        "calls_watch": _op_calls_watch, "draw_watch": _op_draw_watch, "draw_list": _op_draw_list,
+        "cover_watch": _op_cover_watch, "cover_read": _op_cover_read, "busy": _op_busy}
 
 
 def _flush_std() -> None:

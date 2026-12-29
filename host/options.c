@@ -131,6 +131,9 @@ int azh_opts_set(const char *key, const char *value)
     }
     memcpy(o->value, value, strlen(value) + 1u);
     o->is_set = 1;
+    if (strcmp(key, "citra_is_new_3ds") == 0) {
+        azh_g.old_3ds = strcmp(value, "Old 3DS") == 0 ? 1 : 0;
+    }
     if (strcmp(key, "citra_lazpy_home") == 0) {
         azh__input_set_home(strcmp(value, "on") == 0 ? 1 : 0);      /* host/input.c lets HOME (id 14) through */
     }

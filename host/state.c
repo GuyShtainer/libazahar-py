@@ -513,6 +513,20 @@ static int drain_before_load(void)
     return azh_fail(AZH_E_SAVESTATE, "drain timed out (the guest kept async work pending; see host.log)");
 }
 
+/* ABI 14: the core dies on a state of the other console, so it is refused while nothing is changed. A state that does
+ * not say goes to the core. The console is the option's; none set is the core's default, New 3DS. */
+static int check_console(const uint8_t *state, size_t n)
+{
+    const int mine = azh_g.old_3ds != 0 ? 0 : 1;
+    const int found = azh__state_console(state, n);
+
+    if (found < 0 || found == mine) {
+        return AZH_OK;
+    }
+    return azh_fail(AZH_E_SAVESTATE, "this state is from %s, this emulator is %s", found != 0 ? "a New 3DS" : "an Old 3DS",
+                    mine != 0 ? "a New 3DS" : "an Old 3DS");
+}
+
 /* steps 3 to 5 on a buffer the caller owns */
 static int restore_core(const char *path, const void *buf, restore_t *r)
 {
@@ -520,6 +534,10 @@ static int restore_core(const char *path, const void *buf, restore_t *r)
     int rc;
 
     assert(path != NULL && buf != NULL && r != NULL && r->bytes > 0u);
+    rc = check_console(buf, r->bytes);
+    if (rc != AZH_OK) {
+        return rc;
+    }
     drop_batch_leftovers();
     rc = drain_before_load();
     if (rc != AZH_OK) {
@@ -722,6 +740,10 @@ int azh__state_mem_load(const void *buf, size_t len)
             return azh_fail(AZH_E_SAVESTATE, "state is for another app");
         }
         azh_log(AZH_LOG_WARN, "raw state is for another app; going on because LAZ_STATE_ANY_APP=1");
+    }
+    rc = check_console((const uint8_t *)buf + AZH_RAW_HDR_BYTES, (size_t)h.payload);
+    if (rc != AZH_OK) {
+        return rc;
     }
     drop_batch_leftovers();
     rc = drain_before_load();

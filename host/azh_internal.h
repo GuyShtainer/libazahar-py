@@ -188,6 +188,7 @@ typedef struct {
     unsigned seen[AZH_SEEN_MAX];
     int n_seen;
     int n_unset_warned;
+    int old_3ds;                        /* ABI 14: citra_is_new_3ds was set to "Old 3DS" (host/options.c) */
     azh_opt opts[AZH_MAX_OPTS];
     int n_opts;
     azh_vk vk;
