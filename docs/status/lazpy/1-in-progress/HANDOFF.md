@@ -6,11 +6,10 @@ As of: 2026-12-30 00:35 (main loop; v1.15.0 is public, tag on 4cb6d276, cores la
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5500: release texts, gate and PC scripts | worktree 53-text | a50eb96af5a5a8796 | its report (runs/p53/53-text/report.md) |
-| laz-5300: the one as-built review of everything joined | worktree 53-rev | a6f202cf5a50044e3 | its report (runs/p53/53-rev/report.md) |
+| laz-5300: the full fast suite, then the core freeze | worktree 53-int | main | the suite is green and the three cores are built |
 
 ## Next steps, in order
-1. laz-5300: one fix round when the review is in: its blockers and the newcomer test's points (list at the end of the item's Evidence); join 53-text.
+1. laz-5300: the review's fix round is done (0fd0a62c); the full fast suite once, before the freeze.
 2. Freeze the core once: version lazpy.10, core_pin, the worker's version check, NOTICES (mknotices), pins, the Mac, Windows and Linux builds; record
    tests/data/p11-golden.json again with the final test app (frame 1 is 90 ticks off, nothing else).
 3. The full suite once, Windows and Linux through branch core-lazpy10-rc, the legal audit, release 1.16.0 (laz-5500; scripts runs/p53/rel, open points in its TODO.md).

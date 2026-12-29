@@ -23,6 +23,10 @@ version, then its run on three. An emulator pass is never a hardware pass.
 - 2026-12-29 23:52 the first half was given to the console project to try (branch 53-guide). 23:54 trial builds of the core candidate for Windows and Linux started on GitHub (branch core-lazpy10-rc).
 - 2026-12-29 23:57 wave 2, L1: a run ends as app_ended or app_crashed when the app stays loaded (`runs/p53/53-l1/report2.md`).
 - 2026-12-30 00:12 wave 2, L2 joined on 53-int (a8b70a88): what happens after the end, app events, a held HOME, network and memory settings in Python (`runs/p53/53-l2/report2.md`). Its own live tests pass on the core candidate (7 of 7) and fail on a library broken on purpose. The joined check runs: `runs/p53/53-int/join2.sh`.
+- 2026-12-30 00:45 the as-built review (a6f202cf5a50044e3, runs/p53/53-rev/report.md: 1 blocker, 9 SHOULD, 18 NIT) and
+  the newcomer test's points are fixed in 0fd0a62c: 120 tests of the touched files and 35 on the real core passed. Left for the
+  freeze: S9 (test_p53_host_pin.py to >= 10). Left for a later core: S8 (`Accept` in patch 0054 does not ask the net mode; the
+  docstring says so now), NIT 6 and 10.
 
 ## Pointers
 - Its needs, in its order: `runs/p53/facts/mcp-needs.md`; facts for the plan: `runs/p53/facts/`
