@@ -59,3 +59,5 @@ version, then its run on three. An emulator pass is never a hardware pass.
 - Open from L2: no fast stand-in for the new calls in fakeemu.py, loading a raw state does not check the title, HOME Menu refusal not run. When the core says lazpy.10: core_pin, the worker's version check and the pins.
 - 2026-12-30 00:27 all lanes but the guide's last part are joined on 53-int (f1a4dd20). On the Mac with the core candidate: the live tests of the joined tree "346 passed, 15 skipped" (at a8b70a88); after L3's part the
   practice-console, live-session and boot tests "827 passed" with one old test corrected (inject now needs a frame first). The trial cores for Windows and Linux build (runs 52621945033, 52621949259); nothing ran on them yet.
+- 2026-12-30 00:33 L4's last part is joined (53-int is 9a4834fb): the guide for lazpy.10 (8180 bytes), the test app's `jump=` asks for the jump itself, a held HOME on an old core names lazpy.10. Tests of what it touches: 42 passed, and 6 of 6
+  after the lazpy.8 and lazpy.9 states were made again (a state belongs to one build of the test app; make them again after each change of it).
