@@ -1017,3 +1017,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-29	assessment for the console tool: can the emulator stand in for a console	phase-5	a8f15246dcfc137f7	sonnet	consult	process	09:32	09:35	0.05	transcript
 2026-12-29	laz-4700 Windows lists, gate G6, Linux wording; answer to the console tool	phase-47	main	opus	main	build	09:36	09:59	0.2	date
 2026-12-29	laz-4200 compare, laz-4600 speed watch part 1	phase-42	a25514345f2826128	sonnet	build	build	09:36	10:06	0.5	transcript
+2026-12-29	laz-5000 notes draft; merge of 42-a, review brief	phase-50	main	opus	main	build	10:06	10:08	0.2	date

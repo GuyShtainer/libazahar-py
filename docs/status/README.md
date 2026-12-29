@@ -37,6 +37,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - in-progress: `docs/status/lazpy/1-in-progress/4600-speed-watch.md`
 - in-progress: `docs/status/lazpy/1-in-progress/4700-finish-linux.md`
 - in-progress: `docs/status/lazpy/1-in-progress/4900-old-and-new-3ds.md`
+- in-progress: `docs/status/lazpy/1-in-progress/5000-release-1-14-0.md`
 - next: `docs/status/lazpy/2-next/4500-which-code-ran.md`
 - files: 0 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 159 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
