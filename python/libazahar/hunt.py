@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import bisect
 import contextlib
+import functools
 import hashlib
 import random
 import re
@@ -45,6 +46,7 @@ _REGS = re.compile(r"\bLR\s+0x([0-9A-Fa-f]{1,8})\s+PC\s+0x([0-9A-Fa-f]{1,8})")
 _NUMBERS = re.compile(r"0x[0-9A-Fa-f]+|[0-9]+")
 _HEAD = re.compile(r"^# ([a-z]+): (.*)$")
 _TITLE = "# libazahar hunt finding"
+OLD_SPEED = "A pass on the Old model is no proof of real Old 3DS speed."
 NOT_AGAIN = "it did not fail again in a new emulator"
 NOT_TRIED = "not tried again, the hunt ended early"
 
@@ -487,17 +489,22 @@ class Plan:
     keys: Tuple[str, ...] = tuple(KEY_WEIGHTS)
     touch: bool = True
     factory: Optional[Callable[..., Any]] = field(default=None, compare=False)     # None: Emulator
+    model: Optional[str] = None                 # the library's console when one was written: "old" or "new"
 
     def runner(self, state: str, work: str) -> EmulatorRunner:
+        factory = self.factory or Emulator
+        if self.model is not None:
+            factory = functools.partial(factory, model=self.model)
         return EmulatorRunner(self.app, self.states[state], state, self.work / work, elf=self.elf,
-                              keys=self.keys, touch=self.touch, factory=self.factory or Emulator)
+                              keys=self.keys, touch=self.touch, factory=factory)
 
 
 def write_finding(folder: Path, plan: Plan, session: Session, settled: Settled) -> None:
     """One finding's folder: ``steps.txt``, ``host.log``, the pictures and ``place.txt``."""
     folder.mkdir(parents=True, exist_ok=True)
     outcome = settled.outcome
-    head = [_TITLE, f"# state: {session.state}", f"# key: {outcome.key}", f"# keys: {','.join(plan.keys)}",
+    head = [_TITLE, *(["# model: old"] if plan.model == "old" else []), f"# state: {session.state}",
+            f"# key: {outcome.key}", f"# keys: {','.join(plan.keys)}",
             f"# touch: {'yes' if plan.touch else 'no'}", f"# seed: {session.seed}"]
     if settled.unconfirmed:
         head.append(f"# unconfirmed: {settled.unconfirmed}; this is the uncut session")
@@ -537,7 +544,8 @@ def _summary(session: Session) -> str:
 
 def _report(plan: Plan, sessions: Sequence[Session], found: Sequence[Tuple[str, Session, Settled]],
             notes: Sequence[str] = ()) -> str:
-    lines = ["# Hunt report", "", f"App: {plan.app.name}",
+    console = {"old": ["Model: Old 3DS", OLD_SPEED], "new": ["Model: New 3DS"]}.get(plan.model or "", [])
+    lines = ["# Hunt report", "", f"App: {plan.app.name}", *console,
              f"Symbols: {plan.elf.name}" if plan.elf else "Symbols: none, so places are addresses",
              f"Keys: {' '.join(plan.keys)}; touch: {'yes' if plan.touch else 'no'}", *notes, "",
              f"## Findings: {len(found)}", ""]
@@ -674,14 +682,22 @@ def _symbols_file(app: Path, elf: Union[str, Path, None]) -> Tuple[Optional[Path
     return beside, []
 
 
-def _out_folder(lib_file: Path, out: Union[str, Path, None]) -> Path:
-    """``out``, which must hold no earlier report; by default the first free ``<library>-hunt[-N]`` beside the file."""
+def _written_model(lib: Any) -> Optional[str]:
+    """The console that was written for the library (``model=``, ``--model`` or the file's key), or None."""
+    return getattr(getattr(lib, "_settings", None), "model", None)
+
+
+def _out_folder(lib_file: Path, out: Union[str, Path, None], old: bool = False) -> Path:
+    """``out``, which must hold no earlier report; by default the first free ``<library>-hunt[-N]`` beside the file.
+    A hunt on the Old 3DS (``old``) takes ``<out>-old`` and ``<library>-hunt-old[-N]``."""
+    suffix = "-old" if old else ""
     if out is not None:
         folder = Path(out).resolve()
+        folder = folder.with_name(folder.name + suffix)
         if (folder / "report.md").exists() or any(folder.glob("finding-*")):
             raise ArgumentError(f"{folder} holds an earlier hunt: name another folder")
         return folder
-    base = lib_file.resolve().parent / f"{lib_file.stem}-hunt"
+    base = lib_file.resolve().parent / f"{lib_file.stem}-hunt{suffix}"
     folder, number = base, 1
     while folder.exists():
         number += 1
@@ -706,14 +722,15 @@ def hunt(lib: StateLibrary, lib_file: Union[str, Path], names: Sequence[str] = (
     chosen = list(names) or [row.name for row in lib.status()]
     if not chosen:
         raise ArgumentError("the library has no states")
-    folder = _out_folder(Path(lib_file), out)
+    folder = _out_folder(Path(lib_file), out, old=_written_model(lib) == "old")
     symbols_file, notes = _symbols_file(lib.app, elf)
     for note in notes:
         say(note)
     states = {name: lib.path(name, make=True) for name in chosen}
     folder.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="work-", dir=folder))       # only this is removed, never a folder found here
-    plan = Plan(lib.app, states, folder, work, symbols_file, tuple(k for k in KEY_WEIGHTS if k in keys), touch)
+    plan = Plan(lib.app, states, folder, work, symbols_file, tuple(k for k in KEY_WEIGHTS if k in keys), touch,
+                model=_written_model(lib))
     return _hunt_in(plan, sessions, frames, seed, copies, say, notes), folder
 
 
@@ -731,7 +748,8 @@ def replay(lib: StateLibrary, finding: Union[str, Path], *, elf: Union[str, Path
     states = {name: lib.path(name, make=True)}
     folder = Path(finding).resolve()
     work = Path(tempfile.mkdtemp(prefix="replay-", dir=folder))
-    plan = Plan(lib.app, states, folder, work, symbols_file, tuple(head["keys"].split(",")), head["touch"] == "yes")
+    plan = Plan(lib.app, states, folder, work, symbols_file, tuple(head["keys"].split(",")), head["touch"] == "yes",
+                model=_written_model(lib))
     try:
         with plan.runner(name, "run") as runner:
             outcome = runner(events)

@@ -25,7 +25,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Sequence, Set, Tuple, Union
 
-from . import _links, _paths, _slots
+from . import _links, _model, _paths, _slots
 from ._appfile import _SYSTEM_FILES
 from ._live_sd import check_rel
 from ._live_steps import compile_steps
@@ -40,7 +40,8 @@ PROOF_FRAMES = 60
 RENAME_TRIES_S = 5.0
 LOCK_SLEEP_S = 0.1
 SETTINGS = "library"
-_LIBRARY_KEYS = ("app", "folder", "seed", "links", "fixed_ids", "stop_on_fault")
+_LIBRARY_KEYS = ("app", "folder", "seed", "links", "fixed_ids", "stop_on_fault", "model")
+_OLD_FOLDER = "old.model"            # the Old 3DS states, inside the folder: a state's name cannot hold a dot
 _STATE_KEYS = ("shows", "parent", "seed", "steps")
 _NAME = re.compile(r"[A-Za-z0-9_-]{1,40}")
 _RESERVED = frozenset({"con", "prn", "aux", "nul"} | {f"{port}{n}" for port in ("com", "lpt") for n in range(10)})
@@ -95,6 +96,7 @@ class _Settings:
     links: Tuple[Tuple[Path, str], ...]          # (source, SD place)
     fixed_ids: bool
     stop_on_fault: bool
+    model: Optional[str]                        # None: nobody wrote one
 
 
 class _Failed(Exception):
@@ -105,7 +107,8 @@ class _Failed(Exception):
 class _Reader:
     """The INI file as ``(settings, states)``. Every refusal is an ArgumentError that names the file and the section."""
 
-    def __init__(self, file: Path, app: Union[str, Path, None], folder: Union[str, Path, None]) -> None:
+    def __init__(self, file: Path, app: Union[str, Path, None], folder: Union[str, Path, None],
+                 model: Optional[str] = None) -> None:
         self.file = file
         self.base = file.resolve().parent
         parser = self._parse()
@@ -114,8 +117,11 @@ class _Reader:
         self.seed = self._path(keys.get("seed"))
         self.states = self._states(parser)
         self.settings = _Settings(self._app(app, keys), self._folder(folder, keys), self._links(keys),
-                                  self._yes_no(keys, "fixed_ids"), self._yes_no(keys, "stop_on_fault"))
+                                  self._yes_no(keys, "fixed_ids"), self._yes_no(keys, "stop_on_fault"),
+                                  self._console(model, keys))
         self._check_folder()
+        if self.settings.model == "old":            # after the check, which looks at the folder itself
+            self.settings = replace(self.settings, folder=self.settings.folder / _OLD_FOLDER)
 
     def _bad(self, section: Optional[str], text: str) -> ArgumentError:
         where = f"{self.file}: [{section}]" if section is not None else f"{self.file}:"
@@ -156,6 +162,12 @@ class _Reader:
         if value not in ("yes", "no"):
             raise self._bad(SETTINGS, f"{key} must be yes or no, not {value!r}")
         return value == "yes"
+
+    def _console(self, given: Optional[str], keys: Dict[str, str]) -> Optional[str]:
+        written = keys.get("model")
+        if written is not None and written not in _model.MODELS:
+            raise self._bad(SETTINGS, f"model must be old or new, not {written!r}")
+        return written if given is None else given
 
     def _app(self, given: Union[str, Path, None], keys: Dict[str, str]) -> Path:
         app = Path(given).resolve() if given is not None else self._path(keys.get("app"))
@@ -326,6 +338,8 @@ def _recipe(state: _State, settings: _Settings) -> str:
     """The text that is compared: the parent, the two switches and every line of the steps."""
     head = (f"parent={state.parent or ''}", f"fixed_ids={int(settings.fixed_ids)}",
             f"stop_on_fault={int(settings.stop_on_fault)}")
+    if settings.model == "old":
+        head += ("model=old",)
     return "\n".join((*head, *state.steps))
 
 
@@ -470,15 +484,18 @@ class StateLibrary:
     """The states of one INI file (docs/USING.md): ``status()`` says which are old, ``make()`` makes those again,
     ``path(name)`` gives one for ``Emulator(state=)`` or ``live start --state``.
 
-    ``app`` and ``folder`` win over the keys of the file. A bad file is an ArgumentError here, before any emulator."""
+    ``app``, ``folder`` and ``model`` (``"old"`` or ``"new"`` 3DS) win over the keys of the file. The Old 3DS states
+    lie in ``<folder>/old.model``. A bad file is an ArgumentError here, before any emulator."""
 
     _factory: Callable[..., Any] = Emulator          # a test puts a stand-in here
 
     def __init__(self, file: Union[str, Path], app: Union[str, Path, None] = None,
-                 folder: Union[str, Path, None] = None) -> None:
+                 folder: Union[str, Path, None] = None, model: Optional[str] = None) -> None:
+        if model is not None and model not in _model.MODELS:
+            raise ArgumentError(f"model must be 'old', 'new' or None, not {model!r}")
         self._file = str(file)
-        self._given = (("--app", app), ("--folder", folder))
-        reader = _Reader(Path(file), app, folder)
+        self._given = (("--app", app), ("--folder", folder), ("--model", model))
+        reader = _Reader(Path(file), app, folder, model)
         self._states = reader.states
         self._settings = reader.settings
         self._on_wait: Optional[Callable[[str], None]] = None
@@ -487,6 +504,11 @@ class StateLibrary:
     def app(self) -> Path:
         """The app file, resolved."""
         return self._settings.app
+
+    @property
+    def model(self) -> str:
+        """The console the states are for: ``"old"`` or ``"new"`` (3DS)."""
+        return self._settings.model or "new"
 
     # ---- what is old ----
     def status(self) -> Tuple[StateStatus, ...]:
@@ -710,7 +732,8 @@ class StateLibrary:
         return {"version": VERSION, "name": state.name, "app_sha256": _SUMS.sha(self._settings.app),
                 "recipe": _recipe(state, self._settings), "seed_sha256": _tree_sum(state.seed),
                 "links": {place: _SUMS.sha(source) for source, place in self._settings.links},
-                "parent_id": parent_id, "core_sha256": _SUMS.sha(core), "system": _system()}
+                "parent_id": parent_id, "core_sha256": _SUMS.sha(core), "system": _system(),
+                **({"model": "old"} if self._settings.model == "old" else {})}
 
     def _make_one(self, state: _State) -> bool:
         """Make, prove and swap in one state; True when its picture changed. _Failed leaves the old folder as it was."""
@@ -761,6 +784,8 @@ class StateLibrary:
             given.update(sd_seed=state.seed, fixed_ids=settings.fixed_ids)
         else:
             given.update(state=settings.folder / state.parent / "state")
+        if settings.model is not None:
+            given["model"] = settings.model
         with self._factory(settings.app, work, **given) as emu:
             try:
                 for number, line in enumerate(state.steps, 1):

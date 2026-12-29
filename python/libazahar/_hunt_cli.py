@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
 from typing import Any
 
 from . import _cli
-from .errors import ArgumentError, LibAzaharError
+from .errors import ArgumentError, LibAzaharError, StateError
 from .library import StateLibrary
 
 __all__ = ["add_parser", "command_hunt"]
@@ -25,7 +26,10 @@ def add_parser(sub: Any) -> None:
     parser.add_argument("--seed", type=int, default=1, metavar="S", help="session i uses seed S+i (default 1)")
     parser.add_argument("--copies", type=int, default=2, metavar="N",
                         help="emulators at once, within the machine's slots (default 2)")
-    parser.add_argument("--keys", metavar="A,B,...", help="press only these buttons (default: all but HOME)")
+    parser.add_argument("--keys", metavar="A,B,...",
+                        help="press only these buttons (default: all but HOME; on the Old 3DS also not ZL and ZR)")
+    parser.add_argument("--model", choices=("old", "new", "both"),
+                        help="the console, Old or New 3DS; both plays the same moves on each, New first")
     parser.add_argument("--no-touch", action="store_true", help="no taps and no drags")
     parser.add_argument("--elf", metavar="FILE", help="symbols (default: the .elf beside the app, when there is one)")
     parser.add_argument("--out", metavar="DIR", help="for the report and the findings (default: LIB-hunt beside LIB)")
@@ -33,22 +37,64 @@ def add_parser(sub: Any) -> None:
     parser.set_defaults(json=False)
 
 
+def _keys(args: argparse.Namespace, old: bool) -> tuple:
+    """The buttons of the hunt: ``--keys``, else all; a real Old 3DS has no ZL and ZR."""
+    from . import hunt
+    if args.keys is not None:
+        return tuple(k for k in args.keys.upper().split(",") if k)
+    return tuple(k for k in hunt.KEY_WEIGHTS if not (old and k in ("ZL", "ZR")))
+
+
+def _run(args: argparse.Namespace, lib: StateLibrary, keys: tuple, say: Any) -> tuple:
+    from . import hunt
+    return hunt.hunt(lib, args.file, args.names, sessions=args.sessions, frames=args.frames, seed=args.seed,
+                     copies=args.copies, keys=keys, touch=not args.no_touch, elf=args.elf, out=args.out, say=say)
+
+
+def _both(args: argparse.Namespace, say: Any) -> int:
+    """The same hunt on a New and then an Old 3DS; 1 when either found something or Old's states cannot be made."""
+    from . import hunt
+    new, old = StateLibrary(args.file, model="new"), StateLibrary(args.file, model="old")
+    for is_old in (False, True):            # both folders before the first session
+        hunt._out_folder(Path(args.file), args.out, old=is_old)
+    keys = _keys(args, old=True)            # equal lists for both
+    say("hunting twice: on a New 3DS, then on an Old 3DS")
+    new_count, new_folder = _run(args, new, keys, say)
+    closing = [f"New 3DS: {new_count} finding(s); report: {new_folder / 'report.md'}"]
+    failed = bool(new_count)
+    try:
+        for name in args.names or [row.name for row in old.status()]:
+            old.path(name, make=True)
+    except StateError as exc:
+        closing.append(f"Old 3DS: not hunted: {exc}")
+        failed = True
+    else:
+        old_count, old_folder = _run(args, old, keys, say)
+        closing.append(f"Old 3DS: {old_count} finding(s); report: {old_folder / 'report.md'}. {hunt.OLD_SPEED}")
+        failed = failed or bool(old_count)
+    for line in closing:
+        say(line)
+    return _cli.EXIT_FAILED if failed else _cli.EXIT_OK
+
+
 def command_hunt(args: argparse.Namespace) -> int:
     """Run ``hunt``; returns 0 (nothing found), 1 (findings) or the CLI's codes of an error."""
     from . import hunt
     say = lambda text: print(text, flush=True)                  # noqa: E731
     try:
-        lib = StateLibrary(args.file)
         if args.replay is not None:
             if args.names:
                 raise ArgumentError("--replay takes its state from the finding: name none")
+            if args.model is not None:
+                raise ArgumentError("--replay takes its console from the finding: give no --model")
+            head, _ = hunt.read_finding(args.replay)
+            lib = StateLibrary(args.file, model=head.get("model", "new"))       # no line: a New 3DS finding
             failing = hunt.replay(lib, args.replay, elf=args.elf, say=say)
             return _cli.EXIT_FAILED if failing else _cli.EXIT_OK
-        keys = tuple(hunt.KEY_WEIGHTS) if args.keys is None else tuple(
-            k for k in args.keys.upper().split(",") if k)
-        count, _ = hunt.hunt(lib, args.file, args.names, sessions=args.sessions, frames=args.frames,
-                              seed=args.seed, copies=args.copies, keys=keys, touch=not args.no_touch,
-                              elf=args.elf, out=args.out, say=say)
+        if args.model == "both":
+            return _both(args, say)
+        lib = StateLibrary(args.file, model=args.model)
+        count, _ = _run(args, lib, _keys(args, lib.model == "old"), say)
         return _cli.EXIT_FAILED if count else _cli.EXIT_OK
     except (LibAzaharError, OSError) as exc:
         return _cli._report_failure(args, exc, None)

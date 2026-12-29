@@ -37,6 +37,7 @@ def add_parser(sub: Any) -> None:
         p.add_argument("file", metavar="FILE", help="the INI file of the library")
         p.add_argument("--app", metavar="APP", help="the app file (wins over app = in FILE)")
         p.add_argument("--folder", metavar="DIR", help="where the states are kept (wins over folder = in FILE)")
+        p.add_argument("--model", choices=("old", "new"), help="the console, Old or New 3DS (wins over model = in FILE)")
         if json_flag:
             p.add_argument("--json", action="store_true", help="print one JSON object instead of lines")
         p.set_defaults(json=False)
@@ -90,7 +91,7 @@ def _make(args: argparse.Namespace, lib: StateLibrary) -> int:
 def command_states(args: argparse.Namespace) -> int:
     """Run one ``states`` verb; returns the exit code (0; 1 for a state that failed or is old; 2; 13)."""
     try:
-        lib = StateLibrary(args.file, app=args.app, folder=args.folder)
+        lib = StateLibrary(args.file, app=args.app, folder=args.folder, model=args.model)
         if args.verb == "list":
             return _list(args, lib)
         if args.verb == "make":
