@@ -6,7 +6,7 @@ As of: 2026-12-29 10:06 (main loop; v1.13.0 is public, tag on 86105043, core laz
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-4200, laz-4600, laz-4100, laz-4300, laz-4700, laz-4900 part 1: all merged; one opus as-built review of them together | brief runs/p41/briefs/review-asbuilt.md, result runs/p41/review-asbuilt.md | main | the review is in → main fixes the findings, then the release round |
+| laz-4200, laz-4600, laz-4100, laz-4300, laz-4700, laz-4900 part 1: all merged; one opus as-built review of them together | brief runs/p41/briefs/review-asbuilt.md, result runs/p41/review-asbuilt.md | a30376d84804f0d57 | the review is in → main fixes the findings, then the release round |
 | laz-4300: package done and proven on the Mac and Windows; left: legal audit on the 1.14.0 files, then Guy's account steps, then TestPyPI | item file | main | the release round of 1.14.0 |
 | laz-4700: G5 and G6 are met, the texts are changed; left: staging in the release round | order in runs/p41/47-c-report.md | main | 1.14.0 is out |
 
