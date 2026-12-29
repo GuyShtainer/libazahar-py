@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-29 07:59 (main loop; v1.13.0 is public, tag on 86105043, core lazpy.8 of v1.10.0, ABI 13, live protocol 11)
+As of: 2026-12-29 08:01 (main loop; v1.13.0 is public, tag on 86105043, core lazpy.8 of v1.10.0, ABI 13, live protocol 11; main has 12)
 
 ## Running now
 | What | Where | Agent id | It stops when |
@@ -9,7 +9,7 @@ As of: 2026-12-29 07:59 (main loop; v1.13.0 is public, tag on 86105043, core laz
 | laz-4100: explorer trial missed its bar (1.05 and 1.07 times, needs 1.5); one last try, rules in runs/p41/trial/LAST-TRY.md | runs/p41/trial, Mac lock | ab8eb517a1cf14c48 | it reports PASS or STOP; STOP → no explorer, main decides on `hunt --map` and tells Guy |
 | laz-4300: package done and proven on the Mac and Windows; left: legal audit on the 1.14.0 files, then Guy's account steps, then TestPyPI | item file | main | the release round of 1.14.0 |
 | laz-4700: Linux on GitHub, 275 passed, 1 failed (reference log, `test_p11_golden.py`); list and tool fixed in the lane, uncommitted; is it only the other test app? | worktree 47-a; runs/p41/47-golden.py | main | the check on the Mac shows the same ticks with GitHub's app → make the test fit both, commit, `runs/p41/push-lane.sh 47-a`, new run |
-| laz-4900: part A, choose the console (brief runs/p41/briefs/49-A.md) | .claude/worktrees/49-a | ab974ea4dee1b3602 | the agent reports; then merge |
+| laz-4900: part A is on main; a hand run of `run`, `states make` and `hunt` as Old on the real core | runs/p41/49-hand.sh, result runs/p41/49-hand.run, Mac lock | main | it prints HAND-RC 0; else fix |
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.
