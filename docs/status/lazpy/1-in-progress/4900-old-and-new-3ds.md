@@ -25,4 +25,5 @@ The plan's gates (being written). First part for 1.14.0: the switch, and a clear
 - Review: none yet
 
 ## Lessons and notes
-none yet
+- The try of 07:18 crashed Python and left a "Python quit" popup (told Guy). Never load a state of the other console on purpose: the refusal must come before the core sees the state, and its test plants the fault there.
+- Release leftovers of 1.12.0 and 1.13.0 are cleared on the Mac and the PC; the PC keeps D:/lazpy/p40/gh.
