@@ -1,0 +1,194 @@
+libazahar-py patch 0049: the stubs of core lazpy.10's exports and its boot options. Exports lazpy_app_events, lazpy_running,
+lazpy_home_resume, lazpy_home_close (new file citra_libretro/lazpy/app_events.cpp) and lazpy_net_mode (new file
+citra_libretro/lazpy/net_mode.cpp), each returning -1 for now; the .def names them through patch 0026. New options
+citra_lazpy_stay (off, on), citra_lazpy_3dsx_memory (default, 32, 64, 72, 80, 96) and citra_lazpy_net (on, off,
+loopback), and the value hold of citra_lazpy_home. Their values are globals in lazpy/hooks.h that nothing reads yet: with
+every option at its default nothing changes. No serialize function changes.
+Licensed GPLv2 or later.
+Applies on top of 0016, 0021, 0026 and 0045 with fuzz 0.
+
+--- a/src/citra_libretro/core_settings.cpp
++++ b/src/citra_libretro/core_settings.cpp
+@@ -3,6 +3,7 @@
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: adds seven core options for repeatable runs (deterministic async operations, async FS operations, instant debug log, init clock, init time, init ticks type, init ticks override) the citra_lazpy_home boot option and the citra_lazpy_exact_watch boot option (patch 0020), and the three cameras set to the lazpy camera (patch 0021). Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py, 2026: patch 0045 (the boot option citra_lazpy_speedup). Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: patch 0049 (the value hold of citra_lazpy_home; the boot options citra_lazpy_stay, citra_lazpy_3dsx_memory and citra_lazpy_net). Licensed GPLv2 or later, as this file.
+ 
+ #include <boost/hana/string.hpp>
+ 
+@@ -62,6 +63,9 @@
+ static constexpr const char* lazpy_home = "citra_lazpy_home"; // libazahar-py patch 0016, not an Azahar setting
+ static constexpr const char* lazpy_exact_watch = "citra_lazpy_exact_watch"; // libazahar-py patch 0020, not an Azahar setting
+ static constexpr const char* lazpy_speedup = "citra_lazpy_speedup"; // libazahar-py patch 0045, not an Azahar setting
++static constexpr const char* lazpy_stay = "citra_lazpy_stay"; // libazahar-py patch 0049, not an Azahar setting
++static constexpr const char* lazpy_3dsx_memory = "citra_lazpy_3dsx_memory"; // libazahar-py patch 0049, not an Azahar setting
++static constexpr const char* lazpy_net = "citra_lazpy_net"; // libazahar-py patch 0049, not an Azahar setting
+ } // namespace system
+ 
+ namespace audio {
+@@ -830,13 +834,15 @@
+         config::system::lazpy_home,
+         "HOME Button (libazahar-py)",
+         "HOME Button",
+-        "Boot option, off or on. On: libretro joypad id 14 is the HOME button (the L3 screen swap is off) and HOME reaches the "
+-        "guest without a Home Menu. Off: stock behaviour. The power button stays gated either way.",
++        "Boot option, off, on or hold. On: libretro joypad id 14 is the HOME button (the L3 screen swap is off) and HOME reaches the "
++        "guest without a Home Menu. Hold: as on, and the program stays suspended until the host resumes or closes it. Off: stock "
++        "behaviour. The power button stays gated either way.",
+         nullptr,
+         config::category::system,
+         {
+             { "off", "Off" },
+             { "on", "On" },
++            { "hold", "Hold" },
+             { nullptr, nullptr }
+         },
+         "off"
+@@ -863,6 +869,21 @@
+         "804 MHz Mode",
+         "Boot option, off or on; New 3DS only. On: an app that turns the 804 MHz mode on, in its header or with "
+         "osSetSpeedupEnable, gets three times the instructions per frame. Off: the mode changes nothing.",
++        nullptr,
++        config::category::system,
++        {
++            { "off", "Off" },
++            { "on", "On" },
++            { nullptr, nullptr }
++        },
++        "off"
++    },
++    {
++        config::system::lazpy_stay,
++        "Stay After The End (libazahar-py)",
++        "Stay After The End",
++        "Boot option, off or on. On: when the program ends or crashes the machine stands still with its memory readable "
++        "instead of shutting down.",
+         nullptr,
+         config::category::system,
+         {
+@@ -871,7 +892,40 @@
+             { nullptr, nullptr }
+         },
+         "off"
++    },
++    {
++        config::system::lazpy_3dsx_memory,
++        "3dsx Memory (libazahar-py)",
++        "3dsx Memory",
++        "Boot option: the megabytes of memory a .3dsx program gets. default: stock behaviour.",
++        nullptr,
++        config::category::system,
++        {
++            { "default", "Default" },
++            { "32", "32 MB" },
++            { "64", "64 MB" },
++            { "72", "72 MB" },
++            { "80", "80 MB" },
++            { "96", "96 MB" },
++            { nullptr, nullptr }
++        },
++        "default"
+     },
++    {
++        config::system::lazpy_net,
++        "Guest Network (libazahar-py)",
++        "Guest Network",
++        "Boot option, on, off or loopback: what the network calls of the program may reach.",
++        nullptr,
++        config::category::system,
++        {
++            { "on", "On" },
++            { "off", "Off" },
++            { "loopback", "Loopback only" },
++            { nullptr, nullptr }
++        },
++        "on"
++    },
+ 
+     // Terminator
+     { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, { { nullptr, nullptr } }, nullptr }
+@@ -1295,11 +1349,17 @@
+ static void ParseLazpyOptions(void) {
+     // A boot option: read only while the core is off, so a later option change cannot flip HOME mid-run.
+     if (!Core::System::GetInstance().IsPoweredOn()) {
+-        lazpy_home_on =
+-            LibRetro::FetchVariable(config::system::lazpy_home, "off") == "on" ? 1 : 0;
++        const std::string home = LibRetro::FetchVariable(config::system::lazpy_home, "off");
++        lazpy_home_on = home == "on" || home == "hold" ? 1 : 0;
++        LazPy::home_hold = home == "hold"; // patch 0049
+         Core::LazDbg::g_exact_watch =
+             LibRetro::FetchVariable(config::system::lazpy_exact_watch, "off") == "on";
+         LazPy::speedup = LibRetro::FetchVariable(config::system::lazpy_speedup, "off") == "on";
++        LazPy::stay = LibRetro::FetchVariable(config::system::lazpy_stay, "off") == "on"; // patch 0049
++        const std::string memory = LibRetro::FetchVariable(config::system::lazpy_3dsx_memory, "default");
++        LazPy::threedsx_memory_mb = memory == "default" ? 0 : std::stoi(memory);
++        const std::string net = LibRetro::FetchVariable(config::system::lazpy_net, "on");
++        LazPy::net_mode = net == "off" ? 1 : net == "loopback" ? 2 : 0;
+     }
+     // libazahar-py (patch 0021): every camera shows the picture set through lazpy_camera_frame.
+     for (std::size_t i = 0; i < Settings::values.camera_name.size(); ++i) {
+--- a/src/citra_libretro/lazpy/hooks.h
++++ b/src/citra_libretro/lazpy/hooks.h
+@@ -4,6 +4,7 @@
+ 
+ #pragma once
+ 
++#include <atomic>
+ #include <cstdint>
+ 
+ namespace Pica {
+@@ -23,6 +24,14 @@
+ // only. Read before boot, so nothing changes it while the core runs.
+ inline bool speedup = false;
+ 
++// Boot options of patch 0049, read before boot; their defaults change nothing.
++inline bool home_hold = false;     // citra_lazpy_home=hold: HOME suspends the app and it stays suspended
++inline bool stay = false;          // citra_lazpy_stay: after an end or a crash the machine stands still, no shutdown
++inline int threedsx_memory_mb = 0; // citra_lazpy_3dsx_memory: megabytes for a .3dsx program, 0 = stock
++// citra_lazpy_net, and lazpy_net_mode while running: 0 on, 1 off, 2 loopback only. Atomic: a socket call may run on a
++// worker thread.
++inline std::atomic<int> net_mode{0};
++
+ // The two calls below take no lock: a caller outside the emulated kernel (an export) holds the kernel's HLE lock, and
+ // the hooks above already run inside a service call.
+ int AppUnread();            // the Application slot's message, 0 = none, -1 = not registered
+--- /dev/null
++++ b/src/citra_libretro/lazpy/app_events.cpp
+@@ -0,0 +1,24 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0049). Exports: lazpy_app_events, lazpy_running, lazpy_home_resume,
++// lazpy_home_close
++//
++// Stubs: each returns -1 (no rows, no program, nothing held).
++
++#include <cstdint>
++
++extern "C" int lazpy_app_events(void*, uint32_t) {
++    return -1;
++}
++
++extern "C" int lazpy_running(void*) {
++    return -1;
++}
++
++extern "C" int lazpy_home_resume(void) {
++    return -1;
++}
++
++extern "C" int lazpy_home_close(void) {
++    return -1;
++}
+--- /dev/null
++++ b/src/citra_libretro/lazpy/net_mode.cpp
+@@ -0,0 +1,9 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0049). Exports: lazpy_net_mode
++//
++// Stub: returns -1. The mode is LazPy::net_mode (hooks.h).
++
++extern "C" int lazpy_net_mode(int) {
++    return -1;
++}

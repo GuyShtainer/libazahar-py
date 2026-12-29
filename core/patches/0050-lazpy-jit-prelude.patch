@@ -1,0 +1,28 @@
+libazahar-py patch 0050: a copy took about 1 GB it never used (Old 3DS 0.5 GB). Each CPU JIT has a 128 MB code cache, one
+per core and page table, and after writing the first few hundred bytes (the prelude) it flushed the instruction cache for
+all of it, which touches every page. Now only the prelude is flushed; every block is already flushed when it is emitted.
+arm64 only. No serialize function changes.
+The file is dynarmic's (0BSD); the change is under the same terms.
+Applies on top of 0020 with fuzz 0.
+
+--- a/externals/dynarmic/src/dynarmic/backend/arm64/a32_address_space.cpp
++++ b/externals/dynarmic/src/dynarmic/backend/arm64/a32_address_space.cpp
+@@ -2,6 +2,7 @@
+  * Copyright (c) 2022 MerryMage
+  * SPDX-License-Identifier: 0BSD
+  * Modified by libazahar-py, 2026: patch 0020 skips A32GetSetElimination while check_halt_on_memory_access is on (0BSD).
++ * Modified by libazahar-py, 2026: patch 0050 invalidates only the prelude, not the whole code cache (0BSD).
+  */
+ 
+ #include "dynarmic/backend/arm64/a32_address_space.h"
+@@ -363,7 +364,9 @@
+ 
+     prelude_info.end_of_prelude = code.offset();
+ 
+-    mem.invalidate_all();
++    // libazahar-py (patch 0050): only the prelude has been written. invalidate_all() walks the whole 128 MB code cache and
++    // makes every page of it count against the process; each block is invalidated as it is emitted.
++    mem.invalidate(mem.ptr(), prelude_info.end_of_prelude);
+     ProtectCodeMemory();
+ }
+ 

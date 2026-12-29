@@ -61,8 +61,17 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0046-lazpy-old-cores.patch` | an Old 3DS refuses a thread for core 2 or 3 (0xD8E007FD) and a title whose header names one; no new export; in a dev build the fault `core_check` |
 | `0047-lazpy-vram.patch` | HOME in an app that maps no video memory no longer crashes; no new export |
 | `0048-lazpy-cube-sampler.patch` | the first draw after a state load no longer reads past the list of samplers (a crash on a Mac when a cube map was drawn before); no new export |
+| `0049-lazpy-exports-options.patch` | the options and exports of lazpy.10 before their code: `citra_lazpy_stay`, the `hold` value of `citra_lazpy_home`, new files in `citra_libretro/lazpy/` |
+| `0050-lazpy-jit-prelude.patch` | only the JIT's prelude is flushed at a start, not the whole code area (1 GB less memory a copy on a Mac); no new export |
+| `0051-lazpy-upload-buffer.patch` | the texture upload buffer is 64 MB (before: larger, and most of it never used); custom textures keep the old size; no new export |
+| `0053-lazpy-guest-pages.patch` | guest memory comes from mmap or VirtualAlloc, and a state load leaves all-zero pages unwritten; no new export |
+| `0054-lazpy-net-mode.patch` | the network switch: `lazpy_net_mode` (on, off, loopback only) |
+| `0055-lazpy-old3ds.patch` | the Old 3DS model: no ZL, ZR or C-stick through ir:rst, `citra_lazpy_3dsx_memory` holds, no New-3DS-only memory |
+| `0056-lazpy-app-events.patch` | what the program does: exports `lazpy_app_events` (start, end, jump, suspend, resume, crash; 64 rows, not in a state) and `lazpy_running` |
+| `0057-lazpy-stay.patch` | a crash is logged once, not thousands of times; with `citra_lazpy_stay` an end or a crash stops the program's threads and the machine goes on, memory and registers readable |
+| `0058-lazpy-home-hold.patch` | with `citra_lazpy_home=hold` HOME keeps the program suspended until `lazpy_home_resume` or `lazpy_home_close`; the state format grows by one flag, older states still load |
 
-The numbers 0024, 0033 and 0036 are unused, on purpose: no patch is missing.
+The numbers 0024, 0033, 0036 and 0052 are unused, on purpose: no patch is missing.
 
 ### Leaving a part of lazpy.6 out
 

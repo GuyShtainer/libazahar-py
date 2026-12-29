@@ -467,7 +467,7 @@ Licensed GPLv2 or later, as each file.
  _retro_set_environment
  _retro_set_video_refresh
  _retro_set_audio_sample
-@@ -47,3 +48,28 @@
+@@ -47,3 +48,33 @@
  _lazpy_net_take
  _lazpy_net_put
  _lazpy_net_state
@@ -496,3 +496,8 @@ Licensed GPLv2 or later, as each file.
 +_lazpy_draw_list
 +_lazpy_cover_watch
 +_lazpy_busy
++_lazpy_app_events
++_lazpy_running
++_lazpy_home_resume
++_lazpy_home_close
++_lazpy_net_mode

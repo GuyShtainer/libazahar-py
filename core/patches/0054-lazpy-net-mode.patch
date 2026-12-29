@@ -1,0 +1,536 @@
+libazahar-py patch 0054: each copy has its own network switch: on, off or loopback (citra_lazpy_net at boot,
+lazpy_net_mode while it runs). Off: the program is told there is no connection, every lookup, connection, send, receive
+and HTTP request fails, an open one too. Loopback: only 127.0.0.0/8, ::1 and the name localhost; other names are
+refused without asking a name server, and bind() on every address means 127.0.0.1. In mode on the console's own address
+is learnt with a UDP connect, which sends no packet, instead of a TCP connection to a public address. No serialize
+function changes. Licensed GPLv2 or later.
+Applies on top of 0041 and 0049 with fuzz 0.
+
+--- /dev/null
++++ b/src/citra_libretro/lazpy/net_mode.h
+@@ -0,0 +1,27 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0054). What the guest may reach over the host's network.
++
++#pragma once
++
++#include <cstdint>
++
++struct sockaddr;
++
++namespace LazPy {
++
++enum class NetMode : int { On = 0, Off = 1, Loopback = 2 };
++
++NetMode GetNetMode();
++
++/// May the guest connect, bind or send to this address? Loopback mode: 127.0.0.0/8 and ::1 only.
++bool NetAllows(const sockaddr* address);
++
++/// May the guest look up or connect to this name? Loopback mode: "localhost" and loopback addresses in
++/// figures only, so that no name server is asked. A null or empty name is this console itself.
++bool NetAllowsName(const char* name);
++
++/// May the guest go on using this open socket? Off: none. Loopback: none whose peer is elsewhere.
++bool NetAllowsSocket(std::uint64_t socket);
++
++} // namespace LazPy
+--- a/src/citra_libretro/lazpy/net_mode.cpp
++++ b/src/citra_libretro/lazpy/net_mode.cpp
+@@ -1,9 +1,105 @@
+ // Copyright 2026 libazahar-py
+ // Licensed under GPLv2 or any later version
+-// Modified by libazahar-py, 2026: new file (patch 0049). Exports: lazpy_net_mode
+-//
+-// Stub: returns -1. The mode is LazPy::net_mode (hooks.h).
++// Modified by libazahar-py, 2026: new file (patch 0049), the rules of the guest's network (patch 0054).
++// Exports: lazpy_net_mode. The mode is LazPy::net_mode (hooks.h).
+ 
+-extern "C" int lazpy_net_mode(int) {
+-    return -1;
++#include <cstring>
++#include <string>
++
++#ifdef _WIN32
++#include <winsock2.h>
++#include <ws2tcpip.h>
++#else
++#include <arpa/inet.h>
++#include <netinet/in.h>
++#include <sys/socket.h>
++#include <strings.h>
++#endif
++
++#include "citra_libretro/lazpy/hooks.h"
++#include "citra_libretro/lazpy/net_mode.h"
++
++namespace LazPy {
++
++NetMode GetNetMode() {
++    return static_cast<NetMode>(net_mode.load());
+ }
++
++static bool IsLoopback4(const in_addr& address) {
++    return (ntohl(address.s_addr) >> 24) == 127;
++}
++
++static bool IsLoopback6(const in6_addr& address) {
++    return std::memcmp(&address, &in6addr_loopback, sizeof(address)) == 0;
++}
++
++static bool IsLoopback(const sockaddr* address) {
++    if (address->sa_family == AF_INET) {
++        return IsLoopback4(reinterpret_cast<const sockaddr_in*>(address)->sin_addr);
++    }
++    if (address->sa_family == AF_INET6) {
++        return IsLoopback6(reinterpret_cast<const sockaddr_in6*>(address)->sin6_addr);
++    }
++    return false;
++}
++
++bool NetAllows(const sockaddr* address) {
++    const NetMode mode = GetNetMode();
++    return mode == NetMode::On || (mode == NetMode::Loopback && IsLoopback(address));
++}
++
++bool NetAllowsName(const char* name) {
++    const NetMode mode = GetNetMode();
++    if (mode != NetMode::Loopback) {
++        return mode == NetMode::On;
++    }
++    if (name == nullptr || *name == '\0') {
++        return true;
++    }
++    std::string text = name;
++#ifdef _WIN32
++    if (_stricmp(text.c_str(), "localhost") == 0) {
++#else
++    if (strcasecmp(text.c_str(), "localhost") == 0) {
++#endif
++        return true;
++    }
++    if (text.size() > 2 && text.front() == '[' && text.back() == ']') {
++        text = text.substr(1, text.size() - 2);
++    }
++    in_addr four{};
++    in6_addr six{};
++    if (inet_pton(AF_INET, text.c_str(), &four) == 1) {
++        return IsLoopback4(four);
++    }
++    return inet_pton(AF_INET6, text.c_str(), &six) == 1 && IsLoopback6(six);
++}
++
++bool NetAllowsSocket(std::uint64_t socket) {
++    const NetMode mode = GetNetMode();
++    if (mode != NetMode::Loopback) {
++        return mode == NetMode::On;
++    }
++    sockaddr_storage peer{};
++    socklen_t peer_len = sizeof(peer);
++#ifdef _WIN32
++    const auto handle = static_cast<SOCKET>(socket);
++#else
++    const auto handle = static_cast<int>(socket);
++#endif
++    // A socket without a peer is checked at each address it sends to.
++    if (getpeername(handle, reinterpret_cast<sockaddr*>(&peer), &peer_len) != 0) {
++        return true;
++    }
++    return IsLoopback(reinterpret_cast<const sockaddr*>(&peer));
++}
++
++} // namespace LazPy
++
++extern "C" int lazpy_net_mode(int mode) {
++    if (mode < 0 || mode > 2) {
++        return -1;
++    }
++    LazPy::net_mode = mode;
++    return 0;
++}
+--- a/src/core/hle/service/soc/soc_u.cpp
++++ b/src/core/hle/service/soc/soc_u.cpp
+@@ -2,12 +2,14 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: patch 0041 (the answers of a repeated connect).
++// Modified by libazahar-py, 2026: patch 0054 (the guest's network: on, off, loopback).
+ 
+ #include <algorithm>
+ #include <cstring>
+ #include <type_traits>
+ #include <unordered_map>
+ #include <vector>
++#include "citra_libretro/lazpy/net_mode.h"
+ #include "common/archives.h"
+ #include "common/assert.h"
+ #include "common/bit_field.h"
+@@ -289,6 +291,11 @@
+     return gai_error;
+ }
+ 
++// libazahar-py (patch 0054): what a refused address or socket answers.
++static s32 NetRefused() {
++    return TranslateError(ERRNO(ENETUNREACH));
++}
++
+ struct CTRLinger {
+     u32_le l_onoff;
+     u32_le l_linger;
+@@ -893,10 +900,24 @@
+ 
+     auto [sock_addr, sock_addr_len] = CTRSockAddr::ToPlatform(ctr_sock_addr);
+ 
+-    s32 ret = ::bind(holder.socket_fd, reinterpret_cast<sockaddr*>(&sock_addr), sock_addr_len);
++    // libazahar-py (patch 0054): in loopback mode "every address" means this machine only.
++    bool refused = false;
++    if (LazPy::GetNetMode() == LazPy::NetMode::Loopback) {
++        auto* address_in = reinterpret_cast<sockaddr_in*>(&sock_addr);
++        if (sock_addr.ss_family == AF_INET && address_in->sin_addr.s_addr == htonl(INADDR_ANY)) {
++            address_in->sin_addr.s_addr = htonl(INADDR_LOOPBACK);
++        }
++        refused = !LazPy::NetAllows(reinterpret_cast<sockaddr*>(&sock_addr));
++    }
+ 
+-    if (ret != 0)
+-        ret = TranslateError(GET_ERRNO);
++    s32 ret = 0;
++    if (refused) {
++        ret = NetRefused();
++    } else {
++        ret = ::bind(holder.socket_fd, reinterpret_cast<sockaddr*>(&sock_addr), sock_addr_len);
++        if (ret != 0)
++            ret = TranslateError(GET_ERRNO);
++    }
+ 
+     LOG_DEBUG(Service_SOC, "called, pid={}, fd={}, ret={}", pid, socket_handle,
+               static_cast<s32>(ret));
+@@ -954,10 +975,32 @@
+     }
+     SocketHolder& holder = socket_holder_optional->get();
+ 
+-    s32 ret = ::listen(holder.socket_fd, backlog);
+-    if (ret != 0)
+-        ret = TranslateError(GET_ERRNO);
++    // libazahar-py (patch 0054): listen() without bind() would accept from every interface.
++    bool refused = LazPy::GetNetMode() == LazPy::NetMode::Off;
++    if (LazPy::GetNetMode() == LazPy::NetMode::Loopback) {
++        sockaddr_storage local{};
++        socklen_t local_len = sizeof(local);
++        const bool known = ::getsockname(holder.socket_fd, reinterpret_cast<sockaddr*>(&local),
++                                         &local_len) == 0;
++        auto* local_in = reinterpret_cast<sockaddr_in*>(&local);
++        if (known && local.ss_family == AF_INET && local_in->sin_port == 0) {
++            local_in->sin_addr.s_addr = htonl(INADDR_LOOPBACK);
++            refused = ::bind(holder.socket_fd, reinterpret_cast<sockaddr*>(&local),
++                             sizeof(sockaddr_in)) != 0;
++        } else {
++            refused = !known || !LazPy::NetAllows(reinterpret_cast<sockaddr*>(&local));
++        }
++    }
+ 
++    s32 ret = 0;
++    if (refused) {
++        ret = NetRefused();
++    } else {
++        ret = ::listen(holder.socket_fd, backlog);
++        if (ret != 0)
++            ret = TranslateError(GET_ERRNO);
++    }
++
+     LOG_DEBUG(Service_SOC, "called, pid={}, fd={}, ret={}", pid, socket_handle,
+               static_cast<s32>(ret));
+ 
+@@ -1159,21 +1202,27 @@
+                            std::min(input_mapped_buff.GetSize(), static_cast<std::size_t>(len)));
+ 
+     s32 ret = -1;
++    bool refused = false; // libazahar-py (patch 0054)
+     if (addr_len > 0) {
+         CTRSockAddr ctr_dest_addr;
+         std::memcpy(&ctr_dest_addr, dest_addr_buffer.data(),
+                     std::min<size_t>(addr_len, sizeof(ctr_dest_addr)));
+         auto [dest_addr, dest_addr_len] = CTRSockAddr::ToPlatform(ctr_dest_addr);
+-        ret = static_cast<s32>(
++        refused = !LazPy::NetAllows(reinterpret_cast<sockaddr*>(&dest_addr));
++        ret = refused ? -1 : static_cast<s32>(
+             ::sendto(holder.socket_fd, reinterpret_cast<const char*>(input_buff.data()), len, flags,
+                      reinterpret_cast<sockaddr*>(&dest_addr), dest_addr_len));
+     } else {
+-        ret = static_cast<s32>(::sendto(holder.socket_fd,
+-                                        reinterpret_cast<const char*>(input_buff.data()), len,
+-                                        flags, nullptr, 0));
++        refused = !LazPy::NetAllowsSocket(holder.socket_fd);
++        ret = refused ? -1
++                      : static_cast<s32>(::sendto(holder.socket_fd,
++                                                  reinterpret_cast<const char*>(input_buff.data()),
++                                                  len, flags, nullptr, 0));
+     }
+ 
+-    const auto send_error = (ret == SOCKET_ERROR_VALUE) ? GET_ERRNO : 0;
++    const auto send_error = refused                       ? ERRNO(ENETUNREACH)
++                            : (ret == SOCKET_ERROR_VALUE) ? GET_ERRNO
++                                                          : 0;
+ 
+ #ifdef _WIN32
+     if (dont_wait && was_blocking) {
+@@ -1210,21 +1259,27 @@
+ #endif // _WIN32
+ 
+     s32 ret = -1;
++    bool refused = false; // libazahar-py (patch 0054)
+     if (addr_len > 0) {
+         CTRSockAddr ctr_dest_addr;
+         std::memcpy(&ctr_dest_addr, dest_addr_buff,
+                     std::min<size_t>(addr_len, sizeof(ctr_dest_addr)));
+         auto [dest_addr, dest_addr_len] = CTRSockAddr::ToPlatform(ctr_dest_addr);
+-        ret = static_cast<s32>(
++        refused = !LazPy::NetAllows(reinterpret_cast<sockaddr*>(&dest_addr));
++        ret = refused ? -1 : static_cast<s32>(
+             ::sendto(holder.socket_fd, reinterpret_cast<const char*>(input_buff.data()), len, flags,
+                      reinterpret_cast<sockaddr*>(&dest_addr), dest_addr_len));
+     } else {
+-        ret = static_cast<s32>(::sendto(holder.socket_fd,
+-                                        reinterpret_cast<const char*>(input_buff.data()), len,
+-                                        flags, nullptr, 0));
++        refused = !LazPy::NetAllowsSocket(holder.socket_fd);
++        ret = refused ? -1
++                      : static_cast<s32>(::sendto(holder.socket_fd,
++                                                  reinterpret_cast<const char*>(input_buff.data()),
++                                                  len, flags, nullptr, 0));
+     }
+ 
+-    auto send_error = (ret == SOCKET_ERROR_VALUE) ? GET_ERRNO : 0;
++    auto send_error = refused                       ? ERRNO(ENETUNREACH)
++                      : (ret == SOCKET_ERROR_VALUE) ? GET_ERRNO
++                                                    : 0;
+ 
+ #ifdef _WIN32
+     if (dont_wait && was_blocking) {
+@@ -1275,7 +1330,8 @@
+         poll_fd.events = POLLIN; // Check for available data.
+         int res = ::poll(&poll_fd, 1, timeout_ms);
+         // Break if there is any event, error or socket RD shutdown.
+-        if (res != 0 || holder.shutdown_rd) {
++        // libazahar-py (patch 0054): a network switched off ends the wait too.
++        if (res != 0 || holder.shutdown_rd || !LazPy::NetAllowsSocket(holder.socket_fd)) {
+             break;
+         }
+     }
+@@ -1356,6 +1412,12 @@
+             if (async_data->is_blocking) {
+                 RecvBusyWaitForEvent(*async_data->fd_info);
+             }
++            // libazahar-py (patch 0054): off ends open connections.
++            if (!LazPy::NetAllowsSocket(async_data->fd_info->socket_fd)) {
++                async_data->ret = SOCKET_ERROR_VALUE;
++                async_data->recv_error = ERRNO(ENETUNREACH);
++                return 0;
++            }
+             if (async_data->addr_len > 0) {
+                 async_data->ret = static_cast<s32>(::recvfrom(
+                     async_data->fd_info->socket_fd,
+@@ -1472,6 +1534,12 @@
+             if (async_data->is_blocking) {
+                 RecvBusyWaitForEvent(*async_data->fd_info);
+             }
++            // libazahar-py (patch 0054): off ends open connections.
++            if (!LazPy::NetAllowsSocket(async_data->fd_info->socket_fd)) {
++                async_data->ret = SOCKET_ERROR_VALUE;
++                async_data->recv_error = ERRNO(ENETUNREACH);
++                return 0;
++            }
+             if (async_data->addr_len > 0) {
+                 // Only get src adr if input adr available
+                 async_data->ret = static_cast<s32>(::recvfrom(
+@@ -1706,14 +1774,17 @@
+     auto [platform_addr, platform_addr_len] =
+         CTRSockAddr::ToPlatform(*reinterpret_cast<CTRSockAddr*>(addr.data()));
+ 
++    // libazahar-py (patch 0054): a refused lookup asks no name server.
++    const bool refused = !LazPy::NetAllows(reinterpret_cast<sockaddr*>(&platform_addr));
+     struct hostent* result =
+-        ::gethostbyaddr(reinterpret_cast<char*>(&platform_addr), platform_addr_len, type);
++        refused ? nullptr
++                : ::gethostbyaddr(reinterpret_cast<char*>(&platform_addr), platform_addr_len, type);
+ 
+     IPC::RequestBuilder rb = rp.MakeBuilder(2, 2);
+     rb.Push(ResultSuccess);
+     s32 ret;
+     if (!result) {
+-        rb.Push(ret = TranslateError(GET_ERRNO));
++        rb.Push(ret = refused ? NetRefused() : TranslateError(GET_ERRNO));
+     } else {
+         rb.Push(ret = 0);
+         rb.PushStaticBuffer(HostEntToHostByNameData(result), 0);
+@@ -1728,13 +1799,16 @@
+     [[maybe_unused]] u32 out_buf_len = rp.Pop<u32>();
+     auto host_name = rp.PopStaticBuffer();
+ 
+-    struct hostent* result = ::gethostbyname(reinterpret_cast<char*>(host_name.data()));
++    // libazahar-py (patch 0054)
++    const bool refused = !LazPy::NetAllowsName(reinterpret_cast<const char*>(host_name.data()));
++    struct hostent* result =
++        refused ? nullptr : ::gethostbyname(reinterpret_cast<char*>(host_name.data()));
+ 
+     IPC::RequestBuilder rb = rp.MakeBuilder(2, 2);
+     rb.Push(ResultSuccess);
+     s32 ret;
+     if (!result) {
+-        rb.Push(ret = TranslateError(GET_ERRNO));
++        rb.Push(ret = refused ? NetRefused() : TranslateError(GET_ERRNO));
+     } else {
+         rb.Push(ret = 0);
+         rb.PushStaticBuffer(HostEntToHostByNameData(result), 0);
+@@ -1847,6 +1921,13 @@
+                 }
+             }
+ #endif // _WIN32
++            // libazahar-py (patch 0054)
++            if (!LazPy::NetAllows(reinterpret_cast<sockaddr*>(&async_data->input_addr.first))) {
++                async_data->connect_pending = false;
++                async_data->ret = SOCKET_ERROR_VALUE;
++                async_data->connect_error = ERRNO(ENETUNREACH);
++                return 0;
++            }
+             async_data->ret = ::connect(async_data->socket_fd,
+                                         reinterpret_cast<sockaddr*>(&async_data->input_addr.first),
+                                         async_data->input_addr.second);
+@@ -2109,7 +2190,9 @@
+ 
+     s32 ret = -1;
+     addrinfo* out = nullptr;
+-    if (hints_size > 0) {
++    if (!LazPy::NetAllowsName(node_data)) { // libazahar-py (patch 0054)
++        ret = EAI_NONAME;
++    } else if (hints_size > 0) {
+         CTRAddrInfo ctr_hints;
+         std::memcpy(&ctr_hints, hints_buff.data(), hints_size);
+         addrinfo hints = CTRAddrInfo::ToPlatform(ctr_hints);
+@@ -2177,8 +2260,11 @@
+     char* host_data = hostlen > 0 ? reinterpret_cast<char*>(host.data()) : nullptr;
+     char* serv_data = servlen > 0 ? reinterpret_cast<char*>(serv.data()) : nullptr;
+ 
+-    s32 ret = getnameinfo(reinterpret_cast<sockaddr*>(&sa), sa_len, host_data, hostlen, serv_data,
+-                          servlen, flags);
++    // libazahar-py (patch 0054)
++    s32 ret = LazPy::NetAllows(reinterpret_cast<sockaddr*>(&sa))
++                  ? getnameinfo(reinterpret_cast<sockaddr*>(&sa), sa_len, host_data, hostlen,
++                                serv_data, servlen, flags)
++                  : EAI_NONAME;
+     if (ret != 0) {
+ #ifdef _WIN32
+         ret = TranslateGaiError(ret);
+@@ -2320,6 +2406,18 @@
+ }
+ 
+ std::optional<SOC_U::InterfaceInfo> SOC_U::GetDefaultInterfaceInfo() {
++    // libazahar-py (patch 0054): off has no address, loopback has 127.0.0.1; neither asks the host.
++    // The cache holds only what mode "on" found, so a switch needs no clearing.
++    if (LazPy::GetNetMode() == LazPy::NetMode::Off) {
++        return std::nullopt;
++    }
++    if (LazPy::GetNetMode() == LazPy::NetMode::Loopback) {
++        InterfaceInfo local{};
++        local.address = htonl(INADDR_LOOPBACK);
++        local.netmask = htonl(0xFF000000);
++        local.broadcast = htonl(0x7FFFFFFF);
++        return local;
++    }
+     if (this->interface_info_cached) {
+         return InterfaceInfo(this->interface_info);
+     }
+@@ -2333,7 +2431,8 @@
+     socklen_t s_info_len = sizeof(struct sockaddr_in);
+     sockaddr_in s_info;
+ 
+-    if ((sock_fd = ::socket(AF_INET, SOCK_STREAM, 0)) == static_cast<SocketHolder::SOCKET>(-1)) {
++    // libazahar-py (patch 0054): a UDP connect sends no packet and names the same local address.
++    if ((sock_fd = ::socket(AF_INET, SOCK_DGRAM, 0)) == static_cast<SocketHolder::SOCKET>(-1)) {
+         return std::nullopt;
+     }
+ 
+--- a/src/core/hle/service/http/http_c.cpp
++++ b/src/core/hle/service/http/http_c.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: removes the built-in default ClCertA (the ctr-common-1 certificate and key); without the console's own ClCertA file the HTTP service has no client certificate. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: patch 0054 (the guest's network: on, off, loopback). Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <atomic>
+@@ -14,6 +15,7 @@
+ #include <cryptopp/aes.h>
+ #include <cryptopp/modes.h>
+ #include <fmt/format.h>
++#include "citra_libretro/lazpy/net_mode.h"
+ #include "common/archives.h"
+ #include "common/assert.h"
+ #include "common/file_util.h"
+@@ -477,6 +479,13 @@
+ 
+ void Context::MakeRequestNonSSL(httplib::Request& request, const Common::URLInfo& url_info,
+                                 std::vector<Context::RequestHeader>& pending_headers) {
++    // libazahar-py (patch 0054): a refused host ends like a request that could not connect.
++    if (!LazPy::NetAllowsName(url_info.host.c_str())) {
++        state = RequestState::Completed;
++        FinishTransfer();
++        return;
++    }
++
+     httplib::Error error{-1};
+     std::unique_ptr<httplib::Client> client =
+         std::make_unique<httplib::Client>(url_info.host, url_info.port);
+@@ -499,6 +508,13 @@
+ 
+ void Context::MakeRequestSSL(httplib::Request& request, const Common::URLInfo& url_info,
+                              std::vector<Context::RequestHeader>& pending_headers) {
++    // libazahar-py (patch 0054): as in MakeRequestNonSSL.
++    if (!LazPy::NetAllowsName(url_info.host.c_str())) {
++        state = RequestState::Completed;
++        FinishTransfer();
++        return;
++    }
++
+     httplib::Error error{-1};
+     X509* cert = nullptr;
+     EVP_PKEY* key = nullptr;
+--- a/src/core/hle/service/ac/ac.cpp
++++ b/src/core/hle/service/ac/ac.cpp
+@@ -1,8 +1,10 @@
+ // Copyright 2016-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0054 (the guest's network: on, off, loopback). Licensed GPLv2 or later, as this file.
+ 
+ #include <vector>
++#include "citra_libretro/lazpy/net_mode.h"
+ #include "common/archives.h"
+ #include "common/common_types.h"
+ #include "common/logging/log.h"
+@@ -116,7 +118,10 @@
+ 
+     IPC::RequestBuilder rb = rp.MakeBuilder(2, 0);
+     rb.Push(ResultSuccess);
+-    rb.Push<u32>(static_cast<u32>(Status::STATUS_INTERNET));
++    // libazahar-py (patch 0054): off reads as "no connection".
++    rb.Push<u32>(static_cast<u32>(LazPy::GetNetMode() == LazPy::NetMode::Off
++                                      ? Status::STATUS_DISCONNECTED
++                                      : Status::STATUS_INTERNET));
+ }
+ 
+ void Module::Interface::GetWifiStatus(Kernel::HLERequestContext& ctx) {
+@@ -124,7 +129,10 @@
+ 
+     IPC::RequestBuilder rb = rp.MakeBuilder(2, 0);
+     rb.Push(ResultSuccess);
+-    rb.Push<u32>(static_cast<u32>(WifiStatus::STATUS_CONNECTED_SLOT1));
++    // libazahar-py (patch 0054)
++    rb.Push<u32>(static_cast<u32>(LazPy::GetNetMode() == LazPy::NetMode::Off
++                                      ? WifiStatus::STATUS_DISCONNECTED
++                                      : WifiStatus::STATUS_CONNECTED_SLOT1));
+ }
+ 
+ void Module::Interface::GetInfraPriority(Kernel::HLERequestContext& ctx) {
