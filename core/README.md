@@ -70,6 +70,8 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0056-lazpy-app-events.patch` | what the program does: exports `lazpy_app_events` (start, end, jump, suspend, resume, crash; 64 rows, not in a state) and `lazpy_running` |
 | `0057-lazpy-stay.patch` | a crash is logged once, not thousands of times; with `citra_lazpy_stay` an end or a crash stops the program's threads and the machine goes on, memory and registers readable |
 | `0058-lazpy-home-hold.patch` | with `citra_lazpy_home=hold` HOME keeps the program suspended until `lazpy_home_resume` or `lazpy_home_close`; the state format grows by one flag, older states still load |
+| `0059-lazpy-strict-limits.patch` | boot option `citra_lazpy_strict` (off by default): an application is refused past a console's limits of threads, events, mutexes, semaphores and timers; core 1 starts without a processor limit, a thread there is refused until one is set, and the limit does not go back to 0; without the option too, a thread or semaphore that was not made gives its place back; no new export; in a dev build the faults `limit_leak` and `strict_on` |
+| `0060-lazpy-strict-services.patch` | with `citra_lazpy_strict`: an Old 3DS has no `qtm:` services, `srv:IsServiceRegistered` answers, and `svcGetSystemInfo(0x10001)` gives a console's answers; no new export |
 
 The numbers 0024, 0033, 0036 and 0052 are unused, on purpose: no patch is missing.
 
