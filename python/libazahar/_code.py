@@ -56,6 +56,11 @@ class Code:
         self._mark_addrs = [addr for addr, _kind in marks]
         self._mark_kinds = [kind for _addr, kind in marks]
 
+    @property
+    def functions(self) -> List[Function]:
+        """Every function of ``.text``, sorted by start."""
+        return self._functions
+
     def function_at(self, addr: int) -> Optional[Function]:
         """The function that holds ``addr`` (bit 0 ignored), the innermost when one lies inside another, else None."""
         addr &= ~1

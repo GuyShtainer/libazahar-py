@@ -13,6 +13,7 @@ from ._stems import Stems
 from ._unwind import Frame
 from .inputs import Buttons, Circle, CStick, Motion, Touch
 from ._model import MODELS, state_model
+from ._cover import Cover
 from .library import StateLibrary
 from .pool import Pool
 from .memory import Domain, Memory, SearchResults
@@ -28,7 +29,7 @@ __all__ = ["Emulator", "Buttons", "Touch", "Circle", "CStick", "Motion", "RunRes
            "NeedsLazpyCore", "SessionEnded", "SessionNotFound", "HostError", "Pool", "LoadWarning", "SlotTimeout", "TitleInfo", "title_info", "NfcState", "check_tag", "make_test_tag", "Wireless", "WirelessResult", "Hook",
            "Recording", "Instruction", "Frame", "GdbServer", "Rewind",
            "Battery", "Voice", "Texture", "Target", "Voices", "Gpu", "Cheats", "Cheat",
-           "Picture", "Sheet", "DepthImage", "Stems", "StateLibrary", "MODELS", "state_model", "__version__"]
+           "Picture", "Sheet", "DepthImage", "Stems", "StateLibrary", "Cover", "MODELS", "state_model", "__version__"]
 
 
 def __getattr__(name: str):

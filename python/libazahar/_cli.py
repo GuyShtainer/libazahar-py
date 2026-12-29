@@ -870,7 +870,7 @@ def build_parser() -> argparse.ArgumentParser:
     """The argument parser of every command."""
     parser = argparse.ArgumentParser(prog="python -m libazahar", description="A headless, scriptable Azahar (docs/USING.md).")
     parser.add_argument("--version", action="version", version=f"libazahar {__version__}")
-    sub = parser.add_subparsers(dest="command", required=True, metavar="{doctor,run,info,make-test-tag,fetch,live,states}")
+    sub = parser.add_subparsers(dest="command", required=True, metavar="{doctor,run,info,make-test-tag,fetch,live,states,reached}")
     sub.add_parser("doctor", help="check the host, the core, the slots and a 60-frame boot of the test app",
                    description="Print the OS, Python, host and core, the slots in use and a 60-frame boot of the test app. "
                                "Exit 0 when every part works, else 1.")
@@ -962,13 +962,14 @@ def build_parser() -> argparse.ArgumentParser:
                      help="copy SRC to SD path REL, replacing the seed's file (repeatable)")
     run.add_argument("--sd-link", action="append", default=[], metavar="SRC=REL",
                      help="clone or hard-link SRC to SD path REL (repeatable)")
-    from . import _compare_cli, _fetch, _hunt_cli, _library_cli, _speed_cli, live
+    from . import _compare_cli, _cover, _fetch, _hunt_cli, _library_cli, _speed_cli, live
     _fetch.add_parser(sub)
     live.add_parser(sub)
     _library_cli.add_parser(sub)
     _hunt_cli.add_parser(sub)
     _compare_cli.add_parser(sub)
     _speed_cli.add_parser(sub)
+    _cover.add_parser(sub)
     return parser
 
 
@@ -1006,6 +1007,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.command == "compare":
         from . import _compare_cli
         return _compare_cli.command_compare(args)
+    if args.command == "reached":
+        from . import _cover
+        return _cover.command_reached(args)
     if args.command == "speed":
         from . import _speed_cli
         return _speed_cli.command_speed(args)

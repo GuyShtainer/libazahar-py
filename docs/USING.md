@@ -115,7 +115,7 @@ copied and keeps the rest of `sys/` (it refuses an SD folder that is a symlink).
 
 ## 2a. The command line
 
-`python -m libazahar --help` lists these commands (`doctor`, `run`, `info`, `make-test-tag`, `fetch`, `live`, `states`), and each has its own `--help`. Nothing here needs more than the
+`python -m libazahar --help` lists these commands (`doctor`, `run`, `info`, `make-test-tag`, `fetch`, `live`, `states`, and `compare`, `speed`, `hunt` and `reached`, sections 21, 22, 10c and 12w), and each has its own `--help`. Nothing here needs more than the
 standard library. The package declares no console script, so use `python -m libazahar`.
 
 `python -m libazahar doctor` prints the OS, Python, the host library (path and ABI number), the core (path), the slots
@@ -2407,6 +2407,65 @@ with Emulator("app.3dsx", "runs/draws") as emu:
   texture copies, vertices sent one by one, indexed draws on the fast path, geometry-shader draws, more
   than 2048 rows and the empty frame of a 30 frames a second app.
 
+## 12w. Which code ran
+
+`emu.cover` notes which functions of your app ran. A test suite keeps that in one table, and the table answers "which
+tests reach the code I changed?", so that a change can be tried with those tests first. It needs our core lazpy.9 (an
+older one raises `NeedsLazpyCore`), `elf=` with the app's ELF, and the fast CPU mode (the JIT). Source files are known
+only for an ELF built with `-g`.
+
+```python
+with Emulator("app.3dsx", "work", elf="app.elf") as emu:
+    emu.run(120)                          # get to the place under test
+    with emu.cover.record("tests.json", "open the menu"):
+        emu.do("press A 2; wait 30")
+```
+
+- `emu.cover.start()` forgets what ran and notes what runs from then on; `stop()` ends it. `functions()` gives the
+  names of the functions that ran since `start()`; a function that was already running then counts when it runs on.
+  `outside()` gives the addresses of code that ran and is in no function of the ELF, as a code module loaded at run time
+  would be. A state load or a reset keeps what was noted. Not in a `Wireless` link. In a `Pool` each emulator has its own
+  notes.
+- `save(FILE, NAME)` writes the entry of the test `NAME`; `record(FILE, NAME)` is `start()`, the block, `save()`,
+  `stop()`. A block that raises writes nothing. An entry holds the app's sha256, the functions, every source file named
+  in the debug lines of those functions (so code inlined from another file counts) and the number of marks outside.
+  Tests that run side by side may write one table: `FILE.lock` beside it is held while it is written.
+- After every test of the suite has recorded, `libazahar.Cover.full_run("tests.json")` marks the run: the table keeps
+  the list of its tests and of their source files.
+
+A pytest suite does it with one fixture:
+
+```python
+@pytest.fixture
+def emu(request, tmp_path):
+    with Emulator("app.3dsx", tmp_path, elf="app.elf") as emu:
+        with emu.cover.record("tests.json", request.node.name):
+            yield emu
+```
+
+(A test that fails after the `yield` still writes its entry, because pytest does not raise into the fixture: mark the
+full run only after a run that passed.)
+
+```
+python -m libazahar reached tests.json --test NAME             # the functions that the test reached
+python -m libazahar reached tests.json --function NAME         # the tests that reached the function
+git diff --name-only | xargs python -m libazahar reached tests.json --files
+python -m libazahar reached tests.json --never app.elf         # functions of the ELF that no test reached
+```
+
+`--files` takes each test's entry whatever build of the app it was recorded with, so a rebuild does not throw the table
+away. A name matches a file of the table when one is the last parts of the other. It exits 3, with the reason on
+standard error, when the table cannot say and every test has to run: no full run is marked, a test of the marked run has
+no entry, a file is not in the marked run's list, or a file is not C or C++ (a header, assembly, data, or anything
+else). Exit 2: the table, the test or the ELF cannot be read.
+
+What it does not say:
+
+- "Reached" since `start()`, not how often.
+- A module loaded at run time is not in the `.elf`; its code shows only in `outside()`.
+- A change in data, timing or memory layout is not seen. Run the full suite before a release; that also marks the table
+  again.
+
 ## 12. The Gen3D mapping
 
 Rows 1-17 of docs/research/gen3d-harness-needs.md:
@@ -2837,6 +2896,7 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `record(path, *, screens="both", every=1, audio=True, ffmpeg=None, timeout=30.0)` returns a `Recording` (section 12j).
   - `close_lid()`, `open_lid()`, the property `lid`; `set_battery(level=None, *, charging=None, adapter=None)`, `battery`; `press_power()`; `set_slider(value)`, `slider`; `set_steps(total, *, per_hour=0)`; `cycles`; all need core lazpy.6 (section 12o; from 1.8.0).
   - `voices`, `gpu` (section 12p) and `cheats` (section 14a): core lazpy.6; from 1.8.0.
+  - `cover`: `start()`, `stop()`, `functions()`, `outside()`, `save(file, name)`, `record(file, name)`; core lazpy.9 (section 12w; from 1.15.0). `libazahar.Cover.full_run(file)` needs no emulator.
   - `set_camera(picture, which="all")`: the picture the guest's cameras show from now on, None is black (section 12e).
   - `nfc_place(tag)`; `nfc_remove()` and `nfc_read()` return the tag's bytes; `nfc_state()` returns an `NfcState`; `nfc_wait_searching(max_frames=600)` runs until the guest searches and returns the frames it ran (section 12f). They and `set_camera` need core lazpy.5.
   - `set_input(buttons, touch, circle, cstick, motion)`, `set_keys(raw)`: change the held input now. `motion=Motion(...)` sets the held sensors (section 6b).
@@ -2920,6 +2980,8 @@ Live sessions (section 2b; `from libazahar import live`, a lazy import; `Session
 
 Command line (section 2a):
 - `python -m libazahar doctor` and `python -m libazahar run APP (--frames N | --steps TEXT|@FILE) [--inputs FILE] [--shot F ...] [--state P] [--save P] [--leave-links-out] [--fixed-ids] [--json] [--workdir DIR] [--sd-seed DIR] [--timeout S] [--elf PATH] [--watch TARGET:WORDS ...] [--watch-every N] [--camera [WHICH=]FILE ...] [--camera-at FRAME:[WHICH=]FILE|none ...] [--nfc FILE] [--nfc-at FRAME:FILE|none ...] [--nfc-out FILE] [--set FRAME:KEY=VALUE ...] [--record FILE] [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--calls [services]]` (`--calls` from 1.9.0); `python -m libazahar make-test-tag OUT [--serial N] [--name TEXT] [--character N] [--app-id N]`. All take `--help`. The module `libazahar._cli` is private; the commands, their flags, the `--json` keys (`ok`, `exit_code`, `workdir`, `result`, `saved`, `save_dir` (from 1.8.0), `calls_path` (with `--calls`, from 1.9.0), `error`) and the exit codes of section 3 are the promise.
+
+- `python -m libazahar reached FILE (--test NAME | --function NAME | --files [F ...] | --never ELF)`: section 12w; no emulator (from 1.15.0).
 
 ## 21. Two builds side by side: `compare`
 

@@ -16,7 +16,7 @@ from array import array
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import (_abi, _appfile, _args, _calls, _cfg, _cheats, _controls, _links, _model, _net_router, _paths, _rewind,
+from . import (_abi, _appfile, _args, _calls, _cfg, _cheats, _controls, _cover, _links, _model, _net_router, _paths, _rewind,
                _slots, _split, _wav, elf as _elf, images)
 from ._client import Wait, WorkerClient, reap_process
 from ._live_sd import check_rel
@@ -1871,6 +1871,12 @@ class Emulator:
         """The call log: ``watch()``, ``last(n)``, ``waiting()``. The last two only read files, so they also work after
         the emulator has ended. Allowed in a Wireless link and inside a callback."""
         return _calls.Calls(self._control, self._workdir)
+
+    @property
+    def cover(self) -> _cover.Cover:
+        """Which functions of the app ran: ``start()``, ``functions()``, ``save(file, test)``, ``record(file, test)``.
+        Needs ``elf=`` and core lazpy.9. StateError in a Wireless link; allowed inside a callback."""
+        return _cover.Cover(self)
 
     @property
     def cheats(self) -> _controls.Cheats:
