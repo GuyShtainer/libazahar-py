@@ -1,0 +1,28 @@
+libazahar-py patch 0048: a crash in the first draw after a state load, Vulkan only. For a texture unit that is off but was
+last set to a cube map, the renderer took the null sampler by the number of the null cube surface (1). There is one null
+sampler (0); number 1 is the first real one, and a load starts a new renderer that has none yet, so it read past the end of
+the list and gave the driver what it found there. No serialize function changes.
+Licensed GPLv2 or later.
+Applies on the stock file with fuzz 0.
+
+--- a/src/video_core/renderer_vulkan/vk_rasterizer.cpp
++++ b/src/video_core/renderer_vulkan/vk_rasterizer.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: patch 0030 (hooks for the texture and render target list).
++// Modified by libazahar-py, 2026: patch 0048 (the null sampler of a cube texture). Licensed GPLv2 or later, as this file.
+ 
+ #include "citra_libretro/lazpy/textures.h"
+ #include "common/alignment.h"
+@@ -645,7 +646,9 @@ void RasterizerVulkan::SyncTextureUnits(const Framebuffer* framebuffer) {
+             case TextureType::TextureCube:
+             case TextureType::ShadowCube: {
+                 Surface& null_surface = res_cache.GetSurface(VideoCore::NULL_SURFACE_CUBE_ID);
+-                const Sampler& null_sampler = res_cache.GetSampler(VideoCore::NULL_SURFACE_CUBE_ID);
++                // libazahar-py (patch 0048): there is one null sampler. The surface's number 1 names a slot that
++                // is empty until the first real sampler, so the first draw after a state load read past the end.
++                const Sampler& null_sampler = res_cache.GetSampler(VideoCore::NULL_SAMPLER_ID);
+                 update_queue.AddImageSampler(texture_set, texture_index, 0,
+                                              null_surface.ImageView(), null_sampler.Handle());
+                 break;
