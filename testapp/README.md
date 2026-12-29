@@ -7,6 +7,31 @@ Explorer keys (laz-4100; without them nothing changes):
 - `load=N` (1..100000): every frame N thousand rounds of plain arithmetic (xorshift, the result kept so the compiler cannot drop it).
 - `fast=1`: `osSetSpeedupEnable(true)` at start.
 
+## control.txt
+One `key=value` a line, at most 16 lines of at most 64 bytes. A bad line is skipped and logged as `control error line=N`.
+
+Basic keys:
+- `draw=2d|3d` (default 2d).
+- `break_at=F`: `svcBreak` at frame F (log `break f=F v=...`); the app goes on if the system lets it.
+- `exit_at=F`: the app leaves after frame F (log `exit f=F v=...`).
+- `ready_at=F`: one event line at frame F.
+- `boot_frames=N` (1..10000): N frames of busy boot before the frame loop, then a `booted` line.
+- `home=1`: HOME is not allowed; a press is logged as `home_rejected=1 frame=N`. `home=2`: HOME is allowed; an APT hook logs `suspend frame=N` and `restore frame=N`.
+- `bp=1`: at frame 120 the app calls its breakpoint targets (ARM, Thumb, a system-call site, a loop) and logs a `bp` line. `bp=2`: also a thread on core 1 that calls its own target every 10 frames while the main thread spins at frame 130.
+- `hang=N`: see the call-log keys below (it needs `home`, `bp`, `watch` or `sys`).
+
+Keys that fail on purpose or add load (they need no other key; without them the app draws and logs what it did):
+- `abort=F` (1..1000000): at frame F the log gets `abort frame=F`, then `crash_abort` reads address 0.
+- `undef=F` (1..1000000): `undef frame=F`, then `crash_undef` runs an undefined instruction. With both on one frame the read comes first.
+- `spin=F` (1..1000000): `spin frame=F`, then the main thread loops for ever in `spin_forever`; no further frame.
+- `uploads=N` (1..16): N textures of 512 x 512 RGBA8, every word rewritten and flushed each frame, each drawn 64 x 64 on the top screen. It turns `draw=3d` on. It is slow on purpose: an app frame takes more than one VBlank.
+- `jump=F:TITLEID` (16 hex digits): at frame F the log gets `jump frame=F`, the app asks APT to start that SD title and leaves.
+
+## log.txt
+The first line is `start addr_global=0x... addr_heap=0x... size=32 mode=2d|3d break_at=N exit_at=N ready_at=N boot_frames=N hooks=a,b,...`: the addresses of the two copies of the frame record, its size, and the keys that are on beyond those four and `draw`.
+
+Each frame writes `f=... v=... s=... t=... k=... tx=... ty=... td=... cx=... cy=...`: the app's frame number, the VBlank count, the system tick, `osGetTime` in milliseconds, the held keys (hex), the touch position, whether the screen is touched, and the circle pad.
+
 Build variants of the same source, `make -C testapp VARIANT=...`, each to its own files:
 - `shift` (`build/testapp-shift.3dsx`): after every 50th frame the loop lets one VBlank pass, so the frame counter falls behind the plain app's.
 - `changed` (`build/testapp-changed.3dsx`): **the cube quad** (`draw=3d` with `cube=1`) is 20 pixels further right (x 60..124, not 40..104). Nothing else differs.
