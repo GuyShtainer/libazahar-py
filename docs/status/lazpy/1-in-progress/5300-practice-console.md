@@ -61,3 +61,6 @@ version, then its run on three. An emulator pass is never a hardware pass.
   practice-console, live-session and boot tests "827 passed" with one old test corrected (inject now needs a frame first). The trial cores for Windows and Linux build (runs 52621945033, 52621949259); nothing ran on them yet.
 - 2026-12-30 00:33 L4's last part is joined (53-int is 9a4834fb): the guide for lazpy.10 (8180 bytes), the test app's `jump=` asks for the jump itself, a held HOME on an old core names lazpy.10. Tests of what it touches: 42 passed, and 6 of 6
   after the lazpy.8 and lazpy.9 states were made again (a state belongs to one build of the test app; make them again after each change of it).
+- 2026-12-30 00:35 newcomer test (`runs/p53/53-new/report.md`): 11 of 11 tasks reached, 16.8 KB read (the guide and the test app's README; the plan's limit was 12 KB), one wrong turn caused by the guide. For the fix round:
+  guide: "Faults on purpose" needs a session started with `--keep`/`--stay` (`where` after a crash gave exit 14), a crash backtrace needs `--stay`, how to see no progress in a hang, `load-state` runs 1 frame and
+  `resume` 10, `net NAME on` gives the network back, how control.txt gets on the card, the log path is the app's own. Code: `live status` has no field for the network mode; `live list` once showed frames 0 after 120.

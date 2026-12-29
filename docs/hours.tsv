@@ -1068,3 +1068,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-30	practice console L3, second part: app events, held HOME, network from the command line	phase-53	ac96735b76cfee8c3	sonnet	build	build	00:07	00:22	0.24	duration
 2026-12-30	release 1.15.0 after publishing: live checks, branches, page; joining the last lanes, test doubles	phase-53	main	opus	main	process	00:00	00:28	0.47	date
 2026-12-30	practice console L4, last part: guide for lazpy.10, jump key	phase-53	a4b21d8763ae7b72a	sonnet	build	build	00:27	00:31	0.08	duration
+2026-12-30	newcomer test of the agent guide	phase-53	a586df8ffb4ef6afc	sonnet	measure	build	00:32	00:35	0.05	duration
