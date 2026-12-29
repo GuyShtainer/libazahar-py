@@ -10,6 +10,11 @@
 test_exact_inputs_live.py::* => ^needs_core: .*is missing \(set LAZ_CORE_OLD to a lazpy\.2 core\).*LAZ_OPTIONAL_INPUTS names old_core
 test_state_cores_live.py::* => ^needs_core: .*is missing \(set LAZ_CORE_OLD6 to the kept lazpy\.6 core\).*LAZ_OPTIONAL_INPUTS names old6_core
 
+# no lazpy.4 core on a runner
+test_p16_live_live.py::test_t15_an_older_core_refuses_and_the_session_lives_on => ^needs_core: .*is missing \(set LAZ_CORE_OLD4 to the kept lazpy\.4 core\).*LAZ_OPTIONAL_INPUTS names old4_core
+test_p16_state_paths_live.py::test_s3_a_lazpy4_state_follows_too => ^needs_core: .*is missing \(set LAZ_CORE_OLD4 to the kept lazpy\.4 core\).*LAZ_OPTIONAL_INPUTS names old4_core
+test_p16_wireless_live.py::test_n8_a_copy_that_never_joined_runs_as_on_the_core_before => ^needs_core: .*is missing \(set LAZ_CORE_OLD4 to the kept lazpy\.4 core\).*LAZ_OPTIONAL_INPUTS names old4_core
+
 # no stock Azahar core
 test_c_checks.py::test_c4_debug_text_needs_our_core => ^needs_core: set LAZ_STOCK_CORE to Azahar's own core
 test_memory_live.py::test_m5_stock_core_refuses => ^needs_core: set LAZ_STOCK_CORE to Azahar's own core
