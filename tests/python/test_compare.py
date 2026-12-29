@@ -65,6 +65,13 @@ def test_start_shift() -> None:
     assert _compare.start_shift(static, static) == 0
 
 
+def test_first_frame() -> None:
+    old = dataclasses.replace(look(), digests=("a",) * 100, cells=(cells(),) * 100)
+    new = dataclasses.replace(old, digests=("a",) * 40 + ("b",) * 60,
+                              cells=(cells(),) * 40 + (cells(range(8)),) * 60)
+    assert _compare.first_frame(old, new) == 41 and _compare.first_frame(old, old) is None
+
+
 def test_a_start_that_does_not_fit() -> None:
     old = dataclasses.replace(look(), digests=("a",) * 90, cells=(cells(),) * 90)
     new = dataclasses.replace(look(), digests=("b",) * 90, cells=(cells(range(60)),) * 90)

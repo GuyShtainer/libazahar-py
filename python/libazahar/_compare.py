@@ -7,7 +7,7 @@ from __future__ import annotations
 from typing import List, Optional, Sequence, Tuple
 
 from . import _screens
-from ._scene import Look, Scene
+from ._scene import WINDOW, Look, Scene
 
 DIFFER_FROM = 8         # of 255: two cells differ from this much on (the start check uses _screens' 32)
 CELLS_ALLOWED = 3       # this many differing cells are still the same picture
@@ -66,8 +66,8 @@ def start_shift(old: Look, new: Look) -> Optional[int]:
     -SHIFT_MAX..SHIFT_MAX for which the newer build's frame ``t + s`` fits the older's frame ``t`` best, or None when
     even the best one differs in more than 10 % of the older build's still cells (``_screens.SAME_SHARE``).
 
-    ``s`` > 0: the newer build is ``s`` frames later, so the older one waits ``s`` frames; ``s`` < 0: the newer one
-    waits ``-s``."""
+    ``s`` > 0: the newer build is ``s`` frames behind (it shows the older one's picture ``s`` frames later), so the
+    newer one waits ``s`` frames before its pieces; ``s`` < 0: the older one waits ``-s``."""
     first = SHIFT_MAX                           # index of the older build's first fitted frame
     window = range(first, first + START_WINDOW)
     still = _still([old.cells[t] for t in window], _screens.COLOUR_APART + 1)
@@ -87,6 +87,19 @@ def start_shift(old: Look, new: Look) -> Optional[int]:
     matches, apart, _, shift = min(score(s) for s in range(-SHIFT_MAX, SHIFT_MAX + 1))
     share = apart / max(sum(still) * START_WINDOW, 1)
     return shift if share <= _screens.SAME_SHARE else None
+
+
+def first_frame(old: Look, new: Look, differ_from: int = DIFFER_FROM,
+                allowed: int = CELLS_ALLOWED) -> Optional[int]:
+    """Two looks that kept every frame up to the same one: the first frame of the piece that differs, or None.
+
+    The cells that hold still are those of the last ``WINDOW`` frames, as in the verdict."""
+    still = [a and b for a, b in zip(_still(old.cells[-WINDOW:], differ_from), _still(new.cells[-WINDOW:], differ_from))]
+    for index, (a, b) in enumerate(zip(old.cells, new.cells)):
+        if old.digests[index] != new.digests[index] \
+                and sum(m and s for m, s in zip(_differs(a, b, differ_from), still)) > allowed:
+            return old.frame - len(old.digests) + 1 + index
+    return None
 
 
 def where(cells: Sequence[int]) -> str:
