@@ -9,15 +9,21 @@ Unofficial: not affiliated with or endorsed by the Azahar project. Report libaza
 ## Free to use, free to change
 
 Use libazahar-py for whatever you like, and change it however you like. It is open source, and you do not need to ask.
+It is made for testing 3DS homebrew: it has no console keys and does not run encrypted titles.
 
 If it helped you develop something, I would like a credit, for example in your README or on your credits screen. This is a
 request, not a condition of the licence. A line you can copy:
 
 > Developed with the help of [libazahar-py](https://github.com/GuyShtainer/libazahar-py) by Guy Shtainer.
 
-GitHub's "Cite this repository" button gives the same as a citation. The licence is GPLv3 (`LICENSE`). Using or changing
-libazahar-py for yourself asks nothing of you. If you pass libazahar-py on, changed or not, give its source with it under the
-same licence and keep its notices. An app that you only test with it keeps the licence you choose.
+GitHub's "Cite this repository" button gives the same as a citation.
+
+The licence is GPLv3 or later (`LICENSE`). If you use or change libazahar-py only for yourself, the licence asks nothing of you.
+If you pass it on, changed or not, GPLv3 applies: include or offer its full source, include the licence, keep the notices, and
+say that you changed it and when. An app that you only test with it keeps the licence you choose. If you pass on a script that
+imports libazahar-py, or an app that contains parts of it, that script or app must follow GPLv3 too. The prebuilt cores are
+under GPLv3 too. They contain code of Azahar and other projects, so keep the notices that come with them (`NOTICES.md`).
+`LICENSE` has the exact terms; this is only a summary.
 
 ## Status
 
@@ -255,14 +261,14 @@ puts our core). After building it yourself, set `LAZ_CORE=build-core/azahar_lazp
 
 ## Licence and credits
 
-libazahar-py is GPLv3 (`LICENSE`). Azahar (GPLv2 or later) is by the Azahar and Citra teams. Our patched core binaries (macOS, Windows and Linux) are
+libazahar-py is GPLv3 or later (`LICENSE`). Azahar (GPLv2 or later) is by the Azahar and Citra teams. Our patched core binaries (macOS, Windows and Linux) are
 distributed under GPLv3, with their complete source on the release page. MoltenVK (Apache-2.0) is downloaded by
 `fetch.sh` or `python -m libazahar fetch` from its upstream, never included; the libretro headers are MIT. `NOTICES.md` lists every component in the
 core. The idea and the name come from libmgba-py.
 
 ## Legal
 
-Homebrew only. This repository and its releases contain no ROMs, game data, Nintendo system files, NAND data, console keys, Nintendo
+Made for 3DS homebrew only. This repository and its releases contain no ROMs, game data, Nintendo system files, NAND data, console keys, Nintendo
 certificates or encrypted titles. Our core is built without Azahar's built-in key data and default HTTP client certificate, and it loads no keys.
 Nintendo 3DS is a trademark of Nintendo; this project is not affiliated with or endorsed by Nintendo or by the Azahar
 project.

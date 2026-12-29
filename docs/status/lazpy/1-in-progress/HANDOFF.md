@@ -7,11 +7,10 @@ As of: 2026-12-29 21:00 (main loop; v1.14.0 is public, tag on 30c81f78, macOS an
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-4500, laz-4900: the review's fixes, core and Python, new Mac core | .claude/worktrees/51-core | a5f87151a1fcc3bd9 | runs/p51/fix/report.md is written |
-| laz-5100: legal check of the credit wording (read-only) | main | a5ae135c6eb695d32 | it answers |
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.
-1. laz-5100: the text is in README, CITATION.cff and USING.md; put in what the legal check asks for, then close the item. It goes public with the 1.15.0 push.
+1. laz-5100: text done and legally checked. After the 1.15.0 push: see that GitHub shows "Cite this repository", then close the item.
 2. laz-500: an open ask of a user goes first, if one came in (its item file). None is open now.
 3. laz-4500, laz-4900: the review's fixes. It runs; read its report, merge 51-core. Brief: runs/p51/briefs/51-fix.md (one core fix, two in Python, guide text; docs/reviews/p51-as-built.md). The verdict was "ship with changes", no blocker.
 4. Build core lazpy.9 again with that fix: the Mac in an own tree (LAZ_ROOT, never the main checkout's build-core/), Windows and Linux on GitHub from branch 51-core, as runs 52505297750 and 52505302438. The files in runs/p51/core9 and runs/p51/ci are from before the fix.
@@ -21,7 +20,6 @@ Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's t
 8. laz-1900: M1, how long a saved state takes on a quiet Mac; nothing waits for it, take it with the next speed run.
 
 ## Waiting on Guy (only what blocks a step above)
-- Progress page not republished since before 2026-12-29 (the publish was refused, "needs its own approval"): his yes, then `~/.claude/bin/republish.sh --apply --overwrite docs/progress.html` with the URL in docs/status/README.md. The committed page is current.
 - PyPI and TestPyPI accounts and a few GitHub clicks, about 15 minutes; it holds back only pip install. The steps: `docs/plans/phase-43.md` section 4, to be sent with the RealSteps skill.
 
 ## Pointers
