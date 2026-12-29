@@ -157,7 +157,8 @@ logs probably means the graphics card's shared memory (BAR1) is full: stop a cop
   lazpy_net_state (0023): 21 in all.
 - CI: test-windows.yml runs on push. test.yml, macos-live.yml and core-win64.yml run only on manual dispatch.
 
-The end-to-end checks, each as a user meets the feature. Phase 16 holds all 40 (10 minutes under load, under the Mac
+- CI: test-windows.yml runs on push. test.yml, macos-live.yml, core-win64.yml, test-linux.yml, core-linux.yml, host-bin.yml
+  and linux-released.yml (the released Linux files in Debian 13, Fedora 45 and Ubuntu 24.04) run only on manual dispatch.
 lock, needs core lazpy.5 and the four test apps in build/):
 ```
 nice -n 10 python3 tests/p11_e2e.py --phase 16 --core build-core/azahar_lazpy_libretro.dylib --out runs/e2e-16
