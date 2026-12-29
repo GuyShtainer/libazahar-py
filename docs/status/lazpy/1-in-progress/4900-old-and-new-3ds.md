@@ -24,6 +24,7 @@ One plain setting for the console: the Old 3DS has 2 cores and less memory; the 
 - 2026-12-29 07:39 the final plan is filed (`docs/plans/phase-49.md`); roadmap 6 and the plans 41, 42 and 46 follow it. Part A starts (lane 49-a).
 - 2026-12-29 08:01 part A merged (lane tip 014b1488; report runs/p41/49-a-report.md). Fast suite 1290 + 648 passed, one expected value (live protocol 11 → 12) fixed and its file green again; live 10 passed. Measured: memory byte 2 on Old, 6 on New; a state unpacks to 164,293,407 bytes on Old, 302,738,595 on New. Four planted faults red. Not shown: Windows, Linux, real hardware, an app that uses core 2.
 - 2026-12-29 08:02 by hand on the real core: `run` as old and as new, a state of the other console refused (exit 13), `states make` as old, `hunt` on both. All as planned (runs/p41/49-hand.run).
+- 2026-12-29 11:59 part 1 is public in v1.14.0 (tag on 30c81f78). Next: step C1 of phase 49, on the PC, with the cube map fix.
 
 ## Pointers
 - Plan: `docs/plans/phase-49.md`

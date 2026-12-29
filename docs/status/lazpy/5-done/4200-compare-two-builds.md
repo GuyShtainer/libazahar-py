@@ -20,6 +20,7 @@ Gate G2 of the plan (430 pieces, no false report, the planted change found), the
 - 2026-12-29 09:36 decision: **the fallback of plan section 4**. `compare` gives no verdict and always exits 0; it plays each library state's own steps and `--steps` files on both builds and shows them side by side, most differing cells first, titled "look at these", with the counters.
 - 2026-12-29 10:06 `compare` without a verdict merged (4143a3c8, 0c92b256). Lane gate on the joined code: 1965 passed, 23 skipped; live 63 passed; the planted faults C1 (three) and C2 all red. Not tried as a command on the two real apps, nor on Windows and Linux by hand. Report runs/p41/42-a-report.md.
 - 2026-12-29 10:11 by hand on the Mac, `compare` as a command on two builds of both real apps, two places each: exit 0, every place fitted, 0 cells differ (runs/p41/hand-cs).
+- 2026-12-29 11:59 public in v1.14.0 (tag on 30c81f78). `compare` shows pictures and gives no verdict (the plan's fallback).
 
 ## Pointers
 - Plan: `docs/plans/phase-42.md`

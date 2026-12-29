@@ -1,6 +1,6 @@
 # libazahar-py status
 
-As of 2026-12-29. v1.13.0 is the published release (laz-4000); v1.14.0 is in preparation, not published yet (laz-5000). The 1.6.0 items below are
+As of 2026-12-29. v1.14.0 is the published release (laz-5000). The 1.6.0 items below are
 the phase 15 and 16 work (laz-1500, laz-1600). The 1.5.0 items are
 the phase 10 to 13 work (laz-1000 to laz-1300); the 1.4.0 lines (phase 9, laz-901 to laz-912) stay below. The lines for
 v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the Python layer are as in v1.2.0; the items new in 1.3.0
@@ -11,7 +11,7 @@ about 1.14.0, 1.13.0, 1.12.0, 1.11.0, 1.10.0, 1.9.0, 1.8.0 and 1.7.0; they say f
 
 ## New in 1.14.0
 
-In preparation (laz-5000; `docs/USING.md` sections 1, 10c, 10d, 21 and 22; core lazpy.8 and host ABI 13 as in 1.13.0, live protocol 12).
+Published in v1.14.0 (laz-5000; `docs/USING.md` sections 1, 10c, 10d, 21 and 22; core lazpy.8 and host ABI 13 as in 1.13.0, live protocol 12).
 The macOS and Windows cores are the files of v1.10.0; the lines below ran with them.
 - The map of screens, `hunt --map` (laz-4100): a by-product of the hunt. A trial of a smarter explorer found no more screens than
   plain random play, so there is none.
@@ -22,6 +22,7 @@ The macOS and Windows cores are the files of v1.10.0; the lines below ran with t
 - Linux x86-64 files (laz-4700): built, loaded and leak checked by GitHub; the release's kind of files gave equal pictures on Ubuntu 24.04,
   Debian 13 and Fedora 45 with software Vulkan. No real graphics card, no Linux desktop, and several copies at once (`Pool`) not tried.
 - The pip package (laz-4300) holds no binaries.
+- Checked on the release files: a fresh install on a Mac; on a Windows PC the full suite, 2237 passed and one comparison test failed because the PC lacked two test apps, and with them it passed; a state saved by 1.13.0 loads on both; then installed from GitHub on both.
 - Not tried: a real 3DS.
 
 ## New in 1.13.0

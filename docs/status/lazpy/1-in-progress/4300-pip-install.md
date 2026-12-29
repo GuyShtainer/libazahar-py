@@ -20,6 +20,7 @@ The plan's P gates, a clean legal audit, then TestPyPI and PyPI. Guy makes the a
 - Not shown yet: the workflow itself (never run), any upload. Before the first upload: the legal audit of wheel, sdist and page text.
 - 2026-12-29 07:38 the wheel on the Windows PC: install, fetch, doctor with a 60-frame boot (RTX 3060) ok. Two fetches at once: one failed with WinError 5, because Windows refuses to replace a small note file the other fetch is reading. 2026-12-29 07:39 fixed with a test that is red on the old code's behaviour; second try 07:40 passed whole: two fetches at once, a third, doctor with a boot.
 - 2026-12-29 the replace alone under load on the PC, two writers and two readers for 12 s: before 547 of 602 refused, now 0 of 1141 (runs/p41/43-race.run).
+- 2026-12-29 11:59 the code is public in v1.14.0 (tag on 30c81f78). Left: rebuild the wheel and compare it with the audited one, then the accounts, TestPyPI, PyPI.
 
 ## Pointers
 - Plan: `docs/plans/phase-43.md`
