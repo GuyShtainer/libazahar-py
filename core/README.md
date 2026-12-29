@@ -74,6 +74,7 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0060-lazpy-strict-services.patch` | with `citra_lazpy_strict`: an Old 3DS has no `qtm:` services, `srv:IsServiceRegistered` answers, and `svcGetSystemInfo(0x10001)` gives a console's answers; no new export |
 | `0061-lazpy-sd-card-times.patch` | boot option `citra_lazpy_sd_times` (off by default): opening, reading and writing files of the SD card's own archives take a console's times, on the calling thread; a write now waits; no new field in a state |
 | `0062-lazpy-draw-order.patch` | the finished signals of drawing commands queue up: with a cost set, one is due that long after the last drawing signal still pending; no cost set, nothing changes; no new field in a state |
+| `0063-lazpy-draw-times.patch` | boot option `citra_lazpy_draw_times` (off by default): fills, screen copies, tiling copies and command lists take about a New 3DS's measured time, at both clocks; DMA and texture copies cost nothing; no new export |
 
 The numbers 0024, 0033, 0036 and 0052 are unused, on purpose: no patch is missing.
 

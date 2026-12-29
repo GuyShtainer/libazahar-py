@@ -1,0 +1,241 @@
+Modified by libazahar-py, 2026. GPLv2 or later, as Azahar.
+
+Drawing times. With the boot option citra_lazpy_draw_times (off by default) a drawing command takes about as long as
+one New 3DS measured, at 268 MHz and with the 804 MHz mode: a memory fill per byte, a copy to the screen per pixel and
+a fixed part, a copy into tiled form per pixel, a command list a fixed part and per triangle and per draw call. A DMA
+copy and a texture copy were not measured and cost nothing, but keep their place in the line (patch 0062). Whole
+thousandths of a tick, no floating point, one rounding per command, every cost from the guest's own request. Texture
+size, layers, shader work, vertices sent one by one and geometry shader triangles are not counted: a frame that fills
+the screen several times over takes far less here than on a console.
+
+--- a/src/citra_libretro/core_settings.cpp
++++ b/src/citra_libretro/core_settings.cpp
+@@ -6,6 +6,7 @@
+ // Modified by libazahar-py, 2026: patch 0049 (the value hold of citra_lazpy_home; the boot options citra_lazpy_stay, citra_lazpy_3dsx_memory and citra_lazpy_net). Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0059), 2026: the boot option citra_lazpy_strict. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0061), 2026: the boot option citra_lazpy_sd_times. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0063), 2026: the boot option citra_lazpy_draw_times. Licensed GPLv2 or later, as this file.
+ 
+ #include <boost/hana/string.hpp>
+ 
+@@ -71,6 +72,7 @@
+ static constexpr const char* lazpy_net = "citra_lazpy_net"; // libazahar-py patch 0049, not an Azahar setting
+ static constexpr const char* lazpy_strict = "citra_lazpy_strict"; // libazahar-py patch 0059, not an Azahar setting
+ static constexpr const char* lazpy_sd_times = "citra_lazpy_sd_times"; // libazahar-py patch 0061, not an Azahar setting
++static constexpr const char* lazpy_draw_times = "citra_lazpy_draw_times"; // libazahar-py patch 0063, not an Azahar setting
+ } // namespace system
+ 
+ namespace audio {
+@@ -914,6 +916,21 @@
+         "off"
+     },
+     {
++        config::system::lazpy_draw_times,
++        "Drawing Times (libazahar-py)",
++        "Drawing Times",
++        "Boot option, off or on. On: clears, screen copies and command lists take about as long as on a New 3DS, one "
++        "after another. Texture size and layers are not counted.",
++        nullptr,
++        config::category::system,
++        {
++            { "off", "Off" },
++            { "on", "On" },
++            { nullptr, nullptr }
++        },
++        "off"
++    },
++    {
+         config::system::lazpy_stay,
+         "Stay After The End (libazahar-py)",
+         "Stay After The End",
+@@ -1394,6 +1411,8 @@
+                         LAZPY_FAULT(strict_on);
+         LazPy::sd_times = LibRetro::FetchVariable(config::system::lazpy_sd_times, "off") == "on" ||
+                           LAZPY_FAULT(sd_on); // patch 0061
++        LazPy::draw_times = LibRetro::FetchVariable(config::system::lazpy_draw_times, "off") == "on" ||
++                            LAZPY_FAULT(draw_on); // patch 0063
+         LazPy::stay = LibRetro::FetchVariable(config::system::lazpy_stay, "off") == "on"; // patch 0049
+         const std::string memory = LibRetro::FetchVariable(config::system::lazpy_3dsx_memory, "default");
+         LazPy::threedsx_memory_mb = memory == "default" ? 0 : std::stoi(memory);
+--- a/src/citra_libretro/lazpy/hooks.h
++++ b/src/citra_libretro/lazpy/hooks.h
+@@ -4,12 +4,16 @@
+ // Modified by libazahar-py (patch 0059), 2026: the option citra_lazpy_strict. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0061), 2026: the option citra_lazpy_sd_times. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0062), 2026: the cost of a drawing command. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0063), 2026: the option citra_lazpy_draw_times. Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
+ #include <atomic>
++#include <chrono>
+ #include <cstdint>
+ 
++#include "citra_libretro/lazpy/fault.h"
++
+ namespace Core {
+ class System;
+ } // namespace Core
+@@ -48,6 +52,22 @@
+ };
+ inline DrawCost draw_cost;
+ 
++// Boot option citra_lazpy_draw_times (patch 0063): drawing commands take a console's times. A state does not record it.
++inline bool draw_times = false;
++
++// Says what the drawing command whose signal comes next costs, in thousandths of a tick (patch 0063).
++inline void SetDrawCost(int64_t at268, int64_t at804) {
++    if (!draw_times) {
++        return;
++    }
++    if (LAZPY_FAULT(draw_host)) { // for the test of equal runs: the host's clock leaks into the cost
++        const auto host = std::chrono::steady_clock::now().time_since_epoch().count() % 4'000'000'000;
++        at268 += host;
++        at804 += host;
++    }
++    draw_cost = {at268, at804};
++}
++
+ // Boot options of patch 0049, read before boot; their defaults change nothing.
+ inline bool home_hold = false;     // citra_lazpy_home=hold: HOME suspends the app and it stays suspended
+ inline bool stay = false;          // citra_lazpy_stay: after an end or a crash the machine stands still, no shutdown
+--- a/src/video_core/gpu.cpp
++++ b/src/video_core/gpu.cpp
+@@ -3,6 +3,7 @@
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: calls g_vblank_hook at the top of the VBlank callback. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py, 2026: patch 0042 (fills and copies for the draw list). Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0063), 2026: what a fill, a copy and a DMA cost. Licensed GPLv2 or later, as this file.
+ 
+ #include "citra_libretro/lazpy/hooks.h"
+ #include "common/archives.h"
+@@ -174,6 +175,7 @@
+                                         is_vram(command.dma_request.dest_address)),
+             false, command.dma_request.size);
+ 
++        LazPy::SetDrawCost(0, 0); // patch 0063: not measured, but it keeps its place in the line
+         impl->signal_interrupt(Service::GSP::InterruptId::DMA, delay);
+         break;
+     }
+@@ -441,6 +443,20 @@
+     // It seems that it won't signal interrupt if "address_start" is zero.
+     // TODO: hwtest this
+     if (config.GetStartAddress() != 0) {
++        // libazahar-py (patch 0063): per byte. Of two buffers in one command only the second signals, and they are
++        // filled side by side, so it carries the size of the larger one.
++        const auto bytes = [](const auto& fill) -> s64 {
++            return fill.GetEndAddress() > fill.GetStartAddress()
++                       ? fill.GetEndAddress() - fill.GetStartAddress()
++                       : 0;
++        };
++        s64 size = bytes(config);
++        if (index == 1 && intr_index == 0) {
++            size = std::max(size, bytes(impl->pica.regs.memory_fill_config[0]));
++        }
++        if (intr_index <= 1) {
++            LazPy::SetDrawCost(size * 127, size * 87);
++        }
+         if (intr_index == 0) {
+             impl->signal_interrupt(Service::GSP::InterruptId::PSC0, delay);
+         } else if (intr_index == 1) {
+@@ -495,6 +511,15 @@
+ 
+     // Complete transfer.
+     config.trigger.Assign(0);
++    // libazahar-py (patch 0063). A texture copy was not measured: no cost, but it keeps its place in the line.
++    const s64 pixels = static_cast<s64>(config.input_width) * config.input_height;
++    if (config.is_texture_copy) {
++        LazPy::SetDrawCost(0, 0);
++    } else if (config.input_linear) { // linear to tiled
++        LazPy::SetDrawCost(pixels * 4'200, pixels * 3'660);
++    } else { // to the screen
++        LazPy::SetDrawCost(34'300'000 + pixels * 1'127, 5'100'000 + pixels * 969);
++    }
+     impl->signal_interrupt(Service::GSP::InterruptId::PPF, delay);
+ }
+ 
+--- a/src/video_core/pica/pica_core.cpp
++++ b/src/video_core/pica/pica_core.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: patch 0042 (draws for the draw list). Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0063), 2026: what a command list costs. Licensed GPLv2 or later, as this file.
+ 
+ #include "citra_libretro/lazpy/hooks.h"
+ #include "common/arch.h"
+@@ -132,6 +133,13 @@
+ 
+ void PicaCore::BindRasterizer(VideoCore::RasterizerInterface* rasterizer) {
+     this->rasterizer = rasterizer;
++}
++
++// libazahar-py (patch 0063): a command list costs a fixed part, its triangles and its draw calls. Texture size and
++// layers, vertices sent one by one and triangles made by a geometry shader are not counted.
++static void SetListCost(const DelayGenerator& list) {
++    const s64 work = static_cast<s64>(list.Triangles()) * 39'300 + static_cast<s64>(list.Calls()) * 91'000;
++    LazPy::SetDrawCost(12'000'000 + work, 9'000'000 + work);
+ }
+ 
+ void PicaCore::SetInterruptHandler(Service::GSP::InterruptHandler& signal_interrupt) {
+@@ -258,6 +266,7 @@
+  */
+ void PicaCore::ProcessCmdList(PAddr list, u32 size, bool ignore_list) [[hot]] {
+     if (ignore_list) {
++        SetListCost(delay_generator); // patch 0063
+         signal_interrupt(Service::GSP::InterruptId::P3D, delay_generator.CalculateAndResetDelay());
+         return;
+     }
+@@ -583,6 +592,7 @@
+         // TODO(PabloMK7): This logic is not fully accurate, but close enough:
+         // https://problemkaputt.de/gbatek-3ds-gpu-internal-registers-finalize-interrupt-registers.htm
+         if (any_byte_match(regs.internal.reg_array[id], regs.internal.irq_compare)) [[likely]] {
++            SetListCost(delay_generator); // patch 0063
+             signal_interrupt(Service::GSP::InterruptId::P3D,
+                              delay_generator.CalculateAndResetDelay());
+             if (regs.internal.irq_autostop) [[likely]] {
+--- a/src/video_core/pica/pica_core.h
++++ b/src/video_core/pica/pica_core.h
+@@ -1,6 +1,7 @@
+ // Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0063), 2026: the draw calls of a command list are counted. Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
+@@ -82,8 +83,18 @@
+         }
+ 
+         triangle_count += triangles;
++        call_count++; // libazahar-py (patch 0063)
+     }
+ 
++    // libazahar-py (patch 0063): what the list so far holds. A list runs from its start to its end in one call, so no
++    // state is saved between them and the count of calls is not part of one.
++    size_t Triangles() const {
++        return triangle_count;
++    }
++    size_t Calls() const {
++        return call_count;
++    }
++
+     u64 CalculateAndResetDelay() {
+         float result = command_count * nanoseconds_per_command;
+ 
+@@ -93,6 +104,7 @@
+ 
+         triangle_count = 0;
+         command_count = 0;
++        call_count = 0; // libazahar-py (patch 0063)
+ 
+         return static_cast<u64>(result);
+     }
+@@ -100,6 +112,7 @@
+ private:
+     size_t triangle_count{};
+     size_t command_count{};
++    size_t call_count{}; // libazahar-py (patch 0063), not saved
+ 
+     friend class boost::serialization::access;
+     template <class Archive>
