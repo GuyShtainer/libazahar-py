@@ -257,7 +257,7 @@ class Rewinder(_split.Cutter):
                 return
         if kind in _CONTROLS:
             self._note(kind, args)      # also while a cut is pending: a later cutter's change must be journalled
-        if kind in ("reg", "step", "reset"):
+        if kind in ("reg", "step", "reset", "inject", "undo", "sd_read_only"):
             self._break()
             if kind == "reset":
                 self._ran, self._unread = False, True
@@ -318,6 +318,8 @@ class Rewinder(_split.Cutter):
     # ---- saving a point ----
     def _save(self, frame: int) -> None:
         emu = self._emu
+        if emu._injections:                 # the state would hold the injected code
+            return
         path = self._folder / f"point-{self._number}"
         self._number += 1
         began = time.monotonic()
@@ -403,7 +405,7 @@ class Rewinder(_split.Cutter):
             raise
         except LibAzaharError as exc:
             if self._host_is_dead():
-                emu.close()                     # _keep_files is on: the points stay
+                emu._close(emu.timeout)         # _keep_files is on: the points stay; reboot() still works
                 raise client.annotate(StateError(
                     f"the emulator is closed, the SD folder is incomplete; point {point.path} is kept, older ones "
                     "beside it; copy it out before the next boot with rewind=; Emulator(state=...) can boot "
@@ -412,6 +414,7 @@ class Rewinder(_split.Cutter):
             reason = exc.args[0] if exc.args else exc
             raise client.annotate(StateError(f"the point at frame {point.frame} was refused ({reason}); the point was "
                                              "not loaded")) from exc
+        emu._forget_guest()                     # as emu.load_state does
 
     def _host_is_dead(self) -> bool:
         """After a failed load: a harmless call that only a dead host refuses with its no-boot text."""

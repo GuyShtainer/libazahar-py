@@ -37,7 +37,7 @@ from libazahar._picture_in import load_picture
 from libazahar.errors import ArgumentError, BootError, GuestError, GuestMemoryError, HostError, HostTimeout, NeedsLazpyCore, StateError
 from libazahar.nfc import NfcState, check_tag
 from libazahar._unwind import Frame
-from libazahar.results import MemoryFault, RunResult, SaveInfo, Shot, Stats
+from libazahar.results import MemoryFault, Picture, RunResult, SaveInfo, Shot, Stats
 
 _PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==")
 
@@ -166,6 +166,8 @@ class FakeEmu:
     """Same constructor keywords as ``Emulator``; no process, no core."""
 
     _rewind = None                                           # the fake keeps no points: see back()
+    starts = 1
+    _seen_frame: Optional[int] = None                        # the frame of the last picture() call
 
     def __init__(self, app: Any, workdir: Any, *, sd_seed: Any = None, state: Any = None, core: Any = None,
                  options: Any = None, timeout: float = 60, boot_timeout: float = 300, fresh_sd: bool = False,
@@ -556,10 +558,33 @@ class FakeEmu:
         self._links = ()                                      # the real one, for a whole state
         self.frame_total = self._floor = int(Path(path).read_text())
 
+    def reboot(self) -> None:
+        """A cold boot: the same card, frame counts from 0; it also brings a closed emulator back."""
+        self.note_input("reboot")
+        self.tag, self.closed, self.frame_total, self._seen_frame = None, False, 0, None
+        self.starts += 1
+        with self._log.open("a") as handle:
+            handle.write("reboot\n")
+
+    def picture(self) -> Picture:
+        """The screens stand still until a frame has run."""
+        changed = self._seen_frame != self.frame_total
+        self._seen_frame = self.frame_total
+        return Picture(b"", b"", b"" if self.stereo else None, self.frame_total, changed, changed)
+
+    def inject(self, kind: str, *, tid: Any = None) -> Any:
+        self.note("inject", kind, tid)
+        return SimpleNamespace(kind=kind, tid=tid, undo=lambda: self.note("undo", kind))
+
+    def sd_read_only(self, on: bool) -> None:
+        self.note("sd_read_only", on)
+
     def reset(self) -> None:
         """The core's reset: the frame counter keeps going, the log gets a line."""
         self.note_input("reset")
         self.tag = None
+        self.starts += 1
+        self._seen_frame = None
         with self._log.open("a") as handle:
             handle.write(f"reset at frame {self.frame_total}\n")
 

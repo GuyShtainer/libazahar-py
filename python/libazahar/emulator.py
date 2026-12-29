@@ -16,9 +16,9 @@ from array import array
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import (_abi, _appfile, _args, _calls, _cfg, _cheats, _controls, _cover, _links, _model, _net_router, _paths, _rewind,
+from . import (_abi, _appfile, _args, _calls, _cfg, _cheats, _controls, _cover, _inject, _install, _links, _model, _net_router, _paths, _rewind,
                _slots, _split, _wav, elf as _elf, images)
-from ._client import Wait, WorkerClient, reap_process
+from ._client import FREE_STATE_BUFFERS, Wait, WorkerClient, reap_process
 from ._live_sd import check_rel
 from ._live_steps import compile_steps
 from .debug import Breakpoints, Watchpoints
@@ -29,7 +29,7 @@ from .errors import (ArgumentError, BootError, GuestError, HostError, LibAzaharE
 from .inputs import Buttons, Circle, CStick, Held, Motion, Item, Touch, _TouchUp, apply_item, check_buttons, fold, held_after
 from .memory import Memory
 from .nfc import STATE_NAMES, NfcState, check_tag
-from .results import MemoryFault, MicInfo, Registers, RunResult, SaveInfo, Shot, Stats, StopInfo, ThreadInfo, WatchRow
+from .results import MemoryFault, MicInfo, Picture, Registers, RunResult, SaveInfo, Shot, Stats, StopInfo, ThreadInfo, WatchRow
 from .title import TitleInfo, title_info
 
 if TYPE_CHECKING:
@@ -60,7 +60,7 @@ DEBUG_STOPS = (_abi.AZH_STOP_BREAKPOINT, _abi.AZH_STOP_WATCHPOINT, _abi.AZH_STOP
 EVENT_CAMERA, EVENT_NFC_PLACE, EVENT_NFC_REMOVE = 1, 2, 3       # AZH_EV_* of host/azhost.h
 Options = Union[Mapping[str, str], Sequence[Tuple[str, str]], None]
 Tag = Union[bytes, bytearray, memoryview, str, Path]
-Picture = Tuple[int, int, Optional[bytes]]                          # (width, height, rgb); (0, 0, None) is black
+CameraPicture = Tuple[int, int, Optional[bytes]]                          # (width, height, rgb); (0, 0, None) is black
 # What a boot says for an encrypted app: the core's own two sentences (citra_libretro.cpp of Azahar 2126.2,
 # retro_load_game), which an older host passes on, and the host's one in their place (azh__boot_text).
 CORE_ENCRYPTED = ("must be decrypted before being used with Azahar",
@@ -186,12 +186,21 @@ def _seconds(value: object, name: str) -> float:
     return number
 
 
-def _picture(source: Any) -> Picture:
+def _picture(source: Any) -> CameraPicture:
     """A picture argument as ``(width, height, rgb)``; None (black) is ``(0, 0, None)``."""
     return (0, 0, None) if source is None else load_picture(source)
 
 
-def _boot_pictures(camera: Any) -> Dict[int, Picture]:
+def _own_copy(screen: Any) -> Any:
+    """A screen that the next frame does not write into: an array is copied, bytes are one already."""
+    return screen if isinstance(screen, bytes) else screen.copy()
+
+
+def _same_picture(before: Any, now: Any) -> bool:
+    return before == now if isinstance(now, bytes) else bool((before == now).all())
+
+
+def _boot_pictures(camera: Any) -> Dict[int, CameraPicture]:
     """``camera=`` of the constructor as ``{lens id: picture}``: one picture for every lens, or ``{which: picture}``.
     A lens named twice is an ArgumentError."""
     if camera is None:
@@ -202,7 +211,7 @@ def _boot_pictures(camera: Any) -> Dict[int, Picture]:
     if len(lenses) != len(set(lenses)):
         raise ArgumentError(f"camera= names a lens twice ({', '.join(named)}): \"all\" is every lens and \"outer\" both "
                             f"outer ones; use names of {', '.join(WHICH)} that do not overlap")
-    pictures: Dict[int, Picture] = {}
+    pictures: Dict[int, CameraPicture] = {}
     for which, source in named.items():
         picture = _picture(source)
         pictures.update((cam, picture) for cam in ids[which])
@@ -436,6 +445,12 @@ class Emulator:
     ``calls`` (core lazpy.7) switches the call log on before the first frame: ``True`` for every system call and service
     request, ``"services"`` for the service requests only. Read it through :attr:`calls`. It hides nothing: the log can hold
     a user name, a friend key and file paths.
+    ``installed`` (with ``home=True``) is a list of unencrypted ``.cia`` files that are put on the emulated SD card as
+    installed titles before the boot, so that the program can jump to one. After a jump the guest clock starts again,
+    and breakpoints, cheats, the call log and symbols still belong to the first program: do not load a state from
+    before a jump after it.
+    ``free_state_buffers=True`` (macOS) makes the worker give the memory of a saved or loaded state back to the system
+    instead of keeping it; other systems accept it and do nothing.
     ``args`` (a list of strings, core lazpy) reaches a libctru ``.3dsx`` app as its ``argv``, behind
     ``sdmc:/<app file name>``; it is written at the boot and again after :meth:`reset`. None (the default) writes nothing.
     Not with ``state=`` (the app has started already); refused before the first frame for another kind of file, an app
@@ -458,12 +473,19 @@ class Emulator:
     _exact_watch = False
     _speedup = False
     _calls_mode: Union[bool, str, None] = None      # calls=: switched on after every boot
-    _camera_boot: Mapping[int, Picture] = MappingProxyType({})      # lens id -> picture, sent after every boot
+    _camera_boot: Mapping[int, CameraPicture] = MappingProxyType({})      # lens id -> picture, sent after every boot
     _nfc_boot: Optional[bytes] = None       # the tag put on the reader after every boot
     _group: Optional[_Group] = None         # set for a copy that Wireless opens
     _in_group = False                       # True while the copy is in a link: only the link runs its frames
     _slider: Optional[float] = None         # what set_slider set: the host has no call that reads it
     _voices: Optional[_controls.Voices] = None      # one object for the instance: it holds the mask
+    _free_state_buffers = FREE_STATE_BUFFERS
+    _starts = 1                             # see the starts property
+    _installed: Tuple["_install.Title", ...] = ()      # installed=: put on the card before every boot
+    _last_picture: Optional[Tuple[Any, Any]] = None    # (top, bottom) of the last picture() call
+    _injections: Tuple["_inject.Injection", ...] = ()  # inject() not yet undone
+    _crashed = False                        # the emulator has reported a crash of this guest
+    _user_closed = False                    # close() was called: reboot() is over
     _stop: Optional[StopInfo] = None        # the last debug stop; cleared by the next run, a load or a reset
     _open_frame = 0                         # 1 when that stop left a frame open (says nothing while _stop is None)
     _cutters: Tuple[_split.Cutter, ...] = ()        # the batch splitter's state: see _split.py
@@ -492,9 +514,9 @@ class Emulator:
                  camera: Any = None, nfc: Optional[Tag] = None, username: Optional[str] = None,
                  birthday: Optional[Tuple[int, int]] = None, patch: Union[str, Path, None] = None,
                  mods: Union[str, Path, None] = None, rewind: Optional[_rewind.Rewind] = None,
-                 calls: Union[bool, str, None] = None, sd_links: Iterable[Tuple[Union[str, Path], str]] = (),
+                 installed: Iterable[Union[str, Path]] = (), calls: Union[bool, str, None] = None, sd_links: Iterable[Tuple[Union[str, Path], str]] = (),
                  fixed_ids: bool = False, args: Optional[Sequence[str]] = None, model: Optional[str] = None,
-                 speedup: bool = False, _group: Optional[_Group] = None) -> None:
+                 speedup: bool = False, free_state_buffers: bool = FREE_STATE_BUFFERS, _group: Optional[_Group] = None) -> None:
         self.timeout = _seconds(timeout, "timeout")
         self.boot_timeout = _seconds(boot_timeout, "boot_timeout")
         self._app = Path(app).resolve()
@@ -536,8 +558,10 @@ class Emulator:
         self._home = _flag(home, "home")
         self._exact_watch = _flag(exact_watch, "exact_watch")
         self._speedup = _flag(speedup, "speedup")
+        self._free_state_buffers = _flag(free_state_buffers, "free_state_buffers")
         _calls.mode_of(calls)           # refuses a bad value before anything boots
         self._calls_mode = calls
+        self._installed = _install.check(installed, self._home, state)     # read before fresh_sd empties anything
         self._mic_check(mic)
         if rewind is not None:
             if not isinstance(rewind, _rewind.Rewind):
@@ -571,6 +595,7 @@ class Emulator:
         self._sd = sd_folder(self._workdir)
         folder = self._workdir
         try:
+            _inject.restore_card(self._workdir, self._sd)         # a killed driver leaves the card read-only
             if fresh_sd:
                 _clear_sd(self._sd)
             for folder in (self._sd, self._shots_dir):
@@ -606,6 +631,7 @@ class Emulator:
         self._finalizer: Optional[weakref.finalize] = None
         try:
             self._mic_boot = mic_feed
+            self._core, self._options = core, options          # reboot() boots them again
             self._boot(core, options, sd_seed, state, extra_links, saved)
             alone = _group is not None or self._fixed_ids      # its console ids are ours, not random
             patched = keyboard_text is not None or birthday is not None or alone
@@ -646,7 +672,8 @@ class Emulator:
 
     def _new_client(self) -> WorkerClient:
         return WorkerClient(self._workdir, self._workdir / "host.map", self._workdir / "host.log", self._env,
-                            slot=self._group.slot if self._group is not None else None)
+                            slot=self._group.slot if self._group is not None else None,
+                            free_state_buffers=self._free_state_buffers)
 
     def _write_address(self, index: int) -> None:
         """The wireless address of copy ``index`` as the console's own, before a boot: the core reads this file and, when
@@ -856,6 +883,7 @@ class Emulator:
                     dest.unlink()
             if sd_seed is not None:
                 shutil.copytree(sd_seed, self._sd, symlinks=False, dirs_exist_ok=True)
+            _install.place(self._installed, self._sd)
             self._place_links(links)
         pairs = _read_profile(_paths.profile_path()) + _pairs(options)
         if self._model is not None and _model.of_pairs(pairs) != self._model:
@@ -1249,11 +1277,26 @@ class Emulator:
 
     def _guest_error(self, result: RunResult) -> GuestError:
         """The GuestError of a batch that ended with ``guest_error``."""
-        return self._client.annotate(GuestError(result.message or "the guest stopped with a fatal error", result))
+        error = GuestError(result.message or "the guest stopped with a fatal error", result)
+        self._client.annotate(error)            # it fills pc, the function's name comes after
+        self._name_crash(error)
+        return error
+
+    def _name_crash(self, error: GuestError) -> None:
+        """Fill ``error.where`` with the function at its ``pc``, when both are there."""
+        pc = getattr(error, "pc", None)
+        if pc is None or self._elf_file is None:
+            return
+        try:
+            code = self._code_map()
+        except ArgumentError:                   # the ELF changed on disk: the crash is still reported
+            return
+        error.where = code.label(pc)
 
     def _end_run(self, result: RunResult) -> RunResult:
         """Act on how a run ended: raise GuestError, or close after a guest exit; else return ``result``."""
         if result.stopped_by == "guest_error":
+            self._crashed = True
             raise self._guest_error(result)
         if result.stopped_by == "fault":
             _calls.write_text(self._workdir)
@@ -1597,6 +1640,7 @@ class Emulator:
         ArgumentError when there is no linked file. ``<path>.links`` holds the full path of each source. Every save
         removes an older ``<path>.links``."""
         self._live()
+        self._refuse_injected()
         thumbnail = _flag(thumbnail, "thumbnail")
         leave_out = _flag(leave_links_out, "leave_links_out")
         if leave_out and not self._links:
@@ -1653,7 +1697,7 @@ class Emulator:
             self._link_store().trim()
         else:
             self._load_left_out(target, saved, timeout)
-        self._stop = None                   # only now: a refused load leaves the stop
+        self._forget_guest()                # only now: a refused load leaves the stop
         _split.changed(self, "load", ())
         self._reapply_debug()
 
@@ -1680,6 +1724,7 @@ class Emulator:
         No SD folder and no files; the save drains the guest as ``save_state`` does. ``timeout`` seconds, if given,
         replaces the default wait (this instance's timeout plus STATE_EXTRA_S). Raises StateError."""
         self._live()
+        self._refuse_injected()
         self._send_kept()
         wait = Wait(total=float(timeout) if timeout is not None else self.timeout + STATE_EXTRA_S)
         _, data = self._client.request("raw_save", (), wait)
@@ -1701,8 +1746,7 @@ class Emulator:
         self._send_kept()
         wait = Wait(total=float(timeout) if timeout is not None else self.timeout + STATE_EXTRA_S)
         self._client.request("raw_load", (bytes(data),), wait)
-        self._stop = None
-        self._drop_domains()                 # the saved layout can differ from the live one
+        self._forget_guest()                 # the saved layout can differ from the live one
         _split.changed(self, "raw_load", ())
         self._reapply_debug()
 
@@ -1719,9 +1763,103 @@ class Emulator:
         self._drop_domains()
         self._stop = None
         self._client.request("reset", (), Wait(total=self.boot_timeout))
+        self._starts += 1
+        self._forget_guest()
         _split.changed(self, "reset", ())
         self._write_args()
         self._reapply_debug()
+
+    def reboot(self) -> None:
+        """Stop the program and start it again, cold: the same app, ``args``, ``installed``, options and SD folder
+        (``sd_seed``, ``fresh_sd`` and ``state=`` are not applied again; the guest clock starts at its fixed time and
+        frame counts at 0). It also works after the program exited and after GuestError or HostCrashed. Breakpoints,
+        watchpoints, ``sd_links``, cheats, the call log, ``camera`` and ``nfc`` are put back; rewind starts empty. Hooks,
+        freezes and recordings stay, but the ones an exited program already closed stay closed. Refused after
+        :meth:`close`, in a Wireless link and inside a callback. BootError or HostError leaves it closed: it may be
+        called again."""
+        if self._user_closed:
+            raise StateError("close() was called: make a new Emulator")
+        self._refuse_in_group()
+        _split.refuse_in_callback(self, "reboot")
+        links = [(Path(link.source), link.place) for link in self._links]
+        rewinder = self._rewind
+        if rewinder is not None:                    # its points count the old boot's frames
+            _split.detach(self, rewinder)
+            self._rewind = None
+        self._client.close(self.timeout)
+        if self._finalizer is not None:
+            self._finalizer.detach()
+        _inject.restore_card(self._workdir, self._sd)
+        self._forget_guest()
+        self._held, self._kept, self._voices = Held(), (), None
+        self._client = self._new_client()
+        self._finalizer = None
+        try:
+            self._boot(self._core, self._options, None, None, links)
+            _split.changed(self, "load", ())        # to a cutter this is another past, and host.log is a new file
+            self._reapply_debug()
+            if rewinder is not None:
+                _rewind.attach(self, rewinder.options)
+        except BaseException as exc:
+            self._client.close(self.timeout)
+            if not is_refusal(exc):
+                self._client.annotate(exc)
+            raise
+        self._starts += 1
+
+    @property
+    def starts(self) -> int:
+        """How often the program has been started: 1 after the constructor, one more for each :meth:`reboot` and
+        :meth:`reset`."""
+        return self._starts
+
+    def _forget_guest(self) -> None:
+        """The guest is another one now (reset, reboot, load): drop what only held for the old one."""
+        self._drop_domains()
+        self._stop = None
+        self._last_picture = None
+        self._crashed = False
+        for injection in self._injections:
+            injection.drop()
+        self._injections = ()
+
+    # ---- the picture ----
+    def picture(self) -> Picture:
+        """Both screens as copies, and whether each differs from the picture of the last ``picture()`` call. The first
+        call, and the first after :meth:`reset`, :meth:`reboot` or a state load, says changed. ``right`` is the right
+        eye with ``stereo=True``, else None. The errors are those of :meth:`screens`."""
+        top, bottom = (_own_copy(screen) for screen in self.screens())
+        right = self.right_eye() if self._stereo else None
+        before = self._last_picture
+        self._last_picture = (top, bottom)
+        return Picture(top, bottom, right, self.frame_total,
+                       before is None or not _same_picture(before[0], top),
+                       before is None or not _same_picture(before[1], bottom))
+
+    # ---- faults ----
+    def inject(self, kind: str, *, tid: Optional[int] = None) -> "_inject.Injection":
+        """Write a fault at the pc of thread ``tid`` (None: the program's main thread): ``"hang"`` (a branch to itself),
+        ``"abort"`` (a read of address 0; it is only seen by ``run(..., stop_on_fault=True)``) or ``"break"``
+        (svcBreak). The result has ``undo()`` and is a context manager. The pc is often inside a system-call wrapper
+        that all threads share, so another thread can run into it too. ``save_state`` is refused until it is undone."""
+        self._live()
+        self._refuse_in_group()
+        injection = _inject.inject(self, kind, tid)
+        self._injections = (*self._injections, injection)
+        _split.changed(self, "inject", (kind,))
+        return injection
+
+    def sd_read_only(self, on: bool) -> None:
+        """Make every file and folder of :attr:`sd` read-only for the guest (True) or writable again (False). Undone by
+        :meth:`close`, :meth:`reboot` and the next open of the same folder. Not on Windows."""
+        _inject.set_card(self._workdir, self._sd, _flag(on, "on"))
+        _split.changed(self, "sd_read_only", (on,))
+
+    def _refuse_injected(self) -> None:
+        """A state saved now would hold the injected code."""
+        if self._injections:
+            kind = self._injections[0].kind
+            raise self._client.annotate(StateError(f"an injected {kind} is active: undo it before saving a state"))
 
     # ---- rewind ----
     def back(self, frames: int) -> int:
@@ -1900,7 +2038,7 @@ class Emulator:
         return _controls.Cheats(self._control_alone, changed)
 
     # ---- camera and NFC (core lazpy.5) ----
-    def _send_picture(self, cam: int, picture: Picture) -> None:
+    def _send_picture(self, cam: int, picture: CameraPicture) -> None:
         width, height, rgb = picture
         self._client.request("camera", (cam, rgb, width, height), Wait(total=self.timeout))
         _split.changed(self, "camera", (cam, rgb, width, height))
@@ -2131,6 +2269,7 @@ class Emulator:
     # ---- closing ----
     def close(self) -> None:
         """Stop the worker (graceful, then SIGKILL of our own worker) and reap it. Safe to call twice."""
+        self._user_closed = True
         self._close(self.timeout)
 
     def _close(self, graceful: float) -> None:
@@ -2149,6 +2288,9 @@ class Emulator:
                 self._finalizer.detach()
             if self._store is not None:
                 self._store.trim()
+            workdir = getattr(self, "_workdir", None)       # test doubles built without __init__ have none
+            if workdir is not None and hasattr(self, "_sd"):
+                _inject.restore_card(workdir, self._sd)
 
     def __enter__(self) -> "Emulator":
         return self

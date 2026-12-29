@@ -6,7 +6,7 @@ import struct
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
-__all__ = ["Shot", "WatchRow", "MemoryFault", "StopInfo", "Registers", "RunResult", "SaveInfo", "Stats", "ThreadInfo",
+__all__ = ["Picture", "Shot", "WatchRow", "MemoryFault", "StopInfo", "Registers", "RunResult", "SaveInfo", "Stats", "ThreadInfo",
            "MicInfo"]
 
 
@@ -123,6 +123,20 @@ class RunResult:
     fault: Optional[MemoryFault] = None                     # set only when ``stop_on_fault`` saw an unmapped access
     stop: Optional[StopInfo] = None                         # set on a breakpoint, watchpoint or thread-switch stop
     frame_open: int = 0                                     # 1: the batch ended inside frame ``frames + 1``
+
+
+@dataclass(frozen=True)
+class Picture:
+    """Both screens as :meth:`~libazahar.Emulator.picture` found them: copies, (240, 400, 4) and (240, 320, 4) arrays
+    or bytes without numpy. ``right`` is the right eye with ``stereo=True``, else None; ``frame`` is ``frame_total``;
+    ``top_changed`` and ``bottom_changed`` compare with the previous ``picture()``."""
+
+    top: Any
+    bottom: Any
+    right: Any
+    frame: int
+    top_changed: bool
+    bottom_changed: bool
 
 
 @dataclass(frozen=True)

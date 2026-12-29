@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from . import _calls, _controls, _freeze, _split
-from .errors import ArgumentError, LibAzaharError
+from .errors import ArgumentError, LibAzaharError, NeedsLazpyCore
 
 if TYPE_CHECKING:
     from .emulator import Emulator
@@ -99,10 +99,25 @@ def _frozen(word: str) -> Optional[bytes]:
     return bytes.fromhex(word)
 
 
+def _net(word: str) -> str:
+    if word not in ("on", "off", "loopback"):
+        raise ValueError("the value is on, off or loopback")
+    return word
+
+
+def _app(word: str) -> str:
+    if word not in ("resume", "close"):
+        raise ValueError("the value is resume or close")
+    return word
+
+
+_NEWER = ("net", "app")            # known keys whose calls need core lazpy.10
+
+
 _VALUES: Dict[str, Callable[[str], Any]] = {
     "lid": _lid, "battery": functools.partial(_number, high=5), "charging": _on_off, "adapter": _on_off,
     "power": _power, "slider": _slider, "steps": _steps, "mute": _voices, "cheat": _on_off, "freeze": _frozen,
-    "textures": _on_off, "calls": _call_mode, "draws": _on_off}
+    "textures": _on_off, "calls": _call_mode, "draws": _on_off, "net": _net, "app": _app}
 
 
 def parse(pair: str) -> Setting:
@@ -118,6 +133,8 @@ def parse(pair: str) -> Setting:
         value = _VALUES[key](word)
     except ValueError as exc:
         raise ArgumentError(f"set {pair!r}: {exc}") from None
+    if key in _NEWER:
+        raise NeedsLazpyCore(f"set {pair!r}: needs core lazpy.10 or newer")
     target: Any = name or None
     if key == "cheat" and _is_index(name):
         target = int(name[1:])
@@ -197,7 +214,13 @@ CALLS: Dict[str, Callable[["Emulator", Setting], None]] = {
     # not through _changed: going back must not switch the log off (the library's calls.watch does the same)
     "calls": lambda emu, s: _calls.watch(emu._control, emu.workdir, s.value),
     "draws": _draws,
+    "net": lambda emu, s: _needs_newer(s),          # parse() has refused them already
+    "app": lambda emu, s: _needs_newer(s),
 }
+
+
+def _needs_newer(setting: Setting) -> None:
+    raise NeedsLazpyCore(f"set {setting.pair!r}: needs core lazpy.10 or newer")
 
 
 def check(settings: Sequence[Setting], emu: Optional["Emulator"], *, now: bool = False) -> None:

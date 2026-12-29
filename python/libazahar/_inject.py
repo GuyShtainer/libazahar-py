@@ -1,0 +1,136 @@
+"""Faults on purpose, for testing what a program or a script does with them: a hang, an abort and a break written at a
+thread's pc (``emu.inject``), and an SD card that cannot be written (``emu.sd_read_only``)."""
+from __future__ import annotations
+
+import os
+import stat
+import struct
+import sys
+from pathlib import Path
+from typing import TYPE_CHECKING, Optional
+
+from .errors import ArgumentError, HostError, StateError
+
+if TYPE_CHECKING:
+    from .emulator import Emulator
+
+__all__ = ["Injection", "KINDS"]
+
+_THUMB_BIT = 1 << 5                                     # CPSR
+# hang: b .     abort: mov r0,#0; ldr r0,[r0]; b .      break: mov r0,#0; svc 0x3C; b .
+_ARM = {"hang": (0xEAFFFFFE,), "abort": (0xE3A00000, 0xE5900000, 0xEAFFFFFE),
+        "break": (0xE3A00000, 0xEF00003C, 0xEAFFFFFE)}
+_THUMB = {"hang": (0xE7FE,), "abort": (0x2000, 0x6800, 0xE7FE), "break": (0x2000, 0xDF3C, 0xE7FE)}
+KINDS = tuple(_ARM)
+_CODE_TOP = 0x08000000                                  # a program's own code lies below
+_MARKER = "sd.read-only"                                # in the workdir while the card is read-only
+
+
+class Injection:
+    """One injected fault. ``undo()`` (or leaving the ``with`` block) puts the code, the pc and r0 back."""
+
+    def __init__(self, emu: "Emulator", kind: str, tid: int, pc: int, r0: int, saved: bytes) -> None:
+        self.kind, self.tid, self.pc = kind, tid, pc
+        self._emu, self._r0, self._saved = emu, r0, saved
+        self._done = False
+
+    def undo(self) -> None:
+        """Put the bytes, the pc and r0 back; a second call does nothing, as does one after a reset, reboot or state
+        load. StateError when the emulator has reported a crash of the program: it cannot go on."""
+        if self._done:
+            return
+        emu = self._emu
+        if not emu.closed:
+            emu.memory.write(self.pc, self._saved)
+            emu.set_reg(15, self.pc, tid=self.tid)
+            emu.set_reg(0, self._r0, tid=self.tid)
+        crashed = emu._crashed
+        self.drop()
+        emu._injections = tuple(other for other in emu._injections if other is not self)
+        if crashed:
+            raise StateError("the program has already crashed: use reboot() or load_state()")
+        if emu.closed:
+            raise HostError("the emulator is closed")
+        from . import _split
+        _split.changed(emu, "undo", (self.kind,))
+
+    def drop(self) -> None:
+        """Forget it: the memory it was written to is gone."""
+        self._done = True
+
+    def __enter__(self) -> "Injection":
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        self.undo()
+
+
+def inject(emu: "Emulator", kind: str, tid: Optional[int]) -> Injection:
+    """``Emulator.inject`` without its refusals: write the code of ``kind`` at the pc of ``tid``."""
+    if kind not in KINDS:
+        raise ArgumentError(f"inject: kind must be one of {', '.join(KINDS)}, not {kind!r}")
+    if tid is None:
+        tid = main_thread(emu)
+    regs = emu.regs(tid)
+    code = _code(kind, bool(regs.cpsr & _THUMB_BIT))
+    pc = regs.r[15]
+    saved = bytes(emu.memory.read(pc, len(code)))
+    emu.memory.write(pc, code)
+    return Injection(emu, kind, tid, pc, regs.r[0], saved)
+
+
+def _code(kind: str, thumb: bool) -> bytes:
+    words = (_THUMB if thumb else _ARM)[kind]
+    return struct.pack(f"<{len(words)}{'H' if thumb else 'I'}", *words)
+
+
+def main_thread(emu: "Emulator") -> int:
+    """The lowest tid of the program's process: the one that has a thread in the program's own code."""
+    threads = emu.threads()
+    in_code = [t for t in threads if t.pc < _CODE_TOP]
+    if not in_code:
+        raise StateError("inject: no thread of the program to write to (run a frame first, or pass tid=)")
+    pid = min(in_code, key=lambda t: t.tid).pid
+    return min(t.tid for t in threads if t.pid == pid)
+
+
+# ---- the card ----
+def set_card(workdir: Path, sd: Path, read_only: bool) -> None:
+    """``Emulator.sd_read_only``: change the mode of the card folder ``sd``'s files and folders."""
+    if sys.platform == "win32":
+        raise ArgumentError("sd_read_only is not available on Windows")
+    if not read_only:
+        restore_card(workdir, sd)
+        return
+    try:
+        (workdir / _MARKER).touch()                     # before the first chmod: a kill in between is undone later
+        _set_modes(sd, folder=0o500, file=0o400, topdown=False)
+    except OSError as exc:
+        raise HostError(f"cannot make the SD card read-only: {exc.strerror or exc}") from exc
+
+
+def restore_card(workdir: Path, sd: Path) -> None:
+    """Make the card writable again when :func:`set_card` left it read-only (also in an earlier process)."""
+    marker = workdir / _MARKER
+    if not marker.is_file():
+        return
+    try:
+        if sd.is_dir():
+            _set_modes(sd, folder=0o700, file=0o600, topdown=True)
+        marker.unlink()
+    except OSError as exc:
+        raise HostError(f"cannot make the SD card writable again: {exc.strerror or exc}") from exc
+
+
+def _set_modes(root: Path, *, folder: int, file: int, topdown: bool) -> None:
+    """chmod ``root`` and all below it, links left alone."""
+    if topdown:
+        os.chmod(root, folder)
+    for path, folders, files in os.walk(root, topdown=topdown):
+        for names, mode in ((folders, folder), (files, file)):
+            for name in names:
+                entry = os.path.join(path, name)
+                if not stat.S_ISLNK(os.lstat(entry).st_mode):
+                    os.chmod(entry, mode)
+    if not topdown:
+        os.chmod(root, folder)
