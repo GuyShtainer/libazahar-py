@@ -14,7 +14,7 @@ end or crash reported while the emulator goes on, faults on request, HOME with t
 closer to the real ones, and a short guide written for an agent.
 
 ## Exit gate
-Set by the plan (`docs/plans/phase-53.md`). The proof asked for by that project: its own end-to-end run on one emulated console passes with the new
+Set by the plan (phase-53.md in docs/plans). The proof asked for by that project: its own end-to-end run on one emulated console passes with the new
 version, then its run on three. An emulator pass is never a hardware pass.
 
 ## Evidence
@@ -33,5 +33,19 @@ none yet
 - 2026-12-29 22:09 a seventh fact lane (extras): the four needs that project added.
 - 2026-12-29 22:13 fact lane parity done (sonnet a442a8b740b53c9f4, `runs/p53/facts/parity.md`): that project's emulated console serves a pretend SD card, not the app's; about 22
   debugger tools have nothing behind them, because our GDB server lacks what its client asks for (vAttach, vRun, vKill, extended mode, a process list). Other lanes still run.
-- Next: when all lanes are in, one opus planner writes `docs/plans/phase-53.md` from `runs/p53/facts/` (order of `mcp-needs.md`; core patches gathered into one new core), one opus
+- Next: when all lanes are in, one opus planner writes phase-53.md in docs/plans from `runs/p53/facts/` (order of `mcp-needs.md`; core patches gathered into one new core), one opus
   reviews it, the planner revises, then sonnet builders. The Old 3DS lane also answers the ask in `runs/p51/ask-old3ds.md`: one message to that session.
+- 2026-12-29 22:24 all fact lanes are in (`runs/p53/facts/*.md`): extras a5a4b2daba0910df5, newcomer a5cf86769efadeacb, home aad97fffaf348af8a, loop and memory a4093fdb09e243556, old3ds ab4b82d57cccd28c6,
+  faults a6da2931c638b4a05, all sonnet. Main numbers: one copy 2.30 GB (Old model 1.76), of which 1,024 MB is an instruction cache that is only zeros and 512 MB an upload buffer; estimate after
+  fixes 0.6 to 0.7 GB, nothing built. A data abort is silent unless `stop_on_fault=True`. With `home=True` a program can already jump into another installed title.
+- 2026-12-29 22:24 A measuring program for a real Old and New model is asked for (`runs/p53/facts/measure-ask.md`); it decides what the Old model still needs.
+- 2026-12-29 22:24 The answer to the project that asked is sent (`runs/p53/facts/old3ds.md`): its white shapes are failed allocations in the 64 MB mode, and our Old model shows them too.
+- 2026-12-29 22:24 Guy: "i keep seeing python errors". A worker that crashes makes macOS open a window. The cure is in this phase's plan (5.2).
+- Next: the opus planner writes phase-53.md in docs/plans; one opus review; revision; sonnet builders.
+- 2026-12-29 22:33 A checkout without `core=` takes `dl/lazpy-core`, which may be older than the release; the plan's 5.3 refuses that. On lazpy.9 HOME, resume and
+  HOME again pass on both models without the workaround (22:32): the plan's U1 is answered.
+- 2026-12-29 22:33 The plan is written by opus a5733215fe6203759 (docs/plans/phase-53.md, rev 1); its opus review runs (a89d9500d3d2ab990, report runs/p53/review.md).
+- 2026-12-29 22:39 Review done (opus a89d9500d3d2ab990, `runs/p53/review.md`): revise, then build; 3 blockers, 15 shoulds, 11 nits. The planner writes rev 2 and the six lane briefs.
+- 2026-12-29 22:50 Rev 2 of the plan and six lane briefs (`runs/p53/briefs/`) are in; every review point taken but one part of S11. Wave 1, all sonnet, from the release branch:
+  53-l1 affc0b40c1999c904 (ABI 15 is c5bafa67), 53-l4 a4b21d8763ae7b72a (test app keys 4ee0ad9e), 53-l2 a7880ed1d28dc22cc, 53-l3 ac96735b76cfee8c3. K1 starts when the release's
+  installs are done (its first core build takes 27 min), K2 after K1's clone. Lanes are taken in with `git merge --squash`: they stand on commits that are not in the branch any more.

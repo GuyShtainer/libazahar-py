@@ -29,6 +29,7 @@
    (an old core, a planted fault) first sets the C handler of signals 4, 5, 6, 10 and 11 to `_exit`, in the process that loads the core:
    `l = ctypes.CDLL(None); l.signal.argtypes = [ctypes.c_int, ctypes.c_void_p]; l.signal(11, ctypes.cast(l._exit, ctypes.c_void_p))`.
    It then ends with the signal number as its exit code and no popup (measured). Set it after `faulthandler.enable()`, which would replace it.
+   A first run of anything that crashed once before counts as one that may crash (2026-12-29: HOME without the workaround, two popups).
 6. **Plans and reviews are opus only**: plan, one review loop, then execute (global rule since 2026-12-01; it was two). Cheap agents (sonnet) build from briefs.
 7. **Never quote a speed from an idle screen as the tool's speed.** Spike 1's ~50x was an idle menu. Speed claims
    need a guest-time check on a real scene.

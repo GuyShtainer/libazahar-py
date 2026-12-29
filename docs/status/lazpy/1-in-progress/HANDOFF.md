@@ -1,27 +1,24 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-29 22:13 (main loop; v1.14.0 is public, tag on 30c81f78, macOS and Windows cores lazpy.8 of v1.10.0, ABI 13, live protocol 12; main is ahead of GitHub, not pushed)
+As of: 2026-12-29 22:59 (main loop; v1.14.0 is public, tag on 30c81f78, macOS and Windows cores lazpy.8 of v1.10.0, ABI 13, live protocol 12)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-5200: release 1.15.0 | main checkout, on branch release-1.15.0 | main | it is public |
-| laz-5300: facts, HOME and suspend | `runs/p53/facts/`, read-only | aad97fffaf348af8a | its report is there |
-| laz-5300: facts, live loop and memory | `runs/p53/facts/`, read-only | a4093fdb09e243556 | its report is there |
-| laz-5300: facts, Old 3DS against the real one | `runs/p53/facts/`, read-only | ab4b82d57cccd28c6 | its report is there |
-| laz-5300: facts, newcomer with our guide | `runs/p53/facts/`, read-only | a5cf86769efadeacb | its report is there |
-| laz-5300: facts, faults and network | `runs/p53/facts/`, read-only | a6da2931c638b4a05 | its report is there |
-| laz-5300: facts, four extra needs | `runs/p53/facts/`, read-only | a5a4b2daba0910df5 | its report is there |
+| laz-5300 L1: quiet crashes, errors that name the place | worktree 53-l1 | affc0b40c1999c904 | its report; then merge --squash |
+| laz-5300 L2: reboot, faults, picture | worktree 53-l2 | a7880ed1d28dc22cc | its report |
+| laz-5300 L3: live and command line | worktree 53-l3 | ac96735b76cfee8c3 | its report; A9 needs L2 |
 
 ## Next steps, in order
-1. laz-5200: the order is in runs/p51/rel-report.md, "Order of commands". Steps 0 to 4 are done, but GitHub's
-   Linux test found one more open handle: first the cause (item laz-5200, last evidence line), then `bash runs/p51/rel/after-push.sh`, then step 6. Guy's yes to push and publish stands for this project: main
-   writes `word-push` and `word-publish` itself and never asks.
-2. laz-5200 step 4: put the numbers in for every `TODO(` of docs/release-notes/v1.15.0.md; step 6 beside it: the release-legal-audit agent (opus).
-3. After the release: laz-5100 (see that GitHub shows "Cite this repository", close it), close laz-4500, 4600, 4900; delete the branches 51-core
-   and release-1.15.0 on GitHub.
-4. laz-500: the ask in runs/p51/ask-old3ds.md (Old 3DS in the emulator against a real one); one message back to the session "Bw2-3ds".
+1. laz-5200: the order is in runs/p51/rel-report.md, "Order of commands". Steps 0 to 5 are done; the first legal audit (`runs/p51/audit.md`) asked for other wording in the
+   records. Now: stage.sh, pre.sh, installs.sh, the audit's re-check, push p2, ci-gate.sh (both test workflows on HEAD), release-all.sh, steps 9 and 10. Guy's yes to push and
+   publish stands for this project: main writes the word files itself and never asks.
+2. laz-5300: L4 steps 1 to 3 are done (53-l4 at 06d3c3fe, agent a4b21d8763ae7b72a goes on with the guide once L1 to L3 are in). K1 (brief `runs/p53/briefs/K1.md`, sonnet) when no install runs; K2 after K1's clone is ready; slice A after L1 to L4 are merged.
+3. After the release: laz-5100 (see that GitHub shows "Cite this repository", close it), close laz-4500, 4600, 4900; delete the branches 51-core,
+   51-fd-diag and release-1.15.0 on GitHub.
+4. laz-5300: compare the Old model with a real console once its numbers are in (`runs/p53/facts/measure-ask.md`); more in `runs/p53/private-notes.md`.
 5. laz-4300: rebuild the wheel from the 1.15.0 tag, a clean legal audit, then the accounts, TestPyPI, PyPI.
 6. laz-1900: M1, how long a saved state takes on a quiet Mac; nothing waits for it, take it with the next speed run.
 Notes: patch 0045 has a part made by hand, runs/p51/core/mkpatch.py would drop it. The Mac gates of the fixed core passed 21:12 (runs/p51/fix/g-*.log).
