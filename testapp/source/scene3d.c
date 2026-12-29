@@ -138,11 +138,15 @@ static void draw_triangle(uint32_t frame)
     C3D_DrawArrays(GPU_TRIANGLES, 0, LAZ_TRI_VERTS);
 }
 
+#ifndef LAZ_MARK_DX
+#define LAZ_MARK_DX 0  // the build variant "moved" (testapp/Makefile) moves the top screen's markers
+#endif
+
 static void draw_markers_c2d(int top)
 {
     const laz_marker *m = draw_markers(top);
     for (int i = 0; i < LAZ_MARKER_COUNT; i++) {
-        C2D_DrawRectSolid((float)m[i].x, (float)m[i].y, 0.0f, (float)LAZ_MARKER_SIZE, (float)LAZ_MARKER_SIZE,
+        C2D_DrawRectSolid((float)(m[i].x + (top ? LAZ_MARK_DX : 0)), (float)m[i].y, 0.0f, (float)LAZ_MARKER_SIZE, (float)LAZ_MARKER_SIZE,
                           rgb32(m[i].rgb));
     }
 }

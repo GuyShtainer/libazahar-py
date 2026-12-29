@@ -10,6 +10,7 @@ Explorer keys (laz-4100; without them nothing changes):
 Build variants of the same source, `make -C testapp VARIANT=...`, each to its own files:
 - `shift` (`build/testapp-shift.3dsx`): after every 50th frame the loop lets one VBlank pass, so the frame counter falls behind the plain app's.
 - `changed` (`build/testapp-changed.3dsx`): **the cube quad** (`draw=3d` with `cube=1`) is 20 pixels further right (x 60..124, not 40..104). Nothing else differs.
+- `moved` (`build/testapp-moved.3dsx`): with `draw=3d`, the four markers of the top screen are 20 pixels further right (the two at the right edge leave the screen). Nothing else differs. It is the change to see after a state load: a state of a scene with a cube map can stop core lazpy.8 (`cube=1`).
 
 System keys (the lid, battery, steps, 3D slider and sleep checks; without them nothing changes):
 - `sys=N` (1..1000000): every N frames one line `sys f=120 shell=1 batt=5 chg=1 adp=1 steps=0 count=0 slider=0 page=17 answer=51`: PTM's lid (1 = open), battery level, charging, adapter, total steps and "counting" (255 = the call failed), the 3D slider in thousandths, the shared page's battery byte (hex), and what `sys_answer()` returned (hex). Once at start: `sys_start addr_answer=0x001xxxxx`, the address of `sys_answer()` (ARM code that returns 0x51; a test may change the constant). The app also logs `sleep frame=N` and `wake frame=N` (from its APT hook; N = the last frame that ran) and `exit frame=N` when the system told it to close.

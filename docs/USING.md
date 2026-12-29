@@ -2920,3 +2920,69 @@ Live sessions (section 2b; `from libazahar import live`, a lazy import; `Session
 
 Command line (section 2a):
 - `python -m libazahar doctor` and `python -m libazahar run APP (--frames N | --steps TEXT|@FILE) [--inputs FILE] [--shot F ...] [--state P] [--save P] [--leave-links-out] [--fixed-ids] [--json] [--workdir DIR] [--sd-seed DIR] [--timeout S] [--elf PATH] [--watch TARGET:WORDS ...] [--watch-every N] [--camera [WHICH=]FILE ...] [--camera-at FRAME:[WHICH=]FILE|none ...] [--nfc FILE] [--nfc-at FRAME:FILE|none ...] [--nfc-out FILE] [--set FRAME:KEY=VALUE ...] [--record FILE] [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--calls [services]]` (`--calls` from 1.9.0); `python -m libazahar make-test-tag OUT [--serial N] [--name TEXT] [--character N] [--app-id N]`. All take `--help`. The module `libazahar._cli` is private; the commands, their flags, the `--json` keys (`ok`, `exit_code`, `workdir`, `result`, `saved`, `save_dir` (from 1.8.0), `calls_path` (with `--calls`, from 1.9.0), `error`) and the exit codes of section 3 are the promise.
+
+## 21. Two builds side by side: `compare`
+
+After a change, `compare` shows the same saved places in the older and the newer build, side by side, for you to look
+at. It gives **no verdict**: it never says that a build is right or wrong, or that nothing changed.
+
+```
+python -m libazahar compare LIB.ini --old OLD.3dsx [--new NEW.3dsx] [STATE ...] [--frames 300]
+                            [--steps FILE] [--max-places 20] [--out DIR] [--model old|new]
+```
+
+The places are the states of a library (section 10, "A library of states"). Each build gets states of its own, made by
+the library's steps up to their `until`, in `DIR/old` and `DIR/new`. `--new` defaults to the library's app. `--out`
+defaults to `LIB-compare` beside the INI file. Keep the old app file: a state holds the old app's code, so it cannot be
+loaded into the new one.
+
+At each place it first runs 90 frames without input in both builds and looks for the shift (up to 30 frames either way)
+at which they show the same; the build that is ahead waits that long. Then it plays `--frames` frames without input, or
+each `--steps` file (the step language of `emu.do`, `;` or one step a line, `#` for a comment; a piece is as long as its
+steps when they are longer). A look is taken every 100 frames and at the last one. Nothing is random.
+
+`DIR/report.md`, titled "Look at these", lists the pieces sorted by how many of the 432 screen cells differ, with the
+first frame that differs, `places/NAME/old.png`, `new.png`, `side.png` and `steps.txt`, and the work numbers of both
+builds (section 22). Only cells that hold still in both builds are compared, on the top screen's left eye and the bottom
+screen. A place that could not be made, could not be played, or has **no start fit** is listed under "Not compared"; a
+missing fit is not counted as a difference of your app. Exit code 0 when it ran, whatever it found; else the CLI's code
+of the error (also when nothing at all could be compared).
+
+**Limits, measured.** A way of replayed steps often does not lead to the same place in a new build: in one app 8 of 13
+places had no start fit, in another 0 of 8. A difference can also be state that the replay did not carry over, or a
+random number the app draws: seed your app's random numbers in test builds, and give the steps an `until` line. With
+core lazpy.8 the emulator host can crash after loading a state of a scene that has a cube map texture. It has run on a
+Mac; it has not been tried on Windows or Linux by hand.
+
+Why there is no verdict: a rule that called a difference on its own reported 16 of 432 pieces between builds without a
+visible change (`docs/research/hunt-trial.md`).
+
+## 22. The speed watch: `speed`
+
+**Work in the emulator, not speed on a real 3DS.**
+
+```
+python -m libazahar speed LIB.ini [STATE ...] [--app FILE] [--frames 600] [--steps FILE]
+                          [--save FILE] [--against FILE] [--limit 5] [--model old|new]
+```
+
+For each state (made first when it is old) it loads the state and plays `--frames` frames, without input or with
+`--steps`, three times: at once, 7 and 13 frames later. It prints per scene: draws, vertices, fills and copies per frame,
+the frames the app drew per 60, the frames to the place (the frame count of the state: loading time), the frames to the
+text of an `until` in `--steps`, the vertices of the worst 5 frames and the host seconds (the last two are never warned
+about).
+
+`--save` writes the numbers. `--against` compares with saved ones and exits 1 when a scene **needs more**: above
+`--limit` percent and above the scene's noise (the spread of its three plays, printed for each scene; the waits themselves are not counted as noise of a text). Fewer frames drawn
+counts as more work, and so does a text that no longer comes. A file of another core, system or console, or of other
+`--frames` or `--steps`, is refused: measure the old build again. With `--app` the states of that build are kept in
+`LIB-speed/states`, not in the library's folder.
+
+```sh
+python -m libazahar speed states.ini --save before.json          # the old build
+python -m libazahar speed states.ini --against before.json       # after the change
+```
+
+**What it cannot see.** The numbers are the work of the graphics chip and the loading time only, as the emulator counts
+them: no processor time, no cache misses, no slow memory. A 2D app that draws with the processor has no draws ("no draws
+to compare"). The draw list needs core lazpy.7 or later.

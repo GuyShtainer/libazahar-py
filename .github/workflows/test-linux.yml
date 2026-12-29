@@ -86,6 +86,7 @@ jobs:
           export PATH="/opt/devkitpro/devkitARM/bin:/opt/devkitpro/tools/bin:$PATH"
           arm-none-eabi-gcc --version | head -n 1
           make testapp testapp-tone testapp-probe testapp-camnfc testapp-uds testapp-sdopen testapp-connect testapp-files
+          make -C testapp VARIANT=shift && make -C testapp VARIANT=moved
           sha256sum build/testapp*.3dsx build/testapp*.elf build/testapp-files.cia
       - name: all 16 files are there
         run: |

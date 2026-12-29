@@ -32,3 +32,23 @@ The newest build of the young port against an older one, the same seeds, 3,600 f
 
 Gentle moves help most. The one seed left was unequal at 4 looks in a row and then equal again, so asking for 3 looks would not remove it. Not looked at: whether
 that seed shows a true difference. A next try could compare a state in memory instead of the picture, or load a state every 300 frames so that drift cannot grow.
+
+## G2: a verdict on two builds from many short pieces (measured 2026-12-29: missed)
+The method: 300-frame pieces of gentle moves from a saved place, played on both builds; a piece counted only when it stayed different with all presses
+moved by 1, 2 and 3 frames. Cells differ from 8 of 255 on, 3 cells were allowed (both set on 30 other pieces first). Mac, core lazpy.8.
+
+| What | Result |
+|---|---|
+| Loud: the test app, one build skipping a VBlank every 50th frame | 0 of 3 pieces reported (its frame counter did differ) |
+| Loud: the test app with four markers moved 20 pixels | 3 of 3 reported, differing from frame 1 |
+| Quiet, the first app, two builds without a visible change | 0 of 216 pieces reported |
+| Quiet, the port, two builds without a visible change | **16 of 216 reported**: 7 % per piece, 60 % per run of 12 |
+| Quiet, both | 16 of 432 (the gate allowed 0); 29.5 minutes |
+
+In the 7 reported pieces whose pictures were looked at, the two builds showed different pockets of the bag. The cause was not found: a true difference of the
+builds, or state that the replayed way to the place did not carry over. "No visible change" rests on the source history of the builds.
+
+**Replayed places do not always carry over to a new build.** The places were made by replaying a chain of steps on each build. In the first app all 8 showed the
+same start in both builds; in the port 8 of 13 did not (the same build twice did).
+
+So `compare` gives no verdict (`docs/plans/phase-42.md` section 4, the fallback).

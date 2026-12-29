@@ -116,10 +116,14 @@ def _write_png(path: Path, pixels: Any) -> None:
 def _write_screens_png(path: Path, top: bytes, bottom: bytes) -> None:
     """Write both screens' RGBA bytes (400x240 and 320x240) as one 400x480 PNG, the bottom screen centred on black.
     Standard library only."""
+    _write_png_rows(path, 400, _screen_rows(top, bottom))
+
+
+def _screen_rows(top: bytes, bottom: bytes) -> Any:
+    """The 480 pixel rows of that picture."""
     border = b"\x00\x00\x00\xff" * 40
     rows = [top[y * 1600:(y + 1) * 1600] for y in range(240)]
-    rows += [border + bottom[y * 1280:(y + 1) * 1280] + border for y in range(240)]
-    _write_png_rows(path, 400, rows)
+    return rows + [border + bottom[y * 1280:(y + 1) * 1280] + border for y in range(240)]
 
 
 def _write_png_rows(path: Path, width: int, rows: Sequence[bytes]) -> None:
