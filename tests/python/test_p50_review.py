@@ -62,9 +62,12 @@ def test_a_later_play_that_stops_leaves_the_first_scene(tmp_path: Path) -> None:
     assert (found.looks, found.ended) == (whole.looks, "guest_exited")
 
 
-def test_nothing_still_is_not_zero_cells(tmp_path: Path, monkeypatch: Any) -> None:
+@pytest.mark.parametrize("moves, says", [
+    (432, "all: nothing holds still here, look at the pictures"),
+    (240, "all: 0 cells differ at the looks (up to 240 of 432 cells move and were not compared)")])
+def test_cells_not_compared_are_said(tmp_path: Path, monkeypatch: Any, moves: int, says: str) -> None:
     def moving(digest: str, base: int) -> _scene.Look:
-        frames = tuple(cells(range(432), by=base + 40 * (i % 2)) for i in range(_scene.WINDOW))
+        frames = tuple(cells(range(moves), by=base + 40 * (i % 2)) for i in range(_scene.WINDOW))
         return _scene.Look(100, (digest,) * _scene.WINDOW, frames)
 
     monkeypatch.setattr(_compare_cli._SUMS, "sha", lambda path: "0" * 64)
@@ -78,7 +81,7 @@ def test_nothing_still_is_not_zero_cells(tmp_path: Path, monkeypatch: Any) -> No
     lib = SimpleNamespace(app=Path("app.3dsx"), model="new")
     _compare_cli._report(run, lib, lib, [], tmp_path)
     text = (tmp_path / "report.md").read_text()
-    assert "all: nothing holds still here, look at the pictures" in text and "0 cells" not in text
+    assert says in text and ("0 cells" in text) == (moves < 432)
     assert "places/all/side.png" in text
 
 

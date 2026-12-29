@@ -48,13 +48,14 @@ def look_cells(old: Look, new: Look, differ_from: int = DIFFER_FROM) -> Tuple[in
                  enumerate(zip(_differs(old_cells[at], new_cells[at_new], differ_from), both)) if moved and still)
 
 
-def nothing_still(old: Look, new: Look, differ_from: int = DIFFER_FROM) -> bool:
-    """True when :func:`look_cells` could compare nothing: the pictures differ and no cell holds still in both."""
+def moving_cells(old: Look, new: Look, differ_from: int = DIFFER_FROM) -> int:
+    """How many cells :func:`look_cells` could not compare: 0 when the pictures are equal, else those that do not hold
+    still in both builds."""
     old_digests, new_digests = old.digests[-WINDOW:], new.digests[-WINDOW:]
     if old_digests[max(len(old_digests) - 1 - MIDDLE, 0)] in new_digests:
-        return False
-    return not any(a and b for a, b in zip(_still(old.cells[-WINDOW:], differ_from),
-                                           _still(new.cells[-WINDOW:], differ_from)))
+        return 0
+    return sum(not (a and b) for a, b in zip(_still(old.cells[-WINDOW:], differ_from),
+                                             _still(new.cells[-WINDOW:], differ_from)))
 
 
 def most(old: Scene, new: Scene) -> Tuple[int, Tuple[int, ...]]:

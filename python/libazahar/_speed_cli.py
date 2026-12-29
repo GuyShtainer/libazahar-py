@@ -89,25 +89,27 @@ def _speed_of(args: argparse.Namespace, say: Any) -> int:
     worse, cut, flat = [], [], []
     beside.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="work-", dir=beside))       # two runs on one library do not share it
-    with Build(lib, work) as build:
-        for name in names:
-            scene, found, noise = _speed.measure(build, name, steps, frames, until=until, count=True)
-            if scene.ended:
-                raise StateError(f"scene {name}: the app stopped ({scene.ended})")
-            now["scenes"][name] = dict(found, noise=noise)
-            old = None if saved is None else saved["scenes"].get(name)
-            say(f"{name}: {_speed.line(found, old)}")
-            say(f"  {_speed.limit_line(noise, args.limit)}")
-            if old is not None:
-                keys = _speed.more(old, found, old.get("noise", {}), noise, args.limit)
-                if keys:
-                    worse.append(name)
-                    say(f"  MORE in {name}: {_speed.names_of(keys)}")
-                elif found.get("cut") or old.get("cut"):
-                    cut.append(name)
-                if not found.get("draws") and not old.get("draws"):
-                    flat.append(name)
-    shutil.rmtree(work, ignore_errors=True)
+    try:
+        with Build(lib, work) as build:
+            for name in names:
+                scene, found, noise = _speed.measure(build, name, steps, frames, until=until, count=True)
+                if scene.ended:
+                    raise StateError(f"scene {name}: the app stopped ({scene.ended})")
+                now["scenes"][name] = dict(found, noise=noise)
+                old = None if saved is None else saved["scenes"].get(name)
+                say(f"{name}: {_speed.line(found, old)}")
+                say(f"  {_speed.limit_line(noise, args.limit)}")
+                if old is not None:
+                    keys = _speed.more(old, found, old.get("noise", {}), noise, args.limit)
+                    if keys:
+                        worse.append(name)
+                        say(f"  MORE in {name}: {_speed.names_of(keys)}")
+                    elif found.get("cut") or old.get("cut"):
+                        cut.append(name)
+                    if not found.get("draws") and not old.get("draws"):
+                        flat.append(name)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
     if saved is not None:
         missing = [name for name in names if name not in saved["scenes"]]
         if missing:

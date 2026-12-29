@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from . import _cli, _compare, _speed
 from ._scene import LOOK_EVERY, Build, look_frames
+from ._screens import CELLS as _CELLS
 from .errors import ArgumentError, LibAzaharError, StateError
 from .images import _screen_rows, _write_png_rows, _write_screens_png
 from .library import _SUMS, StateLibrary
@@ -38,6 +39,7 @@ class _Piece:
     new: Any = None                 # (scene, numbers, noise, pictures)
     old: Any = None
     blind: int = 0                  # looks where no cell could be compared
+    moving: int = 0                 # the most cells left out at one look because they move
     looks: int = 0
 
 
@@ -226,7 +228,8 @@ def _look(run: _Run, piece: _Piece, out: Path) -> None:
             run.problems.append(f"{piece.name}: the app stopped in the {side} build ({scene.ended})")
     index, piece.cells = _compare.most(old_scene, new_scene)
     pairs = list(zip(old_scene.looks, new_scene.looks))
-    piece.looks, piece.blind = len(pairs), sum(_compare.nothing_still(a, b) for a, b in pairs)
+    moving = [_compare.moving_cells(a, b) for a, b in pairs]
+    piece.looks, piece.blind, piece.moving = len(pairs), moving.count(_CELLS), max(moving, default=0)
     if index < 0:                   # the app stopped before the first look
         piece.old = None
         return
@@ -272,6 +275,8 @@ def _report(run: _Run, old: StateLibrary, new: StateLibrary, left: Sequence[str]
         if not piece.cells and piece.blind:
             what = "nothing holds still here, look at the pictures" if piece.blind == piece.looks \
                 else f"{what} (at {piece.blind} of {piece.looks} looks nothing held still)"
+        elif piece.moving:
+            what = f"{what} (up to {piece.moving} of {_CELLS} cells move and were not compared)"
         lines += [f"## {number}. {piece.name}: {what}", "",
                   f"Older | newer, frame {piece.at}:", "", f"![{piece.name}](places/{piece.name}/side.png)", "",
                   f"Work, older -> newer: {_speed.line(found, before)}", ""]

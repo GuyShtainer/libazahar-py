@@ -2945,7 +2945,7 @@ steps when they are longer; two files may not have one name). A look is taken ev
 `DIR/report.md`, titled "Look at these", lists the pieces sorted by how many of the 432 screen cells differ, with the
 first frame that differs, `places/NAME/old.png`, `new.png`, `side.png` and `steps.txt`, and the work numbers of both
 builds (section 22). Only cells that hold still in both builds are compared, on the top screen's left eye and the bottom
-screen; where nothing holds still in both builds, the report says so in place of a number: look at the pictures. A place that could not be made, could not be played, or has **no start fit** is listed under "Not compared"; a
+screen; where nothing holds still in both builds, the report says so in place of a number, and where only some cells move it says how many were left out: look at the pictures. A place that could not be made, could not be played, or has **no start fit** is listed under "Not compared"; a
 missing fit is not counted as a difference of your app. Exit code 0 when it ran, whatever it found; else the CLI's code
 of the error (also when nothing at all could be compared).
 
