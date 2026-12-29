@@ -7,6 +7,14 @@ Explorer keys (laz-4100; without them nothing changes):
 - `load=N` (1..100000): every frame N thousand rounds of plain arithmetic (xorshift, the result kept so the compiler cannot drop it).
 - `fast=1`: `osSetSpeedupEnable(true)` at start.
 
+Console limits and times (phase 54; each measures once, at boot, and leaves 32-bit words in memory that the log line `words name=<name> addr=0x... n=<count>` points at; word 0 is 0x600D0054 when complete; the word lists are the enums of `source/limits.c` and `source/times.c`):
+- `limits=1`: threads, events, mutexes, semaphores and timers until refused (at most 64), then 300 rounds of make and close, 40 failed semaphores and 40 failed threads, and the count again.
+- `core1=1`: the processor limit at the start, a thread on core 1 without it, with 30, and the limit back to 0.
+- `svcinfo=1`: `qtm:u`, `ac:u` and `laz:none` through both `srv` calls, and `svcGetSystemInfo(0x10001)` before and after asking for speed.
+- `sdtime=1`: the ticks of writing and reading 4 KB, 64 KB and 1 MB, of a 5 KB file and its stat, of a write of 0 bytes and of a refused write.
+- `gputime=1`: the ticks of a cleared frame with 1,000 to 20,000 triangles, 1,000 draw calls or 1 to 16 full screens, of fills and copies, and of a clear, a draw and a copy sent at once.
+- `mix=F` (turns `draw=3d` on): after frame F a draw of 200,000 triangles is sent and, without waiting, a 64 KB file is written. The word `mix` holds 1 while the draw runs, 2 while the write does.
+
 ## control.txt
 One `key=value` a line, at most 16 lines of at most 64 bytes. A bad line is skipped and logged as `control error line=N`.
 
