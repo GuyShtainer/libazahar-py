@@ -1,4 +1,5 @@
 {
+ "app_sha256": "05d790807cfea91043fb3d2af2b916e8681f20bac299d9933b18f2d3cf2cf36f",
  "frames": 600,
  "log": [
   "start mode=2d break_at=0 exit_at=0 ready_at=0 boot_frames=0 hooks=",
