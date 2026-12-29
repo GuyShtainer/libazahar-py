@@ -16,7 +16,8 @@ from array import array
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import _abi, _appfile, _args, _calls, _cfg, _cheats, _controls, _links, _net_router, _paths, _rewind, _slots, _split, _wav, elf as _elf, images
+from . import (_abi, _appfile, _args, _calls, _cfg, _cheats, _controls, _links, _model, _net_router, _paths, _rewind,
+               _slots, _split, _wav, elf as _elf, images)
 from ._client import Wait, WorkerClient, reap_process
 from ._live_sd import check_rel
 from ._live_steps import compile_steps
@@ -412,6 +413,9 @@ class Emulator:
     that folder; the file on the SD card stays),
     on Linux a copy. They land after ``sd_seed`` and ``state``. See :meth:`save_state` for states without them.
     ``fixed_ids=True`` gives the console the same ids and wireless address in every working folder (not with ``state=``).
+    ``model="old"`` or ``"new"`` makes the console an Old or a New 3DS (:attr:`model` says which); without it the one in
+    ``options=``, else the one that made ``state=``, else the profile's (New). A state of the other console is a
+    StateError.
     ``home=True`` (core lazpy.4, boot only) lets the guest see the HOME button: ``Buttons.HOME`` is then accepted and
     the mask is 0xDFFF; without it ``Buttons.HOME`` is an ArgumentError. ``exact_watch=True`` (lazpy.4, boot only) makes a
     watchpoint stop report the accessing instruction's pc (``StopInfo.pc_exact``); without it the stop lands after the
@@ -445,6 +449,7 @@ class Emulator:
 
     _boot_app: Optional[Path] = None        # the file that boots; None (test doubles): the app itself
     _stereo = False         # the class default: test doubles built without __init__ read it
+    _model: Optional[str] = None            # the console: "old", "new", or None for an option value that is neither
     _option_pairs: Sequence[Tuple[str, str]] = ()       # every core option of this boot, the last one of a name wins
     _mic = False                # True when booted with mic= (the host then answers the core's microphone request)
     _mic_boot: Optional[Path] = None
@@ -486,7 +491,8 @@ class Emulator:
                  birthday: Optional[Tuple[int, int]] = None, patch: Union[str, Path, None] = None,
                  mods: Union[str, Path, None] = None, rewind: Optional[_rewind.Rewind] = None,
                  calls: Union[bool, str, None] = None, sd_links: Iterable[Tuple[Union[str, Path], str]] = (),
-                 fixed_ids: bool = False, args: Optional[Sequence[str]] = None, _group: Optional[_Group] = None) -> None:
+                 fixed_ids: bool = False, args: Optional[Sequence[str]] = None, model: Optional[str] = None,
+                 _group: Optional[_Group] = None) -> None:
         self.timeout = _seconds(timeout, "timeout")
         self.boot_timeout = _seconds(boot_timeout, "boot_timeout")
         self._app = Path(app).resolve()
@@ -512,6 +518,13 @@ class Emulator:
         if isinstance(cheats, os.PathLike):
             cheats = Path(cheats)
         self._motion = bool(motion)
+        if options is not None and not isinstance(options, Mapping):
+            options = list(options)             # it is read more than once
+        if model is not None:
+            if model not in _model.MODELS:
+                raise ArgumentError(f"model must be 'old', 'new' or None, not {model!r}")
+            if any(key == _model.OPTION for key, _ in _pairs(options)):
+                raise ArgumentError(f"model= sets {_model.OPTION}: remove it from options=")
         self._stereo = _flag(stereo, "stereo")
         if self._stereo:
             clash = {key for key, _ in _pairs(options)} & {key for key, _ in STEREO_OPTIONS}
@@ -539,6 +552,7 @@ class Emulator:
         if arg_list is not None and state is not None:
             raise ArgumentError("args cannot be combined with state=: the app has started already")
         extra_links, saved = self._links_check(sd_links, state, fixed_ids, rewind, _group)
+        self._model = self._choose_model(model, options, state)        # refused before fresh_sd empties anything
         self._camera_boot = _boot_pictures(camera)
         self._nfc_boot = _tag_bytes(nfc) if nfc is not None else None
         self._group = _group
@@ -775,6 +789,26 @@ class Emulator:
         self._link_store().check_sources(saved, self._overrides, sd_folder(self._workdir))     # refused before anything is made
         return extra, saved
 
+    def _choose_model(self, model: Optional[str], options: Options,
+                      state: Union[str, Path, None]) -> Optional[str]:
+        """The console of this emulator: ``model=``, else ``options=``, else the one that made ``state``, else the
+        profile's. StateError when ``state`` is from the other console. None when there is nothing to decide: a value
+        that is neither text, or a profile or ``options=`` that :meth:`_boot` will refuse with its own error."""
+        try:
+            own = _pairs(options)
+            given = _read_profile(_paths.profile_path()) + own
+        except LibAzaharError:
+            return None
+        if model is None and any(key == _model.OPTION for key, _ in own):
+            model = _model.of_pairs(own)
+            if model is None:
+                return None
+        if model is None and _model.of_pairs(given) is None:
+            return None
+        found = None if state is None else _model.state_model(state)
+        _model.check(found, model)
+        return model or found or _model.of_pairs(given)
+
     def _place_links(self, pairs: Iterable[Tuple[Union[str, Path], str]]) -> None:
         """Place each ``(source, place)`` on the SD card and remember it."""
         for source, place in pairs:
@@ -819,6 +853,9 @@ class Emulator:
                 shutil.copytree(sd_seed, self._sd, symlinks=False, dirs_exist_ok=True)
             self._place_links(links)
         pairs = _read_profile(_paths.profile_path()) + _pairs(options)
+        if self._model is not None and _model.of_pairs(pairs) != self._model:
+            pairs.append((_model.OPTION, _model.VALUES[self._model]))
+        self._client.crash_hint = _model.CRASH_HINT if self._model == "old" else ""
         if self._motion:
             pairs.append(MOTION_OPTION)         # the profile has it disabled: the core then keeps its own motion
         if self._stereo:
@@ -902,6 +939,11 @@ class Emulator:
             except ArgumentError:
                 self._title = TitleInfo(self._app, "unknown")
         return self._title
+
+    @property
+    def model(self) -> Optional[str]:
+        """The console: ``"old"`` or ``"new"`` (3DS). Read-only."""
+        return self._model
 
     @property
     def app(self) -> Path:
@@ -1593,6 +1635,8 @@ class Emulator:
         self._live()
         self._refuse_in_group()
         _split.refuse_in_callback(self, "load_state")
+        if self._model is not None:
+            _model.check(_model.state_model(path), self._model)      # the core would die on the other console's state
         self._send_kept()
         self._drop_domains()
         target = Path(path).resolve()
@@ -1647,6 +1691,7 @@ class Emulator:
         _split.refuse_in_callback(self, "load_raw_state")
         if not isinstance(data, (bytes, bytearray, memoryview)):
             raise ArgumentError("load_raw_state needs bytes")
+        _model.check(_model.raw_model(data), self._model)
         self._send_kept()
         wait = Wait(total=float(timeout) if timeout is not None else self.timeout + STATE_EXTRA_S)
         self._client.request("raw_load", (bytes(data),), wait)

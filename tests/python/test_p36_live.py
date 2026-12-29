@@ -129,8 +129,9 @@ def test_v1_with_the_switch_and_a_state_that_left_the_file_out(cli, tmp_path: Pa
 
 
 def test_v1_fixed_ids_in_every_segment_that_boots(cli, tmp_path: Path) -> None:
-    folder = started(cli, "ids", "--fixed-ids")
+    folder = started(cli, "ids", "--fixed-ids", "--model", "old")
     assert booted(folder)["fixed_ids"] is True
+    assert json.loads((folder / "session.json").read_text())["model"] == "old"
     assert cli("live", "reset", "ids")[0] == 0
     assert cli("live", "do", "ids", "wait 2", "--embed", "none")[0] == 0
     (tmp_path / "p.state").write_text("9")

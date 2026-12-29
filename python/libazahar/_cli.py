@@ -493,6 +493,8 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         kwargs["motion"] = True
     if args.stereo:
         kwargs["stereo"] = True
+    if args.model is not None:
+        kwargs["model"] = args.model
     if args.mic is not None:
         kwargs["mic"] = args.mic
     if args.home:
@@ -542,6 +544,7 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
                 with _settings_applied(emu, events):
                     result = emu.do(steps, exact_inputs=args.exact_inputs, stop_on_fault=args.stop_on_fault)
         save_dir = getattr(emu, "save_dir", None)
+        model = getattr(emu, "model", None)
         regs = _debug_stop(result, emu)
         domains = _domain_rows(emu) if args.domains else None
         tag_file, tag_error = None, None
@@ -556,7 +559,7 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
     if changed:
         print(f"sd-link: the source of {', '.join(changed)} changed during the run (the app writes to the linked file "
               "itself)", file=sys.stderr)
-    return result, saved, domains, regs, tag_file, tag_error, save_dir
+    return result, saved, domains, regs, tag_file, tag_error, save_dir, model
 
 
 def _domain_rows(emu: Emulator) -> Optional[List[Dict[str, Any]]]:
@@ -635,8 +638,8 @@ def command_run(args: argparse.Namespace) -> int:
         for text in args.watchpoint:
             _watchpoint_spec(text)
         workdir = Path(args.workdir) if args.workdir is not None else Path(tempfile.mkdtemp(prefix="libazahar-run-"))
-        result, saved, domains, regs, tag_file, tag_error, save_dir = _run_once(args, inputs, workdir, watch, devices,
-                                                                               events, steps)
+        result, saved, domains, regs, tag_file, tag_error, save_dir, model = _run_once(args, inputs, workdir, watch,
+                                                                                      devices, events, steps)
     except LibAzaharError as exc:
         return _report_failure(args, exc, workdir)
     except OSError as exc:
@@ -653,7 +656,8 @@ def command_run(args: argparse.Namespace) -> int:
             del saved_json["thumbnail"]         # run has no thumbnail switch yet, so its reply stays as it was
         body = {"ok": code == EXIT_OK, "exit_code": code, "workdir": str(workdir.resolve()),
                 "result": to_jsonable(result), "saved": saved_json, "fault": to_jsonable(result.fault),
-                "stop": to_jsonable(result.stop), "regs": regs, "save_dir": to_jsonable(save_dir)}
+                "stop": to_jsonable(result.stop), "regs": regs, "save_dir": to_jsonable(save_dir),
+                "model": model}
         if args.watch:
             body["watch"] = _watch_json(result)
         if args.domains:
@@ -907,6 +911,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_boot_flags(run)
     run.add_argument("--motion", action="store_true",
                      help="let the guest read the script's accel and gyro fields (citra_enable_motion=enabled; USING 6b)")
+    run.add_argument("--model", choices=("old", "new"), help="the console: an Old or a New 3DS (Emulator(model=))")
     run.add_argument("--stereo", action="store_true",
                      help="render both eyes (side-by-side-full, factor 2): each --shot also saves <prefix>_right.png; touch is accepted in left-eye coordinates (USING 9)")
     run.add_argument("--mic", type=Path, metavar="FILE",

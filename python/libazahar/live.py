@@ -32,6 +32,7 @@ from ._live_proto import (CAMERA_DIR, LAST_FAILED_MARK, LAST_REFUSED, LIVE_PROTO
                           require as _require_protocol, restart_message, folder_digest)
 from ._live_sd import DEFAULT_LINK_MIN, check_rel, copy_out
 from ._live_spawn import route_name, spawn_holder
+from ._model import MODELS
 from .emulator import REWIND_LINKS, sd_folder
 from .errors import (ArgumentError, BootError, HostError, HostTimeout, LibAzaharError, SessionEnded, SessionNotFound,
                      SlotTimeout)
@@ -232,7 +233,8 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
           keyboard_text: Optional[str] = None, stereo: bool = False, mic: Any = None,
           home: bool = False, exact_watch: bool = False, camera: Any = None, username: Optional[str] = None,
           birthday: Optional[Tuple[int, int]] = None, patch: Any = None, mods: Any = None,
-          rewind: Any = None, fixed_ids: bool = False, leave_links_out: bool = False) -> "LiveSession":
+          rewind: Any = None, fixed_ids: bool = False, leave_links_out: bool = False,
+          model: Optional[str] = None) -> "LiveSession":
     """Start a live session ``name`` on ``app`` and return it (after ``ready`` unless ``wait=False``).
 
     ``sd_seed`` is a folder for the SD card; ``sd_files`` ``SRC=REL`` entries always copied (they replace the seed's
@@ -254,6 +256,7 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     ``leave_links_out=True`` places the ``sd_links`` files as ``Emulator(sd_links=)`` does, so never your own file, and
     every ``save_state`` of the session leaves them out (needs ``sd_links`` or a ``state`` that left files out; both
     switches are live protocol 11).
+    ``model`` (``"old"`` or ``"new"`` 3DS) is ``Emulator(model=)`` (live protocol 12).
     Raises ArgumentError (exit 2), BootError (3), HostTimeout (12) and
     HostError (13: cap full, ALONE, host crash).
     """
@@ -267,6 +270,8 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
         raise HostError(f"cannot read {app_path}: {exc.strerror or exc}") from exc
     if fault not in ("die", "off"):
         raise ArgumentError("fault must be die or off")
+    if model is not None and model not in MODELS:
+        raise ArgumentError("model must be old or new")
     if sd_seed is not None and not Path(sd_seed).is_dir():
         raise ArgumentError(f"sd_seed {sd_seed} is not a folder")
     if state is not None and not Path(state).exists():
@@ -320,7 +325,7 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
                   "patch": str(folder / PATCH_COPY) if patch_src else None,
                   "mods": str(mods_dir) if mods_dir else None,
                   "mods_sha256": folder_digest(mods_dir) if mods_dir else None, "rewind": rewind_args,
-                  "fixed_ids": bool(fixed_ids), "leave_links_out": bool(leave_links_out)}
+                  "fixed_ids": bool(fixed_ids), "leave_links_out": bool(leave_links_out), "model": model}
         if cheats_src is not None:                  # before the holder boots: the emulator reads the file at boot
             _write_private(folder / CHEATS_COPY, cheats_src.read_bytes())
         if mic_src is not None:                     # the holder's emulator converts it at boot
@@ -343,7 +348,8 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
                [(8, "--camera")] * bool(pictures) + \
                [(9, flag) for flag, value in (("--username", username), ("--birthday", birthday), ("--patch", patch),
                                               ("--mods", mods), ("--rewind", rewind_args)) if value is not None] + \
-               [(11, "--fixed-ids")] * bool(fixed_ids) + [(11, "--leave-links-out")] * bool(leave_links_out)
+               [(11, "--fixed-ids")] * bool(fixed_ids) + [(11, "--leave-links-out")] * bool(leave_links_out) + \
+               [(12, "--model")] * (model is not None)
     if old_keys and wait:
         try:
             for needed, what in old_keys:                        # a holder of older code ignores these keys: say so
@@ -1449,7 +1455,7 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
                         exact_watch=args.exact_watch, camera=camera_map(args.camera) or None, username=args.username,
                         birthday=parse_birthday(args.birthday), patch=args.patch, mods=args.mods,
                         rewind=_parse_rewind(args.rewind), fixed_ids=args.fixed_ids,
-                        leave_links_out=args.leave_links_out)
+                        leave_links_out=args.leave_links_out, model=args.model)
         return {"ok": True, "exit_code": 0, "op": "start", **{"name": args.name}, **session.ready}
     if verb == "list":
         return {"ok": True, "exit_code": 0, "op": "list",
@@ -1621,6 +1627,7 @@ def add_parser(sub: Any) -> None:
                    help="read BYTES (1..4096) at TARGET (a symbol of --elf, or a 0x address) after every do; at most 32 (repeatable)")
     p.add_argument("--motion", action="store_true", help="let the guest read the motion step's accel and gyro (protocol 4; USING 6b)")
     p.add_argument("--cheats", type=Path, metavar="FILE", help="a Gateway cheat file, copied into the session and placed before boot (USING 14a)")
+    p.add_argument("--model", choices=MODELS, help="the console: an Old or a New 3DS (protocol 12)")
     p.add_argument("--stereo", action="store_true", help="also save the right eye of every shot (protocol 5; touch steps use left-eye coordinates; USING 9)")
     p.add_argument("--mic", type=Path, metavar="FILE", help="a WAV the guest hears as the microphone, copied into the session (protocol 5; USING 12c)")
     p.add_argument("--camera", action="append", default=[], metavar="[WHICH=]FILE",

@@ -116,7 +116,9 @@ PUBLIC_NAMES = [
     "HostCrashed", "StateError", "NeedsLazpyCore", "HostError", "Pool", "LoadWarning", "SlotTimeout", "SessionEnded", "SessionNotFound", "TitleInfo", "title_info", "__version__", "NfcState", "check_tag", "make_test_tag", "Wireless", "WirelessResult",
     "Hook", "Recording", "Instruction", "Frame", "GdbServer", "Rewind",
     "Battery", "Voice", "Texture", "Target", "Voices", "Gpu", "Cheats", "Cheat",
-    "Picture", "Sheet", "DepthImage", "Stems", "StateLibrary"]
+    "Picture", "Sheet", "DepthImage", "Stems", "StateLibrary",
+    "MODELS", "state_model",
+]
 
 
 def test_all_snapshot():

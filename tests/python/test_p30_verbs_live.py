@@ -12,6 +12,7 @@ import pytest
 import testapp_log
 from conftest import _exports, _missing, need_source_app
 from libazahar import _live_proto, live
+from libazahar._live_proto import LIVE_PROTOCOL
 from test_live_cli import cli  # noqa: F401  (the fixture)
 from test_live_session import HERE
 
@@ -30,7 +31,7 @@ def test_v1_the_verbs_on_the_real_core(cli, lazpy_core: Path, monkeypatch: pytes
     testapp_log.write_control(tmp_path / "seed", draw="3d", view=1)         # it draws quads with the GPU
     boot = ("live", "start", "v1", REPO / "build" / "testapp.3dsx", "--sd-seed", tmp_path / "seed")
     code, ready = cli(*boot)
-    assert code == 0 and ready["protocol"] == 11, ready
+    assert code == 0 and ready["protocol"] == LIVE_PROTOCOL, ready
     code, reply = cli("live", "calls", "v1")
     assert code == 2 and reply["error"]["message"] == "switch it on first: live set v1 calls=on, then run a frame", reply
     code, reply = cli("live", "draws", "v1")
@@ -89,7 +90,7 @@ def test_v1_an_old_holder_says_restart(cli, monkeypatch: pytest.MonkeyPatch) -> 
 
 def test_v1_an_old_client_on_a_new_session(cli, monkeypatch: pytest.MonkeyPatch) -> None:
     code, ready = cli("live", "start", "new", cli.app)
-    assert code == 0 and ready["protocol"] == 11, ready
+    assert code == 0 and ready["protocol"] == LIVE_PROTOCOL, ready
     monkeypatch.setattr(live, "LIVE_PROTOCOL", 9)
     monkeypatch.setattr(_live_proto, "LIVE_PROTOCOL", 9)
     session = live.attach("new")
