@@ -246,7 +246,7 @@ keeps lines). For replaying a session's recorded inputs see section 10a (`recipe
 
 Verbs: `start NAME APP [--sd-seed DIR] [--sd-file SRC=REL]... [--sd-link SRC=REL]... [--link-min MB] [--state P]
 [--idle MIN] [--log REL] [--no-exact] [--fault die|off] [--max N] [--slot-wait S] [--boot-timeout S] [--no-wait]
-[--elf P] [--watch TARGET:BYTES]... [--motion] [--cheats FILE] [--keyboard-text TEXT] [--stereo] [--mic FILE] [--home] [--exact-watch] [--camera [WHICH=]FILE]... [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--rewind[=EVERY,KEEP,MB]] [--fixed-ids] [--leave-links-out] [--keep] [--installed FILE]...`; `symbols NAME [PATTERN]`; `where NAME`; `poke NAME TARGET HEX|--u32 V`; `inject NAME hang|abort|break|undo [--tid N]`; `reboot NAME [--shot]`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
+[--elf P] [--watch TARGET:BYTES]... [--motion] [--cheats FILE] [--keyboard-text TEXT] [--stereo] [--mic FILE] [--home] [--exact-watch] [--camera [WHICH=]FILE]... [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--rewind[=EVERY,KEEP,MB]] [--speedup] [--strict] [--times NAMES] [--fixed-ids] [--leave-links-out] [--keep] [--installed FILE]...`; `symbols NAME [PATTERN]`; `where NAME`; `poke NAME TARGET HEX|--u32 V`; `inject NAME hang|abort|break|undo [--tid N]`; `reboot NAME [--shot]`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
 [--timeout S]`; `shot NAME`; `peek NAME TARGET LEN`; `threads NAME`; `domains NAME`; `search NAME VALUE [--width W] [--domain D]... [--limit N]`
 and `search NAME --narrow OP [VALUE]`; `reset NAME [--shot]`; `regs NAME [--tid T]`; `step NAME [N]`; `break NAME add|del|clear [ADDR|SYM]`; `watch NAME add|del|clear [SYM|ADDR[:LEN][:r|w|rw]]`; `continue NAME [FRAMES]`; `camera NAME FILE|none [--which W]`; `nfc NAME place FILE`, `nfc NAME remove [--out F]`, `nfc NAME read --out F` and `nfc NAME state`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `set NAME KEY=VALUE...`; `record NAME [FILE] [--stop] [--screens S] [--every N] [--no-audio]`; `backtrace NAME [--tid T] [--limit N]`; `back NAME FRAMES`; `textures NAME [FILE]`; `depth NAME [FILE]`; `calls NAME [--last N]`; `draws NAME`; `stems NAME DIR [--frames N]`; `status NAME`; `copy-sd NAME REL DEST`; `last
 NAME`; `stop NAME [--keep]`; `list [--all]`; `clean [--all] [--older-than H]`; and `recipe`, which section 10a
@@ -457,6 +457,10 @@ asked about a 1.12.0 session, does not know `# fixed-ids:`, so the replay it pri
 
 On a real core these two have run on a Mac and one Windows PC, and on Linux only in this project's own tests on GitHub's machine (software Vulkan). The replay command with `--fixed-ids` was not run on either,
 and `--leave-links-out` with a `--state` that left files out was tested with a stand-in emulator only.
+
+**`start --speedup`, `--strict` and `--times NAMES` (protocol 14; from 1.17.0).** The settings of section 10d, chosen at
+`start` and kept for the session; `recipe` writes them into its `run` command. A session started by an older version
+is refused with exit 2 and "restart the session: it runs older code".
 
 **Hang, crash and fault verbs (protocol 13).** `symbols NAME [PATTERN]` lists at most 50 symbols of the `--elf` (part of
 a name, or a glob). `where NAME` lists every thread, the main one first, with its state, function and backtrace.
@@ -967,6 +971,7 @@ repository, so `states list examples/states.ini` shows both states as old and sa
 | `links =` and `owned/game.bin=app/game.bin` | one `SOURCE=SD/PLACE` per indented line: a big file of your own, placed as `sd_links=` places it and left out of every state |
 | no `model` line | the console is a New 3DS; `model = old` makes the states for an Old one (section 10d) |
 | no `speedup` line | `speedup = yes` makes the states with the New 3DS's fast mode (section 10d) |
+| no `strict` and `times` lines | `strict = yes` and `times = sd` make the states with a console's limits and times (section 10d) |
 | `fixed_ids = yes` | `Emulator(fixed_ids=)` for states without a parent (a child has its parent's ids). `yes` is the default |
 | `[title]` | one state; the section's name is the state's name |
 | `shows = title screen, no menu` | one line for people: what the state shows. Changing it does not make the state old |
@@ -1379,13 +1384,14 @@ Limits for an app's threads, events and locks are the same on both.
 1. Speed: both run at 268 MHz. A New 3DS app that asks for 804 MHz gets it only with `speedup` (below).
 2. The second-level cache and slow memory: every instruction has a fixed cost.
 3. Core 1: the app's time limit there is modelled in part (the "Single" mode is not), the system's own work on it is not.
-4. The graphics chip's time is a rough guess, about twice as fast as a real one, and the same on both models
-   (400 ns per triangle).
+4. Drawing takes almost no time: about 0.08 ms per command on a New 3DS, whatever is drawn, and SD writes and closes
+   take none. A console needs 0.5 to 9.9 ms for a frame. See "a console's times" below.
 5. Before core lazpy.10 the C-stick, ZL and ZR answer on the Old model; a real one has none without the extra pad.
    From lazpy.10 they read as not pressed, except through `ir:user` (the Circle Pad Pro).
-6. Some limits are only logged, never refused (memory commit, threads, events), and a thread on core 1 starts
-   without `APT_SetAppCpuTimeLimit`, so both can work here and fail on a console.
-7. New-only hardware services (MVD, QTM) and NFC answer on the Old model too.
+6. Without `strict`: limits of threads, events, mutexes, semaphores and timers are only logged, a thread on core 1
+   starts without `APT_SetAppCpuTimeLimit`, and QTM answers on the Old model. All of these can work here and fail on a
+   console. See `strict` below.
+7. MVD and NFC answer on the Old model too, with and without `strict`.
 8. A `.3dsx` is given the 96 MB memory mode, so running out of memory on an Old 3DS can stay hidden. To test a program
    that ships as `.cia` for the Old 3DS, run its `.cxi`, which keeps the memory mode of its header.
 9. With a core before lazpy.9, an app that starts a thread on core 2 or 3 without asking for the console first may end
@@ -1400,8 +1406,57 @@ with `osSetSpeedupEnable` or in its header, gets three times the instructions pe
 changed. It needs core lazpy.9 (older: `NeedsLazpyCore`), and it does not go with the Old model. With the test app doing
 plain arithmetic, the busy ticks (section 22) are a third of those without it, also after a state load. Only the
 processor's clock changes: the second-level cache is not modelled. A state made without it does not know that the app had
-asked through the call, so make such states again; a library's states count as old when the key changes. `live` has no
-such switch.
+asked through the call, so make such states again; a library's states count as old when the key changes. `live start`
+takes `--speedup` from 1.17.0.
+
+**Refuse what a console refuses (`strict`, from core lazpy.11).** Off by default. `Emulator(strict=True)`,
+`run --strict`, `live start --strict`, `strict = yes` in the `[library]` of a state library, or `--strict` of `states`
+and `speed`. An older core raises `NeedsLazpyCore` ("needs core lazpy.11 or later"). Both models:
+
+| With `strict` | What the program gets | Without it |
+|---|---|---|
+| More than 32 threads, 32 events, 32 mutexes, 8 semaphores or 8 timers at once, the ones it already holds included | the next is refused: `0xC860180C` thread, `0xC860180F` event, `0xC860180D` mutex, `0xC860180E` semaphore, `0xC8601810` timer | created, a line in the log |
+| The processor limit for core 1 at the start | 0 | 25 |
+| A thread on core 1 while the limit is 0 | `0xE0A01839` | it runs |
+| Limit 0 set after another value | `0xE0E01BF4` | accepted |
+| Old only: a service whose name starts with `qtm:` | not registered; asking without waiting gives `0xD0406401`, else the thread waits for ever | it answers |
+| `srv:IsServiceRegistered` | the true answer | every name longer than four letters reads as registered |
+| `svcGetSystemInfo(0x10001)`, Old | `0xF8C007F4` | `0xD8E007ED` |
+| `svcGetSystemInfo(0x10001)`, New | the clock that really runs here: 804 only with `speedup` after the program asked, else 268; L2 cache 1 with 804, else 0 | 0 and 0 |
+
+The numbers are from one New and one Old 3DS. Inferred, not measured: `qtm:` names other than `qtm:u` are hidden on
+Old; a hidden name gets `0xD0406401`; the core 1 rules hold for a `.3dsx` too, and 0 is refused only after another
+value. So `strict` may change in a later 1.x when a console has answered. A limit value over the maximum is still
+accepted.
+
+One difference stays: the test app held 5 threads on a console and could add 27; here it holds 3 and can add 29. Keep
+a few threads to spare.
+
+Before a release of a New 3DS program, run it once with `strict=True, speedup=True`.
+
+**A console's times (`times`, from core lazpy.11).** Off by default, and separate from `strict`. `times="sd"` (command
+line `--times sd`, library key `times = sd`) makes work on the SD card take about as long as on a console. It covers the
+program's own SD card (`sdmc:`), not the files of installed titles, save data or cards; making, renaming, deleting and
+listing files stay as they are. The cost: 50 ms to open for reading or to `stat`; 95 ms to open for writing (making the
+file, the first write and closing are inside it); 100 ns per byte read; 160 ns per byte written. Only the calling thread
+waits.
+
+| Whole job | model, ms | New 268 | error | New 804 | error | Old | error |
+|---|---|---|---|---|---|---|---|
+| write 4 KB | 96 | 118 | -19 % | 91 | +5 % | 75 | +27 % |
+| write 64 KB | 105 | 126 | -16 % | 111 | -5 % | 500 | **-79 %** |
+| write 1 MB | 263 | 276 | -5 % | 252 | +4 % | 924 | **-72 %** |
+| read 4 KB | 50 | 74 | -32 % | 40 | +26 % | 51 | -1 % |
+| read 64 KB | 57 | 76 | -25 % | 46 | +24 % | 75 | -25 % |
+| read 1 MB | 155 | 149 | +4 % | 130 | +19 % | 126 | +23 % |
+| 5 KB open, write, close / `stat` | 96 / 50 | 100 / 57 | -4 / -12 % | 67 / 46 | +43 / +8 % | 75 / 50 | +28 / 0 % |
+
+This is the order of size, on two cards, not the numbers of your card. A 1 MB read is faster with the setting than
+without it. Changing four bytes of an existing file also costs 95 ms; that case was not measured.
+
+With `strict` and `times`, as with `speedup`: they are fixed at boot, two runs with the same settings are equal to the
+tick, and a state does not record them. A state loads under any setting, and a wait that was running when it was saved
+ends when it was due. **Make a state again with the settings of its test.**
 
 ## 10e. What the program does: ends, crashes, HOME, network (core lazpy.10)
 
@@ -2973,7 +3028,7 @@ Errors by their opening text. Each line is the start of `str(error)`; every erro
 
 One line per name in `libazahar.__all__`. Units: seconds in Python, frames are guest VBlanks.
 
-- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls, sd_links, fixed_ids, args, model, speedup)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `model` (`"old"`, `"new"` or None) and the property `model` choose and say the console; `libazahar.MODELS` and `libazahar.state_model(path)` (section 10d; from 1.14.0). `speedup` (True or False) is the New 3DS's fast mode (section 10d). `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame. `args` (a list of strings) is a libctru `.3dsx` app's `argv` behind its own name (section 10a; from 1.12.0).
+- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls, sd_links, fixed_ids, args, model, speedup)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `model` (`"old"`, `"new"` or None) and the property `model` choose and say the console; `libazahar.MODELS` and `libazahar.state_model(path)` (section 10d; from 1.14.0). `speedup` (True or False) is the New 3DS's fast mode (section 10d). `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame. `args` (a list of strings) is a libctru `.3dsx` app's `argv` behind its own name (section 10a; from 1.12.0). `speedup`, `strict` and `times` (`"sd"`): section 10d, fixed at boot.
   - `app`, `workdir`: read-only `Path` properties. `timeout` (no-progress limit, default 30 s) and `boot_timeout` (default 300 s) may be set at any time.
   - `sd`: the emulated SD folder. `pid`: the worker's process id. `closed`: True after `close()`, a dead worker or a guest exit. `frame_total`: frames since boot. `memory`: guest memory (our core only). `symbols`: the ELF's symbols by name (read-only, empty without an ELF); `elf=` is a path, and an explicit one that cannot be read raises `ArgumentError` before the worker starts. `watch=` entries and `memory` addresses take a symbol name (section 12a).
   - `do(text, *, audio=False, exact_inputs=False, stop_on_fault=False)`: run the step language of `live do` and return a `RunResult` (section 2b; from 1.11.0).
@@ -2999,7 +3054,7 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `running`, `suspended`, `resume_app()`, `close_app(frames=600)`, `set_net(mode)`; arguments `after_end=`, `home="hold"`, `net=`, `app_memory=` (section 10e).
   - `stats()`: a `Stats` snapshot. `close()`: stop the worker.
 - `Pool(n, app, root, **emulator_kwargs)`: `submit`, `map`, `close`; section 13.
-- `StateLibrary(file, app=None, folder=None, model=None, speedup=False)` (`speedup` and the property `speedup`: section 10d): the states of one INI file (section 10, "A library of states"; from 1.12.0; `model` and the property `model`: section 10d, from 1.14.0). `app` (a read-only `Path`); `status()` returns a tuple of `StateStatus` in file order (`name`, `shows`, `parent`, `fresh`, `why`, `path`, `picture`, `made`; `picture` and `made` are None until the state was made); `make(names=None, *, force=False, report=None)` returns a tuple of `MadeState` (`name`, `result`: `made`, `fresh`, `failed` or `skipped`, `why`, `seconds`, `picture_changed`), and `report` is called with each; `path(name, make=False)` returns the state file. `StateStatus` and `MadeState` are in `libazahar.library`; their fields are under the 1.x promise (fields may be added, none renamed or removed).
+- `StateLibrary(file, app=None, folder=None, model=None, speedup=False, strict=False, times=None)` (`speedup`, `strict`, `times` and the properties of the same names: section 10d): the states of one INI file (section 10, "A library of states"; from 1.12.0; `model` and the property `model`: section 10d, from 1.14.0). `app` (a read-only `Path`); `status()` returns a tuple of `StateStatus` in file order (`name`, `shows`, `parent`, `fresh`, `why`, `path`, `picture`, `made`; `picture` and `made` are None until the state was made); `make(names=None, *, force=False, report=None)` returns a tuple of `MadeState` (`name`, `result`: `made`, `fresh`, `failed` or `skipped`, `why`, `seconds`, `picture_changed`), and `report` is called with each; `path(name, make=False)` returns the state file. `StateStatus` and `MadeState` are in `libazahar.library`; their fields are under the 1.x promise (fields may be added, none renamed or removed).
 - `Wireless(copies, *, step=1)`: a local wireless link between 2 to 8 open copies; `Wireless.open(app, workdirs, *, each, step, **emulator_kwargs)` boots and joins them. `copies`, `run(frames, *, inputs, shots, timeout)` (`inputs` and `shots` are dicts keyed by copy; `timeout` is as in `Emulator.run`), `close()`; context manager; needs core lazpy.5 (section 12g).
 - `WirelessResult`: what one `Wireless.run` did: `frames` (whole steps), `stopped_by`, `stopped` (a copy's index or None), `packets` (a tuple of `(frame, copy, bytes)` in delivery order, `copy` the sender), `shots` (`shots[copy][frame]` is a `Shot`).
 - `Buttons`: the button bits (libctru names plus `UP`, `DOWN`, `LEFT`, `RIGHT`); a value is the whole held mask. `Touch(x, y)` and `Touch.up`: the touch point; `Circle(x, y)`: the circle pad; `CStick(x, y)`: the C-stick; `Motion(accel_x, accel_y, accel_z, gyro_x, gyro_y, gyro_z)`: accelerometer in milli-g (lying flat `accel_z=-1000`, the default) and gyroscope in milli-degrees per second, held until changed, reaches the guest only with `Emulator(motion=True)`; the accel is exact, the gyro is scaled by the core from the host's frame time (section 6b); `MemoryFault`: `addr`, `pc` (approximate), `kind`, `size`, `frame`, `count`. `Buttons.HOME` (`1 << 12`) needs `Emulator(home=True)`.
@@ -3056,7 +3111,7 @@ The call log and the draw list (sections 12u and 12v; core lazpy.7; from 1.9.0):
 
 Live sessions (section 2b; `from libazahar import live`, a lazy import; `SessionEnded` and `SessionNotFound` are in
 `libazahar.__all__`):
-- `live.start(name, app, *, sd_seed, sd_files, sd_links, link_min, state, idle_min=30, exact, fault="die", log, max_sessions, slot_wait=60, boot_timeout=300, wait=True, elf, watch=(), motion=False, cheats=None, keyboard_text=None, stereo=False, mic=None, home=False, exact_watch=False, camera=None, username=None, birthday=None, patch=None, mods=None, rewind=None, fixed_ids=False, leave_links_out=False)`: start a session and return a `LiveSession`; the holder keeps running after your process ends. `motion=True` lets the step `motion AX AY AZ GX GY GZ N` reach the guest, `cheats` is a cheat file and `keyboard_text` (1 to 10 characters, not with `state`) answers the software keyboard, all as `live start --motion/--cheats/--keyboard-text` (live protocol 4, section 2b); `stereo=True` adds the shot replies' `right` path and `mic` (a WAV path) feeds the microphone (live protocol 5); `home=True` lets the `home` step press HOME and `exact_watch=True` boots with exact watchpoints (live protocol 6); `camera` (a PNG path, or a dict of them by lens name) sets the pictures (live protocol 8); `username`, `birthday`, `patch`, `mods` and `rewind` are the `Emulator` arguments (live protocol 9, section 2b; from 1.8.0); `fixed_ids` and `leave_links_out` are `live start --fixed-ids` and `--leave-links-out` (live protocol 11, section 2b; from 1.12.0). Raises `ArgumentError` (exit 2), `BootError` (3), `HostTimeout` (12) and `HostError` (13: cap full, ALONE, a host crash).
+- `live.start(name, app, *, sd_seed, sd_files, sd_links, link_min, state, idle_min=30, exact, fault="die", log, max_sessions, slot_wait=60, boot_timeout=300, wait=True, elf, watch=(), motion=False, cheats=None, keyboard_text=None, stereo=False, mic=None, home=False, exact_watch=False, camera=None, username=None, birthday=None, patch=None, mods=None, rewind=None, fixed_ids=False, leave_links_out=False, speedup=False, strict=False, times=None)`: start a session and return a `LiveSession`; the holder keeps running after your process ends. `motion=True` lets the step `motion AX AY AZ GX GY GZ N` reach the guest, `cheats` is a cheat file and `keyboard_text` (1 to 10 characters, not with `state`) answers the software keyboard, all as `live start --motion/--cheats/--keyboard-text` (live protocol 4, section 2b); `stereo=True` adds the shot replies' `right` path and `mic` (a WAV path) feeds the microphone (live protocol 5); `home=True` lets the `home` step press HOME and `exact_watch=True` boots with exact watchpoints (live protocol 6); `camera` (a PNG path, or a dict of them by lens name) sets the pictures (live protocol 8); `username`, `birthday`, `patch`, `mods` and `rewind` are the `Emulator` arguments (live protocol 9, section 2b; from 1.8.0); `fixed_ids` and `leave_links_out` are `live start --fixed-ids` and `--leave-links-out` (live protocol 11, section 2b; from 1.12.0). Raises `ArgumentError` (exit 2), `BootError` (3), `HostTimeout` (12) and `HostError` (13: cap full, ALONE, a host crash).
 - `live.attach(name)`: a `LiveSession` for a running session. Raises `SessionNotFound`, or `SessionEnded` (with `.end`, the end record) when it has ended.
 - `LiveSession`: `name`, `folder`, `ready` (the ready record: `pid`, `worker_pid`, `session`, `exact`, `fault`, `core`, `sd`). `do(steps, *, no_shot=False, audio=False, wait, timeout)` returns a `DoResult` (a fault or a guest exit is a result with `exit_code` 11 or 10, not an exception; `audio=True` fills `DoResult.audio` with the segment's WAV path, frames and rate; steps include `drag` and a last `until`, section 2b); `shot()`; `save_state(path)` returns a `SaveInfo`; `load_state(path, show=True)`; `copy_sd(rel, dest)`; `threads()` returns a tuple of `ThreadInfo` (live protocol 2, core lazpy.2 or later); `domains()` returns a tuple of `Domain`; `search(value, *, width, domain, limit)` returns the reply dict (`count`, `addresses`, `values`, `more`, `width`, `truncated`, `bytes_scanned`) and the holder keeps the results; `narrow(mode, value=None)` narrows them; `reset(shot=False)` snapshots the SD, resets and starts a new recipe segment (these four need live protocol 3; section 2b); `last()`; `wait(timeout=None)`; `stop(keep=False)` returns the end record; `call(op, args)` sends one raw request and returns the reply dict. A call on a session that is not running raises `SessionEnded`; a busy session or a holder that died in the call raises `HostError`.
 - `LiveSession.regs(tid=None)`, `.step(n=1)`, `.breakpoint(op, target=None)`, `.watchpoint(op, target=None, length=4, kind="w")` and `.continue_(frames=60)` (live protocol 6) return the holder's reply dict (section 2b, Debugging); a protocol 5 session raises `ArgumentError` with the restart text.
@@ -3115,7 +3170,7 @@ by their source history, should look the same (`docs/research/hunt-trial.md`).
 
 ```
 python -m libazahar speed LIB.ini [STATE ...] [--app FILE] [--frames 600] [--steps FILE]
-                          [--save FILE] [--against FILE] [--limit 5] [--model old|new] [--speedup]
+                          [--save FILE] [--against FILE] [--limit 5] [--model old|new] [--speedup] [--strict] [--times NAMES]
 ```
 
 For each state (made first when it is old) it loads the state and plays `--frames` frames, without input or with
@@ -3126,13 +3181,14 @@ about) and, with core lazpy.9, the busy ticks per frame of each CPU core that di
 
 `--save` writes the numbers. `--against` compares with saved ones and exits 1 when a scene **needs more**: above
 `--limit` percent and above the scene's noise (the spread of its three plays, printed for each scene; the waits themselves are not counted as noise of a text). Fewer frames drawn
-counts as more work, and so does a text that no longer comes. A file of another core, system, console or `speedup`, or of other
+counts as more work, and so does a text that no longer comes. A file of another core, system, console, `speedup`, `strict` or `times`, or of other
 `--frames` or `--steps`, is refused: measure the old build again.
 
 The draw list holds 2048 rows of one frame. A scene with more says "draw list full": its counts are too low. With
 `--against`, such a scene (now or in the saved file) is not called fine: unless it already needs more, it is listed as
 "cannot tell" and the exit code is 1. With `--app` the states of that build are kept in
-`LIB-speed/states`, not in the library's folder; with `--speedup` they are kept in `LIB-speed/states-speedup`.
+`LIB-speed/states`, not in the library's folder; with `--speedup` they are kept in `LIB-speed/states-speedup`; `--strict` adds `-strict` and `--times sd` adds `-sd` to
+the folder's name.
 
 ```sh
 python -m libazahar speed states.ini --save before.json          # the old build
