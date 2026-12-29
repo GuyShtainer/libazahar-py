@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-29 21:26 (main loop; v1.14.0 is public, tag on 30c81f78, macOS and Windows cores lazpy.8 of v1.10.0, ABI 13, live protocol 12; main is ahead of GitHub, not pushed)
+As of: 2026-12-29 21:22 (main loop; v1.14.0 is public, tag on 30c81f78, macOS and Windows cores lazpy.8 of v1.10.0, ABI 13, live protocol 12; main is ahead of GitHub, not pushed)
 
 ## Running now
 | What | Where | Agent id | It stops when |
@@ -9,8 +9,8 @@ As of: 2026-12-29 21:26 (main loop; v1.14.0 is public, tag on 30c81f78, macOS an
 | laz-5200: release 1.15.0 | main checkout, on branch release-1.15.0 | main | it is public |
 
 ## Next steps, in order
-1. laz-5200: the order is in runs/p51/rel-report.md, "Order of commands". Steps 0 and 1 are done. Next: step 2 `bash runs/p51/rel/build-mac.sh`
-   (rel51 stands on the release commit), then step 3 (a and b side by side). Guy's yes to push and publish stands for this project: main
+1. laz-5200: the order is in runs/p51/rel-report.md, "Order of commands". Steps 0 to 4 are done but for GitHub's
+   builds. Next: `bash runs/p51/rel/after-push.sh` (it waits for them), then step 6. Guy's yes to push and publish stands for this project: main
    writes `word-push` and `word-publish` itself and never asks.
 2. laz-5200 step 4: put the numbers in for every `TODO(` of docs/release-notes/v1.15.0.md; step 6 beside it: the release-legal-audit agent (opus).
 3. After the release: laz-5100 (see that GitHub shows "Cite this repository", close it), close laz-4500, 4600, 4900; delete the branches 51-core
