@@ -19,6 +19,7 @@ none yet
 - 2026-12-29 12:12 step A started: patch 0043 in lane 51-core, in one build with 0044 to 0048.
 - 2026-12-29 12:54 step A done, patch 0043, on the Mac: 128 functions against breakpoints, 0 differences (70 reached, 58 not); start again, state load and Thumb work. The limit of 5 % for the cost (G3c) is NOT met as the plan measures it: host time +7.6 % and +17.1 % at a machine load of 12 to 34, where equal runs differed up to 2.4 times; by counted instructions +0.08 % and -0.41 %. Open: host time again on a quiet Mac with the release core. The planned check missed one planted fault (every instruction marked); the added one (second instruction of a function) finds it and joins the core's gate. Not run on x64 yet. Steps B and C: lane 51-py.
 - 2026-12-29 13:14 steps B and C merged (69f29ac8): host ABI 14, `emu.cover`, `reached`. R1 and R2 green, their planted faults red (report runs/p51/py/report.md). The fast suite had 3 stale test files (fixed, 48 passed), the whole suite is due once more at the release. The host's own refusal of a state of the other console has no test (Python refuses first). Next: G3a and R2 on Windows, G3c on a quiet Mac, the as-built review.
+- 2026-12-29 21:08 the review's findings 2 to 7 are fixed and merged (fbe2f1d7): `--files` says "run all" for an entry without files, `save` refuses an empty result, the guide records from the first frame. 4 tests red before, 7 passed after (runs/p51/fix/report.md).
 
 ## Pointers
 - Plan: `docs/plans/phase-45.md`

@@ -28,6 +28,7 @@ One plain setting for the console: the Old 3DS has 2 cores and less memory; the 
 - 2026-12-29 12:11 step C1 done, on the PC with the published 1.14.0 (core lazpy.8), one process per case. Red: `testapp-probe` with `thread_core=2` as Old = HostCrashed 0xC0000005, as New it runs 60 frames with rc 0. Red: HOME in `testapp-files.cia`, started directly = HostCrashed 0xC0000005, the log's last line is `unknown GetPointer @ 0x1f180000`. Not red on Windows: `cube=1` with five state loads, so that crash is seen on the Mac only. Next: step C2.
 - 2026-12-29 12:54 step C2 done on the Mac: fast mode 0.3333 of the ticks, also after a load and in a fresh process, option off equals lazpy.8 (0045); a thread on core 2 as Old gets 0xD8E007FD and the app runs its 60 frames (0046; the part for an app header has no test); HOME and back without video memory mapped works (0047); 4 runs of five loads with the cube map pass, lazpy.8 died in its one run (0048). Merged as core lazpy.9; not run on Windows yet. Step D: lane 51-py.
 - 2026-12-29 13:14 step D merged (69f29ac8): `speedup` in Python, `run`, `states`, `speed` and the library; M4 green, its planted fault (option never sent) red. The command line options have no test of their own; `live` has none.
+- 2026-12-29 21:08 the review's finding 1 is fixed and merged (fbe2f1d7, patch 0045): with speedup on, a loop of one or two ticks hung the old core (HostTimeout after 10 s) and returns 30 frames on the new Mac core; the 3D scene at 100 % is unchanged, cycles and picture.
 
 ## Pointers
 - Plan: `docs/plans/phase-49.md`
