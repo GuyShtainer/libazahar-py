@@ -1,16 +1,22 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-29 21:22 (main loop; v1.14.0 is public, tag on 30c81f78, macOS and Windows cores lazpy.8 of v1.10.0, ABI 13, live protocol 12; main is ahead of GitHub, not pushed)
+As of: 2026-12-29 22:13 (main loop; v1.14.0 is public, tag on 30c81f78, macOS and Windows cores lazpy.8 of v1.10.0, ABI 13, live protocol 12; main is ahead of GitHub, not pushed)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-5200: release 1.15.0 | main checkout, on branch release-1.15.0 | main | it is public |
+| laz-5300: facts, HOME and suspend | `runs/p53/facts/`, read-only | aad97fffaf348af8a | its report is there |
+| laz-5300: facts, live loop and memory | `runs/p53/facts/`, read-only | a4093fdb09e243556 | its report is there |
+| laz-5300: facts, Old 3DS against the real one | `runs/p53/facts/`, read-only | ab4b82d57cccd28c6 | its report is there |
+| laz-5300: facts, newcomer with our guide | `runs/p53/facts/`, read-only | a5cf86769efadeacb | its report is there |
+| laz-5300: facts, faults and network | `runs/p53/facts/`, read-only | a6da2931c638b4a05 | its report is there |
+| laz-5300: facts, four extra needs | `runs/p53/facts/`, read-only | a5a4b2daba0910df5 | its report is there |
 
 ## Next steps, in order
-1. laz-5200: the order is in runs/p51/rel-report.md, "Order of commands". Steps 0 to 4 are done but for GitHub's
-   builds. Next: `bash runs/p51/rel/after-push.sh` (it waits for them), then step 6. Guy's yes to push and publish stands for this project: main
+1. laz-5200: the order is in runs/p51/rel-report.md, "Order of commands". Steps 0 to 4 are done, but GitHub's
+   Linux test found one more open handle: first the cause (item laz-5200, last evidence line), then `bash runs/p51/rel/after-push.sh`, then step 6. Guy's yes to push and publish stands for this project: main
    writes `word-push` and `word-publish` itself and never asks.
 2. laz-5200 step 4: put the numbers in for every `TODO(` of docs/release-notes/v1.15.0.md; step 6 beside it: the release-legal-audit agent (opus).
 3. After the release: laz-5100 (see that GitHub shows "Cite this repository", close it), close laz-4500, 4600, 4900; delete the branches 51-core

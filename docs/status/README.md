@@ -39,6 +39,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - in-progress: `docs/status/lazpy/1-in-progress/4900-old-and-new-3ds.md`
 - in-progress: `docs/status/lazpy/1-in-progress/5100-free-to-use-with-credit.md`
 - in-progress: `docs/status/lazpy/1-in-progress/5200-release-1-15-0.md`
+- in-progress: `docs/status/lazpy/1-in-progress/5300-practice-console.md`
 - files: 0 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 163 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 

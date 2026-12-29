@@ -77,3 +77,4 @@ runs/p51	laz-4900: core faults for 1.15.0, red runs and scripts	2026-12-29	1.15.
 runs/p51/rel	laz-5200: release 1.15.0, scripts and staged files	2026-12-29	the release after 1.15.0 is public
 .claude/worktrees/rel51	laz-5200: the Mac release core and its build tree	2026-12-29	1.15.0 is public
 .claude/worktrees/53-standin	laz-5300: lane of the plan and records	2026-12-29	merged into main
+.claude/worktrees/51-fd	laz-5200: which handle opens on Linux	2026-12-29	the cause is written in the item

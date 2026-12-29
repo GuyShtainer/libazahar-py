@@ -1040,3 +1040,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-29	release tools, scripts and texts of 1.15.0	phase-52	ae64adb45a7eecef7	sonnet	build	build	21:07	21:20	0.22	duration
 2026-12-29	merge of the fixes, GitHub core builds, Mac gates, release item and version	phase-52	main	opus	main	build	21:00	21:20	0.35	date
 2026-12-29	Mac release build and gates, release notes, records	phase-52	main	opus	main	build	21:20	21:30	0.17	date
+2026-12-29	GitHub build failures, facts for the practice console started	phase-52	main	opus	main	build	21:31	22:13	0.70	date
+2026-12-29	facts: MCP tools against the library	phase-53	a442a8b740b53c9f4	sonnet	measure	process	22:08	22:13	0.07	duration
