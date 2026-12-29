@@ -56,7 +56,7 @@ runs/p27	laz-2700 release scripts and gate logs of 1.8.0	2026-12-24	phase 27 clo
 runs/p25/connect	laz-2510 run output	2026-12-25	the lane is merged or dropped
 runs/p28	laz-2800 plan notes of 1.9.0	2026-12-25	phase 28 closed
 runs/p29	laz-2900 measurements, a core with function names, the 1.8.0 Windows fixture	2026-12-25	1.11.0 is public (cleaned 2026-12-26; old cores, scripts and cited logs stay)
-runs/p30	laz-3000 dev core tree of lazpy.7, lane logs	2026-12-25	1.11.0 is public (cleaned 2026-12-26; old cores, scripts and cited logs stay)
+runs/p30	laz-3000 dev core tree of lazpy.7, lane logs	2026-12-25	1.15.0 is public: phase 45 builds from the core tree (cleaned 2026-12-26; old cores, scripts and cited logs stay)
 runs/p31	laz-3100 release scripts and logs	2026-12-26	1.11.0 is public (cleaned 2026-12-26; old cores, scripts and cited logs stay)
 runs/p32	laz-3200 phase 32 briefs, builds and release staging	2026-12-26	1.11.0 is public (its scripts are copied for the next release)
 runs/mkfixture-work	laz-3200 leftovers of making fixture v1.10.0	2026-12-26	1.10.0 is public
@@ -66,5 +66,6 @@ runs/p35	laz-3500: release 1.11.0, scripts and reports	2026-12-26	1.11.0 is publ
 runs/release-cores	the Windows zips of lazpy.5 and lazpy.6, read by the release scripts (vars.sh)	2026-12-27	no release tests an upgrade from them
 runs/p37	laz-3700: release 1.12.0, scripts and reports	2026-12-27	the release after 1.12.0 is public
 runs/p36	laz-3600: reports of its three lanes, small text files	2026-12-27	1.12.0 is public
-runs/p39	laz-3900 crash hunter trial (script, start state, rows, shots)	2026-12-28	1.13.0 is public
+runs/p39	laz-3900 crash hunter trial (script, start state, rows, shots)	2026-12-28	the explorer and compare gates of roadmap 6 are measured
 runs/p40	laz-4000: release 1.13.0, scripts and reports	2026-12-28	the release after 1.13.0 is public
+runs/p41	laz-4100: drafts and review of the six plans	2026-12-29	the plans are in docs/plans

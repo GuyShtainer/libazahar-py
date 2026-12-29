@@ -1,6 +1,6 @@
 # libazahar-py status
 
-As of 2026-12-28. v1.12.0 is the published release (laz-3700); v1.13.0 is in preparation, not published yet (laz-4000). The 1.6.0 items below are
+As of 2026-12-29. v1.13.0 is the published release (laz-4000). The 1.6.0 items below are
 the phase 15 and 16 work (laz-1500, laz-1600). The 1.5.0 items are
 the phase 10 to 13 work (laz-1000 to laz-1300); the 1.4.0 lines (phase 9, laz-901 to laz-912) stay below. The lines for
 v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the Python layer are as in v1.2.0; the items new in 1.3.0
@@ -11,7 +11,7 @@ about 1.13.0, 1.12.0, 1.11.0, 1.10.0, 1.9.0, 1.8.0 and 1.7.0; they say for each 
 
 ## New in 1.13.0
 
-In preparation (laz-4000; `docs/USING.md` section 10c; core lazpy.8, host ABI 13 and live protocol 11, as in 1.12.0).
+Published in v1.13.0 (laz-4000; `docs/USING.md` section 10c; core lazpy.8, host ABI 13 and live protocol 11, as in 1.12.0).
 The cores are the files of v1.10.0; the lines below ran with them (laz-3900, laz-3800).
 - The crash hunter, `hunt states.ini`: on the Mac it found a planted bad memory access and a planted hang in this
   project's test apps, shortened the steps of the first and repeated it in a new emulator. On two larger apps it
@@ -22,7 +22,9 @@ The cores are the files of v1.10.0; the lines below ran with them (laz-3900, laz
   later, after `load_state` and `Emulator(state=)` on two test apps and `load_raw_state` on one; a live session goes on after the refusal.
 - Two clock faults on Windows (laz-3800): a linked file rewritten at once with the same size was missed 8 times in 1000 on the
   Windows PC by the old code, 0 times by the new. `live clean` missing a session made just before was not reproduced there; its cause is likely, and fixed.
-- Not tried: the hunter and the crash fix on Windows or Linux; a real 3DS.
+- Checked on the release files: a fresh install on a Mac; on a Windows PC the full suite, 2169 passed and one hunter test failed because the PC had an older test app, and with the current test app both hunter tests passed; a state saved by 1.12.0 loads on both; then installed from GitHub on both.
+- The macOS host zip of this release was built on the maintainer's Mac, not by GitHub, and has no attestation; the Windows one has.
+- Not tried: the hunter on Windows by hand; Linux with an emulator; a real 3DS.
 
 ## New in 1.12.0
 

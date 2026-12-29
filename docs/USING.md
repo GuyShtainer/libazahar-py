@@ -1238,7 +1238,7 @@ timing.
 - "Looks stuck" can be a screen that is meant to be still and ignores those buttons, such as an app that draws nothing.
   Look at the pictures.
 - A fault that needs a long exact path is better reached with a state of the library placed close to it.
-- It has run on a Mac, with this project's own test apps and two larger apps; not on Windows or Linux, and no real 3DS.
+- It has run on a Mac, with this project's own test apps and two larger apps, and on Windows only in this project's own tests; not on Linux, and no real 3DS.
 
 ## 11. Stock core and our core
 
