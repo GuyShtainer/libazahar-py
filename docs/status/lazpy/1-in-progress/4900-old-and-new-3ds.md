@@ -27,3 +27,4 @@ The plan's gates (being written). First part for 1.14.0: the switch, and a clear
 ## Lessons and notes
 - The try of 07:18 crashed Python and left a "Python quit" popup (told Guy). Never load a state of the other console on purpose: the refusal must come before the core sees the state, and its test plants the fault there.
 - Release leftovers of 1.12.0 and 1.13.0 are cleared on the Mac and the PC; the PC keeps D:/lazpy/p40/gh.
+- 2026-12-29 another app, booted as Old 3DS, killed the worker 3 of 3 times (core lazpy.5, PC; "access violation reading 0x1678"). Very probable cause, from the source: it starts a thread on core 2 and the core reads past its list of 2 cores (`svc.cpp:1298`, `thread.cpp:408`). Not proven yet; fix in the 1.15.0 core.

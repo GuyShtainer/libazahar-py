@@ -991,3 +991,8 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-29	laz-4100 review of the plans	phase-41	af7678dd72d231651	opus	review	process	06:56	07:03	0.12	transcript
 2026-12-29	laz-4100 Rev 1 of the plans, three briefs	phase-41	a67f82bbd91faba16	opus	plan	process	07:03	07:17	0.24	transcript
 2026-12-29	laz-4900 look at both consoles; plans filed, items, round 1 briefs sent	phase-49	main	opus	main	process	07:17	07:19	0.03	date
+2026-12-29	laz-4700 step A, test apps in the Linux job	phase-47	a901dbc50c9978283	sonnet	build	build	07:19	07:21	0.04	transcript
+2026-12-29	laz-4900 plan of phase 49 and brief 49-A	phase-49	a67f82bbd91faba16	opus	plan	process	07:19	07:24	0.08	transcript
+2026-12-29	laz-4900 review of the phase 49 plan, then the crash as an Old 3DS	phase-49	a63f0dddb11ee7bd5	opus	review	process	07:24	07:34	0.17	transcript
+2026-12-29	laz-4700 audit of the test apps, stopped on Guy's word	phase-47	ae86e073c88d837b0	opus	review	process	07:22	07:23	0.02	transcript
+2026-12-29	laz-4700 push of 47-a, laz-4900 answers to a user session	phase-47	main	opus	main	process	07:23	07:34	0.18	date
