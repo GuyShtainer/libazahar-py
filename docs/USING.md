@@ -2431,8 +2431,8 @@ only for an ELF built with `-g`.
 
 ```python
 with Emulator("app.3dsx", "work", elf="app.elf") as emu:
-    emu.run(120)                          # get to the place under test
-    with emu.cover.record("tests.json", "open the menu"):
+    with emu.cover.record("tests.json", "open the menu"):      # from the first frame: start-up code counts too
+        emu.run(120)                      # get to the place under test
         emu.do("press A 2; wait 30")
 ```
 
@@ -2442,7 +2442,9 @@ with Emulator("app.3dsx", "work", elf="app.elf") as emu:
   would be. A state load or a reset keeps what was noted. Not in a `Wireless` link. In a `Pool` each emulator has its own
   notes.
 - `save(FILE, NAME)` writes the entry of the test `NAME`; `record(FILE, NAME)` is `start()`, the block, `save()`,
-  `stop()`. A block that raises writes nothing. An entry holds the app's sha256, the functions, every source file named
+  `stop()`. A block that raises writes nothing, and `save` raises `ArgumentError` when nothing at all was marked (the
+  interpreter marks nothing). A `NAME` that is already in the table is replaced, so give every test, and every emulator
+  of one test, its own. An entry holds the app's sha256, the functions, every source file named
   in the debug lines of those functions (so code inlined from another file counts) and the number of marks outside.
   Tests that run side by side may write one table: `FILE.lock` beside it is held while it is written.
 - After every test of the suite has recorded, `libazahar.Cover.full_run("tests.json")` marks the run: the table keeps
@@ -2454,7 +2456,7 @@ A pytest suite does it with one fixture:
 @pytest.fixture
 def emu(request, tmp_path):
     with Emulator("app.3dsx", tmp_path, elf="app.elf") as emu:
-        with emu.cover.record("tests.json", request.node.name):
+        with emu.cover.record("tests.json", request.node.nodeid):
             yield emu
 ```
 
@@ -2464,19 +2466,25 @@ full run only after a run that passed.)
 ```
 python -m libazahar reached tests.json --test NAME             # the functions that the test reached
 python -m libazahar reached tests.json --function NAME         # the tests that reached the function
-git diff --name-only | xargs python -m libazahar reached tests.json --files
+git diff --name-only | xargs python -m libazahar reached tests.json --files    # any exit but 0: run all
 python -m libazahar reached tests.json --never app.elf         # functions of the ELF that no test reached
 ```
 
 `--files` takes each test's entry whatever build of the app it was recorded with, so a rebuild does not throw the table
-away. A name matches a file of the table when one is the last parts of the other. It exits 3, with the reason on
-standard error, when the table cannot say and every test has to run: no full run is marked, a test of the marked run has
-no entry, a file is not in the marked run's list, or a file is not C or C++ (a header, assembly, data, or anything
-else). Exit 2: the table, the test or the ELF cannot be read.
+away. A name matches a file of the table when one is the last parts of the other; a longer stored path does not match
+when the disk shows that it is another file of this checkout (asked for `a/util.c`, `lib/a/util.c` is not it). It exits
+3, with the reason on standard error, when the table cannot say and every test has to run: no full run is marked, a test
+of the marked run has no entry, an entry has no source files, a file is not in the marked run's list, or a file is not C
+or C++ (a header, assembly, data, or anything else). Exit 2: the table, the test or the ELF cannot be read. Through
+`xargs`, as above, the exit code is `xargs`'s own and not 3, so take any exit but 0 as "run all".
 
 What it does not say:
 
 - "Reached" since `start()`, not how often.
+- Code that ran before `start()` is not in the entry. A test that boots with `state=` does not hold the code that made
+  the state, so a change in that code does not name it.
+- In an ELF built with `-g` only in part, the files without it are not seen, and `--files` can leave a test out without
+  saying so. Build every object with `-g`.
 - A module loaded at run time is not in the `.elf`; its code shows only in `outside()`.
 - A change in data, timing or memory layout is not seen. Run the full suite before a release; that also marks the table
   again.
@@ -2659,7 +2667,7 @@ folder `python -m libazahar fetch` fills (section 1), and brings both option pro
 | `LAZ_FFMPEG` | the ffmpeg that `record` starts for video files (section 12j; new in 1.7.0) | the first on `PATH` | Python |
 | `LAZ_PNG_LEVEL` | PNG compression, 0 to 9 (a bad value gives 1) | 1 | host |
 | `LAZ_LOG_LEVEL` | `host.log` threshold: `debug`, `info`, `warn`, `error` (or 0 to 3) | `info` | host |
-| `LAZ_ANY_CORE` | `1` accepts any core version | unset: only the stock core (`2126.2`, or `219d743` as Azahar's Windows build names it) and our core (`2126.2-lazpy.1` to `2126.2-lazpy.8`; this release's is `lazpy.8`) | host |
+| `LAZ_ANY_CORE` | `1` accepts any core version | unset: only the stock core (`2126.2`, or `219d743` as Azahar's Windows build names it) and our core (`2126.2-lazpy.1` to `2126.2-lazpy.9`; this release's is `lazpy.9`) | host |
 | `MVK_CONFIG_LOG_LEVEL` | MoltenVK's log level | 1 | host |
 | `LAZ_STATE_ANY_APP` | `1` loads a state made with another build of the app | unset | host |
 
@@ -2775,7 +2783,9 @@ refuses a lazpy.6 core.
 A state written on lazpy.5 loads on lazpy.6 and the other way round, with the same frame count and screens 120 frames on
 (tested on a Mac with the test app, lid open, no control set). A state saved while the app sleeps is another matter
 (section 12o). That v1.6.0's host refuses lazpy.6 comes from its list of versions and is not tested. v1.8.0's host refuses a lazpy.7
-core, for the same reason. v1.9.0's host refuses a lazpy.8 core in the same way.
+core, for the same reason. v1.9.0's host refuses a lazpy.8 core in the same way, and v1.14.0's host a lazpy.9 core.
+A state saved on lazpy.8 loads on lazpy.9 and the other way round, with the same screens 30 and 60 frames on (tested on
+a Mac with the test app on the New 3DS model, one state each way).
 
 ## 17. Getting our core
 
@@ -2790,6 +2800,8 @@ default); to start from Azahar's original tarball instead, set `LAZ_CORE_PIN=cor
 patches; `core/OPENSSL.md` covers OpenSSL. The core needs macOS 15 or later (core lazpy.2's header says 15.0; the
 lazpy.1 header said 11.0, although its OpenSSL already needed 15). An older lazpy core
 loads too; a call it does not have raises `NeedsLazpyCore`, which names the core it needs.
+
+The core of 1.15.0 is lazpy.9. Use the host and the Python package of the same release with it.
 
 The core of 1.10.0 is lazpy.8. Use the host and the Python package of the same release with it. It adds no call to lazpy.7.
 The calls new in lazpy.7 have been tried on a Mac and one Windows PC.
