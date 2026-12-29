@@ -343,7 +343,7 @@ carry_source_md() {
   echo "## Notices"
   echo
   if [ -n "$LINART" ]; then
-    echo "\`NOTICES.md\` (macOS zip) and \`NOTICES-windows-x64.md\` (Windows zip) are release $INHERIT's; \`NOTICES-linux-x64.md\` (Linux zip) is new in this release."
+    echo "\`NOTICES.md\` (macOS zip) and \`NOTICES-windows-x64.md\` (Windows zip) are release $INHERIT's; \`NOTICES-linux-x64.md\` goes with the Linux zip, which is not one of that release's files."
   else
     echo "Both notices files are release $INHERIT's: \`NOTICES.md\` goes with the macOS zip, \`NOTICES-windows-x64.md\` goes with the Windows zip."
   fi
