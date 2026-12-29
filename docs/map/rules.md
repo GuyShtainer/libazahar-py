@@ -40,3 +40,4 @@
     `.claude/worktrees/`, and every `/tmp/libazahar-py-*` file, gets a row in `docs/storage/in-use.tsv` when it is
     made; at its freeing event it moves to `unused.tsv` and is deleted in the same step. `tools/storage_check.py` runs
     in the pre-commit hook (30 GB cap, Guy 2026-12-15).
+- **MAIN's `build-core/` belongs to all projects** (2026-12-29: a build of lazpy.9 there stopped another project's PC jobs with "stamp mismatch"). It holds the core that C:/lazpy/STAMP.json names. Build a new core with `LAZ_ROOT=<own tree>` and keep it in `runs/<phase>/`; change `build-core/` only together with the PC deploy, and tell the other sessions first. `make` in MAIN also swaps the host under every running job: look at the Mac lock first.

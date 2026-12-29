@@ -20,6 +20,7 @@ Gate G4 of the plan.
 - 2026-12-29 10:11 by hand on the Mac, `speed --save` and `--against` on two builds of both real apps: equal numbers, exit 0; loading time 4603 and 6177 frames, the same in both builds. With this the loading time is measured on the real apps too.
 - 2026-12-29 11:59 part 1 is public in v1.14.0 (tag on 30c81f78). Part 2 (busy ticks) waits for the new core of 1.15.0.
 - 2026-12-29 12:54 part 2, patch 0044, G4b on the Mac: 5 runs equal (spread 0), 12 quiet scenes without a warning, twice the load adds 2.0000 times the ticks, 10 % more load is warned about (+9.59 %); the plain test app is 1.53 % busy (limit 2 %). Not shown: cores 1 to 3 under real work. Step 2C: lane 51-py.
+- 2026-12-29 13:14 step 2C merged (69f29ac8): `emu.busy`, busy ticks in `speed` and `compare`; S1, S2 green, planted faults red.
 
 ## Pointers
 - Plan: `docs/plans/phase-46.md`

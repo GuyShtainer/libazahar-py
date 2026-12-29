@@ -1030,3 +1030,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-29	laz-4900 step C1: the three red runs on the PC	phase-49	main	opus	main	measure	12:09	12:11	0.03	date
 2026-12-29	laz-4500 laz-4600 laz-4900 core patches 0043 to 0048 and their gates	phase-45	af6f3be7c32ca636e	opus	build	build	12:12	12:52	0.66	duration
 2026-12-29	core lazpy.9: report read, version, merge, builds started, brief	phase-45	main	opus	main	process	12:52	12:54	0.03	date
+2026-12-29	laz-4500 laz-4600 laz-4900 host 14 and the Python side	phase-45	a750a09f0bce52412	sonnet	build	build	12:54	13:13	0.32	duration
+2026-12-29	core lazpy.9 built, build-core put back for the others, merge of 51-py	phase-45	main	opus	main	process	12:55	13:14	0.32	date

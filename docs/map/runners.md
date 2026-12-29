@@ -66,6 +66,7 @@ line prints its kind); the debug-text check c4 uses the stock core and skips unl
 dl/lazpy-core/azahar_lazpy_libretro.dylib (the released core, from `tools/fetch.sh --lazpy-core`) into its own build-core/ first;
 MAIN's build-core/ can be versions behind. Never run tools/build-core.sh there.
 
+NEVER in MAIN's own build-core/ (other projects use it, rules.md): set `LAZ_ROOT=<own tree>`.
 Our patched core (detached, nice'd; `--configure-only` stops after the patches and configure):
 ```
 nice -n 10 tools/build-core.sh --detach         # build-core/azahar_lazpy_libretro.dylib, build-core/build.exit

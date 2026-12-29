@@ -1,14 +1,14 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-29 12:54 (main loop; v1.14.0 is public, tag on 30c81f78, macOS and Windows cores lazpy.8 of v1.10.0, ABI 13, live protocol 12)
+As of: 2026-12-29 13:14 (main loop; v1.14.0 is public, tag on 30c81f78, macOS and Windows cores lazpy.8 of v1.10.0, ABI 13, live protocol 12)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-4300: the code is out; left: rebuild the wheel, compare it with the audited one, then the accounts, TestPyPI, PyPI | item file; runs/p50/audit.md | main | the wheel is compared; then it waits for the accounts |
-| laz-4500, laz-4600, laz-4900: host 14 and the Python side of core lazpy.9 | brief runs/p51/briefs/51-py.md; report runs/p51/py/report.md | a750a09f0bce52412 | the report is there; then the main loop merges, and one opus as-built review follows |
-| laz-4900: core lazpy.9 built for release: Mac (build-core/build.exit), Windows and Linux on GitHub from branch 51-core (runs 52505297750, 52505302438) | runs/p51/core/report.md | main | all three are green; then G3a, R2 and M5 once on the Windows PC, and G3c on a quiet Mac |
+| laz-4500, laz-4600, laz-4900: all merged on main (69f29ac8, host 14); next one opus as-built review of phases 45, 46 part 2 and 49 part 2 | reports runs/p51/core/report.md, runs/p51/py/report.md | main | the review is started and its id stands here |
+| laz-4900: core lazpy.9 built for release: Mac (done, kept in runs/p51/core9; build-core/ holds lazpy.5 for the other projects), Windows and Linux on GitHub from branch 51-core (runs 52505297750, 52505302438) | runs/p51/core/report.md | main | all three are green; then G3a, R2 and M5 once on the Windows PC, and G3c on a quiet Mac |
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.
