@@ -756,6 +756,9 @@ int main(int argc, char **argv)
     if (rc != AZH_OK) {
         return rc;
     }
+    /* a crash exits 128 + signal with its place on stderr and no system crash window; LAZ_CRASH_REPORT=1 keeps the window */
+    (void)azh_crash_quiet(2, 0);
+    (void)azh_crash_quiet(2, 1);
     rc = run_it(&a);
     if (rc == AZH_OK) {
         code = guest_exit;

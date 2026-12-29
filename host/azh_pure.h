@@ -113,7 +113,10 @@ int azh__match_poll_file(azh_matcher *m, const char *path);          /* 1 found,
 /* msg.c */
 enum { AZH_MSG_OTHER = -1 };
 enum { AZH_ACT_NONE = 0, AZH_ACT_BREAK, AZH_ACT_ERROR, AZH_ACT_EXITED, AZH_ACT_EXIT_EXITED, AZH_ACT_EXIT_ERROR };
-typedef struct { int32_t brk, err, exited, err_count; char first[AZH_MSG_MAX]; } azh_msgstate;
+/* err_*: the crash details of the kept message, read from its full text: the exception's name ("" none), PC, LR (0
+ * unknown) and the guest thread's id (-1 unknown) */
+typedef struct { int32_t brk, err, exited, err_count; char first[AZH_MSG_MAX]; char err_type[32]; uint32_t err_pc, err_lr;
+                 int32_t err_tid; } azh_msgstate;
 int azh__msg_status(const char *text);
 int azh__msg_is_break(const char *text);
 /* msg.c: a summary line's msg= text: backslash as two, a quote as backslash-quote, a newline as backslash-n, CR dropped */

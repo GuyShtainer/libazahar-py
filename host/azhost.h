@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define AZH_ABI_VERSION 14                      /* 14: which code ran and the busy ticks (core lazpy.9): azh_cover_watch, azh_cover_read, azh_busy; a state of the other console is refused before anything changes; 13: the call log and the draw list (core lazpy.7): azh_calls_watch, azh_draw_watch, azh_draw_list; 12: the system controls (core lazpy.6): azh_lid_*, azh_battery_*, azh_power_press, azh_voice_*, azh_tex_*, azh_read_phys, azh_slider, azh_steps, azh_cycles, azh_cheat_*; 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
+#define AZH_ABI_VERSION 15                      /* 14: which code ran and the busy ticks (core lazpy.9): azh_cover_watch, azh_cover_read, azh_busy; a state of the other console is refused before anything changes; 13: the call log and the draw list (core lazpy.7): azh_calls_watch, azh_draw_watch, azh_draw_list; 12: the system controls (core lazpy.6): azh_lid_*, azh_battery_*, azh_power_press, azh_voice_*, azh_tex_*, azh_read_phys, azh_slider, azh_steps, azh_cycles, azh_cheat_*; 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
                                                    4: azh_threads (core lazpy.2) */
 #define AZH_STATE_META_ABI 3                    /* the abi= of a state's meta file: states did not change in 4 or 5 */
 
@@ -27,7 +27,8 @@ enum { AZH_STOP_FRAMES = 0, AZH_STOP_SD_TEXT = 1, AZH_STOP_DEBUG_TEXT = 2, AZH_S
        AZH_STOP_GUEST_EXITED = 4, AZH_STOP_GUEST_ERROR = 5, AZH_STOP_WALL_LIMIT = 6, AZH_STOP_FAULT = 7 /* ABI 6: stop_on_fault */,
        AZH_STOP_BREAKPOINT = 8 /* ABI 10: a listed breakpoint hit (core lazpy.4); the batch ends there, the frame may be open */,
        AZH_STOP_WATCHPOINT = 9 /* ABI 10: a watchpoint hit (core with lazpy_watch) */,
-       AZH_STOP_THREAD_SWITCH = 10 /* ABI 10: a step ended because the stepped thread blocked or exited */ };
+       AZH_STOP_THREAD_SWITCH = 10 /* ABI 10: a step ended because the stepped thread blocked or exited */,
+       AZH_STOP_APP_ENDED = 11, AZH_STOP_APP_CRASHED = 12 };     /* ABI 15: the program ended, or crashed */
 enum { AZH_DBG_ADD = 1, AZH_DBG_DEL = 2, AZH_DBG_CLEAR = 3 };    /* ABI 10: the op of azh_break and azh_watch */
 enum { AZH_WATCH_READ = 1, AZH_WATCH_WRITE = 2, AZH_WATCH_RW = 3 };   /* ABI 10: the kind of azh_watch (a bit mask) */
 #define AZH_REGS_N 84                          /* ABI 10: r0-r15, cpsr, 64 VFP words, fpscr, fpexc, then word 83 = the tid the core read (0xFFFFFFFF from an older core) */
@@ -109,14 +110,19 @@ typedef struct { int64_t frames_run, first_frame, last_frame; int32_t stop_reaso
                  int32_t watch_rows;               /* ABI 3: watch rows written in this batch */
                  int32_t watch_status;             /* 0, or the first non-zero row status */
                  int64_t fault_frame;              /* ABI 6: absolute frame of the first fault; 0 when none */
-                 int32_t fault_count;              /* faults seen in the batch up to the stop (0: none, or stop_on_fault off) */
+                 int32_t fault_count;              /* faults seen up to a fault stop or a crash (0: none, or another stop) */
                  uint32_t fault_addr, fault_pc;    /* the first fault's address and the JIT block's PC (approximate) */
                  int32_t fault_kind, fault_size;   /* AZH_FAULT_LOAD or _STORE; width in bytes */
                  uint32_t stop_addr, stop_value, stop_size;   /* ABI 10: a watchpoint's address, value and width (0 for a breakpoint or a step) */
                  uint32_t stop_pc, stop_pc_exact;  /* ABI 10: where the stop landed; pc_exact 1 when it is the instruction itself */
                  uint32_t stop_tid;                /* ABI 10: the stopped thread (after a thread switch, the thread now running); 0 with no stop */
                  int32_t frame_open;               /* ABI 11: 1 when the batch or step ended inside a frame (a debug stop); 0 at a frame boundary */
-               } azh_result;
+                   /* ABI 15: the details of a crash (empty, 0, 0 and -1 = unknown) and the application events waiting */
+    char err_type[32];
+    uint32_t err_pc, err_lr;
+    int32_t err_tid;
+    int32_t app_events;
+} azh_result;
 
 /* ABI 11: one change the host makes inside a batch, at the start of batch frame `frame` (see azh_events) */
 enum { AZH_EV_CAMERA = 1, AZH_EV_NFC_PLACE = 2, AZH_EV_NFC_REMOVE = 3 };
@@ -411,6 +417,56 @@ int azh_draw_list(uint32_t *out, uint32_t row_words, uint32_t rows, uint32_t *dr
 int azh_cover_watch(uint32_t start, uint32_t bytes);
 int azh_cover_read(uint8_t *out, uint32_t cap);
 int azh_busy(uint64_t out[4]);
+
+/* ---- ABI 15: what the application does, HOME with the program held, the guest's network, quiet crashes ----
+ * Worker operations: app_events, running, home_resume, home_close, net_mode. All five need a successful azh_boot and a
+ * core that has the export: without it AZH_E_NEEDS_LAZPY_CORE, "needs core lazpy.10 or newer". The three that change
+ * something also refuse an open frame. */
+enum {                                  /* azh_app_event.kind */
+    AZH_APP_START = 1,
+    AZH_APP_END = 2,
+    AZH_APP_JUMP = 3,
+    AZH_APP_SUSPEND = 4,
+    AZH_APP_RESUME = 5,
+    AZH_APP_CRASH = 6
+};
+enum {                                  /* azh_running_t.state */
+    AZH_RUNNING_NONE = 0,
+    AZH_RUNNING_ON = 1,
+    AZH_RUNNING_SUSPENDED = 2,
+    AZH_RUNNING_ENDED = 3,
+    AZH_RUNNING_CRASHED = 4
+};
+#define AZH_APP_EVENTS_MAX 64           /* rows the host keeps; later ones are counted as dropped */
+
+typedef struct {
+    int64_t frame;                      /* the frame it happened in */
+    uint64_t title_id;                  /* from here on the core's row of lazpy_app_events */
+    int32_t kind;
+    uint32_t pc, lr;
+    int32_t tid;
+    char name[16], detail[64];
+} azh_app_event;
+
+typedef struct {
+    uint64_t title_id;
+    int32_t state;
+    uint32_t pid;
+    char name[16];
+} azh_running_t;
+AZH_SIZE_IS(azh_app_event, 112);
+AZH_SIZE_IS(azh_running_t, 32);
+
+/* step 0 before faulthandler, step 1 after it; fd gets the text. Not on Windows. */
+int azh_crash_quiet(int fd, int step);
+/* up to max rows, oldest first, taken off the host's list; returns how many. *dropped (may be NULL): rows lost because
+ * the list was full, since the last call. */
+int azh_app_events(azh_app_event *out, int32_t max, int32_t *dropped);
+int azh_running(azh_running_t *out);
+/* AZH_E_ORDER when no program is held, or when a real HOME Menu runs */
+int azh_home_resume(void);
+int azh_home_close(void);
+int azh_net_mode(int32_t mode);         /* 0 on, 1 off, 2 loopback */
 
 const char *azh_error(void);
 

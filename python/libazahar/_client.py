@@ -5,8 +5,11 @@ Knows nothing about frames or inputs, so the pure tests drive it with a fake wor
 """
 from __future__ import annotations
 
+import ctypes
 import multiprocessing
 import os
+import re
+import signal
 import subprocess
 import sys
 import time
@@ -25,6 +28,10 @@ BATCH_OPS = ("run", "net_run")          # a guest that exits during one of these
 POLL_S = 0.1
 MAX_POLLS = 10 ** 9
 REAP_S = 5.0
+# what host/crash.c turns into exit code 128 + signal (not on Windows, which has no such change)
+CRASH_SIGNALS = frozenset() if sys.platform == "win32" else frozenset(
+    (signal.SIGILL, signal.SIGTRAP, signal.SIGABRT, signal.SIGFPE, signal.SIGBUS, signal.SIGSEGV))
+_CORE_LINE = re.compile(rb"^\[info\] core (.+ version .+?)\r?$", re.MULTILINE)
 TAIL_LINES = 20
 _WORKER_SNIPPET = ("import sys; sys.path.insert(0, sys.argv[2]); from libazahar._worker import main; "
                    "sys.exit(main(int(sys.argv[1])))")
@@ -38,6 +45,20 @@ class Wait:
     total: Optional[float] = None
     heartbeat: Optional[float] = None
     first_heartbeat: Optional[float] = None
+
+
+# The default of WorkerClient's ``free_state_buffers``; one constant, so that it can flip after its time cost is measured
+FREE_STATE_BUFFERS = False
+
+
+def worker_env(env: Dict[str, str], free_state_buffers: bool, platform: str = sys.platform) -> Dict[str, str]:
+    """The worker's environment, a copy of ``env``. ``free_state_buffers`` adds ``MallocLargeCache=0`` on macOS, so that
+    its malloc gives the freed buffers of a saved or loaded state back instead of keeping them; a value that ``env``
+    already has stays. On other systems the argument is accepted and does nothing."""
+    out = dict(env)
+    if free_state_buffers and platform == "darwin":
+        out.setdefault("MallocLargeCache", "0")
+    return out
 
 
 def worker_python() -> str:
@@ -62,6 +83,37 @@ def tail_lines(path: Path, count: int = TAIL_LINES) -> str:
     return "\n".join(data.decode("utf-8", "replace").splitlines()[-count:])
 
 
+def crash_details(payload: Any) -> Optional[Tuple[str, int, int, int]]:
+    """(type, pc, lr, thread) of a batch reply (the raw azh_result, alone or first of a tuple), None without a report."""
+    raw = payload[0] if isinstance(payload, tuple) else payload
+    if not isinstance(raw, bytes) or len(raw) != ctypes.sizeof(_abi.Result):
+        return None
+    result = _abi.Result.from_buffer_copy(raw)
+    if not result.err_type:
+        return None
+    return result.err_type.decode("utf-8", "replace"), result.err_pc, result.err_lr, result.err_tid
+
+
+def core_line(log_path: Path) -> str:
+    """``core <name> version <version>`` as ``host.log`` has it near its start, or an empty string."""
+    try:
+        with open(log_path, "rb") as handle:
+            found = _CORE_LINE.search(handle.read(65536))
+    except OSError:
+        return ""
+    return "core: " + found.group(1).decode("utf-8", "replace") if found else ""
+
+
+def crash_place(err_path: Path) -> str:
+    """The last ``azh crash:`` line of ``worker.err`` and the native frame after it (the faulting one), so that they are
+    in the error even when a long Python traceback pushes them out of the tail."""
+    lines = tail_lines(err_path, 1000).splitlines()
+    for index in range(len(lines) - 1, -1, -1):
+        if lines[index].startswith("azh crash:"):
+            return "\n".join(lines[index:index + 2])
+    return ""
+
+
 class WorkerClient:
     """One worker process and its pipe. ``request`` returns ``("ok", payload)`` or, when the guest exited during a
     ``run`` or ``net_run``, ``("exited", info)``; every other outcome raises a LibAzaharError.
@@ -76,15 +128,17 @@ class WorkerClient:
     success or on failure (the caller may boot a second worker on it)."""
 
     crash_hint = ""             # a sentence the emulator adds to HostCrashed, once it knows the console
+    _crash: Optional[Tuple[str, int, int, int]] = None     # type, pc, lr, thread of the last batch's crash report
 
     def __init__(self, workdir: Path, map_path: Path, log_path: Path, env: Dict[str, str],
                  argv: Optional[Callable[[int], List[str]]] = None,
-                 slot: "Union[bool, _slots.Slot, None]" = None) -> None:
+                 slot: "Union[bool, _slots.Slot, None]" = None,
+                 free_state_buffers: bool = FREE_STATE_BUFFERS) -> None:
         self.workdir = Path(workdir)
         self.map_path = Path(map_path)
         self.log_path = Path(log_path)
         self.err_path = self.workdir / "worker.err"
-        self._env = dict(env)
+        self._env = worker_env(env, free_state_buffers)
         self._argv = argv
         self._given_slot = slot if isinstance(slot, _slots.Slot) else None
         self._take_slot = (argv is None) if slot is None else self._given_slot is None and bool(slot)
@@ -134,6 +188,8 @@ class WorkerClient:
     def annotate(self, exc: BaseException) -> BaseException:
         """Give a live-instance error its ``workdir``, ``log_path`` and shot hint (see errors.attach_evidence)."""
         attach_evidence(exc, self.workdir, self.log_path)
+        if isinstance(exc, GuestError) and exc.result is not None and self._crash is not None:
+            exc.set_crash(*self._crash)         # the emulator builds the error from a RunResult, which has no place for them
         # the call log, when there is one, goes into calls.txt beside the error's other evidence
         if isinstance(exc, (GuestError, HostTimeout, HostCrashed)) and getattr(exc, "calls_path", None) is None:
             exc.calls_path = _calls.write_text(self.workdir)
@@ -248,6 +304,8 @@ class WorkerClient:
         except (BrokenPipeError, OSError):
             return self._died(op, frame_before)
         kind, payload = self._wait(op, wait, frame_before)
+        if op in ("run", "net_run"):
+            self._crash = crash_details(payload) if kind == "ok" else None
         if op == "start" and kind == "ok":
             self._hb_base = self._heartbeat()
             self._hb_moved = False
@@ -344,7 +402,11 @@ class WorkerClient:
         if code == _abi.AZH_EXIT_GUEST_ERROR:
             raise GuestError(message or "the guest stopped with a fatal error")
         number = -code if code < 0 else None        # Windows: always None (the code is unsigned, e.g. 0xC0000005)
-        raise HostCrashed(code, number, message, tail_lines(self.log_path), tail_lines(self.err_path), self.crash_hint)
+        if code - 128 in CRASH_SIGNALS:             # the host's own crash handler ran (host/crash.c)
+            number = code - 128
+        detail = "\n".join(text for text in (core_line(self.log_path), crash_place(self.err_path) if number else "") if text)
+        raise HostCrashed(code, number, message, tail_lines(self.log_path), tail_lines(self.err_path), self.crash_hint,
+                          detail)
 
     # ---- close ----
     def close(self, timeout: float = 30.0) -> None:

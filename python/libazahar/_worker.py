@@ -8,6 +8,7 @@ import ctypes
 import faulthandler
 import functools
 import os
+import re
 import select
 import sys
 import threading
@@ -16,7 +17,7 @@ from multiprocessing.connection import Connection
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from . import _abi, _host
+from . import _abi, _host, _paths
 from .errors import HostCallError, LibAzaharError
 from .nfc import TAG_SIZE
 
@@ -42,11 +43,25 @@ def option_plan(is_lazpy: bool, lazpy_options: Sequence[Tuple[str, str]],
     return (list(lazpy_options) if is_lazpy else []) + list(options)
 
 
+def _refuse_old_core(lib: ctypes.CDLL, core: str) -> None:
+    """A BootError when the core in a default place is older than the pinned release (plan 5.3): an error, not a warning,
+    because the version line in ``host.log`` was overlooked. A stock core has no ``lazpy.N`` and goes on."""
+    needed = _paths.core_pin(Path(core))
+    if needed is None:
+        return
+    has = re.search(r"lazpy\.(\d+)", _stats(lib)["core_version"])
+    if has and int(has.group(1)) < needed:
+        raise HostCallError(_abi.AZH_E_BOOT, f"the core at {core} is lazpy.{has.group(1)}, this libazahar needs "
+                            f"lazpy.{needed}: run tools/fetch.sh --lazpy-core --force (or python -m libazahar fetch), "
+                            "or name a core with LAZ_CORE")
+
+
 def _op_start(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Any:
     core, sysdir, log, mapfile, options, app, state, lazpy_options = args[:8]
     mic_raw = args[8] if len(args) > 8 else None        # a 48 kHz mono s16le file: given before the boot, the host answers the core's mic request
     debug_options = args[9] if len(args) > 9 else ()    # boot options only core lazpy.4 knows (home, exact watch)
     _host.call(lib, "azh_open", _c_str(core), _c_str(sysdir), _c_str(log), _c_str(mapfile))
+    _refuse_old_core(lib, core)
     for key, value in option_plan(_stats(lib)["is_lazpy_core"], lazpy_options, options):
         _host.call(lib, "azh_set_option", _c_str(key), _c_str(value))
     for key, value in debug_options:
@@ -57,9 +72,14 @@ def _op_start(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Any:
     return _stats(lib)
 
 
+LAZPY10_OPTIONS = ("citra_lazpy_stay", "citra_lazpy_3dsx_memory", "citra_lazpy_net")
+
+
 def _set_lazpy4_option(lib: ctypes.CDLL, key: str, value: str) -> None:
     """One boot option of our core; a core that refuses the key is a NeedsLazpyCore (AZH_E_NEEDS_LAZPY_CORE)."""
     since = "lazpy.9" if key == "citra_lazpy_speedup" else "lazpy.4"
+    if key in LAZPY10_OPTIONS:
+        since = "lazpy.10"
     try:
         _host.call(lib, "azh_set_option", _c_str(key), _c_str(value))
     except HostCallError as exc:
@@ -487,6 +507,33 @@ def _op_stats(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Dict[str, Any]:
     return _stats(lib)
 
 
+def _op_app_events(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[List[Dict[str, Any]], int]:
+    out = (_abi.AppEvent * _abi.AZH_APP_EVENTS_MAX)()
+    dropped = ctypes.c_int32(0)
+    count = _host.call(lib, "azh_app_events", out, len(out), ctypes.byref(dropped))
+    names = [name for name, _ in _abi.AppEvent._fields_]
+    return [{name: getattr(row, name) for name in names} for row in out[:count]], dropped.value
+
+
+def _op_running(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Dict[str, Any]:
+    out = _abi.Running()
+    _host.call(lib, "azh_running", ctypes.byref(out))
+    return {name: getattr(out, name) for name, _ in _abi.Running._fields_}
+
+
+def _op_home_resume(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    _host.call(lib, "azh_home_resume")
+
+
+def _op_home_close(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    _host.call(lib, "azh_home_close")
+
+
+def _op_net_mode(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    (mode,) = args
+    _host.call(lib, "azh_net_mode", mode)
+
+
 def _op_close(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
     _host.call(lib, "azh_close")
 
@@ -506,7 +553,9 @@ _OPS = {"start": _op_start, "run": _op_run, "audio_start": _op_audio_start, "aud
         "read_phys": _op_read_phys, "slider": _op_slider, "steps": _op_steps, "cycles": _op_cycles,
         "cheat_count": _op_cheat_count, "cheat_get": _op_cheat_get, "cheat_set": _op_cheat_set,
         "calls_watch": _op_calls_watch, "draw_watch": _op_draw_watch, "draw_list": _op_draw_list,
-        "cover_watch": _op_cover_watch, "cover_read": _op_cover_read, "busy": _op_busy}
+        "cover_watch": _op_cover_watch, "cover_read": _op_cover_read, "busy": _op_busy,
+        "app_events": _op_app_events, "running": _op_running, "home_resume": _op_home_resume,
+        "home_close": _op_home_close, "net_mode": _op_net_mode}
 
 
 def _flush_std() -> None:
@@ -683,6 +732,17 @@ def raise_nice_floor(floor: int = 10) -> int:
     return now
 
 
+def quiet_crashes(lib: ctypes.CDLL) -> None:
+    """A crash from here on ends the worker with exit code 128 + signal, its place in ``worker.err`` (stderr) and no
+    system crash window (host/crash.c). The order matters: the exit handler, then faulthandler, then the host's own,
+    which so runs first and sees the true fault address. Before the core is loaded. Nothing changes on Windows, or
+    with ``LAZ_CRASH_REPORT=1``."""
+    faulthandler.disable()
+    _host.call(lib, "azh_crash_quiet", 2, 0)
+    faulthandler.enable(file=2)
+    _host.call(lib, "azh_crash_quiet", 2, 1)
+
+
 def main(fd: int) -> int:
     """Worker entry: nice at least 10, faulthandler, hello (or fatal), then the request loop. Returns the exit code."""
     if _WIN:
@@ -704,6 +764,7 @@ def main(fd: int) -> int:
         return 1
     try:
         lib, layout = _host.load(Path(os.environ["LAZ_HOST"]))
+        quiet_crashes(lib)
     except (OSError, KeyError, HostCallError, LibAzaharError) as exc:
         conn.send(("fatal", f"cannot load the host: {exc}"))
         return 1

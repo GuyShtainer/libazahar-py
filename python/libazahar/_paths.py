@@ -5,7 +5,9 @@ are in the per-user folder that ``python -m libazahar fetch`` fills, and the opt
 from __future__ import annotations
 
 import contextlib
+import json
 import os
+import re
 import sys
 import uuid
 from pathlib import Path
@@ -72,6 +74,25 @@ def core_path(core: Optional[str] = None) -> Path:
         return Path(chosen).resolve()
     folder = repo_root() / "dl" / "lazpy-core" if in_checkout() else fetched_dir()
     return (folder / f"azahar_lazpy_libretro{SUFFIX}").resolve()
+
+
+def core_pin(path: Path) -> Optional[int]:
+    """The N of ``lazpy.N`` that the core file at ``path`` must reach, or None when any core will do. Only a core in a
+    default place (``<root>/dl/lazpy-core/`` or :func:`fetched_dir`) with ``LAZ_CORE`` unset is held to the pinned
+    release in ``data/pins.json``: it is the one a new release leaves behind. A core that was named is taken as it is."""
+    if os.environ.get("LAZ_CORE"):
+        return None
+    name = f"azahar_lazpy_libretro{SUFFIX}"
+    defaults = [repo_root() / "dl" / "lazpy-core" / name] if in_checkout() else [fetched_dir() / name]
+    if Path(path).resolve() not in [default.resolve() for default in defaults]:
+        return None
+    try:
+        systems = json.loads((DATA / "pins.json").read_text(encoding="utf-8"))["systems"]
+        found = [re.search(r"lazpy\.(\d+)", system["core"]["url"].rsplit("/", 1)[-1])
+                 for system in systems.values() if "core" in system]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    return max((int(match.group(1)) for match in found if match), default=None)
 
 
 def cache_dir(name: str) -> Path:

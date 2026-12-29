@@ -329,6 +329,8 @@ int azh__clear_tree(const char *dir);                   /* removes dir's content
 void azh__log_set_debug_stop(const char *text_or_null); /* arms or disarms; clears the hit flag */
 int azh__log_debug_hit(void);                           /* atomic */
 int azh__log_fd(void);
+void azh__log_run_begin(int32_t frames);    /* the core's lines of one azh_run get their budget */
+void azh__log_run_end(void);                /* one line about what was dropped, if anything was */
 /* run.c additions, for step D */
 int azh__run_one_frame(int64_t *run_ns);
                                 /* one retro_run (its wall ns into *run_ns when not NULL) with the message, heartbeat
@@ -347,5 +349,11 @@ int azh__state_load(const char *path);
 int azh__state_mem_save(void **buf_out, size_t *len_out, int32_t *k_out);
 void azh__state_mem_free(void *buf);
 int azh__state_mem_load(const void *buf, size_t len);
+
+/* appev.c (ABI 15) */
+void azh__app_bind(void *core_handle);
+void azh__app_drain(int64_t frame);     /* the core's waiting events, stamped with this frame */
+int32_t azh__app_waiting(void);
+void azh__app_forget(void);             /* azh_close */
 
 #endif

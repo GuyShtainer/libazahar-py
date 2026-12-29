@@ -76,12 +76,14 @@ testapp-files:
 TEST_SRC = host/plat/sha256.c host/input.c host/match.c host/msg.c host/rawcopy.c host/crop.c host/memtype.c host/png.c host/sdcopy.c host/statemeta.c host/rawstate.c host/watch.c host/guestev.c host/controlsev.c host/netframe.c host/profile.c host/mic.c \
            $(wildcard tests/host/*.c)
 
-test-host: build/test-host build/test-savedrain build/test-guestbind build/test-netbind build/test-netrun build/test-controls
+test-host: build/test-host build/test-savedrain build/test-guestbind build/test-netbind build/test-netrun build/test-controls build/test-crash build/test-logcap
 	build/test-host
 	build/test-savedrain
 	build/test-guestbind
 	build/test-netbind
 	build/test-netrun
+	build/test-crash
+	build/test-logcap
 	build/test-controls build/ctlcore-all.dylib build/ctlcore-some.dylib build/ctlcore-none.dylib
 
 # host/state.c against a fake core (the drain count of a raw save and load); stubs stand in for the rest of the host
@@ -121,12 +123,22 @@ build/test-controls: host/controls.c host/controlsev.c tests/hostfake/test_contr
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ host/controls.c host/controlsev.c tests/hostfake/test_controls.c
 
+# the handler chain of host/crash.c against a stand-in for faulthandler; it crashes only in its own guarded children
+build/test-crash: host/crash.c tests/hostfake/test_crash.c $(HEADERS)
+	@mkdir -p build
+	$(CC) $(CFLAGS) -o $@ host/crash.c tests/hostfake/test_crash.c
+
+# the caps of host/log.c on the core's lines
+build/test-logcap: host/log.c tests/hostfake/test_logcap.c $(HEADERS)
+	@mkdir -p build
+	$(CC) $(CFLAGS) -o $@ host/log.c tests/hostfake/test_logcap.c -lpthread
+
 build/test-host: $(TEST_SRC) $(HEADERS) $(wildcard tests/host/*.h)
 	@mkdir -p build
 	$(CC) $(CFLAGS) -ffp-contract=off -Itests/host -o $@ $(TEST_SRC) -lz -lm
 
 clean:
-	rm -rf build/libazhost.dylib build/azhost build/test-version build/test-host build/test-savedrain build/test-guestbind build/test-netbind build/test-netrun build/test-controls build/ctlcore-all.dylib build/ctlcore-some.dylib build/ctlcore-none.dylib build/netcore-all.dylib build/netcore-three.dylib build/netcore-none.dylib build/fakecore-all.dylib build/fakecore-three.dylib build/fakecore-none.dylib build/obj
+	rm -rf build/libazhost.dylib build/azhost build/test-version build/test-host build/test-savedrain build/test-guestbind build/test-netbind build/test-netrun build/test-controls build/test-crash build/test-logcap build/ctlcore-all.dylib build/ctlcore-some.dylib build/ctlcore-none.dylib build/netcore-all.dylib build/netcore-three.dylib build/netcore-none.dylib build/fakecore-all.dylib build/fakecore-three.dylib build/fakecore-none.dylib build/obj
 
 .PHONY: all check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc testapp-uds testapp-sdopen testapp-connect testapp-files clean win64 test-version-win test-host-win check-obinary
 
@@ -210,12 +222,14 @@ testapp-files:
 TEST_SRC = host/plat/sha256.c host/input.c host/match.c host/msg.c host/rawcopy.c host/crop.c host/memtype.c host/png.c host/sdcopy.c host/statemeta.c host/rawstate.c host/watch.c host/guestev.c host/controlsev.c host/netframe.c host/profile.c host/mic.c \
            $(wildcard tests/host/*.c)
 
-test-host: build/test-host build/test-savedrain build/test-guestbind build/test-netbind build/test-netrun build/test-controls
+test-host: build/test-host build/test-savedrain build/test-guestbind build/test-netbind build/test-netrun build/test-controls build/test-crash build/test-logcap
 	build/test-host
 	build/test-savedrain
 	build/test-guestbind
 	build/test-netbind
 	build/test-netrun
+	build/test-crash
+	build/test-logcap
 	build/test-controls build/ctlcore-all.so build/ctlcore-some.so build/ctlcore-none.so
 
 # host/state.c against a fake core; its SHA-256 is ours
@@ -254,12 +268,22 @@ build/test-controls: host/controls.c host/controlsev.c tests/hostfake/test_contr
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ host/controls.c host/controlsev.c tests/hostfake/test_controls.c -ldl
 
+# the handler chain of host/crash.c against a stand-in for faulthandler; it crashes only in its own guarded children
+build/test-crash: host/crash.c tests/hostfake/test_crash.c $(HEADERS)
+	@mkdir -p build
+	$(CC) $(CFLAGS) -rdynamic -o $@ host/crash.c tests/hostfake/test_crash.c
+
+# the caps of host/log.c on the core's lines
+build/test-logcap: host/log.c tests/hostfake/test_logcap.c $(HEADERS)
+	@mkdir -p build
+	$(CC) $(CFLAGS) -o $@ host/log.c tests/hostfake/test_logcap.c -lpthread
+
 build/test-host: $(TEST_SRC) $(HEADERS) $(wildcard tests/host/*.h)
 	@mkdir -p build
 	$(CC) $(CFLAGS) -ffp-contract=off -Itests/host -o $@ $(TEST_SRC) -lz -lm
 
 clean:
-	rm -rf build/libazhost.so build/libazhost.map build/azhost build/mic-gate build/test-version build/test-host build/test-savedrain build/test-guestbind build/test-netbind build/test-netrun build/test-controls build/ctlcore-all.so build/ctlcore-some.so build/ctlcore-none.so build/netcore-all.so build/netcore-three.so build/netcore-none.so build/fakecore-all.so build/fakecore-three.so build/fakecore-none.so build/obj
+	rm -rf build/libazhost.so build/libazhost.map build/azhost build/mic-gate build/test-version build/test-host build/test-savedrain build/test-guestbind build/test-netbind build/test-netrun build/test-controls build/test-crash build/test-logcap build/ctlcore-all.so build/ctlcore-some.so build/ctlcore-none.so build/netcore-all.so build/netcore-three.so build/netcore-none.so build/fakecore-all.so build/fakecore-three.so build/fakecore-none.so build/obj
 
 .PHONY: all check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc testapp-uds testapp-sdopen testapp-connect testapp-files clean
 

@@ -182,8 +182,8 @@ def row_of(layout, name):
 
 def test_layout_numbers(layout):
     _abi.check_layout(layout)
-    assert layout.abi == 14 and layout.size_batch == 3620 and layout.size_result == 368
-    assert layout.n_fields == 201 and layout.map_size == 4890624
+    assert layout.abi == 15 and layout.size_batch == 3620 and layout.size_result == 416
+    assert layout.n_fields == 234 and layout.map_size == 4890624
 
 
 def test_smaller_watch_area_with_matching_map_size_is_accepted(layout):

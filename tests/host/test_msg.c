@@ -136,6 +136,31 @@ static void test_long(void)
     check(strstr(st.first, "later error") != NULL, "the first message of a kind is kept");
 }
 
+/* ABI 15: a crash report's type, registers and thread are read from the full text */
+static void test_details(void)
+{
+    static char text[1024];
+    azh_msgstate st;
+    int n;
+
+    n = snprintf(text, sizeof text, "Fatal Error encountered (14): Thread: testapp-main (ID: 7)\nProcess: ");
+    memset(text + n, 'x', 300);
+    n += 300;
+    (void)snprintf(text + n, sizeof text - (size_t)n, "\nException Type: Undefined Instruction\n\nRegisters:\n\n"
+                   "    SP    0x08007EC8     LR    0x001019E8     PC    0x0010E094\n    FPSCR 0x03000000\n");
+    azh__msg_begin_run(&st);
+    check(st.err_type[0] == '\0' && st.err_tid == -1 && st.err_pc == 0, "no details before a message");
+    (void)azh__msg_on_message(&st, text, 1);
+    check(strcmp(st.err_type, "Undefined Instruction") == 0, "the type past byte 256, got \"%s\"", st.err_type);
+    check(st.err_pc == 0x0010E094u && st.err_lr == 0x001019E8u, "pc and lr, got %x %x", st.err_pc, st.err_lr);
+    check(st.err_tid == 7, "the thread, got %d", st.err_tid);
+    (void)azh__msg_on_message(&st, "Fatal Error encountered (17): later", 1);
+    check(strcmp(st.err_type, "Undefined Instruction") == 0, "the details stay with the kept message");
+    azh__msg_begin_run(&st);
+    (void)azh__msg_on_message(&st, "Fatal Error encountered (17): x", 1);
+    check(st.err_type[0] == '\0' && st.err_tid == -1, "a message that is no report");
+}
+
 /* the msg= text of a summary line: \\ , " and a newline escaped, CR dropped, the rest verbatim */
 static void test_escape(void)
 {
@@ -170,4 +195,5 @@ void test_msg(void)
     test_file();
     test_counting();
     test_long();
+    test_details();
 }

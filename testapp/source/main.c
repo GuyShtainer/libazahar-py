@@ -27,7 +27,7 @@ enum {
     LAZ_MOTION_EVERY = 10,
     LAZ_MIC_EVERY = 10,
     LAZ_MIC_BUF = 0x30000,            // the shared buffer: 0x1000-aligned, as micInit requires
-    LAZ_HOOKS_MAX = 128,
+    LAZ_HOOKS_MAX = 160,
     LAZ_ROOM_WAIT = 400,              // rooms=N: A opens the next door this many frames after entering a room
 };
 
@@ -373,7 +373,8 @@ static void main_loop(void)
         last = f;
         log_frame(f, v);
         run_hooks(f);
-        leave = run_events(f, v);
+        const int jumping = hooks_fault(f);
+        leave = run_events(f, v) || jumping;
         if (mode3d) {
             scene3d_draw(f);
             scene3d_end();
@@ -411,7 +412,7 @@ int main(void)
                 stencil_idle_frame();
             }
             stencil_exit();
-        } else if (g_ctl.mode3d && scene3d_init((int)g_ctl.stereo, (int)g_ctl.cube, (int)g_ctl.view) != 0) {
+        } else if (g_ctl.mode3d && scene3d_init((int)g_ctl.stereo, (int)g_ctl.cube, (int)g_ctl.view, g_ctl.uploads) != 0) {
             put_event("scene3d init failed", 0, 0);
             rc = 1;
         } else {

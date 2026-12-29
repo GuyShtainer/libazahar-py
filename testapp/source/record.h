@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 #define LAZ_RECORD_MAGIC 0x4C415A52u  // "LAZR"
-#define LAZ_LOG_LINE_MAX 256
+#define LAZ_LOG_LINE_MAX 320  // the start line with every hook key fits
 #define LAZ_KBD_TEXT_MAX 60
 
 // Offsets (step G reads them): magic 0, frame 4, vblank 8, keys 12, tx 16, ty 18, cx 20, cy 22, tick 24.

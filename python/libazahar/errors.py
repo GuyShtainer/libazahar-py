@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 import signal as _signal
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, List, Optional
 
 from . import _abi
 
@@ -93,15 +93,59 @@ class BootError(LibAzaharError):
     """The core, Vulkan or the app failed to start (also the first frame's boot check)."""
 
 
+CRASH_FIELDS = ("exception", "pc", "lr", "thread", "fault", "where")
+
+
 class GuestError(LibAzaharError):
-    """The guest stopped with a fatal error; ``result`` holds the RunResult when there is one."""
+    """The guest stopped with a fatal error; ``result`` holds the RunResult when there is one.
+
+    When the program's crash report named them: ``exception`` (its type), ``pc`` and ``lr``, ``thread`` (the guest
+    thread's id) and ``where`` (function and offset of ``pc``, when symbols are known). ``fault`` is the first unmapped
+    load or store of the batch (a MemoryFault), else None. Each is None when unknown."""
+
+    exception: Optional[str] = None
+    pc: Optional[int] = None
+    lr: Optional[int] = None
+    thread: Optional[int] = None
+    fault: Any = None
+    where: Optional[str] = None
 
     def __init__(self, message: str, result: object = None) -> None:
         super().__init__(message)
         self.result = result
+        self.fault = getattr(result, "fault", None)
+
+    def set_crash(self, exception: str, pc: int, lr: int, thread: int) -> None:
+        """The details as the host gives them: an empty type, a 0 address and a -1 thread are unknown."""
+        self.exception = exception or None
+        self.pc = pc or None
+        self.lr = lr or None
+        self.thread = thread if thread >= 0 else None
+
+    def first_line(self) -> Optional[str]:
+        """``the program crashed: <type> at <pc> (<where>), thread N; first fault: ...``, or None without a type."""
+        if self.exception is None:
+            return None
+        line = f"the program crashed: {self.exception}"
+        if self.pc is not None:
+            line += f" at 0x{self.pc:08x}"
+        if self.where is not None:
+            line += f" ({self.where})"
+        if self.thread is not None:
+            line += f", thread {self.thread}"
+        if self.fault is not None:          # its pc is the start of the block that made the access, so "near"
+            what = {"load": "read", "store": "write"}.get(self.fault.kind, "access")
+            line += f"; first fault: {what} of 0x{self.fault.addr:08x} near 0x{self.fault.pc:08x}"
+        return line
+
+    def __str__(self) -> str:
+        first = self.first_line()
+        return super().__str__() if first is None else f"{first}\n{super().__str__()}"
 
     def __reduce__(self):  # type: ignore[no-untyped-def]
-        return (GuestError, (self.args[0] if self.args else "", self.result), _state(self))
+        state = _state(self)
+        state.update((key, value) for key, value in self.__dict__.items() if key in CRASH_FIELDS)
+        return (GuestError, (self.args[0] if self.args else "", self.result), state)
 
 
 class HostTimeout(LibAzaharError):
@@ -124,13 +168,15 @@ class HostCrashed(LibAzaharError):
     """The worker process died (a signal gives a negative return code)."""
 
     def __init__(self, returncode: int, signal_number: Optional[int], message: Optional[str] = None,
-                 log_tail: str = "", err_tail: str = "", hint: str = "") -> None:
+                 log_tail: str = "", err_tail: str = "", hint: str = "", detail: str = "") -> None:
         how = f"signal {signal_number}" if signal_number else f"exit code {returncode}"
         text = f"the worker died ({how})"
         if message:
             text += f"; last guest message: {message}"
         if hint:
             text += f"\n{hint}"
+        if detail:                  # the core's version line and, for a crash, where it was
+            text += f"\n{detail}"
         if log_tail:
             text += f"\n--- host.log tail ---\n{log_tail}"
         if err_tail:
@@ -142,9 +188,11 @@ class HostCrashed(LibAzaharError):
         self.log_tail = log_tail
         self.err_tail = err_tail
         self.hint = hint
+        self.detail = detail
 
     def __reduce__(self):  # type: ignore[no-untyped-def]
-        return (HostCrashed, (self.returncode, self.signal, self.message, self.log_tail, self.err_tail, self.hint),
+        return (HostCrashed, (self.returncode, self.signal, self.message, self.log_tail, self.err_tail, self.hint,
+                              self.detail),
                 _state(self))
 
     @staticmethod
@@ -250,7 +298,7 @@ GUEST_DEVICE_OPS = ("camera", "nfc_place", "nfc_remove", "nfc_read", "nfc_state"
 WIRELESS_OPS = ("net_enable", "net_run", "net_state")
 CONTROL_OPS = ("lid_set", "lid_get", "battery_set", "battery_get", "power_press", "voice_mask", "voice_table",
                "tex_watch", "tex_list", "read_phys", "slider", "steps", "cycles", "cheat_count", "cheat_get", "cheat_set",
-               "calls_watch", "draw_watch", "draw_list")
+               "calls_watch", "draw_watch", "draw_list", "app_events", "running", "home_resume", "home_close", "net_mode")
 _REFUSED_AT = re.compile(r"frame (\d+): ")
 
 

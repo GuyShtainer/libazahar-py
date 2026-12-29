@@ -60,3 +60,9 @@ _azh_draw_list
 _azh_cover_watch
 _azh_cover_read
 _azh_busy
+_azh_crash_quiet
+_azh_app_events
+_azh_running
+_azh_home_resume
+_azh_home_close
+_azh_net_mode

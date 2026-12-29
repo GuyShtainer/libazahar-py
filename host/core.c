@@ -122,6 +122,7 @@ int azh_core_open(const char *path)
         return azh_fail(AZH_E_CORE, "our core has only some of lazpy_net_enable, lazpy_net_take, lazpy_net_put, lazpy_net_state: half-exported core %s",
                         path);
     }
+    azh__app_bind(c->dl);               /* ABI 15: each export may be missing */
     if (azh__controls_bind(c->dl, &miss) < 0) {
         return azh_fail(AZH_E_CORE, "our core has only some of %s: half-exported core %s", miss, path);
     }

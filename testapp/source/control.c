@@ -4,7 +4,7 @@
 #include <assert.h>
 #include <string.h>
 
-enum { LAZ_MAX_VALUE_DIGITS = 8 };
+enum { LAZ_MAX_VALUE_DIGITS = 8, LAZ_TITLE_DIGITS = 16 };
 
 static const laz_control *g_last;
 
@@ -41,9 +41,79 @@ static int parse_number(const char *s, uint32_t n, uint32_t lo, uint32_t hi, uin
     return 1;
 }
 
+// Parse exactly 16 hex digits, not all zero. Returns 1 on success.
+static int parse_title(const char *s, uint32_t n, uint64_t *out)
+{
+    uint64_t value = 0;
+    if (s == NULL || out == NULL || n != LAZ_TITLE_DIGITS) {
+        return 0;
+    }
+    for (uint32_t i = 0; i < n; i++) {
+        const char c = s[i];
+        uint32_t digit = 16u;
+        if (c >= '0' && c <= '9') {
+            digit = (uint32_t)(c - '0');
+        } else if (c >= 'a' && c <= 'f') {
+            digit = (uint32_t)(c - 'a') + 10u;
+        } else if (c >= 'A' && c <= 'F') {
+            digit = (uint32_t)(c - 'A') + 10u;
+        }
+        if (digit > 15u) {
+            return 0;
+        }
+        value = value << 4 | digit;
+    }
+    if (value == 0) {
+        return 0;
+    }
+    *out = value;
+    return 1;
+}
+
+// jump=F:TITLEID. Nothing is set unless both halves are good.
+static int parse_jump(const char *val, uint32_t n, laz_control *ctl)
+{
+    const char *colon = memchr(val, ':', n);
+    if (colon == NULL) {
+        return 0;
+    }
+    const uint32_t flen = (uint32_t)(colon - val);
+    assert(flen < n);
+    uint32_t frame = 0;
+    uint64_t title = 0;
+    if (!parse_number(val, flen, 1, 1000000u, &frame) || !parse_title(colon + 1, n - flen - 1u, &title)) {
+        return 0;
+    }
+    ctl->jump_at = frame;
+    ctl->jump_title = title;
+    return 1;
+}
+
 static int key_is(const char *key, uint32_t klen, const char *name)
 {
     return strlen(name) == klen && memcmp(key, name, klen) == 0;
+}
+
+// The keys that make the app fail, load the GPU or leave. Returns 1 if accepted.
+static int apply_fault_key(const char *key, uint32_t klen, const char *val, uint32_t vlen, laz_control *ctl)
+{
+    assert(key != NULL && val != NULL && ctl != NULL);
+    if (key_is(key, klen, "abort")) {
+        return parse_number(val, vlen, 1, 1000000u, &ctl->abort_at);
+    }
+    if (key_is(key, klen, "undef")) {
+        return parse_number(val, vlen, 1, 1000000u, &ctl->undef_at);
+    }
+    if (key_is(key, klen, "spin")) {
+        return parse_number(val, vlen, 1, 1000000u, &ctl->spin_at);
+    }
+    if (key_is(key, klen, "uploads")) {
+        return parse_number(val, vlen, 1, LAZ_UPLOADS_MAX, &ctl->uploads);
+    }
+    if (key_is(key, klen, "jump")) {
+        return parse_jump(val, vlen, ctl);
+    }
+    return 0;
 }
 
 // Apply one "key=value" line (no newline). Returns 1 if accepted.
@@ -140,7 +210,7 @@ static int apply_line(const char *line, uint32_t n, laz_control *ctl)
     if (key_is(line, klen, "fast")) {
         return parse_number(val, vlen, 1, 1, &ctl->fast);
     }
-    return 0;
+    return apply_fault_key(line, klen, val, vlen, ctl);
 }
 
 static void add_error(laz_control *ctl, uint32_t line_no)
@@ -188,6 +258,9 @@ uint32_t control_parse(const char *text, uint32_t len, laz_control *ctl)
             line_no++;
         }
     }
+    if (ctl->uploads != 0) {
+        ctl->mode3d = 1;  // only the GPU uploads a texture
+    }
     return ctl->error_count;
 }
 
@@ -208,7 +281,9 @@ uint32_t control_hooks(const laz_control *ctl, char *buf, uint32_t cap)
                  {ctl->watch, "watch"}, {ctl->sys, "sys"}, {ctl->sys_refuse, "sys_refuse"},
                  {ctl->sys_allow_at, "sys_allow_at"}, {ctl->cube, "cube"}, {ctl->view, "view"},
                  {ctl->busy, "busy"}, {ctl->badcall, "badcall"}, {ctl->hang, "hang"},
-                 {ctl->rooms, "rooms"}, {ctl->load, "load"}, {ctl->fast, "fast"}};
+                 {ctl->rooms, "rooms"}, {ctl->load, "load"}, {ctl->fast, "fast"},
+                 {ctl->abort_at, "abort"}, {ctl->undef_at, "undef"}, {ctl->spin_at, "spin"},
+                 {ctl->uploads, "uploads"}, {ctl->jump_at, "jump"}};
     uint32_t len = 0;
     for (uint32_t i = 0; i < sizeof(hooks) / sizeof(hooks[0]); i++) {
         if (!hooks[i].on) {

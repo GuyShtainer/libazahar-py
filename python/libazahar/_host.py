@@ -74,6 +74,12 @@ _PROTOTYPES = {
     "azh_cheat_set": (_C.c_int, [_C.c_int32, _C.c_int32]),
     "azh_stats": (_C.c_int, [_C.POINTER(_abi.Stats)]),
     "azh_abi_layout_sized": (_C.c_int, [_C.c_void_p, _C.c_uint32]),
+    "azh_crash_quiet": (ctypes.c_int, [ctypes.c_int, ctypes.c_int]),
+    "azh_app_events": (ctypes.c_int, [ctypes.POINTER(_abi.AppEvent), ctypes.c_int32, ctypes.POINTER(ctypes.c_int32)]),
+    "azh_running": (ctypes.c_int, [ctypes.POINTER(_abi.Running)]),
+    "azh_home_resume": (ctypes.c_int, []),
+    "azh_home_close": (ctypes.c_int, []),
+    "azh_net_mode": (ctypes.c_int, [ctypes.c_int32]),
     "azh_error": (_C.c_char_p, []),
 }
 

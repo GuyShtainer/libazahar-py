@@ -31,7 +31,8 @@ static thr_fn core_threads;                     /* NULL on a lazpy.1 core */
 static exact_fn core_exact;                     /* NULL before lazpy.3 */
 static fault_fn core_fault;                     /* NULL before lazpy.3 */
 static azh_fault_acc fl;                        /* the running batch's faults */
-static int fl_on;
+static int fl_on;                               /* the hook is armed */
+static int fl_stop;                             /* and a fault ends the batch (stop_on_fault) */
 
 /* the watch plan of the running batch */
 static struct {
@@ -90,24 +91,26 @@ int azh__core_flags_ok(const azh_batch *b)
     return rc == 0 ? AZH_OK : azh_fail(rc, "azh_run: %s (core: %s %s)", err, azh_g.core_name, azh_g.core_version);
 }
 
-/* batch start: exact mode on and the fault hook armed, as the batch asks; both off again by azh__core_flags_end */
+/* batch start: exact mode on as the batch asks, and the fault hook armed whenever the core has one, so that a crash can
+ * name the first bad access; only stop_on_fault makes a fault end the batch. Both off again by azh__core_flags_end */
 int azh__core_flags_begin(const azh_batch *b)
 {
     memset(&fl, 0, sizeof fl);
     fl_on = 0;
+    fl_stop = b->stop_on_fault == 1;
     if (b->exact_inputs == 1) {
         if (core_exact(1) < 0) {
             return azh_fail(AZH_E_ARG, "azh_run: exact_inputs is refused while a movie plays or records");
         }
     }
-    if (b->stop_on_fault == 1) {
+    if (core_fault != NULL && azh_g.is_lazpy != 0) {
         (void)core_fault(1, NULL);              /* arms, and clears a record left from before */
         fl_on = 1;
     }
     return AZH_OK;
 }
 
-/* after one retro_run: 1 when a fault was seen in this frame (and so far in the batch) */
+/* after one retro_run: takes the frame's faults; 1 when one was seen and it ends the batch */
 int azh__fault_poll(void)
 {
     core_fault_rec f;
@@ -118,7 +121,7 @@ int azh__fault_poll(void)
     }
     memset(&f, 0, sizeof f);
     n = core_fault(1, &f);
-    return azh__fault_note(&fl, azh_g.abs_frames, n, f.addr, f.pc, f.kind, f.size);
+    return azh__fault_note(&fl, azh_g.abs_frames, n, f.addr, f.pc, f.kind, f.size) != 0 && fl_stop != 0 ? 1 : 0;
 }
 
 void azh__core_flags_end(const azh_batch *b, azh_result *out)
@@ -128,13 +131,17 @@ void azh__core_flags_end(const azh_batch *b, azh_result *out)
     }
     if (fl_on != 0) {
         (void)core_fault(0, NULL);
-        out->fault_frame = fl.count > 0 ? fl.frame : 0;
-        out->fault_count = fl.count;
-        out->fault_addr = fl.addr;
-        out->fault_pc = fl.pc;
-        out->fault_kind = fl.kind;
-        out->fault_size = fl.size;
     }
+    /* the record is the answer of a fault stop or a crash; in any other batch a fault was not asked for */
+    if (out->stop_reason != AZH_STOP_FAULT && out->stop_reason != AZH_STOP_GUEST_ERROR) {
+        memset(&fl, 0, sizeof fl);
+    }
+    out->fault_frame = fl.count > 0 ? fl.frame : 0;
+    out->fault_count = fl.count;
+    out->fault_addr = fl.addr;
+    out->fault_pc = fl.pc;
+    out->fault_kind = fl.kind;
+    out->fault_size = fl.size;
     fl_on = 0;
 }
 

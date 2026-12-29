@@ -336,6 +336,10 @@ static int batch_init(batch_t *c, const int32_t *in, int32_t n, const azh_batch 
 static void finish_message(azh_result *out)
 {
     (void)snprintf(out->message, sizeof out->message, "%s", azh_msgs.first);
+    (void)snprintf(out->err_type, sizeof out->err_type, "%s", azh_msgs.err_type);
+    out->err_pc = azh_msgs.err_pc;
+    out->err_lr = azh_msgs.err_lr;
+    out->err_tid = azh_msgs.err_tid;
 }
 
 /* the stop that holds after frame i, in priority order; AZH_STOP_FRAMES is returned only on the last frame */
@@ -398,7 +402,8 @@ static const char *stop_name(int reason)
 {
     static const char *const names[] = { "frames", "sd_text", "debug_text", "guest_break", "guest_exited",
                                          "guest_error", "wall_limit", "fault", "breakpoint", "watchpoint",
-                                         "thread_switch" };
+                                         "thread_switch", "app_ended",
+                                         "app_crashed" };
 
     return (reason >= 0 && reason < (int)(sizeof names / sizeof names[0])) ? names[reason] : "unknown";
 }
@@ -438,6 +443,7 @@ static int run_frames(batch_t *c)
         c->out->frames_run = done ? i : i - 1;      /* an open frame is not a frame run */
         c->out->vblanks = azh__vblanks_total() - v0;
         c->fault_seen = azh__fault_poll();      /* also after a failed frame: its fault record is not dropped */
+        azh__app_drain(azh_g.abs_frames + (done ? 0 : 1));      /* ABI 15 */
         if (rc == AZH_OK && done) {
             rc = azh__net_after_frame(i);       /* ABI 11: the frame's wireless packets into the batch buffer */
         }
@@ -483,14 +489,21 @@ int azh_run_batch_inputs(const int32_t *inputs, int32_t n, const azh_batch *b, a
         azh__log_set_debug_stop(NULL);
         return rc;
     }
+    azh__log_run_begin(b->frames);
     rc = run_frames(&c);
+    azh__log_run_end();
     azh__core_flags_end(b, out);
     azh__log_set_debug_stop(NULL);
     out->last_frame = azh_g.abs_frames;
+    out->err_type[0] = '\0';             /* ABI 15: unknown, unless the batch ended on a crash report */
+    out->err_pc = 0;
+    out->err_lr = 0;
+    out->err_tid = -1;
     if (out->stop_reason >= AZH_STOP_GUEST_BREAK && out->stop_reason <= AZH_STOP_GUEST_ERROR) {
         finish_message(out);
     }
     azh__dbg_fill_result(out);
+    out->app_events = azh__app_waiting();
     out->frame_open = azh__dbg_midframe();      /* ABI 11: from the host's own open-frame flag, never the step record's word */
     azh_map_set_stop(out->stop_reason);
     out->wall_s = now_s() - c.t0;

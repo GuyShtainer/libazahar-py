@@ -318,6 +318,52 @@ void hooks_frame(uint32_t f, uint32_t home, uint32_t bp, uint32_t watch)
     calls_frame(f);
 }
 
+// A read the compiler cannot drop: it is written as the instruction itself.
+__attribute__((noinline, target("arm"))) uint32_t crash_abort(void)
+{
+    uint32_t value;
+    __asm__ volatile("ldr %0, [%1]" : "=r"(value) : "r"(0u) : "memory");
+    return value;
+}
+
+__attribute__((noinline, target("arm"))) void crash_undef(void)
+{
+    __asm__ volatile(".inst 0xE7F000F0" ::: "memory");  // udf #0: permanently undefined
+}
+
+__attribute__((noinline, target("arm"))) void spin_forever(void)
+{
+    __asm__ volatile("1: b 1b" ::: "memory");
+}
+
+int hooks_fault(uint32_t f)
+{
+    char buf[LAZ_LOG_LINE_MAX];
+    const laz_control *ctl = control_last();
+    assert(f >= 1u);
+    if (ctl == NULL) {
+        return 0;
+    }
+    if (ctl->abort_at == f) {  // the read comes first when undef is on the same frame
+        put(buf, record_fmt_apt(buf, sizeof(buf), "abort", f));
+        (void)crash_abort();
+    }
+    if (ctl->undef_at == f) {
+        put(buf, record_fmt_apt(buf, sizeof(buf), "undef", f));
+        crash_undef();
+    }
+    if (ctl->spin_at == f) {
+        put(buf, record_fmt_apt(buf, sizeof(buf), "spin", f));
+        spin_forever();
+    }
+    if (ctl->jump_at != f) {
+        return 0;
+    }
+    put(buf, record_fmt_apt(buf, sizeof(buf), "jump", f));
+    aptSetChainloader(ctl->jump_title, MEDIATYPE_SD);  // the jump happens in aptExit, after main returns
+    return 1;
+}
+
 static volatile uint32_t g_load_word = 1u;  // xorshift32 never reaches 0 from here
 
 void hooks_load(uint32_t thousands)

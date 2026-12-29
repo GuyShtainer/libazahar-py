@@ -12,6 +12,7 @@
 #include "draw2d.h"
 #include "font.h"
 #include "textures.h"
+#include "uploads.h"
 #include "vshader_shbin.h"
 
 typedef struct {
@@ -57,7 +58,7 @@ static int shader_init(void)
     return g_vbo == NULL ? -1 : 0;
 }
 
-int scene3d_init(int stereo, int cube, int view)
+int scene3d_init(int stereo, int cube, int view, uint32_t uploads)
 {
     if (!C3D_Init(C3D_DEFAULT_CMDBUF_SIZE)) {
         return -1;
@@ -84,6 +85,9 @@ int scene3d_init(int stereo, int cube, int view)
     g_cube_on = cube;
     g_view_on = view;
     if (cube && cube_init() != 0) {
+        return -1;
+    }
+    if (uploads != 0 && uploads_init(uploads) != 0) {
         return -1;
     }
     return view ? textures_init() : 0;
@@ -188,6 +192,7 @@ void scene3d_draw(uint32_t frame)
     }
     C2D_Prepare();
     C2D_SceneBegin(g_top);
+    uploads_draw(frame);  // nothing without uploads=N; under the markers and the counter
     draw_markers_c2d(1);
     draw_counter_c2d(frame);
     C2D_SceneBegin(g_bottom);
@@ -199,6 +204,7 @@ void scene3d_exit(void)
 {
     cube_exit();
     textures_exit();
+    uploads_exit();
     g_cube_on = 0;
     g_view_on = 0;
     if (g_vbo != NULL) {
