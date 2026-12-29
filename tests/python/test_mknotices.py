@@ -86,6 +86,21 @@ def test_linux_reads_ninjas_dependency_listing(tmp_path):
         mknotices.scan_src(tree, {"src/core/new_file.cpp"}, {})
 
 
+def test_linux_system_files_pass_and_a_foreign_static_library_does_not(capsys):
+    """The Linux link lists glibc's and GCC's own files, some under /lib; any other static library of the system would be
+    inside the core without a notice. Every unknown path is named, not only the first."""
+    sys.path.insert(0, str(REPO / "tools"))
+    import mknotices
+    gcc = "/usr/lib/gcc/x86_64-linux-gnu/12/"
+    fine = {"/lib/x86_64-linux-gnu/libc.so.6", "/lib64/ld-linux-x86-64.so.2", gcc + "libgcc.a", gcc + "crtbeginS.o",
+            gcc + "../../../x86_64-linux-gnu/libc_nonshared.a", "/usr/include/stdio.h"}
+    assert mknotices.classify(fine, "azahar-src", "/keg") == (set(), set(), False, set())
+    with pytest.raises(SystemExit):
+        mknotices.classify(fine | {"/usr/lib/x86_64-linux-gnu/libz.a", "/opt/x.h"}, "azahar-src", "/keg")
+    said = capsys.readouterr().err
+    assert "libz.a" in said and "/opt/x.h" in said and "(2 in all)" in said
+
+
 def test_amiitool_group_matches_its_header():
     sys.path.insert(0, str(REPO / "tools"))
     import mknotices

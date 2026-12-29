@@ -90,6 +90,16 @@ jobs:
             --openssl "dl/openssl-src/openssl-$(sed -n 's/^OPENSSL_VERSION=//p' core/PIN-nokeys).tar.gz" \
             --sysarch "$RUNNER_TEMP/sysarch/$SNAP" --fonts-from-notices NOTICES.md >out/NOTICES-linux-x64.md
           wc -c out/NOTICES-linux-x64.md
+      - name: the lists the notices are made of, kept when that failed (paths only; the build refused key headers in them)
+        if: ${{ failure() && hashFiles('build-core/link.txt') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: notices-inputs
+          retention-days: 3
+          path: |
+            build-core/link.txt
+            build-core/deps.txt
+            build-core/build.inputs
       - name: the release zip (the core, LICENSE, the notices, SOURCE.md, build.inputs)
         id: zip
         run: |

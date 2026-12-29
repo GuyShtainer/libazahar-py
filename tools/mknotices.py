@@ -136,7 +136,9 @@ HEADER_LINES = 60
 NEWLIB_SHA256 = "f3afe48e4bc6ed8466a42e9dacb6be1d8f9cbf5aac15cb8e474a5ccde8b40ef6"
 OWN_RE = re.compile(r"(Citra|Azahar) Emulator Project")
 FLAG_RE = re.compile(r"Copyright|SPDX-License-Identifier|Permission is hereby granted")
-SYSTEM = ("/Applications/", "/Library/", "/usr/", "/System/")
+SYSTEM = ("/Applications/", "/Library/", "/usr/", "/System/", "/lib/", "/lib64/")
+# static archives of a Linux system that may go into the core: parts of GCC and glibc (tail_linux names them)
+LINUX_STATIC = re.compile(r"lib(gcc|gcc_eh|c_nonshared|stdc\+\+(fs|exp|_nonshared)?|atomic)\.a$")
 # our own files that build-core-win64.sh writes and force-includes (GPLv3 like the rest of the repo; no third-party notice)
 OWN_GENERATED = ("/build-core/win64-fstat.h",)
 
@@ -181,16 +183,20 @@ def classify(paths: set[str], tree_name: str, keg: str) -> tuple[set[str], set[s
     src: set[str] = set()
     ext: set[str] = set()
     missing: set[str] = set()
+    unknown: list[str] = []
     ssl = False
     for raw in sorted(paths):
         path = raw.replace("/./", "/")
         found = re.search("/" + re.escape(tree_name) + "/(.*)$", path)
         if path.startswith(keg + "/"):
             ssl = True
-        elif "/build-core/build/" in path or path.startswith(SYSTEM) or path.endswith(OWN_GENERATED):
+        elif "/build-core/build/" in path or path.endswith(OWN_GENERATED):
             continue
+        elif path.startswith(SYSTEM):
+            if "-linux-gnu" in path and path.endswith(".a") and not LINUX_STATIC.fullmatch(path.rsplit("/", 1)[1]):
+                unknown.append(raw)  # a library of the distribution inside the core: it needs its own notice
         elif found is None:
-            die(f"unclassified dependency path: {raw}")
+            unknown.append(raw)
         elif found.group(1).startswith("src/"):
             src.add(found.group(1))
         elif found.group(1).startswith("externals/"):
@@ -198,7 +204,9 @@ def classify(paths: set[str], tree_name: str, keg: str) -> tuple[set[str], set[s
             (comps if name in COMPONENTS else missing).add(name)
             ext.add(found.group(1))
         else:
-            die(f"unclassified dependency path: {raw}")
+            unknown.append(raw)
+    if unknown:
+        die(f"unclassified dependency path: {', '.join(unknown[:40])} ({len(unknown)} in all)")
     if missing:
         die(f"components missing from the table: {', '.join(sorted(missing))}")
     return comps, src, ssl, ext
