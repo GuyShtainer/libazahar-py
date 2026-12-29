@@ -69,7 +69,5 @@ runs/p36	laz-3600: reports of its three lanes, small text files	2026-12-27	1.12.
 runs/p39	laz-3900 crash hunter trial (script, start state, rows, shots)	2026-12-28	the explorer and compare gates of roadmap 6 are measured
 runs/p40	laz-4000: release 1.13.0, scripts and reports	2026-12-28	the release after 1.13.0 is public
 runs/p41	laz-4100 and its sisters: trials, briefs, lane outputs of roadmap 6	2026-12-29	1.15.0 is public
-.claude/worktrees/47-a	laz-4700 lane	2026-12-29	the lane is merged
-.claude/worktrees/41-b	laz-4100 lane: screen rule, test-app keys, hunt --map	2026-12-29	the lane is merged
 .claude/worktrees/42-a	laz-4200, laz-4600 lane: compare, speed watch part 1	2026-12-29	the lane is merged
 .claude/worktrees/47-c	laz-4700 lane: released files for Linux	2026-12-29	the lane is merged

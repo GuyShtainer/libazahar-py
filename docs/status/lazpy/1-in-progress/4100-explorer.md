@@ -32,6 +32,7 @@ Gate G1 of `docs/plans/phase-41.md`, then the command, its tests and the review;
 - 2026-12-29 08:08 the last try stopped too: the draw list agreed on 12 of 20 pairs (bar 16). No explorer; `docs/research/explore-trial.md`. `hunt --map` is built instead, leaner than planned (plan section 9); lane 41-b starts.
 - 2026-12-29 08:14 41-b part 1 merged (ef06c365): `_screens.py` gives the trial's own answer on 40 random pairs, 7 tests, the planted fault red; testapp keys `rooms`, `load`, `fast`, variants `shift` and `changed`, probe key `thread_core` (built, never run). `fast=1` shows no speed-up on today's core, as expected (laz-4900 part 2).
 - 2026-12-29 08:24 41-b part 2 handed back (15ce716d), read by the main loop, not merged yet: 87 tests passed, three planted faults red; a hunt without `--map` gives the same output, findings and pictures as before; 1 and 3 copies give the same map byte for byte. A `--map` hunt plays the same moves at other times (a look is 120 frames). Left: a try on two real apps (runs/p41/map-hand.sh).
+- 2026-12-29 08:37 hand run on two real apps, rc 0: 21 screens on the first app, 14 on the port (and its known fault as a finding). The last screen of each, made again from `map.ini`, equals its map picture pixel for pixel. 41-b part 2 merged (e91d96e8); 246 passed on the joined tree. Not tried: `--map` on the Old 3DS model, Windows or Linux.
 
 ## Pointers
 - `docs/status/lazpy/5-done/3900-ideas-for-the-next-version.md`, `docs/plans/roadmap-5.md` sections 1 and 7

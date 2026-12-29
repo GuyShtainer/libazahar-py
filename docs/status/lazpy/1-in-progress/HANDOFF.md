@@ -1,21 +1,20 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-29 08:24 (main loop; v1.13.0 is public, tag on 86105043, core lazpy.8 of v1.10.0, ABI 13, live protocol 11; main has 12)
+As of: 2026-12-29 08:37 (main loop; v1.13.0 is public, tag on 86105043, core lazpy.8 of v1.10.0, ABI 13, live protocol 11; main has 12)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-4100: `hunt --map` is built (41-b, 15ce716d) and read; a hand run on two real apps from the lane | runs/p41/map-hand.sh, result runs/p41/map-hand.run | main | MAP-HAND-RC 0 and the pictures agree → merge 41-b, remove the lane; else fix |
 | laz-4200, laz-4600: scene player, then gate G2 (430 quiet pieces), then `compare` and `speed` | brief runs/p41/briefs/42-46.md, worktree 42-a | a25514345f2826128 | G2 handed back → main decides command or fallback, sends it on to steps 4 and 5 |
 | laz-4300: package done and proven on the Mac and Windows; left: legal audit on the 1.14.0 files, then Guy's account steps, then TestPyPI | item file | main | the release round of 1.14.0 |
-| laz-4700: the joined main is checked (runs/p41/golden-main.sh, fast.sh), then pushed; GitHub runs test-linux and test-windows on it | main checkout; runs/p41/ci-wait.sh main SHA | main | green → G5 is met; red → read the log. Worktree 47-a is merged and can go |
-| laz-4700: released files for Linux (steps C, D) | brief runs/p41/briefs/47-CD.md, worktree 47-c | af258bcea7d14e712 | handed back → main reviews, pushes the lane, starts its jobs in the order of the report |
+| laz-4700, gate G5: main is pushed with `hunt --map`; GitHub runs test, test-windows and test-linux on it | runs/p41/ci-wait.sh main SHA | main | green (read each job, core-live included) → G5 is met; red → read the log |
+| laz-4700: released files for Linux, handed back | lane 47-c (2f40adbc), report runs/p41/47-c-report.md | main | reviewed and merged → core-linux and host-bin, then linux-released (order in the report) |
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.
 1. laz-500: an open ask of a user goes first, if one came in (its item file). None is open now.
-2. Roadmap 6 (`docs/plans/roadmap-6.md`), seven ideas, Guy said yes to all on 12-29: no question to him. Now round 2: 41-b part 2 and 42-a (phase 42 and 46 part 1), then one opus as-built review with 43 and 49 part 1.
+2. Roadmap 6 (`docs/plans/roadmap-6.md`), seven ideas, Guy said yes to all on 12-29: no question to him. Now round 2: 42-a (phase 42 and 46 part 1) and 47-c; `hunt --map` is on main, then one opus as-built review with 43 and 49 part 1.
    laz-4900 part A is on main for 1.14.0; its part 2 is for 1.15.0 (step C1 first, on the PC). Guy 12-29 on the audit of 47-a's test apps: "Skip legal check" (that one check only; the release and PyPI audits stay).
 3. 1.14.0: `hunt --map`, comparison, speed watch part 1, pip install, both consoles part 1, Linux if green. 1.15.0: one new core for which code ran, busy ticks and the New 3DS's fast mode.
 4. laz-1900: M1, how long a saved state takes on a quiet Mac; nothing waits for it, take it with the next speed run.
