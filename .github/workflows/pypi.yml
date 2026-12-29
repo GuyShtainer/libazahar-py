@@ -1,0 +1,112 @@
+# Publishes the Python package (the wheel and the sdist, no binary) of one release tag to TestPyPI or PyPI.
+# No token is stored: PyPI trusts this workflow by name (trusted publishing, OIDC). Started by hand only, and only after a
+# clean legal audit of the wheel, the sdist and the page text. The environment `pypi` waits for a person's approval.
+# The file must be on the default branch before it can be started. The publish action runs in Linux jobs only and not
+# from a reusable workflow. Only the publish job of the chosen target may ask for an identity token.
+name: pypi
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "The release tag to publish (vX.Y.Z)"
+        required: true
+        type: string
+      target:
+        description: "Where to upload"
+        required: true
+        type: choice
+        options:
+          - testpypi
+          - pypi
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pypi-${{ inputs.target }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: the pins equal tools/fetch.sh
+        run: python -I tools/mkpins.py --check
+      - name: wheel and sdist
+        run: |
+          python -m pip install build
+          python -m build
+      - name: only the expected files in them
+        run: |
+          python -I - <<'PY'
+          import pathlib, re, sys, tarfile, zipfile
+          dist = sorted(pathlib.Path("dist").iterdir())
+          wheels = [p for p in dist if p.name.endswith("-py3-none-any.whl")]
+          sdists = [p for p in dist if p.name.endswith(".tar.gz")]
+          if len(dist) != 2 or len(wheels) != 1 or len(sdists) != 1:
+              sys.exit(f"expected one wheel and one sdist, got {[p.name for p in dist]}")
+          data = r"libazahar/data/(options-default\.txt|options-lazpy\.txt|pins\.json)"
+          info = r"libazahar_py-[^/]+\.dist-info/(METADATA|WHEEL|RECORD|top_level\.txt|licenses/LICENSE)"
+          in_wheel = re.compile(rf"libazahar/\w+\.py|{data}|{info}")
+          with zipfile.ZipFile(wheels[0]) as archive:
+              bad = [n for n in archive.namelist() if not in_wheel.fullmatch(n)]
+          top = r"README\.md|pyproject\.toml|setup\.cfg|PKG-INFO|LICENSE|NOTICES\.md"
+          egg = r"python/libazahar_py\.egg-info/[\w.-]+"
+          in_sdist = re.compile(rf"libazahar_py-[^/]+/({top}|{egg}|python/(libazahar/\w+\.py|{data}))")
+          with tarfile.open(sdists[0]) as archive:
+              bad += [m.name for m in archive.getmembers() if not m.isdir() and not (m.isfile() and in_sdist.fullmatch(m.name))]
+          if bad:
+              sys.exit(f"files that do not belong: {bad}")
+          print("the files are the expected ones")
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          retention-days: 1
+          if-no-files-found: error
+
+  testpypi:
+    if: inputs.target == 'testpypi'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: testpypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  pypi:
+    if: inputs.target == 'pypi'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
