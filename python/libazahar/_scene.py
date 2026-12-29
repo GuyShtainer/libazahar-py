@@ -1,0 +1,227 @@
+"""The scene player (phases 42 and 46): a saved state, the same input, and what was seen and drawn on the way.
+
+A *scene* is one play of a *piece*: from a state loaded in place, ``frames`` frames with ``exact_inputs``. At every look
+it keeps the digests and the 432 cells (``_screens``) of the last few frames; for every frame it keeps the counters of
+the draw list. ``Scene.to_json`` holds all of it, so two plays can be compared later. Digests are per machine: input
+timing differs between systems, so both sides of a comparison are played on one machine.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import random
+import zlib
+from array import array
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Iterable, List, Optional, Sequence, Tuple, Union
+
+from . import _paths, _screens
+from ._live_steps import compile_steps
+from .errors import ArgumentError, NeedsLazpyCore
+from .inputs import Buttons, Circle, CStick, Touch
+from .library import _SUMS, _system
+
+FRAMES = 300            # a piece
+LOOK_EVERY = 100        # frames between two looks
+WINDOW = 9              # frames a look keeps
+_DIGEST = 16            # hex characters of a frame's digest
+
+# the "gentle" moves of the two-builds trial: holds and gaps long enough that a press lands on the same game frame
+_HOLDS, _GAPS = (12, 20, 50), (12, 20, 40)
+_KINDS, _KIND_WEIGHTS = ("press", "circle", "tap"), (8, 4, 5)
+_KEYS = {"A": 6, "B": 5, "X": 3, "Y": 3, "L": 2, "R": 2, "ZL": 1, "ZR": 1, "START": 2, "SELECT": 2,
+         "UP": 4, "DOWN": 4, "LEFT": 4, "RIGHT": 4}
+_QUIET_END = 80         # no move starts in the last frames of a piece
+
+Event = Tuple[int, Any]         # (frame, item), as Emulator.run(inputs=) takes it
+
+
+@dataclass(frozen=True)
+class Look:
+    """``frame`` of the piece the look was taken at; ``digests`` and ``cells`` of its last frames, oldest first (the
+    last entry is ``frame`` itself)."""
+    frame: int
+    digests: Tuple[str, ...]
+    cells: Tuple[_screens.Cells, ...]
+
+
+@dataclass(frozen=True)
+class Count:
+    """One frame's draw list: draws and their vertices, fills, copies, and all rows (0: the app drew nothing)."""
+    draws: int
+    vertices: int
+    fills: int
+    copies: int
+    rows: int
+
+
+@dataclass(frozen=True)
+class Scene:
+    """One play. ``wait`` frames without input ran before frame 1 of the piece; ``moved`` frames were added to every
+    event. ``counts`` has one :class:`Count` per frame of the piece, or is None when the core has no draw list.
+    ``text_frame`` is the frame the text of ``until=`` came in, or None. ``ended`` is "" or why the run stopped."""
+    app: str
+    app_sha256: str
+    core_sha256: str
+    system: str
+    model: Optional[str]
+    frames: int
+    wait: int
+    moved: int
+    looks: Tuple[Look, ...]
+    counts: Optional[Tuple[Count, ...]]
+    text_frame: Optional[int]
+    ended: str
+
+    def total(self, name: str) -> int:
+        """The sum of one counter (``"draws"``, ``"vertices"``, ...) over the piece; 0 without a draw list."""
+        return sum(getattr(count, name) for count in self.counts or ())
+
+    @property
+    def drawn_frames(self) -> int:
+        """In how many frames of the piece the app drew anything."""
+        return sum(1 for count in self.counts or () if count.rows)
+
+    def to_json(self) -> str:
+        """The scene as one JSON object (cells packed)."""
+        data = {name: getattr(self, name) for name in self.__dataclass_fields__ if name not in ("looks", "counts")}
+        data["looks"] = [{"frame": look.frame, "digests": list(look.digests), "cells": _pack(look.cells)}
+                         for look in self.looks]
+        data["counts"] = None if self.counts is None else [
+            [c.draws, c.vertices, c.fills, c.copies, c.rows] for c in self.counts]
+        return json.dumps(data)
+
+    @classmethod
+    def from_json(cls, text: str) -> "Scene":
+        """The reverse of :meth:`to_json`."""
+        data = json.loads(text)
+        data["looks"] = tuple(Look(look["frame"], tuple(look["digests"]), _unpack(look["cells"]))
+                              for look in data["looks"])
+        if data["counts"] is not None:
+            data["counts"] = tuple(Count(*row) for row in data["counts"])
+        return cls(**data)
+
+
+def _pack(frames: Sequence[_screens.Cells]) -> str:
+    flat = array("H", (value for cells in frames for value in cells))
+    return base64.b64encode(zlib.compress(flat.tobytes())).decode("ascii")
+
+
+def _unpack(text: str) -> Tuple[_screens.Cells, ...]:
+    flat = array("H")
+    flat.frombytes(zlib.decompress(base64.b64decode(text)))
+    size = _screens.CELLS * 3
+    return tuple(tuple(flat[i:i + size]) for i in range(0, len(flat), size))
+
+
+def gentle(seed: int, frames: int = FRAMES) -> List[Event]:
+    """The random moves of one piece: presses, circle pushes and taps, the same for the same arguments."""
+    rng = random.Random(seed)
+    names, weights = list(_KEYS), list(_KEYS.values())
+    events: List[Event] = []
+    frame = 1
+    while frame < frames - _QUIET_END:
+        held = rng.choice(_HOLDS)
+        kind = rng.choices(_KINDS, _KIND_WEIGHTS)[0]
+        if kind == "press":
+            down, up = getattr(Buttons, rng.choices(names, weights)[0]), Buttons(0)
+        elif kind == "circle":
+            down, up = Circle(rng.randint(-32767, 32767), rng.randint(-32767, 32767)), Circle(0, 0)
+        else:
+            down, up = Touch(rng.randrange(320), rng.randrange(240)), Touch.up
+        events += [(frame, down), (frame + held, up)]
+        frame += held + rng.choice(_GAPS)
+    return events
+
+
+def events_of(steps: Union[str, Iterable[Event]], frames: int) -> List[Event]:
+    """``steps`` (the text of the step language, or ``(frame, item)`` pairs) as events. ArgumentError when a text runs
+    longer than the piece."""
+    if not isinstance(steps, str):
+        return list(steps)
+    movie = compile_steps(steps, auto_shot=False)
+    if movie.frames > frames:
+        raise ArgumentError(f"the steps run {movie.frames} frames, the piece has {frames}")
+    return list(movie.items)
+
+
+def look_frames(frames: int, look_every: int) -> List[int]:
+    """The frames of a piece that are looked at: every ``look_every``-th and the last."""
+    return sorted({*range(look_every, frames + 1, look_every), frames})
+
+
+def _digest(screens: Tuple[Any, Any]) -> str:
+    total = hashlib.sha1()
+    for screen in screens:
+        total.update(memoryview(screen).tobytes())
+    return total.hexdigest()[:_DIGEST]
+
+
+def _count(rows: Any) -> Count:
+    draws = [row for row in rows if row.kind == "draw"]
+    return Count(len(draws), sum(row.vertices for row in draws), sum(row.kind == "fill" for row in rows),
+                 sum(row.kind in ("copy", "texture copy") for row in rows), len(rows) + rows.dropped)
+
+
+def _watch_draws(emu: Any) -> bool:
+    try:
+        emu.gpu.watch(draws=True)
+    except NeedsLazpyCore:          # an older core: the pictures are still compared, the counters are not there
+        return False
+    return True
+
+
+def play(emu: Any, state: Union[str, Path], steps: Union[str, Iterable[Event]] = (), frames: int = FRAMES,
+         look_every: int = LOOK_EVERY, *, window: int = WINDOW, wait: int = 0, moved: int = 0,
+         until: Optional[Tuple[str, str]] = None, core: Union[str, Path, None] = None, count: bool = True) -> Scene:
+    """Let go of all input, load ``state`` in place and play ``frames`` frames of ``steps``.
+
+    ``wait`` frames without input run first; ``moved`` shifts every event later by that many frames (the looks stay).
+    A look keeps its last ``window`` frames. ``until=(sd_file, text)`` notes the frame the text was written in.
+    ``core`` is the core the emulator was made with (None: the default one), for its sum in the result.
+    ``count=False`` leaves the draw watch off: the pictures only, ``Scene.counts`` is None. With the watch on,
+    core lazpy.8 dies (signal 11) after a state load in a scene that has a cube map texture (the test app's cube=1).
+    ``emu`` stays open unless the app exits. GuestError and host errors pass through."""
+    if frames < 1 or look_every < 1 or window < 1 or wait < 0 or moved < 0:
+        raise ArgumentError("frames, look_every and window are at least 1, wait and moved at least 0")
+    held: dict = {}
+    for frame, item in events_of(steps, frames):
+        held.setdefault(frame + wait + moved, []).append(item)
+    emu.set_input(buttons=Buttons(0), touch=Touch.up, circle=Circle(0, 0), cstick=CStick(0, 0))
+    counting = count and _watch_draws(emu)      # before the load, the order tests/python/test_p30_draws_live.py proves
+    emu.load_state(state)           # load_state keeps the held input, hence the release before it
+    looks: List[Look] = []
+    counts: List[Count] = []
+    text_frame: Optional[int] = None
+    ended = ""
+    todo = look_frames(frames, look_every)
+    digests: List[str] = []
+    cells: List[_screens.Cells] = []
+    for batch in range(1, wait + frames + 1):
+        frame = batch - wait                    # the frame of the piece; <= 0 while waiting
+        watch = dict(stop_file=until[0], stop_text=until[1], stop_every=1, stop_new=True) \
+            if until and text_frame is None else {}
+        result = emu.run(1, inputs=[(1, item) for item in held.get(batch, ())], exact_inputs=True, **watch)
+        if result.stopped_by == "sd_text":
+            text_frame = frame
+        elif result.stopped_by != "frames":
+            ended = result.stopped_by
+            break
+        if frame < 1:
+            continue
+        if counting:
+            counts.append(_count(emu.gpu.draws()))
+        if todo and frame > todo[0] - window:
+            screens = emu.screens()
+            digests.append(_digest(screens))
+            cells.append(_screens.cells(*screens))
+            if frame == todo[0]:
+                looks.append(Look(todo.pop(0), tuple(digests[-window:]), tuple(cells[-window:])))
+                if not todo or todo[0] - window >= frame:       # the next window does not reach back this far
+                    digests, cells = [], []
+    return Scene(app=str(emu.app), app_sha256=_SUMS.sha(emu.app), core_sha256=_SUMS.sha(_paths.core_path(
+        None if core is None else str(core))), system=_system(), model=emu.model, frames=frames, wait=wait,
+        moved=moved, looks=tuple(looks), counts=tuple(counts) if counting else None, text_frame=text_frame,
+        ended=ended)
