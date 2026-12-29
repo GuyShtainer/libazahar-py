@@ -1,7 +1,9 @@
 # Linux x86-64 on Ubuntu 24.04. Job host: the host builds and its C tests and the Python tests that need no core pass.
+# Job testapps: builds our small test apps with devkitARM, in devkitPro's image pinned by digest.
 # Job core-live: builds the core from the pinned source (tools/build-core-linux.sh), searches it for console key bytes,
 # and runs the slow tests (they boot the emulator) on lavapipe, a software Vulkan driver. Real GPUs and other
-# distributions are not tested. Nothing with a binary leaves a job: no file is uploaded or kept between runs.
+# distributions are not tested. The core and the host never leave a job; our own small test apps, built here from this
+# repo's source, are handed to the next job and kept for one day.
 # The key headers are read only in the key search, into a folder outside the workspace, and are deleted at once.
 name: test-linux
 
@@ -49,8 +51,65 @@ jobs:
         if: ${{ !cancelled() }}
         run: python -I tools/skips_check.py fast.xml --list linux
 
+  testapps:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container: devkitpro/devkitarm:20260610@sha256:116afba8df8453961de2936ffab20dd441edf4d682856c1ec8b0e53d7ed0bbf5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: packages
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends curl unzip
+      - name: makerom (pinned by sha256; the image has none), and does it start here
+        run: |
+          set -eu
+          D="$RUNNER_TEMP/makerom"
+          mkdir -p "$D"
+          cd "$D"
+          curl -fsSL --retry 2 -o makerom.zip \
+            https://github.com/3DSGuy/Project_CTR/releases/download/makerom-v0.19.0/makerom-v0.19.0-ubuntu_x86_64.zip
+          echo "287b809dec064e0ad597e3d272c49ecb7eed41693d5ee6fef9d8a8aa24c2497e  makerom.zip" | sha256sum -c - \
+            || { echo "makerom.zip does not match its sha256"; exit 1; }
+          unzip -q makerom.zip -d bin
+          chmod +x bin/makerom
+          code=0
+          bin/makerom >out.txt 2>&1 || code=$?
+          head -n 5 out.txt
+          grep -q 'CTR MAKEROM' out.txt \
+            || { echo "makerom does not start on this image (exit $code): see the lines above"; exit 1; }
+          echo "LAZ_MAKEROM=$D/bin/makerom" >>"$GITHUB_ENV"
+      - name: the test apps
+        run: |
+          set -eu
+          export PATH="/opt/devkitpro/devkitARM/bin:/opt/devkitpro/tools/bin:$PATH"
+          arm-none-eabi-gcc --version | head -n 1
+          make testapp testapp-tone testapp-probe testapp-camnfc testapp-uds testapp-sdopen testapp-connect testapp-files
+          sha256sum build/testapp*.3dsx build/testapp*.elf build/testapp-files.cia
+      - name: all 16 files are there
+        run: |
+          missing=0
+          need() { [ -s "$1" ] || { echo "missing: $1"; missing=1; }; }
+          for a in testapp testapp-tone testapp-probe testapp-camnfc testapp-uds testapp-sdopen testapp-connect; do
+            need "build/$a.3dsx"
+            need "build/$a.elf"
+          done
+          need build/testapp-files.cia
+          need build/testapp-files.elf
+          exit "$missing"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: testapps
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            build/testapp*.3dsx
+            build/testapp*.elf
+            build/testapp-files.cia
+            LICENSE
+
   core-live:
-    needs: host
+    needs: [host, testapps]
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -125,10 +184,15 @@ jobs:
             echo "XDG_RUNTIME_DIR=/tmp"
             echo "LAZ_CORE=$PWD/build-core/azahar_lazpy_libretro.so"
           } >>"$GITHUB_ENV"
-      - name: the test app (pinned by sha256) and the Python layer
+      # an artifact keeps the paths below the files' common parent: with LICENSE in it that is build/...
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: testapps
+          path: .
+      - name: the test apps (from the job testapps) and the Python layer
         run: |
-          sh tools/fetch.sh --testapp
-          python -m pip install -e . pytest numpy
+          ls -l build/
+          python -m pip install -e ".[disasm]" pytest numpy
       - name: one short boot must name lavapipe
         id: lavapipe
         run: |
@@ -139,15 +203,15 @@ jobs:
         id: pytest
         env:
           LAZ_REQUIRE_EMULATOR: "1"
-          # a runner cannot make these: the probe and source test apps need devkitARM, and no older core is fetched here
-          LAZ_OPTIONAL_INPUTS: "probe_app camnfc_app uds_app sdopen_app files_app old_core old4_core old6_core source_app"
+          # only the older cores: none is fetched here. The test apps are built by the job testapps, so a missing one fails
+          LAZ_OPTIONAL_INPUTS: "old_core old4_core old6_core"
           # the default older core is the file just built, which is not older: name one that is not there
           LAZ_CORE_OLD: "/nonexistent/no-lazpy2-core"
         run: |
           start=$(date +%s)
           # test_stencil_readback_counts is left out as on the Windows runner's lavapipe (cleared depth reads back wrong)
           code=0
-          python -m pytest -q -rs -m slow --junitxml=live.xml --ignore=tests/python/test_pool_live.py \
+          python -m pytest -q -rs -m slow --durations=15 --junitxml=live.xml --ignore=tests/python/test_pool_live.py \
             --deselect tests/python/test_stencil_live.py::test_stencil_readback_counts 2>&1 | tee pytest.out || code=$?
           echo "slow tests: $(( $(date +%s) - start )) s"
           exit "$code"
