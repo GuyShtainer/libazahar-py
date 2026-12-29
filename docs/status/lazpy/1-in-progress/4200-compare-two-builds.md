@@ -16,10 +16,14 @@ Gate G2 of the plan (430 pieces, no false report, the planted change found), the
 
 ## Evidence
 - 2026-12-29 08:14 lane 42-a starts: the scene player, then gate G2 (brief runs/p41/briefs/42-46.md).
+- 2026-12-29 09:31 gate G2, measured on core lazpy.8, limits not changed. Loud passed: `shift` 0 of 3 reported, `moved` 3 of 3, first differing frame 1. **Quiet missed**: 432 pieces, 18 differed, 2 came and went, 16 reported. First app 0 of 216; the port 16 of 216, which is 60 % per run of 12 pieces.
+- 2026-12-29 09:38 decision: **the fallback of plan section 4**. `compare` gives no verdict and always exits 0; it plays each library state's own steps and `--steps` files on both builds and shows them side by side, most differing cells first, titled "look at these", with the counters.
 
 ## Pointers
 - Plan: `docs/plans/phase-42.md`
 - Review: `docs/reviews/p41-47-review.md`
 
 ## Lessons and notes
-none yet
+- The 16 reported pairs seen so far (7 looked at) show the bag open on different pockets. The cause is not known; it may be a real difference of the two builds, so the 7.4 % per piece is an upper bound of the false rate, not the rate itself.
+- Places made by replaying steps do not survive a new build: at 8 of 13 port places the start check found no fit, while the same build twice gave identical pictures (inference: timing or hidden state). First app: 8 of 8 fit. The guide must say it.
+- G2 ran with the draw watch off, so it holds no counters: gate G4a of phase 46 has to replay.

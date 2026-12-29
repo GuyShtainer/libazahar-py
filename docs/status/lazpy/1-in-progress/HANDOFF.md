@@ -1,12 +1,12 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-29 09:16 (main loop; v1.13.0 is public, tag on 86105043, core lazpy.8 of v1.10.0, ABI 13, live protocol 11; main has 12)
+As of: 2026-12-29 09:38 (main loop; v1.13.0 is public, tag on 86105043, core lazpy.8 of v1.10.0, ABI 13, live protocol 11; main has 12)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-4200, laz-4600: scene player, then gate G2 (430 quiet pieces), then `compare` and `speed` | brief runs/p41/briefs/42-46.md, worktree 42-a | a25514345f2826128 | G2 handed back → main decides command or fallback, sends it on to steps 4 and 5 |
+| laz-4200, laz-4600: gate G2 missed on Quiet, so `compare` without a verdict (plan 42 section 4, fallback), then speed watch part 1 | brief runs/p41/briefs/42-46.md, report runs/p41/42-a-report.md, worktree 42-a | a25514345f2826128 | lane handed back green → main merges, then the as-built review |
 | laz-4300: package done and proven on the Mac and Windows; left: legal audit on the 1.14.0 files, then Guy's account steps, then TestPyPI | item file | main | the release round of 1.14.0 |
 | laz-4700: G5 is met; a second test-linux run with the hunter, map and call log tests | run id in runs/p41/linux2.id | main | green → the "Linux not yet" texts (list in the item); red → read the log |
 | laz-4700, gate G6: released files for Linux are merged; GitHub runs core-linux and host-bin, then linux-released with their run ids | run ids in runs/p41/g6.ids; order in runs/p41/47-c-report.md | main | all three green → stage them for 1.14.0; red → fix (they have never run before) |
