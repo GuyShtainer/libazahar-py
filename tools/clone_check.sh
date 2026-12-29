@@ -32,7 +32,7 @@
 #                       clone's build/ (the phase 16 camera, NFC, wireless and state-path tests, the .cia tests, the
 #                       sound tests and phase 25's live rows need them; no release ships them). All twelve files are
 #                       needed. Copied where --probe-app is
-#   --app-dir DIR       copies DIR's testapp.3dsx and testapp.elf to the clone's build/, replacing the release test app
+#   --app-dir DIR       copies DIR's testapp, testapp-shift and testapp-moved (.3dsx and .elf) to the clone's build/, replacing the release test app
 #                       that fetch.sh put there (or the one the build route made): the release app ships no ELF and no
 #                       phase 11-13 hooks, so the source-app tests need the PC's or Mac's own build. Both routes (build
 #                       and --no-build) and both platforms copy it, after the fetch and build steps and before pytest;
@@ -124,7 +124,10 @@ if [ -n "$P16" ] && [ "$DRY" -eq 0 ]; then
     [ -f "$P16/$name" ] || { echo "clone_check: --p16-apps $P16 lacks $name" >&2; exit 2; }
   done
 fi
-[ -z "$APPDIR" ] || [ "$DRY" -eq 1 ] || { [ -f "$APPDIR/testapp.3dsx" ] && [ -f "$APPDIR/testapp.elf" ]; } || { echo "clone_check: --app-dir $APPDIR lacks testapp.3dsx or .elf" >&2; exit 2; }
+APPDIR_FILES="testapp.3dsx testapp.elf testapp-shift.3dsx testapp-shift.elf testapp-moved.3dsx testapp-moved.elf"
+if [ -n "$APPDIR" ] && [ "$DRY" -eq 0 ]; then
+  for f in $APPDIR_FILES; do [ -f "$APPDIR/$f" ] || { echo "clone_check: --app-dir $APPDIR lacks $f" >&2; exit 2; }; done
+fi
 
 # q STRING: STRING as one single-quoted shell word (paths hold spaces on the PC)
 q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
@@ -268,8 +271,9 @@ if [ "$UNTIL" != host ] && [ "$WIN" -eq 1 ]; then
 fi
 if [ -z "$UNTIL" ]; then
   [ -z "$FIXTURE" ] || run_step fixture "" "mkdir -p \"$CLONE/runs/release-fixtures\" && cp -R \"$FIXTURE\" \"$CLONE/runs/release-fixtures/$(basename "$FIXTURE")\""
-  [ -z "$APPDIR" ] || { note "--app-dir: build/testapp.3dsx and build/testapp.elf are replaced by $APPDIR's (the source-built test app), not the release's"
-    run_step app-dir "" "mkdir -p \"$CLONE/build\" && cp \"$APPDIR/testapp.3dsx\" \"$APPDIR/testapp.elf\" \"$CLONE/build/\""; }
+  [ -z "$APPDIR" ] || { note "--app-dir: the test app and its shift and moved builds in build/ are replaced by $APPDIR's (built from source), not the release's"
+    srcs=""; for f in $APPDIR_FILES; do srcs="$srcs \"$APPDIR/$f\""; done
+    run_step app-dir "" "mkdir -p \"$CLONE/build\" && cp$srcs \"$CLONE/build/\""; }
   [ -z "$PROBE" ] || run_step probe-app "" "mkdir -p \"$CLONE/build\" && cp \"$PROBE/testapp-probe.3dsx\" \"$PROBE/testapp-probe.elf\" \"$CLONE/build/\""
   if [ -n "$P16" ]; then
     P16_SRC=""

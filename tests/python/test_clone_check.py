@@ -20,6 +20,9 @@ NO_PC_VENV = sys.platform == "win32" and not os.environ.get("LAZ_WIN_PY") \
 need_pc_venv = pytest.mark.skipif(NO_PC_VENV, reason="no PC venv: clone_check's Windows route needs LAZ_WIN_PY; the PC runs it")
 
 
+APP_DIR_APPS = ("testapp", "testapp-shift", "testapp-moved")   # the last two: tests/python/test_p42_compare_live.py
+
+
 def dry_run(tmp_path: Path, *extra: str) -> subprocess.CompletedProcess:
     return subprocess.run(["sh", str(REPO / "tools" / "clone_check.sh"), "--repo", "r", "--branch", "b", "--out",
                            str(tmp_path / "out"), "--dry-run", *extra], capture_output=True, text=True, timeout=60)
@@ -32,10 +35,24 @@ def test_app_dir_copies_the_source_app_over_the_release_app(tmp_path: Path, rout
     assert done.returncode == 0, done.stderr
     copy = [line for line in done.stdout.splitlines() if line.startswith("step app-dir:")]
     # MSYS turns an absolute argument into a Windows path (/apps/src -> D:/.../msys64/apps/src): only its end is fixed
-    pair = r'"[^"]*/apps/src/testapp\.3dsx" "[^"]*/apps/src/testapp\.elf"'
-    assert len(copy) == 1 and re.search(pair, copy[0]) and "/build/" in copy[0], done.stdout
+    apps = " ".join(rf'"[^"]*/apps/src/{app}\.{kind}"' for app in APP_DIR_APPS for kind in ("3dsx", "elf"))
+    assert len(copy) == 1 and re.search(apps, copy[0]) and "/build/" in copy[0], done.stdout
     assert "note: --app-dir:" in done.stdout
     assert done.stdout.index("step app-dir:") < done.stdout.index("step pytest:")
+
+
+@pytest.mark.parametrize("absent", ["testapp-shift.3dsx", "testapp-moved.elf"])
+@need_pc_venv
+def test_app_dir_without_a_second_build_is_refused(tmp_path: Path, absent: str) -> None:
+    """A real run (no --dry-run) stops before it clones anything."""
+    for app in APP_DIR_APPS:
+        for kind in ("3dsx", "elf"):
+            (tmp_path / f"{app}.{kind}").write_bytes(b"x")
+    (tmp_path / absent).unlink()
+    done = subprocess.run(["sh", str(REPO / "tools" / "clone_check.sh"), "--repo", str(tmp_path / "none"), "--branch", "b",
+                           "--out", str(tmp_path / "out"), "--no-build", "--app-dir", str(tmp_path)],
+                          capture_output=True, text=True, timeout=60)
+    assert done.returncode == 2 and absent in done.stderr, done.stderr
 
 
 @need_pc_venv
