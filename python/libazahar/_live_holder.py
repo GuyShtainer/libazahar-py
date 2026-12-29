@@ -362,6 +362,8 @@ class Holder:
             extra["motion"] = True
         if cfg.get("stereo"):
             extra["stereo"] = True
+        if cfg.get("model"):
+            extra["model"] = cfg["model"]
         if cfg.get("mic"):
             extra["mic"] = Path(cfg["mic"])
         if cfg.get("home"):
@@ -477,6 +479,8 @@ class Holder:
                   *([f"# cheats: {cfg['cheats']}"] if cfg.get("cheats") else []),
                   *([f"# keyboard-text: {cfg['keyboard_text']}"] if cfg.get("keyboard_text") is not None else []),
                   *(["# stereo: on"] if cfg.get("stereo") else []),
+                  # the emulator says which console it is, not the session: a state it began with decides it too
+                  *(["# model: old"] if getattr(self.emu, "model", None) == "old" else []),
                   *([f"# mic: {cfg['mic']} sha256={_file_sha256(cfg['mic'])}"] if cfg.get("mic") else []),
                   *([f"# username: {cfg['username']}"] if cfg.get("username") is not None else []),
                   *(["# birthday: {:02d}-{:02d}".format(*cfg["birthday"])] if cfg.get("birthday") else []),
@@ -1689,6 +1693,7 @@ class Holder:
         return {"ok": True, "exit_code": 0, "op": "status", "session": self.name, "frame_total": self.emu.frame_total,
                 "idle_s": round(time.monotonic() - self.idle_since, 1), "segment": self.segment, "protocol": LIVE_PROTOCOL,
                 "stereo": bool(self.session.get("stereo")), "mic": self.session.get("mic"),
+                "model": getattr(self.emu, "model", None),
                 "home": bool(self.session.get("home")), "exact_watch": bool(self.session.get("exact_watch")),
                 "stopped": self.stopped, "camera": [LENSES[cam] for cam in sorted(self.pictures)], "nfc": self._nfc_status(),
                 **self._values_now()}

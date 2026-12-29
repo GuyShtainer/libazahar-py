@@ -20,6 +20,7 @@ class Recording(BaseEmu):
     def __init__(self, app: Any, workdir: Any, **kwargs: Any) -> None:
         Recording.last = self
         self.kwargs = kwargs
+        self.model = kwargs.get("model")
         sd = sd_folder(workdir)
         self.sd_at_start: Dict[str, bytes] = {p.relative_to(sd).as_posix(): p.read_bytes()
                                               for p in sd.rglob("*") if p.is_file()} if sd.is_dir() else {}
@@ -56,8 +57,9 @@ def test_fault_is_exit_11_with_the_flag_and_0_without(tmp_path, capsys, monkeypa
     assert Recording.last.run_kwargs["stop_on_fault"] is True
     code, out = go(capsys, "run", "a.3dsx", "--frames", 5, "--stop-on-fault", "--workdir", tmp_path / "w2")
     assert code == 11 and "fault load addr=0x4 pc=0x100000 size=4 frame=1 count=1" in out.out
-    code, out = go(capsys, "run", "a.3dsx", "--frames", 5, "--json", "--workdir", tmp_path / "w3")
+    code, out = go(capsys, "run", "a.3dsx", "--frames", 5, "--json", "--model", "old", "--workdir", tmp_path / "w3")
     body = json.loads(out.out)
+    assert Recording.last.kwargs["model"] == "old" == body["model"]
     assert code == 0 and body["fault"] is None and Recording.last.run_kwargs["stop_on_fault"] is False
 
 
