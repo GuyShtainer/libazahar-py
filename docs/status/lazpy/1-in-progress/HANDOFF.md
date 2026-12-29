@@ -1,16 +1,19 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-29 14:25 SLOWSTOP DONE (main loop; v1.14.0 is public, tag on 30c81f78, macOS and Windows cores lazpy.8 of v1.10.0, ABI 13, live protocol 12; main is ahead of GitHub, not pushed)
+As of: 2026-12-29 21:00 (main loop; v1.14.0 is public, tag on 30c81f78, macOS and Windows cores lazpy.8 of v1.10.0, ABI 13, live protocol 12; main is ahead of GitHub, not pushed)
 
 ## Running now
-Nothing.
+| What | Where | Agent id | It stops when |
+|---|---|---|---|
+| laz-4500, laz-4900: the review's fixes, core and Python, new Mac core | .claude/worktrees/51-core | a5f87151a1fcc3bd9 | runs/p51/fix/report.md is written |
+| laz-5100: legal check of the credit wording (read-only) | main | a5ae135c6eb695d32 | it answers |
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.
-1. laz-5100, first on Guy's word: say in the README that everyone may use and change it as they like, and ask for credit when it is used for development (docs/status/lazpy/4-not-started/5100-free-to-use-with-credit.md).
+1. laz-5100: the text is in README, CITATION.cff and USING.md; put in what the legal check asks for, then close the item. It goes public with the 1.15.0 push.
 2. laz-500: an open ask of a user goes first, if one came in (its item file). None is open now.
-3. laz-4500, laz-4900: the review's fixes. The brief is ready: runs/p51/briefs/51-fix.md (one core fix, two in Python, guide text; docs/reviews/p51-as-built.md). The verdict was "ship with changes", no blocker.
+3. laz-4500, laz-4900: the review's fixes. It runs; read its report, merge 51-core. Brief: runs/p51/briefs/51-fix.md (one core fix, two in Python, guide text; docs/reviews/p51-as-built.md). The verdict was "ship with changes", no blocker.
 4. Build core lazpy.9 again with that fix: the Mac in an own tree (LAZ_ROOT, never the main checkout's build-core/), Windows and Linux on GitHub from branch 51-core, as runs 52505297750 and 52505302438. The files in runs/p51/core9 and runs/p51/ci are from before the fix.
 5. Gates of the new build: on the Mac the 1-tick loop, runs/p51/pcgate/pcgate.py and the instruction count of G3c; on the Windows PC pcgate.py once, inside the release's clone check.
 6. The release of 1.15.0 (laz-4500, laz-4600 part 2, laz-4900 part 2) with copies of the runs/p50 scripts; the `shift` and `moved` test apps go to the PC clone check too. Push and publish without a question once the gates pass, then tell Guy. Delete branch 51-core on GitHub after it.
