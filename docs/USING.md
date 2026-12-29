@@ -738,7 +738,8 @@ per frame grows `host.log` by about a line per frame.
 `HostTimeout`: the heartbeat stopped for `timeout` seconds (Emulator-wide default 30, or per call); the worker is
 killed and reaped. `SlotTimeout` is a `HostTimeout` (`.op == "slot"`, `.seconds`) raised when no machine-wide slot
 frees up (section 13). `HostCrashed`: the worker died (a signal gives a negative code). Every error class survives
-pickling, so errors cross a process pool. `StateError`: section 10.
+pickling, so errors cross a process pool. On the Old 3DS model a `HostCrashed` says one sentence more (section 10d).
+`StateError`: section 10.
 `NeedsLazpyCore`: the call needs our patched core.
 With the call log on (section 12u), a `GuestError`, `HostTimeout` or `HostCrashed` also has `calls_path`: the newest calls
 and the waiting threads, in `<workdir>/calls.txt`. The error text names that file and never quotes it. `HostError`: wrong call order, I/O, memory, ABI mismatch, missing
@@ -807,7 +808,7 @@ folder. A big game file can stay outside them ("A big game file outside the stat
 from one file ("A library of states", below). `SaveInfo.k >= 0`: a state taken at frame N is at N + k. `Emulator(app, workdir, state=path)` boots the app,
 checks its sha256 against the meta (the core's own program-id check does nothing for a `.3dsx`; set
 `LAZ_STATE_ANY_APP=1` after a deliberate rebuild), restores the SD snapshot (then the seed on top) and the state. States
-may not survive a core change. NAND files are not snapshotted (they reopen from the new instance's NAND) and the
+may not survive a core change, and a state of the other console (Old or New 3DS) is refused (section 10d). NAND files are not snapshotted (they reopen from the new instance's NAND) and the
 app's RomFS reopens from the new app path (from the copy that boots, with `patch=`, `mods=` or a `.cia`:
 section 12m). `load_state` replaces the SD folder: read logs before it. Restore steps
 are timed in `host.log` (`state load ...`). Reusing an instance's `sys/` folder (without `Azahar/sdmc/`) keeps the
@@ -941,6 +942,7 @@ repository, so `states list examples/states.ini` shows both states as old and sa
 | `folder = states` | where the states are kept (here `examples/states/`). Without it: the INI file's name without its ending, beside it |
 | `seed = seeds/plain` | the SD folder a state without a parent starts with. Without it: an empty card |
 | `links =` and `owned/game.bin=app/game.bin` | one `SOURCE=SD/PLACE` per indented line: a big file of your own, placed as `sd_links=` places it and left out of every state |
+| no `model` line | the console is a New 3DS; `model = old` makes the states for an Old one (section 10d) |
 | `fixed_ids = yes` | `Emulator(fixed_ids=)` for states without a parent (a child has its parent's ids). `yes` is the default |
 | `[title]` | one state; the section's name is the state's name |
 | `shows = title screen, no menu` | one line for people: what the state shows. Changing it does not make the state old |
@@ -1256,6 +1258,8 @@ them again.
 failure. Run it after your fix. One clean run is a good sign, not a proof: a rebuilt app gets a new start state and other
 timing.
 
+**On the Old 3DS**, or on both consoles in one command: `--model old|new|both` (section 10d).
+
 **What it cannot tell you.**
 
 - Random play can show that a fault is there, never that there is none.
@@ -1263,6 +1267,69 @@ timing.
   Look at the pictures.
 - A fault that needs a long exact path is better reached with a state of the library placed close to it.
 - It has run on a Mac, with this project's own test apps and two larger apps, and on Windows only in this project's own tests; not on Linux, and no real 3DS.
+
+## 10d. Old 3DS or New 3DS (from 1.14.0)
+
+The Old 3DS has half the cores and can give an app less memory, so an app tested only as New can fail there. One word
+chooses the console: `"old"` or `"new"`. Without it you get a New 3DS, as before.
+
+**The switch.** `Emulator(model=None)`, `"old"` or `"new"`; `emu.model` says which console runs; `libazahar.MODELS` is
+`("old", "new")`. It sets the core option `citra_is_new_3ds`, so `model=` together with that key in `options=` is an
+`ArgumentError`. Without `model=` the console is the one in `options=`, else the one that made the state of `state=`,
+else the profile's (New). `run` and `live start` take `--model old|new`; `live status` has `model`. `Pool` and
+`Wireless.open` pass `model=` on to each emulator.
+
+**A test on both.**
+
+```python
+import pytest
+import libazahar
+
+@pytest.mark.parametrize("model", libazahar.MODELS)
+def test_it_boots(tmp_path, model):
+    with libazahar.Emulator("build/testapp.3dsx", tmp_path, model=model) as emu:
+        emu.run(300)
+```
+
+**A library of states for the Old 3DS.** `model = old` in `[library]`, `StateLibrary(file, model="old")` or
+`states list|make|path FILE --model old`. The argument wins over the key. Old states lie in `<folder>/old.model/`, so both
+sets stay side by side and your New states stay fresh.
+
+**A hunt on both.** `hunt LIB --model both` plays the same moves on a New 3DS and then on an Old one, and writes two
+reports: `LIB-hunt` and `LIB-hunt-old` (with `--out DIR`: `DIR` and `DIR-old`). It exits 1 when either found something, or
+when the Old states cannot be made. `--model old` hunts on the Old 3DS alone, into the `-old` folder. On the Old 3DS, and
+with `both`, ZL and ZR are left out unless `--keys` names them. `--replay` takes the console from the finding.
+
+**States and the refusal.** A state belongs to the console that made it. `state_model(path)` says which: `"old"`, `"new"`
+or None when the file does not say. Loading the other console's state raises `StateError` before the core sees it, in the
+constructor, `load_state` and `load_raw_state`, and the guest runs on. So open an Old state in a new
+`Emulator(state=...)`, without `model=`.
+
+**What the model changes.**
+
+| Changes in the emulator | Old | New |
+|---|---|---|
+| Processor cores | 2 | 4 |
+| Memory, an app with a New memory mode in its header | 64 MB, or what the header asks for Old: 32, 72, 80, 96 | 124 or 178 MB |
+| Memory, an ordinary app without that mode | the same | the same size and limit as on Old |
+| Memory, a `.3dsx` | told 96 MB | told 96 MB too, but may use 124 |
+| "Is this a New 3DS?", the system model answer, which system applets are used | Old | New |
+| An installed title or cartridge marked New-only (never a `.3dsx`) | refused | runs |
+
+Limits for an app's threads, events and locks are the same on both.
+
+**What it cannot show.**
+
+1. Speed: both run at 268 MHz, and a New 3DS app that asks for 804 MHz does not get it.
+2. The second-level cache and slow memory: every instruction has a fixed cost.
+3. Core 1: the app's time limit there is modelled in part (the "Single" mode is not), the system's own work on it is not.
+4. The graphics chip's time is a rough guess, about twice as fast as a real one, and the same on both models
+   (400 ns per triangle).
+5. The C-stick, ZL and ZR still answer on the Old model; a real one has none without the extra pad.
+6. An app that starts a thread on core 2 or 3 without asking for the console first may end the emulator (HostCrashed) on
+   the Old model. A real Old 3DS gives the app an error instead.
+
+A pass on the Old model is no proof of real Old 3DS speed.
 
 ## 11. Stock core and our core
 
@@ -2723,7 +2790,7 @@ Errors by their opening text. Each line is the start of `str(error)`; every erro
 
 One line per name in `libazahar.__all__`. Units: seconds in Python, frames are guest VBlanks.
 
-- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls, sd_links, fixed_ids, args)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame. `args` (a list of strings) is a libctru `.3dsx` app's `argv` behind its own name (section 10a; from 1.12.0).
+- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls, sd_links, fixed_ids, args, model)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `model` (`"old"`, `"new"` or None) and the property `model` choose and say the console; `libazahar.MODELS` and `libazahar.state_model(path)` (section 10d; from 1.14.0). `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame. `args` (a list of strings) is a libctru `.3dsx` app's `argv` behind its own name (section 10a; from 1.12.0).
   - `app`, `workdir`: read-only `Path` properties. `timeout` (no-progress limit, default 30 s) and `boot_timeout` (default 300 s) may be set at any time.
   - `sd`: the emulated SD folder. `pid`: the worker's process id. `closed`: True after `close()`, a dead worker or a guest exit. `frame_total`: frames since boot. `memory`: guest memory (our core only). `symbols`: the ELF's symbols by name (read-only, empty without an ELF); `elf=` is a path, and an explicit one that cannot be read raises `ArgumentError` before the worker starts. `watch=` entries and `memory` addresses take a symbol name (section 12a).
   - `do(text, *, audio=False, exact_inputs=False, stop_on_fault=False)`: run the step language of `live do` and return a `RunResult` (section 2b; from 1.11.0).
@@ -2747,7 +2814,7 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `reset()`: the core's own reset (section 10b); waits up to `boot_timeout`; frame counters keep counting; a shot before the next frame raises `HostError`; a failed reload raises `BootError` and ends the instance.
   - `stats()`: a `Stats` snapshot. `close()`: stop the worker.
 - `Pool(n, app, root, **emulator_kwargs)`: `submit`, `map`, `close`; section 13.
-- `StateLibrary(file, app=None, folder=None)`: the states of one INI file (section 10, "A library of states"; from 1.12.0). `app` (a read-only `Path`); `status()` returns a tuple of `StateStatus` in file order (`name`, `shows`, `parent`, `fresh`, `why`, `path`, `picture`, `made`; `picture` and `made` are None until the state was made); `make(names=None, *, force=False, report=None)` returns a tuple of `MadeState` (`name`, `result`: `made`, `fresh`, `failed` or `skipped`, `why`, `seconds`, `picture_changed`), and `report` is called with each; `path(name, make=False)` returns the state file. `StateStatus` and `MadeState` are in `libazahar.library`; their fields are under the 1.x promise (fields may be added, none renamed or removed).
+- `StateLibrary(file, app=None, folder=None, model=None)`: the states of one INI file (section 10, "A library of states"; from 1.12.0; `model` and the property `model`: section 10d, from 1.14.0). `app` (a read-only `Path`); `status()` returns a tuple of `StateStatus` in file order (`name`, `shows`, `parent`, `fresh`, `why`, `path`, `picture`, `made`; `picture` and `made` are None until the state was made); `make(names=None, *, force=False, report=None)` returns a tuple of `MadeState` (`name`, `result`: `made`, `fresh`, `failed` or `skipped`, `why`, `seconds`, `picture_changed`), and `report` is called with each; `path(name, make=False)` returns the state file. `StateStatus` and `MadeState` are in `libazahar.library`; their fields are under the 1.x promise (fields may be added, none renamed or removed).
 - `Wireless(copies, *, step=1)`: a local wireless link between 2 to 8 open copies; `Wireless.open(app, workdirs, *, each, step, **emulator_kwargs)` boots and joins them. `copies`, `run(frames, *, inputs, shots, timeout)` (`inputs` and `shots` are dicts keyed by copy; `timeout` is as in `Emulator.run`), `close()`; context manager; needs core lazpy.5 (section 12g).
 - `WirelessResult`: what one `Wireless.run` did: `frames` (whole steps), `stopped_by`, `stopped` (a copy's index or None), `packets` (a tuple of `(frame, copy, bytes)` in delivery order, `copy` the sender), `shots` (`shots[copy][frame]` is a `Shot`).
 - `Buttons`: the button bits (libctru names plus `UP`, `DOWN`, `LEFT`, `RIGHT`); a value is the whole held mask. `Touch(x, y)` and `Touch.up`: the touch point; `Circle(x, y)`: the circle pad; `CStick(x, y)`: the C-stick; `Motion(accel_x, accel_y, accel_z, gyro_x, gyro_y, gyro_z)`: accelerometer in milli-g (lying flat `accel_z=-1000`, the default) and gyroscope in milli-degrees per second, held until changed, reaches the guest only with `Emulator(motion=True)`; the accel is exact, the gyro is scaled by the core from the host's frame time (section 6b); `MemoryFault`: `addr`, `pc` (approximate), `kind`, `size`, `frame`, `count`. `Buttons.HOME` (`1 << 12`) needs `Emulator(home=True)`.
