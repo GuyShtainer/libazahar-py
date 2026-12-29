@@ -6,6 +6,19 @@ homebrew, and it is named after libmgba-py. Short text steps (`press A; wait 30`
 line, and a big game file can stay outside the saved states (`examples/steps_and_states.py`).
 Unofficial: not affiliated with or endorsed by the Azahar project. Report libazahar-py issues here, not to Azahar.
 
+## Free to use, free to change
+
+Use libazahar-py for whatever you like, and change it however you like. It is open source, and you do not need to ask.
+
+If it helped you develop something, I would like a credit, for example in your README or on your credits screen. This is a
+request, not a condition of the licence. A line you can copy:
+
+> Developed with the help of [libazahar-py](https://github.com/GuyShtainer/libazahar-py) by Guy Shtainer.
+
+GitHub's "Cite this repository" button gives the same as a citation. The licence is GPLv3 (`LICENSE`). Using or changing
+libazahar-py for yourself asks nothing of you. If you pass libazahar-py on, changed or not, give its source with it under the
+same licence and keep its notices. An app that you only test with it keeps the licence you choose.
+
 ## Status
 
 v1.14.0 is the latest published release, with semantic versioning from 1.0.0 (`docs/USING.md` says what is covered). 1.14.0 adds a map of the screens a hunt reached, two builds side by side, a speed watch, the choice of an Old or a New 3DS, Linux files and a pip package (`docs/release-notes/v1.14.0.md`). 1.13.0 adds a crash hunter and fixes a crash of the emulator host after loading a state, on the same cores (`docs/release-notes/v1.13.0.md`). 1.12.0 adds a library of saved states, two live-session options and start-up arguments, on the same cores (`docs/release-notes/v1.12.0.md`). 1.11.0 adds text steps from Python, big data files that stay outside the saved states, and fixed console ids, on the cores of 1.10.0 (`docs/release-notes/v1.11.0.md`). 1.10.0 makes saving a state faster, on new cores (lazpy.8, host ABI 13; `docs/release-notes/v1.10.0.md`). 1.9.0 adds a log of the calls your app makes to the system and a list of what each frame drew, as debugging tools for your own app, on new cores (lazpy.7, host ABI 13; `docs/release-notes/v1.9.0.md`). 1.8.0 adds system controls (lid, battery, POWER, 3D slider, steps), a switch for each sound voice and each cheat, pictures of textures and depth, sound written voice by voice and more live commands, on new cores (lazpy.6 on both systems, host ABI 12; `docs/release-notes/v1.8.0.md`). 1.7.0 adds scripting calls such as callbacks and recording, going back to an earlier frame, disassembly, call stacks and a GDB server, IPS and BPS patches and unencrypted homebrew `.cia` files, and much cheaper pictures on Windows, on the core of v1.6.0 (`docs/release-notes/v1.7.0.md`). v1.1.0 added Windows; v1.2.0 added

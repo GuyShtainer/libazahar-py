@@ -47,6 +47,7 @@
   Python tests on a macos-15 runner, Python 3.10 and 3.14; no core, no emulator.
 - `STATUS.md`: what works, what is measured, what is not tested, and what is next.
 - `docs/HOST-API.md`: the C host API (`azh_*`) and the `azhost` CLI, exit codes and stop reasons.
+- `CITATION.cff`: what GitHub's "Cite this repository" shows; the credit is a request (README, "Free to use, free to change").
 - `NOTICES.md`: generated licence notices (`tools/mknotices.py`); also inside the core's release zip.
 - `core/PIN-nokeys`: the pin of the source asset (Azahar's tarball minus the drop list); `core/OPENSSL.md`: where
   the statically linked OpenSSL came from and how to rebuild it.

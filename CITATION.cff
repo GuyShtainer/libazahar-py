@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If libazahar-py helped you develop something, a credit is welcome. It is a request, not a condition."
+title: "libazahar-py"
+abstract: "A headless host for Azahar's 3DS libretro core, with a Python layer, for automated tests of 3DS homebrew."
+type: software
+authors:
+  - given-names: Guy
+    family-names: Shtainer
+repository-code: "https://github.com/GuyShtainer/libazahar-py"
+license: GPL-3.0-or-later

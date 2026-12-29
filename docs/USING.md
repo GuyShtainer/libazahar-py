@@ -5,6 +5,9 @@ guest memory on our own core. Plain sections. This guide makes no speed claim; t
 with its scene, load and date. "The stock core" means Azahar's own libretro core; "our core" is the patched build
 (`azahar_lazpy_libretro`, section 17).
 
+You may use and change libazahar-py freely; a credit is welcome when it helped you develop something (the README's
+"Free to use, free to change" has a line to copy).
+
 The promise (semantic versioning from 1.0.0): until 2.0, these change only in compatible ways, and additions come in
 minor releases. They are `libazahar.__all__` (names, arguments, return types, error classes), the C functions in
 `host/azhost.h` at source level (names and meaning; struct layouts may grow, so C callers rebuild for each release),
