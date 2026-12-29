@@ -38,13 +38,15 @@ _TIMEOUT_S = 60
 
 
 def system_name() -> str:
-    """``macos-arm64`` or ``windows-x64`` (the systems with released files), ``linux``, else ``other``."""
+    """``macos-arm64``, ``windows-x64`` or ``linux-x64`` (the systems that can have released files), else ``other``."""
     machine = platform.machine().lower()
     if sys.platform == "darwin" and machine == "arm64":
         return "macos-arm64"
     if sys.platform == "win32" and machine == "amd64":
         return "windows-x64"
-    return "linux" if sys.platform.startswith("linux") else "other"
+    if sys.platform.startswith("linux") and machine in ("x86_64", "amd64"):
+        return "linux-x64"
+    return "other"
 
 
 def _sha256(path: Path) -> str:
@@ -75,7 +77,7 @@ def _download(url: str, size: int, sha256: str, part: Path) -> None:
 def _place(kind: str, name: str) -> str:
     """Where a file goes under the target folder: binaries at the top, everything else with its licence."""
     base = PurePosixPath(name).name
-    binary = base == "azhost" or base.endswith((".dylib", ".dll", ".exe", ".3dsx"))
+    binary = base == "azhost" or base.endswith((".dylib", ".dll", ".so", ".exe", ".3dsx"))
     return base if binary else f"licences/{kind}/{base}"
 
 
@@ -186,11 +188,11 @@ def fetch(system: Optional[str] = None, *, testapp: bool = False, force: bool = 
     """Download what ``system`` (default: this one) needs into :func:`_paths.fetched_dir` and return that folder.
     ``testapp`` adds the test app, ``force`` downloads again. HostError names the URL and the reason."""
     system = system or system_name()
-    if system == "linux":
-        raise HostError(f"no Linux file is released yet: build from source ({GUIDE})")
     pins = json.loads(PINS.read_text(encoding="utf-8"))
     if system not in pins["systems"]:
-        raise HostError("no files are released for this system (macOS arm64 and Windows x64 only)")
+        if system == "linux-x64":
+            raise HostError(f"no Linux files in this release: build from source ({GUIDE})")
+        raise HostError("no files are released for this system (macOS arm64, Windows x64 and Linux x86-64 only)")
     entries = pins["systems"][system]
     target = _paths.fetched_dir()
     for kind in _ORDER:

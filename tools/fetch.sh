@@ -13,16 +13,18 @@
 #                    Python layer reads. Never part of the default set; it replaces a host built by `make`.
 #     --force        delete and refetch what the chosen parts fetch
 #   No part flag means --moltenvk --headers on macOS, --headers --lazpy-core --testapp on Windows and --headers
-#   --testapp on Linux (MoltenVK is macOS only and is skipped on both). No Linux core or host is released: --lazpy-core
-#   and --host stop there; tools/build-core-linux.sh builds the core and `make` the host. A second run downloads nothing.
+#   --testapp on Linux (MoltenVK is macOS only and is skipped on both). A second run downloads nothing.
+#   Linux (x86-64): --lazpy-core and --host fetch build/libazhost.so, build/azhost and the core when the release carries
+#   the Linux files; a release without them says so (tools/build-core-linux.sh builds the core and `make` the host).
 #   LAZ_ROOT=<dir>          use <dir> instead of the repo root (for tests on a temp copy; LAZPY_ROOT is the old name)
 #   LAZ_RELEASE_BASE=<url>  use <url> instead of the release page (for tests, file://)
 #   LAZ_RELEASE_BASE_PREV=<url>  the page of the previous release, for the fallback below (for tests, file://); when
 #                           LAZ_RELEASE_BASE is set and this is not, there is no fallback
 #   LAZ_FETCH_OS=<name>     use <name> instead of `uname -s` (Darwin: the macOS zip; MINGW64_NT, MSYS_NT or
-#                           Windows: the Windows zip; Linux: as above)
+#                           Windows: the Windows zip; Linux: the Linux zip)
+#   LAZ_FETCH_ARCH=<name>   use <name> instead of `uname -m` (Linux files are x86-64 only)
 #
-# The host zip, libazahar-py-host-<version>-windows-x64.zip or -macos-arm64.zip (<version> is REL_TAG without the v),
+# The host zip, libazahar-py-host-<version>-windows-x64.zip, -macos-arm64.zip or -linux-x64.zip (<version> is REL_TAG without the v),
 # exists in the release that built it and has no fallback to an older release.
 #
 # The fallback: the test app has the same bytes in the previous release (v1.13.0 carries v1.0.0's testapp.3dsx). When it
@@ -75,6 +77,11 @@ LAZPY_CORE_SHA_WIN=24408112862a02b07a5921f90e7670d97f54dd7d65394e357f8e62a83ed58
 # the prebuilt host zips (filled at release time; TBD makes --host die). No fallback: each release carries its own.
 LAZPY_HOST_SHA_WIN=83eace7e6c6320ae603e7b611327fc387b18bfcd4b0ed4cb1558ca6ea6302b9f
 LAZPY_HOST_SHA_MAC=bf062e94556208b78ee6142da94ad0f934ea58dda21c82afe2f4b764aefc30c1
+# Linux x86-64: the core zip and the host zip (in the release only; no fallback). Both stay TBD while a release has no
+# Linux files; they are filled together.
+LAZPY_CORE_ZIP_LINUX=azahar_lazpy_libretro-2126.2-lazpy.8-linux-x64.zip
+LAZPY_CORE_SHA_LINUX=TBD
+LAZPY_HOST_SHA_LINUX=TBD
 # ------------------------------------------------------------------------------------------------------------------
 
 FORCE=0; DO_MVK=0; DO_HEADERS=0; DO_CORE=0; DO_APP=0; DO_HOST=0
@@ -115,8 +122,16 @@ if [ $((DO_MVK + DO_HEADERS + DO_CORE + DO_APP + DO_HOST)) -eq 0 ]; then
   esac
 fi
 # refused before anything is fetched
-if [ "$OS_KIND" = linux ] && [ $((DO_CORE + DO_HOST)) -ne 0 ]; then
-  die "no Linux file is released: run tools/build-core-linux.sh / make"
+linux_ready() {
+  case "${LAZ_FETCH_ARCH:-$(uname -m)}" in
+    x86_64 | amd64) ;;
+    *) die "Linux files are released for x86-64 only: run tools/build-core-linux.sh / make" ;;
+  esac
+  case "$1" in TBD*) die "no Linux files in this release: run tools/build-core-linux.sh / make" ;; esac
+}
+if [ "$OS_KIND" = linux ]; then
+  [ "$DO_CORE" -eq 0 ] || linux_ready "$LAZPY_CORE_SHA_LINUX"
+  [ "$DO_HOST" -eq 0 ] || linux_ready "$LAZPY_HOST_SHA_LINUX"
 fi
 case "$OS_KIND" in win | linux) if [ "$DO_MVK" -eq 1 ]; then echo "skip   MoltenVK (macOS only)"; DO_MVK=0; fi ;; esac
 
@@ -221,7 +236,8 @@ if [ "$DO_CORE" -eq 1 ]; then
   case "$OS_KIND" in
     mac) CORE_ZIP=$LAZPY_CORE_ZIP; CORE_SHA=$LAZPY_CORE_SHA; CORE_FILE=azahar_lazpy_libretro.dylib ;;
     win) CORE_ZIP=$LAZPY_CORE_ZIP_WIN; CORE_SHA=$LAZPY_CORE_SHA_WIN; CORE_FILE=azahar_lazpy_libretro.dll ;;
-    *) die "no core is released for this OS (macOS arm64 and Windows x64 only)" ;;
+    linux) CORE_ZIP=$LAZPY_CORE_ZIP_LINUX; CORE_SHA=$LAZPY_CORE_SHA_LINUX; CORE_FILE=azahar_lazpy_libretro.so ;;
+    *) die "no core is released for this OS (macOS arm64, Windows x64 and Linux x86-64 only)" ;;
   esac
   pin_set "$CORE_SHA" --lazpy-core
   [ "$FORCE" -eq 0 ] || rm -f "$LAZPY_DIR/$CORE_FILE" "$LAZPY_DIR/NOTICES.md" "$LAZPY_DIR/SOURCE.md"
@@ -257,7 +273,8 @@ if [ "$DO_HOST" -eq 1 ]; then
   case "$OS_KIND" in
     mac) HOST_OS_NAME=macos-arm64; HOST_SHA=$LAZPY_HOST_SHA_MAC; HOST_FILES="libazhost.dylib azhost"; HOST_DOCS="LICENSE SOURCE.md" ;;
     win) HOST_OS_NAME=windows-x64; HOST_SHA=$LAZPY_HOST_SHA_WIN; HOST_FILES="libazhost.dll azhost.exe"; HOST_DOCS="NOTICES.md LICENSE SOURCE.md" ;;
-    *) die "no prebuilt host is released for this OS (macOS arm64 and Windows x64 only)" ;;
+    linux) HOST_OS_NAME=linux-x64; HOST_SHA=$LAZPY_HOST_SHA_LINUX; HOST_FILES="libazhost.so azhost"; HOST_DOCS="LICENSE SOURCE.md" ;;
+    *) die "no prebuilt host is released for this OS (macOS arm64, Windows x64 and Linux x86-64 only)" ;;
   esac
   HOST_ZIP="libazahar-py-host-${REL_TAG#v}-$HOST_OS_NAME.zip"
   pin_set "$HOST_SHA" --host

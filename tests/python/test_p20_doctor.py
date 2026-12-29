@@ -52,3 +52,20 @@ def test_doctor_names_the_child_that_holds_a_slot(tmp_path: Path, monkeypatch: p
     finally:
         child.stdin.close()
         child.wait(30)
+
+
+def test_doctor_on_linux_names_the_loader_packages(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
+    """Planted: a loader that cannot be opened. Then the real one is taken for good."""
+    monkeypatch.setenv("LAZ_SLOT_DIR", str(tmp_path / "slots"))
+    monkeypatch.setenv("LAZ_MVK", str(tmp_path / "libvulkan.so.1"))       # no such file: dlopen refuses it
+    monkeypatch.setattr(_cli, "_check_host", lambda: ("host", True))
+    monkeypatch.setattr(_cli, "_check_core", lambda: ("core", True))
+    monkeypatch.setattr(_cli, "_check_boot", lambda: (["booted"], True, False))
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert _cli.command_doctor(None) == 1
+    out = capsys.readouterr().out
+    line = next(text for text in out.splitlines() if text.startswith("vulkan loader:"))
+    assert "libvulkan1" in line and "vulkan-loader" in line and line.endswith("[FAIL]") and "software Vulkan" in out
+    monkeypatch.setattr(_cli.ctypes, "CDLL", lambda name: None)
+    assert _cli.command_doctor(None) == 0
+    assert "doctor: ok" in capsys.readouterr().out

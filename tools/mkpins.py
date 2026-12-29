@@ -26,9 +26,11 @@ _USE = re.compile(r"\$\{?([A-Z][A-Z0-9_]*)\}?")
 
 CORE_DOCS = ["LICENSE", "NOTICES.md", "SOURCE.md", "COPYING-azahar.txt", "build.inputs"]
 CORE_NAMES = {"macos-arm64": ["azahar_lazpy_libretro.dylib", *CORE_DOCS],
-              "windows-x64": ["azahar_lazpy_libretro.dll", *CORE_DOCS]}
+              "windows-x64": ["azahar_lazpy_libretro.dll", *CORE_DOCS],
+              "linux-x64": ["azahar_lazpy_libretro.so", *CORE_DOCS]}
 HOST_NAMES = {"macos-arm64": ["libazhost.dylib", "azhost", "LICENSE", "SOURCE.md"],
-              "windows-x64": ["libazhost.dll", "azhost.exe", "LICENSE", "NOTICES.md", "SOURCE.md"]}
+              "windows-x64": ["libazhost.dll", "azhost.exe", "LICENSE", "NOTICES.md", "SOURCE.md"],
+              "linux-x64": ["libazhost.so", "azhost", "LICENSE", "SOURCE.md"]}
 MVK_NAMES = ["MoltenVK/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib", "MoltenVK/LICENSE"]
 
 
@@ -43,7 +45,10 @@ def shell_pins(text: str) -> Dict[str, str]:
 
 
 def pins_from_fetch(text: str) -> Dict[str, Any]:
-    """pins.json without the sizes, from the text of fetch.sh; KeyError when a pin is not there."""
+    """pins.json without the sizes, from the text of fetch.sh; KeyError when a pin is not there.
+
+    ``linux-x64`` is listed only when both Linux sums are filled: a release without Linux files leaves them ``TBD``.
+    ValueError when only one of the two is filled."""
     pin = shell_pins(text)
     tag = pin["REL_TAG"]
     base = f"{RELEASES}/download/{tag}"
@@ -53,9 +58,14 @@ def pins_from_fetch(text: str) -> Dict[str, Any]:
 
     testapp = entry(f"{base}/testapp.3dsx", pin["TESTAPP_SHA"], [])
     systems: Dict[str, Any] = {}
-    for system, zip_key, sha_key, host_key in (
-            ("macos-arm64", "LAZPY_CORE_ZIP", "LAZPY_CORE_SHA", "LAZPY_HOST_SHA_MAC"),
-            ("windows-x64", "LAZPY_CORE_ZIP_WIN", "LAZPY_CORE_SHA_WIN", "LAZPY_HOST_SHA_WIN")):
+    released = [("macos-arm64", "LAZPY_CORE_ZIP", "LAZPY_CORE_SHA", "LAZPY_HOST_SHA_MAC"),
+                ("windows-x64", "LAZPY_CORE_ZIP_WIN", "LAZPY_CORE_SHA_WIN", "LAZPY_HOST_SHA_WIN")]
+    unfilled = [pin[key].startswith("TBD") for key in ("LAZPY_CORE_SHA_LINUX", "LAZPY_HOST_SHA_LINUX")]
+    if not any(unfilled):
+        released.append(("linux-x64", "LAZPY_CORE_ZIP_LINUX", "LAZPY_CORE_SHA_LINUX", "LAZPY_HOST_SHA_LINUX"))
+    elif not all(unfilled):
+        raise ValueError("only one of LAZPY_CORE_SHA_LINUX and LAZPY_HOST_SHA_LINUX is filled")
+    for system, zip_key, sha_key, host_key in released:
         host_zip = f"libazahar-py-host-{tag[1:]}-{system}.zip"
         systems[system] = {"core": entry(f"{base}/{pin[zip_key]}", pin[sha_key], CORE_NAMES[system]),
                            "host": entry(f"{base}/{host_zip}", pin[host_key], HOST_NAMES[system]),
