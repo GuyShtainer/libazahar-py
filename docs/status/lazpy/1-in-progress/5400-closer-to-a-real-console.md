@@ -16,7 +16,7 @@ so a test can pass here and fail there. This phase takes those away, and offers 
 To be set by the phase's plan, after 1.16.0.
 
 ## Evidence
-none yet
+- 2026-12-30 01:08 the plan is being written (opus).
 
 ## Pointers
 - Comparison: `runs/p53/measured/FINDINGS.md`; every row: `compare-new.txt` beside it

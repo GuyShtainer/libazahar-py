@@ -1072,3 +1072,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-30	release 1.16.0: texts, gate and PC scripts	phase-55	a50eb96af5a5a8796	sonnet	build	build	00:33	00:39	0.10	duration
 2026-12-30	practice console: the as-built review	phase-53	a6f202cf5a50044e3	opus	review	build	00:27	00:41	0.23	duration
 2026-12-30	practice console: joining the texts, the review's fix round	phase-53	main	opus	main	process	00:28	00:45	0.28	date
+2026-12-30	release 1.16.0: freeze, Mac build and gates, notes	phase-55	main	opus	main	process	00:46	01:08	0.37	date
+2026-12-30	release 1.16.0: legal audit, first part	phase-55	af799a4955128ef19	opus	review	process	00:59	01:06	0.13	duration

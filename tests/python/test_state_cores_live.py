@@ -2,12 +2,13 @@
 
 Control: the lazpy.6 core boots the test app, runs 100 frames, saves a state, runs N more frames; its frame count and the
 screen digest then are the control. The state boots on the lazpy.7 core and runs N frames: the same frame count and the
-same digest. Back: a state written by lazpy.7 boots on lazpy.6 and gives the same again. The first lazpy.6 boot also
+same digest. Back: a state written by lazpy.7 to .9 boots on lazpy.6 and gives the same again; one written by lazpy.10 or
+later (patch 0058 stores one more field) is refused with a StateError, never loaded wrongly. The first lazpy.6 boot also
 asks for the draw list, which raises NeedsLazpyCore ("needs core lazpy.7"), and runs on. The two boots that write a
 state then time 20 in-memory loads each and print both medians (also in <LAZ_P30_RUN>/s3-load-times.txt, default
 runs/p30/s3). The plant (LAZ_TEST_PLANT_RED=1) flips one byte of the lazpy.6-written state 100 bytes before its end, in
 the part of the file the loader checks, so the lazpy.7 load must fail and the test goes RED.
-Needs LAZ_CORE (lazpy.7) and LAZ_CORE_OLD6 (lazpy.6); a state does not carry across systems, so this runs where both
+Needs LAZ_CORE (lazpy.7 or later) and LAZ_CORE_OLD6 (lazpy.6); a state does not carry across systems, so this runs where both
 cores are the same system."""
 from __future__ import annotations
 
@@ -22,7 +23,7 @@ import pytest
 
 import p9_probe as pp
 from conftest import _missing
-from libazahar import Emulator, NeedsLazpyCore, images
+from libazahar import Emulator, NeedsLazpyCore, StateError, images
 
 pytestmark = pytest.mark.slow
 
@@ -83,7 +84,12 @@ def test_s3_states_cross_lazpy6_and_lazpy7(lazpy_core, old6_core, host_paths, wo
         state_old.write_bytes(bytes(data))
     forward = _load_and_run(app, lazpy_core, workdir / "new-load", state_old)
     new_control, new_load_s = _write_state(app, lazpy_core, workdir / "new-make", state_new)
-    back = _load_and_run(app, old6_core, workdir / "old-load", state_new)
+    if b"lazpy_app_events" in Path(lazpy_core).read_bytes():       # lazpy.10 or later
+        with pytest.raises(StateError, match="refused the state"):
+            _load_and_run(app, old6_core, workdir / "old-load", state_new)
+        back = control
+    else:
+        back = _load_and_run(app, old6_core, workdir / "old-load", state_new)
     medians = f"median of {LOADS} in-memory loads: lazpy.6 {old_load_s * 1000:.2f} ms, " \
               f"lazpy.7 {new_load_s * 1000:.2f} ms"
     print(medians, file=sys.stderr)
