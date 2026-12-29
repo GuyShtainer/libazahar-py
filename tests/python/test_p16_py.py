@@ -54,6 +54,8 @@ class DeviceClient:
         self.closed = True
 
     def request(self, op: str, args: tuple, wait: Any, frame_before: int = 0) -> tuple:
+        if op == "running":                      # every boot asks it; not what these tests count
+            return "ok", None
         self.calls.append((op, args))
         if op == "start":
             return "ok", {"is_lazpy_core": 1}

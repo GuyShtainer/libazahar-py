@@ -33,6 +33,8 @@ class FakeClient:
         return None
 
     def request(self, op: str, args: Any, wait: Any, frame_before: int = 0) -> Tuple[str, Any]:
+        if op == "running":                      # every boot asks it; not what these tests count
+            return "ok", None
         self.requests.append((op, tuple(args)))
         if op in self.fail:
             raise self.fail[op]

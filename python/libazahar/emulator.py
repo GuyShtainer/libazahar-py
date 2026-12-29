@@ -529,6 +529,10 @@ class Emulator:
     _injections: Tuple["_inject.Injection", ...] = ()  # inject() not yet undone
     _crashed = False                        # the emulator has reported a crash of this guest
     _apps = False                           # the core tells what runs (lazpy.10)
+    _hold = False                           # home="hold"
+    _stay = False                           # after_end="stay"
+    _net = _net_boot = "on"                 # net= now, and as booted
+    _app_memory: Optional[int] = None
     _title_boot: Optional[int] = None       # the title id of the booted app, and of the one that runs now
     _title_now: Optional[int] = None
     _user_closed = False                    # close() was called: reboot() is over

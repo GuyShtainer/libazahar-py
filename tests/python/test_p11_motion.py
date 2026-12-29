@@ -81,6 +81,7 @@ def test_other_field_counts_are_refused(tmp_path, count):
 
 # ---- Emulator(motion=True) ----
 class StartClient:
+    closed = False
     def __init__(self):
         self.proc, self.args = None, None
 
@@ -88,6 +89,8 @@ class StartClient:
         pass
 
     def request(self, op, args, wait, frame_before=0):
+        if op == "running":                      # every boot asks it; not what these tests count
+            return "ok", None
         assert op == "start"
         self.args = args
         return "ok", {"is_lazpy_core": 1}
