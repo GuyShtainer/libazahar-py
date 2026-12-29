@@ -9,7 +9,7 @@ This file covers the core `azahar_lazpy_libretro.dylib` and the test app `testap
 - `0002-lazpy-options.patch` sha256 8af03320ad8d5ddc98a1d022281295ba015bf80e81ddce53a0f9b11e17588ca9
 - `0003-lazpy-run-returns-on-error.patch` sha256 368d51a5f60efd58d5ce53393c33f5d285bd16d495b5d23c5bbc0e228d75c0b2
 - `0004-lazpy-log-filter.patch` sha256 3d82964983bf4f2017f554c2e0510c75dc7fd29ddba2c6c3428c3acd7a079bcc
-- `0005-lazpy-version.patch` sha256 6be7de5af429f554c8c7a8425e1b77677d7972f47165143ea8e113964399fec4
+- `0005-lazpy-version.patch` sha256 230138a13b5d81a9dd4afa5f0283518a02e6cc62c07477e45ccf70471ca58c0b
 - `0006-lazpy-movie-play.patch` sha256 9f88010a9bb55bb517069691b5aa01862b374bbc8ee2e3f54f7f647427cae373
 - `0007-lazpy-no-default-clcert.patch` sha256 7eb5907673a8cfec279a77d6f1cc4a01425f93cea5accf7a0b09a95efd215110
 - `0008-lazpy-no-key-loading.patch` sha256 30cbf8fe8bbe2fd088aba3d66c324ca7a6166126f4e1e6d90f897c7c296687bf
@@ -29,7 +29,7 @@ This file covers the core `azahar_lazpy_libretro.dylib` and the test app `testap
 - `0022-lazpy-nfc.patch` sha256 7a6462196016d26b6f3d7d9f490be890ae120437a4ba21b491fc38f45fd8cd6a
 - `0023-lazpy-net.patch` sha256 7a9088fc6790170b0aca65904fc1902ad5683c6ba7297109eab0f19ebd964ff0
 - `0025-lazpy-state-paths.patch` sha256 3d8f80eae9d9030d9ec94b83236cdd20434731497e23a6d692b99bba8eab9319
-- `0026-lazpy-base.patch` sha256 d18df9a6eca196466ab41cba6ab04bb02e6e01396fe85a4710e5fd8d8f268ca2
+- `0026-lazpy-base.patch` sha256 62cf888592a988b74c49df0b208fdf1af7a5908548b24e96d2c2563c6e2269cd
 - `0027-lazpy-lid-battery.patch` sha256 caa081b2fc1236b2e998473233f5629e0e42606ea2574f6b7deb10876b24765e
 - `0028-lazpy-power.patch` sha256 58828c27f2f3e915ef5cec6b4c2697ab3fd0004ba79b1a31ab634c19c3e948d0
 - `0029-lazpy-voices.patch` sha256 b0d3e827b2762ff82163d2a621e3044b7952534876141887d9d6867460423c33
@@ -44,8 +44,14 @@ This file covers the core `azahar_lazpy_libretro.dylib` and the test app `testap
 - `0040-lazpy-sleep.patch` sha256 8fa32023311fdafa48a550f6e0dbed1d5e089a6ba30e38a37696bd464bb496a5
 - `0041-lazpy-connect.patch` sha256 38b66cddc11ca86df66528906f1f2c2ffcbbd376ac26442d0da0d53c03498395
 - `0042-lazpy-draws.patch` sha256 ff7a5cf86493bd0edb8506e59d89aaa2b4f0bebd01dde1b9c6c71921d6ea697d
+- `0043-lazpy-cover.patch` sha256 28c928df2e2607ade1f33df28b202c45ba6724a1708b26b904f9c26af99cce49
+- `0044-lazpy-busy.patch` sha256 153ad52a9d7cf12d3ab61b8ce21a631db880b237c2c046c251a9538365801a4a
+- `0045-lazpy-speedup.patch` sha256 7bc5b565ad724bb02a84179802553b58a64e3e2e8cbd5a47fad4afec7cf305aa
+- `0046-lazpy-old-cores.patch` sha256 8fcb270ef08661496f9a8efeaa729e692296d53863263dab56ac7078fb50d30f
+- `0047-lazpy-vram.patch` sha256 a00d8d21c0767bfe64edcf7acc60d9bf3ff370f39ed64a1f699dd11467ef6879
+- `0048-lazpy-cube-sampler.patch` sha256 0e5f24067b6438dcb78d049fc90655fb5bd31dedf1efe03616355c5bd2e6fce9
 
-Each changed file carries a 'Modified by libazahar-py' notice (patch 0000; patches 0007, 0008, 0010, 0011, 0013, 0016, 0017, 0018, 0019, 0020, 0021, 0022, 0023, 0025, 0026, 0027, 0028, 0029, 0030, 0032, 0034, 0035, 0037, 0038, 0039, 0040, 0041 and 0042 add their own for the files they change). Removed before the build: three header files (`src/core/hw/default_keys.h` and the two `src/core/hle/service/http/ctr-common-1-*.h` headers; console key and certificate data, not used by this build) and `externals/libressl/`, the bundled LibreSSL, not used: this build links OpenSSL 3.
+Each changed file carries a 'Modified by libazahar-py' notice (patch 0000; patches 0007, 0008, 0010, 0011, 0013, 0016, 0017, 0018, 0019, 0020, 0021, 0022, 0023, 0025, 0026, 0027, 0028, 0029, 0030, 0032, 0034, 0035, 0037, 0038, 0039, 0040, 0041, 0042, 0043, 0044, 0045, 0046, 0047 and 0048 add their own for the files they change). Removed before the build: three header files (`src/core/hw/default_keys.h` and the two `src/core/hle/service/http/ctr-common-1-*.h` headers; console key and certificate data, not used by this build) and `externals/libressl/`, the bundled LibreSSL, not used: this build links OpenSSL 3.
 
 ## Azahar
 
@@ -336,8 +342,11 @@ Files:
 ### libazahar-py (our own new files, added by the patches in core/patches) (GPL-2.0-or-later)
 
 Files:
+- `src/citra_libretro/lazpy/busy.cpp`
 - `src/citra_libretro/lazpy/calls.cpp`
 - `src/citra_libretro/lazpy/cheats.cpp`
+- `src/citra_libretro/lazpy/cover.cpp`
+- `src/citra_libretro/lazpy/cover.h`
 - `src/citra_libretro/lazpy/cycles.cpp`
 - `src/citra_libretro/lazpy/draws.cpp`
 - `src/citra_libretro/lazpy/fault.h`
@@ -678,7 +687,7 @@ AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT
 OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-Changed by patch 0020 (7 files); each changed file carries a 'Modified by libazahar-py' line, and the changes are under this component's licence.
+Changed by patch 0020 (7 files), patch 0043 (1 file); each changed file carries a 'Modified by libazahar-py' line, and the changes are under this component's licence.
 
 ### enet
 
