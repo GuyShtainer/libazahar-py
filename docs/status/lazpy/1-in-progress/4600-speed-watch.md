@@ -19,6 +19,7 @@ Gate G4 of the plan.
 - 2026-12-29 10:06 part 1 merged (`speed`, guide section 22). Gate G4a met: 13 of 13 scenes without a warning, the same build twice spread 0; the port's draws differ up to 3 % between two builds (limit 5 %); loading time of the test app 90/90 and 92/92 frames; the loud case (draws 3 to 19 per frame) warned with exit 1. Planted faults S1, S2 red.
 - 2026-12-29 10:11 by hand on the Mac, `speed --save` and `--against` on two builds of both real apps: equal numbers, exit 0; loading time 4603 and 6177 frames, the same in both builds. With this the loading time is measured on the real apps too.
 - 2026-12-29 11:59 part 1 is public in v1.14.0 (tag on 30c81f78). Part 2 (busy ticks) waits for the new core of 1.15.0.
+- 2026-12-29 12:54 part 2, patch 0044, G4b on the Mac: 5 runs equal (spread 0), 12 quiet scenes without a warning, twice the load adds 2.0000 times the ticks, 10 % more load is warned about (+9.59 %); the plain test app is 1.53 % busy (limit 2 %). Not shown: cores 1 to 3 under real work. Step 2C: lane 51-py.
 
 ## Pointers
 - Plan: `docs/plans/phase-46.md`

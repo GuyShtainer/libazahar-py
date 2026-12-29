@@ -26,6 +26,7 @@ One plain setting for the console: the Old 3DS has 2 cores and less memory; the 
 - 2026-12-29 08:02 by hand on the real core: `run` as old and as new, a state of the other console refused (exit 13), `states make` as old, `hunt` on both. All as planned (runs/p41/49-hand.run).
 - 2026-12-29 11:59 part 1 is public in v1.14.0 (tag on 30c81f78). Next: step C1 of phase 49, on the PC, with the cube map fix.
 - 2026-12-29 12:11 step C1 done, on the PC with the published 1.14.0 (core lazpy.8), one process per case. Red: `testapp-probe` with `thread_core=2` as Old = HostCrashed 0xC0000005, as New it runs 60 frames with rc 0. Red: HOME in `testapp-files.cia`, started directly = HostCrashed 0xC0000005, the log's last line is `unknown GetPointer @ 0x1f180000`. Not red on Windows: `cube=1` with five state loads, so that crash is seen on the Mac only. Next: step C2.
+- 2026-12-29 12:54 step C2 done on the Mac: fast mode 0.3333 of the ticks, also after a load and in a fresh process, option off equals lazpy.8 (0045); a thread on core 2 as Old gets 0xD8E007FD and the app runs its 60 frames (0046; the part for an app header has no test); HOME and back without video memory mapped works (0047); 4 runs of five loads with the cube map pass, lazpy.8 died in its one run (0048). Merged as core lazpy.9; not run on Windows yet. Step D: lane 51-py.
 
 ## Pointers
 - Plan: `docs/plans/phase-49.md`

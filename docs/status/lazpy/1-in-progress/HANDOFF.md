@@ -1,18 +1,19 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-29 12:12 (main loop; v1.14.0 is public, tag on 30c81f78, macOS and Windows cores lazpy.8 of v1.10.0, ABI 13, live protocol 12)
+As of: 2026-12-29 12:54 (main loop; v1.14.0 is public, tag on 30c81f78, macOS and Windows cores lazpy.8 of v1.10.0, ABI 13, live protocol 12)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-4300: the code is out; left: rebuild the wheel, compare it with the audited one, then the accounts, TestPyPI, PyPI | item file; runs/p50/audit.md | main | the wheel is compared; then it waits for the accounts |
-| laz-4900 with laz-4500 and the core part of laz-4600: patches 0043 to 0048 for core lazpy.9, one build, their gates | brief runs/p51/briefs/51-core.md; report runs/p51/core/report.md | af6f3be7c32ca636e | the report is there; then the main loop reads the gates, and the host 14 and pins lane follows (phase 45 step B) |
+| laz-4500, laz-4600, laz-4900: host 14 and the Python side of core lazpy.9 | brief runs/p51/briefs/51-py.md; report runs/p51/py/report.md | a750a09f0bce52412 | the report is there; then the main loop merges, and one opus as-built review follows |
+| laz-4900: core lazpy.9 built for release: Mac (build-core/build.exit), Windows and Linux on GitHub from branch 51-core (runs 52505297750, 52505302438) | runs/p51/core/report.md | main | all three are green; then G3a, R2 and M5 once on the Windows PC, and G3c on a quiet Mac |
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.
 1. laz-500: an open ask of a user goes first, if one came in (its item file). None is open now.
-2. After the release: read GitHub's runs on main (runs/p50/after.runs: linux-released with the tag, test-windows-live).
+2. After the review: the release of 1.15.0 with copies of the runs/p50 scripts; the `shift` and `moved` test apps go to the PC clone check too.
 3. 1.15.0: one new core for which code ran (laz-4500), busy ticks (laz-4600 part 2) and the New 3DS's fast mode (laz-4900 part 2). No question to him.
 4. laz-1900: M1, how long a saved state takes on a quiet Mac; nothing waits for it, take it with the next speed run.
 5. On the PC stay: D:/lazpy/p50/gh (the published 1.14.0, for the next release's state check), D:/lazpy/p32/fixture-v1.10.0 and fixture-v1.9.0, C:/lazpy/deploy-* (the live install is in C:/lazpy/STAMP.json), everything of other projects.
