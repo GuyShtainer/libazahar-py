@@ -32,6 +32,8 @@
   overrides its URL). `tools/fetch-mesa.sh`: the pinned MSYS2 Mesa (lavapipe) packages for the Windows emulator CI.
 - `tools/mknotices.py`: writes `NOTICES.md` from the link line, the `.o.d` dependency files and the licence texts;
   exits 1 on an unknown path, component or notice.
+- `tools/linux_needs.py`: what a released Linux binary needs of the system (NEEDED, newest GLIBC and GLIBCXX), read
+  from the file; exit 1 when newer than the guide says. `core-linux.yml` and `host-bin.yml` run it.
 - `tools/mkhostnotices.sh`: writes the Windows host zip's `NOTICES.md` from the MSYS2 licence texts of what the host
   links statically (zlib, winpthreads, the mingw-w64 runtime, libgcc).
 - `tools/mkrelease.sh <tag>`: stages the release assets deterministically in `runs/release/<tag>/`
