@@ -8,8 +8,9 @@ and goes on from there, also in the next run. It leaves a map: one picture per s
 No new core, no new host. Weak point, said openly: in a 3D world every camera angle is a new picture. So the trial (section 3) comes before any product code.
 
 ## 2. The command
-`python -m libazahar explore LIB.ini [STATE ...] [--frames 43200] [--seed 1] [--copies 2] [--keys A,B,...] [--no-touch] [--elf FILE] [--out DIR] [--max-mb 1024] [--max-screens 200]`
-- Start places: the library's states, as in `hunt`. `--out`: default `LIB-map` beside LIB. A second run with the same folder goes on from it.
+`python -m libazahar explore LIB.ini [STATE ...] [--frames 43200] [--seed 1] [--copies 2] [--keys A,B,...] [--no-touch] [--elf FILE] [--out DIR] [--max-mb 1024] [--max-screens 200] [--model old|new]`
+- Start places: the library's states, as in `hunt`. The console is the library's (`lib.model`, phase 49 part 1). `--out`: default `LIB-map` beside LIB, for Old `LIB-map-old`: one map per console.
+  On Old, ZL and ZR are left out unless `--keys` names them. A second run with the same folder goes on from it.
 - `DIR/map.png` (contact sheet), `DIR/map.md` (per screen: number, parent, picture, steps, state kept or not), `DIR/map.ini` (a state library), `DIR/index.json`, findings as in `hunt`. Exit 0 / 1 / error as `hunt`.
 - `--frames` counts every guest frame of the run, looks included.
 
@@ -38,12 +39,12 @@ Two arms, same number of guest frames (43,200 per seed), same moves (`make_event
 4. **States and disk.** A state is 13-35 MB plus its SD folder [C, `runs/p39/trial`]; linked files are left out (`leave_links_out`). Over `--max-mb` the state with the most bursts and no children loses its file; when none
    is childless, the one with the most bursts that is no start state of the user. Its picture and steps stay. Under 2 GB of free disk it stops cleanly. Outside the cap, and said so: the workers' own folders, and states made
    by `states make --library map.ini`.
-5. **`map.ini`.** A parent must be in the same file (`py/library.py:208-210` [C]), so the user's start states are copied in as their own entries: `[library]` lines `seed`, `links`, `fixed_ids`, `stop_on_fault` and each start
+5. **`map.ini`.** A parent must be in the same file (`py/library.py:208-210` [C]), so the user's start states are copied in as their own entries: `[library]` lines `model`, `seed`, `links`, `fixed_ids`, `stop_on_fault` and each start
    state's `steps`, `parent`, `seed` are taken over; relative paths are written relative to `map.ini`. Each screen is one entry `screen12`: `parent=`, `steps=`, `shows=screen 12`, `exact_inputs = yes`.
    `exact_inputs` is a new key of one **state** (`_STATE_KEYS`, `:44` [C]), default **no**, never written on the user's states; `_yes_no` (`:153-157`) answers "yes" for a missing key today and gets a default argument.
    It enters the recipe text only when on, so no present state becomes old. If a user's state is called `screen` plus digits, all our names get the prefix `x-` for this map. A number is never given twice.
    The explorer writes the same `record.json` as `states make` (`_check_fresh`, `:532` [C]), so `states` and `compare` take its states as fresh.
-6. **Going on, and a new build.** `index.json` holds app, core and system sums, screens, bursts and random state; written whole after each round (`_paths.write_whole` [C]). Same app and core: goes on. Changed: every screen is
+6. **Going on, and a new build.** `index.json` holds app, core and system sums, the model (another model is refused), screens, bursts and random state; written whole after each round (`_paths.write_whole` [C]). Same app and core: goes on. Changed: every screen is
    played again and its end picture compared: same screen: kept; else "not reached on this build", never a start place, its old picture stays. This walks the tree in **one emulator per branch**, children from the state just
    made, not one boot per state as the library does (`:755` [C]). The expected frames are printed first; at the end one line: `31 of 36 screens reached again`.
 
@@ -51,8 +52,8 @@ Two arms, same number of guest frames (43,200 per seed), same moves (`make_event
 | Step | What | Who |
 |---|---|---|
 | A | trial script, seed 1, thresholds, then seeds 2 and 3; result into `docs/research/explore-trial.md` | sonnet (`runs/p41/briefs/41-A.md`), main loop judges |
-| A2 | the tuned rule as `py/_screens.py` with its part of E1; in the same small lane step T: `rooms=`, `load=`, builds `changed`, `shift` of testapp. Phase 42 A waits for it | sonnet |
-| B | sections 2 and 4 (or the fallback); tests; a section in `docs/USING.md` | sonnet |
+| A2 | the tuned rule as `py/_screens.py` with its part of E1; in the same small lane step T: `rooms=`, `load=`, `fast=1`, builds `changed`, `shift` of testapp, and `thread_core=2` of testapp-probe (phase 49). Phase 42 A waits for it | sonnet |
+| B | after phase 49 A is merged: sections 2 and 4 (or the fallback); tests; a section in `docs/USING.md` | sonnet |
 | C | one opus as-built review with phases 42, 43 and 46 part 1; fixes | opus, main loop |
 | D | one hand run on each of the two apps, one on an older build of the port for the "reached again" line | main loop |
 

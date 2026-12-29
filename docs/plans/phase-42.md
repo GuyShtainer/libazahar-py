@@ -8,17 +8,18 @@ seeds walked apart between builds without a visible change, allowed was 0 of 12 
 error grows over 3,600 frames [C, `docs/research/hunt-trial.md`]. The new method gives the error no time to grow: **many short pieces, each from a saved place**, and it believes a difference only when it stays with the presses moved.
 
 ## 2. The command
-`python -m libazahar compare LIB.ini --old OLD.3dsx [--new NEW.3dsx] [STATE ...] [--pieces 12] [--frames 300] [--seed 1] [--steps FILE] [--copies 2] [--max-places 20] [--out DIR]`
+`python -m libazahar compare LIB.ini --old OLD.3dsx [--new NEW.3dsx] [STATE ...] [--pieces 12] [--frames 300] [--seed 1] [--steps FILE] [--copies 2] [--max-places 20] [--out DIR] [--model old|new]`
 - `--new`: default the library's app. Each build gets its own copy of the states, made by the library's recipes, in `DIR/old` and `DIR/new`
   (`StateLibrary(file, app=, folder=)` exists, `py/library.py:477` [C]). An old state cannot be loaded into the new app: it holds the old app's code.
 - `--steps FILE`: the user's own steps in place of random pieces. An explorer's `map.ini` is a library too, so its screens can be the places. The number of places and frames is printed first; over
   `--max-places` it takes the first 20 and says which it left out (200 places would be 1.4 million frames).
+- One console for both builds: the library's (`lib.model`, phase 49 part 1) or `--model`; the report names it. Old against New is not a comparison of builds and is not offered.
 - Exit 0 nothing differs, 1 something does, else the CLI's codes. `DIR/report.md`, one folder per difference with `old.png`, `new.png`, `side.png`, `steps.txt`.
 
 ## 3. Design
 1. **The scene player** (`py/_scene.py`, used again by phase 46): `play(app, state, steps, frames, look_every) -> Scene`. It lets go of all input, loads the state in place, runs with
    `exact_inputs=True`, and at each look keeps the last 9 frames' digests, one picture, and per piece the counters `draws`, `vertices`, `frames the app drew` (non-empty draw
-   lists, `py/_draws.py` [C]) and `frames until the text came`. The result is JSON with app, core and system sums. Digests are per machine: input timing differs on Windows
+   lists, `py/_draws.py` [C]) and `frames until the text came`. The result is JSON with app, core and system sums and the model. Digests are per machine: input timing differs on Windows
    (`docs/USING.md` 10a [C]), so both sides are always played on the same machine in the same call.
 2. **Moves**: the "gentle" set of the trial (holds 12/20/50, gaps 12/20/40, press/circle/tap 8/4/5; `runs/p39/trial/m1x.py` [C]). Wild moves gave 4 of 6 apart, gentle 1 of 6.
 3. **Start check.** 60 frames without input on both builds; the shift from -30 to +30 frames that fits best is found, and the earlier build waits that many frames first. Here, and only here, the 10 % cell rule of
@@ -52,7 +53,7 @@ numbers of earlier builds in a file and looks at work.
 ## 6. Steps
 | Step | What | Who |
 |---|---|---|
-| A | `_scene.py` (uses `_screens.py`, so after phase 41 A2) and its test; phase 46 part 1 can start when it is in | sonnet |
+| A | `_scene.py` (uses `_screens.py`, so after phase 41 A2; and after 49 A) and its test; phase 46 part 1 can start when it is in | sonnet |
 | B | the pair check, G2; numbers into `docs/research/hunt-trial.md` | sonnet runs, main loop decides command or fallback |
 | C | the command, report, `side.png` (the drawing helpers of `_sheet.py` [C]); guide section | the same sonnet lane |
 | D | the common as-built review of 41, 42, 43 and 46 part 1 | opus |

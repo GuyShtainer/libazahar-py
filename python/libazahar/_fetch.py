@@ -18,6 +18,7 @@ import ssl
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.request
 import uuid
 import zipfile
@@ -121,13 +122,20 @@ def _unpack(kind: str, entry: Dict[str, Any], part: Path, stage: Path) -> Dict[s
 
 
 def _move_in(source: Path, dest: Path, sha256: str) -> None:
+    """Rename ``source`` to ``dest``. Windows refuses that while another program has ``dest`` open (a second fetch, or an
+    emulator that loaded it): then a ``dest`` with the right sum is as good, else it is tried again for about 1.5 s."""
     dest.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        os.replace(source, dest)
-    except PermissionError:
-        # Windows: the file is open elsewhere (another fetch is reading it, or an emulator loaded it)
-        if not dest.is_file() or _sha256(dest) != sha256:
-            raise
+    for pause in (0.05, 0.1, 0.2, 0.4, 0.8, None):
+        try:
+            os.replace(source, dest)
+            return
+        except PermissionError:
+            with contextlib.suppress(OSError):
+                if _sha256(dest) == sha256:
+                    return
+            if pause is None:
+                raise
+            time.sleep(pause)
 
 
 def _is_good(stamp: Path, target: Path, sha256: str) -> bool:
@@ -159,7 +167,9 @@ def _fetch_one(kind: str, entry: Dict[str, Any], target: Path, force: bool, say:
                     path.chmod(0o755)
                 files[place] = _sha256(path)
                 _move_in(path, target / place, files[place])
-            _paths.write_whole(stamp, json.dumps({"sha256": entry["sha256"], "files": files}).encode())
+            note = stage / stamp.name
+            note.write_text(json.dumps({"sha256": entry["sha256"], "files": files}), encoding="utf-8")
+            _move_in(note, stamp, _sha256(note))
         finally:
             shutil.rmtree(stage, ignore_errors=True)
     except (OSError, ValueError, http.client.HTTPException, zipfile.BadZipFile, tarfile.TarError) as exc:

@@ -261,3 +261,32 @@ def test_mkpins_check_holds_and_sees_a_difference(tmp_path):
     (tmp_path / "core/options-lazpy.txt").write_text("changed\n")
     problems = mkpins.check(tmp_path)
     assert len(problems) == 2 and "pins.json differs" in problems[0] and "options-lazpy.txt" in problems[1]
+
+
+def test_a_file_another_program_holds_open(tmp_path, monkeypatch):
+    """Windows refuses the rename then: tried again, and a file with the right sum already there is good."""
+    real, refused = os.replace, []
+
+    def held_once(source, dest):
+        if not refused:
+            refused.append(dest)
+            raise PermissionError(13, "held")
+        real(source, dest)
+
+    def held(source, dest):
+        raise PermissionError(13, "held")
+
+    monkeypatch.setattr(_fetch.time, "sleep", lambda seconds: None)
+    source, dest = tmp_path / "new", tmp_path / "there"
+    source.write_bytes(b"new")
+    dest.write_bytes(b"old")
+    good = hashlib.sha256(b"new").hexdigest()
+    monkeypatch.setattr(_fetch.os, "replace", held)
+    with pytest.raises(PermissionError):
+        _fetch._move_in(source, dest, good)
+    monkeypatch.setattr(_fetch.os, "replace", held_once)
+    _fetch._move_in(source, dest, good)
+    assert refused and dest.read_bytes() == b"new"
+    source.write_bytes(b"new")
+    monkeypatch.setattr(_fetch.os, "replace", held)
+    _fetch._move_in(source, dest, good)

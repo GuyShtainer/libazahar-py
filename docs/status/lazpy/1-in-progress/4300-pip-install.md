@@ -18,6 +18,7 @@ The plan's P gates, a clean legal audit, then TestPyPI and PyPI. Guy makes the a
 - 2026-12-29 07:18 steps A and B start (lane 43-ab); nothing is uploaded.
 - 2026-12-29 07:36 steps A and B merged (lane tip 258b05de; report runs/p41/43-ab-report.md). Lane suite: 1906 passed, 48 skipped. From the wheel alone, in an empty folder on the Mac: fetch, then doctor with a 60-frame boot, ok. Planted: sum check off and wrong system's pins, both red.
 - Not shown yet: Windows, the workflow itself (never run), any upload. Before the first upload: the legal audit of wheel, sdist and page text.
+- 2026-12-29 07:38 the wheel on the Windows PC: install, fetch, doctor with a 60-frame boot (RTX 3060) ok. Two fetches at once: one failed with WinError 5, because Windows refuses to replace a small note file the other fetch is reading. 2026-12-29 07:39 fixed with a test that is red on the old code's behaviour; second try running.
 
 ## Pointers
 - Plan: `docs/plans/phase-43.md`

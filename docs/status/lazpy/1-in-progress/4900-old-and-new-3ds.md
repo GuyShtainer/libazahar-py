@@ -9,20 +9,24 @@ hours: phase-49
 # Old 3DS and New 3DS
 
 ## What it is
-One plain setting for the console: the Old 3DS has 2 cores, less memory and lower limits; the New 3DS 4 cores and a fast mode that apps ask for.
+One plain setting for the console: the Old 3DS has 2 cores and less memory; the New 3DS 4 cores and a fast mode that apps ask for.
 
 ## Exit gate
-The plan's gates (being written). First part for 1.14.0: the switch, and a clear error for a state of the other console.
+1.14.0, gate G7a: the switch, and a clear error for a state of the other console. 1.15.0, gates G7b and G7c: the New 3DS's fast mode, and an error in place of a crash when an app starts a thread on a core the console does not have.
 
 ## Evidence
 - 2026-12-29 07:18 tried on 1.13.0: the test app boots and runs 120 frames as `citra_is_new_3ds=Old 3DS` and as New.
 - Same try, a fault in every release up to 1.13.0: a state saved as one console and loaded as the other kills the worker (signal 5), both ways.
 - From the source: both consoles run at 268 MHz; the call by which an app asks for the New 3DS's 804 MHz (`ConfigureNew3DSCPU`) does nothing in the core.
 - 2026-12-29 07:18 the planner writes the plan.
+- 2026-12-29 07:33 one opus review: go with changes. Revision 1 takes all of them.
+- Found by the review, from the source: an app that starts a thread on core 2 or 3 ends the emulator on the Old model. Another app died that way 3 times out of 3; the address read fits. Not proven yet: step C1 is that proof.
+- 2026-12-29 07:39 the final plan is filed (`docs/plans/phase-49.md`); roadmap 6 and the plans 41, 42 and 46 follow it. Part A starts (lane 49-a).
 
 ## Pointers
-- Plan: being written (phase 49)
-- Review: none yet
+- Plan: `docs/plans/phase-49.md`
+- Review: `runs/p41/review-49.md`
+- Brief of part 1: `runs/p41/briefs/49-A.md`; it starts when phase 43 A, B is merged
 
 ## Lessons and notes
 - The try of 07:18 crashed Python and left a "Python quit" popup (told Guy). Never load a state of the other console on purpose: the refusal must come before the core sees the state, and its test plants the fault there.

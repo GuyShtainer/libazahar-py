@@ -23,10 +23,10 @@ misses or slow memory, graphics work finishes in no guest time apart from small 
 So it finds "this build does 20 % more in this scene", and not "this scene misses 60 frames on the console". A 2D app that draws with the processor has empty draw lists: part 1 then says "no draws to compare".
 
 ## 3. The command
-`python -m libazahar speed LIB.ini [STATE ...] [--app FILE] [--frames 600] [--steps FILE] [--save FILE] [--against FILE] [--limit 5]`
+`python -m libazahar speed LIB.ini [STATE ...] [--app FILE] [--frames 600] [--steps FILE] [--save FILE] [--against FILE] [--limit 5] [--model old|new]`
 - For each state: made by the recipe for this build, then 600 frames without input (or `--steps`), in the scene player. One line per scene (part 2: and core).
-- `--save`: writes the numbers (JSON: app, core and system sums, version, scenes). `--against`: compares; exit 1 when a scene needs more, 0 when not.
-  A file from another core version or system is refused with the reason: the numbers do not carry over.
+- `--save`: writes the numbers (JSON: app, core and system sums, version, model, scenes; part 2: `speedup` too). `--against`: compares; exit 1 when a scene needs more, 0 when not.
+  A file from another core version, system or model (part 2: or with another `speedup`) is refused with the reason: the numbers do not carry over.
 - "More" = above `--limit` percent **and** above the scene's noise. Noise = the spread of three plays that start 0, 7 and 13 frames later, saved with the numbers; not the scene's own rhythm, which would blind the
   tool on a scene that swings. The report prints the limit used for each scene. Scenes with less are listed without a warning. Shown too: the worst group of 5 frames (the core's clock adds up in slices, so one frame alone is not exact).
 - `emu.busy` (a tuple per core, part 2) for people's own scripts.
@@ -50,14 +50,14 @@ Same player, states per build, JSON and start check. `compare` prints the same "
 | 1A | `py/_speed.py`, `py/_speed_cli.py`, the line in `compare`, guide, S1 and S2; G4a. Starts when phase 42 A is in | sonnet |
 | 2A | patch 0044 beside 0043 in the development tree, G4b | opus writes, sonnet runs |
 | 2B | export (`core/EXPORTS`, Windows export list), `host/controls.c` part, host 14: one change with phase 45 step B | the lane of phase 45 step B |
-| 2C | `emu.busy`, the ticks in `speed` and `compare`, guide; S1 and S2 get the ticks | sonnet, after phase 45 C (both touch `emulator.py`) |
+| 2C | `emu.busy`, the ticks in `speed` and `compare`, guide; S1 and S2 get the ticks; phase 49 step D in the same lane | sonnet, after phase 45 C (both touch `emulator.py`) |
 | D | part 1 in the review of 41-43, part 2 in that of 45 | opus |
 | E | hand run: a first app, its last two builds; read the report with a person's eye | main loop |
 
 ## 7. Test plan
 | # | Behaviour | Input | Tool | Pass | Red (planted fault) |
 |---|---|---|---|---|---|
-| S1 | the rule: over the limit but inside the noise, over both, less, no draws, loading time; a file of another core refused | made-up JSON | fast pytest | right verdict for each | noise left out |
+| S1 | the rule: over the limit but inside the noise, over both, less, no draws, loading time; a file of another core or model refused | made-up JSON | fast pytest | right verdict for each | noise left out |
 | S2 | the numbers and the command | testapp `draw=3d` saved, then `cube=1` with `--against` (part 2: `load=` in the same two boots) | one live test, 2 boots | exit 1, names the scene and the number that rose (part 2: and the core) | part 1: only the first frame's list counted; part 2: idle ticks not taken off |
 
 **Size.** Too narrow? Cores 2 and 3 of the New 3DS are counted by the same line of code; G4b looks at them once. Overkill? No: "same build, no warning" is G4a's and is not repeated in the suite.
