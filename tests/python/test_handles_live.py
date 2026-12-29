@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,7 @@ pytestmark = pytest.mark.slow
 LOADS = 60                     # about 130 leaked handles at today's rate, far over 5 % of the ~430 baseline
 WARM = 10                      # loads before the baseline, so one-time allocations are not counted
 TOLERANCE = 0.05
+SAMPLES = 5                    # a handle that is open for a moment only is no leak: the lowest of five counts
 
 
 def open_handles(pid: int) -> int:
@@ -48,6 +50,15 @@ def open_handles(pid: int) -> int:
     return max(0, len(out.splitlines()) - 1)
 
 
+def settled_handles(pid: int) -> int:
+    """The lowest of a few counts: on Linux a worker thread now and then holds one descriptor for an instant."""
+    counts = []
+    for _ in range(SAMPLES):
+        counts.append(open_handles(pid))
+        time.sleep(0.05)
+    return min(counts)
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="the leak was measured on Windows; macOS runs the test below")
 def test_handles_flat_over_loads_windows(host_paths, workdir):
     check_flat(host_paths, workdir)
@@ -66,9 +77,9 @@ def check_flat(host_paths, workdir: Path) -> None:
         for _ in range(WARM):
             emu.load_state(state)
         emu.run(1)
-        before = open_handles(emu.pid)
+        before = settled_handles(emu.pid)
         for _ in range(LOADS):
             emu.load_state(state)
         emu.run(1)
-        after = open_handles(emu.pid)
+        after = settled_handles(emu.pid)
     assert after <= before * (1 + TOLERANCE), f"worker handles {before} -> {after} over {LOADS} loads"

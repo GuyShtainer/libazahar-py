@@ -48,6 +48,7 @@ test_clone_check.py::test_kept_core_reaches_the_clean_environment => ^no PC venv
 test_clone_check.py::test_the_fixture_is_copied_on_this_system => ^no PC venv:
 test_clone_check.py::test_tests_leads_to_the_files_the_junit_file_and_must_run => ^no PC venv:
 test_clone_check.py::test_until_quickstart_stops_before_pytest => ^no PC venv:
+test_clone_check.py::test_app_dir_without_a_second_build_is_refused => ^no PC venv:
 test_clone_check.py::test_the_linux_route_takes_the_python_on_the_path => ^Windows only: the route has its own Python rule
 # file modes and links: the two are compared on macOS and Linux
 test_untar_checked.py::test_without_filters_the_tree_is_the_same => ^Windows has no mode bits
