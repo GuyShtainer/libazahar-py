@@ -7,6 +7,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import sys
 import tarfile
@@ -185,19 +186,56 @@ def test_second_call_downloads_nothing_unless_asked_or_damaged(release, user, mo
     assert asked == ["core.zip", "host.zip", "MoltenVK-macos.tar"]
 
 
-def test_the_command_refuses_linux_and_a_checkout(release, user, monkeypatch, capsys, tmp_path):
+def test_the_command_refuses_a_release_without_linux_files_and_a_checkout(release, user, monkeypatch, capsys, tmp_path):
     assert _cli.main(["fetch"]) == 1                # this tree is a checkout
     assert "tools/fetch.sh" in capsys.readouterr().err
     monkeypatch.setattr(_paths, "repo_root", lambda: tmp_path / "site-packages")
     for platform_name, machine, system in (("darwin", "arm64", "macos-arm64"), ("win32", "AMD64", "windows-x64"),
-                                           ("darwin", "x86_64", "other"), ("linux", "x86_64", "linux")):
+                                           ("darwin", "x86_64", "other"), ("linux", "aarch64", "other"),
+                                           ("linux", "x86_64", "linux-x64")):
         monkeypatch.setattr(sys, "platform", platform_name)
         monkeypatch.setattr(_fetch.platform, "machine", lambda machine=machine: machine)
         assert _fetch.system_name() == system
     assert _cli.main(["fetch"]) == 1                # the last one: linux
     err = capsys.readouterr().err
-    assert "no Linux file is released yet: build from source" in err and "USING.md section 1" in err
+    assert "no Linux files in this release: build from source" in err and "USING.md section 1" in err
     assert not user.exists()
+
+
+def test_linux_files_land_and_a_wrong_sum_leaves_nothing(release, user):
+    entries = {kind: release._zip("linux-x64", kind, names["linux-x64"])
+               for kind, names in (("core", mkpins.CORE_NAMES), ("host", mkpins.HOST_NAMES))}
+    release.pins["systems"]["linux-x64"] = entries
+    release.save()
+    _fetch.fetch("linux-x64", say=lambda line: None)
+    docs = {f"licences/core/{n}" for n in mkpins.CORE_DOCS}
+    assert tree(user) == docs | {"azahar_lazpy_libretro.so", "libazhost.so", "azhost", "licences/host/LICENSE",
+                                 "licences/host/SOURCE.md"}
+    if sys.platform != "win32":
+        assert os.access(user / "azhost", os.X_OK)
+    shutil.rmtree(user)
+    entries["core"]["sha256"] = "0" * 64
+    release.save()
+    with pytest.raises(HostError, match="wrong sha256"):
+        _fetch.fetch("linux-x64", say=lambda line: None)
+    assert not user.exists()
+
+
+def test_mkpins_lists_linux_only_with_both_sums():
+    text = (REPO / "tools/fetch.sh").read_text(encoding="utf-8")
+
+    def filled(*names: str) -> str:
+        out = text
+        for name in ("LAZPY_CORE_SHA_LINUX", "LAZPY_HOST_SHA_LINUX"):
+            out = re.sub(rf"(?m)^{name}=.*$", f"{name}={'a' * 64 if name in names else 'TBD'}", out)
+        return out
+
+    assert "linux-x64" not in mkpins.pins_from_fetch(filled())["systems"]
+    both = mkpins.pins_from_fetch(filled("LAZPY_CORE_SHA_LINUX", "LAZPY_HOST_SHA_LINUX"))["systems"]["linux-x64"]
+    assert both["core"]["url"].endswith("-linux-x64.zip") and both["host"]["url"].endswith("-linux-x64.zip")
+    assert both["core"]["names"][0] == "azahar_lazpy_libretro.so" and set(both) == {"core", "host", "testapp"}
+    with pytest.raises(ValueError, match="only one"):
+        mkpins.pins_from_fetch(filled("LAZPY_HOST_SHA_LINUX"))
 
 
 def test_paths_in_and_out_of_a_checkout(user, monkeypatch, tmp_path):

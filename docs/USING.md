@@ -45,9 +45,13 @@ lazpy core. They have been tried on a Mac and one Windows PC; Linux not yet; no 
 
 `python3 -m venv .venv && .venv/bin/pip install -e .` (the worker runs `python -I`, so a venv, not the user site).
 From a clone, install it editable: the package then finds the repo (`build/`, `dl/`, `host/`) from its own folder
-(a plain install of a clone must set `LAZ_ROOT`). Without a clone, see "An installed package" below. Needs macOS 15 or later on Apple silicon, or Windows x64 (section 15a), and Python 3.10 or newer (macOS's own `python3` is 3.9).
-Linux x86-64 is built and tested in CI only (Ubuntu 24.04, software Vulkan); no Linux file is released: build the core with
-`tools/build-core-linux.sh --build`, the host with `make`, and fetch the headers and the test app with `sh tools/fetch.sh`.
+(a plain install of a clone must set `LAZ_ROOT`). Without a clone, see "An installed package" below. Needs macOS 15 or later on Apple silicon, Windows x64 (section 15a) or Linux x86-64 with glibc 2.39 or newer, and Python 3.10 or newer (macOS's own `python3` is 3.9).
+Linux x86-64 is proven in CI only (software Vulkan). From 1.14.0 the release has Linux files, which `fetch` downloads; they
+need the system's Vulkan loader (`apt install libvulkan1` or `dnf install vulkan-loader`; `doctor` names it when it is
+missing) and a Vulkan driver (`mesa-vulkan-drivers`). Never run on a real graphics card or its driver (NVIDIA, AMD, Intel)
+on Linux. Not run on a Linux desktop, on ARM Linux, or in WSL. States and picture sums were compared only on software
+Vulkan. From a clone you can also build both yourself: the core with `tools/build-core-linux.sh --build`, the host with
+`make`, and the headers and the test app with `sh tools/fetch.sh`.
 `make` builds the host; `sh tools/fetch.sh --moltenvk --headers --lazpy-core --testapp` fetches MoltenVK, the headers,
 our core and the test app, each sha256-pinned. The README's Install section is the full route, with its own Windows steps.
 `fetch.sh` takes these flags: `--moltenvk` (macOS only), `--headers`, `--lazpy-core`, `--testapp`, `--host` and
@@ -69,13 +73,13 @@ python -m libazahar fetch [--testapp] [--force]
 - Each file is checked by size and sha256 before it is opened. A file that is already good is not downloaded again;
   `--force` downloads all of them again.
 - The files go to `bin-<version>` in your cache folder: `~/Library/Caches/libazahar-py/` on macOS,
-  `%LOCALAPPDATA%\libazahar-py\` on Windows. The licences are in `licences/` there; the last line of `fetch` also gives
+  `%LOCALAPPDATA%\libazahar-py\` on Windows, `$XDG_CACHE_HOME/libazahar-py/` or `~/.cache/libazahar-py/` on Linux. The licences are in `licences/` there; the last line of `fetch` also gives
   the release page with the source.
 - You can delete that folder at any time. Run `fetch` again to get it back.
 - A new version of the package uses a new folder, so host and core never mix. Delete old folders when you are done.
 - A savestate needs the same core. A newer version may bring a newer core, and then your states must be made again.
-- It exits 0, or 1 with one line that names the address and the reason. On Linux it exits 1: no Linux file is released,
-  build from source. In a clone it exits 1 too: there, `tools/fetch.sh` is the way.
+- It exits 0, or 1 with one line that names the address and the reason. On Linux with a release that has no Linux files (before 1.14.0) it
+  exits 1: build from source. In a clone it exits 1 too: there, `tools/fetch.sh` is the way.
 - `import` and `Emulator()` never download. The `LAZ_*` variables (section 15) still win over these files.
 
 ### Run from a release, not from the working tree

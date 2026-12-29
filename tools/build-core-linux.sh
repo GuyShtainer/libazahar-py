@@ -1,8 +1,8 @@
 #!/bin/sh
 # build-core-linux.sh: turn Azahar's pinned unified source tarball into build-core/azahar_lazpy_libretro.so, a native
 # gcc-12 build on Ubuntu x86-64. CI runs it (.github/workflows/test-linux.yml). The macOS core is built by
-# tools/build-core.sh and the Windows core by tools/build-core-win64.sh, which this file never touches. No Linux file is
-# released: the .so stays where it was built.
+# tools/build-core.sh and the Windows core by tools/build-core-win64.sh, which this file never touches. The released
+# Linux core is built by .github/workflows/core-linux.yml, which runs this file.
 #   tools/build-core-linux.sh --configure-only   OpenSSL, tarball, unpack, patch, cmake configure (no compile)
 #   tools/build-core-linux.sh --build            the above, then compile, strip, check (long; use --detach)
 #   tools/build-core-linux.sh --detach           run --build in its own session; pid -> build-core/build.pid,

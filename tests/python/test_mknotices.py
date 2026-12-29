@@ -11,6 +11,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "tools" / "mknotices.py"
 YUZU = "// Copyright 2022 yuzu Emulator Project\n// Licensed under GPLv2 or any later version\n"
@@ -62,6 +64,26 @@ def test_unnamed_externals_licence_fails(tmp_path):
                       "// Taken from Other\n// License: https://example.org/other#license-mit\n")
     assert done.returncode == 1
     assert "externals/dds-ktx/x.h" in done.stderr and "second header" in done.stderr
+
+
+def test_linux_reads_ninjas_dependency_listing(tmp_path):
+    """The Linux build has no .d files: --deps is the `ninja -t deps` listing. A second header in a file it lists is
+    refused, so the listing was read; a generated file named relative to the build folder is left out."""
+    tree = tmp_path / "azahar-src"
+    (tree / "src" / "core").mkdir(parents=True)
+    bad = tree / "src" / "core" / "new_file.cpp"
+    bad.write_text(YUZU + "\n// Copyright 2017 someone/otherproject\n// Licensed under MIT\n")
+    log = tmp_path / "deps.txt"
+    log.write_text(f"a.o: #deps 3, deps mtime 1 (VALID)\n    {bad}\n    src/common/scm_rev.h\n"
+                   "    /usr/include/stdio.h\n\n")
+    sys.path.insert(0, str(REPO / "tools"))
+    import mknotices
+    assert mknotices.dep_paths(log) == {str(bad), "/usr/include/stdio.h"}
+    link = tmp_path / "link.txt"
+    link.write_text("  LINK_LIBRARIES = externals/gamemode/libgamemode.a  /w/lib/libssl.a  /w/lib/libcrypto.a\n")
+    assert mknotices.link_libs(link) == {"gamemode", "ssl", "crypto"}
+    with pytest.raises(SystemExit):
+        mknotices.scan_src(tree, {"src/core/new_file.cpp"}, {})
 
 
 def test_amiitool_group_matches_its_header():

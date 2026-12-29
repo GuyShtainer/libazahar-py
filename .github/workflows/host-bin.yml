@@ -1,10 +1,11 @@
-# Builds the prebuilt host binaries for a release: libazhost + azhost, once on Windows (MSYS2 MINGW64) and once on macOS
-# 15 (arm64), zips each with LICENSE and a SOURCE.md that names the commit (the Windows zip also NOTICES.md: it links
+# Builds the prebuilt host binaries for a release: libazhost + azhost, once on Windows (MSYS2 MINGW64), once on macOS
+# 15 (arm64) and once on Ubuntu 24.04 (x86-64), zips each with LICENSE and a SOURCE.md that names the commit (the Windows zip also NOTICES.md: it links
 # zlib, winpthreads, the mingw-w64 runtime and libgcc statically; the macOS host links only system libraries), uploads the zips as artifacts, and attests
 # them (a permanent record; logs expire). Runs only by hand (workflow_dispatch), on the commit the release is cut from.
 # The steps repeat test-windows.yml's and test.yml's host build on purpose: those two workflows stay as they are.
-# The main loop downloads the two zips, pins their sha256 in tools/fetch.sh (LAZPY_HOST_SHA_WIN, LAZPY_HOST_SHA_MAC) and
-# stages them with tools/mkrelease.sh --host-artifact-win DIR --host-artifact-mac DIR.
+# The main loop downloads the zips, pins their sha256 in tools/fetch.sh (LAZPY_HOST_SHA_WIN, LAZPY_HOST_SHA_MAC,
+# LAZPY_HOST_SHA_LINUX) and stages them with tools/mkrelease.sh --host-artifact-win DIR --host-artifact-mac DIR (Linux:
+# --host-artifact-linux DIR, together with core-linux.yml's --core-artifact-linux DIR).
 name: host-bin
 
 on:
@@ -154,6 +155,63 @@ jobs:
           path: libazahar-py-host-*-macos-arm64.zip
           if-no-files-found: error
 
+  build-linux:
+    name: build (Linux x64)
+    runs-on: ubuntu-24.04
+    outputs:
+      zip_name: ${{ steps.zip.outputs.zip_name }}
+      zip_sha256: ${{ steps.zip.outputs.zip_sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc make binutils zlib1g-dev zip unzip
+      - name: headers (libretro and Vulkan, pinned by sha256)
+        run: sh tools/fetch.sh --headers
+      - name: build the host
+        run: make check && make && make test-version
+      - name: host C tests
+        run: make test-host
+      - name: strip the debug info (no build path stays in a binary)
+        run: |
+          set -eu
+          strip --strip-unneeded build/libazhost.so
+          strip build/azhost
+          if strings -a build/libazhost.so build/azhost | grep -e '/home/' -e '/__w/' -e "$GITHUB_WORKSPACE/"; then
+            echo "a build path is still in a binary" >&2; exit 1
+          fi
+          build/azhost layout > /dev/null   # still runs after the strip
+      - name: what the two files need of the system, held against the guide
+        run: python3 -I tools/linux_needs.py build/libazhost.so build/azhost
+      - name: zip the two binaries, LICENSE and SOURCE.md
+        id: zip
+        run: |
+          set -eu
+          version=$(sed -n 's/^version *= *"\(.*\)"/\1/p' pyproject.toml | head -1)
+          name="libazahar-py-host-$version-linux-x64.zip"
+          rm -rf stage && mkdir stage
+          cp build/libazhost.so build/azhost LICENSE stage/
+          {
+            echo "# SOURCE"
+            echo
+            echo "What the files are: libazhost.so and azhost, the libazahar-py host for Linux x86-64, built with gcc on an Ubuntu 24.04 GitHub-hosted runner. Version $version."
+            echo
+            echo "Built at repository commit $GITHUB_SHA of https://github.com/GuyShtainer/libazahar-py. The corresponding source is that commit: the host is host/*.c with the Makefile, and it links only system libraries (zlib and glibc), none of which is in this zip. This zip holds no core: the core is a separate release asset."
+          } > stage/SOURCE.md
+          (cd stage && zip -X -9 -q "../$name" libazhost.so azhost LICENSE SOURCE.md)
+          unzip -l "$name"
+          sha=$(sha256sum "$name" | cut -d' ' -f1)
+          echo "$name sha256 $sha"
+          echo "zip_name=$name" >> "$GITHUB_OUTPUT"
+          echo "zip_sha256=$sha" >> "$GITHUB_OUTPUT"
+      - name: upload the zip
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: host-linux
+          path: libazahar-py-host-*-linux-x64.zip
+          if-no-files-found: error
+
   attest-win:
     name: attest (Windows zip)
     # each zip is attested when its own build passed: a macOS runner that never starts does not cost the Windows zip its attestation
@@ -206,3 +264,29 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
         with:
           subject-path: ${{ runner.temp }}/art/${{ needs.build-mac.outputs.zip_name }}
+
+  attest-linux:
+    name: attest (Linux zip)
+    needs: [build-linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: host-linux
+          path: ${{ runner.temp }}/art
+      - name: the zip is the one the build printed
+        env:
+          WANT_SHA: ${{ needs.build-linux.outputs.zip_sha256 }}
+          ZIP: ${{ needs.build-linux.outputs.zip_name }}
+        run: |
+          set -eu
+          [ "$(sha256sum "$RUNNER_TEMP/art/$ZIP" | cut -d' ' -f1)" = "$WANT_SHA" ]
+          echo "$ZIP sha256 $WANT_SHA"
+      - name: attest the zip (a permanent record; logs expire)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/art/${{ needs.build-linux.outputs.zip_name }}

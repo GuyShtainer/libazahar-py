@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import ctypes
 import dataclasses
 import json
 import os
@@ -755,6 +756,17 @@ def _check_core() -> Tuple[str, bool]:
     return f"{core} (version in the boot below)", True
 
 
+def _check_loader() -> Tuple[str, bool]:
+    """Linux: the Vulkan loader is the system's own; when it cannot be opened, name the package that holds it."""
+    loader = str(_paths.mvk_path())
+    try:
+        ctypes.CDLL(loader)
+    except OSError as exc:
+        return (f"cannot load {loader} ({exc}); install it: Debian/Ubuntu: apt install libvulkan1; "
+                "Fedora: dnf install vulkan-loader", False)
+    return loader, True
+
+
 def _check_boot() -> Tuple[List[str], bool, bool]:
     """Boot the test app for 60 frames; returns the report lines, whether it worked, and whether it was skipped."""
     folder = _paths.repo_root() / "build" if _paths.in_checkout() else _paths.fetched_dir()
@@ -787,7 +799,11 @@ def command_doctor(args: argparse.Namespace) -> int:
     del args
     print(f"libazahar {__version__}; {platform.platform()}; Python {platform.python_version()}")
     ok, skipped = True, False
-    for name, check in (("host", _check_host), ("core", _check_core), ("slots", slot_report)):
+    checks = [("host", _check_host), ("core", _check_core), ("slots", slot_report)]
+    if sys.platform.startswith("linux"):
+        print("linux: run on software Vulkan only; never on a real graphics card or its driver")
+        checks.insert(2, ("vulkan loader", _check_loader))
+    for name, check in checks:
         try:
             text, part = check()
         except LibAzaharError as exc:
@@ -801,7 +817,7 @@ def command_doctor(args: argparse.Namespace) -> int:
             print(f"  {line}")
         ok = ok and part
     else:
-        print("boot: skipped (the host or the core is not usable)\n  vulkan: unknown")
+        print("boot: skipped (a part above failed)\n  vulkan: unknown")
     if not ok:
         print("doctor: FAILED")
     else:
