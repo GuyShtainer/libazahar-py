@@ -69,6 +69,7 @@ MAIN's build-core/ can be versions behind. Never run tools/build-core.sh there.
 Our patched core (detached, nice'd; `--configure-only` stops after the patches and configure):
 ```
 nice -n 10 tools/build-core.sh --detach         # build-core/azahar_lazpy_libretro.dylib, build-core/build.exit
+# "PCH file ... built from a different branch" = Apple's compiler was updated since (2026-12-29): cmake --build build-core/build --target clean, then build again
 ```
 
 Build the spike's prototype (from the repo root; headers in `vendor/`, ignored):
