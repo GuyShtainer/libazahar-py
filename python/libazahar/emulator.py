@@ -1846,6 +1846,14 @@ class Emulator:
         return _controls.cycles(self._control)
 
     @property
+    def busy(self) -> Tuple[int, int, int, int]:
+        """The CPU ticks in which each of the four cores ran code and did not wait, so far; 268,111,856 are one second.
+        A load starts the counts again, so take differences after it. It counts the emulator's ticks, not the time of a
+        real 3DS. NeedsLazpyCore on an older core."""
+        ticks = self._control("busy")
+        return (ticks[0], ticks[1], ticks[2], ticks[3])
+
+    @property
     def voices(self) -> _controls.Voices:
         """The sound's 24 voices: ``mute``, ``unmute``, ``solo``, ``muted``, ``table()``, ``stems()``. StateError in a
         Wireless link; all but ``stems()`` are allowed inside a callback."""

@@ -10,7 +10,8 @@ import pytest
 from libazahar import _speed, _speed_cli
 from libazahar.errors import ArgumentError
 
-OLD = {"draws": 100.0, "vertices": 1000.0, "drawn": 60.0, "to_place": 500, "to_text": 100, "seconds": 1.0}
+OLD = {"draws": 100.0, "vertices": 1000.0, "drawn": 60.0, "to_place": 500, "to_text": 100, "seconds": 1.0,
+       "busy0": 1000.0, "busy1": 0.0}
 
 
 def keys(new: dict, noise: dict = {}, old_noise: dict = {}) -> list:
@@ -30,6 +31,18 @@ def test_loading_time_and_frames_drawn() -> None:
     assert keys({"to_text": None}) == ["to_text"]
     assert keys({"to_place": 600}) == ["to_place"]
     assert keys({"drawn": 30.0}) == ["drawn"]                           # fewer is worse
+
+
+def test_busy_ticks_of_each_core() -> None:
+    assert keys({"busy0": 1100.0}) == ["busy0"]
+    assert keys({"busy0": 1100.0}, {"busy0": 200.0}) == []
+    assert keys({"busy1": 500.0}) == ["busy1"]                          # a core that starts to work
+    scene = SimpleNamespace(text_frame=None, counts=None, busy=(600, 0, 0, 0), frames=60)
+    found = _speed.numbers(scene)
+    assert (found["busy0"], found["busy1"]) == (10.0, 0.0)
+    printed = _speed.line(found)
+    assert "busy ticks per frame on core 0 10" in printed and "core 1" not in printed
+    assert "spins or is full" in _speed.line(dict(found, busy0=_speed.FRAME_TICKS))
 
 
 def test_no_draws() -> None:

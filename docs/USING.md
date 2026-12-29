@@ -2073,6 +2073,7 @@ with Emulator("app.3dsx", "runs/sys") as emu:
 | `emu.set_slider(value)`, `emu.slider` | the 3D slider, 0.0 to 1.0, kept in whole percents; None goes back to the core option's value. `slider` is what you set here, None when not set; it is not read from the core |
 | `emu.set_steps(total, *, per_hour=0)` | the step counter: `total` 0 to 2147483647, `per_hour` (the steps of each past hour) 0 to 65535; None or -1 leaves that one to the core |
 | `emu.cycles` | the guest's CPU cycles so far; 268,111,856 are one second |
+| `emu.busy` | four counts, one per CPU core: the ticks in which that core ran code and did not wait (268,111,856 are one second). A load starts them again, so take differences after it. Needs core lazpy.9 (section 22) |
 
 A value outside its range is an `ArgumentError`. The changes (`close_lid` to `set_steps`) raise `StateError` in a
 Wireless link and inside a callback. All of them raise `HostError` after `close()`.
@@ -2750,6 +2751,7 @@ Windows 10, an NVIDIA GPU. Windows 11 and AMD and Intel GPUs are untested.
 | Lid, battery, POWER, 3D slider, steps, cycles (section 12o) | lazpy.6 (older: `NeedsLazpyCore`) | `NeedsLazpyCore` |
 | Voices, textures, physical memory, cheat switches (sections 12p, 14a) | lazpy.6 (older: `NeedsLazpyCore`) | `NeedsLazpyCore` |
 | Call log, draw list (sections 12u, 12v) | lazpy.7 (older: `NeedsLazpyCore`) | `NeedsLazpyCore` |
+| Which code ran, busy ticks (sections 12w, 22) | lazpy.9 (older: `NeedsLazpyCore`) | `NeedsLazpyCore` |
 | Exact repeats | yes (gated) | no: recorded as a difference only |
 | Poll-exact movies | our core exports it; the host and Python do not use it | no |
 | Option profile | `core/options-lazpy.txt` first (section 14) | the default profile only |
@@ -3032,8 +3034,8 @@ python -m libazahar speed LIB.ini [STATE ...] [--app FILE] [--frames 600] [--ste
 For each state (made first when it is old) it loads the state and plays `--frames` frames, without input or with
 `--steps`, three times: at once, 7 and 13 frames later. It prints per scene: draws, vertices, fills and copies per frame,
 the frames the app drew per 60, the frames to the place (the frame count of the state: loading time), the frames to the
-text of an `until` in `--steps`, the vertices of the worst 5 frames and the host seconds (the last two are never warned
-about).
+text of an `until` in `--steps`, the vertices of the worst 5 frames, the host seconds (the last two are never warned
+about) and, with core lazpy.9, the busy ticks per frame of each CPU core that did anything.
 
 `--save` writes the numbers. `--against` compares with saved ones and exits 1 when a scene **needs more**: above
 `--limit` percent and above the scene's noise (the spread of its three plays, printed for each scene; the waits themselves are not counted as noise of a text). Fewer frames drawn
@@ -3050,6 +3052,14 @@ python -m libazahar speed states.ini --save before.json          # the old build
 python -m libazahar speed states.ini --against before.json       # after the change
 ```
 
-**What it cannot see.** The numbers are the work of the graphics chip and the loading time only, as the emulator counts
-them: no processor time, no cache misses, no slow memory. A 2D app that draws with the processor has no draws ("no draws
-to compare"). The draw list needs core lazpy.7 or later.
+**Busy ticks.** A tick count of how long a core ran code and did not wait (`emu.busy` gives the running totals to a
+script of your own). One frame of one core is about 4.48 million ticks. A core at 95 % of that or more is reported as
+"this scene spins or is full": an app that waits in a loop looks just like one that works. With the test app, `load=200`
+(plain arithmetic in every frame) adds twice the ticks of `load=100`, and without `load=` it is busy for a few percent
+of a frame.
+
+**What it cannot see.** These are the emulator's counts. The core charges each instruction from a fixed table and knows
+no cache misses and no slow memory, and graphics work takes no guest time apart from small fixed waits. So the watch
+finds that a build does more in a scene, not that the scene misses frames on a console. A 2D app that draws with the
+processor has no draws ("no draws to compare"); its work shows in the busy ticks. The draw list needs core lazpy.7 or
+later, the busy ticks lazpy.9.

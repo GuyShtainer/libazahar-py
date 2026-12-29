@@ -20,11 +20,16 @@ WAITS = (0, 7, 13)          # frames without input before each of the three play
 GROUP = 5                   # frames of the "worst group" (the core's clock adds up in slices)
 LIMIT = 5.0                 # percent
 
+CORES = 4
+FRAME_TICKS = 268111856 / 59.83     # one frame of one core
+FULL = 0.95                         # of FRAME_TICKS: such a core spins or is full
+
 # key, label, direction: 1 more is worse, -1 less is worse, 0 shown only
 NUMBERS = (("draws", "draws per frame", 1), ("vertices", "vertices per frame", 1), ("fills", "fills per frame", 1),
            ("copies", "copies per frame", 1), ("drawn", "frames drawn per 60", -1),
            ("to_place", "frames to the place", 1), ("to_text", "frames to the text", 1),
-           ("worst5", "vertices in the worst 5 frames", 0), ("seconds", "host seconds", 0))
+           ("worst5", "vertices in the worst 5 frames", 0), ("seconds", "host seconds", 0),
+           *((f"busy{core}", f"busy ticks per frame on core {core}", 1) for core in range(CORES)))
 _LABEL = {key: label for key, label, _ in NUMBERS}
 
 Numbers = Dict[str, Optional[float]]
@@ -47,6 +52,8 @@ def numbers(scene: Scene) -> Numbers:
     """The counters of one scene, per frame; None where the core has no draw list or the scene no text."""
     out: Numbers = {key: None for key, _, _ in NUMBERS}
     out["to_text"] = scene.text_frame
+    for core, ticks in enumerate(getattr(scene, "busy", None) or ()):
+        out[f"busy{core}"] = ticks / scene.frames
     counts = scene.counts
     if not counts:
         return out
@@ -99,6 +106,8 @@ def line(now: Mapping[str, Any], before: Optional[Mapping[str, Any]] = None) -> 
     for key, label, _ in NUMBERS:
         if now.get(key) is None and (before is None or before.get(key) is None):
             continue
+        if key.startswith("busy") and not now.get(key) and not (before or {}).get(key):
+            continue                                    # a core the app does not use
         old = "" if before is None else f"{_value(before.get(key))} -> "
         parts.append(f"{label} {old}{_value(now.get(key))}")
     drawn = [n.get("draws") for n in (now, before) if n is not None]
@@ -110,6 +119,9 @@ def line(now: Mapping[str, Any], before: Optional[Mapping[str, Any]] = None) -> 
         if found is not None and found.get("cut"):
             parts.append(f"draw list full{' ' + when if before is not None else ''} in {_value(found['cut'])} "
                          "frames: draws, vertices, fills and copies are too low")
+    for core in range(CORES):
+        if (now.get(f"busy{core}") or 0) >= FRAME_TICKS * FULL:
+            parts.append(f"core {core} is busy all the time: this scene spins or is full")
     return ", ".join(parts)
 
 
