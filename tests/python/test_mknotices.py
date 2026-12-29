@@ -74,11 +74,11 @@ def test_linux_reads_ninjas_dependency_listing(tmp_path):
     bad = tree / "src" / "core" / "new_file.cpp"
     bad.write_text(YUZU + "\n// Copyright 2017 someone/otherproject\n// Licensed under MIT\n")
     log = tmp_path / "deps.txt"
-    log.write_text(f"a.o: #deps 3, deps mtime 1 (VALID)\n    {bad}\n    src/common/scm_rev.h\n"
+    log.write_text("a.o: #deps 3, deps mtime 1 (VALID)\n    /w/azahar-src/src/core/new_file.cpp\n    src/common/scm_rev.h\n"
                    "    /usr/include/stdio.h\n\n")
     sys.path.insert(0, str(REPO / "tools"))
     import mknotices
-    assert mknotices.dep_paths(log) == {str(bad), "/usr/include/stdio.h"}
+    assert mknotices.dep_paths(log) == {"/w/azahar-src/src/core/new_file.cpp", "/usr/include/stdio.h"}
     link = tmp_path / "link.txt"
     link.write_text("  LINK_LIBRARIES = externals/gamemode/libgamemode.a  /w/lib/libssl.a  /w/lib/libcrypto.a\n")
     assert mknotices.link_libs(link) == {"gamemode", "ssl", "crypto"}

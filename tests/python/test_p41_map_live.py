@@ -5,11 +5,14 @@ import os
 from array import array
 from pathlib import Path
 
+import pytest
 from conftest import need_source_app
 
 from libazahar import _huntmap, hunt
 from libazahar.images import _decode_png
 from libazahar.library import StateLibrary
+
+pytestmark = pytest.mark.slow
 
 LIBRARY = """[library]
 app = {app}

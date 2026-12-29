@@ -22,12 +22,16 @@ Gates G5 and G6 of the plan.
 - 2026-12-29 08:37 lane 47-c handed back (2f40adbc, report runs/p41/47-c-report.md): the workflows core-linux and linux-released, the Linux part of host-bin, fetch, pins, release_check and mkrelease know optional Linux files. Its checks pass; the new workflows have never run. Main pushed with the fix, test-linux started on it: that run decides G5.
 - 2026-12-29 08:41 47-c merged. On the joined tree: 226 passed and 3 failed (an older test still expected "no Linux file is released"; it now checks the refusal on another CPU, 20 passed), release_check self-test 100 of 100, fetch_fallback 20 of 20. core-linux and host-bin started on main; then linux-released with their run ids, which is gate G6.
 - 2026-12-29 09:04 first runs: host-bin 52466459983 green, all six jobs (Linux, Windows, macOS). core-linux 52466456087: the core built, the key search and the check of what it needs passed; then mknotices stopped on `/lib/x86_64-linux-gnu/libc.so.6`, a system folder it did not know. Fixed: it knows /lib, names every unknown path at once, refuses a foreign static library, and the job keeps its lists when it fails.
+- 2026-12-29 09:16 GATE G5 MET: test-linux 52465956156 on 1fda07ea, all three jobs green (each read): host 0 problems, core-live 282 passed, 25 skipped, every skip on the list. Camera, NFC and local wireless ran there too; several copies at once (test_pool_live) did not.
+- 2026-12-29 09:16 found: the live tests of the hunter, the picture map and the call log had no `slow` mark, so the Linux and Windows emulator jobs never ran them. Marked now; a new test-linux run follows. Only when it is green: change the "Linux not yet" lines (README.md 21-43, docs/USING.md 30, 35, 42, 452, 930, 1075, 1175, 1305, 2051) and README's sentence that camera, NFC and wireless are not tested on Linux.
+- 2026-12-29 09:16 test-windows on 2953142f red: test_mknotices put a Windows path in a Linux file list; the test is fixed, the tool was right.
 
 ## Pointers
 - Plan: `docs/plans/phase-47.md`
 - Review: `docs/reviews/p41-47-review.md`
 
 ## Lessons and notes
+- A test file that needs the emulator gets `pytestmark = pytest.mark.slow`, else GitHub's emulator jobs never run it and nothing says so.
 - A job is green only when its own conclusion says success: read `gh run view <id> --json jobs`; a skipped job looks quiet, not red.
 - A changed data file: run every test that reads it (`grep` its name in tests/), not only the one test edited.
 - `make -C testapp` needs DEVKITPRO and DEVKITARM set, not only the PATH.

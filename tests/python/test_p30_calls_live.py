@@ -14,6 +14,8 @@ import testapp_log
 from conftest import need_source_app
 from libazahar import Emulator, HostCrashed, HostError, _calls
 
+pytestmark = pytest.mark.slow
+
 C1_FRAME, C2_FRAME, BATTERY = 90, 400, 3
 SLEEP, WAIT_SYNCH_1, SEND_SYNC = 0x0A, 0x24, 0x32
 SPIN_SLEEP_NS, NO_COMMAND = 1234567, 0x07FF0000
