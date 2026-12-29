@@ -13,6 +13,7 @@ cores are the same system."""
 from __future__ import annotations
 
 import os
+import shutil
 import statistics
 import sys
 import time
@@ -102,3 +103,39 @@ def test_s3_states_cross_lazpy6_and_lazpy7(lazpy_core, old6_core, host_paths, wo
     assert forward == control, "a lazpy.6 state loaded on lazpy.7 does not continue as lazpy.6 does"
     assert new_control == control, "lazpy.7 does not continue as lazpy.6 does"
     assert back == control, "a lazpy.7 state loaded on lazpy.6 does not continue as lazpy.6 does"
+
+
+# Phase 54: a state written by lazpy.10 loads on lazpy.11, plain and with every setting. The state, the app it was made
+# with and the picture one frame after the save lie in LAZ_P54_STATES (default runs/p54/states; make.py there is the
+# recipe): lazpy10.state (saved at frame 120), lazpy10.rgb (both screens at frame 121), testapp-1.16.0.3dsx.
+P54_SETTINGS = {"plain": {}, "strict-times": {"strict": True, "times": "sd"}}
+
+
+@pytest.mark.parametrize("name", P54_SETTINGS)
+def test_p54_a_lazpy10_state_loads_on_lazpy11(name, lazpy_core, host_paths, workdir):
+    if b"citra_lazpy_strict" not in Path(lazpy_core).read_bytes():
+        _missing(lazpy_core, "set LAZ_CORE to a lazpy.11 core", "lazpy_core")
+    states = Path(os.environ.get("LAZ_P54_STATES") or REPO / "runs" / "p54" / "states")
+    state = states / "lazpy10.state"
+    if not state.is_file():
+        _missing(state, "make the lazpy.10 state (runs/p54/states/make.py) or set LAZ_P54_STATES", "p54_state")
+    data = bytearray(state.read_bytes())
+    if os.environ.get("LAZ_TEST_PLANT_RED") == "1":           # one byte of a part the loader checks
+        data[len(data) - FLIP_FROM_END] ^= 0xFF
+    mine = workdir / "lazpy10.state"
+    mine.write_bytes(bytes(data))
+    for beside in (state.with_name("lazpy10.state.meta"),):
+        shutil.copyfile(beside, workdir / beside.name)
+    if state.with_name("lazpy10.state.sd").is_dir():
+        shutil.copytree(state.with_name("lazpy10.state.sd"), workdir / "lazpy10.state.sd")
+    with Emulator(states / "testapp-1.16.0.3dsx", workdir / "run", core=lazpy_core, state=mine,
+                  **P54_SETTINGS[name]) as emu:
+        if name == "plain":
+            emu.run(1)
+            top, bottom = emu.screens()
+            assert emu.frame_total == 121
+            assert top.tobytes() + bottom.tobytes() == (states / "lazpy10.rgb").read_bytes()
+        else:
+            began = emu.frame_total
+            emu.run(60)
+            assert emu.frame_total == began + 60
