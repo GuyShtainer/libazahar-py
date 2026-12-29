@@ -24,10 +24,12 @@ from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
 from . import __version__, _abi, _calls, _cfg, _host, _paths, _settings, _slots, _split, elf as _elf
 from . import _links, _live_sd
+from ._live_proto import core_flags
 from ._live_steps import compile_steps
 from ._picture_in import WHICH, load_picture
-from .emulator import Emulator, _tag_bytes, sd_folder
-from .errors import ArgumentError, BootError, GuestError, HostTimeout, LibAzaharError, StateError
+from .emulator import APP_MEMORY, NET_MODES, Emulator, _tag_bytes, sd_folder
+from .errors import (ArgumentError, BootError, GuestError, HostTimeout, LibAzaharError, NeedsLazpyCore,
+                     StateError)
 from .inputs import Buttons, Circle, CStick, Item, Motion, Touch
 from .nfc import make_test_tag
 from .results import RunResult
@@ -202,6 +204,13 @@ def add_boot_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--birthday", metavar="MM-DD", help="the console user's birthday (not with --state)")
     parser.add_argument("--patch", type=Path, metavar="FILE", help="an IPS or BPS file. Applies the patch to a copy. Use it on an app you built or are allowed to change.")
     parser.add_argument("--mods", type=Path, metavar="DIR", help="a folder of replaced files (code.bin or code.ips/bps, romfs/); the app is booted from a copy")
+    parser.add_argument("--stay", action="store_true",
+                        help="when the program ends or crashes, stop there and stay alive: stop=app_ended (exit 10) or "
+                             "app_crashed (exit 11) (core lazpy.10)")
+    parser.add_argument("--net", choices=tuple(NET_MODES), default="on",
+                        help="the program's network: on (default), off, or loopback: only this machine (core lazpy.10)")
+    parser.add_argument("--app-memory", type=int, choices=APP_MEMORY, metavar="MB",
+                        help=f"the memory a .3dsx gets: {', '.join(map(str, APP_MEMORY))} (core lazpy.10)")
 
 
 def camera_map(texts: Sequence[str]) -> Dict[str, Path]:
@@ -501,7 +510,13 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
     if args.mic is not None:
         kwargs["mic"] = args.mic
     if args.home:
-        kwargs["home"] = True
+        kwargs["home"] = args.home if args.home == "hold" else True
+    if args.stay:
+        kwargs["after_end"] = "stay"
+    if args.net != "on":
+        kwargs["net"] = args.net
+    if args.app_memory is not None:
+        kwargs["app_memory"] = args.app_memory
     if args.installed:
         kwargs["installed"] = args.installed
     if args.exact_watch:
@@ -592,6 +607,11 @@ def _print_result(result: RunResult, saved: Optional[Any], workdir: Path, args: 
         print(f"stop {s.reason} addr={s.addr:#x} value={s.value:#x} size={s.size} pc={s.pc:#x} pc_exact={s.pc_exact} tid={s.tid}")
     if regs is not None:
         print(" ".join([f"r{i}={v:#x}" for i, v in enumerate(regs["r"])] + [f"cpsr={regs['cpsr']:#x}"]))
+    for e in result.events:
+        print(f"event {e.frame} {e.kind} {e.title_id:016x} {e.name}" + (f": {e.detail}" if e.detail else ""))
+    if result.crash is not None:
+        c = result.crash
+        print(f"crash {c.exception} pc={c.pc:#x} lr={c.lr:#x} tid={c.thread} {c.where}".rstrip())
     for row in domains or ():
         print(f"domain {row['name']} base={row['base']:#010x} size={row['size']:#x}")
     if saved is not None:
@@ -603,6 +623,8 @@ def _print_result(result: RunResult, saved: Optional[Any], workdir: Path, args: 
 
 def _report_failure(args: argparse.Namespace, exc: BaseException, workdir: Optional[Path]) -> int:
     """Print an error (one JSON object with ``--json``, else two lines on stderr); returns its exit code."""
+    if isinstance(exc, NeedsLazpyCore) and core_flags(str(exc)) != str(exc):     # an old core: name the typed flags
+        exc = ArgumentError(core_flags(str(exc)))
     code = exit_code_of(exc)
     shown = None if workdir is None else str(workdir.resolve())
     if args.json:
@@ -649,8 +671,8 @@ def command_run(args: argparse.Namespace) -> int:
         return _report_failure(args, exc, workdir)
     except OSError as exc:
         return _report_failure(args, exc, workdir)
-    code = EXIT_GUEST_EXITED if result.stopped_by == "guest_exited" else EXIT_OK
-    if result.stopped_by == "fault":
+    code = EXIT_GUEST_EXITED if result.stopped_by in ("guest_exited", "app_ended") else EXIT_OK
+    if result.stopped_by in ("fault", "app_crashed"):
         code = EXIT_GUEST_ERROR
     if tag_error is not None:
         code = exit_code_of(tag_error)
@@ -923,7 +945,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--keyboard-text", metavar="TEXT", help="the text the software keyboard returns, 1 to 10 characters (not with --state)")
     run.add_argument("--set", dest="set_", action="append", default=[], metavar="FRAME:KEY=VALUE",
                      help="set a control so that batch frame FRAME is the first to see it; KEY: lid, battery, charging, "
-                          "adapter, power, slider, steps, mute, cheat:NAME, freeze:TARGET, textures, calls, draws (USING); repeatable")
+                          "adapter, power, slider, steps, mute, cheat:NAME, freeze:TARGET, textures, calls, draws, net, app (USING); repeatable")
     run.add_argument("--calls", nargs="?", const=True, choices=("services",),
                      help="log the calls the app makes to the system (services: service requests only); the last ones go to "
                           "calls.txt in the work folder. It hides nothing: read it before you share it")
@@ -956,7 +978,10 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--watchpoint", action="append", default=[], metavar="TARGET[:LEN][:r|w|rw]",
                      help="stop on an access to LEN bytes (1..4096, default 4) at TARGET, kind r, w or rw (default w); "
                           "repeatable, at most 16; not --watch, which samples memory (USING 12d)")
-    run.add_argument("--home", action="store_true", help="let the script press HOME (Emulator(home=True); USING 4)")
+    run.add_argument("--home", action="store_true",
+                     help="let the script press HOME (Emulator(home=True); USING 4); --home hold: HOME suspends the program "
+                          "until --set FRAME:app=resume or app=close (core lazpy.10)")
+    run.add_argument("--home-hold", dest="home", action="store_const", const="hold", help=argparse.SUPPRESS)
     run.add_argument("--installed", action="append", default=[], type=Path, metavar="FILE",
                      help="a .cia put in the emulated SD before the boot, for programs that jump to it; needs --home "
                           "(Emulator(installed=); repeatable)")
@@ -1015,15 +1040,28 @@ def _parse_live(words: List[str]) -> Any:
         return 2
 
 
+def _home_words(words: List[str]) -> List[str]:
+    """``--home hold`` and ``--home=hold`` as the one flag ``--home-hold``: ``--home`` itself takes no value."""
+    out: List[str] = []
+    for word in words:
+        if word == "--":
+            return out + words[len(out):]
+        if word == "hold" and out and out[-1] == "--home":
+            out[-1] = "--home-hold"
+        else:
+            out.append("--home-hold" if word == "--home=hold" else word)
+    return out
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     """Run the command line; returns the exit code."""
-    words = list(sys.argv[1:] if argv is None else argv)
+    words = _home_words(list(sys.argv[1:] if argv is None else argv))
     if words[:1] == ["live"]:
         args = _parse_live(words)
         if isinstance(args, int):
             return args
     else:
-        args = build_parser().parse_args(argv)
+        args = build_parser().parse_args(words)
     if args.command == "guide":
         return command_guide()
     if args.command == "live":
