@@ -17,6 +17,7 @@ Gate G4 of the plan.
 ## Evidence
 - 2026-12-29 08:14 part 1 is built in lane 42-a, after the compare command.
 - 2026-12-29 10:06 part 1 merged (`speed`, guide section 22). Gate G4a met: 13 of 13 scenes without a warning, the same build twice spread 0; the port's draws differ up to 3 % between two builds (limit 5 %); loading time of the test app 90/90 and 92/92 frames; the loud case (draws 3 to 19 per frame) warned with exit 1. Planted faults S1, S2 red.
+- 2026-12-29 10:11 by hand on the Mac, `speed --save` and `--against` on two builds of both real apps: equal numbers, exit 0; loading time 4603 and 6177 frames, the same in both builds. With this the loading time is measured on the real apps too.
 
 ## Pointers
 - Plan: `docs/plans/phase-46.md`
