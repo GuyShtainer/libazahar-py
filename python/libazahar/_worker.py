@@ -58,12 +58,13 @@ def _op_start(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Any:
 
 
 def _set_lazpy4_option(lib: ctypes.CDLL, key: str, value: str) -> None:
-    """One boot option of core lazpy.4; a core that refuses the key is a NeedsLazpyCore (AZH_E_NEEDS_LAZPY_CORE)."""
+    """One boot option of our core; a core that refuses the key is a NeedsLazpyCore (AZH_E_NEEDS_LAZPY_CORE)."""
+    since = "lazpy.9" if key == "citra_lazpy_speedup" else "lazpy.4"
     try:
         _host.call(lib, "azh_set_option", _c_str(key), _c_str(value))
     except HostCallError as exc:
         raise HostCallError(_abi.AZH_E_NEEDS_LAZPY_CORE,
-                            f"{key} needs core lazpy.4 or later (the core refused it: {exc.text})") from None
+                            f"{key} needs core {since} or later (the core refused it: {exc.text})") from None
 
 
 def _stats(lib: ctypes.CDLL) -> Dict[str, Any]:

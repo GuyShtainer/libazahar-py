@@ -496,6 +496,8 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         kwargs["stereo"] = True
     if args.model is not None:
         kwargs["model"] = args.model
+    if args.speedup:
+        kwargs["speedup"] = True
     if args.mic is not None:
         kwargs["mic"] = args.mic
     if args.home:
@@ -928,6 +930,8 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--motion", action="store_true",
                      help="let the guest read the script's accel and gyro fields (citra_enable_motion=enabled; USING 6b)")
     run.add_argument("--model", choices=("old", "new"), help="the console: an Old or a New 3DS (Emulator(model=))")
+    run.add_argument("--speedup", action="store_true",
+                     help="the fast mode of a New 3DS, for an app that asks for it (Emulator(speedup=True))")
     run.add_argument("--stereo", action="store_true",
                      help="render both eyes (side-by-side-full, factor 2): each --shot also saves <prefix>_right.png; touch is accepted in left-eye coordinates (USING 9)")
     run.add_argument("--mic", type=Path, metavar="FILE",

@@ -241,6 +241,8 @@ class Build:
             given: dict = {"sd_links": list(settings.links)} if settings.links else {}
             if settings.model is not None:
                 given["model"] = settings.model
+            if settings.speedup:
+                given["speedup"] = True
             self._emu = Emulator(settings.app, self.work, **given)
         try:
             scene = play(self._emu, state, steps, frames, look_every, **options)

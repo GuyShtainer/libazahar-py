@@ -15,7 +15,8 @@ MODELS = ("old", "new")
 OPTION = "citra_is_new_3ds"
 VALUES = {"old": "Old 3DS", "new": "New 3DS"}
 NAMES = {"old": "an Old 3DS", "new": "a New 3DS"}
-CRASH_HINT = "On the Old 3DS model this can be an app that starts a thread on core 2 or 3, which only a New 3DS has."
+CRASH_HINT = ("On the Old 3DS model, with a core before lazpy.9, this can be an app that starts a thread on core 2 or 3, "
+              "which only a New 3DS has.")
 # A New 3DS state always holds four memories whole, so its unpacked size is at least their sum:
 # 268,435,456 main + 6,291,456 video + 4,194,304 New extra + 524,288 DSP memory.
 NEW_STATE_BYTES = 279_445_504
