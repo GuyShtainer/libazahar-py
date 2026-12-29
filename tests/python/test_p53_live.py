@@ -107,6 +107,7 @@ def test_poke_writes_once_and_marks_the_recipe(box: Any, capsys: Any) -> None:
 
 def test_inject_and_undo(box: Any, capsys: Any) -> None:
     box.start()
+    assert reply_of(capsys, "do", "s", "wait 1")["ok"]          # inject is refused before the first frame
     first = reply_of(capsys, "inject", "s", "hang")
     assert (first["kind"], first["tid"], first["recipe_incomplete"]) == ("hang", 4, [1])
     assert reply_of(capsys, "inject", "s", "abort")["error"]["message"] == \
