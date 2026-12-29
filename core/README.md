@@ -59,6 +59,7 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0044-lazpy-busy.patch` | `lazpy_busy`: the ticks each processor core was busy (run minus idled); starts again at a state load |
 | `0045-lazpy-speedup.patch` | the 804 MHz mode, only with the boot option `citra_lazpy_speedup` (off by default): the clock runs three times as fast while a New 3DS app has the mode on; no new export; in a dev build the fault `speed_load` (a state load forgets the clock) |
 | `0046-lazpy-old-cores.patch` | an Old 3DS refuses a thread for core 2 or 3 (0xD8E007FD) and a title whose header names one; no new export; in a dev build the fault `core_check` |
+| `0047-lazpy-vram.patch` | HOME in an app that maps no video memory no longer crashes; no new export |
 
 The numbers 0024, 0033 and 0036 are unused, on purpose: no patch is missing.
 
