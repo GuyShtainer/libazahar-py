@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-29 13:25 SLOWSTOP DONE (main loop; v1.14.0 is public, tag on 30c81f78, macOS and Windows cores lazpy.8 of v1.10.0, ABI 13, live protocol 12; main is ahead of GitHub, not pushed)
+As of: 2026-12-29 13:26 SLOWSTOP DONE (main loop; v1.14.0 is public, tag on 30c81f78, macOS and Windows cores lazpy.8 of v1.10.0, ABI 13, live protocol 12; main is ahead of GitHub, not pushed)
 
 ## Running now
 Nothing.
@@ -17,6 +17,7 @@ Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's t
 7. laz-1900: M1, how long a saved state takes on a quiet Mac; nothing waits for it, take it with the next speed run.
 
 ## Waiting on Guy (only what blocks a step above)
+- Progress page not republished since before 2026-12-29 (the publish was refused, "needs its own approval"): his yes, then `~/.claude/bin/republish.sh --apply --overwrite docs/progress.html` with the URL in docs/status/README.md. The committed page is current.
 - PyPI and TestPyPI accounts and a few GitHub clicks, about 15 minutes; it holds back only pip install. The steps: `docs/plans/phase-43.md` section 4, to be sent with the RealSteps skill.
 
 ## Pointers
@@ -24,4 +25,5 @@ Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's t
 - Core gates: runs/p51/core/report.md, run.sh and gate.py there (they use worktree 51-core and the ABI 13 host in runs/p50/gh-mac: keep both until step 4 is done). Python side: runs/p51/py/report.md
 - Shared with other projects: build-core/ here and C:/lazpy on the PC hold lazpy.5 (C:/lazpy/STAMP.json); tell the other sessions before any change.
 - On the PC stay: D:/lazpy/p50/gh (the published 1.14.0, for the next release's state check), D:/lazpy/p32/fixture-v1.10.0 and fixture-v1.9.0, C:/lazpy/deploy-*. To clear there: D:/lazpy/p40/gh, D:/lazpy/p50/clone, D:/lazpy/p8/p51-red.
+- To clear with ClearCache at the start of the next session (about 960 MB, release leftovers): runs/p50/{pre,clone-mac,pc-pay,pc-pay2,stage1}, runs/p41/{hand-cs/*/{old,new},map-hand,nin}, runs/p51/core/tmp; the scan of 2026-12-29 was stopped before it listed anything.
 - Rules: docs/map/rules.md; commands: docs/map/runners.md; storage: docs/storage/README.md
