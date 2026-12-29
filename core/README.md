@@ -57,6 +57,7 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0042-lazpy-draws.patch` | the draw list, new file `citra_libretro/lazpy/draws.cpp`: exports `lazpy_draw_watch`, `lazpy_draw_list` (rules in `host/azhost.h`); in a dev build the fault `draw_drop` drops every second draw |
 | `0043-lazpy-cover.patch` | which code ran, new files `citra_libretro/lazpy/cover.h` and `cover.cpp`: export `lazpy_cover_watch` (one bit per 4 bytes of code, set where a translated block starts); in a dev build the faults `cover_every` (every instruction is marked) and `cover_keep` (switching on keeps the translated code) |
 | `0044-lazpy-busy.patch` | `lazpy_busy`: the ticks each processor core was busy (run minus idled); starts again at a state load |
+| `0045-lazpy-speedup.patch` | the 804 MHz mode, only with the boot option `citra_lazpy_speedup` (off by default): the clock runs three times as fast while a New 3DS app has the mode on; no new export; in a dev build the fault `speed_load` (a state load forgets the clock) |
 
 The numbers 0024, 0033 and 0036 are unused, on purpose: no patch is missing.
 
