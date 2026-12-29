@@ -18,6 +18,7 @@ test_live_exits.py::test_m8_route_a_holder_boots_under_a_stripped_caller_environ
 test_live_teardown.py::test_the_creation_times_hold_for_a_real_chain => ^creation times are read on Windows only$
 # a run started under nice cannot test the starts below its own nice value
 test_lazpy_profile.py::test_worker_nice_floor => ^this process is already nicer than 5$
+test_p47_linux_needs.py::test_the_newest_symbol_version_is_held_against_the_guide => ^the stand-in binutils are shell scripts
 test_parent_death.py::test_two_workers_are_both_in_our_kill_on_close_job => ^the Job object
 test_parent_death.py::test_a_process_outside_our_job_is_reported_outside => ^the Job object
 test_parent_death.py::test_an_assign_that_raises_leaves_no_worker_running => ^the Windows spawn path
