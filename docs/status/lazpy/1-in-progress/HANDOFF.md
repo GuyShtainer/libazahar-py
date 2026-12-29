@@ -1,12 +1,12 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-29 08:22 (main loop; v1.13.0 is public, tag on 86105043, core lazpy.8 of v1.10.0, ABI 13, live protocol 11; main has 12)
+As of: 2026-12-29 08:24 (main loop; v1.13.0 is public, tag on 86105043, core lazpy.8 of v1.10.0, ABI 13, live protocol 11; main has 12)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-4100: `hunt --map` (41-b part 2); part 1 is on main | brief runs/p41/briefs/41-B.md, worktree 41-b | ab24b9568b4fad1bc | handed back → main reviews, merges, removes the lane |
+| laz-4100: `hunt --map` is built (41-b, 15ce716d) and read; a hand run on two real apps from the lane | runs/p41/map-hand.sh, result runs/p41/map-hand.run | main | MAP-HAND-RC 0 and the pictures agree → merge 41-b, remove the lane; else fix |
 | laz-4200, laz-4600: scene player, then gate G2 (430 quiet pieces), then `compare` and `speed` | brief runs/p41/briefs/42-46.md, worktree 42-a | a25514345f2826128 | G2 handed back → main decides command or fallback, sends it on to steps 4 and 5 |
 | laz-4300: package done and proven on the Mac and Windows; left: legal audit on the 1.14.0 files, then Guy's account steps, then TestPyPI | item file | main | the release round of 1.14.0 |
 | laz-4700: the joined main is checked (runs/p41/golden-main.sh, fast.sh), then pushed; GitHub runs test-linux and test-windows on it | main checkout; runs/p41/ci-wait.sh main SHA | main | green → G5 is met; red → read the log. Worktree 47-a is merged and can go |
