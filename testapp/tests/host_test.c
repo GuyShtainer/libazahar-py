@@ -208,6 +208,19 @@ static void test_record(void)
     check(record_fmt_event(buf, 4, "break", 1, 1) == 0, "too-small buffer returns 0");
 }
 
+static void test_explore(void)
+{
+    laz_control c;
+    char buf[LAZ_LOG_LINE_MAX];
+    check(parse("", &c) == 0 && c.rooms == 0 && c.load == 0 && c.fast == 0, "rooms, load and fast off by default");
+    check(parse("rooms=3\nload=200\nfast=1\n", &c) == 0 && c.rooms == 3 && c.load == 200 && c.fast == 1 &&
+              control_hooks(&c, buf, sizeof(buf)) == 15 && strcmp(buf, "rooms,load,fast") == 0,
+          "rooms, load and fast parse and are listed");
+    check(parse("rooms=8\nload=100000\n", &c) == 0 && c.rooms == 8 && c.load == 100000u, "rooms and load upper bounds");
+    check(parse("rooms=9\nload=100001\nfast=2\n", &c) == 3 && c.rooms == 0 && c.load == 0 && c.fast == 0,
+          "bad rooms, load and fast values keep the keys off");
+}
+
 int main(void)
 {
     test_control();
@@ -216,6 +229,7 @@ int main(void)
     test_sys();
     test_view();
     test_texfill();
+    test_explore();
     if (g_fail) {
         return 1;
     }

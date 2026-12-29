@@ -13,6 +13,8 @@ Settings: `sdmc:/probe/control.txt`, one `key=value` per line, `#` comments, dec
   The ring is complete up to that frame first; `fault_state` is 1 before the store, 2 if it returns. Absent = never.
 - `fault_keys=L,R`: the same store in every frame whose first reading has all these keys held (names as in the step
   language; UP to RIGHT are the d-pad). Absent = never.
+- `thread_core=N` (0..3): at start, one thread on core N (`svcCreateThread`, priority 0x30); the log gets the line
+  `thread_core=N rc=0x........`. Built, never run. Do not set 2 on an Old 3DS: the core of today ends the process.
 - `exit_at=N`: leave the loop at frame N. Absent = run until the host stops it.
 Frame 1 calls svc 0x11 (`svcGetProcessorID`) once; its value is in the header.
 

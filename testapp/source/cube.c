@@ -19,12 +19,16 @@ static const u32 k_face_rgba[LAZ_CUBE_FACES] = {
     0xFF0000FFu, 0x00FF00FFu, 0x0000FFFFu, 0xFFFF00FFu, 0xFF00FFFFu, 0x00FFFFFFu,
 };
 
+#ifndef LAZ_CUBE_DX
+#define LAZ_CUBE_DX 0.0f  // the build variant "changed" (testapp/Makefile) moves this quad by 20 pixels
+#endif
+
 // A 64 x 64 square left of the triangle, clear of the markers and the counter; it looks into the +Z face.
 static const cube_vertex k_quad[LAZ_CUBE_VERTS] = {
-    {40.0f, 88.0f, 0.5f, -0.5f, -0.5f, 1.0f},
-    {104.0f, 88.0f, 0.5f, 0.5f, -0.5f, 1.0f},
-    {40.0f, 152.0f, 0.5f, -0.5f, 0.5f, 1.0f},
-    {104.0f, 152.0f, 0.5f, 0.5f, 0.5f, 1.0f},
+    {40.0f + LAZ_CUBE_DX, 88.0f, 0.5f, -0.5f, -0.5f, 1.0f},
+    {104.0f + LAZ_CUBE_DX, 88.0f, 0.5f, 0.5f, -0.5f, 1.0f},
+    {40.0f + LAZ_CUBE_DX, 152.0f, 0.5f, -0.5f, 0.5f, 1.0f},
+    {104.0f + LAZ_CUBE_DX, 152.0f, 0.5f, 0.5f, 0.5f, 1.0f},
 };
 
 static C3D_Tex g_tex;

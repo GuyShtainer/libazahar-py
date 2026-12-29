@@ -31,6 +31,9 @@ void draw_fill(uint8_t *fb, int width, int x, int y, int w, int h, uint32_t rgb)
 void draw_background(uint8_t *fb, int width);
 void draw_background_right(uint8_t *fb, int width);  // LAZ_BG_RIGHT_RGB
 void draw_markers_on(uint8_t *fb, int width, int top);
+// The background of room 1..LAZ_ROOM_COLOURS (rooms=N): every room has its own colour, far from the others.
+#define LAZ_ROOM_COLOURS 8
+void draw_room(uint8_t *fb, int width, uint32_t room);
 // Redraw the counter area with value mod 10^8 (background first).
 void draw_counter(uint8_t *fb, int width, uint32_t value);
 
