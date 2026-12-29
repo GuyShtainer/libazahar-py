@@ -500,11 +500,14 @@ class Plan:
     factory: Optional[Callable[..., Any]] = field(default=None, compare=False)     # None: Emulator
     model: Optional[str] = None                 # the library's console when one was written: "old" or "new"
     mapping: bool = False                       # the sessions look, for the map of screens
+    speedup: bool = False                       # the library's states are for the New 3DS's fast mode
 
     def runner(self, state: str, work: str) -> EmulatorRunner:
         factory = self.factory or Emulator
         if self.model is not None:
             factory = functools.partial(factory, model=self.model)
+        if self.speedup:
+            factory = functools.partial(factory, speedup=True)
         return EmulatorRunner(self.app, self.states[state], state, self.work / work, elf=self.elf,
                               keys=self.keys, touch=self.touch, factory=factory)
 
@@ -714,6 +717,10 @@ def _written_model(lib: Any) -> Optional[str]:
     return getattr(getattr(lib, "_settings", None), "model", None)
 
 
+def _written_speedup(lib: Any) -> bool:
+    return bool(getattr(getattr(lib, "_settings", None), "speedup", False))
+
+
 def _out_folder(lib_file: Path, out: Union[str, Path, None], old: bool = False) -> Path:
     """``out``, which must hold no earlier report; by default the first free ``<library>-hunt[-N]`` beside the file.
     A hunt on the Old 3DS (``old``) takes ``<out>-old`` and ``<library>-hunt-old[-N]``."""
@@ -774,7 +781,7 @@ def hunt(lib: StateLibrary, lib_file: Union[str, Path], names: Sequence[str] = (
     folder.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="work-", dir=folder))       # only this is removed, never a folder found here
     plan = Plan(lib.app, states, folder, work, symbols_file, tuple(k for k in KEY_WEIGHTS if k in keys), touch,
-                model=_written_model(lib), mapping=map_screens)
+                model=_written_model(lib), mapping=map_screens, speedup=_written_speedup(lib))
     return _hunt_in(plan, sessions, frames, seed, copies, say, notes, lib), folder
 
 
@@ -793,7 +800,7 @@ def replay(lib: StateLibrary, finding: Union[str, Path], *, elf: Union[str, Path
     folder = Path(finding).resolve()
     work = Path(tempfile.mkdtemp(prefix="replay-", dir=folder))
     plan = Plan(lib.app, states, folder, work, symbols_file, tuple(head["keys"].split(",")), head["touch"] == "yes",
-                model=_written_model(lib))
+                model=_written_model(lib), speedup=_written_speedup(lib))
     try:
         with plan.runner(name, "run") as runner:
             outcome = runner(events)

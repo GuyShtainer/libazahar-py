@@ -160,6 +160,10 @@ int azh__raw_encode(const azh_raw_hdr *h, uint8_t *out, size_t cap);
 int azh__raw_decode(const uint8_t *buf, size_t n, azh_raw_hdr *h);
 /* AZH_OK when the header's app sha equals hex (64 lowercase digits, the booted app's), else AZH_E_SAVESTATE */
 int azh__raw_app_ok(const azh_raw_hdr *h, const char *hex);
+/* ABI 14: which console made the core's state in buf (the first AZH_STATE_PEEK bytes are enough): 1 New 3DS, 0 Old
+ * 3DS, -1 the bytes do not say. The same rule as python/libazahar/_model.py. */
+#define AZH_STATE_PEEK (256u + 18u)
+int azh__state_console(const uint8_t *buf, size_t n);
 
 /* mic.c (ABI 9, laz-1114): the microphone feed and its pacing, pure (no libretro). The feed is raw 48000 Hz mono s16le
  * (AZH_MIC_RATE). Frames are counted by the host (azh__mic_tick once per retro_run while sampling), never by a clock:

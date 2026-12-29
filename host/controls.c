@@ -41,6 +41,8 @@ static struct {
     int (*calls_waiting)(void);
     int (*draw_watch)(int on);
     int (*draw_list)(uint32_t *out, uint32_t row_words, uint32_t rows, uint32_t *dropped);
+    int (*cover_watch)(void *bits, uint32_t start, uint32_t bytes);
+    int (*busy)(uint64_t *out);
 } fn;
 
 #define PART_MAX 4
@@ -73,6 +75,8 @@ static const part_t parts[] = {
       "lazpy_calls_watch, lazpy_calls_waiting" },
     { 2, { "lazpy_draw_watch", "lazpy_draw_list" }, { AT(draw_watch), AT(draw_list) },
       "lazpy_draw_watch, lazpy_draw_list" },
+    { 1, { "lazpy_cover_watch" }, { AT(cover_watch) }, "lazpy_cover_watch" },
+    { 1, { "lazpy_busy" }, { AT(busy) }, "lazpy_busy" },
 };
 #define PARTS ((int)(sizeof parts / sizeof parts[0]))
 
@@ -88,7 +92,11 @@ static struct {
     void *calls_memory;
     size_t calls_bytes;
     int calls_mode, draws;
-} kept = { { -1, -1, -1 }, -1, { -1, -1 }, 0u, 0, 0, { 0 }, NULL, 0u, AZH_CALLS_OFF, 0 };
+    uint32_t cover_start, cover_bytes;  /* cover_bytes 0 = the code watch is off */
+} kept = { { -1, -1, -1 }, -1, { -1, -1 }, 0u, 0, 0, { 0 }, NULL, 0u, AZH_CALLS_OFF, 0, 0u, 0u };
+
+/* ABI 14: the marks of the largest code region, one bit for 4 bytes; the pages cost nothing until something is watched */
+static uint8_t cover_bits[(AZH_CODE_END - AZH_CODE_BASE) / 32u];
 
 static void (*real_run)(void);          /* retro_run while textures, calls or draws are watched, else NULL */
 
@@ -141,6 +149,8 @@ void azh__controls_forget(void)
     kept.calls_bytes = 0u;
     kept.calls_mode = AZH_CALLS_OFF;
     kept.draws = 0;
+    kept.cover_start = 0u;
+    kept.cover_bytes = 0u;
     hook_update();
     memset(kept.cheat, 0, sizeof kept.cheat);
     code_start = AZH_CODE_BASE;
@@ -431,6 +441,64 @@ int azh_cycles(uint64_t *out)
     return out == NULL ? bad_arg("azh_cycles") : core_result("azh_cycles", fn.cycles(out), 0);
 }
 
+/* ABI 14: one bit for every 4 bytes of the watched code, filled by the core. It is the host's memory, so that it is
+ * there for as long as the core may write to it. */
+static size_t cover_length(uint32_t bytes)
+{
+    return ((size_t)(bytes / 4u) + 7u) / 8u;
+}
+
+int azh_cover_watch(uint32_t start, uint32_t bytes)
+{
+    int rc = gate_core("azh_cover_watch", fn.cover_watch != NULL, 1, "lazpy.9");
+    int core_rc;
+
+    if (rc != AZH_OK) {
+        return rc;
+    }
+    if (bytes > AZH_CODE_END - AZH_CODE_BASE) {
+        return bad_arg("azh_cover_watch");
+    }
+    core_rc = fn.cover_watch(bytes == 0u ? NULL : cover_bits, start, bytes);
+    if (core_rc == 0) {                 /* between frames: the core marks nothing before the next one */
+        memset(cover_bits, 0, cover_length(bytes));
+        kept.cover_start = start;
+        kept.cover_bytes = bytes;
+    } else if (core_rc == -1) {
+        kept.cover_bytes = 0u;          /* the core says it is off then */
+    }
+    return core_result("azh_cover_watch", core_rc, 0);
+}
+
+int azh_cover_read(uint8_t *out, uint32_t cap)
+{
+    int rc = gate_core("azh_cover_read", fn.cover_watch != NULL, 0, "lazpy.9");
+    size_t n;
+
+    if (rc != AZH_OK) {
+        return rc;
+    }
+    if (kept.cover_bytes == 0u) {
+        return azh_fail(AZH_E_ORDER, "azh_cover_read: the code watch is off (azh_cover_watch)");
+    }
+    n = cover_length(kept.cover_bytes);
+    if (out == NULL || (size_t)cap < n) {
+        return bad_arg("azh_cover_read");
+    }
+    memcpy(out, cover_bits, n);
+    return (int)n;
+}
+
+int azh_busy(uint64_t *out)
+{
+    int rc = gate_core("azh_busy", fn.busy != NULL, 1, "lazpy.9");
+
+    if (rc != AZH_OK) {
+        return rc;
+    }
+    return out == NULL ? bad_arg("azh_busy") : core_result("azh_busy", fn.busy(out), 0);
+}
+
 int azh_cheat_count(void)
 {
     int rc = gate("azh_cheat_count", fn.cheat_count != NULL, 0);
@@ -573,6 +641,9 @@ void azh__controls_reapply(void)
     }
     if (kept.draws != 0) {
         sent("the draw watch", fn.draw_watch(1));
+    }
+    if (kept.cover_bytes != 0u) {                  /* the marks stay; the core translates anew, as after a load */
+        sent("the code watch", fn.cover_watch(cover_bits, kept.cover_start, kept.cover_bytes));
     }
 }
 

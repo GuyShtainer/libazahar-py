@@ -58,12 +58,13 @@ def _op_start(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Any:
 
 
 def _set_lazpy4_option(lib: ctypes.CDLL, key: str, value: str) -> None:
-    """One boot option of core lazpy.4; a core that refuses the key is a NeedsLazpyCore (AZH_E_NEEDS_LAZPY_CORE)."""
+    """One boot option of our core; a core that refuses the key is a NeedsLazpyCore (AZH_E_NEEDS_LAZPY_CORE)."""
+    since = "lazpy.9" if key == "citra_lazpy_speedup" else "lazpy.4"
     try:
         _host.call(lib, "azh_set_option", _c_str(key), _c_str(value))
     except HostCallError as exc:
         raise HostCallError(_abi.AZH_E_NEEDS_LAZPY_CORE,
-                            f"{key} needs core lazpy.4 or later (the core refused it: {exc.text})") from None
+                            f"{key} needs core {since} or later (the core refused it: {exc.text})") from None
 
 
 def _stats(lib: ctypes.CDLL) -> Dict[str, Any]:
@@ -447,6 +448,24 @@ def _op_cycles(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> int:
     return int(out.value)
 
 
+def _op_cover_watch(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    start, size = args
+    _host.call(lib, "azh_cover_watch", start, size)
+
+
+def _op_cover_read(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> bytes:
+    (length,) = args
+    out = (ctypes.c_uint8 * length)()
+    written = _host.call(lib, "azh_cover_read", out, length)
+    return bytes(out)[:written]
+
+
+def _op_busy(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, ...]:
+    out = (ctypes.c_uint64 * 4)()
+    _host.call(lib, "azh_busy", out)
+    return tuple(int(value) for value in out)
+
+
 def _op_cheat_count(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> int:
     return _host.call(lib, "azh_cheat_count")
 
@@ -486,7 +505,8 @@ _OPS = {"start": _op_start, "run": _op_run, "audio_start": _op_audio_start, "aud
         "voice_table": _op_voice_table, "tex_watch": _op_tex_watch, "tex_list": _op_tex_list,
         "read_phys": _op_read_phys, "slider": _op_slider, "steps": _op_steps, "cycles": _op_cycles,
         "cheat_count": _op_cheat_count, "cheat_get": _op_cheat_get, "cheat_set": _op_cheat_set,
-        "calls_watch": _op_calls_watch, "draw_watch": _op_draw_watch, "draw_list": _op_draw_list}
+        "calls_watch": _op_calls_watch, "draw_watch": _op_draw_watch, "draw_list": _op_draw_list,
+        "cover_watch": _op_cover_watch, "cover_read": _op_cover_read, "busy": _op_busy}
 
 
 def _flush_std() -> None:

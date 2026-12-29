@@ -126,3 +126,41 @@ int azh__raw_app_ok(const azh_raw_hdr *h, const char *hex)
     }
     return AZH_OK;
 }
+
+/* A core's state is a 256-byte head and one zstd frame, whose header holds the unpacked size. A New 3DS state always
+ * holds four memories whole, so its unpacked size is at least their sum. */
+#define NEW_STATE_BYTES 279445504ULL    /* 268435456 main + 6291456 video + 4194304 New extra + 524288 DSP */
+#define STATE_HEAD 256u                 /* AZH_STATE_PEEK less the longest zstd frame header */
+
+int azh__state_console(const uint8_t *buf, size_t n)
+{
+    static const uint8_t size_length[4] = { 0u, 2u, 4u, 8u }, dictionary_length[4] = { 0u, 1u, 2u, 4u };
+    const uint8_t *frame;
+    size_t left, at, length, i;
+    uint64_t size = 0u;
+    unsigned descriptor, single;
+
+    assert(buf != NULL);
+    if (n < STATE_HEAD + 5u || memcmp(buf, "CST\x1b", 4) != 0) {
+        return -1;
+    }
+    frame = buf + STATE_HEAD;
+    left = n - STATE_HEAD;
+    if (memcmp(frame, "\x28\xb5\x2f\xfd", 4) != 0) {
+        return -1;
+    }
+    descriptor = frame[4];
+    single = (descriptor >> 5) & 1u;
+    length = (descriptor >> 6) == 0u ? (size_t)single : (size_t)size_length[descriptor >> 6];
+    at = 5u + (single != 0u ? 0u : 1u) + dictionary_length[descriptor & 3u];
+    if (length == 0u || (descriptor & 0x08u) != 0u || left < at + length) {
+        return -1;
+    }
+    for (i = 0; i < length; i++) {
+        size |= (uint64_t)frame[at + i] << (8u * i);
+    }
+    if (length == 2u) {
+        size += 256u;
+    }
+    return size >= NEW_STATE_BYTES ? 1 : 0;
+}

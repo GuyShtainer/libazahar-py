@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define AZH_ABI_VERSION 13                      /* 13: the call log and the draw list (core lazpy.7): azh_calls_watch, azh_draw_watch, azh_draw_list; 12: the system controls (core lazpy.6): azh_lid_*, azh_battery_*, azh_power_press, azh_voice_*, azh_tex_*, azh_read_phys, azh_slider, azh_steps, azh_cycles, azh_cheat_*; 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
+#define AZH_ABI_VERSION 14                      /* 14: which code ran and the busy ticks (core lazpy.9): azh_cover_watch, azh_cover_read, azh_busy; a state of the other console is refused before anything changes; 13: the call log and the draw list (core lazpy.7): azh_calls_watch, azh_draw_watch, azh_draw_list; 12: the system controls (core lazpy.6): azh_lid_*, azh_battery_*, azh_power_press, azh_voice_*, azh_tex_*, azh_read_phys, azh_slider, azh_steps, azh_cycles, azh_cheat_*; 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
                                                    4: azh_threads (core lazpy.2) */
 #define AZH_STATE_META_ABI 3                    /* the abi= of a state's meta file: states did not change in 4 or 5 */
 
@@ -399,6 +399,18 @@ int azh_calls_watch(const char *path, int32_t mode);        /* path: the ring fi
  * Off then on with the same path keeps the rows; another path makes a new file. azh_close switches the log off. */
 int azh_draw_watch(int32_t on);
 int azh_draw_list(uint32_t *out, uint32_t row_words, uint32_t rows, uint32_t *dropped);    /* returns the rows */
+
+/* ABI 14 (core lazpy.9; a core without the export: AZH_E_NEEDS_LAZPY_CORE). Booted, between frames.
+ * azh_cover_watch: note which code runs in [start, start + bytes), both multiples of 4, at most 63 MB; bytes 0 = off.
+ * Every call that works clears the marks. A load or a reset keeps the marks and the watch.
+ * azh_cover_read: copies the marks, (bytes / 4 + 7) / 8 bytes, lowest bit first: bit n = a block of code that starts in
+ * the 4 bytes at start + 4n has been translated to run. Returns the bytes written; AZH_E_ORDER while off.
+ * azh_busy: four numbers, one per processor core: the ticks (268,111,856 a second) in which it had something to run,
+ * since the core started or a state was loaded. Only a difference with no load or reset between means something.
+ * Worker operations: "cover_watch" (start, bytes), "cover_read" (bytes) -> bytes, "busy" () -> 4 ints. */
+int azh_cover_watch(uint32_t start, uint32_t bytes);
+int azh_cover_read(uint8_t *out, uint32_t cap);
+int azh_busy(uint64_t out[4]);
 
 const char *azh_error(void);
 

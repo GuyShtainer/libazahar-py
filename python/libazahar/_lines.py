@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import posixpath
 from bisect import bisect_right
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 from ._code import Code
 from .errors import ArgumentError
@@ -94,6 +94,20 @@ class Lines:
         if addr >= end or place is None:
             return None
         return posixpath.join(*place[0]), place[1]
+
+    def files(self, start: int, end: int) -> Set[str]:
+        """Every file the table names for an instruction from ``start`` up to ``end``, as :meth:`at` gives it, so
+        code inlined from another file counts."""
+        if self._starts is None:
+            self._load()
+        found: Set[str] = set()
+        index = max(bisect_right(self._starts, start) - 1, 0)
+        while index < len(self._starts) and self._starts[index] < end:
+            stop, place = self._ranges[index]
+            if stop > start and place is not None:
+                found.add(posixpath.join(*place[0]))
+            index += 1
+        return found
 
     def _load(self) -> None:
         text_start, text = self._code.section(".text")

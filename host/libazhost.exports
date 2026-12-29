@@ -57,3 +57,6 @@ _azh_cheat_set
 _azh_calls_watch
 _azh_draw_watch
 _azh_draw_list
+_azh_cover_watch
+_azh_cover_read
+_azh_busy

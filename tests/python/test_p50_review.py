@@ -101,14 +101,14 @@ def test_a_full_draw_list_is_not_fine(tmp_path: Path, monkeypatch: Any) -> None:
         def play(self, *a: Any, **k: Any) -> _scene.Scene: return counted
 
     (tmp_path / "record.json").write_text('{"frame_total": 90}')
-    lib = SimpleNamespace(app=tmp_path / "app", model="new")
+    lib = SimpleNamespace(app=tmp_path / "app", model="new", speedup=False)
     monkeypatch.setattr(_speed_cli, "StateLibrary", lambda *a, **k: lib)
     monkeypatch.setattr(_speed_cli, "Build", Build)
     monkeypatch.setattr(_speed_cli, "_SUMS", SimpleNamespace(sha=lambda path: "s"))
     monkeypatch.setattr(_speed_cli._paths, "core_path", lambda: tmp_path)
     monkeypatch.setattr(_speed, "make_states", lambda *a: {})
     said: list = []
-    args = SimpleNamespace(file=str(tmp_path / "lib.ini"), app=None, model=None, steps=None, frames=1, limit=5.0,
+    args = SimpleNamespace(file=str(tmp_path / "lib.ini"), app=None, model=None, speedup=False, steps=None, frames=1, limit=5.0,
                            names=["heavy"], save=str(tmp_path / "n.json"), against=None)
     assert _speed_cli._speed_of(args, said.append) == 0
     args.against, args.save = args.save, None

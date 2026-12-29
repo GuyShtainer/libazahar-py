@@ -37,6 +37,8 @@ def add_parser(sub: Any) -> None:
     parser.add_argument("--against", metavar="FILE", help="compare with numbers saved before; exit 1 when more")
     parser.add_argument("--limit", type=float, default=_speed.LIMIT, metavar="P", help="percent (default 5)")
     parser.add_argument("--model", choices=("old", "new"), help="the console, Old or New 3DS")
+    parser.add_argument("--speedup", action="store_true",
+                        help="the fast mode of a New 3DS (also speedup = yes in the library)")
     parser.set_defaults(json=False)
 
 
@@ -52,6 +54,9 @@ def _read(path: Path, now: Dict[str, Any]) -> Dict[str, Any]:
         if saved.get(key) != now[key]:
             raise ArgumentError(f"{path} was measured with {what}: its numbers do not carry over. Run the old build "
                                 f"again with --save")
+    if saved.get("speedup", False) != now.get("speedup", False):        # no key: saved without the fast mode
+        raise ArgumentError(f"{path} was measured with another speedup: its numbers do not carry over. Run the old "
+                            "build again with --save")
     return saved
 
 
@@ -73,10 +78,12 @@ def _speed_of(args: argparse.Namespace, say: Any) -> int:
     file = Path(args.file)
     beside = file.parent / f"{file.stem}-speed"
     # another build gets states of its own: the library's are not made again under the user's feet
-    lib = StateLibrary(args.file, app=args.app, folder=beside / "states" if args.app else None, model=args.model)
+    states = beside / ("states-speedup" if args.speedup else "states")     # never over the library's own
+    lib = StateLibrary(args.file, app=args.app, folder=states if args.app or args.speedup else None,
+                       model=args.model, speedup=args.speedup)
     steps, frames, until = ("", args.frames, None) if args.steps is None \
         else _speed.read_steps(Path(args.steps), args.frames)
-    now: Dict[str, Any] = {"note": _speed.SENTENCE, "system": _system(), "model": lib.model,
+    now: Dict[str, Any] = {"note": _speed.SENTENCE, "system": _system(), "model": lib.model, "speedup": lib.speedup,
                            "core_sha256": _SUMS.sha(_paths.core_path()), "app": lib.app.name,
                            "frames": frames, "steps": hashlib.sha256(steps.encode()).hexdigest(), "scenes": {}}
     saved: Optional[Dict[str, Any]] = None if args.against is None else _read(Path(args.against), now)

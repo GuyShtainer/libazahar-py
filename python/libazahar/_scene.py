@@ -54,7 +54,8 @@ class Count:
 @dataclass(frozen=True)
 class Scene:
     """One play. ``wait`` frames without input ran before frame 1 of the piece. ``counts`` has one :class:`Count` per frame of the piece, or is None when the core has no draw list.
-    ``text_frame`` is the frame the text of ``until=`` came in, or None. ``ended`` is "" or why the run stopped."""
+    ``text_frame`` is the frame the text of ``until=`` came in, or None. ``ended`` is "" or why the run stopped.
+    ``busy`` is the ticks each core was busy in the frames of the piece (``Emulator.busy``), or None when not counted."""
     app: str
     app_sha256: str
     core_sha256: str
@@ -66,6 +67,7 @@ class Scene:
     counts: Optional[Tuple[Count, ...]]
     text_frame: Optional[int]
     ended: str
+    busy: Optional[Tuple[int, ...]] = None
 
     def total(self, name: str) -> int:
         """The sum of one counter (``"draws"``, ``"vertices"``, ...) over the piece; 0 without a draw list."""
@@ -93,7 +95,16 @@ class Scene:
                               for look in data["looks"])
         if data["counts"] is not None:
             data["counts"] = tuple(Count(*row) for row in data["counts"])
+        if data.get("busy") is not None:
+            data["busy"] = tuple(data["busy"])
         return cls(**data)
+
+
+def _busy(emu: Any) -> Optional[Tuple[int, ...]]:
+    try:
+        return emu.busy
+    except NeedsLazpyCore:
+        return None
 
 
 def _pack(frames: Sequence[_screens.Cells]) -> str:
@@ -174,10 +185,13 @@ def play(emu: Any, state: Union[str, Path], steps: Union[str, Iterable[Event]] =
     todo = look_frames(frames, look_every)
     digests: List[str] = []
     cells: List[_screens.Cells] = []
+    began: Optional[Tuple[int, ...]] = None
     for batch in range(1, wait + frames + 1):
         frame = batch - wait                    # the frame of the piece; <= 0 while waiting
         watch = dict(stop_file=until[0], stop_text=until[1], stop_every=1, stop_new=True) \
             if until and text_frame is None else {}
+        if counting and frame == 1:
+            began = _busy(emu)
         result = emu.run(1, inputs=[(1, item) for item in held.get(batch, ())], exact_inputs=True, **watch)
         if result.stopped_by == "sd_text":
             text_frame = frame
@@ -198,10 +212,13 @@ def play(emu: Any, state: Union[str, Path], steps: Union[str, Iterable[Event]] =
                 looks.append(Look(todo.pop(0), tuple(digests[-window:]), tuple(cells[-window:])))
                 if not todo or todo[0] - window >= frame:       # the next window does not reach back this far
                     digests, cells = [], []
+    busy = None
+    if began is not None and not ended:
+        busy = tuple(after - before for after, before in zip(_busy(emu) or (), began))
     return Scene(app=str(emu.app), app_sha256=_SUMS.sha(emu.app), core_sha256=_SUMS.sha(_paths.core_path(
         None if core is None else str(core))), system=_system(), model=emu.model, frames=frames, wait=wait,
         looks=tuple(looks), counts=tuple(counts) if counting else None, text_frame=text_frame,
-        ended=ended)
+        ended=ended, busy=busy)
 
 
 class Build:
@@ -224,6 +241,8 @@ class Build:
             given: dict = {"sd_links": list(settings.links)} if settings.links else {}
             if settings.model is not None:
                 given["model"] = settings.model
+            if settings.speedup:
+                given["speedup"] = True
             self._emu = Emulator(settings.app, self.work, **given)
         try:
             scene = play(self._emu, state, steps, frames, look_every, **options)

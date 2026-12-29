@@ -115,7 +115,7 @@ copied and keeps the rest of `sys/` (it refuses an SD folder that is a symlink).
 
 ## 2a. The command line
 
-`python -m libazahar --help` lists these commands (`doctor`, `run`, `info`, `make-test-tag`, `fetch`, `live`, `states`), and each has its own `--help`. Nothing here needs more than the
+`python -m libazahar --help` lists these commands (`doctor`, `run`, `info`, `make-test-tag`, `fetch`, `live`, `states`, and `compare`, `speed`, `hunt` and `reached`, sections 21, 22, 10c and 12w), and each has its own `--help`. Nothing here needs more than the
 standard library. The package declares no console script, so use `python -m libazahar`.
 
 `python -m libazahar doctor` prints the OS, Python, the host library (path and ABI number), the core (path), the slots
@@ -947,6 +947,7 @@ repository, so `states list examples/states.ini` shows both states as old and sa
 | `seed = seeds/plain` | the SD folder a state without a parent starts with. Without it: an empty card |
 | `links =` and `owned/game.bin=app/game.bin` | one `SOURCE=SD/PLACE` per indented line: a big file of your own, placed as `sd_links=` places it and left out of every state |
 | no `model` line | the console is a New 3DS; `model = old` makes the states for an Old one (section 10d) |
+| no `speedup` line | `speedup = yes` makes the states with the New 3DS's fast mode (section 10d) |
 | `fixed_ids = yes` | `Emulator(fixed_ids=)` for states without a parent (a child has its parent's ids). `yes` is the default |
 | `[title]` | one state; the section's name is the state's name |
 | `shows = title screen, no menu` | one line for people: what the state shows. Changing it does not make the state old |
@@ -1356,16 +1357,26 @@ Limits for an app's threads, events and locks are the same on both.
 
 **What it cannot show.**
 
-1. Speed: both run at 268 MHz, and a New 3DS app that asks for 804 MHz does not get it.
+1. Speed: both run at 268 MHz. A New 3DS app that asks for 804 MHz gets it only with `speedup` (below).
 2. The second-level cache and slow memory: every instruction has a fixed cost.
 3. Core 1: the app's time limit there is modelled in part (the "Single" mode is not), the system's own work on it is not.
 4. The graphics chip's time is a rough guess, about twice as fast as a real one, and the same on both models
    (400 ns per triangle).
 5. The C-stick, ZL and ZR still answer on the Old model; a real one has none without the extra pad.
-6. An app that starts a thread on core 2 or 3 without asking for the console first may end the emulator (HostCrashed) on
-   the Old model. A real Old 3DS gives the app an error instead.
+6. With a core before lazpy.9, an app that starts a thread on core 2 or 3 without asking for the console first may end
+   the emulator (HostCrashed) on the Old model. From lazpy.9 the thread is refused with an error, as on the console
+   (`0xD8E007FD`), and a title whose header names such a core is not loaded.
 
 A pass on the Old model is no proof of real Old 3DS speed.
+
+**The fast mode of a New 3DS.** Off by default. `Emulator(speedup=True)`, `run --speedup`, `speedup = yes` in the
+`[library]` of a state library, or `states --speedup` and `speed --speedup`. Then an app that turns the 804 MHz mode on,
+with `osSetSpeedupEnable` or in its header, gets three times the instructions per frame; an app that does not is not
+changed. It needs core lazpy.9 (older: `NeedsLazpyCore`), and it does not go with the Old model. With the test app doing
+plain arithmetic, the busy ticks (section 22) are a third of those without it, also after a state load. Only the
+processor's clock changes: the second-level cache is not modelled. A state made without it does not know that the app had
+asked through the call, so make such states again; a library's states count as old when the key changes. `live` has no
+such switch.
 
 ## 11. Stock core and our core
 
@@ -2073,6 +2084,7 @@ with Emulator("app.3dsx", "runs/sys") as emu:
 | `emu.set_slider(value)`, `emu.slider` | the 3D slider, 0.0 to 1.0, kept in whole percents; None goes back to the core option's value. `slider` is what you set here, None when not set; it is not read from the core |
 | `emu.set_steps(total, *, per_hour=0)` | the step counter: `total` 0 to 2147483647, `per_hour` (the steps of each past hour) 0 to 65535; None or -1 leaves that one to the core |
 | `emu.cycles` | the guest's CPU cycles so far; 268,111,856 are one second |
+| `emu.busy` | four counts, one per CPU core: the ticks in which that core ran code and did not wait (268,111,856 are one second). A load starts them again, so take differences after it. Needs core lazpy.9 (section 22) |
 
 A value outside its range is an `ArgumentError`. The changes (`close_lid` to `set_steps`) raise `StateError` in a
 Wireless link and inside a callback. All of them raise `HostError` after `close()`.
@@ -2407,6 +2419,65 @@ with Emulator("app.3dsx", "runs/draws") as emu:
   texture copies, vertices sent one by one, indexed draws on the fast path, geometry-shader draws, more
   than 2048 rows and the empty frame of a 30 frames a second app.
 
+## 12w. Which code ran
+
+`emu.cover` notes which functions of your app ran. A test suite keeps that in one table, and the table answers "which
+tests reach the code I changed?", so that a change can be tried with those tests first. It needs our core lazpy.9 (an
+older one raises `NeedsLazpyCore`), `elf=` with the app's ELF, and the fast CPU mode (the JIT). Source files are known
+only for an ELF built with `-g`.
+
+```python
+with Emulator("app.3dsx", "work", elf="app.elf") as emu:
+    emu.run(120)                          # get to the place under test
+    with emu.cover.record("tests.json", "open the menu"):
+        emu.do("press A 2; wait 30")
+```
+
+- `emu.cover.start()` forgets what ran and notes what runs from then on; `stop()` ends it. `functions()` gives the
+  names of the functions that ran since `start()`; a function that was already running then counts when it runs on.
+  `outside()` gives the addresses of code that ran and is in no function of the ELF, as a code module loaded at run time
+  would be. A state load or a reset keeps what was noted. Not in a `Wireless` link. In a `Pool` each emulator has its own
+  notes.
+- `save(FILE, NAME)` writes the entry of the test `NAME`; `record(FILE, NAME)` is `start()`, the block, `save()`,
+  `stop()`. A block that raises writes nothing. An entry holds the app's sha256, the functions, every source file named
+  in the debug lines of those functions (so code inlined from another file counts) and the number of marks outside.
+  Tests that run side by side may write one table: `FILE.lock` beside it is held while it is written.
+- After every test of the suite has recorded, `libazahar.Cover.full_run("tests.json")` marks the run: the table keeps
+  the list of its tests and of their source files.
+
+A pytest suite does it with one fixture:
+
+```python
+@pytest.fixture
+def emu(request, tmp_path):
+    with Emulator("app.3dsx", tmp_path, elf="app.elf") as emu:
+        with emu.cover.record("tests.json", request.node.name):
+            yield emu
+```
+
+(A test that fails after the `yield` still writes its entry, because pytest does not raise into the fixture: mark the
+full run only after a run that passed.)
+
+```
+python -m libazahar reached tests.json --test NAME             # the functions that the test reached
+python -m libazahar reached tests.json --function NAME         # the tests that reached the function
+git diff --name-only | xargs python -m libazahar reached tests.json --files
+python -m libazahar reached tests.json --never app.elf         # functions of the ELF that no test reached
+```
+
+`--files` takes each test's entry whatever build of the app it was recorded with, so a rebuild does not throw the table
+away. A name matches a file of the table when one is the last parts of the other. It exits 3, with the reason on
+standard error, when the table cannot say and every test has to run: no full run is marked, a test of the marked run has
+no entry, a file is not in the marked run's list, or a file is not C or C++ (a header, assembly, data, or anything
+else). Exit 2: the table, the test or the ELF cannot be read.
+
+What it does not say:
+
+- "Reached" since `start()`, not how often.
+- A module loaded at run time is not in the `.elf`; its code shows only in `outside()`.
+- A change in data, timing or memory layout is not seen. Run the full suite before a release; that also marks the table
+  again.
+
 ## 12. The Gen3D mapping
 
 Rows 1-17 of docs/research/gen3d-harness-needs.md:
@@ -2691,6 +2762,7 @@ Windows 10, an NVIDIA GPU. Windows 11 and AMD and Intel GPUs are untested.
 | Lid, battery, POWER, 3D slider, steps, cycles (section 12o) | lazpy.6 (older: `NeedsLazpyCore`) | `NeedsLazpyCore` |
 | Voices, textures, physical memory, cheat switches (sections 12p, 14a) | lazpy.6 (older: `NeedsLazpyCore`) | `NeedsLazpyCore` |
 | Call log, draw list (sections 12u, 12v) | lazpy.7 (older: `NeedsLazpyCore`) | `NeedsLazpyCore` |
+| Which code ran, busy ticks (sections 12w, 22) | lazpy.9 (older: `NeedsLazpyCore`) | `NeedsLazpyCore` |
 | Exact repeats | yes (gated) | no: recorded as a difference only |
 | Poll-exact movies | our core exports it; the host and Python do not use it | no |
 | Option profile | `core/options-lazpy.txt` first (section 14) | the default profile only |
@@ -2826,7 +2898,7 @@ Errors by their opening text. Each line is the start of `str(error)`; every erro
 
 One line per name in `libazahar.__all__`. Units: seconds in Python, frames are guest VBlanks.
 
-- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls, sd_links, fixed_ids, args, model)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `model` (`"old"`, `"new"` or None) and the property `model` choose and say the console; `libazahar.MODELS` and `libazahar.state_model(path)` (section 10d; from 1.14.0). `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame. `args` (a list of strings) is a libctru `.3dsx` app's `argv` behind its own name (section 10a; from 1.12.0).
+- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls, sd_links, fixed_ids, args, model, speedup)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `model` (`"old"`, `"new"` or None) and the property `model` choose and say the console; `libazahar.MODELS` and `libazahar.state_model(path)` (section 10d; from 1.14.0). `speedup` (True or False) is the New 3DS's fast mode (section 10d). `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame. `args` (a list of strings) is a libctru `.3dsx` app's `argv` behind its own name (section 10a; from 1.12.0).
   - `app`, `workdir`: read-only `Path` properties. `timeout` (no-progress limit, default 30 s) and `boot_timeout` (default 300 s) may be set at any time.
   - `sd`: the emulated SD folder. `pid`: the worker's process id. `closed`: True after `close()`, a dead worker or a guest exit. `frame_total`: frames since boot. `memory`: guest memory (our core only). `symbols`: the ELF's symbols by name (read-only, empty without an ELF); `elf=` is a path, and an explicit one that cannot be read raises `ArgumentError` before the worker starts. `watch=` entries and `memory` addresses take a symbol name (section 12a).
   - `do(text, *, audio=False, exact_inputs=False, stop_on_fault=False)`: run the step language of `live do` and return a `RunResult` (section 2b; from 1.11.0).
@@ -2837,6 +2909,7 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `record(path, *, screens="both", every=1, audio=True, ffmpeg=None, timeout=30.0)` returns a `Recording` (section 12j).
   - `close_lid()`, `open_lid()`, the property `lid`; `set_battery(level=None, *, charging=None, adapter=None)`, `battery`; `press_power()`; `set_slider(value)`, `slider`; `set_steps(total, *, per_hour=0)`; `cycles`; all need core lazpy.6 (section 12o; from 1.8.0).
   - `voices`, `gpu` (section 12p) and `cheats` (section 14a): core lazpy.6; from 1.8.0.
+  - `cover`: `start()`, `stop()`, `functions()`, `outside()`, `save(file, name)`, `record(file, name)`; core lazpy.9 (section 12w; from 1.15.0). `libazahar.Cover.full_run(file)` needs no emulator.
   - `set_camera(picture, which="all")`: the picture the guest's cameras show from now on, None is black (section 12e).
   - `nfc_place(tag)`; `nfc_remove()` and `nfc_read()` return the tag's bytes; `nfc_state()` returns an `NfcState`; `nfc_wait_searching(max_frames=600)` runs until the guest searches and returns the frames it ran (section 12f). They and `set_camera` need core lazpy.5.
   - `set_input(buttons, touch, circle, cstick, motion)`, `set_keys(raw)`: change the held input now. `motion=Motion(...)` sets the held sensors (section 6b).
@@ -2850,7 +2923,7 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `reset()`: the core's own reset (section 10b); waits up to `boot_timeout`; frame counters keep counting; a shot before the next frame raises `HostError`; a failed reload raises `BootError` and ends the instance.
   - `stats()`: a `Stats` snapshot. `close()`: stop the worker.
 - `Pool(n, app, root, **emulator_kwargs)`: `submit`, `map`, `close`; section 13.
-- `StateLibrary(file, app=None, folder=None, model=None)`: the states of one INI file (section 10, "A library of states"; from 1.12.0; `model` and the property `model`: section 10d, from 1.14.0). `app` (a read-only `Path`); `status()` returns a tuple of `StateStatus` in file order (`name`, `shows`, `parent`, `fresh`, `why`, `path`, `picture`, `made`; `picture` and `made` are None until the state was made); `make(names=None, *, force=False, report=None)` returns a tuple of `MadeState` (`name`, `result`: `made`, `fresh`, `failed` or `skipped`, `why`, `seconds`, `picture_changed`), and `report` is called with each; `path(name, make=False)` returns the state file. `StateStatus` and `MadeState` are in `libazahar.library`; their fields are under the 1.x promise (fields may be added, none renamed or removed).
+- `StateLibrary(file, app=None, folder=None, model=None, speedup=False)` (`speedup` and the property `speedup`: section 10d): the states of one INI file (section 10, "A library of states"; from 1.12.0; `model` and the property `model`: section 10d, from 1.14.0). `app` (a read-only `Path`); `status()` returns a tuple of `StateStatus` in file order (`name`, `shows`, `parent`, `fresh`, `why`, `path`, `picture`, `made`; `picture` and `made` are None until the state was made); `make(names=None, *, force=False, report=None)` returns a tuple of `MadeState` (`name`, `result`: `made`, `fresh`, `failed` or `skipped`, `why`, `seconds`, `picture_changed`), and `report` is called with each; `path(name, make=False)` returns the state file. `StateStatus` and `MadeState` are in `libazahar.library`; their fields are under the 1.x promise (fields may be added, none renamed or removed).
 - `Wireless(copies, *, step=1)`: a local wireless link between 2 to 8 open copies; `Wireless.open(app, workdirs, *, each, step, **emulator_kwargs)` boots and joins them. `copies`, `run(frames, *, inputs, shots, timeout)` (`inputs` and `shots` are dicts keyed by copy; `timeout` is as in `Emulator.run`), `close()`; context manager; needs core lazpy.5 (section 12g).
 - `WirelessResult`: what one `Wireless.run` did: `frames` (whole steps), `stopped_by`, `stopped` (a copy's index or None), `packets` (a tuple of `(frame, copy, bytes)` in delivery order, `copy` the sender), `shots` (`shots[copy][frame]` is a `Shot`).
 - `Buttons`: the button bits (libctru names plus `UP`, `DOWN`, `LEFT`, `RIGHT`); a value is the whole held mask. `Touch(x, y)` and `Touch.up`: the touch point; `Circle(x, y)`: the circle pad; `CStick(x, y)`: the C-stick; `Motion(accel_x, accel_y, accel_z, gyro_x, gyro_y, gyro_z)`: accelerometer in milli-g (lying flat `accel_z=-1000`, the default) and gyroscope in milli-degrees per second, held until changed, reaches the guest only with `Emulator(motion=True)`; the accel is exact, the gyro is scaled by the core from the host's frame time (section 6b); `MemoryFault`: `addr`, `pc` (approximate), `kind`, `size`, `frame`, `count`. `Buttons.HOME` (`1 << 12`) needs `Emulator(home=True)`.
@@ -2921,6 +2994,8 @@ Live sessions (section 2b; `from libazahar import live`, a lazy import; `Session
 Command line (section 2a):
 - `python -m libazahar doctor` and `python -m libazahar run APP (--frames N | --steps TEXT|@FILE) [--inputs FILE] [--shot F ...] [--state P] [--save P] [--leave-links-out] [--fixed-ids] [--json] [--workdir DIR] [--sd-seed DIR] [--timeout S] [--elf PATH] [--watch TARGET:WORDS ...] [--watch-every N] [--camera [WHICH=]FILE ...] [--camera-at FRAME:[WHICH=]FILE|none ...] [--nfc FILE] [--nfc-at FRAME:FILE|none ...] [--nfc-out FILE] [--set FRAME:KEY=VALUE ...] [--record FILE] [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--calls [services]]` (`--calls` from 1.9.0); `python -m libazahar make-test-tag OUT [--serial N] [--name TEXT] [--character N] [--app-id N]`. All take `--help`. The module `libazahar._cli` is private; the commands, their flags, the `--json` keys (`ok`, `exit_code`, `workdir`, `result`, `saved`, `save_dir` (from 1.8.0), `calls_path` (with `--calls`, from 1.9.0), `error`) and the exit codes of section 3 are the promise.
 
+- `python -m libazahar reached FILE (--test NAME | --function NAME | --files [F ...] | --never ELF)`: section 12w; no emulator (from 1.15.0).
+
 ## 21. Two builds side by side: `compare`
 
 After a change, `compare` shows the same saved places in the older and the newer build, side by side, for you to look
@@ -2964,30 +3039,38 @@ by their source history, should look the same (`docs/research/hunt-trial.md`).
 
 ```
 python -m libazahar speed LIB.ini [STATE ...] [--app FILE] [--frames 600] [--steps FILE]
-                          [--save FILE] [--against FILE] [--limit 5] [--model old|new]
+                          [--save FILE] [--against FILE] [--limit 5] [--model old|new] [--speedup]
 ```
 
 For each state (made first when it is old) it loads the state and plays `--frames` frames, without input or with
 `--steps`, three times: at once, 7 and 13 frames later. It prints per scene: draws, vertices, fills and copies per frame,
 the frames the app drew per 60, the frames to the place (the frame count of the state: loading time), the frames to the
-text of an `until` in `--steps`, the vertices of the worst 5 frames and the host seconds (the last two are never warned
-about).
+text of an `until` in `--steps`, the vertices of the worst 5 frames, the host seconds (the last two are never warned
+about) and, with core lazpy.9, the busy ticks per frame of each CPU core that did anything.
 
 `--save` writes the numbers. `--against` compares with saved ones and exits 1 when a scene **needs more**: above
 `--limit` percent and above the scene's noise (the spread of its three plays, printed for each scene; the waits themselves are not counted as noise of a text). Fewer frames drawn
-counts as more work, and so does a text that no longer comes. A file of another core, system or console, or of other
+counts as more work, and so does a text that no longer comes. A file of another core, system, console or `speedup`, or of other
 `--frames` or `--steps`, is refused: measure the old build again.
 
 The draw list holds 2048 rows of one frame. A scene with more says "draw list full": its counts are too low. With
 `--against`, such a scene (now or in the saved file) is not called fine: unless it already needs more, it is listed as
 "cannot tell" and the exit code is 1. With `--app` the states of that build are kept in
-`LIB-speed/states`, not in the library's folder.
+`LIB-speed/states`, not in the library's folder; with `--speedup` they are kept in `LIB-speed/states-speedup`.
 
 ```sh
 python -m libazahar speed states.ini --save before.json          # the old build
 python -m libazahar speed states.ini --against before.json       # after the change
 ```
 
-**What it cannot see.** The numbers are the work of the graphics chip and the loading time only, as the emulator counts
-them: no processor time, no cache misses, no slow memory. A 2D app that draws with the processor has no draws ("no draws
-to compare"). The draw list needs core lazpy.7 or later.
+**Busy ticks.** A tick count of how long a core ran code and did not wait (`emu.busy` gives the running totals to a
+script of your own). One frame of one core is about 4.48 million ticks. A core at 95 % of that or more is reported as
+"this scene spins or is full": an app that waits in a loop looks just like one that works. With the test app, `load=200`
+(plain arithmetic in every frame) adds twice the ticks of `load=100`, and without `load=` it is busy for a few percent
+of a frame.
+
+**What it cannot see.** These are the emulator's counts. The core charges each instruction from a fixed table and knows
+no cache misses and no slow memory, and graphics work takes no guest time apart from small fixed waits. So the watch
+finds that a build does more in a scene, not that the scene misses frames on a console. A 2D app that draws with the
+processor has no draws ("no draws to compare"); its work shows in the busy ticks. The draw list needs core lazpy.7 or
+later, the busy ticks lazpy.9.

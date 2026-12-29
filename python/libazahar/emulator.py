@@ -16,7 +16,7 @@ from array import array
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import (_abi, _appfile, _args, _calls, _cfg, _cheats, _controls, _links, _model, _net_router, _paths, _rewind,
+from . import (_abi, _appfile, _args, _calls, _cfg, _cheats, _controls, _cover, _links, _model, _net_router, _paths, _rewind,
                _slots, _split, _wav, elf as _elf, images)
 from ._client import Wait, WorkerClient, reap_process
 from ._live_sd import check_rel
@@ -54,6 +54,7 @@ STEREO_OPTIONS = (("citra_render_3d", "side-by-side-full"), ("citra_resolution_f
 MIC_OPTION = ("citra_input_type", "frontend")      # the core asks for the microphone only with this input type
 HOME_OPTION = ("citra_lazpy_home", "on")            # core lazpy.4, boot only
 EXACT_WATCH_OPTION = ("citra_lazpy_exact_watch", "on")      # core lazpy.4, boot only
+SPEEDUP_OPTION = ("citra_lazpy_speedup", "on")              # core lazpy.9, boot only
 CPSR_THUMB = 1 << 5
 DEBUG_STOPS = (_abi.AZH_STOP_BREAKPOINT, _abi.AZH_STOP_WATCHPOINT, _abi.AZH_STOP_THREAD_SWITCH)
 EVENT_CAMERA, EVENT_NFC_PLACE, EVENT_NFC_REMOVE = 1, 2, 3       # AZH_EV_* of host/azhost.h
@@ -455,6 +456,7 @@ class Emulator:
     _mic_boot: Optional[Path] = None
     _home = False               # True when booted with home=True (Buttons.HOME accepted)
     _exact_watch = False
+    _speedup = False
     _calls_mode: Union[bool, str, None] = None      # calls=: switched on after every boot
     _camera_boot: Mapping[int, Picture] = MappingProxyType({})      # lens id -> picture, sent after every boot
     _nfc_boot: Optional[bytes] = None       # the tag put on the reader after every boot
@@ -492,7 +494,7 @@ class Emulator:
                  mods: Union[str, Path, None] = None, rewind: Optional[_rewind.Rewind] = None,
                  calls: Union[bool, str, None] = None, sd_links: Iterable[Tuple[Union[str, Path], str]] = (),
                  fixed_ids: bool = False, args: Optional[Sequence[str]] = None, model: Optional[str] = None,
-                 _group: Optional[_Group] = None) -> None:
+                 speedup: bool = False, _group: Optional[_Group] = None) -> None:
         self.timeout = _seconds(timeout, "timeout")
         self.boot_timeout = _seconds(boot_timeout, "boot_timeout")
         self._app = Path(app).resolve()
@@ -533,6 +535,7 @@ class Emulator:
         self._mic = mic is not None
         self._home = _flag(home, "home")
         self._exact_watch = _flag(exact_watch, "exact_watch")
+        self._speedup = _flag(speedup, "speedup")
         _calls.mode_of(calls)           # refuses a bad value before anything boots
         self._calls_mode = calls
         self._mic_check(mic)
@@ -553,6 +556,8 @@ class Emulator:
             raise ArgumentError("args cannot be combined with state=: the app has started already")
         extra_links, saved = self._links_check(sd_links, state, fixed_ids, rewind, _group)
         self._model = self._choose_model(model, options, state)        # refused before fresh_sd empties anything
+        if self._speedup and self._model == "old":
+            raise ArgumentError("speedup=True is the fast mode of a New 3DS: an Old 3DS has none")
         self._camera_boot = _boot_pictures(camera)
         self._nfc_boot = _tag_bytes(nfc) if nfc is not None else None
         self._group = _group
@@ -920,8 +925,9 @@ class Emulator:
             self.memory.write_u32(_args.POINTER, address)
 
     def _debug_boot_options(self) -> List[Tuple[str, str]]:
-        """The boot options only core lazpy.4 knows, for the flags that were asked for."""
-        return ([HOME_OPTION] if self._home else []) + ([EXACT_WATCH_OPTION] if self._exact_watch else [])
+        """The boot options only our core knows, for the flags that were asked for."""
+        return ([HOME_OPTION] if self._home else []) + ([EXACT_WATCH_OPTION] if self._exact_watch else []) \
+            + ([SPEEDUP_OPTION] if self._speedup else [])
 
     # ---- properties ----
     @property
@@ -1846,6 +1852,14 @@ class Emulator:
         return _controls.cycles(self._control)
 
     @property
+    def busy(self) -> Tuple[int, int, int, int]:
+        """The CPU ticks in which each of the four cores ran code and did not wait, so far; 268,111,856 are one second.
+        A load starts the counts again, so take differences after it. It counts the emulator's ticks, not the time of a
+        real 3DS. NeedsLazpyCore on an older core."""
+        ticks = self._control("busy")
+        return (ticks[0], ticks[1], ticks[2], ticks[3])
+
+    @property
     def voices(self) -> _controls.Voices:
         """The sound's 24 voices: ``mute``, ``unmute``, ``solo``, ``muted``, ``table()``, ``stems()``. StateError in a
         Wireless link; all but ``stems()`` are allowed inside a callback."""
@@ -1871,6 +1885,12 @@ class Emulator:
         """The call log: ``watch()``, ``last(n)``, ``waiting()``. The last two only read files, so they also work after
         the emulator has ended. Allowed in a Wireless link and inside a callback."""
         return _calls.Calls(self._control, self._workdir)
+
+    @property
+    def cover(self) -> _cover.Cover:
+        """Which functions of the app ran: ``start()``, ``functions()``, ``save(file, test)``, ``record(file, test)``.
+        Needs ``elf=`` and core lazpy.9. StateError in a Wireless link; allowed inside a callback."""
+        return _cover.Cover(self)
 
     @property
     def cheats(self) -> _controls.Cheats:
