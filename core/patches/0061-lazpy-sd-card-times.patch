@@ -79,7 +79,15 @@ order of size of one card, not the numbers of yours.
  inline bool stay = false;          // citra_lazpy_stay: after an end or a crash the machine stands still, no shutdown
 --- a/src/core/core.cpp
 +++ b/src/core/core.cpp
-@@ -1024,6 +1024,11 @@
+@@ -6,6 +6,7 @@
+ // Modified by libazahar-py, 2026: patch 0045 (the 804 MHz mode). Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py, 2026: patch 0046 (a processor core that the console does not have). Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0056), 2026.
++// Modified by libazahar-py (patch 0061), 2026: a fault switch for the test of a state saved inside a wait. Licensed GPLv2 or later, as this file.
+ 
+ #include <stdexcept>
+ #include <utility>
+@@ -1024,6 +1025,11 @@
              kernel->ApplySpeedup();
          }
          timing->UnlockEventQueue();
