@@ -72,6 +72,7 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0058-lazpy-home-hold.patch` | with `citra_lazpy_home=hold` HOME keeps the program suspended until `lazpy_home_resume` or `lazpy_home_close`; the state format grows by one flag, older states still load |
 | `0059-lazpy-strict-limits.patch` | boot option `citra_lazpy_strict` (off by default): an application is refused past a console's limits of threads, events, mutexes, semaphores and timers; core 1 starts without a processor limit, a thread there is refused until one is set, and the limit does not go back to 0; without the option too, a thread or semaphore that was not made gives its place back; no new export; in a dev build the faults `limit_leak` and `strict_on` |
 | `0060-lazpy-strict-services.patch` | with `citra_lazpy_strict`: an Old 3DS has no `qtm:` services, `srv:IsServiceRegistered` answers, and `svcGetSystemInfo(0x10001)` gives a console's answers; no new export |
+| `0061-lazpy-sd-card-times.patch` | boot option `citra_lazpy_sd_times` (off by default): opening, reading and writing files of the SD card's own archives take a console's times, on the calling thread; a write now waits; no new field in a state |
 
 The numbers 0024, 0033, 0036 and 0052 are unused, on purpose: no patch is missing.
 
