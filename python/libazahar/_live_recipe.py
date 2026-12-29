@@ -170,6 +170,10 @@ def _argv(lines: List[str], segment: int, top: int, trimmed: Path) -> List[str]:
         argv += ["--patch", _file_and_hash(text)[0]]
     for text in _values(lines, "mods"):
         argv += ["--mods", _file_and_hash(text)[0]]
+    installed = [_file_and_hash(text)[0] for text in _values(lines, "installed")]     # live start --installed
+    for path in installed:
+        argv += ["--installed", path]
+    argv += ["--home"] * bool(installed)                            # installed titles need the HOME Menu parts
     argv += _device_flags(lines)                                    # the session's copies of the pictures and tag files
     argv += _set_flags(lines)
     argv += ["--motion"] * ("on" in _values(lines, "motion"))       # live start --motion: the 15-field records reach the guest
@@ -196,6 +200,12 @@ def _hash_caveat(lines: List[str], key: str, what: str) -> List[str]:
     values = _values(lines, key)
     noun = {"app": "build", "patch": "patch"}.get(key, "feed")
     return _file_caveat(*_file_and_hash(values[0]), what, noun) if values else []
+
+
+def _installed_caveats(lines: List[str]) -> List[str]:
+    """The same caveat for every ``installed`` title file."""
+    return [caveat for text in _values(lines, "installed")
+            for caveat in _file_caveat(*_file_and_hash(text), "installed title", "title")]
 
 
 def _mods_caveat(lines: List[str]) -> List[str]:
@@ -278,6 +288,6 @@ def recipe_reply(name: str, segment: Optional[int] = None, out: Optional[Path] =
     argv = _argv(lines, chosen, top, path)
     caveats = _values(lines, "caveat") + ([_DRAIN_NOTE] if drained else []) + _app_caveat(lines) + \
         _hash_caveat(lines, "mic", "mic file") + _hash_caveat(lines, "patch", "patch file") + _mods_caveat(lines) + \
-        _device_caveats(lines)
+        _installed_caveats(lines) + _device_caveats(lines)
     return {"ok": True, "exit_code": 0, "op": "recipe", "session": name, "segment": chosen, "frames": top,
             "path": str(path), "command": argv, "command_text": _text(argv), "caveats": caveats}

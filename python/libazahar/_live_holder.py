@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import dataclasses
 import faulthandler
+import fnmatch
 import hashlib
 import json
 import os
@@ -55,6 +56,12 @@ def client_wait_s() -> float:
     env = os.environ.get("LAZ_LIVE_CLIENT_WAIT_S")
     return float(env) if env and os.environ.get("LAZ_LIVE_TESTING") == "1" else CLIENT_WAIT_S
 LOG_LINES = 40
+SYMBOLS_SHOW = 50            # the most symbols one ``live symbols`` lists
+WHERE_FRAMES = 16            # the most frames of a backtrace ``live where`` shows per thread
+KEPT_REASONS = ("fault", "exited", "guest-error", "crashed")      # ``--keep``: these leave the session up; a timeout ends it
+KEPT_OPS = ("status", "reboot", "load_state", "stop")             # what a session whose program ended accepts
+RESET_STATE = "none (a boot after a reset)"
+REBOOT_STATE = "none (a boot after a reboot)"
 SOCKET_PATH_LIMIT = 100                     # sun_path is 104 bytes on macOS
 EXIT_OF_REASON = {"stopped": 0, "idle": 0, "alone": 0, "exited": 10, "fault": 11, "guest-error": 11, "timeout": 12,
                   "boot-timeout": 12, "crashed": 13, "cap": 13, "slot-timeout": 13, "sd-link-modified": 13,
@@ -125,6 +132,14 @@ def _core_n(version: str) -> int:
 
 
 _STOP_FIELDS = ("reason", "addr", "value", "size", "pc", "pc_exact", "tid")
+
+
+def _frame_text(frame: Any, table: Any) -> str:
+    """One backtrace frame as one short line; ``?`` marks a guessed one."""
+    text = f"0x{frame.pc:08x} {frame.function or _elf.function_at(table, frame.pc) or '-'}"
+    if frame.file:
+        text += f" ({frame.file.rsplit('/', 1)[-1]}:{frame.line})"
+    return text + (" ?" if frame.guessed else "")
 
 
 def _stop_dict(stop: Any) -> Optional[Dict[str, Any]]:
@@ -267,6 +282,8 @@ class Holder:
         self.base_total = 0
         self.keep = False
         self.end_req: Optional[Tuple[str, Dict[str, Any]]] = None
+        self.dead: Optional[str] = None                     # ``--keep``: why the program ended; the session lives on
+        self.injection: Any = None                          # the active ``live inject``, for its undo
         self.serve_lock = threading.Lock()
         self.pictures: Dict[int, str] = {}                  # lens id -> "PATH sha256=HEX" of the picture it shows now
         self._table: Optional[Dict[str, Any]] = None       # the ELF's symbols, read at the first peek
@@ -368,6 +385,8 @@ class Holder:
             extra["mic"] = Path(cfg["mic"])
         if cfg.get("home"):
             extra["home"] = True
+        if cfg.get("installed"):
+            extra["installed"] = [Path(p) for p in cfg["installed"]]
         if cfg.get("exact_watch"):
             extra["exact_watch"] = True
         if cfg.get("camera"):
@@ -456,7 +475,7 @@ class Holder:
         return lines
 
     def _new_segment(self, base: int, state: Optional[str], first: bool = False, reset_sd: Optional[Path] = None,
-                     upto: int = sys.maxsize) -> None:
+                     upto: int = sys.maxsize, cold: bool = False) -> None:
         """Start the next recipe file. ``reset_sd`` is the SD snapshot a reset took (D4): the segment replays as a boot
         from that SD, so its ``# reset-sd:`` line makes ``live recipe`` pass it as ``--sd-seed``. The values and freezes
         in force at frame ``upto`` of the old segment are written into the new one."""
@@ -491,12 +510,13 @@ class Holder:
                   *[f"# sd-file: {s}={r}" for s, r in files],
                   *[f"# sd-link: {s}={r}" for s, r in links],
                   *(["# fixed-ids: on"] if cfg.get("fixed_ids") else []),
+                  *[f"# installed: {p} sha256={_file_sha256(p)}" for p in cfg.get("installed") or []],
                   *([f"# reset-sd: {reset_sd}"] if reset_sd is not None else []),
-                  f"# state: {state or ('none (a boot after a reset)' if reset_sd is not None else 'none (a boot)')}",
+                  f"# state: {state or ((REBOOT_STATE if cold else RESET_STATE) if reset_sd is not None else 'none (a boot)')}",
                   f"# exact-inputs: {'on' if self.exact else 'off'}; stop-on-fault: {'on' if self.fault_on else 'off'}; "
                   f"core: {self.core}",
                   f"# caveat: {FIXED_INPUT_CAVEAT}",
-                  *([f"# caveat: {RESET_CAVEAT}"] if reset_sd is not None else []),
+                  *([f"# caveat: {RESET_CAVEAT}"] if reset_sd is not None and not cold else []),
                   *([f"# caveat: {FREEZE_CAVEAT}"] if any(pair.startswith("freeze:") for pair in kept) else []),
                   "# frame buttons touch_x touch_y touch_down circle_x circle_y [cstick_x cstick_y [accel_x accel_y accel_z "
                   "gyro_x gyro_y gyro_z]]"]
@@ -664,6 +684,8 @@ class Holder:
             reply = self._error_reply(exc, 13)
             _log(traceback.format_exc())
             self.end_req = ("crashed", {"error": f"{type(exc).__name__}: {exc}"})
+        if self.end_req is not None and self.session.get("keep_alive") and self.end_req[0] in KEPT_REASONS:
+            self._keep_dead(reply)
         if self.recipe_failed:
             reply["recipe_failed"] = True
         if self.recipe_incomplete:
@@ -672,9 +694,25 @@ class Holder:
             reason, fields = self.end_req
             self._end(reason, conn=conn, reply=reply, **fields)
             return
-        if op in ("do", "shot", "save_state", "load_state", "reset", "back", "stems"):
+        if op in ("do", "shot", "save_state", "load_state", "reset", "reboot", "back", "stems"):
             self._write_last(reply)
         self._send(conn, reply)
+
+    def _keep_dead(self, reply: Dict[str, Any]) -> None:
+        """``live start --keep``: the program ended; the reply is what an end would say plus ``kept``, and the session
+        stays for ``status``, ``reboot``, ``load-state`` and ``stop``."""
+        assert self.end_req is not None
+        reason, fields = self.end_req
+        self.end_req = None
+        self.dead = reason
+        try:
+            self.last_total = self.emu.frame_total
+        except Exception:                                   # a dead emulator may not say
+            pass
+        self._flush_recipe()
+        self._quietly("recording", self._finish_recording)
+        self._quietly("end record", lambda: reply.update(end=self._end_record(reason, self.last_total, fields)))
+        reply["kept"] = True
 
     @staticmethod
     def _error_reply(exc: BaseException, code: int) -> Dict[str, Any]:
@@ -747,11 +785,16 @@ class Holder:
                     "peek": self._peek, "domains": self._domains, "search": self._search, "reset": self._reset, "threads": self._threads,
                     "regs": self._regs, "step": self._step, "break": self._break, "watch": self._watchpoint,
                     "continue": self._continue, "camera": self._camera, "nfc": self._nfc, "copy_sd": self._copy_sd, "status": self._status, "last": self._last, "stop": self._stop}
+        handlers.update(symbols=self._symbol_list, where=self._where, poke=self._poke, inject=self._inject,
+                        reboot=self._reboot)
         handlers.update(set=self._set, record=self._record, backtrace=self._backtrace, back=self._back,
                         textures=self._textures, depth=self._depth, stems=self._stems,
                         calls=self._calls_op, draws=self._draws_op)
         if op not in handlers:
             raise ArgumentError(f"unknown op {op!r}")
+        if self.dead is not None and op not in KEPT_OPS:
+            return {"ok": False, "exit_code": 13, "op": op, "session": self.name, "error": {
+                "class": "StateError", "message": f"the program has ended ({self.dead}): use reboot, load-state or stop"}}
         return handlers[op](args)
 
     # ---- ops ----
@@ -864,10 +907,11 @@ class Holder:
         if audio:
             reply["audio"] = wav
         if stop is not None:
-            reply["stop"] = stop
+            reply["stop"] = self._named(dict(stop))
         if stopped == "fault" and result is not None and result.fault is not None:
             f = result.fault
-            reply["fault"] = {"addr": f.addr, "pc": f.pc, "kind": f.kind, "size": f.size, "frame": f.frame, "count": f.count}
+            reply["fault"] = self._named({"addr": f.addr, "pc": f.pc, "kind": f.kind, "size": f.size, "frame": f.frame,
+                                          "count": f.count})
             reply.update(ok=False, exit_code=11)
             if not self.emu.closed and not shots:
                 try:
@@ -1127,7 +1171,10 @@ class Holder:
         if tid is not None and (isinstance(tid, bool) or not isinstance(tid, int)):
             raise ArgumentError("regs: tid must be an integer")
         regs = self.emu.regs(tid)
-        return self._debug_reply("regs", tid=regs.tid, pc=regs.pc, r=list(regs.r), cpsr=regs.cpsr, fpscr=regs.fpscr,
+        table, lr = self._names(), regs.r[14]
+        return self._debug_reply("regs", pc_hex=f"0x{regs.pc:08x}", lr_hex=f"0x{lr:08x}",
+                                 function=_elf.function_at(table, regs.pc), lr_function=_elf.function_at(table, lr),
+                                 tid=regs.tid, pc=regs.pc, r=list(regs.r), cpsr=regs.cpsr, fpscr=regs.fpscr,
                                  fpexc=regs.fpexc, vfp=list(regs.vfp), stopped=self.stopped)
 
     def _step(self, args: Dict[str, Any]) -> Dict[str, Any]:
@@ -1420,8 +1467,17 @@ class Holder:
             raise ArgumentError("backtrace: tid must be an integer")
         if isinstance(limit, bool) or not isinstance(limit, int):
             raise ArgumentError("backtrace: limit must be an integer")
+        which = "given"
+        if tid is None and self.stopped is not None:        # at a debug stop: the thread that stopped, as ``regs``
+            which = "stopped thread"
+        elif tid is None:
+            which = "main thread"
+            try:
+                tid = self._main_thread(self.emu.threads())
+            except NeedsLazpyCore:                          # lazpy.1: no thread list
+                which = "current thread"
         rows = [dataclasses.asdict(frame) for frame in self.emu.backtrace(tid, limit=limit)]
-        return self._debug_reply("backtrace", tid=tid, backtrace=rows, stopped=self.stopped)
+        return self._debug_reply("backtrace", tid=tid, thread=which, backtrace=rows, stopped=self.stopped)
 
     @staticmethod
     def _read_now(read: Callable[[], Any]) -> Any:
@@ -1466,8 +1522,11 @@ class Holder:
         return {"path": str(path), "frames": write_wav(path, samples, result.audio_rate), "rate": result.audio_rate}
 
     def _threads(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        table = self._names()
         rows = [{"tid": t.tid, "pid": t.pid, "status": t.status, "status_name": t.status_name, "core": t.core,
-                 "priority": t.priority, "is_current": t.is_current, "pc": t.pc, "lr": t.lr, "sp": t.sp, "cpsr": t.cpsr}
+                 "priority": t.priority, "is_current": t.is_current, "pc": t.pc, "lr": t.lr, "sp": t.sp, "cpsr": t.cpsr,
+                 "pc_hex": f"0x{t.pc:08x}", "lr_hex": f"0x{t.lr:08x}", "function": _elf.function_at(table, t.pc),
+                 "lr_function": _elf.function_at(table, t.lr)}
                 for t in self.emu.threads()]
         return {"ok": True, "exit_code": 0, "op": "threads", "session": self.name, "frame_total": self.emu.frame_total,
                 "threads": rows}
@@ -1516,8 +1575,13 @@ class Holder:
         path = args.get("path")
         if not isinstance(path, str) or not path:
             raise ArgumentError("load-state needs a path")
+        timeout = _state_timeout(args)
+        if self.dead is not None and self.emu.closed:
+            self._restart()
         self._flush_pending()
-        self.emu.load_state(path, timeout=_state_timeout(args))
+        self.emu.load_state(path, timeout=timeout)
+        self.dead = None
+        self.injection = None
         self.stopped = None                                 # D4: a load clears the core's stop
         self.have_frame = False                             # the host refuses a shot until a frame has run
         self.stale = True
@@ -1570,6 +1634,157 @@ class Holder:
         else:
             self._guard_sd(reply)
         return reply
+
+    def _restart(self) -> Path:
+        """``Emulator.reboot()`` with a new recipe segment that replays as a boot from the SD as it is now; returns that
+        snapshot."""
+        snapshot = self.dir / f"reset-{self.segment + 1}-sd"
+        try:
+            shutil.rmtree(snapshot, ignore_errors=True)
+            shutil.copytree(sd_folder(self.dir), snapshot, symlinks=False)
+        except OSError as exc:
+            shutil.rmtree(snapshot, ignore_errors=True)
+            raise StateError(f"reboot: cannot snapshot the SD card: {exc}") from exc
+        if self.dead is None:
+            self._flush_pending()
+        self.emu.reboot()
+        self.dead = self.stopped = self.injection = None
+        self.pending = []
+        self.held = Held()                                  # a new boot holds nothing
+        self.have_frame = False
+        self.stale = False
+        self.host_off = self._size(self.dir / "host.log")
+        self.sd_off = self._size(self._sd_log()) if self._sd_log() else 0
+        self._new_segment(self.emu.frame_total, None, reset_sd=snapshot, cold=True)
+        return snapshot
+
+    def _reboot(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live reboot``: close the program and start it again on the same SD card. ``shot`` runs one frame and shoots it."""
+        shot = args.get("shot", False)
+        if not isinstance(shot, bool):
+            raise ArgumentError("reboot: shot must be true or false")
+        snapshot = self._restart()
+        reply = {"ok": True, "exit_code": 0, "op": "reboot", "session": self.name, "segment": self.segment,
+                 "frame_total": self.emu.frame_total, "sd_snapshot": str(snapshot), "shots": []}
+        if shot:
+            self._show_one_frame(reply)
+        else:
+            self._guard_sd(reply)
+        return reply
+
+    def _inject(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live inject``: ``Emulator.inject`` of ``kind`` (hang, abort, break), or ``undo`` of the active one."""
+        kind, tid = args.get("kind"), args.get("tid")
+        if kind not in ("hang", "abort", "break", "undo"):
+            raise ArgumentError("inject: kind must be hang, abort, break or undo")
+        if tid is not None and (isinstance(tid, bool) or not isinstance(tid, int)):
+            raise ArgumentError("inject: tid must be an integer")
+        if kind == "undo":
+            if self.injection is None:
+                raise ArgumentError("nothing is injected")
+            injection, self.injection = self.injection, None
+            injection.undo()
+        else:
+            if self.injection is not None:
+                raise ArgumentError("a fault is injected already: live inject NAME undo first")
+            self.injection = self.emu.inject(kind, tid=tid)
+        self._not_replayed(f"inject {kind}")
+        return self._debug_reply("inject", kind=kind, tid=getattr(self.injection, "tid", tid))
+
+    def _not_replayed(self, what: str) -> None:
+        """A change of the guest that the recipe cannot replay: the file says it and the replies mark the segment."""
+        assert self.recipe is not None
+        self.recipe.comment(f"caveat: {what} at frame {self._session_frame() + 1} is not replayed")
+        self._flush_recipe()
+        if self.segment not in self.recipe_incomplete:
+            self.recipe_incomplete.append(self.segment)
+
+    def _poke(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live poke``: write ``hex`` bytes, or the word ``u32``, at ``target`` once."""
+        text, word = args.get("hex"), args.get("u32")
+        if (text is None) == (word is None):
+            raise ArgumentError("poke takes HEX or --u32 VALUE")
+        if word is not None:
+            if isinstance(word, bool) or not isinstance(word, int) or not 0 <= word <= 0xFFFFFFFF:
+                raise ArgumentError("poke: --u32 VALUE must be 0..0xFFFFFFFF")
+            data = word.to_bytes(4, "little")
+        else:
+            try:
+                data = bytes.fromhex(text) if isinstance(text, str) else b""
+            except ValueError:
+                data = b""
+            if not 1 <= len(data) <= _elf.MAX_PEEK_BYTES:
+                raise ArgumentError(f"poke HEX must be 1..{_elf.MAX_PEEK_BYTES} bytes as pairs of hex digits")
+        target = args.get("target")
+        addr = self._target_addr(target, "poke")
+        self._flush_pending()
+        try:
+            self.emu.memory.write(addr, data)
+        except GuestMemoryError as exc:
+            return {**self._error_reply(exc, 2), "op": "poke", "session": self.name, "target": target, "addr": addr}
+        self._not_replayed(f"poke 0x{addr:08x} {data.hex()}")
+        return self._debug_reply("poke", target=target, addr=addr, len=len(data), hex=data.hex())
+
+    def _symbol_list(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live symbols``: the ELF's symbols whose name holds ``pattern`` (any case; with ``*`` or ``?``, a glob)."""
+        pattern = args.get("pattern") or ""
+        if not isinstance(pattern, str):
+            raise ArgumentError("symbols: pattern must be text")
+        if not self.session.get("elf"):
+            raise ArgumentError("symbols needs the session's --elf (live start ... --elf PATH)")
+        table = self._symbols()
+        every = list(table.values()) + [s for same in getattr(table, "ambiguous", {}).values() for s in same]
+        low = pattern.lower()
+        glob = any(mark in low for mark in "*?[")
+        found = sorted((s for s in every if (fnmatch.fnmatchcase(s.name.lower(), low) if glob else low in s.name.lower())),
+                       key=lambda s: (s.name, s.addr))
+        rows = [{"name": s.name, "addr": f"0x{s.addr:08x}", "size": s.size, "kind": s.kind} for s in found[:SYMBOLS_SHOW]]
+        return {"ok": True, "exit_code": 0, "op": "symbols", "session": self.name, "symbols": rows,
+                "count": len(found), "more": len(found) - len(rows)}
+
+    def _main_thread(self, threads: Any) -> Optional[int]:
+        """The program's main thread: the lowest tid of the program's process. That process is the one of the lowest tid
+        whose pc is in a function of the ELF (without an ELF, or when none is: of the lowest tid)."""
+        ordered = sorted(threads, key=lambda t: t.tid)
+        if not ordered:
+            return None
+        table = self._symbols()
+        first = next((t for t in ordered if _elf.function_at(table, t.pc) is not None), ordered[0])
+        return next(t.tid for t in ordered if t.pid == first.pid)
+
+    def _where(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live where``: every thread with its state, function and backtrace, the main thread first."""
+        threads = list(self.emu.threads())
+        main = self._main_thread(threads)
+        pid = next((t.pid for t in threads if t.tid == main), None)
+        table = self._symbols()
+        rows = []
+        for t in sorted(threads, key=lambda t: (t.tid != main, t.pid != pid, t.tid)):
+            row = {"tid": t.tid, "main": t.tid == main, "pid": t.pid, "status_name": t.status_name, "core": t.core,
+                   "priority": t.priority, "pc_hex": f"0x{t.pc:08x}", "function": _elf.function_at(table, t.pc)}
+            try:
+                frames = self.emu.backtrace(t.tid, limit=WHERE_FRAMES)
+                row["backtrace"] = [_frame_text(f, table) for f in frames]
+            except LibAzaharError as exc:
+                if self.emu.closed:
+                    raise
+                row["backtrace_error"] = str(exc)
+            rows.append(row)
+        return self._debug_reply("where", threads=rows, stopped=self.stopped)
+
+    def _named(self, record: Dict[str, Any]) -> Dict[str, Any]:
+        """``pc_hex`` and ``function`` beside the ``pc`` of a stop or fault."""
+        record["pc_hex"] = f"0x{record['pc']:08x}"
+        record["function"] = _elf.function_at(self._names(), record["pc"])
+        return record
+
+    def _names(self) -> Dict[str, Any]:
+        """``_symbols`` where a missing or broken ELF must not fail the call: names are only an extra."""
+        try:
+            return self._symbols()
+        except (LibAzaharError, OSError) as exc:
+            _log(f"holder: no function names: {type(exc).__name__}: {exc}")
+            return {}
 
     def _back(self, args: Dict[str, Any]) -> Dict[str, Any]:
         """``live back``: ``Emulator.back``, then the recipe, the holder's own marks and the freezes are made to fit
@@ -1690,6 +1905,9 @@ class Holder:
                 "note": "a guest may not have flushed a file it still has open"}
 
     def _status(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        if self.dead is not None:
+            return {"ok": True, "exit_code": 0, "op": "status", "session": self.name, "frame_total": self.last_total,
+                    "ended": self.dead, "kept": True, "segment": self.segment, "protocol": LIVE_PROTOCOL}
         return {"ok": True, "exit_code": 0, "op": "status", "session": self.name, "frame_total": self.emu.frame_total,
                 "idle_s": round(time.monotonic() - self.idle_since, 1), "segment": self.segment, "protocol": LIVE_PROTOCOL,
                 "stereo": bool(self.session.get("stereo")), "mic": self.session.get("mic"),

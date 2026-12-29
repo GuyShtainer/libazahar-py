@@ -20,6 +20,8 @@ Protocol 10: the ``calls`` and ``draws`` ops, and the ``calls`` and ``draws`` ke
 Protocol 11: the ``fixed_ids`` and ``leave_links_out`` keys of session.json (``live start --fixed-ids
 --leave-links-out``).
 Protocol 12: the ``model`` key of session.json (``live start --model``), and ``model`` in ``status``.
+Protocol 13: the ``symbols``, ``where``, ``poke``, ``inject`` and ``reboot`` ops, and the ``keep_alive`` and
+``installed`` keys of session.json (``live start --keep --installed``).
 """
 from __future__ import annotations
 
@@ -33,7 +35,7 @@ from .errors import ArgumentError
 __all__ = ["LIVE_PROTOCOL", "SEARCH_SHOW", "session_protocol", "require", "restart_message", "CAMERA_DIR", "NFC_DIR",
            "copy_name", "folder_digest"]
 
-LIVE_PROTOCOL = 12
+LIVE_PROTOCOL = 13
 SEARCH_SHOW = 200            # the addresses a ``search`` reply lists; the holder keeps them all for ``narrow``
 CAMERA_DIR, NFC_DIR = "camera", "nfc"      # the session folder's copies of pictures and tag files; the recipe names them
 

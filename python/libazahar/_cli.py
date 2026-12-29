@@ -502,6 +502,8 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         kwargs["mic"] = args.mic
     if args.home:
         kwargs["home"] = True
+    if args.installed:
+        kwargs["installed"] = args.installed
     if args.exact_watch:
         kwargs["exact_watch"] = True
     if args.username is not None:
@@ -663,6 +665,7 @@ def command_run(args: argparse.Namespace) -> int:
                 "model": model}
         if args.watch:
             body["watch"] = _watch_json(result)
+            body["result"].pop("watch", None)               # one ``watch`` key: the top one, with the data
         if args.domains:
             body["domains"] = domains
         if args.nfc_out is not None:
@@ -872,7 +875,7 @@ def build_parser() -> argparse.ArgumentParser:
     """The argument parser of every command."""
     parser = argparse.ArgumentParser(prog="python -m libazahar", description="A headless, scriptable Azahar (docs/USING.md).")
     parser.add_argument("--version", action="version", version=f"libazahar {__version__}")
-    sub = parser.add_subparsers(dest="command", required=True, metavar="{doctor,run,info,make-test-tag,fetch,live,states,reached}")
+    sub = parser.add_subparsers(dest="command", required=True, metavar="{doctor,run,info,make-test-tag,fetch,live,states,reached,hunt,compare,speed,guide}")
     sub.add_parser("doctor", help="check the host, the core, the slots and a 60-frame boot of the test app",
                    description="Print the OS, Python, host and core, the slots in use and a 60-frame boot of the test app. "
                                "Exit 0 when every part works, else 1.")
@@ -954,6 +957,9 @@ def build_parser() -> argparse.ArgumentParser:
                      help="stop on an access to LEN bytes (1..4096, default 4) at TARGET, kind r, w or rw (default w); "
                           "repeatable, at most 16; not --watch, which samples memory (USING 12d)")
     run.add_argument("--home", action="store_true", help="let the script press HOME (Emulator(home=True); USING 4)")
+    run.add_argument("--installed", action="append", default=[], type=Path, metavar="FILE",
+                     help="a .cia put in the emulated SD before the boot, for programs that jump to it; needs --home "
+                          "(Emulator(installed=); repeatable)")
     run.add_argument("--exact-watch", action="store_true",
                      help="a watch stop reports the accessing instruction as pc (pc_exact; USING 12d)")
     run.add_argument("--domains", action="store_true",
@@ -974,7 +980,23 @@ def build_parser() -> argparse.ArgumentParser:
     _compare_cli.add_parser(sub)
     _speed_cli.add_parser(sub)
     _cover.add_parser(sub)
+    sub.add_parser("guide", help="print the guide for agents (libazahar/data/AGENTS.md)")
     return parser
+
+
+GUIDE = Path(__file__).with_name("data") / "AGENTS.md"
+
+
+def command_guide() -> int:
+    """``guide``: print the agent guide that ships with the package; a missing file is said plainly (exit 2)."""
+    try:
+        text = GUIDE.read_text(encoding="utf-8")
+    except OSError as exc:
+        print(f"error ArgumentError: the agent guide is not in this install: {GUIDE} cannot be read "
+              f"({exc.strerror or exc})", file=sys.stderr)
+        return 2
+    sys.stdout.write(text)
+    return 0
 
 
 def _parse_live(words: List[str]) -> Any:
@@ -1002,6 +1024,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return args
     else:
         args = build_parser().parse_args(argv)
+    if args.command == "guide":
+        return command_guide()
     if args.command == "live":
         from . import live
         return live.command_live(args)
