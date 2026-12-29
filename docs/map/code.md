@@ -35,7 +35,7 @@
   `docs/progress.html`.
 - `tools/`: the status and map scripts (see `docs/map/tools.md`).
 - `README.md` (public, honest status), `LICENSE` (GPLv3), `CLAUDE.md` (agent guide), `.gitignore`, `.gitattributes` (LF checkouts, also on Windows),
-  `pyproject.toml` (the editable install).
+  `pyproject.toml` (the package: editable install, wheel and sdist), `MANIFEST.in` (keeps `tests/` out of the sdist).
 - Ignored, never committed: `dl/` (the downloaded Azahar libretro core and MoltenVK), `vendor/` (libretro and Vulkan
   headers), `runs/`, `live-remote-out/` (default output of
   `tools/live_remote.py`; the shots in it belong to whoever ran it), `.pytest_cache/`, `.venv/` (the editable-install venv), `roms/`, `sdmc/`, `build/` (host and
