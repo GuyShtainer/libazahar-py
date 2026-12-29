@@ -88,3 +88,5 @@ runs/d-pytest	test or example output, made again by each run	2026-12-29	never (m
 .claude/worktrees/53-k1	laz-5300: core lane K1	2026-12-29	its patches are taken in
 .claude/worktrees/53-k2	laz-5300: core lane K2	2026-12-29	its patches are taken in
 .claude/worktrees/rel53	laz-5500: the Mac release core and its build tree	2026-12-30	1.16.0 is public
+.claude/worktrees/54-k	laz-5400: core lane	2026-12-30	its patches are taken in
+.claude/worktrees/54-l	laz-5400: library, test app and guide lane	2026-12-30	its branch is taken in

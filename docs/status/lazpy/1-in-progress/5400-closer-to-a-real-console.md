@@ -13,16 +13,18 @@ The same test app ran on a real New 3DS, a real Old 3DS and here, and the number
 so a test can pass here and fail there. This phase takes those away, and offers the console's drawing and SD card times as a setting.
 
 ## Exit gate
-To be set by the phase's plan, after 1.16.0.
+`docs/plans/phase-54.md` section 11.
 
 ## Evidence
 - 2026-12-30 01:18 plan Rev 1 (`runs/p54/phase-54.md`), 01:28 its review (`runs/p54/review.md`): 2 blockers, both in the drawing times; the refusals hold.
   Rev 2 is being written by the planner (aa64c35e6c0a2e238). Settled by main: all of it behind settings that are off in 1.x (`strict`, `times`), the
   service question too; refusals first and able to ship alone, then SD card times, drawing times last with a stop rule; ticks in whole numbers.
 
+- 2026-12-30 01:32 Rev 2 is the approved plan, `docs/plans/phase-54.md`; lanes 54-k (core) and 54-l (library, test app, guide) build it from release-1.16.0, sonnet.
+
 ## Pointers
 - Comparison: `runs/p53/measured/FINDINGS.md`; every row: `compare-new.txt` beside it
-- Plan `runs/p54/phase-54.md` (to docs/plans/ when it is approved), review `runs/p54/review.md`
+- Plan `docs/plans/phase-54.md`, briefs `runs/p54/briefs/`, review `runs/p54/review.md`
 
 ## Lessons and notes
 - 2026-12-29, New 3DS, firmware 11.15.0-47E. The console stops an app at 32 threads, 32 events, 32 mutexes, 8 semaphores and 8 timers; here there is no limit.
