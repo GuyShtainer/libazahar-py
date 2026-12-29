@@ -243,6 +243,10 @@ class Build:
                 given["model"] = settings.model
             if settings.speedup:
                 given["speedup"] = True
+            if settings.strict:
+                given["strict"] = True
+            if settings.times is not None:
+                given["times"] = settings.times
             self._emu = Emulator(settings.app, self.work, **given)
         try:
             scene = play(self._emu, state, steps, frames, look_every, **options)

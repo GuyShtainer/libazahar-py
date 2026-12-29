@@ -22,6 +22,8 @@ Protocol 11: the ``fixed_ids`` and ``leave_links_out`` keys of session.json (``l
 Protocol 12: the ``model`` key of session.json (``live start --model``), and ``model`` in ``status``.
 Protocol 13: the ``symbols``, ``where``, ``poke``, ``inject`` and ``reboot`` ops, and the ``keep_alive`` and
 ``installed`` keys of session.json (``live start --keep --installed``).
+Protocol 14: the ``speedup``, ``strict`` and ``times`` keys of session.json (``live start --speedup --strict
+--times``).
 """
 from __future__ import annotations
 
@@ -35,7 +37,7 @@ from .errors import ArgumentError
 __all__ = ["LIVE_PROTOCOL", "SEARCH_SHOW", "session_protocol", "require", "restart_message", "CAMERA_DIR", "NFC_DIR",
            "copy_name", "folder_digest"]
 
-LIVE_PROTOCOL = 13
+LIVE_PROTOCOL = 14
 SEARCH_SHOW = 200            # the addresses a ``search`` reply lists; the holder keeps them all for ``narrow``
 CAMERA_DIR, NFC_DIR = "camera", "nfc"      # the session folder's copies of pictures and tag files; the recipe names them
 
@@ -46,6 +48,9 @@ def core_flags(text: str) -> str:
                        ("citra_lazpy_3dsx_memory", "--app-memory")):
         if word in text:                    # the core refused the option itself, before the program booted
             return f"{flag} needs core lazpy.10 or newer"
+    for word, flag in (("citra_lazpy_strict", "--strict"), ("citra_lazpy_sd_times", "--times sd")):
+        if word in text:
+            return f"{flag} needs core lazpy.11 or newer"
     for word, flag in (("home='hold'", "--home hold"), ("after_end='stay'", "--stay"), ("net=", "--net"),
                        ("app_memory=", "--app-memory")):
         text = text.replace(word, flag)

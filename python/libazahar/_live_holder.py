@@ -389,6 +389,9 @@ class Holder:
             extra["stereo"] = True
         if cfg.get("model"):
             extra["model"] = cfg["model"]
+        for key in ("speedup", "strict", "times"):
+            if cfg.get(key):
+                extra[key] = cfg[key]
         if cfg.get("mic"):
             extra["mic"] = Path(cfg["mic"])
         if cfg.get("home"):
@@ -520,6 +523,9 @@ class Holder:
                   *(["# stereo: on"] if cfg.get("stereo") else []),
                   # the emulator says which console it is, not the session: a state it began with decides it too
                   *(["# model: old"] if getattr(self.emu, "model", None) == "old" else []),
+                  *(["# speedup: on"] if cfg.get("speedup") else []),
+                  *(["# strict: on"] if cfg.get("strict") else []),
+                  *([f"# times: {cfg['times']}"] if cfg.get("times") else []),
                   *([f"# mic: {cfg['mic']} sha256={_file_sha256(cfg['mic'])}"] if cfg.get("mic") else []),
                   *([f"# username: {cfg['username']}"] if cfg.get("username") is not None else []),
                   *(["# birthday: {:02d}-{:02d}".format(*cfg["birthday"])] if cfg.get("birthday") else []),

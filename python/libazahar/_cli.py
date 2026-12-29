@@ -507,6 +507,10 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         kwargs["model"] = args.model
     if args.speedup:
         kwargs["speedup"] = True
+    if args.strict:
+        kwargs["strict"] = True
+    if args.times is not None:
+        kwargs["times"] = args.times
     if args.mic is not None:
         kwargs["mic"] = args.mic
     if args.home:
@@ -958,6 +962,9 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--model", choices=("old", "new"), help="the console: an Old or a New 3DS (Emulator(model=))")
     run.add_argument("--speedup", action="store_true",
                      help="the fast mode of a New 3DS, for an app that asks for it (Emulator(speedup=True))")
+    run.add_argument("--strict", action="store_true",
+                     help="refuse what a console refuses, as far as USING 10d lists (Emulator(strict=True))")
+    run.add_argument("--times", metavar="NAMES", help="take a console's time for: sd (Emulator(times=))")
     run.add_argument("--stereo", action="store_true",
                      help="render both eyes (side-by-side-full, factor 2): each --shot also saves <prefix>_right.png; touch is accepted in left-eye coordinates (USING 9)")
     run.add_argument("--mic", type=Path, metavar="FILE",

@@ -33,7 +33,7 @@ from ._live_proto import (CAMERA_DIR, LAST_FAILED_MARK, LAST_REFUSED, LIVE_PROTO
                           require as _require_protocol, restart_message, folder_digest)
 from ._live_sd import DEFAULT_LINK_MIN, check_rel, copy_out
 from ._live_spawn import route_name, spawn_holder
-from ._model import MODELS
+from ._model import MODELS, times_of
 from .emulator import APP_MEMORY, NET_MODES, REWIND_LINKS, sd_folder
 from .errors import (ArgumentError, BootError, HostError, HostTimeout, LibAzaharError, SessionEnded, SessionNotFound,
                      SlotTimeout)
@@ -236,7 +236,8 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
           birthday: Optional[Tuple[int, int]] = None, patch: Any = None, mods: Any = None,
           rewind: Any = None, fixed_ids: bool = False, leave_links_out: bool = False,
           model: Optional[str] = None, keep: bool = False, installed: Sequence[Any] = (), after_end: str = "close",
-          net: str = "on", app_memory: Optional[int] = None) -> "LiveSession":
+          net: str = "on", app_memory: Optional[int] = None, speedup: bool = False, strict: bool = False,
+          times: Optional[str] = None) -> "LiveSession":
     """Start a live session ``name`` on ``app`` and return it (after ``ready`` unless ``wait=False``).
 
     ``sd_seed`` is a folder for the SD card; ``sd_files`` ``SRC=REL`` entries always copied (they replace the seed's
@@ -258,7 +259,8 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     ``leave_links_out=True`` places the ``sd_links`` files as ``Emulator(sd_links=)`` does, so never your own file, and
     every ``save_state`` of the session leaves them out (needs ``sd_links`` or a ``state`` that left files out; both
     switches are live protocol 11).
-    ``model`` (``"old"`` or ``"new"`` 3DS) is ``Emulator(model=)`` (live protocol 12).
+    ``model`` (``"old"`` or ``"new"`` 3DS) is ``Emulator(model=)`` (live protocol 12). ``speedup``, ``strict`` and
+    ``times`` are ``Emulator``'s too (live protocol 14).
     ``keep=True`` (``live start --keep``) keeps the session when the program crashes, faults or exits: it then takes
     ``status``, ``reboot``, ``load-state`` and ``stop``. ``installed`` is ``.cia`` files put in the emulated SD before the
     boot (``Emulator(installed=)``; needs ``home``). Both need live protocol 13.
@@ -277,6 +279,12 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
         raise ArgumentError("fault must be die or off")
     if model is not None and model not in MODELS:
         raise ArgumentError("model must be old or new")
+    for given, what in ((speedup, "speedup"), (strict, "strict")):
+        if not isinstance(given, bool):
+            raise ArgumentError(f"{what} must be True or False, got {given!r}")
+    if speedup and model == "old":
+        raise ArgumentError("speedup=True is the fast mode of a New 3DS: an Old 3DS has none")
+    times = ",".join(times_of(times)) or None
     if after_end not in ("close", "stay"):
         raise ArgumentError("after_end must be 'close' or 'stay'")
     if net not in NET_MODES:
@@ -342,7 +350,8 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
                   "mods": str(mods_dir) if mods_dir else None,
                   "mods_sha256": folder_digest(mods_dir) if mods_dir else None, "rewind": rewind_args,
                   "fixed_ids": bool(fixed_ids), "leave_links_out": bool(leave_links_out), "model": model,
-                  "keep_alive": bool(keep), "installed": [str(p) for p in titles]}
+                  "keep_alive": bool(keep), "installed": [str(p) for p in titles], "speedup": speedup, "strict": strict,
+                  "times": times}
         if cheats_src is not None:                  # before the holder boots: the emulator reads the file at boot
             _write_private(folder / CHEATS_COPY, cheats_src.read_bytes())
         if mic_src is not None:                     # the holder's emulator converts it at boot
@@ -369,7 +378,8 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
                [(12, "--model")] * (model is not None) + \
                [(13, "--keep")] * bool(keep) + [(13, "--installed")] * bool(installed) + \
                [(13, "--stay")] * (after_end == "stay") + [(13, "--home hold")] * (home == "hold") + \
-               [(13, "--net")] * (net != "on") + [(13, "--app-memory")] * (app_memory is not None)
+               [(13, "--net")] * (net != "on") + [(13, "--app-memory")] * (app_memory is not None) + \
+               [(14, "--speedup")] * speedup + [(14, "--strict")] * strict + [(14, "--times")] * (times is not None)
     if old_keys and wait:
         try:
             for needed, what in old_keys:                        # a holder of older code ignores these keys: say so
@@ -1551,7 +1561,8 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
                         birthday=parse_birthday(args.birthday), patch=args.patch, mods=args.mods,
                         rewind=_parse_rewind(args.rewind), fixed_ids=args.fixed_ids,
                         leave_links_out=args.leave_links_out, model=args.model, keep=args.keep, installed=args.installed,
-                        after_end="stay" if args.stay else "close", net=args.net, app_memory=args.app_memory)
+                        after_end="stay" if args.stay else "close", net=args.net, app_memory=args.app_memory,
+                        speedup=args.speedup, strict=args.strict, times=args.times)
         return {"ok": True, "exit_code": 0, "op": "start", **{"name": args.name}, **session.ready}
     if verb == "list":
         return {"ok": True, "exit_code": 0, "op": "list",
@@ -1749,6 +1760,9 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--motion", action="store_true", help="let the guest read the motion step's accel and gyro (protocol 4; USING 6b)")
     p.add_argument("--cheats", type=Path, metavar="FILE", help="a Gateway cheat file, copied into the session and placed before boot (USING 14a)")
     p.add_argument("--model", choices=MODELS, help="the console: an Old or a New 3DS (protocol 12)")
+    p.add_argument("--speedup", action="store_true", help="the fast mode of a New 3DS, for an app that asks for it (protocol 14)")
+    p.add_argument("--strict", action="store_true", help="refuse what a console refuses (protocol 14; USING 10d)")
+    p.add_argument("--times", metavar="NAMES", help="take a console's time for: sd (protocol 14; USING 10d)")
     p.add_argument("--stereo", action="store_true", help="also save the right eye of every shot (protocol 5; touch steps use left-eye coordinates; USING 9)")
     p.add_argument("--mic", type=Path, metavar="FILE", help="a WAV the guest hears as the microphone, copied into the session (protocol 5; USING 12c)")
     p.add_argument("--camera", action="append", default=[], metavar="[WHICH=]FILE",
