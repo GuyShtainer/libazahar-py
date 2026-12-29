@@ -1,5 +1,5 @@
 """A3 (docs/plans/phase-53.md): a crash of the guest names type, pc and the first fault. Three boots of the test app with
-its ``abort`` and ``undef`` keys. ``where`` stays None here: function names are filled by the library's own half."""
+its ``abort`` and ``undef`` keys. ``where`` is the function's name, from the app's ELF."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -42,7 +42,7 @@ def test_a_crash_names_type_pc_and_thread(tmp_path):
         print(str(error).splitlines()[0])
         assert error.exception == "Undefined Instruction" and error.thread is not None and error.lr is not None
         assert inside(emu, error.pc, "crash_undef"), hex(error.pc or 0)
-        assert error.fault is None and error.where is None
+        assert error.fault is None and error.where == "crash_undef", error.where
         check_log(emu)
 
 
