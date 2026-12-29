@@ -91,7 +91,7 @@ typedef struct { uint32_t buttons; int32_t touch_x, touch_y, touch_down, circle_
 int azh__input_validate(const int32_t *rec, int32_t n, int32_t frames, char *err, size_t errcap);
 void azh__held_from_record(azh_held *h, const int32_t rec[AZH_INPUT_INTS]);
 void azh__input_set_stereo(int on);                          /* ABI 10: citra_render_3d=side-by-side-full: touch maps into the 800x960 frame, left eye, bottom screen at (40,480) */
-void azh__input_set_home(int on);                            /* citra_lazpy_home=on: button bit 12 is HOME, libretro id 14 (lazpy.4 core) */
+void azh__input_set_home(int on);                            /* citra_lazpy_home=on or hold: button bit 12 is HOME, libretro id 14 (lazpy.4 core) */
 void azh__held_neutral(azh_held *h);                         /* nothing held, accel (0, 0, -1000), gyro 0 */
 /* the libretro sensor query (ABI 8): ids 0-2 accel in g, 3-5 gyro in radians per second (the core converts back to
  * degrees), anything else 0.0. */
@@ -113,7 +113,10 @@ int azh__match_poll_file(azh_matcher *m, const char *path);          /* 1 found,
 /* msg.c */
 enum { AZH_MSG_OTHER = -1 };
 enum { AZH_ACT_NONE = 0, AZH_ACT_BREAK, AZH_ACT_ERROR, AZH_ACT_EXITED, AZH_ACT_EXIT_EXITED, AZH_ACT_EXIT_ERROR };
-typedef struct { int32_t brk, err, exited, err_count; char first[AZH_MSG_MAX]; } azh_msgstate;
+/* err_*: the crash details of the kept message, read from its full text: the exception's name ("" none), PC, LR (0
+ * unknown) and the guest thread's id (-1 unknown) */
+typedef struct { int32_t brk, err, exited, err_count; char first[AZH_MSG_MAX]; char err_type[32]; uint32_t err_pc, err_lr;
+                 int32_t err_tid; } azh_msgstate;
 int azh__msg_status(const char *text);
 int azh__msg_is_break(const char *text);
 /* msg.c: a summary line's msg= text: backslash as two, a quote as backslash-quote, a newline as backslash-n, CR dropped */

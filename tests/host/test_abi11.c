@@ -53,13 +53,13 @@ static void test_surface(void)
 
     check(AZH_ABI_VERSION >= 11, "abi 11");
     check(AZH_MAX_FIELDS == 256, "256 fields");
-    check(export_count() == 62, "62 exports, not %d", export_count());
+    check(export_count() == 68, "68 exports, not %d", export_count());
     for (i = 0; i < sizeof names / sizeof names[0]; i++) {
         check(exported(names[i]), "%s is exported", names[i]);
     }
     check(exported("azh_regs") && exported("azh_watch") && exported("azh_open"), "the older exports stay");
     check(offsetof(azh_result, frame_open) == 364, "frame_open at 364, not %d", (int)offsetof(azh_result, frame_open));
-    check(sizeof(azh_result) == 368, "size_result 368, not %d", (int)sizeof(azh_result));
+    check(sizeof(azh_result) == 416, "size_result 416, not %d", (int)sizeof(azh_result));
     check(sizeof(azh_batch) == 3620, "size_batch 3620, not %d", (int)sizeof(azh_batch));
     check(sizeof(azh_event) == 32, "event is 32 bytes, not %d", (int)sizeof(azh_event));
     check(offsetof(azh_event, data) == 24, "event data at 24");

@@ -33,25 +33,7 @@ CONNECTED = (6, 9)                          # g_uds.status of a host and of a jo
 SPECTATING = 10
 PACKET_TYPE_AT, DATA_PACKET = 4, 1          # in a packet of WirelessResult.packets: where its type is, and the type of app data
 
-# A worker that dies in these tests must not show macOS's "quit unexpectedly" window (rules.md rule 5): the signals of a
-# crash end it with their number as its exit code. faulthandler.enable() puts its own handlers in, so this comes after it.
-NO_POPUP = """import ctypes, faulthandler
-def _quiet(enable=faulthandler.enable):
-    enable()
-    libc = ctypes.CDLL(None)
-    libc.signal.argtypes = [ctypes.c_int, ctypes.c_void_p]
-    for number in (4, 5, 6, 10, 11):
-        libc.signal(number, ctypes.cast(libc._exit, ctypes.c_void_p))
-faulthandler.enable = _quiet
-"""
-
 Folder = Callable[..., Path]
-
-
-@pytest.fixture(autouse=True)
-def _no_crash_popup(monkeypatch: pytest.MonkeyPatch) -> None:
-    if sys.platform != "win32":
-        monkeypatch.setattr(_client, "_WORKER_SNIPPET", NO_POPUP + _client._WORKER_SNIPPET)
 
 
 @pytest.fixture

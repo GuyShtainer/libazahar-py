@@ -144,7 +144,7 @@ def test_resolve_forms():
     for bad in (-1, 1 << 32, True, 1.5, "nope", "main+", "main+x", "9main", "0x100000000", "main+0xFFFFFFFF", ""):
         with pytest.raises(ArgumentError):
             elf.resolve(table, bad)
-    with pytest.raises(ArgumentError, match="unknown or ambiguous symbol nope"):
+    with pytest.raises(ArgumentError, match="no symbol 'nope'"):
         elf.resolve(table, "nope+4")
 
 
@@ -184,7 +184,7 @@ def test_memory_takes_a_symbol_name():
     memory.u32("counter")
     memory.write_u8("counter+1", 7)
     assert [c[1][0] for c in fake.calls] == [0x08000004, 0x08000000, 0x08000000, 0x08000001]
-    with pytest.raises(ArgumentError, match="unknown or ambiguous symbol zip"):
+    with pytest.raises(ArgumentError, match="no symbol 'zip'"):
         memory.read("zip", 4)
     with pytest.raises(ArgumentError):
         Memory(fake).read("counter", 4)         # no resolver: a name is not an address
@@ -251,8 +251,10 @@ def test_watch_entries_take_names(tmp_path):
     words = Emulator._fill_watch(batch, [("counter", 2), (0x10, 1), ("main+4", 3)], 1, emu._address)
     assert words == [2, 1, 3]
     assert [batch.watch[i].addr for i in range(3)] == [0x08000000, 0x10, 0x100004]
-    with pytest.raises(ArgumentError, match=r"watch entry \('zip', 1\): unknown or ambiguous symbol zip"):
+    with pytest.raises(ArgumentError, match=r"watch entry \('zip', 1\): no symbol 'zip'"):
         Emulator._fill_watch(_abi.Batch(), [("zip", 1)], 1, emu._address)
+    with pytest.raises(ArgumentError, match="symbol 'amb' exists 2 times: 0x00600000, 0x00700000; give the address"):
+        Emulator._fill_watch(_abi.Batch(), [("amb", 1)], 1, emu._address)     # through the read-only symbol view
     with pytest.raises(ArgumentError):
         Emulator._fill_watch(_abi.Batch(), [("counter", 1)], 1)
     with pytest.raises(ArgumentError):

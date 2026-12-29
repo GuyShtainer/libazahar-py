@@ -48,3 +48,8 @@ old lazpy_net_state
 0042 lazpy_draw_list
 0043 lazpy_cover_watch
 0044 lazpy_busy
+0049 lazpy_app_events
+0049 lazpy_running
+0049 lazpy_home_resume
+0049 lazpy_home_close
+0049 lazpy_net_mode

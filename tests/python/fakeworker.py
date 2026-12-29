@@ -1,6 +1,6 @@
 """A stand-in worker for the ``_client.py`` tests. Run as: fakeworker.py <mode> <fd> <map> <pkg_parent>.
 
-Modes: ok, p20, exit10, exit11, segv, hang, eof, die_at_start. It speaks the real protocol (hello first, then
+Modes: crashworker (the real worker loop with two ops that crash it), ok, p20, exit10, exit11, segv, hang, eof, die_at_start. It speaks the real protocol (hello first, then
 (op, args) requests, replies ("ok", payload)) and keeps a small ``host.map`` at the real offsets.
 """
 import json
@@ -141,7 +141,26 @@ def scripted(view, op, args):
     return "ok", None
 
 
+def crash_worker():
+    """The real ``_worker.main`` with the real host library and no core. First a C exit handler on the crash signals:
+    no run of this opens a crash window, whatever the worker installs after it is broken or not."""
+    import ctypes
+
+    from libazahar import _worker
+
+    libc = ctypes.CDLL(None)
+    libc.signal.argtypes = [ctypes.c_int, ctypes.c_void_p]
+    for number in (signal.SIGILL, signal.SIGTRAP, signal.SIGABRT, signal.SIGFPE, signal.SIGBUS, signal.SIGSEGV):
+        libc.signal(number, ctypes.cast(libc._exit, ctypes.c_void_p))
+    _worker._OPS["poke"] = lambda lib, args: ctypes.memset(args[0], 0, 1)
+    _worker._OPS["sigbus"] = lambda lib, args: os.kill(os.getpid(), signal.SIGBUS) or time.sleep(30)
+    del sys.argv[3:]                    # the worker reads argv[3] as its slot's lock fd
+    return _worker.main(FD)
+
+
 def main():
+    if MODE == "crashworker":
+        sys.exit(crash_worker())
     if MODE == "die_at_start":
         os._exit(3)
     view = open_map()

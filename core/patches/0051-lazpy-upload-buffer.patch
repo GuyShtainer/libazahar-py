@@ -1,0 +1,52 @@
+libazahar-py patch 0051: the Vulkan renderer's upload buffer was 512 MB of mapped, written memory in every copy. At the
+console's own size it is now 64 MB, room for the largest guest texture twice over; with custom
+textures or a resolution factor other than 1 it stays 512 MB. No serialize function changes.
+Licensed GPLv2 or later.
+Applies on the file after 0010 with fuzz 0.
+
+--- a/src/video_core/renderer_vulkan/vk_texture_runtime.cpp
++++ b/src/video_core/renderer_vulkan/vk_texture_runtime.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: depth and stencil surfaces always carry attachment stages and access, and depth-stencil surfaces the compute stage, in their barriers. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: patch 0051 (a smaller upload buffer). Licensed GPLv2 or later, as this file.
+ 
+ #include "video_core/renderer_vulkan/vk_texture_runtime.h"
+ 
+@@ -21,6 +22,7 @@
+ #include "common/literals.h"
+ #include "common/microprofile.h"
+ #include "common/scope_exit.h"
++#include "common/settings.h"
+ #include "video_core/custom_textures/material.h"
+ #include "video_core/rasterizer_cache/texture_codec.h"
+ #include "video_core/rasterizer_cache/utils.h"
+@@ -161,6 +163,18 @@
+ 
+ constexpr u64 UPLOAD_BUFFER_SIZE = 512_MiB;
+ constexpr u64 DOWNLOAD_BUFFER_SIZE = 16_MiB;
++
++// libazahar-py (patch 0051): the upload buffer is mapped and written, so it is memory the process really holds. A guest
++// texture at its own size is at most 1024x1024 RGBA8, a cube with all its levels under 32 MiB: 64 MiB takes any of them.
++// Custom textures and a resolution factor other than 1 can ask for more and keep the old size. Read once, when the
++// renderer starts, which is when our frontends have set every option.
++constexpr u64 NATIVE_UPLOAD_BUFFER_SIZE = 64_MiB;
++
++u64 UploadBufferSize() {
++    const bool native = !Settings::values.custom_textures.GetValue() &&
++                        Settings::values.resolution_factor.GetValue() == 1;
++    return native ? NATIVE_UPLOAD_BUFFER_SIZE : UPLOAD_BUFFER_SIZE;
++}
+ 
+ } // Anonymous namespace
+ 
+@@ -287,7 +301,7 @@
+                                u32 num_swapchain_images_)
+     : instance{instance}, scheduler{scheduler}, renderpass_cache{renderpass_cache},
+       blit_helper{instance, scheduler, renderpass_cache, update_queue},
+-      upload_buffer{instance, scheduler, vk::BufferUsageFlagBits::eTransferSrc, UPLOAD_BUFFER_SIZE,
++      upload_buffer{instance, scheduler, vk::BufferUsageFlagBits::eTransferSrc, UploadBufferSize(),
+                     BufferType::Upload},
+       download_buffer{instance, scheduler,
+                       vk::BufferUsageFlagBits::eTransferDst |

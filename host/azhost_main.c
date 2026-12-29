@@ -594,11 +594,11 @@ static int open_and_configure(args_t *a)
 
 static const char *stop_name(int32_t reason)
 {
-    static const char *const names[11] = { "frames", "sd_text", "debug_text", "guest_break", "guest_exited",
-                                           "guest_error", "wall_limit", "fault", "breakpoint",
-                                           "watchpoint", "thread_switch" };
+    static const char *const names[] = { "frames", "sd_text", "debug_text", "guest_break", "guest_exited",
+                                         "guest_error", "wall_limit", "fault", "breakpoint",
+                                         "watchpoint", "thread_switch", "app_ended", "app_crashed" };
 
-    return (reason >= 0 && reason < 11) ? names[reason] : "unknown";
+    return (reason >= 0 && reason < (int32_t)(sizeof names / sizeof names[0])) ? names[reason] : "unknown";
 }
 
 /* "last <j>: <last complete line of <sys>/Azahar/sdmc/REL>" */
@@ -756,6 +756,9 @@ int main(int argc, char **argv)
     if (rc != AZH_OK) {
         return rc;
     }
+    /* a crash exits 128 + signal with its place on stderr and no system crash window; LAZ_CRASH_REPORT=1 keeps the window */
+    (void)azh_crash_quiet(2, 0);
+    (void)azh_crash_quiet(2, 1);
     rc = run_it(&a);
     if (rc == AZH_OK) {
         code = guest_exit;

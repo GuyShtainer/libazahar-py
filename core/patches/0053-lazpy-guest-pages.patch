@@ -1,0 +1,137 @@
+libazahar-py patch 0053: guest memory (FCRAM, VRAM, the extra New 3DS memory, DSP memory) is taken from the system as
+zeroed pages (mmap, VirtualAlloc) and no longer a written array, so a copy holds only the pages the program wrote. A
+state load gives the pages back at the same address first and leaves all-zero pages unwritten (macOS, Linux; on Windows
+everything is written, as before). The state's bytes are unchanged. Licensed GPLv2 or later.
+Applies on the file after 0020 with fuzz 0.
+
+--- a/src/core/memory.cpp
++++ b/src/core/memory.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: calls g_fault_hook for unmapped CPU loads and stores (never code fetches), calls g_watch_hook for CPU loads and stores on watchpoint pages, advances past unmapped pages when registering a watchpoint and backs GetPointer on watchpoint pages (patch 0020). Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: patch 0053 (guest memory is pages from the system; a state load leaves all-zero pages unwritten). Licensed GPLv2 or later, as this file.
+ 
+ #include <array>
+ #include <csignal>
+@@ -30,6 +31,12 @@
+ #include "video_core/gpu.h"
+ #include "video_core/renderer_base.h"
+ 
++#ifdef _WIN32
++#include <windows.h>
++#else
++#include <sys/mman.h>
++#endif
++
+ SERIALIZE_EXPORT_IMPL(Memory::MemorySystem::BackingMemImpl<Memory::Region::FCRAM>)
+ SERIALIZE_EXPORT_IMPL(Memory::MemorySystem::BackingMemImpl<Memory::Region::VRAM>)
+ SERIALIZE_EXPORT_IMPL(Memory::MemorySystem::BackingMemImpl<Memory::Region::DSP>)
+@@ -99,14 +106,84 @@
+     }
+ };
+ 
++// libazahar-py (patch 0053): one block of guest memory, taken from the system as zeroed pages, so that only the pages
++// the guest has written use memory of the host. Its address never changes (the JIT holds it).
++class GuestPages {
++public:
++    explicit GuestPages(std::size_t size_) : size{size_} {
++#ifdef _WIN32
++        data = static_cast<u8*>(VirtualAlloc(nullptr, size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
++        ASSERT_MSG(data != nullptr, "no memory for the guest");
++#else
++        void* const map = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
++        ASSERT_MSG(map != MAP_FAILED, "no memory for the guest");
++        data = static_cast<u8*>(map);
++#endif
++    }
++
++    ~GuestPages() {
++#ifdef _WIN32
++        VirtualFree(data, 0, MEM_RELEASE);
++#else
++        munmap(data, size);
++#endif
++    }
++
++    GuestPages(const GuestPages&) = delete;
++    GuestPages& operator=(const GuestPages&) = delete;
++
++    u8* get() const {
++        return data;
++    }
++
++    /// The bytes of a binary object in a state: the first `count` bytes of the block, as before this patch.
++    template <class Archive>
++    void Serialize(Archive& ar, std::size_t count) {
++        if constexpr (Archive::is_loading::value) {
++            Load(ar, count);
++        } else {
++            ar& boost::serialization::make_binary_object(data, count);
++        }
++    }
++
++private:
++    template <class Archive>
++    void Load(Archive& ar, std::size_t count) {
++        if (count == 0) {
++            return;
++        }
++        // Where the old pages can be given back and read as zero again, an all-zero page is not written. macOS does not
++        // zero on MADV_DONTNEED, so the range is mapped anew at the same address.
++#if defined(__APPLE__)
++        const bool zeroed = mmap(data, count, PROT_READ | PROT_WRITE,
++                                 MAP_PRIVATE | MAP_ANON | MAP_FIXED, -1, 0) == data;
++        ASSERT_MSG(zeroed, "no memory for the guest");
++#elif defined(__linux__)
++        const bool zeroed = madvise(data, count, MADV_DONTNEED) == 0;
++#else
++        const bool zeroed = false;
++#endif
++        std::array<u8, 0x4000> page;
++        for (std::size_t offset = 0; offset < count; offset += page.size()) {
++            const std::size_t length = std::min(page.size(), count - offset);
++            ar.load_binary(page.data(), length);
++            const bool empty = page[0] == 0 && std::memcmp(page.data(), page.data() + 1, length - 1) == 0;
++            if (!zeroed || !empty) {
++                std::memcpy(data + offset, page.data(), length);
++            }
++        }
++    }
++
++    u8* data{};
++    std::size_t size{};
++};
++
+ class MemorySystem::Impl {
+ public:
+-    // Visual Studio would try to allocate these on compile time
+-    // if they are std::array which would exceed the memory limit.
+-    std::unique_ptr<u8[]> fcram = std::make_unique<u8[]>(Memory::FCRAM_N3DS_SIZE);
+-    std::unique_ptr<u8[]> vram = std::make_unique<u8[]>(Memory::VRAM_SIZE);
+-    std::unique_ptr<u8[]> n3ds_extra_ram = std::make_unique<u8[]>(Memory::N3DS_EXTRA_RAM_SIZE);
+-    std::unique_ptr<u8[]> dsp_ram = std::make_unique<u8[]>(Memory::DSP_RAM_SIZE);
++    GuestPages fcram{Memory::FCRAM_N3DS_SIZE};
++    GuestPages vram{Memory::VRAM_SIZE};
++    GuestPages n3ds_extra_ram{Memory::N3DS_EXTRA_RAM_SIZE};
++    GuestPages dsp_ram{Memory::DSP_RAM_SIZE};
+ 
+     Core::System& system;
+     std::shared_ptr<PageTable> current_page_table = nullptr;
+@@ -350,12 +427,10 @@
+     void serialize(Archive& ar, const unsigned int file_version) {
+         bool save_n3ds_ram = Settings::values.is_new_3ds.GetValue();
+         ar & save_n3ds_ram;
+-        ar& boost::serialization::make_binary_object(vram.get(), Memory::VRAM_SIZE);
+-        ar& boost::serialization::make_binary_object(
+-            fcram.get(), save_n3ds_ram ? Memory::FCRAM_N3DS_SIZE : Memory::FCRAM_SIZE);
+-        ar& boost::serialization::make_binary_object(
+-            n3ds_extra_ram.get(), save_n3ds_ram ? Memory::N3DS_EXTRA_RAM_SIZE : 0);
+-        ar& boost::serialization::make_binary_object(dsp_ram.get(), Memory::DSP_RAM_SIZE);
++        vram.Serialize(ar, Memory::VRAM_SIZE);
++        fcram.Serialize(ar, save_n3ds_ram ? Memory::FCRAM_N3DS_SIZE : Memory::FCRAM_SIZE);
++        n3ds_extra_ram.Serialize(ar, save_n3ds_ram ? Memory::N3DS_EXTRA_RAM_SIZE : 0);
++        dsp_ram.Serialize(ar, Memory::DSP_RAM_SIZE);
+         ar & cache_marker;
+         ar & page_table_list;
+         // dsp is set from Core::System at startup

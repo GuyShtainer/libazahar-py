@@ -27,7 +27,7 @@ import pytest
 import testapp_log
 from conftest import _missing
 from dsp_component import write_component
-from libazahar import Emulator, NeedsLazpyCore, Rewind, _client, elf
+from libazahar import Emulator, NeedsLazpyCore, Rewind, elf
 
 pytestmark = pytest.mark.slow
 
@@ -47,19 +47,6 @@ VRAM_LAST = 0x185FFFFF
 FACES = {face: bytes.fromhex(word) * 64 for face, word in enumerate(      # +X -X +Y -Y +Z -Z, 8x8, bytes A B G R
     ("ff0000ff", "ff00ff00", "ffff0000", "ff00ffff", "ffff00ff", "ffffff00"), start=1)}
 TOP_VIEWPORT = (0, 0, 240, 400)                                 # the 3D scene's: the top screen, lying on its side
-
-# rule of a run that may crash on purpose: the worker, which loads the core, ends quietly with the signal's number
-_QUIET = """import ctypes, faulthandler
-_enable = faulthandler.enable
-def _quiet(*args, **kwargs):
-    _enable(*args, **kwargs)
-    libc = ctypes.CDLL(None)
-    libc.signal.argtypes = [ctypes.c_int, ctypes.c_void_p]
-    for number in (4, 5, 6, 10, 11):
-        libc.signal(number, ctypes.cast(libc._exit, ctypes.c_void_p))
-faulthandler.enable = _quiet
-"""
-
 
 class Got:
     """What a row's one boot saw: values by name, and the text of each step that raised."""
@@ -117,10 +104,7 @@ def _work(row: str) -> Path:
 
 
 def _boot(app: Path, work: Path, core: Path, **kwargs: Any) -> Emulator:
-    with pytest.MonkeyPatch.context() as patch:
-        if FAULT and os.name == "posix":
-            patch.setattr(_client, "_WORKER_SNIPPET", _QUIET + _client._WORKER_SNIPPET)
-        return Emulator(app, work, core=core, elf=app.with_suffix(".elf"), **kwargs)
+    return Emulator(app, work, core=core, elf=app.with_suffix(".elf"), **kwargs)
 
 
 def _seed(work: Path, **keys: object) -> Path:

@@ -27,10 +27,18 @@ uint32_t bp_spin(uint32_t n);   // ~6 instructions an iteration; a long run of t
 
 extern volatile uint32_t watch_word;  // stored at frame 150 (0xC0FFEE00 + frame), read back at frame 160
 
+// The crash and hang targets (keys abort, undef, spin), global and never inlined so a debugger can name them.
+uint32_t crash_abort(void);   // one read of address 0
+void crash_undef(void);       // one undefined instruction
+void spin_forever(void);      // never returns
+
 // Called once after the control file is parsed: home 1/2, bp 2 and sys need setup (0 = off).
 void hooks_init(uint32_t home, uint32_t bp, uint32_t sys);
 // Called every frame f when any of the four keys is on (it also keeps the frame number for the APT hook's lines).
 void hooks_frame(uint32_t f, uint32_t home, uint32_t bp, uint32_t watch);
+// Keys abort, undef, spin and jump at frame f; nothing when none is set. jump= asks APT for the jump itself; the system
+// then replaces the app.
+void hooks_fault(uint32_t f);
 // load=N: N thousand rounds of plain arithmetic, the result kept so the compiler cannot drop them.
 void hooks_load(uint32_t thousands);
 // Stop the core-1 thread and drop the apt hook. Safe when nothing was started.

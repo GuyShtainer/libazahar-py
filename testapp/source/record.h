@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 #define LAZ_RECORD_MAGIC 0x4C415A52u  // "LAZR"
-#define LAZ_LOG_LINE_MAX 256
+#define LAZ_LOG_LINE_MAX 320  // the start line with every hook key fits
 #define LAZ_KBD_TEXT_MAX 60
 
 // Offsets (step G reads them): magic 0, frame 4, vblank 8, keys 12, tx 16, ty 18, cx 20, cy 22, tick 24.
@@ -52,6 +52,10 @@ int record_fmt_kbd(char *buf, size_t cap, uint32_t frame, int button, const char
 // first, last: PCM16 samples; n: how many samples of the data area are non-zero; off: micGetLastSampleOffset().
 int record_fmt_mic(char *buf, size_t cap, uint32_t frame, uint32_t off, int first, int last, uint32_t n);
 int record_fmt_motion(char *buf, size_t cap, uint32_t frame, int ax, int ay, int az, int gx, int gy, int gz);
+
+// Key "irrst": the result of irrstInit(), then per frame what ir:rst reads (only when that result is success).
+int record_fmt_irrst_start(char *buf, size_t cap, uint32_t rc);                                       // "irrst rc=8hex"
+int record_fmt_irrst(char *buf, size_t cap, uint32_t frame, int zl, int zr, int cx, int cy);
 
 // Phase 13 hook lines (laz-1300). Written only when their control key is set.
 int record_fmt_home_rejected(char *buf, size_t cap, uint32_t frame);          // "home_rejected=1 frame=N"

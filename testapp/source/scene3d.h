@@ -7,8 +7,8 @@
 
 // Start citro3d and citro2d, create both screen targets and load the shader. Returns 0 on success.
 // stereo = 1 also creates the right-eye top target; cube = 1 also makes the cube-mapped quad (cube.h),
-// view = 1 the texture and depth quads (textures.h).
-int scene3d_init(int stereo, int cube, int view);
+// view = 1 the texture and depth quads (textures.h); uploads = N the N textures of uploads.h.
+int scene3d_init(int stereo, int cube, int view, uint32_t uploads);
 // Wait for the VBlank and open the frame (C3D_FrameBegin with SYNCDRAW, which blocks and cannot fail).
 void scene3d_begin(void);
 // citro3d's VBlank counter (our `v` in 3D mode).

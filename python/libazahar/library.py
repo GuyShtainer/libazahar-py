@@ -49,7 +49,7 @@ _HEADER = re.compile(r"\s*\[(.+)\]")
 _LEFT_OUT_OF_SUMS = frozenset(_SYSTEM_FILES) | {".ds_store"}
 # what a state folder may hold; a folder with anything else is somebody else's and is never replaced
 _PARTS = frozenset({"state", "state.sd", "state.meta", "state.links", "state.png", "state.png.tmp", "state.links.tmp",
-                    "state.tmp", "state.sd.old", "state.sd.tmp", "state.meta.tmp", "record.json"}) | _LEFT_OUT_OF_SUMS
+                    "state.tmp", "state.sd.old", "state.sd.tmp", "state.meta.tmp", "state.title", "record.json"}) | _LEFT_OUT_OF_SUMS
 _ON_WINDOWS = sys.platform == "win32"
 _SUMS = _links.Store(Path("."))      # only its sha(): sums by path for the life of the process (plan 4.2, "once")
 

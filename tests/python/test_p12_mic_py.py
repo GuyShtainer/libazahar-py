@@ -132,6 +132,8 @@ class MicClient:
         pass
 
     def request(self, op, args, wait, frame_before=0):
+        if op == "running":                      # every boot asks it; not what these tests count
+            return "ok", None
         self.calls.append((op, args))
         if op == "start":
             return "ok", {"is_lazpy_core": 1}

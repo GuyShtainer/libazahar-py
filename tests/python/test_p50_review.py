@@ -126,7 +126,7 @@ def test_pins_of_a_release_that_is_not_public_yet(tmp_path: Path, monkeypatch: A
     url = f"{mkpins.RELEASES}/download/v9/a.zip"
     monkeypatch.setattr(mkpins, "pins_from_fetch", lambda text: {"systems": {"x": {"core": {
         "url": url, "sha256": hashlib.sha256(b"abc").hexdigest()}}}})
-    for name in ("tools/fetch.sh", "host/options-default.txt", "core/options-lazpy.txt"):
+    for name in ("tools/fetch.sh", "host/options-default.txt", "core/options-lazpy.txt", "docs/AGENTS.md"):
         (tmp_path / name).parent.mkdir(exist_ok=True)
         (tmp_path / name).write_text("")
     mkpins.write(tmp_path, staged)

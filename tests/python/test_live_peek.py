@@ -51,7 +51,7 @@ def test_peek_by_address_and_by_symbol(cli, elf_file: Path) -> None:
 
 def test_peek_errors_are_exit_2_and_the_session_lives(cli, elf_file: Path) -> None:
     cli("live", "start", "p2", cli.app, "--elf", elf_file)
-    for args, text in ((("nosuch", 4), "unknown or ambiguous symbol nosuch"),
+    for args, text in ((("nosuch", 4), "no symbol 'nosuch'"),
                        ((f"{BASE:#x}", 0), "is not 1 or more"),
                        ((f"{BASE:#x}", 4097), "is over 4096"),
                        (("0x20000000", 4), "unmapped"),
@@ -88,7 +88,7 @@ def test_start_resolves_watch_before_boot_and_stores_it(cli, elf_file: Path) -> 
 
 @pytest.mark.parametrize("flags,text", [
     (("--watch", "pos:8"), "needs --elf"),                                  # a symbol without --elf
-    (("--elf", "ELF", "--watch", "nosuch:8"), "unknown or ambiguous symbol nosuch"),
+    (("--elf", "ELF", "--watch", "nosuch:8"), "no symbol 'nosuch'"),
     (("--elf", "ELF", "--watch", "pos:0"), "BYTES must be a decimal number 1..4096"),
     (("--elf", "ELF", "--watch", "pos:4097"), "BYTES must be a decimal number 1..4096"),
     (("--elf", "ELF", "--watch", "pos"), "expected TARGET:BYTES"),

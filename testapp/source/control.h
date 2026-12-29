@@ -8,6 +8,7 @@
 #define LAZ_CONTROL_MAX_LINES 16
 #define LAZ_CONTROL_MAX_LINE_BYTES 64
 #define LAZ_ROOMS_MAX 8u
+#define LAZ_UPLOADS_MAX 16u
 
 typedef struct {
     int mode3d;            // 0 = 2d (default), 1 = 3d
@@ -35,6 +36,13 @@ typedef struct {
     uint32_t rooms;        // 0 = off; N = draw=2d shows N rooms, A opens the next one 400 frames after entering (laz-4100)
     uint32_t load;         // 0 = off; N = N thousand rounds of plain arithmetic every frame
     uint32_t fast;         // 0 = off; 1 = osSetSpeedupEnable(true) at start
+    uint32_t abort_at;     // abort=F, 0 = off: at frame F one read of address 0 (crash_abort)
+    uint32_t undef_at;     // undef=F, 0 = off: at frame F an undefined instruction (crash_undef), after the read
+    uint32_t spin_at;      // spin=F, 0 = off: at frame F the main thread loops for ever (spin_forever)
+    uint32_t uploads;      // uploads=N, 0 = off: N changed 512x512 textures every frame; turns draw=3d on
+    uint32_t irrst;        // irrst=1: call irrstInit() and log what ir:rst reads each frame (ZL, ZR, C-stick)
+    uint32_t jump_at;      // jump=F:TITLEID, 0 = off: at frame F the app asks APT to jump to that title
+    uint64_t jump_title;   // that title's id, 0 when jump_at is 0
     uint32_t error_count;  // number of bad lines (recorded in error_line)
     uint32_t error_line[LAZ_CONTROL_MAX_LINES + 1];  // 1-based line numbers
 } laz_control;
@@ -50,7 +58,7 @@ uint32_t control_parse(const char *text, uint32_t len, laz_control *ctl);
 // The `ctl` of the last control_parse, NULL before the first: hooks.c reads the keys main.c does not hand it.
 const laz_control *control_last(void);
 
-// The enabled hook keys of `ctl` as a comma list in fixed order (cheatword,kbd,motion,stereo,mic,home,bp,watch,sys,sys_refuse,sys_allow_at,cube,view,busy,badcall,hang,rooms,load,fast) into buf;
+// The enabled hook keys of `ctl` as a comma list in fixed order (cheatword,kbd,motion,stereo,mic,home,bp,watch,sys,sys_refuse,sys_allow_at,cube,view,busy,badcall,hang,rooms,load,fast,abort,undef,spin,uploads,irrst,jump) into buf;
 // "" when none. Returns the length, or 0 when buf is NULL or cap is too small (buf then holds "" if cap > 0).
 uint32_t control_hooks(const laz_control *ctl, char *buf, uint32_t cap);
 

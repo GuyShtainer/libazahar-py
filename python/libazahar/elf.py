@@ -6,15 +6,17 @@ and size is checked against the file before a slice is taken. Every refusal is a
 """
 from __future__ import annotations
 
+import bisect
+import difflib
 import re
 import struct
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Mapping, Tuple, Union
+from typing import Dict, List, Mapping, Optional, Tuple, Union
 
 from .errors import ArgumentError
 
-__all__ = ["Symbol", "symbols", "resolve"]
+__all__ = ["Symbol", "SymbolTable", "symbols", "resolve", "function_at"]
 
 _TOP = 1 << 32
 _EHDR = struct.Struct("<16sHHIIIIIHHHHHH")        # the 52-byte ELF32 header
@@ -42,6 +44,51 @@ class Symbol:
     size: int
     kind: str
     thumb: bool
+
+
+class SymbolTable(Dict[str, Symbol]):
+    """``{name: Symbol}`` of an ELF, with what the dict leaves out: ``ambiguous`` (name: one Symbol per address, for a
+    name that means several places) and ``functions`` (every function by address, for ``function_at``)."""
+
+    def __init__(self, picked: Mapping[str, Symbol], ambiguous: Mapping[str, List[Symbol]],
+                 functions: List[Symbol]) -> None:
+        super().__init__(picked)
+        self.ambiguous = dict(ambiguous)
+        self.functions = sorted(functions, key=lambda symbol: (symbol.addr, symbol.size, symbol.name))
+        self.starts = [symbol.addr for symbol in self.functions]
+
+    def copy(self) -> "SymbolTable":            # a read-only view (``Emulator.symbols``) reaches the extras this way
+        return SymbolTable(self, self.ambiguous, self.functions)
+
+
+def function_at(table: Mapping[str, Symbol], addr: int) -> Optional[str]:
+    """The name of the function that holds ``addr`` (bit 0 ignored); None outside every function or without a table.
+    A function with no size in the ELF reaches to the next one."""
+    functions = getattr(table, "functions", None)
+    if not functions:
+        return None
+    addr &= ~1
+    index = bisect.bisect_right(table.starts, addr) - 1          # type: ignore[attr-defined]
+    if index < 0:
+        return None
+    symbol = functions[index]
+    if symbol.size and addr >= symbol.addr + symbol.size:
+        return None
+    return symbol.name
+
+
+def _no_symbol(table: Mapping[str, Symbol], name: str) -> str:
+    """The text for a name ``resolve`` cannot give one address: it exists several times, or not at all."""
+    extra = table if hasattr(table, "ambiguous") else getattr(table, "copy", dict)()
+    ambiguous = getattr(extra, "ambiguous", {})
+    if name in ambiguous:
+        places = ", ".join(f"0x{symbol.addr:08x}" for symbol in ambiguous[name])
+        return f"symbol '{name}' exists {len(ambiguous[name])} times: {places}; give the address"
+    names = list(table) + list(ambiguous)
+    close = difflib.get_close_matches(name, names, n=3, cutoff=0.6)
+    close += sorted(n for n in names if n.startswith(name) and n not in close)[:3 - len(close)]
+    near = f"; near: {', '.join(sorted(close))}" if close else ""
+    return f"no symbol '{name}'{near}"
 
 
 class NoSymbolTable(ArgumentError):
@@ -118,7 +165,17 @@ def _parse(data: bytes, path: object) -> Dict[str, Symbol]:
         thumb = kind == "func" and bool(value & 1)
         symbol = Symbol(name, value & ~1 if thumb else value, size, kind, thumb)
         found.setdefault(name, []).append((info >> 4, symbol))
-    return {name: pick for name, pick in ((n, _pick(entries)) for n, entries in found.items()) if pick is not None}
+    picked: Dict[str, Symbol] = {}
+    ambiguous: Dict[str, List[Symbol]] = {}
+    for name, entries in found.items():
+        pick = _pick(entries)
+        if pick is not None:
+            picked[name] = pick
+        else:
+            by_addr = {symbol.addr: symbol for _bind, symbol in entries}
+            ambiguous[name] = [by_addr[addr] for addr in sorted(by_addr)]
+    functions = [symbol for entries in found.values() for _bind, symbol in entries if symbol.kind == "func"]
+    return SymbolTable(picked, ambiguous, functions)
 
 
 def _pick(entries: List[Tuple[int, Symbol]]) -> Union[Symbol, None]:
@@ -160,7 +217,7 @@ def _number(text: str) -> int:
 def resolve(table: Mapping[str, Symbol], spec: Union[int, str]) -> int:
     """A guest address from ``spec``: an ``int`` as is, or a ``str`` ``0x...``/decimal address, or ``NAME`` or
     ``NAME+OFFSET`` looked up in ``table`` (OFFSET decimal or ``0x`` hex). The result is 0..0xFFFFFFFF; anything else
-    raises ``ArgumentError`` ("unknown or ambiguous symbol NAME" for a name that is not in the table)."""
+    raises ``ArgumentError`` ("no symbol 'NAME'; near: ..." or "symbol 'NAME' exists N times: ...")."""
     if isinstance(spec, bool) or not isinstance(spec, (int, str)):
         raise ArgumentError(f"an address is an integer or a string, not {spec!r}")
     if isinstance(spec, str):
@@ -176,7 +233,7 @@ def resolve(table: Mapping[str, Symbol], spec: Union[int, str]) -> int:
     name, offset = match.group(1), _number(match.group(2)) if match.group(2) else 0
     symbol = table.get(name)
     if symbol is None:
-        raise ArgumentError(f"unknown or ambiguous symbol {name}")
+        raise ArgumentError(_no_symbol(table, name))
     if offset >= _TOP or symbol.addr + offset >= _TOP:
         raise ArgumentError(f"{spec!r} passes the end of the 4 GiB address space")
     return symbol.addr + offset

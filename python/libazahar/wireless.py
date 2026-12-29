@@ -21,9 +21,9 @@ from . import _abi, _slots
 from . import _net_router as router
 from ._client import Wait
 from .emulator import MAX_FRAMES, Emulator, _Group, _index, _seconds
-from .errors import ArgumentError, GuestError, HostError, LibAzaharError, NeedsLazpyCore, StateError
+from .errors import ArgumentError, HostError, LibAzaharError, NeedsLazpyCore, StateError
 from .inputs import Item, fold, held_after
-from .results import Shot
+from .results import AppEvent, Crash, Shot
 
 __all__ = ["Wireless", "WirelessResult"]
 
@@ -43,7 +43,9 @@ class WirelessResult:
     """What one ``Wireless.run`` did.
 
     ``frames`` counts whole steps only. ``stopped_by`` is ``"frames"`` when all of them ran, else the reason of the copy whose
-    index is ``stopped`` (``"breakpoint"``, ``"watchpoint"`` or ``"guest_exited"``; the lowest index when two stopped).
+    index is ``stopped`` (``"breakpoint"``, ``"watchpoint"``, ``"guest_exited"``, or with ``after_end="stay"``
+    ``"app_ended"`` or ``"app_crashed"``; the lowest index when two stopped). ``crash`` is that copy's crash, if any, and
+    ``events[copy]`` what happened to each copy's program in this call, as in ``RunResult.events``.
     ``packets`` is every packet handed over in this call, in delivery order: ``(frame, copy, packet bytes)``, the frame
     counted in this call and ``copy`` the sender's index. ``shots[copy][frame]`` is the Shot of a frame of this call."""
 
@@ -52,6 +54,8 @@ class WirelessResult:
     stopped: Optional[int]
     packets: Tuple[Tuple[int, int, bytes], ...] = field(repr=False)
     shots: Dict[Emulator, Dict[int, Shot]]
+    events: Dict[Emulator, Tuple[AppEvent, ...]] = field(default_factory=dict)
+    crash: Optional[Crash] = None
 
 
 @dataclass
@@ -86,10 +90,12 @@ class _Copy:
 
 @dataclass(frozen=True)
 class _Part:
-    """What one batch of one copy gave: how it ended, and its shots by frame of the step."""
+    """What one batch of one copy gave: how it ended, its shots by frame of the step, its events and its crash."""
 
     stopped_by: str
     shots: Dict[int, Shot]
+    events: Tuple[AppEvent, ...] = ()
+    crash: Optional[Crash] = None
 
 
 def _run_part(copy: _Copy, length: int, wait: Wait) -> _Part:
@@ -117,7 +123,8 @@ def _run_part(copy: _Copy, length: int, wait: Wait) -> _Part:
         emu.close()
         return _Part(GUEST_EXITED, {})
     raw, sent = payload
-    result = emu._result(_abi.Result.from_buffer_copy(raw), shot_frames, before)
+    raw_result = _abi.Result.from_buffer_copy(raw)
+    result = emu._result(raw_result, shot_frames, before)
     emu._held = held_after(records, result.frames + result.frame_open, held)
     copy.fed = max(copy.fed, done + result.frames + result.frame_open)
     if not frame_open:
@@ -125,11 +132,15 @@ def _run_part(copy: _Copy, length: int, wait: Wait) -> _Part:
     known = len(copy.sent)
     copy.sent += [replace(packet, frame=done + packet.frame, order=known + packet.order)
                   for packet in router.parse(copy.index, sent)]
+    events = emu._take_events() if raw_result.app_events > 0 else ()
+    if result.stopped_by in ("guest_error", "app_crashed"):
+        emu._crashed = True
     if result.stopped_by == "guest_error":
-        raise emu._client.annotate(GuestError(result.message or "the guest stopped with a fatal error", result))
+        raise emu._guest_error(replace(result, events=events))
     if result.stopped_by == GUEST_EXITED:
         emu._close(min(emu.timeout, 5.0))
-    return _Part(result.stopped_by, {done + frame: shot for frame, shot in result.shots.items()})
+    return _Part(result.stopped_by, {done + frame: shot for frame, shot in result.shots.items()}, events,
+                 result.crash)
 
 
 class _SendLimit(Exception):
@@ -355,17 +366,20 @@ class Wireless:
         wait_s = None if timeout is None else _seconds(timeout, "timeout")
         packets: List[Tuple[int, int, bytes]] = []
         taken: Dict[Emulator, Dict[int, Shot]] = {copy.emu: {} for copy in self._members}
+        events: Dict[Emulator, Tuple[AppEvent, ...]] = {copy.emu: () for copy in self._members}
         base = 0
         while base < frames:
             length = self._cut or min(self._step, frames - base)
             if not self._cut:
                 self._begin_step(base, length, by_frame, shot_frames)
-            stops, whole = self._run_step(base, length, wait_s, packets, taken)
+            stops, whole, parts = self._run_step(base, length, wait_s, packets, taken)
+            for at, part in parts.items():
+                events[self._members[at].emu] += part.events
             base += length if whole else 0
             if stops:
                 index, reason = stops[0]
-                return WirelessResult(base, reason, index, tuple(packets), taken)
-        return WirelessResult(base, ALL_FRAMES, None, tuple(packets), taken)
+                return WirelessResult(base, reason, index, tuple(packets), taken, events, parts[index].crash)
+        return WirelessResult(base, ALL_FRAMES, None, tuple(packets), taken, events)
 
     def _check_running(self) -> None:
         if self._closed:
@@ -404,9 +418,9 @@ class Wireless:
                        [frame for frame in span if base + frame in wanted])
 
     def _run_step(self, base: int, length: int, wait_s: Optional[float], packets: List[Tuple[int, int, bytes]],
-                  taken: Dict[Emulator, Dict[int, Shot]]) -> Tuple[List[Tuple[int, str]], bool]:
+                  taken: Dict[Emulator, Dict[int, Shot]]) -> Tuple[List[Tuple[int, str]], bool, Dict[int, _Part]]:
         """Run the step (or the rest of a cut one) on every copy, then hand its packets over when it is whole.
-        ``(stops as (copy index, reason), whether the step is whole)``."""
+        ``(stops as (copy index, reason), whether the step is whole, what each copy's batch gave)``."""
         self._ended = "its last run was interrupted"        # stands only if the lines below do not get to their end
         futures: Dict[int, "Future[_Part]"] = {}
         for copy in self._members:
@@ -435,7 +449,7 @@ class Wireless:
         self._ended = f"the app of {self._members[exited[0]].name} exited" if exited else None
         if interrupt is not None:
             raise interrupt
-        return stops, whole
+        return stops, whole, parts
 
     def _hand_over(self, base: int) -> List[Tuple[int, int, bytes]]:
         """Sort the step's packets into the inboxes; what was delivered, with frames of the call."""

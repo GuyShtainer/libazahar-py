@@ -20,7 +20,7 @@ static int stereo;
 #define KEYMAP_N 14
 #define HOME_BIT 0x1000u    /* record button bit 12 (unused by libctru) is HOME; accepted only after azh__input_set_home(1) */
 
-static int home_allowed;    /* 1 when the core was booted with citra_lazpy_home=on (core lazpy.4): libretro id 14 is HOME */
+static int home_allowed;    /* 1 when the core was booted with citra_lazpy_home=on or hold (core lazpy.4, lazpy.10): libretro id 14 is HOME */
 
 void azh__input_set_home(int on)
 {

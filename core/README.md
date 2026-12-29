@@ -7,7 +7,7 @@ into our own `azahar_lazpy_libretro.dylib`.
 ## Pin
 
 `core/PIN` (plain `KEY=value` lines, read with `sed`, never sourced): Azahar tag 2126.2, commit
-`219d743a1e698101fe1ab8bef43e6563126c3c27`, the unified source tarball URL, its size and sha256, and `LAZPY_REV=9`.
+`219d743a1e698101fe1ab8bef43e6563126c3c27`, the unified source tarball URL, its size and sha256, and `LAZPY_REV=10`.
 `core/PIN-nokeys` (the build's default) is the same pin with our stripped source asset as the tarball.
 The tarball is verified (size and sha256) before anything is unpacked; a present file that fails is refused and kept.
 
@@ -20,7 +20,7 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0002-lazpy-options.patch` | seven core options: deterministic async operations, async FS operations, instant debug log, init clock, init time, init ticks type, init ticks override (0 to 4294967295; defaults equal stock) |
 | `0003-lazpy-run-returns-on-error.patch` | `retro_run` returns after a fatal-error message instead of looping |
 | `0004-lazpy-log-filter.patch` | log level Info, with the emulated program's debug output (`Debug_Emulated`) at Debug |
-| `0005-lazpy-version.patch` | library version string gets the suffix `-lazpy.9` (`build-core.sh` checks it equals the pin's `LAZPY_REV`) |
+| `0005-lazpy-version.patch` | library version string gets the suffix `-lazpy.10` (`build-core.sh` checks it equals the pin's `LAZPY_REV`) |
 | `0006-lazpy-movie-play.patch` | `lazpy_movie_play(path)` plays a `.ctm` movie from the next boot |
 | `0007-lazpy-no-default-clcert.patch` | the HTTP service no longer falls back to a built-in ClCertA certificate and key; a missing console file is an error |
 | `0008-lazpy-no-key-loading.patch` | `GetKeysStream()` returns an empty stream: no AES, RSA or ECC keys are ever loaded (Azahar's `sysdata/keys.txt` is never read, and there is no built-in blob). |
@@ -61,8 +61,17 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0046-lazpy-old-cores.patch` | an Old 3DS refuses a thread for core 2 or 3 (0xD8E007FD) and a title whose header names one; no new export; in a dev build the fault `core_check` |
 | `0047-lazpy-vram.patch` | HOME in an app that maps no video memory no longer crashes; no new export |
 | `0048-lazpy-cube-sampler.patch` | the first draw after a state load no longer reads past the list of samplers (a crash on a Mac when a cube map was drawn before); no new export |
+| `0049-lazpy-exports-options.patch` | the options and exports of lazpy.10 before their code: `citra_lazpy_stay`, the `hold` value of `citra_lazpy_home`, new files in `citra_libretro/lazpy/` |
+| `0050-lazpy-jit-prelude.patch` | only the JIT's prelude is flushed at a start, not the whole code area (1 GB less memory a copy on a Mac); no new export |
+| `0051-lazpy-upload-buffer.patch` | the texture upload buffer is 64 MB (before: larger, and most of it never used); custom textures keep the old size; no new export |
+| `0053-lazpy-guest-pages.patch` | guest memory comes from mmap or VirtualAlloc, and a state load leaves all-zero pages unwritten; no new export |
+| `0054-lazpy-net-mode.patch` | the network switch: `lazpy_net_mode` (on, off, loopback only) |
+| `0055-lazpy-old3ds.patch` | the Old 3DS model: no ZL, ZR or C-stick through ir:rst, `citra_lazpy_3dsx_memory` holds, no New-3DS-only memory |
+| `0056-lazpy-app-events.patch` | what the program does: exports `lazpy_app_events` (start, end, jump, suspend, resume, crash; 64 rows, not in a state) and `lazpy_running` |
+| `0057-lazpy-stay.patch` | a crash is logged once, not thousands of times; with `citra_lazpy_stay` an end or a crash stops the program's threads and the machine goes on, memory and registers readable |
+| `0058-lazpy-home-hold.patch` | with `citra_lazpy_home=hold` HOME keeps the program suspended until `lazpy_home_resume` or `lazpy_home_close`; the state format grows by one flag, older states still load |
 
-The numbers 0024, 0033 and 0036 are unused, on purpose: no patch is missing.
+The numbers 0024, 0033, 0036 and 0052 are unused, on purpose: no patch is missing.
 
 ### Leaving a part of lazpy.6 out
 

@@ -98,6 +98,11 @@ static const struct { const char *name; int32_t offset; int32_t size; } field_ro
     { "result.stop_pc_exact", offsetof(azh_result, stop_pc_exact), sizeof(((azh_result *)0)->stop_pc_exact) },
     { "result.stop_tid", offsetof(azh_result, stop_tid), sizeof(((azh_result *)0)->stop_tid) },
     { "result.frame_open", offsetof(azh_result, frame_open), sizeof(((azh_result *)0)->frame_open) },
+    { "result.err_type", offsetof(azh_result, err_type), sizeof(((azh_result *)0)->err_type) },
+    { "result.err_pc", offsetof(azh_result, err_pc), sizeof(((azh_result *)0)->err_pc) },
+    { "result.err_lr", offsetof(azh_result, err_lr), sizeof(((azh_result *)0)->err_lr) },
+    { "result.err_tid", offsetof(azh_result, err_tid), sizeof(((azh_result *)0)->err_tid) },
+    { "result.app_events", offsetof(azh_result, app_events), sizeof(((azh_result *)0)->app_events) },
     { "result.__size__", 0, sizeof(azh_result) },
     { "event.frame", offsetof(azh_event, frame), sizeof(((azh_event *)0)->frame) },
     { "event.kind", offsetof(azh_event, kind), sizeof(((azh_event *)0)->kind) },
@@ -107,6 +112,20 @@ static const struct { const char *name; int32_t offset; int32_t size; } field_ro
     { "event.len", offsetof(azh_event, len), sizeof(((azh_event *)0)->len) },
     { "event.data", offsetof(azh_event, data), sizeof(((azh_event *)0)->data) },
     { "event.__size__", 0, sizeof(azh_event) },
+    { "app_event.frame", offsetof(azh_app_event, frame), sizeof(((azh_app_event *)0)->frame) },
+    { "app_event.title_id", offsetof(azh_app_event, title_id), sizeof(((azh_app_event *)0)->title_id) },
+    { "app_event.kind", offsetof(azh_app_event, kind), sizeof(((azh_app_event *)0)->kind) },
+    { "app_event.pc", offsetof(azh_app_event, pc), sizeof(((azh_app_event *)0)->pc) },
+    { "app_event.lr", offsetof(azh_app_event, lr), sizeof(((azh_app_event *)0)->lr) },
+    { "app_event.tid", offsetof(azh_app_event, tid), sizeof(((azh_app_event *)0)->tid) },
+    { "app_event.name", offsetof(azh_app_event, name), sizeof(((azh_app_event *)0)->name) },
+    { "app_event.detail", offsetof(azh_app_event, detail), sizeof(((azh_app_event *)0)->detail) },
+    { "app_event.__size__", 0, sizeof(azh_app_event) },
+    { "running.title_id", offsetof(azh_running_t, title_id), sizeof(((azh_running_t *)0)->title_id) },
+    { "running.state", offsetof(azh_running_t, state), sizeof(((azh_running_t *)0)->state) },
+    { "running.pid", offsetof(azh_running_t, pid), sizeof(((azh_running_t *)0)->pid) },
+    { "running.name", offsetof(azh_running_t, name), sizeof(((azh_running_t *)0)->name) },
+    { "running.__size__", 0, sizeof(azh_running_t) },
     { "stats.frames", offsetof(struct azh_stats, frames), sizeof(((struct azh_stats *)0)->frames) },
     { "stats.wall_s", offsetof(struct azh_stats, wall_s), sizeof(((struct azh_stats *)0)->wall_s) },
     { "stats.user_s", offsetof(struct azh_stats, user_s), sizeof(((struct azh_stats *)0)->user_s) },
@@ -205,6 +224,8 @@ static const struct { const char *name; int32_t offset; int32_t size; } field_ro
     { "const.AZH_STOP_BREAKPOINT", (int32_t)AZH_STOP_BREAKPOINT, 0 },
     { "const.AZH_STOP_WATCHPOINT", (int32_t)AZH_STOP_WATCHPOINT, 0 },
     { "const.AZH_STOP_THREAD_SWITCH", (int32_t)AZH_STOP_THREAD_SWITCH, 0 },
+    { "const.AZH_STOP_APP_ENDED", (int32_t)AZH_STOP_APP_ENDED, 0 },
+    { "const.AZH_STOP_APP_CRASHED", (int32_t)AZH_STOP_APP_CRASHED, 0 },
     { "const.AZH_DBG_ADD", (int32_t)AZH_DBG_ADD, 0 },
     { "const.AZH_DBG_DEL", (int32_t)AZH_DBG_DEL, 0 },
     { "const.AZH_DBG_CLEAR", (int32_t)AZH_DBG_CLEAR, 0 },
@@ -218,6 +239,18 @@ static const struct { const char *name; int32_t offset; int32_t size; } field_ro
     { "const.AZH_FAULT_STORE", (int32_t)AZH_FAULT_STORE, 0 },
     { "const.AZH_IN_CSTICK_X", (int32_t)AZH_IN_CSTICK_X, 0 },
     { "const.AZH_IN_CSTICK_Y", (int32_t)AZH_IN_CSTICK_Y, 0 },
+    { "const.AZH_APP_START", (int32_t)AZH_APP_START, 0 },
+    { "const.AZH_APP_END", (int32_t)AZH_APP_END, 0 },
+    { "const.AZH_APP_JUMP", (int32_t)AZH_APP_JUMP, 0 },
+    { "const.AZH_APP_SUSPEND", (int32_t)AZH_APP_SUSPEND, 0 },
+    { "const.AZH_APP_RESUME", (int32_t)AZH_APP_RESUME, 0 },
+    { "const.AZH_APP_CRASH", (int32_t)AZH_APP_CRASH, 0 },
+    { "const.AZH_RUNNING_NONE", (int32_t)AZH_RUNNING_NONE, 0 },
+    { "const.AZH_RUNNING_ON", (int32_t)AZH_RUNNING_ON, 0 },
+    { "const.AZH_RUNNING_SUSPENDED", (int32_t)AZH_RUNNING_SUSPENDED, 0 },
+    { "const.AZH_RUNNING_ENDED", (int32_t)AZH_RUNNING_ENDED, 0 },
+    { "const.AZH_RUNNING_CRASHED", (int32_t)AZH_RUNNING_CRASHED, 0 },
+    { "const.AZH_APP_EVENTS_MAX", (int32_t)AZH_APP_EVENTS_MAX, 0 },
     { "const.AZH_ABI_VERSION", (int32_t)AZH_ABI_VERSION, 0 },
     { "const.AZH_STATE_META_ABI", (int32_t)AZH_STATE_META_ABI, 0 },
     { "const.AZH_THREAD_CURRENT", (int32_t)AZH_THREAD_CURRENT, 0 },
@@ -339,6 +372,7 @@ int azh_close(void)
     azh__net_drop();                    /* ABI 11: no call to the core: it is going away */
     azh__calls_close();                 /* ABI 13 */
     azh__controls_forget();             /* ABI 12: nothing is kept */
+    azh__app_forget();                  /* ABI 15 */
     teardown();
     azh__calls_drop();                  /* ABI 13 */
     return AZH_OK;
@@ -542,6 +576,7 @@ int azh_reset(void)
     }
     azh__net_drop();
     azh__frame_forget();
+    azh__app_forget();                  /* ABI 15: rows of the old session; the reload adds its own start */
     azh_g.cb_calls = 0;
     azh_g.cb_null = 0;
     azh_g.in_reset = 1;
@@ -743,6 +778,7 @@ int azh_load_state(const char *path)
         azh__mic_rewind_all();          /* ABI 9: the core re-created the mic; the feed restarts at 0 */
         azh__dbg_clear();               /* ABI 10: no stop, no listed breakpoints (the core cleared them, D4) */
         azh__controls_reapply();        /* ABI 12 */
+        azh__app_forget();              /* ABI 15: the core emptied its own list too */
     }
     return rc;
 }
@@ -765,6 +801,7 @@ int azh_state_mem_load(const void *buf, size_t len)
         azh__mic_rewind_all();          /* ABI 9 */
         azh__dbg_clear();               /* ABI 10 */
         azh__controls_reapply();        /* ABI 12 */
+        azh__app_forget();              /* ABI 15: the core emptied its own list too */
     }
     return rc;
 }

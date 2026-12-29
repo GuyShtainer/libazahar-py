@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import dataclasses
 import json
 import os
 import re
@@ -33,7 +34,7 @@ from ._live_proto import (CAMERA_DIR, LAST_FAILED_MARK, LAST_REFUSED, LIVE_PROTO
 from ._live_sd import DEFAULT_LINK_MIN, check_rel, copy_out
 from ._live_spawn import route_name, spawn_holder
 from ._model import MODELS
-from .emulator import REWIND_LINKS, sd_folder
+from .emulator import APP_MEMORY, NET_MODES, REWIND_LINKS, sd_folder
 from .errors import (ArgumentError, BootError, HostError, HostTimeout, LibAzaharError, SessionEnded, SessionNotFound,
                      SlotTimeout)
 from ._live_steps import MAX_FRAMES, _split as _split_steps
@@ -231,10 +232,11 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
           boot_timeout: float = 300, wait: bool = True, elf: Any = None,
           watch: Sequence[str] = (), motion: bool = False, cheats: Any = None,
           keyboard_text: Optional[str] = None, stereo: bool = False, mic: Any = None,
-          home: bool = False, exact_watch: bool = False, camera: Any = None, username: Optional[str] = None,
+          home: Any = False, exact_watch: bool = False, camera: Any = None, username: Optional[str] = None,
           birthday: Optional[Tuple[int, int]] = None, patch: Any = None, mods: Any = None,
           rewind: Any = None, fixed_ids: bool = False, leave_links_out: bool = False,
-          model: Optional[str] = None) -> "LiveSession":
+          model: Optional[str] = None, keep: bool = False, installed: Sequence[Any] = (), after_end: str = "close",
+          net: str = "on", app_memory: Optional[int] = None) -> "LiveSession":
     """Start a live session ``name`` on ``app`` and return it (after ``ready`` unless ``wait=False``).
 
     ``sd_seed`` is a folder for the SD card; ``sd_files`` ``SRC=REL`` entries always copied (they replace the seed's
@@ -257,6 +259,9 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     every ``save_state`` of the session leaves them out (needs ``sd_links`` or a ``state`` that left files out; both
     switches are live protocol 11).
     ``model`` (``"old"`` or ``"new"`` 3DS) is ``Emulator(model=)`` (live protocol 12).
+    ``keep=True`` (``live start --keep``) keeps the session when the program crashes, faults or exits: it then takes
+    ``status``, ``reboot``, ``load-state`` and ``stop``. ``installed`` is ``.cia`` files put in the emulated SD before the
+    boot (``Emulator(installed=)``; needs ``home``). Both need live protocol 13.
     Raises ArgumentError (exit 2), BootError (3), HostTimeout (12) and
     HostError (13: cap full, ALONE, host crash).
     """
@@ -272,6 +277,12 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
         raise ArgumentError("fault must be die or off")
     if model is not None and model not in MODELS:
         raise ArgumentError("model must be old or new")
+    if after_end not in ("close", "stay"):
+        raise ArgumentError("after_end must be 'close' or 'stay'")
+    if net not in NET_MODES:
+        raise ArgumentError("net must be on, off or loopback")
+    if app_memory is not None and app_memory not in APP_MEMORY:
+        raise ArgumentError(f"app_memory must be one of {', '.join(map(str, APP_MEMORY))} (MB)")
     if sd_seed is not None and not Path(sd_seed).is_dir():
         raise ArgumentError(f"sd_seed {sd_seed} is not a folder")
     if state is not None and not Path(state).exists():
@@ -279,6 +290,10 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     if log is not None:
         check_rel(log)
     files, links = _pairs(sd_files, "sd-file"), _pairs(sd_links, "sd-link")
+    titles = [Path(p).resolve() for p in installed]
+    for given, path in zip(installed, titles):
+        if not path.is_file():
+            raise ArgumentError(f"installed file {given} cannot be read: no such file")
     cheats_src = _check_cheats(cheats)
     mic_src = _check_mic(mic)
     pictures = _check_camera(camera)
@@ -319,13 +334,15 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
                   "route": route, "protocol": LIVE_PROTOCOL, "title": _title_of(app_path), "motion": bool(motion),
                   "cheats": str(folder / CHEATS_COPY) if cheats_src else None, "keyboard_text": keyboard_text,
                   "stereo": bool(stereo), "mic": str(folder / MIC_COPY) if mic_src else None,
-                  "home": bool(home), "exact_watch": bool(exact_watch),
+                  "home": "hold" if home == "hold" else bool(home), "stay": after_end == "stay",
+                  "net": None if net == "on" else net, "app_memory": app_memory, "exact_watch": bool(exact_watch),
                   "camera": [[which, str(folder / CAMERA_DIR / copy_name(data, ".png"))] for which, data in pictures],
                   "username": username, "birthday": list(birthday) if birthday is not None else None,
                   "patch": str(folder / PATCH_COPY) if patch_src else None,
                   "mods": str(mods_dir) if mods_dir else None,
                   "mods_sha256": folder_digest(mods_dir) if mods_dir else None, "rewind": rewind_args,
-                  "fixed_ids": bool(fixed_ids), "leave_links_out": bool(leave_links_out), "model": model}
+                  "fixed_ids": bool(fixed_ids), "leave_links_out": bool(leave_links_out), "model": model,
+                  "keep_alive": bool(keep), "installed": [str(p) for p in titles]}
         if cheats_src is not None:                  # before the holder boots: the emulator reads the file at boot
             _write_private(folder / CHEATS_COPY, cheats_src.read_bytes())
         if mic_src is not None:                     # the holder's emulator converts it at boot
@@ -349,7 +366,10 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
                [(9, flag) for flag, value in (("--username", username), ("--birthday", birthday), ("--patch", patch),
                                               ("--mods", mods), ("--rewind", rewind_args)) if value is not None] + \
                [(11, "--fixed-ids")] * bool(fixed_ids) + [(11, "--leave-links-out")] * bool(leave_links_out) + \
-               [(12, "--model")] * (model is not None)
+               [(12, "--model")] * (model is not None) + \
+               [(13, "--keep")] * bool(keep) + [(13, "--installed")] * bool(installed) + \
+               [(13, "--stay")] * (after_end == "stay") + [(13, "--home hold")] * (home == "hold") + \
+               [(13, "--net")] * (net != "on") + [(13, "--app-memory")] * (app_memory is not None)
     if old_keys and wait:
         try:
             for needed, what in old_keys:                        # a holder of older code ignores these keys: say so
@@ -653,6 +673,8 @@ class DoResult:
     end: Optional[Dict[str, Any]] = None
     exit_code: int = 0
     audio: Optional[Dict[str, Any]] = None      # {"path", "frames", "rate"} of the WAV when ``audio=True`` gave samples
+    events: Tuple[Dict[str, Any], ...] = ()     # app starts, ends, jumps, HOME and crashes in these frames (lazpy.10)
+    crash: Optional[Dict[str, Any]] = None      # the crash record when ``stopped_by`` is ``app_crashed`` (--stay)
 
 
 @dataclass(frozen=True)
@@ -850,7 +872,8 @@ class LiveSession:
         return DoResult(frames=reply["frames"], frame_total=reply["frame_total"], stopped_by=reply["stopped_by"],
                         wall_s=reply["wall_s"], shots=tuple(reply["shots"]), log=tuple(reply["log"]),
                         log_more=reply["log_more"], recipe=reply["recipe"], fault=reply.get("fault"),
-                        end=reply.get("end"), exit_code=reply["exit_code"], audio=reply.get("audio"))
+                        end=reply.get("end"), exit_code=reply["exit_code"], audio=reply.get("audio"),
+                        events=tuple(reply.get("events", ())), crash=reply.get("crash"))
 
     def _do_reply(self, steps: str, no_shot: bool, audio: bool, wait: float, timeout: Optional[float]) -> Dict[str, Any]:
         """The ``do`` call; a step or flag of protocol 2 on an older session is refused with the restart message."""
@@ -871,7 +894,53 @@ class LiveSession:
         """Every guest thread of the session's emulator (``Emulator.threads()``; core lazpy.2 or later)."""
         reply = self._new_op("threads", {}, "threads")
         _raise_for_error(reply)
-        return tuple(ThreadInfo(**row) for row in reply["threads"])
+        names = [f.name for f in dataclasses.fields(ThreadInfo)]     # pc_hex, function ... are for readers of the JSON
+        return tuple(ThreadInfo(**{name: row[name] for name in names}) for row in reply["threads"])
+
+    def symbols(self, pattern: str = "") -> Dict[str, Any]:
+        """The session ELF's symbols whose name holds ``pattern``: ``symbols`` (name, addr as hex, size, kind; at most
+        50), ``count`` and ``more``. Protocol 13."""
+        return self._checked("symbols", {"pattern": pattern}, "symbols")
+
+    def where(self) -> Dict[str, Any]:
+        """Every thread with its state, function and backtrace, the main thread first (for a hang). Protocol 13."""
+        return self._checked("where", {}, "where")
+
+    def poke(self, target: str, data: Optional[bytes] = None, *, u32: Optional[int] = None) -> Dict[str, Any]:
+        """Write ``data``, or the word ``u32``, at ``target`` (a symbol or an address) once. Protocol 13."""
+        return self._checked("poke", {"target": target, "hex": None if data is None else bytes(data).hex(), "u32": u32},
+                             "poke")
+
+    def inject(self, kind: str, *, tid: Optional[int] = None) -> Dict[str, Any]:
+        """``Emulator.inject`` in the session: ``kind`` is hang, abort or break; ``undo`` takes it out. Protocol 13."""
+        return self._checked("inject", {"kind": kind, "tid": tid}, "inject")
+
+    def reboot(self, *, shot: bool = False) -> Dict[str, Any]:
+        """``Emulator.reboot()``: the program starts again on the same SD card; a new recipe segment. Protocol 13."""
+        return self._checked("reboot", {"shot": shot}, "reboot")
+
+    def _checked(self, op: str, args: Dict[str, Any], what: str) -> Dict[str, Any]:
+        reply = self._new_op(op, args, what, needed=13)
+        _raise_for_error(reply)
+        return reply
+
+    def events(self) -> Dict[str, Any]:
+        """The app events since the boot, oldest first, at most 200: ``events`` (frame, kind, title_id, name, detail,
+        pc_hex, tid) and ``dropped``. Protocol 13, core lazpy.10."""
+        return self._checked("events", {}, "events")
+
+    def resume_app(self) -> Dict[str, Any]:
+        """``Emulator.resume_app()``: the program HOME holds goes on. Protocol 13, core lazpy.10."""
+        return self._checked("resume", {}, "resume")
+
+    def close_app(self) -> Dict[str, Any]:
+        """``Emulator.close_app()``: ask the held program to end and run until it has; the last ``do`` reply with the
+        frames and events of all of them. Protocol 13, core lazpy.10."""
+        return self._checked("close_app", {}, "close-app")
+
+    def set_net(self, mode: str) -> Dict[str, Any]:
+        """``Emulator.set_net(mode)``: on, off or loopback. Protocol 13, core lazpy.10."""
+        return self._checked("net", {"mode": mode}, "net")
 
     def regs(self, tid: Optional[int] = None) -> Dict[str, Any]:
         """The registers of thread ``tid`` (default: the stopped thread, else core 0's current): ``pc``, ``r`` (16),
@@ -1209,7 +1278,8 @@ def _info(folder: Path, label: str) -> SessionInfo:
         state = "alive" if ready is not None else "booting"
     else:
         state = "dead"
-    frames = (end or last or ready or {}).get("frame_total", 0)
+    # an error reply and an end record can lack frame_total: the newest file that has it counts
+    frames = next((r["frame_total"] for r in (end, last, ready) if r and r.get("frame_total") is not None), 0)
     idle = _idle_seconds(folder, last is not None) if state == "alive" else None
     size = _own_bytes(folder) / 1e6
     return SessionInfo(label, state, holder.get("pid"), int(frames or 0), idle, Path(config.get("app", "")).name,
@@ -1228,19 +1298,28 @@ def sessions(all: bool = False) -> List[SessionInfo]:
     return found
 
 
-def clean(all: bool = False, older_than_h: float = 0.0) -> List[str]:
+def clean(all: bool = False, older_than_h: float = 0.0, name: Optional[str] = None) -> List[str]:
     """Remove ended sessions that are not alive and older than ``older_than_h`` hours; returns what was removed.
 
     Without ``all`` the files ``recipe-*.txt`` and ``end.json`` stay; with it the whole folder goes. A session whose
-    ``holder.lock`` or ``start.lock`` is held is never touched.
+    ``holder.lock`` or ``start.lock`` is held is never touched. With ``name`` (a session name, or ``_ended/...``) only
+    that one is cleaned: SessionNotFound without it, ArgumentError while it runs.
     """
     root = live_root()
     removed: List[str] = []
+    one: Optional[Path] = None
+    if name is not None:
+        from ._live_recipe import session_folder      # a plain name or _ended/<name>-<stamp>, as ``recipe`` takes
+        one = session_folder(name)
+        if _alive(one):
+            raise ArgumentError(f"session {name} is running: live stop {name} first")
     if not root.is_dir():
         return removed
     folders = [p for p in sorted(root.iterdir()) if _is_session(p)]
     if (root / "_ended").is_dir():
         folders += [p for p in sorted((root / "_ended").iterdir()) if p.is_dir()]
+    if one is not None:
+        folders = [one]
     for folder in folders:
         claim = None
         if folder.parent == root:                   # m7: a start for this name holds .NAME.claim while it makes its folder
@@ -1297,6 +1376,20 @@ def _embed(reply: Dict[str, Any], mode: str) -> None:
                 shot[f"{side}_b64"] = None
 
 
+def _brief(reply: Dict[str, Any]) -> None:
+    """``--brief``: no app log and no host lines; a clean stop also drops the log tails of its end record."""
+    if "log" in reply:
+        reply["log"] = []
+        reply.pop("log_more", None)
+    end = reply.get("end")
+    if isinstance(end, dict):
+        clean_stop = end.get("reason") == "stopped"
+        end.pop("host_log_tail", None)
+        if clean_stop:
+            for key in ("worker_err_tail", "holder_log_tail"):
+                end.pop(key, None)
+
+
 def _plain(reply: Dict[str, Any]) -> str:
     """The reply as lines: ``key=value`` facts, one line per shot and log line, then ``exit_code``."""
     lines: List[str] = []
@@ -1316,10 +1409,12 @@ def _plain(reply: Dict[str, Any]) -> str:
         lines.append(f"recipe segment={reply['recipe']['segment']} frames={reply['recipe']['frames'][0]}..{reply['recipe']['frames'][1]}")
     if isinstance(reply.get("fault"), dict):  # start's reply has "fault": True (the watch is on), not a record
         f = reply["fault"]
-        lines.append(f"fault {f['kind']} addr={f['addr']:#x} pc={f['pc']:#x} size={f['size']} frame={f['frame']} count={f['count']}")
+        lines.append(f"fault {f['kind']} addr={f['addr']:#x} pc={f['pc']:#x} size={f['size']} frame={f['frame']} count={f['count']}"
+                     + (f" in {f['function']}" if f.get("function") else ""))
     if isinstance(reply.get("stop"), dict):
         stop = reply["stop"]
-        lines.append(f"stop {stop['reason']} pc={stop['pc']:#x} addr={stop['addr']:#x} value={stop['value']:#x} size={stop['size']} tid={stop['tid']}")
+        lines.append(f"stop {stop['reason']} pc={stop['pc']:#x} addr={stop['addr']:#x} value={stop['value']:#x} size={stop['size']} tid={stop['tid']}"
+                     + (f" in {stop['function']}" if stop.get("function") else ""))
     if reply.get("error"):
         lines.append(f"error {reply['error']['class']}: {reply['error']['message']}")
     if reply.get("end"):
@@ -1455,7 +1550,8 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
                         exact_watch=args.exact_watch, camera=camera_map(args.camera) or None, username=args.username,
                         birthday=parse_birthday(args.birthday), patch=args.patch, mods=args.mods,
                         rewind=_parse_rewind(args.rewind), fixed_ids=args.fixed_ids,
-                        leave_links_out=args.leave_links_out, model=args.model)
+                        leave_links_out=args.leave_links_out, model=args.model, keep=args.keep, installed=args.installed,
+                        after_end="stay" if args.stay else "close", net=args.net, app_memory=args.app_memory)
         return {"ok": True, "exit_code": 0, "op": "start", **{"name": args.name}, **session.ready}
     if verb == "list":
         return {"ok": True, "exit_code": 0, "op": "list",
@@ -1464,7 +1560,7 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
                              for i in sessions(args.all)]}
     if verb == "clean":
         return {"ok": True, "exit_code": 0, "op": "clean",
-                "removed": clean(args.all, args.older_than or 0.0)}
+                "removed": clean(args.all, args.older_than or 0.0, args.name)}
     if verb == "recipe":
         from ._live_recipe import recipe_reply
         return recipe_reply(args.name, args.segment, args.out)
@@ -1484,6 +1580,12 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
         return session._do_reply(_steps_text(args), args.no_shot, args.audio, args.wait, args.timeout)
     if verb == "threads":
         return session._new_op("threads", {}, "threads")
+    if verb in ("events", "resume"):
+        return session._new_op(verb, {}, verb, needed=13)
+    if verb == "close-app":
+        return session._new_op("close_app", {}, verb, needed=13)
+    if verb == "net":
+        return session._new_op("net", {"mode": args.mode}, verb, needed=13)
     if verb == "domains":
         return session._new_op("domains", {}, "domains", needed=3)
     if verb == "regs":
@@ -1522,6 +1624,18 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
         return session._draws_reply()
     if verb == "stems":
         return session._stems_reply(args.dir, args.frames)
+    if verb == "symbols":
+        return session._new_op("symbols", {"pattern": args.pattern}, "symbols", needed=13)
+    if verb == "where":
+        return session._new_op("where", {}, "where", needed=13)
+    if verb == "poke":
+        return session._new_op("poke", {"target": args.target, "hex": args.hex, "u32": args.u32}, "poke", needed=13)
+    if verb == "inject":
+        if args.kind == "undo" and args.tid is not None:
+            raise ArgumentError("inject undo takes no --tid")
+        return session._new_op("inject", {"kind": args.kind, "tid": args.tid}, "inject", needed=13)
+    if verb == "reboot":
+        return session._new_op("reboot", {"shot": args.shot}, "reboot", needed=13)
     if verb == "status":
         return session.call("status")
     if verb == "camera":
@@ -1558,6 +1672,7 @@ def command_live(args: argparse.Namespace) -> int:
     """``python -m libazahar live VERB ...``: print one JSON object (or lines with ``--plain``); returns its exit code."""
     plain = getattr(args, "plain", False)
     embed = getattr(args, "embed", None)
+    brief = getattr(args, "brief", False) or os.environ.get("LAZ_LIVE_BRIEF") == "1"
     if plain and embed is not None:
         print(json.dumps({"ok": False, "exit_code": 2, "error": {"class": "ArgumentError",
                                                                    "message": "--plain refuses --embed"}}))
@@ -1568,8 +1683,11 @@ def command_live(args: argparse.Namespace) -> int:
         reply = _failure(exc)
     except Exception as exc:                # m5: one JSON object also for an OSError or a bug, never a traceback
         reply = {"ok": False, "exit_code": 13, "error": {"class": type(exc).__name__, "message": str(exc)}}
+    if brief:
+        _brief(reply)
+        embed = embed or "none"                   # an --embed given with --brief still counts
     if embed != "none" and not plain and "shots" in reply and getattr(args, "verb", "") in ("do", "shot", "last",
-                                                                                           "save-state", "load-state", "reset"):
+                                                                                           "save-state", "load-state", "reset", "reboot"):
         _embed(reply, embed or "all")
     print(_plain(reply) if plain else json.dumps(reply, ensure_ascii=True))
     return int(reply["exit_code"])
@@ -1597,6 +1715,9 @@ def add_parser(sub: Any) -> None:
             p.add_argument("name", metavar="NAME", help="the session name ([A-Za-z0-9_-], 1 to 32 characters)")
         if output:
             p.add_argument("--plain", action="store_true", help="print lines instead of one JSON object")
+        p.add_argument("--brief", action="store_true",
+                       help="a short reply: no embedded pictures, no app log, no host lines, no log tail on a clean stop "
+                            "(also LAZ_LIVE_BRIEF=1; LAZ_LIVE_BRIEF=0 gives the full replies again)")
         return p
 
     def embed_flag(p: argparse.ArgumentParser) -> None:
@@ -1633,10 +1754,18 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--camera", action="append", default=[], metavar="[WHICH=]FILE",
                    help=f"a PNG the guest's cameras show from the start, copied into the session; WHICH is one of "
                         f"{', '.join(WHICH)} (default all); repeatable (protocol 8; USING 12e)")
-    p.add_argument("--home", action="store_true", help="let the home step press HOME (protocol 6; USING 2b)")
+    p.add_argument("--home", action="store_true",
+                   help="let the home step press HOME (protocol 6; USING 2b); --home hold: HOME suspends the program until "
+                        "live resume or close-app (protocol 13; core lazpy.10)")
+    p.add_argument("--home-hold", dest="home", action="store_const", const="hold", help=argparse.SUPPRESS)
     p.add_argument("--exact-watch", action="store_true", help="boot with exact watchpoints, a stop at the access itself (protocol 6; USING 2b)")
     p.add_argument("--keyboard-text", metavar="TEXT", help="the text the app's keyboard returns, 1 to 10 characters (not with --state)")
     add_boot_flags(p)
+    p.add_argument("--keep", action="store_true",
+                   help="keep the session when the program crashes, faults or exits; then reboot, load-state or stop (protocol 13)")
+    p.add_argument("--installed", action="append", default=[], type=Path, metavar="FILE",
+                   help="a .cia put in the emulated SD before the boot, for programs that jump to it; needs --home "
+                        "(repeatable; protocol 13)")
     p.add_argument("--rewind", nargs="?", const="", metavar="EVERY,KEEP,MB",
                    help="save points so that live back can go back; bare for Emulator's defaults (protocol 9)")
     p = verb("wait", "wait until a session is ready")
@@ -1689,7 +1818,7 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--every", type=int, metavar="N", help="keep every Nth frame")
     p.add_argument("--no-audio", action="store_true", help="no sound")
     p = verb("backtrace", "the calls that led to where a thread is now (also at a stop; protocol 9)")
-    p.add_argument("--tid", type=int, metavar="T", help="the thread (default: as regs)")
+    p.add_argument("--tid", type=int, metavar="T", help="the thread (default: the main thread; at a debug stop the stopped one)")
     p.add_argument("--limit", type=int, default=64, metavar="N", help="at most N calls (default 64)")
     p = verb("back", "go back FRAMES frames; the recipe forgets what came after (needs start --rewind; protocol 9)")
     p.add_argument("frames", type=int, metavar="FRAMES")
@@ -1704,6 +1833,23 @@ def add_parser(sub: Any) -> None:
     p = verb("stems", "one WAV per voice heard in the next frames, and mix.wav (not with start --rewind; protocol 9)")
     p.add_argument("dir", metavar="DIR", help="the folder for the files; it must not hold a mix.wav")
     p.add_argument("--frames", type=int, default=600, metavar="N", help="frames of each pass, 1..36000 (default 600)")
+    p = verb("symbols", "the symbols of the session's --elf whose name holds PATTERN: at most 50 (protocol 13)")
+    p.add_argument("pattern", nargs="?", default="", metavar="PATTERN", help="a part of the name, or a glob with * ?")
+    p = verb("where", "every thread with its state, function and backtrace, the main thread first: for a hang (protocol 13)")
+    p = verb("poke", "write bytes at TARGET once (set freeze: writes every frame; protocol 13)")
+    p.add_argument("target", metavar="TARGET", help="a symbol NAME[+OFFSET] (needs the session's --elf) or a 0x address")
+    p.add_argument("hex", nargs="?", metavar="HEX", help="the bytes as pairs of hex digits, lowest address first")
+    p.add_argument("--u32", type=lambda t: int(t, 0), metavar="VALUE", help="one 32-bit word instead of HEX")
+    p = verb("inject", "put a fault at a thread's pc (hang, abort, break), or undo it (protocol 13)")
+    p.add_argument("kind", choices=("hang", "abort", "break", "undo"))
+    p.add_argument("--tid", type=int, metavar="N", help="the thread (default: the main thread)")
+    p = verb("events", "the app's starts, ends, jumps, HOME presses and crashes (protocol 13; core lazpy.10)")
+    p = verb("resume", "let the program that HOME holds go on (--home hold; protocol 13; core lazpy.10)")
+    p = verb("close-app", "ask the program that HOME holds to end and run until it has (protocol 13; core lazpy.10)")
+    p = verb("net", "change the program's network while it runs (protocol 13; core lazpy.10)")
+    p.add_argument("mode", choices=tuple(NET_MODES))
+    p = verb("reboot", "start the program again on the same SD card, also after a crash of a --keep session (protocol 13)")
+    p.add_argument("--shot", action="store_true", help="run one frame after the boot and shoot it")
     p = verb("status", "the session's frame, protocol, stop, and the small controls as they are now")
     p = verb("camera", "change what the guest's cameras show from the next frame on (protocol 8; USING 12e)")
     p.add_argument("file", metavar="FILE|none", help="a PNG file, or none for black")
@@ -1733,6 +1879,7 @@ def add_parser(sub: Any) -> None:
     p = verb("list", "the sessions", session=False)
     p.add_argument("--all", action="store_true", help="include the ended ones moved to _ended/")
     p = verb("clean", "remove ended sessions (not recipes or end records, unless --all)", session=False)
+    p.add_argument("name", nargs="?", metavar="NAME", help="clean only this ended session")
     p.add_argument("--all", action="store_true", help="remove everything of an ended session")
     p.add_argument("--older-than", type=float, metavar="H", help="only sessions idle for H hours or more")
     p = verb("recipe", "write a session's input script trimmed to the frames that ran, and print the run command that replays it")

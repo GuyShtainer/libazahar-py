@@ -1,5 +1,8 @@
 /* log.c: host.log. One mutex, one write() per line, level threshold from LAZ_LOG_LEVEL (default info).
- * The core logs from several threads, so every line is formatted into a local buffer first. */
+ * The core logs from several threads, so every line is formatted into a local buffer first.
+ * The core's lines are capped so that a chatty core or program cannot fill the disk: in one azh_run at most
+ * max(2 MB, 64 KB x frames) of them, in the whole file LAZ_LOG_MAX_MB (default 256 MB). The host's own lines are never
+ * dropped. A debug-text stop looks at a line before it may be dropped. */
 #include <assert.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -12,6 +15,9 @@
 #include "azh_internal.h"
 
 #define LOG_LINE_MAX 2048
+#define RUN_FLOOR (2LL * 1024 * 1024)   /* a batch's core lines: at least this much */
+#define RUN_PER_FRAME (64LL * 1024)
+#define FILE_DEFAULT_MB 256
 
 static int log_fd = -1;
 static int threshold = AZH_LOG_INFO;
@@ -19,6 +25,9 @@ static pthread_mutex_t log_mx = PTHREAD_MUTEX_INITIALIZER;
 static int dbg_armed;                   /* atomic */
 static int dbg_hit;                     /* atomic */
 static char dbg_text[256];
+/* the caps, all under log_mx: bytes written to the file, and in a run the core's bytes, its budget and what was dropped */
+static int64_t file_bytes, file_max, run_bytes, run_budget, dropped_lines, dropped_bytes;
+static int file_full;
 
 static int parse_level(const char *s)
 {
@@ -38,6 +47,7 @@ static int parse_level(const char *s)
 int azh_log_open(const char *path)
 {
     const char *lv = getenv("LAZ_LOG_LEVEL");
+    const char *mb;
     int fd;
 
     assert(path != NULL);
@@ -47,6 +57,11 @@ int azh_log_open(const char *path)
     }
     (void)pthread_mutex_lock(&log_mx);
     log_fd = fd;
+    file_bytes = run_bytes = dropped_lines = dropped_bytes = 0;
+    run_budget = -1;                    /* no run: only the file's cap */
+    file_full = 0;
+    mb = getenv("LAZ_LOG_MAX_MB");
+    file_max = (mb != NULL && atoll(mb) > 0 ? atoll(mb) : FILE_DEFAULT_MB) * 1024 * 1024;
     threshold = (lv != NULL) ? parse_level(lv) : AZH_LOG_INFO;
     (void)pthread_mutex_unlock(&log_mx);
     return 0;
@@ -63,7 +78,38 @@ void azh_log_close(void)
 }
 
 /* format "[level] text\n" in one buffer, mark truncation, write it in one call */
-static void emit(int level, const char *fmt, va_list ap)
+/* one finished line into the file; log_mx is held */
+static void put_line(const char *line, size_t len)
+{
+    if (write(log_fd, line, len) < 0) {
+        /* a failed log write has nowhere to be reported (an if, not a cast: gcc on Ubuntu warns about a cast write) */
+    }
+    file_bytes += (int64_t)len;
+}
+
+/* 1 when a core line of len bytes is over a cap and is dropped; log_mx is held */
+static int core_line_dropped(size_t len)
+{
+    char last[96];
+    int n;
+
+    if (file_full == 0 && file_bytes + (int64_t)len > file_max) {
+        file_full = 1;
+        n = snprintf(last, sizeof last, "[warn] host.log: reached %lld MB (LAZ_LOG_MAX_MB), no more core lines\n",
+                     (long long)(file_max / (1024 * 1024)));
+        put_line(last, (size_t)n);
+    }
+    /* once a run dropped a line it drops the rest: what is in the file is the run's beginning, not a sieve of it */
+    if (file_full == 0 && (run_budget < 0 || (dropped_lines == 0 && run_bytes + (int64_t)len <= run_budget))) {
+        run_bytes += (int64_t)len;
+        return 0;
+    }
+    dropped_lines++;
+    dropped_bytes += (int64_t)len;
+    return 1;
+}
+
+static void emit(int level, int from_core, const char *fmt, va_list ap)
 {
     static const char *const names[4] = { "debug", "info", "warn", "error" };
     char buf[LOG_LINE_MAX];
@@ -96,10 +142,8 @@ static void emit(int level, const char *fmt, va_list ap)
     }
     buf[len++] = '\n';
     (void)pthread_mutex_lock(&log_mx);
-    if (log_fd >= 0 && level >= threshold) {
-        if (write(log_fd, buf, len) < 0) {
-            /* a failed log write has nowhere to be reported (an if, not a cast: gcc on Ubuntu warns about a cast write) */
-        }
+    if (log_fd >= 0 && level >= threshold && (from_core == 0 || core_line_dropped(len) == 0)) {
+        put_line(buf, len);
     }
     (void)pthread_mutex_unlock(&log_mx);
 }
@@ -109,8 +153,43 @@ void azh_log(int level, const char *fmt, ...)
     va_list ap;
 
     va_start(ap, fmt);
-    emit(level, fmt, ap);
+    emit(level, 0, fmt, ap);
     va_end(ap);
+}
+
+static void core_emit(int level, const char *fmt, ...)
+{
+    va_list ap;
+
+    va_start(ap, fmt);
+    emit(level, 1, fmt, ap);
+    va_end(ap);
+}
+
+void azh__log_run_begin(int32_t frames)
+{
+    const int64_t budget = (int64_t)frames * RUN_PER_FRAME;
+
+    (void)pthread_mutex_lock(&log_mx);
+    run_budget = budget > RUN_FLOOR ? budget : RUN_FLOOR;
+    run_bytes = dropped_lines = dropped_bytes = 0;
+    (void)pthread_mutex_unlock(&log_mx);
+}
+
+void azh__log_run_end(void)
+{
+    int64_t lines, bytes;
+
+    (void)pthread_mutex_lock(&log_mx);
+    lines = dropped_lines;
+    bytes = dropped_bytes;
+    run_budget = -1;
+    dropped_lines = dropped_bytes = 0;
+    (void)pthread_mutex_unlock(&log_mx);
+    if (lines > 0) {
+        azh_log(AZH_LOG_WARN, "host.log: dropped %lld core lines (%lld bytes) in this run", (long long)lines,
+                (long long)bytes);
+    }
 }
 
 /* Azahar's backend passes the finished guest line as the FORMAT string (backend.cpp:97-98), so a '%' in guest
@@ -127,7 +206,7 @@ void azh_core_log(enum retro_log_level level, const char *fmt, ...)
     if ((int)level < threshold) {
         return;
     }
-    azh_log((int)level, "%s", fmt);
+    core_emit((int)level, "%s", fmt);
 }
 
 /* the debug-text observer (our core only): armed by azh_run for one batch, a hit sets a flag the batch loop reads. The

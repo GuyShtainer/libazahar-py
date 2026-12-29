@@ -1,0 +1,399 @@
+libazahar-py patch 0056 (2026), GPLv2 or later: what the application does, as events.
+One row each for start (end of System::Load), end (SVC::ExitProcess of the application's process, or
+CloseApplication; one per start), jump (DoApplicationJump; says when the title is not there), suspend and resume
+(JumpToHomeMenu, and the application taking HOME's wake-up), crash (CPU exception, svcBreak, ERR:f; one per start).
+lazpy_app_events hands the rows out, lazpy_running says what runs now. 64 rows are kept; a state load empties them.
+
+--- a/src/citra_libretro/lazpy/hooks.h
++++ b/src/citra_libretro/lazpy/hooks.h
+@@ -7,6 +7,10 @@
+ #include <atomic>
+ #include <cstdint>
+ 
++namespace Core {
++class System;
++} // namespace Core
++
+ namespace Pica {
+ class PicaCore;
+ struct MemoryFillConfig;
+@@ -37,6 +41,16 @@
+ int AppUnread();            // the Application slot's message, 0 = none, -1 = not registered
+ bool AppSend(uint32_t msg); // to the Application slot, whatever slot is active; false = not registered
+ 
++// Patch 0056, lazpy/app_events.cpp: the places where the program starts, ends, jumps, is suspended or breaks down.
++void AppStarted(Core::System& system);     // the end of System::Load
++void AppStateLoaded(Core::System& system); // a save state was loaded
++void AppSuspended();                       // HOME took the application's place
++void AppResumed();
++void AppJump(uint64_t title_id, bool found);
++void AppEnded(const char* detail); // the application closed itself
++void AppExited(uint32_t pid);      // a process exits; only the application's counts
++void AppCrashed(Core::System& system, const char* detail, uint32_t pc, uint32_t lr);
++
+ // The call log (patch 0039) and the draw list (patch 0042). Every pointer is null until that part sets it, and a call
+ // site tests it before the call. The rows the two parts fill are described in the host's header, host/azhost.h.
+ enum class Reload { Reset, State }; // retro_reset; retro_unserialize, good or not
+--- a/src/citra_libretro/lazpy/app_events.cpp
++++ b/src/citra_libretro/lazpy/app_events.cpp
+@@ -1,20 +1,180 @@
+ // Copyright 2026 libazahar-py
+ // Licensed under GPLv2 or any later version
+-// Modified by libazahar-py, 2026: new file (patch 0049). Exports: lazpy_app_events, lazpy_running, lazpy_home_resume,
+-// lazpy_home_close
++// Modified by libazahar-py, 2026: new file (patches 0049, 0056). Exports: lazpy_app_events, lazpy_running,
++// lazpy_home_resume, lazpy_home_close
+ //
+-// Stubs: each returns -1 (no rows, no program, nothing held).
++// What the application does: one row per start, end, jump, suspend, resume and crash, kept until the host reads it,
++// and what runs now. The hooks run on the emulation thread; the exports are called between frames.
+ 
++#include <algorithm>
+ #include <cstdint>
++#include <cstdio>
++#include <cstring>
++#include <memory>
+ 
+-extern "C" int lazpy_app_events(void*, uint32_t) {
+-    return -1;
++#include "citra_libretro/lazpy/hooks.h"
++#include "core/arm/arm_interface.h"
++#include "core/core.h"
++#include "core/hle/kernel/kernel.h"
++#include "core/hle/kernel/process.h"
++#include "core/hle/kernel/thread.h"
++
++namespace {
++
++enum class Kind : int32_t { Start = 1, End = 2, Jump = 3, Suspend = 4, Resume = 5, Crash = 6 };
++enum class State : int32_t { None = 0, Running = 1, Suspended = 2, Ended = 3, Crashed = 4 };
++
++struct Row { // the host reads these bytes as they are
++    uint64_t title_id;
++    int32_t kind;
++    uint32_t pc, lr;
++    int32_t tid;
++    char name[16];
++    char detail[64];
++};
++static_assert(sizeof(Row) == 104);
++
++struct Running { // likewise
++    uint64_t title_id;
++    int32_t state;
++    uint32_t pid;
++    char name[16];
++};
++static_assert(sizeof(Running) == 32);
++
++constexpr uint32_t RowsKept = 64; // the newest is dropped when the list is full
++
++Row rows[RowsKept];
++uint32_t row_count = 0;
++Running app{};        // the application's process, as the last start saw it
++bool jumping = false; // a jump was asked for: what ends from here to the next start is part of the jump
++
++void Add(Kind kind, uint64_t title_id, const char* detail, uint32_t pc = 0, uint32_t lr = 0, int32_t tid = 0) {
++    if (row_count == RowsKept) {
++        return;
++    }
++    Row& row = rows[row_count++];
++    row = Row{};
++    row.title_id = title_id;
++    row.kind = static_cast<int32_t>(kind);
++    row.pc = pc;
++    row.lr = lr;
++    row.tid = tid;
++    std::memcpy(row.name, app.name, sizeof(row.name));
++    std::snprintf(row.detail, sizeof(row.detail), "%s", detail);
+ }
+ 
+-extern "C" int lazpy_running(void*) {
+-    return -1;
++bool Alive() {
++    const auto state = static_cast<State>(app.state);
++    return state == State::Running || state == State::Suspended;
+ }
+ 
++void Note(const std::shared_ptr<Kernel::Process>& process, State state) {
++    app = Running{};
++    app.state = static_cast<int32_t>(state);
++    app.pid = process->process_id;
++    app.title_id = process->codeset->program_id;
++    std::snprintf(app.name, sizeof(app.name), "%s", process->codeset->name.c_str());
++}
++
++} // namespace
++
++namespace LazPy {
++
++void AppStarted(Core::System& system) {
++    jumping = false;
++    app = Running{};
++    const auto process = system.Kernel().GetCurrentProcess();
++    if (!process) {
++        return;
++    }
++    Note(process, State::Running);
++    Add(Kind::Start, app.title_id, "");
++}
++
++// A state was loaded: the rows belong to the machine that is gone, and the program is asked anew.
++void AppStateLoaded(Core::System& system) {
++    row_count = 0;
++    jumping = false;
++    const uint64_t title_id = app.title_id;
++    app.state = static_cast<int32_t>(State::Ended);
++    for (const auto& process : system.Kernel().GetProcessList()) {
++        if (process->codeset->program_id == title_id) {
++            Note(process, State::Running);
++            break;
++        }
++    }
++}
++
++void AppSuspended() {
++    if (app.state == static_cast<int32_t>(State::Running)) {
++        app.state = static_cast<int32_t>(State::Suspended);
++        Add(Kind::Suspend, app.title_id, "");
++    }
++}
++
++void AppResumed() {
++    if (app.state == static_cast<int32_t>(State::Suspended)) {
++        app.state = static_cast<int32_t>(State::Running);
++        Add(Kind::Resume, app.title_id, "");
++    }
++}
++
++void AppJump(uint64_t title_id, bool found) {
++    jumping = true;
++    Add(Kind::Jump, title_id, found ? "" : "not found, same title again");
++}
++
++// The application asked to be closed, or its process exits: one end per start.
++void AppEnded(const char* detail) {
++    if (jumping || !Alive()) {
++        return;
++    }
++    app.state = static_cast<int32_t>(State::Ended);
++    Add(Kind::End, app.title_id, detail);
++}
++
++void AppExited(uint32_t pid) {
++    if (pid == app.pid) {
++        AppEnded("exit");
++    }
++}
++
++// The program broke down: one crash per start.
++void AppCrashed(Core::System& system, const char* detail, uint32_t pc, uint32_t lr) {
++    if (!Alive()) {
++        return;
++    }
++    app.state = static_cast<int32_t>(State::Crashed);
++    const Kernel::Thread* thread = system.Kernel().GetCurrentThreadManager().GetCurrentThread();
++    Add(Kind::Crash, app.title_id, detail, pc, lr,
++        thread ? static_cast<int32_t>(thread->GetThreadId()) : 0);
++}
++
++} // namespace LazPy
++
++// Copies up to `max` rows out, oldest first, and forgets them. Returns how many, -1 without a buffer.
++extern "C" int lazpy_app_events(void* out, uint32_t max) {
++    if (out == nullptr) {
++        return -1;
++    }
++    const uint32_t take = std::min(max, row_count);
++    std::memcpy(out, rows, take * sizeof(Row));
++    std::memmove(rows, rows + take, (row_count - take) * sizeof(Row));
++    row_count -= take;
++    return static_cast<int>(take);
++}
++
++// Writes what runs now; all zeros when the machine is off. Returns 0, -1 without a buffer.
++extern "C" int lazpy_running(void* out) {
++    if (out == nullptr) {
++        return -1;
++    }
++    const Running now = Core::System::GetInstance().IsPoweredOn() ? app : Running{};
++    std::memcpy(out, &now, sizeof(now));
++    return 0;
++}
++
+ extern "C" int lazpy_home_resume(void) {
+     return -1;
+ }
+--- a/src/core/core.cpp
++++ b/src/core/core.cpp
+@@ -5,6 +5,7 @@
+ // Modified by libazahar-py, 2026: patch 0039 (the call log is told of an app restart). Licensed GPLv3 or later, as this file.
+ // Modified by libazahar-py, 2026: patch 0045 (the 804 MHz mode). Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py, 2026: patch 0046 (a processor core that the console does not have). Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0056), 2026.
+ 
+ #include <stdexcept>
+ #include <utility>
+@@ -558,6 +559,7 @@
+     // Reset counters and set time origin to current frame
+     [[maybe_unused]] const PerfStats::Results result = GetAndResetPerfStats();
+     perf_stats->BeginSystemFrame();
++    LazPy::AppStarted(*this); // libazahar-py (patch 0056)
+     return status;
+ }
+ 
+@@ -1016,6 +1018,7 @@
+     if (Archive::is_loading::value) {
+         u32 cheats_pid;
+         ar & cheats_pid;
++        LazPy::AppStateLoaded(*this); // libazahar-py (patch 0056)
+         // libazahar-py (patch 0045): a state holds the 804 MHz mode, not the clock that follows from it.
+         if (!LAZPY_FAULT(speed_load)) {
+             kernel->ApplySpeedup();
+--- a/src/core/hle/kernel/svc.cpp
++++ b/src/core/hle/kernel/svc.cpp
+@@ -4,6 +4,7 @@
+ // Modified by libazahar-py, 2026: implements svc 0x11, GetCurrentProcessorNumber. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py, 2026: patch 0039 (system calls for the call log). Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py, 2026: patch 0046 (a processor core that the console does not have). Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0056), 2026.
+ 
+ #include <algorithm>
+ #include <array>
+@@ -586,6 +587,7 @@
+ }
+ 
+ void SVC::ExitProcess() {
++    LazPy::AppExited(kernel.GetCurrentProcess()->process_id); // libazahar-py (patch 0056)
+     kernel.TerminateProcess(kernel.GetCurrentProcess());
+ }
+ 
+@@ -1168,6 +1170,8 @@
+         break;
+     }
+     LOG_CRITICAL(Debug_Emulated, "Emulated program broke execution! Reason: {}", reason_str);
++    LazPy::AppCrashed(system, ("break: " + reason_str).c_str(), system.GetRunningCore().GetPC(),
++                      system.GetRunningCore().GetReg(14)); // libazahar-py (patch 0056)
+     Core::LogException(system, Core::ExceptionType::Break);
+ }
+ 
+--- a/src/core/hle/service/err/err_f.cpp
++++ b/src/core/hle/service/err/err_f.cpp
+@@ -1,11 +1,13 @@
+ // Copyright 2014 Citra Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0056), 2026.
+ 
+ #include <array>
+ #include <chrono>
+ #include <iomanip>
+ #include <sstream>
++#include "citra_libretro/lazpy/hooks.h"
+ #include "common/archives.h"
+ #include "common/bit_field.h"
+ #include "common/common_types.h"
+@@ -169,6 +171,9 @@
+     LOG_CRITICAL(Service_ERR, "Fatal error");
+     const ErrInfo errinfo = rp.PopRaw<ErrInfo>();
+     LOG_CRITICAL(Service_ERR, "Fatal error type: {}", GetErrType(errinfo.errinfo_common.specifier));
++    // libazahar-py (patch 0056)
++    LazPy::AppCrashed(system, ("fatal error: " + GetErrType(errinfo.errinfo_common.specifier)).c_str(),
++                      errinfo.errinfo_common.pc_address, 0);
+     system.SetStatus(Core::System::ResultStatus::ErrorUnknown);
+ 
+     // Generic Info
+--- a/src/core/arm/dynarmic/arm_dynarmic.cpp
++++ b/src/core/arm/dynarmic/arm_dynarmic.cpp
+@@ -3,6 +3,7 @@
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: patch 0020 adds a PreCodeReadHook that emits a stop at listed addresses, the LazpyBreakpoint exception case and the halt after a watched access (option-gated check_halt_on_memory_access). Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py, 2026: patch 0043 (marks the start of each translated block). Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0056), 2026.
+ 
+ #include <csignal>
+ #include <cstring>
+@@ -27,6 +28,7 @@
+ // libazahar-py (patch 0020): the breakpoint emitter lives in the dynarmic target (its IR headers are not on this
+ // target's include path); it is defined in a32_translate_impl.cpp.
+ #include "citra_libretro/lazpy/cover.h"
++#include "citra_libretro/lazpy/hooks.h"
+ #include "citra_libretro/lazpy_debug.h"
+ #include "core/hle/kernel/thread.h"
+ namespace Dynarmic::A32 {
+@@ -254,6 +256,8 @@
+                 exc_type = Core::ExceptionType::UndefinedInstruction;
+                 break;
+             }
++            // libazahar-py (patch 0056)
++            LazPy::AppCrashed(parent.system, ExceptionToString(exception).c_str(), pc, parent.GetReg(14));
+             Core::LogException(parent.system, exc_type);
+         }
+     }
+--- a/src/core/hle/service/apt/applet_manager.cpp
++++ b/src/core/hle/service/apt/applet_manager.cpp
+@@ -5,6 +5,7 @@
+ // Modified by libazahar-py, 2026: patch 0026 (LazpyAppUnread, LazpyAppSend and the hooks on a message read).
+ // Modified by libazahar-py, 2026: patch 0040 (sleep messages).
+ // Modified by libazahar-py, 2026: patch 0047 (video memory in an app that maps none). Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0056), 2026.
+ 
+ #include "common/archives.h"
+ #include "common/file_util.h"
+@@ -359,6 +360,12 @@
+ 
+         // Clear the parameter
+         next_parameter = {};
++
++        // libazahar-py (patch 0056): the application is back when it takes HOME's wake-up.
++        if (result->destination_id == AppletId::Application && result->sender_id == AppletId::HomeMenu &&
++            result->signal == SignalType::WakeupByPause) {
++            LazPy::AppResumed();
++        }
+     }
+     return result;
+ }
+@@ -1053,6 +1060,7 @@
+                     param.sender_id = AppletId::HomeMenu;
+                     param.signal = SignalType::WakeupByPause;
+                     SendParameter(param);
++                    LazPy::AppSuspended(); // libazahar-py (patch 0056)
+                     break;
+                 }
+                 active_slot = AppletSlot::HomeMenu;
+@@ -1061,6 +1069,7 @@
+                 param.sender_id = AppletId::Application;
+                 param.signal = SignalType::WakeupByPause;
+                 SendParameter(param);
++                LazPy::AppSuspended(); // libazahar-py (patch 0056)
+                 break;
+             case AppletPos::Library:
+                 param.destination_id = slot_data->applet_id;
+@@ -1221,6 +1230,7 @@
+     application_cancelled = false;
+ 
+     GetAppletSlot(AppletSlot::Application)->Reset();
++    LazPy::AppEnded("closed"); // libazahar-py (patch 0056)
+ 
+     if (application_close_target != AppletSlot::Error) {
+         // If exiting to the home menu and it is not loaded, exit to game list.
+@@ -1415,7 +1425,19 @@
+     if (app_jump_parameters.flags != ApplicationJumpFlags::UseCurrentParameters) {
+         // The source program ID is not updated when using flags 0x2.
+         deliver_arg->source_program_id = title_id;
++    }
++
++    // libazahar-py (patch 0056): the same test as NS::RebootToTitle makes; with a Home Menu, it launches the title.
++    bool found = true;
++    if (!GetAppletSlot(AppletSlot::HomeMenu)->registered) {
++        const std::string path =
++            app_jump_parameters.next_media_type == FS::MediaType::GameCard
++                ? system.GetCartridge()
++                : AM::GetTitleContentPath(app_jump_parameters.next_media_type,
++                                          app_jump_parameters.next_title_id);
++        found = !path.empty() && FileUtil::Exists(path);
+     }
++    LazPy::AppJump(app_jump_parameters.next_title_id, found);
+ 
+     if (GetAppletSlot(AppletSlot::HomeMenu)->registered) {
+         // If the home menu is running, use it to jump to the next application.

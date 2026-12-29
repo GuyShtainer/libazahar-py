@@ -422,6 +422,7 @@ def test_watch_json_key_on_success_and_guest_exit(tmp_path, capsys):
                            "--watch", "0x100:1", "--watch", "0x200:2")
     body = json.loads(out)
     assert code == 0 and body["watch"][-1] == {"frame": 3, "status": 0, "data": ["02000000", "1122334455667788"]}
+    assert "watch" not in body["result"]                    # one ``watch`` key, with the data
     FakeEmu.outcome = watch_result(stopped_by="guest_exited")
     code, out, _ = run_cli(capsys, "run", "a.3dsx", "--frames", "3", "--json", "--workdir", str(tmp_path / "w2"),
                            "--watch", "0x100:1", "--watch", "0x200:2")
@@ -463,7 +464,7 @@ def test_watch_errors_exit_2_before_any_boot(tmp_path, capsys, watch, match):
 def test_watch_unknown_name_and_bad_elf_exit_2(tmp_path, capsys):
     code, _, errtext = run_cli(capsys, "run", "a.3dsx", "--elf", str(elf_file(tmp_path)), "--frames", "3",
                                "--watch", "nope:1", "--workdir", str(tmp_path / "w"))
-    assert code == 2 and "--watch 'nope:1'" in errtext and "unknown or ambiguous symbol nope" in errtext
+    assert code == 2 and "--watch 'nope:1'" in errtext and "no symbol 'nope'" in errtext
     (tmp_path / "bad.elf").write_bytes(b"junk")
     code, _, errtext = run_cli(capsys, "run", "a.3dsx", "--elf", str(tmp_path / "bad.elf"), "--frames", "3",
                                "--watch", "0x1:1", "--workdir", str(tmp_path / "w"))

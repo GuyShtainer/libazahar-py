@@ -192,7 +192,8 @@ def merge(parts: Sequence[RunResult], *, watch_every: int = 1, died: bool = Fals
     # after a death the last part's vblanks is already the total since boot
     vblanks = tail.vblanks if died else sum(part.vblanks for part in parts)
     return replace(tail, frames=done, first_frame=head.first_frame, vblanks=vblanks,
-                   wall_s=sum(part.wall_s for part in parts), shots=shots, watch=watch)
+                   wall_s=sum(part.wall_s for part in parts), shots=shots, watch=watch,
+                   events=tuple(event for part in parts for event in part.events))
 
 
 # ---- the stop text of a split run (the rules of host/match.c) ----

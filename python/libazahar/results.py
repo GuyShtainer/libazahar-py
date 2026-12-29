@@ -6,7 +6,7 @@ import struct
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
-__all__ = ["Shot", "WatchRow", "MemoryFault", "StopInfo", "Registers", "RunResult", "SaveInfo", "Stats", "ThreadInfo",
+__all__ = ["Picture", "Shot", "WatchRow", "MemoryFault", "StopInfo", "Registers", "RunResult", "SaveInfo", "Stats", "ThreadInfo",
            "MicInfo"]
 
 
@@ -93,6 +93,45 @@ class Registers:
 
 
 @dataclass(frozen=True)
+class AppEvent:
+    """One thing the program did (core lazpy.10). ``frame`` counts from boot (1-based); ``kind`` is ``"start"``,
+    ``"end"``, ``"jump"``, ``"suspend"``, ``"resume"`` or ``"crash"``; ``title_id`` and ``name`` are the program's.
+    ``detail`` says more (for a jump to a title that is not there: ``"not found, same title again"``). ``pc``, ``lr``
+    and ``tid`` belong to a crash; 0, 0 and -1 when unknown."""
+
+    frame: int
+    kind: str
+    title_id: int
+    name: str = ""
+    detail: str = ""
+    pc: int = 0
+    lr: int = 0
+    tid: int = -1
+
+
+@dataclass(frozen=True)
+class Running:
+    """What runs now (:attr:`~libazahar.Emulator.running`). ``state`` is ``"running"``, ``"suspended"`` (held by HOME),
+    ``"ended"`` or ``"crashed"``; ``file`` is the booted app or the ``installed=`` file of this title, else None."""
+
+    title_id: int
+    name: str
+    file: Optional[Path]
+    state: str
+
+
+@dataclass(frozen=True)
+class Crash:
+    """The crash a batch ended on, the fields :class:`~libazahar.GuestError` has: a None is unknown."""
+
+    exception: str
+    pc: Optional[int] = None
+    lr: Optional[int] = None
+    thread: Optional[int] = None
+    where: Optional[str] = None             # function + offset, when the ELF's symbols are loaded
+
+
+@dataclass(frozen=True)
 class RunResult:
     """What one batch did. ``frames`` counts the frame that triggered a stop; ``first_frame`` and ``last_frame`` are
     absolute (1-based since boot); ``shots`` maps a batch frame to its Shot. ``audio`` and ``audio_rate`` are filled
@@ -104,6 +143,10 @@ class RunResult:
     stopped there until the next ``run()`` or ``step()``. ``frame_open`` is 1 when the batch ended inside frame
     ``frames + 1`` (a debug stop): that frame is not counted, but the guest already has its inputs, and the next ``run()``
     finishes it as its frame 1. It is 0 when the batch ended between two frames.
+
+    ``events`` are the AppEvent rows of the batch (core lazpy.10; else empty). With ``Emulator(after_end="stay")`` the
+    batch ends with ``stopped_by`` ``"app_ended"`` or ``"app_crashed"`` at the frame of the end; ``crash`` then holds what
+    is known of a crash.
 
     A run with callbacks can also end with ``stopped_by`` ``"callback"`` (a callback asked for it), ``"closed"`` (a
     callback closed the Emulator) or ``"interrupt"`` (a GDB client pressed Ctrl-C)."""
@@ -123,6 +166,22 @@ class RunResult:
     fault: Optional[MemoryFault] = None                     # set only when ``stop_on_fault`` saw an unmapped access
     stop: Optional[StopInfo] = None                         # set on a breakpoint, watchpoint or thread-switch stop
     frame_open: int = 0                                     # 1: the batch ended inside frame ``frames + 1``
+    events: Tuple[AppEvent, ...] = ()
+    crash: Optional[Crash] = None
+
+
+@dataclass(frozen=True)
+class Picture:
+    """Both screens as :meth:`~libazahar.Emulator.picture` found them: copies, (240, 400, 4) and (240, 320, 4) arrays
+    or bytes without numpy. ``right`` is the right eye with ``stereo=True``, else None; ``frame`` is ``frame_total``;
+    ``top_changed`` and ``bottom_changed`` compare with the previous ``picture()``."""
+
+    top: Any
+    bottom: Any
+    right: Any
+    frame: int
+    top_changed: bool
+    bottom_changed: bool
 
 
 @dataclass(frozen=True)

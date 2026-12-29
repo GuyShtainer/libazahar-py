@@ -7,7 +7,8 @@ RunResult, or HostTimeout) | ``host_error`` (the run advances to ``LAZ_FAKE_AT``
 ``LAZ_FAKE_RUN_S`` = seconds each run takes, ``LAZ_FAKE_RUN_TOUCH`` = a file written when a run starts (before that delay), ``LAZ_FAKE_DRAIN`` = the k (frames) a save-state drains, ``LAZ_FAKE_SAVE_REFUSE`` = 1 (the save drains, then raises StateError), ``LAZ_FAKE_BREAK_AT`` = the batch frame a run stops at while a
 breakpoint is set (one stop per ``breakpoints.add``; lane P's names: ``regs``, ``step``, ``breakpoints``, ``watchpoints``). ``memory.read`` is a stub (see FakeMemory).
 The small controls of phase 25 go through the real ``_controls`` to ``_control``, which keeps their state (two cheats,
-``one`` and ``two``) and notes every change in ``calls.json``; ``LAZ_FAKE_NO_CYCLES`` = 1 plays a core without ``cycles``.
+``one`` and ``two``) and notes every change in ``calls.json``; ``LAZ_FAKE_NO_CYCLES`` = 1 plays a core without ``cycles``,
+``LAZ_FAKE_NO_APPS`` = 1 one older than lazpy.10 (see ``_app_step`` for the app calls).
 With ``rewind=`` the fake calls its cutters as a run does (``before_part``, ``part_done``), keeps the held input of
 every frame and has ``back`` and ``rewind_range``; ``LAZ_FAKE_REWIND_DRAIN`` = ``AT:K`` plays a point that drains K frames
 after batch frame AT of a run.
@@ -26,18 +27,19 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from libazahar import _controls, _split
 from libazahar._stems import Stems
 from libazahar.emulator import check_state_target
-from libazahar.inputs import Held, fold, held_after
+from libazahar.inputs import Buttons, Held, fold, held_after
 from libazahar.memory import Memory
 from libazahar._picture_in import load_picture
 from libazahar.errors import ArgumentError, BootError, GuestError, GuestMemoryError, HostError, HostTimeout, NeedsLazpyCore, StateError
 from libazahar.nfc import NfcState, check_tag
 from libazahar._unwind import Frame
-from libazahar.results import MemoryFault, RunResult, SaveInfo, Shot, Stats
+from libazahar.results import (AppEvent, Crash, MemoryFault, Picture, Running, RunResult, SaveInfo,
+                               Shot, Stats)
 
 _PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==")
 
@@ -166,16 +168,26 @@ class FakeEmu:
     """Same constructor keywords as ``Emulator``; no process, no core."""
 
     _rewind = None                                           # the fake keeps no points: see back()
+    starts = 1
+    _seen_frame: Optional[int] = None                        # the frame of the last picture() call
 
     def __init__(self, app: Any, workdir: Any, *, sd_seed: Any = None, state: Any = None, core: Any = None,
                  options: Any = None, timeout: float = 60, boot_timeout: float = 300, fresh_sd: bool = False,
                  elf: Any = None, cheats: Any = None, keyboard_text: Any = None, motion: bool = False,
                  stereo: bool = False, mic: Any = None, home: bool = False,
                  exact_watch: bool = False, camera: Any = None, nfc: Any = None, rewind: Any = None,
-                 sd_links: Any = (), fixed_ids: bool = False, **_: Any) -> None:
+                 sd_links: Any = (), fixed_ids: bool = False, after_end: str = "close", net: str = "on",
+                 app_memory: Any = None, **_: Any) -> None:
         time.sleep(float(os.environ.get("LAZ_FAKE_BOOT_S", "0")))
         if os.environ.get("LAZ_FAKE_BOOT_FAIL") == "1":
             raise BootError("fake boot failure")
+        wanted = [name for name, on in (("home='hold'", home == "hold"), ("after_end='stay'", after_end == "stay"),
+                                        ("net=", net != "on"), ("app_memory=", app_memory)) if on]
+        if wanted and os.environ.get("LAZ_FAKE_NO_APPS") == "1":
+            raise NeedsLazpyCore(f"{', '.join(wanted)} needs core lazpy.10 or newer")
+        self._hold, self._stay = home == "hold", after_end == "stay"
+        self._net = net
+        self._app_state, self._closing, self._waiting = "running", False, []
         self.workdir = Path(workdir)
         self.pid = os.getpid()
         self.closed = False
@@ -186,6 +198,8 @@ class FakeEmu:
         seen = {"cheats": None if cheats is None else str(cheats), "keyboard_text": keyboard_text, "motion": bool(motion),
                 "stereo": bool(stereo), "mic": None if mic is None else str(mic), "home": bool(home),
                 "exact_watch": bool(exact_watch),
+                **({} if not (self._hold or self._stay or net != "on" or app_memory) else
+                   {"apps": {"home": home, "after_end": after_end, "net": net, "app_memory": app_memory}}),
                 **({} if camera is None else {"camera": {which: str(path) for which, path in camera.items()}}),
                 **({"sd_links": [rel for _, rel in sd_links]} if sd_links else {}),
                 **({"fixed_ids": True} if fixed_ids else {})}
@@ -252,7 +266,11 @@ class FakeEmu:
         if op == "read_phys":
             return bytes(range(args[1]))
         self.note(op, *args)
-        if op == "lid_set":
+        if op == "home_close":
+            self._closing = True
+        elif op == "home_resume":
+            self.resume_app()
+        elif op == "lid_set":
             state["lid_get"] = args[0]
         elif op == "battery_set":
             state["battery_get"] = tuple(old if new < 0 else new for old, new in zip(state["battery_get"], args))
@@ -321,6 +339,56 @@ class FakeEmu:
         self.note("record", str(path), options)
         self.film = FakeRecording(self, path)
         return self.film
+
+    # ---- what runs (core lazpy.10); ``LAZ_FAKE_NO_APPS`` = 1 plays an older core ----
+    def _apps(self, what: str) -> None:
+        if os.environ.get("LAZ_FAKE_NO_APPS") == "1":
+            raise NeedsLazpyCore(f"{what} needs core lazpy.10 or newer")
+
+    @property
+    def running(self) -> Optional[Running]:
+        self._apps("running")
+        return Running(0x000400000FF3FF00, "fake", None, self._app_state)
+
+    @property
+    def suspended(self) -> bool:
+        return self.running.state == "suspended"
+
+    def resume_app(self) -> None:
+        self._apps("resume_app")
+        if self._app_state != "suspended":
+            raise StateError("no program is held: press HOME first")
+        self.note("resume_app")
+        self._app_state = "running"
+        self._waiting.append("resume")
+
+    def set_net(self, mode: str) -> None:
+        self._apps("set_net")
+        if mode not in ("on", "off", "loopback"):
+            raise ArgumentError("set_net: the mode is 'on', 'off' or 'loopback'")
+        self.note("set_net", mode)
+        self._net = mode
+
+    def _app_step(self, inputs: Any, stopped: str) -> Tuple[str, tuple, Optional[Crash]]:
+        """The events of this run: HOME with ``home="hold"``, a resume, an asked-for close (unless ``LAZ_FAKE_NO_END``)
+        and ``LAZ_FAKE_STOP`` = ``app_ended`` | ``app_crashed``."""
+        kinds, self._waiting = self._waiting, []
+        if self._hold and any(isinstance(item, Buttons) and int(item) & int(Buttons.HOME) for _, item in inputs):
+            self._app_state = "suspended"
+            kinds.append("suspend")
+        stop = os.environ.get("LAZ_FAKE_STOP", "")
+        ended = self._closing and os.environ.get("LAZ_FAKE_NO_END") != "1"
+        if (ended or stop == "app_ended") and self._app_state != "ended":
+            self._closing, self._app_state = False, "ended"
+            kinds.append("end")
+            stopped = "app_ended" if self._stay else stopped
+        crash = None
+        if stop == "app_crashed" and self._app_state != "crashed":
+            self._app_state, stopped = "crashed", "app_crashed"
+            kinds.append("crash")
+            crash = Crash("data abort", 0x100004, 0x100105, 4, "main+0x4")
+        events = tuple(AppEvent(self.frame_total, kind, 0x000400000FF3FF00, "fake") for kind in kinds)
+        return stopped, events, crash
 
     def backtrace(self, tid: Any = None, *, limit: int = 64) -> Any:
         self.note("backtrace", tid, limit)
@@ -411,8 +479,10 @@ class FakeEmu:
                                fault=None)
             object.__setattr__(result, "stop", FakeStop("breakpoint", 0, 0, 0, self.pc, True, 1))
             return result
+        stopped, events, crash = self._app_step(inputs, stopped)
         return RunResult(frames=count, stopped_by=stopped, first_frame=first, last_frame=self.frame_total,
                          frame_total=self.frame_total, vblanks=count, wall_s=0.0, message="", shots=made, fault=fault,
+                         events=events, crash=crash,
                          audio=self._audio(count) if audio else None, audio_rate=32000 if audio else 0)
 
     def _rewind_run(self, first: int, count: int, inputs: list, frames: int) -> None:
@@ -556,10 +626,33 @@ class FakeEmu:
         self._links = ()                                      # the real one, for a whole state
         self.frame_total = self._floor = int(Path(path).read_text())
 
+    def reboot(self) -> None:
+        """A cold boot: the same card, frame counts from 0; it also brings a closed emulator back."""
+        self.note_input("reboot")
+        self.tag, self.closed, self.frame_total, self._seen_frame = None, False, 0, None
+        self.starts += 1
+        with self._log.open("a") as handle:
+            handle.write("reboot\n")
+
+    def picture(self) -> Picture:
+        """The screens stand still until a frame has run."""
+        changed = self._seen_frame != self.frame_total
+        self._seen_frame = self.frame_total
+        return Picture(b"", b"", b"" if self.stereo else None, self.frame_total, changed, changed)
+
+    def inject(self, kind: str, *, tid: Any = None) -> Any:
+        self.note("inject", kind, tid)
+        return SimpleNamespace(kind=kind, tid=tid, undo=lambda: self.note("undo", kind))
+
+    def sd_read_only(self, on: bool) -> None:
+        self.note("sd_read_only", on)
+
     def reset(self) -> None:
         """The core's reset: the frame counter keeps going, the log gets a line."""
         self.note_input("reset")
         self.tag = None
+        self.starts += 1
+        self._seen_frame = None
         with self._log.open("a") as handle:
             handle.write(f"reset at frame {self.frame_total}\n")
 

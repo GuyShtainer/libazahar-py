@@ -318,6 +318,55 @@ void hooks_frame(uint32_t f, uint32_t home, uint32_t bp, uint32_t watch)
     calls_frame(f);
 }
 
+// A read the compiler cannot drop: it is written as the instruction itself.
+__attribute__((noinline, target("arm"))) uint32_t crash_abort(void)
+{
+    uint32_t value;
+    __asm__ volatile("ldr %0, [%1]" : "=r"(value) : "r"(0u) : "memory");
+    return value;
+}
+
+__attribute__((noinline, target("arm"))) void crash_undef(void)
+{
+    __asm__ volatile(".inst 0xE7F000F0" ::: "memory");  // udf #0: permanently undefined
+}
+
+__attribute__((noinline, target("arm"))) void spin_forever(void)
+{
+    __asm__ volatile("1: b 1b" ::: "memory");
+}
+
+void hooks_fault(uint32_t f)
+{
+    char buf[LAZ_LOG_LINE_MAX];
+    const laz_control *ctl = control_last();
+    assert(f >= 1u);
+    if (ctl == NULL) {
+        return;
+    }
+    if (ctl->abort_at == f) {  // the read comes first when undef is on the same frame
+        put(buf, record_fmt_apt(buf, sizeof(buf), "abort", f));
+        (void)crash_abort();
+    }
+    if (ctl->undef_at == f) {
+        put(buf, record_fmt_apt(buf, sizeof(buf), "undef", f));
+        crash_undef();
+    }
+    if (ctl->spin_at == f) {
+        put(buf, record_fmt_apt(buf, sizeof(buf), "spin", f));
+        spin_forever();
+    }
+    if (ctl->jump_at != f) {
+        return;
+    }
+    put(buf, record_fmt_apt(buf, sizeof(buf), "jump", f));
+    // libctru's chainloader asks APT only when a HOME Menu is registered, so ask it here
+    static const u8 hmac[0x20] = {0};
+    if (R_SUCCEEDED(APT_PrepareToDoApplicationJump(0, ctl->jump_title, MEDIATYPE_SD))) {
+        (void)APT_DoApplicationJump(NULL, 0, hmac);
+    }
+}
+
 static volatile uint32_t g_load_word = 1u;  // xorshift32 never reaches 0 from here
 
 void hooks_load(uint32_t thousands)

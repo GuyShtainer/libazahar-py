@@ -53,6 +53,20 @@ AZH_STOP_FAULT = 7
 AZH_STOP_BREAKPOINT = 8
 AZH_STOP_WATCHPOINT = 9
 AZH_STOP_THREAD_SWITCH = 10
+AZH_STOP_APP_ENDED = 11
+AZH_STOP_APP_CRASHED = 12
+AZH_APP_START = 1
+AZH_APP_END = 2
+AZH_APP_JUMP = 3
+AZH_APP_SUSPEND = 4
+AZH_APP_RESUME = 5
+AZH_APP_CRASH = 6
+AZH_RUNNING_NONE = 0
+AZH_RUNNING_ON = 1
+AZH_RUNNING_SUSPENDED = 2
+AZH_RUNNING_ENDED = 3
+AZH_RUNNING_CRASHED = 4
+AZH_APP_EVENTS_MAX = 64
 AZH_DBG_ADD = 1
 AZH_DBG_DEL = 2
 AZH_DBG_CLEAR = 3
@@ -65,7 +79,7 @@ AZH_TID_STOPPED = 0xFFFFFFFF
 AZH_BREAK_MAX = 64
 AZH_FAULT_LOAD = 1
 AZH_FAULT_STORE = 2
-AZH_ABI_VERSION = 14
+AZH_ABI_VERSION = 15
 AZH_STATE_META_ABI = 3
 AZH_THREAD_CURRENT = 1
 AZH_MAX_SHOTS = 64
@@ -109,6 +123,7 @@ STOP_NAMES: Dict[int, str] = {
     AZH_STOP_GUEST_ERROR: "guest_error", AZH_STOP_WALL_LIMIT: "wall_limit",
     AZH_STOP_FAULT: "fault", AZH_STOP_BREAKPOINT: "breakpoint", AZH_STOP_WATCHPOINT: "watchpoint",
     AZH_STOP_THREAD_SWITCH: "thread_switch",
+    AZH_STOP_APP_ENDED: "app_ended", AZH_STOP_APP_CRASHED: "app_crashed",
 }
 
 
@@ -146,7 +161,23 @@ class Result(ctypes.Structure):
                 ("fault_kind", ctypes.c_int32), ("fault_size", ctypes.c_int32),
                 ("stop_addr", ctypes.c_uint32), ("stop_value", ctypes.c_uint32), ("stop_size", ctypes.c_uint32),
                 ("stop_pc", ctypes.c_uint32), ("stop_pc_exact", ctypes.c_uint32), ("stop_tid", ctypes.c_uint32),
-                ("frame_open", ctypes.c_int32)]
+                ("frame_open", ctypes.c_int32), ("err_type", ctypes.c_char * 32), ("err_pc", ctypes.c_uint32),
+                ("err_lr", ctypes.c_uint32), ("err_tid", ctypes.c_int32), ("app_events", ctypes.c_int32)]
+
+
+class AppEvent(ctypes.Structure):
+    """azh_app_event (ABI 15): one thing the application did."""
+
+    _fields_ = [("frame", ctypes.c_int64), ("title_id", ctypes.c_uint64), ("kind", ctypes.c_int32),
+                ("pc", ctypes.c_uint32), ("lr", ctypes.c_uint32), ("tid", ctypes.c_int32),
+                ("name", ctypes.c_char * 16), ("detail", ctypes.c_char * 64)]
+
+
+class Running(ctypes.Structure):
+    """azh_running_t (ABI 15): what runs now."""
+
+    _fields_ = [("title_id", ctypes.c_uint64), ("state", ctypes.c_int32), ("pid", ctypes.c_uint32),
+                ("name", ctypes.c_char * 16)]
 
 
 class Event(ctypes.Structure):
@@ -196,7 +227,8 @@ class Layout(ctypes.Structure):
 
 
 _STRUCTS: Dict[str, type] = {"shot": ShotReq, "watch": Watch, "batch": Batch, "result": Result, "stats": Stats,
-                             "thread": Thread, "layout": Layout, "event": Event}
+                             "thread": Thread, "layout": Layout, "event": Event,
+                             "app_event": AppEvent, "running": Running}
 
 
 def _stale() -> str:

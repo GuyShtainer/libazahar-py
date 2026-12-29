@@ -81,6 +81,8 @@ def test_other_field_counts_are_refused(tmp_path, count):
 
 # ---- Emulator(motion=True) ----
 class StartClient:
+    closed = False
+
     def __init__(self):
         self.proc, self.args = None, None
 
@@ -88,6 +90,8 @@ class StartClient:
         pass
 
     def request(self, op, args, wait, frame_before=0):
+        if op == "running":                      # every boot asks it; not what these tests count
+            return "ok", None
         assert op == "start"
         self.args = args
         return "ok", {"is_lazpy_core": 1}
@@ -103,7 +107,7 @@ def boot_pairs(tmp_path, monkeypatch, **flags):
     emu = object.__new__(Emulator)
     emu._motion = flags.get("motion", False)
     emu._client, emu._sd, emu._workdir, emu.boot_timeout = StartClient(), tmp_path / "sd", tmp_path, 5.0
-    emu._app = tmp_path / "a.3dsx"
+    emu._app, emu.timeout = tmp_path / "a.3dsx", 5.0
     monkeypatch.setattr(emulator_module, "reap_process", lambda proc: None)
     emu._boot(None, flags.get("options"), None, None)
     return emu._client.args[4]
