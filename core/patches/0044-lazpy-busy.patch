@@ -1,0 +1,94 @@
+libazahar-py patch 0044: how many ticks each processor core was busy (lazpy_busy; citra_libretro/lazpy/busy.cpp): ticks run
+minus ticks idled, added up once per time slice, where the core forgets the idled ones. Always on. No serialize function
+changes: a load starts the count again.
+Licensed GPLv2 or later.
+Applies on top of 0026 with fuzz 0.
+
+--- /dev/null
++++ b/src/citra_libretro/lazpy/busy.cpp
+@@ -0,0 +1,36 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0044). Exports: lazpy_busy
++//
++// How many ticks each processor core was busy since the core started or a state was loaded: ticks run minus ticks
++// idled, of the same clock as lazpy_cycles (268,111,856 a second). Only the difference of two readings with no load or
++// reset between them means something. Four numbers, one per core; a core the console does not have stays 0. Call only
++// between frames. Codes: 0 ok, -1 not running, -3 a null pointer.
++
++#include <cstddef>
++#include <cstdint>
++#include <mutex>
++
++#include "core/core.h"
++#include "core/core_timing.h"
++#include "core/hle/kernel/kernel.h"
++
++extern "C" int lazpy_busy(uint64_t* out) {
++    constexpr std::size_t Cores = 4;
++    try {
++        Core::System& system = Core::System::GetInstance();
++        if (!system.IsPoweredOn()) {
++            return -1;
++        }
++        std::scoped_lock lock{system.Kernel().GetHLELock()};
++        if (out == nullptr) {
++            return -3;
++        }
++        for (std::size_t i = 0; i < Cores; i++) {
++            out[i] = i < system.GetNumCores() ? system.CoreTiming().GetTimer(i)->GetBusyTicks() : 0;
++        }
++        return 0;
++    } catch (...) {
++        return -1;
++    }
++}
+--- a/src/core/core_timing.cpp
++++ b/src/core/core_timing.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv2+
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: adds Timing::IsEventScheduled. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: patch 0044 (busy ticks). Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <random>
+@@ -224,6 +225,8 @@ void Timing::Timer::Advance() {
+     MoveEvents();
+ 
+     s64 cycles_executed = slice_length - downcount;
++    // libazahar-py (patch 0044): the ticks of this slice in which the core had something to run.
++    busy_ticks += static_cast<u64>(cycles_executed) - idled_cycles;
+     idled_cycles = 0;
+     executed_ticks += cycles_executed;
+     slice_length = 0;
+--- a/src/core/core_timing.h
++++ b/src/core/core_timing.h
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv2+
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: declares Timing::IsEventScheduled. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: patch 0044 (busy ticks). Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
+@@ -200,6 +201,11 @@ public:
+         u64 GetTicks() const;
+         u64 GetIdleTicks() const;
+ 
++        /// libazahar-py (patch 0044): the ticks run minus the ticks idled, up to the last whole slice. Not in states.
++        u64 GetBusyTicks() const {
++            return busy_ticks;
++        }
++
+         void AddTicks(u64 ticks);
+ 
+         s64 GetDowncount() const;
+@@ -232,6 +238,7 @@ public:
+         s64 downcount = MAX_SLICE_LENGTH;
+         s64 executed_ticks = 0;
+         u64 idled_cycles = 0;
++        u64 busy_ticks = 0; // libazahar-py (patch 0044)
+ 
+         // Stores a scaling for the internal clockspeed. Changing this number results in
+         // under/overclocking the guest cpu

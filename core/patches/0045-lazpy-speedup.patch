@@ -1,0 +1,265 @@
+libazahar-py patch 0045: the 804 MHz mode of a New 3DS, only with the boot option citra_lazpy_speedup (off by default). The
+stock core keeps the mode and saves it in states, but its clock never follows; now the clock is three times the set
+percentage while the mode is on, set again after a state load and when the options are applied. ConfigureNew3DSCPU
+(osSetSpeedupEnable in libctru) gets a handler: it switches the mode on a New 3DS and does nothing on an Old one. With the
+option off neither the handler nor the clock exists. No serialize function changes.
+Licensed GPLv2 or later.
+Applies on top of 0027, 0034, 0039 and 0044 with fuzz 0.
+
+--- a/src/citra_libretro/core_settings.cpp
++++ b/src/citra_libretro/core_settings.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: adds seven core options for repeatable runs (deterministic async operations, async FS operations, instant debug log, init clock, init time, init ticks type, init ticks override) the citra_lazpy_home boot option and the citra_lazpy_exact_watch boot option (patch 0020), and the three cameras set to the lazpy camera (patch 0021). Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: patch 0045 (the boot option citra_lazpy_speedup). Licensed GPLv2 or later, as this file.
+ 
+ #include <boost/hana/string.hpp>
+ 
+@@ -10,6 +11,7 @@
+ 
+ #include "common/file_util.h"
+ #include "common/settings.h"
++#include "citra_libretro/lazpy/hooks.h"
+ #include "citra_libretro/lazpy_debug.h"
+ #include "core/core.h"
+ #include "core/hle/service/cfg/cfg.h"
+@@ -59,6 +61,7 @@ static constexpr const char* init_ticks_type = citra_setting(BaseKeys::init_tick
+ static constexpr const char* init_ticks_override = citra_setting(BaseKeys::init_ticks_override);
+ static constexpr const char* lazpy_home = "citra_lazpy_home"; // libazahar-py patch 0016, not an Azahar setting
+ static constexpr const char* lazpy_exact_watch = "citra_lazpy_exact_watch"; // libazahar-py patch 0020, not an Azahar setting
++static constexpr const char* lazpy_speedup = "citra_lazpy_speedup"; // libazahar-py patch 0045, not an Azahar setting
+ } // namespace system
+ 
+ namespace audio {
+@@ -854,6 +857,21 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
+         },
+         "off"
+     },
++    {
++        config::system::lazpy_speedup,
++        "804 MHz Mode (libazahar-py)",
++        "804 MHz Mode",
++        "Boot option, off or on; New 3DS only. On: an app that turns the 804 MHz mode on, in its header or with "
++        "osSetSpeedupEnable, gets three times the instructions per frame. Off: the mode changes nothing.",
++        nullptr,
++        config::category::system,
++        {
++            { "off", "Off" },
++            { "on", "On" },
++            { nullptr, nullptr }
++        },
++        "off"
++    },
+ 
+     // Terminator
+     { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, { { nullptr, nullptr } }, nullptr }
+@@ -1281,6 +1299,7 @@ static void ParseLazpyOptions(void) {
+             LibRetro::FetchVariable(config::system::lazpy_home, "off") == "on" ? 1 : 0;
+         Core::LazDbg::g_exact_watch =
+             LibRetro::FetchVariable(config::system::lazpy_exact_watch, "off") == "on";
++        LazPy::speedup = LibRetro::FetchVariable(config::system::lazpy_speedup, "off") == "on";
+     }
+     // libazahar-py (patch 0021): every camera shows the picture set through lazpy_camera_frame.
+     for (std::size_t i = 0; i < Settings::values.camera_name.size(); ++i) {
+--- a/src/citra_libretro/lazpy/hooks.h
++++ b/src/citra_libretro/lazpy/hooks.h
+@@ -19,6 +19,10 @@ enum class SleepEvent { Closed, Opened, Allow, Accept, Complete, Read };
+ extern void (*sleep_hook)(SleepEvent event, uint32_t read); // patch 0040; null = no sleep messages
+ extern void (*power_after_read)(uint32_t read);             // patch 0028
+ 
++// Boot option citra_lazpy_speedup (patch 0045): the processor runs at 804 MHz while the app has that mode on, New 3DS
++// only. Read before boot, so nothing changes it while the core runs.
++inline bool speedup = false;
++
+ // The two calls below take no lock: a caller outside the emulated kernel (an export) holds the kernel's HLE lock, and
+ // the hooks above already run inside a service call.
+ int AppUnread();            // the Application slot's message, 0 = none, -1 = not registered
+--- a/src/core/core.cpp
++++ b/src/core/core.cpp
+@@ -3,6 +3,7 @@
+ // Refer to the LICENSE.txt file included.
+ // Modified by libazahar-py, 2026: patch 0020 adds the debug single-step branch in ExecuteCore and skips the remaining cores once a debug stop is set. Licensed GPLv3 or later, as this file.
+ // Modified by libazahar-py, 2026: patch 0039 (the call log is told of an app restart). Licensed GPLv3 or later, as this file.
++// Modified by libazahar-py, 2026: patch 0045 (the 804 MHz mode). Licensed GPLv2 or later, as this file.
+ 
+ #include <stdexcept>
+ #include <utility>
+@@ -24,6 +25,7 @@
+ #endif
+ #include "core/arm/dyncom/arm_dyncom.h"
+ #include "core/cheats/cheats.h"
++#include "citra_libretro/lazpy/fault.h"
+ #include "citra_libretro/lazpy/hooks.h"
+ #include "core/core.h"
+ #include "core/core_timing.h"
+@@ -877,6 +879,7 @@ void System::ApplySettings() {
+ 
+     if (IsPoweredOn()) {
+         CoreTiming().UpdateClockSpeed(Settings::values.cpu_clock_percentage.GetValue());
++        kernel->ApplySpeedup(); // libazahar-py (patch 0045)
+         dsp_core->SetSink(Settings::values.output_type.GetValue(),
+                           Settings::values.output_device.GetValue());
+         dsp_core->EnableStretching(Settings::values.enable_audio_stretching.GetValue());
+@@ -1010,6 +1013,10 @@ void System::serialize(Archive& ar, const unsigned int file_version) {
+     if (Archive::is_loading::value) {
+         u32 cheats_pid;
+         ar & cheats_pid;
++        // libazahar-py (patch 0045): a state holds the 804 MHz mode, not the clock that follows from it.
++        if (!LAZPY_FAULT(speed_load)) {
++            kernel->ApplySpeedup();
++        }
+         timing->UnlockEventQueue();
+         cheat_engine.Connect(cheats_pid);
+ 
+--- a/src/core/hle/kernel/kernel.cpp
++++ b/src/core/hle/kernel/kernel.cpp
+@@ -1,10 +1,12 @@
+ // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0045 (the 804 MHz mode). Licensed GPLv2 or later, as this file.
+ 
+ #include <boost/serialization/shared_ptr.hpp>
+ #include <boost/serialization/unordered_map.hpp>
+ #include <boost/serialization/vector.hpp>
++#include "citra_libretro/lazpy/hooks.h"
+ #include "common/archives.h"
+ #include "common/serialization/atomic.h"
+ #include "common/settings.h"
+@@ -179,6 +181,16 @@ void KernelSystem::ResetThreadIDs() {
+     next_thread_id = 0;
+ }
+ 
++void KernelSystem::ApplySpeedup() {
++    constexpr u32 FastFactor = 3; // 804 MHz / 268 MHz
++    if (!LazPy::speedup) {
++        return;
++    }
++    const u32 percentage = static_cast<u32>(Settings::values.cpu_clock_percentage.GetValue());
++    const bool fast = running_804MHz && Settings::values.is_new_3ds.GetValue();
++    timing.UpdateClockSpeed(fast ? percentage * FastFactor : percentage);
++}
++
+ void KernelSystem::UpdateCPUAndMemoryState(u64 title_id, MemoryMode memory_mode,
+                                            New3dsHwCapabilities n3ds_hw_cap) {
+     if (Settings::values.is_new_3ds) {
+--- a/src/core/hle/kernel/kernel.h
++++ b/src/core/hle/kernel/kernel.h
+@@ -1,6 +1,7 @@
+ // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0045 (the 804 MHz mode). Licensed GPLv2 or later, as this file.
+ 
+ // PPSSPP Project
+ // Licensed under GPLv2 or any later version
+@@ -372,8 +373,13 @@ public:
+ 
+     void SetRunning804MHz(bool enable) {
+         running_804MHz = enable;
++        ApplySpeedup();
+     }
+ 
++    /// libazahar-py (patch 0045): with the boot option citra_lazpy_speedup on, sets the processor's clock to what a New
++    /// 3DS runs at: three times the set percentage while the 804 MHz mode is on. With the option off it does nothing.
++    void ApplySpeedup();
++
+     bool GetRunning804MHz() const {
+         return running_804MHz;
+     }
+--- a/src/core/hle/service/ptm/ptm.cpp
++++ b/src/core/hle/service/ptm/ptm.cpp
+@@ -3,6 +3,7 @@
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: patch 0027 (lid and battery exports).
+ // Modified by libazahar-py, 2026: patch 0034 (step counter).
++// Modified by libazahar-py, 2026: patch 0045 (ConfigureNew3DSCPU). Licensed GPLv2 or later, as this file.
+ 
+ #include "citra_libretro/lazpy/fault.h"
+ #include "common/archives.h"
+@@ -14,6 +15,7 @@
+ #include "core/file_sys/archive_extsavedata.h"
+ #include "core/file_sys/errors.h"
+ #include "core/file_sys/file_backend.h"
++#include "core/hle/kernel/kernel.h"
+ #include "core/hle/kernel/shared_page.h"
+ #include "core/hle/service/mcu/mcu_rtc.h"
+ #include "core/hle/service/ptm/ptm.h"
+@@ -151,6 +153,24 @@ void Module::Interface::CheckNew3DS(Kernel::HLERequestContext& ctx) {
+     Service::PTM::CheckNew3DS(rb);
+ }
+ 
++void Module::Interface::ConfigureNew3DSCPU(Kernel::HLERequestContext& ctx) {
++    constexpr u8 ClockBit = 1;
++    constexpr u8 CacheBit = 2;
++    IPC::RequestParser rp(ctx);
++    const u8 value = rp.Pop<u8>();
++    const bool is_new_3ds = Settings::values.is_new_3ds.GetValue();
++
++    if (is_new_3ds) {
++        ptm->system.Kernel().SetRunning804MHz((value & ClockBit) != 0);
++    }
++
++    IPC::RequestBuilder rb = rp.MakeBuilder(1, 0);
++    rb.Push(ResultSuccess);
++
++    LOG_INFO(Service_PTM, "called 804MHz={} L2={} New 3DS={}", (value & ClockBit) != 0,
++             (value & CacheBit) != 0, is_new_3ds);
++}
++
+ void Module::Interface::SetInfoLEDPattern(Kernel::HLERequestContext& ctx) {
+     IPC::RequestParser rp(ctx);
+     auto pat = rp.PopRaw<MCU::InfoLedPattern>();
+--- a/src/core/hle/service/ptm/ptm.h
++++ b/src/core/hle/service/ptm/ptm.h
+@@ -3,6 +3,7 @@
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: patch 0027 (lid and battery exports).
+ // Modified by libazahar-py, 2026: patch 0034 (step counter).
++// Modified by libazahar-py, 2026: patch 0045 (ConfigureNew3DSCPU). Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
+@@ -153,6 +154,15 @@ public:
+          */
+         void CheckNew3DS(Kernel::HLERequestContext& ctx);
+ 
++        /**
++         * PTM::ConfigureNew3DSCPU service function, libazahar-py (patch 0045)
++         *  Inputs:
++         *      1: u8, bit 0: the 804 MHz clock, bit 1: the L2 cache (only logged)
++         *  Outputs:
++         *      1: Result code, 0 on success, otherwise error code
++         */
++        void ConfigureNew3DSCPU(Kernel::HLERequestContext& ctx);
++
+         void SetInfoLEDPattern(Kernel::HLERequestContext& ctx);
+ 
+         void SetInfoLEDPatternHeader(Kernel::HLERequestContext& ctx);
+--- a/src/core/hle/service/ptm/ptm_sysm.cpp
++++ b/src/core/hle/service/ptm/ptm_sysm.cpp
+@@ -1,7 +1,9 @@
+ // Copyright 2015-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0045 (ConfigureNew3DSCPU). Licensed GPLv2 or later, as this file.
+ 
++#include "citra_libretro/lazpy/hooks.h"
+ #include "common/archives.h"
+ #include "core/hle/service/ptm/ptm_sysm.h"
+ 
+@@ -12,6 +14,13 @@ namespace Service::PTM {
+ 
+ PTM_S_Common::PTM_S_Common(std::shared_ptr<Module> ptm, const char* name)
+     : Module::Interface(std::move(ptm), name, 26) {
++    // libazahar-py (patch 0045): before the table, because the first entry of a number stays.
++    if (LazPy::speedup) {
++        static const FunctionInfo speedup[] = {
++            {0x0818, &PTM_S_Common::ConfigureNew3DSCPU, "ConfigureNew3DSCPU"},
++        };
++        RegisterHandlers(speedup);
++    }
+     static const FunctionInfo functions[] = {
+         // ptm:u common commands
+         // clang-format off

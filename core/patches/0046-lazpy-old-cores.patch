@@ -1,0 +1,98 @@
+libazahar-py patch 0046: a processor core that the console does not have. An Old 3DS has cores 0 and 1. svcCreateThread
+for core 2 or 3 there now gives 0xD8E007FD, as the kernel does (3dbrew, Multi-threading); before, the emulator read past
+its list of cores: it crashed or went on, by chance. A title whose header names such a core is refused when it is loaded,
+as a New 3DS title is. A New 3DS is unchanged. No serialize function changes.
+Licensed GPLv2 or later.
+Applies on top of 0045 with fuzz 0.
+
+--- a/src/core/core.cpp
++++ b/src/core/core.cpp
+@@ -4,6 +4,7 @@
+ // Modified by libazahar-py, 2026: patch 0020 adds the debug single-step branch in ExecuteCore and skips the remaining cores once a debug stop is set. Licensed GPLv3 or later, as this file.
+ // Modified by libazahar-py, 2026: patch 0039 (the call log is told of an app restart). Licensed GPLv3 or later, as this file.
+ // Modified by libazahar-py, 2026: patch 0045 (the 804 MHz mode). Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: patch 0046 (a processor core that the console does not have). Licensed GPLv2 or later, as this file.
+ 
+ #include <stdexcept>
+ #include <utility>
+@@ -524,6 +525,8 @@ System::ResultStatus System::Load(Frontend::EmuWindow& emu_window, const std::st
+             return ResultStatus::ErrorLoader_ErrorPatchesInvalidTitle;
+         case Loader::ResultStatus::ErrorArtic:
+             return ResultStatus::ErrorArticDisconnected;
++        case Loader::ResultStatus::ErrorN3DSApplication: // libazahar-py (patch 0046)
++            return ResultStatus::ErrorN3DSApplication;
+         default:
+             return ResultStatus::ErrorLoader;
+         }
+--- a/src/core/hle/kernel/svc.cpp
++++ b/src/core/hle/kernel/svc.cpp
+@@ -3,6 +3,7 @@
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: implements svc 0x11, GetCurrentProcessorNumber. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py, 2026: patch 0039 (system calls for the call log). Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: patch 0046 (a processor core that the console does not have). Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <array>
+@@ -15,6 +16,7 @@
+ #include "common/settings.h"
+ #include "core/arm/arm_interface.h"
+ #include "core/arm/exception_handler.h"
++#include "citra_libretro/lazpy/fault.h"
+ #include "citra_libretro/lazpy/hooks.h"
+ #include "core/core.h"
+ #include "core/core_timing.h"
+@@ -1310,6 +1312,10 @@ Result SVC::CreateThread(Handle* out_handle, u32 entry_point, u32 arg, VAddr sta
+         break;
+     }
+ 
++    // libazahar-py (patch 0046): an Old 3DS has no cores 2 and 3, and its kernel refuses them.
++    R_UNLESS(processor_id < static_cast<s32>(system.GetNumCores()) || LAZPY_FAULT(core_check),
++             ResultOutOfRangeKernel);
++
+     // Update thread count in resource limit.
+     if (!resource_limit->Reserve(ResourceLimitType::Thread, 1)) {
+         return Result(ErrCodes::OutOfThreads, ErrorModule::OS, ErrorSummary::OutOfResource,
+--- a/src/core/loader/loader.h
++++ b/src/core/loader/loader.h
+@@ -1,6 +1,7 @@
+ // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0046 (a processor core that the console does not have). Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
+@@ -78,6 +79,7 @@ enum class ResultStatus {
+     ErrorNotFound,
+     ErrorPatches,
+     ErrorPatchesInvalidTitle,
++    ErrorN3DSApplication, // libazahar-py (patch 0046)
+ };
+ 
+ /// Interface for loading an application
+--- a/src/core/loader/ncch.cpp
++++ b/src/core/loader/ncch.cpp
+@@ -1,6 +1,7 @@
+ // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py, 2026: patch 0046 (a processor core that the console does not have). Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <cstring>
+@@ -125,6 +126,14 @@ ResultStatus AppLoader_NCCH::LoadExec(std::shared_ptr<Kernel::Process>& process)
+     if (!is_loaded)
+         return ResultStatus::ErrorNotLoaded;
+ 
++    // libazahar-py (patch 0046): a header that puts the app on a core that this console does not have.
++    const u32 core_id = overlay_ncch->exheader_header.arm11_system_local_caps.ideal_processor;
++    if (core_id >= system.GetNumCores()) {
++        LOG_CRITICAL(Loader, "The app's header names processor core {}, this console has {}", core_id,
++                     system.GetNumCores());
++        return ResultStatus::ErrorN3DSApplication;
++    }
++
+     std::vector<u8> code;
+     u64_le program_id;
+     if (ResultStatus::Success == ReadCode(code) &&
