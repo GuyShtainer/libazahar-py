@@ -2933,18 +2933,19 @@ python -m libazahar compare LIB.ini --old OLD.3dsx [--new NEW.3dsx] [STATE ...] 
 
 The places are the states of a library (section 10, "A library of states"). Each build gets states of its own, made by
 the library's steps up to their `until`, in `DIR/old` and `DIR/new`. `--new` defaults to the library's app. `--out`
-defaults to `LIB-compare` beside the INI file. Keep the old app file: a state holds the old app's code, so it cannot be
+defaults to `LIB-compare` beside the INI file, then `-2`, `-3`; a folder that already holds a `report.md`, `places`,
+`old` or `new` is refused, and nothing else of yours in it is touched. Keep the old app file: a state holds the old app's code, so it cannot be
 loaded into the new one.
 
 At each place it first runs 90 frames without input in both builds and looks for the shift (up to 30 frames either way)
 at which they show the same; the build that is ahead waits that long. Then it plays `--frames` frames without input, or
 each `--steps` file (the step language of `emu.do`, `;` or one step a line, `#` for a comment; a piece is as long as its
-steps when they are longer). A look is taken every 100 frames and at the last one. Nothing is random.
+steps when they are longer; two files may not have one name). A look is taken every 100 frames and at the last one. Nothing is random.
 
 `DIR/report.md`, titled "Look at these", lists the pieces sorted by how many of the 432 screen cells differ, with the
 first frame that differs, `places/NAME/old.png`, `new.png`, `side.png` and `steps.txt`, and the work numbers of both
 builds (section 22). Only cells that hold still in both builds are compared, on the top screen's left eye and the bottom
-screen. A place that could not be made, could not be played, or has **no start fit** is listed under "Not compared"; a
+screen; where nothing holds still in both builds, the report says so in place of a number, and where only some cells move it says how many were left out: look at the pictures. A place that could not be made, could not be played, or has **no start fit** is listed under "Not compared"; a
 missing fit is not counted as a difference of your app. Exit code 0 when it ran, whatever it found; else the CLI's code
 of the error (also when nothing at all could be compared).
 
@@ -2975,7 +2976,11 @@ about).
 `--save` writes the numbers. `--against` compares with saved ones and exits 1 when a scene **needs more**: above
 `--limit` percent and above the scene's noise (the spread of its three plays, printed for each scene; the waits themselves are not counted as noise of a text). Fewer frames drawn
 counts as more work, and so does a text that no longer comes. A file of another core, system or console, or of other
-`--frames` or `--steps`, is refused: measure the old build again. With `--app` the states of that build are kept in
+`--frames` or `--steps`, is refused: measure the old build again.
+
+The draw list holds 2048 rows of one frame. A scene with more says "draw list full": its counts are too low. With
+`--against`, such a scene (now or in the saved file) is not called fine: unless it already needs more, it is listed as
+"cannot tell" and the exit code is 1. With `--app` the states of that build are kept in
 `LIB-speed/states`, not in the library's folder.
 
 ```sh

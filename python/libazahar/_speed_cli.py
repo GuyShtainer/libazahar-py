@@ -6,6 +6,7 @@ import hashlib
 import json
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -55,7 +56,7 @@ def _read(path: Path, now: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def command_speed(args: argparse.Namespace) -> int:
-    """Run ``speed``; returns 0, 1 (a scene needs more than in ``--against``) or the CLI's codes of an error."""
+    """Run ``speed``; returns 0, 1 (a scene needs more than in ``--against``, or cannot be told from it) or the CLI's codes of an error."""
     say = lambda text: print(text, flush=True)                  # noqa: E731
     try:
         return _speed_of(args, say)
@@ -67,6 +68,8 @@ def command_speed(args: argparse.Namespace) -> int:
 
 
 def _speed_of(args: argparse.Namespace, say: Any) -> int:
+    if not args.limit >= 0:                         # nan would never warn
+        raise ArgumentError("--limit is a percent, 0 or more")
     file = Path(args.file)
     beside = file.parent / f"{file.stem}-speed"
     # another build gets states of its own: the library's are not made again under the user's feet
@@ -83,28 +86,45 @@ def _speed_of(args: argparse.Namespace, say: Any) -> int:
         raise StateError("; ".join(f"state {name} could not be made: {why}" for name, why in failed.items()))
     now["app_sha256"] = _SUMS.sha(lib.app)
     say(_speed.SENTENCE)
-    worse = []
-    with Build(lib, beside / "work") as build:
-        for name in names:
-            scene, found, noise = _speed.measure(build, name, steps, frames, until=until, count=True)
-            if scene.ended:
-                raise StateError(f"scene {name}: the app stopped ({scene.ended})")
-            now["scenes"][name] = dict(found, noise=noise)
-            old = None if saved is None else saved["scenes"].get(name)
-            say(f"{name}: {_speed.line(found, old)}")
-            say(f"  {_speed.limit_line(noise, args.limit)}")
-            if old is not None:
-                keys = _speed.more(old, found, old.get("noise", {}), noise, args.limit)
-                if keys:
-                    worse.append(name)
-                    say(f"  MORE in {name}: {_speed.names_of(keys)}")
-    shutil.rmtree(beside / "work", ignore_errors=True)
+    worse, cut, flat = [], [], []
+    beside.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix="work-", dir=beside))       # two runs on one library do not share it
+    try:
+        with Build(lib, work) as build:
+            for name in names:
+                scene, found, noise = _speed.measure(build, name, steps, frames, until=until, count=True)
+                if scene.ended:
+                    raise StateError(f"scene {name}: the app stopped ({scene.ended})")
+                now["scenes"][name] = dict(found, noise=noise)
+                old = None if saved is None else saved["scenes"].get(name)
+                say(f"{name}: {_speed.line(found, old)}")
+                say(f"  {_speed.limit_line(noise, args.limit)}")
+                if old is not None:
+                    keys = _speed.more(old, found, old.get("noise", {}), noise, args.limit)
+                    if keys:
+                        worse.append(name)
+                        say(f"  MORE in {name}: {_speed.names_of(keys)}")
+                    elif found.get("cut") or old.get("cut"):
+                        cut.append(name)
+                    if not found.get("draws") and not old.get("draws"):
+                        flat.append(name)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
     if saved is not None:
         missing = [name for name in names if name not in saved["scenes"]]
         if missing:
             say(f"not in {args.against}, not compared: {', '.join(missing)}")
+        unrun = [name for name in saved["scenes"] if name not in names]
+        if unrun:
+            say(f"in {args.against}, not run now: {', '.join(unrun)}")
         say(f"{len(worse)} of {len(names) - len(missing)} scene(s) need more")
+        if flat:
+            say(f"{len(flat)} scene(s) have no draws to compare: {', '.join(flat)}")
+        if cut:
+            say(f"cannot tell for {', '.join(cut)}: the draw list was full, so a rise may be hidden")
     if args.save is not None:
-        Path(args.save).write_text(json.dumps(now, indent=1), encoding="utf-8")
+        part = Path(f"{args.save}.part")
+        part.write_text(json.dumps(now, indent=1), encoding="utf-8")
+        part.replace(args.save)
         say(f"saved: {args.save}")
-    return _cli.EXIT_FAILED if worse else _cli.EXIT_OK
+    return _cli.EXIT_FAILED if worse or cut else _cli.EXIT_OK

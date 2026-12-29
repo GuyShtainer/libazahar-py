@@ -26,6 +26,10 @@ checks (exports, version, linkage, minos) read the staged zip, so they run on a 
 python3 -I tools/release_check.py --self-test checks check 13 with the reading copy absent (SKIP, PEND under --pre-push),
 and the "1c host zips" row on staged stand-ins (including a throwaway git repo for the commit rule).
 
+Row 1e: every file SOURCE.md says a workflow built and attested goes through `gh attestation verify` (network; LAZ_GH
+names another gh): a failure is a FAIL, no gh is a SKIP. Row 11b: pins.json is fetch.sh's and names the staged files'
+sizes and sums.
+
 Check 1c (both release kinds): the prebuilt host zips libazahar-py-host-<version>-windows-x64.zip and -macos-arm64.zip
 (<version> is the tag without the v). A zip that is absent is a SKIP, never a PASS (and, as for every SKIP, a FAIL under
 --pre-push). A zip that is present must be listed in SHA256SUMS with its own sha256, equal fetch.sh's pin
@@ -281,6 +285,70 @@ def host_findings(rel: Path, tag: str, fetch_text: str, skip_pins: bool, repo: P
         if key in REQUIRED_HOSTS or (rel / host_zip_name(tag, key)).is_file():
             out += host_one_findings(rel, tag, key, values, skip_pins, repo)
     return out
+
+
+# ------------------------------------------------------------------------------------------- 1e attestations
+GH_REPO = "GuyShtainer/libazahar-py"
+
+
+def attested_commit(path: Path, workflow: str) -> str:
+    """The commit a workflow's zip says it was built at: build.inputs' head for a core, else SOURCE.md."""
+    member, pattern = ("build.inputs", r"^head=([0-9a-f]{40})$") if workflow == "core-linux" \
+        else ("SOURCE.md", r"\b([0-9a-f]{40})\b")
+    found = re.search(pattern, zip_member(path, member).decode(errors="replace"), re.M)
+    return found.group(1) if found else ""
+
+
+def attest_findings(rel: Path) -> Items:
+    """``gh attestation verify`` (network) on every file the release's SOURCE.md calls attested: signed by that workflow,
+    at the commit the zip names (releases are built on release branches, so no
+    branch is asked for)."""
+    text = read_text(rel / "SOURCE.md") if (rel / "SOURCE.md").is_file() else ""
+    out: Items = []
+    gh = os.environ.get("LAZ_GH") or shutil.which("gh")
+    for section in re.split(r"^## ", text, flags=re.M)[1:]:
+        said = re.search(r"Built by the `([a-z0-9-]+)` workflow and attested there", section)
+        if not said:
+            continue
+        workflow, name = said.group(1), section.split("\n", 1)[0].split("`")[1]
+        try:
+            commit = attested_commit(rel / name, workflow)
+        except (OSError, KeyError, zipfile.BadZipFile) as error:
+            out.append(("FAIL", f"{name}: SOURCE.md calls it attested and it cannot be read: {error}"))
+            continue
+        if not commit:
+            out.append(("FAIL", f"{name}: it names no build commit, so its attestation cannot be checked"))
+        elif not gh:
+            out.append(("SKIP", f"{name}: no gh here, so its attestation was not verified"))
+        else:
+            done = run([gh, "attestation", "verify", str(rel / name), "--repo", GH_REPO, "--signer-workflow",
+                        f"{GH_REPO}/.github/workflows/{workflow}.yml", "--source-digest", commit])
+            if done.returncode:
+                why = (done.stderr.decode(errors="replace").strip().splitlines() or ["no message"])[-1]
+                out.append(("FAIL", f"{name}: gh attestation verify failed: {why}"))
+    return out
+
+
+# ------------------------------------------------------------------------------------------- 11 pins.json
+def pins_json_findings(rel: Path, repo: Path) -> Items:
+    """pins.json is fetch.sh's (mkpins --check), and it names the size and sha256 of the staged files."""
+    spec = importlib.util.spec_from_file_location("mkpins", repo / "tools" / "mkpins.py")
+    if spec is None or spec.loader is None or not (repo / "tools" / "mkpins.py").is_file():
+        return [("SKIP", "tools/mkpins.py is not in this repo")]
+    mkpins = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mkpins)
+    out: Items = [("FAIL", problem) for problem in mkpins.check(repo)]
+    pins_file = repo / mkpins.DATA / "pins.json"
+    if not pins_file.is_file():
+        return out
+    wrong = set()
+    for entries in json.loads(pins_file.read_text(encoding="utf-8"))["systems"].values():
+        for entry in entries.values():
+            file = rel / entry["url"].rsplit("/", 1)[1]
+            if f"/{rel.name}/" in entry["url"] and file.is_file() \
+                    and (entry.get("size"), entry.get("sha256")) != (file.stat().st_size, sha256_file(file)):
+                wrong.add(file.name)
+    return out + [("FAIL", f"pins.json differs from the staged {name}: run tools/mkpins.py --from") for name in sorted(wrong)]
 
 
 # ------------------------------------------------------------------------------------------- 1d Linux files (optional)
@@ -1405,6 +1473,8 @@ def run_checks_v11(ctx: "Ctx", tmp: Path) -> list[tuple[str, Items]]:
     else:
         results.append(("2 gate_f2", [("SKIP", "--gate-f2 FILE not given: the Windows keyblob check did not run")]))
     results.append(("1c host zips", host_findings(rel, rel.name, ctx.fetch_text, args.skip_pins, repo)))
+    results.append(("1e attestations", attest_findings(rel)))
+    results.append(("11b pins.json", pins_json_findings(rel, repo)))
     mac_strings = ""
     if live:
         mac_strings = prepare_binary(ctx, tmp)
@@ -1576,6 +1646,8 @@ def run_checks_carry(ctx: "Ctx", tmp: Path) -> list[tuple[str, Items]]:
     pyproject = Path(args.pyproject) if args.pyproject else repo / "pyproject.toml"
     results += [
         ("1c host zips", host_findings(rel, rel.name, ctx.fetch_text, args.skip_pins, repo)),
+        ("1e attestations", attest_findings(rel)),
+        ("11b pins.json", pins_json_findings(rel, repo)),
         ("3 exports (macOS)", exports_findings(ctx.nm_text)),
         ("4 version (macOS)", version_findings(mac_strings)),
         ("5 linkage (macOS)", linkage_findings(ctx.otool_text, mac_strings)),
@@ -1868,6 +1940,8 @@ def run_checks(ctx: Ctx, tmp: Path) -> list[tuple[str, Items]]:
     results: list[tuple[str, Items]] = [
         ("1 assets", assets_findings(rel, expected_assets(ctx.pin, rel.name))),
         ("1c host zips", host_findings(rel, rel.name, ctx.fetch_text, args.skip_pins, repo)),
+        ("1e attestations", attest_findings(rel)),
+        ("11b pins.json", pins_json_findings(rel, repo)),
         ("2 keyblob", keyblob_check(rel, repo, ctx.inputs_path)),
         ("3 exports", exports_findings(ctx.nm_text)),
         ("4 version", version_findings(core_strings)),
