@@ -1065,3 +1065,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-29	practice console L1, second part: app ended, app crashed	phase-53	affc0b40c1999c904	sonnet	build	build	23:52	23:57	0.08	duration
 2026-12-29	release 1.15.0: installs, the wait for GitHub, publishing; joining the lanes; New 3DS numbers	phase-53	main	opus	main	process	22:59	23:59	1.00	date
 2026-12-29	practice console L2, second part: app events, held HOME, network	phase-53	a7880ed1d28dc22cc	sonnet	build	build	23:52	00:08	0.25	duration
+2026-12-30	practice console L3, second part: app events, held HOME, network from the command line	phase-53	ac96735b76cfee8c3	sonnet	build	build	00:07	00:22	0.24	duration
+2026-12-30	release 1.15.0 after publishing: live checks, branches, page; joining the last lanes, test doubles	phase-53	main	opus	main	process	00:00	00:28	0.47	date

@@ -57,3 +57,5 @@ version, then its run on three. An emulator pass is never a hardware pass.
 - `make testapp-files` needs LAZ_MAKEROM and the devkitARM PATH. Two pytest runs side by side overwrite each other's list of failed tests (`-p no:cacheprovider`). A test module that names signal.SIGBUS does not load on Windows.
 - A brief says: do not end your turn before the commit and the report exist.
 - Open from L2: no fast stand-in for the new calls in fakeemu.py, loading a raw state does not check the title, HOME Menu refusal not run. When the core says lazpy.10: core_pin, the worker's version check and the pins.
+- 2026-12-30 00:27 all lanes but the guide's last part are joined on 53-int (f1a4dd20). On the Mac with the core candidate: the live tests of the joined tree "346 passed, 15 skipped" (at a8b70a88); after L3's part the
+  practice-console, live-session and boot tests "827 passed" with one old test corrected (inject now needs a frame first). The trial cores for Windows and Linux build (runs 52621945033, 52621949259); nothing ran on them yet.

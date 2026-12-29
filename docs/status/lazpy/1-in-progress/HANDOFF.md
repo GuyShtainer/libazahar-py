@@ -1,21 +1,19 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-30 00:10 (main loop; v1.15.0 is public, tag on 4cb6d276, cores lazpy.9, ABI 14)
+As of: 2026-12-30 00:27 (main loop; v1.15.0 is public, tag on 4cb6d276, cores lazpy.9, ABI 14; 53-int = f1a4dd20, ABI 15)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5300: the joined check of both waves (`runs/p53/53-int/join2.sh`) | worktree 53-int at a8b70a88 | main | join2.log says BAD=0 |
-| laz-5300 L3, second part: the new calls as live verbs and options | worktree 53-l3, branch 53-l3b | ac96735b76cfee8c3 | its report (runs/p53/53-l3/report2.md) |
-| laz-5300: trial core builds for Windows and Linux | GitHub, branch core-lazpy10-rc | main | both runs end |
+| laz-5300 L4, last part: the test app's jump without a HOME Menu, the guide for lazpy.10 | worktree 53-guide | a4b21d8763ae7b72a | its report (runs/p53/53-l4/report3.md) |
+| laz-5300: the one as-built review of everything joined | worktree 53-rev | a6f202cf5a50044e3 | its report (runs/p53/53-rev/report.md) |
 
 ## Next steps, in order
-1. laz-5300: join L3's second part when it reports: command
-   line and live verbs for events, resume, close-app, net, --stay, --home hold, --net, --app-memory; also live inject before the first frame is refused, a help
-   row for turning the short start text off, a clear text for backtrace() right after a reboot.
-2. L4 (a4b21d8763ae7b72a): the guide's part for lazpy.10; the test app's jump key without a HOME Menu.
-3. A newcomer test, one opus as-built review, then the core is frozen (version, NOTICES, pins, three builds), the full suite once, the legal audit, release 1.16.0.
+1. laz-5300: join L4's last part; fix what the review calls a blocker; a newcomer test of the guide (plan section 8).
+2. Freeze the core once: version lazpy.10, core_pin, the worker's version check, NOTICES (mknotices), pins, the Mac, Windows and Linux builds; record
+   tests/data/p11-golden.json again with the final test app (frame 1 is 90 ticks off, nothing else).
+3. The full suite once, Windows and Linux through branch core-lazpy10-rc, the legal audit, release 1.16.0.
    Guy's yes to push and publish stands for this project: main writes the word files itself and never asks.
 4. The plan of laz-5400: both consoles' numbers are in and compared (`runs/p53/measured/FINDINGS.md`).
 5. laz-4300: rebuild the wheel from the 1.15.0 tag, a clean legal audit, then the accounts, TestPyPI, PyPI.
