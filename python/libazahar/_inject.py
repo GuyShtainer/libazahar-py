@@ -7,7 +7,7 @@ import stat
 import struct
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, FrozenSet, Optional, Tuple
 
 from .errors import ArgumentError, HostError, StateError
 
@@ -27,11 +27,14 @@ _MARKER = "sd.read-only"                                # in the workdir while t
 
 
 class Injection:
-    """One injected fault. ``undo()`` (or leaving the ``with`` block) puts the code, the pc and r0 back."""
+    """One injected fault. ``undo()`` (or leaving the ``with`` block) puts the code, the pc and r0 back, and sends back
+    every other thread that ran into the injected code."""
 
-    def __init__(self, emu: "Emulator", kind: str, tid: int, pc: int, r0: int, saved: bytes) -> None:
+    def __init__(self, emu: "Emulator", kind: str, tid: int, pc: int, r0: int, saved: bytes,
+                 there: "FrozenSet[Tuple[int, int]]" = frozenset()) -> None:
         self.kind, self.tid, self.pc = kind, tid, pc
         self._emu, self._r0, self._saved = emu, r0, saved
+        self._there = there                             # (tid, pc) of the threads that waited in these bytes before
         self._done = False
 
     def undo(self) -> None:
@@ -45,6 +48,8 @@ class Injection:
             emu.set_reg(15, self.pc, tid=self.tid)
             emu.set_reg(0, self._r0, tid=self.tid)
         crashed = emu._crashed
+        if not emu.closed and not crashed:
+            self._send_back()
         self.drop()
         emu._injections = tuple(other for other in emu._injections if other is not self)
         if crashed:
@@ -53,6 +58,15 @@ class Injection:
             raise HostError("the emulator is closed")
         from . import _split
         _split.changed(emu, "undo", (self.kind,))
+
+    def _send_back(self) -> None:
+        """The pc is often in a system-call wrapper that all threads share. A thread that came to it ran the injected
+        code and stands part way in what are the old bytes again: it goes back to the first one, with r0 = 0, the result
+        of a system call that went well (its own is lost). A thread that waited there before the fault stays."""
+        for tid, pc in _within(self._emu, self.pc, len(self._saved)) - self._there:
+            if tid != self.tid:
+                self._emu.set_reg(15, self.pc, tid=tid)
+                self._emu.set_reg(0, 0, tid=tid)
 
     def drop(self) -> None:
         """Forget it: the memory it was written to is gone."""
@@ -75,8 +89,14 @@ def inject(emu: "Emulator", kind: str, tid: Optional[int]) -> Injection:
     code = _code(kind, bool(regs.cpsr & _THUMB_BIT))
     pc = regs.r[15]
     saved = bytes(emu.memory.read(pc, len(code)))
+    there = _within(emu, pc, len(code))
     emu.memory.write(pc, code)
-    return Injection(emu, kind, tid, pc, regs.r[0], saved)
+    return Injection(emu, kind, tid, pc, regs.r[0], saved, there)
+
+
+def _within(emu: "Emulator", pc: int, size: int) -> "FrozenSet[Tuple[int, int]]":
+    """(tid, pc) of the threads that stand after ``pc`` in the ``size`` bytes there, their end included."""
+    return frozenset((t.tid, t.pc) for t in emu.threads() if pc < t.pc <= pc + size)
 
 
 def _code(kind: str, thumb: bool) -> bytes:

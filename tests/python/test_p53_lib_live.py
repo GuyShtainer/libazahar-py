@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -98,6 +99,13 @@ def check_picture_flags(emu: Emulator) -> None:
     assert after.top_changed and after.bottom_changed, "the picture before the reset is still remembered"
 
 
+def check_nobody_part_way(emu: Emulator, injected: Any) -> None:
+    """Another thread ran into the injected code (all threads share that wrapper): undo sent it back to its start."""
+    pc = injected.pc
+    left = {(t.tid, t.pc) for t in emu.threads() if pc < t.pc <= pc + 12} - injected._there
+    assert not left, f"after undo a thread still stands part way in the code at {pc:#x}: {left}"
+
+
 def check_injected_faults(emu: Emulator, state: Path) -> None:
     """A6, first half: a hang, a break and an abort, each undone."""
     emu.run(60)
@@ -116,6 +124,7 @@ def check_injected_faults(emu: Emulator, state: Path) -> None:
     injected = emu.inject("break")
     assert emu.run(30).stopped_by == "guest_break"
     injected.undo()
+    check_nobody_part_way(emu, injected)
     stood = counter(emu)
     assert emu.run(30).stopped_by == "frames" and counter(emu) > stood
 
@@ -125,6 +134,7 @@ def check_injected_faults(emu: Emulator, state: Path) -> None:
     assert result.stopped_by == "fault" and result.fault.addr == 0
     assert injected.pc <= result.fault.pc < injected.pc + 16
     injected.undo()
+    check_nobody_part_way(emu, injected)
     stood = counter(emu)
     assert emu.run(30, stop_on_fault=True).stopped_by == "frames" and counter(emu) > stood
 

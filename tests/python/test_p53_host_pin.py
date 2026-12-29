@@ -49,6 +49,7 @@ def test_a_named_core_boots(monkeypatch, tmp_path):
     assert "azh_boot" in start(monkeypatch, tmp_path, "lazpy.8", 9, env=old)
 
 
-def test_the_shipped_pins_name_a_core():
+def test_the_shipped_pins_name_a_core(monkeypatch):
+    monkeypatch.delenv("LAZ_CORE", raising=False)
     assert _paths.core_pin(_paths.repo_root() / "dl" / "lazpy-core" / f"azahar_lazpy_libretro{_paths.SUFFIX}") >= 9
     assert _abi.AZH_E_BOOT < 0

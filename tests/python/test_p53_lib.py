@@ -65,11 +65,15 @@ def test_undo_puts_back_the_bytes_the_pc_and_r0(monkeypatch: pytest.MonkeyPatch)
     """On a real core the injected thread often never moves (a shared wait wrapper), so only this shows the pc."""
     calls: "list[tuple[Any, ...]]" = []
     emu: Any = SimpleNamespace(closed=False, _crashed=False, _injections=(),
+                               threads=lambda: [SimpleNamespace(tid=t, pc=p) for t, p in
+                                                ((7, 0x100), (8, 0x108), (9, 0x108), (10, 0x100), (11, 0x10C))],
                                memory=SimpleNamespace(write=lambda at, data: calls.append(("write", at, data))),
                                set_reg=lambda index, value, tid=None: calls.append(("reg", index, value, tid)))
     monkeypatch.setattr(_split, "changed", lambda *args: None)
-    _inject.Injection(emu, "break", 7, 0x100, 5, b"old!").undo()
-    assert calls == [("write", 0x100, b"old!"), ("reg", 15, 0x100, 7), ("reg", 0, 5, 7)]
+    # 9 waited at 0x108 before the fault (the wrappers of two calls are 8 bytes apart), 8 and 11 ran into it
+    _inject.Injection(emu, "break", 7, 0x100, 5, b"old code....", frozenset({(9, 0x108)})).undo()
+    assert calls[:3] == [("write", 0x100, b"old code...."), ("reg", 15, 0x100, 7), ("reg", 0, 5, 7)]
+    assert sorted(calls[3:]) == [("reg", 0, 0, 8), ("reg", 0, 0, 11), ("reg", 15, 0x100, 8), ("reg", 15, 0x100, 11)]
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows refuses sd_read_only")
