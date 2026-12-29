@@ -1,0 +1,223 @@
+# The released Linux files in clean systems: fetch, doctor and one picture of the test app on software Vulkan, in Debian 13
+# and Fedora 45 containers and on the Ubuntu 24.04 runner; the containers' pictures must equal Ubuntu's. Each container
+# first runs doctor without the Vulkan loader, which must name its package. The package is installed from a wheel, outside
+# the checkout. Started by hand, with either a release tag (the files of that release) or the run ids of one core-linux run
+# and one host-bin run (their artifacts, before there is a release; the test app is then the last release's).
+# Not tested here: any real graphics card.
+name: linux-released
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "release tag, for example v1.14.0 (leave the run ids empty)"
+        required: false
+        default: ""
+      core_run:
+        description: "run id of a core-linux run (with host_run; leave the tag empty)"
+        required: false
+        default: ""
+      host_run:
+        description: "run id of a host-bin run"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: linux-released-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  wheel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: the inputs
+        env:
+          TAG: ${{ inputs.tag }}
+          CORE_RUN: ${{ inputs.core_run }}
+          HOST_RUN: ${{ inputs.host_run }}
+        run: |
+          set -eu
+          if [ -n "$TAG" ]; then
+            [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "the tag does not look like v1.2.3"; exit 1; }
+            [ -z "$CORE_RUN$HOST_RUN" ] || { echo "give the tag or the run ids, not both"; exit 1; }
+          else
+            [[ "$CORE_RUN" =~ ^[0-9]+$ && "$HOST_RUN" =~ ^[0-9]+$ ]] || { echo "give a tag, or both run ids"; exit 1; }
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ inputs.tag != '' && format('refs/tags/{0}', inputs.tag) || github.sha }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        if: ${{ inputs.tag == '' }}
+        with:
+          name: core-linux
+          path: /tmp/laz-files
+          run-id: ${{ inputs.core_run }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        if: ${{ inputs.tag == '' }}
+        with:
+          name: host-linux
+          path: /tmp/laz-files
+          run-id: ${{ inputs.host_run }}
+          github-token: ${{ github.token }}
+      - name: pins that point at the downloaded artifacts
+        if: ${{ inputs.tag == '' }}
+        run: |
+          set -eu
+          python3 -I - <<'PY'
+          import hashlib, json, sys
+          from pathlib import Path
+          sys.path.insert(0, "tools")
+          import mkpins
+          files = Path("/tmp/laz-files")
+          pins_path = Path("python/libazahar/data/pins.json")
+          pins = json.loads(pins_path.read_text(encoding="utf-8"))
+          def entry(pattern, names):
+              found = sorted(files.glob(pattern))
+              if len(found) != 1:
+                  sys.exit(f"want exactly one {pattern}, found {[p.name for p in found]}")
+              data = found[0].read_bytes()
+              print(f"{found[0].name}: {len(data)} bytes, sha256 {hashlib.sha256(data).hexdigest()}")
+              return {"url": found[0].as_uri(), "sha256": hashlib.sha256(data).hexdigest(), "names": names, "size": len(data)}
+          pins["systems"]["linux-x64"] = {
+              "core": entry("azahar_lazpy_libretro-*-linux-x64.zip", mkpins.CORE_NAMES["linux-x64"]),
+              "host": entry("libazahar-py-host-*-linux-x64.zip", mkpins.HOST_NAMES["linux-x64"]),
+              "testapp": dict(pins["systems"]["windows-x64"]["testapp"])}
+          pins_path.write_text(json.dumps(pins, indent=2) + "\n", encoding="utf-8")
+          PY
+      - name: the wheel
+        run: |
+          set -eu
+          mkdir -p /tmp/laz-files
+          python -m pip wheel --no-deps -w /tmp/laz-files .
+          ls -l /tmp/laz-files
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: released-files
+          retention-days: 1
+          if-no-files-found: error
+          path: /tmp/laz-files
+
+  ubuntu:
+    needs: wheel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: released-files
+          path: /tmp/laz-files
+      - name: fetch
+        run: sh tools/linux_released.sh install /tmp/laz-files/*.whl "$RUNNER_TEMP/released"
+      - name: lavapipe (Ubuntu's Mesa)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1
+      - name: doctor and one picture
+        run: sh tools/linux_released.sh picture /tmp/laz-files/*.whl "$RUNNER_TEMP/released"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: pics-ubuntu
+          retention-days: 7
+          if-no-files-found: error
+          path: ${{ runner.temp }}/released/pics
+
+  containers:
+    needs: wheel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: debian
+            image: debian:13@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c
+          - name: fedora
+            image: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+    container: ${{ matrix.image }}
+    steps:
+      - name: python (no Vulkan package)
+        env:
+          NAME: ${{ matrix.name }}
+        run: |
+          set -eu
+          case "$NAME" in
+            debian) apt-get update && apt-get install -y --no-install-recommends python3 python3-venv ca-certificates ;;
+            fedora) dnf install -y --setopt=install_weak_deps=False python3 ;;
+          esac
+          python3 --version
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: released-files
+          path: /tmp/laz-files
+      - name: fetch
+        run: sh tools/linux_released.sh install /tmp/laz-files/*.whl /tmp/laz-released
+      - name: planted fault, the Vulkan loader is missing
+        run: sh tools/linux_released.sh noloader /tmp/laz-files/*.whl /tmp/laz-released
+      - name: the loader and lavapipe
+        env:
+          NAME: ${{ matrix.name }}
+        run: |
+          set -eu
+          case "$NAME" in
+            debian) apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 ;;
+            fedora) dnf install -y --setopt=install_weak_deps=False mesa-vulkan-drivers vulkan-loader ;;
+          esac
+      - name: doctor and one picture
+        run: sh tools/linux_released.sh picture /tmp/laz-files/*.whl /tmp/laz-released
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: pics-${{ matrix.name }}
+          retention-days: 7
+          if-no-files-found: error
+          path: /tmp/laz-released/pics
+
+  compare:
+    needs: [ubuntu, containers]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: pics-*
+          path: pics
+      - name: the containers' pictures equal Ubuntu's
+        run: |
+          set -eu
+          python -m pip install -q . numpy
+          python -I - <<'PY'
+          import sys
+          from libazahar import images
+          bad = 0
+          for name in ("debian", "fedora"):
+              for screen in ("top", "bottom"):
+                  one, two = f"pics/pics-ubuntu/{screen}.png", f"pics/pics-{name}/{screen}.png"
+                  result = images.compare(one, two)
+                  print(f"{name} {screen}: {'equal to Ubuntu' if result.within else 'DIFFERS'}: {result}")
+                  bad += not result.within
+          if images.stats("pics/pics-ubuntu/top.png").colours < 2:
+              print("the top picture has one colour: it shows nothing")
+              bad += 1
+          sys.exit(1 if bad else 0)
+          PY

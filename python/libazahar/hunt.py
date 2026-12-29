@@ -20,6 +20,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple, Union
 
+from . import _huntmap
 from ._live_steps import KEY_NAMES, MAX_FRAMES, compile_steps
 from .elf import Symbol, symbols as read_symbols
 from .emulator import Emulator
@@ -308,6 +309,7 @@ class EmulatorRunner:
         self._emu: Optional[Any] = None
         self._done = 0                          # movie frames of the run in progress
         self._probed: List[str] = []
+        self.eye: Optional[_huntmap.Looker] = None      # takes the pictures of ``--map``
 
     def close(self) -> None:
         if self._emu is not None:
@@ -383,12 +385,18 @@ class EmulatorRunner:
         while done < movie.frames:
             # One frame goes first: the picture "before" needs a frame after the load.
             count = 1 if done == 0 else min(LOOK - done % LOOK, movie.frames - done)
+            picture_at = self.eye.after(done) if self.eye is not None else None
+            if picture_at is not None:
+                count = min(count, picture_at - done)
             part = [(f - done, item) for f, item in movie.items if done < f <= done + count]
             self._done = done + count
             ended = self._batch(emu, count, part, done, offset)
             if ended is not None:
                 return ended
             done += count
+            # An extra press on a still picture is not among the events: after one, nothing seen can be reached again.
+            if self.eye is not None and not self._probed:
+                self.eye.see(done, emu.screens)
             if done % LOOK:
                 if done == 1:
                     self._picture("before")
@@ -475,6 +483,7 @@ class Session:
     seed: int
     events: Tuple[str, ...]
     outcome: Outcome
+    looks: Tuple[_huntmap.Seen, ...] = field(default=(), compare=False)
 
 
 @dataclass(frozen=True)
@@ -490,6 +499,7 @@ class Plan:
     touch: bool = True
     factory: Optional[Callable[..., Any]] = field(default=None, compare=False)     # None: Emulator
     model: Optional[str] = None                 # the library's console when one was written: "old" or "new"
+    mapping: bool = False                       # the sessions look, for the map of screens
 
     def runner(self, state: str, work: str) -> EmulatorRunner:
         factory = self.factory or Emulator
@@ -582,10 +592,15 @@ def _trim(workdir: Path, keep: bool) -> None:
 
 def _play(plan: Plan, number: int, state: str, seed: int, frames: int) -> Session:
     events = make_events(seed, frames, plan.keys, plan.touch)
+    eye = None
+    if plan.mapping:
+        events, marks = _huntmap.with_looks(events)
+        eye = _huntmap.Looker(marks)
     with plan.runner(state, f"s{number:02d}") as runner:
+        runner.eye = eye
         outcome = runner(events)
     _trim(runner.workdir, keep=outcome.kind in FINDING_KINDS)
-    return Session(number, state, seed, tuple(events), outcome)
+    return Session(number, state, seed, tuple(events), outcome, tuple(eye.seen) if eye else ())
 
 
 def _play_all(plan: Plan, sessions: int, frames: int, seed: int, copies: int, say: Callable[[str], None],
@@ -641,8 +656,15 @@ def _settle_all(plan: Plan, sessions: Sequence[Session], say: Callable[[str], No
         _keep(plan, session, settled, found)
 
 
+def _write_map(plan: Plan, lib: StateLibrary, played: Sequence[Session], say: Callable[[str], None]) -> None:
+    count, whole = _huntmap.write_map(lib, list(plan.states), plan.out, played)
+    say(f"{count} screen(s); map: {plan.out / 'map.md'}")
+    if whole:
+        say(f"map.ini holds {len(whole)} full path(s) of this machine: look at it before you share it")
+
+
 def _hunt_in(plan: Plan, sessions: int, frames: int, seed: int, copies: int, say: Callable[[str], None],
-             notes: Sequence[str]) -> int:
+             notes: Sequence[str], lib: StateLibrary) -> int:
     """Play, shorten and report; the report is written however it ends. Returns the number of findings."""
     played: List[Session] = []
     found: List[Tuple[str, Session, Settled]] = []
@@ -660,6 +682,8 @@ def _hunt_in(plan: Plan, sessions: int, frames: int, seed: int, copies: int, say
     finally:
         (plan.out / "report.md").write_text(_report(plan, played, found, [*notes, *ended]), encoding="utf-8")
         shutil.rmtree(plan.work, ignore_errors=True)
+        if plan.mapping:
+            _write_map(plan, lib, played, say)
         say(f"{len(found)} finding(s); report: {plan.out / 'report.md'}")
     return len(found)
 
@@ -708,10 +732,13 @@ def _out_folder(lib_file: Path, out: Union[str, Path, None], old: bool = False) 
 def hunt(lib: StateLibrary, lib_file: Union[str, Path], names: Sequence[str] = (), *, sessions: int = 24,
          frames: int = 3600, seed: int = 1, copies: int = 2, keys: Sequence[str] = tuple(KEY_WEIGHTS),
          touch: bool = True, elf: Union[str, Path, None] = None, out: Union[str, Path, None] = None,
-         say: Callable[[str], None] = print) -> Tuple[int, Path]:
+         say: Callable[[str], None] = print, map_screens: bool = False) -> Tuple[int, Path]:
     """Play ``sessions`` random sessions from the states ``names`` (all when empty; session i takes state i mod n and
     seed ``seed + i``) and write ``report.md`` and a folder per finding. Returns (findings, the output folder). An old
-    state is made again first; SlotTimeout, or a state that cannot be made, ends the hunt with that error."""
+    state is made again first; SlotTimeout, or a state that cannot be made, ends the hunt with that error.
+
+    With ``map_screens`` the sessions also look at the screens (which adds frames to them), and ``map.png``, ``map.md``
+    and ``map.ini`` are written beside the report."""
     if sessions < 1 or copies < 1:
         raise ArgumentError("sessions and copies must be 1 or more")
     if not 1 <= frames <= MAX_FRAMES:
@@ -723,15 +750,24 @@ def hunt(lib: StateLibrary, lib_file: Union[str, Path], names: Sequence[str] = (
     if not chosen:
         raise ArgumentError("the library has no states")
     folder = _out_folder(Path(lib_file), out, old=_written_model(lib) == "old")
+    if map_screens:
+        longest = frames + (frames // _huntmap.EVERY + 1) * _huntmap.LOOK_FRAMES
+        if longest > MAX_FRAMES:
+            raise ArgumentError(f"with a map a session runs up to {longest} frames, over {MAX_FRAMES}: use fewer frames")
+        there = [name for name in _huntmap.FILES if (folder / name).exists()]
+        if there:
+            raise ArgumentError(f"{folder} holds {', '.join(there)}: name another folder for the map")
     symbols_file, notes = _symbols_file(lib.app, elf)
     for note in notes:
         say(note)
     states = {name: lib.path(name, make=True) for name in chosen}
+    if map_screens:
+        notes = [*notes, "Map of the screens met: map.md, map.png and map.ini"]
     folder.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="work-", dir=folder))       # only this is removed, never a folder found here
     plan = Plan(lib.app, states, folder, work, symbols_file, tuple(k for k in KEY_WEIGHTS if k in keys), touch,
-                model=_written_model(lib))
-    return _hunt_in(plan, sessions, frames, seed, copies, say, notes), folder
+                model=_written_model(lib), mapping=map_screens)
+    return _hunt_in(plan, sessions, frames, seed, copies, say, notes, lib), folder
 
 
 def replay(lib: StateLibrary, finding: Union[str, Path], *, elf: Union[str, Path, None] = None,

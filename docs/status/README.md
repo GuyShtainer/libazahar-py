@@ -10,7 +10,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - It installs from GitHub and runs its example on the Mac and on the PC, and states saved by 1.11.0 load in it. The full suite on the PC: 2157 passed, 0 failed. Not tried on macOS 15, on Linux or on a real console.
 - Fixed after it, for the next version: on Windows an app rebuilt twice within a moment could be taken for the old one, and cleaning ended live sessions could skip one that was just made.
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
-- Linux x86-64 builds in GitHub's CI: 1736 fast tests and 105 emulator tests pass on software Vulkan. 14 more need a test app that machine does not have, so that job is red. Not tested there: other distributions, real graphics cards, camera, tags, wireless, several copies at once.
+- Linux x86-64: built in GitHub's CI, where every emulator test with our own test apps passes on software Vulkan (2026-12-29); no download files yet. Never run on a real graphics card, a Linux desktop or another distribution.
 ## Next
 - Release 1.13.0 (laz-4000) is public since 2026-12-29: the crash hunter and the fix of a crash after loading a saved state. Next: seven ideas in two releases (`docs/plans/roadmap-6.md`). 1.14.0: an explorer, a comparison of two builds, a speed watch, a plain pip install, the choice of Old or New 3DS, Linux if its jobs are green; 1.15.0: which code ran, and the parts that need a new core.
 - Small and open: how long a saved state takes on a quiet Mac (laz-1900).
@@ -32,12 +32,12 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - in-progress: `docs/status/lazpy/1-in-progress/500-phase-5-user-asks.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1900-phase-19-measure-first.md`
 - in-progress: `docs/status/lazpy/1-in-progress/4100-explorer.md`
+- in-progress: `docs/status/lazpy/1-in-progress/4200-compare-two-builds.md`
 - in-progress: `docs/status/lazpy/1-in-progress/4300-pip-install.md`
+- in-progress: `docs/status/lazpy/1-in-progress/4600-speed-watch.md`
 - in-progress: `docs/status/lazpy/1-in-progress/4700-finish-linux.md`
 - in-progress: `docs/status/lazpy/1-in-progress/4900-old-and-new-3ds.md`
-- next: `docs/status/lazpy/2-next/4200-compare-two-builds.md`
 - next: `docs/status/lazpy/2-next/4500-which-code-ran.md`
-- next: `docs/status/lazpy/2-next/4600-speed-watch.md`
 - files: 0 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 159 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 

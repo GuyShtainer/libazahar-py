@@ -161,5 +161,38 @@ if [ "$RC" -ne 0 ] && has "download failed" && ! has "fell back" && [ ! -e "$T/r
   pass "--host with the zip missing: dies, no fallback to the previous release (which holds a good zip)"; else fail "host missing"; cat "$T/out"; fi
 rm -f "$PREV/$HOST_MAC_ZIP"
 
+# 11: Linux. A release without Linux files (TBD pins) says so in one line and fetches nothing; with them the core and the
+# host land, and a wrong sum leaves nothing
+linux_run() {  # linux_run SCRIPT ARCH ARGS...
+  _s=$1; _arch=$2; shift 2
+  rm -rf "$T/root"; mkdir -p "$T/root"; RC=0
+  env -u LAZ_RELEASE_BASE_PREV LAZ_ROOT="$T/root" LAZ_RELEASE_BASE="file://$HOSTREL" LAZ_FETCH_OS=Linux LAZ_FETCH_ARCH="$_arch" \
+    sh "$_s" "$@" > "$T/out" 2>&1 || RC=$?
+}
+sed -e "s/^LAZPY_CORE_SHA_LINUX=.*/LAZPY_CORE_SHA_LINUX=TBD/" -e "s/^LAZPY_HOST_SHA_LINUX=.*/LAZPY_HOST_SHA_LINUX=TBD/" \
+    "$T/tools/fetch.sh" > "$T/tools/fetch-tbd.sh"
+for part in --lazpy-core --host; do
+  linux_run "$T/tools/fetch-tbd.sh" x86_64 "$part"
+  if [ "$RC" -ne 0 ] && has "no Linux files in this release" && [ "$(grep -c . "$T/out")" -eq 1 ] && [ ! -e "$T/root/dl" ]; then
+    pass "Linux $part without released files: one clear line, nothing fetched"; else fail "linux tbd $part"; cat "$T/out"; fi
+done
+LIN_ZIP=$(sed -n 's/^LAZPY_CORE_ZIP_LINUX=//p' "$HERE/tools/fetch.sh")
+pack "$LIN_ZIP" azahar_lazpy_libretro.so "linux stand-in" "$HOSTREL"
+HOST_LIN_ZIP=libazahar-py-host-1.1.0-linux-x64.zip
+hostpack "$HOST_LIN_ZIP" libazhost.so azhost
+sed -e "s/^LAZPY_CORE_SHA_LINUX=.*/LAZPY_CORE_SHA_LINUX=$(sha "$HOSTREL/$LIN_ZIP")/" \
+    -e "s/^LAZPY_HOST_SHA_LINUX=.*/LAZPY_HOST_SHA_LINUX=$(sha "$HOSTREL/$HOST_LIN_ZIP")/" "$T/tools/fetch.sh" > "$T/tools/fetch-lin.sh"
+linux_run "$T/tools/fetch-lin.sh" x86_64 --lazpy-core --host
+if [ "$RC" -eq 0 ] && [ -f "$T/root/dl/lazpy-core/azahar_lazpy_libretro.so" ] && [ -f "$T/root/build/libazhost.so" ] \
+   && [ -x "$T/root/build/azhost" ]; then
+  pass "Linux with released files: the core, libazhost.so and azhost land"; else fail "linux ok"; cat "$T/out"; fi
+linux_run "$T/tools/fetch-lin.sh" aarch64 --host
+if [ "$RC" -ne 0 ] && has "x86-64 only" && [ ! -e "$T/root/dl" ]; then
+  pass "Linux on another CPU: refused, nothing fetched"; else fail "linux arch"; cat "$T/out"; fi
+echo tampered > "$HOSTREL/$LIN_ZIP"
+linux_run "$T/tools/fetch-lin.sh" x86_64 --lazpy-core
+if [ "$RC" -ne 0 ] && has "SHA256 MISMATCH" && [ ! -e "$T/root/dl/lazpy-core/$LIN_ZIP" ]; then
+  pass "Linux with a wrong sum: dies, deletes the file"; else fail "linux mismatch"; cat "$T/out"; fi
+
 echo "fetch_fallback: $N cases passed, $BAD failed"
 [ "$BAD" -eq 0 ]

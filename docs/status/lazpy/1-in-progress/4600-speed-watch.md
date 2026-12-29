@@ -15,7 +15,7 @@ Part 1 for 1.14.0 with today's core: draws, vertices, drawn frames, loading time
 Gate G4 of the plan.
 
 ## Evidence
-none yet
+- 2026-12-29 08:14 part 1 is built in lane 42-a, after the compare command.
 
 ## Pointers
 - Plan: `docs/plans/phase-46.md`

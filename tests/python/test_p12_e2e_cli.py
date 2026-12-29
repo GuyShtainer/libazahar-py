@@ -80,7 +80,7 @@ def test_write_golden_matches_the_phase_11_format(tmp_path):
     text = path.read_text()
     assert text == json.dumps(golden, indent=1, sort_keys=True) + "\n" and json.loads(text) == golden
     p11 = json.loads((Path(__file__).resolve().parents[1] / "data" / "p11-golden.json").read_text())
-    assert set(p11) == set(golden)
+    assert set(p11) == set(golden) | {"app_sha256"}       # which build of the test app the record is from
 
 
 def mic_rows(shift: int = 0, step: int = 10, frames: int = 300):

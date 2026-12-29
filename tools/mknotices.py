@@ -6,7 +6,12 @@ Usage: python3 -I tools/mknotices.py --link LINK.txt --deps BUILD --tree TREE --
        python3 -I tools/mknotices.py --target win64 --link link.all --deps build-core/build --tree TREE --src TREE
            --inputs build-core/build.inputs --openssl openssl-3.6.5.tar.gz --sysarch citra_system_archives.tar.gz
            --fonts-from-notices NOTICES.md --runtime-copyright PKG=FILE [--runtime-copyright ...] > NOTICES-windows-x64.md
-The win64 form covers the Windows core DLL only (no test app, no newlib). --fonts-from-notices takes the OFL and
+       python3 -I tools/mknotices.py --target linux --link link.txt --deps build-core/deps.txt --tree TREE --src TREE
+           --inputs build-core/build.inputs --openssl openssl-3.6.5.tar.gz --sysarch citra_system_archives.tar.gz
+           --fonts-from-notices NOTICES.md > NOTICES-linux-x64.md
+The linux form covers the Linux core .so only. There --deps is the file `ninja -t deps` wrote (ninja keeps no .d
+files), --link the `LINK_LIBRARIES =` lines of build.ninja, and `<repo>` in build.inputs' openssl_prefix means this
+checkout. The win64 form covers the Windows core DLL only (no test app, no newlib). --fonts-from-notices takes the OFL and
 Unifont texts out of the macOS release's NOTICES.md, which holds them verbatim, so CI needs no font files.
 --runtime-copyright adds one named text, verbatim: an Ubuntu package's copyright file, and the two files the win64
 form requires, `winpthreads-COPYING` and `COPYING.MinGW-w64-runtime.txt`, unpacked from the mingw-w64 source (D13).
@@ -46,6 +51,9 @@ COMPONENTS = {
              "source files for the generated code are under various licenses from Khronos\"; for GL that is Apache "
              "Version 2.0 (the Apache-2.0 text is in the vulkan-headers section). The Khronos header khrplatform.h carries "
              "the notice above."),
+    "gamemode": ("gamemode", [("gamemode/include/gamemode_client.h", 1, 33)], "BSD-3-Clause", ["gamemode"],  # linux
+                 "The GameMode client header by Feral Interactive: it looks for the system's libgamemode at run time and "
+                 "ships no library of it."),
     "glslang": ("glslang", ["glslang/LICENSE.txt"], "BSD-3-Clause and others (see text)", ["glslang", "SPIRV"], ""),
     "httplib": ("httplib", [("MIT-BODY", "httplib/httplib.h", 3, 5)], "MIT", [], ""),
     "json": ("json", [("MIT-BODY", "json/json.hpp", 6, 7)], "MIT", [], ""),
@@ -116,7 +124,7 @@ THIRD_PARTY = {
 # 'SPDX-License-Identifier:', a 'License:' line, or an 'MIT License' / 'BSD 2-Clause License' / Apache title. Any other one
 # is a second header no group names (exit 1). Checked against the 2126.2 tree.
 EXTERNAL_IDENTITIES = {
-    "dynarmic": {"0BSD"}, "glslang": {"Apache License"}, "httplib": {"MIT"}, "json": {"MIT"}, "mcl": {"MIT"},
+    "dynarmic": {"0BSD"}, "gamemode": {"BSD-3-Clause"}, "glslang": {"Apache License"}, "httplib": {"MIT"}, "json": {"MIT"}, "mcl": {"MIT"},
     "oaknut": {"MIT"}, "robin-map": {"MIT"}, "spirv-tools": {"Apache License"}, "vma": {"MIT"},
     "vulkan-headers": {"Apache-2.0", "Apache-2.0 OR MIT"}, "xxHash": {"BSD-2-Clause"},
     "dds-ktx": {"https://github.com/septag/dds-ktx#license-bsd-2-clause"},
@@ -128,7 +136,9 @@ HEADER_LINES = 60
 NEWLIB_SHA256 = "f3afe48e4bc6ed8466a42e9dacb6be1d8f9cbf5aac15cb8e474a5ccde8b40ef6"
 OWN_RE = re.compile(r"(Citra|Azahar) Emulator Project")
 FLAG_RE = re.compile(r"Copyright|SPDX-License-Identifier|Permission is hereby granted")
-SYSTEM = ("/Applications/", "/Library/", "/usr/", "/System/")
+SYSTEM = ("/Applications/", "/Library/", "/usr/", "/System/", "/lib/", "/lib64/")
+# static archives of a Linux system that may go into the core: parts of GCC and glibc (tail_linux names them)
+LINUX_STATIC = re.compile(r"lib(gcc|gcc_eh|c_nonshared|dl|rt|pthread|util|stdc\+\+(fs|exp|_nonshared)?|atomic)\.a$")
 # our own files that build-core-win64.sh writes and force-includes (GPLv3 like the rest of the repo; no third-party notice)
 OWN_GENERATED = ("/build-core/win64-fstat.h",)
 
@@ -147,7 +157,16 @@ def read_kv(path: Path) -> dict[str, str]:
     return out
 
 
+def ninja_dep_paths(log: Path) -> set[str]:
+    """The paths of a `ninja -t deps` listing (indented under each object). A relative path that does not start with
+    '..' lies inside the build folder (a generated file) and is left out."""
+    paths = {line.strip() for line in log.read_text(errors="replace").splitlines() if line.startswith("    ")}
+    return {path for path in paths if path.startswith(("/", ".."))}
+
+
 def dep_paths(deps: Path) -> set[str]:
+    if deps.is_file():
+        return ninja_dep_paths(deps)
     paths: set[str] = set()
     for root, _dirs, files in os.walk(deps, followlinks=True):
         for name in files:
@@ -164,16 +183,20 @@ def classify(paths: set[str], tree_name: str, keg: str) -> tuple[set[str], set[s
     src: set[str] = set()
     ext: set[str] = set()
     missing: set[str] = set()
+    unknown: list[str] = []
     ssl = False
     for raw in sorted(paths):
         path = raw.replace("/./", "/")
         found = re.search("/" + re.escape(tree_name) + "/(.*)$", path)
         if path.startswith(keg + "/"):
             ssl = True
-        elif "/build-core/build/" in path or path.startswith(SYSTEM) or path.endswith(OWN_GENERATED):
+        elif "/build-core/build/" in path or path.endswith(OWN_GENERATED):
             continue
+        elif path.startswith(SYSTEM):
+            if "-linux-gnu" in path and path.endswith(".a") and not LINUX_STATIC.fullmatch(path.rsplit("/", 1)[1]):
+                unknown.append(raw)  # a library of the distribution inside the core: it needs its own notice
         elif found is None:
-            die(f"unclassified dependency path: {raw}")
+            unknown.append(raw)
         elif found.group(1).startswith("src/"):
             src.add(found.group(1))
         elif found.group(1).startswith("externals/"):
@@ -181,7 +204,9 @@ def classify(paths: set[str], tree_name: str, keg: str) -> tuple[set[str], set[s
             (comps if name in COMPONENTS else missing).add(name)
             ext.add(found.group(1))
         else:
-            die(f"unclassified dependency path: {raw}")
+            unknown.append(raw)
+    if unknown:
+        die(f"unclassified dependency path: {', '.join(unknown[:40])} ({len(unknown)} in all)")
     if missing:
         die(f"components missing from the table: {', '.join(sorted(missing))}")
     return comps, src, ssl, ext
@@ -351,7 +376,7 @@ def openssl_section(ossl: Path, version: str, target: str = "mac") -> str:
     line = "\n".join(lines)
     notice = read_member(ossl, "NOTICE")
     how = ("Homebrew `openssl@3`" if target == "mac" else
-           f"built from the release's `openssl-{version}.tar.gz` by `tools/build-core-win64.sh`; recipe in `core/OPENSSL.md`")
+           f"built from the release's `openssl-{version}.tar.gz` by `tools/build-core-{target}.sh`; recipe in `core/OPENSSL.md`")
     out = [f"### openssl\n", f"OpenSSL {version} ({how}, statically linked), Apache-2.0.\n",
            fence(line), fence(licence)]
     out.append(fence(notice) if notice else "OpenSSL's source tarball has no NOTICE file (checked).\n")
@@ -509,9 +534,9 @@ def header_section(inputs: dict[str, str], commit: str, target: str = "mac") -> 
     patches = [f"- `{name}` sha256 {inputs['patch ' + name]}" for name in names]
     return "\n".join([
         "# NOTICES\n",
-        ("This file covers the core `azahar_lazpy_libretro.dylib` and the test app `testapp.3dsx`. The repository's "
-         if target == "mac" else
-         "This file covers the Windows core `azahar_lazpy_libretro.dll` (x86-64). The repository's ")
+        {"mac": "This file covers the core `azahar_lazpy_libretro.dylib` and the test app `testapp.3dsx`. The repository's ",
+         "win64": "This file covers the Windows core `azahar_lazpy_libretro.dll` (x86-64). The repository's ",
+         "linux": "This file covers the Linux core `azahar_lazpy_libretro.so` (x86-64). The repository's "}[target]
         + "own code is GPLv3 (`LICENSE`). The core binary is distributed under GPLv3 (Azahar's 'or any later version' "
         "grant permits it; the binary links Apache-2.0 code, which GPLv2 does not accept).\n",
         "## libazahar-py's changes to Azahar\n", "\n".join(patches) + "\n",
@@ -545,6 +570,17 @@ def tail_section() -> str:
         "tarball also contains the bundled LibreSSL; we removed it with the three headers. No ROMs, console keys, "
         "Nintendo certificates, Nintendo system files or NAND data are included; the key blob, the default HTTP client certificate and "
         "key loading are removed.\n"])
+
+
+def tail_linux() -> str:
+    return "\n".join([
+        "## Not included\n",
+        "The core links the C++ library (libstdc++), libgcc_s and the C library (glibc) of the system it runs on: none of "
+        "them is shipped. Code from their headers and start files is compiled into the core, as GCC's Runtime Library "
+        "Exception and the LGPL of glibc allow. The Vulkan loader (`libvulkan.so.1`) and the driver come from the "
+        "distribution and are not shipped. Azahar's original tarball also contains the bundled LibreSSL; we removed it "
+        "with the three headers. No ROMs, console keys, Nintendo certificates, Nintendo system files or NAND data are "
+        "included; the key blob, the default HTTP client certificate and key loading are removed.\n"])
 
 
 # verbatim files the Windows notices must carry (taken from the D13 mingw-w64 source of the pinned image)
@@ -584,10 +620,11 @@ def build(args: argparse.Namespace) -> str:
         for need in WIN_REQUIRED:
             if need not in labels:
                 die(f"--target win64 needs --runtime-copyright {need}=FILE (verbatim, from the linked version's source)")
-    if not win and not args.newlib:
+    if args.target == "mac" and not args.newlib:
         die("--newlib is required for the macOS notices")
     inputs = read_kv(Path(args.inputs))
     keg = inputs.get("openssl_prefix") or die("build.inputs has no openssl_prefix") or ""
+    keg = keg.replace("<repo>", str(Path(__file__).resolve().parents[1]))  # build-core-linux.sh writes it that way
     tree, src = Path(args.tree), Path(args.src)
     deps = dep_paths(Path(args.deps))
     comps, src_files, ssl, ext_files = classify(deps, tree.resolve().name, keg)
@@ -620,6 +657,8 @@ def build(args: argparse.Namespace) -> str:
                                       Path(args.unifont) if args.unifont else None))
     if win:
         parts += [runtime_section(args.runtime_copyright), tail_win64()]
+    elif args.target == "linux":
+        parts.append(tail_linux())
     else:
         parts += [testapp_section(Path(args.newlib)), tail_section()]
     return "\n".join(parts)
@@ -630,7 +669,7 @@ def main(argv: list[str]) -> int:
     for flag in ("link", "deps", "tree", "src", "inputs", "openssl", "sysarch"):
         ap.add_argument("--" + flag, required=True)
     ap.add_argument("--newlib")
-    ap.add_argument("--target", choices=("mac", "win64"), default="mac")
+    ap.add_argument("--target", choices=("mac", "win64", "linux"), default="mac")
     ap.add_argument("--fonts-from-notices")
     ap.add_argument("--runtime-copyright", action="append", default=[])
     ap.add_argument("--ofl")

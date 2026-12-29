@@ -11,6 +11,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "tools" / "mknotices.py"
 YUZU = "// Copyright 2022 yuzu Emulator Project\n// Licensed under GPLv2 or any later version\n"
@@ -62,6 +64,42 @@ def test_unnamed_externals_licence_fails(tmp_path):
                       "// Taken from Other\n// License: https://example.org/other#license-mit\n")
     assert done.returncode == 1
     assert "externals/dds-ktx/x.h" in done.stderr and "second header" in done.stderr
+
+
+def test_linux_reads_ninjas_dependency_listing(tmp_path):
+    """The Linux build has no .d files: --deps is the `ninja -t deps` listing. A second header in a file it lists is
+    refused, so the listing was read; a generated file named relative to the build folder is left out."""
+    tree = tmp_path / "azahar-src"
+    (tree / "src" / "core").mkdir(parents=True)
+    bad = tree / "src" / "core" / "new_file.cpp"
+    bad.write_text(YUZU + "\n// Copyright 2017 someone/otherproject\n// Licensed under MIT\n")
+    log = tmp_path / "deps.txt"
+    log.write_text("a.o: #deps 3, deps mtime 1 (VALID)\n    /w/azahar-src/src/core/new_file.cpp\n    src/common/scm_rev.h\n"
+                   "    /usr/include/stdio.h\n\n")
+    sys.path.insert(0, str(REPO / "tools"))
+    import mknotices
+    assert mknotices.dep_paths(log) == {"/w/azahar-src/src/core/new_file.cpp", "/usr/include/stdio.h"}
+    link = tmp_path / "link.txt"
+    link.write_text("  LINK_LIBRARIES = externals/gamemode/libgamemode.a  /w/lib/libssl.a  /w/lib/libcrypto.a\n")
+    assert mknotices.link_libs(link) == {"gamemode", "ssl", "crypto"}
+    with pytest.raises(SystemExit):
+        mknotices.scan_src(tree, {"src/core/new_file.cpp"}, {})
+
+
+def test_linux_system_files_pass_and_a_foreign_static_library_does_not(capsys):
+    """The Linux link lists glibc's and GCC's own files, some under /lib; any other static library of the system would be
+    inside the core without a notice. Every unknown path is named, not only the first."""
+    sys.path.insert(0, str(REPO / "tools"))
+    import mknotices
+    gcc = "/usr/lib/gcc/x86_64-linux-gnu/12/"
+    fine = {"/lib/x86_64-linux-gnu/libc.so.6", "/lib64/ld-linux-x86-64.so.2", gcc + "libgcc.a", gcc + "crtbeginS.o",
+            gcc + "../../../x86_64-linux-gnu/libc_nonshared.a", "/usr/lib/x86_64-linux-gnu/libdl.a",
+            "/usr/include/stdio.h"}
+    assert mknotices.classify(fine, "azahar-src", "/keg") == (set(), set(), False, set())
+    with pytest.raises(SystemExit):
+        mknotices.classify(fine | {"/usr/lib/x86_64-linux-gnu/libz.a", "/opt/x.h"}, "azahar-src", "/keg")
+    said = capsys.readouterr().err
+    assert "libz.a" in said and "/opt/x.h" in said and "(2 in all)" in said
 
 
 def test_amiitool_group_matches_its_header():

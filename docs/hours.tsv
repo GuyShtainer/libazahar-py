@@ -1005,3 +1005,12 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-29	laz-4900 part A, choose the console	phase-49	ab974ea4dee1b3602	sonnet	build	build	07:40	08:01	0.35	transcript
 2026-12-29	laz-4100 the last try, draw list	phase-41	ab8eb517a1cf14c48	sonnet	measure	build	07:53	08:06	0.22	transcript
 2026-12-29	laz-4700 the reference test, laz-4100 decision and brief	phase-47	main	opus	main	build	08:01	08:08	0.12	date
+2026-12-29	laz-4100 part 1: screen rule, test-app keys	phase-41	ab24b9568b4fad1bc	sonnet	build	build	08:09	08:14	0.08	transcript
+2026-12-29	laz-4700 merge and check, briefs of 42-a and 47-c, 41-b part 1 review	phase-47	main	opus	main	process	08:12	08:22	0.17	date
+2026-12-29	laz-4100 part 2: hunt --map	phase-41	ab24b9568b4fad1bc	sonnet	build	build	08:14	08:23	0.15	transcript
+2026-12-29	laz-4700 steps C and D: released files for Linux	phase-47	af258bcea7d14e712	sonnet	build	build	08:22	08:36	0.23	transcript
+2026-12-29	laz-4100 hand run, merge of hunt --map, push	phase-41	main	opus	main	build	08:24	08:37	0.25	date
+2026-12-29	laz-4700 review and merge of the Linux files lane	phase-47	main	opus	main	build	08:39	08:41	0.15	date
+2026-12-29	laz-4700 first runs of the Linux jobs, notices fix, marks	phase-47	main	opus	main	build	09:03	09:16	0.25	date
+2026-12-29	laz-4200 scene player, rules, gate G2	phase-42	a25514345f2826128	sonnet	build	build	08:13	09:34	1.35	transcript
+2026-12-29	laz-4200 decision on G2, waits on the Linux runs	phase-42	main	opus	main	build	09:16	09:38	0.37	date

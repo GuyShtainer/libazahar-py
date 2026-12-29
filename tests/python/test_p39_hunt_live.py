@@ -5,9 +5,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 from conftest import need_source_app
 
 from libazahar import hunt
+
+pytestmark = pytest.mark.slow
 
 REPO = Path(__file__).resolve().parents[2]
 # -I keeps the environment's paths out, so the child is told where this checkout's package is

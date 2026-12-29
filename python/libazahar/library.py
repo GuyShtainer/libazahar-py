@@ -42,7 +42,7 @@ LOCK_SLEEP_S = 0.1
 SETTINGS = "library"
 _LIBRARY_KEYS = ("app", "folder", "seed", "links", "fixed_ids", "stop_on_fault", "model")
 _OLD_FOLDER = "old.model"            # the Old 3DS states, inside the folder: a state's name cannot hold a dot
-_STATE_KEYS = ("shows", "parent", "seed", "steps")
+_STATE_KEYS = ("shows", "parent", "seed", "steps", "exact_inputs")
 _NAME = re.compile(r"[A-Za-z0-9_-]{1,40}")
 _RESERVED = frozenset({"con", "prn", "aux", "nul"} | {f"{port}{n}" for port in ("com", "lpt") for n in range(10)})
 _HEADER = re.compile(r"\s*\[(.+)\]")
@@ -87,6 +87,7 @@ class _State:
     parent: Optional[str]
     seed: Optional[Path]                        # what the card starts with; None for a child and for an empty card
     steps: Tuple[str, ...]
+    exact_inputs: bool = False                  # the guest sees whole frames of input (``hunt --map`` writes this)
 
 
 @dataclass(frozen=True)
@@ -157,10 +158,10 @@ class _Reader:
     def _path(self, text: Optional[str]) -> Optional[Path]:
         return (self.base / text).resolve() if text else None
 
-    def _yes_no(self, keys: Dict[str, str], key: str) -> bool:
-        value = keys.get(key, "yes")
+    def _yes_no(self, keys: Dict[str, str], key: str, default: str = "yes", section: str = SETTINGS) -> bool:
+        value = keys.get(key, default)
         if value not in ("yes", "no"):
-            raise self._bad(SETTINGS, f"{key} must be yes or no, not {value!r}")
+            raise self._bad(section, f"{key} must be yes or no, not {value!r}")
         return value == "yes"
 
     def _console(self, given: Optional[str], keys: Dict[str, str]) -> Optional[str]:
@@ -233,7 +234,8 @@ class _Reader:
         if parent is not None and keys.get("seed"):
             raise self._bad(name, "seed does not go with parent: the card comes from the parent's state")
         seed = None if parent is not None else self._path(keys.get("seed")) or self.seed
-        return _State(name, " ".join(keys["shows"].split()), parent, seed, self._steps(name, keys["steps"]))
+        return _State(name, " ".join(keys["shows"].split()), parent, seed, self._steps(name, keys["steps"]),
+                      self._yes_no(keys, "exact_inputs", "no", name))
 
     def _steps(self, name: str, text: str) -> Tuple[str, ...]:
         lines = tuple(" ".join(raw.split()) for raw in text.split("\n") if raw.strip())
@@ -275,6 +277,50 @@ class _Reader:
                     raise self._bad(SETTINGS, f"{what} lies in the library folder {folder}")
         except OSError as exc:
             raise self._bad(SETTINGS, f"cannot look at the library folder: {exc}") from exc
+
+
+# ---- writing a file: the states of one library, and more that start from them ----
+def _screen_prefix(lib: "StateLibrary") -> str:
+    """What the names ``screen<n>`` of new states begin with, so that none is a name of ``lib``."""
+    prefix = ""
+    while any(re.fullmatch(f"{prefix}screen[0-9]+", name, re.IGNORECASE) for name in lib._states):
+        prefix += "x-"
+    return prefix
+
+
+def _ini_text(lib: "StateLibrary", names: Sequence[str], folder: Path,
+              more: Sequence[Tuple[str, str, Sequence[str], str]]) -> Tuple[str, List[str]]:
+    """The text of a library file in ``folder``: the states ``names`` of ``lib`` with their parents, as they are, then
+    ``more`` as ``(name, parent, steps, shows)`` with ``exact_inputs``. Paths are relative to ``folder``; the second
+    result lists those that could not be (another drive)."""
+    settings, base = lib._settings, folder.resolve()
+    whole: List[str] = []
+
+    def beside(path: Path) -> str:
+        try:
+            return Path(os.path.relpath(path, base)).as_posix()
+        except ValueError:
+            whole.append(str(path))
+            return str(path)
+
+    def section(name: str, shows: str, steps: Sequence[str], keys: Sequence[str]) -> List[str]:
+        return ["", f"[{name}]", f"shows = {shows}", *keys, "steps =", *(f"    {line}" for line in steps)]
+
+    lines = [f"[{SETTINGS}]", f"app = {beside(settings.app)}"]
+    if settings.links:
+        lines += ["links =", *(f"    {beside(source)}={place}" for source, place in settings.links)]
+    lines += [f"fixed_ids = {'yes' if settings.fixed_ids else 'no'}",
+              f"stop_on_fault = {'yes' if settings.stop_on_fault else 'no'}"]
+    if settings.model is not None:
+        lines.append(f"model = {settings.model}")
+    for state in (lib._states[name] for name in lib._order(names)):
+        keys = [f"parent = {state.parent}"] if state.parent is not None else []
+        keys += [f"seed = {beside(state.seed)}"] if state.seed is not None else []
+        keys += ["exact_inputs = yes"] if state.exact_inputs else []
+        lines += section(state.name, state.shows, state.steps, keys)
+    for name, parent, steps, shows in more:
+        lines += section(name, shows, steps, [f"parent = {parent}", "exact_inputs = yes"])
+    return "\n".join(lines) + "\n", whole
 
 
 # ---- sums and stamps ----
@@ -340,6 +386,8 @@ def _recipe(state: _State, settings: _Settings) -> str:
             f"stop_on_fault={int(settings.stop_on_fault)}")
     if settings.model == "old":
         head += ("model=old",)
+    if state.exact_inputs:                          # only when on: no state made without it becomes old
+        head += ("exact_inputs=1",)
     return "\n".join((*head, *state.steps))
 
 
@@ -789,7 +837,7 @@ class StateLibrary:
         with self._factory(settings.app, work, **given) as emu:
             try:
                 for number, line in enumerate(state.steps, 1):
-                    self._step(emu, number, line)
+                    self._step(emu, number, line, state.exact_inputs)
                 info = emu.save_state(saved, thumbnail=True, leave_links_out=bool(pairs))
                 self._check_unchanged(state, stamps)
                 emu.load_state(saved)
@@ -805,7 +853,7 @@ class StateLibrary:
         return {"id": uuid.uuid4().hex, "made": time.strftime("%Y-%m-%d %H:%M:%S"), "core_version": core_version,
                 "libazahar": __version__, "state_size": os.stat(saved).st_size, "frame_total": info.frame_total}
 
-    def _step(self, emu: Any, number: int, line: str) -> None:
+    def _step(self, emu: Any, number: int, line: str, exact_inputs: bool) -> None:
         """One line of the steps as one ``do``; _Failed names the line."""
         until = compile_steps(line, auto_shot=False).until
         where = f"steps line {number}:"
@@ -813,8 +861,9 @@ class StateLibrary:
             seen = emu.sd / until.file
             if seen.is_file() and until.text.encode() in seen.read_bytes():
                 raise _Failed(f"{where} {until.text} is already in {until.file}: name a word that comes later")
+        given = {"exact_inputs": True} if exact_inputs else {}
         try:
-            result = emu.do(line, stop_on_fault=self._settings.stop_on_fault)
+            result = emu.do(line, stop_on_fault=self._settings.stop_on_fault, **given)
         except GuestError as exc:
             raise _Failed(f"{where} the app stopped (guest_error)") from exc
         except LibAzaharError as exc:

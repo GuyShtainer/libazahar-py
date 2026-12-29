@@ -31,6 +31,8 @@ def add_parser(sub: Any) -> None:
     parser.add_argument("--model", choices=("old", "new", "both"),
                         help="the console, Old or New 3DS; both plays the same moves on each, New first")
     parser.add_argument("--no-touch", action="store_true", help="no taps and no drags")
+    parser.add_argument("--map", action="store_true",
+                        help="also write map.png, map.md and map.ini: the screens met, and the way to each")
     parser.add_argument("--elf", metavar="FILE", help="symbols (default: the .elf beside the app, when there is one)")
     parser.add_argument("--out", metavar="DIR", help="for the report and the findings (default: LIB-hunt beside LIB)")
     parser.add_argument("--replay", metavar="FOLDER", help="play one finding's folder once: exit 1 while it fails")
@@ -48,7 +50,8 @@ def _keys(args: argparse.Namespace, old: bool) -> tuple:
 def _run(args: argparse.Namespace, lib: StateLibrary, keys: tuple, say: Any) -> tuple:
     from . import hunt
     return hunt.hunt(lib, args.file, args.names, sessions=args.sessions, frames=args.frames, seed=args.seed,
-                     copies=args.copies, keys=keys, touch=not args.no_touch, elf=args.elf, out=args.out, say=say)
+                     copies=args.copies, keys=keys, touch=not args.no_touch, elf=args.elf, out=args.out, say=say,
+                     map_screens=args.map)
 
 
 def _both(args: argparse.Namespace, say: Any) -> int:
@@ -87,6 +90,8 @@ def command_hunt(args: argparse.Namespace) -> int:
                 raise ArgumentError("--replay takes its state from the finding: name none")
             if args.model is not None:
                 raise ArgumentError("--replay takes its console from the finding: give no --model")
+            if args.map:
+                raise ArgumentError("--replay plays one finding: give no --map")
             head, _ = hunt.read_finding(args.replay)
             lib = StateLibrary(args.file, model=head.get("model", "new"))       # no line: a New 3DS finding
             failing = hunt.replay(lib, args.replay, elf=args.elf, say=say)

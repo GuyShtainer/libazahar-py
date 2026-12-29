@@ -45,9 +45,13 @@ lazpy core. They have been tried on a Mac and one Windows PC; Linux not yet; no 
 
 `python3 -m venv .venv && .venv/bin/pip install -e .` (the worker runs `python -I`, so a venv, not the user site).
 From a clone, install it editable: the package then finds the repo (`build/`, `dl/`, `host/`) from its own folder
-(a plain install of a clone must set `LAZ_ROOT`). Without a clone, see "An installed package" below. Needs macOS 15 or later on Apple silicon, or Windows x64 (section 15a), and Python 3.10 or newer (macOS's own `python3` is 3.9).
-Linux x86-64 is built and tested in CI only (Ubuntu 24.04, software Vulkan); no Linux file is released: build the core with
-`tools/build-core-linux.sh --build`, the host with `make`, and fetch the headers and the test app with `sh tools/fetch.sh`.
+(a plain install of a clone must set `LAZ_ROOT`). Without a clone, see "An installed package" below. Needs macOS 15 or later on Apple silicon, Windows x64 (section 15a) or Linux x86-64 with glibc 2.39 or newer, and Python 3.10 or newer (macOS's own `python3` is 3.9).
+Linux x86-64 is proven in CI only (software Vulkan). From 1.14.0 the release has Linux files, which `fetch` downloads; they
+need the system's Vulkan loader (`apt install libvulkan1` or `dnf install vulkan-loader`; `doctor` names it when it is
+missing) and a Vulkan driver (`mesa-vulkan-drivers`). Never run on a real graphics card or its driver (NVIDIA, AMD, Intel)
+on Linux. Not run on a Linux desktop, on ARM Linux, or in WSL. States and picture sums were compared only on software
+Vulkan. From a clone you can also build both yourself: the core with `tools/build-core-linux.sh --build`, the host with
+`make`, and the headers and the test app with `sh tools/fetch.sh`.
 `make` builds the host; `sh tools/fetch.sh --moltenvk --headers --lazpy-core --testapp` fetches MoltenVK, the headers,
 our core and the test app, each sha256-pinned. The README's Install section is the full route, with its own Windows steps.
 `fetch.sh` takes these flags: `--moltenvk` (macOS only), `--headers`, `--lazpy-core`, `--testapp`, `--host` and
@@ -69,13 +73,13 @@ python -m libazahar fetch [--testapp] [--force]
 - Each file is checked by size and sha256 before it is opened. A file that is already good is not downloaded again;
   `--force` downloads all of them again.
 - The files go to `bin-<version>` in your cache folder: `~/Library/Caches/libazahar-py/` on macOS,
-  `%LOCALAPPDATA%\libazahar-py\` on Windows. The licences are in `licences/` there; the last line of `fetch` also gives
+  `%LOCALAPPDATA%\libazahar-py\` on Windows, `$XDG_CACHE_HOME/libazahar-py/` or `~/.cache/libazahar-py/` on Linux. The licences are in `licences/` there; the last line of `fetch` also gives
   the release page with the source.
 - You can delete that folder at any time. Run `fetch` again to get it back.
 - A new version of the package uses a new folder, so host and core never mix. Delete old folders when you are done.
 - A savestate needs the same core. A newer version may bring a newer core, and then your states must be made again.
-- It exits 0, or 1 with one line that names the address and the reason. On Linux it exits 1: no Linux file is released,
-  build from source. In a clone it exits 1 too: there, `tools/fetch.sh` is the way.
+- It exits 0, or 1 with one line that names the address and the reason. On Linux with a release that has no Linux files (before 1.14.0) it
+  exits 1: build from source. In a clone it exits 1 too: there, `tools/fetch.sh` is the way.
 - `import` and `Emulator()` never download. The `LAZ_*` variables (section 15) still win over these files.
 
 ### Run from a release, not from the working tree
@@ -1206,7 +1210,7 @@ between. HOME and POWER are never used.
 
 ```
 python -m libazahar hunt LIB.ini [STATE ...] [--sessions 24] [--frames 3600] [--seed 1] [--copies 2]
-                         [--keys A,B,...] [--no-touch] [--elf FILE] [--out DIR]
+                         [--keys A,B,...] [--no-touch] [--elf FILE] [--out DIR] [--map]
 python -m libazahar hunt LIB.ini --replay FOLDER
 ```
 
@@ -1258,7 +1262,39 @@ them again.
 failure. Run it after your fix. One clean run is a good sign, not a proof: a rebuilt app gets a new start state and other
 timing.
 
-**On the Old 3DS**, or on both consoles in one command: `--model old|new|both` (section 10d).
+**A map of the screens met: `--map`.** The sessions also look at the screens, at the start and after every 300 frames of
+moves, and `--out` gets three more files. It is a map of what random play met, not of the whole app, and about half of
+its pictures can be the same room from another spot.
+
+| File | Holds |
+|---|---|
+| `map.png` | one picture of each screen met, both screens of the console, after the start states |
+| `map.md` | each screen's name, from which start state and in which session it was met first, and its number of steps |
+| `map.ini` | a library of states: your start states as they are, and one entry `screen1`, `screen2`, ... per screen with the steps that lead there |
+
+No state is saved during the hunt. Make the one you want, and use it as any other state of a library:
+
+```
+python -m libazahar states make LIB-hunt/map.ini screen3
+python -m libazahar run APP --state LIB-hunt/map/screen3/state --frames 60
+```
+
+- A screen is new when more than 10 % of its picture differs from every screen already listed. Parts that move by
+  themselves do not count, a picture that moves almost everywhere is never listed, and it must still look so a second
+  later. Only the left eye and the colours are looked at.
+- A look adds 120 frames of no input to the session. So a hunt with `--map` plays the same moves at other times than one
+  without it, and its findings can differ. Its findings' `steps.txt` hold those waits. `--copies` never changes the map.
+- A screen met after the extra presses on a still picture is not listed: those presses are not among the steps.
+- A screen's entry has `exact_inputs = yes`: every read of the buttons by the app is from whole frames, as the hunt
+  played it. It is a key of one state, `yes` or `no` (the default); keep it when you copy the entry.
+- When one of your states is already called `screen` and a number, the new names are `x-screen1` and so on.
+- `map.ini` names the app, the seed folders and the linked files relative to itself; the command says so when it could
+  not (another drive on Windows). Share only `map.png`, `map.md` and `map.ini`: a state made from the map holds full
+  paths of your machine. The pictures of an app belong to its author.
+- A folder that already holds a map is refused.
+
+**On the Old 3DS**, or on both consoles in one command: `--model old|new|both` (section 10d). Each console gets its own map
+in its own folder.
 
 **What it cannot tell you.**
 
