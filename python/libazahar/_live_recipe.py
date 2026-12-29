@@ -75,10 +75,11 @@ def _trim(lines: List[str], top: int) -> List[str]:
     return [line for line in lines if keep(line)]
 
 
-def kept_values(lines: List[str], frame: int) -> List[str]:
+def kept_values(lines: List[str], frame: int, cold: bool = False) -> List[str]:
     """The ``KEY=VALUE`` pairs in force at ``frame``, from the ``set-at`` lines of a recipe's ``lines`` up to that frame:
     the last one of each key, in the order they were last set. Never ``power`` (a press is no value) or ``lid``
-    (a load brings the state's, a reset opens it), and nothing for a freeze that was taken off."""
+    (a load brings the state's, a reset opens it), nothing for a freeze that was taken off, and no ``app`` (resume and
+    close are one-time asks). ``cold`` (a reboot): no ``net`` either, a new boot starts with ``--net`` again."""
     kept: Dict[str, str] = {}
     for line in lines:
         match = _SET.match(line)
@@ -87,7 +88,7 @@ def kept_values(lines: List[str], frame: int) -> List[str]:
         pair = match.group(2)
         key, _, word = pair.rpartition("=")
         kept.pop(key, None)
-        if key in ("power", "lid") or (key.startswith("freeze:") and word == "off"):
+        if key in ("power", "lid", "app") or (cold and key == "net") or (key.startswith("freeze:") and word == "off"):
             continue
         kept[key] = pair
     return list(kept.values())
@@ -173,7 +174,12 @@ def _argv(lines: List[str], segment: int, top: int, trimmed: Path) -> List[str]:
     installed = [_file_and_hash(text)[0] for text in _values(lines, "installed")]     # live start --installed
     for path in installed:
         argv += ["--installed", path]
-    argv += ["--home"] * bool(installed)                            # installed titles need the HOME Menu parts
+    if "hold" in _values(lines, "home"):                            # live start --home hold
+        argv += ["--home", "hold"]
+    else:
+        argv += ["--home"] * bool(installed)                        # installed titles need the HOME Menu parts
+    argv += ["--stay"] * ("stay" in _values(lines, "after-end"))
+    argv += _pair_flags(lines, "net", "--net") + _pair_flags(lines, "app-memory", "--app-memory")
     argv += _device_flags(lines)                                    # the session's copies of the pictures and tag files
     argv += _set_flags(lines)
     argv += ["--motion"] * ("on" in _values(lines, "motion"))       # live start --motion: the 15-field records reach the guest

@@ -2367,7 +2367,13 @@ class Emulator:
             tid = _index(tid, "tid must be an integer")
             if not 0 <= tid < _abi.AZH_TID_STOPPED:
                 raise ArgumentError(f"tid {tid} must be 0..{_abi.AZH_TID_STOPPED - 1}")
-        words = self._debug_request("regs", (_abi.AZH_TID_STOPPED if tid is None else tid,))
+        try:
+            words = self._debug_request("regs", (_abi.AZH_TID_STOPPED if tid is None else tid,))
+        except ArgumentError as exc:
+            if tid is not None or f"tid {_abi.AZH_TID_STOPPED:#x}" not in str(exc):
+                raise
+            raise ArgumentError("no thread is current (the program has not run a frame since it started): run a frame "
+                                "first, run(1), or give a tid from emu.threads()") from None
         assert len(words) == _abi.AZH_REGS_N
         return Registers(r=tuple(words[:16]), cpsr=words[16], fpscr=words[81], fpexc=words[82],
                          vfp=tuple(words[17:81]), tid=self._regs_tid(words[83], tid))
