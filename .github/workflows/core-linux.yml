@@ -113,7 +113,7 @@ jobs:
             echo "1. \`$(pin SRC_URL | sed 's:.*/::')\`: the Azahar source the binary was built from, plus the patches in (4)."
             echo "2. \`openssl-$(pin OPENSSL_VERSION).tar.gz\`: OpenSSL's own tarball, the source of the statically linked OpenSSL."
             echo "3. \`citra_system_archives-f470e0c.tar.gz\`: the generator and fonts behind the compiled-in system archives."
-            echo "4. \`libazahar-py-core-build-linux-<release tag>.tar.gz\`: the build script, the CI workflow, the pins and the patches."
+            echo "4. \`libazahar-py-linux-build-<release tag>.tar.gz\`: the build script, the CI workflow, the pins and the patches."
             echo "5. This repository at the release tag."
           } >stage/SOURCE.md
           for f in stage/*; do touch -t 202601010000 "$f"; done

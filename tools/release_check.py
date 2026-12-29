@@ -190,7 +190,9 @@ def zip_findings(zip_path: Path) -> Items:
 HOST_KINDS = {  # key: (file name part, the zip members besides LICENSE and SOURCE.md (Windows adds NOTICES.md), fetch.sh pin name)
     "win": ("windows-x64", ["NOTICES.md", "azhost.exe", "libazhost.dll"], "LAZPY_HOST_SHA_WIN"),
     "mac": ("macos-arm64", ["azhost", "libazhost.dylib"], "LAZPY_HOST_SHA_MAC"),
+    "linux": ("linux-x64", ["azhost", "libazhost.so"], "LAZPY_HOST_SHA_LINUX"),
 }
+REQUIRED_HOSTS = ("win", "mac")  # Linux is optional in a release, with its other three files or not at all (check 1d)
 HOST_GLOB = "libazahar-py-host-*.zip"
 
 
@@ -276,7 +278,108 @@ def host_findings(rel: Path, tag: str, fetch_text: str, skip_pins: bool, repo: P
     wanted = {host_zip_name(tag, key) for key in HOST_KINDS}
     out: Items = [("FAIL", f"{name} is not a host zip of {tag}") for name in host_names_present(rel) if name not in wanted]
     for key in HOST_KINDS:
-        out += host_one_findings(rel, tag, key, values, skip_pins, repo)
+        if key in REQUIRED_HOSTS or (rel / host_zip_name(tag, key)).is_file():
+            out += host_one_findings(rel, tag, key, values, skip_pins, repo)
+    return out
+
+
+# ------------------------------------------------------------------------------------------- 1d Linux files (optional)
+LINUX_ZIP_NAMES = ["COPYING-azahar.txt", "LICENSE", "NOTICES.md", "SOURCE.md", "azahar_lazpy_libretro.so", "build.inputs"]
+LINUX_NOTICES = "NOTICES-linux-x64.md"
+LINUX_NOTICE_PHRASES = ("This file covers the Linux core `azahar_lazpy_libretro.so`", "### openssl", "## Not included")
+# the build tarball of the Linux core holds tools/build-files.txt's paths and this workflow
+LINUX_BUILD_EXTRA = ".github/workflows/core-linux.yml"
+# files of tools/build-files.txt that made no carried binary (the macOS and Windows cores), so they may differ from CARRY_TAG
+LINUX_ONLY_BUILD_FILES = (".github/workflows/test-linux.yml", "tools/build-core-linux.sh")
+
+
+def linux_core_zip_name(pin: dict[str, str]) -> str:
+    return f"azahar_lazpy_libretro-{pin.get('AZAHAR_TAG')}-lazpy.{pin.get('LAZPY_REV')}-linux-x64.zip"
+
+
+def linux_names(pin: dict[str, str], tag: str) -> list[str]:
+    """The four Linux files of a release, all of them or none."""
+    return sorted([linux_core_zip_name(pin), LINUX_NOTICES, f"libazahar-py-linux-build-{tag}.tar.gz", host_zip_name(tag, "linux")])
+
+
+def linux_present(rel: Path, pin: dict[str, str], tag: str) -> bool:
+    return any((rel / name).is_file() for name in linux_names(pin, tag))
+
+
+def linux_build_findings(repo: Path, inputs: dict[str, str], build_tar: Path, md_text: str) -> Items:
+    """The commit the core was built from, its sources against HEAD, and the build tarball as a git archive of that commit."""
+    out: Items = [("FAIL", f"the Linux core's build.inputs has no line {key}={want}")
+                  for key, want in (("target", "linux-x86_64"), ("clean", "yes")) if inputs.get(key) != want]
+    if inputs.get("openssl_src_sha256", "") != md_sha(md_text):
+        out.append(("FAIL", "the Linux core's build.inputs openssl_src_sha256 differs from core/OPENSSL.md's"))
+    head = inputs.get("head", "")
+    if not re.fullmatch(r"[0-9a-f]{40}", head) or run(["git", "-C", str(repo), "cat-file", "-t", head]).stdout.strip() != b"commit":
+        return out + [("FAIL", f"the Linux core's build commit '{head[:12]}' is not a commit of this repo")]
+    if run(["git", "-C", str(repo), "diff", "--quiet", head, "HEAD", "--", "core", "tools/build-core-linux.sh"]).returncode:
+        out.append(("FAIL", f"core/ or tools/build-core-linux.sh changed since the Linux core was built ({head[:12]})"))
+    listed = read_text(repo / "tools" / "build-files.txt").split()
+    fresh = run(["git", "-C", str(repo), "archive", "--format=tar.gz", "--prefix=libazahar-py-core-build/", head, *listed,
+                 LINUX_BUILD_EXTRA]).stdout
+    if not fresh or fresh != build_tar.read_bytes():
+        out.append(("FAIL", f"{build_tar.name} differs from a fresh git archive of the Linux core's build commit"))
+    return out
+
+
+def linux_findings(rel: Path, repo: Path, tag: str, pin: dict[str, str], fetch_text: str, skip_pins: bool,
+                   needles: list[tuple[int, re.Pattern[str]]] = []) -> Items:  # noqa: B006 (read only)
+    """A release with Linux files has all four, they fit each other and fetch.sh; one without has no Linux sum in fetch.sh.
+    Console key bytes are searched where the core is built (core-linux.yml), not here."""
+    values = dict(re.findall(r"^([A-Z_0-9]+)=(\S+)$", fetch_text, re.M))
+    filled = [key for key in ("LAZPY_CORE_SHA_LINUX", "LAZPY_HOST_SHA_LINUX") if not values.get(key, "TBD").startswith("TBD")]
+    if not linux_present(rel, pin, tag):
+        return [("FAIL", f"fetch.sh has {', '.join(filled)} and the release has no Linux files")] if filled else []
+    names = linux_names(pin, tag)
+    missing = [name for name in names if not (rel / name).is_file()]
+    if missing:
+        return [("FAIL", f"{name} is missing (the Linux files come all four or not at all)") for name in missing]
+    zip_name = linux_core_zip_name(pin)
+    try:
+        with zipfile.ZipFile(rel / zip_name) as archive:
+            members = sorted(archive.namelist())
+            if members != LINUX_ZIP_NAMES:
+                return [("FAIL", f"Linux core zip members are {members}")]
+            data = {name: archive.read(name) for name in members}
+    except zipfile.BadZipFile:
+        return [("FAIL", f"{zip_name} is not a zip")]
+    out: Items = []
+    licence = data["LICENSE"].decode(errors="replace").splitlines()[:2]
+    if len(licence) < 2 or "GNU GENERAL PUBLIC LICENSE" not in licence[0] or "Version 3" not in licence[1]:
+        out.append(("FAIL", "the Linux zip's LICENSE is not the GPLv3 text"))
+    notices = (rel / LINUX_NOTICES).read_bytes()
+    if data["NOTICES.md"] != notices:
+        out.append(("FAIL", f"the Linux zip's NOTICES.md differs from {LINUX_NOTICES}"))
+    out += [("FAIL", f"{LINUX_NOTICES} lacks: {phrase}") for phrase in LINUX_NOTICE_PHRASES
+            if phrase not in notices.decode(errors="replace")]
+    inputs_text = data["build.inputs"].decode(errors="replace")
+    inputs = {key: value for key, sep, value in (line.partition("=") for line in inputs_text.splitlines()) if sep}
+    build_tar = rel / f"libazahar-py-linux-build-{tag}.tar.gz"
+    out += linux_build_findings(repo, inputs, build_tar, read_text(repo / "core" / "OPENSSL.md"))
+    texts = {("linux core strings" if name.endswith(".so") else f"zip-linux:{name}"):
+             (strings_py(blob) if name.endswith(".so") else blob.decode(errors="replace")) for name, blob in data.items()}
+    texts[LINUX_NOTICES] = notices.decode(errors="replace")
+    try:
+        with tarfile.open(build_tar) as archive:
+            for member in archive.getmembers():
+                if member.isfile():
+                    texts[f"build-files:{member.name}"] = archive.extractfile(member).read().decode(errors="replace")  # type: ignore[union-attr]
+    except tarfile.TarError:
+        out.append(("FAIL", f"{build_tar.name} is not a tar"))
+    carried = read_text(rel / "NOTICES.md")  # upstream addresses the carried notices already quote
+    allowed = frozenset(a for a in EMAIL_RE.findall(carried) if a.lower().endswith("@gmail.com"))
+    out += private_findings(texts, needles, False, allowed)
+    if values.get("LAZPY_CORE_ZIP_LINUX") != zip_name:
+        out.append(("FAIL", "fetch.sh LAZPY_CORE_ZIP_LINUX names another zip"))
+    if skip_pins:
+        out.append(("SKIP", "LAZPY_CORE_SHA_LINUX: --skip-pins"))
+    elif "LAZPY_CORE_SHA_LINUX" not in filled:
+        out.append(("PEND", "fetch.sh LAZPY_CORE_SHA_LINUX is TBD (the main loop sets it when the release is staged)"))
+    elif values["LAZPY_CORE_SHA_LINUX"] != sha256_file(rel / zip_name):
+        out.append(("FAIL", "fetch.sh LAZPY_CORE_SHA_LINUX differs from the staged Linux zip"))
     return out
 
 
@@ -436,7 +539,8 @@ def load_needles(path: str | None) -> list[tuple[int, re.Pattern[str]]]:
     return out
 
 
-NOTICE_FILES = ("NOTICES.md", "zip:NOTICES.md", "NOTICES-windows-x64.md", "zip-mac:NOTICES.md", "zip-win:NOTICES.md")
+NOTICE_FILES = ("NOTICES.md", "zip:NOTICES.md", "NOTICES-windows-x64.md", "zip-mac:NOTICES.md", "zip-win:NOTICES.md",
+                "NOTICES-linux-x64.md", "zip-linux:NOTICES.md")
 
 
 def allowed_addresses(repo: Path, notices: str) -> frozenset[str]:
@@ -1370,10 +1474,10 @@ def carried_names(pin: dict[str, str]) -> list[str]:
                    f"libazahar-py-core-build-{CARRY_TAG}.tar.gz", RT_ASSET])
 
 
-def expected_assets_carry(pin: dict[str, str], tag: str) -> list[str]:
-    """The fourteen files of a carried-over release."""
-    hosts = [host_zip_name(tag, key) for key in HOST_KINDS]
-    return sorted(carried_names(pin) + hosts + ["SOURCE.md", "SHA256SUMS"])
+def expected_assets_carry(pin: dict[str, str], tag: str, linux: bool = False) -> list[str]:
+    """The fourteen files of a carried-over release, eighteen with the Linux files."""
+    hosts = [host_zip_name(tag, key) for key in REQUIRED_HOSTS]
+    return sorted(carried_names(pin) + hosts + ["SOURCE.md", "SHA256SUMS"] + (linux_names(pin, tag) if linux else []))
 
 
 def carried_bytes_findings(sums: bytes, rel: Path, pin: dict[str, str], anchor: str = CARRY_SUMS_SHA256) -> Items:
@@ -1395,6 +1499,7 @@ def carry_source_diff_findings(repo: Path) -> Items:
     listed = read_text(repo / "tools" / "build-files.txt").split()
     if not listed:
         return [("FAIL", "tools/build-files.txt is missing or empty")]
+    listed = [path for path in listed if path not in LINUX_ONLY_BUILD_FILES]
     done = run(["git", "-C", str(repo), "diff", "--quiet", CARRY_TAG, "HEAD", "--", "core", "NOTICES.md", *listed])
     if done.returncode == 0:
         return []
@@ -1407,7 +1512,7 @@ def carry_findings(sums: bytes, rel: Path, pin: dict[str, str], repo: Path, tag:
                    anchor: str = CARRY_SUMS_SHA256) -> Items:
     """The ten files are the carried release's, both host zips are there, core/PIN has the release's revision, the source is unchanged."""
     out = carried_bytes_findings(sums, rel, pin, anchor)
-    out += [("FAIL", f"{host_zip_name(tag, key)} is missing") for key in HOST_KINDS if not (rel / host_zip_name(tag, key)).is_file()]
+    out += [("FAIL", f"{host_zip_name(tag, key)} is missing") for key in REQUIRED_HOSTS if not (rel / host_zip_name(tag, key)).is_file()]
     if pin.get("LAZPY_REV") != RELEASE_REV:
         out.append(("FAIL", f"core/PIN LAZPY_REV is {pin.get('LAZPY_REV')}, this release's cores are lazpy.{RELEASE_REV}"))
     return out + carry_source_diff_findings(repo)
@@ -1430,16 +1535,18 @@ def carry_source_md_findings(text: str, names: list[str], notes: str) -> Items:
 
 
 def carry_rows(sums: bytes, rel: Path, pin: dict[str, str], repo: Path, tag: str, notes: str,
-               anchor: str = CARRY_SUMS_SHA256) -> list[tuple[str, Items]]:
+               anchor: str = CARRY_SUMS_SHA256, fetch_text: str = "", skip_pins: bool = False,
+               needles: list[tuple[int, re.Pattern[str]]] = []) -> list[tuple[str, Items]]:  # noqa: B006 (read only)
     """The checks that are carry mode's own (--self-test runs exactly these on stand-ins)."""
-    names = expected_assets_carry(pin, tag)
+    names = expected_assets_carry(pin, tag, linux_present(rel, pin, tag))
     by_hash: Items = []
     if carried_bytes_findings(sums, rel, pin, anchor):
         by_hash = [("FAIL", "1b's hash check failed, so nothing stands in for these checks")]
     return [("1 assets", assets_findings_v11(rel, names, pin)),
             ("1b carry", carry_findings(sums, rel, pin, repo, tag, anchor)),
             ("2 gate_f2, keyblob, OpenSSL keg and notices rebuild (not run: the core files are the carried release's by hash, see 1b)", by_hash),
-            ("9 source", carry_source_md_findings(read_text(rel / "SOURCE.md"), names, notes))]
+            ("9 source", carry_source_md_findings(read_text(rel / "SOURCE.md"), names, notes)),
+            ("1d linux files", linux_findings(rel, repo, tag, pin, fetch_text, skip_pins, needles))]
 
 
 def run_checks_carry(ctx: "Ctx", tmp: Path) -> list[tuple[str, Items]]:
@@ -1458,7 +1565,8 @@ def run_checks_carry(ctx: "Ctx", tmp: Path) -> list[tuple[str, Items]]:
     texts = private_texts_v11(rel, repo, pin)
     needles = load_needles(os.environ.get("LAZ_PRIVATE_NEEDLES"))
     notes = texts.get("release notes", "")
-    results = carry_rows(sums, rel, pin, repo, rel.name, notes)
+    results = carry_rows(sums, rel, pin, repo, rel.name, notes, fetch_text=ctx.fetch_text, skip_pins=args.skip_pins,
+                         needles=needles)
     mac_strings = prepare_binary(ctx, tmp)
     openssl = rel / f"openssl-{pin['OPENSSL_VERSION']}.tar.gz"
     # NOTICES.md is the carried release's by hash (1b), so the upstream addresses it quoted then are still the only ones in it
@@ -2148,10 +2256,13 @@ def inherit_self_test() -> tuple[int, int]:
 CARRY_STAND_TAG = "v1.11.0"
 
 
-def carry_stand_in(root: Path) -> tuple[Path, Path, bytes]:
+def carry_stand_in(root: Path, linux: bool = False) -> tuple[Path, Path, bytes]:
     """A carried-over release of stand-in bytes, a throwaway git repo with the carried tag, and that release's SHA256SUMS text."""
-    repo = temp_git_repo(root, "repo", {"core/PIN": f"LAZPY_REV={RELEASE_REV}\n", "tools/build-files.txt": "core\ntools/build-files.txt\n",
-                                        "NOTICES.md": "notices\n"})
+    built = ("core", "tools/build-core-linux.sh", "tools/build-files.txt", ".github/workflows/test-linux.yml")
+    repo = temp_git_repo(root, "repo", {"core/PIN": f"LAZPY_REV={RELEASE_REV}\n", "core/OPENSSL.md": STAND_OPENSSL_MD,
+                                        "tools/build-files.txt": "".join(f"{path}\n" for path in sorted(built)),
+                                        "tools/build-core-linux.sh": "#!/bin/sh\n", ".github/workflows/test-linux.yml": "a\n",
+                                        LINUX_BUILD_EXTRA: "b\n", "NOTICES.md": "notices\n"})
     _git_try(repo, "tag", CARRY_TAG)
     rel = root / "rel"
     rel.mkdir()
@@ -2163,13 +2274,108 @@ def carry_stand_in(root: Path) -> tuple[Path, Path, bytes]:
     _write_zip(rel / win, {n: licence if n == "LICENSE" else b"win " + n.encode() for n in ZIP_NAMES_WIN})
     sums = "".join(f"{sha256_file(rel / n)}  {n}\n" for n in carried_names(STAND_PIN)).encode()
     (rel / "SHA256SUMS").write_text("")
-    for key in HOST_KINDS:
+    for key in REQUIRED_HOSTS:
         host_stage(rel, key, tag=CARRY_STAND_TAG, listed=False)
-    named = [n for n in expected_assets_carry(STAND_PIN, CARRY_STAND_TAG) if n != "SHA256SUMS"]
+    if linux:
+        linux_stand_in(rel, repo)
+    named = [n for n in expected_assets_carry(STAND_PIN, CARRY_STAND_TAG, linux) if n != "SHA256SUMS"]
     (rel / "SOURCE.md").write_text("\n".join(["SOURCE.md names every asset:", *named, f"{mac}: {SOURCE_MD_CARRIED}",
                                               f"{win}: {SOURCE_MD_CARRIED}", SOURCE_MD_APP]) + "\n")
     _write_sums(rel)
     return rel, repo, sums
+
+
+STAND_OPENSSL_MD = "- Source: stand-in, sha256 " + "a" * 64 + "\n"
+
+
+def linux_stand_in(rel: Path, repo: Path, inputs_extra: str = "") -> None:
+    """The four Linux files, built at the stand-in repo's HEAD."""
+    head = git(repo, "rev-parse", "HEAD").strip()
+    notices = "\n".join(LINUX_NOTICE_PHRASES).encode()
+    inputs = f"target=linux-x86_64\nclean=yes\nhead={head}\nopenssl_src_sha256={md_sha(STAND_OPENSSL_MD)}\n{inputs_extra}"
+    members = {n: b"stand-in " + n.encode() for n in LINUX_ZIP_NAMES}
+    members.update({"LICENSE": HOST_LICENCE.encode(), "NOTICES.md": notices, "build.inputs": inputs.encode()})
+    _write_zip(rel / linux_core_zip_name(STAND_PIN), members)
+    (rel / LINUX_NOTICES).write_bytes(notices)
+    listed = read_text(repo / "tools" / "build-files.txt").split()
+    (rel / f"libazahar-py-linux-build-{CARRY_STAND_TAG}.tar.gz").write_bytes(run(
+        ["git", "-C", str(repo), "archive", "--format=tar.gz", "--prefix=libazahar-py-core-build/", head, *listed,
+         LINUX_BUILD_EXTRA]).stdout)
+    host_stage(rel, "linux", tag=CARRY_STAND_TAG, listed=False)
+
+
+def linux_stand_fetch(rel: Path, core_sha: str = "") -> str:
+    """fetch.sh's Linux lines for a stand-in: the staged zip's sum, or core_sha."""
+    name = linux_core_zip_name(STAND_PIN)
+    sha = core_sha or (sha256_file(rel / name) if (rel / name).is_file() else "0" * 64)
+    return f"LAZPY_CORE_ZIP_LINUX={name}\nLAZPY_CORE_SHA_LINUX={sha}\nLAZPY_HOST_SHA_LINUX={'b' * 64}\n"
+
+
+def linux_self_test() -> tuple[int, int]:
+    """Check 1d on stand-ins: the release with the four Linux files is PASS in every row, then one fault each.
+    Returns (cases, failed)."""
+    import contextlib
+    cases: list[bool] = []
+    core = linux_core_zip_name(STAND_PIN)
+    with tempfile.TemporaryDirectory(prefix="release_check.linux.") as name:
+        tmp = Path(name)
+        numbers = itertools.count()
+
+        def rows(change=None, fetch=None, linux: bool = True):  # type: ignore[no-untyped-def]
+            root = tmp / str(next(numbers))
+            root.mkdir()
+            rel, repo, sums = carry_stand_in(root, linux)
+            if change:
+                change(rel, repo)
+                _write_sums(rel)
+            text = fetch(rel) if fetch else (linux_stand_fetch(rel) if linux else "LAZPY_CORE_SHA_LINUX=TBD\n")
+            return carry_rows(sums, rel, STAND_PIN, repo, CARRY_STAND_TAG, "notes", sha256_bytes(sums), text)
+
+        def red(label: str, expect: str, **kwargs) -> None:  # type: ignore[no-untyped-def]
+            found = dict(rows(**kwargs))["1d linux files"]
+            ok = planted(label, found, expect)[1]
+            print(f"{'ok  ' if ok else 'FAIL'} linux: {label} goes RED" + ("" if ok else f" (got {found})"))
+            cases.append(ok)
+
+        out = io.StringIO()
+        good = rows()
+        with contextlib.redirect_stdout(out):
+            code = report(good, True)
+        passed = code == 0 and out.getvalue().count("PASS ") == len(good)
+        print(f"{'ok  ' if passed else 'FAIL'} linux: the good stand-in with Linux files is PASS"
+              + ("" if passed else f"\n{out.getvalue()}"))
+        cases.append(passed)
+
+        def core_after(rel: Path, repo: Path) -> None:
+            (repo / "tools" / "build-core-linux.sh").write_text("#!/bin/sh\n# changed\n")
+            _git_try(repo, "commit", "-q", "-a", "-m", "the Linux build script changed after the build")
+
+        def not_clean(rel: Path, repo: Path) -> None:
+            linux_stand_in(rel, repo, "clean=no\n")
+
+        def other_notices(rel: Path, repo: Path) -> None:
+            with (rel / LINUX_NOTICES).open("a") as handle:
+                handle.write("more\n")
+
+        red("one of the four missing", f"{LINUX_NOTICES} is missing", change=lambda rel, repo: (rel / LINUX_NOTICES).unlink())
+        red("Linux sums in fetch.sh and no Linux files", "the release has no Linux files", linux=False,
+            fetch=lambda rel: linux_stand_fetch(rel, "c" * 64))
+        red("another core sum in fetch.sh", "differs from the staged Linux zip", fetch=lambda rel: linux_stand_fetch(rel, "c" * 64))
+        red("the notices outside the zip differ", "differs from " + LINUX_NOTICES, change=other_notices)
+        red("a build from a tree with changes", "clean=yes", change=not_clean)
+        red("the build script changed after the build", "changed since the Linux core was built", change=core_after)
+        red("another build tarball", "differs from a fresh git archive",
+            change=lambda rel, repo: (rel / f"libazahar-py-linux-build-{CARRY_STAND_TAG}.tar.gz").write_bytes(b"x"))
+
+        def linux_script_changed(rel: Path, repo: Path) -> None:
+            (repo / ".github" / "workflows" / "test-linux.yml").write_text("changed\n")
+            _git_try(repo, "commit", "-q", "-a", "-m", "a Linux-only build file changed since the carried tag")
+
+        found = dict(rows(change=linux_script_changed, linux=False))["1b carry"]
+        ok = not any(kind == "FAIL" for kind, _m in found)
+        print(f"{'ok  ' if ok else 'FAIL'} linux: a change of test-linux.yml does not refuse the carried core" + ("" if ok else f" (got {found})"))
+        cases.append(ok)
+    return len(cases), cases.count(False)
 
 
 def _write_sums(rel: Path) -> None:
@@ -2297,6 +2503,9 @@ def self_test() -> int:
     failed += bad
     total += more
     more, bad = carry_self_test()
+    failed += bad
+    total += more
+    more, bad = linux_self_test()
     failed += bad
     total += more
     print(f"release_check self-test: {total - failed} of {total} cases passed")

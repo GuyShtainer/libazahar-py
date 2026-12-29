@@ -33,6 +33,11 @@
 # CARRY_TAG. --host-mac-local says in SOURCE.md that the macOS host was built here and has no attestation.
 # The tag rule and LAZ_INHERIT_BASE are as in inherit mode.
 #
+# Linux files (carry mode only, optional; both flags or neither): --core-artifact-linux DIR (the core-linux.yml artifact: the
+# core zip and NOTICES-linux-x64.md) and --host-artifact-linux DIR (host-bin.yml's host-linux zip). Added: those two, the host
+# zip and libazahar-py-linux-build-<tag>.tar.gz (git archive of the commit the core's build.inputs names). Refused when core/ or
+# tools/build-core-linux.sh changed since that commit.
+#
 # The prebuilt host zips (v1.3.0 and later; all modes): --host-artifact-win DIR and --host-artifact-mac DIR each name the
 # folder of one host-bin.yml artifact. A folder holds exactly one zip, libazahar-py-host-<version>-windows-x64.zip or
 # -macos-arm64.zip (<version> is the tag without the v); it must hold exactly the two binaries, LICENSE and a SOURCE.md
@@ -53,8 +58,9 @@ NEWLIB_SHA=f3afe48e4bc6ed8466a42e9dacb6be1d8f9cbf5aac15cb8e474a5ccde8b40ef6
 
 usage() { echo "usage: $0 <tag> [--host-artifact-win DIR] [--host-artifact-mac DIR]   (for example v1.0.0)
        $0 --inherit v1.0.0 --win-artifact DIR --out DIR [--no-runtime-source] [--host-artifact-win DIR] [--host-artifact-mac DIR [--host-mac-local]]
-       $0 --inherit $CARRY_TAG --out DIR --host-artifact-win DIR --host-artifact-mac DIR [--host-mac-local]" >&2; exit 2; }
-INHERIT=""; WINART=""; WOUT=""; NO_RT=0; TAG=""; HOST_WIN_DIR=""; HOST_MAC_DIR=""; MAC_LOCAL=0
+       $0 --inherit $CARRY_TAG --out DIR --host-artifact-win DIR --host-artifact-mac DIR [--host-mac-local]
+          [--core-artifact-linux DIR --host-artifact-linux DIR]" >&2; exit 2; }
+INHERIT=""; WINART=""; WOUT=""; NO_RT=0; TAG=""; HOST_WIN_DIR=""; HOST_MAC_DIR=""; MAC_LOCAL=0; LINART=""; HOST_LINUX_DIR=""
 if [ "${1:-}" = --inherit ]; then
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -65,14 +71,17 @@ if [ "${1:-}" = --inherit ]; then
       --host-artifact-win) [ $# -ge 2 ] || usage; HOST_WIN_DIR=$2; shift 2 ;;
       --host-artifact-mac) [ $# -ge 2 ] || usage; HOST_MAC_DIR=$2; shift 2 ;;
       --host-mac-local) MAC_LOCAL=1; shift ;;
+      --core-artifact-linux) [ $# -ge 2 ] || usage; LINART=$2; shift 2 ;;
+      --host-artifact-linux) [ $# -ge 2 ] || usage; HOST_LINUX_DIR=$2; shift 2 ;;
       *) usage ;;
     esac
   done
   [ -n "$INHERIT" ] && [ -n "$WOUT" ] || usage
   if [ "$INHERIT" = "$CARRY_TAG" ]; then
     [ -z "$WINART" ] && [ "$NO_RT" -eq 0 ] && [ -n "$HOST_WIN_DIR" ] && [ -n "$HOST_MAC_DIR" ] || usage
+    [ -z "$LINART$HOST_LINUX_DIR" ] || { [ -n "$LINART" ] && [ -n "$HOST_LINUX_DIR" ]; } || usage
   else
-    [ -n "$WINART" ] || usage
+    [ -n "$WINART" ] && [ -z "$LINART$HOST_LINUX_DIR" ] || usage
     [ "$MAC_LOCAL" -eq 0 ] || [ -n "$HOST_MAC_DIR" ] || usage
   fi
 else
@@ -98,9 +107,10 @@ inp() { sed -n "s/^$1=//p" "$INPUTS"; }
 
 # add_host_zips: copy the host zips named by --host-artifact-win / --host-artifact-mac into $OUT (needs $TAG and $OUT)
 add_host_zips() {
-  [ -n "$HOST_WIN_DIR$HOST_MAC_DIR" ] || return 0
+  [ -n "$HOST_WIN_DIR$HOST_MAC_DIR$HOST_LINUX_DIR" ] || return 0
   _ver=${TAG#v}
-  for _pair in "win|$HOST_WIN_DIR|windows-x64|libazhost.dll azhost.exe NOTICES.md" "mac|$HOST_MAC_DIR|macos-arm64|libazhost.dylib azhost"; do
+  for _pair in "win|$HOST_WIN_DIR|windows-x64|libazhost.dll azhost.exe NOTICES.md" "mac|$HOST_MAC_DIR|macos-arm64|libazhost.dylib azhost" \
+    "linux|$HOST_LINUX_DIR|linux-x64|libazhost.so azhost"; do
     _oldifs=$IFS; IFS='|'; set -- $_pair; IFS=$_oldifs
     _kind=$1; _dir=$2; _os=$3; _bins=$4
     [ -n "$_dir" ] || continue
@@ -237,7 +247,8 @@ carry_release() {
   [ -f tools/build-files.txt ] || die "tools/build-files.txt is missing"
   git rev-parse -q --verify "refs/tags/$INHERIT" >/dev/null || die "tag $INHERIT is not in this clone (git fetch --tags)"
   # shellcheck disable=SC2046  # intentional split: one repo path per line, none with a space
-  git diff --quiet "$INHERIT" HEAD -- core NOTICES.md $(tr -d '\r' < tools/build-files.txt) \
+  # test-linux.yml and build-core-linux.sh made no carried binary (release_check.py LINUX_ONLY_BUILD_FILES)
+  git diff --quiet "$INHERIT" HEAD -- core NOTICES.md $(tr -d '\r' < tools/build-files.txt | grep -vx -e '.github/workflows/test-linux.yml' -e 'tools/build-core-linux.sh') \
     || die "core/, NOTICES.md or a build file differs from $INHERIT: its core cannot be carried over"
   AZTAG=$(pin AZAHAR_TAG); REV=$(pin LAZPY_REV); OSV=$(pin OPENSSL_VERSION)
   MAC_ZIP="azahar_lazpy_libretro-$AZTAG-lazpy.$REV-macos-arm64.zip"
@@ -266,6 +277,7 @@ carry_release() {
   done
   for name in $TEN; do cp "$INH/$name" "$OUT/$name"; done
 
+  [ -z "$LINART" ] || add_linux_core
   add_host_zips
   carry_source_md > "$OUT/SOURCE.md"
   _names=$(cd "$OUT" && ls | LC_ALL=C sort)
@@ -276,6 +288,30 @@ carry_release() {
   echo "staged $OUT:"
   (cd "$OUT" && ls -l | sed 's/^/  /')
   echo "SHA256SUMS sha256 $(sha_of "$OUT/SHA256SUMS")"
+}
+
+# add_linux_core: the core-linux.yml artifact's zip and notices into $OUT byte for byte, and the build tarball of its commit
+add_linux_core() {
+  case "$LINART" in /*|?:*) _art=$LINART ;; *) _art="$ROOT/$LINART" ;; esac
+  LINUX_ZIP="azahar_lazpy_libretro-$AZTAG-lazpy.$REV-linux-x64.zip"
+  LINUX_BUILD="libazahar-py-linux-build-$TAG.tar.gz"
+  [ -d "$_art" ] || die "--core-artifact-linux $_art is not a folder"
+  _n=$(ls "$_art" | wc -l | tr -d ' ')
+  [ "$_n" -eq 2 ] && [ -f "$_art/$LINUX_ZIP" ] && [ -f "$_art/NOTICES-linux-x64.md" ] \
+    || die "$_art must hold exactly $LINUX_ZIP and NOTICES-linux-x64.md (it holds $_n file(s))"
+  _want=$(printf '%s\n' COPYING-azahar.txt LICENSE NOTICES.md SOURCE.md azahar_lazpy_libretro.so build.inputs | LC_ALL=C sort)
+  _have=$(unzip -Z1 "$_art/$LINUX_ZIP" | LC_ALL=C sort)
+  [ "$_have" = "$_want" ] || die "$LINUX_ZIP holds [$(echo $_have)], expected [$(echo $_want)]"
+  unzip -p "$_art/$LINUX_ZIP" NOTICES.md | cmp -s - "$_art/NOTICES-linux-x64.md" || die "$LINUX_ZIP's NOTICES.md is not NOTICES-linux-x64.md"
+  _head=$(unzip -p "$_art/$LINUX_ZIP" build.inputs | sed -n 's/^head=//p')
+  [ "$(git cat-file -t "$_head" 2>/dev/null)" = commit ] || die "$LINUX_ZIP's build commit '$_head' is not a commit of this repo"
+  git diff --quiet "$_head" HEAD -- core tools/build-core-linux.sh || die "core/ or tools/build-core-linux.sh changed since the Linux core was built"
+  cp "$_art/$LINUX_ZIP" "$OUT/$LINUX_ZIP"
+  cp "$_art/NOTICES-linux-x64.md" "$OUT/NOTICES-linux-x64.md"
+  # shellcheck disable=SC2046  # intentional split: one repo path per line, none with a space
+  git archive --format=tar.gz --prefix=libazahar-py-core-build/ -o "$OUT/$LINUX_BUILD" "$_head" \
+    $(tr -d '\r' < tools/build-files.txt) .github/workflows/core-linux.yml
+  echo "ok     $LINUX_ZIP added ($(sha_of "$OUT/$LINUX_ZIP"))"
 }
 
 # carry mode's SOURCE.md: both cores are the carried release's; the test app's section is that release's own, word for word
@@ -298,6 +334,12 @@ carry_source_md() {
   echo
   printf '%s\n' "$_app"
   echo
+  if [ -n "$LINART" ]; then
+    echo "## \`$LINUX_ZIP\` (Linux, x64, glibc 2.39 or newer)"
+    echo
+    echo "Built by the \`core-linux\` workflow and attested there; not one of release $INHERIT's files. Source: \`$LINUX_BUILD\` (the patches, pins, options, build script and workflow of this build), \`$SRC_ASSET\`, \`$OSSL_ASSET\` and \`$SNAP_ASSET\`. The zip's own \`SOURCE.md\` and \`build.inputs\` say how it was built. Its notices are \`NOTICES-linux-x64.md\`, which is also inside the zip as \`NOTICES.md\`. Run on software Vulkan only: never on a real graphics card."
+    echo
+  fi
   echo "## Notices"
   echo
   echo "Both notices files are release $INHERIT's: \`NOTICES.md\` goes with the macOS zip, \`NOTICES-windows-x64.md\` goes with the Windows zip."
@@ -318,7 +360,7 @@ host_source_md() {
     echo "The prebuilt host (libazhost and azhost, no core). Source: this repository at the tag $TAG; the zip's own \`SOURCE.md\` names the commit it was built from. $_built"
     case "$(basename "$_h")" in
       *windows*) echo "It carries its own \`NOTICES.md\` (zlib, winpthreads, the mingw-w64 runtime, libgcc)." ;;
-      *macos*) echo "It links system libraries only, so it carries no notices file." ;;
+      *macos*|*linux*) echo "It links system libraries only, so it carries no notices file." ;;
     esac
   done
 }
