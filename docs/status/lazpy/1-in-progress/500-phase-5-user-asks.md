@@ -81,3 +81,4 @@ Read this part only when you work on this item. Blockers, numbers and Guy's word
   O_BINARY sites, hostmap.c the ninth) needs map lines and a call from make check at handover.
 - 2026-12-25 01:43 Still open: the phase takes asks as they come and closes only when Guy closes it. The one ask being worked on is laz-2510 (a TCP connect repeated on Windows, from the native Gen-5 port).
 - 2026-12-27 15:40 Still open: the phase takes asks as they come and closes only when Guy closes it; no work on it is planned now.
+- 2026-12-29 13:25 Still open: takes asks as they come. Three wishes for a version after 1.15.0: `screens()` into a buffer of the caller, a paced run loop without a log line per `run()`, closing one of two programs.

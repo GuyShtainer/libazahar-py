@@ -1,18 +1,19 @@
 ---
-asof: 2026-12-28 20:18
+asof: 2026-12-29 13:25
 ---
 # libazahar-py status: read this first
 
 A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a Python layer. Public GPLv3, always publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md`.
 
 ## Now
-- v1.12.0 is published on GitHub (2026-12-28 16:15): one file lists your saved states and one command makes the old ones again after a rebuild; start-up arguments for an app; fixed ids and left-out files in live sessions. The emulator core is the one of v1.10.0.
-- It installs from GitHub and runs its example on the Mac and on the PC, and states saved by 1.11.0 load in it. The full suite on the PC: 2157 passed, 0 failed. Not tried on macOS 15, on Linux or on a real console.
-- Fixed after it, for the next version: on Windows an app rebuilt twice within a moment could be taken for the old one, and cleaning ended live sessions could skip one that was just made.
+- v1.14.0 is published on GitHub (2026-12-29 11:56): an explorer that finds new screens by itself, a comparison of two builds of an app, a speed watch, the choice of Old or New 3DS, and the first Linux x86-64 files. The emulator core is the one of v1.10.0.
+- It installs from GitHub on the Mac and on the PC. The full suite on the PC: 2237 passed, and one test that lacked its two test apps passed when run again with them. Never run on a real console, a Linux desktop or a real graphics card under Linux.
+- 1.15.0 is built and merged here, not released: which functions and files a test reached, how busy each processor core is, the New 3DS's fast mode, and fixes for three crashes of the emulator core. The new core costs under 1 % more instructions, and its speed on a quiet Mac is within the limit.
+- Its as-built review says "ship with changes": one fix in the core, two in Python, and guide text.
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
-- Linux x86-64: built in GitHub's CI, where every emulator test with our own test apps passes on software Vulkan (2026-12-29); the first download files come with 1.14.0. Never run on a real graphics card, a Linux desktop or another distribution.
 ## Next
-- Release 1.13.0 (laz-4000) is public since 2026-12-29: the crash hunter and the fix of a crash after loading a saved state. Next: seven ideas in two releases (`docs/plans/roadmap-6.md`). 1.14.0: an explorer, a comparison of two builds, a speed watch, a plain pip install, the choice of Old or New 3DS, Linux if its jobs are green; 1.15.0: which code ran, and the parts that need a new core.
+- 1.15.0: put in the review's fixes, build the core again for the three systems, check it once on the Windows PC, then release.
+- pip install from PyPI: after 1.15.0 and a clean legal audit; it also needs Guy's accounts.
 - Small and open: how long a saved state takes on a quiet Mac (laz-1900).
 
 ## Features

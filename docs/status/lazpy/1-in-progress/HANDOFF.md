@@ -1,28 +1,27 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-29 13:17 SLOWSTOP (main loop; v1.14.0 is public, tag on 30c81f78, macOS and Windows cores lazpy.8 of v1.10.0, ABI 13, live protocol 12)
+As of: 2026-12-29 13:25 SLOWSTOP DONE (main loop; v1.14.0 is public, tag on 30c81f78, macOS and Windows cores lazpy.8 of v1.10.0, ABI 13, live protocol 12; main is ahead of GitHub, not pushed)
 
 ## Running now
-| What | Where | Agent id | It stops when |
-|---|---|---|---|
-| laz-4300: the code is out; left: rebuild the wheel, compare it with the audited one, then the accounts, TestPyPI, PyPI | item file; runs/p50/audit.md | main | the wheel is compared; then it waits for the accounts |
-| laz-4500, laz-4600, laz-4900: all merged on main (69f29ac8, host 14); the one opus as-built review of phases 45, 46 part 2 and 49 part 2 runs | brief runs/p51/briefs/51-review.md, its report runs/p51/review/report.md | aa3dcf37c1f1aff4f | the report is written and its findings are acted on |
-| laz-4900: core lazpy.9 built for release: Mac (done, kept in runs/p51/core9; build-core/ holds lazpy.5 for the other projects), Windows and Linux on GitHub from branch 51-core (runs 52505297750, 52505302438) | runs/p51/core/report.md | main | all three are built, downloaded to runs/p51/ci; left: G3a, R2 and M5 once on the Windows PC after the review, and G3c on a quiet Mac |
-| SlowStop is on: these finish, nothing new starts. Quiet speed run of the new core (background task bm68sm8hy), then one try of the Windows check on the Mac (bk50m1wju, waits for the Mac lock) | laz-4900; runs/p51/core/quiet-g3bc.log, runs/p51/pcgate/mac.log | main | both logs end with an rc line |
+Nothing.
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.
 1. laz-500: an open ask of a user goes first, if one came in (its item file). None is open now.
-2. After the review: the release of 1.15.0 with copies of the runs/p50 scripts; the `shift` and `moved` test apps go to the PC clone check too.
-3. 1.15.0: one new core for which code ran (laz-4500), busy ticks (laz-4600 part 2) and the New 3DS's fast mode (laz-4900 part 2). No question to him.
-4. laz-1900: M1, how long a saved state takes on a quiet Mac; nothing waits for it, take it with the next speed run.
-5. On the PC stay: D:/lazpy/p50/gh (the published 1.14.0, for the next release's state check), D:/lazpy/p32/fixture-v1.10.0 and fixture-v1.9.0, C:/lazpy/deploy-* (the live install is in C:/lazpy/STAMP.json), everything of other projects.
+2. laz-4500, laz-4900: the review's fixes. The brief is ready: runs/p51/briefs/51-fix.md (one core fix, two in Python, guide text; docs/reviews/p51-as-built.md). The verdict was "ship with changes", no blocker.
+3. Build core lazpy.9 again with that fix: the Mac in an own tree (LAZ_ROOT, never the main checkout's build-core/), Windows and Linux on GitHub from branch 51-core, as runs 52505297750 and 52505302438. The files in runs/p51/core9 and runs/p51/ci are from before the fix.
+4. Gates of the new build: on the Mac the 1-tick loop, runs/p51/pcgate/pcgate.py and the instruction count of G3c; on the Windows PC pcgate.py once, inside the release's clone check.
+5. The release of 1.15.0 (laz-4500, laz-4600 part 2, laz-4900 part 2) with copies of the runs/p50 scripts; the `shift` and `moved` test apps go to the PC clone check too. Push and publish without a question once the gates pass, then tell Guy. Delete branch 51-core on GitHub after it.
+6. laz-4300: rebuild the wheel from the 1.15.0 tag, a clean legal audit, then the accounts, TestPyPI, PyPI.
+7. laz-1900: M1, how long a saved state takes on a quiet Mac; nothing waits for it, take it with the next speed run.
 
 ## Waiting on Guy (only what blocks a step above)
 - PyPI and TestPyPI accounts and a few GitHub clicks, about 15 minutes; it holds back only pip install. The steps: `docs/plans/phase-43.md` section 4, to be sent with the RealSteps skill.
 
 ## Pointers
-- Items: docs/status/lazpy/1-in-progress/; the review: docs/reviews/p41-47-review.md; notes: runs/p50/notes.md; the last release: docs/status/lazpy/5-done/5000-release-1-14-0.md and runs/p50 (the scripts to copy for the next one); a fault in a release: docs/plans/phase-27.md section 8, "After publishing"
-- Sessions of this project open in this folder: .claude/settings.local.json hides the skills and tools it never used.
+- Items: docs/status/lazpy/1-in-progress/; notes and review nits left over: runs/p50/notes.md; the last release: docs/status/lazpy/5-done/5000-release-1-14-0.md and runs/p50 (scripts); a fault in a release: docs/plans/phase-27.md section 8, "After publishing"
+- Core gates: runs/p51/core/report.md, run.sh and gate.py there (they use worktree 51-core and the ABI 13 host in runs/p50/gh-mac: keep both until step 4 is done). Python side: runs/p51/py/report.md
+- Shared with other projects: build-core/ here and C:/lazpy on the PC hold lazpy.5 (C:/lazpy/STAMP.json); tell the other sessions before any change.
+- On the PC stay: D:/lazpy/p50/gh (the published 1.14.0, for the next release's state check), D:/lazpy/p32/fixture-v1.10.0 and fixture-v1.9.0, C:/lazpy/deploy-*. To clear there: D:/lazpy/p40/gh, D:/lazpy/p50/clone, D:/lazpy/p8/p51-red.
 - Rules: docs/map/rules.md; commands: docs/map/runners.md; storage: docs/storage/README.md

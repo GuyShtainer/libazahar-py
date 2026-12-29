@@ -26,3 +26,5 @@ none yet
 
 ## Lessons and notes
 none yet
+- 2026-12-29 13:19, core lazpy.9 on the Mac: the cost limit holds (G3c: -1.8 % and -4.9 % host time at load 5 to 8, +0.08 % and -0.41 % instructions; the +7.6 % and +17.1 % before came from a busy Mac). The check for the Windows PC is written and passes on the Mac: `runs/p51/pcgate/pcgate.py` (G3a with its negative half, R2, M5; 7 seconds).
+- 2026-12-29 as-built review (`docs/reviews/p51-as-built.md`), open: finding 2 (`reached --files` leaves out a test whose entry has no source files; `save` must refuse an empty result), 3 (guide: key by `request.node.nodeid`), 4 (guide: record from the first frame), 5 and 7 (nits).
