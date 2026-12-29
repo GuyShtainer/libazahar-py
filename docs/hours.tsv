@@ -1003,3 +1003,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-29	laz-4100 step A, explorer trial seed 1	phase-41	ab8eb517a1cf14c48	sonnet	measure	build	07:19	07:52	0.55	transcript
 2026-12-29	laz-4100 judging the trial, laz-4700 reading the Linux run	phase-47	main	opus	main	process	07:52	07:59	0.12	date
 2026-12-29	laz-4900 part A, choose the console	phase-49	ab974ea4dee1b3602	sonnet	build	build	07:40	08:01	0.35	transcript
+2026-12-29	laz-4100 the last try, draw list	phase-41	ab8eb517a1cf14c48	sonnet	measure	build	07:53	08:06	0.22	transcript
+2026-12-29	laz-4700 the reference test, laz-4100 decision and brief	phase-47	main	opus	main	build	08:01	08:08	0.12	date

@@ -76,3 +76,11 @@ G1 (or the fallback, said in the release notes), E1 and E2 green once on the fin
 | The way to a deep screen drifts on a new build | short links of 600 frames; the line says how many held |
 | Private paths leave with a map | a state's `.links` file holds full paths [C, `docs/USING.md` 10]: the guide says to share only `map.png`, `map.md` and `map.ini`, the last without absolute paths; the explorer warns when it has to write one |
 | Pictures of someone's game in a map | the map stays in the user's folder; the guide says it belongs to the app's author |
+
+## 9. Decision after the trial (2026-12-29 08:08): the fallback, leaner. This section wins over the ones above
+G1 is missed (`docs/research/explore-trial.md`), so sections 2, 4.2, 4.3, 4.4 and 4.6 are not built. What is built:
+1. **`_screens.py`**: rule 4.1 as it stands (32, 10 %, 25 %), shared with phase 42.
+2. **`hunt --map`**: sessions look between segments of 300 frames. The looks of all sessions are folded in session order, so `--copies` never changes the map. `OUT/map.png`, `map.md` and `map.ini` are written beside the findings.
+3. **No states are kept**, so there is no disk limit to manage: `map.ini` (4.5, with `exact_inputs`) holds each screen's steps from the user's start state, and `states make --library map.ini` makes a state when one is wanted.
+4. **Said in the guide:** a map of what random play met, not of the whole app; about half of its pictures can be the same room from another spot.
+5. Tests: E1 without the start choice, the disk cap and the index; E2 = one live test, 2 boots: testapp `rooms=3`, one session with `--map` finds the 3 rooms, then `StateLibrary(map.ini).make` of the last room gives the same picture. No "reached again" run.

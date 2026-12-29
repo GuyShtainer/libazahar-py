@@ -29,6 +29,7 @@ Gate G1 of `docs/plans/phase-41.md`, then the command, its tests and the review;
 - 2026-12-29 07:17 Rev 1 takes every blocker and should-fix. 07:18 round 1 starts: the trial for G1 (this item), laz-4300 and laz-4700.
 - 2026-12-29 07:51 trial, gate G1, seed 1: the explorer found 64 screens against 61 of plain play on the first app (1.05 times) and 32 against 30 on the port (1.07). The bar is 1.5. An earlier run of the same seed, with a fault in the script that favoured the explorer, gave 1.12 and 1.10. Report: runs/p41/41-a-report.md.
 - 2026-12-29 07:53 the main loop judged 20 pairs of "new" screens: 11 really different, the bar is 16. The count takes a few steps in the same room for a new screen. One last try with the plan's second candidate (what the app draws), rules written before it runs: runs/p41/trial/LAST-TRY.md.
+- 2026-12-29 08:08 the last try stopped too: the draw list agreed on 12 of 20 pairs (bar 16). No explorer; `docs/research/explore-trial.md`. `hunt --map` is built instead, leaner than planned (plan section 9); lane 41-b starts.
 
 ## Pointers
 - `docs/status/lazpy/5-done/3900-ideas-for-the-next-version.md`, `docs/plans/roadmap-5.md` sections 1 and 7
