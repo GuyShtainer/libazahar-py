@@ -12,13 +12,16 @@ include $(DEVKITARM)/3ds_rules
 # VARIANT= builds the same source as another app, for the tests that compare two builds (laz-4100):
 #   shift    the loop lets one VBlank pass after every 50th frame   -> ../build/testapp-shift.3dsx
 #   changed  the cube quad of cube=1 is 20 pixels further right     -> ../build/testapp-changed.3dsx
+#   moved    draw=3d: the top screen's markers 20 pixels further right -> ../build/testapp-moved.3dsx
 VARIANT     ?=
 ifeq ($(VARIANT),shift)
 VARIANT_FLAGS := -DLAZ_SHIFT_EVERY=50
 else ifeq ($(VARIANT),changed)
 VARIANT_FLAGS := -DLAZ_CUBE_DX=20.0f
+else ifeq ($(VARIANT),moved)
+VARIANT_FLAGS := -DLAZ_MARK_DX=20
 else ifneq ($(VARIANT),)
-$(error "VARIANT is shift or changed")
+$(error "VARIANT is shift, changed or moved")
 endif
 
 TARGET      := testapp$(if $(VARIANT),-$(VARIANT))
