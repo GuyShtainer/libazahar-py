@@ -1,13 +1,13 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-29 12:00 (main loop; v1.14.0 is public, tag on 30c81f78, macOS and Windows cores lazpy.8 of v1.10.0, ABI 13, live protocol 12)
+As of: 2026-12-29 12:08 (main loop; v1.14.0 is public, tag on 30c81f78, macOS and Windows cores lazpy.8 of v1.10.0, ABI 13, live protocol 12)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-4300: the code is out; left: rebuild the wheel, compare it with the audited one, then the accounts, TestPyPI, PyPI | item file; runs/p50/audit.md | main | the wheel is compared; then it waits for the accounts |
-| laz-4900: part 2 for 1.15.0, step C1 first, on the PC, with the cube map fix | docs/plans/phase-49.md | main | not started: private work of the maintainer goes first (runs/p50/notes.md) |
+| laz-4900: part 2 for 1.15.0, step C1 first, on the PC, with the cube map fix and the HOME fix (item file, last note) | docs/plans/phase-49.md | main | step C1 has its answer; it is the next work |
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.
