@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import shutil
 import sys
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -36,6 +37,8 @@ class _Piece:
     first: Optional[int] = None
     new: Any = None                 # (scene, numbers, noise, pictures)
     old: Any = None
+    blind: int = 0                  # looks where no cell could be compared
+    looks: int = 0
 
 
 @dataclass
@@ -61,7 +64,7 @@ def add_parser(sub: Any) -> None:
                         help="your input, played from each place (may be given more than once; default: no input)")
     parser.add_argument("--max-places", type=_cli._positive_int, default=20, metavar="N",
                         help="places taken, the first ones (default 20)")
-    parser.add_argument("--out", metavar="DIR", help="for the report (default: LIB-compare beside LIB)")
+    parser.add_argument("--out", metavar="DIR", help="for the report (default: LIB-compare beside LIB, then -2, -3)")
     parser.add_argument("--model", choices=("old", "new"), help="the console, Old or New 3DS, for both builds")
     parser.set_defaults(json=False)
 
@@ -83,29 +86,44 @@ def _inputs(args: argparse.Namespace) -> List[Tuple[str, str, int, Optional[Tupl
     """``(label, steps, frames, until)`` of everything played at a place."""
     if not args.steps:
         return [("", "", args.frames, None)]
-    return [(Path(path).stem, *_speed.read_steps(Path(path), args.frames)) for path in args.steps]
+    labels = [Path(path).stem for path in args.steps]
+    if len({label.casefold() for label in labels}) < len(labels):       # a piece's folder is named after its file
+        raise ArgumentError(f"two --steps files have one name ({', '.join(labels)}): give them different names")
+    return [(label, *_speed.read_steps(Path(path), args.frames)) for label, path in zip(labels, args.steps)]
+
+
+_OURS = ("report.md", "places", "old", "new")       # what compare writes into --out
 
 
 def _out_folder(args: argparse.Namespace) -> Path:
+    """``--out``, which must hold nothing a run would write over; by default the first free ``LIB-compare[-N]``.
+    Nothing is made or removed here."""
+    if args.out:
+        out = Path(args.out)
+        there = [name for name in _OURS if (out / name).exists()]
+        if there:
+            raise ArgumentError(f"{out} already holds {', '.join(there)}: name another folder")
+        return out
     file = Path(args.file)
-    out = Path(args.out) if args.out else file.parent / f"{file.stem}-compare"
-    report = out / "report.md"
-    pictures = out / "places"
-    if pictures.exists():
-        if not (report.is_file() and report.read_text(encoding="utf-8").startswith(TITLE)):
-            raise ArgumentError(f"{pictures} is not from an earlier compare: name another --out")
-        shutil.rmtree(pictures)
-    out.mkdir(parents=True, exist_ok=True)
+    base = file.parent / f"{file.stem}-compare"
+    out, number = base, 1
+    while out.exists():
+        number += 1
+        out = base.with_name(f"{base.name}-{number}")
     return out
 
 
 def _compare_of(args: argparse.Namespace, say: Any) -> None:
+    inputs = _inputs(args)          # every argument is read before anything is written
     out = _out_folder(args)
     old = StateLibrary(args.file, app=args.old, folder=out / "old", model=args.model)
     new = StateLibrary(args.file, app=args.new, folder=out / "new", model=args.model)
     every = list(args.names) or [row.name for row in old.status()]
     places, left = every[:args.max_places], every[args.max_places:]
-    inputs = _inputs(args)
+    for app in (old.app, new.app):
+        if not app.is_file():
+            raise ArgumentError(f"no app {app}")
+    out.mkdir(parents=True, exist_ok=True)
     total = len(places) * sum(frames for _, _, frames, _ in inputs)
     say(f"{len(places)} place(s), {len(inputs)} piece(s) each: {total} frames compared")
     if left:
@@ -158,43 +176,46 @@ def _measure(build: Build, piece: _Piece, wait: int) -> Tuple[Any, Any, Any, Dic
 
 def _play(run: _Run, places: Sequence[str], old: StateLibrary, new: StateLibrary, out: Path, say: Any) -> None:
     """One emulator at a time: the older build's starts, then the newer build, then the older one's pieces."""
-    starts: Dict[str, Tuple[Any, Screens]] = {}
-    with Build(old, out / "work" / "old") as build:
-        for place in places:
-            try:
-                starts[place] = _start(build, place)
-            except LibAzaharError as exc:
-                run.problems.append(f"{place}: the older build could not be played: {exc}".splitlines()[0])
-    with Build(new, out / "work" / "new") as build:
-        for place in places:
-            if place not in starts:
-                continue
-            try:
-                look, screens = _start(build, place)
-                shift = _compare.start_shift(starts[place][0], look)
-                if shift is None:
-                    _side(out / "places" / place, starts[place][1], screens)
-                    run.problems.append(f"{place}: no start fit: the two builds' states do not show the same start, so "
-                                        f"nothing was played (places/{place}/side.png)")
+    work = Path(tempfile.mkdtemp(prefix="work-", dir=out))      # only this is removed, never a folder found here
+    try:
+        starts: Dict[str, Tuple[Any, Screens]] = {}
+        with Build(old, work / "old") as build:
+            for place in places:
+                try:
+                    starts[place] = _start(build, place)
+                except LibAzaharError as exc:
+                    run.problems.append(f"{place}: the older build could not be played: {exc}".splitlines()[0])
+        with Build(new, work / "new") as build:
+            for place in places:
+                if place not in starts:
                     continue
-                run.shifts[place] = shift
-                for piece in (p for p in run.pieces if p.place == place):
-                    say(f"{piece.name}: the newer build")
-                    piece.new = _measure(build, piece, max(shift, 0))
-            except LibAzaharError as exc:
-                run.problems.append(f"{place}: the newer build could not be played: {exc}".splitlines()[0])
-    with Build(old, out / "work" / "old") as build:
-        for piece in run.pieces:
-            if not piece.new:
-                continue
-            say(f"{piece.name}: the older build")
-            try:
-                piece.old = _measure(build, piece, max(-run.shifts[piece.place], 0))
-                _look(run, piece, out)
-            except LibAzaharError as exc:
-                piece.old = None
-                run.problems.append(f"{piece.name}: the older build could not be played: {exc}".splitlines()[0])
-    shutil.rmtree(out / "work", ignore_errors=True)
+                try:
+                    look, screens = _start(build, place)
+                    shift = _compare.start_shift(starts[place][0], look)
+                    if shift is None:
+                        _side(out / "places" / place, starts[place][1], screens)
+                        run.problems.append(f"{place}: no start fit: the two builds' states do not show the same start, so "
+                                            f"nothing was played (places/{place}/side.png)")
+                        continue
+                    run.shifts[place] = shift
+                    for piece in (p for p in run.pieces if p.place == place):
+                        say(f"{piece.name}: the newer build")
+                        piece.new = _measure(build, piece, max(shift, 0))
+                except LibAzaharError as exc:
+                    run.problems.append(f"{place}: the newer build could not be played: {exc}".splitlines()[0])
+        with Build(old, work / "old") as build:
+            for piece in run.pieces:
+                if not piece.new:
+                    continue
+                say(f"{piece.name}: the older build")
+                try:
+                    piece.old = _measure(build, piece, max(-run.shifts[piece.place], 0))
+                    _look(run, piece, out)
+                except LibAzaharError as exc:
+                    piece.old = None
+                    run.problems.append(f"{piece.name}: the older build could not be played: {exc}".splitlines()[0])
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
 def _look(run: _Run, piece: _Piece, out: Path) -> None:
@@ -204,6 +225,8 @@ def _look(run: _Run, piece: _Piece, out: Path) -> None:
         if scene.ended:
             run.problems.append(f"{piece.name}: the app stopped in the {side} build ({scene.ended})")
     index, piece.cells = _compare.most(old_scene, new_scene)
+    pairs = list(zip(old_scene.looks, new_scene.looks))
+    piece.looks, piece.blind = len(pairs), sum(_compare.nothing_still(a, b) for a, b in pairs)
     if index < 0:                   # the app stopped before the first look
         piece.old = None
         return
@@ -218,11 +241,13 @@ def _look(run: _Run, piece: _Piece, out: Path) -> None:
         f"place: {piece.place}\nsteps: {piece.steps or '(no input)'}\nframes: {piece.frames}\n"
         f"picture at frame: {piece.at}\nframes waited first: older {max(-shift, 0)}, newer {max(shift, 0)}\n",
         encoding="utf-8")
+    # the report needs the numbers only: the cells and pictures of every frame would add up over the pieces
+    piece.old, piece.new = (None, *piece.old[1:3], {}), (None, *piece.new[1:3], {})
 
 
 def _report(run: _Run, old: StateLibrary, new: StateLibrary, left: Sequence[str], out: Path) -> None:
     played = [piece for piece in run.pieces if piece.old and piece.new]
-    ordered = sorted(played, key=lambda piece: (-len(piece.cells), piece.name))
+    ordered = sorted(played, key=lambda p: (-len(p.cells), not (p.blind and p.blind == p.looks), p.name))
     console = "New 3DS" if old.model == "new" else "Old 3DS"
     lines = [
         TITLE, "",
@@ -243,7 +268,11 @@ def _report(run: _Run, old: StateLibrary, new: StateLibrary, left: Sequence[str]
         _, before, old_noise, _ = piece.old
         where = f" ({_compare.where(piece.cells)}), first at frame {piece.first}" if piece.cells else " at the looks"
         keys = _speed.more(before, found, old_noise, noise)
-        lines += [f"## {number}. {piece.name}: {len(piece.cells)} cells differ{where}", "",
+        what = f"{len(piece.cells)} cells differ{where}"
+        if not piece.cells and piece.blind:
+            what = "nothing holds still here, look at the pictures" if piece.blind == piece.looks \
+                else f"{what} (at {piece.blind} of {piece.looks} looks nothing held still)"
+        lines += [f"## {number}. {piece.name}: {what}", "",
                   f"Older | newer, frame {piece.at}:", "", f"![{piece.name}](places/{piece.name}/side.png)", "",
                   f"Work, older -> newer: {_speed.line(found, before)}", ""]
         if keys:

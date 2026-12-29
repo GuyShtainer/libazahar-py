@@ -683,7 +683,10 @@ def _hunt_in(plan: Plan, sessions: int, frames: int, seed: int, copies: int, say
         (plan.out / "report.md").write_text(_report(plan, played, found, [*notes, *ended]), encoding="utf-8")
         shutil.rmtree(plan.work, ignore_errors=True)
         if plan.mapping:
-            _write_map(plan, lib, played, say)
+            try:
+                _write_map(plan, lib, played, say)
+            except (LibAzaharError, OSError) as exc:        # must not hide the hunt's own error or the report's path
+                say(f"no map: {type(exc).__name__}: {exc}")
         say(f"{len(found)} finding(s); report: {plan.out / 'report.md'}")
     return len(found)
 
@@ -729,6 +732,13 @@ def _out_folder(lib_file: Path, out: Union[str, Path, None], old: bool = False) 
     return folder
 
 
+def _no_map(folder: Path) -> None:
+    """A map already there is never written over."""
+    there = [name for name in _huntmap.FILES if (folder / name).exists()]
+    if there:
+        raise ArgumentError(f"{folder} holds {', '.join(there)}: name another folder for the map")
+
+
 def hunt(lib: StateLibrary, lib_file: Union[str, Path], names: Sequence[str] = (), *, sessions: int = 24,
          frames: int = 3600, seed: int = 1, copies: int = 2, keys: Sequence[str] = tuple(KEY_WEIGHTS),
          touch: bool = True, elf: Union[str, Path, None] = None, out: Union[str, Path, None] = None,
@@ -754,9 +764,7 @@ def hunt(lib: StateLibrary, lib_file: Union[str, Path], names: Sequence[str] = (
         longest = frames + (frames // _huntmap.EVERY + 1) * _huntmap.LOOK_FRAMES
         if longest > MAX_FRAMES:
             raise ArgumentError(f"with a map a session runs up to {longest} frames, over {MAX_FRAMES}: use fewer frames")
-        there = [name for name in _huntmap.FILES if (folder / name).exists()]
-        if there:
-            raise ArgumentError(f"{folder} holds {', '.join(there)}: name another folder for the map")
+        _no_map(folder)
     symbols_file, notes = _symbols_file(lib.app, elf)
     for note in notes:
         say(note)

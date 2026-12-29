@@ -5,6 +5,7 @@ it is over the limit in percent **and** over the noise: the spread of three play
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 import time
 from pathlib import Path
@@ -49,6 +50,9 @@ def numbers(scene: Scene) -> Numbers:
     counts = scene.counts
     if not counts:
         return out
+    full = sum(1 for count in counts if count.dropped)
+    if full:                        # frames whose draw list was full: the counts of those are too low
+        out["cut"] = full
     for key in ("draws", "vertices", "fills", "copies"):
         out[key] = scene.total(key) / len(counts)
     out["drawn"] = scene.drawn_frames * 60 / len(counts)
@@ -102,6 +106,10 @@ def line(now: Mapping[str, Any], before: Optional[Mapping[str, Any]] = None) -> 
         parts.append("no draws to compare")
     elif all(value is None for value in drawn):
         parts.append("no draw list from this core")
+    for when, found in (("before", before), ("now", now)):
+        if found is not None and found.get("cut"):
+            parts.append(f"draw list full{' ' + when if before is not None else ''} in {_value(found['cut'])} "
+                         "frames: draws, vertices, fills and copies are too low")
     return ", ".join(parts)
 
 
@@ -119,27 +127,35 @@ def names_of(keys: Iterable[str]) -> str:
 def measure(build: Build, name: str, steps: str = "", frames: int = 600, *, wait: int = 0,
             until: Optional[Tuple[str, str]] = None, **first: Any) -> Tuple[Scene, Numbers, Numbers]:
     """Three plays of one piece from the state ``name``: ``(the first scene, its numbers, their noise)``. ``first``
-    goes to the first play only (looks, pictures)."""
+    goes to the first play only (looks, pictures). When a later play stops the app, the first scene says so in
+    ``ended``."""
     plays: List[Numbers] = []
     scenes: List[Scene] = []
     for number, later in enumerate(WAITS):
         began = time.monotonic()
         scene = build.play(name, steps, frames, wait=wait + later, until=until, **(first if number == 0 else {}))
+        scenes.append(scene)
+        if scene.ended and number:          # a later play stopped: its part of a scene is no number and no noise
+            break
         plays.append(numbers(scene))
         plays[-1]["seconds"] = round(time.monotonic() - began, 1)
-        scenes.append(scene)
         if scene.ended:
             break
     record = json.loads((build.state(name).parent / "record.json").read_text(encoding="ascii"))
     for play in plays:
         play["to_place"] = record.get("frame_total")
-    ended = next((scene for scene in scenes if scene.ended), scenes[0])
+    cut = max(play.get("cut") or 0 for play in plays)
+    if cut:
+        plays[0]["cut"] = cut
+    first_scene, last = scenes[0], scenes[-1]
+    if last.ended and not first_scene.ended:    # the pictures stay those of the first play
+        first_scene = dataclasses.replace(first_scene, ended=last.ended)
     noise = spread(plays)
     # a text follows either the input (same frame of the piece in each play) or the time since the load (same frame
     # once the wait is added back): the wait itself is not noise
     loaded = [{"to_text": play["to_text"] + later} for play, later in zip(plays, WAITS) if play["to_text"] is not None]
     noise["to_text"] = min(noise["to_text"], spread(loaded)["to_text"])
-    return ended, plays[0], noise
+    return first_scene, plays[0], noise
 
 
 def make_states(lib: Any, names: Sequence[str], say: Callable[[str], None]) -> Dict[str, str]:

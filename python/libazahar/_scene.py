@@ -48,6 +48,7 @@ class Count:
     fills: int
     copies: int
     rows: int
+    dropped: int = 0            # rows over what the core keeps of one frame: the counts above are then too low
 
 
 @dataclass(frozen=True)
@@ -81,7 +82,7 @@ class Scene:
         data["looks"] = [{"frame": look.frame, "digests": list(look.digests), "cells": _pack(look.cells)}
                          for look in self.looks]
         data["counts"] = None if self.counts is None else [
-            [c.draws, c.vertices, c.fills, c.copies, c.rows] for c in self.counts]
+            [c.draws, c.vertices, c.fills, c.copies, c.rows, c.dropped] for c in self.counts]
         return json.dumps(data)
 
     @classmethod
@@ -135,7 +136,7 @@ def _digest(screens: Tuple[Any, Any]) -> str:
 def _count(rows: Any) -> Count:
     draws = [row for row in rows if row.kind == "draw"]
     return Count(len(draws), sum(row.vertices for row in draws), sum(row.kind == "fill" for row in rows),
-                 sum(row.kind in ("copy", "texture copy") for row in rows), len(rows) + rows.dropped)
+                 sum(row.kind in ("copy", "texture copy") for row in rows), len(rows) + rows.dropped, rows.dropped)
 
 
 def _watch_draws(emu: Any) -> bool:

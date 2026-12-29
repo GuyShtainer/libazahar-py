@@ -59,7 +59,9 @@ def _both(args: argparse.Namespace, say: Any) -> int:
     from . import hunt
     new, old = StateLibrary(args.file, model="new"), StateLibrary(args.file, model="old")
     for is_old in (False, True):            # both folders before the first session
-        hunt._out_folder(Path(args.file), args.out, old=is_old)
+        folder = hunt._out_folder(Path(args.file), args.out, old=is_old)
+        if args.map:
+            hunt._no_map(folder)
     keys = _keys(args, old=True)            # equal lists for both
     say("hunting twice: on a New 3DS, then on an Old 3DS")
     new_count, new_folder = _run(args, new, keys, say)

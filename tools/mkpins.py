@@ -4,11 +4,14 @@
     python3 -I tools/mkpins.py           # write pins.json and the two option-profile copies (asks GitHub for the sizes)
     python3 -I tools/mkpins.py --check   # offline: URLs, sums and names equal fetch.sh, every size is there, copies equal
 
+    python3 -I tools/mkpins.py --from DIR   # sizes of a staged release folder: it is not public yet
+
 Run it after any pin in tools/fetch.sh changes. ``python -m libazahar fetch`` downloads what pins.json names.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import shutil
@@ -84,14 +87,26 @@ def size_of(url: str) -> int:
     return int(length)
 
 
-def write(root: Path) -> None:
+def size_in(staged: Optional[Path], entry: Dict[str, Any]) -> int:
+    """The size of the file of ``entry``: of the one in ``staged`` when it is there (ValueError when its sha256 is not
+    the pinned one), else as the server gives it."""
+    file = None if staged is None else staged / entry["url"].rsplit("/", 1)[1]
+    if file is None or not file.is_file():
+        return size_of(entry["url"])
+    data = file.read_bytes()
+    if hashlib.sha256(data).hexdigest() != entry["sha256"]:
+        raise ValueError(f"{file} is not the file tools/fetch.sh pins (sha256)")
+    return len(data)
+
+
+def write(root: Path, staged: Optional[Path] = None) -> None:
     """Write pins.json and the profile copies under ``root``."""
     pins = pins_from_fetch((root / "tools/fetch.sh").read_text(encoding="utf-8"))
     sizes: Dict[str, int] = {}
     for entries in pins["systems"].values():
         for entry in entries.values():
             if entry["url"] not in sizes:
-                sizes[entry["url"]] = size_of(entry["url"])
+                sizes[entry["url"]] = size_in(staged, entry)
                 print(f"{sizes[entry['url']]:>10}  {entry['url']}")
             entry["size"] = sizes[entry["url"]]
     folder = root / DATA
@@ -127,9 +142,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     """Run the tool; returns the exit code (0 ok, 1 a failed check)."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--check", action="store_true", help="compare only, no network")
+    parser.add_argument("--from", dest="staged", metavar="DIR", type=Path,
+                        help="the staged release folder: sizes and sums of its files, the server for the others")
     args = parser.parse_args(argv)
+    if args.staged and not args.staged.is_dir():
+        parser.error(f"{args.staged} is not a folder")
     if not args.check:
-        write(ROOT)
+        write(ROOT, args.staged)
     problems = check(ROOT)
     for problem in problems:
         print(f"mkpins: {problem}", file=sys.stderr)
