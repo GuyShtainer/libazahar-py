@@ -76,7 +76,7 @@ a New 3DS the clock in MHz (parameter 0) and the L2 cache (parameter 1). The sta
      if (result.IsError()) {
          if (wait_until_available && result == ResultServiceNotRegistered) {
              LOG_INFO(Service_SRV, "called service={} delayed", name);
-@@ -290,6 +302,38 @@
+@@ -290,8 +302,40 @@
      rb.PushMoveObjects(std::move(port));
  }
  
@@ -113,22 +113,21 @@ a New 3DS the clock in MHz (parameter 0) and the L2 cache (parameter 1). The sta
 +}
 +
  SRV::SRV(Core::System& system) : ServiceFramework("srv:", 64), system(system) {
-     static const FunctionInfo functions[] = {
+-    static const FunctionInfo functions[] = {
++    const FunctionInfo functions[] = {
          // clang-format off
-@@ -310,6 +354,13 @@
+         {0x0001, &SRV::RegisterClient, "RegisterClient"},
+         {0x0002, &SRV::EnableNotification, "EnableNotification"},
+@@ -306,7 +350,8 @@
+         {0x000B, nullptr, "ReceiveNotification"},
+         {0x000C, &SRV::PublishToSubscriber, "PublishToSubscriber"},
+         {0x000D, nullptr, "PublishAndGetSubscriber"},
+-        {0x000E, nullptr, "IsServiceRegistered"},
++        // libazahar-py (patch 0060): without citra_lazpy_strict it has no code and answers as before.
++        {0x000E, LazPy::strict ? &SRV::IsServiceRegistered : nullptr, "IsServiceRegistered"},
          // clang-format on
      };
      RegisterHandlers(functions);
-+    // libazahar-py (patch 0060): without citra_lazpy_strict the entry stays empty and answers as before.
-+    if (LazPy::strict) {
-+        static const FunctionInfo strict_functions[] = {
-+            {0x000E, &SRV::IsServiceRegistered, "IsServiceRegistered"},
-+        };
-+        RegisterHandlers(strict_functions);
-+    }
- }
- 
- SRV::~SRV() = default;
 --- a/src/core/hle/service/sm/srv.h
 +++ b/src/core/hle/service/sm/srv.h
 @@ -1,6 +1,7 @@
