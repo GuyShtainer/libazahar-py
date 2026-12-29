@@ -131,7 +131,7 @@ set, nothing changes.
  #include "common/archives.h"
  #include "common/bit_field.h"
  #include "common/hacks/hack_manager.h"
-@@ -425,8 +430,39 @@
+@@ -425,8 +430,40 @@
  // Uncomment the following line to display the average delay calculated for every frame.
  // #define SHOW_AVERAGE_TIME_PER_FRAME
  
@@ -142,7 +142,8 @@ set, nothing changes.
 +void GSP_GPU::SignalInOrder(InterruptId interrupt_id, u32 thread_id, s64 draw_ticks) {
 +    Core::Timing& timing = system.Kernel().timing;
 +    const bool fast = LazPy::speedup && system.Kernel().GetRunning804MHz();
-+    const s64 call_ticks = fast ? 12'557 : 23'243;
++    // What the core takes from a GX call to its signal with no cost set, in ticks, as the test app measures it.
++    const s64 call_ticks = fast ? 2'574 : 7'731;
 +
 +    std::optional<s64> latest = timing.LatestEventTime(SignalInterruptEventType);
 +    if (LAZPY_FAULT(draw_from_now)) {
@@ -154,7 +155,7 @@ set, nothing changes.
 +        ProcessPendingInterruptImpl(interrupt_id, thread_id);
 +        return;
 +    }
-+
+ 
 +    const size_t pending_interrupt_id =
 +        pending_interrupts.Push(std::make_pair(interrupt_id, thread_id));
 +    if (pending_interrupt_id == std::numeric_limits<size_t>::max()) {
@@ -165,17 +166,18 @@ set, nothing changes.
 +                             static_cast<uintptr_t>(pending_interrupt_id));
 +    }
 +}
- 
++
 +void GSP_GPU::SignalInterruptForThread(InterruptId interrupt_id, u32 thread_id, u64 wait_delay_ns,
 +                                       s64 draw_ticks) {
 +
      // Every gsp request takes a constant amount of time to be
      // processed and control returned to the application. This
      // time is estimated below.
-@@ -513,6 +549,14 @@
+@@ -512,6 +549,14 @@
+ #ifdef SHOW_AVERAGE_TIME_PER_FRAME
      track_average(false);
  #endif
- 
++
 +    if (draw_ticks >= 0) { // libazahar-py (patch 0062); the 1 ms for one title's texture copies stays
 +        if (delay_texture_copy_completion && interrupt_id == InterruptId::PPF) {
 +            draw_ticks += nsToCycles(static_cast<s64>(sync_delay_nanoseconds_delayed_texcopy));
@@ -183,11 +185,10 @@ set, nothing changes.
 +        SignalInOrder(interrupt_id, thread_id, draw_ticks);
 +        return;
 +    }
-+
+ 
      if (wait_delay_ns) {
          size_t pending_interrupt_id =
-             pending_interrupts.Push(std::make_pair(interrupt_id, thread_id));
-@@ -607,6 +651,12 @@
+@@ -607,6 +652,12 @@
  }
  
  void GSP_GPU::SignalInterrupt(InterruptId interrupt_id, u64 wait_delay_ns) {
@@ -200,7 +201,7 @@ set, nothing changes.
      if (nullptr == shared_memory) {
          LOG_WARNING(Service_GSP, "cannot synchronize until GSP shared memory has been created!");
          return;
-@@ -617,7 +667,7 @@
+@@ -617,7 +668,7 @@
      // right), but the PDC0/1 interrupts are signaled for every registered thread.
      if (interrupt_id == InterruptId::PDC0 || interrupt_id == InterruptId::PDC1) {
          for (u32 thread_id = 0; thread_id < MaxGSPThreads; ++thread_id) {
@@ -209,7 +210,7 @@ set, nothing changes.
          }
          return;
      }
-@@ -627,7 +677,7 @@
+@@ -627,7 +678,7 @@
          return;
      }
  
