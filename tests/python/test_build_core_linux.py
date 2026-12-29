@@ -232,7 +232,7 @@ def test_one_build_names_every_refusal(fake: Fake) -> None:
 
 
 def _fetch(root: Path, *flags: str) -> subprocess.CompletedProcess[str]:
-    environ = {"PATH": f"/usr/bin{os.pathsep}/bin", "LAZ_FETCH_OS": "Linux", "LAZ_ROOT": str(root),
+    environ = {"PATH": f"/usr/bin{os.pathsep}/bin", "LAZ_FETCH_OS": "Linux", "LAZ_FETCH_ARCH": "aarch64", "LAZ_ROOT": str(root),
                "LAZ_RELEASE_BASE": "file:///nonexistent", "HOME": str(root)}
     return subprocess.run(
         ["sh", str(REPO / "tools/fetch.sh"), *flags], env=environ, capture_output=True, text=True, timeout=120,
@@ -241,10 +241,10 @@ def _fetch(root: Path, *flags: str) -> subprocess.CompletedProcess[str]:
 
 
 @pytest.mark.parametrize("flags", [("--lazpy-core",), ("--host",), ("--headers", "--lazpy-core")])
-def test_fetch_on_linux_offers_no_released_core_or_host(tmp_path: Path, flags: tuple[str, ...]) -> None:
+def test_fetch_on_another_linux_cpu_offers_no_released_core_or_host(tmp_path: Path, flags: tuple[str, ...]) -> None:
     done = _fetch(tmp_path, *flags)
     assert done.returncode == 1
-    assert "no Linux file is released: run tools/build-core-linux.sh / make" in done.stderr
+    assert "Linux files are released for x86-64 only: run tools/build-core-linux.sh / make" in done.stderr
     assert not list(tmp_path.iterdir()), "nothing is fetched before the refusal"
 
 

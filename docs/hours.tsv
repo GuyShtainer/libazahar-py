@@ -1010,3 +1010,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-29	laz-4100 part 2: hunt --map	phase-41	ab24b9568b4fad1bc	sonnet	build	build	08:14	08:23	0.15	transcript
 2026-12-29	laz-4700 steps C and D: released files for Linux	phase-47	af258bcea7d14e712	sonnet	build	build	08:22	08:36	0.23	transcript
 2026-12-29	laz-4100 hand run, merge of hunt --map, push	phase-41	main	opus	main	build	08:24	08:37	0.25	date
+2026-12-29	laz-4700 review and merge of the Linux files lane	phase-47	main	opus	main	build	08:39	08:41	0.15	date
