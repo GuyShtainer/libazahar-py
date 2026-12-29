@@ -27,7 +27,7 @@
 # The host zip, libazahar-py-host-<version>-windows-x64.zip, -macos-arm64.zip or -linux-x64.zip (<version> is REL_TAG without the v),
 # exists in the release that built it and has no fallback to an older release.
 #
-# The fallback: the test app has the same bytes in the previous release (v1.13.0 carries v1.0.0's testapp.3dsx). When it
+# The fallback: the test app has the same bytes in the previous release (v1.14.0 carries v1.0.0's testapp.3dsx). When it
 # cannot be downloaded from the current release (any curl failure), it is fetched once from the previous release
 # and checked against the same pinned sha256, and "fell back to <tag> for <asset>" goes to stderr. A sha256 mismatch
 # never falls back. Neither core zip has a fallback (each release's page carries its own copy of the lazpy.8 cores): before its
@@ -58,7 +58,7 @@ VKH_VER=1.4.368
 VKH_URL="https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/v$VKH_VER.tar.gz"
 VKH_SHA=5c5c6f64fcce28a24cc934143a048707af036a858e4ed11d7f71fe016006ecda
 # our release: the tag, the base URL and the two assets' sha256 (filled at release time; TBD makes the flag die)
-REL_TAG=v1.13.0
+REL_TAG=v1.14.0
 # REL_TAG_PREV is the page the inherited test app falls back to; no core falls back to it
 REL_TAG_PREV=v1.10.0
 REL_BASE="${LAZ_RELEASE_BASE:-https://github.com/GuyShtainer/libazahar-py/releases/download/$REL_TAG}"
@@ -68,20 +68,20 @@ elif [ -z "${LAZ_RELEASE_BASE:-}" ]; then REL_BASE_PREV="https://github.com/GuyS
 else REL_BASE_PREV=""; fi
 LAZPY_CORE_ZIP=azahar_lazpy_libretro-2126.2-lazpy.8-macos-arm64.zip
 LAZPY_CORE_SHA=e9595507ecc74ea9a27c909ab9bd8b656ad8f3e013cc318df9f31b1f62eba70d
-# the test app is v1.0.0's, byte for byte (inherited by v1.13.0)
+# the test app is v1.0.0's, byte for byte (inherited by v1.14.0)
 TESTAPP_SHA=ba10699831f2a1c88b56de119bd2f8caab465e051eb350954b7be1cd7b027ccd
 # the Windows core zip (in the release only; no fallback). Pins that start with TBD are placeholders: the flag dies on them,
 # and release_check refuses them (check 11) until 911 sets the real sha256.
 LAZPY_CORE_ZIP_WIN=azahar_lazpy_libretro-2126.2-lazpy.8-windows-x64.zip
 LAZPY_CORE_SHA_WIN=24408112862a02b07a5921f90e7670d97f54dd7d65394e357f8e62a83ed58d37
 # the prebuilt host zips (filled at release time; TBD makes --host die). No fallback: each release carries its own.
-LAZPY_HOST_SHA_WIN=83eace7e6c6320ae603e7b611327fc387b18bfcd4b0ed4cb1558ca6ea6302b9f
-LAZPY_HOST_SHA_MAC=bf062e94556208b78ee6142da94ad0f934ea58dda21c82afe2f4b764aefc30c1
+LAZPY_HOST_SHA_WIN=f28d93eaf95799a4bae28c04c13e1800f518155140da6d4d3d6d7cc4f0b0ee65
+LAZPY_HOST_SHA_MAC=758db6c925d761a258aad07409909e02a44590df3da5404396788e051989c335
 # Linux x86-64: the core zip and the host zip (in the release only; no fallback). Both stay TBD while a release has no
 # Linux files; they are filled together.
 LAZPY_CORE_ZIP_LINUX=azahar_lazpy_libretro-2126.2-lazpy.8-linux-x64.zip
-LAZPY_CORE_SHA_LINUX=TBD
-LAZPY_HOST_SHA_LINUX=TBD
+LAZPY_CORE_SHA_LINUX=3576671005f3f509443b29374fa0ec0fb1a58ab44750804ffbd66f53db4aba28
+LAZPY_HOST_SHA_LINUX=241e4659c5bde071d2638e96c3c4a758012fc5eec9563eec2d3b3ad54cb0122b
 # ------------------------------------------------------------------------------------------------------------------
 
 FORCE=0; DO_MVK=0; DO_HEADERS=0; DO_CORE=0; DO_APP=0; DO_HOST=0
