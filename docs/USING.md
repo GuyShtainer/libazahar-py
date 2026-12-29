@@ -1402,6 +1402,32 @@ processor's clock changes: the second-level cache is not modelled. A state made 
 asked through the call, so make such states again; a library's states count as old when the key changes. `live` has no
 such switch.
 
+## 10e. What the program does: ends, crashes, HOME, network (core lazpy.10)
+
+An older core refuses all of this with `NeedsLazpyCore` ("needs core lazpy.10 or newer"; a `run` flag exits 2, a live
+verb 13).
+
+| Python | Command line and live | What it does |
+|---|---|---|
+| `after_end="stay"` | `--stay` | the program ends or crashes: the run returns there with `stopped_by` `app_ended` (exit 10) or `app_crashed` (exit 11) instead of closing or raising `GuestError`; memory, threads and registers stay readable; then `reboot()` or `load_state()` |
+| `RunResult.crash` | `crash` in the reply | the crash of an `app_crashed` run: `exception`, `pc`, `lr`, `thread`, `where` |
+| `RunResult.events` | `events` in the reply, `live events NAME` | app events: `start`, `end`, `jump`, `suspend`, `resume`, `crash`, each with `frame`, `title_id`, `name`, `detail` |
+| `home="hold"` | `--home hold` | HOME suspends the program and it stays suspended; its other threads go on unless it stops them |
+| `suspended` | `status`: `suspended` | True while HOME holds the program |
+| `running` | `status`: `running` | what runs now: `title_id`, `name`, `state` (`running`, `suspended`, `ended`, `crashed`; after a state load a crashed program reads `ended`) |
+| `resume_app()` | `live resume NAME` | the held program goes on; nothing held: `StateError` ("press HOME first"); refused while a HOME Menu runs, in a Wireless link and inside a callback |
+| `close_app(frames=600)` | `live close-app NAME` | asks the held program to end and runs until it has; `StateError` when it has not within that many frames. Without `after_end="stay"` that end closes the emulator |
+| `net="off"`, `set_net(mode)` | `--net off`, `live net NAME off` | `on` (default), `off` (no connection, every lookup and connection fails) or `loopback` (only this machine); `reboot()` starts with `net=` again |
+| `app_memory=64` | `--app-memory 64` | the memory a `.3dsx` gets, in MB: 32, 64, 72, 80 or 96 |
+
+```python
+with Emulator("build/app.3dsx", "work", home="hold", after_end="stay") as emu:
+    emu.run(30)
+    r = emu.do("home; wait 30")
+    print([e.kind for e in r.events], emu.suspended, emu.running.state)   # ['suspend'] True suspended
+    emu.resume_app()
+```
+
 ## 11. Stock core and our core
 
 Stock: SD text stops, guest errors, savestates (the same log fields after a state restore, gated on the test app).
@@ -2969,6 +2995,7 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `regs(tid=None)` returns `Registers`; `set_reg(index, value, tid=None)`; `step(n=1)` returns `StopInfo`; `breakpoints` (`add`, `remove`, `clear`, `len`, iteration) and `watchpoints` (`add(target, length=4, kind="w")`, `remove`, `clear`, iteration); all need core lazpy.4 (section 12d). `home=True` accepts `Buttons.HOME`; `exact_watch=True` makes a watch stop report the accessing instruction.
   - `disasm(target=None, count=10, *, thumb=None)` returns `Instruction`s, `backtrace(tid=None, *, limit=64)` returns `Frame`s (section 12k); `gdb_server(port=0)` returns a `GdbServer` (section 12l).
   - `reset()`: the core's own reset (section 10b); waits up to `boot_timeout`; frame counters keep counting; a shot before the next frame raises `HostError`; a failed reload raises `BootError` and ends the instance.
+  - `running`, `suspended`, `resume_app()`, `close_app(frames=600)`, `set_net(mode)`; arguments `after_end=`, `home="hold"`, `net=`, `app_memory=` (section 10e).
   - `stats()`: a `Stats` snapshot. `close()`: stop the worker.
 - `Pool(n, app, root, **emulator_kwargs)`: `submit`, `map`, `close`; section 13.
 - `StateLibrary(file, app=None, folder=None, model=None, speedup=False)` (`speedup` and the property `speedup`: section 10d): the states of one INI file (section 10, "A library of states"; from 1.12.0; `model` and the property `model`: section 10d, from 1.14.0). `app` (a read-only `Path`); `status()` returns a tuple of `StateStatus` in file order (`name`, `shows`, `parent`, `fresh`, `why`, `path`, `picture`, `made`; `picture` and `made` are None until the state was made); `make(names=None, *, force=False, report=None)` returns a tuple of `MadeState` (`name`, `result`: `made`, `fresh`, `failed` or `skipped`, `why`, `seconds`, `picture_changed`), and `report` is called with each; `path(name, make=False)` returns the state file. `StateStatus` and `MadeState` are in `libazahar.library`; their fields are under the 1.x promise (fields may be added, none renamed or removed).
