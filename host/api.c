@@ -576,6 +576,7 @@ int azh_reset(void)
     }
     azh__net_drop();
     azh__frame_forget();
+    azh__app_forget();                  /* ABI 15: rows of the old session; the reload adds its own start */
     azh_g.cb_calls = 0;
     azh_g.cb_null = 0;
     azh_g.in_reset = 1;
@@ -777,6 +778,7 @@ int azh_load_state(const char *path)
         azh__mic_rewind_all();          /* ABI 9: the core re-created the mic; the feed restarts at 0 */
         azh__dbg_clear();               /* ABI 10: no stop, no listed breakpoints (the core cleared them, D4) */
         azh__controls_reapply();        /* ABI 12 */
+        azh__app_forget();              /* ABI 15: the core emptied its own list too */
     }
     return rc;
 }
@@ -799,6 +801,7 @@ int azh_state_mem_load(const void *buf, size_t len)
         azh__mic_rewind_all();          /* ABI 9 */
         azh__dbg_clear();               /* ABI 10 */
         azh__controls_reapply();        /* ABI 12 */
+        azh__app_forget();              /* ABI 15: the core emptied its own list too */
     }
     return rc;
 }

@@ -28,10 +28,37 @@ static struct {
 static azh_app_event kept[AZH_APP_EVENTS_MAX];
 static int32_t n_kept, n_dropped;
 
+/* what the rows of the running batch ended: they count even when the list is full or already read */
+static struct {
+    int ended, crashed;
+    azh_app_event crash;                /* the last crash row */
+} batch_end;
+
 void azh__app_forget(void)
 {
     n_kept = 0;
     n_dropped = 0;
+    azh__app_begin_batch();
+}
+
+void azh__app_begin_batch(void)
+{
+    memset(&batch_end, 0, sizeof batch_end);
+}
+
+int azh__app_stop(void)
+{
+    const char *stay = azh_opts_peek("citra_lazpy_stay");
+
+    if (stay == NULL || strcmp(stay, "on") != 0) {
+        return -1;                      /* without stay the machine ends or reports the error itself */
+    }
+    return batch_end.crashed != 0 ? AZH_STOP_APP_CRASHED : (batch_end.ended != 0 ? AZH_STOP_APP_ENDED : -1);
+}
+
+const azh_app_event *azh__app_crash(void)
+{
+    return batch_end.crashed != 0 ? &batch_end.crash : NULL;
 }
 
 void azh__app_bind(void *core_handle)
@@ -56,18 +83,24 @@ void azh__app_bind(void *core_handle)
 
 static void keep(const unsigned char *row, int64_t frame)
 {
-    azh_app_event *e;
+    azh_app_event e;
 
     assert(row != NULL && n_kept >= 0 && n_kept <= AZH_APP_EVENTS_MAX);
+    e.frame = frame;
+    memcpy(&e.title_id, row, CORE_ROW_BYTES);
+    e.name[sizeof e.name - 1] = '\0';
+    e.detail[sizeof e.detail - 1] = '\0';
+    if (e.kind == AZH_APP_END) {
+        batch_end.ended = 1;
+    } else if (e.kind == AZH_APP_CRASH) {
+        batch_end.crashed = 1;
+        batch_end.crash = e;
+    }
     if (n_kept == AZH_APP_EVENTS_MAX) {
         n_dropped += n_dropped < INT32_MAX ? 1 : 0;
         return;
     }
-    e = &kept[n_kept++];
-    e->frame = frame;
-    memcpy(&e->title_id, row, CORE_ROW_BYTES);
-    e->name[sizeof e->name - 1] = '\0';
-    e->detail[sizeof e->detail - 1] = '\0';
+    kept[n_kept++] = e;
 }
 
 void azh__app_drain(int64_t frame)

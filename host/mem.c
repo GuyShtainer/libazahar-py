@@ -133,7 +133,8 @@ void azh__core_flags_end(const azh_batch *b, azh_result *out)
         (void)core_fault(0, NULL);
     }
     /* the record is the answer of a fault stop or a crash; in any other batch a fault was not asked for */
-    if (out->stop_reason != AZH_STOP_FAULT && out->stop_reason != AZH_STOP_GUEST_ERROR) {
+    if (out->stop_reason != AZH_STOP_FAULT && out->stop_reason != AZH_STOP_GUEST_ERROR
+        && out->stop_reason != AZH_STOP_APP_CRASHED) {
         memset(&fl, 0, sizeof fl);
     }
     out->fault_frame = fl.count > 0 ? fl.frame : 0;

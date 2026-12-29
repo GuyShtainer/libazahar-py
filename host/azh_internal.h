@@ -354,6 +354,9 @@ int azh__state_mem_load(const void *buf, size_t len);
 void azh__app_bind(void *core_handle);
 void azh__app_drain(int64_t frame);     /* the core's waiting events, stamped with this frame */
 int32_t azh__app_waiting(void);
-void azh__app_forget(void);             /* azh_close */
+void azh__app_forget(void);             /* azh_close, a reset and a state load: nothing waits */
+void azh__app_begin_batch(void);        /* a batch starts: no end or crash yet */
+int azh__app_stop(void);                /* with citra_lazpy_stay: AZH_STOP_APP_CRASHED or _ENDED from the batch's rows, else -1 */
+const azh_app_event *azh__app_crash(void);      /* the batch's last crash row, or NULL */
 
 #endif

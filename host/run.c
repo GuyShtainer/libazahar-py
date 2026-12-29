@@ -342,6 +342,25 @@ static void finish_message(azh_result *out)
     out->err_tid = azh_msgs.err_tid;
 }
 
+/* ABI 15: the crash row fills what a guest message did not say */
+static void finish_crash(azh_result *out)
+{
+    const azh_app_event *e = azh__app_crash();
+
+    if (e == NULL) {
+        return;
+    }
+    if (out->message[0] == '\0') {
+        (void)snprintf(out->message, sizeof out->message, "%s", e->detail);
+    }
+    if (out->err_type[0] == '\0') {     /* the report's words are kept when it has them */
+        (void)snprintf(out->err_type, sizeof out->err_type, "%.*s", (int)sizeof out->err_type - 1, e->detail);
+        out->err_pc = e->pc;
+        out->err_lr = e->lr;
+        out->err_tid = e->tid > 0 ? e->tid : -1;
+    }
+}
+
 /* the stop that holds after frame i, in priority order; AZH_STOP_FRAMES is returned only on the last frame */
 static int stop_after(batch_t *c, int32_t i, int *sd_error)
 {
@@ -350,6 +369,10 @@ static int stop_after(batch_t *c, int32_t i, int *sd_error)
 
     if (azh_msgs.exited != 0) {
         return AZH_STOP_GUEST_EXITED;
+    }
+    found = azh__app_stop();
+    if (found >= 0) {
+        return found;                   /* ABI 15: stay wins over a report's message and over a fault */
     }
     if (azh_msgs.err != 0) {
         return AZH_STOP_GUEST_ERROR;
@@ -477,6 +500,7 @@ int azh_run_batch_inputs(const int32_t *inputs, int32_t n, const azh_batch *b, a
     assert(b != NULL && out != NULL);
     assert(b->frames >= 1 && b->n_shots >= 0 && b->n_shots <= AZH_MAX_SHOTS);
     out->shots_done = 0;
+    azh__app_begin_batch();             /* ABI 15 */
     azh__dbg_continue();                /* a new run lifts the stop the last batch left */
     azh__dbg_result_fill(NULL, out);
     log_png_level_once();
@@ -499,8 +523,10 @@ int azh_run_batch_inputs(const int32_t *inputs, int32_t n, const azh_batch *b, a
     out->err_pc = 0;
     out->err_lr = 0;
     out->err_tid = -1;
-    if (out->stop_reason >= AZH_STOP_GUEST_BREAK && out->stop_reason <= AZH_STOP_GUEST_ERROR) {
+    if ((out->stop_reason >= AZH_STOP_GUEST_BREAK && out->stop_reason <= AZH_STOP_GUEST_ERROR)
+        || out->stop_reason == AZH_STOP_APP_CRASHED) {
         finish_message(out);
+        finish_crash(out);
     }
     azh__dbg_fill_result(out);
     out->app_events = azh__app_waiting();

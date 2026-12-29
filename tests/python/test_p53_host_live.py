@@ -8,6 +8,7 @@ import pytest
 
 from conftest import need_source_app
 from libazahar import Emulator, GuestError
+from libazahar._client import Wait
 
 pytestmark = pytest.mark.slow
 
@@ -15,11 +16,11 @@ AT = 60
 LOG_CAP = 5 * 1024 * 1024
 
 
-def boot(tmp_path: Path, control: str) -> Emulator:
+def boot(tmp_path: Path, control: str, **kwargs) -> Emulator:
     seed = tmp_path / "seed" / "testapp"
     seed.mkdir(parents=True)
     (seed / "control.txt").write_text(control, encoding="utf-8")
-    return Emulator(need_source_app(), tmp_path / "work", sd_seed=tmp_path / "seed", fresh_sd=True)
+    return Emulator(need_source_app(), tmp_path / "work", sd_seed=tmp_path / "seed", fresh_sd=True, **kwargs)
 
 
 def inside(emu: Emulator, pc: int, name: str) -> bool:
@@ -65,3 +66,39 @@ def test_a_crash_after_a_bad_read_names_it_without_stop_on_fault(tmp_path):
         assert error.fault is not None and error.fault.kind == "load"
         assert inside(emu, error.fault.pc, "crash_abort"), hex(error.fault.pc)
         check_log(emu)
+
+
+def rows(emu: Emulator) -> list:
+    return [(r["kind"], r["detail"].decode()) for r in emu._client.request("app_events", (), Wait(total=30.0))[1][0]]
+
+
+@pytest.mark.parametrize("control, stop, exception", [
+    ("exit_at", "app_ended", None), ("abort", "app_crashed", "unmapped load at 0x00000000"),
+    ("undef", "app_crashed", "Undefined Instruction")], ids=["end", "bad-read", "undefined"])
+def test_with_stay_the_run_says_ended_or_crashed(tmp_path, control, stop, exception):
+    """Lazpy.10. A bad read with ``stop_on_fault`` is a crash too: stay wins."""
+    with boot(tmp_path, f"{control}={AT}\n", options={"citra_lazpy_stay": "on"}) as emu:
+        result = emu.run(AT + 10, stop_on_fault=control == "abort")
+        got = rows(emu)
+        print(result.stopped_by, repr(result.message.splitlines()[:1]), got)
+        assert result.stopped_by == stop and result.frames < AT + 10 and len(got) == 2
+        if exception is not None:
+            assert exception.replace(" ", "") in result.message.replace(" ", ""), result.message
+        assert (result.fault is not None) == (control == "abort")
+
+
+def test_without_stay_the_end_row_is_read_before_the_close(tmp_path, monkeypatch):
+    """The end shuts the machine down: the rows are still there until the emulator closes (lazpy.10)."""
+    taken: list = []
+    end_run = Emulator._end_run
+
+    def reading(emu, result):
+        taken.extend(rows(emu))
+        return end_run(emu, result)
+
+    monkeypatch.setattr(Emulator, "_end_run", reading)
+    with boot(tmp_path, f"exit_at={AT}\n") as emu:
+        result = emu.run(AT + 10)
+        print(result.stopped_by, taken)
+        assert result.stopped_by == "guest_exited" and emu.closed
+        assert [kind for kind, _ in taken] == [1, 2], taken

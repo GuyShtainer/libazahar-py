@@ -72,7 +72,6 @@ def test_a_held_home_is_saved_and_can_be_closed(host_paths, workdir, held_home):
         emu.save_state(workdir / "held.state")
         ask(emu, "home_resume")
         emu.run(30)
-        events(emu)  # the host keeps rows it has already taken from the core over a load
         emu.load_state(workdir / "held.state")
         running = ask(emu, "running")
         emu.run(60)
@@ -82,7 +81,7 @@ def test_a_held_home_is_saved_and_can_be_closed(host_paths, workdir, held_home):
         got = events(emu)
         print("nothing held:", nothing, "events:", got, "frames:", result.frames, result.stopped_by)
         assert [(k, d) for k, _, d, _ in got] == [(END, "closed")] and ask(emu, "running")["state"] == ENDED, got
-        assert result.frames == 600
+        assert result.stopped_by == "app_ended" and result.frames < 600     # with stay the run stops at the end
         emu.memory.u32(0x1FF80040)
         emu.reset()
         emu.run(30)
