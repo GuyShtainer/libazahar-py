@@ -9,6 +9,23 @@ description = "A headless, scriptable Azahar (libretro core) for testing Nintend
 readme = "README.md"
 requires-python = ">=3.10"
 license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]     # NOTICES.md is about the core, which the wheel does not hold
+keywords = ["3ds", "azahar", "libretro", "headless", "emulator", "testing", "homebrew"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Testing",
+    "Topic :: System :: Emulators",
+]
+
+[project.urls]
+Repository = "https://github.com/GuyShtainer/libazahar-py"
+Guide = "https://github.com/GuyShtainer/libazahar-py/blob/main/docs/USING.md"
+"Source release" = "https://github.com/GuyShtainer/libazahar-py/releases"
 
 [project.optional-dependencies]
 numpy = ["numpy"]
@@ -16,7 +33,10 @@ disasm = ["capstone>=5"]
 
 [tool.setuptools]
 package-dir = {"" = "python"}
-packages = ["libazahar"]
+packages = ["libazahar", "libazahar.data"]
+
+[tool.setuptools.package-data]
+libazahar = ["data/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests/python"]
