@@ -70,11 +70,31 @@ def clean(name: str) -> str:
     return posixpath.normpath(name.replace("\\", "/"))
 
 
+def _checkout_top() -> Optional[Path]:
+    """The folder of this checkout: the current folder or the nearest one above it that holds ``.git``."""
+    here = Path.cwd().resolve()
+    return next((folder for folder in (here, *here.parents) if (folder / ".git").exists()), None)
+
+
+def _another_file_here(asked: str, stored: str) -> bool:
+    """Whether the disk shows that ``stored``, a file of this checkout, is not the file ``asked`` names. ``asked`` is
+    taken from the current folder and from the checkout's top. False when the disk cannot tell: a table of another
+    checkout or machine, or a file that is gone."""
+    top, path = _checkout_top(), Path(stored)
+    if top is None or not path.is_absolute() or not path.is_file() or top not in path.resolve().parents:
+        return False
+    named = [folder / asked for folder in (Path.cwd(), top) if (folder / asked).is_file()]
+    return bool(named) and not any(path.samefile(file) for file in named)
+
+
 def same_file(asked: str, stored: str) -> bool:
     """Whether ``asked`` (often a path from the top of a repository) names the file ``stored`` in the app's line
-    table (often an absolute path): equal, or one is the other's last parts. A bare stored name matches only itself."""
-    if asked == stored or stored.endswith("/" + asked):
+    table (often an absolute path): equal, or one is the other's last parts. A bare stored name matches only itself.
+    A longer stored path does not match when both are files on this disk, in this checkout, and are not the same."""
+    if asked == stored:
         return True
+    if stored.endswith("/" + asked):
+        return not _another_file_here(asked, stored)
     relative = not (stored.startswith("/") or stored[1:3] == ":/")
     return relative and "/" in stored and asked.endswith("/" + stored)
 
@@ -147,6 +167,9 @@ def tests_of_files(table: Table, files: Sequence[str]) -> Tuple[List[str], Optio
     missing = [name for name in full.get("tests", []) if name not in table["tests"]]
     if missing:
         return [], f"test {missing[0]!r} of the marked full run has no entry"
+    blank = sorted(name for name, entry in table["tests"].items() if not entry["files"])
+    if blank:
+        return [], f"the entry of test {blank[0]!r} has no source files"
     found: set = set()
     for asked in map(clean, files):
         if posixpath.splitext(asked)[1].lower() not in _SOURCES:
@@ -240,8 +263,12 @@ class Cover:
         return self._marks()[1]
 
     def save(self, path: PathLike, name: str) -> None:
-        """Keep what ran since :meth:`start` as the entry of the test ``name`` in the table at ``path``."""
+        """Keep what ran since :meth:`start` as the entry of the test ``name`` in the table at ``path``. ArgumentError,
+        and nothing written, when nothing at all was marked."""
         found, outside = self._marks()
+        if not found and not outside:
+            raise ArgumentError("cover: nothing was marked, so there is nothing to keep (no code ran, or the fast CPU "
+                                "mode, the JIT, is off)")
         files: set = set()
         for function in found:
             files.update(map(clean, self._emu._lines.files(function.start, function.end)))
