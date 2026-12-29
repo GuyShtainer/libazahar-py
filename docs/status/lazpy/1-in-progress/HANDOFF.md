@@ -7,6 +7,7 @@ As of: 2026-12-29 21:00 (main loop; v1.14.0 is public, tag on 30c81f78, macOS an
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-4500, laz-4900: the review's fixes, core and Python, new Mac core | .claude/worktrees/51-core | a5f87151a1fcc3bd9 | runs/p51/fix/report.md is written |
+| laz-4500: release tools, scripts (runs/p51/rel) and texts of 1.15.0, new cores and Linux files together for the first time | .claude/worktrees/51-rel | ae64adb45a7eecef7 | runs/p51/rel-report.md is written |
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.
@@ -15,7 +16,7 @@ Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's t
 3. laz-4500, laz-4900: the review's fixes. It runs; read its report, merge 51-core. Brief: runs/p51/briefs/51-fix.md (one core fix, two in Python, guide text; docs/reviews/p51-as-built.md). The verdict was "ship with changes", no blocker.
 4. Build core lazpy.9 again with that fix: the Mac in an own tree (LAZ_ROOT, never the main checkout's build-core/), Windows and Linux on GitHub from branch 51-core, as runs 52505297750 and 52505302438. The files in runs/p51/core9 and runs/p51/ci are from before the fix.
 5. Gates of the new build: on the Mac the 1-tick loop, runs/p51/pcgate/pcgate.py and the instruction count of G3c; on the Windows PC pcgate.py once, inside the release's clone check.
-6. The release of 1.15.0 (laz-4500, laz-4600 part 2, laz-4900 part 2) with copies of the runs/p50 scripts; the `shift` and `moved` test apps go to the PC clone check too. Push and publish without a question once the gates pass, then tell Guy. Delete branch 51-core on GitHub after it.
+6. The release of 1.15.0 (laz-4500, laz-4600 part 2, laz-4900 part 2) with the scripts of runs/p51/rel (order in runs/p51/rel-report.md); the `shift` and `moved` test apps go to the PC clone check too. Push and publish without a question once the gates pass, then tell Guy. Delete branch 51-core on GitHub after it.
 7. laz-4300: rebuild the wheel from the 1.15.0 tag, a clean legal audit, then the accounts, TestPyPI, PyPI.
 8. laz-1900: M1, how long a saved state takes on a quiet Mac; nothing waits for it, take it with the next speed run.
 

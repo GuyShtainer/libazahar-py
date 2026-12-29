@@ -74,3 +74,4 @@ runs/p50	laz-5000: release 1.14.0, scripts and reports	2026-12-29	the release af
 runs/home-trial	laz-4900: private local trial, scripts and logs	2026-12-29	the HOME fix is in a released core
 runs/p51	laz-4900: core faults for 1.15.0, red runs and scripts	2026-12-29	1.15.0 is public
 .claude/worktrees/51-core	laz-4900: lane of the 1.15.0 core patches	2026-12-29	the core with the review fix is built and gated
+.claude/worktrees/51-rel	laz-4500: release tools and texts of 1.15.0	2026-12-29	merged into main
