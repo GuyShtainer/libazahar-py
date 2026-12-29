@@ -1,0 +1,35 @@
+"""Phase 46 part 1: ``speed`` on the real core: the test app's 3D scene, then the same with 16 more quads (view=1).
+
+Needs our core lazpy.7 (LAZ_CORE) and the test app in build/."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+import testapp_log
+from conftest import _exports, _missing
+from libazahar import _cli
+
+pytestmark = pytest.mark.slow
+
+
+def test_speed_warns_when_a_scene_draws_more(host_paths: Any, tmp_path: Path, capfd: Any) -> None:
+    if not _exports(host_paths.core, "lazpy_draw_watch"):
+        _missing(host_paths.core, "set LAZ_CORE to a lazpy.7 core", "lazpy_core")
+    ini = tmp_path / "lib.ini"
+    ini.write_text(f"[library]\napp = {host_paths.app.as_posix()}\n[place]\nshows = the 3D scene\n"
+                   "seed = seed\nsteps = wait 90\n")
+    saved = tmp_path / "numbers.json"
+    command = ["speed", str(ini), "--frames", "60"]
+    testapp_log.write_control(tmp_path / "seed", draw="3d")
+    assert _cli.main(command + ["--save", str(saved)]) == 0, capfd.readouterr()
+    numbers = json.loads(saved.read_text())["scenes"]["place"]
+    assert numbers["drawn"] == 60 and numbers["draws"] >= 1 and numbers["to_place"] >= 90
+    testapp_log.write_control(tmp_path / "seed", draw="3d", view=1)
+    capfd.readouterr()
+    assert _cli.main(command + ["--against", str(saved)]) == 1
+    printed = capfd.readouterr().out
+    assert "MORE in place: draws per frame" in printed and "not speed on a real 3DS" in printed

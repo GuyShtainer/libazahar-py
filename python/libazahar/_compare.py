@@ -1,4 +1,5 @@
-"""The rules that say whether two builds show the same thing (phase 42 section 3), on scenes of ``_scene``.
+"""Where two builds show other pictures (phase 42 section 3), on scenes of ``_scene``. No verdict: gate G2 missed
+(docs/research/hunt-trial.md), so a difference found here is something to look at.
 
 Pure functions: no emulator. The older build is ``old``, the newer ``new``.
 """
@@ -10,7 +11,6 @@ from . import _screens
 from ._scene import WINDOW, Look, Scene
 
 DIFFER_FROM = 8         # of 255: two cells differ from this much on (the start check uses _screens' 32)
-CELLS_ALLOWED = 3       # this many differing cells are still the same picture
 MIDDLE = 4              # the picture of a look: this many frames before it, so a digest may match 4 frames either way
 SHIFT_MAX = 30          # the start check looks for a shift of -SHIFT_MAX to +SHIFT_MAX frames
 START_WINDOW = 30       # frames of the older build that are fitted
@@ -32,33 +32,30 @@ def _still(frames: Sequence[_screens.Cells], differ_from: int) -> List[bool]:
     return out
 
 
-def look_cells(old: Look, new: Look, differ_from: int = DIFFER_FROM,
-               allowed: int = CELLS_ALLOWED) -> Tuple[int, ...]:
-    """The cells that make these two looks different, or ``()``.
+def look_cells(old: Look, new: Look, differ_from: int = DIFFER_FROM) -> Tuple[int, ...]:
+    """The cells that differ between these two looks, or ``()``.
 
-    Equal when the older build's picture (``MIDDLE`` frames before the look) is one of the newer build's frames; else
-    the cells that hold still in both builds are compared, and up to ``allowed`` of them may differ."""
-    at = max(len(old.digests) - 1 - MIDDLE, 0)
-    if old.digests[at] in new.digests:
+    None do when the older build's picture (``MIDDLE`` frames before the look) is one of the newer build's last
+    ``WINDOW`` frames; else the cells that hold still in both builds are compared."""
+    old_digests, new_digests = old.digests[-WINDOW:], new.digests[-WINDOW:]
+    at = max(len(old_digests) - 1 - MIDDLE, 0)
+    if old_digests[at] in new_digests:
         return ()
-    both = [a and b for a, b in zip(_still(old.cells, differ_from), _still(new.cells, differ_from))]
-    at_new = max(len(new.cells) - 1 - MIDDLE, 0)
-    found = tuple(index for index, (moved, still) in
-                  enumerate(zip(_differs(old.cells[at], new.cells[at_new], differ_from), both)) if moved and still)
-    return found if len(found) > allowed else ()
+    old_cells, new_cells = old.cells[-WINDOW:], new.cells[-WINDOW:]
+    both = [a and b for a, b in zip(_still(old_cells, differ_from), _still(new_cells, differ_from))]
+    at_new = max(len(new_cells) - 1 - MIDDLE, 0)
+    return tuple(index for index, (moved, still) in
+                 enumerate(zip(_differs(old_cells[at], new_cells[at_new], differ_from), both)) if moved and still)
 
 
-def piece_cells(old: Scene, new: Scene, differ_from: int = DIFFER_FROM,
-                allowed: int = CELLS_ALLOWED) -> Optional[Tuple[int, Tuple[int, ...]]]:
-    """``(look index, cells)`` of the first look of a difference, or None. A piece is different only when two looks in
-    a row are, or the last one is; a run that ended in one build and not the other is different."""
-    found = [look_cells(a, b, differ_from, allowed) for a, b in zip(old.looks, new.looks)]
-    for index, cells in enumerate(found):
-        if cells and (index + 1 == len(found) or found[index + 1]):
-            return index, cells
-    if old.ended != new.ended:
-        return min(len(old.looks), len(new.looks)), ()
-    return None
+def most(old: Scene, new: Scene) -> Tuple[int, Tuple[int, ...]]:
+    """``(look index, cells)`` of the look where most cells differ (the first of equals; the last look when none
+    does)."""
+    found = [look_cells(a, b) for a, b in zip(old.looks, new.looks)]
+    if not any(found):
+        return len(found) - 1, ()
+    index = max(range(len(found)), key=lambda i: (len(found[i]), -i))
+    return index, found[index]
 
 
 def start_shift(old: Look, new: Look) -> Optional[int]:
@@ -89,15 +86,14 @@ def start_shift(old: Look, new: Look) -> Optional[int]:
     return shift if share <= _screens.SAME_SHARE else None
 
 
-def first_frame(old: Look, new: Look, differ_from: int = DIFFER_FROM,
-                allowed: int = CELLS_ALLOWED) -> Optional[int]:
-    """Two looks that kept every frame up to the same one: the first frame of the piece that differs, or None.
+def first_frame(old: Look, new: Look, differ_from: int = DIFFER_FROM) -> Optional[int]:
+    """Two looks that kept every frame up to the same one: the first frame of the piece with a differing cell, or None.
 
-    The cells that hold still are those of the last ``WINDOW`` frames, as in the verdict."""
+    The cells that hold still are those of the last ``WINDOW`` frames."""
     still = [a and b for a, b in zip(_still(old.cells[-WINDOW:], differ_from), _still(new.cells[-WINDOW:], differ_from))]
     for index, (a, b) in enumerate(zip(old.cells, new.cells)):
         if old.digests[index] != new.digests[index] \
-                and sum(m and s for m, s in zip(_differs(a, b, differ_from), still)) > allowed:
+                and any(m and s for m, s in zip(_differs(a, b, differ_from), still)):
             return old.frame - len(old.digests) + 1 + index
     return None
 

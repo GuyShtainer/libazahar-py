@@ -47,7 +47,7 @@ def played(host_paths: Any, tmp_path_factory: pytest.TempPathFactory) -> Dict[st
         seen["first"] = _scene.play(emu, state, STEPS, FRAMES, LOOK)
         seen["pressed"] = _pressed(emu)
         seen["again"] = _scene.play(emu, state, STEPS, FRAMES, LOOK)
-        seen["late"] = _scene.play(emu, state, STEPS, FRAMES, LOOK, wait=5, moved=3,
+        seen["late"] = _scene.play(emu, state, STEPS, FRAMES, LOOK, wait=5,
                                    until=("testapp/log.txt", f"f={seen['saved_at'] + 20} "))
         seen["pressed_late"] = _pressed(emu)
     return seen
@@ -64,9 +64,9 @@ def test_the_same_piece_twice_is_the_same_scene(played: Dict[str, Any]) -> None:
     assert (first.ended, first.model) == ("", "new")
 
 
-def test_wait_moved_and_until(played: Dict[str, Any]) -> None:
+def test_wait_and_until(played: Dict[str, Any]) -> None:
     late = played["late"]
-    assert played["pressed_late"] - played["pressed"] == 5 + 3
+    assert played["pressed_late"] - played["pressed"] == 5
     assert [look.frame for look in late.looks] == [30, 60]
     assert len(late.counts) == FRAMES
     assert late.text_frame is not None and 10 <= late.text_frame <= 20      # 20 frames after the save, 5 waited

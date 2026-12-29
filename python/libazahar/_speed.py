@@ -1,0 +1,146 @@
+"""How much work a scene is, and when a build does more of it (phase 46 part 1). Used by ``speed`` and ``compare``.
+
+The numbers are of the emulator's GPU and of loading; nothing here measures a real 3DS. A number is *more* only when
+it is over the limit in percent **and** over the noise: the spread of three plays that start 0, 7 and 13 frames later.
+"""
+from __future__ import annotations
+
+import json
+import time
+from pathlib import Path
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+
+from ._live_steps import compile_steps
+from ._scene import Build, Scene
+from .errors import ArgumentError
+
+SENTENCE = "Work in the emulator, not speed on a real 3DS."
+WAITS = (0, 7, 13)          # frames without input before each of the three plays
+GROUP = 5                   # frames of the "worst group" (the core's clock adds up in slices)
+LIMIT = 5.0                 # percent
+
+# key, label, direction: 1 more is worse, -1 less is worse, 0 shown only
+NUMBERS = (("draws", "draws per frame", 1), ("vertices", "vertices per frame", 1), ("fills", "fills per frame", 1),
+           ("copies", "copies per frame", 1), ("drawn", "frames drawn per 60", -1),
+           ("to_place", "frames to the place", 1), ("to_text", "frames to the text", 1),
+           ("worst5", "vertices in the worst 5 frames", 0), ("seconds", "host seconds", 0))
+_LABEL = {key: label for key, label, _ in NUMBERS}
+
+Numbers = Dict[str, Optional[float]]
+
+
+def read_steps(path: Path, frames: int) -> Tuple[str, int, Optional[Tuple[str, str]]]:
+    """A steps file as ``(steps, frames of the piece, until)``: lines are joined, ``#`` lines left out, and the piece
+    is as long as the steps when they are longer than ``frames``."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError) as exc:
+        raise ArgumentError(f"cannot read the steps file {path}: {exc}") from exc
+    text = "; ".join(line.strip() for line in lines if line.strip() and not line.strip().startswith("#"))
+    movie = compile_steps(text, auto_shot=False)
+    until = None if movie.until is None else (movie.until.file, movie.until.text)
+    return text, max(frames, movie.frames), until
+
+
+def numbers(scene: Scene) -> Numbers:
+    """The counters of one scene, per frame; None where the core has no draw list or the scene no text."""
+    out: Numbers = {key: None for key, _, _ in NUMBERS}
+    out["to_text"] = scene.text_frame
+    counts = scene.counts
+    if not counts:
+        return out
+    for key in ("draws", "vertices", "fills", "copies"):
+        out[key] = scene.total(key) / len(counts)
+    out["drawn"] = scene.drawn_frames * 60 / len(counts)
+    vertices = [count.vertices for count in counts]
+    out["worst5"] = max(sum(vertices[i:i + GROUP]) for i in range(max(len(vertices) - GROUP + 1, 1)))
+    return out
+
+
+def spread(plays: Sequence[Numbers]) -> Numbers:
+    """The noise of each number: largest minus smallest of the plays (0 when it is in none)."""
+    found = {key: [play[key] for play in plays if play.get(key) is not None] for key, _, _ in NUMBERS}
+    return {key: max(values) - min(values) if values else 0 for key, values in found.items()}
+
+
+def more(old: Mapping[str, Any], new: Mapping[str, Any], old_noise: Mapping[str, Any], new_noise: Mapping[str, Any],
+         limit: float = LIMIT) -> List[str]:
+    """The keys of the numbers in which ``new`` needs more work than ``old``. A text that came before and does not
+    come now counts."""
+    out = []
+    for key, _, direction in NUMBERS:
+        before, after = old.get(key), new.get(key)
+        if not direction or before is None:
+            continue
+        if after is None:
+            if key == "to_text":
+                out.append(key)
+            continue
+        rise = (after - before) * direction
+        noise = max(old_noise.get(key) or 0, new_noise.get(key) or 0)
+        if rise > noise + 1e-9 and rise > before * limit / 100 + 1e-9:
+            out.append(key)
+    return out
+
+
+def _value(value: Optional[float]) -> str:
+    if value is None:
+        return "-"
+    return f"{value:.0f}" if value == int(value) else f"{value:.2f}"
+
+
+def line(now: Mapping[str, Any], before: Optional[Mapping[str, Any]] = None) -> str:
+    """The numbers of a scene in one line, ``before -> now`` when both are given."""
+    parts = []
+    for key, label, _ in NUMBERS:
+        if now.get(key) is None and (before is None or before.get(key) is None):
+            continue
+        old = "" if before is None else f"{_value(before.get(key))} -> "
+        parts.append(f"{label} {old}{_value(now.get(key))}")
+    drawn = [n.get("draws") for n in (now, before) if n is not None]
+    if all(value == 0 for value in drawn):
+        parts.append("no draws to compare")
+    elif all(value is None for value in drawn):
+        parts.append("no draw list from this core")
+    return ", ".join(parts)
+
+
+def limit_line(noise: Mapping[str, Any], limit: float) -> str:
+    """The limit of one scene: the percent, and the noise it has to be over."""
+    over = ", ".join(f"{_LABEL[key]} {_value(value)}" for key, value in noise.items()
+                     if value and key != "seconds" and key != "worst5")
+    return f"limit {limit:g} % and over the noise ({over or 'none'})"
+
+
+def names_of(keys: Iterable[str]) -> str:
+    return ", ".join(_LABEL[key] for key in keys)
+
+
+def measure(build: Build, name: str, steps: str = "", frames: int = 600, *, wait: int = 0,
+            until: Optional[Tuple[str, str]] = None, **first: Any) -> Tuple[Scene, Numbers, Numbers]:
+    """Three plays of one piece from the state ``name``: ``(the first scene, its numbers, their noise)``. ``first``
+    goes to the first play only (looks, pictures)."""
+    plays: List[Numbers] = []
+    scenes: List[Scene] = []
+    for number, later in enumerate(WAITS):
+        began = time.monotonic()
+        scene = build.play(name, steps, frames, wait=wait + later, until=until, **(first if number == 0 else {}))
+        plays.append(numbers(scene))
+        plays[-1]["seconds"] = round(time.monotonic() - began, 1)
+        scenes.append(scene)
+        if scene.ended:
+            break
+    record = json.loads((build.state(name).parent / "record.json").read_text(encoding="ascii"))
+    for play in plays:
+        play["to_place"] = record.get("frame_total")
+    ended = next((scene for scene in scenes if scene.ended), scenes[0])
+    return ended, plays[0], spread(plays)
+
+
+def make_states(lib: Any, names: Sequence[str], say: Callable[[str], None]) -> Dict[str, str]:
+    """Make the states that are not fresh; ``{name: why}`` of those that could not be made."""
+    def report(made: Any) -> None:
+        say(f"state {made.name} for {lib.app.name}: {made.result}{': ' + made.why if made.why else ''}")
+
+    return {made.name: made.why for made in lib.make(list(names), report=report)
+            if made.result in ("failed", "skipped")}

@@ -962,11 +962,13 @@ def build_parser() -> argparse.ArgumentParser:
                      help="copy SRC to SD path REL, replacing the seed's file (repeatable)")
     run.add_argument("--sd-link", action="append", default=[], metavar="SRC=REL",
                      help="clone or hard-link SRC to SD path REL (repeatable)")
-    from . import _fetch, _hunt_cli, _library_cli, live
+    from . import _compare_cli, _fetch, _hunt_cli, _library_cli, _speed_cli, live
     _fetch.add_parser(sub)
     live.add_parser(sub)
     _library_cli.add_parser(sub)
     _hunt_cli.add_parser(sub)
+    _compare_cli.add_parser(sub)
+    _speed_cli.add_parser(sub)
     return parser
 
 
@@ -1001,6 +1003,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.command == "states":
         from . import _library_cli
         return _library_cli.command_states(args)
+    if args.command == "compare":
+        from . import _compare_cli
+        return _compare_cli.command_compare(args)
+    if args.command == "speed":
+        from . import _speed_cli
+        return _speed_cli.command_speed(args)
     if args.command == "hunt":
         from . import _hunt_cli
         return _hunt_cli.command_hunt(args)

@@ -10,30 +10,23 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
-import random
 import zlib
 from array import array
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable, List, Optional, Sequence, Tuple, Union
+from typing import Any, Callable, Iterable, List, Optional, Sequence, Tuple, Union
 
 from . import _paths, _screens
 from ._live_steps import compile_steps
-from .errors import ArgumentError, NeedsLazpyCore
+from .emulator import Emulator
+from .errors import ArgumentError, LibAzaharError, NeedsLazpyCore
 from .inputs import Buttons, Circle, CStick, Touch
-from .library import _SUMS, _system
+from .library import _SUMS, StateLibrary, _system
 
 FRAMES = 300            # a piece
 LOOK_EVERY = 100        # frames between two looks
 WINDOW = 9              # frames a look keeps
 _DIGEST = 16            # hex characters of a frame's digest
-
-# the "gentle" moves of the two-builds trial: holds and gaps long enough that a press lands on the same game frame
-_HOLDS, _GAPS = (12, 20, 50), (12, 20, 40)
-_KINDS, _KIND_WEIGHTS = ("press", "circle", "tap"), (8, 4, 5)
-_KEYS = {"A": 6, "B": 5, "X": 3, "Y": 3, "L": 2, "R": 2, "ZL": 1, "ZR": 1, "START": 2, "SELECT": 2,
-         "UP": 4, "DOWN": 4, "LEFT": 4, "RIGHT": 4}
-_QUIET_END = 80         # no move starts in the last frames of a piece
 
 Event = Tuple[int, Any]         # (frame, item), as Emulator.run(inputs=) takes it
 
@@ -59,8 +52,7 @@ class Count:
 
 @dataclass(frozen=True)
 class Scene:
-    """One play. ``wait`` frames without input ran before frame 1 of the piece; ``moved`` frames were added to every
-    event. ``counts`` has one :class:`Count` per frame of the piece, or is None when the core has no draw list.
+    """One play. ``wait`` frames without input ran before frame 1 of the piece. ``counts`` has one :class:`Count` per frame of the piece, or is None when the core has no draw list.
     ``text_frame`` is the frame the text of ``until=`` came in, or None. ``ended`` is "" or why the run stopped."""
     app: str
     app_sha256: str
@@ -69,7 +61,6 @@ class Scene:
     model: Optional[str]
     frames: int
     wait: int
-    moved: int
     looks: Tuple[Look, ...]
     counts: Optional[Tuple[Count, ...]]
     text_frame: Optional[int]
@@ -116,31 +107,13 @@ def _unpack(text: str) -> Tuple[_screens.Cells, ...]:
     return tuple(tuple(flat[i:i + size]) for i in range(0, len(flat), size))
 
 
-def gentle(seed: int, frames: int = FRAMES) -> List[Event]:
-    """The random moves of one piece: presses, circle pushes and taps, the same for the same arguments."""
-    rng = random.Random(seed)
-    names, weights = list(_KEYS), list(_KEYS.values())
-    events: List[Event] = []
-    frame = 1
-    while frame < frames - _QUIET_END:
-        held = rng.choice(_HOLDS)
-        kind = rng.choices(_KINDS, _KIND_WEIGHTS)[0]
-        if kind == "press":
-            down, up = getattr(Buttons, rng.choices(names, weights)[0]), Buttons(0)
-        elif kind == "circle":
-            down, up = Circle(rng.randint(-32767, 32767), rng.randint(-32767, 32767)), Circle(0, 0)
-        else:
-            down, up = Touch(rng.randrange(320), rng.randrange(240)), Touch.up
-        events += [(frame, down), (frame + held, up)]
-        frame += held + rng.choice(_GAPS)
-    return events
-
-
 def events_of(steps: Union[str, Iterable[Event]], frames: int) -> List[Event]:
     """``steps`` (the text of the step language, or ``(frame, item)`` pairs) as events. ArgumentError when a text runs
     longer than the piece."""
     if not isinstance(steps, str):
         return list(steps)
+    if not steps:                       # no input at all
+        return []
     movie = compile_steps(steps, auto_shot=False)
     if movie.frames > frames:
         raise ArgumentError(f"the steps run {movie.frames} frames, the piece has {frames}")
@@ -174,21 +147,22 @@ def _watch_draws(emu: Any) -> bool:
 
 
 def play(emu: Any, state: Union[str, Path], steps: Union[str, Iterable[Event]] = (), frames: int = FRAMES,
-         look_every: int = LOOK_EVERY, *, window: int = WINDOW, wait: int = 0, moved: int = 0,
-         until: Optional[Tuple[str, str]] = None, core: Union[str, Path, None] = None, count: bool = True) -> Scene:
+         look_every: int = LOOK_EVERY, *, window: int = WINDOW, wait: int = 0,
+         until: Optional[Tuple[str, str]] = None, core: Union[str, Path, None] = None, count: bool = True, pictures: Sequence[int] = (),
+         on_picture: Optional[Callable[[int, bytes, bytes], None]] = None) -> Scene:
     """Let go of all input, load ``state`` in place and play ``frames`` frames of ``steps``.
 
-    ``wait`` frames without input run first; ``moved`` shifts every event later by that many frames (the looks stay).
-    A look keeps its last ``window`` frames. ``until=(sd_file, text)`` notes the frame the text was written in.
+    ``wait`` frames without input run first. ``on_picture(frame, top, bottom)`` gets the RGBA bytes of both screens at
+    each frame of the piece named in ``pictures``. A look keeps its last ``window`` frames. ``until=(sd_file, text)`` notes the frame the text was written in.
     ``core`` is the core the emulator was made with (None: the default one), for its sum in the result.
     ``count=False`` leaves the draw watch off: the pictures only, ``Scene.counts`` is None. With the watch on,
     core lazpy.8 dies (signal 11) after a state load in a scene that has a cube map texture (the test app's cube=1).
     ``emu`` stays open unless the app exits. GuestError and host errors pass through."""
-    if frames < 1 or look_every < 1 or window < 1 or wait < 0 or moved < 0:
-        raise ArgumentError("frames, look_every and window are at least 1, wait and moved at least 0")
+    if frames < 1 or look_every < 1 or window < 1 or wait < 0:
+        raise ArgumentError("frames, look_every and window are at least 1, wait at least 0")
     held: dict = {}
     for frame, item in events_of(steps, frames):
-        held.setdefault(frame + wait + moved, []).append(item)
+        held.setdefault(frame + wait, []).append(item)
     emu.set_input(buttons=Buttons(0), touch=Touch.up, circle=Circle(0, 0), cstick=CStick(0, 0))
     counting = count and _watch_draws(emu)      # before the load, the order tests/python/test_p30_draws_live.py proves
     emu.load_state(state)           # load_state keeps the held input, hence the release before it
@@ -213,6 +187,8 @@ def play(emu: Any, state: Union[str, Path], steps: Union[str, Iterable[Event]] =
             continue
         if counting:
             counts.append(_count(emu.gpu.draws()))
+        if on_picture is not None and frame in pictures:
+            on_picture(frame, *(memoryview(screen).tobytes() for screen in emu.screens()))
         if todo and frame > todo[0] - window:
             screens = emu.screens()
             digests.append(_digest(screens))
@@ -223,5 +199,47 @@ def play(emu: Any, state: Union[str, Path], steps: Union[str, Iterable[Event]] =
                     digests, cells = [], []
     return Scene(app=str(emu.app), app_sha256=_SUMS.sha(emu.app), core_sha256=_SUMS.sha(_paths.core_path(
         None if core is None else str(core))), system=_system(), model=emu.model, frames=frames, wait=wait,
-        moved=moved, looks=tuple(looks), counts=tuple(counts) if counting else None, text_frame=text_frame,
+        looks=tuple(looks), counts=tuple(counts) if counting else None, text_frame=text_frame,
         ended=ended)
+
+
+class Build:
+    """One build of an app with the states of its library: one emulator, opened at the first play and again after a
+    play that left it unusable. ``close()`` it, or use it as a context manager."""
+
+    def __init__(self, lib: StateLibrary, work: Union[str, Path]) -> None:
+        self.lib, self.work = lib, Path(work)
+        self._emu: Any = None
+
+    def state(self, name: str) -> Path:
+        return self.lib.path(name)
+
+    def play(self, name: str, steps: Union[str, Iterable[Event]] = (), frames: int = FRAMES,
+             look_every: int = LOOK_EVERY, **options: Any) -> Scene:
+        """:func:`play` from the state ``name``."""
+        state = self.state(name)
+        if self._emu is None:
+            settings = self.lib._settings
+            given: dict = {"sd_links": list(settings.links)} if settings.links else {}
+            if settings.model is not None:
+                given["model"] = settings.model
+            self._emu = Emulator(settings.app, self.work, **given)
+        try:
+            scene = play(self._emu, state, steps, frames, look_every, **options)
+        except LibAzaharError:
+            self.close()
+            raise
+        if scene.ended:
+            self.close()
+        return scene
+
+    def close(self) -> None:
+        emu, self._emu = self._emu, None
+        if emu is not None:
+            emu.close()
+
+    def __enter__(self) -> "Build":
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        self.close()
