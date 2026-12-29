@@ -807,8 +807,8 @@ class Emulator:
               saved: Optional[_links.Saved] = None) -> None:
         core_file = _paths.core_path(None if core is None else str(core))
         if not core_file.is_file():
-            raise BootError(f"core {core_file} is missing: run tools/fetch.sh --lazpy-core, or set LAZ_CORE (or core=) "
-                            "to a core file")
+            raise BootError(f"core {core_file} is missing: {_paths.fix_hint('run tools/fetch.sh --lazpy-core')}, or set "
+                            "LAZ_CORE (or core=) to a core file")
         self._links = ()
         if state is None:
             for _, place in links:      # the name goes before the seed: a copy onto a hard link writes into its file

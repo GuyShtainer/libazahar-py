@@ -1,4 +1,7 @@
-"""Where things live: the repo root, the host library, the core, MoltenVK and the option profile (all absolute)."""
+"""Where things live: the repo root, the host library, the core, MoltenVK and the option profile (all absolute).
+
+In a checkout of the repository they are looked for in its folders. Outside one (an installed wheel) the downloaded files
+are in the per-user folder that ``python -m libazahar fetch`` fills, and the option profiles are in ``data/``."""
 from __future__ import annotations
 
 import contextlib
@@ -10,12 +13,15 @@ from typing import Optional
 
 from .errors import HostError
 
-__all__ = ["repo_root", "host_path", "core_path", "mvk_path", "profile_path", "lazpy_profile", "cache_dir"]
+__all__ = ["repo_root", "in_checkout", "fetched_dir", "fix_hint", "host_path", "core_path", "mvk_path", "profile_path",
+           "lazpy_profile", "cache_dir"]
 
 MVK_DEFAULT = "dl/moltenvk/MoltenVK/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib"
 SUFFIX = ".dylib" if sys.platform == "darwin" else ".dll" if sys.platform == "win32" else ".so"   # shared libraries
 LINUX_VULKAN = "libvulkan.so.1"   # Linux: the system Vulkan loader, a bare name for dlopen (never resolved here)
 WIN_VULKAN = "vulkan-1.dll"     # Windows: the Vulkan loader, found by the host in System32 (never resolved here)
+DATA = Path(__file__).resolve().parent / "data"    # the pins and the two option profiles, shipped in the package
+FETCH_COMMAND = "python -m libazahar fetch"
 
 
 def repo_root() -> Path:
@@ -25,22 +31,47 @@ def repo_root() -> Path:
     return root.resolve()
 
 
+def in_checkout() -> bool:
+    """True when ``LAZ_ROOT`` is set, or :func:`repo_root` holds ``core/PIN`` (an editable install, or a run from the
+    tree)."""
+    return bool(os.environ.get("LAZ_ROOT")) or (repo_root() / "core" / "PIN").is_file()
+
+
+def fetched_dir() -> Path:
+    """The folder ``fetch`` fills for this version of the package: ``cache_dir("bin-<version>")`` (not created)."""
+    from . import __version__       # late: the package imports this module while it loads
+    return cache_dir(f"bin-{__version__}")
+
+
+def fix_hint(in_a_checkout: str) -> str:
+    """What an error tells the user to do: ``in_a_checkout`` in a checkout, else to run ``fetch``."""
+    return in_a_checkout if in_checkout() else f"run `{FETCH_COMMAND}`"
+
+
 def host_path() -> Path:
-    """``LAZ_HOST``, else ``<root>/build/libazhost<suffix>``; HostError when it is not there."""
+    """``LAZ_HOST``, else ``<root>/build/libazhost<suffix>`` in a checkout and ``fetched_dir()/libazhost<suffix>``
+    outside one; HostError when it is not there."""
     env = os.environ.get("LAZ_HOST")
-    path = Path(env) if env else repo_root() / "build" / f"libazhost{SUFFIX}"
+    if env:
+        path = Path(env)
+    else:
+        path = (repo_root() / "build" if in_checkout() else fetched_dir()) / f"libazhost{SUFFIX}"
     path = path.resolve()
     if not path.is_file():
-        raise HostError(f"host library {path} not found: build it with make, set LAZ_ROOT or LAZ_HOST, "
-                        "or install with pip install -e .")
+        how = (fix_hint("build it with make, set LAZ_ROOT or LAZ_HOST, or install with pip install -e .")
+               + ("" if in_checkout() else " (or set LAZ_HOST)"))
+        raise HostError(f"host library {path} not found: {how}")
     return path
 
 
 def core_path(core: Optional[str] = None) -> Path:
-    """The core: the argument, else ``LAZ_CORE``, else our core at ``<root>/dl/lazpy-core/azahar_lazpy_libretro<suffix>``
-    (``tools/fetch.sh --lazpy-core`` puts it there)."""
+    """The core: the argument, else ``LAZ_CORE``, else our core ``azahar_lazpy_libretro<suffix>``: in a checkout in
+    ``<root>/dl/lazpy-core/`` (``tools/fetch.sh --lazpy-core``), outside one in :func:`fetched_dir`."""
     chosen = core or os.environ.get("LAZ_CORE")
-    return (Path(chosen) if chosen else repo_root() / "dl" / "lazpy-core" / f"azahar_lazpy_libretro{SUFFIX}").resolve()
+    if chosen:
+        return Path(chosen).resolve()
+    folder = repo_root() / "dl" / "lazpy-core" if in_checkout() else fetched_dir()
+    return (folder / f"azahar_lazpy_libretro{SUFFIX}").resolve()
 
 
 def cache_dir(name: str) -> Path:
@@ -58,7 +89,8 @@ def cache_dir(name: str) -> Path:
 
 
 def mvk_path() -> Path:
-    """MoltenVK: ``LAZ_MVK``, else the default under ``<root>/dl/moltenvk/``. On Windows, with ``LAZ_MVK`` unset, the
+    """MoltenVK: ``LAZ_MVK``, else the default under ``<root>/dl/moltenvk/`` in a checkout and
+    ``fetched_dir()/libMoltenVK.dylib`` outside one. On Windows, with ``LAZ_MVK`` unset, the
     bare name ``vulkan-1.dll`` (not a path: the host loads it from System32); on Linux the bare ``libvulkan.so.1``
     (the system loader, found by the dynamic loader's own search)."""
     env = os.environ.get("LAZ_MVK")
@@ -66,18 +98,24 @@ def mvk_path() -> Path:
         return Path(WIN_VULKAN)
     if not env and sys.platform.startswith("linux"):
         return Path(LINUX_VULKAN)
-    return (Path(env) if env else repo_root() / MVK_DEFAULT).resolve()
+    if env:
+        return Path(env).resolve()
+    return (repo_root() / MVK_DEFAULT if in_checkout() else fetched_dir() / "libMoltenVK.dylib").resolve()
 
 
 def profile_path() -> Path:
-    """The option profile: ``LAZ_PROFILE``, else ``<root>/host/options-default.txt``."""
+    """The option profile: ``LAZ_PROFILE``, else ``<root>/host/options-default.txt`` in a checkout and the package's
+    ``data/options-default.txt`` outside one."""
     env = os.environ.get("LAZ_PROFILE")
-    return (Path(env) if env else repo_root() / "host" / "options-default.txt").resolve()
+    if env:
+        return Path(env).resolve()
+    return (repo_root() / "host" if in_checkout() else DATA).joinpath("options-default.txt").resolve()
 
 
 def lazpy_profile() -> Optional[Path]:
     """The option lines our core adds: ``LAZ_LAZPY_PROFILE`` (the text ``none`` gives None; a missing file it names is a
-    HostError), else ``<root>/core/options-lazpy.txt``, or None when that file is not there (a pip install has no core/)."""
+    HostError), else ``<root>/core/options-lazpy.txt`` in a checkout and the package's ``data/options-lazpy.txt``
+    outside one, or None when that file is not there."""
     env = os.environ.get("LAZ_LAZPY_PROFILE")
     if env == "none":
         return None
@@ -86,7 +124,7 @@ def lazpy_profile() -> Optional[Path]:
         if not path.is_file():
             raise HostError(f"LAZ_LAZPY_PROFILE {path} is not a file")
         return path
-    path = (repo_root() / "core" / "options-lazpy.txt").resolve()
+    path = (repo_root() / "core" if in_checkout() else DATA).joinpath("options-lazpy.txt").resolve()
     return path if path.is_file() else None
 
 
