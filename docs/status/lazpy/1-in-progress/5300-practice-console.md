@@ -22,6 +22,7 @@ version, then its run on three. An emulator pass is never a hardware pass.
 - 2026-12-29 23:39 memory per copy, fresh / from a state / after 3 saves: 615 / 483 / 753 MB against 2234 / 2238 / 2257 on lazpy.9 (Mac).
 - 2026-12-29 23:52 the first half was given to the console project to try (branch 53-guide). 23:54 trial builds of the core candidate for Windows and Linux started on GitHub (branch core-lazpy10-rc).
 - 2026-12-29 23:57 wave 2, L1: a run ends as app_ended or app_crashed when the app stays loaded (`runs/p53/53-l1/report2.md`).
+- 2026-12-30 00:12 wave 2, L2 joined on 53-int (a8b70a88): what happens after the end, app events, a held HOME, network and memory settings in Python (`runs/p53/53-l2/report2.md`). Its own live tests pass on the core candidate (7 of 7) and fail on a library broken on purpose. The joined check runs: `runs/p53/53-int/join2.sh`.
 
 ## Pointers
 - Its needs, in its order: `runs/p53/facts/mcp-needs.md`; facts for the plan: `runs/p53/facts/`
@@ -55,3 +56,4 @@ version, then its run on three. An emulator pass is never a hardware pass.
 - Decisions: `free_state_buffers` stays off by default (saving and loading +23 %, limit 10 %; without it 865 MB per copy, about 1735 from a state); a backtrace at a debug stop keeps the stopped thread; the card's read-only switch has no live verb; the core is frozen once, after wave 2 and the opus review.
 - `make testapp-files` needs LAZ_MAKEROM and the devkitARM PATH. Two pytest runs side by side overwrite each other's list of failed tests (`-p no:cacheprovider`). A test module that names signal.SIGBUS does not load on Windows.
 - A brief says: do not end your turn before the commit and the report exist.
+- Open from L2: no fast stand-in for the new calls in fakeemu.py, loading a raw state does not check the title, HOME Menu refusal not run. When the core says lazpy.10: core_pin, the worker's version check and the pins.

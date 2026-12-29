@@ -6,11 +6,11 @@ As of: 2026-12-30 00:10 (main loop; v1.15.0 is public, tag on 4cb6d276, cores la
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5300 L2, second part: app events, HOME held, network switch in Python | worktree 53-l2, branch 53-l2b | a7880ed1d28dc22cc | its report; then into 53-int |
+| laz-5300: the joined check of both waves (`runs/p53/53-int/join2.sh`) | worktree 53-int at a8b70a88 | main | join2.log says BAD=0 |
 | laz-5300: trial core builds for Windows and Linux | GitHub, branch core-lazpy10-rc | main | both runs end |
 
 ## Next steps, in order
-1. laz-5300: join 53-l2b on 53-int (`git diff --binary 6576d515 53-l2b | git apply --index --3way`), then L3's second part (agent ac96735b76cfee8c3): command
+1. laz-5300: L3's second part (agent ac96735b76cfee8c3): command
    line and live verbs for events, resume, close-app, net, --stay, --home hold, --net, --app-memory; also live inject before the first frame is refused, a help
    row for turning the short start text off, a clear text for backtrace() right after a reboot.
 2. L4 (a4b21d8763ae7b72a): the guide's part for lazpy.10; the test app's jump key without a HOME Menu.
