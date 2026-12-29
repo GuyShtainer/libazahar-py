@@ -116,10 +116,11 @@ class GuestError(LibAzaharError):
         self.fault = getattr(result, "fault", None)
 
     def set_crash(self, exception: str, pc: int, lr: int, thread: int) -> None:
-        """The details as the host gives them: an empty type, a 0 address and a -1 thread are unknown."""
+        """The details as the host gives them: without a type nothing is known (with one, pc 0 is a jump to address 0), and
+        a -1 thread is unknown."""
         self.exception = exception or None
-        self.pc = pc or None
-        self.lr = lr or None
+        self.pc = pc if exception else None
+        self.lr = lr if exception else None
         self.thread = thread if thread >= 0 else None
 
     def first_line(self) -> Optional[str]:
@@ -131,6 +132,8 @@ class GuestError(LibAzaharError):
             line += f" at 0x{self.pc:08x}"
         if self.where is not None:
             line += f" ({self.where})"
+        if self.pc == 0 and self.lr:        # a call through a null pointer: only lr tells who called
+            line += f", called from 0x{self.lr:08x}"
         if self.thread is not None:
             line += f", thread {self.thread}"
         if self.fault is not None:          # its pc is the start of the block that made the access, so "near"

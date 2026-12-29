@@ -22,6 +22,7 @@ _ARM = {"hang": (0xEAFFFFFE,), "abort": (0xE3A00000, 0xE5900000, 0xEAFFFFFE),
         "break": (0xE3A00000, 0xEF00003C, 0xEAFFFFFE)}
 _THUMB = {"hang": (0xE7FE,), "abort": (0x2000, 0x6800, 0xE7FE), "break": (0x2000, 0xDF3C, 0xE7FE)}
 KINDS = tuple(_ARM)
+_LONGEST = 12                                           # bytes
 _CODE_TOP = 0x08000000                                  # a program's own code lies below
 _MARKER = "sd.read-only"                                # in the workdir while the card is read-only
 
@@ -88,6 +89,8 @@ def inject(emu: "Emulator", kind: str, tid: Optional[int]) -> Injection:
     regs = emu.regs(tid)
     code = _code(kind, bool(regs.cpsr & _THUMB_BIT))
     pc = regs.r[15]
+    if any(abs(other.pc - pc) < _LONGEST for other in emu._injections):    # its undo would write the other's code back
+        raise StateError(f"inject: another fault is written at {pc:#x} already: undo it first")
     saved = bytes(emu.memory.read(pc, len(code)))
     there = _within(emu, pc, len(code))
     emu.memory.write(pc, code)
@@ -120,7 +123,7 @@ def set_card(workdir: Path, sd: Path, read_only: bool) -> None:
     if sys.platform == "win32":
         raise ArgumentError("sd_read_only is not available on Windows")
     if not read_only:
-        restore_card(workdir, sd)
+        restore_card(workdir, sd, always=True)          # its files can come from a state or a point of a read-only card
         return
     try:
         (workdir / _MARKER).touch()                     # before the first chmod: a kill in between is undone later
@@ -129,15 +132,31 @@ def set_card(workdir: Path, sd: Path, read_only: bool) -> None:
         raise HostError(f"cannot make the SD card read-only: {exc.strerror or exc}") from exc
 
 
-def restore_card(workdir: Path, sd: Path) -> None:
-    """Make the card writable again when :func:`set_card` left it read-only (also in an earlier process)."""
+def card_is_read_only(workdir: Path) -> bool:
+    """True between ``sd_read_only(True)`` and what undoes it."""
+    return (workdir / _MARKER).is_file()
+
+
+def open_copy(workdir: Path, copy: Path) -> None:
+    """Make a state's copy of a read-only card writable: the card it is loaded into later must be."""
+    if card_is_read_only(workdir) and copy.is_dir():
+        try:
+            _set_modes(copy, folder=0o700, file=0o600, topdown=True)
+        except OSError as exc:
+            raise HostError(f"the state is saved, but its card {copy} is read-only: {exc.strerror or exc}") from exc
+
+
+def restore_card(workdir: Path, sd: Path, always: bool = False) -> None:
+    """Make the card writable again when :func:`set_card` left it read-only (also in an earlier process); ``always``
+    does so without its mark."""
     marker = workdir / _MARKER
-    if not marker.is_file():
+    if not always and not marker.is_file():
         return
     try:
         if sd.is_dir():
             _set_modes(sd, folder=0o700, file=0o600, topdown=True)
-        marker.unlink()
+        if marker.is_file():
+            marker.unlink()
     except OSError as exc:
         raise HostError(f"cannot make the SD card writable again: {exc.strerror or exc}") from exc
 

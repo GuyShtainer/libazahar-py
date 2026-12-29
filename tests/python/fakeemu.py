@@ -186,6 +186,7 @@ class FakeEmu:
         if wanted and os.environ.get("LAZ_FAKE_NO_APPS") == "1":
             raise NeedsLazpyCore(f"{', '.join(wanted)} needs core lazpy.10 or newer")
         self._hold, self._stay = home == "hold", after_end == "stay"
+        self._net = net
         self._app_state, self._closing, self._waiting = "running", False, []
         self.workdir = Path(workdir)
         self.pid = os.getpid()
@@ -366,6 +367,7 @@ class FakeEmu:
         if mode not in ("on", "off", "loopback"):
             raise ArgumentError("set_net: the mode is 'on', 'off' or 'loopback'")
         self.note("set_net", mode)
+        self._net = mode
 
     def _app_step(self, inputs: Any, stopped: str) -> Tuple[str, tuple, Optional[Crash]]:
         """The events of this run: HOME with ``home="hold"``, a resume, an asked-for close (unless ``LAZ_FAKE_NO_END``)

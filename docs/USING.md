@@ -1381,7 +1381,8 @@ Limits for an app's threads, events and locks are the same on both.
 3. Core 1: the app's time limit there is modelled in part (the "Single" mode is not), the system's own work on it is not.
 4. The graphics chip's time is a rough guess, about twice as fast as a real one, and the same on both models
    (400 ns per triangle).
-5. The C-stick, ZL and ZR still answer on the Old model; a real one has none without the extra pad.
+5. Before core lazpy.10 the C-stick, ZL and ZR answer on the Old model; a real one has none without the extra pad.
+   From lazpy.10 they read as not pressed, except through `ir:user` (the Circle Pad Pro).
 6. Some limits are only logged, never refused (memory commit, threads, events), and a thread on core 1 starts
    without `APT_SetAppCpuTimeLimit`, so both can work here and fail on a console.
 7. New-only hardware services (MVD, QTM) and NFC answer on the Old model too.

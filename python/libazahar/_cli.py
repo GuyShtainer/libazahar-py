@@ -611,7 +611,8 @@ def _print_result(result: RunResult, saved: Optional[Any], workdir: Path, args: 
         print(f"event {e.frame} {e.kind} {e.title_id:016x} {e.name}" + (f": {e.detail}" if e.detail else ""))
     if result.crash is not None:
         c = result.crash
-        print(f"crash {c.exception} pc={c.pc:#x} lr={c.lr:#x} tid={c.thread} {c.where}".rstrip())
+        pc, lr = ("-" if at is None else f"{at:#x}" for at in (c.pc, c.lr))
+        print(f"crash {c.exception} pc={pc} lr={lr} tid={'-' if c.thread is None else c.thread} {c.where or ''}".rstrip())
     for row in domains or ():
         print(f"domain {row['name']} base={row['base']:#010x} size={row['size']:#x}")
     if saved is not None:
@@ -1043,9 +1044,9 @@ def _parse_live(words: List[str]) -> Any:
 def _home_words(words: List[str]) -> List[str]:
     """``--home hold`` and ``--home=hold`` as the one flag ``--home-hold``: ``--home`` itself takes no value."""
     out: List[str] = []
-    for word in words:
+    for at, word in enumerate(words):
         if word == "--":
-            return out + words[len(out):]
+            return out + words[at:]
         if word == "hold" and out and out[-1] == "--home":
             out[-1] = "--home-hold"
         else:

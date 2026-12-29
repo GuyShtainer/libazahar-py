@@ -128,7 +128,7 @@ static void test_stay(void)
     check(res.app_events == 1 && take() == 1 && ev[0].kind == AZH_APP_END && ev[0].frame == runs, "stay: the end row");
     check(run(0, "", "") == AZH_OK && stopped(AZH_STOP_FRAMES, 5, "", 0, -1), "stay: the next run goes on");
     check(run(AZH_APP_CRASH, "UndefinedInstruction", "") == AZH_OK
-          && stopped(AZH_STOP_APP_CRASHED, 3, "UndefinedInstruction", 0x00102c94u, 3) && res.err_lr == 0x00100010u
+          && stopped(AZH_STOP_APP_CRASHED, 3, "Undefined Instruction", 0x00102c94u, 3) && res.err_lr == 0x00100010u
           && strcmp(res.message, "UndefinedInstruction") == 0, "stay: a crash stops, with the row's details");
     check(take() == 1, "stay: the crash row");
     check(run(AZH_APP_CRASH, "break: ASSERT", "Fatal Error encountered (14): Exception Type: Break") == AZH_OK
@@ -148,7 +148,7 @@ static void test_no_stay(const char *crash)
           "no stay: an end of the machine is guest_exited");
     check(res.app_events == 1 && take() == 1 && ev[0].kind == AZH_APP_END, "no stay: its end row is still read");
     check(run(AZH_APP_CRASH, "UndefinedInstruction", crash) == AZH_OK
-          && stopped(AZH_STOP_GUEST_ERROR, 3, "UndefinedInstruction", 0x00102c94u, 3),
+          && stopped(AZH_STOP_GUEST_ERROR, 3, "Undefined Instruction", 0x00102c94u, 3),
           "no stay: a report without details gets the row's");
     (void)take();
 }

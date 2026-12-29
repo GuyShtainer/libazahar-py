@@ -39,7 +39,7 @@ from ._live_steps import MAX_FRAMES, Compiled, _held_by, compile_steps
 from ._picture_in import camera_ids
 from ._rewind import Rewind
 from .emulator import Emulator, sd_folder
-from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostError, HostTimeout, LibAzaharError, NeedsLazpyCore,
+from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostError, HostTimeout, LibAzaharError,
                      NeedsLazpyCore, SlotTimeout, StateError, newest_shots)
 from .inputs import Buttons, Circle, CStick, Held, Motion, Touch, fold, _TouchUp
 from ._client import tail_lines
@@ -1744,6 +1744,7 @@ class Holder:
             raise StateError(f"reset: cannot snapshot the SD card: {exc}") from exc
         self._flush_pending()
         self.emu.reset()
+        self.injection = None
         self.stopped = None                                 # D4: a reset clears the core's stop
         self.at_entry = True
         self.have_frame = False
@@ -1984,6 +1985,7 @@ class Holder:
 
     def _guest_moved(self) -> None:
         """The marks a loaded state makes wrong."""
+        self.injection = None
         self.stopped = None
         rewinder = self.emu._rewind
         self.have_frame = rewinder is None or not rewinder.at_point()
@@ -2041,7 +2043,7 @@ class Holder:
                 "stereo": bool(self.session.get("stereo")), "mic": self.session.get("mic"),
                 "model": getattr(self.emu, "model", None),
                 "home": "hold" if self.session.get("home") == "hold" else bool(self.session.get("home")),
-                **self._apps_status(), "exact_watch": bool(self.session.get("exact_watch")),
+                **self._apps_status(), "net": getattr(self.emu, "_net", "on"), "exact_watch": bool(self.session.get("exact_watch")),
                 "stopped": self.stopped, "camera": [LENSES[cam] for cam in sorted(self.pictures)], "nfc": self._nfc_status(),
                 **self._values_now()}
 

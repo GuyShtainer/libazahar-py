@@ -144,7 +144,7 @@ build/test-host: $(TEST_SRC) $(HEADERS) $(wildcard tests/host/*.h)
 	$(CC) $(CFLAGS) -ffp-contract=off -Itests/host -o $@ $(TEST_SRC) -lz -lm
 
 clean:
-	rm -rf build/libazhost.dylib build/azhost build/test-version build/test-host build/test-savedrain build/test-guestbind build/test-netbind build/test-netrun build/test-controls build/test-crash build/test-logcap build/ctlcore-all.dylib build/ctlcore-some.dylib build/ctlcore-none.dylib build/netcore-all.dylib build/netcore-three.dylib build/netcore-none.dylib build/fakecore-all.dylib build/fakecore-three.dylib build/fakecore-none.dylib build/obj
+	rm -rf build/libazhost.dylib build/azhost build/test-version build/test-host build/test-savedrain build/test-guestbind build/test-netbind build/test-netrun build/test-controls build/test-crash build/test-logcap build/test-appstop build/ctlcore-all.dylib build/ctlcore-some.dylib build/ctlcore-none.dylib build/netcore-all.dylib build/netcore-three.dylib build/netcore-none.dylib build/fakecore-all.dylib build/fakecore-three.dylib build/fakecore-none.dylib build/obj
 
 .PHONY: all check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc testapp-uds testapp-sdopen testapp-connect testapp-files clean win64 test-version-win test-host-win check-obinary
 
@@ -236,6 +236,7 @@ test-host: build/test-host build/test-savedrain build/test-guestbind build/test-
 	build/test-netrun
 	build/test-crash
 	build/test-logcap
+	build/test-appstop
 	build/test-controls build/ctlcore-all.so build/ctlcore-some.so build/ctlcore-none.so
 
 # host/state.c against a fake core; its SHA-256 is ours
@@ -294,7 +295,7 @@ build/test-host: $(TEST_SRC) $(HEADERS) $(wildcard tests/host/*.h)
 	$(CC) $(CFLAGS) -ffp-contract=off -Itests/host -o $@ $(TEST_SRC) -lz -lm
 
 clean:
-	rm -rf build/libazhost.so build/libazhost.map build/azhost build/mic-gate build/test-version build/test-host build/test-savedrain build/test-guestbind build/test-netbind build/test-netrun build/test-controls build/test-crash build/test-logcap build/ctlcore-all.so build/ctlcore-some.so build/ctlcore-none.so build/netcore-all.so build/netcore-three.so build/netcore-none.so build/fakecore-all.so build/fakecore-three.so build/fakecore-none.so build/obj
+	rm -rf build/libazhost.so build/libazhost.map build/azhost build/mic-gate build/test-version build/test-host build/test-savedrain build/test-guestbind build/test-netbind build/test-netrun build/test-controls build/test-crash build/test-logcap build/test-appstop build/ctlcore-all.so build/ctlcore-some.so build/ctlcore-none.so build/netcore-all.so build/netcore-three.so build/netcore-none.so build/fakecore-all.so build/fakecore-three.so build/fakecore-none.so build/obj
 
 .PHONY: all check test-version test-host testapp testapp-tone testapp-probe testapp-camnfc testapp-uds testapp-sdopen testapp-connect testapp-files clean
 

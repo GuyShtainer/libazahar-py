@@ -342,6 +342,21 @@ static void finish_message(azh_result *out)
     out->err_tid = azh_msgs.err_tid;
 }
 
+/* the report's words for an exception that the core's row names by the processor's own word */
+static const char *report_words(const char *detail)
+{
+    static const char *const undefined[] = { "UndefinedInstruction", "UnpredictableInstruction", "DecodeError",
+                                             "NoExecuteFault" };
+    size_t i;
+
+    for (i = 0; i < sizeof undefined / sizeof undefined[0]; i++) {
+        if (strcmp(detail, undefined[i]) == 0) {
+            return "Undefined Instruction";
+        }
+    }
+    return detail;
+}
+
 /* ABI 15: the crash row fills what a guest message did not say */
 static void finish_crash(azh_result *out)
 {
@@ -354,7 +369,8 @@ static void finish_crash(azh_result *out)
         (void)snprintf(out->message, sizeof out->message, "%s", e->detail);
     }
     if (out->err_type[0] == '\0') {     /* the report's words are kept when it has them */
-        (void)snprintf(out->err_type, sizeof out->err_type, "%.*s", (int)sizeof out->err_type - 1, e->detail);
+        (void)snprintf(out->err_type, sizeof out->err_type, "%.*s", (int)sizeof out->err_type - 1,
+                       report_words(e->detail));
         out->err_pc = e->pc;
         out->err_lr = e->lr;
         out->err_tid = e->tid > 0 ? e->tid : -1;

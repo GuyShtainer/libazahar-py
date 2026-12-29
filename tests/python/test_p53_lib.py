@@ -161,3 +161,11 @@ def test_an_old_core_names_the_version_that_has_the_home_value(monkeypatch: pyte
     monkeypatch.setattr(_worker._host, "call", refuse)
     with pytest.raises(_worker.HostCallError, match=f"citra_lazpy_home needs core {since} or later"):
         _worker._set_lazpy4_option(None, "citra_lazpy_home", value)
+
+
+def test_a_second_fault_at_the_same_place_is_refused() -> None:
+    """Undone first to last, the second would write the first one's code back."""
+    regs = SimpleNamespace(cpsr=0, r=[0] * 15 + [0x108])
+    emu: Any = SimpleNamespace(regs=lambda tid: regs, _injections=(SimpleNamespace(pc=0x100),))
+    with pytest.raises(StateError, match="undo it first"):
+        _inject.inject(emu, "hang", 7)

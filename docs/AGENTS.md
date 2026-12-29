@@ -1,11 +1,11 @@
 # libazahar-py for agents
 
 A headless Azahar: runs 3DS homebrew with no window; you send inputs, read screens, the SD card and memory.
-First run `python -m libazahar doctor` (last line `doctor: ok`, else it says what is missing).
+First: `python -m libazahar doctor` (last line `doctor: ok`, else it says what is missing).
 One sessions folder per project: `export LAZ_LIVE_DIR=$PWD/runs/live`. Short replies: `export LAZ_LIVE_BRIEF=1`.
 At most 2 live sessions by default, 4 copies on a machine. `live stop` every session you start; `live list` shows them.
-Memory per copy (core lazpy.10): about 0.6 GB fresh, 0.5 GB from a state. Saving states raises it: about 1.7 GB, or
-0.75 GB with Python's `free_state_buffers=True`.
+Memory per copy (core lazpy.10): about 0.9 GB, 1.7 GB after saving states; with Python's `free_state_buffers=True`
+0.6 and 0.75 GB.
 
 ## Live tasks (each: call, **proof**, trap)
 `live(){ python -m libazahar live "$@"; }`, `A=build/app.3dsx`, `E=build/app.elf` (also takes unencrypted `.cxi`, `.cia`, `.elf`).
@@ -17,15 +17,15 @@ Memory per copy (core lazpy.10): about 0.6 GB fresh, 0.5 GB from a state. Saving
 
 **Buttons and touch**
 `live do s 'press A 6; touch 160 120 6' --embed none`
-**`stopped_by` "frames", `frames` 14.** See what the app logged: start with `--log app/log.txt` (SD path), then
-`LAZ_LIVE_BRIEF=0 live do ...`: **`log` lines**. Brief mode drops `log`; keep 0 for that call.
+**`stopped_by` "frames", `frames` 14.** See what the app logged: start with `--log PATH` (your app's log on
+the SD card), then `LAZ_LIVE_BRIEF=0 live do ...`: **`log` lines that begin `sd:`**. Brief mode drops `log`.
 
 **Keep it running**
 `live status s` — **`frame_total` grows only with `do`**. Idle 30 min ends it.
 
 **State and restart**
 `live save-state s here.state` · `live load-state s here.state` · `live reboot s`
-**load: `segment` up by 1. reboot: `frame_total` 0.** Trap: right after `reboot` the app has not booted: `do 'wait 60'`.
+**load: `segment` up by 1 (runs 1 frame). reboot: `frame_total` 0.** Trap: right after `reboot` the app has not booted: `do 'wait 60'`.
 
 **A variable by name**
 `live symbols s g_record` · `live peek s g_record 8` · `live poke s g_cheat_word --u32 0x11223344`
@@ -35,44 +35,44 @@ symbols. `poke` writes once and marks the recipe incomplete (`recipe_incomplete`
 **A hang**
 `live where s` — **`threads[0]` is the main thread: `function`, `backtrace` lines `0x… name (file:line)`**; `?` = guessed
 frame. `live backtrace s [--tid T]`: without `--tid` the main thread, at a debug stop the stopped thread; **`tid`,
-`thread` name which.** Run `do 'wait 30'`, ask again: same `function` and no progress = hang.
+`thread` name which.** Run `do 'wait 30'`, ask again: same `function`, and a counter of your app
+(`peek`) stands still = hang. `frame_total` grows in a hang too.
 
 **A crash**
 `live start c $A --elf $E --keep` · `live do c 'wait 600' --embed none`
 **exit 11, `error.class` "GuestError"** (message: type, address, function) **or `stopped_by` "fault" + `fault.function`,
 `fault.pc_hex`, `fault.addr`.** Full log: `$LAZ_LIVE_DIR/c/host.log`. With `--keep` the session stays: `reboot`,
 `load-state` or `stop` (`where`/`peek` answer exit 13 "has ended"). Without it: exit 14, the `end` record holds the
-reason. `--fault off` lets bad memory accesses pass. See also `--stay` below.
+reason. `--fault off` lets bad memory accesses pass. **For `where` / `backtrace` of the
+crash start with `--stay`** (below).
 
 **Old and New 3DS**
 `live start o $A --model old` — **`status` `model` "old"** (default "new"). A state loads only on its own model
 (exit 13). `run --model old` too. `compare --old` means an older build, not an Old 3DS.
 
 **Two side by side**
-Two names (`start s`, `start c`), same `do` to each, compare the PNGs:
+Two sessions, same `do` to each, compare the PNGs:
 `python -c 'from libazahar.images import compare; print(compare("a.png","b.png").within)'` (needs numpy).
 
 **Faults on purpose** (after `do 'wait 60'`; `inject` before the first frame is refused, exit 2)
 - `live inject s hang` · `where` · `live inject s undo` — **reply `tid`, `kind`.** The patched code is a shared wrapper, so
   another thread can hit it too; `undo` sends such threads back. No `save-state` until `undo`.
-- `live inject s abort`, then `do`: **exit 11, `stopped_by` "fault".** `inject s break`, then `do`: **exit 0,
-  `stopped_by` "guest_break"**. All mark the recipe incomplete.
+- In a session started with `--keep` or `--stay` (else it ends): `live inject s abort`, then `do`: **exit 11, `stopped_by` "fault".** `inject s break`, then `do`: **exit 0,
+  `stopped_by` "guest_break"**.
 - `live set s lid=closed` / `battery=1` — **`status` `lid` "closed".**
-- Read-only SD card: Python only (`emu.sd_read_only(True)`, not on Windows), no live verb. `reboot()` makes it
-  writable; an app that writes at start may leave at its next `reset()` (the test app does).
+- Read-only SD card: Python only (`emu.sd_read_only(True)`, not on Windows). `reboot()` makes it writable.
 
 ## Ends, crashes, HOME, network (core lazpy.10)
 `live start p $A --elf $E --stay --home hold` (also `--net on|off|loopback`; `--app-memory MB`, `.3dsx` only)
 - `live do p 'wait 30'` — **reply `events`: `{"frame":1,"kind":"start",...}`.** Kinds: start, end, jump, suspend,
   resume, crash. All: `live events p`.
 - `live do p 'home; wait 30'` — **event `suspend`; `status` `suspended` true, `running.state` "suspended".** The
-  step is `home`, not `press HOME`. The program's other threads go on while it is held.
-- `live resume p`, `do 'wait 10'` — **event `resume`.** Nothing held: exit 13, "press HOME first".
-- `live net p off` — **reply `mode` "off".** The console then says it has no connection.
+  step is `home`, not `press HOME`. Its other threads go on while held.
+- `live resume p`, `do 'wait 10'` — **event `resume`** (`resume` runs 10 frames). Nothing held: exit 13, "press HOME first".
+- `live net p off` — **reply `mode` "off"; `status` `net`.** The app finds no connection. Back: `live net p on`.
 - `do 'home; wait 30'`, then `live close-app p` — **`stopped_by` "app_ended", event `end` detail "closed", exit 0.**
 - With `--stay` a program that ends is **`stopped_by` "app_ended", exit 10**; one that crashes is **"app_crashed",
   exit 11, with `crash` (`exception`, `pc_hex`, `function`)**. Memory and threads stay readable; then `reboot` or `load-state`.
-  Without `--stay` it is as in "A crash".
 
 `--home` without `hold` only lets the guest see the button. A title to jump to:
 `--home --installed other.cia` (`installed=` is refused with `state=`). An older core refuses: flags exit 2, verbs
@@ -112,7 +112,7 @@ with Emulator("build/app.3dsx", "work2", home="hold", after_end="stay", net="off
     print(emu.close_app().stopped_by)    # app_ended
 ```
 `backtrace()` without a thread takes the stopped one, else the one running on core 0; after a normal `run` there may
-be none, so pass an id from `emu.threads()`.
+be none: pass an id from `emu.threads()`.
 
 ## Errors
 | Class (exit) | Means | Next |

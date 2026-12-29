@@ -32,6 +32,7 @@ def test_the_start_flags_reach_the_emulator_and_the_replay(box: Any, capsys: Any
         assert "--home hold" in argv and "--stay" in argv and "--net off" in argv and "--app-memory 64" in argv
         status = reply_of(capsys, "status", "s")
         assert (status["home"], status["running"]["state"], status["suspended"]) == ("hold", "running", False)
+        assert status["net"] == "off"
     finally:
         cli(capsys, "live", "stop", "s")
 
@@ -45,6 +46,7 @@ def test_home_hold_events_resume_and_net(box: Any, capsys: Any) -> None:
     assert reply_of(capsys, "resume", "s")["ok"]
     assert [row["kind"] for row in reply_of(capsys, "do", "s", "wait 1")["events"]] == ["resume"]
     assert reply_of(capsys, "net", "s", "loopback")["ok"] and ["set_net", "loopback"] in calls(box)
+    assert reply_of(capsys, "status", "s")["net"] == "loopback"
     s = live.attach("s")
     s.do("wait 1")                                      # a change after the last frame is in no replay
     reply = reply_of(capsys, "events", "s")
@@ -181,3 +183,25 @@ def test_no_thread_after_a_boot_says_to_run_a_frame() -> None:
 ])
 def test_an_old_cores_option_refusal_names_the_flag(refusal, flag):
     assert core_flags(refusal) == f"{flag} needs core lazpy.10 or newer"
+
+
+def test_the_list_counts_frames_from_the_newest_file_that_has_them(tmp_path: Any) -> None:
+    folder = tmp_path / "s"
+    folder.mkdir()
+    for name, body in (("ready", {"frame_total": 0}), ("last", {"frame_total": 120}), ("end", {"reason": "crashed"})):
+        (folder / f"{name}.json").write_text(json.dumps(body))
+    assert live._info(folder, "s").frames == 120
+
+
+def test_a_reset_and_a_back_forget_the_injected_fault(box: Any, capsys: Any) -> None:
+    s = box.start(rewind=True)
+    for verb in (("reset",), ("back", "1")):
+        s.do("wait 3")
+        assert reply_of(capsys, "inject", "s", "hang")["ok"], verb
+        assert reply_of(capsys, *(verb[0], "s", *verb[1:]))["ok"], verb
+    s.do("wait 1")
+    assert reply_of(capsys, "inject", "s", "hang")["ok"]
+
+
+def test_home_hold_before_the_two_dashes() -> None:
+    assert _cli._home_words(["run", "--home", "hold", "--", "hold"]) == ["run", "--home-hold", "--", "hold"]

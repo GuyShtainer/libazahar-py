@@ -88,8 +88,7 @@ def test_with_stay_the_run_says_ended_or_crashed(tmp_path, control, stop, except
         got = rows(emu)
         print(result.stopped_by, repr(result.message.splitlines()[:1]), got)
         assert result.stopped_by == stop and result.frames < AT + 10 and len(got) == 2
-        if exception is not None:
-            assert exception.replace(" ", "") in result.message.replace(" ", ""), result.message
+        assert (None if result.crash is None else result.crash.exception) == exception, result.message
         assert (result.fault is not None) == (control == "abort")
 
 

@@ -1278,7 +1278,8 @@ def _info(folder: Path, label: str) -> SessionInfo:
         state = "alive" if ready is not None else "booting"
     else:
         state = "dead"
-    frames = (end or last or ready or {}).get("frame_total", 0)
+    # an error reply and an end record can lack frame_total: the newest file that has it counts
+    frames = next((r["frame_total"] for r in (end, last, ready) if r and r.get("frame_total") is not None), 0)
     idle = _idle_seconds(folder, last is not None) if state == "alive" else None
     size = _own_bytes(folder) / 1e6
     return SessionInfo(label, state, holder.get("pid"), int(frames or 0), idle, Path(config.get("app", "")).name,

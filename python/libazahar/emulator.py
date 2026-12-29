@@ -1106,12 +1106,13 @@ class Emulator:
             if last.stopped_by in ("app_ended", "guest_exited") or any(e.kind == "end" for e in last.events):
                 return _split.merge(parts)
             if last.stopped_by != "frames":
-                break
+                raise StateError(f"the program did not end: the run stopped with {last.stopped_by!r}")
         raise StateError(f"the program did not end within {limit} frames after it was asked to")
 
     def set_net(self, mode: str) -> None:
         """Change the program's network while it runs: ``"on"``, ``"off"`` or ``"loopback"`` (see ``net=``); ``"off"``
-        also ends open connections. It stays over :meth:`reset`; :meth:`reboot` starts with ``net=`` again. StateError in a
+        also refuses the data of connections that are open. What is under way is not cut: an HTTP request runs to its end,
+        and a port the program opened before the change still takes connections, without data. It stays over :meth:`reset`; :meth:`reboot` starts with ``net=`` again. StateError in a
         Wireless link and inside a callback, NeedsLazpyCore before core lazpy.10."""
         if mode not in tuple(NET_MODES):
             raise ArgumentError(f"set_net: the mode is 'on', 'off' or 'loopback', not {mode!r}")
@@ -1595,9 +1596,8 @@ class Emulator:
         """The crash report of a batch, or None."""
         if not raw.err_type:
             return None
-        pc = raw.err_pc or None
-        return Crash(raw.err_type.decode("utf-8", "replace"), pc, raw.err_lr or None,
-                     raw.err_tid if raw.err_tid >= 0 else None, self._place(pc))
+        return Crash(raw.err_type.decode("utf-8", "replace"), raw.err_pc, raw.err_lr,
+                     raw.err_tid if raw.err_tid >= 0 else None, self._place(raw.err_pc))
 
     def _place(self, pc: Optional[int]) -> Optional[str]:
         """The function at ``pc``, when both are there."""
@@ -1858,6 +1858,7 @@ class Emulator:
             with _links.old_links_removed(Path(target)):
                 _, k = self._client.request("save_state", (target,), self._state_wait(self._sd, timeout))
             self._link_store().finish_save(Path(target), self._links, leave_out)
+            _inject.open_copy(self._workdir, Path(f"{target}.sd"))
             self._note_title(Path(target))
             if picture is not None:
                 try:
@@ -1885,10 +1886,12 @@ class Emulator:
         state's copied SD bytes (``timeout`` seconds, if given, replaces it). A state saved in another title than the one
         that runs now is refused (core lazpy.10; ``<path>.title`` names a title other than the booted one). The camera
         keeps the pictures it shows now;
-        the NFC reader gets the state's tag, or none, and the tag that was on it is gone. Raises StateError."""
+        the NFC reader gets the state's tag, or none, and the tag that was on it is gone. Raises StateError, also
+        while :meth:`sd_read_only` is on."""
         self._live()
         self._refuse_in_group()
         _split.refuse_in_callback(self, "load_state")
+        self._refuse_read_only("load_state")
         if self._model is not None:
             _model.check(_model.state_model(path), self._model)      # the core would die on the other console's state
         target = Path(path).resolve()
@@ -1986,7 +1989,8 @@ class Emulator:
         (``sd_seed``, ``fresh_sd`` and ``state=`` are not applied again; the guest clock starts at its fixed time and
         frame counts at 0). It also works after the program exited and after GuestError or HostCrashed. Breakpoints,
         watchpoints, ``sd_links``, cheats, the call log, ``camera`` and ``nfc`` are put back; rewind starts empty. Hooks,
-        freezes and recordings stay, but the ones an exited program already closed stay closed. Refused after
+        freezes and recordings stay, but the ones an exited program already closed stay closed; what the ``set_`` calls
+        changed is as it was booted. Refused after
         :meth:`close`, in a Wireless link and inside a callback. BootError or HostError leaves it closed: it may be
         called again."""
         if self._user_closed:
@@ -2004,7 +2008,7 @@ class Emulator:
         _inject.restore_card(self._workdir, self._sd)
         self._forget_guest()
         self._held, self._kept, self._voices = Held(), (), None
-        self._net = self._net_boot
+        self._net, self._slider = self._net_boot, None
         self._client = self._new_client()
         self._finalizer = None
         try:
@@ -2064,9 +2068,15 @@ class Emulator:
 
     def sd_read_only(self, on: bool) -> None:
         """Make every file and folder of :attr:`sd` read-only for the guest (True) or writable again (False). Undone by
-        :meth:`close`, :meth:`reboot` and the next open of the same folder. Not on Windows."""
+        :meth:`close`, :meth:`reboot` and the next open of the same folder. While it is on, :meth:`load_state` and
+        :meth:`back` are refused. Not on Windows."""
         _inject.set_card(self._workdir, self._sd, _flag(on, "on"))
         _split.changed(self, "sd_read_only", (on,))
+
+    def _refuse_read_only(self, what: str) -> None:
+        """The host replaces the card's files in a state load: with a read-only card it would fail half way and be dead."""
+        if _inject.card_is_read_only(self._workdir):
+            raise self._client.annotate(StateError(f"{what}: the SD card is read-only: call sd_read_only(False) first"))
 
     def _refuse_injected(self) -> None:
         """A state saved now would hold the injected code."""
@@ -2083,6 +2093,7 @@ class Emulator:
         when the replay ended early; ArgumentError for a bad ``frames``; HostTimeout and HostCrashed as in any call.
         After an error look at ``closed`` and ``frame_total``: when the frame count moved, that is where you are."""
         if self._rewind is not None and not self._in_callback and not self._in_group:     # else back() refuses
+            self._refuse_read_only("back")
             self._send_kept()
         return _rewind.back(self, frames)
 
