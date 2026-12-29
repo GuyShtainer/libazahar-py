@@ -55,6 +55,7 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0040-lazpy-sleep.patch` | Sleep messages to the program when the lid closes and opens; no new export. The rule is in `sleep_rule.h`, tested by `make test-sleep-rule AZ_SRC=<patched source>`. |
 | `0041-lazpy-connect.patch` | a repeated non-blocking TCP connect: on a Windows host EINPROGRESS, EALREADY, then EISCONN or the reason it failed (before: EAGAIN and EINVAL); on a Mac host a failed connect no longer reads as EISCONN: the reason once, then ECONNABORTED; Linux hosts are left as they are; no new export; the state format is unchanged |
 | `0042-lazpy-draws.patch` | the draw list, new file `citra_libretro/lazpy/draws.cpp`: exports `lazpy_draw_watch`, `lazpy_draw_list` (rules in `host/azhost.h`); in a dev build the fault `draw_drop` drops every second draw |
+| `0043-lazpy-cover.patch` | which code ran, new files `citra_libretro/lazpy/cover.h` and `cover.cpp`: export `lazpy_cover_watch` (one bit per 4 bytes of code, set where a translated block starts); in a dev build the faults `cover_every` (every instruction is marked) and `cover_keep` (switching on keeps the translated code) |
 
 The numbers 0024, 0033 and 0036 are unused, on purpose: no patch is missing.
 
