@@ -1206,7 +1206,7 @@ between. HOME and POWER are never used.
 
 ```
 python -m libazahar hunt LIB.ini [STATE ...] [--sessions 24] [--frames 3600] [--seed 1] [--copies 2]
-                         [--keys A,B,...] [--no-touch] [--elf FILE] [--out DIR]
+                         [--keys A,B,...] [--no-touch] [--elf FILE] [--out DIR] [--map]
 python -m libazahar hunt LIB.ini --replay FOLDER
 ```
 
@@ -1258,7 +1258,39 @@ them again.
 failure. Run it after your fix. One clean run is a good sign, not a proof: a rebuilt app gets a new start state and other
 timing.
 
-**On the Old 3DS**, or on both consoles in one command: `--model old|new|both` (section 10d).
+**A map of the screens met: `--map`.** The sessions also look at the screens, at the start and after every 300 frames of
+moves, and `--out` gets three more files. It is a map of what random play met, not of the whole app, and about half of
+its pictures can be the same room from another spot.
+
+| File | Holds |
+|---|---|
+| `map.png` | one picture of each screen met, both screens of the console, after the start states |
+| `map.md` | each screen's name, from which start state and in which session it was met first, and its number of steps |
+| `map.ini` | a library of states: your start states as they are, and one entry `screen1`, `screen2`, ... per screen with the steps that lead there |
+
+No state is saved during the hunt. Make the one you want, and use it as any other state of a library:
+
+```
+python -m libazahar states make LIB-hunt/map.ini screen3
+python -m libazahar run APP --state LIB-hunt/map/screen3/state --frames 60
+```
+
+- A screen is new when more than 10 % of its picture differs from every screen already listed. Parts that move by
+  themselves do not count, a picture that moves almost everywhere is never listed, and it must still look so a second
+  later. Only the left eye and the colours are looked at.
+- A look adds 120 frames of no input to the session. So a hunt with `--map` plays the same moves at other times than one
+  without it, and its findings can differ. Its findings' `steps.txt` hold those waits. `--copies` never changes the map.
+- A screen met after the extra presses on a still picture is not listed: those presses are not among the steps.
+- A screen's entry has `exact_inputs = yes`: every read of the buttons by the app is from whole frames, as the hunt
+  played it. It is a key of one state, `yes` or `no` (the default); keep it when you copy the entry.
+- When one of your states is already called `screen` and a number, the new names are `x-screen1` and so on.
+- `map.ini` names the app, the seed folders and the linked files relative to itself; the command says so when it could
+  not (another drive on Windows). Share only `map.png`, `map.md` and `map.ini`: a state made from the map holds full
+  paths of your machine. The pictures of an app belong to its author.
+- A folder that already holds a map is refused.
+
+**On the Old 3DS**, or on both consoles in one command: `--model old|new|both` (section 10d). Each console gets its own map
+in its own folder.
 
 **What it cannot tell you.**
 
