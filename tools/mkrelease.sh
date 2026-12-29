@@ -33,7 +33,7 @@
 # CARRY_TAG. --host-mac-local says in SOURCE.md that the macOS host was built here and has no attestation.
 # The tag rule and LAZ_INHERIT_BASE are as in inherit mode.
 #
-# Linux files (carry mode only, optional; both flags or neither): --core-artifact-linux DIR (the core-linux.yml artifact: the
+# Linux files (inherit and carry mode, optional; both flags or neither): --core-artifact-linux DIR (the core-linux.yml artifact: the
 # core zip and NOTICES-linux-x64.md) and --host-artifact-linux DIR (host-bin.yml's host-linux zip). Added: those two, the host
 # zip and libazahar-py-linux-build-<tag>.tar.gz (git archive of the commit the core's build.inputs names). Refused when core/ or
 # tools/build-core-linux.sh changed since that commit.
@@ -58,6 +58,7 @@ NEWLIB_SHA=f3afe48e4bc6ed8466a42e9dacb6be1d8f9cbf5aac15cb8e474a5ccde8b40ef6
 
 usage() { echo "usage: $0 <tag> [--host-artifact-win DIR] [--host-artifact-mac DIR]   (for example v1.0.0)
        $0 --inherit v1.0.0 --win-artifact DIR --out DIR [--no-runtime-source] [--host-artifact-win DIR] [--host-artifact-mac DIR [--host-mac-local]]
+          [--core-artifact-linux DIR --host-artifact-linux DIR]
        $0 --inherit $CARRY_TAG --out DIR --host-artifact-win DIR --host-artifact-mac DIR [--host-mac-local]
           [--core-artifact-linux DIR --host-artifact-linux DIR]" >&2; exit 2; }
 INHERIT=""; WINART=""; WOUT=""; NO_RT=0; TAG=""; HOST_WIN_DIR=""; HOST_MAC_DIR=""; MAC_LOCAL=0; LINART=""; HOST_LINUX_DIR=""
@@ -77,11 +78,11 @@ if [ "${1:-}" = --inherit ]; then
     esac
   done
   [ -n "$INHERIT" ] && [ -n "$WOUT" ] || usage
+  [ -z "$LINART$HOST_LINUX_DIR" ] || { [ -n "$LINART" ] && [ -n "$HOST_LINUX_DIR" ]; } || usage
   if [ "$INHERIT" = "$CARRY_TAG" ]; then
     [ -z "$WINART" ] && [ "$NO_RT" -eq 0 ] && [ -n "$HOST_WIN_DIR" ] && [ -n "$HOST_MAC_DIR" ] || usage
-    [ -z "$LINART$HOST_LINUX_DIR" ] || { [ -n "$LINART" ] && [ -n "$HOST_LINUX_DIR" ]; } || usage
   else
-    [ -n "$WINART" ] && [ -z "$LINART$HOST_LINUX_DIR" ] || usage
+    [ -n "$WINART" ] || usage
     [ "$MAC_LOCAL" -eq 0 ] || [ -n "$HOST_MAC_DIR" ] || usage
   fi
 else
@@ -225,7 +226,8 @@ win_release() {
   # shellcheck disable=SC2046  # intentional split: one repo path per line, none with a space (CR stripped: a Windows checkout may add it)
   git archive --format=tar.gz --prefix=libazahar-py-core-build/ -o "$OUT/$NEW_BUILD" HEAD $(tr -d '\r' < tools/build-files.txt)
 
-  # 5: the host zips (when given), SOURCE.md (all binaries) and SHA256SUMS
+  # 5: the Linux files and the host zips (when given), SOURCE.md (all binaries) and SHA256SUMS
+  [ -z "$LINART" ] || add_linux_core
   add_host_zips
   top_source_md > "$OUT/SOURCE.md"
   _names=$(cd "$OUT" && ls | LC_ALL=C sort)
@@ -314,6 +316,14 @@ add_linux_core() {
   echo "ok     $LINUX_ZIP added ($(sha_of "$OUT/$LINUX_ZIP"))"
 }
 
+# the Linux zip's section of SOURCE.md; $1 says how it stands to the inherited release
+linux_source_md() {
+  echo "## \`$LINUX_ZIP\` (Linux, x64, glibc 2.39 or newer)"
+  echo
+  echo "Built by the \`core-linux\` workflow and attested there; $1. Source: \`$LINUX_BUILD\` (the patches, pins, options, build script and workflow of this build), \`$SRC_ASSET\`, \`$OSSL_ASSET\`, \`$SNAP_ASSET\`, and this repository at the tag $TAG (the build script reads \`tests/gate_f2_pe.py\` and \`tests/gate_f2.py\`). The zip's own \`SOURCE.md\` and \`build.inputs\` say how it was built. Its notices are \`NOTICES-linux-x64.md\`, which is also inside the zip as \`NOTICES.md\`. Run on software Vulkan only: never on a real graphics card."
+  echo
+}
+
 # carry mode's SOURCE.md: both cores are the carried release's; the test app's section is that release's own, word for word
 carry_source_md() {
   _app=$(awk '/^## /{p = ($0 == "## `testapp.3dsx`")} p' "$INH/SOURCE.md")
@@ -334,12 +344,7 @@ carry_source_md() {
   echo
   printf '%s\n' "$_app"
   echo
-  if [ -n "$LINART" ]; then
-    echo "## \`$LINUX_ZIP\` (Linux, x64, glibc 2.39 or newer)"
-    echo
-    echo "Built by the \`core-linux\` workflow and attested there; not one of release $INHERIT's files. Source: \`$LINUX_BUILD\` (the patches, pins, options, build script and workflow of this build), \`$SRC_ASSET\`, \`$OSSL_ASSET\`, \`$SNAP_ASSET\`, and this repository at the tag $TAG (the build script reads \`tests/gate_f2_pe.py\` and \`tests/gate_f2.py\`). The zip's own \`SOURCE.md\` and \`build.inputs\` say how it was built. Its notices are \`NOTICES-linux-x64.md\`, which is also inside the zip as \`NOTICES.md\`. Run on software Vulkan only: never on a real graphics card."
-    echo
-  fi
+  [ -z "$LINART" ] || linux_source_md "not one of release $INHERIT's files"
   echo "## Notices"
   echo
   if [ -n "$LINART" ]; then
@@ -403,13 +408,14 @@ top_source_md() {
   echo
   echo "Source: \`$NEW_BUILD\`, \`$SRC_ASSET\`, \`$OSSL_ASSET\`, \`$SNAP_ASSET\`$([ "$NO_RT" -eq 1 ] || printf ' and `%s` (the source of libstdc++, libgcc, winpthreads and the mingw-w64 C runtime, which are linked in statically)' "$RT"). The zip's own \`SOURCE.md\` and \`build.inputs\` say how it was built. Its notices are \`NOTICES-windows-x64.md\`, which is also inside the zip as \`NOTICES.md\`. Do not use the macOS \`NOTICES.md\` for this zip."
   echo
+  [ -z "$LINART" ] || linux_source_md "new in this release"
   echo "## \`testapp.3dsx\`"
   echo
   echo "The same bytes as release $INHERIT (inherited, not rebuilt). Source: the \`testapp/\` folder of this repository at the tag $APP_SRC_TAG."
   echo
   echo "## Notices"
   echo
-  echo "\`NOTICES.md\` goes with the macOS zip (written for this release's macOS core, not release $INHERIT's). \`NOTICES-windows-x64.md\` goes with the Windows zip."
+  echo "\`NOTICES.md\` goes with the macOS zip (written for this release's macOS core, not release $INHERIT's). \`NOTICES-windows-x64.md\` goes with the Windows zip.$([ -z "$LINART" ] || printf ' `NOTICES-linux-x64.md` goes with the Linux zip.')"
   host_source_md
 }
 

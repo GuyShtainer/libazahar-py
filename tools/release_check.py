@@ -13,6 +13,7 @@ v1.0.0's bytes, checked against the pinned digest of v1.0.0's SHA256SUMS (downlo
 --inherit-sums FILE; either way it must match the pin), and neither core may be v1.0.0's. The Windows zip is checked from
 --gate-f2 (the CI artifact's gate_f2.txt: shared contract 1). The macOS checks (keyblob, exports, linkage, notices,
 OpenSSL keg) run on the Mac, where build-core/ holds the core; without it each is a SKIP (a FAIL under --pre-push).
+A release with Linux files also has the four of them and check 1d, as in carry mode.
 --inherit <CARRY_TAG> (carry mode) checks a release staged by `mkrelease.sh --inherit <CARRY_TAG>`: nothing of the core is
 new. Ten files are the carried release's bytes (both core zips, both notices, the build tarball, the source, OpenSSL,
 system-archive and mingw tarballs, testapp.3dsx), checked against the pinned digest of its SHA256SUMS
@@ -86,7 +87,7 @@ _SPEC = importlib.util.spec_from_file_location("core_exports", Path(__file__).re
 core_exports = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(core_exports)
 EXPORT_EXTRA = {"_" + name for name in core_exports.names()}
-RELEASE_REV = "8"  # the lazpy revision of the cores the next release carries (core/PIN LAZPY_REV, the zip names, fetch.sh)
+RELEASE_REV = "9"  # the lazpy revision of the cores the next release carries (core/PIN LAZPY_REV, the zip names, fetch.sh)
 OSSL_EXPECTED = ("/opt/homebrew/etc/openssl@3", "/opt/homebrew/Cellar/openssl@3/")
 # devkitPro's newlib is built on its maintainer's machine; its assert strings (dtoa.c, mprec.c) carry that build
 # path into every devkitARM program, the test app included. A third-party toolchain path, not ours: a NOTE, not a FAIL.
@@ -394,7 +395,20 @@ def linux_build_findings(repo: Path, inputs: dict[str, str], build_tar: Path, md
 
 
 # vector<int>, allocator<int>, iterator<int> in C++ symbol names: five of their letters equal a private word (v1.14.0, 10 hits)
-CXX_INT_NAMES = re.compile(r"(?:vec|alloca|itera)torI[a-z]")
+CXX_INT_TAIL = "tor" "Ii"   # in two pieces: the push check reads this file too
+CXX_INT_STEM = re.compile(r"(?:vec|alloca|itera)$")
+CXX_SYMBOL = re.compile(r"[A-Za-z0-9_.$@]+")
+
+
+def proven_in_mangled_name(text: str, hit: re.Match[str]) -> bool:
+    """True only for CXX_INT_TAIL after a vector, allocator or iterator stem inside one C++ mangled name: the hit is those
+    letters in exactly that case, its line holds symbol characters only, and "_Z" stands before the hit."""
+    start = text.rfind("\n", 0, hit.start()) + 1
+    end = text.find("\n", hit.end())
+    line = text[start:len(text) if end < 0 else end]
+    head = line[:hit.start() - start]
+    return (hit.group(0) == CXX_INT_TAIL and CXX_INT_STEM.search(head) is not None and CXX_SYMBOL.fullmatch(line) is not None
+            and "_Z" in head)
 
 
 def linux_findings(rel: Path, repo: Path, tag: str, pin: dict[str, str], fetch_text: str, skip_pins: bool,
@@ -432,7 +446,7 @@ def linux_findings(rel: Path, repo: Path, tag: str, pin: dict[str, str], fetch_t
     build_tar = rel / f"libazahar-py-linux-build-{tag}.tar.gz"
     out += linux_build_findings(repo, inputs, build_tar, read_text(repo / "core" / "OPENSSL.md"))
     texts = {("linux core strings" if name.endswith(".so") else f"zip-linux:{name}"):
-             (CXX_INT_NAMES.sub(" ", strings_py(blob)) if name.endswith(".so") else blob.decode(errors="replace")) for name, blob in data.items()}
+             (strings_py(blob) if name.endswith(".so") else blob.decode(errors="replace")) for name, blob in data.items()}
     texts[LINUX_NOTICES] = notices.decode(errors="replace")
     try:
         with tarfile.open(build_tar) as archive:
@@ -644,8 +658,9 @@ def private_findings(texts: dict[str, str], needles: list[tuple[int, re.Pattern[
         for label, regex in PRIVATE_RES:
             if regex.search(shown):
                 out.append(("FAIL", f"{name} holds a {label}"))
+        core = name.endswith("core strings")      # a core binary's symbols may hold a word by chance
         for number, regex in needles:
-            if regex.search(text):
+            if any(not (core and proven_in_mangled_name(text, hit)) for hit in regex.finditer(text)):
                 out.append(("FAIL", f"{name} hits needle line {number}"))
         out += private_notes(name, shown)
     if not needles and need_file:
@@ -1136,6 +1151,13 @@ def expected_assets_v11(pin: dict[str, str], tag: str, runtime: bool) -> list[st
     return sorted(names + ([RT_ASSET] if runtime else []))
 
 
+def v11_names(rel: Path, pin: dict[str, str], tag: str, runtime: bool) -> list[str]:
+    """Every asset of a release with new cores as staged in rel: the fixed ones, the host zips present, and with any
+    Linux file all four."""
+    linux = linux_names(pin, tag) if linux_present(rel, pin, tag) else []
+    return sorted({*expected_assets_v11(pin, tag, runtime), *host_names_present(rel), *linux})
+
+
 def load_inherit_sums(args: argparse.Namespace) -> bytes:
     """v1.0.0's SHA256SUMS: --inherit-sums FILE, else the v1.0.0 page (LAZ_INHERIT_BASE replaces its URL)."""
     if args.inherit_sums:
@@ -1464,7 +1486,7 @@ def run_checks_v11(ctx: "Ctx", tmp: Path) -> list[tuple[str, Items]]:
     live = (repo / "build-core" / "azahar_lazpy_libretro.dylib").is_file() or bool(args.nm_output)
     allowed = allowed_addresses(repo, mac_notices) if live else frozenset(
         a for a in EMAIL_RE.findall(mac_notices) if a.lower().endswith("@gmail.com"))
-    names = sorted(expected_assets_v11(pin, rel.name, runtime) + host_names_present(rel))
+    names = v11_names(rel, pin, rel.name, runtime)
 
     guard("1 assets", lambda: assets_findings_v11(rel, names, pin))
     try:
@@ -1477,6 +1499,7 @@ def run_checks_v11(ctx: "Ctx", tmp: Path) -> list[tuple[str, Items]]:
     else:
         results.append(("2 gate_f2", [("SKIP", "--gate-f2 FILE not given: the Windows keyblob check did not run")]))
     results.append(("1c host zips", host_findings(rel, rel.name, ctx.fetch_text, args.skip_pins, repo)))
+    guard("1d linux files", lambda: linux_findings(rel, repo, rel.name, pin, ctx.fetch_text, args.skip_pins, needles))
     results.append(("1e attestations", attest_findings(rel)))
     results.append(("11b pins.json", pins_json_findings(rel, repo)))
     mac_strings = ""
@@ -1691,7 +1714,7 @@ def plant_cases_v11(ctx: "Ctx", tmp: Path) -> list[tuple[str, bool]]:
     """One plant per new v1.1.0 check; each must fail on its own reason."""
     rel, repo, pin = ctx.rel, ctx.repo, ctx.pin
     results: list[tuple[str, bool]] = []
-    names = expected_assets_v11(pin, rel.name, not ctx.args.no_runtime_source)
+    names = v11_names(rel, pin, rel.name, not ctx.args.no_runtime_source)
     shadow = tmp / "shadow"
     shadow.mkdir()
     for path in rel.iterdir():
@@ -2366,8 +2389,9 @@ def carry_stand_in(root: Path, linux: bool = False) -> tuple[Path, Path, bytes]:
 STAND_OPENSSL_MD = "- Source: stand-in, sha256 " + "a" * 64 + "\n"
 
 
-def linux_stand_in(rel: Path, repo: Path, inputs_extra: str = "") -> None:
-    """The four Linux files, built at the stand-in repo's HEAD."""
+def linux_stand_in(rel: Path, repo: Path, inputs_extra: str = "", tag: str = "") -> None:
+    """The four Linux files of release tag (default: the carry stand-in's), built at the stand-in repo's HEAD."""
+    tag = tag or CARRY_STAND_TAG
     head = git(repo, "rev-parse", "HEAD").strip()
     notices = "\n".join(LINUX_NOTICE_PHRASES).encode()
     inputs = f"target=linux-x86_64\nclean=yes\nhead={head}\nopenssl_src_sha256={md_sha(STAND_OPENSSL_MD)}\n{inputs_extra}"
@@ -2376,10 +2400,10 @@ def linux_stand_in(rel: Path, repo: Path, inputs_extra: str = "") -> None:
     _write_zip(rel / linux_core_zip_name(STAND_PIN), members)
     (rel / LINUX_NOTICES).write_bytes(notices)
     listed = read_text(repo / "tools" / "build-files.txt").split()
-    (rel / f"libazahar-py-linux-build-{CARRY_STAND_TAG}.tar.gz").write_bytes(run(
+    (rel / f"libazahar-py-linux-build-{tag}.tar.gz").write_bytes(run(
         ["git", "-C", str(repo), "archive", "--format=tar.gz", "--prefix=libazahar-py-core-build/", head, *listed,
          LINUX_BUILD_EXTRA]).stdout)
-    host_stage(rel, "linux", tag=CARRY_STAND_TAG, listed=False)
+    host_stage(rel, "linux", tag=tag, listed=False)
 
 
 def linux_stand_fetch(rel: Path, core_sha: str = "") -> str:
@@ -2387,6 +2411,39 @@ def linux_stand_fetch(rel: Path, core_sha: str = "") -> str:
     name = linux_core_zip_name(STAND_PIN)
     sha = core_sha or (sha256_file(rel / name) if (rel / name).is_file() else "0" * 64)
     return f"LAZPY_CORE_ZIP_LINUX={name}\nLAZPY_CORE_SHA_LINUX={sha}\nLAZPY_HOST_SHA_LINUX={'b' * 64}\n"
+
+
+def v11_linux_self_test() -> tuple[int, int]:
+    """Full mode (both cores new) with the four Linux files: checks 1, 1d and 9's name list on stand-ins, then one
+    fault each. Returns (cases, failed)."""
+    cases: list[bool] = []
+
+    def case(label: str, ok: bool, found: object) -> None:
+        print(f"{'ok  ' if ok else 'FAIL'} new cores + Linux: {label}" + ("" if ok else f" (got {found})"))
+        cases.append(ok)
+
+    with tempfile.TemporaryDirectory(prefix="release_check.v11linux.") as name:
+        root = Path(name)
+        rel, repo, _sums = stand_in_release(root)
+        built = ("core", "tools/build-core-linux.sh", "tools/build-files.txt", ".github/workflows/test-linux.yml")
+        files = {"core/PIN": f"LAZPY_REV={RELEASE_REV}\n", "core/OPENSSL.md": STAND_OPENSSL_MD,
+                 "tools/build-files.txt": "".join(f"{path}\n" for path in sorted(built)),
+                 "tools/build-core-linux.sh": "#!/bin/sh\n", ".github/workflows/test-linux.yml": "a\n",
+                 LINUX_BUILD_EXTRA: "b\n"}
+        linux_repo = temp_git_repo(root, "linux-repo", files)
+        linux_stand_in(rel, linux_repo, tag=STAND_TAG)
+        _write_sums(rel)
+        names = v11_names(rel, STAND_PIN, STAND_TAG, True)
+        found = assets_findings_v11(rel, names, STAND_PIN)
+        case("the asset set holds the Linux files", not found, found)
+        rows = linux_findings(rel, linux_repo, STAND_TAG, STAND_PIN, linux_stand_fetch(rel), False)
+        case("check 1d is green", not rows, rows)
+        rows = linux_findings(rel, linux_repo, STAND_TAG, STAND_PIN, linux_stand_fetch(rel, "c" * 64), False)
+        case("another core sum in fetch.sh goes RED", planted("1d", rows, "differs from the staged Linux zip")[1], rows)
+        (rel / LINUX_NOTICES).unlink()
+        found = assets_findings_v11(rel, v11_names(rel, STAND_PIN, STAND_TAG, True), STAND_PIN)
+        case("three of the four Linux files go RED", planted("1", found, "asset set differs")[1], found)
+    return len(cases), cases.count(False)
 
 
 def linux_self_test() -> tuple[int, int]:
@@ -2436,11 +2493,17 @@ def linux_self_test() -> tuple[int, int]:
                 handle.write("more\n")
 
         word, tor = "to" + "rii", "to" + "rI"      # in pieces: this file is searched for the word too
-        needle = re.compile(word, re.I)
-        names = f"_ZNSt6vec{tor}iSaIiEE17_M _ZN3fmt9alloca{tor}iEE _ZSt17_Rb_tree_itera{tor}iEb"
-        kept = [CXX_INT_NAMES.sub(" ", text) for text in (names, f"{names} /src/{word}/a.c", f"_Z5{word}", f"vec{word}")]
-        ok = [bool(needle.search(text)) for text in kept] == [False, True, True, True]
-        print(f"{'ok  ' if ok else 'FAIL'} linux: C++ names of int containers are no private word, the word alone still is")
+        needle = [(1, re.compile(word, re.I))]
+        proven = f"_ZNSt6vec{tor}iSaIiEE17_M\n_ZN3fmt9alloca{tor}iEE\n__ZSt17_Rb_tree_itera{tor}iEb"
+        strict = [("the word alone", f"_Z5{word}"), ("no mangled name", f"vec{tor}i"), ("a path", f"_Z1a /src/vec{tor}i.c"),
+                  ("'_Z' after the hit", f"vec{tor}i_Z"), ("other letters in front", f"_Z9Doc{tor}iv"),
+                  ("another case", f"_ZNSt6vecTOR{'I' * 2}E"), ("beside a proven one", f"{proven}\n{word}")]
+        wrong = [label for label, text, red_wanted in [("proven names", proven, False)] + [(x, y, True) for x, y in strict]
+                 if bool(private_findings({"linux core strings": text}, needle, False)) != red_wanted]
+        if not private_findings({"SOURCE.md": proven}, needle, False):
+            wrong.append("a text that is no core")
+        ok = not wrong
+        print(f"{'ok  ' if ok else 'FAIL'} linux: only a proven C++ mangled name is no private word" + ("" if ok else f" (wrong: {wrong})"))
         cases.append(ok)
 
         red("one of the four missing", f"{LINUX_NOTICES} is missing", change=lambda rel, repo: (rel / LINUX_NOTICES).unlink())
@@ -2592,6 +2655,9 @@ def self_test() -> int:
     failed += bad
     total += more
     more, bad = linux_self_test()
+    failed += bad
+    total += more
+    more, bad = v11_linux_self_test()
     failed += bad
     total += more
     print(f"release_check self-test: {total - failed} of {total} cases passed")
