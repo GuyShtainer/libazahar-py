@@ -138,7 +138,7 @@ OWN_RE = re.compile(r"(Citra|Azahar) Emulator Project")
 FLAG_RE = re.compile(r"Copyright|SPDX-License-Identifier|Permission is hereby granted")
 SYSTEM = ("/Applications/", "/Library/", "/usr/", "/System/", "/lib/", "/lib64/")
 # static archives of a Linux system that may go into the core: parts of GCC and glibc (tail_linux names them)
-LINUX_STATIC = re.compile(r"lib(gcc|gcc_eh|c_nonshared|stdc\+\+(fs|exp|_nonshared)?|atomic)\.a$")
+LINUX_STATIC = re.compile(r"lib(gcc|gcc_eh|c_nonshared|dl|rt|pthread|util|stdc\+\+(fs|exp|_nonshared)?|atomic)\.a$")
 # our own files that build-core-win64.sh writes and force-includes (GPLv3 like the rest of the repo; no third-party notice)
 OWN_GENERATED = ("/build-core/win64-fstat.h",)
 

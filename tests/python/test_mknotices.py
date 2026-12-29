@@ -93,7 +93,8 @@ def test_linux_system_files_pass_and_a_foreign_static_library_does_not(capsys):
     import mknotices
     gcc = "/usr/lib/gcc/x86_64-linux-gnu/12/"
     fine = {"/lib/x86_64-linux-gnu/libc.so.6", "/lib64/ld-linux-x86-64.so.2", gcc + "libgcc.a", gcc + "crtbeginS.o",
-            gcc + "../../../x86_64-linux-gnu/libc_nonshared.a", "/usr/include/stdio.h"}
+            gcc + "../../../x86_64-linux-gnu/libc_nonshared.a", "/usr/lib/x86_64-linux-gnu/libdl.a",
+            "/usr/include/stdio.h"}
     assert mknotices.classify(fine, "azahar-src", "/keg") == (set(), set(), False, set())
     with pytest.raises(SystemExit):
         mknotices.classify(fine | {"/usr/lib/x86_64-linux-gnu/libz.a", "/opt/x.h"}, "azahar-src", "/keg")

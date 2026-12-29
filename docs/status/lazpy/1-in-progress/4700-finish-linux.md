@@ -25,12 +25,14 @@ Gates G5 and G6 of the plan.
 - 2026-12-29 09:16 GATE G5 MET: test-linux 52465956156 on 1fda07ea, all three jobs green (each read): host 0 problems, core-live 282 passed, 25 skipped, every skip on the list. Camera, NFC and local wireless ran there too; several copies at once (test_pool_live) did not.
 - 2026-12-29 09:16 found: the live tests of the hunter, the picture map and the call log had no `slow` mark, so the Linux and Windows emulator jobs never ran them. Marked now; a new test-linux run follows. Only when it is green: change the "Linux not yet" lines (README.md 21-43, docs/USING.md 30, 35, 42, 452, 930, 1075, 1175, 1305, 2051) and README's sentence that camera, NFC and wireless are not tested on Linux.
 - 2026-12-29 09:16 test-windows on 2953142f red: test_mknotices put a Windows path in a Linux file list; the test is fixed, the tool was right.
+- 2026-12-29 09:22 core-linux second run 52469694639: stopped on two glibc stub archives (libdl.a, librt.a). The rule knows glibc's stubs now, and the whole notices step ran here on the job's own lists (runs/p41/nin, tree of runs/p30/devcore-mac): rc 0; beside the Windows notices it adds gamemode, glad, xbyak, zycore, zydis and leaves out oaknut, as an x86-64 Linux build should. Third run started (runs/p41/g6.ids).
 
 ## Pointers
 - Plan: `docs/plans/phase-47.md`
 - Review: `docs/reviews/p41-47-review.md`
 
 ## Lessons and notes
+- A step that fails only on GitHub: let the job keep its inputs as an artifact, then finish the fix here on those files instead of one push per error.
 - A test file that needs the emulator gets `pytestmark = pytest.mark.slow`, else GitHub's emulator jobs never run it and nothing says so.
 - A job is green only when its own conclusion says success: read `gh run view <id> --json jobs`; a skipped job looks quiet, not red.
 - A changed data file: run every test that reads it (`grep` its name in tests/), not only the one test edited.
