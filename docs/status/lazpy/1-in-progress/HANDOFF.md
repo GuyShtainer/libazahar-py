@@ -9,7 +9,7 @@ As of: 2026-12-29 07:39 (main loop; v1.13.0 is public, tag on 86105043, core laz
 | laz-4100: explorer trial, gate G1 (brief runs/p41/briefs/41-A.md) | runs/p41/trial, Mac lock | ab8eb517a1cf14c48 | it reports G1 |
 | laz-4300: the package on Windows, second try: the first showed that one of two fetches at once fails there; fixed | runs/p41/43-pc/job.sh, result runs/p41/43-pc.run | main | it prints PC-RC 0; then the PC folder D:/lazpy/p41 goes |
 | laz-4700: GitHub's Linux job builds the test apps itself, first real run | branch 47-a on GitHub, run 52456262938 | main | the run ends: green → 47 B, merge; red → fix in worktree 47-a |
-| laz-4900: part A, choose the console (brief runs/p41/briefs/49-A.md) | .claude/worktrees/49-a | main | the agent reports; then merge |
+| laz-4900: part A, choose the console (brief runs/p41/briefs/49-A.md) | .claude/worktrees/49-a | ab974ea4dee1b3602 | the agent reports; then merge |
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.

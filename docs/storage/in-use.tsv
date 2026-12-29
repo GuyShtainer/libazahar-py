@@ -70,3 +70,4 @@ runs/p39	laz-3900 crash hunter trial (script, start state, rows, shots)	2026-12-
 runs/p40	laz-4000: release 1.13.0, scripts and reports	2026-12-28	the release after 1.13.0 is public
 runs/p41	laz-4100 and its sisters: trials, briefs, lane outputs of roadmap 6	2026-12-29	1.15.0 is public
 .claude/worktrees/47-a	laz-4700 lane	2026-12-29	the lane is merged
+.claude/worktrees/49-a	laz-4900 lane	2026-12-29	the lane is merged
