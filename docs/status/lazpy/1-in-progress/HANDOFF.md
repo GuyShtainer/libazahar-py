@@ -7,7 +7,6 @@ As of: 2026-12-29 21:00 (main loop; v1.14.0 is public, tag on 30c81f78, macOS an
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-4900: GitHub builds the Windows and Linux cores and runs the Windows tests, branch 51-core at d95aa211 | runs 52593185108, 52593188888, 52593187557 | main | all three end |
-| laz-4500: the last Mac gates of the fixed core | runs/p51/fix/gates.sh, logs g-*.log there | main | it prints PASS or FAIL |
 | laz-4500: release tools, scripts (runs/p51/rel) and texts of 1.15.0, new cores and Linux files together for the first time | .claude/worktrees/51-rel | ae64adb45a7eecef7 | runs/p51/rel-report.md is written |
 
 ## Next steps, in order
@@ -16,7 +15,7 @@ Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's t
 2. laz-500: an open ask of a user goes first, if one came in (its item file). None is open now.
 3. laz-4500, laz-4900: the review fixes are merged (fbe2f1d7; runs/p51/fix/report.md). A new patch 0045 is made by hand: runs/p51/core/mkpatch.py would drop its fix.
 4. Core lazpy.9: the Mac one is runs/p51/fix/core9; Windows and Linux come from the runs above, into runs/p51/ci-fix. runs/p51/core9 and runs/p51/ci are from before the fix.
-5. Gates: Mac as above; on the Windows PC runs/p51/pcgate/pcgate.py once, inside the clone check of the release.
+5. Gates: the Mac ones passed 21:12 (runs/p51/fix/g-*.log); on the Windows PC runs/p51/pcgate/pcgate.py once, inside the clone check of the release.
 6. The release of 1.15.0 (laz-4500, laz-4600 part 2, laz-4900 part 2) with the scripts of runs/p51/rel (order in runs/p51/rel-report.md); the `shift` and `moved` test apps go to the PC clone check too. Push and publish without a question once the gates pass, then tell Guy. Delete branch 51-core on GitHub after it.
 7. laz-4300: rebuild the wheel from the 1.15.0 tag, a clean legal audit, then the accounts, TestPyPI, PyPI.
 8. laz-1900: M1, how long a saved state takes on a quiet Mac; nothing waits for it, take it with the next speed run.
