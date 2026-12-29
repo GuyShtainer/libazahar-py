@@ -27,6 +27,7 @@ none yet
 
 ## Lessons and notes
 - Guy 2026-12-29 ~22:05: "Im giving you 1 more expensive agent and 6 more cheap. I want you to use them to push the system libazahar for the mcp 3ds agent to use
-  and learn and test on". So for this work: 2 expensive and 9 cheap agents at once.
-- 2026-12-29 22:10 six fact lanes started (sonnet; parity, home, loop and memory, Old 3DS, newcomer, faults), read-only, reports in `runs/p53/facts/`.
+  and learn and test on". Then: "You in total have now 2 expensive and 12 cheap".
+- 2026-12-29 22:08 six fact lanes started (sonnet; parity, home, loop and memory, Old 3DS, newcomer, faults), read-only, reports in `runs/p53/facts/`.
 - Code changes in 3DS-MCP stay with that project's own session.
+- 2026-12-29 22:09 a seventh fact lane (extras): the four needs that project added.
