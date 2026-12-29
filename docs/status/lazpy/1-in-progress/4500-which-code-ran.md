@@ -16,6 +16,7 @@ Gate G3 of the plan; if it fails, up to 64 named functions per run with today's 
 
 ## Evidence
 none yet
+- 2026-12-29 12:12 step A started: patch 0043 in lane 51-core, in one build with 0044 to 0048.
 
 ## Pointers
 - Plan: `docs/plans/phase-45.md`
