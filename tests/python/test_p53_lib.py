@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from libazahar import ArgumentError, Emulator, GuestError, StateError, _inject, _install, _settings, _split, emulator
+from libazahar import ArgumentError, Emulator, GuestError, StateError, _abi, _inject, _install, _settings, _split, _worker, emulator
 
 
 def bare(**state: Any) -> Emulator:
@@ -150,3 +150,14 @@ def test_free_state_buffers_reaches_the_worker(monkeypatch: pytest.MonkeyPatch, 
     monkeypatch.setattr(emulator, "WorkerClient", lambda *args, **kwargs: seen.update(kwargs))
     bare(_workdir=tmp_path, _env={}, _group=None, _free_state_buffers=True)._new_client()
     assert seen["free_state_buffers"] is True
+
+
+@pytest.mark.parametrize("value, since", [("hold", "lazpy.10"), ("on", "lazpy.4")])
+def test_an_old_core_names_the_version_that_has_the_home_value(monkeypatch: pytest.MonkeyPatch, value: str,
+                                                              since: str) -> None:
+    def refuse(*_: object) -> None:
+        raise _worker.HostCallError(_abi.AZH_E_ARG, "unknown value")
+
+    monkeypatch.setattr(_worker._host, "call", refuse)
+    with pytest.raises(_worker.HostCallError, match=f"citra_lazpy_home needs core {since} or later"):
+        _worker._set_lazpy4_option(None, "citra_lazpy_home", value)

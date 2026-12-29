@@ -78,7 +78,7 @@ LAZPY10_OPTIONS = ("citra_lazpy_stay", "citra_lazpy_3dsx_memory", "citra_lazpy_n
 def _set_lazpy4_option(lib: ctypes.CDLL, key: str, value: str) -> None:
     """One boot option of our core; a core that refuses the key is a NeedsLazpyCore (AZH_E_NEEDS_LAZPY_CORE)."""
     since = "lazpy.9" if key == "citra_lazpy_speedup" else "lazpy.4"
-    if key in LAZPY10_OPTIONS:
+    if key in LAZPY10_OPTIONS or (key, value) == ("citra_lazpy_home", "hold"):
         since = "lazpy.10"
     try:
         _host.call(lib, "azh_set_option", _c_str(key), _c_str(value))
