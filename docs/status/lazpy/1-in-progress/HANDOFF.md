@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-29 08:14 (main loop; v1.13.0 is public, tag on 86105043, core lazpy.8 of v1.10.0, ABI 13, live protocol 11; main has 12)
+As of: 2026-12-29 08:22 (main loop; v1.13.0 is public, tag on 86105043, core lazpy.8 of v1.10.0, ABI 13, live protocol 11; main has 12)
 
 ## Running now
 | What | Where | Agent id | It stops when |
@@ -9,7 +9,8 @@ As of: 2026-12-29 08:14 (main loop; v1.13.0 is public, tag on 86105043, core laz
 | laz-4100: `hunt --map` (41-b part 2); part 1 is on main | brief runs/p41/briefs/41-B.md, worktree 41-b | ab24b9568b4fad1bc | handed back → main reviews, merges, removes the lane |
 | laz-4200, laz-4600: scene player, then gate G2 (430 quiet pieces), then `compare` and `speed` | brief runs/p41/briefs/42-46.md, worktree 42-a | a25514345f2826128 | G2 handed back → main decides command or fallback, sends it on to steps 4 and 5 |
 | laz-4300: package done and proven on the Mac and Windows; left: legal audit on the 1.14.0 files, then Guy's account steps, then TestPyPI | item file | main | the release round of 1.14.0 |
-| laz-4700: Linux on GitHub, the last failure is fixed; second full run on 4e0c683a | worktree 47-a; runs/p41/ci-wait.sh | main | both runs green → merge 47-a, fix docs/status/README.md line 13 if stale, steps C and D of phase 47; red → read the log |
+| laz-4700: the joined main is checked (runs/p41/golden-main.sh, fast.sh), then pushed; GitHub runs test-linux and test-windows on it | main checkout; runs/p41/ci-wait.sh main SHA | main | green → G5 is met; red → read the log. Worktree 47-a is merged and can go |
+| laz-4700: released files for Linux (steps C, D) | brief runs/p41/briefs/47-CD.md, worktree 47-c | af258bcea7d14e712 | handed back → main reviews, pushes the lane, starts its jobs in the order of the report |
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.

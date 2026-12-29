@@ -1006,3 +1006,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-29	laz-4100 the last try, draw list	phase-41	ab8eb517a1cf14c48	sonnet	measure	build	07:53	08:06	0.22	transcript
 2026-12-29	laz-4700 the reference test, laz-4100 decision and brief	phase-47	main	opus	main	build	08:01	08:08	0.12	date
 2026-12-29	laz-4100 part 1: screen rule, test-app keys	phase-41	ab24b9568b4fad1bc	sonnet	build	build	08:09	08:14	0.08	transcript
+2026-12-29	laz-4700 merge and check, briefs of 42-a and 47-c, 41-b part 1 review	phase-47	main	opus	main	process	08:12	08:22	0.17	date
