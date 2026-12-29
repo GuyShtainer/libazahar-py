@@ -1055,3 +1055,12 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-29	release-legal audit of 1.15.0	phase-51	a1334aa959d67db9e	opus	review	process	22:52	22:58	0.10	duration
 2026-12-29	release files staged again, four building lanes started, records	phase-53	main	opus	main	process	22:33	22:59	0.43	date
 2026-12-29	test app keys, compare tool	phase-53	a4b21d8763ae7b72a	sonnet	build	build	22:51	22:59	0.13	duration
+2026-12-29	release-legal audit of 1.15.0, the re-check	phase-52	a1334aa959d67db9e	opus	review	process	23:02	23:03	0.01	duration
+2026-12-29	practice console L1: quiet crashes, errors that name the place	phase-53	affc0b40c1999c904	sonnet	build	build	22:51	23:11	0.33	duration
+2026-12-29	practice console L3: live and command line	phase-53	ac96735b76cfee8c3	sonnet	build	build	22:51	23:26	0.49	duration
+2026-12-29	practice console L2: reboot, faults, picture	phase-53	a7880ed1d28dc22cc	sonnet	build	build	22:51	23:36	0.66	duration
+2026-12-29	core patches: less memory per copy	phase-53	a07685d65c149382b	sonnet	build	build	23:02	23:39	0.61	duration
+2026-12-29	core patches: an app's end, HOME held, network switch	phase-53	a696397dab7a5e183	sonnet	build	build	23:12	23:52	0.66	duration
+2026-12-29	guide for agents, the test app's ZL and ZR key	phase-53	a4b21d8763ae7b72a	sonnet	build	build	23:37	23:52	0.24	duration
+2026-12-29	practice console L1, second part: app ended, app crashed	phase-53	affc0b40c1999c904	sonnet	build	build	23:52	23:57	0.08	duration
+2026-12-29	release 1.15.0: installs, the wait for GitHub, publishing; joining the lanes; New 3DS numbers	phase-53	main	opus	main	process	22:59	23:59	1.00	date

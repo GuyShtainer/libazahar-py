@@ -29,6 +29,7 @@ One plain setting for the console: the Old 3DS has 2 cores and less memory; the 
 - 2026-12-29 12:54 step C2 done on the Mac: fast mode 0.3333 of the ticks, also after a load and in a fresh process, option off equals lazpy.8 (0045); a thread on core 2 as Old gets 0xD8E007FD and the app runs its 60 frames (0046; the part for an app header has no test); HOME and back without video memory mapped works (0047); 4 runs of five loads with the cube map pass, lazpy.8 died in its one run (0048). Merged as core lazpy.9; not run on Windows yet. Step D: lane 51-py.
 - 2026-12-29 13:14 step D merged (69f29ac8): `speedup` in Python, `run`, `states`, `speed` and the library; M4 green, its planted fault (option never sent) red. The command line options have no test of their own; `live` has none.
 - 2026-12-29 21:08 the review's finding 1 is fixed and merged (fbe2f1d7, patch 0045): with speedup on, a loop of one or two ticks hung the old core (HostTimeout after 10 s) and returns 30 frames on the new Mac core; the 3D scene at 100 % is unchanged, cycles and picture.
+- 2026-12-30 00:05 part 2 is public in v1.15.0 (tag on 4cb6d276, 2026-12-30 00:04). The numbers of a real New 3DS are laz-5400.
 
 ## Pointers
 - Plan: `docs/plans/phase-49.md`

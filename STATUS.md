@@ -1,6 +1,6 @@
 # libazahar-py status
 
-As of 2026-12-29. v1.14.0 is the published release (laz-5000); v1.15.0 is in preparation, not published yet (laz-5200). The 1.6.0 items below are
+As of 2026-12-29. v1.15.0 is the published release (laz-5200). The 1.6.0 items below are
 the phase 15 and 16 work (laz-1500, laz-1600). The 1.5.0 items are
 the phase 10 to 13 work (laz-1000 to laz-1300); the 1.4.0 lines (phase 9, laz-901 to laz-912) stay below. The lines for
 v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the Python layer are as in v1.2.0; the items new in 1.3.0
@@ -11,11 +11,12 @@ about 1.15.0, 1.14.0, 1.13.0, 1.12.0, 1.11.0, 1.10.0, 1.9.0, 1.8.0 and 1.7.0; th
 
 ## New in 1.15.0
 
-In preparation (laz-5200; core lazpy.9 on all three systems, host ABI 14, live protocol 12).
+Published in v1.15.0 (laz-5200; core lazpy.9 on all three systems, host ABI 14, live protocol 12).
 `docs/release-notes/v1.15.0.md` says for each part what ran, on which system, and what did not.
 - Which of an app's code ran, busy ticks, and the New 3DS's fast mode.
 - Three faults are fixed: the crash after loading a state with a cube map texture, a thread on core 2 or 3 of an Old 3DS, and
   HOME without video memory mapping.
+- Checked on the release files: a fresh install on a Mac; on a Windows PC the full suite, 2251 passed and none failed (two pool tests are left out there); a state saved by 1.14.0 loads on both; then installed from GitHub on both.
 - Not tried: a real 3DS.
 
 ## New in 1.14.0

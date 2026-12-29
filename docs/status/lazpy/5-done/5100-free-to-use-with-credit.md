@@ -22,6 +22,7 @@ A short part near the top of the README says both things, with a credit line rea
 - 2026-12-29: ip-legal: credit wording fine, no added condition; its README changes are in (what passing it on asks, scripts that import it,
   the cores, homebrew).
 - Open: "Cite this repository" shows on GitHub only after the push with 1.15.0; look at it then.
+- 2026-12-30 00:05 public in v1.15.0 (tag on 4cb6d276, 2026-12-30 00:04); GitHub shows "Cite this repository" on the project page.
 
 ## Pointers
 - Plan section: none, a text change; README.md "Licence and credits"

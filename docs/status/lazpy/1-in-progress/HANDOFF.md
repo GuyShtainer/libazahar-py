@@ -1,35 +1,33 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-29 22:59 (main loop; v1.14.0 is public, tag on 30c81f78, macOS and Windows cores lazpy.8 of v1.10.0, ABI 13, live protocol 12)
+As of: 2026-12-30 00:10 (main loop; v1.15.0 is public, tag on 4cb6d276, cores lazpy.9, ABI 14)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5200: release 1.15.0 | main checkout, on branch release-1.15.0 | main | it is public |
-| laz-5300 L1: quiet crashes, errors that name the place | worktree 53-l1 | affc0b40c1999c904 | its report; then merge --squash |
-| laz-5300 L2: reboot, faults, picture | worktree 53-l2 | a7880ed1d28dc22cc | its report |
-| laz-5300 L3: live and command line | worktree 53-l3 | ac96735b76cfee8c3 | its report; A9 needs L2 |
+| laz-5300 L2, second part: app events, HOME held, network switch in Python | worktree 53-l2, branch 53-l2b | a7880ed1d28dc22cc | its report; then into 53-int |
+| laz-5300: trial core builds for Windows and Linux | GitHub, branch core-lazpy10-rc | main | both runs end |
 
 ## Next steps, in order
-1. laz-5200: the order is in runs/p51/rel-report.md, "Order of commands". Steps 0 to 5 are done; the first legal audit (`runs/p51/audit.md`) asked for other wording in the
-   records. Now: stage.sh, pre.sh, installs.sh, the audit's re-check, push p2, ci-gate.sh (both test workflows on HEAD), release-all.sh, steps 9 and 10. Guy's yes to push and
-   publish stands for this project: main writes the word files itself and never asks.
-2. laz-5300: L4 steps 1 to 3 are done (53-l4 at 06d3c3fe, agent a4b21d8763ae7b72a goes on with the guide once L1 to L3 are in). K1 (brief `runs/p53/briefs/K1.md`, sonnet) when no install runs; K2 after K1's clone is ready; slice A after L1 to L4 are merged.
-3. After the release: laz-5100 (see that GitHub shows "Cite this repository", close it), close laz-4500, 4600, 4900; delete the branches 51-core,
-   51-fd-diag and release-1.15.0 on GitHub.
-4. laz-5300: compare the Old model with a real console once its numbers are in (`runs/p53/facts/measure-ask.md`); more in `runs/p53/private-notes.md`.
+1. laz-5300: join 53-l2b on 53-int (`git diff --binary 6576d515 53-l2b | git apply --index --3way`), then L3's second part (agent ac96735b76cfee8c3): command
+   line and live verbs for events, resume, close-app, net, --stay, --home hold, --net, --app-memory; also live inject before the first frame is refused, a help
+   row for turning the short start text off, a clear text for backtrace() right after a reboot.
+2. L4 (a4b21d8763ae7b72a): the guide's part for lazpy.10; the test app's jump key without a HOME Menu.
+3. A newcomer test, one opus as-built review, then the core is frozen (version, NOTICES, pins, three builds), the full suite once, the legal audit, release 1.16.0.
+   Guy's yes to push and publish stands for this project: main writes the word files itself and never asks.
+4. Compare the Old model with a real Old 3DS when its file is there (`runs/p53/measured/`); then the plan of laz-5400.
 5. laz-4300: rebuild the wheel from the 1.15.0 tag, a clean legal audit, then the accounts, TestPyPI, PyPI.
-6. laz-1900: M1, how long a saved state takes on a quiet Mac; nothing waits for it, take it with the next speed run.
-Notes: patch 0045 has a part made by hand, runs/p51/core/mkpatch.py would drop it. The Mac gates of the fixed core passed 21:12 (runs/p51/fix/g-*.log).
+6. laz-1900: M1, how long a saved state takes on a quiet Mac; with the next speed run.
 
 ## Waiting on Guy (only what blocks a step above)
+- Two presses on the Old 3DS to start the measuring app (the console project has the steps).
 - PyPI and TestPyPI accounts and a few GitHub clicks, about 15 minutes; it holds back only pip install. The steps: `docs/plans/phase-43.md` section 4, to be sent with the RealSteps skill.
 
 ## Pointers
-- Items: docs/status/lazpy/1-in-progress/; notes and review nits left over: runs/p50/notes.md; the last release: docs/status/lazpy/5-done/5000-release-1-14-0.md and runs/p50 (scripts); a fault in a release: docs/plans/phase-27.md section 8, "After publishing"
-- Core gates: runs/p51/core/report.md, run.sh and gate.py there (they use worktree 51-core and the ABI 13 host in runs/p50/gh-mac: keep both until step 5 is done). Python side: runs/p51/py/report.md
+- Plan `docs/plans/phase-53.md`; briefs `runs/p53/briefs/`; reports `runs/p53/53-*/report.md`; core candidate `runs/p53/cores/lazpy10-rc1.dylib`
+- The last release: `docs/status/lazpy/5-done/5200-release-1-15-0.md`, scripts in runs/p51/rel; a fault in a release: `docs/plans/phase-27.md` section 8
 - Shared with other projects: build-core/ here and C:/lazpy on the PC hold lazpy.5 (C:/lazpy/STAMP.json); tell the other sessions before any change.
-- On the PC stay: D:/lazpy/p50/gh (the published 1.14.0, for the next release's state check), D:/lazpy/p32/fixture-v1.10.0 and fixture-v1.9.0, C:/lazpy/deploy-*. To clear there: D:/lazpy/p40/gh, D:/lazpy/p50/clone, D:/lazpy/p8/p51-red.
-- To clear with ClearCache once the fix lane is done: runs/p51/core/tmp. The release leftovers of 1.14.0 were cleared 2026-12-29 21:0x; the scripts that sat in them are in runs/p50/keep-scripts, notes in runs/p41/keep.
+- On the PC stay: the published 1.15.0 of the install check (the next release's state check), D:/lazpy/p32/fixture-v1.10.0 and fixture-v1.9.0, C:/lazpy/deploy-*. To clear there: D:/lazpy/p40/gh, D:/lazpy/p50, D:/lazpy/p8/p51-red.
+- To clear with ClearCache: runs/p51/core/tmp, the leftovers of runs/p53/53-k1, the worktrees of lanes that are taken in, worktrees rel51 and 51-core.
 - Rules: docs/map/rules.md; commands: docs/map/runners.md; storage: docs/storage/README.md

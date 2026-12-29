@@ -18,7 +18,10 @@ Set by the plan (phase-53.md in docs/plans). The proof asked for by that project
 version, then its run on three. An emulator pass is never a hardware pass.
 
 ## Evidence
-none yet
+- 2026-12-29 23:52 wave 1 is built and joined on branch 53-int: quiet crashes that name the place, reboot, faults on request, `live` and the command line, the guide for agents (docs/AGENTS.md on that branch), core patches 0049 to 0058 (0052 dropped). Joined check on core lazpy.9: 2018 fast tests passed, the live tests green after the test apps were built. Reports `runs/p53/53-*/report.md`.
+- 2026-12-29 23:39 memory per copy, fresh / from a state / after 3 saves: 615 / 483 / 753 MB against 2234 / 2238 / 2257 on lazpy.9 (Mac).
+- 2026-12-29 23:52 the first half was given to the console project to try (branch 53-guide). 23:54 trial builds of the core candidate for Windows and Linux started on GitHub (branch core-lazpy10-rc).
+- 2026-12-29 23:57 wave 2, L1: a run ends as app_ended or app_crashed when the app stays loaded (`runs/p53/53-l1/report2.md`).
 
 ## Pointers
 - Its needs, in its order: `runs/p53/facts/mcp-needs.md`; facts for the plan: `runs/p53/facts/`
@@ -49,3 +52,6 @@ none yet
 - 2026-12-29 22:50 Rev 2 of the plan and six lane briefs (`runs/p53/briefs/`) are in; every review point taken but one part of S11. Wave 1, all sonnet, from the release branch:
   53-l1 affc0b40c1999c904 (ABI 15 is c5bafa67), 53-l4 a4b21d8763ae7b72a (test app keys 4ee0ad9e), 53-l2 a7880ed1d28dc22cc, 53-l3 ac96735b76cfee8c3. K1 starts when the release's
   installs are done (its first core build takes 27 min), K2 after K1's clone. Lanes are taken in with `git merge --squash`: they stand on commits that are not in the branch any more.
+- Decisions: `free_state_buffers` stays off by default (saving and loading +23 %, limit 10 %; without it 865 MB per copy, about 1735 from a state); a backtrace at a debug stop keeps the stopped thread; the card's read-only switch has no live verb; the core is frozen once, after wave 2 and the opus review.
+- `make testapp-files` needs LAZ_MAKEROM and the devkitARM PATH. Two pytest runs side by side overwrite each other's list of failed tests (`-p no:cacheprovider`). A test module that names signal.SIGBUS does not load on Windows.
+- A brief says: do not end your turn before the commit and the report exist.

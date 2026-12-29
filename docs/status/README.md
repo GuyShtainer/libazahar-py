@@ -34,13 +34,8 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - in-progress: `docs/status/lazpy/1-in-progress/500-phase-5-user-asks.md`
 - in-progress: `docs/status/lazpy/1-in-progress/1900-phase-19-measure-first.md`
 - in-progress: `docs/status/lazpy/1-in-progress/4300-pip-install.md`
-- in-progress: `docs/status/lazpy/1-in-progress/4500-which-code-ran.md`
-- in-progress: `docs/status/lazpy/1-in-progress/4600-speed-watch.md`
-- in-progress: `docs/status/lazpy/1-in-progress/4900-old-and-new-3ds.md`
-- in-progress: `docs/status/lazpy/1-in-progress/5100-free-to-use-with-credit.md`
-- in-progress: `docs/status/lazpy/1-in-progress/5200-release-1-15-0.md`
 - in-progress: `docs/status/lazpy/1-in-progress/5300-practice-console.md`
-- files: 0 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 163 in `5-done/`, 0 in `6-parked/`
+- files: 0 in `3-waiting-on-guy/`, 2 in `4-not-started/`, 168 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)

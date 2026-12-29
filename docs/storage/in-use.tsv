@@ -83,3 +83,7 @@ runs/d-pytest	test or example output, made again by each run	2026-12-29	never (m
 .claude/worktrees/53-l2	laz-5300: building lane L2	2026-12-29	its branch is taken in
 .claude/worktrees/53-l3	laz-5300: building lane L3	2026-12-29	its branch is taken in
 .claude/worktrees/53-l4	laz-5300: building lane L4	2026-12-29	its branch is taken in
+.claude/worktrees/53-int	laz-5300: the joined practice console	2026-12-29	it is merged into main
+.claude/worktrees/53-guide	laz-5300: the first half, tried by the console project	2026-12-29	1.16.0 is public
+.claude/worktrees/53-k1	laz-5300: core lane K1	2026-12-29	its patches are taken in
+.claude/worktrees/53-k2	laz-5300: core lane K2	2026-12-29	its patches are taken in
