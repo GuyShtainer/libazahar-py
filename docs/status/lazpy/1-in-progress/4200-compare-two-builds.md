@@ -17,7 +17,7 @@ Gate G2 of the plan (430 pieces, no false report, the planted change found), the
 ## Evidence
 - 2026-12-29 08:14 lane 42-a starts: the scene player, then gate G2 (brief runs/p41/briefs/42-46.md).
 - 2026-12-29 09:31 gate G2, measured on core lazpy.8, limits not changed. Loud passed: `shift` 0 of 3 reported, `moved` 3 of 3, first differing frame 1. **Quiet missed**: 432 pieces, 18 differed, 2 came and went, 16 reported. First app 0 of 216; the port 16 of 216, which is 60 % per run of 12 pieces.
-- 2026-12-29 09:38 decision: **the fallback of plan section 4**. `compare` gives no verdict and always exits 0; it plays each library state's own steps and `--steps` files on both builds and shows them side by side, most differing cells first, titled "look at these", with the counters.
+- 2026-12-29 09:36 decision: **the fallback of plan section 4**. `compare` gives no verdict and always exits 0; it plays each library state's own steps and `--steps` files on both builds and shows them side by side, most differing cells first, titled "look at these", with the counters.
 
 ## Pointers
 - Plan: `docs/plans/phase-42.md`
