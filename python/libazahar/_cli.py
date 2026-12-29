@@ -1,5 +1,5 @@
-"""The command line: ``python -m libazahar`` with ``doctor``, ``run``, ``info``, ``make-test-tag``, ``live``
-and ``states``
+"""The command line: ``python -m libazahar`` with ``doctor``, ``run``, ``info``, ``make-test-tag``, ``fetch``,
+``live`` and ``states``
 (docs/USING.md sections 2a and 2b).
 
 Standard library only. Exit codes follow the table in USING section 3: 0 ok, 1 a failed check, 2 bad usage or
@@ -753,7 +753,8 @@ def _check_core() -> Tuple[str, bool]:
 
 def _check_boot() -> Tuple[List[str], bool, bool]:
     """Boot the test app for 60 frames; returns the report lines, whether it worked, and whether it was skipped."""
-    app = _paths.repo_root() / "build" / "testapp.3dsx"
+    folder = _paths.repo_root() / "build" if _paths.in_checkout() else _paths.fetched_dir()
+    app = folder / "testapp.3dsx"
     if not app.is_file():
         return ["skipped (no test app at " + str(app) + ")", "vulkan: unknown"], True, True
     workdir = Path(tempfile.mkdtemp(prefix="libazahar-doctor-"))
@@ -849,7 +850,7 @@ def build_parser() -> argparse.ArgumentParser:
     """The argument parser of every command."""
     parser = argparse.ArgumentParser(prog="python -m libazahar", description="A headless, scriptable Azahar (docs/USING.md).")
     parser.add_argument("--version", action="version", version=f"libazahar {__version__}")
-    sub = parser.add_subparsers(dest="command", required=True, metavar="{doctor,run,info,make-test-tag,live,states}")
+    sub = parser.add_subparsers(dest="command", required=True, metavar="{doctor,run,info,make-test-tag,fetch,live,states}")
     sub.add_parser("doctor", help="check the host, the core, the slots and a 60-frame boot of the test app",
                    description="Print the OS, Python, host and core, the slots in use and a 60-frame boot of the test app. "
                                "Exit 0 when every part works, else 1.")
@@ -940,7 +941,8 @@ def build_parser() -> argparse.ArgumentParser:
                      help="copy SRC to SD path REL, replacing the seed's file (repeatable)")
     run.add_argument("--sd-link", action="append", default=[], metavar="SRC=REL",
                      help="clone or hard-link SRC to SD path REL (repeatable)")
-    from . import _hunt_cli, _library_cli, live
+    from . import _fetch, _hunt_cli, _library_cli, live
+    _fetch.add_parser(sub)
     live.add_parser(sub)
     _library_cli.add_parser(sub)
     _hunt_cli.add_parser(sub)
@@ -981,6 +983,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.command == "hunt":
         from . import _hunt_cli
         return _hunt_cli.command_hunt(args)
+    if args.command == "fetch":
+        from . import _fetch
+        return _fetch.command_fetch(args)
     if args.command == "info":
         return command_info(args)
     if args.command == "make-test-tag":

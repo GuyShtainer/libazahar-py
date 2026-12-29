@@ -94,6 +94,24 @@ shells.
 
 ## Install
 
+### With pip, without a checkout (from 1.14.0)
+
+From 1.14.0 you can install the package with pip, on macOS 15 or later on Apple silicon or on Windows x64, with Python
+3.10 or newer. You need no clone and no compiler. Use a virtual environment.
+
+```sh
+pip install libazahar-py
+python -m libazahar fetch --testapp     # once: downloads the emulator files of this version and the test app
+python -m libazahar doctor              # the last line reads "doctor: ok"
+```
+
+The package holds no binary. `fetch` downloads the host, our core and (on macOS) MoltenVK from their releases, checks each
+file's size and sha256, and puts them in your user cache folder, about 69 MB of downloads on macOS and 15 MB on Windows.
+It prints where the licences and the source are. Nothing is downloaded at any other time. No Linux file is released:
+build from source. The [guide](https://github.com/GuyShtainer/libazahar-py/blob/main/docs/USING.md#1-install) says more. The routes below work from a clone.
+
+### From a clone
+
 1. `git clone https://github.com/GuyShtainer/libazahar-py && cd libazahar-py`
 2. Run these commands from the repository folder:
 
@@ -101,7 +119,7 @@ shells.
 ```sh
 sh tools/fetch.sh --moltenvk --headers --lazpy-core --testapp   # MoltenVK, headers, our core, the test app (sha256-pinned)
 make                                                            # build/libazhost.dylib and build/azhost
-python3 -m venv .venv && .venv/bin/pip install -e .             # the Python layer (editable install only)
+python3 -m venv .venv && .venv/bin/pip install -e .             # the Python layer (from the repository)
 .venv/bin/python examples/quickstart.py                         # prints "quickstart ok" (on our core, the default)
 ```
 
@@ -124,7 +142,7 @@ macOS 15 or later on Apple silicon, from the repository folder:
 <!-- docs_check: steps-nocc -->
 ```sh
 sh tools/fetch.sh --moltenvk --host --lazpy-core --testapp      # MoltenVK, the prebuilt host, our core, the test app (sha256-pinned)
-python3 -m venv .venv && .venv/bin/pip install -e .             # the Python layer (editable install only)
+python3 -m venv .venv && .venv/bin/pip install -e .             # the Python layer (from the repository)
 .venv/bin/python examples/quickstart.py                         # prints "quickstart ok" (on our core, the default)
 ```
 
@@ -134,7 +152,7 @@ Windows x64, in a shell that has `sh`, `curl` and `unzip` (the MSYS2 MINGW64 she
 <!-- docs_check: steps-nocc-win -->
 ```sh
 sh tools/fetch.sh --host --lazpy-core --testapp                 # the prebuilt host, the Windows core, the test app (sha256-pinned)
-python -m venv .venv && .venv/Scripts/pip install -e .          # the Python layer (editable install only)
+python -m venv .venv && .venv/Scripts/pip install -e .          # the Python layer (from the repository)
 .venv/Scripts/python examples/quickstart.py                     # prints "quickstart ok"
 ```
 
@@ -150,7 +168,7 @@ pacman -S --needed git make zip unzip curl mingw-w64-x86_64-gcc mingw-w64-x86_64
 cd /c/src && git clone https://github.com/GuyShtainer/libazahar-py && cd libazahar-py
 sh tools/fetch.sh                                               # the libretro headers, the Windows core, the test app (sha256-pinned)
 make                                                            # build/libazhost.dll and build/azhost.exe
-python -m venv .venv && .venv/Scripts/pip install -e .          # the Python layer (editable install only)
+python -m venv .venv && .venv/Scripts/pip install -e .          # the Python layer (from the repository)
 .venv/Scripts/python examples/quickstart.py                     # prints "quickstart ok"
 ```
 
@@ -212,12 +230,12 @@ puts our core). After building it yourself, set `LAZ_CORE=build-core/azahar_lazp
 
 ## Docs
 
-- [STATUS.md](STATUS.md): what works, what does not, what was dropped
-- [docs/USING.md](docs/USING.md): the Python guide
-- [docs/HOST-API.md](docs/HOST-API.md): the C library and the `azhost` command
-- [examples/README.md](examples/README.md): three runnable examples
-- [core/README.md](core/README.md): our patched core, its patches and its build
-- [NOTICES.md](NOTICES.md): every component in the core
+- [STATUS.md](https://github.com/GuyShtainer/libazahar-py/blob/main/STATUS.md): what works, what does not, what was dropped
+- [docs/USING.md](https://github.com/GuyShtainer/libazahar-py/blob/main/docs/USING.md): the Python guide
+- [docs/HOST-API.md](https://github.com/GuyShtainer/libazahar-py/blob/main/docs/HOST-API.md): the C library and the `azhost` command
+- [examples/README.md](https://github.com/GuyShtainer/libazahar-py/blob/main/examples/README.md): three runnable examples
+- [core/README.md](https://github.com/GuyShtainer/libazahar-py/blob/main/core/README.md): our patched core, its patches and its build
+- [NOTICES.md](https://github.com/GuyShtainer/libazahar-py/blob/main/NOTICES.md): every component in the core
 
 ## Licence and credits
 

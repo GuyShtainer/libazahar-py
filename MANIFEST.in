@@ -1,0 +1,3 @@
+# setuptools puts tests/test*.py into an sdist by itself; the sdist holds the package only
+prune tests
+exclude MANIFEST.in
