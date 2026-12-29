@@ -1,6 +1,6 @@
 # libazahar-py
 
-A headless host for Azahar's 3DS libretro core on macOS arm64 and Windows x64 (Linux x86-64: built from source, see Status), plus a Python layer: no window, several copies at
+A headless host for Azahar's 3DS libretro core on macOS arm64, Windows x64 and Linux x86-64 (Linux: proven only in CI on software Vulkan, see Status), plus a Python layer: no window, several copies at
 once, buttons and touch, screenshots, savestates, and guest memory on our own core. It is for automated tests of 3DS
 homebrew, and it is named after libmgba-py. Short text steps (`press A; wait 30`) drive it from Python or the command
 line, and a big game file can stay outside the saved states (`examples/steps_and_states.py`).
@@ -49,9 +49,12 @@ Server 2025 for the build, the fast tests and a load test of the core, and since
 Vulkan driver (best effort). Windows 11 and AMD and Intel GPUs are untested.
 You build the host yourself in MSYS2, or take the prebuilt one ("No compiler" below); the core comes from the release. A GPU driver with Vulkan is required.
 
-**Linux x86-64: built and tested in CI only**, on Ubuntu 24.04 with software Vulkan. Other distributions and real GPUs are
-not tested, and neither are the camera, NFC tags, local wireless and several copies at once there. No Linux file is released: you
-build the core (`tools/build-core-linux.sh`) and the host (`make`). Linux is new in 1.6.0; v1.5.0 does not build there.
+**Linux x86-64: proven in CI only**, on GitHub's machines with software Vulkan. From 1.14.0 the release has a Linux core
+and host, and `fetch` downloads them. They need glibc 2.39 or newer (Ubuntu 24.04, Debian 13), the system's Vulkan loader
+(`apt install libvulkan1` or `dnf install vulkan-loader`) and a Vulkan driver. What is not proven:
+never run on a real graphics card or its driver (NVIDIA, AMD, Intel) on Linux; not run on a Linux desktop, on ARM Linux,
+or in WSL; states and picture sums were compared only on software Vulkan. The camera, NFC tags, local wireless and several
+copies at once are not tested there. Linux is new in 1.6.0 (from source); v1.5.0 does not build there.
 
 ## Measured numbers
 
@@ -96,8 +99,8 @@ shells.
 
 ### With pip, without a checkout (from 1.14.0)
 
-From 1.14.0 you can install the package with pip, on macOS 15 or later on Apple silicon or on Windows x64, with Python
-3.10 or newer. You need no clone and no compiler. Use a virtual environment.
+From 1.14.0 you can install the package with pip, on macOS 15 or later on Apple silicon, on Windows x64 or on Linux x86-64
+(see Status), with Python 3.10 or newer. You need no clone and no compiler. Use a virtual environment.
 
 ```sh
 pip install libazahar-py
@@ -107,8 +110,8 @@ python -m libazahar doctor              # the last line reads "doctor: ok"
 
 The package holds no binary. `fetch` downloads the host, our core and (on macOS) MoltenVK from their releases, checks each
 file's size and sha256, and puts them in your user cache folder, about 69 MB of downloads on macOS and 15 MB on Windows.
-It prints where the licences and the source are. Nothing is downloaded at any other time. No Linux file is released:
-build from source. The [guide](https://github.com/GuyShtainer/libazahar-py/blob/main/docs/USING.md#1-install) says more. The routes below work from a clone.
+It prints where the licences and the source are. Nothing is downloaded at any other time. The Linux files are
+proven in CI on software Vulkan only (see Status). The [guide](https://github.com/GuyShtainer/libazahar-py/blob/main/docs/USING.md#1-install) says more. The routes below work from a clone.
 
 ### From a clone
 
@@ -239,7 +242,7 @@ puts our core). After building it yourself, set `LAZ_CORE=build-core/azahar_lazp
 
 ## Licence and credits
 
-libazahar-py is GPLv3 (`LICENSE`). Azahar (GPLv2 or later) is by the Azahar and Citra teams. Our patched core binaries (macOS and Windows) are
+libazahar-py is GPLv3 (`LICENSE`). Azahar (GPLv2 or later) is by the Azahar and Citra teams. Our patched core binaries (macOS, Windows and Linux) are
 distributed under GPLv3, with their complete source on the release page. MoltenVK (Apache-2.0) is downloaded by
 `fetch.sh` from its upstream, never included; the libretro headers are MIT. `NOTICES.md` lists every component in the
 core. The idea and the name come from libmgba-py.
