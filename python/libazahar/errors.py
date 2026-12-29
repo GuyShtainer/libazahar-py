@@ -124,11 +124,13 @@ class HostCrashed(LibAzaharError):
     """The worker process died (a signal gives a negative return code)."""
 
     def __init__(self, returncode: int, signal_number: Optional[int], message: Optional[str] = None,
-                 log_tail: str = "", err_tail: str = "") -> None:
+                 log_tail: str = "", err_tail: str = "", hint: str = "") -> None:
         how = f"signal {signal_number}" if signal_number else f"exit code {returncode}"
         text = f"the worker died ({how})"
         if message:
             text += f"; last guest message: {message}"
+        if hint:
+            text += f"\n{hint}"
         if log_tail:
             text += f"\n--- host.log tail ---\n{log_tail}"
         if err_tail:
@@ -139,9 +141,11 @@ class HostCrashed(LibAzaharError):
         self.message = message
         self.log_tail = log_tail
         self.err_tail = err_tail
+        self.hint = hint
 
     def __reduce__(self):  # type: ignore[no-untyped-def]
-        return (HostCrashed, (self.returncode, self.signal, self.message, self.log_tail, self.err_tail), _state(self))
+        return (HostCrashed, (self.returncode, self.signal, self.message, self.log_tail, self.err_tail, self.hint),
+                _state(self))
 
     @staticmethod
     def signal_name(number: Optional[int]) -> str:

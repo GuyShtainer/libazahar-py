@@ -75,6 +75,8 @@ class WorkerClient:
     the caller already holds: the worker inherits it the same way, and this class never releases the caller's copy, on
     success or on failure (the caller may boot a second worker on it)."""
 
+    crash_hint = ""             # a sentence the emulator adds to HostCrashed, once it knows the console
+
     def __init__(self, workdir: Path, map_path: Path, log_path: Path, env: Dict[str, str],
                  argv: Optional[Callable[[int], List[str]]] = None,
                  slot: "Union[bool, _slots.Slot, None]" = None) -> None:
@@ -342,7 +344,7 @@ class WorkerClient:
         if code == _abi.AZH_EXIT_GUEST_ERROR:
             raise GuestError(message or "the guest stopped with a fatal error")
         number = -code if code < 0 else None        # Windows: always None (the code is unsigned, e.g. 0xC0000005)
-        raise HostCrashed(code, number, message, tail_lines(self.log_path), tail_lines(self.err_path))
+        raise HostCrashed(code, number, message, tail_lines(self.log_path), tail_lines(self.err_path), self.crash_hint)
 
     # ---- close ----
     def close(self, timeout: float = 30.0) -> None:
