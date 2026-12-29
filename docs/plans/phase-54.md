@@ -88,7 +88,7 @@ A write waits by `SleepClientThread`, never `RunAsync`, whose callback cannot be
 The picture is made at once, as today; only the "finished" signal comes later, through the delayed signal that exists and is saved (`gsp_gpu.cpp:517-525`, `:1069`). libctru sends up to three commands without waiting, and here each would run from "now", so a frame would last as long as its longest command and a copy would
 finish before the draw it follows. The console works **one after another**: a clear is a fill (0.18 ms) and a copy (0.53); measured 0.738 ms at 268 MHz and 0.535 at 804 (0.12 and 0.37), the sum both times, not the longest [M]. The rule:
 - **a signal is pending:** due = the latest due time of a pending drawing signal + cost;
-- **none is pending:** due = now + cost - the call time above, never before now. The call time is taken off **once per chain**: commands sent while another runs hide theirs in the wait.
+- **none is pending:** due = now + cost - the call time, never before now. (Built with 7,731 and 2,574 ticks, a GX call to its signal as the test app measures it, not the 23,243 and 12,557 above: with those a clear came out 15.2 % short.) The call time is taken off **once per chain**: commands sent while another runs hide theirs in the wait.
 
 The latest due time is read from the timing queue, which is saved: a small reader beside our `IsEventScheduled` (`S/core/core_timing.cpp:126-135`), over all timers. Nothing new is stored.
 
@@ -171,7 +171,7 @@ Step 3 gets **one dev core build and one fix round** (a second build of the same
 | S1 | limits refuse with the console's codes; closing and ending give back; failed creations cost nothing; core 1 refused, then allowed; 0 refused; services; clock | `.3dsx`, `limits=1 core1=1 svcinfo=1`, strict, New | 31, 32, 8, 8 and threads up to 32 in all, the same at the second count; codes of section 1; `qtm:u`, `ac:u` yes, `laz:none` no; 268 and 0 | lazpy.10; fault: one `Release` left out |
 | S2 | the Old model's answers | the same, Old | as S1, but `qtm:u` no and 0xD0406401; clock call 0xF8C007F4 | lazpy.10 |
 | S3 | an installed program starts at 0, not 25; the fast clock is told | the test app packed as a title (as `test_p53_core2_events.py` does), `core1=1 svcinfo=1`, strict, speedup | 0; after asking 804 and 1 | lazpy.10 |
-| S4 | without `strict` all answers are today's | S1's input, no setting | every word equal to lazpy.10's | fault: `strict` on by default |
+| S4 | without `strict` all answers are today's | S1's input, no setting | every word equal to lazpy.10's but the two of the leak that 5.1 always fixes: threads in use 3 (was 43), semaphores 0 (was 40) | fault: `strict` on by default |
 | **K-C** | **`test_p54_sd.py`, 4 boots** | | | |
 | C1 | SD times; a 0-byte write returns; a refused write costs nothing; `stat` pays once | `sdtime=1`, `times="sd"` | each row within 5 % of the model in 5.3; the app gets to its end | lazpy.10; fault: wait of 0 |
 | C2 | two runs are equal | C1 again | all words equal | fault: host time added |

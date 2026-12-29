@@ -1,13 +1,12 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-30 01:34 (main loop; v1.15.0 is public, tag on 4cb6d276, cores lazpy.9; branch release-1.16.0 checked out here, core lazpy.10, ABI 15)
+As of: 2026-12-30 01:52 (main loop; v1.15.0 is public, tag on 4cb6d276, cores lazpy.9; branch release-1.16.0 checked out here, core lazpy.10, ABI 15)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-5500: release 1.16.0, all local parts done; the push of branch release-1.16.0 was refused by the permission check | this folder | main | 1.16.0 is public |
-| laz-5400: core lane, patches 0059 to 0063 | worktree 54-k, brief runs/p54/briefs/K.md | add8bdde29b04d2c9 | batches K-S, K-C, K-D pass, or drawing is dropped |
 | laz-5400: test app keys, library, tests, guide | worktree 54-l, brief runs/p54/briefs/L.md | a1f80a56c3ef363f9 | its tests pass on the dev core |
 
 ## Next steps, in order

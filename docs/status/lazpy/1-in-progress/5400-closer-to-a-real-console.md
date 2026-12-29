@@ -21,6 +21,8 @@ so a test can pass here and fail there. This phase takes those away, and offers 
   service question too; refusals first and able to ship alone, then SD card times, drawing times last with a stop rule; ticks in whole numbers.
 
 - 2026-12-30 01:32 Rev 2 is the approved plan, `docs/plans/phase-54.md`; lanes 54-k (core) and 54-l (library, test app, guide) build it from release-1.16.0, sonnet.
+- 2026-12-30 01:50 core lane done (54-k, d26ed87f; `runs/p54/report-k.md`): refusals, SD card times and drawing times all pass on the dev core, each seen red first;
+  drawing stays (clear, triangle, call and queued rows within 15 % of the console after the one fix round). Not run: the long-run equality on the frozen core.
 
 ## Pointers
 - Comparison: `runs/p53/measured/FINDINGS.md`; every row: `compare-new.txt` beside it
