@@ -1,14 +1,14 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-29 09:39 (main loop; v1.13.0 is public, tag on 86105043, core lazpy.8 of v1.10.0, ABI 13, live protocol 11; main has 12)
+As of: 2026-12-29 09:59 (main loop; v1.13.0 is public, tag on 86105043, core lazpy.8 of v1.10.0, ABI 13, live protocol 11; main has 12)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-4200, laz-4600: gate G2 missed on Quiet, so `compare` without a verdict (plan 42 section 4, fallback), then speed watch part 1 | brief runs/p41/briefs/42-46.md, report runs/p41/42-a-report.md, worktree 42-a | a25514345f2826128 | lane handed back green → main merges, then the as-built review |
 | laz-4300: package done and proven on the Mac and Windows; left: legal audit on the 1.14.0 files, then Guy's account steps, then TestPyPI | item file | main | the release round of 1.14.0 |
-| laz-4700: G5 and G6 are met; a second test-linux run with the hunter, map and call log tests | run 52471374520, runs/p41/ci-main2.run | main | green → `python3 -I runs/p41/linux-texts.py` and commit; red → read the log |
+| laz-4700: G5 and G6 are met, the texts are changed; left: staging in the release round | order in runs/p41/47-c-report.md | main | 1.14.0 is out |
 
 ## Next steps, in order
 Agents: the global rule of 2026-12-25 (1 expensive and 3 cheap at once). Guy's test rule: each test necessary, the set minimal, started from the quickest state.

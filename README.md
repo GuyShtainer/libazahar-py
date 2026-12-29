@@ -18,29 +18,29 @@ and anything that is not homebrew.
 
 New in 1.13.0: `python -m libazahar hunt states.ini` plays your app at random from your saved states and
 reports crashes, fatal errors and screens that look stuck, each with its steps and pictures (`docs/USING.md` section 10c).
-It has run on a Mac with this project's own test apps and two larger apps; on Windows only in the project's own tests; Linux not yet; no real 3DS.
+It has run on a Mac with this project's own test apps and two larger apps; on Windows only in the project's own tests, on Linux only in this project's own tests on GitHub's machine (software Vulkan); no real 3DS.
 
 New in 1.12.0: one INI file lists your saved states, and `states make` makes again only those that a
 rebuild made old; `live start` takes `--fixed-ids` and `--leave-links-out`; `Emulator(args=)` gives a `.3dsx` app its
 `argv` (`docs/USING.md` sections 2b, 10 and 10a). They have run on a Mac and one Windows PC with this project's
-own test app; Linux not yet; no real 3DS.
+own test app; on Linux only in this project's own tests on GitHub's machine (software Vulkan); no real 3DS.
 
 New in 1.11.0: `emu.do("press A; wait 30")` and `run --steps` run text steps in one call, `sd_links=`
 places a big data file that a saved state can leave out, and `fixed_ids=True` gives every new working folder the same made-up console ids
 (`docs/USING.md` sections 2b, 10 and 10a). They have been tried on a Mac and one Windows PC with this project's own test
-apps; Linux not yet; no real 3DS.
+apps; on Linux only in this project's own tests on GitHub's machine (software Vulkan); no real 3DS.
 
 New in 1.10.0: saving a state is faster, and every rewind point is such a save (`docs/USING.md`,
 "Lighter points"; core lazpy.8). On one quiet Windows PC, with development builds of the core, a save to a file took
-0.32 s instead of 0.65 s in a large 3D scene. Not measured on a Mac. Linux not yet; no real 3DS.
+0.32 s instead of 0.65 s in a large 3D scene. Not measured on a Mac or on Linux; no real 3DS.
 
 New in 1.9.0: the call log and the draw list (`docs/USING.md` sections 12u and 12v; core lazpy.7). The log hides
 nothing, so read it before you share it. They have been tried on a Mac and one Windows PC with this
-project's own test app; Linux not yet; no real 3DS.
+project's own test app; on Linux only in this project's own tests on GitHub's machine (software Vulkan); no real 3DS.
 
 New in 1.8.0: system controls, voices, textures and cheat switches (`docs/USING.md` sections 12o, 12p and 14a), texture
 and depth pictures, sound per voice and more live commands (sections 2b and 12q to 12t). Most need core lazpy.6. They have
-been tested on a Mac and one Windows PC with this project's own test apps; Linux not yet; no real 3DS. `docs/USING.md`
+been tested on a Mac and one Windows PC with this project's own test apps; on Linux only in this project's own tests on GitHub's machine (software Vulkan); no real 3DS. `docs/USING.md`
 says which calls are not tested on the real core. New in 1.7.0: the calls of sections 12h to 12n.
 
 **Windows: proven on one PC.** The native Windows build (core, host library and Python layer, no WSL) was tested on
@@ -53,8 +53,8 @@ You build the host yourself in MSYS2, or take the prebuilt one ("No compiler" be
 and host, and `fetch` downloads them. They need glibc 2.39 or newer (Ubuntu 24.04, Debian 13), the system's Vulkan loader
 (`apt install libvulkan1` or `dnf install vulkan-loader`) and a Vulkan driver. What is not proven:
 never run on a real graphics card or its driver (NVIDIA, AMD, Intel) on Linux; not run on a Linux desktop, on ARM Linux,
-or in WSL; states and picture sums were compared only on software Vulkan. The camera, NFC tags, local wireless and several
-copies at once are not tested there. Linux is new in 1.6.0 (from source); v1.5.0 does not build there.
+or in WSL; states and picture sums were compared only on software Vulkan. The camera, NFC tags and local
+wireless passed this project's tests there; several copies started through `Pool` were not tested there. Linux is new in 1.6.0 (from source); v1.5.0 does not build there.
 
 ## Measured numbers
 

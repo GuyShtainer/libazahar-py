@@ -477,7 +477,7 @@ row. The worker's operations are `calls_watch`, `draw_watch` and `draw_list`.
 No struct of the layout check changed; the state meta ABI stays 3.
 
 **Tested** through the Python layer on a Mac and one Windows PC, with this
-project's test app (`tests/python/test_p30_calls_live.py`, `test_p30_draws_live.py`). Not tried on Linux or a real 3DS.
+project's test app (`tests/python/test_p30_calls_live.py`, `test_p30_draws_live.py`). Those tests also pass on GitHub's Linux machine (software Vulkan). Not tried on a real 3DS.
 
 ## `azhost layout`
 

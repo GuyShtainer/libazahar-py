@@ -27,19 +27,19 @@ The additions of 1.7.0 (callbacks, freeze, `press`/`release`/`keys`, recording, 
 The system controls, voices, textures and cheat switches (sections 12o, 12p and 14a) and the texture, depth
 and sound files (sections 12q to 12s) are new in 1.8.0 and promised from 1.8.0, as are the new `run` flags and live commands (sections 2a and 2b).
 The calls that need core lazpy.6 raise `NeedsLazpyCore` on an older one. v1.7.0's host refuses a lazpy.6 core, so use the 1.8.0 Python and host with it. They have been tested on a Mac and
-one Windows PC with this project's own test apps; Linux not yet; no real 3DS. Not every call is covered: the sections say what is not
+one Windows PC with this project's own test apps; on Linux only in this project's own tests on GitHub's machine (software Vulkan); no real 3DS. Not every call is covered: the sections say what is not
 tested on the real core.
 The call log, the draw list, the live verbs `calls` and `draws`, `set calls=` and `draws=` and `run --calls` (sections
 12u, 12v, 2a and 2b) are new in 1.9.0 and promised from 1.9.0. They need core lazpy.7; an older core raises
 `NeedsLazpyCore`. v1.8.0's host refuses a lazpy.7 core, so use the 1.9.0 Python and host with it. They have been tried
-on a Mac and one Windows PC with this project's own test app; Linux not yet; no real 3DS. The
+on a Mac and one Windows PC with this project's own test app; on Linux only in this project's own tests on GitHub's machine (software Vulkan); no real 3DS. The
 sections say what is not tested.
 1.10.0 adds no call. The additions of 1.11.0 (`Emulator.do` and `run --steps`, `sd_links=` and `leave_links_out`,
 `fixed_ids`; sections 2a, 2b, 10 and 10a) are promised from 1.11.0.
 The library of saved states (`StateLibrary`, the fields of `StateStatus` and `MadeState` in `libazahar.library`, the
 `states` command and its INI file; section 10), `args=` (section 10a) and `live start --fixed-ids` and
 `--leave-links-out` (section 2b) are new in 1.12.0 and promised from 1.12.0. They need no new core; `args=` needs the
-lazpy core. They have been tried on a Mac and one Windows PC; Linux not yet; no real 3DS.
+lazpy core. They have been tried on a Mac and one Windows PC; on Linux only in this project's own tests on GitHub's machine (software Vulkan); no real 3DS.
 
 ## 1. Install
 
@@ -449,7 +449,7 @@ is refused with exit 2, "--fixed-ids needs live protocol 11: restart the session
 stopped. With `--no-wait` that check does not run, so look at `protocol` in `live status`. The `live recipe` of 1.11.0,
 asked about a 1.12.0 session, does not know `# fixed-ids:`, so the replay it prints draws random ids.
 
-On a real core these two have run on a Mac and one Windows PC, not on Linux yet. The replay command with `--fixed-ids` was not run on either,
+On a real core these two have run on a Mac and one Windows PC, and on Linux only in this project's own tests on GitHub's machine (software Vulkan). The replay command with `--fixed-ids` was not run on either,
 and `--leave-links-out` with a `--state` that left files out was tested with a stand-in emulator only.
 
 **`domains`, `search` and `reset` (protocol 3; our core only for the first two).** `domains NAME` returns `domains`,
@@ -927,7 +927,7 @@ placed as `sd_links=` places them, and one SD place must not be named by both `-
 loads a state with files left out. It saves one only when it was started with `--leave-links-out` (section 2b; from
 1.12.0); any other session saves whole states.
 
-These calls and the command-line flags have run on a real core on a Mac and on one Windows PC, not on Linux yet.
+These calls and the command-line flags have run on a real core on a Mac and on one Windows PC, and on Linux only in this project's own tests on GitHub's machine (software Vulkan).
 
 ### A library of states (from 1.12.0)
 
@@ -1072,7 +1072,7 @@ the other states too. Nothing is lost: close what holds the folder and run `make
   file the app writes to, which cannot be left out (the reason says `keep what the app writes in another file`); keeping
   it in the seed works, at that cost.
 
-The library has run with a real core on a Mac and one Windows PC, not on Linux yet.
+The library has run with a real core on a Mac and one Windows PC, and on Linux only in this project's own tests on GitHub's machine (software Vulkan).
 
 ## 10b. Reset and in-memory states
 
@@ -1172,7 +1172,7 @@ a list; an item that is not a `str`, holds a zero byte or is not valid Unicode; 
 app's read-only segment ("args need N bytes, the app has room for M"). It needs our core. libctru itself drops a last
 argument of exactly 17 characters that ends in `_3DSLINK_`: it takes it for its network loader's.
 
-It has run with a real core on a Mac and one Windows PC, not on Linux yet.
+It has run with a real core on a Mac and one Windows PC, and on Linux only in this project's own tests on GitHub's machine (software Vulkan).
 
 Held input in practice: input is held "across batches" (section 4). Holding A, saving, loading the state and running
 on leaves A down; booting a second instance from that state leaves A up. Release everything with `set_input` before a
@@ -1302,7 +1302,7 @@ in its own folder.
 - "Looks stuck" can be a screen that is meant to be still and ignores those buttons, such as an app that draws nothing.
   Look at the pictures.
 - A fault that needs a long exact path is better reached with a state of the library placed close to it.
-- It has run on a Mac, with this project's own test apps and two larger apps, and on Windows only in this project's own tests; not on Linux, and no real 3DS.
+- It has run on a Mac, with this project's own test apps and two larger apps, and on Windows only in this project's own tests; on Linux only in this project's own tests on GitHub's machine (software Vulkan); no real 3DS.
 
 ## 10d. Old 3DS or New 3DS (from 1.14.0)
 
@@ -2048,7 +2048,7 @@ New in 1.8.0. These calls need core lazpy.6; an older core raises `NeedsLazpyCor
 ("`azh_<call> needs core lazpy.6`"). They change what the app is told. Only a real console proves what a closed lid or
 POWER does.
 
-Tested on a Mac and one Windows PC with this project's own test apps; Linux not yet; no real 3DS.
+Tested on a Mac and one Windows PC with this project's own test apps; on Linux only in this project's own tests on GitHub's machine (software Vulkan); no real 3DS.
 
 ```python
 from libazahar import Emulator

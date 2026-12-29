@@ -27,6 +27,7 @@ Gates G5 and G6 of the plan.
 - 2026-12-29 09:16 test-windows on 2953142f red: test_mknotices put a Windows path in a Linux file list; the test is fixed, the tool was right.
 - 2026-12-29 09:22 core-linux second run 52469694639: stopped on two glibc stub archives (libdl.a, librt.a). The rule knows glibc's stubs now, and the whole notices step ran here on the job's own lists (runs/p41/nin, tree of runs/p30/devcore-mac): rc 0; beside the Windows notices it adds gamemode, glad, xbyak, zycore, zydis and leaves out oaknut, as an x86-64 Linux build should. Third run started (runs/p41/g6.ids).
 - 2026-12-29 09:38 **gate G6 is met**, every job's own conclusion read: core-linux 52472285623 (72441c86: build, load test, leak check, attest), host-bin 52466459983 (2953142f, all six), linux-released 52474251730: the wheel fetched the files and ran the test app on Ubuntu 24.04, Debian 13 and Fedora 45, both screens equal to Ubuntu's with 0 pixels apart. The Linux files go into 1.14.0. Left: the wording (`runs/p41/linux-texts.py`, only after test-linux 52471374520 is green), staging in the release round (order in runs/p41/47-c-report.md).
+- 2026-12-29 09:57 test-linux 52471374520 on 4291a889: all three jobs green; core-live 292 passed, 25 skipped, all on the list, now with the hunter, map and call log tests. The "Linux not yet" lines are changed. test-windows 52474361835 on 65f90431: green on Python 3.10 and 3.14.
 
 ## Pointers
 - Plan: `docs/plans/phase-47.md`
