@@ -134,7 +134,12 @@ def measure(build: Build, name: str, steps: str = "", frames: int = 600, *, wait
     for play in plays:
         play["to_place"] = record.get("frame_total")
     ended = next((scene for scene in scenes if scene.ended), scenes[0])
-    return ended, plays[0], spread(plays)
+    noise = spread(plays)
+    # a text follows either the input (same frame of the piece in each play) or the time since the load (same frame
+    # once the wait is added back): the wait itself is not noise
+    loaded = [{"to_text": play["to_text"] + later} for play, later in zip(plays, WAITS) if play["to_text"] is not None]
+    noise["to_text"] = min(noise["to_text"], spread(loaded)["to_text"])
+    return ended, plays[0], noise
 
 
 def make_states(lib: Any, names: Sequence[str], say: Callable[[str], None]) -> Dict[str, str]:

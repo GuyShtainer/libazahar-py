@@ -2973,7 +2973,7 @@ text of an `until` in `--steps`, the vertices of the worst 5 frames and the host
 about).
 
 `--save` writes the numbers. `--against` compares with saved ones and exits 1 when a scene **needs more**: above
-`--limit` percent and above the scene's noise (the spread of its three plays, printed for each scene). Fewer frames drawn
+`--limit` percent and above the scene's noise (the spread of its three plays, printed for each scene; the waits themselves are not counted as noise of a text). Fewer frames drawn
 counts as more work, and so does a text that no longer comes. A file of another core, system or console, or of other
 `--frames` or `--steps`, is refused: measure the old build again. With `--app` the states of that build are kept in
 `LIB-speed/states`, not in the library's folder.

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -51,3 +52,12 @@ def test_numbers_of_another_core_or_console_are_refused(tmp_path: Path) -> None:
 def test_noise_is_the_spread_of_the_plays() -> None:
     found = _speed.spread([{"draws": 4.0}, {"draws": 6.0}, {"draws": 5.0}])
     assert found["draws"] == 2.0 and found["to_text"] == 0
+
+
+def test_the_wait_before_a_play_is_not_noise_of_a_text(tmp_path: Path) -> None:
+    (tmp_path / "record.json").write_text('{"frame_total": 90}')
+    build = SimpleNamespace(state=lambda name: tmp_path / "state",
+                            play=lambda name, steps, frames, wait, until: SimpleNamespace(
+                                text_frame=100 - wait, counts=None, ended=""))
+    _, found, noise = _speed.measure(build, "place", wait=2)
+    assert (found["to_text"], noise["to_text"], found["to_place"]) == (98, 0, 90)
