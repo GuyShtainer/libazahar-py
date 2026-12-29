@@ -1,13 +1,13 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-30 01:09 (main loop; v1.15.0 is public, tag on 4cb6d276, cores lazpy.9; branch release-1.16.0 checked out here, core lazpy.10, ABI 15)
+As of: 2026-12-30 01:29 (main loop; v1.15.0 is public, tag on 4cb6d276, cores lazpy.9; branch release-1.16.0 checked out here, core lazpy.10, ABI 15)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-5500: release 1.16.0, all local parts done; the push of branch release-1.16.0 was refused by the permission check | this folder | main | 1.16.0 is public |
-| laz-5400: the plan | runs/p54/phase-54.md | aa64c35e6c0a2e238 | the plan is written |
+| laz-5400: Rev 2 of the plan | runs/p54/phase-54.md | aa64c35e6c0a2e238 | Rev 2 is written |
 
 ## Next steps, in order
 1. laz-5500: `runs/p53/rel/push.sh p1`, then `ci-start.sh` (Windows and Linux builds of the pushed commit). They need the word file, and the permission
@@ -15,7 +15,7 @@ As of: 2026-12-30 01:09 (main loop; v1.15.0 is public, tag on 4cb6d276, cores la
 2. Then: ci-gate, stage, installs on the Mac and the PC, pcgate.py on the PC, the TODO(ci) lines of the notes, the second part of the legal audit
    (`runs/p53/audit.md` says what is left), release-all.sh. HEAD stands still from staging to the push.
 3. After it is public: tell the console-side session; keep worktrees rel53 and 53-guide until then.
-4. laz-5400: one opus review of the plan, the revision, then build.
+4. laz-5400: when Rev 2 is in, move it to docs/plans/phase-54.md, then two sonnet builders in new worktrees (no second review).
 5. laz-4300: rebuild the wheel from the 1.15.0 tag, a clean legal audit, then the accounts, TestPyPI, PyPI.
 6. laz-1900: M1, how long a saved state takes on a quiet Mac; with the next speed run.
 

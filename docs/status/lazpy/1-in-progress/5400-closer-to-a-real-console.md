@@ -16,11 +16,13 @@ so a test can pass here and fail there. This phase takes those away, and offers 
 To be set by the phase's plan, after 1.16.0.
 
 ## Evidence
-- 2026-12-30 01:08 the plan is being written (opus).
+- 2026-12-30 01:18 plan Rev 1 (`runs/p54/phase-54.md`), 01:28 its review (`runs/p54/review.md`): 2 blockers, both in the drawing times; the refusals hold.
+  Rev 2 is being written by the planner (aa64c35e6c0a2e238). Settled by main: all of it behind settings that are off in 1.x (`strict`, `times`), the
+  service question too; refusals first and able to ship alone, then SD card times, drawing times last with a stop rule; ticks in whole numbers.
 
 ## Pointers
 - Comparison: `runs/p53/measured/FINDINGS.md`; every row: `compare-new.txt` beside it
-- Review: none yet
+- Plan `runs/p54/phase-54.md` (to docs/plans/ when it is approved), review `runs/p54/review.md`
 
 ## Lessons and notes
 - 2026-12-29, New 3DS, firmware 11.15.0-47E. The console stops an app at 32 threads, 32 events, 32 mutexes, 8 semaphores and 8 timers; here there is no limit.
