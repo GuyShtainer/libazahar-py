@@ -44,8 +44,8 @@ lazpy core. They have been tried on a Mac and one Windows PC; Linux not yet; no 
 ## 1. Install
 
 `python3 -m venv .venv && .venv/bin/pip install -e .` (the worker runs `python -I`, so a venv, not the user site).
-Editable install only: the package finds the repo (`build/`, `dl/`, `host/`) from its own folder; a plain install
-must set `LAZ_ROOT`. Needs macOS 15 or later on Apple silicon, or Windows x64 (section 15a), and Python 3.10 or newer (macOS's own `python3` is 3.9).
+From a clone, install it editable: the package then finds the repo (`build/`, `dl/`, `host/`) from its own folder
+(a plain install of a clone must set `LAZ_ROOT`). Without a clone, see "An installed package" below. Needs macOS 15 or later on Apple silicon, or Windows x64 (section 15a), and Python 3.10 or newer (macOS's own `python3` is 3.9).
 Linux x86-64 is built and tested in CI only (Ubuntu 24.04, software Vulkan); no Linux file is released: build the core with
 `tools/build-core-linux.sh --build`, the host with `make`, and fetch the headers and the test app with `sh tools/fetch.sh`.
 `make` builds the host; `sh tools/fetch.sh --moltenvk --headers --lazpy-core --testapp` fetches MoltenVK, the headers,
@@ -55,6 +55,28 @@ our core and the test app, each sha256-pinned. The README's Install section is t
 puts `libazhost` and `azhost` in `build/` (`.dylib` and no suffix on macOS, `.dll` and `.exe` on Windows), so no
 compiler is needed; it is never part of the default set, and a plain `--host` replaces a host you built with `make` (a host already identical to the release's is left alone). The README's
 "No compiler" section has the steps.
+
+### An installed package (from 1.14.0)
+
+The wheel holds the Python code, the list of pinned files and the two option profiles. It holds no binary. After
+installing it, run this once:
+
+```sh
+python -m libazahar fetch [--testapp] [--force]
+```
+
+- It downloads the host, our core and (on macOS) MoltenVK; `--testapp` adds the test app, which `doctor` boots.
+- Each file is checked by size and sha256 before it is opened. A file that is already good is not downloaded again;
+  `--force` downloads all of them again.
+- The files go to `bin-<version>` in your cache folder: `~/Library/Caches/libazahar-py/` on macOS,
+  `%LOCALAPPDATA%\libazahar-py\` on Windows. The licences are in `licences/` there; the last line of `fetch` also gives
+  the release page with the source.
+- You can delete that folder at any time. Run `fetch` again to get it back.
+- A new version of the package uses a new folder, so host and core never mix. Delete old folders when you are done.
+- A savestate needs the same core. A newer version may bring a newer core, and then your states must be made again.
+- It exits 0, or 1 with one line that names the address and the reason. On Linux it exits 1: no Linux file is released,
+  build from source. In a clone it exits 1 too: there, `tools/fetch.sh` is the way.
+- `import` and `Emulator()` never download. The `LAZ_*` variables (section 15) still win over these files.
 
 ### Run from a release, not from the working tree
 
@@ -89,17 +111,19 @@ copied and keeps the rest of `sys/` (it refuses an SD folder that is a symlink).
 
 ## 2a. The command line
 
-`python -m libazahar --help` lists these commands (`doctor`, `run`, `info`, `make-test-tag`, `live`, `states`), and each has its own `--help`. Nothing here needs more than the
+`python -m libazahar --help` lists these commands (`doctor`, `run`, `info`, `make-test-tag`, `fetch`, `live`, `states`), and each has its own `--help`. Nothing here needs more than the
 standard library. The package declares no console script, so use `python -m libazahar`.
 
 `python -m libazahar doctor` prints the OS, Python, the host library (path and ABI number), the core (path), the slots
-in use and, if `build/testapp.3dsx` is present, a 60-frame boot of the test app with the core's name and version and the
+in use and, if the test app is present (`build/testapp.3dsx` in a clone, else the one `fetch --testapp` stored), a 60-frame boot of the test app with the core's name and version and the
 Vulkan device lines from that boot's `host.log` (`vulkan: unknown` when there was no boot or the log has none). It exits
 0 when every part works, else 1. Without the test app the boot is skipped, the core's version is not shown, and the last
 line reads `doctor: ok (boot skipped: no test app)`. The slot check tries one slot at a time and lets go of it at once,
 so at most one is held, for a moment; an acquirer with a zero timeout can still lose that moment. The PIDs of the
 holders come from `lsof` on macOS and Linux and from the Restart Manager on Windows, and read `unknown` when neither
 can tell. v1.6.0 and earlier print `unknown` on Windows.
+
+`python -m libazahar fetch` (from 1.14.0) downloads the emulator files for an installed package (section 1).
 
 `python -m libazahar info APP [--json]` prints the title information of a `.3dsx`, `.cia`, `.cxi` or `.3ds` file without
 booting anything: `path`, `kind`, `short_title`, `long_title`, `publisher` (the SMDH, English first, else the first
