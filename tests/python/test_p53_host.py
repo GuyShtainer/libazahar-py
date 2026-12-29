@@ -32,7 +32,8 @@ def crashed(workdir: Path, host_lib: Path, op: str, args: tuple) -> HostCrashed:
     return caught.value
 
 
-@pytest.mark.parametrize("op, args, number", [("poke", (BAD,), signal.SIGSEGV), ("sigbus", (), signal.SIGBUS)])
+@pytest.mark.parametrize("op, args, number", [
+    ("poke", (BAD,), signal.SIGSEGV), ("sigbus", (), getattr(signal, "SIGBUS", 0))])      # Windows has no SIGBUS
 def test_a_crash_of_the_worker_is_named_with_its_place(tmp_path, host_lib, op, args, number):
     error = crashed(tmp_path, host_lib, op, args)
     assert error.signal == number and error.returncode == 128 + number
