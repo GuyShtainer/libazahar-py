@@ -15,7 +15,7 @@ The same steps from saved places on two builds of an app; the first frame that d
 Gate G2 of the plan (430 pieces, no false report, the planted change found), then the command; if G2 fails, the pictures side by side without a verdict.
 
 ## Evidence
-none yet
+- 2026-12-29 08:14 lane 42-a starts: the scene player, then gate G2 (brief runs/p41/briefs/42-46.md).
 
 ## Pointers
 - Plan: `docs/plans/phase-42.md`
