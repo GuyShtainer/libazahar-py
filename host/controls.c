@@ -489,7 +489,7 @@ int azh_cover_read(uint8_t *out, uint32_t cap)
     return (int)n;
 }
 
-int azh_busy(uint64_t *out)
+int azh_busy(uint64_t out[4])
 {
     int rc = gate_core("azh_busy", fn.busy != NULL, 1, "lazpy.9");
 

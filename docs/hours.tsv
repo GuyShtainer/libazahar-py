@@ -1037,3 +1037,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-29	legal check of the credit wording	phase-51	a5ae135c6eb695d32	opus	consult	build	20:59	21:01	0.02	duration
 2026-12-29	credit text, CITATION.cff, page republished, start of the fix lane	phase-51	main	opus	main	build	20:58	21:00	0.04	date
 2026-12-29	the review fixes of 1.15.0: core patch 0045, reached --files, guide; Mac core lazpy.9 again	phase-45	a5f87151a1fcc3bd9	sonnet	build	build	20:59	21:08	0.15	duration
+2026-12-29	release tools, scripts and texts of 1.15.0	phase-52	ae64adb45a7eecef7	sonnet	build	build	21:07	21:20	0.22	duration
+2026-12-29	merge of the fixes, GitHub core builds, Mac gates, release item and version	phase-52	main	opus	main	build	21:00	21:20	0.35	date

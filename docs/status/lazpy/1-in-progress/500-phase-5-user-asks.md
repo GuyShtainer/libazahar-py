@@ -82,3 +82,4 @@ Read this part only when you work on this item. Blockers, numbers and Guy's word
 - 2026-12-25 01:43 Still open: the phase takes asks as they come and closes only when Guy closes it. The one ask being worked on is laz-2510 (a TCP connect repeated on Windows, from the native Gen-5 port).
 - 2026-12-27 15:40 Still open: the phase takes asks as they come and closes only when Guy closes it; no work on it is planned now.
 - 2026-12-29 13:25 Still open: takes asks as they come. Three wishes for a version after 1.15.0: `screens()` into a buffer of the caller, a paced run loop without a log line per `run()`, closing one of two programs.
+- 2026-12-29 21:25 A new ask from a peer project, wanted by Guy, to do after 1.15.0: why the emulator's Old 3DS crashed where a real one runs, and a list of what "Old 3DS" still lacks. All of it: runs/p51/ask-old3ds.md.
