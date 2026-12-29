@@ -337,12 +337,16 @@ carry_source_md() {
   if [ -n "$LINART" ]; then
     echo "## \`$LINUX_ZIP\` (Linux, x64, glibc 2.39 or newer)"
     echo
-    echo "Built by the \`core-linux\` workflow and attested there; not one of release $INHERIT's files. Source: \`$LINUX_BUILD\` (the patches, pins, options, build script and workflow of this build), \`$SRC_ASSET\`, \`$OSSL_ASSET\` and \`$SNAP_ASSET\`. The zip's own \`SOURCE.md\` and \`build.inputs\` say how it was built. Its notices are \`NOTICES-linux-x64.md\`, which is also inside the zip as \`NOTICES.md\`. Run on software Vulkan only: never on a real graphics card."
+    echo "Built by the \`core-linux\` workflow and attested there; not one of release $INHERIT's files. Source: \`$LINUX_BUILD\` (the patches, pins, options, build script and workflow of this build), \`$SRC_ASSET\`, \`$OSSL_ASSET\`, \`$SNAP_ASSET\`, and this repository at the tag $TAG (the build script reads \`tests/gate_f2_pe.py\` and \`tests/gate_f2.py\`). The zip's own \`SOURCE.md\` and \`build.inputs\` say how it was built. Its notices are \`NOTICES-linux-x64.md\`, which is also inside the zip as \`NOTICES.md\`. Run on software Vulkan only: never on a real graphics card."
     echo
   fi
   echo "## Notices"
   echo
-  echo "Both notices files are release $INHERIT's: \`NOTICES.md\` goes with the macOS zip, \`NOTICES-windows-x64.md\` goes with the Windows zip."
+  if [ -n "$LINART" ]; then
+    echo "\`NOTICES.md\` (macOS zip) and \`NOTICES-windows-x64.md\` (Windows zip) are release $INHERIT's; \`NOTICES-linux-x64.md\` (Linux zip) is new in this release."
+  else
+    echo "Both notices files are release $INHERIT's: \`NOTICES.md\` goes with the macOS zip, \`NOTICES-windows-x64.md\` goes with the Windows zip."
+  fi
   host_source_md
 }
 

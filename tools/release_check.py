@@ -393,6 +393,10 @@ def linux_build_findings(repo: Path, inputs: dict[str, str], build_tar: Path, md
     return out
 
 
+# vector<int>, allocator<int>, iterator<int> in C++ symbol names: five of their letters equal a private word (v1.14.0, 10 hits)
+CXX_INT_NAMES = re.compile(r"(?:vec|alloca|itera)torI[a-z]")
+
+
 def linux_findings(rel: Path, repo: Path, tag: str, pin: dict[str, str], fetch_text: str, skip_pins: bool,
                    needles: list[tuple[int, re.Pattern[str]]] = []) -> Items:  # noqa: B006 (read only)
     """A release with Linux files has all four, they fit each other and fetch.sh; one without has no Linux sum in fetch.sh.
@@ -428,7 +432,7 @@ def linux_findings(rel: Path, repo: Path, tag: str, pin: dict[str, str], fetch_t
     build_tar = rel / f"libazahar-py-linux-build-{tag}.tar.gz"
     out += linux_build_findings(repo, inputs, build_tar, read_text(repo / "core" / "OPENSSL.md"))
     texts = {("linux core strings" if name.endswith(".so") else f"zip-linux:{name}"):
-             (strings_py(blob) if name.endswith(".so") else blob.decode(errors="replace")) for name, blob in data.items()}
+             (CXX_INT_NAMES.sub(" ", strings_py(blob)) if name.endswith(".so") else blob.decode(errors="replace")) for name, blob in data.items()}
     texts[LINUX_NOTICES] = notices.decode(errors="replace")
     try:
         with tarfile.open(build_tar) as archive:
@@ -2430,6 +2434,14 @@ def linux_self_test() -> tuple[int, int]:
         def other_notices(rel: Path, repo: Path) -> None:
             with (rel / LINUX_NOTICES).open("a") as handle:
                 handle.write("more\n")
+
+        word, tor = "to" + "rii", "to" + "rI"      # in pieces: this file is searched for the word too
+        needle = re.compile(word, re.I)
+        names = f"_ZNSt6vec{tor}iSaIiEE17_M _ZN3fmt9alloca{tor}iEE _ZSt17_Rb_tree_itera{tor}iEb"
+        kept = [CXX_INT_NAMES.sub(" ", text) for text in (names, f"{names} /src/{word}/a.c", f"_Z5{word}", f"vec{word}")]
+        ok = [bool(needle.search(text)) for text in kept] == [False, True, True, True]
+        print(f"{'ok  ' if ok else 'FAIL'} linux: C++ names of int containers are no private word, the word alone still is")
+        cases.append(ok)
 
         red("one of the four missing", f"{LINUX_NOTICES} is missing", change=lambda rel, repo: (rel / LINUX_NOTICES).unlink())
         red("Linux sums in fetch.sh and no Linux files", "the release has no Linux files", linux=False,

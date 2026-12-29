@@ -126,7 +126,9 @@ def test_good_files_land_with_their_licences(system, release, user):
     assert tree(user) == expected(system)
     suffix = "dylib" if system == "macos-arm64" else "dll"
     assert (user / f"libazhost.{suffix}").read_bytes() == body(system, f"libazhost.{suffix}")
-    assert "licences" in lines[-1] and lines[-1].endswith(release.pins["release_url"])
+    mac = system == "macos-arm64"               # MoltenVK is fetched for macOS only
+    assert "GPL-3.0-or-later" in lines[-2] and "licences" in lines[-2] and ("Apache-2.0" in lines[-2]) is mac
+    assert release.pins["release_url"] in lines[-1] and ("KhronosGroup/MoltenVK" in lines[-1]) is mac
     if system == "macos-arm64" and sys.platform != "win32":
         assert os.access(user / "azhost", os.X_OK)
     shutil.rmtree(user)

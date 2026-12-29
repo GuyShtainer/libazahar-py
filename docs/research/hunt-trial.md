@@ -45,7 +45,7 @@ moved by 1, 2 and 3 frames. Cells differ from 8 of 255 on, 3 cells were allowed 
 | Quiet, the port, two builds without a visible change | **16 of 216 reported**: 7 % per piece, 60 % per run of 12 |
 | Quiet, both | 16 of 432 (the gate allowed 0); 29.5 minutes |
 
-In the 7 reported pieces whose pictures were looked at, the two builds showed different pockets of the bag. The cause was not found: a true difference of the
+In the 7 reported pieces whose pictures were looked at, the two builds showed different pages of a menu. The cause was not found: a true difference of the
 builds, or state that the replayed way to the place did not carry over. "No visible change" rests on the source history of the builds.
 
 **Replayed places do not always carry over to a new build.** The places were made by replaying a chain of steps on each build. In the first app all 8 showed the

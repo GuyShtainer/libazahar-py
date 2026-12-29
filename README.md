@@ -244,7 +244,7 @@ puts our core). After building it yourself, set `LAZ_CORE=build-core/azahar_lazp
 
 libazahar-py is GPLv3 (`LICENSE`). Azahar (GPLv2 or later) is by the Azahar and Citra teams. Our patched core binaries (macOS, Windows and Linux) are
 distributed under GPLv3, with their complete source on the release page. MoltenVK (Apache-2.0) is downloaded by
-`fetch.sh` from its upstream, never included; the libretro headers are MIT. `NOTICES.md` lists every component in the
+`fetch.sh` or `python -m libazahar fetch` from its upstream, never included; the libretro headers are MIT. `NOTICES.md` lists every component in the
 core. The idea and the name come from libmgba-py.
 
 ## Legal

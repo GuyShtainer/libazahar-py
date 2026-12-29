@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "libazahar-py"
 version = "1.14.0"
-description = "A headless, scriptable Azahar (libretro core) for testing Nintendo 3DS homebrew"
+description = "Unofficial headless, scriptable host for Azahar's libretro core, for testing 3DS homebrew"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "GPL-3.0-or-later"

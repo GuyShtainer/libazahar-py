@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 import testapp_log
-from conftest import _exports, _missing
+from conftest import _exports, _missing, need_source_app
 from libazahar import _cli
 
 pytestmark = pytest.mark.slow
@@ -19,6 +19,7 @@ pytestmark = pytest.mark.slow
 def test_speed_warns_when_a_scene_draws_more(host_paths: Any, tmp_path: Path, capfd: Any) -> None:
     if not _exports(host_paths.core, "lazpy_draw_watch"):
         _missing(host_paths.core, "set LAZ_CORE to a lazpy.7 core", "lazpy_core")
+    need_source_app(host_paths.app.with_suffix(".elf"))      # view=1 is in the source-built app only
     ini = tmp_path / "lib.ini"
     ini.write_text(f"[library]\napp = {host_paths.app.as_posix()}\n[place]\nshows = the 3D scene\n"
                    "seed = seed\nsteps = wait 90\n")

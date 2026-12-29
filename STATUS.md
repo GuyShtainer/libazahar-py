@@ -16,12 +16,12 @@ The macOS and Windows cores are the files of v1.10.0; the lines below ran with t
 - The map of screens, `hunt --map` (laz-4100): a by-product of the hunt. A trial of a smarter explorer found no more screens than
   plain random play, so there is none.
 - Two builds side by side, `compare` (laz-4200): it shows pictures and gives no verdict. The rule for a verdict was tried and dropped:
-  it reported 16 of 432 pieces between builds without a visible change. Two builds of each of two larger apps were compared on the Mac.
-- The speed watch, `speed` (laz-4700): draws, vertices, app frames and frames to a place, counted in the emulator. Not a real 3DS's speed.
-- Old 3DS or New 3DS, `model=` and `--model` (laz-4600): the core's own two models, both at the same clock.
-- Linux x86-64 files (laz-4300): built, loaded and leak checked by GitHub; the release's kind of files gave equal pictures on Ubuntu 24.04,
+  it reported 16 of 432 pieces between builds that, by their source history, should look the same. Two builds of each of two larger apps were compared on the Mac.
+- The speed watch, `speed` (laz-4600): draws, vertices, app frames and frames to a place, counted in the emulator. Not a real 3DS's speed.
+- Old 3DS or New 3DS, `model=` and `--model` (laz-4900): the core's own two models, both at the same clock.
+- Linux x86-64 files (laz-4700): built, loaded and leak checked by GitHub; the release's kind of files gave equal pictures on Ubuntu 24.04,
   Debian 13 and Fedora 45 with software Vulkan. No real graphics card, no Linux desktop, and several copies at once (`Pool`) not tried.
-- The pip package (laz-4900) holds no binaries.
+- The pip package (laz-4300) holds no binaries.
 - Not tried: a real 3DS.
 
 ## New in 1.13.0

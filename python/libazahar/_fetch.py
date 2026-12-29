@@ -199,7 +199,10 @@ def fetch(system: Optional[str] = None, *, testapp: bool = False, force: bool = 
         if kind in entries and (testapp or kind != "testapp"):
             _fetch_one(kind, entries[kind], target, force, say)
     say(f"done: {target}")
-    say(f"licences: {target / 'licences'}; the source of these files: {pins['release_url']}")
+    vk = "moltenvk" in entries
+    say("licences: the host, the core and the test app are GPL-3.0-or-later with third-party parts"
+        f"{', MoltenVK (macOS) is Apache-2.0' if vk else ''}; the texts are in {target / 'licences'}")
+    say(f"source: {pins['release_url']}{'; MoltenVK: https://github.com/KhronosGroup/MoltenVK' if vk else ''}")
     return target
 
 

@@ -2955,8 +2955,8 @@ random number the app draws: seed your app's random numbers in test builds, and 
 core lazpy.8 the emulator host can crash after loading a state of a scene that has a cube map texture. It has run on a
 Mac; it has not been tried on Windows or Linux by hand.
 
-Why there is no verdict: a rule that called a difference on its own reported 16 of 432 pieces between builds without a
-visible change (`docs/research/hunt-trial.md`).
+Why there is no verdict: a rule that called a difference on its own reported 16 of 432 pieces between builds that,
+by their source history, should look the same (`docs/research/hunt-trial.md`).
 
 ## 22. The speed watch: `speed`
 
