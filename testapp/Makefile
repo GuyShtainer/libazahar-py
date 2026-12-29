@@ -9,8 +9,20 @@ endif
 TOPDIR ?= $(CURDIR)
 include $(DEVKITARM)/3ds_rules
 
-TARGET      := testapp
-BUILD       := build
+# VARIANT= builds the same source as another app, for the tests that compare two builds (laz-4100):
+#   shift    the loop lets one VBlank pass after every 50th frame   -> ../build/testapp-shift.3dsx
+#   changed  the cube quad of cube=1 is 20 pixels further right     -> ../build/testapp-changed.3dsx
+VARIANT     ?=
+ifeq ($(VARIANT),shift)
+VARIANT_FLAGS := -DLAZ_SHIFT_EVERY=50
+else ifeq ($(VARIANT),changed)
+VARIANT_FLAGS := -DLAZ_CUBE_DX=20.0f
+else ifneq ($(VARIANT),)
+$(error "VARIANT is shift or changed")
+endif
+
+TARGET      := testapp$(if $(VARIANT),-$(VARIANT))
+BUILD       := build$(if $(VARIANT),-$(VARIANT))
 SOURCES     := source
 INCLUDES    := source
 APP_TITLE   := lazpy test app
@@ -20,7 +32,7 @@ OUTDIR      := $(CURDIR)/../build
 
 ARCH    := -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
 CFLAGS  := -g -std=gnu11 -Wall -Wextra -Werror -O2 -mword-relocations -ffunction-sections $(ARCH)
-CFLAGS  += $(INCLUDE) -D__3DS__
+CFLAGS  += $(INCLUDE) -D__3DS__ $(VARIANT_FLAGS)
 CFLAGS  += -ffile-prefix-map=$(abspath $(TOPDIR)/..)/=
 ASFLAGS := -g $(ARCH)
 LDFLAGS  = -specs=3dsx.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)

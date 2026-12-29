@@ -7,6 +7,7 @@
 
 #define LAZ_CONTROL_MAX_LINES 16
 #define LAZ_CONTROL_MAX_LINE_BYTES 64
+#define LAZ_ROOMS_MAX 8u
 
 typedef struct {
     int mode3d;            // 0 = 2d (default), 1 = 3d
@@ -31,6 +32,9 @@ typedef struct {
     uint32_t busy;         // 0 = off; N = from frame N a second thread sleeps 0.1 ms over and over (lazpy.7)
     uint32_t badcall;      // 0 = off; N = at frame N make refused and unimplemented calls, and start a thread that sleeps once and spins
     uint32_t hang;         // 0 = off; N = at frame N the main thread waits for an event nobody signals
+    uint32_t rooms;        // 0 = off; N = draw=2d shows N rooms, A opens the next one 400 frames after entering (laz-4100)
+    uint32_t load;         // 0 = off; N = N thousand rounds of plain arithmetic every frame
+    uint32_t fast;         // 0 = off; 1 = osSetSpeedupEnable(true) at start
     uint32_t error_count;  // number of bad lines (recorded in error_line)
     uint32_t error_line[LAZ_CONTROL_MAX_LINES + 1];  // 1-based line numbers
 } laz_control;
@@ -46,7 +50,7 @@ uint32_t control_parse(const char *text, uint32_t len, laz_control *ctl);
 // The `ctl` of the last control_parse, NULL before the first: hooks.c reads the keys main.c does not hand it.
 const laz_control *control_last(void);
 
-// The enabled hook keys of `ctl` as a comma list in fixed order (cheatword,kbd,motion,stereo,mic,home,bp,watch,sys,sys_refuse,sys_allow_at,cube,view,busy,badcall,hang) into buf;
+// The enabled hook keys of `ctl` as a comma list in fixed order (cheatword,kbd,motion,stereo,mic,home,bp,watch,sys,sys_refuse,sys_allow_at,cube,view,busy,badcall,hang,rooms,load,fast) into buf;
 // "" when none. Returns the length, or 0 when buf is NULL or cap is too small (buf then holds "" if cap > 0).
 uint32_t control_hooks(const laz_control *ctl, char *buf, uint32_t cap);
 

@@ -31,6 +31,8 @@ extern volatile uint32_t watch_word;  // stored at frame 150 (0xC0FFEE00 + frame
 void hooks_init(uint32_t home, uint32_t bp, uint32_t sys);
 // Called every frame f when any of the four keys is on (it also keeps the frame number for the APT hook's lines).
 void hooks_frame(uint32_t f, uint32_t home, uint32_t bp, uint32_t watch);
+// load=N: N thousand rounds of plain arithmetic, the result kept so the compiler cannot drop them.
+void hooks_load(uint32_t thousands);
 // Stop the core-1 thread and drop the apt hook. Safe when nothing was started.
 void hooks_exit(void);
 

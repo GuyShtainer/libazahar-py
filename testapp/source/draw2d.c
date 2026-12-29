@@ -48,6 +48,17 @@ void draw_background_right(uint8_t *fb, int width)
     draw_fill(fb, width, 0, 0, width, LAZ_SCREEN_H, LAZ_BG_RIGHT_RGB);
 }
 
+void draw_room(uint8_t *fb, int width, uint32_t room)
+{
+    static const uint32_t k_room[LAZ_ROOM_COLOURS] = {
+        0x802020u, 0x208020u, 0x202080u, 0x808020u, 0x802080u, 0x208080u, 0xC0C0C0u, 0x606060u,
+    };
+    assert(room >= 1 && room <= LAZ_ROOM_COLOURS);
+    if (room >= 1 && room <= LAZ_ROOM_COLOURS) {
+        draw_fill(fb, width, 0, 0, width, LAZ_SCREEN_H, k_room[room - 1u]);
+    }
+}
+
 void draw_markers_on(uint8_t *fb, int width, int top)
 {
     assert(width == LAZ_TOP_W || width == LAZ_BOTTOM_W);

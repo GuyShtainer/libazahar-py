@@ -318,6 +318,20 @@ void hooks_frame(uint32_t f, uint32_t home, uint32_t bp, uint32_t watch)
     calls_frame(f);
 }
 
+static volatile uint32_t g_load_word = 1u;  // xorshift32 never reaches 0 from here
+
+void hooks_load(uint32_t thousands)
+{
+    assert(thousands <= 100000u);
+    uint32_t x = g_load_word;
+    for (uint32_t i = 0; i < thousands * 1000u; i++) {
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+    }
+    g_load_word = x;
+}
+
 void hooks_exit(void)
 {
     if (g_spinner_thread != NULL) {

@@ -3,6 +3,7 @@
 // The app never exits on a button (START included): it leaves on aptMainLoop() false, at exit_at, or at the frame cap.
 #include <3ds.h>
 #include <assert.h>
+#include <citro3d.h>
 #include <malloc.h>
 #include <stdlib.h>
 #include <string.h>
@@ -26,8 +27,14 @@ enum {
     LAZ_MOTION_EVERY = 10,
     LAZ_MIC_EVERY = 10,
     LAZ_MIC_BUF = 0x30000,            // the shared buffer: 0x1000-aligned, as micInit requires
-    LAZ_HOOKS_MAX = 96,
+    LAZ_HOOKS_MAX = 128,
+    LAZ_ROOM_WAIT = 400,              // rooms=N: A opens the next door this many frames after entering a room
 };
+
+// Build variants of the same source (testapp/Makefile VARIANT=): 0 = the plain app.
+#ifndef LAZ_SHIFT_EVERY
+#define LAZ_SHIFT_EVERY 0             // shift: the loop lets one VBlank pass after every Nth frame
+#endif
 
 static laz_control g_ctl;
 static laz_record g_record;       // global copy: step G reads it by address
@@ -37,6 +44,8 @@ static volatile uint32_t g_vblank;
 static uint32_t g_spin_buf[LAZ_SPIN_WORDS];
 static uint32_t g_xorshift = 2463534242u;
 static u8 *g_mic_buf;  // opt-in hook "mic" (laz-1200): NULL unless micInit succeeded
+static uint32_t g_room = 1u;      // rooms=N: the room shown
+static uint32_t g_room_entered;   // the first frame it was shown
 
 // The one function pointer the app passes: libctru's GSP event thread calls this on every VBlank0.
 // It is registered once at start, before citro3d exists (citro3d owns the single VBlank0 slot after C3D_Init).
@@ -135,6 +144,9 @@ static int app_init(void)
         gfxSet3D(true);
     }
     hooks_init(g_ctl.home, g_ctl.bp, g_ctl.sys);
+    if (g_ctl.fast) {
+        osSetSpeedupEnable(true);  // New 3DS: 804 MHz and the L2 cache
+    }
     if (g_ctl.mic) {
         mic_start();
     }
@@ -244,7 +256,30 @@ static int run_events(uint32_t f, uint32_t v)
     return 0;
 }
 
-// 2D drawing for frame f: markers once per buffer in the first two frames after the boot, then the counter.
+// rooms=N: A, newly pressed LAZ_ROOM_WAIT frames or more after entering, goes on to the next room.
+static void room_step(uint32_t f)
+{
+    assert(g_room >= 1 && g_room <= LAZ_ROOMS_MAX);
+    if (g_room >= g_ctl.rooms || f < g_room_entered + LAZ_ROOM_WAIT || (hidKeysDown() & KEY_A) == 0) {
+        return;
+    }
+    g_room++;
+    g_room_entered = f;
+    put_event("room", f, g_room);
+}
+
+// One screen's background: the room's colour, or the plain one.
+static void draw_backdrop(uint8_t *fb, int width)
+{
+    if (g_ctl.rooms != 0) {
+        draw_room(fb, width, g_room);
+    } else {
+        draw_background(fb, width);
+    }
+}
+
+// 2D drawing for frame f: background and markers once per buffer in the first two frames after the boot (and after
+// entering a room), then the counter.
 static void draw_frame_2d(uint32_t f)
 {
     assert(f > g_ctl.boot_frames);
@@ -254,14 +289,21 @@ static void draw_frame_2d(uint32_t f)
     if (top == NULL || bottom == NULL || (g_ctl.stereo && right == NULL)) {
         return;
     }
-    if (f == g_ctl.boot_frames + 1u || f == g_ctl.boot_frames + 2u) {
-        draw_background(top, LAZ_TOP_W);
+    if (g_ctl.rooms != 0) {
+        room_step(f);
+    }
+    if (f == g_room_entered || f == g_room_entered + 1u) {
+        draw_backdrop(top, LAZ_TOP_W);
         draw_markers_on(top, LAZ_TOP_W, 1);
         if (right != NULL) {
-            draw_background_right(right, LAZ_TOP_W);
+            if (g_ctl.rooms != 0) {
+                draw_room(right, LAZ_TOP_W, g_room);
+            } else {
+                draw_background_right(right, LAZ_TOP_W);
+            }
             draw_markers_on(right, LAZ_TOP_W, 1);
         }
-        draw_background(bottom, LAZ_BOTTOM_W);
+        draw_backdrop(bottom, LAZ_BOTTOM_W);
         draw_markers_on(bottom, LAZ_BOTTOM_W, 0);
     }
     draw_counter(top, LAZ_TOP_W, f);
@@ -298,6 +340,9 @@ static void run_hooks(uint32_t f)
         hidGyroRead(&gyro);
         put(buf, record_fmt_motion(buf, sizeof(buf), f, accel.x, accel.y, accel.z, gyro.x, gyro.y, gyro.z));
     }
+    if (g_ctl.load != 0) {
+        hooks_load(g_ctl.load);
+    }
     if (g_ctl.mic && g_mic_buf != NULL && f % LAZ_MIC_EVERY == 0) {
         hook_mic(f);
     }
@@ -316,6 +361,7 @@ static void main_loop(void)
     uint32_t last = 0;
     assert(mode3d == 0 || mode3d == 1);
     assert(g_ctl.boot_frames < LAZ_FRAME_CAP);
+    g_room_entered = g_ctl.boot_frames + 1u;
     for (uint32_t f = g_ctl.boot_frames + 1u; f <= LAZ_FRAME_CAP && !leave && aptMainLoop(); f++) {
         if (mode3d) {
             scene3d_begin();
@@ -334,6 +380,15 @@ static void main_loop(void)
         } else {
             draw_frame_2d(f);
         }
+#if LAZ_SHIFT_EVERY
+        if (f % LAZ_SHIFT_EVERY == 0) {  // one VBlank passes with no frame of ours
+            if (mode3d) {
+                C3D_FrameSync();
+            } else {
+                gspWaitForVBlank0();
+            }
+        }
+#endif
     }
     if (g_ctl.sys != 0 && aptShouldClose()) {  // the system told the app to close (POWER)
         char buf[LAZ_LOG_LINE_MAX];

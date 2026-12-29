@@ -93,6 +93,31 @@ static void write_start_line(const probe_settings *st)
     (void)fclose(f);
 }
 
+static void thread_entry(void *unused)
+{
+    (void)unused;
+    svcExitThread();
+}
+
+// thread_core=N: one thread on core N; the result code of svcCreateThread goes to the log. It ends at once.
+static void try_thread_core(uint32_t core)
+{
+    static u64 stack[512];            // 4 KiB, aligned to 8 as the kernel wants
+    Handle thread = 0;
+    assert(core <= 3u);
+    const Result rc = svcCreateThread(&thread, thread_entry, 0, (u32 *)(stack + 512), 0x30, (s32)core);
+    if (R_SUCCEEDED(rc)) {
+        (void)svcWaitSynchronization(thread, 1000000000LL);
+        (void)svcCloseHandle(thread);
+    }
+    FILE *f = fopen("sdmc:/probe/log.txt", "a");
+    if (f == NULL) {
+        return;
+    }
+    (void)fprintf(f, "thread_core=%lu rc=0x%08lX\n", (unsigned long)core, (unsigned long)rc);
+    (void)fclose(f);
+}
+
 static void ring_init(const probe_settings *st, Result ir_rc)
 {
     probe_header *h = &g_probe_ring.hdr;
@@ -150,6 +175,9 @@ int main(void)
     }
     ring_init(&st, rc);
     write_start_line(&st);
+    if (st.thread_core != 0) {
+        try_thread_core(st.thread_core - 1u);
+    }
 
     while (aptMainLoop()) {
         if (st.exit_at != 0 && frame >= st.exit_at) {

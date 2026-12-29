@@ -91,6 +91,14 @@ static int apply_line(const char *line, uint32_t n, probe_settings *out)
     if (key_is(line, klen, "fault_keys")) {
         return parse_keys(val, vlen, &out->fault_keys);
     }
+    if (key_is(line, klen, "thread_core")) {
+        uint32_t core = 0;
+        if (!parse_number(val, vlen, 0u, 3u, &core)) {
+            return 0;
+        }
+        out->thread_core = core + 1u;
+        return 1;
+    }
     if (key_is(line, klen, "exit_at")) {
         return parse_number(val, vlen, 1u, 1000000u, &out->exit_at);
     }
