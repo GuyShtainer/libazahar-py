@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-29 13:25
+asof: 2026-12-29 14:25
 ---
 # libazahar-py status: read this first
 
@@ -12,6 +12,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - Its as-built review says "ship with changes": one fix in the core, two in Python, and guide text.
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
 ## Next
+- First: say plainly that everyone may use and change it as they like, and ask for credit when it helps their development (laz-5100).
 - 1.15.0: put in the review's fixes, build the core again for the three systems, check it once on the Windows PC, then release.
 - pip install from PyPI: after 1.15.0 and a clean legal audit; it also needs Guy's accounts.
 - Small and open: how long a saved state takes on a quiet Mac (laz-1900).
@@ -36,7 +37,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - in-progress: `docs/status/lazpy/1-in-progress/4500-which-code-ran.md`
 - in-progress: `docs/status/lazpy/1-in-progress/4600-speed-watch.md`
 - in-progress: `docs/status/lazpy/1-in-progress/4900-old-and-new-3ds.md`
-- files: 0 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 163 in `5-done/`, 0 in `6-parked/`
+- files: 0 in `3-waiting-on-guy/`, 2 in `4-not-started/`, 163 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)
