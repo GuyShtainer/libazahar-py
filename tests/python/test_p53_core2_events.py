@@ -27,19 +27,17 @@ def raw_events(monkeypatch):
 
 
 def jump_app(work: Path) -> Path:
-    """``LAZ_JUMP_ELF`` (with its .smdh) packed as a title. The released test app cannot reach the jump: libctru's
-    chainloader asks APT to jump only when a HOME Menu is registered, so this app is the test app with ``jump=`` made
-    to call APT_PrepareToDoApplicationJump and APT_DoApplicationJump itself."""
-    makerom = os.environ.get("LAZ_MAKEROM") or shutil.which("makerom")
-    elf = os.environ.get("LAZ_JUMP_ELF")
-    if not makerom or not elf:
-        pytest.skip("set LAZ_MAKEROM to makerom and LAZ_JUMP_ELF to the jumping test app")
+    """The built test app (``make testapp``) packed as a title, so the title it starts again is itself."""
     repo = Path(__file__).resolve().parents[2]
+    makerom = os.environ.get("LAZ_MAKEROM") or shutil.which("makerom")
+    elf = repo / "build" / "testapp.elf"
+    if not makerom or not elf.is_file():
+        pytest.skip("set LAZ_MAKEROM to makerom and run make testapp")
     (work / "romfs").mkdir()
     (work / "romfs" / "x").write_text("x")
     out = work / "testapp.cxi"
     subprocess.run([makerom, "-f", "ncch", "-o", out, "-elf", elf, "-rsf", repo / "testapp-files" / "app.rsf",
-                    "-target", "t", "-exefslogo", "-icon", Path(elf).with_suffix(".smdh"),
+                    "-target", "t", "-exefslogo", "-icon", elf.with_suffix(".smdh"),
                     f"-DAPP_ROMFS={work / 'romfs'}"], check=True)
     return out
 

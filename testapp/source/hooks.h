@@ -36,9 +36,9 @@ void spin_forever(void);      // never returns
 void hooks_init(uint32_t home, uint32_t bp, uint32_t sys);
 // Called every frame f when any of the four keys is on (it also keeps the frame number for the APT hook's lines).
 void hooks_frame(uint32_t f, uint32_t home, uint32_t bp, uint32_t watch);
-// Keys abort, undef, spin and jump at frame f; nothing when none is set. Returns 1 when the app must leave the main
-// loop, so that the system jumps to the title of jump=.
-int hooks_fault(uint32_t f);
+// Keys abort, undef, spin and jump at frame f; nothing when none is set. jump= asks APT for the jump itself; the system
+// then replaces the app.
+void hooks_fault(uint32_t f);
 // load=N: N thousand rounds of plain arithmetic, the result kept so the compiler cannot drop them.
 void hooks_load(uint32_t thousands);
 // Stop the core-1 thread and drop the apt hook. Safe when nothing was started.

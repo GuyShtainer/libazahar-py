@@ -393,8 +393,8 @@ static void main_loop(void)
         last = f;
         log_frame(f, v);
         run_hooks(f);
-        const int jumping = hooks_fault(f);
-        leave = run_events(f, v) || jumping;
+        hooks_fault(f);
+        leave = run_events(f, v);
         if (mode3d) {
             scene3d_draw(f);
             scene3d_end();

@@ -336,13 +336,13 @@ __attribute__((noinline, target("arm"))) void spin_forever(void)
     __asm__ volatile("1: b 1b" ::: "memory");
 }
 
-int hooks_fault(uint32_t f)
+void hooks_fault(uint32_t f)
 {
     char buf[LAZ_LOG_LINE_MAX];
     const laz_control *ctl = control_last();
     assert(f >= 1u);
     if (ctl == NULL) {
-        return 0;
+        return;
     }
     if (ctl->abort_at == f) {  // the read comes first when undef is on the same frame
         put(buf, record_fmt_apt(buf, sizeof(buf), "abort", f));
@@ -357,11 +357,14 @@ int hooks_fault(uint32_t f)
         spin_forever();
     }
     if (ctl->jump_at != f) {
-        return 0;
+        return;
     }
     put(buf, record_fmt_apt(buf, sizeof(buf), "jump", f));
-    aptSetChainloader(ctl->jump_title, MEDIATYPE_SD);  // the jump happens in aptExit, after main returns
-    return 1;
+    // libctru's chainloader asks APT only when a HOME Menu is registered, so ask it here
+    static const u8 hmac[0x20] = {0};
+    if (R_SUCCEEDED(APT_PrepareToDoApplicationJump(0, ctl->jump_title, MEDIATYPE_SD))) {
+        (void)APT_DoApplicationJump(NULL, 0, hmac);
+    }
 }
 
 static volatile uint32_t g_load_word = 1u;  // xorshift32 never reaches 0 from here
