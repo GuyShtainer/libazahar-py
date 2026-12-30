@@ -19,13 +19,14 @@ from test_p54_lib import _library, _start_args
 REPO = Path(__file__).resolve().parents[2]
 GIVEN, STORED = "cpu,calls,draw,sd", "sd,draw,calls,cpu"
 NEW = ("draw", "calls", "cpu")
+KEYS = {"draw": "citra_lazpy_draw_times", "calls": "citra_lazpy_call_times", "cpu": "citra_lazpy_cpu_times"}   # the core's
 
 
 def test_t11_each_word_is_its_own_boot_option(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("LAZ_LAZPY_PROFILE", "none")
     for word in NEW:
         _, boot = _start_args(monkeypatch, tmp_path, times=word)
-        assert [key for key, value in boot if key.endswith("_times")] == [f"citra_lazpy_{word}_times"], (word, boot)
+        assert [key for key, value in boot if key.endswith("_times")] == [KEYS[word]], (word, boot)
 
 
 def test_t11_the_stored_order(box: Any, capsys: Any, tmp_path: Path) -> None:
@@ -48,7 +49,7 @@ def test_t11_an_older_core_names_lazpy_12(monkeypatch: pytest.MonkeyPatch, word:
         raise _worker.HostCallError(_abi.AZH_E_ARG, "unknown option key")
 
     monkeypatch.setattr(_worker._host, "call", refuse)
-    key = f"citra_lazpy_{word}_times"
+    key = KEYS[word]
     with pytest.raises(_worker.HostCallError, match=f"{key} needs core lazpy.12 or later") as refused:
         _worker._set_lazpy4_option(None, key, "on")
     assert core_flags(str(refused.value)) == f"--times {word} needs core lazpy.12 or newer"
