@@ -636,6 +636,41 @@ in seconds, `wall_ms_mean` in milliseconds, `batch` counts from 1. New keys are 
 last and escapes `\` as `\\`, a newline as `\n` and `"` as `\"`; a `\r` is dropped. The stdout lines `saved k= frame=` and `last N:` are
 frozen too. The `Class: text` line on stderr is for people and is outside the promise.
 
+**At the console's speed: `emu.paced()`.** `run()` goes as fast as your machine can. `paced(frames=None)` is a loop that
+runs one frame, waits until that frame is due and gives `frame_total`, 59.83 times a second (one frame is 16.714 ms):
+
+```python
+import numpy
+
+top = numpy.empty((240, 400, 4), numpy.uint8)
+bottom = numpy.empty((240, 320, 4), numpy.uint8)
+with Emulator("app.3dsx", "work", log_runs=False) as emu:
+    loop = emu.paced()                      # emu.paced(600): 600 frames
+    for frame in loop:                      # one frame has run
+        emu.screens(out=(top, bottom))
+        show(top, bottom)                   # yours
+        emu.set_input(buttons_now())        # counts from the next frame
+    print(loop.result.stopped_by, loop.waits_missed, loop.lost)
+```
+
+- Frame n is due at start + n x one frame, counted from the start (the moment the first frame is asked for). A sleep
+  that wakes late is made up by the next one, so there is no drift.
+- The scene and your own work together must fit in 16.7 ms. When they do not, the loop does not wait and never leaves a
+  frame out: you see every frame, only later, and a short delay is caught up.
+- When it is more than 0.1 s behind, the schedule starts again from now and the delay is added to `loop.lost`
+  (seconds). A stop in your debugger therefore does not end in a race.
+- `loop.waits_missed` counts the frames that were past their due time when they were done. That can be the scene or your
+  work, and it can be the system: a sleep that wakes later than a frame's spare time counts too.
+- The loop ends after `frames`, at your `break`, or when a frame ends for another reason (a breakpoint, a crash report,
+  the program's end). That last frame did run but is not given: look at `loop.result`, the last `RunResult`. Errors are
+  raised as `run()` raises them.
+- A frame is given as late as your system's sleep wakes. Measured for 1,000 waits of one frame on Windows 11, 99th
+  percentile: **Python 3.10 (3.10.11): 15.8 ms late**, almost a whole frame, so frames come unevenly and
+  `waits_missed` can rise; Python 3.14 (3.14.10): 1.0 ms. Linux (Python 3.14.4 under WSL): 0.1 ms. Other versions were
+  not measured. The speed over many frames holds either way.
+- It only sleeps, it never spins. It plays no sound. It is refused where `run()` is: inside a callback, and in a
+  `Wireless` link.
+
 ## 4. Inputs
 
 `inputs` is a movie: `(frame, item)` pairs, held across batches. A `Buttons` value (libctru `KEY_*` names, also
@@ -761,7 +796,10 @@ and `host.log` hold more. Messages that arrive while the host drains for a saves
 each is in `host.log` as a `core message:` line.
 
 Every successful batch writes one timing line (`batch frames=...`) to `host.log`, so a script that calls `run(1)` once
-per frame grows `host.log` by about a line per frame.
+per frame grows `host.log` by about a line per frame. `Emulator(log_runs=False)` stops that: a batch that ran all its
+frames gets no line, and `close()` writes one line for all of them, `runs not logged: n=... frames=... wall_ms=...`. A batch
+that ended for another reason still gets its line. Scripts that read `batch frames=` lines (`tools/speed_table.py`) then
+find only those.
 
 ## 8. Errors and timeouts
 
@@ -811,6 +849,12 @@ are defined in `libazahar.errors`. The promise is `libazahar.__all__`; `libazaha
 
 `screens()` returns numpy views if numpy is installed (`pip install '.[numpy]'`), else `bytes`: top 400x240, bottom
 320x240, read-only, and they change at the next raw shot; `.copy()` (numpy) to keep one. `shots=[frames]` saves PNGs and returns them in `result.shots`.
+
+**Into your own buffers.** `screens(out=(top, bottom))` copies the two pictures (RGBA) into buffers you own and returns
+the same two objects. `top` takes exactly 384,000 bytes and `bottom` 307,200; both must be writable and in one piece
+(C-contiguous): numpy arrays such as `(240, 400, 4)` and `(240, 320, 4)` of `uint8`, `bytearray`, `memoryview`. numpy is
+not needed. They do not change by themselves, only when you pass them again. Under `stereo=True` the top is the left eye.
+A wrong pair (read-only, another size, gaps, not two) is an `ArgumentError` raised before any shot is taken.
 
 `shot(prefix)` returns the two PNG paths as a tuple of `pathlib.Path`, and `result.shots[f].top` / `.bottom` are
 `Path` values too. Code that needs a string calls `str(path)`.
@@ -2945,6 +2989,7 @@ folder `python -m libazahar fetch` fills (section 1), and brings both option pro
 | `LAZ_FFMPEG` | the ffmpeg that `record` starts for video files (section 12j; new in 1.7.0) | the first on `PATH` | Python |
 | `LAZ_PNG_LEVEL` | PNG compression, 0 to 9 (a bad value gives 1) | 1 | host |
 | `LAZ_LOG_LEVEL` | `host.log` threshold: `debug`, `info`, `warn`, `error` (or 0 to 3) | `info` | host |
+| `LAZ_LOG_RUNS` | `0`: no `batch frames=` line for a batch that ran all its frames, one sum line at close (section 7). `Emulator(log_runs=True or False)` wins over it. `LAZ_LOG_LEVEL=warn` hides the sum line too, and a worker that is killed or crashes writes none | unset: a line for every batch | host |
 | `LAZ_ANY_CORE` | `1` accepts any core version | unset: only the stock core (`2126.2`, or `219d743` as Azahar's Windows build names it) and our core (`2126.2-lazpy.1` to `2126.2-lazpy.9`; this release's is `lazpy.9`) | host |
 | `MVK_CONFIG_LOG_LEVEL` | MoltenVK's log level | 1 | host |
 | `LAZ_STATE_ANY_APP` | `1` loads a state made with another build of the app | unset | host |
@@ -3203,7 +3248,7 @@ Errors by their opening text. Each line is the start of `str(error)`; every erro
 
 One line per name in `libazahar.__all__`. Units: seconds in Python, frames are guest VBlanks.
 
-- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls, sd_links, fixed_ids, args, model, speedup)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `model` (`"old"`, `"new"` or None) and the property `model` choose and say the console; `libazahar.MODELS` and `libazahar.state_model(path)` (section 10d; from 1.14.0). `speedup` (True or False) is the New 3DS's fast mode (section 10d). `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame. `args` (a list of strings) is a libctru `.3dsx` app's `argv` behind its own name (section 10a; from 1.12.0). `speedup`, `strict` and `times` (`"sd"`): section 10d, fixed at boot.
+- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls, sd_links, fixed_ids, args, model, speedup, log_runs)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `model` (`"old"`, `"new"` or None) and the property `model` choose and say the console; `libazahar.MODELS` and `libazahar.state_model(path)` (section 10d; from 1.14.0). `speedup` (True or False) is the New 3DS's fast mode (section 10d). `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame. `args` (a list of strings) is a libctru `.3dsx` app's `argv` behind its own name (section 10a; from 1.12.0). `speedup`, `strict` and `times` (`"sd"`): section 10d, fixed at boot. `log_runs=False` leaves out the line of each full batch in `host.log` (section 7); None (the default) leaves `LAZ_LOG_RUNS` as it is.
   - `app`, `workdir`: read-only `Path` properties. `timeout` (no-progress limit, default 30 s) and `boot_timeout` (default 300 s) may be set at any time.
   - `sd`: the emulated SD folder. `pid`: the worker's process id. `closed`: True after `close()`, a dead worker or a guest exit. `frame_total`: frames since boot. `memory`: guest memory (our core only). `symbols`: the ELF's symbols by name (read-only, empty without an ELF); `elf=` is a path, and an explicit one that cannot be read raises `ArgumentError` before the worker starts. `watch=` entries and `memory` addresses take a symbol name (section 12a).
   - `do(text, *, audio=False, exact_inputs=False, stop_on_fault=False)`: run the step language of `live do` and return a `RunResult` (section 2b; from 1.11.0).
@@ -3218,7 +3263,8 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `set_camera(picture, which="all")`: the picture the guest's cameras show from now on, None is black (section 12e).
   - `nfc_place(tag)`; `nfc_remove()` and `nfc_read()` return the tag's bytes; `nfc_state()` returns an `NfcState`; `nfc_wait_searching(max_frames=600)` runs until the guest searches and returns the frames it ran (section 12f). They and `set_camera` need core lazpy.5.
   - `set_input(buttons, touch, circle, cstick, motion)`, `set_keys(raw)`: change the held input now. `motion=Motion(...)` sets the held sensors (section 6b).
-  - `screens()`: both screens as read-only arrays (or `bytes`). `shot(prefix)`: save both screens as PNG, returns two `Path` (three under `stereo=True`, the third is `<prefix>_right.png`).
+  - `paced(frames=None)` returns an iterator that runs one frame a step at the console's speed, with `result`, `waits_missed` and `lost` (section 3).
+  - `screens(out=None)`: both screens as read-only arrays (or `bytes`), or copied into your pair of buffers (section 9). `shot(prefix)`: save both screens as PNG, returns two `Path` (three under `stereo=True`, the third is `<prefix>_right.png`).
   - `right_eye()`: the right eye as a `(240, 400, 4)` uint8 copy; `stereo=True` only, else `ArgumentError`. An earlier `screens()` array then shows the right eye; copy it first.
   - `save_raw_state(timeout=None)` returns the state as `bytes` (no files, no SD copy); `load_raw_state(data, timeout=None)` restores it: the same app only, frame counters back to the saved ones, a refused buffer raises `StateError` and leaves the guest as it was (section 10b).
   - `save_state(path, timeout=None, *, thumbnail=False, leave_links_out=False)` returns a `SaveInfo` (section 10; `sd_links=` and `leave_links_out` from 1.11.0); `load_state(path, timeout=None)`; `threads()` returns a tuple of `ThreadInfo` (our core only).
