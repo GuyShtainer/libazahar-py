@@ -316,9 +316,9 @@ int azh_cheat_set(int32_t index, int32_t on);   /* index 0..count-1; over 4095 i
  *     for a breakpoint). One instruction is one hit for its reads and one for its writes: 2 and 8 then cover every
  *     listed byte of it. A system call that writes apart is a hit for each part.
  *     A stop inside an instruction comes at its first listed word; the rest is added when going on repeats it, also
- *     after AZH_PAST_OFF or AZH_PAST_START. With `first` 0: the row of the last stopped instruction that was repeated,
- *     with what the repeat reached (0 rows: none). Its number is of the counting it stopped in. A load or a reset drops
- *     it.
+ *     after AZH_PAST_START, or AZH_PAST_OFF and a start again (the repeat is followed only while counting is on). With
+ *     `first` 0: the row of the last stop inside an instruction that was run again, with what the repeat reached so far
+ *     (0 rows: none). Its number is of the counting it stopped in. A load or a reset drops it.
  *   AZH_PAST_SLICES (from slice number `first`, 4 words): 0 number, 1 thread id, 2 core, 3 ticks it ran (0 while it
  *     runs). */
 #define AZH_PAST_OFF 0

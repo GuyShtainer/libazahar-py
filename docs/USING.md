@@ -872,6 +872,7 @@ Restoring a state in a different workdir: with cores up to lazpy.4, restore in t
 The new workdir has its own NAND. What the app wrote to NAND before the save is not there after a restore in another workdir.
 Mods (`load/mods`) are still read from the folder the state was made in.
 A state file holds the full path of the workdir it was made in. Keep that in mind before you share one.
+It can also hold stray bytes of the process that made it (parts the core never sets), so look at who gets it.
 
 Debug lists (section 12d) are never saved in a state. Python keeps its own copy of `emu.breakpoints` and `emu.watchpoints` and re-applies them after `load_state`, `load_raw_state` and `reset` (a watch range that no longer maps is dropped with a `LoadWarning`). A save fails with a `StateError` ("continue it first with run() or step()") while a debug stop is pending, and after a `step()` until the next `run()`, load or reset; the host holds the stop until then, even after the call that returned it. One residue: a state saved after any watchpoint was ever added (even one added and removed) differs from the same state with none ever set in exactly one byte of the decompressed core stream (offset 14822554 in the zstd stream after the 360-byte headers; docs/reviews/p13-c2b-report.md); it loads on a session with no lists and the guest RAM after load equals. Breakpoints alone leave no residue.
 
@@ -2799,7 +2800,9 @@ with Emulator("app.3dsx", "runs/past", elf="app.elf", rewind=Rewind(every=120, d
   the same way its replays do. Compare runs with `debug=True` with each other, not with plain runs.
 - **Going on** after `stop()`, `cont()`, `step()` or `go=True` is allowed. A place in the middle of a block of code has
   not counted that block's cycles yet, so the run that follows may differ by a few cycles from the one you came from
-  (the same each time you do it).
+  (the same each time you do it). At a stop inside a block of code `cycles` is still that of the block's start. After
+  `step()` every instruction is counted, so `cycles` can be a little **higher** than at the later place you came from (10
+  in our test app). Compare places by frame and `pc`, not by `cycles`.
 - **What a crash does:** the guest stays (`after_end="stay"`), and every question, `back()` and GDB's reverse commands
   work from there.
 - **Refused** (`ArgumentError`): the interpreter, `mic=`, and on Windows `sd_links=`; with `rewind=`, also `Wireless`.

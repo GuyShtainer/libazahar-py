@@ -32,6 +32,7 @@ _ROWS = 1024                # the newest hits the core keeps
 _UNTIL_END = 0xFFFFFFFF     # ticks no turn reaches: it ends where it would have
 BACK_TICKS = 2000           # how far before the present a walk starts stepping
 _NEAR = 256                 # ticks: stepped and run code count them a few apart
+_BLOCK = 1 << 16            # ticks: at a watch stop inside a block the clock is still that of the block's start
 _ONE_STEP = 10000           # the most one azh_step takes
 _STEP_MARGIN = 5000         # steps past the ticks to be walked before the walk gives up
 
@@ -65,6 +66,11 @@ class Found:
     exact: bool = True
     addr: int = 0               # of the access
     pc: int = 0
+
+
+def _covers(new: tuple, old: tuple) -> bool:
+    """Whether the row ``new`` has all the bytes of the row ``old``: (number, kind, addr, ..., size)."""
+    return new[2] <= old[2] and new[2] + new[8] >= old[2] + old[8]
 
 
 class _Again(Exception):
@@ -185,7 +191,7 @@ class Counted(Walk):
             if self.goal is not None and entry is self.goal[0] and after[2] == self.goal[2]:
                 raise _Found
             self._halt(after[2], self.index_of.get(id(entry), -1), piece, True)
-            if entry.data is not None and _stop_data(raw) != entry.data:
+            if entry.data is not None and (_stop_data(raw) != entry.data or not self._scripts(entry, after[2])):
                 self._learn(entry, before[2], batch)
             self.stopped_at[id(entry)] = after[2]
         return raw
@@ -225,7 +231,7 @@ class Counted(Walk):
         old, index, piece, exact = self._halted
         rows = self.send("past_read", (_abi.AZH_PAST_HITS, 0, 1))    # first 0: the repeated instruction's row
         same = rows and rows[0][:2] == old[:2] and rows[0][3:8] == old[3:8]      # all but where and how many bytes
-        if not same or rows[0] == old:
+        if not same or rows[0] == old or not _covers(rows[0], old):
             return
         for matcher in self.matchers:
             if matcher.takes(rows[0]):
@@ -243,6 +249,12 @@ class Counted(Walk):
         elif found.matcher.cls == "f" and self.first_fault is None:
             self.first_fault, self.before_fault = found, self._last_break
 
+    def _scripts(self, entry: Entry, number: int) -> bool:
+        """Whether hit ``number`` can be the script's own stop: another word written at the same pc is not."""
+        if id(entry) in self.known or entry.mark is not None:
+            return True
+        return any(m.takes(row) for m in self._matchers_of_script() for row in self.rows(number)[:1])
+
     def _learn(self, entry: Entry, start: int, batch: bytes) -> None:
         """A hit of the query stopped a run that the script's own stop ended: count on, over as many frames as the run
         had, to find that stop's number, then start over. What runs from here on is thrown away."""
@@ -258,6 +270,9 @@ class Counted(Walk):
             records, events = array("i"), ()
             for row in self.rows(start + 1):
                 start = row[0]
+                wide = self.send("past_read", (_abi.AZH_PAST_HITS, 0, 1))    # a store of several words, repeated
+                if wide and wide[0][:2] == row[:2] and wide[0][3:8] == row[3:8] and _covers(wide[0], row):
+                    row = wide[0]
                 if any(matcher.takes(row) for matcher in matchers):
                     wanted -= 1
                     if not wanted:
@@ -271,6 +286,16 @@ class Counted(Walk):
                     break
                 records, events = self._rows(entry, piece), self._events(entry, piece)
         raise Diverged(self.agreed, self.emu.frame_total, "one of your stops was not met again")
+
+    def compare(self, expected: dict, settle: bool = False) -> None:
+        """You stand inside a store whose earlier words are written. This walk, asked for one of them, stopped before
+        it: from there to your word the bytes are taken from where you stand, going on writes them again."""
+        if "below" in expected and self._halted is not None:
+            pc, low, data = expected["below"]
+            row = self._halted[0]
+            if row[3] == pc and low <= row[2] < low + len(data):
+                self.emu.memory.write(row[2], data[row[2] - low:])
+        super().compare(expected, settle)
 
     def play(self, ops: List[Entry], target: Optional[int] = None) -> List[Entry]:
         self.index_of = {id(entry): index for index, entry in enumerate(ops)}
@@ -622,6 +647,8 @@ class Reverse:
                 walk = self._at(point, ops, (ops[-1], ops[-1].frames + ops[-1].open))
                 begun = walk.listed()               # the turns of that frame, up to the one you stand in
                 target = _State.of(emu, tid, walk.fingerprint())
+                if ops[-1].stopped == "watchpoint":     # every instruction of a walk is counted, so it comes out later
+                    target = replace(target, over=_BLOCK)
                 frame, present = stands
                 if (emu.frame_total != frame or target.regs != present.regs
                         or abs(target.cycles - present.cycles) > _NEAR):
@@ -730,7 +757,7 @@ class Reverse:
             else:
                 keep = [*prefix, self._slice_entry(place, rel, 0, before.emu.regs(tid).pc)]
         walk = self._at(point, keep)
-        if walk.send("cycles", ()) > goal.cycles + _NEAR:           # this start lies past the goal
+        if walk.send("cycles", ()) > goal.cycles + goal.over:      # this start lies past the goal
             return None, False
         loose = 0               # the newest step count where only the thread's registers are the goal's
         best: Optional[Tuple[int, int]] = None      # (ticks off, steps) of the nearest match in guest time
@@ -742,7 +769,7 @@ class Reverse:
             if match == _State.REGS:
                 loose = steps
             # nobody to step, past the goal, or past any step that could be nearer to it than the best one
-            if _current(emu) is None or now > goal.cycles + (_NEAR if best is None else best[0]):
+            if _current(emu) is None or now > goal.cycles + (goal.over if best is None else best[0]):
                 break
             walk.send("past_aim", (True, 0, 0, 0, 0))
             raw = _raw_of(walk.send("step", (1,))[0])
@@ -767,6 +794,7 @@ class _State:
     regs: tuple
     cycles: int
     print: Optional[dict]
+    over: int = _NEAR       # how far past ``cycles`` a walk's clock may be at the same place
 
     @staticmethod
     def of(emu: Any, tid: int, fingerprint: Optional[dict]) -> "_State":
@@ -782,7 +810,7 @@ class _State:
         emu = walk.emu
         emu._drop_domains()
         regs = emu.regs(tid)
-        if (tuple(regs.r), regs.cpsr) != self.regs or abs(walk.send("cycles", ()) - self.cycles) > _NEAR:
+        if (tuple(regs.r), regs.cpsr) != self.regs or not -_NEAR <= walk.send("cycles", ()) - self.cycles <= self.over:
             return self.NOT
         if self.print is None:
             return self.SAME
