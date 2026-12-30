@@ -35,7 +35,9 @@ static void standin(int sig)
 __attribute__((noinline)) void crash_here(int sig)
 {
     if (sig == SIGSEGV) {
-        *(volatile int *)(uintptr_t)BAD_ADDR = 1;
+        volatile uintptr_t bad = BAD_ADDR;        /* read at run time: GCC refuses a constant address it knows is bad */
+
+        *(volatile int *)bad = 1;
     } else if (sig == SIGABRT) {
         void (*volatile stop)(void) = abort;      /* so that the return address stays inside this function */
 

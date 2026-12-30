@@ -4,7 +4,7 @@
     python3 -I tools/measure_compare.py REAL EMU
 
 REAL and EMU are result files of the 3DS measuring program: lines starting "#" are headers; every other line is
-tab-separated ``name  mode  repeats  min  median  max  unit`` with mode old268, new268 or new804. The unit "rc" marks a
+tab-separated ``name  mode  repeats  min  median  max  unit`` with mode start, old268, new268 or new804. The unit "rc" marks a
 result code (hex in all three values).
 
 Rows are matched by name and mode and printed worst first: the median of each file and the ratio emulated / real.
@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 from typing import Dict, List, NamedTuple, Optional, Sequence, Tuple
 
-MODES = ("old268", "new268", "new804")
+MODES = ("start", "old268", "new268", "new804")   # start: what the program found when it began
 COLUMNS = 7
 Key = Tuple[str, str]           # (name, mode)
 
@@ -56,7 +56,7 @@ def _row(fields: Sequence[str], line: int) -> Tuple[Key, Row]:
 
 
 def read(path: Path) -> Dict[Key, Row]:
-    """The rows of one result file by (name, mode). Raises BadFile (bad line, repeated row, unreadable file)."""
+    """The rows of one result file by (name, mode). A repeated name gets " #2". Raises BadFile (bad line, unreadable file)."""
     try:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
@@ -69,8 +69,10 @@ def read(path: Path) -> Dict[Key, Row]:
             key, row = _row(line.split("\t"), number)
         except ValueError as exc:
             raise BadFile(f"{path} line {number}: {exc}") from exc
-        if key in rows:
-            raise BadFile(f"{path} line {number}: {key[0]} {key[1]} is already on line {rows[key].line}")
+        name, count = key[0], 1
+        while key in rows:                  # the program measures some things twice: "name", then "name #2"
+            count += 1
+            key = (f"{name} #{count}", key[1])
         rows[key] = row
     return rows
 

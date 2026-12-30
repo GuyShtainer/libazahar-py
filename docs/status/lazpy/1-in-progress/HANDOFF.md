@@ -1,18 +1,17 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-30 02:10 (main loop; v1.15.0 is public, tag on 4cb6d276, cores lazpy.9; branch release-1.16.0 checked out here, core lazpy.10, ABI 15)
+As of: 2026-12-30 13:01 (main loop; v1.15.0 is public; branch release-1.16.0 checked out here, core lazpy.10, ABI 15). The current handoff is the one of branch 54-int, in .claude/worktrees/54-int; this copy covers the release only.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5500: release 1.16.0, all local parts done; the push of branch release-1.16.0 was refused by the permission check | this folder | main | 1.16.0 is public |
+| laz-5500: release 1.16.0: the branch is pushed, GitHub's builds run (ids in runs/p53/rel/ci.ids) | this folder | main | 1.16.0 is public |
 | laz-5400: the two lanes joined; freeze lazpy.11, build it, one full suite, one review | worktree 54-int, reports runs/p54/report-k.md and report-l.md | main | the as-built review is answered |
 
 ## Next steps, in order
-1. laz-5500: `runs/p53/rel/push.sh p1`, then `ci-start.sh` (Windows and Linux builds of the pushed commit). They need the word file, and the permission
-   check refused that the main loop writes it: Guy allows that call, or writes the file and pushes himself.
-2. Then: ci-gate, stage, installs on the Mac and the PC, pcgate.py on the PC, the TODO(ci) lines of the notes, the second part of the legal audit
+1. laz-5500: `runs/p53/rel/after-push.sh` (fetch the builds, stage, pins, release check).
+2. Then: `push.sh p2`, ci-gate, installs on the Mac and the PC, pcgate.py on the PC, the second part of the legal audit
    (`runs/p53/audit.md` says what is left), release-all.sh. HEAD stands still from staging to the push.
 3. After it is public: tell the console-side session; keep worktrees rel53 and 53-guide until then.
 4. laz-5400: plan docs/plans/phase-54.md. On branch 54-int: freeze lazpy.11, NOTICES, one as-built review, the full suite once (`LAZ_P54_STATES=<repo>/runs/p54/states`).
@@ -21,7 +20,7 @@ As of: 2026-12-30 02:10 (main loop; v1.15.0 is public, tag on 4cb6d276, cores la
 6. laz-1900: M1, how long a saved state takes on a quiet Mac; with the next speed run.
 
 ## Waiting on Guy (only what blocks a step above)
-- Release 1.16.0: the push of its branch (step 1).
+- Nothing for the release.
 - PyPI and TestPyPI accounts and a few GitHub clicks, about 15 minutes; it holds back only pip install. The steps: `docs/plans/phase-43.md` section 4, to be sent with the RealSteps skill.
 
 ## Pointers
