@@ -30,3 +30,4 @@ The plan's P gates, a clean legal audit, then TestPyPI and PyPI. Guy makes the a
 
 ## Lessons and notes
 - At each release: `python3 -I tools/mkpins.py` after the pins in `tools/fetch.sh` change, and commit `python/libazahar/data/`; README and guide say "from 1.14.0".
+- 2026-12-30 22:48 The upload workflow would have refused 1.16.0, because the guide for agents (AGENTS.md) was not on its list of allowed files. Fixed on main (9134a04f); its own file check then passed on the built package. The legal audit runs (a18cd2b081031f125).
