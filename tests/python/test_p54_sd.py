@@ -10,8 +10,6 @@ from test_p54_words import TICKS_PER_MS, boot, core_line, peek, places, words
 
 pytestmark = pytest.mark.slow      # boots a lazpy.11 core
 
-pytestmark = pytest.mark.slow
-
 # The model of plan 5.3, in ms. The words of sdtime, by their place (the enum in testapp/source/times.c).
 ROWS = {2: ("write 4 KB", 96), 3: ("write 64 KB", 105), 4: ("write 1 MB", 263), 5: ("read 4 KB", 50),
         6: ("read 64 KB", 57), 7: ("read 1 MB", 155), 8: ("open, write 5 KB, close", 96), 9: ("stat", 50)}

@@ -34,7 +34,8 @@ def times_of(value: object) -> Tuple[str, ...]:
         return ()
     names = value.split(",") if isinstance(value, str) else []
     if not names or len(set(names)) < len(names) or not set(names) <= set(TIMES):
-        raise ArgumentError(f"times must be {', '.join(map(repr, TIMES))} or None, not {value!r}")
+        raise ArgumentError(f"times must be {', '.join(map(repr, TIMES))}, {','.join(TIMES)!r} (both, no space) "
+                            f"or None, not {value!r}")
     return tuple(name for name in TIMES if name in names)
 
 

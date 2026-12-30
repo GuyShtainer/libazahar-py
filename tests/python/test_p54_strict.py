@@ -12,8 +12,6 @@ from test_p54_words import boot, words
 
 pytestmark = pytest.mark.slow      # boots a lazpy.11 core
 
-pytestmark = pytest.mark.slow
-
 ASK = "limits=1\ncore1=1\nsvcinfo=1\n"
 # Every list of five is in the order threads, events, mutexes, semaphores, timers.
 LIMITS = (32, 32, 32, 8, 8)

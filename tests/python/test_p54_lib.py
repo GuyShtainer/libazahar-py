@@ -176,14 +176,14 @@ def test_l4_a_live_session_with_the_settings_replays_to_the_same_words(host_path
         log = next(folder.rglob("sdmc/testapp/log.txt")).read_text(errors="replace")
         print(next(line for line in (folder / "host.log").read_text(errors="replace").splitlines()
                    if "Azahar" in line and "version" in line))
-        places = {name: (f"0x{addr}", 4 * int(count)) for name, addr, count in _WORDS.findall(log)}
-        read = {name: bytes.fromhex(session.call("peek", {"target": addr, "len": size})["hex"])
-                for name, (addr, size) in places.items()}
+        places = {name: (f"0x{addr}", int(count)) for name, addr, count in _WORDS.findall(log)}      # words
+        read = {name: session.call("peek", {"target": addr, "len": 4 * count})["hex"]
+                for name, (addr, count) in places.items()}
         reply = json.loads(subprocess.run([sys.executable, "-m", "libazahar", "live", "recipe", "p54"], check=True,
                                           capture_output=True, text=True, env=env).stdout)
     finally:
         session.stop()
-    limits, sdtime = (struct.unpack(f"<{len(read[name]) // 4}I", read[name]) for name in ("limits", "sdtime"))
+    limits, sdtime = (struct.unpack(f"<{places[name][1]}I", bytes.fromhex(read[name])) for name in ("limits", "sdtime"))
     assert limits[0] == sdtime[0] == DONE
     assert limits[11:16] == (29, 31, 32, 8, 8)
     assert sdtime[2] / TICKS_PER_MS == pytest.approx(96, rel=0.05)
@@ -194,7 +194,5 @@ def test_l4_a_live_session_with_the_settings_replays_to_the_same_words(host_path
                                      check=True, capture_output=True, text=True,
                                      env=env).stdout)
     print(reply["command"])
-    for name, data in zip(("limits", "sdtime"), done["watch"][-1]["data"]):
-        replayed = struct.unpack(f"<{len(data) // 8}I", bytes.fromhex(data))
-        differ = {i: (a, b) for i, (a, b) in enumerate(zip(struct.unpack(f"<{len(read[name]) // 4}I", read[name]), replayed)) if a != b}
-        assert not differ, (name, "live, replay", differ)
+    replayed = done["watch"][-1]["data"]
+    assert replayed == [read["limits"], read["sdtime"]], "every word of both, live and replayed"
