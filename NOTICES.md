@@ -9,7 +9,7 @@ This file covers the core `azahar_lazpy_libretro.dylib` and the test app `testap
 - `0002-lazpy-options.patch` sha256 8af03320ad8d5ddc98a1d022281295ba015bf80e81ddce53a0f9b11e17588ca9
 - `0003-lazpy-run-returns-on-error.patch` sha256 368d51a5f60efd58d5ce53393c33f5d285bd16d495b5d23c5bbc0e228d75c0b2
 - `0004-lazpy-log-filter.patch` sha256 3d82964983bf4f2017f554c2e0510c75dc7fd29ddba2c6c3428c3acd7a079bcc
-- `0005-lazpy-version.patch` sha256 8759fee9a25c4b9cfbefb3acb145e3395b7170a1be1c574dae772eaa7688ffac
+- `0005-lazpy-version.patch` sha256 0861c1e476f4e2694b51249ae7c5ce27abd9a14e43f248ee8da4d38994428747
 - `0006-lazpy-movie-play.patch` sha256 9f88010a9bb55bb517069691b5aa01862b374bbc8ee2e3f54f7f647427cae373
 - `0007-lazpy-no-default-clcert.patch` sha256 7eb5907673a8cfec279a77d6f1cc4a01425f93cea5accf7a0b09a95efd215110
 - `0008-lazpy-no-key-loading.patch` sha256 30cbf8fe8bbe2fd088aba3d66c324ca7a6166126f4e1e6d90f897c7c296687bf
@@ -59,8 +59,15 @@ This file covers the core `azahar_lazpy_libretro.dylib` and the test app `testap
 - `0056-lazpy-app-events.patch` sha256 9ded0d5bb8629b33b7a0eb05f11384b7c57a6d1658ac7b00ac07aa2a5ea8bfba
 - `0057-lazpy-stay.patch` sha256 f3aee00caae2712e29b8ad9cc05e6a015365c08e85b4b63ccfb5978d8568c044
 - `0058-lazpy-home-hold.patch` sha256 2e54b62344b53c6df7b0340d6d800ee7fb859b543df83d024b689e67a947c459
+- `0059-lazpy-strict-limits.patch` sha256 7d4ebabe5bbdbab7720e3a548a297886b907f114b67bf678c7fad4cc96fa3715
+- `0060-lazpy-strict-services.patch` sha256 569eb0e22b90239c785b5368df77d5cf731140c6dfd3ab1a4f134462df8915b2
+- `0061-lazpy-sd-card-times.patch` sha256 42c3f50bd285a3b3d8fa05f46cc41528a7bbbcebfedbfa6acd36e5de1fe6fc38
+- `0062-lazpy-draw-order.patch` sha256 bed7f77c4638a9f2f4e2417cba74222c005d3e5c56b28eba097f0ca80685b3e1
+- `0063-lazpy-draw-times.patch` sha256 c8be70524cb65c1583f43d31e7673f91e2c0d1c24d5fb78139da18b0c5208db4
+- `0064-lazpy-timed-wait.patch` sha256 31a454c7307064d5ea2781226f6b8393668dd0f9df792241b0d6747ab2d70959
+- `0065-lazpy-file-reads.patch` sha256 a8e378fd2a007f733c1a049dac804580cf7aacd023065035966ca935cd630cd7
 
-Each changed file carries a 'Modified by libazahar-py' notice (patch 0000; patches 0007, 0008, 0010, 0011, 0013, 0016, 0017, 0018, 0019, 0020, 0021, 0022, 0023, 0025, 0026, 0027, 0028, 0029, 0030, 0032, 0034, 0035, 0037, 0038, 0039, 0040, 0041, 0042, 0043, 0044, 0045, 0046, 0047, 0048, 0049, 0051, 0053, 0054, 0055, 0056, 0057 and 0058 add their own for the files they change). Removed before the build: three header files (`src/core/hw/default_keys.h` and the two `src/core/hle/service/http/ctr-common-1-*.h` headers; console key and certificate data, not used by this build) and `externals/libressl/`, the bundled LibreSSL, not used: this build links OpenSSL 3.
+Each changed file carries a 'Modified by libazahar-py' notice (patch 0000; patches 0007, 0008, 0010, 0011, 0013, 0016, 0017, 0018, 0019, 0020, 0021, 0022, 0023, 0025, 0026, 0027, 0028, 0029, 0030, 0032, 0034, 0035, 0037, 0038, 0039, 0040, 0041, 0042, 0043, 0044, 0045, 0046, 0047, 0048, 0049, 0051, 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064 and 0065 add their own for the files they change). Removed before the build: three header files (`src/core/hw/default_keys.h` and the two `src/core/hle/service/http/ctr-common-1-*.h` headers; console key and certificate data, not used by this build) and `externals/libressl/`, the bundled LibreSSL, not used: this build links OpenSSL 3.
 
 ## Azahar
 

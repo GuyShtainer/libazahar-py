@@ -1,13 +1,13 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-30 02:34 (main loop; v1.15.0 is public, tag on 4cb6d276, cores lazpy.9; branch release-1.16.0 checked out here, core lazpy.10, ABI 15)
+As of: 2026-12-30 02:51 (main loop; v1.15.0 is public, tag on 4cb6d276, cores lazpy.9; branch release-1.16.0 checked out here, core lazpy.10, ABI 15)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-5500: release 1.16.0, all local parts done; the push of branch release-1.16.0 was refused by the permission check | this folder | main | 1.16.0 is public |
-| laz-5400: fix round, patches 0064 and 0065, tests, guide; brief runs/p54/briefs/F.md, report runs/p54/report-f.md | worktree 54-int (it alone writes there) | add8bdde29b04d2c9 | the measuring program is right with the settings on |
+| laz-5400: Mac part done, core lazpy.11 frozen (sha 03b16265990a7da6), notices written | worktree 54-int | main | 1.16.0 is public, then its release starts |
 
 ## Next steps, in order
 1. laz-5500: `runs/p53/rel/push.sh p1`, then `ci-start.sh` (Windows and Linux builds of the pushed commit). They need the word file, and the permission
@@ -15,8 +15,8 @@ As of: 2026-12-30 02:34 (main loop; v1.15.0 is public, tag on 4cb6d276, cores la
 2. Then: ci-gate, stage, installs on the Mac and the PC, pcgate.py on the PC, the TODO(ci) lines of the notes, the second part of the legal audit
    (`runs/p53/audit.md` says what is left), release-all.sh. HEAD stands still from staging to the push.
 3. After it is public: tell the console-side session; keep worktrees rel53 and 53-guide until then.
-4. laz-5400, on branch 54-int, whose records are newer than release-1.16.0's: after the fix round build lazpy.11 again (runs/p54/int/build.sh), run gates.sh's N1 and f2, the tests the fixes reach and fix.sh's measuring rows;
-   NOTICES; release notes from runs/p54/notes-new.md. Not into release-1.16.0 before 1.16.0 is public. For 1.16.0 to be picked: the mended tools/measure_compare.py (eee2a017).
+4. laz-5400, on branch 54-int, whose records are newer than release-1.16.0's: after 1.16.0 is public join it, version 1.17.0, notes from runs/p54/notes-new.md, notices by runs/p54/notices.sh, GitHub's Windows and Linux builds
+   with the plan's section 10 rows. For 1.16.0 to be picked: the mended tools/measure_compare.py (eee2a017). For Guy to see: the NIGHT DECISION in the item (drawing times stay in).
 5. laz-4300: rebuild the wheel from the 1.15.0 tag, a clean legal audit, then the accounts, TestPyPI, PyPI.
 6. laz-1900: M1, how long a saved state takes on a quiet Mac; with the next speed run.
 

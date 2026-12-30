@@ -46,3 +46,11 @@ so a test can pass here and fail there. This phase takes those away, and offers 
 - 2026-12-30 02:34 as-built review done (runs/p54/54-rev/report.md): no blocker, 3 should, 7 small. L4 is closed as a mistake of the test (a byte count given as words; the first comparison could never pass).
   A RomFS read over 8 KB lets the host's time into the emulated one (older than this phase); an SD read costs the bytes asked for. Decision: both mended in the core with 0064, as a build is due anyway
   (brief runs/p54/briefs/F.md, patches 0064 and 0065), then the lazpy.11 core is built again; no second review, as no blocker was found.
+- 2026-12-30 02:51 fix round done (add8bdde29b04d2c9, eb245cf6 to e12f60e5, report runs/p54/report-f.md): a timed wait that is woken succeeds (0064), no host time in file reads (0065), each test seen red on the
+  first lazpy.11. The frozen core is now sha 03b16265990a7da6 (runs/p54/cores/lazpy11.dylib). On it: the 99 tests the fixes reach passed, gate_f2 0 FAIL, N1 equal to lazpy.10, the measuring program ends no wait
+  in error on both models (runs/p54/int/final.out). Not run again: the rest of the suite (2453 passed on the first lazpy.11).
+- Drawing against the consoles, wait of the program included: 8 of 66 rows are over 15 % off. A clear and 1,000 triangles at 804 MHz are 16 to 18 % short, always by 0.10 to 0.19 ms whatever is drawn; the
+  graphics chip's own rows are within 8.2 %. 1 MB fills are 6 to 24 % long, a copy to normal memory up to 18 %. Not refitted.
+- NIGHT DECISION: the plan's stop rule (section 8: clear and triangle rows within 15 %) does not say which row. Taken: the graphics chip's own row, so `draw` stays in, off by default, with these numbers in the
+  guide and the notes. By the other row it would fail at 804 MHz. To flip: take out 0062, 0063 and the word `draw`, and build again.
+- Left: the Windows and Linux rows of the plan (they need GitHub's builds, so a push), the version commit after 1.16.0 is public.

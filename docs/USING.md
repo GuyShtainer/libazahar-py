@@ -1481,8 +1481,11 @@ triangles made by geometry shaders are not counted.
 | tiled copy, 400 x 240 / 512 x 256 | +2 / -2 % | +2 / -2 % | -2 / -3 % |
 | **1 / 4 / 16 full-screen textured layers** | **-45 / -76 / -92 %** | **-54 / -81 / -94 %** | **-43 / -75 / -92 %** |
 
-Within about 11 % for the kinds of work in the table, without pixels. **It is not a lower bound:** an Old 3DS and normal
-memory are up to 11 % faster here than measured. Layers, big sprites, blending and long shaders take far longer on a
+The table is the cost alone. What a program sees also holds its own wait for the signal. The program that measured the
+consoles was run here too: from the end of its command to the signal, a 1 MB fill took 6 to 24 % longer than on the
+console, a copy from video to normal memory up to 18 % longer, a clear or 1,000 triangles 9 to 18 % shorter on a New 3DS
+(worst at 804 MHz): there 0.10 to 0.19 ms was missing whatever was drawn, by all signs processor time, which is not
+modelled. **It is not a lower bound**, and a few percent between two builds prove nothing. Layers, big sprites, blending and long shaders take far longer on a
 console, because the emulator never learns how many pixels a triangle covers. "Fast enough here" proves nothing for them.
 A program that hangs or races only with `draw` may do the same on a console; try it without `draw` to tell.
 
