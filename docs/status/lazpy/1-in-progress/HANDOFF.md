@@ -7,7 +7,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5700: opus re-check of the last fix round (57-j at 675ebae1, runs/p57/report-f3.md). After a GO: freeze patch 0074 as lazpy.13, then x64 on the PC: `LAZ_VARIANT=p57k tools/pc/devcore-win64.sh`, B1 to B5, the review tests, L2's rows. After a NOT GO: another fix round | branch 57-j, Mac | aebc63c2b6b2872f1 | runs/p57/recheck2-part2.md is written |
+| laz-5700: fix round F4 (R5 to R8 of runs/p57/recheck2-part2.md), brief runs/p57/briefs/F4.md. Then main reads the core lines and, when the reviewer's probes are all green, freezes patch 0074 as lazpy.13; then x64 on the PC: `LAZ_VARIANT=p57k tools/pc/devcore-win64.sh`, B1 to B5, the review tests, L2's rows | branch 57-j, Mac | a0d81ea795e963d6c | runs/p57/report-f4.md is written |
 | laz-5400: release 1.17.0: branch release-1.17.0 is pushed at 4d51f977; GitHub's four builds run (ids runs/p54/rel/ci.ids), mac-wait.sh waits and then runs after-push.sh; the PC's 1.16.0 fixture is being made | GitHub, PC, worktree rel54 | main | runs/p54/rel/mac-wait.run and pc-fix.run end with rc 0 |
 | laz-4300: the audit is clean, the upload is granted (TestPyPI, then PyPI), GitHub's two environments exist, main with pypi.yml is pushed. Waits for Guy's accounts; then the runs with ref v1.16.0 | GitHub | main | both uploads are checked |
 | laz-6000 lane C, first half: keyboard answers, SD card failures and offline `Accept` in core and host (0076, 0077, 0079), brief runs/p60/briefs/C.md, base 675ebae1 | PC, branch 60-c | a172d62e0052dc17a | runs/p60/report-c.md is written |
