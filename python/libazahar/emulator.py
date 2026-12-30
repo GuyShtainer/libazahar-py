@@ -653,7 +653,7 @@ class Emulator:
             if mic is not None:
                 raise ArgumentError("rewind= does not go with mic=: a replay would hear other sound")
             if rewind.debug:
-                self._exact_watch, after_end = True, "stay"
+                self._exact_watch, self._stay = True, True      # whatever exact_watch= and after_end= say
                 _past.check_boot(self._times, options, sd_links)
             if _group is not None:          # here: joining would refuse it only once every copy has booted
                 raise ArgumentError("rewind= does not go with Wireless: a link cannot go back")
