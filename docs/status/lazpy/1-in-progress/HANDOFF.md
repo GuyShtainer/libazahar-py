@@ -11,7 +11,6 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 | laz-5700 lane K, STOPPED 16:42 (Guy left: no work on the Mac): core patch 0074; at b1dad84a plus an uncommitted edit of tests/python/test_p57_core_live.py; it was at B7/R10 (off means off). Go on by a message to the same agent; brief runs/p57/briefs/K.md | branch 57-k | ac11e3b27ed2fdc6d | Guy says the Mac is free |
 | laz-5700 lane L2, STOPPED 16:42 (same reason), only just begun: an uncommitted edit of python/libazahar/_worker.py; core runs/p57/57-l2/lazpy13-frozen-interface.dylib; brief runs/p57/briefs/L2.md | branch 57-l2 | af8616c0e66dcd7f5 | Guy says the Mac is free |
 | laz-5800: the first trial of the faster drawing count, branch 58-v, brief runs/p58/briefs/V.md, plan runs/p58/phase-58.md | PC, D:/lazpy/p8/p58-v | a4cba39065f4a24e3 | runs/p58/report-v.md says go or no; a cap of 128 or 100 triangles is mine to judge, below that Guy is asked |
-| laz-500: GPU load, first half: texture changes per frame in `speed`, branch 58-g from 57-l1, brief runs/p58/briefs/G.md, plan runs/p58/phase-58-load.md | PC, D:/lazpy/p8/p58-g | a30c024bdae79ff61 | runs/p58/report-g.md is whole; then a look at the change by main, and it joins after 1.18.0 |
 | laz-6000 lane A: both screens into the caller's buffer and a loop at real speed, branch 60-a from 57-l1 (0614ea5e), brief runs/p60/briefs/A.md with the review's changes at its end | PC, D:/lazpy/p8/p60-a | abb89213e2cbed8d2 | runs/p60/report-a.md is whole; then a look at the change by main; it joins after 1.18.0, with 58-g |
 | laz-6000: the planner corrects features 2 to 4 after the review (runs/p60/review.md, 8 blockers), text only, and writes the brief of the trial T (time per function) | runs/p60 | ab3bbdf7615939885 | the plan answers every finding and briefs/T.md is whole; then T runs on the PC (sonnet) |
 
@@ -23,6 +22,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 4. laz-5700: plan docs/plans/phase-57.md; part 1 has its opus GO (b2317ff8; test fixes 0614ea5e) and ships in 1.18.0; the full suite ran on Windows and Linux (runs/p57/report-x64.md), the Windows boot crash is not reproduced (see laz-5600). K (patch 0074, lazpy.13) and L2 run now; then K and L2 are joined, the x64 parts of both run on the PC, one opus as-built review, lazpy.13 is frozen. L2 = (step and run back, GDB).
 5. laz-4300: rebuild the wheel from the 1.15.0 tag, a clean legal audit, then the accounts, TestPyPI, PyPI.
 6. laz-6000: four features Guy chose (rows above); part 1 can be built on the PC.
+7. laz-500: branch 58-g (09e7916b, texture changes per frame in `speed`) is done, read by main and green on Windows and Linux; it joins with 60-a after 1.18.0. Its guide text names 1.18.0 as the older version. Mac: fast suite not run yet.
 
 ## Waiting on Guy (only what blocks a step above)
 - PyPI and TestPyPI accounts and a few GitHub clicks, about 15 minutes; holds back only pip install; Guy: "After 1.16.0 is out", the legal audit first. Steps: docs/plans/phase-43.md section 4, sent with the RealSteps skill.

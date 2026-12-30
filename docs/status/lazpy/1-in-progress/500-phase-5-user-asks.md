@@ -86,3 +86,4 @@ Read this part only when you work on this item. Blockers, numbers and Guy's word
 - 2026-12-30 17:23 Two asks from a user project: (1) answered outside this repo; (2) the GPU's load per frame in `speed` (pixels filled with overdraw, texture changes, command words): given to the planner of laz-5800 and laz-5900.
 - 2026-12-30 17:28 Guy approved both asks. Ask 2 (GPU load per frame) is planned by the planner of laz-5800 as a part of its own and then built.
 - 2026-12-30 17:57 Ask 1 is closed. Ask 2 (GPU load) has its plan and review; the plan is being corrected.
+- 2026-12-30 18:35 Ask 2, first half built (58-g, 09e7916b): `speed` shows texture changes per frame; our test app gives 14 by hand and by run on both systems, 8 planted faults red. Report runs/p58/report-g.md. Words and pixels wait for lazpy.14.

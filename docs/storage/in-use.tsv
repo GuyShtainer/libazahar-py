@@ -101,3 +101,9 @@ runs/p57/v1	laz-5700: measuring scripts and results	2026-12-30	phase 57 is close
 runs/p57/57-l1	laz-5700: lane L1's logs and red proofs	2026-12-30	phase 57 is closed
 runs/p57/x64	laz-5700: Windows and Linux runs	2026-12-30	1.18.0 is public
 runs/p57/v-asbuilt	laz-5700: the reviewer's scripts that show the blockers	2026-12-30	phase 57 is closed
+runs/p58	laz-5800, laz-500: plans, review, trial and logs of the drawing count and the GPU load	2026-12-30	phase 58 is closed
+runs/p60	laz-6000: plan, review, briefs and reports of the four features	2026-12-30	phase 60 is closed
+runs/home-pc	laz-500: a user project's ask	2026-12-30	the user projects no longer need it
+.claude/worktrees/58-g	laz-500: texture changes per frame	2026-12-30	its branch is merged
+.claude/worktrees/58-v	laz-5800: the trial of the drawing count	2026-12-30	its branch is merged
+.claude/worktrees/60-a	laz-6000: lane A	2026-12-30	its branch is merged
