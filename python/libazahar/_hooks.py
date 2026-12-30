@@ -22,7 +22,8 @@ if TYPE_CHECKING:
 __all__ = ["Hook"]
 
 # the host's own lines of host.log (host/run.c, host/audio.c): on_log leaves them out
-_HOST_LINES = (b"[info] batch frames=", b"[info] audio capture to ", b"[info] state save k=")
+_HOST_LINES = (b"[info] batch frames=", b"[info] audio capture to ", b"[info] state save k=",
+               b"[info] runs not logged: ")
 
 
 class Hook:
