@@ -1488,8 +1488,18 @@ ticks of a value between the two consoles, which differ by 13 %. No other call c
 - One tick read is now shorter than a console's (without `calls` it is too long by 26 to 46 %): one read and a pair of reads
   do not fit one number. How signal and wait share their sum was not measured.
 - **A hand-over to a thread on another core is still not a console's.** With core 1 at limit 30, a round trip from core 0
-  and back takes, with `calls` alone, 1.9 (New at 268 MHz), 3.5 (at 804) and 3.0 (Old) times as long here. Two busy cores see each other only
-  once per slice of the emulator.
+  and back takes this many times as long here as on a console. Two busy cores see each other only once per slice of the
+  emulator.
+
+  | Words in `times` | New at 268 MHz | New at 804 MHz | Old |
+  |---|---|---|---|
+  | none | 2.4 | 5.3 | 4.5 |
+  | `calls` | 1.9 | 3.5 | 3.0 |
+  | `cpu` | 4.2 | 3.1 | 4.4 |
+  | `sd,calls,cpu` | 2.8 | 3.3 | 3.0 |
+
+  `cpu` makes this case worse on a New 3DS at 268 MHz: with all the words it is further from the console there than with
+  no word at all. If your program hands work between cores there, measure with `calls` alone.
 
 **`cpu`.** Without it, a chain of multiplies or of loads through a pointer runs as fast as the same instructions apart.
 With it, an instruction whose input is not ready yet is charged the missing cycles: after multiplies, loads of one
@@ -1514,6 +1524,9 @@ nothing. The data memory barrier takes 30 cycles more, which makes a free `Light
   arithmetic without a wait, which was 11 % slow before and still is.
 
 One New and one Old 3DS gave the numbers. They are not a promise about your program's speed.
+
+`calls`, `cpu` and both together cost no host time that we could measure: on our test app (it draws and keeps the
+processor busy, and makes few system calls) the fastest and the 10th percentile of a frame were within 1 % of no word.
 
 With `strict` and `times`, as with `speedup`: they are fixed at boot, two runs with the same settings are equal to the
 tick, and a state does not record them. A state loads under any setting, and a wait that was running when it was saved
