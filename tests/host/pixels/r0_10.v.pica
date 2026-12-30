@@ -1,0 +1,17 @@
+; R0 speed trial (phase 56): 10 instructions, counting `end`. The host program sets c0-c7.
+.fvec k[8]
+.out outpos position
+.out outclr color
+
+.proc main
+    dp4 r0.x, k[0], v0
+    dp4 r0.y, k[1], v0
+    dp4 r0.z, k[2], v0
+    dp4 r0.w, k[3], v0
+    mov outpos, r0
+    mul r1, k[4], v1
+    add r1, k[5], r1
+    max r1, k[6], r1
+    mov outclr, r1
+    end
+.end
