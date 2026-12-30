@@ -1485,10 +1485,10 @@ ticks of a value between the two consoles, which differ by 13 %. No other call c
 | signal and wait on one core | -7 % | -4 % | +4 % |
 | one tick read | -18 % | -16 % | -28 % |
 
-- One tick read is now shorter than a console's (without `calls` it is too long by 44 %): one read and a pair of reads
+- One tick read is now shorter than a console's (without `calls` it is too long by 26 to 46 %): one read and a pair of reads
   do not fit one number. How signal and wait share their sum was not measured.
 - **A hand-over to a thread on another core is still not a console's.** With core 1 at limit 30, a round trip from core 0
-  and back takes 1.9 (New at 268 MHz), 3.5 (at 804) and 3.0 (Old) times as long here. Two busy cores see each other only
+  and back takes, with `calls` alone, 1.9 (New at 268 MHz), 3.5 (at 804) and 3.0 (Old) times as long here. Two busy cores see each other only
   once per slice of the emulator.
 
 **`cpu`.** Without it, a chain of multiplies or of loads through a pointer runs as fast as the same instructions apart.
@@ -1503,10 +1503,14 @@ nothing. The data memory barrier takes 30 cycles more, which makes a free `Light
 | load through a pointer, per load, 4 KB / 16 KB | -6 % / -11 % | -4 % / -9 % |
 
 - The wait is worked out from the code alone, the instruction and up to 8 in front of it, so a run, single steps and a
-  run after a state load agree. It has **two errors at a loop**, at most one instruction's wait a pass: a wait from the
-  loop's last line to its first is not seen (too short), and the first line is charged the wait of the line in front of
-  the loop on every pass (too long).
-- Not in it: reads that miss the cache, a loop of plain memory reads (2.4 times too fast at 4 KB), and integer
+  run after a state load agree. One exception: a program, a cheat or a module load that rewrites the instruction just in
+  front of code that has run already leaves that code its old wait until a state load.
+- It has **two errors at a loop or any other branch target**, at most one instruction's wait a time it is reached: a
+  wait from a loop's last line to its first is not seen (too short), and the target line is charged the wait of the line
+  in front of it, also when that line was jumped over (too long). A wait across the edge of a 4 KB page is not seen.
+- Under the interpreter (core option `citra_use_cpu_jit=disabled`) `cpu` does nothing, and nothing says so.
+- Not in it: reads that miss the cache (a pointer chase over 128 KB is still about 16 times too fast on a New 3DS at
+  268 MHz, 15 on an Old one, 7 at 804 MHz), a loop of plain memory reads (2.4 times too fast at 4 KB), and integer
   arithmetic without a wait, which was 11 % slow before and still is.
 
 One New and one Old 3DS gave the numbers. They are not a promise about your program's speed.
