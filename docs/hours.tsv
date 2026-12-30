@@ -1101,3 +1101,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-30	release 1.16.0: the version check of the core builds	phase-55	main	opus	main	build	13:29	13:42	0.22	date
 2026-12-30	closer to a console, part two: core patches	phase-56	a455ff7dc4533d7fc	sonnet	build	build	13:21	14:21	1.01	duration
 2026-12-30	release 1.16.0: pushes, waits; drawing times measured again	phase-55	main	opus	main	build	13:44	14:24	0.67	date
+2026-12-30	closer to a console, part two: words, tests, guide	phase-56	a72c884043a15e66a	sonnet	build	build	13:21	14:29	1.14	duration
+2026-12-30	the drawing times taken out, review and backwards lane started	phase-56	main	opus	main	build	14:24	14:31	0.12	date

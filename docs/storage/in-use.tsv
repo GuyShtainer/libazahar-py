@@ -92,3 +92,5 @@ runs/p55	laz-5600: briefs, plan draft, save.sh	2026-12-30	phase 56 is closed
 runs/p54/int-d	laz-5400: snapshots and logs of taking the drawing times out	2026-12-30	1.17.0 is public
 runs/p57	laz-5700: briefs, plan, first measurements	2026-12-30	phase 57 is closed
 runs/p55/devcore-k	laz-5600: the core lane's dev core and build tree	2026-12-30	lazpy.12 is frozen
+runs/p55/56-l	laz-5600: lane L's outputs	2026-12-30	lazpy.12 is frozen
+runs/p55/states	laz-5600: lane L's saved states	2026-12-30	phase 56 is closed
