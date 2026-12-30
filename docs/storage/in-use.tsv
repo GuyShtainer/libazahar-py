@@ -107,3 +107,6 @@ runs/home-pc	laz-500: a user project's ask	2026-12-30	the user projects no longe
 .claude/worktrees/58-g	laz-500: texture changes per frame	2026-12-30	its branch is merged
 .claude/worktrees/58-v	laz-5800: the trial of the drawing count	2026-12-30	its branch is merged
 .claude/worktrees/60-a	laz-6000: lane A	2026-12-30	its branch is merged
+runs/p57/57-k	laz-5700: lane K's logs and red proofs	2026-12-30	phase 57 is closed
+runs/p57/devcore-k	laz-5700: lane K's core build, needed for the freeze	2026-12-30	lazpy.13 is frozen
+.claude/worktrees/57-k	laz-5700: lane K's branch	2026-12-30	joined into 54-int
