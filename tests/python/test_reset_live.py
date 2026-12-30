@@ -9,6 +9,7 @@ Slow: run under the Mac lock (``sh tools/maclock.sh wait <lane> 3600``), ``LAZ_R
 from __future__ import annotations
 
 import re
+import sys
 
 import pytest
 
@@ -24,6 +25,9 @@ NO_FRAME_TEXT = "no frame has been delivered yet"       # host/frame.c, azh_fail
 MAX_PROBE_LOG_LINES = 20
 MAX_RESET_GROWTH = 50 * 1024 * 1024
 RESETS = 10
+# Windows reads PEAK memory, which since core lazpy.10 rises once within the first 15 resets and then stays flat
+# (the peak can hide a small leak there: 10 MB a reset was always caught, 6 MB in 5 of 6 runs)
+WARM_RESETS = 20 if sys.platform == "win32" else 1
 
 
 def guest_lines(emu: Emulator) -> list:
@@ -115,8 +119,9 @@ def test_ten_resets_do_not_leak(host_paths, workdir):
     dh.skip_if_rss_is_noisy()
     with booted(host_paths, workdir, "r") as emu:
         emu.run(60)
-        emu.reset()
-        emu.run(2)                                       # warm up the buffers
+        for _ in range(WARM_RESETS):                     # warm up the buffers
+            emu.reset()
+            emu.run(2)
         base = dh.held_memory(emu)
         for _ in range(RESETS):
             emu.reset()

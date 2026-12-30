@@ -162,7 +162,8 @@ def test_picture_faults_and_read_only_card(tmp_path: Path) -> None:
         core_version(emu)
         check_picture_flags(emu)
         check_injected_faults(emu, tmp_path / "state")
-        check_read_only_card(emu)
+        if sys.platform != "win32":                    # Windows has no sd_read_only
+            check_read_only_card(emu)
 
 
 def test_jump_to_an_installed_title(tmp_path: Path) -> None:
