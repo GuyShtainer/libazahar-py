@@ -1,6 +1,6 @@
 # libazahar-py for agents
 
-A headless Azahar for 3DS homebrew, no window: send inputs, read screens, SD card and memory.
+A windowless Azahar for 3DS homebrew: send inputs, read screens, SD card and memory.
 First: `python -m libazahar doctor` (last line `doctor: ok`, else it says what is missing).
 One sessions folder per project: `export LAZ_LIVE_DIR=$PWD/runs/live`. Short replies: `LAZ_LIVE_BRIEF=1`, exported.
 At most 2 live sessions by default, 4 copies a machine. `live stop` each one you start; `live list` shows them.
@@ -43,14 +43,14 @@ frame. `live backtrace s [--tid T]`: without `--tid` the main thread, at a debug
 **exit 11, `error.class` "GuestError"** (type, address, function) **or `stopped_by` "fault" + `fault.function`,
 `fault.pc_hex`, `fault.addr`.** Log: `$LAZ_LIVE_DIR/c/host.log`. `--keep` keeps the session: `reboot`,
 `load-state` or `stop` (`where`/`peek` answer exit 13 "has ended"). Without it: exit 14, the `end` record holds the
-reason. `--fault off` lets bad memory accesses pass. **For `where` / `backtrace` of the
+reason. `--fault off`: bad accesses pass. **For `where` / `backtrace` of the
 crash start with `--stay`** (below).
 
 **Old and New 3DS**
 `live start o $A --model old` — **`status` `model` "old"** (default "new"). A state loads only on its own model
 (exit 13). `run --model old` too. `compare --old` means an older build, not an Old 3DS.
-**As on a console** (core lazpy.11; `run`, `live start`): `--strict` refuses as one, `--times sd` slows the SD
-card; Python `strict=True, times="sd"`. Make states again with them.
+**As on a console** (`run`, `live start`): `--strict` (core lazpy.11), `--times sd,calls,cpu` (slow SD; lazpy.12: calls,
+CPU waits); Python `strict=True, times="sd"`. Make states again with them.
 
 **Two side by side**
 Same `do` to two sessions, compare the PNGs:
@@ -133,4 +133,4 @@ Exit 10: the app exited (`app_ended` with `--stay`). `stopped_by`: `frames` all 
 `thread_switch` debug stop; `wall_limit`; `callback`, `closed` (Python).
 
 ## A pass here does not prove
-Speed or frame rate, limits without `--strict`, sound timing, or anything on real hardware.
+Speed (drawing is near free), limits without `--strict`, sound timing, or anything on real hardware.

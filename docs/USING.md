@@ -1394,7 +1394,8 @@ Limits for an app's threads, events and locks are the same on both.
    console. See `strict` below.
 7. Not refused even with `strict`: the limits of memory, shared memory and address arbiters (no console has confirmed
    them), and `nfc:u`, which answers on both models although neither test console had it registered. Times of single
-   instructions, system calls, thread switches and memory reads are not a console's.
+   instructions, system calls, thread switches and memory reads are not a console's; `times` (below) brings a few of
+   them closer.
 8. A `.3dsx` is given the 96 MB memory mode, so running out of memory on an Old 3DS can stay hidden. To test a program
    that ships as `.cia` for the Old 3DS, run its `.cxi`, which keeps the memory mode of its header.
 9. With a core before lazpy.9, an app that starts a thread on core 2 or 3 without asking for the console first may end
@@ -1442,9 +1443,17 @@ a few threads to spare.
 
 Before a release of a New 3DS program, run it once with `strict=True, speedup=True`.
 
-**A console's times (`times`, from core lazpy.11).** Off by default, and separate from `strict`. `times="sd"` (command
-line `--times sd`, library key `times = sd`) makes work on the SD card take about as long as on a console. `sd` is the
-only word it takes.
+**A console's times (`times`).** Off by default, and separate from `strict`. `times="sd"` (command line `--times sd`,
+library key `times = sd`) makes some work take about as long as on a console. Three words, joined by commas in any
+order, as in `"sd,calls,cpu"`:
+
+| Word | What gets a console's time | Needs core |
+|---|---|---|
+| `sd` | work on the SD card | lazpy.11 |
+| `calls` | four system calls | lazpy.12 |
+| `cpu` | the processor's waits for a result, and the memory barrier | lazpy.12 |
+
+An older core raises `NeedsLazpyCore`. **Drawing has no time word**: it still takes almost no time (point 4 above).
 
 **`sd`.** It covers the
 program's own SD card (`sdmc:`), not the files of installed titles, save data or cards; making, renaming, deleting and
@@ -1465,6 +1474,42 @@ time.
 
 This is the order of size, on two cards, not the numbers of your card. A 1 MB read is faster with the setting than
 without it. Changing four bytes of an existing file also costs 95 ms; that case was not measured.
+
+**`calls`.** `svcSleepThread`, `svcSignalEvent`, `svcWaitSynchronization` (one object) and `svcGetSystemTick` take the
+ticks of a value between the two consoles, which differ by 13 %. No other call changes. Ticks here against the console:
+
+| Measured | New at 268 MHz | New at 804 MHz | Old |
+|---|---|---|---|
+| two tick reads | -1 % | +1 % | +1 % |
+| a sleep of 0 | -2 % | -2 % | +2 % |
+| signal and wait on one core | -7 % | -4 % | +4 % |
+| one tick read | -18 % | -16 % | -28 % |
+
+- One tick read is now shorter than a console's (without `calls` it is too long by 44 %): one read and a pair of reads
+  do not fit one number. How signal and wait share their sum was not measured.
+- **A hand-over to a thread on another core is still not a console's.** With core 1 at limit 30, a round trip from core 0
+  and back takes 1.9 (New at 268 MHz), 3.5 (at 804) and 3.0 (Old) times as long here. Two busy cores see each other only
+  once per slice of the emulator.
+
+**`cpu`.** Without it, a chain of multiplies or of loads through a pointer runs as fast as the same instructions apart.
+With it, an instruction whose input is not ready yet is charged the missing cycles: after multiplies, loads of one
+register, float operations, float loads and moves, with the numbers of ARM's manuals. Flags and everything else wait
+nothing. The data memory barrier takes 30 cycles more, which makes a free `LightLock` right (+0.5 %).
+
+| Measured, cycles here against the console | New | Old |
+|---|---|---|
+| chained integer multiply | -3 % | -2 % |
+| chained float multiply-add | -8 % | -8 % |
+| load through a pointer, per load, 4 KB / 16 KB | -6 % / -11 % | -4 % / -9 % |
+
+- The wait is worked out from the code alone, the instruction and up to 8 in front of it, so a run, single steps and a
+  run after a state load agree. It has **two errors at a loop**, at most one instruction's wait a pass: a wait from the
+  loop's last line to its first is not seen (too short), and the first line is charged the wait of the line in front of
+  the loop on every pass (too long).
+- Not in it: reads that miss the cache, a loop of plain memory reads (2.4 times too fast at 4 KB), and integer
+  arithmetic without a wait, which was 11 % slow before and still is.
+
+One New and one Old 3DS gave the numbers. They are not a promise about your program's speed.
 
 With `strict` and `times`, as with `speedup`: they are fixed at boot, two runs with the same settings are equal to the
 tick, and a state does not record them. A state loads under any setting, and a wait that was running when it was saved
@@ -2669,6 +2714,9 @@ The tick seed: with `citra_init_ticks_type=Fixed` (the profile's value), `citra_
 ticks (core lazpy.2; default `0`; any decimal from 0 to 4294967295, else `ArgumentError`). It takes effect at boot. It
 also shifts the guest's clock by that many ticks (268 MHz), a played movie replaces it with the movie's own, and a
 loaded state keeps the ticks it was saved with.
+
+`times=` sets three of these boot options itself: `citra_lazpy_sd_times`, `citra_lazpy_call_times` (the word `calls`)
+and `citra_lazpy_cpu_times`.
 
 The option-profile format:
 
