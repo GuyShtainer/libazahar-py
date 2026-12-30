@@ -1,5 +1,6 @@
 """Phase 56, rows T7 and T8: with ``times="cpu"`` a result that is not ready costs a console's cycles, and only then; a
-state saved inside the chained loop and single instruction steps count the same ticks. A New console at 268 MHz."""
+state saved inside the chained loop, the same state in a second process and single instruction steps count the same
+ticks. A New console at 268 MHz."""
 from __future__ import annotations
 
 import pytest
@@ -84,5 +85,8 @@ def test_t8_a_state_and_single_steps_count_the_same(host_paths, workdir):
         inside = _steps_in(emu, emu.symbols["mul_chain"].addr)
         assert inside == 50, f"{inside} single steps inside the chained loop"
         ticks["stepped"] = _finish(emu, place)
+    with boot(host_paths, workdir / "second", "cycles=1\n", model="new", times="cpu", elf=elf) as emu:
+        emu.load_state(state)
+        ticks["other process"] = _finish(emu, place)
     print(ticks)
     assert len(set(ticks.values())) == 1, ticks

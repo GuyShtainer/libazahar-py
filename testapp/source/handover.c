@@ -17,7 +17,7 @@ enum {
 #define HO_SLEEP_NS 100000000LL
 #define HO_GIVE_UP_NS 1000000000LL
 
-// The order is the order of the words. tests/python/test_p56_handover.py reads them by these places.
+// The order is the order of the words. tests/python/test_p56_a_handover.py reads them by these places.
 enum HandWord {
     HW_DONE = 0,
     HW_TICK_PAIR,      // two svcGetSystemTick in a row

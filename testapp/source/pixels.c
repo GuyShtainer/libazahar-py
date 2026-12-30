@@ -24,7 +24,7 @@ enum {
     PX_CLEAR = 0x202020FF,
 };
 
-// The order is the order of the words. tests/python/test_p56_pixels.py reads them by these places.
+// The order is the order of the words. No test reads them: the drawing times they measured are not in this release.
 enum PixelScene {
     SC_EMPTY = 0,     // no draw
     SC_LIST,          // the full screen as a list of two triangles: also 1 layer

@@ -13,7 +13,7 @@ enum {
     CY_LONG_PASSES = 2000000,  // the chained multiplies again, for a state saved inside: about 0.3 s
 };
 
-// The order is the order of the words. tests/python/test_p56_cycles.py reads them by these places.
+// The order is the order of the words. tests/python/test_p56_b_cycles.py reads them by these places.
 enum CycleWord {
     CW_DONE = 0,
     CW_PHASE,          // 1 while the long loop runs, 2 after
