@@ -10,14 +10,14 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 | laz-5500: release 1.16.0 (core lazpy.10): fa9d7b43 is pushed, the PC's Linux job was clean, GitHub builds (ids runs/p53/rel/ci.ids); runs/p53/rel/again.sh waits and stages | main folder, branch release-1.16.0 | main | 1.16.0 is public |
 | laz-5600 K: core patches 0067 to 0073, brief runs/p55/briefs/K.md | worktree 56-k | a455ff7dc4533d7fc | runs/p55/report-k.md is whole |
 | laz-5600 L: words, compare tool, app keys, tests, guide, brief runs/p55/briefs/L.md | worktree 56-l | a72c884043a15e66a | runs/p55/report-l.md is whole |
-| laz-5700: the review of the plan, brief runs/p57/briefs/R.md | runs/p57/review.md | a976a2f0ae3e9e713 | the review is written |
+| laz-5700: the plan is revised after its review, brief runs/p57/briefs/V.md | runs/p57/phase-57-final.md | ab05ded485a77b9fb | the final plan and the lane briefs are written |
 
 ## Next steps, in order
 1. laz-5500, after again.sh (logs runs/p53/rel/after-push.run): `push.sh p2`, test-linux and test-windows green on HEAD, installs.sh (Mac and PC), part 2 of the legal audit (runs/p53/audit.md, "Still to audit"), ci-gate.sh, final.sh.
    Guy's word is given for both the push and the publishing. HEAD stands still from staging to the push. Then tell the console-side session. Worktrees rel53 and 53-guide stay until it is public.
 2. laz-5400: after 1.16.0 is public: join it into 54-int, version 1.17.0, notes from runs/p54/notes-new.md, notices by runs/p54/notices.sh, GitHub's builds with the rows of section 10 of docs/plans/phase-54.md.
 3. laz-5600: plan docs/plans/phase-56.md; after both lanes: join into 54-int, one opus as-built review, freeze lazpy.12, the full suite once.
-4. laz-5700: after the review and the measurement: the revision (opus) as docs/plans/phase-57.md, then the lanes; part 1 needs no new core and may ship first.
+4. laz-5700: the revision goes to docs/plans/phase-57.md; part 1 (no new core) is one library lane after lane 56-l is joined, the core part after lazpy.12 is frozen.
 5. laz-4300: rebuild the wheel from the 1.15.0 tag, a clean legal audit, then the accounts, TestPyPI, PyPI.
 
 ## Waiting on Guy (only what blocks a step above)
