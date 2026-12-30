@@ -31,6 +31,7 @@ _SLICE_ROWS = 65536         # the newest turns of a thread it keeps
 _UNTIL_END = 0xFFFFFFFF     # ticks no turn reaches: it ends where it would have
 BACK_TICKS = 2000           # how far before the present a walk starts stepping
 _NEAR = 256                 # ticks: stepped and run code count them a few apart
+_ONE_STEP = 10000           # the most one azh_step takes
 _STEP_MARGIN = 5000         # steps past the ticks to be walked before the walk gives up
 
 
@@ -162,7 +163,10 @@ class Counted(Walk):
             self._take(entry, piece)
         after = self.status()
         self.raw = raw
-        self.pieces.append((entry, piece, before[3], after[3]))
+        if self.pieces and self.pieces[-1][0] is entry and self.pieces[-1][1] == piece:     # sent in two parts
+            self.pieces[-1] = (entry, piece, self.pieces[-1][2], after[3])
+        else:
+            self.pieces.append((entry, piece, before[3], after[3]))
         if after[8] == 1:                               # a counted hit stopped it
             if self.goal is not None and entry is self.goal[0] and after[2] == self.goal[2]:
                 raise _Found
@@ -265,6 +269,21 @@ class Counted(Walk):
         """Whether the entry starts where a breakpoint stopped a run: that place was passed then, not again."""
         before = next((e for e in reversed(self._ops[:max(index, 0)]) if e.kind in ("stop", *_MOVES)), None)
         return before is not None and before.data is not None and before.data[0] == _abi.AZH_STOP_BREAKPOINT
+
+
+def _steps(at: int, count: int, mark: Optional[tuple]) -> List[Entry]:
+    """The history entries of ``count`` single steps."""
+    return [Entry("step", at, (n,), note=n, mark=mark)
+            for n in [_ONE_STEP] * (count // _ONE_STEP) + ([count % _ONE_STEP] if count % _ONE_STEP else [])]
+
+
+def _current(emu: Any) -> Optional[int]:
+    """The thread the guest stands in, None between two."""
+    emu._drop_domains()
+    try:
+        return emu.regs().tid
+    except ArgumentError:
+        return None
 
 
 def _taken(entry: Entry) -> int:
@@ -496,8 +515,7 @@ class Reverse:
             taken = _taken(entry)
             back = min(left, taken)
             keep = ops[:last]
-            if taken > back:
-                keep.append(Entry("step", entry.at, (taken - back,), note=taken - back, mark=entry.mark))
+            keep.extend(_steps(entry.at, taken - back, entry.mark))
             self.past._walk_to(index, keep, None)
             return back
         if entry.kind == "step":                    # it took none
@@ -573,7 +591,8 @@ class Reverse:
             else:
                 ticks = row[3]
                 goal = self._end_of_turn(point, prefix, place, rel, tid)
-            starts: List[Optional[int]] = [ticks - BACK_TICKS] if ticks > BACK_TICKS else []
+            # a system call's ticks come in one step, so a start inside them lands after it: then one further back
+            starts: List[Optional[int]] = [ticks - back for back in (BACK_TICKS, 8 * BACK_TICKS) if ticks > back]
             for budget in [*starts, None]:
                 keep = self._walk_from(point, prefix, place, rel, tid, budget, goal, ticks)
                 if keep is not None:
@@ -615,11 +634,12 @@ class Reverse:
         emu = self.emu
         if budget is not None:
             keep = [*prefix, self._slice_entry(place, rel, budget, None)]
-        elif rel == 0:
-            keep = list(prefix)             # the turn begins where this frame's run does
         else:
-            before = self._at(point, [*prefix, self._slice_entry(place, rel - 1, _UNTIL_END, None)])
-            keep = [*prefix, self._slice_entry(place, rel, 0, before.emu.regs(tid).pc)]
+            before = self._at(point, [*prefix, self._slice_entry(place, rel - 1, _UNTIL_END, None)] if rel else prefix)
+            if not rel and _current(before.emu) == tid:
+                keep = list(prefix)         # the turn is under way where this frame's run starts
+            else:
+                keep = [*prefix, self._slice_entry(place, rel, 0, before.emu.regs(tid).pc)]
         walk = self._at(point, keep)
         limit = (ticks if budget is None else ticks - budget) + _STEP_MARGIN
         for steps in range(limit):
@@ -627,10 +647,9 @@ class Reverse:
                 if not steps:
                     return None
                 keep = list(walk.done)
-                if steps > 1:
-                    keep.append(Entry("step", place[0].at, (steps - 1,), note=steps - 1, mark=("walk",)))
+                keep.extend(_steps(place[0].at, steps - 1, ("walk",)))
                 return keep
-            if walk.send("cycles", ()) > goal.cycles + _NEAR:
+            if _current(emu) is None or walk.send("cycles", ()) > goal.cycles + _NEAR:     # nobody to step, or past it
                 break
             walk.send("past_aim", (True, 0, 0, 0, 0))
             raw = _raw_of(walk.send("step", (1,))[0])

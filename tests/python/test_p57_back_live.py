@@ -88,3 +88,68 @@ def test_c1_fault_is_the_instruction(host_paths, lazpy_core, tmp_path: Path) -> 
         assert there == found and emu.frame_total == found.frame - 1, (there, found, emu.frame_total)
         assert (emu.regs().pc, value(emu, sym("origin_ptr"))) == (found.pc, found.addr)     # before the load
         assert emu.run(2).stopped_by == "app_crashed"
+
+
+def forward(emu: Emulator, count: int) -> list:
+    """The pcs thread 1 comes by in its next ``count`` instructions (a step may run another thread instead)."""
+    path: list = []
+    for _ in range(20 * count):
+        pc = emu.regs(1).pc
+        if not path or pc != path[-1]:
+            path.append(pc)
+        if len(path) > count:
+            return path
+        if pc == sym("svcSleepThread"):     # nobody runs while it sleeps: a step cannot go on, a run can
+            emu.breakpoints.add(pc + 4)
+            assert emu.run(2).stopped_by == "breakpoint"
+            emu.breakpoints.remove(pc + 4)
+        else:
+            emu.step(1)
+    raise AssertionError(f"thread 1 did not run {count} instructions: {path}")
+
+
+def back(emu: Emulator, count: int) -> list:
+    """The pcs of thread 1 over ``count`` steps back, oldest first, the present last."""
+    path = [emu.regs(1).pc]
+    for number in range(count):
+        place = emu.past.step()
+        assert (place.reason, place.thread) == ("step", 1), (number, place)
+        path.insert(0, place.pc)
+    return path
+
+
+def test_c3_step_over_a_call_and_a_system_call(host_paths, lazpy_core, tmp_path: Path) -> None:
+    """Frame 120: bp_frame calls bp_target, then bp_svc_site (a sleep), bp_thumb and bp_loop."""
+    start, end = sym("bp_target"), sym("bp_loop")
+    with boot(host_paths, lazpy_core, tmp_path, 100, bp=1) as emu:
+        emu.breakpoints.add(start)
+        assert emu.run(40).stopped_by == "breakpoint"
+        path = forward(emu, 80)
+        assert end in path[:-30], path
+        there = path[path.index(end) + 30]                  # in bp_loop's loop
+        stop_at = path.index(there)                         # its first time, where a run stops
+        emu.past.cont()
+        emu.breakpoints.remove(start)
+        emu.breakpoints.add(there)
+        assert emu.run(2).stopped_by == "breakpoint"        # here by a run: the walk has to find its own way back
+        emu.breakpoints.remove(there)
+        assert stop_at >= 40, (stop_at, path)
+        assert back(emu, 40) == path[stop_at - 40:stop_at + 1]
+
+
+def test_c3_step_into_an_earlier_frame(host_paths, lazpy_core, tmp_path: Path) -> None:
+    """The main thread waits for the VBlank before hooks_frame runs: the steps back cross the frame."""
+    with boot(host_paths, lazpy_core, tmp_path, 110, bp=1) as emu:
+        emu.breakpoints.add(sym("hooks_frame"))
+        assert emu.run(5).stopped_by == "breakpoint"
+        emu.breakpoints.remove(sym("hooks_frame"))
+        frame = emu.frame_total
+        steps, place = 0, None
+        while place is None or place.frame > frame:
+            place = emu.past.step(2000)
+            steps += 2000
+            assert steps < 100_000, (place, emu.frame_total)
+        assert (emu.frame_total, place.thread) == (frame - 1, 1), (emu.frame_total, place)
+        walked = back(emu, 40)
+        print("C3 earlier frame: after", steps, "steps in frame", place.frame)
+        assert forward(emu, 40) == walked
