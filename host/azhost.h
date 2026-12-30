@@ -293,14 +293,15 @@ int azh_cheat_set(int32_t index, int32_t on);   /* index 0..count-1; over 4095 i
  *
  * azh_past_set: op AZH_PAST_OFF; AZH_PAST_START (all counters to zero, counting on); AZH_PAST_TARGET (new stop
  * targets, counters kept; only while counting). stop_hit 0: no stop at a hit. stop_ticks 0: no slice stop; else slice
- * number stop_slice gets at most that many ticks and the run stops when it ends (a block may run a little over). flags:
+ * number stop_slice gets at most that many ticks and the run stops when it ends. A block may run a little over, and a
+ * system call's ticks come in one step (thousands): a budget that falls inside them ends where the call ends. flags:
  * AZH_PAST_FAULTS or 0. AZH_E_ARG for a bad op or flags (or AZH_PAST_TARGET while off), AZH_E_UNSUPPORTED without the
  * JIT and exact_watch, AZH_E_ORDER with an unread stop, AZH_E_NEEDS_LAZPY_CORE on an older core.
  *
  * The stop: a hit ends azh_run with AZH_STOP_BREAKPOINT (a counted breakpoint) or AZH_STOP_WATCHPOINT (watch or
  * unmapped access); a slice stop with AZH_STOP_BREAKPOINT at the next instruction, listed or not. azh_past_read says
  * which. A stop at an exact breakpoint or access is before that instruction took effect: registers, and for a store the
- * watched ranges, are as before it; the next azh_run runs it once without counting it again. Not exact (a system
+ * watched ranges, are as before it (words it stores outside them stay written); the next azh_run runs it once without counting it again. Not exact (a system
  * call, LDREX/STREX): the instruction has run.
  *
  * azh_past_read: `out` holds max_rows rows of 64-bit words; *rows gets the rows written, or AZH_PAST_GONE when row

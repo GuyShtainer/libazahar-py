@@ -178,3 +178,135 @@ def test_b2_stop_at_the_nth_hit_is_the_nth_ordinary_stop(host_paths, lazpy_core:
                 past(emu, _abi.AZH_PAST_TARGET, hit=total)
                 assert emu.run(5).stopped_by == "breakpoint"
                 assert (emu.regs().pc, registers(emu)) == want[total - 1] and status(emu)["hits"] == total
+
+
+# ------------------------------------------------------------------ B3: a watch stop stands before the write
+
+F = 40                                        # key origin=F (testapp/source/origin.c): the stores are in frame F-4
+STM, SECOND_STORE = 0x2B4, 0x2C4              # in origin_frame: `stm r0, {r2, r3}`; the second of three stores
+LOAD = 8                                      # in origin_use: `ldr r2, [r2]` of an unmapped address
+BAD = 0x000BAD00                              # LAZ_ORIGIN_BAD
+
+
+def at_breakpoint(host_paths: Any, core: Path, folder: Path, address: int, target: str) -> Tuple[Any, ...]:
+    """The reference: the ordinary debugger's first stop at ``address``, (registers, the 8 bytes of ``target``)."""
+    with boot(host_paths, core, folder, frames=30, origin=F) as emu:
+        emu.breakpoints.add(address)
+        stop = emu.run(20)
+        assert stop.stopped_by == "breakpoint", stop
+        return registers(emu), emu.memory.read(sym(target), 8)
+
+
+@pytest.mark.parametrize("target,size,hit,offset,total", [
+    ("origin_pair", 8, 1, STM, 1),            # one instruction over two watched words is one hit
+    ("origin_thrice", 4, 2, SECOND_STORE, 3),
+])
+def test_b3_a_watch_stop_stands_before_the_write(host_paths, lazpy_core: Path, workdir: Path,
+                                                 target: str, size: int, hit: int, offset: int, total: int):
+    address = sym("origin_frame") + offset
+    want_regs, before = at_breakpoint(host_paths, lazpy_core, workdir / "ref", address, target)
+    with boot(host_paths, lazpy_core, workdir / "count", frames=30, origin=F) as emu:
+        emu.watchpoints.add(target, size, "w")
+        past(emu, hit=hit)
+        stop = emu.run(20)
+        assert stop.stopped_by == "watchpoint", stop
+        row = hits(emu, hit)[0]
+        now = emu.memory.read(sym(target), 8)
+        print(f"B3 {target} N={hit} pc {row['pc']:#x} memory {now.hex()} before {before.hex()} flags {row['flags']}")
+        assert (status(emu)["hits"], row["kind"], row["pc"], row["flags"]) == (hit, 3, address, 1), row
+        assert (registers(emu), now) == (want_regs, before)
+        past(emu, _abi.AZH_PAST_TARGET)       # no target any more: go on
+        assert emu.run(1).stop is None
+        after = emu.memory.read(sym(target), 8)
+        print(f"B3 {target} going on: {after.hex()} hits {status(emu)['hits']}")
+        assert status(emu)["hits"] == total
+        if target == "origin_pair":
+            pair = [int.from_bytes(after[i:i + 4], "little") for i in (0, 4)]
+            assert pair[0] >> 16 == 0x4444 and pair[1] >> 16 == 0x5555, pair
+        else:  # the value before is f; the two stores that run now leave f+2
+            assert int.from_bytes(after[:4], "little") == int.from_bytes(before[:4], "little") + 2
+
+
+# ------------------------------------------------------------------ B4: hits on two cores are in order
+
+def test_b4_hits_on_two_cores_are_in_order(host_paths, lazpy_core: Path, workdir: Path):
+    listed = [sym("bp_core1") + 4, sym("hooks_frame")]
+
+    def stops(emu: Emulator, frames: int) -> List[Tuple[Any, ...]]:
+        seen, end = [], emu.frame_total + frames
+        while emu.frame_total < end:
+            stop = emu.run(end - emu.frame_total)
+            if stop.stopped_by == "breakpoint":
+                seen.append((stop.stop.pc, stop.stop.tid, emu.frame_total, registers(emu)))
+        return seen
+
+    def fresh(name: str) -> Emulator:
+        emu = boot(host_paths, lazpy_core, workdir / name, frames=135, bp=2)
+        for address in listed:
+            emu.breakpoints.add(address)
+        return emu
+
+    with fresh("ordinary") as emu:
+        want = stops(emu, 30)
+    last = max(n for n, row in enumerate(want, 1) if row[0] == listed[0])
+    assert last < len(want), "the run must end behind the last core-1 hit"
+
+    with fresh("count") as emu:
+        past(emu)
+        emu.run(30)
+        rows = hits(emu)
+        assert [(r["addr"], r["tid"]) for r in rows] == [(row[0], row[1]) for row in want]
+        cores = {r["addr"]: r["core"] for r in rows}
+        assert [cores[a] for a in listed] == [1, 0], cores
+
+    for n in (last, last + 1):
+        with fresh(f"at{n}") as emu:
+            past(emu, hit=n)
+            stop = emu.run(30)
+            assert stop.stopped_by == "breakpoint", (n, stop)
+            row = hits(emu, n)[0]
+            print(f"B4 N={n} of {len(want)} core {row['core']} tid {row['tid']} frame {emu.frame_total}")
+            assert (stop.stop.pc, stop.stop.tid, emu.frame_total, registers(emu)) == want[n - 1], n
+            assert (status(emu)["hits"], row["core"]) == (n, cores[stop.stop.pc]), row
+
+
+# ------------------------------------------------------------------ B5: the exact pc of an unmapped access
+
+def test_b5_an_unmapped_access_is_a_hit_with_its_own_pc(host_paths, lazpy_core: Path, workdir: Path):
+    address = sym("origin_use") + LOAD
+    with boot(host_paths, lazpy_core, workdir, frames=30, origin=F) as emu:
+        past(emu, hit=1, faults=True)
+        stop = emu.run(20)
+        assert stop.stop is not None, stop
+        row, r = hits(emu)[0], emu.regs()
+        print(f"B5 kind {row['kind']} addr {row['addr']:#x} pc {row['pc']:#x} stands at {r.pc:#x} r2 {r.r[2]:#x}")
+        assert (row["kind"], row["addr"], row["pc"], row["flags"]) == (4, BAD, address, 1), row
+        assert (r.pc, r.r[2]) == (address, BAD)   # before the load: its address register still holds the address
+
+
+# ------------------------------------------------------------------ B6: stop in a slice, after a budget of ticks
+# A slice ends in a system call, whose ticks come in one step (about half of the long slices here): a budget that falls
+# in it stops at the slice's end. The place asked for lies in front of it.
+
+def test_b6_a_slice_stops_after_its_budget(host_paths, lazpy_core: Path, workdir: Path):
+    def fresh(name: str) -> Emulator:
+        return boot(host_paths, lazpy_core, workdir / name, frames=30, origin=F)
+
+    with fresh("count") as emu:
+        main = min(t.tid for t in emu.threads())
+        past(emu)
+        emu.run(F - 1 - emu.frame_total)
+        count = status(emu)["slices"]
+        picked = [s for s in slices(emu, 0, count) if s["tid"] == main and s["ticks"] > 20000][-1]
+        print(f"B6 {count} slices, picked slice {picked['number']} of thread {main}, {picked['ticks']} ticks")
+
+    with fresh("stop") as emu:
+        target = picked["ticks"] // 2  # a place inside the slice; asked for 2,000 ticks in front of it
+        past(emu, slice_=picked["number"], ticks=target - 2000)
+        stop = emu.run(F - 1 - emu.frame_total)
+        assert stop.stop is not None, stop
+        now, row = status(emu), slices(emu, picked["number"], 1)[0]
+        early = target - row["ticks"]
+        print(f"B6 stopped in slice {now['slice']} thread {row['tid']} after {row['ticks']} ticks, {early} early of {target}")
+        assert (now["why"], now["slice"], row["tid"], stop.stop.tid) == (2, picked["number"], main, main), now
+        assert 0 < early <= 2000, early
