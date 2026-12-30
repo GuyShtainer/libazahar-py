@@ -8,8 +8,8 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-5500: release 1.16.0 (core lazpy.10): ea42eab3 is pushed, both cores passed; the macOS host build waits for a GitHub Mac runner; runs/p53/rel/mac-wait2.sh waits (retries only after 45 minutes and once GitHub says Actions is well: each dropped try mails Guy), then stages (output mac-wait.run) | main folder, branch release-1.16.0 | main | 1.16.0 is public |
-| laz-5600, laz-5700 x64: lazpy.12 and backwards debugging part 1 on Windows and Linux on the PC, brief runs/p57/briefs/X.md; the cores come from core-lazpy12-rc (runs/p55/rc/ids, dl) | branch 57-l1 at f468fdea, D:/lazpy/p8 | a169e9bb2447f9246 | runs/p57/report-x64.md is whole |
-| laz-5700: opus as-built review of part 1, brief runs/p57/briefs/V1-asbuilt.md | worktree 57-l1 (56-l merged in) | a7526ea71e4a31bde | runs/p57/review-part1.md is whole |
+| laz-5600, laz-5700 x64: lazpy.12 and backwards debugging part 1 on Windows and Linux on the PC, brief runs/p57/briefs/X.md; the cores come from core-lazpy12-rc (runs/p55/rc/ids, dl); the full suite waits for the fix round | branch 57-l1 at 5612ae56, D:/lazpy/p8 | a169e9bb2447f9246 | runs/p57/report-x64.md is whole |
+| laz-5700 L1 fix round: the 7 blockers of runs/p57/review-part1.md, brief runs/p57/briefs/L1-fix.md; then an opus re-check, then the full suite on Windows and Linux | worktree 57-l1 | a703caf401bf8f6da | runs/p57/report-l1-fix.md is whole |
 
 ## Next steps, in order
 1. laz-5500, after again.sh (background job of main; log runs/p53/rel/after-push.run; it makes the pins commit): fill nothing by hand, `push.sh p2`, test-linux and test-windows green on HEAD, installs.sh (Mac and PC), part 2 of the legal audit (runs/p53/audit.md, "Still to audit"), ci-gate.sh, final.sh.

@@ -100,3 +100,4 @@ runs/p55/rc	laz-5600: trial builds of lazpy.12 for Windows and Linux	2026-12-30	
 runs/p57/v1	laz-5700: measuring scripts and results	2026-12-30	phase 57 is closed
 runs/p57/57-l1	laz-5700: lane L1's logs and red proofs	2026-12-30	phase 57 is closed
 runs/p57/x64	laz-5700: Windows and Linux runs	2026-12-30	1.18.0 is public
+runs/p57/v-asbuilt	laz-5700: the reviewer's scripts that show the blockers	2026-12-30	phase 57 is closed
