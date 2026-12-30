@@ -7,7 +7,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5500: release 1.16.0 (core lazpy.10): the Linux and Windows core builds of fa9d7b43 were refused by a wrong version check, fixed in ea42eab3; runs/p53/rel/again.sh runs the PC's Linux job, then pushes, builds and stages (output runs/p53/rel/again3.run, ids ci.ids) | main folder, branch release-1.16.0 | main | 1.16.0 is public |
+| laz-5500: release 1.16.0 (core lazpy.10): ea42eab3 is pushed, both cores passed; the macOS host build waits for a GitHub Mac runner; runs/p53/rel/mac-wait.sh waits, then stages (output mac-wait.run) | main folder, branch release-1.16.0 | main | 1.16.0 is public |
 | laz-5600 K: core patches 0067 to 0073, brief runs/p55/briefs/K.md | worktree 56-k | a455ff7dc4533d7fc | runs/p55/report-k.md is whole |
 | laz-5600 L: words, compare tool, app keys, tests, guide, brief runs/p55/briefs/L.md | worktree 56-l | a72c884043a15e66a | runs/p55/report-l.md is whole |
 | laz-5700: the plan is final (docs/plans/phase-57.md; lane briefs runs/p57/briefs/L1.md, K.md, L2.md); L1 starts once 56-l is joined | docs/plans/phase-57.md | main | the L1 lane is started |
