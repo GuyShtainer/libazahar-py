@@ -277,6 +277,7 @@ jobs:
           print("retro_api_version", version)
           if version != 1:
               bad.append(f"retro_api_version is {version}, want 1")
+          bad += pe.version_findings(lib, Path(os.environ["GITHUB_WORKSPACE"]))
           listing = Path(os.environ["GITHUB_WORKSPACE"], "core", "EXPORTS").read_text(encoding="ascii")
           for name in [line.split()[1] for line in listing.splitlines() if line.strip() and not line.startswith("#")]:
               getattr(lib, name)

@@ -196,6 +196,11 @@ jobs:
           lib.retro_api_version.restype = ctypes.c_uint
           if lib.retro_api_version() != 1:
               raise SystemExit("retro_api_version is not 1")
+          sys.path.insert(0, os.path.join(os.environ["GITHUB_WORKSPACE"], "tests"))
+          import gate_f2_pe as gate
+          wrong = gate.version_findings(lib, Path(os.environ["GITHUB_WORKSPACE"]))
+          if wrong:
+              raise SystemExit("\n".join(wrong))
           listing = Path(os.environ["GITHUB_WORKSPACE"], "core", "EXPORTS").read_text(encoding="ascii")
           for name in [line.split()[1] for line in listing.splitlines() if line.strip() and not line.startswith("#")]:
               getattr(lib, name)
