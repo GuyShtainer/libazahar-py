@@ -13,6 +13,7 @@
 #include "draw2d.h"
 #include "handover.h"
 #include "hooks.h"
+#include "hot.h"
 #include "kbds.h"
 #include "laz_limits.h"
 #include "origin.h"
@@ -366,6 +367,9 @@ static void run_hooks(uint32_t f)
     }
     if (g_ctl.load != 0) {
         hooks_load(g_ctl.load);
+    }
+    if (g_ctl.hot != 0) {
+        hot_frame();
     }
     if (g_irrst_on) {
         hook_irrst(f);
