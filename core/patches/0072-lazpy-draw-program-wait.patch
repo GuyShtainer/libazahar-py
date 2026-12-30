@@ -4,7 +4,7 @@ The part of a frame that the program itself waits for, with citra_lazpy_draw_tim
 111 thousandths of a tick per byte at 268 MHz and 80 with the 804 MHz mode: patch 0071's numbers had been fitted to a
 time that held the program's own work. On an Old 3DS the fixed part of a copy to the screen is 26,300 ticks, 8,000 less
 than on a New 3DS. A cache clean that covers a whole block of linear memory, of at least 1 MiB, makes the caller wait
-16,000 ticks: that much of a frame we cannot place yet. A smaller clean costs nothing. Nothing new is saved in a state.
+16,000 ticks longer: that much of a frame we cannot place yet. A smaller clean costs nothing. Nothing new is saved in a state.
 
 --- a/src/core/hle/service/gsp/gsp_gpu.cpp
 +++ b/src/core/hle/service/gsp/gsp_gpu.cpp
@@ -45,21 +45,23 @@ than on a New 3DS. A cache clean that covers a whole block of linear memory, of 
  }
  
  void GSP_GPU::FlushDataCache(Kernel::HLERequestContext& ctx) {
-@@ -337,6 +353,14 @@ void GSP_GPU::FlushDataCache(Kernel::HLERequestContext
+@@ -336,6 +352,16 @@ void GSP_GPU::FlushDataCache(Kernel::HLERequestContext
+ 
      IPC::RequestBuilder rb = rp.MakeBuilder(1, 0);
      rb.Push(ResultSuccess);
- 
++
 +    // libazahar-py (patch 0072): with drawing times a frame takes this much longer between its end and its first
 +    // command than the chip's own work tells; we cannot place it yet, so it is charged here.
 +    if (LazPy::draw_times && process != nullptr &&
 +        (LAZPY_FAULT(clean_always) || CleansLinearBlock(*process, address, size))) {
++        // A call that sleeps here loses the 39,000 ns that every call takes (kernel/server_session.cpp), so they are
++        // part of the sleep.
 +        ctx.SleepClientThread("GSP_GPU::FlushDataCache",
-+                              std::chrono::nanoseconds(cyclesToNs(16'000)), nullptr);
++                              std::chrono::nanoseconds(39'000 + cyclesToNs(16'000)), nullptr);
 +    }
-+
+ 
      LOG_TRACE(Service_GSP, "(STUBBED) called address=0x{:08X}, size=0x{:08X}, process={}", address,
                size, process->process_id);
- }
 --- a/src/video_core/gpu.cpp
 +++ b/src/video_core/gpu.cpp
 @@ -4,11 +4,13 @@
