@@ -32,8 +32,8 @@ def _wakes(paths, work, **settings):
         return peek(emu, places(emu)["wakes"]) if got else got
 
 
-@pytest.mark.parametrize("settings, woken", [({"strict": True}, SUCCESS), ({}, TIMEOUT)],
-                         ids=["strict", "no-setting"])
+@pytest.mark.parametrize("settings, woken", [({"strict": True}, SUCCESS), ({"times": "draw"}, SUCCESS), ({}, TIMEOUT)],
+                         ids=["strict", "draw", "no-setting"])
 def test_w1_a_timed_wait_that_is_signalled(host_paths, workdir, settings, woken):
     got = _wakes(host_paths, workdir, **settings)
     print([hex(got[at]) for at in (ALL_RC, ONE_RC, OUT_RC, NOSLEEP_RC)], round(_ms(got[ONE]), 2), "ms")
@@ -46,7 +46,8 @@ def test_w1_a_timed_wait_that_is_signalled(host_paths, workdir, settings, woken)
     assert got[BADOPEN_RC] not in (SUCCESS, STILL_OUT), "an open on no archive comes back, refused"
 
 
-@pytest.mark.parametrize("settings, woken", [({"strict": True}, SUCCESS), ({}, TIMEOUT)], ids=["same", "none"])
+@pytest.mark.parametrize("settings, woken", [({"strict": True}, SUCCESS), ({"times": "draw"}, SUCCESS), ({}, TIMEOUT)],
+                         ids=["same", "draw", "none"])
 def test_w2_a_state_saved_inside_a_timed_wait_ends_it_right(host_paths, workdir, settings, woken):
     """Saved with ``strict``; loaded with it, or with no setting, where the wait ends when due with that answer."""
     need_source_app()
