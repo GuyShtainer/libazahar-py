@@ -62,12 +62,11 @@ This file covers the core `azahar_lazpy_libretro.dylib` and the test app `testap
 - `0059-lazpy-strict-limits.patch` sha256 7d4ebabe5bbdbab7720e3a548a297886b907f114b67bf678c7fad4cc96fa3715
 - `0060-lazpy-strict-services.patch` sha256 569eb0e22b90239c785b5368df77d5cf731140c6dfd3ab1a4f134462df8915b2
 - `0061-lazpy-sd-card-times.patch` sha256 42c3f50bd285a3b3d8fa05f46cc41528a7bbbcebfedbfa6acd36e5de1fe6fc38
-- `0062-lazpy-draw-order.patch` sha256 bed7f77c4638a9f2f4e2417cba74222c005d3e5c56b28eba097f0ca80685b3e1
-- `0063-lazpy-draw-times.patch` sha256 c8be70524cb65c1583f43d31e7673f91e2c0d1c24d5fb78139da18b0c5208db4
-- `0064-lazpy-timed-wait.patch` sha256 31a454c7307064d5ea2781226f6b8393668dd0f9df792241b0d6747ab2d70959
+- `0064-lazpy-timed-wait.patch` sha256 29a9cd9e2c1b8dfd32764ad7684597965519f0f1f4ae1e7d6f3509c35a6d7fe5
 - `0065-lazpy-file-reads.patch` sha256 a8e378fd2a007f733c1a049dac804580cf7aacd023065035966ca935cd630cd7
+- `0066-lazpy-l2-answer.patch` sha256 8263882f30da30a87ad9e928b4c4a1aa56265a623f15c7d0c756ac83e34efdc0
 
-Each changed file carries a 'Modified by libazahar-py' notice (patch 0000; patches 0007, 0008, 0010, 0011, 0013, 0016, 0017, 0018, 0019, 0020, 0021, 0022, 0023, 0025, 0026, 0027, 0028, 0029, 0030, 0032, 0034, 0035, 0037, 0038, 0039, 0040, 0041, 0042, 0043, 0044, 0045, 0046, 0047, 0048, 0049, 0051, 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064 and 0065 add their own for the files they change). Removed before the build: three header files (`src/core/hw/default_keys.h` and the two `src/core/hle/service/http/ctr-common-1-*.h` headers; console key and certificate data, not used by this build) and `externals/libressl/`, the bundled LibreSSL, not used: this build links OpenSSL 3.
+Each changed file carries a 'Modified by libazahar-py' notice (patch 0000; patches 0007, 0008, 0010, 0011, 0013, 0016, 0017, 0018, 0019, 0020, 0021, 0022, 0023, 0025, 0026, 0027, 0028, 0029, 0030, 0032, 0034, 0035, 0037, 0038, 0039, 0040, 0041, 0042, 0043, 0044, 0045, 0046, 0047, 0048, 0049, 0051, 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0064, 0065 and 0066 add their own for the files they change). Removed before the build: three header files (`src/core/hw/default_keys.h` and the two `src/core/hle/service/http/ctr-common-1-*.h` headers; console key and certificate data, not used by this build) and `externals/libressl/`, the bundled LibreSSL, not used: this build links OpenSSL 3.
 
 ## Azahar
 
