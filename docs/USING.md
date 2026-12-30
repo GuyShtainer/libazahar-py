@@ -248,7 +248,7 @@ Verbs: `start NAME APP [--sd-seed DIR] [--sd-file SRC=REL]... [--sd-link SRC=REL
 [--idle MIN] [--log REL] [--no-exact] [--fault die|off] [--max N] [--slot-wait S] [--boot-timeout S] [--no-wait]
 [--elf P] [--watch TARGET:BYTES]... [--motion] [--cheats FILE] [--keyboard-text TEXT] [--stereo] [--mic FILE] [--home] [--exact-watch] [--camera [WHICH=]FILE]... [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--rewind[=EVERY,KEEP,MB]] [--past] [--speedup] [--strict] [--times NAMES] [--fixed-ids] [--leave-links-out] [--keep] [--installed FILE]...`; `symbols NAME [PATTERN]`; `where NAME`; `poke NAME TARGET HEX|--u32 V`; `inject NAME hang|abort|break|undo [--tid N]`; `reboot NAME [--shot]`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
 [--timeout S]`; `shot NAME`; `peek NAME TARGET LEN`; `threads NAME`; `domains NAME`; `search NAME VALUE [--width W] [--domain D]... [--limit N]`
-and `search NAME --narrow OP [VALUE]`; `reset NAME [--shot]`; `regs NAME [--tid T]`; `step NAME [N]`; `break NAME add|del|clear [ADDR|SYM]`; `watch NAME add|del|clear [SYM|ADDR[:LEN][:r|w|rw]]`; `continue NAME [FRAMES]`; `camera NAME FILE|none [--which W]`; `nfc NAME place FILE`, `nfc NAME remove [--out F]`, `nfc NAME read --out F` and `nfc NAME state`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `set NAME KEY=VALUE...`; `record NAME [FILE] [--stop] [--screens S] [--every N] [--no-audio]`; `backtrace NAME [--tid T] [--limit N]`; `back NAME FRAMES`; `textures NAME [FILE]`; `depth NAME [FILE]`; `calls NAME [--last N]`; `draws NAME`; `stems NAME DIR [--frames N]`; `status NAME`; `copy-sd NAME REL DEST`; `last
+and `search NAME --narrow OP [VALUE]`; `reset NAME [--shot]`; `regs NAME [--tid T]`; `step NAME [N]`; `break NAME add|del|clear [ADDR|SYM]`; `watch NAME add|del|clear [SYM|ADDR[:LEN][:r|w|rw]]`; `continue NAME [FRAMES]`; `camera NAME FILE|none [--which W]`; `nfc NAME place FILE`, `nfc NAME remove [--out F]`, `nfc NAME read --out F` and `nfc NAME state`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `set NAME KEY=VALUE...`; `record NAME [FILE] [--stop] [--screens S] [--every N] [--no-audio]`; `backtrace NAME [--tid T] [--limit N]`; `back NAME FRAMES`; `past NAME changed ADDR [--length N] [--go]`, `past NAME fault` and `past NAME stop [N]` (protocol 15, section 12x); `textures NAME [FILE]`; `depth NAME [FILE]`; `calls NAME [--last N]`; `draws NAME`; `stems NAME DIR [--frames N]`; `status NAME`; `copy-sd NAME REL DEST`; `last
 NAME`; `stop NAME [--keep]`; `list [--all]`; `clean [--all] [--older-than H]`; and `recipe`, which section 10a
 describes. `NAME` is 1 to 32 characters of `A-Z a-z 0-9 _ -`.
 
@@ -384,6 +384,10 @@ exit 2 and the restart text.
   When it fails during a `do`, the film is dropped, the `do` ends there, and the frames that ran are in the recipe.
 - `backtrace NAME [--tid T] [--limit N]` (default 64) returns `backtrace`, the rows of `Emulator.backtrace` (section
   12k). It works while the session is stopped.
+- `past NAME changed ADDR [--length N] [--go]`, `past NAME fault` and `past NAME stop [N]` ask what already happened
+  (section 12x); the session must have been started with `--rewind EVERY,KEEP,MB --past`. They work after a crash. Exit
+  2 for a bad argument (also `--past` without `--rewind`), 13 for a `StateError`: no `--past`, not that many stops, or
+  a replay that went another way. `stop` and `--go` make the recipe forget what came after, as `back` does.
 - `back NAME FRAMES` goes back inside the current recipe segment; the session must have been started with `--rewind`
   (exit 13 otherwise). The recipe forgets the frames after that point, and held input, camera pictures and freezes are
   what they were then; lid, battery, slider, steps, mute and cheats go by `Emulator.back` (section 12n). The reply has
@@ -2710,7 +2714,21 @@ with Emulator("app.3dsx", "runs/past", elf="app.elf", rewind=Rewind(every=120, d
   `times=` with `sd`, `draw` or `calls` is allowed.
 - **A crash chain by hand:** `fault()` gives the bad address; read the register that held it, and ask `changed()` about the
   place it was loaded from; then again about that one's source (`examples/past.py`).
-{{TIMES}}- An emulator run is not a hardware pass.
+- **How far back:** the points `Rewind` keeps: `every` × `keep` frames (the default 20 points of 120 frames are 2,400
+  frames, 40 s of play; with `every=600`, 200 s), less when `max_mb` is reached first.
+- **What it costs** (Mac, busy with other work, 2026-12-30, core lazpy.11; fastest of 5, median in brackets; all numbers in
+  `docs/research/phase-57-measurements.md`). The large scene is a heavy app that draws both screens:
+
+  | | `changed()`, written a frame or two ago | `changed()`, never written: all history is replayed | running forward |
+  |---|---|---|---|
+  | large scene, `every=120` | 2.4 s (3.9) | 22 s (34), about 1,900 frames | 6.2 ms a frame against 1.8: 3.5 times slower |
+  | large scene, `every=600` | 3.5 s (4.4) | 20 s (36), about 3,300 frames | 5.0 ms a frame against 3.0: about 1.5 times slower |
+  | test app, `every=120` | 0.9 s (0.9) | 9.6 s (9.7), 1,500 frames | 2.4 ms a frame against 0.18: 13 times slower |
+
+  Most of the cost of running forward is the point itself (saved, loaded and, for the check, fingerprinted), so a larger
+  `every=` runs faster and a smaller one answers a recent question sooner. A large `sd/` folder adds its copy to every
+  point and every load.
+- An emulator run is not a hardware pass.
 
 ## 12. The Gen3D mapping
 
