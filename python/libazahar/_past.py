@@ -261,6 +261,15 @@ class Walk:
                     theirs = None
         return theirs == watch.args[2:]
 
+    def _stands(self) -> Tuple[Optional[int], Optional[int]]:
+        """The pc and thread a step will start from: read before it, as the script may have moved the pc. Nones where no
+        thread is current: a step still works there."""
+        try:
+            regs = self.emu.regs()
+        except ArgumentError:
+            return None, None
+        return regs.pc, regs.tid
+
     def _step(self, entry: Entry) -> None:
         """A step again. While a value is watched it is sent one instruction at a time and the value is compared after
         each: a watch hit inside a step would end it early. Other cores and timed events run during a step too, so such
@@ -275,7 +284,7 @@ class Walk:
             count = 1
         before = None if watch is None else self._bytes()
         for k in range(1, entry.args[0] + 1 if watch is not None else 2):
-            regs = None if watch is None else emu.regs()        # before the step: the script may have moved the pc
+            pc, tid = (None, None) if watch is None else self._stands()
             frame = emu.frame_total + 1
             raw = _raw_of(self.send("step", (count,))[0])
             emu._stop, emu._open_frame = emu._stop_info(raw), raw.frame_open
@@ -283,8 +292,9 @@ class Walk:
                 after = self._bytes()
                 if after != before and frame >= watch.frame:
                     self.running = (entry, k)
-                    own = raw.stop_reason == _abi.AZH_STOP_WATCHPOINT       # the script's own watch met the write
-                    self._found(raw, raw.stop_pc if own else regs.pc, False, raw.stop_tid if own else regs.tid, step=k)
+                    if watch.touched(raw):              # the script's own watch met the write
+                        pc, tid = raw.stop_pc, raw.stop_tid
+                    self._found(raw, pc, False, tid, step=k)
                 before = after
                 if raw.stop_reason != _abi.AZH_STOP_FRAMES:
                     break
@@ -412,7 +422,7 @@ class Walk:
         stop = self.emu._stop_info(raw)
         self._found(raw, stop.pc, stop.pc_exact, stop.tid)
 
-    def _found(self, raw: "_abi.Result", pc: int, exact: bool, tid: int, step: int = 0) -> None:
+    def _found(self, raw: "_abi.Result", pc: Optional[int], exact: bool, tid: Optional[int], step: int = 0) -> None:
         emu, watch = self.emu, self.watch
         assert watch is not None and self.running is not None
         watch.count += 1
@@ -420,7 +430,7 @@ class Walk:
         if run != watch.run:
             watch.run, watch.here = run, []
         watch.here.append(_stop_data(raw))
-        stack = tuple(emu.backtrace(tid)) if watch.count <= MAX_HITS else ()
+        stack = tuple(emu.backtrace(tid)) if tid is not None and watch.count <= MAX_HITS else ()
         watch.last = {"frame": emu.frame_total + (1 if raw.frame_open else 0), "pc": pc, "exact": exact, "tid": tid,
                       "stack": stack, "data": _stop_data(raw), "bytes": self._bytes(), "step": step}
         if watch.stop_at == watch.count:

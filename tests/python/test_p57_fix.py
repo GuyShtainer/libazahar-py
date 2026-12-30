@@ -22,6 +22,8 @@ class Client(DebugClient):
 
     writes, late, hit, step_stores, broke = 1, None, 0, False, 0
     _crash = None
+    idle = False                        # no thread is current: ``regs`` refuses, a step works
+    other_watch = False                 # a step ends at a watch of the script's on another address
     pc, after_step = 0x200, 1           # where the stopped thread stands; the thread that is current after a step
 
     def __init__(self, sd):
@@ -53,6 +55,8 @@ class Client(DebugClient):
         if op == "set_reg":
             self.pc = args[-1]
         if op == "regs":
+            if self.idle:
+                raise ArgumentError(f"tid {_abi.AZH_TID_STOPPED:#x} names no thread")
             words = [0] * 84
             words[15], words[83] = self.pc, 1
             return "ok", tuple(words)
@@ -60,6 +64,9 @@ class Client(DebugClient):
             self.requests.append((op, args))
             if self.step_stores and done == FRAME - 1:
                 self.hit = self.writes
+            if self.other_watch:
+                return "ok", (bytes(_abi.Result(stop_reason=WP, stop_pc=0x7700, stop_tid=5, stop_addr=ADDR + 0x100,
+                                                stop_size=4, frame_open=1)), args[0])
             return "ok", (bytes(_abi.Result(stop_reason=_abi.AZH_STOP_THREAD_SWITCH, stop_pc=0x7700, stop_tid=self.after_step,
                                              frame_open=1)), args[0])
         if op == "run":
@@ -140,6 +147,20 @@ def test_a_step_is_named_by_the_thread_and_place_it_started_from(make):
     client.pc = 0x200                                   # the replay sets it again
     change = emu.past.changed(ADDR)
     assert (change.pc, change.thread, change.sure) == (0x900, 1, False), change
+
+
+@pytest.mark.parametrize("what, named", [("idle", (None, None)), ("other_watch", (0x200, 1))])
+def test_a_step_with_no_current_thread_or_met_by_another_watch(make, what, named):
+    emu, client = make()
+    client.step_stores = True
+    setattr(client, what, True)
+    emu.run(1)
+    emu.run(5)
+    stop_in(emu, client, 1)
+    emu.step()
+    emu.run(3)
+    change = emu.past.changed(ADDR)
+    assert (change.pc, change.thread) == named and not change.sure and change.hits == 1, change
 
 
 def test_the_scripts_write_elsewhere_is_not_the_answer(make):
