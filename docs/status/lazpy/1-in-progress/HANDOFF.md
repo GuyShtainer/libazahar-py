@@ -8,14 +8,14 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-5500: release 1.16.0 (core lazpy.10): ea42eab3 is pushed, both cores passed; the macOS host build waits for a GitHub Mac runner; runs/p53/rel/mac-wait.sh waits, then stages (output mac-wait.run) | main folder, branch release-1.16.0 | main | 1.16.0 is public |
-| laz-5600: one opus as-built review of the joined 1.18.0 tree (calls and cpu, no drawing times), brief runs/p55/briefs/V-asbuilt.md | worktree 56-l at 9f414a9f | aecc1c5db5752fe47 | runs/p55/review-asbuilt.md is whole |
+| laz-5600 F: the review's 12 smaller points, freeze of lazpy.12, the runs on the frozen Mac core, brief runs/p55/briefs/F.md | worktree 56-l | ac6f82ce40b56d0ca | runs/p55/report-f.md is whole |
 | laz-5700 L1: measure on the large scene, then past.changed (no new core), brief runs/p57/briefs/L1.md | worktree 57-l1 (from 56-l) | a703caf401bf8f6da | runs/p57/report-l1.md is whole |
 
 ## Next steps, in order
 1. laz-5500, after again.sh (background job of main; log runs/p53/rel/after-push.run; it makes the pins commit): fill nothing by hand, `push.sh p2`, test-linux and test-windows green on HEAD, installs.sh (Mac and PC), part 2 of the legal audit (runs/p53/audit.md, "Still to audit"), ci-gate.sh, final.sh.
    Guy's word is given for both the push and the publishing. HEAD stands still from staging to the push. Then tell the console-side session. Worktrees rel53 and 53-guide stay until it is public.
 2. laz-5400: after 1.16.0 is public: join it into 54-int, version 1.17.0, notes from runs/p54/notes-new.md, notices by runs/p54/notices.sh, GitHub's builds with the rows of section 10 of docs/plans/phase-54.md.
-3. laz-5600: plan docs/plans/phase-56.md; branch 56-l is the joined tree (kept out of 54-int until 1.17.0 is out): act on the review, freeze lazpy.12, run T9, T11 and T12 on it, the full suite once.
+3. laz-5600: plan docs/plans/phase-56.md; branch 56-l is the joined tree (kept out of 54-int until 1.17.0 is out). After lane F: the Windows and Linux builds of lazpy.12 with T6 to T8 and the full suite there, then release-legal-audit.
 4. laz-5700: plan docs/plans/phase-57.md; after L1: its V3 script on the PC, then K (patch 0074, lazpy.13) once lazpy.12 is frozen and R1 to R3 pass, then L2.
 5. laz-4300: rebuild the wheel from the 1.15.0 tag, a clean legal audit, then the accounts, TestPyPI, PyPI.
 

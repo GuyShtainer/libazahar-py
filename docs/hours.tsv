@@ -1103,3 +1103,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-30	release 1.16.0: pushes, waits; drawing times measured again	phase-55	main	opus	main	build	13:44	14:24	0.67	date
 2026-12-30	closer to a console, part two: words, tests, guide	phase-56	a72c884043a15e66a	sonnet	build	build	13:21	14:29	1.14	duration
 2026-12-30	the drawing times taken out, review and backwards lane started	phase-56	main	opus	main	build	14:24	14:31	0.12	date
+2026-12-30	closer to a console, part two: as-built review	phase-56	aecc1c5db5752fe47	opus	review	process	14:29	14:34	0.09	duration
+2026-12-30	review read, freeze lane started	phase-56	main	opus	main	build	14:33	14:36	0.05	date
