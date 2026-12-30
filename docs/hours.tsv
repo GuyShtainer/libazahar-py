@@ -1153,3 +1153,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-30	lanes K and L2 joined, briefs, 1.16.0 pushed and its last checks started	phase-57	main	opus	main	process	22:00	22:11	0.22	date
 2026-12-30	1.16.0: installs read, published	phase-53	main	opus	main	process	22:36	22:44	0.2	date
 2026-12-30	pip package of 1.16.0 built, upload check fixed, storage map, PC copy	phase-43	main	opus	main	process	22:44	22:48	0.1	date
+2026-12-30	fix round of part 2 of going backwards	phase-57	a0d81ea795e963d6c	sonnet	build	process	22:12	22:53	0.68	notification, 2458 s
+2026-12-30	legal audit of the pip package 1.16.0	phase-43	a18cd2b081031f125	opus	review	process	22:46	22:50	0.07	notification, 246 s

@@ -7,9 +7,9 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5500: 1.16.0 is public (22:43). after-public.sh runs. Left, in order, in the item's last line: gh-install.sh when a user project's session gives the PC back, published.py on main, push main, the PC copy, the messages. Then "PC is free again" to a4cba39065f4a24e3, a8557fcb7c50c7b92 and abb89213e2cbed8d2 | GitHub, PC | main | the item's last line is done |
-| laz-5700: fix round of part 2 on branch 57-j (last seen 7934101a): 7 blockers of runs/p57/review-part2.md (brief runs/p57/briefs/F2.md); its live batch runs/p57/57-j/run.sh has run since about 22:38. Then an opus re-check by aebc63c2b6b2872f1, freeze lazpy.13, x64 runs on the PC | Mac | a0d81ea795e963d6c | runs/p57/report-f2.md is written |
-| laz-4300: legal audit of the pip package built from v1.16.0 | Mac | a18cd2b081031f125 | runs/p43/audit-1.16.0.md is written |
+| laz-5500: 1.16.0 is public (22:43); a test fix is being checked on main. Left: commit it, gh-install.sh when a user project's session gives the PC back, published.py on main, push main, main into 54-int. Then "PC is free again" to a4cba39065f4a24e3, a8557fcb7c50c7b92 and abb89213e2cbed8d2 | GitHub, PC | main | the item's last line is done |
+| laz-5700: opus re-check of part 2's fixes on 57-j (report runs/p57/report-f2.md). Then freeze lazpy.13, x64 on the PC: `LAZ_VARIANT=p57k tools/pc/devcore-win64.sh`, B1 to B5, the review tests, L2's rows | Mac | aebc63c2b6b2872f1 | runs/p57/recheck-part2.md is written |
+| laz-4300: the audit is clean, the upload is granted (TestPyPI, then PyPI); GitHub's two environments exist. Waits for Guy's accounts and the push of main | GitHub | main | both uploads are checked |
 | laz-5800: trial of the faster drawing count HANDED BACK 20:18: GO with a cap of 171 triangles and 8 vertices at once, 58-v at bad4c2ab; report runs/p58/report-v.md. For a free PC: timing on the final code, then R1 to R5 on a core, then delete D:/lazpy/p8/p58-v and WSL /tmp/lazpy-p58v | branch 58-v | a4cba39065f4a24e3 | "PC is free again" |
 | laz-6000 lane A: both screens into the caller's buffer and a loop at real speed, branch 60-a from 57-l1 (0614ea5e), brief runs/p60/briefs/A.md with the review's changes at its end HANDED BACK 20:17: A1 to A5 green on Windows and Linux, 60-a at 3fcc244d; waits for the PC: the fast suite (Windows parts 1 to 4, Linux all) and deleting its two PC folders. | PC, D:/lazpy/p8/p60-a | abb89213e2cbed8d2 | runs/p60/report-a.md is whole; then a look at the change by main; it joins after 1.18.0, with 58-g |
 | laz-6000 trial T: time per function, PARKED until the PC is free: base core built, scene in 60-t (dad0056e), runs/p60/t/0078-draft.patch not yet compiled; then host, draft and faults builds, steps 0 to 6, report-t.md; brief runs/p60/briefs/T.md | branch 60-t | a8557fcb7c50c7b92 | "PC is free again" |
@@ -24,7 +24,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 7. laz-500: branch 58-g (09e7916b, texture changes per frame in `speed`) is done, read by main and green on Windows and Linux; it joins with 60-a after 1.18.0. Its guide text names 1.18.0 as the older version. Mac: fast suite not run yet. Branch 60-b on top of it: a waiting Emulator says so (main does it; the last note of the item), and a 1.16.0 copy for the PC once it is public.
 
 ## Waiting on Guy (only what blocks a step above)
-- PyPI and TestPyPI accounts and a few GitHub clicks, about 15 minutes; holds back only pip install; Guy: "After 1.16.0 is out", the legal audit first. Steps: docs/plans/phase-43.md section 4, sent with the RealSteps skill.
+- PyPI and TestPyPI: his two accounts with a pending publisher each (steps given in the chat 2026-12-30; plan docs/plans/phase-43.md section 4); holds back only pip install.
 
 ## Pointers
 - Release 1.16.0: plan docs/plans/phase-53.md, scripts runs/p53/rel/, core .claude/worktrees/rel53/build-core; the last release docs/status/lazpy/5-done/5200-release-1-15-0.md; a fault in a release: docs/plans/phase-27.md section 8
