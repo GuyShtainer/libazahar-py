@@ -37,3 +37,9 @@ so a test can pass here and fail there. This phase takes those away, and offers 
   drawing within 12 %). On it qtm:u is not registered, and the New 3DS's clock calls give 0xF8C007F4 (here 0xD8E007ED). Memory sizes and the missing cores are right.
 - 2026-12-30 02:07 library lane done (54-l, 11b31f81; runs/p54/report-l.md): 27 lane tests pass on the dev core, 1903 fast ones pass. Open: L4, a live session's replay
   gave other words than the session once in about 60 runs; the test now prints which. The plan's red proof for L5 was replaced by a flipped byte.
+- 2026-12-30 02:34 lazpy.11 frozen (06782b55) and built. Full suite on the Mac: 2453 passed, 33 skipped, 4 failed, all four the test's own setup and passing since: the golden's first tick (the new
+  test app; the core of lazpy.10 gives the same -113), the live protocol number, and two states made for the older test app. gate_f2 0 FAIL. N1: 3,600 frames with no setting equal lazpy.10 in pictures and cycles.
+- Found by the measuring program the consoles ran, with `times="draw"`: a wait with a time limit (svcArbitrateAddress types 3 and 4, so LightEvent_WaitTimeout) that is woken in time still returns
+  "timed out" (address_arbiter.cpp, "seem to always return a Timeout error"); on both consoles the same waits succeeded. An old Azahar fault that `draw` makes visible, since before the signal came before
+  the wait. Our own test app missed it: it does not wait that way. To do: patch 0064, success on a signal, under `strict` or `draw`, and a word in the test app; then the measuring program again.
+- `tools/measure_compare.py` could not read the console's real files (mode "start", rows measured twice); mended on 54-int, for 1.16.0 to be picked too.

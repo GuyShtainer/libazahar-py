@@ -1,13 +1,13 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-30 02:10 (main loop; v1.15.0 is public, tag on 4cb6d276, cores lazpy.9; branch release-1.16.0 checked out here, core lazpy.10, ABI 15)
+As of: 2026-12-30 02:34 (main loop; v1.15.0 is public, tag on 4cb6d276, cores lazpy.9; branch release-1.16.0 checked out here, core lazpy.10, ABI 15)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-5500: release 1.16.0, all local parts done; the push of branch release-1.16.0 was refused by the permission check | this folder | main | 1.16.0 is public |
-| laz-5400: lazpy.11 is frozen; build, then runs/p54/int/gates.sh (N1, measuring app, gate_f2, the one full suite), logs in runs/p54/int | worktree 54-int | main | gates.sh says done |
+| laz-5400: patch 0064 (a timed wait that is woken succeeds) with the review's findings in one build, then runs/p54/int/fix.sh rows and measure.py (WITH=strict,sd,draw) | worktree 54-int | main | measured drawing rows within 15 % |
 | laz-5400: as-built review, brief runs/p54/briefs/R.md, report runs/p54/54-rev/report.md | worktree 54-int, read only | a6344726d988f7c08 | its report is in |
 
 ## Next steps, in order
