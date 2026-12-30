@@ -10,9 +10,10 @@ from __future__ import annotations
 
 from array import array
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional, Tuple
 
 from . import _abi
+from ._client import Wait
 from ._past import _DEBUG_STOPS, _FRAME_IGNORED, _MOVES, Diverged, Entry, Walk, _Found, _raw_of, _stop_data, differs
 from .errors import ArgumentError, NeedsLazpyCore, StateError
 from .results import Place
@@ -27,7 +28,6 @@ _KINDS_OF = {"b": (_KIND_BREAK,), "r": (_KIND_READ,), "w": (_KIND_WRITE,), "rw":
 _WATCH_CLASS = {_abi.AZH_WATCH_READ: "r", _abi.AZH_WATCH_WRITE: "w", _abi.AZH_WATCH_RW: "rw"}
 _EXACT = 1                  # a hit's flag: the guest can stand before the instruction
 _ROWS = 1024                # the newest hits the core keeps
-_SLICE_ROWS = 65536         # the newest turns of a thread it keeps
 _UNTIL_END = 0xFFFFFFFF     # ticks no turn reaches: it ends where it would have
 BACK_TICKS = 2000           # how far before the present a walk starts stepping
 _NEAR = 256                 # ticks: stepped and run code count them a few apart
@@ -84,7 +84,6 @@ class Counted(Walk):
         self.known = {} if known is None else known
         self.goal = goal
         self.found: List[Found] = []                    # the last two places of the query
-        self.pieces: List[tuple] = []                   # (entry, frame of it, turns before, turns after)
         self.stopped_at: Dict[int, int] = {}            # id(entry): the number of the hit that stopped it
         self.index_of: Dict[int, int] = {}
         self._flags = _abi.AZH_PAST_FAULTS if any(m.cls == "f" for m in matchers) else 0
@@ -127,6 +126,10 @@ class Counted(Walk):
                 + [Matcher(_WATCH_CLASS[kind], addr, length) for addr, (length, kind) in self.watches.items()])
 
     # ---- counting ----
+    def _restart(self) -> None:
+        super()._restart()
+        self._seen = 0                      # the hits are numbered from one again
+
     def _aim(self) -> None:
         assert self.running is not None
         entry, piece = self.running
@@ -163,10 +166,6 @@ class Counted(Walk):
             self._take(entry, piece)
         after = self.status()
         self.raw = raw
-        if self.pieces and self.pieces[-1][0] is entry and self.pieces[-1][1] == piece:     # sent in two parts
-            self.pieces[-1] = (entry, piece, self.pieces[-1][2], after[3])
-        else:
-            self.pieces.append((entry, piece, before[3], after[3]))
         if after[8] == 1:                               # a counted hit stopped it
             if self.goal is not None and entry is self.goal[0] and after[2] == self.goal[2]:
                 raise _Found
@@ -182,7 +181,7 @@ class Counted(Walk):
                 return
             except _Again:              # a stop of the script's was found out: from the start, knowing it
                 self.done, self.running = [], None
-                self.found, self.pieces, self.stopped_at, self._seen = [], [], {}, 0
+                self.found, self.stopped_at, self._seen = [], {}, 0
                 self.enter()
 
     def _take(self, entry: Entry, piece: int) -> None:
@@ -339,6 +338,7 @@ class Reverse:
     def search(self, matchers: Tuple[Matcher, ...]) -> Tuple[Optional[tuple], Dict[int, int]]:
         """((point, its history, the place) of the last hit before where the guest stands, or None; the hit numbers of
         your stops learnt on the way)."""
+        self.r._here()                      # before the walks count the points: see _stretch
         newest = [True]
         known: Dict[int, int] = {}
 
@@ -500,6 +500,8 @@ class Reverse:
 
     def _stretch(self) -> Tuple[int, List[Entry], int]:
         """(the point, its history, the index of the last run or step in it) that brought the guest where it stands."""
+        # a way back to here is saved before the walks: saving it later could push out the oldest point and move them all
+        self.r._here()
         points = self.r.ring.points
         for index in range(len(points) - 1, self._oldest() - 1, -1):
             ops = points[index].journal.ops
@@ -534,6 +536,8 @@ class Reverse:
             tid: Optional[int] = emu.regs().tid
         except ArgumentError:
             tid = None
+        status = r.recorder.send("past_read", (_abi.AZH_PAST_STATUS, 0, 1), Wait(total=emu.timeout))[1][0]
+        hint = status[7] if status[0] and status[6] == tid else None    # ticks into the turn you stand in
         emu._drop_domains()
         saved = (emu._stop, emu._open_frame, emu._held, emu._crashed, client._crash)
         here = r._here()
@@ -543,17 +547,12 @@ class Reverse:
         try:
             if here is None:
                 now_print = Walk(r, point).fingerprint()
-            run = ops[-1]
-            mid = run.stopped in ("breakpoint", "watchpoint", "slice")      # inside a turn of the thread
-            walk = Counted(r, point)
-            walk.enter()
-            walk.replay(ops)
-            status = walk.status()
-            turns = self._turns(walk, status[3])
-            if tid is None:
-                tid = turns[-1][1]
-            target = _State.of(emu, tid, walk.fingerprint()) if mid else None
-            keep = self._find(point, ops, walk, turns, tid, target, status)
+            mid = ops[-1].stopped in ("breakpoint", "watchpoint", "slice")      # inside a turn of the thread
+            target = None
+            if mid and tid is not None:
+                walk = self._at(point, ops)
+                target = _State.of(emu, tid, walk.fingerprint())
+            keep = self._find(point, ops, tid, target, hint)
             done = True
             return keep
         except Diverged as exc:
@@ -563,43 +562,44 @@ class Reverse:
                 past._put_back(here, saved, now_print)
             past._quiet(r, False)
 
-    def _turns(self, walk: Counted, total: int) -> List[tuple]:
-        """The rows (number, thread, core, ticks) of the turns the core keeps, oldest first."""
-        first, out = max(total - _SLICE_ROWS, 0), []
-        while first < total:
-            rows = walk.send("past_read", (_abi.AZH_PAST_SLICES, first, 4096))
-            if not rows:
-                break
-            out.extend(rows)
-            first += len(rows)
-        return out
+    @staticmethod
+    def _pieces(ops: List[Entry]) -> Iterator[Tuple[int, Entry, int]]:
+        """(index, entry, frame of it) of every frame the runs of ``ops`` went through, newest first."""
+        for at in range(len(ops) - 1, -1, -1):
+            entry = ops[at]
+            if entry.kind == "run":
+                for piece in range(1 if entry.mark else entry.frames + entry.open, 0, -1):
+                    yield at, entry, piece
 
-    def _find(self, point: Any, ops: List[Entry], walk: Counted, turns: List[tuple], tid: int,
-              target: Optional["_State"], status: tuple) -> List[Entry]:
-        """Look for the instruction before the present in the thread's turns, newest first."""
-        emu = self.emu
-        mine = [row for row in turns if row[1] == tid]
-        for row in reversed(mine):
-            number = row[0]
-            place = next((p for p in walk.pieces if p[2] <= number < p[3]), None)
-            if place is None:
-                continue
-            at = walk.index_of[id(place[0])]
-            prefix = self._prefix(ops, at, place[1])
-            rel = number - place[2]
-            if target is not None and number == status[4]:
-                ticks, goal = status[7], target
-            else:
-                ticks = row[3]
-                goal = self._end_of_turn(point, prefix, place, rel, tid)
-            # a system call's ticks come in one step, so a start inside them lands after it: then one further back
-            starts: List[Optional[int]] = [ticks - back for back in (BACK_TICKS, 8 * BACK_TICKS) if ticks > back]
-            for budget in [*starts, None]:
-                keep = self._walk_from(point, prefix, place, rel, tid, budget, goal, ticks)
-                if keep is not None:
-                    return keep
-            target = None                   # the present is this turn's first instruction: the turn before
-        raise emu._client.annotate(StateError(f"the thread last ran before frame {point.frame + 1}"))
+    def _find(self, point: Any, ops: List[Entry], tid: Optional[int], target: Optional["_State"],
+              hint: Optional[int]) -> List[Entry]:
+        """Look for the instruction before the present in the thread's turns, newest first. ``target`` is the present
+        when it lies inside a turn; with none, you stand behind the thread's last turn. ``tid`` None: between two
+        threads, the last turn of any."""
+        for at, entry, piece in self._pieces(ops):
+            prefix = self._prefix(ops, at, piece)
+            place = (entry, piece)
+            walk = self._at(point, prefix)
+            turns = walk.turns(self._slice_entry(place, 0, _UNTIL_END, None))
+            if tid is None and turns:
+                tid = turns[-1][1]
+            for number, _, _, length in reversed([row for row in turns if row[1] == tid]):
+                if target is None:
+                    ticks, goal = [length], self._end_of_turn(point, prefix, place, number, tid)
+                else:
+                    ticks, goal = [t for t in (hint, length) if t is not None], target
+                # a system call's ticks come in one step: a start inside them lands after it, so also further back
+                starts: List[Optional[int]] = [t - back for t in ticks for back in (BACK_TICKS, 8 * BACK_TICKS)
+                                               if t > back]
+                for budget in [*starts, None]:
+                    keep, first = self._walk_from(point, prefix, place, number, tid, budget, goal, length)
+                    if keep is not None:
+                        return keep
+                    if first:       # you stand before this turn's first instruction: the end of the one before
+                        target = None
+                        break
+                hint = None
+        raise self.emu._client.annotate(StateError(f"the thread last ran before frame {point.frame + 1}"))
 
     @staticmethod
     def _prefix(ops: List[Entry], at: int, piece: int) -> List[Entry]:
@@ -629,27 +629,26 @@ class Reverse:
         return _State.of(walk.emu, tid, None)
 
     def _walk_from(self, point: Any, prefix: List[Entry], place: tuple, rel: int, tid: int, budget: Optional[int],
-                   goal: "_State", ticks: int) -> Optional[List[Entry]]:
-        """Stand ``budget`` ticks into the turn (None: before its first instruction) and step forward to ``goal``;
-        return the history one instruction short of it, or None when that starting place is not before the goal."""
+                   goal: "_State", length: int) -> Tuple[Optional[List[Entry]], bool]:
+        """Stand ``budget`` ticks into the turn (None: before its first instruction) and step forward to ``goal``.
+        Returns (the history one instruction short of it, or None; whether the goal is the turn's first instruction).
+        (None, False): this start is not before the goal."""
         emu = self.emu
         if budget is not None:
             keep = [*prefix, self._slice_entry(place, rel, budget, None)]
         else:
             before = self._at(point, [*prefix, self._slice_entry(place, rel - 1, _UNTIL_END, None)] if rel else prefix)
-            if not rel and _current(before.emu) == tid:
-                keep = list(prefix)         # the turn is under way where this frame's run starts
-            else:
-                keep = [*prefix, self._slice_entry(place, rel, 0, before.emu.regs(tid).pc)]
+            keep = [*prefix, self._slice_entry(place, rel, 0, before.emu.regs(tid).pc)]
         walk = self._at(point, keep)
-        limit = (ticks if budget is None else ticks - budget) + _STEP_MARGIN
-        for steps in range(limit):
+        if walk.send("cycles", ()) > goal.cycles + _NEAR:           # this start lies past the goal
+            return None, False
+        for steps in range(length - (budget or 0) + _STEP_MARGIN):
             if goal.met(walk, tid):
                 if not steps:
-                    return None
+                    return None, budget is None
                 keep = list(walk.done)
                 keep.extend(_steps(place[0].at, steps - 1, ("walk",)))
-                return keep
+                return keep, False
             if _current(emu) is None or walk.send("cycles", ()) > goal.cycles + _NEAR:     # nobody to step, or past it
                 break
             walk.send("past_aim", (True, 0, 0, 0, 0))
@@ -657,7 +656,7 @@ class Reverse:
             emu._stop, emu._open_frame = emu._stop_info(raw), raw.frame_open
         if budget is None:
             raise emu._client.annotate(StateError("the walk from the place before did not meet where you stand"))
-        return None
+        return None, False
 
 
 @dataclass(frozen=True)

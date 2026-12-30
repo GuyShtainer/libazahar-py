@@ -32,6 +32,8 @@ MAX_HITS = 64               # the most writes of one frame that get a stack
 DROP_AT = 0x100000          # a breakpoint set and removed here drops the translated code
 _FRAME_IGNORED = 0          # the frame word of a set_input record, which the host does not read
 _DEBUG_STOPS = (_abi.AZH_STOP_BREAKPOINT, _abi.AZH_STOP_WATCHPOINT, _abi.AZH_STOP_THREAD_SWITCH)
+_TO_STOP_FRAMES = 3                          # how far a run to a place may go past the frame it was in
+_SLICE_PAGE = 4096
 _MOVES = ("run", "step")                    # the entries after which the guest stands somewhere else
 _PLACES = ("stop", "step")                  # what stop() goes back to
 # the requests that are kept as they are; "run", "step", "set_input" and "save_state" have their own handling
@@ -460,37 +462,70 @@ class Walk:
         mark = entry.mark
         assert mark is not None
         batch, rows, events = self._batch(entry), self._rows(entry, 1), self._events(entry, 1)
+        closed = 0                  # the frames that ended on the way to the place
         if mark[0] == "hit":
             self.send("past_aim", (True, mark[4], 0, 0, _abi.AZH_PAST_FAULTS if mark[1] == "f" else 0))
-            raw = self._one(batch, rows, events)
+            raw, closed = self._to_stop(batch, rows, events)
         else:
             _, nth, ticks, pc = mark
+            self._restart()     # slices are numbered from this frame's start, however the walk got here
             if pc is None:
                 self.send("past_aim", (True, 0, nth, ticks, 0))
-                raw = self._one(batch, rows, events)
+                raw, closed = self._to_stop(batch, rows, events)
             else:
                 if nth:                                 # to the end of the slice before it
                     self.send("past_aim", (True, 0, nth - 1, 0xFFFFFFFF, 0))
-                    self._one(batch, rows, events)
+                    _, closed = self._to_stop(batch, rows, events)
                     rows, events = array("i"), ()
                 self._alone(True)        # nothing but that instruction may stop the run
                 if pc not in self.breaks:
                     self.send("break", (_abi.AZH_DBG_ADD, pc))
                 self.send("past_aim", (True, 1, 0, 0, 0))
-                raw = self._one(batch, rows, events)
+                raw, more = self._to_stop(batch, rows, events)
+                closed += more
                 if pc not in self.breaks:
                     self.send("break", (_abi.AZH_DBG_DEL, pc))
                 self._alone(False)
-        # A stop in a frame's last turn comes with the frame already over: it is a stop all the same.
-        stopped = raw.stop_reason in _DEBUG_STOPS or bool(raw.frame_open)
-        if not stopped or (entry.data is not None and _stop_data(raw) != entry.data):
+        if raw.stop_reason not in _DEBUG_STOPS or (entry.data is not None and _stop_data(raw) != entry.data):
             raise Diverged(self.agreed, self.emu.frame_total, "a run stopped at another place")
         entry.data = _stop_data(raw)
-        entry.frames, entry.open = raw.frames_run, raw.frame_open
-        if not raw.frame_open:
-            self.on_frame(self.emu.frame_total)
+        entry.frames, entry.open = closed, raw.frame_open
         self.running = None
         return entry
+
+    def _restart(self) -> None:
+        """Counting off. Turning it on again drops the translated code, so what follows runs the same way whether the
+        walk counted before this place or not."""
+        self.send("past_aim", (False, 0, 0, 0, 0))
+
+    def turns(self, entry: Entry) -> List[tuple]:
+        """Run the frame of ``entry`` with nothing but the script's lists and return the turns it began, as (number,
+        thread, core, ticks), numbered as a slice mark counts them."""
+        self._restart()
+        self.send("past_aim", (True, 0, 0, 0, 0))
+        self.running = (entry, 1)
+        self._one(self._batch(entry), self._rows(entry, 1), self._events(entry, 1))
+        self.running = None
+        out: List[tuple] = []
+        while True:
+            rows = self.send("past_read", (_abi.AZH_PAST_SLICES, len(out), _SLICE_PAGE))
+            if not rows:
+                return out
+            out.extend(rows)
+
+    def _to_stop(self, batch: bytes, records: "array[int]", events: tuple) -> Tuple["_abi.Result", int]:
+        """Run parts until the debugger stops one; return it and how many frames ended. A stop or a slice in a frame's
+        last turns moves what follows into the next run, so one frame may not be enough."""
+        closed = 0
+        for _ in range(_TO_STOP_FRAMES):
+            raw = self._one(batch, records, events)
+            records, events = array("i"), ()
+            if not raw.frame_open:
+                closed += 1
+                self.on_frame(self.emu.frame_total)
+            if raw.stop_reason in _DEBUG_STOPS:
+                break
+        return raw, closed
 
     def _run(self, entry: Entry, target: Optional[int]) -> Entry:
         if entry.mark is not None:
