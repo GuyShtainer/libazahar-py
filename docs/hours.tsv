@@ -1121,3 +1121,6 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-30	stepping back and GDB, until stopped	phase-57	af8616c0e66dcd7f5	sonnet	build	build	16:37	16:40	0.05	date
 2026-12-30	backwards debugging: lanes started and stopped, PC findings handled	phase-57	main	opus	main	build	16:09	17:08	0.98	date
 2026-12-30	plans: fast drawing times, GPU load, list after 1.18.0	phase-58	a4a366031e1d1ef13	opus	plan	process	17:22	17:37	0.25	duration
+2026-12-30	the plans of fast drawing times and GPU load reviewed	phase-58	a6acfc6cea473fb7d	opus	review	process	17:39	17:46	0.11	duration
+2026-12-30	two Windows questions of 1.18.0	phase-57	a169e9bb2447f9246	sonnet	measure	process	17:10	17:43	0.55	duration
+2026-12-30	approvals, plans, choices	phase-58	main	opus	main	process	17:13	17:57	0.73	date

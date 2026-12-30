@@ -31,3 +31,4 @@ none yet
 - A test is missing: the count once never wrote its step number, so a list's budget saw 10 steps a vertex, and T2 to T4 passed.
 - 2026-12-30 17:23 Planning started on Guy's question what else can be planned now (brief runs/p58/briefs/P.md, plan runs/p58/phase-58.md).
 - 2026-12-30 17:38 Plan written (runs/p58/phase-58.md): make each counted vertex cheaper; first trial is a small program on the PC, no core build. Review started.
+- 2026-12-30 17:57 Review (runs/p58/review.md): both plans GO after changes, 4 blockers each. The core part of the GPU load goes with the drawing times into lazpy.14, never into .13.

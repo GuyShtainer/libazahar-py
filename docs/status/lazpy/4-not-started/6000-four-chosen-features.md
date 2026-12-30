@@ -1,0 +1,25 @@
+---
+id: laz-6000
+title: lazpy
+order: 6000
+kind: phase
+page: Four new features Guy chose: both screens into your own buffer and a loop at real speed, typing on the software keyboard, time per function, and SD card failures
+hours: -
+---
+# Four features Guy chose on 2026-12-30
+
+## What it is
+Entries 1, 2, 3 and 5 of `runs/p58/after-1.18.md`: (1) `screens()` into the caller's own buffer and a loop at the console's real speed without a log line per frame, no new core; (2) scripted answers for the software keyboard, Cancel included; (3) which functions take the processor's time, and a comparison of two builds; (5) an SD card that is full, fails half way or is pulled out. 2, 3 and 5 need a new core.
+
+## Exit gate
+Each feature has its test plan met, on Mac, Windows and Linux, and is in a public release.
+
+## Evidence
+none yet
+
+## Pointers
+- The list with worth and size: `runs/p58/after-1.18.md`
+- Plan and review: none yet
+
+## Lessons and notes
+- 2026-12-30 17:57 Opened after Guy's card answer (all four picked). Next: an opus plan of the four in one, one review. Part 1 can be built on the PC while the Mac is Guy's.
