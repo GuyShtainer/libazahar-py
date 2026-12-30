@@ -1,20 +1,20 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-30 23:38 (main loop; 1.16.0 is public and closed, main is pushed at 93b72d13 and merged here). Guy is here; the Mac and the PC are free for work; a user project's session may take the PC's lock D:/lazpy/p8/pc.lock for about 20 minutes.
+As of: 2026-12-31 01:13 (main loop; NIGHT MODE since 2026-12-30 23:44: Guy sleeps, ask nothing). 1.17.0 is on its way out. The Mac and the PC may be used; on the PC other projects take D:/lazpy/p8/pc.lock too, our runs in its Linux stay under 3 GB one at a time, and builds there wait for the 3DS-MCP session's word.
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-5700: fix round F4 (R5 to R8 of runs/p57/recheck2-part2.md), brief runs/p57/briefs/F4.md. Then main reads the core lines and, when the reviewer's probes are all green, freezes patch 0074 as lazpy.13; then x64 on the PC: `LAZ_VARIANT=p57k tools/pc/devcore-win64.sh`, B1 to B5, the review tests, L2's rows | branch 57-j, Mac | a0d81ea795e963d6c | runs/p57/report-f4.md is written |
-| laz-5400: release 1.17.0: branch release-1.17.0 is pushed at 4d51f977; GitHub's four builds run (ids runs/p54/rel/ci.ids), mac-wait.sh waits and then runs after-push.sh; the PC's 1.16.0 fixture is being made | GitHub, PC, worktree rel54 | main | runs/p54/rel/mac-wait.run and pc-fix.run end with rc 0 |
+| laz-5400: release 1.17.0: the four builds are done and staged; a leak in memory.read was found and fixed on the release branch (dfa63c4b); runs/p54/rel/p2.sh stages, checks and pushes, then chain.sh: GitHub's tests, both installs, audit.ok, publish | GitHub, PC, worktree rel54 | main | runs/p54/rel/final.run ends with rc 0 |
 | laz-4300: the audit is clean, the upload is granted (TestPyPI, then PyPI), GitHub's two environments exist, main with pypi.yml is pushed. Waits for Guy's accounts; then the runs with ref v1.16.0 | GitHub | main | both uploads are checked |
 | laz-6000 lane C, first half: keyboard answers, SD card failures and offline `Accept` in core and host (0076, 0077, 0079), brief runs/p60/briefs/C.md, base 675ebae1 | PC, branch 60-c | a172d62e0052dc17a | runs/p60/report-c.md is written |
 | laz-6000 trial T: time per function: scene in 60-t (dad0056e), runs/p60/t/0078-draft.patch. On the PC now: host, draft and faults builds, steps 0 to 6; brief runs/p60/briefs/T.md | PC, branch 60-t | a8557fcb7c50c7b92 | runs/p60/report-t.md is written |
 
 ## Next steps, in order
-2. laz-5400: runs/p54/report-rel.md, last section, is the list; done: push and start of the builds. Then check12.accepted (after the first pre.sh, hits read), installs.sh, legal audit, publish (Guy's standing yes). Judge the live Windows run by its `RESULT:` line, never by its conclusion.
+2. laz-5400: after p2.sh: `bash runs/p54/rel/chain.sh`, the legal audit (release-legal-audit agent, then audit.ok = the line of pre.ok), publishing on Guy's standing yes; then after-public.sh, gh-install.sh, published.py, the branch into main and 54-int, and the leak fix into 57-j, 57-l1, 60-a, 60-c and 60-t. Judge the live Windows run by its `RESULT:` line, never by its conclusion.
 3. laz-5600: plan docs/plans/phase-56.md. 1.18.0 = branch 57-l1 (56-l plus backwards debugging part 1), kept out of 54-int until 1.17.0 is out. At the release: AGENTS.md and examples/README.md name past.changed and past.py, the golden log is recorded from the merged tree's test app (LAZ_P11_GOLDEN_RECORD=1), release-legal-audit.
 4. laz-5700: plan docs/plans/phase-57.md; part 1 has its opus GO (b2317ff8; test fixes 0614ea5e) and ships in 1.18.0; the full suite ran on Windows and Linux (runs/p57/report-x64.md), the Windows boot crash is not reproduced (see laz-5600). K (patch 0074, lazpy.13) is done on arm64: 57-k at 92ab9d23, runs/p57/report-k.md; L2 is done: 57-l2 at 977fe4e7, runs/p57/report-l2.md; joined as 57-j, row above, with ABI 16 in test_raw_state.py:44 and test_memory.py:185, the x64 parts of both run on the PC, one opus as-built review, lazpy.13 is frozen. L2 = (step and run back, GDB).
 5. laz-4300: the accounts, then TestPyPI, an install from there on the Mac and the PC, then PyPI (Guy presses Approve). Each upload is compared member by member with runs/p43/v1.16.0/src/dist.
