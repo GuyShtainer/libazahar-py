@@ -87,3 +87,10 @@ Read this part only when you work on this item. Blockers, numbers and Guy's word
 - 2026-12-30 17:28 Guy approved both asks. Ask 2 (GPU load per frame) is planned by the planner of laz-5800 as a part of its own and then built.
 - 2026-12-30 17:57 Ask 1 is closed. Ask 2 (GPU load) has its plan and review; the plan is being corrected.
 - 2026-12-30 18:35 Ask 2, first half built (58-g, 09e7916b): `speed` shows texture changes per frame; our test app gives 14 by hand and by run on both systems, 8 planted faults red. Report runs/p58/report-g.md. Words and pixels wait for lazpy.14.
+- 2026-12-30 19:11 Three asks of a user project's session, approved by Guy:
+  1 and 2, `busy` and `Emulator.record` are missing in its PC copy (1.5.0 or older): after 1.16.0 is public, put a copy of
+  1.16.0 in a new folder C:/lazpy/deploy-1.16.0 (the old ones and STAMP.json stay) and send that session the path.
+  3, an Emulator that waits for a slot says nothing for up to 3600 s: branch 60-b (worktree 60-b, from 58-g 09e7916b),
+  `python/libazahar/_slots.py` `acquire` and `acquire_many`: after 5 s one stderr line, then one each minute: how long, the
+  cap, who holds the slots (pid from a small file beside each lock; a missing or old file = "unknown"), and when all are held
+  by this very process say so plainly. A test in tests/python/test_slots.py that is red before; USING.md section on slots.
