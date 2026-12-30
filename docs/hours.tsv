@@ -1149,3 +1149,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-30	lane L2: step and run back, GDB	phase-57	af8616c0e66dcd7f5	sonnet	build	build	20:18	21:59	1.68	notification, 6065 s
 2026-12-30	1.16.0: trial of the last PC steps, skip list committed	phase-53	main	opus	main	process	21:56	21:59	0.08	date
 2026-12-30	1.16.0: audit part 6, the skip list	phase-53	a5719ec8a0383089c	opus	review	process	22:01	22:03	0.03	notification, 115 s
+2026-12-30	part 2 of going backwards: as-built review	phase-57	aebc63c2b6b2872f1	opus	review	process	22:03	22:11	0.14	notification, 494 s
+2026-12-30	lanes K and L2 joined, briefs, 1.16.0 pushed and its last checks started	phase-57	main	opus	main	process	22:00	22:11	0.22	date
