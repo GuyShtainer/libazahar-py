@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
-from . import _abi, _split
+from . import _abi, _past, _split
 from ._client import Wait
 from ._journal import Journal, Point, Poke, Ring, pieces
 from .errors import (ArgumentError, HostCrashed, HostError, HostTimeout, LibAzaharError, NeedsLazpyCore,
@@ -62,6 +62,7 @@ class Rewind:
     every: int = 600
     keep: int = 20
     max_mb: int = 1024
+    debug: bool = False
 
     def __post_init__(self) -> None:
         from .emulator import MAX_EVERY
@@ -75,6 +76,8 @@ class Rewind:
             if number is None or not low <= number <= high:
                 raise ArgumentError(f"Rewind {name}= must be an integer {low}..{high}, got {value!r}")
             object.__setattr__(self, name, number)
+        if not isinstance(self.debug, bool):
+            raise ArgumentError(f"Rewind debug= must be True or False, got {self.debug!r}")
 
 
 def _file_bytes(path: Path) -> int:
@@ -154,6 +157,8 @@ class Rewinder(_split.Cutter):
             from .emulator import NET_MODES
             self._values[("net_mode",)] = (NET_MODES[emu._net],)
         self._unread = True                     # battery and cheats: to be read at the next point
+        self._why = ""                          # why the last break was made
+        self.recorder = _past.Recorder(self) if options.debug else None
 
     @property
     def _emu(self) -> "Emulator":
@@ -177,8 +182,10 @@ class Rewinder(_split.Cutter):
         except HostError:
             return None
 
-    def _break(self) -> None:
+    def _break(self, why: str = "") -> None:
         """No frame after the last whole one can be replayed from the newest point; a new point is wanted."""
+        if self.ring.points:
+            self._why = why
         self.ring.break_at(self._emu.frame_total if self._end is None else self._end)
         self._wanted = True
 
@@ -199,6 +206,8 @@ class Rewinder(_split.Cutter):
     # ---- the cutter ----
     def next_cut(self, frame: int) -> int:
         due = (frame // self.options.every + 1) * self.options.every
+        if self.recorder is not None:           # a note of the guest clock at the end of each part
+            due = min(due, (frame // _past.NOTE_EVERY + 1) * _past.NOTE_EVERY)
         if not self._wanted:
             return due
         soon = frame + 1 if self._last is None else max(frame + 1, self._last + self._gap)
@@ -207,11 +216,11 @@ class Rewinder(_split.Cutter):
     def run_started(self, first: int, frames: int) -> None:
         now = self._look()
         if now is None or now != self._seen:
-            self._break()
+            self._break("the SD files were changed between runs")
 
     def before_part(self, frame: int, is_open: bool) -> None:
         if self._pending or (self._end is not None and frame != self._end):
-            self._break()
+            self._break("frames ran that are not in the history")
         self._pending = False
         self._end, self._open = frame, is_open
         if self._wanted and self._ran and not is_open and self._emu._stop is None and self._far(frame):
@@ -227,7 +236,7 @@ class Rewinder(_split.Cutter):
         on_first = (any(records[start] == 1 for start in range(0, len(records), _abi.AZH_INPUT_INTS))
                     or any(event[0] == 1 for event in part.events))
         # input or a device changed inside a frame cannot be repeated at a frame border
-        if (self._open and on_first) or (STOP_IS_BREAK and part.frame_open):
+        if self.recorder is None and ((self._open and on_first) or (STOP_IS_BREAK and part.frame_open)):
             self._break()
         journal = self._journal()
         if journal is not None:
@@ -249,6 +258,7 @@ class Rewinder(_split.Cutter):
             return
         if kind in ("load", "raw_load"):                        # another past
             self._drop(self.ring.clear())
+            self._why = "a state was loaded"
             self._wanted, self._ran, self._pending = True, False, False
             self._last = self._end = None
             self._unread = True
@@ -260,8 +270,15 @@ class Rewinder(_split.Cutter):
                 return
         if kind in _CONTROLS:
             self._note(kind, args)      # also while a cut is pending: a later cutter's change must be journalled
+        if self.recorder is not None and kind not in ("reset", "inject", "undo", "sd_read_only"):
+            if kind == "step":
+                self._end = self._emu.frame_total
+            elif kind in _CONTROLS:
+                self._note(kind, args)
+            return
         if kind in ("reg", "step", "reset", "inject", "undo", "sd_read_only"):
-            self._break()
+            self._break({"reset": "reset", "inject": "code was injected", "undo": "an injection was undone",
+                         "sd_read_only": "sd_read_only changed"}.get(kind, ""))
             if kind == "reset":
                 self._ran, self._unread = False, True
         elif kind in _CONTROLS or kind in ("write", "camera", "nfc_place", "nfc_remove", "input"):
@@ -314,7 +331,7 @@ class Rewinder(_split.Cutter):
 
     def run_ended(self, result: Any, samples: Any, rate: int) -> None:
         if result is not None and result.stopped_by == "guest_error":
-            self._break()
+            self._break("the app crashed")
         self._seen = self._look()
 
     def emulator_closing(self) -> None:
@@ -329,6 +346,8 @@ class Rewinder(_split.Cutter):
         path = self._folder / f"point-{self._number}"
         self._number += 1
         began = time.monotonic()
+        if self.recorder is not None:
+            self.recorder.quiet = True
         try:
             info = emu.save_state(path)
         except (StateError, HostError) as exc:
@@ -342,21 +361,134 @@ class Rewinder(_split.Cutter):
             warnings.warn(f"rewind: a point at frame {frame} could not be saved ({reason}); trying again in "
                           f"{self._gap} frames", RuntimeWarning, stacklevel=2)
             return
+        finally:
+            if self.recorder is not None:
+                self.recorder.quiet = False
         took = time.monotonic() - began
         if info.frame_total != frame:       # the save ran frames that no journal holds
             self._break()
         size = sum(_file_bytes(path.parent / (path.name + suffix)) for suffix in SUFFIXES)
         if self._unread:
             self._read_controls()
-        self.ring.add_point(Point(path, info.frame_total, size, _file_bytes(Path(f"{path}.sd")), dict(self._pictures),
-                                  Journal(info.frame_total), dict(self._values), emu._title_now))
+        point = Point(path, info.frame_total, size, _file_bytes(Path(f"{path}.sd")), dict(self._pictures),
+                      Journal(info.frame_total), dict(self._values), emu._title_now)
+        self.ring.add_point(point)
         self._drop(self.ring.evict(self.options.keep, self.options.max_mb * MB))
+        if self.recorder is not None:
+            self._start_from(point)
         self._wanted = False
         self._last = self._end = info.frame_total
         if took > SLOW_SAVE_S and not self._slow_told:
             self._slow_told = True
             warnings.warn(f"rewind: saving a point took {took:.1f} s: put the workdir on an SSD, or raise every=",
                           RuntimeWarning, stacklevel=2)
+
+    # ---- Rewind(debug=True) ----
+    def _start_from(self, point: Point) -> None:
+        """Load the point just saved: the run after it then starts as every replay of it does. Without this the first
+        run after a save can end with other sound memory, and a byte the app made from it, than its replay."""
+        emu = self._emu
+        point.held, point.lists = emu._held, self._lists()
+        self.recorder.quiet = True
+        try:
+            self._load(point)
+            emu._reapply_debug()
+        finally:
+            self.recorder.quiet = False
+
+    def _lists(self) -> Tuple[tuple, dict]:
+        emu = self._emu
+        return (tuple(emu.breakpoints), dict(emu.watchpoints._entries))
+
+    def _enter(self, point: Point) -> None:
+        """Load the point and set the pictures and controls it had."""
+        self._load(point)
+        self._restore(point)
+
+    def _restore(self, point: Point) -> None:
+        for cam in sorted({*self._pictures, *point.pictures}):
+            picture = point.pictures.get(cam, _BLACK)
+            if self._pictures.get(cam, _BLACK) != picture:      # a load keeps the pictures of now
+                self._poke("camera", (cam, *picture))
+        for key, args in point.controls.items():    # the load sent the host's newest values again
+            if self._values.get(key) != args:
+                self._poke(key[0], args)
+
+    def _note_control(self, op: str, args: tuple) -> None:
+        if op in _CONTROLS:
+            self._note(op, args)
+
+    def _here(self) -> Optional[Point]:
+        """A point that holds the guest as it is now, saved when there is none; None when none can be saved (inside an
+        open frame, at a stop, after a crash) or when saving it would drop the only older one."""
+        emu = self._emu
+        newest = self.ring.points[-1] if self.ring.points else None
+        frame = emu.frame_total
+        if newest is not None and newest.frame == frame and not newest.journal.ops \
+                and newest.journal.broken_at is None:
+            return newest
+        if emu._stop is None and not emu._crashed and self.options.keep > 1 and self._ran:
+            self._save(frame)
+            if self.ring.points and self.ring.points[-1] is not newest and self.ring.points[-1].frame == frame:
+                return self.ring.points[-1]
+        if not self.ring.points:
+            raise emu._client.annotate(StateError(f"no point is kept yet: run at least one frame ({_BOOT_TEXT})"))
+        return None
+
+    def _user_lists(self, send: Any, core: Tuple[tuple, dict], ops: Optional[list] = None) -> None:
+        """Make the core's breakpoints and watchpoints the script's. ``core`` with ``ops`` on top is what it has."""
+        breaks = set(core[0])
+        watches = dict(core[1])
+        for entry in ops or ():
+            if entry.kind == "break":
+                action, addr = entry.args
+                if action == _abi.AZH_DBG_ADD:
+                    breaks.add(addr)
+                elif action == _abi.AZH_DBG_DEL:
+                    breaks.discard(addr)
+                else:
+                    breaks.clear()
+            elif entry.kind == "watch":
+                action, addr, length, kind = entry.args
+                if action == _abi.AZH_DBG_ADD:
+                    watches[addr] = (length, kind)
+                elif action == _abi.AZH_DBG_DEL:
+                    watches.pop(addr, None)
+                else:
+                    watches.clear()
+        want_breaks, want_watches = self._lists()
+        from .debug import _KINDS
+
+        have = {addr: (length, kind if isinstance(kind, int) else _KINDS[kind])
+                for addr, (length, kind) in watches.items()}
+        want = {addr: (length, _KINDS[kind]) for addr, (length, kind) in want_watches.items()}
+        for addr in sorted(breaks - set(want_breaks)):
+            send("break", (_abi.AZH_DBG_DEL, addr))
+        for addr, (length, kind) in sorted(have.items()):
+            if want.get(addr) != (length, kind):
+                send("watch", (_abi.AZH_DBG_DEL, addr, length, kind))
+        for addr in sorted(set(want_breaks) - breaks):
+            send("break", (_abi.AZH_DBG_ADD, addr))
+        for addr, (length, kind) in sorted(want.items()):
+            if have.get(addr) != (length, kind):
+                send("watch", (_abi.AZH_DBG_ADD, addr, length, kind))
+
+    def _truncate(self, index: int, frame: int, ops: list) -> None:
+        """Point ``index`` is the newest again, and ``ops`` its history, which ends in ``frame``."""
+        self._drop([point.path for point in self.ring.points[index + 1:]])
+        del self.ring.points[index + 1:]
+        journal = self.ring.points[index].journal
+        journal.cut_after(frame)
+        journal.ops = list(ops)
+
+    def _settle_at(self, frame: int) -> None:
+        self._wanted, self._ran, self._pending = False, True, False
+        self._end, self._last = frame, self.ring.points[-1].frame
+        self._after_walk()
+
+    def _after_walk(self) -> None:
+        self._copy_controls()
+        self._seen = self._look()           # a load wrote the SD folder: not a change of the script's
 
     # ---- going back ----
     def back(self, frames: int) -> int:
@@ -378,8 +510,12 @@ class Rewinder(_split.Cutter):
         if point is None:
             oldest, _ = self.ring.range(now)
             below, above = ("none" if frame is None else frame for frame in self.ring.nearest(target))
+            why = f"; cannot go back further: {self._why}" if self.recorder is not None and self._why else ""
             raise client.annotate(StateError(f"frame {target} cannot be reached: back() reaches from {oldest}; "
-                                             f"nearest: {below} before it, {above} after it"))
+                                             f"nearest: {below} before it, {above} after it{why}"))
+        if self.recorder is not None:
+            _past.Past(self).back(target)
+            return emu.frame_total
         emu._check_title(point.title)       # a point of the title before a jump is not loaded
         free = shutil.disk_usage(emu.workdir).free
         if free < point.sd_bytes:       # the host empties the live SD folder before it copies the point's
@@ -476,13 +612,7 @@ class Rewinder(_split.Cutter):
         or None."""
         emu = self._emu
         try:
-            for cam in sorted({*self._pictures, *point.pictures}):
-                picture = point.pictures.get(cam, _BLACK)
-                if self._pictures.get(cam, _BLACK) != picture:      # a load keeps the pictures of now
-                    self._poke("camera", (cam, *picture))
-            for key, args in point.controls.items():    # the load sent the host's newest values again
-                if self._values.get(key) != args:
-                    self._poke(key[0], args)
+            self._restore(point)
             for piece in pieces(point.journal, target, emu._held):
                 if isinstance(piece, Poke):
                     self._poke(piece.op, piece.args)

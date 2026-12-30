@@ -5,6 +5,7 @@ Started by ``_client.py`` as ``python -I -c ... main(fd)``. Every request is one
 from __future__ import annotations
 
 import ctypes
+import hashlib
 import faulthandler
 import functools
 import os
@@ -291,6 +292,28 @@ def _op_threads(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> bytes:
     raise ValueError("the guest's thread count kept growing between calls")
 
 
+def _op_fingerprint(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Dict[str, Any]:
+    """Digests of the guest as it is, for a replay's check: one per MiB of each ``(base, size)`` window of ``args[0]``,
+    the registers of every thread and the guest clock. No memory leaves the worker."""
+    (windows,) = args
+    memory = {}
+    buf = ctypes.create_string_buffer(1 << 20)
+    for base, size in windows:
+        digests = []
+        for off in range(0, size, 1 << 20):
+            length = min(1 << 20, size - off)
+            _host.call(lib, "azh_read", base + off, length, ctypes.cast(buf, ctypes.c_void_p))
+            digests.append(hashlib.blake2b(memoryview(buf)[:length], digest_size=16).digest())
+        memory[base] = digests
+    record = ctypes.sizeof(_abi.Thread)
+    packed = _op_threads(lib, ())
+    threads = {}
+    for start in range(0, len(packed), record):
+        tid = _abi.Thread.from_buffer_copy(packed, start).tid
+        threads[tid] = _op_regs(lib, (tid,))
+    return {"memory": memory, "threads": threads, "cycles": _op_cycles(lib, ())}
+
+
 def _op_reset(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
     _host.call(lib, "azh_reset")
 
@@ -551,7 +574,7 @@ def _op_close(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
 
 _OPS = {"start": _op_start, "run": _op_run, "audio_start": _op_audio_start, "audio_count": _op_audio_count,
         "audio_stop": _op_audio_stop, "events_check": _op_events_check, "net_enable": _op_net_enable, "net_run": _op_net_run,
-        "net_state": _op_net_state, "set_input": _op_set_input, "shot": _op_shot,
+        "net_state": _op_net_state, "set_input": _op_set_input, "shot": _op_shot, "fingerprint": _op_fingerprint,
         "save_state": _op_save_state, "load_state": _op_load_state, "raw_save": _op_raw_save,
         "raw_load": _op_raw_load, "read": _op_read, "write": _op_write,
         "threads": _op_threads, "regs": _op_regs, "set_reg": _op_set_reg, "step": _op_step, "break": _op_break,

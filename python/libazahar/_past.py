@@ -1,0 +1,738 @@
+"""Backwards debugging (``Rewind(debug=True)``, docs/USING.md 12x): the ordered history of what was sent to the guest,
+its replay with a check that the replay went the same way, and ``emu.past``.
+
+The history is kept per point in ``Journal.ops``: every request that can change the guest, in the order it was made,
+and what came of it (stops, a crash, an unmapped access). A replay sends the same requests again from the point.
+
+Nothing here imports emulator.py at the top: _rewind.py imports this module.
+"""
+from __future__ import annotations
+
+import shutil
+import sys
+from array import array
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
+
+from . import _abi, _split
+from ._client import Wait
+from .errors import ArgumentError, HostCrashed, HostError, HostTimeout, LibAzaharError, StateError
+from .inputs import Held, held_after
+from .results import Change, PastFault
+
+if TYPE_CHECKING:
+    from ._journal import Point
+    from ._rewind import Rewinder
+
+NOTE_EVERY = 10             # frames between two notes of the guest clock and the busy counts
+MB = 1 << 20
+MAX_HITS = 64               # the most writes of one frame that are counted
+DROP_AT = 0x100000          # a breakpoint set and removed here drops the translated code
+_FRAME_IGNORED = 0          # the frame word of a set_input record, which the host does not read
+_DEBUG_STOPS = (_abi.AZH_STOP_BREAKPOINT, _abi.AZH_STOP_WATCHPOINT, _abi.AZH_STOP_THREAD_SWITCH)
+_MOVES = ("run", "step")                    # the entries after which the guest stands somewhere else
+_PLACES = ("stop", "step")                  # what stop() goes back to
+# the requests that are kept as they are; "run", "step", "set_input" and "save_state" have their own handling
+_KEPT = frozenset(("write", "set_reg", "break", "watch", "set_input", "camera", "nfc_place", "nfc_remove", "lid_set",
+                   "battery_set", "power_press", "slider", "steps", "voice_mask", "tex_watch", "cheat_set",
+                   "calls_watch", "draw_watch", "net_mode", "home_resume", "home_close", "cover_watch"))
+CHECK_CAUSES = ("likely causes (USING 10a): the app reads the network, the microphone or files that changed, or the "
+                "emulator's state does not hold something the guest uses")
+
+
+@dataclass
+class Entry:
+    """One thing that happened: ``kind`` is a worker op, or "stop", "crash" or "fault"; ``at`` is ``frame_total``
+    when it happened. A run holds the held input before it, the whole frames it ran, ``open`` 1 when it ended inside
+    the next one, and how it ended. ``note`` is (cycles, busy or None) after a run."""
+
+    kind: str
+    at: int
+    args: tuple = ()
+    held: Optional[Held] = None
+    frames: int = 0
+    open: int = 0
+    stopped: str = ""
+    note: Optional[tuple] = None
+    data: Any = None
+
+
+class Diverged(Exception):
+    def __init__(self, first: int, last: int, what: str) -> None:
+        super().__init__(f"the replay went another way between frame {first} and {last}: {what}")
+        self.first, self.last = first, last
+
+
+class _Found(Exception):
+    """A walk has reached what it looked for."""
+
+
+def _raw_of(payload: Any) -> "_abi.Result":
+    return _abi.Result.from_buffer_copy(payload[0] if isinstance(payload, tuple) else payload)
+
+
+def _stop_data(raw: "_abi.Result") -> tuple:
+    return (raw.stop_reason, raw.stop_pc, raw.stop_tid)
+
+
+def _crash_data(raw: "_abi.Result") -> Optional[tuple]:
+    if not raw.err_type:
+        return None
+    return (raw.err_type.decode("utf-8", "replace"), raw.err_pc, raw.err_lr, raw.err_tid)
+
+
+class Recorder:
+    """Stands between the Emulator and its worker and puts what changes the guest into the newest point's history."""
+
+    def __init__(self, rewinder: "Rewinder") -> None:
+        self._rewinder = rewinder
+        client = rewinder._emu._client
+        self.send = client.request                  # past the history: what the replay uses
+        self.quiet = False
+        client.request = self.request               # type: ignore[method-assign]
+
+    def request_send(self, op: str, args: tuple) -> Any:
+        """A request that goes into the history."""
+        return self.request(op, args, Wait(total=self._rewinder._emu.timeout))[1]
+
+    def request(self, op: str, args: Any, wait: Wait, frame_before: int = 0) -> Tuple[str, Any]:
+        journal = None if self.quiet else self._rewinder._journal()
+        if journal is None or (op != "run" and op != "step" and op != "save_state" and op not in _KEPT):
+            return self.send(op, args, wait, frame_before=frame_before)
+        emu = self._rewinder._emu
+        at, held = emu.frame_total, emu._held
+        try:
+            reply = self.send(op, args, wait, frame_before=frame_before)
+        except LibAzaharError:
+            if op in _MOVES:
+                self._rewinder._break("a refused run")
+            raise
+        kind, payload = reply
+        if op == "run":
+            self._ran(journal, at, held, tuple(args), kind, payload)
+        elif op == "step":
+            raw = _raw_of(payload[0])
+            self._add(journal, Entry("step", at, tuple(args), data=_stop_data(raw)))
+        else:
+            self._add(journal, Entry(op, at, tuple(args)), len(args[1]) if op == "write" else 0)
+        return reply
+
+    def _ran(self, journal: Any, at: int, held: Held, args: tuple, kind: str, payload: Any) -> None:
+        if kind != "ok":
+            self._rewinder._break("the app exited")
+            return
+        raw = _raw_of(payload)
+        stopped = _abi.STOP_NAMES.get(raw.stop_reason, str(raw.stop_reason))
+        entry = Entry("run", at, args, held, raw.frames_run, raw.frame_open, stopped, data=_stop_data(raw))
+        entry.note = self.note(bool(raw.frame_open))
+        self._add(journal, entry, len(args[0]))
+        end = self._rewinder._emu.frame_total
+        if raw.stop_reason in _DEBUG_STOPS:
+            self._add(journal, Entry("stop", end, data=_stop_data(raw)))
+        crash = _crash_data(raw)
+        if crash is not None:
+            self._add(journal, Entry("crash", end, data=crash))
+        if raw.fault_count > 0:
+            self._add(journal, Entry("fault", end, data=(raw.fault_addr, raw.fault_kind)))
+
+    def note(self, is_open: bool) -> tuple:
+        wait = Wait(total=self._rewinder._emu.timeout)
+        cycles = self.send("cycles", (), wait)[1]
+        return (cycles, None if is_open else tuple(self.send("busy", (), wait)[1]))
+
+    def _add(self, journal: Any, entry: Entry, data: int = 0) -> None:
+        from ._journal import ENTRY_BYTES
+
+        journal.ops.append(entry)
+        journal.bytes += ENTRY_BYTES + data
+        self._rewinder._weigh(journal)
+
+
+class Watch:
+    """A walk's watch on one value from the start of ``frame``: the writes it sees."""
+
+    def __init__(self, frame: int, addr: int, length: int) -> None:
+        self.frame, self.addr, self.length = frame, addr, length
+        self.args = (_abi.AZH_DBG_ADD, addr, length, _abi.AZH_WATCH_WRITE)
+        self.hits: List[dict] = []
+        self.set = False
+        self.stop_at: Optional[int] = None      # stay at this hit (1 is the first)
+
+    def touched(self, raw: "_abi.Result") -> bool:
+        return (raw.stop_reason == _abi.AZH_STOP_WATCHPOINT and raw.stop_addr < self.addr + self.length
+                and raw.stop_addr + max(raw.stop_size, 1) > self.addr)
+
+
+class Walk:
+    """One replay from ``point``. ``on_frame(frame)`` is called after every whole frame."""
+
+    def __init__(self, rewinder: "Rewinder", point: "Point") -> None:
+        self.r, self.point = rewinder, point
+        self.emu = rewinder._emu
+        self.agreed = point.frame                   # the last frame whose note was equal
+        self.faults = False
+        self.fault: Optional[PastFault] = None
+        self.watch: Optional[Watch] = None
+        self.on_frame: Callable[[int], None] = lambda frame: None
+        self.on_entry: Callable[[Entry], None] = lambda entry: None
+        self.done: List[Entry] = []                 # what play() has sent whole
+        self.running: Optional[Tuple[Entry, int]] = None    # the run being sent and the frame of it
+
+    def send(self, op: str, args: tuple) -> Any:
+        return self.r.recorder.send(op, args, Wait(total=self.emu.timeout))[1]
+
+    # ---- the start ----
+    def enter(self, drop_code: bool = False) -> None:
+        """Load the point and set what a load does not."""
+        r, emu, point = self.r, self.emu, self.point
+        r._enter(point)
+        for addr in point.lists[0]:
+            self.send("break", (_abi.AZH_DBG_ADD, addr))
+        for addr, (length, kind) in sorted(point.lists[1].items()):
+            self.send("watch", (_abi.AZH_DBG_ADD, addr, length, kind))
+        if drop_code and DROP_AT not in point.lists[0]:
+            self.send("break", (_abi.AZH_DBG_ADD, DROP_AT))
+            self.send("break", (_abi.AZH_DBG_DEL, DROP_AT))
+        self.send("set_input", (point.held.as_record(_FRAME_IGNORED),))
+        emu._held = point.held
+
+    # ---- the history ----
+    def play(self, ops: List[Entry], target: Optional[int] = None) -> List[Entry]:
+        """Send ``ops`` again, up to the end of frame ``target`` when given; return the history of what was sent."""
+        done = self.done
+        emu = self.emu
+        for entry in ops:
+            if target is not None and emu.frame_total >= target and not emu._frame_is_open():
+                break
+            if entry.kind == "run":
+                done.append(self._run(entry, target))
+                if done[-1] is not entry:
+                    break
+                continue
+            done.append(entry)
+            if entry.kind == "step":
+                payload = self.send("step", entry.args)
+                raw = _raw_of(payload[0])
+                emu._stop, emu._open_frame = emu._stop_info(raw), raw.frame_open
+                if _stop_data(raw) != entry.data:
+                    raise Diverged(self.agreed, emu.frame_total, "a step ended at another place")
+            elif entry.kind == "save_state":
+                self._save_again()
+            elif entry.kind in _KEPT:
+                self.send(entry.kind, entry.args)
+                if entry.kind == "set_input":
+                    emu._held = Held(*entry.args[0][1:])
+                elif entry.kind == "camera":
+                    cam, rgb, width, height = entry.args
+                    self.r._pictures[cam] = (rgb, width, height)
+                elif entry.kind != "write":
+                    self.r._note_control(entry.kind, entry.args)
+            self.on_entry(entry)
+        return done
+
+    def _save_again(self) -> None:
+        """A save drains the guest, so a replay saves too, into a file that is deleted."""
+        from ._rewind import _delete
+
+        path = self.r._folder / "replayed-save"
+        try:
+            self.send("save_state", (str(path),))
+        finally:
+            _delete(path)
+
+    @staticmethod
+    def trimmed(entry: Entry, frames: int) -> Entry:
+        """The first ``frames`` whole frames of a run."""
+        step = _abi.AZH_INPUT_INTS
+        records, kept = array("i", entry.args[0]), array("i")
+        for start in range(0, len(records), step):
+            if records[start] <= frames:
+                kept.extend(records[start:start + step])
+        args: Tuple[Any, ...] = (kept.tobytes(), entry.args[1])
+        if len(entry.args) > 3:
+            args += (None, tuple(event for event in entry.args[3] if event[0] <= frames))
+        return Entry("run", entry.at, args, entry.held, frames, 0, "frames", data=(0, 0, 0))
+
+    def _batch(self, entry: Entry) -> bytes:
+        batch = _abi.Batch.from_buffer_copy(entry.args[1])
+        batch.frames, batch.n_shots, batch.n_watch, batch.wall_limit_ms = 1, 0, 0, 0
+        batch.sd_file = batch.sd_text = batch.debug_text = b""
+        if self.faults:
+            batch.stop_on_fault = 1
+        return bytes(batch)
+
+    def _piece(self, batch: bytes, records: "array[int]", events: tuple) -> "_abi.Result":
+        """One run of at most one frame."""
+        emu = self.emu
+        request: Tuple[Any, ...] = (records.tobytes(), batch)
+        if events:
+            request += (None, events)
+        before, prev = emu.frame_total, emu._held
+        raw = _raw_of(self.send("run", request))
+        emu._held = held_after(records, raw.frames_run + raw.frame_open, prev)
+        emu._stop = emu._stop_info(raw) if raw.stop_reason in _DEBUG_STOPS else None
+        emu._open_frame = raw.frame_open
+        if _abi.STOP_NAMES.get(raw.stop_reason) == "app_crashed":
+            emu._crashed = True
+        for frame, kind, cam, width, height, data in events:
+            if kind == 1:                                       # AZH_EV_CAMERA
+                self.r._pictures[cam] = (data, width, height)
+        if self.faults and raw.fault_count > 0:
+            found = emu._fault(raw)
+            self.fault = PastFault(before + 1, found.addr, found.kind, found.size, found.pc, emu._place(found.pc))
+            raise _Found
+        return raw
+
+    def _run(self, entry: Entry, target: Optional[int]) -> Entry:
+        emu = self.emu
+        records = array("i", entry.args[0])
+        step = _abi.AZH_INPUT_INTS
+        events = entry.args[3] if len(entry.args) > 3 else ()
+        batch = self._batch(entry)
+        total = entry.frames + entry.open
+        ended = entry.stopped in ("app_crashed", "app_ended")
+        cut = None if target is None or target >= entry.at + entry.frames else target - entry.at
+        for k in range(1, total + 1 + (2 if ended else 0)):
+            self.running = (entry, k)
+            rows = array("i")
+            for start in range(0, len(records), step):
+                if records[start] == k:
+                    rows.extend((1, *records[start + 1:start + step]))
+            now = tuple((1, *event[1:]) for event in events if event[0] == k)
+            watch = self.watch
+            if watch is not None and not watch.set and emu.frame_total + 1 >= watch.frame:
+                self.send("watch", watch.args)
+                watch.set = True
+            raw = self._piece(batch, rows, now)
+            while watch is not None and watch.set and watch.touched(raw):
+                self._hit(raw)
+                if not raw.frame_open or (k == total and entry.open and _stop_data(raw) == entry.data):
+                    break
+                raw = self._piece(batch, array("i"), ())
+            done = _abi.STOP_NAMES.get(raw.stop_reason, "")
+            if not raw.frame_open:
+                self.on_frame(emu.frame_total)
+            if ended and done == entry.stopped:
+                break
+            expected_open = bool(entry.open) and k == total
+            if not ended and bool(raw.frame_open) != expected_open and entry.stopped != "fault":
+                raise Diverged(self.agreed, entry.at + k, f"a run stopped where it did not before ({done})")
+            if cut is not None and k >= cut:
+                return self.trimmed(entry, cut)
+        else:
+            if ended:
+                raise Diverged(self.agreed, emu.frame_total, "the app did not end as it did before")
+        if entry.open and not ended and _stop_data(raw) != entry.data:
+            raise Diverged(self.agreed, entry.at + total, "a run stopped at another place")
+        if entry.note is not None:
+            self._compare_note(entry)
+        self.running = None
+        return entry
+
+    def _hit(self, raw: "_abi.Result") -> None:
+        emu, watch = self.emu, self.watch
+        assert watch is not None
+        stop = emu._stop_info(raw)
+        stack = tuple(emu.backtrace(stop.tid))
+        watch.hits.append({"frame": emu.frame_total + 1, "pc": stop.pc, "exact": stop.pc_exact, "tid": stop.tid,
+                           "stack": stack, "data": _stop_data(raw)})
+        if watch.stop_at == len(watch.hits):
+            raise _Found
+
+    def _compare_note(self, entry: Entry) -> None:
+        cycles, busy = self.r.recorder.note(bool(entry.open))
+        expected_cycles, expected_busy = entry.note                 # type: ignore[misc]
+        end = entry.at + entry.frames
+        if cycles != expected_cycles:
+            raise Diverged(self.agreed, end, "the guest clock differs")
+        if busy is not None and expected_busy is not None and busy != expected_busy:
+            raise Diverged(self.agreed, end, "the time the cores were busy differs")
+        self.agreed = end
+
+    # ---- the check ----
+    def fingerprint(self) -> dict:
+        emu = self.emu
+        emu._drop_domains()
+        windows = tuple((d.base, d.size) for d in emu.memory.domains() if not d.name.startswith("dsp"))
+        return self.send("fingerprint", (windows,))
+
+    def compare(self, expected: dict) -> None:
+        found = self.fingerprint()
+        what = differs(expected, found)
+        if what is not None:
+            raise Diverged(self.agreed, self.emu.frame_total, what)
+
+
+def differs(expected: dict, found: dict) -> Optional[str]:
+    """The first difference of two fingerprints in words, or None."""
+    if sorted(expected["memory"]) != sorted(found["memory"]):
+        return "the mapped memory differs"
+    for base, digests in sorted(expected["memory"].items()):
+        other = found["memory"][base]
+        for index, digest in enumerate(digests):
+            if digest != other[index]:
+                return f"memory differs in the MiB at {base + index * MB:#x}"
+    if sorted(expected["threads"]) != sorted(found["threads"]):
+        return "the threads differ"
+    for tid, words in sorted(expected["threads"].items()):
+        if words != found["threads"][tid]:
+            return f"the registers of thread {tid} differ"
+    if expected["cycles"] != found["cycles"]:
+        return "the guest clock differs"
+    return None
+
+
+class Past:
+    """``emu.past``: what already happened, for an ``Emulator(rewind=Rewind(debug=True))``. Every call replays from
+    the saved points and leaves the guest where it was, unless ``go=True`` or :meth:`stop` says otherwise."""
+
+    def __init__(self, rewinder: "Rewinder") -> None:
+        self._r = rewinder
+
+    # ---- shared ----
+    def _ready(self, what: str) -> Any:
+        emu = self._r._emu
+        emu._live()
+        emu._refuse_in_group()
+        _split.refuse_in_callback(emu, what)
+        return emu
+
+    def _search(self, look: Callable[[Walk, List[Entry], Callable[[], None]], Any]) -> Any:
+        """Call ``look(walk, ops, check)`` for one stretch after another, newest first, until it returns something
+        else than None; ``check()`` compares the end of the stretch. The guest is put back afterwards."""
+        r, emu = self._r, self._r._emu
+        client = emu._client
+        here = r._here()
+        saved = (emu._stop, emu._open_frame, emu._held, emu._crashed, client._crash)
+        emu._drop_domains()
+        self._quiet(r, True)
+        failed: Optional[StateError] = None
+        now_print: Optional[dict] = None
+        try:
+            if here is None:                                    # no point can be saved here
+                now_print = Walk(r, r.ring.points[-1]).fingerprint()
+            index = len(r.ring.points) - (1 if here is None else 2)
+            answer = None
+            while answer is None and index >= 0:
+                point = r.ring.points[index]
+                if point.journal.broken_at is not None:
+                    break
+                if now_print is not None and index == len(r.ring.points) - 1:
+                    end = now_print
+                else:
+                    loaded = Walk(r, r.ring.points[index + 1])
+                    loaded.enter()
+                    end = loaded.fingerprint()
+                for attempt in (0, 1):
+                    walk = Walk(r, point)
+                    try:
+                        walk.enter(drop_code=bool(attempt))
+                        answer = look(walk, point.journal.ops, lambda: walk.compare(end))
+                        break
+                    except Diverged as exc:
+                        if attempt:
+                            failed = StateError(f"{exc}; {CHECK_CAUSES}")
+                            raise
+                index -= 1
+            return answer, r.ring.points[max(index, 0)].frame
+        except Diverged as exc:
+            failed = failed or StateError(f"{exc}; {CHECK_CAUSES}")
+            raise client.annotate(failed)
+        finally:
+            try:
+                if not client.closed and not client.reply_pending:
+                    self._put_back(here, saved, now_print, failed)
+            finally:
+                self._quiet(r, False)
+
+    def _put_back(self, here: Optional["Point"], saved: tuple, now_print: Optional[dict],
+                  failed: Optional[StateError]) -> None:
+        r, emu = self._r, self._r._emu
+        if here is not None:
+            walk = Walk(r, here)
+            walk.enter()
+        else:
+            point = r.ring.points[-1]
+            walk = Walk(r, point)
+            walk.enter()
+            try:
+                walk.play(point.journal.ops)
+                if now_print is not None:
+                    walk.compare(now_print)
+            except Diverged as exc:
+                # the guest is left at the last frame at which the replay was still equal
+                at = max(point.frame + 1, exc.first)
+                walk = Walk(r, point)
+                walk.enter()
+                ops = walk.play(point.journal.ops, at)
+                r._busy = r.recorder.quiet = False
+                self._stand(len(r.ring.points) - 1, ops, "a replay that went another way")
+                raise emu._client.annotate(StateError(f"{exc}; {CHECK_CAUSES}; the guest now stands at frame "
+                                                      f"{emu.frame_total}")) from exc
+        emu._stop, emu._open_frame, emu._held, emu._crashed, emu._client._crash = saved
+        walk.send("set_input", (emu._held.as_record(_FRAME_IGNORED),))
+        if here is not None:
+            r._user_lists(walk.send, walk.point.lists)
+        r._after_walk()
+
+    def _stand(self, index: int, ops: List[Entry], why: Optional[str] = None) -> None:
+        """The guest was walked from point ``index`` through ``ops``: that is now all the history there is."""
+        r, emu = self._r, self._r._emu
+        point = r.ring.points[index]
+        r._truncate(index, emu.frame_total, ops)
+        r._settle_at(emu.frame_total)
+        if why:
+            r._break(why)
+        r._user_lists(r.recorder.request_send, point.lists, ops)
+
+    @staticmethod
+    def _quiet(r: "Rewinder", on: bool) -> None:
+        r._busy = r.recorder.quiet = on
+        if on:
+            r._keep_files = True
+        elif not r._emu._client.closed and not r._emu._client.reply_pending:
+            r._keep_files = False
+
+    def _cannot(self) -> str:
+        oldest = self._r.ring.points[0].frame if self._r.ring.points else self._r._emu.frame_total
+        why = self._r._why
+        return f"cannot go back past frame {oldest}" + (f": {why}" if why else ": no older point is kept")
+
+    # ---- the questions ----
+    def changed(self, addr: Any, length: int = 4, *, go: bool = False) -> Change:
+        """The write that last changed the ``length`` (1..4096) bytes at ``addr`` (an address or ``NAME+OFFSET``),
+        judged by their value at the end of each frame: see :class:`~libazahar.Change`. ``go=True`` leaves the guest at
+        that write and forgets what came after. StateError without a kept past, or when the replay goes another way."""
+        emu = self._ready("past.changed")
+        address = emu._address(addr)
+        if isinstance(length, bool) or not isinstance(length, int) or not 1 <= length <= 4096:
+            raise ArgumentError(f"length must be an integer 1..4096, got {length!r}")
+
+        def value() -> Optional[bytes]:
+            try:
+                emu._drop_domains()
+                return bytes(emu.memory.read(address, length))
+            except ArgumentError:
+                return None
+
+        now = value()
+        if now is None:
+            raise ArgumentError(f"{address:#x}+{length} is not mapped now")
+
+        def look(walk: Walk, ops: List[Entry], check: Callable[[], None]) -> Any:
+            last = [value()]
+            found: List[tuple] = []                     # (frame, old, new, by the script)
+
+            def seen(frame: int, script: bool) -> None:
+                new = value()
+                if new != last[0]:
+                    found.append((frame, last[0], new, script))
+                    last[0] = new
+
+            walk.on_frame = lambda frame: seen(frame, False)
+            walk.on_entry = lambda entry: seen(emu.frame_total, True) if entry.kind == "write" else None
+            walk.play(ops)
+            check()
+            return (walk.point, found[-1]) if found else None
+
+        answer, oldest = self._search(look)
+        if answer is None:
+            why = f" (cannot go back past it: {self._r._why})" if self._r._why else ""
+            return Change(oldest, address, now, now, "none", False, 0,
+                          note=f"not changed since frame {oldest}{why}")
+        point, (frame, old, new, script) = answer
+        if script:
+            return Change(frame, address, old, new, "script", False, 0, note="your own write at the end of this frame")
+        return self._writer(point, address, length, frame, old, new, now, go, value)
+
+    def _writer(self, point: "Point", address: int, length: int, frame: int, old: Any, new: Any, now: bytes, go: bool,
+                value: Callable[[], Optional[bytes]]) -> Change:
+        r, emu = self._r, self._r._emu
+        client = emu._client
+        mine = point.lists[1].get(address)
+        if mine is not None and mine != (length, _abi.AZH_WATCH_WRITE):
+            raise client.annotate(StateError(f"changed(): your watchpoint at {address:#x} is in the way; remove it "
+                                             "before the run, or ask with the same length and kind w"))
+        def walk_frame(stop_at: Optional[int]) -> Tuple[Walk, Watch]:
+            walk = Walk(r, r.ring.points[index])
+            watch = walk.watch = Watch(frame, address, length)
+            watch.stop_at = stop_at
+            walk.enter()
+
+            def whole(at: int) -> None:
+                if at >= frame:
+                    raise _Found
+
+            walk.on_frame = whole
+            try:
+                walk.play(ops)
+            except _Found:
+                pass
+            return walk, watch
+
+        saved = (emu._stop, emu._open_frame, emu._held, emu._crashed, client._crash)
+        here = r._here()
+        index = r.ring.points.index(point)
+        ops = point.journal.ops
+        emu._drop_domains()
+        self._quiet(r, True)
+        went = False
+        try:
+            walk, watch = walk_frame(None)
+            hits = watch.hits[:MAX_HITS]
+            if go and hits:
+                went = True
+                walk, watch = walk_frame(len(hits))
+        except Diverged as exc:
+            raise client.annotate(StateError(f"{exc}; {CHECK_CAUSES}")) from exc
+        finally:
+            if not client.closed and not client.reply_pending and not went:
+                self._put_back(here, saved, None, None)
+            self._quiet(r, False)
+        if went:
+            r._busy = True
+            try:
+                self._stay(index, walk, watch, hits[-1])
+                _split.changed(emu, "load", ())
+            finally:
+                r._busy = False
+        if not hits:
+            return Change(frame, address, old, new, "unseen", False, 0,
+                          note="no write by the app's code was seen at this address: a system call of another process, "
+                               "a file or socket read done later, a second address of the same memory, the GPU and the "
+                               "DSP are not seen")
+        hit = hits[-1]
+        sure = len(hits) == 1 and hit["exact"] and new == now
+        note = ""
+        if len(hits) > 1:
+            note = f"one of {len(hits)} writes in frame {frame}"
+        elif not hit["exact"]:
+            note = "an exclusive store or a system call of this thread"
+        elif new != now:
+            note = "the value has changed since, though not at the end of a frame"
+        return Change(frame, address, old, new, "store", sure, len(hits), hit["pc"], emu._place(hit["pc"]),
+                      hit["tid"], hit["stack"], note)
+
+    def _stay(self, index: int, walk: Walk, watch: Watch, hit: dict) -> None:
+        """``walk`` stopped at ``hit``: make the history say so, and take the walk's watch off."""
+        r, emu = self._r, self._r._emu
+        assert walk.running is not None
+        entry, k = walk.running
+        keep = list(walk.done)
+        if k > 1:
+            keep.append(walk.trimmed(entry, k - 1))
+        at = hit["frame"] - 1
+        rows = array("i")
+        records = array("i", entry.args[0])
+        step = _abi.AZH_INPUT_INTS
+        for start in range(0, len(records), step):
+            if records[start] == k:
+                rows.extend((1, *records[start + 1:start + step]))
+        args: Tuple[Any, ...] = (rows.tobytes(), entry.args[1])
+        if len(entry.args) > 3:
+            args += (None, tuple((1, *event[1:]) for event in entry.args[3] if event[0] == k))
+        off = (_abi.AZH_DBG_DEL, *watch.args[1:])
+        keep.append(Entry("watch", at, watch.args))
+        keep.append(Entry("run", at, args, emu._held, 0, 1, "watchpoint", data=hit["data"]))
+        keep.append(Entry("stop", at, data=hit["data"]))
+        walk.send("watch", off)
+        keep.append(Entry("watch", at, off))
+        self._stand(index, keep)
+
+    def fault(self) -> Optional[PastFault]:
+        """The first access to memory that is not there, in the newest stretch that has one; None when no kept
+        stretch has one. The guest is left as it was."""
+        self._ready("past.fault")
+
+        def look(walk: Walk, ops: List[Entry], check: Callable[[], None]) -> Any:
+            walk.faults = True
+            try:
+                walk.play(ops)
+            except _Found:
+                return walk.fault
+            check()
+            return None
+
+        return self._search(look)[0]
+
+    def stop(self, n: int = 1) -> int:
+        """Back to the ``n``-th stop or step of your own before where the guest stands; return the frame. What came
+        after is forgotten. StateError when there are not that many."""
+        emu = self._ready("past.stop")
+        if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+            raise ArgumentError(f"n must be an integer 1 or more, got {n!r}")
+        r, client = self._r, emu._client
+        places: List[Tuple[int, int]] = []
+        current: set = set()                            # the places the guest has not moved away from
+        first = len(r.ring.points) - 1
+        while first > 0 and r.ring.points[first - 1].journal.broken_at is None:
+            first -= 1
+        for i in range(max(first, 0), len(r.ring.points)):
+            for j, entry in enumerate(r.ring.points[i].journal.ops):
+                if entry.kind in _MOVES:
+                    for place in places:                # anything before a move is not where we stand
+                        current.discard(place)
+                if entry.kind in _PLACES:
+                    places.append((i, j))
+                    current.add((i, j))
+        places = [place for place in places if place not in current]
+        if len(places) < n:
+            raise client.annotate(StateError(f"stop({n}): you have {len(places)} stops or steps before this place; "
+                                             f"{self._cannot()}"))
+        index, j = places[-n]
+        self._walk_to(index, r.ring.points[index].journal.ops[:j + 1], None)
+        return emu.frame_total
+
+    def _walk_to(self, index: int, ops: List[Entry], target: Optional[int]) -> None:
+        r, emu = self._r, self._r._emu
+        client = emu._client
+        point = r.ring.points[index]
+        emu._check_title(point.title)
+        free = shutil.disk_usage(emu.workdir).free
+        if free < point.sd_bytes:
+            raise client.annotate(StateError(
+                f"not enough free space to put the SD folder back: {-(-point.sd_bytes // MB)} MB needed, "
+                f"{free // MB} MB free; nothing was changed"))
+        emu._drop_domains()
+        self._quiet(r, True)
+        walk = Walk(r, point)
+        failure: Optional[Diverged] = None
+        done: Optional[List[Entry]] = None
+        try:
+            walk.enter()
+            try:
+                done = walk.play(ops, target)
+            except Diverged as exc:
+                failure, done = exc, walk.done
+        finally:
+            if not client.closed and not client.reply_pending:
+                self._quiet(r, False)
+                r._busy = True                      # our own changes below are not news to the cutter
+                try:
+                    self._stand(index, done if done is not None else [],
+                                "a replay that went another way" if failure or done is None else None)
+                    _split.changed(emu, "load", ())
+                finally:
+                    r._busy = False
+        if failure is not None:
+            raise client.annotate(StateError(f"{failure}; {CHECK_CAUSES}; now at frame {emu.frame_total}"))
+
+    def back(self, target: int) -> None:
+        """What ``emu.back()`` does with a kept past: the guest at the end of frame ``target``."""
+        r = self._r
+        point = r.ring.find(target)
+        assert point is not None
+        self._walk_to(r.ring.points.index(point), point.journal.ops, target)
+
+
+def check_boot(times: Tuple[str, ...], options: Any, sd_links: Any) -> None:
+    """What does not go with ``Rewind(debug=True)``: ArgumentError."""
+    if "cpu" in times:
+        raise ArgumentError("backwards debugging does not go with times=cpu: waits are fixed when code is translated, "
+                            "and a replay translates it again")
+    pairs = dict(options.items() if hasattr(options, "items") else options or ())
+    if pairs.get("citra_use_cpu_jit") == "disabled":
+        raise ArgumentError("backwards debugging does not go with the interpreter (citra_use_cpu_jit=disabled): "
+                            "it has no breakpoints")
+    if sys.platform == "win32" and sd_links:
+        raise ArgumentError("backwards debugging does not go with sd_links= on Windows: a load cannot put links back")

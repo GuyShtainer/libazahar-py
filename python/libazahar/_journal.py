@@ -78,6 +78,7 @@ class Journal:
         self.inputs: List[Tuple[int, Held]] = []
         self.exact: List[Tuple[int, bool]] = []
         self.pokes: List[Tuple[int, str, tuple]] = []
+        self.ops: List[Any] = []                    # Rewind(debug=True): the ordered history (_past.Entry)
         self._pictures: Set[int] = set()        # ids of the pictures counted; the pokes keep the objects alive
 
     def add_part(self, part: "Part") -> None:
@@ -193,6 +194,8 @@ class Point:
     journal: Journal
     controls: Dict[tuple, tuple] = field(default_factory=dict)
     title: Optional[int] = None             # the title id that ran when it was saved; None: the core does not say
+    held: Optional[Held] = None             # Rewind(debug=True): the input held then
+    lists: Tuple[tuple, dict] = ((), {})    # Rewind(debug=True): the breakpoints and watchpoints set then
 
 
 def _reach(point: Point) -> int:

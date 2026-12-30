@@ -16,7 +16,7 @@ from array import array
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import (_abi, _appfile, _args, _calls, _cfg, _cheats, _controls, _cover, _inject, _install, _links, _model, _net_router, _paths, _rewind,
+from . import (_abi, _appfile, _args, _calls, _cfg, _cheats, _controls, _cover, _inject, _install, _links, _model, _net_router, _paths, _past, _rewind,
                _slots, _split, _wav, elf as _elf, images)
 from ._client import FREE_STATE_BUFFERS, Wait, WorkerClient, reap_process
 from ._live_sd import check_rel
@@ -652,6 +652,9 @@ class Emulator:
                 raise ArgumentError(f"rewind= must be a Rewind(), got {rewind!r}")
             if mic is not None:
                 raise ArgumentError("rewind= does not go with mic=: a replay would hear other sound")
+            if rewind.debug:
+                self._exact_watch, after_end = True, "stay"
+                _past.check_boot(self._times, options, sd_links)
             if _group is not None:          # here: joining would refuse it only once every copy has booted
                 raise ArgumentError("rewind= does not go with Wireless: a link cannot go back")
         patch, mods = _path_or_none(patch, "patch"), _path_or_none(mods, "mods")
@@ -2109,6 +2112,15 @@ class Emulator:
             self._refuse_read_only("back")
             self._send_kept()
         return _rewind.back(self, frames)
+
+    @property
+    def past(self) -> "_past.Past":
+        """What already happened (``rewind=Rewind(debug=True)``): ``emu.past.changed(addr)``, ``emu.past.fault()`` and
+        ``emu.past.stop()``. StateError without it."""
+        rewinder = self._rewind
+        if rewinder is None or rewinder.recorder is None:
+            raise self._client.annotate(StateError("boot with rewind=Rewind(debug=True) to go back in this way"))
+        return _past.Past(rewinder)
 
     @property
     def rewind_range(self) -> Tuple[int, int]:
