@@ -16,8 +16,8 @@ from array import array
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import (_abi, _appfile, _args, _calls, _cfg, _cheats, _controls, _cover, _inject, _install, _links, _model, _net_router, _paths, _past, _rewind,
-               _slots, _split, _wav, elf as _elf, images)
+from . import (_abi, _appfile, _args, _calls, _cfg, _cheats, _controls, _cover, _inject, _install, _links, _model, _net_router, _pace, _paths, _past,
+               _rewind, _slots, _split, _wav, elf as _elf, images)
 from ._client import FREE_STATE_BUFFERS, Wait, WorkerClient, reap_process
 from ._live_sd import check_rel
 from ._live_steps import compile_steps
@@ -430,6 +430,25 @@ def check_state_target(target: Path) -> None:
         raise StateError(f"cannot write {target}: {exc.strerror or exc}") from exc
 
 
+def _screen_targets(out: object) -> Tuple[memoryview, memoryview]:
+    """Byte views of the caller's two buffers of ``screens(out=)``; ArgumentError when one cannot take its screen."""
+    if not isinstance(out, (tuple, list)) or len(out) != 2:
+        raise ArgumentError("screens(out=) takes a pair of buffers, (top, bottom)")
+    views = []
+    for name, size, buffer in zip(("top", "bottom"), (400 * 240 * 4, 320 * 240 * 4), out):
+        wanted = f"screens(out=): the {name} buffer must be writable, C-contiguous and exactly {size} bytes"
+        try:
+            view = memoryview(buffer)
+            byte_view = view.cast("B") if view.c_contiguous else None
+        except (TypeError, ValueError, BufferError) as exc:
+            raise ArgumentError(f"{wanted}: {exc}") from None
+        if view.readonly or byte_view is None or view.nbytes != size:
+            raise ArgumentError(f"{wanted} (read-only: {view.readonly}, contiguous: {view.c_contiguous}, "
+                                f"bytes: {view.nbytes})")
+        views.append(byte_view)
+    return views[0], views[1]
+
+
 class Emulator:
     """One emulator instance. Use as a context manager, or call :meth:`close`.
 
@@ -577,7 +596,8 @@ class Emulator:
                  fixed_ids: bool = False, args: Optional[Sequence[str]] = None, model: Optional[str] = None,
                  speedup: bool = False, strict: bool = False, times: Optional[str] = None,
                  free_state_buffers: bool = FREE_STATE_BUFFERS, after_end: str = "close",
-                 net: str = "on", app_memory: Optional[int] = None, _group: Optional[_Group] = None) -> None:
+                 net: str = "on", app_memory: Optional[int] = None, log_runs: Optional[bool] = None,
+                 _group: Optional[_Group] = None) -> None:
         self.timeout = _seconds(timeout, "timeout")
         self.boot_timeout = _seconds(boot_timeout, "boot_timeout")
         self._app = Path(app).resolve()
@@ -643,6 +663,8 @@ class Emulator:
         self._strict = _flag(strict, "strict")
         self._times = _model.times_of(times)
         self._free_state_buffers = _flag(free_state_buffers, "free_state_buffers")
+        if log_runs is not None:
+            _flag(log_runs, "log_runs")
         _calls.mode_of(calls)           # refuses a bad value before anything boots
         self._calls_mode = calls
         self._installed = _install.check(installed, self._home, state)     # read before fresh_sd empties anything
@@ -713,6 +735,8 @@ class Emulator:
         env["TZ"] = "UTC0"
         env["LAZ_HOST"] = str(host)
         env["LAZ_MVK"] = str(_paths.mvk_path())
+        if log_runs is not None:      # None: what the caller's environment says
+            env["LAZ_LOG_RUNS"] = "1" if log_runs else "0"
         self._env = env
         self._client = self._new_client()
         self._finalizer: Optional[weakref.finalize] = None
@@ -1316,6 +1340,27 @@ class Emulator:
             return _split.run(self, frames, **run_args)
         return self._run_plain(frames, **run_args)
 
+    def paced(self, frames: Optional[int] = None) -> _pace.PacedLoop:
+        """An iterator that runs one frame at a time at the console's 59.83 frames a second and gives ``frame_total``::
+
+            loop = emu.paced(600)          # None: without end
+            for frame in loop:
+                emu.screens(out=(top, bottom))
+
+        A step runs one frame, then sleeps until it is due; your own work between two steps counts. A slow loop never
+        leaves a frame out. It ends after ``frames`` steps or when a frame ends for another reason (``loop.result``;
+        that frame ran but is not given). ``loop.waits_missed`` and ``loop.lost``: USING section 3. Refused as
+        :meth:`run` is, in a Wireless link too; ``frames`` is None or an integer from 1."""
+        self._live()
+        self._refuse_in_group()
+        _split.refuse_in_callback(self, "paced")
+        if frames is not None:
+            message = f"frames must be None or an integer 1..{MAX_FRAMES}"
+            frames = _index(frames, message)
+            if not 1 <= frames <= MAX_FRAMES:
+                raise ArgumentError(message)
+        return _pace.PacedLoop(self, frames)
+
     # ---- the step language ----
     def do(self, text: str, *, audio: bool = False, exact_inputs: bool = False,
            stop_on_fault: bool = False) -> RunResult:
@@ -1767,19 +1812,28 @@ class Emulator:
         self.set_input(buttons=check_buttons(int(raw), self._home))
 
     # ---- pictures ----
-    def screens(self) -> Tuple[Any, Any]:
+    def screens(self, out: Optional[Sequence[Any]] = None) -> Tuple[Any, Any]:
         """The current top (400x240) and bottom (320x240) screens as RGBA ``(240, w, 4)`` uint8 arrays.
 
         One raw shot is taken; the returned numpy arrays (``bytes`` when numpy is absent) are read-only views of the
         instance's map, so they change at the next raw shot (the next ``screens()`` or a batch RAW shot). Call
         ``.copy()`` to keep a frame. Raises HostError if the map does not show this frame.
+
+        ``out=(top, bottom)``: two writable C-contiguous buffers of exactly 384,000 and 307,200 bytes (numpy arrays,
+        ``bytearray``, ``memoryview``). The pixels are copied into them and the same two objects are returned; they
+        change only when you pass them again. A wrong pair is an ArgumentError before any shot is taken.
         """
         self._live()
+        targets = None if out is None else _screen_targets(out)
         self._client.request("shot", (_abi.AZH_SCREEN_BOTH, _abi.AZH_FMT_RAW, None), Wait(total=self.timeout))
         hostmap = self._client.host_map()
         if hostmap is None or hostmap.px_frame() != hostmap.frame_total():
             raise self._client.annotate(HostError("the map's pixel frame does not match frame_total after a raw shot"))
         top, bottom = hostmap.pixels(_abi.AZH_SCREEN_TOP), hostmap.pixels(_abi.AZH_SCREEN_BOTTOM)
+        if targets is not None:
+            targets[0][:] = top
+            targets[1][:] = bottom
+            return out[0], out[1]
         try:
             import numpy
         except ImportError:
