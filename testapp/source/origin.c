@@ -9,6 +9,8 @@
 
 enum { ORIGIN_PAGE = 0x1000, ORIGIN_CODE_WORDS = 2 };
 
+volatile uint32_t origin_after_mirror;
+volatile uint32_t origin_miss_at;
 volatile uint32_t origin_mirrored;
 volatile uint32_t origin_sys_word;
 volatile int32_t origin_strex_word;
@@ -35,6 +37,23 @@ __attribute__((noinline)) void origin_use(void)
     origin_read = *(const volatile uint32_t *)(uintptr_t)origin_ptr;
 }
 
+__attribute__((noinline)) uint32_t origin_load(const volatile uint32_t *from)
+{
+    return *from;
+}
+
+void origin_misses(void)
+{
+    enum { LOADS = 5 };
+    static volatile uint32_t good = 1u;
+    const volatile uint32_t *bad = (const volatile uint32_t *)(uintptr_t)LAZ_ORIGIN_BAD;
+    const volatile uint32_t *const from[LOADS] = {&good, bad, &good, bad, bad};
+    for (uint32_t i = 0; i < LOADS; i++) {
+        origin_miss_at = i;
+        (void)origin_load(from[i]);
+    }
+}
+
 // F-8: a heap page gets a second mapping (only heap memory can have one) and its first word is stored through that.
 static void write_mirror(uint32_t f)
 {
@@ -49,6 +68,7 @@ static void write_mirror(uint32_t f)
         return;
     }
     *(volatile uint32_t *)LAZ_ORIGIN_MIRROR_AT = 0x11110000u + f;
+    origin_after_mirror = f;
 }
 
 // F-5: four bytes of the control file, read straight into a global.

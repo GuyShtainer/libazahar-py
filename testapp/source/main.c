@@ -378,6 +378,9 @@ static void run_hooks(uint32_t f)
     if ((g_ctl.origin | g_ctl.rewrite) != 0) {
         origin_frame(f, g_ctl.origin, g_ctl.rewrite);
     }
+    if (g_ctl.misses == f) {
+        origin_misses();
+    }
     if ((g_ctl.sys | g_ctl.sys_allow_at) != 0) {
         sys_frame(f, g_ctl.sys, g_ctl.sys_allow_at);
     }

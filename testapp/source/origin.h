@@ -19,11 +19,16 @@ extern volatile uint32_t origin_thrice;     // three stores in one frame
 extern volatile uint32_t origin_src;        // origin_store puts the bad pointer here
 extern volatile uint32_t origin_ptr;        // origin_copy copies it here; origin_use reads through it
 extern volatile uint32_t origin_read;       // what origin_use read
+extern volatile uint32_t origin_after_mirror; // stored right after the mirrored word, in the same frame
+extern volatile uint32_t origin_miss_at;    // misses=F: the number of the load that runs (0 to 4)
 extern volatile uint32_t origin_rewrites;   // rewrite=1: the sum of what the written functions returned
 
 void origin_store(uint32_t value);
 void origin_copy(void);
 void origin_use(void);
+uint32_t origin_load(const volatile uint32_t *from);
+// misses=F, on frame F.
+void origin_misses(void);
 // Called once a frame: origin F (0 = off) and rewrite (0 = off).
 void origin_frame(uint32_t f, uint32_t origin, uint32_t rewrite);
 

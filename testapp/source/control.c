@@ -199,6 +199,9 @@ static int apply_line(const char *line, uint32_t n, laz_control *ctl)
     if (key_is(line, klen, "origin")) {
         return parse_number(val, vlen, LAZ_ORIGIN_MIN, 1000000u, &ctl->origin);
     }
+    if (key_is(line, klen, "misses")) {
+        return parse_number(val, vlen, 1, 1000000u, &ctl->misses);
+    }
     if (key_is(line, klen, "rewrite")) {
         return parse_number(val, vlen, 1, 1, &ctl->rewrite);
     }
@@ -317,7 +320,8 @@ uint32_t control_hooks(const laz_control *ctl, char *buf, uint32_t cap)
                  {ctl->limits, "limits"}, {ctl->core1, "core1"}, {ctl->svcinfo, "svcinfo"},
                  {ctl->sdtime, "sdtime"}, {ctl->gputime, "gputime"}, {ctl->wakes, "wakes"}, {ctl->mix, "mix"},
                  {ctl->pixels, "pixels"}, {ctl->bigdraw, "bigdraw"}, {ctl->cycles, "cycles"},
-                 {ctl->handover, "handover"}, {ctl->origin, "origin"}, {ctl->rewrite, "rewrite"}};
+                 {ctl->handover, "handover"}, {ctl->origin, "origin"}, {ctl->rewrite, "rewrite"},
+                 {ctl->misses, "misses"}};
     uint32_t len = 0;
     for (uint32_t i = 0; i < sizeof(hooks) / sizeof(hooks[0]); i++) {
         if (!hooks[i].on) {
