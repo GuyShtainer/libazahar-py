@@ -234,6 +234,8 @@ class Counted(Walk):
                 break
 
     def _keep(self, found: Found) -> None:
+        if found.number and found.entry >= 0 and self._ops[found.entry].kind == "step":
+            found = replace(found, number=0)    # a step's place is gone to by instructions, not by a hit number
         self.found = [*self.found[-1:], found]
         if found.matcher.cls == "b":
             self._last_break = found
@@ -275,7 +277,8 @@ class Counted(Walk):
         return super().play(ops, target)
 
     def _marked(self, entry: Entry) -> Entry:
-        if entry.mark is not None and entry.mark[0] == "hit" and self.goal is not None and entry is self.goal[0]:
+        goal = self.goal is not None and entry is self.goal[0]
+        if entry.mark is not None and entry.mark[0] in ("hit", "slice") and goal:
             # the place looked for lies inside a run the past ended itself: stop there, short of the run's own mark
             self.running = (entry, 1)
             batch, rows, events = self._batch(entry), self._rows(entry, 1), self._events(entry, 1)
@@ -286,6 +289,7 @@ class Counted(Walk):
         if entry.mark is not None and entry.mark[0] == "hit" and id(entry) in self.known:
             self.running = (entry, 1)
             batch, rows, events = self._batch(entry), self._rows(entry, 1), self._events(entry, 1)
+            self._restart()                 # the number learnt was counted from this run's start
             self._aim()
             raw = self._one(batch, rows, events)
             if _stop_data(raw) != entry.data:
@@ -496,11 +500,13 @@ class Reverse:
             args += (None, walk._events(entry, found.piece))
         opened = walk.raw.frame_open                    # 0: the stop came in the frame's last turn
         at = emu.frame_total - (0 if opened else 1)
+        # a marked run is sent again from its start, so its hits are numbered from there
         # the query's own items, listed only around the run: a replay must count the same hits as this walk did
         extras = [item for item in map(walk.item, walk.matchers) if item is not None]
         keep.extend(Entry(kind, at, args_) for kind, args_ in extras)
         keep.append(Entry("run", at, args, emu._held, 1 - opened, opened, _abi.STOP_NAMES[stop[0]], data=stop,
-                          mark=("hit", matcher.cls, matcher.addr, matcher.length, found.number - walk.piece_hits)))
+                          mark=("hit", matcher.cls, matcher.addr, matcher.length,
+                                found.number - (walk.piece_hits if entry.mark is None else 0))))
         keep.append(Entry("stop", emu.frame_total, data=stop))
         for kind, args_ in extras:
             off = (_abi.AZH_DBG_DEL, *args_[1:])

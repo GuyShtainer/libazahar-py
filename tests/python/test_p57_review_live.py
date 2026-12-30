@@ -2,6 +2,7 @@
 """Phase 57, what the review of part 2 found: each test is one finding going wrong."""
 from __future__ import annotations
 
+import random
 from pathlib import Path
 
 import pytest
@@ -163,3 +164,86 @@ def test_gdb_a_ctrl_c_during_a_walk_ends_it_with_sigint(host_paths, lazpy_core, 
         emu.run(10)
         said = debug_with_gdb(emu, ["reverse-continue"], monkeypatch, limit=60)
         assert "SIGINT" in said["reverse-continue"], said
+
+
+def test_last_after_going_back_counts_the_known_runs_from_one(host_paths, lazpy_core, tmp_path: Path) -> None:
+    """The second question replays a run whose stop number the first one counted from a fresh start."""
+    published = sym("g_frame_pub")
+    with boot(host_paths, lazpy_core, tmp_path, 100, bp=1, origin=1000) as emu:
+        emu.run(15)
+        first = emu.past.last(sym("origin_frame"), kind="x", go=True)
+        seen = emu.past.last(published, go=False)
+        assert (seen.frame, int.from_bytes(seen.value, "little")) == (first.frame, value(emu, published) - 1)
+        there = emu.past.last(published, go=True)
+        assert (there.frame, there.value) == (seen.frame, seen.value)
+        assert value(emu, published) == int.from_bytes(seen.value, "little")
+
+
+def test_a_place_before_where_step_left_the_guest_is_met(host_paths, lazpy_core, tmp_path: Path) -> None:
+    """step() ends a run of its own making; a later question stops short of its end."""
+    hooks = sym("hooks_frame")
+    with boot(host_paths, lazpy_core, tmp_path, 100, bp=1, origin=1000) as emu:
+        emu.run(5)
+        emu.past.step()
+        place = emu.past.last(hooks, kind="x", go=True)
+        assert (place.frame, place.pc) == (105, hooks)
+
+
+def test_a_store_a_step_stopped_inside_is_still_found(host_paths, lazpy_core, tmp_path: Path) -> None:
+    """step() ends at the script's watch inside an STM; its other word is a step's place, which has no hit number."""
+    pair = sym("origin_pair")
+    with boot(host_paths, lazpy_core, tmp_path, 100, origin=130) as emu:
+        emu.run(20)
+        emu.breakpoints.add(sym("origin_frame"))
+        while emu.frame_total < 126:
+            emu.run(10)
+        emu.watchpoints.add(pair, 4, "w")
+        for _ in range(200):
+            emu.step()
+            if emu._stop is not None and emu._stop.reason == "watchpoint":
+                break
+        assert emu._stop is not None and emu._stop.reason == "watchpoint", emu._stop
+        emu.breakpoints.clear()
+        run_to(emu, 129)
+        found = emu.past.last(pair + 4, go=False)
+        assert (found.reason, found.frame) == ("watchpoint", 127)
+
+
+def test_a_random_walk_lands_where_a_count_of_its_places_says(host_paths, lazpy_core, tmp_path: Path) -> None:
+    """45 operations, fixed seed. Four places, each met once a frame, in this order; ``at`` is (frame, how many of
+    the four are behind the guest in it)."""
+    items = [("hooks_frame", "x"), ("g_frame_pub", "w"), ("origin_frame", "x"), ("origin_rewrites", "w")]
+    places = [sym(name) for name, _ in items]
+    rnd = random.Random(5)
+    with boot(host_paths, lazpy_core, tmp_path, 100, bp=1, rewrite=1) as emu:
+        emu.run(30)
+        at = (emu.frame_total, len(items))
+        for turn in range(45):
+            op = rnd.choice(["last", "last", "last", "cont", "step", "run"])
+            if at[0] < 60 or op == "run":
+                run_to(emu, min(emu.frame_total + rnd.randint(2, 15), 130))
+                at = (emu.frame_total, len(items))
+                continue
+            if op == "step":                        # a step ends between places: go back to a known one
+                stood = (emu.regs().pc, emu.cycles)
+                emu.past.step(rnd.randint(1, 3))
+                assert (emu.regs().pc, emu.cycles) != stood, turn
+                place = emu.past.last(places[0], kind="x", go=True)
+                assert place.frame in (at[0], at[0] - 1), (turn, place, at)
+                at = (place.frame, 0)
+                continue
+            asked = [rnd.randrange(len(items))] if op == "last" else rnd.sample(range(len(items)), 2)
+            if op == "last":
+                place = emu.past.last(places[asked[0]], kind=items[asked[0]][1], go=True)
+            else:
+                for k in asked:
+                    if items[k][1] == "x":
+                        emu.breakpoints.add(places[k])
+                    else:
+                        emu.watchpoints.add(places[k], 4, "w")
+                place = emu.past.cont()
+                emu.breakpoints.clear()
+                emu.watchpoints.clear()
+            want = max((at[0] - (0 if k < at[1] else 1), k) for k in asked)
+            assert (place.frame, places.index(place.addr)) == want, (turn, op, asked, at, place)
+            at = want
