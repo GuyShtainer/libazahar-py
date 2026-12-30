@@ -10,6 +10,14 @@ result code (hex in all three values).
 Rows are matched by name and mode and printed worst first: the median of each file and the ratio emulated / real.
 A result code that differs, or a ratio with a zero on one side only, is worst of all. Rows found in one file only are
 listed after the table. Exit 0; 2 with ``FILE line N: reason`` on a bad file.
+
+    python3 -I tools/measure_compare.py --limit PERCENT --rows LIST REAL EMU
+
+judges only the rows of LIST (lines ``name<TAB>mode``; "#" and blank lines are skipped; tools/measure-rows/ holds the
+lists) instead of printing the table. A listed mode that REAL has no row of at all is ignored: a New 3DS file holds
+new268 and new804, an Old one old268. It prints the listed rows that are over the limit or missing, then
+"N rows judged, K over PERCENT %, worst NAME MODE +x.x %" (the percentage is emulated against real). Exit 1 when K > 0
+or a listed row of a present mode is missing in either file, else 0.
 """
 from __future__ import annotations
 
@@ -113,18 +121,81 @@ def report(real: Dict[Key, Row], emu: Dict[Key, Row], emu_name: str) -> List[str
     return lines
 
 
+def read_list(path: Path) -> List[Key]:
+    """The (name, mode) pairs of a row list. Raises BadFile (bad line, repeated row, empty or unreadable file)."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise BadFile(f"{path}: cannot read: {exc}") from exc
+    keys: List[Key] = []
+    for number, line in enumerate(text.splitlines(), start=1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        fields = tuple(field.strip() for field in line.split("\t"))
+        if len(fields) != 2 or not fields[0] or fields[1] not in MODES or fields in keys:
+            raise BadFile(f"{path} line {number}: not one new row 'name<TAB>mode'")
+        keys.append((fields[0], fields[1]))
+    if not keys:
+        raise BadFile(f"{path}: no rows")
+    return keys
+
+
+def percent_off(real: Row, emu: Row) -> float:
+    """How far emulated is from real, in percent of real, with its sign; infinite where there is no ratio."""
+    factor = ratio(real, emu)
+    return math.inf if factor is None else 100.0 * (factor - 1.0)
+
+
+def judge(real: Dict[Key, Row], emu: Dict[Key, Row], emu_name: str, listed: Sequence[Key],
+          limit: float) -> Tuple[List[str], bool]:
+    """(the printed lines, whether every listed row of a mode in ``real`` is there and within ``limit`` percent)."""
+    modes = {mode for _, mode in real}
+    lines: List[str] = []
+    judged: List[Tuple[float, Key]] = []
+    missing = 0
+    for key in listed:
+        if key[1] not in modes:
+            continue
+        if key not in real or key not in emu:
+            missing += 1
+            lines.append(f"missing in {'real' if key not in real else 'emulated'}: {key[0]} {key[1]}")
+            continue
+        if real[key].unit != emu[key].unit:
+            raise BadFile(f"{emu_name} line {emu[key].line}: unit {emu[key].unit!r} of {key[0]} {key[1]} is "
+                          f"{real[key].unit!r} in the real file")
+        judged.append((percent_off(real[key], emu[key]), key))
+    over = [(off, key) for off, key in judged if abs(off) > limit]
+    lines.extend(f"over: {name} {mode} {off:+.1f} %" for off, (name, mode) in over)
+    summary = f"{len(judged)} rows judged, {len(over)} over {limit:g} %"
+    if judged:
+        off, (name, mode) = max(judged, key=lambda item: abs(item[0]))
+        summary += f", worst {name} {mode} {off:+.1f} %"
+    lines.append(summary)
+    return lines, bool(judged) and not over and not missing
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="a real console's numbers beside the emulator's, worst first")
     parser.add_argument("real", type=Path, help="result file from the console")
     parser.add_argument("emu", type=Path, help="result file from the emulator")
+    parser.add_argument("--limit", type=float, metavar="PERCENT", help="judge: how far a listed row may be off")
+    parser.add_argument("--rows", type=Path, metavar="LIST", help="judge: the rows, name<TAB>mode per line")
     args = parser.parse_args(argv)
+    if (args.limit is None) != (args.rows is None):
+        parser.error("--limit and --rows go together")
+    if args.limit is not None and not 0 <= args.limit < math.inf:
+        parser.error("--limit is a percentage of at least 0")
+    passed = True
     try:
-        lines = report(read(args.real), read(args.emu), str(args.emu))
+        if args.rows is None:
+            lines = report(read(args.real), read(args.emu), str(args.emu))
+        else:
+            lines, passed = judge(read(args.real), read(args.emu), str(args.emu), read_list(args.rows), args.limit)
     except BadFile as exc:
         print(f"measure_compare: {exc}", file=sys.stderr)
         return 2
     print("\n".join(lines))
-    return 0
+    return 0 if passed else 1
 
 
 if __name__ == "__main__":

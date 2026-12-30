@@ -1,0 +1,10 @@
+# R4: the call costs, --limit 10, against the console
+m9.tick_pair	old268
+m9.sleep_0	old268
+m9.event.core0_core0	old268
+m9.tick_pair	new268
+m9.sleep_0	new268
+m9.event.core0_core0	new268
+m9.tick_pair	new804
+m9.sleep_0	new804
+m9.event.core0_core0	new804

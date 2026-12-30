@@ -1,0 +1,4 @@
+# R7: the free LightLock, --limit 10, against the console
+m9.lightlock_uncontended	old268
+m9.lightlock_uncontended	new268
+m9.lightlock_uncontended	new804
