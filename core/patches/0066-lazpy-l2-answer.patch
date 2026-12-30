@@ -1,0 +1,36 @@
+Modified by libazahar-py, 2026. GPLv2 or later, as Azahar.
+
+The L2 cache answer. With citra_lazpy_strict at 804 MHz, svcGetSystemInfo(0x10001) on a New 3DS answers "the L2 cache
+is on" at parameter 2, as a console did; before, only parameter 1 did and parameter 2 read 0. Parameter 1 keeps its
+answer (no console was asked). Without the option nothing changes. No field of a saved state is new.
+
+--- a/src/core/hle/kernel/svc.cpp
++++ b/src/core/hle/kernel/svc.cpp
+@@ -7,6 +7,7 @@
+ // Modified by libazahar-py (patches 0056, 0057), 2026.
+ // Modified by libazahar-py (patch 0059), 2026: core 1 without a limit; a failed creation gives its place back. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0060), 2026: what the clock call answers. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0066), 2026: the L2 cache answer at parameter 2. Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <array>
+@@ -1903,15 +1904,16 @@
+         }
+         break;
+     case SystemInfoType::NEW_3DS_INFO:
+-        // libazahar-py (patch 0060): the console's answers [measured]. New: parameter 0 is the clock in MHz, 1 is
+-        // whether the L2 cache is on, told together with the fast clock because only the clock request is kept.
++        // libazahar-py (patch 0060): the console's answers [measured]. New: parameter 0 is the clock in MHz; 1, and 2
++        // (patch 0066, the one the measured console answered), say whether the L2 cache is on, told together with the
++        // fast clock because only the clock request is kept.
+         if (LazPy::strict) {
+             if (system.GetNumCores() != 4) {
+                 *out = 0;
+                 return Result(0xF8C007F4);
+             }
+             const bool fast = LazPy::speedup && kernel.GetRunning804MHz();
+-            *out = param == 0 ? (fast ? 804 : 268) : (param == 1 && fast ? 1 : 0);
++            *out = param == 0 ? (fast ? 804 : 268) : ((param == 1 || param == 2) && fast ? 1 : 0);
+             return ResultSuccess;
+         }
+         // The actual subtypes are not implemented, homebrew just check

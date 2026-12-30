@@ -2,8 +2,8 @@ Modified by libazahar-py, 2026. GPLv2 or later, as Azahar.
 
 A timed wait that is woken succeeds. svcArbitrateAddress with a timeout answered "timed out" whatever happened, also
 when another thread's Signal ended the wait; a console answers success then (libctru's LightEvent_WaitTimeout is built
-on it). With citra_lazpy_strict or citra_lazpy_draw_times a Signal now writes success into the waiting thread's answer.
-A real timeout, and a timed call that did not sleep, still answer "timed out". With neither option nothing changes.
+on it). With citra_lazpy_strict a Signal now writes success into the waiting thread's answer.
+A real timeout, and a timed call that did not sleep, still answer "timed out". Without the option nothing changes.
 No field of a saved state is new: a thread's wake-up callback, which tells a timed wait, is already saved.
 
 --- a/src/core/hle/kernel/address_arbiter.cpp
@@ -31,7 +31,7 @@ No field of a saved state is new: a thread's wake-up callback, which tells a tim
 +// its svc has already answered "timed out"; a console answers success. A real timeout does not come this way, and the
 +// wake-up still set for it is cancelled when the thread next runs.
 +static void SignalWake(Thread& thread) {
-+    if ((LazPy::strict || LazPy::draw_times) && thread.wakeup_callback) {
++    if (LazPy::strict && thread.wakeup_callback) {
 +        thread.SetWaitSynchronizationResult(ResultSuccess);
 +    }
 +    thread.ResumeFromWait();
