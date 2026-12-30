@@ -1,0 +1,25 @@
+---
+id: laz-5600
+title: lazpy
+order: 5600
+kind: phase
+page: Closer to a real 3DS, part two: time per drawn pixel, processor costs, hand-overs between threads
+hours: phase-56
+---
+# Closer to a real console, part two
+
+## What it is
+What laz-5400 leaves out and a real console still does otherwise: full-screen layers take up to 16 times longer there, multiplications and float
+arithmetic cost more, memory far from the cache is slower, and a hand-over between threads is quicker. Each as a setting that is off by default. Core lazpy.12, release 1.18.0.
+
+## Exit gate
+Set by the plan of phase 56, once it is reviewed.
+
+## Evidence
+- 2026-12-30 07:02 Guy: "you could have continued for the next stuff, you got a lot of work". The planner started (opus, a82eeb3f4b33e7adc) on `runs/p55/briefs/P.md`.
+
+## Pointers
+- The numbers: `runs/p53/measured/FINDINGS.md`, `runs/p54/54-f/compare-new.txt`; the part before: `docs/plans/phase-54.md`
+
+## Lessons and notes
+- The plan must name the exact row a stop rule is judged by: phase 54's did not, and two rows disagreed.
