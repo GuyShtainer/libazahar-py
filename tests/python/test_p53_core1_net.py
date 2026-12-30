@@ -23,7 +23,6 @@ import pytest
 import libazahar._client as _client
 from libazahar import Emulator
 
-pytestmark = pytest.mark.slow
 
 REPO = Path(__file__).resolve().parents[2]
 APP = REPO / "build" / "testapp-connect.3dsx"
@@ -39,8 +38,8 @@ from libazahar import _worker
 _worker._OPS["p53_net"] = lambda lib, args: ctypes.CDLL(os.environ["LAZ_CORE"]).lazpy_net_mode(args[0])
 """
 
-if "lazpy" not in Path(CORE).name or not APP.is_file():
-    pytest.skip("needs LAZ_CORE (a lazpy core) and build/testapp-connect.3dsx", allow_module_level=True)
+pytestmark = [pytest.mark.slow, pytest.mark.skipif("lazpy" not in Path(CORE).name or not APP.is_file(),
+                                                   reason="needs LAZ_CORE (a lazpy core) and build/testapp-connect.3dsx")]
 
 
 class _Server(http.server.ThreadingHTTPServer):

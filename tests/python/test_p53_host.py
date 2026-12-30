@@ -1,6 +1,7 @@
 """Phase 53, the worker's end (plan 5.2). A1: a crash of the worker is quiet, named and carries the true address. The
 worker is the real one over the built host library, with no core; its two extra ops are in fakeworker.py."""
 import os
+import re
 import signal
 import sys
 from pathlib import Path
@@ -42,7 +43,10 @@ def test_a_crash_of_the_worker_is_named_with_its_place(tmp_path, host_lib, op, a
     if op == "poke":
         assert f"at address 0x{BAD:x}\n" in text
     frame = error.detail.splitlines()[-1]
-    assert " 0x" in frame and ("memset" if op == "poke" else "kill") in frame
+    if sys.platform == "darwin":
+        assert " 0x" in frame and ("memset" if op == "poke" else "kill") in frame
+    else:                                           # glibc: library(name+offset) [address]; its memset has no public name
+        assert re.search(r"libc\S*\(%s\+0x[0-9a-f]+\) \[0x[0-9a-f]+\]" % ("" if op == "poke" else "kill"), frame), frame
     assert "File " in (tmp_path / "worker.err").read_text(errors="replace")          # faulthandler's traceback too
 
 

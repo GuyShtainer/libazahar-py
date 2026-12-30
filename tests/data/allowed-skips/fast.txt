@@ -71,3 +71,7 @@ test_p22_disasm.py::* => ^(no arm-none-eabi-|build/testapp\.elf missing: run mak
 
 # the quiet-machine tool reads the Mac's own process list
 test_p19_tools.py::test_planted_fault_runs_at_once_and_says_loaded => ^the Mac branch
+
+# phase 53: Windows has no such crash handler and refuses a read-only card
+test_p53_host.py::* => ^Windows keeps its own crash handling$
+test_p53_lib.py::* => ^Windows refuses sd_read_only$

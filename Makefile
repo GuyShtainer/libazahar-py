@@ -266,10 +266,10 @@ build/test-netrun: $(LIB_SRC) tests/hostfake/test_netrun.c tests/hostfake/fake_c
 	@mkdir -p build
 	$(CC) $(CFLAGS) -DFAKE_EXT='".so"' -rdynamic -o $@ $(LIB_SRC) tests/hostfake/test_netrun.c $(LIBS)
 
-# the whole library again, against a fake lazpy_app_events: how azh_run stops at an app's end or crash (ABI 15)
+# the whole library again, against a fake lazpy_app_events: how azh_run stops at an app's end or crash (ABI 15); -rdynamic as above
 build/test-appstop: $(LIB_SRC) tests/hostfake/test_appstop.c tests/hostfake/fake_compat.h $(HEADERS)
 	@mkdir -p build
-	$(CC) $(CFLAGS) -o $@ $(LIB_SRC) tests/hostfake/test_appstop.c -lz -lpthread
+	$(CC) $(CFLAGS) -rdynamic -o $@ $(LIB_SRC) tests/hostfake/test_appstop.c $(LIBS)
 
 # host/controls.c against fake cores with all the ABI 12 exports, all but one, and none
 build/ctlcore-%.so: tests/hostfake/fakecore_controls.c Makefile
