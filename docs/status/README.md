@@ -12,9 +12,9 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - Its as-built review says "ship with changes": one fix in the core, two in Python, and guide text.
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
 ## Next
-- First: say plainly that everyone may use and change it as they like, and ask for credit when it helps their development (laz-5100).
-- 1.15.0: put in the review's fixes, build the core again for the three systems, check it once on the Windows PC, then release.
-- pip install from PyPI: after 1.15.0 and a clean legal audit; it also needs Guy's accounts.
+- 1.16.0, the practice console: ready on the Mac; its branch must be pushed for the Windows and Linux builds, then the last checks and the release (laz-5500).
+- 1.17.0, closer to a real console: refusals, SD card and drawing times, done and checked on the Mac; it follows 1.16.0 (laz-5400).
+- pip install from PyPI: needs a clean legal audit and Guy's accounts (laz-4300).
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.

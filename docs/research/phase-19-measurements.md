@@ -21,7 +21,7 @@ Median / lowest / highest seconds over 10 rounds:
   separated); gone on the SSD, where a file save of the large app took 0.623 s against 0.603 s in memory (4.8 s on the USB disk).
 - By the plan's rules: no load is over 10 s, so rewind keeps its place; the ratio is over 1.25, so phase 21's plan chooses the kind of state again; the script's
   rewind spacing is 1800 frames.
-- Mac: a loaded rehearsal only, so no figure.
+- The Mac was taken on 2026-12-30, below.
 
 **On the Mac, core lazpy.11, 2026-12-30 02:56** (`state_times.py`, 10 rounds, seconds, median and highest; PASS, limits 1 and 2 s for a save, 10 s for a load):
 
