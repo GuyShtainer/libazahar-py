@@ -17,8 +17,9 @@ from typing import TYPE_CHECKING, Callable, Deque, Dict, Iterator, List, NamedTu
 from . import _abi, _split
 from . import _gdb_wire as wire
 from .debug import BREAK_MAX, WATCH_LEN_MAX, WATCH_MAX
-from .errors import ArgumentError, GuestError, GuestMemoryError, HostCrashed, HostError, HostTimeout, StateError
-from .results import StopInfo, ThreadInfo
+from .errors import (ArgumentError, GuestError, GuestMemoryError, HostCrashed, HostError, HostTimeout, NeedsLazpyCore,
+                     StateError)
+from .results import Place, StopInfo, ThreadInfo
 
 if TYPE_CHECKING:
     from .emulator import Emulator
@@ -226,6 +227,8 @@ class Session:
             self.reply(answer)
 
     def _answer(self, packet: bytes) -> Optional[bytes]:
+        if packet in (b"bs", b"bc") and self.goes_back():   # before the crash's X0b: from a crash one can go back
+            return self._backwards(packet)
         head, rest = packet[:1], packet[1:]
         if head == b"q":
             return self._query(packet)
@@ -271,7 +274,8 @@ class Session:
     def _query(self, packet: bytes) -> bytes:
         name = packet.split(b":", 1)[0].split(b",", 1)[0]
         if name == b"qSupported":
-            return b"PacketSize=%x;QStartNoAckMode+;qXfer:features:read+" % wire.PACKET_SIZE
+            features = b"PacketSize=%x;QStartNoAckMode+;qXfer:features:read+" % wire.PACKET_SIZE
+            return features + (b";ReverseStep+;ReverseContinue+" if self.goes_back() else b"")
         if packet.startswith(b"qXfer:features:read:target.xml:"):
             offset, length = _range(packet.rsplit(b":", 1)[1])
             chunk = wire.TARGET_XML[offset:offset + length]
@@ -486,6 +490,9 @@ class Session:
             _split.detach(self.emu, poll)
         if self.emu._client.closed or result.stopped_by == "guest_exited":
             return _Halt(exited=True)
+        if result.stopped_by == "app_crashed" and self.goes_back():      # a kept past reports the crash like this
+            self.crashed = True
+            return _Halt(_SIGSEGV)
         if self.gone:                           # the guest stays where it is
             return _Halt(_SIGINT)
         if result.stop is not None:
@@ -567,6 +574,63 @@ class Session:
         if addr is not None and not self.dead and not self.emu._client.closed and addr in set(self.emu.breakpoints):
             self.emu.breakpoints.remove(addr)
 
+    # ---- backwards ----
+    def goes_back(self) -> bool:
+        """Whether GDB is offered reverse step and continue: a boot that keeps the past (Rewind(debug=True))."""
+        rewind = self.emu._rewind
+        return rewind is not None and rewind.recorder is not None and rewind.recorder.counts() and self.emu._exact_watch
+
+    def _backwards(self, packet: bytes) -> bytes:
+        """``bs`` and ``bc``. A refusal is shown as console text and followed by where the guest stands: GDB shows an
+        E packet here as an ordinary stop."""
+        self.interrupted = False
+        try:
+            place = self._step_back() if packet == b"bs" else self._continue_back()
+        except (HostTimeout, HostCrashed):
+            self.reply(b"X09")
+            raise
+        except (NeedsLazpyCore, *_REFUSED) as exc:
+            place = None
+            self._say(f"backwards: {exc}")
+        if self.emu._client.closed:
+            self.ended = "exited"
+            return b"X09"
+        self.take_interrupts()                      # a 0x03 sent during the walk has nothing left to stop
+        self.interrupted = False
+        self.crashed = self.emu._crashed
+        self.stop_signal, self.g_thread = _SIGTRAP, 0
+        if place is not None:
+            self.stop_tid = place.thread
+            if place.note:
+                self._say(f"backwards: {place.note}")
+        self.stop_tid = self.current_tid()
+        return self.stop_reply(b"" if place is None else self._place_field(place))
+
+    def _step_back(self) -> Place:
+        tid = self.c_thread if self.c_thread > 0 else self.current_tid()
+        standing = self._regs_tid()
+        if tid != standing:
+            raise StateError(f"only thread {standing}, the one the guest stands in, can step backwards, not {tid}")
+        return self.emu.past.step()
+
+    def _continue_back(self) -> Place:
+        self._apply_breaks()
+        self._apply_watches()
+        self.flush_code()
+        return self.emu.past.cont()
+
+    def _place_field(self, place: Place) -> bytes:
+        """What a backwards stop says beside its thread: the watch of GDB's that was met, or the start of the past."""
+        if place.reason == "history_start":
+            return b"replaylog:begin;"
+        if place.reason != "watchpoint" or place.addr not in self.watches:
+            return b""
+        return b"%s:%x;" % (_WATCH_NAMES[self.watches[place.addr][0]], place.addr)
+
+    def _say(self, text: str) -> None:
+        """Text on GDB's console, ahead of the stop reply."""
+        self.reply(b"O" + (text + "\n").encode().hex().encode())
+
     def _halt_reply(self, halt: _Halt) -> bytes:
         if halt.exited:
             self.ended = "exited"
@@ -641,8 +705,10 @@ def _listen(port: int) -> socket.socket:
 
 
 def _refuse_rewind(emu: "Emulator") -> None:
-    if emu._rewind is not None:
-        raise emu._client.annotate(StateError("gdb_server() does not go with rewind=: boot without rewind="))
+    """A server goes with a kept past (Rewind(debug=True)), which records what GDB does; not with plain rewind=."""
+    if emu._rewind is not None and emu._rewind.recorder is None:
+        raise emu._client.annotate(StateError(
+            "gdb_server() does not go with rewind=: boot without rewind= (or with Rewind(debug=True))"))
 
 
 class GdbServer:

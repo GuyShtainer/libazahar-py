@@ -647,7 +647,7 @@ def attach(emu: "Emulator", options: Rewind) -> None:
     ArgumentError unless ``options`` is a :class:`Rewind`; HostError when the rewind folder cannot be made."""
     if not isinstance(options, Rewind):
         raise ArgumentError(f"rewind= must be a Rewind(), got {options!r}")
-    if any(server._listener is not None for server in emu._gdb_servers or ()):
+    if not options.debug and any(server._listener is not None for server in emu._gdb_servers or ()):
         raise emu._client.annotate(StateError("rewind= does not go with gdb_server(): close the server first"))
     rewinder = Rewinder(emu, options)
     _split.attach(emu, rewinder)
