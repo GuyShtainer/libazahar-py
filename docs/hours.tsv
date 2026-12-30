@@ -1137,3 +1137,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-30	a waiting Emulator says so; answers to a user project's session	phase-60	main	opus	main	build	19:05	19:12	0.12	date
 2026-12-30	GitHub's red Linux job read, its skip list fixed, 1.16.0 staged again	phase-53	main	opus	main	process	19:42	19:44	0.2	date
 2026-12-30	audit of the small difference of 1.16.0	phase-53	a5719ec8a0383089c	opus	review	process	19:46	19:47	0.02	transcript
+2026-12-30	the failed PC install read, two test fixes prepared	phase-53	main	opus	main	process	20:13	20:15	0.1	date
