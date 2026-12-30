@@ -77,8 +77,14 @@ def test_a3_changed_names_the_storing_instruction(host_paths, lazpy_core, workdi
         assert found.pc == store_of_watch_word(), f"{found.pc:#x} want {store_of_watch_word():#x}"
         assert found.function is not None and found.function.startswith("hooks_frame")
         assert emu.frame_total == 170 and emu.memory.u32(word) == STORED            # the guest stands where it stood
-        emu.run(5)
-        assert emu.frame_total == 175
+
+        gone = emu.past.changed("watch_word", go=True)                              # stay at the write
+        assert (gone.frame, gone.pc) == (found.frame, found.pc), gone
+        assert emu.frame_total == found.frame - 1 and emu.regs().pc == found.pc and emu.memory.u32(word) == STORED
+        emu.run(175 - emu.frame_total)                                              # on, over the write
+        assert emu.frame_total == 175 and emu.memory.u32(word) == STORED
+        again = emu.past.changed("watch_word")                                      # the history holds the stay
+        assert (again.frame, again.pc, again.sure) == (found.frame, found.pc, True), again
 
 
 def test_a2_a_replay_that_goes_another_way_is_refused(host_paths, lazpy_core, workdir):

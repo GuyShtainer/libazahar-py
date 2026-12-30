@@ -2687,7 +2687,8 @@ with Emulator("app.3dsx", "runs/past", elf="app.elf", rewind=Rewind(every=120, d
   writing instruction (`pc`, `function`, `thread`, `stack`) of the last hit. `hits` counts the writes in frame F (at most
   64), and `sure` is True only for one write, at an exact instruction, whose value is still the value now. `by` is
   `"store"`, `"script"` (your own `memory.write`), `"none"` (no change in what is kept; `frame` is the oldest frame
-  looked at) or `"unseen"`. `go=True` leaves the guest at that write and forgets what came after.
+  looked at) or `"unseen"`. `go=True` leaves the guest at that write and forgets what came after: as at any exact watch stop (section 12d), `pc` is
+  the storing instruction and the registers are as before it, but the memory already holds the new value.
 - **Ways of writing that are not seen** (`by="unseen"`): a system call of another process, a file or socket read done
   later, a second address of the same memory, the GPU and the DSP. A system call of the writing thread is put down to
   that thread, and an exclusive store (`LDREX`/`STREX`) is reported after the instruction: both are never `sure`.

@@ -517,7 +517,8 @@ class Past:
     def changed(self, addr: Any, length: int = 4, *, go: bool = False) -> Change:
         """The write that last changed the ``length`` (1..4096) bytes at ``addr`` (an address or ``NAME+OFFSET``),
         judged by their value at the end of each frame: see :class:`~libazahar.Change`. ``go=True`` leaves the guest at
-        that write and forgets what came after. StateError without a kept past, or when the replay goes another way."""
+        that write (registers as before it, the memory already written) and forgets what came after. StateError without a kept
+        past, or when the replay goes another way."""
         emu = self._ready("past.changed")
         address = emu._address(addr)
         if isinstance(length, bool) or not isinstance(length, int) or not 1 <= length <= 4096:

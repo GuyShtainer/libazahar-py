@@ -39,5 +39,11 @@ def test_a9_past_in_a_live_session_after_a_crash(cli, seed):
         assert code == 13 and "stops or steps before this place" in reply["error"]["message"], reply
         assert cli("live", "past", "p1", "changed")[0] == 2
         assert cli("live", "past", "p1", "fault", "x")[0] == 2
+        if again["stopped_by"] != "app_crashed":
+            assert cli("live", "continue", "p1", "30")[0] == 11
+        code, reply, _ = cli("live", "past", "p1", "changed", "origin_ptr", "--go")     # stay at the write
+        assert code == 0 and reply["stale"] and reply["frame"] == reply["found"]["frame"] - 1, reply
+        code, again, _ = cli("live", "continue", "p1", "30")
+        assert code == 11 and again["stopped_by"] == "app_crashed", again
     finally:
         assert cli("live", "stop", "p1")[0] == 0
