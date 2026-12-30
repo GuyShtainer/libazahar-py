@@ -16,7 +16,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
    Guy's word is given for both the push and the publishing. HEAD stands still from staging to the push. Then tell the console-side session. Worktrees rel53 and 53-guide stay until it is public.
 2. laz-5400: after 1.16.0 is public: join it into 54-int, version 1.17.0, notes from runs/p54/notes-new.md, notices by runs/p54/notices.sh, GitHub's builds with the rows of section 10 of docs/plans/phase-54.md.
 3. laz-5600: plan docs/plans/phase-56.md. 1.18.0 = branch 57-l1 (56-l plus backwards debugging part 1, unless its review finds a blocker), kept out of 54-int until 1.17.0 is out. At the release: AGENTS.md and examples/README.md name past.changed and past.py, the golden log is recorded from the merged tree's test app (LAZ_P11_GOLDEN_RECORD=1), release-legal-audit.
-4. laz-5700: plan docs/plans/phase-57.md; part 1 ships in 1.18.0. K (patch 0074, lazpy.13) starts once R3 passes on the PC, then L2 (step and run back, GDB).
+4. laz-5700: plan docs/plans/phase-57.md; part 1 ships in 1.18.0 once its 7 blockers are fixed and an opus re-check agrees (else 1.18.0 goes out from 56-l without it). Then the full suite on Windows and Linux: a169e9bb2447f9246 keeps its PC folders for it. K (patch 0074, lazpy.13) starts once R3 passes on the PC, then L2 (step and run back, GDB).
 5. laz-4300: rebuild the wheel from the 1.15.0 tag, a clean legal audit, then the accounts, TestPyPI, PyPI.
 
 ## Waiting on Guy (only what blocks a step above)
