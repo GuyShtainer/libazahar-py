@@ -52,7 +52,8 @@ enum PixelWord {
     PW_CLEAN4K,                      // ticks of GSPGPU_FlushDataCache of 4 KB
     PW_TICKS,                        // SC_COUNT words
     PW_SHOWN = PW_TICKS + SC_COUNT,  // SC_COUNT words; 0 from SC_LAYERS4 on
-    PW_COUNT = PW_SHOWN + SC_COUNT,
+    PW_CLEAR_DONE = PW_SHOWN + SC_COUNT,  // ticks from C3D_FrameEnd of a frame that only clears to all of it done
+    PW_COUNT,
 };
 
 typedef struct {
@@ -277,6 +278,31 @@ static void scene_run(int scene)
     C3D_FrameEnd(0);
 }
 
+// A frame that only clears the top screen (colour and depth, then the copy to the screen): the ticks of C3D_FrameEnd,
+// which writes back the whole linear memory, and of the wait for both.
+static void clear_to_done(void)
+{
+    C3D_RenderTarget *screen = C3D_RenderTargetCreate(PX_W, PX_H, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8);
+    if (screen == NULL) {
+        g_words[PW_FAILED]++;
+        return;
+    }
+    C3D_RenderTargetSetOutput(screen, GFX_TOP, GFX_LEFT,
+                              GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGBA8) |
+                                  GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGB8));
+    for (int i = 0; i < 3; i++) {
+        (void)C3D_FrameBegin(0);
+        C3D_RenderTargetClear(screen, C3D_CLEAR_ALL, PX_CLEAR, 0);
+        C3D_FrameDrawOn(screen);
+        const u64 start = svcGetSystemTick();
+        C3D_FrameEnd(0);
+        (void)C3D_FrameBegin(0);
+        g_words[PW_CLEAR_DONE] = (uint32_t)(svcGetSystemTick() - start);
+        C3D_FrameEnd(0);
+    }
+    C3D_RenderTargetDelete(screen);
+}
+
 void pixels_run(void)
 {
     static const u16 k_indices[6] = {0, 1, 2, 0, 2, 3};
@@ -292,6 +318,7 @@ void pixels_run(void)
         for (int scene = 0; scene < SC_COUNT; scene++) {
             scene_run(scene);
         }
+        clear_to_done();
     }
     down();
     g_words[PW_DONE] = LAZ_WORDS_DONE;
