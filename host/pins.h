@@ -9,9 +9,10 @@
 /* our core's suffixes: lazpy.1 (the first core, never released) and lazpy.2 (adds lazpy_threads) and lazpy.3 (exact inputs,
    fault hook, svc 0x11) and lazpy.4 (HOME option, gyro pin, mic read 1024, stereo touch) and lazpy.5 (camera and NFC tag
    exports) and lazpy.6 (system controls) and lazpy.7 (call log, draw list) and lazpy.8
-   (lighter states) and lazpy.9 (which code ran, busy ticks, fast mode) and
-   lazpy.10 (the practice console: crashes, HOME, network off, an Old 3DS); the text is for messages */
-#define AZH_LAZPY_SUFFIXES { "-lazpy.1", "-lazpy.2", "-lazpy.3", "-lazpy.4", "-lazpy.5", "-lazpy.6", "-lazpy.7", "-lazpy.8", "-lazpy.9", "-lazpy.10" }
-#define AZH_LAZPY_SUFFIX_TEXT "-lazpy.1, -lazpy.2, -lazpy.3, -lazpy.4, -lazpy.5, -lazpy.6, -lazpy.7, -lazpy.8, -lazpy.9 or -lazpy.10"
+   (lighter states), lazpy.9 (which code ran, busy ticks, fast mode),
+   lazpy.10 (the practice console: crashes, HOME, network off, an Old 3DS) and lazpy.11 (a console's limits, SD card and
+   drawing times); the text is for messages */
+#define AZH_LAZPY_SUFFIXES { "-lazpy.1", "-lazpy.2", "-lazpy.3", "-lazpy.4", "-lazpy.5", "-lazpy.6", "-lazpy.7", "-lazpy.8", "-lazpy.9", "-lazpy.10", "-lazpy.11" }
+#define AZH_LAZPY_SUFFIX_TEXT "-lazpy.1, -lazpy.2, -lazpy.3, -lazpy.4, -lazpy.5, -lazpy.6, -lazpy.7, -lazpy.8, -lazpy.9, -lazpy.10 or -lazpy.11"
 
 #endif
