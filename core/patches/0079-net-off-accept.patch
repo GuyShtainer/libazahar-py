@@ -1,0 +1,41 @@
+libazahar-py patch 0079: with citra_lazpy_net_mode "off", accept answers as the other refused socket calls do
+(patch 0054 covered bind, listen, connect, send and receive). A socket that was listening before the network was
+switched off let a waiting peer in. No serialize function changes. Licensed GPLv2 or later.
+Applies on top of the patches before it with fuzz 0.
+
+diff --git a/src/core/hle/service/soc/soc_u.cpp b/src/core/hle/service/soc/soc_u.cpp
+index 0985ba3..e9fc445 100644
+--- a/src/core/hle/service/soc/soc_u.cpp
++++ b/src/core/hle/service/soc/soc_u.cpp
+@@ -3,12 +3,14 @@
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: patch 0041 (the answers of a repeated connect).
+ // Modified by libazahar-py, 2026: patch 0054 (the guest's network: on, off, loopback).
++// Modified by libazahar-py (patch 0079), 2026: accept refuses too with the network off. Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <cstring>
+ #include <type_traits>
+ #include <unordered_map>
+ #include <vector>
++#include "citra_libretro/lazpy/fault.h"
+ #include "citra_libretro/lazpy/net_mode.h"
+ #include "common/archives.h"
+ #include "common/assert.h"
+@@ -1021,6 +1023,16 @@ void SOC_U::Accept(Kernel::HLERequestContext& ctx) {
+     }
+     SocketHolder& holder = socket_holder_optional->get();
+ 
++    // libazahar-py (patch 0079): with the network off nobody is let in either; the answer of the other refused calls.
++    if (LazPy::GetNetMode() == LazPy::NetMode::Off && !LAZPY_FAULT(net_accept)) {
++        std::vector<u8> no_address(std::min<std::size_t>(sizeof(CTRSockAddr), max_addr_len));
++        IPC::RequestBuilder rb = rp.MakeBuilder(2, 2);
++        rb.Push(ResultSuccess);
++        rb.Push(NetRefused());
++        rb.PushStaticBuffer(std::move(no_address), 0);
++        return;
++    }
++
+     struct AsyncData {
+         // Input
+         u32 max_addr_len{};
