@@ -1093,3 +1093,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-30	closer to a console, part two: the plan	phase-56	af261fd0e6ccae773	opus	plan	process	12:59	13:05	0.10	duration
 2026-12-30	closer to a console, part two: review	phase-56	af3e4b4114a5b6eed	opus	review	process	13:05	13:11	0.10	duration
 2026-12-30	backwards debugging: the plan	phase-57	ab05ded485a77b9fb	opus	plan	process	13:02	13:13	0.18	duration
+2026-12-30	closer to a console, part two: revision, briefs	phase-56	af261fd0e6ccae773	opus	plan	process	13:11	13:20	0.15	duration
+2026-12-30	backwards debugging: is a replay equal	phase-57	ab3cfbd872b3548e8	sonnet	measure	build	13:17	13:23	0.10	duration
