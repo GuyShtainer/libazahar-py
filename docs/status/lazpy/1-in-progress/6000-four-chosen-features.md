@@ -4,7 +4,7 @@ title: lazpy
 order: 6000
 kind: phase
 page: Four new features Guy chose: both screens into your own buffer and a loop at real speed, typing on the software keyboard, time per function, and SD card failures
-hours: -
+hours: phase-60
 ---
 # Four features Guy chose on 2026-12-30
 
@@ -23,3 +23,4 @@ none yet
 
 ## Lessons and notes
 - 2026-12-30 17:57 Opened after Guy's card answer (all four picked). Next: an opus plan of the four in one, one review. Part 1 can be built on the PC while the Mac is Guy's.
+- 2026-12-30 18:06 Planner started.
