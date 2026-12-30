@@ -109,6 +109,23 @@ class PastFault:
 
 
 @dataclass(frozen=True)
+class Place:
+    """Where ``emu.past`` came to going backwards. ``reason`` is "breakpoint", "watchpoint", "step" or "history_start".
+    The guest stands (or, for ``last(go=False)``, would stand) before the instruction at ``pc``, so ``value``, the
+    watched bytes at ``addr``, is what they held before that instruction."""
+
+    frame: int
+    reason: str
+    pc: Optional[int]
+    function: Optional[str]
+    thread: Optional[int]
+    addr: Optional[int] = None
+    value: Optional[bytes] = None
+    stack: Optional[Tuple[Any, ...]] = None
+    note: Optional[str] = None
+
+
+@dataclass(frozen=True)
 class Registers:
     """The registers of one guest thread (``Emulator.regs``): ``r`` is r0-r15 (16 ints, ``r[15]`` is the pc), ``cpsr``,
     ``fpscr``, ``fpexc`` and ``vfp`` (64 ints, the VFP words). ``tid`` is the thread the core read (its word 83); with an older

@@ -572,9 +572,41 @@ def _op_close(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
     _host.call(lib, "azh_close")
 
 
+def _op_past_set(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    _host.call(lib, "azh_past_set", *args)
+
+
+def _op_past_aim(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    """``(on, hits, slices, ticks, flags)``, before a run or a step: count the debugger's hits from here on (``on``) or
+    not. ``hits`` stops at the hits-th counted hit from now (0: none), ``ticks`` stops that many ticks into the
+    slices-th slice from now (0: none)."""
+    on, hits, slices, ticks, flags = args
+    if not on:
+        _host.call(lib, "azh_past_set", _abi.AZH_PAST_OFF, 0, 0, 0, 0)
+        return
+    status = _op_past_read(lib, (_abi.AZH_PAST_STATUS, 0, 1))[0]
+    counting = bool(status[0])
+    base_hits, base_slices = (status[2], status[3]) if counting else (0, 0)
+    _host.call(lib, "azh_past_set", _abi.AZH_PAST_TARGET if counting else _abi.AZH_PAST_START,
+               base_hits + hits if hits else 0, base_slices + slices if ticks else 0, ticks, flags)
+
+
+def _op_past_read(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Optional[List[tuple]]:
+    """``(what, first, max_rows)``: the rows of azh_past_read as tuples, None when the row is no longer kept."""
+    what, first, max_rows = args
+    words = (_abi.AZH_PAST_STATUS_WORDS, _abi.AZH_PAST_HIT_WORDS, _abi.AZH_PAST_SLICE_WORDS)[what]
+    out = (ctypes.c_uint64 * (words * max_rows))()
+    rows = ctypes.c_int32(0)
+    _host.call(lib, "azh_past_read", what, first, out, max_rows, ctypes.byref(rows))
+    if rows.value < 0:
+        return None
+    return [tuple(out[words * i:words * (i + 1)]) for i in range(rows.value)]
+
+
 _OPS = {"start": _op_start, "run": _op_run, "audio_start": _op_audio_start, "audio_count": _op_audio_count,
         "audio_stop": _op_audio_stop, "events_check": _op_events_check, "net_enable": _op_net_enable, "net_run": _op_net_run,
         "net_state": _op_net_state, "set_input": _op_set_input, "shot": _op_shot, "fingerprint": _op_fingerprint,
+        "past_aim": _op_past_aim, "past_set": _op_past_set, "past_read": _op_past_read,
         "save_state": _op_save_state, "load_state": _op_load_state, "raw_save": _op_raw_save,
         "raw_load": _op_raw_load, "read": _op_read, "write": _op_write,
         "threads": _op_threads, "regs": _op_regs, "set_reg": _op_set_reg, "step": _op_step, "break": _op_break,

@@ -1,0 +1,666 @@
+"""Running backwards on the counted hits of core lazpy.13: what ``emu.past.last()``, ``cont()`` and ``step()`` do, and
+with them GDB's reverse commands.
+
+A query replays one saved stretch of the history after another and lets the core count every hit of the breakpoints
+and watchpoints asked for, then replays once more up to the hit it wants. A step back replays to shortly before where
+the guest stands, inside the same turn of the thread, and steps forward to one instruction short of it. Either way the
+place becomes part of the history, so the next replay comes to it again.
+"""
+from __future__ import annotations
+
+from array import array
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+
+from . import _abi
+from ._past import _DEBUG_STOPS, _FRAME_IGNORED, _MOVES, Diverged, Entry, Walk, _Found, _raw_of, _stop_data, differs
+from .errors import ArgumentError, NeedsLazpyCore, StateError
+from .results import Place
+
+if TYPE_CHECKING:
+    from ._past import Past
+
+_STOPS = (_abi.AZH_STOP_BREAKPOINT, _abi.AZH_STOP_WATCHPOINT)     # a counted hit can stop with these
+_KIND_BREAK, _KIND_READ, _KIND_WRITE = 1, 2, 3
+_KINDS_OF = {"b": (_KIND_BREAK,), "r": (_KIND_READ,), "w": (_KIND_WRITE,), "rw": (_KIND_READ, _KIND_WRITE),
+             "f": (4, 5)}
+_WATCH_CLASS = {_abi.AZH_WATCH_READ: "r", _abi.AZH_WATCH_WRITE: "w", _abi.AZH_WATCH_RW: "rw"}
+_EXACT = 1                  # a hit's flag: the guest can stand before the instruction
+_ROWS = 1024                # the newest hits the core keeps
+_SLICE_ROWS = 65536         # the newest turns of a thread it keeps
+_UNTIL_END = 0xFFFFFFFF     # ticks no turn reaches: it ends where it would have
+BACK_TICKS = 2000           # how far before the present a walk starts stepping
+_NEAR = 256                 # ticks: stepped and run code count them a few apart
+_STEP_MARGIN = 5000         # steps past the ticks to be walked before the walk gives up
+
+
+@dataclass(frozen=True)
+class Matcher:
+    """What a hit is asked to be: ``cls`` "b" a breakpoint, "r", "w" or "rw" a watch, "f" an unmapped access."""
+
+    cls: str
+    addr: Optional[int]         # None: any unmapped access
+    length: int = 1
+
+    def takes(self, row: tuple) -> bool:
+        kind, addr = row[1], row[2]
+        if kind not in _KINDS_OF[self.cls]:
+            return False
+        if self.cls in ("b", "f"):
+            return self.addr in (None, addr)
+        return self.addr - 7 <= addr < self.addr + self.length      # the access's first address
+
+
+@dataclass(frozen=True)
+class Found:
+    """One place a query came by: the ``number``-th counted hit, met in frame ``piece`` of the ``entry``-th entry; or
+    (``number`` 0) at the ``piece``-th single step of a step entry."""
+
+    entry: int
+    piece: int
+    matcher: Matcher
+    number: int = 0
+    exact: bool = True
+    addr: int = 0               # of the access
+    pc: int = 0
+
+
+class _Again(Exception):
+    """A replay has learnt where one of the script's stops is: it starts over."""
+
+
+class Counted(Walk):
+    """A walk that counts every hit of the script's lists and of the query's, and stops only where the history did.
+
+    ``known`` holds the hit numbers of stops learnt by an earlier attempt, ``goal`` (entry, frame of it, hit number)
+    the place to stop at, raising _Found."""
+
+    def __init__(self, rewinder: Any, point: Any, matchers: Tuple[Matcher, ...] = (),
+                 known: Optional[Dict[int, int]] = None,
+                 goal: Optional[Tuple[Entry, int, int]] = None) -> None:
+        super().__init__(rewinder, point)
+        self.matchers = matchers
+        self.known = {} if known is None else known
+        self.goal = goal
+        self.found: List[Found] = []                    # the last two places of the query
+        self.pieces: List[tuple] = []                   # (entry, frame of it, turns before, turns after)
+        self.stopped_at: Dict[int, int] = {}            # id(entry): the number of the hit that stopped it
+        self.index_of: Dict[int, int] = {}
+        self._flags = _abi.AZH_PAST_FAULTS if any(m.cls == "f" for m in matchers) else 0
+        self._seen = 0                                  # hits whose rows have been read
+        self._ops: List[Entry] = []
+        self.piece_hits = 0                             # hits before the frame being sent
+
+    # ---- the lists ----
+    def status(self) -> tuple:
+        return self.send("past_read", (_abi.AZH_PAST_STATUS, 0, 1))[0]
+
+    def enter(self, drop_code: bool = False) -> None:
+        super().enter(drop_code)
+        self.send("past_aim", (True, 0, 0, 0, self._flags))
+        self._add_query()
+
+    def _add_query(self) -> None:
+        for matcher in self.matchers:
+            self._ask(matcher, _abi.AZH_DBG_ADD)
+
+    def _ask(self, matcher: Matcher, action: int) -> None:
+        """Set or drop one of the query's items, where the script's own lists do not hold it."""
+        if matcher.cls == "b" and matcher.addr not in self.breaks:
+            self.send("break", (action, matcher.addr))
+        elif matcher.cls in ("r", "w", "rw") and matcher.addr not in self.watches:
+            kind = next(kind for kind, cls in _WATCH_CLASS.items() if cls == matcher.cls)
+            self.send("watch", (action, matcher.addr, matcher.length, kind))
+
+    def _alone(self, on: bool) -> None:
+        for matcher in self.matchers:
+            self._ask(matcher, _abi.AZH_DBG_DEL if on else _abi.AZH_DBG_ADD)
+
+    def _listed(self, kind: str, args: tuple) -> None:
+        super()._listed(kind, args)
+        if args[0] != _abi.AZH_DBG_ADD:
+            self._add_query()
+
+    def _matchers_of_script(self) -> List[Matcher]:
+        return ([Matcher("b", addr) for addr in self.breaks]
+                + [Matcher(_WATCH_CLASS[kind], addr, length) for addr, (length, kind) in self.watches.items()])
+
+    # ---- counting ----
+    def _aim(self) -> None:
+        assert self.running is not None
+        entry, piece = self.running
+        hits = self.status()[2]
+        if self.goal is not None and entry is self.goal[0] and piece == self.goal[1]:
+            ahead = self.goal[2] - hits
+        elif entry.data is not None and entry.data[0] in _STOPS:
+            ahead = self.known[id(entry)] - hits if id(entry) in self.known else 1
+        else:
+            ahead = 0
+        self.send("past_aim", (True, ahead, 0, 0, self._flags))
+
+    def rows(self, first: int) -> List[tuple]:
+        """The hits from number ``first`` on that the core still keeps."""
+        out: List[tuple] = []
+        total = self.status()[2]
+        first = max(first, total - _ROWS + 1, 1)
+        while first <= total:
+            rows = self.send("past_read", (_abi.AZH_PAST_HITS, first, _ROWS))
+            if not rows:
+                break
+            out.extend(rows)
+            first += len(rows)
+        return out
+
+    def _one(self, batch: bytes, records: "array[int]", events: tuple) -> "_abi.Result":
+        assert self.running is not None
+        entry, piece = self.running
+        before = self.status()
+        self.piece_hits = before[2]
+        try:
+            raw = super()._one(batch, records, events)
+        finally:
+            self._take(entry, piece)
+        after = self.status()
+        self.raw = raw
+        self.pieces.append((entry, piece, before[3], after[3]))
+        if after[8] == 1:                               # a counted hit stopped it
+            if self.goal is not None and entry is self.goal[0] and after[2] == self.goal[2]:
+                raise _Found
+            if entry.data is not None and _stop_data(raw) != entry.data:
+                self._learn(entry, before[2], batch)
+            self.stopped_at[id(entry)] = after[2]
+        return raw
+
+    def replay(self, ops: List[Entry]) -> None:
+        while True:
+            try:
+                self.play(ops)
+                return
+            except _Again:              # a stop of the script's was found out: from the start, knowing it
+                self.done, self.running = [], None
+                self.found, self.pieces, self.stopped_at, self._seen = [], [], {}, 0
+                self.enter()
+
+    def _take(self, entry: Entry, piece: int) -> None:
+        """Read the hits since the last look and keep the query's."""
+        for row in self.rows(self._seen + 1):
+            self._seen = row[0]
+            for matcher in self.matchers:
+                if matcher.takes(row):
+                    self._keep(Found(self.index_of.get(id(entry), -1), piece, matcher, row[0], bool(row[6] & _EXACT),
+                                     row[2], row[3]))
+                    break
+
+    def _keep(self, found: Found) -> None:
+        self.found = [*self.found[-1:], found]
+
+    def _learn(self, entry: Entry, start: int, batch: bytes) -> None:
+        """A hit of the query stopped a run that the script's own stop ended: find that stop's number, then start
+        over. What runs from here on is thrown away."""
+        self.send("past_aim", (True, 0, 0, 0, self._flags))
+        for _ in range(8):
+            if not super()._one(batch, array("i"), ()).frame_open:
+                break
+        matchers = self._matchers_of_script()
+        wanted = entry.mark[4] if entry.mark is not None else 1
+        for row in self.rows(start + 1):
+            if any(matcher.takes(row) for matcher in matchers):
+                wanted -= 1
+                if not wanted:
+                    if self.known.get(id(entry)) == row[0]:
+                        break
+                    self.known[id(entry)] = row[0]
+                    raise _Again
+        raise Diverged(self.agreed, self.emu.frame_total, "one of your stops was not met again")
+
+    def play(self, ops: List[Entry], target: Optional[int] = None) -> List[Entry]:
+        self.index_of = {id(entry): index for index, entry in enumerate(ops)}
+        self._ops = ops
+        return super().play(ops, target)
+
+    def _marked(self, entry: Entry) -> Entry:
+        if entry.mark is not None and entry.mark[0] == "hit" and id(entry) in self.known:
+            self.running = (entry, 1)
+            batch, rows, events = self._batch(entry), self._rows(entry, 1), self._events(entry, 1)
+            self._aim()
+            raw = self._one(batch, rows, events)
+            if _stop_data(raw) != entry.data:
+                raise Diverged(self.agreed, self.emu.frame_total, "a run stopped at another place")
+            self.running = None
+            return entry
+        return super()._marked(entry)
+
+    # ---- single steps ----
+    def _step(self, entry: Entry) -> None:
+        """The script's step, one instruction at a time: a breakpoint a step goes over is a place too, and a step is
+        not counted as a hit of one."""
+        emu = self.emu
+        index, total = self.index_of.get(id(entry), -1), _taken(entry)
+        breaks = {m.addr: m for m in self.matchers if m.cls == "b"}
+        start = emu.frame_total
+        self.running = (entry, 0)
+        raw = None
+        for number in range(1, total + 1):
+            if breaks and (number > 1 or not self._after_breakpoint(index)):
+                pc = self._stands()[0]
+                if pc in breaks:
+                    self._keep(Found(index, number, breaks[pc]))
+            hits = self.status()[2]
+            self._aim()
+            raw = _raw_of(self.send("step", (1,))[0])
+            emu._stop, emu._open_frame = emu._stop_info(raw), raw.frame_open
+            for row in self.rows(hits + 1):
+                self._seen = row[0]
+                for matcher in self.matchers:
+                    if matcher.cls != "b" and matcher.takes(row):
+                        self._keep(Found(index, number, matcher, exact=False))
+                        break
+        if raw is not None and entry.data is not None and _stop_data(raw) != entry.data:
+            raise Diverged(self.agreed, emu.frame_total, "a step ended at another place")
+        self.running = None
+        if emu.frame_total > start and raw is not None and not raw.frame_open:
+            self.on_frame(emu.frame_total)
+
+    def _after_breakpoint(self, index: int) -> bool:
+        """Whether the entry starts where a breakpoint stopped a run: that place was passed then, not again."""
+        before = next((e for e in reversed(self._ops[:max(index, 0)]) if e.kind in ("stop", *_MOVES)), None)
+        return before is not None and before.data is not None and before.data[0] == _abi.AZH_STOP_BREAKPOINT
+
+
+def _taken(entry: Entry) -> int:
+    """The single steps a step entry took."""
+    return entry.args[0] if entry.note is None else entry.note
+
+
+def _last_move(ops: List[Entry]) -> Optional[int]:
+    return next((j for j in range(len(ops) - 1, -1, -1) if ops[j].kind in _MOVES), None)
+
+
+class Reverse:
+    """The work of one ``Past`` call that moves or looks backwards."""
+
+    def __init__(self, past: "Past", what: str) -> None:
+        self.past = past
+        self.emu = past._ready(what)
+        self.r = past._r
+        if not self.emu._exact_watch:
+            raise ArgumentError(f"{what}() needs a boot with exact_watch=True")
+        if not self.r.recorder.counts():
+            raise NeedsLazpyCore(f"{what}() needs core lazpy.13 or newer")
+
+    # ---- places ----
+    def _place(self, reason: str, **more: Any) -> Place:
+        """Where the guest stands now."""
+        emu = self.emu
+        frame = emu.frame_total + (1 if emu._frame_is_open() else 0)
+        try:
+            regs = emu.regs()
+        except ArgumentError:
+            return Place(frame, reason, None, None, None, **more)
+        return Place(frame, reason, regs.pc, emu._place(regs.pc), regs.tid, stack=tuple(emu.backtrace(regs.tid)),
+                     **more)
+
+    def _oldest(self) -> int:
+        """The index of the oldest point a replay can start from and reach the present."""
+        points = self.r.ring.points
+        first = len(points) - 1
+        title = self.emu._title_now
+        while first > 0:
+            older = points[first - 1]
+            if older.journal.broken_at is not None or (older.title and title and older.title != title):
+                break
+            first -= 1
+        return first
+
+    def _to_start(self) -> None:
+        index = self._oldest()
+        self.past._walk_to(index, [], None)
+
+    # ---- last() and cont() ----
+    def search(self, matchers: Tuple[Matcher, ...]) -> Tuple[Optional[tuple], Dict[int, int]]:
+        """((point, its history, the place) of the last hit before where the guest stands, or None; the hit numbers of
+        your stops learnt on the way)."""
+        newest = [True]
+        known: Dict[int, int] = {}
+
+        def make(rewinder: Any, point: Any) -> Counted:
+            return Counted(rewinder, point, matchers, known)
+
+        def look(walk: Counted, ops: List[Entry], check: Any) -> Any:
+            is_newest, newest[0] = newest[0], False
+            walk.replay(ops)
+            check()
+            found = list(walk.found)
+            last = _last_move(ops)
+            if is_newest and last is not None:      # the hit the guest stands at does not count
+                found = [f for f in found if not self._is_present(walk, ops, last, f)]
+            return (walk.point, ops, found[-1]) if found else None
+
+        answer, _ = self.past._search(look, make)
+        return answer, known
+
+    @staticmethod
+    def _is_present(walk: Counted, ops: List[Entry], last: int, found: Found) -> bool:
+        entry = ops[last]
+        if found.entry != last:
+            return False
+        if entry.kind == "step":
+            return (entry.data is not None and entry.data[0] in _STOPS and found.piece == _taken(entry)
+                    and found.matcher.cls != "b")
+        return found.number == walk.stopped_at.get(id(entry))
+
+    def visit(self, answer: tuple, matchers: Tuple[Matcher, ...], known: Dict[int, int], go: bool,
+              look: Any) -> Any:
+        """Walk to ``found``, call ``look()`` there, and stay (``go``) or put the guest back."""
+        past, r, emu = self.past, self.r, self.emu
+        point, ops, found = answer
+        client = emu._client
+        index = r.ring.points.index(point)
+        saved = (emu._stop, emu._open_frame, emu._held, emu._crashed, client._crash)
+        here = r._here()
+        now_print = None
+        entry = ops[found.entry]
+        emu._drop_domains()
+        past._quiet(r, True)
+        stayed = False
+        try:
+            if here is None and not go:
+                now_print = Walk(r, r.ring.points[-1]).fingerprint()
+            if found.number:
+                walk = Counted(r, point, matchers, known, goal=(entry, found.piece, found.number))
+                walk.enter()
+                try:
+                    walk.play(ops)
+                    raise Diverged(walk.agreed, emu.frame_total, "the hit was not met again")
+                except _Found:
+                    pass
+                keep = self._history(walk, found)
+            else:                                       # before a single step of the script's
+                walk = Walk(r, point)
+                walk.enter()
+                keep = ops[:found.entry]
+                if found.piece > 1:
+                    keep.append(Entry("step", entry.at, (found.piece - 1,), note=found.piece - 1,
+                                      mark=("walk",)))
+                walk.play(keep)
+                keep = walk.done
+            answer = look()
+            if go:
+                stayed = True
+                past._quiet(r, False)
+                self._commit(index, keep)
+            return answer
+        except Diverged as exc:
+            raise client.annotate(StateError(f"{exc}; the guest now stands at frame {emu.frame_total}")) from exc
+        finally:
+            if not stayed:
+                if not client.closed and not client.reply_pending:
+                    past._put_back(here, saved, now_print)
+                past._quiet(r, False)
+
+    def _history(self, walk: Counted, found: Found) -> List[Entry]:
+        """The history of a walk that stopped at ``found``, inside the frame ``found.piece`` of its entry."""
+        entry = walk.goal[0]                            # type: ignore[index]
+        emu = self.emu
+        stop = _stop_data(walk.raw)
+        keep = list(walk.done)
+        if entry.mark is None and found.piece > 1:
+            keep.append(walk.trimmed(entry, found.piece - 1))
+        matcher = found.matcher
+        args: Tuple[Any, ...] = (walk._rows(entry, found.piece).tobytes(), entry.args[1])
+        if len(entry.args) > 3:
+            args += (None, walk._events(entry, found.piece))
+        at = emu.frame_total
+        extra: Optional[Tuple[str, tuple]] = None       # the query's own item: listed only around the stop
+        if matcher.cls == "b" and matcher.addr not in walk.breaks:
+            extra = ("break", (_abi.AZH_DBG_ADD, matcher.addr))
+        elif matcher.cls in ("r", "w", "rw") and matcher.addr not in walk.watches:
+            kind = next(kind for kind, cls in _WATCH_CLASS.items() if cls == matcher.cls)
+            extra = ("watch", (_abi.AZH_DBG_ADD, matcher.addr, matcher.length, kind))
+        if extra is not None:
+            keep.append(Entry(extra[0], at, extra[1]))
+        keep.append(Entry("run", at, args, emu._held, 0, 1, _abi.STOP_NAMES[stop[0]], data=stop,
+                          mark=("hit", matcher.cls, matcher.addr, matcher.length, found.number - walk.piece_hits)))
+        keep.append(Entry("stop", at, data=stop))
+        if extra is not None:
+            off = (_abi.AZH_DBG_DEL, *extra[1][1:])
+            walk.send(extra[0], off)
+            keep.append(Entry(extra[0], at, off))
+        return keep
+
+    def _commit(self, index: int, keep: List[Entry]) -> None:
+        from . import _split
+
+        r = self.r
+        r._busy = True
+        try:
+            self.past._stand(index, keep)
+            _split.changed(self.emu, "load", ())
+        finally:
+            r._busy = False
+
+    def last(self, matcher: Matcher, go: bool) -> Place:
+        emu = self.emu
+        listed = emu.watchpoints._entries.get(matcher.addr)
+        if matcher.cls != "b" and listed is not None and listed != (matcher.length, matcher.cls):
+            raise ArgumentError(f"a watchpoint of yours at {matcher.addr:#x} has another length or kind")
+        answer, known = self.search((matcher,))
+        if answer is None:
+            if not go:
+                return Place(self.r.ring.points[self._oldest()].frame, "history_start", None, None, None)
+            self._to_start()
+            return self._place("history_start")
+        return self.visit(answer, (matcher,), known, go, lambda: self._here_is(answer[2]))
+
+    def cont(self) -> Place:
+        emu = self.emu
+        matchers = tuple([Matcher("b", addr) for addr in emu.breakpoints]
+                         + [Matcher(kind, addr, length)
+                            for addr, (length, kind) in sorted(emu.watchpoints._entries.items())])
+        answer, known = self.search(matchers) if matchers else (None, {})
+        if answer is None:
+            self._to_start()
+            return self._place("history_start")
+        return self.visit(answer, matchers, known, True, lambda: self._here_is(answer[2]))
+
+    def _here_is(self, found: Found) -> Place:
+        """The place the walk for ``found`` stands at."""
+        matcher = found.matcher
+        note = None if found.exact else "the instruction is not exact: the start of its block of code"
+        if matcher.cls == "b":
+            return self._place("breakpoint", addr=matcher.addr, note=note)
+        value = bytes(self.emu.memory.read(matcher.addr, matcher.length))
+        return self._place("watchpoint", addr=matcher.addr, value=value, note=note)
+
+    # ---- step() ----
+    def step_back(self, count: int) -> None:
+        left = count
+        while left:
+            left -= self._back(left)
+
+    def _stretch(self) -> Tuple[int, List[Entry], int]:
+        """(the point, its history, the index of the last run or step in it) that brought the guest where it stands."""
+        points = self.r.ring.points
+        for index in range(len(points) - 1, self._oldest() - 1, -1):
+            ops = points[index].journal.ops
+            last = _last_move(ops)
+            if last is not None:
+                return index, ops, last
+        raise self.emu._client.annotate(StateError(self.past._cannot()))
+
+    def _back(self, left: int) -> int:
+        """Go back up to ``left`` instructions; return how many."""
+        index, ops, last = self._stretch()
+        entry = ops[last]
+        if entry.kind == "step" and _taken(entry) > 0:
+            taken = _taken(entry)
+            back = min(left, taken)
+            keep = ops[:last]
+            if taken > back:
+                keep.append(Entry("step", entry.at, (taken - back,), note=taken - back, mark=entry.mark))
+            self.past._walk_to(index, keep, None)
+            return back
+        if entry.kind == "step":                    # it took none
+            self.past._walk_to(index, ops[:last], None)
+            return 0
+        self.past._walk_to(index, self._walk_back(index, ops[:last + 1]), None)
+        return 1
+
+    def _walk_back(self, index: int, ops: List[Entry]) -> List[Entry]:
+        """The history that ends one instruction before the end of ``ops``, whose last entry is a run."""
+        past, r, emu = self.past, self.r, self.emu
+        client = emu._client
+        point = r.ring.points[index]
+        try:
+            tid: Optional[int] = emu.regs().tid
+        except ArgumentError:
+            tid = None
+        emu._drop_domains()
+        saved = (emu._stop, emu._open_frame, emu._held, emu._crashed, client._crash)
+        here = r._here()
+        past._quiet(r, True)
+        done = False
+        now_print = None
+        try:
+            if here is None:
+                now_print = Walk(r, point).fingerprint()
+            run = ops[-1]
+            mid = run.stopped in ("breakpoint", "watchpoint", "slice")      # inside a turn of the thread
+            walk = Counted(r, point)
+            walk.enter()
+            walk.replay(ops)
+            status = walk.status()
+            turns = self._turns(walk, status[3])
+            if tid is None:
+                tid = turns[-1][1]
+            target = _State.of(emu, tid, walk.fingerprint()) if mid else None
+            keep = self._find(point, ops, walk, turns, tid, target, status)
+            done = True
+            return keep
+        except Diverged as exc:
+            raise client.annotate(StateError(f"{exc}; the guest now stands at frame {emu.frame_total}")) from exc
+        finally:
+            if not done and not client.closed and not client.reply_pending:
+                past._put_back(here, saved, now_print)
+            past._quiet(r, False)
+
+    def _turns(self, walk: Counted, total: int) -> List[tuple]:
+        """The rows (number, thread, core, ticks) of the turns the core keeps, oldest first."""
+        first, out = max(total - _SLICE_ROWS, 0), []
+        while first < total:
+            rows = walk.send("past_read", (_abi.AZH_PAST_SLICES, first, 4096))
+            if not rows:
+                break
+            out.extend(rows)
+            first += len(rows)
+        return out
+
+    def _find(self, point: Any, ops: List[Entry], walk: Counted, turns: List[tuple], tid: int,
+              target: Optional["_State"], status: tuple) -> List[Entry]:
+        """Look for the instruction before the present in the thread's turns, newest first."""
+        emu = self.emu
+        mine = [row for row in turns if row[1] == tid]
+        for row in reversed(mine):
+            number = row[0]
+            place = next((p for p in walk.pieces if p[2] <= number < p[3]), None)
+            if place is None:
+                continue
+            at = walk.index_of[id(place[0])]
+            prefix = self._prefix(ops, at, place[1])
+            rel = number - place[2]
+            if target is not None and number == status[4]:
+                ticks, goal = status[7], target
+            else:
+                ticks = row[3]
+                goal = self._end_of_turn(point, prefix, place, rel, tid)
+            starts: List[Optional[int]] = [ticks - BACK_TICKS] if ticks > BACK_TICKS else []
+            for budget in [*starts, None]:
+                keep = self._walk_from(point, prefix, place, rel, tid, budget, goal, ticks)
+                if keep is not None:
+                    return keep
+            target = None                   # the present is this turn's first instruction: the turn before
+        raise emu._client.annotate(StateError(f"the thread last ran before frame {point.frame + 1}"))
+
+    @staticmethod
+    def _prefix(ops: List[Entry], at: int, piece: int) -> List[Entry]:
+        """The history up to the start of frame ``piece`` of the run ``ops[at]``."""
+        keep = ops[:at]
+        if piece > 1:
+            keep.append(Walk.trimmed(ops[at], piece - 1))
+        return keep
+
+    def _slice_entry(self, place: tuple, nth: int, ticks: int, pc: Optional[int]) -> Entry:
+        entry, piece = place[0], place[1]
+        scratch = Walk(self.r, self.r.ring.points[-1])
+        args: Tuple[Any, ...] = (scratch._rows(entry, piece).tobytes(), entry.args[1])
+        if len(entry.args) > 3:
+            args += (None, scratch._events(entry, piece))
+        return Entry("run", entry.at + piece - 1, args, entry.held, 0, 1, "slice", mark=("slice", nth, ticks, pc))
+
+    def _at(self, point: Any, ops: List[Entry]) -> Walk:
+        walk = Walk(self.r, point)
+        walk.enter()
+        walk.play(ops)
+        return walk
+
+    def _end_of_turn(self, point: Any, prefix: List[Entry], place: tuple, rel: int, tid: int) -> "_State":
+        entry = self._slice_entry(place, rel, _UNTIL_END, None)
+        walk = self._at(point, [*prefix, entry])
+        return _State.of(walk.emu, tid, None)
+
+    def _walk_from(self, point: Any, prefix: List[Entry], place: tuple, rel: int, tid: int, budget: Optional[int],
+                   goal: "_State", ticks: int) -> Optional[List[Entry]]:
+        """Stand ``budget`` ticks into the turn (None: before its first instruction) and step forward to ``goal``;
+        return the history one instruction short of it, or None when that starting place is not before the goal."""
+        emu = self.emu
+        if budget is not None:
+            keep = [*prefix, self._slice_entry(place, rel, budget, None)]
+        elif rel == 0:
+            keep = list(prefix)             # the turn begins where this frame's run does
+        else:
+            before = self._at(point, [*prefix, self._slice_entry(place, rel - 1, _UNTIL_END, None)])
+            keep = [*prefix, self._slice_entry(place, rel, 0, before.emu.regs(tid).pc)]
+        walk = self._at(point, keep)
+        limit = (ticks if budget is None else ticks - budget) + _STEP_MARGIN
+        for steps in range(limit):
+            if goal.met(walk, tid):
+                if not steps:
+                    return None
+                keep = list(walk.done)
+                if steps > 1:
+                    keep.append(Entry("step", place[0].at, (steps - 1,), note=steps - 1, mark=("walk",)))
+                return keep
+            if walk.send("cycles", ()) > goal.cycles + _NEAR:
+                break
+            walk.send("past_aim", (True, 0, 0, 0, 0))
+            raw = _raw_of(walk.send("step", (1,))[0])
+            emu._stop, emu._open_frame = emu._stop_info(raw), raw.frame_open
+        if budget is None:
+            raise emu._client.annotate(StateError("the walk from the place before did not meet where you stand"))
+        return None
+
+
+@dataclass(frozen=True)
+class _State:
+    """What a walk looks for: the thread's registers, about this guest time, and (the present) all of memory."""
+
+    regs: tuple
+    cycles: int
+    print: Optional[dict]
+
+    @staticmethod
+    def of(emu: Any, tid: int, fingerprint: Optional[dict]) -> "_State":
+        emu._drop_domains()
+        regs = emu.regs(tid)
+        return _State((tuple(regs.r), regs.cpsr), emu.cycles, fingerprint)
+
+    def met(self, walk: Walk, tid: int) -> bool:
+        emu = walk.emu
+        emu._drop_domains()
+        regs = emu.regs(tid)
+        if (tuple(regs.r), regs.cpsr) != self.regs or abs(walk.send("cycles", ()) - self.cycles) > _NEAR:
+            return False
+        if self.print is None:
+            return True
+        found = walk.fingerprint()
+        return differs(dict(self.print, cycles=found["cycles"]), found) is None

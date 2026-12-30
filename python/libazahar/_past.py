@@ -17,9 +17,10 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 from . import _abi, _split
 from ._client import Wait
 from ._journal import Journal, Point
-from .errors import ArgumentError, HostCrashed, HostError, HostTimeout, LibAzaharError, StateError
+from .errors import (ArgumentError, HostCrashed, HostError, HostTimeout, LibAzaharError, NeedsLazpyCore,
+                     StateError)
 from .inputs import Held, held_after
-from .results import Change, PastFault
+from .results import Change, PastFault, Place
 
 if TYPE_CHECKING:
     from ._journal import Point
@@ -54,8 +55,9 @@ class Entry:
     frames: int = 0
     open: int = 0
     stopped: str = ""
-    note: Optional[tuple] = None
-    data: Any = None
+    note: Optional[tuple] = None             # of a step: the steps it took
+    data: Any = None                         # None: not known yet, a replay fills it in
+    mark: Optional[tuple] = None             # a run that ends at a place the past went to: see Walk._marked
 
 
 class Diverged(Exception):
@@ -91,6 +93,19 @@ class Recorder:
         self.send = client.request                  # past the history: what the replay uses
         self.quiet = False
         client.request = self.request               # type: ignore[method-assign]
+        self._counts: Optional[bool] = None
+
+    def counts(self) -> bool:
+        """The core can count the debugger's hits (lazpy.13) here: it needs ``exact_watch``."""
+        if not self._rewinder._emu._exact_watch:
+            return False
+        if self._counts is None:
+            try:
+                self.send("past_read", (_abi.AZH_PAST_STATUS, 0, 1), Wait(total=self._rewinder._emu.timeout))
+                self._counts = True
+            except NeedsLazpyCore:
+                self._counts = False
+        return self._counts
 
     def request_send(self, op: str, args: tuple) -> Any:
         """A request that goes into the history."""
@@ -102,6 +117,12 @@ class Recorder:
             return self.send(op, args, wait, frame_before=frame_before)
         emu = self._rewinder._emu
         at, held = emu.frame_total, emu._held
+        if op in _MOVES and self.counts():
+            # A breakpoint that stops ends its block of translated code, a counted one does not, and the two differ in
+            # guest time. So a run with breakpoints or watchpoints counts their hits from the start: its replay can
+            # count too.
+            on = bool(len(emu.breakpoints) or len(emu.watchpoints))
+            self.send("past_aim", (on, 1, 0, 0, 0), Wait(total=emu.timeout))
         try:
             reply = self.send(op, args, wait, frame_before=frame_before)
         except LibAzaharError:
@@ -113,7 +134,7 @@ class Recorder:
             self._ran(journal, at, held, tuple(args), kind, payload)
         elif op == "step":
             raw = _raw_of(payload[0])
-            self._add(journal, Entry("step", at, tuple(args), data=_stop_data(raw)))
+            self._add(journal, Entry("step", at, tuple(args), note=payload[1], data=_stop_data(raw)))
         else:
             self._add(journal, Entry(op, at, tuple(args)), len(args[1]) if op == "write" else 0)
         return reply
@@ -161,6 +182,7 @@ class Watch:
         self.here: List[tuple] = []             # the stop data of the writes seen in it
         self.set = False
         self.stop_at: Optional[int] = None      # stay at this hit (1 is the first)
+        self.stays = False                      # the walk that stays there: its watch is counted like the script's
 
     def touched(self, raw: "_abi.Result") -> bool:
         return (raw.stop_reason == _abi.AZH_STOP_WATCHPOINT and raw.stop_addr < self.addr + self.length
@@ -183,6 +205,8 @@ class Walk:
         self.before_write: Callable[[], None] = lambda: None
         self.done: List[Entry] = []                 # what play() has sent whole
         self.running: Optional[Tuple[Entry, int]] = None    # the run being sent and the frame of it
+        self.breaks: set = set()                    # the script's lists, as the history has them
+        self.watches: Dict[int, tuple] = {}
 
     def send(self, op: str, args: tuple) -> Any:
         return self.r.recorder.send(op, args, Wait(total=self.emu.timeout))[1]
@@ -201,8 +225,37 @@ class Walk:
             self.send("break", (_abi.AZH_DBG_DEL, DROP_AT))
         self.send("set_input", (point.held.as_record(_FRAME_IGNORED),))
         emu._held = point.held
+        self.breaks, self.watches = set(point.lists[0]), dict(point.lists[1])
+
+    def _listed(self, kind: str, args: tuple) -> None:
+        """Follow a change of the script's lists."""
+        action, addr = args[0], args[1]
+        where: Any = self.breaks if kind == "break" else self.watches
+        if action == _abi.AZH_DBG_ADD:
+            if kind == "break":
+                self.breaks.add(addr)
+            else:
+                self.watches[addr] = tuple(args[2:])
+        elif action == _abi.AZH_DBG_DEL:
+            if kind == "break":
+                self.breaks.discard(addr)
+            else:
+                self.watches.pop(addr, None)
+        else:
+            where.clear()
+
+    def _aim(self) -> None:
+        """Before a run or a step: count the hits when the first run counted them."""
+        if not self.r.recorder.counts():
+            return
+        on = bool(self.breaks or self.watches or (self.watch is not None and self.watch.set and self.watch.stays))
+        self.send("past_aim", (on, 1, 0, 0, 0))
 
     # ---- the history ----
+    def replay(self, ops: List[Entry]) -> None:
+        """Play a whole stretch."""
+        self.play(ops)
+
     def play(self, ops: List[Entry], target: Optional[int] = None) -> List[Entry]:
         """Send ``ops`` again, up to the end of frame ``target`` when given; return the history of what was sent."""
         done = self.done
@@ -225,6 +278,8 @@ class Walk:
                 self._save_again()
             elif entry.kind in _KEPT:
                 self.send(entry.kind, entry.args)
+                if entry.kind in ("break", "watch"):
+                    self._listed(entry.kind, entry.args)
                 if entry.kind == "watch" and self.watch is not None:
                     self.watch.set = False          # the script's change may have taken it off: set it again
                 if entry.kind == "set_input":
@@ -283,14 +338,20 @@ class Walk:
                 watch.set = False
             count = 1
         before = None if watch is None else self._bytes()
+        restored = False
+        self.running = (entry, 0)
         for k in range(1, entry.args[0] + 1 if watch is not None else 2):
             pc, tid = (None, None) if watch is None else self._stands()
             frame = emu.frame_total + 1
+            self._aim()
             raw = _raw_of(self.send("step", (count,))[0])
             emu._stop, emu._open_frame = emu._stop_info(raw), raw.frame_open
             if watch is not None:
                 after = self._bytes()
-                if after != before and frame >= watch.frame:
+                # a counted stop puts the old value back, and going on stores again: one write, not two
+                hit = after != before and not restored
+                restored = watch.stays and after == before and watch.touched(raw)
+                if (hit or restored) and frame >= watch.frame:
                     self.running = (entry, k)
                     if watch.touched(raw):              # the script's own watch met the write
                         pc, tid = raw.stop_pc, raw.stop_tid
@@ -298,7 +359,7 @@ class Walk:
                 before = after
                 if raw.stop_reason != _abi.AZH_STOP_FRAMES:
                     break
-        if _stop_data(raw) != entry.data:
+        if entry.data is not None and _stop_data(raw) != entry.data:
             raise Diverged(self.agreed, emu.frame_total, "a step ended at another place")
         self.running = None
         if emu.frame_total > start and not raw.frame_open:
@@ -348,6 +409,11 @@ class Walk:
 
     def _piece(self, batch: bytes, records: "array[int]", events: tuple) -> "_abi.Result":
         """One run of at most one frame."""
+        self._aim()
+        return self._one(batch, records, events)
+
+    def _one(self, batch: bytes, records: "array[int]", events: tuple) -> "_abi.Result":
+        """The same, counting as it was last told to."""
         emu = self.emu
         request: Tuple[Any, ...] = (records.tobytes(), batch)
         if events:
@@ -369,11 +435,62 @@ class Walk:
             raise _Found
         return raw
 
-    def _run(self, entry: Entry, target: Optional[int]) -> Entry:
-        emu = self.emu
-        records = array("i", entry.args[0])
+    def _rows(self, entry: Entry, k: int) -> "array[int]":
+        """The input records of the k-th frame of a run, for a run of that one frame."""
         step = _abi.AZH_INPUT_INTS
+        records, rows = array("i", entry.args[0]), array("i")
+        for start in range(0, len(records), step):
+            if records[start] == k:
+                rows.extend((1, *records[start + 1:start + step]))
+        return rows
+
+    @staticmethod
+    def _events(entry: Entry, k: int) -> tuple:
         events = entry.args[3] if len(entry.args) > 3 else ()
+        return tuple((1, *event[1:]) for event in events if event[0] == k)
+
+    def _alone(self, on: bool) -> None:
+        """A walk that lists more than the script does drops it (``on``) and lists it again."""
+
+    def _marked(self, entry: Entry) -> Entry:
+        """A run of a part of one frame that ends at a place the past went to. ``mark`` is ("hit", class, addr, length,
+        m): the m-th counted hit, or ("slice", n, ticks, pc): ``ticks`` into the n-th slice from here, or with a pc,
+        before the first instruction of that slice, which is at ``pc``."""
+        self.running = (entry, 1)
+        mark = entry.mark
+        assert mark is not None
+        batch, rows, events = self._batch(entry), self._rows(entry, 1), self._events(entry, 1)
+        if mark[0] == "hit":
+            self.send("past_aim", (True, mark[4], 0, 0, _abi.AZH_PAST_FAULTS if mark[1] == "f" else 0))
+            raw = self._one(batch, rows, events)
+        else:
+            _, nth, ticks, pc = mark
+            if pc is None:
+                self.send("past_aim", (True, 0, nth, ticks, 0))
+                raw = self._one(batch, rows, events)
+            else:
+                if nth:                                 # to the end of the slice before it
+                    self.send("past_aim", (True, 0, nth - 1, 0xFFFFFFFF, 0))
+                    self._one(batch, rows, events)
+                    rows, events = array("i"), ()
+                self._alone(True)        # nothing but that instruction may stop the run
+                if pc not in self.breaks:
+                    self.send("break", (_abi.AZH_DBG_ADD, pc))
+                self.send("past_aim", (True, 1, 0, 0, 0))
+                raw = self._one(batch, rows, events)
+                if pc not in self.breaks:
+                    self.send("break", (_abi.AZH_DBG_DEL, pc))
+                self._alone(False)
+        if not raw.frame_open or (entry.data is not None and _stop_data(raw) != entry.data):
+            raise Diverged(self.agreed, self.emu.frame_total, "a run stopped at another place")
+        entry.data = _stop_data(raw)
+        self.running = None
+        return entry
+
+    def _run(self, entry: Entry, target: Optional[int]) -> Entry:
+        if entry.mark is not None:
+            return self._marked(entry)
+        emu = self.emu
         batch = self._batch(entry)
         total = entry.frames + entry.open
         ended = entry.stopped in ("app_crashed", "app_ended")
@@ -383,11 +500,7 @@ class Walk:
             cut = max(target - entry.at, 1)
         for k in range(1, total + 1 + (2 if ended else 0)):
             self.running = (entry, k)
-            rows = array("i")
-            for start in range(0, len(records), step):
-                if records[start] == k:
-                    rows.extend((1, *records[start + 1:start + step]))
-            now = tuple((1, *event[1:]) for event in events if event[0] == k)
+            rows, now = self._rows(entry, k), self._events(entry, k)
             watch = self.watch
             if watch is not None and not watch.set and emu.frame_total + 1 >= watch.frame:
                 self.send("watch", watch.args)
@@ -510,7 +623,8 @@ class Past:
                 f"not enough free space to put the SD folder back: {-(-needed // MB)} MB needed, "
                 f"{free // MB} MB free; nothing was changed"))
 
-    def _search(self, look: Callable[[Walk, List[Entry], Callable[[], None]], Any]) -> Any:
+    def _search(self, look: Callable[[Walk, List[Entry], Callable[[], None]], Any],
+                make: Callable[["Rewinder", "Point"], Walk] = Walk) -> Any:
         """Call ``look(walk, ops, check)`` for one stretch after another, newest first, until it returns something
         else than None; ``check()`` compares the end of the stretch. The guest is put back afterwards."""
         r, emu = self._r, self._r._emu
@@ -547,7 +661,7 @@ class Past:
                     end = loaded.fingerprint()
                 settles = index + 1 < len(r.ring.points)        # the run saved and loaded a point at its end
                 for attempt in (0, 1):
-                    walk = Walk(r, point)
+                    walk = make(r, point)
                     try:
                         walk.enter(drop_code=bool(attempt))
                         answer = look(walk, point.journal.ops, lambda: walk.compare(end, settles))
@@ -624,7 +738,7 @@ class Past:
     def changed(self, addr: Any, length: int = 4, *, go: bool = False) -> Change:
         """The write that last changed the ``length`` (1..4096) bytes at ``addr`` (an address or ``NAME+OFFSET``),
         judged by their value at the end of each frame: see :class:`~libazahar.Change`. ``go=True`` leaves the guest at
-        that write (registers as before it, the memory already written) and forgets what came after. StateError without a kept
+        that write (registers and memory as before it) and forgets what came after. StateError without a kept
         past, or when the replay goes another way."""
         emu = self._ready("past.changed")
         address = emu._address(addr)
@@ -702,6 +816,7 @@ class Past:
             walk = Walk(r, r.ring.points[index])
             watch = walk.watch = Watch(frame, address, length)
             watch.stop_at = stop_at
+            watch.stays = stop_at is not None
             walk.enter()
 
             def whole(at: int) -> None:
@@ -728,10 +843,11 @@ class Past:
                 now_print = Walk(r, r.ring.points[-1]).fingerprint()
             walk, watch = walk_frame(None)
             count, hit = watch.count, watch.last
+            counted = r.recorder.counts() and bool(walk.breaks or walk.watches)
             if go and count:
                 went = True
                 walk, watch = walk_frame(count)
-                hit = watch.last
+                hit = dict(watch.last, bytes=hit["bytes"])    # there the old value is back in memory
         except Diverged as exc:
             raise client.annotate(StateError(f"{exc}; {CHECK_CAUSES}")) from exc
         finally:
@@ -758,7 +874,10 @@ class Past:
             notes.append("changed during your own step(): by this instruction, or by another thread or a device meanwhile")
         elif not hit["exact"]:
             notes.append("an exclusive store or a system call of this thread")
-        if hit["bytes"] != new:
+        if counted and hit["exact"]:        # counted hits stop before the write: its value was not there to read
+            sure = False
+            notes.append("your breakpoints or watchpoints were set then, so the value right after the write was not read")
+        elif hit["bytes"] != new:
             notes.append("another write came after it that is not seen")
         elif new != now:
             notes.append("the value has changed since, though not at the end of a frame")
@@ -798,15 +917,46 @@ class Past:
         keep.append(Entry("watch", at, off))
         self._stand(index, keep)
 
-    def fault(self) -> Optional[PastFault]:
+    def fault(self, *, go: bool = False) -> Optional[PastFault]:
         """The first access to memory that is not there, in the newest stretch that has one; None when no kept
-        stretch has one. The guest is left as it was."""
+        stretch has one. With core lazpy.13 and ``exact_watch`` ``pc`` is the instruction itself, and ``go=True``
+        leaves the guest just before it and forgets what came after; else the guest is left as it was."""
+        from ._reverse import Matcher, Reverse
+
         self._ready("past.fault")
+        work = Reverse(self, "past.fault") if go else None
+        counting = self._r.recorder.counts()
+        answer = self._first_fault((Matcher("f", None),) if counting else ())
+        if answer is None:
+            return None
+        fault, walk, ops = answer
+        found = next((f for f in walk.found if f.addr == fault.addr), None) if counting else None
+        if found is None:
+            return fault
+        fault = replace(fault, pc=found.pc, function=self._r._emu._place(found.pc), pc_exact=found.exact)
+        if work is not None:
+            # to stand before the instruction: its own hit as a breakpoint's, met just before the access's
+            matchers = (Matcher("b", found.pc), Matcher("f", fault.addr))
+            _, walk, ops = self._first_fault(matchers)
+            before = [f for f in walk.found if f.matcher.cls == "b"]
+            if not before:
+                raise self._r._emu._client.annotate(StateError("fault(go=True): the instruction was not met again"))
+            work.visit((walk.point, ops, before[-1]), matchers, {}, True, lambda: None)
+        return fault
+
+    def _first_fault(self, matchers: tuple) -> Any:
+        """(the fault, the walk that met it, its history) of the newest stretch that has one, or None. ``matchers``:
+        what the walk counts, empty for a plain walk."""
+        from ._reverse import Counted
+
+        make: Callable[..., Walk] = Walk
+        if matchers:
+            make = lambda r, point: Counted(r, point, matchers)
 
         def look(walk: Walk, ops: List[Entry], check: Callable[[], None]) -> Any:
             walk.faults = True
             try:
-                walk.play(ops)
+                walk.replay(ops)
             except _Found:
                 assert walk.running is not None
                 after = next(i for i, entry in enumerate(ops) if entry is walk.running[0]) + 1
@@ -815,11 +965,44 @@ class Past:
                         break
                     if entry.kind == "fault" and entry.data != walk.fault_data:
                         raise Diverged(walk.agreed, walk.fault.frame, "another access was not there")
-                return walk.fault
+                return walk.fault, walk, ops
             check()
             return None
 
-        return self._search(look)[0]
+        return self._search(look, make)[0]
+
+    def last(self, addr: Any, kind: str = "w", length: int = 4, *, go: bool = False) -> Place:
+        """The last time before where the guest stands that the instruction at ``addr`` ran (``kind="x"``), or that
+        the ``length`` bytes there were written ("w"), read ("r") or either ("rw"): see :class:`~libazahar.Place`,
+        whose reason is "history_start" when no kept stretch has it. ``go=True`` leaves the guest just before that
+        instruction and forgets what came after; else the guest is left as it was."""
+        from ._reverse import Matcher, Reverse
+
+        work = Reverse(self, "past.last")
+        if kind not in ("x", "w", "r", "rw"):
+            raise ArgumentError(f'kind must be "x", "w", "r" or "rw", got {kind!r}')
+        if isinstance(length, bool) or not isinstance(length, int) or not 1 <= length <= 4096:
+            raise ArgumentError(f"length must be 1..4096, got {length!r}")
+        address = work.emu._address(addr)
+        return work.last(Matcher("b", address) if kind == "x" else Matcher(kind, address, length), go)
+
+    def cont(self) -> Place:
+        """Run backwards to the last time before where the guest stands that one of ``emu.breakpoints`` or
+        ``emu.watchpoints`` was hit, and leave the guest just before that instruction; with none, or none hit, at the
+        oldest kept point (reason "history_start"). What came after is forgotten."""
+        from ._reverse import Reverse
+
+        return Reverse(self, "past.cont").cont()
+
+    def step(self, n: int = 1) -> Place:
+        """Back ``n`` instructions of the thread the guest stands in; what came after is forgotten."""
+        from ._reverse import Reverse
+
+        work = Reverse(self, "past.step")
+        if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+            raise ArgumentError(f"n must be an integer 1 or more, got {n!r}")
+        work.step_back(n)
+        return work._place("step")
 
     def stop(self, n: int = 1) -> int:
         """Back to the ``n``-th stop or step of your own before where the guest stands; return the frame. What came
@@ -838,7 +1021,7 @@ class Past:
                 if entry.kind in _MOVES:
                     for place in places:                # anything before a move is not where we stand
                         current.discard(place)
-                if entry.kind in _PLACES:
+                if entry.kind in _PLACES and entry.mark is None:
                     places.append((i, j))
                     current.add((i, j))
         places = [place for place in places if place not in current]
