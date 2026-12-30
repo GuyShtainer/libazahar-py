@@ -30,8 +30,8 @@ _PEEK = _STATE_HEAD + 18            # the longest zstd frame header is 18 bytes
 
 
 def times_key(name: str) -> str:
-    """The core's boot option of one name of TIMES."""
-    return f"citra_lazpy_{name}_times"
+    """The core's boot option of one name of TIMES (the word `calls` is the option `call_times`)."""
+    return f"citra_lazpy_{'call' if name == 'calls' else name}_times"
 
 
 def times_of(value: object) -> Tuple[str, ...]:
