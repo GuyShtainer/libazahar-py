@@ -24,6 +24,7 @@ Protocol 13: the ``symbols``, ``where``, ``poke``, ``inject`` and ``reboot`` ops
 ``installed`` keys of session.json (``live start --keep --installed``).
 Protocol 14: the ``speedup``, ``strict`` and ``times`` keys of session.json (``live start --speedup --strict
 --times``).
+Protocol 15: the ``past`` key of session.json (``live start --past``) and the ``past`` op.
 """
 from __future__ import annotations
 
@@ -38,7 +39,7 @@ from .errors import ArgumentError
 __all__ = ["LIVE_PROTOCOL", "SEARCH_SHOW", "session_protocol", "require", "restart_message", "CAMERA_DIR", "NFC_DIR",
            "copy_name", "folder_digest"]
 
-LIVE_PROTOCOL = 14
+LIVE_PROTOCOL = 15
 SEARCH_SHOW = 200            # the addresses a ``search`` reply lists; the holder keeps them all for ``narrow``
 CAMERA_DIR, NFC_DIR = "camera", "nfc"      # the session folder's copies of pictures and tag files; the recipe names them
 

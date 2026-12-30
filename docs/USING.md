@@ -246,7 +246,7 @@ keeps lines). For replaying a session's recorded inputs see section 10a (`recipe
 
 Verbs: `start NAME APP [--sd-seed DIR] [--sd-file SRC=REL]... [--sd-link SRC=REL]... [--link-min MB] [--state P]
 [--idle MIN] [--log REL] [--no-exact] [--fault die|off] [--max N] [--slot-wait S] [--boot-timeout S] [--no-wait]
-[--elf P] [--watch TARGET:BYTES]... [--motion] [--cheats FILE] [--keyboard-text TEXT] [--stereo] [--mic FILE] [--home] [--exact-watch] [--camera [WHICH=]FILE]... [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--rewind[=EVERY,KEEP,MB]] [--speedup] [--strict] [--times NAMES] [--fixed-ids] [--leave-links-out] [--keep] [--installed FILE]...`; `symbols NAME [PATTERN]`; `where NAME`; `poke NAME TARGET HEX|--u32 V`; `inject NAME hang|abort|break|undo [--tid N]`; `reboot NAME [--shot]`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
+[--elf P] [--watch TARGET:BYTES]... [--motion] [--cheats FILE] [--keyboard-text TEXT] [--stereo] [--mic FILE] [--home] [--exact-watch] [--camera [WHICH=]FILE]... [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--rewind[=EVERY,KEEP,MB]] [--past] [--speedup] [--strict] [--times NAMES] [--fixed-ids] [--leave-links-out] [--keep] [--installed FILE]...`; `symbols NAME [PATTERN]`; `where NAME`; `poke NAME TARGET HEX|--u32 V`; `inject NAME hang|abort|break|undo [--tid N]`; `reboot NAME [--shot]`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
 [--timeout S]`; `shot NAME`; `peek NAME TARGET LEN`; `threads NAME`; `domains NAME`; `search NAME VALUE [--width W] [--domain D]... [--limit N]`
 and `search NAME --narrow OP [VALUE]`; `reset NAME [--shot]`; `regs NAME [--tid T]`; `step NAME [N]`; `break NAME add|del|clear [ADDR|SYM]`; `watch NAME add|del|clear [SYM|ADDR[:LEN][:r|w|rw]]`; `continue NAME [FRAMES]`; `camera NAME FILE|none [--which W]`; `nfc NAME place FILE`, `nfc NAME remove [--out F]`, `nfc NAME read --out F` and `nfc NAME state`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `set NAME KEY=VALUE...`; `record NAME [FILE] [--stop] [--screens S] [--every N] [--no-audio]`; `backtrace NAME [--tid T] [--limit N]`; `back NAME FRAMES`; `textures NAME [FILE]`; `depth NAME [FILE]`; `calls NAME [--last N]`; `draws NAME`; `stems NAME DIR [--frames N]`; `status NAME`; `copy-sd NAME REL DEST`; `last
 NAME`; `stop NAME [--keep]`; `list [--all]`; `clean [--all] [--older-than H]`; and `recipe`, which section 10a
@@ -1541,6 +1541,8 @@ with Emulator("build/app.3dsx", "work", home="hold", after_end="stay") as emu:
     print([e.kind for e in r.events], emu.suspended, emu.running.state)   # ['suspend'] True suspended
     emu.resume_app()
 ```
+`Rewind(debug=True)` (section 12x) sets `after_end="stay"` itself.
+
 
 ## 11. Stock core and our core
 
@@ -1674,6 +1676,8 @@ All of this needs core lazpy.4 (the stock core and older cores raise `NeedsLazpy
 - CLI: `run --break`, `--watchpoint`, `--home`, `--exact-watch` (section 2a). The live verbs are in section 2b.
 - Example: `examples/debug_break.py` (a breakpoint, `regs`, `step`, then a write watch on the test app).
 - An emulator run is not a hardware pass.
+- With `Rewind(debug=True)` (section 12x) your stops, steps and register writes are part of a history that can be replayed:
+  `emu.past.stop()` goes back to an earlier one.
 
 ## 12e. Camera
 
@@ -2216,6 +2220,8 @@ with Emulator("app.3dsx", "runs/back", rewind=Rewind(every=120)) as emu:
   If a load fails after the SD folder was emptied, the emulator is closed and the SD folder is incomplete: the point
   files are **kept** in `<workdir>/rewind`. Copy the named point (with its `.sd` and `.meta`) out before the next boot
   with `rewind=` in that workdir; `Emulator(state=...)` can boot it.
+- **`Rewind(debug=True)`** (section 12x) keeps the whole history and checks every replay. A plain `Rewind()` checks
+  nothing: with `times=cpu` a replay there may differ by cycles.
 
 ## 12o. System controls
 
@@ -2649,6 +2655,62 @@ What it does not say:
 - A module loaded at run time is not in the `.elf`; its code shows only in `outside()`.
 - A change in data, timing or memory layout is not seen. Run the full suite before a release; that also marks the table
   again.
+
+## 12x. What already happened (backwards debugging)
+
+`Emulator(rewind=Rewind(debug=True))` keeps, beside the points of section 12n, one ordered history: every run part,
+stop, step, breakpoint and watch change, memory and register write, input change, crash and fault. `emu.past` replays it
+and answers questions about the past. Nothing changes for an emulator without `debug=True`.
+
+```python
+from libazahar import Emulator, Rewind
+
+with Emulator("app.3dsx", "runs/past", elf="app.elf", rewind=Rewind(every=120, debug=True)) as emu:
+    emu.run(600)
+    change = emu.past.changed("score")          # who wrote it last
+    print(change.frame, change.function, change.pc, change.sure)
+```
+
+| Python | Live (start with `--rewind EVERY,KEEP,MB --past`) | What it answers |
+|---|---|---|
+| `emu.past.changed(addr, length=4, go=False)` | `live past NAME changed ADDR [--length N] [--go]` | the write that last changed those bytes, as a `Change` |
+| `emu.past.fault()` | `live past NAME fault` | the first access to memory that is not there, as a `PastFault`; None when there is none |
+| `emu.past.stop(n=1)` | `live past NAME stop [N]` | goes back to your own n-th stop or step before this place; returns the frame |
+| `emu.back(n)` | `live back NAME n` | goes back `n` frames, also after a crash |
+
+- **`changed()`** judges "changed" by the value at the end of each frame: a value written and written back inside one
+  frame is no change. It finds the frame F of the last change, replays F with an exact write watch and reports the
+  writing instruction (`pc`, `function`, `thread`, `stack`) of the last hit. `hits` counts the writes in frame F (at most
+  64), and `sure` is True only for one write, at an exact instruction, whose value is still the value now. `by` is
+  `"store"`, `"script"` (your own `memory.write`), `"none"` (no change in what is kept; `frame` is the oldest frame
+  looked at) or `"unseen"`. `go=True` leaves the guest at that write and forgets what came after.
+- **Ways of writing that are not seen** (`by="unseen"`): a system call of another process, a file or socket read done
+  later, a second address of the same memory, the GPU and the DSP. A system call of the writing thread is put down to
+  that thread, and an exclusive store (`LDREX`/`STREX`) is reported after the instruction: both are never `sure`.
+- **`fault()`** gives frame, address, kind (`load` or `store`), size and the pc of the block of code that faulted
+  (`pc_exact` is False).
+- **`stop(n)`** undoes a step taken too far; after a crash it is your last stop before it.
+- **After a crash** the run returns `app_crashed` (`debug=True` sets `after_end="stay"`), and all of the above and
+  `back()` work from there. `debug=True` also sets `exact_watch=True`, whatever was given for both.
+- **How far back:** to the oldest point kept (`rewind_range`), and never past a break of section 12n: your own
+  `load_state`, `reset`, injected code, an SD file changed between runs. The error says why. `step` and `set_reg`, which
+  end plain rewind's reach, are part of the history here.
+- **The check.** Every replay is compared with the run: busy time and guest clock every 10 frames and at each stop, and at
+  the end of each stretch a fingerprint of the guest memory, the registers of every thread and the clock. A replay that
+  went another way raises `StateError` ("the replay went another way between frame A and B: ...") after one more try;
+  the guest then stands where it stood, or, if it could not be put back, at the last frame that was still equal (the text
+  says which). Likely causes are in section 10a. **Not compared:** GPU and DSP state inside the emulator, sound,
+  pictures, the SD folder.
+- **A run differs a little from a plain run.** Each point is loaded again right after it is saved, so that the run goes on
+  the same way its replays do. Compare runs with `debug=True` with each other, not with plain runs.
+- **Going on** after `stop()` or `go=True` is allowed. A place in the middle of a block of code has not counted that
+  block's cycles yet, so the run that follows may differ by a few cycles from the one you came from.
+- **Refused** (`ArgumentError`): `times="cpu"` (waits are fixed when code is translated, and a replay translates it
+  again), the interpreter, `mic=`, and on Windows `sd_links=`; with `rewind=`, also `Wireless`.
+  `times=` with `sd`, `draw` or `calls` is allowed.
+- **A crash chain by hand:** `fault()` gives the bad address; read the register that held it, and ask `changed()` about the
+  place it was loaded from; then again about that one's source (`examples/past.py`).
+{{TIMES}}- An emulator run is not a hardware pass.
 
 ## 12. The Gen3D mapping
 

@@ -27,7 +27,7 @@ from multiprocessing.connection import AuthenticationError, Client, answer_chall
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import _appfile, _cfg, _links, _live_sd, _paths, _slots
+from . import _appfile, _cfg, _links, _live_sd, _past, _paths, _slots
 from . import elf as _elf
 from ._live_proto import (CAMERA_DIR, LAST_FAILED_MARK, LAST_REFUSED, LIVE_PROTOCOL, NFC_DIR, copy_name,
                           require as _require_protocol, restart_message, folder_digest)
@@ -234,7 +234,7 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
           keyboard_text: Optional[str] = None, stereo: bool = False, mic: Any = None,
           home: Any = False, exact_watch: bool = False, camera: Any = None, username: Optional[str] = None,
           birthday: Optional[Tuple[int, int]] = None, patch: Any = None, mods: Any = None,
-          rewind: Any = None, fixed_ids: bool = False, leave_links_out: bool = False,
+          rewind: Any = None, past: bool = False, fixed_ids: bool = False, leave_links_out: bool = False,
           model: Optional[str] = None, keep: bool = False, installed: Sequence[Any] = (), after_end: str = "close",
           net: str = "on", app_memory: Optional[int] = None, speedup: bool = False, strict: bool = False,
           times: Optional[str] = None) -> "LiveSession":
@@ -309,6 +309,10 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     _check_user(username, birthday, keyboard_text, state)
     patch_src = _check_patch(patch)
     rewind_args = _check_rewind(rewind, mic)
+    if past and rewind_args is None:
+        raise ArgumentError("past needs rewind: live start --rewind EVERY,KEEP,MB --past")
+    if past:
+        _past.check_boot(times_of(times), {}, sd_links)
     if fixed_ids and state is not None:
         raise ArgumentError("--fixed-ids does not go with --state: the state has its own ids")
     if leave_links_out:
@@ -348,7 +352,7 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
                   "username": username, "birthday": list(birthday) if birthday is not None else None,
                   "patch": str(folder / PATCH_COPY) if patch_src else None,
                   "mods": str(mods_dir) if mods_dir else None,
-                  "mods_sha256": folder_digest(mods_dir) if mods_dir else None, "rewind": rewind_args,
+                  "mods_sha256": folder_digest(mods_dir) if mods_dir else None, "rewind": rewind_args, "past": bool(past),
                   "fixed_ids": bool(fixed_ids), "leave_links_out": bool(leave_links_out), "model": model,
                   "keep_alive": bool(keep), "installed": [str(p) for p in titles], "speedup": speedup, "strict": strict,
                   "times": times}
@@ -379,7 +383,7 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
                [(13, "--keep")] * bool(keep) + [(13, "--installed")] * bool(installed) + \
                [(13, "--stay")] * (after_end == "stay") + [(13, "--home hold")] * (home == "hold") + \
                [(13, "--net")] * (net != "on") + [(13, "--app-memory")] * (app_memory is not None) + \
-               [(14, "--speedup")] * speedup + [(14, "--strict")] * strict + [(14, "--times")] * (times is not None)
+               [(15, "--past")] * bool(past) + [(14, "--speedup")] * speedup + [(14, "--strict")] * strict + [(14, "--times")] * (times is not None)
     if old_keys and wait:
         try:
             for needed, what in old_keys:                        # a holder of older code ignores these keys: say so
@@ -1134,6 +1138,28 @@ class LiveSession:
     def _back_reply(self, frames: int) -> Dict[str, Any]:
         return self._new_op("back", {"frames": frames}, "back", needed=9)
 
+    def past_changed(self, target: Union[int, str], length: int = 4, *, go: bool = False) -> Dict[str, Any]:
+        """``emu.past.changed()`` in the session: the reply's ``found`` has the fields of ``Change`` (``old`` and ``new``
+        as hex). ``go=True`` stays at the write, as ``back`` does. The session needs ``past``. Protocol 15."""
+        reply = self._past_reply("changed", target=target, length=length, go=go)
+        _raise_for_error(reply)
+        return reply
+
+    def past_fault(self) -> Dict[str, Any]:
+        """``emu.past.fault()``: the reply's ``fault`` is the first bad access, or None. Protocol 15."""
+        reply = self._past_reply("fault")
+        _raise_for_error(reply)
+        return reply
+
+    def past_stop(self, n: int = 1) -> Dict[str, Any]:
+        """``emu.past.stop(n)``: back to your own n-th stop or step before this place. Protocol 15."""
+        reply = self._past_reply("stop", n=n)
+        _raise_for_error(reply)
+        return reply
+
+    def _past_reply(self, what: str, **args: Any) -> Dict[str, Any]:
+        return self._new_op("past", {"what": what, **args}, "past", needed=15)
+
     def backtrace(self, tid: Optional[int] = None, *, limit: int = 64) -> Tuple[Frame, ...]:
         """The calls that led to where thread ``tid`` is now, innermost first (``Emulator.backtrace``). Protocol 9."""
         reply = self._backtrace_reply(tid, limit)
@@ -1546,6 +1572,25 @@ def _nfc_verb(session: LiveSession, args: argparse.Namespace) -> Dict[str, Any]:
     return {**reply, "out": str(out)}
 
 
+def _past_verb(session: "LiveSession", args: argparse.Namespace) -> Dict[str, Any]:
+    """``live past NAME changed ADDR | fault | stop [N]``."""
+    if args.what == "changed":
+        if args.arg is None:
+            raise ArgumentError("past changed takes ADDR: NAME[+OFFSET] or a 0x address")
+        return session._past_reply("changed", target=args.arg, length=args.length, go=args.go)
+    if args.length != 4 or args.go:
+        raise ArgumentError("--length and --go go with past changed")
+    if args.what == "fault":
+        if args.arg is not None:
+            raise ArgumentError("past fault takes no argument")
+        return session._past_reply("fault")
+    try:
+        n = 1 if args.arg is None else int(args.arg)
+    except ValueError:
+        raise ArgumentError(f"past stop takes a number, got {args.arg!r}") from None
+    return session._past_reply("stop", n=n)
+
+
 def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
     """Run one verb and return its reply dict (with ``exit_code``)."""
     verb = args.verb
@@ -1559,7 +1604,7 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
                         keyboard_text=args.keyboard_text, stereo=args.stereo, mic=args.mic, home=args.home,
                         exact_watch=args.exact_watch, camera=camera_map(args.camera) or None, username=args.username,
                         birthday=parse_birthday(args.birthday), patch=args.patch, mods=args.mods,
-                        rewind=_parse_rewind(args.rewind), fixed_ids=args.fixed_ids,
+                        rewind=_parse_rewind(args.rewind), past=args.past, fixed_ids=args.fixed_ids,
                         leave_links_out=args.leave_links_out, model=args.model, keep=args.keep, installed=args.installed,
                         after_end="stay" if args.stay else "close", net=args.net, app_memory=args.app_memory,
                         speedup=args.speedup, strict=args.strict, times=args.times)
@@ -1625,6 +1670,8 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
         return session._record_reply(args.file, args.screens, args.every, not args.no_audio)
     if verb == "back":
         return session._back_reply(args.frames)
+    if verb == "past":
+        return _past_verb(session, args)
     if verb == "backtrace":
         return session._backtrace_reply(args.tid, args.limit)
     if verb in ("textures", "depth"):
@@ -1782,6 +1829,8 @@ def add_parser(sub: Any) -> None:
                         "(repeatable; protocol 13)")
     p.add_argument("--rewind", nargs="?", const="", metavar="EVERY,KEEP,MB",
                    help="save points so that live back can go back; bare for Emulator's defaults (protocol 9)")
+    p.add_argument("--past", action="store_true",
+                   help="keep the history too, so that live past can say what already happened (needs --rewind; protocol 15)")
     p = verb("wait", "wait until a session is ready")
     p.add_argument("--timeout", type=float, metavar="S", help="give up after S seconds (exit 12)")
     p = verb("do", "run steps: press A 6; hold B 30; wait 10; touch 100 80; shot (docs/USING.md 2b)")
@@ -1836,6 +1885,11 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--limit", type=int, default=64, metavar="N", help="at most N calls (default 64)")
     p = verb("back", "go back FRAMES frames; the recipe forgets what came after (needs start --rewind; protocol 9)")
     p.add_argument("frames", type=int, metavar="FRAMES")
+    p = verb("past", "what already happened: changed ADDR, fault, or stop [N] (needs start --past; protocol 15)")
+    p.add_argument("what", choices=("changed", "fault", "stop"))
+    p.add_argument("arg", nargs="?", metavar="ADDR|N", help="changed: NAME[+OFFSET] or 0x address; stop: which one (1)")
+    p.add_argument("--length", type=int, default=4, metavar="N", help="changed: how many bytes (default 4)")
+    p.add_argument("--go", action="store_true", help="changed: stay at the write; the recipe forgets what came after")
     p = verb("textures", "save the frame's textures as one PNG (needs set textures=on, then a frame; protocol 9)")
     p.add_argument("file", nargs="?", metavar="FILE", help="the PNG (default: beside the shots)")
     p = verb("depth", "save the frame's depth target as a grey PNG (needs set textures=on, then a frame; protocol 9)")

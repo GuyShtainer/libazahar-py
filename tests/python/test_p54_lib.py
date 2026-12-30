@@ -104,7 +104,7 @@ def test_l1_l3_live_start_keeps_the_settings_and_the_recipe_names_them(box: Any,
     assert cli(capsys, "live", "start", "s", str(box.app), *flags, "sd")[0] == 0
     try:
         config = json.loads((box.root / "s" / "session.json").read_text())
-        assert (config["speedup"], config["strict"], config["times"], config["protocol"]) == (True, True, "sd", 14)
+        assert (config["speedup"], config["strict"], config["times"], config["protocol"]) == (True, True, "sd", 15)
         live.attach("s").do("wait 1")
         argv = reply_of(capsys, "recipe", "s")["command"]
     finally:
