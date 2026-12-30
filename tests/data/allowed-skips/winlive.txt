@@ -92,3 +92,12 @@ test_p53_core2_home.py::test_a_held_home_stands_and_resumes => ^needs_core: .*te
 test_p53_lib_w2_live.py::test_c7_set_net_on_the_loopback_server => ^needs_core: .*testapp-connect\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names connect_app
 test_p53_lib_w2_live.py::test_c7_net_loopback_refuses_the_lan => ^needs_core: .*testapp-connect\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names connect_app
 test_p53_core2_home.py::test_home_in_a_program_without_video_memory_runs_on => ^needs_core: .*testapp-files\.cia is missing .*LAZ_OPTIONAL_INPUTS names files_app
+# phase 54 (1.17.0)
+test_p54_strict.py::* => ^needs_core: .*testapp\.elf is missing .*LAZ_OPTIONAL_INPUTS names source_app
+test_p54_sd.py::* => ^needs_core: .*testapp\.elf is missing .*LAZ_OPTIONAL_INPUTS names source_app
+test_p54_wakes.py::test_w1_a_timed_wait_that_is_signalled => ^needs_core: .*testapp\.elf is missing .*LAZ_OPTIONAL_INPUTS names source_app
+test_p54_wakes.py::test_w2_a_state_saved_inside_a_timed_wait_ends_it_right => ^needs_core: .*testapp\.elf is missing .*LAZ_OPTIONAL_INPUTS names source_app
+test_p54_wakes.py::test_w3_a_card_read_costs_what_it_read => ^needs_core: .*testapp\.elf is missing .*LAZ_OPTIONAL_INPUTS names source_app
+test_p54_lib.py::test_l4_a_live_session_with_the_settings_replays_to_the_same_words => ^needs_core: .*testapp\.elf is missing .*LAZ_OPTIONAL_INPUTS names source_app
+test_p54_wakes.py::test_w4_a_large_romfs_read_takes_the_same_ticks_twice => ^needs_core: .*testapp-files\.cia is missing .*LAZ_OPTIONAL_INPUTS names files_app
+test_state_cores_live.py::test_p54_a_lazpy10_state_loads_on_lazpy11 => ^needs a lazpy\.10 state, which the repository does not hold
