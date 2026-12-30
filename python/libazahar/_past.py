@@ -28,6 +28,7 @@ if TYPE_CHECKING:
 
 NOTE_EVERY = 10             # frames between two notes of the guest clock and the busy counts
 MB = 1 << 20
+_STORE = 128            # the most one instruction stores (VSTM of 16 doubles)
 MAX_HITS = 64               # the most writes of one frame that get a stack
 _FRAME_IGNORED = 0          # the frame word of a set_input record, which the host does not read
 _DEBUG_STOPS = (_abi.AZH_STOP_BREAKPOINT, _abi.AZH_STOP_WATCHPOINT, _abi.AZH_STOP_THREAD_SWITCH)
@@ -616,6 +617,16 @@ class Walk:
             raise Diverged(self.agreed, self.emu.frame_total, what)
 
 
+def _below(emu: Any) -> dict:
+    """At an exact watch stop: the bytes under the word it stopped at, as far down as one instruction's store can reach
+    in its page, with the stop's pc."""
+    stop = emu._stop
+    if stop is None or stop.reason != "watchpoint" or not stop.pc_exact:
+        return {}
+    low = max(stop.addr - _STORE, stop.addr & ~0xFFF)
+    return {"below": (stop.pc, low, emu.memory.read(low, stop.addr - low))} if stop.addr > low else {}
+
+
 def differs(expected: dict, found: dict) -> Optional[str]:
     """The first difference of two fingerprints in words, or None."""
     if sorted(expected["memory"]) != sorted(found["memory"]):
@@ -684,7 +695,8 @@ class Past:
         now_print: Optional[dict] = None
         try:
             if here is None:                                    # no point can be saved here
-                now_print = Walk(r, r.ring.points[-1]).fingerprint()
+                below = _below(emu)                             # read before anything is loaded
+                now_print = {**Walk(r, r.ring.points[-1]).fingerprint(), **below}
             index = len(r.ring.points) - (1 if here is None else 2)
             answer = None
             while answer is None and index >= 0:

@@ -324,6 +324,9 @@ def _unpacked(state: bytes) -> bytes:
     return state[:32] + state[40:256] + zstd.ZstdDecompressor().decompress(state[256:])
 
 
+_END = b"libazahar B7: the end of guest memory"
+
+
 def _plain(host_paths: Any, core: Path, folder: Path) -> Tuple[Any, ...]:
     """Counting never started, the debugger in ordinary use: cycles of every frame, each stop, and a saved state."""
     with boot(host_paths, core, folder, frames=100, bp=2, watch=1) as emu:
@@ -339,10 +342,16 @@ def _plain(host_paths: Any, core: Path, folder: Path) -> Tuple[Any, ...]:
         emu.watchpoints.clear()
         emu.run(30)
         counts.append((emu.frame_total, emu.cycles))
+        # DSP memory is the last block of guest memory a state holds: a mark at its end says where the blocks end
+        dsp = next(d for d in emu.memory.domains() if d.name.startswith("dsp"))
+        emu.memory.write(dsp.base + dsp.size - len(_END), _END)
         emu.save_state(folder / "state")
         state = (folder / "state").read_bytes()
     shutil.rmtree(folder)  # the next core runs in the same folder: the state holds the paths of the run
-    return counts, _unpacked(state)
+    state = _unpacked(state)
+    end = state.rfind(_END)
+    assert end >= 0 and len(state) - end < 4 << 20, (end, len(state))
+    return counts, state[:end + len(_END)]
 
 
 def _seconds(host_paths: Any, core: Path, folder: Path) -> float:
@@ -354,7 +363,9 @@ def _seconds(host_paths: Any, core: Path, folder: Path) -> float:
 
 
 def test_b7_off_means_off(host_paths, lazpy_core: Path, workdir: Path):
-    """Against the core before patch 0074 (LAZ_OLD_CORE): run it alone, the times are host times."""
+    """Against the core before patch 0074 (LAZ_OLD_CORE): run it alone, the times are host times. A state is compared
+    up to the end of the guest memory in it. What follows holds bytes the core never sets: leftovers of the host
+    process, so that lazpy.12 differs there from itself."""
     old = os.environ.get("LAZ_OLD_CORE")
     if not old:
         pytest.skip("LAZ_OLD_CORE names no core to compare with")

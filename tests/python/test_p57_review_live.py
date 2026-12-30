@@ -322,3 +322,131 @@ def test_an_older_writer_is_not_named_for_the_other_word(host_paths, lazpy_core,
         emu.past.last(thrice, go=True)
         found = emu.past.last(pair + 4, go=False)
         assert (found.reason, found.frame) == ("watchpoint", 127)
+
+
+def code(*numbers: int) -> bytes:
+    return b"".join(word(n) for n in numbers)
+
+
+# written over origin_frame + 0x88, the first register load is the address of the pair's page in every one of them
+ALT = code(0xE59F3280, 0xE2052001, 0xE0833102, 0xE583502C, 0xEAFFFFE0)     # one str, to pair[0] and pair[1] by turns
+EACH = code(0xE59F3280, 0xE283002C, 0xE1A02005, 0xE8800024, 0xE2051001, 0xE0831101, 0xE5815014, 0xEAFFFFDD)
+LOOP = code(0xE59F3280, 0xE283002C, 0xE3A01002, 0xE4805004, 0xE2511001, 0x1AFFFFFC, 0xEAFFFFDE)  # one str, twice a frame
+# a stm of two words, one word further every other frame
+SHIFT = code(0xE59F3280, 0xE2051001, 0xE0833101, 0xE283002C, 0xE1A02005, 0xE8800024, 0xEAFFFFDE)
+
+
+def test_the_stop_of_an_earlier_frame_is_not_taken_for_this_one(host_paths, lazpy_core, tmp_path: Path) -> None:
+    """R5: the same str writes pair[0] in one frame and pair[1] in the next, and both stops have the same number."""
+    pair = sym("origin_pair")
+    with boot(host_paths, lazpy_core, tmp_path, 100, origin=1000) as emu:
+        emu.memory.write(sym("origin_frame") + 0x88, ALT)
+        emu.run(20)
+        first = emu.past.last(pair, go=True)
+        run_to(emu, first.frame + 1)
+        emu.past.last(pair + 4, go=True)
+        emu.run(1)
+        for go in (False, True):
+            asked = emu.past.last(pair, go=go)
+            assert (asked.reason, asked.frame) == ("watchpoint", first.frame), (go, asked)
+
+
+def test_an_earlier_store_that_covers_the_stop_is_not_taken_for_it(host_paths, lazpy_core, tmp_path: Path) -> None:
+    """R5, the core's part: the earlier stm covers the word the later one stopped at, and is listed nowhere when that
+    one is run again, so only the core can say that its kept row is old."""
+    pair = sym("origin_pair")
+    with boot(host_paths, lazpy_core, tmp_path, 100, origin=1000) as emu:
+        emu.memory.write(sym("origin_frame") + 0x88, SHIFT)
+        emu.run(20)
+        first = emu.past.last(pair, go=True)        # writes pair[0] and pair[1]
+        emu.watchpoints.add(pair + 4, 4, "w")       # so that the earlier row, run again, holds both words
+        run_to(emu, first.frame + 1)
+        second = emu.past.last(pair + 4, go=True)   # writes pair[1] and pair[2]
+        assert second.frame == first.frame + 1, (first, second)
+        emu.watchpoints.clear()
+        emu.run(1)
+        for go in (False, True):
+            asked = emu.past.last(pair, go=go)
+            assert (asked.reason, asked.frame) == ("watchpoint", first.frame), (go, asked)
+
+
+@pytest.mark.parametrize("case", ["turns", "loop"])
+def test_another_word_of_the_same_store_instruction(host_paths, lazpy_core, tmp_path: Path, case: str) -> None:
+    """R8: your own watch on one word stopped the run; the word asked for is written by the same instruction."""
+    pair = sym("origin_pair")
+    with boot(host_paths, lazpy_core, tmp_path, 100, origin=1000) as emu:
+        emu.memory.write(sym("origin_frame") + 0x88, EACH if case == "turns" else LOOP)
+        emu.run(12)
+        if case == "turns":
+            asked, watched = pair - 0x18, pair - 0x14
+            if emu.past.last(asked).frame == emu.frame_total:
+                emu.run(1)                          # the next frame writes `asked`, the one after it `watched`
+        else:
+            asked, watched = pair, pair + 4
+        start = emu.frame_total
+        emu.watchpoints.add(watched, 4, "w")
+        assert emu.run(5).stopped_by == "watchpoint"
+        emu.watchpoints.clear()
+        for go in (False, True):
+            place = emu.past.last(asked, go=go)
+            assert (place.reason, place.frame, place.addr) == ("watchpoint", start + 1, asked), (go, place)
+
+
+STORES = {"strd": 0xE1C020F0, "vstm": 0xEC800B02, "ldm": 0xE890000C, "ldrd": 0xE1C020D0}
+
+
+@pytest.mark.parametrize("op,own", [("strd", 4), ("vstm", None), ("ldm", None), ("ldrd", 4)])
+def test_both_words_of_an_instruction_that_was_stopped_inside(host_paths, lazpy_core, tmp_path: Path, op: str,
+                                                              own) -> None:
+    pair, thrice = sym("origin_pair"), sym("origin_thrice")
+    kind = "r" if op.startswith("l") else "w"
+    with boot(host_paths, lazpy_core, tmp_path, 100, origin=130) as emu:
+        emu.memory.write(sym("origin_frame") + 0x2BC, code(STORES[op]))
+        emu.run(10)
+        if own is None:
+            emu.run(19)
+            emu.past.last(pair, kind=kind, go=True)
+            run_to(emu, 129)
+        else:
+            emu.watchpoints.add(pair + own, 4, kind)
+            assert emu.run(40).stopped_by == "watchpoint"
+            emu.run(3)
+        emu.past.last(thrice, go=True)
+        for offset in (0, 4):
+            place = emu.past.last(pair + offset, kind=kind, go=False)
+            assert (place.reason, place.frame) == ("watchpoint", 127), (offset, place)
+
+
+def test_the_first_word_is_asked_while_standing_inside_its_store(host_paths, lazpy_core, tmp_path: Path) -> None:
+    """R6: the stm stopped for its second word, so the first one is written; the walk that asks for the first stops
+    before it. Those bytes are no difference; a byte changed behind the history still is one."""
+    pair = sym("origin_pair")
+    with boot(host_paths, lazpy_core, tmp_path, 100, origin=1000) as emu:
+        emu.memory.write(sym("origin_frame") + 0x88, EACH)
+        emu.run(8)
+        emu.watchpoints.add(pair + 4, 4, "w")
+        assert emu.run(3).stopped_by == "watchpoint"
+        emu.watchpoints.clear()
+        frame, words = emu.frame_total, (value(emu, pair), value(emu, pair + 4))
+        place = emu.past.last(pair, go=False)
+        assert (place.reason, place.frame) == ("watchpoint", frame), place       # the store you stand in is not past
+        assert (value(emu, pair), value(emu, pair + 4)) == words
+        emu.past._r.recorder.quiet = True
+        emu.memory.write(pair - 4, b"\x5a")         # a byte below the store, changed behind the history
+        emu.past._r.recorder.quiet = False
+        with pytest.raises(StateError, match="memory differs"):
+            emu.past.last(pair, go=False)
+
+
+@pytest.mark.parametrize("loads", [60, 100, 200])
+def test_step_back_far_inside_a_block(host_paths, lazpy_core, tmp_path: Path, loads: int) -> None:
+    """R7: the stop counts from the start of its block, a walk counts every instruction."""
+    pair, at = sym("origin_pair"), sym("origin_frame") + 0x88
+    body = [0xE89D50CF] * loads + [0xE59F3004, 0xE583502C, 0, pair - 0x2C]     # ldm sp x loads; ldr r3; str; b; =page
+    back = (sym("origin_frame") + 0x20 - (at + 4 * (loads + 2) + 8)) // 4
+    body[loads + 2] = 0xEA000000 | (back & 0xFFFFFF)
+    with boot(host_paths, lazpy_core, tmp_path, 100, origin=1000) as emu:
+        emu.memory.write(at, code(*body))
+        emu.run(8)
+        place = emu.past.last(pair, go=True)
+        assert emu.past.step().pc == place.pc - 4
