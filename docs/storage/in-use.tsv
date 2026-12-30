@@ -112,3 +112,5 @@ runs/p57/devcore-k	laz-5700: lane K's core build, needed for the freeze	2026-12-
 .claude/worktrees/57-k	laz-5700: lane K's branch	2026-12-30	joined into 54-int
 runs/p57/57-l2	laz-5700: lane L2's logs and red proofs	2026-12-30	phase 57 is closed
 .claude/worktrees/57-l2	laz-5700: lane L2's branch	2026-12-30	joined into 54-int
+runs/p57/57-j	laz-5700: checks of the joined part 2	2026-12-30	phase 57 is closed
+.claude/worktrees/57-j	laz-5700: part 2 joined	2026-12-30	merged for 1.18.0 or later
