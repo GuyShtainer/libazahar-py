@@ -51,6 +51,8 @@ so a test can pass here and fail there. This phase takes those away, and offers 
   in error on both models (runs/p54/int/final.out). Not run again: the rest of the suite (2453 passed on the first lazpy.11).
 - Drawing against the consoles, wait of the program included: 8 of 66 rows are over 15 % off. A clear and 1,000 triangles at 804 MHz are 16 to 18 % short, always by 0.10 to 0.19 ms whatever is drawn; the
   graphics chip's own rows are within 8.2 %. 1 MB fills are 6 to 24 % long, a copy to normal memory up to 18 %. Not refitted.
-- NIGHT DECISION: the plan's stop rule (section 8: clear and triangle rows within 15 %) does not say which row. Taken: the graphics chip's own row, so `draw` stays in, off by default, with these numbers in the
+- Night choice, switched by Guy on 2026-12-30 (next line but one): the plan's stop rule (section 8: clear and triangle rows within 15 %) does not say which row. Taken: the graphics chip's own row, so `draw` stays in, off by default, with these numbers in the
   guide and the notes. By the other row it would fail at 804 MHz. To flip: take out 0062, 0063 and the word `draw`, and build again.
-- Left: the Windows and Linux rows of the plan (they need GitHub's builds, so a push), the version commit after 1.16.0 is public.
+- 2026-12-30 07:10 Guy answered the good-morning card, relayed by the session that runs the round: "Take it out of 1.17.0" (the option's text: "The setting waits until the times are closer."). The drawing times go to 1.18.0 (laz-5600).
+  Not done yet, because Guy also said to start nothing until he is back here; brief runs/p55/briefs/D.md. The core of 03b16265990a7da6 is then no longer the one to release.
+- Left: the removal above, the Windows and Linux rows of the plan (they need GitHub's builds, so a push), the version commit after 1.16.0 is public.

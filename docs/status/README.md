@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-30 07:04
+asof: 2026-12-30 07:10
 ---
 # libazahar-py status: read this first
 
@@ -8,13 +8,13 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 ## Now
 - v1.15.0 is published on GitHub: which functions and files a test reached, how busy each processor core is, the New 3DS's fast mode, and fixes for three crashes of the emulator core. It has files for the Mac, Windows and Linux x86-64.
 - 1.16.0, the practice console, is ready on the Mac and not released: its branch is not pushed yet, and the Windows and Linux builds need that.
-- 1.17.0, closer to a real console, is done and checked on the Mac and not released; it follows 1.16.0. Its limits and times were set from measurements on an Old and a New 3DS.
+- 1.17.0, closer to a real console, is done on the Mac and not released; its drawing times come out first and wait for 1.18.0. It follows 1.16.0. Its limits and times were set from measurements on an Old and a New 3DS.
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
 
 ## Next
 - 1.16.0, the practice console: ready on the Mac; its branch must be pushed for the Windows and Linux builds, then the last checks and the release (laz-5500).
-- 1.17.0, closer to a real console: refusals, SD card and drawing times, done and checked on the Mac; it follows 1.16.0 (laz-5400).
-- After that, part two: time per drawn pixel, processor costs, hand-overs between threads; being planned (laz-5600).
+- 1.17.0, closer to a real console: refusals and SD card times; the drawing times are to be taken out, then it follows 1.16.0 (laz-5400).
+- After that, part two: drawing times, time per drawn pixel, processor costs, hand-overs between threads; being planned (laz-5600).
 - pip install from PyPI: needs a clean legal audit and Guy's accounts (laz-4300).
 
 ## Features
