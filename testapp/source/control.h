@@ -54,6 +54,8 @@ typedef struct {
     uint32_t bigdraw;      // bigdraw=1|2, 0 = off: every frame one heavy draw, or 100 (pixels.c); turns draw=3d off
     uint32_t cycles;       // cycles=1: at boot, the ticks of seven loops (cycles.c)
     uint32_t handover;     // handover=1: at boot, the ticks of system calls and round trips (handover.c)
+    uint32_t origin;       // origin=F, 0 = off: writes of known kinds on frames F-8..F, a fatal error at F+1 (origin.c)
+    uint32_t rewrite;      // rewrite=1: every frame the app writes a small function into its heap and calls it
     uint32_t error_count;  // number of bad lines (recorded in error_line)
     uint32_t error_line[LAZ_CONTROL_MAX_LINES + 1];  // 1-based line numbers
 } laz_control;
@@ -69,7 +71,7 @@ uint32_t control_parse(const char *text, uint32_t len, laz_control *ctl);
 // The `ctl` of the last control_parse, NULL before the first: hooks.c reads the keys main.c does not hand it.
 const laz_control *control_last(void);
 
-// The enabled hook keys of `ctl` as a comma list in fixed order (cheatword,kbd,motion,stereo,mic,home,bp,watch,sys,sys_refuse,sys_allow_at,cube,view,busy,badcall,hang,rooms,load,fast,abort,undef,spin,uploads,irrst,jump,limits,core1,svcinfo,sdtime,gputime,wakes,mix,pixels,bigdraw,cycles,handover) into buf;
+// The enabled hook keys of `ctl` as a comma list in fixed order (cheatword,kbd,motion,stereo,mic,home,bp,watch,sys,sys_refuse,sys_allow_at,cube,view,busy,badcall,hang,rooms,load,fast,abort,undef,spin,uploads,irrst,jump,limits,core1,svcinfo,sdtime,gputime,wakes,mix,pixels,bigdraw,cycles,handover,origin,rewrite) into buf;
 // "" when none. Returns the length, or 0 when buf is NULL or cap is too small (buf then holds "" if cap > 0).
 uint32_t control_hooks(const laz_control *ctl, char *buf, uint32_t cap);
 

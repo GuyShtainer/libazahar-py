@@ -41,6 +41,8 @@ Keys that fail on purpose or add load (they need no other key; without them the 
 - `spin=F` (1..1000000): `spin frame=F`, then the main thread loops for ever in `spin_forever`; no further frame.
 - `uploads=N` (1..16): N textures of 512 x 512 RGBA8, every word rewritten and flushed each frame, each drawn 64 x 64 on the top screen. It turns `draw=3d` on. It is slow on purpose: an app frame takes more than one VBlank.
 - `jump=F:TITLEID` (16 hex digits): at frame F the log gets `jump frame=F`, the app asks APT to start that SD title (`APT_PrepareToDoApplicationJump` and `APT_DoApplicationJump`, so no HOME Menu is needed) and the system replaces it.
+- `origin=F` (F at least 10): writes of known kinds on the frames F-8 to F-1 (second mapping, system call, STREX, file read, STM and three stores, a bad pointer stored and copied), a read through that pointer at F, a fatal error at F+1 (`origin.c`; the words are global symbols `origin_*`).
+- `rewrite=1`: every frame a function is written into the heap, made visible to the processor and called.
 
 ## log.txt
 The first line is `start addr_global=0x... addr_heap=0x... size=32 mode=2d|3d break_at=N exit_at=N ready_at=N boot_frames=N hooks=a,b,...`: the addresses of the two copies of the frame record, its size, and the keys that are on beyond those four and `draw`.

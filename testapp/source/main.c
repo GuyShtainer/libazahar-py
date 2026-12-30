@@ -14,6 +14,7 @@
 #include "handover.h"
 #include "hooks.h"
 #include "laz_limits.h"
+#include "origin.h"
 #include "pixels.h"
 #include "record.h"
 #include "scene3d.h"
@@ -373,6 +374,9 @@ static void run_hooks(uint32_t f)
     }
     if ((g_ctl.home | g_ctl.bp | g_ctl.watch | g_ctl.sys) != 0) {
         hooks_frame(f, g_ctl.home, g_ctl.bp, g_ctl.watch);
+    }
+    if ((g_ctl.origin | g_ctl.rewrite) != 0) {
+        origin_frame(f, g_ctl.origin, g_ctl.rewrite);
     }
     if ((g_ctl.sys | g_ctl.sys_allow_at) != 0) {
         sys_frame(f, g_ctl.sys, g_ctl.sys_allow_at);
