@@ -14,6 +14,7 @@ The PE parts are plain Python (no objdump), so they run in CI and on the PC alik
 from __future__ import annotations
 
 import argparse
+import ctypes
 import hashlib
 import os
 import random
@@ -117,11 +118,38 @@ def ascii_strings(data: bytes, minlen: int = 4) -> list[str]:
     return [m.decode("ascii") for m in re.findall(rb"[\x20-\x7e]{%d,}" % minlen, data)]
 
 
+def suffixes(lines: list[str]) -> list[str]:
+    """Every version suffix (-lazpy.N) that stands in the core's text, once each."""
+    return sorted({m for line in lines for m in re.findall(r"-lazpy\.[0-9]+", line)})
+
+
+def suffix_split(lines: list[str], suffix: str) -> bool:
+    """GCC at -O3 stores a suffix of 9 characters (-lazpy.10) as an 8-byte constant and one byte in the code, so the text
+    holds only its first 8. True when just those stand there. That cannot tell lazpy.10 from lazpy.11: the load-test jobs
+    ask the loaded core (version_findings)."""
+    return len(suffix) > 8 and suffixes(lines) == [suffix[:8]]
+
+
+def version_findings(lib: ctypes.CDLL, repo: Path) -> list[str]:
+    """The version the loaded core reports itself, against core/PIN: exact."""
+    class Info(ctypes.Structure):
+        _fields_ = [("name", ctypes.c_char_p), ("version", ctypes.c_char_p), ("ext", ctypes.c_char_p),
+                    ("need_fullpath", ctypes.c_bool), ("block_extract", ctypes.c_bool)]
+    pin = g.read_kv(Path(repo) / "core" / "PIN")
+    want = f"{pin.get('AZAHAR_TAG', '?')}-lazpy.{pin.get('LAZPY_REV', '?')}"
+    info = Info()
+    lib.retro_get_system_info.argtypes, lib.retro_get_system_info.restype = [ctypes.POINTER(Info)], None
+    lib.retro_get_system_info(ctypes.byref(info))
+    got = (info.version or b"").decode("ascii", "replace")
+    print("core version", got)
+    return [] if got == want else [f"version: the core says {got!r}, want {want!r}"]
+
+
 def strings_findings(lines: list[str], version: str, suffix: str, prefix: str) -> list[str]:
     """The Linux build's twin of gate_f2._strings_findings. OpenSSL bakes its install prefix in (OPENSSLDIR and the like);
     only that exact prefix is allowed, with whatever quoting surrounds it; any other build path is a leak."""
     bad: list[str] = []
-    if not any(suffix in line for line in lines):    # PE: the compiler inlines the string, so no standalone line
+    if suffix not in suffixes(lines) and not suffix_split(lines, suffix):    # inlined in the code: no standalone line
         bad.append(f"strings: no line holding {suffix}")
     rest = [line.replace(prefix, "") if prefix else line for line in lines]
     for mark in LEAK_MARKS + ("/opt/lazpy",):
@@ -331,6 +359,10 @@ def plant_red(dll: Path) -> int:
         expect("strings: clean lines pass", not strings_findings(lines, version, suffix, prefix))
         for plant in ("ClCertA file missing, using default", "default_keys_enc", "C:/__w/x", "/home/u/x", "libressl 3", "/opt/lazpy/other"):
             expect(f"strings: planted {plant!r} flagged", bool(strings_findings(lines + [plant], version, suffix, prefix)))
+        for text, want, ok in (("-lazpy.10", "-lazpy.10", True), ("H-lazpy.1H", "-lazpy.10", True), ("-lazpy.9", "-lazpy.10", False),
+                               ("-lazpy.1", "-lazpy.2", False), ("-lazpy.90", "-lazpy.9", False), ("none", "-lazpy.10", False)):
+            found = strings_findings([text, "OpenSSL 3.6.5 7 Oct"], version, want, prefix)
+            expect(f"strings: {text!r} for {want} is {'taken' if ok else 'flagged'}", bool(found) != ok)
         expect("strings: the OpenSSL prefix itself is allowed", not strings_findings(lines + [f'OPENSSLDIR: "{prefix}/ssl"'], version, suffix, prefix))
         # PE machine
         mach, found = machine_findings(data)

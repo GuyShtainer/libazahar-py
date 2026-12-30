@@ -3,6 +3,7 @@
  * with dlopen(NULL)) are fake. The rows and messages are made up. Built by `make test-host` as build/test-appstop. */
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>

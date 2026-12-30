@@ -43,3 +43,10 @@ test_p30_states_live.py::* => ^needs a core with the fault switches on \(a dev b
 # as on the Windows PC (w7.txt): the runner has no GDB for the guest, and one case is the Mac's second run
 test_p22_live.py::* => ^no arm-none-eabi-gdb$
 test_p34_links_live.py::test_b3_the_app_writes_to_a_linked_file => ^the second run of the Mac: elsewhere
+
+# phase 53: a second core, saved states of the older core, makerom, and macOS's own tool are on the maintainer's machines only
+test_p53_core1.py::* => ^C1 reads the footprint with macOS|^C2 needs LAZ_REF_CORE$
+test_p53_core1_net.py::* => ^no LAN address$
+test_p53_core2_events.py::* => ^set LAZ_MAKEROM to makerom
+test_p53_core2_home.py::* => ^C3 needs LAZ_P53_STATES$|^C10 needs LAZ_REF_CORE$
+test_p53_lib_w2_live.py::* => ^no LAN address

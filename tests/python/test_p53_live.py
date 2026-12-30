@@ -191,6 +191,26 @@ def test_clean_one_session(box: Any, capsys: Any) -> None:
     assert not (box.root / "one").exists() and (box.root / "two").exists()
 
 
+def test_clean_waits_for_a_file_in_use_and_reports_only_what_is_gone(box: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    real, left = live.shutil.rmtree, [2]
+
+    def held(path: Any, *args: Any, **kwargs: Any) -> None:
+        if left[0]:
+            left[0] -= 1                     # as rmtree(ignore_errors=True) does with a file in use: nothing, silently
+            return
+        real(path, *args, **kwargs)
+
+    for name in ("one", "two"):
+        box.start(name).stop(keep=True)
+    monkeypatch.setattr(live.shutil, "rmtree", held)
+    monkeypatch.setattr(live, "REMOVE_WAIT_S", 5.0)
+    assert live.clean(all=True, name="one") == ["one"] and not (box.root / "one").exists()
+    left[0] = 10**6
+    monkeypatch.setattr(live, "REMOVE_WAIT_S", 0.1)
+    assert live.clean(all=True, name="two") == [] and (box.root / "two").exists()
+    left[0] = 0
+
+
 def test_help_and_guide(box: Any, capsys: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     assert "live,states,reached,hunt,compare,speed,guide}" in _cli.build_parser().format_usage().replace("\n", "").replace(" ", "")
     monkeypatch.setattr(_cli, "GUIDE", box.tmp / "AGENTS.md")

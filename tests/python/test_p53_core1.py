@@ -19,7 +19,6 @@ import pytest
 import testapp_log
 from libazahar import Emulator
 
-pytestmark = pytest.mark.slow
 
 REPO = Path(__file__).resolve().parents[2]
 APP = REPO / "build" / "testapp.3dsx"
@@ -28,8 +27,8 @@ LIMIT_MB = 1024
 BLOCK = 0x10000          # more than a host page on every system
 MARK = 0xA5A5A5A5
 
-if "lazpy" not in Path(CORE).name or not APP.is_file():
-    pytest.skip("needs LAZ_CORE (a lazpy core) and build/testapp.3dsx", allow_module_level=True)
+pytestmark = [pytest.mark.slow, pytest.mark.skipif("lazpy" not in Path(CORE).name or not APP.is_file(),
+                                                   reason="needs LAZ_CORE (a lazpy core) and build/testapp.3dsx")]
 
 
 @pytest.fixture(scope="module")
