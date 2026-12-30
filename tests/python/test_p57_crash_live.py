@@ -23,7 +23,7 @@ def test_a6_a_crash_is_a_place_to_go_back_from(host_paths, lazpy_core: Path, wor
         at_copy, copy_frame = emu.regs().pc, emu.frame_total
         crashed = emu.run(20)
         assert crashed.stopped_by == "app_crashed", crashed
-        where, frame = (crashed.crash.pc, crashed.crash.reason), emu.frame_total
+        where, frame = (crashed.crash.pc, crashed.crash.exception), emu.frame_total
 
         found = emu.past.changed("origin_ptr")                      # the bad pointer: who stored it
         print(found)
@@ -33,14 +33,14 @@ def test_a6_a_crash_is_a_place_to_go_back_from(host_paths, lazpy_core: Path, wor
         print(source)
         assert (source.by, source.sure) == ("store", True) and source.function.startswith("origin_store"), source
         assert source.frame == found.frame - 1 and source.new == found.new
-        assert emu.frame_total == frame and emu.regs() is not None
+        assert emu.frame_total == frame and emu.regs(1) is not None
 
         assert emu.past.stop() == copy_frame and emu.regs().pc == at_copy
         emu.back(5)
         emu.breakpoints.remove("origin_copy")
         again = emu.run(30)
         assert again.stopped_by == "app_crashed", again
-        assert (again.crash.pc, again.crash.reason) == where and emu.frame_total == frame
+        assert (again.crash.pc, again.crash.exception) == where and emu.frame_total == frame
 
 
 def test_a7_fault_names_the_frame_the_address_and_the_load(host_paths, lazpy_core: Path, workdir: Path):

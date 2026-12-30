@@ -23,7 +23,7 @@ def main() -> None:
     with Emulator(REPO / "build" / "testapp.3dsx", WORK / "run", sd_seed=WORK / "seed", fresh_sd=True,
                   elf=REPO / "build" / "testapp.elf", rewind=Rewind(every=20, debug=True)) as emu:
         result = emu.run(100)
-        print(f"frame {emu.frame_total}: {result.stopped_by}, {result.crash.reason if result.crash else ''}")
+        print(f"frame {emu.frame_total}: {result.stopped_by}, {result.crash.exception if result.crash else ''}")
         fault = emu.past.fault()
         assert fault is not None
         print(f"{fault.kind} of {fault.size} bytes at {fault.addr:#010x} in {fault.function}")
