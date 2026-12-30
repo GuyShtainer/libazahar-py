@@ -1110,3 +1110,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-30	backwards debugging: part 1 built	phase-57	a703caf401bf8f6da	sonnet	build	build	14:29	15:26	0.94	duration
 2026-12-30	backwards debugging: as-built review of part 1	phase-57	a7526ea71e4a31bde	opus	review	process	15:28	15:37	0.14	duration
 2026-12-30	backwards debugging joined, reviewed; trial builds of lazpy.12 pushed again	phase-57	main	opus	main	build	15:24	15:36	0.21	date
+2026-12-30	backwards debugging: fix round of part 1	phase-57	a703caf401bf8f6da	sonnet	build	build	15:34	15:52	0.31	duration
