@@ -78,6 +78,8 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0066-lazpy-l2-answer.patch` | with `citra_lazpy_strict` on a New 3DS at 804 MHz: `svcGetSystemInfo(0x10001)` answers "L2 cache on" at parameter 2 too, as a console did; no new export, no new field in a state |
 | `0067-lazpy-call-times.patch` | boot option `citra_lazpy_call_times` (off by default): SleepThread, SignalEvent, WaitSynchronization1 and GetSystemTick take a console's ticks; no new export, no new field in a state |
 | `0069-lazpy-cpu-waits.patch` | boot option `citra_lazpy_cpu_times` (off by default): an instruction waits for a result that is not ready yet, and the data memory barrier takes a console's time; no new export, no new field in a state |
+| `0070-lazpy-draw-order.patch` | the finished signals of drawing commands queue up: with a cost set, one is due that long after the last drawing signal still pending; no cost set, nothing changes; no new field in a state |
+| `0071-lazpy-draw-times.patch` | boot option `citra_lazpy_draw_times` (off by default): fills, screen copies, tiling copies and command lists take about a New 3DS's measured time, at both clocks; DMA and texture copies cost nothing; with it on, a timed wait that a Signal ends answers success (patch 0064's answer); no new export |
 
 The numbers 0024, 0033, 0036, 0052, 0062, 0063 and 0068 are unused, on purpose: no patch is missing.
 
