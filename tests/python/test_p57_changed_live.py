@@ -80,7 +80,8 @@ def test_a3_changed_names_the_storing_instruction(host_paths, lazpy_core, workdi
 
         gone = emu.past.changed("watch_word", go=True)                              # stay at the write
         assert (gone.frame, gone.pc) == (found.frame, found.pc), gone
-        assert emu.frame_total == found.frame - 1 and emu.regs().pc == found.pc and emu.memory.u32(word) == STORED
+        assert emu.frame_total == found.frame - 1 and emu.regs().pc == found.pc
+        assert emu.memory.u32(word) == 0                # core lazpy.13: memory too is as before the store
         emu.run(175 - emu.frame_total)                                              # on, over the write
         assert emu.frame_total == 175 and emu.memory.u32(word) == STORED
         again = emu.past.changed("watch_word")                                      # the history holds the stay

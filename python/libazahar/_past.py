@@ -891,7 +891,11 @@ class Past:
                 now_print = Walk(r, r.ring.points[-1]).fingerprint()
             walk, watch = walk_frame(None)
             count, hit = watch.count, watch.last
-            counted = r.recorder.counts() and bool(walk.breaks or walk.watches)
+            if count and hit["exact"] and not hit["step"] and hit["bytes"] != new:
+                # a counted hit stops before the write: go there again and step over it to read what it wrote
+                walk, watch = walk_frame(count)
+                walk.send("step", (1,))
+                hit = dict(hit, bytes=walk._bytes())
             if go and count:
                 went = True
                 walk, watch = walk_frame(count)
@@ -922,10 +926,7 @@ class Past:
             notes.append("changed during your own step(): by this instruction, or by another thread or a device meanwhile")
         elif not hit["exact"]:
             notes.append("an exclusive store or a system call of this thread")
-        if counted and hit["exact"]:        # counted hits stop before the write: its value was not there to read
-            sure = False
-            notes.append("your breakpoints or watchpoints were set then, so the value right after the write was not read")
-        elif hit["bytes"] != new:
+        if hit["bytes"] != new:
             notes.append("another write came after it that is not seen")
         elif new != now:
             notes.append("the value has changed since, though not at the end of a frame")

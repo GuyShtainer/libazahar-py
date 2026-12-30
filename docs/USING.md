@@ -2736,8 +2736,9 @@ with Emulator("app.3dsx", "runs/past", elf="app.elf", rewind=Rewind(every=120, d
   64 the `stack` is empty), and `sure` is True only for one write, at an exact instruction, that left the bytes seen at
   the end of the frame and seen now; `note` says why it is not. `by` is `"store"`, `"script"` (your own `memory.write`
   changed those bytes), `"none"` (no change in what is kept, `frame` is the oldest frame looked at; or a change inside
-  the open frame you stand in: `note` says which) or `"unseen"`. `go=True` leaves the guest at that write and forgets what came after: as at any exact watch stop (section 12d), `pc` is
-  the storing instruction and the registers are as before it, but the memory already holds the new value.
+  the open frame you stand in: `note` says which) or `"unseen"`. `go=True` leaves the guest at that write and forgets what came after: `pc` is the storing instruction and
+  registers and memory are as before it (core lazpy.13; with lazpy.12 the memory already holds the new value). With
+  `debug=True` and lazpy.13 your own exact watch stops are the same.
   A change during your own `step()` is found too, but never `sure`: another thread or a device can write while one
   instruction is stepped. A step that writes the same value again is not counted in `hits`. `go=True` leaves the guest
   just after that step.
