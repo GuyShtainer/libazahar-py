@@ -75,6 +75,8 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0061-lazpy-sd-card-times.patch` | boot option `citra_lazpy_sd_times` (off by default): opening, reading and writing files of the SD card's own archives take a console's times, on the calling thread; a write now waits; no new field in a state |
 | `0062-lazpy-draw-order.patch` | the finished signals of drawing commands queue up: with a cost set, one is due that long after the last drawing signal still pending; no cost set, nothing changes; no new field in a state |
 | `0063-lazpy-draw-times.patch` | boot option `citra_lazpy_draw_times` (off by default): fills, screen copies, tiling copies and command lists take about a New 3DS's measured time, at both clocks; DMA and texture copies cost nothing; no new export |
+| `0064-lazpy-timed-wait.patch` | with `citra_lazpy_strict` or `citra_lazpy_draw_times`: an address arbiter wait with a timeout that a Signal ends answers success, as on a console; a real timeout is unchanged; no new export, no new field in a state |
+| `0065-lazpy-file-reads.patch` | no host time in the wait of a read or an open with deterministic async (no option needed); with `citra_lazpy_sd_times` a card read costs the bytes it got; a failed open with no cost returns |
 
 The numbers 0024, 0033, 0036 and 0052 are unused, on purpose: no patch is missing.
 

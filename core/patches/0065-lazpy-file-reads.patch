@@ -1,0 +1,194 @@
+Modified by libazahar-py, 2026. GPLv2 or later, as Azahar.
+
+File reads and opens. With deterministic async operations on (the profile of this core) the wait of a cached read and of
+a slow archive's open no longer has the host's own time taken off it: equal runs wait the same. This changes timing with
+no option set. With citra_lazpy_sd_times a read of the SD card's own archives costs the bytes it got, not the bytes it
+asked for; a read that got none, or was refused, does not wait. An open that failed at once, with no cost (an invalid
+archive handle), returns instead of sleeping with nothing to wake it. No field of a saved state is new.
+
+--- a/src/core/file_sys/archive_sdmc.cpp
++++ b/src/core/file_sys/archive_sdmc.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py (patch 0061), 2026: the card's times with citra_lazpy_sd_times. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0065), 2026: a card read costs the bytes it got. Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <memory>
+@@ -48,6 +49,10 @@
+     u64 GetWriteDelayNs(std::size_t length) override {
+         return SdCardWriteNs(length);
+     }
++    // libazahar-py (patch 0065)
++    u64 GetReadDoneDelayNs(std::size_t asked, std::size_t got) override {
++        return SdCardReadNs(got, GetReadDelayNs(asked));
++    }
+ 
+     SERIALIZE_DELAY_GENERATOR
+ };
+--- a/src/core/file_sys/archive_sdmcwriteonly.cpp
++++ b/src/core/file_sys/archive_sdmcwriteonly.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py (patch 0061), 2026: the card's times with citra_lazpy_sd_times. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0065), 2026: a card read costs the bytes it got. Licensed GPLv2 or later, as this file.
+ 
+ #include <memory>
+ #include "common/archives.h"
+@@ -45,6 +46,10 @@
+     u64 GetWriteDelayNs(std::size_t length) override {
+         return SdCardWriteNs(length);
+     }
++    // libazahar-py (patch 0065)
++    u64 GetReadDoneDelayNs(std::size_t asked, std::size_t got) override {
++        return SdCardReadNs(got, GetReadDelayNs(asked));
++    }
+ 
+     SERIALIZE_DELAY_GENERATOR
+ };
+--- a/src/core/file_sys/delay_generator.h
++++ b/src/core/file_sys/delay_generator.h
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py (patch 0061), 2026: the cost of an open for its mode and of a write; the SD card times. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0065), 2026: the cost of a read that has happened. Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
+@@ -33,6 +34,10 @@
+     virtual u64 GetWriteDelayNs(std::size_t length) {
+         return 0;
+     }
++    // libazahar-py (patch 0065): the cost of a read that asked for `asked` bytes and got `got`.
++    virtual u64 GetReadDoneDelayNs(std::size_t asked, std::size_t got) {
++        return GetReadDelayNs(asked);
++    }
+ 
+     // TODO (B3N30): Add getter for all other file/directory io operations
+ private:
+--- a/src/core/file_sys/file_backend.h
++++ b/src/core/file_sys/file_backend.h
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py (patch 0061), 2026: the cost of a write. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0065), 2026: the cost of a read that has happened. Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
+@@ -54,6 +55,12 @@
+         return delay_generator->GetReadDelayNs(length);
+     }
+ 
++    // libazahar-py (patch 0065)
++    u64 GetReadDoneDelayNs(std::size_t asked, std::size_t got) {
++        GetReadDelayNs(asked); // makes the default generator where there is none
++        return delay_generator->GetReadDoneDelayNs(asked, got);
++    }
++
+     // libazahar-py (patch 0061)
+     u64 GetWriteDelayNs(std::size_t length) {
+         return delay_generator != nullptr ? delay_generator->GetWriteDelayNs(length) : 0;
+--- a/src/core/hle/service/fs/file.cpp
++++ b/src/core/hle/service/fs/file.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py (patch 0061), 2026: a write takes its time; a read of no time does not wait. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0065), 2026: no host time in a read; a card read costs what it read. Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <boost/serialization/unique_ptr.hpp>
+@@ -89,6 +90,7 @@
+         IPC::RequestBuilder rb = rp.MakeBuilder(2, 2);
+         std::unique_ptr<u8[]> data = std::make_unique_for_overwrite<u8[]>(length);
+         const auto read = backend->Read(offset, length, data.get());
++        std::size_t bytes_read = 0; // libazahar-py (patch 0065)
+         if (read.Failed()) {
+             rb.Push(read.Code());
+             rb.Push<u32>(0);
+@@ -96,12 +98,14 @@
+             // Never copy more than was requested, even if the backend reports more.
+             const std::size_t read_size = std::min<std::size_t>(*read, length);
+             buffer.Write(data.get(), 0, read_size);
++            bytes_read = read_size;
+             rb.Push(ResultSuccess);
+             rb.Push<u32>(static_cast<u32>(read_size));
+         }
+         rb.PushMappedBuffer(buffer);
+ 
+-        std::chrono::nanoseconds read_timeout_ns{backend->GetReadDelayNs(length)};
++        // libazahar-py (patch 0065): the card's times are for the bytes really read, none for a refused read.
++        std::chrono::nanoseconds read_timeout_ns{backend->GetReadDoneDelayNs(length, bytes_read)};
+         // libazahar-py (patch 0061): with no time there is no wake-up, and the thread would sleep for good.
+         if (read_timeout_ns.count() > 0) {
+             ctx.SleepClientThread("file::read", read_timeout_ns, nullptr);
+@@ -149,7 +153,8 @@
+             }
+ 
+             const auto read_delay = static_cast<s64>(backend->GetReadDelayNs(async_data->length));
+-            if (!async_data->cache_ready) {
++            // libazahar-py (patch 0065): with deterministic async the host's own time never enters the wait.
++            if (!async_data->cache_ready && !Settings::values.deterministic_async_operations) {
+                 const auto time_took = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                            std::chrono::steady_clock::now() - async_data->pre_timer)
+                                            .count();
+--- a/src/core/hle/service/fs/fs_user.cpp
++++ b/src/core/hle/service/fs/fs_user.cpp
+@@ -1,6 +1,7 @@
+ // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0065), 2026: no host time in an open; a failed open with no cost does not sleep. Licensed GPLv2 or later, as this file.
+ 
+ #include <cryptopp/aes.h>
+ #include <cryptopp/cmac.h>
+@@ -80,7 +81,10 @@
+             LOG_DEBUG(Service_FS, "failed to get a handle for file {}", file_path.DebugStr());
+         }
+ 
+-        ctx.SleepClientThread("fs_user::open", open_timeout_ns, nullptr);
++        // libazahar-py (patch 0065): with no time there is no wake-up, and the thread would sleep for good.
++        if (open_timeout_ns.count() > 0) {
++            ctx.SleepClientThread("fs_user::open", open_timeout_ns, nullptr);
++        }
+         return;
+     }
+ 
+@@ -106,6 +110,10 @@
+             async_data->file =
+                 archives.OpenFileFromArchive(async_data->archive_handle, async_data->file_path,
+                                              async_data->mode, async_data->attributes);
++            // libazahar-py (patch 0065): with deterministic async the host's own time never enters the wait.
++            if (Settings::values.deterministic_async_operations) {
++                return static_cast<s64>(async_data->file.second.count());
++            }
+             const auto time_took = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                 std::chrono::steady_clock::now() - async_data->pre_timer);
+             return static_cast<s64>(((async_data->file.second > time_took)
+@@ -179,7 +187,10 @@
+                       file_path.DebugStr(), mode.hex, attributes);
+         }
+ 
+-        ctx.SleepClientThread("fs_user::open_directly", open_timeout_ns, nullptr);
++        // libazahar-py (patch 0065): with no time there is no wake-up, and the thread would sleep for good.
++        if (open_timeout_ns.count() > 0) {
++            ctx.SleepClientThread("fs_user::open_directly", open_timeout_ns, nullptr);
++        }
+         return;
+     }
+ 
+@@ -219,6 +230,10 @@
+                 archives.OpenFileFromArchive(*async_data->archive_handle, async_data->file_path,
+                                              async_data->mode, async_data->attributes);
+             archives.CloseArchive(*async_data->archive_handle);
++            // libazahar-py (patch 0065): with deterministic async the host's own time never enters the wait.
++            if (Settings::values.deterministic_async_operations) {
++                return static_cast<s64>(async_data->file.second.count());
++            }
+             const auto time_took = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                 std::chrono::steady_clock::now() - async_data->pre_timer);
+             return static_cast<s64>(((async_data->file.second > time_took)

@@ -1,0 +1,60 @@
+Modified by libazahar-py, 2026. GPLv2 or later, as Azahar.
+
+A timed wait that is woken succeeds. svcArbitrateAddress with a timeout answered "timed out" whatever happened, also
+when another thread's Signal ended the wait; a console answers success then (libctru's LightEvent_WaitTimeout is built
+on it). With citra_lazpy_strict or citra_lazpy_draw_times a Signal now writes success into the waiting thread's answer.
+A real timeout, and a timed call that did not sleep, still answer "timed out". With neither option nothing changes.
+No field of a saved state is new: a thread's wake-up callback, which tells a timed wait, is already saved.
+
+--- a/src/core/hle/kernel/address_arbiter.cpp
++++ b/src/core/hle/kernel/address_arbiter.cpp
+@@ -1,12 +1,14 @@
+ // Copyright 2014-2024 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0064), 2026: a timed wait that is woken succeeds. Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <boost/serialization/base_object.hpp>
+ #include <boost/serialization/shared_ptr.hpp>
+ #include <boost/serialization/string.hpp>
+ #include <boost/serialization/vector.hpp>
++#include "citra_libretro/lazpy/hooks.h"
+ #include "common/archives.h"
+ #include "common/common_types.h"
+ #include "common/logging/log.h"
+@@ -28,6 +30,16 @@
+     waiting_threads.emplace_back(std::move(thread));
+ }
+ 
++// libazahar-py (patch 0064): the end of a wait by a Signal. Only a wait with a timeout has a wake-up callback here, and
++// its svc has already answered "timed out"; a console answers success. A real timeout does not come this way, and the
++// wake-up still set for it is cancelled when the thread next runs.
++static void SignalWake(Thread& thread) {
++    if ((LazPy::strict || LazPy::draw_times) && thread.wakeup_callback) {
++        thread.SetWaitSynchronizationResult(ResultSuccess);
++    }
++    thread.ResumeFromWait();
++}
++
+ u64 AddressArbiter::ResumeAllThreads(VAddr address) {
+     // Determine which threads are waiting on this address, those should be woken up.
+     auto itr = std::stable_partition(waiting_threads.begin(), waiting_threads.end(),
+@@ -39,7 +51,7 @@
+ 
+     // Wake up all the found threads
+     const u64 num_threads = std::distance(itr, waiting_threads.end());
+-    std::for_each(itr, waiting_threads.end(), [](auto& thread) { thread->ResumeFromWait(); });
++    std::for_each(itr, waiting_threads.end(), [](auto& thread) { SignalWake(*thread); });
+ 
+     // Remove the woken up threads from the wait list.
+     waiting_threads.erase(itr, waiting_threads.end());
+@@ -68,7 +80,7 @@
+     }
+ 
+     auto thread = *itr;
+-    thread->ResumeFromWait();
++    SignalWake(*thread);
+     waiting_threads.erase(itr);
+ 
+     return true;
