@@ -1116,3 +1116,7 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-30	backwards debugging: last blocker (step) fixed and tested	phase-57	main	opus	main	build	15:57	16:01	0.07	date
 2026-12-30	backwards debugging: second look at the last blocker	phase-57	a7526ea71e4a31bde	opus	review	process	16:01	16:02	0.01	duration
 2026-12-30	backwards debugging: two smaller points fixed, full suite started on the PC	phase-57	main	opus	main	build	16:02	16:04	0.03	date
+2026-12-30	1.18.0 and backwards debugging on Windows and Linux	phase-57	a169e9bb2447f9246	sonnet	measure	process	15:27	17:06	1.65	duration
+2026-12-30	core patch 0074, until stopped	phase-57	ac11e3b27ed2fdc6d	sonnet	build	build	16:11	16:40	0.48	duration
+2026-12-30	stepping back and GDB, until stopped	phase-57	af8616c0e66dcd7f5	sonnet	build	build	16:37	16:40	0.05	date
+2026-12-30	backwards debugging: lanes started and stopped, PC findings handled	phase-57	main	opus	main	build	16:09	17:08	0.98	date
