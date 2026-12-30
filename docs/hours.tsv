@@ -1165,3 +1165,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-31	release 1.17.0 prepared on the Mac	phase-54	aa9e957f57b386e68	sonnet	build	process	00:01	00:39	0.62	notice, 2242 s
 2026-12-31	second re-check of part 2 of going backwards	phase-57	aebc63c2b6b2872f1	opus	review	process	00:01	00:52	0.86	notice, 3084 s
 2026-12-31	coordination: 1.17.0 staged, the leak of memory.read fixed, records	phase-55	main	opus	main	process	00:24	01:13	0.83	date
+2026-12-31	fix round F4 of going backwards	phase-57	a0d81ea795e963d6c	sonnet	build	build	00:53	01:34	0.67	notice, 2430 s
+2026-12-31	legal audit of 1.17.0: refused	phase-54	a40fcf8ae5bdbe1cd	opus	review	process	01:17	01:34	0.29	notice, 1036 s
