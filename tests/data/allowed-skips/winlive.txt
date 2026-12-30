@@ -83,6 +83,8 @@ test_p53_core2_home.py::* => ^C3 needs LAZ_P53_STATES$|^C10 needs LAZ_REF_CORE$
 test_p53_lib_w2_live.py::test_c4_a_missing_title_and_the_end_without_stay => ^set LAZ_MAKEROM to makerom
 test_p53_lib_w2_live.py::* => ^no LAN address
 test_p53_core1_net.py::* => ^needs LAZ_CORE \(a lazpy core\) and build/testapp-connect
+# no LAZ_CORE on the runner; the install check on the PC runs this file with the released core (C1 on the Mac)
+test_p53_core1.py::* => ^needs LAZ_CORE \(a lazpy core\) and build/testapp\.3dsx$
 test_p53_review_live.py::* => ^Windows has no sd_read_only$
 # the released test app (1.0.0's bytes) has neither undef= nor abort= nor the suspend lines, and testapp-connect is not released
 test_p53_core2_stay.py::* => ^needs_core: .*testapp\.elf is missing .*LAZ_OPTIONAL_INPUTS names source_app
