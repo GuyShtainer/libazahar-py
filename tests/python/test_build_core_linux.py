@@ -15,6 +15,7 @@ import sys
 import tarfile
 from pathlib import Path
 
+import gate_f2_pe
 import pytest
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="POSIX sh scripts: the Linux build is not run on Windows")
@@ -209,6 +210,33 @@ def test_a_bad_core_is_refused_with_its_own_line(
     assert len(refusals) == 1 and line in refusals[0], f"{name}: {refusals}"
     assert not (fake.root / CORE).exists() and not (fake.root / f"{CORE}.tmp").exists()
     assert (fake.root / "build-core/build.exit").read_text() == "1\n"
+
+
+@pytest.mark.parametrize(("text", "good"), [("-lazpy.10", True), ("-lazpy.1", True), ("-lazpy.9", False), ("-lazpy.12", False)])
+def test_a_two_digit_version_passes_whole_or_split_by_gcc(fake: Fake, text: str, good: bool) -> None:
+    """GCC -O3 keeps "-lazpy.10" as 8 bytes and 1 byte in the code (seen on GitHub, 2026-12-30: only -lazpy.1 was found)."""
+    for path in [p for p in fake.root.rglob("*") if p.is_file()]:
+        old = path.read_bytes()
+        path.write_bytes(old.replace(b"-lazpy.6", b"-lazpy.10").replace(b"LAZPY_REV=6", b"LAZPY_REV=10"))
+    fake.core = [x.replace("-lazpy.6", text) for x in GOOD_CORE]
+    done = fake.build()
+    assert (done.returncode == 0) == good, done.stdout + done.stderr
+    if not good:
+        assert f"the version is not 2126.2-lazpy.10 (suffixes in the core: {text})" in done.stdout + done.stderr
+
+
+@pytest.mark.parametrize(("says", "good"), [(b"2126.2-lazpy.10", True), (b"2126.2-lazpy.1", False), (b"2126.2-lazpy.11", False), (None, False)])
+def test_the_loaded_core_must_say_the_exact_version(tmp_path: Path, says: bytes | None, good: bool) -> None:
+    (tmp_path / "core").mkdir()
+    (tmp_path / "core/PIN").write_text("AZAHAR_TAG=2126.2\nLAZPY_REV=10\n")
+
+    class Lib:
+        @staticmethod
+        def retro_get_system_info(ref) -> None:
+            ref._obj.version = says
+
+    found = gate_f2_pe.version_findings(Lib, tmp_path)
+    assert (found == []) == good, found
 
 
 def test_the_two_variables_of_our_patches_are_not_counted_as_exports(fake: Fake) -> None:
