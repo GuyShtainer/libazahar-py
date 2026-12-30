@@ -48,6 +48,7 @@ typedef struct {
     uint32_t svcinfo;      // svcinfo=1: at boot, three service names and svcGetSystemInfo(0x10001)
     uint32_t sdtime;       // sdtime=1: at boot, the ticks of SD card jobs (times.c)
     uint32_t gputime;      // gputime=1: at boot, the ticks of drawing work
+    uint32_t wakes;        // wakes=1: at boot, how timed waits end and what short reads cost
     uint32_t mix;          // mix=F, 0 = off: after frame F a long draw, then a file write; turns draw=3d on
     uint32_t error_count;  // number of bad lines (recorded in error_line)
     uint32_t error_line[LAZ_CONTROL_MAX_LINES + 1];  // 1-based line numbers
@@ -64,7 +65,7 @@ uint32_t control_parse(const char *text, uint32_t len, laz_control *ctl);
 // The `ctl` of the last control_parse, NULL before the first: hooks.c reads the keys main.c does not hand it.
 const laz_control *control_last(void);
 
-// The enabled hook keys of `ctl` as a comma list in fixed order (cheatword,kbd,motion,stereo,mic,home,bp,watch,sys,sys_refuse,sys_allow_at,cube,view,busy,badcall,hang,rooms,load,fast,abort,undef,spin,uploads,irrst,jump,limits,core1,svcinfo,sdtime,gputime,mix) into buf;
+// The enabled hook keys of `ctl` as a comma list in fixed order (cheatword,kbd,motion,stereo,mic,home,bp,watch,sys,sys_refuse,sys_allow_at,cube,view,busy,badcall,hang,rooms,load,fast,abort,undef,spin,uploads,irrst,jump,limits,core1,svcinfo,sdtime,gputime,wakes,mix) into buf;
 // "" when none. Returns the length, or 0 when buf is NULL or cap is too small (buf then holds "" if cap > 0).
 uint32_t control_hooks(const laz_control *ctl, char *buf, uint32_t cap);
 

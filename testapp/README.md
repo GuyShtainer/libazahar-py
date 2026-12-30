@@ -12,6 +12,7 @@ Console limits and times (phase 54; each measures once, at boot, and leaves 32-b
 - `core1=1`: the processor limit at the start, a thread on core 1 without it, with 30, and the limit back to 0.
 - `svcinfo=1`: `qtm:u`, `ac:u` and `laz:none` through both `srv` calls, and `svcGetSystemInfo(0x10001)` before and after asking for speed.
 - `sdtime=1`: the ticks of writing and reading 4 KB, 64 KB and 1 MB, of a 5 KB file and its stat, of a write of 0 bytes and of a refused write.
+- `wakes=1`: two timed waits that another thread ends, one that runs out, one that never sleeps; a read of 1 MB from a 10-byte file and one at its end; last, an open on an archive handle that does not exist.
 - `gputime=1`: the ticks of a cleared frame with 1,000 to 20,000 triangles, 1,000 draw calls or 1 to 16 full screens, of fills and copies, and of a clear, a draw and a copy sent at once.
 - `mix=F` (turns `draw=3d` on): after frame F a draw of 200,000 triangles is sent and, without waiting, a 64 KB file is written. The word `mix` holds 1 while the draw runs, 2 while the write does.
 

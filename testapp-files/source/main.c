@@ -4,8 +4,10 @@
 // save data and writes /save.txt. Every A press reads b.txt again. It draws one clear colour.
 // Results: the global g_files (ELF symbol). k_built (ELF symbol) is the value a patch changes.
 #include <3ds.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 #define TEXT_SIZE 16
 #define SAVE_BLOCKS 256 // 128 KiB in blocks of 512 bytes
@@ -18,6 +20,8 @@ typedef struct {
     u32 save_result; // first failing result code of the save steps, else 0
     char a[TEXT_SIZE]; // first bytes of a.txt, zero filled
     char b[TEXT_SIZE]; // first bytes of b.txt, zero filled
+    u32 big_got;     // bytes of big.bin read in one call at the start
+    u32 big_ticks;   // the ticks of that call
 } files_state;
 
 files_state g_files;
@@ -37,6 +41,21 @@ static void read_text(const char *path, char out[TEXT_SIZE])
         g_files.reads++;
     }
     (void)fclose(f); // opened for reading: nothing to lose
+}
+
+// One read of 64 KiB from the RomFS, too much for the reader's cache: its time is part of the test of equal runs.
+static void read_big(void)
+{
+    static u8 big[0x10000];
+    const int fd = open("romfs:/big.bin", O_RDONLY);
+    if (fd < 0) {
+        return;
+    }
+    const u64 start = svcGetSystemTick();
+    const ssize_t got = read(fd, big, sizeof big);
+    g_files.big_ticks = (u32)(svcGetSystemTick() - start);
+    g_files.big_got = got > 0 ? (u32)got : 0;
+    (void)close(fd); // opened for reading: nothing to lose
 }
 
 static Result write_save_file(FS_Archive archive)
@@ -97,6 +116,7 @@ int main(void)
     if (mounted) {
         read_text("romfs:/a.txt", g_files.a);
         read_text("romfs:/b.txt", g_files.b);
+        read_big();
     }
     g_files.save_result = (u32)make_save();
     while (aptMainLoop()) { // bounded by the system: ends when the app is asked to close

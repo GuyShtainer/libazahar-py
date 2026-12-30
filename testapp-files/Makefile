@@ -65,7 +65,8 @@ ifeq ($(strip $(MAKEROM)),)
 $(error makerom not found: set LAZ_MAKEROM to it, or put makerom on the PATH)
 endif
 
-ROMFS_FILES := $(wildcard $(TOPDIR)/romfs/*)
+# big.bin is made here (64 KiB of zeros) and never committed
+ROMFS_FILES := $(sort $(wildcard $(TOPDIR)/romfs/*) $(TOPDIR)/romfs/big.bin)
 # -exefslogo and no banner; EnableCompress in app.rsf compresses the code, EnableCrypt: false leaves it readable
 PACK = "$(MAKEROM)" -o $@ -elf $(OUTPUT).elf -rsf $(TOPDIR)/app.rsf -target t -exefslogo -icon $(OUTPUT).smdh \
        -DAPP_ROMFS="$(TOPDIR)/romfs"
@@ -73,6 +74,9 @@ PACK = "$(MAKEROM)" -o $@ -elf $(OUTPUT).elf -rsf $(TOPDIR)/app.rsf -target t -e
 .PHONY: all
 
 all: $(OUTPUT).cxi $(OUTPUT).cia
+
+$(TOPDIR)/romfs/big.bin:
+	head -c 65536 /dev/zero > $@
 
 $(OUTPUT).cxi : $(OUTPUT).elf $(OUTPUT).smdh $(TOPDIR)/app.rsf $(ROMFS_FILES)
 	$(PACK) -f ncch

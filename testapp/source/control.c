@@ -217,7 +217,7 @@ static int apply_line(const char *line, uint32_t n, laz_control *ctl)
         const char *name;
         uint32_t *value;
     } boot[] = {{"limits", &ctl->limits}, {"core1", &ctl->core1}, {"svcinfo", &ctl->svcinfo},
-                {"sdtime", &ctl->sdtime}, {"gputime", &ctl->gputime}};
+                {"sdtime", &ctl->sdtime}, {"gputime", &ctl->gputime}, {"wakes", &ctl->wakes}};
     for (uint32_t i = 0; i < sizeof(boot) / sizeof(boot[0]); i++) {
         if (key_is(line, klen, boot[i].name)) {
             return parse_number(val, vlen, 1, 1, boot[i].value);
@@ -301,7 +301,7 @@ uint32_t control_hooks(const laz_control *ctl, char *buf, uint32_t cap)
                  {ctl->abort_at, "abort"}, {ctl->undef_at, "undef"}, {ctl->spin_at, "spin"},
                  {ctl->uploads, "uploads"}, {ctl->irrst, "irrst"}, {ctl->jump_at, "jump"},
                  {ctl->limits, "limits"}, {ctl->core1, "core1"}, {ctl->svcinfo, "svcinfo"},
-                 {ctl->sdtime, "sdtime"}, {ctl->gputime, "gputime"}, {ctl->mix, "mix"}};
+                 {ctl->sdtime, "sdtime"}, {ctl->gputime, "gputime"}, {ctl->wakes, "wakes"}, {ctl->mix, "mix"}};
     uint32_t len = 0;
     for (uint32_t i = 0; i < sizeof(hooks) / sizeof(hooks[0]); i++) {
         if (!hooks[i].on) {

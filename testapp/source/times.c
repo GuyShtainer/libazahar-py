@@ -36,6 +36,21 @@ enum SdWord {
     SW_COUNT,
 };
 
+// wakes=1. The names and places are what tests/python/test_p54_wakes.py reads.
+enum WakeWord {
+    WK_DONE = 0,
+    WK_PHASE,              // 1 while the second signalled wait sleeps, 2 after
+    WK_ALL_RC,             // a wait of 20 ms, every waiter signalled after 2 ms
+    WK_ONE_RC, WK_ONE,     // then a decrementing wait of 1 s, one waiter signalled after 100 ms; and its ticks
+    WK_OUT_RC, WK_OUT,     // a wait of 5 ms that nobody signals
+    WK_NOSLEEP_RC,         // a timed call whose value does not make it sleep
+    WK_SHORT, WK_SHORT_GOT,        // a read into 1 MB of a file of 10 bytes: ticks, bytes
+    WK_END, WK_END_GOT,            // a read at its end
+    WK_FAILED,             // calls that had to succeed and did not
+    WK_BADOPEN_RC,         // an open on an archive handle that does not exist, made after word 0; all ones until back
+    WK_COUNT,
+};
+
 enum GpuWord {
     GW_DONE = 0,
     GW_TRI1000, GW_TRI5000, GW_TRI20000,  // the frame's drawing time (C3D_GetDrawingTime), in ticks
@@ -56,6 +71,7 @@ typedef struct {
 
 static volatile uint32_t g_sd[SW_COUNT];
 static volatile uint32_t g_gpu[GW_COUNT];
+static volatile uint32_t g_wake[WK_COUNT];
 static volatile uint32_t g_mix;
 
 static volatile uint32_t g_seen[LAZ_EVENTS];
@@ -192,6 +208,123 @@ void sdtime_run(void)
     (void)FSUSER_CloseArchive(sd);
     free(data);
     g_sd[SW_DONE] = LAZ_WORDS_DONE;
+}
+
+// ------------------------------------------------------------------------------------------------------- the wakes
+
+typedef struct {
+    Handle arbiter;
+    s32 *address;
+    s64 after_ns;
+    s32 count;   // waiters to wake; negative: all
+} signaller;
+
+static void signal_later(void *arg)
+{
+    const signaller *s = arg;
+    svcSleepThread(s->after_ns);
+    (void)svcArbitrateAddress(s->arbiter, (u32)s->address, ARBITRATION_SIGNAL, s->count, 0);
+}
+
+// One timed wait that a second thread ends: the wait's result and its ticks.
+static void signalled_wait(Handle arbiter, ArbitrationType type, s64 timeout_ns, signaller *s, int rc, int ticks)
+{
+    s32 priority = 0x30;
+    (void)svcGetThreadPriority(&priority, CUR_THREAD_HANDLE);
+    s->arbiter = arbiter;
+    Thread helper = threadCreate(signal_later, s, 0x1000, priority - 1, -2, false);
+    if (helper == NULL) {
+        g_wake[WK_FAILED]++;
+        return;
+    }
+    const u64 start = svcGetSystemTick();
+    g_wake[rc] = (uint32_t)svcArbitrateAddress(arbiter, (u32)s->address, type, 1, timeout_ns);
+    if (ticks >= 0) {
+        g_wake[ticks] = (uint32_t)(svcGetSystemTick() - start);
+    }
+    (void)threadJoin(helper, U64_MAX);
+    threadFree(helper);
+}
+
+static void timed_waits(void)
+{
+    static s32 address;
+    static signaller all = {0, &address, 2000000LL, -1};
+    static signaller one = {0, &address, 100000000LL, 1};
+    Handle arbiter = 0;
+    if (R_FAILED(svcCreateAddressArbiter(&arbiter))) {
+        g_wake[WK_FAILED]++;
+        return;
+    }
+    address = 0;
+    signalled_wait(arbiter, ARBITRATION_WAIT_IF_LESS_THAN_TIMEOUT, 20000000LL, &all, WK_ALL_RC, -1);
+    // at once, past the 20 ms of the first: a wake-up left over from it would end this one early
+    g_wake[WK_PHASE] = 1;
+    signalled_wait(arbiter, ARBITRATION_DECREMENT_AND_WAIT_IF_LESS_THAN_TIMEOUT, 1000000000LL, &one, WK_ONE_RC,
+                   WK_ONE);
+    g_wake[WK_PHASE] = 2;
+    address = 0;
+    const u64 start = svcGetSystemTick();
+    g_wake[WK_OUT_RC] = (uint32_t)svcArbitrateAddress(arbiter, (u32)&address,
+                                                      ARBITRATION_WAIT_IF_LESS_THAN_TIMEOUT, 1, 5000000LL);
+    g_wake[WK_OUT] = (uint32_t)(svcGetSystemTick() - start);
+    g_wake[WK_NOSLEEP_RC] = (uint32_t)svcArbitrateAddress(arbiter, (u32)&address,
+                                                          ARBITRATION_WAIT_IF_LESS_THAN_TIMEOUT, 0, 5000000LL);
+    (void)svcCloseHandle(arbiter);
+}
+
+// One read into 1 MB at `offset` of the 10-byte file: its ticks, and the bytes it got.
+static void timed_read(FS_Archive sd, u64 offset, void *data, int ticks, int got)
+{
+    Handle h = 0;
+    u32 done = 0;
+    if (R_FAILED(file_open(&h, sd, "/testapp/wakes.dat", FS_OPEN_READ))) {
+        g_wake[WK_FAILED]++;
+        return;
+    }
+    const u64 start = svcGetSystemTick();
+    const Result rc = FSFILE_Read(h, &done, offset, data, LAZ_BIG);
+    g_wake[ticks] = (uint32_t)(svcGetSystemTick() - start);
+    g_wake[got] = done;
+    if (R_FAILED(rc)) {
+        g_wake[WK_FAILED]++;
+    }
+    (void)FSFILE_Close(h);
+}
+
+static void short_reads(FS_Archive sd, uint8_t *data)
+{
+    Handle h = 0;
+    u32 done = 0;
+    if (R_FAILED(file_open(&h, sd, "/testapp/wakes.dat", FS_OPEN_CREATE | FS_OPEN_WRITE)) ||
+        R_FAILED(FSFILE_Write(h, &done, 0, "ten bytes.", 10, FS_WRITE_FLUSH)) || R_FAILED(FSFILE_Close(h))) {
+        g_wake[WK_FAILED]++;
+        return;
+    }
+    timed_read(sd, 0, data, WK_SHORT, WK_SHORT_GOT);
+    timed_read(sd, 10, data, WK_END, WK_END_GOT);
+    (void)FSUSER_DeleteFile(sd, fsMakePath(PATH_ASCII, "/testapp/wakes.dat"));
+}
+
+void wakes_run(void)
+{
+    FS_Archive sd = 0;
+    g_wake[WK_BADOPEN_RC] = 0xFFFFFFFFu;
+    words_log("wakes", g_wake, WK_COUNT);
+    timed_waits();
+    uint8_t *data = malloc(LAZ_BIG);
+    if (data == NULL || R_FAILED(FSUSER_OpenArchive(&sd, ARCHIVE_SDMC, fsMakePath(PATH_EMPTY, "")))) {
+        free(data);
+        return;  // word 0 stays 0: the test sees it
+    }
+    short_reads(sd, data);
+    (void)FSUSER_CloseArchive(sd);
+    free(data);
+    g_wake[WK_DONE] = LAZ_WORDS_DONE;
+    // last: a core without patch 0065 never answers this one
+    Handle none = 0;
+    const FS_Archive gone = 0x1234567812345678ULL;
+    g_wake[WK_BADOPEN_RC] = (uint32_t)file_open(&none, gone, "/testapp/wakes.dat", FS_OPEN_READ);
 }
 
 // ---------------------------------------------------------------------------------------------------- the signals
