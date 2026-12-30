@@ -1,16 +1,16 @@
 ---
-asof: 2026-12-29 14:25
+asof: 2026-12-30 07:04
 ---
 # libazahar-py status: read this first
 
 A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a Python layer. Public GPLv3, always publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md`.
 
 ## Now
-- v1.14.0 is published on GitHub (2026-12-29 11:56): an explorer that finds new screens by itself, a comparison of two builds of an app, a speed watch, the choice of Old or New 3DS, and the first Linux x86-64 files. The emulator core is the one of v1.10.0.
-- It installs from GitHub on the Mac and on the PC. The full suite on the PC: 2237 passed, and one test that lacked its two test apps passed when run again with them. Never run on a real console, a Linux desktop or a real graphics card under Linux.
-- 1.15.0 is built and merged here, not released: which functions and files a test reached, how busy each processor core is, the New 3DS's fast mode, and fixes for three crashes of the emulator core. The new core costs under 1 % more instructions, and its speed on a quiet Mac is within the limit.
-- Its as-built review says "ship with changes": one fix in the core, two in Python, and guide text.
+- v1.15.0 is published on GitHub: which functions and files a test reached, how busy each processor core is, the New 3DS's fast mode, and fixes for three crashes of the emulator core. It has files for the Mac, Windows and Linux x86-64.
+- 1.16.0, the practice console, is ready on the Mac and not released: its branch is not pushed yet, and the Windows and Linux builds need that.
+- 1.17.0, closer to a real console, is done and checked on the Mac and not released; it follows 1.16.0. Its limits and times were set from measurements on an Old and a New 3DS.
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
+
 ## Next
 - 1.16.0, the practice console: ready on the Mac; its branch must be pushed for the Windows and Linux builds, then the last checks and the release (laz-5500).
 - 1.17.0, closer to a real console: refusals, SD card and drawing times, done and checked on the Mac; it follows 1.16.0 (laz-5400).
