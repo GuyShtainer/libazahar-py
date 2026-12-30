@@ -7,10 +7,10 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5500: release 1.16.0 (core lazpy.10): fa9d7b43 is pushed, the PC's Linux job was clean, GitHub builds (ids runs/p53/rel/ci.ids); runs/p53/rel/again.sh waits and stages | main folder, branch release-1.16.0 | main | 1.16.0 is public |
+| laz-5500: release 1.16.0 (core lazpy.10): the Linux and Windows core builds of fa9d7b43 were refused by a wrong version check, fixed in ea42eab3; runs/p53/rel/again.sh runs the PC's Linux job, then pushes, builds and stages (output runs/p53/rel/again3.run, ids ci.ids) | main folder, branch release-1.16.0 | main | 1.16.0 is public |
 | laz-5600 K: core patches 0067 to 0073, brief runs/p55/briefs/K.md | worktree 56-k | a455ff7dc4533d7fc | runs/p55/report-k.md is whole |
 | laz-5600 L: words, compare tool, app keys, tests, guide, brief runs/p55/briefs/L.md | worktree 56-l | a72c884043a15e66a | runs/p55/report-l.md is whole |
-| laz-5700: the plan is revised after its review, brief runs/p57/briefs/V.md | runs/p57/phase-57-final.md | ab05ded485a77b9fb | the final plan and the lane briefs are written |
+| laz-5700: the plan is final (docs/plans/phase-57.md; lane briefs runs/p57/briefs/L1.md, K.md, L2.md); L1 starts once 56-l is joined | docs/plans/phase-57.md | main | the L1 lane is started |
 
 ## Next steps, in order
 1. laz-5500, after again.sh (background job of main; log runs/p53/rel/after-push.run; it makes the pins commit): fill nothing by hand, `push.sh p2`, test-linux and test-windows green on HEAD, installs.sh (Mac and PC), part 2 of the legal audit (runs/p53/audit.md, "Still to audit"), ci-gate.sh, final.sh.

@@ -1097,3 +1097,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-30	backwards debugging: is a replay equal	phase-57	ab3cfbd872b3548e8	sonnet	measure	build	13:15	13:21	0.10	duration
 2026-12-30	backwards debugging: review of the plan	phase-57	a976a2f0ae3e9e713	opus	review	process	13:21	13:28	0.12	duration
 2026-12-30	release 1.16.0: Linux and Windows faults, push, builds	phase-55	main	opus	main	build	12:57	13:29	0.53	date
+2026-12-30	backwards debugging: final plan and lane briefs	phase-57	ab05ded485a77b9fb	opus	plan	process	13:29	13:38	0.15	duration
+2026-12-30	release 1.16.0: the version check of the core builds	phase-55	main	opus	main	build	13:29	13:42	0.22	date
