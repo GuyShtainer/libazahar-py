@@ -35,3 +35,5 @@ so a test can pass here and fail there. This phase takes those away, and offers 
 - No cache is modelled; drawing time is always 0.25 ms (console 0.9 to 9.9); a small file written takes 0.5 ms (console 67 to 100).
 - 2026-12-30, Old 3DS, firmware 11.17.0-50E, the same app: the same limits and errors as the New 3DS, and at 268 MHz the same speed (processor within 1 %,
   drawing within 12 %). On it qtm:u is not registered, and the New 3DS's clock calls give 0xF8C007F4 (here 0xD8E007ED). Memory sizes and the missing cores are right.
+- 2026-12-30 02:07 library lane done (54-l, 11b31f81; runs/p54/report-l.md): 27 lane tests pass on the dev core, 1903 fast ones pass. Open: L4, a live session's replay
+  gave other words than the session once in about 60 runs; the test now prints which. The plan's red proof for L5 was replaced by a flipped byte.

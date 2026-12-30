@@ -1,13 +1,13 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-30 01:52 (main loop; v1.15.0 is public, tag on 4cb6d276, cores lazpy.9; branch release-1.16.0 checked out here, core lazpy.10, ABI 15)
+As of: 2026-12-30 02:10 (main loop; v1.15.0 is public, tag on 4cb6d276, cores lazpy.9; branch release-1.16.0 checked out here, core lazpy.10, ABI 15)
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-5500: release 1.16.0, all local parts done; the push of branch release-1.16.0 was refused by the permission check | this folder | main | 1.16.0 is public |
-| laz-5400: test app keys, library, tests, guide | worktree 54-l, brief runs/p54/briefs/L.md | a1f80a56c3ef363f9 | its tests pass on the dev core |
+| laz-5400: the two lanes joined; freeze lazpy.11, build it, one full suite, one review | worktree 54-int, reports runs/p54/report-k.md and report-l.md | main | the as-built review is answered |
 
 ## Next steps, in order
 1. laz-5500: `runs/p53/rel/push.sh p1`, then `ci-start.sh` (Windows and Linux builds of the pushed commit). They need the word file, and the permission
@@ -15,8 +15,8 @@ As of: 2026-12-30 01:52 (main loop; v1.15.0 is public, tag on 4cb6d276, cores la
 2. Then: ci-gate, stage, installs on the Mac and the PC, pcgate.py on the PC, the TODO(ci) lines of the notes, the second part of the legal audit
    (`runs/p53/audit.md` says what is left), release-all.sh. HEAD stands still from staging to the push.
 3. After it is public: tell the console-side session; keep worktrees rel53 and 53-guide until then.
-4. laz-5400: plan docs/plans/phase-54.md. When both lanes are in: join them on a branch 54-int, freeze lazpy.11, NOTICES, one as-built review, the full suite once. Not into
-   release-1.16.0 before 1.16.0 is public. A session cannot see the lanes any more: read runs/p54/report-k.md and report-l.md, first lines.
+4. laz-5400: plan docs/plans/phase-54.md. On branch 54-int: freeze lazpy.11, NOTICES, one as-built review, the full suite once (`LAZ_P54_STATES=<repo>/runs/p54/states`).
+   Not into release-1.16.0 before 1.16.0 is public. Open: L4 (live session against its replay) failed once in about 60 runs, cause not found.
 5. laz-4300: rebuild the wheel from the 1.15.0 tag, a clean legal audit, then the accounts, TestPyPI, PyPI.
 6. laz-1900: M1, how long a saved state takes on a quiet Mac; with the next speed run.
 
