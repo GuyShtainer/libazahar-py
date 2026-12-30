@@ -1,0 +1,123 @@
+Modified by libazahar-py, 2026. GPLv2 or later, as Azahar.
+
+System call times. With the boot option citra_lazpy_call_times (off by default) four system calls take the ticks that
+a console's measured rows give, a value between the New and the Old 3DS: SleepThread 756 (stock 946), SignalEvent 1984
+(3285), WaitSynchronization1 2420 (4005) and GetSystemTick 189 (340). How the signal and the wait share their sum was
+not measured: they keep the stock ratio. A single GetSystemTick is now shorter than a console's, as one read and a
+pair of reads do not fit one number. No other call changes. No field of a saved state is new.
+
+--- a/src/citra_libretro/core_settings.cpp
++++ b/src/citra_libretro/core_settings.cpp
+@@ -6,6 +6,7 @@
+ // Modified by libazahar-py, 2026: patch 0049 (the value hold of citra_lazpy_home; the boot options citra_lazpy_stay, citra_lazpy_3dsx_memory and citra_lazpy_net). Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0059), 2026: the boot option citra_lazpy_strict. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0061), 2026: the boot option citra_lazpy_sd_times. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0067), 2026: the boot option citra_lazpy_call_times. Licensed GPLv2 or later, as this file.
+ 
+ #include <boost/hana/string.hpp>
+ 
+@@ -71,6 +72,7 @@ static constexpr const char* lazpy_sd_times = "citra_l
+ static constexpr const char* lazpy_net = "citra_lazpy_net"; // libazahar-py patch 0049, not an Azahar setting
+ static constexpr const char* lazpy_strict = "citra_lazpy_strict"; // libazahar-py patch 0059, not an Azahar setting
+ static constexpr const char* lazpy_sd_times = "citra_lazpy_sd_times"; // libazahar-py patch 0061, not an Azahar setting
++static constexpr const char* lazpy_call_times = "citra_lazpy_call_times"; // libazahar-py patch 0067, not an Azahar setting
+ } // namespace system
+ 
+ namespace audio {
+@@ -914,6 +916,21 @@ static constexpr retro_core_option_v2_definition optio
+         "off"
+     },
+     {
++        config::system::lazpy_call_times,
++        "System Call Times (libazahar-py)",
++        "System Call Times",
++        "Boot option, off or on. On: the calls that sleep, signal, wait and read the clock take about as long as on a "
++        "console.",
++        nullptr,
++        config::category::system,
++        {
++            { "off", "Off" },
++            { "on", "On" },
++            { nullptr, nullptr }
++        },
++        "off"
++    },
++    {
+         config::system::lazpy_stay,
+         "Stay After The End (libazahar-py)",
+         "Stay After The End",
+@@ -1394,6 +1411,8 @@ static void ParseLazpyOptions(void) {
+                         LAZPY_FAULT(strict_on);
+         LazPy::sd_times = LibRetro::FetchVariable(config::system::lazpy_sd_times, "off") == "on" ||
+                           LAZPY_FAULT(sd_on); // patch 0061
++        LazPy::call_times =
++            LibRetro::FetchVariable(config::system::lazpy_call_times, "off") == "on"; // patch 0067
+         LazPy::stay = LibRetro::FetchVariable(config::system::lazpy_stay, "off") == "on"; // patch 0049
+         const std::string memory = LibRetro::FetchVariable(config::system::lazpy_3dsx_memory, "default");
+         LazPy::threedsx_memory_mb = memory == "default" ? 0 : std::stoi(memory);
+--- a/src/citra_libretro/lazpy/hooks.h
++++ b/src/citra_libretro/lazpy/hooks.h
+@@ -3,6 +3,7 @@
+ // Modified by libazahar-py, 2026: new file (patch 0026). What the parts share.
+ // Modified by libazahar-py (patch 0059), 2026: the option citra_lazpy_strict. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0061), 2026: the option citra_lazpy_sd_times. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0067), 2026: the option citra_lazpy_call_times. Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
+@@ -38,6 +39,9 @@ inline bool sd_times = false;
+ // record it.
+ inline bool sd_times = false;
+ 
++// Boot option citra_lazpy_call_times (patch 0067): four system calls take a console's ticks. A state does not record it.
++inline bool call_times = false;
++
+ // Boot options of patch 0049, read before boot; their defaults change nothing.
+ inline bool home_hold = false;     // citra_lazpy_home=hold: HOME suspends the app and it stays suspended
+ inline bool stay = false;          // citra_lazpy_stay: after an end or a crash the machine stands still, no shutdown
+--- a/src/core/hle/kernel/svc.cpp
++++ b/src/core/hle/kernel/svc.cpp
+@@ -8,6 +8,7 @@
+ // Modified by libazahar-py (patch 0059), 2026: core 1 without a limit; a failed creation gives its place back. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0060), 2026: what the clock call answers. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0066), 2026: the L2 cache answer at parameter 2. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0067), 2026: the ticks of four calls. Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <array>
+@@ -2493,6 +2494,26 @@ MICROPROFILE_DEFINE(Kernel_SVC, "Kernel", "SVC", MP_RG
+ 
+ MICROPROFILE_DEFINE(Kernel_SVC, "Kernel", "SVC", MP_RGB(70, 200, 70));
+ 
++// libazahar-py (patch 0067). The ticks of the four calls that a console's rows time, with citra_lazpy_call_times; each
++// value lies between the consoles. Every other call keeps the table's cost.
++static u32 CallTicks(u32 number, u32 usual) {
++    if (!LazPy::call_times) {
++        return usual;
++    }
++    switch (number) {
++    case 0x0A: // SleepThread
++        return 756;
++    case 0x18: // SignalEvent
++        return 1984;
++    case 0x24: // WaitSynchronization1
++        return 2420;
++    case 0x28: // GetSystemTick
++        return 189;
++    default:
++        return usual;
++    }
++}
++
+ void SVC::CallSVC(u32 immediate) {
+     MICROPROFILE_SCOPE(Kernel_SVC);
+     system.perf_stats->BeginSVCProcessing();
+@@ -2507,7 +2528,7 @@ void SVC::CallSVC(u32 immediate) {
+     LOG_TRACE(Kernel_SVC, "calling {}", info->name);
+     if (info) {
+         if (info->func) {
+-            system.GetRunningCore().GetTimer().AddTicks(info->cycles);
++            system.GetRunningCore().GetTimer().AddTicks(CallTicks(immediate, info->cycles));
+             const auto before = LazPy::svc_before; // the call log; null while it is off
+             if (before) {
+                 before(immediate);
