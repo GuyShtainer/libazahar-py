@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 
 from . import _abi, _split
 from ._client import Wait
+from ._journal import Journal, Point
 from .errors import ArgumentError, HostCrashed, HostError, HostTimeout, LibAzaharError, StateError
 from .inputs import Held, held_after
 from .results import Change, PastFault
@@ -240,6 +241,17 @@ class Walk:
         finally:
             _delete(path)
 
+    def settle(self) -> None:
+        """Do at the end of a stretch what the run did where its next point stands: save, then load what was saved."""
+        from ._rewind import _delete
+
+        path = self.r._folder / "replayed-save"
+        try:
+            self.send("save_state", (str(path),))
+            self.r._load(Point(path, self.emu.frame_total, 0, 0, {}, Journal(self.emu.frame_total), {}, None))
+        finally:
+            _delete(path)
+
     @staticmethod
     def trimmed(entry: Entry, frames: int) -> Entry:
         """The first ``frames`` whole frames of a run."""
@@ -356,7 +368,9 @@ class Walk:
         windows = tuple((d.base, d.size) for d in emu.memory.domains() if not d.name.startswith("dsp"))
         return self.send("fingerprint", (windows,))
 
-    def compare(self, expected: dict) -> None:
+    def compare(self, expected: dict, settle: bool = False) -> None:
+        if settle:
+            self.settle()
         found = self.fingerprint()
         what = differs(expected, found)
         if what is not None:
@@ -423,11 +437,12 @@ class Past:
                     loaded = Walk(r, r.ring.points[index + 1])
                     loaded.enter()
                     end = loaded.fingerprint()
+                settles = index + 1 < len(r.ring.points)        # the run saved and loaded a point at its end
                 for attempt in (0, 1):
                     walk = Walk(r, point)
                     try:
                         walk.enter(drop_code=bool(attempt))
-                        answer = look(walk, point.journal.ops, lambda: walk.compare(end))
+                        answer = look(walk, point.journal.ops, lambda: walk.compare(end, settles))
                         break
                     except Diverged as exc:
                         if attempt:
