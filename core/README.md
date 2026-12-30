@@ -78,6 +78,7 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0066-lazpy-l2-answer.patch` | with `citra_lazpy_strict` on a New 3DS at 804 MHz: `svcGetSystemInfo(0x10001)` answers "L2 cache on" at parameter 2 too, as a console did; no new export, no new field in a state |
 | `0067-lazpy-call-times.patch` | boot option `citra_lazpy_call_times` (off by default): SleepThread, SignalEvent, WaitSynchronization1 and GetSystemTick take a console's ticks; no new export, no new field in a state |
 | `0069-lazpy-cpu-waits.patch` | boot option `citra_lazpy_cpu_times` (off by default): an instruction waits for a result that is not ready yet, and the data memory barrier takes a console's time; no new export, no new field in a state |
+| `0074-lazpy-past.patch` | counting for going backwards (`lazpy_past_set` / `lazpy_past_read`, off by default): breakpoints and watched accesses are counted and noted, the run stops at the N-th hit or at a time slice; slices of every core are numbered; needs the JIT and `citra_lazpy_exact_watch`; no new field in a state |
 
 The numbers 0024, 0033, 0036, 0052, 0062, 0063 and 0068 are unused, on purpose: no patch is missing.
 
