@@ -207,6 +207,7 @@ class Walk:
         self.before_write: Callable[[], None] = lambda: None
         self.done: List[Entry] = []                 # what play() has sent whole
         self.running: Optional[Tuple[Entry, int]] = None    # the run being sent and the frame of it
+        self.fresh: Optional[Tuple[Entry, int]] = None      # a frame of a run to turn the counting off before
         self.breaks: set = set()                    # the script's lists, as the history has them
         self.watches: Dict[int, tuple] = {}
 
@@ -463,12 +464,12 @@ class Walk:
         assert mark is not None
         batch, rows, events = self._batch(entry), self._rows(entry, 1), self._events(entry, 1)
         closed = 0                  # the frames that ended on the way to the place
+        self._restart()     # hits and slices are numbered from this frame's start, however the walk got here
         if mark[0] == "hit":
             self.send("past_aim", (True, mark[4], 0, 0, _abi.AZH_PAST_FAULTS if mark[1] == "f" else 0))
             raw, closed = self._to_stop(batch, rows, events)
         else:
             _, nth, ticks, pc = mark
-            self._restart()     # slices are numbered from this frame's start, however the walk got here
             if pc is None:
                 self.send("past_aim", (True, 0, nth, ticks, 0))
                 raw, closed = self._to_stop(batch, rows, events)
@@ -498,14 +499,9 @@ class Walk:
         walk counted before this place or not."""
         self.send("past_aim", (False, 0, 0, 0, 0))
 
-    def turns(self, entry: Entry) -> List[tuple]:
-        """Run the frame of ``entry`` with nothing but the script's lists and return the turns it began, as (number,
-        thread, core, ticks), numbered as a slice mark counts them."""
-        self._restart()
-        self.send("past_aim", (True, 0, 0, 0, 0))
-        self.running = (entry, 1)
-        self._one(self._batch(entry), self._rows(entry, 1), self._events(entry, 1))
-        self.running = None
+    def listed(self) -> List[tuple]:
+        """The turns counted since the counting last began, as (number, thread, core, ticks), numbered as a slice mark
+        counts them."""
         out: List[tuple] = []
         while True:
             rows = self.send("past_read", (_abi.AZH_PAST_SLICES, len(out), _SLICE_PAGE))
@@ -545,7 +541,12 @@ class Walk:
             if watch is not None and not watch.set and emu.frame_total + 1 >= watch.frame:
                 self.send("watch", watch.args)
                 watch.set = True
-            raw = self._piece(batch, rows, now)
+            if self.fresh is not None and self.fresh == (entry, k):     # count this frame's turns from its start
+                self._restart()
+                self.send("past_aim", (True, int(bool(self.breaks or self.watches)), 0, 0, 0))
+                raw = self._one(batch, rows, now)
+            else:
+                raw = self._piece(batch, rows, now)
             while watch is not None and watch.set and watch.touched(raw):
                 self._hit(raw)
                 if not raw.frame_open or (k == total and entry.open and _stop_data(raw) == entry.data):
@@ -1042,7 +1043,8 @@ class Past:
         if isinstance(n, bool) or not isinstance(n, int) or n < 1:
             raise ArgumentError(f"n must be an integer 1 or more, got {n!r}")
         work.step_back(n)
-        return work._place("step")
+        note = "placed by the thread's registers: other threads stood elsewhere" if work.loose else None
+        return work._place("step", note=note)
 
     def stop(self, n: int = 1) -> int:
         """Back to the ``n``-th stop or step of your own before where the guest stands; return the frame. What came

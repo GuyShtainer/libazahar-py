@@ -305,6 +305,7 @@ class Reverse:
             raise ArgumentError(f"{what}() needs a boot with exact_watch=True")
         if not self.r.recorder.counts():
             raise NeedsLazpyCore(f"{what}() needs core lazpy.13 or newer")
+        self.loose = False          # a step back was placed by the thread's registers alone
 
     # ---- places ----
     def _place(self, reason: str, **more: Any) -> Place:
@@ -548,11 +549,13 @@ class Reverse:
             if here is None:
                 now_print = Walk(r, point).fingerprint()
             mid = ops[-1].stopped in ("breakpoint", "watchpoint", "slice")      # inside a turn of the thread
-            target = None
+            target, begun = None, []
             if mid and tid is not None:
-                walk = self._at(point, ops)
+                # the frame you stand in is replayed as the walks below will run it, or the two differ by some cycles
+                walk = self._at(point, ops, (ops[-1], ops[-1].frames + ops[-1].open))
+                begun = walk.listed()               # the turns of that frame, up to the one you stand in
                 target = _State.of(emu, tid, walk.fingerprint())
-            keep = self._find(point, ops, tid, target, hint)
+            keep = self._find(point, ops, tid, target, hint, begun)
             done = True
             return keep
         except Diverged as exc:
@@ -572,15 +575,15 @@ class Reverse:
                     yield at, entry, piece
 
     def _find(self, point: Any, ops: List[Entry], tid: Optional[int], target: Optional["_State"],
-              hint: Optional[int]) -> List[Entry]:
+              hint: Optional[int], begun: List[tuple]) -> List[Entry]:
         """Look for the instruction before the present in the thread's turns, newest first. ``target`` is the present
         when it lies inside a turn; with none, you stand behind the thread's last turn. ``tid`` None: between two
         threads, the last turn of any."""
         for at, entry, piece in self._pieces(ops):
             prefix = self._prefix(ops, at, piece)
             place = (entry, piece)
-            walk = self._at(point, prefix)
-            turns = walk.turns(self._slice_entry(place, 0, _UNTIL_END, None))
+            turns = begun or self._turns(point, ops, at, piece)
+            begun = []
             if tid is None and turns:
                 tid = turns[-1][1]
             for number, _, _, length in reversed([row for row in turns if row[1] == tid]):
@@ -609,6 +612,13 @@ class Reverse:
             keep.append(Walk.trimmed(ops[at], piece - 1))
         return keep
 
+    def _turns(self, point: Any, ops: List[Entry], at: int, piece: int) -> List[tuple]:
+        """The turns that frame ``piece`` of the run ``ops[at]`` began, up to where the run stopped."""
+        entry = ops[at]
+        if entry.mark is None and piece < entry.frames + entry.open:
+            entry = Walk.trimmed(entry, piece)
+        return self._at(point, [*ops[:at], entry], (entry, piece)).listed()
+
     def _slice_entry(self, place: tuple, nth: int, ticks: int, pc: Optional[int]) -> Entry:
         entry, piece = place[0], place[1]
         scratch = Walk(self.r, self.r.ring.points[-1])
@@ -617,8 +627,9 @@ class Reverse:
             args += (None, scratch._events(entry, piece))
         return Entry("run", entry.at + piece - 1, args, entry.held, 0, 1, "slice", mark=("slice", nth, ticks, pc))
 
-    def _at(self, point: Any, ops: List[Entry]) -> Walk:
+    def _at(self, point: Any, ops: List[Entry], fresh: Optional[Tuple[Entry, int]] = None) -> Walk:
         walk = Walk(self.r, point)
+        walk.fresh = fresh
         walk.enter()
         walk.play(ops)
         return walk
@@ -627,6 +638,11 @@ class Reverse:
         entry = self._slice_entry(place, rel, _UNTIL_END, None)
         walk = self._at(point, [*prefix, entry])
         return _State.of(walk.emu, tid, None)
+
+    @staticmethod
+    def _short_of(walk: Walk, place: tuple, steps: int) -> List[Entry]:
+        """The history of ``walk`` and one step less than ``steps``."""
+        return [*walk.done, *_steps(place[0].at, steps - 1, ("walk",))]
 
     def _walk_from(self, point: Any, prefix: List[Entry], place: tuple, rel: int, tid: int, budget: Optional[int],
                    goal: "_State", length: int) -> Tuple[Optional[List[Entry]], bool]:
@@ -638,22 +654,31 @@ class Reverse:
             keep = [*prefix, self._slice_entry(place, rel, budget, None)]
         else:
             before = self._at(point, [*prefix, self._slice_entry(place, rel - 1, _UNTIL_END, None)] if rel else prefix)
-            keep = [*prefix, self._slice_entry(place, rel, 0, before.emu.regs(tid).pc)]
+            if not rel and _current(before.emu) == tid:
+                keep = prefix               # the turn is under way where this frame's run starts
+            else:
+                keep = [*prefix, self._slice_entry(place, rel, 0, before.emu.regs(tid).pc)]
         walk = self._at(point, keep)
         if walk.send("cycles", ()) > goal.cycles + _NEAR:           # this start lies past the goal
             return None, False
+        loose = 0               # the newest step count where only the thread's registers are the goal's
         for steps in range(length - (budget or 0) + _STEP_MARGIN):
-            if goal.met(walk, tid):
+            match = goal.met(walk, tid)
+            if match == _State.SAME:
                 if not steps:
                     return None, budget is None
-                keep = list(walk.done)
-                keep.extend(_steps(place[0].at, steps - 1, ("walk",)))
-                return keep, False
+                return self._short_of(walk, place, steps), False
+            if match == _State.REGS:
+                loose = steps
             if _current(emu) is None or walk.send("cycles", ()) > goal.cycles + _NEAR:     # nobody to step, or past it
                 break
             walk.send("past_aim", (True, 0, 0, 0, 0))
             raw = _raw_of(walk.send("step", (1,))[0])
             emu._stop, emu._open_frame = emu._stop_info(raw), raw.frame_open
+        if loose:
+            # another core does not move under single steps as it does under a run: go by the thread alone
+            self.loose = True
+            return self._short_of(self._at(point, keep), place, loose), False
         if budget is None:
             raise emu._client.annotate(StateError("the walk from the place before did not meet where you stand"))
         return None, False
@@ -673,13 +698,17 @@ class _State:
         regs = emu.regs(tid)
         return _State((tuple(regs.r), regs.cpsr), emu.cycles, fingerprint)
 
-    def met(self, walk: Walk, tid: int) -> bool:
+    NOT, REGS, SAME = 0, 1, 2
+
+    def met(self, walk: Walk, tid: int) -> int:
+        """SAME: the thread's registers, the guest time and (where asked) all of memory are the goal's. REGS: all but
+        memory or another thread's registers."""
         emu = walk.emu
         emu._drop_domains()
         regs = emu.regs(tid)
         if (tuple(regs.r), regs.cpsr) != self.regs or abs(walk.send("cycles", ()) - self.cycles) > _NEAR:
-            return False
+            return self.NOT
         if self.print is None:
-            return True
+            return self.SAME
         found = walk.fingerprint()
-        return differs(dict(self.print, cycles=found["cycles"]), found) is None
+        return self.SAME if differs(dict(self.print, cycles=found["cycles"]), found) is None else self.REGS
