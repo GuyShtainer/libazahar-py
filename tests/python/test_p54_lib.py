@@ -159,6 +159,7 @@ def test_l3_library_keys_and_the_key_of_a_state(tmp_path: Path) -> None:
             StateLibrary(_library(tmp_path, wrong))
 
 
+@pytest.mark.slow
 def test_l4_a_live_session_with_the_settings_replays_to_the_same_words(host_paths, tmp_path: Path,
                                                                        monkeypatch: pytest.MonkeyPatch) -> None:
     elf = need_source_app()

@@ -4,9 +4,13 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
 from conftest import need_source_app
 from libazahar import Emulator
 from test_p54_words import TICKS_PER_MS, boot, peek, places, words
+
+pytestmark = pytest.mark.slow      # boots a lazpy.11 core
 
 # A real New 3DS running the same app: milliseconds for the frame rows, ticks (268 MHz) for fills and copies.
 FRAMES = ("TRI1000", "TRI5000", "TRI20000", "CLEAR", "CALLS1000", "QUAD1", "QUAD4", "QUAD16")

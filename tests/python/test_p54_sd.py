@@ -8,6 +8,8 @@ from conftest import need_source_app
 from libazahar import Emulator
 from test_p54_words import TICKS_PER_MS, boot, core_line, peek, places, words
 
+pytestmark = pytest.mark.slow      # boots a lazpy.11 core
+
 pytestmark = pytest.mark.slow
 
 # The model of plan 5.3, in ms. The words of sdtime, by their place (the enum in testapp/source/times.c).

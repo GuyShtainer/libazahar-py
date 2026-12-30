@@ -10,6 +10,8 @@ from conftest import need_source_app
 from test_p53_core2_events import jump_app
 from test_p54_words import boot, words
 
+pytestmark = pytest.mark.slow      # boots a lazpy.11 core
+
 pytestmark = pytest.mark.slow
 
 ASK = "limits=1\ncore1=1\nsvcinfo=1\n"
