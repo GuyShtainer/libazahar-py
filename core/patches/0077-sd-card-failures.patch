@@ -1,0 +1,855 @@
+libazahar-py patch 0077: SD card failures on request. The card can be full (with the room that still fits, counted in
+bytes), fail a write half way, be locked or be out, set and lifted while the app runs. Only the SD card's own archives
+and their files are touched; save data is not. File resize, flush and close can now answer with an error, and a flush
+without async file operations is no longer answered twice. The result codes are guesses: no source names what a console
+answers in these cases. The exports are lazpy_sd_fault and lazpy_sd_fault_left. With nothing set the calls answer as
+before. No serialize function changes. Licensed GPLv2 or later.
+Applies on top of the patches before it with fuzz 0.
+
+diff --git a/src/citra_libretro/lazpy/sd_fault.cpp b/src/citra_libretro/lazpy/sd_fault.cpp
+new file mode 100644
+index 0000000..09e6362
+--- /dev/null
++++ b/src/citra_libretro/lazpy/sd_fault.cpp
+@@ -0,0 +1,184 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0077). SD card failures on request.
++// Exports: lazpy_sd_fault, lazpy_sd_fault_left.
++//
++// Four kinds: the card is full (`left` bytes more fit, counted in bytes), a write fails half way (after `left` bytes),
++// the card is locked, the card is out. What is set lives here, outside every state. Only the SD card's own archives and
++// their files ask; save data does not. A file request may run on a worker thread, so everything is atomic.
++
++#include <algorithm>
++#include <atomic>
++#include <cstdint>
++
++#include "citra_libretro/lazpy/fault.h"
++#include "citra_libretro/lazpy/sd_fault.h"
++
++namespace {
++
++enum : int { KindOk, KindFull, KindWrite, KindLocked, KindOut };
++
++std::atomic<int> kind{KindOk};
++std::atomic<std::uint64_t> left{0};
++std::atomic<std::uint32_t> own_code{0}; // 0: ours below
++std::atomic<std::uint32_t> epoch{0};
++std::atomic<bool> failed{false}; // "write": the one write has failed
++
++// Every number here is a GUESS: no source names what a console answers in these cases. They are error results of the FS
++// module with a summary that fits; libctru turns each into some errno. The caller's own code replaces them.
++Result Code(int of) {
++    const std::uint32_t code = own_code.load();
++    if (code != 0) {
++        return Result(code);
++    }
++    switch (of) {
++    case KindFull:
++        return Result(LAZPY_FAULT(sd_code) ? 0x086044D2u : 0xC86044D2u); // guess: card full
++    case KindLocked:
++        return Result(0xC8804478u); // guess: locked, read only
++    default:
++        return Result(0xC8804465u); // guess: a write failed half way, or the card is out
++    }
++}
++
++} // Anonymous namespace
++
++namespace LazPy::Sd {
++
++bool Active() {
++    return kind.load() != KindOk;
++}
++
++bool Out() {
++    return kind.load() == KindOut;
++}
++
++bool Writable() {
++    const int now = kind.load();
++    return now != KindLocked && now != KindOut;
++}
++
++u32 Epoch() {
++    return epoch.load();
++}
++
++Result Present() {
++    return Out() ? Code(KindOut) : ResultSuccess;
++}
++
++Result Change() {
++    const int now = kind.load();
++    return now == KindOut || now == KindLocked ? Code(now) : ResultSuccess;
++}
++
++Result Dead(u32 opened_epoch) {
++    if (Out() || (opened_epoch != Epoch() && !LAZPY_FAULT(sd_alive))) {
++        return Code(KindOut);
++    }
++    return ResultSuccess;
++}
++
++bool Room(u64& out) {
++    out = left.load();
++    return kind.load() == KindFull;
++}
++
++Writing Write(u64 old_size, u64 offset, u64 length) {
++    switch (kind.load()) {
++    case KindFull: {
++        const u64 end = offset + length;
++        const u64 growth = end > old_size ? end - old_size : 0;
++        if (growth > left.load()) {
++            return {0, Code(KindFull)};
++        }
++        left -= growth;
++        return {length, ResultSuccess};
++    }
++    case KindWrite: {
++        if (failed.load()) {
++            return {0, Code(KindWrite)};
++        }
++        if (length <= left.load()) {
++            left -= length;
++            return {length, ResultSuccess};
++        }
++        const u64 take = LAZPY_FAULT(sd_after) ? length : left.load();
++        left = 0;
++        failed = true;
++        return {take, Code(KindWrite)};
++    }
++    case KindLocked:
++        return {0, Code(KindLocked)};
++    case KindOut:
++        return {0, Code(KindOut)};
++    default:
++        return {length, ResultSuccess};
++    }
++}
++
++Result Resize(u64 old_size, u64 new_size) {
++    switch (kind.load()) {
++    case KindFull:
++        if (new_size > old_size) {
++            if (new_size - old_size > left.load()) {
++                return Code(KindFull);
++            }
++            left -= new_size - old_size;
++        } else {
++            Freed(old_size - new_size);
++        }
++        return ResultSuccess;
++    case KindWrite:
++        return failed.load() ? Code(KindWrite) : ResultSuccess;
++    case KindLocked:
++        return Code(KindLocked);
++    case KindOut:
++        return Code(KindOut);
++    default:
++        return ResultSuccess;
++    }
++}
++
++Result Flush() {
++    const int now = kind.load();
++    if (now == KindOut || now == KindLocked || (now == KindWrite && failed.load())) {
++        return Code(now);
++    }
++    return ResultSuccess;
++}
++
++void Freed(u64 bytes) {
++    if (kind.load() == KindFull && !LAZPY_FAULT(sd_room)) {
++        left += bytes;
++    }
++}
++
++} // namespace LazPy::Sd
++
++// `of`: 0 as the card is, 1 full, 2 a write fails half way, 3 locked, 4 out. `after`: the bytes that still fit (1) or
++// that are written before the failure (2). `code`: the result the app gets, 0 for ours. `has_failed`: the one write of
++// kind 2 is over already, for going back. 0, or -1 for a bad kind.
++extern "C" int lazpy_sd_fault(int of, std::uint64_t after, std::uint32_t code, int has_failed) {
++    if (of < KindOk || of > KindOut) {
++        return -1;
++    }
++    if (of == KindOut && kind.load() != KindOut) {
++        ++epoch;
++    }
++    left = after;
++    own_code = code;
++    failed = has_failed != 0;
++    kind = of;
++    return 0;
++}
++
++// The kind that is set; `after` and `has_failed` get how much is left and whether the one write of kind 2 is over.
++extern "C" int lazpy_sd_fault_left(std::uint64_t* after, int* has_failed) {
++    if (after != nullptr) {
++        *after = left.load();
++    }
++    if (has_failed != nullptr) {
++        *has_failed = failed.load() ? 1 : 0;
++    }
++    return kind.load();
++}
+diff --git a/src/citra_libretro/lazpy/sd_fault.h b/src/citra_libretro/lazpy/sd_fault.h
+new file mode 100644
+index 0000000..002bff4
+--- /dev/null
++++ b/src/citra_libretro/lazpy/sd_fault.h
+@@ -0,0 +1,36 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0077). SD card failures on request.
++
++#pragma once
++
++#include "common/common_types.h"
++#include "core/hle/result.h"
++
++namespace LazPy::Sd {
++
++/// The card is in and its switch open: ResultSuccess, else what a call that needs the card answers.
++Result Present();
++/// Present() and not locked: for a call that changes what is on the card.
++Result Change();
++bool Out();
++bool Writable();
++/// Grows each time the card goes out. A file opened before that stays dead.
++u32 Epoch();
++/// What a call on a file answers for having lost its card.
++Result Dead(u32 opened_epoch);
++/// Is a room given for a full card? `left` is what is left of it.
++bool Room(u64& left);
++
++struct Writing {
++    u64 take; // how many of the bytes go into the file
++    Result result;
++};
++Writing Write(u64 old_size, u64 offset, u64 length);
++Result Resize(u64 old_size, u64 new_size);
++Result Flush();
++void Freed(u64 bytes);
++/// Is anything set? Without it no call does a thing it did not do before.
++bool Active();
++
++} // namespace LazPy::Sd
+diff --git a/src/core/file_sys/archive_sdmc.cpp b/src/core/file_sys/archive_sdmc.cpp
+index 1bcd80b..5795a47 100644
+--- a/src/core/file_sys/archive_sdmc.cpp
++++ b/src/core/file_sys/archive_sdmc.cpp
+@@ -1,11 +1,13 @@
+ // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0077), 2026: SD card failures on request. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0061), 2026: the card's times with citra_lazpy_sd_times. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0065), 2026: a card read costs the bytes it got. Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <memory>
++#include "citra_libretro/lazpy/sd_fault.h"
+ #include "common/archives.h"
+ #include "common/error.h"
+ #include "common/file_util.h"
+@@ -23,6 +25,11 @@ namespace FileSys {
+ 
+ class SDMCDelayGenerator : public DelayGenerator {
+ public:
++    // libazahar-py (patch 0077)
++    bool IsSdCard() const override {
++        return true;
++    }
++
+     u64 GetReadDelayNs(std::size_t length) override {
+         // This is the delay measured on O3DS and O2DS with
+         // https://gist.github.com/B3n30/ac40eac20603f519ff106107f4ac9182
+@@ -70,6 +77,9 @@ ResultVal<std::unique_ptr<FileBackend>> SDMCArchive::OpenFile(const Path& path,
+ 
+ ResultVal<std::unique_ptr<FileBackend>> SDMCArchive::OpenFileBase(const Path& path,
+                                                                   const Mode& mode) const {
++    if (const Result card = LazPy::Sd::Present(); card != ResultSuccess) { // libazahar-py (patch 0077)
++        return Result(card.raw);
++    }
+     LOG_DEBUG(Service_FS, "called path={} mode={:01X}", path.DebugStr(), mode.hex);
+ 
+     const PathParser path_parser(path);
+@@ -91,6 +101,12 @@ ResultVal<std::unique_ptr<FileBackend>> SDMCArchive::OpenFileBase(const Path& pa
+ 
+     const auto full_path = path_parser.BuildHostPath(mount_point);
+ 
++    if (mode.write_flag) { // libazahar-py (patch 0077)
++        if (const Result card = LazPy::Sd::Change(); card != ResultSuccess) {
++            return Result(card.raw);
++        }
++    }
++
+     switch (path_parser.GetHostStatus(mount_point)) {
+     case PathParser::InvalidMountPoint:
+         LOG_CRITICAL(Service_FS, "(unreachable) Invalid mount point {}", mount_point);
+@@ -127,6 +143,9 @@ ResultVal<std::unique_ptr<FileBackend>> SDMCArchive::OpenFileBase(const Path& pa
+ }
+ 
+ Result SDMCArchive::DeleteFile(const Path& path) const {
++    if (const Result card = LazPy::Sd::Change(); card != ResultSuccess) { // libazahar-py (patch 0077)
++        return card;
++    }
+     const PathParser path_parser(path);
+ 
+     if (!path_parser.IsValid()) {
+@@ -152,7 +171,9 @@ Result SDMCArchive::DeleteFile(const Path& path) const {
+         break; // Expected 'success' case
+     }
+ 
++    const u64 size = LazPy::Sd::Active() ? FileUtil::GetSize(full_path) : 0; // libazahar-py (patch 0077)
+     if (FileUtil::Delete(full_path)) {
++        LazPy::Sd::Freed(size);
+         return ResultSuccess;
+     }
+ 
+@@ -161,6 +182,9 @@ Result SDMCArchive::DeleteFile(const Path& path) const {
+ }
+ 
+ Result SDMCArchive::RenameFile(const Path& src_path, const Path& dest_path) const {
++    if (const Result card = LazPy::Sd::Change(); card != ResultSuccess) { // libazahar-py (patch 0077)
++        return card;
++    }
+     const PathParser path_parser_src(src_path);
+ 
+     // TODO: Verify these return codes with HW
+@@ -228,15 +252,45 @@ static Result DeleteDirectoryHelper(const Path& path, const std::string& mount_p
+ }
+ 
+ Result SDMCArchive::DeleteDirectory(const Path& path) const {
++    if (const Result card = LazPy::Sd::Change(); card != ResultSuccess) { // libazahar-py (patch 0077)
++        return card;
++    }
+     return DeleteDirectoryHelper(path, mount_point, FileUtil::DeleteDir);
+ }
+ 
++// libazahar-py (patch 0077): what the files under a folder hold, to give the room back.
++static u64 BytesIn(const FileUtil::FSTEntry& entry) {
++    u64 bytes = entry.isDirectory ? 0 : entry.size;
++    for (const auto& child : entry.children) {
++        bytes += BytesIn(child);
++    }
++    return bytes;
++}
++
+ Result SDMCArchive::DeleteDirectoryRecursively(const Path& path) const {
+-    return DeleteDirectoryHelper(
+-        path, mount_point, [](const std::string& p) { return FileUtil::DeleteDirRecursively(p); });
++    if (const Result card = LazPy::Sd::Change(); card != ResultSuccess) { // libazahar-py (patch 0077)
++        return card;
++    }
++    return DeleteDirectoryHelper(path, mount_point, [](const std::string& p) {
++        u64 bytes = 0; // libazahar-py (patch 0077)
++        if (LazPy::Sd::Active()) {
++            FileUtil::FSTEntry entry{};
++            FileUtil::ScanDirectoryTree(p, entry, 64);
++            entry.isDirectory = true;
++            bytes = BytesIn(entry);
++        }
++        const bool gone = FileUtil::DeleteDirRecursively(p);
++        if (gone) {
++            LazPy::Sd::Freed(bytes);
++        }
++        return gone;
++    });
+ }
+ 
+ Result SDMCArchive::CreateFile(const FileSys::Path& path, u64 size, u32 attributes) const {
++    if (const Result card = LazPy::Sd::Change(); card != ResultSuccess) { // libazahar-py (patch 0077)
++        return card;
++    }
+     const PathParser path_parser(path);
+ 
+     if (!path_parser.IsValid()) {
+@@ -264,6 +318,12 @@ Result SDMCArchive::CreateFile(const FileSys::Path& path, u64 size, u32 attribut
+         break; // Expected 'success' case
+     }
+ 
++    if (size != 0) { // libazahar-py (patch 0077): a new file of a size needs the room for it
++        if (const Result room = LazPy::Sd::Resize(0, size); room != ResultSuccess) {
++            return room;
++        }
++    }
++
+     if (size == 0) {
+         FileUtil::CreateEmptyFile(full_path);
+         return ResultSuccess;
+@@ -282,6 +342,9 @@ Result SDMCArchive::CreateFile(const FileSys::Path& path, u64 size, u32 attribut
+ }
+ 
+ Result SDMCArchive::CreateDirectory(const Path& path, u32 attributes) const {
++    if (const Result card = LazPy::Sd::Change(); card != ResultSuccess) { // libazahar-py (patch 0077)
++        return card;
++    }
+     const PathParser path_parser(path);
+ 
+     if (!path_parser.IsValid()) {
+@@ -317,6 +380,9 @@ Result SDMCArchive::CreateDirectory(const Path& path, u32 attributes) const {
+ }
+ 
+ Result SDMCArchive::RenameDirectory(const Path& src_path, const Path& dest_path) const {
++    if (const Result card = LazPy::Sd::Change(); card != ResultSuccess) { // libazahar-py (patch 0077)
++        return card;
++    }
+     const PathParser path_parser_src(src_path);
+ 
+     // TODO: Verify these return codes with HW
+@@ -346,6 +412,9 @@ Result SDMCArchive::RenameDirectory(const Path& src_path, const Path& dest_path)
+ }
+ 
+ ResultVal<std::unique_ptr<DirectoryBackend>> SDMCArchive::OpenDirectory(const Path& path) {
++    if (const Result card = LazPy::Sd::Present(); card != ResultSuccess) { // libazahar-py (patch 0077)
++        return Result(card.raw);
++    }
+     const PathParser path_parser(path);
+ 
+     if (!path_parser.IsValid()) {
+@@ -375,6 +444,9 @@ ResultVal<std::unique_ptr<DirectoryBackend>> SDMCArchive::OpenDirectory(const Pa
+ }
+ 
+ u64 SDMCArchive::GetFreeBytes() const {
++    if (u64 left; LazPy::Sd::Room(left)) { // libazahar-py (patch 0077)
++        return left;
++    }
+     // TODO: Stubbed to return 1GiB
+     return 1024 * 1024 * 1024;
+ }
+@@ -401,6 +473,9 @@ bool ArchiveFactory_SDMC::Initialize() {
+ 
+ ResultVal<std::unique_ptr<ArchiveBackend>> ArchiveFactory_SDMC::Open(const Path& path,
+                                                                      u64 program_id) {
++    if (const Result card = LazPy::Sd::Present(); card != ResultSuccess) { // libazahar-py (patch 0077)
++        return Result(card.raw);
++    }
+     std::unique_ptr<DelayGenerator> delay_generator = std::make_unique<SDMCDelayGenerator>();
+     return std::make_unique<SDMCArchive>(sdmc_directory, std::move(delay_generator));
+ }
+diff --git a/src/core/file_sys/archive_sdmcwriteonly.cpp b/src/core/file_sys/archive_sdmcwriteonly.cpp
+index e1e24a4..84a3144 100644
+--- a/src/core/file_sys/archive_sdmcwriteonly.cpp
++++ b/src/core/file_sys/archive_sdmcwriteonly.cpp
+@@ -1,10 +1,12 @@
+ // Copyright 2016-2024 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0077), 2026: SD card failures on request. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0061), 2026: the card's times with citra_lazpy_sd_times. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0065), 2026: a card read costs the bytes it got. Licensed GPLv2 or later, as this file.
+ 
+ #include <memory>
++#include "citra_libretro/lazpy/sd_fault.h"
+ #include "common/archives.h"
+ #include "common/file_util.h"
+ #include "common/settings.h"
+@@ -20,6 +22,11 @@ namespace FileSys {
+ 
+ class SDMCWriteOnlyDelayGenerator : public DelayGenerator {
+ public:
++    // libazahar-py (patch 0077)
++    bool IsSdCard() const override {
++        return true;
++    }
++
+     u64 GetReadDelayNs(std::size_t length) override {
+         // This is the delay measured on O3DS and O2DS with
+         // https://gist.github.com/B3n30/ac40eac20603f519ff106107f4ac9182
+@@ -90,6 +97,9 @@ bool ArchiveFactory_SDMCWriteOnly::Initialize() {
+ 
+ ResultVal<std::unique_ptr<ArchiveBackend>> ArchiveFactory_SDMCWriteOnly::Open(const Path& path,
+                                                                               u64 program_id) {
++    if (const Result card = LazPy::Sd::Present(); card != ResultSuccess) { // libazahar-py (patch 0077)
++        return Result(card.raw);
++    }
+     std::unique_ptr<DelayGenerator> delay_generator =
+         std::make_unique<SDMCWriteOnlyDelayGenerator>();
+     return std::make_unique<SDMCWriteOnlyArchive>(sdmc_directory, std::move(delay_generator));
+diff --git a/src/core/file_sys/delay_generator.h b/src/core/file_sys/delay_generator.h
+index 5f156e3..690d682 100644
+--- a/src/core/file_sys/delay_generator.h
++++ b/src/core/file_sys/delay_generator.h
+@@ -1,6 +1,7 @@
+ // Copyright 2018 Citra Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0077), 2026: which generator is the SD card's. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0061), 2026: the cost of an open for its mode and of a write; the SD card times. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0065), 2026: the cost of a read that has happened. Licensed GPLv2 or later, as this file.
+ 
+@@ -39,6 +40,11 @@ public:
+         return GetReadDelayNs(asked);
+     }
+ 
++    // libazahar-py (patch 0077): only the SD card's own files fail on request.
++    virtual bool IsSdCard() const {
++        return false;
++    }
++
+     // TODO (B3N30): Add getter for all other file/directory io operations
+ private:
+     template <class Archive>
+diff --git a/src/core/file_sys/disk_archive.cpp b/src/core/file_sys/disk_archive.cpp
+index 7125bd3..b802e56 100644
+--- a/src/core/file_sys/disk_archive.cpp
++++ b/src/core/file_sys/disk_archive.cpp
+@@ -1,10 +1,12 @@
+ // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0077), 2026: the SD card's files can fail on request. Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <iterator>
+ #include <memory>
++#include "citra_libretro/lazpy/fault.h"
+ #include "common/archives.h"
+ #include "common/common_types.h"
+ #include "common/file_util.h"
+@@ -18,11 +20,33 @@ SERIALIZE_EXPORT_IMPL(FileSys::DiskDirectory)
+ 
+ namespace FileSys {
+ 
++// libazahar-py (patch 0077)
++bool DiskFile::SdCard() const {
++    return LAZPY_FAULT(sd_all) || (delay_generator != nullptr && delay_generator->IsSdCard());
++}
++
++void DiskFile::Flush() const {
++    file->Flush();
++    if (SdCard()) {
++        sd_result = LazPy::Sd::Dead(sd_epoch);
++        if (sd_result == ResultSuccess) {
++            sd_result = LazPy::Sd::Flush();
++        }
++    }
++}
++
+ ResultVal<std::size_t> DiskFile::Read(const u64 offset, const std::size_t length,
+                                       u8* buffer) const {
+     if (!mode.read_flag)
+         return ResultInvalidOpenFlags;
+ 
++    if (SdCard()) { // libazahar-py (patch 0077)
++        const Result lost = LazPy::Sd::Dead(sd_epoch);
++        if (lost != ResultSuccess) {
++            return ResultVal<std::size_t>{Result(lost.raw)};
++        }
++    }
++
+     file->Seek(offset, SEEK_SET);
+     return file->ReadBytes(buffer, length);
+ }
+@@ -32,6 +56,30 @@ ResultVal<std::size_t> DiskFile::Write(const u64 offset, const std::size_t lengt
+     if (!mode.write_flag)
+         return ResultInvalidOpenFlags;
+ 
++    // libazahar-py (patch 0077): a write that fails leaves in the file what the card took, and says 0 bytes.
++    if (SdCard() && LazPy::Sd::Active()) {
++        Result said = LazPy::Sd::Dead(sd_epoch);
++        u64 take = 0;
++        if (said == ResultSuccess) {
++            const auto writing = LazPy::Sd::Write(file->GetSize(), offset, length);
++            said = writing.result;
++            take = writing.take;
++        }
++        if (said != ResultSuccess) {
++            if (take > 0) {
++                file->Seek(offset, SEEK_SET);
++                file->WriteBytes(buffer, static_cast<std::size_t>(take));
++                file->Flush();
++            }
++            return ResultVal<std::size_t>{Result(said.raw)};
++        }
++    } else if (SdCard()) {
++        const Result lost = LazPy::Sd::Dead(sd_epoch);
++        if (lost != ResultSuccess) {
++            return ResultVal<std::size_t>{Result(lost.raw)};
++        }
++    }
++
+     file->Seek(offset, SEEK_SET);
+     std::size_t written = file->WriteBytes(buffer, length);
+     if (flush)
+@@ -44,12 +92,24 @@ u64 DiskFile::GetSize() const {
+ }
+ 
+ bool DiskFile::SetSize(const u64 size) const {
++    if (SdCard()) { // libazahar-py (patch 0077)
++        sd_result = LazPy::Sd::Dead(sd_epoch);
++        if (sd_result == ResultSuccess && LazPy::Sd::Active()) {
++            sd_result = LazPy::Sd::Resize(file->GetSize(), size);
++        }
++        if (sd_result != ResultSuccess) {
++            return false;
++        }
++    }
+     file->Resize(size);
+     file->Flush();
+     return true;
+ }
+ 
+ bool DiskFile::Close() {
++    if (SdCard()) { // libazahar-py (patch 0077): closed all the same
++        sd_result = LazPy::Sd::Dead(sd_epoch);
++    }
+     return file->Close();
+ }
+ 
+diff --git a/src/core/file_sys/disk_archive.h b/src/core/file_sys/disk_archive.h
+index cc2c251..c7ab490 100644
+--- a/src/core/file_sys/disk_archive.h
++++ b/src/core/file_sys/disk_archive.h
+@@ -1,6 +1,7 @@
+ // Copyright 2014-2025 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0077), 2026: the SD card's files can fail on request. Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
+@@ -11,6 +12,7 @@
+ #include <boost/serialization/base_object.hpp>
+ #include <boost/serialization/unique_ptr.hpp>
+ #include <boost/serialization/vector.hpp>
++#include "citra_libretro/lazpy/sd_fault.h"
+ #include "common/common_types.h"
+ #include "common/file_util.h"
+ #include "core/file_sys/archive_backend.h"
+@@ -36,9 +38,7 @@ public:
+     bool SetSize(u64 size) const override;
+     bool Close() override;
+ 
+-    void Flush() const override {
+-        file->Flush();
+-    }
++    void Flush() const override;
+ 
+ protected:
+     Mode mode;
+@@ -47,6 +47,10 @@ protected:
+     DiskFile() = default;
+ 
+ private:
++    // libazahar-py (patch 0077). The epoch is not in a state: a file of a loaded state counts as opened then.
++    bool SdCard() const;
++    u32 sd_epoch{LazPy::Sd::Epoch()};
++
+     template <class Archive>
+     void serialize(Archive& ar, const unsigned int) {
+         ar& boost::serialization::base_object<FileBackend>(*this);
+diff --git a/src/core/file_sys/file_backend.h b/src/core/file_sys/file_backend.h
+index baceb74..14e0355 100644
+--- a/src/core/file_sys/file_backend.h
++++ b/src/core/file_sys/file_backend.h
+@@ -1,6 +1,7 @@
+ // Copyright 2014-2024 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0077), 2026: what the last resize, flush or close answered. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0061), 2026: the cost of a write. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0065), 2026: the cost of a read that has happened. Licensed GPLv2 or later, as this file.
+ 
+@@ -9,6 +10,7 @@
+ #include <algorithm>
+ #include <cstddef>
+ #include <memory>
++#include <utility>
+ #include <boost/serialization/unique_ptr.hpp>
+ #include "common/common_types.h"
+ #include "core/hle/result.h"
+@@ -88,6 +90,11 @@ public:
+      */
+     virtual bool SetSize(u64 size) const = 0;
+ 
++    // libazahar-py (patch 0077): what the last SetSize, Flush or Close has to answer; taken once.
++    Result TakeSdResult() const {
++        return std::exchange(sd_result, ResultSuccess);
++    }
++
+     /**
+      * Close the file
+      * @return true if the file closed correctly
+@@ -121,6 +128,9 @@ protected:
+         ar & delay_generator;
+     }
+     friend class boost::serialization::access;
++
++protected:
++    mutable Result sd_result{ResultSuccess}; // libazahar-py (patch 0077)
+ };
+ 
+ } // namespace FileSys
+diff --git a/src/core/hle/service/fs/archive.cpp b/src/core/hle/service/fs/archive.cpp
+index 28d3119..3cda450 100644
+--- a/src/core/hle/service/fs/archive.cpp
++++ b/src/core/hle/service/fs/archive.cpp
+@@ -1,6 +1,7 @@
+ // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0077), 2026: a full SD card has the room that was given. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0061), 2026: an open's cost knows its mode. Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+@@ -9,6 +10,7 @@
+ #include <system_error>
+ #include <type_traits>
+ #include <utility>
++#include "citra_libretro/lazpy/sd_fault.h"
+ #include "common/assert.h"
+ #include "common/common_types.h"
+ #include "common/file_util.h"
+@@ -331,6 +333,10 @@ ResultVal<ArchiveResource> ArchiveManager::GetArchiveResource(MediaType media_ty
+     resource.cluster_size_in_bytes = 16384;
+     resource.partition_capacity_in_clusters = 0x80000; // 8GiB capacity
+     resource.free_space_in_clusters = 0x80000;         // 8GiB free
++    // libazahar-py (patch 0077)
++    if (u64 left; media_type == MediaType::SDMC && LazPy::Sd::Room(left)) {
++        resource.free_space_in_clusters = static_cast<u32>(std::min<u64>(left / 16384, 0x80000));
++    }
+     return resource;
+ }
+ 
+diff --git a/src/core/hle/service/fs/file.cpp b/src/core/hle/service/fs/file.cpp
+index 055a810..676dc98 100644
+--- a/src/core/hle/service/fs/file.cpp
++++ b/src/core/hle/service/fs/file.cpp
+@@ -1,6 +1,7 @@
+ // Copyright 2018-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0077), 2026: resize, flush and close can fail on request. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0061), 2026: a write takes its time; a read of no time does not wait. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0065), 2026: no host time in a read; a card read costs what it read. Licensed GPLv2 or later, as this file.
+ 
+@@ -305,21 +306,28 @@ void File::SetSize(Kernel::HLERequestContext& ctx) {
+ 
+     if (!backend->AllowsCachedReads() && !Settings::values.async_fs_operations) {
+         IPC::RequestBuilder rb = rp.MakeBuilder(1, 0);
+-        file->size = size;
+         backend->SetSize(size);
+-        rb.Push(ResultSuccess);
++        const Result said = backend->TakeSdResult(); // libazahar-py (patch 0077)
++        if (said == ResultSuccess) {
++            file->size = size;
++        }
++        rb.Push(said);
+         return;
+     }
+ 
++    auto said = std::make_shared<Result>(ResultSuccess); // libazahar-py (patch 0077)
+     ctx.RunAsync(
+-        [file, size, this](Kernel::HLERequestContext& ctx) {
+-            file->size = size;
++        [file, size, said, this](Kernel::HLERequestContext& ctx) {
+             backend->SetSize(size);
++            *said = backend->TakeSdResult();
++            if (*said == ResultSuccess) {
++                file->size = size;
++            }
+             return 0;
+         },
+-        [](Kernel::HLERequestContext& ctx) {
++        [said](Kernel::HLERequestContext& ctx) {
+             IPC::RequestBuilder rb(ctx, 1, 0);
+-            rb.Push(ResultSuccess);
++            rb.Push(*said);
+         },
+         true);
+ }
+@@ -335,18 +343,20 @@ void File::Close(Kernel::HLERequestContext& ctx) {
+     if (!backend->AllowsCachedReads() && !Settings::values.async_fs_operations) {
+         backend->Close();
+         IPC::RequestBuilder rb = rp.MakeBuilder(1, 0);
+-        rb.Push(ResultSuccess);
++        rb.Push(backend->TakeSdResult()); // libazahar-py (patch 0077)
+         return;
+     }
+ 
++    auto said = std::make_shared<Result>(ResultSuccess); // libazahar-py (patch 0077)
+     ctx.RunAsync(
+-        [this](Kernel::HLERequestContext& ctx) {
++        [this, said](Kernel::HLERequestContext& ctx) {
+             backend->Close();
++            *said = backend->TakeSdResult();
+             return 0;
+         },
+-        [](Kernel::HLERequestContext& ctx) {
++        [said](Kernel::HLERequestContext& ctx) {
+             IPC::RequestBuilder rb(ctx, 1, 0);
+-            rb.Push(ResultSuccess);
++            rb.Push(*said);
+         },
+         true);
+ }
+@@ -366,17 +376,22 @@ void File::Flush(Kernel::HLERequestContext& ctx) {
+     if (!backend->AllowsCachedReads() && !Settings::values.async_fs_operations) {
+         IPC::RequestBuilder rb = rp.MakeBuilder(1, 0);
+         backend->Flush();
+-        rb.Push(ResultSuccess);
++        rb.Push(backend->TakeSdResult()); // libazahar-py (patch 0077)
++        if (!LAZPY_FAULT(sd_flush)) {
++            return; // libazahar-py (patch 0077): the answer is made; it was asked a second time without this
++        }
+     }
+ 
++    auto said = std::make_shared<Result>(ResultSuccess); // libazahar-py (patch 0077)
+     ctx.RunAsync(
+-        [this](Kernel::HLERequestContext& ctx) {
++        [this, said](Kernel::HLERequestContext& ctx) {
+             backend->Flush();
++            *said = backend->TakeSdResult();
+             return 0;
+         },
+-        [](Kernel::HLERequestContext& ctx) {
++        [said](Kernel::HLERequestContext& ctx) {
+             IPC::RequestBuilder rb(ctx, 1, 0);
+-            rb.Push(ResultSuccess);
++            rb.Push(*said);
+         },
+         true);
+ }
+diff --git a/src/core/hle/service/fs/fs_user.cpp b/src/core/hle/service/fs/fs_user.cpp
+index 0cab1ec..d2c5b6f 100644
+--- a/src/core/hle/service/fs/fs_user.cpp
++++ b/src/core/hle/service/fs/fs_user.cpp
+@@ -1,12 +1,14 @@
+ // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0077), 2026: is-there and can-be-written follow the SD card switch. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0065), 2026: no host time in an open; a failed open with no cost does not sleep. Licensed GPLv2 or later, as this file.
+ 
+ #include <cryptopp/aes.h>
+ #include <cryptopp/cmac.h>
+ #include <cryptopp/modes.h>
+ #include <cryptopp/sha.h>
++#include "citra_libretro/lazpy/sd_fault.h"
+ #include "common/archives.h"
+ #include "common/assert.h"
+ #include "common/common_types.h"
+@@ -850,7 +852,7 @@ void FS_USER::IsSdmcDetected(Kernel::HLERequestContext& ctx) {
+     IPC::RequestParser rp(ctx);
+     IPC::RequestBuilder rb = rp.MakeBuilder(2, 0);
+     rb.Push(ResultSuccess);
+-    rb.Push(Settings::values.use_virtual_sd.GetValue());
++    rb.Push(Settings::values.use_virtual_sd.GetValue() && !LazPy::Sd::Out()); // libazahar-py (patch 0077)
+ }
+ 
+ void FS_USER::IsSdmcWriteable(Kernel::HLERequestContext& ctx) {
+@@ -858,7 +860,7 @@ void FS_USER::IsSdmcWriteable(Kernel::HLERequestContext& ctx) {
+     IPC::RequestBuilder rb = rp.MakeBuilder(2, 0);
+     rb.Push(ResultSuccess);
+     // If the SD isn't enabled, it can't be writeable...else, stubbed true
+-    rb.Push(Settings::values.use_virtual_sd.GetValue());
++    rb.Push(Settings::values.use_virtual_sd.GetValue() && LazPy::Sd::Writable()); // libazahar-py (patch 0077)
+     LOG_DEBUG(Service_FS, " (STUBBED)");
+ }
+ 

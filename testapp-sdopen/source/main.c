@@ -7,6 +7,7 @@
 //   L: create+write "/ext_<n>.txt" (16 bytes, text EX<n>) in an extra-data archive on the SD card (own id 0x4C5A0530), kept open
 //   R: create+write "/nd_<n>.txt" (text ND<n>) in the NAND read-write archive, kept open
 //   Y: read the next 16 bytes of "/sd530/held.bin", opened at the first press and kept open (kind 19; printable text)
+//   SELECT, the d-pad and START: the card failure presses, see card.h (global g_sd60)
 //   Start-up records (press 0): kind 16 create ext data, 17 open ext archive, 18 open NAND archive. L: kinds 12 create, 13 write; R: 14 create, 15 write.
 // A read file that does not exist gives a result code too (that is the "cannot see it" case: the host's seed holds rd_<n>.txt
 // with the text "SEED<n>" for each n it plans to use). Results: global g_sd530 (ELF symbol), and sdmc:/sd530/log.txt
@@ -16,6 +17,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
+
+#include "card.h"
 
 #define NREC 64
 typedef struct {
@@ -201,6 +204,7 @@ int main(void)
             n++;
             ext_nand_write(g_nand, n, "nd", "ND", 14, 15, 16);
         }
+        card_press(d, g_arch);
         gfxFlushBuffers(); gfxSwapBuffers(); gspWaitForVBlank();
     }
     if (g_arch_ok) { FSUSER_CloseArchive(g_arch); }

@@ -87,6 +87,8 @@ _PROTOTYPES = {
     "azh_keyboard_clear": (_C.c_int, []),
     "azh_keyboard_rows": (_C.c_int, [_C.POINTER(_abi.KeyboardRow), _C.c_int32, _C.POINTER(_abi.KeyboardInfo)]),
     "azh_keyboard_marks": (_C.c_int, [_C.POINTER(_C.c_uint64), _C.c_int32]),
+    "azh_sd_fault": (_C.c_int, [_C.c_int32, _C.c_uint64, _C.c_uint32, _C.c_int32]),
+    "azh_sd_fault_state": (_C.c_int, [_C.POINTER(_C.c_int32), _C.POINTER(_C.c_uint64), _C.POINTER(_C.c_int32)]),
     "azh_error": (_C.c_char_p, []),
 }
 
