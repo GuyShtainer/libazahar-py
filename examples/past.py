@@ -27,9 +27,12 @@ def main() -> None:
         fault = emu.past.fault()
         assert fault is not None
         print(f"{fault.kind} of {fault.size} bytes at {fault.addr:#010x} in {fault.function}")
-        for name in ("origin_ptr", "origin_src"):       # the pointer it read through, then where that came from
-            change = emu.past.changed(name)
-            print(f"{name}: written in frame {change.frame} by {change.function} (sure={change.sure})")
+        # Stand before the failing load. It reads through a register that origin_use loaded from origin_ptr, and
+        # origin_copy loaded what it stores there from origin_src (GDB's or section 12k's listing shows both).
+        emu.past.fault(go=True)
+        for name in ("origin_ptr", "origin_src"):
+            place = emu.past.last(name, "w", go=True)       # the last write, and the guest goes there
+            print(f"{name}: written in frame {place.frame} by {place.function}, held {place.value.hex()} before")
 
 
 if __name__ == "__main__":

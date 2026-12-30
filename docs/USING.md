@@ -1698,7 +1698,8 @@ All of this needs core lazpy.4 (the stock core and older cores raise `NeedsLazpy
 - Example: `examples/debug_break.py` (a breakpoint, `regs`, `step`, then a write watch on the test app).
 - An emulator run is not a hardware pass.
 - With `Rewind(debug=True)` (section 12x) your stops, steps and register writes are part of a history that can be replayed:
-  `emu.past.stop()` goes back to an earlier one.
+  `emu.past.stop()` goes back to an earlier one, `emu.past.last()`, `cont()` and `step()` run backwards to a
+  breakpoint, a watchpoint, an access or an instruction.
 
 ## 12e. Camera
 
@@ -2106,11 +2107,38 @@ with Emulator("app.3dsx", "runs/gdb", elf="app.elf", exact_watch=True) as emu, e
   `kill` ends the session, not the emulator.
 - A detach removes GDB's breakpoints and watchpoints; yours stay, and stop the guest with a plain stop. A breakpoint your
   script adds at an address GDB already holds is removed with GDB's.
-- `gdb_server` does not go with `rewind=` (section 12n): it is refused on such an emulator.
+- `gdb_server` goes with `rewind=Rewind(debug=True)` (section 12x) and with no other `rewind=`: a plain one is refused.
 - After a Ctrl-C in your script while the guest runs, only `close()` is useful. `emu.close()` leaves the port open until
   `server.close()` (the `with` above does both).
 - At most 64 breakpoints and 16 watchpoints, yours and GDB's together. With the interpreter instead of the JIT,
   breakpoints are refused.
+
+### Going backwards in GDB
+
+```python
+with Emulator("app.3dsx", "runs/gdb", elf="app.elf", rewind=Rewind(every=120, debug=True)) as emu:
+    emu.run(600)
+    with emu.gdb_server() as server:
+        print("target remote 127.0.0.1:%d" % server.port)
+        server.serve(wait=120)
+```
+
+With `Rewind(debug=True)` the server offers `reverse-continue` (`rc`), `reverse-step` (`rs`, `reverse-stepi`,
+`reverse-next`) and `reverse-finish`; on any other emulator GDB says "Target remote does not support this command."
+Tested with `arm-none-eabi-gdb` and the test app. LLDB sends the same two packets and has `process continue --reverse`:
+**not tested**, and no reverse step was found for it.
+
+- `reverse-continue` goes back to the last hit of GDB's breakpoints and watchpoints and of your script's. With none, or
+  none hit, GDB prints "No more reverse-execution history." and stands at the oldest kept point.
+- **After a crash** `continue` stops with `SIGSEGV`, and `reverse-continue` and `reverse-step` work from there: set a
+  watch on the bad pointer and `reverse-continue` to the line that wrote it. `continue` crashes again.
+- Only the thread the guest stopped in can step backwards; for another one GDB shows "backwards: only thread N ...".
+- A question that cannot be answered (the replay went another way, no kept history) is shown as a line that starts with
+  "backwards:", and the session goes on.
+- A function the compiler inlined has no frame of its own: `reverse-next` may stop inside its caller, before the call.
+- **`reverse-step` is slow.** GDB asks for one instruction at a time, and one source line is many: on the large scene of
+  section 12x the first takes about 3 s and each next one about 0.5 s, so 30 take 17 to 18 s. Use `reverse-continue` to a
+  breakpoint or watch to go far.
 
 ## 12m. Patches, replaced files, `.cia` and save data
 
@@ -2207,7 +2235,7 @@ with Emulator("app.3dsx", "runs/back", rewind=Rewind(every=120)) as emu:
   `load_state` and `load_raw_state` of your own delete every point (a refused load deletes nothing). An empty folder or a
   link that you add to or remove from the SD card between runs is no break, and a replay runs without the change.
 - **Refused:** `mic=` with `rewind=` (a replay would hear other sound); `back()` in a callback; `Wireless.open` with
-  `rewind=`, and joining a link; `gdb_server` on an emulator with `rewind=` (section 12l).
+  `rewind=`, and joining a link; `gdb_server` on an emulator with a `rewind=` without `debug=True` (section 12l).
 - With `keep=1` nothing can be reached right after a point is saved. A freeze made after the frame you go back to goes
   on after `back()`; only its earlier writes are undone.
 - **What may differ.** The gyroscope without `exact_inputs=True` is scaled by the host's frame time (section 6b), so a
@@ -2696,6 +2724,9 @@ with Emulator("app.3dsx", "runs/past", elf="app.elf", rewind=Rewind(every=120, d
 |---|---|---|
 | `emu.past.changed(addr, length=4, go=False)` | `live past NAME changed ADDR [--length N] [--go]` | the write that last changed those bytes, as a `Change` |
 | `emu.past.fault()` | `live past NAME fault` | the first access to memory that is not there, as a `PastFault`; None when there is none |
+| `emu.past.last(addr, kind="w", length=4, go=False)` | `live past NAME last ADDR [r\|w\|rw\|x] [--length N] [--go]` | the last access to those bytes (`x`: the last time that instruction ran), as a `Place` |
+| `emu.past.cont()` | `live past NAME cont` | runs backwards to the last hit of your breakpoints and watchpoints |
+| `emu.past.step(n=1)` | `live past NAME step [N]` | goes back `n` instructions of the thread you stand in |
 | `emu.past.stop(n=1)` | `live past NAME stop [N]` | goes back to your own n-th stop or step before this place; returns the frame |
 | `emu.back(n)` | `live back NAME n` | goes back `n` frames, also after a crash |
 
@@ -2710,13 +2741,29 @@ with Emulator("app.3dsx", "runs/past", elf="app.elf", rewind=Rewind(every=120, d
   A change during your own `step()` is found too, but never `sure`: another thread or a device can write while one
   instruction is stepped. A step that writes the same value again is not counted in `hits`. `go=True` leaves the guest
   just after that step.
+- **`last()`** differs from `changed()`: it counts every write, also one that leaves the same value, and also `r`
+  reads and `x` executions. It returns a `Place`: `frame`, `reason` (`"watchpoint"`, `"breakpoint"`,
+  `"history_start"`), `pc`, `function`, `thread`, and for data `addr`, `value` (the bytes **before** that
+  instruction) and `stack`. `go=True` leaves the guest just before the instruction; else it is left as it was. A hit
+  where you stand does not count, so asking again goes further back. When nothing kept has it, `reason` is
+  `"history_start"` and the frame is that of the oldest kept point. A watchpoint of yours at the same address must have
+  the same length and kind. The writes that are not seen (below) are not found either, and an exclusive store is placed
+  at the start of its block of code, with a `note`.
+- **`cont()`** is the same for all your breakpoints and watchpoints at once; it always moves. With none set, or none hit,
+  it stands at the oldest kept point (`"history_start"`).
+- **`step(n)`** always moves. It goes back over instructions of the thread you stand in; from the first instruction of
+  its turn it goes to the end of that thread's turn before. When that is older than the history: `StateError`
+  ("the thread last ran before frame N"). On an app that runs on more than one core, single instructions do not move
+  the other cores as a run does: the place is then found by the thread's registers and cycle count, and `note` says
+  so ("other threads stood elsewhere"). If the walk does not meet where you stand: `StateError`.
 - **Your own watchpoints** stay set. One over the asked bytes must have the same address, length and kind `"w"`, else
   `changed()` refuses (`StateError`): its hits could not be told from the writes.
 - **Ways of writing that are not seen** (`by="unseen"`): a system call of another process, a file or socket read done
   later, a second address of the same memory, the GPU and the DSP. A system call of the writing thread is put down to
   that thread, and an exclusive store (`LDREX`/`STREX`) is reported after the instruction: both are never `sure`.
-- **`fault()`** gives frame, address, kind (`load` or `store`), size and the pc of the block of code that faulted
-  (`pc_exact` is False).
+- **`fault()`** gives frame, address, kind (`load` or `store`), size and `pc`. With core lazpy.13 and `exact_watch`
+  (set by `debug=True`) `pc` is the failing instruction (`pc_exact` True) and `go=True` leaves the guest just before
+  it; with an older core it is the start of the block of code.
 - **`stop(n)`** undoes a step taken too far; after a crash it is your last stop before it.
 - **After a crash** the run returns `app_crashed` (`debug=True` sets `after_end="stay"`), and all of the above and
   `back()` work from there. `debug=True` also sets `exact_watch=True`, whatever was given for both.
@@ -2740,13 +2787,18 @@ with Emulator("app.3dsx", "runs/past", elf="app.elf", rewind=Rewind(every=120, d
   pictures, the SD folder.
 - **A run differs a little from a plain run.** Each point is loaded again right after it is saved, so that the run goes on
   the same way its replays do. Compare runs with `debug=True` with each other, not with plain runs.
-- **Going on** after `stop()` or `go=True` is allowed. A place in the middle of a block of code has not counted that
-  block's cycles yet, so the run that follows may differ by a few cycles from the one you came from.
-- **Refused** (`ArgumentError`): `times="cpu"` (waits are fixed when code is translated, and a replay translates it
-  again), the interpreter, `mic=`, and on Windows `sd_links=`; with `rewind=`, also `Wireless`.
-  `times=` with `sd` or `calls` is allowed.
-- **A crash chain by hand:** `fault()` gives the bad address; read the register that held it, and ask `changed()` about the
-  place it was loaded from; then again about that one's source (`examples/past.py`).
+- **Going on** after `stop()`, `cont()`, `step()` or `go=True` is allowed. A place in the middle of a block of code has
+  not counted that block's cycles yet, so the run that follows may differ by a few cycles from the one you came from
+  (the same each time you do it).
+- **What a crash does:** the guest stays (`after_end="stay"`), and every question, `back()` and GDB's reverse commands
+  work from there.
+- **Refused** (`ArgumentError`): the interpreter, `mic=`, and on Windows `sd_links=`; with `rewind=`, also `Wireless`.
+- **`times=`** is allowed, `cpu` too. Its waits are fixed when code is translated, so with `cpu` the translated code is
+  dropped after each point, in the run and in the replay. Measured equal 3 of 3 on the small test app while it writes a
+  new function every frame; not measured on a large app, where the drop costs translation time.
+- **A crash chain by hand:** `fault(go=True)` stands before the failing instruction; see which register held the bad
+  address and where it was loaded from (section 12k), ask `last(that_address)` with `go=True`, see what the storing
+  instruction's register was loaded from, and ask again (`examples/past.py`). There is no call that does this for you.
 - **How far back:** the points `Rewind` keeps: `every` × `keep` frames (the default 20 points of 120 frames are 2,400
   frames, 40 s of play; with `every=600`, 200 s), less when `max_mb` is reached first.
 - **What it costs** (Mac, busy with other work, 2026-12-30, core lazpy.11; fastest of 5, median in brackets; all numbers in
@@ -2761,6 +2813,9 @@ with Emulator("app.3dsx", "runs/past", elf="app.elf", rewind=Rewind(every=120, d
   Most of the cost of running forward is the point itself (saved, loaded and, for the check, fingerprinted), so a larger
   `every=` runs faster and a smaller one answers a recent question sooner. A large `sd/` folder adds its copy to every
   point and every load.
+- **Stepping back** (Mac, large scene, `every=120`, core lazpy.12 with the backwards interface, 2026-12-30, nothing
+  beside it): the first `step()` 3.0 to 3.2 s, each next one 0.47 to 0.52 s (median), 30 in 17 to 18 s; `changed()` on
+  a value just written 2.7 s there. `last()` and `cont()` search the history as `changed()` does.
 - An emulator run is not a hardware pass.
 
 ## 12. The Gen3D mapping

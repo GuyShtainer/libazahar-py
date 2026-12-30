@@ -40,3 +40,36 @@ frames, the two copies in turn.
 | test app, 120 | 0.89 / 0.94 s | 9.65 / 9.71 s (1,500 frames) | 0.18 / 0.25 / 0.33 | 2.41 / 2.55 / 3.05 | 13.1 / 10.3 / 9.2 |
 
 The plan's estimate for the large scene at `every=120` (about 40 % slower) was wrong: it is about 3.5 times.
+
+## Part 2: stepping back (E1, R9)
+
+Mac (Apple silicon), 2026-12-30, core `version 2126.2-lazpy.12` built with the backwards interface (8f1c3a27), Mac lock
+held and no other emulator or build beside it. Large scene, `Rewind(every=120, debug=True)`, `exact_watch`. The whole
+output:
+
+```
+scene start at frame 1849
+changed(0x624544) 2.68 s by=store sure=True hits=1, 0 frames back
+from a frame end: first step 3.19 s -> pc 0x2fb4ac frame 3410 thread 3
+from a frame end: next steps (29) median 0.47 s, min 0.46, max 0.48; 30 bs 16.7 s
+run to a breakpoint: breakpoint frame 3410
+from a breakpoint: first step 2.99 s -> pc 0x2ed374 frame 3411 thread 3
+from a breakpoint: next steps (29) median 0.52 s, min 0.52, max 0.56; 30 bs 18.2 s
+```
+
+The targets were 2 s for the first step and 0.5 s for the next ones; the first is 1.5 to 1.6 times over, inside the
+factor of 3 at which `step()` would have been left out.
+
+## `times=cpu` with `debug=True` (C6)
+
+Small test app with `rewrite=1` (a function written anew each frame), 3 boots: `last()`, `step()` 1, 20 and 20 and
+`cont()` were equal 3 of 3, with the translated code dropped after each point and also without that drop (a load of a
+point already drops it, by inference). The drop is kept; no run here fails without it.
+
+## A rule for `why()` (W1)
+
+The rule: take the base register of the failing access, find where it was loaded from, ask `last()` for the last write
+there, go to it, take the register it stored, repeat. On the test app's one planted chain (a copied pointer) it gave
+`origin_use <- origin_copy <- origin_store` in 3.07 s (core lazpy.12 build above, `every=120`). The other two planted
+faults the plan named (a pointer from a table, a sum) are not in the test app and were not run, so the bar (3 of 3) is
+not passed and there is no `why()`.
