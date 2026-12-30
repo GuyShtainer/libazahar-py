@@ -19,8 +19,9 @@ none yet
 
 ## Pointers
 - The list with worth and size: `runs/p58/after-1.18.md`
-- Plan and review: none yet
+- Plan: `runs/p60/phase-60.md`; review: `runs/p60/review.md`
 
 ## Lessons and notes
 - 2026-12-30 17:57 Opened after Guy's card answer (all four picked). Next: an opus plan of the four in one, one review. Part 1 can be built on the PC while the Mac is Guy's.
 - 2026-12-30 18:06 Planner started.
+- 2026-12-30 18:22 Plan written: screens and pace without a core; keyboard, SD failures and time per function as lazpy.15 (patches 0076 to 0079). Decided by main: SD error codes ship as a stated best guess and are measured at a later console sitting.
