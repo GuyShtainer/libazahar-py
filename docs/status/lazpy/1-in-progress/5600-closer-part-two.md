@@ -43,3 +43,4 @@ Set by the plan of phase 56, once it is reviewed.
 - Main cut the new rewind row (f8bc088f): it stayed green on the faults core. So a rewind with calls or cpu on is proven by reading only.
 - 2026-12-30 15:25 Key scan and push check clean; f8bc088f is pushed as core-lazpy12-rc; core-win64 52759342293 and core-linux 52759348372 run. The commit says [skip ci], so test-windows did not start.
 - 2026-12-30 15:36 The first trial builds of lazpy.12 were cancelled by main: the branch had not got the two-digit version fix (ea42eab3), found by a169e9bb2447f9246. release-1.16.0 is merged into 56-l (2992d14e, core/ unchanged) and the builds run again: core-win64 52761112318, core-linux 52761120647.
+- 2026-12-30 15:55 GitHub's core-linux 52761120647 of lazpy.12 passed; core-win64 52761112318 still runs. A background job of main downloads both into runs/p55/rc/dl and then writes dl.done; a169e9bb2447f9246 waits for that file.
