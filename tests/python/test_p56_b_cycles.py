@@ -1,11 +1,12 @@
 """Phase 56, rows T7 and T8: with ``times="cpu"`` a result that is not ready costs a console's cycles, and only then; a
-state saved inside the chained loop and single instruction steps count the same ticks. A New console at 268 MHz."""
+state saved inside the chained loop, the same state in a second process, single instruction steps and a rewind count
+the same ticks. A New console at 268 MHz."""
 from __future__ import annotations
 
 import pytest
 
 from conftest import need_source_app
-from libazahar import Emulator
+from libazahar import Emulator, Rewind
 from test_p54_words import DONE, boot, peek, places, words
 
 pytestmark = pytest.mark.slow
@@ -84,5 +85,22 @@ def test_t8_a_state_and_single_steps_count_the_same(host_paths, workdir):
         inside = _steps_in(emu, emu.symbols["mul_chain"].addr)
         assert inside == 50, f"{inside} single steps inside the chained loop"
         ticks["stepped"] = _finish(emu, place)
+    with boot(host_paths, workdir / "second", "cycles=1\n", model="new", times="cpu", elf=elf) as emu:
+        emu.load_state(state)
+        ticks["other process"] = _finish(emu, place)
     print(ticks)
     assert len(set(ticks.values())) == 1, ticks
+
+
+def test_t8_a_rewind_counts_the_same_with_both_words(host_paths, workdir):
+    elf = need_source_app()
+    with boot(host_paths, workdir, "cycles=1\n", model="new", times="calls,cpu", elf=elf,
+              rewind=Rewind(every=10, keep=200)) as emu:
+        place = _long_loop(emu)
+        inside = emu.frame_total
+        whole = _finish(emu, place)
+        emu.back(emu.frame_total - inside)
+        assert peek(emu, place)[1] == 1, "not inside the long loop after the rewind"
+        again = _finish(emu, place)
+    print(whole, again)
+    assert whole == again

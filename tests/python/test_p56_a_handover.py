@@ -15,6 +15,9 @@ CALLS = 1000
 # Ticks of one call: what it cost, what it costs (plan 5.1). A tick_pair holds one GetSystemTick.
 COSTS = {"TICK_PAIR": (340, 189, 1), "SLEEP0": (946, 756, CALLS), "SIGNAL": (3285, 1984, CALLS),
          "WAIT": (4005, 2420, CALLS)}
+# Ticks of the 200 round trips with `calls`, wide: they are guest ticks, and without the word both are above the bound
+# (measured 2.94M and 28.4M without it, 1.79M and 13.9M with it).
+TRIPS = {"TRIPS0": (1_300_000, 2_300_000), "TRIPS1": (9_000_000, 20_000_000)}
 
 
 def _handover(host_paths, work, **settings):
@@ -33,6 +36,8 @@ def test_t6_the_four_call_costs(host_paths, workdir):
     off = {name: (saved[name], old - new) for name, (old, new, _) in COSTS.items()
            if abs(saved[name] - (old - new)) > 0.01 * new}
     assert not off, f"ticks saved a call, (got, wanted): {off}"
+    trips = {name: got[name] for name, (low, high) in TRIPS.items() if not low <= got[name] <= high}
+    assert not trips, f"ticks of the round trips: {trips}, wanted {TRIPS}"
     # the sleep itself ends at the same tick: what is left of the difference is the two cheaper calls around it
     cheaper = sum(COSTS[name][0] - COSTS[name][1] for name in ("TICK_PAIR", "SLEEP0"))
     assert abs((plain["SLEEP"] - got["SLEEP"]) - cheaper) <= 200, (plain["SLEEP"], got["SLEEP"])
