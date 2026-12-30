@@ -1,0 +1,31 @@
+---
+id: laz-5800
+title: lazpy
+order: 5800
+kind: phase
+page: Drawing takes as long as on a real console, quick enough to leave on
+hours: -
+---
+# Drawing times, made fast enough
+
+## What it is
+The optional setting that makes a draw take as long as on the console. It is built and within 15 % of the console, but counting the
+pixels costs too much time on the computer. Guy, 2026-12-30 14:25, on the question card: "Make them faster first": 1.18.0 ships without them, a
+later version gets them once the counting is quick enough.
+
+## Exit gate
+Its own plan and review; the accuracy rows (R1) still pass; the speed limit is met: at most 1.25 times slower in both drawing scenes,
+unless Guy sets another limit; then new cores and the release tests.
+
+## Evidence
+none yet
+
+## Pointers
+- The patches 0070 to 0073 and test T1: branch `p56-draw-times` (a4fc0971), taken out of 1.18.0 by 0db2063c
+- Plan section: `docs/plans/phase-56.md`; the lane's report and the speed scripts: `runs/p55/report-k.md`, `runs/p55/r2-again/`
+
+## Lessons and notes
+- 2026-12-30 14:25 To beat (Mac, fastest of 100 stretches): bigdraw=1 0.120 -> 0.204 ms a frame (1.71 times), bigdraw=2 0.308 -> 0.478 (1.55), a large real app 2.00 -> 2.13 (1.06). The whole cost is the pixel count; the flat times without it cost nothing (0.95 and 0.99).
+- The count's budget is already at its floor (25,000), so a smaller budget is no way out.
+- Time it with short stretches in turn and take the fastest: the medians of long runs moved between 1.25 and 1.83 on a busy Mac.
+- A test is missing: the count once never wrote its step number, so a list's budget saw 10 steps a vertex, and T2 to T4 passed.
