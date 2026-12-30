@@ -8,14 +8,15 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-5500: release 1.16.0 (core lazpy.10): ea42eab3 is pushed, both cores passed; the macOS host build waits for a GitHub Mac runner; runs/p53/rel/mac-wait2.sh waits (retries only after 45 minutes and once GitHub says Actions is well: each dropped try mails Guy), then stages (output mac-wait.run) | main folder, branch release-1.16.0 | main | 1.16.0 is public |
-| laz-5600, laz-5700 x64: lazpy.12 and backwards debugging part 1 on Windows and Linux on the PC, brief runs/p57/briefs/X.md; the cores come from core-lazpy12-rc (runs/p55/rc/ids, dl); R3 first, the full suite last | branch 57-l1 at b2317ff8, D:/lazpy/p8 | a169e9bb2447f9246 | runs/p57/report-x64.md is whole |
+| laz-5600, laz-5700 x64: lazpy.12 and backwards debugging part 1 on Windows and Linux on the PC, brief runs/p57/briefs/X.md; the cores come from core-lazpy12-rc (runs/p55/rc/ids, dl); R3 passed, the rest and the full suite run | branch 57-l1 at b2317ff8, D:/lazpy/p8 | a169e9bb2447f9246 | runs/p57/report-x64.md is whole |
+| laz-5700 lane K: core patch 0074 (count hits, stop at the N-th; lazpy.13), brief runs/p57/briefs/K.md; its x64 part goes on the PC through main | branch 57-k from 57-l1 | ac11e3b27ed2fdc6d | runs/p57/report-k.md is whole |
 
 ## Next steps, in order
 1. laz-5500, after again.sh (background job of main; log runs/p53/rel/after-push.run; it makes the pins commit): fill nothing by hand, `push.sh p2`, test-linux and test-windows green on HEAD, installs.sh (Mac and PC), part 2 of the legal audit (runs/p53/audit.md, "Still to audit"), ci-gate.sh, final.sh.
    Guy's word is given for both the push and the publishing. HEAD stands still from staging to the push. Then tell the console-side session. Worktrees rel53 and 53-guide stay until it is public.
 2. laz-5400: after 1.16.0 is public: join it into 54-int, version 1.17.0, notes from runs/p54/notes-new.md, notices by runs/p54/notices.sh, GitHub's builds with the rows of section 10 of docs/plans/phase-54.md.
 3. laz-5600: plan docs/plans/phase-56.md. 1.18.0 = branch 57-l1 (56-l plus backwards debugging part 1), kept out of 54-int until 1.17.0 is out. At the release: AGENTS.md and examples/README.md name past.changed and past.py, the golden log is recorded from the merged tree's test app (LAZ_P11_GOLDEN_RECORD=1), release-legal-audit.
-4. laz-5700: plan docs/plans/phase-57.md; part 1 has its opus GO (b2317ff8) and ships in 1.18.0 once the full suite passes on Windows and Linux. K (patch 0074, lazpy.13) starts once R3 passes on the PC, then L2 (step and run back, GDB).
+4. laz-5700: plan docs/plans/phase-57.md; part 1 has its opus GO (b2317ff8) and ships in 1.18.0 once the full suite passes on Windows and Linux. K (patch 0074, lazpy.13) is running; once its report says "frozen interface", L2 starts (brief runs/p57/briefs/L2.md, base 57-k instead of 54-int): (step and run back, GDB).
 5. laz-4300: rebuild the wheel from the 1.15.0 tag, a clean legal audit, then the accounts, TestPyPI, PyPI.
 
 ## Waiting on Guy (only what blocks a step above)
