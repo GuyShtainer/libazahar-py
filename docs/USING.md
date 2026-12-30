@@ -1136,7 +1136,7 @@ named here so a test does not lean on it. The last column of the table says, for
 | Input | Fixed? | What reaches it | Basis |
 |---|---|---|---|
 | Tick seed and clock base (`core/options-lazpy.txt`: fixed ticks, fixed start time) | Fixed on our core. `citra_init_ticks_override` picks the seed (section 14); two seeds give a different tick count, and the guest's clock reading shifts with it (a seed of 1000000 ticks moves `osGetTime` by about 3 to 4 ms). The host's time zone does not reach the guest: see below the table | `svcGetSystemTick`, `osGetTime`, `time()` | measured (tick count, `osGetTime` reading, three host time zones; `time()` from the code) |
-| Asynchronous file and service timing (deterministic async operations, async file system off) | Fixed on our core. The stock core ignores some of these options, so the profile in force is itself an input: compare runs only under one core and one profile | any call that waits on the file system or a service | from the code |
+| Asynchronous file and service timing (deterministic async operations, async file system off) | Fixed on our core. From core lazpy.11 the wait of a file read no longer holds any of the host's own time (before, two reads of a RomFS over 8 KB moved the guest clock differently). The stock core ignores some of these options, so the profile in force is itself an input: compare runs only under one core and one profile | any call that waits on the file system or a service | from the code |
 | Random bytes from the process and SSL services | Not fixed. They come from the host's own randomness; fixing them needs a core change | `PS_GenerateRandomBytes`, `SSLC_GenerateRandomData` | from the code |
 | Console ID and Wi-Fi MAC | A fresh working folder draws them at random, so they are not fixed there, unless `fixed_ids=True` (below). A reused folder keeps the ones it has | the services that return the console's unique ID and MAC | from the code |
 | Working folder reuse (SD, NAND, config, shader cache) | Fixed only if the folder is the same. Use a new folder for each run you want to repeat (`fresh_sd=True` clears just the SD) | every file the app reads or writes | measured (fresh folders repeat); the rest from the code |
@@ -1426,6 +1426,11 @@ and `speed`. An older core raises `NeedsLazpyCore` ("needs core lazpy.11 or late
 | `svcGetSystemInfo(0x10001)`, Old | `0xF8C007F4` | `0xD8E007ED` |
 | `svcGetSystemInfo(0x10001)`, New | the clock that really runs here: 804 only with `speedup` after the program asked, else 268; L2 cache 1 with 804, else 0 | 0 and 0 |
 
+**Timed waits, with `strict` or `times="draw"`.** An address arbiter wait with a timeout (libctru's
+`LightEvent_WaitTimeout`) that another thread ends answers success, as on a console. Without either setting it answers
+"timed out" whatever happened, as Azahar does. A wait that really runs out, or does not sleep, answers "timed out" in
+both.
+
 The numbers are from one New and one Old 3DS. Inferred, not measured: `qtm:` names other than `qtm:u` are hidden on
 Old; a hidden name gets `0xD0406401`; the core 1 rules hold for a `.3dsx` too, and 0 is refused only after another
 value. So `strict` may change in a later 1.x when a console has answered. A limit value over the maximum is still
@@ -1444,7 +1449,8 @@ line `--times sd`, library key `times = sd`) makes work on the SD card take abou
 program's own SD card (`sdmc:`), not the files of installed titles, save data or cards; making, renaming, deleting and
 listing files stay as they are. The cost: 50 ms to open for reading or to `stat`; 95 ms to open for writing (making the
 file, the first write and closing are inside it); 100 ns per byte read; 160 ns per byte written. Only the calling thread
-waits.
+waits. A read costs the bytes it got, not the bytes it asked for: one at the end of a file gets none and has no card
+time.
 
 | Whole job | model, ms | New 268 | error | New 804 | error | Old | error |
 |---|---|---|---|---|---|---|---|
@@ -1482,7 +1488,8 @@ A program that hangs or races only with `draw` may do the same on a console; try
 
 With `strict` and `times`, as with `speedup`: they are fixed at boot, two runs with the same settings are equal to the
 tick, and a state does not record them. A state loads under any setting, and a wait that was running when it was saved
-ends when it was due. **Make a state again with the settings of its test.**
+ends when it was due. **Make a state again with the settings of its test.** A state made by a core before lazpy.11 may
+also count threads or semaphores that were closed long ago: with `strict` every new one is then refused.
 
 ## 10e. What the program does: ends, crashes, HOME, network (core lazpy.10)
 

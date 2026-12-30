@@ -46,7 +46,9 @@ def test_w1_a_timed_wait_that_is_signalled(host_paths, workdir, settings, woken)
     assert got[BADOPEN_RC] not in (SUCCESS, STILL_OUT), "an open on no archive comes back, refused"
 
 
-def test_w2_a_state_saved_inside_a_timed_wait_ends_it_right(host_paths, workdir):
+@pytest.mark.parametrize("settings, woken", [({"strict": True}, SUCCESS), ({}, TIMEOUT)], ids=["same", "none"])
+def test_w2_a_state_saved_inside_a_timed_wait_ends_it_right(host_paths, workdir, settings, woken):
+    """Saved with ``strict``; loaded with it, or with no setting, where the wait ends when due with that answer."""
     need_source_app()
     state = workdir / "state"
     with boot(host_paths, workdir / "cut", "wakes=1\n", model="new", strict=True) as emu:
@@ -60,11 +62,11 @@ def test_w2_a_state_saved_inside_a_timed_wait_ends_it_right(host_paths, workdir)
         emu.run(2)                                          # inside a wait of 100 ms
         assert peek(emu, found["wakes"])[PHASE] == 1
         emu.save_state(state)
-    with Emulator(host_paths.app, workdir / "cut" / "run", core=host_paths.core, state=state, strict=True) as emu:
+    with Emulator(host_paths.app, workdir / "cut" / "run", core=host_paths.core, state=state, **settings) as emu:
         core_line(workdir / "cut")
         emu.run(60)
         got = peek(emu, found["wakes"])
-    assert got[DONE] and got[ONE_RC] == SUCCESS and got[OUT_RC] == TIMEOUT, [hex(word) for word in got]
+    assert got[DONE] and got[ONE_RC] == woken and got[OUT_RC] == TIMEOUT, [hex(word) for word in got]
     assert 99 < _ms(got[ONE]) < 130
 
 
