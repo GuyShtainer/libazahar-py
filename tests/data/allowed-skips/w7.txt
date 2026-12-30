@@ -83,3 +83,6 @@ test_p30_states_live.py::* => ^needs a core with the fault switches on \(a dev b
 test_p19_tools.py::test_planted_fault_runs_at_once_and_says_loaded => ^the Mac branch
 # only the Mac has a second way to place a linked file
 test_p34_links_live.py::test_b3_the_app_writes_to_a_linked_file => ^the second run of the Mac: elsewhere
+
+# phase 57: Windows refuses a read-only card
+test_p57_fix_live.py::test_a_read_only_card_saves_no_point_and_refuses_a_question => ^Windows has no sd_read_only$

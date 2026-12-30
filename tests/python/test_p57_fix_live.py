@@ -2,6 +2,7 @@
 card. No window; nothing leaves the computer."""
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -40,6 +41,7 @@ def test_a_question_does_not_load_a_point_of_another_title(tmp_path: Path) -> No
         assert emu.frame_total == frame + 5
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no sd_read_only")
 def test_a_read_only_card_saves_no_point_and_refuses_a_question(tmp_path: Path) -> None:
     app, elf = apps()
     with Emulator(app, tmp_path / "work", elf=elf, rewind=Rewind(every=10, debug=True),
