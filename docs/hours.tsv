@@ -1132,3 +1132,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-30	texture changes per frame in speed	phase-58	a30c024bdae79ff61	sonnet	build	build	18:06	18:35	0.48	duration
 2026-12-30	plan of the four chosen features corrected after the review	phase-60	ab3bbdf7615939885	opus	plan	process	18:30	18:37	0.12	date
 2026-12-30	reviews acted on, Guy's two cards, the 1.16.0 macOS build restarted	phase-60	main	opus	main	process	18:22	18:40	0.30	date
+2026-12-30	release audit 1.16.0 part 2: shippable	phase-53	a5719ec8a0383089c	opus	review	process	18:52	19:04	0.19	duration
+2026-12-30	1.16.0 staged, checked, pushed; publishing queued	phase-53	main	opus	main	process	18:40	19:05	0.42	date
