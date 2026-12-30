@@ -170,7 +170,7 @@ def test_c6_times_cpu_replays_the_same(host_paths, lazpy_core, tmp_path: Path) -
         emu.breakpoints.add(sym("origin_use"))
         emu.breakpoints.remove(sym("origin_use"))
         emu.run(5)
-        assert emu.past.last("g_frame_pub", go=False).reason == "watchpoint"
+        assert emu.past.last("origin_rewrites", go=False).reason == "watchpoint"
         emu.breakpoints.add(sym("origin_frame"))
         assert emu.run(3).stopped_by == "breakpoint"
         emu.breakpoints.remove(sym("origin_frame"))
