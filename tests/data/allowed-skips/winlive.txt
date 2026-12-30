@@ -83,3 +83,6 @@ test_p53_core2_home.py::* => ^C3 needs LAZ_P53_STATES$|^C10 needs LAZ_REF_CORE$
 test_p53_lib_w2_live.py::* => ^no LAN address
 test_p53_core1_net.py::* => ^needs LAZ_CORE \(a lazpy core\) and build/testapp-connect
 test_p53_review_live.py::* => ^Windows has no sd_read_only$
+
+# phase 57: Windows refuses a read-only card
+test_p57_fix_live.py::test_a_read_only_card_saves_no_point_and_refuses_a_question => ^Windows has no sd_read_only$

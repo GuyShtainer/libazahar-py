@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -36,8 +37,9 @@ def boot(host_paths, lazpy_core: Path, workdir: Path, control: dict, **kwargs) -
 def store_of_watch_word() -> int:
     """The address of the instruction of hooks_frame that stores STORED into watch_word, read from the ELF: the load of
     the constant into a register, then the first store of that register through a base loaded from the literal pool."""
-    tool = Path(os.environ.get("DEVKITARM", "/opt/devkitpro/devkitARM")) / "bin" / "arm-none-eabi-objdump"
-    if not tool.is_file():
+    bin_dir = Path(os.environ.get("DEVKITARM", "/opt/devkitpro/devkitARM")) / "bin"
+    tool = shutil.which("arm-none-eabi-objdump", path=str(bin_dir))          # finds the .exe on Windows
+    if tool is None:
         pytest.skip("needs arm-none-eabi-objdump")
     text = subprocess.run([str(tool), "-d", "--disassemble=hooks_frame", str(ELF)], capture_output=True, text=True,
                           check=True).stdout

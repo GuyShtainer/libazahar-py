@@ -2776,8 +2776,9 @@ with Emulator("app.3dsx", "runs/past", elf="app.elf", rewind=Rewind(every=120, d
 - **A read-only card** (`sd_read_only(True)`): no point is saved (a point is loaded as soon as it is saved) and the
   questions are refused; call `sd_read_only(False)` first. Points are saved again afterwards.
 - **What a question can change.** A point saved to ask from runs the frames a save has to drain, as `save_state` does
-  (a live recipe does not hold them), and may make the ring one point larger than `keep` and `max_mb` until the next
-  one. A `calls` log that is on and `emu.cover` marks also get the rows of the replays: switch them off first. An app
+  (a live recipe does not hold them), moves the guest clock a little, because it is loaded again (7183 cycles back in
+  our test app; nothing moves when a point already stands at this frame), and may make the ring one point larger than
+  `keep` and `max_mb` until the next one. A `calls` log that is on and `emu.cover` marks also get the rows of the replays: switch them off first. An app
   that has local wireless open by itself loses it at every point. An interrupted question (Ctrl-C) is not put back:
   `reboot()`.
 - **The check.** Every replay is compared with the run: busy time and guest clock every 10 frames and at each stop, and at
