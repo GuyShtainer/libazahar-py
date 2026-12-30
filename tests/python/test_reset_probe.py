@@ -28,7 +28,7 @@ class FakeLib:
 
     def azh_mem_probe(self, addr, pages, buf):
         self.calls.append(("probe", addr, pages))
-        raw = (ctypes.c_uint8 * ((pages + 7) // 8)).from_address(buf.value)
+        raw = (ctypes.c_uint8 * ((pages + 7) // 8)).from_address(ctypes.addressof(buf))
         for i in range(pages):
             if addr // 4096 + i in self.mapped:
                 raw[i // 8] |= 1 << (i % 8)
