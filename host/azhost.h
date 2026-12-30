@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define AZH_ABI_VERSION 15                      /* 14: which code ran and the busy ticks (core lazpy.9): azh_cover_watch, azh_cover_read, azh_busy; a state of the other console is refused before anything changes; 13: the call log and the draw list (core lazpy.7): azh_calls_watch, azh_draw_watch, azh_draw_list; 12: the system controls (core lazpy.6): azh_lid_*, azh_battery_*, azh_power_press, azh_voice_*, azh_tex_*, azh_read_phys, azh_slider, azh_steps, azh_cycles, azh_cheat_*; 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
+#define AZH_ABI_VERSION 16                      /* 16: counted debugger hits and numbered slices (core lazpy.13): azh_past_set, azh_past_read; 14: which code ran and the busy ticks (core lazpy.9): azh_cover_watch, azh_cover_read, azh_busy; a state of the other console is refused before anything changes; 13: the call log and the draw list (core lazpy.7): azh_calls_watch, azh_draw_watch, azh_draw_list; 12: the system controls (core lazpy.6): azh_lid_*, azh_battery_*, azh_power_press, azh_voice_*, azh_tex_*, azh_read_phys, azh_slider, azh_steps, azh_cycles, azh_cheat_*; 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
                                                    4: azh_threads (core lazpy.2) */
 #define AZH_STATE_META_ABI 3                    /* the abi= of a state's meta file: states did not change in 4 or 5 */
 
@@ -284,6 +284,48 @@ int azh_cycles(uint64_t *out);
 int azh_cheat_count(void);                      /* the count, or a negative code */
 int azh_cheat_get(int32_t index, char *name, uint32_t max, int32_t *on);       /* name is cut to max, 0-terminated */
 int azh_cheat_set(int32_t index, int32_t on);   /* index 0..count-1; over 4095 is AZH_E_ARG */
+
+/* ABI 16, core lazpy.13 (patch 0074): counted hits, for backwards debugging. While counting is on, a hit of a listed
+ * breakpoint, of a watched range or (flag AZH_PAST_FAULTS) an unmapped load or store gets a number, 1 on, and the guest
+ * goes on; only hit number stop_hit stops the running azh_run. The CPU's run slices are numbered too, 0 on, and one of
+ * them can be given a smaller tick budget and stopped at its end. One instruction (or one system call) that touches
+ * several watched words is one hit. Needs the JIT and exact_watch. A state load or a reset turns counting off.
+ *
+ * azh_past_set: op AZH_PAST_OFF; AZH_PAST_START (all counters to zero, counting on); AZH_PAST_TARGET (new stop
+ * targets, counters kept; only while counting). stop_hit 0: no stop at a hit. stop_ticks 0: no slice stop; else slice
+ * number stop_slice gets at most that many ticks and the run stops when it ends (a block may run a little over). flags:
+ * AZH_PAST_FAULTS or 0. AZH_E_ARG for a bad op or flags (or AZH_PAST_TARGET while off), AZH_E_UNSUPPORTED without the
+ * JIT and exact_watch, AZH_E_ORDER with an unread stop, AZH_E_NEEDS_LAZPY_CORE on an older core.
+ *
+ * The stop: a hit ends azh_run with AZH_STOP_BREAKPOINT (a counted breakpoint) or AZH_STOP_WATCHPOINT (watch or
+ * unmapped access); a slice stop with AZH_STOP_BREAKPOINT at the next instruction, listed or not. azh_past_read says
+ * which. A stop at an exact breakpoint or access is before that instruction took effect: registers, and for a store the
+ * watched ranges, are as before it; the next azh_run runs it once without counting it again. Not exact (a system
+ * call, LDREX/STREX): the instruction has run.
+ *
+ * azh_past_read: `out` holds max_rows rows of 64-bit words; *rows gets the rows written, or AZH_PAST_GONE when row
+ * `first` is older than the rows kept (the newest 1024 hits, 65536 slices).
+ *   AZH_PAST_STATUS (first ignored, 1 row of 12): 0 counting on, 1 unmapped accesses counted, 2 hits so far, 3 slices
+ *     begun, 4 number of the present (newest) slice, 5 its core, 6 its thread id, 7 its ticks so far, 8 why stopped
+ *     (0 not, 1 at hit stop_hit, 2 at the end of slice stop_slice), 9 stop_hit, 10 stop_slice, 11 stop_ticks.
+ *   AZH_PAST_HITS (from hit number `first`, 8 words): 0 number, 1 kind (1 breakpoint, 2 watched read, 3 watched write,
+ *     4 unmapped load, 5 unmapped store), 2 address (of the breakpoint or the access), 3 pc (of the instruction; not
+ *     exact in a system call), 4 thread id, 5 core, 6 flags (1 exact, 2 in a system call), 7 slice.
+ *   AZH_PAST_SLICES (from slice number `first`, 4 words): 0 number, 1 thread id, 2 core, 3 ticks it ran (0 while it
+ *     runs). */
+#define AZH_PAST_OFF 0
+#define AZH_PAST_START 1
+#define AZH_PAST_TARGET 2
+#define AZH_PAST_FAULTS 1u
+#define AZH_PAST_STATUS 0u
+#define AZH_PAST_HITS 1u
+#define AZH_PAST_SLICES 2u
+#define AZH_PAST_STATUS_WORDS 12
+#define AZH_PAST_HIT_WORDS 8
+#define AZH_PAST_SLICE_WORDS 4
+#define AZH_PAST_GONE (-1)
+int azh_past_set(int32_t op, uint64_t stop_hit, uint64_t stop_slice, uint32_t stop_ticks, uint32_t flags);
+int azh_past_read(uint32_t what, uint64_t first, uint64_t *out, uint32_t max_rows, int32_t *rows);
 
 /* ABI 13: the call log and the draw list (core lazpy.7). This block is the one description of both: the core's exports
  * and hooks, the row layouts, the host's calls and the worker's operations. Both are off until asked for, only read

@@ -60,6 +60,8 @@ _azh_draw_list
 _azh_cover_watch
 _azh_cover_read
 _azh_busy
+_azh_past_set
+_azh_past_read
 _azh_crash_quiet
 _azh_app_events
 _azh_running
