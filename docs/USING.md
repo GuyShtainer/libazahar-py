@@ -2711,7 +2711,7 @@ with Emulator("app.3dsx", "runs/past", elf="app.elf", rewind=Rewind(every=120, d
   block's cycles yet, so the run that follows may differ by a few cycles from the one you came from.
 - **Refused** (`ArgumentError`): `times="cpu"` (waits are fixed when code is translated, and a replay translates it
   again), the interpreter, `mic=`, and on Windows `sd_links=`; with `rewind=`, also `Wireless`.
-  `times=` with `sd`, `draw` or `calls` is allowed.
+  `times=` with `sd` or `calls` is allowed.
 - **A crash chain by hand:** `fault()` gives the bad address; read the register that held it, and ask `changed()` about the
   place it was loaded from; then again about that one's source (`examples/past.py`).
 - **How far back:** the points `Rewind` keeps: `every` × `keep` frames (the default 20 points of 120 frames are 2,400
