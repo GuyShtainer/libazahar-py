@@ -964,7 +964,7 @@ def build_parser() -> argparse.ArgumentParser:
                      help="the fast mode of a New 3DS, for an app that asks for it (Emulator(speedup=True))")
     run.add_argument("--strict", action="store_true",
                      help="refuse what a console refuses, as far as USING 10d lists (Emulator(strict=True))")
-    run.add_argument("--times", metavar="NAMES", help="take a console's time for: sd (Emulator(times=))")
+    run.add_argument("--times", metavar="NAMES", help="take a console's time for: sd, draw or sd,draw (Emulator(times=))")
     run.add_argument("--stereo", action="store_true",
                      help="render both eyes (side-by-side-full, factor 2): each --shot also saves <prefix>_right.png; touch is accepted in left-eye coordinates (USING 9)")
     run.add_argument("--mic", type=Path, metavar="FILE",

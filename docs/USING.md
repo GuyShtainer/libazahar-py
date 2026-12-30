@@ -971,7 +971,7 @@ repository, so `states list examples/states.ini` shows both states as old and sa
 | `links =` and `owned/game.bin=app/game.bin` | one `SOURCE=SD/PLACE` per indented line: a big file of your own, placed as `sd_links=` places it and left out of every state |
 | no `model` line | the console is a New 3DS; `model = old` makes the states for an Old one (section 10d) |
 | no `speedup` line | `speedup = yes` makes the states with the New 3DS's fast mode (section 10d) |
-| no `strict` and `times` lines | `strict = yes` and `times = sd` make the states with a console's limits and times (section 10d) |
+| no `strict` and `times` lines | `strict = yes` and `times = sd,draw` make the states with a console's limits and times (section 10d) |
 | `fixed_ids = yes` | `Emulator(fixed_ids=)` for states without a parent (a child has its parent's ids). `yes` is the default |
 | `[title]` | one state; the section's name is the state's name |
 | `shows = title screen, no menu` | one line for people: what the state shows. Changing it does not make the state old |
@@ -1384,14 +1384,16 @@ Limits for an app's threads, events and locks are the same on both.
 1. Speed: both run at 268 MHz. A New 3DS app that asks for 804 MHz gets it only with `speedup` (below).
 2. The second-level cache and slow memory: every instruction has a fixed cost.
 3. Core 1: the app's time limit there is modelled in part (the "Single" mode is not), the system's own work on it is not.
-4. Drawing takes almost no time: about 0.08 ms per command on a New 3DS, whatever is drawn, and SD writes and closes
-   take none. A console needs 0.5 to 9.9 ms for a frame. See "a console's times" below.
+4. Without `times`, drawing takes almost no time: about 0.08 ms per command on a New 3DS, whatever is drawn, and SD
+   writes and closes take none. A console needs 0.5 to 9.9 ms for a frame. See "a console's times" below.
 5. Before core lazpy.10 the C-stick, ZL and ZR answer on the Old model; a real one has none without the extra pad.
    From lazpy.10 they read as not pressed, except through `ir:user` (the Circle Pad Pro).
 6. Without `strict`: limits of threads, events, mutexes, semaphores and timers are only logged, a thread on core 1
    starts without `APT_SetAppCpuTimeLimit`, and QTM answers on the Old model. All of these can work here and fail on a
    console. See `strict` below.
-7. MVD and NFC answer on the Old model too, with and without `strict`.
+7. Not refused even with `strict`: the limits of memory, shared memory and address arbiters (no console has confirmed
+   them), and `nfc:u`, which answers on both models although neither test console had it registered. Times of single
+   instructions, system calls, thread switches and memory reads are not a console's.
 8. A `.3dsx` is given the 96 MB memory mode, so running out of memory on an Old 3DS can stay hidden. To test a program
    that ships as `.cia` for the Old 3DS, run its `.cxi`, which keeps the memory mode of its header.
 9. With a core before lazpy.9, an app that starts a thread on core 2 or 3 without asking for the console first may end
@@ -1435,7 +1437,10 @@ a few threads to spare.
 Before a release of a New 3DS program, run it once with `strict=True, speedup=True`.
 
 **A console's times (`times`, from core lazpy.11).** Off by default, and separate from `strict`. `times="sd"` (command
-line `--times sd`, library key `times = sd`) makes work on the SD card take about as long as on a console. It covers the
+line `--times sd`, library key `times = sd`) makes work on the SD card take about as long as on a console;
+`times="draw"` does the same for drawing (below), and `times="sd,draw"` both.
+
+**`sd`.** It covers the
 program's own SD card (`sdmc:`), not the files of installed titles, save data or cards; making, renaming, deleting and
 listing files stay as they are. The cost: 50 ms to open for reading or to `stat`; 95 ms to open for writing (making the
 file, the first write and closing are inside it); 100 ns per byte read; 160 ns per byte written. Only the calling thread
@@ -1453,6 +1458,27 @@ waits.
 
 This is the order of size, on two cards, not the numbers of your card. A 1 MB read is faster with the setting than
 without it. Changing four bytes of an existing file also costs 95 ms; that case was not measured.
+
+**`draw`.** The picture is made at once, as before; the "finished" signal of each command comes later. Commands sent
+while another runs are done one after another, as a console did with a clear, a draw and a copy. The cost: a fill per
+byte (of two buffers in one command the larger counts), a copy to the screen or into tiled form per pixel, a command
+list by its triangles and draw calls; an Old 3DS uses the 268 MHz numbers, `speedup` the 804 MHz ones. A memory copy by
+DMA and a texture copy were not measured: they cost nothing and keep their place in line. Vertices sent one by one and
+triangles made by geometry shaders are not counted.
+
+| Frame or command, error of the model | New 268 | New 804 | Old (from the table, not run) |
+|---|---|---|---|
+| clear only (not used to make the model) | -3 % | -8 % | +8 % |
+| 1,000 / 5,000 / 20,000 triangles; 1,000 calls | -3 / -2 / -1; -2 % | -6 / -4 / -1; -5 % | 0 / -1 / 0; +3 % |
+| fill of 1 MB in video memory / in normal memory | 0 / +7 % | +1 / +10 % | +5 / +11 % |
+| screen copy, 400 x 240 / 512 x 256 | 0 / 0 % | 0 / 0 % | +1 / +9 % |
+| tiled copy, 400 x 240 / 512 x 256 | +2 / -2 % | +2 / -2 % | -2 / -3 % |
+| **1 / 4 / 16 full-screen textured layers** | **-45 / -76 / -92 %** | **-54 / -81 / -94 %** | **-43 / -75 / -92 %** |
+
+Within about 11 % for the kinds of work in the table, without pixels. **It is not a lower bound:** an Old 3DS and normal
+memory are up to 11 % faster here than measured. Layers, big sprites, blending and long shaders take far longer on a
+console, because the emulator never learns how many pixels a triangle covers. "Fast enough here" proves nothing for them.
+A program that hangs or races only with `draw` may do the same on a console; try it without `draw` to tell.
 
 With `strict` and `times`, as with `speedup`: they are fixed at boot, two runs with the same settings are equal to the
 tick, and a state does not record them. A state loads under any setting, and a wait that was running when it was saved
@@ -3028,7 +3054,7 @@ Errors by their opening text. Each line is the start of `str(error)`; every erro
 
 One line per name in `libazahar.__all__`. Units: seconds in Python, frames are guest VBlanks.
 
-- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls, sd_links, fixed_ids, args, model, speedup)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `model` (`"old"`, `"new"` or None) and the property `model` choose and say the console; `libazahar.MODELS` and `libazahar.state_model(path)` (section 10d; from 1.14.0). `speedup` (True or False) is the New 3DS's fast mode (section 10d). `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame. `args` (a list of strings) is a libctru `.3dsx` app's `argv` behind its own name (section 10a; from 1.12.0). `speedup`, `strict` and `times` (`"sd"`): section 10d, fixed at boot.
+- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls, sd_links, fixed_ids, args, model, speedup)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `model` (`"old"`, `"new"` or None) and the property `model` choose and say the console; `libazahar.MODELS` and `libazahar.state_model(path)` (section 10d; from 1.14.0). `speedup` (True or False) is the New 3DS's fast mode (section 10d). `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame. `args` (a list of strings) is a libctru `.3dsx` app's `argv` behind its own name (section 10a; from 1.12.0). `speedup`, `strict` and `times` (`"sd"`, `"draw"` or `"sd,draw"`): section 10d, fixed at boot.
   - `app`, `workdir`: read-only `Path` properties. `timeout` (no-progress limit, default 30 s) and `boot_timeout` (default 300 s) may be set at any time.
   - `sd`: the emulated SD folder. `pid`: the worker's process id. `closed`: True after `close()`, a dead worker or a guest exit. `frame_total`: frames since boot. `memory`: guest memory (our core only). `symbols`: the ELF's symbols by name (read-only, empty without an ELF); `elf=` is a path, and an explicit one that cannot be read raises `ArgumentError` before the worker starts. `watch=` entries and `memory` addresses take a symbol name (section 12a).
   - `do(text, *, audio=False, exact_inputs=False, stop_on_fault=False)`: run the step language of `live do` and return a `RunResult` (section 2b; from 1.11.0).
@@ -3187,8 +3213,8 @@ counts as more work, and so does a text that no longer comes. A file of another 
 The draw list holds 2048 rows of one frame. A scene with more says "draw list full": its counts are too low. With
 `--against`, such a scene (now or in the saved file) is not called fine: unless it already needs more, it is listed as
 "cannot tell" and the exit code is 1. With `--app` the states of that build are kept in
-`LIB-speed/states`, not in the library's folder; with `--speedup` they are kept in `LIB-speed/states-speedup`; `--strict` adds `-strict` and `--times sd` adds `-sd` to
-the folder's name.
+`LIB-speed/states`, not in the library's folder; with `--speedup` they are kept in `LIB-speed/states-speedup`; `--strict` adds `-strict` and `--times` adds `-sd`,
+`-draw` or both to the folder's name.
 
 ```sh
 python -m libazahar speed states.ini --save before.json          # the old build

@@ -12,7 +12,7 @@ __all__ = ["MODELS", "OPTION", "VALUES", "NAMES", "CRASH_HINT", "NEW_STATE_BYTES
            "raw_model", "check", "TIMES", "times_of"]
 
 MODELS = ("old", "new")
-TIMES = ("sd",)                     # what times= can name (core lazpy.11)
+TIMES = ("sd", "draw")                     # what times= can name (core lazpy.11)
 OPTION = "citra_is_new_3ds"
 VALUES = {"old": "Old 3DS", "new": "New 3DS"}
 NAMES = {"old": "an Old 3DS", "new": "a New 3DS"}

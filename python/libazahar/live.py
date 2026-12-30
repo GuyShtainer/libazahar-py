@@ -1762,7 +1762,7 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--model", choices=MODELS, help="the console: an Old or a New 3DS (protocol 12)")
     p.add_argument("--speedup", action="store_true", help="the fast mode of a New 3DS, for an app that asks for it (protocol 14)")
     p.add_argument("--strict", action="store_true", help="refuse what a console refuses (protocol 14; USING 10d)")
-    p.add_argument("--times", metavar="NAMES", help="take a console's time for: sd (protocol 14; USING 10d)")
+    p.add_argument("--times", metavar="NAMES", help="take a console's time for: sd, draw or sd,draw (protocol 14; USING 10d)")
     p.add_argument("--stereo", action="store_true", help="also save the right eye of every shot (protocol 5; touch steps use left-eye coordinates; USING 9)")
     p.add_argument("--mic", type=Path, metavar="FILE", help="a WAV the guest hears as the microphone, copied into the session (protocol 5; USING 12c)")
     p.add_argument("--camera", action="append", default=[], metavar="[WHICH=]FILE",
