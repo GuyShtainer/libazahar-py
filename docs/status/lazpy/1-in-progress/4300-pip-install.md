@@ -22,6 +22,7 @@ The plan's P gates, a clean legal audit, then TestPyPI and PyPI. Guy makes the a
 - 2026-12-29 the replace alone under load on the PC, two writers and two readers for 12 s: before 547 of 602 refused, now 0 of 1141 (runs/p41/43-race.run).
 - 2026-12-29 11:59 the code is public in v1.14.0 (tag on 30c81f78). Left: rebuild the wheel and compare it with the audited one, then the accounts, TestPyPI, PyPI.
 - 2026-12-29 12:55 the README's speed table names no private project and no game any more (audit row 12). The first upload is planned from the 1.15.0 tag, because the page text comes from the tagged README.
+- 2026-12-30 22:46 Wheel and sdist built from the public tag v1.16.0 (runs/p43/v1.16.0/src/dist, wheel 335b2dc0, sdist cb3ef7dd, 88 and 93 files). Found: pypi.yml's list of allowed files lacks `libazahar/data/AGENTS.md`, new in 1.16.0, so the upload job would refuse; to fix on main (wheel and sdist patterns share the `data` line). The legal audit runs: runs/p43/audit-1.16.0.md. Then Guy's steps with RealSteps (plan section 4).
 
 ## Pointers
 - Plan: `docs/plans/phase-43.md`

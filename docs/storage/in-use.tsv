@@ -114,3 +114,4 @@ runs/p57/57-l2	laz-5700: lane L2's logs and red proofs	2026-12-30	phase 57 is cl
 .claude/worktrees/57-l2	laz-5700: lane L2's branch	2026-12-30	joined into 54-int
 runs/p57/57-j	laz-5700: checks of the joined part 2	2026-12-30	phase 57 is closed
 .claude/worktrees/57-j	laz-5700: part 2 joined	2026-12-30	merged for 1.18.0 or later
+runs/p43/v1.16.0	laz-4300: the audited pip package of 1.16.0	2026-12-30	the upload to PyPI is done
