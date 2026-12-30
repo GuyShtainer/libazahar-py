@@ -717,22 +717,6 @@ emitted and nothing is kept. New exports lazpy_past_set and lazpy_past_read; no 
 +void PastSliceEnd(ARM_Interface& core);
 +
  } // namespace Core::LazDbg
---- a/src/citra_libretro/libretro.osx.def
-+++ b/src/citra_libretro/libretro.osx.def
-@@ -1,6 +1,7 @@
- #LIBRARY "libretro"
- #EXPORTS
- # Modified by libazahar-py, 2026: exports lazpy_read_memory, lazpy_write_memory, lazpy_movie_play, lazpy_threads, lazpy_exact_inputs, lazpy_fault, lazpy_break, lazpy_stop, lazpy_step, lazpy_regs, lazpy_set_reg, lazpy_watch, lazpy_camera_frame, lazpy_nfc_place, lazpy_nfc_remove, lazpy_nfc_state, lazpy_nfc_read, lazpy_net_enable, lazpy_net_take, lazpy_net_put and lazpy_net_state. Licensed GPLv2 or later, as this file.
-+# Modified by libazahar-py, 2026: patch 0074 exports lazpy_past_set and lazpy_past_read. Licensed GPLv2 or later, as this file.
- # Modified by libazahar-py, 2026: patch 0026 appends the lazpy_ names of core/EXPORTS newer than lazpy.5.
- _retro_set_environment
- _retro_set_video_refresh
-@@ -78,3 +79,5 @@
- _lazpy_home_resume
- _lazpy_home_close
- _lazpy_net_mode
-+_lazpy_past_set
-+_lazpy_past_read
 --- a/src/core/arm/dynarmic/arm_dynarmic.cpp
 +++ b/src/core/arm/dynarmic/arm_dynarmic.cpp
 @@ -2,6 +2,7 @@
