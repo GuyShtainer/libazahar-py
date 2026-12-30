@@ -7,7 +7,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5500: release 1.16.0 (core lazpy.10): ea42eab3 is pushed, both cores passed; the macOS host build waits for a GitHub Mac runner; runs/p53/rel/mac-wait.sh waits, then stages (output mac-wait.run) | main folder, branch release-1.16.0 | main | 1.16.0 is public |
+| laz-5500: release 1.16.0 (core lazpy.10): ea42eab3 is pushed, both cores passed; the macOS host build waits for a GitHub Mac runner; runs/p53/rel/mac-wait2.sh waits (retries only after 45 minutes and once GitHub says Actions is well: each dropped try mails Guy), then stages (output mac-wait.run) | main folder, branch release-1.16.0 | main | 1.16.0 is public |
 | laz-5600 F: the review's 12 smaller points, freeze of lazpy.12, the runs on the frozen Mac core, brief runs/p55/briefs/F.md | worktree 56-l | ac6f82ce40b56d0ca | runs/p55/report-f.md is whole |
 | laz-5700 L1: measure on the large scene, then past.changed (no new core), brief runs/p57/briefs/L1.md | worktree 57-l1 (from 56-l) | a703caf401bf8f6da | runs/p57/report-l1.md is whole |
 
