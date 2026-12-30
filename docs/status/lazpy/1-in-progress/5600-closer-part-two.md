@@ -21,6 +21,8 @@ Set by the plan of phase 56, once it is reviewed.
   for the drawing times (now part of this release) when it was stopped: `runs/p55/phase-55.md` is a draft, read it against `runs/p55/briefs/P.md` before use.
 - The cleaning agent had removed five worktrees whose commits are all in 54-int (53-l3, 53-standin, 54-k, 54-l, 51-core, 0.24 GB; the branches stay). Nothing else was removed.
 
+- 2026-12-30 12:58 Guy, on a question card: go on (finish the plan, one review, then build without asking). A planner (opus, af261fd0e6ccae773) finishes the draft.
+
 ## Pointers
 - The numbers: `runs/p53/measured/FINDINGS.md`, `runs/p54/54-f/compare-new.txt`; the part before: `docs/plans/phase-54.md`
 

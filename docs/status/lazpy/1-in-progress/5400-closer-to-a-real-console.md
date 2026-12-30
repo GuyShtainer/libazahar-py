@@ -55,4 +55,5 @@ so a test can pass here and fail there. This phase takes those away, and offers 
   guide and the notes. By the other row it would fail at 804 MHz. To flip: take out 0062, 0063 and the word `draw`, and build again.
 - 2026-12-30 07:10 Guy answered the good-morning card, relayed by the session that runs the round: "Take it out of 1.17.0" (the option's text: "The setting waits until the times are closer."). The drawing times go to 1.18.0 (laz-5600).
   Not done yet, because Guy also said to start nothing until he is back here; brief runs/p55/briefs/D.md. The core of 03b16265990a7da6 is then no longer the one to release.
+- 2026-12-30 12:57 Guy: "continue libazahar-py". The removal is being built (sonnet, a0712c83f3e9615f9, brief runs/p55/briefs/D.md).
 - Left: the removal above, the Windows and Linux rows of the plan (they need GitHub's builds, so a push), the version commit after 1.16.0 is public.
