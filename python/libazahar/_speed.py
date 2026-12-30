@@ -26,7 +26,8 @@ FULL = 0.95                         # of FRAME_TICKS: such a core spins or is fu
 
 # key, label, direction: 1 more is worse, -1 less is worse, 0 shown only
 NUMBERS = (("draws", "draws per frame", 1), ("vertices", "vertices per frame", 1), ("fills", "fills per frame", 1),
-           ("copies", "copies per frame", 1), ("drawn", "frames drawn per 60", -1),
+           ("copies", "copies per frame", 1),
+           ("texture_changes", "texture changes per frame", 1), ("drawn", "frames drawn per 60", -1),
            ("to_place", "frames to the place", 1), ("to_text", "frames to the text", 1),
            ("worst5", "vertices in the worst 5 frames", 0), ("seconds", "host seconds", 0),
            *((f"busy{core}", f"busy ticks per frame on core {core}", 1) for core in range(CORES)))
@@ -62,6 +63,9 @@ def numbers(scene: Scene) -> Numbers:
         out["cut"] = full
     for key in ("draws", "vertices", "fills", "copies"):
         out[key] = scene.total(key) / len(counts)
+    changes = [count.texture_changes for count in counts]
+    if None not in changes:         # a scene saved before the figure: not known, which is not 0
+        out["texture_changes"] = sum(changes) / len(counts)
     out["drawn"] = scene.drawn_frames * 60 / len(counts)
     vertices = [count.vertices for count in counts]
     out["worst5"] = max(sum(vertices[i:i + GROUP]) for i in range(max(len(vertices) - GROUP + 1, 1)))
@@ -118,7 +122,7 @@ def line(now: Mapping[str, Any], before: Optional[Mapping[str, Any]] = None) -> 
     for when, found in (("before", before), ("now", now)):
         if found is not None and found.get("cut"):
             parts.append(f"draw list full{' ' + when if before is not None else ''} in {_value(found['cut'])} "
-                         "frames: draws, vertices, fills and copies are too low")
+                         "frames: draws, vertices, fills, copies and texture changes are too low")
     for core in range(CORES):
         if (now.get(f"busy{core}") or 0) >= FRAME_TICKS * FULL:
             parts.append(f"core {core} is busy all the time: this scene spins or is full")

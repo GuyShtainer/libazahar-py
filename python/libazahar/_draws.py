@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import struct
 from dataclasses import dataclass
-from typing import Mapping, Optional, Tuple
+from typing import Dict, Mapping, Optional, Tuple
 
 __all__ = ["Draw", "DrawTexture", "Draws"]
 
@@ -99,6 +99,22 @@ class Draws(Tuple[Draw, ...]):
         if self.dropped:
             lines.append(f"{self.dropped} more did not fit")
         return "\n".join(lines)
+
+
+def texture_changes(rows: Tuple[Draw, ...]) -> int:
+    """How often a draw of one frame uses another texture than the draw before it, per texture unit. The frame starts
+    with none, so its first texture counts; a unit that is off keeps its last one; fills and copies do not count."""
+    last: Dict[int, Tuple[int, int, int, str]] = {}
+    changes = 0
+    for row in rows:
+        if row.kind != "draw":
+            continue
+        for used in row.textures:
+            texture = (used.address, used.width, used.height, used.format)
+            if last.get(used.unit) != texture:
+                last[used.unit] = texture
+                changes += 1
+    return changes
 
 
 def _name(names: Mapping[int, str], number: int) -> str:
