@@ -43,3 +43,6 @@ so a test can pass here and fail there. This phase takes those away, and offers 
   "timed out" (address_arbiter.cpp, "seem to always return a Timeout error"); on both consoles the same waits succeeded. An old Azahar fault that `draw` makes visible, since before the signal came before
   the wait. Our own test app missed it: it does not wait that way. To do: patch 0064, success on a signal, under `strict` or `draw`, and a word in the test app; then the measuring program again.
 - `tools/measure_compare.py` could not read the console's real files (mode "start", rows measured twice); mended on 54-int, for 1.16.0 to be picked too.
+- 2026-12-30 02:34 as-built review done (runs/p54/54-rev/report.md): no blocker, 3 should, 7 small. L4 is closed as a mistake of the test (a byte count given as words; the first comparison could never pass).
+  A RomFS read over 8 KB lets the host's time into the emulated one (older than this phase); an SD read costs the bytes asked for. Decision: both mended in the core with 0064, as a build is due anyway
+  (brief runs/p54/briefs/F.md, patches 0064 and 0065), then the lazpy.11 core is built again; no second review, as no blocker was found.

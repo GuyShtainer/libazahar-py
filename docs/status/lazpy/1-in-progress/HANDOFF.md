@@ -7,8 +7,7 @@ As of: 2026-12-30 02:34 (main loop; v1.15.0 is public, tag on 4cb6d276, cores la
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-5500: release 1.16.0, all local parts done; the push of branch release-1.16.0 was refused by the permission check | this folder | main | 1.16.0 is public |
-| laz-5400: patch 0064 (a timed wait that is woken succeeds) with the review's findings in one build, then runs/p54/int/fix.sh rows and measure.py (WITH=strict,sd,draw) | worktree 54-int | main | measured drawing rows within 15 % |
-| laz-5400: as-built review, brief runs/p54/briefs/R.md, report runs/p54/54-rev/report.md | worktree 54-int, read only | a6344726d988f7c08 | its report is in |
+| laz-5400: fix round, patches 0064 and 0065, tests, guide; brief runs/p54/briefs/F.md, report runs/p54/report-f.md | worktree 54-int (it alone writes there) | add8bdde29b04d2c9 | the measuring program is right with the settings on |
 
 ## Next steps, in order
 1. laz-5500: `runs/p53/rel/push.sh p1`, then `ci-start.sh` (Windows and Linux builds of the pushed commit). They need the word file, and the permission
@@ -16,8 +15,8 @@ As of: 2026-12-30 02:34 (main loop; v1.15.0 is public, tag on 4cb6d276, cores la
 2. Then: ci-gate, stage, installs on the Mac and the PC, pcgate.py on the PC, the TODO(ci) lines of the notes, the second part of the legal audit
    (`runs/p53/audit.md` says what is left), release-all.sh. HEAD stands still from staging to the push.
 3. After it is public: tell the console-side session; keep worktrees rel53 and 53-guide until then.
-4. laz-5400: plan docs/plans/phase-54.md. On branch 54-int: freeze lazpy.11, NOTICES, one as-built review, the full suite once (`LAZ_P54_STATES=<repo>/runs/p54/states`).
-   Not into release-1.16.0 before 1.16.0 is public. Open: L4 (live session against its replay) failed once in about 60 runs, cause not found.
+4. laz-5400, on branch 54-int, whose records are newer than release-1.16.0's: after the fix round build lazpy.11 again (runs/p54/int/build.sh), run gates.sh's N1 and f2, the tests the fixes reach and fix.sh's measuring rows;
+   NOTICES; release notes from runs/p54/notes-new.md. Not into release-1.16.0 before 1.16.0 is public. For 1.16.0 to be picked: the mended tools/measure_compare.py (eee2a017).
 5. laz-4300: rebuild the wheel from the 1.15.0 tag, a clean legal audit, then the accounts, TestPyPI, PyPI.
 6. laz-1900: M1, how long a saved state takes on a quiet Mac; with the next speed run.
 
