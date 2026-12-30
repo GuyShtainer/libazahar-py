@@ -717,7 +717,17 @@ the two files of the count are built without joined multiply-adds. Nothing new i
  
          // Stacks are checked in the order CALL -> IF -> LOOP. The CALL stack
          // can be popped multiple times per instruction. A JMP at the end of a
-@@ -753,6 +764,11 @@ void InterpreterEngine::Run(const ShaderSetup& setup, 
+@@ -735,6 +746,9 @@ static void RunInterpreter(const ShaderSetup& setup, S
+             }
+         }
+     }
++    if (counted) {
++        *counted = iteration;
++    }
+ }
+ 
+ void InterpreterEngine::SetupBatch(ShaderSetup& setup, unsigned int entry_point) {
+@@ -753,6 +767,11 @@ void InterpreterEngine::Run(const ShaderSetup& setup, 
      RunInterpreter(setup, state, dummy_debug_data, setup.entry_point);
  }
  
