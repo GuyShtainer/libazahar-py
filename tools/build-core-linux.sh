@@ -313,7 +313,9 @@ LINE="$(grep -m 1 -i libressl build-core/strings.txt | cut -c 1-200 || true)"
 [ -z "$LINE" ] || refuse "strings: libressl is in the core: $LINE"
 # the tag and the suffix are two strings joined at run time: the tag was checked in scm_rev.cpp above
 SUFFIXES="$(grep -o -e '-lazpy\.[0-9][0-9]*' build-core/strings.txt | sort -u | tr '\n' ' ' | sed 's/ $//' || true)"
-[ "$SUFFIXES" = "-lazpy.$REV" ] \
+# GCC keeps only the first 8 characters of a longer suffix together (gate_f2_pe.suffix_split); the load-test job asks the core
+WANT_SUFFIX="-lazpy.$REV"
+[ "$SUFFIXES" = "$WANT_SUFFIX" ] || { [ "${#WANT_SUFFIX}" -gt 8 ] && [ "$SUFFIXES" = "$(printf '%.8s' "$WANT_SUFFIX")" ]; } \
   || refuse "strings: the version is not $TAG-lazpy.$REV (suffixes in the core: ${SUFFIXES:-none})"
 grep -q "OpenSSL $SSL_VER" build-core/strings.txt || say "note: no 'OpenSSL $SSL_VER' string in the core"
 

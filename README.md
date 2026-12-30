@@ -5,7 +5,7 @@ homebrew, and it is named after libmgba-py. Short text steps (`press A; wait 30`
 line, and a big game file can stay outside the saved states (`examples/steps_and_states.py`).
 Unofficial: not affiliated with or endorsed by the Azahar project. Report libazahar-py issues here, not to Azahar.
 
-Agents: read [docs/AGENTS.md](docs/AGENTS.md) first. Everything else: [docs/USING.md](docs/USING.md).
+Agents: read [docs/AGENTS.md](https://github.com/GuyShtainer/libazahar-py/blob/main/docs/AGENTS.md) first. Everything else: [docs/USING.md](https://github.com/GuyShtainer/libazahar-py/blob/main/docs/USING.md).
 
 ## Free to use, free to change
 

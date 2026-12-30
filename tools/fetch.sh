@@ -27,10 +27,10 @@
 # The host zip, libazahar-py-host-<version>-windows-x64.zip, -macos-arm64.zip or -linux-x64.zip (<version> is REL_TAG without the v),
 # exists in the release that built it and has no fallback to an older release.
 #
-# The fallback: the test app has the same bytes in the previous release (v1.15.0 carries v1.0.0's testapp.3dsx). When it
+# The fallback: the test app has the same bytes in the previous release (v1.16.0 carries v1.0.0's testapp.3dsx). When it
 # cannot be downloaded from the current release (any curl failure), it is fetched once from the previous release
 # and checked against the same pinned sha256, and "fell back to <tag> for <asset>" goes to stderr. A sha256 mismatch
-# never falls back. Neither core zip has a fallback (each release's page carries its own copy of the lazpy.9 cores): before its
+# never falls back. Neither core zip has a fallback (each release's page carries its own copy of the lazpy.10 cores): before its
 # release is published, fetch says so.
 #
 # Downloads are untrusted data (docs/map/rules.md rule 2): each lives in its own folder under dl/, is hashed BEFORE
@@ -58,7 +58,7 @@ VKH_VER=1.4.368
 VKH_URL="https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/v$VKH_VER.tar.gz"
 VKH_SHA=5c5c6f64fcce28a24cc934143a048707af036a858e4ed11d7f71fe016006ecda
 # our release: the tag, the base URL and the two assets' sha256 (filled at release time; TBD makes the flag die)
-REL_TAG=v1.15.0
+REL_TAG=v1.16.0
 # REL_TAG_PREV is the page the inherited test app falls back to; no core falls back to it
 REL_TAG_PREV=v1.0.0
 REL_BASE="${LAZ_RELEASE_BASE:-https://github.com/GuyShtainer/libazahar-py/releases/download/$REL_TAG}"
@@ -66,22 +66,22 @@ REL_BASE="${LAZ_RELEASE_BASE:-https://github.com/GuyShtainer/libazahar-py/releas
 if [ -n "${LAZ_RELEASE_BASE_PREV:-}" ]; then REL_BASE_PREV=$LAZ_RELEASE_BASE_PREV
 elif [ -z "${LAZ_RELEASE_BASE:-}" ]; then REL_BASE_PREV="https://github.com/GuyShtainer/libazahar-py/releases/download/$REL_TAG_PREV"
 else REL_BASE_PREV=""; fi
-LAZPY_CORE_ZIP=azahar_lazpy_libretro-2126.2-lazpy.9-macos-arm64.zip
-LAZPY_CORE_SHA=7013c337ddd449f49f71f1154aa4ceaca13955b5c5847469f103d926918358a5
-# the test app is v1.0.0's, byte for byte (inherited by v1.15.0)
+LAZPY_CORE_ZIP=azahar_lazpy_libretro-2126.2-lazpy.10-macos-arm64.zip
+LAZPY_CORE_SHA=270ea77f560079ba6bf674bd11a6ebc051dc9aaf737b2f1a7c4fe1fd26d831c2
+# the test app is v1.0.0's, byte for byte (inherited by v1.16.0)
 TESTAPP_SHA=ba10699831f2a1c88b56de119bd2f8caab465e051eb350954b7be1cd7b027ccd
 # the Windows core zip (in the release only; no fallback). Pins that start with TBD are placeholders: the flag dies on them,
 # and release_check refuses them (check 11) until 911 sets the real sha256.
-LAZPY_CORE_ZIP_WIN=azahar_lazpy_libretro-2126.2-lazpy.9-windows-x64.zip
-LAZPY_CORE_SHA_WIN=707931e8049b8f0c4785cf86df9e1c0c2d78a52a64f89a764731930bb9747e08
+LAZPY_CORE_ZIP_WIN=azahar_lazpy_libretro-2126.2-lazpy.10-windows-x64.zip
+LAZPY_CORE_SHA_WIN=574655a3e21aacf68edd21c0f9c294e402a20f9b8fb13818b4b4666d7eefcf94
 # the prebuilt host zips (filled at release time; TBD makes --host die). No fallback: each release carries its own.
-LAZPY_HOST_SHA_WIN=19820be9e235b294e73086ae8c45c75663727a88df5832a97b8c7f7abe307675
-LAZPY_HOST_SHA_MAC=9935c9662b7abf96d9683d5739d6367afa357015591435a579e74453f685be6b
+LAZPY_HOST_SHA_WIN=dae59c2bbe7f5d622962ef279d1bbb1bb6e7d94eb0e7ce66006aa64c4d68e5d9
+LAZPY_HOST_SHA_MAC=00505f87cea40f768e651bf7d5be04d52ac61bab734387ced45bc185192a42a6
 # Linux x86-64: the core zip and the host zip (in the release only; no fallback). Both stay TBD while a release has no
 # Linux files; they are filled together.
-LAZPY_CORE_ZIP_LINUX=azahar_lazpy_libretro-2126.2-lazpy.9-linux-x64.zip
-LAZPY_CORE_SHA_LINUX=f361c037098c022e016b28cd00391ea1b8bcbe9aab999070090137a39939f429
-LAZPY_HOST_SHA_LINUX=ec2552ad562fb75ff450101026c33bf1173ea1c2950acadbbe5bc32a38a483a6
+LAZPY_CORE_ZIP_LINUX=azahar_lazpy_libretro-2126.2-lazpy.10-linux-x64.zip
+LAZPY_CORE_SHA_LINUX=85122c6f06954a240dd14de7f551b7ba720421dc936e309a736f24772344e026
+LAZPY_HOST_SHA_LINUX=70832276b00ca69751c430aa5be3e68388636930f4dab1af1fcaece2ed9a6f86
 # ------------------------------------------------------------------------------------------------------------------
 
 FORCE=0; DO_MVK=0; DO_HEADERS=0; DO_CORE=0; DO_APP=0; DO_HOST=0
@@ -241,7 +241,7 @@ if [ "$DO_CORE" -eq 1 ]; then
   esac
   pin_set "$CORE_SHA" --lazpy-core
   [ "$FORCE" -eq 0 ] || rm -f "$LAZPY_DIR/$CORE_FILE" "$LAZPY_DIR/NOTICES.md" "$LAZPY_DIR/SOURCE.md"
-  # no fallback for either zip: each release's page carries its own copy of the lazpy.9 cores
+  # no fallback for either zip: each release's page carries its own copy of the lazpy.10 cores
   MISSING_HINT="$REL_TAG is not published yet"
   get "$REL_BASE/$CORE_ZIP" "$CORE_SHA" "$LAZPY_DIR/$CORE_ZIP"
   MISSING_HINT=""   # the hint belongs to this download only

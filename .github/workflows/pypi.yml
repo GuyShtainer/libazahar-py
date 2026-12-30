@@ -64,7 +64,7 @@ jobs:
           sdists = [p for p in dist if p.name.endswith(".tar.gz")]
           if len(dist) != 2 or len(wheels) != 1 or len(sdists) != 1:
               sys.exit(f"expected one wheel and one sdist, got {[p.name for p in dist]}")
-          data = r"libazahar/data/(options-default\.txt|options-lazpy\.txt|pins\.json)"
+          data = r"libazahar/data/(AGENTS\.md|options-default\.txt|options-lazpy\.txt|pins\.json)"
           info = r"libazahar_py-[^/]+\.dist-info/(METADATA|WHEEL|RECORD|top_level\.txt|licenses/LICENSE)"
           in_wheel = re.compile(rf"libazahar/\w+\.py|{data}|{info}")
           with zipfile.ZipFile(wheels[0]) as archive:
