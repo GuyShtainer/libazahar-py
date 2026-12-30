@@ -5,7 +5,11 @@ to its worker process (p57_ops.py). Each test compares the counting with somethi
 nothing listed, the ordinary debugger's stops, or the program's own words."""
 from __future__ import annotations
 
+import os
+import shutil
+import statistics
 import sys
+import time
 from pathlib import Path
 from typing import Any, List, Tuple
 
@@ -310,3 +314,65 @@ def test_b6_a_slice_stops_after_its_budget(host_paths, lazpy_core: Path, workdir
         print(f"B6 stopped in slice {now['slice']} thread {row['tid']} after {row['ticks']} ticks, {early} early of {target}")
         assert (now["why"], now["slice"], row["tid"], stop.stop.tid) == (2, picked["number"], main, main), now
         assert 0 < early <= 2000, early
+
+
+# ------------------------------------------------------------------ B7: off means off
+
+def _unpacked(state: bytes) -> bytes:
+    """A state file as compared here: its header without the time of saving (8 bytes at 32), its contents unpacked."""
+    zstd = pytest.importorskip("compression.zstd")
+    return state[:32] + state[40:256] + zstd.ZstdDecompressor().decompress(state[256:])
+
+
+def _plain(host_paths: Any, core: Path, folder: Path) -> Tuple[Any, ...]:
+    """Counting never started, the debugger in ordinary use: cycles of every frame, each stop, and a saved state."""
+    with boot(host_paths, core, folder, frames=100, bp=2, watch=1) as emu:
+        counts = []
+        for address in loop_breakpoints():
+            emu.breakpoints.add(address)
+        emu.watchpoints.add("watch_word", 4, "rw")
+        emu.watchpoints.add("g_frame_pub", 4, "w")  # a read watch would stop millions of times (core 1 polls it)
+        while emu.frame_total < 170:
+            stop = emu.run(170 - emu.frame_total)
+            counts.append((emu.frame_total, emu.cycles, stop.stopped_by, stop.stop.pc if stop.stop else 0))
+        emu.breakpoints.clear()
+        emu.watchpoints.clear()
+        emu.run(30)
+        counts.append((emu.frame_total, emu.cycles))
+        emu.save_state(folder / "state")
+        state = (folder / "state").read_bytes()
+    shutil.rmtree(folder)  # the next core runs in the same folder: the state holds the paths of the run
+    return counts, _unpacked(state)
+
+
+def _seconds(host_paths: Any, core: Path, folder: Path) -> float:
+    """The host time of 6,000 frames with a second thread that is always busy, nothing listed."""
+    with boot(host_paths, core, folder, frames=30, busy=20) as emu:
+        start = time.perf_counter()
+        emu.run(6000)
+        return time.perf_counter() - start
+
+
+def test_b7_off_means_off(host_paths, lazpy_core: Path, workdir: Path):
+    """Against the core before patch 0074 (LAZ_OLD_CORE): run it alone, the times are host times."""
+    old = os.environ.get("LAZ_OLD_CORE")
+    if not old:
+        pytest.skip("LAZ_OLD_CORE names no core to compare with")
+    cores = {"old": Path(old), "new": lazpy_core}
+    got = {name: _plain(host_paths, core, workdir / "same") for name, core in cores.items()}
+    counts = sum(1 for a, b in zip(got["old"][0], got["new"][0]) if a != b) + \
+        abs(len(got["old"][0]) - len(got["new"][0]))
+    one, two = got["old"][1], got["new"][1]
+    bytes_different = sum(1 for a, b in zip(one, two) if a != b) + abs(len(one) - len(two))
+    print(f"B7 {len(got['new'][0])} counts, {counts} different; state {len(two)} bytes, {bytes_different} different")
+    times: dict = {"old": [], "new": []}
+    for turn in range(5):
+        for name in ("old", "new") if turn % 2 == 0 else ("new", "old"):
+            times[name].append(_seconds(host_paths, cores[name], workdir / f"{name}{turn}"))
+            print(f"B7 run {name} {turn} {times[name][-1]:.3f} s", flush=True)
+    mid = {name: statistics.median(values) for name, values in times.items()}
+    ratio = mid["new"] / mid["old"]
+    print(f"B7 median of 5: old {mid['old']:.3f} s, new {mid['new']:.3f} s, new/old {ratio:.4f}; "
+          + " ".join(f"{n}={[round(v, 3) for v in times[n]]}" for n in times))
+    assert (counts, bytes_different) == (0, 0)
+    assert ratio <= 1.02, ratio
