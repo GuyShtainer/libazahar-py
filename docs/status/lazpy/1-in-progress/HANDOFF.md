@@ -1,22 +1,20 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-30 13:02 (main loop; v1.15.0 is public, cores lazpy.9). Guy is here; he said go for all of it (12:57, 12:58).
+As of: 2026-12-30 13:14 (main loop; v1.15.0 is public, cores lazpy.9). Guy is here; he said go for all of it (12:57, 12:58).
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on branch release-1.16.0 in the main folder is older. Paths under runs/ are in the main folder.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5500: release 1.16.0 (core lazpy.10): branch pushed, GitHub builds run, runs/p53/rel/after-push.sh waits for them and stages | main folder, branch release-1.16.0 | main | 1.16.0 is public |
-| laz-5400: 1.17.0 (core lazpy.11): the drawing times are taken out, brief runs/p55/briefs/D.md | worktree 54-int | a0712c83f3e9615f9 | runs/p54/report-d.md is written |
-| laz-5600: the plan of 1.18.0 is finished, brief runs/p55/briefs/P.md | runs/p55/phase-55.md | af261fd0e6ccae773 | the plan is whole |
-| laz-5700: the plan of backwards debugging, brief runs/p57/briefs/P.md | runs/p57/phase-57.md | ab05ded485a77b9fb | the plan is whole |
+| laz-5500: release 1.16.0 (core lazpy.10): the Linux test fixes are committed, then pushed, and the three builds are made again (ids runs/p53/rel/ci.ids) | main folder, branch release-1.16.0 | main | 1.16.0 is public |
+| laz-5600: the plan of 1.18.0 is revised after its review | runs/p55/phase-56-final.md | af261fd0e6ccae773 | the revision and briefs K.md, L.md are written |
 
 ## Next steps, in order
-1. laz-5500, after after-push.sh (log runs/p53/rel/after-push.run): `push.sh p2`, test-linux on HEAD, installs.sh (Mac and PC), part 2 of the legal audit (runs/p53/audit.md, "Still to audit"), ci-gate.sh, final.sh.
+1. laz-5500: the whole host job once in the PC's Ubuntu (runs/p53/rel/linux-pc), `push.sh p1`, `ci-start.sh`, `after-push.sh` in the background (it stages), test-linux and test-windows green on HEAD, installs.sh (Mac and PC), part 2 of the legal audit (runs/p53/audit.md, "Still to audit"), ci-gate.sh, final.sh.
    Guy's word is given for both the push and the publishing. HEAD stands still from staging to the push. Then tell the console-side session. Worktrees rel53 and 53-guide stay until it is public.
-2. laz-5400: read the report, then after 1.16.0 is public: join it into 54-int, version 1.17.0, notes from runs/p54/notes-new.md, notices by runs/p54/notices.sh, GitHub's builds with the rows of section 10 of docs/plans/phase-54.md.
-3. laz-5600: one opus review with runs/p55/briefs/R.md, the revision as docs/plans/phase-56.md, then the lanes from 54-int.
+2. laz-5400: after 1.16.0 is public: join it into 54-int, version 1.17.0, notes from runs/p54/notes-new.md, notices by runs/p54/notices.sh, GitHub's builds with the rows of section 10 of docs/plans/phase-54.md.
+3. laz-5600: the revision goes to docs/plans/phase-56.md, then the lanes from 54-int (briefs runs/p55/briefs/K.md, L.md).
 4. laz-5700: one opus review of runs/p57/phase-57.md, the revision as docs/plans/phase-57.md, then the lanes; before laz-5600 if it needs no new core.
 5. laz-4300: rebuild the wheel from the 1.15.0 tag, a clean legal audit, then the accounts, TestPyPI, PyPI.
 

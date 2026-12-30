@@ -30,3 +30,4 @@ Set by the plan of phase 56, once it is reviewed.
 - The plan must name the exact row a stop rule is judged by: phase 54's did not, and two rows disagreed.
 - Records are committed with `runs/p55/save.sh "message"`: a check piped into `tail` and joined with `;` let a commit through although two checks failed (2026-12-30).
 - Hours and plan of this phase are number 56; its briefs, plan draft and runs are in runs/p55.
+- 2026-12-30 13:14 Plan draft whole (af261fd0e6ccae773), reviewed by af3e4b4114a5b6eed: runs/p55/review.md, 4 blockers. The planner is revising it into runs/p55/phase-56-final.md with briefs K.md and L.md.

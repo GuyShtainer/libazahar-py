@@ -22,4 +22,5 @@ Set by the plan of phase 57, once it is reviewed.
 - Rewind: `python/libazahar/_rewind.py`, `docs/USING.md` 12n; GDB: `python/libazahar/_gdb.py`, 12l
 
 ## Lessons and notes
-- None yet.
+- 2026-12-30 13:14 Plan rev 1 is written (ab05ded485a77b9fb): runs/p57/phase-57.md, not reviewed. Part 1 (past.changed, with a replay that checks itself) needs no new core; parts 2 to 4 (step and run back, GDB reverse, past.why) need core patch 0074, planned as 1.19.0.
+- The riskiest bet, measured first on the present core: a replay equals the first run to the instruction. If not, only past.changed ships, naming the frame.

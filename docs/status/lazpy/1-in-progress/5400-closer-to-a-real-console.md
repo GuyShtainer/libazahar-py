@@ -57,3 +57,4 @@ so a test can pass here and fail there. This phase takes those away, and offers 
   Not done yet, because Guy also said to start nothing until he is back here; brief runs/p55/briefs/D.md. The core of 03b16265990a7da6 is then no longer the one to release.
 - 2026-12-30 12:57 Guy: "continue libazahar-py". The removal is being built (sonnet, a0712c83f3e9615f9, brief runs/p55/briefs/D.md).
 - Left: the removal above, the Windows and Linux rows of the plan (they need GitHub's builds, so a push), the version commit after 1.16.0 is public.
+- 2026-12-30 13:14 The drawing times are out (a0712c83f3e9615f9, report runs/p54/report-d.md, tip 7052f449): patches 0062 and 0063 out, the L2 answer is patch 0066. The core to release is runs/p54/cores/lazpy11-nodraw.dylib, sha256 98b3a836096b83b0ebc196b65c17b1ea82986860f9d9afe0a182fc9c65aeb2c0. 355 reach tests passed, gate_f2 0 FAIL, a lazpy.10 state loads; the full suite is not run. The removed code is on branch 56-draw (01a6bf8e).
