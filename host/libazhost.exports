@@ -68,3 +68,7 @@ _azh_running
 _azh_home_resume
 _azh_home_close
 _azh_net_mode
+_azh_keyboard_answer
+_azh_keyboard_clear
+_azh_keyboard_rows
+_azh_keyboard_marks

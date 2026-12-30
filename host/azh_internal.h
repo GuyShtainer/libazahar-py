@@ -204,6 +204,13 @@ static inline void azh__frame_forget(void)
     azh_g.frame_kind = 0;
 }
 
+/* ABI 18 (keyboard.c). bind: 0, or -1 when the core has only some of the part's exports. */
+int azh__kbd_bind(void *core_handle);
+int azh__kbd_waiting(void);             /* 1: the software keyboard waits for an answer */
+void azh__kbd_after_frame(int64_t frame);       /* stamps the rows made in it */
+int azh__kbd_stop(void);                /* AZH_STOP_KEYBOARD when it waited at the end of the last frame, else -1 */
+void azh__kbd_message(char *out, size_t cap);   /* why it waits */
+
 /* error text (api.c) */
 int azh_fail(int code, const char *fmt, ...) __attribute__((format(AZH_FMT, 2, 3)));
 

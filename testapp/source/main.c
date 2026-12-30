@@ -13,6 +13,7 @@
 #include "draw2d.h"
 #include "handover.h"
 #include "hooks.h"
+#include "kbds.h"
 #include "laz_limits.h"
 #include "origin.h"
 #include "pixels.h"
@@ -434,6 +435,10 @@ static void main_loop(void)
         const uint32_t v = mode3d ? scene3d_vblank() : g_ctl.bigdraw != 0 ? C3D_FrameCounter(0) : vblank_now();
         if (g_ctl.kbd && f == g_ctl.boot_frames + 1u) {
             hook_kbd(f);
+        }
+        if (g_ctl.kbds != 0) {
+            char buf[LAZ_LOG_LINE_MAX];
+            put(buf, kbds_frame(f, g_ctl.kbds, buf, sizeof(buf)));
         }
         last = f;
         log_frame(f, v);

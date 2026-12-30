@@ -55,3 +55,6 @@ old lazpy_net_state
 0049 lazpy_net_mode
 0074 lazpy_past_set
 0074 lazpy_past_read
+0076 lazpy_keyboard_answer
+0076 lazpy_keyboard_rows
+0076 lazpy_keyboard_used

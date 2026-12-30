@@ -402,6 +402,9 @@ static int stop_after(batch_t *c, int32_t i, int *sd_error)
     if (c->fault_seen != 0) {
         return AZH_STOP_FAULT;
     }
+    if (azh__kbd_stop() >= 0) {
+        return azh__kbd_stop();             /* ABI 18 */
+    }
     if (c->debug_on != 0 && azh__log_debug_hit() != 0) {
         return AZH_STOP_DEBUG_TEXT;
     }
@@ -442,7 +445,7 @@ static const char *stop_name(int reason)
     static const char *const names[] = { "frames", "sd_text", "debug_text", "guest_break", "guest_exited",
                                          "guest_error", "wall_limit", "fault", "breakpoint", "watchpoint",
                                          "thread_switch", "app_ended",
-                                         "app_crashed" };
+                                         "app_crashed", "keyboard" };
 
     return (reason >= 0 && reason < (int)(sizeof names / sizeof names[0])) ? names[reason] : "unknown";
 }
@@ -483,6 +486,9 @@ static int run_frames(batch_t *c)
         c->out->vblanks = azh__vblanks_total() - v0;
         c->fault_seen = azh__fault_poll();      /* also after a failed frame: its fault record is not dropped */
         azh__app_drain(azh_g.abs_frames + (done ? 0 : 1));      /* ABI 15 */
+        if (done) {
+            azh__kbd_after_frame(azh_g.abs_frames);             /* ABI 18 */
+        }
         if (rc == AZH_OK && done) {
             rc = azh__net_after_frame(i);       /* ABI 11: the frame's wireless packets into the batch buffer */
         }
@@ -543,6 +549,9 @@ int azh_run_batch_inputs(const int32_t *inputs, int32_t n, const azh_batch *b, a
         || out->stop_reason == AZH_STOP_APP_CRASHED) {
         finish_message(out);
         finish_crash(out);
+    }
+    if (out->stop_reason == AZH_STOP_KEYBOARD) {
+        azh__kbd_message(out->message, sizeof out->message);    /* ABI 18 */
     }
     azh__dbg_fill_result(out);
     out->app_events = azh__app_waiting();

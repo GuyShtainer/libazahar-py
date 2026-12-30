@@ -83,6 +83,10 @@ _PROTOTYPES = {
     "azh_home_resume": (ctypes.c_int, []),
     "azh_home_close": (ctypes.c_int, []),
     "azh_net_mode": (ctypes.c_int, [ctypes.c_int32]),
+    "azh_keyboard_answer": (_C.c_int, [_C.c_char_p, _C.c_int32]),
+    "azh_keyboard_clear": (_C.c_int, []),
+    "azh_keyboard_rows": (_C.c_int, [_C.POINTER(_abi.KeyboardRow), _C.c_int32, _C.POINTER(_abi.KeyboardInfo)]),
+    "azh_keyboard_marks": (_C.c_int, [_C.POINTER(_C.c_uint64), _C.c_int32]),
     "azh_error": (_C.c_char_p, []),
 }
 

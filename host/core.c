@@ -126,6 +126,10 @@ int azh_core_open(const char *path)
     if (azh__controls_bind(c->dl, &miss) < 0) {
         return azh_fail(AZH_E_CORE, "our core has only some of %s: half-exported core %s", miss, path);
     }
+    if (azh__kbd_bind(c->dl) < 0) {
+        return azh_fail(AZH_E_CORE, "our core has only some of lazpy_keyboard_answer, lazpy_keyboard_rows, lazpy_keyboard_used: half-exported core %s",
+                        path);
+    }
     return check_version();
 }
 

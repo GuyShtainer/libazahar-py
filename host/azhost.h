@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define AZH_ABI_VERSION 16                      /* 16: counted debugger hits and numbered slices (core lazpy.13): azh_past_set, azh_past_read; 15: what the application does, HOME with the program held, the guest network, quiet crashes; 14: which code ran and the busy ticks (core lazpy.9): azh_cover_watch, azh_cover_read, azh_busy; a state of the other console is refused before anything changes; 13: the call log and the draw list (core lazpy.7): azh_calls_watch, azh_draw_watch, azh_draw_list; 12: the system controls (core lazpy.6): azh_lid_*, azh_battery_*, azh_power_press, azh_voice_*, azh_tex_*, azh_read_phys, azh_slider, azh_steps, azh_cycles, azh_cheat_*; 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
+#define AZH_ABI_VERSION 18                      /* 18: scripted keyboard answers (core lazpy.15): azh_keyboard_*, AZH_STOP_KEYBOARD; 16: counted debugger hits and numbered slices (core lazpy.13): azh_past_set, azh_past_read; 15: what the application does, HOME with the program held, the guest network, quiet crashes; 14: which code ran and the busy ticks (core lazpy.9): azh_cover_watch, azh_cover_read, azh_busy; a state of the other console is refused before anything changes; 13: the call log and the draw list (core lazpy.7): azh_calls_watch, azh_draw_watch, azh_draw_list; 12: the system controls (core lazpy.6): azh_lid_*, azh_battery_*, azh_power_press, azh_voice_*, azh_tex_*, azh_read_phys, azh_slider, azh_steps, azh_cycles, azh_cheat_*; 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
                                                    4: azh_threads (core lazpy.2) */
 #define AZH_STATE_META_ABI 3                    /* the abi= of a state's meta file: states did not change in 4 or 5 */
 
@@ -28,7 +28,8 @@ enum { AZH_STOP_FRAMES = 0, AZH_STOP_SD_TEXT = 1, AZH_STOP_DEBUG_TEXT = 2, AZH_S
        AZH_STOP_BREAKPOINT = 8 /* ABI 10: a listed breakpoint hit (core lazpy.4); the batch ends there, the frame may be open */,
        AZH_STOP_WATCHPOINT = 9 /* ABI 10: a watchpoint hit (core with lazpy_watch) */,
        AZH_STOP_THREAD_SWITCH = 10 /* ABI 10: a step ended because the stepped thread blocked or exited */,
-       AZH_STOP_APP_ENDED = 11, AZH_STOP_APP_CRASHED = 12 };     /* ABI 15: the program ended, or crashed */
+       AZH_STOP_APP_ENDED = 11, AZH_STOP_APP_CRASHED = 12,     /* ABI 15: the program ended, or crashed */
+       AZH_STOP_KEYBOARD = 13 };                               /* ABI 18: the software keyboard waits for an answer */
 enum { AZH_DBG_ADD = 1, AZH_DBG_DEL = 2, AZH_DBG_CLEAR = 3 };    /* ABI 10: the op of azh_break and azh_watch */
 enum { AZH_WATCH_READ = 1, AZH_WATCH_WRITE = 2, AZH_WATCH_RW = 3 };   /* ABI 10: the kind of azh_watch (a bit mask) */
 #define AZH_REGS_N 84                          /* ABI 10: r0-r15, cpsr, 64 VFP words, fpscr, fpexc, then word 83 = the tid the core read (0xFFFFFFFF from an older core) */
@@ -516,6 +517,43 @@ int azh_running(azh_running_t *out);
 int azh_home_resume(void);
 int azh_home_close(void);
 int azh_net_mode(int32_t mode);         /* 0 on, 1 off, 2 loopback */
+
+/* ABI 18, core lazpy.15: scripted answers for the software keyboard. An answer (UTF-8 text and a button) waits in line,
+ * up to AZH_KEY_WAITING_MAX, and one is taken each time the app asks. With none given the keyboard behaves as before. An
+ * answer that the keyboard's rules refuse, or an app that asks again when the line is used up, leaves the keyboard open:
+ * the batch ends at that frame with AZH_STOP_KEYBOARD and the result's message says why, and no state is saved
+ * (AZH_E_ORDER) until another answer or azh_keyboard_clear lets the app go on. azh_keyboard_clear drops the line and the
+ * rows. azh_keyboard_rows copies the newest rows, oldest first, one per asking, and returns how many; info may be NULL.
+ * azh_keyboard_marks reads (set 0) or puts back (set 1) the line's start, next answer and end, for going back. The line
+ * is outside every state: a load or a reset keeps it. */
+enum { AZH_KEY_OK = 0, AZH_KEY_CANCEL = 1, AZH_KEY_MIDDLE = 2 };
+enum { AZH_KEY_SCRIPTED = 1, AZH_KEY_GIVEN = 2, AZH_KEY_REFUSED = 4, AZH_KEY_APP_AGAIN = 8, AZH_KEY_APP_CLOSED = 16 };
+enum { AZH_KEY_RULE_NONE = 0, AZH_KEY_RULE_LENGTH = 1, AZH_KEY_RULE_MEMORY = 2, AZH_KEY_RULE_EMPTY = 3,
+       AZH_KEY_RULE_BLANK = 4, AZH_KEY_RULE_FIXED = 5, AZH_KEY_RULE_DIGITS = 6, AZH_KEY_RULE_AT = 7,
+       AZH_KEY_RULE_PERCENT = 8, AZH_KEY_RULE_BACKSLASH = 9, AZH_KEY_RULE_BUTTON = 10, AZH_KEY_RULE_USUAL = 11 };
+#define AZH_KEY_WAITING_MAX 64
+#define AZH_KEY_ROWS_MAX 64             /* rows the core keeps; info->missed counts the older ones */
+#define AZH_KEY_TEXT_BYTES 4096         /* an answer's UTF-8 text with its end */
+
+typedef struct {
+    uint64_t seq, frame;                /* frame UINT64_MAX: the batch that made the row has not ended a frame */
+    uint32_t answer;                    /* its number in the line since the last clear, from 1; 0: today's answer */
+    uint32_t flags, rule, button;       /* AZH_KEY_*; button 0 ok, 1 cancel, 2 middle */
+    uint32_t buttons, submits;          /* how many; bit i: the i-th from the left hands over the text */
+    uint32_t max_length, max_digits, valid_input, filter_flags, password_mode, type, multiline, memory_chars;
+    char hint[256], button_text[3][64], initial[512], text[AZH_KEY_TEXT_BYTES], app_said[1024];
+} azh_keyboard_row;
+typedef struct {
+    uint64_t total, missed;             /* rows since the last clear; of them no longer kept */
+    uint32_t waiting, refused;          /* the keyboard waits now; an answer was refused since the last frame run */
+} azh_keyboard_info;
+AZH_SIZE_IS(azh_keyboard_row, 6152);
+AZH_SIZE_IS(azh_keyboard_info, 24);
+
+int azh_keyboard_answer(const char *utf8, int32_t button);
+int azh_keyboard_clear(void);
+int azh_keyboard_rows(azh_keyboard_row *out, int32_t max, azh_keyboard_info *info);
+int azh_keyboard_marks(uint64_t marks[3], int32_t set);
 
 const char *azh_error(void);
 

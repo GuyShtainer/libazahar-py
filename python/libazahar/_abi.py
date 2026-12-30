@@ -1,4 +1,4 @@
-"""ctypes mirrors of host/azhost.h (ABI 14) and the layout check against ``azh_abi_layout_sized()``.
+"""ctypes mirrors of host/azhost.h (ABI 18) and the layout check against ``azh_abi_layout_sized()``.
 
 The constants below are plain module integers on purpose: ``check_layout`` reads them by name at call time, so a
 changed value is caught by its ``const.<NAME>`` row of the host's table.
@@ -79,7 +79,16 @@ AZH_TID_STOPPED = 0xFFFFFFFF
 AZH_BREAK_MAX = 64
 AZH_FAULT_LOAD = 1
 AZH_FAULT_STORE = 2
-AZH_ABI_VERSION = 16
+AZH_ABI_VERSION = 18
+AZH_STOP_KEYBOARD = 13
+AZH_KEY_OK, AZH_KEY_CANCEL, AZH_KEY_MIDDLE = 0, 1, 2
+AZH_KEY_SCRIPTED, AZH_KEY_GIVEN, AZH_KEY_REFUSED, AZH_KEY_APP_AGAIN, AZH_KEY_APP_CLOSED = 1, 2, 4, 8, 16
+(AZH_KEY_RULE_NONE, AZH_KEY_RULE_LENGTH, AZH_KEY_RULE_MEMORY, AZH_KEY_RULE_EMPTY, AZH_KEY_RULE_BLANK,
+ AZH_KEY_RULE_FIXED, AZH_KEY_RULE_DIGITS, AZH_KEY_RULE_AT, AZH_KEY_RULE_PERCENT, AZH_KEY_RULE_BACKSLASH,
+ AZH_KEY_RULE_BUTTON, AZH_KEY_RULE_USUAL) = range(12)
+AZH_KEY_WAITING_MAX = 64
+AZH_KEY_ROWS_MAX = 64
+AZH_KEY_TEXT_BYTES = 4096
 # ABI 16 (core lazpy.13): counted hits and numbered slices, azhost.h's AZH_PAST_* block
 AZH_PAST_OFF, AZH_PAST_START, AZH_PAST_TARGET = 0, 1, 2
 AZH_PAST_FAULTS = 1
@@ -111,7 +120,6 @@ AZH_IN_CSTICK_Y = 8
 AZH_MAX_INPUTS = 1000000
 AZH_BUTTONS_MASK = 0x0000CFFF
 AZH_CIRCLE_MAX = 32767
-AZH_SD_EVERY_DEFAULT = 30
 AZH_MSG_MAX = 256
 AZH_MAX_FIELDS = 256
 AZH_MEM_MAX_LEN = 0x4000000
@@ -129,7 +137,7 @@ STOP_NAMES: Dict[int, str] = {
     AZH_STOP_GUEST_ERROR: "guest_error", AZH_STOP_WALL_LIMIT: "wall_limit",
     AZH_STOP_FAULT: "fault", AZH_STOP_BREAKPOINT: "breakpoint", AZH_STOP_WATCHPOINT: "watchpoint",
     AZH_STOP_THREAD_SWITCH: "thread_switch",
-    AZH_STOP_APP_ENDED: "app_ended", AZH_STOP_APP_CRASHED: "app_crashed",
+    AZH_STOP_APP_ENDED: "app_ended", AZH_STOP_APP_CRASHED: "app_crashed", AZH_STOP_KEYBOARD: "keyboard",
 }
 
 
@@ -230,6 +238,24 @@ class Layout(ctypes.Structure):
                 ("off_heartbeat", ctypes.c_uint32), ("off_stop", ctypes.c_uint32), ("off_msg", ctypes.c_uint32),
                 ("off_px_frame", ctypes.c_uint32), ("n_fields", ctypes.c_int32),
                 ("fields", Field * AZH_MAX_FIELDS)]
+
+
+class KeyboardRow(ctypes.Structure):
+    """azh_keyboard_row (ABI 18): one asking of the software keyboard. The host's size is checked by the core."""
+
+    _fields_ = [("seq", ctypes.c_uint64), ("frame", ctypes.c_uint64)] + [
+        (name, ctypes.c_uint32) for name in (
+            "answer", "flags", "rule", "button", "buttons", "submits", "max_length", "max_digits", "valid_input",
+            "filter_flags", "password_mode", "type", "multiline", "memory_chars")] + [
+        ("hint", ctypes.c_char * 256), ("button_text", (ctypes.c_char * 64) * 3), ("initial", ctypes.c_char * 512),
+        ("text", ctypes.c_char * AZH_KEY_TEXT_BYTES), ("app_said", ctypes.c_char * 1024)]
+
+
+class KeyboardInfo(ctypes.Structure):
+    """azh_keyboard_info (ABI 18)."""
+
+    _fields_ = [("total", ctypes.c_uint64), ("missed", ctypes.c_uint64), ("waiting", ctypes.c_uint32),
+                ("refused", ctypes.c_uint32)]
 
 
 _STRUCTS: Dict[str, type] = {"shot": ShotReq, "watch": Watch, "batch": Batch, "result": Result, "stats": Stats,

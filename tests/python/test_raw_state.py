@@ -41,7 +41,7 @@ class FakeLib:
 
 
 def test_abi_is_16_and_ops_exist():
-    assert _abi.AZH_ABI_VERSION == 16
+    assert _abi.AZH_ABI_VERSION == 18
     assert "raw_save" in _worker._OPS and "raw_load" in _worker._OPS
 
 

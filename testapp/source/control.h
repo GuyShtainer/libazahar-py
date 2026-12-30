@@ -19,6 +19,7 @@ typedef struct {
     uint32_t stencil;      // 0 = off; 1/2 = stencil self-test variant a+d / b; 3/4 = the same with EQUAL+INCR ops
     uint32_t cheatword;    // 0 = off; 1 = log g_cheat_word every 30 frames (opt-in hook, laz-1109)
     uint32_t kbd;          // 0 = off; 1 = open the software keyboard once and log the text
+    uint32_t kbds;         // 0 = off; 1 = four keyboards from frame 120; 2 = one whose app refuses every text (kbds.c)
     uint32_t motion;       // 0 = off; 1 = enable accelerometer + gyroscope, log raw values every 10 frames
     uint32_t stereo;       // 0 = off; 1 = gfxSet3D(true) and draw the right eye too (laz-1200)
     uint32_t mic;          // 0 = off; 1 = start the microphone and log its buffer every 10 frames (laz-1200)
@@ -72,7 +73,7 @@ uint32_t control_parse(const char *text, uint32_t len, laz_control *ctl);
 // The `ctl` of the last control_parse, NULL before the first: hooks.c reads the keys main.c does not hand it.
 const laz_control *control_last(void);
 
-// The enabled hook keys of `ctl` as a comma list in fixed order (cheatword,kbd,motion,stereo,mic,home,bp,watch,sys,sys_refuse,sys_allow_at,cube,view,busy,badcall,hang,rooms,load,fast,abort,undef,spin,uploads,irrst,jump,limits,core1,svcinfo,sdtime,gputime,wakes,mix,pixels,bigdraw,cycles,handover,origin,rewrite,misses) into buf;
+// The enabled hook keys of `ctl` as a comma list in fixed order (cheatword,kbd,motion,stereo,mic,home,bp,watch,sys,sys_refuse,sys_allow_at,cube,view,busy,badcall,hang,rooms,load,fast,abort,undef,spin,uploads,irrst,jump,limits,core1,svcinfo,sdtime,gputime,wakes,mix,pixels,bigdraw,cycles,handover,origin,rewrite,misses,kbds) into buf;
 // "" when none. Returns the length, or 0 when buf is NULL or cap is too small (buf then holds "" if cap > 0).
 uint32_t control_hooks(const laz_control *ctl, char *buf, uint32_t cap);
 

@@ -163,6 +163,9 @@ static int apply_line(const char *line, uint32_t n, laz_control *ctl)
     if (key_is(line, klen, "kbd")) {
         return parse_number(val, vlen, 1, 1, &ctl->kbd);
     }
+    if (key_is(line, klen, "kbds")) {
+        return parse_number(val, vlen, 1, 2, &ctl->kbds);
+    }
     if (key_is(line, klen, "motion")) {
         return parse_number(val, vlen, 1, 1, &ctl->motion);
     }
@@ -321,7 +324,7 @@ uint32_t control_hooks(const laz_control *ctl, char *buf, uint32_t cap)
                  {ctl->sdtime, "sdtime"}, {ctl->gputime, "gputime"}, {ctl->wakes, "wakes"}, {ctl->mix, "mix"},
                  {ctl->pixels, "pixels"}, {ctl->bigdraw, "bigdraw"}, {ctl->cycles, "cycles"},
                  {ctl->handover, "handover"}, {ctl->origin, "origin"}, {ctl->rewrite, "rewrite"},
-                 {ctl->misses, "misses"}};
+                 {ctl->misses, "misses"}, {ctl->kbds, "kbds"}};
     uint32_t len = 0;
     for (uint32_t i = 0; i < sizeof(hooks) / sizeof(hooks[0]); i++) {
         if (!hooks[i].on) {
