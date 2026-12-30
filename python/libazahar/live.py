@@ -48,6 +48,7 @@ from .title import TitleInfo, title_info
 
 __all__ = ["start", "attach", "LiveSession", "DoResult", "SessionInfo", "sessions", "clean", "live_root", "command_live"]
 
+REMOVE_WAIT_S = 5.0 if os.name == "nt" else 0.0       # clean: how long a file still in use is tried again
 NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 DEFAULT_MAX = 2
 MAX_LIVE = 4
@@ -1337,20 +1338,36 @@ def clean(all: bool = False, older_than_h: float = 0.0, name: Optional[str] = No
     return removed
 
 
+def _remove(path: Path) -> bool:
+    """Delete a file or folder; False when it is still there. On Windows a holder that has just ended keeps its log
+    open for a moment, so it is tried again for ``REMOVE_WAIT_S``."""
+    end = time.monotonic() + REMOVE_WAIT_S
+    while True:
+        try:
+            shutil.rmtree(path, ignore_errors=True) if path.is_dir() and not path.is_symlink() else path.unlink()
+        except OSError:
+            pass
+        if not path.exists() and not path.is_symlink():
+            return True
+        if time.monotonic() >= end:
+            return False
+        time.sleep(0.05)
+
+
 def _clean_one(root: Path, folder: Path, all: bool, removed: List[str]) -> None:
     """The body of ``clean`` for one dead session folder."""
     if all:
-        shutil.rmtree(folder, ignore_errors=True)
+        gone = _remove(folder)
     else:
         keep = [f for f in folder.iterdir() if f.name in ("end.json", MIC_COPY, CAMERA_DIR, NFC_DIR) or re.match(r"recipe-.*\.txt$", f.name)]
         if not keep and not (folder / "end.json").exists() and _read_json(folder / "ready.json") is None \
                 and _read_json(folder / "session.json") is None:
             return
-        for item in folder.iterdir():
-            if item in keep:
-                continue
-            shutil.rmtree(item, ignore_errors=True) if item.is_dir() else item.unlink(missing_ok=True)
-    removed.append(str(folder.relative_to(root)))
+        gone = True
+        for item in [f for f in folder.iterdir() if f not in keep]:
+            gone = _remove(item) and gone
+    if gone:
+        removed.append(str(folder.relative_to(root)))
 
 
 # ---- the command line ----
