@@ -7,10 +7,10 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5500: release 1.16.0 (core lazpy.10): ea42eab3 is pushed, both cores passed; the macOS host build waits for a GitHub Mac runner; runs/p53/rel/mac-wait3.sh waits (tried again at 16:39, one more try 45 minutes after a drop: each dropped try mails Guy), then stages (output mac-wait.run) | main folder, branch release-1.16.0 | main | 1.16.0 is public |
+| laz-5500: release 1.16.0 (core lazpy.10): ea42eab3 is pushed, both cores passed; the macOS host build waits for a GitHub Mac runner; the waiter runs/p53/rel/mac-wait3.sh is STOPPED since 16:42 (Guy left; it would stage on the Mac): start it again when the Mac is free, but first look at run 52743134704: if try 5 passed, run after-push.sh instead (tried again at 16:39, one more try 45 minutes after a drop: each dropped try mails Guy), then stages (output mac-wait.run) | main folder, branch release-1.16.0 | main | 1.16.0 is public |
 | laz-5600, laz-5700 x64: lazpy.12 and backwards debugging part 1 on Windows and Linux on the PC, brief runs/p57/briefs/X.md; the cores come from core-lazpy12-rc (runs/p55/rc/ids, dl); R3 passed, the rest and the full suite run | branch 57-l1 at b2317ff8, D:/lazpy/p8 | a169e9bb2447f9246 | runs/p57/report-x64.md is whole |
-| laz-5700 lane K: core patch 0074 (count hits, stop at the N-th; lazpy.13), brief runs/p57/briefs/K.md; its x64 part goes on the PC through main | branch 57-k from 57-l1 | ac11e3b27ed2fdc6d | runs/p57/report-k.md is whole |
-| laz-5700 lane L2: past.last, cont, step and the reverse commands of GDB, brief runs/p57/briefs/L2.md, core runs/p57/57-l2/lazpy13-frozen-interface.dylib | branch 57-l2 from 57-k at 8f1c3a27 | af8616c0e66dcd7f5 | runs/p57/report-l2.md is whole |
+| laz-5700 lane K, STOPPED 16:42 (Guy left: no work on the Mac): core patch 0074; at b1dad84a plus an uncommitted edit of tests/python/test_p57_core_live.py; it was at B7/R10 (off means off). Go on by a message to the same agent; brief runs/p57/briefs/K.md | branch 57-k | ac11e3b27ed2fdc6d | Guy says the Mac is free |
+| laz-5700 lane L2, STOPPED 16:42 (same reason), only just begun: an uncommitted edit of python/libazahar/_worker.py; core runs/p57/57-l2/lazpy13-frozen-interface.dylib; brief runs/p57/briefs/L2.md | branch 57-l2 | af8616c0e66dcd7f5 | Guy says the Mac is free |
 
 ## Next steps, in order
 1. laz-5500, after again.sh (background job of main; log runs/p53/rel/after-push.run; it makes the pins commit): fill nothing by hand, `push.sh p2`, test-linux and test-windows green on HEAD, installs.sh (Mac and PC), part 2 of the legal audit (runs/p53/audit.md, "Still to audit"), ci-gate.sh, final.sh.
