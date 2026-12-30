@@ -26,7 +26,7 @@ def test_t11_a_live_session_with_every_word_replays_to_the_same_words(host_paths
     (seed / "control.txt").write_text("cycles=1\nhandover=1\n")
     monkeypatch.setenv("LAZ_LIVE_DIR", str(tmp_path / "live"))
     env = {**os.environ, "PYTHONPATH": str(Path(live.__file__).parents[1])}      # for the command line children
-    session = live.start("p56", elf.with_suffix(".3dsx"), elf=elf, sd_seed=seed.parent, times="cpu,calls,draw,sd")
+    session = live.start("p56", elf.with_suffix(".3dsx"), elf=elf, sd_seed=seed.parent, times="cpu,calls,sd")
     try:
         session.do("wait 600")
         folder = tmp_path / "live" / "p56"
@@ -40,7 +40,7 @@ def test_t11_a_live_session_with_every_word_replays_to_the_same_words(host_paths
     finally:
         session.stop()
     command = reply["command"]
-    assert command[command.index("--times") + 1] == "sd,draw,calls,cpu", command
+    assert command[command.index("--times") + 1] == "sd,calls,cpu", command
     assert all(int.from_bytes(bytes.fromhex(found[:8]), "little") == DONE for found in read), "a key did not finish"
     work = tmp_path / "replay"
     work.mkdir()

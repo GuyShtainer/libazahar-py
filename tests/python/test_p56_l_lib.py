@@ -1,5 +1,5 @@
 """Phase 56, row T11, without an emulator: the words of ``times=`` keep their order wherever they are written, an older
-core refuses the three new ones by name, and ``measure_compare.py --limit`` ends 0, 1 (over) and 1 (row missing)."""
+core refuses the two new ones by name, and ``measure_compare.py --limit`` ends 0, 1 (over) and 1 (row missing)."""
 from __future__ import annotations
 
 import json
@@ -12,14 +12,22 @@ import pytest
 
 from libazahar import StateLibrary, _abi, _worker, live
 from libazahar._live_proto import core_flags
+from libazahar.errors import ArgumentError
 from libazahar.library import _recipe
 from test_p53_live import box, cli, reply_of  # noqa: F401  (box is a fixture)
 from test_p54_lib import _library, _start_args
 
 REPO = Path(__file__).resolve().parents[2]
-GIVEN, STORED = "cpu,calls,draw,sd", "sd,draw,calls,cpu"
-NEW = ("draw", "calls", "cpu")
-KEYS = {"draw": "citra_lazpy_draw_times", "calls": "citra_lazpy_call_times", "cpu": "citra_lazpy_cpu_times"}   # the core's
+GIVEN, STORED = "cpu,calls,sd", "sd,calls,cpu"
+NEW = ("calls", "cpu")
+KEYS = {"calls": "citra_lazpy_call_times", "cpu": "citra_lazpy_cpu_times"}   # the core's
+
+
+@pytest.mark.parametrize("wrong", ["draw", "sd,pixels"])      # drawing times are not in this release
+def test_t11_an_unknown_word_is_refused_with_the_valid_ones(monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+                                                            wrong: str) -> None:
+    with pytest.raises(ArgumentError, match="times must be one or more of sd, calls, cpu, joined by"):
+        _start_args(monkeypatch, tmp_path, times=wrong)
 
 
 def test_t11_each_word_is_its_own_boot_option(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
