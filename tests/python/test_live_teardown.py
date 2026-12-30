@@ -98,6 +98,25 @@ def test_a_booting_holder_with_no_holder_json_or_lock_yet_is_found_by_its_comman
         holder.wait(timeout=5)
 
 
+def test_a_folder_deleted_under_the_search_does_not_hide_the_other_sessions(tmp_path, monkeypatch):
+    """laz-5500: a stopped session deleted its ``sys`` folder between the listing of its parent and its own."""
+    import conftest
+    for name in ("a", "b"):
+        (tmp_path / "live" / name / "sys").mkdir(parents=True)
+        (tmp_path / "live" / name / "session.json").write_text("{}")
+    gone, scandir, hits = tmp_path / "live" / "a" / "sys", os.scandir, []
+
+    def deleting(path):
+        if os.fspath(path) == str(gone):
+            gone.rmdir()
+            hits.append(path)
+        return scandir(path)
+
+    monkeypatch.setattr(os, "scandir", deleting)
+    assert conftest._session_folders(tmp_path) == [tmp_path / "live" / "a", tmp_path / "live" / "b"]
+    assert hits, "the folder was never searched: the test proves nothing"
+
+
 def test_the_linux_process_list_is_read_from_proc(tmp_path):
     """A made-up /proc: the folder is found among the arguments; a process that ended, one with no arguments (a kernel
     thread) and entries that are no process are passed over."""

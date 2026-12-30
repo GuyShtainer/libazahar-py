@@ -25,8 +25,8 @@ NO_FRAME_TEXT = "no frame has been delivered yet"       # host/frame.c, azh_fail
 MAX_PROBE_LOG_LINES = 20
 MAX_RESET_GROWTH = 50 * 1024 * 1024
 RESETS = 10
-# Windows reads PEAK memory, which since core lazpy.10 rises once within the first 15 resets and then stays flat
-# (the peak can hide a small leak there: 10 MB a reset was always caught, 6 MB in 5 of 6 runs)
+# Windows reads PEAK memory, which rises once in the first resets and then stays flat (core lazpy.10: flat from the
+# 5th to the 40th reset, two runs). The peak can hide a small leak: a planted 6 MB a reset passed once in 6 runs.
 WARM_RESETS = 20 if sys.platform == "win32" else 1
 
 
