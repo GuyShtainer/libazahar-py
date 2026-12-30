@@ -65,6 +65,9 @@ APP_KINDS = {_abi.AZH_APP_START: "start", _abi.AZH_APP_END: "end", _abi.AZH_APP_
 APP_STATES = {1: "running", 2: "suspended", 3: "ended", 4: "crashed"}       # 0 is "none"
 EXACT_WATCH_OPTION = ("citra_lazpy_exact_watch", "on")      # core lazpy.4, boot only
 SPEEDUP_OPTION = ("citra_lazpy_speedup", "on")              # core lazpy.9, boot only
+STRICT_OPTION = ("citra_lazpy_strict", "on")                # core lazpy.11, boot only
+TIMES_OPTIONS = {"sd": ("citra_lazpy_sd_times", "on"),       # core lazpy.11, boot only; the keys are _model.TIMES
+                 "draw": ("citra_lazpy_draw_times", "on")}
 CPSR_THUMB = 1 << 5
 DEBUG_STOPS = (_abi.AZH_STOP_BREAKPOINT, _abi.AZH_STOP_WATCHPOINT, _abi.AZH_STOP_THREAD_SWITCH)
 EVENT_CAMERA, EVENT_NFC_PLACE, EVENT_NFC_REMOVE = 1, 2, 3       # AZH_EV_* of host/azhost.h
@@ -489,6 +492,9 @@ class Emulator:
     connection, every lookup and connection fails) or ``"loopback"`` (only 127.0.0.0/8, ``::1`` and ``localhost``;
     other names are refused without asking a name server). :meth:`set_net` changes it while the program runs.
     ``app_memory`` (core lazpy.10, ``.3dsx`` only) is the memory the program gets, in MB: 32, 64, 72, 80 or 96.
+    ``strict=True`` (core lazpy.11, default False) refuses what a console of this model refuses, as far as USING 10d
+    lists. ``times="sd"``, ``"draw"`` or ``"sd,draw"`` (core lazpy.11) makes SD card work, drawing or both take about a
+    console's time. All of these are fixed at the boot and no state records them.
     ``free_state_buffers=True`` (macOS) makes the worker give the memory of a saved or loaded state back to the system
     instead of keeping it; other systems accept it and do nothing. It is off by default because states then take longer:
     measured on one Mac, a worker with a loaded state holds 514 MB with it and 865 MB without (775 MB and about 1735 MB
@@ -515,6 +521,8 @@ class Emulator:
     _home = False               # True when booted with home=True (Buttons.HOME accepted)
     _exact_watch = False
     _speedup = False
+    _strict = False
+    _times: Tuple[str, ...] = ()
     _calls_mode: Union[bool, str, None] = None      # calls=: switched on after every boot
     _camera_boot: Mapping[int, CameraPicture] = MappingProxyType({})      # lens id -> picture, sent after every boot
     _nfc_boot: Optional[bytes] = None       # the tag put on the reader after every boot
@@ -566,7 +574,8 @@ class Emulator:
                  mods: Union[str, Path, None] = None, rewind: Optional[_rewind.Rewind] = None,
                  installed: Iterable[Union[str, Path]] = (), calls: Union[bool, str, None] = None, sd_links: Iterable[Tuple[Union[str, Path], str]] = (),
                  fixed_ids: bool = False, args: Optional[Sequence[str]] = None, model: Optional[str] = None,
-                 speedup: bool = False, free_state_buffers: bool = FREE_STATE_BUFFERS, after_end: str = "close",
+                 speedup: bool = False, strict: bool = False, times: Optional[str] = None,
+                 free_state_buffers: bool = FREE_STATE_BUFFERS, after_end: str = "close",
                  net: str = "on", app_memory: Optional[int] = None, _group: Optional[_Group] = None) -> None:
         self.timeout = _seconds(timeout, "timeout")
         self.boot_timeout = _seconds(boot_timeout, "boot_timeout")
@@ -630,6 +639,8 @@ class Emulator:
                                  "without state=, let the program reach that title, then load_state()")
         self._exact_watch = _flag(exact_watch, "exact_watch")
         self._speedup = _flag(speedup, "speedup")
+        self._strict = _flag(strict, "strict")
+        self._times = _model.times_of(times)
         self._free_state_buffers = _flag(free_state_buffers, "free_state_buffers")
         _calls.mode_of(calls)           # refuses a bad value before anything boots
         self._calls_mode = calls
@@ -1036,6 +1047,7 @@ class Emulator:
         """The boot options only our core knows, for the flags that were asked for."""
         home = [HOLD_OPTION if self._hold else HOME_OPTION] if self._home else []
         return home + ([EXACT_WATCH_OPTION] if self._exact_watch else []) + ([SPEEDUP_OPTION] if self._speedup else []) \
+            + ([STRICT_OPTION] if self._strict else []) + [TIMES_OPTIONS[name] for name in self._times] \
             + ([STAY_OPTION] if self._stay else []) + ([(NET_OPTION, self._net)] if self._net != "on" else []) \
             + ([(MEMORY_OPTION, str(self._app_memory))] if self._app_memory else [])
 

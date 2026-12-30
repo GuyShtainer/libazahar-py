@@ -40,7 +40,8 @@ PROOF_FRAMES = 60
 RENAME_TRIES_S = 5.0
 LOCK_SLEEP_S = 0.1
 SETTINGS = "library"
-_LIBRARY_KEYS = ("app", "folder", "seed", "links", "fixed_ids", "stop_on_fault", "model", "speedup")
+_LIBRARY_KEYS = ("app", "folder", "seed", "links", "fixed_ids", "stop_on_fault", "model", "speedup",
+                 "strict", "times")
 _OLD_FOLDER = "old.model"            # the Old 3DS states, inside the folder: a state's name cannot hold a dot
 _STATE_KEYS = ("shows", "parent", "seed", "steps", "exact_inputs")
 _NAME = re.compile(r"[A-Za-z0-9_-]{1,40}")
@@ -99,6 +100,8 @@ class _Settings:
     stop_on_fault: bool
     model: Optional[str]                        # None: nobody wrote one
     speedup: bool = False                       # the New 3DS's fast mode
+    strict: bool = False                        # refuse what a console refuses
+    times: Optional[str] = None                 # Emulator(times=), in the order of _model.TIMES
 
 
 class _Failed(Exception):
@@ -110,7 +113,8 @@ class _Reader:
     """The INI file as ``(settings, states)``. Every refusal is an ArgumentError that names the file and the section."""
 
     def __init__(self, file: Path, app: Union[str, Path, None], folder: Union[str, Path, None],
-                 model: Optional[str] = None, speedup: bool = False) -> None:
+                 model: Optional[str] = None, speedup: bool = False, strict: bool = False,
+                 times: Optional[str] = None) -> None:
         self.file = file
         self.base = file.resolve().parent
         parser = self._parse()
@@ -121,7 +125,9 @@ class _Reader:
         self.settings = _Settings(self._app(app, keys), self._folder(folder, keys), self._links(keys),
                                   self._yes_no(keys, "fixed_ids"), self._yes_no(keys, "stop_on_fault"),
                                   self._console(model, keys),
-                                  self._yes_no(keys, "speedup", "no") or speedup)
+                                  self._yes_no(keys, "speedup", "no") or speedup,
+                                  self._yes_no(keys, "strict", "no") or strict,
+                                  self._times(times, keys))
         if self.settings.speedup and self.settings.model == "old":
             raise self._bad(SETTINGS, "speedup is the fast mode of a New 3DS: it does not go with model = old")
         self._check_folder()
@@ -131,6 +137,15 @@ class _Reader:
     def _bad(self, section: Optional[str], text: str) -> ArgumentError:
         where = f"{self.file}: [{section}]" if section is not None else f"{self.file}:"
         return ArgumentError(f"{where} {text}")
+
+    def _times(self, given: Optional[str], keys: Dict[str, str]) -> Optional[str]:
+        """``times=`` of the caller, else of the file, in one spelling; None when neither has one."""
+        written = keys.get("times")
+        try:
+            names = _model.times_of(written)
+        except ArgumentError as exc:
+            raise self._bad(SETTINGS, str(exc)) from None
+        return ",".join(_model.times_of(given) if given is not None else names) or None
 
     def _parse(self) -> configparser.ConfigParser:
         parser = configparser.ConfigParser(interpolation=None, delimiters=("=",), comment_prefixes=("#",),
@@ -319,6 +334,10 @@ def _ini_text(lib: "StateLibrary", names: Sequence[str], folder: Path,
         lines.append(f"model = {settings.model}")
     if settings.speedup:
         lines.append("speedup = yes")
+    if settings.strict:
+        lines.append("strict = yes")
+    if settings.times is not None:
+        lines.append(f"times = {settings.times}")
     for state in (lib._states[name] for name in lib._order(names)):
         keys = [f"parent = {state.parent}"] if state.parent is not None else []
         keys += [f"seed = {beside(state.seed)}"] if state.seed is not None else []
@@ -394,6 +413,10 @@ def _recipe(state: _State, settings: _Settings) -> str:
         head += ("model=old",)
     if settings.speedup:                            # only when on, as above
         head += ("speedup=1",)
+    if settings.strict:
+        head += ("strict=1",)
+    if settings.times is not None:
+        head += (f"times={settings.times}",)
     if state.exact_inputs:                          # only when on: no state made without it becomes old
         head += ("exact_inputs=1",)
     return "\n".join((*head, *state.steps))
@@ -547,13 +570,15 @@ class StateLibrary:
 
     def __init__(self, file: Union[str, Path], app: Union[str, Path, None] = None,
                  folder: Union[str, Path, None] = None, model: Optional[str] = None,
-                 speedup: bool = False) -> None:
+                 speedup: bool = False, strict: bool = False, times: Optional[str] = None) -> None:
+        _model.times_of(times)
         if model is not None and model not in _model.MODELS:
             raise ArgumentError(f"model must be 'old', 'new' or None, not {model!r}")
         self._file = str(file)
         self._given = (("--app", app), ("--folder", folder), ("--model", model),
-                       ("--speedup", True if speedup else None))
-        reader = _Reader(Path(file), app, folder, model, speedup)
+                       ("--speedup", True if speedup else None), ("--strict", True if strict else None),
+                       ("--times", times))
+        reader = _Reader(Path(file), app, folder, model, speedup, strict, times)
         self._states = reader.states
         self._settings = reader.settings
         self._on_wait: Optional[Callable[[str], None]] = None
@@ -572,6 +597,16 @@ class StateLibrary:
     def speedup(self) -> bool:
         """True when the states are for the fast mode of a New 3DS (``speedup = yes``)."""
         return self._settings.speedup
+
+    @property
+    def strict(self) -> bool:
+        """True when the states are made with ``strict=True`` (``strict = yes``)."""
+        return self._settings.strict
+
+    @property
+    def times(self) -> Optional[str]:
+        """The ``times=`` the states are made with (``times = sd``), or None."""
+        return self._settings.times
 
     # ---- what is old ----
     def status(self) -> Tuple[StateStatus, ...]:
@@ -852,6 +887,10 @@ class StateLibrary:
             given["model"] = settings.model
         if settings.speedup:
             given["speedup"] = True
+        if settings.strict:
+            given["strict"] = True
+        if settings.times is not None:
+            given["times"] = settings.times
         with self._factory(settings.app, work, **given) as emu:
             try:
                 for number, line in enumerate(state.steps, 1):

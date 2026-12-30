@@ -11,11 +11,13 @@
 #include "control.h"
 #include "draw2d.h"
 #include "hooks.h"
+#include "laz_limits.h"
 #include "record.h"
 #include "scene3d.h"
 #include "sdlog.h"
 #include "stencil.h"
 #include "sys.h"
+#include "times.h"
 
 enum {
     LAZ_FRAME_CAP = 100000000,
@@ -374,6 +376,26 @@ static void run_hooks(uint32_t f)
     }
 }
 
+// limits, core1, svcinfo, sdtime, gputime: measured once, before the frame loop and before the scene is set up.
+static void run_measurements(void)
+{
+    if (g_ctl.limits) {
+        limits_run();
+    }
+    if (g_ctl.core1) {
+        core1_run();
+    }
+    if (g_ctl.svcinfo) {
+        svcinfo_run((int)g_ctl.fast);
+    }
+    if (g_ctl.sdtime) {
+        sdtime_run();
+    }
+    if (g_ctl.gputime) {
+        gputime_run();
+    }
+}
+
 static void main_loop(void)
 {
     const int mode3d = g_ctl.mode3d;
@@ -398,6 +420,9 @@ static void main_loop(void)
         if (mode3d) {
             scene3d_draw(f);
             scene3d_end();
+            if (g_ctl.mix == f) {
+                mix_frame();
+            }
         } else {
             draw_frame_2d(f);
         }
@@ -424,6 +449,7 @@ int main(void)
         rc = 1;
     } else {
         busy_boot();
+        run_measurements();
         if (g_ctl.stencil != 0) {
             if (stencil_run(g_ctl.stencil) != 0) {
                 rc = 1;
@@ -436,7 +462,13 @@ int main(void)
             put_event("scene3d init failed", 0, 0);
             rc = 1;
         } else {
+            if (g_ctl.mix != 0) {
+                mix_init();
+            }
             main_loop();
+            if (g_ctl.mix != 0) {
+                mix_exit();
+            }
         }
         if (g_ctl.mode3d) {
             scene3d_exit();

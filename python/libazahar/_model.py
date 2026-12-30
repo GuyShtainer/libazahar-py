@@ -6,12 +6,13 @@ import os
 from pathlib import Path
 from typing import Optional, Sequence, Tuple, Union
 
-from .errors import StateError
+from .errors import ArgumentError, StateError
 
 __all__ = ["MODELS", "OPTION", "VALUES", "NAMES", "CRASH_HINT", "NEW_STATE_BYTES", "of_pairs", "state_model",
-           "raw_model", "check"]
+           "raw_model", "check", "TIMES", "times_of"]
 
 MODELS = ("old", "new")
+TIMES = ("sd", "draw")                     # what times= can name (core lazpy.11)
 OPTION = "citra_is_new_3ds"
 VALUES = {"old": "Old 3DS", "new": "New 3DS"}
 NAMES = {"old": "an Old 3DS", "new": "a New 3DS"}
@@ -25,6 +26,16 @@ _STATE_MAGIC, _ZSTD_MAGIC = b"CST\x1b", b"\x28\xb5\x2f\xfd"
 _STATE_HEAD = 256                   # the core's own header; one zstd frame follows it
 _RAW_HEAD = 104                     # what a raw state has in front of the core's bytes (host/azh_pure.h)
 _PEEK = _STATE_HEAD + 18            # the longest zstd frame header is 18 bytes
+
+
+def times_of(value: object) -> Tuple[str, ...]:
+    """The names of a ``times=`` value, in the order of TIMES; None is none of them. ArgumentError for anything else."""
+    if value is None:
+        return ()
+    names = value.split(",") if isinstance(value, str) else []
+    if not names or len(set(names)) < len(names) or not set(names) <= set(TIMES):
+        raise ArgumentError(f"times must be {', '.join(map(repr, TIMES))} or None, not {value!r}")
+    return tuple(name for name in TIMES if name in names)
 
 
 def of_pairs(pairs: Sequence[Tuple[str, str]]) -> Optional[str]:

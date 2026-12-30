@@ -213,6 +213,19 @@ static int apply_line(const char *line, uint32_t n, laz_control *ctl)
     if (key_is(line, klen, "fast")) {
         return parse_number(val, vlen, 1, 1, &ctl->fast);
     }
+    const struct {
+        const char *name;
+        uint32_t *value;
+    } boot[] = {{"limits", &ctl->limits}, {"core1", &ctl->core1}, {"svcinfo", &ctl->svcinfo},
+                {"sdtime", &ctl->sdtime}, {"gputime", &ctl->gputime}};
+    for (uint32_t i = 0; i < sizeof(boot) / sizeof(boot[0]); i++) {
+        if (key_is(line, klen, boot[i].name)) {
+            return parse_number(val, vlen, 1, 1, boot[i].value);
+        }
+    }
+    if (key_is(line, klen, "mix")) {
+        return parse_number(val, vlen, 1, 1000000u, &ctl->mix);
+    }
     return apply_fault_key(line, klen, val, vlen, ctl);
 }
 
@@ -261,8 +274,8 @@ uint32_t control_parse(const char *text, uint32_t len, laz_control *ctl)
             line_no++;
         }
     }
-    if (ctl->uploads != 0) {
-        ctl->mode3d = 1;  // only the GPU uploads a texture
+    if (ctl->uploads != 0 || ctl->mix != 0) {
+        ctl->mode3d = 1;  // only the GPU uploads a texture or draws
     }
     return ctl->error_count;
 }
@@ -286,7 +299,9 @@ uint32_t control_hooks(const laz_control *ctl, char *buf, uint32_t cap)
                  {ctl->busy, "busy"}, {ctl->badcall, "badcall"}, {ctl->hang, "hang"},
                  {ctl->rooms, "rooms"}, {ctl->load, "load"}, {ctl->fast, "fast"},
                  {ctl->abort_at, "abort"}, {ctl->undef_at, "undef"}, {ctl->spin_at, "spin"},
-                 {ctl->uploads, "uploads"}, {ctl->irrst, "irrst"}, {ctl->jump_at, "jump"}};
+                 {ctl->uploads, "uploads"}, {ctl->irrst, "irrst"}, {ctl->jump_at, "jump"},
+                 {ctl->limits, "limits"}, {ctl->core1, "core1"}, {ctl->svcinfo, "svcinfo"},
+                 {ctl->sdtime, "sdtime"}, {ctl->gputime, "gputime"}, {ctl->mix, "mix"}};
     uint32_t len = 0;
     for (uint32_t i = 0; i < sizeof(hooks) / sizeof(hooks[0]); i++) {
         if (!hooks[i].on) {

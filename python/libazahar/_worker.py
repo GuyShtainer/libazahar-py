@@ -75,11 +75,16 @@ def _op_start(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Any:
 LAZPY10_OPTIONS = ("citra_lazpy_stay", "citra_lazpy_3dsx_memory", "citra_lazpy_net")
 
 
+LAZPY11_OPTIONS = ("citra_lazpy_strict", "citra_lazpy_sd_times", "citra_lazpy_draw_times")
+
+
 def _set_lazpy4_option(lib: ctypes.CDLL, key: str, value: str) -> None:
     """One boot option of our core; a core that refuses the key is a NeedsLazpyCore (AZH_E_NEEDS_LAZPY_CORE)."""
     since = "lazpy.9" if key == "citra_lazpy_speedup" else "lazpy.4"
     if key in LAZPY10_OPTIONS or (key, value) == ("citra_lazpy_home", "hold"):
         since = "lazpy.10"
+    if key in LAZPY11_OPTIONS:
+        since = "lazpy.11"
     try:
         _host.call(lib, "azh_set_option", _c_str(key), _c_str(value))
     except HostCallError as exc:

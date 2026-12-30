@@ -1,0 +1,282 @@
+libazahar-py patch 0059 (2026), GPLv2 or later: the limits of a console.
+With the boot option citra_lazpy_strict (off by default) an application is refused past its limits of threads, events,
+mutexes, semaphores and timers with the console's codes; a thread on core 1 is refused while the processor limit there
+is 0 (0xE0A01839), which is also its start value where Azahar guesses 25; and the limit does not go back to 0
+(0xE0E01BF4). Without the option too: a thread or a semaphore that was not made gives its place in the limit back.
+The state format is unchanged; a state does not record the option. In a dev build the faults limit_leak and strict_on.
+
+--- a/src/citra_libretro/core_settings.cpp
++++ b/src/citra_libretro/core_settings.cpp
+@@ -4,6 +4,7 @@
+ // Modified by libazahar-py, 2026: adds seven core options for repeatable runs (deterministic async operations, async FS operations, instant debug log, init clock, init time, init ticks type, init ticks override) the citra_lazpy_home boot option and the citra_lazpy_exact_watch boot option (patch 0020), and the three cameras set to the lazpy camera (patch 0021). Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py, 2026: patch 0045 (the boot option citra_lazpy_speedup). Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py, 2026: patch 0049 (the value hold of citra_lazpy_home; the boot options citra_lazpy_stay, citra_lazpy_3dsx_memory and citra_lazpy_net). Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0059), 2026: the boot option citra_lazpy_strict. Licensed GPLv2 or later, as this file.
+ 
+ #include <boost/hana/string.hpp>
+ 
+@@ -12,6 +13,7 @@
+ 
+ #include "common/file_util.h"
+ #include "common/settings.h"
++#include "citra_libretro/lazpy/fault.h"
+ #include "citra_libretro/lazpy/hooks.h"
+ #include "citra_libretro/lazpy_debug.h"
+ #include "core/core.h"
+@@ -66,6 +68,7 @@
+ static constexpr const char* lazpy_stay = "citra_lazpy_stay"; // libazahar-py patch 0049, not an Azahar setting
+ static constexpr const char* lazpy_3dsx_memory = "citra_lazpy_3dsx_memory"; // libazahar-py patch 0049, not an Azahar setting
+ static constexpr const char* lazpy_net = "citra_lazpy_net"; // libazahar-py patch 0049, not an Azahar setting
++static constexpr const char* lazpy_strict = "citra_lazpy_strict"; // libazahar-py patch 0059, not an Azahar setting
+ } // namespace system
+ 
+ namespace audio {
+@@ -869,6 +872,21 @@
+         "804 MHz Mode",
+         "Boot option, off or on; New 3DS only. On: an app that turns the 804 MHz mode on, in its header or with "
+         "osSetSpeedupEnable, gets three times the instructions per frame. Off: the mode changes nothing.",
++        nullptr,
++        config::category::system,
++        {
++            { "off", "Off" },
++            { "on", "On" },
++            { nullptr, nullptr }
++        },
++        "off"
++    },
++    {
++        config::system::lazpy_strict,
++        "Console Limits (libazahar-py)",
++        "Console Limits",
++        "Boot option, off or on. On: what a console refuses is refused here too (limits on threads, events, mutexes, "
++        "semaphores and timers; core 1 without a processor limit; services an Old 3DS does not have).",
+         nullptr,
+         config::category::system,
+         {
+@@ -1355,6 +1373,8 @@
+         Core::LazDbg::g_exact_watch =
+             LibRetro::FetchVariable(config::system::lazpy_exact_watch, "off") == "on";
+         LazPy::speedup = LibRetro::FetchVariable(config::system::lazpy_speedup, "off") == "on";
++        LazPy::strict = LibRetro::FetchVariable(config::system::lazpy_strict, "off") == "on" ||
++                        LAZPY_FAULT(strict_on);
+         LazPy::stay = LibRetro::FetchVariable(config::system::lazpy_stay, "off") == "on"; // patch 0049
+         const std::string memory = LibRetro::FetchVariable(config::system::lazpy_3dsx_memory, "default");
+         LazPy::threedsx_memory_mb = memory == "default" ? 0 : std::stoi(memory);
+--- a/src/citra_libretro/lazpy/hooks.h
++++ b/src/citra_libretro/lazpy/hooks.h
+@@ -1,6 +1,7 @@
+ // Copyright 2026 libazahar-py
+ // Licensed under GPLv2 or any later version
+ // Modified by libazahar-py, 2026: new file (patch 0026). What the parts share.
++// Modified by libazahar-py (patch 0059), 2026: the option citra_lazpy_strict. Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
+@@ -28,6 +29,10 @@
+ // only. Read before boot, so nothing changes it while the core runs.
+ inline bool speedup = false;
+ 
++// Boot option citra_lazpy_strict (patch 0059): the console's limits and refusals, for the model that is chosen. Read
++// before boot, as speedup is. A state does not record it.
++inline bool strict = false;
++
+ // Boot options of patch 0049, read before boot; their defaults change nothing.
+ inline bool home_hold = false;     // citra_lazpy_home=hold: HOME suspends the app and it stays suspended
+ inline bool stay = false;          // citra_lazpy_stay: after an end or a crash the machine stands still, no shutdown
+--- a/src/core/hle/kernel/process.cpp
++++ b/src/core/hle/kernel/process.cpp
+@@ -1,6 +1,7 @@
+ // Copyright 2015-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0059), 2026: a refused first thread is logged. Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <memory>
+@@ -226,6 +227,8 @@
+ 
+     // Ensure we can reserve a thread. Real kernel returns 0xC860180C if this fails.
+     if (!resource_limit->Reserve(ResourceLimitType::Thread, 1)) {
++        // libazahar-py (patch 0059): with citra_lazpy_strict this can happen, so say so.
++        LOG_ERROR(Kernel, "No thread left in the resource limit: the program does not start");
+         return;
+     }
+ 
+--- a/src/core/hle/kernel/resource_limit.cpp
++++ b/src/core/hle/kernel/resource_limit.cpp
+@@ -1,11 +1,13 @@
+ // Copyright 2015-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0059), 2026: limits that refuse, core 1 starts without a limit. Licensed GPLv2 or later, as this file.
+ 
+ #include <boost/serialization/array.hpp>
+ #include <boost/serialization/base_object.hpp>
+ #include <boost/serialization/shared_ptr.hpp>
+ #include <boost/serialization/string.hpp>
++#include "citra_libretro/lazpy/hooks.h"
+ #include "common/archives.h"
+ #include "common/assert.h"
+ #include "common/settings.h"
+@@ -17,7 +19,29 @@
+ SERIALIZE_EXPORT_IMPL(Kernel::ResourceLimitList)
+ 
+ namespace Kernel {
++
++namespace {
++
++// libazahar-py (patch 0059): with citra_lazpy_strict a program is refused past these limits, as on a console. The
++// others are only logged, as before: no console has confirmed their count or their error.
++bool Refuses(ResourceLimitCategory category, ResourceLimitType type) {
++    if (!LazPy::strict || category != ResourceLimitCategory::Application) {
++        return false;
++    }
++    switch (type) {
++    case ResourceLimitType::Thread:
++    case ResourceLimitType::Event:
++    case ResourceLimitType::Mutex:
++    case ResourceLimitType::Semaphore:
++    case ResourceLimitType::Timer:
++        return true;
++    default:
++        return false;
++    }
++}
+ 
++} // namespace
++
+ ResourceLimit::ResourceLimit(KernelSystem& _kernel) : Object(_kernel), kernel(_kernel) {}
+ 
+ ResourceLimit::~ResourceLimit() = default;
+@@ -59,6 +83,9 @@
+     if (new_value > limit) {
+         LOG_ERROR(Kernel, "New value {} exceeds limit {} for resource type {}", new_value, limit,
+                   type);
++        if (Refuses(m_category, type)) {
++            return false;
++        }
+     }
+     m_current_values[index] = new_value;
+     return true;
+@@ -125,7 +152,8 @@
+ 
+         final_mode = Core1ScheduleMode::Single;
+         limit_cpu_time = 80;
+-        set_cpu_time = 25;
++        // libazahar-py (patch 0059): a console starts at 0 [measured]; the titles listed below keep their value.
++        set_cpu_time = LazPy::strict ? 0 : 25;
+ 
+         u32 uID = static_cast<u32>(((process->codeset->program_id >> 8) & 0xFFFFF));
+ 
+--- a/src/core/hle/kernel/svc.cpp
++++ b/src/core/hle/kernel/svc.cpp
+@@ -5,6 +5,7 @@
+ // Modified by libazahar-py, 2026: patch 0039 (system calls for the call log). Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py, 2026: patch 0046 (a processor core that the console does not have). Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patches 0056, 0057), 2026.
++// Modified by libazahar-py (patch 0059), 2026: core 1 without a limit; a failed creation gives its place back. Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <array>
+@@ -1323,6 +1324,13 @@
+     // libazahar-py (patch 0046): an Old 3DS has no cores 2 and 3, and its kernel refuses them.
+     R_UNLESS(processor_id < static_cast<s32>(system.GetNumCores()) || LAZPY_FAULT(core_check),
+              ResultOutOfRangeKernel);
++
++    // libazahar-py (patch 0059): a console gives no core 1 to a program whose processor limit there is 0.
++    if (LazPy::strict && processor_id == ThreadProcessorId1 && !current_process->no_thread_restrictions &&
++        resource_limit->GetCategory() == ResourceLimitCategory::Application &&
++        resource_limit->GetCurrentValue(ResourceLimitType::CpuTime) == 0) {
++        return Result(0xE0A01839);
++    }
+ 
+     // Update thread count in resource limit.
+     if (!resource_limit->Reserve(ResourceLimitType::Thread, 1)) {
+@@ -1332,9 +1340,14 @@
+ 
+     // Create thread.
+     const std::string name = fmt::format("{}-{:08X}", current_process->codeset->name, entry_point);
+-    CASCADE_RESULT(std::shared_ptr<Thread> thread,
+-                   kernel.CreateThread(name, entry_point, priority, arg, processor_id, stack_top,
+-                                       current_process));
++    auto created = kernel.CreateThread(name, entry_point, priority, arg, processor_id, stack_top,
++                                       current_process);
++    if (created.Failed()) {
++        // libazahar-py (patch 0059): a thread that was not made gives its place back.
++        resource_limit->Release(ResourceLimitType::Thread, 1);
++        return created.Code();
++    }
++    std::shared_ptr<Thread> thread = std::move(created).Unwrap();
+ 
+     thread->context.fpscr =
+         FPSCR_DEFAULT_NAN | FPSCR_FLUSH_TO_ZERO | FPSCR_ROUND_TOZERO; // 0x03C00000
+@@ -1469,8 +1482,15 @@
+     }
+ 
+     // Create semaphore
+-    CASCADE_RESULT(std::shared_ptr<Semaphore> semaphore,
+-                   kernel.CreateSemaphore(initial_count, max_count));
++    auto created = kernel.CreateSemaphore(initial_count, max_count);
++    if (created.Failed()) {
++        // libazahar-py (patch 0059): a semaphore that was not made gives its place back.
++        if (!LAZPY_FAULT(limit_leak)) {
++            resource_limit->Release(ResourceLimitType::Semaphore, 1);
++        }
++        return created.Code();
++    }
++    std::shared_ptr<Semaphore> semaphore = std::move(created).Unwrap();
+     semaphore->name = fmt::format("semaphore-{:08x}", system.GetRunningCore().GetReg(14));
+     semaphore->resource_limit = resource_limit;
+     return current_process->handle_table.Create(out_handle, std::move(semaphore));
+--- a/src/core/hle/kernel/thread.cpp
++++ b/src/core/hle/kernel/thread.cpp
+@@ -1,6 +1,7 @@
+ // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0059), 2026: a half-made thread leaves the list. Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <climits>
+@@ -421,7 +422,15 @@
+     thread_managers[processor_id]->wakeup_callback_table[thread->thread_id] = thread.get();
+     thread->owner_process = owner_process;
+     thread->resource_limit_category = owner_process->resource_limit->GetCategory();
+-    CASCADE_RESULT(thread->tls_address, owner_process->AllocateThreadLocalStorage());
++    auto tls = owner_process->AllocateThreadLocalStorage();
++    if (tls.Failed()) {
++        // libazahar-py (patch 0059): the half-made thread leaves the list, so that it cannot give its place in the
++        // resource limit back a second time when the program ends.
++        std::erase(thread_managers[processor_id]->thread_list, thread);
++        thread_managers[processor_id]->wakeup_callback_table.erase(thread->thread_id);
++        return tls.Code();
++    }
++    thread->tls_address = std::move(tls).Unwrap();
+ 
+     // TODO(peachum): move to ScheduleThread() when scheduler is added so selected core is used
+     // to initialize the context
+--- a/src/core/hle/service/pm/pm_app.cpp
++++ b/src/core/hle/service/pm/pm_app.cpp
+@@ -1,8 +1,10 @@
+ // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0059), 2026: the processor limit does not go back to 0. Licensed GPLv2 or later, as this file.
+ 
+ #include "common/archives.h"
++#include "citra_libretro/lazpy/hooks.h"
+ #include "core/core.h"
+ #include "core/hle/ipc_helpers.h"
+ #include "core/hle/kernel/kernel.h"
+@@ -44,6 +46,11 @@
+                       ErrorSummary::InvalidArgument, ErrorLevel::Permanent};
+     }
+ 
++    // libazahar-py (patch 0059): a console does not take the limit back to 0 once it has another value [measured].
++    if (LazPy::strict && value == 0 && res_limit->GetCurrentValue(Kernel::ResourceLimitType::CpuTime) != 0) {
++        return Result(0xE0E01BF4);
++    }
++
+     if (value <= res_limit->GetLimitValue(Kernel::ResourceLimitType::CpuTime)) {
+         res_limit->SetCurrentValue(Kernel::ResourceLimitType::CpuTime, value);
+         system.Kernel().UpdateCore1AppCpuLimit();
