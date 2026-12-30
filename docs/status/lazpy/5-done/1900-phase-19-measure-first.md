@@ -46,9 +46,11 @@ Each row of the phase 19 table has its answer and log in docs/research, and sect
 ## Pointers
 - Plan section: `docs/plans/roadmap-2.md:146`
 - Review: `docs/reviews/p19-review.md`
+- 2026-12-30 02:58 M1 on the Mac, the last open row: a state is saved in 0.12 s (test app) and 0.17 s (large scene) and loaded in 0.11 and 0.15 s, all limits kept (`docs/research/phase-19-measurements.md`). Every row has its answer: done.
 
 ## Lessons and notes
 - Needs the PC switched on. It can change the order of the phases after it (roadmap section 1).
 - A live call without a time limit can wait forever for a dead session: laz-1902.
 - 2026-12-26 12:27 Correction: row O1 of phase 30 (cost of the call log, now PASS) does not answer M1. M1 is the time of a saved state on a quiet Mac. The PC has it: phase 19's own run, and row S1 of 2026-12-26 (raw save 0.62 s for the real scene, 0.46 s for the test app, lazpy.6 packing). Only the Mac figure is open; nothing waits for it. Take it with the next version's speed run.
 - 2026-12-29 13:25 Still open: M1 only, how long a saved state takes on a quiet Mac; taken with the speed run of the next core build.
+- The large scene's folder holds no game file on purpose: borrow it for the run and delete it after, as runs/p54/m1/run2.sh does. Without it the scene never gets ready, on any core.

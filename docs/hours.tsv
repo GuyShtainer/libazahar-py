@@ -1084,3 +1084,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-30	closer to a console: as-built review	phase-54	a6344726d988f7c08	opus	review	build	02:10	02:34	0.41	duration
 2026-12-30	closer to a console: fix round	phase-54	add8bdde29b04d2c9	sonnet	build	build	02:35	02:46	0.19	duration
 2026-12-30	closer to a console: final core, checks, records	phase-54	main	opus	main	build	02:46	02:51	0.08	date
+2026-12-30	saved states timed on the Mac, item closed	phase-19	main	opus	main	measure	02:51	02:58	0.12	date

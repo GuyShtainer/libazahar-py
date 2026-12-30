@@ -15,7 +15,6 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - First: say plainly that everyone may use and change it as they like, and ask for credit when it helps their development (laz-5100).
 - 1.15.0: put in the review's fixes, build the core again for the three systems, check it once on the Windows PC, then release.
 - pip install from PyPI: after 1.15.0 and a clean legal audit; it also needs Guy's accounts.
-- Small and open: how long a saved state takes on a quiet Mac (laz-1900).
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.
@@ -32,12 +31,11 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 <!-- generated:begin (python3 -I tools/mkprogress.py; do not edit by hand) -->
 ### libazahar-py (`docs/status/lazpy/`)
 - in-progress: `docs/status/lazpy/1-in-progress/500-phase-5-user-asks.md`
-- in-progress: `docs/status/lazpy/1-in-progress/1900-phase-19-measure-first.md`
 - in-progress: `docs/status/lazpy/1-in-progress/4300-pip-install.md`
 - in-progress: `docs/status/lazpy/1-in-progress/5300-practice-console.md`
 - in-progress: `docs/status/lazpy/1-in-progress/5400-closer-to-a-real-console.md`
 - in-progress: `docs/status/lazpy/1-in-progress/5500-release-1-16-0.md`
-- files: 0 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 168 in `5-done/`, 0 in `6-parked/`
+- files: 0 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 169 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)

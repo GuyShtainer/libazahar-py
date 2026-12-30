@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-30 02:51 (main loop; v1.15.0 is public, tag on 4cb6d276, cores lazpy.9; branch release-1.16.0 checked out here, core lazpy.10, ABI 15)
+As of: 2026-12-30 02:58 (main loop; v1.15.0 is public, tag on 4cb6d276, cores lazpy.9; branch release-1.16.0 checked out here, core lazpy.10, ABI 15)
 
 ## Running now
 | What | Where | Agent id | It stops when |
@@ -18,7 +18,6 @@ As of: 2026-12-30 02:51 (main loop; v1.15.0 is public, tag on 4cb6d276, cores la
 4. laz-5400, on branch 54-int, whose records are newer than release-1.16.0's: after 1.16.0 is public join it, version 1.17.0, notes from runs/p54/notes-new.md, notices by runs/p54/notices.sh, GitHub's Windows and Linux builds
    with the plan's section 10 rows. For 1.16.0 to be picked: the mended tools/measure_compare.py (eee2a017). For Guy to see: the NIGHT DECISION in the item (drawing times stay in).
 5. laz-4300: rebuild the wheel from the 1.15.0 tag, a clean legal audit, then the accounts, TestPyPI, PyPI.
-6. laz-1900: M1, how long a saved state takes on a quiet Mac; with the next speed run.
 
 ## Waiting on Guy (only what blocks a step above)
 - Release 1.16.0: the push of its branch (step 1).

@@ -2,7 +2,7 @@
 
 One section per row of `docs/plans/phase-19.md`. Windows PC: Windows 10, RTX 3060, 16 logical CPUs, Python 3.10.11 without numpy, core `ffc7e9fd2e4e`,
 host `d65d85e6a36f` (the published v1.6.0 files). `testapp-3d` is our test app; `REAL` is a large 3D homebrew app with a 12.55 MB state.
-Still open: M1 on a quiet Mac (only a load is timed there, last section). Raw logs are in `runs/p19/` (not in git); the lane's report is `docs/reviews/p19-rpc-report.md`.
+M1 on a quiet Mac was the last open row, taken 2026-12-30 (end of the M1 section). Raw logs are in `runs/p19/` (not in git); the lane's report is `docs/reviews/p19-rpc-report.md`.
 
 ## M1: how long do saving and loading a state take?
 **PC, quiet, 2026-12-24 20:44 to 20:47: one limit missed.** A file save of the large app takes 4.8 s (limit 2 s). A raw save (memory only) takes 0.6 s.
@@ -22,6 +22,18 @@ Median / lowest / highest seconds over 10 rounds:
 - By the plan's rules: no load is over 10 s, so rewind keeps its place; the ratio is over 1.25, so phase 21's plan chooses the kind of state again; the script's
   rewind spacing is 1800 frames.
 - Mac: a loaded rehearsal only, so no figure.
+
+**On the Mac, core lazpy.11, 2026-12-30 02:56** (`state_times.py`, 10 rounds, seconds, median and highest; PASS, limits 1 and 2 s for a save, 10 s for a load):
+
+| Call | testapp-3d (265 KB) | large scene (13.7 MB) |
+|---|---|---|
+| raw save | 0.120 / 0.272 | 0.171 / 0.384 |
+| file save | 0.119 / 0.167 | 0.177 / 0.331 |
+| raw load | 0.114 / 0.122 | 0.154 / 0.171 |
+| file load | 0.114 / 0.118 | 0.155 / 0.169 |
+| 60 frames after a load | 0.026 / 0.027 | 0.206 / 0.230 |
+
+The test app ran on a quiet Mac (load under 6). The large scene began at load 5.0 and ended at 6.6, so its figures may be a little high. The first save is the slowest (0.27 and 0.38 s).
 
 ## M2: does saving a state change the run?
 **No, on both machines.** Mac: three scenes. PC (20:22): `testapp-3d`, with 18 pictures, 2,098 log rows, the SD files and 2,087 memory blocks equal, and every save took
