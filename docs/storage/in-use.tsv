@@ -73,22 +73,51 @@ runs/p41/42-a	laz-4200 gate G2: scripts, scenes, pictures	2026-12-29	the as-buil
 runs/p50	laz-5000: release 1.14.0, scripts and reports	2026-12-29	the release after 1.14.0 is public
 runs/home-trial	laz-4900: local trial, scripts and logs	2026-12-29	the HOME fix is in a released core
 runs/p51	laz-4900: core faults for 1.15.0, red runs and scripts	2026-12-29	1.15.0 is public
-.claude/worktrees/51-core	laz-4900: lane of the 1.15.0 core patches	2026-12-29	the core with the review fix is built and gated
 runs/p51/rel	laz-5200: release 1.15.0, scripts and staged files	2026-12-29	the release after 1.15.0 is public
 .claude/worktrees/rel51	laz-5200: the Mac release core and its build tree	2026-12-29	1.15.0 is public
-.claude/worktrees/53-standin	laz-5300: lane of the plan and records	2026-12-29	merged into main
 runs/p53	laz-5300: facts for the practice console, scripts and logs	2026-12-29	the release after 1.15.0 is public
 runs/d-pytest	test or example output, made again by each run	2026-12-29	never (made again)
 .claude/worktrees/53-l1	laz-5300: building lane L1	2026-12-29	its branch is taken in
 .claude/worktrees/53-l2	laz-5300: building lane L2	2026-12-29	its branch is taken in
-.claude/worktrees/53-l3	laz-5300: building lane L3	2026-12-29	its branch is taken in
 .claude/worktrees/53-l4	laz-5300: building lane L4	2026-12-29	its branch is taken in
 .claude/worktrees/53-int	laz-5300: the joined practice console	2026-12-29	it is merged into main
 .claude/worktrees/53-guide	laz-5300: the first half, tried by the console project	2026-12-29	1.16.0 is public
 .claude/worktrees/53-k1	laz-5300: core lane K1	2026-12-29	its patches are taken in
 .claude/worktrees/53-k2	laz-5300: core lane K2	2026-12-29	its patches are taken in
 .claude/worktrees/rel53	laz-5500: the Mac release core and its build tree	2026-12-30	1.16.0 is public
-.claude/worktrees/54-k	laz-5400: core lane	2026-12-30	its patches are taken in
-.claude/worktrees/54-l	laz-5400: library, test app and guide lane	2026-12-30	its branch is taken in
 .claude/worktrees/54-int	laz-5400: the join, lazpy.11 is frozen and tested here	2026-12-30	1.17.0 is public
 runs/p54/devcore-k	laz-5400: the core lane's dev core and build tree	2026-12-30	lazpy.11 is frozen
+runs/p54/54-f	laz-5400: the fix round's build snapshots and logs	2026-12-30	1.17.0 is public
+runs/p55	laz-5600: briefs, plan draft, save.sh	2026-12-30	phase 56 is closed
+runs/p54/int-d	laz-5400: snapshots and logs of taking the drawing times out	2026-12-30	1.17.0 is public
+runs/p57	laz-5700: briefs, plan, first measurements	2026-12-30	phase 57 is closed
+runs/p55/devcore-k	laz-5600: the core lane's dev core and build tree	2026-12-30	lazpy.12 is frozen
+runs/p55/56-l	laz-5600: lane L's outputs	2026-12-30	lazpy.12 is frozen
+runs/p55/states	laz-5600: lane L's saved states	2026-12-30	phase 56 is closed
+runs/p55/freeze	laz-5600: the freeze lane's outputs	2026-12-30	phase 56 is closed
+runs/p55/cores	laz-5600: the frozen lazpy.12 Mac core	2026-12-30	1.18.0 is public
+runs/p55/rc	laz-5600: trial builds of lazpy.12 for Windows and Linux	2026-12-30	1.18.0 is public
+runs/p57/v1	laz-5700: measuring scripts and results	2026-12-30	phase 57 is closed
+runs/p57/57-l1	laz-5700: lane L1's logs and red proofs	2026-12-30	phase 57 is closed
+runs/p57/x64	laz-5700: Windows and Linux runs	2026-12-30	1.18.0 is public
+runs/p57/v-asbuilt	laz-5700: the reviewer's scripts that show the blockers	2026-12-30	phase 57 is closed
+runs/p58	laz-5800, laz-500: plans, review, trial and logs of the drawing count and the GPU load	2026-12-30	phase 58 is closed
+runs/p60	laz-6000: plan, review, briefs and reports of the four features	2026-12-30	phase 60 is closed
+runs/home-pc	laz-500: the private menu check, its report and pictures	2026-12-30	the user projects no longer need it
+.claude/worktrees/58-g	laz-500: texture changes per frame	2026-12-30	its branch is merged
+.claude/worktrees/58-v	laz-5800: the trial of the drawing count	2026-12-30	its branch is merged
+.claude/worktrees/60-a	laz-6000: lane A	2026-12-30	its branch is merged
+runs/p57/57-k	laz-5700: lane K's logs and red proofs	2026-12-30	phase 57 is closed
+runs/p57/devcore-k	laz-5700: lane K's core build, needed for the freeze	2026-12-30	lazpy.13 is frozen
+.claude/worktrees/57-k	laz-5700: lane K's branch	2026-12-30	joined into 54-int
+runs/p57/57-l2	laz-5700: lane L2's logs and red proofs	2026-12-30	phase 57 is closed
+.claude/worktrees/57-l2	laz-5700: lane L2's branch	2026-12-30	joined into 54-int
+runs/p57/57-j	laz-5700: checks of the joined part 2	2026-12-30	phase 57 is closed
+.claude/worktrees/57-j	laz-5700: part 2 joined	2026-12-30	merged for 1.18.0 or later
+runs/p43	laz-4300: the audited pip package of 1.16.0	2026-12-30	the upload to PyPI is done
+runs/p54	laz-5400: scripts, logs, cores and states of phase 54	2026-12-30	1.17.0 is public
+.claude/worktrees/56-k	laz-5600: core lane of 1.18.0	2026-12-30	1.18.0 is public
+.claude/worktrees/56-l	laz-5600: Python lane of 1.18.0	2026-12-30	1.18.0 is public
+.claude/worktrees/57-l1	laz-5700: part 1, ships in 1.18.0	2026-12-30	1.18.0 is public
+.claude/worktrees/60-b	laz-6000: lane of the user wishes	2026-12-30	merged into 54-int
+.claude/worktrees/60-t	laz-6000: time per function, trial	2026-12-30	its verdict is recorded
