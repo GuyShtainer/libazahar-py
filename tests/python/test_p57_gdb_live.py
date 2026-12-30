@@ -26,7 +26,8 @@ def need_gdb() -> None:
         pytest.skip("no arm-none-eabi-gdb")
 
 
-def debug_with_gdb(emu: Emulator, commands: Sequence[str], monkeypatch: pytest.MonkeyPatch) -> Dict[str, str]:
+def debug_with_gdb(emu: Emulator, commands: Sequence[str], monkeypatch: pytest.MonkeyPatch,
+                   limit: float = 120) -> Dict[str, str]:
     """Run real GDB's ``commands`` against ``emu``. What GDB printed under each command (the last one of a text wins),
     and under "packets" every payload the server sent."""
     sent: List[str] = []
@@ -45,12 +46,20 @@ def debug_with_gdb(emu: Emulator, commands: Sequence[str], monkeypatch: pytest.M
         process = subprocess.Popen([GDB, "-nx", "-batch", str(ELF), *[x for s in steps for x in ("-ex", s)]],
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=REPO)
         printed: List[str] = []
-        reader = threading.Thread(target=lambda: printed.append(process.communicate(timeout=120)[0]), daemon=True)
+
+        def read() -> None:
+            try:
+                printed.append(process.communicate(timeout=limit)[0])
+            except subprocess.TimeoutExpired:              # a GDB that goes round: end it, or the server never does
+                process.kill()
+                printed.append(f"GDB did not end in {limit} s\n" + process.communicate()[0][-2000:])
+
+        reader = threading.Thread(target=read, daemon=True)
         reader.start()
         try:
             why = server.serve(wait=20)
         finally:
-            reader.join(130)
+            reader.join(limit + 10)
     assert why == "detached", (why, printed)
     parts = re.split(r"\n@(\d+|end)@\n", printed[0])
     print(printed[0])

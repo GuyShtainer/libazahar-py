@@ -584,6 +584,8 @@ class Session:
         """``bs`` and ``bc``. A refusal is shown as console text and followed by where the guest stands: GDB shows an
         E packet here as an ordinary stop."""
         self.interrupted = False
+        stood = self._stands() if packet == b"bs" else None
+        stuck = False
         try:
             place = self._step_back() if packet == b"bs" else self._continue_back()
         except (HostTimeout, HostCrashed):
@@ -592,19 +594,30 @@ class Session:
         except (NeedsLazpyCore, *_REFUSED) as exc:
             place = None
             self._say(f"backwards: {exc}")
+            # GDB asks again and again while the line it stands in does not change: tell it the log ends here
+            stuck = packet == b"bs" and not self.emu._client.closed and self._stands() == stood
         if self.emu._client.closed:
             self.ended = "exited"
             return b"X09"
-        self.take_interrupts()                      # a 0x03 sent during the walk has nothing left to stop
-        self.interrupted = False
+        self.look()                                 # a 0x03 sent during the walk ends it with that signal
+        self.take_interrupts()
+        pressed, self.interrupted = self.interrupted, False
         self.crashed = self.emu._crashed
-        self.stop_signal, self.g_thread = _SIGTRAP, 0
+        self.stop_signal, self.g_thread = _SIGINT if pressed else _SIGTRAP, 0
         if place is not None:
             self.stop_tid = place.thread
             if place.note:
                 self._say(f"backwards: {place.note}")
         self.stop_tid = self.current_tid()
+        if pressed:                                 # no log field: GDB would show the end of the log, not the signal
+            return self.stop_reply(b"")
+        if stuck:
+            return self.stop_reply(b"replaylog:begin;")
         return self.stop_reply(b"" if place is None else self._place_field(place))
+
+    def _stands(self) -> tuple:
+        """Where the guest is: the same before and after means it did not move."""
+        return self.emu.frame_total, self.emu.cycles
 
     def _step_back(self) -> Place:
         tid = self.c_thread if self.c_thread > 0 else self.current_tid()

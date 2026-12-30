@@ -401,8 +401,6 @@ class Rewinder(_split.Cutter):
         try:
             self._load(point)
             emu._reapply_debug()
-            if "cpu" in emu._times:
-                _past.drop_translated(emu._debug_request, point.lists[0])
         finally:
             self.recorder.quiet = False
 
@@ -451,35 +449,28 @@ class Rewinder(_split.Cutter):
     def _user_lists(self, send: Any, core: Tuple[tuple, dict], ops: Optional[list] = None) -> None:
         """Make the core's breakpoints and watchpoints the script's. ``core`` with ``ops`` on top is what it has."""
         breaks = set(core[0])
-        watches = dict(core[1])
+        watches = {(addr, length, kind) for addr, (length, kind) in core[1].items()}
         for entry in ops or ():
-            if entry.kind == "break":
-                action, addr = entry.args
-                if action == _abi.AZH_DBG_ADD:
-                    breaks.add(addr)
-                elif action == _abi.AZH_DBG_DEL:
-                    breaks.discard(addr)
-                else:
-                    breaks.clear()
-            elif entry.kind == "watch":
-                action, addr, length, kind = entry.args
-                if action == _abi.AZH_DBG_ADD:
-                    watches[addr] = (length, kind)
-                elif action == _abi.AZH_DBG_DEL:
-                    watches.pop(addr, None)
-                else:
-                    watches.clear()
-        want_breaks, want = self._lists()
+            if entry.kind not in ("break", "watch"):
+                continue
+            where: set = breaks if entry.kind == "break" else watches
+            item: Any = entry.args[1] if entry.kind == "break" else tuple(entry.args[1:])
+            if entry.args[0] == _abi.AZH_DBG_ADD:
+                where.add(item)
+            elif entry.args[0] == _abi.AZH_DBG_DEL:
+                where.discard(item)
+            else:
+                where.clear()
+        want_breaks, listed = self._lists()
+        want = {(addr, length, kind) for addr, (length, kind) in listed.items()}
         for addr in sorted(breaks - set(want_breaks)):
             send("break", (_abi.AZH_DBG_DEL, addr))
-        for addr, (length, kind) in sorted(watches.items()):
-            if want.get(addr) != (length, kind):
-                send("watch", (_abi.AZH_DBG_DEL, addr, length, kind))
+        for item in sorted(watches - want):
+            send("watch", (_abi.AZH_DBG_DEL, *item))
         for addr in sorted(set(want_breaks) - breaks):
             send("break", (_abi.AZH_DBG_ADD, addr))
-        for addr, (length, kind) in sorted(want.items()):
-            if watches.get(addr) != (length, kind):
-                send("watch", (_abi.AZH_DBG_ADD, addr, length, kind))
+        for item in sorted(want - watches):
+            send("watch", (_abi.AZH_DBG_ADD, *item))
 
     def _truncate(self, index: int, frame: int, ops: list) -> None:
         """Point ``index`` is the newest again, and ``ops`` its history, which ends in ``frame``."""

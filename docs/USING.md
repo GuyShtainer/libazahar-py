@@ -2135,6 +2135,8 @@ Tested with `arm-none-eabi-gdb` and the test app. LLDB sends the same two packet
 - Only the thread the guest stopped in can step backwards; for another one GDB shows "backwards: only thread N ...".
 - A question that cannot be answered (the replay went another way, no kept history) is shown as a line that starts with
   "backwards:", and the session goes on.
+  A refused `reverse-step` that did not move the guest ends like the start of the log, so GDB stops asking. Ctrl-C
+  during a backwards command ends it with `SIGINT`.
 - A function the compiler inlined has no frame of its own: `reverse-next` may stop inside its caller, before the call.
 - **`reverse-step` is slow.** GDB asks for one instruction at a time, and one source line is many: on the large scene of
   section 12x the first takes about 3 s and each next one about 0.5 s, so 30 take 17 to 18 s. Use `reverse-continue` to a
@@ -2723,7 +2725,7 @@ with Emulator("app.3dsx", "runs/past", elf="app.elf", rewind=Rewind(every=120, d
 | Python | Live (start with `--rewind EVERY,KEEP,MB --past`) | What it answers |
 |---|---|---|
 | `emu.past.changed(addr, length=4, go=False)` | `live past NAME changed ADDR [--length N] [--go]` | the write that last changed those bytes, as a `Change` |
-| `emu.past.fault()` | `live past NAME fault` | the first access to memory that is not there, as a `PastFault`; None when there is none |
+| `emu.past.fault(go=False)` | `live past NAME fault` | the first access to memory that is not there, as a `PastFault`; None when there is none |
 | `emu.past.last(addr, kind="w", length=4, go=False)` | `live past NAME last ADDR [r\|w\|rw\|x] [--length N] [--go]` | the last access to those bytes (`x`: the last time that instruction ran), as a `Place` |
 | `emu.past.cont()` | `live past NAME cont` | runs backwards to the last hit of your breakpoints and watchpoints |
 | `emu.past.step(n=1)` | `live past NAME step [N]` | goes back `n` instructions of the thread you stand in |
@@ -2747,21 +2749,26 @@ with Emulator("app.3dsx", "runs/past", elf="app.elf", rewind=Rewind(every=120, d
   `"history_start"`), `pc`, `function`, `thread`, and for data `addr`, `value` (the bytes **before** that
   instruction) and `stack`. `go=True` leaves the guest just before the instruction; else it is left as it was. A hit
   where you stand does not count, so asking again goes further back. When nothing kept has it, `reason` is
-  `"history_start"` and the frame is that of the oldest kept point. A watchpoint of yours at the same address must have
-  the same length and kind. The writes that are not seen (below) are not found either, and an exclusive store is placed
-  at the start of its block of code, with a `note`.
+  `"history_start"`, the frame is that of the oldest kept point, and nothing moves, also with `go=True`. A write is
+  found only when it touches the asked bytes: a neighbouring word's writer is not named. An instruction that writes
+  several words (`STM`, `VSTM`) is found by any of them. The writes that are not seen (below) are not found either.
+  An exclusive store (`STREX`) cannot be stopped before: `pc` is the store itself, `value` the bytes **after** it,
+  `note` says "this instruction has already run", and `go=True` stands after it. The question lists what it asks for
+  beside your own: with 64 breakpoints (16 watchpoints) of yours set it can be refused, remove one first.
 - **`cont()`** is the same for all your breakpoints and watchpoints at once; it always moves. With none set, or none hit,
   it stands at the oldest kept point (`"history_start"`).
 - **`step(n)`** always moves. It goes back over instructions of the thread you stand in; from the first instruction of
   its turn it goes to the end of that thread's turn before. When that is older than the history: `StateError`
-  ("the thread last ran before frame N"). On an app that runs on more than one core, single instructions do not move
+  ("the thread last ran before frame N"). A `step(n)` refused part way leaves the guest where its last good step
+  reached. On an app that runs on more than one core, single instructions do not move
   the other cores as a run does: the place is then found by the thread's registers and cycle count, and `note` says
   so ("other threads stood elsewhere"). If the walk does not meet where you stand: `StateError`.
 - **Your own watchpoints** stay set. One over the asked bytes must have the same address, length and kind `"w"`, else
   `changed()` refuses (`StateError`): its hits could not be told from the writes.
 - **Ways of writing that are not seen** (`by="unseen"`): a system call of another process, a file or socket read done
   later, a second address of the same memory, the GPU and the DSP. A system call of the writing thread is put down to
-  that thread, and an exclusive store (`LDREX`/`STREX`) is reported after the instruction: both are never `sure`.
+  that thread, and `changed()` reports an exclusive store (`LDREX`/`STREX`) after the instruction: both are never
+  `sure`.
 - **`fault()`** gives frame, address, kind (`load` or `store`), size and `pc`. With core lazpy.13 and `exact_watch`
   (set by `debug=True`) `pc` is the failing instruction (`pc_exact` True) and `go=True` leaves the guest just before
   it; with an older core it is the start of the block of code.
@@ -2795,9 +2802,9 @@ with Emulator("app.3dsx", "runs/past", elf="app.elf", rewind=Rewind(every=120, d
 - **What a crash does:** the guest stays (`after_end="stay"`), and every question, `back()` and GDB's reverse commands
   work from there.
 - **Refused** (`ArgumentError`): the interpreter, `mic=`, and on Windows `sd_links=`; with `rewind=`, also `Wireless`.
-- **`times=`** is allowed, `cpu` too. Its waits are fixed when code is translated, so with `cpu` the translated code is
-  dropped after each point, in the run and in the replay. Measured equal 3 of 3 on the small test app while it writes a
-  new function every frame; not measured on a large app, where the drop costs translation time.
+- **`times=`** is allowed, `cpu` too. Its waits are fixed when code is translated; every point is loaded, which drops
+  the translated code, in the run and in the replay alike. Measured equal 3 of 3 on the small test app while it writes a
+  new function every frame; not measured on a large app.
 - **A crash chain by hand:** `fault(go=True)` stands before the failing instruction; see which register held the bad
   address and where it was loaded from (section 12k), ask `last(that_address)` with `go=True`, see what the storing
   instruction's register was loaded from, and ask again (`examples/past.py`). There is no call that does this for you.

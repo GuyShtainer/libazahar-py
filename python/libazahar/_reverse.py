@@ -9,7 +9,7 @@ place becomes part of the history, so the next replay comes to it again.
 from __future__ import annotations
 
 from array import array
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional, Tuple
 
 from . import _abi
@@ -21,6 +21,7 @@ from .results import Place
 if TYPE_CHECKING:
     from ._past import Past
 
+_LEARN_MARGIN, _LEARN_TURNS = 2, 8    # frames past a run's own, parts of one frame, looked at for its stop
 _STOPS = (_abi.AZH_STOP_BREAKPOINT, _abi.AZH_STOP_WATCHPOINT)     # a counted hit can stop with these
 _KIND_BREAK, _KIND_READ, _KIND_WRITE = 1, 2, 3
 _KINDS_OF = {"b": (_KIND_BREAK,), "r": (_KIND_READ,), "w": (_KIND_WRITE,), "rw": (_KIND_READ, _KIND_WRITE),
@@ -49,7 +50,7 @@ class Matcher:
             return False
         if self.cls in ("b", "f"):
             return self.addr in (None, addr)
-        return self.addr - 7 <= addr < self.addr + self.length      # the access's first address
+        return addr < self.addr + self.length and self.addr < addr + row[8]     # any byte of the access
 
 
 @dataclass(frozen=True)
@@ -84,10 +85,15 @@ class Counted(Walk):
         self.known = {} if known is None else known
         self.goal = goal
         self.found: List[Found] = []                    # the last two places of the query
+        self.first_fault: Optional[Found] = None        # the first unmapped access of the query ...
+        self.before_fault: Optional[Found] = None       # ... and the last of its breakpoints before it
+        self._last_break: Optional[Found] = None
         self.stopped_at: Dict[int, int] = {}            # id(entry): the number of the hit that stopped it
         self.index_of: Dict[int, int] = {}
         self._flags = _abi.AZH_PAST_FAULTS if any(m.cls == "f" for m in matchers) else 0
         self._seen = 0                                  # hits whose rows have been read
+        # (row, entry index, frame of it, exact) of a stop inside an instruction
+        self._halted: Optional[Tuple[tuple, int, int, bool]] = None
         self._ops: List[Entry] = []
         self.piece_hits = 0                             # hits before the frame being sent
 
@@ -95,8 +101,8 @@ class Counted(Walk):
     def status(self) -> tuple:
         return self.send("past_read", (_abi.AZH_PAST_STATUS, 0, 1))[0]
 
-    def enter(self, drop_code: bool = False) -> None:
-        super().enter(drop_code)
+    def enter(self) -> None:
+        super().enter()
         self.send("past_aim", (True, 0, 0, 0, self._flags))
         self._add_query()
 
@@ -104,13 +110,22 @@ class Counted(Walk):
         for matcher in self.matchers:
             self._ask(matcher, _abi.AZH_DBG_ADD)
 
+    def item(self, matcher: Matcher) -> Optional[Tuple[str, tuple]]:
+        """(list, arguments of its add) of one of the query's items; None when the walk's lists hold it already."""
+        if matcher.cls == "b":
+            return None if matcher.addr in self.breaks else ("break", (_abi.AZH_DBG_ADD, matcher.addr))
+        if matcher.cls == "f":
+            return None
+        kind = next(kind for kind, cls in _WATCH_CLASS.items() if cls == matcher.cls)
+        if (matcher.addr, matcher.length, kind) in self.watches:
+            return None
+        return ("watch", (_abi.AZH_DBG_ADD, matcher.addr, matcher.length, kind))
+
     def _ask(self, matcher: Matcher, action: int) -> None:
         """Set or drop one of the query's items, where the script's own lists do not hold it."""
-        if matcher.cls == "b" and matcher.addr not in self.breaks:
-            self.send("break", (action, matcher.addr))
-        elif matcher.cls in ("r", "w", "rw") and matcher.addr not in self.watches:
-            kind = next(kind for kind, cls in _WATCH_CLASS.items() if cls == matcher.cls)
-            self.send("watch", (action, matcher.addr, matcher.length, kind))
+        item = self.item(matcher)
+        if item is not None:
+            (self._add if action == _abi.AZH_DBG_ADD else self.send)(item[0], (action, *item[1][1:]))
 
     def _alone(self, on: bool) -> None:
         for matcher in self.matchers:
@@ -123,12 +138,12 @@ class Counted(Walk):
 
     def _matchers_of_script(self) -> List[Matcher]:
         return ([Matcher("b", addr) for addr in self.breaks]
-                + [Matcher(_WATCH_CLASS[kind], addr, length) for addr, (length, kind) in self.watches.items()])
+                + [Matcher(_WATCH_CLASS[kind], addr, length) for addr, length, kind in sorted(self.watches)])
 
     # ---- counting ----
     def _restart(self) -> None:
         super()._restart()
-        self._seen = 0                      # the hits are numbered from one again
+        self._seen, self._halted = 0, None  # the hits are numbered from one again
 
     def _aim(self) -> None:
         assert self.running is not None
@@ -169,6 +184,7 @@ class Counted(Walk):
         if after[8] == 1:                               # a counted hit stopped it
             if self.goal is not None and entry is self.goal[0] and after[2] == self.goal[2]:
                 raise _Found
+            self._halt(after[2], self.index_of.get(id(entry), -1), piece, True)
             if entry.data is not None and _stop_data(raw) != entry.data:
                 self._learn(entry, before[2], batch)
             self.stopped_at[id(entry)] = after[2]
@@ -181,11 +197,13 @@ class Counted(Walk):
                 return
             except _Again:              # a stop of the script's was found out: from the start, knowing it
                 self.done, self.running = [], None
-                self.found, self.stopped_at, self._seen = [], {}, 0
+                self.found, self.stopped_at, self._seen, self._halted = [], {}, 0, None
+                self.first_fault = self.before_fault = self._last_break = None
                 self.enter()
 
     def _take(self, entry: Entry, piece: int) -> None:
         """Read the hits since the last look and keep the query's."""
+        self._widened()
         for row in self.rows(self._seen + 1):
             self._seen = row[0]
             for matcher in self.matchers:
@@ -194,26 +212,61 @@ class Counted(Walk):
                                      row[2], row[3]))
                     break
 
+    def _halt(self, number: int, index: int, piece: int, exact: bool) -> None:
+        """Hit ``number`` stopped the guest inside its instruction, with only the words met so far in its row."""
+        rows = self.rows(number)
+        if rows and rows[0][0] == number:
+            self._halted = (rows[0], index, piece, exact)
+
+    def _widened(self) -> None:
+        """The instruction of the last stop has run on since: its row may now say words that are the query's."""
+        if self._halted is None:
+            return
+        old, index, piece, exact = self._halted
+        rows = self.rows(old[0])
+        if not rows or rows[0][0] != old[0] or rows[0] == old:
+            return
+        for matcher in self.matchers:
+            if matcher.takes(rows[0]):
+                if not matcher.takes(old):
+                    self._halted = None
+                    self._keep(Found(index, piece, matcher, old[0], exact, rows[0][2], rows[0][3]))
+                break
+
     def _keep(self, found: Found) -> None:
         self.found = [*self.found[-1:], found]
+        if found.matcher.cls == "b":
+            self._last_break = found
+        elif found.matcher.cls == "f" and self.first_fault is None:
+            self.first_fault, self.before_fault = found, self._last_break
 
     def _learn(self, entry: Entry, start: int, batch: bytes) -> None:
-        """A hit of the query stopped a run that the script's own stop ended: find that stop's number, then start
-        over. What runs from here on is thrown away."""
+        """A hit of the query stopped a run that the script's own stop ended: count on, over as many frames as the run
+        had, to find that stop's number, then start over. What runs from here on is thrown away."""
+        assert self.running is not None
+        piece = self.running[1]
+        records, events = array("i"), ()                # the part under way already has its own
         self.send("past_aim", (True, 0, 0, 0, self._flags))
-        for _ in range(8):
-            if not super()._one(batch, array("i"), ()).frame_open:
-                break
         matchers = self._matchers_of_script()
         wanted = entry.mark[4] if entry.mark is not None else 1
-        for row in self.rows(start + 1):
-            if any(matcher.takes(row) for matcher in matchers):
-                wanted -= 1
-                if not wanted:
-                    if self.known.get(id(entry)) == row[0]:
-                        break
-                    self.known[id(entry)] = row[0]
-                    raise _Again
+        last = entry.frames + entry.open + _LEARN_MARGIN
+        for _ in range(_LEARN_TURNS * last):
+            raw = super()._one(batch, records, events)
+            records, events = array("i"), ()
+            for row in self.rows(start + 1):
+                start = row[0]
+                if any(matcher.takes(row) for matcher in matchers):
+                    wanted -= 1
+                    if not wanted:
+                        if self.known.get(id(entry)) != row[0]:
+                            self.known[id(entry)] = row[0]
+                            raise _Again
+                        raise Diverged(self.agreed, self.emu.frame_total, "one of your stops was not met again")
+            if not raw.frame_open:
+                piece += 1
+                if piece > last:
+                    break
+                records, events = self._rows(entry, piece), self._events(entry, piece)
         raise Diverged(self.agreed, self.emu.frame_total, "one of your stops was not met again")
 
     def play(self, ops: List[Entry], target: Optional[int] = None) -> List[Entry]:
@@ -222,6 +275,14 @@ class Counted(Walk):
         return super().play(ops, target)
 
     def _marked(self, entry: Entry) -> Entry:
+        if entry.mark is not None and entry.mark[0] == "hit" and self.goal is not None and entry is self.goal[0]:
+            # the place looked for lies inside a run the past ended itself: stop there, short of the run's own mark
+            self.running = (entry, 1)
+            batch, rows, events = self._batch(entry), self._rows(entry, 1), self._events(entry, 1)
+            self._restart()
+            self._aim()
+            self._to_stop(batch, rows, events)              # raises _Found at the goal's hit
+            raise Diverged(self.agreed, self.emu.frame_total, "the hit was not met again")
         if entry.mark is not None and entry.mark[0] == "hit" and id(entry) in self.known:
             self.running = (entry, 1)
             batch, rows, events = self._batch(entry), self._rows(entry, 1), self._events(entry, 1)
@@ -252,6 +313,9 @@ class Counted(Walk):
             self._aim()
             raw = _raw_of(self.send("step", (1,))[0])
             emu._stop, emu._open_frame = emu._stop_info(raw), raw.frame_open
+            self._widened()
+            if self.status()[8] == 1:
+                self._halt(self.status()[2], index, number, False)
             for row in self.rows(hits + 1):
                 self._seen = row[0]
                 for matcher in self.matchers:
@@ -432,21 +496,16 @@ class Reverse:
             args += (None, walk._events(entry, found.piece))
         opened = walk.raw.frame_open                    # 0: the stop came in the frame's last turn
         at = emu.frame_total - (0 if opened else 1)
-        extra: Optional[Tuple[str, tuple]] = None       # the query's own item: listed only around the stop
-        if matcher.cls == "b" and matcher.addr not in walk.breaks:
-            extra = ("break", (_abi.AZH_DBG_ADD, matcher.addr))
-        elif matcher.cls in ("r", "w", "rw") and matcher.addr not in walk.watches:
-            kind = next(kind for kind, cls in _WATCH_CLASS.items() if cls == matcher.cls)
-            extra = ("watch", (_abi.AZH_DBG_ADD, matcher.addr, matcher.length, kind))
-        if extra is not None:
-            keep.append(Entry(extra[0], at, extra[1]))
+        # the query's own items, listed only around the run: a replay must count the same hits as this walk did
+        extras = [item for item in map(walk.item, walk.matchers) if item is not None]
+        keep.extend(Entry(kind, at, args_) for kind, args_ in extras)
         keep.append(Entry("run", at, args, emu._held, 1 - opened, opened, _abi.STOP_NAMES[stop[0]], data=stop,
                           mark=("hit", matcher.cls, matcher.addr, matcher.length, found.number - walk.piece_hits)))
         keep.append(Entry("stop", emu.frame_total, data=stop))
-        if extra is not None:
-            off = (_abi.AZH_DBG_DEL, *extra[1][1:])
-            walk.send(extra[0], off)
-            keep.append(Entry(extra[0], emu.frame_total, off))
+        for kind, args_ in extras:
+            off = (_abi.AZH_DBG_DEL, *args_[1:])
+            walk.send(kind, off)
+            keep.append(Entry(kind, emu.frame_total, off))
         return keep
 
     def _commit(self, index: int, keep: List[Entry]) -> None:
@@ -466,11 +525,8 @@ class Reverse:
         if matcher.cls != "b" and listed is not None and listed != (matcher.length, matcher.cls):
             raise ArgumentError(f"a watchpoint of yours at {matcher.addr:#x} has another length or kind")
         answer, known = self.search((matcher,))
-        if answer is None:
-            if not go:
-                return Place(self.r.ring.points[self._oldest()].frame, "history_start", None, None, None)
-            self._to_start()
-            return self._place("history_start")
+        if answer is None:              # nothing found: the guest and the past stay as they are, ``go`` or not
+            return Place(self.r.ring.points[self._oldest()].frame, "history_start", None, None, None)
         return self.visit(answer, (matcher,), known, go, lambda: self._here_is(answer[2]))
 
     def cont(self) -> Place:
@@ -487,11 +543,14 @@ class Reverse:
     def _here_is(self, found: Found) -> Place:
         """The place the walk for ``found`` stands at."""
         matcher = found.matcher
-        note = None if found.exact else "the instruction is not exact: the start of its block of code"
         if matcher.cls == "b":
-            return self._place("breakpoint", addr=matcher.addr, note=note)
+            return self._place("breakpoint", addr=matcher.addr)
         value = bytes(self.emu.memory.read(matcher.addr, matcher.length))
-        return self._place("watchpoint", addr=matcher.addr, value=value, note=note)
+        place = self._place("watchpoint", addr=matcher.addr, value=value)
+        if found.exact or not found.number:     # before the instruction, or before the single step that ran it
+            return place
+        return replace(place, pc=found.pc, function=self.emu._place(found.pc),
+                       note="this instruction has already run: the value is the one after it")
 
     # ---- step() ----
     def step_back(self, count: int) -> None:
@@ -541,6 +600,7 @@ class Reverse:
         hint = status[7] if status[0] and status[6] == tid else None    # ticks into the turn you stand in
         emu._drop_domains()
         saved = (emu._stop, emu._open_frame, emu._held, emu._crashed, client._crash)
+        stands = None if tid is None else (emu.frame_total, _State.of(emu, tid, None))
         here = r._here()
         past._quiet(r, True)
         done = False
@@ -555,6 +615,10 @@ class Reverse:
                 walk = self._at(point, ops, (ops[-1], ops[-1].frames + ops[-1].open))
                 begun = walk.listed()               # the turns of that frame, up to the one you stand in
                 target = _State.of(emu, tid, walk.fingerprint())
+                frame, present = stands
+                if (emu.frame_total != frame or target.regs != present.regs
+                        or abs(target.cycles - present.cycles) > _NEAR):
+                    raise Diverged(walk.agreed, frame, "the replay did not arrive where you stand")
             keep = self._find(point, ops, tid, target, hint, begun)
             done = True
             return keep
@@ -662,19 +726,24 @@ class Reverse:
         if walk.send("cycles", ()) > goal.cycles + _NEAR:           # this start lies past the goal
             return None, False
         loose = 0               # the newest step count where only the thread's registers are the goal's
+        best: Optional[Tuple[int, int]] = None      # (ticks off, steps) of the nearest match in guest time
         for steps in range(length - (budget or 0) + _STEP_MARGIN):
             match = goal.met(walk, tid)
-            if match == _State.SAME:
-                if not steps:
-                    return None, budget is None
-                return self._short_of(walk, place, steps), False
+            now = walk.send("cycles", ())
+            if match == _State.SAME and (best is None or abs(now - goal.cycles) < best[0]):
+                best = (abs(now - goal.cycles), steps)
             if match == _State.REGS:
                 loose = steps
-            if _current(emu) is None or walk.send("cycles", ()) > goal.cycles + _NEAR:     # nobody to step, or past it
+            # nobody to step, past the goal, or past any step that could be nearer to it than the best one
+            if _current(emu) is None or now > goal.cycles + (_NEAR if best is None else best[0]):
                 break
             walk.send("past_aim", (True, 0, 0, 0, 0))
             raw = _raw_of(walk.send("step", (1,))[0])
             emu._stop, emu._open_frame = emu._stop_info(raw), raw.frame_open
+        if best is not None:
+            if not best[1]:
+                return None, budget is None
+            return self._short_of(walk, place, best[1]), False
         if loose:
             # another core does not move under single steps as it does under a run: go by the thread alone
             self.loose = True

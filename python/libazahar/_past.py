@@ -29,7 +29,6 @@ if TYPE_CHECKING:
 NOTE_EVERY = 10             # frames between two notes of the guest clock and the busy counts
 MB = 1 << 20
 MAX_HITS = 64               # the most writes of one frame that get a stack
-DROP_AT = 0x100000          # a breakpoint set and removed here drops the translated code
 _FRAME_IGNORED = 0          # the frame word of a set_input record, which the host does not read
 _DEBUG_STOPS = (_abi.AZH_STOP_BREAKPOINT, _abi.AZH_STOP_WATCHPOINT, _abi.AZH_STOP_THREAD_SWITCH)
 _TO_STOP_FRAMES = 3                          # how far a run to a place may go past the frame it was in
@@ -84,14 +83,6 @@ def _crash_data(raw: "_abi.Result") -> Optional[tuple]:
     if not raw.err_type:
         return None
     return (raw.err_type.decode("utf-8", "replace"), raw.err_pc, raw.err_lr, raw.err_tid)
-
-
-def drop_translated(send: Callable[[str, tuple], Any], breaks: tuple) -> None:
-    """Have the core forget its translated code. ``times=cpu`` fixes a wait when code is translated, so a run and its
-    replays must forget at the same places. A breakpoint of the script's at DROP_AT is left alone."""
-    if DROP_AT not in breaks:
-        send("break", (_abi.AZH_DBG_ADD, DROP_AT))
-        send("break", (_abi.AZH_DBG_DEL, DROP_AT))
 
 
 class Recorder:
@@ -217,13 +208,13 @@ class Walk:
         self.running: Optional[Tuple[Entry, int]] = None    # the run being sent and the frame of it
         self.fresh: Optional[Tuple[Entry, int]] = None      # a frame of a run to turn the counting off before
         self.breaks: set = set()                    # the script's lists, as the history has them
-        self.watches: Dict[int, tuple] = {}
+        self.watches: set = set()                   # (addr, length, kind), as the core tells them apart
 
     def send(self, op: str, args: tuple) -> Any:
         return self.r.recorder.send(op, args, Wait(total=self.emu.timeout))[1]
 
     # ---- the start ----
-    def enter(self, drop_code: bool = False) -> None:
+    def enter(self) -> None:
         """Load the point and set what a load does not."""
         r, emu, point = self.r, self.emu, self.point
         r._enter(point)
@@ -231,26 +222,20 @@ class Walk:
             self.send("break", (_abi.AZH_DBG_ADD, addr))
         for addr, (length, kind) in sorted(point.lists[1].items()):
             self.send("watch", (_abi.AZH_DBG_ADD, addr, length, kind))
-        if drop_code or "cpu" in emu._times:    # as the run after the point's save did: Rewinder._start_from
-            drop_translated(self.send, point.lists[0])
         self.send("set_input", (point.held.as_record(_FRAME_IGNORED),))
         emu._held = point.held
-        self.breaks, self.watches = set(point.lists[0]), dict(point.lists[1])
+        self.breaks = set(point.lists[0])
+        self.watches = {(addr, length, kind) for addr, (length, kind) in point.lists[1].items()}
 
     def _listed(self, kind: str, args: tuple) -> None:
         """Follow a change of the script's lists."""
-        action, addr = args[0], args[1]
-        where: Any = self.breaks if kind == "break" else self.watches
+        action = args[0]
+        where: set = self.breaks if kind == "break" else self.watches
+        item: Any = args[1] if kind == "break" else tuple(args[1:])
         if action == _abi.AZH_DBG_ADD:
-            if kind == "break":
-                self.breaks.add(addr)
-            else:
-                self.watches[addr] = tuple(args[2:])
+            where.add(item)
         elif action == _abi.AZH_DBG_DEL:
-            if kind == "break":
-                self.breaks.discard(addr)
-            else:
-                self.watches.pop(addr, None)
+            where.discard(item)
         else:
             where.clear()
 
@@ -462,6 +447,14 @@ class Walk:
     def _alone(self, on: bool) -> None:
         """A walk that lists more than the script does drops it (``on``) and lists it again."""
 
+    def _add(self, op: str, args: tuple) -> None:
+        """List an item of the walk's own; a clear refusal when the script's lists leave no place for it."""
+        try:
+            self.send(op, args)
+        except ArgumentError as exc:
+            what = "breakpoints" if op == "break" else "watchpoints"
+            raise ArgumentError(f"going back needs a free place in the list of {what}: remove one ({exc})") from exc
+
     def _marked(self, entry: Entry) -> Entry:
         """A run of a part of one frame that ends at a place the past went to. ``mark`` is ("hit", class, addr, length,
         m): the m-th counted hit, or ("slice", n, ticks, pc): ``ticks`` into the n-th slice from here, or with a pc,
@@ -487,7 +480,7 @@ class Walk:
                     rows, events = array("i"), ()
                 self._alone(True)        # nothing but that instruction may stop the run
                 if pc not in self.breaks:
-                    self.send("break", (_abi.AZH_DBG_ADD, pc))
+                    self._add("break", (_abi.AZH_DBG_ADD, pc))
                 self.send("past_aim", (True, 1, 0, 0, 0))
                 raw, more = self._to_stop(batch, rows, events)
                 closed += more
@@ -708,16 +701,13 @@ class Past:
                     loaded.enter()
                     end = loaded.fingerprint()
                 settles = index + 1 < len(r.ring.points)        # the run saved and loaded a point at its end
-                for attempt in (0, 1):
-                    walk = make(r, point)
-                    try:
-                        walk.enter(drop_code=bool(attempt))
-                        answer = look(walk, point.journal.ops, lambda: walk.compare(end, settles))
-                        break
-                    except Diverged as exc:
-                        if attempt:
-                            failed = StateError(f"{exc}; {CHECK_CAUSES}")
-                            raise
+                walk = make(r, point)
+                try:
+                    walk.enter()
+                    answer = look(walk, point.journal.ops, lambda: walk.compare(end, settles))
+                except Diverged as exc:
+                    failed = StateError(f"{exc}; {CHECK_CAUSES}")
+                    raise
                 index -= 1
             return answer, r.ring.points[max(index, 0)].frame
         except Diverged as exc:
@@ -979,18 +969,17 @@ class Past:
         if answer is None:
             return None
         fault, walk, ops = answer
-        found = next((f for f in walk.found if f.addr == fault.addr), None) if counting else None
-        if found is None:
+        found = walk.first_fault if counting else None
+        if found is None or not found.number:       # not counted, or made by a single step of the script's
             return fault
         fault = replace(fault, pc=found.pc, function=self._r._emu._place(found.pc), pc_exact=found.exact)
         if work is not None:
             # to stand before the instruction: its own hit as a breakpoint's, met just before the access's
             matchers = (Matcher("b", found.pc), Matcher("f", fault.addr))
             _, walk, ops = self._first_fault(matchers)
-            before = [f for f in walk.found if f.matcher.cls == "b"]
-            if not before:
+            if walk.before_fault is None:
                 raise self._r._emu._client.annotate(StateError("fault(go=True): the instruction was not met again"))
-            work.visit((walk.point, ops, before[-1]), matchers, {}, True, lambda: None)
+            work.visit((walk.point, ops, walk.before_fault), matchers, walk.known, True, lambda: None)
         return fault
 
     def _first_fault(self, matchers: tuple) -> Any:
