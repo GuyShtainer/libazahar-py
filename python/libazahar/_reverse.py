@@ -429,7 +429,8 @@ class Reverse:
         args: Tuple[Any, ...] = (walk._rows(entry, found.piece).tobytes(), entry.args[1])
         if len(entry.args) > 3:
             args += (None, walk._events(entry, found.piece))
-        at = emu.frame_total
+        opened = walk.raw.frame_open                    # 0: the stop came in the frame's last turn
+        at = emu.frame_total - (0 if opened else 1)
         extra: Optional[Tuple[str, tuple]] = None       # the query's own item: listed only around the stop
         if matcher.cls == "b" and matcher.addr not in walk.breaks:
             extra = ("break", (_abi.AZH_DBG_ADD, matcher.addr))
@@ -438,13 +439,13 @@ class Reverse:
             extra = ("watch", (_abi.AZH_DBG_ADD, matcher.addr, matcher.length, kind))
         if extra is not None:
             keep.append(Entry(extra[0], at, extra[1]))
-        keep.append(Entry("run", at, args, emu._held, 0, 1, _abi.STOP_NAMES[stop[0]], data=stop,
+        keep.append(Entry("run", at, args, emu._held, 1 - opened, opened, _abi.STOP_NAMES[stop[0]], data=stop,
                           mark=("hit", matcher.cls, matcher.addr, matcher.length, found.number - walk.piece_hits)))
-        keep.append(Entry("stop", at, data=stop))
+        keep.append(Entry("stop", emu.frame_total, data=stop))
         if extra is not None:
             off = (_abi.AZH_DBG_DEL, *extra[1][1:])
             walk.send(extra[0], off)
-            keep.append(Entry(extra[0], at, off))
+            keep.append(Entry(extra[0], emu.frame_total, off))
         return keep
 
     def _commit(self, index: int, keep: List[Entry]) -> None:

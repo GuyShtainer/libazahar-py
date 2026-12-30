@@ -481,9 +481,14 @@ class Walk:
                 if pc not in self.breaks:
                     self.send("break", (_abi.AZH_DBG_DEL, pc))
                 self._alone(False)
-        if not raw.frame_open or (entry.data is not None and _stop_data(raw) != entry.data):
+        # A stop in a frame's last turn comes with the frame already over: it is a stop all the same.
+        stopped = raw.stop_reason in _DEBUG_STOPS or bool(raw.frame_open)
+        if not stopped or (entry.data is not None and _stop_data(raw) != entry.data):
             raise Diverged(self.agreed, self.emu.frame_total, "a run stopped at another place")
         entry.data = _stop_data(raw)
+        entry.frames, entry.open = raw.frames_run, raw.frame_open
+        if not raw.frame_open:
+            self.on_frame(self.emu.frame_total)
         self.running = None
         return entry
 
