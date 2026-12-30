@@ -1152,6 +1152,26 @@ class LiveSession:
         _raise_for_error(reply)
         return reply
 
+    def past_last(self, target: Union[int, str], kind: str = "w", length: int = 4, *,
+                  go: bool = False) -> Dict[str, Any]:
+        """``emu.past.last()``: the reply's ``place`` has the fields of ``Place`` (``value`` as hex). ``go=True`` stays
+        there, as ``back`` does. Protocol 15."""
+        reply = self._past_reply("last", target=target, kind=kind, length=length, go=go)
+        _raise_for_error(reply)
+        return reply
+
+    def past_cont(self) -> Dict[str, Any]:
+        """``emu.past.cont()``: back to the last hit of the session's breakpoints and watches. Protocol 15."""
+        reply = self._past_reply("cont")
+        _raise_for_error(reply)
+        return reply
+
+    def past_step(self, n: int = 1) -> Dict[str, Any]:
+        """``emu.past.step(n)``: back ``n`` instructions of the thread the guest stands in. Protocol 15."""
+        reply = self._past_reply("step", n=n)
+        _raise_for_error(reply)
+        return reply
+
     def past_stop(self, n: int = 1) -> Dict[str, Any]:
         """``emu.past.stop(n)``: back to your own n-th stop or step before this place. Protocol 15."""
         reply = self._past_reply("stop", n=n)
@@ -1590,22 +1610,27 @@ def _nfc_verb(session: LiveSession, args: argparse.Namespace) -> Dict[str, Any]:
 
 
 def _past_verb(session: "LiveSession", args: argparse.Namespace) -> Dict[str, Any]:
-    """``live past NAME changed ADDR | fault | stop [N]``."""
-    if args.what == "changed":
-        if args.arg is None:
-            raise ArgumentError("past changed takes ADDR: NAME[+OFFSET] or a 0x address")
-        return session._past_reply("changed", target=args.arg, length=args.length, go=args.go)
-    if args.length != 4 or args.go:
-        raise ArgumentError("--length and --go go with past changed")
-    if args.what == "fault":
+    """``live past NAME changed ADDR | fault | last ADDR [r|w|rw|x] | cont | step [N] | stop [N]``."""
+    what, asks_address = args.what, args.what in ("changed", "last")
+    if asks_address and args.arg is None:
+        raise ArgumentError(f"past {what} takes ADDR: NAME[+OFFSET] or a 0x address")
+    if args.kind is not None and what != "last":
+        raise ArgumentError("r, w, rw and x go with past last")
+    if not asks_address and (args.length != 4 or args.go):
+        raise ArgumentError("--length and --go go with past changed and past last")
+    if what == "changed":
+        return session._past_reply(what, target=args.arg, length=args.length, go=args.go)
+    if what == "last":
+        return session._past_reply(what, target=args.arg, kind=args.kind or "w", length=args.length, go=args.go)
+    if what in ("fault", "cont"):
         if args.arg is not None:
-            raise ArgumentError("past fault takes no argument")
-        return session._past_reply("fault")
+            raise ArgumentError(f"past {what} takes no argument")
+        return session._past_reply(what)
     try:
         n = 1 if args.arg is None else int(args.arg)
     except ValueError:
-        raise ArgumentError(f"past stop takes a number, got {args.arg!r}") from None
-    return session._past_reply("stop", n=n)
+        raise ArgumentError(f"past {what} takes a number, got {args.arg!r}") from None
+    return session._past_reply(what, n=n)
 
 
 def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
@@ -1902,11 +1927,14 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--limit", type=int, default=64, metavar="N", help="at most N calls (default 64)")
     p = verb("back", "go back FRAMES frames; the recipe forgets what came after (needs start --rewind; protocol 9)")
     p.add_argument("frames", type=int, metavar="FRAMES")
-    p = verb("past", "what already happened: changed ADDR, fault, or stop [N] (needs start --past; protocol 15)")
-    p.add_argument("what", choices=("changed", "fault", "stop"))
-    p.add_argument("arg", nargs="?", metavar="ADDR|N", help="changed: NAME[+OFFSET] or 0x address; stop: which one (1)")
-    p.add_argument("--length", type=int, default=4, metavar="N", help="changed: how many bytes (default 4)")
-    p.add_argument("--go", action="store_true", help="changed: stay at the write; the recipe forgets what came after")
+    p = verb("past", "what already happened: changed ADDR, fault, last ADDR [r|w|rw|x], cont, step [N] or stop [N] "
+                     "(needs start --past; protocol 15)")
+    p.add_argument("what", choices=("changed", "fault", "last", "cont", "step", "stop"))
+    p.add_argument("arg", nargs="?", metavar="ADDR|N",
+                   help="changed, last: NAME[+OFFSET] or 0x address; step: how many; stop: which one (1)")
+    p.add_argument("kind", nargs="?", choices=("r", "w", "rw", "x"), help="last: read, written (default), either, run")
+    p.add_argument("--length", type=int, default=4, metavar="N", help="changed, last: how many bytes (default 4)")
+    p.add_argument("--go", action="store_true", help="changed, last: stay there; the recipe forgets what came after")
     p = verb("textures", "save the frame's textures as one PNG (needs set textures=on, then a frame; protocol 9)")
     p.add_argument("file", nargs="?", metavar="FILE", help="the PNG (default: beside the shots)")
     p = verb("depth", "save the frame's depth target as a grey PNG (needs set textures=on, then a frame; protocol 9)")

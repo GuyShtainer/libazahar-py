@@ -11,6 +11,7 @@ import testapp_log as tl
 from conftest import need_source_app
 from libazahar import Emulator, Rewind
 from libazahar import elf as elfmod
+from test_live_session_live import cli  # noqa: F401  (the real-core fixture)
 
 pytestmark = pytest.mark.slow
 
@@ -153,3 +154,30 @@ def test_c3_step_into_an_earlier_frame(host_paths, lazpy_core, tmp_path: Path) -
         walked = back(emu, 40)
         print("C3 earlier frame: after", steps, "steps in frame", place.frame)
         assert forward(emu, 40) == walked
+
+
+def test_c1_live_past_last_cont_and_step(cli, seed) -> None:
+    """The same three in a session and on the command line: the answers, the frame the recipe goes back to."""
+    app, elf = REPO / "build" / "testapp.3dsx", need_source_app(ELF)
+    code, ready, _ = cli("live", "start", "p2", app, "--elf", elf, "--sd-seed", seed(bp=1), "--rewind=20,6,1024",
+                         "--past")
+    assert code == 0, ready
+    try:
+        code, stopped, _ = cli("live", "break", "p2", "add", "bp_target")
+        code, stopped, _ = cli("live", "do", "p2", "wait 140", "--embed", "none")
+        assert code == 0 and stopped["stopped_by"] == "breakpoint", stopped
+        code, ran, _ = cli("live", "past", "p2", "last", "g_frame_pub")     # a question
+        assert code == 0 and ran["place"]["reason"] == "watchpoint" and ran["place"]["value"], ran
+        assert ran["place"]["function"].startswith("hooks_frame"), ran
+        code, one, _ = cli("live", "past", "p2", "step", "2")
+        assert code == 0 and one["place"]["reason"] == "step" and one["stale"], one
+        assert one["place"]["pc"] != stopped["stop"]["pc"] and one["frame"] == one["place"]["segment_frame"] - 1, one
+        code, start, _ = cli("live", "past", "p2", "cont")                   # the breakpoint ran once: nothing before
+        assert code == 0 and start["place"]["reason"] == "history_start", start
+        code, again, _ = cli("live", "continue", "p2", "200")
+        assert code == 0 and again["stopped_by"] == "breakpoint" and again["stop"]["pc"] == stopped["stop"]["pc"], again
+        assert cli("live", "past", "p2", "last")[0] == 2
+        assert cli("live", "past", "p2", "cont", "x")[0] == 2
+        assert cli("live", "past", "p2", "step", "1", "w")[0] == 2
+    finally:
+        assert cli("live", "stop", "p2")[0] == 0

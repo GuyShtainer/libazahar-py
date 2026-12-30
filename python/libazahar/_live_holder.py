@@ -39,6 +39,7 @@ from ._live_steps import MAX_FRAMES, Compiled, _held_by, compile_steps
 from ._picture_in import camera_ids
 from ._rewind import Rewind
 from .emulator import Emulator, sd_folder
+from .results import Place
 from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostError, HostTimeout, LibAzaharError,
                      NeedsLazpyCore, SlotTimeout, StateError, newest_shots)
 from .inputs import Buttons, Circle, CStick, Held, Motion, Touch, fold, _TouchUp
@@ -856,6 +857,12 @@ class Holder:
         top, bottom, *right = self.emu.shot(self.dir / "shots" / f"tmp-{number:04d}")
         return self._rename_pair(top, bottom, total, f"do-{number:04d}-f{total:06d}", right[0] if right else None)
 
+    def _no_picture(self) -> bool:
+        """With --past a point is loaded as soon as it is saved, and a load leaves no picture until a frame has run:
+        true when no frame has run since, also at a stop in the frame after the point."""
+        rewinder = self.emu._rewind
+        return bool(self.session.get("past")) and not self.emu.closed and rewinder is not None and rewinder.at_point()
+
     def _run_steps(self, text: str, auto_shot: bool, label: Optional[str] = None, audio: bool = False) -> Dict[str, Any]:
         """Compile and run one ``do`` and build its reply (D8). Raises what the emulator raises, except for a film that
         fails while the emulator lives: that is an exit 13 reply."""
@@ -926,12 +933,12 @@ class Holder:
         if (until_hit or stop is not None or stopped in APP_STOPS) and frames < comp.frames:
             self.held = _held_by(held_before, [pair for pair in comp.items if pair[0] <= frames + _open_frame(result)])
             # the automatic last shot was past the stop: shoot where it stopped, unless no frame exists yet (the host refuses)
-            if comp.shots and comp.shots[-1] > frames and (frames or self.have_frame):
+            if comp.shots and comp.shots[-1] > frames and (frames or self.have_frame) and not self._no_picture():
                 shots.append(self._take_shot(number))
         elif complete:
             self._end_of_steps(comp)
         if frames:
-            self.have_frame = True
+            self.have_frame = not self._no_picture()
             self.at_entry = False
             self.stale = False
         total = result.frame_total if result is not None and self.emu.closed else self.emu.frame_total
@@ -1005,7 +1012,7 @@ class Holder:
         else:
             self.held = _held_by(held_before, [pair for pair in comp.items if pair[0] <= ran])
         if ran:
-            self.have_frame = True
+            self.have_frame = not self._no_picture()
             self.stale = False
         self.last_total = self.emu.frame_total
         lines, more = self._log_delta()
@@ -1982,13 +1989,13 @@ class Holder:
         return reply
 
     def _past(self, args: Dict[str, Any]) -> Dict[str, Any]:
-        """``live past``: ``emu.past.changed``, ``fault`` or ``stop``."""
+        """``live past``: ``emu.past.changed``, ``fault``, ``last``, ``cont``, ``step`` or ``stop``."""
         what = args.get("what")
-        if what not in ("changed", "fault", "stop"):
-            raise ArgumentError("past: what must be changed, fault or stop")
+        if what not in ("changed", "fault", "last", "cont", "step", "stop"):
+            raise ArgumentError("past: what must be changed, fault, last, cont, step or stop")
         if not self.session.get("past"):
             raise StateError("past needs a session started with --rewind EVERY,KEEP,MB --past")
-        go = what == "stop" or bool(args.get("go"))
+        go = what in ("cont", "step", "stop") or bool(args.get("go"))
         if go and self.recording is not None:
             raise ArgumentError("a film is being recorded: stop the recording first")
         assert self.recipe is not None
@@ -2009,8 +2016,18 @@ class Holder:
                 fields["fault"] = None if fault is None else self._named(
                     {name: getattr(fault, name) for name in ("frame", "addr", "kind", "size", "pc", "function",
                                                              "pc_exact")})
-            else:
+            elif what == "stop":
                 self.emu.past.stop(args.get("n", 1))
+            else:
+                if what == "last":
+                    place = self.emu.past.last(self._target_addr(args.get("target"), "past"), args.get("kind", "w"),
+                                               args.get("length", 4), go=go)
+                    go = go and place.reason != "history_start"
+                elif what == "cont":
+                    place = self.emu.past.cont()
+                else:
+                    place = self.emu.past.step(args.get("n", 1))
+                fields["place"] = self._place_row(place, base)
         except LibAzaharError:
             if not self.emu.closed and self.emu.frame_total != was:      # the replay went another way: we moved
                 self._back_ended_early(max(0, self.emu.frame_total - base))
@@ -2037,6 +2054,13 @@ class Holder:
             self._guard_sd(reply)                                       # the loads wrote the SD card
         reply.update(fields, what=what)
         return reply
+
+    def _place_row(self, place: Place, base: int) -> Dict[str, Any]:
+        """A ``Place`` as ``live past last``, ``cont`` and ``step`` answer it."""
+        row = dataclasses.asdict(place)             # asdict turns the stack's frames into dicts too
+        row.update(value=None if place.value is None else place.value.hex(), segment_frame=place.frame - base,
+                   stack=None if place.stack is None else list(row["stack"]))
+        return row if place.pc is None else self._named(row)
 
     def _back_ended_early(self, frame: int) -> None:
         """``back`` loaded a point but the replay stopped at ``frame`` of the segment, short of the target: a new
