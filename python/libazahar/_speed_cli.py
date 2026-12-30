@@ -40,7 +40,7 @@ def add_parser(sub: Any) -> None:
     parser.add_argument("--speedup", action="store_true",
                         help="the fast mode of a New 3DS (also speedup = yes in the library)")
     parser.add_argument("--strict", action="store_true", help="refuse what a console refuses (also strict = yes)")
-    parser.add_argument("--times", metavar="NAMES", help="a console's times: sd (also times = in the library)")
+    parser.add_argument("--times", metavar="NAMES", help=f"a console's times, {_model.TIMES_HELP} (also times = in the library)")
     parser.set_defaults(json=False)
 
 

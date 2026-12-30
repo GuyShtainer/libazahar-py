@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from . import _abi, _host, _paths
+from ._model import TIMES, times_key
 from .errors import HostCallError, LibAzaharError
 from .nfc import TAG_SIZE
 
@@ -75,7 +76,10 @@ def _op_start(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Any:
 LAZPY10_OPTIONS = ("citra_lazpy_stay", "citra_lazpy_3dsx_memory", "citra_lazpy_net")
 
 
-LAZPY11_OPTIONS = ("citra_lazpy_strict", "citra_lazpy_sd_times")
+LAZPY11_OPTIONS = ("citra_lazpy_strict", times_key("sd"))
+
+
+LAZPY12_OPTIONS = tuple(times_key(name) for name in TIMES if name != "sd")
 
 
 def _set_lazpy4_option(lib: ctypes.CDLL, key: str, value: str) -> None:
@@ -85,6 +89,8 @@ def _set_lazpy4_option(lib: ctypes.CDLL, key: str, value: str) -> None:
         since = "lazpy.10"
     if key in LAZPY11_OPTIONS:
         since = "lazpy.11"
+    if key in LAZPY12_OPTIONS:
+        since = "lazpy.12"
     try:
         _host.call(lib, "azh_set_option", _c_str(key), _c_str(value))
     except HostCallError as exc:
