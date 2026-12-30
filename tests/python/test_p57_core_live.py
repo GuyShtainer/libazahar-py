@@ -187,7 +187,7 @@ def test_b2_stop_at_the_nth_hit_is_the_nth_ordinary_stop(host_paths, lazpy_core:
 # ------------------------------------------------------------------ B3: a watch stop stands before the write
 
 F = 40                                        # key origin=F (testapp/source/origin.c): the stores are in frame F-4
-STM, SECOND_STORE = 0x2B4, 0x2C4              # in origin_frame: `stm r0, {r2, r3}`; the second of three stores
+STM, SECOND_STORE = 0x2BC, 0x2CC              # in origin_frame: `stm r0, {r2, r3}`; the second of three stores
 LOAD = 8                                      # in origin_use: `ldr r2, [r2]` of an unmapped address
 BAD = 0x000BAD00                              # LAZ_ORIGIN_BAD
 
