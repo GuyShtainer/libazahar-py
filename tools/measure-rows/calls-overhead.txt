@@ -1,0 +1,4 @@
+# R4: one row with its own limit, --limit 30, against the console
+m2.tick_overhead	old268
+m2.tick_overhead	new268
+m2.tick_overhead	new804

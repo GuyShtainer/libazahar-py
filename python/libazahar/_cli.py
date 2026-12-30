@@ -26,6 +26,7 @@ from . import __version__, _abi, _calls, _cfg, _host, _paths, _settings, _slots,
 from . import _links, _live_sd
 from ._live_proto import core_flags
 from ._live_steps import compile_steps
+from ._model import TIMES_HELP
 from ._picture_in import WHICH, load_picture
 from .emulator import APP_MEMORY, NET_MODES, Emulator, _tag_bytes, sd_folder
 from .errors import (ArgumentError, BootError, GuestError, HostTimeout, LibAzaharError, NeedsLazpyCore,
@@ -964,7 +965,8 @@ def build_parser() -> argparse.ArgumentParser:
                      help="the fast mode of a New 3DS, for an app that asks for it (Emulator(speedup=True))")
     run.add_argument("--strict", action="store_true",
                      help="refuse what a console refuses, as far as USING 10d lists (Emulator(strict=True))")
-    run.add_argument("--times", metavar="NAMES", help="take a console's time for: sd (Emulator(times=))")
+    run.add_argument("--times", metavar="NAMES",
+                     help=f"take a console's time for {TIMES_HELP} (Emulator(times=))")
     run.add_argument("--stereo", action="store_true",
                      help="render both eyes (side-by-side-full, factor 2): each --shot also saves <prefix>_right.png; touch is accepted in left-eye coordinates (USING 9)")
     run.add_argument("--mic", type=Path, metavar="FILE",

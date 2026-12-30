@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any, Dict
 
 from ._appfile import _SYSTEM_FILES
+from ._model import TIMES, times_key
 from .errors import ArgumentError
 
 __all__ = ["LIVE_PROTOCOL", "SEARCH_SHOW", "session_protocol", "require", "restart_message", "CAMERA_DIR", "NFC_DIR",
@@ -48,9 +49,12 @@ def core_flags(text: str) -> str:
                        ("citra_lazpy_3dsx_memory", "--app-memory")):
         if word in text:                    # the core refused the option itself, before the program booted
             return f"{flag} needs core lazpy.10 or newer"
-    for word, flag in (("citra_lazpy_strict", "--strict"), ("citra_lazpy_sd_times", "--times sd")):
+    for word, flag in (("citra_lazpy_strict", "--strict"), (times_key("sd"), "--times sd")):
         if word in text:
             return f"{flag} needs core lazpy.11 or newer"
+    for name in TIMES:
+        if times_key(name) in text:
+            return f"--times {name} needs core lazpy.12 or newer"
     for word, flag in (("home='hold'", "--home hold"), ("after_end='stay'", "--stay"), ("net=", "--net"),
                        ("app_memory=", "--app-memory")):
         text = text.replace(word, flag)

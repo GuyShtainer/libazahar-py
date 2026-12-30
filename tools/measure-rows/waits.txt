@@ -1,0 +1,13 @@
+# R6: the waits for a result, --limit 15, against the console
+m2.int_mul8	old268
+m2.vfp_mla8	old268
+m3.heap.chase.4k.warm	old268
+m3.heap.chase.16k.warm	old268
+m2.int_mul8	new268
+m2.vfp_mla8	new268
+m3.heap.chase.4k.warm	new268
+m3.heap.chase.16k.warm	new268
+m2.int_mul8	new804
+m2.vfp_mla8	new804
+m3.heap.chase.4k.warm	new804
+m3.heap.chase.16k.warm	new804

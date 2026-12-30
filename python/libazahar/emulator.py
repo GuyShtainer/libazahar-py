@@ -66,7 +66,7 @@ APP_STATES = {1: "running", 2: "suspended", 3: "ended", 4: "crashed"}       # 0 
 EXACT_WATCH_OPTION = ("citra_lazpy_exact_watch", "on")      # core lazpy.4, boot only
 SPEEDUP_OPTION = ("citra_lazpy_speedup", "on")              # core lazpy.9, boot only
 STRICT_OPTION = ("citra_lazpy_strict", "on")                # core lazpy.11, boot only
-TIMES_OPTIONS = {"sd": ("citra_lazpy_sd_times", "on")}     # core lazpy.11, boot only; the keys are _model.TIMES
+TIMES_OPTIONS = {name: (_model.times_key(name), "on") for name in _model.TIMES}     # boot only
 CPSR_THUMB = 1 << 5
 DEBUG_STOPS = (_abi.AZH_STOP_BREAKPOINT, _abi.AZH_STOP_WATCHPOINT, _abi.AZH_STOP_THREAD_SWITCH)
 EVENT_CAMERA, EVENT_NFC_PLACE, EVENT_NFC_REMOVE = 1, 2, 3       # AZH_EV_* of host/azhost.h
@@ -492,7 +492,11 @@ class Emulator:
     other names are refused without asking a name server). :meth:`set_net` changes it while the program runs.
     ``app_memory`` (core lazpy.10, ``.3dsx`` only) is the memory the program gets, in MB: 32, 64, 72, 80 or 96.
     ``strict=True`` (core lazpy.11, default False) refuses what a console of this model refuses, as far as USING 10d
-    lists. ``times="sd"`` (core lazpy.11) makes SD card work take about a console's time. All of these are fixed at the boot and no state records them.
+    lists. ``times`` makes work take about a console's time:
+    ``"sd"`` (core lazpy.11) SD card work, ``"draw"`` (core lazpy.12) drawing; several are joined by commas, as in
+    ``"sd,draw"``; ``"calls"`` (core lazpy.12) system calls and hand-overs
+    between threads; ``"cpu"`` (core lazpy.12) the processor's waits for a result. All of these are fixed at the boot
+    and no state records them.
     ``free_state_buffers=True`` (macOS) makes the worker give the memory of a saved or loaded state back to the system
     instead of keeping it; other systems accept it and do nothing. It is off by default because states then take longer:
     measured on one Mac, a worker with a loaded state holds 514 MB with it and 865 MB without (775 MB and about 1735 MB

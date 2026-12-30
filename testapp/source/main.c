@@ -9,9 +9,12 @@
 #include <string.h>
 
 #include "control.h"
+#include "cycles.h"
 #include "draw2d.h"
+#include "handover.h"
 #include "hooks.h"
 #include "laz_limits.h"
+#include "pixels.h"
 #include "record.h"
 #include "scene3d.h"
 #include "sdlog.h"
@@ -376,7 +379,7 @@ static void run_hooks(uint32_t f)
     }
 }
 
-// limits, core1, svcinfo, sdtime, wakes, gputime: measured once, before the frame loop and before the scene is set up.
+// limits, core1, svcinfo, sdtime, wakes, gputime, pixels, cycles, handover: measured once, before the frame loop and before the scene is set up.
 static void run_measurements(void)
 {
     if (g_ctl.limits) {
@@ -397,6 +400,15 @@ static void run_measurements(void)
     if (g_ctl.gputime) {
         gputime_run();
     }
+    if (g_ctl.pixels) {
+        pixels_run();
+    }
+    if (g_ctl.cycles) {
+        cycles_run();
+    }
+    if (g_ctl.handover) {
+        handover_run();
+    }
 }
 
 static void main_loop(void)
@@ -411,7 +423,8 @@ static void main_loop(void)
         if (mode3d) {
             scene3d_begin();
         }
-        const uint32_t v = mode3d ? scene3d_vblank() : vblank_now();
+        // citro3d has the one VBlank callback while bigdraw draws
+        const uint32_t v = mode3d ? scene3d_vblank() : g_ctl.bigdraw != 0 ? C3D_FrameCounter(0) : vblank_now();
         if (g_ctl.kbd && f == g_ctl.boot_frames + 1u) {
             hook_kbd(f);
         }
@@ -426,6 +439,8 @@ static void main_loop(void)
             if (g_ctl.mix == f) {
                 mix_frame();
             }
+        } else if (g_ctl.bigdraw != 0) {
+            bigdraw_frame();
         } else {
             draw_frame_2d(f);
         }
@@ -468,7 +483,15 @@ int main(void)
             if (g_ctl.mix != 0) {
                 mix_init();
             }
-            main_loop();
+            if (g_ctl.bigdraw != 0 && bigdraw_init(g_ctl.bigdraw) != 0) {
+                put_event("bigdraw init failed", 0, 0);
+                rc = 1;
+            } else {
+                main_loop();
+                if (g_ctl.bigdraw != 0) {
+                    bigdraw_exit();
+                }
+            }
             if (g_ctl.mix != 0) {
                 mix_exit();
             }

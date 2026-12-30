@@ -33,7 +33,7 @@ from ._live_proto import (CAMERA_DIR, LAST_FAILED_MARK, LAST_REFUSED, LIVE_PROTO
                           require as _require_protocol, restart_message, folder_digest)
 from ._live_sd import DEFAULT_LINK_MIN, check_rel, copy_out
 from ._live_spawn import route_name, spawn_holder
-from ._model import MODELS, times_of
+from ._model import MODELS, TIMES_HELP, times_of
 from .emulator import APP_MEMORY, NET_MODES, REWIND_LINKS, sd_folder
 from .errors import (ArgumentError, BootError, HostError, HostTimeout, LibAzaharError, SessionEnded, SessionNotFound,
                      SlotTimeout)
@@ -1762,7 +1762,7 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--model", choices=MODELS, help="the console: an Old or a New 3DS (protocol 12)")
     p.add_argument("--speedup", action="store_true", help="the fast mode of a New 3DS, for an app that asks for it (protocol 14)")
     p.add_argument("--strict", action="store_true", help="refuse what a console refuses (protocol 14; USING 10d)")
-    p.add_argument("--times", metavar="NAMES", help="take a console's time for: sd (protocol 14; USING 10d)")
+    p.add_argument("--times", metavar="NAMES", help=f"take a console's time for {TIMES_HELP} (protocol 14; USING 10d)")
     p.add_argument("--stereo", action="store_true", help="also save the right eye of every shot (protocol 5; touch steps use left-eye coordinates; USING 9)")
     p.add_argument("--mic", type=Path, metavar="FILE", help="a WAV the guest hears as the microphone, copied into the session (protocol 5; USING 12c)")
     p.add_argument("--camera", action="append", default=[], metavar="[WHICH=]FILE",
