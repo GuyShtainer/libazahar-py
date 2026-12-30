@@ -21,7 +21,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 5. laz-4300: the accounts, then TestPyPI, an install from there on the Mac and the PC, then PyPI (Guy presses Approve). Each upload is compared member by member with runs/p43/v1.16.0/src/dist.
 6. laz-6000: four features Guy chose (rows above); part 1 can be built on the PC.
 7. laz-500: branch 58-g (09e7916b, texture changes per frame in `speed`) is done, read by main and green on Windows and Linux; it joins with 60-a after 1.18.0. Its guide text names 1.18.0 as the older version. Mac: fast suite not run yet. Branch 60-b on top of it: a waiting Emulator says so (main does it; the last note of the item), and a 1.16.0 copy for the PC once it is public.
-8. laz-5800: the trial of the faster drawing count is over: GO with a cap of 171 triangles and 8 vertices at once (58-v, runs/p58/report-v.md); the slowdown of about 1.15 to 1.18 times is an estimate. Next: lane K of docs/plans/phase-58.md (patch 0073 rework, T1 to T5, a core, then R1 to R5 measured), after lazpy.13 is frozen.
+8. laz-5800: the trial of the faster drawing count is over: GO with a cap of 171 triangles and 8 vertices at once (58-v, runs/p58/report-v.md); the slowdown of about 1.15 to 1.18 times is an estimate. Next: lane K of runs/p58/phase-58.md (patch 0073 rework, T1 to T5, a core, then R1 to R5 measured), after lazpy.13 is frozen.
 
 ## Waiting on Guy (only what blocks a step above)
 - PyPI and TestPyPI: his two accounts with a pending publisher each (steps given in the chat 2026-12-30; plan docs/plans/phase-43.md section 4); holds back only pip install.
