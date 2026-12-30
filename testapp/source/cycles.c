@@ -54,6 +54,7 @@ static LAZ_LOOP void mul_apart(uint32_t passes __attribute__((unused)))
 static LAZ_LOOP void vmla_chain(uint32_t passes __attribute__((unused)))
 {
     __asm__ volatile("mov r1, #0\n vmov s0, r1\n vmov s1, r1\n vmov s2, r1\n"
+                     ".rept 8\n nop\n .endr\n"  // the first multiply-add must not wait for the moves above
                      "1:\n"
                      ".rept 8\n vmla.f32 s0, s1, s2\n .endr\n"
                      "subs r0, r0, #1\n bne 1b\n bx lr\n");
