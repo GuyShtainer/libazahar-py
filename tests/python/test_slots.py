@@ -273,3 +273,26 @@ def test_slot_dir_on_linux_uses_xdg_cache_home(tmp_path, monkeypatch):
     assert _slots.slot_dir() == tmp_path / "home" / ".cache" / "libazahar-py" / "slots"
     monkeypatch.setenv("XDG_CACHE_HOME", "relative/cache")          # not absolute: ignored
     assert _slots.slot_dir() == tmp_path / "home" / ".cache" / "libazahar-py" / "slots"
+
+
+@pytest.mark.parametrize("take", [lambda s: _slots.acquire(timeout=s), lambda s: _slots.acquire_many(1, timeout=s)], ids=["one", "group"])
+def test_a_long_wait_says_who_holds_the_slots(slots_env, monkeypatch, capfd, take):
+    monkeypatch.setenv("LAZ_MAX_INSTANCES", "1")
+    monkeypatch.setattr(_slots, "NOTE_AFTER_S", 0.2)
+    monkeypatch.setattr(_slots, "GROUP_SLEEP_S", (0.05, 0.1))
+    with _slots.acquire(timeout=1):
+        with pytest.raises(SlotTimeout):
+            take(0.5)
+        mine = capfd.readouterr().err
+        (_slots.slot_dir() / "slot-0.holder").write_text("4242\n", encoding="ascii")
+        with pytest.raises(SlotTimeout):
+            take(0.5)
+        other = capfd.readouterr().err
+        (_slots.slot_dir() / "slot-0.holder").unlink()
+        with pytest.raises(SlotTimeout):
+            take(0.5)
+        nobody = capfd.readouterr().err
+    assert mine.count("waiting for") == 1       # once, not every round
+    assert f"process {os.getpid()} (this process). This process holds them all" in mine
+    assert "last taken by process 4242\n" in other
+    assert "last taken by process unknown\n" in nobody

@@ -2942,7 +2942,7 @@ folder `python -m libazahar fetch` fills (section 1), and brings both option pro
 | `LAZ_VK_DEVICE` | which Vulkan device the host uses: its index in the loader's list, or a part of its name (see below) | unset: the first device | host |
 | `LAZ_MAX_INSTANCES` | the slot cap, 1 to 64 | 4 | Python |
 | `LAZ_SLOT_DIR` | the slot lock folder | macOS: `~/Library/Caches/libazahar-py/slots`; Windows: `%LOCALAPPDATA%\libazahar-py\slots` | Python |
-| `LAZ_SLOT_TIMEOUT` | seconds to wait for a slot | 3600 | Python |
+| `LAZ_SLOT_TIMEOUT` | seconds to wait for a slot; after 5 s, then every minute, a line on stderr says so and names the processes that last took the slots | 3600 | Python |
 | `LAZ_FFMPEG` | the ffmpeg that `record` starts for video files (section 12j; new in 1.7.0) | the first on `PATH` | Python |
 | `LAZ_PNG_LEVEL` | PNG compression, 0 to 9 (a bad value gives 1) | 1 | host |
 | `LAZ_LOG_LEVEL` | `host.log` threshold: `debug`, `info`, `warn`, `error` (or 0 to 3) | `info` | host |
