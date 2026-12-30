@@ -59,3 +59,4 @@ so a test can pass here and fail there. This phase takes those away, and offers 
 - Left: the removal above, the Windows and Linux rows of the plan (they need GitHub's builds, so a push), the version commit after 1.16.0 is public.
 - 2026-12-30 13:14 The drawing times are out (a0712c83f3e9615f9, report runs/p54/report-d.md, tip 7052f449): patches 0062 and 0063 out, the L2 answer is patch 0066. The core to release is runs/p54/cores/lazpy11-nodraw.dylib, sha256 98b3a836096b83b0ebc196b65c17b1ea82986860f9d9afe0a182fc9c65aeb2c0. 355 reach tests passed, gate_f2 0 FAIL, a lazpy.10 state loads; the full suite is not run. The removed code is on branch 56-draw (01a6bf8e).
 - 2026-12-30 23:39 1.16.0 is public and merged here, so the release can start. Brief of the release lane: runs/p54/briefs/REL.md; it waits for a free agent slot.
+- 2026-12-31 00:02: the 1.17.0 release is being prepared on the Mac up to before the push (aa9e957f57b386e68, brief runs/p54/briefs/REL.md).
