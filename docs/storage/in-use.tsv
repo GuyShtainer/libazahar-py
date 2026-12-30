@@ -114,4 +114,10 @@ runs/p57/57-l2	laz-5700: lane L2's logs and red proofs	2026-12-30	phase 57 is cl
 .claude/worktrees/57-l2	laz-5700: lane L2's branch	2026-12-30	joined into 54-int
 runs/p57/57-j	laz-5700: checks of the joined part 2	2026-12-30	phase 57 is closed
 .claude/worktrees/57-j	laz-5700: part 2 joined	2026-12-30	merged for 1.18.0 or later
-runs/p43/v1.16.0	laz-4300: the audited pip package of 1.16.0	2026-12-30	the upload to PyPI is done
+runs/p43	laz-4300: the audited pip package of 1.16.0	2026-12-30	the upload to PyPI is done
+runs/p54	laz-5400: scripts, logs, cores and states of phase 54	2026-12-30	1.17.0 is public
+.claude/worktrees/56-k	laz-5600: core lane of 1.18.0	2026-12-30	1.18.0 is public
+.claude/worktrees/56-l	laz-5600: Python lane of 1.18.0	2026-12-30	1.18.0 is public
+.claude/worktrees/57-l1	laz-5700: part 1, ships in 1.18.0	2026-12-30	1.18.0 is public
+.claude/worktrees/60-b	laz-6000: lane of the user wishes	2026-12-30	merged into 54-int
+.claude/worktrees/60-t	laz-6000: time per function, trial	2026-12-30	its verdict is recorded
