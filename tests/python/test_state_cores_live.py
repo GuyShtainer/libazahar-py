@@ -108,7 +108,7 @@ def test_s3_states_cross_lazpy6_and_lazpy7(lazpy_core, old6_core, host_paths, wo
 # Phase 54: a state written by lazpy.10 loads on lazpy.11, plain and with every setting. The state, the app it was made
 # with and the picture one frame after the save lie in LAZ_P54_STATES (default runs/p54/states; make.py there is the
 # recipe): lazpy10.state (saved at frame 120), lazpy10.rgb (both screens at frame 121), testapp-1.16.0.3dsx.
-P54_SETTINGS = {"plain": {}, "strict-times": {"strict": True, "times": "sd,draw"}}
+P54_SETTINGS = {"plain": {}, "strict-times": {"strict": True, "times": "sd"}}
 
 
 @pytest.mark.parametrize("name", P54_SETTINGS)

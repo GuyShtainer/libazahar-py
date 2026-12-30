@@ -12,7 +12,7 @@ __all__ = ["MODELS", "OPTION", "VALUES", "NAMES", "CRASH_HINT", "NEW_STATE_BYTES
            "raw_model", "check", "TIMES", "times_of"]
 
 MODELS = ("old", "new")
-TIMES = ("sd", "draw")                     # what times= can name (core lazpy.11)
+TIMES = ("sd",)                            # what times= can name (core lazpy.11)
 OPTION = "citra_is_new_3ds"
 VALUES = {"old": "Old 3DS", "new": "New 3DS"}
 NAMES = {"old": "an Old 3DS", "new": "a New 3DS"}
@@ -34,8 +34,7 @@ def times_of(value: object) -> Tuple[str, ...]:
         return ()
     names = value.split(",") if isinstance(value, str) else []
     if not names or len(set(names)) < len(names) or not set(names) <= set(TIMES):
-        raise ArgumentError(f"times must be {', '.join(map(repr, TIMES))}, {','.join(TIMES)!r} (both, no space) "
-                            f"or None, not {value!r}")
+        raise ArgumentError(f"times must be {', '.join(map(repr, TIMES))} or None, not {value!r}")
     return tuple(name for name in TIMES if name in names)
 
 

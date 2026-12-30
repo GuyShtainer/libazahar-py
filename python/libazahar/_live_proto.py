@@ -48,8 +48,7 @@ def core_flags(text: str) -> str:
                        ("citra_lazpy_3dsx_memory", "--app-memory")):
         if word in text:                    # the core refused the option itself, before the program booted
             return f"{flag} needs core lazpy.10 or newer"
-    for word, flag in (("citra_lazpy_strict", "--strict"), ("citra_lazpy_sd_times", "--times sd"),
-                       ("citra_lazpy_draw_times", "--times draw")):
+    for word, flag in (("citra_lazpy_strict", "--strict"), ("citra_lazpy_sd_times", "--times sd")):
         if word in text:
             return f"{flag} needs core lazpy.11 or newer"
     for word, flag in (("home='hold'", "--home hold"), ("after_end='stay'", "--stay"), ("net=", "--net"),
