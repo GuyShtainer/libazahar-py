@@ -74,14 +74,12 @@ runs/p50	laz-5000: release 1.14.0, scripts and reports	2026-12-29	the release af
 runs/home-trial	laz-4900: local trial, scripts and logs	2026-12-29	the HOME fix is in a released core
 runs/p51	laz-4900: core faults for 1.15.0, red runs and scripts	2026-12-29	1.15.0 is public
 runs/p51/rel	laz-5200: release 1.15.0, scripts and staged files	2026-12-29	the release after 1.15.0 is public
-.claude/worktrees/rel51	laz-5200: the Mac release core and its build tree	2026-12-29	1.15.0 is public
 runs/p53	laz-5300: facts for the practice console, scripts and logs	2026-12-29	the release after 1.15.0 is public
 runs/d-pytest	test or example output, made again by each run	2026-12-29	never (made again)
 .claude/worktrees/53-l1	laz-5300: building lane L1	2026-12-29	its branch is taken in
 .claude/worktrees/53-l2	laz-5300: building lane L2	2026-12-29	its branch is taken in
 .claude/worktrees/53-l4	laz-5300: building lane L4	2026-12-29	its branch is taken in
 .claude/worktrees/53-int	laz-5300: the joined practice console	2026-12-29	it is merged into main
-.claude/worktrees/53-guide	laz-5300: the first half, tried by the console project	2026-12-29	1.16.0 is public
 .claude/worktrees/53-k1	laz-5300: core lane K1	2026-12-29	its patches are taken in
 .claude/worktrees/53-k2	laz-5300: core lane K2	2026-12-29	its patches are taken in
 .claude/worktrees/rel53	laz-5500: the Mac release core and its build tree	2026-12-30	1.16.0 is public

@@ -1,5 +1,5 @@
 # Skips the GitHub Windows runner's live job (pytest -m slow, LAZ_REQUIRE_EMULATOR=1, LAZ_LIVE_ROUTE=b,
-# LAZ_OPTIONAL_INPUTS="probe_app camnfc_app uds_app sdopen_app files_app old_core old4_core old6_core source_app") may show.
+# LAZ_OPTIONAL_INPUTS="probe_app camnfc_app uds_app sdopen_app files_app connect_app old_core old4_core old6_core source_app") may show.
 # Read by tools/skips_check.py --list winlive.
 # Format as fast.txt: <file>::<test name, no [params]> => <regex the skip message must match>; * matches any name.
 # Anything else that skips fails the check. Lines that never show up do no harm.
@@ -84,3 +84,9 @@ test_p53_lib_w2_live.py::test_c4_a_missing_title_and_the_end_without_stay => ^se
 test_p53_lib_w2_live.py::* => ^no LAN address
 test_p53_core1_net.py::* => ^needs LAZ_CORE \(a lazpy core\) and build/testapp-connect
 test_p53_review_live.py::* => ^Windows has no sd_read_only$
+# the released test app (1.0.0's bytes) has neither undef= nor abort= nor the suspend lines, and testapp-connect is not released
+test_p53_core2_stay.py::* => ^needs_core: .*testapp\.elf is missing .*LAZ_OPTIONAL_INPUTS names source_app
+test_p53_core2_home.py::test_a_held_home_stands_and_resumes => ^needs_core: .*testapp\.elf is missing .*LAZ_OPTIONAL_INPUTS names source_app
+test_p53_lib_w2_live.py::test_c7_set_net_on_the_loopback_server => ^needs_core: .*testapp-connect\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names connect_app
+test_p53_lib_w2_live.py::test_c7_net_loopback_refuses_the_lan => ^needs_core: .*testapp-connect\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names connect_app
+test_p53_core2_home.py::test_home_in_a_program_without_video_memory_runs_on => ^needs_core: .*testapp-files\.cia is missing .*LAZ_OPTIONAL_INPUTS names files_app

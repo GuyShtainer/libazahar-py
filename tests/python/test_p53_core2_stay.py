@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import pytest
 
+from conftest import need_source_app
 from libazahar import GuestError
 from test_p53_core2_events import CRASH, CRASHED, END, ENDED, RUNNING, START, ask, boot, events
 from test_p53_core2_events import raw_events  # noqa: F401
@@ -26,6 +27,8 @@ def reports(work) -> int:
 
 @pytest.mark.parametrize("control, kind, state, report", CASES, ids=[c[0] for c in CASES])
 def test_stay_stops_the_program_and_only_it(host_paths, workdir, control, kind, state, report):
+    if control.startswith(("undef", "abort")):
+        need_source_app()  # the released test app knows neither key
     with boot(host_paths, workdir, control + "\n", options=STAY) as emu:
         first = emu.run(120, stop_on_fault=control.startswith("abort"))
         got = events(emu)
@@ -50,6 +53,7 @@ def test_stay_stops_the_program_and_only_it(host_paths, workdir, control, kind, 
 
 def test_without_stay_a_crash_writes_one_report(host_paths, workdir):
     """The slice ends at the first exception: without it the report repeats to the slice's end, tens of megabytes."""
+    need_source_app()  # the released test app does not know undef=
     with boot(host_paths, workdir, "undef=60\n") as emu:
         with pytest.raises(GuestError):
             emu.run(120)

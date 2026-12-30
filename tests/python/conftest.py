@@ -72,6 +72,15 @@ def need_source_app(elf: Path | None = None, hook: str | None = None, start: str
     return path
 
 
+def need_connect_app() -> Path:
+    """``build/testapp-connect.3dsx`` (``make testapp-connect``), or the skip or failure of a missing input
+    (``connect_app`` in LAZ_OPTIONAL_INPUTS)."""
+    path = REPO / "build" / "testapp-connect.3dsx"
+    if not path.is_file():
+        _missing(path, "build the network test app (make testapp-connect)", "connect_app")
+    return path
+
+
 @pytest.fixture(scope="session")
 def host_lib() -> Path:
     """build/libazhost<suffix> (skip, or fail under LAZ_REQUIRE_EMULATOR=1, when it is not built)."""
