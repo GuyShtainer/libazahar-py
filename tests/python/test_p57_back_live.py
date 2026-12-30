@@ -156,6 +156,25 @@ def test_c3_step_into_an_earlier_frame(host_paths, lazpy_core, tmp_path: Path) -
         assert forward(emu, 40) == walked
 
 
+def test_c6_times_cpu_replays_the_same(host_paths, lazpy_core, tmp_path: Path) -> None:
+    """rewrite=1 writes its code anew every frame; with times=cpu a wait is fixed when code is translated. Every call
+    here checks its replay against the run, guest clock included."""
+    seed = tmp_path / "seed"
+    tl.write_control(seed, rewrite=1)
+    with Emulator(host_paths.app, tmp_path / "run", sd_seed=seed, core=lazpy_core, elf=ELF, fixed_ids=True,
+                  times="cpu", rewind=Rewind(every=EVERY, keep=8, debug=True)) as emu:
+        emu.run(100)
+        for _ in range(6):
+            emu.run(10)
+        emu.breakpoints.add(sym("origin_frame"))
+        assert emu.run(3).stopped_by == "breakpoint"
+        emu.breakpoints.remove(sym("origin_frame"))
+        assert emu.past.last("origin_rewrites").reason == "watchpoint"
+        assert [emu.past.step(n).reason for n in (1, 20, 20)] == ["step"] * 3
+        emu.breakpoints.add(sym("origin_use"))              # never runs: back over everything kept
+        assert emu.past.cont().reason == "history_start"
+
+
 def test_c1_live_past_last_cont_and_step(cli, seed) -> None:
     """The same three in a session and on the command line: the answers, the frame the recipe goes back to."""
     app, elf = REPO / "build" / "testapp.3dsx", need_source_app(ELF)

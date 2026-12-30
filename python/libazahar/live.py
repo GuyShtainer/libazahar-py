@@ -313,7 +313,7 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     if past and rewind_args is None:
         raise ArgumentError("past needs rewind: live start --rewind EVERY,KEEP,MB --past")
     if past:
-        _past.check_boot(times_of(times), {}, sd_links)
+        _past.check_boot({}, sd_links)
     if fixed_ids and state is not None:
         raise ArgumentError("--fixed-ids does not go with --state: the state has its own ids")
     if leave_links_out:

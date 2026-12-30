@@ -401,6 +401,8 @@ class Rewinder(_split.Cutter):
         try:
             self._load(point)
             emu._reapply_debug()
+            if "cpu" in emu._times:
+                _past.drop_translated(emu._debug_request, point.lists[0])
         finally:
             self.recorder.quiet = False
 

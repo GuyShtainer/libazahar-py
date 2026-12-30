@@ -83,7 +83,6 @@ def test_a10_without_debug_nothing_sent_changes(tmp_path):
 
 
 @pytest.mark.parametrize("kwargs, said", [
-    ({"times": "cpu"}, "waits are fixed when code is translated"),
     ({"options": {"citra_use_cpu_jit": "disabled"}}, "does not go with the interpreter"),
     ({"mic": "x.wav"}, "does not go with mic="),
 ])

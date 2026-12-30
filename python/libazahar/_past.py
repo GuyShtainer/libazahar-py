@@ -86,6 +86,14 @@ def _crash_data(raw: "_abi.Result") -> Optional[tuple]:
     return (raw.err_type.decode("utf-8", "replace"), raw.err_pc, raw.err_lr, raw.err_tid)
 
 
+def drop_translated(send: Callable[[str, tuple], Any], breaks: tuple) -> None:
+    """Have the core forget its translated code. ``times=cpu`` fixes a wait when code is translated, so a run and its
+    replays must forget at the same places. A breakpoint of the script's at DROP_AT is left alone."""
+    if DROP_AT not in breaks:
+        send("break", (_abi.AZH_DBG_ADD, DROP_AT))
+        send("break", (_abi.AZH_DBG_DEL, DROP_AT))
+
+
 class Recorder:
     """Stands between the Emulator and its worker and puts what changes the guest into the newest point's history."""
 
@@ -223,9 +231,8 @@ class Walk:
             self.send("break", (_abi.AZH_DBG_ADD, addr))
         for addr, (length, kind) in sorted(point.lists[1].items()):
             self.send("watch", (_abi.AZH_DBG_ADD, addr, length, kind))
-        if drop_code and DROP_AT not in point.lists[0]:
-            self.send("break", (_abi.AZH_DBG_ADD, DROP_AT))
-            self.send("break", (_abi.AZH_DBG_DEL, DROP_AT))
+        if drop_code or "cpu" in emu._times:    # as the run after the point's save did: Rewinder._start_from
+            drop_translated(self.send, point.lists[0])
         self.send("set_input", (point.held.as_record(_FRAME_IGNORED),))
         emu._held = point.held
         self.breaks, self.watches = set(point.lists[0]), dict(point.lists[1])
@@ -1112,11 +1119,8 @@ class Past:
         self._walk_to(r.ring.points.index(point), point.journal.ops, target)
 
 
-def check_boot(times: Tuple[str, ...], options: Any, sd_links: Any) -> None:
+def check_boot(options: Any, sd_links: Any) -> None:
     """What does not go with ``Rewind(debug=True)``: ArgumentError."""
-    if "cpu" in times:
-        raise ArgumentError("backwards debugging does not go with times=cpu: waits are fixed when code is translated, "
-                            "and a replay translates it again")
     pairs = dict(options.items() if hasattr(options, "items") else options or ())
     if pairs.get("citra_use_cpu_jit") == "disabled":
         raise ArgumentError("backwards debugging does not go with the interpreter (citra_use_cpu_jit=disabled): "
