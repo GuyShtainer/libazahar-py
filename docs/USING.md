@@ -2701,11 +2701,15 @@ with Emulator("app.3dsx", "runs/past", elf="app.elf", rewind=Rewind(every=120, d
 
 - **`changed()`** judges "changed" by the value at the end of each frame: a value written and written back inside one
   frame is no change. It finds the frame F of the last change, replays F with an exact write watch and reports the
-  writing instruction (`pc`, `function`, `thread`, `stack`) of the last hit. `hits` counts the writes in frame F (at most
-  64), and `sure` is True only for one write, at an exact instruction, whose value is still the value now. `by` is
-  `"store"`, `"script"` (your own `memory.write`), `"none"` (no change in what is kept; `frame` is the oldest frame
-  looked at) or `"unseen"`. `go=True` leaves the guest at that write and forgets what came after: as at any exact watch stop (section 12d), `pc` is
+  writing instruction (`pc`, `function`, `thread`, `stack`) of the last hit. `hits` counts the writes in frame F (past
+  64 the `stack` is empty), and `sure` is True only for one write, at an exact instruction, that left the bytes seen at
+  the end of the frame and seen now; `note` says why it is not. `by` is `"store"`, `"script"` (your own `memory.write`
+  changed those bytes), `"none"` (no change in what is kept, `frame` is the oldest frame looked at; or a change inside
+  the open frame you stand in: `note` says which) or `"unseen"`. `go=True` leaves the guest at that write and forgets what came after: as at any exact watch stop (section 12d), `pc` is
   the storing instruction and the registers are as before it, but the memory already holds the new value.
+  A write made by your own `step()` is found too; `go=True` then leaves the guest just after that step.
+- **Your own watchpoints** stay set. One over the asked bytes must have the same address, length and kind `"w"`, else
+  `changed()` refuses (`StateError`): its hits could not be told from the writes.
 - **Ways of writing that are not seen** (`by="unseen"`): a system call of another process, a file or socket read done
   later, a second address of the same memory, the GPU and the DSP. A system call of the writing thread is put down to
   that thread, and an exclusive store (`LDREX`/`STREX`) is reported after the instruction: both are never `sure`.
@@ -2716,7 +2720,16 @@ with Emulator("app.3dsx", "runs/past", elf="app.elf", rewind=Rewind(every=120, d
   `back()` work from there. `debug=True` also sets `exact_watch=True`, whatever was given for both.
 - **How far back:** to the oldest point kept (`rewind_range`), and never past a break of section 12n: your own
   `load_state`, `reset`, injected code, an SD file changed between runs. The error says why. `step` and `set_reg`, which
-  end plain rewind's reach, are part of the history here.
+  end plain rewind's reach, are part of the history here. The questions also stop at a jump to another title (the core
+  refuses the older title's state), and are refused where there is no way back to the present: history broken and the
+  guest at a stop, after a crash or with injected code.
+- **A read-only card** (`sd_read_only(True)`): no point is saved (a point is loaded as soon as it is saved) and the
+  questions are refused; call `sd_read_only(False)` first. Points are saved again afterwards.
+- **What a question can change.** A point saved to ask from runs the frames a save has to drain, as `save_state` does
+  (a live recipe does not hold them), and may make the ring one point larger than `keep` and `max_mb` until the next
+  one. A `calls` log that is on and `emu.cover` marks also get the rows of the replays: switch them off first. An app
+  that has local wireless open by itself loses it at every point. An interrupted question (Ctrl-C) is not put back:
+  `reboot()`.
 - **The check.** Every replay is compared with the run: busy time and guest clock every 10 frames and at each stop, and at
   the end of each stretch a fingerprint of the guest memory, the registers of every thread and the clock. A replay that
   went another way raises `StateError` ("the replay went another way between frame A and B: ...") after one more try;

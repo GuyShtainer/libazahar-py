@@ -76,6 +76,9 @@ FREEZE_CAVEAT = ("a freeze is carried over a reset or load-state: its address mu
                  "else the replay stops with an error")
 STEMS_CAVEAT = "stems ran here: what its passes wrote to the SD card stays, and the replay does not run them"
 MOTION_FIELDS = ("accel_x", "accel_y", "accel_z", "gyro_x", "gyro_y", "gyro_z")
+# what a --past session adds to its recipe
+PAST_CAVEAT = ("each rewind point of this session was loaded as soon as it was saved; a replay without --past "
+               "saves none, so sound data and the last bytes made from it may differ")
 GYRO_CAVEAT = ("the gyro replays only roughly (the core scales it by wall-clock frame time): compare gyro lines by sign, "
                "accel lines exactly (USING section 6b)")
 FIXED_INPUT_CAVEAT = ("the console ID, MAC and random bytes differ in a fresh folder, so a replay can differ "
@@ -537,6 +540,7 @@ class Holder:
                   *[f"# sd-link: {s}={r}" for s, r in links],
                   *(["# fixed-ids: on"] if cfg.get("fixed_ids") else []),
                   *(["# after-end: stay"] if cfg.get("stay") or cfg.get("past") else []),
+                  *([f"# caveat: {PAST_CAVEAT}"] if cfg.get("past") else []),
                   *(["# home: hold"] if cfg.get("home") == "hold" else []),
                   *([f"# net: {cfg['net']}"] if cfg.get("net") else []),
                   *([f"# app-memory: {cfg['app_memory']}"] if cfg.get("app_memory") else []),
@@ -2007,7 +2011,7 @@ class Holder:
                                                              "pc_exact")})
             else:
                 self.emu.past.stop(args.get("n", 1))
-        except StateError:
+        except LibAzaharError:
             if not self.emu.closed and self.emu.frame_total != was:      # the replay went another way: we moved
                 self._back_ended_early(max(0, self.emu.frame_total - base))
             raise

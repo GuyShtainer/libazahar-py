@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
-from . import _abi, _past, _split
+from . import _abi, _inject, _past, _split
 from ._client import Wait
 from ._journal import Journal, Point, Poke, Ring, pieces
 from .errors import (ArgumentError, HostCrashed, HostError, HostTimeout, LibAzaharError, NeedsLazpyCore,
@@ -56,7 +56,8 @@ _UNSET = {("slider",): (-1,), ("steps",): (-1, -1), ("voice_mask",): (0,), ("tex
 class Rewind:
     """What ``Emulator(rewind=...)`` keeps: a point every ``every`` frames (10..100,000), at most ``keep`` points
     (1..1000) and ``max_mb`` MiB of them (1..1,000,000; the newest point stays even when it is larger alone). With
-    ``keep=1`` nothing can be reached right after a point is saved.
+    ``keep=1`` nothing can be reached right after a point is saved. ``debug=True`` also keeps the history of what
+    was sent to the guest, for ``emu.past`` (docs/USING.md 12x).
     ArgumentError for a value outside its range or one that is not an integer."""
 
     every: int = 600
@@ -339,10 +340,13 @@ class Rewinder(_split.Cutter):
             self._drop(self.ring.clear())
 
     # ---- saving a point ----
-    def _save(self, frame: int) -> None:
+    def _save(self, frame: int, asked: bool = False) -> None:
+        """Save a point. ``asked``: for a question about the past, which may not cost an older point."""
         emu = self._emu
         if emu._injections:                 # the state would hold the injected code
             return
+        if self.recorder is not None and _inject.card_is_read_only(emu._workdir):
+            return                          # a point is loaded as soon as it is saved, and that load would fail
         path = self._folder / f"point-{self._number}"
         self._number += 1
         began = time.monotonic()
@@ -373,7 +377,10 @@ class Rewinder(_split.Cutter):
         point = Point(path, info.frame_total, size, _file_bytes(Path(f"{path}.sd")), dict(self._pictures),
                       Journal(info.frame_total), dict(self._values), emu._title_now)
         self.ring.add_point(point)
-        self._drop(self.ring.evict(self.options.keep, self.options.max_mb * MB))
+        keep, room = self.options.keep, self.options.max_mb * MB
+        if asked:                           # one more than the caps; the next point of a run drops down again
+            keep, room = keep + 1, room + point.bytes
+        self._drop(self.ring.evict(keep, room))
         if self.recorder is not None:
             self._start_from(point)
         self._wanted = False
@@ -398,7 +405,10 @@ class Rewinder(_split.Cutter):
 
     def _lists(self) -> Tuple[tuple, dict]:
         emu = self._emu
-        return (tuple(emu.breakpoints), dict(emu.watchpoints._entries))
+        from .debug import _KINDS
+
+        watches = {addr: (length, _KINDS[kind]) for addr, (length, kind) in emu.watchpoints._entries.items()}
+        return (tuple(emu.breakpoints), watches)
 
     def _enter(self, point: Point) -> None:
         """Load the point and set the pictures and controls it had."""
@@ -420,7 +430,7 @@ class Rewinder(_split.Cutter):
 
     def _here(self) -> Optional[Point]:
         """A point that holds the guest as it is now, saved when there is none; None when none can be saved (inside an
-        open frame, at a stop, after a crash) or when saving it would drop the only older one."""
+        open frame, at a stop, after a crash, with a read-only card) or with ``keep=1``."""
         emu = self._emu
         newest = self.ring.points[-1] if self.ring.points else None
         frame = emu.frame_total
@@ -428,7 +438,7 @@ class Rewinder(_split.Cutter):
                 and newest.journal.broken_at is None:
             return newest
         if emu._stop is None and not emu._crashed and self.options.keep > 1 and self._ran:
-            self._save(frame)
+            self._save(frame, asked=True)
             if self.ring.points and self.ring.points[-1] is not newest and self.ring.points[-1].frame == frame:
                 return self.ring.points[-1]
         if not self.ring.points:
@@ -456,21 +466,16 @@ class Rewinder(_split.Cutter):
                     watches.pop(addr, None)
                 else:
                     watches.clear()
-        want_breaks, want_watches = self._lists()
-        from .debug import _KINDS
-
-        have = {addr: (length, kind if isinstance(kind, int) else _KINDS[kind])
-                for addr, (length, kind) in watches.items()}
-        want = {addr: (length, _KINDS[kind]) for addr, (length, kind) in want_watches.items()}
+        want_breaks, want = self._lists()
         for addr in sorted(breaks - set(want_breaks)):
             send("break", (_abi.AZH_DBG_DEL, addr))
-        for addr, (length, kind) in sorted(have.items()):
+        for addr, (length, kind) in sorted(watches.items()):
             if want.get(addr) != (length, kind):
                 send("watch", (_abi.AZH_DBG_DEL, addr, length, kind))
         for addr in sorted(set(want_breaks) - breaks):
             send("break", (_abi.AZH_DBG_ADD, addr))
         for addr, (length, kind) in sorted(want.items()):
-            if have.get(addr) != (length, kind):
+            if watches.get(addr) != (length, kind):
                 send("watch", (_abi.AZH_DBG_ADD, addr, length, kind))
 
     def _truncate(self, index: int, frame: int, ops: list) -> None:

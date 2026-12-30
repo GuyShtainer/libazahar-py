@@ -3,6 +3,8 @@
 and stop with the other verbs' exit codes (key origin=F of the test app)."""
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from conftest import need_source_app
@@ -45,5 +47,7 @@ def test_a9_past_in_a_live_session_after_a_crash(cli, seed):
         assert code == 0 and reply["stale"] and reply["frame"] == reply["found"]["frame"] - 1, reply
         code, again, _ = cli("live", "continue", "p1", "30")
         assert code == 11 and again["stopped_by"] == "app_crashed", again
+        code, recipe, _ = cli("live", "recipe", "p1")                  # it says how a --past session differs
+        assert code == 0 and "each rewind point of this session was loaded" in json.dumps(recipe), recipe
     finally:
         assert cli("live", "stop", "p1")[0] == 0
