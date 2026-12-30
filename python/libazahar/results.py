@@ -106,6 +106,7 @@ class PastFault:
     pc: int
     function: Optional[str] = None
     pc_exact: bool = False
+    note: str = ""                          # set when ``go=True`` did not move the guest
 
 
 @dataclass(frozen=True)

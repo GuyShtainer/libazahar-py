@@ -143,7 +143,7 @@ class Counted(Walk):
     # ---- counting ----
     def _restart(self) -> None:
         super()._restart()
-        self._seen, self._halted = 0, None  # the hits are numbered from one again
+        self._seen = 0      # the hits are numbered from one again; the core keeps the row of a stopped instruction
 
     def _aim(self) -> None:
         assert self.running is not None
@@ -223,8 +223,9 @@ class Counted(Walk):
         if self._halted is None:
             return
         old, index, piece, exact = self._halted
-        rows = self.rows(old[0])
-        if not rows or rows[0][0] != old[0] or rows[0] == old:
+        rows = self.send("past_read", (_abi.AZH_PAST_HITS, 0, 1))    # first 0: the repeated instruction's row
+        same = rows and rows[0][:2] == old[:2] and rows[0][3:8] == old[3:8]      # all but where and how many bytes
+        if not same or rows[0] == old:
             return
         for matcher in self.matchers:
             if matcher.takes(rows[0]):

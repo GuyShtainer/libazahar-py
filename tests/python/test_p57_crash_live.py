@@ -57,4 +57,5 @@ def test_a7_fault_names_the_frame_the_address_and_the_load(host_paths, lazpy_cor
         assert (fault.frame, fault.addr, fault.kind, fault.size) == (frame, BAD, "load", 4), fault
         assert fault.function.startswith("origin_use"), fault
         assert fault.pc_exact is emu.past._r.recorder.counts(), fault     # exact with a core that counts (lazpy.13)
+        assert not fault.pc_exact or fault.pc == emu._address("origin_use") + 8, fault     # the ldr that fails
         assert emu.frame_total == frame

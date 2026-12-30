@@ -971,7 +971,10 @@ class Past:
         fault, walk, ops = answer
         found = walk.first_fault if counting else None
         if found is None or not found.number:       # not counted, or made by a single step of the script's
-            return fault
+            if work is None:
+                return fault
+            return replace(fault, note="go=True did not move the guest: the access was not counted, or a single step "
+                                       "of yours made it")
         fault = replace(fault, pc=found.pc, function=self._r._emu._place(found.pc), pc_exact=found.exact)
         if work is not None:
             # to stand before the instruction: its own hit as a breakpoint's, met just before the access's

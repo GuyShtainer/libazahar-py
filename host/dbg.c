@@ -346,9 +346,8 @@ int azh_past_read(uint32_t what, uint64_t first, uint64_t *out, uint32_t max_row
     if (rc != AZH_OK) {
         return rc;
     }
-    if (out == NULL || rows == NULL || max_rows == 0 || what > AZH_PAST_SLICES ||
-        (what == AZH_PAST_HITS && first == 0)) {
-        return azh_fail(AZH_E_ARG, "azh_past_read: what, first (hits count from 1), out, max_rows or rows is wrong");
+    if (out == NULL || rows == NULL || max_rows == 0 || what > AZH_PAST_SLICES) {
+        return azh_fail(AZH_E_ARG, "azh_past_read: what, out, max_rows or rows is wrong");
     }
     n = core_past_read(what, first, out, max_rows);
     if (n == -6) {

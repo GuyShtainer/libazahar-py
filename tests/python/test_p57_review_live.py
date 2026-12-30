@@ -133,6 +133,19 @@ def test_fault_is_the_first_bad_load_of_its_frame(host_paths, lazpy_core, tmp_pa
         assert (emu.regs().pc, value(emu, sym("origin_miss_at"))) == (found.pc, 1)
 
 
+def test_fault_says_that_go_did_not_move_it(host_paths, lazpy_core, tmp_path: Path, monkeypatch) -> None:
+    """An access the walk met but did not count (forced here) is named, and the guest cannot be taken before it."""
+    with boot(host_paths, lazpy_core, tmp_path, 100, misses=126) as emu:
+        keep = _reverse.Counted._keep
+        monkeypatch.setattr(_reverse.Counted, "_keep",
+                            lambda self, found: None if found.matcher.cls == "f" else keep(self, found))
+        emu.run(30)
+        stood = (emu.frame_total, emu.cycles)
+        found = emu.past.fault(go=True)
+        assert found is not None and "did not move" in getattr(found, "note", ""), found
+        assert (emu.frame_total, emu.cycles) == stood
+
+
 def test_last_that_finds_nothing_keeps_the_guest_and_the_past(host_paths, lazpy_core, tmp_path: Path) -> None:
     with boot(host_paths, lazpy_core, tmp_path, 100) as emu:
         emu.run(30)
@@ -247,3 +260,65 @@ def test_a_random_walk_lands_where_a_count_of_its_places_says(host_paths, lazpy_
             want = max((at[0] - (0 if k < at[1] else 1), k) for k in asked)
             assert (place.frame, places.index(place.addr)) == want, (turn, op, asked, at, place)
             at = want
+
+
+def test_a_stop_leaves_a_word_its_instruction_did_not_write(host_paths, lazpy_core, tmp_path: Path) -> None:
+    """One watch of two words. In one turn the first is written through a second mapping (not seen), then the second
+    directly: the stop at that store puts its own bytes back, not the whole range."""
+    at = sym("origin_frame") + 0x2BC                # the stmia of the pair, run once
+    code = [0xE5912018, 0xE3A0340E, 0xE5835000, 0xE5825004]  # ldr r2,[r1,#24]; mov r3,#0x0e000000; 2 stores of r5
+    with boot(host_paths, lazpy_core, tmp_path, 100, origin=146) as emu:
+        assert value(emu, at) == 0xE880000C, hex(value(emu, at))
+        emu.memory.write(at, b"".join(word(c) for c in code))
+        emu.run(48)
+        mirrored = value(emu, sym("origin_mirrored"))
+        words = lambda: (value(emu, mirrored), value(emu, mirrored + 4))
+        now = words()
+        assert now[0] == now[1] != 0x11110000 + 138
+        emu.watchpoints.add(mirrored, 8, "w")
+        assert emu.past.cont().reason == "watchpoint"
+        assert words() == (now[0], 0)               # the mirrored store has run, the stopped one has not
+        emu.watchpoints.clear()
+        emu.run(2)
+        assert words() == now
+
+
+def test_the_other_word_is_known_after_going_back_and_on(host_paths, lazpy_core, tmp_path: Path) -> None:
+    """No watch of the script's: the stop inside the STM is a question's own, and the counting starts anew before the
+    rest of that instruction runs."""
+    pair, thrice = sym("origin_pair"), sym("origin_thrice")
+    with boot(host_paths, lazpy_core, tmp_path, 100, origin=130) as emu:
+        emu.run(29)
+        emu.past.last(pair, go=True)
+        run_to(emu, 129)
+        emu.past.last(thrice, go=True)
+        found = emu.past.last(pair + 4, go=False)
+        assert (found.reason, found.frame) == ("watchpoint", 127)
+
+
+def test_the_other_word_is_known_with_a_watch_on_the_first(host_paths, lazpy_core, tmp_path: Path) -> None:
+    pair, thrice = sym("origin_pair"), sym("origin_thrice")
+    with boot(host_paths, lazpy_core, tmp_path, 100, origin=130) as emu:
+        emu.run(10)
+        emu.watchpoints.add(pair, 4, "w")
+        assert emu.run(40).stopped_by == "watchpoint"
+        emu.run(3)
+        emu.past.last(thrice, go=True)
+        found = emu.past.last(pair + 4, go=False)
+        assert (found.reason, found.frame) == ("watchpoint", 127)
+
+
+def test_an_older_writer_is_not_named_for_the_other_word(host_paths, lazpy_core, tmp_path: Path) -> None:
+    """Frame 124 writes the second word too: that older write must not be the answer for frame 127's."""
+    pair, thrice = sym("origin_pair"), sym("origin_thrice")
+    at = sym("origin_frame") + 0x12C
+    with boot(host_paths, lazpy_core, tmp_path, 100, origin=130) as emu:
+        assert value(emu, at) == 0xE2832024, hex(value(emu, at))
+        emu.memory.write(at, word(0xE5835030) + word(0xEAFFFFBA))       # frame 124: str r5,[pair+4]
+        emu.run(10)
+        emu.watchpoints.add(pair, 4, "w")
+        assert emu.run(40).stopped_by == "watchpoint"
+        emu.run(3)
+        emu.past.last(thrice, go=True)
+        found = emu.past.last(pair + 4, go=False)
+        assert (found.reason, found.frame) == ("watchpoint", 127)

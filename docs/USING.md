@@ -2771,7 +2771,8 @@ with Emulator("app.3dsx", "runs/past", elf="app.elf", rewind=Rewind(every=120, d
   `sure`.
 - **`fault()`** gives frame, address, kind (`load` or `store`), size and `pc`. With core lazpy.13 and `exact_watch`
   (set by `debug=True`) `pc` is the failing instruction (`pc_exact` True) and `go=True` leaves the guest just before
-  it; with an older core it is the start of the block of code.
+  it; with an older core it is the start of the block of code. `go=True` needs lazpy.13. When the access was not counted,
+  nothing moves and `note` says so. An access that a single `step()` of your own made is not seen by `fault()`.
 - **`stop(n)`** undoes a step taken too far; after a crash it is your last stop before it.
 - **After a crash** the run returns `app_crashed` (`debug=True` sets `after_end="stay"`), and all of the above and
   `back()` work from there. `debug=True` also sets `exact_watch=True`, whatever was given for both.
