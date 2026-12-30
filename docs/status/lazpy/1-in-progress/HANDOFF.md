@@ -12,7 +12,8 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 | laz-5700 lane L2, STOPPED 16:42 (same reason), only just begun: an uncommitted edit of python/libazahar/_worker.py; core runs/p57/57-l2/lazpy13-frozen-interface.dylib; brief runs/p57/briefs/L2.md | branch 57-l2 | af8616c0e66dcd7f5 | Guy says the Mac is free |
 | laz-5800: the first trial of the faster drawing count, branch 58-v, brief runs/p58/briefs/V.md, plan runs/p58/phase-58.md | PC, D:/lazpy/p8/p58-v | a4cba39065f4a24e3 | runs/p58/report-v.md says go or no; a cap of 128 or 100 triangles is mine to judge, below that Guy is asked |
 | laz-500: GPU load, first half: texture changes per frame in `speed`, branch 58-g from 57-l1, brief runs/p58/briefs/G.md, plan runs/p58/phase-58-load.md | PC, D:/lazpy/p8/p58-g | a30c024bdae79ff61 | runs/p58/report-g.md is whole; then a look at the change by main, and it joins after 1.18.0 |
-| laz-6000: the one opus review, text only, of the plan of the four chosen features (runs/p60/phase-60.md), brief runs/p60/briefs/R.md | runs/p60 | a80b72bde7fb37318 | runs/p60/review.md is whole; then an opus revision; lane A (runs/p60/briefs/A.md, PC only) starts as soon as its own verdict allows |
+| laz-6000 lane A: both screens into the caller's buffer and a loop at real speed, branch 60-a from 57-l1 (0614ea5e), brief runs/p60/briefs/A.md with the review's changes at its end | PC, D:/lazpy/p8/p60-a | abb89213e2cbed8d2 | runs/p60/report-a.md is whole; then a look at the change by main; it joins after 1.18.0, with 58-g |
+| laz-6000: the planner corrects features 2 to 4 after the review (runs/p60/review.md, 8 blockers), text only, and writes the brief of the trial T (time per function) | runs/p60 | ab3bbdf7615939885 | the plan answers every finding and briefs/T.md is whole; then T runs on the PC (sonnet) |
 
 ## Next steps, in order
 1. laz-5500, after again.sh (background job of main; log runs/p53/rel/after-push.run; it makes the pins commit): fill nothing by hand, `push.sh p2`, test-linux and test-windows green on HEAD, installs.sh (Mac and PC), part 2 of the legal audit (runs/p53/audit.md, "Still to audit"), ci-gate.sh, final.sh.
@@ -21,7 +22,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 3. laz-5600: plan docs/plans/phase-56.md. 1.18.0 = branch 57-l1 (56-l plus backwards debugging part 1), kept out of 54-int until 1.17.0 is out. At the release: AGENTS.md and examples/README.md name past.changed and past.py, the golden log is recorded from the merged tree's test app (LAZ_P11_GOLDEN_RECORD=1), release-legal-audit.
 4. laz-5700: plan docs/plans/phase-57.md; part 1 has its opus GO (b2317ff8; test fixes 0614ea5e) and ships in 1.18.0; the full suite ran on Windows and Linux (runs/p57/report-x64.md), the Windows boot crash is not reproduced (see laz-5600). K (patch 0074, lazpy.13) and L2 run now; then K and L2 are joined, the x64 parts of both run on the PC, one opus as-built review, lazpy.13 is frozen. L2 = (step and run back, GDB).
 5. laz-4300: rebuild the wheel from the 1.15.0 tag, a clean legal audit, then the accounts, TestPyPI, PyPI.
-6. laz-6000: four features Guy chose (plan written, in review, row above); part 1 can be built on the PC.
+6. laz-6000: four features Guy chose (rows above); part 1 can be built on the PC.
 
 ## Waiting on Guy (only what blocks a step above)
 - PyPI and TestPyPI accounts and a few GitHub clicks, about 15 minutes; holds back only pip install; Guy: "After 1.16.0 is out", the legal audit first. Steps: docs/plans/phase-43.md section 4, sent with the RealSteps skill.
