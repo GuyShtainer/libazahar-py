@@ -45,8 +45,8 @@ def test_a_crash_of_the_worker_is_named_with_its_place(tmp_path, host_lib, op, a
     frame = error.detail.splitlines()[-1]
     if sys.platform == "darwin":
         assert " 0x" in frame and ("memset" if op == "poke" else "kill") in frame
-    else:                                           # glibc: library(name+offset) [address]; its memset has no public name
-        assert re.search(r"libc\S*\(%s\+0x[0-9a-f]+\) \[0x[0-9a-f]+\]" % ("" if op == "poke" else "kill"), frame), frame
+    else:                                           # glibc: library(name+offset)[address], newer ones with a space between; its memset has no public name
+        assert re.search(r"libc\S*\(%s\+0x[0-9a-f]+\) ?\[0x[0-9a-f]+\]" % ("" if op == "poke" else "kill"), frame), frame
     assert "File " in (tmp_path / "worker.err").read_text(errors="replace")          # faulthandler's traceback too
 
 
