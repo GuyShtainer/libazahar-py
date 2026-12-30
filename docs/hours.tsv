@@ -1114,3 +1114,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-30	backwards debugging: fix round read, re-check started; waits	phase-57	main	opus	main	build	15:38	15:55	0.30	date
 2026-12-30	backwards debugging: re-check of the fix round	phase-57	a7526ea71e4a31bde	opus	review	process	15:53	15:56	0.05	duration
 2026-12-30	backwards debugging: last blocker (step) fixed and tested	phase-57	main	opus	main	build	15:57	16:01	0.07	date
+2026-12-30	backwards debugging: second look at the last blocker	phase-57	a7526ea71e4a31bde	opus	review	process	16:01	16:02	0.01	duration
+2026-12-30	backwards debugging: two smaller points fixed, full suite started on the PC	phase-57	main	opus	main	build	16:02	16:04	0.03	date
