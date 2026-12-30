@@ -83,6 +83,6 @@ def test_a_users_watchpoint_and_a_step_over_the_store(host_paths, lazpy_core, wo
         emu.run(170 - emu.frame_total)
         stepped = emu.past.changed("watch_word")
         print(stepped)
-        assert (stepped.by, stepped.sure, stepped.pc, stepped.frame) == ("store", True, pc, found.frame), stepped
+        assert (stepped.by, stepped.sure, stepped.pc, stepped.frame) == ("store", False, pc, found.frame), stepped
         emu.past.changed("watch_word", go=True)
         assert emu.regs().pc == pc + 4 and emu.memory.u32(word) == STORED

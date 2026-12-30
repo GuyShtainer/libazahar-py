@@ -346,6 +346,7 @@ class Rewinder(_split.Cutter):
         if emu._injections:                 # the state would hold the injected code
             return
         if self.recorder is not None and _inject.card_is_read_only(emu._workdir):
+            self._last = frame              # try again a whole gap later: a point that stays due cuts every run
             return                          # a point is loaded as soon as it is saved, and that load would fail
         path = self._folder / f"point-{self._number}"
         self._number += 1

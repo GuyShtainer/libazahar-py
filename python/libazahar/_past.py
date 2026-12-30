@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 
 NOTE_EVERY = 10             # frames between two notes of the guest clock and the busy counts
 MB = 1 << 20
-MAX_HITS = 64               # the most writes of one frame that are counted
+MAX_HITS = 64               # the most writes of one frame that get a stack
 DROP_AT = 0x100000          # a breakpoint set and removed here drops the translated code
 _FRAME_IGNORED = 0          # the frame word of a set_input record, which the host does not read
 _DEBUG_STOPS = (_abi.AZH_STOP_BREAKPOINT, _abi.AZH_STOP_WATCHPOINT, _abi.AZH_STOP_THREAD_SWITCH)
@@ -262,8 +262,9 @@ class Walk:
         return theirs == watch.args[2:]
 
     def _step(self, entry: Entry) -> None:
-        """A step again. While a value is watched it is sent one instruction at a time, and a change of the value is
-        a write of that instruction: a watch hit inside a step would end it early."""
+        """A step again. While a value is watched it is sent one instruction at a time and the value is compared after
+        each: a watch hit inside a step would end it early. Other cores and timed events run during a step too, so such
+        a hit is never exact."""
         emu, watch = self.emu, self.watch
         count = entry.args[0]
         start = emu.frame_total
@@ -274,7 +275,7 @@ class Walk:
             count = 1
         before = None if watch is None else self._bytes()
         for k in range(1, entry.args[0] + 1 if watch is not None else 2):
-            pc = None if watch is None else (emu._stop.pc if emu._stop is not None else emu.regs().pc)
+            regs = None if watch is None else emu.regs()        # before the step: the script may have moved the pc
             frame = emu.frame_total + 1
             raw = _raw_of(self.send("step", (count,))[0])
             emu._stop, emu._open_frame = emu._stop_info(raw), raw.frame_open
@@ -282,7 +283,8 @@ class Walk:
                 after = self._bytes()
                 if after != before and frame >= watch.frame:
                     self.running = (entry, k)
-                    self._found(raw, pc, True, raw.stop_tid, step=k)
+                    own = raw.stop_reason == _abi.AZH_STOP_WATCHPOINT       # the script's own watch met the write
+                    self._found(raw, raw.stop_pc if own else regs.pc, False, raw.stop_tid if own else regs.tid, step=k)
                 before = after
                 if raw.stop_reason != _abi.AZH_STOP_FRAMES:
                     break
@@ -742,7 +744,9 @@ class Past:
         notes = []
         if count > 1:
             notes.append(f"one of {count} writes in frame {frame}")
-        if not hit["exact"]:
+        if hit["step"]:
+            notes.append("changed during your own step(): by this instruction, or by another thread or a device meanwhile")
+        elif not hit["exact"]:
             notes.append("an exclusive store or a system call of this thread")
         if hit["bytes"] != new:
             notes.append("another write came after it that is not seen")

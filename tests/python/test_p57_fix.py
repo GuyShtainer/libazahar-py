@@ -22,6 +22,7 @@ class Client(DebugClient):
 
     writes, late, hit, step_stores, broke = 1, None, 0, False, 0
     _crash = None
+    pc, after_step = 0x200, 1           # where the stopped thread stands; the thread that is current after a step
 
     def __init__(self, sd):
         super().__init__(sd)
@@ -49,11 +50,18 @@ class Client(DebugClient):
         if op == "read":
             value = self.late if done >= FRAME and self.late is not None else self.writes if done >= FRAME else self.hit
             return "ok", bytes([value]) * args[1]
+        if op == "set_reg":
+            self.pc = args[-1]
+        if op == "regs":
+            words = [0] * 84
+            words[15], words[83] = self.pc, 1
+            return "ok", tuple(words)
         if op == "step":
             self.requests.append((op, args))
             if self.step_stores and done == FRAME - 1:
                 self.hit = self.writes
-            return "ok", (bytes(_abi.Result(stop_pc=0x200, stop_tid=1, frame_open=1)), args[0])
+            return "ok", (bytes(_abi.Result(stop_reason=_abi.AZH_STOP_THREAD_SWITCH, stop_pc=0x7700, stop_tid=self.after_step,
+                                             frame_open=1)), args[0])
         if op == "run":
             frames = _abi.Batch.from_buffer_copy(args[1]).frames
             if ADDR in self.watches and done < FRAME <= done + frames and self.hit < self.writes and not self.step_stores:
@@ -116,7 +124,22 @@ def test_a_write_by_the_scripts_own_step_is_seen(make):
     emu.step()
     emu.run(3)
     change = emu.past.changed(ADDR)
-    assert (change.by, change.frame, change.sure, change.hits) == ("store", FRAME, True, 1), change
+    assert (change.by, change.frame, change.hits, change.pc) == ("store", FRAME, 1, 0x200), change
+    assert not change.sure and "your own step()" in change.note, change         # another core writes during a step too
+
+
+def test_a_step_is_named_by_the_thread_and_place_it_started_from(make):
+    emu, client = make()
+    client.step_stores, client.after_step = True, 5     # the step blocks: another thread is current after it
+    emu.run(1)
+    emu.run(5)
+    stop_in(emu, client, 1)
+    emu.set_reg(15, 0x900)
+    emu.step()
+    emu.run(3)
+    client.pc = 0x200                                   # the replay sets it again
+    change = emu.past.changed(ADDR)
+    assert (change.pc, change.thread, change.sure) == (0x900, 1, False), change
 
 
 def test_the_scripts_write_elsewhere_is_not_the_answer(make):
