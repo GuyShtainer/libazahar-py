@@ -3,7 +3,8 @@ Modified by libazahar-py, 2026. GPLv2 or later, as Azahar (the dynarmic parts 0B
 Counted debugger hits and numbered time slices, for going backwards. While counting is on, a listed breakpoint and a
 watched access do not stop: each is counted and noted in a ring (kind, address, pc, thread, core, slice), and the run
 stops at the N-th hit, or at slice S after T ticks of it. One instruction or system call is one hit. A stop at a
-watched write whose instruction could be restored leaves the watched bytes as they were before it. Unmapped loads and
+watched write whose instruction could be restored leaves the watched ranges it wrote as they were before it. A row
+says every listed byte of its instruction, also the words a stopped instruction reaches when it is run again. Unmapped loads and
 stores are hits too, with the exact pc. Every slice of every core is numbered and noted with its thread and ticks.
 
 A breakpoint is counted through a read of one reserved address, which costs no guest cycle and does not end the block,
@@ -261,7 +262,7 @@ emitted and nothing is kept. New exports lazpy_past_set and lazpy_past_read; no 
  
 +// patch 0074: the rows and the copy of the watched ranges. Static, so counting allocates nothing.
 +struct PastHit {
-+    uint64_t number, kind, addr, pc, tid, core, flags, slice;
++    uint64_t number, kind, addr, pc, tid, core, flags, slice, size;
 +};
 +struct PastSliceRow {
 +    uint64_t number, tid, core, ticks;
@@ -284,7 +285,7 @@ emitted and nothing is kept. New exports lazpy_past_set and lazpy_past_read; no 
      ClearCaches();
  }
  
-@@ -101,36 +118,115 @@
+@@ -101,36 +118,121 @@
      return false;
  }
  
@@ -301,9 +302,10 @@ emitted and nothing is kept. New exports lazpy_past_set and lazpy_past_read; no 
 +    return p.slices == 0 ? 0 : p.slices - 1;
 +}
 +
-+static uint64_t PastCount(uint32_t kind, uint32_t addr, uint32_t pc, uint32_t tid, uint32_t core, uint32_t flags) {
++static uint64_t PastCount(uint32_t kind, uint32_t addr, uint32_t size, uint32_t pc, uint32_t tid, uint32_t core,
++                          uint32_t flags) {
 +    const uint64_t n = ++p.hits;
-+    past_hits[(n - 1) % PastHitRows] = {n, kind, addr, pc, tid, core, flags, PastSliceNow()};
++    past_hits[(n - 1) % PastHitRows] = {n, kind, addr, pc, tid, core, flags, PastSliceNow(), size};
 +    return n;
 +}
 +
@@ -322,7 +324,7 @@ emitted and nothing is kept. New exports lazpy_past_set and lazpy_past_read; no 
 -    if (g.mute && static_cast<int>(core_id) == g.mute_core) {
 -        return; // the one muted re-run of the access that stopped us (exact route)
 +    const uint32_t tid = CurrentTid(core_id);
-+    const uint64_t n = PastCount(PastKindBreakpoint, pc, pc, tid, core_id, PastExact);
++    const uint64_t n = PastCount(PastKindBreakpoint, pc, 0, pc, tid, core_id, PastExact);
 +    if (n != p.stop_hit) {
 +        return;
      }
@@ -362,10 +364,15 @@ emitted and nothing is kept. New exports lazpy_past_set and lazpy_past_read; no 
 +    }
 +}
 +
-+/// Copies the watched ranges out of guest memory, or (`restore`) back into it, a page at a time.
-+static void PastCopyWatched(bool restore) {
++/// Copies the watched ranges out of guest memory, or (`restore`) back into it, a page at a time. `which` has a bit
++/// for each range to copy.
++static void PastCopyWatched(bool restore, uint32_t which) {
++    static_assert(MaxWatch <= 32);
 +    System& system = System::GetInstance();
 +    for (int i = 0; i < g.nw; i++) {
++        if ((which >> i & 1u) == 0) {
++            continue;
++        }
 +        const uint32_t len = std::min(g.w[i].len, MaxWatchLen);
 +        for (uint32_t done = 0; done < len;) {
 +            const uint32_t addr = g.w[i].addr + done;
@@ -382,7 +389,7 @@ emitted and nothing is kept. New exports lazpy_past_set and lazpy_past_read; no 
 +
 +void PastBeforeAccess() {
 +    if (p.dirty && g.nw > 0) {
-+        PastCopyWatched(false);
++        PastCopyWatched(false, ~0u);
 +        p.dirty = false;
 +    }
 +}
@@ -416,11 +423,43 @@ emitted and nothing is kept. New exports lazpy_past_set and lazpy_past_read; no 
      g.hit_exact = false;
      if (LazpyWatchHaltRunning(core, exact)) {
          g.pc_pending = true; // the JIT's PC is read when its Run returns
-@@ -138,9 +234,121 @@
-     } else {
-         g.rec.pc = core.GetPC(); // interpreter: the stop lands at the slice end
-         g.rec.pc_exact = 0;
+@@ -141,6 +243,169 @@
+     }
+ }
+ 
++/// Counting: a write over a listed range of any kind. The copy is old from here on, and an exact stop at this
++/// instruction puts back the ranges noted here and no other.
++static void PastWrote(uint32_t core_id, uint32_t addr, uint32_t size) {
++    p.dirty = true;
++    const Snap& snap = g.snap[core_id];
++    if (p.touched_seq[core_id] != snap.seq) {
++        p.touched_seq[core_id] = snap.seq;
++        p.touched[core_id] = 0;
 +    }
++    const uint64_t end = static_cast<uint64_t>(addr) + size;
++    for (int i = 0; i < g.nw; i++) {
++        if (addr < static_cast<uint64_t>(g.w[i].addr) + g.w[i].len && end > g.w[i].addr) {
++            p.touched[core_id] |= 1u << i;
++        }
++    }
++}
++
++/// Counting: a further access of an instruction (or system call) already counted as hit `number`: its row says every
++/// listed byte of it. An instruction writes one run of bytes, so what lies between two listed accesses is its own too;
++/// a system call may write apart, and that is a hit of its own (false).
++static bool PastWiden(uint64_t number, uint32_t addr, uint32_t size, bool svc) {
++    PastHit& row = past_hits[(number - 1) % PastHitRows];
++    if (row.number != number) {
++        return true; // the row is gone
++    }
++    const uint64_t end = static_cast<uint64_t>(addr) + size, row_end = row.addr + row.size;
++    if (svc && (addr > row_end || end < row.addr)) {
++        return false;
++    }
++    const uint64_t low = std::min<uint64_t>(row.addr, addr);
++    row.size = std::max(end, row_end) - low;
++    row.addr = low;
++    return true;
 +}
 +
 +/// Counting: one access of a watched range or of unmapped memory. `kind` is a PastKind.
@@ -432,10 +471,11 @@ emitted and nothing is kept. New exports lazpy_past_set and lazpy_past_read; no 
 +    const Snap& snap = g.snap[core_id];
 +    const bool svc = p.in_svc;
 +    p.dirty = true;
++    const uint32_t group = kind >= PastKindFaultLoad ? 2 : (kind == PastKindWrite ? 1 : 0);
 +    if (svc || snap.valid) { // one instruction (or one system call) is one hit, however many words it touches
 +        const uint64_t id = svc ? (p.svc_seq << 1 | 1) : (static_cast<uint64_t>(snap.seq) << 1);
-+        uint64_t& last = p.last[kind >= PastKindFaultLoad ? 1 : 0][core_id];
-+        if (last == id) {
++        uint64_t& last = p.last[group][core_id];
++        if (last == id && (group == 2 || PastWiden(p.last_hit[group][core_id], addr, size, svc))) {
 +            return;
 +        }
 +        last = id;
@@ -444,12 +484,17 @@ emitted and nothing is kept. New exports lazpy_past_set and lazpy_past_read; no 
 +    const bool exact = own && !snap.atomic;
 +    const uint32_t flags = (exact ? PastExact : 0) | (svc ? PastSystemCall : 0);
 +    const uint32_t pc = own ? snap.pc : core.GetPC();
-+    if (PastCount(kind, addr, pc, CurrentTid(core_id), core_id, flags) != p.stop_hit) {
++    const uint64_t number = PastCount(kind, addr, size, pc, CurrentTid(core_id), core_id, flags);
++    p.last_hit[group][core_id] = number;
++    if (number != p.stop_hit) {
 +        return;
 +    }
 +    p.why = PastWhyHit;
++    if (group < 2) {
++        p.halted[group][core_id] = number;
++    }
 +    if (kind == PastKindWrite && exact) {
-+        PastCopyWatched(true); // memory as it was before the instruction; going on repeats the store
++        PastCopyWatched(true, p.touched[core_id]); // as before the instruction; going on repeats the store
 +    }
 +    const bool write = kind == PastKindWrite || kind == PastKindFaultStore;
 +    StopOnAccess(core, addr, size, write ? 2 : 1, value, exact);
@@ -459,14 +504,14 @@ emitted and nothing is kept. New exports lazpy_past_set and lazpy_past_read; no 
 +static void PastFaultHook(u32 addr, int kind, int size) {
 +    if (!p.on || !p.faults || g.stopped) {
 +        return;
-     }
++    }
 +    ARM_Interface& core = System::GetInstance().GetRunningCore();
 +    if (g.mute && static_cast<int>(core.GetID()) == g.mute_core) {
 +        return;
 +    }
 +    PastAccess(core, kind == 1 ? PastKindFaultLoad : PastKindFaultStore, addr, static_cast<uint32_t>(size), 0);
- }
- 
++}
++
 +void PastSliceStart(ARM_Interface& core, const Kernel::Thread& thread) {
 +    const uint64_t n = p.slices++;
 +    past_slices[n % PastSliceRows] = {n, thread.thread_id, core.GetID(), 0};
@@ -515,14 +560,24 @@ emitted and nothing is kept. New exports lazpy_past_set and lazpy_past_read; no 
 +
 +/// Memory::g_watch_hook: runs after every CPU load and store on a watched page, on the emulation thread.
 +static void WatchHook(u32 addr, u32 size, int kind, u64 value) {
-+    if (g.nw == 0 || g.stopped || !WatchedBy(addr, size, static_cast<uint32_t>(kind))) {
++    if (g.nw == 0 || g.stopped || !WatchedBy(addr, size, 3)) {
 +        return; // the first stop wins; the access that follows it is not a new hit
 +    }
 +    System& system = System::GetInstance();
 +    ARM_Interface& core = system.GetRunningCore();
 +    const uint32_t core_id = core.GetID();
++    if (p.on && kind == 2 && core_id < static_cast<uint32_t>(MaxCores)) {
++        PastWrote(core_id, addr, size);
++    }
++    if (!WatchedBy(addr, size, static_cast<uint32_t>(kind))) {
++        return;
++    }
 +    if (g.mute && static_cast<int>(core_id) == g.mute_core) {
 +        p.dirty = true; // patch 0074: the re-run wrote the range
++        if (p.on && core_id < static_cast<uint32_t>(MaxCores) && p.halted[kind == 1 ? 0 : 1][core_id] != 0) {
++            // the row of the stop holds only the words met before it: the rest are the same instruction's
++            PastWiden(p.halted[kind == 1 ? 0 : 1][core_id], addr, size, false);
++        }
 +        return; // the one muted re-run of the access that stopped us (exact route)
 +    }
 +    if (p.on) {
@@ -538,7 +593,7 @@ emitted and nothing is kept. New exports lazpy_past_set and lazpy_past_read; no 
  void SetWatchPagesStripped(bool strip) {
      System& system = System::GetInstance();
      const auto process = system.IsPoweredOn() ? system.Kernel().GetCurrentProcess() : nullptr;
-@@ -178,6 +386,7 @@
+@@ -178,6 +443,7 @@
      system.Memory().RegisterWatchpoint(process, addr, len);
      g.w[g.nw++] = {addr, len, kind};
      ::Memory::g_watch_hook = &WatchHook;
@@ -546,7 +601,7 @@ emitted and nothing is kept. New exports lazpy_past_set and lazpy_past_read; no 
      if (g_exact_watch) {
          ClearCaches(); // the snapshot emission depends on nw > 0
      }
-@@ -435,3 +644,90 @@
+@@ -435,3 +701,90 @@
      }
      return 0;
  }
@@ -657,7 +712,7 @@ emitted and nothing is kept. New exports lazpy_past_set and lazpy_past_read; no 
  namespace Kernel {
  class Thread;
  }
-@@ -113,4 +118,59 @@
+@@ -113,4 +118,65 @@
  /// stopped thread, the breakpoint list or the watch hook skipped for it.
  void ResumeFromBreakpoint();
  
@@ -670,7 +725,7 @@ emitted and nothing is kept. New exports lazpy_past_set and lazpy_past_read; no 
 +constexpr uint32_t PastHitRows = 1024;    // the newest hits kept
 +constexpr uint32_t PastSliceRows = 65536; // the newest slices kept
 +constexpr uint32_t PastStatusWords = 12;
-+constexpr uint32_t PastHitWords = 8;
++constexpr uint32_t PastHitWords = 9;
 +constexpr uint32_t PastSliceWords = 4;
 +
 +constexpr uint32_t PastKindBreakpoint = 1;
@@ -698,8 +753,14 @@ emitted and nothing is kept. New exports lazpy_past_set and lazpy_past_read; no 
 +    uint64_t stop_slice = 0;
 +    uint32_t stop_ticks = 0; // 0: no slice stop
 +    uint64_t slice_start = 0;
-+    // one instruction is counted once: the identity of the last counted access per core, watches and faults apart
-+    std::array<std::array<uint64_t, MaxCores>, 2> last{};
++    // one instruction is counted once: the identity of the last counted access per core and the number of its hit,
++    // reads, writes and faults apart
++    std::array<std::array<uint64_t, MaxCores>, 3> last{};
++    std::array<std::array<uint64_t, MaxCores>, 3> last_hit{};
++    // the listed ranges (a bit each) the instruction running on a core has written
++    std::array<uint32_t, MaxCores> touched{}, touched_seq{};
++    // the read and write hit that stopped a core inside its instruction (0: none): the muted re-run widens its row
++    std::array<std::array<uint64_t, MaxCores>, 2> halted{};
 +};
 +
 +inline Past p;

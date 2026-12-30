@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define AZH_ABI_VERSION 16                      /* 16: counted debugger hits and numbered slices (core lazpy.13): azh_past_set, azh_past_read; 14: which code ran and the busy ticks (core lazpy.9): azh_cover_watch, azh_cover_read, azh_busy; a state of the other console is refused before anything changes; 13: the call log and the draw list (core lazpy.7): azh_calls_watch, azh_draw_watch, azh_draw_list; 12: the system controls (core lazpy.6): azh_lid_*, azh_battery_*, azh_power_press, azh_voice_*, azh_tex_*, azh_read_phys, azh_slider, azh_steps, azh_cycles, azh_cheat_*; 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
+#define AZH_ABI_VERSION 16                      /* 16: counted debugger hits and numbered slices (core lazpy.13): azh_past_set, azh_past_read; 15: what the application does, HOME with the program held, the guest network, quiet crashes; 14: which code ran and the busy ticks (core lazpy.9): azh_cover_watch, azh_cover_read, azh_busy; a state of the other console is refused before anything changes; 13: the call log and the draw list (core lazpy.7): azh_calls_watch, azh_draw_watch, azh_draw_list; 12: the system controls (core lazpy.6): azh_lid_*, azh_battery_*, azh_power_press, azh_voice_*, azh_tex_*, azh_read_phys, azh_slider, azh_steps, azh_cycles, azh_cheat_*; 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
                                                    4: azh_threads (core lazpy.2) */
 #define AZH_STATE_META_ABI 3                    /* the abi= of a state's meta file: states did not change in 4 or 5 */
 
@@ -309,9 +309,11 @@ int azh_cheat_set(int32_t index, int32_t on);   /* index 0..count-1; over 4095 i
  *   AZH_PAST_STATUS (first ignored, 1 row of 12): 0 counting on, 1 unmapped accesses counted, 2 hits so far, 3 slices
  *     begun, 4 number of the present (newest) slice, 5 its core, 6 its thread id, 7 its ticks so far, 8 why stopped
  *     (0 not, 1 at hit stop_hit, 2 at the end of slice stop_slice), 9 stop_hit, 10 stop_slice, 11 stop_ticks.
- *   AZH_PAST_HITS (from hit number `first`, 8 words): 0 number, 1 kind (1 breakpoint, 2 watched read, 3 watched write,
+ *   AZH_PAST_HITS (from hit number `first`, 9 words): 0 number, 1 kind (1 breakpoint, 2 watched read, 3 watched write,
  *     4 unmapped load, 5 unmapped store), 2 address (of the breakpoint or the access), 3 pc (of the instruction; not
- *     exact in a system call), 4 thread id, 5 core, 6 flags (1 exact, 2 in a system call), 7 slice.
+ *     exact in a system call), 4 thread id, 5 core, 6 flags (1 exact, 2 in a system call), 7 slice, 8 bytes accessed (0
+ *     for a breakpoint). One instruction is one hit for its reads and one for its writes: 2 and 8 then cover every
+ *     listed byte of it. A system call that writes apart is a hit for each part.
  *   AZH_PAST_SLICES (from slice number `first`, 4 words): 0 number, 1 thread id, 2 core, 3 ticks it ran (0 while it
  *     runs). */
 #define AZH_PAST_OFF 0
@@ -322,7 +324,7 @@ int azh_cheat_set(int32_t index, int32_t on);   /* index 0..count-1; over 4095 i
 #define AZH_PAST_HITS 1u
 #define AZH_PAST_SLICES 2u
 #define AZH_PAST_STATUS_WORDS 12
-#define AZH_PAST_HIT_WORDS 8
+#define AZH_PAST_HIT_WORDS 9
 #define AZH_PAST_SLICE_WORDS 4
 #define AZH_PAST_GONE (-1)
 int azh_past_set(int32_t op, uint64_t stop_hit, uint64_t stop_slice, uint32_t stop_ticks, uint32_t flags);

@@ -27,7 +27,7 @@ REPO = Path(__file__).resolve().parents[2]
 ELF = REPO / "build" / "testapp.elf"
 STATUS = ("on", "faults", "hits", "slices", "slice", "core", "tid", "ticks", "why", "stop_hit", "stop_slice",
           "stop_ticks")
-HIT = ("number", "kind", "addr", "pc", "tid", "core", "flags", "slice")
+HIT = ("number", "kind", "addr", "pc", "tid", "core", "flags", "slice", "size")
 SLICE = ("number", "tid", "core", "ticks")
 
 
