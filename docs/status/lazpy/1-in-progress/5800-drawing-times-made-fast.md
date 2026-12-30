@@ -29,3 +29,4 @@ none yet
 - The count's budget is already at its floor (25,000), so a smaller budget is no way out.
 - Time it with short stretches in turn and take the fastest: the medians of long runs moved between 1.25 and 1.83 on a busy Mac.
 - A test is missing: the count once never wrote its step number, so a list's budget saw 10 steps a vertex, and T2 to T4 passed.
+- 2026-12-30 17:23 Planning started on Guy's question what else can be planned now (brief runs/p58/briefs/P.md, plan runs/p58/phase-58.md).

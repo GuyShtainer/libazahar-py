@@ -83,3 +83,4 @@ Read this part only when you work on this item. Blockers, numbers and Guy's word
 - 2026-12-27 15:40 Still open: the phase takes asks as they come and closes only when Guy closes it; no work on it is planned now.
 - 2026-12-29 13:25 Still open: takes asks as they come. Three wishes for a version after 1.15.0: `screens()` into a buffer of the caller, a paced run loop without a log line per `run()`, closing one of two programs.
 - 2026-12-29 21:22 A new ask from a peer project, wanted by Guy, to do after 1.15.0: why the emulator's Old 3DS crashed where a real one runs, and a list of what "Old 3DS" still lacks. All of it: runs/p51/ask-old3ds.md.
+- 2026-12-30 17:23 Two asks from a user project: (1) answered outside this repo; (2) the GPU's load per frame in `speed` (pixels filled with overdraw, texture changes, command words): given to the planner of laz-5800 and laz-5900.
