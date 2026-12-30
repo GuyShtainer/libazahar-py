@@ -94,3 +94,6 @@ runs/p57	laz-5700: briefs, plan, first measurements	2026-12-30	phase 57 is close
 runs/p55/devcore-k	laz-5600: the core lane's dev core and build tree	2026-12-30	lazpy.12 is frozen
 runs/p55/56-l	laz-5600: lane L's outputs	2026-12-30	lazpy.12 is frozen
 runs/p55/states	laz-5600: lane L's saved states	2026-12-30	phase 56 is closed
+runs/p55/freeze	laz-5600: the freeze lane's outputs	2026-12-30	phase 56 is closed
+runs/p55/cores	laz-5600: the frozen lazpy.12 Mac core	2026-12-30	1.18.0 is public
+runs/p55/rc	laz-5600: trial builds of lazpy.12 for Windows and Linux	2026-12-30	1.18.0 is public
