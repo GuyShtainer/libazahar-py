@@ -1,14 +1,14 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-31 01:35 (main loop; NIGHT MODE since 2026-12-30 23:44: Guy sleeps, ask nothing). 1.17.0 is held: the legal audit refused private text in the records on its public branch. The Mac and the PC may be used; on the PC other projects take D:/lazpy/p8/pc.lock too, our runs in its Linux stay under 3 GB one at a time, and builds there wait for the 3DS-MCP session's word.
+As of: 2026-12-31 01:44 (main loop; NIGHT MODE since 2026-12-30 23:44: Guy sleeps, ask nothing). 1.17.0 is held: the legal audit refused private text in the records on its public branch. The Mac and the PC may be used; on the PC other projects take D:/lazpy/p8/pc.lock too, our runs in its Linux stay under 3 GB one at a time, and builds there wait for the 3DS-MCP session's word.
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5700: fix round F4 is done (ccc8afd0 on 57-j, runs/p57/report-f4.md: 61 probes and 59 live tests green). Main reads the core lines, then patch 0074 is frozen as lazpy.13; then x64 on the PC: `LAZ_VARIANT=p57k tools/pc/devcore-win64.sh`, B1 to B5, the review tests, L2's rows | branch 57-j | main | 0074 is frozen and x64 is green |
-| laz-5400: release 1.17.0, held. The clean rewrite (local only) is in runs/p54/clean/repo, 126 commits, checked with look.sh; backup before.bundle. Now: the fixed test and the small texts on it, the full fast suite, and the PC install of the old HEAD as a trial. NOTHING is pushed until Guy answers (Waiting on Guy) | Mac, PC | main | the clean branch is ready and tested |
+| laz-5700: patch 0074 is accepted (57-j at ccc8afd0, runs/p57/report-f4.md, main read the core lines). Now x64 on the PC: `LAZ_VARIANT=p57k tools/pc/devcore-win64.sh`, B1 to B5, the review tests, L2's rows; it waits for the PC's lock and memory | PC, branch 57-j | main | x64 is green |
+| laz-5400: release 1.17.0, held. The clean branch is ready and tested on the Mac (runs/p54/clean/repo, fb305035, 127 commits; backup before.bundle). Still running: the PC install of the old HEAD as a trial (runs/p54/rel/clone-pc.run). NOTHING is pushed until Guy answers (Waiting on Guy) | Mac, PC | main | the PC install has ended |
 | laz-4300: the audit is clean, the upload is granted (TestPyPI, then PyPI), GitHub's two environments exist, main with pypi.yml is pushed. Waits for Guy's accounts; then the runs with ref v1.16.0 | GitHub | main | both uploads are checked |
 | laz-6000 lane C, first half: keyboard answers, SD card failures and offline `Accept` in core and host (0076, 0077, 0079), brief runs/p60/briefs/C.md, base 675ebae1 | PC, branch 60-c | a172d62e0052dc17a | runs/p60/report-c.md is written |
 | laz-6000 trial T: time per function: scene in 60-t (dad0056e), runs/p60/t/0078-draft.patch. On the PC now: host, draft and faults builds, steps 0 to 6; brief runs/p60/briefs/T.md | PC, branch 60-t | a8557fcb7c50c7b92 | runs/p60/report-t.md is written |

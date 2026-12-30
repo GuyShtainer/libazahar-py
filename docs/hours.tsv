@@ -1167,3 +1167,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-31	coordination: 1.17.0 staged, the leak of memory.read fixed, records	phase-55	main	opus	main	process	00:24	01:13	0.83	date
 2026-12-31	fix round F4 of going backwards	phase-57	a0d81ea795e963d6c	sonnet	build	build	00:53	01:34	0.67	notice, 2430 s
 2026-12-31	legal audit of 1.17.0: refused	phase-54	a40fcf8ae5bdbe1cd	opus	review	process	01:17	01:34	0.29	notice, 1036 s
+2026-12-31	the clean 1.17.0 branch tested, two agents and patch 0074 checked, records	phase-54	main	opus	main	process	01:13	01:44	0.52	date
