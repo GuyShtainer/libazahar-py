@@ -22,3 +22,4 @@ none yet
 
 ## Lessons and notes
 - 2026-12-30 17:23 Opened; an opus planner writes the list together with the plan for laz-5800. Text only, as Guy is away with the Mac.
+- 2026-12-30 17:38 The list is written (runs/p58/after-1.18.md, 15 entries); Guy is asked by card which to build.
