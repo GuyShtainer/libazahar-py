@@ -1085,5 +1085,7 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-30	closer to a console: fix round	phase-54	add8bdde29b04d2c9	sonnet	build	build	02:35	02:46	0.19	duration
 2026-12-30	closer to a console: final core, checks, records	phase-54	main	opus	main	build	02:46	02:51	0.08	date
 2026-12-30	saved states timed on the Mac, item closed	phase-19	main	opus	main	measure	02:51	02:58	0.12	date
-2026-12-30	closer to a console, part two: item, briefs	phase-56	main	opus	main	plan	07:01	07:02	0.02	date
-2026-12-30	end of the day: lessons, handoff, page	phase-56	main	opus	main	process	07:02	07:04	0.03	date
+2026-12-30	closer to a console, part two: item, briefs	phase-56	main	opus	plan	process	07:01	07:02	0.02	date
+2026-12-30	end of the day: lessons, handoff, page	phase-54	main	opus	main	process	07:02	07:04	0.03	date
+2026-12-30	closer to a console, part two: plan draft, stopped	phase-56	a82eeb3f4b33e7adc	opus	plan	process	07:02	07:12	0.17	duration
+2026-12-30	clearing worktrees of joined lanes, stopped	phase-54	a0603374d496dc25e	sonnet	main	process	07:02	07:13	0.18	duration

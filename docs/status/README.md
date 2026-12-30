@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-30 07:10
+asof: 2026-12-30 07:14
 ---
 # libazahar-py status: read this first
 
@@ -14,7 +14,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 ## Next
 - 1.16.0, the practice console: ready on the Mac; its branch must be pushed for the Windows and Linux builds, then the last checks and the release (laz-5500).
 - 1.17.0, closer to a real console: refusals and SD card times; the drawing times are to be taken out, then it follows 1.16.0 (laz-5400).
-- After that, part two: drawing times, time per drawn pixel, processor costs, hand-overs between threads; being planned (laz-5600).
+- After that, part two: drawing times, time per drawn pixel, processor costs, hand-overs between threads; not started, a draft plan exists (laz-5600).
 - pip install from PyPI: needs a clean legal audit and Guy's accounts (laz-4300).
 
 ## Features
@@ -36,8 +36,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - in-progress: `docs/status/lazpy/1-in-progress/5300-practice-console.md`
 - in-progress: `docs/status/lazpy/1-in-progress/5400-closer-to-a-real-console.md`
 - in-progress: `docs/status/lazpy/1-in-progress/5500-release-1-16-0.md`
-- in-progress: `docs/status/lazpy/1-in-progress/5600-closer-part-two.md`
-- files: 0 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 169 in `5-done/`, 0 in `6-parked/`
+- files: 0 in `3-waiting-on-guy/`, 2 in `4-not-started/`, 169 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)

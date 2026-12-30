@@ -17,6 +17,9 @@ Set by the plan of phase 56, once it is reviewed.
 
 ## Evidence
 - 2026-12-30 07:02 Guy: "you could have continued for the next stuff, you got a lot of work". The planner started (opus, a82eeb3f4b33e7adc) on `runs/p55/briefs/P.md`.
+- 2026-12-30 07:14 Guy: "Cancel everything you start is like 1 minute before the slowstoo". Both agents of 07:02 stopped, the item is back to not started. The planner had finished a plan at 07:10 and was changing it
+  for the drawing times (now part of this release) when it was stopped: `runs/p55/phase-55.md` is a draft, read it against `runs/p55/briefs/P.md` before use.
+- The cleaning agent had removed five worktrees whose commits are all in 54-int (53-l3, 53-standin, 54-k, 54-l, 51-core, 0.24 GB; the branches stay). Nothing else was removed.
 
 ## Pointers
 - The numbers: `runs/p53/measured/FINDINGS.md`, `runs/p54/54-f/compare-new.txt`; the part before: `docs/plans/phase-54.md`
