@@ -12,7 +12,7 @@ __all__ = ["MODELS", "OPTION", "VALUES", "NAMES", "CRASH_HINT", "NEW_STATE_BYTES
            "raw_model", "check", "TIMES", "TIMES_HELP", "times_key", "times_of"]
 
 MODELS = ("old", "new")
-TIMES = ("sd", "draw", "calls")                   # what times= can name: "sd" core lazpy.11, the others lazpy.12
+TIMES = ("sd", "draw", "calls", "cpu")                   # what times= can name: "sd" core lazpy.11, the others lazpy.12
 TIMES_HELP = f"one or more of {', '.join(TIMES)}, joined by ',' (no space)"
 OPTION = "citra_is_new_3ds"
 VALUES = {"old": "Old 3DS", "new": "New 3DS"}

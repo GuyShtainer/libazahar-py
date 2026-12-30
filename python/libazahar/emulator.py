@@ -494,7 +494,7 @@ class Emulator:
     ``strict=True`` (core lazpy.11, default False) refuses what a console of this model refuses, as far as USING 10d
     lists. ``times`` makes work take about a console's time:
     ``"sd"`` (core lazpy.11) SD card work, ``"draw"`` (core lazpy.12) drawing; several are joined by commas, as in
-    ``"sd,draw"``; ``"calls"`` (core lazpy.12) system calls and hand-overs between threads. All of these are fixed at the boot and no state records them.
+    ``"sd,draw"``; ``"calls"`` (core lazpy.12) system calls and hand-overs between threads; ``"cpu"`` (core lazpy.12) the processor's waits for a result. All of these are fixed at the boot and no state records them.
     ``free_state_buffers=True`` (macOS) makes the worker give the memory of a saved or loaded state back to the system
     instead of keeping it; other systems accept it and do nothing. It is off by default because states then take longer:
     measured on one Mac, a worker with a loaded state holds 514 MB with it and 865 MB without (775 MB and about 1735 MB
