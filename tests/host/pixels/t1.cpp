@@ -99,5 +99,18 @@ int main(int argc, char** argv) {
             failures++;
         }
     }
+    // Every how many triangles one is run, for a list that has used nothing: by the budget (triangles x 3 x vertex
+    // cost in half of it) or by the cap (no draw runs more than 171), whichever is larger.
+    const struct {
+        unsigned triangles, vertex_cost, wanted;
+    } strides[] = {{171, 1, 1}, {172, 1, 2}, {1000, 18, 6}, {20000, 18, 117}, {1000, 100, 24}};
+    for (const auto& s : strides) {
+        const unsigned got = Stride(s.triangles, s.vertex_cost, 0);
+        std::printf("stride %u %u %u\n", s.triangles, s.vertex_cost, got);
+        if (got != s.wanted) {
+            std::fprintf(stderr, "FAIL stride(%u, %u): %u, wanted %u\n", s.triangles, s.vertex_cost, got, s.wanted);
+            failures++;
+        }
+    }
     return failures ? 1 : 0;
 }

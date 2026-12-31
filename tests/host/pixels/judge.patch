@@ -1,0 +1,123 @@
+diff --git a/src/video_core/shader/shader_interpreter.cpp b/src/video_core/shader/shader_interpreter.cpp
+index 4e8f30e..a943e3a 100644
+--- a/src/video_core/shader/shader_interpreter.cpp
++++ b/src/video_core/shader/shader_interpreter.cpp
+@@ -1,6 +1,7 @@
+ // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0073), 2026: RunCounted, with its own EX2, LG2 and MOVA.
+ 
+ #include <algorithm>
+ #include <cmath>
+@@ -8,11 +9,13 @@
+ #include <boost/circular_buffer.hpp>
+ #include <boost/container/static_vector.hpp>
+ #include <nihstro/shader_bytecode.h>
++#include "citra_libretro/lazpy/fault.h"
+ #include "common/assert.h"
+ #include "common/common_types.h"
+ #include "common/logging/log.h"
+ #include "common/microprofile.h"
+ #include "common/vector_math.h"
++#include "video_core/pica/lazpy_pixels.h"
+ #include "video_core/pica/shader_setup.h"
+ #include "video_core/pica/shader_unit.h"
+ #include "video_core/pica_types.h"
+@@ -46,7 +49,7 @@ struct LoopStackElement {
+ 
+ template <bool Debug>
+ static void RunInterpreter(const ShaderSetup& setup, ShaderUnit& state,
+-                           DebugData<Debug>& debug_data, unsigned entry_point) {
++                           DebugData<Debug>& debug_data, unsigned entry_point, u32* counted = nullptr) {
+     boost::circular_buffer<IfStackElement> if_stack(8);
+     boost::circular_buffer<CallStackElement> call_stack(4);
+     boost::circular_buffer<LoopStackElement> loop_stack(4);
+@@ -356,7 +359,8 @@ static void RunInterpreter(const ShaderSetup& setup, ShaderUnit& state,
+                         continue;
+ 
+                     // TODO: Figure out how the rounding is done on hardware
+-                    state.address_registers[i] = static_cast<s32>(src1[i].ToFloat32());
++                    state.address_registers[i] = counted ? LazPy::Pixels::MovaValue(src1[i].ToFloat32())
++                                                        : static_cast<s32>(src1[i].ToFloat32());
+                 }
+                 Record<DebugDataRecord::ADDR_REG_OUT>(debug_data, iteration,
+                                                       state.address_registers);
+@@ -451,7 +455,9 @@ static void RunInterpreter(const ShaderSetup& setup, ShaderUnit& state,
+                 Record<DebugDataRecord::DEST_IN>(debug_data, iteration, dest);
+ 
+                 // EX2 only takes first component exp2 and writes it to all dest components
+-                f24 ex2_res = f24::FromFloat32(std::exp2(src1[0].ToFloat32()));
++                const float ex2_in = src1[0].ToFloat32();
++                const bool own_ex2 = counted && !LAZPY_FAULT(std_exp2);
++                f24 ex2_res = f24::FromFloat32(own_ex2 ? LazPy::Pixels::Exp2(ex2_in) : std::exp2(ex2_in));
+                 for (int i = 0; i < 4; ++i) {
+                     if (!swizzle.DestComponentEnabled(i))
+                         continue;
+@@ -468,7 +474,9 @@ static void RunInterpreter(const ShaderSetup& setup, ShaderUnit& state,
+                 Record<DebugDataRecord::DEST_IN>(debug_data, iteration, dest);
+ 
+                 // LG2 only takes the first component log2 and writes it to all dest components
+-                f24 lg2_res = f24::FromFloat32(std::log2(src1[0].ToFloat32()));
++                const float lg2_in = src1[0].ToFloat32();
++                const bool own_lg2 = counted && !LAZPY_FAULT(std_exp2);
++                f24 lg2_res = f24::FromFloat32(own_lg2 ? LazPy::Pixels::Log2(lg2_in) : std::log2(lg2_in));
+                 for (int i = 0; i < 4; ++i) {
+                     if (!swizzle.DestComponentEnabled(i))
+                         continue;
+@@ -693,6 +701,9 @@ static void RunInterpreter(const ShaderSetup& setup, ShaderUnit& state,
+ 
+         ++program_counter;
+         ++iteration;
++        if (counted && iteration > InterpreterEngine::kMostSteps) {
++            break;
++        }
+ 
+         // Stacks are checked in the order CALL -> IF -> LOOP. The CALL stack
+         // can be popped multiple times per instruction. A JMP at the end of a
+@@ -735,6 +746,9 @@ static void RunInterpreter(const ShaderSetup& setup, ShaderUnit& state,
+             }
+         }
+     }
++    if (counted) {
++        *counted = iteration;
++    }
+ }
+ 
+ void InterpreterEngine::SetupBatch(ShaderSetup& setup, unsigned int entry_point) {
+@@ -753,6 +767,11 @@ void InterpreterEngine::Run(const ShaderSetup& setup, ShaderUnit& state) const {
+     RunInterpreter(setup, state, dummy_debug_data, setup.entry_point);
+ }
+ 
++void InterpreterEngine::RunCounted(const ShaderSetup& setup, ShaderUnit& state, u32& steps) const {
++    DebugData<false> dummy_debug_data;
++    RunInterpreter(setup, state, dummy_debug_data, setup.entry_point, &steps);
++}
++
+ DebugData<true> InterpreterEngine::ProduceDebugInfo(const ShaderSetup& setup,
+                                                     const AttributeBuffer& input,
+                                                     const ShaderRegs& config) const {
+diff --git a/src/video_core/shader/shader_interpreter.h b/src/video_core/shader/shader_interpreter.h
+index feef454..251a68e 100644
+--- a/src/video_core/shader/shader_interpreter.h
++++ b/src/video_core/shader/shader_interpreter.h
+@@ -1,6 +1,7 @@
+ // Copyright 2014 Citra Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0073), 2026: RunCounted, the run that the drawing count makes of a vertex shader.
+ 
+ #pragma once
+ 
+@@ -19,6 +20,11 @@ public:
+     void SetupBatch(ShaderSetup& setup, u32 entry_point) override;
+     void Run(const ShaderSetup& setup, ShaderUnit& state) const override;
+ 
++    // As Run, but with every result equal on every machine, and `steps` says how many instructions ran. It stops after
++    // kMostSteps of them; `steps` is then kMostSteps + 1.
++    static constexpr u32 kMostSteps = 10'000;
++    void RunCounted(const ShaderSetup& setup, ShaderUnit& state, u32& steps) const;
++
+     /**
+      * Produce debug information based on the given shader and input vertex
+      * @param setup  Shader engine state
