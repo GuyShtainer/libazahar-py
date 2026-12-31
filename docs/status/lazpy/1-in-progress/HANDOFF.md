@@ -1,13 +1,13 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-31 15:07 (main loop). Guy wrote "Continue libazahar-py" at 13:40, so work goes on. 1.17.0 is ready and still held: he answered a card with "Publish when passed": a background script lifts the hold and publishes once the PC install passes.
+As of: 2026-12-31 15:27 (main loop). Guy wrote "Continue libazahar-py" at 13:40, so work goes on. 1.17.0 is ready and still held: he answered a card with "Publish when passed": a background script lifts the hold and publishes once the PC install passes.
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5400: second PC install of 1.17.0 since 14:45:48, then the publish by itself if both installs pass (Guy, card: "Publish when passed"); output runs/p54/rel/installs.run, final.run, published.at | Mac + PC | main | published.at is written, or it says STOP |
+| laz-5400: third PC install of 1.17.0 since 15:28 (the second failed for memory), then the publish by itself if both installs pass (Guy, card: "Publish when passed"); output runs/p54/rel/installs.run, final.run, published.at | Mac + PC | main | published.at is written, or it says STOP |
 | laz-6000: lazpy.15 on Windows and Linux (runs/p60/briefs/X.md, report runs/p60/report-x64.md); waits for runs/p54/rel/pc-free | 60-x | a368ea1583e8f8933 | the report is written |
 
 ## Next steps, in order
