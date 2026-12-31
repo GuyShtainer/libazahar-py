@@ -3077,6 +3077,7 @@ measure it, then allow a little more.
 
 - A shift is told up to one pixel less than `max_shift` (16, at most 32), and less than half a tile. A picture held for
   8 frames needs more than 16.
+- A shift is told to a quarter pixel. An even walk can show a jump of 0.25 from that, so do not ask for `limit=0`.
 - Motion slower than 1/8 pixel a frame counts as rest. After 20 held frames the picture rests: the start after it is not
   a jump.
 - The first picture, and the one after a load or a rest, has no speed and is not in `holds`.
