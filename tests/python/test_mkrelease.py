@@ -1,5 +1,5 @@
-"""tools/mkrelease.sh, new cores together with the Linux files: the flags are taken and SOURCE.md names the Linux files.
-No release is staged here: that needs the real v1.0.0 assets and built cores."""
+"""tools/mkrelease.sh and the Linux files: which flags each mode takes and, for new cores, that SOURCE.md names the files.
+No release is staged here: that needs the assets of a published release and built cores."""
 import os
 import re
 import subprocess
@@ -42,3 +42,17 @@ def test_source_md_of_new_cores_has_the_linux_section() -> None:
         assert piece in section, piece
     assert "inherited" not in section
     assert "Linux" not in written("")
+
+
+def test_carry_mode_takes_the_linux_host_and_no_new_linux_core(tmp_path: Path) -> None:
+    """The carried release has its Linux core: --host-artifact-linux is required, --core-artifact-linux refused."""
+    carry_tag = re.search(r"^CARRY_TAG=(\S+)$", SCRIPT.read_text(), re.M).group(1)
+    base = ["sh", str(SCRIPT), "--inherit", carry_tag, "--out", "v9.9.9", "--host-artifact-win", "w", "--host-artifact-mac", "m"]
+
+    def code(*extra: str) -> int:
+        return subprocess.run([*base, *extra], env={**os.environ, "LAZ_ROOT": str(tmp_path)}, capture_output=True,
+                              timeout=60).returncode
+
+    assert code("--host-artifact-linux", "h") not in (0, 2)  # taken; it stops at the empty root
+    assert code() == 2
+    assert code(*BOTH) == 2

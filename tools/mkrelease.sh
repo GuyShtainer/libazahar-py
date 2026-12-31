@@ -25,15 +25,17 @@
 # LAZ_INHERIT_BASE=<url> replaces the v1.0.0 page (tests, file://); the pinned digests still apply.
 #
 # Carry mode (a release whose core is the carried release's, CARRY_TAG below; needs git, curl, zip's unzip, shasum or sha256sum):
-#   mkrelease.sh --inherit <CARRY_TAG> --out DIR --host-artifact-win DIR --host-artifact-mac DIR [--host-mac-local]
-# Nothing is built. Ten files are the carried release's, byte for byte: both core zips, both notices, the build tarball, the
-# source, OpenSSL, system-archive and mingw tarballs and testapp.3dsx. Its SHA256SUMS is checked against the pinned digest
-# CARRY_SUMS_SHA256, then its SOURCE.md and each of the ten against its line. New: the two host zips, SOURCE.md and
-# SHA256SUMS. Refused unless core/, NOTICES.md and the files of tools/build-files.txt are the same at HEAD as at the tag
-# CARRY_TAG. --host-mac-local says in SOURCE.md that the macOS host was built here and has no attestation.
+#   mkrelease.sh --inherit <CARRY_TAG> --out DIR --host-artifact-win DIR --host-artifact-mac DIR --host-artifact-linux DIR
+#     [--host-mac-local]
+# Nothing is built. Thirteen files are the carried release's, byte for byte: the three core zips, the three notices, the two
+# build tarballs (macOS/Windows and Linux), the source, OpenSSL, system-archive and mingw tarballs and testapp.3dsx. Its
+# SHA256SUMS is checked against the pinned digest CARRY_SUMS_SHA256, then its SOURCE.md and each of the thirteen against its
+# line. New: the three host zips, SOURCE.md and SHA256SUMS. Refused unless core/, NOTICES.md and the files of
+# tools/build-files.txt (but test-linux.yml) are the same at HEAD as at the tag CARRY_TAG. --core-artifact-linux is refused.
+# --host-mac-local says in SOURCE.md that the macOS host was built here and has no attestation.
 # The tag rule and LAZ_INHERIT_BASE are as in inherit mode.
 #
-# Linux files (inherit and carry mode, optional; both flags or neither): --core-artifact-linux DIR (the core-linux.yml artifact: the
+# Linux files of new cores (inherit mode, optional; both flags or neither): --core-artifact-linux DIR (the core-linux.yml artifact: the
 # core zip and NOTICES-linux-x64.md) and --host-artifact-linux DIR (host-bin.yml's host-linux zip). Added: those two, the host
 # zip and libazahar-py-linux-build-<tag>.tar.gz (git archive of the commit the core's build.inputs names). Refused when core/ or
 # tools/build-core-linux.sh changed since that commit.
@@ -48,8 +50,8 @@ set -eu
 # the GitHub digest of v1.0.0's SHA256SUMS: the anchor of everything inherited
 V1_0_0_SHA256SUMS=288c2a257948498bb5c0f4e56a582ee311fd6654aa523b51fc85876e5ce19bec
 # carry mode: the release whose core is carried over, and the digest of its SHA256SUMS
-CARRY_TAG=v1.10.0
-CARRY_SUMS_SHA256=54e3c8e22702ae75126cc7dd676d8e5435628784982b39ba51581144f9b9cd79
+CARRY_TAG=v1.19.0
+CARRY_SUMS_SHA256=2899770d88673a0d97fcbfa84cc1243adc7fae9ea73edb9391ce851c0f538718
 
 # citra_system_archives snapshot, commit f470e0c9d341db73b8a24880295d2eab4cd81660 (our own downloaded bytes)
 SNAP_SHA=faada632bdad4f5d437998aa1ce20a72715e55999387538b7f3ee6aca135d7a3
@@ -59,8 +61,7 @@ NEWLIB_SHA=f3afe48e4bc6ed8466a42e9dacb6be1d8f9cbf5aac15cb8e474a5ccde8b40ef6
 usage() { echo "usage: $0 <tag> [--host-artifact-win DIR] [--host-artifact-mac DIR]   (for example v1.0.0)
        $0 --inherit v1.0.0 --win-artifact DIR --out DIR [--no-runtime-source] [--host-artifact-win DIR] [--host-artifact-mac DIR [--host-mac-local]]
           [--core-artifact-linux DIR --host-artifact-linux DIR]
-       $0 --inherit $CARRY_TAG --out DIR --host-artifact-win DIR --host-artifact-mac DIR [--host-mac-local]
-          [--core-artifact-linux DIR --host-artifact-linux DIR]" >&2; exit 2; }
+       $0 --inherit $CARRY_TAG --out DIR --host-artifact-win DIR --host-artifact-mac DIR --host-artifact-linux DIR [--host-mac-local]" >&2; exit 2; }
 INHERIT=""; WINART=""; WOUT=""; NO_RT=0; TAG=""; HOST_WIN_DIR=""; HOST_MAC_DIR=""; MAC_LOCAL=0; LINART=""; HOST_LINUX_DIR=""
 if [ "${1:-}" = --inherit ]; then
   while [ $# -gt 0 ]; do
@@ -78,10 +79,10 @@ if [ "${1:-}" = --inherit ]; then
     esac
   done
   [ -n "$INHERIT" ] && [ -n "$WOUT" ] || usage
-  [ -z "$LINART$HOST_LINUX_DIR" ] || { [ -n "$LINART" ] && [ -n "$HOST_LINUX_DIR" ]; } || usage
   if [ "$INHERIT" = "$CARRY_TAG" ]; then
-    [ -z "$WINART" ] && [ "$NO_RT" -eq 0 ] && [ -n "$HOST_WIN_DIR" ] && [ -n "$HOST_MAC_DIR" ] || usage
+    [ -z "$WINART$LINART" ] && [ "$NO_RT" -eq 0 ] && [ -n "$HOST_WIN_DIR" ] && [ -n "$HOST_MAC_DIR" ] && [ -n "$HOST_LINUX_DIR" ] || usage
   else
+    [ -z "$LINART$HOST_LINUX_DIR" ] || { [ -n "$LINART" ] && [ -n "$HOST_LINUX_DIR" ]; } || usage
     [ -n "$WINART" ] || usage
     [ "$MAC_LOCAL" -eq 0 ] || [ -n "$HOST_MAC_DIR" ] || usage
   fi
@@ -249,8 +250,8 @@ carry_release() {
   [ -f tools/build-files.txt ] || die "tools/build-files.txt is missing"
   git rev-parse -q --verify "refs/tags/$INHERIT" >/dev/null || die "tag $INHERIT is not in this clone (git fetch --tags)"
   # shellcheck disable=SC2046  # intentional split: one repo path per line, none with a space
-  # test-linux.yml and build-core-linux.sh made no carried binary (release_check.py LINUX_ONLY_BUILD_FILES)
-  git diff --quiet "$INHERIT" HEAD -- core NOTICES.md $(tr -d '\r' < tools/build-files.txt | grep -vx -e '.github/workflows/test-linux.yml' -e 'tools/build-core-linux.sh') \
+  # test-linux.yml made no carried binary (release_check.py CARRY_IGNORED_BUILD_FILES)
+  git diff --quiet "$INHERIT" HEAD -- core NOTICES.md $(tr -d '\r' < tools/build-files.txt | grep -vx -e '.github/workflows/test-linux.yml') \
     || die "core/, NOTICES.md or a build file differs from $INHERIT: its core cannot be carried over"
   AZTAG=$(pin AZAHAR_TAG); REV=$(pin LAZPY_REV); OSV=$(pin OPENSSL_VERSION)
   MAC_ZIP="azahar_lazpy_libretro-$AZTAG-lazpy.$REV-macos-arm64.zip"
@@ -260,7 +261,9 @@ carry_release() {
   SNAP_ASSET="citra_system_archives-f470e0c.tar.gz"
   BUILD_ASSET="libazahar-py-core-build-$INHERIT.tar.gz"
   RT=mingw-w64-runtime-source.tar
-  TEN="$MAC_ZIP $WIN_ZIP NOTICES.md NOTICES-windows-x64.md $BUILD_ASSET $SRC_ASSET $OSSL_ASSET $SNAP_ASSET $RT testapp.3dsx"
+  LINUX_ZIP="azahar_lazpy_libretro-$AZTAG-lazpy.$REV-linux-x64.zip"
+  LINUX_BUILD="libazahar-py-linux-build-$INHERIT.tar.gz"
+  CARRIED="$MAC_ZIP $WIN_ZIP $LINUX_ZIP NOTICES.md NOTICES-windows-x64.md NOTICES-linux-x64.md $BUILD_ASSET $LINUX_BUILD $SRC_ASSET $OSSL_ASSET $SNAP_ASSET $RT testapp.3dsx"
 
   BASE="${LAZ_INHERIT_BASE:-https://github.com/GuyShtainer/libazahar-py/releases/download/$INHERIT}"
   INH="$OUT.inherit"
@@ -269,7 +272,7 @@ carry_release() {
   curl -fsSL --retry 2 -o "$INH/SHA256SUMS" "$BASE/SHA256SUMS" || die "download failed: $BASE/SHA256SUMS"
   [ "$(sha_of "$INH/SHA256SUMS")" = "$CARRY_SUMS_SHA256" ] || die "$INHERIT's SHA256SUMS does not match CARRY_SUMS_SHA256"
   echo "ok     $INHERIT SHA256SUMS matches the pin"
-  for name in SOURCE.md $TEN; do
+  for name in SOURCE.md $CARRIED; do
     _line=$(grep -c "^[0-9a-f]\{64\}  $name\$" "$INH/SHA256SUMS" || true)
     [ "$_line" -eq 1 ] || die "$INHERIT's SHA256SUMS has $_line line(s) for $name"
     _want=$(sed -n "s/^\([0-9a-f]\{64\}\)  $name\$/\1/p" "$INH/SHA256SUMS")
@@ -277,9 +280,8 @@ carry_release() {
     [ "$(sha_of "$INH/$name")" = "$_want" ] || die "$name does not match $INHERIT's SHA256SUMS line"
     echo "ok     $name"
   done
-  for name in $TEN; do cp "$INH/$name" "$OUT/$name"; done
+  for name in $CARRIED; do cp "$INH/$name" "$OUT/$name"; done
 
-  [ -z "$LINART" ] || add_linux_core
   add_host_zips
   carry_source_md > "$OUT/SOURCE.md"
   _names=$(cd "$OUT" && ls | LC_ALL=C sort)
@@ -344,14 +346,13 @@ carry_source_md() {
   echo
   printf '%s\n' "$_app"
   echo
-  [ -z "$LINART" ] || linux_source_md "not one of release $INHERIT's files"
+  echo "## \`$LINUX_ZIP\` (Linux, x64, glibc 2.39 or newer)"
+  echo
+  echo "$_core Built by the \`core-linux\` workflow and attested there. Source: \`$LINUX_BUILD\` (the patches, pins, options, build script and workflow of this build), \`$SRC_ASSET\`, \`$OSSL_ASSET\`, \`$SNAP_ASSET\`, and this repository at the tag $INHERIT (the build script reads \`tests/gate_f2_pe.py\` and \`tests/gate_f2.py\`). The zip's own \`SOURCE.md\` and \`build.inputs\` say how it was built. Its notices are \`NOTICES-linux-x64.md\`, which is also inside the zip as \`NOTICES.md\`. Run on software Vulkan only: never on a real graphics card."
+  echo
   echo "## Notices"
   echo
-  if [ -n "$LINART" ]; then
-    echo "\`NOTICES.md\` (macOS zip) and \`NOTICES-windows-x64.md\` (Windows zip) are release $INHERIT's; \`NOTICES-linux-x64.md\` goes with the Linux zip, which is not one of that release's files."
-  else
-    echo "Both notices files are release $INHERIT's: \`NOTICES.md\` goes with the macOS zip, \`NOTICES-windows-x64.md\` goes with the Windows zip."
-  fi
+  echo "The three notices files are release $INHERIT's: \`NOTICES.md\` goes with the macOS zip, \`NOTICES-windows-x64.md\` goes with the Windows zip, \`NOTICES-linux-x64.md\` goes with the Linux zip."
   host_source_md
 }
 
