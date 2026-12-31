@@ -2,7 +2,8 @@
  * The core logs from several threads, so every line is formatted into a local buffer first.
  * The core's lines are capped so that a chatty core or program cannot fill the disk: in one azh_run at most
  * max(2 MB, 64 KB x frames) of them, in the whole file LAZ_LOG_MAX_MB (default 256 MB). The host's own lines are never
- * dropped. A debug-text stop looks at a line before it may be dropped. */
+ * dropped. A debug-text stop looks at a line before it may be dropped.
+ * With LAZ_LOG_RUNS=0 the batches that ran all their frames get no line each: one sum line at close. */
 #include <assert.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -28,6 +29,10 @@ static char dbg_text[256];
 /* the caps, all under log_mx: bytes written to the file, and in a run the core's bytes, its budget and what was dropped */
 static int64_t file_bytes, file_max, run_bytes, run_budget, dropped_lines, dropped_bytes;
 static int file_full;
+/* LAZ_LOG_RUNS=0: the batches counted in place of their lines. Only the thread that calls the API touches them */
+static int runs_quiet;
+static long long quiet_runs, quiet_frames;
+static double quiet_wall_s;
 
 static int parse_level(const char *s)
 {
@@ -48,6 +53,7 @@ int azh_log_open(const char *path)
 {
     const char *lv = getenv("LAZ_LOG_LEVEL");
     const char *mb;
+    const char *runs;
     int fd;
 
     assert(path != NULL);
@@ -63,12 +69,33 @@ int azh_log_open(const char *path)
     mb = getenv("LAZ_LOG_MAX_MB");
     file_max = (mb != NULL && atoll(mb) > 0 ? atoll(mb) : FILE_DEFAULT_MB) * 1024 * 1024;
     threshold = (lv != NULL) ? parse_level(lv) : AZH_LOG_INFO;
+    runs = getenv("LAZ_LOG_RUNS");
+    runs_quiet = (runs != NULL && strcmp(runs, "0") == 0) ? 1 : 0;
+    quiet_runs = quiet_frames = 0;
+    quiet_wall_s = 0.0;
     (void)pthread_mutex_unlock(&log_mx);
     return 0;
 }
 
+int azh__log_run_counted(int32_t frames, double wall_s)
+{
+    assert(frames >= 0);
+    if (runs_quiet == 0) {
+        return 0;
+    }
+    quiet_runs++;
+    quiet_frames += frames;
+    quiet_wall_s += wall_s;
+    return 1;
+}
+
 void azh_log_close(void)
 {
+    if (quiet_runs != 0) {      /* before the lock: azh_log takes it */
+        azh_log(AZH_LOG_INFO, "runs not logged: n=%lld frames=%lld wall_ms=%.3f", quiet_runs, quiet_frames,
+                quiet_wall_s * 1e3);
+        quiet_runs = 0;
+    }
     (void)pthread_mutex_lock(&log_mx);
     if (log_fd >= 0) {
         (void)close(log_fd);     /* nothing useful to do if close fails */

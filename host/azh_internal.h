@@ -219,6 +219,8 @@ int azh_fail(int code, const char *fmt, ...) __attribute__((format(AZH_FMT, 2, 3
 /* log.c */
 int azh_log_open(const char *path);
 void azh_log_close(void);
+/* 1 when LAZ_LOG_RUNS=0: the batch is counted for the sum line and gets no line of its own */
+int azh__log_run_counted(int32_t frames, double wall_s);
 void azh_log(int level, const char *fmt, ...) __attribute__((format(AZH_FMT, 2, 3)));
 void azh_core_log(enum retro_log_level level, const char *fmt, ...);
 

@@ -455,6 +455,10 @@ static void log_batch_timing(const batch_t *c)
 {
     int64_t wall_ns = (int64_t)(c->out->wall_s * 1e9);
 
+    if (c->out->stop_reason == AZH_STOP_FRAMES
+        && azh__log_run_counted((int32_t)c->out->frames_run, c->out->wall_s) != 0) {
+        return;
+    }
     azh_log(AZH_LOG_INFO, "batch frames=%d wall_ms=%.3f core_ms=%.3f host_ms=%.3f shot_ms=%.3f stop=%s",
             (int)c->out->frames_run, (double)wall_ns / 1e6, (double)c->core_ns / 1e6,
             (double)(wall_ns - c->core_ns) / 1e6, (double)c->shot_ns / 1e6, stop_name(c->out->stop_reason));
