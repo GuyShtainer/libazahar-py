@@ -68,3 +68,4 @@ Set by the phase's plan (one opus plan, one review loop) before anything is buil
 - 2027-01-01 01:41 Release tree an older commit (version 1.20.0): check.sh BAD=0; the clone with only what GitHub's live Windows job has: 1 passed, 4 skipped as allowed; the 1.19.0 state fixture is made on the PC (/d/lazpy/p61/fixture-v1.19.0). The push of the branch was refused by the automatic check; nothing is on GitHub.
 - 2027-01-01 01:43 Guy allowed the push command: branch release-1.20.0 is on GitHub at an older commit (key scan 11048 blobs, 0 hits; push check 0 FAIL); host build 53057164503 and Linux test 53057167003 started.
 - 2027-01-01 01:51 Night: his standing word (12-26, 12-29) covers publishing 1.20.0 after green gates, not deleting the release branch. Lessons of the release's first hour: headless-host-run-lessons.md, "A release that carries its core".
+- 2027-01-01 01:52 Second release: lane K2 (sonnet) started on 61-k2, new files only, beside the release of 1.20.0.
