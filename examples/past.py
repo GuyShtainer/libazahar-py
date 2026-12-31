@@ -30,6 +30,7 @@ def main() -> None:
         for name in ("origin_ptr", "origin_src"):       # the pointer it read through, then where that came from
             change = emu.past.changed(name)
             print(f"{name}: written in frame {change.frame} by {change.function} (sure={change.sure})")
+    print("past ok")
 
 
 if __name__ == "__main__":
