@@ -1,5 +1,5 @@
 ---
-asof: 2027-01-01 00:29
+asof: 2027-01-01 00:52
 ---
 # libazahar-py status: read this first
 
@@ -12,7 +12,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 
 ## Next
 - Measure the values still missing on the real consoles: the program is ready and Guy allowed installing it; it waits until the consoles are free and he accepts it at the console window (laz-5600).
-- The next release (laz-6100), asked for by one of our 3DS ports: the stick path is built and merged; the measure of smooth motion passed its first test on a real 3D scene and is being built. A pad that behaves like a real thumb and recordings from a console follow in the release after it.
+- The next release (laz-6100), asked for by one of our 3DS ports: the stick path and the measure of smooth motion are built and merged; now the measure is wired into live sessions and the command line and tested on the emulator, and the release scripts of 1.20.0 are being prepared. A pad that behaves like a real thumb and recordings from a console follow in the release after it.
 - pip install from PyPI: legally checked and allowed by Guy; needs his two accounts (laz-4300).
 
 ## Features
