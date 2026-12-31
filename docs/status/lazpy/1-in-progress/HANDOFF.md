@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-31 13:43 (main loop). Guy wrote "Continue libazahar-py" at 13:40, so work goes on. 1.17.0 is ready and still held: auto mode blocked the publish command, so his answer on a card decides it.
+As of: 2026-12-31 13:43 (main loop). Guy wrote "Continue libazahar-py" at 13:40, so work goes on. 1.17.0 is ready and still held: he answered a card with "Publish when passed": a background script lifts the hold and publishes once the PC install passes.
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder.
 
 ## Running now
@@ -22,7 +22,6 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 8. Clean-up through ClearCache, own project only: finished worktrees of 53, 56, 57, 58 and 60 whose tips are in a release branch or 60-c; rel53 after 1.17.0's scripts no longer need it.
 
 ## Waiting on Guy (only what blocks a step above)
-- His yes on the card to lift the hold and publish 1.17.0 (step 1). Auto mode refused it on 2026-12-31, because the hold came from his stop at 08:13.
 - PyPI and TestPyPI: his two accounts with a pending publisher each (steps given in the chat 2026-12-30; plan docs/plans/phase-43.md section 4). Holds back only step 6.
 - Blocks nothing: the old commits of 1.17.0 can still be found on GitHub, also through seven old Actions runs. Two steps in runs/p54/audit-2.md section 5: his request to GitHub Support, and his word to delete those runs.
 
