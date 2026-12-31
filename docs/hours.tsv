@@ -1257,3 +1257,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2027-01-01	lane REL, the release scripts of 1.20.0 with dry runs	phase-61	aac65d9212ef221bf	sonnet	build	process	00:42	00:56	0.24	task duration
 2027-01-01	lane W, smoothness in Python, live, the command, guide and tests	phase-61	aaccef3aa5bf6b867	sonnet	build	build	00:39	01:03	0.40	task duration
 2027-01-01	save, lane REL read and merged, lane W read, two tests judged, merged, review started	phase-61	main	opus	main	process	00:52	01:06	0.25	date
+2027-01-01	as-built review of the stick path and the smoothness number	phase-61	a6997ba93347c3398	opus	review	process	01:06	01:12	0.11	task duration
+2027-01-01	lessons, handoff, release notes, new item laz-6200, review read and decided, brief of lane F	phase-61	main	opus	main	process	01:06	01:13	0.13	date
