@@ -345,7 +345,7 @@ def from_code(code: int, text: str, during_start: bool = False, op: str = "") ->
         return ArgumentError(f"{INTERPRETER_TEXT} ({text})")
     if code == _abi.AZH_E_UNSUPPORTED and op == "watch":
         return ArgumentError(f"the watch range is not mapped in the guest ({text})")
-    if code == _abi.AZH_E_ARG or (code == _abi.AZH_E_UNSUPPORTED and op == "hot"):
+    if code == _abi.AZH_E_ARG:
         return ArgumentError(text)
     if code == _abi.AZH_E_BOOT or (during_start and code in (_abi.AZH_E_CORE, _abi.AZH_E_VULKAN)):
         return BootError(text)

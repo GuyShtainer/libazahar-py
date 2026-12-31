@@ -22,7 +22,7 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple
 import pytest
 
 import libazahar._client as _client
-from libazahar import Emulator
+from libazahar import Emulator, KeyboardError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import testapp_log  # noqa: E402
@@ -85,6 +85,14 @@ def _host(emu: Emulator, *args: Any) -> Any:
 
 def _answer(emu: Emulator, text: str, button: int = 0) -> None:
     assert _host(emu, "answer", text, button) == 0
+
+
+def _run(emu: Emulator, frames: int) -> Any:
+    """The result of a run; one that ends at a refused answer raises it in KeyboardError."""
+    try:
+        return emu.run(frames)
+    except KeyboardError as exc:
+        return exc.result
 
 
 def _rows(emu: Emulator) -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
@@ -172,7 +180,7 @@ def test_k1_each_answer_another_text_and_button(runs: Path) -> None:
 def test_k2_a_refused_answer_ends_the_batch_and_the_next_one_goes_in(runs: Path) -> None:
     with _boot("testapp", runs / "k2", {"kbds": 1}) as emu:
         _answer(emu, "123456789")
-        first = emu.run(600)
+        first = _run(emu, 600)
         rows, info = _rows(emu)
         assert first.stopped_by == "keyboard" and first.frames < 600, first
         assert first.message == 'keyboard answer 1 "123456789": the app allows 8 characters', first.message
@@ -182,12 +190,12 @@ def test_k2_a_refused_answer_ends_the_batch_and_the_next_one_goes_in(runs: Path)
         assert emu.run(10).stopped_by == "frames"
         assert [s["text"] for s in _scenes(emu)] == ["RED"]
         _answer(emu, "987654321")                         # scene 2: a password of at most 8
-        second = emu.run(600)
+        second = _run(emu, 600)
         assert second.stopped_by == "keyboard" and "(a password)" in second.message, second.message
         assert "987654321" not in second.message
         for text in ("1234", "one", "two", "x" * 2100):
             _answer(emu, text)
-        third = emu.run(600)
+        third = _run(emu, 600)
         rows, _ = _rows(emu)
         assert third.stopped_by == "keyboard", third
         assert third.message.endswith("the app's memory holds 2047 characters"), third.message
@@ -203,7 +211,7 @@ def test_k3_close_shuts_the_keyboard(runs: Path) -> None:
     with _boot("testapp", runs / "k3", {"kbds": 1}) as emu:
         for text in ("a", "1", "CLOSE", "z"):
             _answer(emu, text)
-        result = emu.run(600)
+        result = _run(emu, 600)
         rows, _ = _rows(emu)
         scenes = _scenes(emu)
     print("K3", scenes, rows[2])
@@ -216,14 +224,14 @@ def test_k3_close_shuts_the_keyboard(runs: Path) -> None:
 def test_k5_an_app_that_refuses_everything_does_not_hang_us(runs: Path) -> None:
     with _boot("testapp", runs / "k5", {"kbds": 2}) as emu:
         _answer(emu, "x")
-        first = emu.run(600)
+        first = _run(emu, 600)
         assert first.stopped_by == "keyboard" and first.frames < 600, first
         assert first.message == 'keyboard answer 1 "x": the app said: no; no answer is left', first.message
         with pytest.raises(Exception, match="waiting for an answer"):
             emu.save_state(runs / "k5" / "no.state")
         with pytest.raises(Exception, match="waiting for an answer"):
             emu.save_raw_state()
-        again = emu.run(60)
+        again = _run(emu, 60)
         assert (again.stopped_by, again.frames) == ("keyboard", 1), again
         assert _rows(emu)[1]["total"] == 1
         assert _host(emu, "clear") == 0
