@@ -30,10 +30,10 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 <!-- generated:begin (python3 -I tools/mkprogress.py; do not edit by hand) -->
 ### libazahar-py (`docs/status/lazpy/`)
 - in-progress: `docs/status/lazpy/1-in-progress/500-phase-5-user-asks.md`
-- in-progress: `docs/status/lazpy/1-in-progress/4300-pip-install.md`
 - in-progress: `docs/status/lazpy/1-in-progress/5600-closer-part-two.md`
 - in-progress: `docs/status/lazpy/1-in-progress/6100-real-thumb-and-smoothness.md`
-- files: 0 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 176 in `5-done/`, 0 in `6-parked/`
+- waiting on Guy: `docs/status/lazpy/3-waiting-on-guy/4300-pip-install.md`
+- files: 1 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 176 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)
