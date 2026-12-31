@@ -1235,15 +1235,20 @@ SOURCE_MD_OLD = ("unchanged: the same bytes", "(the same bytes as release v1.0.0
 NOTES_HOST_UNATTESTED = "macOS host zip has no attestation"
 
 
+def mac_host_section(text: str) -> str:
+    """SOURCE.md's section on the macOS host zip: the macOS core's own section also says "has no attestation"."""
+    return "".join(part for part in re.split(r"(?m)^(?=## )", text) if re.match(r"## `[^`]*-host-[^`]*macos", part))
+
+
 def source_md_v14_findings(text: str, names: list[str], notes: str) -> Items:
-    """SOURCE.md names every asset, says the macOS core is new, and says only the test app is v1.0.0's. It says a zip
-    has no attestation exactly when the release notes say so of the macOS host zip."""
+    """SOURCE.md names every asset, says the macOS core is new, and says only the test app is v1.0.0's. It says the
+    macOS host zip has no attestation exactly when the release notes say so."""
     out = source_md_v11_findings(text, names)
     out += [("FAIL", f"SOURCE.md lacks '{piece}'") for piece in SOURCE_MD_NEW if piece not in text]
     out += [("FAIL", f"SOURCE.md still says '{piece}' (the v1.1.0 to v1.3.0 inherited-core wording)") for piece in SOURCE_MD_OLD if piece in text]
-    said, noted = NO_ATTESTATION in text, NOTES_HOST_UNATTESTED in norm_ws(notes)
+    said, noted = NO_ATTESTATION in mac_host_section(text), NOTES_HOST_UNATTESTED in norm_ws(notes)
     if said and not noted:
-        out.append(("FAIL", f"SOURCE.md says '{NO_ATTESTATION}' and the release notes do not say '{NOTES_HOST_UNATTESTED}'"))
+        out.append(("FAIL", f"SOURCE.md says the macOS host zip '{NO_ATTESTATION}' and the release notes do not say '{NOTES_HOST_UNATTESTED}'"))
     if noted and not said:
         out.append(("FAIL", f"the release notes say '{NOTES_HOST_UNATTESTED}' and SOURCE.md does not say '{NO_ATTESTATION}'"))
     return out
@@ -2298,7 +2303,9 @@ def inherit_self_test() -> tuple[int, int]:
         red("9 source (no 'new in this release')", source_md_v14_findings(text.replace("new in this release", "as before"), names, ""), "new in this release")
         red("9 source (test app not marked inherited)", source_md_v14_findings(text.replace("(inherited, not rebuilt)", ""), names, ""), "inherited, not rebuilt")
         red("9 source (an asset not named)", source_md_v14_findings(text.replace(mac, "x"), names, ""), f"does not name {mac}")
-        local = text + "Built on the maintainer's Mac; it has no attestation.\n"
+        local = text + "\n## `libazahar-py-host-9.9.9-macos-arm64.zip`\n\nBuilt on the maintainer's Mac; it has no attestation.\n"
+        core_only = text + f"\n## `{mac}`\n\nThis core was built on the maintainer's Mac and has no attestation.\n"
+        green("9 source (only the macOS core has none)", source_md_v14_findings(core_only, names, "The macOS core has no attestation."))
         green("9 source (a Mac host zip built here, said in both)",
               source_md_v14_findings(local, names, "The macOS host zip has no\nattestation."))
         red("9 source (the notes speak only of the macOS core)", source_md_v14_findings(local, names, "The macOS core has no attestation."),
