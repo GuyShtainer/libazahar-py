@@ -7,8 +7,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5600: the Mac gates of 1.18.0 since 16:13 (runs/p56/rel/gates-mac.run; the build passed) | rel56 | main | gates rc is printed |
-| laz-5600: clearing old build and test output in 54-int (runs/p55/report-clean.md); 54-int itself stays | 54-int | afc25114088c3fa23 | it answers |
+| laz-5600: the Mac gates of 1.18.0 since 16:13 (runs/p56/rel/gates-mac.run; the build passed). test_live_recipe_live case1 waits since 16:20 for an emulator slot held by the another project port's runs; a row that failed only for that is run again, alone | rel56 | main | gates rc is printed |
 | laz-6000: lazpy.15 on Windows and Linux (runs/p60/briefs/X.md, report runs/p60/report-x64.md); told to start at 16:06, takes the PC lock after the install | 60-x | a368ea1583e8f8933 | the report is written |
 
 ## Next steps, in order
@@ -17,7 +16,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 3. The release after 1.18.0 = branch 60-c (1b9dbaca, version 15, ABI 18), green on the Mac (runs/p60/report-f.md). It already holds laz-5700 part 2, laz-5800 (58-k), laz-500 (58-g, 60-b) and the worker's leak fix, so 57-j and 58-k need no fix of their own.
 4. laz-4300, once Guy writes "accounts done": pypi.yml with ref v1.16.0 to TestPyPI, an install from there on the Mac and the PC, then PyPI (Guy presses Approve). Compare each upload with runs/p43/v1.16.0/src/dist.
 5. laz-5300: ask the console project whether its own run passes on 1.16.0; that result is the exit gate.
-6. Clean-up through ClearCache, own project only: 31.92 GB of the 30 allowed at 16:24 (runs/p55/report-clean.md). rel53, 57-u and 60-a are gone; being cleared: old build and test output in 54-int. Once lazpy.15 is tested on the PC: 57-l1, 58-k, 60-f. The branches 53-k1, 53-k2, 53-l1, 53-l2, 53-l4, 57-j, 58-v and 60-t hold commits not found in a kept branch: compare their content first.
+6. Clean-up through ClearCache, own project only: 29.68 GB of the 30 allowed at 16:27 (runs/p55/report-clean.md). rel53, 57-u and 60-a are gone; so is the old build and test output of 54-int. Once lazpy.15 is tested on the PC: 57-l1, 58-k, 60-f. The branches 53-k1, 53-k2, 53-l1, 53-l2, 53-l4, 57-j, 58-v and 60-t hold commits not found in a kept branch: compare their content first.
 
 ## Waiting on Guy (only what blocks a step above)
 - PyPI and TestPyPI: his two accounts with a pending publisher each (steps given in the chat 2026-12-30; plan docs/plans/phase-43.md section 4). Holds back only step 4.
