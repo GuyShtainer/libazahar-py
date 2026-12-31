@@ -10,6 +10,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 | laz-5600: background job b6a1yfqhf, chain.sh on 82c8325a: GitHub's tests, both fresh installs, then publishing (log runs/p56/rel/round2.run) | Mac, PC, GitHub | main | it prints "chain rc" |
 | laz-5600: the PC's fresh install, detached (D:/lazpy/p8/p56-clone/detached.out); waits for the PC lock that the Linux job holds | PC | main | DETACHED-RC is in the file |
 | laz-6000: Mac checks of 60-c with 1.18.0 joined (16052776), runs/p60/j/go.sh, logs beside it; waits for the Mac lock | Mac | main (job bkmuvq96b) | live-a and live-b have a last line |
+| laz-5600: the second measuring program for the consoles, runs/p56/measure2/BRIEF.md | Mac | a67147c656771a666 | runs/p56/measure2/report.md exists |
 
 ## Next steps, in order
 1. laz-5600, publish 1.18.0 (worktree rel56). Guy's yes: card of 17:18, "Publish when passed", in runs/p56/rel/word-publish; if any check fails nothing is published. pre.ok and audit.ok are written for 82c8325a and e8b390ca...; missing are install.ok and ci.ok for it, both written by the job. Cut off before publishing: read detached.out on the PC (`bash runs/p56/rel/collect-pc.sh p56-clone` writes install.ok, exit 9 = not finished), then `bash ../../../runs/p56/rel/chain.sh` from rel56. Cut off while publishing: look at the release page and the tag first.
