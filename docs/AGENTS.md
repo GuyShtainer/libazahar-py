@@ -12,8 +12,8 @@ Memory per copy (core lazpy.10): about 0.9 GB, 1.7 GB after saving states; with 
 
 **Start and see**
 `live start s $A --elf $E` · `live do s 'wait 60' --embed none` · `live shot s --embed none`
-**`ok` true; open the PNG at `shots[].top` / `.bottom`.** Trap: `shot` before any `do` is exit 2; without
-`--embed none` a reply can carry whole pictures as base64. `--elf` is needed for every name below.
+**`ok` true; open the PNG at `shots[].top` / `.bottom`.** Trap: `shot` before `do` is exit 2; without
+`--embed none` replies can carry base64 pictures. `--elf` is needed for names.
 
 **Buttons and touch**
 `live do s 'press A 6; touch 160 120 6' --embed none`
@@ -25,7 +25,7 @@ the SD card), then `LAZ_LIVE_BRIEF=0 live do ...`: **`log` lines that begin `sd:
 
 **State and restart**
 `live save-state s here.state` · `live load-state s here.state` · `live reboot s`
-**load: `segment` +1 (runs 1 frame). reboot: `frame_total` 0.** Trap: right after `reboot` the app has not booted: `do 'wait 60'`.
+**load: `segment` +1 (runs 1 frame). reboot: `frame_total` 0.** Trap: after `reboot`, boot first: `do 'wait 60'`.
 
 **A variable by name**
 `live symbols s g_record` · `live peek s g_record 8` · `live poke s g_cheat_word --u32 0x11223344`
@@ -33,32 +33,33 @@ the SD card), then `LAZ_LIVE_BRIEF=0 live do ...`: **`log` lines that begin `sd:
 symbols. `poke` writes once; the recipe is then `recipe_incomplete`.
 
 **A hang**
-`live where s`: **`threads[0]` is the main thread: `function`, `backtrace` lines `0x… name (file:line)`**; `?` = guessed
-frame. `live backtrace s [--tid T]`: without `--tid` the main thread, at a debug stop the stopped thread; **`tid`,
+`live where s`: **`threads[0]` is the main thread: `function`, `backtrace` lines `0x… name (file:line)`**; `?` = a
+guess. `live backtrace s [--tid T]`: without `--tid` the main thread, at a debug stop the stopped thread; **`tid`,
 `thread` name which.** `do 'wait 30'`, ask again: same `function` and a still counter of your app
 (`peek`) = hang. `frame_total` grows anyway.
 
 **A crash**
 `live start c $A --elf $E --keep` · `live do c 'wait 600' --embed none`
 **exit 11, `error.class` "GuestError"** (type, address, function) **or `stopped_by` "fault" + `fault.function`,
-`fault.pc_hex`, `fault.addr`.** Log: `$LAZ_LIVE_DIR/c/host.log`. `--keep` keeps the session: `reboot`,
-`load-state` or `stop` (`where`/`peek` answer exit 13 "has ended"). Without it: exit 14, the `end` record holds the
-reason. `--fault off`: bad accesses pass. **For `where` / `backtrace` of the
-crash start with `--stay`** (below).
+`fault.pc_hex`, `fault.addr`.** Log: `$LAZ_LIVE_DIR/c/host.log`. `--keep` keeps the session for `reboot`,
+`load-state`, `stop` (`where`/`peek`: exit 13 "has ended"). Without it: exit 14, reason in the `end` record. `--fault off`: bad accesses pass. `where`/`backtrace` of it: `--stay` (below).
+
+**Who wrote it** (also after a crash): start with `--rewind --past`; `live past c changed NAME` —
+**`found.function`, `frame`, `sure`.** Python: `Rewind(debug=True)`, `emu.past.changed("NAME")`.
 
 **Old and New 3DS**
 `live start o $A --model old` — **`status` `model` "old"** (default "new"). A state loads only on its own model
-(exit 13). `run --model old` too. `compare --old` means an older build, not an Old 3DS.
+(exit 13). `run --model old` too. `compare --old`: an older build, not an Old 3DS.
 **As on a console** (`run`, `live start`): `--strict` (core lazpy.11), `--times sd,draw,calls,cpu` (draw: lazpy.14;
-calls, cpu: lazpy.12); Python `strict=True, times="sd"`. Make states again with them.
+calls, cpu: .12); Python `strict=True, times="sd"`. Remake states too.
 
 **Two side by side**
 Same `do` to two sessions, compare the PNGs:
 `python -c 'from libazahar.images import compare; print(compare("a.png","b.png").within)'` (needs numpy).
 
 **Faults on purpose** (after `do 'wait 60'`; before the first frame `inject` is exit 2)
-- `live inject s hang` · `where` · `live inject s undo` — **reply `tid`, `kind`.** The patched code is a shared wrapper, so
-  another thread can hit it; `undo` sends it back. No `save-state` until `undo`.
+- `live inject s hang` · `where` · `live inject s undo` — **reply `tid`, `kind`.** Shared code is patched: another
+  thread can hit it. No `save-state` until `undo`.
 - In a session started with `--keep` or `--stay` (else it ends): `live inject s abort`, then `do`: **exit 11, `stopped_by` "fault".** `inject s break`, then `do`: **exit 0,
   `stopped_by` "guest_break"**.
 - `live set s lid=closed` / `battery=1` — **`status` `lid` "closed".**
@@ -77,8 +78,7 @@ Same `do` to two sessions, compare the PNGs:
   exit 11, with `crash` (`exception`, `pc_hex`, `function`)**. Memory and threads stay readable; then `reboot` or `load-state`.
 
 `--home` without `hold`: the guest only sees the button. A title to jump to:
-`--home --installed other.cia` (`installed=` is refused with `state=`). An older core refuses: flags exit 2, verbs
-exit 13, "needs core lazpy.10".
+`--home --installed other.cia` (not with `state=`). Older cores: flags exit 2, verbs 13, "needs core lazpy.10".
 
 ## One run, no session
 `python -m libazahar run $A --frames 120 --shot 120 --json` — **`result.stopped_by` "frames"**, paths in `result.shots`.
@@ -113,8 +113,7 @@ with Emulator("build/app.3dsx", "work2", home="hold", after_end="stay", net="off
     emu.do("home; wait 30")
     print(emu.close_app().stopped_by)    # app_ended
 ```
-`backtrace()` with no thread: the stopped one, else core 0's; after a normal `run` maybe none: pass an id of
-`emu.threads()`.
+`backtrace()` with no thread: the stopped one, else core 0's; maybe none: pass an id of `emu.threads()`.
 
 ## Errors
 | Class (exit) | Means | Next |

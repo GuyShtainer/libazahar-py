@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 import libazahar.emulator
+from conftest import need_source_app
 from libazahar import Emulator
 
 from test_p53_core2_events import END, ENDED, HOME, RESUME, RUNNING, SUSPEND, SUSPENDED, ask, boot, events
@@ -48,6 +49,7 @@ def refused(emu: Emulator, op: str) -> str:
 
 
 def test_a_held_home_stands_and_resumes(host_paths, workdir, held_home):
+    need_source_app()  # the released test app logs no suspend line
     with boot(host_paths, workdir, "home=2\n", home=True, options=HELD) as emu:
         hold(emu)
         assert ask(emu, "running")["state"] == SUSPENDED

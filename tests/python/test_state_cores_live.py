@@ -107,7 +107,8 @@ def test_s3_states_cross_lazpy6_and_lazpy7(lazpy_core, old6_core, host_paths, wo
 
 # Phase 54: a state written by lazpy.10 loads on lazpy.11, plain and with every setting. The state, the app it was made
 # with and the picture one frame after the save lie in LAZ_P54_STATES (default runs/p54/states; make.py there is the
-# recipe): lazpy10.state (saved at frame 120), lazpy10.rgb (both screens at frame 121), testapp-1.16.0.3dsx.
+# recipe): lazpy10.state (saved at frame 120), lazpy10.rgb (both screens at frame 121), testapp-1.16.0.3dsx. They are
+# not in the repository: in a clone that names none the test is skipped, and a named folder without them is a failure.
 P54_SETTINGS = {"plain": {}, "strict-times": {"strict": True, "times": "sd"}}
 
 
@@ -118,6 +119,9 @@ def test_p54_a_lazpy10_state_loads_on_lazpy11(name, lazpy_core, host_paths, work
     states = Path(os.environ.get("LAZ_P54_STATES") or REPO / "runs" / "p54" / "states")
     state = states / "lazpy10.state"
     if not state.is_file():
+        if not os.environ.get("LAZ_P54_STATES"):
+            pytest.skip("needs a lazpy.10 state, which the repository does not hold: make one with a lazpy.10 core "
+                        "and set LAZ_P54_STATES to its folder")
         _missing(state, "make the lazpy.10 state (runs/p54/states/make.py) or set LAZ_P54_STATES", "p54_state")
     data = bytearray(state.read_bytes())
     if os.environ.get("LAZ_TEST_PLANT_RED") == "1":           # one byte of a part the loader checks
@@ -143,7 +147,8 @@ def test_p54_a_lazpy10_state_loads_on_lazpy11(name, lazpy_core, host_paths, work
 
 # Phase 56: a state written by lazpy.11 loads on lazpy.12, plain and with every word of times=. Beside the state in
 # LAZ_P55_STATES (default runs/p55/states; its README.md is the recipe): lazpy11.state (saved at frame 120), lazpy11.rgb
-# (both screens at frame 121), testapp.3dsx.
+# (both screens at frame 121), testapp.3dsx. As above: skipped where no folder is named,
+# a failure where a named one lacks them.
 P55_SETTINGS = {"plain": {}, "all-words": {"times": "sd,draw,calls,cpu"}}
 
 
@@ -154,6 +159,9 @@ def test_p55_a_lazpy11_state_loads_on_lazpy12(name, lazpy_core, host_paths, work
     states = Path(os.environ.get("LAZ_P55_STATES") or REPO / "runs" / "p55" / "states")
     state = states / "lazpy11.state"
     if not state.is_file():
+        if not os.environ.get("LAZ_P55_STATES"):
+            pytest.skip("needs a lazpy.11 state, which the repository does not hold: make one with a lazpy.11 core "
+                        "and set LAZ_P55_STATES to its folder")
         _missing(state, "make the lazpy.11 state (runs/p55/states/README.md) or set LAZ_P55_STATES", "p55_state")
     mine = workdir / "lazpy11.state"
     shutil.copyfile(state, mine)

@@ -1,5 +1,5 @@
 # Skips the GitHub Windows runner's live job (pytest -m slow, LAZ_REQUIRE_EMULATOR=1, LAZ_LIVE_ROUTE=b,
-# LAZ_OPTIONAL_INPUTS="probe_app camnfc_app uds_app sdopen_app files_app old_core old4_core old6_core source_app") may show.
+# LAZ_OPTIONAL_INPUTS="probe_app camnfc_app uds_app sdopen_app files_app connect_app old_core old4_core old6_core source_app") may show.
 # Read by tools/skips_check.py --list winlive.
 # Format as fast.txt: <file>::<test name, no [params]> => <regex the skip message must match>; * matches any name.
 # Anything else that skips fails the check. Lines that never show up do no harm.
@@ -80,9 +80,28 @@ test_p53_core1.py::* => ^C1 reads the footprint with macOS|^C2 needs LAZ_REF_COR
 test_p53_core1_net.py::* => ^no LAN address$
 test_p53_core2_events.py::* => ^set LAZ_MAKEROM to makerom
 test_p53_core2_home.py::* => ^C3 needs LAZ_P53_STATES$|^C10 needs LAZ_REF_CORE$
+test_p53_lib_w2_live.py::test_c4_a_missing_title_and_the_end_without_stay => ^set LAZ_MAKEROM to makerom
 test_p53_lib_w2_live.py::* => ^no LAN address
 test_p53_core1_net.py::* => ^needs LAZ_CORE \(a lazpy core\) and build/testapp-connect
+# no LAZ_CORE on the runner; the install check on the PC runs this file with the released core (C1 on the Mac)
+test_p53_core1.py::* => ^needs LAZ_CORE \(a lazpy core\) and build/testapp\.3dsx$
 test_p53_review_live.py::* => ^Windows has no sd_read_only$
+# the released test app (1.0.0's bytes) has neither undef= nor abort= nor the suspend lines, and testapp-connect is not released
+test_p53_core2_stay.py::* => ^needs_core: .*testapp\.elf is missing .*LAZ_OPTIONAL_INPUTS names source_app
+test_p53_core2_home.py::test_a_held_home_stands_and_resumes => ^needs_core: .*testapp\.elf is missing .*LAZ_OPTIONAL_INPUTS names source_app
+test_p53_lib_w2_live.py::test_c7_set_net_on_the_loopback_server => ^needs_core: .*testapp-connect\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names connect_app
+test_p53_lib_w2_live.py::test_c7_net_loopback_refuses_the_lan => ^needs_core: .*testapp-connect\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names connect_app
+test_p53_core2_home.py::test_home_in_a_program_without_video_memory_runs_on => ^needs_core: .*testapp-files\.cia is missing .*LAZ_OPTIONAL_INPUTS names files_app
+# phase 54 (1.17.0)
+test_p54_strict.py::* => ^needs_core: .*testapp\.elf is missing .*LAZ_OPTIONAL_INPUTS names source_app
+test_p54_sd.py::* => ^needs_core: .*testapp\.elf is missing .*LAZ_OPTIONAL_INPUTS names source_app
+test_p54_wakes.py::test_w1_a_timed_wait_that_is_signalled => ^needs_core: .*testapp\.elf is missing .*LAZ_OPTIONAL_INPUTS names source_app
+test_p54_wakes.py::test_w2_a_state_saved_inside_a_timed_wait_ends_it_right => ^needs_core: .*testapp\.elf is missing .*LAZ_OPTIONAL_INPUTS names source_app
+test_p54_wakes.py::test_w3_a_card_read_costs_what_it_read => ^needs_core: .*testapp\.elf is missing .*LAZ_OPTIONAL_INPUTS names source_app
+test_p54_lib.py::test_l4_a_live_session_with_the_settings_replays_to_the_same_words => ^needs_core: .*testapp\.elf is missing .*LAZ_OPTIONAL_INPUTS names source_app
+test_p54_wakes.py::test_w4_a_large_romfs_read_takes_the_same_ticks_twice => ^needs_core: .*testapp-files\.cia is missing .*LAZ_OPTIONAL_INPUTS names files_app
+test_state_cores_live.py::test_p54_a_lazpy10_state_loads_on_lazpy11 => ^needs a lazpy\.10 state, which the repository does not hold
+test_state_cores_live.py::test_p55_a_lazpy11_state_loads_on_lazpy12 => ^needs a lazpy\.11 state, which the repository does not hold
 
 # phase 57: Windows refuses a read-only card
 test_p57_fix_live.py::test_a_read_only_card_saves_no_point_and_refuses_a_question => ^Windows has no sd_read_only$

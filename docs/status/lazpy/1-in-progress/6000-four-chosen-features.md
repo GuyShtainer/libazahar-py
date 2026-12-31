@@ -1,0 +1,33 @@
+---
+id: laz-6000
+title: lazpy
+order: 6000
+kind: phase
+page: Four new features Guy chose: both screens into your own buffer and a loop at real speed, typing on the software keyboard, time per function, and SD card failures
+hours: phase-60
+---
+# Four features Guy chose on 2026-12-30
+
+## What it is
+Entries 1, 2, 3 and 5 of `runs/p58/after-1.18.md`: (1) `screens()` into the caller's own buffer and a loop at the console's real speed without a log line per frame, no new core; (2) scripted answers for the software keyboard, Cancel included; (3) which functions take the processor's time, and a comparison of two builds; (5) an SD card that is full, fails half way or is pulled out. 2, 3 and 5 need a new core.
+
+## Exit gate
+Each feature has its test plan met, on Mac, Windows and Linux, and is in a public release.
+
+## Evidence
+none yet
+
+## Pointers
+- The list with worth and size: `runs/p58/after-1.18.md`
+- Plan: `runs/p60/phase-60.md`; review: `runs/p60/review.md`
+
+## Lessons and notes
+- 2026-12-30 17:57 Opened after Guy's card answer (all four picked). Next: an opus plan of the four in one, one review. Part 1 can be built on the PC while the Mac is Guy's.
+- 2026-12-30 18:06 Planner started.
+- 2026-12-30 18:22 Plan written: screens and pace without a core; keyboard, SD failures and time per function as lazpy.15 (patches 0076 to 0079). Decided by main: SD error codes ship as a stated best guess and are measured at a later console sitting.
+- 2026-12-30 18:29 Review: feature 1 GO (lane A, six small changes in its brief), keyboard and SD GO after changes, time per function only by its trial. Decided by main: a keyboard fault ends the batch at that frame with its own stop reason and error class; SD codes must be felt by the app and are labelled cited or guess; time per function takes exact ticks per block unless the source speaks against it, and is dropped if the trial fails.
+- 2026-12-30 18:37 Plan corrected, all findings taken (section 14); the trial T started on the PC.
+- 2026-12-30 18:39 Guy, by card: the real SD error codes are measured at the "Next console session"; it ships with labelled guesses before that. A small test app and steps go to the console project first.
+- 2026-12-30 20:17 Lane A (screens into the caller's buffer, real speed) handed back, branch 60-a at 3fcc244d, report runs/p60/report-a.md: A1 to A5 green on Windows and Linux, every planted fault red. Left for a free PC: the fast suite and deleting its two PC folders. All own PC jobs are withdrawn while 1.16.0 installs there; then tell a4cba39065f4a24e3, a8557fcb7c50c7b92 and abb89213e2cbed8d2 "PC is free again", and a user project's session too.
+- 2026-12-31 00:24: lane A closed at 3fcc244d, report runs/p60/report-a.md, change read by main, no finding. Fast suite: Windows 2068 passed, 2 failed, 1 teardown error that did not come back alone; Linux 2130 passed, 1 failed. The known core pin fails on both; the second Windows failure is the four-copies test, refused three times by the memory guard on a busy PC: run it again at the join. Its PC folders are deleted.
+- 2026-12-31 00:24: lane C, first half (0076, 0077, 0079), started on the PC, brief runs/p60/briefs/C.md.

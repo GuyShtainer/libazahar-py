@@ -21,6 +21,9 @@ Each reads the core from `LAZ_CORE`, else the library's default.
   instruction, then stops on a write watch on `watch_word` (address, value, size, `pc_exact`) and runs on. Our core only;
   on Azahar's own core it prints `needs our core: see README, Two cores` and exits 3.
   `.venv/bin/python examples/debug_break.py`
+- `past.py`: the test app stores a bad address, copies it to a pointer and crashes reading through it;
+  `emu.past.fault()` finds that read and `emu.past.changed()` names the frame and function of each write. Our core only;
+  needs `build/testapp.elf` too. `.venv/bin/python examples/past.py`
 - `verdict.py`: runs the test app with `run_until` on a line it writes (`booted f=`) and exits by the table in USING
   section 3: 0 pass, 1 the test failed, 2 bad argument, 3 boot failure, 10 the guest exited, 11 a guest error, 12 timed
   out, 13 the worker or host crashed (or could not run). The test app writes no PASS or FAIL

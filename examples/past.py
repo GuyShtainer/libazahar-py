@@ -33,6 +33,7 @@ def main() -> None:
         for name in ("origin_ptr", "origin_src"):
             place = emu.past.last(name, "w", go=True)       # the last write, and the guest goes there
             print(f"{name}: written in frame {place.frame} by {place.function}, held {place.value.hex()} before")
+    print("past ok")
 
 
 if __name__ == "__main__":

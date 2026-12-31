@@ -3646,8 +3646,8 @@ than before, not how long a frame takes. A scene saved by this version cannot be
 The draw list holds 2048 rows of one frame. A scene with more says "draw list full": its counts are too low. With
 `--against`, such a scene (now or in the saved file) is not called fine: unless it already needs more, it is listed as
 "cannot tell" and the exit code is 1. With `--app` the states of that build are kept in
-`LIB-speed/states`, not in the library's folder; with `--speedup` they are kept in `LIB-speed/states-speedup`; `--strict` adds `-strict` and `--times` adds `-sd`,
-`-draw` or both to the folder's name.
+`LIB-speed/states`, not in the library's folder; with `--speedup` they are kept in `LIB-speed/states-speedup`; `--strict` adds `-strict` and
+`--times` adds `-sd` to the folder's name.
 
 ```sh
 python -m libazahar speed states.ini --save before.json          # the old build

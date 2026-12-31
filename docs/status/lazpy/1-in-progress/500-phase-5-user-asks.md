@@ -83,3 +83,16 @@ Read this part only when you work on this item. Blockers, numbers and Guy's word
 - 2026-12-27 15:40 Still open: the phase takes asks as they come and closes only when Guy closes it; no work on it is planned now.
 - 2026-12-29 13:25 Still open: takes asks as they come. Three wishes for a version after 1.15.0: `screens()` into a buffer of the caller, a paced run loop without a log line per `run()`, closing one of two programs.
 - 2026-12-29 21:22 A new ask from a peer project, wanted by Guy, to do after 1.15.0: why the emulator's Old 3DS crashed where a real one runs, and a list of what "Old 3DS" still lacks. All of it: runs/p51/ask-old3ds.md.
+- 2026-12-30 17:23 Two asks from a user project: (1) answered outside this repo; (2) the GPU's load per frame in `speed` (pixels filled with overdraw, texture changes, command words): given to the planner of laz-5800 and laz-5900.
+- 2026-12-30 17:28 Guy approved both asks. Ask 2 (GPU load per frame) is planned by the planner of laz-5800 as a part of its own and then built.
+- 2026-12-30 17:57 Ask 1 is closed. Ask 2 (GPU load) has its plan and review; the plan is being corrected.
+- 2026-12-30 18:35 Ask 2, first half built (58-g, 09e7916b): `speed` shows texture changes per frame; our test app gives 14 by hand and by run on both systems, 8 planted faults red. Report runs/p58/report-g.md. Words and pixels wait for lazpy.14.
+- 2026-12-30 19:11 Three asks of a user project's session, approved by Guy:
+  1 and 2, `busy` and `Emulator.record` are missing in its PC copy (1.5.0 or older): after 1.16.0 is public, put a copy of
+  1.16.0 in a new folder C:/lazpy/deploy-1.16.0 (the old ones and STAMP.json stay) and send that session the path.
+  3, an Emulator that waits for a slot says nothing for up to 3600 s: branch 60-b (worktree 60-b, from 58-g 09e7916b),
+  `python/libazahar/_slots.py` `acquire` and `acquire_many`: after 5 s one stderr line, then one each minute: how long, the
+  cap, who holds the slots (pid from a small file beside each lock; a missing or old file = "unknown"), and when all are held
+  by this very process say so plainly. A test in tests/python/test_slots.py that is red before; USING.md section on slots.
+- 2026-12-30 19:12 Ask 3 is built: branch 60-b at 202bf2f3 (one line on stderr after 5 s, then each minute, with the processes that last took the slots). Mac: slot tests 15 passed, its users 132 passed; the new test is red without the change. PC: the slot tests pass but for `test_speed_rule_cap_rule`, whose helper was not in the small package sent there; the full suite runs at the join with 58-g and 60-a.
+- 2026-12-30 22:45 C:/lazpy/deploy-1.16.0 is on the PC (57 MB, from the tested install; core, azhost.exe and libazhost.dll equal the published files; imports as 1.16.0, ABI 15); a user project's session has the path. No emulator was started from that folder.
