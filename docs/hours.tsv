@@ -1189,3 +1189,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-31	the unset sound status: found, proven, in three branches, records	phase-60	main	opus	main	build	06:00	06:07	0.12	date
 2026-12-31	58-k joined into 60-c, patch 0078 refreshed, review brief, records	phase-60	main	opus	main	build	06:07	06:16	0.15	date
 2026-12-31	as-built review of phase 60	phase-60	a04c6cc92937772bb	opus	review	process	06:16	06:23	0.12	notice, 424 s
+2026-12-31	joined run read, its three failures sorted, fix brief, speed repeat, records	phase-60	main	opus	main	build	06:23	06:33	0.17	date

@@ -9,9 +9,8 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 |---|---|---|---|
 | laz-5400: release 1.17.0, held. The clean branch is ready and tested on the Mac (runs/p54/clean/repo, fb305035, 127 commits; backup before.bundle). The PC trial install of the old HEAD ended with only the known failure, which the clean branch fixes. NOTHING is pushed until Guy answers (Waiting on Guy) | Mac | main | Guy has answered |
 | laz-4300: the audit is clean, the upload is granted (TestPyPI, then PyPI), GitHub's two environments exist, main with pypi.yml is pushed. Waits for Guy's accounts; then the runs with ref v1.16.0 | GitHub | main | both uploads are checked |
-| laz-5800: the lazpy.14 cores with the last patch 0080, Windows and Linux builds and tests; brief runs/p58/briefs/F2.md | PC, branch 58-k at f3b15733 | ae5ad09ea42ea0f86 | runs/p58/report-final.md is written |
 | laz-6000: fixes after the as-built review (GO after changes, six findings); brief runs/p60/briefs/F.md | Mac, branch and worktree 60-f | a56f5255e107138c9 | runs/p60/report-f.md is written |
-| laz-6000: checks of 60-c with 58-k in it (18c32dc5), core lazpy.15, one job runs/p60/b/join.sh | Mac, branch 60-c | main | runs/p60/b/join.out ends with a time |
+| laz-6000: is lazpy.15 slower than lazpy.14 with nothing used? Five repeats with a control, runs/p60/b/g4s.sh | Mac, branch 60-c | main | runs/p60/b/g4s.out ends with a time |
 | laz-5800: the final core of lazpy.14, built again from f3b15733 because patch 0080 changed, its decision rows R1, R2, R3, R5 and the Windows and Linux cores; brief runs/p58/briefs/F2.md | Mac, then PC, branch 58-k | ae5ad09ea42ea0f86 | runs/p58/report-final.md is written |
 
 ## Next steps, in order
