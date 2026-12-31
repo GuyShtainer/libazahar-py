@@ -77,3 +77,4 @@ Set by the plan of phase 56, once it is reviewed.
 - 2026-12-31 20:14 1.18.0's published texts are on main (6c23f17e: the PC suite of the release files is 2428 passed, 2426 in three groups and two run apart with objdump); release-1.18.0 is deleted on GitHub, as Guy allowed. Only the second set of console measurements is left here.
 - 2026-12-31 20:16 measure2 built (three builds, runs/p56/measure2/report.md), run only on the emulator. Guy's yes to install it on n2 and o1, once the sessions using them are done.
 - 2026-12-31 20:28 Consoles n2 and o1 answer on the network; in use by another session, whose limits are in runs/p56/measured2/RULES.md. runs/p56/measured2/measure2.toml is valid and copied to the manifest folder of both consoles, still pending.
+- 2026-12-31 22:23 n2 was offered for 20 minutes; not started: measure2 is still pending there and the guard runs unattended, so Guy cannot be asked yet. Nothing was sent to the console but a status ping.
