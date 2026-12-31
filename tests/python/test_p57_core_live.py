@@ -362,10 +362,25 @@ def _seconds(host_paths: Any, core: Path, folder: Path) -> float:
         return time.perf_counter() - start
 
 
+def _places(one: bytes, two: bytes, most: int) -> list:
+    """The first ``most`` offsets where the two differ, over the length both have."""
+    out: list = []
+    for start in range(0, min(len(one), len(two)), 1 << 16):
+        a, b = one[start:start + (1 << 16)], two[start:start + (1 << 16)]
+        if a != b:
+            out += [start + i for i, (x, y) in enumerate(zip(a, b)) if x != y]
+            if len(out) >= most:
+                break
+    return out[:most]
+
+
 def test_b7_off_means_off(host_paths, lazpy_core: Path, workdir: Path):
     """Against the core before patch 0074 (LAZ_OLD_CORE): run it alone, the times are host times. A state is compared
     up to the end of the guest memory in it: the old core predates patch 0080, so what follows holds bytes it never
-    set, leftovers of the host process. test_state_set_live.py compares whole states of one core."""
+    set, leftovers of the host process. test_state_set_live.py compares whole states of one core.
+    Known on Windows with lazpy.12 as the old core, 3 of 10 runs: Mutex::priority of AM::SystemUpdaterMutex and
+    ExtraHID::hid_period, both kept in guest memory's part of the state, differ in old against old too and are 0 in
+    the new core (patch 0080). A difference at any other place, or a new value other than 0 there, is a fault."""
     old = os.environ.get("LAZ_OLD_CORE")
     if not old:
         pytest.skip("LAZ_OLD_CORE names no core to compare with")
@@ -376,6 +391,15 @@ def test_b7_off_means_off(host_paths, lazpy_core: Path, workdir: Path):
     one, two = got["old"][1], got["new"][1]
     bytes_different = sum(1 for a, b in zip(one, two) if a != b) + abs(len(one) - len(two))
     print(f"B7 {len(got['new'][0])} counts, {counts} different; state {len(two)} bytes, {bytes_different} different")
+    keep = os.environ.get("LAZ_B7_KEEP")
+    if keep:  # both unpacked states, to look at afterwards
+        Path(keep).mkdir(parents=True, exist_ok=True)
+        (Path(keep) / "old.state").write_bytes(one)
+        (Path(keep) / "new.state").write_bytes(two)
+    for at in _places(one, two, 32):
+        low = max(0, at - 24)
+        print(f"B7 differs at {at}: old {one[at]:02x} new {two[at]:02x}\n  old {one[low:at + 24].hex()}\n"
+              f"  new {two[low:at + 24].hex()}")
     times: dict = {"old": [], "new": []}
     for turn in range(5):
         for name in ("old", "new") if turn % 2 == 0 else ("new", "old"):
