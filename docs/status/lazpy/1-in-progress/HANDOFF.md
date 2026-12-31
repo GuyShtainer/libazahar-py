@@ -10,7 +10,6 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 | laz-5400: release 1.17.0 goes on. The public branch is the clean one (fb305035, Guy's word 2026-12-31). GitHub's four builds (runs/p54/rel/ci.ids) and the Mac core (build-mac.out) run, then after-push.sh stages and checks (after-push.run). Old outputs: runs/p54/rel/old-938d7b28 | GitHub and Mac, rel54 | main | after-push.run says all done |
 | laz-4300: the audit is clean, the upload is granted (TestPyPI, then PyPI), GitHub's two environments exist, main with pypi.yml is pushed. Waits for Guy's accounts; then the runs with ref v1.16.0 | GitHub | main | both uploads are checked |
 | laz-6000: fixes after the as-built review (GO after changes, six findings); brief runs/p60/briefs/F.md | Mac, branch and worktree 60-f | a56f5255e107138c9 | runs/p60/report-f.md is written |
-| laz-6000: is lazpy.15 slower than lazpy.14 with nothing used? Host time says nothing (old against itself 0.79 to 1.16); the worker's instructions are counted, runs/p60/b/test_g4i.py | Mac, branch 60-c | main | runs/p60/b/g4i/run.log has its result |
 
 ## Next steps, in order
 2. laz-5400, after the row above: a re-check of runs/p54/audit.md on the clean branch and the new files (audit.ok), then word-publish.held back to word-publish, chain.sh (GitHub's tests, installs on Mac and PC, publish); then after-public.sh, gh-install.sh, published.py, main, 54-int, and the leak fix (5ce47e82, already in 57-l1, 60-a and 60-c) into 57-j and 58-k.
