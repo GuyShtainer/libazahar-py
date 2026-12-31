@@ -1210,3 +1210,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-31	1.17.0 published, checked and closed; 1.18.0's version and build started	phase-54	main	opus	main	build	16:05	16:21	0.27	date
 2026-12-31	three finished work folders cleared, 1.68 GB	phase-56	afc25114088c3fa23	sonnet	build	process	16:21	16:24	0.06	transcript
 2026-12-31	old build and test output of 54-int cleared, 2.24 GB	phase-56	afc25114088c3fa23	sonnet	build	process	16:24	16:27	0.05	transcript
+2026-12-31	1.18.0: Mac gates closed, the comparison check fixed, branch pushed, GitHub builds started	phase-56	main	opus	main	build	16:27	16:35	0.13	date

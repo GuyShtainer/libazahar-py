@@ -1,14 +1,14 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-31 16:24 (main loop). 1.17.0 is public and closed; main on GitHub is 12b28957. 1.18.0 (6cab7a9e) is built on the Mac and runs its Mac gates.
+As of: 2026-12-31 16:35 (main loop). 1.17.0 is public and closed; main on GitHub is 12b28957. 1.18.0 (6cab7a9e) passed all Mac gates, its branch is on GitHub and GitHub builds it.
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5600: the Mac gates of 1.18.0 since 16:13 (runs/p56/rel/gates-mac.run; the build passed). test_live_recipe_live case1 waits since 16:20 for an emulator slot held by the another project port's runs; a row that failed only for that is run again, alone | rel56 | main | gates rc is printed |
-| laz-6000: lazpy.15 on Windows and Linux (runs/p60/briefs/X.md, report runs/p60/report-x64.md); told to start at 16:06, takes the PC lock after the install | 60-x | a368ea1583e8f8933 | the report is written |
+| laz-5600: runs/p56/rel/after-push.sh since 16:35 (log after-push.run): waits for GitHub's builds (ci.ids), fetches, stages, commits the pins, stages again, pre.sh. Pushes nothing. test-linux (run 52982781854) is not waited for: read it by hand | rel56 | main | "== all done" or the first failure |
+| laz-6000: lazpy.15 on Windows and Linux (runs/p60/briefs/X.md, report runs/p60/report-x64.md); Windows host tests pass, fast suite 2113 passed and 1 failed (test_the_shipped_pins_name_a_core), which it looks at | 60-x | a368ea1583e8f8933 | the report is written |
 
 ## Next steps, in order
 1. laz-5600, release 1.18.0 = branch release-1.18.0 (6cab7a9e, version set, worktree rel56: 57-l1 with 1.17.0 joined, core lazpy.12, no drawing times), green on the Mac (runs/p55/report-r.md); plan docs/plans/phase-56.md. The list "after 1.17.0 is public" in runs/p56/report-rel.md: all done 16:08; with the scripts in runs/p56/rel, cores on GitHub, the whole suite on Windows and Linux, a full legal audit that also covers the public branch core-lazpy12-rc. Watch for the Windows boot crash (vk_stream_buffer.cpp:262), not reproduced so far. Order: Mac gates green (audit 1 said PUSHABLE for 6cab7a9e, runs/p56/audit-1.md), notes numbers, push of the branch, ci-start.sh, stage, pre, second audit, chain.sh.
