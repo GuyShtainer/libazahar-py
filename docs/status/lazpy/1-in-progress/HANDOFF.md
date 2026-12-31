@@ -1,17 +1,16 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 01:06 (main loop). 1.19.0 is public and closed; main on GitHub is eccd3d9d. Phase 61 (laz-6100, release 1.20.0): every part is merged here (stick path fee41f88, matcher 0f6fdcb2, release tools be585fdf, smoothness in Python, live and the command line 9fe9680f). Now the review and the one test run on the joined code. Guy is here; the Mac and the PC are free for work.
+As of: 2027-01-01 01:07 (main loop). 1.19.0 is public and closed; main on GitHub is eccd3d9d. Phase 61 (laz-6100, release 1.20.0): every part is merged here (stick path fee41f88, matcher 0f6fdcb2, release tools be585fdf, smoothness in Python, live and the command line 9fe9680f). Now the review; the tests without the emulator have run on the joined code (they ran in lane W, which held all parts). Guy is here; the Mac and the PC are free for work.
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder. A lane that starts, ends or merges changes this file in the same step.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-6100: as-built review of the joined code, brief runs/p61/briefs/R.md | read-only on 54-int, scratch runs/p61/review | a6997ba93347c3398 | runs/p61/review-asbuilt.md is complete |
-| laz-6100: the tests by the tree, once, on the joined code | .claude/worktrees/61-w (moved to 9fe9680f, has the builds), logs runs/p61/joined | main | its summary line is in runs/p61/joined |
 
 ## Next steps, in order
-1. laz-6100: read the joined test run and the review; one round of fixes; then clear the worktree 61-w.
+1. laz-6100: read runs/p61/review-asbuilt.md; one round of fixes in the worktree 61-w (branch 61-w, at 9fe9680f, has the builds) with only the tests that reach them; merge, clear the worktree. The live and recording tests on the emulator run once, in runs/p61/rel/gates-mac.sh, not before.
 2. laz-6100: after the fixes, the unpublished commits 117ed8a9..b182a493 of 54-int are rewritten before any push with `bash runs/p61/rel/clean-history.sh <54-int worktree> 54-int` (tried on a copy: 154 commits kept, tip unchanged, word gone; old tip in refs/backup); runs/p61/sim.sh; then release 1.20.0 with runs/p61/rel, order in its REPORT.md: core lazpy.15, host and ABI 18 as in 1.19.0, live protocol 18. The parts `CHECK-W` in the release notes are filled from runs/p61/w/report-w.md and the joined run.
 3. laz-5600, consoles: Guy said yes at 20:16 to installing the measuring app on n2 (New) and o1 (Old). n2 can be had: write to the session using the consoles, it frees the lock; o1 works again (at the HOME Menu). Start only after that session writes that Guy is at the Mac and its own app test app on n2 is done: then ask for measure2, one question at a time, n2 first. The window was open at 23:15 without Guy near and closed again at 23:22; nothing was accepted. The tool calls: n3ds_manifest_accept, then n3ds_title_install (the first install asks once more). Then, per console: live view first, install, run, copy 3ds/measure2/ to runs/p56/measured2/, tell that session and name the app in front. Read first: runs/p56/measured2/RULES.md (limits) and runs/p56/measure2/report.md (n2: -mvd then -nosvc; o1: plain then -nosvc, never -mvd).
 4. laz-4300, once Guy writes "accounts done": pypi.yml with ref v1.16.0 to TestPyPI, an install from there on the Mac and the PC, then PyPI (Guy presses Approve). Compare each upload with runs/p43/v1.16.0/src/dist.
