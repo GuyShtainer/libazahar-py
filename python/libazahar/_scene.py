@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, List, Optional, Sequence, Tuple, Union
 
 from . import _paths, _screens
+from ._draws import texture_changes
 from ._live_steps import compile_steps
 from .emulator import Emulator
 from .errors import ArgumentError, LibAzaharError, NeedsLazpyCore
@@ -42,13 +43,15 @@ class Look:
 
 @dataclass(frozen=True)
 class Count:
-    """One frame's draw list: draws and their vertices, fills, copies, and all rows (0: the app drew nothing)."""
+    """One frame's draw list: draws and their vertices, fills, copies, and all rows (0: the app drew nothing).
+    ``texture_changes`` is None in a scene saved before the figure."""
     draws: int
     vertices: int
     fills: int
     copies: int
     rows: int
     dropped: int = 0            # rows over what the core keeps of one frame: the counts above are then too low
+    texture_changes: Optional[int] = None
 
 
 @dataclass(frozen=True)
@@ -84,17 +87,17 @@ class Scene:
         data["looks"] = [{"frame": look.frame, "digests": list(look.digests), "cells": _pack(look.cells)}
                          for look in self.looks]
         data["counts"] = None if self.counts is None else [
-            [c.draws, c.vertices, c.fills, c.copies, c.rows, c.dropped] for c in self.counts]
+            [c.draws, c.vertices, c.fills, c.copies, c.rows, c.dropped, c.texture_changes] for c in self.counts]
         return json.dumps(data)
 
     @classmethod
     def from_json(cls, text: str) -> "Scene":
-        """The reverse of :meth:`to_json`."""
-        data = json.loads(text)
+        """The reverse of :meth:`to_json`. Names and counters of a later version are skipped."""
+        data = {name: value for name, value in json.loads(text).items() if name in cls.__dataclass_fields__}
         data["looks"] = tuple(Look(look["frame"], tuple(look["digests"]), _unpack(look["cells"]))
                               for look in data["looks"])
         if data["counts"] is not None:
-            data["counts"] = tuple(Count(*row) for row in data["counts"])
+            data["counts"] = tuple(Count(*row[:len(Count.__dataclass_fields__)]) for row in data["counts"])
         if data.get("busy") is not None:
             data["busy"] = tuple(data["busy"])
         return cls(**data)
@@ -147,7 +150,8 @@ def _digest(screens: Tuple[Any, Any]) -> str:
 def _count(rows: Any) -> Count:
     draws = [row for row in rows if row.kind == "draw"]
     return Count(len(draws), sum(row.vertices for row in draws), sum(row.kind == "fill" for row in rows),
-                 sum(row.kind in ("copy", "texture copy") for row in rows), len(rows) + rows.dropped, rows.dropped)
+                 sum(row.kind in ("copy", "texture copy") for row in rows), len(rows) + rows.dropped, rows.dropped,
+                 texture_changes(rows))
 
 
 def _watch_draws(emu: Any) -> bool:
