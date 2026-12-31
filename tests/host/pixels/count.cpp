@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -15,9 +16,9 @@
 #include "judge.h"
 #include "video_core/pica/lazpy_count.h"
 #include "video_core/pica/lazpy_pixels.h"
+#include "video_core/pica/lazpy_shader.h"
 #include "video_core/pica/shader_unit.h"
 #include "video_core/pica/vertex_loader.h"
-#include "video_core/shader/shader_interpreter.h"
 
 namespace {
 
@@ -171,42 +172,92 @@ Result Read(const Pica::ShaderUnit& unit, u32 steps) {
     return r;
 }
 
-// Runs 8 inputs from `entry` through the core's counting run and the judge, and compares every register.
+u64 g_groups = 0, g_split = 0; // groups of 8, and those that parted at a branch
+
+template <int W>
+Result Read(const LazPy::Decoded::Lanes<W>& lanes, int l, u32 steps) {
+    Result r;
+    for (int i = 0; i < 16; ++i) {
+        for (int c = 0; c < 4; ++c) {
+            r.regs[i][c] = Canon(lanes.r[16 + i][c][l]);
+            r.regs[16 + i][c] = Canon(lanes.r[32 + i][c][l]);
+        }
+    }
+    r.cc[0] = lanes.cc[0][l];
+    r.cc[1] = lanes.cc[1][l];
+    r.a[0] = static_cast<u32>(lanes.a[0][l]);
+    r.a[1] = static_cast<u32>(lanes.a[1][l]);
+    r.a[2] = static_cast<u32>(lanes.aL);
+    r.steps = steps;
+    return r;
+}
+
+void Same(const char* what, int width, int l, const Result& got, const Result& wanted) {
+    if (std::memcmp(&got, &wanted, sizeof(Result)) != 0 && g_bad++ < 4) {
+        const u32* a = reinterpret_cast<const u32*>(&got);
+        const u32* b = reinterpret_cast<const u32*>(&wanted);
+        std::size_t i = 0;
+        while (a[i] == b[i]) {
+            ++i;
+        }
+        std::printf("DIFF %s, %d wide, lane %d word %zu: got %08x, the judge %08x\n", what, width, l, i, a[i], b[i]);
+    }
+}
+
+// Runs 8 inputs from `entry` through the judge, and through the count's shader side by side and each alone, and
+// compares every register.
 void Compare(const char* what, Pica::ShaderSetup& setup, u32 entry, const float (&in)[8][4][4]) {
-    static const Pica::Shader::InterpreterEngine core;
     static const Pica::Shader::JudgeEngine judge;
     static Pica::ShaderUnit unit;
+    static auto program = std::make_unique<LazPy::Decoded::Program>();
+    static LazPy::Decoded::Lanes<8> eight;
+    static LazPy::Decoded::Lanes<1> one;
+    const u64 code = setup.GetProgramCodeHash();
+    const u64 swizzle = setup.GetSwizzleDataHash();
+    if (program->code_hash != code || program->swizzle_hash != swizzle) {
+        *program = {};
+        program->code_hash = code;
+        program->swizzle_hash = swizzle;
+    }
     setup.entry_point = entry;
+    const auto load = [&in](auto& lanes, int lane, int from) {
+        for (int r = 0; r < 4; ++r) {
+            for (int c = 0; c < 4; ++c) {
+                lanes.r[r][c][lane] = in[from][r][c];
+            }
+        }
+    };
+    Result wanted[8];
     for (int l = 0; l < 8; ++l) {
-        Result got[2];
-        for (int who = 0; who < 2; ++who) {
-            Clear(unit);
-            for (int r = 0; r < 4; ++r) {
-                for (int c = 0; c < 4; ++c) {
-                    unit.input[r][c] = f24::FromFloat32(in[l][r][c]);
-                }
+        Clear(unit);
+        for (int r = 0; r < 4; ++r) {
+            for (int c = 0; c < 4; ++c) {
+                unit.input[r][c] = f24::FromFloat32(in[l][r][c]);
             }
-            u32 steps = 0;
-            if (who == 0) {
-                core.RunCounted(setup, unit, steps);
-            } else {
-                judge.RunCounted(setup, unit, steps);
-            }
-            got[who] = Read(unit, steps);
         }
-        if (std::memcmp(&got[0], &got[1], sizeof(Result)) != 0 && g_bad++ < 4) {
-            const u32* a = reinterpret_cast<const u32*>(&got[0]);
-            const u32* b = reinterpret_cast<const u32*>(&got[1]);
-            std::size_t i = 0;
-            while (a[i] == b[i]) {
-                ++i;
-            }
-            std::printf("DIFF %s lane %d word %zu: got %08x, the judge %08x\n", what, l, i, a[i], b[i]);
-        }
-        const u32* words = reinterpret_cast<const u32*>(&got[1]);
+        u32 steps = 0;
+        judge.RunCounted(setup, unit, steps);
+        wanted[l] = Read(unit, steps);
+        const u32* words = reinterpret_cast<const u32*>(&wanted[l]);
         for (std::size_t i = 0; i < sizeof(Result) / 4; ++i) {
             Hash(words[i]);
         }
+    }
+    eight.Clear();
+    for (int l = 0; l < 8; ++l) {
+        load(eight, l, l);
+    }
+    const u32 together = LazPy::Decoded::Run(*program, setup, eight, entry);
+    g_groups++;
+    g_split += together == LazPy::Decoded::kDiverged;
+    for (int l = 0; l < 8; ++l) {
+        if (together != LazPy::Decoded::kDiverged) {
+            Same(what, 8, l, Read(eight, l, together), wanted[l]);
+        }
+        one.Clear();
+        load(one, 0, l);
+        const u32 steps = LazPy::Decoded::Run(*program, setup, one, entry);
+        Same(what, 1, l, Read(one, 0, steps), wanted[l]);
     }
     g_vertices += 8;
 }
@@ -558,6 +609,9 @@ void Thinned() {
     one("uneven", rough, 15);
     one("uneven, indexed", Grid(80, 60, uneven, true), 15);
     one("even, indexed", Grid(100, 100, even, true), 10);
+    // Small enough that every triangle runs, so that neighbours share vertices: which of them the list of 64 still
+    // holds, and so what runs, must be as if they ran one by one.
+    one("small, indexed", Grid(15, 5, even, true), 1);
     {
         const u32 triangles = 5130, k = (triangles + Px::kCap - 1) / Px::kCap;
         Mesh stripes;
@@ -652,6 +706,9 @@ void Shaders() {
         {"a register never written", {Arith(add, O0, R0 + 3, V0), Arith(mov, T0 + 3, C0 + 13, 0), kEnd}, 0, 3, 0},
         {"an address never set", {Arith(dp4, O0, C0 + 0, V0, 0, 1), Arith(dp4, O0 + 1, C0 + 1, V0, 0, 1),
                                   Arith(mov, O0 + 2, V0, 0), Arith(0x12, 0, V0 + 1, 0), kEnd}, 0, 3, 0},
+        // Vertices left of the middle take one side and the rest the other, so that a group of 8 parts.
+        {"a branch per vertex", {Arith(0x2E, 0, C0 + 14, V0, 0) | 2u << 24 | 2u << 21, Flow(0x28, 3, 1, 2, 1, 0),
+                                 Arith(add, O0, V0, C0 + 13), Arith(add, O0, V0, R0), kEnd}, 0, 3, 0},
     };
     uniforms.f[13][0] = f24::FromFloat32(0.3f);
     uniforms.f[11][3] = f24::FromFloat32(0.0005f);
@@ -702,6 +759,7 @@ int main(int argc, char** argv) {
     if (part == "bits") {
         Instructions(setup, groups);
         Flows(setup);
+        std::printf("groups of 8: %llu, of which parted %llu\n", (unsigned long long)g_groups, (unsigned long long)g_split);
     } else if (part == "shaders") {
         Shaders();
     } else if (part == "mesh") {

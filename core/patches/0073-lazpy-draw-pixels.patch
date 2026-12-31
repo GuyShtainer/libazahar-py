@@ -2,7 +2,8 @@ Modified by libazahar-py, 2026. GPLv2 or later, as Azahar.
 
 Covered pixels, for citra_lazpy_draw_times (patch 0071). A triangle of a command list costs the larger of 39,300 and
 1,580 times the pixels it covers, in thousandths of a tick, at both clocks. The pixels are counted by running the vertex
-shader of the draw a second time, in the interpreter, and cutting the triangle at the near plane, the viewport, the
+shader of the draw a second time, decoded once and 8 vertices side by side (lazpy_shader.cpp; Azahar's own shader
+engines are not touched), and cutting the triangle at the near plane, the viewport, the
 scissor box and the render target; no depth test. The draw itself, and its picture, are not touched.
 
 What the count may cost the computer is limited per command list, in shader steps: a draw with many triangles has only
@@ -13,12 +14,13 @@ short by its few large triangles and never too long by them. Also not counted: a
 with a scissor box that excludes or with the extra cut plane, and a shader that runs more than 10,000 steps for one
 vertex.
 
-Every result is equal on every machine: EX2 and LG2 have a fixed formula of our own in the count, MOVA a range check, and
-the files of the count are built without joined multiply-adds. Nothing new is saved in a state.
+Every result is equal on every machine: EX2 and LG2 have a fixed formula of our own in the count, MOVA a range check,
+and the files of the count are built without joined multiply-adds. Vertices that part at a branch run one by one, and
+every vertex starts with all registers zero. Nothing new is saved in a state; a load drops the decoded shaders.
 
 --- a/src/video_core/CMakeLists.txt
 +++ b/src/video_core/CMakeLists.txt
-@@ -41,6 +41,10 @@ add_library(video_core STATIC EXCLUDE_FROM_ALL
+@@ -41,6 +41,12 @@ add_library(video_core STATIC EXCLUDE_FROM_ALL
      pica/regs_texturing.h
      pica/shader_setup.cpp
      pica/shader_setup.h
@@ -26,10 +28,12 @@ the files of the count are built without joined multiply-adds. Nothing new is sa
 +    pica/lazpy_count.h
 +    pica/lazpy_pixels.cpp
 +    pica/lazpy_pixels.h
++    pica/lazpy_shader.cpp
++    pica/lazpy_shader.h
      pica/shader_unit.cpp
      pica/shader_unit.h
      pica/packed_attribute.h
-@@ -228,3 +232,14 @@ endif()
+@@ -228,3 +234,11 @@ endif()
  if (CITRA_USE_PRECOMPILED_HEADERS)
      target_precompile_headers(video_core PRIVATE precompiled_headers.h)
  endif()
@@ -38,15 +42,12 @@ the files of the count are built without joined multiply-adds. Nothing new is sa
 +# are built without joined multiply-adds, and apart from the precompiled header, which is built with them. The count
 +# also asks for no errno and no trapping of the maths, which changes no result and lets the compiler work side by side.
 +set(LAZPY_EXACT_FLAGS "$<IF:$<CXX_COMPILER_ID:MSVC>,/fp:precise,-ffp-contract=off;-fno-math-errno;-fno-trapping-math>")
-+set_source_files_properties(pica/lazpy_count.cpp pica/lazpy_pixels.cpp PROPERTIES
++set_source_files_properties(pica/lazpy_count.cpp pica/lazpy_pixels.cpp pica/lazpy_shader.cpp PROPERTIES
 +    SKIP_PRECOMPILE_HEADERS ON
 +    COMPILE_OPTIONS "${LAZPY_EXACT_FLAGS}")
-+set_source_files_properties(shader/shader_interpreter.cpp PROPERTIES
-+    SKIP_PRECOMPILE_HEADERS ON
-+    COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/fp:precise,-ffp-contract=off>")
 --- /dev/null
 +++ b/src/video_core/pica/lazpy_count.cpp
-@@ -0,0 +1,288 @@
+@@ -0,0 +1,353 @@
 +// Copyright 2026 libazahar-py
 +// Licensed under GPLv2 or any later version
 +// Modified by libazahar-py (patch 0073), 2026: new file. The count of the pixels a draw covers.
@@ -56,6 +57,7 @@ the files of the count are built without joined multiply-adds. Nothing new is sa
 +
 +#include <algorithm>
 +#include <chrono>
++#include <utility>
 +
 +#include "citra_libretro/lazpy/fault.h"
 +#include "common/logging/log.h"
@@ -64,13 +66,12 @@ the files of the count are built without joined multiply-adds. Nothing new is sa
 +#include "video_core/pica/lazpy_pixels.h"
 +#include "video_core/pica/regs_internal.h"
 +#include "video_core/pica/shader_setup.h"
-+#include "video_core/pica/shader_unit.h"
 +#include "video_core/pica/vertex_loader.h"
-+#include "video_core/shader/shader_interpreter.h"
 +
 +namespace LazPy::Count {
 +
 +namespace Px = LazPy::Pixels;
++namespace Decoded = LazPy::Decoded;
 +using Pica::f24;
 +using Pica::PipelineRegs;
 +using Pica::RasterizerRegs;
@@ -80,6 +81,27 @@ the files of the count are built without joined multiply-adds. Nothing new is sa
 +// The most triangles of one draw that run, and so the most vertices: three each.
 +constexpr u32 kRuns = Px::kCap;
 +constexpr u32 kSlots = 3 * kRuns;
++// The most decoded programs that are kept.
++constexpr std::size_t kPrograms = 16;
++
++// The decoded form of the program that is set, made if the list has not kept it.
++Decoded::Program& Kept(List& list, Pica::ShaderSetup& vs_setup) {
++    const u64 code = vs_setup.GetProgramCodeHash();
++    const u64 swizzle = vs_setup.GetSwizzleDataHash();
++    for (const auto& program : list.programs) {
++        if (program->code_hash == code && program->swizzle_hash == swizzle) {
++            return *program;
++        }
++    }
++    if (list.programs.size() >= kPrograms) {
++        list.programs.clear();
++    }
++    list.programs.push_back(std::make_unique<Decoded::Program>());
++    Decoded::Program& program = *list.programs.back();
++    program.code_hash = code;
++    program.swizzle_hash = swizzle;
++    return program;
++}
 +
 +// Where a component of the position comes from: an output register and its component, or a constant.
 +struct From {
@@ -142,6 +164,11 @@ the files of the count are built without joined multiply-adds. Nothing new is sa
 +    }
 +}
 +
++void List::Forget() {
++    programs.clear();
++    known_used = 0;
++}
++
 +Result Draw(List& list, const Pica::RegsInternal& regs, Memory::MemorySystem& memory, Pica::ShaderSetup& vs_setup,
 +            Pica::AttributeBuffer& default_attributes, bool is_indexed, u32 triangles) {
 +    const auto& pipeline = regs.pipeline;
@@ -200,10 +227,9 @@ the files of the count are built without joined multiply-adds. Nothing new is sa
 +        const std::array<From, 4> position = PositionFrom(regs.vs.output_mask, rast);
 +
 +        const auto loader = Pica::VertexLoader(memory, pipeline);
-+        const Pica::Shader::InterpreterEngine interpreter;
-+        Pica::ShaderUnit unit;
-+        const u32 entry_point = vs_setup.entry_point;
-+        vs_setup.entry_point = regs.vs.main_offset;
++        Decoded::Program& program = Kept(list, vs_setup);
++        const u32 entry = regs.vs.main_offset;
++        const u32 inputs = regs.vs.max_input_attribute_index + 1;
 +
 +        // The vertices that run, one slot each, in the order in which the triangles first ask for them.
 +        std::array<u32, kSlots> slot_index;
@@ -213,31 +239,56 @@ the files of the count are built without joined multiply-adds. Nothing new is sa
 +        std::array<u32, kSlots> corners; // the slot of each corner of the triangles that run
 +        u32 slots = 0;
 +
-+        const auto run = [&](u32 slot) {
-+            Pica::AttributeBuffer input;
-+            loader.LoadVertex(base_address, slot_index[slot], slot_vertex[slot], input, default_attributes);
++        // Runs `ran` slots from `first` side by side; false if they part at a branch.
++        const auto run_lanes = [&]<int W>(Decoded::Lanes<W>& lanes, u32 first, u32 ran) {
 +            // Every vertex starts from nothing: what a shader reads without writing it is zero.
 +            if (!LAZPY_FAULT(shader_unzeroed) && !LAZPY_FAULT(no_clear)) {
-+                unit.address_registers[0] = unit.address_registers[1] = unit.address_registers[2] = 0;
-+                unit.conditional_code[0] = unit.conditional_code[1] = false;
-+                unit.input = {};
-+                unit.temporary = {};
-+                unit.output = {};
-+                unit.output_bank = false;
++                lanes.Clear();
 +            }
-+            unit.LoadInput(regs.vs, input);
-+            u32 steps = 0;
-+            interpreter.RunCounted(vs_setup, unit, steps);
-+            slot_steps[slot] = steps;
-+            float out[4];
-+            for (int c = 0; c < 4; ++c) {
-+                out[c] = position[c].reg < 0 ? position[c].constant
-+                                             : unit.output[0][position[c].reg][position[c].component].ToFloat32();
++            for (int l = 0; l < W; ++l) { // a lane that has no vertex runs the first one again
++                const u32 slot = first + (static_cast<u32>(l) < ran ? l : 0);
++                Pica::AttributeBuffer input;
++                loader.LoadVertex(base_address, slot_index[slot], slot_vertex[slot], input, default_attributes);
++                for (u32 attribute = 0; attribute < inputs; ++attribute) {
++                    const u32 reg = regs.vs.GetRegisterForAttribute(attribute);
++                    for (int c = 0; c < 4; ++c) {
++                        lanes.r[reg][c][l] = input[attribute][c].ToFloat32();
++                    }
++                }
 +            }
-+            slot_position[slot] = {out[0], out[1], out[2], out[3]};
-+            if (LAZPY_FAULT(shader_unzeroed)) { // a position that keeps something of this computer
-+                const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
-+                slot_position[slot].x += out[3] * static_cast<float>(now / 1000 % 1000) / 1000.0f;
++            const u32 steps = Decoded::Run(program, vs_setup, lanes, entry);
++            if (steps == Decoded::kDiverged) {
++                return false;
++            }
++            for (u32 l = 0; l < ran; ++l) {
++                float out[4];
++                for (int c = 0; c < 4; ++c) {
++                    out[c] = position[c].reg < 0 ? position[c].constant
++                                                 : lanes.r[32 + position[c].reg][position[c].component][l];
++                }
++                slot_steps[first + l] = steps;
++                slot_position[first + l] = {out[0], out[1], out[2], out[3]};
++                if (LAZPY_FAULT(shader_unzeroed)) { // a position that keeps something of this computer
++                    const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
++                    slot_position[first + l].x += out[3] * static_cast<float>(now / 1000 % 1000) / 1000.0f;
++                }
++            }
++            return true;
++        };
++        Decoded::Lanes<1> one;
++        Decoded::Lanes<8> eight;
++        if (LAZPY_FAULT(shader_unzeroed) || LAZPY_FAULT(no_clear)) { // zeros once, then what the last vertex left
++            one.Clear();
++            eight.Clear();
++        }
++        const auto run_one = [&](u32 slot) { run_lanes(one, slot, 1); };
++        // Up to 8 slots from `first`: side by side, or each alone if they part at a branch.
++        const auto run_group = [&](u32 first, u32 ran) {
++            if (ran > 1 && run_lanes(eight, first, ran)) {
++                return;
++            }
++            for (u32 i = 0; i < ran; ++i) {
++                run_one(first + i);
 +            }
 +        };
 +        const auto charge = [&](u32 slot) {
@@ -246,7 +297,7 @@ the files of the count are built without joined multiply-adds. Nothing new is sa
 +            if (!(LAZPY_FAULT(known_free) && have)) {
 +                list.steps += steps + Px::kLoad;
 +            }
-+            return slot_steps[slot] <= Pica::Shader::InterpreterEngine::kMostSteps;
++            return slot_steps[slot] <= Decoded::kMostSteps;
 +        };
 +
 +        // The last 64 vertices of an indexed draw and their slots, as the draw itself keeps its results.
@@ -254,6 +305,14 @@ the files of the count are built without joined multiply-adds. Nothing new is sa
 +        std::array<u32, 64> cache_slot;
 +        u32 cache_size = 0;
 +        u32 cache_pos = 0;
++        std::array<std::pair<u16, u32>, 8> waiting; // a fault's
++        u32 waiting_size = 0;
++        const auto remember = [&](u16 vertex, u32 slot) {
++            cache_ids[cache_pos] = vertex;
++            cache_slot[cache_pos] = slot;
++            cache_size = std::min<u32>(cache_size + 1, 64);
++            cache_pos = (cache_pos + 1) % 64;
++        };
 +        const auto slot_of = [&](u32 index) {
 +            const u32 vertex = is_indexed
 +                                   ? (index_u16 ? index_address_16[index] : index_address_8[index])
@@ -264,10 +323,15 @@ the files of the count are built without joined multiply-adds. Nothing new is sa
 +                        return cache_slot[i];
 +                    }
 +                }
-+                cache_ids[cache_pos] = static_cast<u16>(vertex);
-+                cache_slot[cache_pos] = slots;
-+                cache_size = std::min<u32>(cache_size + 1, 64);
-+                cache_pos = (cache_pos + 1) % 64;
++                if (LAZPY_FAULT(late_list)) { // filled when a group of 8 ends, not as the vertices are asked for
++                    waiting[waiting_size++] = {static_cast<u16>(vertex), slots};
++                    for (u32 i = 0; waiting_size == 8 && i < 8; ++i) {
++                        remember(waiting[i].first, waiting[i].second);
++                    }
++                    waiting_size %= 8;
++                } else {
++                    remember(static_cast<u16>(vertex), slots);
++                }
 +            }
 +            slot_index[slots] = index;
 +            slot_vertex[slots] = vertex;
@@ -286,7 +350,7 @@ the files of the count are built without joined multiply-adds. Nothing new is sa
 +        // The first vertex tells what a vertex costs, and so which triangles are run.
 +        const u64 used = list.steps;
 +        corners[0] = slot_of(corners_of(0)[0]);
-+        run(0);
++        run_one(0);
 +        counted = charge(0);
 +        if (counted) {
 +            const u32 cost = (LAZPY_FAULT(steps_zero) ? 0 : slot_steps[0]) + Px::kLoad;
@@ -304,12 +368,14 @@ the files of the count are built without joined multiply-adds. Nothing new is sa
 +                    corners[3 * ran + n] = slot_of(at[n]);
 +                }
 +            }
-+            for (u32 slot = 1; counted && slot < slots; ++slot) {
-+                run(slot);
-+                counted = charge(slot);
++            for (u32 first = 1; counted && first < slots; first += 8) {
++                const u32 group = std::min<u32>(slots - first, 8);
++                run_group(first, group);
++                for (u32 slot = first; counted && slot < first + group; ++slot) {
++                    counted = charge(slot);
++                }
 +            }
 +        }
-+        vs_setup.entry_point = entry_point;
 +        if (counted) {
 +            std::array<s64, kRuns> areas;
 +            for (u32 t = 0; t < ran; ++t) {
@@ -337,7 +403,7 @@ the files of the count are built without joined multiply-adds. Nothing new is sa
 +} // namespace LazPy::Count
 --- /dev/null
 +++ b/src/video_core/pica/lazpy_count.h
-@@ -0,0 +1,54 @@
+@@ -0,0 +1,60 @@
 +// Copyright 2026 libazahar-py
 +// Licensed under GPLv2 or any later version
 +// Modified by libazahar-py (patch 0073), 2026: new file. The count of the pixels a draw covers, for
@@ -347,8 +413,11 @@ the files of the count are built without joined multiply-adds. Nothing new is sa
 +#pragma once
 +
 +#include <array>
++#include <memory>
++#include <vector>
 +
 +#include "common/common_types.h"
++#include "video_core/pica/lazpy_shader.h"
 +#include "video_core/pica/output_vertex.h"
 +
 +namespace Memory {
@@ -374,7 +443,10 @@ the files of the count are built without joined multiply-adds. Nothing new is sa
 +    s64 pixel_cost = 0; // what its triangles cost on top of the least a triangle costs
 +    std::array<Known, 64> known{};
 +    u32 known_used = 0;
++    // The decoded programs, kept from list to list. They say nothing about the cost, and a load of a state drops them.
++    std::vector<std::unique_ptr<LazPy::Decoded::Program>> programs;
 +    void Reset();
++    void Forget();
 +};
 +
 +struct Result {
@@ -740,6 +812,576 @@ the files of the count are built without joined multiply-adds. Nothing new is sa
 +Count Weigh(std::span<const int64_t> areas, uint32_t triangles, uint32_t stride, Weighing how = Weighing::Right);
 +
 +} // namespace LazPy::Pixels
+--- /dev/null
++++ b/src/video_core/pica/lazpy_shader.cpp
+@@ -0,0 +1,491 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py (patch 0073), 2026: new file. The vertex shader as the drawing count runs it.
++
++// It gives what shader_interpreter.cpp gives, bit for bit, but for what differs between machines there: EX2, LG2 and
++// MOVA have the count's own formulas, and the file is built without joined multiply-adds. NaN is one value, whatever its
++// bits. tests/host/pixels holds the two against each other.
++
++#include <algorithm>
++#include <cmath>
++
++#include <nihstro/shader_bytecode.h>
++
++#include "video_core/pica/lazpy_pixels.h"
++#include "video_core/pica/lazpy_shader.h"
++#include "video_core/pica/shader_setup.h"
++
++namespace LazPy::Decoded {
++
++namespace Px = LazPy::Pixels;
++using nihstro::OpCode;
++using nihstro::SwizzlePattern;
++using Id = nihstro::OpCode::Id;
++
++namespace {
++
++Source Register(const nihstro::SourceRegister& reg, int address_register) {
++    Source source;
++    const int index = reg.GetIndex();
++    switch (reg.GetRegisterType()) {
++    case nihstro::RegisterType::Input:
++        source.reg = static_cast<u8>(index);
++        break;
++    case nihstro::RegisterType::Temporary:
++        source.reg = static_cast<u8>(16 + index);
++        break;
++    default:
++        source.kind = address_register != 0 ? 2 : 1;
++        source.reg = static_cast<u8>(index);
++        source.rel = static_cast<u8>(address_register);
++        break;
++    }
++    return source;
++}
++
++template <typename X, typename Y, typename Z, typename W>
++void Select(Source& source, bool negate, X x, Y y, Z z, W w) {
++    source.negate = negate;
++    source.select[0] = static_cast<u8>(x);
++    source.select[1] = static_cast<u8>(y);
++    source.select[2] = static_cast<u8>(z);
++    source.select[3] = static_cast<u8>(w);
++}
++
++void Decode(Instruction& out, const Pica::ShaderSetup& setup, u32 pc) {
++    nihstro::Instruction instr{};
++    if (pc < Pica::MAX_PROGRAM_CODE_LENGTH - 1) {
++        instr.hex = setup.GetProgramCode()[pc];
++    } else { // past the code is an END, as the interpreter takes it
++        instr.opcode.Assign(Id::END);
++    }
++    const auto& data = setup.GetSwizzleData();
++    const auto type = instr.opcode.Value().GetInfo().type;
++    out = Instruction{};
++    out.ready = true;
++    if (type == OpCode::Type::Arithmetic) {
++        const SwizzlePattern sw = {data[instr.common.operand_desc_id]};
++        const bool inverted = 0 != (instr.opcode.Value().GetInfo().subtype & OpCode::Info::SrcInversed);
++        out.type = 0;
++        out.op = static_cast<u32>(instr.opcode.Value().EffectiveOpCode());
++        out.source[0] = Register(instr.common.GetSrc1(inverted), !inverted * instr.common.address_register_index);
++        out.source[1] = Register(instr.common.GetSrc2(inverted), inverted * instr.common.address_register_index);
++        Select(out.source[0], sw.negate_src1.Value() != 0, sw.src1_selector_0.Value(), sw.src1_selector_1.Value(),
++               sw.src1_selector_2.Value(), sw.src1_selector_3.Value());
++        Select(out.source[1], sw.negate_src2.Value() != 0, sw.src2_selector_0.Value(), sw.src2_selector_1.Value(),
++               sw.src2_selector_2.Value(), sw.src2_selector_3.Value());
++        const u32 dest = instr.common.dest.Value();
++        out.dest = static_cast<u8>((dest < 0x10 ? 32 : 16) + instr.common.dest.Value().GetIndex());
++        for (int c = 0; c < 4; ++c) {
++            out.enabled[c] = sw.DestComponentEnabled(c);
++        }
++        out.compare[0] = static_cast<u8>(instr.common.compare_op.x.Value());
++        out.compare[1] = static_cast<u8>(instr.common.compare_op.y.Value());
++    } else if (type == OpCode::Type::MultiplyAdd) {
++        const SwizzlePattern sw = {data[instr.mad.operand_desc_id]};
++        const bool inverted = instr.opcode.Value().EffectiveOpCode() == Id::MADI;
++        out.type = 1;
++        out.op = static_cast<u32>(instr.opcode.Value().EffectiveOpCode());
++        out.source[0] = Register(instr.mad.GetSrc1(inverted), 0);
++        out.source[1] = Register(instr.mad.GetSrc2(inverted), !inverted * instr.mad.address_register_index);
++        out.source[2] = Register(instr.mad.GetSrc3(inverted), inverted * instr.mad.address_register_index);
++        Select(out.source[0], sw.negate_src1.Value() != 0, sw.src1_selector_0.Value(), sw.src1_selector_1.Value(),
++               sw.src1_selector_2.Value(), sw.src1_selector_3.Value());
++        Select(out.source[1], sw.negate_src2.Value() != 0, sw.src2_selector_0.Value(), sw.src2_selector_1.Value(),
++               sw.src2_selector_2.Value(), sw.src2_selector_3.Value());
++        Select(out.source[2], sw.negate_src3.Value() != 0, sw.src3_selector_0.Value(), sw.src3_selector_1.Value(),
++               sw.src3_selector_2.Value(), sw.src3_selector_3.Value());
++        const u32 dest = instr.mad.dest.Value();
++        out.dest = static_cast<u8>((dest < 0x10 ? 32 : 16) + instr.mad.dest.Value().GetIndex());
++        for (int c = 0; c < 4; ++c) {
++            out.enabled[c] = sw.DestComponentEnabled(c);
++        }
++    } else {
++        out.type = 2;
++        out.op = static_cast<u32>(instr.opcode.Value().operator Id());
++        out.dest_offset = instr.flow_control.dest_offset;
++        out.num = instr.flow_control.num_instructions;
++        out.condition = static_cast<u8>(instr.flow_control.op.Value());
++        out.bool_id = static_cast<u8>(instr.flow_control.bool_uniform_id);
++        out.int_id = static_cast<u8>(instr.flow_control.int_uniform_id);
++        out.ref_x = instr.flow_control.refx.Value() != 0;
++        out.ref_y = instr.flow_control.refy.Value() != 0;
++    }
++}
++
++// A fixed stack that overwrites its oldest entry when full, as the interpreter's circular buffers do.
++template <typename T, u32 Cap>
++struct Stack {
++    T data[Cap];
++    u32 head = 0;
++    u32 count = 0;
++    T& back() {
++        return data[(head + count - 1) % Cap];
++    }
++    void pop_back() {
++        --count;
++    }
++    void push_back(const T& value) {
++        if (count < Cap) {
++            data[(head + count++) % Cap] = value;
++        } else {
++            data[head] = value;
++            head = (head + 1) % Cap;
++        }
++    }
++};
++
++struct If {
++    u32 else_address, end_address;
++};
++struct Call {
++    u32 end_address, return_address;
++};
++struct Loop {
++    u32 entry_address, end_address;
++    u8 downcounter, increment, previous_aL;
++};
++
++// PICA gives 0 instead of NaN when multiplying by inf.
++inline float Mul(float a, float b) {
++    const float r = a * b;
++    return ((r != r) & (a == a) & (b == b)) ? 0.0f : r;
++}
++
++template <int W>
++using Vector = float[4][W];
++
++template <int W>
++void Read(const Source& source, const Pica::ShaderSetup& setup, const Lanes<W>& lanes, Vector<W>& to) {
++    const auto& uniforms = setup.uniforms;
++    for (int c = 0; c < 4; ++c) {
++        const int from = source.select[c];
++        if (source.kind == 0) {
++            const float* in = lanes.r[source.reg][from];
++            for (int l = 0; l < W; ++l) {
++                to[c][l] = in[l];
++            }
++        } else if (source.kind == 1) {
++            const float value = uniforms.f[source.reg][from].ToFloat32();
++            for (int l = 0; l < W; ++l) {
++                to[c][l] = value;
++            }
++        } else {
++            for (int l = 0; l < W; ++l) {
++                s32 offset = source.rel == 3 ? lanes.aL : lanes.a[source.rel - 1][l];
++                if (offset < -128 || offset > 127) {
++                    offset = 0;
++                }
++                const u32 index = static_cast<u32>(source.reg + offset) & 0x7F;
++                to[c][l] = index >= 96 ? 1.0f : uniforms.f[index][from].ToFloat32();
++            }
++        }
++        if (source.negate) {
++            for (int l = 0; l < W; ++l) {
++                to[c][l] = -to[c][l];
++            }
++        }
++    }
++}
++
++// Writes value(c, l) to the destination's enabled components.
++template <int W, typename Value>
++inline void Write(const Instruction& in, Lanes<W>& lanes, Value value) {
++    for (int c = 0; c < 4; ++c) {
++        if (in.enabled[c]) {
++            float* to = lanes.r[in.dest][c];
++            for (int l = 0; l < W; ++l) {
++                to[l] = value(c, l);
++            }
++        }
++    }
++}
++
++template <int W>
++void Compare(const Instruction& in, const Vector<W>& a, const Vector<W>& b, Lanes<W>& lanes) {
++    using Op = nihstro::Instruction::Common::CompareOpType::Op;
++    for (int i = 0; i < 2; ++i) {
++        for (int l = 0; l < W; ++l) {
++            const float x = a[i][l];
++            const float y = b[i][l];
++            switch (static_cast<Op>(in.compare[i])) {
++            case Op::Equal:
++                lanes.cc[i][l] = x == y;
++                break;
++            case Op::NotEqual:
++                lanes.cc[i][l] = x != y;
++                break;
++            case Op::LessThan:
++                lanes.cc[i][l] = x < y;
++                break;
++            case Op::LessEqual:
++                lanes.cc[i][l] = x <= y;
++                break;
++            case Op::GreaterThan:
++                lanes.cc[i][l] = x > y;
++                break;
++            case Op::GreaterEqual:
++                lanes.cc[i][l] = x >= y;
++                break;
++            default:
++                break;
++            }
++        }
++    }
++}
++
++template <int W>
++void Arithmetic(const Instruction& in, Vector<W> (&s)[3], Lanes<W>& lanes) {
++    const Id op = static_cast<Id>(in.op);
++    switch (op) {
++    case Id::ADD:
++        Write(in, lanes, [&](int c, int l) { return s[0][c][l] + s[1][c][l]; });
++        break;
++    case Id::MUL:
++        Write(in, lanes, [&](int c, int l) { return Mul(s[0][c][l], s[1][c][l]); });
++        break;
++    case Id::FLR:
++        Write(in, lanes, [&](int c, int l) { return std::floor(s[0][c][l]); });
++        break;
++    case Id::MAX: // max(0, NaN) is NaN and max(NaN, 0) is 0, as on the console
++        Write(in, lanes, [&](int c, int l) { return s[0][c][l] > s[1][c][l] ? s[0][c][l] : s[1][c][l]; });
++        break;
++    case Id::MIN:
++        Write(in, lanes, [&](int c, int l) { return s[0][c][l] < s[1][c][l] ? s[0][c][l] : s[1][c][l]; });
++        break;
++    case Id::DP3:
++    case Id::DP4:
++    case Id::DPH:
++    case Id::DPHI: {
++        if (op == Id::DPH || op == Id::DPHI) {
++            for (int l = 0; l < W; ++l) {
++                s[0][3][l] = 1.0f;
++            }
++        }
++        float sum[W] = {};
++        for (int c = 0; c < (op == Id::DP3 ? 3 : 4); ++c) {
++            for (int l = 0; l < W; ++l) {
++                sum[l] = sum[l] + Mul(s[0][c][l], s[1][c][l]);
++            }
++        }
++        Write(in, lanes, [&](int, int l) { return sum[l]; });
++        break;
++    }
++    case Id::RCP:
++    case Id::RSQ:
++    case Id::EX2:
++    case Id::LG2: { // of the first component, written to all
++        float value[W];
++        for (int l = 0; l < W; ++l) {
++            const float x = s[0][0][l];
++            value[l] = op == Id::RCP   ? 1.0f / x
++                       : op == Id::RSQ ? 1.0f / std::sqrt(x)
++                       : op == Id::EX2 ? Px::Exp2(x)
++                                       : Px::Log2(x);
++        }
++        Write(in, lanes, [&](int, int l) { return value[l]; });
++        break;
++    }
++    case Id::MOVA:
++        for (int c = 0; c < 2; ++c) {
++            if (in.enabled[c]) {
++                for (int l = 0; l < W; ++l) {
++                    lanes.a[c][l] = Px::MovaValue(s[0][c][l]);
++                }
++            }
++        }
++        break;
++    case Id::MOV:
++        Write(in, lanes, [&](int c, int l) { return s[0][c][l]; });
++        break;
++    case Id::SGE:
++    case Id::SGEI:
++        Write(in, lanes, [&](int c, int l) { return s[0][c][l] >= s[1][c][l] ? 1.0f : 0.0f; });
++        break;
++    case Id::SLT:
++    case Id::SLTI:
++        Write(in, lanes, [&](int c, int l) { return s[0][c][l] < s[1][c][l] ? 1.0f : 0.0f; });
++        break;
++    case Id::CMP:
++        Compare(in, s[0], s[1], lanes);
++        break;
++    default:
++        break;
++    }
++}
++
++// Whether a condition holds for all lanes (1), for none (0), or the lanes disagree (-1).
++template <int W>
++int Condition(const Instruction& in, const Lanes<W>& lanes) {
++    using Op = nihstro::Instruction::FlowControlType::Op;
++    int held = 0;
++    for (int l = 0; l < W; ++l) {
++        const bool x = in.ref_x == lanes.cc[0][l];
++        const bool y = in.ref_y == lanes.cc[1][l];
++        switch (static_cast<Op>(in.condition)) {
++        case Op::Or:
++            held += x || y;
++            break;
++        case Op::And:
++            held += x && y;
++            break;
++        case Op::JustX:
++            held += x;
++            break;
++        default:
++            held += y;
++            break;
++        }
++    }
++    return held == W ? 1 : held == 0 ? 0 : -1;
++}
++
++template <int W>
++u32 RunLanes(Program& program, const Pica::ShaderSetup& setup, Lanes<W>& lanes, u32 entry) {
++    Stack<If, 8> ifs;
++    Stack<Call, 4> calls;
++    Stack<Loop, 4> loops;
++    const auto& uniforms = setup.uniforms;
++    u32 pc = entry;
++    u32 steps = 0;
++    alignas(32) Vector<W> s[3];
++
++    for (bool stop = false; !stop;) {
++        bool is_break = false;
++        const u32 old_pc = pc;
++        // Every address past the code decodes to the same END, so the last entry stands for all of them.
++        Instruction& in = program.at[std::min<u32>(pc, static_cast<u32>(program.at.size()) - 1)];
++        if (!in.ready) {
++            Decode(in, setup, pc);
++        }
++        if (in.type == 0) {
++            Read(in.source[0], setup, lanes, s[0]);
++            Read(in.source[1], setup, lanes, s[1]);
++            Arithmetic(in, s, lanes);
++        } else if (in.type == 1) {
++            if (static_cast<Id>(in.op) == Id::MAD || static_cast<Id>(in.op) == Id::MADI) {
++                Read(in.source[0], setup, lanes, s[0]);
++                Read(in.source[1], setup, lanes, s[1]);
++                Read(in.source[2], setup, lanes, s[2]);
++                Write(in, lanes, [&](int c, int l) { return Mul(s[0][c][l], s[1][c][l]) + s[2][c][l]; });
++            }
++        } else {
++            const Id op = static_cast<Id>(in.op);
++            const auto call = [&] {
++                calls.push_back({in.dest_offset + in.num, pc + 1});
++                pc = in.dest_offset - 1;
++            };
++            const auto branch = [&](bool held) {
++                if (held) {
++                    ifs.push_back({in.dest_offset, in.dest_offset + in.num});
++                } else {
++                    pc = in.dest_offset - 1;
++                }
++            };
++            int held = 0;
++            if (op == Id::JMPC || op == Id::CALLC || op == Id::IFC || op == Id::BREAKC) {
++                held = Condition(in, lanes);
++                if (held < 0) {
++                    return kDiverged;
++                }
++            }
++            switch (op) {
++            case Id::END: // it counts, and the stacks are still looked at, as in the interpreter
++                stop = true;
++                break;
++            case Id::JMPC:
++                if (held) {
++                    pc = in.dest_offset - 1;
++                }
++                break;
++            case Id::JMPU:
++                if (uniforms.b[in.bool_id] == !(in.num & 1)) {
++                    pc = in.dest_offset - 1;
++                }
++                break;
++            case Id::CALL:
++                call();
++                break;
++            case Id::CALLU:
++                if (uniforms.b[in.bool_id]) {
++                    call();
++                }
++                break;
++            case Id::CALLC:
++                if (held) {
++                    call();
++                }
++                break;
++            case Id::IFU:
++                branch(uniforms.b[in.bool_id]);
++                break;
++            case Id::IFC:
++                branch(held != 0);
++                break;
++            case Id::LOOP: {
++                const auto& param = uniforms.i[in.int_id];
++                lanes.aL = param.y; // before the old value is kept, as the interpreter has it
++                loops.push_back({pc + 1, in.dest_offset + 1, param.x, param.z, static_cast<u8>(lanes.aL)});
++                break;
++            }
++            case Id::BREAK:
++                is_break = true;
++                break;
++            case Id::BREAKC:
++                is_break = held != 0;
++                break;
++            default: // NOP, and what a vertex shader has no business with
++                break;
++            }
++        }
++
++        ++pc;
++        if (++steps > kMostSteps) {
++            break;
++        }
++
++        // CALL scopes first, up to four at once; the fourth does not move the program counter. Then one IF and one
++        // LOOP, both against the address that ran.
++        u32 next = old_pc + 1;
++        for (u32 i = 0; i < 4; i++) {
++            if (calls.count == 0 || calls.back().end_address != next) {
++                break;
++            }
++            if (i < 3) {
++                pc = calls.back().return_address;
++                next = pc;
++            }
++            calls.pop_back();
++        }
++        if (ifs.count != 0 && ifs.back().else_address == old_pc + 1) {
++            pc = ifs.back().end_address;
++            ifs.pop_back();
++        }
++        if (loops.count != 0 && (loops.back().end_address == old_pc + 1 || is_break)) {
++            auto& loop = loops.back();
++            lanes.aL += loop.increment;
++            if (!is_break && loop.downcounter--) {
++                pc = loop.entry_address;
++            } else {
++                pc = loop.end_address;
++                if (loops.count > 1) {
++                    lanes.aL = loop.previous_aL;
++                }
++                loops.pop_back();
++            }
++        }
++    }
++    return steps;
++}
++
++} // namespace
++
++u32 Run(Program& program, const Pica::ShaderSetup& setup, Lanes<1>& lanes, u32 entry) {
++    return RunLanes<1>(program, setup, lanes, entry);
++}
++
++u32 Run(Program& program, const Pica::ShaderSetup& setup, Lanes<8>& lanes, u32 entry) {
++    return RunLanes<8>(program, setup, lanes, entry);
++}
++
++} // namespace LazPy::Decoded
+--- /dev/null
++++ b/src/video_core/pica/lazpy_shader.h
+@@ -0,0 +1,73 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py (patch 0073), 2026: new file. The vertex shader as the drawing count runs it: decoded once
++// for each program, and 8 vertices side by side.
++
++#pragma once
++
++#include <array>
++#include <cstring>
++
++#include "common/common_types.h"
++
++namespace Pica {
++struct ShaderSetup;
++}
++
++namespace LazPy::Decoded {
++
++// One source of an instruction.
++struct Source {
++    u8 kind = 0; // 0 a register, 1 a float uniform, 2 a float uniform picked with an address register
++    u8 reg = 0;  // a register: 0-15 input, 16-31 temporary; a uniform: its index
++    u8 rel = 0;  // 1 a0.x, 2 a0.y, 3 aL
++    u8 select[4] = {0, 1, 2, 3};
++    bool negate = false;
++};
++
++struct Instruction {
++    bool ready = false;
++    u8 type = 0; // 0 arithmetic, 1 multiply-add, 2 flow
++    u32 op = 0;  // nihstro::OpCode::Id
++    Source source[3];
++    u8 dest = 0; // 16-31 temporary, 32-47 output
++    bool enabled[4] = {};
++    u8 compare[2] = {};
++    u32 dest_offset = 0;
++    u32 num = 0;
++    u8 condition = 0;
++    u8 bool_id = 0;
++    u8 int_id = 0;
++    bool ref_x = false;
++    bool ref_y = false;
++};
++
++// One program code with one set of swizzle patterns, decoded as far as it has run. It depends on no uniform.
++struct Program {
++    u64 code_hash = 0;
++    u64 swizzle_hash = 0;
++    std::array<Instruction, 4096> at{};
++};
++
++// The registers of W vertices, one array per component, so that a loop over the vertices is one vector operation.
++// The vertices run the same instructions: loops are of uniforms, and Run gives up if a condition splits them.
++template <int W>
++struct Lanes {
++    alignas(32) float r[48][4][W]; // 0-15 input, 16-31 temporary, 32-47 output
++    bool cc[2][W];
++    s32 a[2][W];
++    s32 aL;
++    void Clear() {
++        std::memset(this, 0, sizeof(*this));
++    }
++};
++
++// The most instructions one vertex may run; Run then returns kMostSteps + 1.
++inline constexpr u32 kMostSteps = 10'000;
++inline constexpr u32 kDiverged = 0xFFFFFFFF;
++
++// Runs the lanes from `entry`. Returns how many instructions ran, or kDiverged if the lanes disagree at a branch.
++u32 Run(Program& program, const Pica::ShaderSetup& setup, Lanes<1>& lanes, u32 entry);
++u32 Run(Program& program, const Pica::ShaderSetup& setup, Lanes<8>& lanes, u32 entry);
++
++} // namespace LazPy::Decoded
 --- a/src/video_core/pica/pica_core.cpp
 +++ b/src/video_core/pica/pica_core.cpp
 @@ -137,8 +137,10 @@ void PicaCore::BindRasterizer(VideoCore::RasterizerInterface* rasterizer) {
@@ -807,7 +1449,7 @@ the files of the count are built without joined multiply-adds. Nothing new is sa
  
          return static_cast<u64>(result);
      }
-@@ -113,12 +125,16 @@ private:
+@@ -113,12 +125,19 @@ private:
      size_t triangle_count{};
      size_t command_count{};
      size_t call_count{}; // libazahar-py (patch 0071), not saved
@@ -821,162 +1463,9 @@ the files of the count are built without joined multiply-adds. Nothing new is sa
 +        if (LAZPY_FAULT(extra_field)) { // libazahar-py (patch 0073): a saved field too many, for the test of states
 +            ar & pixels.pixel_cost;
 +        }
++        if (Archive::is_loading::value) { // kept shaders and what they cost are no part of a state
++            pixels.Forget();
++        }
      }
  };
  
---- a/src/video_core/shader/shader_interpreter.cpp
-+++ b/src/video_core/shader/shader_interpreter.cpp
-@@ -1,18 +1,20 @@
- // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
- // Licensed under GPLv2 or any later version
- // Refer to the license.txt file included.
-+// Modified by libazahar-py (patch 0073), 2026: RunCounted, with its own EX2, LG2 and MOVA.
- 
- #include <algorithm>
- #include <cmath>
- #include <numeric>
--#include <boost/circular_buffer.hpp>
- #include <boost/container/static_vector.hpp>
- #include <nihstro/shader_bytecode.h>
-+#include "citra_libretro/lazpy/fault.h"
- #include "common/assert.h"
- #include "common/common_types.h"
- #include "common/logging/log.h"
- #include "common/microprofile.h"
- #include "common/vector_math.h"
-+#include "video_core/pica/lazpy_pixels.h"
- #include "video_core/pica/shader_setup.h"
- #include "video_core/pica/shader_unit.h"
- #include "video_core/pica_types.h"
-@@ -44,12 +46,41 @@ struct LoopStackElement {
-     u8 previous_aL;
- };
- 
-+// libazahar-py (patch 0073): a stack of at most N that drops its oldest entry, as boost::circular_buffer did, but
-+// without taking memory: the drawing count runs a shader thousands of times a frame.
-+template <typename T, std::size_t N>
-+struct FixedStack {
-+    std::array<T, N> at;
-+    std::size_t head = 0;
-+    std::size_t count = 0;
-+    bool empty() const {
-+        return count == 0;
-+    }
-+    std::size_t size() const {
-+        return count;
-+    }
-+    T& back() {
-+        return at[(head + count - 1) % N];
-+    }
-+    void pop_back() {
-+        --count;
-+    }
-+    void push_back(const T& entry) {
-+        if (count < N) {
-+            at[(head + count++) % N] = entry;
-+        } else {
-+            at[head] = entry;
-+            head = (head + 1) % N;
-+        }
-+    }
-+};
-+
- template <bool Debug>
- static void RunInterpreter(const ShaderSetup& setup, ShaderUnit& state,
--                           DebugData<Debug>& debug_data, unsigned entry_point) {
--    boost::circular_buffer<IfStackElement> if_stack(8);
--    boost::circular_buffer<CallStackElement> call_stack(4);
--    boost::circular_buffer<LoopStackElement> loop_stack(4);
-+                           DebugData<Debug>& debug_data, unsigned entry_point, u32* counted = nullptr) {
-+    FixedStack<IfStackElement, 8> if_stack;
-+    FixedStack<CallStackElement, 4> call_stack;
-+    FixedStack<LoopStackElement, 4> loop_stack;
-     u32 program_counter = entry_point;
- 
-     const auto do_if = [&](Instruction instr, bool condition) {
-@@ -356,7 +387,8 @@ static void RunInterpreter(const ShaderSetup& setup, ShaderUnit& state,
-                         continue;
- 
-                     // TODO: Figure out how the rounding is done on hardware
--                    state.address_registers[i] = static_cast<s32>(src1[i].ToFloat32());
-+                    state.address_registers[i] = counted ? LazPy::Pixels::MovaValue(src1[i].ToFloat32())
-+                                                        : static_cast<s32>(src1[i].ToFloat32());
-                 }
-                 Record<DebugDataRecord::ADDR_REG_OUT>(debug_data, iteration,
-                                                       state.address_registers);
-@@ -451,7 +483,9 @@ static void RunInterpreter(const ShaderSetup& setup, ShaderUnit& state,
-                 Record<DebugDataRecord::DEST_IN>(debug_data, iteration, dest);
- 
-                 // EX2 only takes first component exp2 and writes it to all dest components
--                f24 ex2_res = f24::FromFloat32(std::exp2(src1[0].ToFloat32()));
-+                const float ex2_in = src1[0].ToFloat32();
-+                const bool own_ex2 = counted && !LAZPY_FAULT(std_exp2);
-+                f24 ex2_res = f24::FromFloat32(own_ex2 ? LazPy::Pixels::Exp2(ex2_in) : std::exp2(ex2_in));
-                 for (int i = 0; i < 4; ++i) {
-                     if (!swizzle.DestComponentEnabled(i))
-                         continue;
-@@ -468,7 +502,9 @@ static void RunInterpreter(const ShaderSetup& setup, ShaderUnit& state,
-                 Record<DebugDataRecord::DEST_IN>(debug_data, iteration, dest);
- 
-                 // LG2 only takes the first component log2 and writes it to all dest components
--                f24 lg2_res = f24::FromFloat32(std::log2(src1[0].ToFloat32()));
-+                const float lg2_in = src1[0].ToFloat32();
-+                const bool own_lg2 = counted && !LAZPY_FAULT(std_exp2);
-+                f24 lg2_res = f24::FromFloat32(own_lg2 ? LazPy::Pixels::Log2(lg2_in) : std::log2(lg2_in));
-                 for (int i = 0; i < 4; ++i) {
-                     if (!swizzle.DestComponentEnabled(i))
-                         continue;
-@@ -693,6 +729,9 @@ static void RunInterpreter(const ShaderSetup& setup, ShaderUnit& state,
- 
-         ++program_counter;
-         ++iteration;
-+        if (counted && iteration > InterpreterEngine::kMostSteps) {
-+            break;
-+        }
- 
-         // Stacks are checked in the order CALL -> IF -> LOOP. The CALL stack
-         // can be popped multiple times per instruction. A JMP at the end of a
-@@ -735,6 +774,9 @@ static void RunInterpreter(const ShaderSetup& setup, ShaderUnit& state,
-             }
-         }
-     }
-+    if (counted) {
-+        *counted = iteration;
-+    }
- }
- 
- void InterpreterEngine::SetupBatch(ShaderSetup& setup, unsigned int entry_point) {
-@@ -753,6 +795,11 @@ void InterpreterEngine::Run(const ShaderSetup& setup, ShaderUnit& state) const {
-     RunInterpreter(setup, state, dummy_debug_data, setup.entry_point);
- }
- 
-+void InterpreterEngine::RunCounted(const ShaderSetup& setup, ShaderUnit& state, u32& steps) const {
-+    DebugData<false> dummy_debug_data;
-+    RunInterpreter(setup, state, dummy_debug_data, setup.entry_point, &steps);
-+}
-+
- DebugData<true> InterpreterEngine::ProduceDebugInfo(const ShaderSetup& setup,
-                                                     const AttributeBuffer& input,
-                                                     const ShaderRegs& config) const {
---- a/src/video_core/shader/shader_interpreter.h
-+++ b/src/video_core/shader/shader_interpreter.h
-@@ -1,6 +1,7 @@
- // Copyright 2014 Citra Emulator Project
- // Licensed under GPLv2 or any later version
- // Refer to the license.txt file included.
-+// Modified by libazahar-py (patch 0073), 2026: RunCounted, the run that the drawing count makes of a vertex shader.
- 
- #pragma once
- 
-@@ -19,6 +20,11 @@ public:
-     void SetupBatch(ShaderSetup& setup, u32 entry_point) override;
-     void Run(const ShaderSetup& setup, ShaderUnit& state) const override;
- 
-+    // As Run, but with every result equal on every machine, and `steps` says how many instructions ran. It stops after
-+    // kMostSteps of them; `steps` is then kMostSteps + 1.
-+    static constexpr u32 kMostSteps = 10'000;
-+    void RunCounted(const ShaderSetup& setup, ShaderUnit& state, u32& steps) const;
-+
-     /**
-      * Produce debug information based on the given shader and input vertex
-      * @param setup  Shader engine state

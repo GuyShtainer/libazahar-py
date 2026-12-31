@@ -46,12 +46,10 @@ compile() { # source, flags
     objects="$objects $object"
 }
 core=$root/src/video_core
-for f in "$core/pica/lazpy_count.cpp" "$core/pica/lazpy_pixels.cpp"; do
+for f in "$core/pica/lazpy_count.cpp" "$core/pica/lazpy_pixels.cpp" "$core/pica/lazpy_shader.cpp"; do
     # shellcheck disable=SC2086
     compile "$f" -ffp-contract=off -fno-math-errno -fno-trapping-math ${EXTRA:-}
 done
-# shellcheck disable=SC2086
-compile "$core/shader/shader_interpreter.cpp" -ffp-contract=off ${EXTRA:-}
 compile "$out/gen/judge.cpp" -ffp-contract=off
 compile "$core/pica/shader_setup.cpp"
 compile "$core/pica/shader_unit.cpp"
