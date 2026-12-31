@@ -67,21 +67,21 @@ if [ -n "${LAZ_RELEASE_BASE_PREV:-}" ]; then REL_BASE_PREV=$LAZ_RELEASE_BASE_PRE
 elif [ -z "${LAZ_RELEASE_BASE:-}" ]; then REL_BASE_PREV="https://github.com/GuyShtainer/libazahar-py/releases/download/$REL_TAG_PREV"
 else REL_BASE_PREV=""; fi
 LAZPY_CORE_ZIP=azahar_lazpy_libretro-2126.2-lazpy.11-macos-arm64.zip
-LAZPY_CORE_SHA=6aa324e3a421dfce16391308ddd87b74f1367a7d1c43ac344e1e3aade5019a45
+LAZPY_CORE_SHA=4da4b6d4dfa97e077a2191cd3bddad48e43d7aa81f665cfff50380fcc5252e9f
 # the test app is v1.0.0's, byte for byte (inherited by v1.17.0)
 TESTAPP_SHA=ba10699831f2a1c88b56de119bd2f8caab465e051eb350954b7be1cd7b027ccd
 # the Windows core zip (in the release only; no fallback). Pins that start with TBD are placeholders: the flag dies on them,
 # and release_check refuses them (check 11) until 911 sets the real sha256.
 LAZPY_CORE_ZIP_WIN=azahar_lazpy_libretro-2126.2-lazpy.11-windows-x64.zip
-LAZPY_CORE_SHA_WIN=035b5a22237d54fd1508f27a3c0ba8efa677eb6c0e9ce634d48a5626469b81f6
+LAZPY_CORE_SHA_WIN=fa5db694a10cdec0747826b462400a0e3aa32465140d8166d65136a326366a85
 # the prebuilt host zips (filled at release time; TBD makes --host die). No fallback: each release carries its own.
-LAZPY_HOST_SHA_WIN=e7b2e4520482ed10a971744c8d52d0aaa76af651cf5457517fd442ce2820f508
-LAZPY_HOST_SHA_MAC=622ee22083a1686a2dbc16f00f7d60b87997868095549feae93c04bf1a1e89bc
+LAZPY_HOST_SHA_WIN=893a3207b498858e0bd7e6e72a8c23dec155be8f10911877b92fa8d100527e08
+LAZPY_HOST_SHA_MAC=c84d75fdc26cb1d8d3ddbfce195c464172a924f7e5a831c40a9d5662abdbabed
 # Linux x86-64: the core zip and the host zip (in the release only; no fallback). Both stay TBD while a release has no
 # Linux files; they are filled together.
 LAZPY_CORE_ZIP_LINUX=azahar_lazpy_libretro-2126.2-lazpy.11-linux-x64.zip
-LAZPY_CORE_SHA_LINUX=0fa5a2f8e9f9ebb29880498477f4a7a6c9024ea7b54624acc27b288cb33cf5f6
-LAZPY_HOST_SHA_LINUX=e8d4420b17cada1f73b90a2b88ca35ace752c0b528037cef56a8ce0620ba7e0b
+LAZPY_CORE_SHA_LINUX=aa70349d77893f308e647afa103633adea9a0a3bbe429b2a861805c70a5a25ab
+LAZPY_HOST_SHA_LINUX=b7f8af55a0ced42eb8b01f88b70f3cdc824af1917162c980a208c83bf25ce954
 # ------------------------------------------------------------------------------------------------------------------
 
 FORCE=0; DO_MVK=0; DO_HEADERS=0; DO_CORE=0; DO_APP=0; DO_HOST=0
