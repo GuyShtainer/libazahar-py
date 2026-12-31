@@ -1,20 +1,20 @@
 ---
-asof: 2026-12-31 08:18
+asof: 2026-12-31 18:25
 ---
 # libazahar-py status: read this first
 
 A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a Python layer. Public GPLv3, always publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md`.
 
 ## Now
-- 1.16.0, the practice console, is public since 2026-12-30 for the Mac, Windows and Linux.
-- 1.17.0, closer to a real console (refusals and SD card times), is built, cleaned and legally checked, but not published: Guy had everything stopped on 2026-12-31 at 08:13, before the last installs.
-- 1.18.0, with system call and processor times and the first part of backwards debugging, is built and reviewed. It goes out after 1.17.0.
-- For the version after that, one branch holds the rest of backwards debugging, the faster drawing times and the four features Guy chose. It is tested on the Mac; its new core is not tested on the PC yet.
+- 1.17.0, closer to a real console (refusals and SD card times), is public since 2026-12-31 for the Mac, Windows and Linux. 3DS-MCP's own tests passed on it, with one emulated console and with three.
+- 1.18.0, with system call and processor times and the first part of backwards debugging, is in its last checks. The first round stopped on two faults in our tests, not in the emulator; they are fixed and every check runs again. Guy said yes to publish it when all pass.
+- For the version after that, one branch holds the rest of backwards debugging, the faster drawing times and the four features Guy chose. It is tested on the Mac and on Windows; on Linux the core builds and the large test set ran, the live tests still run.
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
 
 ## Next
-- When Guy says go: the last installs of 1.17.0 on the Mac and the PC, then publish it (laz-5400).
-- Then release 1.18.0 (laz-5600), and test the newest core on Windows and Linux (laz-6000).
+- Publish 1.18.0 when GitHub's tests and the fresh installs pass (laz-5600).
+- Finish the Linux tests of the newest core, join 1.18.0 into its branch and release it (laz-6000).
+- Then plan the three things one of our 3DS ports asked for: a stick path, a pad profile and a measure of smooth motion (laz-6100).
 - pip install from PyPI: legally checked and allowed by Guy; needs his two accounts (laz-4300).
 
 ## Features
