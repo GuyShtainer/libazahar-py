@@ -3,13 +3,33 @@ Modified by libazahar-py, 2026. GPLv2 or later, as Azahar (the dynarmic parts 0B
 A saved state holds only values the core set. Several fields were written into a state and never given a value, so a
 state held leftovers of the host process there. Each gets a fixed start value where its object is made, the value
 fresh zeroed memory gives: Mutex::priority, the infrared extra pad's hid_period, the news service's
-automatic_sync_flag, a sound source's backup_frame, the graphics processor's command list, its registers past the end
-of the named struct, the padding saved with proctex and fog, the geometry emitter's buffer, emit state and output mask, the primitive assembler's
-two vertices and the shader constants. No field of a saved state is new and the format is unchanged.
+automatic_sync_flag, a sound source's backup_frame, the padding of the sound processor's status (copied to memory the
+guest reads), the graphics processor's command list, its registers past the end of the named struct, the padding saved
+with proctex and fog, the geometry emitter's buffer, emit state and output mask, the primitive assembler's two
+vertices and the shader constants. No field of a saved state is new and the format is unchanged.
 
 Some of them could be read before they were set: a shader that reads a constant the program never wrote, a read of a
 graphics register past the named struct, and a wake-up of the sound processor with no sleep before it.
 
+--- a/src/audio_core/hle/mixers.cpp
++++ b/src/audio_core/hle/mixers.cpp
+@@ -1,6 +1,7 @@
+ // Copyright 2016-2025 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0080), 2026: gives the status a start value. Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <cstddef>
+@@ -210,7 +211,7 @@
+ }
+ 
+ DspStatus Mixers::GetCurrentStatus() const {
+-    DspStatus status;
++    DspStatus status{};
+     status.unknown = 0;
+     status.dropped_frames = 0;
+     return status;
 --- a/src/audio_core/hle/source.h
 +++ b/src/audio_core/hle/source.h
 @@ -2,6 +2,7 @@
