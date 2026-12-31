@@ -1,21 +1,20 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 00:29 (main loop). 1.19.0 is public and closed; main on GitHub is eccd3d9d. Phase 61 (laz-6100) is being built: the stick path is merged here (fee41f88), the smoothness number is in work. Guy is here; the Mac and the PC are free for work.
+As of: 2027-01-01 00:40 (main loop). 1.19.0 is public and closed; main on GitHub is eccd3d9d. Phase 61 (laz-6100) is being built: the stick path (fee41f88) and the smoothness matcher (0f6fdcb2) are merged here, wiring it into live sessions and the command line is in work. Guy is here; the Mac and the PC are free for work.
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-6100: lane S, the smoothness matcher, file reader and test app picture, by runs/p61/briefs/S.md | .claude/worktrees/61-s | a9ebf92e2bf6f54cc | runs/p61/s/report-s.md is there, branch 61-s committed |
+| laz-6100: lane W, `emu.smooth`, `live smooth`, the smooth command, the guide and the tests on the real core, by runs/p61/briefs/W.md | .claude/worktrees/61-w | aaccef3aa5bf6b867 | runs/p61/w/report-w.md is there, branch 61-w committed |
 
 ## Next steps, in order
-1. laz-6100: check lane S's report against its brief (four red proofs, gate lines, the interface for W), merge 61-s into 54-int, change this file in the same step.
-2. laz-6100: write runs/p61/briefs/W.md from S's interface and docs/plans/phase-61.md sections 5.4, 7 (row W), 8 (T7, T8, T10, T9's smooth part) and send it (sonnet, worktree 61-w). It also takes the open points of lane K, listed at the end of item 6100.
-3. laz-6100: the tests by the tree once on the joined code, one as-built review (opus) of 61-k, 61-s and 61-w together, runs/p61/sim.sh after runs/p60/sim.sh (a clone with only what GitHub's live Windows machine has), then the first release with the scripts of runs/p60/rel. Second release: 1b pad profile, 1c console recordings (lanes K2, W2).
-4. laz-5600, consoles: Guy said yes at 20:16 to installing the measuring app on n2 (New) and o1 (Old). n2 can be had: write to the session using the consoles, it frees the lock; o1 works again (at the HOME Menu). Start only after that session writes that Guy is at the Mac and its own app test app on n2 is done: then ask for measure2, one question at a time, n2 first. The window was open at 23:15 without Guy near and closed again at 23:22; nothing was accepted. The tool calls: n3ds_manifest_accept, then n3ds_title_install (the first install asks once more). Then, per console: live view first, install, run, copy 3ds/measure2/ to runs/p56/measured2/, tell that session and name the app in front. Read first: runs/p56/measured2/RULES.md (limits) and runs/p56/measure2/report.md (n2: -mvd then -nosvc; o1: plain then -nosvc, never -mvd).
-5. laz-4300, once Guy writes "accounts done": pypi.yml with ref v1.16.0 to TestPyPI, an install from there on the Mac and the PC, then PyPI (Guy presses Approve). Compare each upload with runs/p43/v1.16.0/src/dist.
-6. laz-500: the project was 26.88 GB at 00:20, the limit is 30. If more room is needed: the old release folders of runs/p51, p53, p54 (1.8 GB) must first be compared with the GitHub releases ("Round 2" of runs/p60/report-clean.md). The branch 58-v alone holds tests/host/pixels/v_*: keep it.
+1. laz-6100: check lane W's report against its brief (five red proofs, gate lines, T7 to T10), merge 61-w into 54-int, change this file in the same step.
+2. laz-6100: the tests by the tree once on the joined code, one as-built review (opus) of 61-k, 61-s and 61-w together, runs/p61/sim.sh after runs/p60/sim.sh (a clone with only what GitHub's live Windows machine has), then the first release with the scripts of runs/p60/rel. Second release: 1b pad profile, 1c console recordings (lanes K2, W2).
+3. laz-5600, consoles: Guy said yes at 20:16 to installing the measuring app on n2 (New) and o1 (Old). n2 can be had: write to the session using the consoles, it frees the lock; o1 works again (at the HOME Menu). Start only after that session writes that Guy is at the Mac and its own app test app on n2 is done: then ask for measure2, one question at a time, n2 first. The window was open at 23:15 without Guy near and closed again at 23:22; nothing was accepted. The tool calls: n3ds_manifest_accept, then n3ds_title_install (the first install asks once more). Then, per console: live view first, install, run, copy 3ds/measure2/ to runs/p56/measured2/, tell that session and name the app in front. Read first: runs/p56/measured2/RULES.md (limits) and runs/p56/measure2/report.md (n2: -mvd then -nosvc; o1: plain then -nosvc, never -mvd).
+4. laz-4300, once Guy writes "accounts done": pypi.yml with ref v1.16.0 to TestPyPI, an install from there on the Mac and the PC, then PyPI (Guy presses Approve). Compare each upload with runs/p43/v1.16.0/src/dist.
+5. laz-500: the project was 26.88 GB at 00:20, the limit is 30. If more room is needed: the old release folders of runs/p51, p53, p54 (1.8 GB) must first be compared with the GitHub releases ("Round 2" of runs/p60/report-clean.md). The branch 58-v alone holds tests/host/pixels/v_*: keep it.
 
 ## Waiting on Guy (only what blocks a step above)
 - The measuring app measure2: his yes at the guard window for n2 and for o1. The guard is in unattended mode, which asks nothing, so that mode is off for the sitting. Give him checked steps (skill RealSteps). Holds back only step 3.
