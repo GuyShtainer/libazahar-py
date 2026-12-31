@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 01:43 (main loop). 1.19.0 is public and closed; main on GitHub is eccd3d9d. Phase 61 (laz-6100, release 1.20.0): everything is merged here; the branch release-1.20.0 is on GitHub at an older commit, no tag and no release yet. Guy is here; the Mac and the PC are free for work.
+As of: 2027-01-01 01:50 (main loop). 1.19.0 is public and closed; main on GitHub is eccd3d9d. Phase 61 (laz-6100, release 1.20.0): everything is merged here; the branch release-1.20.0 is on GitHub at an older commit, no tag and no release yet. Guy sleeps since 01:50: the night rules hold (ask nothing).
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder. A lane that starts, ends or merges changes this file in the same step.
 
 ## Running now
@@ -19,6 +19,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 6. laz-500: the project was 26.88 GB at 00:20, the limit is 30. If more room is needed: the old release folders of runs/p51, p53, p54 (1.8 GB) must first be compared with the GitHub releases ("Round 2" of runs/p60/report-clean.md). The branch 58-v alone holds tests/host/pixels/v_*: keep it.
 
 ## Waiting on Guy (only what blocks a step above)
+- (night, sent to him 01:50) Publish 1.20.0 tonight if every check passes, then delete the branch release-1.20.0? And republish the progress page? Without his yes both wait for the morning. Holds back the end of step 1.
 - The measuring app measure2: his yes at the guard window for n2 and for o1. The guard is in unattended mode, which asks nothing, so that mode is off for the sitting. Give him checked steps (skill RealSteps). Holds back only step 2.
 - PyPI and TestPyPI: his two accounts with a pending publisher each (steps given in the chat 2026-12-30; plan docs/plans/phase-43.md section 4). Holds back only step 3.
 - The history was tidied before the release.
