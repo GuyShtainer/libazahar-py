@@ -1,18 +1,19 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 00:10 (main loop). 1.19.0 is public as the latest release (18 files, 2026-12-31 23:44, tag at b6f7d920) and closed; main on GitHub is eccd3d9d, its live Windows test passes. Installed from GitHub on the Mac and the PC: passed.
+As of: 2027-01-01 00:15 (main loop). 1.19.0 is public as the latest release (18 files, 2026-12-31 23:44, tag at b6f7d920) and closed; main on GitHub is eccd3d9d, both Windows runs on it pass. Installed from GitHub on the Mac and the PC: passed.
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-6100: the revision of the plan by its review; writes runs/p61/phase-61.md, briefs/K.md and briefs/S0.md | read-only | a82f9a9db760d54df | the two briefs are there |
+| laz-6100: lane K, the stick path (part 1a), by runs/p61/briefs/K.md | .claude/worktrees/61-k | aa515654fffcb0e1e | its report is there, branch 61-k committed |
+| laz-6100: step 0 of the smoothness number, by runs/p61/briefs/S0.md; needs runs/p60/rel/gh-mac/repo | Mac, runs/p61/s0 | a5fa243646af28baa | runs/p61/s0/report-s0.md is there |
 | laz-500: clean-up, second round: old core build trees and the worktrees 57-j, 60-x, 53-l2; report runs/p60/report-clean.md | Mac | a59978d0715c8a4cd | "Round 2" is in the report |
 
 ## Next steps, in order
 1. laz-500: read "Round 2" of runs/p60/report-clean.md; take the removed paths off docs/storage/in-use.tsv. The project was 35.80 GB at 00:03, the limit is 30.
-2. laz-6100: copy the revised plan to docs/plans/phase-61.md, send lane K (sonnet, own worktree) and step 0 on their briefs; part 2 is built only if step 0 allows it.
+2. laz-6100: read runs/p61/s0/report-s0.md by the stop rule (docs/plans/phase-61.md section 6): it decides whether part 2 is built. Check lane K's report and tests, merge 61-k into 54-int. Then the second release: 1b pad profile, 1c console recordings (briefs still to be written).
 3. laz-5600, consoles: Guy said yes at 20:16 to installing the measuring app on n2 (New) and o1 (Old). n2 can be had: write to the session using the consoles, it frees the lock; o1 works again (at the HOME Menu). Start only after that session writes that Guy is at the Mac and its own app test app on n2 is done: then ask for measure2, one question at a time, n2 first. The window was open at 23:15 without Guy near and closed again at 23:22; nothing was accepted. The tool calls: n3ds_manifest_accept, then n3ds_title_install (the first install asks once more). Then, per console: live view first, install, run, copy 3ds/measure2/ to runs/p56/measured2/, tell that session and name the app in front. Read first: runs/p56/measured2/RULES.md (limits) and runs/p56/measure2/report.md (n2: -mvd then -nosvc; o1: plain then -nosvc, never -mvd).
 4. laz-4300, once Guy writes "accounts done": pypi.yml with ref v1.16.0 to TestPyPI, an install from there on the Mac and the PC, then PyPI (Guy presses Approve). Compare each upload with runs/p43/v1.16.0/src/dist.
 5. Old release folders under runs/p51, p53 and p54 (about 6 GB): decide by the list in that report what can go. The branch 58-v alone holds tests/host/pixels/v_*: keep it.

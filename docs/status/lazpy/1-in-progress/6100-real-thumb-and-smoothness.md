@@ -30,7 +30,7 @@ Set by the phase's plan (one opus plan, one review loop) before anything is buil
 - 2027-01-01 00:03 Review (23:55 to 00:02): ACCEPT WITH CHANGES, runs/p61/review-61.md: 2 blockers (the pad profile only), 9 major, 14 minor. The stick path can start at once; the smoothness part waits for step 0's verdict; the pad profile and the console recordings are the second release. The planner revises (a82f9a9db760d54df) and writes the briefs K.md and S0.md. Three questions on pad scans, pictures a second and movement by time went to the asking project; nothing waits for them.
 
 ## Pointers
-- Plan section: runs/p61/phase-61.md (draft)
+- Plan section: docs/plans/phase-61.md (revised after its review)
 - Review: runs/p61/review-61.md
 
 ## Lessons and notes
@@ -44,3 +44,4 @@ Set by the phase's plan (one opus plan, one review loop) before anything is buil
   off. The C-stick is not averaged in either mode; whether a real console averages it is not checked.
 - Starts after 1.18.0 is public and lazpy.15 is joined and released.
 - 2027-01-01 00:06 The asker's answers (from their code, not measured): the pad is read once per screen frame, the game logic runs at 30 a second; the top screen shows up to 60 pictures a second on a New 3DS, 30 real scenes with one halfway picture between two; movement is a fixed step per game tick, so a late tick slows the character and does not make it jump. An even run of repeats is no fault, an uneven one (1, 1, 3, 1) is. Judge only while the map scrolls, on what the app handed to the screen. No recordings judged jerky or smooth exist.
+- 2027-01-01 00:15 The plan was revised by its review (00:02 to 00:13, finding table in its section 11) and is in docs/plans/phase-61.md. Started: lane K (part 1a) and step 0 of part 2. Part 2 is built only if step 0 allows it.

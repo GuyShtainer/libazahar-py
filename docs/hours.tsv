@@ -1245,3 +1245,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-31	plan of phase 61	phase-61	a82f9a9db760d54df	opus	plan	process	23:47	23:54	0.12	task duration
 2026-12-31	GitHub's live Windows run read, tests and list repaired and proven, texts and repair on main	phase-60	main	opus	main	build	23:55	23:58	0.07	date
 2026-12-31	review of the plan of phase 61	phase-61	a367f78cbc532a242	opus	review	process	23:55	00:02	0.12	task duration
+2027-01-01	revision of the plan of phase 61 by its review, two briefs	phase-61	a82f9a9db760d54df	opus	plan	process	00:02	00:13	0.19	task duration
+2027-01-01	plan put in, lane K and step 0 started, records	phase-61	main	opus	main	process	00:14	00:15	0.03	date
