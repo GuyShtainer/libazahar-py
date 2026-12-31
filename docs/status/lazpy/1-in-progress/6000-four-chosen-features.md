@@ -59,3 +59,4 @@ none yet
 - 2026-12-31 18:16 when 60-c is joined with 1.18.0, take 82c8325a too: 60-c still holds the fixed 101.5 of test_p56_b_cycles.py, which fails on GitHub's Linux.
 - 2026-12-31 18:18 the `hot` total is the same on both: one Mac H1 run on the final core (sha 3f5faaec2469651b, code of 60-x) gives 70130022, as Windows does. The 14 Mac logs with 50281122 are from before 05:16, before fbccea3b booked the time inside system calls. No platform difference (runs/p60/x/mac-h1/run.log; run.sh beside it). Linux: core built, C host tests passed; its fast suite runs.
 - 2026-12-31 18:19 60-x (3ed3a965, tests only) is in 60-c, fast-forward. Next for 60-c: the Linux fast suite's result, then join 1.18.0 with 82c8325a.
+- 2026-12-31 18:25 Linux fast suite of lazpy.15: 2163 passed, 22 skipped, 1 failed (), 8 min 41 s; the live parts of the same job (p60x-lin) still run.
