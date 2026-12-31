@@ -2876,6 +2876,49 @@ with Emulator("app.3dsx", "runs/past", elf="app.elf", rewind=Rewind(every=120, d
   a value just written 2.7 s there. `last()` and `cont()` search the history as `changed()` does.
 - An emulator run is not a hardware pass.
 
+## 12y. When the SD card fails: `emu.sd_fault`
+
+Does your app notice a full, locked or missing card, and keep the old save file? `emu.sd_fault` makes the emulated card
+fail from that moment. It needs our core lazpy.15.
+
+```python
+emu.sd_fault("full")                  # no room left
+emu.sd_fault("full", after=65536)     # room for 64 KiB more
+emu.sd_fault("write", after=1000)     # writing fails after 1000 bytes
+emu.sd_fault("locked")                # the card is read-only now
+emu.sd_fault("out")                   # the card was pulled out
+emu.sd_fault(None)                    # it works again
+```
+
+| kind | what the app sees |
+|---|---|
+| `full` | `fopen` works, and `"w"` empties the old file and so frees its room. `fwrite`/`fflush` fails when the bytes going out need more room; nothing of that write is in the file. Overwriting old bytes works. `fclose` fails when the last bytes do not fit; the file is closed. |
+| `write` | `fopen` works until the first failure; after it `"w"` over an old file fails. The bytes that fit are in the file, and the call says 0 bytes. Later writes fail. `fclose` fails when bytes are left. |
+| `locked` | `fopen` fails for writing and works for reading; `fwrite` fails also for a file opened before; `fclose` fails when bytes are left. Create, delete and rename fail; "can the card be written" says no. |
+| `out` | everything fails; `fclose` always fails and gives the handle back. "Is there a card" says no and nothing opens. After the card is back new opens work, but files that were open stay dead. A folder opened before keeps reading. |
+
+- Under `full` the free space the app is told is what is left. `GetArchiveResource` and `GetSdmcArchiveResource` count
+  whole 16 KiB clusters, so 4,096 free bytes read as 0 there and as 4,096 in `GetFreeBytes`. An empty new file works, a
+  new file with a size needs room. Room comes back when a file is shortened or deleted, so a save of the same size over
+  the old one works with `after=0`.
+- **`full` can leave an old save emptied. That is meant**: a careful app writes a second file, then renames it. `write`
+  shows whether a save survives a failing card.
+- `fsync` and `ftruncate` fail like a write (`ftruncate` under `full` when the file would grow past the room). `fflush`
+  does not call `fsync`: look at the answer of `fclose`.
+- **The error codes are our best guess**: nobody has measured on a console what an app gets in these cases. libctru
+  passes them on as an error, but `errno` is not "no space left" for a full card, and a locked card looks like a missing
+  file. Test that your app notices an error and keeps its old file; do not test for the number. If you know the real
+  code, pass `code=`. (`full` 0xC86044D2; `write` and `out` 0xC8804465; `locked` 0xC8804478.) A `code` of 0 is an
+  `ArgumentError`, one without bit 31 warns.
+- Only the card fails: save data is left alone, and so are your own files on the host. A half-written file stays on that
+  workdir's card. `emu.sd` still shows the folder. The app is not told that a card came or went, the file system is not
+  damaged, and no time is modelled.
+- The fault is not part of a save state: a load or a reset keeps it (a file open in the loaded state counts as opened
+  now). `back()` and `live past` put it back where it was, with the room left.
+- `sd_read_only()` is unchanged. Command line: `--set FRAME:sd-fault=full|write|locked|out[:AFTER[:CODE]]` and
+  `--set FRAME:sd-fault=off`. Live session (protocol 17): `live sd-fault NAME full [--after N] [--code 0x...]`,
+  `live sd-fault NAME off`; it is a line of the recipe.
+
 ## 12. The Gen3D mapping
 
 Rows 1-17 of docs/research/gen3d-harness-needs.md:
@@ -3034,6 +3077,43 @@ from libazahar import Emulator
 with Emulator("app.3dsx", "runs/who", username="TESTER", birthday=(2, 29)) as emu:
     emu.run(60)
 ```
+
+### Answering the software keyboard: `emu.keyboard`
+
+`keyboard_text=` sets one name at boot. `emu.keyboard` types an answer of your choice into each keyboard the app opens,
+with the button you choose, and says what the app asked for. It needs our core lazpy.15 (an older one raises
+`NeedsLazpyCore`).
+
+```python
+with Emulator("app.3dsx", "runs/kbd") as emu:
+    emu.keyboard.answer("RED")                      # the next keyboard: RED, then OK
+    emu.keyboard.answer(button="cancel")            # the one after: cancelled
+    emu.run(120)
+    for row in emu.keyboard.asked:                  # what the app asked, oldest first
+        print(row.frame, row.hint, row.max_length, row.text, row.button)
+```
+
+- `answer(text="", *, button="ok")` puts one answer in a line (up to 64 wait; `button` is `ok`, `cancel` or `middle`).
+  Each keyboard takes one. An empty text gives today's answer (the console's user name), still noted in `asked`.
+  `clear()` drops the waiting answers. With nothing waiting, keyboards answer as before.
+- `asked` is a tuple of `Asked` rows: `frame`, `hint`, `buttons`, `submits`, `max_length`, `max_digits`, `must`,
+  `forbidden`, `password`, `kind`, `multiline`, `initial`, `text`, `button`, `scripted`, `refused`, `app_said`. `missed`
+  counts rows that no longer fit.
+- **A refused answer stops the run.** When the keyboard's rules, or the app's own check, refuse an answer, the run ends
+  with `stopped_by` `"keyboard"` and raises `libazahar.KeyboardError` (`error.result` is the run), for example
+  `keyboard answer 2 "TOO LONG NAME": the app allows 8 characters`. The app never gets an answer nobody gave: the
+  keyboard stays open. Give another answer and run on, or `clear()` to let it answer as it does without a script. Run
+  on without doing either and the same error comes after one frame. A password is never written into the error.
+- While a refused keyboard waits no state can be saved (`StateError`), and `rewind=` leaves out that point. A state from
+  the moment a keyboard is open, or while the app checks a text, does not load well.
+- The line is not part of a save state: a load or a reset keeps it. `back()` and `live past` put it back where it was.
+- Command line: `run --keyboard-answer TEXT` (repeatable, always OK), or `run --set FRAME:answer:TEXT=ok|cancel|middle`
+  and `--set FRAME:keyboard=clear`. A `TEXT` that is not printable, or starts with `"`, is written as a JSON string.
+- Live session (protocol 17): `live keyboard NAME answer TEXT [--button cancel]`, `live keyboard NAME asked`,
+  `live keyboard NAME clear`. The answers are lines of the recipe. A refusal is the reply of the `do` that ran into it,
+  exit code 11, and the session goes on. `run` on such a recipe ends at the refusal.
+- Nothing draws the keyboard on the screen, and in a Wireless link a refused answer does not raise: the link's run just
+  says `stopped_by` `"keyboard"`.
 
 ## 15. Environment
 
@@ -3328,6 +3408,9 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `close_lid()`, `open_lid()`, the property `lid`; `set_battery(level=None, *, charging=None, adapter=None)`, `battery`; `press_power()`; `set_slider(value)`, `slider`; `set_steps(total, *, per_hour=0)`; `cycles`; all need core lazpy.6 (section 12o; from 1.8.0).
   - `voices`, `gpu` (section 12p) and `cheats` (section 14a): core lazpy.6; from 1.8.0.
   - `cover`: `start()`, `stop()`, `functions()`, `outside()`, `save(file, name)`, `record(file, name)`; core lazpy.9 (section 12w; from 1.15.0). `libazahar.Cover.full_run(file)` needs no emulator.
+  - `keyboard`: `answer(text="", *, button="ok")`, `clear()`, `asked`, `missed`; `libazahar.KeyboardError` (beside `GuestError`; exit code 11) when an answer is refused (section 14a).
+  - `sd_fault(kind, *, after=0, code=None)`: `"full"`, `"write"`, `"locked"`, `"out"` or None (section 12y).
+  - `hot`: `start()`, `stop()`, `spots()`, `frames`, `table(rows)`, `saved()`, `save(path)` (section 22); these three need core lazpy.15.
   - `set_camera(picture, which="all")`: the picture the guest's cameras show from now on, None is black (section 12e).
   - `nfc_place(tag)`; `nfc_remove()` and `nfc_read()` return the tag's bytes; `nfc_state()` returns an `NfcState`; `nfc_wait_searching(max_frames=600)` runs until the guest searches and returns the frames it ran (section 12f). They and `set_camera` need core lazpy.5.
   - `set_input(buttons, touch, circle, cstick, motion)`, `set_keys(raw)`: change the held input now. `motion=Motion(...)` sets the held sensors (section 6b).
@@ -3414,6 +3497,7 @@ Live sessions (section 2b; `from libazahar import live`, a lazy import; `Session
 Command line (section 2a):
 - `python -m libazahar doctor` and `python -m libazahar run APP (--frames N | --steps TEXT|@FILE) [--inputs FILE] [--shot F ...] [--state P] [--save P] [--leave-links-out] [--fixed-ids] [--json] [--workdir DIR] [--sd-seed DIR] [--timeout S] [--elf PATH] [--watch TARGET:WORDS ...] [--watch-every N] [--camera [WHICH=]FILE ...] [--camera-at FRAME:[WHICH=]FILE|none ...] [--nfc FILE] [--nfc-at FRAME:FILE|none ...] [--nfc-out FILE] [--set FRAME:KEY=VALUE ...] [--record FILE] [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--calls [services]]` (`--calls` from 1.9.0); `python -m libazahar make-test-tag OUT [--serial N] [--name TEXT] [--character N] [--app-id N]`. All take `--help`. The module `libazahar._cli` is private; the commands, their flags, the `--json` keys (`ok`, `exit_code`, `workdir`, `result`, `saved`, `save_dir` (from 1.8.0), `calls_path` (with `--calls`, from 1.9.0), `error`) and the exit codes of section 3 are the promise.
 
+- `run --keyboard-answer TEXT` (repeatable; section 14a) and `python -m libazahar hot APP --elf FILE` (section 22).
 - `python -m libazahar reached FILE (--test NAME | --function NAME | --files [F ...] | --never ELF)`: section 12w; no emulator (from 1.15.0).
 
 ## 21. Two builds side by side: `compare`
@@ -3501,3 +3585,47 @@ no cache misses and no slow memory, and graphics work takes no guest time apart 
 finds that a build does more in a scene, not that the scene misses frames on a console. A 2D app that draws with the
 processor has no draws ("no draws to compare"); its work shows in the busy ticks. The draw list needs core lazpy.7 or
 later, the busy ticks lazpy.9.
+
+### Which functions take the time: `hot`
+
+`hot` counts the emulated ticks each function of your app takes, per core and thread. It needs our core lazpy.15, `elf=`
+and the fast CPU mode (the JIT). **This is emulated time, not console time**: every instruction costs a fixed number of
+ticks and there are no caches, so it finds more work, not memory waits (`times="cpu"` adds some waits). A console
+decides.
+
+```python
+with Emulator("app.3dsx", "runs/hot", elf="app.elf") as emu:
+    emu.run(120)
+    emu.hot.start()                       # forgets what was counted before
+    emu.run(600)
+    emu.hot.stop()
+    print(emu.hot.table(10))
+    emu.hot.save("new.json")
+```
+
+```
+function            ticks a frame   share   core  thread
+mix_audio               1,204,000  26.9 %      1      42
+(outside)                 310,000   6.9 %      0       1
+this is emulated time, not console time
+```
+
+`share` is the part of one frame of one core. `(outside)` is code the ELF does not name. A system call counts for its
+caller, the time of a waiting thread for nobody, and an idle core books nothing; `emu.busy` may differ by rounding.
+System modules, the GPU and sound are not seen, and inlined code counts for the function it was inlined into.
+
+- A state load or a reset keeps counting. Frames that `back()` or `live past` run again are not counted twice; frames
+  you went back over stay counted. `start()` and `stop()` are part of the history, so going back replays them.
+- Switching it on or off drops the translated code once, which can move the guest's clock by some ticks. Off, it costs
+  nothing. Under the interpreter it is an error.
+
+```
+python -m libazahar hot app.3dsx --elf app.elf [--skip 120] [--frames 600] [--script FILE] [--rows 20]
+                        [--save new.json] [--against old.json] [--state P] [--sd-seed DIR] [--model old|new]
+                        [--speedup] [--times NAMES]
+```
+
+The table is the same on every run. `--against` compares with a saved file and lists each function's change in ticks a
+frame (functions are matched by name; new and gone ones are marked); changes under 0.5 % of a frame are summed in one
+line. Exit code 1 when a listed function got slower. A file measured with another `--times`, console or clock is
+refused.
