@@ -1,13 +1,14 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-31 16:21 (main loop). 1.17.0 is public and closed; main on GitHub is 12b28957. 1.18.0 is built on the Mac and runs its Mac gates.
+As of: 2026-12-31 16:24 (main loop). 1.17.0 is public and closed; main on GitHub is 12b28957. 1.18.0 (6cab7a9e) is built on the Mac and runs its Mac gates.
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5600: Mac build, then the Mac gates of 1.18.0 (runs/p56/rel/build-mac.run, gates-mac.run) | rel56 | main | gates rc is printed |
+| laz-5600: the Mac gates of 1.18.0 since 16:13 (runs/p56/rel/gates-mac.run; the build passed) | rel56 | main | gates rc is printed |
+| laz-5600: clearing old build and test output in 54-int (runs/p55/report-clean.md); 54-int itself stays | 54-int | afc25114088c3fa23 | it answers |
 | laz-6000: lazpy.15 on Windows and Linux (runs/p60/briefs/X.md, report runs/p60/report-x64.md); told to start at 16:06, takes the PC lock after the install | 60-x | a368ea1583e8f8933 | the report is written |
 
 ## Next steps, in order
