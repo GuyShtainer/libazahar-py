@@ -121,5 +121,7 @@ runs/p60/h	laz-6000: dev cores, cost script and logs of patch 0078	2026-12-31	la
 .claude/worktrees/rel56	laz-5600: release tree of 1.18.0	2026-12-31	1.18.0 is public
 runs/p56	laz-5600: release scripts, gates and logs of 1.18.0	2026-12-31	1.18.0 is public and checked
 runs/p61	laz-6100: briefs, plan, review and step 0 of the stick path and smoothness	2026-12-31	phase 61 is closed
+runs/p61/rel	laz-6100: release scripts, notes, logs and checks of 1.20.0	2027-01-01	never (scripts are the pattern of the next release)
+.claude/worktrees/rel61	laz-6100: the release checkout of 1.20.0	2027-01-01	1.20.0 is public and its records are merged
 runs/p60/kept-cores	laz-500: built cores kept from the cleared build trees (sha256 checked)	2027-01-01	never read by a test for a month
 runs/p60/kept-diffs	laz-500: the edits of the cleared source trees	2027-01-01	never

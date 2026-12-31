@@ -1,26 +1,25 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 01:34 (main loop). 1.19.0 is public and closed; main on GitHub is eccd3d9d. Phase 61 (laz-6100, release 1.20.0): everything is built, reviewed and merged here at 6ac76407; the release comes next, nothing of it is pushed yet. Guy is here; the Mac and the PC are free for work.
+As of: 2027-01-01 01:39 (main loop). 1.19.0 is public and closed; main on GitHub is eccd3d9d. Phase 61 (laz-6100, release 1.20.0): everything is built, reviewed and merged here, and the unpublished history is cleaned (0e15cf3e); the release is being made, nothing of it is pushed yet. Guy is here; the Mac and the PC are free for work.
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder. A lane that starts, ends or merges changes this file in the same step.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-6100: release 1.20.0, step 1 below | runs/p61/rel, .claude/worktrees/rel61 (not made yet) | main | 1.20.0 is public or a check fails |
+| laz-6100: release 1.20.0, step 1 below (its orders 0 and 1) | runs/p61/rel, .claude/worktrees/rel61 (branch release-1.20.0) | main | 1.20.0 is public or a check fails |
 
 ## Next steps, in order
-1. laz-6100: the unpublished commits 117ed8a9..b182a493 of 54-int are rewritten with `bash runs/p61/rel/clean-history.sh <54-int worktree> 54-int` before any push (tip unchanged, old tip in refs/backup).
-2. laz-6100: worktree rel61 on release-1.20.0, then the order in runs/p61/rel/REPORT.md section 4: core lazpy.15, host and ABI 18 as in 1.19.0, live protocol 18. The live and recording tests on the emulator run once, in runs/p61/rel/gates-mac.sh. The notes runs/p61/rel/v1.20.0.md have 2 TODO(result) lines left.
-3. laz-5600, consoles: Guy said yes at 20:16 to installing the measuring app on n2 (New) and o1 (Old). n2 can be had: write to the session using the consoles, it frees the lock; o1 works again (at the HOME Menu). Start only after that session writes that Guy is at the Mac and its own app test app on n2 is done: then ask for measure2, one question at a time, n2 first. The window was open at 23:15 without Guy near and closed again at 23:22; nothing was accepted. The tool calls: n3ds_manifest_accept, then n3ds_title_install (the first install asks once more). Then, per console: live view first, install, run, copy 3ds/measure2/ to runs/p56/measured2/, tell that session and name the app in front. Read first: runs/p56/measured2/RULES.md (limits) and runs/p56/measure2/report.md (n2: -mvd then -nosvc; o1: plain then -nosvc, never -mvd).
-4. laz-4300, once Guy writes "accounts done": pypi.yml with ref v1.16.0 to TestPyPI, an install from there on the Mac and the PC, then PyPI (Guy presses Approve). Compare each upload with runs/p43/v1.16.0/src/dist.
-5. laz-6100, second release: 1b pad profile, 1c console recordings (lanes K2, W2; docs/plans/phase-61.md sections 5.2, 5.3, 7).
-6. laz-6200 (not started, needs a core change): a fault or a count for 64-bit atomics at an address that does not divide by 8; plan it for the release after 1.20.0.
-7. laz-500: the project was 26.88 GB at 00:20, the limit is 30. If more room is needed: the old release folders of runs/p51, p53, p54 (1.8 GB) must first be compared with the GitHub releases ("Round 2" of runs/p60/report-clean.md). The branch 58-v alone holds tests/host/pixels/v_*: keep it.
+1. laz-6100: worktree rel61 on release-1.20.0, then the order in runs/p61/rel/REPORT.md section 4: core lazpy.15, host and ABI 18 as in 1.19.0, live protocol 18. The Mac runs the fast suite and the slow tests of phase 61 (gates-mac.sh); the full suite with all emulator tests runs once, on the PC (clone-pc.sh, from installs.sh). The notes runs/p61/rel/v1.20.0.md have 2 TODO(result) lines left. Check 12 of pre.sh needs a fresh check12.accepted.
+2. laz-5600, consoles: Guy said yes at 20:16 to installing the measuring app on n2 (New) and o1 (Old). n2 can be had: write to the session using the consoles, it frees the lock; o1 works again (at the HOME Menu). Start only after that session writes that Guy is at the Mac and its own app test app on n2 is done: then ask for measure2, one question at a time, n2 first. The window was open at 23:15 without Guy near and closed again at 23:22; nothing was accepted. The tool calls: n3ds_manifest_accept, then n3ds_title_install (the first install asks once more). Then, per console: live view first, install, run, copy 3ds/measure2/ to runs/p56/measured2/, tell that session and name the app in front. Read first: runs/p56/measured2/RULES.md (limits) and runs/p56/measure2/report.md (n2: -mvd then -nosvc; o1: plain then -nosvc, never -mvd).
+3. laz-4300, once Guy writes "accounts done": pypi.yml with ref v1.16.0 to TestPyPI, an install from there on the Mac and the PC, then PyPI (Guy presses Approve). Compare each upload with runs/p43/v1.16.0/src/dist.
+4. laz-6100, second release: 1b pad profile, 1c console recordings (lanes K2, W2; docs/plans/phase-61.md sections 5.2, 5.3, 7).
+5. laz-6200 (not started, needs a core change): a fault or a count for 64-bit atomics at an address that does not divide by 8; plan it for the release after 1.20.0.
+6. laz-500: the project was 26.88 GB at 00:20, the limit is 30. If more room is needed: the old release folders of runs/p51, p53, p54 (1.8 GB) must first be compared with the GitHub releases ("Round 2" of runs/p60/report-clean.md). The branch 58-v alone holds tests/host/pixels/v_*: keep it.
 
 ## Waiting on Guy (only what blocks a step above)
-- The measuring app measure2: his yes at the guard window for n2 and for o1. The guard is in unattended mode, which asks nothing, so that mode is off for the sitting. Give him checked steps (skill RealSteps). Holds back only step 3.
-- PyPI and TestPyPI: his two accounts with a pending publisher each (steps given in the chat 2026-12-30; plan docs/plans/phase-43.md section 4). Holds back only step 4.
+- The measuring app measure2: his yes at the guard window for n2 and for o1. The guard is in unattended mode, which asks nothing, so that mode is off for the sitting. Give him checked steps (skill RealSteps). Holds back only step 2.
+- PyPI and TestPyPI: his two accounts with a pending publisher each (steps given in the chat 2026-12-30; plan docs/plans/phase-43.md section 4). Holds back only step 3.
 - Blocks nothing: the old commits of 1.17.0 can still be found on GitHub, also through seven old Actions runs. Two steps in runs/p54/audit-2.md section 5: his request to GitHub Support, and his word to delete those runs.
 - Progress page not republished since 2026-12-31 18:25: the publish was refused for want of his approval. docs/progress.html is current. Blocks nothing.
 
