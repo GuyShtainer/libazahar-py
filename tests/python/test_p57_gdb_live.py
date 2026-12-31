@@ -17,19 +17,23 @@ from test_p57_back_live import ELF, REPO, boot, sym, value
 
 pytestmark = pytest.mark.slow
 
-GDB = shutil.which("arm-none-eabi-gdb") or os.path.join(os.environ.get("DEVKITARM", ""), "bin", "arm-none-eabi-gdb")
+GDB = shutil.which("arm-none-eabi-gdb") or shutil.which(
+    "arm-none-eabi-gdb", path=os.path.join(os.environ.get("DEVKITARM", ""), "bin")) or ""
 
 
 @pytest.fixture(autouse=True)
 def need_gdb() -> None:
-    if not Path(GDB).is_file():
+    if not GDB:
         pytest.skip("no arm-none-eabi-gdb")
 
 
 def debug_with_gdb(emu: Emulator, commands: Sequence[str], monkeypatch: pytest.MonkeyPatch,
                    limit: float = 120) -> Dict[str, str]:
     """Run real GDB's ``commands`` against ``emu``. What GDB printed under each command (the last one of a text wins),
-    and under "packets" every payload the server sent."""
+    and under "packets" every payload the server sent. Skips without GDB (a file that
+    imports only this has no fixture)."""
+    if not GDB:
+        pytest.skip("no arm-none-eabi-gdb")
     sent: List[str] = []
     reply = _gdb.Session.reply
 
