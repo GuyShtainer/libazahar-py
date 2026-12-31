@@ -1555,10 +1555,14 @@ its shader and 10, up to 25,000 a list):
 - a draw of many triangles runs only every k-th one, which stands for k; no draw has more than 171 triangles run;
 - **a heavy scene can come out too short once the limit is used**: each later draw costs 39.3 ticks a triangle, whatever
   it covers;
-- **a large, uneven draw is sampled.** A triangle above 1,000 pixels with fewer than 4 like it among the run ones counts
-  once, so a few large ones can be missed and are never counted k times. On a test mesh of 9,600 triangles of very
-  different sizes (169 run), one standard deviation of the result was 8 % and about 1 order of the triangles in 14 gave
-  an answer more than 15 % off. A mesh whose sizes repeat with exactly the period of k can be many times off.
+- **a thinned draw with a few triangles over 1,000 pixels comes out too short, in our sums by 20 to 75 %.** Such a
+  triangle, with fewer than 4 like it among the run ones, counts once, so that a sky never counts k times. A ground or a
+  room with a few near triangles is such a draw;
+- **a large, uneven draw is sampled.** On a test mesh of 9,600 triangles of very different sizes, none of them far over
+  1,000 pixels, with a short shader (3 steps: 169 triangles run), one standard deviation of the result was 8 % and about
+  1 order of the triangles in 14 gave an answer more than 15 % off. A longer shader leaves fewer to run: with a shader of
+  100 instructions about 38 run, and one standard deviation is 17 %. A mesh whose sizes repeat with exactly the period
+  of k can be many times off.
 
 Not counted: vertices sent one by one, the triangles of a geometry shader, a draw with a scissor box that excludes or with
 the extra cut plane, and a shader that runs more than 10,000 steps for one vertex (these cost 39.3 ticks a triangle or
@@ -1566,7 +1570,8 @@ nothing, as before). A DMA copy and a texture copy cost nothing and keep their p
 textures and the pixel pipeline are not in the cost: it was measured on one plain textured layer, so **a full-screen pass
 without a texture may be much too slow here**, and many textures may be too fast.
 
-Every count is the same on every computer, and a state load changes none. The errors against a console are **not yet
+Every count is the same on every computer. A state load changes none of a command list that raises its "finished"
+interrupt (libctru's lists do); after one that raises none, a load can change what the next list counts. The errors against a console are **not yet
 measured for this core's pixel count**; a few percent between two builds prove nothing. A program that hangs or races
 only with `draw` may do the same on a console; try it without `draw` to tell. `draw` also slows the run on your
 computer: on an Apple-silicon Mac, a frame of our heavy test scenes (one draw of 20,000 triangles, or 100 draws of
@@ -3489,7 +3494,8 @@ clipping, culling and the scissor box and before the depth, stencil and alpha te
 pixel covered four times counts 4; a pixel a later test drops counts too. Every triangle is counted, none is sampled.
 Not followed: draws with a geometry shader, vertices sent one by one, an excluding scissor box and clip planes. A scene
 with such a draw says `pixels filled per frame at least N`: the true figure is higher. Such a figure never changes the
-exit code; `--against` compares a figure only when both sides are exact. The mark of any of the three plays marks the
+exit code; `--against` compares a figure only when both sides are exact, and names every figure it did not judge in a
+line `not judged: FIGURES in SCENE`. The mark of any of the three plays marks the
 scene, and the saved file keeps it under `marks`. With an older core the line says `needs core lazpy.14`.
 
 Counting costs time on this computer, more the more triangles the app draws (about a quarter of a second a frame in a
