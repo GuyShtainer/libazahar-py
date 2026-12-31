@@ -16,7 +16,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 3. The release after 1.18.0 = branch 60-c (1b9dbaca, version 15, ABI 18), green on the Mac (runs/p60/report-f.md). It already holds laz-5700 part 2, laz-5800 (58-k), laz-500 (58-g, 60-b) and the worker's leak fix, so 57-j and 58-k need no fix of their own.
 4. laz-4300, once Guy writes "accounts done": pypi.yml with ref v1.16.0 to TestPyPI, an install from there on the Mac and the PC, then PyPI (Guy presses Approve). Compare each upload with runs/p43/v1.16.0/src/dist.
 5. laz-5300: ask the console project whether its own run passes on 1.16.0; that result is the exit gate.
-6. Clean-up through ClearCache, own project only: 31.66 GB of the 30 allowed (runs/p55/report-clean.md). Once 1.17.0 is public: rel53, 57-u, 60-a; once lazpy.15 is tested on the PC: 57-l1, 58-k, 60-f. The branches 53-k1, 53-k2, 53-l1, 53-l2, 53-l4, 57-j, 58-v and 60-t hold commits not found in a kept branch: compare their content first.
+6. Clean-up through ClearCache, own project only: 31.92 GB of the 30 allowed at 16:24 (runs/p55/report-clean.md). rel53, 57-u and 60-a are gone; being cleared: old build and test output in 54-int. Once lazpy.15 is tested on the PC: 57-l1, 58-k, 60-f. The branches 53-k1, 53-k2, 53-l1, 53-l2, 53-l4, 57-j, 58-v and 60-t hold commits not found in a kept branch: compare their content first.
 
 ## Waiting on Guy (only what blocks a step above)
 - PyPI and TestPyPI: his two accounts with a pending publisher each (steps given in the chat 2026-12-30; plan docs/plans/phase-43.md section 4). Holds back only step 4.
