@@ -28,10 +28,12 @@ import math
 import operator
 from collections import Counter
 from operator import mul, sub
+from pathlib import Path
 from statistics import median
 from typing import TYPE_CHECKING, Any, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 from . import _abi, _split
+from ._apng import ApngReader
 from ._client import Wait
 from .errors import ArgumentError, HostError
 
@@ -39,7 +41,7 @@ if TYPE_CHECKING:
     from .emulator import Emulator
     from .results import RunResult
 
-__all__ = ["Analysis", "Check", "Result", "Row", "Smoothing", "SmoothCutter", "start", "raw_shot", "drop_shot"]
+__all__ = ["Analysis", "Check", "Result", "Row", "Smoothing", "SmoothCutter", "start", "analyse_file", "raw_shot", "drop_shot"]
 
 SCREEN_W, SCREEN_H = 400, 240
 TOP_BYTES = SCREEN_W * SCREEN_H * 4
@@ -503,3 +505,21 @@ def start(emu: "Emulator", box: object, small: object = None, max_shift: object 
     cutter = SmoothCutter(emu, Analysis(box, small, max_shift))
     _split.attach(emu, cutter)                      # refuses a copy in a Wireless link
     return Smoothing(cutter)
+
+
+# ---- our own recordings ----
+def analyse_file(path: Path, box: object, small: object = None) -> Result:
+    """The rows of an animated PNG that ``record`` wrote; of a film of both screens the upper one is used."""
+    analysis = Analysis(box, small)
+    with ApngReader(path) as film:
+        if film.size == (320, SCREEN_H):
+            raise ArgumentError(f"{path} holds the bottom screen only: smooth needs the top screen")
+        if film.size not in ((SCREEN_W, SCREEN_H), (SCREEN_W, 2 * SCREEN_H)):
+            stereo = " (side by side stereo cannot be read)" if film.size[0] == 2 * SCREEN_W else ""
+            raise ArgumentError(f"{path} is {film.size[0]}x{film.size[1]}, not a recording of the top screen{stereo}")
+        frame = 1
+        for units, pixels in film:
+            analysis.feed(frame, pixels[:TOP_BYTES], units)
+            frame += units
+        every = film.every
+    return analysis.result._replace(every=every)
