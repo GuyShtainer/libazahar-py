@@ -7,13 +7,13 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5400: release 1.17.0, held. The clean branch is ready and tested on the Mac (runs/p54/clean/repo, fb305035, 127 commits; backup before.bundle). The PC trial install of the old HEAD ended with only the known failure, which the clean branch fixes. NOTHING is pushed until Guy answers (Waiting on Guy) | Mac | main | Guy has answered |
+| laz-5400: release 1.17.0 goes on. The public branch is the clean one (fb305035, Guy's word 2026-12-31). GitHub's four builds (runs/p54/rel/ci.ids) and the Mac core (build-mac.out) run, then after-push.sh stages and checks (after-push.run). Old outputs: runs/p54/rel/old-938d7b28 | GitHub and Mac, rel54 | main | after-push.run says all done |
 | laz-4300: the audit is clean, the upload is granted (TestPyPI, then PyPI), GitHub's two environments exist, main with pypi.yml is pushed. Waits for Guy's accounts; then the runs with ref v1.16.0 | GitHub | main | both uploads are checked |
 | laz-6000: fixes after the as-built review (GO after changes, six findings); brief runs/p60/briefs/F.md | Mac, branch and worktree 60-f | a56f5255e107138c9 | runs/p60/report-f.md is written |
 | laz-6000: is lazpy.15 slower than lazpy.14 with nothing used? Host time says nothing (old against itself 0.79 to 1.16); the worker's instructions are counted, runs/p60/b/test_g4i.py | Mac, branch 60-c | main | runs/p60/b/g4i/run.log has its result |
 
 ## Next steps, in order
-2. laz-5400, after Guy's yes: put the clean branch in rel54 and on GitHub in place of the old one, core-win64, core-linux, host-bin and the Mac core again from it (runs/p54/rel, new p1), stage, pre.sh, chain.sh (word-publish.held back to word-publish), a re-check of runs/p54/audit.md, publish; then after-public.sh, gh-install.sh, published.py, main, 54-int, and the leak fix (5ce47e82, already in 57-l1 and 60-a) into 57-j, 58-g, 58-v, 60-b, 60-c and 60-t.
+2. laz-5400, after the row above: a re-check of runs/p54/audit.md on the clean branch and the new files (audit.ok), then word-publish.held back to word-publish, chain.sh (GitHub's tests, installs on Mac and PC, publish); then after-public.sh, gh-install.sh, published.py, main, 54-int, and the leak fix (5ce47e82, already in 57-l1, 60-a and 60-c) into 57-j and 58-k.
 3. laz-5600: plan docs/plans/phase-56.md. 1.18.0 = branch 57-l1 (56-l plus backwards debugging part 1), kept out of 54-int until 1.17.0 is out. At the release: AGENTS.md and examples/README.md name past.changed and past.py, the golden log is recorded from the merged tree's test app (LAZ_P11_GOLDEN_RECORD=1), release-legal-audit.
 4. laz-5700: plan docs/plans/phase-57.md; part 1 has its opus GO (b2317ff8; test fixes 0614ea5e) and ships in 1.18.0; the full suite ran on Windows and Linux (runs/p57/report-x64.md), the Windows boot crash is not reproduced (see laz-5600). K (patch 0074, lazpy.13) is done on arm64: 57-k at 92ab9d23, runs/p57/report-k.md; L2 is done: 57-l2 at 977fe4e7, runs/p57/report-l2.md; joined as 57-j, row above, with ABI 16 in test_raw_state.py:44 and test_memory.py:185, the x64 parts of both run on the PC, one opus as-built review, lazpy.13 is frozen. L2 = (step and run back, GDB). 0074 IS FROZEN as lazpy.13's patch: green on x64 too (runs/p57/report-x64-k.md; 57-j at 8f45b403 adds only a test clean-up fix). Next: 0080 joins 57-j and is merged into 58-k and 60-c; then on the PC B7 several times and test_p53_live_w2 once more (its teardown error is fixed, not yet seen green there; tree and venv in D:/lazpy/p57k).
 5. laz-4300: the accounts, then TestPyPI, an install from there on the Mac and the PC, then PyPI (Guy presses Approve). Each upload is compared member by member with runs/p43/v1.16.0/src/dist.
@@ -22,8 +22,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 8. laz-5800: done on its branch, 58-k at ebb62eaa: cores for Mac, Windows and Linux, all decision rows pass (runs/p58/report-final.md). Left: merge 58-k (two test commits) into 60-c, then it ships with the release after 1.18.0.
 
 ## Waiting on Guy (only what blocks a step above)
-- laz-5400: may the public branch release-1.17.0 be replaced by its clean version (forced push), and will he ask GitHub Support to remove the old commits? They hold private notes about a user project's ask (runs/p54/audit.md, B1), words only, not in main or any release. Recommended: yes to both. It holds back 1.17.0.
-- NIGHT DECISION 2026-12-31 01:35: 1.17.0 is not published tonight; only the clean version is prepared, on the Mac.
+- laz-5400: the old commits stay readable on GitHub for whoever knows their ids; only GitHub Support can remove them, and only Guy can ask (steps to give him). Blocks nothing.
 - PyPI and TestPyPI: his two accounts with a pending publisher each (steps given in the chat 2026-12-30; plan docs/plans/phase-43.md section 4); holds back only pip install.
 
 ## Pointers
