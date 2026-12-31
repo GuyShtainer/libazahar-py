@@ -25,7 +25,7 @@ their plan is written.
 Set by the phase's plan (one opus plan, one review loop) before anything is built.
 
 ## Evidence
-none yet
+- 2026-12-31 23:47 1.19.0 is public, so this is the next phase. The planner started (opus, a82f9a9db760d54df) on `runs/p61/briefs/P.md`; it writes `runs/p61/phase-61.md`.
 
 ## Pointers
 - Plan section: none yet

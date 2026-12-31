@@ -12,7 +12,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 
 ## Next
 - Measure the values still missing on the real consoles: the program is ready and Guy allowed installing it; it waits until the consoles are free and he accepts it at the console window (laz-5600).
-- Then plan the three things one of our 3DS ports asked for: a stick path, a pad profile and a measure of smooth motion (laz-6100).
+- The next phase is being planned: a stick path, a pad profile and a measure of smooth motion, asked for by one of our 3DS ports (laz-6100).
 - pip install from PyPI: legally checked and allowed by Guy; needs his two accounts (laz-4300).
 
 ## Features
@@ -33,7 +33,8 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - in-progress: `docs/status/lazpy/1-in-progress/4300-pip-install.md`
 - in-progress: `docs/status/lazpy/1-in-progress/5600-closer-part-two.md`
 - in-progress: `docs/status/lazpy/1-in-progress/6000-four-chosen-features.md`
-- files: 0 in `3-waiting-on-guy/`, 2 in `4-not-started/`, 175 in `5-done/`, 0 in `6-parked/`
+- in-progress: `docs/status/lazpy/1-in-progress/6100-real-thumb-and-smoothness.md`
+- files: 0 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 175 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)
