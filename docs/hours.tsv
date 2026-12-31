@@ -1234,3 +1234,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-31	two red parts of 1.19.0's Mac tests read and corrected, branch pushed, GitHub's builds started	phase-60	main	opus	main	build	20:40	20:44	0.07	date
 2026-12-31	GitHub's builds staged, four refusals read, lessons, handoff, progress	phase-60	main	opus	main	process	21:15	21:17	0.05	date
 2026-12-31	four refusals repaired, notes' results filled in, files staged, installs and legal check started	phase-60	main	opus	main	build	21:17	21:25	0.13	date
+2026-12-31	legal check of the staged 1.19.0	phase-60	aac3c42031df0dbba	opus	review	process	21:25	21:35	0.17	task duration
+2026-12-31	red PC install and Linux run read, lessons, handoff, progress	phase-60	main	opus	main	process	22:10	22:11	0.02	date
