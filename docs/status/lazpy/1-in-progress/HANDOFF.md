@@ -10,7 +10,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 | laz-5700: patch 0080, a saved state holds only values the core set (3,859 places hold unset ones; this made B7 red once on Windows); brief runs/p57/briefs/U.md | Mac, branch 57-u on 57-j | a62bdf9099dd3dc0c | runs/p57/report-u.md is written |
 | laz-5400: release 1.17.0, held. The clean branch is ready and tested on the Mac (runs/p54/clean/repo, fb305035, 127 commits; backup before.bundle). The PC trial install of the old HEAD ended with only the known failure, which the clean branch fixes. NOTHING is pushed until Guy answers (Waiting on Guy) | Mac | main | Guy has answered |
 | laz-4300: the audit is clean, the upload is granted (TestPyPI, then PyPI), GitHub's two environments exist, main with pypi.yml is pushed. Waits for Guy's accounts; then the runs with ref v1.16.0 | GitHub | main | both uploads are checked |
-| laz-6000 lane C, last part: time by function (patch 0078, host calls, x64 and arm64), on the finished keyboard and SD card core; brief runs/p60/briefs/H.md, tree runs/p60/devcore-c | Mac, then PC, branch 60-c | a010fb9892ba60ce3 | runs/p60/report-h.md is written |
+| laz-6000 lane C, last part: time by function (patch 0078) again, counting inside the translated code, because the first form was 4.61 times slower on arm64 (limit 3.0); one try; brief runs/p60/briefs/H2.md | Mac, then PC, branch 60-c | a010fb9892ba60ce3 | runs/p60/report-h.md has the section Form b |
 | laz-5800: the fixes of the as-built review (GO after changes, no blocker), G1 to G4 and T1 to T7 again; brief runs/p58/briefs/F.md | Mac, branch 58-k | ae5ad09ea42ea0f86 | runs/p58/report-f.md is written |
 
 ## Next steps, in order
