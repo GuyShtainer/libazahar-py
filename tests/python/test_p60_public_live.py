@@ -191,7 +191,7 @@ def test_a_recipe_keeps_a_write_that_has_failed(cli, runs: Path, tmp_path: Path)
     live_("sd-fault", "cw", "write")
     live_("do", "cw", "wait 130", "--embed", "none")    # the app writes its log: that write fails
     live_("reset", "cw")                                    # the card goes into the new segment as it is
-    live_("do", "cw", "wait 60", "--embed", "none")
+    live_("do", "cw", "wait 1", "--embed", "none")     # the app stops with an error soon after: it cannot write at boot
     reply, body, _ = replay(cli, "cw", tmp_path, segment=2)
     cli("live", "stop", "cw")
     assert "sd-fault=write:0:failed" in str(reply), reply
