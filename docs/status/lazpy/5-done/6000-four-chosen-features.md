@@ -15,6 +15,7 @@ Entries 1, 2, 3 and 5 of `runs/p58/after-1.18.md`: (1) `screens()` into the call
 Each feature has its test plan met, on Mac, Windows and Linux, and is in a public release.
 
 ## Evidence
+- 2027-01-01 00:10 Closed: 1.19.0 is public with the four features (2026-12-31 23:44, tag at b6f7d920, 18 files), tested on the Mac, Windows and Linux; main is eccd3d9d. GitHub's live Windows test passes on main (run 53044716881, 00:09: 125 passed, 395 skipped, 0 problems on list winlive).
 - 2026-12-31 20:13 Core lazpy.15 with the four features: Windows and Linux test sets passed but for the known pin test (Linux 2163 passed; live parts passed, runs/p60/report-x64.md). Joined with 1.18.0 (16052776) on the Mac: fast set 2166 passed, state files 9 passed. Not in a public release yet.
 
 ## Pointers

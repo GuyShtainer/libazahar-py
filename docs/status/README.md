@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-31 23:58
+asof: 2027-01-01 00:10
 ---
 # libazahar-py status: read this first
 
@@ -7,7 +7,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 
 ## Now
 - 1.19.0 is public since 2026-12-31 23:44 for the Mac, Windows and Linux: the rest of backwards debugging, the faster drawing times and the four features Guy chose. Every check of the release files passed: the installs on the Mac and the PC, GitHub's Windows and Linux tests and the legal check. It installs from GitHub on both computers.
-- The texts that call 1.19.0 published are on GitHub's main page since 23:57. GitHub's live Windows test of the public files was red over the tests themselves (they asked for files that machine cannot have); they are repaired and run there again now (laz-6000).
+- 1.19.0 is closed: its texts are on GitHub's main page, and GitHub's live Windows test passes after a repair of two test files (laz-6000).
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
 
 ## Next
@@ -32,9 +32,8 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - in-progress: `docs/status/lazpy/1-in-progress/500-phase-5-user-asks.md`
 - in-progress: `docs/status/lazpy/1-in-progress/4300-pip-install.md`
 - in-progress: `docs/status/lazpy/1-in-progress/5600-closer-part-two.md`
-- in-progress: `docs/status/lazpy/1-in-progress/6000-four-chosen-features.md`
 - in-progress: `docs/status/lazpy/1-in-progress/6100-real-thumb-and-smoothness.md`
-- files: 0 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 175 in `5-done/`, 0 in `6-parked/`
+- files: 0 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 176 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)
