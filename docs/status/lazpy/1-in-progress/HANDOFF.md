@@ -1,21 +1,20 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-31 19:52 (main loop). 1.18.0 (82c8325a) is public and the latest since 19:41; its last two checks run. The branch for 1.19.0 is made (release-1.19.0, worktree .claude/worktrees/rel60, tip 95a12ad5); nothing of it is pushed.
+As of: 2026-12-31 19:54 (main loop). 1.18.0 (82c8325a) is public and the latest since 19:41; GitHub's Linux and Windows checks of it passed, its install on the Mac waits for the Mac lock. The branch for 1.19.0 is made (release-1.19.0, worktree .claude/worktrees/rel60, tip 95a12ad5); nothing of it is pushed.
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5600: GitHub's Windows live test of the published files, run 53010389398; background job b1usmdq61 waits for it and writes the result (the Linux check is green; an earlier "FAIL live" line in after.run came from a wait that ended too early) | GitHub | main | runs/p56/rel/after.run says live: RESULT PASS, or live.log shows a failure |
 | laz-5600: background job bb1tom84k, gh-install.sh: the install from GitHub; the PC part passed (gh-pc.run, PC-RC 0), the Mac part waits for the Mac lock until about 20:13 | Mac | main | runs/p56/rel/gh-install.run has its last line |
-| laz-6000: background job bkmuvq96b, runs/p60/j/go.sh: Mac checks of 60-c with 1.18.0 joined (16052776); has the Mac lock, fast set at 75 % with no failure at 19:52 | Mac | main | runs/p60/j/live-a.log and live-b.log have a last line |
+| laz-6000: background job byroz86cb, runs/p60/j/live2.sh: test_state_set_live.py and test_state_cores_live.py on 60-c (16052776), with the core under its right file name; waits for the Mac lock | Mac | main | runs/p60/j/live2.run has its last line |
 | laz-5600: the second measuring program, runs/p56/measure2/app; it is built, its trial on the emulator waits for the Mac lock | Mac | a67147c656771a666 | runs/p56/measure2/report.md exists |
 
 ## Next steps, in order
-1. laz-5600: when after.run and gh-install.run are green, from rel56: `python3 -I ../../../runs/p56/rel/published.py '- Checked on the release files: ...'` (it makes all the text edits; never by hand; model line: STATUS.md, New in 1.17.0), commit, `bash ../../../runs/p56/rel/push.sh p3`. That also deletes release-1.18.0 on GitHub, which Guy allowed once the release is public. If the Mac part gave up on the lock, run gh-install.sh again.
+1. laz-5600: when gh-install.run is green (after.run is; the PC suite of the release files: 2426 passed, none failed), from rel56: `python3 -I ../../../runs/p56/rel/published.py '- Checked on the release files: ...'` (it makes all the text edits; never by hand; model line: STATUS.md, New in 1.17.0), commit, `bash ../../../runs/p56/rel/push.sh p3`. That also deletes release-1.18.0 on GitHub, which Guy allowed once the release is public. If the Mac part gave up on the lock, run gh-install.sh again.
 2. Then the progress page, and laz-5600 to done but for the measuring program.
-3. laz-6000: read runs/p60/j/*.log. If only B7 in live-b is red (a time ratio, limit 1.02, run beside another stream), run it alone. Then in rel60: merge release-1.18.0 once step 1 is committed there; finish the scripts in runs/p60/rel by the last note of item 6000; `bash ../../../runs/p60/rel/check.sh`; fill the TODO(result) marks of v1.19.0.md and status-section.md; freeze lazpy.15, set the pins, release as 1.18.0 was. Publishing it needs Guy's own yes (a card).
+3. laz-6000: read runs/p60/j/live2.log (the fast set passed, 2166). The other live files run in the release's own gates-mac.sh, on the final tree; if only B7 is red there (a time ratio, limit 1.02), run it alone. Then in rel60: merge release-1.18.0 once step 1 is committed there; finish the scripts in runs/p60/rel by the last note of item 6000; `bash ../../../runs/p60/rel/check.sh`; fill the TODO(result) marks of v1.19.0.md and status-section.md; freeze lazpy.15, set the pins, release as 1.18.0 was. Publishing it needs Guy's own yes (a card).
 4. laz-5600, consoles: Guy 19:26 "3dss are on", but this Mac was on a phone hotspot (172.20.10.x); n1, n2 and o1 gave no ping, last at 19:42. Check `ifconfig en0`, then n3ds_status. When they answer and the program is ready: tell the 3DS-MCP session, ask Guy in a card before installing it, live view first, results to runs/p56/measured2/.
 5. laz-4300, once Guy writes "accounts done": pypi.yml with ref v1.16.0 to TestPyPI, an install from there on the Mac and the PC, then PyPI (Guy presses Approve). Compare each upload with runs/p43/v1.16.0/src/dist.
 6. Clean-up through ClearCache, own project only (29.68 GB of the 30 allowed at 16:27, runs/p55/report-clean.md). Once lazpy.15 is tested on the PC: 57-l1, 58-k, 60-f. The branches 53-k1, 53-k2, 53-l1, 53-l2, 53-l4, 57-j, 58-v and 60-t hold commits not found in a kept branch: compare their content first.
