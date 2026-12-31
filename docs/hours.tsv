@@ -1093,3 +1093,73 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-30	closer to a console, part two: the plan	phase-56	af261fd0e6ccae773	opus	plan	process	12:59	13:05	0.10	duration
 2026-12-30	closer to a console, part two: review	phase-56	af3e4b4114a5b6eed	opus	review	process	13:05	13:11	0.10	duration
 2026-12-30	backwards debugging: the plan	phase-57	ab05ded485a77b9fb	opus	plan	process	13:02	13:13	0.18	duration
+2026-12-30	closer to a console, part two: revision, briefs	phase-56	af261fd0e6ccae773	opus	plan	process	13:11	13:20	0.15	duration
+2026-12-30	backwards debugging: is a replay equal	phase-57	ab3cfbd872b3548e8	sonnet	measure	build	13:15	13:21	0.10	duration
+2026-12-30	backwards debugging: review of the plan	phase-57	a976a2f0ae3e9e713	opus	review	process	13:21	13:28	0.12	duration
+2026-12-30	release 1.16.0: Linux and Windows faults, push, builds	phase-55	main	opus	main	build	12:57	13:29	0.53	date
+2026-12-30	backwards debugging: final plan and lane briefs	phase-57	ab05ded485a77b9fb	opus	plan	process	13:29	13:38	0.15	duration
+2026-12-30	release 1.16.0: the version check of the core builds	phase-55	main	opus	main	build	13:29	13:42	0.22	date
+2026-12-30	closer to a console, part two: core patches	phase-56	a455ff7dc4533d7fc	sonnet	build	build	13:21	14:21	1.01	duration
+2026-12-30	release 1.16.0: pushes, waits; drawing times measured again	phase-55	main	opus	main	build	13:44	14:24	0.67	date
+2026-12-30	closer to a console, part two: words, tests, guide	phase-56	a72c884043a15e66a	sonnet	build	build	13:21	14:29	1.14	duration
+2026-12-30	the drawing times taken out, review and backwards lane started	phase-56	main	opus	main	build	14:24	14:31	0.12	date
+2026-12-30	closer to a console, part two: as-built review	phase-56	aecc1c5db5752fe47	opus	review	process	14:29	14:34	0.09	duration
+2026-12-30	review read, freeze lane started	phase-56	main	opus	main	build	14:33	14:36	0.05	date
+2026-12-30	closer to a console, part two: review points, freeze, runs	phase-56	ac6f82ce40b56d0ca	sonnet	build	build	14:36	15:23	0.79	duration
+2026-12-30	GitHub mails, waits, trial push of lazpy.12	phase-56	main	opus	main	build	14:52	15:25	0.56	date
+2026-12-30	backwards debugging: part 1 built	phase-57	a703caf401bf8f6da	sonnet	build	build	14:29	15:26	0.94	duration
+2026-12-30	backwards debugging: as-built review of part 1	phase-57	a7526ea71e4a31bde	opus	review	process	15:28	15:37	0.14	duration
+2026-12-30	backwards debugging joined, reviewed; trial builds of lazpy.12 pushed again	phase-57	main	opus	main	build	15:24	15:36	0.21	date
+2026-12-30	backwards debugging: fix round of part 1	phase-57	a703caf401bf8f6da	sonnet	build	build	15:34	15:52	0.31	duration
+2026-12-30	backwards debugging: fix round read, re-check started; waits	phase-57	main	opus	main	build	15:38	15:55	0.30	date
+2026-12-30	backwards debugging: re-check of the fix round	phase-57	a7526ea71e4a31bde	opus	review	process	15:53	15:56	0.05	duration
+2026-12-30	backwards debugging: last blocker (step) fixed and tested	phase-57	main	opus	main	build	15:57	16:01	0.07	date
+2026-12-30	backwards debugging: second look at the last blocker	phase-57	a7526ea71e4a31bde	opus	review	process	16:01	16:02	0.01	duration
+2026-12-30	backwards debugging: two smaller points fixed, full suite started on the PC	phase-57	main	opus	main	build	16:02	16:04	0.03	date
+2026-12-30	1.18.0 and backwards debugging on Windows and Linux	phase-57	a169e9bb2447f9246	sonnet	measure	process	15:27	17:06	1.65	duration
+2026-12-30	core patch 0074, until stopped	phase-57	ac11e3b27ed2fdc6d	sonnet	build	build	16:11	16:40	0.48	duration
+2026-12-30	stepping back and GDB, until stopped	phase-57	af8616c0e66dcd7f5	sonnet	build	build	16:37	16:40	0.05	date
+2026-12-30	backwards debugging: lanes started and stopped, PC findings handled	phase-57	main	opus	main	build	16:09	17:08	0.98	date
+2026-12-30	plans: fast drawing times, GPU load, list after 1.18.0	phase-58	a4a366031e1d1ef13	opus	plan	process	17:22	17:37	0.25	duration
+2026-12-30	the plans of fast drawing times and GPU load reviewed	phase-58	a6acfc6cea473fb7d	opus	review	process	17:39	17:46	0.11	duration
+2026-12-30	two Windows questions of 1.18.0	phase-57	a169e9bb2447f9246	sonnet	measure	process	17:10	17:43	0.55	duration
+2026-12-30	approvals, plans, choices	phase-58	main	opus	main	process	17:13	17:57	0.73	date
+2026-12-30	plans of drawing times and GPU load corrected after the review	phase-58	a4a366031e1d1ef13	opus	plan	process	17:56	18:05	0.16	duration
+2026-12-30	a user project's ask, answered outside this repo	phase-58	a9c473857534d540f	sonnet	measure	process	17:28	17:47	0.32	duration
+2026-12-30	plan of the four chosen features	phase-60	ab3bbdf7615939885	opus	plan	process	18:06	18:22	0.27	duration
+2026-12-30	lanes started, a user project answered	phase-60	main	opus	main	process	17:58	18:22	0.40	date
+2026-12-30	plan of the four chosen features reviewed	phase-60	a80b72bde7fb37318	opus	review	process	18:22	18:29	0.11	duration
+2026-12-30	texture changes per frame in speed	phase-58	a30c024bdae79ff61	sonnet	build	build	18:06	18:35	0.48	duration
+2026-12-30	plan of the four chosen features corrected after the review	phase-60	ab3bbdf7615939885	opus	plan	process	18:30	18:37	0.12	date
+2026-12-30	reviews acted on, Guy's two cards, the 1.16.0 macOS build restarted	phase-60	main	opus	main	process	18:22	18:40	0.30	date
+2026-12-30	release audit 1.16.0 part 2: shippable	phase-53	a5719ec8a0383089c	opus	review	process	18:52	19:04	0.19	duration
+2026-12-30	1.16.0 staged, checked, pushed; publishing queued	phase-53	main	opus	main	process	18:40	19:05	0.42	date
+2026-12-30	a waiting Emulator says so; answers to a user project's session	phase-60	main	opus	main	build	19:05	19:12	0.12	date
+2026-12-30	GitHub's red Linux job read, its skip list fixed, 1.16.0 staged again	phase-53	main	opus	main	process	19:42	19:44	0.2	date
+2026-12-30	audit of the small difference of 1.16.0	phase-53	a5719ec8a0383089c	opus	review	process	19:46	19:47	0.02	transcript
+2026-12-30	the failed PC install read, two test fixes prepared	phase-53	main	opus	main	process	20:13	20:15	0.1	date
+2026-12-30	screens into the caller's buffer and real speed (lane A)	phase-60	abb89213e2cbed8d2	sonnet	build	build	18:29	20:16	1.79	transcript
+2026-12-30	trial of the faster drawing count	phase-58	a4cba39065f4a24e3	sonnet	measure	build	18:06	20:18	2.2	transcript
+2026-12-30	two Windows test fixes, 1.16.0 staged and pushed again	phase-53	main	opus	main	process	20:17	20:20	0.05	date
+2026-12-30	legal audit part 4 of 1.16.0	phase-53	a5719ec8a0383089c	opus	review	process	20:20	20:21	0.02	notification, 67 s
+2026-12-30	lane K: core patch 0074, off means off	phase-57	ac11e3b27ed2fdc6d	sonnet	build	build	20:17	20:43	0.44	notification, 1573 s
+2026-12-30	1.16.0: test clean-up fixed, staged and pushed again	phase-53	main	opus	main	process	21:11	21:15	0.1	date
+2026-12-30	legal audit part 5 of 1.16.0	phase-53	a5719ec8a0383089c	opus	review	process	21:15	21:16	0.03	date
+2026-12-30	1.16.0: PC install's skip list sorted, core tests added to the PC gate	phase-53	main	opus	main	process	21:46	21:48	0.1	date
+2026-12-30	lane L2: step and run back, GDB	phase-57	af8616c0e66dcd7f5	sonnet	build	build	20:18	21:59	1.68	notification, 6065 s
+2026-12-30	1.16.0: trial of the last PC steps, skip list committed	phase-53	main	opus	main	process	21:56	21:59	0.08	date
+2026-12-30	1.16.0: audit part 6, the skip list	phase-53	a5719ec8a0383089c	opus	review	process	22:01	22:03	0.03	notification, 115 s
+2026-12-30	part 2 of going backwards: as-built review	phase-57	aebc63c2b6b2872f1	opus	review	process	22:03	22:11	0.14	notification, 494 s
+2026-12-30	lanes K and L2 joined, briefs, 1.16.0 pushed and its last checks started	phase-57	main	opus	main	process	22:00	22:11	0.22	date
+2026-12-30	1.16.0: installs read, published	phase-53	main	opus	main	process	22:36	22:44	0.2	date
+2026-12-30	pip package of 1.16.0 built, upload check fixed, storage map, PC copy	phase-43	main	opus	main	process	22:44	22:48	0.1	date
+2026-12-30	fix round of part 2 of going backwards	phase-57	a0d81ea795e963d6c	sonnet	build	process	22:12	22:53	0.68	notification, 2458 s
+2026-12-30	legal audit of the pip package 1.16.0	phase-43	a18cd2b081031f125	opus	review	process	22:46	22:50	0.07	notification, 246 s
+2026-12-30	re-check of the fixes of part 2 of going backwards	phase-57	aebc63c2b6b2872f1	opus	review	process	22:57	23:07	0.17	transcript, 603 s
+2026-12-30	faster drawing count: timing on the final code	phase-58	a4cba39065f4a24e3	sonnet	measure	process	23:03	23:18	0.25	transcript
+2026-12-30	main pushed, live Windows list fixed, 1.16.0 closed, F3 and the 1.17.0 release briefed	phase-55	main	opus	main	process	23:09	23:39	0.5	date
+2026-12-30	last fix round of part 2 of going backwards (F3)	phase-57	a0d81ea795e963d6c	sonnet	build	build	23:20	00:01	0.68	transcript, 2456 s
+2026-12-30	lane A: fast suite on the PC and its clean-up	phase-60	abb89213e2cbed8d2	sonnet	measure	process	23:03	23:07	0.07	transcript
+2026-12-30	lane A: fast suite on the PC and its clean-up, second turn	phase-60	abb89213e2cbed8d2	sonnet	measure	process	23:45	00:23	0.63	transcript
+2026-12-31	coordination: F3 closed, the re-check and 1.17.0 started, lane A read, lane C briefed	phase-55	main	opus	main	process	00:01	00:24	0.38	date
+2026-12-31	release 1.17.0 prepared on the Mac	phase-54	aa9e957f57b386e68	sonnet	build	process	00:01	00:39	0.62	notice, 2242 s

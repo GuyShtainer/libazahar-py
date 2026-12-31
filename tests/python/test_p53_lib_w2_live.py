@@ -177,7 +177,9 @@ def net_walk(host: str, name: str, boot_mode: str, order: "tuple[str, ...]") -> 
     """One boot of testapp-connect aimed at ``host`` with ``net=boot_mode``; in each step of ``order`` the mode is set
     by ``set_net`` (``reset`` keeps the mode and resets the program)."""
     import test_p53_core1_net as net
+    from conftest import need_connect_app
 
+    need_connect_app()
     server = net._Server((host, 0), net._Answer)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     folder = Path(tempfile.mkdtemp(prefix="p53net-", dir=os.environ.get("LAZ_P53_RUN")))

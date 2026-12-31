@@ -84,5 +84,20 @@ test_p19_tools.py::test_planted_fault_runs_at_once_and_says_loaded => ^the Mac b
 # only the Mac has a second way to place a linked file
 test_p34_links_live.py::test_b3_the_app_writes_to_a_linked_file => ^the second run of the Mac: elsewhere
 
+# phase 53: a clone names no LAZ_CORE; the release check on the PC runs these by themselves on the release's own core (but C1,
+# the memory of one copy: it is measured with a macOS tool)
+test_p53_core1.py::* => ^needs LAZ_CORE \(a lazpy core\) and build/testapp\.3dsx$
+test_p53_core1_net.py::* => ^needs LAZ_CORE \(a lazpy core\) and build/testapp-connect\.3dsx$
+# phase 53: an older core, its saved states and makerom are on the maintainer's machines only
+test_p53_core2_events.py::test_start_then_jump_to_a_missing_title_starts_the_same_again => ^set LAZ_MAKEROM to makerom
+test_p53_core2_home.py::* => ^C3 needs LAZ_P53_STATES$|^C10 needs LAZ_REF_CORE$
+test_p53_lib_w2_live.py::test_c4_a_missing_title_and_the_end_without_stay => ^set LAZ_MAKEROM to makerom
+# phase 53: not on Windows by design
+test_p53_host.py::* => ^Windows keeps its own crash handling$
+test_p53_lib.py::* => ^Windows refuses sd_read_only$
+test_p53_review_live.py::* => ^Windows has no sd_read_only$
+# phase 54 (1.17.0)
+test_p54_strict.py::test_s3_an_installed_title_with_the_fast_mode => ^set LAZ_MAKEROM to makerom
+test_state_cores_live.py::test_p54_a_lazpy10_state_loads_on_lazpy11 => ^needs a lazpy\.10 state, which the repository does not hold
 # phase 57: Windows refuses a read-only card
 test_p57_fix_live.py::test_a_read_only_card_saves_no_point_and_refuses_a_question => ^Windows has no sd_read_only$

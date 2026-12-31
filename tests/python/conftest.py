@@ -72,6 +72,15 @@ def need_source_app(elf: Path | None = None, hook: str | None = None, start: str
     return path
 
 
+def need_connect_app() -> Path:
+    """``build/testapp-connect.3dsx`` (``make testapp-connect``), or the skip or failure of a missing input
+    (``connect_app`` in LAZ_OPTIONAL_INPUTS)."""
+    path = REPO / "build" / "testapp-connect.3dsx"
+    if not path.is_file():
+        _missing(path, "build the network test app (make testapp-connect)", "connect_app")
+    return path
+
+
 @pytest.fixture(scope="session")
 def host_lib() -> Path:
     """build/libazhost<suffix> (skip, or fail under LAZ_REQUIRE_EMULATOR=1, when it is not built)."""
@@ -331,6 +340,15 @@ def _pids_naming(folder: Path) -> list:
     return found
 
 
+def _session_folders(root: Path) -> list[Path]:
+    """The folders under ``root`` with a ``session.json``. A session that just stopped may still be deleting its folder:
+    one that is gone by the time it is read is passed over (Python 3.10's ``rglob`` raises there, laz-5500)."""
+    def failed(exc: OSError) -> None:
+        if not isinstance(exc, (FileNotFoundError, PermissionError)):       # Windows refuses a folder being deleted
+            raise exc
+    return sorted(Path(top) for top, _, files in os.walk(root, onerror=failed) if "session.json" in files)
+
+
 def _stop_leaked_holders(root: Path) -> None:
     """Stop every live session under ``root``: the live stop path for one with a ``holder.json``, then a kill of its pid if
     still alive after 5 s; a session still booting is killed by the pid of the process that names its folder
@@ -339,8 +357,7 @@ def _stop_leaked_holders(root: Path) -> None:
     import time
     import liveproc
     from libazahar import live
-    for config in sorted(root.rglob("session.json")):
-        folder = config.parent
+    for folder in _session_folders(root):
         pids = []
         try:
             pids.append(int(json.loads((folder / "holder.json").read_text(encoding="utf-8"))["pid"]))
