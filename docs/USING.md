@@ -264,13 +264,41 @@ Steps for `do` (joined by `;` or newlines):
 | `until FILE TEXT N` | up to N | runs until the SD file FILE (relative, no `..`) holds TEXT (1..255 bytes, spaces allowed; checked every 30 frames), at most N frames. Last step only: a step after it is an error. The reply's `stopped_by` is `sd_text` when it hit, and the automatic last shot is taken where it stopped |
 | `circle X Y N` | N | the circle pad is held at X Y for N frames, then returns to centre |
 | `cstick X Y N` | N | the C-stick is held at X Y (-32767..32767, up is positive) for N frames, then returns to centre; ZL and ZR are keys (`press ZR 6`, `hold ZL 10`) |
+| `path circle X0 Y0 X1 Y1 N`, `path cstick ... N`, both with one N, or `path @FILE` | N, or one a line of FILE | the stick moves, one value a frame, then returns to centre on the frame after. See **The stick path** below |
 | `combo [touch X Y] [circle X Y] [cstick X Y] [keys KEYS] N` | N | each part given (in any order, each at most once, at least one) goes down on the same frame; after N frames the touch lifts, the sticks centre and the keys go back to the mask held before the step. A part left out is not touched (`down B; combo touch 160 120 30` keeps B held). KEYS join with `+` as in `hold`; HOME is refused (use `home`). Limits as for the separate steps. Needs live protocol 7. Two combos in a row keep the finger down: the lift and the next touch land on one frame and the later one wins; a lift the guest can see needs `wait 1` between them, and the same holds across two `do` calls. A breakpoint or watchpoint stop inside a combo drops the releases (as for `touch` and `cstick`): everything stays held; let go with `up all` for keys and a 1-frame `combo` with the same touch and centred sticks. After a stop in a later frame (not frame 1) that frame's input may already be in the guest while the session does not list it: after `continue`, let go with `down KEYS; wait 1; up all`, and a 1-frame `combo` for touch and sticks |
 | `motion AX AY AZ GX GY GZ N` | N | the accelerometer (milli-g, 3DS axes, limit 16000, lying flat is `0 0 -1000`) and gyro (milli-degrees per second, limit 1000000) are held for N frames, then return to neutral. Needs a session started with `--motion` (exit 2 otherwise) and live protocol 4. Accel reaches the guest exactly; the gyro only roughly (section 6b) |
 | `home [N]` | N + 1 (default N 6) | HOME is held for N frames like `press`. Needs a session started with `--home` (exit 2, "start the session with --home" otherwise) and live protocol 6 |
 | `wait N` | N | run N frames with the input as it is |
 | `shot` | 0 | a shot of the frame now |
 
-A release that ends a `do` (the last step is a `hold`, `circle`, `cstick`, `motion` or `combo`, or a lone `down` or `up`) is applied exactly at the start of the next frame run (exact inputs on), so the guest sees N whole frames; with `--no-exact` it is set at once, as before.
+A release that ends a `do` (the last step is a `hold`, `circle`, `cstick`, `path`, `motion` or `combo`, or a lone `down` or `up`) is applied exactly at the start of the next frame run (exact inputs on), so the guest sees N whole frames; with `--no-exact` it is set at once, as before.
+
+**The stick path.** A thumb does not jump from the middle to full. `path` moves a stick by one value every frame.
+It needs live protocol 18 in a session.
+
+```
+path circle 0 0 0 32767 120                               a slow push from 0 to full up in 120 frames
+path circle 0 0 0 32767 cstick 0 0 20000 0 30             both sticks at once
+path @walk.txt                                            your own values
+```
+
+- Values are the same as for `circle`: -32767..32767, up is positive. The first of N frames has X0 Y0, the last has
+  X1 Y1, a straight line between. With N = 1 the stick has X1 Y1. Two paths in a row show the meeting point for two
+  frames. For a curve with no pause, use a file.
+- **The file** is UTF-8 text. Each line is one frame: `CX CY`, or `CX CY SX SY` with the C-stick. Spaces or commas
+  split the values. `#` starts a comment. All lines have the same number of values. At most 36000 frames.
+- **Whose folder.** A relative name counts from the folder of the file that holds the step: the `--steps @FILE` file,
+  a steps file of `compare` or `speed`, a state library. In typed steps (`emu.do`, `live do`, `run --steps TEXT`) it
+  counts from your current folder. `hunt` and the scene calls do not take `path @`.
+- **The name** cannot hold a space, `;` or `#`: the step language cuts there. For such a name use
+  `emu.run(frames, inputs=libazahar.stick_path(file))`.
+- **Short text.** Replies, recipes and error lines do not show the values. They show
+  `path walk.txt (120 frames, 1a2b3c4d)`; the eight characters change when a value changes. The recipe of a session
+  holds the plain input records, so a replay does not need the file.
+- **Hold a direction for at least two frames** if the app thinks 30 times a second. It can miss a shorter one.
+- The C-stick value in the guest is cut off, not rounded, and is not averaged over polls.
+- `stick_path(rows_or_file, start=1)` gives the `(frame, Circle)` and `(frame, CStick)` pairs of a path for
+  `run(inputs=)`, only where a value changes, and the return to the middle.
 
 **The same steps without a session: `Emulator.do` and `run --steps` (from 1.11.0).** `emu.do(text)` runs the steps of
 the table above and returns the `RunResult` of `run`:
@@ -284,7 +312,7 @@ with Emulator("app.3dsx", "runs/steps") as emu:
     emu.do("press A 5; wait 25; " * 10)      # there are no loops: repeat the text
 ```
 
-It takes `audio`, `exact_inputs` and `stop_on_fault`, all off as in `run` (a live session has exact inputs on unless it
+`path @FILE` is read before anything runs. It takes `audio`, `exact_inputs` and `stop_on_fault`, all off as in `run` (a live session has exact inputs on unless it
 was started with `--no-exact`). Only `shot` steps make shots, keyed by the frame within the call; no last shot is added.
 A `shot` before the first step that runs frames shows the last frame of an earlier run (`result.shots[0]`). Steps that
 run no frame (`down A`) give a result with 0 frames. A `shot` before any frame has ever run, `home` without
@@ -332,9 +360,9 @@ Limits per `do`: 36,000 frames, 4,096 steps and 64 shots, the automatic one incl
 `threads`, one object per guest thread (`tid`, `pid`, `status`, `status_name`, `core`, `priority`, `is_current`, `pc`,
 `lr`, `sp`, `cpsr`); it needs our core lazpy.2 or later (exit 13 otherwise).
 
-Live protocol number: `session.json`, `ready.json` and the `status` reply carry `protocol` (11 now, from 1.12.0; a session of an
+Live protocol number: `session.json`, `ready.json` and the `status` reply carry `protocol` (18 now; a session of an
 older version has none, which counts as 1). `until`, `drag`, `--audio` and `threads` need 2, `domains`, `search` and
-`reset` need 3, the `motion` step needs 4, `--stereo` and `--mic` need 5, the `home` step and the debugging calls need 6, the `combo` step needs 7, `--camera`, `camera` and `nfc` need 8, and `set`, `record`, `backtrace`, `back`, `textures`, `depth`, `stems` and the start flags `--username`, `--birthday`, `--patch`, `--mods` and `--rewind` need 9, `calls`, `draws` and the `calls` and `draws` keys of `set` need 10, and the start flags `--fixed-ids` and `--leave-links-out` need 11 (`do` and `shot` are checked, and a start flag is checked at `start` against the holder's `ready.json`): on an older session they fail at once with exit 2, "<verb> needs live protocol N: restart the session: it
+`reset` need 3, the `motion` step needs 4, `--stereo` and `--mic` need 5, the `home` step and the debugging calls need 6, the `combo` step needs 7, `--camera`, `camera` and `nfc` need 8, and `set`, `record`, `backtrace`, `back`, `textures`, `depth`, `stems` and the start flags `--username`, `--birthday`, `--patch`, `--mods` and `--rewind` need 9, `calls`, `draws` and the `calls` and `draws` keys of `set` need 10, and the start flags `--fixed-ids` and `--leave-links-out` need 11, and the `path` step needs 18 (`do` and `shot` are checked, and a start flag is checked at `start` against the holder's `ready.json`): on an older session they fail at once with exit 2, "<verb> needs live protocol N: restart the session: it
 runs older code" (stop it and start it again). A session keeps the code it started with, so this happens after an
 upgrade of a session that was already running.
 
@@ -1104,7 +1132,8 @@ and a test that holds the last slot while it waits for the maker stops both unti
 | `made on macos` (or `windows`, `linux`) | made on another system; states do not cross (section 15a) |
 | `the app was rebuilt` | the app file's sha256 changed |
 | `the core is not there: ...`, `the core changed (it was ...)` | the core file's sha256 changed |
-| `the recipe changed` | `steps` (also how they are split into lines), `parent`, `fixed_ids` or `stop_on_fault` changed |
+| `steps line N: cannot read the path file ...` | a `path @` file of this state is missing or has a bad line; only the states that use it are old, and they cannot be made |
+| `the recipe changed` | `steps` (also how they are split into lines, and the values of a `path @` file), `parent`, `fixed_ids` or `stop_on_fault` changed |
 | `the seed changed` | a file or folder in the seed changed, hidden files and what symlinks lead to included (the system's own files, such as `.DS_Store`, do not count) |
 | `the linked files changed`, `PLACE changed` | a linked file was added or removed in the INI, or a source holds other bytes |
 | `PLACE moved` | the state names its source by full path, and that file is no longer there as it was. Making the state again writes the new path |
@@ -3456,6 +3485,7 @@ Errors by their opening text. Each line is the start of `str(error)`; every erro
 
 One line per name in `libazahar.__all__`. Units: seconds in Python, frames are guest VBlanks.
 
+- `stick_path(rows_or_file, start=1)`: a stick path as `(frame, Circle)` and `(frame, CStick)` pairs for `run(inputs=)` (section 2b, The stick path).
 - `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls, sd_links, fixed_ids, args, model, speedup, log_runs)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `model` (`"old"`, `"new"` or None) and the property `model` choose and say the console; `libazahar.MODELS` and `libazahar.state_model(path)` (section 10d; from 1.14.0). `speedup` (True or False) is the New 3DS's fast mode (section 10d). `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame. `args` (a list of strings) is a libctru `.3dsx` app's `argv` behind its own name (section 10a; from 1.12.0). `speedup`, `strict` and `times` (`"sd"`, `"calls"`, `"cpu"`, `"draw"`, or several of them): section 10d, fixed at boot. `log_runs=False` leaves out the line of each full batch in `host.log` (section 7); None (the default) leaves `LAZ_LOG_RUNS` as it is.
   - `app`, `workdir`: read-only `Path` properties. `timeout` (no-progress limit, default 30 s) and `boot_timeout` (default 300 s) may be set at any time.
   - `sd`: the emulated SD folder. `pid`: the worker's process id. `closed`: True after `close()`, a dead worker or a guest exit. `frame_total`: frames since boot. `memory`: guest memory (our core only). `symbols`: the ELF's symbols by name (read-only, empty without an ELF); `elf=` is a path, and an explicit one that cannot be read raises `ArgumentError` before the worker starts. `watch=` entries and `memory` addresses take a symbol name (section 12a).
