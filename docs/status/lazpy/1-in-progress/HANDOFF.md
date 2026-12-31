@@ -7,7 +7,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5600: runs/p56/rel/after-push.sh since 16:35 (log after-push.run): waits for GitHub's builds (ci.ids), fetches, stages, commits the pins, stages again, pre.sh. Pushes nothing. test-linux (run 52982781854) is not waited for: read it by hand | rel56 | main | "== all done" or the first failure |
+| laz-5600: one retry of GitHub's Mac host build since 16:55 (runs/p56/rel/retry-mac.run), then after-push.sh or, with no Mac runner again, after-push-local.sh (log after-push.run). Pushes nothing. test-linux (run 52982781854) is read by hand | rel56 | main | "== all done" or the first failure |
 | laz-6000: lazpy.15 on Windows and Linux (runs/p60/briefs/X.md, report runs/p60/report-x64.md); Windows host tests pass, fast suite 2113 passed and 1 failed (test_the_shipped_pins_name_a_core), which it looks at | 60-x | a368ea1583e8f8933 | the report is written |
 
 ## Next steps, in order
