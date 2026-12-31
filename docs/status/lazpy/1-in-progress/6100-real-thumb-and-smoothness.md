@@ -4,7 +4,7 @@ title: lazpy
 order: 6100
 kind: phase
 page: a stick that moves like a real thumb, and a number for how smoothly the picture moves
-hours: -
+hours: phase-61
 ---
 # A stick path in live, a pad profile, and a measure of smooth motion
 
@@ -26,9 +26,10 @@ Set by the phase's plan (one opus plan, one review loop) before anything is buil
 
 ## Evidence
 - 2026-12-31 23:47 1.19.0 is public, so this is the next phase. The planner started (opus, a82f9a9db760d54df) on `runs/p61/briefs/P.md`; it writes `runs/p61/phase-61.md`.
+- 2026-12-31 23:58 The plan is written (23:47 to 23:54, 181 lines); its riskiest bet is that one shift number can be trusted on a real 3D scene, which step 0 measures first. One fresh opus review runs since 23:55 (a367f78cbc532a242) and writes `runs/p61/review-61.md`.
 
 ## Pointers
-- Plan section: none yet
+- Plan section: runs/p61/phase-61.md (draft)
 - Review: none yet
 
 ## Lessons and notes
