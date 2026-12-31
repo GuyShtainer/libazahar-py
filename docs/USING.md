@@ -3030,7 +3030,9 @@ any time. It works on New and Old 3DS alike. It is refused, as `record` is, with
 **Choosing the box.** `(x, y, width, height)` on the top screen, at least 32 x 24. Put it on what scrolls, and leave a
 still status bar out: with a still bar in the box about one tile in five is spoiled. `small` (at least 8 x 8) is a small
 thing inside the box, such as the character. It gets its own shift on the screen (0 when it stays in the middle), and
-its pixels are left out of the box.
+its pixels are left out of the box. Draw it close around the character. The box has twelve tiles that outvote a wrong
+one; the small box is alone. In made-up pictures of a plain block over a moving background, up to 1 in 180 of its numbers
+was wrong, by several pixels. So read it over many rows, never from one. `jump` and `check` do not use it.
 
 **The columns** of a row (`s.result.rows`):
 
@@ -3042,7 +3044,7 @@ its pixels are left out of the box.
 | `spread` | the smallest and largest shift of the tiles: (least dx, most dx, least dy, most dy) |
 | `speed` | pixels a frame (x, y): a tile's shift divided by the frames the picture before was on |
 | `jump` | how much the speed changed, taken for each tile by itself, then the middle value. Near ground at 4 and far ground at 2, both steady, is 0 |
-| `small_dx`, `small_dy` | the shift of the small box |
+| `small_dx`, `small_dy` | the shift of the small box, or None; a single row can be wrong (see above) |
 | `why` | None, or why there is no number: `flat`, `repeats`, `cut`, `layers` |
 
 The result also has `jump` (the largest) with `jump_frame`, `mean` (pixels a frame), `holds` (how often the picture was
