@@ -417,13 +417,14 @@ class Analysis:
 
 
 # ---- one raw picture of one cut, for the recorder and for us ----
-def raw_shot(emu: "Emulator") -> Any:
-    """The host map holding the raw pixels of the frame the guest is at. One ``shot`` request a frame, however many
-    cutters ask; :func:`drop_shot` forgets it, as the same frame number can come again after a load."""
+def raw_shot(emu: "Emulator", reuse: bool = True) -> Any:
+    """The host map holding the raw pixels of the frame the guest is at. With ``reuse``, a picture another cutter took
+    of this frame serves and no ``shot`` is asked for (the recorder, which cuts first, always asks). :func:`drop_shot`
+    forgets it, as the same frame number can come again after a load."""
     client = emu._client
     hostmap = client.host_map()
     taken = getattr(emu, "_shot_frame", None)
-    if taken is None or hostmap is None or hostmap.px_frame() != taken or hostmap.frame_total() != taken:
+    if not reuse or taken is None or hostmap is None or hostmap.px_frame() != taken or hostmap.frame_total() != taken:
         client.request("shot", (_abi.AZH_SCREEN_BOTH, _abi.AZH_FMT_RAW, None), Wait(total=emu.timeout))
         hostmap = client.host_map()
         if hostmap is None or hostmap.px_frame() != hostmap.frame_total():
@@ -445,12 +446,10 @@ class SmoothCutter(_split.Cutter):
     def __init__(self, emu: "Emulator", analysis: Analysis) -> None:
         self.done = False
         self._emu, self.analysis = emu, analysis
+        drop_shot(emu)                              # a load before we were attached told us nothing
 
     def next_cut(self, frame: int) -> int:
         return _split.NEVER if self.done else frame + 1
-
-    def run_started(self, first: int, frames: int) -> None:
-        drop_shot(self._emu)
 
     def at_cut(self, frame: int, stopped: bool) -> None:
         if not self.done:
@@ -472,7 +471,6 @@ class SmoothCutter(_split.Cutter):
         if not self.done:
             self.done = True
             _split.detach(self._emu, self)
-            drop_shot(self._emu)
 
 
 class Smoothing:

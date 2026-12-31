@@ -2,7 +2,8 @@
 
 Time is counted in source frames of 100/5983 s. A picture equal to the one before it makes that one last longer; a delay
 has 16 bits, so one PNG frame covers at most ``MAX_UNITS`` source frames and a longer stillness takes several. The frame
-count in ``acTL`` is written when the file is closed.
+count in ``acTL`` is written when the file is closed. A private chunk ``lzEv`` after it says how many source frames one
+recorded picture stands for (``every``).
 """
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ __all__ = ["ApngWriter", "FPS_NUM", "FPS_DEN", "MAX_UNITS"]
 FPS_NUM, FPS_DEN = 5983, 100            # the console's frame rate is FPS_NUM / FPS_DEN per second
 MAX_UNITS = 0xFFFF // FPS_DEN           # 655: the longest delay, units * FPS_DEN / FPS_NUM s, that fits 16 bits
 _SIGNATURE = b"\x89PNG\r\n\x1a\n"
+_EVERY = b"lzEv"                        # ancillary, private, safe to copy
 
 
 def _chunk(kind: bytes, body: bytes) -> bytes:
@@ -26,7 +28,7 @@ def _chunk(kind: bytes, body: bytes) -> bytes:
 class ApngWriter:
     """Writes ``width`` x ``height`` RGBA pictures to ``path`` as an animated PNG that loops for ever."""
 
-    def __init__(self, path: Path, width: int, height: int) -> None:
+    def __init__(self, path: Path, width: int, height: int, every: Optional[int] = None) -> None:
         self._width, self._height = width, height
         self._pixels: Optional[bytes] = None        # the picture that is not fully written yet
         self._data = b""                            # its compressed scanlines
@@ -37,6 +39,8 @@ class ApngWriter:
         self._file.write(_SIGNATURE + _chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)))
         self._actl_at = self._file.tell()
         self._file.write(self._actl())
+        if every is not None:
+            self._file.write(_chunk(_EVERY, struct.pack(">I", every)))
 
     def _actl(self) -> bytes:
         return _chunk(b"acTL", struct.pack(">II", self._frames, 0))

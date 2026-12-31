@@ -24,8 +24,8 @@ from typing import TYPE_CHECKING, Any, List, Optional, Sequence, Tuple, Union
 
 from . import _abi, _job, _split, _wav
 from ._apng import FPS_DEN, FPS_NUM, ApngWriter
-from ._client import Wait
 from .emulator import DEFAULT_EVERY, MAX_EVERY, _flag, _index, _seconds
+from ._smooth import raw_shot
 from .errors import ArgumentError, HostError, LibAzaharError, StateError
 from .results import RunResult
 
@@ -350,7 +350,7 @@ class _PngFile:
         self._path, self._every = path, every
         self._part = path.with_name(f"{stem}.part.png")
         self.sound = _Sound(path.with_name(f"{stem}.sound.wav")) if sound else None
-        self._writer = ApngWriter(self._part, *size)
+        self._writer = ApngWriter(self._part, *size, every=every)
         self._kept: Tuple[Path, ...] = ()           # finished files that could not take their names
 
     def add(self, picture: bytes, count: int) -> None:
@@ -491,10 +491,7 @@ class Recorder(_split.Cutter):
 
     def _picture(self) -> bytes:
         emu = self._emu
-        emu._client.request("shot", (_abi.AZH_SCREEN_BOTH, _abi.AZH_FMT_RAW, None), Wait(total=emu.timeout))
-        hostmap = emu._client.host_map()
-        if hostmap is None or hostmap.px_frame() != hostmap.frame_total():
-            raise emu._client.annotate(HostError("the map's pixel frame does not match frame_total after a raw shot"))
+        hostmap = raw_shot(emu, reuse=False)    # a smooth cutter of the same frame takes this one
         if self._screens == "top":
             return bytes(hostmap.pixels(_abi.AZH_SCREEN_TOP))
         bottom = bytes(hostmap.pixels(_abi.AZH_SCREEN_BOTTOM))
