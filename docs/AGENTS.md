@@ -49,8 +49,8 @@ crash start with `--stay`** (below).
 **Old and New 3DS**
 `live start o $A --model old` — **`status` `model` "old"** (default "new"). A state loads only on its own model
 (exit 13). `run --model old` too. `compare --old` means an older build, not an Old 3DS.
-**As on a console** (`run`, `live start`): `--strict` (core lazpy.11), `--times sd,calls,cpu` (slow SD; lazpy.12: calls,
-CPU waits); Python `strict=True, times="sd"`. Make states again with them.
+**As on a console** (`run`, `live start`): `--strict` (core lazpy.11), `--times sd,draw,calls,cpu` (slow SD; lazpy.14:
+drawing; lazpy.12: calls, CPU waits); Python `strict=True, times="sd,draw"`. Make states again with them.
 
 **Two side by side**
 Same `do` to two sessions, compare the PNGs:

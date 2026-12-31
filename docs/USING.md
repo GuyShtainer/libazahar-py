@@ -976,7 +976,7 @@ repository, so `states list examples/states.ini` shows both states as old and sa
 | `links =` and `owned/game.bin=app/game.bin` | one `SOURCE=SD/PLACE` per indented line: a big file of your own, placed as `sd_links=` places it and left out of every state |
 | no `model` line | the console is a New 3DS; `model = old` makes the states for an Old one (section 10d) |
 | no `speedup` line | `speedup = yes` makes the states with the New 3DS's fast mode (section 10d) |
-| no `strict` and `times` lines | `strict = yes` and `times = sd` make the states with a console's limits and times (section 10d) |
+| no `strict` and `times` lines | `strict = yes` and `times = sd,draw` make the states with a console's limits and times (section 10d) |
 | `fixed_ids = yes` | `Emulator(fixed_ids=)` for states without a parent (a child has its parent's ids). `yes` is the default |
 | `[title]` | one state; the section's name is the state's name |
 | `shows = title screen, no menu` | one line for people: what the state shows. Changing it does not make the state old |
@@ -1389,9 +1389,9 @@ Limits for an app's threads, events and locks are the same on both.
 1. Speed: both run at 268 MHz. A New 3DS app that asks for 804 MHz gets it only with `speedup` (below).
 2. The second-level cache and slow memory: every instruction has a fixed cost.
 3. Core 1: the app's time limit there is modelled in part (the "Single" mode is not), the system's own work on it is not.
-4. Drawing takes almost no time here: about 0.08 ms per command on a New 3DS, whatever is drawn. A console needs 0.5 to
-   9.9 ms for a frame, and no setting changes this, so "fast enough here" proves nothing about drawing. Without `times`,
-   SD writes and closes take no time either (see "a console's times" below).
+4. Without `times`, drawing takes almost no time here (about 0.08 ms per command on a New 3DS, whatever is drawn; a
+   console needs 0.5 to 9.9 ms for a frame), and SD writes and closes take none. With the words of "a console's times"
+   below, "fast enough here" still proves nothing about your program on a console.
 5. Before core lazpy.10 the C-stick, ZL and ZR answer on the Old model; a real one has none without the extra pad.
    From lazpy.10 they read as not pressed, except through `ir:user` (the Circle Pad Pro).
 6. Without `strict`: limits of threads, events, mutexes, semaphores and timers are only logged, a thread on core 1
@@ -1433,8 +1433,8 @@ and `speed`. An older core raises `NeedsLazpyCore` ("needs core lazpy.11 or late
 | `svcGetSystemInfo(0x10001)`, Old | `0xF8C007F4` | `0xD8E007ED` |
 | `svcGetSystemInfo(0x10001)`, New | the clock that really runs here: 804 only with `speedup` after the program asked, else 268; L2 cache 1 with 804, else 0 | 0 and 0 |
 
-**Timed waits, with `strict`.** An address arbiter wait with a timeout (libctru's
-`LightEvent_WaitTimeout`) that another thread ends answers success, as on a console. Without it, it answers
+**Timed waits, with `strict` or `times="draw"`.** An address arbiter wait with a timeout (libctru's
+`LightEvent_WaitTimeout`) that another thread ends answers success, as on a console. Without either setting it answers
 "timed out" whatever happened, as Azahar does. A wait that really runs out, or does not sleep, answers "timed out" in
 both.
 
@@ -1449,16 +1449,17 @@ a few threads to spare.
 Before a release of a New 3DS program, run it once with `strict=True, speedup=True`.
 
 **A console's times (`times`).** Off by default, and separate from `strict`. `times="sd"` (command line `--times sd`,
-library key `times = sd`) makes some work take about as long as on a console. Three words, joined by commas in any
-order, as in `"sd,calls,cpu"`:
+library key `times = sd`) makes some work take about as long as on a console. Four words, joined by commas in any
+order, as in `"sd,draw,calls,cpu"`:
 
 | Word | What gets a console's time | Needs core |
 |---|---|---|
 | `sd` | work on the SD card | lazpy.11 |
+| `draw` | drawing: fills, copies, command lists and the pixels the triangles cover | lazpy.14 |
 | `calls` | four system calls | lazpy.12 |
 | `cpu` | the processor's waits for a result, and the memory barrier | lazpy.12 |
 
-An older core raises `NeedsLazpyCore`. **Drawing has no time word**: it still takes almost no time (point 4 above).
+An older core raises `NeedsLazpyCore`.
 
 **`sd`.** It covers the
 program's own SD card (`sdmc:`), not the files of installed titles, save data or cards; making, renaming, deleting and
@@ -1532,6 +1533,44 @@ One New and one Old 3DS gave the numbers. They are not a promise about your prog
 
 `calls`, `cpu` and both together cost no host time that we could measure: on our test app (it draws and keeps the
 processor busy, and makes few system calls) the fastest and the 10th percentile of a frame were within 1 % of no word.
+
+**`draw`.** The picture is made at once, as before; the "finished" signal of each command comes later. Commands sent
+while another runs are done one after another, as a console did with a clear, a draw and a copy. The costs:
+
+- a memory fill per byte (of two buffers in one command the larger counts), a copy to the screen or into tiled form per
+  pixel, and a fixed part;
+- a command list per triangle and per draw call, where a triangle costs the larger of 39.3 ticks and 1.580 ticks times
+  the pixels it covers (so one full screen of 240 x 400 is about 151,680 ticks);
+- a cache clean of a whole block of linear memory of 1 MiB or more: 16,000 ticks more for the caller.
+
+An Old 3DS uses the 268 MHz numbers (and 8,000 ticks less for the fixed part of a copy to the screen), `speedup` the
+804 MHz ones where the two differ; the pixel cost is the same at both.
+
+**How the pixels are counted.** The vertex shader of the draw runs a second time (the picture is not touched), and each
+triangle is cut at the near plane, the viewport, the scissor box and the render target. There is no depth test: a
+pixel that the depth test would reject counts as filled, and so does one that blending or an alpha test discards. The
+count costs your computer time, so it has a limit for each command list, counted in shader steps (a vertex: the steps of
+its shader and 10, up to 25,000 a list):
+
+- a draw of many triangles runs only every k-th one, which stands for k; no draw has more than 171 triangles run;
+- **a heavy scene can come out too short once the limit is used**: each later draw costs 39.3 ticks a triangle, whatever
+  it covers;
+- **a large, uneven draw is sampled.** A triangle above 1,000 pixels with fewer than 4 like it among the run ones counts
+  once, so a few large ones can be missed and are never counted k times. On a test mesh of 9,600 triangles of very
+  different sizes (169 run), one standard deviation of the result was 8 % and about 1 order of the triangles in 14 gave
+  an answer more than 15 % off. A mesh whose sizes repeat with exactly the period of k can be many times off.
+
+Not counted: vertices sent one by one, the triangles of a geometry shader, a draw with a scissor box that excludes or with
+the extra cut plane, and a shader that runs more than 10,000 steps for one vertex (these cost 39.3 ticks a triangle or
+nothing, as before). A DMA copy and a texture copy cost nothing and keep their place in line. Texture size, the number of
+textures and the pixel pipeline are not in the cost: it was measured on one plain textured layer, so **a full-screen pass
+without a texture may be much too slow here**, and many textures may be too fast.
+
+Every count is the same on every computer, and a state load changes none. The errors against a console are **not yet
+measured for this core's pixel count**; a few percent between two builds prove nothing. A program that hangs or races
+only with `draw` may do the same on a console; try it without `draw` to tell. `draw` also slows the run on your
+computer: on an Apple-silicon Mac, a frame of our heavy test scenes (one draw of 20,000 triangles, or 100 draws of
+1,000 with a shader of 8 or 100 instructions) took 1.14 to 1.19 times as long with `draw` as without.
 
 With `strict` and `times`, as with `speedup`: they are fixed at boot, two runs with the same settings are equal to the
 tick, and a state does not record them. A state loads under any setting, and a wait that was running when it was saved
