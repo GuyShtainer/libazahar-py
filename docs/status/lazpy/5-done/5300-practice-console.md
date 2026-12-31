@@ -18,6 +18,8 @@ Set by the plan (phase-53.md in docs/plans). The proof asked for by that project
 version, then its run on three. An emulator pass is never a hardware pass.
 
 ## Evidence
+- Exit gate met 2026-12-31 16:56, emulator only, on 1.17.0 (never run on 1.16.0), logs read here. One console, its own end-to-end run: "1 passed in 69.67s" (3DS-MCP rosalina-mcp/out/emu/logs/t1_5-1.17.0-20261231.log; one press counted once, press to shared picture median 30.1 ms). Three consoles: 600 s, worst minute 59.4 fps (out/emu/runs/g2-20261231-163739/results.json).
+- Not good in that one-console run: speed 58.61 fps, rated "Rethink" on that project's own scale, with a Mac load of 14.5; not repeated on a quiet Mac.
 - 2026-12-29 23:52 wave 1 is built and joined on branch 53-int: quiet crashes that name the place, reboot, faults on request, `live` and the command line, the guide for agents (docs/AGENTS.md on that branch), core patches 0049 to 0058 (0052 dropped). Joined check on core lazpy.9: 2018 fast tests passed, the live tests green after the test apps were built. Reports `runs/p53/53-*/report.md`.
 - 2026-12-29 23:39 memory per copy, fresh / from a state / after 3 saves: 615 / 483 / 753 MB against 2234 / 2238 / 2257 on lazpy.9 (Mac).
 - 2026-12-29 23:52 the first half was given to the console project to try (branch 53-guide). 23:54 trial builds of the core candidate for Windows and Linux started on GitHub (branch core-lazpy10-rc).
