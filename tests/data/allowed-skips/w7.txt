@@ -99,5 +99,6 @@ test_p53_review_live.py::* => ^Windows has no sd_read_only$
 # phase 54 (1.17.0)
 test_p54_strict.py::test_s3_an_installed_title_with_the_fast_mode => ^set LAZ_MAKEROM to makerom
 test_state_cores_live.py::test_p54_a_lazpy10_state_loads_on_lazpy11 => ^needs a lazpy\.10 state, which the repository does not hold
+test_state_cores_live.py::test_p55_a_lazpy11_state_loads_on_lazpy12 => ^needs a lazpy\.11 state, which the repository does not hold
 # phase 57: Windows refuses a read-only card
 test_p57_fix_live.py::test_a_read_only_card_saves_no_point_and_refuses_a_question => ^Windows has no sd_read_only$

@@ -101,6 +101,7 @@ test_p54_wakes.py::test_w3_a_card_read_costs_what_it_read => ^needs_core: .*test
 test_p54_lib.py::test_l4_a_live_session_with_the_settings_replays_to_the_same_words => ^needs_core: .*testapp\.elf is missing .*LAZ_OPTIONAL_INPUTS names source_app
 test_p54_wakes.py::test_w4_a_large_romfs_read_takes_the_same_ticks_twice => ^needs_core: .*testapp-files\.cia is missing .*LAZ_OPTIONAL_INPUTS names files_app
 test_state_cores_live.py::test_p54_a_lazpy10_state_loads_on_lazpy11 => ^needs a lazpy\.10 state, which the repository does not hold
+test_state_cores_live.py::test_p55_a_lazpy11_state_loads_on_lazpy12 => ^needs a lazpy\.11 state, which the repository does not hold
 
 # phase 57: Windows refuses a read-only card
 test_p57_fix_live.py::test_a_read_only_card_saves_no_point_and_refuses_a_question => ^Windows has no sd_read_only$

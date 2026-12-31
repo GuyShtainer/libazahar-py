@@ -147,7 +147,8 @@ def test_p54_a_lazpy10_state_loads_on_lazpy11(name, lazpy_core, host_paths, work
 
 # Phase 56: a state written by lazpy.11 loads on lazpy.12, plain and with every word of times=. Beside the state in
 # LAZ_P55_STATES (default runs/p55/states; its README.md is the recipe): lazpy11.state (saved at frame 120), lazpy11.rgb
-# (both screens at frame 121), testapp.3dsx.
+# (both screens at frame 121), testapp.3dsx. As above: skipped where no folder is named,
+# a failure where a named one lacks them.
 P55_SETTINGS = {"plain": {}, "all-words": {"times": "sd,calls,cpu"}}
 
 
@@ -158,6 +159,9 @@ def test_p55_a_lazpy11_state_loads_on_lazpy12(name, lazpy_core, host_paths, work
     states = Path(os.environ.get("LAZ_P55_STATES") or REPO / "runs" / "p55" / "states")
     state = states / "lazpy11.state"
     if not state.is_file():
+        if not os.environ.get("LAZ_P55_STATES"):
+            pytest.skip("needs a lazpy.11 state, which the repository does not hold: make one with a lazpy.11 core "
+                        "and set LAZ_P55_STATES to its folder")
         _missing(state, "make the lazpy.11 state (runs/p55/states/README.md) or set LAZ_P55_STATES", "p55_state")
     mine = workdir / "lazpy11.state"
     shutil.copyfile(state, mine)
