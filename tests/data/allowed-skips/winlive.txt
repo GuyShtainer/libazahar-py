@@ -105,3 +105,14 @@ test_state_cores_live.py::test_p55_a_lazpy11_state_loads_on_lazpy12 => ^needs a 
 
 # phase 57: Windows refuses a read-only card
 test_p57_fix_live.py::test_a_read_only_card_saves_no_point_and_refuses_a_question => ^Windows has no sd_read_only$
+
+# phases 57 to 60 (1.19.0): the runner has no devkitARM (so no GDB), no older core and no LAZ_CORE
+test_p57_gdb_live.py::* => ^no arm-none-eabi-gdb$
+test_p57_review_live.py::* => ^no arm-none-eabi-gdb$
+test_p58_l_same.py::* => ^not run: LAZ_OLD_CORE is not set
+test_state_set_live.py::* => ^MallocScribble is macOS's$
+# these need the test app of today (kbds=, hot=, testapp-sdopen), not the released one the runner fetches. The install
+# checks on the Mac and the PC and GitHub's Linux job build it and run them
+test_p60_core_live.py::* => ^needs LAZ_CORE \(a lazpy core\)$
+test_p60_hot_live.py::* => ^needs LAZ_CORE \(a lazpy core\)$
+test_p60_public_live.py::* => ^needs LAZ_CORE \(a lazpy core\)$

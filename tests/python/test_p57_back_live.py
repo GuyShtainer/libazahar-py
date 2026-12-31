@@ -25,6 +25,7 @@ def sym(name: str) -> int:
 
 
 def boot(host_paths: Any, lazpy_core: Path, folder: Path, frames: int = 115, **control: object) -> Emulator:
+    need_source_app(ELF)
     seed = folder / "seed"
     tl.write_control(seed, **control)
     emu = Emulator(host_paths.app, folder / "run", sd_seed=seed, core=lazpy_core, elf=ELF, exact_watch=True, fixed_ids=True,
@@ -159,6 +160,7 @@ def test_c3_step_into_an_earlier_frame(host_paths, lazpy_core, tmp_path: Path) -
 def test_c6_times_cpu_replays_the_same(host_paths, lazpy_core, tmp_path: Path) -> None:
     """rewrite=1 writes its code anew every frame; with times=cpu a wait is fixed when code is translated. Every call
     here checks its replay against the run, guest clock included."""
+    need_source_app(ELF)
     seed = tmp_path / "seed"
     tl.write_control(seed, rewrite=1)
     with Emulator(host_paths.app, tmp_path / "run", sd_seed=seed, core=lazpy_core, elf=ELF, fixed_ids=True,
