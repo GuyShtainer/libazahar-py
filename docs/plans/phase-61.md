@@ -149,6 +149,9 @@ print(s.result.jump, s.result.mean); print(s.result.check(limit=1.0, holds=0))
 
 The second bet, small and in the second release: the averaging is never done twice (T3, T4).
 
+**Step 0's result, 2027-01-01 (runs/p61/s0/report-s0.md): no row of the stop rule triggers, so part 2 is built for flat scrolling and for 3D scenes.** Flat: none of 687 told tiles over 0.5 px off. Made-up ground: 3.1 % over 0.5 px, no false jump (largest 0.28 px a frame), every planted jump and hold found. The real scene: none of 1,490 told tiles over 1 px off, 0 of 142 moving rows untold. 3 ms a picture. **Fixed by it:** `max_shift` 16; a tile is flat under a spread of 1.5 grey levels; cut at 0.5; repeats at 1.5 times + 0.02, further than 2 px; still under 0.25 px; moving from 1.0 px; at least 4 told tiles; rest after 20 frames; one untold row in ten gives `cannot tell`.
+**What it showed the guide must say:** a late picture and a hold that catches up have **no** jump; only `holds` finds them, so `check` without `holds` lets them pass and names the holds. A still bar inside the box spoils about one tile in five and leaves a quarter of the rows untold: choose a box without it. An app's own steps can be uneven (that scene: up to 1.0 px a frame), so the limit comes from a good build. **Unproven:** fast 3D motion on a real scene (only up to 1.5 px a picture seen), the rest rule, a cut by a load.
+
 ## 7. Lanes (sonnet; no file in two lanes at the same time)
 | Lane | Files | When |
 |---|---|---|
