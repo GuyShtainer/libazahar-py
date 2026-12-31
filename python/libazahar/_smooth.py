@@ -387,7 +387,9 @@ class Analysis:
     def _row(self, frame: int, held: int, shifts: List[Optional[Tuple[float, float]]], told: List[int],
              reasons: List[str], previous: bytes, green: bytes, whole: bool) -> Row:
         small_dx = small_dy = None
-        if self._small is not None:
+        if self._small is not None and self._small.equal(previous, green):
+            small_dx = small_dy = 0.0               # not one pixel changed: it stayed, textured or not
+        elif self._small is not None:
             old, new = self._small.profiles(previous), self._small.profiles(green)
             small_dx = _match_axis(old[0], new[0], self._max_shift)[0]
             small_dy = _match_axis(old[1], new[1], self._max_shift)[0]
