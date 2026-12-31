@@ -1,23 +1,23 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-31 20:15 (main loop). 1.18.0 is public and closed: main on GitHub is 6c23f17e, its release branch there is deleted. 1.19.0: branch release-1.19.0 (worktree .claude/worktrees/rel60), version commit b6dbde88; nothing of it is pushed.
+As of: 2026-12-31 20:16 (main loop). 1.18.0 is public and closed: main on GitHub is 6c23f17e, its release branch there is deleted. 1.19.0: branch release-1.19.0 (worktree .claude/worktrees/rel60), version commit b6dbde88; nothing of it is pushed.
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-6000: the Mac release build of 1.19.0, then its full Mac test set (build-mac.sh, gates-mac.sh; they take the Mac lock themselves) | Mac | main | runs/p60/rel/gates-mac.run says == done BAD=0, or build-mac.run shows an error |
+| laz-6000: waits for that, then only if green pushes the branch release-1.19.0 (push.sh p1) and starts GitHub's builds (ci-start.sh) | Mac | main | runs/p60/rel/ci.ids exists, or p1.run shows a refusal |
 
 ## Next steps, in order
 1. laz-6000, the release, in the order of 1.18.0 (scripts in runs/p60/rel; bump is done, check.sh BAD=0): when the Mac build and tests are green, push.sh p1, GitHub's files, stage, pins, pre, installs, legal check. gates-mac.sh runs the live files left out of the side run, and test_s3_states_cross_lazpy6_and_lazpy7, which needs LAZ_CORE_OLD6. Fill the TODO(result) marks (3 lines and the state line in docs/release-notes/v1.19.0.md, one in STATUS.md) from the logs. If only B7 is red (a time ratio, limit 1.02), run it alone. Before publishing check three claims of the notes: "Eighteen files", the "same bytes as v1.0.0" list, "a lazpy.12 state loads on Windows" (runs/p60/report-x64.md line 17). Publishing needs Guy's own yes, in a card.
-2. laz-5600, consoles: at 2026-12-31 20:15 n2 (New) and o1 (Old) are on the network, n1 is not. The 3DS-MCP session was using n2 and o1 until 20:14: asked it when they are free, wait for its word. The program is ready: runs/p56/measure2/report.md (Old: measure2.cia, then -nosvc; New: -mvd, then -nosvc; never -mvd on an Old). Install only after Guy's yes (card), live view first, results to runs/p56/measured2/.
+2. laz-5600, consoles: Guy said yes at 20:16 to installing the measuring app on n2 (New) and o1 (Old), once the sessions using them are done. Both were asked (names in the chat): start on a console only after its user says it is free, and tell them when finished. Program and which file goes where: runs/p56/measure2/report.md (never -mvd on an Old). Live view first, results to runs/p56/measured2/.
 3. laz-4300, once Guy writes "accounts done": pypi.yml with ref v1.16.0 to TestPyPI, an install from there on the Mac and the PC, then PyPI (Guy presses Approve). Compare each upload with runs/p43/v1.16.0/src/dist.
 4. Clean-up through ClearCache, own project only (29.68 GB of the 30 allowed at 16:27, runs/p55/report-clean.md). Once lazpy.15 is tested on the PC: 57-l1, 58-k, 60-f. The branches 53-k1, 53-k2, 53-l1, 53-l2, 53-l4, 57-j, 58-v and 60-t hold commits not found in a kept branch: compare their content first.
 5. laz-6100 (4-not-started/6100): one of our 3DS ports asks for a stick path in live, a pad profile and a measure of smooth motion. Plan it after the lazpy.15 release.
 
 ## Waiting on Guy (only what blocks a step above)
-- His yes to install the measuring app on n2 and o1 (card, 20:15). Holds back only step 2.
 - Progress page not republished since 2026-12-31 18:25: the publish at 19:29 was refused for want of his approval, and he has not given it since. docs/progress.html is current; the command for him to run is in the chat. Blocks nothing.
 - PyPI and TestPyPI: his two accounts with a pending publisher each (steps given in the chat 2026-12-30; plan docs/plans/phase-43.md section 4). Holds back only step 3.
 - Blocks nothing: the old commits of 1.17.0 can still be found on GitHub, also through seven old Actions runs. Two steps in runs/p54/audit-2.md section 5: his request to GitHub Support, and his word to delete those runs.
