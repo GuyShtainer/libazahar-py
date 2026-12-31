@@ -248,7 +248,7 @@ Verbs: `start NAME APP [--sd-seed DIR] [--sd-file SRC=REL]... [--sd-link SRC=REL
 [--idle MIN] [--log REL] [--no-exact] [--fault die|off] [--max N] [--slot-wait S] [--boot-timeout S] [--no-wait]
 [--elf P] [--watch TARGET:BYTES]... [--motion] [--cheats FILE] [--keyboard-text TEXT] [--stereo] [--mic FILE] [--home] [--exact-watch] [--camera [WHICH=]FILE]... [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--rewind[=EVERY,KEEP,MB]] [--past] [--speedup] [--strict] [--times NAMES] [--fixed-ids] [--leave-links-out] [--keep] [--installed FILE]...`; `symbols NAME [PATTERN]`; `where NAME`; `poke NAME TARGET HEX|--u32 V`; `inject NAME hang|abort|break|undo [--tid N]`; `reboot NAME [--shot]`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
 [--timeout S]`; `shot NAME`; `peek NAME TARGET LEN`; `threads NAME`; `domains NAME`; `search NAME VALUE [--width W] [--domain D]... [--limit N]`
-and `search NAME --narrow OP [VALUE]`; `reset NAME [--shot]`; `regs NAME [--tid T]`; `step NAME [N]`; `break NAME add|del|clear [ADDR|SYM]`; `watch NAME add|del|clear [SYM|ADDR[:LEN][:r|w|rw]]`; `continue NAME [FRAMES]`; `camera NAME FILE|none [--which W]`; `nfc NAME place FILE`, `nfc NAME remove [--out F]`, `nfc NAME read --out F` and `nfc NAME state`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `set NAME KEY=VALUE...`; `record NAME [FILE] [--stop] [--screens S] [--every N] [--no-audio]`; `backtrace NAME [--tid T] [--limit N]`; `back NAME FRAMES`; `past NAME changed ADDR [--length N] [--go]`, `past NAME fault` and `past NAME stop [N]` (protocol 15, section 12x); `textures NAME [FILE]`; `depth NAME [FILE]`; `calls NAME [--last N]`; `draws NAME`; `stems NAME DIR [--frames N]`; `status NAME`; `copy-sd NAME REL DEST`; `last
+and `search NAME --narrow OP [VALUE]`; `reset NAME [--shot]`; `regs NAME [--tid T]`; `step NAME [N]`; `break NAME add|del|clear [ADDR|SYM]`; `watch NAME add|del|clear [SYM|ADDR[:LEN][:r|w|rw]]`; `continue NAME [FRAMES]`; `camera NAME FILE|none [--which W]`; `nfc NAME place FILE`, `nfc NAME remove [--out F]`, `nfc NAME read --out F` and `nfc NAME state`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `set NAME KEY=VALUE...`; `record NAME [FILE] [--stop] [--screens S] [--every N] [--no-audio]`; `smooth NAME --box X,Y,W,H [--small X,Y,W,H] [--max-shift N]` and `smooth NAME stop [--limit L] [--holds N] [--json]` (protocol 18, section 12z); `backtrace NAME [--tid T] [--limit N]`; `back NAME FRAMES`; `past NAME changed ADDR [--length N] [--go]`, `past NAME fault` and `past NAME stop [N]` (protocol 15, section 12x); `textures NAME [FILE]`; `depth NAME [FILE]`; `calls NAME [--last N]`; `draws NAME`; `stems NAME DIR [--frames N]`; `status NAME`; `copy-sd NAME REL DEST`; `last
 NAME`; `stop NAME [--keep]`; `list [--all]`; `clean [--all] [--older-than H]`; and `recipe`, which section 10a
 describes. `NAME` is 1 to 32 characters of `A-Z a-z 0-9 _ -`.
 
@@ -2172,6 +2172,7 @@ with Emulator("app.3dsx", "runs/film") as emu:
   `RuntimeWarning`, and `stop()` raises. With no frame recorded, no file is written.
 - A killed script can leave temporary files (`<name>.lazpy-*`) beside the target.
 - One recording at a time. It takes new raw pictures, so arrays you still hold from `screens()` change.
+- To see whether the motion in a film is even, use `smooth` (section 12z).
 
 ## 12k. Disassembly and the call stack
 
@@ -3003,6 +3004,101 @@ emu.sd_fault(None)                    # it works again
   such a card over writes it). Live session (protocol 17): `live sd-fault NAME full [--after N] [--code 0x...]`,
   `live sd-fault NAME off`; it is a line of the recipe.
 
+## 12z. Smooth motion
+
+**It judges the pictures the emulator made: how even the steps are. It does not say that a console draws them in time.**
+For that there is `speed` (section 22) and a console.
+
+`smooth` looks at the top screen after every frame and gives one row for every new picture: how far it moved, how long
+the picture before it was on, and how much the speed changed.
+
+```python
+from libazahar import Emulator
+
+with Emulator("app.3dsx", "runs/smooth") as emu:
+    emu.run(60)
+    with emu.smooth(box=(0, 40, 400, 160), small=(184, 100, 32, 40)) as s:
+        emu.do("path circle 0 0 32767 0 30; circle 32767 0 120")
+    print(s.result.jump, s.result.mean)
+    print(s.result.check(limit=1.0, holds=0))
+```
+
+`smooth(box, small=None, max_shift=16)` watches until `stop()` or the end of the `with` block. `s.result` can be read at
+any time. It works on New and Old 3DS alike. It is refused, as `record` is, with a picture factor other than 1 and in a
+`Wireless` link. When `record` runs too, both use the same picture of each frame.
+
+**Choosing the box.** `(x, y, width, height)` on the top screen, at least 32 x 24. Put it on what scrolls, and leave a
+still status bar out: with a still bar in the box about one tile in five is spoiled. `small` (at least 8 x 8) is a small
+thing inside the box, such as the character. It gets its own shift on the screen (0 when it stays in the middle), and
+its pixels are left out of the box.
+
+**The columns** of a row (`s.result.rows`):
+
+| Column | Meaning |
+|---|---|
+| `frame` | the first frame that shows the new picture |
+| `held` | how many frames the picture before it was on |
+| `dx`, `dy` | the shift in pixels: what is at (x, y) now was at (x - dx, y - dy). The box is cut into 4 x 3 tiles; this is the middle value of the tiles that could be told |
+| `spread` | the smallest and largest shift of the tiles: (least dx, most dx, least dy, most dy) |
+| `speed` | pixels a frame (x, y): a tile's shift divided by the frames the picture before was on |
+| `jump` | how much the speed changed, taken for each tile by itself, then the middle value. Near ground at 4 and far ground at 2, both steady, is 0 |
+| `small_dx`, `small_dy` | the shift of the small box |
+| `why` | None, or why there is no number: `flat`, `repeats`, `cut`, `layers` |
+
+The result also has `jump` (the largest) with `jump_frame`, `mean` (pixels a frame), `holds` (how often the picture was
+on for 1, 2, 3 ... frames while in motion) and `untold` (rows in motion without a number, by reason).
+
+**Holds.** A frame shown late and then caught up, and a held picture followed by a double step at the same speed,
+change no speed: there is no `jump`. Only `holds` finds them. An app that draws 30 even pictures a second is no fault:
+every picture is on for 2 frames and the holds do not differ.
+
+**The answer.** `s.result.check(limit, holds=None)` judges the frames in motion:
+
+- `fail`: a jump over `limit` (pixels a frame), or, with `holds`, the longest and shortest hold of one stretch of motion
+  differ by more than `holds`;
+- else `cannot tell`: more than one row in ten has no number, or nothing moved;
+- else `pass`.
+
+Without `holds` the answer names them: `pass; held 1 to 3 frames`. A cut that our own `load_state`, `back` or `reset`
+made is shown in the rows and in `untold`, but does not count towards the one row in ten. Take `limit` from a good build:
+measure it, then allow a little more.
+
+| Case | What you get |
+|---|---|
+| Fewer than 4 tiles with anything to match | `flat`, no number |
+| A pattern that repeats within the search range | `repeats`, no number |
+| Another scene, or a shift too large to tell | `cut`, no number; the next row starts anew |
+| Some tiles stand still while others move | `layers`, no number; choose a smaller box |
+| Something that moves through the box | outvoted while it covers less than half of the told tiles |
+| `load_state`, `back`, `reset` in the middle | `cut`; the list goes on |
+
+**Limits.**
+
+- A shift is told up to one pixel less than `max_shift` (16, at most 32), and less than half a tile. A picture held for
+  8 frames needs more than 16.
+- Motion slower than 1/8 pixel a frame counts as rest. After 20 held frames the picture rests: the start after it is not
+  a jump.
+- The first picture, and the one after a load or a rest, has no speed and is not in `holds`.
+- **Fast 3D motion is unproven.** The matcher looks for a flat shift: a picture that turns or zooms may be `cannot tell`.
+- Hold a direction for at least two frames if the app thinks 30 times a second. It can miss a shorter one.
+
+**A recording.** `python -m libazahar smooth FILE.png --box X,Y,W,H [--small ...] [--limit L] [--holds N] [--json]` reads
+an animated PNG that `record` wrote, with no emulator. With `--limit` it exits 0 for pass and 1 for fail or cannot
+tell. Of a film of both screens the upper one is used. A bottom-only film and side by side stereo are refused. A
+recording with `every` over 1 cannot show shorter holds, and a load during a recording cannot be seen in the file.
+
+**A live session** (protocol 18):
+
+```
+python -m libazahar live smooth s1 --box 0,40,400,160 --small 184,100,32,40
+python -m libazahar live do s1 "path circle 0 0 32767 0 30; circle 32767 0 120"
+python -m libazahar live smooth s1 stop --limit 1 --holds 0
+```
+
+`stop` gives the summary; `--limit` adds `check` (`answer` and `reasons`) and sets the exit code, 0 for pass and 1 for
+fail or cannot tell; `--json` adds every row. In Python: `session.smooth(box, small=..., max_shift=...)` and
+`session.smooth_stop(limit=..., holds=..., rows=True)`. A session that ends with smooth on keeps nothing of it.
+
 ## 12. The Gen3D mapping
 
 Rows 1-17 of docs/research/gen3d-harness-needs.md:
@@ -3495,6 +3591,7 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `press(*keys)`, `release(*keys)`, the property `keys`; `freeze(target, value, *, size=4)` returns a `Hook`, `unfreeze(target=None)` (section 12i).
   - `patch=`, `mods=` and the property `save_dir` (a `Path` or None): an app patched or with replaced files, in a copy (section 12m; new in 1.7.0).
   - `record(path, *, screens="both", every=1, audio=True, ffmpeg=None, timeout=30.0)` returns a `Recording` (section 12j).
+  - `smooth(box, small=None, max_shift=16)` returns a `Smoothing` (section 12z).
   - `close_lid()`, `open_lid()`, the property `lid`; `set_battery(level=None, *, charging=None, adapter=None)`, `battery`; `press_power()`; `set_slider(value)`, `slider`; `set_steps(total, *, per_hour=0)`; `cycles`; all need core lazpy.6 (section 12o; from 1.8.0).
   - `voices`, `gpu` (section 12p) and `cheats` (section 14a): core lazpy.6; from 1.8.0.
   - `cover`: `start()`, `stop()`, `functions()`, `outside()`, `save(file, name)`, `record(file, name)`; core lazpy.9 (section 12w; from 1.15.0). `libazahar.Cover.full_run(file)` needs no emulator.
@@ -3532,6 +3629,7 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
 - `Hook`: one callback or freeze; `remove()` (safe to call twice); context manager (sections 12h, 12i; new in 1.7.0).
 - `Rewind`: the options of `Emulator(rewind=...)`: `every`, `keep`, `max_mb`; frozen (section 12n; new in 1.7.0). `emu.back(n)`, the properties `rewind_range` and `recorded_from` and `recorded_inputs()` go with it.
 - `Recording`: a running recording; `path`, `audio_path` (the WAV beside an animated PNG, else None), `frames`, `stop()` (safe to call twice); context manager (section 12j; new in 1.7.0).
+- `Smoothing`: what `emu.smooth(box, small=None, max_shift=16)` returns; `result`, `stop()`; context manager. `SmoothResult`, `SmoothRow`, `SmoothCheck`: what it gives (section 12z).
 - `Battery`: `level` (0 to 5), `charging`, `adapter`; frozen (section 12o; from 1.8.0, as the next four lines).
 - `Voices`: `emu.voices`: `mute`, `unmute`, `solo`, `muted`, `table()`, `stems(folder, frames=600, *, inputs=(), voices=None)` (section 12s; returns `Stems`). `Voice`: one row of `table()`; frozen (section 12p).
 - `Gpu`: `emu.gpu`: `watch(on=True)`, `textures()`, `targets()`, `read(address, size)`, `picture(row)`, `save_textures(path, *, limit=256, alpha=False)`, `depth_image(target=None, *, turn=None)` (sections 12q and 12r). `Texture` and `Target` (a `Texture`): one entry of the lists; frozen (section 12p).
