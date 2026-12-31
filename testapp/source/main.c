@@ -21,6 +21,7 @@
 #include "cmdwords.h"
 #include "record.h"
 #include "scene3d.h"
+#include "scroll.h"
 #include "sdlog.h"
 #include "stencil.h"
 #include "sys.h"
@@ -56,6 +57,7 @@ static int g_irrst_on;  // key "irrst": 1 only when irrstInit() succeeded
 static u8 *g_mic_buf;  // opt-in hook "mic" (laz-1200): NULL unless micInit succeeded
 static uint32_t g_room = 1u;      // rooms=N: the room shown
 static uint32_t g_room_entered;   // the first frame it was shown
+static laz_scroll g_scroll;       // key "scroll"
 
 // The one function pointer the app passes: libctru's GSP event thread calls this on every VBlank0.
 // It is registered once at start, before citro3d exists (citro3d owns the single VBlank0 slot after C3D_Init).
@@ -338,6 +340,26 @@ static void draw_frame_2d(uint32_t f)
     gspWaitForVBlank0();
 }
 
+// Key "scroll": frame f of the scrolling picture, from the inputs log_frame and hook_irrst read. Only a new picture is
+// drawn, logged and swapped in, and only the top screen.
+static void scroll_frame(uint32_t f, uint32_t v)
+{
+    char buf[LAZ_LOG_LINE_MAX];
+    circlePosition stick;
+    memset(&stick, 0, sizeof(stick));
+    if (g_irrst_on) {
+        irrstCstickRead(&stick);
+    }
+    if (scroll_step(&g_scroll, g_ctl.scroll, (g_record.keys & KEY_R) != 0, g_record.cx, g_record.cy, stick.dx,
+                    stick.dy)) {
+        scroll_draw(&g_scroll, gfxGetFramebuffer(GFX_TOP, GFX_LEFT, NULL, NULL));
+        put(buf, record_fmt_scroll(buf, sizeof(buf), f, v, g_scroll.x, g_scroll.y, g_scroll.bx, g_scroll.by));
+        gfxFlushBuffers();
+        gfxScreenSwapBuffers(GFX_TOP, false);
+    }
+    gspWaitForVBlank0();
+}
+
 // Opt-in hook "kbd": open the software keyboard once and log the button and the text it returns.
 static void hook_kbd(uint32_t f)
 {
@@ -435,6 +457,7 @@ static void main_loop(void)
     assert(mode3d == 0 || mode3d == 1);
     assert(g_ctl.boot_frames < LAZ_FRAME_CAP);
     g_room_entered = g_ctl.boot_frames + 1u;
+    scroll_reset(&g_scroll);
     for (uint32_t f = g_ctl.boot_frames + 1u; f <= LAZ_FRAME_CAP && !leave && aptMainLoop(); f++) {
         if (mode3d) {
             scene3d_begin();
@@ -461,6 +484,8 @@ static void main_loop(void)
             }
         } else if (g_ctl.bigdraw != 0) {
             bigdraw_frame();
+        } else if (g_ctl.scroll != 0) {
+            scroll_frame(f, v);
         } else {
             draw_frame_2d(f);
         }

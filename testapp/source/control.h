@@ -60,6 +60,7 @@ typedef struct {
     uint32_t misses;       // misses=F: in frame F one load runs five times, over 0x000BAD00 the 2nd, 4th and 5th time
     uint32_t hot;          // hot=1: every frame the same work in known functions on two threads (hot.c)
     uint32_t cmdwords;     // cmdwords=1: at boot, a command list of 16 words that jumps after 6 to one of 12 (cmdwords.c)
+    uint32_t scroll;       // scroll=N, 0 = off: a scrolling picture, a new one every N frames (scroll.c); draw=3d off
     uint32_t error_count;  // number of bad lines (recorded in error_line)
     uint32_t error_line[LAZ_CONTROL_MAX_LINES + 1];  // 1-based line numbers
 } laz_control;
@@ -75,7 +76,7 @@ uint32_t control_parse(const char *text, uint32_t len, laz_control *ctl);
 // The `ctl` of the last control_parse, NULL before the first: hooks.c reads the keys main.c does not hand it.
 const laz_control *control_last(void);
 
-// The enabled hook keys of `ctl` as a comma list in fixed order (cheatword,kbd,motion,stereo,mic,home,bp,watch,sys,sys_refuse,sys_allow_at,cube,view,busy,badcall,hang,rooms,load,fast,abort,undef,spin,uploads,irrst,jump,limits,core1,svcinfo,sdtime,gputime,wakes,mix,pixels,bigdraw,cycles,handover,origin,rewrite,misses,kbds,hot,cmdwords) into buf;
+// The enabled hook keys of `ctl` as a comma list in fixed order (cheatword,kbd,motion,stereo,mic,home,bp,watch,sys,sys_refuse,sys_allow_at,cube,view,busy,badcall,hang,rooms,load,fast,abort,undef,spin,uploads,irrst,jump,limits,core1,svcinfo,sdtime,gputime,wakes,mix,pixels,bigdraw,cycles,handover,origin,rewrite,misses,kbds,hot,cmdwords,scroll) into buf;
 // "" when none. Returns the length, or 0 when buf is NULL or cap is too small (buf then holds "" if cap > 0).
 uint32_t control_hooks(const laz_control *ctl, char *buf, uint32_t cap);
 

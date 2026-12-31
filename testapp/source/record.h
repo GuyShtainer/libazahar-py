@@ -57,6 +57,11 @@ int record_fmt_motion(char *buf, size_t cap, uint32_t frame, int ax, int ay, int
 int record_fmt_irrst_start(char *buf, size_t cap, uint32_t rc);                                       // "irrst rc=8hex"
 int record_fmt_irrst(char *buf, size_t cap, uint32_t frame, int zl, int zr, int cx, int cy);
 
+// Key "scroll": one line per new picture: the frame, the app's own blank counter, how far the background has moved
+// and where the box is.
+int record_fmt_scroll(char *buf, size_t cap, uint32_t frame, uint32_t vblank, int32_t x, int32_t y, int32_t bx,
+                      int32_t by);
+
 // Phase 13 hook lines (laz-1300). Written only when their control key is set.
 int record_fmt_home_rejected(char *buf, size_t cap, uint32_t frame);          // "home_rejected=1 frame=N"
 int record_fmt_apt(char *buf, size_t cap, const char *kind, uint32_t frame);  // "<kind> frame=N" (suspend, restore)

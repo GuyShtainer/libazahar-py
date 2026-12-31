@@ -145,6 +145,16 @@ int record_fmt_irrst(char *buf, size_t cap, uint32_t frame, int zl, int zr, int 
     return finish(snprintf(buf, cap, "irrst f=%lu zl=%d zr=%d cx=%d cy=%d\n", (unsigned long)frame, zl, zr, cx, cy), cap);
 }
 
+int record_fmt_scroll(char *buf, size_t cap, uint32_t frame, uint32_t vblank, int32_t x, int32_t y, int32_t bx,
+                      int32_t by)
+{
+    if (buf == NULL || cap == 0) {
+        return 0;
+    }
+    return finish(snprintf(buf, cap, "scroll f=%lu v=%lu x=%ld y=%ld bx=%ld by=%ld\n", (unsigned long)frame,
+                           (unsigned long)vblank, (long)x, (long)y, (long)bx, (long)by), cap);
+}
+
 int record_fmt_motion(char *buf, size_t cap, uint32_t frame, int ax, int ay, int az, int gx, int gy, int gz)
 {
     if (buf == NULL || cap == 0) {

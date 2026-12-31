@@ -241,6 +241,9 @@ static int apply_line(const char *line, uint32_t n, laz_control *ctl)
     if (key_is(line, klen, "hot")) {
         return parse_number(val, vlen, 1, 1, &ctl->hot);
     }
+    if (key_is(line, klen, "scroll")) {
+        return parse_number(val, vlen, 1, 1000000u, &ctl->scroll);
+    }
     if (key_is(line, klen, "bigdraw")) {
         return parse_number(val, vlen, 1, 8, &ctl->bigdraw);
     }
@@ -301,6 +304,9 @@ uint32_t control_parse(const char *text, uint32_t len, laz_control *ctl)
     if (ctl->bigdraw != 0) {
         ctl->mode3d = 0;  // the heavy draws are the frame
     }
+    if (ctl->scroll != 0) {
+        ctl->mode3d = 0;  // the scrolling picture is drawn by the processor
+    }
     return ctl->error_count;
 }
 
@@ -329,7 +335,8 @@ uint32_t control_hooks(const laz_control *ctl, char *buf, uint32_t cap)
                  {ctl->pixels, "pixels"}, {ctl->bigdraw, "bigdraw"}, {ctl->cycles, "cycles"},
                  {ctl->handover, "handover"}, {ctl->origin, "origin"}, {ctl->rewrite, "rewrite"},
                  {ctl->misses, "misses"}, {ctl->kbds, "kbds"},
-                 {ctl->hot, "hot"}, {ctl->cmdwords, "cmdwords"}};
+                 {ctl->hot, "hot"}, {ctl->cmdwords, "cmdwords"},
+                 {ctl->scroll, "scroll"}};
     uint32_t len = 0;
     for (uint32_t i = 0; i < sizeof(hooks) / sizeof(hooks[0]); i++) {
         if (!hooks[i].on) {
