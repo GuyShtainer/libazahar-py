@@ -1,0 +1,43 @@
+---
+id: laz-6100
+title: lazpy
+order: 6100
+kind: phase
+page: a stick that moves like a real thumb, and a number for how smoothly the picture moves
+hours: -
+---
+# A stick path in live, a pad profile, and a measure of smooth motion
+
+## What it is
+Asked by one of our 3DS ports on 2026-12-31, for walking speed that follows how far the
+Circle Pad is pushed and for a C-stick camera curve. Order they want: 1a and 2 first, then 1b and 1c. No hurry before
+their plan is written.
+- 1a. A live step that plays a path for the Circle Pad and the C-stick: from X0 Y0 to X1 Y1 over N frames, or a file with
+  one value per frame.
+- 1b. A pad profile over any input: rest offset, small jitter with a fixed seed, a largest reach below the full value, the
+  console's own rounding and averaging. Named profiles ("new pad", "worn pad").
+- 1c. Read a recording made on a real console into that path; the probe script format MCPT of 3DS-MCP is the likely input.
+- 2. Smoothness of a recorded run or live: per shown frame how many pixels the background moved since the frame before
+  (whole-picture shift, top screen, a chosen box), a small box (the player) apart from it. A list per frame and a summary:
+  largest jump between neighbouring frames, repeated pictures, a pass limit the caller gives. New and Old 3DS.
+
+## Exit gate
+Set by the phase's plan (one opus plan, one review loop) before anything is built.
+
+## Evidence
+none yet
+
+## Pointers
+- Plan section: none yet
+- Review: none yet
+
+## Lessons and notes
+- There already (docs/USING.md): `run(inputs=[(frame, Circle(x, y)), ...])` and `CStick` per frame, section 4; one record
+  per frame from a file with `azhost --inputs FILE` or `python -m libazahar run`, 7, 9 or 15 fields, section 4a; the live
+  steps `circle X Y N` and `cstick X Y N`; `emu.record`, section 12j. Section 21 `compare` finds a shift in time between
+  two builds, not a shift of the picture.
+- Averaging (USING section 4): with `exact_inputs=False` the stock path rounds the Circle Pad and averages its last 3 polls;
+  with exact inputs on (what a live session uses) that history is flushed and a value arrives at once, which a real pad never
+  does. So the profile of 1b has to do the rounding and averaging itself there, and must not do it twice with exact inputs
+  off. The C-stick is not averaged in either mode; whether a real console averages it is not checked.
+- Starts after 1.18.0 is public and lazpy.15 is joined and released.
