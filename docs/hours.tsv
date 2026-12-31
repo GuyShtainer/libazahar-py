@@ -1233,3 +1233,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-31	consoles asked for, measuring app's manifest, lessons, handoff, progress	phase-56	main	opus	main	process	20:15	20:28	0.22	date
 2026-12-31	two red parts of 1.19.0's Mac tests read and corrected, branch pushed, GitHub's builds started	phase-60	main	opus	main	build	20:40	20:44	0.07	date
 2026-12-31	GitHub's builds staged, four refusals read, lessons, handoff, progress	phase-60	main	opus	main	process	21:15	21:17	0.05	date
+2026-12-31	four refusals repaired, notes' results filled in, files staged, installs and legal check started	phase-60	main	opus	main	build	21:17	21:25	0.13	date
