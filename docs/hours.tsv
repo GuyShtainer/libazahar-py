@@ -1254,3 +1254,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2027-01-01	lane S, the smoothness matcher and the test app picture	phase-61	a9ebf92e2bf6f54cc	sonnet	build	build	00:23	00:39	0.26	task duration
 2027-01-01	handoff rule repaired, lane S read and merged, brief of lane W	phase-61	main	opus	main	process	00:29	00:40	0.18	date
 2027-01-01	briefs of lane REL and of the review, two decisions for lane W, lessons, handoff, progress	phase-61	main	opus	main	process	00:40	00:52	0.20	date
+2027-01-01	lane REL, the release scripts of 1.20.0 with dry runs	phase-61	aac65d9212ef221bf	sonnet	build	process	00:42	00:57	0.24	task duration
