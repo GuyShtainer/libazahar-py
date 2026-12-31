@@ -123,4 +123,5 @@ runs/p56	laz-5600: release scripts, gates and logs of 1.18.0	2026-12-31	1.18.0 i
 runs/p61	laz-6100: briefs, plan, review and step 0 of the stick path and smoothness	2026-12-31	phase 61 is closed
 runs/p60/kept-cores	laz-500: built cores kept from the cleared build trees (sha256 checked)	2027-01-01	never read by a test for a month
 runs/p60/kept-diffs	laz-500: the edits of the cleared source trees	2027-01-01	never
+.claude/worktrees/61-r	laz-6100: the release changes of 1.20.0	2027-01-01	61-r is merged
 .claude/worktrees/61-w	laz-6100: smoothness in live sessions, the command and the real-core tests	2027-01-01	61-w is merged
