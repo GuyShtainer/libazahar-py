@@ -5,6 +5,7 @@
 
 #include "../source/control.h"
 #include "../source/record.h"
+#include "../source/scroll.c"  // included: the check is built from the files gate-b.sh names
 #include "../source/texfill.h"
 
 static int g_fail;
@@ -262,6 +263,46 @@ static void test_faults(void)
           "every hook key fits the list and the start line");
 }
 
+static void test_scroll(void)
+{
+    laz_control c;
+    char buf[LAZ_LOG_LINE_MAX];
+    check(parse("scroll=2\ndraw=3d\n", &c) == 0 && c.scroll == 2 && c.mode3d == 0 &&
+              control_hooks(&c, buf, sizeof(buf)) == 6 && strcmp(buf, "scroll") == 0, "scroll parses and is listed");
+    check(parse("", &c) == 0 && c.scroll == 0 && parse("scroll=0\n", &c) == 1 && c.scroll == 0,
+          "scroll is off by default and 0 is refused");
+    laz_scroll s;
+    scroll_reset(&s);
+    check(scroll_step(&s, 3, 0, 160, 0, 0, 0) == 1 && s.x == 0 && s.bx == 184 && s.by == 100, "the first picture");
+    check(scroll_step(&s, 3, 0, 160, 0, 0, 0) == 0 && scroll_step(&s, 3, 0, 160, 0, 0, 0) == 0 &&
+              scroll_step(&s, 3, 0, 40, 33, 32, 32) == 1 && s.x == 2 && s.y == -2 && s.bx == 186 && s.by == 98,
+          "a new picture every third frame: pad and C-stick divided by 16, up is up");
+    check(scroll_step(&s, 3, 1, -40, -33, -32000, -32000) == 1 && s.x == 0 && s.y == 0 && s.bx == 0 && s.by == 200,
+          "R makes every frame a picture, and the box stays on the screen");
+    laz_scroll before = s;
+    (void)scroll_step(&s, 1, 0, 80, -48, 0, 0);
+    int moved = 1, repeats = 1;
+    for (int y = 40; y < 100; y++) {
+        for (int x = 40; x < 140; x++) {
+            moved &= scroll_rgb(&s, x, y) == scroll_rgb(&before, x - 5, y - 3);
+            repeats &= scroll_rgb(&s, x, y) == scroll_rgb(&s, x + 8, y);
+        }
+    }
+    check(moved && !repeats, "the picture moves by the offset and its blocks differ");
+    static uint8_t fb[LAZ_SCROLL_WIDE * LAZ_SCROLL_HIGH * 3];
+    scroll_draw(&s, fb);
+    int same = 1;
+    for (int y = 0; y < LAZ_SCROLL_HIGH; y++) {
+        for (int x = 0; x < LAZ_SCROLL_WIDE; x++) {
+            const uint8_t *p = fb + (x * LAZ_SCROLL_HIGH + (LAZ_SCROLL_HIGH - 1 - y)) * 3;
+            same &= (((uint32_t)p[2] << 16) | ((uint32_t)p[1] << 8) | p[0]) == scroll_rgb(&s, x, y);
+        }
+    }
+    check(same, "the framebuffer holds the picture");
+    check(record_fmt_scroll(buf, sizeof(buf), 7, 9, -3, 4, 184, 100) > 0 &&
+              strcmp(buf, "scroll f=7 v=9 x=-3 y=4 bx=184 by=100\n") == 0, "scroll line format");
+}
+
 int main(void)
 {
     test_control();
@@ -272,6 +313,7 @@ int main(void)
     test_texfill();
     test_explore();
     test_faults();
+    test_scroll();
     if (g_fail) {
         return 1;
     }
