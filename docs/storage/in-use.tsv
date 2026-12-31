@@ -128,3 +128,4 @@ runs/p60/h	laz-6000: dev cores, cost script and logs of patch 0078	2026-12-31	la
 .claude/worktrees/60-x	laz-6000: lazpy.15 on Windows and Linux	2026-12-31	60-x is joined into 60-c
 .claude/worktrees/rel56	laz-5600: release tree of 1.18.0	2026-12-31	1.18.0 is public
 runs/p56	laz-5600: release scripts, gates and logs of 1.18.0	2026-12-31	1.18.0 is public and checked
+runs/p61	laz-6100: briefs, plan, review and step 0 of the stick path and smoothness	2026-12-31	phase 61 is closed
