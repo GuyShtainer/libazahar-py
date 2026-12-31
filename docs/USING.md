@@ -3111,10 +3111,11 @@ more.
 - The last picture's hold is never told, so a film that ends in a freeze does not show it.
 - Every row is kept until `stop`, about 540 bytes each.
 
-**A recording.** `python -m libazahar smooth FILE.png --box X,Y,W,H [--small ...] [--max-shift N] [--limit L] [--holds N]
-[--json]` reads an animated PNG that `record` wrote, with no emulator. With `--limit` it exits 0 for pass and 1 for fail or cannot
-tell. Of a film of both screens the upper one is used. A bottom-only film and side by side stereo are refused. A
-recording with `every` over 1 cannot show shorter holds, and a load during a recording cannot be seen in the file.
+**A recording.** `python -m libazahar smooth FILE.png --box X,Y,W,H` reads an animated PNG that `record` wrote, with no
+emulator; it also takes `--small`, `--max-shift N`, `--limit L`, `--holds N` and `--json`. With `--limit` it exits 0 for
+pass and 1 for fail or cannot tell. Of a film of both screens the upper one is used. A bottom-only film and side by side
+stereo are refused. A recording with `every` over 1 cannot show shorter holds, and a load during a recording cannot be
+seen in the file.
 
 **A live session** (protocol 18):
 
