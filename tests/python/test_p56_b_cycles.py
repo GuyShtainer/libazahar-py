@@ -15,7 +15,10 @@ pytestmark = pytest.mark.slow
 NAMES = ("DONE", "PHASE", "PASSES", "MUL_CHAIN", "MUL_APART", "VMLA_CHAIN", "VMLA_APART", "LOAD", "LOCK", "EDGE",
          "LONG")
 # Cycles a pass of the chained loops (plan 5.2; eight loads of 3.88), each within 2 %.
-CHAINED = {"MUL_CHAIN": 39.0, "VMLA_CHAIN": 59.0, "LOAD": 8 * 3.88, "LOCK": 101.5}
+CHAINED = {"MUL_CHAIN": 39.0, "VMLA_CHAIN": 59.0, "LOAD": 8 * 3.88}
+# The lock is C code of libctru, so its own length depends on the compiler (40 cycles a pass with GCC r67.1, 37 in
+# GitHub's image). What ``cpu`` adds does not: 30 for each of the two barriers and 2 of waits, within 2 %.
+LOCK_ADDED = 62.0
 # A once-a-frame handler of the app (16,982 ticks) falls into whichever loop is running then.
 HANDLER = 20000
 
@@ -34,6 +37,8 @@ def test_t7_a_wait_is_charged_only_where_there_is_one(host_paths, workdir):
     passes = got["PASSES"]
     off = {name: got[name] / passes for name, want in CHAINED.items() if abs(got[name] / passes - want) > 0.02 * want}
     assert not off, f"cycles a pass: {off}, wanted {CHAINED}"
+    added = (got["LOCK"] - plain["LOCK"]) / passes
+    assert abs(added - LOCK_ADDED) <= 0.02 * LOCK_ADDED, f"added to a lock: {added}, wanted {LOCK_ADDED}"
     for name in ("MUL_APART", "VMLA_APART"):
         assert abs(got[name] - plain[name]) <= HANDLER, (name, plain[name], got[name])
     # `vmul s0; loop: vadd s1, s0`: the 7 cycles of the first pass, charged on every one (the guide names it)

@@ -38,9 +38,10 @@ def store_of_watch_word() -> int:
     """The address of the instruction of hooks_frame that stores STORED into watch_word, read from the ELF: the load of
     the constant into a register, then the first store of that register through a base loaded from the literal pool."""
     bin_dir = Path(os.environ.get("DEVKITARM", "/opt/devkitpro/devkitARM")) / "bin"
-    tool = shutil.which("arm-none-eabi-objdump", path=str(bin_dir))          # finds the .exe on Windows
+    name = "arm-none-eabi-objdump"
+    tool = shutil.which(name, path=str(bin_dir)) or shutil.which(name)   # a runner has it on PATH
     if tool is None:
-        pytest.skip("needs arm-none-eabi-objdump")
+        pytest.skip(f"needs {name}")
     text = subprocess.run([str(tool), "-d", "--disassemble=hooks_frame", str(ELF)], capture_output=True, text=True,
                           check=True).stdout
     words = {int(a, 16): int(v, 16) for a, v in re.findall(r"^\s*([0-9a-f]+):\s+[0-9a-f]{8}\s+\.word\s+0x([0-9a-f]+)",
