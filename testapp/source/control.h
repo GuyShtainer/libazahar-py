@@ -51,7 +51,7 @@ typedef struct {
     uint32_t wakes;        // wakes=1: at boot, how timed waits end and what short reads cost
     uint32_t mix;          // mix=F, 0 = off: after frame F a long draw, then a file write; turns draw=3d on
     uint32_t pixels;       // pixels=1: at boot, scenes of known covered area (pixels.c, phase 56)
-    uint32_t bigdraw;      // bigdraw=1|2, 0 = off: every frame one heavy draw, or 100 (pixels.c); turns draw=3d off
+    uint32_t bigdraw;      // bigdraw=1..7, 0 = off: every frame one heavy draw, or 100 (pixels.c); turns draw=3d off
     uint32_t cycles;       // cycles=1: at boot, the ticks of seven loops (cycles.c)
     uint32_t handover;     // handover=1: at boot, the ticks of system calls and round trips (handover.c)
     uint32_t origin;       // origin=F, 0 = off: writes of known kinds on frames F-8..F, a fatal error at F+1 (origin.c)

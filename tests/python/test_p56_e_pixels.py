@@ -15,7 +15,7 @@ pytestmark = pytest.mark.slow
 SCENES = (("empty", 0), ("list", 1), ("strip", 1), ("fan", 1), ("indexed", 1), ("half_off", 1), ("near", 1),
           ("culled", 1), ("scissor", 1), ("w0", 1), ("math", 1), ("layers4", 4), ("layers16", 16), ("small", 1),
           ("even", 1), ("uneven", 1), ("nine", 9), ("ten", 10))
-_LINE = re.compile(r"lazpy pixels: tris=(\d+) k=(\d+) counted=(\d) pixels=(\d+) cost=(\d+)")
+_LINE = re.compile(r"lazpy pixels: tris=(\d+) k=(\d+) counted=(\d) pixels=(\d+) cost=(\d+)(?: steps=(\d+))?")
 FULL = 240 * 400
 TRI = 39300          # thousandths of a tick: the least a triangle costs
 CALL = 91.0          # ticks a draw call costs on top
@@ -38,13 +38,13 @@ PIXELS = {
 
 
 def read_scenes(emu, work):
-    """(``{scene: tick word}``, ``{scene: pixels shown}``, ``{scene: [(tris, k, counted, pixels, cost)] of its draws}``)."""
+    """(``{scene: tick word}``, ``{scene: pixels shown}``, ``{scene: [(tris, k, counted, pixels, cost, steps)] of its draws}``)."""
     got = words(emu, "pixels")["pixels"]
     assert got[1] == 0, "the app could not set up its scenes"
     names = [name for name, _ in SCENES]
     ticks = dict(zip(names, got[3:3 + len(names)]))
     shown = dict(zip(names, got[3 + len(names):]))        # PW_SHOWN, after the tick words
-    lines = [tuple(map(int, line)) for line in _LINE.findall((work / "run" / "host.log").read_text(errors="replace"))]
+    lines = [tuple(int(f or -1) for f in line) for line in _LINE.findall((work / "run" / "host.log").read_text(errors="replace"))]
     draws, at = {}, 0
     for name, n in SCENES:
         draws[name], at = lines[at:at + n], at + n
@@ -64,8 +64,15 @@ def _near(got, want, part=0.01):
     return abs(got - want) <= part * want
 
 
+def need_lines(draws):
+    """The count's line is in a core built with the fault switches only."""
+    if not any(draws.values()):
+        pytest.skip("this core writes no count line (no fault switches)")
+
+
 def test_t2_the_count_of_every_scene(scenes):
     draws = scenes[2]
+    need_lines(draws)
     lines, wanted = sum(map(len, draws.values())), sum(n for _, n in SCENES)
     assert lines == wanted, f"{lines} count lines, {wanted} draws"
     got = {name: draws[name][0][3] for name in PIXELS}
@@ -83,9 +90,17 @@ def test_t3_pixels_become_time(scenes):
 
 def test_t4_a_thinned_draw_and_the_budget_of_a_list(scenes):
     ticks, _, draws = scenes
+    need_lines(draws)
     even, uneven = draws["even"][0], draws["uneven"][0]
     assert even[1] > 1 and uneven[1] > 1, "neither draw was thinned"
     assert _near(even[3], PIXELS["even"]) and _near(uneven[3], PIXELS["uneven"]), (even, uneven)
     last = draws["ten"][-1]
     assert last[2] == 0 and last[4] == 5000 * TRI, last
     assert _near(ticks["ten"] - ticks["nine"], 5000 * TRI / 1000 + CALL), ticks
+
+
+def test_p58_t3_the_steps_of_the_short_shader(scenes):
+    need_lines(scenes[2])
+    small = scenes[2]["small"][0]
+    # 8 instructions and 10 a vertex; k = max(3,000 x 18 / 12,500, 1,000 / 171) = 6: 167 run, 501 vertices.
+    assert (small[1], small[2], small[5]) == (6, 1, 501 * 18), small

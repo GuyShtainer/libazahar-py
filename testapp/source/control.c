@@ -235,7 +235,7 @@ static int apply_line(const char *line, uint32_t n, laz_control *ctl)
         }
     }
     if (key_is(line, klen, "bigdraw")) {
-        return parse_number(val, vlen, 1, 2, &ctl->bigdraw);
+        return parse_number(val, vlen, 1, 7, &ctl->bigdraw);
     }
     if (key_is(line, klen, "mix")) {
         return parse_number(val, vlen, 1, 1000000u, &ctl->mix);
