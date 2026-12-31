@@ -36,8 +36,8 @@ def parse_row(words: Sequence[str]) -> Row:
     for word in words:
         if not _INT.match(word):
             raise ArgumentError(f"{word!r} is not a whole number")
-        if not -STICK_MAX <= int(word) <= STICK_MAX:
-            raise ArgumentError(f"{word} is outside -{STICK_MAX}..{STICK_MAX}")
+        if len(word) > 12 or not -STICK_MAX <= int(word) <= STICK_MAX:    # int() refuses thousands of digits
+            raise ArgumentError(f"{word[:12]} is outside -{STICK_MAX}..{STICK_MAX}")
     return tuple(int(word) for word in words)
 
 

@@ -1865,6 +1865,8 @@ class Holder:
         if self.dead is None:
             self._flush_pending()
         self.emu.reboot()
+        if self.smoothing is not None and self.smoothing._cutter.done:     # it ended with the program that died
+            self.smoothing = None
         self.dead = self.stopped = self.injection = None
         self.events, self.events_dropped = [], 0            # the frames count from 0 again
         self.pending = []

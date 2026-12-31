@@ -1153,9 +1153,12 @@ class LiveSession:
         return reply
 
     def _smooth_reply(self, box: Any, small: Any, max_shift: Optional[int]) -> Dict[str, Any]:
-        args: Dict[str, Any] = {"box": list(box)}
+        def plain(value: Any) -> Any:                       # anything else goes as it is, for the holder to refuse
+            return list(value) if isinstance(value, (list, tuple)) else value
+
+        args: Dict[str, Any] = {"box": plain(box)}
         if small is not None:
-            args["small"] = list(small)
+            args["small"] = plain(small)
         if max_shift is not None:
             args["max_shift"] = max_shift
         return self._new_op("smooth", args, "smooth", needed=18)
