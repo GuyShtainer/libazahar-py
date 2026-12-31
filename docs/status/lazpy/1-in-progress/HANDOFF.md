@@ -1,13 +1,14 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-31 16:35 (main loop). 1.17.0 is public and closed; main on GitHub is 12b28957. 1.18.0 (6cab7a9e) passed all Mac gates, its branch is on GitHub and GitHub builds it.
+As of: 2026-12-31 17:12 (main loop). 1.17.0 is public and closed; main on GitHub is 12b28957. 1.18.0 (f02b5c28) is staged and in its last checks; it publishes itself when they pass.
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5600: one retry of GitHub's Mac host build since 16:55 (runs/p56/rel/retry-mac.run), then after-push.sh or, with no Mac runner again, after-push-local.sh (log after-push.run). Pushes nothing. test-linux (run 52982781854) is read by hand | rel56 | main | "== all done" or the first failure |
+| laz-5600: runs/p56/rel/chain.sh since 17:13 (log chain.run): GitHub tests, installs on the Mac and the PC, then audit.ok, then final.sh publishes v1.18.0 | rel56 | main | "final rc 0" or a STOP line |
+| laz-5600: second legal audit of f02b5c28 and the 18 files (report runs/p56/audit-2.md); when SHIPPABLE copy pre.ok to audit.ok | rel56 | a0771706306677d81 | the report is written |
 | laz-6000: lazpy.15 on Windows and Linux (runs/p60/briefs/X.md, report runs/p60/report-x64.md); Windows host tests pass, fast suite 2113 passed and 1 failed (test_the_shipped_pins_name_a_core), which it looks at | 60-x | a368ea1583e8f8933 | the report is written |
 
 ## Next steps, in order
