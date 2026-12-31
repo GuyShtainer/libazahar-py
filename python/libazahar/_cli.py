@@ -22,14 +22,14 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
-from . import __version__, _abi, _calls, _cfg, _host, _paths, _settings, _slots, _split, elf as _elf
+from . import __version__, _abi, _calls, _cfg, _host, _keyboard, _paths, _settings, _slots, _split, elf as _elf
 from . import _links, _live_sd
 from ._live_proto import core_flags
 from ._live_steps import compile_steps
 from ._model import TIMES_HELP
 from ._picture_in import WHICH, load_picture
 from .emulator import APP_MEMORY, NET_MODES, Emulator, _tag_bytes, sd_folder
-from .errors import (ArgumentError, BootError, GuestError, HostTimeout, LibAzaharError, NeedsLazpyCore,
+from .errors import (ArgumentError, BootError, GuestError, HostTimeout, KeyboardError, LibAzaharError, NeedsLazpyCore,
                      StateError)
 from .inputs import Buttons, Circle, CStick, Item, Motion, Touch
 from .nfc import make_test_tag
@@ -398,7 +398,7 @@ def exit_code_of(exc: BaseException) -> int:
         return EXIT_USAGE
     if isinstance(exc, BootError):
         return EXIT_BOOT
-    if isinstance(exc, GuestError):
+    if isinstance(exc, (GuestError, KeyboardError)):
         return EXIT_GUEST_ERROR
     if isinstance(exc, HostTimeout) and not isinstance(exc, _slots.SlotTimeout):
         return EXIT_TIMEOUT
@@ -500,6 +500,8 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         kwargs["cheats"] = args.cheats
     if args.keyboard_text is not None:
         kwargs["keyboard_text"] = args.keyboard_text
+    for text in args.keyboard_answer:                           # refused before anything boots
+        _keyboard.encoded(text, "ok")
     if args.motion:
         kwargs["motion"] = True
     if args.stereo:
@@ -556,6 +558,8 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
             report = _live_sd.populate(sd, args.sd_seed, files, links, link_min)
             if named or own:
                 emu._replace_shadowed(args.sd_seed, skip=[rel for _, rel in files])
+        for text in args.keyboard_answer:
+            emu.keyboard.answer(text)
         for target in args.break_:
             emu.breakpoints.add(_break_target(target))
         for text in args.watchpoint:
@@ -903,7 +907,7 @@ def build_parser() -> argparse.ArgumentParser:
     """The argument parser of every command."""
     parser = argparse.ArgumentParser(prog="python -m libazahar", description="A headless, scriptable Azahar (docs/USING.md).")
     parser.add_argument("--version", action="version", version=f"libazahar {__version__}")
-    sub = parser.add_subparsers(dest="command", required=True, metavar="{doctor,run,info,make-test-tag,fetch,live,states,reached,hunt,compare,speed,guide}")
+    sub = parser.add_subparsers(dest="command", required=True, metavar="{doctor,run,info,make-test-tag,fetch,live,states,reached,hunt,compare,speed,hot,guide}")
     sub.add_parser("doctor", help="check the host, the core, the slots and a 60-frame boot of the test app",
                    description="Print the OS, Python, host and core, the slots in use and a 60-frame boot of the test app. "
                                "Exit 0 when every part works, else 1.")
@@ -949,9 +953,11 @@ def build_parser() -> argparse.ArgumentParser:
                      help="read the --watch entries after every N-th frame (1..100000, default 1)")
     run.add_argument("--cheats", type=Path, metavar="FILE", help="a Gateway cheat file placed for this app (USING 14a)")
     run.add_argument("--keyboard-text", metavar="TEXT", help="the text the software keyboard returns, 1 to 10 characters (not with --state)")
+    run.add_argument("--keyboard-answer", action="append", default=[], metavar="TEXT",
+                     help="the answer to the next software keyboard the app opens, its OK pressed; repeatable (USING)")
     run.add_argument("--set", dest="set_", action="append", default=[], metavar="FRAME:KEY=VALUE",
                      help="set a control so that batch frame FRAME is the first to see it; KEY: lid, battery, charging, "
-                          "adapter, power, slider, steps, mute, cheat:NAME, freeze:TARGET, textures, calls, draws, net, app (USING); repeatable")
+                          "adapter, power, slider, steps, mute, cheat:NAME, freeze:TARGET, textures, calls, draws, net, app, answer:TEXT, keyboard, sd-fault (USING); repeatable")
     run.add_argument("--calls", nargs="?", const=True, choices=("services",),
                      help="log the calls the app makes to the system (services: service requests only); the last ones go to "
                           "calls.txt in the work folder. It hides nothing: read it before you share it")
@@ -1007,13 +1013,14 @@ def build_parser() -> argparse.ArgumentParser:
                      help="copy SRC to SD path REL, replacing the seed's file (repeatable)")
     run.add_argument("--sd-link", action="append", default=[], metavar="SRC=REL",
                      help="clone or hard-link SRC to SD path REL (repeatable)")
-    from . import _compare_cli, _cover, _fetch, _hunt_cli, _library_cli, _speed_cli, live
+    from . import _compare_cli, _cover, _fetch, _hunt_cli, _hot_cli, _library_cli, _speed_cli, live
     _fetch.add_parser(sub)
     live.add_parser(sub)
     _library_cli.add_parser(sub)
     _hunt_cli.add_parser(sub)
     _compare_cli.add_parser(sub)
     _speed_cli.add_parser(sub)
+    _hot_cli.add_parser(sub)
     _cover.add_parser(sub)
     sub.add_parser("guide", help="print the guide for agents (libazahar/data/AGENTS.md)")
     return parser
@@ -1089,6 +1096,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.command == "speed":
         from . import _speed_cli
         return _speed_cli.command_speed(args)
+    if args.command == "hot":
+        from . import _hot_cli
+        return _hot_cli.command_hot(args)
     if args.command == "hunt":
         from . import _hunt_cli
         return _hunt_cli.command_hunt(args)

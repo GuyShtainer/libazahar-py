@@ -311,7 +311,7 @@ WIRELESS_OPS = ("net_enable", "net_run", "net_state")
 CONTROL_OPS = ("lid_set", "lid_get", "battery_set", "battery_get", "power_press", "voice_mask", "voice_table",
                "tex_watch", "tex_list", "read_phys", "slider", "steps", "cycles", "cheat_count", "cheat_get", "cheat_set",
                "calls_watch", "draw_watch", "draw_list", "app_events", "running", "home_resume", "home_close", "net_mode",
-               "keyboard_answer", "keyboard_clear", "keyboard_rows", "keyboard_marks", "sd_fault", "sd_fault_state",
+               "keyboard_answer", "keyboard_clear", "keyboard_rows", "keyboard_marks", "keyboard_waiting", "sd_fault", "sd_fault_state",
                "hot", "hot_read", "hot_own")
 KEYBOARD_SAVE_MARK = "software keyboard is waiting"            # part of the host's text when it refuses a state
 _REFUSED_AT = re.compile(r"frame (\d+): ")

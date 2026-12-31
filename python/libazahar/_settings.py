@@ -2,7 +2,8 @@
 
 A pair is one word, cut at its last ``=``, so a cheat name may hold ``=``, ``:``, ``,`` or spaces:
 ``lid=open|closed``, ``battery=0..5``, ``charging=on|off``, ``adapter=on|off``, ``power=press``, ``slider=0..1``,
-``steps=TOTAL[/PER_HOUR]``, ``mute=0,3|none``, ``cheat:NAME=on|off`` (``cheat:#N``: the cheat with index N),
+``steps=TOTAL[/PER_HOUR]``, ``answer:TEXT=ok|cancel|middle`` (a software keyboard answer; a TEXT in double quotes is
+read as a JSON string), ``keyboard=clear``, ``sd-fault=full|write|locked|out[:AFTER[:CODE]]|off``, ``mute=0,3|none``, ``cheat:NAME=on|off`` (``cheat:#N``: the cheat with index N),
 ``freeze:TARGET=HEX|off``, ``textures=on|off``, ``calls=on|off|services`` (the call log), ``draws=on|off`` (the
 draw list).
 
@@ -12,11 +13,12 @@ the request functions of ``_controls``, so they work from inside a part loop, wh
 from __future__ import annotations
 
 import functools
+import json
 import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from . import _calls, _controls, _freeze, _split
+from . import _calls, _controls, _freeze, _keyboard, _sdfault, _split
 from .errors import ArgumentError, LibAzaharError
 
 if TYPE_CHECKING:
@@ -27,7 +29,7 @@ __all__ = ["Setting", "SetCutter", "WATCHES", "parse", "check", "apply", "apply_
 _ON_OFF = {"on": True, "off": False}
 _NUMBER = re.compile(r"[0-9]+")
 _HEX = re.compile(r"(?:[0-9a-fA-F]{2}){1,64}")
-_NAMED = ("cheat", "freeze")                  # the keys that carry a name after a ':'
+_NAMED = ("cheat", "freeze", "answer")        # the keys that carry a name after a ':'
 WATCHES = ("textures", "calls", "draws")     # they only watch: no line of a live recipe
 _CALL_MODES = {"on": True, "off": False, "services": "services"}
 
@@ -113,7 +115,45 @@ def _app(word: str) -> str:
 
 
 
+def _button(word: str) -> str:
+    if word not in _keyboard.BUTTONS:
+        raise ValueError(f"ok, cancel or middle is needed, not {word!r}")
+    return word
+
+
+def _clear(word: str) -> None:
+    if word != "clear":
+        raise ValueError(f"only clear is possible, not {word!r}")
+
+
+def _sd_fault(word: str) -> Tuple[Optional[str], int, Optional[int]]:
+    kind, *numbers = word.split(":")
+    if kind == "off" and not numbers:
+        return None, 0, None
+    if kind not in _sdfault.KINDS or len(numbers) > 2:
+        raise ValueError(f"full, write, locked or out with [:AFTER[:CODE]], or off, is needed, not {word!r}")
+    after = int(numbers[0], 0) if numbers else 0
+    code = int(numbers[1], 0) if len(numbers) > 1 else None
+    _sdfault.arguments(kind, after, code)               # an AFTER or CODE out of range is refused here
+    return kind, after, code
+
+
+def answer_name(text: str) -> str:
+    """The TEXT of an ``answer:TEXT=BUTTON`` pair: as it is, or as a JSON string when a pair cannot hold it."""
+    return json.dumps(text) if not text.isprintable() or text.startswith('"') else text
+
+
+def _answer_text(name: str) -> str:
+    if not name.startswith('"'):
+        return name
+    value = json.loads(name)
+    if not isinstance(value, str):
+        raise ValueError(f"a JSON string is needed, not {name!r}")
+    return value
+
+
 _VALUES: Dict[str, Callable[[str], Any]] = {
+    "answer": _button, "keyboard": _clear, "sd-fault": _sd_fault,
     "lid": _lid, "battery": functools.partial(_number, high=5), "charging": _on_off, "adapter": _on_off,
     "power": _power, "slider": _slider, "steps": _steps, "mute": _voices, "cheat": _on_off, "freeze": _frozen,
     "textures": _on_off, "calls": _call_mode, "draws": _on_off, "net": _net, "app": _app}
@@ -125,14 +165,16 @@ def parse(pair: str) -> Setting:
         raise ArgumentError(f"set {pair!r}: a pair is one line")
     left, equals, word = pair.rpartition("=")
     key, colon, name = left.partition(":")
-    if not equals or key not in _VALUES or bool(colon) != (key in _NAMED) or (colon and not name):
+    if not equals or key not in _VALUES or bool(colon) != (key in _NAMED) or (colon and not name and key != "answer"):
         keys = ", ".join(f"{k}:NAME" if k in _NAMED else k for k in _VALUES)
         raise ArgumentError(f"set {pair!r}: not KEY=VALUE with a key of {keys}")
     try:
         value = _VALUES[key](word)
+        target: Any = _answer_text(name) if key == "answer" else name or None
+        if key == "answer":
+            _keyboard.encoded(target, value)
     except ValueError as exc:
         raise ArgumentError(f"set {pair!r}: {exc}") from None
-    target: Any = name or None
     if key == "cheat" and _is_index(name):
         target = int(name[1:])
     return Setting(key, target, value, pair)
@@ -213,6 +255,9 @@ CALLS: Dict[str, Callable[["Emulator", Setting], None]] = {
     "draws": _draws,
     "net": lambda emu, s: _set_net(emu, s.value),
     "app": lambda emu, s: _controls._send(emu._control, _changed(emu), f"home_{s.value}"),
+    "answer": lambda emu, s: emu.keyboard.answer(s.name, button=s.value),
+    "keyboard": lambda emu, s: emu.keyboard.clear(),
+    "sd-fault": lambda emu, s: emu.sd_fault(s.value[0], after=s.value[1], code=s.value[2]),
 }
 
 

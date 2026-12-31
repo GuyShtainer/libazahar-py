@@ -79,7 +79,8 @@ def kept_values(lines: List[str], frame: int, cold: bool = False) -> List[str]:
     """The ``KEY=VALUE`` pairs in force at ``frame``, from the ``set-at`` lines of a recipe's ``lines`` up to that frame:
     the last one of each key, in the order they were last set. Never ``power`` (a press is no value) or ``lid``
     (a load brings the state's, a reset opens it), nothing for a freeze that was taken off, and no ``app`` (resume and
-    close are one-time asks). ``cold`` (a reboot): no ``net`` either, a new boot starts with ``--net`` again."""
+    close are one-time asks). ``cold`` (a reboot): no ``net`` either, a new boot starts with ``--net`` again. Keyboard
+    answers and the SD fault are not here either: how far they got only the emulator knows."""
     kept: Dict[str, str] = {}
     for line in lines:
         match = _SET.match(line)
@@ -88,7 +89,7 @@ def kept_values(lines: List[str], frame: int, cold: bool = False) -> List[str]:
         pair = match.group(2)
         key, _, word = pair.rpartition("=")
         kept.pop(key, None)
-        if key in ("power", "lid", "app") or (cold and key == "net") or (key.startswith("freeze:") and word == "off"):
+        if key in ("power", "lid", "app", "keyboard", "sd-fault") or key.startswith("answer:") or (cold and key == "net") or (key.startswith("freeze:") and word == "off"):
             continue
         kept[key] = pair
     return list(kept.values())

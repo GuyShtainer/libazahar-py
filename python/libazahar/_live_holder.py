@@ -28,7 +28,7 @@ from multiprocessing.connection import (AuthenticationError, Connection, Listene
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from . import _abi, _calls, _freeze, _settings, _slots, _split
+from . import _abi, _calls, _freeze, _keyboard, _sdfault, _settings, _slots, _split
 from . import elf as _elf
 from ._links import left_out
 from ._live_sd import SdReport, check_rel, copy_out, guard, populate
@@ -40,7 +40,7 @@ from ._picture_in import camera_ids
 from ._rewind import Rewind
 from .emulator import Emulator, sd_folder
 from .results import Place
-from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostError, HostTimeout, LibAzaharError,
+from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostError, HostTimeout, KeyboardError, LibAzaharError,
                      NeedsLazpyCore, SlotTimeout, StateError, newest_shots)
 from .inputs import Buttons, Circle, CStick, Held, Motion, Touch, fold, _TouchUp
 from ._client import tail_lines
@@ -558,12 +558,27 @@ class Holder:
         self.recipe = Recipe(self.dir / f"recipe-{self.segment}.txt", header, base)
         if not first:
             self.recipe.record(1, self.held, force=True)
-        for pair in kept:
+        for pair in [*kept, *self._kept_in_the_emulator()]:
             self.recipe.comment(f"set-at: 1 {pair}")
         if first:
             self.recipe.flush()                             # a boot whose folder cannot be written fails here
         else:
             self._flush_recipe()                            # the guest is already loaded or reset: recipe_failed, not an end
+
+    def _kept_in_the_emulator(self) -> List[str]:
+        """The pairs that give a replay the keyboard answers still waiting and the SD fault in force: a load and a reset
+        keep both, and how far each got is the emulator's to say."""
+        pairs: List[str] = []
+        if getattr(self.emu, "_used_keyboard", False):
+            for text, code in self.emu._control("keyboard_waiting"):
+                button = next(name for name, value in _keyboard.BUTTONS.items() if value == code)
+                pairs.append(f"answer:{_settings.answer_name(text.decode('utf-8'))}={button}")
+        if getattr(self.emu, "_used_sd", False):
+            kind, left, code, _ = self.emu._control("sd_fault_state")
+            if kind:
+                name = next(name for name, value in _sdfault.KINDS.items() if value == kind)
+                pairs.append(f"sd-fault={name}:{left}" + (f":{code:#x}" if code else ""))
+        return pairs
 
     def _session_frame(self) -> int:
         assert self.recipe is not None
@@ -715,6 +730,8 @@ class Holder:
         except HostTimeout as exc:
             reply = self._error_reply(exc, 12)
             self.end_req = ("timeout", {"error": str(exc)})
+        except KeyboardError as exc:                        # the app refused an answer: the session goes on
+            reply = self._error_reply(exc, 11)
         except Exception as exc:                            # HostCrashed, HostError and anything else ends the session
             reply = self._error_reply(exc, 13)
             _log(traceback.format_exc())
@@ -822,7 +839,7 @@ class Holder:
                     "continue": self._continue, "camera": self._camera, "nfc": self._nfc, "copy_sd": self._copy_sd, "status": self._status, "last": self._last, "stop": self._stop}
         handlers.update(symbols=self._symbol_list, where=self._where, poke=self._poke, inject=self._inject,
                         reboot=self._reboot, events=self._events_op, resume=self._resume_app,
-                        close_app=self._close_app, net=self._set_net_op)
+                        close_app=self._close_app, net=self._set_net_op, keyboard=self._keyboard_asked)
         handlers.update(set=self._set, record=self._record, backtrace=self._backtrace, back=self._back, past=self._past,
                         textures=self._textures, depth=self._depth, stems=self._stems,
                         calls=self._calls_op, draws=self._draws_op)
@@ -885,6 +902,7 @@ class Holder:
         ran = 0
         drains: List[Tuple[int, int]] = []
         film_error: Optional[HostError] = None
+        refused: Optional[KeyboardError] = None
         if self.parts is not None:
             self.parts.seen.clear()
         try:
@@ -895,6 +913,10 @@ class Holder:
                                       exact_inputs=self.exact, stop_on_fault=self.fault_on, audio=audio, **stop)
                 ran = result.frames
                 self.pending = []                           # delivered, also when the run stopped early (the ``_held_by`` branch below)
+        except KeyboardError as exc:                        # raised after the run is complete: its reply is a ``do``'s
+            result, refused = exc.result, exc
+            ran = result.frames
+            self.pending = []
         except (GuestError, HostTimeout) as exc:
             ran = self._frames_before_error(exc, comp.frames, start_s)    # M1: the inputs that ran stay in the recipe
             if ran > 0:
@@ -930,7 +952,7 @@ class Holder:
         if stop is not None:
             self.stopped = stop                             # exit line 10b: the session sits here until continue or step
         complete = result is None or ((frames == comp.frames or until_hit) and stopped not in ("fault", "guest_exited"))
-        if (until_hit or stop is not None or stopped in APP_STOPS) and frames < comp.frames:
+        if (until_hit or stop is not None or stopped in APP_STOPS or refused is not None) and frames < comp.frames:
             self.held = _held_by(held_before, [pair for pair in comp.items if pair[0] <= frames + _open_frame(result)])
             # the automatic last shot was past the stop: shoot where it stopped, unless no frame exists yet (the host refuses)
             if comp.shots and comp.shots[-1] > frames and (frames or self.have_frame) and not self._no_picture():
@@ -977,6 +999,8 @@ class Holder:
         else:
             if stopped in APP_STOPS:                        # --stay: the program is over, the session is not
                 reply.update(ok=False, exit_code=APP_STOPS[stopped])
+            if refused is not None:
+                reply.update(self._error_reply(refused, 11))
             self._guard_sd(reply)
         self._add_watch(reply)
         return reply
@@ -1411,6 +1435,12 @@ class Holder:
         self._flush_pending()
         self.emu.resume_app()
         return self._debug_reply("resume", frame=self._note_change("set-at", "app=resume"))
+
+    def _keyboard_asked(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live keyboard asked``: the keyboards the app opened in this boot, oldest first."""
+        keyboard = self.emu.keyboard
+        rows = [dataclasses.asdict(row) for row in keyboard.asked]
+        return self._debug_reply("keyboard", asked=rows, missed=keyboard.missed)
 
     def _set_net_op(self, args: Dict[str, Any]) -> Dict[str, Any]:
         """``live net``: the program's network, on, off or loopback."""

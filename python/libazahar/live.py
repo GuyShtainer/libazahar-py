@@ -27,7 +27,7 @@ from multiprocessing.connection import AuthenticationError, Client, answer_chall
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import _appfile, _cfg, _links, _live_sd, _past, _paths, _slots
+from . import _appfile, _cfg, _keyboard, _links, _live_sd, _past, _paths, _sdfault, _settings, _slots
 from . import elf as _elf
 from ._live_proto import (CAMERA_DIR, LAST_FAILED_MARK, LAST_REFUSED, LIVE_PROTOCOL, NFC_DIR, copy_name,
                           require as _require_protocol, restart_message, folder_digest)
@@ -35,7 +35,7 @@ from ._live_sd import DEFAULT_LINK_MIN, check_rel, copy_out
 from ._live_spawn import route_name, spawn_holder
 from ._model import MODELS, TIMES_HELP, times_of
 from .emulator import APP_MEMORY, NET_MODES, REWIND_LINKS, sd_folder
-from .errors import (ArgumentError, BootError, HostError, HostTimeout, LibAzaharError, SessionEnded, SessionNotFound,
+from .errors import (ArgumentError, BootError, HostError, HostTimeout, KeyboardError, LibAzaharError, SessionEnded, SessionNotFound,
                      SlotTimeout)
 from ._live_steps import MAX_FRAMES, _split as _split_steps
 from ._picture_in import WHICH, camera_ids
@@ -1083,7 +1083,10 @@ class LiveSession:
         return reply
 
     def _set_reply(self, pairs: Sequence[str]) -> Dict[str, Any]:
-        new = next((key for key in (pair.rpartition("=")[0] for pair in pairs) if key in ("calls", "draws")), None)
+        keys = [pair.rpartition("=")[0] for pair in pairs]
+        if any(key in ("keyboard", "sd-fault") or key.startswith("answer:") for key in keys):
+            return self._new_op("set", {"pairs": list(pairs)}, "set answer:, keyboard= and sd-fault=", needed=17)
+        new = next((key for key in keys if key in ("calls", "draws")), None)
         if new is not None:
             return self._new_op("set", {"pairs": list(pairs)}, f"set {new}", needed=10)
         return self._new_op("set", {"pairs": list(pairs)}, "set", needed=9)
@@ -1277,6 +1280,8 @@ def _raise_for_error(reply: Dict[str, Any]) -> None:
     if not error:
         return
     text = f"{error.get('class')}: {error.get('message')}"
+    if error.get("class") == "KeyboardError":
+        raise KeyboardError(error["message"])
     raise (ArgumentError(error["message"]) if reply.get("exit_code") == 2 else HostError(text))
 
 
@@ -1505,6 +1510,29 @@ def _failure(exc: BaseException) -> Dict[str, Any]:
     return reply
 
 
+def _keyboard_verb(session: LiveSession, args: argparse.Namespace) -> Dict[str, Any]:
+    if args.action != "answer" and (args.text is not None or args.button is not None):
+        raise ArgumentError(f"keyboard {args.action} takes no TEXT and no --button")
+    if args.action == "asked":
+        return session._new_op("keyboard", {}, "keyboard asked", needed=17)
+    if args.action == "clear":
+        return session._set_reply(["keyboard=clear"])
+    text, button = args.text or "", args.button or "ok"
+    return session._set_reply([f"answer:{_settings.answer_name(text)}={button}"])
+
+
+def _sd_fault_pair(args: argparse.Namespace) -> str:
+    """The ``set`` pair of ``live sd-fault``."""
+    if args.kind == "off":
+        if args.after is not None or args.code is not None:
+            raise ArgumentError("sd-fault off takes no --after and no --code")
+        return "sd-fault=off"
+    pair = f"sd-fault={args.kind}"
+    if args.after is not None or args.code is not None:
+        pair += f":{args.after or 0}"
+    return pair if args.code is None else f"{pair}:{args.code:#x}"
+
+
 def _steps_text(args: argparse.Namespace) -> str:
     if args.b64 is not None:
         try:
@@ -1704,6 +1732,10 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
         return session._new_op("reset", {"shot": args.shot}, "reset", needed=3)
     if verb == "set":
         return session._set_reply(args.pairs)
+    if verb == "keyboard":
+        return _keyboard_verb(session, args)
+    if verb == "sd-fault":
+        return session._set_reply([_sd_fault_pair(args)])
     if verb == "record":
         if args.stop == (args.file is not None):
             raise ArgumentError("record takes FILE to start, or --stop")
@@ -1898,6 +1930,14 @@ def add_parser(sub: Any) -> None:
     p = verb("watch", "add or delete a watchpoint, or clear them all (protocol 6)")
     p.add_argument("op", choices=("add", "del", "clear"))
     p.add_argument("spec", nargs="?", metavar="SYM|ADDR[:LEN][:r|w|rw]", help="LEN 1..4096 (default 4), kind default w")
+    p = verb("keyboard", "answer the app's software keyboard, say what it asked, or clear the answers (protocol 17)")
+    p.add_argument("action", choices=("answer", "asked", "clear"))
+    p.add_argument("text", nargs="?", metavar="TEXT", help="answer: the text to type (none: the keyboard's own)")
+    p.add_argument("--button", choices=tuple(_keyboard.BUTTONS), help="answer: the button pressed (default ok)")
+    p = verb("sd-fault", "make the SD card fail, or work again (protocol 17)")
+    p.add_argument("kind", choices=(*_sdfault.KINDS, "off"))
+    p.add_argument("--after", type=int, metavar="N", help="bytes still written before it fails")
+    p.add_argument("--code", type=lambda t: int(t, 0), metavar="0x...", help="the result code the app gets")
     p = verb("continue", "run FRAMES frames (default 60) from the stop with the held input (protocol 6)")
     p.add_argument("frames", nargs="?", type=_bounded(MAX_FRAMES), default=60, metavar="FRAMES")
     p = verb("search", "search guest memory for VALUE; the session keeps the results for --narrow (protocol 3)")

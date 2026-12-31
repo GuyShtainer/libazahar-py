@@ -609,6 +609,12 @@ def _op_keyboard_marks(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, in
     return target
 
 
+def _op_keyboard_waiting(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> List[Tuple[bytes, int]]:
+    """The answers given and not yet used, ``(text, button code)`` in the order they will be."""
+    _, used, end = _keyboard_marks(lib)
+    return [_KEYBOARD_LINE[place] for place in range(used, end)]
+
+
 def _op_keyboard_rows(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[List[bytes], int, bool]:
     """``(rows as they are, rows missed, whether a refused keyboard waits)``, oldest first."""
     rows = (_abi.KeyboardRow * _abi.AZH_KEY_ROWS_MAX)()
@@ -711,7 +717,7 @@ _OPS = {"start": _op_start, "run": _op_run, "audio_start": _op_audio_start, "aud
         "app_events": _op_app_events, "running": _op_running, "home_resume": _op_home_resume,
         "home_close": _op_home_close, "net_mode": _op_net_mode,
         "keyboard_answer": _op_keyboard_answer, "keyboard_clear": _op_keyboard_clear,
-        "keyboard_marks": _op_keyboard_marks, "keyboard_rows": _op_keyboard_rows, "sd_fault": _op_sd_fault,
+        "keyboard_marks": _op_keyboard_marks, "keyboard_rows": _op_keyboard_rows, "keyboard_waiting": _op_keyboard_waiting, "sd_fault": _op_sd_fault,
         "sd_fault_state": _op_sd_fault_state, "hot": _op_hot, "hot_own": _op_hot_own, "hot_read": _op_hot_read}
 
 
