@@ -5,7 +5,7 @@ network off (0079): rows K1, K2, K3, K5, S1, S2, S3, S4, S5, C6, C7 and N1 of th
 Needs LAZ_CORE (the core under test). LAZ_P60_BASE is the core before the three patches (C6), LAZ_P60_OLD a lazpy.12
 core (C7 a); LAZ_P60_RUN is the folder the runs are made in. A core built with faults turns one row red per fault named
 in LAZPY_FAULT: kbd_repeat, kbd_button (K1), kbd_today, kbd_size (K2), kbd_press (K5), sd_code, sd_flush (S1),
-sd_after (S2), sd_all (S3), sd_alive (S4), sd_room (S5), net_accept (N1)."""
+sd_after (S2), sd_all (S3), sd_alive (S4), sd_room (S5), net_accept (N1), kbd_rows_stay and sd_stays (the public K4 and S4)."""
 from __future__ import annotations
 
 import ctypes
@@ -108,6 +108,8 @@ def _card(emu: Emulator, kind: int, after: int = 0, code: int = 0) -> None:
 
 def _need(*paths: Path) -> None:
     missing = [str(p.name) for p in paths if not p.is_file()]
+    if missing and os.environ.get("LAZ_REQUIRE_EMULATOR") == "1":
+        pytest.fail(f"not built: {', '.join(missing)}")
     if missing:
         pytest.skip(f"not built: {', '.join(missing)}")
 

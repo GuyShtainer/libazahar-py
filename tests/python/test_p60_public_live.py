@@ -78,7 +78,7 @@ def test_k4_going_back_uses_the_same_answers_again(runs: Path) -> None:
             if turn:
                 emu.back(emu.frame_total - 20)
             emu.run(200)
-            first.append((_lines(emu, "kbds "), emu.keyboard.asked[-3:]))
+            first.append((_lines(emu, "kbds "), emu.keyboard.asked))
     assert first[0] == first[1] and len(first[0][0]) >= 2, first
 
 
@@ -127,6 +127,8 @@ def test_s4_going_back_puts_the_card_back(runs: Path) -> None:
         read_held()
         emu.back(emu.frame_total - out)                     # and out then
         assert read_held() == 0
+        emu.sd_fault(None)
+        assert read_held() == 0, "a file held while the card was out reads again when it is put in"
 
 
 def test_hot_does_not_count_what_back_runs_again(runs: Path) -> None:
@@ -172,3 +174,25 @@ def test_c8_a_recipe_gives_the_keyboard_and_the_card_again(cli, runs: Path, tmp_
     assert len(said) >= 2 and again == said, (asked, said, again)
     shutil.rmtree(tmp_path / "replay-c8", ignore_errors=True)
     cli("live", "stop", "c8")
+
+
+def test_a_recipe_keeps_a_write_that_has_failed(cli, runs: Path, tmp_path: Path) -> None:
+    seed = tmp_path / "seed"
+    testapp_log.write_control(seed, kbds=1)
+    code, ready, _ = cli("live", "start", "cw", BUILD / "testapp.3dsx", "--sd-seed", seed, "--log", "testapp/log.txt")
+    assert code == 0, ready
+
+    def live_(*args: Any) -> Any:
+        code, reply, _ = cli("live", *args)
+        assert code == 0, reply
+        return reply
+
+    live_("keyboard", "cw", "answer", "11")
+    live_("sd-fault", "cw", "write")
+    live_("do", "cw", "wait 130", "--embed", "none")    # the app writes its log: that write fails
+    live_("reset", "cw")                                    # the card goes into the new segment as it is
+    live_("do", "cw", "wait 60", "--embed", "none")
+    reply, body, _ = replay(cli, "cw", tmp_path, segment=2)
+    cli("live", "stop", "cw")
+    assert "sd-fault=write:0:failed" in str(reply), reply
+    assert body["returncode"] == 0, body

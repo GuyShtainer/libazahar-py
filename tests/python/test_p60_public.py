@@ -7,7 +7,7 @@ from typing import Any, Dict
 
 import pytest
 
-from libazahar import _hot_cli, _pace, _settings, live
+from libazahar import _abi, _hot, _hot_cli, _keyboard, _pace, _settings, live
 from libazahar._live_recipe import kept_values
 from libazahar.errors import ArgumentError
 
@@ -26,6 +26,10 @@ def test_the_card_pairs_and_the_live_verb_that_writes_them() -> None:
     assert _settings.parse(pair("write", after=5)).value == ("write", 5, None)
     assert _settings.parse(pair("full", code=0xC86044D2)).value == ("full", 0, 0xC86044D2)
     assert _settings.parse(pair("off")).value == (None, 0, None)
+    assert _settings.parse("sd-fault=write:0:failed").value == ("write", 0, None, True)
+    assert _settings.parse("sd-fault=write:4:0xC8804465:failed").value == ("write", 4, 0xC8804465, True)
+    with pytest.raises(ArgumentError):
+        _settings.parse("sd-fault=full:0:failed")
     for bad in ("sd-fault=half", "sd-fault=off:1", "keyboard=off", "answer:x=yes"):
         with pytest.raises(ArgumentError):
             _settings.parse(bad)
@@ -59,3 +63,17 @@ def test_h3_against_lists_what_changed_in_ticks_a_frame_and_refuses_a_mix() -> N
     for key, value in (("times", ["sd"]), ("model", "old"), ("clock", 804), ("format", 2)):
         with pytest.raises(ArgumentError):
             _hot_cli._refuse_a_mix(_saved(1, {}, **{key: value}), _saved(1, {}), "old.json")
+
+
+def test_a_password_is_not_in_asked() -> None:
+    row = _abi.KeyboardRow(password_mode=1, initial=b"ab", text=b"hunter2")
+    asked = _keyboard.asked_from(bytes(row))
+    assert (asked.text, asked.initial) == ("*******", "**")
+    assert _keyboard.asked_from(bytes(_abi.KeyboardRow(text=b"RED"))).text == "RED"
+
+
+def test_hot_puts_what_no_row_holds_in_a_last_line() -> None:
+    found = _hot.spots([(8, 1, 0, 60)], 1, lambda address: "work", 100)
+    assert [(s.function, s.core, s.thread, s.ticks) for s in found] == [("work", 0, 1, 60), ("(not booked)", -1, -1, 40)]
+    assert [s.function for s in _hot.spots([(8, 1, 0, 60)], 1, lambda address: "work", 60)] == ["work"]
+    assert _hot.table_text(found).split("\n")[2].split()[-2:] == ["-", "-"]

@@ -542,8 +542,9 @@ int azh_net_mode(int32_t mode);         /* 0 on, 1 off, 2 loopback */
  * the batch ends at that frame with AZH_STOP_KEYBOARD and the result's message says why, and no state is saved
  * (AZH_E_ORDER) until another answer or azh_keyboard_clear lets the app go on. azh_keyboard_clear drops the line and the
  * rows. azh_keyboard_rows copies the newest rows, oldest first, one per asking, and returns how many; info may be NULL.
- * azh_keyboard_marks reads (set 0) or puts back (set 1) the line's start, next answer and end, for going back. The line
- * is outside every state: a load or a reset keeps it. */
+ * azh_keyboard_marks reads (set 0) or puts back (set 1) the line's start, next answer and end and the rows made since
+ * the last clear, for going back: rows made after the mark are no longer given out. The line is outside every state: a
+ * load or a reset keeps it. */
 enum { AZH_KEY_OK = 0, AZH_KEY_CANCEL = 1, AZH_KEY_MIDDLE = 2 };
 enum { AZH_KEY_SCRIPTED = 1, AZH_KEY_GIVEN = 2, AZH_KEY_REFUSED = 4, AZH_KEY_APP_AGAIN = 8, AZH_KEY_APP_CLOSED = 16 };
 enum { AZH_KEY_RULE_NONE = 0, AZH_KEY_RULE_LENGTH = 1, AZH_KEY_RULE_MEMORY = 2, AZH_KEY_RULE_EMPTY = 3,
@@ -571,7 +572,7 @@ AZH_SIZE_IS(azh_keyboard_info, 24);
 int azh_keyboard_answer(const char *utf8, int32_t button);
 int azh_keyboard_clear(void);
 int azh_keyboard_rows(azh_keyboard_row *out, int32_t max, azh_keyboard_info *info);
-int azh_keyboard_marks(uint64_t marks[3], int32_t set);
+int azh_keyboard_marks(uint64_t marks[4], int32_t set);
 
 /* ABI 18, core lazpy.15: SD card failures on request, for the SD card's archives and files only. `after`: with FULL the
  * bytes that still fit, with WRITE the bytes written before the one failure. `code`: the result the app gets, 0 for the
@@ -580,9 +581,10 @@ enum { AZH_SD_OK = 0, AZH_SD_FULL = 1, AZH_SD_WRITE = 2, AZH_SD_LOCKED = 3, AZH_
 int azh_sd_fault(int32_t kind, uint64_t after, uint32_t code, int32_t failed);
 int azh_sd_fault_state(int32_t *kind, uint64_t *left, int32_t *failed);
 
-/* ABI 18, core lazpy.15: time by function. While counting, every guest tick that the CPU hands to the clock is booked to
- * the block of code, the guest thread and the processor core that used it, so the ticks of all rows add up to
- * info->total. Counting drops the code translated so far and each block then carries a probe; off (the state after
+/* ABI 18, core lazpy.15: time by function. While counting, every guest tick that the app's code hands to the clock is
+ * booked to the block of code, the guest thread and the processor core that used it, at the scale the clock takes it at
+ * (a clock over or under 100 %). The ticks a system call costs are in info->total and in emu.busy, and in no row, so
+ * info->total is the sum of the rows and of those (within a tick a row when the clock is scaled). Counting drops the code translated so far and each block then carries a probe; off (the state after
  * azh_boot), no block has one. The table is outside every state: a load or a reset keeps it and the counting goes on.
  * azh_hot: STOP keeps the rows, CLEAR forgets them and the total, HOLD books nothing until RESUME (for running counted
  * frames again); STOP and CLEAR leave a hold as it is. AZH_E_UNSUPPORTED from START with the interpreter. azh_hot_read

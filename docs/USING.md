@@ -2952,8 +2952,11 @@ emu.sd_fault(None)                    # it works again
   the old one works with `after=0`.
 - **`full` can leave an old save emptied. That is meant**: a careful app writes a second file, then renames it. `write`
   shows whether a save survives a failing card.
-- `fsync` and `ftruncate` fail like a write (`ftruncate` under `full` when the file would grow past the room). `fflush`
-  does not call `fsync`: look at the answer of `fclose`.
+- `ftruncate` fails like a write (under `full` when the file would grow past the room). `fsync` fails after the `write`
+  failure and under `locked` and `out`; under `full` it succeeds. `fflush` does not call `fsync`: look at the answer of
+  `fclose`.
+- After the `write` failure, delete, rename, a new folder and a new empty file still work: only writing a file's bytes
+  and giving a file a size fail.
 - **The error codes are our best guess**: nobody has measured on a console what an app gets in these cases. libctru
   passes them on as an error, but `errno` is not "no space left" for a full card, and a locked card looks like a missing
   file. Test that your app notices an error and keeps its old file; do not test for the number. If you know the real
@@ -2965,7 +2968,8 @@ emu.sd_fault(None)                    # it works again
 - The fault is not part of a save state: a load or a reset keeps it (a file open in the loaded state counts as opened
   now). `back()` and `live past` put it back where it was, with the room left.
 - `sd_read_only()` is unchanged. Command line: `--set FRAME:sd-fault=full|write|locked|out[:AFTER[:CODE]]` and
-  `--set FRAME:sd-fault=off`. Live session (protocol 17): `live sd-fault NAME full [--after N] [--code 0x...]`,
+  `--set FRAME:sd-fault=off`; `write` takes `:failed` last for a card whose failure is over already (a recipe that took
+  such a card over writes it). Live session (protocol 17): `live sd-fault NAME full [--after N] [--code 0x...]`,
   `live sd-fault NAME off`; it is a line of the recipe.
 
 ## 12. The Gen3D mapping
@@ -3144,7 +3148,9 @@ with Emulator("app.3dsx", "runs/kbd") as emu:
 
 - `answer(text="", *, button="ok")` puts one answer in a line (up to 64 wait; `button` is `ok`, `cancel` or `middle`).
   Each keyboard takes one. An empty text gives today's answer (the console's user name), still noted in `asked`.
-  `clear()` drops the waiting answers. With nothing waiting, keyboards answer as before.
+  `clear()` drops the waiting answers and empties `asked`. With nothing waiting, keyboards answer as before.
+- A keyboard the app marks as a password one has its `text` and `initial` in `asked` as one `*` for each character. The
+  recipe and `--set` hold the answer in clear, because a replay needs the text: treat those files as holding it.
 - `asked` is a tuple of `Asked` rows: `frame`, `hint`, `buttons`, `submits`, `max_length`, `max_digits`, `must`,
   `forbidden`, `password`, `kind`, `multiline`, `initial`, `text`, `button`, `scripted`, `refused`, `app_said`. `missed`
   counts rows that no longer fit.
@@ -3153,9 +3159,12 @@ with Emulator("app.3dsx", "runs/kbd") as emu:
   `keyboard answer 2 "TOO LONG NAME": the app allows 8 characters`. The app never gets an answer nobody gave: the
   keyboard stays open. Give another answer and run on, or `clear()` to let it answer as it does without a script. Run
   on without doing either and the same error comes after one frame. A password is never written into the error.
+- A new answer, or `clear()`, takes effect at the next frame: until one has run the keyboard still counts as waiting,
+  and `save_state` is refused.
 - While a refused keyboard waits no state can be saved (`StateError`), and `rewind=` leaves out that point. A state from
   the moment a keyboard is open, or while the app checks a text, does not load well.
-- The line is not part of a save state: a load or a reset keeps it. `back()` and `live past` put it back where it was.
+- The line is not part of a save state: a load or a reset keeps it. `back()` and `live past` put it back where it was,
+  and `asked` with it: openings after that frame are no longer listed.
 - Command line: `run --keyboard-answer TEXT` (repeatable, always OK), or `run --set FRAME:answer:TEXT=ok|cancel|middle`
   and `--set FRAME:keyboard=clear`. A `TEXT` that is not printable, or starts with `"`, is written as a JSON string.
 - Live session (protocol 17): `live keyboard NAME answer TEXT [--button cancel]`, `live keyboard NAME asked`,
@@ -3681,9 +3690,20 @@ mix_audio               1,204,000  26.9 %      1      42
 this is emulated time, not console time
 ```
 
-`share` is the part of one frame of one core. `(outside)` is code the ELF does not name. A system call counts for its
-caller, the time of a waiting thread for nobody, and an idle core books nothing; `emu.busy` may differ by rounding.
-System modules, the GPU and sound are not seen, and inlined code counts for the function it was inlined into.
+`share` is the part of one frame of one core. `(outside)` is code the ELF does not name. The instructions around a
+system call count for their caller, but the ticks the call itself costs are in no function: they are in `emu.busy`, and
+the table's last row `(not booked)` holds them (its core and thread print `-`, and are -1 in `spots()` and in the saved
+file). So the rows with `(not booked)` add up to `emu.busy` but for rounding. The time of a waiting thread is nobody's,
+and an idle core books nothing. System modules, the GPU and sound are not seen, and inlined code counts for the function
+it was inlined into.
+
+With `speedup=True` (New 3DS, 804 MHz), and with a `clock=` other than 100, the ticks are those the clock takes, so a
+share stays a part of the frame's time.
+
+- While counting, each guest thread that has run keeps a table of 2 MiB of address space for each core it ran on, until
+  the next `start()` (two after the clock's speed changed in the count). Only the pages that are written use memory,
+  from 16 KiB a table. An app that starts a thread each frame for 600 frames holds 1.2 GiB of address space and about
+  10 MiB of memory or more.
 
 - A state load or a reset keeps counting. Frames that `back()` or `live past` run again are not counted twice; frames
   you went back over stay counted. `start()` and `stop()` are part of the history, so going back replays them.
@@ -3699,4 +3719,4 @@ python -m libazahar hot app.3dsx --elf app.elf [--skip 120] [--frames 600] [--sc
 The table is the same on every run. `--against` compares with a saved file and lists each function's change in ticks a
 frame (functions are matched by name; new and gone ones are marked); changes under 0.5 % of a frame are summed in one
 line. Exit code 1 when a listed function got slower. A file measured with another `--times`, console or clock is
-refused.
+refused. The core's version, `--script`, `--state` and `--skip` are not stored or compared: keep them equal yourself.
