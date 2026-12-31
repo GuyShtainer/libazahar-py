@@ -11,7 +11,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 | laz-4300: the audit is clean, the upload is granted (TestPyPI, then PyPI), GitHub's two environments exist, main with pypi.yml is pushed. Waits for Guy's accounts; then the runs with ref v1.16.0 | GitHub | main | both uploads are checked |
 | laz-6000: fixes after the as-built review (GO after changes, six findings); brief runs/p60/briefs/F.md | Mac, branch and worktree 60-f | a56f5255e107138c9 | runs/p60/report-f.md is written |
 | laz-6000: is lazpy.15 slower than lazpy.14 with nothing used? Five repeats with a control, runs/p60/b/g4s.sh | Mac, branch 60-c | main | runs/p60/b/g4s.out ends with a time |
-| laz-5800: the final core of lazpy.14, built again from f3b15733 because patch 0080 changed, its decision rows R1, R2, R3, R5 and the Windows and Linux cores; brief runs/p58/briefs/F2.md | Mac, then PC, branch 58-k | ae5ad09ea42ea0f86 | runs/p58/report-final.md is written |
+| laz-5800: the final lazpy.14 cores (Mac, Windows, Linux) are done, runs/p58/report-final.md. Left: which 2 bytes differ in the Windows state test (2 of 5 runs), and the drawing speed on the PC | PC, branch 58-k | ae5ad09ea42ea0f86 | both results are in runs/p58/report-final.md |
 
 ## Next steps, in order
 2. laz-5400, after Guy's yes: put the clean branch in rel54 and on GitHub in place of the old one, core-win64, core-linux, host-bin and the Mac core again from it (runs/p54/rel, new p1), stage, pre.sh, chain.sh (word-publish.held back to word-publish), a re-check of runs/p54/audit.md, publish; then after-public.sh, gh-install.sh, published.py, main, 54-int, and the leak fix (5ce47e82, already in 57-l1 and 60-a) into 57-j, 58-g, 58-v, 60-b, 60-c and 60-t.
