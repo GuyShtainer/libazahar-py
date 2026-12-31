@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-31 20:44 (main loop). 1.18.0 is public and closed (main on GitHub is 6c23f17e). 1.19.0: branch release-1.19.0 (worktree .claude/worktrees/rel60), version commit b6dbde88, not pushed yet.
+As of: 2026-12-31 20:44 (main loop). 1.18.0 is public and closed (main on GitHub is 6c23f17e). 1.19.0: branch release-1.19.0 (worktree .claude/worktrees/rel60), pushed at 2a127a2d, not published.
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder.
 
 ## Running now
