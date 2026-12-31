@@ -1171,3 +1171,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-31	x64 check briefed; the last kept buffer found and fixed on two branches	phase-57	main	opus	main	process	01:45	01:45	0.0	date
 2026-12-31	keyboard answers and SD card failures written, first half	phase-60	a172d62e0052dc17a	sonnet	build	build	00:24	02:29	2.08	notice, 7502 s
 2026-12-30	trial of time by function: GO	phase-60	a8557fcb7c50c7b92	sonnet	measure	build	23:07	02:31	3.40	notice, 12243 s
+2026-12-31	the faster drawing count in the core, lane K part 1	phase-58	ad6a6d7da3f948e87	sonnet	build	build	01:53	03:17	0.75	notice, 2712 s
+2026-12-31	lane K read, the cap decided, lane L briefed, records	phase-58	main	opus	main	process	02:58	03:19	0.05	transcript
