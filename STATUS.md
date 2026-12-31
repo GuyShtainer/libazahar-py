@@ -1,6 +1,6 @@
 # libazahar-py status
 
-As of 2026-12-31. v1.16.0 is the published release (laz-5500); v1.17.0 is in preparation, not published yet (laz-5400). The 1.6.0 items below are
+As of 2026-12-31. v1.17.0 is the published release (laz-5400). The 1.6.0 items below are
 the phase 15 and 16 work (laz-1500, laz-1600). The 1.5.0 items are
 the phase 10 to 13 work (laz-1000 to laz-1300); the 1.4.0 lines (phase 9, laz-901 to laz-912) stay below. The lines for
 v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the Python layer are as in v1.2.0; the items new in 1.3.0
@@ -11,9 +11,10 @@ about 1.17.0, 1.16.0, 1.15.0, 1.14.0, 1.13.0, 1.12.0, 1.11.0, 1.10.0, 1.9.0, 1.8
 
 ## New in 1.17.0
 
-In preparation (laz-5400; core lazpy.11 on all three systems, host ABI 15, live protocol 14).
+Published in v1.17.0 (laz-5400; core lazpy.11 on all three systems, host ABI 15, live protocol 14).
 `docs/release-notes/v1.17.0.md` says for each part what ran, on which system, and what did not.
 - `strict`: refuse what a console refuses. `times="sd"`: a console's times on the SD card. Both are off by default.
+- Checked on the release files: a fresh install on a Mac; on a Windows PC the full suite, 2388 passed and none failed (two pool tests are left out there); a state saved by 1.16.0 loads on both; then installed from GitHub on both.
 - Not tried: a real 3DS.
 
 ## New in 1.16.0
