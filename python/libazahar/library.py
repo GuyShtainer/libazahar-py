@@ -29,6 +29,7 @@ from . import _links, _model, _paths, _slots
 from ._appfile import _SYSTEM_FILES
 from ._live_sd import check_rel
 from ._live_steps import compile_steps
+from ._stick import expand_paths, rewrite_paths
 from .emulator import Emulator, _check_sd_file
 from .errors import ArgumentError, GuestError, HostError, LibAzaharError, SlotTimeout, StateError
 from .inputs import Buttons, Motion
@@ -89,6 +90,8 @@ class _State:
     seed: Optional[Path]                        # what the card starts with; None for a child and for an empty card
     steps: Tuple[str, ...]
     exact_inputs: bool = False                  # the guest sees whole frames of input (``hunt --map`` writes this)
+    written: Tuple[str, ...] = ()               # the lines as the file has them; ``steps`` has ``path @`` written out
+    path_error: str = ""                        # a path file that cannot be used: this state is old and cannot be made
 
 
 @dataclass(frozen=True)
@@ -253,15 +256,24 @@ class _Reader:
         if parent is not None and keys.get("seed"):
             raise self._bad(name, "seed does not go with parent: the card comes from the parent's state")
         seed = None if parent is not None else self._path(keys.get("seed")) or self.seed
-        return _State(name, " ".join(keys["shows"].split()), parent, seed, self._steps(name, keys["steps"]),
-                      self._yes_no(keys, "exact_inputs", "no", name))
+        steps, written, path_error = self._steps(name, keys["steps"])
+        return _State(name, " ".join(keys["shows"].split()), parent, seed, steps,
+                      self._yes_no(keys, "exact_inputs", "no", name), written, path_error)
 
-    def _steps(self, name: str, text: str) -> Tuple[str, ...]:
+    def _steps(self, name: str, text: str) -> Tuple[Tuple[str, ...], Tuple[str, ...], str]:
+        """``(the lines with path files written out, the lines as written, the first path file error)``."""
         lines = tuple(" ".join(raw.split()) for raw in text.split("\n") if raw.strip())
         held = None
+        steps: List[str] = []
+        first_broken = ""
         for number, line in enumerate(lines, 1):
+            broken: List[str] = []
+            checked = expand_paths(line, self.base, broken)     # a broken path step is checked as ``wait 1``
+            steps.append(line if broken else checked)
+            if broken and not first_broken:
+                first_broken = f"steps line {number}: {broken[0]}"
             try:
-                compiled = compile_steps(line, held=held, auto_shot=False)
+                compiled = compile_steps(checked, held=held, auto_shot=False)
                 if compiled.until is not None:
                     _check_sd_file(compiled.until.file)
             except ArgumentError as exc:
@@ -271,7 +283,7 @@ class _Reader:
             home = any(isinstance(item, Buttons) and int(item) & int(Buttons.HOME) for item in items)
             if home or compiled.shots or compiled.shot_at_start or any(isinstance(item, Motion) for item in items):
                 raise self._bad(name, f"steps line {number}: home, motion and shot steps are not possible in a library")
-        return lines
+        return tuple(steps), lines, first_broken
 
     def _check_circle(self, name: str, states: Dict[str, _State]) -> None:
         seen = [name]
@@ -342,10 +354,33 @@ def _ini_text(lib: "StateLibrary", names: Sequence[str], folder: Path,
         keys = [f"parent = {state.parent}"] if state.parent is not None else []
         keys += [f"seed = {beside(state.seed)}"] if state.seed is not None else []
         keys += ["exact_inputs = yes"] if state.exact_inputs else []
-        lines += section(state.name, state.shows, state.steps, keys)
+        lines += section(state.name, state.shows, _moved_steps(state, lib._base, base), keys)
     for name, parent, steps, shows in more:
         lines += section(name, shows, steps, [f"parent = {parent}", "exact_inputs = yes"])
     return "\n".join(lines) + "\n", whole
+
+
+def _moved_steps(state: _State, old: Path, new: Path) -> List[str]:
+    """The lines of ``state`` for a library file in ``new``: as they are, but a ``path @`` name (counted from ``old``)
+    is made relative to ``new``. A name that cannot be written in a step (a space, ``;``, ``#``, another drive) gives
+    the ``path rows`` line with every value instead."""
+    out: List[str] = []
+    for written, expanded in zip(state.written, state.steps):
+        full: List[str] = []                    # the path steps with their values, in order
+        rewrite_paths(expanded, lambda words: full.append(" ".join(words)))
+
+        def move(words: List[str]) -> Optional[str]:
+            values = full.pop(0) if full else None
+            if not words[1].startswith("@"):
+                return None
+            try:
+                name = Path(os.path.relpath((old / words[1][1:]).resolve(), new)).as_posix()
+            except ValueError:                  # another drive
+                return values
+            return values if any(c in ";#" or c.isspace() for c in name) else f"path @{name}"
+
+        out.append(rewrite_paths(written, move))
+    return out
 
 
 # ---- sums and stamps ----
@@ -579,6 +614,7 @@ class StateLibrary:
                        ("--speedup", True if speedup else None), ("--strict", True if strict else None),
                        ("--times", times))
         reader = _Reader(Path(file), app, folder, model, speedup, strict, times)
+        self._base = reader.base
         self._states = reader.states
         self._settings = reader.settings
         self._on_wait: Optional[Callable[[str], None]] = None
@@ -647,7 +683,7 @@ class StateLibrary:
         for source, place in self._settings.links:
             if not source.is_file():
                 return f"{place}: its source {source} is not there"
-        return ""
+        return state.path_error
 
     def _check_fresh(self, state: _State, known: Dict[str, str]) -> None:
         """_Failed with the first reason that applies, in the order of the plan's table."""
