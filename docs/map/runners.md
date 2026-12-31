@@ -146,7 +146,8 @@ logs probably means the graphics card's shared memory (BAR1) is full: stop a cop
 - Phase 8 lanes live under D:\lazpy\p8\<step>\. The helper `runs/p8/bin/pc <dir> <step> <script>` is outside git. It
   uploads a folder with tar over ssh and runs its script in MSYS2 bash -l.
 - A PC job that must outlive the Mac: `runs/p8/bin/pc-detach <dir> <step> <script>` starts it through WMI, outside ssh.
-  Output: D:/lazpy/p8/<step>/detached.out, last line `DETACHED-RC n`. Tried 2026-12-31 with Git Bash; WSL untried.
+  Output: D:/lazpy/p8/<step>/detached.out, last line `DETACHED-RC n`. wsl.exe works in it with
+  `export MSYS2_ARG_CONV_EXCL='*'`; without it MSYS2 rewrites /mnt/... paths. Use `set -o pipefail`, or a pipe hides the failure.
 - In a lane: `make check && make && make test-version && make test-host`. Only `make check` takes llvm-mingw (MSYS2 has no
   `clang`); `make`, `make test-version` and `make test-host` need the plain MSYS2 mingw64 gcc (with llvm-mingw first the
   link fails: `ld.lld: undefined symbol pthread_equal`, D2 2026-12-15). `make check` runs with llvm-mingw's bin first on PATH (a copy of `cenv.sh` whose PATH starts

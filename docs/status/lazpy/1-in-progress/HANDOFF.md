@@ -7,12 +7,12 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5600: 1.18.0's fresh install and suite, detached on the PC since 17:20 (D:/lazpy/p8/p56-det/detached.out); GitHub runs test-windows 52988294268 and test-linux 52988431228 | PC, GitHub | main | `bash runs/p56/rel/collect-pc.sh` prints both lines written |
-| laz-5600: job b9icw2ytv waits for the PC result and GitHub, then publishes through final.sh (logs runs/p56/rel/collect.run, final.run) | Mac, needs the session and the net | main | it prints "final rc" or "STOP" |
-| laz-6000: max-4 on Windows and all Linux rows of lazpy.15, detached on the PC, waits for the PC lock (D:/lazpy/p8/p60x-det/detached.out, D:/lazpy/p60x/log/det-*.log; report runs/p60/report-x64.md) | PC | main | DETACHED-RC is in the file |
+| laz-5600: GitHub run test-linux 52988431228 (test-windows is green; the fresh installs on the Mac and the PC pass) | GitHub | main | the run is completed |
+| laz-5600: job bek3z7inp waits for GitHub, then publishes through final.sh (logs runs/p56/rel/collect.run, final.run) | Mac, needs the session and the net | main | it prints "final rc" or "STOP" |
+| laz-6000: lazpy.15 on Linux (setup, core, tests), detached on the PC since 17:46 (D:/lazpy/p8/p60x-lin/detached.out, D:/lazpy/p60x/log/lin-*.log) | PC | main | DETACHED-RC is in the file |
 
 ## Next steps, in order
-1. laz-5600, publish 1.18.0 (f02b5c28, worktree rel56; Guy's yes is in runs/p56/rel/word-publish; audit.ok is written): read runs/p56/rel/final.run. If the job was cut off before publishing: `bash runs/p56/rel/collect-pc.sh`, then `bash runs/p56/rel/final.sh`; if in the middle of it, look at the release page and the tag first. Then after-public.sh and the published texts as for 1.17.0 (`push.sh p3` also deletes release-1.18.0, which Guy allowed once it is public), and the progress page.
+1. laz-5600, publish 1.18.0 (f02b5c28, worktree rel56; Guy's yes is in runs/p56/rel/word-publish; audit.ok is written): read runs/p56/rel/final.run. If the job was cut off before publishing: `bash runs/p56/rel/collect-pc.sh p56-rest`, then `bash runs/p56/rel/final.sh`; if in the middle of it, look at the release page and the tag first. Then after-public.sh and the published texts as for 1.17.0 (`push.sh p3` also deletes release-1.18.0, which Guy allowed once it is public), and the progress page.
 2. laz-6000: read the detached job's result, find why `hot` total differs between Windows and the Mac, then 60-x (3ed3a965) into 60-c.
 3. The release after 1.18.0 = branch 60-c (1b9dbaca, version 15, ABI 18), green on the Mac (runs/p60/report-f.md). It already holds laz-5700 part 2, laz-5800 (58-k), laz-500 (58-g, 60-b) and the worker's leak fix, so 57-j and 58-k need no fix of their own.
 4. laz-4300, once Guy writes "accounts done": pypi.yml with ref v1.16.0 to TestPyPI, an install from there on the Mac and the PC, then PyPI (Guy presses Approve). Compare each upload with runs/p43/v1.16.0/src/dist.

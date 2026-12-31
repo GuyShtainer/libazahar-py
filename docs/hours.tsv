@@ -1216,3 +1216,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-31	PC jobs made independent of the Mac, Guy's yes to publish recorded	phase-56	main	opus	main	process	17:14	17:21	0.12	date
 2026-12-31	second legal audit of 1.18.0	phase-56	a0771706306677d81	opus	review	process	17:13	17:22	0.16	transcript
 2026-12-31	audit recorded, publish job started, short save	phase-56	main	opus	main	process	17:22	17:22	0.08	date
+2026-12-31	PC install: two skipped tests run, rest of the steps; lazpy.15 Linux job restarted	phase-56	main	opus	main	build	17:42	17:47	0.10	date
