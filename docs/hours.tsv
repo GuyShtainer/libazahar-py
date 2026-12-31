@@ -1178,3 +1178,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-31	x64 check of patch 0074	phase-57	a2d400d39ebb7b31f	sonnet	build	build	01:45	03:47	2.04	notice, 7328 s
 2026-12-31	GPU load figure: words and pixels, lane L	phase-58	a0004dcc079c707c2	sonnet	build	build	03:19	03:49	0.50	notice, 1808 s
 2026-12-31	unset state values found, clean-up fixed, two briefs, records	phase-57	main	opus	main	process	03:47	03:50	0.08	date
+2026-12-31	as-built review of the drawing patches	phase-58	aee5e04f3d4b0cf8e	opus	review	process	03:50	04:00	0.15	notice, 546 s

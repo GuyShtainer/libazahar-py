@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-31 03:50 (main loop; NIGHT MODE since 2026-12-30 23:44: Guy sleeps, ask nothing). 1.17.0 is held: the legal audit refused private text in the records on its public branch. The Mac and the PC may be used; on the PC other projects take D:/lazpy/p8/pc.lock too, our runs in its Linux stay under 3 GB one at a time.
+As of: 2026-12-31 03:59 (main loop; NIGHT MODE since 2026-12-30 23:44: Guy sleeps, ask nothing). 1.17.0 is held: the legal audit refused private text in the records on its public branch. The Mac and the PC may be used; on the PC other projects take D:/lazpy/p8/pc.lock too, our runs in its Linux stay under 3 GB one at a time.
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder.
 
 ## Running now
@@ -11,7 +11,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 | laz-5400: release 1.17.0, held. The clean branch is ready and tested on the Mac (runs/p54/clean/repo, fb305035, 127 commits; backup before.bundle). The PC trial install of the old HEAD ended with only the known failure, which the clean branch fixes. NOTHING is pushed until Guy answers (Waiting on Guy) | Mac | main | Guy has answered |
 | laz-4300: the audit is clean, the upload is granted (TestPyPI, then PyPI), GitHub's two environments exist, main with pypi.yml is pushed. Waits for Guy's accounts; then the runs with ref v1.16.0 | GitHub | main | both uploads are checked |
 | laz-6000 lane C, last part: time by function (patch 0078, host calls, x64 and arm64), on the finished keyboard and SD card core; brief runs/p60/briefs/H.md, tree runs/p60/devcore-c | Mac, then PC, branch 60-c | a010fb9892ba60ce3 | runs/p60/report-h.md is written |
-| laz-5800: the one as-built review of 0070 to 0073 and 0075 (58-k at 9e9cff18, not to be changed meanwhile); brief runs/p58/briefs/R2.md | Mac, reads only | aee5e04f3d4b0cf8e | runs/p58/review-asbuilt.md is written |
+| laz-5800: the fixes of the as-built review (GO after changes, no blocker), G1 to G4 and T1 to T7 again; brief runs/p58/briefs/F.md | Mac, branch 58-k | ae5ad09ea42ea0f86 | runs/p58/report-f.md is written |
 
 ## Next steps, in order
 2. laz-5400, after Guy's yes: put the clean branch in rel54 and on GitHub in place of the old one, core-win64, core-linux, host-bin and the Mac core again from it (runs/p54/rel, new p1), stage, pre.sh, chain.sh (word-publish.held back to word-publish), a re-check of runs/p54/audit.md, publish; then after-public.sh, gh-install.sh, published.py, main, 54-int, and the leak fix (5ce47e82, already in 57-l1 and 60-a) into 57-j, 58-g, 58-v, 60-b, 60-c and 60-t.
@@ -20,7 +20,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 5. laz-4300: the accounts, then TestPyPI, an install from there on the Mac and the PC, then PyPI (Guy presses Approve). Each upload is compared member by member with runs/p43/v1.16.0/src/dist.
 6. laz-6000: plan runs/p60/phase-60.md. Lane A (screens into your buffer, real speed) is done and read by main: 60-a at 3fcc244d, joins with 58-g and 60-b after 1.18.0; then run `test_max_4_allows_four_and_max_5_or_env_9_is_exit_2` again on a quiet Windows PC (the memory guard refused it, 5.3 GB free of 5.6 needed). 0076, 0077 and 0079 are done (60-c at 9f7206b2, runs/p60/report-c.md; its interface is frozen); open there: Linux, the faults on Windows. After 0078: lane B (Python) from plan section 8.
 7. laz-500: branch 58-g (09e7916b, texture changes per frame in `speed`) is done, read by main and green on Windows and Linux; it joins with 60-a after 1.18.0. Its guide text names 1.18.0 as the older version. Mac: fast suite not run yet. Branch 60-b on top of it: a waiting Emulator says so (done, 202bf2f3).
-8. laz-5800: lane K part 1 is done and read by main (36cab073, runs/p58/report-k.md; the count costs 27 to 29 % of the old one, scenes 1.14 to 1.19 times slower, limit 1.25). Lane L is done (58-k at 9e9cff18, runs/p58/report-l.md). After the review: its fixes, R2 again on a quiet Mac, R1 and R3 once on the final core, R5, the PC cores (runs/p58/phase-58.md section 12).
+8. laz-5800: lane K part 1 is done and read by main (36cab073, runs/p58/report-k.md; the count costs 27 to 29 % of the old one, scenes 1.14 to 1.19 times slower, limit 1.25). Lane L is done (58-k at 9e9cff18, runs/p58/report-l.md). Reviewed (runs/p58/review-asbuilt.md); its fixes run. Then 0080 is merged in, R2 again on a quiet Mac, R1 and R3 once on the final core, R5, the PC cores (runs/p58/phase-58.md section 12).
 
 ## Waiting on Guy (only what blocks a step above)
 - laz-5400: may the public branch release-1.17.0 be replaced by its clean version (forced push), and will he ask GitHub Support to remove the old commits? They hold private notes about a user project's ask (runs/p54/audit.md, B1), words only, not in main or any release. Recommended: yes to both. It holds back 1.17.0.
