@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-31 17:12 (main loop). 1.17.0 is public and closed; main on GitHub is 12b28957. 1.18.0 (f02b5c28) is staged and in its last checks; publishing waits for Guy (auto mode refused it).
+As of: 2026-12-31 17:12 (main loop). 1.17.0 is public and closed; main on GitHub is 12b28957. 1.18.0 (f02b5c28) is staged and in its last checks; Guy said yes (card, 17:18): publish when all pass: audit.ok = pre.ok once the audit says SHIPPABLE, then `bash runs/p56/rel/final.sh`; after it is public delete release-1.18.0 on GitHub (his yes).
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder.
 
 ## Running now
@@ -20,10 +20,8 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 6. laz-6100 (4-not-started/6100): one of our 3DS ports asks for a stick path in live, a pad profile and a measure of smooth motion. Plan it after the lazpy.15 release.
 
 ## Waiting on Guy (only what blocks a step above)
-- 1.18.0: his yes to publish it (asked on a card); auto mode refused the publishing command. Then final.sh in runs/p56/rel, once ci.ok, install.ok and audit.ok name f02b5c28.
 - PyPI and TestPyPI: his two accounts with a pending publisher each (steps given in the chat 2026-12-30; plan docs/plans/phase-43.md section 4). Holds back only step 4.
 - Blocks nothing: the old commits of 1.17.0 can still be found on GitHub, also through seven old Actions runs. Two steps in runs/p54/audit-2.md section 5: his request to GitHub Support, and his word to delete those runs.
-- Blocks nothing: may the branch release-1.17.0 be deleted on GitHub (its commits are in main and the tag)? Ask it on 1.18.0's publish card.
 
 ## Pointers
 - Items: 5600, 5700, 5800, 6000, 500 and 4300 beside this file; the four small core parts left out are in 4-not-started/2590.
