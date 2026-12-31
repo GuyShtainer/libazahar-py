@@ -71,3 +71,4 @@ Each feature has its test plan met, on Mac, Windows and Linux, and is in a publi
 - 2026-12-31 19:54 Lesson: hand a core to the tests under the name azahar_lazpy_libretro.*; under another name the live tests skip or take it for the stock core.
 - 2026-12-31 19:55 For the 1.19.0 release: the state saved by the published 1.18.0 on Windows is made (PC D:/lazpy/p60/fixture-v1.18.0, runs/p60/rel/pc-fix); the Mac one (runs/release-fixtures/v1.18.0) was made with the very core that was published (sha256 cfed7c02...).
 - 2026-12-31 20:13 live2.sh, state files on the joined tree with the core rightly named: 9 passed in 18 s; test_s3_states_cross_lazpy6_and_lazpy7 did not run (LAZ_CORE_OLD6 not set; gates-mac.sh sets it). So the failures of 19:53 came from the core's file name.
+- 2026-12-31 20:14 release-1.19.0: 1.18.0's published texts joined, three lazpy.12 mentions corrected, check.sh BAD=0, version commit b6dbde88. The Mac release build and its tests are started.
