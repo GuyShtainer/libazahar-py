@@ -24,7 +24,6 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 - The measuring app measure2: his yes at the guard window for n2 and for o1. The guard is in unattended mode, which asks nothing, so that mode is off for the sitting. Give him checked steps (skill RealSteps). Holds back only step 4.
 - PyPI and TestPyPI: his two accounts with a pending publisher each (steps given in the chat 2026-12-30; plan docs/plans/phase-43.md section 4). Holds back only step 5.
 - The history was tidied before the release.
-- Progress page not republished since 2026-12-31 18:25: the publish was refused for want of his approval. docs/progress.html is current. Blocks nothing.
 
 ## Pointers
 - Items: 5600, 6100 and 500 beside this file; 4300 is in 3-waiting-on-guy; 5700, 5800 and 6000 are closed (5-done); the four small core parts left out are in 4-not-started/2590.
