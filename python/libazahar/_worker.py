@@ -80,7 +80,10 @@ LAZPY10_OPTIONS = ("citra_lazpy_stay", "citra_lazpy_3dsx_memory", "citra_lazpy_n
 LAZPY11_OPTIONS = ("citra_lazpy_strict", times_key("sd"))
 
 
-LAZPY12_OPTIONS = tuple(times_key(name) for name in TIMES if name != "sd")
+LAZPY12_OPTIONS = tuple(times_key(name) for name in TIMES if name not in ("sd", "draw"))
+
+
+LAZPY14_OPTIONS = (times_key("draw"),)
 
 
 def _set_lazpy4_option(lib: ctypes.CDLL, key: str, value: str) -> None:
@@ -92,6 +95,8 @@ def _set_lazpy4_option(lib: ctypes.CDLL, key: str, value: str) -> None:
         since = "lazpy.11"
     if key in LAZPY12_OPTIONS:
         since = "lazpy.12"
+    if key in LAZPY14_OPTIONS:
+        since = "lazpy.14"
     try:
         _host.call(lib, "azh_set_option", _c_str(key), _c_str(value))
     except HostCallError as exc:

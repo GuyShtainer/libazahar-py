@@ -144,7 +144,7 @@ def test_p54_a_lazpy10_state_loads_on_lazpy11(name, lazpy_core, host_paths, work
 # Phase 56: a state written by lazpy.11 loads on lazpy.12, plain and with every word of times=. Beside the state in
 # LAZ_P55_STATES (default runs/p55/states; its README.md is the recipe): lazpy11.state (saved at frame 120), lazpy11.rgb
 # (both screens at frame 121), testapp.3dsx.
-P55_SETTINGS = {"plain": {}, "all-words": {"times": "sd,calls,cpu"}}
+P55_SETTINGS = {"plain": {}, "all-words": {"times": "sd,draw,calls,cpu"}}
 
 
 @pytest.mark.parametrize("name", P55_SETTINGS)

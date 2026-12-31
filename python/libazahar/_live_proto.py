@@ -55,7 +55,7 @@ def core_flags(text: str) -> str:
             return f"{flag} needs core lazpy.11 or newer"
     for name in TIMES:
         if times_key(name) in text:
-            return f"--times {name} needs core lazpy.12 or newer"
+            return f"--times {name} needs core lazpy.{14 if name == 'draw' else 12} or newer"
     for word, flag in (("home='hold'", "--home hold"), ("after_end='stay'", "--stay"), ("net=", "--net"),
                        ("app_memory=", "--app-memory")):
         text = text.replace(word, flag)

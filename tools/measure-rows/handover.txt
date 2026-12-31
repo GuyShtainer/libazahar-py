@@ -1,0 +1,4 @@
+# R5: a signal to core 1 and back, --limit 25, against the console
+m9.event.core0_core1_limit30	old268
+m9.event.core0_core1_limit30	new268
+m9.event.core0_core1_limit30	new804

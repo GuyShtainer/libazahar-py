@@ -17,7 +17,7 @@ Console limits and times (phase 54; each measures once, at boot, and leaves 32-b
 - `mix=F` (turns `draw=3d` on): after frame F a draw of 200,000 triangles is sent and, without waiting, a 64 KB file is written. The word `mix` holds 1 while the draw runs, 2 while the write does.
 
 Phase 56 (word lists: the enums of `source/pixels.c`, `cycles.c` and `handover.c`):
-- `pixels=1` (for the drawing times, which this release does not have): at boot, one frame per scene of known covered area, each scene's drawing time in ticks and, for one or two triangles, the pixels drawn; and the ticks of a 4 KB cache clean.
+- `pixels=1`: at boot, one frame per scene of known covered area, each scene's drawing time in ticks and, for one or two triangles, the pixels drawn; and the ticks of a 4 KB cache clean.
 - `bigdraw=1|2`: every frame one draw of 20,000 triangles, or 100 draws of 1,000 through a shader of 100 instructions (instead of the 2D or 3D scene).
 - `cycles=1`: at boot, the ticks of seven loops in assembly (chained and apart MUL and VMLA, loads in a chain, a free LightLock, a wait across a loop's edge), then 2,000,000 passes of the chained MUL.
 - `handover=1`: at boot, the ticks of GetSystemTick, SleepThread(0), SignalEvent and WaitSynchronization, of 200 round trips with a thread on core 0 and on core 1 (limit 30), and of a sleep of 100 ms.

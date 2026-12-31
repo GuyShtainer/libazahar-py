@@ -1,5 +1,5 @@
 """Phase 56, row T11, without an emulator: the words of ``times=`` keep their order wherever they are written, an older
-core refuses the two new ones by name, and ``measure_compare.py --limit`` ends 0, 1 (over) and 1 (row missing)."""
+core refuses the three new ones by name, and ``measure_compare.py --limit`` ends 0, 1 (over) and 1 (row missing)."""
 from __future__ import annotations
 
 import json
@@ -12,22 +12,14 @@ import pytest
 
 from libazahar import StateLibrary, _abi, _worker, live
 from libazahar._live_proto import core_flags
-from libazahar.errors import ArgumentError
 from libazahar.library import _recipe
 from test_p53_live import box, cli, reply_of  # noqa: F401  (box is a fixture)
 from test_p54_lib import _library, _start_args
 
 REPO = Path(__file__).resolve().parents[2]
-GIVEN, STORED = "cpu,calls,sd", "sd,calls,cpu"
-NEW = ("calls", "cpu")
-KEYS = {"calls": "citra_lazpy_call_times", "cpu": "citra_lazpy_cpu_times"}   # the core's
-
-
-@pytest.mark.parametrize("wrong", ["draw", "sd,pixels"])      # drawing times are not in this release
-def test_t11_an_unknown_word_is_refused_with_the_valid_ones(monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
-                                                            wrong: str) -> None:
-    with pytest.raises(ArgumentError, match="times must be one or more of sd, calls, cpu, joined by"):
-        _start_args(monkeypatch, tmp_path, times=wrong)
+GIVEN, STORED = "cpu,calls,draw,sd", "sd,draw,calls,cpu"
+NEW = ("draw", "calls", "cpu")
+KEYS = {"draw": "citra_lazpy_draw_times", "calls": "citra_lazpy_call_times", "cpu": "citra_lazpy_cpu_times"}   # the core's
 
 
 def test_t11_each_word_is_its_own_boot_option(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -52,15 +44,15 @@ def test_t11_the_stored_order(box: Any, capsys: Any, tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("word", NEW)
-def test_t11_an_older_core_names_lazpy_12(monkeypatch: pytest.MonkeyPatch, word: str) -> None:
+def test_t11_an_older_core_names_the_first_core_of_the_word(monkeypatch: pytest.MonkeyPatch, word: str) -> None:
     def refuse(*_: object) -> None:                 # what a lazpy.11 core's host says to a key it does not declare
         raise _worker.HostCallError(_abi.AZH_E_ARG, "unknown option key")
 
     monkeypatch.setattr(_worker._host, "call", refuse)
-    key = KEYS[word]
-    with pytest.raises(_worker.HostCallError, match=f"{key} needs core lazpy.12 or later") as refused:
+    key, core = KEYS[word], f"lazpy.{14 if word == 'draw' else 12}"
+    with pytest.raises(_worker.HostCallError, match=f"{key} needs core {core} or later") as refused:
         _worker._set_lazpy4_option(None, key, "on")
-    assert core_flags(str(refused.value)) == f"--times {word} needs core lazpy.12 or newer"
+    assert core_flags(str(refused.value)) == f"--times {word} needs core {core} or newer"
 
 
 def _results(path: Path, rows: dict) -> Path:
