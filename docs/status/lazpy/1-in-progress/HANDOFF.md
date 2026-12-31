@@ -1,18 +1,18 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-31 17:22 (main loop). 1.17.0 is public and closed; main on GitHub is 12b28957. 1.18.0 (f02b5c28) is staged, its legal audit is SHIPPABLE; Guy said yes (card, 17:18) to publish when all pass. He left at about 17:28 and the Mac may be offline: the tests run on the PC alone. FIRST on return: step 1.
+As of: 2026-12-31 18:16 (main loop). 1.17.0 is public and closed; main on GitHub is 12b28957. 1.18.0 is in its second round of checks at 82c8325a (a test-only fix after GitHub's Linux run failed on f02b5c28); Guy said yes (card, 17:18) to publish when all pass. He left at about 17:28 and the Mac may go offline. FIRST on return: step 1.
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5600: GitHub run test-linux 52988431228 (test-windows is green; the fresh installs on the Mac and the PC pass) | GitHub | main | the run is completed |
-| laz-5600: job bek3z7inp waits for GitHub, then publishes through final.sh (logs runs/p56/rel/collect.run, final.run) | Mac, needs the session and the net | main | it prints "final rc" or "STOP" |
+| laz-5600: legal re-check of the difference f02b5c28 to 82c8325a (addendum in runs/p56/audit-2.md) | rel56 | a0771706306677d81 | the report is written |
+| laz-5600: job b6a1yfqhf, chain.sh: GitHub's tests, both fresh installs, audit.ok, then publishing (log runs/p56/rel/round2.run) | Mac, PC, GitHub | main | it prints "chain rc" |
 | laz-6000: lazpy.15 on Linux (setup, core, tests), detached on the PC since 17:46 (D:/lazpy/p8/p60x-lin/detached.out, D:/lazpy/p60x/log/lin-*.log) | PC | main | DETACHED-RC is in the file |
 
 ## Next steps, in order
-1. laz-5600, publish 1.18.0 (f02b5c28, worktree rel56; Guy's yes is in runs/p56/rel/word-publish; audit.ok is written): read runs/p56/rel/final.run. If the job was cut off before publishing: `bash runs/p56/rel/collect-pc.sh p56-rest`, then `bash runs/p56/rel/final.sh`; if in the middle of it, look at the release page and the tag first. Then after-public.sh and the published texts as for 1.17.0 (`push.sh p3` also deletes release-1.18.0, which Guy allowed once it is public), and the progress page.
+1. laz-5600, publish 1.18.0 (82c8325a, worktree rel56; Guy's yes is in runs/p56/rel/word-publish): when the audit says SHIPPABLE for 82c8325a and e8b390ca..., `cp pre.ok audit.ok` in runs/p56/rel (chain.sh waits an hour for it after the tests). If the job was cut off before publishing: read D:/lazpy/p8/p56-clone/detached.out on the PC, then start `bash runs/p56/rel/chain.sh` again; if in the middle of publishing, look at the release page and the tag first. Then after-public.sh and the published texts as for 1.17.0 (`push.sh p3` also deletes release-1.18.0, which Guy allowed once it is public), and the progress page.
 2. laz-6000: read the detached job's result, find why `hot` total differs between Windows and the Mac, then 60-x (3ed3a965) into 60-c.
 3. The release after 1.18.0 = branch 60-c (1b9dbaca, version 15, ABI 18), green on the Mac (runs/p60/report-f.md). It already holds laz-5700 part 2, laz-5800 (58-k), laz-500 (58-g, 60-b) and the worker's leak fix, so 57-j and 58-k need no fix of their own.
 4. laz-4300, once Guy writes "accounts done": pypi.yml with ref v1.16.0 to TestPyPI, an install from there on the Mac and the PC, then PyPI (Guy presses Approve). Compare each upload with runs/p43/v1.16.0/src/dist.

@@ -56,3 +56,4 @@ none yet
 - Still running detached on the PC, after 1.18.0's run: max-4 and all of Linux (D:/lazpy/p8/p60x-det/detached.out, D:/lazpy/p60x/log/det-*.log). WSL under a WMI-started process is untried: if the Linux part failed for that, run it again over `pc`.
 - Open: the five `hot` counts equal the Mac's, `total` does not (Windows 70130022, Mac 50281122); find the cause before the release. test_state_set_live skips on Windows and Linux (Mac only).
 - 2026-12-31 17:47 lazpy.15 on the PC: max-4 on Windows 1 passed. The Linux parts of the 17:20 job never ran: MSYS2 rewrote /mnt/d/... into a Windows path, and the pipe in wsl.sh hid it as rc 0. Started again as p60x-lin (runs/p60/x/lin/rest.sh, MSYS2_ARG_CONV_EXCL='*', pipefail, stops at a failed part); wsl.exe does start under WMI.
+- 2026-12-31 18:16 when 60-c is joined with 1.18.0, take 82c8325a too: 60-c still holds the fixed 101.5 of test_p56_b_cycles.py, which fails on GitHub's Linux.
