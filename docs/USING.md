@@ -296,6 +296,7 @@ path @walk.txt                                            your own values
   `path walk.txt (120 frames, 1a2b3c4d)`; the eight characters change when a value changes. The recipe of a session
   holds the plain input records, so a replay does not need the file.
 - **Hold a direction for at least two frames** if the app thinks 30 times a second. It can miss a shorter one.
+- A breakpoint or watchpoint stop inside a path drops the return to the middle: the stick stays held.
 - The C-stick value in the guest is cut off, not rounded, and is not averaged over polls.
 - `stick_path(rows_or_file, start=1)` gives the `(frame, Circle)` and `(frame, CStick)` pairs of a path for
   `run(inputs=)`, only where a value changes, and the return to the middle.
@@ -3013,26 +3014,42 @@ For that there is `speed` (section 22) and a console.
 the picture before it was on, and how much the speed changed.
 
 ```python
-from libazahar import Emulator
+from libazahar import Circle, Emulator
 
 with Emulator("app.3dsx", "runs/smooth") as emu:
     emu.run(60)
+    emu.set_input(circle=Circle(32767, 0))
+    emu.run(30)                            # walk up to speed first, then look
     with emu.smooth(box=(0, 40, 400, 160), small=(184, 100, 32, 40)) as s:
-        emu.do("path circle 0 0 32767 0 30; circle 32767 0 120")
+        emu.run(120)
     print(s.result.jump, s.result.mean)
     print(s.result.check(limit=1.0, holds=0))
 ```
 
 `smooth(box, small=None, max_shift=16)` watches until `stop()` or the end of the `with` block. `s.result` can be read at
-any time. It works on New and Old 3DS alike. It is refused, as `record` is, with a picture factor other than 1 and in a
+any time. It is refused, as `record` is, with a picture factor other than 1 and in a
 `Wireless` link. When `record` runs too, both use the same picture of each frame.
 
-**Choosing the box.** `(x, y, width, height)` on the top screen, at least 32 x 24. Put it on what scrolls, and leave a
+**Choosing the box.** `(x, y, width, height)` on the top screen, at least 32 x 24. Take 280 x 140 or more, or the full
+width and at least 100 high. A smaller box says `cannot tell` more often: in made-up pictures 78 of 80 even walks passed
+with 400 x 160, 50 with 200 x 100 and 34 with 128 x 96. It can also miss a jerk: with 200 x 100, about 1 jerk in 70 of
+the near ground alone went unseen (13 of 900), and none of 700 in each larger box. Put it on what scrolls, and leave a
 still status bar out: with a still bar in the box about one tile in five is spoiled. `small` (at least 8 x 8) is a small
 thing inside the box, such as the character. It gets its own shift on the screen (0 when it stays in the middle), and
-its pixels are left out of the box. Draw it close around the character. The box has twelve tiles that outvote a wrong
-one; the small box is alone. In made-up pictures of a plain block over a moving background, up to 1 in 180 of its numbers
-was wrong, by several pixels. So read it over many rows, never from one. `jump` and `check` do not use it.
+its pixels are left out of the box. The box has twelve tiles that outvote a wrong one; the small box is alone, so it
+says None sooner, and it can still be wrong. In made-up pictures of a 32 x 40 thing over a moving background, the share
+of its numbers that was wrong by more than a pixel:
+
+| The thing, and the room round it in the small box | Wrong |
+|---|---|
+| plain, 4 pixels, moving on the screen | 1 in 293 |
+| plain, 8 pixels, staying | 1 in 139 |
+| patterned, 4 pixels, staying | 1 in 51 |
+| patterned, 8 pixels, moving on the screen | 1 in 21 |
+
+A character has a pattern. A thing that moves on the screen needs a few pixels of room round it: in a box its own size
+about one number in eleven was wrong as it wandered over the edge. So read it over many rows, never from one. `jump`
+and `check` do not use it.
 
 **The columns** of a row (`s.result.rows`):
 
@@ -3044,7 +3061,7 @@ was wrong, by several pixels. So read it over many rows, never from one. `jump` 
 | `spread` | the smallest and largest shift of the tiles: (least dx, most dx, least dy, most dy) |
 | `speed` | pixels a frame (x, y): a tile's shift divided by the frames the picture before was on |
 | `jump` | how much the speed changed, taken for each tile by itself, then the middle value. Near ground at 4 and far ground at 2, both steady, is 0 |
-| `small_dx`, `small_dy` | the shift of the small box, or None; a single row can be wrong (see above) |
+| `small_dx`, `small_dy` | the small box's shift, or None; one row can be wrong (see above) |
 | `why` | None, or why there is no number: `flat`, `repeats`, `cut`, `layers` |
 
 The result also has `jump` (the largest) with `jump_frame`, `mean` (pixels a frame), `holds` (how often the picture was
@@ -3058,19 +3075,22 @@ every picture is on for 2 frames and the holds do not differ.
 
 - `fail`: a jump over `limit` (pixels a frame), or, with `holds`, the longest and shortest hold of one stretch of motion
   differ by more than `holds`;
-- else `cannot tell`: more than one row in ten has no number, or nothing moved;
-- else `pass`.
+- else `cannot tell`: a row is a `cut` (another scene, or a step too large to tell: it could be the worst jerk of all;
+  half of the tiles that have a pattern, at least 4, are enough), or more than one row in ten has no number, or nothing
+  moved. The reason says which, from which frame, and what to do;
+- else `pass`. It names any rows without a number by their reason.
 
-Without `holds` the answer names them: `pass; held 1 to 3 frames`. A cut that our own `load_state`, `back` or `reset`
-made is shown in the rows and in `untold`, but does not count towards the one row in ten. The same holds for the cut
-after frames that ran unseen (a rewind point, a save's extra frames). Take `limit` from a good build:
-measure it, then allow a little more.
+Every answer names the rests (`rested 1 time, before frame 57`): a rest does not fail, so read this if a freeze is what
+you look for. It also names our own cuts, as a step across one is not judged. Without `holds` the answer names them:
+`pass; held 1 to 3 frames`. A cut that our own `load_state`, `back` or `reset` made is shown in the rows and in
+`untold`, but does not count. The same holds for the cut after frames that ran unseen (a rewind point, a save's extra
+frames). Take `limit` from a good build: measure it, then allow a little more.
 
 | Case | What you get |
 |---|---|
 | Fewer than 4 tiles with anything to match | `flat`, no number |
-| A pattern that repeats within the search range | `repeats`, no number |
-| Another scene, or a shift too large to tell | `cut`, no number; the next row starts anew |
+| A pattern that repeats within the search range | `repeats`, no number. A step of one whole period cannot be seen |
+| Another scene, or a shift too large to tell, in half the tiles or more | `cut`, no number; the next row starts anew |
 | Some tiles stand still while others move | `layers`, no number; choose a smaller box |
 | Something that moves through the box | outvoted while it covers less than half of the told tiles |
 | `load_state`, `back`, `reset` in the middle | `cut`; the list goes on |
@@ -3079,23 +3099,32 @@ measure it, then allow a little more.
 
 - A shift is told up to one pixel less than `max_shift` (16, at most 32), and less than half a tile. A picture held for
   8 frames needs more than 16.
-- A shift is told to a quarter pixel. An even walk can show a jump of 0.25 from that, so do not ask for `limit=0`.
-- Motion slower than 1/8 pixel a frame counts as rest. After 20 held frames the picture rests: the start after it is not
-  a jump.
+- A shift is told to a quarter pixel on each axis. An even walk can show a jump of up to 0.36 from that: do not ask
+  for a limit under 0.5.
+- Motion drawn between pixels that is slower than 1/8 pixel a frame is told as 0: the answer is then `cannot tell`,
+  `nothing moved`. After 20 held frames the picture rests: the start after it is not a jump.
+- A turn, a start, or a stop of under 20 frames is a jump, however even. Judge one straight walk at a time.
+- At whole pixels a slow walk or a ramp has uneven holds by nature: `holds=0` then says `fail`.
+- A layer that covers under half of the box is outvoted and not judged at all, such as near ground in the lowest third
+  of a 3D view. Judge each layer with a box of its own.
 - The first picture, and the one after a load or a rest, has no speed and is not in `holds`.
 - **Fast 3D motion is unproven.** The matcher looks for a flat shift: a picture that turns or zooms may be `cannot tell`.
 - Hold a direction for at least two frames if the app thinks 30 times a second. It can miss a shorter one.
+- Only the green of each pixel is compared: motion in red or blue alone counts as held.
+- The last picture's hold is never told, so a film that ends in a freeze does not show it.
+- Every row is kept until `stop`, about 540 bytes each.
 
-**A recording.** `python -m libazahar smooth FILE.png --box X,Y,W,H [--small ...] [--limit L] [--holds N] [--json]` reads
-an animated PNG that `record` wrote, with no emulator. With `--limit` it exits 0 for pass and 1 for fail or cannot
-tell. Of a film of both screens the upper one is used. A bottom-only film and side by side stereo are refused. A
-recording with `every` over 1 cannot show shorter holds, and a load during a recording cannot be seen in the file.
+**A recording.** `python -m libazahar smooth FILE.png --box X,Y,W,H` reads an animated PNG that `record` wrote, with no
+emulator; it also takes `--small`, `--max-shift N`, `--limit L`, `--holds N` and `--json`. With `--limit` it exits 0 for
+pass and 1 for fail or cannot tell. Of a film of both screens the upper one is used. A bottom-only film and side by side
+stereo are refused. A recording with `every` over 1 cannot show shorter holds, and a load during a recording cannot be
+seen in the file.
 
 **A live session** (protocol 18):
 
 ```
 python -m libazahar live smooth s1 --box 0,40,400,160 --small 184,100,32,40
-python -m libazahar live do s1 "path circle 0 0 32767 0 30; circle 32767 0 120"
+python -m libazahar live do s1 "circle 32767 0 120"
 python -m libazahar live smooth s1 stop --limit 1 --holds 0
 ```
 

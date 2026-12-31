@@ -76,6 +76,83 @@ def test_thirty_pictures_with_an_animated_tile_are_held_two():
     assert result.check(limit=1.0, holds=0).answer == "pass"
 
 
+CUT_16 = "another scene, or a step too large to tell (at most 15 pixels here)"
+OWN = "not judged at a load, a reset or unseen frames ({}, first at frame {})"
+
+
+def test_one_cut_that_is_not_our_own_is_cannot_tell_and_a_told_jump_still_fails():
+    """B1: an 18 pixel step in an even walk may be the worst jerk of all."""
+    stepped = analyse(walk([4 * k + (14 if k >= 30 else 0) - 500 for k in range(60)]))
+    assert stepped.untold == {"cut": 1} and stepped.jump == 0
+    assert stepped.check(limit=1.0, holds=0) == ("cannot tell", (f"frame 31: {CUT_16}: raise max_shift",))
+    also = analyse(walk([4 * k + (14 if k >= 30 else 0) + (6 if k >= 45 else 0) - 500 for k in range(60)]))
+    assert also.check(limit=1.0).answer == "fail"
+
+    # one row of another reason is let through, and named
+    where = [(4 * k, 4 * k, 4 * k) for k in range(30)]
+    where[15] = (4 * 14, 4 * 15, 4 * 15)                       # the top third stands for one picture
+    named = analyse([picture(rows=rows) for rows in where])
+    assert named.untold == {"layers": 1} and "no number for: layers 1" in named.check(limit=20).reasons
+    assert named.check(limit=20).answer == "pass"
+
+
+@pytest.mark.parametrize("name", ["far ground", "half", "still tile"])
+def test_a_jerk_of_most_of_the_box_is_not_hidden_by_the_tiles_that_are_told(name):
+    """Tiles that lost the picture have no number: the few others must not speak for them, nor say it is held."""
+    def film(jerk):
+        shown = []
+        for k in range(24):
+            near = 4 * k + (jerk if k >= 12 else 0) - 200
+            if name == "far ground":                            # 4 far tiles even at 3, 8 near ones jerk
+                shown.append(picture(rows=(3 * k - 200, near, near)))
+            elif name == "still tile":                          # 1.5 pixels a frame would pass as held 1 to 2
+                near = 3 * k // 2 + (jerk if k >= 12 else 0) - 200
+                shown.append(picture(near, patches=[(0, 40, 100, 53, 7)]))
+            else:                                               # 6 of 12: the left half stays even
+                far, moved = picture(3 * k - 200), bytearray(picture(near))
+                for line in range(H):
+                    moved[line * W * 4:line * W * 4 + W * 2] = far[line * W * 4:line * W * 4 + W * 2]
+                shown.append(bytes(moved))
+        return analyse(shown)
+
+    jerked = film(30)
+    assert jerked.untold == {"cut": 1}
+    assert jerked.check(limit=1.0).answer == "cannot tell"
+    assert jerked.check(limit=1.0).reasons[0].startswith("frame 13: another scene, or a step too large to tell")
+    even = film(0)
+    assert even.untold == {} and even.check(limit=1.0).answer == "pass"
+
+
+def test_nothing_moved_is_cannot_tell():
+    """S1: a still picture that shimmers or fades gives rows, all of them with no shift."""
+    green = picture()[1::4]
+    noise = random.Random(3)
+    shimmer = [rgba(bytes(value + noise.randrange(-3, 4) if 30 < value < 220 else value for value in green))
+               for _ in range(6)]
+    fade = [rgba(bytes(value * (50 - k) // 50 for value in green)) for k in range(6)]
+    for shown in (shimmer, fade):
+        result = analyse(shown)
+        assert result.jump == 0 and result.mean == 0
+        assert result.check(limit=1.0).answer == "cannot tell" and result.check(limit=1.0).reasons[0] == "nothing moved"
+
+
+def test_the_small_box_says_none_at_a_worse_fit_than_a_tile_does():
+    """S5: most of the small box's lines moved 3, the top 8 of 48 are something else: a doubtful fit."""
+    hero = (180, 100, 40, 48)
+    shown = []
+    for k in (0, 1):
+        data = bytearray(picture(3 * k))
+        other = picture(-300 - 90 * k, y=100)
+        for line in range(100, 108):
+            a, b = (line * W + 180) * 4, (line * W + 220) * 4
+            data[a:b] = other[a:b]
+        shown.append(bytes(data))
+    row = analyse(shown, small=hero).rows[0]
+    assert row.dx == 3.0 and row.small_dx is None
+    old = [_smooth._Tile(180, 100, 220, 148, None).profiles(p[1::4])[0] for p in shown]
+    assert _smooth._match_axis(*old, 16)[0] is not None and _smooth.SMALL_CUT_LIMIT == 0.2
+
+
 def test_a_jump_a_stop_and_a_late_picture_and_both_limits():
     jumped = analyse(walk([2 * k + (6 if k >= 8 else 0) for k in range(14)]))
     assert (jumped.jump, jumped.jump_frame) == (6.0, 9)        # picture 9 is the first six pixels further
@@ -97,7 +174,13 @@ def test_a_rest_is_neither_a_jump_nor_a_hold():
     where = [4 * k for k in range(8)] + [28] * 25 + [28 + 8 * k for k in range(1, 8)]
     result = analyse(walk(where))
     assert [row.held for row in result.rows if row.rested] == [26]
-    assert result.jump == 0 and result.holds == {1: 12} and result.check(limit=0.5, holds=0).answer == "pass"
+    assert result.jump == 0 and result.holds == {1: 12}
+    frame = next(row.frame for row in result.rows if row.rested)
+    named = f"rested 1 time, before frame {frame}"              # S2: every answer names the rests
+    assert result.check(limit=0.5, holds=0) == ("pass", (named,))
+    assert result.check(limit=0.5).reasons == ("held 1 to 1 frames", named)
+    jumped = result._replace(rows=tuple(row._replace(jump=9.0) for row in result.rows))
+    assert jumped.check(limit=0.5).answer == "fail" and jumped.check(limit=0.5).reasons[-1] == named
 
 
 def test_a_load_a_gap_another_scene_and_a_long_shift_are_cuts():
@@ -117,7 +200,9 @@ def test_a_load_a_gap_another_scene_and_a_long_shift_are_cuts():
     result = analysis.result
     assert [row.frame for row in result.rows if row.why == "cut"] == [5, 40, 52, 63]
     assert all(row.jump is None and row.dx is None for row in result.rows if row.why == "cut")
-    assert result.jump == 0 and result.untold == {"cut": 4} and result.check(limit=0.5).answer == "pass"
+    assert result.jump == 0 and result.untold == {"cut": 4}
+    assert result.check(limit=0.5) == ("cannot tell", (f"frame 52: {CUT_16} (2 such rows): raise max_shift",
+                                                       "held 1 to 1 frames", OWN.format(2, 5)))
     assert analyse(walk([3, 6])).check(limit=1.0).answer == "cannot tell"
 
 
@@ -135,8 +220,8 @@ def test_a_cut_of_our_own_load_does_not_count_and_one_in_the_pictures_does():
 
     loaded, seen = film(True), film(False)
     assert loaded.untold == seen.untold == {"cut": 1} and len(loaded.rows) == len(seen.rows) == 9
-    assert loaded.check(limit=0.5) == ("pass", ("held 1 to 1 frames",))
-    assert seen.check(limit=0.5).answer == "cannot tell" and "1 of 9 rows" in str(seen.check(limit=0.5))
+    assert loaded.check(limit=0.5) == ("pass", ("held 1 to 1 frames", OWN.format(1, 6)))
+    assert seen.check(limit=0.5).answer == "cannot tell" and "frame 6: another scene" in str(seen.check(limit=0.5))
 
 
 def test_a_cut_of_frames_that_ran_unseen_does_not_count():
@@ -148,7 +233,7 @@ def test_a_cut_of_frames_that_ran_unseen_does_not_count():
         analysis.feed(frame, picture(-200 + 3 * frame, y=60))
     result = analysis.result
     assert result.untold == {"cut": 1} and len(result.rows) == 9
-    assert result.check(limit=0.5) == ("pass", ("held 1 to 1 frames",))
+    assert result.check(limit=0.5) == ("pass", ("held 1 to 1 frames", OWN.format(1, 9)))
 
     only_cuts = _smooth.Analysis(BOX)
     for frame in range(1, 40, 2):
@@ -170,6 +255,8 @@ def test_a_still_bar_in_the_box_is_no_jump():
 def test_flat_repeats_and_layers_have_no_number():
     flat = analyse([rgba(bytes((shade,)) * (W * H)) for shade in (40, 90, 140)])
     assert flat.untold == {"flat": 2} and all(row.dx is None and row.speed is None for row in flat.rows)
+    why = "2 of 2 rows have no number, most are flat: put the box on something with a pattern"
+    assert flat.check(limit=1.0).reasons[0] == why               # S9: the reason, and what to do
 
     stripes = [rgba(bytes(200 if (x - 2 * k) % 8 < 4 else 30 for x in range(W)) * H) for k in range(4)]
     assert set(analyse(stripes).untold) == {"repeats"}
@@ -178,6 +265,21 @@ def test_flat_repeats_and_layers_have_no_number():
     assert layers.untold == {"layers": len(layers.rows)} and layers.jump is None
     assert layers.rows[1].groups == ((4, (0.0, 0.0)), (8, (4.0, 0.0)))
     assert layers.check(limit=1.0).answer == "cannot tell"
+    assert "most are layers: choose a smaller box" in str(layers.check(limit=1.0))
+    far = walk([20 * k - 200 for k in range(6)])                # every step is over the search
+    assert "raise max_shift" in str(analyse(far).check(limit=1.0))
+    wide = _smooth.Analysis(BOX, max_shift=32)
+    small = _smooth.Analysis((0, 40, 64, 48))
+    for frame, shown in enumerate(walk([40 * k - 200 for k in range(6)]), 1):
+        wide.feed(frame, shown)
+        small.feed(frame, shown)
+    assert "31 pixels sideways or 25 up and down here) (5 such rows): use a larger box" in str(wide.result.check(1.0))
+    assert "at most 7 pixels here" in str(small.result.check(limit=1.0))
+    assert "use a larger box" in str(small.result.check(limit=1.0))
+    big = _smooth.Analysis((0, 0, 400, 240), max_shift=32)
+    for frame, shown in enumerate(walk([40 * k - 200 for k in range(6)]), 1):
+        big.feed(frame, shown)
+    assert "at most 31 pixels here) (5 such rows): judge one scene at a time" in str(big.result.check(limit=1.0))
 
 
 def test_something_passing_is_outvoted_and_the_small_box_has_its_own_shift():
@@ -253,6 +355,17 @@ def test_a_recording_gives_the_live_rows_and_the_command_judges_it(tmp_path, cap
     old = film(tmp_path / "old.png", walk([4 * k for k in range(6)]), every=None)
     assert _smooth.analyse_file(old, BOX).every is None
     assert smooth_cli(old, "--box", box) == 0 and "does not say" in capsys.readouterr().out
+
+
+def test_a_recording_can_be_searched_further(tmp_path, capsys):
+    """S8: max_shift for a film, as the live verb has it."""
+    path = film(tmp_path / "far.png", walk([20 * k - 200 for k in range(12)]))
+    assert _smooth.analyse_file(path, BOX).untold == {"cut": 11}
+    assert [row.dx for row in _smooth.analyse_file(path, BOX, max_shift=32).rows] == [20.0] * 11
+    box = "0,40,400,160"
+    assert smooth_cli(path, "--box", box, "--limit", "1") == 1
+    assert smooth_cli(path, "--box", box, "--limit", "1", "--max-shift", "32") == 0
+    assert smooth_cli(path, "--box", box, "--max-shift", "33") == 2 and "max_shift" in capsys.readouterr().err
 
 
 def chunk(kind, body):
