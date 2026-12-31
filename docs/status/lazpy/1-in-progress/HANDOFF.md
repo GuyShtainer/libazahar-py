@@ -1,14 +1,14 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-31 13:56 (main loop). Guy wrote "Continue libazahar-py" at 13:40, so work goes on. 1.17.0 is ready and still held: he answered a card with "Publish when passed": a background script lifts the hold and publishes once the PC install passes.
+As of: 2026-12-31 14:46 (main loop). Guy wrote "Continue libazahar-py" at 13:40, so work goes on. 1.17.0 is ready and still held: he answered a card with "Publish when passed": a background script lifts the hold and publishes once the PC install passes.
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-5400: fresh installs of 1.17.0 at f46ddc01, Mac and PC (runs/p54/rel/installs.run); they publish nothing | Mac + PC | main | both lines of install.ok name f46ddc01 |
-| laz-6000: lazpy.15 on Windows and Linux (runs/p60/briefs/X.md, report runs/p60/report-x64.md); waits for the installs to leave the PC | 60-x | a368ea1583e8f8933 | the report is written |
+| laz-6000: lazpy.15 on Windows and Linux (runs/p60/briefs/X.md, report runs/p60/report-x64.md); waits for runs/p54/rel/pc-free | 60-x | a368ea1583e8f8933 | the report is written |
 
 ## Next steps, in order
 1. laz-5400, publish 1.17.0. In runs/p54/rel: rename word-publish.held and audit.ok.held back without `.held` (audit.ok must equal pre.ok, f46ddc01), then `chain.sh` in the background: it reads the two GitHub runs (both green, read 13:41), installs on the Mac and the PC (PC 35 to 50 minutes) and final.sh publishes. Any new commit or staging voids the legal audit (runs/p54/audit-2.md).
