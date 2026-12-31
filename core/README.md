@@ -81,6 +81,7 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0074-lazpy-past.patch` | counting for going backwards (`lazpy_past_set` / `lazpy_past_read`, off by default): breakpoints and watched accesses are counted and noted, the run stops at the N-th hit or at a time slice; slices of every core are numbered; needs the JIT and `citra_lazpy_exact_watch`; no new field in a state |
 | `0076-keyboard-answers.patch` | scripted answers for the software keyboard (`lazpy_keyboard_answer` / `lazpy_keyboard_rows` / `lazpy_keyboard_used`): up to 64 wait in line; a refused answer leaves the keyboard open with nothing pressed; with none given the keyboard is as before |
 | `0077-sd-card-failures.patch` | SD card failures on request (`lazpy_sd_fault` / `lazpy_sd_fault_left`): full, a write failing half way, locked, out; SD archives and their files only; the result codes are guesses |
+| `0078-lazpy-hot.patch` | time by function (`lazpy_hot` / `lazpy_hot_read`): every guest tick handed to the clock is booked to the block of code, thread and processor core that used it, by a probe at each block's start that only reads the cycle counters; off, no block has a probe |
 | `0079-net-off-accept.patch` | with the network off, `accept` refuses as the other socket calls do |
 
 The numbers 0024, 0033, 0036, 0052, 0062, 0063 and 0068 are unused, on purpose: no patch is missing.

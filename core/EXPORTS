@@ -60,3 +60,5 @@ old lazpy_net_state
 0076 lazpy_keyboard_used
 0077 lazpy_sd_fault
 0077 lazpy_sd_fault_left
+0078 lazpy_hot
+0078 lazpy_hot_read
