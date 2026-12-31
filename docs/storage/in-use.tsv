@@ -125,3 +125,4 @@ runs/p54/rel	laz-5400: release scripts and logs of 1.17.0	2026-12-31	1.18.0's sc
 .claude/worktrees/60-c	laz-6000: keyboard answers and card failures	2026-12-31	60-c is merged
 runs/p58/devcore-58k	laz-5800: dev core of lane K	2026-12-31	lazpy.14 is released
 runs/p60/devcore-c	laz-6000: dev cores of lane C	2026-12-31	lazpy.15 is released
+runs/p57/devcore-u	laz-5700: dev core with patch 0080	2026-12-31	lazpy.13 is released
