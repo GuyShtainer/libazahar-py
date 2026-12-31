@@ -23,6 +23,7 @@ enum {
     PX_BIG_DRAWS = 100,       // bigdraw=2, 3 and 7: 100 draws of the first PX_SMALL triangles
     PX_CMD_BYTES = 0x80000,
     PX_CLEAR = 0x202020FF,
+    PX_IMM_LEG = 100,         // bigdraw=8: the legs of the triangle sent vertex by vertex: 5,000 pixels
 };
 
 // The order is the order of the words. No test reads them: the drawing times they measured are not in this release.
@@ -331,7 +332,7 @@ void pixels_run(void)
 
 int bigdraw_init(uint32_t kind)
 {
-    assert(kind >= 1 && kind <= 7);
+    assert(kind >= 1 && kind <= 8);
     g_big_kind = kind;
     g_big_frames = 0;
     if (up() != 0) {
@@ -344,6 +345,24 @@ int bigdraw_init(uint32_t kind)
     return 0;
 }
 
+// One triangle sent vertex by vertex, position and colour in turn: the host cannot count its pixels.
+static void immediate_triangle(void)
+{
+    vertex v[3];
+    triangle(v, 0.0f, 0.0f, PX_IMM_LEG, PX_IMM_LEG);
+    C3D_AttrInfo *attr = C3D_GetAttrInfo();
+    AttrInfo_Init(attr);
+    AttrInfo_AddLoader(attr, 0, GPU_FLOAT, 3);
+    AttrInfo_AddLoader(attr, 1, GPU_FLOAT, 4);
+    C3D_ImmDrawBegin(GPU_TRIANGLES);
+    for (int i = 0; i < 3; i++) {
+        C3D_ImmSendAttrib(v[i].x, v[i].y, v[i].z, 1.0f);
+        C3D_ImmSendAttrib(0.2f, 0.8f, 0.4f, 1.0f);
+    }
+    C3D_ImmDrawEnd();
+}
+
+// 8: one draw of PX_SMALL triangles, then immediate_triangle.
 // 1: one draw of PX_TRIS triangles, 8 instructions. 2: PX_BIG_DRAWS draws of PX_SMALL, 100 instructions. 3: the same
 // draws, 8 instructions. 4, 5, 6: as 1, 2, 3 with a matrix that turns a little each frame. 7: the draws of 2 and 3 in
 // turn in one list, the short shader first.
@@ -363,6 +382,10 @@ void bigdraw_frame(void)
     if (scene == 1) {
         use_buffers(PG_PLAIN, &projection, g_verts);
         C3D_DrawArrays(GPU_TRIANGLES, 0, 3 * PX_TRIS);
+    } else if (scene == 8) {
+        use_buffers(PG_PLAIN, &projection, g_verts);
+        C3D_DrawArrays(GPU_TRIANGLES, 0, 3 * PX_SMALL);
+        immediate_triangle();
     } else {
         for (int i = 0; i < PX_BIG_DRAWS; i++) {
             if (scene == 7) {

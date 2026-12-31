@@ -18,8 +18,9 @@ Console limits and times (phase 54; each measures once, at boot, and leaves 32-b
 
 Phase 56 (word lists: the enums of `source/pixels.c`, `cycles.c` and `handover.c`):
 - `pixels=1`: at boot, one frame per scene of known covered area, each scene's drawing time in ticks and, for one or two triangles, the pixels drawn; and the ticks of a 4 KB cache clean.
-- `bigdraw=1..7`: every frame a heavy drawing instead of the 2D or 3D scene. `1`: one draw of 20,000 triangles, 8 instructions a vertex. `2`: 100 draws of 1,000 through a shader of 100 instructions. `3`: the same draws, 8 instructions. `4`, `5`, `6`: as 1, 2, 3 with a matrix that turns each frame. `7`: the draws of 2 and 3 in turn in one command list, the short shader first.
+- `bigdraw=1..8`: every frame a heavy drawing instead of the 2D or 3D scene. `1`: one draw of 20,000 triangles, 8 instructions a vertex. `2`: 100 draws of 1,000 through a shader of 100 instructions. `3`: the same draws, 8 instructions. `4`, `5`, `6`: as 1, 2, 3 with a matrix that turns each frame. `7`: the draws of 2 and 3 in turn in one command list, the short shader first. `8`: one draw of 1,000 triangles (4,500 pixels), then one triangle sent vertex by vertex.
 - `cycles=1`: at boot, the ticks of seven loops in assembly (chained and apart MUL and VMLA, loads in a chain, a free LightLock, a wait across a loop's edge), then 2,000,000 passes of the chained MUL.
+- `cmdwords=1` (phase 58, `source/cmdwords.c`): at boot, a command list of 16 words that jumps after 6 words to a list of 12, so the GPU reads 18 words in 2 lists.
 - `handover=1`: at boot, the ticks of GetSystemTick, SleepThread(0), SignalEvent and WaitSynchronization, of 200 round trips with a thread on core 0 and on core 1 (limit 30), and of a sleep of 100 ms.
 
 ## control.txt

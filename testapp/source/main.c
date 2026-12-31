@@ -16,6 +16,7 @@
 #include "laz_limits.h"
 #include "origin.h"
 #include "pixels.h"
+#include "cmdwords.h"
 #include "record.h"
 #include "scene3d.h"
 #include "sdlog.h"
@@ -386,7 +387,7 @@ static void run_hooks(uint32_t f)
     }
 }
 
-// limits, core1, svcinfo, sdtime, wakes, gputime, pixels, cycles, handover: measured once, before the frame loop and before the scene is set up.
+// limits, core1, svcinfo, sdtime, wakes, gputime, pixels, cycles, handover, cmdwords: measured once, before the frame loop and before the scene is set up.
 static void run_measurements(void)
 {
     if (g_ctl.limits) {
@@ -406,6 +407,9 @@ static void run_measurements(void)
     }
     if (g_ctl.gputime) {
         gputime_run();
+    }
+    if (g_ctl.cmdwords) {
+        cmdwords_run();
     }
     if (g_ctl.pixels) {
         pixels_run();
