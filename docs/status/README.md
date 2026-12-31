@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-31 19:46
+asof: 2026-12-31 19:52
 ---
 # libazahar-py status: read this first
 
@@ -7,7 +7,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 
 ## Now
 - 1.18.0, with system call and processor times and the first part of backwards debugging, is public since 2026-12-31 for the Mac, Windows and Linux. The published files are being checked once more: an install from GitHub on the Mac and the PC, and GitHub's own two tests.
-- The version after that holds the rest of backwards debugging, the faster drawing times and the four features Guy chose. Its tests are done on Windows and Linux. 1.18.0 is joined into it, and the joined code is being tested on the Mac. Its release texts and scripts are being prepared.
+- The version after that holds the rest of backwards debugging, the faster drawing times and the four features Guy chose. Its tests are done on Windows and Linux. 1.18.0 is joined into it, and the joined code is being tested on the Mac. Its release branch is made, the release notes are drafted and the guide is corrected; its release scripts are being finished.
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
 
 ## Next
