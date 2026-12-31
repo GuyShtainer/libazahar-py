@@ -121,3 +121,7 @@ runs/p54	laz-5400: scripts, logs, cores and states of phase 54	2026-12-30	1.17.0
 .claude/worktrees/60-t	laz-6000: time per function, trial	2026-12-30	its verdict is recorded
 .claude/worktrees/rel54	laz-5400: the Mac release core of 1.17.0 and its build tree	2026-12-31	1.17.0 is public
 runs/p54/rel	laz-5400: release scripts and logs of 1.17.0	2026-12-31	1.18.0's scripts are copied from it
+.claude/worktrees/58-k	laz-5800: the faster drawing count, lane K	2026-12-31	58-k is merged
+.claude/worktrees/60-c	laz-6000: keyboard answers and card failures	2026-12-31	60-c is merged
+runs/p58/devcore-58k	laz-5800: dev core of lane K	2026-12-31	lazpy.14 is released
+runs/p60/devcore-c	laz-6000: dev cores of lane C	2026-12-31	lazpy.15 is released
