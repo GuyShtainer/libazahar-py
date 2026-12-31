@@ -123,13 +123,13 @@ def test_the_shift_is_the_apps_own_live_and_out_of_the_recording(scrolling, tmp_
     assert [pad[f] for f in walked] == [(units(a), units(b)) for a, b, _, _ in THUMBS]
 
     # the small box: the app's own box, which the C-stick moves over the scrolling background
-    # (it is one tile that nothing outvotes, so the guide allows a rare wrong row: one here, in both axes together)
+    # (one tile that nothing outvotes: it says None at a doubtful fit, so fewer numbers and none wrong on this walk)
     wrong = []
     for name, at in (("small_dx", 2), ("small_dy", 3)):
         told = [(getattr(row, name), step[at]) for row, step in zip(rows, steps) if getattr(row, name) is not None]
-        assert len(told) >= len(rows) // 2, (name, told)
+        assert len(told) >= len(rows) // 3, (name, told)
         wrong += [(name, shift, moved) for shift, moved in told if abs(shift - moved) > 0.5]
-    assert len(wrong) <= 1, wrong
+    assert wrong == []
     assert {step[2] > 0 for step in steps if step[2]} == {True, False}   # it went out and came back
 
 
