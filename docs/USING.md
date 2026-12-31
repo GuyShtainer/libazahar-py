@@ -3060,7 +3060,8 @@ every picture is on for 2 frames and the holds do not differ.
 - else `pass`.
 
 Without `holds` the answer names them: `pass; held 1 to 3 frames`. A cut that our own `load_state`, `back` or `reset`
-made is shown in the rows and in `untold`, but does not count towards the one row in ten. Take `limit` from a good build:
+made is shown in the rows and in `untold`, but does not count towards the one row in ten. The same holds for the cut
+after frames that ran unseen (a rewind point, a save's extra frames). Take `limit` from a good build:
 measure it, then allow a little more.
 
 | Case | What you get |
@@ -3096,7 +3097,7 @@ python -m libazahar live smooth s1 stop --limit 1 --holds 0
 ```
 
 `stop` gives the summary; `--limit` adds `check` (`answer` and `reasons`) and sets the exit code, 0 for pass and 1 for
-fail or cannot tell; `--json` adds every row. In Python: `session.smooth(box, small=..., max_shift=...)` and
+fail or cannot tell; `stop --json` gives every row too. In Python: `session.smooth(box, small=..., max_shift=...)` and
 `session.smooth_stop(limit=..., holds=..., rows=True)`. A session that ends with smooth on keeps nothing of it.
 
 ## 12. The Gen3D mapping

@@ -177,8 +177,8 @@ class Row(NamedTuple):
     own speed changed. ``why`` names the reason there is no number (flat, repeats, cut, layers), and then ``groups``
     holds, for layers, ((still tiles, (dx, dy)), (moving tiles, (dx, dy))). ``rested``: the picture before rested.
     ``whole``: ``held`` was seen from its start, so it counts and a speed can be told. ``stretch``: rows of one unbroken
-    motion have one number. ``own``: a cut our own ``load_state``, ``back`` or ``reset`` made: ``check`` does not count it
-    as a row without a number."""
+    motion have one number. ``own``: a cut of our own making (``load_state``, ``back``,
+    ``reset``, frames that ran unseen): ``check`` does not count it as a row without a number."""
 
     frame: int
     held: int
@@ -266,7 +266,7 @@ class Result(NamedTuple):
                 over.append(f"holds of {min(worst)} to {max(worst)} frames differ by more than {holds}")
         if over:
             return Check("fail", (*over, *note))
-        judged = [row for row in self.rows if not row.own]     # our own load is no failure to measure
+        judged = [row for row in self.rows if not row.own]     # our own cut is no failure to measure
         untold = sum(row.why is not None for row in judged)
         if self.jump is None:
             return Check("cannot tell", ("nothing moved long enough to tell a jump", *note))
@@ -325,7 +325,7 @@ class Analysis:
         if self._picture is None:
             self._restart(green)
         elif self._changed or frame != self._frame + 1:
-            row = self._cut_row(frame, self._changed)
+            row = self._cut_row(frame)
             self._restart(green)
         elif green == self._picture:
             self._held += 1
@@ -342,9 +342,10 @@ class Analysis:
         self._picture, self._profiles = green, [tile.profiles(green) for tile in self._tiles]
         self._speeds, self._held, self._whole, self._changed = None, 1, False, False
 
-    def _cut_row(self, frame: int, own: bool) -> Row:
+    def _cut_row(self, frame: int) -> Row:
+        """A load, a back, a reset or frames that ran unseen: always our own doing."""
         row = Row(frame, self._held, None, None, None, None, None, None, None, "cut", whole=False,
-                  stretch=self._stretch, own=own)
+                  stretch=self._stretch, own=True)
         self._stretch += 1
         return row
 
