@@ -1,13 +1,13 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 00:41 (main loop). 1.19.0 is public and closed; main on GitHub is eccd3d9d. Phase 61 (laz-6100) is being built: the stick path (fee41f88) and the smoothness matcher (0f6fdcb2) are merged here, wiring it into live sessions and the command line is in work. Guy is here; the Mac and the PC are free for work.
+As of: 2027-01-01 00:52 (main loop). 1.19.0 is public and closed; main on GitHub is eccd3d9d. Phase 61 (laz-6100) is being built: the stick path (fee41f88) and the smoothness matcher (0f6fdcb2) are merged here, wiring it into live sessions and the command line is in work. Guy is here; the Mac and the PC are free for work.
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-6100: lane W, `emu.smooth`, `live smooth`, the smooth command, the guide and the tests on the real core, by runs/p61/briefs/W.md | .claude/worktrees/61-w | aaccef3aa5bf6b867 | runs/p61/w/report-w.md is there, branch 61-w committed |
+| laz-6100: lane W, `emu.smooth`, `live smooth`, the smooth command, the guide and the tests on the real core, by runs/p61/briefs/W.md; steps 1 to 5 are committed (faf82409), it works on steps 6, 7 and the gate | .claude/worktrees/61-w | aaccef3aa5bf6b867 | runs/p61/w/report-w.md is there, branch 61-w committed |
 | laz-6100: lane REL, the release scripts of 1.20.0 (core carried over from 1.19.0), dry runs only, by runs/p61/briefs/REL.md | .claude/worktrees/61-r, runs/p61/rel | aac65d9212ef221bf | runs/p61/rel/REPORT.md is there, branch 61-r committed |
 
 ## Next steps, in order
