@@ -52,4 +52,5 @@ test_p53_core2_home.py::* => ^C3 needs LAZ_P53_STATES$|^C10 needs LAZ_REF_CORE$
 test_p53_lib_w2_live.py::test_c4_a_missing_title_and_the_end_without_stay => ^set LAZ_MAKEROM to makerom
 test_p53_lib_w2_live.py::* => ^no LAN address
 # phase 54 (1.17.0)
+test_p54_strict.py::test_s3_an_installed_title_with_the_fast_mode => ^set LAZ_MAKEROM to makerom
 test_state_cores_live.py::test_p54_a_lazpy10_state_loads_on_lazpy11 => ^needs a lazpy\.10 state, which the repository does not hold
