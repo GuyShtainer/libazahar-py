@@ -1,20 +1,19 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-31 14:46 (main loop). Guy wrote "Continue libazahar-py" at 13:40, so work goes on. 1.17.0 is ready and still held: he answered a card with "Publish when passed": a background script lifts the hold and publishes once the PC install passes.
+As of: 2026-12-31 15:07 (main loop). Guy wrote "Continue libazahar-py" at 13:40, so work goes on. 1.17.0 is ready and still held: he answered a card with "Publish when passed": a background script lifts the hold and publishes once the PC install passes.
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5400: fresh installs of 1.17.0 at f46ddc01, Mac and PC (runs/p54/rel/installs.run); they publish nothing | Mac + PC | main | both lines of install.ok name f46ddc01 |
+| laz-5400: second PC install of 1.17.0 since 14:45:48, then the publish by itself if both installs pass (Guy, card: "Publish when passed"); output runs/p54/rel/installs.run, final.run, published.at | Mac + PC | main | published.at is written, or it says STOP |
 | laz-6000: lazpy.15 on Windows and Linux (runs/p60/briefs/X.md, report runs/p60/report-x64.md); waits for runs/p54/rel/pc-free | 60-x | a368ea1583e8f8933 | the report is written |
-| laz-5600: release scripts of 1.18.0, tests in parallel parts (runs/p56/rel, report runs/p56/report-rel.md) | Mac, no worktree | a5e65f6d5d8714803 | the report is written |
 
 ## Next steps, in order
 1. laz-5400, publish 1.17.0. In runs/p54/rel: rename word-publish.held and audit.ok.held back without `.held` (audit.ok must equal pre.ok, f46ddc01), then `chain.sh` in the background: it reads the two GitHub runs (both green, read 13:41), installs on the Mac and the PC (PC 35 to 50 minutes) and final.sh publishes. Any new commit or staging voids the legal audit (runs/p54/audit-2.md).
 2. laz-5400, after it is public: after-public.sh, gh-install.sh, published.py, main, 54-int.
-3. laz-5600, release 1.18.0 = branch release-1.18.0 (b859bc3c, worktree rel56: 57-l1 with 1.17.0 joined, core lazpy.12, no drawing times), green on the Mac (runs/p55/report-r.md); plan docs/plans/phase-56.md. Once 1.17.0 is public: the release scripts from runs/p54/rel, the version, cores on GitHub, the whole suite on Windows and Linux, a full legal audit that also covers the public branch core-lazpy12-rc. Watch for the Windows boot crash (vk_stream_buffer.cpp:262), not reproduced so far.
+3. laz-5600, release 1.18.0 = branch release-1.18.0 (c4c58215, worktree rel56: 57-l1 with 1.17.0 joined, core lazpy.12, no drawing times), green on the Mac (runs/p55/report-r.md); plan docs/plans/phase-56.md. Once 1.17.0 is public: the list "after 1.17.0 is public" in runs/p56/report-rel.md with the scripts in runs/p56/rel, cores on GitHub, the whole suite on Windows and Linux, a full legal audit that also covers the public branch core-lazpy12-rc. Watch for the Windows boot crash (vk_stream_buffer.cpp:262), not reproduced so far.
 4. laz-6000, lazpy.15 on the PC: brief runs/p60/briefs/X.md, scripts runs/p60/x (s/build.sh, s/lin.sh, s/t.sh), worktree 60-x at 1b9dbaca. The Windows build goes on in D:/lazpy/p60x/w/build-dev-p60x with ninja; nothing of lazpy.15 is tested on the PC yet. Also there: test_p53_live_w2 once more. Then 60-x into 60-c.
 5. The release after 1.18.0 = branch 60-c (1b9dbaca, version 15, ABI 18), green on the Mac (runs/p60/report-f.md). It already holds laz-5700 part 2, laz-5800 (58-k), laz-500 (58-g, 60-b) and the worker's leak fix, so 57-j and 58-k need no fix of their own.
 6. laz-4300, once Guy writes "accounts done": pypi.yml with ref v1.16.0 to TestPyPI, an install from there on the Mac and the PC, then PyPI (Guy presses Approve). Compare each upload with runs/p43/v1.16.0/src/dist.
