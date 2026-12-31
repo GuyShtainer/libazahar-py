@@ -19,6 +19,7 @@ unless Guy sets another limit; then new cores and the release tests.
 
 ## Evidence
 - 2026-12-31 20:13 The drawing times are in core lazpy.14 and lazpy.15, off by default; with them on, the published accuracy table has 84 rows, -11.6 to +13.3 % (docs/USING.md). They ship with 1.19.0, not public yet.
+- 2026-12-31 23:46 Closed. Public in 1.19.0 since 2026-12-31 23:44, off by default. Every part of the exit gate holds: at most 15 % off in the accuracy table, small scenes at most 1.194 times slower (limit 1.25), new cores on three systems, the release tests passed.
 
 ## Pointers
 - The patches 0070 to 0073 and test T1: branch `p56-draw-times` (a4fc0971), taken out of 1.18.0 by 0db2063c

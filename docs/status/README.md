@@ -1,17 +1,16 @@
 ---
-asof: 2026-12-31 22:23
+asof: 2026-12-31 23:46
 ---
 # libazahar-py status: read this first
 
 A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a Python layer. Public GPLv3, always publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md`.
 
 ## Now
-- 1.18.0, with system call and processor times and the first part of backwards debugging, is public since 2026-12-31 for the Mac, Windows and Linux. The published files passed every check: installs from GitHub on the Mac and the PC, and GitHub's own two tests.
-- 1.19.0 holds the rest of backwards debugging, the faster drawing times and the four features Guy chose. Its Mac tests passed after two faults in the tests themselves were corrected. The cores and host files for the Mac, Windows and Linux are built, and the release branch is on GitHub. The first PC install and GitHub's first Linux run were red over the tests: two failed where no debugger is installed, and new tests skipped that should run. No fault of the core was found. The tests are repaired, and the fresh installs on the Mac and the PC, GitHub's tests and the legal check run again on the final commit.
+- 1.19.0 is public since 2026-12-31 23:44 for the Mac, Windows and Linux: the rest of backwards debugging, the faster drawing times and the four features Guy chose. Every check of the release files passed: the installs on the Mac and the PC, GitHub's Windows and Linux tests and the legal check. It installs from GitHub on both computers.
+- Two runs on GitHub on the public files are still being watched, and the texts that call 1.19.0 published go to main next (laz-6000).
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
 
 ## Next
-- When all of those checks pass, publish 1.19.0; Guy said yes to that. If one fails, nothing is published (laz-6000).
 - Measure the values still missing on the real consoles: the program is ready and Guy allowed installing it; it waits until the consoles are free and he accepts it at the console window (laz-5600).
 - Then plan the three things one of our 3DS ports asked for: a stick path, a pad profile and a measure of smooth motion (laz-6100).
 - pip install from PyPI: legally checked and allowed by Guy; needs his two accounts (laz-4300).
@@ -33,10 +32,8 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - in-progress: `docs/status/lazpy/1-in-progress/500-phase-5-user-asks.md`
 - in-progress: `docs/status/lazpy/1-in-progress/4300-pip-install.md`
 - in-progress: `docs/status/lazpy/1-in-progress/5600-closer-part-two.md`
-- in-progress: `docs/status/lazpy/1-in-progress/5700-backwards-debugging.md`
-- in-progress: `docs/status/lazpy/1-in-progress/5800-drawing-times-made-fast.md`
 - in-progress: `docs/status/lazpy/1-in-progress/6000-four-chosen-features.md`
-- files: 0 in `3-waiting-on-guy/`, 2 in `4-not-started/`, 173 in `5-done/`, 0 in `6-parked/`
+- files: 0 in `3-waiting-on-guy/`, 2 in `4-not-started/`, 175 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)

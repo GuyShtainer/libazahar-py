@@ -17,6 +17,7 @@ Set by the plan of phase 57, once it is reviewed.
 
 ## Evidence
 - 2026-12-30 13:02 Guy: "make sure you have backwards debugging". Checked first: frame rewind exists, stepping back and running back do not. The planner started (opus, ab05ded485a77b9fb) on `runs/p57/briefs/P.md`.
+- 2026-12-31 23:46 Closed. The last open row passed: the 18 cases of test_p53_live_w2 passed in the full PC run on the release files (b6f7d920, 23:40). Part one is public in 1.18.0, part two (the exact instruction of a bad access, cont and step, GDB's reverse commands) in 1.19.0, public since 2026-12-31 23:44. Not tried: LLDB, a real 3DS.
 
 ## Pointers
 - Rewind: `python/libazahar/_rewind.py`, `docs/USING.md` 12n; GDB: `python/libazahar/_gdb.py`, 12l
