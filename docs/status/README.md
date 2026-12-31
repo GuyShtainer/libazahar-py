@@ -7,11 +7,11 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 
 ## Now
 - 1.18.0, with system call and processor times and the first part of backwards debugging, is public since 2026-12-31 for the Mac, Windows and Linux. The published files passed every check: installs from GitHub on the Mac and the PC, and GitHub's own two tests.
-- 1.19.0 holds the rest of backwards debugging, the faster drawing times and the four features Guy chose. Its Mac tests passed after two faults in the tests themselves were corrected. The cores and host files for the Mac, Windows and Linux are built, and the release branch is on GitHub. The check of the staged files refused four things, none in the core; they are being repaired.
+- 1.19.0 holds the rest of backwards debugging, the faster drawing times and the four features Guy chose. Its Mac tests passed after two faults in the tests themselves were corrected. The cores and host files for the Mac, Windows and Linux are built, and the release branch is on GitHub. The fresh install on the Mac and the legal check passed. The PC install and GitHub's Linux run were red: two tests fail where no debugger is installed, and new tests skipped that should run. No fault of the core was found; the tests are being repaired.
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
 
 ## Next
-- Repair the four refusals, then test the release files of 1.19.0 (GitHub, fresh installs, legal check); publishing it needs Guy's own yes (laz-6000).
+- Repair those tests, run every check again on the final commit, then publish 1.19.0; Guy said yes to that (laz-6000).
 - Measure the values still missing on the real consoles: the program is ready and Guy allowed installing it; it waits until the consoles are free and he accepts it at the console window (laz-5600).
 - Then plan the three things one of our 3DS ports asked for: a stick path, a pad profile and a measure of smooth motion (laz-6100).
 - pip install from PyPI: legally checked and allowed by Guy; needs his two accounts (laz-4300).
