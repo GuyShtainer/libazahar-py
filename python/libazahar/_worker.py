@@ -586,15 +586,15 @@ def _op_net_mode(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
 _KEYBOARD_LINE: Dict[int, Tuple[bytes, int]] = {}
 
 
-def _keyboard_marks(lib: ctypes.CDLL) -> Tuple[int, int, int]:
-    """``(line first, used, line end)`` of the answer line."""
-    marks = (ctypes.c_uint64 * 3)()
+def _keyboard_marks(lib: ctypes.CDLL) -> Tuple[int, int, int, int]:
+    """``(line first, used, line end, openings made)`` of the answer line and the record."""
+    marks = (ctypes.c_uint64 * 4)()
     _host.call(lib, "azh_keyboard_marks", marks, 0)
-    return int(marks[0]), int(marks[1]), int(marks[2])
+    return int(marks[0]), int(marks[1]), int(marks[2]), int(marks[3])
 
 
-def _set_keyboard_marks(lib: ctypes.CDLL, marks: Tuple[int, int, int]) -> None:
-    _host.call(lib, "azh_keyboard_marks", (ctypes.c_uint64 * 3)(*marks), 1)
+def _set_keyboard_marks(lib: ctypes.CDLL, marks: Tuple[int, int, int, int]) -> None:
+    _host.call(lib, "azh_keyboard_marks", (ctypes.c_uint64 * 4)(*marks), 1)
 
 
 def _op_keyboard_answer(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
@@ -607,14 +607,14 @@ def _op_keyboard_clear(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
     _host.call(lib, "azh_keyboard_clear")
 
 
-def _op_keyboard_marks(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, int, int]:
+def _op_keyboard_marks(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, int, int, int]:
     """The line's marks; with ``args[0]``, puts them there first."""
     (target,) = args
     if target is None:
         return _keyboard_marks(lib)
     at = _keyboard_marks(lib)[2]
     while at < target[2]:
-        _set_keyboard_marks(lib, (at, at, at))              # nothing waits: room for a whole line of answers
+        _set_keyboard_marks(lib, (at, at, at, target[3]))   # nothing waits: room for a whole line of answers
         for place in range(at, min(at + _abi.AZH_KEY_WAITING_MAX, target[2])):
             _host.call(lib, "azh_keyboard_answer", *_KEYBOARD_LINE[place])
             at = place + 1
@@ -624,7 +624,7 @@ def _op_keyboard_marks(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, in
 
 def _op_keyboard_waiting(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> List[Tuple[bytes, int]]:
     """The answers given and not yet used, ``(text, button code)`` in the order they will be."""
-    _, used, end = _keyboard_marks(lib)
+    _, used, end, _ = _keyboard_marks(lib)
     return [_KEYBOARD_LINE[place] for place in range(used, end)]
 
 

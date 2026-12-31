@@ -1,4 +1,4 @@
-"""``emu.keyboard``: answers for the app's software keyboard, written ahead, and what the app asked (docs/USING.md 12).
+"""``emu.keyboard``: answers for the app's software keyboard, written ahead, and what the app asked (docs/USING.md 14a).
 
 The answers wait in a line in the core; the core hands the next one over when the app opens the keyboard.
 """
@@ -31,7 +31,8 @@ class Asked:
     """One opening of the keyboard. ``buttons`` are the texts shown, left to right, and ``submits`` says for each
     whether it hands the text over. ``button`` is the one pressed ("ok", "cancel" or "middle"), None when the answer
     was not given. ``scripted`` says whether a script's answer was used. ``refused`` says that the answer did not fit
-    or that the app turned it down; ``app_said`` is what the app said then."""
+    or that the app turned it down; ``app_said`` is what the app said then. ``text`` and ``initial`` of a password
+    keyboard are one ``*`` for each character."""
 
     frame: Optional[int]
     hint: str
@@ -60,6 +61,12 @@ def _named(names: Tuple[str, ...], code: int) -> str:
     return names[code] if code < len(names) else str(code)
 
 
+def _shown(raw: bytes, password: int) -> str:
+    """The text of a row: of a password keyboard only its length, as stars."""
+    text = _text(raw)
+    return "*" * len(text) if password else text
+
+
 def asked_from(raw: bytes) -> Asked:
     """The :class:`Asked` of one azh_keyboard_row."""
     row = _abi.KeyboardRow.from_buffer_copy(raw)
@@ -76,8 +83,8 @@ def asked_from(raw: bytes) -> Asked:
         password=_named(_PASSWORD, row.password_mode),
         kind=_named(_KIND, row.type),
         multiline=bool(row.multiline),
-        initial=_text(row.initial),
-        text=_text(row.text),
+        initial=_shown(row.initial, row.password_mode),
+        text=_shown(row.text, row.password_mode),
         button=_BUTTON_NAMES.get(row.button) if row.flags & _abi.AZH_KEY_GIVEN else None,
         scripted=bool(row.flags & _abi.AZH_KEY_SCRIPTED),
         refused=bool(row.flags & _abi.AZH_KEY_REFUSED),

@@ -10,7 +10,7 @@ new file mode 100644
 index 0000000..19abd45
 --- /dev/null
 +++ b/src/citra_libretro/lazpy/keyboard.cpp
-@@ -0,0 +1,353 @@
+@@ -0,0 +1,390 @@
 +// Copyright 2026 libazahar-py
 +// Licensed under GPLv2 or any later version
 +// Modified by libazahar-py, 2026: new file (patch 0076). Scripted answers for the software keyboard.
@@ -94,7 +94,11 @@ index 0000000..19abd45
 +std::vector<Line> line;  // only grows, so that going back is three marks
 +std::size_t first = 0;   // where the line starts since the last clear
 +std::size_t used = 0;    // the next answer
++// The rows kept, one after another: rows.front() is the opening number `base` since the last clear. `total` is the
++// openings made. Going back lowers `total` and leaves the rows after it, so that going forward again finds them; an
++// opening made anew takes its number's place.
 +std::deque<Row> rows;
++std::uint64_t base = 0;
 +std::uint64_t total = 0;
 +std::uint64_t seq = 0;
 +bool waiting = false;
@@ -108,6 +112,20 @@ index 0000000..19abd45
 +    }
 +    std::memcpy(to, from.data(), n);
 +    to[n] = '\0';
++}
++
++// How many of the kept rows have been made: the first `Shown()` of `rows`.
++std::size_t Shown() {
++    if (total <= base) {
++        return 0;
++    }
++    return static_cast<std::size_t>(std::min<std::uint64_t>(total - base, rows.size()));
++}
++
++// The row of the opening that runs now, or null when there is none.
++Row* Latest() {
++    const std::size_t shown = Shown();
++    return shown == 0 ? nullptr : &rows[shown - 1];
 +}
 +
 +Row& NewRow(const HLE::Applets::SoftwareKeyboardConfig& config, std::size_t memory_bytes,
@@ -133,12 +151,23 @@ index 0000000..19abd45
 +        Put(row.button_text[i], Common::UTF16BufferToUTF8(config.button_text[i]));
 +    }
 +    Put(row.initial, Common::UTF16ToUTF8(initial));
-+    if (rows.size() == MaxRows) {
-+        rows.pop_front();
++    if (total < base || total > base + rows.size()) {
++        rows.clear();
++        base = total;
++    }
++    auto at = static_cast<std::size_t>(total - base);
++    if (at < rows.size()) {
++        rows[at] = row;
++    } else {
++        rows.push_back(row);
++        if (rows.size() > MaxRows) {
++            rows.pop_front();
++            ++base;
++            --at;
++        }
 +    }
 +    ++total;
-+    rows.push_back(row);
-+    return rows.back();
++    return rows[at];
 +}
 +
 +std::uint32_t Check(const Row& row, const std::u16string& text, bool ok_button) {
@@ -269,10 +298,11 @@ index 0000000..19abd45
 +}
 +
 +void UsualGave(const std::string& text, u8 button) {
-+    if (rows.empty() || (rows.back().flags & (Given | RuleRefused)) != 0) {
++    Row* const latest = Latest();
++    if (latest == nullptr || (latest->flags & (Given | RuleRefused)) != 0) {
 +        return;
 +    }
-+    Row& row = rows.back();
++    Row& row = *latest;
 +    row.flags |= Given;
 +    Put(row.text, text);
 +    // From the left: the right one is ok, the left one cancel, the one between them middle.
@@ -280,19 +310,20 @@ index 0000000..19abd45
 +}
 +
 +void UsualRefused() {
-+    if (!rows.empty()) {
-+        rows.back().flags |= RuleRefused;
-+        rows.back().rule = RuleUsual;
++    if (Row* const row = Latest()) {
++        row->flags |= RuleRefused;
++        row->rule = RuleUsual;
 +    }
 +    waiting = refused = true;
 +}
 +
 +void AppSaid(const std::string& message, bool close) {
-+    if (rows.empty()) {
++    Row* const row = Latest();
++    if (row == nullptr) {
 +        return;
 +    }
-+    rows.back().flags |= close ? AppClosed : AppAgain;
-+    Put(rows.back().app_said, message);
++    row->flags |= close ? AppClosed : AppAgain;
++    Put(row->app_said, message);
 +}
 +
 +void Gone() {
@@ -307,7 +338,7 @@ index 0000000..19abd45
 +    if (button == -1) {
 +        first = used = line.size();
 +        rows.clear();
-+        total = 0;
++        base = total = 0;
 +        refused = false;
 +        return 0;
 +    }
@@ -328,24 +359,26 @@ index 0000000..19abd45
 +    if ((max > 0 && (out == nullptr || row_size != sizeof(Row))) || info == nullptr) {
 +        return -1;
 +    }
-+    Info say{total, total - rows.size(), waiting ? 1u : 0u, refused ? 1u : 0u};
++    const std::size_t shown = Shown();
++    Info say{total, total - shown, waiting ? 1u : 0u, refused ? 1u : 0u};
 +    std::memcpy(info, &say, sizeof(say));
 +    if (frame != NoFrame) {
-+        for (auto it = rows.rbegin(); it != rows.rend() && it->frame == NoFrame; ++it) {
-+            it->frame = frame;
++        for (std::size_t i = shown; i > 0 && rows[i - 1].frame == NoFrame; --i) {
++            rows[i - 1].frame = frame;
 +        }
 +        refused = false;
 +    }
-+    const std::size_t copy = std::min<std::size_t>(max, rows.size());
++    const std::size_t copy = std::min<std::size_t>(max, shown);
 +    for (std::size_t i = 0; i < copy; ++i) {
-+        std::memcpy(static_cast<char*>(out) + i * sizeof(Row), &rows[rows.size() - copy + i],
++        std::memcpy(static_cast<char*>(out) + i * sizeof(Row), &rows[shown - copy + i],
 +                    sizeof(Row));
 +    }
 +    return static_cast<int>(copy);
 +}
 +
-+// The marks of the line, for going back: where it starts, the next answer and its end. `set` 0 reads them; 1 puts
-+// them back, and answers past the end are dropped. 0, or -1 for marks that do not fit.
++// The marks of the line, for going back: where it starts, the next answer, its end and the rows made so far. `set` 0
++// reads them; 1 puts them back: answers past the end are dropped, and the rows made after the mark are no longer shown
++// (a row that left the 64 kept for a newer one does not come back). 0, or -1 for marks that do not fit.
 +extern "C" int lazpy_keyboard_used(std::uint64_t* marks, int set) {
 +    if (marks == nullptr) {
 +        return -1;
@@ -354,6 +387,7 @@ index 0000000..19abd45
 +        marks[0] = first;
 +        marks[1] = used;
 +        marks[2] = line.size();
++        marks[3] = total;
 +        return 0;
 +    }
 +    if (marks[0] > marks[1] || marks[1] > marks[2] || marks[2] > line.size()) {
@@ -362,6 +396,9 @@ index 0000000..19abd45
 +    line.resize(marks[2]);
 +    first = marks[0];
 +    used = marks[1];
++    if (!LAZPY_FAULT(kbd_rows_stay)) {
++        total = marks[3];
++    }
 +    return 0;
 +}
 diff --git a/src/citra_libretro/lazpy/keyboard.h b/src/citra_libretro/lazpy/keyboard.h

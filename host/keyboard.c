@@ -120,7 +120,7 @@ int azh_keyboard_rows(azh_keyboard_row *out, int32_t max, azh_keyboard_info *inf
     return rc < 0 ? azh_fail(AZH_E_CORE, "azh_keyboard_rows: the core has rows of another size") : rc;
 }
 
-int azh_keyboard_marks(uint64_t marks[3], int32_t set)
+int azh_keyboard_marks(uint64_t marks[4], int32_t set)
 {
     int rc = gate("azh_keyboard_marks");
 
