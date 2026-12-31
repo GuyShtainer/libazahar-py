@@ -248,7 +248,7 @@ class Result(NamedTuple):
     def check(self, limit: float, holds: Optional[int] = None) -> Check:
         """``limit``: the largest jump allowed, pixels a frame. ``holds``: how far the longest and shortest hold of one
         stretch may differ; without it the holds are not judged, and the answer names them. Every answer names the
-        rests."""
+        rests and our own cuts."""
         message = f"limit must be a number 0 or more, got {limit!r}"
         if isinstance(limit, bool) or not isinstance(limit, (int, float)) or not limit >= 0:
             raise ArgumentError(message)
@@ -276,6 +276,9 @@ class Result(NamedTuple):
         if rests:
             times = f"{len(rests)} times, first" if len(rests) > 1 else "1 time,"
             note.append(f"rested {times} before frame {rests[0]}")
+        own = [row.frame for row in self.rows if row.own]
+        if own:
+            note.append(f"not judged at a load, a reset or unseen frames ({len(own)}, first at frame {own[0]})")
         if over:
             return Check("fail", (*over, *note))
         judged = [row for row in self.rows if not row.own]     # our own cut is no failure to measure
@@ -292,13 +295,13 @@ class Result(NamedTuple):
         cuts = [row.frame for row in judged if row.why == "cut"]
         if cuts:                        # any one of them may be the worst jerk of all
             across, down = (min(self.max_shift, half) - 1 for half in self.half_tile)
-            step = f"{across} pixels" if across == down else f"{across} pixels sideways or {down} up and down"
-            if self.max_shift > min(self.half_tile):
+            reach = f"{across} pixels" if across == down else f"{across} pixels sideways or {down} up and down"
+            if self.max_shift >= min(self.half_tile):
                 advice = "use a larger box, or judge one scene at a time"
             else:
                 advice = "raise max_shift" if self.max_shift < MAX_MAX_SHIFT else "judge one scene at a time"
             more = f" ({len(cuts)} such rows)" if len(cuts) > 1 else ""
-            return f"frame {cuts[0]}: another scene, or a step of more than {step}{more}: {advice}"
+            return f"frame {cuts[0]}: another scene, or a step too large to tell (at most {reach} here){more}: {advice}"
         count = sum(untold.values())
         if count * UNTOLD_SHARE > len(judged):
             why = max(sorted(untold), key=untold.__getitem__)
@@ -410,15 +413,18 @@ class Analysis:
             still.append(equal or (shift == (0.0, 0.0) and before == now))
         previous, self._picture, self._profiles = self._picture, green, profiles
         told = [i for i, shift in enumerate(shifts) if shift is not None]
+        lost = reasons.count("cut")                 # as many as are told: those few must not speak for the picture
+        lost = lost if lost >= max(MIN_TOLD, len(told)) else 0
         judged = told or range(len(shifts))
-        if 2 * sum(still[i] for i in judged) > len(judged):
+        if not lost and 2 * sum(still[i] for i in judged) > len(judged):
             self._held += 1
             return None
         held, rested, whole = self._held, self._held > REST_FRAMES, self._whole and self._held <= REST_FRAMES
         self._held, self._whole = 1, True
         if rested:
             self._stretch += 1
-        row = self._row(frame, held, shifts, told, reasons, previous, green, whole)._replace(
+        row = self._row(frame, held, shifts, [] if lost else told, ["cut"] if lost else reasons, previous, green,
+                        whole)._replace(
             rested=rested, whole=whole, stretch=self._stretch)
         if row.why == "cut":                        # another scene: what follows is a motion of its own
             self._stretch += 1

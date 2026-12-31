@@ -3030,8 +3030,10 @@ with Emulator("app.3dsx", "runs/smooth") as emu:
 any time. It is refused, as `record` is, with a picture factor other than 1 and in a
 `Wireless` link. When `record` runs too, both use the same picture of each frame.
 
-**Choosing the box.** `(x, y, width, height)` on the top screen, at least 32 x 24. Put it on what scrolls, and leave a
-still status bar out: with a still bar in the box about one tile in five is spoiled. `small` (at least 8 x 8) is a small
+**Choosing the box.** `(x, y, width, height)` on the top screen, at least 32 x 24. Take
+200 x 100 or more, best the full width: in made-up pictures 78 of 80 even walks passed with a box 160 high and the full
+width, 50 of 80 with 200 x 100, 34 of 80 with 128 x 96, and most of the others said `cannot tell`. Put it on what
+scrolls, and leave a still status bar out: with a still bar in the box about one tile in five is spoiled. `small` (at least 8 x 8) is a small
 thing inside the box, such as the character. It gets its own shift on the screen (0 when it stays in the middle), and
 its pixels are left out of the box. The box has twelve tiles that outvote a wrong one; the small box is alone, so it
 says None sooner, and it can still be wrong. In made-up pictures of a 32 x 40 thing over a moving background, the share
@@ -3073,12 +3075,12 @@ every picture is on for 2 frames and the holds do not differ.
 - `fail`: a jump over `limit` (pixels a frame), or, with `holds`, the longest and shortest hold of one stretch of motion
   differ by more than `holds`;
 - else `cannot tell`: a row is a `cut` (another scene, or a step too large to tell: it could be the worst jerk of
-  all), or more than one row in ten has no number, or nothing moved. The reason says which, from which frame, and what
+  all; half of the tiles are enough), or more than one row in ten has no number, or nothing moved. The reason says which, from which frame, and what
   to do;
 - else `pass`. It names any rows without a number by their reason.
 
 Every answer names the rests (`rested 1 time, before frame 57`): a rest does not fail, so read this if a freeze is what
-you look for. Without `holds` the answer names them: `pass; held 1 to 3 frames`. A cut that our own `load_state`, `back`
+you look for. It also names our own cuts, as a step across one is not judged. Without `holds` the answer names them: `pass; held 1 to 3 frames`. A cut that our own `load_state`, `back`
 or `reset` made is shown in the rows and in `untold`, but does not count. The same holds for the cut after frames that
 ran unseen (a rewind point, a save's extra frames). Take `limit` from a good build: measure it, then allow a little
 more.
@@ -3087,7 +3089,7 @@ more.
 |---|---|
 | Fewer than 4 tiles with anything to match | `flat`, no number |
 | A pattern that repeats within the search range | `repeats`, no number. A step of one whole period cannot be seen |
-| Another scene, or a shift too large to tell | `cut`, no number; the next row starts anew |
+| Another scene, or a shift too large to tell, in half or more of the tiles that have a pattern | `cut`, no number; the next row starts anew |
 | Some tiles stand still while others move | `layers`, no number; choose a smaller box |
 | Something that moves through the box | outvoted while it covers less than half of the told tiles |
 | `load_state`, `back`, `reset` in the middle | `cut`; the list goes on |

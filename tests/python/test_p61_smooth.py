@@ -76,7 +76,8 @@ def test_thirty_pictures_with_an_animated_tile_are_held_two():
     assert result.check(limit=1.0, holds=0).answer == "pass"
 
 
-CUT_16 = "another scene, or a step of more than 15 pixels"
+CUT_16 = "another scene, or a step too large to tell (at most 15 pixels here)"
+OWN = "not judged at a load, a reset or unseen frames ({}, first at frame {})"
 
 
 def test_one_cut_that_is_not_our_own_is_cannot_tell_and_a_told_jump_still_fails():
@@ -93,6 +94,33 @@ def test_one_cut_that_is_not_our_own_is_cannot_tell_and_a_told_jump_still_fails(
     named = analyse([picture(rows=rows) for rows in where])
     assert named.untold == {"layers": 1} and "no number for: layers 1" in named.check(limit=20).reasons
     assert named.check(limit=20).answer == "pass"
+
+
+@pytest.mark.parametrize("name", ["far ground", "half", "still tile"])
+def test_a_jerk_of_most_of_the_box_is_not_hidden_by_the_tiles_that_are_told(name):
+    """Tiles that lost the picture have no number: the few others must not speak for them, nor say it is held."""
+    def film(jerk):
+        shown = []
+        for k in range(24):
+            near = 4 * k + (jerk if k >= 12 else 0) - 200
+            if name == "far ground":                            # 4 far tiles even at 3, 8 near ones jerk
+                shown.append(picture(rows=(3 * k - 200, near, near)))
+            elif name == "still tile":                          # 1.5 pixels a frame would pass as held 1 to 2
+                near = 3 * k // 2 + (jerk if k >= 12 else 0) - 200
+                shown.append(picture(near, patches=[(0, 40, 100, 53, 7)]))
+            else:                                               # 6 of 12: the left half stays even
+                far, moved = picture(3 * k - 200), bytearray(picture(near))
+                for line in range(H):
+                    moved[line * W * 4:line * W * 4 + W * 2] = far[line * W * 4:line * W * 4 + W * 2]
+                shown.append(bytes(moved))
+        return analyse(shown)
+
+    jerked = film(30)
+    assert jerked.untold == {"cut": 1}
+    assert jerked.check(limit=1.0).answer == "cannot tell"
+    assert jerked.check(limit=1.0).reasons[0].startswith("frame 13: another scene, or a step too large to tell")
+    even = film(0)
+    assert even.untold == {} and even.check(limit=1.0).answer == "pass"
 
 
 def test_nothing_moved_is_cannot_tell():
@@ -174,7 +202,7 @@ def test_a_load_a_gap_another_scene_and_a_long_shift_are_cuts():
     assert all(row.jump is None and row.dx is None for row in result.rows if row.why == "cut")
     assert result.jump == 0 and result.untold == {"cut": 4}
     assert result.check(limit=0.5) == ("cannot tell", (f"frame 52: {CUT_16} (2 such rows): raise max_shift",
-                                                       "held 1 to 1 frames"))
+                                                       "held 1 to 1 frames", OWN.format(2, 5)))
     assert analyse(walk([3, 6])).check(limit=1.0).answer == "cannot tell"
 
 
@@ -192,7 +220,7 @@ def test_a_cut_of_our_own_load_does_not_count_and_one_in_the_pictures_does():
 
     loaded, seen = film(True), film(False)
     assert loaded.untold == seen.untold == {"cut": 1} and len(loaded.rows) == len(seen.rows) == 9
-    assert loaded.check(limit=0.5) == ("pass", ("held 1 to 1 frames",))
+    assert loaded.check(limit=0.5) == ("pass", ("held 1 to 1 frames", OWN.format(1, 6)))
     assert seen.check(limit=0.5).answer == "cannot tell" and "frame 6: another scene" in str(seen.check(limit=0.5))
 
 
@@ -205,7 +233,7 @@ def test_a_cut_of_frames_that_ran_unseen_does_not_count():
         analysis.feed(frame, picture(-200 + 3 * frame, y=60))
     result = analysis.result
     assert result.untold == {"cut": 1} and len(result.rows) == 9
-    assert result.check(limit=0.5) == ("pass", ("held 1 to 1 frames",))
+    assert result.check(limit=0.5) == ("pass", ("held 1 to 1 frames", OWN.format(1, 9)))
 
     only_cuts = _smooth.Analysis(BOX)
     for frame in range(1, 40, 2):
@@ -245,13 +273,13 @@ def test_flat_repeats_and_layers_have_no_number():
     for frame, shown in enumerate(walk([40 * k - 200 for k in range(6)]), 1):
         wide.feed(frame, shown)
         small.feed(frame, shown)
-    assert "31 pixels sideways or 25 up and down (5 such rows): use a larger box" in str(wide.result.check(1.0))
-    assert "more than 7 pixels" in str(small.result.check(limit=1.0))
+    assert "31 pixels sideways or 25 up and down here) (5 such rows): use a larger box" in str(wide.result.check(1.0))
+    assert "at most 7 pixels here" in str(small.result.check(limit=1.0))
     assert "use a larger box" in str(small.result.check(limit=1.0))
     big = _smooth.Analysis((0, 0, 400, 240), max_shift=32)
     for frame, shown in enumerate(walk([40 * k - 200 for k in range(6)]), 1):
         big.feed(frame, shown)
-    assert "more than 31 pixels (5 such rows): judge one scene at a time" in str(big.result.check(limit=1.0))
+    assert "at most 31 pixels here) (5 such rows): judge one scene at a time" in str(big.result.check(limit=1.0))
 
 
 def test_something_passing_is_outvoted_and_the_small_box_has_its_own_shift():
