@@ -10,6 +10,7 @@ from ._record import Recording
 from ._rewind import Rewind
 from ._sheet import DepthImage, Picture, Sheet
 from ._stems import Stems
+from ._stick import stick_path
 from ._unwind import Frame
 from .inputs import Buttons, Circle, CStick, Motion, Touch
 from ._model import MODELS, state_model
@@ -24,7 +25,7 @@ from .wireless import Wireless, WirelessResult
 
 __version__ = "1.19.0"
 
-__all__ = ["Change", "PastFault", "Place", "Emulator", "Buttons", "Touch", "Circle", "CStick", "Motion", "RunResult", "StopInfo", "Registers", "MemoryFault", "Shot", "WatchRow", "Memory", "Domain", "SearchResults", "GuestMemoryError",
+__all__ = ["Change", "PastFault", "Place", "Emulator", "Buttons", "Touch", "Circle", "CStick", "Motion", "stick_path", "RunResult", "StopInfo", "Registers", "MemoryFault", "Shot", "WatchRow", "Memory", "Domain", "SearchResults", "GuestMemoryError",
            "SaveInfo", "MicInfo", "Stats", "ThreadInfo", "LibAzaharError", "ArgumentError", "BootError", "GuestError", "KeyboardError", "HostTimeout", "HostCrashed", "StateError",
            "NeedsLazpyCore", "SessionEnded", "SessionNotFound", "HostError", "Pool", "LoadWarning", "SlotTimeout", "TitleInfo", "title_info", "NfcState", "check_tag", "make_test_tag", "Wireless", "WirelessResult", "Hook",
            "Recording", "Instruction", "Frame", "GdbServer", "Rewind",
