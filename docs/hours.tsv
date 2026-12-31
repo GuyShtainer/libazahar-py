@@ -1191,3 +1191,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-31	as-built review of phase 60	phase-60	a04c6cc92937772bb	opus	review	process	06:16	06:23	0.12	notice, 424 s
 2026-12-31	joined run read, its three failures sorted, fix brief, speed repeat, records	phase-60	main	opus	main	build	06:23	06:33	0.17	date
 2026-12-31	final lazpy.14 cores, three systems, decision rows, Windows B7	phase-58	ae5ad09ea42ea0f86	sonnet	build	build	03:59	06:35	2.60	notice, 9357 s
+2026-12-31	Windows B7 by place, drawing speed on the PC	phase-58	ae5ad09ea42ea0f86	sonnet	measure	build	06:36	06:47	0.18	date
