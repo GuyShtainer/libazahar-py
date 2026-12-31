@@ -1,30 +1,33 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-31 08:16 (main loop). Guy left and had everything stopped (08:13); nothing of ours runs on the Mac or the PC. Start nothing before Guy says so. 1.17.0 is ready but not published.
+As of: 2026-12-31 08:18 (main loop). Guy left and had everything stopped (08:13). No agent, build or test of ours runs on the Mac or the PC. Every next step waits for his word. 1.17.0 is ready but held, not published.
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-4300: the audit is clean, the upload is granted (TestPyPI, then PyPI), GitHub's two environments exist, main with pypi.yml is pushed. Waits for Guy's accounts; then the runs with ref v1.16.0 | GitHub | main | both uploads are checked |
+| laz-5400: GitHub's own tests of release-1.17.0 at f46ddc01 (runs 52913864297 Linux, 52913816506 Windows); they publish nothing | GitHub | main | they end by themselves |
 
 ## Next steps, in order
-2. laz-5400, after the row above: after-public.sh, gh-install.sh, published.py, main, 54-int, and the leak fix (5ce47e82, already in 57-l1, 60-a and 60-c) into 57-j and 58-k.
-3. laz-5600: plan docs/plans/phase-56.md. 1.18.0 = branch 57-l1 (56-l plus backwards debugging part 1), kept out of 54-int until 1.17.0 is out. At the release: AGENTS.md and examples/README.md name past.changed and past.py, the golden log is recorded from the merged tree's test app (LAZ_P11_GOLDEN_RECORD=1), release-legal-audit.
-4. laz-5700: plan docs/plans/phase-57.md; part 1 has its opus GO (b2317ff8; test fixes 0614ea5e) and ships in 1.18.0; the full suite ran on Windows and Linux (runs/p57/report-x64.md), the Windows boot crash is not reproduced (see laz-5600). K (patch 0074, lazpy.13) is done on arm64: 57-k at 92ab9d23, runs/p57/report-k.md; L2 is done: 57-l2 at 977fe4e7, runs/p57/report-l2.md; joined as 57-j, row above, with ABI 16 in test_raw_state.py:44 and test_memory.py:185, the x64 parts of both run on the PC, one opus as-built review, lazpy.13 is frozen. L2 = (step and run back, GDB). 0074 IS FROZEN as lazpy.13's patch: green on x64 too (runs/p57/report-x64-k.md; 57-j at 8f45b403 adds only a test clean-up fix). Next: 0080 joins 57-j and is merged into 58-k and 60-c; then on the PC B7 several times and test_p53_live_w2 once more (its teardown error is fixed, not yet seen green there; tree and venv in D:/lazpy/p57k).
-5. laz-4300: the accounts, then TestPyPI, an install from there on the Mac and the PC, then PyPI (Guy presses Approve). Each upload is compared member by member with runs/p43/v1.16.0/src/dist.
-6. laz-6000: plan runs/p60/phase-60.md. All joined in 60-c at 1b9dbaca (60-f's six fixes and 58-k are in; version 15, 77 exports, ABI 18), green on the Mac (runs/p60/report-f.md, cores runs/p60/f/). After the PC row above: 60-x into 60-c, then it waits for the release after 1.18.0.
-7. laz-500: branch 58-g (09e7916b, texture changes per frame in `speed`) is done, read by main and green on Windows and Linux; it joins with 60-a after 1.18.0. Its guide text names 1.18.0 as the older version. Mac: fast suite not run yet. Branch 60-b on top of it: a waiting Emulator says so (done, 202bf2f3).
-8. laz-5800: done, 58-k (ebb62eaa) is merged into 60-c; every decision row passes (runs/p58/report-final.md). It ships with the release after 1.18.0.
+1. laz-5400, publish 1.17.0. In runs/p54/rel: rename word-publish.held and audit.ok.held back without `.held` (audit.ok must equal pre.ok, f46ddc01), then `chain.sh` in the background: it reads the two GitHub runs, installs on the Mac and the PC (PC 35 to 50 minutes) and final.sh publishes. Any new commit or staging voids the legal audit (runs/p54/audit-2.md).
+2. laz-5400, after it is public: after-public.sh, gh-install.sh, published.py, main, 54-int.
+3. laz-5600, release 1.18.0 = branch 57-l1 (5ce47e82, core lazpy.12, without drawing times); plan docs/plans/phase-56.md. At the release: AGENTS.md and examples/README.md name past.changed and past.py, the golden log is recorded from the merged tree's test app (LAZ_P11_GOLDEN_RECORD=1), a full legal audit that also covers the public branch core-lazpy12-rc. Watch for the Windows boot crash (vk_stream_buffer.cpp:262), not reproduced so far.
+4. laz-6000, lazpy.15 on the PC: brief and scripts runs/p60/x (s/build.sh, s/lin.sh, s/t.sh), worktree 60-x at 1b9dbaca. The Windows build goes on in D:/lazpy/p60x/w/build-dev-p60x with ninja; nothing of lazpy.15 is tested on the PC yet. Also there: test_p53_live_w2 once more. Then 60-x into 60-c.
+5. The release after 1.18.0 = branch 60-c (1b9dbaca, version 15, ABI 18), green on the Mac (runs/p60/report-f.md). It already holds laz-5700 part 2, laz-5800 (58-k), laz-500 (58-g, 60-b) and the worker's leak fix, so 57-j and 58-k need no fix of their own.
+6. laz-4300, once Guy writes "accounts done": pypi.yml with ref v1.16.0 to TestPyPI, an install from there on the Mac and the PC, then PyPI (Guy presses Approve). Compare each upload with runs/p43/v1.16.0/src/dist.
+7. laz-5300: ask the console project whether its own run passes on 1.16.0; that result is the exit gate.
+8. Clean-up through ClearCache, own project only: finished worktrees of 53, 56, 57, 58 and 60 whose tips are in a release branch or 60-c; rel53 after 1.17.0's scripts no longer need it.
 
 ## Waiting on Guy (only what blocks a step above)
-- laz-5400: the old commits stay readable on GitHub, also through seven old Actions runs. Two steps in runs/p54/audit-2.md section 5: Guy's request to GitHub Support, and his word to delete those runs. Blocks nothing.
-- PyPI and TestPyPI: his two accounts with a pending publisher each (steps given in the chat 2026-12-30; plan docs/plans/phase-43.md section 4); holds back only pip install.
+- His word to go on; steps 1 to 5 wait for it.
+- PyPI and TestPyPI: his two accounts with a pending publisher each (steps given in the chat 2026-12-30; plan docs/plans/phase-43.md section 4). Holds back only step 6.
+- Blocks nothing: the old commits of 1.17.0 can still be found on GitHub, also through seven old Actions runs. Two steps in runs/p54/audit-2.md section 5: his request to GitHub Support, and his word to delete those runs.
 
 ## Pointers
-- The last release: docs/status/lazpy/5-done/5500-release-1-16-0.md, plan docs/plans/phase-53.md, scripts runs/p53/rel/; worktree rel53 can go after 1.17.0's scripts are copied; a fault in a release: docs/plans/phase-27.md section 8
-- Records are committed from 54-int with `runs/p55/save.sh "message"` (page, both checks, commit; stops at a failed check)
-- Shared with other projects: build-core/ in the main folder and C:/lazpy on the PC hold lazpy.5 (C:/lazpy/STAMP.json); tell the other sessions before any change.
-- On the PC stay: the published 1.15.0 of the install check, D:/lazpy/p32/fixture-v1.10.0 and fixture-v1.9.0, C:/lazpy/deploy-*. To clear there: D:/lazpy/p40/gh, D:/lazpy/p50, D:/lazpy/p8/p51-red.
+- Items: 5400, 5600, 5700, 5800, 6000, 500, 4300 and 5300 beside this file; the four small core parts left out are in 4-not-started/2590.
+- Release scripts: runs/p54/rel/; a fault in a release: docs/plans/phase-27.md section 8.
+- Records are committed from 54-int with `runs/p55/save.sh "message"` (page, both checks, commit; stops at a failed check).
+- Shared with other projects: build-core/ in the main folder and C:/lazpy on the PC hold lazpy.5 (C:/lazpy/STAMP.json); tell the other sessions before any change. Our runs in the PC's Linux stay under 3 GB each.
+- On the PC stay: the published 1.15.0 of the install check, D:/lazpy/p32/fixture-v1.10.0 and fixture-v1.9.0, C:/lazpy/deploy-*, D:/lazpy/p60x. To clear there: D:/lazpy/p40/gh, D:/lazpy/p50, D:/lazpy/p8/p51-red, D:/lazpy/p58f.
 - Rules: docs/map/rules.md; commands: docs/map/runners.md; storage: docs/storage/README.md

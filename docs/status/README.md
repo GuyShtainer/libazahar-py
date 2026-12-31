@@ -1,20 +1,21 @@
 ---
-asof: 2026-12-30 07:14
+asof: 2026-12-31 08:18
 ---
 # libazahar-py status: read this first
 
 A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a Python layer. Public GPLv3, always publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md`.
 
 ## Now
-- v1.15.0 is published on GitHub: which functions and files a test reached, how busy each processor core is, the New 3DS's fast mode, and fixes for three crashes of the emulator core. It has files for the Mac, Windows and Linux x86-64.
 - 1.16.0, the practice console, is public since 2026-12-30 for the Mac, Windows and Linux.
-- 1.17.0, closer to a real console, is done on the Mac and not released; its drawing times are out and wait for a later version. Its limits and times were set from measurements on an Old and a New 3DS.
+- 1.17.0, closer to a real console (refusals and SD card times), is built, cleaned and legally checked, but not published: Guy had everything stopped on 2026-12-31 at 08:13, before the last installs.
+- 1.18.0, with system call and processor times and the first part of backwards debugging, is built and reviewed. It goes out after 1.17.0.
+- For the version after that, one branch holds the rest of backwards debugging, the faster drawing times and the four features Guy chose. It is tested on the Mac; its new core is not tested on the PC yet.
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
 
 ## Next
-- 1.17.0, closer to a real console: refusals and SD card times; the Windows and Linux builds, then the release (laz-5400).
-- After that, part two: drawing times, time per drawn pixel, processor costs, hand-overs between threads; not started, a draft plan exists (laz-5600).
-- pip install from PyPI: needs a clean legal audit and Guy's accounts (laz-4300).
+- When Guy says go: the last installs of 1.17.0 on the Mac and the PC, then publish it (laz-5400).
+- Then release 1.18.0 (laz-5600), and test the newest core on Windows and Linux (laz-6000).
+- pip install from PyPI: legally checked and allowed by Guy; needs his two accounts (laz-4300).
 
 ## Features
 - Run: boot a 3DS homebrew app with no window, on macOS (Apple silicon) and Windows, many copies at once.

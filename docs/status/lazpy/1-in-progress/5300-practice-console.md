@@ -68,3 +68,4 @@ version, then its run on three. An emulator pass is never a hardware pass.
 - 2026-12-30 00:35 newcomer test (`runs/p53/53-new/report.md`): 11 of 11 tasks reached, 16.8 KB read (the guide and the test app's README; the plan's limit was 12 KB), one wrong turn caused by the guide. For the fix round:
   guide: "Faults on purpose" needs a session started with `--keep`/`--stay` (`where` after a crash gave exit 14), a crash backtrace needs `--stay`, how to see no progress in a hang, `load-state` runs 1 frame and
   `resume` 10, `net NAME on` gives the network back, how control.txt gets on the card, the log path is the app's own. Code: `live status` has no field for the network mode; `live list` once showed frames 0 after 120.
+- 2026-12-31 08:18 Still open: only the exit gate, the console project's own run on 1.16.0. No result of it is recorded here.
