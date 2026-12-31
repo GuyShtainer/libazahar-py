@@ -1,6 +1,7 @@
 Time by function (lazpy_hot, lazpy_hot_read): every guest tick that translated code hands to the clock is booked
 to the block of code, the guest thread and the processor core that used it. While it is on, each translated block starts
-with a probe that only reads the cycle counters (x64 and arm64); on and off drop the code translated so far. Off, no
+with a probe in the emitted code, no call and no
+lookup, that only reads the cycle counters (x64 and arm64); on and off drop the code translated so far. Off, no
 block has a probe. Nothing is part of a save state. The interpreter is refused.
 Applies on top of the patches before it with fuzz 0.
 --- a/externals/dynarmic/src/dynarmic/backend/arm64/a32_address_space.cpp
@@ -9,88 +10,40 @@ Applies on top of the patches before it with fuzz 0.
   * SPDX-License-Identifier: 0BSD
   * Modified by libazahar-py, 2026: patch 0020 skips A32GetSetElimination while check_halt_on_memory_access is on (0BSD).
   * Modified by libazahar-py, 2026: patch 0050 invalidates only the prelude, not the whole code cache (0BSD).
-+ * Modified by libazahar-py, 2026: patch 0078 adds the block probe's trampoline (0BSD).
++ * Modified by libazahar-py, 2026: patch 0078 hands on the block probe's fields (0BSD).
   */
  
  #include "dynarmic/backend/arm64/a32_address_space.h"
-@@ -219,6 +220,7 @@
-     prelude_info.call_svc = EmitCallTrampoline<&A32::UserCallbacks::CallSVC>(code, conf.callbacks);
-     prelude_info.exception_raised = EmitCallTrampoline<&A32::UserCallbacks::ExceptionRaised>(code, conf.callbacks);
-     prelude_info.isb_raised = EmitCallTrampoline<&A32::UserCallbacks::InstructionSynchronizationBarrierRaised>(code, conf.callbacks);
-+    prelude_info.lazpy_hot = EmitCallTrampoline<&A32::UserCallbacks::LazpyHot>(code, conf.callbacks); // libazahar-py
-     prelude_info.add_ticks = EmitCallTrampoline<&A32::UserCallbacks::AddTicks>(code, conf.callbacks);
-     prelude_info.get_ticks_remaining = EmitCallTrampoline<&A32::UserCallbacks::GetTicksRemaining>(code, conf.callbacks);
- 
-@@ -399,6 +401,7 @@
+@@ -399,6 +400,10 @@
  
          .wall_clock_cntpct = conf.wall_clock_cntpct,
          .enable_cycle_counting = conf.enable_cycle_counting,
-+        .lazpy_hot_tick = conf.lazpy_hot_tick, // libazahar-py (patch 0078)
++        .lazpy_hot_state = conf.lazpy_hot_state, // libazahar-py (patch 0078)
++        .lazpy_hot_column = conf.lazpy_hot_column,
++        .lazpy_hot_tick = conf.lazpy_hot_tick,
++        .lazpy_hot_late = conf.lazpy_hot_late,
  
          .always_little_endian = conf.always_little_endian,
  
---- a/externals/dynarmic/src/dynarmic/backend/arm64/address_space.cpp
-+++ b/externals/dynarmic/src/dynarmic/backend/arm64/address_space.cpp
-@@ -1,6 +1,7 @@
- /* This file is part of the dynarmic project.
-  * Copyright (c) 2022 MerryMage
-  * SPDX-License-Identifier: 0BSD
-+ * Modified by libazahar-py, 2026: patch 0078 links the block probe (0BSD).
-  */
- 
- #include <cstdio>
-@@ -239,6 +240,9 @@
-         case LinkTarget::CallSVC:
-             c.BL(prelude_info.call_svc);
-             break;
-+        case LinkTarget::LazpyHot: // libazahar-py (patch 0078)
-+            c.BL(prelude_info.lazpy_hot);
-+            break;
-         case LinkTarget::ExceptionRaised:
-             c.BL(prelude_info.exception_raised);
-             break;
---- a/externals/dynarmic/src/dynarmic/backend/arm64/address_space.h
-+++ b/externals/dynarmic/src/dynarmic/backend/arm64/address_space.h
-@@ -1,6 +1,7 @@
- /* This file is part of the dynarmic project.
-  * Copyright (c) 2022 MerryMage
-  * SPDX-License-Identifier: 0BSD
-+ * Modified by libazahar-py, 2026: patch 0078 adds the block probe's trampoline (0BSD).
-  */
- 
- #pragma once
-@@ -125,6 +126,7 @@
- 
-         void* call_svc;
-         void* exception_raised;
-+        void* lazpy_hot; // libazahar-py (patch 0078), A32 only
-         void* dc_raised;
-         void* ic_raised;
-         void* isb_raised;
 --- a/externals/dynarmic/src/dynarmic/backend/arm64/emit_arm64.h
 +++ b/externals/dynarmic/src/dynarmic/backend/arm64/emit_arm64.h
 @@ -1,6 +1,7 @@
  /* This file is part of the dynarmic project.
   * Copyright (c) 2022 MerryMage
   * SPDX-License-Identifier: 0BSD
-+ * Modified by libazahar-py, 2026: patch 0078 adds LinkTarget::LazpyHot (0BSD).
++ * Modified by libazahar-py, 2026: patch 0078 adds the block probe's EmitConfig fields (0BSD).
   */
  
  #pragma once
-@@ -81,6 +82,7 @@
-     GetCNTPCT,
-     AddTicks,
-     GetTicksRemaining,
-+    LazpyHot, // libazahar-py (patch 0078)
- };
- 
- struct Relocation {
-@@ -141,6 +143,9 @@
+@@ -141,6 +142,12 @@
      bool wall_clock_cntpct;
      bool enable_cycle_counting;
  
-+    // libazahar-py (patch 0078): for a planted fault only
++    // libazahar-py (patch 0078): the block probe (A32 only); the UserConfig says what these are
++    void* lazpy_hot_state = nullptr;
++    std::uint32_t (*lazpy_hot_column)(std::uint32_t) = nullptr;
 +    bool lazpy_hot_tick = false;
++    bool lazpy_hot_late = false;
 +
      // Endianness
      bool always_little_endian;
@@ -105,25 +58,63 @@ Applies on top of the patches before it with fuzz 0.
   */
  
  #include <mcl/bit/bit_field.hpp>
-@@ -620,6 +621,18 @@
-     // libazahar-py (patch 0020): the pre-access snapshot callback does not sync the cycle counters; a tight loop of
-     // few-tick blocks would otherwise credit each call as 0 ticks (the timer scales and truncates) and never end the slice.
-     const u64 lazpy_exc = args[1].GetImmediateU64();
-+    // libazahar-py (patch 0078): the block probe gets the address and what this call has used so far; the cycle
-+    // counters are only read, never synced.
-+    if (lazpy_exc == static_cast<u64>(A32::Exception::LazpyHot)) {
-+        code.MOV(W1, args[0].GetImmediateU32());
-+        code.LDR(X2, SP, offsetof(StackLayout, cycles_to_run));
-+        code.SUB(X2, X2, Xticks);
-+        EmitRelocation(code, ctx, LinkTarget::LazpyHot);
+@@ -174,8 +175,10 @@
+ 
+     const A32::LocationDescriptor current_location{IR::LocationDescriptor{inst->GetArg(0).GetU64()}};
+ 
+-    code.LDAR(Xscratch0, Xhalt);
+-    code.TST(Xscratch0, static_cast<u32>(HaltReason::MemoryAbort));
++    // libazahar-py (patch 0078): the halt word is 32 bits wide and lies where the Jit's fields put it. The 64-bit
++    // load it was read with faults unless that is a multiple of 8, which the fields this patch adds can undo.
++    code.LDAR(Wscratch0, Xhalt);
++    code.TST(Wscratch0, static_cast<u32>(HaltReason::MemoryAbort));
+     code.B(EQ, end);
+     EmitSetUpperLocationDescriptor(code, ctx, current_location, ctx.block.Location());
+     code.MOV(Wscratch0, current_location.PC());
+@@ -615,6 +618,43 @@
+ template<>
+ void EmitIR<IR::Opcode::A32ExceptionRaised>(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Inst* inst) {
+     auto args = ctx.reg_alloc.GetArgumentInfo(inst);
++    // libazahar-py (patch 0078): the block probe, in place, before anything is spilled for a call: it uses the
++    // three scratch registers only. What the call has used since the probe before is added to the counter of the
++    // block before; then the counter of this block is the current one. The cycle counters are only read, and no
++    // instruction here sets a flag.
++    if (args[1].GetImmediateU64() == static_cast<u64>(A32::Exception::LazpyHot)) {
++        const u64 column = ctx.conf.lazpy_hot_column(args[0].GetImmediateU32());
++        const u64 state = reinterpret_cast<u64>(ctx.conf.lazpy_hot_state);
++        const auto next = [&] {
++            code.MOV(Xscratch0, state);
++            code.LDR(Xscratch1, Xscratch0, 16);
++            code.MOV(Xscratch2, column * 8);
++            code.ADD(Xscratch1, Xscratch1, Xscratch2);
++            code.STR(Xscratch1, Xscratch0, 0);
++        };
++        code.MOV(Xscratch0, state);
++        code.LDR(Xscratch1, SP, offsetof(StackLayout, cycles_to_run));
++        code.SUB(Xscratch1, Xscratch1, Xticks);
++        code.LDR(Xscratch2, Xscratch0, 8);
++        code.STR(Xscratch1, Xscratch0, 8);
++        code.SUB(Xscratch1, Xscratch1, Xscratch2);
++        code.LDR(Xscratch2, Xscratch0, 0);
++        if (ctx.conf.lazpy_hot_late) {
++            next();
++            code.MOV(Xscratch0, state);
++            code.LDR(Xscratch2, Xscratch0, 0);
++        }
++        code.LDR(Xscratch0, Xscratch2, 0);
++        code.ADD(Xscratch0, Xscratch0, Xscratch1);
++        code.STR(Xscratch0, Xscratch2, 0);
++        if (!ctx.conf.lazpy_hot_late) {
++            next();
++        }
 +        if (ctx.conf.lazpy_hot_tick) {
 +            code.SUB(Xticks, Xticks, 1);
 +        }
 +        return;
 +    }
-     const bool lazpy_pre = lazpy_exc == static_cast<u64>(A32::Exception::LazpyPreAccess) || lazpy_exc == static_cast<u64>(A32::Exception::LazpyPreAccessAtomic) || lazpy_exc == static_cast<u64>(A32::Exception::LazpyPreAccessExt) || lazpy_exc == static_cast<u64>(A32::Exception::LazpyCount);
-     if (ctx.conf.enable_cycle_counting && !lazpy_pre) {
-         code.LDR(X1, SP, offsetof(StackLayout, cycles_to_run));
+     ctx.reg_alloc.PrepareForCall();
+ 
+     // libazahar-py (patch 0020): the pre-access snapshot callback does not sync the cycle counters; a tight loop of
 --- a/externals/dynarmic/src/dynarmic/backend/x64/a32_emit_x64.cpp
 +++ b/externals/dynarmic/src/dynarmic/backend/x64/a32_emit_x64.cpp
 @@ -3,6 +3,7 @@
@@ -134,20 +125,37 @@ Applies on top of the patches before it with fuzz 0.
   */
  
  #include "dynarmic/backend/x64/a32_emit_x64.h"
-@@ -771,6 +772,22 @@
+@@ -771,6 +772,39 @@
  }
  
  void A32EmitX64::EmitA32ExceptionRaised(A32EmitContext& ctx, IR::Inst* inst) {
-+    // libazahar-py (patch 0078): the block probe. An integer-only callee, so MXCSR stays; the cycle counters are
-+    // only read, never synced.
++    // libazahar-py (patch 0078): the block probe, in place. What the call has used since the probe before is added
++    // to the counter of the block before; then the counter of this block is the current one. The cycle counters
++    // are only read. MXCSR stays; host flags hold nothing at a block's start.
 +    if (inst->GetArg(1).GetImmediateAsU64() == static_cast<u64>(A32::Exception::LazpyHot)) {
-+        ctx.reg_alloc.HostCall(nullptr);
-+        const u32 block = inst->GetArg(0).GetImmediateAsU64();
-+        Devirtualize<&A32::UserCallbacks::LazpyHot>(conf.callbacks).EmitCall(code, [&](RegList param) {
-+            code.mov(param[0], block);
-+            code.mov(param[1], qword[rsp + ABI_SHADOW_SPACE + offsetof(StackLayout, cycles_to_run)]);
-+            code.sub(param[1], qword[rsp + ABI_SHADOW_SPACE + offsetof(StackLayout, cycles_remaining)]);
-+        });
++        const Xbyak::Reg64 state = ctx.reg_alloc.ScratchGpr();
++        const Xbyak::Reg64 a = ctx.reg_alloc.ScratchGpr();
++        const Xbyak::Reg64 b = ctx.reg_alloc.ScratchGpr();
++        const u32 column = conf.lazpy_hot_column(inst->GetArg(0).GetImmediateAsU64());
++        code.mov(state, reinterpret_cast<u64>(conf.lazpy_hot_state));
++        code.mov(a, qword[rsp + ABI_SHADOW_SPACE + offsetof(StackLayout, cycles_to_run)]);
++        code.sub(a, qword[rsp + ABI_SHADOW_SPACE + offsetof(StackLayout, cycles_remaining)]);
++        code.mov(b, a);
++        code.sub(b, qword[state + 8]);
++        code.mov(qword[state + 8], a);
++        const auto next = [&] {
++            code.mov(a, qword[state + 16]);
++            code.add(a, column * 8);
++            code.mov(qword[state], a);
++        };
++        if (conf.lazpy_hot_late) {
++            next();
++        }
++        code.mov(a, qword[state]);
++        code.add(qword[a], b);
++        if (!conf.lazpy_hot_late) {
++            next();
++        }
 +        if (conf.lazpy_hot_tick) {
 +            code.sub(qword[rsp + ABI_SHADOW_SPACE + offsetof(StackLayout, cycles_remaining)], 1);
 +        }
@@ -195,7 +203,7 @@ Applies on top of the patches before it with fuzz 0.
   * SPDX-License-Identifier: 0BSD
   * Modified by libazahar-py, 2026: patch 0020 adds Exception::LazpyBreakpoint and Exception::LazpyPreAccess (0BSD).
   * Modified by libazahar-py, 2026: patch 0074 adds Exception::LazpyCount (0BSD).
-+ * Modified by libazahar-py, 2026: patch 0078 adds Exception::LazpyHot, UserCallbacks::LazpyHot and a UserConfig flag (0BSD).
++ * Modified by libazahar-py, 2026: patch 0078 adds Exception::LazpyHot and the UserConfig fields of the block probe (0BSD).
   */
  
  #pragma once
@@ -203,28 +211,21 @@ Applies on top of the patches before it with fuzz 0.
      LazpyPreAccessExt,
      /// libazahar-py (patch 0074): a listed pc while the debugger counts hits; does not end the block, no cycle sync.
      LazpyCount,
-+    /// libazahar-py: a block starts (time by function). Does not end the block and moves no clock.
++    /// libazahar-py: a block starts (time by function). Emitted in place: no call, no end of the block, no clock moved.
 +    LazpyHot,
  };
  
  /// These function pointers may be inserted into compiled code.
-@@ -119,6 +122,10 @@
-     virtual void CallSVC(std::uint32_t swi) = 0;
- 
-     virtual void ExceptionRaised(VAddr pc, Exception exception) = 0;
-+
-+    // libazahar-py: called for Exception::LazpyHot. `ticks` is what the call into translated code has used
-+    // up to the block at `pc`; the clock is neither read nor moved.
-+    virtual void LazpyHot(VAddr /*pc*/, std::uint64_t /*ticks*/) {}
- 
-     virtual void InstructionSynchronizationBarrierRaised() {}
- 
-@@ -133,6 +140,8 @@
+@@ -133,6 +136,12 @@
  
  struct UserConfig {
      UserCallbacks* callbacks;
-+    // libazahar-py: for a planted fault only (a probe then costs one tick)
-+    bool lazpy_hot_tick = false;
++    // libazahar-py (patch 0078): the block probe. `lazpy_hot_state` is {u64* cur; u64 last; u64* base} of this
++    // processor core; `lazpy_hot_column` gives a block address its counter in the arrays `base` points at.
++    void* lazpy_hot_state = nullptr;
++    std::uint32_t (*lazpy_hot_column)(std::uint32_t) = nullptr;
++    bool lazpy_hot_tick = false; // for planted faults only
++    bool lazpy_hot_late = false;
  
      size_t processor_id = 0;
      ExclusiveMonitor* global_monitor = nullptr;
@@ -252,29 +253,38 @@ Applies on top of the patches before it with fuzz 0.
      }
 --- /dev/null
 +++ b/src/citra_libretro/lazpy/hot.cpp
-@@ -0,0 +1,252 @@
+@@ -0,0 +1,284 @@
 +// Copyright 2026 libazahar-py
 +// Licensed under GPLv2 or any later version
 +// Modified by libazahar-py, 2026: new file (patch 0078). Exports: lazpy_hot, lazpy_hot_read
 +//
 +// Time by function: every guest tick that translated code hands to the clock, booked to the block of code and the
-+// thread that used it. A probe at the start of each block says how far the current call into translated code has come;
-+// what it has used since the probe before belongs to the block before. What is left when the ticks are handed over
-+// belongs to the last block. So the sum of all rows is the sum of all ticks handed over, to the tick. The probes only
-+// read the cycle counters: nothing they do moves the clock, and nothing here is part of a save state. A load and a
-+// reset leave the counts and the switch as they are.
++// thread that used it. When a block is translated its address gets a column, a number that is a constant in the code
++// emitted for it. Each guest thread has, for each processor core it ran on, one array of counters indexed by column.
++// A probe at the start of each block, emitted in place (no call, no lookup), adds what the current call into
++// translated code has used since the probe before to the counter of the block before, and makes this block's counter
++// the current one. What is left when the ticks are handed over goes to the current counter. So the sum of all rows is
++// the sum of all ticks handed over, to the tick. The probes only read the cycle counters: nothing they do moves the
++// clock, and nothing here is part of a save state. A load and a reset leave the counts and the switch as they are.
++//
++// There are 262,144 columns. An address beyond them shares the last one, whose row says block 0xFFFFFFFF; the sum
++// stays exact. An array is 2 MiB of address space, and memory is used only for the pages that are written.
 +//
 +// lazpy_hot(op): 0 off (the rows stay), 1 on, 2 forget the rows and the total, 3 hold (book nothing; the host runs
 +// frames again that are counted already), 4 end the hold. On and off drop the code translated so far; with it off no
 +// block has a probe. Call only between frames. Codes: 0 ok, -3 an unknown op, -4 the core runs the interpreter.
 +//
 +// lazpy_hot_read(first, rows, row_size, max, info): writes rows `first` .. `first + max - 1` of those there are, one
-+// every `row_size` bytes, in the order in which each was first seen; returns how many it wrote, or -3 for a row size
-+// below 24 or no `rows` with a `max` above 0. `info`, when not null, gets the total and the number of rows.
++// every `row_size` bytes, thread by thread in the order in which each first ran and, in one thread, in the order in
++// which the blocks were first translated (a counter that is zero has no row); returns how many it wrote, or -3 for a
++// row size below 24 or no `rows` with a `max` above 0. `info`, when not null, gets the total and the number of rows.
 +
 +#include <cstddef>
 +#include <cstdint>
++#include <cstdlib>
 +#include <cstring>
++#include <new>
++#include <unordered_map>
 +#include <vector>
 +
 +#include "citra_libretro/lazpy/fault.h"
@@ -291,7 +301,8 @@ Applies on top of the patches before it with fuzz 0.
 +namespace {
 +
 +constexpr std::uint32_t MaxCores = 4;
-+constexpr std::uint32_t NoRow = UINT32_MAX;
++constexpr std::uint32_t Columns = 1 << 18;
++constexpr std::uint32_t Overflow = Columns - 1; // the column of every address beyond the others
 +
 +struct Row {
 +    std::uint32_t block;  // the address of the block's first instruction
@@ -310,82 +321,95 @@ Applies on top of the patches before it with fuzz 0.
 +};
 +static_assert(sizeof(Info) == 24, "the info is 24 bytes");
 +
-+struct Slot {
-+    std::uint64_t key; // thread << 32 | block
-+    std::uint32_t row; // NoRow: the slot is empty
++// What the emitted code reads and writes, one for each processor core, at an address that never changes.
++struct Emitted {
++    std::uint64_t* cur;  // the counter of the block that runs now
++    std::uint64_t last;  // what the current call had used at its last probe
++    std::uint64_t* base; // the counters of the thread that runs, by column
++};
++static_assert(offsetof(Emitted, cur) == 0 && offsetof(Emitted, last) == 8 && offsetof(Emitted, base) == 16,
++              "the probe knows these offsets");
++
++struct Table {
++    std::uint32_t thread;
++    std::uint32_t core;
++    std::uint64_t* counts; // Columns of them; never moved while they exist
 +};
 +
-+std::vector<Row> rows;
++Emitted emitted[MaxCores];
++std::vector<Table> tables; // in the order in which each was made
++std::unordered_map<std::uint64_t, std::size_t> table_of; // core << 32 | thread -> tables
++std::vector<std::uint32_t> blocks;                       // column -> address
++std::unordered_map<std::uint32_t, std::uint32_t> columns; // address -> column
++std::vector<Row> rows; // made from the tables when they are read
++bool stale = false;    // `rows` is behind the tables
 +std::uint64_t total = 0;
 +
-+struct CoreState {
-+    std::vector<Slot> slots; // open addressing, a power of two, under half full
-+    std::size_t used = 0;
-+    std::uint32_t last = NoRow; // the row of the block that runs now
-+    std::uint32_t thread = 0;
-+    std::uint32_t block = 0;
-+    std::uint64_t seen = 0; // what the current call had used at its last probe
-+
-+    static std::size_t Index(std::uint64_t key, std::size_t size) {
-+        return static_cast<std::size_t>((key * 0x9E3779B97F4A7C15ULL) >> 32) & (size - 1);
-+    }
-+
-+    void Grow() {
-+        std::vector<Slot> old(slots.empty() ? 1 << 12 : slots.size() * 2, Slot{0, NoRow});
-+        old.swap(slots);
-+        for (const Slot& slot : old) {
-+            if (slot.row == NoRow) {
-+                continue;
-+            }
-+            std::size_t i = Index(slot.key, slots.size());
-+            while (slots[i].row != NoRow) {
-+                i = (i + 1) & (slots.size() - 1);
-+            }
-+            slots[i] = slot;
++// Where the probes write when nothing is booked: the code emitted for them has no branch.
++std::uint64_t* Scrap() {
++    static std::uint64_t* const scrap = [] {
++        auto* p = static_cast<std::uint64_t*>(std::calloc(Columns, sizeof(std::uint64_t)));
++        if (p == nullptr) {
++            throw std::bad_alloc{};
 +        }
++        return p;
++    }();
++    return scrap;
++}
++
++void ToScrap() {
++    for (Emitted& e : emitted) {
++        e.base = Scrap();
++        e.cur = Scrap();
++        e.last = 0;
 +    }
++}
 +
-+    // The row of `address` for the thread that runs on this core, made if it is new.
-+    std::uint32_t Find(std::uint32_t core, std::uint32_t address) {
-+        if (2 * (used + 1) > slots.size()) {
-+            Grow();
-+        }
-+        const std::uint64_t key = (static_cast<std::uint64_t>(thread) << 32) | address;
-+        for (std::size_t i = Index(key, slots.size());; i = (i + 1) & (slots.size() - 1)) {
-+            if (slots[i].row == NoRow) {
-+                ++used;
-+                slots[i] = {key, static_cast<std::uint32_t>(rows.size())};
-+                rows.push_back({address, thread, core, 0, 0});
-+                return slots[i].row;
-+            }
-+            if (slots[i].key == key) {
-+                return slots[i].row;
-+            }
-+        }
++std::uint64_t* Counts(std::uint32_t core, std::uint32_t thread) {
++    const std::uint64_t key = (static_cast<std::uint64_t>(core) << 32) | thread;
++    const auto found = table_of.find(key);
++    if (found != table_of.end()) {
++        return tables[found->second].counts;
 +    }
-+
-+    void Book(std::uint32_t core, std::uint64_t ticks) {
-+        if (last == NoRow) { // no block since the rows were forgotten
-+            last = Find(core, block);
-+        }
-+        rows[last].ticks += ticks;
++    auto* counts = static_cast<std::uint64_t*>(std::calloc(Columns, sizeof(std::uint64_t)));
++    if (counts == nullptr) {
++        return Scrap(); // no memory: these ticks are in the total and in no row
 +    }
++    table_of.emplace(key, tables.size());
++    tables.push_back({thread, core, counts});
++    return counts;
++}
 +
-+    void Forget() {
-+        slots.clear();
-+        used = 0;
-+        last = NoRow;
-+    }
-+};
-+
-+CoreState cores[MaxCores];
-+
++// The columns stay while code that holds their numbers may exist.
 +void Forget() {
-+    rows.clear();
-+    total = 0;
-+    for (CoreState& core : cores) {
-+        core.Forget();
++    ToScrap();
++    for (Table& table : tables) {
++        std::free(table.counts);
 +    }
++    tables.clear();
++    table_of.clear();
++    if (!counting) {
++        blocks.clear();
++        columns.clear();
++    }
++    rows.clear();
++    stale = false;
++    total = 0;
++}
++
++void MakeRows() {
++    rows.clear();
++    for (const Table& table : tables) {
++        for (std::size_t column = 0; column < blocks.size(); column++) {
++            if (table.counts[column] != 0) {
++                rows.push_back({blocks[column], table.thread, table.core, 0, table.counts[column]});
++            }
++        }
++        if (table.counts[Overflow] != 0) {
++            rows.push_back({0xFFFFFFFF, table.thread, table.core, 0, table.counts[Overflow]});
++        }
++    }
++    stale = false;
 +}
 +
 +void DropTranslatedCode() {
@@ -400,43 +424,47 @@ Applies on top of the patches before it with fuzz 0.
 +
 +} // namespace
 +
++void* State(std::uint32_t core) {
++    static const bool ready = (ToScrap(), true);
++    (void)ready;
++    return &emitted[core < MaxCores ? core : 0];
++}
++
++std::uint32_t Column(std::uint32_t pc) {
++    const auto found = columns.find(pc);
++    if (found != columns.end()) {
++        return found->second;
++    }
++    if (blocks.size() >= Overflow) {
++        return Overflow;
++    }
++    const auto column = static_cast<std::uint32_t>(blocks.size());
++    blocks.push_back(pc);
++    columns.emplace(pc, column);
++    return column;
++}
++
 +void BookSlice(std::uint32_t core, std::uint32_t thread, std::uint32_t pc) {
 +    if (core >= MaxCores) {
 +        return;
 +    }
-+    CoreState& c = cores[core];
-+    c.thread = thread;
-+    c.block = pc;
-+    c.seen = 0;
-+    c.last = c.Find(core, pc);
-+}
-+
-+void BookProbe(std::uint32_t core, std::uint32_t block, std::uint64_t used) {
-+    if (core >= MaxCores || !counting) {
-+        return;
-+    }
-+    CoreState& c = cores[core];
-+    c.block = block;
-+    if (LAZPY_FAULT(hot_late)) {
-+        c.last = c.Find(core, block);
-+        c.Book(core, used - c.seen);
-+    } else {
-+        c.Book(core, used - c.seen);
-+        c.last = c.Find(core, block);
-+    }
-+    c.seen = used;
++    Emitted& e = emitted[core];
++    e.base = Counts(core, thread);
++    e.cur = e.base + (e.base == Scrap() ? 0 : Column(pc));
++    e.last = 0;
 +}
 +
 +void BookTicks(std::uint32_t core, std::uint64_t ticks) {
 +    if (core >= MaxCores) {
 +        return;
 +    }
-+    CoreState& c = cores[core];
++    Emitted& e = emitted[core];
 +    total += ticks;
-+    c.Book(core, ticks - c.seen);
++    *e.cur += ticks - e.last;
 +    if (!LAZPY_FAULT(hot_seen)) {
-+        c.seen = 0;
++        e.last = 0;
 +    }
++    stale = true;
 +}
 +
 +void Reloaded() {
@@ -460,12 +488,7 @@ Applies on top of the patches before it with fuzz 0.
 +            if (Hot::counting == on) {
 +                return 0;
 +            }
-+            for (Hot::CoreState& core : Hot::cores) {
-+                core.last = Hot::NoRow;
-+                core.thread = 0;
-+                core.block = 0;
-+                core.seen = 0;
-+            }
++            Hot::ToScrap();
 +            Hot::counting = on;
 +            Hot::DropTranslatedCode();
 +            return 0;
@@ -475,6 +498,9 @@ Applies on top of the patches before it with fuzz 0.
 +            return 0;
 +        case 3:
 +            Hot::held = !LAZPY_FAULT(hot_hold);
++            if (Hot::held) {
++                Hot::ToScrap();
++            }
 +            return 0;
 +        case 4:
 +            Hot::held = false;
@@ -493,6 +519,13 @@ Applies on top of the patches before it with fuzz 0.
 +    if (row_size < sizeof(Hot::Row) || (out == nullptr && max != 0) || max > INT32_MAX) {
 +        return -3;
 +    }
++    if (Hot::stale) {
++        try {
++            Hot::MakeRows();
++        } catch (...) {
++            return -1;
++        }
++    }
 +    const std::uint64_t count = Hot::rows.size();
 +    if (info != nullptr) {
 +        const Hot::Info i{Hot::total, count, Hot::counting ? 1u : 0u, Hot::held ? 1u : 0u};
@@ -507,7 +540,7 @@ Applies on top of the patches before it with fuzz 0.
 +}
 --- /dev/null
 +++ b/src/citra_libretro/lazpy/hot.h
-@@ -0,0 +1,38 @@
+@@ -0,0 +1,33 @@
 +// Copyright 2026 libazahar-py
 +// Licensed under GPLv2 or any later version
 +// Modified by libazahar-py, 2026: new file (patch 0078). Time by function; hot.cpp says how.
@@ -521,8 +554,9 @@ Applies on top of the patches before it with fuzz 0.
 +extern bool counting; // on: blocks translated from now on get a probe, and ticks are booked
 +extern bool held;     // nothing is booked (the host runs frames again that are already counted)
 +
++void* State(std::uint32_t core);     // what the probe of this core reads and writes; the address never changes
++std::uint32_t Column(std::uint32_t pc); // the counter of the block at `pc`, asked while it is translated
 +void BookSlice(std::uint32_t core, std::uint32_t thread, std::uint32_t pc);
-+void BookProbe(std::uint32_t core, std::uint32_t block, std::uint64_t used);
 +void BookTicks(std::uint32_t core, std::uint64_t ticks);
 +void Reloaded(); // a load or a reset: the counts go on
 +
@@ -530,12 +564,6 @@ Applies on top of the patches before it with fuzz 0.
 +inline void SliceStart(std::uint32_t core, std::uint32_t thread, std::uint32_t pc) {
 +    if (counting && !held) {
 +        BookSlice(core, thread, pc);
-+    }
-+}
-+// The block at `block` starts, `used` ticks into the call into translated code.
-+inline void Probe(std::uint32_t core, std::uint32_t block, std::uint64_t used) {
-+    if (!held) {
-+        BookProbe(core, block, used);
 +    }
 +}
 +// Every argument of AddTicks.
@@ -584,24 +612,22 @@ Applies on top of the patches before it with fuzz 0.
          }
          return true;
      }
-@@ -296,7 +304,12 @@
-         }
+@@ -297,6 +305,7 @@
      }
  
-+    void LazpyHot(VAddr pc, std::uint64_t ticks) override { // patch 0078
-+        LazPy::Hot::Probe(parent.GetID(), pc, ticks);
-+    }
-+
      void AddTicks(std::uint64_t ticks) override {
 +        LazPy::Hot::Ticks(parent.GetID(), ticks); // libazahar-py (patch 0078)
          parent.GetTimer().AddTicks(ticks);
      }
      std::uint64_t GetTicksRemaining() override {
-@@ -573,6 +586,7 @@
+@@ -573,6 +582,10 @@
      // libazahar-py (patch 0020): with citra_lazpy_exact_watch on, a halt request after a data access stops the JIT at
      // that instruction (a watch stop with pc_exact = 1). Off: code generation is unchanged.
      config.check_halt_on_memory_access = Core::LazDbg::g_exact_watch;
-+    config.lazpy_hot_tick = LAZPY_FAULT(hot_tick); // libazahar-py (patch 0078)
++    config.lazpy_hot_state = LazPy::Hot::State(GetID()); // libazahar-py (patch 0078)
++    config.lazpy_hot_column = &LazPy::Hot::Column;
++    config.lazpy_hot_tick = LAZPY_FAULT(hot_tick);
++    config.lazpy_hot_late = LAZPY_FAULT(hot_late);
  
      // Multi-process state
      config.processor_id = GetID();

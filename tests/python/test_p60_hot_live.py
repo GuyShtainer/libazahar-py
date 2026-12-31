@@ -11,7 +11,9 @@ from __future__ import annotations
 import ctypes
 import hashlib
 import os
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
@@ -326,7 +328,7 @@ def test_c5_probes_move_nothing(runs: Path, scene: Dict[str, object]) -> None:
                 _run(emu, 1)
                 frames.append(_frame(emu))
             rows = _table(emu)[0]
-            said[name] = (frames, _everything(emu, runs / "c5.state"), rows)
+            said[name] = (frames, _everything(emu, runs / f"c5-{name}.state"), rows)
 
     def first_other(a: str, b: str) -> int:
         return next((i for i, (x, y) in enumerate(zip(said[a][0], said[b][0])) if x != y), -1)
@@ -334,6 +336,11 @@ def test_c5_probes_move_nothing(runs: Path, scene: Dict[str, object]) -> None:
     print("C5", scene, "first frame that differs: off/dropped", first_other("off", "dropped"),
           "dropped/probe", first_other("dropped", "probe"), "probe/again", first_other("probe", "again"),
           "rows", len(said["probe"][2]), "cycles", said["probe"][0][-1][0])
+    if said["probe"][1] != said["dropped"][1] or said["again"][1] != said["probe"][1]:
+        kept = Path(tempfile.mkdtemp(prefix="p60-c5-kept-"))       # a state that differs: the bytes can be listed
+        for name in said:
+            shutil.copy(runs / f"c5-{name}.state", kept)
+        print("C5 the states differ, kept in", kept)
     assert first_other("dropped", "probe") == -1 and said["probe"][1] == said["dropped"][1]
     assert first_other("probe", "again") == -1 and said["again"][2] == said["probe"][2] != []
     assert said["off"][2] == said["dropped"][2] == []

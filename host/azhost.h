@@ -568,8 +568,10 @@ int azh_sd_fault_state(int32_t *kind, uint64_t *left, int32_t *failed);
  * azh_boot), no block has one. The table is outside every state: a load or a reset keeps it and the counting goes on.
  * azh_hot: STOP keeps the rows, CLEAR forgets them and the total, HOLD books nothing until RESUME (for running counted
  * frames again); STOP and CLEAR leave a hold as it is. AZH_E_UNSUPPORTED from START with the interpreter. azh_hot_read
- * copies rows `first` .. first + max - 1, in the order in which they were first seen, and returns how many; out may be
- * NULL with max 0, info may be NULL. Call between frames. Times are the emulator's, not a console's. */
+ * copies rows `first` .. first + max - 1 and returns how many; out may be NULL with max 0, info may be NULL. Rows come
+ * thread by thread in the order in which each first ran, and in one thread in the order in which the blocks were first
+ * translated; a block that used no tick has no row. Block 0xFFFFFFFF holds what did not fit in the core's 262,144
+ * columns. Call between frames. Times are the emulator's, not a console's. */
 enum { AZH_HOT_STOP = 0, AZH_HOT_START = 1, AZH_HOT_CLEAR = 2, AZH_HOT_HOLD = 3, AZH_HOT_RESUME = 4 };
 typedef struct {
     uint32_t block, thread, core, zero;  /* the block's first address, the guest thread's id, the processor core */
