@@ -26,6 +26,7 @@ from . import __version__, _abi, _calls, _cfg, _host, _keyboard, _paths, _settin
 from . import _links, _live_sd
 from ._live_proto import core_flags
 from ._live_steps import compile_steps
+from ._stick import expand_paths
 from ._model import TIMES_HELP
 from ._picture_in import WHICH, load_picture
 from .emulator import APP_MEMORY, NET_MODES, Emulator, _tag_bytes, sd_folder
@@ -446,11 +447,12 @@ def _check_leave_links_out(args: argparse.Namespace, files: Sequence[Tuple[Path,
 
 
 def _steps_text(value: str) -> str:
-    """The steps of ``--steps``: the value itself, or the text of FILE for ``@FILE``."""
+    """The steps of ``--steps``: the value itself, or the text of FILE for ``@FILE``; ``path @`` in them is read,
+    a relative name from FILE's folder (typed steps: from the current one)."""
     if not value.startswith("@"):
-        return value
+        return expand_paths(value, Path("."))
     try:
-        return Path(value[1:]).read_text(encoding="utf-8-sig")
+        return expand_paths(Path(value[1:]).read_text(encoding="utf-8-sig"), Path(value[1:]).parent)
     except (OSError, UnicodeError) as exc:
         raise UsageError(f"--steps: cannot read {value[1:]}: {getattr(exc, 'strerror', None) or exc}") from exc
 

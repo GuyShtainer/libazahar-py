@@ -14,6 +14,8 @@ with ``+``. Frames are batch frames, 1-based.
 | ``circle X Y N``      | N           | Circle at f, centred at f+N                                        |
 | ``cstick X Y N``      | N           | C-stick at f, centred at f+N (ZL / ZR are keys: ``hold ZR 10``)    |
 | ``combo [touch X Y] [circle X Y] [cstick X Y] [keys KEYS] N`` | N | every given part at f; at f+N the touch lifts, the sticks centre, the keys return to the earlier mask |
+| ``path circle X0 Y0 X1 Y1 [cstick ...] N`` | N | a straight line of stick values, one a frame; the sticks centre at f+N |
+| ``path rows NAME CX,CY ...`` | one a row | the same from written values (``path @FILE`` is made into this by ``_stick``) |
 | ``motion AX AY AZ GX GY GZ N`` | N  | Motion at f (accel in milli-g, gyro in milli-degrees per second), neutral at f+N |
 | ``wait N``            | N           | none                                                               |
 | ``shot``              | 0           | a shot of the last frame run so far                                |
@@ -26,6 +28,7 @@ from pathlib import Path, PureWindowsPath
 from dataclasses import dataclass, replace
 from typing import List, Optional, Tuple
 
+from ._stick import parse_row, short_steps, stick_items
 from .errors import ArgumentError
 from .inputs import (Buttons, CStick, Circle, Held, Item, Motion, Touch, check_circle, check_cstick, check_motion,
                      check_touch)
@@ -219,6 +222,8 @@ def _step(build: _Builder, words: List[str]) -> int:
         build.touch(frame, CStick(x, y))
         build.touch(frame + length, CStick(0, 0))
         return length
+    if verb == "path":
+        return _path(build, words)
     if verb == "combo":
         return _combo(build, words)
     if verb == "motion":
@@ -236,7 +241,7 @@ def _step(build: _Builder, words: List[str]) -> int:
         _arity(words, 0, 0, "no arguments")
         build.shoot()
         return 0
-    raise ArgumentError(f"unknown step {words[0]!r} (press, home, hold, down, up, touch, drag, until, circle, cstick, combo, motion, wait, shot)")
+    raise ArgumentError(f"unknown step {words[0]!r} (press, home, hold, down, up, touch, drag, until, circle, cstick, combo, motion, wait, shot, path)")
 
 
 _COMBO_USAGE = "[touch X Y] [circle X Y] [cstick X Y] [keys KEYS] N"
@@ -292,6 +297,58 @@ def _combo(build: _Builder, words: List[str]) -> int:
     return length
 
 
+_PATH_USAGE = "path takes circle X0 Y0 X1 Y1 and/or cstick X0 Y0 X1 Y1, then N; or @FILE"
+_STICKS = {"circle": (Circle, check_circle), "cstick": (CStick, check_cstick)}
+
+
+def _path(build: _Builder, words: List[str]) -> int:
+    """``path``: one stick value a frame from f, and the used sticks centre on f + N."""
+    kind = words[1].lower() if len(words) > 1 else ""
+    if kind.startswith("@"):
+        raise ArgumentError("path @FILE is not possible here")
+    tracks = _path_rows(words) if kind == "rows" else _path_lines(words)
+    length = len(tracks[0][1])
+    items: List[Tuple[int, Item]] = []
+    for make, values in tracks:
+        items += stick_items(values, build.frame, make)
+        items.append((build.frame + length, make(0, 0)))
+    for frame, item in sorted(items, key=lambda pair: pair[0]):
+        build.touch(frame, item)
+    return length
+
+
+def _path_rows(words: List[str]) -> list:
+    """The ``(stick, values)`` of ``path rows NAME CX,CY ...``."""
+    if not 4 <= len(words) <= MAX_FRAMES + 3:
+        raise ArgumentError(f"path rows takes NAME and 1..{MAX_FRAMES} rows")
+    rows = [parse_row(word.split(",")) for word in words[3:]]
+    if len({len(row) for row in rows}) != 1:
+        raise ArgumentError("path rows: every row has the same number of values")
+    return [(make, [(row[at], row[at + 1]) for row in rows])
+            for at, make in zip(range(0, len(rows[0]), 2), (Circle, CStick))]
+
+
+def _path_lines(words: List[str]) -> list:
+    """The ``(stick, values)`` of ``path circle|cstick X0 Y0 X1 Y1 ... N``."""
+    body = words[1:-1]
+    if not body or len(body) % 5:
+        raise ArgumentError(_PATH_USAGE)
+    tags = [word.lower() for word in body[::5]]
+    if len(set(tags)) != len(tags) or not set(tags) <= set(_STICKS):
+        raise ArgumentError(_PATH_USAGE)
+    length = _number(words[-1], "frame count", 1, MAX_FRAMES)
+    tracks = []
+    for at, tag in enumerate(tags):
+        make, check = _STICKS[tag]
+        x0, y0, x1, y1 = (_number(word, f"{tag} value", -32767, 32767) for word in body[at * 5 + 1:at * 5 + 5])
+        check(x0, y0)
+        check(x1, y1)
+        values = [(x1, y1)] if length == 1 else \
+            [(_lerp(x0, x1, step, length - 1), _lerp(y0, y1, step, length - 1)) for step in range(length)]
+        tracks.append((make, values))
+    return tracks
+
+
 def _lerp(start: int, end: int, step: int, length: int) -> int:
     """``start`` to ``end`` in ``length`` steps, rounded half up; step 0 is ``start`` and step ``length`` is ``end``."""
     return (start * (length - step) + end * step + length // 2) // length
@@ -329,7 +386,7 @@ def compile_steps(text: str, held: Optional[Held] = None, auto_shot: bool = True
         if used > MAX_FRAMES:
             raise ArgumentError(f"step {number}: the steps run {used} frames, over the limit of {MAX_FRAMES}")
         build.frame = 1 + used
-        done.append(" ".join([words[0].lower(), *words[1:]]))
+        done.append(short_steps(" ".join([words[0].lower(), *words[1:]])))
         if len(build.shots) + build.shot_at_start > MAX_SHOTS:
             raise ArgumentError(f"step {number}: more than {MAX_SHOTS} shots")
     frames = used

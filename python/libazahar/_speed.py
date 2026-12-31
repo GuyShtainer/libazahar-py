@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from ._live_steps import compile_steps
+from ._stick import expand_paths
 from ._scene import Build, Scene
 from .errors import ArgumentError
 
@@ -42,12 +43,13 @@ Numbers = Dict[str, Any]          # key -> number or None; "marks" -> {key: mark
 
 def read_steps(path: Path, frames: int) -> Tuple[str, int, Optional[Tuple[str, str]]]:
     """A steps file as ``(steps, frames of the piece, until)``: lines are joined, ``#`` lines left out, and the piece
-    is as long as the steps when they are longer than ``frames``."""
+    is as long as the steps when they are longer than ``frames``. ``path @`` names count from the file's folder."""
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
     except (OSError, UnicodeError) as exc:
         raise ArgumentError(f"cannot read the steps file {path}: {exc}") from exc
     text = "; ".join(line.strip() for line in lines if line.strip() and not line.strip().startswith("#"))
+    text = expand_paths(text, path.parent)
     movie = compile_steps(text, auto_shot=False)
     until = None if movie.until is None else (movie.until.file, movie.until.text)
     return text, max(frames, movie.frames), until
