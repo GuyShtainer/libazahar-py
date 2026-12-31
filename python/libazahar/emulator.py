@@ -21,6 +21,7 @@ from . import (_abi, _appfile, _args, _calls, _cfg, _cheats, _controls, _cover, 
 from ._client import FREE_STATE_BUFFERS, Wait, WorkerClient, reap_process
 from ._live_sd import check_rel
 from ._live_steps import compile_steps
+from ._stick import expand_paths
 from .debug import Breakpoints, Watchpoints
 from ._ncch import encrypted_error, is_refusal
 from ._picture_in import WHICH, camera_ids, load_picture
@@ -1375,6 +1376,8 @@ class Emulator:
 
             emu.do("press A 5; wait 25; touch 202 215; until app/log.txt READY 600; shot")
 
+        ``path @FILE`` is read here, a relative FILE from the current folder.
+
         Only ``shot`` steps make shots, keyed by frame within this call. A ``shot`` before the first step that runs
         frames shows the last frame of an earlier run and is ``result.shots[0]``. Steps that run no frame (``down A``)
         give a result with 0 frames.
@@ -1395,7 +1398,7 @@ class Emulator:
         stop_on_fault = _flag(stop_on_fault, "stop_on_fault")
         if not isinstance(text, str):
             raise ArgumentError(f"do: the steps must be a str, got {text!r}")
-        compiled = compile_steps(text, held=self._held_with_kept(), auto_shot=False)
+        compiled = compile_steps(expand_paths(text, Path(".")), held=self._held_with_kept(), auto_shot=False)
         items = [item for _, item in compiled.items] + list(compiled.trailing)
         if not self._home and any(isinstance(item, Buttons) and int(item) & int(Buttons.HOME) for item in items):
             raise ArgumentError("the home step needs Emulator(home=True)")

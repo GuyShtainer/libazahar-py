@@ -38,6 +38,7 @@ from .emulator import APP_MEMORY, NET_MODES, REWIND_LINKS, sd_folder
 from .errors import (ArgumentError, BootError, HostError, HostTimeout, KeyboardError, LibAzaharError, SessionEnded, SessionNotFound,
                      SlotTimeout)
 from ._live_steps import MAX_FRAMES, _split as _split_steps
+from ._stick import expand_paths
 from ._picture_in import WHICH, camera_ids
 from ._rewind import Rewind
 from .memory import Domain
@@ -891,11 +892,13 @@ class LiveSession:
                         events=tuple(reply.get("events", ())), crash=reply.get("crash"))
 
     def _do_reply(self, steps: str, no_shot: bool, audio: bool, wait: float, timeout: Optional[float]) -> Dict[str, Any]:
-        """The ``do`` call; a step or flag of protocol 2 on an older session is refused with the restart message."""
+        """The ``do`` call; a step or flag of protocol 2 on an older session is refused with the restart message.
+        ``path @FILE`` is read here, a relative FILE from the caller's current folder."""
+        steps = expand_paths(steps, Path("."))
         args: Dict[str, Any] = {"steps": steps, "no_shot": no_shot}
         if audio:
             args["audio"] = True
-        needed = {"until": 2, "drag": 2, "motion": 4, "home": 6, "combo": 7}
+        needed = {"until": 2, "drag": 2, "motion": 4, "home": 6, "combo": 7, "path": 18}
         words = [w for w in (parts[0].lower() for parts in map(str.split, _split_steps(steps))) if w in needed]
         if words:
             top = max(words, key=needed.__getitem__)       # the first of the highest number: it names the refusal

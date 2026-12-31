@@ -36,6 +36,7 @@ from ._live_proto import (CAMERA_DIR, LAST_FAILED_MARK, LAST_REFUSED, LIVE_PROTO
                           core_flags)
 from ._live_recipe import cut_entries, kept_values
 from ._live_steps import MAX_FRAMES, Compiled, _held_by, compile_steps
+from ._stick import short_steps
 from ._picture_in import camera_ids
 from ._rewind import Rewind
 from .emulator import Emulator, sd_folder
@@ -1181,7 +1182,7 @@ class Holder:
         frame 1 a debug stop left open, whose records are already in the guest). ``drains`` are the frames a rewind
         point ran in between: each gets a line, and what comes after it moves by its length."""
         assert self.recipe is not None
-        shown = " ".join(text.split())
+        shown = " ".join(short_steps(text).split())          # a path's values stay out of the comment
         last = start_s + frames + _length(drains)
 
         def at(run_frame: int) -> int:

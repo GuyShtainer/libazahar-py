@@ -27,6 +27,7 @@ Protocol 14: the ``speedup``, ``strict`` and ``times`` keys of session.json (``l
 Protocol 15: the ``past`` key of session.json (``live start --past``) and the ``past`` op.
 Protocol 17: the ``answer:TEXT``, ``keyboard`` and ``sd-fault`` keys of ``set``, the ``keyboard`` op, and ``last``,
 ``cont`` and ``step`` of the ``past`` op (16 is taken).
+Protocol 18: the ``path`` step.
 """
 from __future__ import annotations
 
@@ -41,7 +42,7 @@ from .errors import ArgumentError
 __all__ = ["LIVE_PROTOCOL", "SEARCH_SHOW", "session_protocol", "require", "restart_message", "CAMERA_DIR", "NFC_DIR",
            "copy_name", "folder_digest"]
 
-LIVE_PROTOCOL = 17
+LIVE_PROTOCOL = 18
 SEARCH_SHOW = 200            # the addresses a ``search`` reply lists; the holder keeps them all for ``narrow``
 CAMERA_DIR, NFC_DIR = "camera", "nfc"      # the session folder's copies of pictures and tag files; the recipe names them
 
