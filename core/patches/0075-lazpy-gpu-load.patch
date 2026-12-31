@@ -372,7 +372,7 @@ work is done. New export lazpy_gpu_load; no new field in a state.
 +        lanes.Clear();
 +        for (int l = 0; l < W; ++l) {
 +            const u32 slot = first + (static_cast<u32>(l) < ran ? l : 0);
-+            Pica::AttributeBuffer input;
++            Pica::AttributeBuffer input{};
 +            loader.LoadVertex(base_address, slot_index[slot], slot_vertex[slot], input, default_attributes);
 +            for (u32 attribute = 0; attribute < inputs; ++attribute) {
 +                const u32 reg = regs.vs.GetRegisterForAttribute(attribute);

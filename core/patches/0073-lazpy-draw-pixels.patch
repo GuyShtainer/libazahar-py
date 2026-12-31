@@ -247,7 +247,7 @@ every vertex starts with all registers zero. Nothing new is saved in a state; a 
 +            }
 +            for (int l = 0; l < W; ++l) { // a lane that has no vertex runs the first one again
 +                const u32 slot = first + (static_cast<u32>(l) < ran ? l : 0);
-+                Pica::AttributeBuffer input;
++                Pica::AttributeBuffer input{};
 +                loader.LoadVertex(base_address, slot_index[slot], slot_vertex[slot], input, default_attributes);
 +                for (u32 attribute = 0; attribute < inputs; ++attribute) {
 +                    const u32 reg = regs.vs.GetRegisterForAttribute(attribute);
@@ -1426,7 +1426,19 @@ every vertex starts with all registers zero. Nothing new is saved in a state; a 
  #include "core/hle/service/gsp/gsp_interrupt.h"
  #include "video_core/pica/dirty_regs.h"
  #include "video_core/pica/geometry_pipeline.h"
-@@ -95,6 +98,14 @@ public:
+@@ -86,8 +89,9 @@ public:
+         call_count++; // libazahar-py (patch 0071)
+     }
+ 
+-    // libazahar-py (patch 0071): what the list so far holds. A list runs from its start to its end in one call, so no
+-    // state is saved between them and the count of calls is not part of one.
++    // libazahar-py (patch 0071): what the list so far holds, until its P3D interrupt takes the delay. The count of calls
++    // and the count of pixels (patch 0073) are not saved, the count of triangles is: a list that raises no interrupt
++    // (libctru's lists all do) leaves them to the next one, and a state load in between drops the two.
+     size_t Triangles() const {
+         return triangle_count;
+     }
+@@ -95,6 +99,14 @@ public:
          return call_count;
      }
  
@@ -1441,7 +1453,7 @@ every vertex starts with all registers zero. Nothing new is saved in a state; a 
      u64 CalculateAndResetDelay() {
          float result = command_count * nanoseconds_per_command;
  
-@@ -105,6 +116,7 @@ public:
+@@ -105,6 +117,7 @@ public:
          triangle_count = 0;
          command_count = 0;
          call_count = 0; // libazahar-py (patch 0071)
@@ -1449,7 +1461,7 @@ every vertex starts with all registers zero. Nothing new is saved in a state; a 
  
          return static_cast<u64>(result);
      }
-@@ -113,12 +125,19 @@ private:
+@@ -113,12 +126,19 @@ private:
      size_t triangle_count{};
      size_t command_count{};
      size_t call_count{}; // libazahar-py (patch 0071), not saved

@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "env.h"
@@ -395,7 +396,7 @@ Px::Position Judge(T::Env& env, int position, u32 index, u32 vertex, u32& steps)
     static const Pica::Shader::JudgeEngine judge;
     static Pica::ShaderUnit unit;
     const auto loader = Pica::VertexLoader(T::Mem(), env.regs.internal.pipeline);
-    Pica::AttributeBuffer input;
+    Pica::AttributeBuffer input{};
     loader.LoadVertex(env.regs.internal.pipeline.vertex_attributes.GetPhysicalBaseAddress(), index, vertex, input,
                       env.defaults);
     Clear(unit);
@@ -621,35 +622,107 @@ void Thinned() {
         }
         one("stripes of period k", stripes, 0);
     }
-    // The odds of the cap: the uneven mesh in 1,000 other orders.
-    const std::vector<s64> costs = full(rough);
-    const u32 n = static_cast<u32>(costs.size()), stride = (n + Px::kCap - 1) / Px::kCap;
-    double truth = 0;
-    for (const s64 cost : costs) {
-        truth += cost;
-    }
-    std::vector<s64> order = costs;
-    double squares = 0;
-    u32 over = 0;
-    for (int round = 0; round < 1000; ++round) {
-        for (u32 i = n - 1; i > 0; --i) {
-            std::swap(order[i], order[Below(i + 1)]);
+    // The odds of the cap: a mesh's triangles in 1,000 other orders, weighed as the core weighs them.
+    const auto odds = [&](const char* name, const Mesh& mesh) {
+        std::vector<std::pair<s64, s64>> order; // each triangle's area and cost
+        double truth = 0;
+        for (u32 t = 0; t < mesh.Triangles(); ++t) {
+            Px::Position p[3];
+            for (u32 n = 0; n < 3; ++n) {
+                const float* v = &mesh.corners[3 * (mesh.indices.empty() ? 3 * t + n : mesh.indices[3 * t + n])];
+                p[n] = {v[0], v[1], v[2], 1.0f};
+            }
+            const s64 area = Px::Area(p[0], p[1], p[2], view);
+            order.emplace_back(area, CostOf(area));
+            truth += CostOf(area);
         }
-        double sum = 0;
-        for (u32 i = 0; i < n; i += stride) {
-            sum += static_cast<double>(order[i]) * std::min(stride, n - i);
+        const u32 n = mesh.Triangles(), stride = (n + Px::kCap - 1) / Px::kCap;
+        double mean = truth / n, spread = 0;
+        for (const auto& triangle : order) {
+            spread += (triangle.second - mean) * (triangle.second - mean);
         }
-        const double error = sum / truth - 1.0;
-        squares += error * error;
-        over += std::fabs(error) > 0.15;
+        std::vector<s64> areas;
+        double sum = 0, squares = 0;
+        u32 over = 0;
+        for (int round = 0; round < 1000; ++round) {
+            for (u32 i = n - 1; i > 0; --i) {
+                std::swap(order[i], order[Below(i + 1)]);
+            }
+            areas.clear();
+            for (u32 i = 0; i < n; i += stride) {
+                areas.push_back(order[i].first);
+            }
+            const double error = Px::Weigh(areas, n, stride).cost / truth - 1.0;
+            sum += error;
+            squares += error * error;
+            over += std::fabs(error) > 0.15;
+        }
+        std::printf("odds %s: %u of %u triangles, costs vary %.2f of their mean: mean error %+.1f %%, standard deviation "
+                    "%.1f %%, %u of 1000 orders more than 15 %% off\n",
+                    name, (n + stride - 1) / stride, n, std::sqrt(spread / n) / mean, sum / 10, 100 * std::sqrt(squares / 1000),
+                    over);
+    };
+    odds("uneven", rough);
+    // 990 triangles of 20 pixels and 10 of 5,000, so k = 6. Two large ones are among those run (0 and 6), eight are
+    // not: fewer than 4, so each of the two counts once. The cost by hand, in thousandths of a tick: a large one is
+    // 5,000 x 1,580 once and 39,300 for each of the 5 more it stands for; the other 165 run are 39,300 for each of
+    // theirs, 6 and the last one 4.
+    {
+        Mesh few;
+        for (u32 t = 0; t < 1000; ++t) {
+            const bool big = t <= 9 && t != 8;
+            const bool also = t == 11;
+            const float width = (big || also) ? 100.0f : 8.0f, height = (big || also) ? 100.0f : 5.0f; // pixels
+            const float x = static_cast<float>(t % 50) * 16.0f, y = static_cast<float>(t / 50) * 16.0f;
+            Triangle(few, x / 512 - 1, y / 512 - 1, width / 512, height / 512);
+        }
+        few.Put(env);
+        Count::List list;
+        Draw("ten large triangles", env, list, 0, false, 1000, true);
+        const s64 got = list.pixel_cost + 1000 * Px::kLeast;
+        const s64 by_hand = 2 * (5'000 * Px::kPerPixel + 5 * Px::kLeast) + (164 * 6 + 4) * Px::kLeast;
+        std::printf("thinned ten large triangles: cost %lld, by hand %lld\n", (long long)got, (long long)by_hand);
+        g_bad += got != by_hand;
+        odds("ten large", few);
     }
-    double mean = truth / n, spread = 0;
-    for (const s64 cost : costs) {
-        spread += (cost - mean) * (cost - mean);
+}
+
+// An attribute that the shader reads and no loader fills (and no fixed value): it reads zero, whatever the computer's
+// memory held. The stack under the count is filled first, so that a vertex that keeps a part of it shows.
+[[gnu::noinline]] void FillStack() {
+    volatile float junk[1 << 18];
+    for (auto& v : junk) {
+        v = 0.5f;
     }
-    std::printf("odds at %u of %u triangles, costs vary %.2f of their mean: standard deviation %.1f %%, %u of 1000 orders "
-                "more than 15 %% off\n",
-                (n + stride - 1) / stride, n, std::sqrt(spread / n) / mean, 100 * std::sqrt(squares / 1000), over);
+}
+
+void Unfilled() {
+    T::Env env;
+    T::SetRegs(env);
+    auto& attributes = env.regs.internal.pipeline.vertex_attributes;
+    attributes.max_attribute_index.Assign(2);
+    env.regs.internal.vs.max_input_attribute_index.Assign(2);
+    env.regs.internal.vs.input_attribute_to_register_map_low = 0x210;
+    env.regs.internal.pipeline.num_vertices = 3;
+    Load(env.vs_setup, {Arith(0x00, O0, V0, V0 + 2), Arith(0x13, O0 + 1, V0 + 1, 0), kEnd});
+    env.vs_setup.UpdateSwizzleData(0, kIdentity);
+    env.regs.internal.vs.main_offset.Assign(0);
+    const float half[9] = {-1, -1, -0.5f, 1, -1, -0.5f, -1, 1, -0.5f}; // half of the 240 x 400 target
+    std::memcpy(T::ram, half, sizeof(half));
+    const s64 wanted = 48'000 * Px::kPixel;
+    Count::List list;
+    FillStack();
+    const Count::Result drawn = Count::Draw(list, env.regs.internal, T::Mem(), env.vs_setup, env.defaults, false, 1);
+    FillStack();
+    const Count::Covered covered =
+        Count::Cover(list, env.regs.internal, T::Mem(), env.vs_setup, env.defaults, false);
+    const bool same = drawn.area == wanted && covered.followed && covered.area == wanted;
+    std::printf("draw %-34s %s pixels %lld, all of the draw %lld, by hand 48000\n", "an attribute nothing fills",
+                same ? "equal  " : "DIFFERS", (long long)(drawn.area / Px::kPixel), (long long)(covered.area / Px::kPixel));
+    g_bad += !same;
+    g_draws++;
+    Hash(static_cast<u32>(drawn.area));
+    Hash(static_cast<u32>(covered.area));
 }
 
 // The shaders of T2 and the two of T1 that show what a vertex keeps of the one before it.
@@ -665,6 +738,7 @@ void Shaders() {
     }
     mesh.Put(env);
     auto& uniforms = env.vs_setup.uniforms;
+    uniforms = {}; // a shader here reads constants that nothing below sets (the loop: c12 on)
     for (int r = 0; r < 4; ++r) {
         for (int c = 0; c < 4; ++c) {
             uniforms.f[r][c] = f24::FromFloat32(r == c ? 0.9f : 0.0f);
@@ -762,6 +836,7 @@ int main(int argc, char** argv) {
         std::printf("groups of 8: %llu, of which parted %llu\n", (unsigned long long)g_groups, (unsigned long long)g_split);
     } else if (part == "shaders") {
         Shaders();
+        Unfilled();
     } else if (part == "mesh") {
         Thinned();
     } else {
