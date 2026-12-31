@@ -15,7 +15,7 @@ Entries 1, 2, 3 and 5 of `runs/p58/after-1.18.md`: (1) `screens()` into the call
 Each feature has its test plan met, on Mac, Windows and Linux, and is in a public release.
 
 ## Evidence
-none yet
+- 2026-12-31 20:13 Core lazpy.15 with the four features: Windows and Linux test sets passed but for the known pin test (Linux 2163 passed; live parts passed, runs/p60/report-x64.md). Joined with 1.18.0 (16052776) on the Mac: fast set 2166 passed, state files 9 passed. Not in a public release yet.
 
 ## Pointers
 - The list with worth and size: `runs/p58/after-1.18.md`
@@ -70,3 +70,4 @@ none yet
 - 2026-12-31 19:54 Mac checks of 60-c joined with 1.18.0: fast set 2166 passed, 22 skipped. The live groups of go.sh were stopped at 19:53: LAZ_CORE was runs/p60/f/plain.dylib, and conftest.py takes a core for ours only when its file name holds "lazpy", so 35 tests skipped; 9 or more of the state tests failed, with no error text read yet. live2.sh runs those two files again with the core named azahar_lazpy_libretro.dylib.
 - 2026-12-31 19:54 Lesson: hand a core to the tests under the name azahar_lazpy_libretro.*; under another name the live tests skip or take it for the stock core.
 - 2026-12-31 19:55 For the 1.19.0 release: the state saved by the published 1.18.0 on Windows is made (PC D:/lazpy/p60/fixture-v1.18.0, runs/p60/rel/pc-fix); the Mac one (runs/release-fixtures/v1.18.0) was made with the very core that was published (sha256 cfed7c02...).
+- 2026-12-31 20:13 live2.sh, state files on the joined tree with the core rightly named: 9 passed in 18 s; test_s3_states_cross_lazpy6_and_lazpy7 did not run (LAZ_CORE_OLD6 not set; gates-mac.sh sets it). So the failures of 19:53 came from the core's file name.
