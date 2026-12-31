@@ -11,7 +11,7 @@ new file mode 100644
 index 0000000..09e6362
 --- /dev/null
 +++ b/src/citra_libretro/lazpy/sd_fault.cpp
-@@ -0,0 +1,184 @@
+@@ -0,0 +1,185 @@
 +// Copyright 2026 libazahar-py
 +// Licensed under GPLv2 or any later version
 +// Modified by libazahar-py, 2026: new file (patch 0077). SD card failures on request.
@@ -176,7 +176,8 @@ index 0000000..09e6362
 +    if (of < KindOk || of > KindOut) {
 +        return -1;
 +    }
-+    if (of == KindOut && kind.load() != KindOut) {
++    // a file opened before the card went out, or before it came back, is dead
++    if ((of == KindOut) != (kind.load() == KindOut) && (of == KindOut || !LAZPY_FAULT(sd_stays))) {
 +        ++epoch;
 +    }
 +    left = after;

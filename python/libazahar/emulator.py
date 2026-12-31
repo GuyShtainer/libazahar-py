@@ -2162,8 +2162,16 @@ class Emulator:
         """Make the SD card fail for the app: ``"full"`` (``after`` bytes still fit), ``"write"`` (``after`` bytes are
         written, then every write fails), ``"locked"``, ``"out"``, or None for a healthy card again. ``code`` replaces
         the result code the app gets; ours are a guess. Needs core lazpy.15. StateError in a Wireless link; allowed
-        inside a callback. docs/USING.md 14a."""
+        inside a callback. docs/USING.md 12y."""
+        self._sd_fault(kind, after, code)
+
+    def _sd_fault(self, kind: Optional[str], after: int = 0, code: Optional[int] = None,
+                  failed: bool = False) -> None:
+        """As :meth:`sd_fault`; ``failed`` sets ``"write"`` with its one failure over already, as a recipe that
+        took over a card in that state needs it."""
         args = _sdfault.arguments(kind, after, code)
+        if failed:
+            args = (*args[:3], 1)
         changed = self._part_of_controls()
         self._control("sd_fault", *args)
         self._used_sd = True

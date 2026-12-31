@@ -574,10 +574,11 @@ class Holder:
                 button = next(name for name, value in _keyboard.BUTTONS.items() if value == code)
                 pairs.append(f"answer:{_settings.answer_name(text.decode('utf-8'))}={button}")
         if getattr(self.emu, "_used_sd", False):
-            kind, left, code, _ = self.emu._control("sd_fault_state")
+            kind, left, code, failed = self.emu._control("sd_fault_state")
             if kind:
                 name = next(name for name, value in _sdfault.KINDS.items() if value == kind)
-                pairs.append(f"sd-fault={name}:{left}" + (f":{code:#x}" if code else ""))
+                pairs.append(f"sd-fault={name}:{left}" + (f":{code:#x}" if code else "")
+                             + (":failed" if failed else ""))
         return pairs
 
     def _session_frame(self) -> int:

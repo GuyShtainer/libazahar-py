@@ -3,7 +3,8 @@
 A pair is one word, cut at its last ``=``, so a cheat name may hold ``=``, ``:``, ``,`` or spaces:
 ``lid=open|closed``, ``battery=0..5``, ``charging=on|off``, ``adapter=on|off``, ``power=press``, ``slider=0..1``,
 ``steps=TOTAL[/PER_HOUR]``, ``answer:TEXT=ok|cancel|middle`` (a software keyboard answer; a TEXT in double quotes is
-read as a JSON string), ``keyboard=clear``, ``sd-fault=full|write|locked|out[:AFTER[:CODE]]|off``, ``mute=0,3|none``, ``cheat:NAME=on|off`` (``cheat:#N``: the cheat with index N),
+read as a JSON string), ``keyboard=clear``, ``sd-fault=full|write|locked|out[:AFTER[:CODE]]|off`` (``write`` takes ``:failed`` last: it has
+failed already), ``mute=0,3|none``, ``cheat:NAME=on|off`` (``cheat:#N``: the cheat with index N),
 ``freeze:TARGET=HEX|off``, ``textures=on|off``, ``calls=on|off|services`` (the call log), ``draws=on|off`` (the
 draw list).
 
@@ -126,8 +127,12 @@ def _clear(word: str) -> None:
         raise ValueError(f"only clear is possible, not {word!r}")
 
 
-def _sd_fault(word: str) -> Tuple[Optional[str], int, Optional[int]]:
+def _sd_fault(word: str) -> tuple:
+    """``(kind, after, code)``, with a fourth True for a ``write`` that has failed already."""
     kind, *numbers = word.split(":")
+    failed = kind == "write" and numbers[-1:] == ["failed"]
+    if failed:
+        numbers.pop()
     if kind == "off" and not numbers:
         return None, 0, None
     if kind not in _sdfault.KINDS or len(numbers) > 2:
@@ -135,7 +140,7 @@ def _sd_fault(word: str) -> Tuple[Optional[str], int, Optional[int]]:
     after = int(numbers[0], 0) if numbers else 0
     code = int(numbers[1], 0) if len(numbers) > 1 else None
     _sdfault.arguments(kind, after, code)               # an AFTER or CODE out of range is refused here
-    return kind, after, code
+    return (kind, after, code, True) if failed else (kind, after, code)
 
 
 def answer_name(text: str) -> str:
@@ -257,7 +262,7 @@ CALLS: Dict[str, Callable[["Emulator", Setting], None]] = {
     "app": lambda emu, s: _controls._send(emu._control, _changed(emu), f"home_{s.value}"),
     "answer": lambda emu, s: emu.keyboard.answer(s.name, button=s.value),
     "keyboard": lambda emu, s: emu.keyboard.clear(),
-    "sd-fault": lambda emu, s: emu.sd_fault(s.value[0], after=s.value[1], code=s.value[2]),
+    "sd-fault": lambda emu, s: emu._sd_fault(*s.value),
 }
 
 

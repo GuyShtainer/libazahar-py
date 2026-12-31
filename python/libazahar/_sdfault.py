@@ -1,4 +1,4 @@
-"""``emu.sd_fault()``: an SD card that is full, breaks off, is locked or is gone (docs/USING.md 14a).
+"""``emu.sd_fault()``: an SD card that is full, breaks off, is locked or is gone (docs/USING.md 12y).
 
 The core holds the switch. The result codes it answers with are a guess: nobody has measured them on a console.
 """

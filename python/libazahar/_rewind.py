@@ -424,8 +424,15 @@ class Rewinder(_split.Cutter):
 
     def _enter(self, point: Point) -> None:
         """Load the point and set the pictures and controls it had."""
+        self._set_card(point)
         self._load(point)
         self._restore(point)
+
+    def _set_card(self, point: Point) -> None:
+        """The SD card as it was at the point, set **before** the load: the files open in the loaded state count as
+        opened then, so putting a card back here does not kill them, and pulling it or putting it in later does."""
+        if self._emu._used_sd:
+            self._poke("sd_fault", point.sd_fault or (0, 0, 0, 0))
 
     def _restore(self, point: Point) -> None:
         for cam in sorted({*self._pictures, *point.pictures}):
@@ -437,9 +444,7 @@ class Rewinder(_split.Cutter):
                 self._poke(key[0], args)
         emu = self._emu                             # before its first use the line was empty and the card healthy
         if emu._used_keyboard:
-            self._poke("keyboard_marks", (point.keyboard or (0, 0, 0),))
-        if emu._used_sd:
-            self._poke("sd_fault", point.sd_fault or (0, 0, 0, 0))
+            self._poke("keyboard_marks", (point.keyboard or (0, 0, 0, 0),))
 
     def _note_control(self, op: str, args: tuple) -> None:
         if op in _CONTROLS:
@@ -541,6 +546,7 @@ class Rewinder(_split.Cutter):
         self._busy = self._keep_files = True
         try:
             with _hot.held(emu):
+                self._set_card(point)
                 self._load(point)
                 self._replay_to(point, target)
         finally:
