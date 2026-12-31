@@ -187,6 +187,9 @@ def _open_frame(result: Any) -> int:
 LENSES = {camera_ids(which)[0]: which for which in ("outer_right", "inner", "outer_left")}     # lens id -> its own name
 
 
+RECIPE_LINE = 511       # the bytes of a line a replay reads (azhost, and _cli.MAX_SCRIPT_LINE)
+
+
 class Recipe:
     """The input script of one segment (D11): header comments, ``# do`` comments and one record per change (7 fields, 9 when the C-stick is or was off centre, 15 from the first off-neutral motion on)."""
 
@@ -202,7 +205,13 @@ class Recipe:
         return self.header + [f"# {entry[1]}" for entry in self.entries if entry[0] == "c"]
 
     def comment(self, text: str) -> None:
-        """Add a ``# do`` comment; it reaches the file with the next ``flush`` (D7: a failed flush keeps the entries)."""
+        """Add a ``# do`` comment; it reaches the file with the next ``flush`` (D7: a failed flush keeps the entries).
+        A replay refuses a recipe line over 511 bytes, so a longer one is cut
+        between two characters and ends in ``...``."""
+        data = text.encode("utf-8")
+        most = RECIPE_LINE - len("# ")
+        if len(data) > most:
+            text = data[:most - len("...")].decode("utf-8", "ignore") + "..."
         self.entries.append(("c", text))
 
     def record(self, frame: int, held: Held, force: bool = False) -> None:

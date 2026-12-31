@@ -184,8 +184,12 @@ def test_a_live_smooth_judges_the_walk_and_a_session_may_end_with_it_on(cli, see
     still = session.smooth_stop(limit=1.0, rows=True)
     assert still["check"]["answer"] == "cannot tell" and still["exit_code"] == 1 and still["rows"] == [], still
 
+    do(cli, "s2", "; ".join(["touch 160 120 1"] * 40))     # a comment over a recipe line's 511 bytes
+
     reply, body, replayed = replay(cli, "s2", tmp_path)
     assert body["returncode"] == 0, body
+    recipe = Path(reply["command"][reply["command"].index("--inputs") + 1]).read_bytes().splitlines()
+    assert max(map(len, recipe)) <= 511 and any(line.endswith(b"...") for line in recipe)
     assert first_difference(live_rows(cli, "s2", tmp_path), replayed, reply["frames"]) is None
 
     assert cli("live", "smooth", "s2", "--box", box)[0] == 0
