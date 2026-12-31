@@ -96,3 +96,4 @@ runs/p58/k	laz-5800: phase 58 lane K, run output	2026-12-31	phase 58 is closed
 runs/p58/devcore-58k	laz-5800: phase 58 lane K, its own core tree (2.0 GB)	2026-12-31	phase 58 is closed
 runs/p58/l	laz-5800: phase 58 lane L, run output and its two cores	2026-12-31	phase 58 is closed
 runs/p58/f	laz-5800: phase 58 fix round after the as-built review, run output and its two cores	2026-12-31	phase 58 is closed
+.claude/worktrees/57-u	laz-5700: saved states hold only set values (patch 0080)	2026-12-31	57-u is merged
