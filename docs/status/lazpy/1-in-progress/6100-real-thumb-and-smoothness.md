@@ -43,3 +43,4 @@ Set by the phase's plan (one opus plan, one review loop) before anything is buil
   does. So the profile of 1b has to do the rounding and averaging itself there, and must not do it twice with exact inputs
   off. The C-stick is not averaged in either mode; whether a real console averages it is not checked.
 - Starts after 1.18.0 is public and lazpy.15 is joined and released.
+- 2027-01-01 00:06 The asker's answers (from their code, not measured): the pad is read once per screen frame, the game logic runs at 30 a second; the top screen shows up to 60 pictures a second on a New 3DS, 30 real scenes with one halfway picture between two; movement is a fixed step per game tick, so a late tick slows the character and does not make it jump. An even run of repeats is no fault, an uneven one (1, 1, 3, 1) is. Judge only while the map scrolls, on what the app handed to the screen. No recordings judged jerky or smooth exist.
