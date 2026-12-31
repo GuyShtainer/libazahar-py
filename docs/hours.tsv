@@ -1212,3 +1212,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-31	old build and test output of 54-int cleared, 2.24 GB	phase-56	afc25114088c3fa23	sonnet	build	process	16:24	16:27	0.05	transcript
 2026-12-31	1.18.0: Mac gates closed, the comparison check fixed, branch pushed, GitHub builds started	phase-56	main	opus	main	build	16:27	16:35	0.13	date
 2026-12-31	1.18.0 staged, notes filled, pushed, last checks started; practice console closed	phase-56	main	opus	main	build	16:52	17:12	0.33	date
+2026-12-31	lazpy.15 on Windows: build, host tests, live rows	phase-60	a368ea1583e8f8933	sonnet	measure	build	16:06	17:21	1.25	transcript
+2026-12-31	PC jobs made independent of the Mac, Guy's yes to publish recorded	phase-56	main	opus	main	process	17:14	17:21	0.12	date
