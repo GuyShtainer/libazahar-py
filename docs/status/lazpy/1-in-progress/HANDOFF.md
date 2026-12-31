@@ -1,17 +1,17 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 01:31 (main loop). 1.19.0 is public and closed; main on GitHub is eccd3d9d. Phase 61 (laz-6100, release 1.20.0): every part is merged here; the fixes after the review are on 61-w at a214fc6b, not merged. The second look found that a jerk of most of the box still passed; that is cured in a214fc6b and gets one last look. Guy is here; the Mac and the PC are free for work.
+As of: 2027-01-01 01:34 (main loop). 1.19.0 is public and closed; main on GitHub is eccd3d9d. Phase 61 (laz-6100, release 1.20.0): everything is built, reviewed and merged here at 6ac76407; the release comes next, nothing of it is pushed yet. Guy is here; the Mac and the PC are free for work.
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder. A lane that starts, ends or merges changes this file in the same step.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-6100: last look at the cure of B1 only (opus, read-only), diff of a214fc6b | .claude/worktrees/61-w | a6997ba93347c3398 | runs/p61/review-b1.md has a "Third look" and its first line is new |
+| laz-6100: release 1.20.0, step 1 below | runs/p61/rel, .claude/worktrees/rel61 (not made yet) | main | 1.20.0 is public or a check fails |
 
 ## Next steps, in order
-1. laz-6100: at GO merge 61-w (reports runs/p61/f/report-f.md, runs/p61/review-b1.md) and clear the worktree with its row in docs/storage/in-use.tsv. The live and recording tests on the emulator run once, in runs/p61/rel/gates-mac.sh, not before. The release notes runs/p61/rel/v1.20.0.md are corrected; 2 TODO(result) lines are left for the results.
-2. laz-6100: before any push, the unpublished commits 117ed8a9..b182a493 of 54-int are rewritten with `bash runs/p61/rel/clean-history.sh <54-int worktree> 54-int` (tried on a copy: tip unchanged, word gone; old tip in refs/backup); then runs/p61/sim.sh and release 1.20.0 with runs/p61/rel, order in its REPORT.md section 4: core lazpy.15, host and ABI 18 as in 1.19.0, live protocol 18.
+1. laz-6100: the unpublished commits 117ed8a9..b182a493 of 54-int are rewritten with `bash runs/p61/rel/clean-history.sh <54-int worktree> 54-int` before any push (tip unchanged, old tip in refs/backup).
+2. laz-6100: worktree rel61 on release-1.20.0, then the order in runs/p61/rel/REPORT.md section 4: core lazpy.15, host and ABI 18 as in 1.19.0, live protocol 18. The live and recording tests on the emulator run once, in runs/p61/rel/gates-mac.sh. The notes runs/p61/rel/v1.20.0.md have 2 TODO(result) lines left.
 3. laz-5600, consoles: Guy said yes at 20:16 to installing the measuring app on n2 (New) and o1 (Old). n2 can be had: write to the session using the consoles, it frees the lock; o1 works again (at the HOME Menu). Start only after that session writes that Guy is at the Mac and its own app test app on n2 is done: then ask for measure2, one question at a time, n2 first. The window was open at 23:15 without Guy near and closed again at 23:22; nothing was accepted. The tool calls: n3ds_manifest_accept, then n3ds_title_install (the first install asks once more). Then, per console: live view first, install, run, copy 3ds/measure2/ to runs/p56/measured2/, tell that session and name the app in front. Read first: runs/p56/measured2/RULES.md (limits) and runs/p56/measure2/report.md (n2: -mvd then -nosvc; o1: plain then -nosvc, never -mvd).
 4. laz-4300, once Guy writes "accounts done": pypi.yml with ref v1.16.0 to TestPyPI, an install from there on the Mac and the PC, then PyPI (Guy presses Approve). Compare each upload with runs/p43/v1.16.0/src/dist.
 5. laz-6100, second release: 1b pad profile, 1c console recordings (lanes K2, W2; docs/plans/phase-61.md sections 5.2, 5.3, 7).
