@@ -10,7 +10,7 @@ from . import _abi
 
 __all__ = ["LibAzaharError", "ArgumentError", "BootError", "GuestError", "HostTimeout", "HostCrashed", "StateError",
            "NeedsLazpyCore", "GuestMemoryError", "HostError", "SlotTimeout", "LoadWarning", "SessionNotFound",
-           "SessionEnded"]
+           "SessionEnded", "KeyboardError"]
 
 
 class LibAzaharError(Exception):
@@ -91,6 +91,15 @@ class ArgumentError(LibAzaharError, ValueError):
 
 class BootError(LibAzaharError):
     """The core, Vulkan or the app failed to start (also the first frame's boot check)."""
+
+
+class KeyboardError(LibAzaharError):
+    """The app refused the answer a keyboard script gave it: the keyboard is still open and the batch ended at that
+    frame. ``result`` holds the RunResult. Another ``emu.keyboard.answer()`` goes into the same keyboard."""
+
+    def __init__(self, message: str, result: object = None) -> None:
+        super().__init__(message)
+        self.result = result
 
 
 CRASH_FIELDS = ("exception", "pc", "lr", "thread", "fault", "where")
@@ -301,7 +310,10 @@ GUEST_DEVICE_OPS = ("camera", "nfc_place", "nfc_remove", "nfc_read", "nfc_state"
 WIRELESS_OPS = ("net_enable", "net_run", "net_state")
 CONTROL_OPS = ("lid_set", "lid_get", "battery_set", "battery_get", "power_press", "voice_mask", "voice_table",
                "tex_watch", "tex_list", "read_phys", "slider", "steps", "cycles", "cheat_count", "cheat_get", "cheat_set",
-               "calls_watch", "draw_watch", "draw_list", "app_events", "running", "home_resume", "home_close", "net_mode")
+               "calls_watch", "draw_watch", "draw_list", "gpu_load", "app_events", "running", "home_resume", "home_close", "net_mode",
+               "keyboard_answer", "keyboard_clear", "keyboard_rows", "keyboard_marks", "keyboard_waiting", "sd_fault", "sd_fault_state",
+               "hot", "hot_read", "hot_own")
+KEYBOARD_SAVE_MARK = "software keyboard is waiting"            # part of the host's text when it refuses a state
 _REFUSED_AT = re.compile(r"frame (\d+): ")
 
 
@@ -324,6 +336,8 @@ def from_code(code: int, text: str, during_start: bool = False, op: str = "") ->
     if code == _abi.AZH_E_ORDER and op in ("save_state", "raw_save"):
         if text.startswith("wireless:"):
             return StateError(WIRELESS_SAVE_TEXT)
+        if KEYBOARD_SAVE_MARK in text:
+            return StateError(text)
         return StateError(f"{STOPPED_SAVE_TEXT} ({text})")
     if code == _abi.AZH_E_ORDER and (op in WIRELESS_OPS or op in CONTROL_OPS or _is_guest_device_order(text, op)):
         return StateError(text)

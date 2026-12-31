@@ -1,0 +1,837 @@
+Modified by libazahar-py, 2026. GPLv2 or later, as Azahar.
+
+Waits for results. The stock costs add one number per instruction, so a chain of multiplies, of float operations or of
+loads through a pointer runs as fast as the same instructions apart. With the boot option citra_lazpy_cpu_times (off by
+default) an instruction whose input is not ready yet is charged the missing cycles. Results known: multiplies, loads of
+one register, single and double float operations, float loads and moves, with the numbers of ARM DDI 0360F chapter 15
+and ARM DDI 0274H table 4-17; the flags and everything else wait nothing. ARM and Thumb.
+
+The cost is made when the code is translated, from the code alone: the instruction and up to 8 in front of it, so a
+run, a single step and a run after a state load agree. The look back stops at a page edge, at unreadable memory and
+behind an instruction that never falls through; a call in between counts as long enough for everything. Two errors at a
+loop, at most one instruction's wait a pass: a wait from the last line to the first is not seen, and the first line is
+charged the wait of the line in front of the loop.
+
+The data memory barrier (MCR p15, 0, Rx, c7, c10, 5) takes 30 cycles more, a fit to the row of a free LightLock. No
+field of a saved state is new.
+
+--- a/src/citra_libretro/core_settings.cpp
++++ b/src/citra_libretro/core_settings.cpp
+@@ -7,6 +7,7 @@
+ // Modified by libazahar-py (patch 0059), 2026: the boot option citra_lazpy_strict. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0061), 2026: the boot option citra_lazpy_sd_times. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0067), 2026: the boot option citra_lazpy_call_times. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0069), 2026: the boot option citra_lazpy_cpu_times. Licensed GPLv2 or later, as this file.
+ 
+ #include <boost/hana/string.hpp>
+ 
+@@ -73,6 +74,7 @@ static constexpr const char* lazpy_call_times = "citra
+ static constexpr const char* lazpy_strict = "citra_lazpy_strict"; // libazahar-py patch 0059, not an Azahar setting
+ static constexpr const char* lazpy_sd_times = "citra_lazpy_sd_times"; // libazahar-py patch 0061, not an Azahar setting
+ static constexpr const char* lazpy_call_times = "citra_lazpy_call_times"; // libazahar-py patch 0067, not an Azahar setting
++static constexpr const char* lazpy_cpu_times = "citra_lazpy_cpu_times"; // libazahar-py patch 0069, not an Azahar setting
+ } // namespace system
+ 
+ namespace audio {
+@@ -916,6 +918,21 @@ static constexpr retro_core_option_v2_definition optio
+         "off"
+     },
+     {
++        config::system::lazpy_cpu_times,
++        "CPU Waits (libazahar-py)",
++        "CPU Waits",
++        "Boot option, off or on. On: an instruction that needs a result that is not ready yet waits for it, about as "
++        "long as on a console.",
++        nullptr,
++        config::category::system,
++        {
++            { "off", "Off" },
++            { "on", "On" },
++            { nullptr, nullptr }
++        },
++        "off"
++    },
++    {
+         config::system::lazpy_call_times,
+         "System Call Times (libazahar-py)",
+         "System Call Times",
+@@ -1413,6 +1430,8 @@ static void ParseLazpyOptions(void) {
+                           LAZPY_FAULT(sd_on); // patch 0061
+         LazPy::call_times =
+             LibRetro::FetchVariable(config::system::lazpy_call_times, "off") == "on"; // patch 0067
++        LazPy::cpu_times =
++            LibRetro::FetchVariable(config::system::lazpy_cpu_times, "off") == "on"; // patch 0069
+         LazPy::stay = LibRetro::FetchVariable(config::system::lazpy_stay, "off") == "on"; // patch 0049
+         const std::string memory = LibRetro::FetchVariable(config::system::lazpy_3dsx_memory, "default");
+         LazPy::threedsx_memory_mb = memory == "default" ? 0 : std::stoi(memory);
+--- a/src/citra_libretro/lazpy/hooks.h
++++ b/src/citra_libretro/lazpy/hooks.h
+@@ -4,6 +4,7 @@
+ // Modified by libazahar-py (patch 0059), 2026: the option citra_lazpy_strict. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0061), 2026: the option citra_lazpy_sd_times. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0067), 2026: the option citra_lazpy_call_times. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0069), 2026: the option citra_lazpy_cpu_times. Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
+@@ -42,6 +43,10 @@ inline bool call_times = false;
+ // Boot option citra_lazpy_call_times (patch 0067): four system calls take a console's ticks. A state does not record it.
+ inline bool call_times = false;
+ 
++// Boot option citra_lazpy_cpu_times (patch 0069): an instruction is charged the wait for a result that is not ready,
++// and the data memory barrier its cost. A state does not record it.
++inline bool cpu_times = false;
++
+ // Boot options of patch 0049, read before boot; their defaults change nothing.
+ inline bool home_hold = false;     // citra_lazpy_home=hold: HOME suspends the app and it stays suspended
+ inline bool stay = false;          // citra_lazpy_stay: after an end or a crash the machine stands still, no shutdown
+--- a/src/core/arm/dynarmic/arm_dynarmic.cpp
++++ b/src/core/arm/dynarmic/arm_dynarmic.cpp
+@@ -4,6 +4,7 @@
+ // Modified by libazahar-py, 2026: patch 0020 adds a PreCodeReadHook that emits a stop at listed addresses, the LazpyBreakpoint exception case and the halt after a watched access (option-gated check_halt_on_memory_access). Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py, 2026: patch 0043 (marks the start of each translated block). Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patches 0056, 0057), 2026.
++// Modified by libazahar-py (patch 0069), 2026: with citra_lazpy_cpu_times, waits are charged. Licensed GPLv2 or later, as this file.
+ 
+ #include <csignal>
+ #include <cstring>
+@@ -28,6 +29,7 @@
+ // libazahar-py (patch 0020): the breakpoint emitter lives in the dynarmic target (its IR headers are not on this
+ // target's include path); it is defined in a32_translate_impl.cpp.
+ #include "citra_libretro/lazpy/cover.h"
++#include "citra_libretro/lazpy/fault.h"
+ #include "citra_libretro/lazpy/hooks.h"
+ #include "citra_libretro/lazpy_debug.h"
+ #include "core/hle/kernel/thread.h"
+@@ -57,6 +59,9 @@ class DynarmicUserCallbacks final : public Dynarmic::A
+     // libazahar-py (patch 0020): a listed pc gets a stop emitted before its instruction (false ends the block). With
+     // exact watch on and a watch set, a memory instruction gets a register snapshot request emitted before it.
+     bool PreCodeReadHook(bool is_thumb, VAddr pc, Dynarmic::A32::IREmitter& ir) override {
++        if (LAZPY_FAULT(lookback_block)) { // patch 0069
++            lazpy_block_start = Dynarmic::A32::LazpyBlockStart(ir);
++        }
+         // libazahar-py (patch 0043): only a block's start is known to run; a later instruction may be jumped over.
+         if (LazPy::cover.bits != nullptr &&
+             (LazPy::cover.every || pc == Dynarmic::A32::LazpyBlockStart(ir))) {
+@@ -270,9 +275,21 @@ class DynarmicUserCallbacks final : public Dynarmic::A
+         s64 ticks = parent.GetTimer().GetDowncount();
+         return static_cast<u64>(ticks <= 0 ? 0 : ticks);
+     }
+-    std::uint64_t GetTicksForCode(bool is_thumb, VAddr, std::uint32_t instruction) override {
+-        return Core::TicksForInstruction(is_thumb, instruction);
++    std::uint64_t GetTicksForCode(bool is_thumb, VAddr vaddr, std::uint32_t instruction) override {
++        std::uint64_t ticks = Core::TicksForInstruction(is_thumb, instruction);
++        // libazahar-py (patch 0069). The code in front is read here, at translation, so that a run, a step and a run
++        // after a state load charge the same.
++        if (LazPy::cpu_times || LAZPY_FAULT(cpu_always)) {
++            ticks += Core::WaitTicks(is_thumb, vaddr, instruction, [this, vaddr](u32 at) -> std::optional<u32> {
++                if (LAZPY_FAULT(lookback_block) && at < (lazpy_block_start & ~u32{3})) {
++                    return std::nullopt;
++                }
++                return MemoryReadCode(at);
++            });
++        }
++        return ticks;
+     }
++    u32 lazpy_block_start = 0; // for the fault lookback_block only
+ 
+     ARM_Dynarmic& parent;
+     Kernel::SVCContext svc_context;
+--- a/src/core/arm/dynarmic/arm_tick_counts.cpp
++++ b/src/core/arm/dynarmic/arm_tick_counts.cpp
+@@ -1,9 +1,13 @@
+ // Copyright 2022-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0069), 2026: waits for results, and the barrier. Licensed GPLv2 or later, as this file.
+ 
++#include <algorithm>
++#include <array>
+ #include <bit>
+ #include <functional>
++#include "citra_libretro/lazpy/fault.h"
+ #include "common/common_types.h"
+ #include "common/string_literal.h"
+ #include "core/arm/dynarmic/arm_tick_counts.h"
+@@ -582,3 +586,656 @@ u64 TicksForInstruction(bool is_thumb, u32 instruction
+ }
+ 
+ } // namespace Core
++
++// libazahar-py (patch 0069): the cycles an instruction waits for a result that is not ready yet, and the cycles of the
++// data memory barrier beyond its one. Latencies, early and late registers: ARM DDI 0360F chapter 15 and, for VFP,
++// ARM DDI 0274H table 4-17. Everything not named here waits nothing and makes nothing wait.
++namespace {
++
++constexpr u32 look_back = 8;
++constexpr u32 barrier_ticks = 30; // a fit to the free lock's row, twice per lock and unlock
++
++// registers: bit 0 to 15 are r0 to r15, bit 32 to 63 are s0 to s31
++constexpr u64 R(u32 reg) {
++    return u64{1} << (reg & 15);
++}
++constexpr u64 S(u32 reg) {
++    return u64{1} << (32 + (reg & 31));
++}
++
++enum class Flow { Next, Call, Stop };
++
++struct Use {
++    u64 early = 0, normal = 0, late = 0; // registers read
++    u64 written = 0;                     // every register written
++    u64 first = 0, second = 0;           // those with a known result, ready after the latencies below
++    s32 first_latency = 0, second_latency = 0;
++    Flow flow = Flow::Next;
++
++    void Write(u64 regs, s32 latency = 0) {
++        written |= regs;
++        if (latency != 0) {
++            first = regs;
++            first_latency = latency;
++        }
++    }
++    void WritePair(u64 low, s32 low_latency, u64 high, s32 high_latency) {
++        written |= low | high;
++        first = low;
++        first_latency = low_latency;
++        second = high;
++        second_latency = high_latency;
++    }
++};
++
++Use DecodeVfp(u32 w) {
++    Use use;
++    const u32 rd = (w >> 12) & 15, rn = (w >> 16) & 15, vm = w & 15;
++    const bool dp = ((w >> 8) & 1) != 0, load = ((w >> 20) & 1) != 0;
++    const u32 d_bit = (w >> 22) & 1, n_bit = (w >> 7) & 1, m_bit = (w >> 5) & 1;
++    const auto single = [](u32 field, u32 bit) { return S((field << 1) | bit); };
++    const auto pair = [](u32 field) { return S(field << 1) | S((field << 1) | 1); };
++    const auto reg = [&](bool is_double, u32 field, u32 bit) {
++        return is_double ? pair(field) : single(field, bit);
++    };
++
++    if ((w & 0x0FE00000) == 0x0C400000) { // two core registers and two singles or a double
++        const u64 floats = dp ? pair(vm) : single(vm, m_bit) | S(((vm << 1) | m_bit) + 1);
++        if (load) {
++            use.normal = floats;
++            use.Write(R(rd) | R(rn), 2);
++        } else {
++            use.normal = R(rd) | R(rn);
++            use.Write(floats, 4);
++        }
++        return use;
++    }
++    if ((w & 0x0E000000) == 0x0C000000) { // loads and stores
++        const bool p = ((w >> 24) & 1) != 0, writeback = ((w >> 21) & 1) != 0;
++        use.early = R(rn);
++        if (p && !writeback) {
++            if (load) {
++                use.Write(reg(dp, rd, d_bit), 4);
++            } else {
++                use.normal = reg(dp, rd, d_bit);
++            }
++            return use;
++        }
++        const u32 words = w & 0xFF;
++        const u32 base = dp ? rd << 1 : (rd << 1) | d_bit;
++        u64 list = 0;
++        for (u32 i = 0; i < (dp ? words & ~1u : words) && base + i < 32; i++) {
++            list |= S(base + i);
++        }
++        if (load) {
++            use.written = list;
++        } else {
++            use.normal = list;
++        }
++        if (writeback) {
++            use.written |= R(rn);
++        }
++        return use;
++    }
++    if ((w & 0x10) != 0) { // moves between a core register and the VFP
++        const u32 kind = (w >> 21) & 7;
++        if (!dp && kind == 0) {
++            if (load) {
++                use.normal = single(rn, n_bit);
++                use.Write(R(rd), 2);
++            } else {
++                use.normal = R(rd);
++                use.Write(single(rn, n_bit), 4);
++            }
++        } else if (dp && kind <= 1) {
++            if (load) {
++                use.normal = S((rn << 1) | kind);
++                use.Write(R(rd), 2);
++            } else {
++                use.normal = R(rd);
++                use.Write(S((rn << 1) | kind), 4);
++            }
++        } else if (kind == 7) { // a system register; the flags are not followed
++            if (!load) {
++                use.normal = R(rd);
++            } else if (rd != 15) {
++                use.Write(R(rd), 2);
++            }
++        }
++        return use;
++    }
++
++    // data processing
++    const u32 op = (((w >> 23) & 1) << 2) | ((w >> 20) & 3); // p, q, r
++    const u64 fd = reg(dp, rd, d_bit), fn = reg(dp, rn, n_bit), fm = reg(dp, vm, m_bit);
++    switch (op) {
++    case 0: // FMAC, FNMAC
++    case 1: // FMSC, FNMSC
++        use.normal = fd | fn | fm;
++        use.Write(fd, dp ? 9 : 8);
++        break;
++    case 2: // FMUL, FNMUL
++        use.normal = fn | fm;
++        use.Write(fd, dp ? 9 : 8);
++        break;
++    case 3: // FADD, FSUB
++        use.normal = fn | fm;
++        use.Write(fd, 8);
++        break;
++    case 4: // FDIV
++        use.normal = fn | fm;
++        use.Write(fd, dp ? 33 : 19);
++        break;
++    case 7: { // one operand
++        switch ((rn << 1) | n_bit) {
++        case 0:  // FCPY
++        case 1:  // FABS
++        case 2:  // FNEG
++            use.normal = fm;
++            use.Write(fd, 4);
++            break;
++        case 3: // FSQRT
++            use.normal = fm;
++            use.Write(fd, dp ? 33 : 19);
++            break;
++        case 8: // FCMP, FCMPE
++        case 9:
++            use.normal = fd | fm;
++            break;
++        case 10: // FCMPZ, FCMPEZ
++        case 11:
++            use.normal = fd;
++            break;
++        case 15: // FCVT: the source has the size the bit names, the result the other one
++            use.normal = fm;
++            use.Write(reg(!dp, rd, d_bit), 4);
++            break;
++        case 16: // FUITO, FSITO: from a single
++        case 17:
++            use.normal = single(vm, m_bit);
++            use.Write(fd, 8);
++            break;
++        case 24: // FTOUI, FTOSI: to a single
++        case 25:
++        case 26:
++        case 27:
++            use.normal = fm;
++            use.Write(single(rd, d_bit), 8);
++            break;
++        default:
++            break;
++        }
++        break;
++    }
++    default:
++        break;
++    }
++    return use;
++}
++
++Use DecodeArm(u32 w) {
++    Use use;
++    const u32 cond = w >> 28;
++    const u32 rn = (w >> 16) & 15, rd = (w >> 12) & 15, rs = (w >> 8) & 15, rm = w & 15;
++    const bool load = ((w >> 20) & 1) != 0;
++    const bool p = ((w >> 24) & 1) != 0, up = ((w >> 23) & 1) != 0, writeback = ((w >> 21) & 1) != 0;
++    const auto leave = [&] {
++        if (cond == 0xE) {
++            use.flow = Flow::Stop;
++        }
++    };
++
++    if (cond == 0xF) {
++        if ((w & 0x0E000000) == 0x0A000000) { // BLX to Thumb
++            use.flow = Flow::Call;
++        } else if ((w & 0x0E50FFFF) == 0x08100A00) { // RFE
++            use.flow = Flow::Stop;
++        }
++        return use;
++    }
++    if ((w & 0x0F000000) == 0x0F000000) { // SVC
++        use.flow = Flow::Call;
++        return use;
++    }
++    if ((w & 0x0C000000) == 0x0C000000) { // coprocessors
++        if ((w & 0x00000E00) == 0x00000A00) {
++            return DecodeVfp(w);
++        }
++        if ((w & 0x0F100010) == 0x0E100010) { // MRC
++            use.written = R(rd);
++        }
++        return use;
++    }
++    if ((w & 0x0E000000) == 0x0A000000) { // B, BL
++        if (p) {
++            use.flow = Flow::Call;
++        } else {
++            leave();
++        }
++        return use;
++    }
++    if ((w & 0x0E000000) == 0x08000000) { // LDM, STM
++        u64 list = 0;
++        for (u32 i = 0; i < 16; i++) {
++            if ((w >> i) & 1) {
++                list |= R(i);
++            }
++        }
++        use.early = R(rn);
++        if (load) {
++            use.written = list;
++            if (w & 0x8000) {
++                leave();
++            }
++        } else {
++            use.normal = list;
++        }
++        if (writeback) {
++            use.written |= R(rn);
++        }
++        return use;
++    }
++    if ((w & 0x0C000000) == 0x04000000) {
++        if ((w & 0x02000010) == 0x02000010) { // media
++            if ((w & 0x0FF000F0) == 0x07F000F0) { // UDF
++                use.flow = Flow::Stop;
++                return use;
++            }
++            const u32 kind = (w >> 20) & 7;
++            if ((w & 0x0F800000) == 0x07000000 && kind == 0 && (w & 0x80) == 0) { // SMUAD, SMLAD, ...
++                use.early = R(rm) | R(rs);
++                use.normal = rd != 15 ? R(rd) : 0;
++                use.Write(R(rn), 3); // the destination is in the field of rn here
++            } else if ((w & 0x0F800000) == 0x07000000 && kind == 4 && (w & 0x80) == 0) { // SMLALD, SMLSLD
++                use.early = R(rm) | R(rs);
++                use.normal = R(rd) | R(rn);
++                use.WritePair(R(rd), 3, R(rn), 4);
++            } else if ((w & 0x0F800000) == 0x07000000 && kind == 5) { // SMMUL, SMMLA, SMMLS
++                use.early = R(rm) | R(rs);
++                use.late = rd != 15 ? R(rd) : 0;
++                use.Write(R(rn), 4);
++            } else if ((w & 0x0FF000F0) == 0x07800010) { // USAD8, USADA8
++                use.written = R(rn);
++            } else {
++                use.written = R(rd);
++            }
++            return use;
++        }
++        const bool reg = ((w >> 25) & 1) != 0;
++        const bool slow = reg && (!up || !((w & 0xFF0) == 0 || (w & 0xFF0) == 0x100));
++        if (reg) {
++            use.early |= R(rm);
++        }
++        (slow ? use.normal : use.early) |= R(rn);
++        if (load) {
++            if (rd == 15) {
++                leave();
++            } else {
++                use.Write(R(rd), slow ? 4 : 3);
++            }
++        } else {
++            use.normal |= R(rd);
++        }
++        if (!p || writeback) {
++            use.written |= R(rn);
++        }
++        return use;
++    }
++
++    // bits 27 and 26 are zero
++    if ((w & 0x0F0000F0) == 0x00000090) { // the multiplies
++        use.early = R(rm) | R(rs);
++        switch ((w >> 21) & 7) {
++        case 0: // MUL
++            use.Write(R(rn), 4); // the destination is in the field of rn here
++            break;
++        case 1: // MLA
++            use.late = R(rd);
++            use.Write(R(rn), 4);
++            break;
++        case 2: // UMAAL
++            use.late = R(rd);
++            use.normal = R(rn);
++            use.WritePair(R(rd), 4, R(rn), 5);
++            break;
++        case 4: // UMULL, SMULL
++        case 6:
++            use.WritePair(R(rd), 4, R(rn), 5);
++            break;
++        case 5: // UMLAL, SMLAL
++        case 7:
++            use.late = R(rd);
++            use.normal = R(rn);
++            use.WritePair(R(rd), 4, R(rn), 5);
++            break;
++        default:
++            break;
++        }
++        return use;
++    }
++    if ((w & 0x0F900090) == 0x01000080) { // the multiplies of halves
++        use.early = R(rm) | R(rs);
++        switch ((w >> 21) & 3) {
++        case 0: // SMLAxy
++            use.normal = R(rd);
++            use.Write(R(rn), 3);
++            break;
++        case 1: // SMLAWy, SMULWy
++            use.normal = (w & 0x20) ? 0 : R(rd);
++            use.Write(R(rn), 3);
++            break;
++        case 2: // SMLALxy
++            use.normal = R(rd);
++            use.late = R(rn);
++            use.WritePair(R(rd), 3, R(rn), 4);
++            break;
++        default: // SMULxy
++            use.Write(R(rn), 3);
++            break;
++        }
++        return use;
++    }
++    if ((w & 0x0F8000F0) == 0x01800090) { // LDREX, STREX and their sizes
++        use.early = R(rn);
++        const bool dual = ((w >> 21) & 3) == 1;
++        if (!load) {
++            use.normal = R(rm) | (dual ? R(rm + 1) : 0);
++            use.written = R(rd);
++        } else if (dual) {
++            use.written = R(rd) | R(rd + 1);
++        } else {
++            use.Write(R(rd), 3);
++        }
++        return use;
++    }
++    if ((w & 0x0E000090) == 0x00000090) {
++        if ((w & 0x60) == 0) { // SWP
++            use.written = R(rd);
++            return use;
++        }
++        const bool immediate = ((w >> 22) & 1) != 0;
++        const bool slow = !immediate && !up;
++        if (!immediate) {
++            use.early |= R(rm);
++        }
++        (slow ? use.normal : use.early) |= R(rn);
++        if (load) { // LDRH, LDRSB, LDRSH
++            use.Write(R(rd), slow ? 4 : 3);
++        } else if ((w & 0x60) == 0x40) { // LDRD: two registers
++            use.written = R(rd) | R(rd + 1);
++        } else {
++            use.normal |= R(rd) | ((w & 0x60) == 0x60 ? R(rd + 1) : 0);
++        }
++        if (!p || writeback) {
++            use.written |= R(rn);
++        }
++        return use;
++    }
++    if ((w & 0x0D900000) == 0x01000000) { // the miscellaneous ones: compares without S
++        if (w & 0x02000000) { // MSR of an immediate, the hints
++            return use;
++        }
++        if ((w & 0x0FFFFFF0) == 0x012FFF30) { // BLX
++            use.normal = R(rm);
++            use.flow = Flow::Call;
++        } else if ((w & 0x0FFFFFF0) == 0x012FFF10 || (w & 0x0FFFFFF0) == 0x012FFF20) { // BX, BXJ
++            use.normal = R(rm);
++            leave();
++        } else if ((w & 0x0FB0FFF0) == 0x0120F000) { // MSR
++            use.normal = R(rm);
++        } else { // MRS, CLZ, QADD and its like
++            use.normal = (w & 0x0FBF0FFF) == 0x010F0000 ? 0 : R(rm) | (rn != 15 ? R(rn) : 0);
++            use.written = R(rd);
++        }
++        return use;
++    }
++    // data processing
++    const u32 op = (w >> 21) & 15;
++    const bool has_rn = op != 13 && op != 15;
++    const bool compare = op >= 8 && op <= 11;
++    if (w & 0x02000000) {
++        use.normal = has_rn ? R(rn) : 0;
++    } else if (w & 0x10) { // shifted by a register
++        use.early = R(rm) | R(rs);
++        use.late = has_rn ? R(rn) : 0;
++    } else {
++        ((w & 0xFE0) != 0 ? use.early : use.normal) |= R(rm);
++        use.normal |= has_rn ? R(rn) : 0;
++    }
++    if (!compare) {
++        if (rd == 15) {
++            leave();
++        } else {
++            use.written = R(rd);
++        }
++    }
++    return use;
++}
++
++Use DecodeThumb(u32 w) {
++    Use use;
++    if ((w >> 16) != 0) { // BL, BLX
++        use.flow = Flow::Call;
++        return use;
++    }
++    const u32 low = w & 7, mid = (w >> 3) & 7, high = (w >> 6) & 7, top = (w >> 8) & 7;
++    const bool load = ((w >> 11) & 1) != 0;
++    u64 list = 0;
++    for (u32 i = 0; i < 8; i++) {
++        if ((w >> i) & 1) {
++            list |= R(i);
++        }
++    }
++    switch (w >> 12) {
++    case 0x0:
++    case 0x1:
++        if ((w >> 11) != 3) { // shift by an immediate
++            (((w >> 6) & 31) != 0 || (w >> 11) != 0 ? use.early : use.normal) |= R(mid);
++        } else { // ADD, SUB of three
++            use.normal = R(mid) | ((w & 0x400) ? 0 : R(high));
++        }
++        use.written = R(low);
++        break;
++    case 0x2:
++    case 0x3: { // MOV, CMP, ADD, SUB of an immediate
++        const u32 op = (w >> 11) & 3;
++        use.normal = op != 0 ? R(top) : 0;
++        use.written = op != 1 ? R(top) : 0;
++        break;
++    }
++    case 0x4:
++        if ((w & 0x800) != 0) { // LDR of a literal
++            use.Write(R(top), 3);
++        } else if ((w & 0x400) == 0) {
++            const u32 op = (w >> 6) & 15;
++            if (op == 13) { // MUL
++                use.early = R(mid) | R(low);
++                use.Write(R(low), 4);
++                break;
++            }
++            if (op == 2 || op == 3 || op == 4 || op == 7) { // shift by a register
++                use.early = R(mid) | R(low);
++            } else {
++                use.normal = R(mid) | (op == 9 || op == 15 ? 0 : R(low));
++            }
++            use.written = (op == 8 || op == 10 || op == 11) ? 0 : R(low);
++        } else { // the high registers
++            const u32 op = (w >> 8) & 3, from = (w >> 3) & 15, to = low | ((w >> 4) & 8);
++            use.normal = R(from) | (op <= 1 ? R(to) : 0);
++            if (op == 3) {
++                use.flow = (w & 0x80) ? Flow::Call : Flow::Stop;
++            } else if (op != 1) {
++                if (to == 15) {
++                    use.flow = Flow::Stop;
++                } else {
++                    use.written = R(to);
++                }
++            }
++        }
++        break;
++    case 0x5: // register offset
++        use.early = R(mid) | R(high);
++        if (((w >> 9) & 7) >= 3) {
++            use.Write(R(low), 3);
++        } else {
++            use.normal = R(low);
++        }
++        break;
++    case 0x6:
++    case 0x7:
++    case 0x8: // immediate offset
++        use.early = R(mid);
++        if (load) {
++            use.Write(R(low), 3);
++        } else {
++            use.normal = R(low);
++        }
++        break;
++    case 0x9: // from the stack pointer
++        use.early = R(13);
++        if (load) {
++            use.Write(R(top), 3);
++        } else {
++            use.normal = R(top);
++        }
++        break;
++    case 0xA: // ADR, ADD to SP
++        use.normal = load ? R(13) : 0;
++        use.written = R(top);
++        break;
++    case 0xB:
++        if ((w & 0x0E00) == 0x0C00) { // POP
++            use.early = R(13);
++            use.written = list | R(13);
++            if (w & 0x100) {
++                use.flow = Flow::Stop;
++            }
++        } else if ((w & 0x0E00) == 0x0400) { // PUSH
++            use.early = R(13);
++            use.normal = list | ((w & 0x100) ? R(14) : 0);
++            use.written = R(13);
++        } else if ((w & 0x0F00) == 0) { // ADD, SUB of SP
++            use.normal = R(13);
++            use.written = R(13);
++        } else if ((w & 0x0F00) == 0x0200 || (w & 0x0F00) == 0x0A00) { // extend, reverse
++            use.normal = R(mid);
++            use.written = R(low);
++        }
++        break;
++    case 0xC: // LDMIA, STMIA
++        use.early = R(top);
++        if (load) {
++            use.written = list | R(top);
++        } else {
++            use.normal = list;
++            use.written = R(top);
++        }
++        break;
++    case 0xD:
++        if (((w >> 8) & 15) == 14) { // UDF
++            use.flow = Flow::Stop;
++        } else if (((w >> 8) & 15) == 15) { // SVC
++            use.flow = Flow::Call;
++        }
++        break;
++    case 0xE:
++        if ((w & 0x800) == 0) { // B
++            use.flow = Flow::Stop;
++        }
++        break;
++    default:
++        break;
++    }
++    return use;
++}
++
++} // namespace
++
++namespace Core {
++
++u64 WaitTicks(bool is_thumb, u32 address, u32 instruction,
++              const std::function<std::optional<u32>(u32)>& read) {
++    // The instructions before this one, the nearest first. Only its own page is read, and nothing in front of an
++    // instruction that never falls through: what is there did not run before this one.
++    const u32 page = address & ~u32{0xFFF};
++    const auto half = [&read](u32 at) -> std::optional<u32> {
++        const auto word = read(at & ~u32{3});
++        if (!word) {
++            return std::nullopt;
++        }
++        return (*word >> ((at & 2) * 8)) & 0xFFFF;
++    };
++    std::array<u32, look_back> before{};
++    u32 count = 0;
++    for (u32 at = address; count < look_back && at > page && !LAZPY_FAULT(no_lookback);) {
++        std::optional<u32> found;
++        if (is_thumb) {
++            at -= 2;
++            found = half(at);
++            if (found && ((*found >> 11) == 0x1D || (*found >> 11) == 0x1F) && at > page) {
++                const auto prefix = half(at - 2);
++                if (prefix && (*prefix >> 11) == 0x1E) {
++                    at -= 2;
++                    found = (*prefix << 16) | *found;
++                }
++            }
++        } else {
++            at -= 4;
++            found = read(at);
++        }
++        if (!found || (is_thumb ? DecodeThumb(*found) : DecodeArm(*found)).flow == Flow::Stop) {
++            break;
++        }
++        before[count++] = *found;
++    }
++
++    constexpr s32 ready_long_ago = -1000;
++    std::array<s32, 64> ready;
++    ready.fill(ready_long_ago);
++    s32 now = 0;
++    const auto wait_of = [&ready, &now](const Use& use) {
++        s32 wait = 0;
++        for (u32 reg = 0; reg < 64; reg++) {
++            const u64 bit = u64{1} << reg;
++            if (use.early & bit) {
++                wait = std::max(wait, ready[reg] + 1 - now);
++            } else if (use.normal & bit) {
++                wait = std::max(wait, ready[reg] - now);
++            } else if (use.late & bit) {
++                wait = std::max(wait, ready[reg] - 1 - now);
++            }
++        }
++        return wait;
++    };
++    while (count > 0) {
++        const u32 w = before[--count];
++        const Use use = is_thumb ? DecodeThumb(w) : DecodeArm(w);
++        const s32 issue = now + wait_of(use);
++        for (u32 reg = 0; reg < 64; reg++) {
++            const u64 bit = u64{1} << reg;
++            if (use.first & bit) {
++                ready[reg] = issue + use.first_latency;
++            } else if (use.second & bit) {
++                ready[reg] = issue + use.second_latency;
++            } else if (use.written & bit) {
++                ready[reg] = ready_long_ago;
++            }
++        }
++        if (use.flow == Flow::Call) { // what was called took longer than any result here
++            ready.fill(ready_long_ago);
++        }
++        now = issue + static_cast<s32>(TicksForInstruction(is_thumb, w));
++    }
++
++    const Use use = is_thumb ? DecodeThumb(instruction) : DecodeArm(instruction);
++    u64 ticks = static_cast<u64>(wait_of(use));
++    if (LAZPY_FAULT(wait_always) && use.first_latency > 1) {
++        ticks += static_cast<u64>(use.first_latency - 1);
++    }
++    if (!is_thumb && (instruction & 0x0FFF0FFF) == 0x0E070FBA) { // MCR p15, 0, Rx, c7, c10, 5
++        ticks += barrier_ticks;
++    }
++    return ticks;
++}
++
++} // namespace Core
+--- a/src/core/arm/dynarmic/arm_tick_counts.h
++++ b/src/core/arm/dynarmic/arm_tick_counts.h
+@@ -1,13 +1,22 @@
+ // Copyright 2022 Citra Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0069), 2026: WaitTicks. Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
++#include <functional>
++#include <optional>
+ #include "common/common_types.h"
+ 
+ namespace Core {
+ 
+ u64 TicksForInstruction(bool is_thumb, u32 instruction);
+ 
++/// libazahar-py (patch 0069): the ticks to add to the instruction at `address` for a wait for a result of an
++/// instruction before it, and for the data memory barrier. A function of the code alone: `read` gives the word at an
++/// aligned address, or nothing.
++u64 WaitTicks(bool is_thumb, u32 address, u32 instruction,
++              const std::function<std::optional<u32>(u32)>& read);
++
+ } // namespace Core

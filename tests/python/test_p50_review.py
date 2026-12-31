@@ -90,7 +90,7 @@ class _Rows(list):
 
 
 def test_a_full_draw_list_is_not_fine(tmp_path: Path, monkeypatch: Any) -> None:
-    rows = _Rows([SimpleNamespace(kind="draw", vertices=3)] * 2048)
+    rows = _Rows([SimpleNamespace(kind="draw", vertices=3, textures=())] * 2048)
     counted = dataclasses.replace(scene(look()), counts=(_scene._count(rows),))
 
     class Build:

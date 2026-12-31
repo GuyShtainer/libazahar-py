@@ -26,7 +26,8 @@ MAX_PROBE_LOG_LINES = 20
 MAX_RESET_GROWTH = 50 * 1024 * 1024
 RESETS = 10
 # Windows reads PEAK memory, which rises once in the first resets and then stays flat (core lazpy.10: flat from the
-# 5th to the 40th reset, two runs). The peak can hide a small leak: a planted 6 MB a reset passed once in 6 runs.
+# 5th to the 40th reset, two runs; core lazpy.12: the rise is within the first 15). The peak can hide a small leak:
+# 10 MB a reset was always caught, a planted 6 MB a reset passed once in 6 runs.
 WARM_RESETS = 20 if sys.platform == "win32" else 1
 
 

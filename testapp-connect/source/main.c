@@ -4,7 +4,8 @@
 // IPv4 address instead of 127.0.0.1), "name=" (the name to look up) and "every=N".
 // Output sdmc:/connect/log.txt: "mode <word>", one "<call> <errno name>" a call, "done"; "fail <step>" on a setup fault.
 // With every=N the app stays: each N frames one connect, one getaddrinfo and one httpc GET, and one line
-// "net f=<frame> connect=<word> lookup=<word> http=<word>". No address is written to the log.
+// "net f=<frame> connect=<word> lookup=<word> http=<word>". With "accept=1" one accept follows and the line ends with
+// " accept=<word>". No address is written to the log.
 #include <3ds.h>
 #include <arpa/inet.h>
 #include <errno.h>
@@ -34,6 +35,7 @@ typedef struct {
     struct in_addr addr;   // the loopback address unless addr= names another
     char name[64];         // "localhost" unless name= names another
     int every;             // 0 = the one-shot connect test
+    int accept;            // with every=: 1 = one accept too, its word last in the line
 } control;
 
 static const char *name_of(int error, char *spare, size_t size)
@@ -81,6 +83,10 @@ static int apply_token(const char *token, control *c)
     if ((v = value_of(token, "every")) != NULL) {
         c->every = number_in(v, EVERY_MAX);
         return c->every ? 0 : -1;
+    }
+    if ((v = value_of(token, "accept")) != NULL) {
+        c->accept = number_in(v, 1);
+        return c->accept ? 0 : -1;
     }
     if ((v = value_of(token, "mode")) != NULL) {
         return snprintf(c->mode, sizeof c->mode, "%s", v) > 0 ? 0 : -1;
@@ -169,6 +175,28 @@ static void probe_connect(const control *c, char word[WORD_BYTES])
     snprintf(word, WORD_BYTES, "%s", name_of(error, spare, sizeof spare));
 }
 
+// accept=1: one non-blocking accept on a socket asked to listen on this computer. Nobody calls, so EAGAIN with the
+// network on. What bind and listen say is left aside: the word is what accept answers.
+static void probe_accept(char word[WORD_BYTES])
+{
+    const int s = open_socket();
+    if (s < 0) { strcpy(word, "socket"); return; }
+    struct sockaddr_in at;
+    memset(&at, 0, sizeof at);
+    at.sin_family = AF_INET;
+    at.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    (void)bind(s, (const struct sockaddr *)&at, sizeof at);
+    (void)listen(s, 1);
+    struct sockaddr_in from;
+    socklen_t size = sizeof from;
+    const int got = accept(s, (struct sockaddr *)&from, &size);
+    const int error = got < 0 ? errno : 0;
+    if (got >= 0) { close(got); }
+    close(s);
+    char spare[WORD_BYTES];
+    snprintf(word, WORD_BYTES, "%s", name_of(error, spare, sizeof spare));
+}
+
 static void probe_lookup(const control *c, char word[WORD_BYTES])
 {
     struct addrinfo hints;
@@ -211,7 +239,13 @@ static const char *repeat(FILE *log, const control *c)
             probe_connect(c, connected);
             probe_lookup(c, looked);
             probe_http(c, got);
-            fprintf(log, "net f=%lu connect=%s lookup=%s http=%s\n", (unsigned long)frame, connected, looked, got);
+            fprintf(log, "net f=%lu connect=%s lookup=%s http=%s", (unsigned long)frame, connected, looked, got);
+            if (c->accept) {
+                char accepted[WORD_BYTES];
+                probe_accept(accepted);
+                fprintf(log, " accept=%s", accepted);
+            }
+            fputc('\n', log);
             fflush(log);
         }
         gspWaitForVBlank();

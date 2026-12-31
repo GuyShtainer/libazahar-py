@@ -126,6 +126,7 @@ int azh__msg_on_message(azh_msgstate *st, const char *text, int is_lazpy);
 /* profile.c: the option-profile format (USING section 14). A line is at most AZH_PROFILE_LINE_MAX bytes, a file at
  * most AZH_PROFILE_LINES_MAX lines; going over either is an error, never a silent cut. */
 enum { AZH_PROFILE_LINE_MAX = 511, AZH_PROFILE_LINES_MAX = 4096 };
+int azh__utf8_ok(const unsigned char *s, size_t len);    /* 1: strict UTF-8 */
 /* One line (len bytes, no newline). Returns 0 and key/value (value points into line, verbatim), 1 for a blank or
  * comment line, or AZH_E_ARG with the reason in err. Used for --opt too, where a 1 is the caller's error. */
 int azh__profile_pair(const char *line, size_t len, char *key, size_t keycap, const char **value,

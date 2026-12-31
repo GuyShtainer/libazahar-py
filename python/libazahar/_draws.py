@@ -7,15 +7,16 @@ from __future__ import annotations
 
 import struct
 from dataclasses import dataclass
-from typing import Mapping, Optional, Tuple
+from typing import Dict, Mapping, Optional, Tuple
 
-__all__ = ["Draw", "DrawTexture", "Draws"]
+__all__ = ["Draw", "DrawTexture", "Draws", "GpuLoad"]
 
 _ROW = struct.Struct("<32I")
 _KINDS = {1: "draw", 2: "fill", 3: "copy", 4: "texture copy"}
 _TOPOLOGIES = ("list", "strip", "fan", "geometry")
 _TESTS = ((1, "depth"), (2, "alpha"), (4, "stencil"))
 _SCREENS = {1: "top", 2: "bottom"}
+_COUNTED, _NOT_FOLLOWED = 0x80000000, 0x40000000     # the high word of a row's pixels
 _FILL_BITS = {0: "16-bit", 1: "24-bit", 2: "32-bit", 3: "32-bit"}
 _PIXEL_FORMATS = ("RGBA8", "RGB8", "RGB565", "RGB5A1", "RGBA4")        # a display transfer's numbers differ
 NO_DRAWS = "no draws in the last frame (an app at 30 frames a second draws every second frame: run one more frame)"
@@ -43,7 +44,11 @@ class Draw:
     shows its destination, ``screen`` (``"top"`` or ``"bottom"``). ``vertices`` and ``topology`` (``"list"``,
     ``"strip"``, ``"fan"`` or ``"geometry"``) belong to a draw; vertices sent one by one with the same state are one
     draw. ``blend_function`` is the blend register, ``tests`` the names of the tests that are on, ``*_function`` their
-    compare function (0..7), ``depth_address`` the depth buffer a draw tests or writes, ``value`` a fill's value."""
+    compare function (0..7), ``depth_address`` the depth buffer a draw tests or writes, ``value`` a fill's value.
+
+    With ``watch(pixels=True)`` a draw has ``pixels``: the area of its triangles in pixels, after clipping, culling and
+    the scissor box. ``followed`` is False for a draw whose pixels cannot be known; ``pixels`` is then None, as it is
+    while pixels are not counted."""
 
     number: int
     kind: str
@@ -67,6 +72,8 @@ class Draw:
     depth_address: int
     value: int
     screen: Optional[str]
+    pixels: Optional[int] = None
+    followed: bool = True
 
     def __str__(self) -> str:
         head = f"{self.kind} {self.number}"
@@ -79,7 +86,9 @@ class Draw:
         textures = "".join(f"  texture 0x{t.address:08X} {t.width}x{t.height} {t.format}" for t in self.textures)
         return (f"{head}  {self.topology}, {self.vertices} vertices  -> colour 0x{self.address:08X} "
                 f"{self.width}x{self.height} {self.format}{textures}  blend {'on' if self.blend else 'off'}  "
-                f"depth {'on' if 'depth' in self.tests else 'off'}")
+                f"depth {'on' if 'depth' in self.tests else 'off'}"
+                + ("" if self.pixels is None else f"  {self.pixels} pixels")
+                + ("" if self.followed else "  pixels not known"))
 
 
 class Draws(Tuple[Draw, ...]):
@@ -101,6 +110,42 @@ class Draws(Tuple[Draw, ...]):
         return "\n".join(lines)
 
 
+@dataclass(frozen=True)
+class GpuLoad:
+    """How much the GPU had to do in one frame (core lazpy.14). ``lists`` is the command lists read (a jump starts
+    another), ``words`` the words of them that were read. ``pixels`` is the area of all triangles of the frame, None
+    while pixels are not counted; ``not_followed`` draws are not in it, so it is then too low."""
+
+    frame: int
+    lists: int
+    words: int
+    pixels: Optional[int]
+    not_followed: int
+
+
+def load(words: Tuple[int, ...]) -> GpuLoad:
+    """The worker's ``gpu_load`` reply."""
+    frame_low, frame_high, lists, missed, words_low, words_high, low, high, flags = words
+    return GpuLoad(frame_low | frame_high << 32, lists, words_low | words_high << 32,
+                   low | high << 32 if flags & 1 else None, missed)
+
+
+def texture_changes(rows: Tuple[Draw, ...]) -> int:
+    """How often a draw of one frame uses another texture than the draw before it, per texture unit. The frame starts
+    with none, so its first texture counts; a unit that is off keeps its last one; fills and copies do not count."""
+    last: Dict[int, Tuple[int, int, int, str]] = {}
+    changes = 0
+    for row in rows:
+        if row.kind != "draw":
+            continue
+        for used in row.textures:
+            texture = (used.address, used.width, used.height, used.format)
+            if last.get(used.unit) != texture:
+                last[used.unit] = texture
+                changes += 1
+    return changes
+
+
 def _name(names: Mapping[int, str], number: int) -> str:
     return names.get(number, f"0x{number:02x}")
 
@@ -113,6 +158,9 @@ def _row(words: Tuple[int, ...], textures: Mapping[int, str], colours: Mapping[i
                  for unit in range(3) if words[15 + unit])
     blend_on, blend, tests, depth_func, alpha_func, stencil_func, depth_address, value, screen = words[21:30]
     name = _KINDS.get(kind, f"0x{kind:x}")
+    low, high = words[30:32]
+    followed = not high & _NOT_FOLLOWED
+    covered = low | (high & ~(_COUNTED | _NOT_FOLLOWED)) << 32 if high & _COUNTED and followed else None
     pixels = dict(enumerate(_PIXEL_FORMATS))
     format_name, source_name = "", ""
     if name == "draw":
@@ -124,7 +172,7 @@ def _row(words: Tuple[int, ...], textures: Mapping[int, str], colours: Mapping[i
     return Draw(number, name, vertices, _TOPOLOGIES[topology & 3] if name == "draw" else "", address, width, height,
                 format_name, source_address, source_width, source_height, source_name, used, bool(blend_on), blend,
                 tuple(test for bit, test in _TESTS if tests & bit), depth_func, alpha_func, stencil_func,
-                depth_address, value, _SCREENS.get(screen))
+                depth_address, value, _SCREENS.get(screen), covered, followed)
 
 
 def rows(data: bytes, dropped: int, textures: Mapping[int, str], colours: Mapping[int, str]) -> Draws:

@@ -73,6 +73,60 @@ class StopInfo:
 
 
 @dataclass(frozen=True)
+class Change:
+    """What ``emu.past.changed()`` found. ``by``: "store" (the app's code wrote it in ``frame``), "unseen" (it changed
+    in ``frame`` with no write by the app's code at that address), "script" (your own write after ``frame``) or "none"
+    (not changed since ``frame``). ``old`` and ``new`` are the bytes before and at the end of ``frame``. ``sure`` is True
+    only for one write in the frame, seen at the instruction itself, whose value is the value now; ``hits`` is the
+    number of writes in the frame. ``pc``, ``function``, ``thread`` and ``stack`` are of the last write."""
+
+    frame: int
+    addr: int
+    old: Optional[bytes]
+    new: Optional[bytes]
+    by: str
+    sure: bool
+    hits: int
+    pc: Optional[int] = None
+    function: Optional[str] = None
+    thread: Optional[int] = None
+    stack: tuple = ()
+    note: str = ""
+
+
+@dataclass(frozen=True)
+class PastFault:
+    """What ``emu.past.fault()`` found: the first access to memory that is not there. ``pc`` is the start of the block
+    of code that made it, not the instruction, when ``pc_exact`` is False."""
+
+    frame: int
+    addr: int
+    kind: str
+    size: int
+    pc: int
+    function: Optional[str] = None
+    pc_exact: bool = False
+    note: str = ""                          # set when ``go=True`` did not move the guest
+
+
+@dataclass(frozen=True)
+class Place:
+    """Where ``emu.past`` came to going backwards. ``reason`` is "breakpoint", "watchpoint", "step" or "history_start".
+    The guest stands (or, for ``last(go=False)``, would stand) before the instruction at ``pc``, so ``value``, the
+    watched bytes at ``addr``, is what they held before that instruction."""
+
+    frame: int
+    reason: str
+    pc: Optional[int]
+    function: Optional[str]
+    thread: Optional[int]
+    addr: Optional[int] = None
+    value: Optional[bytes] = None
+    stack: Optional[Tuple[Any, ...]] = None
+    note: Optional[str] = None
+
+
+@dataclass(frozen=True)
 class Registers:
     """The registers of one guest thread (``Emulator.regs``): ``r`` is r0-r15 (16 ints, ``r[15]`` is the pc), ``cpsr``,
     ``fpscr``, ``fpexc`` and ``vfp`` (64 ints, the VFP words). ``tid`` is the thread the core read (its word 83); with an older
@@ -147,6 +201,9 @@ class RunResult:
     ``events`` are the AppEvent rows of the batch (core lazpy.10; else empty). With ``Emulator(after_end="stay")`` the
     batch ends with ``stopped_by`` ``"app_ended"`` or ``"app_crashed"`` at the frame of the end; ``crash`` then holds what
     is known of a crash.
+
+    ``stopped_by`` ``"keyboard"``: the app refused the answer a keyboard script gave it; ``message`` says why, and
+    ``run()`` raises it as KeyboardError with this result in ``error.result``.
 
     A run with callbacks can also end with ``stopped_by`` ``"callback"`` (a callback asked for it), ``"closed"`` (a
     callback closed the Emulator) or ``"interrupt"`` (a GDB client pressed Ctrl-C)."""

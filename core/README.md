@@ -7,7 +7,7 @@ into our own `azahar_lazpy_libretro.dylib`.
 ## Pin
 
 `core/PIN` (plain `KEY=value` lines, read with `sed`, never sourced): Azahar tag 2126.2, commit
-`219d743a1e698101fe1ab8bef43e6563126c3c27`, the unified source tarball URL, its size and sha256, and `LAZPY_REV=11`.
+`219d743a1e698101fe1ab8bef43e6563126c3c27`, the unified source tarball URL, its size and sha256, and `LAZPY_REV=12`.
 `core/PIN-nokeys` (the build's default) is the same pin with our stripped source asset as the tarball.
 The tarball is verified (size and sha256) before anything is unpacked; a present file that fails is refused and kept.
 
@@ -20,7 +20,7 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0002-lazpy-options.patch` | seven core options: deterministic async operations, async FS operations, instant debug log, init clock, init time, init ticks type, init ticks override (0 to 4294967295; defaults equal stock) |
 | `0003-lazpy-run-returns-on-error.patch` | `retro_run` returns after a fatal-error message instead of looping |
 | `0004-lazpy-log-filter.patch` | log level Info, with the emulated program's debug output (`Debug_Emulated`) at Debug |
-| `0005-lazpy-version.patch` | library version string gets the suffix `-lazpy.11` (`build-core.sh` checks it equals the pin's `LAZPY_REV`) |
+| `0005-lazpy-version.patch` | library version string gets the suffix `-lazpy.15` (`build-core.sh` checks it equals the pin's `LAZPY_REV`) |
 | `0006-lazpy-movie-play.patch` | `lazpy_movie_play(path)` plays a `.ctm` movie from the next boot |
 | `0007-lazpy-no-default-clcert.patch` | the HTTP service no longer falls back to a built-in ClCertA certificate and key; a missing console file is an error |
 | `0008-lazpy-no-key-loading.patch` | `GetKeysStream()` returns an empty stream: no AES, RSA or ECC keys are ever loaded (Azahar's `sysdata/keys.txt` is never read, and there is no built-in blob). |
@@ -76,8 +76,21 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0064-lazpy-timed-wait.patch` | with `citra_lazpy_strict`: an address arbiter wait with a timeout that a Signal ends answers success, as on a console; a real timeout is unchanged; no new export, no new field in a state |
 | `0065-lazpy-file-reads.patch` | no host time in the wait of a read or an open with deterministic async (no option needed); with `citra_lazpy_sd_times` a card read costs the bytes it got; a failed open with no cost returns |
 | `0066-lazpy-l2-answer.patch` | with `citra_lazpy_strict` on a New 3DS at 804 MHz: `svcGetSystemInfo(0x10001)` answers "L2 cache on" at parameter 2 too, as a console did; no new export, no new field in a state |
+| `0067-lazpy-call-times.patch` | boot option `citra_lazpy_call_times` (off by default): SleepThread, SignalEvent, WaitSynchronization1 and GetSystemTick take a console's ticks; no new export, no new field in a state |
+| `0069-lazpy-cpu-waits.patch` | boot option `citra_lazpy_cpu_times` (off by default): an instruction waits for a result that is not ready yet, and the data memory barrier takes a console's time; no new export, no new field in a state |
+| `0070-lazpy-draw-order.patch` | the finished signals of drawing commands queue up: with a cost set, one is due that long after the last drawing signal still pending; no cost set, nothing changes; no new field in a state |
+| `0071-lazpy-draw-times.patch` | boot option `citra_lazpy_draw_times` (off by default): fills, screen copies, tiling copies and command lists take about a New 3DS's measured time, at both clocks; DMA and texture copies cost nothing; with it on, a timed wait that a Signal ends answers success (patch 0064's answer); no new export |
+| `0072-lazpy-draw-program-wait.patch` | with `citra_lazpy_draw_times`: a fill costs 111 (268 MHz) or 80 (804) thousandths of a tick per byte, a screen copy on an Old 3DS 8,000 ticks less, and a cache clean of a whole linear memory block of 1 MiB or more makes the caller wait 16,000 ticks longer; no new field in a state, no new export |
+| `0073-lazpy-draw-pixels.patch` | with `citra_lazpy_draw_times`: a command list's triangle costs more the more pixels it covers, counted by running its vertex shader a second time, decoded once and 8 vertices side by side, under a budget per list, at most 171 triangles of a draw, a shader's cost per vertex remembered for the list; equal on every machine; the picture is not touched; nothing new is saved; no new export |
+| `0074-lazpy-past.patch` | counting for going backwards (`lazpy_past_set` / `lazpy_past_read`, off by default): breakpoints and watched accesses are counted and noted, the run stops at the N-th hit or at a time slice; slices of every core are numbered; needs the JIT and `citra_lazpy_exact_watch`; no new field in a state |
+| `0075-lazpy-gpu-load.patch` | with the draw list kept: the words of every command list as far as they are read, and with the pixel count also on the area of every draw from a list of vertices (row words 30 and 31 and the frame's total; `lazpy_gpu_load`); the count charges the guest clock nothing; off, no work is done |
+| `0076-keyboard-answers.patch` | scripted answers for the software keyboard (`lazpy_keyboard_answer` / `lazpy_keyboard_rows` / `lazpy_keyboard_used`): up to 64 wait in line; a refused answer leaves the keyboard open with nothing pressed; with none given the keyboard is as before |
+| `0077-sd-card-failures.patch` | SD card failures on request (`lazpy_sd_fault` / `lazpy_sd_fault_left`): full, a write failing half way, locked, out; SD archives and their files only; the result codes are guesses |
+| `0078-lazpy-hot.patch` | time by function (`lazpy_hot` / `lazpy_hot_read`): every guest tick handed to the clock is booked to the block of code, thread and processor core that used it, at the scale the clock takes it at (a system call's ticks are in the total and in no row), by a probe in the translated code at each block's start (no call) that only reads the cycle counters; off, no block has a probe |
+| `0079-net-off-accept.patch` | with the network off, `accept` refuses as the other socket calls do |
+| `0080-lazpy-state-set.patch` | a saved state holds only values the core set: a fixed start value (what fresh zeroed memory gives) for every field that was saved unset, among them the sound processor's status (copied to memory the guest reads), the shader constants and the graphics registers past the named struct, which a program could also read unset. No new saved field, format unchanged |
 
-The numbers 0024, 0033, 0036, 0052, 0062 and 0063 are unused, on purpose: no patch is missing.
+The numbers 0024, 0033, 0036, 0052, 0062, 0063 and 0068 are unused, on purpose: no patch is missing.
 
 ### Leaving a part of lazpy.6 out
 

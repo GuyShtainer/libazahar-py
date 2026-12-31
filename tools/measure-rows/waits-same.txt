@@ -1,0 +1,7 @@
+# R6: rows that must not move, --limit 1, lazpy.11's result file as REAL
+m2.int_alu8	old268
+m3.heap.write.4k.warm	old268
+m2.int_alu8	new268
+m3.heap.write.4k.warm	new268
+m2.int_alu8	new804
+m3.heap.write.4k.warm	new804

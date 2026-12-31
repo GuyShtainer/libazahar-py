@@ -1,13 +1,34 @@
 # libazahar-py status
 
-As of 2026-12-31. v1.17.0 is the published release (laz-5400). The 1.6.0 items below are
+As of 2026-12-31. v1.19.0 is the published release (laz-6000). The 1.6.0 items below are
 the phase 15 and 16 work (laz-1500, laz-1600). The 1.5.0 items are
 the phase 10 to 13 work (laz-1000 to laz-1300); the 1.4.0 lines (phase 9, laz-901 to laz-912) stay below. The lines for
 v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the Python layer are as in v1.2.0; the items new in 1.3.0
 are the prebuilt host, CI for outside users and an example (see "macOS in v1.3.0" below). The items new in 1.2.0 ran
 on the Windows PC; for macOS see "macOS in v1.2.0". Each item below names the work item (`laz-NNN`) whose
 Evidence, in `docs/status/lazpy/5-done/`, proves it. Nothing is listed as working that no gate ran. The next sections are
-about 1.17.0, 1.16.0, 1.15.0, 1.14.0, 1.13.0, 1.12.0, 1.11.0, 1.10.0, 1.9.0, 1.8.0 and 1.7.0; they say for each part what has been run.
+about 1.19.0, 1.18.0, 1.17.0, 1.16.0, 1.15.0, 1.14.0, 1.13.0, 1.12.0, 1.11.0, 1.10.0, 1.9.0, 1.8.0 and 1.7.0; they say for each part what has been run.
+
+## New in 1.19.0
+
+Published in v1.19.0 (laz-6000; core lazpy.15 on all three systems, host ABI 18, live protocol 17).
+`docs/release-notes/v1.19.0.md` says for each part what ran, on which system, and what did not.
+- `times="draw"`: drawing takes about a console's time. Off by default. Large draws are sampled; a heavy scene can come out too short.
+- Backwards debugging: `emu.past.last`, `cont` and `step`, the exact instruction of a bad access, and GDB's reverse commands (LLDB not tried).
+- `emu.keyboard`: answers for the software keyboard. `emu.sd_fault`: a full, failing, locked or missing SD card; the error codes are a guess.
+- `hot`: emulated ticks per function, not console time. `speed`: texture changes, command words and, with `--pixels`, pixels filled.
+- `emu.paced()`, `screens(out=...)` and `log_runs=False` for programs that show the picture while it runs.
+- Checked on the release files: a fresh install on a Mac; on a Windows PC the full suite, 2568 passed, 145 skipped and none failed (two pool tests are left out there); GitHub's Windows and Linux test runs; a state saved by 1.18.0 loads (Mac, Windows); then installed from GitHub on both.
+- Not tried: a real 3DS.
+
+## New in 1.18.0
+
+Published in v1.18.0 (laz-5600; core lazpy.12 on all three systems, host ABI 15, live protocol 15).
+`docs/release-notes/v1.18.0.md` says for each part what ran, on which system, and what did not.
+- `times`: the words `calls` and `cpu` beside `sd`. Off by default.
+- Backwards debugging: `Rewind(debug=True)` and `emu.past`: who wrote a value last, the first bad access, earlier stops.
+- Checked on the release files: a fresh install on a Mac; on a Windows PC the full suite, 2428 passed and none failed (two pool tests are left out there); a state saved by 1.17.0 loads on both; then installed from GitHub on both.
+- Not tried: a real 3DS.
 
 ## New in 1.17.0
 

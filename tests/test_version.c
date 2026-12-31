@@ -25,7 +25,10 @@ int main(void)
     expect("2126.2-lazpy.6", 0, 1);
     expect("2126.3-lazpy.2", 0, 0);
     expect("2126.2-lazpy", 0, 0);
-    expect("2126.2-lazpy.12", 0, 0);
+    expect("2126.2-lazpy.13", 0, 1);
+    expect("2126.2-lazpy.14", 0, 1);
+    expect("2126.2-lazpy.15", 0, 1);
+    expect("2126.2-lazpy.16", 0, 0);
     expect("219d743", 0, 1);
     expect("219d743-lazpy.2", 0, 0);
     expect("219d74", 0, 0);

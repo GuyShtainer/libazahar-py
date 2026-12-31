@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, List, Optional, Sequence, Tuple, Union
 
 from . import _paths, _screens
+from ._draws import texture_changes
 from ._live_steps import compile_steps
 from .emulator import Emulator
 from .errors import ArgumentError, LibAzaharError, NeedsLazpyCore
@@ -42,13 +43,20 @@ class Look:
 
 @dataclass(frozen=True)
 class Count:
-    """One frame's draw list: draws and their vertices, fills, copies, and all rows (0: the app drew nothing)."""
+    """One frame's draw list: draws and their vertices, fills, copies, and all rows (0: the app drew nothing).
+    ``texture_changes`` is None in a scene saved before the figure. ``words`` (of the command lists), ``pixels`` and
+    ``not_followed`` (draws whose pixels are not known) are None where not counted: before core lazpy.14, in a scene
+    saved before them and, for the last two, without ``pixels=True``."""
     draws: int
     vertices: int
     fills: int
     copies: int
     rows: int
     dropped: int = 0            # rows over what the core keeps of one frame: the counts above are then too low
+    texture_changes: Optional[int] = None
+    words: Optional[int] = None
+    pixels: Optional[int] = None
+    not_followed: Optional[int] = None
 
 
 @dataclass(frozen=True)
@@ -84,17 +92,18 @@ class Scene:
         data["looks"] = [{"frame": look.frame, "digests": list(look.digests), "cells": _pack(look.cells)}
                          for look in self.looks]
         data["counts"] = None if self.counts is None else [
-            [c.draws, c.vertices, c.fills, c.copies, c.rows, c.dropped] for c in self.counts]
+            [c.draws, c.vertices, c.fills, c.copies, c.rows, c.dropped, c.texture_changes, c.words, c.pixels,
+             c.not_followed] for c in self.counts]
         return json.dumps(data)
 
     @classmethod
     def from_json(cls, text: str) -> "Scene":
-        """The reverse of :meth:`to_json`."""
-        data = json.loads(text)
+        """The reverse of :meth:`to_json`. Names and counters of a later version are skipped."""
+        data = {name: value for name, value in json.loads(text).items() if name in cls.__dataclass_fields__}
         data["looks"] = tuple(Look(look["frame"], tuple(look["digests"]), _unpack(look["cells"]))
                               for look in data["looks"])
         if data["counts"] is not None:
-            data["counts"] = tuple(Count(*row) for row in data["counts"])
+            data["counts"] = tuple(Count(*row[:len(Count.__dataclass_fields__)]) for row in data["counts"])
         if data.get("busy") is not None:
             data["busy"] = tuple(data["busy"])
         return cls(**data)
@@ -144,13 +153,22 @@ def _digest(screens: Tuple[Any, Any]) -> str:
     return total.hexdigest()[:_DIGEST]
 
 
-def _count(rows: Any) -> Count:
+def _count(rows: Any, load: Any = None) -> Count:
     draws = [row for row in rows if row.kind == "draw"]
     return Count(len(draws), sum(row.vertices for row in draws), sum(row.kind == "fill" for row in rows),
-                 sum(row.kind in ("copy", "texture copy") for row in rows), len(rows) + rows.dropped, rows.dropped)
+                 sum(row.kind in ("copy", "texture copy") for row in rows), len(rows) + rows.dropped, rows.dropped,
+                 texture_changes(rows), None if load is None else load.words,
+                 None if load is None else load.pixels,
+                 None if load is None or load.pixels is None else load.not_followed)
 
 
-def _watch_draws(emu: Any) -> bool:
+def _watch_draws(emu: Any, pixels: bool) -> bool:
+    if pixels:
+        try:
+            emu.gpu.watch(pixels=True)
+            return True
+        except NeedsLazpyCore:      # no pixels from this core: the other counters are still taken
+            pass
     try:
         emu.gpu.watch(draws=True)
     except NeedsLazpyCore:          # an older core: the pictures are still compared, the counters are not there
@@ -158,10 +176,17 @@ def _watch_draws(emu: Any) -> bool:
     return True
 
 
+def _load(emu: Any) -> Any:
+    try:
+        return emu.gpu.load()
+    except NeedsLazpyCore:
+        return None
+
+
 def play(emu: Any, state: Union[str, Path], steps: Union[str, Iterable[Event]] = (), frames: int = FRAMES,
          look_every: int = LOOK_EVERY, *, window: int = WINDOW, wait: int = 0,
          until: Optional[Tuple[str, str]] = None, core: Union[str, Path, None] = None, count: bool = True, pictures: Sequence[int] = (),
-         on_picture: Optional[Callable[[int, bytes, bytes], None]] = None) -> Scene:
+         on_picture: Optional[Callable[[int, bytes, bytes], None]] = None, pixels: bool = False) -> Scene:
     """Let go of all input, load ``state`` in place and play ``frames`` frames of ``steps``.
 
     ``wait`` frames without input run first. ``on_picture(frame, top, bottom)`` gets the RGBA bytes of both screens at
@@ -169,6 +194,7 @@ def play(emu: Any, state: Union[str, Path], steps: Union[str, Iterable[Event]] =
     ``core`` is the core the emulator was made with (None: the default one), for its sum in the result.
     ``count=False`` leaves the draw watch off: the pictures only, ``Scene.counts`` is None. With the watch on,
     core lazpy.8 dies (signal 11) after a state load in a scene that has a cube map texture (the test app's cube=1).
+    ``pixels=True`` also counts the pixels of each frame (core lazpy.14; without it ``Count.pixels`` stays None).
     ``emu`` stays open unless the app exits. GuestError and host errors pass through."""
     if frames < 1 or look_every < 1 or window < 1 or wait < 0:
         raise ArgumentError("frames, look_every and window are at least 1, wait at least 0")
@@ -176,7 +202,7 @@ def play(emu: Any, state: Union[str, Path], steps: Union[str, Iterable[Event]] =
     for frame, item in events_of(steps, frames):
         held.setdefault(frame + wait, []).append(item)
     emu.set_input(buttons=Buttons(0), touch=Touch.up, circle=Circle(0, 0), cstick=CStick(0, 0))
-    counting = count and _watch_draws(emu)      # before the load, the order tests/python/test_p30_draws_live.py proves
+    counting = count and _watch_draws(emu, pixels)      # before the load, the order tests/python/test_p30_draws_live.py proves
     emu.load_state(state)           # load_state keeps the held input, hence the release before it
     looks: List[Look] = []
     counts: List[Count] = []
@@ -186,6 +212,7 @@ def play(emu: Any, state: Union[str, Path], steps: Union[str, Iterable[Event]] =
     digests: List[str] = []
     cells: List[_screens.Cells] = []
     began: Optional[Tuple[int, ...]] = None
+    loads = counting                            # False once the core has said that it has no load
     for batch in range(1, wait + frames + 1):
         frame = batch - wait                    # the frame of the piece; <= 0 while waiting
         watch = dict(stop_file=until[0], stop_text=until[1], stop_every=1, stop_new=True) \
@@ -201,7 +228,9 @@ def play(emu: Any, state: Union[str, Path], steps: Union[str, Iterable[Event]] =
         if frame < 1:
             continue
         if counting:
-            counts.append(_count(emu.gpu.draws()))
+            load = _load(emu) if loads else None
+            loads = load is not None
+            counts.append(_count(emu.gpu.draws(), load))
         if on_picture is not None and frame in pictures:
             on_picture(frame, *(memoryview(screen).tobytes() for screen in emu.screens()))
         if todo and frame > todo[0] - window:

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "control.h"
+#include "origin.h"
 
 #include <assert.h>
 #include <string.h>
@@ -162,6 +163,9 @@ static int apply_line(const char *line, uint32_t n, laz_control *ctl)
     if (key_is(line, klen, "kbd")) {
         return parse_number(val, vlen, 1, 1, &ctl->kbd);
     }
+    if (key_is(line, klen, "kbds")) {
+        return parse_number(val, vlen, 1, 2, &ctl->kbds);
+    }
     if (key_is(line, klen, "motion")) {
         return parse_number(val, vlen, 1, 1, &ctl->motion);
     }
@@ -195,6 +199,15 @@ static int apply_line(const char *line, uint32_t n, laz_control *ctl)
     if (key_is(line, klen, "view")) {
         return parse_number(val, vlen, 1, 1, &ctl->view);
     }
+    if (key_is(line, klen, "origin")) {
+        return parse_number(val, vlen, LAZ_ORIGIN_MIN, 1000000u, &ctl->origin);
+    }
+    if (key_is(line, klen, "misses")) {
+        return parse_number(val, vlen, 1, 1000000u, &ctl->misses);
+    }
+    if (key_is(line, klen, "rewrite")) {
+        return parse_number(val, vlen, 1, 1, &ctl->rewrite);
+    }
     if (key_is(line, klen, "busy")) {
         return parse_number(val, vlen, 1, 1000000u, &ctl->busy);
     }
@@ -217,11 +230,19 @@ static int apply_line(const char *line, uint32_t n, laz_control *ctl)
         const char *name;
         uint32_t *value;
     } boot[] = {{"limits", &ctl->limits}, {"core1", &ctl->core1}, {"svcinfo", &ctl->svcinfo},
-                {"sdtime", &ctl->sdtime}, {"gputime", &ctl->gputime}, {"wakes", &ctl->wakes}};
+                {"sdtime", &ctl->sdtime}, {"gputime", &ctl->gputime}, {"wakes", &ctl->wakes},
+                {"pixels", &ctl->pixels}, {"cycles", &ctl->cycles}, {"handover", &ctl->handover},
+                {"cmdwords", &ctl->cmdwords}};
     for (uint32_t i = 0; i < sizeof(boot) / sizeof(boot[0]); i++) {
         if (key_is(line, klen, boot[i].name)) {
             return parse_number(val, vlen, 1, 1, boot[i].value);
         }
+    }
+    if (key_is(line, klen, "hot")) {
+        return parse_number(val, vlen, 1, 1, &ctl->hot);
+    }
+    if (key_is(line, klen, "bigdraw")) {
+        return parse_number(val, vlen, 1, 8, &ctl->bigdraw);
     }
     if (key_is(line, klen, "mix")) {
         return parse_number(val, vlen, 1, 1000000u, &ctl->mix);
@@ -277,6 +298,9 @@ uint32_t control_parse(const char *text, uint32_t len, laz_control *ctl)
     if (ctl->uploads != 0 || ctl->mix != 0) {
         ctl->mode3d = 1;  // only the GPU uploads a texture or draws
     }
+    if (ctl->bigdraw != 0) {
+        ctl->mode3d = 0;  // the heavy draws are the frame
+    }
     return ctl->error_count;
 }
 
@@ -301,7 +325,11 @@ uint32_t control_hooks(const laz_control *ctl, char *buf, uint32_t cap)
                  {ctl->abort_at, "abort"}, {ctl->undef_at, "undef"}, {ctl->spin_at, "spin"},
                  {ctl->uploads, "uploads"}, {ctl->irrst, "irrst"}, {ctl->jump_at, "jump"},
                  {ctl->limits, "limits"}, {ctl->core1, "core1"}, {ctl->svcinfo, "svcinfo"},
-                 {ctl->sdtime, "sdtime"}, {ctl->gputime, "gputime"}, {ctl->wakes, "wakes"}, {ctl->mix, "mix"}};
+                 {ctl->sdtime, "sdtime"}, {ctl->gputime, "gputime"}, {ctl->wakes, "wakes"}, {ctl->mix, "mix"},
+                 {ctl->pixels, "pixels"}, {ctl->bigdraw, "bigdraw"}, {ctl->cycles, "cycles"},
+                 {ctl->handover, "handover"}, {ctl->origin, "origin"}, {ctl->rewrite, "rewrite"},
+                 {ctl->misses, "misses"}, {ctl->kbds, "kbds"},
+                 {ctl->hot, "hot"}, {ctl->cmdwords, "cmdwords"}};
     uint32_t len = 0;
     for (uint32_t i = 0; i < sizeof(hooks) / sizeof(hooks[0]); i++) {
         if (!hooks[i].on) {

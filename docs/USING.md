@@ -246,9 +246,9 @@ keeps lines). For replaying a session's recorded inputs see section 10a (`recipe
 
 Verbs: `start NAME APP [--sd-seed DIR] [--sd-file SRC=REL]... [--sd-link SRC=REL]... [--link-min MB] [--state P]
 [--idle MIN] [--log REL] [--no-exact] [--fault die|off] [--max N] [--slot-wait S] [--boot-timeout S] [--no-wait]
-[--elf P] [--watch TARGET:BYTES]... [--motion] [--cheats FILE] [--keyboard-text TEXT] [--stereo] [--mic FILE] [--home] [--exact-watch] [--camera [WHICH=]FILE]... [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--rewind[=EVERY,KEEP,MB]] [--speedup] [--strict] [--times NAMES] [--fixed-ids] [--leave-links-out] [--keep] [--installed FILE]...`; `symbols NAME [PATTERN]`; `where NAME`; `poke NAME TARGET HEX|--u32 V`; `inject NAME hang|abort|break|undo [--tid N]`; `reboot NAME [--shot]`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
+[--elf P] [--watch TARGET:BYTES]... [--motion] [--cheats FILE] [--keyboard-text TEXT] [--stereo] [--mic FILE] [--home] [--exact-watch] [--camera [WHICH=]FILE]... [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--rewind[=EVERY,KEEP,MB]] [--past] [--speedup] [--strict] [--times NAMES] [--fixed-ids] [--leave-links-out] [--keep] [--installed FILE]...`; `symbols NAME [PATTERN]`; `where NAME`; `poke NAME TARGET HEX|--u32 V`; `inject NAME hang|abort|break|undo [--tid N]`; `reboot NAME [--shot]`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
 [--timeout S]`; `shot NAME`; `peek NAME TARGET LEN`; `threads NAME`; `domains NAME`; `search NAME VALUE [--width W] [--domain D]... [--limit N]`
-and `search NAME --narrow OP [VALUE]`; `reset NAME [--shot]`; `regs NAME [--tid T]`; `step NAME [N]`; `break NAME add|del|clear [ADDR|SYM]`; `watch NAME add|del|clear [SYM|ADDR[:LEN][:r|w|rw]]`; `continue NAME [FRAMES]`; `camera NAME FILE|none [--which W]`; `nfc NAME place FILE`, `nfc NAME remove [--out F]`, `nfc NAME read --out F` and `nfc NAME state`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `set NAME KEY=VALUE...`; `record NAME [FILE] [--stop] [--screens S] [--every N] [--no-audio]`; `backtrace NAME [--tid T] [--limit N]`; `back NAME FRAMES`; `textures NAME [FILE]`; `depth NAME [FILE]`; `calls NAME [--last N]`; `draws NAME`; `stems NAME DIR [--frames N]`; `status NAME`; `copy-sd NAME REL DEST`; `last
+and `search NAME --narrow OP [VALUE]`; `reset NAME [--shot]`; `regs NAME [--tid T]`; `step NAME [N]`; `break NAME add|del|clear [ADDR|SYM]`; `watch NAME add|del|clear [SYM|ADDR[:LEN][:r|w|rw]]`; `continue NAME [FRAMES]`; `camera NAME FILE|none [--which W]`; `nfc NAME place FILE`, `nfc NAME remove [--out F]`, `nfc NAME read --out F` and `nfc NAME state`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `set NAME KEY=VALUE...`; `record NAME [FILE] [--stop] [--screens S] [--every N] [--no-audio]`; `backtrace NAME [--tid T] [--limit N]`; `back NAME FRAMES`; `past NAME changed ADDR [--length N] [--go]`, `past NAME fault` and `past NAME stop [N]` (protocol 15, section 12x); `textures NAME [FILE]`; `depth NAME [FILE]`; `calls NAME [--last N]`; `draws NAME`; `stems NAME DIR [--frames N]`; `status NAME`; `copy-sd NAME REL DEST`; `last
 NAME`; `stop NAME [--keep]`; `list [--all]`; `clean [--all] [--older-than H]`; and `recipe`, which section 10a
 describes. `NAME` is 1 to 32 characters of `A-Z a-z 0-9 _ -`.
 
@@ -384,6 +384,10 @@ exit 2 and the restart text.
   When it fails during a `do`, the film is dropped, the `do` ends there, and the frames that ran are in the recipe.
 - `backtrace NAME [--tid T] [--limit N]` (default 64) returns `backtrace`, the rows of `Emulator.backtrace` (section
   12k). It works while the session is stopped.
+- `past NAME changed ADDR [--length N] [--go]`, `past NAME fault` and `past NAME stop [N]` ask what already happened
+  (section 12x); the session must have been started with `--rewind EVERY,KEEP,MB --past`. They work after a crash. Exit
+  2 for a bad argument (also `--past` without `--rewind`), 13 for a `StateError`: no `--past`, not that many stops, or
+  a replay that went another way. `stop` and `--go` make the recipe forget what came after, as `back` does.
 - `back NAME FRAMES` goes back inside the current recipe segment; the session must have been started with `--rewind`
   (exit 13 otherwise). The recipe forgets the frames after that point, and held input, camera pictures and freezes are
   what they were then; lid, battery, slider, steps, mute and cheats go by `Emulator.back` (section 12n). The reply has
@@ -632,6 +636,41 @@ in seconds, `wall_ms_mean` in milliseconds, `batch` counts from 1. New keys are 
 last and escapes `\` as `\\`, a newline as `\n` and `"` as `\"`; a `\r` is dropped. The stdout lines `saved k= frame=` and `last N:` are
 frozen too. The `Class: text` line on stderr is for people and is outside the promise.
 
+**At the console's speed: `emu.paced()`.** `run()` goes as fast as your machine can. `paced(frames=None)` is a loop that
+runs one frame, waits until that frame is due and gives `frame_total`, 59.83 times a second (one frame is 16.714 ms):
+
+```python
+import numpy
+
+top = numpy.empty((240, 400, 4), numpy.uint8)
+bottom = numpy.empty((240, 320, 4), numpy.uint8)
+with Emulator("app.3dsx", "work", log_runs=False) as emu:
+    loop = emu.paced()                      # emu.paced(600): 600 frames
+    for frame in loop:                      # one frame has run
+        emu.screens(out=(top, bottom))
+        show(top, bottom)                   # yours
+        emu.set_input(buttons_now())        # counts from the next frame
+    print(loop.result.stopped_by, loop.waits_missed, loop.lost)
+```
+
+- Frame n is due at start + n x one frame, counted from the start (the moment the first frame is asked for). A sleep
+  that wakes late is made up by the next one, so there is no drift.
+- The scene and your own work together must fit in 16.7 ms. When they do not, the loop does not wait and never leaves a
+  frame out: you see every frame, only later, and a short delay is caught up.
+- When it is more than 0.1 s behind, the schedule starts again from now and the delay is added to `loop.lost`
+  (seconds). A stop in your debugger therefore does not end in a race.
+- `loop.waits_missed` counts the frames that were past their due time when they were done. That can be the scene or your
+  work, and it can be the system: a sleep that wakes later than a frame's spare time counts too.
+- The loop ends after `frames`, at your `break`, or when a frame ends for another reason (a breakpoint, a crash report,
+  the program's end). That last frame did run but is not given: look at `loop.result`, the last `RunResult`. Errors are
+  raised as `run()` raises them.
+- A frame is given as late as your system's sleep wakes. Measured for 1,000 waits of one frame on Windows 11, 99th
+  percentile: **Python 3.10 (3.10.11): 15.8 ms late**, almost a whole frame, so frames come unevenly and
+  `waits_missed` can rise; Python 3.14 (3.14.10): 1.0 ms. Linux (Python 3.14.4 under WSL): 0.1 ms; macOS on Apple
+  silicon (Python 3.14.0): 8.2 ms. Other versions were not measured. The speed over many frames holds either way.
+- It only sleeps, it never spins. It plays no sound. It is refused where `run()` is: inside a callback, and in a
+  `Wireless` link.
+
 ## 4. Inputs
 
 `inputs` is a movie: `(frame, item)` pairs, held across batches. A `Buttons` value (libctru `KEY_*` names, also
@@ -757,7 +796,10 @@ and `host.log` hold more. Messages that arrive while the host drains for a saves
 each is in `host.log` as a `core message:` line.
 
 Every successful batch writes one timing line (`batch frames=...`) to `host.log`, so a script that calls `run(1)` once
-per frame grows `host.log` by about a line per frame.
+per frame grows `host.log` by about a line per frame. `Emulator(log_runs=False)` stops that: a batch that ran all its
+frames gets no line, and `close()` writes one line for all of them, `runs not logged: n=... frames=... wall_ms=...`. A batch
+that ended for another reason still gets its line. Scripts that read `batch frames=` lines (`tools/speed_table.py`) then
+find only those.
 
 ## 8. Errors and timeouts
 
@@ -807,6 +849,12 @@ are defined in `libazahar.errors`. The promise is `libazahar.__all__`; `libazaha
 
 `screens()` returns numpy views if numpy is installed (`pip install '.[numpy]'`), else `bytes`: top 400x240, bottom
 320x240, read-only, and they change at the next raw shot; `.copy()` (numpy) to keep one. `shots=[frames]` saves PNGs and returns them in `result.shots`.
+
+**Into your own buffers.** `screens(out=(top, bottom))` copies the two pictures (RGBA) into buffers you own and returns
+the same two objects. `top` takes exactly 384,000 bytes and `bottom` 307,200; both must be writable and in one piece
+(C-contiguous): numpy arrays such as `(240, 400, 4)` and `(240, 320, 4)` of `uint8`, `bytearray`, `memoryview`. numpy is
+not needed. They do not change by themselves, only when you pass them again. Under `stereo=True` the top is the left eye.
+A wrong pair (read-only, another size, gaps, not two) is an `ArgumentError` raised before any shot is taken.
 
 `shot(prefix)` returns the two PNG paths as a tuple of `pathlib.Path`, and `result.shots[f].top` / `.bottom` are
 `Path` values too. Code that needs a string calls `str(path)`.
@@ -868,6 +916,7 @@ Restoring a state in a different workdir: with cores up to lazpy.4, restore in t
 The new workdir has its own NAND. What the app wrote to NAND before the save is not there after a restore in another workdir.
 Mods (`load/mods`) are still read from the folder the state was made in.
 A state file holds the full path of the workdir it was made in. Keep that in mind before you share one.
+A state made with a core before lazpy.14 can also hold stray bytes of the process that made it (parts those cores never set), so look at who gets it.
 
 Debug lists (section 12d) are never saved in a state. Python keeps its own copy of `emu.breakpoints` and `emu.watchpoints` and re-applies them after `load_state`, `load_raw_state` and `reset` (a watch range that no longer maps is dropped with a `LoadWarning`). A save fails with a `StateError` ("continue it first with run() or step()") while a debug stop is pending, and after a `step()` until the next `run()`, load or reset; the host holds the stop until then, even after the call that returned it. One residue: a state saved after any watchpoint was ever added (even one added and removed) differs from the same state with none ever set in exactly one byte of the decompressed core stream (offset 14822554 in the zstd stream after the 360-byte headers; docs/reviews/p13-c2b-report.md); it loads on a session with no lists and the guest RAM after load equals. Breakpoints alone leave no residue.
 
@@ -971,7 +1020,7 @@ repository, so `states list examples/states.ini` shows both states as old and sa
 | `links =` and `owned/game.bin=app/game.bin` | one `SOURCE=SD/PLACE` per indented line: a big file of your own, placed as `sd_links=` places it and left out of every state |
 | no `model` line | the console is a New 3DS; `model = old` makes the states for an Old one (section 10d) |
 | no `speedup` line | `speedup = yes` makes the states with the New 3DS's fast mode (section 10d) |
-| no `strict` and `times` lines | `strict = yes` and `times = sd` make the states with a console's limits and times (section 10d) |
+| no `strict` and `times` lines | `strict = yes` and `times = sd,draw` make the states with a console's limits and times (section 10d) |
 | `fixed_ids = yes` | `Emulator(fixed_ids=)` for states without a parent (a child has its parent's ids). `yes` is the default |
 | `[title]` | one state; the section's name is the state's name |
 | `shows = title screen, no menu` | one line for people: what the state shows. Changing it does not make the state old |
@@ -1384,9 +1433,9 @@ Limits for an app's threads, events and locks are the same on both.
 1. Speed: both run at 268 MHz. A New 3DS app that asks for 804 MHz gets it only with `speedup` (below).
 2. The second-level cache and slow memory: every instruction has a fixed cost.
 3. Core 1: the app's time limit there is modelled in part (the "Single" mode is not), the system's own work on it is not.
-4. Drawing takes almost no time here: about 0.08 ms per command on a New 3DS, whatever is drawn. A console needs 0.5 to
-   9.9 ms for a frame, and no setting changes this, so "fast enough here" proves nothing about drawing. Without `times`,
-   SD writes and closes take no time either (see "a console's times" below).
+4. Without `times`, drawing takes almost no time here (about 0.08 ms per command on a New 3DS, whatever is drawn; a
+   console needs 0.5 to 9.9 ms for a frame), and SD writes and closes take none. With the words of "a console's times"
+   below, "fast enough here" still proves nothing about your program on a console.
 5. Before core lazpy.10 the C-stick, ZL and ZR answer on the Old model; a real one has none without the extra pad.
    From lazpy.10 they read as not pressed, except through `ir:user` (the Circle Pad Pro).
 6. Without `strict`: limits of threads, events, mutexes, semaphores and timers are only logged, a thread on core 1
@@ -1394,7 +1443,8 @@ Limits for an app's threads, events and locks are the same on both.
    console. See `strict` below.
 7. Not refused even with `strict`: the limits of memory, shared memory and address arbiters (no console has confirmed
    them), and `nfc:u`, which answers on both models although neither test console had it registered. Times of single
-   instructions, system calls, thread switches and memory reads are not a console's.
+   instructions, system calls, thread switches and memory reads are not a console's; `times` (below) brings a few of
+   them closer.
 8. A `.3dsx` is given the 96 MB memory mode, so running out of memory on an Old 3DS can stay hidden. To test a program
    that ships as `.cia` for the Old 3DS, run its `.cxi`, which keeps the memory mode of its header.
 9. With a core before lazpy.9, an app that starts a thread on core 2 or 3 without asking for the console first may end
@@ -1427,8 +1477,8 @@ and `speed`. An older core raises `NeedsLazpyCore` ("needs core lazpy.11 or late
 | `svcGetSystemInfo(0x10001)`, Old | `0xF8C007F4` | `0xD8E007ED` |
 | `svcGetSystemInfo(0x10001)`, New | the clock that really runs here: 804 only with `speedup` after the program asked, else 268; L2 cache 1 with 804, else 0 | 0 and 0 |
 
-**Timed waits, with `strict`.** An address arbiter wait with a timeout (libctru's
-`LightEvent_WaitTimeout`) that another thread ends answers success, as on a console. Without it, it answers
+**Timed waits, with `strict` or `times="draw"`.** An address arbiter wait with a timeout (libctru's
+`LightEvent_WaitTimeout`) that another thread ends answers success, as on a console. Without either setting it answers
 "timed out" whatever happened, as Azahar does. A wait that really runs out, or does not sleep, answers "timed out" in
 both.
 
@@ -1442,9 +1492,18 @@ a few threads to spare.
 
 Before a release of a New 3DS program, run it once with `strict=True, speedup=True`.
 
-**A console's times (`times`, from core lazpy.11).** Off by default, and separate from `strict`. `times="sd"` (command
-line `--times sd`, library key `times = sd`) makes work on the SD card take about as long as on a console. `sd` is the
-only word it takes.
+**A console's times (`times`).** Off by default, and separate from `strict`. `times="sd"` (command line `--times sd`,
+library key `times = sd`) makes some work take about as long as on a console. Four words, joined by commas in any
+order, as in `"sd,draw,calls,cpu"`:
+
+| Word | What gets a console's time | Needs core |
+|---|---|---|
+| `sd` | work on the SD card | lazpy.11 |
+| `draw` | drawing: fills, copies, command lists and the pixels the triangles cover | lazpy.14 |
+| `calls` | four system calls | lazpy.12 |
+| `cpu` | the processor's waits for a result, and the memory barrier | lazpy.12 |
+
+An older core raises `NeedsLazpyCore`.
 
 **`sd`.** It covers the
 program's own SD card (`sdmc:`), not the files of installed titles, save data or cards; making, renaming, deleting and
@@ -1465,6 +1524,104 @@ time.
 
 This is the order of size, on two cards, not the numbers of your card. A 1 MB read is faster with the setting than
 without it. Changing four bytes of an existing file also costs 95 ms; that case was not measured.
+
+**`calls`.** `svcSleepThread`, `svcSignalEvent`, `svcWaitSynchronization` (one object) and `svcGetSystemTick` take the
+ticks of a value between the two consoles, which differ by 13 %. No other call changes. Ticks here against the console:
+
+| Measured | New at 268 MHz | New at 804 MHz | Old |
+|---|---|---|---|
+| two tick reads | -1 % | +1 % | +1 % |
+| a sleep of 0 | -2 % | -2 % | +2 % |
+| signal and wait on one core | -7 % | -4 % | +4 % |
+| one tick read | -18 % | -16 % | -28 % |
+
+- One tick read is now shorter than a console's (without `calls` it is too long by 26 to 46 %): one read and a pair of reads
+  do not fit one number. How signal and wait share their sum was not measured.
+- **A hand-over to a thread on another core is still not a console's.** With core 1 at limit 30, a round trip from core 0
+  and back takes this many times as long here as on a console. Two busy cores see each other only once per slice of the
+  emulator.
+
+  | Words in `times` | New at 268 MHz | New at 804 MHz | Old |
+  |---|---|---|---|
+  | none | 2.4 | 5.3 | 4.5 |
+  | `calls` | 1.9 | 3.5 | 3.0 |
+  | `cpu` | 4.2 | 3.1 | 4.4 |
+  | `sd,calls,cpu` | 2.8 | 3.3 | 3.0 |
+
+  `cpu` makes this case worse on a New 3DS at 268 MHz: with all the words it is further from the console there than with
+  no word at all. If your program hands work between cores there, measure with `calls` alone.
+
+**`cpu`.** Without it, a chain of multiplies or of loads through a pointer runs as fast as the same instructions apart.
+With it, an instruction whose input is not ready yet is charged the missing cycles: after multiplies, loads of one
+register, float operations, float loads and moves, with the numbers of ARM's manuals. Flags and everything else wait
+nothing. The data memory barrier takes 30 cycles more, which makes a free `LightLock` right (+0.5 %).
+
+| Measured, cycles here against the console | New | Old |
+|---|---|---|
+| chained integer multiply | -3 % | -2 % |
+| chained float multiply-add | -8 % | -8 % |
+| load through a pointer, per load, 4 KB / 16 KB | -6 % / -11 % | -4 % / -9 % |
+
+- The wait is worked out from the code alone, the instruction and up to 8 in front of it, so a run, single steps and a
+  run after a state load agree. One exception: a program, a cheat or a module load that rewrites the instruction just in
+  front of code that has run already leaves that code its old wait until a state load.
+- It has **two errors at a loop or any other branch target**, at most one instruction's wait a time it is reached: a
+  wait from a loop's last line to its first is not seen (too short), and the target line is charged the wait of the line
+  in front of it, also when that line was jumped over (too long). A wait across the edge of a 4 KB page is not seen.
+- Under the interpreter (core option `citra_use_cpu_jit=disabled`) `cpu` does nothing, and nothing says so.
+- Not in it: reads that miss the cache (a pointer chase over 128 KB is still about 16 times too fast on a New 3DS at
+  268 MHz, 15 on an Old one, 7 at 804 MHz), a loop of plain memory reads (2.4 times too fast at 4 KB), and integer
+  arithmetic without a wait, which was 11 % slow before and still is.
+
+One New and one Old 3DS gave the numbers. They are not a promise about your program's speed.
+
+`calls`, `cpu` and both together cost no host time that we could measure: on our test app (it draws and keeps the
+processor busy, and makes few system calls) the fastest and the 10th percentile of a frame were within 1 % of no word.
+
+**`draw`.** The picture is made at once, as before; the "finished" signal of each command comes later. Commands sent
+while another runs are done one after another, as a console did with a clear, a draw and a copy. The costs:
+
+- a memory fill per byte (of two buffers in one command the larger counts), a copy to the screen or into tiled form per
+  pixel, and a fixed part;
+- a command list per triangle and per draw call, where a triangle costs the larger of 39.3 ticks and 1.580 ticks times
+  the pixels it covers (so one full screen of 240 x 400 is about 151,680 ticks);
+- a cache clean of a whole block of linear memory of 1 MiB or more: 16,000 ticks more for the caller.
+
+An Old 3DS uses the 268 MHz numbers (and 8,000 ticks less for the fixed part of a copy to the screen), `speedup` the
+804 MHz ones where the two differ; the pixel cost is the same at both.
+
+**How the pixels are counted.** The vertex shader of the draw runs a second time (the picture is not touched), and each
+triangle is cut at the near plane, the viewport, the scissor box and the render target. There is no depth test: a
+pixel that the depth test would reject counts as filled, and so does one that blending or an alpha test discards. The
+count costs your computer time, so it has a limit for each command list, counted in shader steps (a vertex: the steps of
+its shader and 10, up to 25,000 a list):
+
+- a draw of many triangles runs only every k-th one, which stands for k; no draw has more than 171 triangles run;
+- **a heavy scene can come out too short once the limit is used**: each later draw costs 39.3 ticks a triangle, whatever
+  it covers;
+- **a thinned draw with a few triangles over 1,000 pixels comes out too short, in our sums by 20 to 75 %.** Such a
+  triangle, with fewer than 4 like it among the run ones, counts once, so that a sky never counts k times. A ground or a
+  room with a few near triangles is such a draw;
+- **a large, uneven draw is sampled.** On a test mesh of 9,600 triangles of very different sizes, none of them far over
+  1,000 pixels, with a short shader (3 steps: 169 triangles run), one standard deviation of the result was 8 % and about
+  1 order of the triangles in 14 gave an answer more than 15 % off. A longer shader leaves fewer to run: with a shader of
+  100 instructions about 38 run, and one standard deviation is 17 %. A mesh whose sizes repeat with exactly the period
+  of k can be many times off.
+
+Not counted: vertices sent one by one, the triangles of a geometry shader, a draw with a scissor box that excludes or with
+the extra cut plane, and a shader that runs more than 10,000 steps for one vertex (these cost 39.3 ticks a triangle or
+nothing, as before). A DMA copy and a texture copy cost nothing and keep their place in line. Texture size, the number of
+textures and the pixel pipeline are not in the cost: it was measured on one plain textured layer, so **a full-screen pass
+without a texture may be much too slow here**, and many textures may be too fast.
+
+Every count is the same on every computer. A state load changes none of a command list that raises its "finished"
+interrupt (libctru's lists do); after one that raises none, a load can change what the next list counts. Against
+a console: in 84 rows measured on real consoles, the measurements the costs were taken from, no row was more than
+15 % off (from -11.6 % to +13.3 %). That was a Mac core built shortly before the released lazpy.14; no other scene was
+compared with a console. A few percent between two builds prove nothing. A program that hangs or races
+only with `draw` may do the same on a console; try it without `draw` to tell. `draw` also slows the run on your
+computer: on an Apple-silicon Mac, a frame of our heavy test scenes (one draw of 20,000 triangles, or 100 draws of
+1,000 with a shader of 8 or 100 instructions) took 1.14 to 1.19 times as long with `draw` as without.
 
 With `strict` and `times`, as with `speedup`: they are fixed at boot, two runs with the same settings are equal to the
 tick, and a state does not record them. A state loads under any setting, and a wait that was running when it was saved
@@ -1496,6 +1653,8 @@ with Emulator("build/app.3dsx", "work", home="hold", after_end="stay") as emu:
     print([e.kind for e in r.events], emu.suspended, emu.running.state)   # ['suspend'] True suspended
     emu.resume_app()
 ```
+`Rewind(debug=True)` (section 12x) sets `after_end="stay"` itself.
+
 
 ## 11. Stock core and our core
 
@@ -1629,6 +1788,9 @@ All of this needs core lazpy.4 (the stock core and older cores raise `NeedsLazpy
 - CLI: `run --break`, `--watchpoint`, `--home`, `--exact-watch` (section 2a). The live verbs are in section 2b.
 - Example: `examples/debug_break.py` (a breakpoint, `regs`, `step`, then a write watch on the test app).
 - An emulator run is not a hardware pass.
+- With `Rewind(debug=True)` (section 12x) your stops, steps and register writes are part of a history that can be replayed:
+  `emu.past.stop()` goes back to an earlier one, `emu.past.last()`, `cont()` and `step()` run backwards to a
+  breakpoint, a watchpoint, an access or an instruction.
 
 ## 12e. Camera
 
@@ -2036,11 +2198,40 @@ with Emulator("app.3dsx", "runs/gdb", elf="app.elf", exact_watch=True) as emu, e
   `kill` ends the session, not the emulator.
 - A detach removes GDB's breakpoints and watchpoints; yours stay, and stop the guest with a plain stop. A breakpoint your
   script adds at an address GDB already holds is removed with GDB's.
-- `gdb_server` does not go with `rewind=` (section 12n): it is refused on such an emulator.
+- `gdb_server` goes with `rewind=Rewind(debug=True)` (section 12x) and with no other `rewind=`: a plain one is refused.
 - After a Ctrl-C in your script while the guest runs, only `close()` is useful. `emu.close()` leaves the port open until
   `server.close()` (the `with` above does both).
 - At most 64 breakpoints and 16 watchpoints, yours and GDB's together. With the interpreter instead of the JIT,
   breakpoints are refused.
+
+### Going backwards in GDB
+
+```python
+with Emulator("app.3dsx", "runs/gdb", elf="app.elf", rewind=Rewind(every=120, debug=True)) as emu:
+    emu.run(600)
+    with emu.gdb_server() as server:
+        print("target remote 127.0.0.1:%d" % server.port)
+        server.serve(wait=120)
+```
+
+With `Rewind(debug=True)` the server offers `reverse-continue` (`rc`), `reverse-step` (`rs`, `reverse-stepi`,
+`reverse-next`) and `reverse-finish`; on any other emulator GDB says "Target remote does not support this command."
+Tested with `arm-none-eabi-gdb` and the test app. LLDB sends the same two packets and has `process continue --reverse`:
+**not tested**, and no reverse step was found for it.
+
+- `reverse-continue` goes back to the last hit of GDB's breakpoints and watchpoints and of your script's. With none, or
+  none hit, GDB prints "No more reverse-execution history." and stands at the oldest kept point.
+- **After a crash** `continue` stops with `SIGSEGV`, and `reverse-continue` and `reverse-step` work from there: set a
+  watch on the bad pointer and `reverse-continue` to the line that wrote it. `continue` crashes again.
+- Only the thread the guest stopped in can step backwards; for another one GDB shows "backwards: only thread N ...".
+- A question that cannot be answered (the replay went another way, no kept history) is shown as a line that starts with
+  "backwards:", and the session goes on.
+  A refused `reverse-step` that did not move the guest ends like the start of the log, so GDB stops asking. Ctrl-C
+  during a backwards command ends it with `SIGINT`.
+- A function the compiler inlined has no frame of its own: `reverse-next` may stop inside its caller, before the call.
+- **`reverse-step` is slow.** GDB asks for one instruction at a time, and one source line is many: on the large scene of
+  section 12x the first takes about 3 s and each next one about 0.5 s, so 30 take 17 to 18 s. Use `reverse-continue` to a
+  breakpoint or watch to go far.
 
 ## 12m. Patches, replaced files, `.cia` and save data
 
@@ -2137,7 +2328,7 @@ with Emulator("app.3dsx", "runs/back", rewind=Rewind(every=120)) as emu:
   `load_state` and `load_raw_state` of your own delete every point (a refused load deletes nothing). An empty folder or a
   link that you add to or remove from the SD card between runs is no break, and a replay runs without the change.
 - **Refused:** `mic=` with `rewind=` (a replay would hear other sound); `back()` in a callback; `Wireless.open` with
-  `rewind=`, and joining a link; `gdb_server` on an emulator with `rewind=` (section 12l).
+  `rewind=`, and joining a link; `gdb_server` on an emulator with a `rewind=` without `debug=True` (section 12l).
 - With `keep=1` nothing can be reached right after a point is saved. A freeze made after the frame you go back to goes
   on after `back()`; only its earlier writes are undone.
 - **What may differ.** The gyroscope without `exact_inputs=True` is scaled by the host's frame time (section 6b), so a
@@ -2171,6 +2362,8 @@ with Emulator("app.3dsx", "runs/back", rewind=Rewind(every=120)) as emu:
   If a load fails after the SD folder was emptied, the emulator is closed and the SD folder is incomplete: the point
   files are **kept** in `<workdir>/rewind`. Copy the named point (with its `.sd` and `.meta`) out before the next boot
   with `rewind=` in that workdir; `Emulator(state=...)` can boot it.
+- **`Rewind(debug=True)`** (section 12x) keeps the whole history and checks every replay. A plain `Rewind()` checks
+  nothing: with `times=cpu` a replay there may differ by cycles.
 
 ## 12o. System controls
 
@@ -2530,6 +2723,12 @@ with Emulator("app.3dsx", "runs/draws") as emu:
 - `draws()` gives the last full frame. A frame that draws nothing (an app at 30 frames a second draws every second frame)
   gives an empty list: run one more frame. So does a `draws()` right after a state load.
 - A frame holds 2048 rows; `.dropped` counts the rows that did not fit.
+- **The load of a frame** (core lazpy.14). `watch(pixels=True)` keeps the draw list and counts the pixels of every draw
+  too: `draw.pixels`, and `draw.followed` (False: its area cannot be counted, `pixels` is None). `emu.gpu.load()` gives
+  the last frame's `lists`, `words` (command words read), `pixels` (None while pixels are not counted) and
+  `not_followed`; `words` needs only `watch(draws=True)`. What the figures mean is in section 22. Counting pixels costs
+  time on this computer; the guest's clock does not change.
+- `python -m libazahar speed` counts texture changes per frame from this list (section 22).
 - `watch(draws=True)` also switches the texture list on (section 12q); `watch(False)` stops both.
 - Inside a frame that a debug stop holds open, `draws()` raises `StateError`. Without `watch(draws=True)` it raises
   `StateError` too.
@@ -2605,6 +2804,176 @@ What it does not say:
 - A change in data, timing or memory layout is not seen. Run the full suite before a release; that also marks the table
   again.
 
+## 12x. What already happened (backwards debugging)
+
+`Emulator(rewind=Rewind(debug=True))` keeps, beside the points of section 12n, one ordered history: every run part,
+stop, step, breakpoint and watch change, memory and register write, input change, crash and fault. `emu.past` replays it
+and answers questions about the past. Nothing changes for an emulator without `debug=True`.
+
+```python
+from libazahar import Emulator, Rewind
+
+with Emulator("app.3dsx", "runs/past", elf="app.elf", rewind=Rewind(every=120, debug=True)) as emu:
+    emu.run(600)
+    change = emu.past.changed("score")          # who wrote it last
+    print(change.frame, change.function, change.pc, change.sure)
+```
+
+| Python | Live (start with `--rewind EVERY,KEEP,MB --past`) | What it answers |
+|---|---|---|
+| `emu.past.changed(addr, length=4, go=False)` | `live past NAME changed ADDR [--length N] [--go]` | the write that last changed those bytes, as a `Change` |
+| `emu.past.fault(go=False)` | `live past NAME fault` | the first access to memory that is not there, as a `PastFault`; None when there is none |
+| `emu.past.last(addr, kind="w", length=4, go=False)` | `live past NAME last ADDR [r\|w\|rw\|x] [--length N] [--go]` | the last access to those bytes (`x`: the last time that instruction ran), as a `Place` |
+| `emu.past.cont()` | `live past NAME cont` | runs backwards to the last hit of your breakpoints and watchpoints |
+| `emu.past.step(n=1)` | `live past NAME step [N]` | goes back `n` instructions of the thread you stand in |
+| `emu.past.stop(n=1)` | `live past NAME stop [N]` | goes back to your own n-th stop or step before this place; returns the frame |
+| `emu.back(n)` | `live back NAME n` | goes back `n` frames, also after a crash |
+
+- **`changed()`** judges "changed" by the value at the end of each frame: a value written and written back inside one
+  frame is no change. It finds the frame F of the last change, replays F with an exact write watch and reports the
+  writing instruction (`pc`, `function`, `thread`, `stack`) of the last hit. `hits` counts the writes in frame F (past
+  64 the `stack` is empty), and `sure` is True only for one write, at an exact instruction, that left the bytes seen at
+  the end of the frame and seen now; `note` says why it is not. `by` is `"store"`, `"script"` (your own `memory.write`
+  changed those bytes), `"none"` (no change in what is kept, `frame` is the oldest frame looked at; or a change inside
+  the open frame you stand in: `note` says which) or `"unseen"`. `go=True` leaves the guest at that write and forgets what came after: `pc` is the storing instruction and
+  registers and memory are as before it (core lazpy.13; with lazpy.12 the memory already holds the new value). With
+  `debug=True` and lazpy.13 your own exact watch stops are the same.
+  A change during your own `step()` is found too, but never `sure`: another thread or a device can write while one
+  instruction is stepped. A step that writes the same value again is not counted in `hits`. `go=True` leaves the guest
+  just after that step.
+- **`last()`** differs from `changed()`: it counts every write, also one that leaves the same value, and also `r`
+  reads and `x` executions. It returns a `Place`: `frame`, `reason` (`"watchpoint"`, `"breakpoint"`,
+  `"history_start"`), `pc`, `function`, `thread`, and for data `addr`, `value` (the bytes **before** that
+  instruction) and `stack`. `go=True` leaves the guest just before the instruction; else it is left as it was. A hit
+  where you stand does not count, so asking again goes further back. When nothing kept has it, `reason` is
+  `"history_start"`, the frame is that of the oldest kept point, and nothing moves, also with `go=True`. A write is
+  found only when it touches the asked bytes: a neighbouring word's writer is not named. An instruction that writes
+  several words (`STM`, `VSTM`) is found by any of them. The writes that are not seen (below) are not found either.
+  An exclusive store (`STREX`) cannot be stopped before: `pc` is the store itself, `value` the bytes **after** it,
+  `note` says "this instruction has already run", and `go=True` stands after it. The question lists what it asks for
+  beside your own: with 64 breakpoints (16 watchpoints) of yours set it can be refused, remove one first.
+- **`cont()`** is the same for all your breakpoints and watchpoints at once; it always moves. With none set, or none hit,
+  it stands at the oldest kept point (`"history_start"`).
+- **`step(n)`** always moves. It goes back over instructions of the thread you stand in; from the first instruction of
+  its turn it goes to the end of that thread's turn before. When that is older than the history: `StateError`
+  ("the thread last ran before frame N"). A `step(n)` refused part way leaves the guest where its last good step
+  reached. On an app that runs on more than one core, single instructions do not move
+  the other cores as a run does: the place is then found by the thread's registers and cycle count, and `note` says
+  so ("other threads stood elsewhere"). If the walk does not meet where you stand: `StateError`.
+- **Your own watchpoints** stay set. One over the asked bytes must have the same address, length and kind `"w"`, else
+  `changed()` refuses (`StateError`): its hits could not be told from the writes.
+- **Ways of writing that are not seen** (`by="unseen"`): a system call of another process, a file or socket read done
+  later, a second address of the same memory, the GPU and the DSP. A system call of the writing thread is put down to
+  that thread, and `changed()` reports an exclusive store (`LDREX`/`STREX`) after the instruction: both are never
+  `sure`.
+- **`fault()`** gives frame, address, kind (`load` or `store`), size and `pc`. With core lazpy.13 and `exact_watch`
+  (set by `debug=True`) `pc` is the failing instruction (`pc_exact` True) and `go=True` leaves the guest just before
+  it; with an older core it is the start of the block of code. `go=True` needs lazpy.13. When the access was not counted,
+  nothing moves and `note` says so. An access that a single `step()` of your own made is not seen by `fault()`.
+- **`stop(n)`** undoes a step taken too far; after a crash it is your last stop before it.
+- **After a crash** the run returns `app_crashed` (`debug=True` sets `after_end="stay"`), and all of the above and
+  `back()` work from there. `debug=True` also sets `exact_watch=True`, whatever was given for both.
+- **How far back:** to the oldest point kept (`rewind_range`), and never past a break of section 12n: your own
+  `load_state`, `reset`, injected code, an SD file changed between runs. The error says why. `step` and `set_reg`, which
+  end plain rewind's reach, are part of the history here. The questions also stop at a jump to another title (the core
+  refuses the older title's state), and are refused where there is no way back to the present: history broken and the
+  guest at a stop, after a crash or with injected code.
+- **A read-only card** (`sd_read_only(True)`): no point is saved (a point is loaded as soon as it is saved) and the
+  questions are refused; call `sd_read_only(False)` first. Points are saved again afterwards.
+- **What a question can change.** A point saved to ask from runs the frames a save has to drain, as `save_state` does
+  (a live recipe does not hold them), moves the guest clock a little, because it is loaded again (7183 cycles back in
+  our test app; nothing moves when a point already stands at this frame), and may make the ring one point larger than
+  `keep` and `max_mb` until the next one. A `calls` log that is on and `emu.cover` marks also get the rows of the replays: switch them off first. An app
+  that has local wireless open by itself loses it at every point. An interrupted question (Ctrl-C) is not put back:
+  `reboot()`.
+- **The check.** Every replay is compared with the run: busy time and guest clock every 10 frames and at each stop, and at
+  the end of each stretch a fingerprint of the guest memory, the registers of every thread and the clock. A replay that
+  went another way raises `StateError` ("the replay went another way between frame A and B: ...") after one more try;
+  the guest then stands where it stood, or, if it could not be put back, at the last frame that was still equal (the text
+  says which). Likely causes are in section 10a. **Not compared:** GPU and DSP state inside the emulator, sound,
+  pictures, the SD folder.
+- **A run differs a little from a plain run.** Each point is loaded again right after it is saved, so that the run goes on
+  the same way its replays do. Compare runs with `debug=True` with each other, not with plain runs.
+- **Going on** after `stop()`, `cont()`, `step()` or `go=True` is allowed. A place in the middle of a block of code has
+  not counted that block's cycles yet, so the run that follows may differ by a few cycles from the one you came from
+  (the same each time you do it). At a stop inside a block of code `cycles` is still that of the block's start. After
+  `step()` every instruction is counted, so `cycles` can be a little **higher** than at the later place you came from (10
+  in our test app). Compare places by frame and `pc`, not by `cycles`.
+- **What a crash does:** the guest stays (`after_end="stay"`), and every question, `back()` and GDB's reverse commands
+  work from there.
+- **Refused** (`ArgumentError`): the interpreter, `mic=`, and on Windows `sd_links=`; with `rewind=`, also `Wireless`.
+- **`times=`** is allowed, `cpu` too. Its waits are fixed when code is translated; every point is loaded, which drops
+  the translated code, in the run and in the replay alike. Measured equal 3 of 3 on the small test app while it writes a
+  new function every frame; not measured on a large app.
+- **A crash chain by hand:** `fault(go=True)` stands before the failing instruction; see which register held the bad
+  address and where it was loaded from (section 12k), ask `last(that_address)` with `go=True`, see what the storing
+  instruction's register was loaded from, and ask again (`examples/past.py`). There is no call that does this for you.
+- **How far back:** the points `Rewind` keeps: `every` × `keep` frames (the default 20 points of 120 frames are 2,400
+  frames, 40 s of play; with `every=600`, 200 s), less when `max_mb` is reached first.
+- **What it costs** (Mac, busy with other work, 2026-12-30, core lazpy.11; fastest of 5, median in brackets; all numbers in
+  `docs/research/phase-57-measurements.md`). The large scene is a heavy app that draws both screens:
+
+  | | `changed()`, written a frame or two ago | `changed()`, never written: all history is replayed | running forward |
+  |---|---|---|---|
+  | large scene, `every=120` | 2.4 s (3.9) | 22 s (34), about 1,900 frames | 6.2 ms a frame against 1.8: 3.5 times slower |
+  | large scene, `every=600` | 3.5 s (4.4) | 20 s (36), about 3,300 frames | 5.0 ms a frame against 3.0: about 1.5 times slower |
+  | test app, `every=120` | 0.9 s (0.9) | 9.6 s (9.7), 1,500 frames | 2.4 ms a frame against 0.18: 13 times slower |
+
+  Most of the cost of running forward is the point itself (saved, loaded and, for the check, fingerprinted), so a larger
+  `every=` runs faster and a smaller one answers a recent question sooner. A large `sd/` folder adds its copy to every
+  point and every load.
+- **Stepping back** (Mac, large scene, `every=120`, core lazpy.12 with the backwards interface, 2026-12-30, nothing
+  beside it): the first `step()` 3.0 to 3.2 s, each next one 0.47 to 0.52 s (median), 30 in 17 to 18 s; `changed()` on
+  a value just written 2.7 s there. `last()` and `cont()` search the history as `changed()` does.
+- An emulator run is not a hardware pass.
+
+## 12y. When the SD card fails: `emu.sd_fault`
+
+Does your app notice a full, locked or missing card, and keep the old save file? `emu.sd_fault` makes the emulated card
+fail from that moment. It needs our core lazpy.15.
+
+```python
+emu.sd_fault("full")                  # no room left
+emu.sd_fault("full", after=65536)     # room for 64 KiB more
+emu.sd_fault("write", after=1000)     # writing fails after 1000 bytes
+emu.sd_fault("locked")                # the card is read-only now
+emu.sd_fault("out")                   # the card was pulled out
+emu.sd_fault(None)                    # it works again
+```
+
+| kind | what the app sees |
+|---|---|
+| `full` | `fopen` works, and `"w"` empties the old file and so frees its room. `fwrite`/`fflush` fails when the bytes going out need more room; nothing of that write is in the file. Overwriting old bytes works. `fclose` fails when the last bytes do not fit; the file is closed. |
+| `write` | `fopen` works until the first failure; after it `"w"` over an old file fails. The bytes that fit are in the file, and the call says 0 bytes. Later writes fail. `fclose` fails when bytes are left. |
+| `locked` | `fopen` fails for writing and works for reading; `fwrite` fails also for a file opened before; `fclose` fails when bytes are left. Create, delete and rename fail; "can the card be written" says no. |
+| `out` | everything fails; `fclose` always fails and gives the handle back. "Is there a card" says no and nothing opens. After the card is back new opens work, but files that were open stay dead. A folder opened before keeps reading. |
+
+- Under `full` the free space the app is told is what is left. `GetArchiveResource` and `GetSdmcArchiveResource` count
+  whole 16 KiB clusters, so 4,096 free bytes read as 0 there and as 4,096 in `GetFreeBytes`. An empty new file works, a
+  new file with a size needs room. Room comes back when a file is shortened or deleted, so a save of the same size over
+  the old one works with `after=0`.
+- **`full` can leave an old save emptied. That is meant**: a careful app writes a second file, then renames it. `write`
+  shows whether a save survives a failing card.
+- `ftruncate` fails like a write (under `full` when the file would grow past the room). `fsync` fails after the `write`
+  failure and under `locked` and `out`; under `full` it succeeds. `fflush` does not call `fsync`: look at the answer of
+  `fclose`.
+- After the `write` failure, delete, rename, a new folder and a new empty file still work: only writing a file's bytes
+  and giving a file a size fail.
+- **The error codes are our best guess**: nobody has measured on a console what an app gets in these cases. libctru
+  passes them on as an error, but `errno` is not "no space left" for a full card, and a locked card looks like a missing
+  file. Test that your app notices an error and keeps its old file; do not test for the number. If you know the real
+  code, pass `code=`. (`full` 0xC86044D2; `write` and `out` 0xC8804465; `locked` 0xC8804478.) A `code` of 0 is an
+  `ArgumentError`, one without bit 31 warns.
+- Only the card fails: save data is left alone, and so are your own files on the host. A half-written file stays on that
+  workdir's card. `emu.sd` still shows the folder. The app is not told that a card came or went, the file system is not
+  damaged, and no time is modelled.
+- The fault is not part of a save state: a load or a reset keeps it (a file open in the loaded state counts as opened
+  now). `back()` and `live past` put it back where it was, with the room left.
+- `sd_read_only()` is unchanged. Command line: `--set FRAME:sd-fault=full|write|locked|out[:AFTER[:CODE]]` and
+  `--set FRAME:sd-fault=off`; `write` takes `:failed` last for a card whose failure is over already (a recipe that took
+  such a card over writes it). Live session (protocol 17): `live sd-fault NAME full [--after N] [--code 0x...]`,
+  `live sd-fault NAME off`; it is a line of the recipe.
+
 ## 12. The Gen3D mapping
 
 Rows 1-17 of docs/research/gen3d-harness-needs.md:
@@ -2669,6 +3038,9 @@ The tick seed: with `citra_init_ticks_type=Fixed` (the profile's value), `citra_
 ticks (core lazpy.2; default `0`; any decimal from 0 to 4294967295, else `ArgumentError`). It takes effect at boot. It
 also shifts the guest's clock by that many ticks (268 MHz), a played movie replaces it with the movie's own, and a
 loaded state keeps the ticks it was saved with.
+
+`times=` sets three of these boot options itself: `citra_lazpy_sd_times`, `citra_lazpy_call_times` (the word `calls`)
+and `citra_lazpy_cpu_times`.
 
 The option-profile format:
 
@@ -2761,6 +3133,48 @@ with Emulator("app.3dsx", "runs/who", username="TESTER", birthday=(2, 29)) as em
     emu.run(60)
 ```
 
+### Answering the software keyboard: `emu.keyboard`
+
+`keyboard_text=` sets one name at boot. `emu.keyboard` types an answer of your choice into each keyboard the app opens,
+with the button you choose, and says what the app asked for. It needs our core lazpy.15 (an older one raises
+`NeedsLazpyCore`).
+
+```python
+with Emulator("app.3dsx", "runs/kbd") as emu:
+    emu.keyboard.answer("RED")                      # the next keyboard: RED, then OK
+    emu.keyboard.answer(button="cancel")            # the one after: cancelled
+    emu.run(120)
+    for row in emu.keyboard.asked:                  # what the app asked, oldest first
+        print(row.frame, row.hint, row.max_length, row.text, row.button)
+```
+
+- `answer(text="", *, button="ok")` puts one answer in a line (up to 64 wait; `button` is `ok`, `cancel` or `middle`).
+  Each keyboard takes one. An empty text gives today's answer (the console's user name), still noted in `asked`.
+  `clear()` drops the waiting answers and empties `asked`. With nothing waiting, keyboards answer as before.
+- A keyboard the app marks as a password one has its `text` and `initial` in `asked` as one `*` for each character. The
+  recipe and `--set` hold the answer in clear, because a replay needs the text: treat those files as holding it.
+- `asked` is a tuple of `Asked` rows: `frame`, `hint`, `buttons`, `submits`, `max_length`, `max_digits`, `must`,
+  `forbidden`, `password`, `kind`, `multiline`, `initial`, `text`, `button`, `scripted`, `refused`, `app_said`. `missed`
+  counts rows that no longer fit.
+- **A refused answer stops the run.** When the keyboard's rules, or the app's own check, refuse an answer, the run ends
+  with `stopped_by` `"keyboard"` and raises `libazahar.KeyboardError` (`error.result` is the run), for example
+  `keyboard answer 2 "TOO LONG NAME": the app allows 8 characters`. The app never gets an answer nobody gave: the
+  keyboard stays open. Give another answer and run on, or `clear()` to let it answer as it does without a script. Run
+  on without doing either and the same error comes after one frame. A password is never written into the error.
+- A new answer, or `clear()`, takes effect at the next frame: until one has run the keyboard still counts as waiting,
+  and `save_state` is refused.
+- While a refused keyboard waits no state can be saved (`StateError`), and `rewind=` leaves out that point. A state from
+  the moment a keyboard is open, or while the app checks a text, does not load well.
+- The line is not part of a save state: a load or a reset keeps it. `back()` and `live past` put it back where it was,
+  and `asked` with it: openings after that frame are no longer listed.
+- Command line: `run --keyboard-answer TEXT` (repeatable, always OK), or `run --set FRAME:answer:TEXT=ok|cancel|middle`
+  and `--set FRAME:keyboard=clear`. A `TEXT` that is not printable, or starts with `"`, is written as a JSON string.
+- Live session (protocol 17): `live keyboard NAME answer TEXT [--button cancel]`, `live keyboard NAME asked`,
+  `live keyboard NAME clear`. The answers are lines of the recipe. A refusal is the reply of the `do` that ran into it,
+  exit code 11, and the session goes on. `run` on such a recipe ends at the refusal.
+- Nothing draws the keyboard on the screen, and in a Wireless link a refused answer does not raise: the link's run just
+  says `stopped_by` `"keyboard"`.
+
 ## 15. Environment
 
 Library and host (the last column says who reads it). Only this first table is part of the promise; the test and
@@ -2779,11 +3193,12 @@ folder `python -m libazahar fetch` fills (section 1), and brings both option pro
 | `LAZ_VK_DEVICE` | which Vulkan device the host uses: its index in the loader's list, or a part of its name (see below) | unset: the first device | host |
 | `LAZ_MAX_INSTANCES` | the slot cap, 1 to 64 | 4 | Python |
 | `LAZ_SLOT_DIR` | the slot lock folder | macOS: `~/Library/Caches/libazahar-py/slots`; Windows: `%LOCALAPPDATA%\libazahar-py\slots` | Python |
-| `LAZ_SLOT_TIMEOUT` | seconds to wait for a slot | 3600 | Python |
+| `LAZ_SLOT_TIMEOUT` | seconds to wait for a slot; after 5 s, then every minute, a line on stderr says so and names the processes that last took the slots | 3600 | Python |
 | `LAZ_FFMPEG` | the ffmpeg that `record` starts for video files (section 12j; new in 1.7.0) | the first on `PATH` | Python |
 | `LAZ_PNG_LEVEL` | PNG compression, 0 to 9 (a bad value gives 1) | 1 | host |
 | `LAZ_LOG_LEVEL` | `host.log` threshold: `debug`, `info`, `warn`, `error` (or 0 to 3) | `info` | host |
-| `LAZ_ANY_CORE` | `1` accepts any core version | unset: only the stock core (`2126.2`, or `219d743` as Azahar's Windows build names it) and our core (`2126.2-lazpy.1` to `2126.2-lazpy.9`; this release's is `lazpy.9`) | host |
+| `LAZ_LOG_RUNS` | `0`: no `batch frames=` line for a batch that ran all its frames, one sum line at close (section 7). `Emulator(log_runs=True or False)` wins over it. `LAZ_LOG_LEVEL=warn` hides the sum line too, and a worker that is killed or crashes writes none | unset: a line for every batch | host |
+| `LAZ_ANY_CORE` | `1` accepts any core version | unset: only the stock core (`2126.2`, or `219d743` as Azahar's Windows build names it) and our core (`2126.2-lazpy.1` to `2126.2-lazpy.15`; this release's is `lazpy.15`) | host |
 | `MVK_CONFIG_LOG_LEVEL` | MoltenVK's log level | 1 | host |
 | `LAZ_STATE_ANY_APP` | `1` loads a state made with another build of the app | unset | host |
 
@@ -3041,7 +3456,7 @@ Errors by their opening text. Each line is the start of `str(error)`; every erro
 
 One line per name in `libazahar.__all__`. Units: seconds in Python, frames are guest VBlanks.
 
-- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls, sd_links, fixed_ids, args, model, speedup)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `model` (`"old"`, `"new"` or None) and the property `model` choose and say the console; `libazahar.MODELS` and `libazahar.state_model(path)` (section 10d; from 1.14.0). `speedup` (True or False) is the New 3DS's fast mode (section 10d). `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame. `args` (a list of strings) is a libctru `.3dsx` app's `argv` behind its own name (section 10a; from 1.12.0). `speedup`, `strict` and `times` (`"sd"`): section 10d, fixed at boot.
+- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls, sd_links, fixed_ids, args, model, speedup, log_runs)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `model` (`"old"`, `"new"` or None) and the property `model` choose and say the console; `libazahar.MODELS` and `libazahar.state_model(path)` (section 10d; from 1.14.0). `speedup` (True or False) is the New 3DS's fast mode (section 10d). `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame. `args` (a list of strings) is a libctru `.3dsx` app's `argv` behind its own name (section 10a; from 1.12.0). `speedup`, `strict` and `times` (`"sd"`, `"calls"`, `"cpu"`, `"draw"`, or several of them): section 10d, fixed at boot. `log_runs=False` leaves out the line of each full batch in `host.log` (section 7); None (the default) leaves `LAZ_LOG_RUNS` as it is.
   - `app`, `workdir`: read-only `Path` properties. `timeout` (no-progress limit, default 30 s) and `boot_timeout` (default 300 s) may be set at any time.
   - `sd`: the emulated SD folder. `pid`: the worker's process id. `closed`: True after `close()`, a dead worker or a guest exit. `frame_total`: frames since boot. `memory`: guest memory (our core only). `symbols`: the ELF's symbols by name (read-only, empty without an ELF); `elf=` is a path, and an explicit one that cannot be read raises `ArgumentError` before the worker starts. `watch=` entries and `memory` addresses take a symbol name (section 12a).
   - `do(text, *, audio=False, exact_inputs=False, stop_on_fault=False)`: run the step language of `live do` and return a `RunResult` (section 2b; from 1.11.0).
@@ -3053,10 +3468,14 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `close_lid()`, `open_lid()`, the property `lid`; `set_battery(level=None, *, charging=None, adapter=None)`, `battery`; `press_power()`; `set_slider(value)`, `slider`; `set_steps(total, *, per_hour=0)`; `cycles`; all need core lazpy.6 (section 12o; from 1.8.0).
   - `voices`, `gpu` (section 12p) and `cheats` (section 14a): core lazpy.6; from 1.8.0.
   - `cover`: `start()`, `stop()`, `functions()`, `outside()`, `save(file, name)`, `record(file, name)`; core lazpy.9 (section 12w; from 1.15.0). `libazahar.Cover.full_run(file)` needs no emulator.
+  - `keyboard`: `answer(text="", *, button="ok")`, `clear()`, `asked`, `missed`; `libazahar.KeyboardError` (beside `GuestError`; exit code 11) when an answer is refused (section 14a).
+  - `sd_fault(kind, *, after=0, code=None)`: `"full"`, `"write"`, `"locked"`, `"out"` or None (section 12y).
+  - `hot`: `start()`, `stop()`, `spots()`, `frames`, `table(rows)`, `saved()`, `save(path)` (section 22); these three need core lazpy.15.
   - `set_camera(picture, which="all")`: the picture the guest's cameras show from now on, None is black (section 12e).
   - `nfc_place(tag)`; `nfc_remove()` and `nfc_read()` return the tag's bytes; `nfc_state()` returns an `NfcState`; `nfc_wait_searching(max_frames=600)` runs until the guest searches and returns the frames it ran (section 12f). They and `set_camera` need core lazpy.5.
   - `set_input(buttons, touch, circle, cstick, motion)`, `set_keys(raw)`: change the held input now. `motion=Motion(...)` sets the held sensors (section 6b).
-  - `screens()`: both screens as read-only arrays (or `bytes`). `shot(prefix)`: save both screens as PNG, returns two `Path` (three under `stereo=True`, the third is `<prefix>_right.png`).
+  - `paced(frames=None)` returns an iterator that runs one frame a step at the console's speed, with `result`, `waits_missed` and `lost` (section 3).
+  - `screens(out=None)`: both screens as read-only arrays (or `bytes`), or copied into your pair of buffers (section 9). `shot(prefix)`: save both screens as PNG, returns two `Path` (three under `stereo=True`, the third is `<prefix>_right.png`).
   - `right_eye()`: the right eye as a `(240, 400, 4)` uint8 copy; `stereo=True` only, else `ArgumentError`. An earlier `screens()` array then shows the right eye; copy it first.
   - `save_raw_state(timeout=None)` returns the state as `bytes` (no files, no SD copy); `load_raw_state(data, timeout=None)` restores it: the same app only, frame counters back to the saved ones, a refused buffer raises `StateError` and leaves the guest as it was (section 10b).
   - `save_state(path, timeout=None, *, thumbnail=False, leave_links_out=False)` returns a `SaveInfo` (section 10; `sd_links=` and `leave_links_out` from 1.11.0); `load_state(path, timeout=None)`; `threads()` returns a tuple of `ThreadInfo` (our core only).
@@ -3121,6 +3540,7 @@ The call log and the draw list (sections 12u and 12v; core lazpy.7; from 1.9.0):
 - `Emulator(..., calls=True | "services")`, `emu.calls.watch(calls=True)`, `emu.calls.last(n=20)` (a list of `Call`) and
   `emu.calls.waiting()` (a list of `ThreadWait`). **The log hides nothing.**
 - `emu.gpu.watch(draws=True)`, then `emu.gpu.draws()`: a tuple of `Draw`, with `.dropped`.
+- `emu.gpu.watch(pixels=True)`, `Draw.pixels`, `Draw.followed` and `emu.gpu.load()` (a `GpuLoad`): core lazpy.14.
 
 Live sessions (section 2b; `from libazahar import live`, a lazy import; `SessionEnded` and `SessionNotFound` are in
 `libazahar.__all__`):
@@ -3138,6 +3558,7 @@ Live sessions (section 2b; `from libazahar import live`, a lazy import; `Session
 Command line (section 2a):
 - `python -m libazahar doctor` and `python -m libazahar run APP (--frames N | --steps TEXT|@FILE) [--inputs FILE] [--shot F ...] [--state P] [--save P] [--leave-links-out] [--fixed-ids] [--json] [--workdir DIR] [--sd-seed DIR] [--timeout S] [--elf PATH] [--watch TARGET:WORDS ...] [--watch-every N] [--camera [WHICH=]FILE ...] [--camera-at FRAME:[WHICH=]FILE|none ...] [--nfc FILE] [--nfc-at FRAME:FILE|none ...] [--nfc-out FILE] [--set FRAME:KEY=VALUE ...] [--record FILE] [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--calls [services]]` (`--calls` from 1.9.0); `python -m libazahar make-test-tag OUT [--serial N] [--name TEXT] [--character N] [--app-id N]`. All take `--help`. The module `libazahar._cli` is private; the commands, their flags, the `--json` keys (`ok`, `exit_code`, `workdir`, `result`, `saved`, `save_dir` (from 1.8.0), `calls_path` (with `--calls`, from 1.9.0), `error`) and the exit codes of section 3 are the promise.
 
+- `run --keyboard-answer TEXT` (repeatable; section 14a) and `python -m libazahar hot APP --elf FILE` (section 22).
 - `python -m libazahar reached FILE (--test NAME | --function NAME | --files [F ...] | --never ELF)`: section 12w; no emulator (from 1.15.0).
 
 ## 21. Two builds side by side: `compare`
@@ -3184,18 +3605,45 @@ by their source history, should look the same (`docs/research/hunt-trial.md`).
 ```
 python -m libazahar speed LIB.ini [STATE ...] [--app FILE] [--frames 600] [--steps FILE]
                           [--save FILE] [--against FILE] [--limit 5] [--model old|new] [--speedup] [--strict] [--times NAMES]
+                          [--pixels]
 ```
 
 For each state (made first when it is old) it loads the state and plays `--frames` frames, without input or with
-`--steps`, three times: at once, 7 and 13 frames later. It prints per scene: draws, vertices, fills and copies per frame,
+`--steps`, three times: at once, 7 and 13 frames later. It prints per scene: draws, vertices, fills, copies and texture changes per frame,
 the frames the app drew per 60, the frames to the place (the frame count of the state: loading time), the frames to the
 text of an `until` in `--steps`, the vertices of the worst 5 frames, the host seconds (the last two are never warned
-about) and, with core lazpy.9, the busy ticks per frame of each CPU core that did anything.
+about) and, with core lazpy.9, the busy ticks per frame of each CPU core that did anything. With core lazpy.14 it also
+prints the command words per frame and, with `--pixels`, the pixels filled per frame.
 
 `--save` writes the numbers. `--against` compares with saved ones and exits 1 when a scene **needs more**: above
 `--limit` percent and above the scene's noise (the spread of its three plays, printed for each scene; the waits themselves are not counted as noise of a text). Fewer frames drawn
 counts as more work, and so does a text that no longer comes. A file of another core, system, console, `speedup`, `strict` or `times`, or of other
 `--frames` or `--steps`, is refused: measure the old build again.
+
+**Texture changes.** A draw counts 1 for each texture unit that is on with another texture (address, size or format)
+than the last draw that had this unit on. Every frame starts with none, so its first texture counts; fills and copies do
+not count. Not seen: a texture that is replaced before any draw uses it, new contents at the same address, and a changed
+filter or wrap mode. A scene file (`Scene.to_json`) written by this version cannot be read by 1.18.0; this version
+reads older ones, where the figure is not known.
+
+**Command words.** The words of the GPU's command lists as far as they are read: up to where a list ends, stops or jumps
+to another; the rest of a list after a jump is not counted. Not seen: how long a word takes, and memory fills and
+display transfers, which use no command list.
+
+**Pixels filled** (`--pixels`). The area of every triangle of every draw, in pixels of the draw's target, after
+clipping, culling and the scissor box and before the depth, stencil and alpha tests: **area, not touched pixels**. A
+pixel covered four times counts 4; a pixel a later test drops counts too. Every triangle is counted, none is sampled.
+Not followed: draws with a geometry shader, vertices sent one by one, an excluding scissor box and clip planes. A scene
+with such a draw says `pixels filled per frame at least N`: the true figure is higher. Such a figure never changes the
+exit code; `--against` compares a figure only when both sides are exact, and names every figure it did not judge in a
+line `not judged: FIGURES in SCENE`. The mark of any of the three plays marks the
+scene, and the saved file keeps it under `marks`. With an older core the line says `needs core lazpy.14`.
+
+Counting costs time on this computer, more the more triangles the app draws (about a quarter of a second a frame in a
+very heavy scene): `--frames 60` is enough for this figure. Without `--pixels` nothing is counted.
+
+Neither figure is a time, and neither has been compared with a console: they say that a build asks more of the GPU
+than before, not how long a frame takes. A scene saved by this version cannot be read by 1.18.0.
 
 The draw list holds 2048 rows of one frame. A scene with more says "draw list full": its counts are too low. With
 `--against`, such a scene (now or in the saved file) is not called fine: unless it already needs more, it is listed as
@@ -3219,3 +3667,59 @@ no cache misses and no slow memory, and graphics work takes no guest time apart 
 finds that a build does more in a scene, not that the scene misses frames on a console. A 2D app that draws with the
 processor has no draws ("no draws to compare"); its work shows in the busy ticks. The draw list needs core lazpy.7 or
 later, the busy ticks lazpy.9.
+
+### Which functions take the time: `hot`
+
+`hot` counts the emulated ticks each function of your app takes, per core and thread. It needs our core lazpy.15, `elf=`
+and the fast CPU mode (the JIT). **This is emulated time, not console time**: every instruction costs a fixed number of
+ticks and there are no caches, so it finds more work, not memory waits (`times="cpu"` adds some waits). A console
+decides.
+
+```python
+with Emulator("app.3dsx", "runs/hot", elf="app.elf") as emu:
+    emu.run(120)
+    emu.hot.start()                       # forgets what was counted before
+    emu.run(600)
+    emu.hot.stop()
+    print(emu.hot.table(10))
+    emu.hot.save("new.json")
+```
+
+```
+function            ticks a frame   share   core  thread
+mix_audio               1,204,000  26.9 %      1      42
+(outside)                 310,000   6.9 %      0       1
+this is emulated time, not console time
+```
+
+`share` is the part of one frame of one core. `(outside)` is code the ELF does not name. The instructions around a
+system call count for their caller, but the ticks the call itself costs are in no function: they are in `emu.busy`, and
+the table's last row `(not booked)` holds them (its core and thread print `-`, and are -1 in `spots()` and in the saved
+file). So the rows with `(not booked)` add up to `emu.busy` but for rounding. The time of a waiting thread is nobody's,
+and an idle core books nothing. System modules, the GPU and sound are not seen, and inlined code counts for the function
+it was inlined into.
+
+With `speedup=True` (New 3DS, 804 MHz), and with a `clock=` other than 100, the ticks are those the clock takes, so a
+share stays a part of the frame's time.
+
+- While counting, each guest thread that has run keeps a table of 2 MiB of address space for each core it ran on, until
+  the next `start()` (two after the clock's speed changed in the count). Only the pages that are written use memory,
+  from 16 KiB a table. An app that starts a thread each frame for 600 frames holds 1.2 GiB of address space and about
+  10 MiB of memory or more.
+
+- A state load or a reset keeps counting. Frames that `back()` or `live past` run again are not counted twice; frames
+  you went back over stay counted. `start()` and `stop()` are part of the history, so going back replays them.
+- Switching it on or off drops the translated code once, which can move the guest's clock by some ticks. Off, no
+  code is counted; core lazpy.15 as a whole ran 1.6 to 1.7 % more instructions a frame than lazpy.14 in our test app
+  on a Mac, also when nothing is watched. Under the interpreter it is an error.
+
+```
+python -m libazahar hot app.3dsx --elf app.elf [--skip 120] [--frames 600] [--script FILE] [--rows 20]
+                        [--save new.json] [--against old.json] [--state P] [--sd-seed DIR] [--model old|new]
+                        [--speedup] [--times NAMES]
+```
+
+The table is the same on every run. `--against` compares with a saved file and lists each function's change in ticks a
+frame (functions are matched by name; new and gone ones are marked); changes under 0.5 % of a frame are summed in one
+line. Exit code 1 when a listed function got slower. A file measured with another `--times`, console or clock is
+refused. The core's version, `--script`, `--state` and `--skip` are not stored or compared: keep them equal yourself.

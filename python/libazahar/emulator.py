@@ -16,16 +16,16 @@ from array import array
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import (_abi, _appfile, _args, _calls, _cfg, _cheats, _controls, _cover, _inject, _install, _links, _model, _net_router, _paths, _rewind,
-               _slots, _split, _wav, elf as _elf, images)
+from . import (_abi, _appfile, _args, _calls, _cfg, _cheats, _controls, _cover, _hot, _inject, _keyboard, _install, _links, _model, _net_router, _pace, _paths, _past,
+               _rewind, _sdfault, _slots, _split, _wav, elf as _elf, images)
 from ._client import FREE_STATE_BUFFERS, Wait, WorkerClient, reap_process
 from ._live_sd import check_rel
 from ._live_steps import compile_steps
 from .debug import Breakpoints, Watchpoints
 from ._ncch import encrypted_error, is_refusal
 from ._picture_in import WHICH, camera_ids, load_picture
-from .errors import (ArgumentError, BootError, GuestError, HostError, LibAzaharError, NeedsLazpyCore, StateError,
-                     refused_frame)
+from .errors import (ArgumentError, BootError, GuestError, HostError, KeyboardError, LibAzaharError, NeedsLazpyCore,
+                     StateError, refused_frame)
 from .inputs import Buttons, Circle, CStick, Held, Motion, Item, Touch, _TouchUp, apply_item, check_buttons, fold, held_after
 from .memory import Memory
 from .nfc import STATE_NAMES, NfcState, check_tag
@@ -66,7 +66,7 @@ APP_STATES = {1: "running", 2: "suspended", 3: "ended", 4: "crashed"}       # 0 
 EXACT_WATCH_OPTION = ("citra_lazpy_exact_watch", "on")      # core lazpy.4, boot only
 SPEEDUP_OPTION = ("citra_lazpy_speedup", "on")              # core lazpy.9, boot only
 STRICT_OPTION = ("citra_lazpy_strict", "on")                # core lazpy.11, boot only
-TIMES_OPTIONS = {"sd": ("citra_lazpy_sd_times", "on")}     # core lazpy.11, boot only; the keys are _model.TIMES
+TIMES_OPTIONS = {name: (_model.times_key(name), "on") for name in _model.TIMES}     # boot only
 CPSR_THUMB = 1 << 5
 DEBUG_STOPS = (_abi.AZH_STOP_BREAKPOINT, _abi.AZH_STOP_WATCHPOINT, _abi.AZH_STOP_THREAD_SWITCH)
 EVENT_CAMERA, EVENT_NFC_PLACE, EVENT_NFC_REMOVE = 1, 2, 3       # AZH_EV_* of host/azhost.h
@@ -430,6 +430,25 @@ def check_state_target(target: Path) -> None:
         raise StateError(f"cannot write {target}: {exc.strerror or exc}") from exc
 
 
+def _screen_targets(out: object) -> Tuple[memoryview, memoryview]:
+    """Byte views of the caller's two buffers of ``screens(out=)``; ArgumentError when one cannot take its screen."""
+    if not isinstance(out, (tuple, list)) or len(out) != 2:
+        raise ArgumentError("screens(out=) takes a pair of buffers, (top, bottom)")
+    views = []
+    for name, size, buffer in zip(("top", "bottom"), (400 * 240 * 4, 320 * 240 * 4), out):
+        wanted = f"screens(out=): the {name} buffer must be writable, C-contiguous and exactly {size} bytes"
+        try:
+            view = memoryview(buffer)
+            byte_view = view.cast("B") if view.c_contiguous else None
+        except (TypeError, ValueError, BufferError) as exc:
+            raise ArgumentError(f"{wanted}: {exc}") from None
+        if view.readonly or byte_view is None or view.nbytes != size:
+            raise ArgumentError(f"{wanted} (read-only: {view.readonly}, contiguous: {view.c_contiguous}, "
+                                f"bytes: {view.nbytes})")
+        views.append(byte_view)
+    return views[0], views[1]
+
+
 class Emulator:
     """One emulator instance. Use as a context manager, or call :meth:`close`.
 
@@ -492,7 +511,11 @@ class Emulator:
     other names are refused without asking a name server). :meth:`set_net` changes it while the program runs.
     ``app_memory`` (core lazpy.10, ``.3dsx`` only) is the memory the program gets, in MB: 32, 64, 72, 80 or 96.
     ``strict=True`` (core lazpy.11, default False) refuses what a console of this model refuses, as far as USING 10d
-    lists. ``times="sd"`` (core lazpy.11) makes SD card work take about a console's time. All of these are fixed at the boot and no state records them.
+    lists. ``times`` makes work take about a console's time:
+    ``"sd"`` (core lazpy.11) SD card work, ``"draw"`` (core lazpy.14) drawing, ``"calls"`` (core lazpy.12) four system
+    calls, ``"cpu"`` (core lazpy.12) the processor's waits for a result; several are joined by commas, as in
+    ``"sd,cpu"``. All of these are fixed at the boot
+    and no state records them.
     ``free_state_buffers=True`` (macOS) makes the worker give the memory of a saved or loaded state back to the system
     instead of keeping it; other systems accept it and do nothing. It is off by default because states then take longer:
     measured on one Mac, a worker with a loaded state holds 514 MB with it and 865 MB without (775 MB and about 1735 MB
@@ -561,6 +584,10 @@ class Emulator:
     _fixed_ids = False
     _args_place: Optional[Tuple[int, bytes]] = None     # args=: (guest address, bytes), written at every boot and reset
 
+    # what this worker was told: a keyboard script, an SD fault, counting by function (:meth:`_forget_switches`)
+    _used_keyboard = _used_sd = _used_hot = _hot_on = _hot_held = False
+    _hot_frames = 0
+
     def __init__(self, app: Union[str, Path], workdir: Union[str, Path], *, sd_seed: Union[str, Path, None] = None,
                  state: Union[str, Path, None] = None, core: Union[str, Path, None] = None, options: Options = None,
                  timeout: float = 30.0, boot_timeout: float = 300.0, fresh_sd: bool = False,
@@ -574,7 +601,8 @@ class Emulator:
                  fixed_ids: bool = False, args: Optional[Sequence[str]] = None, model: Optional[str] = None,
                  speedup: bool = False, strict: bool = False, times: Optional[str] = None,
                  free_state_buffers: bool = FREE_STATE_BUFFERS, after_end: str = "close",
-                 net: str = "on", app_memory: Optional[int] = None, _group: Optional[_Group] = None) -> None:
+                 net: str = "on", app_memory: Optional[int] = None, log_runs: Optional[bool] = None,
+                 _group: Optional[_Group] = None) -> None:
         self.timeout = _seconds(timeout, "timeout")
         self.boot_timeout = _seconds(boot_timeout, "boot_timeout")
         self._app = Path(app).resolve()
@@ -623,6 +651,7 @@ class Emulator:
         if net not in tuple(NET_MODES):
             raise ArgumentError(f"net must be 'on', 'off' or 'loopback', not {net!r}")
         self._net = self._net_boot = net
+        self._forget_switches()
         if app_memory is not None:
             if isinstance(app_memory, bool) or app_memory not in APP_MEMORY:
                 raise ArgumentError(f"app_memory must be one of {', '.join(map(str, APP_MEMORY))} (MB) or None, "
@@ -640,6 +669,8 @@ class Emulator:
         self._strict = _flag(strict, "strict")
         self._times = _model.times_of(times)
         self._free_state_buffers = _flag(free_state_buffers, "free_state_buffers")
+        if log_runs is not None:
+            _flag(log_runs, "log_runs")
         _calls.mode_of(calls)           # refuses a bad value before anything boots
         self._calls_mode = calls
         self._installed = _install.check(installed, self._home, state)     # read before fresh_sd empties anything
@@ -649,6 +680,9 @@ class Emulator:
                 raise ArgumentError(f"rewind= must be a Rewind(), got {rewind!r}")
             if mic is not None:
                 raise ArgumentError("rewind= does not go with mic=: a replay would hear other sound")
+            if rewind.debug:
+                self._exact_watch, self._stay = True, True      # whatever exact_watch= and after_end= say
+                _past.check_boot(options, sd_links)
             if _group is not None:          # here: joining would refuse it only once every copy has booted
                 raise ArgumentError("rewind= does not go with Wireless: a link cannot go back")
         patch, mods = _path_or_none(patch, "patch"), _path_or_none(mods, "mods")
@@ -707,6 +741,8 @@ class Emulator:
         env["TZ"] = "UTC0"
         env["LAZ_HOST"] = str(host)
         env["LAZ_MVK"] = str(_paths.mvk_path())
+        if log_runs is not None:      # None: what the caller's environment says
+            env["LAZ_LOG_RUNS"] = "1" if log_runs else "0"
         self._env = env
         self._client = self._new_client()
         self._finalizer: Optional[weakref.finalize] = None
@@ -1310,6 +1346,27 @@ class Emulator:
             return _split.run(self, frames, **run_args)
         return self._run_plain(frames, **run_args)
 
+    def paced(self, frames: Optional[int] = None) -> _pace.PacedLoop:
+        """An iterator that runs one frame at a time at the console's 59.83 frames a second and gives ``frame_total``::
+
+            loop = emu.paced(600)          # None: without end
+            for frame in loop:
+                emu.screens(out=(top, bottom))
+
+        A step runs one frame, then sleeps until it is due; your own work between two steps counts. A slow loop never
+        leaves a frame out. It ends after ``frames`` steps or when a frame ends for another reason (``loop.result``;
+        that frame ran but is not given). ``loop.waits_missed`` and ``loop.lost``: USING section 3. Refused as
+        :meth:`run` is, in a Wireless link too; ``frames`` is None or an integer from 1."""
+        self._live()
+        self._refuse_in_group()
+        _split.refuse_in_callback(self, "paced")
+        if frames is not None:
+            message = f"frames must be None or an integer 1..{MAX_FRAMES}"
+            frames = _index(frames, message)
+            if not 1 <= frames <= MAX_FRAMES:
+                raise ArgumentError(message)
+        return _pace.PacedLoop(self, frames)
+
     # ---- the step language ----
     def do(self, text: str, *, audio: bool = False, exact_inputs: bool = False,
            stop_on_fault: bool = False) -> RunResult:
@@ -1437,6 +1494,7 @@ class Emulator:
         """Send one batch and build its RunResult; nothing is raised or closed for how the guest ended it."""
         kind, payload = self._client.request("run", request, wait, frame_before=before)
         if kind == "exited":
+            self._count_frames(payload["frames"])
             self._held = held_after(records, payload["frames"], prev)
             result = RunResult(frames=payload["frames"], stopped_by="guest_exited", first_frame=before + 1,
                                last_frame=payload["frame_total"], frame_total=payload["frame_total"],
@@ -1451,6 +1509,7 @@ class Emulator:
             samples, rate = None, 0
         raw = _abi.Result.from_buffer_copy(payload)
         result = self._result(raw, shot_frames, before, watch_sizes, samples, rate)
+        self._count_frames(result.frames)
         self._held = held_after(records, result.frames + result.frame_open, prev)
         if raw.app_events > 0:
             result = replace(result, events=self._take_events())
@@ -1465,6 +1524,10 @@ class Emulator:
         self._client.annotate(error)            # it fills pc, the function's name comes after
         self._name_crash(error)
         return error
+
+    def _keyboard_error(self, result: RunResult) -> KeyboardError:
+        """The KeyboardError of a batch that ended with ``keyboard``; the core's text says why."""
+        return KeyboardError(result.message or "the app refused the keyboard answer", result)
 
     def _name_crash(self, error: GuestError) -> None:
         """Fill ``error.where`` with the function at its ``pc``, when both are there."""
@@ -1482,6 +1545,8 @@ class Emulator:
         if result.stopped_by == "guest_error":
             self._crashed = True
             raise self._guest_error(result)
+        if result.stopped_by == "keyboard":
+            raise self._keyboard_error(result)
         if result.stopped_by == "fault":
             _calls.write_text(self._workdir)
         if result.stopped_by == "guest_exited":      # one rule on both cores: after a guest exit the Emulator is closed
@@ -1761,19 +1826,28 @@ class Emulator:
         self.set_input(buttons=check_buttons(int(raw), self._home))
 
     # ---- pictures ----
-    def screens(self) -> Tuple[Any, Any]:
+    def screens(self, out: Optional[Sequence[Any]] = None) -> Tuple[Any, Any]:
         """The current top (400x240) and bottom (320x240) screens as RGBA ``(240, w, 4)`` uint8 arrays.
 
         One raw shot is taken; the returned numpy arrays (``bytes`` when numpy is absent) are read-only views of the
         instance's map, so they change at the next raw shot (the next ``screens()`` or a batch RAW shot). Call
         ``.copy()`` to keep a frame. Raises HostError if the map does not show this frame.
+
+        ``out=(top, bottom)``: two writable C-contiguous buffers of exactly 384,000 and 307,200 bytes (numpy arrays,
+        ``bytearray``, ``memoryview``). The pixels are copied into them and the same two objects are returned; they
+        change only when you pass them again. A wrong pair is an ArgumentError before any shot is taken.
         """
         self._live()
+        targets = None if out is None else _screen_targets(out)
         self._client.request("shot", (_abi.AZH_SCREEN_BOTH, _abi.AZH_FMT_RAW, None), Wait(total=self.timeout))
         hostmap = self._client.host_map()
         if hostmap is None or hostmap.px_frame() != hostmap.frame_total():
             raise self._client.annotate(HostError("the map's pixel frame does not match frame_total after a raw shot"))
         top, bottom = hostmap.pixels(_abi.AZH_SCREEN_TOP), hostmap.pixels(_abi.AZH_SCREEN_BOTTOM)
+        if targets is not None:
+            targets[0][:] = top
+            targets[1][:] = bottom
+            return out[0], out[1]
         try:
             import numpy
         except ImportError:
@@ -2019,6 +2093,7 @@ class Emulator:
         self._forget_guest()
         self._held, self._kept, self._voices = Held(), (), None
         self._net, self._slider = self._net_boot, None
+        self._forget_switches()             # the new worker has no script, no fault and no counts
         self._client = self._new_client()
         self._finalizer = None
         try:
@@ -2083,6 +2158,36 @@ class Emulator:
         _inject.set_card(self._workdir, self._sd, _flag(on, "on"))
         _split.changed(self, "sd_read_only", (on,))
 
+    def sd_fault(self, kind: Optional[str], *, after: int = 0, code: Optional[int] = None) -> None:
+        """Make the SD card fail for the app: ``"full"`` (``after`` bytes still fit), ``"write"`` (``after`` bytes are
+        written, then every write fails), ``"locked"``, ``"out"``, or None for a healthy card again. ``code`` replaces
+        the result code the app gets; ours are a guess. Needs core lazpy.15. StateError in a Wireless link; allowed
+        inside a callback. docs/USING.md 12y."""
+        self._sd_fault(kind, after, code)
+
+    def _sd_fault(self, kind: Optional[str], after: int = 0, code: Optional[int] = None,
+                  failed: bool = False) -> None:
+        """As :meth:`sd_fault`; ``failed`` sets ``"write"`` with its one failure over already, as a recipe that
+        took over a card in that state needs it."""
+        args = _sdfault.arguments(kind, after, code)
+        if failed:
+            args = (*args[:3], 1)
+        changed = self._part_of_controls()
+        self._control("sd_fault", *args)
+        self._used_sd = True
+        changed("sd_fault", args)
+
+    def _forget_switches(self) -> None:
+        """What a new worker does not have: a keyboard script, an SD fault, counts."""
+        self._used_keyboard = self._used_sd = self._used_hot = False
+        self._hot_on = self._hot_held = False
+        self._hot_frames = 0
+
+    def _count_frames(self, frames: int) -> None:
+        """Frames that ran while ``hot`` counted: what its ticks a frame divide by."""
+        if self._hot_on and not self._hot_held:
+            self._hot_frames += frames
+
     def _refuse_read_only(self, what: str) -> None:
         """The host replaces the card's files in a state load: with a read-only card it would fail half way and be dead."""
         if _inject.card_is_read_only(self._workdir):
@@ -2106,6 +2211,15 @@ class Emulator:
             self._refuse_read_only("back")
             self._send_kept()
         return _rewind.back(self, frames)
+
+    @property
+    def past(self) -> "_past.Past":
+        """What already happened (``rewind=Rewind(debug=True)``): ``emu.past.changed(addr)``, ``emu.past.fault()`` and
+        ``emu.past.stop()``. StateError without it."""
+        rewinder = self._rewind
+        if rewinder is None or rewinder.recorder is None:
+            raise self._client.annotate(StateError("boot with rewind=Rewind(debug=True) to go back in this way"))
+        return _past.Past(rewinder)
 
     @property
     def rewind_range(self) -> Tuple[int, int]:
@@ -2263,6 +2377,18 @@ class Emulator:
         """Which functions of the app ran: ``start()``, ``functions()``, ``save(file, test)``, ``record(file, test)``.
         Needs ``elf=`` and core lazpy.9. StateError in a Wireless link; allowed inside a callback."""
         return _cover.Cover(self)
+
+    @property
+    def keyboard(self) -> _keyboard.Keyboard:
+        """Answers for the software keyboard, and what the app asked: ``answer()``, ``clear()``, ``asked``. Needs core
+        lazpy.15. StateError in a Wireless link; allowed inside a callback."""
+        return _keyboard.Keyboard(self)
+
+    @property
+    def hot(self) -> _hot.Hot:
+        """Where the time goes: ``start()``, ``stop()``, ``table()``, ``save()``. Needs ``elf=``, the CPU JIT and core
+        lazpy.15. StateError in a Wireless link; allowed inside a callback."""
+        return _hot.Hot(self)
 
     @property
     def cheats(self) -> _controls.Cheats:

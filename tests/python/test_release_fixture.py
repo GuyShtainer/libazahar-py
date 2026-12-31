@@ -30,7 +30,7 @@ LOG = "testapp/log.txt"
 def test_release_fixture_loads(folder, workdir):
     import testapp_log
     record = json.loads((folder / "fixture.json").read_text())
-    if record.get("platform", "darwin") != sys.platform:
+    if (record.get("platform", "darwin") == "win32") != (sys.platform == "win32"):      # Linux and macOS share the size
         with pytest.raises(StateError, match="the core refused the state"):
             with Emulator(folder / "testapp.3dsx", workdir / "b", state=folder / "state"):
                 pass

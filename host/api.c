@@ -226,6 +226,7 @@ static const struct { const char *name; int32_t offset; int32_t size; } field_ro
     { "const.AZH_STOP_THREAD_SWITCH", (int32_t)AZH_STOP_THREAD_SWITCH, 0 },
     { "const.AZH_STOP_APP_ENDED", (int32_t)AZH_STOP_APP_ENDED, 0 },
     { "const.AZH_STOP_APP_CRASHED", (int32_t)AZH_STOP_APP_CRASHED, 0 },
+    { "const.AZH_STOP_KEYBOARD", (int32_t)AZH_STOP_KEYBOARD, 0 },
     { "const.AZH_DBG_ADD", (int32_t)AZH_DBG_ADD, 0 },
     { "const.AZH_DBG_DEL", (int32_t)AZH_DBG_DEL, 0 },
     { "const.AZH_DBG_CLEAR", (int32_t)AZH_DBG_CLEAR, 0 },
@@ -765,8 +766,20 @@ int azh_shot(int32_t screens, int32_t format, const char *path_prefix)
     return azh_frame_write(screens, path_prefix);
 }
 
+/* ABI 18: a keyboard that waits is not in a state, so such a state would load without it */
+static int keyboard_free(const char *who)
+{
+    return azh__kbd_waiting() ? azh_fail(AZH_E_ORDER, "%s: a software keyboard is waiting for an answer; a state saved "
+                                         "now would load without the keyboard", who) : AZH_OK;
+}
+
 int azh_save_state(const char *path, int32_t *k_out)
 {
+    int rc = keyboard_free("azh_save_state");
+
+    if (rc != AZH_OK) {
+        return rc;
+    }
     return azh__state_save(path, k_out);
 }
 
@@ -785,6 +798,11 @@ int azh_load_state(const char *path)
 
 int azh_state_mem_save(void **buf_out, size_t *len_out, int32_t *k_out)
 {
+    int rc = keyboard_free("azh_state_mem_save");
+
+    if (rc != AZH_OK) {
+        return rc;
+    }
     return azh__state_mem_save(buf_out, len_out, k_out);
 }
 

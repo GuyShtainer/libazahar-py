@@ -1,0 +1,462 @@
+Modified by libazahar-py, 2026. GPLv2 or later, as Azahar.
+
+How much the GPU has to do in a frame. While the draw list is kept, the words of every command list are counted as far as
+they are read: up to where it ends, stops or jumps on. With the count of pixels on as well (lazpy_draw_watch bit 2),
+every draw started from a list of vertices has the area of all its triangles added up, after clipping, culling and the
+scissor box and before the depth, stencil and alpha tests: in words 30 and 31 of its row and in the frame's total. Draws
+whose area cannot be followed (a geometry shader, vertices sent one by one, an excluding scissor box, a clip plane) are
+marked in their row and counted. The count never thins and charges the guest's clock nothing. Off (the default), no
+work is done. New export lazpy_gpu_load; no new field in a state.
+
+--- a/src/citra_libretro/lazpy/hooks.h
++++ b/src/citra_libretro/lazpy/hooks.h
+@@ -125,5 +125,8 @@
+ extern void (*draw_immediate)(Pica::PicaCore& pica); // once per vertex
+ extern void (*gpu_fill)(const Pica::MemoryFillConfig& config);
+ extern void (*gpu_transfer)(const Pica::DisplayTransferConfig& config);
++// libazahar-py (patch 0075): the words of a command list that were read, called where the list ends, stops or jumps to
++// another; null = the draw list is off.
++extern void (*gpu_words)(uint32_t words);
+ 
+ } // namespace LazPy
+--- a/src/citra_libretro/lazpy/hooks.cpp
++++ b/src/citra_libretro/lazpy/hooks.cpp
+@@ -24,6 +24,7 @@
+ void (*draw_immediate)(Pica::PicaCore& pica) = nullptr;
+ void (*gpu_fill)(const Pica::MemoryFillConfig& config) = nullptr;
+ void (*gpu_transfer)(const Pica::DisplayTransferConfig& config) = nullptr;
++void (*gpu_words)(uint32_t words) = nullptr; // patch 0075
+ 
+ void Reloaded(Reload why) {
+     if (calls_reload) {
+--- a/src/citra_libretro/lazpy/draws.cpp
++++ b/src/citra_libretro/lazpy/draws.cpp
+@@ -1,6 +1,7 @@
+ // Copyright 2026 libazahar-py
+ // Licensed under GPLv2 or any later version
+ // Modified by libazahar-py, 2026: new file (patch 0042). Exports: lazpy_draw_watch, lazpy_draw_list
++// Modified by libazahar-py (patch 0075), 2026: the load of a frame. Export: lazpy_gpu_load
+ //
+ // The draw list: one row for each draw, memory fill, display transfer and texture copy of a frame, read from the GPU
+ // registers as it starts. It sits above every renderer and only reads. The row and the exports' rules are in
+@@ -18,7 +19,10 @@
+ #include "citra_libretro/lazpy/hooks.h"
+ #include "core/core.h"
+ #include "core/hle/kernel/kernel.h"
++#include "core/memory.h"
+ #include "video_core/gpu.h"
++#include "video_core/pica/lazpy_count.h"
++#include "video_core/pica/lazpy_pixels.h"
+ #include "video_core/pica/pica_core.h"
+ 
+ namespace {
+@@ -32,6 +36,8 @@
+     uint32_t blend_on, blend;
+     uint32_t tests, depth_func, alpha_func, stencil_func;
+     uint32_t depth_addr, value, screen;
++    // patch 0075, both zero while pixels are not counted, and in the row of a fill or a copy: the pixels the draw
++    // covers, low and high word, with RowCounted and RowNotFollowed in the high one.
+     std::array<uint32_t, 2> reserved;
+ };
+ static_assert(sizeof(DrawRow) == 32 * sizeof(uint32_t), "a draw row is 32 words");
+@@ -40,6 +46,7 @@
+ enum : uint32_t { TestDepth = 1, TestAlpha = 2, TestStencil = 4 };
+ enum : uint32_t { ScreenNone = 0, ScreenTop = 1, ScreenBottom = 2 };
+ constexpr uint32_t DrawRowsMax = 2048;
++enum : uint32_t { RowCounted = 0x80000000u, RowNotFollowed = 0x40000000u }; // patch 0075
+ 
+ struct DrawList {
+     uint64_t frame = ~uint64_t{0}; // no frame yet
+@@ -53,10 +60,22 @@
+     bool second = false; // the fault draw_drop
+     std::array<DrawRow, DrawRowsMax> rows;
+ 
++    // patch 0075: the frame's totals. They do not depend on the rows, which can be full.
++    bool pixels = false; // the pixels are counted too
++    uint32_t lists = 0;
++    uint32_t not_followed = 0;
++    uint64_t words = 0;
++    int64_t area = 0; // in 1/512 of a pixel
++    LazPy::Count::List programs;
++
+     void Clear() {
+         count = 0;
+         dropped = 0;
+         merging = false;
++        lists = 0;
++        not_followed = 0;
++        words = 0;
++        area = 0;
+     }
+ 
+     // false = the list is full.
+@@ -118,10 +137,49 @@
+     return row;
+ }
+ 
+-void OnDrawArrays(Pica::PicaCore& pica, bool) {
++// patch 0075: the pixels of one draw, into its row and the frame's total.
++void CountPixels(Pica::PicaCore& pica, bool indexed, DrawRow& row) {
++    Memory::MemorySystem& memory = Core::System::GetInstance().Memory();
++    LazPy::Count::Covered covered = LazPy::Count::Cover(draw_list->programs, pica.regs.internal, memory, pica.vs_setup,
++                                                        pica.input_default_attributes, indexed);
++    if (LAZPY_FAULT(full_thinned)) { // the count that the guest's clock is charged with, which runs some triangles
++        const uint32_t n = pica.regs.internal.pipeline.num_vertices;
++        const auto topology = pica.regs.internal.pipeline.triangle_topology.Value();
++        const bool joined = topology == Pica::PipelineRegs::TriangleTopology::Strip ||
++                            topology == Pica::PipelineRegs::TriangleTopology::Fan;
++        draw_list->programs.Reset();
++        covered.area = LazPy::Count::Draw(draw_list->programs, pica.regs.internal, memory, pica.vs_setup,
++                                          pica.input_default_attributes, indexed,
++                                          joined ? (n >= 3 ? n - 2 : 0) : n / 3)
++                           .area;
++    }
++    if (!covered.followed) {
++        draw_list->not_followed++;
++        row.reserved[1] = RowCounted | RowNotFollowed;
++        return;
++    }
++    const uint64_t pixels = static_cast<uint64_t>(covered.area + LazPy::Pixels::kPixel / 2) / LazPy::Pixels::kPixel;
++    row.reserved[0] = static_cast<uint32_t>(pixels);
++    row.reserved[1] = RowCounted | static_cast<uint32_t>(pixels >> 32);
++    draw_list->area += covered.area;
++    if (LAZPY_FAULT(layers_once)) { // a pixel counts once, however many layers cover it
++        const int64_t target = static_cast<int64_t>(row.width) * row.height * LazPy::Pixels::kPixel;
++        draw_list->area = std::min(draw_list->area, target);
++    }
++}
++
++void OnWords(uint32_t words) { // patch 0075
+     if (draw_list == nullptr) {
+         return;
+     }
++    draw_list->lists++;
++    draw_list->words += words;
++}
++
++void OnDrawArrays(Pica::PicaCore& pica, bool indexed) {
++    if (draw_list == nullptr) {
++        return;
++    }
+     draw_list->merging = false;
+     if (LAZPY_FAULT(draw_drop)) {
+         draw_list->second = !draw_list->second;
+@@ -131,6 +189,9 @@
+     }
+     DrawRow row = DrawState(pica);
+     row.vertices = pica.regs.internal.pipeline.num_vertices;
++    if (draw_list->pixels || LAZPY_FAULT(full_always)) { // patch 0075
++        CountPixels(pica, indexed, row);
++    }
+     draw_list->Add(row);
+ }
+ 
+@@ -148,6 +209,11 @@
+     }
+     DrawRow first = row;
+     first.vertices = 1;
++    // patch 0075: vertices sent one by one are not followed, one such draw for each row.
++    if (draw_list->pixels && !LAZPY_FAULT(mark_none)) {
++        draw_list->not_followed++;
++        first.reserved[1] = RowCounted | RowNotFollowed;
++    }
+     draw_list->merging_stored = draw_list->Add(first);
+     draw_list->last = row;
+     draw_list->merging = true;
+@@ -206,6 +272,7 @@
+     LazPy::draw_immediate = nullptr;
+     LazPy::gpu_fill = nullptr;
+     LazPy::gpu_transfer = nullptr;
++    LazPy::gpu_words = nullptr;
+     delete draw_list;
+     draw_list = nullptr;
+ }
+@@ -250,7 +317,8 @@
+ 
+ } // namespace
+ 
+-// 1 starts an empty list (again, if it is on already); 0 stops and frees it.
++// 1 starts an empty list (again, if it is on already); 0 stops and frees it. With bit 1 set (3) the pixels of every
++// draw are counted too (patch 0075).
+ extern "C" int lazpy_draw_watch(int on) {
+     return WithSystem([on](Core::System&) {
+         Stop();
+@@ -261,6 +329,8 @@
+         if (draw_list == nullptr) {
+             return -1;
+         }
++        draw_list->pixels = (on & 2) != 0;
++        LazPy::gpu_words = OnWords;
+         LazPy::draws_frame = OnFrame;
+         LazPy::draws_reload = OnReload;
+         LazPy::draw_arrays = OnDrawArrays;
+@@ -297,3 +367,28 @@
+         return static_cast<int>(written);
+     });
+ }
++
++// patch 0075: the load of the frame whose rows lazpy_draw_list gives. At most `words` of these go to `out`: frame (low,
++// high), command lists, draws that could not be followed, words of the lists (low, high), pixels filled (low, high),
++// flags (1: the pixels are counted). Returns the words written.
++extern "C" int lazpy_gpu_load(uint32_t* out, uint32_t words) {
++    if (out == nullptr || words == 0) {
++        return -3;
++    }
++    return WithSystem([=](Core::System&) {
++        if (draw_list == nullptr) {
++            return -1;
++        }
++        const uint64_t frame = draw_list->frame;
++        const uint64_t read = draw_list->words;
++        const uint64_t pixels =
++            static_cast<uint64_t>(draw_list->area + LazPy::Pixels::kPixel / 2) / LazPy::Pixels::kPixel;
++        const std::array<uint32_t, 9> load{
++            static_cast<uint32_t>(frame),  static_cast<uint32_t>(frame >> 32),  draw_list->lists,
++            draw_list->not_followed,       static_cast<uint32_t>(read),         static_cast<uint32_t>(read >> 32),
++            static_cast<uint32_t>(pixels), static_cast<uint32_t>(pixels >> 32), draw_list->pixels ? 1u : 0u};
++        const uint32_t written = std::min<uint32_t>(words, load.size());
++        std::memcpy(out, load.data(), written * sizeof(uint32_t));
++        return static_cast<int>(written);
++    });
++}
+--- a/src/video_core/pica/pica_core.cpp
++++ b/src/video_core/pica/pica_core.cpp
+@@ -379,6 +379,11 @@
+             }
+         }
+     }
++    if (LazPy::gpu_words) [[unlikely]] { // libazahar-py (patch 0075): how far the list was read
++        // The fault words_queue takes the size that the queue's entry gave, and counts nothing at a jump.
++        LazPy::gpu_words(LAZPY_FAULT(words_queue) ? size / 4
++                                                  : std::min(cmd_list.current_index, cmd_list.length));
++    }
+ }
+ 
+ static bool any_byte_match(u32 a, u32 b) {
+@@ -632,6 +637,12 @@
+         const PAddr addr = regs.internal.pipeline.command_buffer.GetPhysicalAddress(index);
+         const u32 size = regs.internal.pipeline.command_buffer.GetSize(index);
+         const u8* head = memory.GetPhysicalPointer(addr);
++        if (LazPy::gpu_words) [[unlikely]] { // libazahar-py (patch 0075): what was read of the list that is left
++            LazPy::gpu_words(LAZPY_FAULT(words_whole) ? cmd_list.length
++                             : LAZPY_FAULT(words_queue)
++                                 ? 0
++                                 : std::min(cmd_list.current_index, cmd_list.length));
++        }
+         cmd_list.Reset(addr, head, size);
+         break;
+     }
+--- a/src/video_core/pica/lazpy_count.h
++++ b/src/video_core/pica/lazpy_count.h
+@@ -57,4 +57,15 @@
+ Result Draw(List& list, const Pica::RegsInternal& regs, Memory::MemorySystem& memory, Pica::ShaderSetup& vs_setup,
+             Pica::AttributeBuffer& default_attributes, bool is_indexed, u32 triangles);
+ 
++// libazahar-py (patch 0075): every triangle of one draw, for the load of a frame. No stride, no budget, and nothing
++// is charged to the guest's clock. `list` only keeps the decoded programs.
++struct Covered {
++    bool followed = false; // false: the draw cannot be followed, and its pixels are not known
++    s64 area = 0;          // in 1/512 of a pixel
++};
++// A draw of a geometry shader, one with a scissor box that excludes or with the extra cut plane, and one with a shader
++// that runs too long are not followed.
++Covered Cover(List& list, const Pica::RegsInternal& regs, Memory::MemorySystem& memory, Pica::ShaderSetup& vs_setup,
++              Pica::AttributeBuffer& default_attributes, bool is_indexed);
++
+ } // namespace LazPy::Count
+--- a/src/video_core/pica/lazpy_count.cpp
++++ b/src/video_core/pica/lazpy_count.cpp
+@@ -104,6 +104,29 @@
+     return key;
+ }
+ 
++// libazahar-py (patch 0075): taken out of Draw, for Cover too.
++Px::View ViewOf(const Pica::RegsInternal& regs) {
++    const auto& rast = regs.rasterizer;
++    Px::View view;
++    view.half_width = f24::FromRaw(rast.viewport_size_x).ToFloat32();
++    view.half_height = f24::FromRaw(rast.viewport_size_y).ToFloat32();
++    view.corner_x = rast.viewport_corner.x;
++    view.corner_y = rast.viewport_corner.y;
++    view.cull = static_cast<u32>(rast.cull_mode.Value());
++    view.right = static_cast<s32>(regs.framebuffer.framebuffer.GetWidth());
++    view.bottom = static_cast<s32>(regs.framebuffer.framebuffer.GetHeight());
++    if (rast.scissor_test.mode.Value() == RasterizerRegs::ScissorMode::Include) {
++        view.left = static_cast<s32>(rast.scissor_test.x1.Value());
++        view.top = static_cast<s32>(rast.scissor_test.y1.Value());
++        view.right = std::min(view.right, static_cast<s32>(rast.scissor_test.x2.Value()) + 1);
++        view.bottom = std::min(view.bottom, static_cast<s32>(rast.scissor_test.y2.Value()) + 1);
++    }
++    if (LAZPY_FAULT(no_cutting)) {
++        view.cuts = 0;
++    }
++    return view;
++}
++
+ } // namespace
+ 
+ void List::Reset() {
+@@ -157,23 +180,7 @@
+ 
+     Px::Count count;
+     if (counted) {
+-        Px::View view;
+-        view.half_width = f24::FromRaw(rast.viewport_size_x).ToFloat32();
+-        view.half_height = f24::FromRaw(rast.viewport_size_y).ToFloat32();
+-        view.corner_x = rast.viewport_corner.x;
+-        view.corner_y = rast.viewport_corner.y;
+-        view.cull = static_cast<u32>(rast.cull_mode.Value());
+-        view.right = static_cast<s32>(regs.framebuffer.framebuffer.GetWidth());
+-        view.bottom = static_cast<s32>(regs.framebuffer.framebuffer.GetHeight());
+-        if (rast.scissor_test.mode.Value() == RasterizerRegs::ScissorMode::Include) {
+-            view.left = static_cast<s32>(rast.scissor_test.x1.Value());
+-            view.top = static_cast<s32>(rast.scissor_test.y1.Value());
+-            view.right = std::min(view.right, static_cast<s32>(rast.scissor_test.x2.Value()) + 1);
+-            view.bottom = std::min(view.bottom, static_cast<s32>(rast.scissor_test.y2.Value()) + 1);
+-        }
+-        if (LAZPY_FAULT(no_cutting)) {
+-            view.cuts = 0;
+-        }
++        const Px::View view = ViewOf(regs);
+         const std::array<From, 4> position = PositionFrom(regs.vs.output_mask, rast);
+ 
+         const auto loader = Pica::VertexLoader(memory, pipeline);
+@@ -350,4 +357,138 @@
+     return result;
+ }
+ 
++Covered Cover(List& list, const Pica::RegsInternal& regs, Memory::MemorySystem& memory, Pica::ShaderSetup& vs_setup,
++              Pica::AttributeBuffer& default_attributes, bool is_indexed) {
++    const auto& pipeline = regs.pipeline;
++    const auto& rast = regs.rasterizer;
++    const auto topology = pipeline.triangle_topology.Value();
++    const bool strip = topology == PipelineRegs::TriangleTopology::Strip;
++    const bool fan = topology == PipelineRegs::TriangleTopology::Fan;
++    const u32 vertex_count = pipeline.num_vertices;
++    const u32 triangles = strip || fan ? (vertex_count >= 3 ? vertex_count - 2 : 0) : vertex_count / 3;
++
++    Covered result;
++    if (vertex_count != 0 && pipeline.use_gs.Value() != PipelineRegs::UseGS::No) {
++        return result;
++    }
++    if (triangles == 0) {
++        result.followed = true;
++        return result;
++    }
++    const PAddr base_address = pipeline.vertex_attributes.GetPhysicalBaseAddress();
++    const u8* index_address_8 = memory.GetPhysicalPointer(base_address + pipeline.index_array.offset);
++    const u16* index_address_16 = reinterpret_cast<const u16*>(index_address_8);
++    const bool index_u16 = pipeline.index_array.format != 0;
++    if (index_address_8 == nullptr || rast.scissor_test.mode.Value() == RasterizerRegs::ScissorMode::Exclude ||
++        rast.clip_enable) {
++        return result;
++    }
++
++    const Px::View view = ViewOf(regs);
++    const std::array<From, 4> position = PositionFrom(regs.vs.output_mask, rast);
++    const auto loader = Pica::VertexLoader(memory, pipeline);
++    Decoded::Program& program = Kept(list, vs_setup);
++    const u32 entry = regs.vs.main_offset;
++    const u32 inputs = regs.vs.max_input_attribute_index + 1;
++
++    // The draw runs kRuns triangles at a time, each vertex that they name once.
++    std::array<u32, kSlots> slot_index;
++    std::array<u32, kSlots> slot_vertex;
++    std::array<Px::Position, kSlots> slot_position;
++    std::array<u32, kSlots> corners;
++    std::array<u16, 64> cache_ids;
++    std::array<u32, 64> cache_slot;
++
++    // Runs `ran` slots from `first` side by side; false if they part at a branch or run too long.
++    const auto run_lanes = [&]<int W>(Decoded::Lanes<W>& lanes, u32 first, u32 ran) {
++        lanes.Clear();
++        for (int l = 0; l < W; ++l) {
++            const u32 slot = first + (static_cast<u32>(l) < ran ? l : 0);
++            Pica::AttributeBuffer input{};
++            loader.LoadVertex(base_address, slot_index[slot], slot_vertex[slot], input, default_attributes);
++            for (u32 attribute = 0; attribute < inputs; ++attribute) {
++                const u32 reg = regs.vs.GetRegisterForAttribute(attribute);
++                for (int c = 0; c < 4; ++c) {
++                    lanes.r[reg][c][l] = input[attribute][c].ToFloat32();
++                }
++            }
++        }
++        const u32 steps = Decoded::Run(program, vs_setup, lanes, entry);
++        if (steps == Decoded::kDiverged || steps > Decoded::kMostSteps) {
++            return false;
++        }
++        for (u32 l = 0; l < ran; ++l) {
++            float out[4];
++            for (int c = 0; c < 4; ++c) {
++                out[c] = position[c].reg < 0 ? position[c].constant
++                                             : lanes.r[32 + position[c].reg][position[c].component][l];
++            }
++            slot_position[first + l] = {out[0], out[1], out[2], out[3]};
++        }
++        return true;
++    };
++    Decoded::Lanes<1> one;
++    Decoded::Lanes<8> eight;
++
++    s64 area = 0;
++    for (u32 from = 0; from < triangles; from += kRuns) {
++        const u32 ran = std::min(triangles - from, kRuns);
++        u32 slots = 0;
++        u32 cache_size = 0;
++        u32 cache_pos = 0;
++        for (u32 t = 0; t < ran; ++t) {
++            const u32 i = from + t;
++            std::array<u32, 3> at{i * 3, i * 3 + 1, i * 3 + 2};
++            if (strip) { // every other triangle of a strip turns the other way round
++                at = (i & 1) ? std::array<u32, 3>{i + 1, i, i + 2} : std::array<u32, 3>{i, i + 1, i + 2};
++            } else if (fan) {
++                at = {0, i + 1, i + 2};
++            }
++            for (u32 n = 0; n < 3; ++n) {
++                const u32 index = at[n];
++                const u32 vertex = is_indexed ? (index_u16 ? index_address_16[index] : index_address_8[index])
++                                              : (index + pipeline.vertex_offset);
++                u32 slot = slots;
++                if (is_indexed) {
++                    for (u32 c = 0; c < cache_size; ++c) {
++                        if (cache_ids[c] == vertex) {
++                            slot = cache_slot[c];
++                        }
++                    }
++                    if (slot == slots) {
++                        cache_ids[cache_pos] = static_cast<u16>(vertex);
++                        cache_slot[cache_pos] = slot;
++                        cache_size = std::min<u32>(cache_size + 1, 64);
++                        cache_pos = (cache_pos + 1) % 64;
++                    }
++                }
++                if (slot == slots) {
++                    slot_index[slot] = index;
++                    slot_vertex[slot] = vertex;
++                    slots++;
++                }
++                corners[3 * t + n] = slot;
++            }
++        }
++        for (u32 first = 0; first < slots; first += 8) {
++            const u32 group = std::min<u32>(slots - first, 8);
++            if (group > 1 && run_lanes(eight, first, group)) {
++                continue;
++            }
++            for (u32 n = 0; n < group; ++n) {
++                if (!run_lanes(one, first + n, 1)) {
++                    return result;
++                }
++            }
++        }
++        for (u32 t = 0; t < ran; ++t) {
++            area += Px::Area(slot_position[corners[3 * t]], slot_position[corners[3 * t + 1]],
++                             slot_position[corners[3 * t + 2]], view);
++        }
++    }
++    result.followed = true;
++    result.area = area;
++    return result;
++}
++
+ } // namespace LazPy::Count

@@ -1,0 +1,19 @@
+# R5: rows that must not move, --limit 2, lazpy.11's result file as REAL
+m5.limit5.core1.main_sleeps	old268
+m5.limit5.core1.main_busy	old268
+m5.limit30.core1.main_sleeps	old268
+m5.limit30.core1.main_busy	old268
+m5.limit80.core1.main_sleeps	old268
+m5.limit80.core1.main_busy	old268
+m5.limit5.core1.main_sleeps	new268
+m5.limit5.core1.main_busy	new268
+m5.limit30.core1.main_sleeps	new268
+m5.limit30.core1.main_busy	new268
+m5.limit80.core1.main_sleeps	new268
+m5.limit80.core1.main_busy	new268
+m5.limit5.core1.main_sleeps	new804
+m5.limit5.core1.main_busy	new804
+m5.limit30.core1.main_sleeps	new804
+m5.limit30.core1.main_busy	new804
+m5.limit80.core1.main_sleeps	new804
+m5.limit80.core1.main_busy	new804

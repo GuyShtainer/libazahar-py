@@ -9,7 +9,7 @@ This file covers the core `azahar_lazpy_libretro.dylib` and the test app `testap
 - `0002-lazpy-options.patch` sha256 8af03320ad8d5ddc98a1d022281295ba015bf80e81ddce53a0f9b11e17588ca9
 - `0003-lazpy-run-returns-on-error.patch` sha256 368d51a5f60efd58d5ce53393c33f5d285bd16d495b5d23c5bbc0e228d75c0b2
 - `0004-lazpy-log-filter.patch` sha256 3d82964983bf4f2017f554c2e0510c75dc7fd29ddba2c6c3428c3acd7a079bcc
-- `0005-lazpy-version.patch` sha256 0861c1e476f4e2694b51249ae7c5ce27abd9a14e43f248ee8da4d38994428747
+- `0005-lazpy-version.patch` sha256 276545e41c4338231bae390cfc6d0ae5c850a9ee13231770d90eb00267d8bc9b
 - `0006-lazpy-movie-play.patch` sha256 9f88010a9bb55bb517069691b5aa01862b374bbc8ee2e3f54f7f647427cae373
 - `0007-lazpy-no-default-clcert.patch` sha256 7eb5907673a8cfec279a77d6f1cc4a01425f93cea5accf7a0b09a95efd215110
 - `0008-lazpy-no-key-loading.patch` sha256 30cbf8fe8bbe2fd088aba3d66c324ca7a6166126f4e1e6d90f897c7c296687bf
@@ -29,7 +29,7 @@ This file covers the core `azahar_lazpy_libretro.dylib` and the test app `testap
 - `0022-lazpy-nfc.patch` sha256 7a6462196016d26b6f3d7d9f490be890ae120437a4ba21b491fc38f45fd8cd6a
 - `0023-lazpy-net.patch` sha256 7a9088fc6790170b0aca65904fc1902ad5683c6ba7297109eab0f19ebd964ff0
 - `0025-lazpy-state-paths.patch` sha256 3d8f80eae9d9030d9ec94b83236cdd20434731497e23a6d692b99bba8eab9319
-- `0026-lazpy-base.patch` sha256 26a9e1293fc9a56cf8a7ebd97cde6cb189d7759cc52eba651f4d767beda5b77e
+- `0026-lazpy-base.patch` sha256 1d859f293b1853097e746ea9f04c696c8fb2a9dd8c7329e9864caac84fce5a11
 - `0027-lazpy-lid-battery.patch` sha256 caa081b2fc1236b2e998473233f5629e0e42606ea2574f6b7deb10876b24765e
 - `0028-lazpy-power.patch` sha256 58828c27f2f3e915ef5cec6b4c2697ab3fd0004ba79b1a31ab634c19c3e948d0
 - `0029-lazpy-voices.patch` sha256 b0d3e827b2762ff82163d2a621e3044b7952534876141887d9d6867460423c33
@@ -65,8 +65,21 @@ This file covers the core `azahar_lazpy_libretro.dylib` and the test app `testap
 - `0064-lazpy-timed-wait.patch` sha256 29a9cd9e2c1b8dfd32764ad7684597965519f0f1f4ae1e7d6f3509c35a6d7fe5
 - `0065-lazpy-file-reads.patch` sha256 a8e378fd2a007f733c1a049dac804580cf7aacd023065035966ca935cd630cd7
 - `0066-lazpy-l2-answer.patch` sha256 8263882f30da30a87ad9e928b4c4a1aa56265a623f15c7d0c756ac83e34efdc0
+- `0067-lazpy-call-times.patch` sha256 94cd0a8aa06a09561a121840634b462db631fa3c11ca5b2bf56ed6f576e63695
+- `0069-lazpy-cpu-waits.patch` sha256 712fc63916271a708f1c1864bedfc5859906f20d09387ade6e0fa63110fded30
+- `0070-lazpy-draw-order.patch` sha256 205475532f050367a40c6d72a5f7d54217a9295c1f0a2f4e565d05044af454d4
+- `0071-lazpy-draw-times.patch` sha256 11ade99cc452fa4dc8ad4cfa3e552ea806527ccaddb2d136979bc1cff9ee72b3
+- `0072-lazpy-draw-program-wait.patch` sha256 b38abb8e1bcf2ea62d073319bc297f907c2e87cad7bf12403bd69fed4cca8827
+- `0073-lazpy-draw-pixels.patch` sha256 446b210e7ad4b19659872944190149b81ad04205a8220837e961a2a502b31e25
+- `0074-lazpy-past.patch` sha256 85e603958ebe8a26baa28288835091018c4926e96283e77d346133de13008150
+- `0075-lazpy-gpu-load.patch` sha256 ff08118666bbfa0c5d60c8511e9998a2f651c47848ade8a67446b5598a3265a8
+- `0076-keyboard-answers.patch` sha256 abdef232852abcb3de2d8253d371de7b13306808a4fc0c173b205194cfe14a34
+- `0077-sd-card-failures.patch` sha256 8454d9123ea55887d12476fd9577cd91e9a1cf9ae22d6b17eed75de2abe70cbe
+- `0078-lazpy-hot.patch` sha256 a9324e7f8a5747d3ade48fef672883f3aa79fcc6362e1b8c753f21dd9bcc3660
+- `0079-net-off-accept.patch` sha256 6ff74509f0fcd950d68cef463e140bc454e0cc18154c3954c078d6e1b529fde9
+- `0080-lazpy-state-set.patch` sha256 bed1027e302c20fea252f57a535d8e8f0d931ff3c46b6bcaa80f126987a67f3a
 
-Each changed file carries a 'Modified by libazahar-py' notice (patch 0000; patches 0007, 0008, 0010, 0011, 0013, 0016, 0017, 0018, 0019, 0020, 0021, 0022, 0023, 0025, 0026, 0027, 0028, 0029, 0030, 0032, 0034, 0035, 0037, 0038, 0039, 0040, 0041, 0042, 0043, 0044, 0045, 0046, 0047, 0048, 0049, 0051, 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0064, 0065 and 0066 add their own for the files they change). Removed before the build: three header files (`src/core/hw/default_keys.h` and the two `src/core/hle/service/http/ctr-common-1-*.h` headers; console key and certificate data, not used by this build) and `externals/libressl/`, the bundled LibreSSL, not used: this build links OpenSSL 3.
+Each changed file carries a 'Modified by libazahar-py' notice (patch 0000; patches 0007, 0008, 0010, 0011, 0013, 0016, 0017, 0018, 0019, 0020, 0021, 0022, 0023, 0025, 0026, 0027, 0028, 0029, 0030, 0032, 0034, 0035, 0037, 0038, 0039, 0040, 0041, 0042, 0043, 0044, 0045, 0046, 0047, 0048, 0049, 0051, 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0064, 0065, 0066, 0067, 0069, 0070, 0071, 0072, 0073, 0074, 0075, 0076, 0077, 0078, 0079 and 0080 add their own for the files they change). Removed before the build: three header files (`src/core/hw/default_keys.h` and the two `src/core/hle/service/http/ctr-common-1-*.h` headers; console key and certificate data, not used by this build) and `externals/libressl/`, the bundled LibreSSL, not used: this build links OpenSSL 3.
 
 ## Azahar
 
@@ -368,9 +381,15 @@ Files:
 - `src/citra_libretro/lazpy/fault.h`
 - `src/citra_libretro/lazpy/hooks.cpp`
 - `src/citra_libretro/lazpy/hooks.h`
+- `src/citra_libretro/lazpy/hot.cpp`
+- `src/citra_libretro/lazpy/hot.h`
+- `src/citra_libretro/lazpy/keyboard.cpp`
+- `src/citra_libretro/lazpy/keyboard.h`
 - `src/citra_libretro/lazpy/net_mode.cpp`
 - `src/citra_libretro/lazpy/net_mode.h`
 - `src/citra_libretro/lazpy/power.cpp`
+- `src/citra_libretro/lazpy/sd_fault.cpp`
+- `src/citra_libretro/lazpy/sd_fault.h`
 - `src/citra_libretro/lazpy/sleep.cpp`
 - `src/citra_libretro/lazpy/sleep_rule.h`
 - `src/citra_libretro/lazpy/slider.cpp`
@@ -388,6 +407,12 @@ Files:
 - `src/citra_libretro/lazpy_net.h`
 - `src/citra_libretro/lazpy_nfc.cpp`
 - `src/common/lazpy_rebase.h`
+- `src/video_core/pica/lazpy_count.cpp`
+- `src/video_core/pica/lazpy_count.h`
+- `src/video_core/pica/lazpy_pixels.cpp`
+- `src/video_core/pica/lazpy_pixels.h`
+- `src/video_core/pica/lazpy_shader.cpp`
+- `src/video_core/pica/lazpy_shader.h`
 
 ### yuzu Emulator Project (GPL-2.0-or-later)
 
@@ -705,7 +730,7 @@ AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT
 OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-Changed by patch 0020 (7 files), patch 0043 (1 file), patch 0050 (1 file); each changed file carries a 'Modified by libazahar-py' line, and the changes are under this component's licence.
+Changed by patch 0020 (7 files), patch 0043 (1 file), patch 0050 (1 file), patch 0074 (7 files), patch 0078 (6 files); each changed file carries a 'Modified by libazahar-py' line, and the changes are under this component's licence.
 
 ### enet
 

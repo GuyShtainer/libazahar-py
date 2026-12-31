@@ -24,6 +24,7 @@ from test_p54_words import _WORDS, DONE, TICKS_PER_MS
 
 STRICT = ("citra_lazpy_strict", "on")
 SD = ("citra_lazpy_sd_times", "on")
+DRAW = ("citra_lazpy_draw_times", "on")
 SPEEDUP = ("citra_lazpy_speedup", "on")
 
 
@@ -56,17 +57,19 @@ def test_l1_the_settings_reach_the_worker(monkeypatch: pytest.MonkeyPatch, tmp_p
     profile.write_text("citra_lazpy_strict=on\n")
     monkeypatch.setenv("LAZ_LAZPY_PROFILE", "none")
     pairs, boot = _start_args(monkeypatch, tmp_path)
-    assert not {STRICT, SD} & {*pairs, *boot}, "nothing is on by default"
+    assert not {STRICT, SD, DRAW} & {*pairs, *boot}, "nothing is on by default"
     pairs, boot = _start_args(monkeypatch, tmp_path, strict=True, times="sd", speedup=True)
-    assert {STRICT, SD, SPEEDUP} <= set(boot)
+    assert {STRICT, SD, SPEEDUP} <= set(boot) and DRAW not in boot
+    for times in ("draw", "sd,draw"):
+        pairs, boot = _start_args(monkeypatch, tmp_path, times=times)
+        assert (DRAW in boot, SD in boot) == (True, "sd" in times), times
     monkeypatch.setenv("LAZ_LAZPY_PROFILE", str(profile))
     pairs, boot = _start_args(monkeypatch, tmp_path)
     assert STRICT in pairs, "a profile's line reaches the core"
 
 
 @pytest.mark.parametrize("wrong", [{"strict": "yes"}, {"strict": 1}, {"times": "gpu"}, {"times": ""},
-                                   {"times": "sd,sd"}, {"times": ["sd"]},
-                                   {"times": "draw"}, {"times": "sd,draw"}])      # drawing times are not in this release
+                                   {"times": "sd,sd"}, {"times": ["sd"]}, {"times": "pixels"}])
 def test_l1_wrong_words_are_refused(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, wrong: Dict[str, Any]) -> None:
     with pytest.raises(ArgumentError, match=next(iter(wrong))):
         _start_args(monkeypatch, tmp_path, **wrong)
@@ -104,7 +107,7 @@ def test_l1_l3_live_start_keeps_the_settings_and_the_recipe_names_them(box: Any,
     assert cli(capsys, "live", "start", "s", str(box.app), *flags, "sd")[0] == 0
     try:
         config = json.loads((box.root / "s" / "session.json").read_text())
-        assert (config["speedup"], config["strict"], config["times"], config["protocol"]) == (True, True, "sd", 14)
+        assert (config["speedup"], config["strict"], config["times"], config["protocol"]) == (True, True, "sd", 17)
         live.attach("s").do("wait 1")
         argv = reply_of(capsys, "recipe", "s")["command"]
     finally:

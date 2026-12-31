@@ -33,6 +33,8 @@ def add_parser(sub: Any) -> None:
     parser.add_argument("--frames", type=_cli._positive_int, default=600, metavar="N",
                         help="frames of a scene (default 600)")
     parser.add_argument("--steps", metavar="FILE", help="input played in each scene (default: none)")
+    parser.add_argument("--pixels", action="store_true",
+                        help="count the pixels filled too (core lazpy.14; takes longer)")
     parser.add_argument("--save", metavar="FILE", help="write the numbers here (JSON)")
     parser.add_argument("--against", metavar="FILE", help="compare with numbers saved before; exit 1 when more")
     parser.add_argument("--limit", type=float, default=_speed.LIMIT, metavar="P", help="percent (default 5)")
@@ -40,7 +42,7 @@ def add_parser(sub: Any) -> None:
     parser.add_argument("--speedup", action="store_true",
                         help="the fast mode of a New 3DS (also speedup = yes in the library)")
     parser.add_argument("--strict", action="store_true", help="refuse what a console refuses (also strict = yes)")
-    parser.add_argument("--times", metavar="NAMES", help="a console's times: sd (also times = in the library)")
+    parser.add_argument("--times", metavar="NAMES", help=f"a console's times, {_model.TIMES_HELP} (also times = in the library)")
     parser.set_defaults(json=False)
 
 
@@ -110,7 +112,8 @@ def _speed_of(args: argparse.Namespace, say: Any) -> int:
     try:
         with Build(lib, work) as build:
             for name in names:
-                scene, found, noise = _speed.measure(build, name, steps, frames, until=until, count=True)
+                scene, found, noise = _speed.measure(build, name, steps, frames, until=until, count=True,
+                                                     pixels=getattr(args, "pixels", False))
                 if scene.ended:
                     raise StateError(f"scene {name}: the app stopped ({scene.ended})")
                 now["scenes"][name] = dict(found, noise=noise)
@@ -126,6 +129,9 @@ def _speed_of(args: argparse.Namespace, say: Any) -> int:
                         cut.append(name)
                     if not found.get("draws") and not old.get("draws"):
                         flat.append(name)
+                    unjudged = _speed.not_judged(old, found)
+                    if unjudged:
+                        say(f"  not judged: {_speed.names_of(unjudged)} in {name}")
     finally:
         shutil.rmtree(work, ignore_errors=True)
     if saved is not None:

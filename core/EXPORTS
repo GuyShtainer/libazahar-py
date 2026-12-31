@@ -53,3 +53,13 @@ old lazpy_net_state
 0049 lazpy_home_resume
 0049 lazpy_home_close
 0049 lazpy_net_mode
+0074 lazpy_past_set
+0074 lazpy_past_read
+0075 lazpy_gpu_load
+0076 lazpy_keyboard_answer
+0076 lazpy_keyboard_rows
+0076 lazpy_keyboard_used
+0077 lazpy_sd_fault
+0077 lazpy_sd_fault_left
+0078 lazpy_hot
+0078 lazpy_hot_read

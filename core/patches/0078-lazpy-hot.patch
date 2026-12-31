@@ -1,0 +1,811 @@
+Time by function (lazpy_hot, lazpy_hot_read): every guest tick that translated code hands to the clock is booked
+to the block of code, the guest thread and the processor core that used it, at the scale the clock takes it at. A
+system call's ticks are in the total and in no row. While it is on, each translated block starts
+with a probe in the emitted code, no call and no
+lookup, that only reads the cycle counters (x64 and arm64); on and off drop the code translated so far. Off, no
+block has a probe. Nothing is part of a save state. The interpreter is refused.
+Applies on top of the patches before it with fuzz 0.
+--- a/externals/dynarmic/src/dynarmic/backend/arm64/a32_address_space.cpp
++++ b/externals/dynarmic/src/dynarmic/backend/arm64/a32_address_space.cpp
+@@ -3,6 +3,7 @@
+  * SPDX-License-Identifier: 0BSD
+  * Modified by libazahar-py, 2026: patch 0020 skips A32GetSetElimination while check_halt_on_memory_access is on (0BSD).
+  * Modified by libazahar-py, 2026: patch 0050 invalidates only the prelude, not the whole code cache (0BSD).
++ * Modified by libazahar-py, 2026: patch 0078 hands on the block probe's fields (0BSD).
+  */
+ 
+ #include "dynarmic/backend/arm64/a32_address_space.h"
+@@ -399,6 +400,10 @@
+ 
+         .wall_clock_cntpct = conf.wall_clock_cntpct,
+         .enable_cycle_counting = conf.enable_cycle_counting,
++        .lazpy_hot_state = conf.lazpy_hot_state, // libazahar-py (patch 0078)
++        .lazpy_hot_column = conf.lazpy_hot_column,
++        .lazpy_hot_tick = conf.lazpy_hot_tick,
++        .lazpy_hot_late = conf.lazpy_hot_late,
+ 
+         .always_little_endian = conf.always_little_endian,
+ 
+--- a/externals/dynarmic/src/dynarmic/backend/arm64/emit_arm64.h
++++ b/externals/dynarmic/src/dynarmic/backend/arm64/emit_arm64.h
+@@ -1,6 +1,7 @@
+ /* This file is part of the dynarmic project.
+  * Copyright (c) 2022 MerryMage
+  * SPDX-License-Identifier: 0BSD
++ * Modified by libazahar-py, 2026: patch 0078 adds the block probe's EmitConfig fields (0BSD).
+  */
+ 
+ #pragma once
+@@ -141,6 +142,12 @@
+     bool wall_clock_cntpct;
+     bool enable_cycle_counting;
+ 
++    // libazahar-py (patch 0078): the block probe (A32 only); the UserConfig says what these are
++    void* lazpy_hot_state = nullptr;
++    std::uint32_t (*lazpy_hot_column)(std::uint32_t) = nullptr;
++    bool lazpy_hot_tick = false;
++    bool lazpy_hot_late = false;
++
+     // Endianness
+     bool always_little_endian;
+ 
+--- a/externals/dynarmic/src/dynarmic/backend/arm64/emit_arm64_a32.cpp
++++ b/externals/dynarmic/src/dynarmic/backend/arm64/emit_arm64_a32.cpp
+@@ -3,6 +3,7 @@
+  * SPDX-License-Identifier: 0BSD
+  * Modified by libazahar-py, 2026: patch 0020 does not sync the cycle counters around the pre-access snapshot callback (0BSD).
+  * Modified by libazahar-py, 2026: patch 0074 does the same around the hit counter (0BSD).
++ * Modified by libazahar-py, 2026: patch 0078 adds the block probe (LazpyHot) (0BSD).
+  */
+ 
+ #include <mcl/bit/bit_field.hpp>
+@@ -174,8 +175,10 @@
+ 
+     const A32::LocationDescriptor current_location{IR::LocationDescriptor{inst->GetArg(0).GetU64()}};
+ 
+-    code.LDAR(Xscratch0, Xhalt);
+-    code.TST(Xscratch0, static_cast<u32>(HaltReason::MemoryAbort));
++    // libazahar-py (patch 0078): the halt word is 32 bits wide and lies where the Jit's fields put it. The 64-bit
++    // load it was read with faults unless that is a multiple of 8, which the fields this patch adds can undo.
++    code.LDAR(Wscratch0, Xhalt);
++    code.TST(Wscratch0, static_cast<u32>(HaltReason::MemoryAbort));
+     code.B(EQ, end);
+     EmitSetUpperLocationDescriptor(code, ctx, current_location, ctx.block.Location());
+     code.MOV(Wscratch0, current_location.PC());
+@@ -615,6 +618,43 @@
+ template<>
+ void EmitIR<IR::Opcode::A32ExceptionRaised>(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Inst* inst) {
+     auto args = ctx.reg_alloc.GetArgumentInfo(inst);
++    // libazahar-py (patch 0078): the block probe, in place, before anything is spilled for a call: it uses the
++    // three scratch registers only. What the call has used since the probe before is added to the counter of the
++    // block before; then the counter of this block is the current one. The cycle counters are only read, and no
++    // instruction here sets a flag.
++    if (args[1].GetImmediateU64() == static_cast<u64>(A32::Exception::LazpyHot)) {
++        const u64 column = ctx.conf.lazpy_hot_column(args[0].GetImmediateU32());
++        const u64 state = reinterpret_cast<u64>(ctx.conf.lazpy_hot_state);
++        const auto next = [&] {
++            code.MOV(Xscratch0, state);
++            code.LDR(Xscratch1, Xscratch0, 16);
++            code.MOV(Xscratch2, column * 8);
++            code.ADD(Xscratch1, Xscratch1, Xscratch2);
++            code.STR(Xscratch1, Xscratch0, 0);
++        };
++        code.MOV(Xscratch0, state);
++        code.LDR(Xscratch1, SP, offsetof(StackLayout, cycles_to_run));
++        code.SUB(Xscratch1, Xscratch1, Xticks);
++        code.LDR(Xscratch2, Xscratch0, 8);
++        code.STR(Xscratch1, Xscratch0, 8);
++        code.SUB(Xscratch1, Xscratch1, Xscratch2);
++        code.LDR(Xscratch2, Xscratch0, 0);
++        if (ctx.conf.lazpy_hot_late) {
++            next();
++            code.MOV(Xscratch0, state);
++            code.LDR(Xscratch2, Xscratch0, 0);
++        }
++        code.LDR(Xscratch0, Xscratch2, 0);
++        code.ADD(Xscratch0, Xscratch0, Xscratch1);
++        code.STR(Xscratch0, Xscratch2, 0);
++        if (!ctx.conf.lazpy_hot_late) {
++            next();
++        }
++        if (ctx.conf.lazpy_hot_tick) {
++            code.SUB(Xticks, Xticks, 1);
++        }
++        return;
++    }
+     ctx.reg_alloc.PrepareForCall();
+ 
+     // libazahar-py (patch 0020): the pre-access snapshot callback does not sync the cycle counters; a tight loop of
+--- a/externals/dynarmic/src/dynarmic/backend/x64/a32_emit_x64.cpp
++++ b/externals/dynarmic/src/dynarmic/backend/x64/a32_emit_x64.cpp
+@@ -3,6 +3,7 @@
+  * SPDX-License-Identifier: 0BSD
+  * Modified by libazahar-py, 2026: patch 0020 does not sync the cycle counters around the pre-access snapshot callback (0BSD).
+  * Modified by libazahar-py, 2026: patch 0074: the same around the hit counter; the condition check follows lazpy_front (0BSD).
++ * Modified by libazahar-py, 2026: patch 0078 adds the block probe (LazpyHot) (0BSD).
+  */
+ 
+ #include "dynarmic/backend/x64/a32_emit_x64.h"
+@@ -771,6 +772,39 @@
+ }
+ 
+ void A32EmitX64::EmitA32ExceptionRaised(A32EmitContext& ctx, IR::Inst* inst) {
++    // libazahar-py (patch 0078): the block probe, in place. What the call has used since the probe before is added
++    // to the counter of the block before; then the counter of this block is the current one. The cycle counters
++    // are only read. MXCSR stays; host flags hold nothing at a block's start.
++    if (inst->GetArg(1).GetImmediateAsU64() == static_cast<u64>(A32::Exception::LazpyHot)) {
++        const Xbyak::Reg64 state = ctx.reg_alloc.ScratchGpr();
++        const Xbyak::Reg64 a = ctx.reg_alloc.ScratchGpr();
++        const Xbyak::Reg64 b = ctx.reg_alloc.ScratchGpr();
++        const u32 column = conf.lazpy_hot_column(inst->GetArg(0).GetImmediateAsU64());
++        code.mov(state, reinterpret_cast<u64>(conf.lazpy_hot_state));
++        code.mov(a, qword[rsp + ABI_SHADOW_SPACE + offsetof(StackLayout, cycles_to_run)]);
++        code.sub(a, qword[rsp + ABI_SHADOW_SPACE + offsetof(StackLayout, cycles_remaining)]);
++        code.mov(b, a);
++        code.sub(b, qword[state + 8]);
++        code.mov(qword[state + 8], a);
++        const auto next = [&] {
++            code.mov(a, qword[state + 16]);
++            code.add(a, column * 8);
++            code.mov(qword[state], a);
++        };
++        if (conf.lazpy_hot_late) {
++            next();
++        }
++        code.mov(a, qword[state]);
++        code.add(qword[a], b);
++        if (!conf.lazpy_hot_late) {
++            next();
++        }
++        if (conf.lazpy_hot_tick) {
++            code.sub(qword[rsp + ABI_SHADOW_SPACE + offsetof(StackLayout, cycles_remaining)], 1);
++        }
++        ctx.reg_alloc.EndOfAllocScope();
++        return;
++    }
+     code.SwitchMxcsrOnExit();
+ 
+     ctx.reg_alloc.HostCall(nullptr);
+--- a/externals/dynarmic/src/dynarmic/frontend/A32/translate/impl/a32_translate_impl.cpp
++++ b/externals/dynarmic/src/dynarmic/frontend/A32/translate/impl/a32_translate_impl.cpp
+@@ -4,6 +4,7 @@
+  * Modified by libazahar-py, 2026: patch 0020 adds LazpyEmitBreakpoint and LazpyEmitPreAccess at the end of the file (0BSD).
+  * Modified by libazahar-py, 2026: patch 0043 adds LazpyBlockStart at the end of the file (0BSD).
+  * Modified by libazahar-py, 2026: patch 0074 adds LazpyEmitCount at the end of the file (0BSD).
++ * Modified by libazahar-py, 2026: patch 0078 adds LazpyEmitHot before it (0BSD).
+  */
+ 
+ #include "dynarmic/frontend/A32/translate/impl/a32_translate_impl.h"
+@@ -153,6 +154,21 @@
+ }
+ }  // namespace Dynarmic::A32
+ 
++// libazahar-py (patch 0078): a probe at the block's start, after what a counted breakpoint and the exact watch put
++// there. It counts itself into lazpy_front, or a conditional first instruction would end the block where it starts,
++// for ever; so it runs whether the condition passes or not.
++namespace Dynarmic::A32 {
++void LazpyEmitHot(IREmitter& ir, bool count_front) {
++    if (ir.current_location.SingleStepping()) {
++        return;
++    }
++    ir.ExceptionRaised(Exception::LazpyHot);
++    if (count_front) {
++        ir.block.lazpy_front = ir.block.size();
++    }
++}
++}  // namespace Dynarmic::A32
++
+ // libazahar-py (patch 0043): the guest address of the first instruction of the block that is being translated.
+ namespace Dynarmic::A32 {
+ std::uint32_t LazpyBlockStart(const IREmitter& ir) {
+--- a/externals/dynarmic/src/dynarmic/interface/A32/config.h
++++ b/externals/dynarmic/src/dynarmic/interface/A32/config.h
+@@ -3,6 +3,7 @@
+  * SPDX-License-Identifier: 0BSD
+  * Modified by libazahar-py, 2026: patch 0020 adds Exception::LazpyBreakpoint and Exception::LazpyPreAccess (0BSD).
+  * Modified by libazahar-py, 2026: patch 0074 adds Exception::LazpyCount (0BSD).
++ * Modified by libazahar-py, 2026: patch 0078 adds Exception::LazpyHot and the UserConfig fields of the block probe (0BSD).
+  */
+ 
+ #pragma once
+@@ -67,6 +68,8 @@
+     LazpyPreAccessExt,
+     /// libazahar-py (patch 0074): a listed pc while the debugger counts hits; does not end the block, no cycle sync.
+     LazpyCount,
++    /// libazahar-py: a block starts (time by function). Emitted in place: no call, no end of the block, no clock moved.
++    LazpyHot,
+ };
+ 
+ /// These function pointers may be inserted into compiled code.
+@@ -133,6 +136,12 @@
+ 
+ struct UserConfig {
+     UserCallbacks* callbacks;
++    // libazahar-py (patch 0078): the block probe. `lazpy_hot_state` is {u64* cur; u64 last; u64* base} of this
++    // processor core; `lazpy_hot_column` gives a block address its counter in the arrays `base` points at.
++    void* lazpy_hot_state = nullptr;
++    std::uint32_t (*lazpy_hot_column)(std::uint32_t) = nullptr;
++    bool lazpy_hot_tick = false; // for planted faults only
++    bool lazpy_hot_late = false;
+ 
+     size_t processor_id = 0;
+     ExclusiveMonitor* global_monitor = nullptr;
+--- a/src/citra_libretro/lazpy/hooks.cpp
++++ b/src/citra_libretro/lazpy/hooks.cpp
+@@ -1,9 +1,11 @@
+ // Copyright 2026 libazahar-py
+ // Licensed under GPLv2 or any later version
+ // Modified by libazahar-py, 2026: new file (patch 0026). The shared hooks and the Application slot.
++// Modified by libazahar-py, 2026: patch 0078 (time by function hears of a load and a reset, for a planted fault only).
+ 
+ #include <memory>
+ #include "citra_libretro/lazpy/hooks.h"
++#include "citra_libretro/lazpy/hot.h"
+ #include "core/core.h"
+ #include "core/hle/service/apt/applet_manager.h"
+ #include "core/hle/service/apt/apt.h"
+@@ -27,6 +29,7 @@
+ void (*gpu_words)(uint32_t words) = nullptr; // patch 0075
+ 
+ void Reloaded(Reload why) {
++    Hot::Reloaded(); // patch 0078
+     if (calls_reload) {
+         calls_reload(why);
+     }
+--- /dev/null
++++ b/src/citra_libretro/lazpy/hot.cpp
+@@ -0,0 +1,348 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0078). Exports: lazpy_hot, lazpy_hot_read
++//
++// Time by function: every guest tick that translated code hands to the clock, booked to the block of code and the
++// thread that used it. When a block is translated its address gets a column, a number that is a constant in the code
++// emitted for it. Each guest thread has, for each processor core it ran on, one array of counters indexed by column.
++// A probe at the start of each block, emitted in place (no call, no lookup), adds what the current call into
++// translated code has used since the probe before to the counter of the block before, and makes this block's counter
++// the current one. What is left when the ticks are handed over goes to the current counter. So the sum of all rows is
++// the sum of all ticks handed over, to the tick. A clock that is not at 100 % takes fewer or more ticks off the slice
++// than the code used (Timing::Timer::AddTicks): the rows and the total are booked as the clock took them, the counters
++// being folded at the old scale each time the scale changes (Clock). The rows are then whole to a tick for each row.
++// The ticks a system call costs are handed to the clock without translated code (Outside): they are in the total and
++// in no row. The probes only read the cycle counters: nothing they do moves the
++// clock, and nothing here is part of a save state. A load and a reset leave the counts and the switch as they are.
++//
++// There are 262,144 columns. An address beyond them shares the last one, whose row says block 0xFFFFFFFF; the sum
++// stays exact. An array is 2 MiB of address space, and memory is used only for the pages that are written.
++//
++// lazpy_hot(op): 0 off (the rows stay), 1 on, 2 forget the rows and the total, 3 hold (book nothing; the host runs
++// frames again that are counted already), 4 end the hold. On and off drop the code translated so far; with it off no
++// block has a probe. Call only between frames. Codes: 0 ok, -3 an unknown op, -4 the core runs the interpreter.
++//
++// lazpy_hot_read(first, rows, row_size, max, info): writes rows `first` .. `first + max - 1` of those there are, one
++// every `row_size` bytes, thread by thread in the order in which each first ran and, in one thread, in the order in
++// which the blocks were first translated (a counter that is zero has no row); returns how many it wrote, or -3 for a
++// row size below 24 or no `rows` with a `max` above 0. `info`, when not null, gets the total and the number of rows.
++// The total is never below the sum of the rows by less than the rounding: what is above it is in no row.
++
++#include <cmath>
++#include <cstddef>
++#include <cstdint>
++#include <cstdlib>
++#include <cstring>
++#include <new>
++#include <unordered_map>
++#include <vector>
++
++#include "citra_libretro/lazpy/fault.h"
++#include "citra_libretro/lazpy/hot.h"
++#include "common/settings.h"
++#include "core/arm/arm_interface.h"
++#include "core/core.h"
++
++namespace LazPy::Hot {
++
++bool counting = LAZPY_FAULT(hot_always); // false in a released core: the fault is compiled out
++bool held = false;
++
++namespace {
++
++constexpr std::uint32_t MaxCores = 4;
++constexpr std::uint32_t Columns = 1 << 18;
++constexpr std::uint32_t Overflow = Columns - 1; // the column of every address beyond the others
++
++struct Row {
++    std::uint32_t block;  // the address of the block's first instruction
++    std::uint32_t thread; // the guest thread's id
++    std::uint32_t core;   // the processor core
++    std::uint32_t zero;
++    std::uint64_t ticks;
++};
++static_assert(sizeof(Row) == 24, "a row is 24 bytes");
++
++struct Info {
++    std::uint64_t total; // all ticks handed over while counting
++    std::uint64_t rows;
++    std::uint32_t on;
++    std::uint32_t held;
++};
++static_assert(sizeof(Info) == 24, "the info is 24 bytes");
++
++// What the emitted code reads and writes, one for each processor core, at an address that never changes.
++struct Emitted {
++    std::uint64_t* cur;  // the counter of the block that runs now
++    std::uint64_t last;  // what the current call had used at its last probe
++    std::uint64_t* base; // the counters of the thread that runs, by column
++};
++static_assert(offsetof(Emitted, cur) == 0 && offsetof(Emitted, last) == 8 && offsetof(Emitted, base) == 16,
++              "the probe knows these offsets");
++
++struct Table {
++    std::uint32_t thread;
++    std::uint32_t core;
++    std::uint64_t* counts; // Columns of them; never moved while they exist
++    double* given;         // what the counts of earlier clock scales came to; null while the scale never changed
++};
++
++Emitted emitted[MaxCores];
++std::vector<Table> tables; // in the order in which each was made
++std::unordered_map<std::uint64_t, std::size_t> table_of; // core << 32 | thread -> tables
++std::vector<std::uint32_t> blocks;                       // column -> address
++std::unordered_map<std::uint32_t, std::uint32_t> columns; // address -> column
++std::vector<Row> rows; // made from the tables when they are read
++bool stale = false;    // `rows` is behind the tables
++std::uint64_t total = 0;
++double scale = 1.0; // the clock's scale for what the counters hold
++
++// What AddTicks takes off the slice for `ticks`.
++std::uint64_t Scaled(std::uint64_t ticks) {
++    if (scale == 1.0 || LAZPY_FAULT(hot_unscaled)) {
++        return ticks;
++    }
++    const auto scaled = static_cast<std::uint64_t>(static_cast<double>(ticks) * scale);
++    return scaled == 0 && ticks > 0 ? 1 : scaled;
++}
++
++// Every column that can hold a count, the shared last one too.
++template <typename Each>
++void EachColumn(Each each) {
++    for (std::size_t column = 0; column < blocks.size(); column++) {
++        each(column, blocks[column]);
++    }
++    each(static_cast<std::size_t>(Overflow), 0xFFFFFFFF);
++}
++
++// The counters at the old scale go to `given`, and the counters start again.
++void Fold(Table& table) {
++    if (table.given == nullptr) {
++        table.given = static_cast<double*>(std::calloc(Columns, sizeof(double)));
++        if (table.given == nullptr) {
++            return; // no memory: these counts will be read at the new scale
++        }
++    }
++    EachColumn([&](std::size_t column, std::uint32_t) {
++        if (table.counts[column] != 0) {
++            table.given[column] += static_cast<double>(table.counts[column]) * scale;
++            table.counts[column] = 0;
++        }
++    });
++}
++
++// Where the probes write when nothing is booked: the code emitted for them has no branch.
++std::uint64_t* Scrap() {
++    static std::uint64_t* const scrap = [] {
++        auto* p = static_cast<std::uint64_t*>(std::calloc(Columns, sizeof(std::uint64_t)));
++        if (p == nullptr) {
++            throw std::bad_alloc{};
++        }
++        return p;
++    }();
++    return scrap;
++}
++
++void ToScrap() {
++    for (Emitted& e : emitted) {
++        e.base = Scrap();
++        e.cur = Scrap();
++        e.last = 0;
++    }
++}
++
++std::uint64_t* Counts(std::uint32_t core, std::uint32_t thread) {
++    const std::uint64_t key = (static_cast<std::uint64_t>(core) << 32) | thread;
++    const auto found = table_of.find(key);
++    if (found != table_of.end()) {
++        return tables[found->second].counts;
++    }
++    auto* counts = static_cast<std::uint64_t*>(std::calloc(Columns, sizeof(std::uint64_t)));
++    if (counts == nullptr) {
++        return Scrap(); // no memory: these ticks are in the total and in no row
++    }
++    table_of.emplace(key, tables.size());
++    tables.push_back({thread, core, counts, nullptr});
++    return counts;
++}
++
++// The columns stay while code that holds their numbers may exist.
++void Forget() {
++    ToScrap();
++    for (Table& table : tables) {
++        std::free(table.counts);
++        std::free(table.given);
++    }
++    tables.clear();
++    table_of.clear();
++    if (!counting) {
++        blocks.clear();
++        columns.clear();
++    }
++    rows.clear();
++    stale = false;
++    total = 0;
++}
++
++void MakeRows() {
++    rows.clear();
++    for (const Table& table : tables) {
++        EachColumn([&](std::size_t column, std::uint32_t block) {
++            std::uint64_t ticks = table.counts[column];
++            if (table.given != nullptr || scale != 1.0) {
++                const double before = table.given != nullptr ? table.given[column] : 0.0;
++                const double now = LAZPY_FAULT(hot_unscaled) ? 1.0 : scale;
++                ticks = static_cast<std::uint64_t>(std::llround(before + static_cast<double>(ticks) * now));
++            }
++            if (ticks != 0) {
++                rows.push_back({block, table.thread, table.core, 0, ticks});
++            }
++        });
++    }
++    stale = false;
++}
++
++void DropTranslatedCode() {
++    Core::System& system = Core::System::GetInstance();
++    if (!system.IsPoweredOn()) {
++        return; // nothing is translated yet
++    }
++    for (std::uint32_t i = 0; i < system.GetNumCores(); i++) {
++        system.GetCore(i).ClearInstructionCache();
++    }
++}
++
++} // namespace
++
++void* State(std::uint32_t core) {
++    static const bool ready = (ToScrap(), true);
++    (void)ready;
++    return &emitted[core < MaxCores ? core : 0];
++}
++
++std::uint32_t Column(std::uint32_t pc) {
++    const auto found = columns.find(pc);
++    if (found != columns.end()) {
++        return found->second;
++    }
++    if (blocks.size() >= Overflow) {
++        return Overflow;
++    }
++    const auto column = static_cast<std::uint32_t>(blocks.size());
++    blocks.push_back(pc);
++    columns.emplace(pc, column);
++    return column;
++}
++
++void BookSlice(std::uint32_t core, std::uint32_t thread, std::uint32_t pc) {
++    if (core >= MaxCores) {
++        return;
++    }
++    Emitted& e = emitted[core];
++    e.base = Counts(core, thread);
++    e.cur = e.base + (e.base == Scrap() ? 0 : Column(pc));
++    e.last = 0;
++}
++
++void BookTicks(std::uint32_t core, std::uint64_t ticks) {
++    if (core >= MaxCores) {
++        return;
++    }
++    Emitted& e = emitted[core];
++    total += Scaled(ticks);
++    *e.cur += ticks - e.last;
++    if (!LAZPY_FAULT(hot_seen)) {
++        e.last = 0;
++    }
++    stale = true;
++}
++
++void BookOutside(std::uint64_t ticks) {
++    total += Scaled(ticks);
++    stale = true;
++}
++
++void Clock(double to) {
++    if (to == scale) {
++        return;
++    }
++    if (!LAZPY_FAULT(hot_unscaled)) {
++        for (Table& table : tables) {
++            Fold(table);
++        }
++    }
++    scale = to;
++    stale = true;
++}
++
++void Reloaded() {
++    if (LAZPY_FAULT(hot_forget)) {
++        Forget();
++    }
++}
++
++} // namespace LazPy::Hot
++
++extern "C" int lazpy_hot(int op) {
++    namespace Hot = LazPy::Hot;
++    try {
++        switch (op) {
++        case 0:
++        case 1: {
++            if (op == 1 && !Settings::values.use_cpu_jit.GetValue()) {
++                return -4;
++            }
++            const bool on = op == 1 || LAZPY_FAULT(hot_always);
++            if (Hot::counting == on) {
++                return 0;
++            }
++            Hot::ToScrap();
++            Hot::counting = on;
++            Hot::DropTranslatedCode();
++            return 0;
++        }
++        case 2:
++            Hot::Forget();
++            return 0;
++        case 3:
++            Hot::held = !LAZPY_FAULT(hot_hold);
++            if (Hot::held) {
++                Hot::ToScrap();
++            }
++            return 0;
++        case 4:
++            Hot::held = false;
++            return 0;
++        default:
++            return -3;
++        }
++    } catch (...) {
++        Hot::counting = false;
++        return -1;
++    }
++}
++
++extern "C" int lazpy_hot_read(uint64_t first, void* out, uint32_t row_size, uint32_t max, void* info) {
++    namespace Hot = LazPy::Hot;
++    if (row_size < sizeof(Hot::Row) || (out == nullptr && max != 0) || max > INT32_MAX) {
++        return -3;
++    }
++    if (Hot::stale) {
++        try {
++            Hot::MakeRows();
++        } catch (...) {
++            return -1;
++        }
++    }
++    const std::uint64_t count = Hot::rows.size();
++    if (info != nullptr) {
++        const Hot::Info i{Hot::total, count, Hot::counting ? 1u : 0u, Hot::held ? 1u : 0u};
++        std::memcpy(info, &i, sizeof(i));
++    }
++    std::uint32_t written = 0;
++    auto* to = static_cast<unsigned char*>(out);
++    for (std::uint64_t n = first; n < count && written < max; ++n, ++written) {
++        std::memcpy(to + static_cast<std::size_t>(written) * row_size, &Hot::rows[n], sizeof(Hot::Row));
++    }
++    return static_cast<int>(written);
++}
+--- /dev/null
++++ b/src/citra_libretro/lazpy/hot.h
+@@ -0,0 +1,43 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0078). Time by function; hot.cpp says how.
++
++#pragma once
++
++#include <cstdint>
++
++#include "citra_libretro/lazpy/fault.h"
++
++namespace LazPy::Hot {
++
++extern bool counting; // on: blocks translated from now on get a probe, and ticks are booked
++extern bool held;     // nothing is booked (the host runs frames again that are already counted)
++
++void* State(std::uint32_t core);     // what the probe of this core reads and writes; the address never changes
++std::uint32_t Column(std::uint32_t pc); // the counter of the block at `pc`, asked while it is translated
++void BookSlice(std::uint32_t core, std::uint32_t thread, std::uint32_t pc);
++void BookTicks(std::uint32_t core, std::uint64_t ticks);
++void BookOutside(std::uint64_t ticks);
++void Clock(double scale); // the clock takes `scale` ticks off a slice for each tick used
++void Reloaded(); // a load or a reset: the counts go on
++
++// A thread starts to run on `core` at `pc`.
++inline void SliceStart(std::uint32_t core, std::uint32_t thread, std::uint32_t pc) {
++    if (counting && !held) {
++        BookSlice(core, thread, pc);
++    }
++}
++// Every argument of AddTicks.
++inline void Ticks(std::uint32_t core, std::uint64_t ticks) {
++    if (counting && !held) {
++        BookTicks(core, ticks);
++    }
++}
++// Ticks a system call costs: handed to the clock with no translated code behind them.
++inline void Outside(std::uint64_t ticks) {
++    if (counting && !held && !LAZPY_FAULT(hot_no_outside)) {
++        BookOutside(ticks);
++    }
++}
++
++} // namespace LazPy::Hot
+--- a/src/core/arm/dynarmic/arm_dynarmic.cpp
++++ b/src/core/arm/dynarmic/arm_dynarmic.cpp
+@@ -6,6 +6,8 @@
+ // Modified by libazahar-py, 2026: patch 0043 (marks the start of each translated block). Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patches 0056, 0057), 2026.
+ // Modified by libazahar-py (patch 0069), 2026: with citra_lazpy_cpu_times, waits are charged. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: patch 0078: with time by function on, a probe at each block's start and every tick handed over is told.
++// Licensed GPLv2 or later, as this file.
+ 
+ #include <csignal>
+ #include <cstring>
+@@ -32,6 +34,7 @@
+ #include "citra_libretro/lazpy/cover.h"
+ #include "citra_libretro/lazpy/fault.h"
+ #include "citra_libretro/lazpy/hooks.h"
++#include "citra_libretro/lazpy/hot.h"
+ #include "citra_libretro/lazpy_debug.h"
+ #include "core/hle/kernel/thread.h"
+ namespace Dynarmic::A32 {
+@@ -39,6 +42,7 @@
+ bool LazpyEmitBreakpoint(IREmitter& ir, std::uint32_t pc);
+ void LazpyEmitPreAccess(IREmitter& ir, int kind, bool arm_conditional);
+ std::uint32_t LazpyBlockStart(const IREmitter& ir);
++void LazpyEmitHot(IREmitter& ir, bool count_front); // patch 0078
+ bool LazpyEmitCount(IREmitter& ir, std::uint32_t probe, bool arm_conditional); // patch 0074
+ } // namespace Dynarmic::A32
+ 
+@@ -95,6 +99,10 @@
+             }
+             // always called: it also clears a pending snapshot left from the instruction before
+             Dynarmic::A32::LazpyEmitPreAccess(ir, kind, arm_conditional);
++        }
++        // libazahar-py (patch 0078): last, so that what stands before it at a block's start stays in front
++        if (LazPy::Hot::counting && pc == Dynarmic::A32::LazpyBlockStart(ir)) {
++            Dynarmic::A32::LazpyEmitHot(ir, !LAZPY_FAULT(hot_front));
+         }
+         return true;
+     }
+@@ -297,6 +305,7 @@
+     }
+ 
+     void AddTicks(std::uint64_t ticks) override {
++        LazPy::Hot::Ticks(parent.GetID(), ticks); // libazahar-py (patch 0078)
+         parent.GetTimer().AddTicks(ticks);
+     }
+     std::uint64_t GetTicksRemaining() override {
+@@ -573,6 +582,10 @@
+     // libazahar-py (patch 0020): with citra_lazpy_exact_watch on, a halt request after a data access stops the JIT at
+     // that instruction (a watch stop with pc_exact = 1). Off: code generation is unchanged.
+     config.check_halt_on_memory_access = Core::LazDbg::g_exact_watch;
++    config.lazpy_hot_state = LazPy::Hot::State(GetID()); // libazahar-py (patch 0078)
++    config.lazpy_hot_column = &LazPy::Hot::Column;
++    config.lazpy_hot_tick = LAZPY_FAULT(hot_tick);
++    config.lazpy_hot_late = LAZPY_FAULT(hot_late);
+ 
+     // Multi-process state
+     config.processor_id = GetID();
+--- a/src/core/core.cpp
++++ b/src/core/core.cpp
+@@ -6,6 +6,7 @@
+ // Modified by libazahar-py, 2026: patch 0039 (the call log is told of an app restart). Licensed GPLv3 or later, as this file.
+ // Modified by libazahar-py, 2026: patch 0045 (the 804 MHz mode). Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py, 2026: patch 0046 (a processor core that the console does not have). Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: patch 0078 (time by function is told where a thread starts to run). Licensed GPLv3 or later, as this file.
+ // Modified by libazahar-py (patch 0056), 2026.
+ // Modified by libazahar-py (patch 0061), 2026: a fault switch for the test of a state saved inside a wait. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0070), 2026: a fault switch for the test of a state saved inside a draw. Licensed GPLv2 or later, as this file.
+@@ -32,6 +33,7 @@
+ #include "core/cheats/cheats.h"
+ #include "citra_libretro/lazpy/fault.h"
+ #include "citra_libretro/lazpy/hooks.h"
++#include "citra_libretro/lazpy/hot.h"
+ #include "core/core.h"
+ #include "core/core_timing.h"
+ #include "core/dumping/backend.h"
+@@ -103,6 +105,9 @@
+  * set, a single instruction otherwise, or a single instruction if a debugger asked to step it.
+  */
+ static void ExecuteCore(ARM_Interface& core, Kernel::Thread* thread, bool tight_loop) {
++    if (LazPy::Hot::counting) [[unlikely]] { // libazahar-py (patch 0078)
++        LazPy::Hot::SliceStart(core.GetID(), thread->GetThreadId(), core.GetPC());
++    }
+     if (LazDbg::g.step_thread != nullptr && thread == LazDbg::g.step_thread) [[unlikely]] {
+         // libazahar-py (patch 0020): lazpy_step single-steps this thread; the hook is skipped, timing runs as upstream.
+         const auto thread_ref = Kernel::SharedFrom(thread);
+--- a/src/core/core_timing.cpp
++++ b/src/core/core_timing.cpp
+@@ -5,10 +5,12 @@
+ // Modified by libazahar-py, 2026: patch 0044 (busy ticks). Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py, 2026: patch 0045 (a scaled tick count is never none). Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0070), 2026: Timing::LatestEventTime. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: patch 0078 (time by function follows the clock's scale). Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <random>
+ #include <tuple>
++#include "citra_libretro/lazpy/hot.h"
+ #include "common/assert.h"
+ #include "common/logging/log.h"
+ #include "common/settings.h"
+@@ -51,6 +53,7 @@
+     for (auto& timer : timers) {
+         timer->cpu_clock_scale = 100.0 / cpu_clock_percentage;
+     }
++    LazPy::Hot::Clock(100.0 / cpu_clock_percentage); // libazahar-py (patch 0078)
+ }
+ 
+ TimingEventType* Timing::RegisterEvent(const std::string& name, TimedCallback callback) {
+--- a/src/core/hle/kernel/svc.cpp
++++ b/src/core/hle/kernel/svc.cpp
+@@ -9,11 +9,13 @@
+ // Modified by libazahar-py (patch 0060), 2026: what the clock call answers. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0066), 2026: the L2 cache answer at parameter 2. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0067), 2026: the ticks of four calls. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: patch 0078 (a system call's ticks are counted by hot). Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <array>
+ #include <chrono>
+ #include <fmt/format.h>
++#include "citra_libretro/lazpy/hot.h"
+ #include "common/archives.h"
+ #include "common/logging/log.h"
+ #include "common/microprofile.h"
+@@ -2528,7 +2530,9 @@
+     LOG_TRACE(Kernel_SVC, "calling {}", info->name);
+     if (info) {
+         if (info->func) {
+-            system.GetRunningCore().GetTimer().AddTicks(CallTicks(immediate, info->cycles));
++            const auto ticks = CallTicks(immediate, info->cycles);
++            system.GetRunningCore().GetTimer().AddTicks(ticks);
++            LazPy::Hot::Outside(ticks); // libazahar-py (patch 0078)
+             const auto before = LazPy::svc_before; // the call log; null while it is off
+             if (before) {
+                 before(immediate);
+--- a/src/core/hle/kernel/address_arbiter.cpp
++++ b/src/core/hle/kernel/address_arbiter.cpp
+@@ -3,12 +3,14 @@
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py (patch 0064), 2026: a timed wait that is woken succeeds. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0071), 2026: the same answer with citra_lazpy_draw_times. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: patch 0078 (a system call's ticks are counted by hot). Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <boost/serialization/base_object.hpp>
+ #include <boost/serialization/shared_ptr.hpp>
+ #include <boost/serialization/string.hpp>
+ #include <boost/serialization/vector.hpp>
++#include "citra_libretro/lazpy/hot.h"
+ #include "citra_libretro/lazpy/hooks.h"
+ #include "common/archives.h"
+ #include "common/common_types.h"
+@@ -152,6 +154,7 @@
+         // TODO: Revisit this when scheduler is rewritten and adjust if there isn't a problem there.
+         if (num_threads == 0 && thread->current_priority >= 49) {
+             kernel.current_cpu->GetTimer().AddTicks(1614u);
++            LazPy::Hot::Outside(1614u); // libazahar-py (patch 0078)
+         }
+         break;
+     }

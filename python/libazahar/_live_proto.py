@@ -24,6 +24,9 @@ Protocol 13: the ``symbols``, ``where``, ``poke``, ``inject`` and ``reboot`` ops
 ``installed`` keys of session.json (``live start --keep --installed``).
 Protocol 14: the ``speedup``, ``strict`` and ``times`` keys of session.json (``live start --speedup --strict
 --times``).
+Protocol 15: the ``past`` key of session.json (``live start --past``) and the ``past`` op.
+Protocol 17: the ``answer:TEXT``, ``keyboard`` and ``sd-fault`` keys of ``set``, the ``keyboard`` op, and ``last``,
+``cont`` and ``step`` of the ``past`` op (16 is taken).
 """
 from __future__ import annotations
 
@@ -32,12 +35,13 @@ from pathlib import Path
 from typing import Any, Dict
 
 from ._appfile import _SYSTEM_FILES
+from ._model import TIMES, times_key
 from .errors import ArgumentError
 
 __all__ = ["LIVE_PROTOCOL", "SEARCH_SHOW", "session_protocol", "require", "restart_message", "CAMERA_DIR", "NFC_DIR",
            "copy_name", "folder_digest"]
 
-LIVE_PROTOCOL = 14
+LIVE_PROTOCOL = 17
 SEARCH_SHOW = 200            # the addresses a ``search`` reply lists; the holder keeps them all for ``narrow``
 CAMERA_DIR, NFC_DIR = "camera", "nfc"      # the session folder's copies of pictures and tag files; the recipe names them
 
@@ -48,9 +52,12 @@ def core_flags(text: str) -> str:
                        ("citra_lazpy_3dsx_memory", "--app-memory")):
         if word in text:                    # the core refused the option itself, before the program booted
             return f"{flag} needs core lazpy.10 or newer"
-    for word, flag in (("citra_lazpy_strict", "--strict"), ("citra_lazpy_sd_times", "--times sd")):
+    for word, flag in (("citra_lazpy_strict", "--strict"), (times_key("sd"), "--times sd")):
         if word in text:
             return f"{flag} needs core lazpy.11 or newer"
+    for name in TIMES:
+        if times_key(name) in text:
+            return f"--times {name} needs core lazpy.{14 if name == 'draw' else 12} or newer"
     for word, flag in (("home='hold'", "--home hold"), ("after_end='stay'", "--stay"), ("net=", "--net"),
                        ("app_memory=", "--app-memory")):
         text = text.replace(word, flag)

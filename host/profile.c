@@ -14,7 +14,7 @@ static void set_err(char *err, size_t cap, const char *msg)
 }
 
 /* strict UTF-8 (what Python's decoder accepts): no overlong form, no surrogate, nothing above U+10FFFF */
-static int utf8_ok(const unsigned char *s, size_t len)
+int azh__utf8_ok(const unsigned char *s, size_t len)
 {
     size_t i = 0;
 
@@ -84,7 +84,7 @@ int azh__profile_pair(const char *line, size_t len, char *key, size_t keycap, co
         set_err(err, cap, "byte order mark (the file must be UTF-8 without a BOM)");
         return AZH_E_ARG;
     }
-    if (!utf8_ok((const unsigned char *)line, len)) {
+    if (!azh__utf8_ok((const unsigned char *)line, len)) {
         set_err(err, cap, "not valid UTF-8");
         return AZH_E_ARG;
     }

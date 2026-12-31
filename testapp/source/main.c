@@ -9,9 +9,16 @@
 #include <string.h>
 
 #include "control.h"
+#include "cycles.h"
 #include "draw2d.h"
+#include "handover.h"
 #include "hooks.h"
+#include "hot.h"
+#include "kbds.h"
 #include "laz_limits.h"
+#include "origin.h"
+#include "pixels.h"
+#include "cmdwords.h"
 #include "record.h"
 #include "scene3d.h"
 #include "sdlog.h"
@@ -362,6 +369,9 @@ static void run_hooks(uint32_t f)
     if (g_ctl.load != 0) {
         hooks_load(g_ctl.load);
     }
+    if (g_ctl.hot != 0) {
+        hot_frame();
+    }
     if (g_irrst_on) {
         hook_irrst(f);
     }
@@ -371,12 +381,18 @@ static void run_hooks(uint32_t f)
     if ((g_ctl.home | g_ctl.bp | g_ctl.watch | g_ctl.sys) != 0) {
         hooks_frame(f, g_ctl.home, g_ctl.bp, g_ctl.watch);
     }
+    if ((g_ctl.origin | g_ctl.rewrite) != 0) {
+        origin_frame(f, g_ctl.origin, g_ctl.rewrite);
+    }
+    if (g_ctl.misses == f) {
+        origin_misses();
+    }
     if ((g_ctl.sys | g_ctl.sys_allow_at) != 0) {
         sys_frame(f, g_ctl.sys, g_ctl.sys_allow_at);
     }
 }
 
-// limits, core1, svcinfo, sdtime, wakes, gputime: measured once, before the frame loop and before the scene is set up.
+// limits, core1, svcinfo, sdtime, wakes, gputime, pixels, cycles, handover, cmdwords: measured once, before the frame loop and before the scene is set up.
 static void run_measurements(void)
 {
     if (g_ctl.limits) {
@@ -397,6 +413,18 @@ static void run_measurements(void)
     if (g_ctl.gputime) {
         gputime_run();
     }
+    if (g_ctl.cmdwords) {
+        cmdwords_run();
+    }
+    if (g_ctl.pixels) {
+        pixels_run();
+    }
+    if (g_ctl.cycles) {
+        cycles_run();
+    }
+    if (g_ctl.handover) {
+        handover_run();
+    }
 }
 
 static void main_loop(void)
@@ -411,9 +439,14 @@ static void main_loop(void)
         if (mode3d) {
             scene3d_begin();
         }
-        const uint32_t v = mode3d ? scene3d_vblank() : vblank_now();
+        // citro3d has the one VBlank callback while bigdraw draws
+        const uint32_t v = mode3d ? scene3d_vblank() : g_ctl.bigdraw != 0 ? C3D_FrameCounter(0) : vblank_now();
         if (g_ctl.kbd && f == g_ctl.boot_frames + 1u) {
             hook_kbd(f);
+        }
+        if (g_ctl.kbds != 0) {
+            char buf[LAZ_LOG_LINE_MAX];
+            put(buf, kbds_frame(f, g_ctl.kbds, buf, sizeof(buf)));
         }
         last = f;
         log_frame(f, v);
@@ -426,6 +459,8 @@ static void main_loop(void)
             if (g_ctl.mix == f) {
                 mix_frame();
             }
+        } else if (g_ctl.bigdraw != 0) {
+            bigdraw_frame();
         } else {
             draw_frame_2d(f);
         }
@@ -468,7 +503,15 @@ int main(void)
             if (g_ctl.mix != 0) {
                 mix_init();
             }
-            main_loop();
+            if (g_ctl.bigdraw != 0 && bigdraw_init(g_ctl.bigdraw) != 0) {
+                put_event("bigdraw init failed", 0, 0);
+                rc = 1;
+            } else {
+                main_loop();
+                if (g_ctl.bigdraw != 0) {
+                    bigdraw_exit();
+                }
+            }
             if (g_ctl.mix != 0) {
                 mix_exit();
             }

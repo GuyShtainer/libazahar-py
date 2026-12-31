@@ -54,3 +54,17 @@ test_p53_lib_w2_live.py::* => ^no LAN address
 # phase 54 (1.17.0)
 test_p54_strict.py::test_s3_an_installed_title_with_the_fast_mode => ^set LAZ_MAKEROM to makerom
 test_state_cores_live.py::test_p54_a_lazpy10_state_loads_on_lazpy11 => ^needs a lazpy\.10 state, which the repository does not hold
+test_state_cores_live.py::test_p55_a_lazpy11_state_loads_on_lazpy12 => ^needs a lazpy\.11 state, which the repository does not hold
+# phases 56 to 60 (1.19.0): a core built with fault switches, and older or in-between cores, are on the maintainer's machines only
+test_p56_e_pixels.py::* => ^not run: the core has no fault switches, and only such a core writes the count line
+test_p58_k_budget.py::* => ^not run: the core has no fault switches, and only such a core writes the count line
+test_p58_l_same.py::* => ^not run: LAZ_OLD_CORE is not set
+test_p57_core_live.py::test_b7_off_means_off => ^LAZ_OLD_CORE names no core to compare with$
+test_p60_core_live.py::test_c6_not_used_is_not_there => ^needs LAZ_P60_BASE, the core before these patches$
+test_p60_hot_live.py::test_c6_hot_not_used_is_not_there => ^needs LAZ_P60_PREHOT, the core before patch 0078$
+# phase 60: macOS's own memory fill
+test_state_set_live.py::* => ^MallocScribble is macOS's$
+test_p60_core_live.py::test_c7_an_old_state_on_the_new_core => ^needs LAZ_P60_OLD, a lazpy\.12 core$
+# phase 57: GitHub's machine has no devkitARM
+test_p57_gdb_live.py::* => ^no arm-none-eabi-gdb$
+test_p57_review_live.py::* => ^no arm-none-eabi-gdb$

@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define AZH_ABI_VERSION 15                      /* 14: which code ran and the busy ticks (core lazpy.9): azh_cover_watch, azh_cover_read, azh_busy; a state of the other console is refused before anything changes; 13: the call log and the draw list (core lazpy.7): azh_calls_watch, azh_draw_watch, azh_draw_list; 12: the system controls (core lazpy.6): azh_lid_*, azh_battery_*, azh_power_press, azh_voice_*, azh_tex_*, azh_read_phys, azh_slider, azh_steps, azh_cycles, azh_cheat_*; 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
+#define AZH_ABI_VERSION 18                      /* 18: scripted keyboard answers and SD card failures (core lazpy.15): azh_keyboard_*, azh_sd_fault*, AZH_STOP_KEYBOARD, azh_hot*; 17: drawing times with covered pixels (core lazpy.14); 16: counted debugger hits and numbered slices (core lazpy.13): azh_past_set, azh_past_read; 15: what the application does, HOME with the program held, the guest network, quiet crashes; 14: which code ran and the busy ticks (core lazpy.9): azh_cover_watch, azh_cover_read, azh_busy; a state of the other console is refused before anything changes; 13: the call log and the draw list (core lazpy.7): azh_calls_watch, azh_draw_watch, azh_draw_list; 12: the system controls (core lazpy.6): azh_lid_*, azh_battery_*, azh_power_press, azh_voice_*, azh_tex_*, azh_read_phys, azh_slider, azh_steps, azh_cycles, azh_cheat_*; 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
                                                    4: azh_threads (core lazpy.2) */
 #define AZH_STATE_META_ABI 3                    /* the abi= of a state's meta file: states did not change in 4 or 5 */
 
@@ -28,7 +28,8 @@ enum { AZH_STOP_FRAMES = 0, AZH_STOP_SD_TEXT = 1, AZH_STOP_DEBUG_TEXT = 2, AZH_S
        AZH_STOP_BREAKPOINT = 8 /* ABI 10: a listed breakpoint hit (core lazpy.4); the batch ends there, the frame may be open */,
        AZH_STOP_WATCHPOINT = 9 /* ABI 10: a watchpoint hit (core with lazpy_watch) */,
        AZH_STOP_THREAD_SWITCH = 10 /* ABI 10: a step ended because the stepped thread blocked or exited */,
-       AZH_STOP_APP_ENDED = 11, AZH_STOP_APP_CRASHED = 12 };     /* ABI 15: the program ended, or crashed */
+       AZH_STOP_APP_ENDED = 11, AZH_STOP_APP_CRASHED = 12,     /* ABI 15: the program ended, or crashed */
+       AZH_STOP_KEYBOARD = 13 };                               /* ABI 18: the software keyboard waits for an answer */
 enum { AZH_DBG_ADD = 1, AZH_DBG_DEL = 2, AZH_DBG_CLEAR = 3 };    /* ABI 10: the op of azh_break and azh_watch */
 enum { AZH_WATCH_READ = 1, AZH_WATCH_WRITE = 2, AZH_WATCH_RW = 3 };   /* ABI 10: the kind of azh_watch (a bit mask) */
 #define AZH_REGS_N 84                          /* ABI 10: r0-r15, cpsr, 64 VFP words, fpscr, fpexc, then word 83 = the tid the core read (0xFFFFFFFF from an older core) */
@@ -285,6 +286,55 @@ int azh_cheat_count(void);                      /* the count, or a negative code
 int azh_cheat_get(int32_t index, char *name, uint32_t max, int32_t *on);       /* name is cut to max, 0-terminated */
 int azh_cheat_set(int32_t index, int32_t on);   /* index 0..count-1; over 4095 is AZH_E_ARG */
 
+/* ABI 16, core lazpy.13 (patch 0074): counted hits, for backwards debugging. While counting is on, a hit of a listed
+ * breakpoint, of a watched range or (flag AZH_PAST_FAULTS) an unmapped load or store gets a number, 1 on, and the guest
+ * goes on; only hit number stop_hit stops the running azh_run. The CPU's run slices are numbered too, 0 on, and one of
+ * them can be given a smaller tick budget and stopped at its end. One instruction (or one system call) that touches
+ * several watched words is one hit. Needs the JIT and exact_watch. A state load or a reset turns counting off.
+ *
+ * azh_past_set: op AZH_PAST_OFF; AZH_PAST_START (all counters to zero, counting on); AZH_PAST_TARGET (new stop
+ * targets, counters kept; only while counting). stop_hit 0: no stop at a hit. stop_ticks 0: no slice stop; else slice
+ * number stop_slice gets at most that many ticks and the run stops when it ends. A block may run a little over, and a
+ * system call's ticks come in one step (thousands): a budget that falls inside them ends where the call ends. flags:
+ * AZH_PAST_FAULTS or 0. AZH_E_ARG for a bad op or flags (or AZH_PAST_TARGET while off), AZH_E_UNSUPPORTED without the
+ * JIT and exact_watch, AZH_E_ORDER with an unread stop, AZH_E_NEEDS_LAZPY_CORE on an older core.
+ *
+ * The stop: a hit ends azh_run with AZH_STOP_BREAKPOINT (a counted breakpoint) or AZH_STOP_WATCHPOINT (watch or
+ * unmapped access); a slice stop with AZH_STOP_BREAKPOINT at the next instruction, listed or not. azh_past_read says
+ * which. A stop at an exact breakpoint or access is before that instruction took effect: registers, and for a store the
+ * watched ranges, are as before it (words it stores outside them stay written); the next azh_run runs it once without counting it again. Not exact (a system
+ * call, LDREX/STREX): the instruction has run.
+ *
+ * azh_past_read: `out` holds max_rows rows of 64-bit words; *rows gets the rows written, or AZH_PAST_GONE when row
+ * `first` is older than the rows kept (the newest 1024 hits, 65536 slices).
+ *   AZH_PAST_STATUS (first ignored, 1 row of 12): 0 counting on, 1 unmapped accesses counted, 2 hits so far, 3 slices
+ *     begun, 4 number of the present (newest) slice, 5 its core, 6 its thread id, 7 its ticks so far, 8 why stopped
+ *     (0 not, 1 at hit stop_hit, 2 at the end of slice stop_slice), 9 stop_hit, 10 stop_slice, 11 stop_ticks.
+ *   AZH_PAST_HITS (from hit number `first`, 9 words): 0 number, 1 kind (1 breakpoint, 2 watched read, 3 watched write,
+ *     4 unmapped load, 5 unmapped store), 2 address (of the breakpoint or the access), 3 pc (of the instruction; not
+ *     exact in a system call), 4 thread id, 5 core, 6 flags (1 exact, 2 in a system call), 7 slice, 8 bytes accessed (0
+ *     for a breakpoint). One instruction is one hit for its reads and one for its writes: 2 and 8 then cover every
+ *     listed byte of it. A system call that writes apart is a hit for each part.
+ *     A stop inside an instruction comes at its first listed word; the rest is added when going on repeats it, also
+ *     after AZH_PAST_START, or AZH_PAST_OFF and a start again (the repeat is followed only while counting is on). With
+ *     `first` 0: the row of the last stop inside an instruction that was run again, with what the repeat reached so far
+ *     (0 rows: none). Its number is of the counting it stopped in. A load or a reset drops it.
+ *   AZH_PAST_SLICES (from slice number `first`, 4 words): 0 number, 1 thread id, 2 core, 3 ticks it ran (0 while it
+ *     runs). */
+#define AZH_PAST_OFF 0
+#define AZH_PAST_START 1
+#define AZH_PAST_TARGET 2
+#define AZH_PAST_FAULTS 1u
+#define AZH_PAST_STATUS 0u
+#define AZH_PAST_HITS 1u
+#define AZH_PAST_SLICES 2u
+#define AZH_PAST_STATUS_WORDS 12
+#define AZH_PAST_HIT_WORDS 9
+#define AZH_PAST_SLICE_WORDS 4
+#define AZH_PAST_GONE (-1)
+int azh_past_set(int32_t op, uint64_t stop_hit, uint64_t stop_slice, uint32_t stop_ticks, uint32_t flags);
+int azh_past_read(uint32_t what, uint64_t first, uint64_t *out, uint32_t max_rows, int32_t *rows);
+
 /* ABI 13: the call log and the draw list (core lazpy.7). This block is the one description of both: the core's exports
  * and hooks, the row layouts, the host's calls and the worker's operations. Both are off until asked for, only read
  * the guest, and change no state file. All values are little-endian, as the CPU writes them.
@@ -304,10 +354,13 @@ int azh_cheat_set(int32_t index, int32_t on);   /* index 0..count-1; over 4095 i
  *   int lazpy_draw_list(uint32_t *out, uint32_t row_words, uint32_t rows, uint32_t *dropped)
  *                                             the rows of the frame since the last lazpy_frame: the count copied,
  *                                             -1 not watching; *dropped = rows that found the list full
+ *   int lazpy_gpu_load(uint32_t *out, uint32_t words)        (lazpy.14) the load of the same frame: at most `words` of
+ *                                             AZH_GPU_LOAD_WORDS; the count written, -1 not watching, -3 bad arguments
+ * lazpy_draw_watch(3) counts the pixels of every draw too (lazpy.14); an older core takes 3 as 1.
  * Hooks (lazpy/hooks.h in patch 0026; a part sets its own pointers inside its watch export): calls_frame and
  * draws_frame (from lazpy_frame), calls_reload and draws_reload (Reload::Reset from retro_reset, Reload::State from
  * retro_unserialize: the core drops its binding, the host then watches again), svc_before / svc_after and
- * app_restarted (patch 0039 adds their call sites), draw_arrays, draw_immediate, gpu_fill, gpu_transfer (patch 0042).
+ * app_restarted (patch 0039 adds their call sites), draw_arrays, draw_immediate, gpu_fill, gpu_transfer (patch 0042), gpu_words (patch 0075).
  *
  * The ring (calls.ring, a file the host maps): azh_call_head, then AZH_CALL_ROWS azh_call_row, then AZH_CALL_THREADS
  * azh_call_thread. Python only reads the file. Row number n (from 0) lives at n % AZH_CALL_ROWS. Its writer stores
@@ -383,8 +436,20 @@ typedef struct {
     uint32_t blend_on, blend;                   /* 0 or 1; the blend function register */
     uint32_t tests, depth_func, alpha_func, stencil_func;   /* AZH_DRAW_TEST_* that are on, and their functions */
     uint32_t depth_addr, value, screen;         /* value of a fill; screen a copy feeds: 0 none, 1 top, 2 bottom */
-    uint32_t reserved[2];
+    uint32_t reserved[2];                       /* a draw while pixels are counted (lazpy.14): its pixels, low and high
+                                                   word, with AZH_DRAW_PIXELS in the high one and, for a draw that cannot
+                                                   be followed, AZH_DRAW_NOT_FOLLOWED; else both 0 */
 } azh_draw_row;                                 /* 128 bytes */
+#define AZH_DRAW_PIXELS 0x80000000u
+#define AZH_DRAW_NOT_FOLLOWED 0x40000000u
+
+/* The words of azh_gpu_load (lazpy.14): the load of one frame. Each pair is one number, low word first. */
+enum { AZH_LOAD_FRAME = 0, AZH_LOAD_LISTS = 2,  /* command lists read; a jump starts another */
+       AZH_LOAD_NOT_FOLLOWED = 3,               /* draws whose pixels are not known */
+       AZH_LOAD_WORDS = 4,                      /* words of the command lists that were read */
+       AZH_LOAD_PIXELS = 6,                     /* pixels filled, by the triangles' area */
+       AZH_LOAD_FLAGS = 8 };                    /* 1: the pixels are counted */
+#define AZH_GPU_LOAD_WORDS 9u
 
 #ifdef __cplusplus
 #define AZH_SIZE_IS(type, bytes) static_assert(sizeof(type) == (bytes), #type " layout")
@@ -400,11 +465,14 @@ AZH_SIZE_IS(azh_draw_row, AZH_DRAW_WORDS * 4u);
  * (AZH_E_ORDER). A core without the export: AZH_E_NEEDS_LAZPY_CORE. What was switched on is switched on again after
  * azh_load_state, azh_state_mem_load and azh_reset (the draw list is then empty).
  * Worker operations (python/libazahar/_worker.py): "calls_watch" (path, mode), "draw_watch" (on), "draw_list" ()
- * -> (rows as bytes, AZH_DRAW_WORDS words each; dropped). */
+ * -> (rows as bytes, AZH_DRAW_WORDS words each; dropped), "gpu_load" () -> (the AZH_GPU_LOAD_WORDS words).
+ * azh_draw_watch: on 0, 1, or 3 = with the pixels of every draw (core lazpy.14, else AZH_E_NEEDS_LAZPY_CORE and
+ * nothing changes). azh_gpu_load (core lazpy.14) returns the words written; it needs the draw watch. */
 int azh_calls_watch(const char *path, int32_t mode);        /* path: the ring file to make; unused with mode off.
  * Off then on with the same path keeps the rows; another path makes a new file. azh_close switches the log off. */
 int azh_draw_watch(int32_t on);
 int azh_draw_list(uint32_t *out, uint32_t row_words, uint32_t rows, uint32_t *dropped);    /* returns the rows */
+int azh_gpu_load(uint32_t *out, uint32_t words);
 
 /* ABI 14 (core lazpy.9; a core without the export: AZH_E_NEEDS_LAZPY_CORE). Booted, between frames.
  * azh_cover_watch: note which code runs in [start, start + bytes), both multiples of 4, at most 63 MB; bytes 0 = off.
@@ -467,6 +535,77 @@ int azh_running(azh_running_t *out);
 int azh_home_resume(void);
 int azh_home_close(void);
 int azh_net_mode(int32_t mode);         /* 0 on, 1 off, 2 loopback */
+
+/* ABI 18, core lazpy.15: scripted answers for the software keyboard. An answer (UTF-8 text and a button) waits in line,
+ * up to AZH_KEY_WAITING_MAX, and one is taken each time the app asks. With none given the keyboard behaves as before. An
+ * answer that the keyboard's rules refuse, or an app that asks again when the line is used up, leaves the keyboard open:
+ * the batch ends at that frame with AZH_STOP_KEYBOARD and the result's message says why, and no state is saved
+ * (AZH_E_ORDER) until another answer or azh_keyboard_clear lets the app go on. azh_keyboard_clear drops the line and the
+ * rows. azh_keyboard_rows copies the newest rows, oldest first, one per asking, and returns how many; info may be NULL.
+ * azh_keyboard_marks reads (set 0) or puts back (set 1) the line's start, next answer and end and the rows made since
+ * the last clear, for going back: rows made after the mark are no longer given out. The line is outside every state: a
+ * load or a reset keeps it. */
+enum { AZH_KEY_OK = 0, AZH_KEY_CANCEL = 1, AZH_KEY_MIDDLE = 2 };
+enum { AZH_KEY_SCRIPTED = 1, AZH_KEY_GIVEN = 2, AZH_KEY_REFUSED = 4, AZH_KEY_APP_AGAIN = 8, AZH_KEY_APP_CLOSED = 16 };
+enum { AZH_KEY_RULE_NONE = 0, AZH_KEY_RULE_LENGTH = 1, AZH_KEY_RULE_MEMORY = 2, AZH_KEY_RULE_EMPTY = 3,
+       AZH_KEY_RULE_BLANK = 4, AZH_KEY_RULE_FIXED = 5, AZH_KEY_RULE_DIGITS = 6, AZH_KEY_RULE_AT = 7,
+       AZH_KEY_RULE_PERCENT = 8, AZH_KEY_RULE_BACKSLASH = 9, AZH_KEY_RULE_BUTTON = 10, AZH_KEY_RULE_USUAL = 11 };
+#define AZH_KEY_WAITING_MAX 64
+#define AZH_KEY_ROWS_MAX 64             /* rows the core keeps; info->missed counts the older ones */
+#define AZH_KEY_TEXT_BYTES 4096         /* an answer's UTF-8 text with its end */
+
+typedef struct {
+    uint64_t seq, frame;                /* frame UINT64_MAX: the batch that made the row has not ended a frame */
+    uint32_t answer;                    /* its number in the line since the last clear, from 1; 0: today's answer */
+    uint32_t flags, rule, button;       /* AZH_KEY_*; button 0 ok, 1 cancel, 2 middle */
+    uint32_t buttons, submits;          /* how many; bit i: slot i (0 left, 1 middle, 2 right) hands over the text */
+    uint32_t max_length, max_digits, valid_input, filter_flags, password_mode, type, multiline, memory_chars;
+    char hint[256], button_text[3][64], initial[512], text[AZH_KEY_TEXT_BYTES], app_said[1024];
+} azh_keyboard_row;
+typedef struct {
+    uint64_t total, missed;             /* rows since the last clear; of them no longer kept */
+    uint32_t waiting, refused;          /* the keyboard waits now; an answer was refused since the last frame run */
+} azh_keyboard_info;
+AZH_SIZE_IS(azh_keyboard_row, 6152);
+AZH_SIZE_IS(azh_keyboard_info, 24);
+
+int azh_keyboard_answer(const char *utf8, int32_t button);
+int azh_keyboard_clear(void);
+int azh_keyboard_rows(azh_keyboard_row *out, int32_t max, azh_keyboard_info *info);
+int azh_keyboard_marks(uint64_t marks[4], int32_t set);
+
+/* ABI 18, core lazpy.15: SD card failures on request, for the SD card's archives and files only. `after`: with FULL the
+ * bytes that still fit, with WRITE the bytes written before the one failure. `code`: the result the app gets, 0 for the
+ * core's (guesses). `failed` 1: WRITE's one failure is over already, for going back. Outside every state. */
+enum { AZH_SD_OK = 0, AZH_SD_FULL = 1, AZH_SD_WRITE = 2, AZH_SD_LOCKED = 3, AZH_SD_OUT = 4 };
+int azh_sd_fault(int32_t kind, uint64_t after, uint32_t code, int32_t failed);
+int azh_sd_fault_state(int32_t *kind, uint64_t *left, int32_t *failed);
+
+/* ABI 18, core lazpy.15: time by function. While counting, every guest tick that the app's code hands to the clock is
+ * booked to the block of code, the guest thread and the processor core that used it, at the scale the clock takes it at
+ * (a clock over or under 100 %). The ticks a system call costs are in info->total and in emu.busy, and in no row, so
+ * info->total is the sum of the rows and of those (within a tick a row when the clock is scaled). Counting drops the code translated so far and each block then carries a probe; off (the state after
+ * azh_boot), no block has one. The table is outside every state: a load or a reset keeps it and the counting goes on.
+ * azh_hot: STOP keeps the rows, CLEAR forgets them and the total, HOLD books nothing until RESUME (for running counted
+ * frames again); STOP and CLEAR leave a hold as it is. AZH_E_UNSUPPORTED from START with the interpreter. azh_hot_read
+ * copies rows `first` .. first + max - 1 and returns how many; out may be NULL with max 0, info may be NULL. Rows come
+ * thread by thread in the order in which each first ran, and in one thread in the order in which the blocks were first
+ * translated; a block that used no tick has no row. Block 0xFFFFFFFF holds what did not fit in the core's 262,144
+ * columns. Call between frames. Times are the emulator's, not a console's. */
+enum { AZH_HOT_STOP = 0, AZH_HOT_START = 1, AZH_HOT_CLEAR = 2, AZH_HOT_HOLD = 3, AZH_HOT_RESUME = 4 };
+typedef struct {
+    uint32_t block, thread, core, zero;  /* the block's first address, the guest thread's id, the processor core */
+    uint64_t ticks;
+} azh_hot_row;
+typedef struct {
+    uint64_t total, rows;
+    uint32_t on, held;
+} azh_hot_info;
+AZH_SIZE_IS(azh_hot_row, 24);
+AZH_SIZE_IS(azh_hot_info, 24);
+
+int azh_hot(int32_t op);
+int azh_hot_read(uint64_t first, azh_hot_row *out, int32_t max, azh_hot_info *info);
 
 const char *azh_error(void);
 

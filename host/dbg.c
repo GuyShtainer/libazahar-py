@@ -21,6 +21,8 @@ typedef int (*dbg_step_fn)(uint32_t n, uint32_t *out);
 typedef int (*dbg_regs_fn)(uint32_t tid, uint32_t *out);
 typedef int (*dbg_set_reg_fn)(uint32_t tid, uint32_t idx, uint32_t val);
 typedef int (*dbg_watch_fn)(int op, uint32_t addr, uint32_t len, int kind);
+typedef int (*dbg_past_set_fn)(uint32_t op, uint64_t hit, uint64_t slice, uint32_t ticks, uint32_t flags);
+typedef int (*dbg_past_read_fn)(uint32_t what, uint64_t first, uint64_t *out, uint32_t max_rows);
 
 static dbg_break_fn core_break;
 static dbg_stop_fn core_stop;
@@ -28,6 +30,8 @@ static dbg_step_fn core_step;
 static dbg_regs_fn core_regs;
 static dbg_set_reg_fn core_set_reg;
 static dbg_watch_fn core_watch;                 /* NULL until core patch 0020 part 2 */
+static dbg_past_set_fn core_past_set;           /* NULL before core lazpy.13 (patch 0074) */
+static dbg_past_read_fn core_past_read;
 
 static azh_dbg_rec last;                        /* the record the batch's last stop left */
 static int last_valid;
@@ -38,6 +42,19 @@ static void *sym(void *handle, const char *name)
 {
     assert(handle != NULL && name != NULL);
     return dlsym(handle, name);
+}
+
+static void bind_past(void *core_handle)
+{
+    void *ps = sym(core_handle, "lazpy_past_set");
+    void *pr = sym(core_handle, "lazpy_past_read");
+
+    core_past_set = NULL;
+    core_past_read = NULL;
+    if (ps != NULL && pr != NULL) {
+        memcpy(&core_past_set, &ps, sizeof ps);
+        memcpy(&core_past_read, &pr, sizeof pr);
+    }
 }
 
 int azh__dbg_bind(void *core_handle)
@@ -63,6 +80,7 @@ int azh__dbg_bind(void *core_handle)
     core_regs = NULL;
     core_set_reg = NULL;
     core_watch = NULL;
+    bind_past(core_handle);
     azh__dbg_clear();
     have = (br != NULL) + (st != NULL) + (sp != NULL) + (rg != NULL) + (sr != NULL);
     if (have == 0) {
@@ -289,6 +307,57 @@ int azh_break(int32_t op, uint32_t addr, int32_t *count)
     if (count != NULL) {
         *count = n;
     }
+    return AZH_OK;
+}
+
+/* the core's codes of lazpy_past_set: -3 bad argument, -4 no JIT or no exact watch, -5 an unread stop */
+int azh_past_set(int32_t op, uint64_t stop_hit, uint64_t stop_slice, uint32_t stop_ticks, uint32_t flags)
+{
+    int rc = gate("azh_past_set", core_past_set != NULL);
+    int n;
+
+    if (rc != AZH_OK) {
+        return rc;
+    }
+    if (op < AZH_PAST_OFF || op > AZH_PAST_TARGET || (flags & ~AZH_PAST_FAULTS) != 0) {
+        return azh_fail(AZH_E_ARG, "azh_past_set: op must be AZH_PAST_OFF, _START or _TARGET, flags AZH_PAST_FAULTS or 0");
+    }
+    n = core_past_set((uint32_t)op, stop_hit, stop_slice, stop_ticks, flags);
+    if (n == 0) {
+        return AZH_OK;
+    }
+    if (n == -4) {
+        return azh_fail(AZH_E_UNSUPPORTED, "azh_past_set: counting needs the JIT and exact_watch");
+    }
+    if (n == -5) {
+        return azh_fail(AZH_E_ORDER, "azh_past_set: a stop is still unread");
+    }
+    if (n == -3) {
+        return azh_fail(AZH_E_ARG, "azh_past_set: new targets need counting to be on");
+    }
+    return azh_fail(AZH_E_CORE, "azh_past_set: the core returned %d", n);
+}
+
+int azh_past_read(uint32_t what, uint64_t first, uint64_t *out, uint32_t max_rows, int32_t *rows)
+{
+    int rc = gate("azh_past_read", core_past_read != NULL);
+    int n;
+
+    if (rc != AZH_OK) {
+        return rc;
+    }
+    if (out == NULL || rows == NULL || max_rows == 0 || what > AZH_PAST_SLICES) {
+        return azh_fail(AZH_E_ARG, "azh_past_read: what, out, max_rows or rows is wrong");
+    }
+    n = core_past_read(what, first, out, max_rows);
+    if (n == -6) {
+        *rows = AZH_PAST_GONE;
+        return AZH_OK;
+    }
+    if (n < 0 || (uint32_t)n > max_rows) {
+        return azh_fail(AZH_E_CORE, "azh_past_read: the core returned %d", n);
+    }
+    *rows = n;
     return AZH_OK;
 }
 

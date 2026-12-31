@@ -26,6 +26,7 @@ CALLS = {
     "read": (_worker._op_read, (0x100000, 4096)),
     "write": (_worker._op_write, (0x100000, b"\x01" * 4096)),
     "threads": (_worker._op_threads, ()),
+    "fingerprint": (_worker._op_fingerprint, (((0x100000, 4096),),)),
     "probe": (_worker._op_probe, (0x100000, 4096)),
     "run": (_worker._op_run, (_INPUT, _BATCH)),
     "run with a picture": (_worker._op_run, (_INPUT, _BATCH, None, (_PICTURE,))),

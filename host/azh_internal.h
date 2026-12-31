@@ -204,12 +204,23 @@ static inline void azh__frame_forget(void)
     azh_g.frame_kind = 0;
 }
 
+/* ABI 18 (keyboard.c, sdfault.c, hot.c). bind: 0, or -1 when the core has only some of the part's exports. */
+int azh__kbd_bind(void *core_handle);
+int azh__sd_bind(void *core_handle);
+int azh__hot_bind(void *core_handle);
+int azh__kbd_waiting(void);             /* 1: the software keyboard waits for an answer */
+void azh__kbd_after_frame(int64_t frame);       /* stamps the rows made in it */
+int azh__kbd_stop(void);                /* AZH_STOP_KEYBOARD when it waited at the end of the last frame, else -1 */
+void azh__kbd_message(char *out, size_t cap);   /* why it waits */
+
 /* error text (api.c) */
 int azh_fail(int code, const char *fmt, ...) __attribute__((format(AZH_FMT, 2, 3)));
 
 /* log.c */
 int azh_log_open(const char *path);
 void azh_log_close(void);
+/* 1 when LAZ_LOG_RUNS=0: the batch is counted for the sum line and gets no line of its own */
+int azh__log_run_counted(int32_t frames, double wall_s);
 void azh_log(int level, const char *fmt, ...) __attribute__((format(AZH_FMT, 2, 3)));
 void azh_core_log(enum retro_log_level level, const char *fmt, ...);
 

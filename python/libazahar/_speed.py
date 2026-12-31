@@ -26,13 +26,18 @@ FULL = 0.95                         # of FRAME_TICKS: such a core spins or is fu
 
 # key, label, direction: 1 more is worse, -1 less is worse, 0 shown only
 NUMBERS = (("draws", "draws per frame", 1), ("vertices", "vertices per frame", 1), ("fills", "fills per frame", 1),
-           ("copies", "copies per frame", 1), ("drawn", "frames drawn per 60", -1),
+           ("copies", "copies per frame", 1),
+           ("texture_changes", "texture changes per frame", 1), ("words", "command words per frame", 1),
+           ("pixels", "pixels filled per frame", 1), ("drawn", "frames drawn per 60", -1),
            ("to_place", "frames to the place", 1), ("to_text", "frames to the text", 1),
            ("worst5", "vertices in the worst 5 frames", 0), ("seconds", "host seconds", 0),
            *((f"busy{core}", f"busy ticks per frame on core {core}", 1) for core in range(CORES)))
 _LABEL = {key: label for key, label, _ in NUMBERS}
+# a figure that is not exact says so in numbers["marks"][key]; no entry = exact. A marked figure is never judged.
+AT_LEAST, NEEDS_CORE = "at least", "needs core lazpy.14"
+_UNCOUNTED = {"words": "command words", "pixels": "pixels filled"}
 
-Numbers = Dict[str, Optional[float]]
+Numbers = Dict[str, Any]          # key -> number or None; "marks" -> {key: mark}
 
 
 def read_steps(path: Path, frames: int) -> Tuple[str, int, Optional[Tuple[str, str]]]:
@@ -48,13 +53,27 @@ def read_steps(path: Path, frames: int) -> Tuple[str, int, Optional[Tuple[str, s
     return text, max(frames, movie.frames), until
 
 
-def numbers(scene: Scene) -> Numbers:
-    """The counters of one scene, per frame; None where the core has no draw list or the scene no text."""
+def numbers(scene: Scene, pixels: bool = False) -> Numbers:
+    """The counters of one scene, per frame; None where the core has no draw list or the scene no text. With
+    ``pixels`` (they were asked for) and in ``out["marks"]``, why a figure is not there or not exact."""
     out: Numbers = {key: None for key, _, _ in NUMBERS}
     out["to_text"] = scene.text_frame
     for core, ticks in enumerate(getattr(scene, "busy", None) or ()):
         out[f"busy{core}"] = ticks / scene.frames
     counts = scene.counts
+    marks: Dict[str, str] = {}
+    for key in ("words", "pixels"):
+        found = [getattr(count, key, None) for count in counts or ()]
+        if key == "pixels" and not pixels:
+            continue
+        if found and None not in found:
+            out[key] = sum(found) / len(found)
+        else:
+            marks[key] = NEEDS_CORE
+    if pixels and any(getattr(count, "not_followed", None) for count in counts or ()):
+        marks["pixels"] = AT_LEAST
+    if marks:
+        out["marks"] = marks
     if not counts:
         return out
     full = sum(1 for count in counts if count.dropped)
@@ -62,6 +81,9 @@ def numbers(scene: Scene) -> Numbers:
         out["cut"] = full
     for key in ("draws", "vertices", "fills", "copies"):
         out[key] = scene.total(key) / len(counts)
+    changes = [count.texture_changes for count in counts]
+    if None not in changes:         # a scene saved before the figure: not known, which is not 0
+        out["texture_changes"] = sum(changes) / len(counts)
     out["drawn"] = scene.drawn_frames * 60 / len(counts)
     vertices = [count.vertices for count in counts]
     out["worst5"] = max(sum(vertices[i:i + GROUP]) for i in range(max(len(vertices) - GROUP + 1, 1)))
@@ -79,9 +101,10 @@ def more(old: Mapping[str, Any], new: Mapping[str, Any], old_noise: Mapping[str,
     """The keys of the numbers in which ``new`` needs more work than ``old``. A text that came before and does not
     come now counts."""
     out = []
+    marked = {**(old.get("marks") or {}), **(new.get("marks") or {})}
     for key, _, direction in NUMBERS:
         before, after = old.get(key), new.get(key)
-        if not direction or before is None:
+        if not direction or before is None or key in marked:    # only exact is judged against exact
             continue
         if after is None:
             if key == "to_text":
@@ -94,6 +117,14 @@ def more(old: Mapping[str, Any], new: Mapping[str, Any], old_noise: Mapping[str,
     return out
 
 
+def not_judged(old: Mapping[str, Any], new: Mapping[str, Any]) -> List[str]:
+    """The keys of the figures that :func:`more` leaves out although one side has them or says why not: one side only,
+    or marked as not exact. A text that no longer comes is judged."""
+    marked = {**(old.get("marks") or {}), **(new.get("marks") or {})}
+    return [key for key, _, direction in NUMBERS
+            if direction and key != "to_text" and (key in marked or (old.get(key) is None) != (new.get(key) is None))]
+
+
 def _value(value: Optional[float]) -> str:
     if value is None:
         return "-"
@@ -102,14 +133,21 @@ def _value(value: Optional[float]) -> str:
 
 def line(now: Mapping[str, Any], before: Optional[Mapping[str, Any]] = None) -> str:
     """The numbers of a scene in one line, ``before -> now`` when both are given."""
+    def shown(found: Mapping[str, Any], key: str) -> str:
+        mark = AT_LEAST + " " if (found.get("marks") or {}).get(key) == AT_LEAST else ""
+        return mark + _value(found.get(key))
+
     parts = []
     for key, label, _ in NUMBERS:
+        if (now.get("marks") or {}).get(key) == NEEDS_CORE:
+            parts.append(f"{_UNCOUNTED[key]}: {NEEDS_CORE}")
+            continue
         if now.get(key) is None and (before is None or before.get(key) is None):
             continue
         if key.startswith("busy") and not now.get(key) and not (before or {}).get(key):
             continue                                    # a core the app does not use
-        old = "" if before is None else f"{_value(before.get(key))} -> "
-        parts.append(f"{label} {old}{_value(now.get(key))}")
+        old = "" if before is None else f"{shown(before, key)} -> "
+        parts.append(f"{label} {old}{shown(now, key)}")
     drawn = [n.get("draws") for n in (now, before) if n is not None]
     if all(value == 0 for value in drawn):
         parts.append("no draws to compare")
@@ -118,7 +156,7 @@ def line(now: Mapping[str, Any], before: Optional[Mapping[str, Any]] = None) -> 
     for when, found in (("before", before), ("now", now)):
         if found is not None and found.get("cut"):
             parts.append(f"draw list full{' ' + when if before is not None else ''} in {_value(found['cut'])} "
-                         "frames: draws, vertices, fills and copies are too low")
+                         "frames: draws, vertices, fills, copies and texture changes are too low")
     for core in range(CORES):
         if (now.get(f"busy{core}") or 0) >= FRAME_TICKS * FULL:
             parts.append(f"core {core} is busy all the time: this scene spins or is full")
@@ -137,7 +175,8 @@ def names_of(keys: Iterable[str]) -> str:
 
 
 def measure(build: Build, name: str, steps: str = "", frames: int = 600, *, wait: int = 0,
-            until: Optional[Tuple[str, str]] = None, **first: Any) -> Tuple[Scene, Numbers, Numbers]:
+            until: Optional[Tuple[str, str]] = None, pixels: bool = False,
+            **first: Any) -> Tuple[Scene, Numbers, Numbers]:
     """Three plays of one piece from the state ``name``: ``(the first scene, its numbers, their noise)``. ``first``
     goes to the first play only (looks, pictures). When a later play stops the app, the first scene says so in
     ``ended``."""
@@ -145,11 +184,12 @@ def measure(build: Build, name: str, steps: str = "", frames: int = 600, *, wait
     scenes: List[Scene] = []
     for number, later in enumerate(WAITS):
         began = time.monotonic()
-        scene = build.play(name, steps, frames, wait=wait + later, until=until, **(first if number == 0 else {}))
+        scene = build.play(name, steps, frames, wait=wait + later, until=until, **(dict(pixels=True) if pixels else {}),
+                           **(first if number == 0 else {}))
         scenes.append(scene)
         if scene.ended and number:          # a later play stopped: its part of a scene is no number and no noise
             break
-        plays.append(numbers(scene))
+        plays.append(numbers(scene, pixels))
         plays[-1]["seconds"] = round(time.monotonic() - began, 1)
         if scene.ended:
             break
@@ -159,6 +199,9 @@ def measure(build: Build, name: str, steps: str = "", frames: int = 600, *, wait
     cut = max(play.get("cut") or 0 for play in plays)
     if cut:
         plays[0]["cut"] = cut
+    marks = {key: mark for play in plays for key, mark in play.get("marks", {}).items()}     # of any of the plays
+    if marks:
+        plays[0]["marks"] = marks
     first_scene, last = scenes[0], scenes[-1]
     if last.ended and not first_scene.ended:    # the pictures stay those of the first play
         first_scene = dataclasses.replace(first_scene, ended=last.ended)

@@ -1,0 +1,594 @@
+libazahar-py patch 0076: scripted answers for the software keyboard. The host puts answers in a line (up to 64) and
+one is taken each time the app asks. An answer that breaks the keyboard's own rules, or an app that asks again when
+the line is used up, leaves the keyboard open with nothing pressed. With no answer given the keyboard behaves as
+before. The exports are lazpy_keyboard_answer, lazpy_keyboard_rows and lazpy_keyboard_used. No serialize function
+changes. Licensed GPLv2 or later.
+Applies on top of the patches before it with fuzz 0.
+
+diff --git a/src/citra_libretro/lazpy/keyboard.cpp b/src/citra_libretro/lazpy/keyboard.cpp
+new file mode 100644
+index 0000000..19abd45
+--- /dev/null
++++ b/src/citra_libretro/lazpy/keyboard.cpp
+@@ -0,0 +1,390 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0076). Scripted answers for the software keyboard.
++// Exports: lazpy_keyboard_answer, lazpy_keyboard_rows, lazpy_keyboard_used.
++//
++// The answers wait in a line and one is taken each time the app asks. An answer that the keyboard's own rules refuse,
++// or an app that asks again when the line is used up, leaves the keyboard open: nothing is ever pressed by itself.
++// The line, its marks and the rows of what was asked live here, outside every state. Everything is called on the
++// thread that runs the emulator. No text is ever written to the log.
++
++#include <algorithm>
++#include <cstdint>
++#include <cstring>
++#include <deque>
++#include <vector>
++
++#include "citra_libretro/lazpy/fault.h"
++#include "citra_libretro/lazpy/keyboard.h"
++#include "common/string_util.h"
++#include "core/hle/applets/swkbd.h"
++
++namespace {
++
++// The layout is the host's azh_keyboard_row (host/azhost.h).
++struct Row {
++    std::uint64_t seq;
++    std::uint64_t frame;
++    std::uint32_t answer; // its number in the line since the last clear, from 1; 0: today's answer
++    std::uint32_t flags;
++    std::uint32_t rule;
++    std::uint32_t button; // 0 ok, 1 cancel, 2 middle
++    std::uint32_t buttons;
++    std::uint32_t submits; // bit i: slot i (0 left, 1 middle, 2 right) hands over the text
++    std::uint32_t max_length;
++    std::uint32_t max_digits;
++    std::uint32_t valid_input;
++    std::uint32_t filter_flags;
++    std::uint32_t password_mode;
++    std::uint32_t type;
++    std::uint32_t multiline;
++    std::uint32_t memory_chars;
++    char hint[256];
++    char button_text[3][64];
++    char initial[512];
++    char text[4096];
++    char app_said[1024];
++};
++
++struct Info {
++    std::uint64_t total;  // rows made since the last clear
++    std::uint64_t missed; // of them, no longer kept
++    std::uint32_t waiting;
++    std::uint32_t refused; // an answer was refused since the last call that told a frame
++};
++
++enum : std::uint32_t { Scripted = 1, Given = 2, RuleRefused = 4, AppAgain = 8, AppClosed = 16 };
++enum : std::uint32_t {
++    RuleNone = 0,
++    RuleLength,
++    RuleMemory,
++    RuleEmpty,
++    RuleBlank,
++    RuleFixed,
++    RuleDigits,
++    RuleAt,
++    RulePercent,
++    RuleBackslash,
++    RuleButton,
++    RuleUsual,
++};
++
++constexpr std::size_t MaxWaiting = 64;
++constexpr std::size_t MaxRows = 64;
++constexpr std::uint64_t NoFrame = UINT64_MAX;
++
++struct Line {
++    std::string text;
++    int button;
++};
++
++std::vector<Line> line;  // only grows, so that going back is three marks
++std::size_t first = 0;   // where the line starts since the last clear
++std::size_t used = 0;    // the next answer
++// The rows kept, one after another: rows.front() is the opening number `base` since the last clear. `total` is the
++// openings made. Going back lowers `total` and leaves the rows after it, so that going forward again finds them; an
++// opening made anew takes its number's place.
++std::deque<Row> rows;
++std::uint64_t base = 0;
++std::uint64_t total = 0;
++std::uint64_t seq = 0;
++bool waiting = false;
++bool refused = false;
++
++template <std::size_t N>
++void Put(char (&to)[N], const std::string& from) {
++    std::size_t n = std::min(from.size(), N - 1);
++    while (n > 0 && n < from.size() && (static_cast<unsigned char>(from[n]) & 0xC0) == 0x80) {
++        --n; // not inside a character
++    }
++    std::memcpy(to, from.data(), n);
++    to[n] = '\0';
++}
++
++// How many of the kept rows have been made: the first `Shown()` of `rows`.
++std::size_t Shown() {
++    if (total <= base) {
++        return 0;
++    }
++    return static_cast<std::size_t>(std::min<std::uint64_t>(total - base, rows.size()));
++}
++
++// The row of the opening that runs now, or null when there is none.
++Row* Latest() {
++    const std::size_t shown = Shown();
++    return shown == 0 ? nullptr : &rows[shown - 1];
++}
++
++Row& NewRow(const HLE::Applets::SoftwareKeyboardConfig& config, std::size_t memory_bytes,
++            const std::u16string& initial) {
++    Row row{};
++    row.seq = ++seq;
++    row.frame = NoFrame;
++    const auto count = static_cast<std::uint32_t>(config.num_buttons_m1);
++    row.buttons = count < 3 ? count + 1 : 0;
++    for (std::uint32_t i = 0; i < 4; ++i) {
++        row.submits |= config.button_submits_text[i] ? 1u << i : 0u;
++    }
++    row.max_length = config.max_text_length;
++    row.max_digits = config.max_digits;
++    row.valid_input = static_cast<std::uint32_t>(config.valid_input);
++    row.filter_flags = config.filter_flags;
++    row.password_mode = static_cast<std::uint32_t>(config.password_mode);
++    row.type = static_cast<std::uint32_t>(config.type);
++    row.multiline = config.multiline ? 1 : 0;
++    row.memory_chars = memory_bytes >= 2 ? static_cast<std::uint32_t>(memory_bytes / 2 - 1) : 0;
++    Put(row.hint, Common::UTF16BufferToUTF8(config.hint_text));
++    for (std::size_t i = 0; i < 3; ++i) {
++        Put(row.button_text[i], Common::UTF16BufferToUTF8(config.button_text[i]));
++    }
++    Put(row.initial, Common::UTF16ToUTF8(initial));
++    if (total < base || total > base + rows.size()) {
++        rows.clear();
++        base = total;
++    }
++    auto at = static_cast<std::size_t>(total - base);
++    if (at < rows.size()) {
++        rows[at] = row;
++    } else {
++        rows.push_back(row);
++        if (rows.size() > MaxRows) {
++            rows.pop_front();
++            ++base;
++            --at;
++        }
++    }
++    ++total;
++    return rows[at];
++}
++
++std::uint32_t Check(const Row& row, const std::u16string& text, bool ok_button) {
++    const std::size_t length = text.size();
++    if (!LAZPY_FAULT(kbd_size)) {
++        if (length > row.max_length) {
++            return RuleLength;
++        }
++        if (length > row.memory_chars) {
++            return RuleMemory;
++        }
++    }
++    if (!ok_button) {
++        return RuleNone;
++    }
++    namespace Filter = HLE::Applets::SoftwareKeyboardFilter;
++    if ((row.filter_flags & Filter::Digits) != 0 &&
++        std::count_if(text.begin(), text.end(),
++                      [](char16_t c) { return c >= u'0' && c <= u'9'; }) >
++            static_cast<std::ptrdiff_t>(row.max_digits)) {
++        return RuleDigits;
++    }
++    if ((row.filter_flags & Filter::At) != 0 && text.find(u'@') != std::u16string::npos) {
++        return RuleAt;
++    }
++    if ((row.filter_flags & Filter::Percent) != 0 && text.find(u'%') != std::u16string::npos) {
++        return RulePercent;
++    }
++    if ((row.filter_flags & Filter::Backslash) != 0 && text.find(u'\\') != std::u16string::npos) {
++        return RuleBackslash;
++    }
++    const bool blank = !text.empty() && std::all_of(text.begin(), text.end(), [](char16_t c) {
++        return c == u' ' || c == u'\t' || c == u'\n' || c == u'\r' || c == 0x3000;
++    });
++    using Valid = HLE::Applets::SoftwareKeyboardValidInput;
++    switch (static_cast<Valid>(row.valid_input)) {
++    case Valid::NotEmpty:
++        return text.empty() ? RuleEmpty : RuleNone;
++    case Valid::NotEmptyNotBlank:
++        return text.empty() ? RuleEmpty : blank ? RuleBlank : RuleNone;
++    case Valid::NotBlank:
++        return blank ? RuleBlank : RuleNone;
++    case Valid::FixedLen:
++        return length != row.max_length ? RuleFixed : RuleNone;
++    default:
++        return RuleNone;
++    }
++}
++
++} // Anonymous namespace
++
++namespace LazPy::Keyboard {
++
++bool Armed() {
++    return line.size() > first;
++}
++
++Turn Take(const HLE::Applets::SoftwareKeyboardConfig& config, std::size_t memory_bytes,
++          const std::u16string& initial, bool opening, Answer& out) {
++    if (used >= line.size()) {
++        if (!opening && Armed()) { // the app said no and no answer is left
++            if (LAZPY_FAULT(kbd_press)) {
++                out = {};
++                waiting = false;
++                return Turn::Answer;
++            }
++            waiting = refused = true;
++            return Turn::Wait;
++        }
++        NewRow(config, memory_bytes, initial);
++        waiting = false;
++        return Turn::Usual;
++    }
++    const std::size_t at = LAZPY_FAULT(kbd_repeat) ? first : used;
++    ++used;
++    const Line& next = line[at];
++    Row& row = NewRow(config, memory_bytes, initial);
++    row.answer = static_cast<std::uint32_t>(at - first + 1);
++    row.flags = Scripted;
++    row.button = static_cast<std::uint32_t>(next.button);
++    const std::uint32_t count = row.buttons;
++    bool there = true;
++    std::uint32_t index = count > 0 ? count - 1 : 0; // ok: the right one
++    if (next.button == 1) {
++        there = count >= 2;
++        index = 0;
++    } else if (next.button == 2) {
++        there = count == 3;
++        index = 1;
++    }
++    if (LAZPY_FAULT(kbd_button) && count >= 2) {
++        index = count - 1 - index;
++    }
++    // The app's marks go by slot, not by the order of the shown buttons: one button sits on the right, two on the
++    // left and right.
++    const std::uint32_t slot = count == 1 ? 2 : count == 2 ? index * 2 : index;
++    const bool submits = count == 0 || ((row.submits >> slot) & 1u) != 0;
++    const std::u16string text =
++        submits ? Common::UTF8ToUTF16(next.text) : std::u16string{};
++    Put(row.text, submits ? next.text : std::string{});
++    row.rule = !there ? RuleButton : submits ? Check(row, text, next.button == 0) : RuleNone;
++    if (row.rule != RuleNone) {
++        Put(row.text, next.text);
++        row.flags |= RuleRefused;
++        if (LAZPY_FAULT(kbd_today)) {
++            waiting = false;
++            return Turn::Usual;
++        }
++        waiting = refused = true;
++        return Turn::Wait;
++    }
++    row.flags |= Given;
++    out.text = submits ? next.text : std::string{};
++    out.button = static_cast<u8>(index);
++    waiting = false;
++    return Turn::Answer;
++}
++
++Turn Retry(const HLE::Applets::SoftwareKeyboardConfig& config, std::size_t memory_bytes,
++           const std::u16string& initial, Answer& out) {
++    if (!Armed()) { // cleared: today's behaviour, today's answer included
++        return Take(config, memory_bytes, initial, true, out);
++    }
++    if (used >= line.size()) {
++        return Turn::Wait;
++    }
++    return Take(config, memory_bytes, initial, false, out);
++}
++
++void UsualGave(const std::string& text, u8 button) {
++    Row* const latest = Latest();
++    if (latest == nullptr || (latest->flags & (Given | RuleRefused)) != 0) {
++        return;
++    }
++    Row& row = *latest;
++    row.flags |= Given;
++    Put(row.text, text);
++    // From the left: the right one is ok, the left one cancel, the one between them middle.
++    row.button = row.buttons < 2 || button == row.buttons - 1 ? 0 : button == 0 ? 1 : 2;
++}
++
++void UsualRefused() {
++    if (Row* const row = Latest()) {
++        row->flags |= RuleRefused;
++        row->rule = RuleUsual;
++    }
++    waiting = refused = true;
++}
++
++void AppSaid(const std::string& message, bool close) {
++    Row* const row = Latest();
++    if (row == nullptr) {
++        return;
++    }
++    row->flags |= close ? AppClosed : AppAgain;
++    Put(row->app_said, message);
++}
++
++void Gone() {
++    waiting = refused = false;
++}
++
++} // namespace LazPy::Keyboard
++
++// An answer for the line: `button` 0 ok, 1 cancel, 2 middle; -1 clears the line and the rows. 0, -1 for a bad value,
++// -2 when 64 answers are waiting already.
++extern "C" int lazpy_keyboard_answer(const char* text, int button) {
++    if (button == -1) {
++        first = used = line.size();
++        rows.clear();
++        base = total = 0;
++        refused = false;
++        return 0;
++    }
++    if (text == nullptr || button < 0 || button > 2 || std::strlen(text) >= sizeof(Row::text)) {
++        return -1;
++    }
++    if (line.size() - used >= MaxWaiting) {
++        return -2;
++    }
++    line.push_back({text, button});
++    return 0;
++}
++
++// The newest rows, oldest first, up to `max`; returns how many were copied, -1 for a row of another size. With
++// `frame` other than UINT64_MAX the rows made since the last such call get that frame, and `refused` is taken.
++extern "C" int lazpy_keyboard_rows(std::uint64_t frame, void* out, std::uint32_t row_size,
++                                   std::uint32_t max, void* info) {
++    if ((max > 0 && (out == nullptr || row_size != sizeof(Row))) || info == nullptr) {
++        return -1;
++    }
++    const std::size_t shown = Shown();
++    Info say{total, total - shown, waiting ? 1u : 0u, refused ? 1u : 0u};
++    std::memcpy(info, &say, sizeof(say));
++    if (frame != NoFrame) {
++        for (std::size_t i = shown; i > 0 && rows[i - 1].frame == NoFrame; --i) {
++            rows[i - 1].frame = frame;
++        }
++        refused = false;
++    }
++    const std::size_t copy = std::min<std::size_t>(max, shown);
++    for (std::size_t i = 0; i < copy; ++i) {
++        std::memcpy(static_cast<char*>(out) + i * sizeof(Row), &rows[shown - copy + i],
++                    sizeof(Row));
++    }
++    return static_cast<int>(copy);
++}
++
++// The marks of the line, for going back: where it starts, the next answer, its end and the rows made so far. `set` 0
++// reads them; 1 puts them back: answers past the end are dropped, and the rows made after the mark are no longer shown
++// (a row that left the 64 kept for a newer one does not come back). 0, or -1 for marks that do not fit.
++extern "C" int lazpy_keyboard_used(std::uint64_t* marks, int set) {
++    if (marks == nullptr) {
++        return -1;
++    }
++    if (set == 0) {
++        marks[0] = first;
++        marks[1] = used;
++        marks[2] = line.size();
++        marks[3] = total;
++        return 0;
++    }
++    if (marks[0] > marks[1] || marks[1] > marks[2] || marks[2] > line.size()) {
++        return -1;
++    }
++    line.resize(marks[2]);
++    first = marks[0];
++    used = marks[1];
++    if (!LAZPY_FAULT(kbd_rows_stay)) {
++        total = marks[3];
++    }
++    return 0;
++}
+diff --git a/src/citra_libretro/lazpy/keyboard.h b/src/citra_libretro/lazpy/keyboard.h
+new file mode 100644
+index 0000000..7b7f462
+--- /dev/null
++++ b/src/citra_libretro/lazpy/keyboard.h
+@@ -0,0 +1,42 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0076). Scripted answers for the software keyboard.
++
++#pragma once
++
++#include <cstddef>
++#include <string>
++
++#include "common/common_types.h"
++
++namespace HLE::Applets {
++struct SoftwareKeyboardConfig;
++}
++
++namespace LazPy::Keyboard {
++
++/// What the applet does now: ask the frontend as ever, hand over `Answer`, or leave the keyboard open.
++enum class Turn { Usual, Answer, Wait };
++
++struct Answer {
++    std::string text; // what goes into the app's memory: empty when the pressed button hands over no text
++    u8 button{};      // from the left, as Frontend::KeyboardData counts
++};
++
++/// A keyboard has opened (`opening`), the app asked again, or a waiting keyboard looks for an answer (see Retry).
++Turn Take(const HLE::Applets::SoftwareKeyboardConfig& config, std::size_t memory_bytes,
++          const std::u16string& initial, bool opening, Answer& out);
++/// Each update of a keyboard that waits: Wait until there is a new answer, Usual once the script has been cleared.
++Turn Retry(const HLE::Applets::SoftwareKeyboardConfig& config, std::size_t memory_bytes,
++           const std::u16string& initial, Answer& out);
++/// Has an answer been given since the last clear?
++bool Armed();
++/// The frontend's own answer reached the app, or broke the keyboard's rules while a script is there.
++void UsualGave(const std::string& text, u8 button);
++void UsualRefused();
++/// The app checked the text and said no: ask again, or (`close`) shut the keyboard.
++void AppSaid(const std::string& message, bool close);
++/// The keyboard is gone while it was waiting (reset, load, the end).
++void Gone();
++
++} // namespace LazPy::Keyboard
+diff --git a/src/core/hle/applets/swkbd.cpp b/src/core/hle/applets/swkbd.cpp
+index c4aceb1..725c9ad 100644
+--- a/src/core/hle/applets/swkbd.cpp
++++ b/src/core/hle/applets/swkbd.cpp
+@@ -1,10 +1,12 @@
+ // Copyright 2015 Citra Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0076), 2026: scripted answers for the keyboard. Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <cstring>
+ #include <string>
++#include "citra_libretro/lazpy/keyboard.h"
+ #include "common/assert.h"
+ #include "common/logging/log.h"
+ #include "common/string_util.h"
+@@ -63,6 +65,7 @@ Result SoftwareKeyboard::ReceiveParameterImpl(Service::APT::MessageParameter con
+         case SoftwareKeyboardCallbackResult::Close:
+             // Let the frontend display error and quit
+             frontend_applet->ShowError(Common::UTF16BufferToUTF8(config.callback_msg));
++            LazPy::Keyboard::AppSaid(Common::UTF16BufferToUTF8(config.callback_msg), true);
+             config.return_code = SoftwareKeyboardResult::BannedInput;
+             config.text_offset = config.text_length = 0;
+             Finalize();
+@@ -72,7 +75,8 @@ Result SoftwareKeyboard::ReceiveParameterImpl(Service::APT::MessageParameter con
+             // Let the frontend display error and get input again
+             // The input will be sent for validation again on next Update().
+             frontend_applet->ShowError(Common::UTF16BufferToUTF8(config.callback_msg));
+-            frontend_applet->Execute(ToFrontendConfig(config));
++            LazPy::Keyboard::AppSaid(Common::UTF16BufferToUTF8(config.callback_msg), false);
++            Ask(false, false); // libazahar-py (patch 0076)
+             return ResultSuccess;
+ 
+         default:
+@@ -102,17 +106,70 @@ Result SoftwareKeyboard::Start(Service::APT::MessageParameter const& parameter)
+     frontend_applet = system.GetSoftwareKeyboard();
+     ASSERT(frontend_applet);
+ 
+-    frontend_applet->Execute(ToFrontendConfig(config));
++    Ask(true, false); // libazahar-py (patch 0076)
+ 
+     return ResultSuccess;
+ }
+ 
++// libazahar-py (patch 0076): the next scripted answer, the frontend's own, or none.
++SoftwareKeyboard::~SoftwareKeyboard() {
++    if (waiting) {
++        LazPy::Keyboard::Gone();
++    }
++}
++
++std::u16string SoftwareKeyboard::InitialText() const {
++    std::u16string initial;
++    const u64 size = text_memory->GetSize();
++    for (u64 at = config.initial_text_offset; at + 1 < size && initial.size() < 256; at += 2) {
++        char16_t c;
++        std::memcpy(&c, text_memory->GetPointer(static_cast<u32>(at)), sizeof(c));
++        if (c == 0) {
++            break;
++        }
++        initial.push_back(c);
++    }
++    return initial;
++}
++
++void SoftwareKeyboard::Ask(bool opening, bool retry) {
++    using Turn = LazPy::Keyboard::Turn;
++    LazPy::Keyboard::Answer answer;
++    const std::size_t size = text_memory->GetSize();
++    const Turn turn =
++        retry ? LazPy::Keyboard::Retry(config, size, InitialText(), answer)
++              : LazPy::Keyboard::Take(config, size, InitialText(), opening, answer);
++    waiting = turn == Turn::Wait;
++    if (turn == Turn::Answer) {
++        scripted_text = std::move(answer.text);
++        scripted_button = answer.button;
++        scripted = true;
++    } else if (turn == Turn::Usual) {
++        frontend_applet->Execute(ToFrontendConfig(config));
++        if (LazPy::Keyboard::Armed() && !frontend_applet->DataReady()) {
++            LazPy::Keyboard::UsualRefused();
++            waiting = true;
++        }
++    }
++}
++
+ void SoftwareKeyboard::Update() {
+-    if (!frontend_applet->DataReady())
++    // libazahar-py (patch 0076)
++    if (waiting) {
++        Ask(false, true);
++    }
++    if (!scripted && !frontend_applet->DataReady())
+         return;
+ 
+     using namespace Frontend;
+-    const KeyboardData& data = frontend_applet->ReceiveData();
++    KeyboardData data;
++    if (scripted) {
++        data = {scripted_text, scripted_button};
++        scripted = false;
++    } else {
++        data = frontend_applet->ReceiveData();
++        LazPy::Keyboard::UsualGave(data.text, data.button);
++    }
+     std::u16string text = Common::UTF8ToUTF16(data.text);
+     // Include a null terminator
+     std::memcpy(text_memory->GetPointer(), text.c_str(), (text.length() + 1) * sizeof(char16_t));
+diff --git a/src/core/hle/applets/swkbd.h b/src/core/hle/applets/swkbd.h
+index f6847aa..f4e90b5 100644
+--- a/src/core/hle/applets/swkbd.h
++++ b/src/core/hle/applets/swkbd.h
+@@ -1,6 +1,7 @@
+ // Copyright 2015 Citra Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0076), 2026: scripted answers for the keyboard. Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
+@@ -178,6 +179,7 @@ public:
+     SoftwareKeyboard(Core::System& system, Service::APT::AppletId id, Service::APT::AppletId parent,
+                      bool preload, std::weak_ptr<Service::APT::AppletManager> manager)
+         : Applet(system, id, parent, preload, std::move(manager)) {}
++    ~SoftwareKeyboard() override; // libazahar-py (patch 0076)
+ 
+     Result ReceiveParameterImpl(const Service::APT::MessageParameter& parameter) override;
+     Result Start(const Service::APT::MessageParameter& parameter) override;
+@@ -204,5 +206,13 @@ private:
+     SoftwareKeyboardConfig config;
+ 
+     std::shared_ptr<Frontend::SoftwareKeyboard> frontend_applet;
++
++    // libazahar-py (patch 0076): see citra_libretro/lazpy/keyboard.h.
++    void Ask(bool opening, bool retry);
++    std::u16string InitialText() const;
++    bool waiting{};  // the keyboard is open and nothing has been handed over
++    bool scripted{}; // a scripted answer is handed over at the next update
++    std::string scripted_text;
++    u8 scripted_button{};
+ };
+ } // namespace HLE::Applets

@@ -14,7 +14,7 @@ import pytest
 
 import testapp_log
 from conftest import _exports, _missing, need_source_app
-from libazahar import Emulator
+from libazahar import Emulator, _scene
 
 pytestmark = pytest.mark.slow
 
@@ -73,6 +73,12 @@ def test_d1_depth_quads(d1: Dict[str, Any]) -> None:
     assert buffer.format == "D16"
     assert [(row.kind, row.topology, row.vertices, row.tests, row.depth_address) for row in depth] == \
         [("draw", "strip", 4, ("depth",), buffer.address)] * 2, d1["first"]
+
+
+def test_d1_texture_changes(d1: Dict[str, Any]) -> None:
+    # 19 draws, by hand: the 14 quads bind 14 textures (14); the 2 depth quads keep the last one on (0); the triangle
+    # and citro2d's 2 draws have none on (textures_draw unbinds, C2D_Prepare binds NULL)
+    assert _scene._count(d1["first"]).texture_changes == 14
 
 
 def test_d1_fills_and_copies(d1: Dict[str, Any]) -> None:

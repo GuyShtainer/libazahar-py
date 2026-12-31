@@ -5,6 +5,7 @@ Started by ``_client.py`` as ``python -I -c ... main(fd)``. Every request is one
 from __future__ import annotations
 
 import ctypes
+import hashlib
 import faulthandler
 import functools
 import os
@@ -18,6 +19,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from . import _abi, _host, _paths
+from ._model import TIMES, times_key
 from .errors import HostCallError, LibAzaharError
 from .nfc import TAG_SIZE
 
@@ -75,7 +77,13 @@ def _op_start(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Any:
 LAZPY10_OPTIONS = ("citra_lazpy_stay", "citra_lazpy_3dsx_memory", "citra_lazpy_net")
 
 
-LAZPY11_OPTIONS = ("citra_lazpy_strict", "citra_lazpy_sd_times")
+LAZPY11_OPTIONS = ("citra_lazpy_strict", times_key("sd"))
+
+
+LAZPY12_OPTIONS = tuple(times_key(name) for name in TIMES if name not in ("sd", "draw"))
+
+
+LAZPY14_OPTIONS = (times_key("draw"),)
 
 
 def _set_lazpy4_option(lib: ctypes.CDLL, key: str, value: str) -> None:
@@ -85,6 +93,10 @@ def _set_lazpy4_option(lib: ctypes.CDLL, key: str, value: str) -> None:
         since = "lazpy.10"
     if key in LAZPY11_OPTIONS:
         since = "lazpy.11"
+    if key in LAZPY12_OPTIONS:
+        since = "lazpy.12"
+    if key in LAZPY14_OPTIONS:
+        since = "lazpy.14"
     try:
         _host.call(lib, "azh_set_option", _c_str(key), _c_str(value))
     except HostCallError as exc:
@@ -285,6 +297,28 @@ def _op_threads(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> bytes:
     raise ValueError("the guest's thread count kept growing between calls")
 
 
+def _op_fingerprint(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Dict[str, Any]:
+    """Digests of the guest as it is, for a replay's check: one per MiB of each ``(base, size)`` window of ``args[0]``,
+    the registers of every thread and the guest clock. No memory leaves the worker."""
+    (windows,) = args
+    memory = {}
+    buf = ctypes.create_string_buffer(1 << 20)
+    for base, size in windows:
+        digests = []
+        for off in range(0, size, 1 << 20):
+            length = min(1 << 20, size - off)
+            _host.call(lib, "azh_read", base + off, length, buf)
+            digests.append(hashlib.blake2b(memoryview(buf)[:length], digest_size=16).digest())
+        memory[base] = digests
+    record = ctypes.sizeof(_abi.Thread)
+    packed = _op_threads(lib, ())
+    threads = {}
+    for start in range(0, len(packed), record):
+        tid = _abi.Thread.from_buffer_copy(packed, start).tid
+        threads[tid] = _op_regs(lib, (tid,))
+    return {"memory": memory, "threads": threads, "cycles": _op_cycles(lib, ())}
+
+
 def _op_reset(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
     _host.call(lib, "azh_reset")
 
@@ -450,6 +484,14 @@ def _op_draw_list(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[bytes, int]:
     return bytes(out)[: written * words * 4], int(dropped.value)
 
 
+def _op_gpu_load(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, ...]:
+    """The words of the last frame's load (``azh_gpu_load``, host/azhost.h)."""
+    words = 9
+    out = (ctypes.c_uint32 * words)()
+    written = _host.call(lib, "azh_gpu_load", out, words)
+    return tuple(out[:written])
+
+
 def _op_read_phys(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> bytes:
     addr, length = args
     out = (ctypes.c_uint8 * length)()
@@ -539,13 +581,139 @@ def _op_net_mode(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
     _host.call(lib, "azh_net_mode", mode)
 
 
+# The keyboard line as this worker pushed it, place -> (text, button): the core only cuts its line, so a point further on
+# than the line now reaches is pushed again from here.
+_KEYBOARD_LINE: Dict[int, Tuple[bytes, int]] = {}
+
+
+def _keyboard_marks(lib: ctypes.CDLL) -> Tuple[int, int, int, int]:
+    """``(line first, used, line end, openings made)`` of the answer line and the record."""
+    marks = (ctypes.c_uint64 * 4)()
+    _host.call(lib, "azh_keyboard_marks", marks, 0)
+    return int(marks[0]), int(marks[1]), int(marks[2]), int(marks[3])
+
+
+def _set_keyboard_marks(lib: ctypes.CDLL, marks: Tuple[int, int, int, int]) -> None:
+    _host.call(lib, "azh_keyboard_marks", (ctypes.c_uint64 * 4)(*marks), 1)
+
+
+def _op_keyboard_answer(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    text, button = args
+    _host.call(lib, "azh_keyboard_answer", text, button)
+    _KEYBOARD_LINE[_keyboard_marks(lib)[2] - 1] = (text, button)
+
+
+def _op_keyboard_clear(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    _host.call(lib, "azh_keyboard_clear")
+
+
+def _op_keyboard_marks(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, int, int, int]:
+    """The line's marks; with ``args[0]``, puts them there first."""
+    (target,) = args
+    if target is None:
+        return _keyboard_marks(lib)
+    at = _keyboard_marks(lib)[2]
+    while at < target[2]:
+        _set_keyboard_marks(lib, (at, at, at, target[3]))   # nothing waits: room for a whole line of answers
+        for place in range(at, min(at + _abi.AZH_KEY_WAITING_MAX, target[2])):
+            _host.call(lib, "azh_keyboard_answer", *_KEYBOARD_LINE[place])
+            at = place + 1
+    _set_keyboard_marks(lib, target)
+    return target
+
+
+def _op_keyboard_waiting(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> List[Tuple[bytes, int]]:
+    """The answers given and not yet used, ``(text, button code)`` in the order they will be."""
+    _, used, end, _ = _keyboard_marks(lib)
+    return [_KEYBOARD_LINE[place] for place in range(used, end)]
+
+
+def _op_keyboard_rows(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[List[bytes], int, bool]:
+    """``(rows as they are, rows missed, whether a refused keyboard waits)``, oldest first."""
+    rows = (_abi.KeyboardRow * _abi.AZH_KEY_ROWS_MAX)()
+    info = _abi.KeyboardInfo()
+    count = _host.call(lib, "azh_keyboard_rows", rows, len(rows), ctypes.byref(info))
+    return [bytes(row) for row in rows[:count]], int(info.missed), bool(info.waiting)
+
+
+_SD_CODE = [0]                                               # the code of the fault in force: the core cannot be asked
+
+
+def _op_sd_fault(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    kind, after, code, failed = args
+    _host.call(lib, "azh_sd_fault", kind, after, code, failed)
+    _SD_CODE[0] = code
+
+
+def _op_sd_fault_state(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, int, int, int]:
+    """``(kind, bytes left, code, whether a write has failed)``: the arguments that would set it again."""
+    kind, left, failed = ctypes.c_int32(0), ctypes.c_uint64(0), ctypes.c_int32(0)
+    _host.call(lib, "azh_sd_fault_state", ctypes.byref(kind), ctypes.byref(left), ctypes.byref(failed))
+    return int(kind.value), int(left.value), _SD_CODE[0], int(failed.value)
+
+
+def _op_hot(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    (action,) = args
+    _host.call(lib, "azh_hot", action)
+
+
+def _op_hot_own(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    """Hold, resume or clear; an op of its own, so that no history records and replays it."""
+    (action,) = args
+    _host.call(lib, "azh_hot", action)
+
+
+def _op_hot_read(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[List[Tuple[int, int, int, int]], int, bool]:
+    """``(rows of (block, thread, core, ticks), all ticks handed over, whether counting is on)``."""
+    rows = (_abi.HotRow * 4096)()
+    info = _abi.HotInfo()
+    found: List[Tuple[int, int, int, int]] = []
+    while True:
+        count = _host.call(lib, "azh_hot_read", len(found), rows, len(rows), ctypes.byref(info))
+        found.extend((row.block, row.thread, row.core, row.ticks) for row in rows[:count])
+        if not count or len(found) >= info.rows:
+            return found, int(info.total), bool(info.on)
+
+
 def _op_close(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
     _host.call(lib, "azh_close")
 
 
+def _op_past_set(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    _host.call(lib, "azh_past_set", *args)
+
+
+def _op_past_aim(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    """``(on, hits, slices, ticks, flags)``, before a run or a step: count the debugger's hits from here on (``on``) or
+    not. ``hits`` stops at the hits-th counted hit from now (0: none), ``ticks`` stops that many ticks into the
+    slices-th slice from now (0: none)."""
+    on, hits, slices, ticks, flags = args
+    if not on:
+        _host.call(lib, "azh_past_set", _abi.AZH_PAST_OFF, 0, 0, 0, 0)
+        return
+    status = _op_past_read(lib, (_abi.AZH_PAST_STATUS, 0, 1))[0]
+    counting = bool(status[0])
+    base_hits, base_slices = (status[2], status[3]) if counting else (0, 0)
+    _host.call(lib, "azh_past_set", _abi.AZH_PAST_TARGET if counting else _abi.AZH_PAST_START,
+               base_hits + hits if hits else 0, base_slices + slices if ticks else 0, ticks, flags)
+
+
+def _op_past_read(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Optional[List[tuple]]:
+    """``(what, first, max_rows)``: the rows of azh_past_read as tuples, None when the row is no longer kept."""
+    what, first, max_rows = args
+    words = (_abi.AZH_PAST_STATUS_WORDS, _abi.AZH_PAST_HIT_WORDS, _abi.AZH_PAST_SLICE_WORDS)[what]
+    out = (ctypes.c_uint64 * (words * max_rows))()
+    rows = ctypes.c_int32(0)
+    _host.call(lib, "azh_past_read", what, first, out, max_rows, ctypes.byref(rows))
+    if rows.value < 0:
+        return None
+    return [tuple(out[words * i:words * (i + 1)]) for i in range(rows.value)]
+
+
 _OPS = {"start": _op_start, "run": _op_run, "audio_start": _op_audio_start, "audio_count": _op_audio_count,
         "audio_stop": _op_audio_stop, "events_check": _op_events_check, "net_enable": _op_net_enable, "net_run": _op_net_run,
-        "net_state": _op_net_state, "set_input": _op_set_input, "shot": _op_shot,
+        "net_state": _op_net_state, "set_input": _op_set_input, "shot": _op_shot, "fingerprint": _op_fingerprint,
+        "past_aim": _op_past_aim, "past_set": _op_past_set, "past_read": _op_past_read,
         "save_state": _op_save_state, "load_state": _op_load_state, "raw_save": _op_raw_save,
         "raw_load": _op_raw_load, "read": _op_read, "write": _op_write,
         "threads": _op_threads, "regs": _op_regs, "set_reg": _op_set_reg, "step": _op_step, "break": _op_break,
@@ -557,10 +725,13 @@ _OPS = {"start": _op_start, "run": _op_run, "audio_start": _op_audio_start, "aud
         "voice_table": _op_voice_table, "tex_watch": _op_tex_watch, "tex_list": _op_tex_list,
         "read_phys": _op_read_phys, "slider": _op_slider, "steps": _op_steps, "cycles": _op_cycles,
         "cheat_count": _op_cheat_count, "cheat_get": _op_cheat_get, "cheat_set": _op_cheat_set,
-        "calls_watch": _op_calls_watch, "draw_watch": _op_draw_watch, "draw_list": _op_draw_list,
+        "calls_watch": _op_calls_watch, "draw_watch": _op_draw_watch, "draw_list": _op_draw_list, "gpu_load": _op_gpu_load,
         "cover_watch": _op_cover_watch, "cover_read": _op_cover_read, "busy": _op_busy,
         "app_events": _op_app_events, "running": _op_running, "home_resume": _op_home_resume,
-        "home_close": _op_home_close, "net_mode": _op_net_mode}
+        "home_close": _op_home_close, "net_mode": _op_net_mode,
+        "keyboard_answer": _op_keyboard_answer, "keyboard_clear": _op_keyboard_clear,
+        "keyboard_marks": _op_keyboard_marks, "keyboard_rows": _op_keyboard_rows, "keyboard_waiting": _op_keyboard_waiting, "sd_fault": _op_sd_fault,
+        "sd_fault_state": _op_sd_fault_state, "hot": _op_hot, "hot_own": _op_hot_own, "hot_read": _op_hot_read}
 
 
 def _flush_std() -> None:

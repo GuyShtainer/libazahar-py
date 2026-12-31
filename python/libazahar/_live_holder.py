@@ -28,7 +28,7 @@ from multiprocessing.connection import (AuthenticationError, Connection, Listene
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from . import _abi, _calls, _freeze, _settings, _slots, _split
+from . import _abi, _calls, _freeze, _keyboard, _sdfault, _settings, _slots, _split
 from . import elf as _elf
 from ._links import left_out
 from ._live_sd import SdReport, check_rel, copy_out, guard, populate
@@ -39,7 +39,8 @@ from ._live_steps import MAX_FRAMES, Compiled, _held_by, compile_steps
 from ._picture_in import camera_ids
 from ._rewind import Rewind
 from .emulator import Emulator, sd_folder
-from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostError, HostTimeout, LibAzaharError,
+from .results import Place
+from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostError, HostTimeout, KeyboardError, LibAzaharError,
                      NeedsLazpyCore, SlotTimeout, StateError, newest_shots)
 from .inputs import Buttons, Circle, CStick, Held, Motion, Touch, fold, _TouchUp
 from ._client import tail_lines
@@ -76,6 +77,9 @@ FREEZE_CAVEAT = ("a freeze is carried over a reset or load-state: its address mu
                  "else the replay stops with an error")
 STEMS_CAVEAT = "stems ran here: what its passes wrote to the SD card stays, and the replay does not run them"
 MOTION_FIELDS = ("accel_x", "accel_y", "accel_z", "gyro_x", "gyro_y", "gyro_z")
+# what a --past session adds to its recipe
+PAST_CAVEAT = ("each rewind point of this session was loaded as soon as it was saved; a replay without --past "
+               "saves none, so sound data and the last bytes made from it may differ")
 GYRO_CAVEAT = ("the gyro replays only roughly (the core scales it by wall-clock frame time): compare gyro lines by sign, "
                "accel lines exactly (USING section 6b)")
 FIXED_INPUT_CAVEAT = ("the console ID, MAC and random bytes differ in a fresh folder, so a replay can differ "
@@ -419,7 +423,7 @@ class Holder:
         if cfg.get("mods"):
             extra["mods"] = Path(cfg["mods"])
         if cfg.get("rewind"):
-            extra["rewind"] = Rewind(*cfg["rewind"])
+            extra["rewind"] = Rewind(*cfg["rewind"], debug=bool(cfg.get("past")))
         try:
             self.emu = self.factory(cfg["app"], self.dir, sd_seed=None, state=state, elf=cfg.get("elf"),
                                     boot_timeout=float(cfg["boot_timeout"]), **extra)
@@ -536,7 +540,8 @@ class Holder:
                   *[f"# sd-file: {s}={r}" for s, r in files],
                   *[f"# sd-link: {s}={r}" for s, r in links],
                   *(["# fixed-ids: on"] if cfg.get("fixed_ids") else []),
-                  *(["# after-end: stay"] if cfg.get("stay") else []),
+                  *(["# after-end: stay"] if cfg.get("stay") or cfg.get("past") else []),
+                  *([f"# caveat: {PAST_CAVEAT}"] if cfg.get("past") else []),
                   *(["# home: hold"] if cfg.get("home") == "hold" else []),
                   *([f"# net: {cfg['net']}"] if cfg.get("net") else []),
                   *([f"# app-memory: {cfg['app_memory']}"] if cfg.get("app_memory") else []),
@@ -553,12 +558,28 @@ class Holder:
         self.recipe = Recipe(self.dir / f"recipe-{self.segment}.txt", header, base)
         if not first:
             self.recipe.record(1, self.held, force=True)
-        for pair in kept:
+        for pair in [*kept, *self._kept_in_the_emulator()]:
             self.recipe.comment(f"set-at: 1 {pair}")
         if first:
             self.recipe.flush()                             # a boot whose folder cannot be written fails here
         else:
             self._flush_recipe()                            # the guest is already loaded or reset: recipe_failed, not an end
+
+    def _kept_in_the_emulator(self) -> List[str]:
+        """The pairs that give a replay the keyboard answers still waiting and the SD fault in force: a load and a reset
+        keep both, and how far each got is the emulator's to say."""
+        pairs: List[str] = []
+        if getattr(self.emu, "_used_keyboard", False):
+            for text, code in self.emu._control("keyboard_waiting"):
+                button = next(name for name, value in _keyboard.BUTTONS.items() if value == code)
+                pairs.append(f"answer:{_settings.answer_name(text.decode('utf-8'))}={button}")
+        if getattr(self.emu, "_used_sd", False):
+            kind, left, code, failed = self.emu._control("sd_fault_state")
+            if kind:
+                name = next(name for name, value in _sdfault.KINDS.items() if value == kind)
+                pairs.append(f"sd-fault={name}:{left}" + (f":{code:#x}" if code else "")
+                             + (":failed" if failed else ""))
+        return pairs
 
     def _session_frame(self) -> int:
         assert self.recipe is not None
@@ -710,6 +731,8 @@ class Holder:
         except HostTimeout as exc:
             reply = self._error_reply(exc, 12)
             self.end_req = ("timeout", {"error": str(exc)})
+        except KeyboardError as exc:                        # the app refused an answer: the session goes on
+            reply = self._error_reply(exc, 11)
         except Exception as exc:                            # HostCrashed, HostError and anything else ends the session
             reply = self._error_reply(exc, 13)
             _log(traceback.format_exc())
@@ -724,7 +747,7 @@ class Holder:
             reason, fields = self.end_req
             self._end(reason, conn=conn, reply=reply, **fields)
             return
-        if op in ("do", "shot", "save_state", "load_state", "reset", "reboot", "back", "stems"):
+        if op in ("do", "shot", "save_state", "load_state", "reset", "reboot", "back", "stems", "past"):
             self._write_last(reply)
         self._send(conn, reply)
 
@@ -817,13 +840,14 @@ class Holder:
                     "continue": self._continue, "camera": self._camera, "nfc": self._nfc, "copy_sd": self._copy_sd, "status": self._status, "last": self._last, "stop": self._stop}
         handlers.update(symbols=self._symbol_list, where=self._where, poke=self._poke, inject=self._inject,
                         reboot=self._reboot, events=self._events_op, resume=self._resume_app,
-                        close_app=self._close_app, net=self._set_net_op)
-        handlers.update(set=self._set, record=self._record, backtrace=self._backtrace, back=self._back,
+                        close_app=self._close_app, net=self._set_net_op, keyboard=self._keyboard_asked)
+        handlers.update(set=self._set, record=self._record, backtrace=self._backtrace, back=self._back, past=self._past,
                         textures=self._textures, depth=self._depth, stems=self._stems,
                         calls=self._calls_op, draws=self._draws_op)
         if op not in handlers:
             raise ArgumentError(f"unknown op {op!r}")
-        if self.dead is not None and op not in KEPT_OPS:
+        if self.dead is not None and op not in KEPT_OPS and not (op == "past" and self.session.get("past")
+                                                                and not self.emu.closed):
             return {"ok": False, "exit_code": 13, "op": op, "session": self.name, "error": {
                 "class": "StateError", "message": f"the program has ended ({self.dead}): use reboot, load-state or stop"}}
         return handlers[op](args)
@@ -851,6 +875,12 @@ class Holder:
         top, bottom, *right = self.emu.shot(self.dir / "shots" / f"tmp-{number:04d}")
         return self._rename_pair(top, bottom, total, f"do-{number:04d}-f{total:06d}", right[0] if right else None)
 
+    def _no_picture(self) -> bool:
+        """With --past a point is loaded as soon as it is saved, and a load leaves no picture until a frame has run:
+        true when no frame has run since, also at a stop in the frame after the point."""
+        rewinder = self.emu._rewind
+        return bool(self.session.get("past")) and not self.emu.closed and rewinder is not None and rewinder.at_point()
+
     def _run_steps(self, text: str, auto_shot: bool, label: Optional[str] = None, audio: bool = False) -> Dict[str, Any]:
         """Compile and run one ``do`` and build its reply (D8). Raises what the emulator raises, except for a film that
         fails while the emulator lives: that is an exit 13 reply."""
@@ -873,6 +903,7 @@ class Holder:
         ran = 0
         drains: List[Tuple[int, int]] = []
         film_error: Optional[HostError] = None
+        refused: Optional[KeyboardError] = None
         if self.parts is not None:
             self.parts.seen.clear()
         try:
@@ -883,6 +914,10 @@ class Holder:
                                       exact_inputs=self.exact, stop_on_fault=self.fault_on, audio=audio, **stop)
                 ran = result.frames
                 self.pending = []                           # delivered, also when the run stopped early (the ``_held_by`` branch below)
+        except KeyboardError as exc:                        # raised after the run is complete: its reply is a ``do``'s
+            result, refused = exc.result, exc
+            ran = result.frames
+            self.pending = []
         except (GuestError, HostTimeout) as exc:
             ran = self._frames_before_error(exc, comp.frames, start_s)    # M1: the inputs that ran stay in the recipe
             if ran > 0:
@@ -918,15 +953,15 @@ class Holder:
         if stop is not None:
             self.stopped = stop                             # exit line 10b: the session sits here until continue or step
         complete = result is None or ((frames == comp.frames or until_hit) and stopped not in ("fault", "guest_exited"))
-        if (until_hit or stop is not None or stopped in APP_STOPS) and frames < comp.frames:
+        if (until_hit or stop is not None or stopped in APP_STOPS or refused is not None) and frames < comp.frames:
             self.held = _held_by(held_before, [pair for pair in comp.items if pair[0] <= frames + _open_frame(result)])
             # the automatic last shot was past the stop: shoot where it stopped, unless no frame exists yet (the host refuses)
-            if comp.shots and comp.shots[-1] > frames and (frames or self.have_frame):
+            if comp.shots and comp.shots[-1] > frames and (frames or self.have_frame) and not self._no_picture():
                 shots.append(self._take_shot(number))
         elif complete:
             self._end_of_steps(comp)
         if frames:
-            self.have_frame = True
+            self.have_frame = not self._no_picture()
             self.at_entry = False
             self.stale = False
         total = result.frame_total if result is not None and self.emu.closed else self.emu.frame_total
@@ -965,6 +1000,8 @@ class Holder:
         else:
             if stopped in APP_STOPS:                        # --stay: the program is over, the session is not
                 reply.update(ok=False, exit_code=APP_STOPS[stopped])
+            if refused is not None:
+                reply.update(self._error_reply(refused, 11))
             self._guard_sd(reply)
         self._add_watch(reply)
         return reply
@@ -1000,7 +1037,7 @@ class Holder:
         else:
             self.held = _held_by(held_before, [pair for pair in comp.items if pair[0] <= ran])
         if ran:
-            self.have_frame = True
+            self.have_frame = not self._no_picture()
             self.stale = False
         self.last_total = self.emu.frame_total
         lines, more = self._log_delta()
@@ -1399,6 +1436,12 @@ class Holder:
         self._flush_pending()
         self.emu.resume_app()
         return self._debug_reply("resume", frame=self._note_change("set-at", "app=resume"))
+
+    def _keyboard_asked(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live keyboard asked``: the keyboards the app opened in this boot, oldest first."""
+        keyboard = self.emu.keyboard
+        rows = [dataclasses.asdict(row) for row in keyboard.asked]
+        return self._debug_reply("keyboard", asked=rows, missed=keyboard.missed)
 
     def _set_net_op(self, args: Dict[str, Any]) -> Dict[str, Any]:
         """``live net``: the program's network, on, off or loopback."""
@@ -1947,7 +1990,11 @@ class Holder:
                 raise                                       # nothing was loaded: nothing changes
             self._back_ended_early(max(0, self.emu.frame_total - base))
             raise StateError(f"{exc}; the recipe goes on in segment {self.segment}, which cannot be replayed") from exc
-        frame = self.emu.frame_total - base
+        return self._went_back("back", self.emu.frame_total - base)
+
+    def _went_back(self, op: str, frame: int) -> Dict[str, Any]:
+        """The guest went back to frame ``frame`` of this segment: the recipe, the holder's marks and the freezes follow."""
+        assert self.recipe is not None
         self.recipe.entries = cut_entries(self.recipe.entries, frame)
         self.recipe.last = self.recipe._previous()
         self._guest_moved()
@@ -1966,11 +2013,85 @@ class Holder:
                 self.held = held_after
                 self.recipe.record(frame + 1, held_after)
         self._flush_recipe()
-        reply = self._debug_reply("back", frame=frame, segment=self.segment, frame_total=self.emu.frame_total,
+        reply = self._debug_reply(op, frame=frame, segment=self.segment, frame_total=self.emu.frame_total,
                                   stale=True, shots=[])
         self._freeze_as_at(reply, self.recipe.comments(), frame)
         self._guard_sd(reply)                               # the load wrote the SD card
         return reply
+
+    def _past(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live past``: ``emu.past.changed``, ``fault``, ``last``, ``cont``, ``step`` or ``stop``."""
+        what = args.get("what")
+        if what not in ("changed", "fault", "last", "cont", "step", "stop"):
+            raise ArgumentError("past: what must be changed, fault, last, cont, step or stop")
+        if not self.session.get("past"):
+            raise StateError("past needs a session started with --rewind EVERY,KEEP,MB --past")
+        go = what in ("cont", "step", "stop") or bool(args.get("go"))
+        if go and self.recording is not None:
+            raise ArgumentError("a film is being recorded: stop the recording first")
+        assert self.recipe is not None
+        base, was = self.recipe.base, self.emu.frame_total
+        fields: Dict[str, Any] = {}
+        try:
+            if what == "changed":
+                found = self.emu.past.changed(self._target_addr(args.get("target"), "past"),
+                                              args.get("length", 4), go=go)
+                row = {name: getattr(found, name) for name in ("frame", "addr", "by", "sure", "hits", "pc", "function",
+                                                               "thread", "note")}
+                row.update(old=found.old.hex(), new=found.new.hex(), stack=[dataclasses.asdict(f) for f in found.stack],
+                           segment_frame=found.frame - base)
+                fields["found"] = row if found.pc is None else self._named(row)
+                go = go and found.hits > 0 and found.by == "store"
+            elif what == "fault":
+                fault = self.emu.past.fault()
+                fields["fault"] = None if fault is None else self._named(
+                    {name: getattr(fault, name) for name in ("frame", "addr", "kind", "size", "pc", "function",
+                                                             "pc_exact")})
+            elif what == "stop":
+                self.emu.past.stop(args.get("n", 1))
+            else:
+                if what == "last":
+                    place = self.emu.past.last(self._target_addr(args.get("target"), "past"), args.get("kind", "w"),
+                                               args.get("length", 4), go=go)
+                    go = go and place.reason != "history_start"
+                elif what == "cont":
+                    place = self.emu.past.cont()
+                else:
+                    place = self.emu.past.step(args.get("n", 1))
+                fields["place"] = self._place_row(place, base)
+        except LibAzaharError:
+            if not self.emu.closed and self.emu.frame_total != was:      # the replay went another way: we moved
+                self._back_ended_early(max(0, self.emu.frame_total - base))
+            raise
+        if go:
+            frame = self.emu.frame_total - base
+            if frame < 0:
+                self._back_ended_early(0)
+                reply = self._debug_reply("past", frame=0, segment=self.segment, stale=True, shots=[])
+            else:
+                reply = self._went_back("past", frame)
+            self.stopped = None if self.emu._stop is None else _stop_dict(self.emu._stop)
+            if self.stopped is not None:
+                reply["stop"] = self._named(dict(self.stopped))
+                self.held = self.emu._held
+                if self.emu._frame_is_open():
+                    self.recipe.record(frame + 1, self.held)
+                    self._flush_recipe()
+        else:                                                           # the guest stands where it stood
+            reply = self._debug_reply("past")
+            rewinder = self.emu._rewind
+            if rewinder is not None and rewinder.at_point():
+                self.have_frame, self.stale = False, True
+            self._guard_sd(reply)                                       # the loads wrote the SD card
+        reply.update(fields, what=what)
+        return reply
+
+    def _place_row(self, place: Place, base: int) -> Dict[str, Any]:
+        """A ``Place`` as ``live past last``, ``cont`` and ``step`` answer it."""
+        row = dataclasses.asdict(place)             # asdict turns the stack's frames into dicts too
+        row.update(value=None if place.value is None else place.value.hex(), segment_frame=place.frame - base,
+                   stack=None if place.stack is None else list(row["stack"]))
+        return row if place.pc is None else self._named(row)
 
     def _back_ended_early(self, frame: int) -> None:
         """``back`` loaded a point but the replay stopped at ``frame`` of the segment, short of the target: a new

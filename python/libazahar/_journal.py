@@ -20,7 +20,7 @@ MAX_RUN = 100_000           # the longest replayed run
 ENTRY_BYTES = 300           # what one input entry counts
 POKE_BYTES = 170             # what one poke counts, plus the length of its data
 
-_DATA_ARG = {"write": 1, "camera": 1, "nfc_place": 0}       # where a poke's args hold its data
+_DATA_ARG = {"write": 1, "camera": 1, "nfc_place": 0, "keyboard_answer": 0}       # where a poke's args hold its data
 _EVENT_OPS = {1: "camera", 2: "nfc_place", 3: "nfc_remove"}         # AZH_EV_*
 _FRAME = operator.itemgetter(0)
 
@@ -78,6 +78,7 @@ class Journal:
         self.inputs: List[Tuple[int, Held]] = []
         self.exact: List[Tuple[int, bool]] = []
         self.pokes: List[Tuple[int, str, tuple]] = []
+        self.ops: List[Any] = []                    # Rewind(debug=True): the ordered history (_past.Entry)
         self._pictures: Set[int] = set()        # ids of the pictures counted; the pokes keep the objects alive
 
     def add_part(self, part: "Part") -> None:
@@ -193,6 +194,10 @@ class Point:
     journal: Journal
     controls: Dict[tuple, tuple] = field(default_factory=dict)
     title: Optional[int] = None             # the title id that ran when it was saved; None: the core does not say
+    held: Optional[Held] = None             # Rewind(debug=True): the input held then
+    lists: Tuple[tuple, dict] = ((), {})    # Rewind(debug=True): the breakpoints and watchpoints set then
+    keyboard: Optional[tuple] = None        # the keyboard line's marks then, once a script was used
+    sd_fault: Optional[tuple] = None        # the SD fault then, with the bytes left, once one was used
 
 
 def _reach(point: Point) -> int:
