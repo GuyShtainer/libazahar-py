@@ -27,10 +27,11 @@ Set by the phase's plan (one opus plan, one review loop) before anything is buil
 ## Evidence
 - 2026-12-31 23:47 1.19.0 is public, so this is the next phase. The planner started (opus, a82f9a9db760d54df) on `runs/p61/briefs/P.md`; it writes `runs/p61/phase-61.md`.
 - 2026-12-31 23:58 The plan is written (23:47 to 23:54, 181 lines); its riskiest bet is that one shift number can be trusted on a real 3D scene, which step 0 measures first. One fresh opus review runs since 23:55 (a367f78cbc532a242) and writes `runs/p61/review-61.md`.
+- 2027-01-01 00:03 Review (23:55 to 00:02): ACCEPT WITH CHANGES, runs/p61/review-61.md: 2 blockers (the pad profile only), 9 major, 14 minor. The stick path can start at once; the smoothness part waits for step 0's verdict; the pad profile and the console recordings are the second release. The planner revises (a82f9a9db760d54df) and writes the briefs K.md and S0.md. Three questions on pad scans, pictures a second and movement by time went to the asking project; nothing waits for them.
 
 ## Pointers
 - Plan section: runs/p61/phase-61.md (draft)
-- Review: none yet
+- Review: runs/p61/review-61.md
 
 ## Lessons and notes
 - There already (docs/USING.md): `run(inputs=[(frame, Circle(x, y)), ...])` and `CStick` per frame, section 4; one record
