@@ -2672,6 +2672,11 @@ with Emulator("app.3dsx", "runs/draws") as emu:
 - `draws()` gives the last full frame. A frame that draws nothing (an app at 30 frames a second draws every second frame)
   gives an empty list: run one more frame. So does a `draws()` right after a state load.
 - A frame holds 2048 rows; `.dropped` counts the rows that did not fit.
+- **The load of a frame** (core lazpy.14). `watch(pixels=True)` keeps the draw list and counts the pixels of every draw
+  too: `draw.pixels`, and `draw.followed` (False: its area cannot be counted, `pixels` is None). `emu.gpu.load()` gives
+  the last frame's `lists`, `words` (command words read), `pixels` (None while pixels are not counted) and
+  `not_followed`; `words` needs only `watch(draws=True)`. What the figures mean is in section 22. Counting pixels costs
+  time on this computer; the guest's clock does not change.
 - `python -m libazahar speed` counts texture changes per frame from this list (section 22).
 - `watch(draws=True)` also switches the texture list on (section 12q); `watch(False)` stops both.
 - Inside a frame that a debug stop holds open, `draws()` raises `StateError`. Without `watch(draws=True)` it raises
@@ -3390,6 +3395,7 @@ The call log and the draw list (sections 12u and 12v; core lazpy.7; from 1.9.0):
 - `Emulator(..., calls=True | "services")`, `emu.calls.watch(calls=True)`, `emu.calls.last(n=20)` (a list of `Call`) and
   `emu.calls.waiting()` (a list of `ThreadWait`). **The log hides nothing.**
 - `emu.gpu.watch(draws=True)`, then `emu.gpu.draws()`: a tuple of `Draw`, with `.dropped`.
+- `emu.gpu.watch(pixels=True)`, `Draw.pixels`, `Draw.followed` and `emu.gpu.load()` (a `GpuLoad`): core lazpy.14.
 
 Live sessions (section 2b; `from libazahar import live`, a lazy import; `SessionEnded` and `SessionNotFound` are in
 `libazahar.__all__`):
@@ -3453,13 +3459,15 @@ by their source history, should look the same (`docs/research/hunt-trial.md`).
 ```
 python -m libazahar speed LIB.ini [STATE ...] [--app FILE] [--frames 600] [--steps FILE]
                           [--save FILE] [--against FILE] [--limit 5] [--model old|new] [--speedup] [--strict] [--times NAMES]
+                          [--pixels]
 ```
 
 For each state (made first when it is old) it loads the state and plays `--frames` frames, without input or with
 `--steps`, three times: at once, 7 and 13 frames later. It prints per scene: draws, vertices, fills, copies and texture changes per frame,
 the frames the app drew per 60, the frames to the place (the frame count of the state: loading time), the frames to the
 text of an `until` in `--steps`, the vertices of the worst 5 frames, the host seconds (the last two are never warned
-about) and, with core lazpy.9, the busy ticks per frame of each CPU core that did anything.
+about) and, with core lazpy.9, the busy ticks per frame of each CPU core that did anything. With core lazpy.14 it also
+prints the command words per frame and, with `--pixels`, the pixels filled per frame.
 
 `--save` writes the numbers. `--against` compares with saved ones and exits 1 when a scene **needs more**: above
 `--limit` percent and above the scene's noise (the spread of its three plays, printed for each scene; the waits themselves are not counted as noise of a text). Fewer frames drawn
@@ -3471,6 +3479,24 @@ than the last draw that had this unit on. Every frame starts with none, so its f
 not count. Not seen: a texture that is replaced before any draw uses it, new contents at the same address, and a changed
 filter or wrap mode. A scene file (`Scene.to_json`) written by this version cannot be read by 1.18.0; this version
 reads older ones, where the figure is not known.
+
+**Command words.** The words of the GPU's command lists as far as they are read: up to where a list ends, stops or jumps
+to another; the rest of a list after a jump is not counted. Not seen: how long a word takes, and memory fills and
+display transfers, which use no command list.
+
+**Pixels filled** (`--pixels`). The area of every triangle of every draw, in pixels of the draw's target, after
+clipping, culling and the scissor box and before the depth, stencil and alpha tests: **area, not touched pixels**. A
+pixel covered four times counts 4; a pixel a later test drops counts too. Every triangle is counted, none is sampled.
+Not followed: draws with a geometry shader, vertices sent one by one, an excluding scissor box and clip planes. A scene
+with such a draw says `pixels filled per frame at least N`: the true figure is higher. Such a figure never changes the
+exit code; `--against` compares a figure only when both sides are exact. The mark of any of the three plays marks the
+scene, and the saved file keeps it under `marks`. With an older core the line says `needs core lazpy.14`.
+
+Counting costs time on this computer, more the more triangles the app draws (about a quarter of a second a frame in a
+very heavy scene): `--frames 60` is enough for this figure. Without `--pixels` nothing is counted.
+
+Neither figure is a time, and neither has been compared with a console: they say that a build asks more of the GPU
+than before, not how long a frame takes. A scene saved by this version cannot be read by 1.18.0.
 
 The draw list holds 2048 rows of one frame. A scene with more says "draw list full": its counts are too low. With
 `--against`, such a scene (now or in the saved file) is not called fine: unless it already needs more, it is listed as

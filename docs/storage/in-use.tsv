@@ -93,5 +93,5 @@ runs/p54/int-d	laz-5400: snapshots and logs of taking the drawing times out	2026
 runs/p57	laz-5700: briefs, plan, first measurements	2026-12-30	phase 57 is closed
 .claude/worktrees/58-k	laz-5800: phase 58 lane K, the faster drawing count	2026-12-31	its branch is merged
 runs/p58/k	laz-5800: phase 58 lane K, run output	2026-12-31	phase 58 is closed
-runs/p58/devcore-58k	laz-5800: phase 58 lane K, its own core tree	2026-12-31	its branch is merged
 runs/p58/devcore-58k	laz-5800: phase 58 lane K, its own core tree (2.0 GB)	2026-12-31	phase 58 is closed
+runs/p58/l	laz-5800: phase 58 lane L, run output and its two cores	2026-12-31	phase 58 is closed

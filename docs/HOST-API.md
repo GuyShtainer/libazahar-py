@@ -92,6 +92,7 @@ error.
 | `azh_calls_watch` | (ABI 13, core lazpy.7) starts or stops the log of the calls the app makes to the system, in a ring file the host maps | `host/azhost.h` |
 | `azh_draw_watch` | (ABI 13, core lazpy.7) starts or stops the list of each frame's draws, fills and copies | `host/azhost.h` |
 | `azh_draw_list` | (ABI 13, core lazpy.7) the rows of that list | `host/azhost.h` |
+| `azh_gpu_load` | (core lazpy.14) the command words and pixels of the last frame | `host/azhost.h` |
 | `azh_abi_layout` | fills the head of the layout record (the sizes and offsets before `fields[]`), `n_fields` 0 | `host/azhost.h` |
 | `azh_abi_layout_sized` | (ABI 11) fills the whole layout record, rows included, when `size` is this host's `sizeof(azh_layout)` | `host/azhost.h` |
 | `azh_error` | the last error text | `host/azhost.h` |
@@ -464,7 +465,10 @@ description of the core's exports, the ring file and the row layouts; this secti
   file at `path` (an `azh_call_head`, `AZH_CALL_ROWS` rows of `azh_call_row` and `AZH_CALL_THREADS` entries of
   `azh_call_thread`), and the core writes into it. `path` is not used with `AZH_CALLS_OFF`. A file that cannot be made
   is `AZH_E_IO`. **The log hides nothing**: the rows can hold a profile's user name, a friend code and file paths.
-- `azh_draw_watch(on)`: starts or stops the draw list.
+- `azh_draw_watch(on)`: starts or stops the draw list: 0 off, 1 the list and the command words, 3 (core lazpy.14) the
+  pixels too.
+- `azh_gpu_load(out, words)`: copies up to `AZH_GPU_LOAD_WORDS` words of the last frame's load (`AZH_LOAD_*`) and
+  returns their number; `AZH_E_ORDER` without `azh_draw_watch`.
 - `azh_draw_list(out, row_words, rows, dropped)`: copies the rows of the last frame as `azh_draw_row`
   (`AZH_DRAW_WORDS` words each), returns their count and sets `*dropped` to the rows the list could not hold. Without
   `azh_draw_watch(1)` it is `AZH_E_ORDER`.
@@ -472,7 +476,7 @@ description of the core's exports, the ring file and the row layouts; this secti
 The calls are for a booted host, on the emulation thread, between frames; a frame that a debug stop holds open is
 refused with `AZH_E_ORDER`. A core without the export gives `AZH_E_NEEDS_LAZPY_CORE`. What was switched on is switched on
 again after `azh_load_state`, `azh_state_mem_load` and `azh_reset`; the draw list is then empty and the log gets a mark
-row. The worker's operations are `calls_watch`, `draw_watch` and `draw_list`.
+row. The worker's operations are `calls_watch`, `draw_watch`, `draw_list` and `gpu_load`.
 
 No struct of the layout check changed; the state meta ABI stays 3.
 
