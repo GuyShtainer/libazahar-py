@@ -1,0 +1,100 @@
+Modified by libazahar-py, 2026. GPLv2 or later, as Azahar.
+
+The part of a frame that the program itself waits for, with citra_lazpy_draw_times (patch 0071). A memory fill costs
+111 thousandths of a tick per byte at 268 MHz and 80 with the 804 MHz mode: patch 0071's numbers had been fitted to a
+time that held the program's own work. On an Old 3DS the fixed part of a copy to the screen is 26,300 ticks, 8,000 less
+than on a New 3DS. A cache clean that covers a whole block of linear memory, of at least 1 MiB, makes the caller wait
+16,000 ticks longer: that much of a frame we cannot place yet. A smaller clean costs nothing. Nothing new is saved in a state.
+
+--- a/src/core/hle/service/gsp/gsp_gpu.cpp
++++ b/src/core/hle/service/gsp/gsp_gpu.cpp
+@@ -3,6 +3,7 @@
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: patch 0047 (video memory in an app that maps none). Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0070), 2026: drawing commands finish one after another. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0072), 2026: what a clean of a whole linear memory block costs.
+ 
+ #include <algorithm>
+ #include <span>
+@@ -20,6 +21,7 @@
+ #include "core/core.h"
+ #include "core/core_timing.h"
+ #include "core/hle/ipc_helpers.h"
++#include "core/hle/kernel/process.h"
+ #include "core/hle/kernel/shared_memory.h"
+ #include "core/hle/kernel/shared_page.h"
+ #include "core/hle/result.h"
+@@ -324,6 +326,20 @@ void GSP_GPU::SetBufferSwap(Kernel::HLERequestContext&
+ 
+     IPC::RequestBuilder rb = rp.MakeBuilder(1, 0);
+     rb.Push(ResultSuccess);
++}
++
++// libazahar-py (patch 0072): is this a clean of one whole block of linear memory, of at least 1 MiB? A program that
++// draws cleans its whole linear heap once a frame, between the end of the frame and the first drawing command.
++static bool CleansLinearBlock(const Kernel::Process& process, VAddr address, u32 size) {
++    const bool linear =
++        (address >= Memory::LINEAR_HEAP_VADDR && address < Memory::LINEAR_HEAP_VADDR_END) ||
++        (address >= Memory::NEW_LINEAR_HEAP_VADDR && address < Memory::NEW_LINEAR_HEAP_VADDR_END);
++    if (!linear || size < 0x100000) {
++        return false;
++    }
++    const auto block = process.vm_manager.FindVMA(address);
++    return block != process.vm_manager.vma_map.end() && block->second.base == address &&
++           size >= block->second.size;
+ }
+ 
+ void GSP_GPU::FlushDataCache(Kernel::HLERequestContext& ctx) {
+@@ -336,6 +352,16 @@ void GSP_GPU::FlushDataCache(Kernel::HLERequestContext
+ 
+     IPC::RequestBuilder rb = rp.MakeBuilder(1, 0);
+     rb.Push(ResultSuccess);
++
++    // libazahar-py (patch 0072): with drawing times a frame takes this much longer between its end and its first
++    // command than the chip's own work tells; we cannot place it yet, so it is charged here.
++    if (LazPy::draw_times && process != nullptr &&
++        (LAZPY_FAULT(clean_always) || CleansLinearBlock(*process, address, size))) {
++        // A call that sleeps here loses the 39,000 ns that every call takes (kernel/server_session.cpp), so they are
++        // part of the sleep.
++        ctx.SleepClientThread("GSP_GPU::FlushDataCache",
++                              std::chrono::nanoseconds(39'000 + cyclesToNs(16'000)), nullptr);
++    }
+ 
+     LOG_TRACE(Service_GSP, "(STUBBED) called address=0x{:08X}, size=0x{:08X}, process={}", address,
+               size, process->process_id);
+--- a/src/video_core/gpu.cpp
++++ b/src/video_core/gpu.cpp
+@@ -4,11 +4,13 @@
+ // Modified by libazahar-py, 2026: calls g_vblank_hook at the top of the VBlank callback. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py, 2026: patch 0042 (fills and copies for the draw list). Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0071), 2026: what a fill, a copy and a DMA cost. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0072), 2026: the cost of a fill and of a screen copy, set again.
+ 
+ #include "citra_libretro/lazpy/hooks.h"
+ #include "common/archives.h"
+ #include "common/hacks/hack_manager.h"
+ #include "common/microprofile.h"
++#include "common/settings.h"
+ #include "core/core.h"
+ #include "core/core_timing.h"
+ #include "core/hle/service/gsp/gsp_gpu.h"
+@@ -455,7 +457,7 @@ void GPU::MemoryFill(u32 index, u32 intr_index) {
+             size = std::max(size, bytes(impl->pica.regs.memory_fill_config[0]));
+         }
+         if (intr_index <= 1) {
+-            LazPy::SetDrawCost(size * 127, size * 87);
++            LazPy::SetDrawCost(size * 111, size * 80); // libazahar-py (patch 0072)
+         }
+         if (intr_index == 0) {
+             impl->signal_interrupt(Service::GSP::InterruptId::PSC0, delay);
+@@ -518,7 +520,9 @@ void GPU::MemoryTransfer() {
+     } else if (config.input_linear) { // linear to tiled
+         LazPy::SetDrawCost(pixels * 4'200, pixels * 3'660);
+     } else { // to the screen
+-        LazPy::SetDrawCost(34'300'000 + pixels * 1'127, 5'100'000 + pixels * 969);
++        // libazahar-py (patch 0072): an Old 3DS starts a copy to the screen sooner.
++        const s64 fixed = Settings::values.is_new_3ds ? 34'300'000 : 26'300'000;
++        LazPy::SetDrawCost(fixed + pixels * 1'127, 5'100'000 + pixels * 969);
+     }
+     impl->signal_interrupt(Service::GSP::InterruptId::PPF, delay);
+ }

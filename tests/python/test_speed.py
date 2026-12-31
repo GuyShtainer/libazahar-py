@@ -1,6 +1,8 @@
 """Phase 46 part 1: the rule of ``speed`` (``_speed``) on made-up numbers. No emulator."""
 from __future__ import annotations
 
+import argparse
+import contextlib
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -122,3 +124,67 @@ def test_a_full_list_in_the_third_play_marks_the_scene(tmp_path: Path) -> None:
     _, found, _ = _speed.measure(build, "place")
     assert found["cut"] == 1
     assert "copies and texture changes are too low" in _speed.line(found)
+
+
+def _loaded(words: object = 100, pixels: object = 5200, not_followed: object = 0) -> SimpleNamespace:
+    """A scene of one frame with these figures of its load."""
+    count = _scene.Count(3, 12, 0, 0, 3, 0, 0, words, pixels, not_followed)
+    return SimpleNamespace(text_frame=None, counts=(count,), busy=None, ended="", drawn_frames=1,
+                           total=lambda name: getattr(count, name))
+
+
+def test_the_words_and_pixels_of_a_scene() -> None:
+    exact = _speed.numbers(_loaded(), pixels=True)
+    assert (exact["words"], exact["pixels"]) == (100.0, 5200.0) and not exact.get("marks")
+    low = _speed.numbers(_loaded(not_followed=1), pixels=True)
+    assert low["marks"] == {"pixels": "at least"}
+    assert "pixels filled per frame at least 5200" in _speed.line(low)
+    old_core = _speed.numbers(_loaded(None, None, None), pixels=True)
+    assert old_core["words"] is None and old_core["pixels"] is None
+    assert "command words: needs core lazpy.14" in _speed.line(old_core)
+    assert "pixels filled: needs core lazpy.14" in _speed.line(old_core)
+    assert "pixels" not in _speed.line(_speed.numbers(_loaded()))      # without --pixels nothing about them
+    more = _speed.numbers(_loaded(pixels=9000), pixels=True)
+    assert _speed.more(exact, more, {}, {}) == ["pixels"]
+    assert _speed.more(exact, dict(more, marks={"pixels": "at least"}), {}, {}) == []      # a marked figure never fails
+    assert _speed.more(low, more, {}, {}) == []
+
+
+def test_a_mark_of_the_third_play_marks_the_scene(tmp_path: Path) -> None:
+    (tmp_path / "record.json").write_text('{"frame_total": 90}')
+    build = SimpleNamespace(state=lambda name: tmp_path / "state",
+                            play=lambda name, steps, frames, wait, until, pixels: _loaded(not_followed=int(wait == 13)))
+    _, found, _ = _speed.measure(build, "place", pixels=True)
+    assert found["marks"] == {"pixels": "at least"}
+
+
+@pytest.mark.parametrize("old_pixels, new_pixels, marked", ((100000, None, False), (100000, 900000, True)),
+                         ids=("saved-with-pixels-run-without", "now-only-at-least"))
+def test_against_names_a_figure_it_did_not_judge(monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+                                                capsys: pytest.CaptureFixture, old_pixels: int,
+                                                new_pixels: object, marked: bool) -> None:
+    """Exit 0 as before, and one line says which figure was left out."""
+    now = dict(_speed.numbers(_loaded()), pixels=new_pixels, **(dict(marks={"pixels": "at least"}) if marked else {}))
+    saved = dict(_speed.numbers(_loaded()), pixels=old_pixels, noise={})
+    lib = SimpleNamespace(model="new", speedup=False, app=tmp_path / "app.3dsx",
+                          status=lambda: [SimpleNamespace(name="place")])
+    scene = SimpleNamespace(ended="")
+    monkeypatch.setattr(_speed_cli, "StateLibrary", lambda *args, **kwargs: lib)
+    monkeypatch.setattr(_speed_cli, "Build", lambda *args: contextlib.nullcontext())
+    monkeypatch.setattr(_speed_cli, "_read", lambda path, found: {"scenes": {"place": saved}})
+    monkeypatch.setattr(_speed_cli._SUMS, "sha", lambda path: "0" * 64)
+    monkeypatch.setattr(_speed_cli._paths, "core_path", lambda: tmp_path / "core")
+    monkeypatch.setattr(_speed, "make_states", lambda *args: {})
+    monkeypatch.setattr(_speed, "measure", lambda *args, **kwargs: (scene, dict(now), {}))
+    parser = argparse.ArgumentParser()
+    _speed_cli.add_parser(parser.add_subparsers())
+    args = parser.parse_args(["speed", str(tmp_path / "lib.ini"), "--against", str(tmp_path / "old.json")])
+    assert _speed_cli.command_speed(args) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert [line.strip() for line in lines if "not judged" in line] == ["not judged: pixels filled per frame in place"]
+
+
+def test_every_figure_on_both_sides_is_judged() -> None:
+    exact = _speed.numbers(_loaded(), pixels=True)
+    assert _speed.not_judged(exact, exact) == []
+    assert _speed.not_judged(dict(exact, to_text=9), dict(exact, to_text=None)) == []      # judged: more

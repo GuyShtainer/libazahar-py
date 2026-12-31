@@ -253,11 +253,13 @@ class Gpu:
     def __init__(self, request: Request, changed: Changed) -> None:
         self._request, self._changed = request, changed
 
-    def watch(self, on: bool = True, draws: bool = False) -> None:
+    def watch(self, on: bool = True, draws: bool = False, pixels: bool = False) -> None:
         """Start or stop listing what each frame's draws use. ``draws=True`` also keeps the list of the draws
-        themselves (:meth:`draws`; core lazpy.7); ``watch(False)`` stops both."""
+        themselves (:meth:`draws`; core lazpy.7); ``watch(False)`` stops both. ``pixels=True`` keeps that list and counts
+        the pixels of every draw too (:meth:`load`; core lazpy.14), which costs time on this computer."""
+        draws = draws or pixels
         if draws:                           # first: a core that cannot do it changes nothing
-            _send(self._request, self._changed, "draw_watch", int(bool(on)))
+            _send(self._request, self._changed, "draw_watch", (3 if pixels else 1) if on else 0)
         _send(self._request, self._changed, "tex_watch", int(bool(on)))
         if not on and not draws:
             try:
@@ -271,6 +273,11 @@ class Gpu:
         inside an open frame."""
         data, dropped = self._request("draw_list")
         return _draws.rows(data, dropped, _TEXTURE_FORMATS, _COLOUR_FORMATS)
+
+    def load(self) -> _draws.GpuLoad:
+        """The command words and, with ``watch(pixels=True)``, the pixels of the last frame; needs ``watch(draws=True)``
+        before that frame (core lazpy.14)."""
+        return _draws.load(self._request("gpu_load"))
 
     def textures(self) -> Tuple[Texture, ...]:
         """The textures of the list, in the order of their first use."""

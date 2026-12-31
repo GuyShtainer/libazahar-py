@@ -243,8 +243,8 @@ Applies on top of the patches before it with fuzz 0.
  #include "core/core.h"
  #include "core/hle/service/apt/applet_manager.h"
  #include "core/hle/service/apt/apt.h"
-@@ -26,6 +28,7 @@
- void (*gpu_transfer)(const Pica::DisplayTransferConfig& config) = nullptr;
+@@ -27,6 +29,7 @@
+ void (*gpu_words)(uint32_t words) = nullptr; // patch 0075
  
  void Reloaded(Reload why) {
 +    Hot::Reloaded(); // patch 0078
@@ -640,8 +640,8 @@ Applies on top of the patches before it with fuzz 0.
 +// Modified by libazahar-py, 2026: patch 0078 (time by function is told where a thread starts to run). Licensed GPLv3 or later, as this file.
  // Modified by libazahar-py (patch 0056), 2026.
  // Modified by libazahar-py (patch 0061), 2026: a fault switch for the test of a state saved inside a wait. Licensed GPLv2 or later, as this file.
- 
-@@ -31,6 +32,7 @@
+ // Modified by libazahar-py (patch 0070), 2026: a fault switch for the test of a state saved inside a draw. Licensed GPLv2 or later, as this file.
+@@ -32,6 +33,7 @@
  #include "core/cheats/cheats.h"
  #include "citra_libretro/lazpy/fault.h"
  #include "citra_libretro/lazpy/hooks.h"
@@ -649,7 +649,7 @@ Applies on top of the patches before it with fuzz 0.
  #include "core/core.h"
  #include "core/core_timing.h"
  #include "core/dumping/backend.h"
-@@ -102,6 +104,9 @@
+@@ -103,6 +105,9 @@
   * set, a single instruction otherwise, or a single instruction if a debugger asked to step it.
   */
  static void ExecuteCore(ARM_Interface& core, Kernel::Thread* thread, bool tight_loop) {

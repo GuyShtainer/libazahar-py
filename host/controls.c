@@ -41,6 +41,7 @@ static struct {
     int (*calls_waiting)(void);
     int (*draw_watch)(int on);
     int (*draw_list)(uint32_t *out, uint32_t row_words, uint32_t rows, uint32_t *dropped);
+    int (*gpu_load)(uint32_t *out, uint32_t words);
     int (*cover_watch)(void *bits, uint32_t start, uint32_t bytes);
     int (*busy)(uint64_t *out);
 } fn;
@@ -75,6 +76,7 @@ static const part_t parts[] = {
       "lazpy_calls_watch, lazpy_calls_waiting" },
     { 2, { "lazpy_draw_watch", "lazpy_draw_list" }, { AT(draw_watch), AT(draw_list) },
       "lazpy_draw_watch, lazpy_draw_list" },
+    { 1, { "lazpy_gpu_load" }, { AT(gpu_load) }, "lazpy_gpu_load" },
     { 1, { "lazpy_cover_watch" }, { AT(cover_watch) }, "lazpy_cover_watch" },
     { 1, { "lazpy_busy" }, { AT(busy) }, "lazpy_busy" },
 };
@@ -572,8 +574,11 @@ int azh__draws_core_watch(const char *who, int on)
     if (rc != AZH_OK) {
         return rc;
     }
-    if (!azh__switch_ok(on)) {
+    if (on != 0 && on != 1 && on != 3) {        /* 3: the pixels too (lazpy.14) */
         return bad_arg(who);
+    }
+    if (on == 3 && fn.gpu_load == NULL) {       /* an older core would take 3 as 1 and count no pixel */
+        return gate_core(who, 0, 1, "lazpy.14");
     }
     rc = core_result(who, fn.draw_watch(on), 0);
     if (rc == AZH_OK) {
@@ -597,6 +602,22 @@ int azh__draws_core_list(const char *who, uint32_t *out, uint32_t row_words, uin
         return azh_fail(AZH_E_ORDER, "%s: draws are not watched (azh_draw_watch(1) first)", who);
     }
     return count_result(who, fn.draw_list(out, row_words, rows, dropped));
+}
+
+int azh__draws_core_load(const char *who, uint32_t *out, uint32_t words)
+{
+    int rc = gate_core(who, fn.gpu_load != NULL, 1, "lazpy.14");
+
+    if (rc != AZH_OK) {
+        return rc;
+    }
+    if (out == NULL || words == 0u) {
+        return bad_arg(who);
+    }
+    if (kept.draws == 0) {
+        return azh_fail(AZH_E_ORDER, "%s: draws are not watched (azh_draw_watch(1) first)", who);
+    }
+    return count_result(who, fn.gpu_load(out, words));
 }
 
 static void sent(const char *what, int core_rc)
@@ -640,7 +661,7 @@ void azh__controls_reapply(void)
         sent("the threads of the call log", fn.calls_waiting());
     }
     if (kept.draws != 0) {
-        sent("the draw watch", fn.draw_watch(1));
+        sent("the draw watch", fn.draw_watch(kept.draws));
     }
     if (kept.cover_bytes != 0u) {                  /* the marks stay; the core translates anew, as after a load */
         sent("the code watch", fn.cover_watch(cover_bits, kept.cover_start, kept.cover_bytes));

@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define AZH_ABI_VERSION 18                      /* 18: scripted keyboard answers and SD card failures (core lazpy.15): azh_keyboard_*, azh_sd_fault*, AZH_STOP_KEYBOARD, azh_hot*; 16: counted debugger hits and numbered slices (core lazpy.13): azh_past_set, azh_past_read; 15: what the application does, HOME with the program held, the guest network, quiet crashes; 14: which code ran and the busy ticks (core lazpy.9): azh_cover_watch, azh_cover_read, azh_busy; a state of the other console is refused before anything changes; 13: the call log and the draw list (core lazpy.7): azh_calls_watch, azh_draw_watch, azh_draw_list; 12: the system controls (core lazpy.6): azh_lid_*, azh_battery_*, azh_power_press, azh_voice_*, azh_tex_*, azh_read_phys, azh_slider, azh_steps, azh_cycles, azh_cheat_*; 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
+#define AZH_ABI_VERSION 18                      /* 18: scripted keyboard answers and SD card failures (core lazpy.15): azh_keyboard_*, azh_sd_fault*, AZH_STOP_KEYBOARD, azh_hot*; 17: drawing times with covered pixels (core lazpy.14); 16: counted debugger hits and numbered slices (core lazpy.13): azh_past_set, azh_past_read; 15: what the application does, HOME with the program held, the guest network, quiet crashes; 14: which code ran and the busy ticks (core lazpy.9): azh_cover_watch, azh_cover_read, azh_busy; a state of the other console is refused before anything changes; 13: the call log and the draw list (core lazpy.7): azh_calls_watch, azh_draw_watch, azh_draw_list; 12: the system controls (core lazpy.6): azh_lid_*, azh_battery_*, azh_power_press, azh_voice_*, azh_tex_*, azh_read_phys, azh_slider, azh_steps, azh_cycles, azh_cheat_*; 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
                                                    4: azh_threads (core lazpy.2) */
 #define AZH_STATE_META_ABI 3                    /* the abi= of a state's meta file: states did not change in 4 or 5 */
 
@@ -354,10 +354,13 @@ int azh_past_read(uint32_t what, uint64_t first, uint64_t *out, uint32_t max_row
  *   int lazpy_draw_list(uint32_t *out, uint32_t row_words, uint32_t rows, uint32_t *dropped)
  *                                             the rows of the frame since the last lazpy_frame: the count copied,
  *                                             -1 not watching; *dropped = rows that found the list full
+ *   int lazpy_gpu_load(uint32_t *out, uint32_t words)        (lazpy.14) the load of the same frame: at most `words` of
+ *                                             AZH_GPU_LOAD_WORDS; the count written, -1 not watching, -3 bad arguments
+ * lazpy_draw_watch(3) counts the pixels of every draw too (lazpy.14); an older core takes 3 as 1.
  * Hooks (lazpy/hooks.h in patch 0026; a part sets its own pointers inside its watch export): calls_frame and
  * draws_frame (from lazpy_frame), calls_reload and draws_reload (Reload::Reset from retro_reset, Reload::State from
  * retro_unserialize: the core drops its binding, the host then watches again), svc_before / svc_after and
- * app_restarted (patch 0039 adds their call sites), draw_arrays, draw_immediate, gpu_fill, gpu_transfer (patch 0042).
+ * app_restarted (patch 0039 adds their call sites), draw_arrays, draw_immediate, gpu_fill, gpu_transfer (patch 0042), gpu_words (patch 0075).
  *
  * The ring (calls.ring, a file the host maps): azh_call_head, then AZH_CALL_ROWS azh_call_row, then AZH_CALL_THREADS
  * azh_call_thread. Python only reads the file. Row number n (from 0) lives at n % AZH_CALL_ROWS. Its writer stores
@@ -433,8 +436,20 @@ typedef struct {
     uint32_t blend_on, blend;                   /* 0 or 1; the blend function register */
     uint32_t tests, depth_func, alpha_func, stencil_func;   /* AZH_DRAW_TEST_* that are on, and their functions */
     uint32_t depth_addr, value, screen;         /* value of a fill; screen a copy feeds: 0 none, 1 top, 2 bottom */
-    uint32_t reserved[2];
+    uint32_t reserved[2];                       /* a draw while pixels are counted (lazpy.14): its pixels, low and high
+                                                   word, with AZH_DRAW_PIXELS in the high one and, for a draw that cannot
+                                                   be followed, AZH_DRAW_NOT_FOLLOWED; else both 0 */
 } azh_draw_row;                                 /* 128 bytes */
+#define AZH_DRAW_PIXELS 0x80000000u
+#define AZH_DRAW_NOT_FOLLOWED 0x40000000u
+
+/* The words of azh_gpu_load (lazpy.14): the load of one frame. Each pair is one number, low word first. */
+enum { AZH_LOAD_FRAME = 0, AZH_LOAD_LISTS = 2,  /* command lists read; a jump starts another */
+       AZH_LOAD_NOT_FOLLOWED = 3,               /* draws whose pixels are not known */
+       AZH_LOAD_WORDS = 4,                      /* words of the command lists that were read */
+       AZH_LOAD_PIXELS = 6,                     /* pixels filled, by the triangles' area */
+       AZH_LOAD_FLAGS = 8 };                    /* 1: the pixels are counted */
+#define AZH_GPU_LOAD_WORDS 9u
 
 #ifdef __cplusplus
 #define AZH_SIZE_IS(type, bytes) static_assert(sizeof(type) == (bytes), #type " layout")
@@ -450,11 +465,14 @@ AZH_SIZE_IS(azh_draw_row, AZH_DRAW_WORDS * 4u);
  * (AZH_E_ORDER). A core without the export: AZH_E_NEEDS_LAZPY_CORE. What was switched on is switched on again after
  * azh_load_state, azh_state_mem_load and azh_reset (the draw list is then empty).
  * Worker operations (python/libazahar/_worker.py): "calls_watch" (path, mode), "draw_watch" (on), "draw_list" ()
- * -> (rows as bytes, AZH_DRAW_WORDS words each; dropped). */
+ * -> (rows as bytes, AZH_DRAW_WORDS words each; dropped), "gpu_load" () -> (the AZH_GPU_LOAD_WORDS words).
+ * azh_draw_watch: on 0, 1, or 3 = with the pixels of every draw (core lazpy.14, else AZH_E_NEEDS_LAZPY_CORE and
+ * nothing changes). azh_gpu_load (core lazpy.14) returns the words written; it needs the draw watch. */
 int azh_calls_watch(const char *path, int32_t mode);        /* path: the ring file to make; unused with mode off.
  * Off then on with the same path keeps the rows; another path makes a new file. azh_close switches the log off. */
 int azh_draw_watch(int32_t on);
 int azh_draw_list(uint32_t *out, uint32_t row_words, uint32_t rows, uint32_t *dropped);    /* returns the rows */
+int azh_gpu_load(uint32_t *out, uint32_t words);
 
 /* ABI 14 (core lazpy.9; a core without the export: AZH_E_NEEDS_LAZPY_CORE). Booted, between frames.
  * azh_cover_watch: note which code runs in [start, start + bytes), both multiples of 4, at most 63 MB; bytes 0 = off.

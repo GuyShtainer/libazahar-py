@@ -1020,7 +1020,7 @@ repository, so `states list examples/states.ini` shows both states as old and sa
 | `links =` and `owned/game.bin=app/game.bin` | one `SOURCE=SD/PLACE` per indented line: a big file of your own, placed as `sd_links=` places it and left out of every state |
 | no `model` line | the console is a New 3DS; `model = old` makes the states for an Old one (section 10d) |
 | no `speedup` line | `speedup = yes` makes the states with the New 3DS's fast mode (section 10d) |
-| no `strict` and `times` lines | `strict = yes` and `times = sd` make the states with a console's limits and times (section 10d) |
+| no `strict` and `times` lines | `strict = yes` and `times = sd,draw` make the states with a console's limits and times (section 10d) |
 | `fixed_ids = yes` | `Emulator(fixed_ids=)` for states without a parent (a child has its parent's ids). `yes` is the default |
 | `[title]` | one state; the section's name is the state's name |
 | `shows = title screen, no menu` | one line for people: what the state shows. Changing it does not make the state old |
@@ -1433,9 +1433,9 @@ Limits for an app's threads, events and locks are the same on both.
 1. Speed: both run at 268 MHz. A New 3DS app that asks for 804 MHz gets it only with `speedup` (below).
 2. The second-level cache and slow memory: every instruction has a fixed cost.
 3. Core 1: the app's time limit there is modelled in part (the "Single" mode is not), the system's own work on it is not.
-4. Drawing takes almost no time here: about 0.08 ms per command on a New 3DS, whatever is drawn. A console needs 0.5 to
-   9.9 ms for a frame, and no setting changes this, so "fast enough here" proves nothing about drawing. Without `times`,
-   SD writes and closes take no time either (see "a console's times" below).
+4. Without `times`, drawing takes almost no time here (about 0.08 ms per command on a New 3DS, whatever is drawn; a
+   console needs 0.5 to 9.9 ms for a frame), and SD writes and closes take none. With the words of "a console's times"
+   below, "fast enough here" still proves nothing about your program on a console.
 5. Before core lazpy.10 the C-stick, ZL and ZR answer on the Old model; a real one has none without the extra pad.
    From lazpy.10 they read as not pressed, except through `ir:user` (the Circle Pad Pro).
 6. Without `strict`: limits of threads, events, mutexes, semaphores and timers are only logged, a thread on core 1
@@ -1477,8 +1477,8 @@ and `speed`. An older core raises `NeedsLazpyCore` ("needs core lazpy.11 or late
 | `svcGetSystemInfo(0x10001)`, Old | `0xF8C007F4` | `0xD8E007ED` |
 | `svcGetSystemInfo(0x10001)`, New | the clock that really runs here: 804 only with `speedup` after the program asked, else 268; L2 cache 1 with 804, else 0 | 0 and 0 |
 
-**Timed waits, with `strict`.** An address arbiter wait with a timeout (libctru's
-`LightEvent_WaitTimeout`) that another thread ends answers success, as on a console. Without it, it answers
+**Timed waits, with `strict` or `times="draw"`.** An address arbiter wait with a timeout (libctru's
+`LightEvent_WaitTimeout`) that another thread ends answers success, as on a console. Without either setting it answers
 "timed out" whatever happened, as Azahar does. A wait that really runs out, or does not sleep, answers "timed out" in
 both.
 
@@ -1493,16 +1493,17 @@ a few threads to spare.
 Before a release of a New 3DS program, run it once with `strict=True, speedup=True`.
 
 **A console's times (`times`).** Off by default, and separate from `strict`. `times="sd"` (command line `--times sd`,
-library key `times = sd`) makes some work take about as long as on a console. Three words, joined by commas in any
-order, as in `"sd,calls,cpu"`:
+library key `times = sd`) makes some work take about as long as on a console. Four words, joined by commas in any
+order, as in `"sd,draw,calls,cpu"`:
 
 | Word | What gets a console's time | Needs core |
 |---|---|---|
 | `sd` | work on the SD card | lazpy.11 |
+| `draw` | drawing: fills, copies, command lists and the pixels the triangles cover | lazpy.14 |
 | `calls` | four system calls | lazpy.12 |
 | `cpu` | the processor's waits for a result, and the memory barrier | lazpy.12 |
 
-An older core raises `NeedsLazpyCore`. **Drawing has no time word**: it still takes almost no time (point 4 above).
+An older core raises `NeedsLazpyCore`.
 
 **`sd`.** It covers the
 program's own SD card (`sdmc:`), not the files of installed titles, save data or cards; making, renaming, deleting and
@@ -1576,6 +1577,49 @@ One New and one Old 3DS gave the numbers. They are not a promise about your prog
 
 `calls`, `cpu` and both together cost no host time that we could measure: on our test app (it draws and keeps the
 processor busy, and makes few system calls) the fastest and the 10th percentile of a frame were within 1 % of no word.
+
+**`draw`.** The picture is made at once, as before; the "finished" signal of each command comes later. Commands sent
+while another runs are done one after another, as a console did with a clear, a draw and a copy. The costs:
+
+- a memory fill per byte (of two buffers in one command the larger counts), a copy to the screen or into tiled form per
+  pixel, and a fixed part;
+- a command list per triangle and per draw call, where a triangle costs the larger of 39.3 ticks and 1.580 ticks times
+  the pixels it covers (so one full screen of 240 x 400 is about 151,680 ticks);
+- a cache clean of a whole block of linear memory of 1 MiB or more: 16,000 ticks more for the caller.
+
+An Old 3DS uses the 268 MHz numbers (and 8,000 ticks less for the fixed part of a copy to the screen), `speedup` the
+804 MHz ones where the two differ; the pixel cost is the same at both.
+
+**How the pixels are counted.** The vertex shader of the draw runs a second time (the picture is not touched), and each
+triangle is cut at the near plane, the viewport, the scissor box and the render target. There is no depth test: a
+pixel that the depth test would reject counts as filled, and so does one that blending or an alpha test discards. The
+count costs your computer time, so it has a limit for each command list, counted in shader steps (a vertex: the steps of
+its shader and 10, up to 25,000 a list):
+
+- a draw of many triangles runs only every k-th one, which stands for k; no draw has more than 171 triangles run;
+- **a heavy scene can come out too short once the limit is used**: each later draw costs 39.3 ticks a triangle, whatever
+  it covers;
+- **a thinned draw with a few triangles over 1,000 pixels comes out too short, in our sums by 20 to 75 %.** Such a
+  triangle, with fewer than 4 like it among the run ones, counts once, so that a sky never counts k times. A ground or a
+  room with a few near triangles is such a draw;
+- **a large, uneven draw is sampled.** On a test mesh of 9,600 triangles of very different sizes, none of them far over
+  1,000 pixels, with a short shader (3 steps: 169 triangles run), one standard deviation of the result was 8 % and about
+  1 order of the triangles in 14 gave an answer more than 15 % off. A longer shader leaves fewer to run: with a shader of
+  100 instructions about 38 run, and one standard deviation is 17 %. A mesh whose sizes repeat with exactly the period
+  of k can be many times off.
+
+Not counted: vertices sent one by one, the triangles of a geometry shader, a draw with a scissor box that excludes or with
+the extra cut plane, and a shader that runs more than 10,000 steps for one vertex (these cost 39.3 ticks a triangle or
+nothing, as before). A DMA copy and a texture copy cost nothing and keep their place in line. Texture size, the number of
+textures and the pixel pipeline are not in the cost: it was measured on one plain textured layer, so **a full-screen pass
+without a texture may be much too slow here**, and many textures may be too fast.
+
+Every count is the same on every computer. A state load changes none of a command list that raises its "finished"
+interrupt (libctru's lists do); after one that raises none, a load can change what the next list counts. The errors against a console are **not yet
+measured for this core's pixel count**; a few percent between two builds prove nothing. A program that hangs or races
+only with `draw` may do the same on a console; try it without `draw` to tell. `draw` also slows the run on your
+computer: on an Apple-silicon Mac, a frame of our heavy test scenes (one draw of 20,000 triangles, or 100 draws of
+1,000 with a shader of 8 or 100 instructions) took 1.14 to 1.19 times as long with `draw` as without.
 
 With `strict` and `times`, as with `speedup`: they are fixed at boot, two runs with the same settings are equal to the
 tick, and a state does not record them. A state loads under any setting, and a wait that was running when it was saved
@@ -2677,6 +2721,11 @@ with Emulator("app.3dsx", "runs/draws") as emu:
 - `draws()` gives the last full frame. A frame that draws nothing (an app at 30 frames a second draws every second frame)
   gives an empty list: run one more frame. So does a `draws()` right after a state load.
 - A frame holds 2048 rows; `.dropped` counts the rows that did not fit.
+- **The load of a frame** (core lazpy.14). `watch(pixels=True)` keeps the draw list and counts the pixels of every draw
+  too: `draw.pixels`, and `draw.followed` (False: its area cannot be counted, `pixels` is None). `emu.gpu.load()` gives
+  the last frame's `lists`, `words` (command words read), `pixels` (None while pixels are not counted) and
+  `not_followed`; `words` needs only `watch(draws=True)`. What the figures mean is in section 22. Counting pixels costs
+  time on this computer; the guest's clock does not change.
 - `python -m libazahar speed` counts texture changes per frame from this list (section 22).
 - `watch(draws=True)` also switches the texture list on (section 12q); `watch(False)` stops both.
 - Inside a frame that a debug stop holds open, `draws()` raises `StateError`. Without `watch(draws=True)` it raises
@@ -3480,6 +3529,7 @@ The call log and the draw list (sections 12u and 12v; core lazpy.7; from 1.9.0):
 - `Emulator(..., calls=True | "services")`, `emu.calls.watch(calls=True)`, `emu.calls.last(n=20)` (a list of `Call`) and
   `emu.calls.waiting()` (a list of `ThreadWait`). **The log hides nothing.**
 - `emu.gpu.watch(draws=True)`, then `emu.gpu.draws()`: a tuple of `Draw`, with `.dropped`.
+- `emu.gpu.watch(pixels=True)`, `Draw.pixels`, `Draw.followed` and `emu.gpu.load()` (a `GpuLoad`): core lazpy.14.
 
 Live sessions (section 2b; `from libazahar import live`, a lazy import; `SessionEnded` and `SessionNotFound` are in
 `libazahar.__all__`):
@@ -3544,13 +3594,15 @@ by their source history, should look the same (`docs/research/hunt-trial.md`).
 ```
 python -m libazahar speed LIB.ini [STATE ...] [--app FILE] [--frames 600] [--steps FILE]
                           [--save FILE] [--against FILE] [--limit 5] [--model old|new] [--speedup] [--strict] [--times NAMES]
+                          [--pixels]
 ```
 
 For each state (made first when it is old) it loads the state and plays `--frames` frames, without input or with
 `--steps`, three times: at once, 7 and 13 frames later. It prints per scene: draws, vertices, fills, copies and texture changes per frame,
 the frames the app drew per 60, the frames to the place (the frame count of the state: loading time), the frames to the
 text of an `until` in `--steps`, the vertices of the worst 5 frames, the host seconds (the last two are never warned
-about) and, with core lazpy.9, the busy ticks per frame of each CPU core that did anything.
+about) and, with core lazpy.9, the busy ticks per frame of each CPU core that did anything. With core lazpy.14 it also
+prints the command words per frame and, with `--pixels`, the pixels filled per frame.
 
 `--save` writes the numbers. `--against` compares with saved ones and exits 1 when a scene **needs more**: above
 `--limit` percent and above the scene's noise (the spread of its three plays, printed for each scene; the waits themselves are not counted as noise of a text). Fewer frames drawn
@@ -3562,6 +3614,25 @@ than the last draw that had this unit on. Every frame starts with none, so its f
 not count. Not seen: a texture that is replaced before any draw uses it, new contents at the same address, and a changed
 filter or wrap mode. A scene file (`Scene.to_json`) written by this version cannot be read by 1.18.0; this version
 reads older ones, where the figure is not known.
+
+**Command words.** The words of the GPU's command lists as far as they are read: up to where a list ends, stops or jumps
+to another; the rest of a list after a jump is not counted. Not seen: how long a word takes, and memory fills and
+display transfers, which use no command list.
+
+**Pixels filled** (`--pixels`). The area of every triangle of every draw, in pixels of the draw's target, after
+clipping, culling and the scissor box and before the depth, stencil and alpha tests: **area, not touched pixels**. A
+pixel covered four times counts 4; a pixel a later test drops counts too. Every triangle is counted, none is sampled.
+Not followed: draws with a geometry shader, vertices sent one by one, an excluding scissor box and clip planes. A scene
+with such a draw says `pixels filled per frame at least N`: the true figure is higher. Such a figure never changes the
+exit code; `--against` compares a figure only when both sides are exact, and names every figure it did not judge in a
+line `not judged: FIGURES in SCENE`. The mark of any of the three plays marks the
+scene, and the saved file keeps it under `marks`. With an older core the line says `needs core lazpy.14`.
+
+Counting costs time on this computer, more the more triangles the app draws (about a quarter of a second a frame in a
+very heavy scene): `--frames 60` is enough for this figure. Without `--pixels` nothing is counted.
+
+Neither figure is a time, and neither has been compared with a console: they say that a build asks more of the GPU
+than before, not how long a frame takes. A scene saved by this version cannot be read by 1.18.0.
 
 The draw list holds 2048 rows of one frame. A scene with more says "draw list full": its counts are too low. With
 `--against`, such a scene (now or in the saved file) is not called fine: unless it already needs more, it is listed as

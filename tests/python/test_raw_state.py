@@ -40,7 +40,7 @@ class FakeLib:
         return self.load_rc
 
 
-def test_abi_is_16_and_ops_exist():
+def test_abi_is_18_and_ops_exist():
     assert _abi.AZH_ABI_VERSION == 18
     assert "raw_save" in _worker._OPS and "raw_load" in _worker._OPS
 
