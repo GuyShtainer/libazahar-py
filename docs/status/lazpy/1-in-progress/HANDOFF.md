@@ -7,7 +7,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5400: release 1.17.0, HEAD 1eabeff2 is pushed. chain.sh runs GitHub's tests and both installs, then publishes (audit-2.md says shippable, audit.ok is written) | GitHub, Mac, PC, rel54 | main | runs/p54/rel/chain.run says final rc 0 |
+| laz-5400: release 1.17.0, HEAD f46ddc01 is pushed. chain.sh runs GitHub's tests and both installs, then publishes (audit.ok must be written again = pre.ok, once ad48c495abba3886f confirms the one-line change) | GitHub, Mac, PC, rel54 | main | runs/p54/rel/chain.run says final rc 0 |
 | laz-4300: the audit is clean, the upload is granted (TestPyPI, then PyPI), GitHub's two environments exist, main with pypi.yml is pushed. Waits for Guy's accounts; then the runs with ref v1.16.0 | GitHub | main | both uploads are checked |
 | laz-6000: lazpy.15 on Windows and Linux, cores and checks of 60-c (1b9dbaca); brief runs/p60/briefs/X.md | PC, branch 60-x | ae5ad09ea42ea0f86 | runs/p60/report-x64.md is written |
 
