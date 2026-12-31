@@ -25,7 +25,8 @@ Protocol 13: the ``symbols``, ``where``, ``poke``, ``inject`` and ``reboot`` ops
 Protocol 14: the ``speedup``, ``strict`` and ``times`` keys of session.json (``live start --speedup --strict
 --times``).
 Protocol 15: the ``past`` key of session.json (``live start --past``) and the ``past`` op.
-Protocol 17: the ``answer:TEXT``, ``keyboard`` and ``sd-fault`` keys of ``set`` and the ``keyboard`` op (16 is taken).
+Protocol 17: the ``answer:TEXT``, ``keyboard`` and ``sd-fault`` keys of ``set``, the ``keyboard`` op, and ``last``,
+``cont`` and ``step`` of the ``past`` op (16 is taken).
 """
 from __future__ import annotations
 

@@ -49,6 +49,21 @@ def test_a_protocol_five_session_gets_the_restart_message(env, what):
         s.stop()
 
 
+@pytest.mark.parametrize("what, call", [("last", lambda s: s.past_last(0x100000)), ("cont", lambda s: s.past_cont()),
+                                        ("step", lambda s: s.past_step())])
+def test_a_protocol_fifteen_session_gets_the_restart_message_for_the_newer_past(env, what, call):
+    s = live.start("p15", env)
+    try:
+        config = json.loads((s.folder / "session.json").read_text())
+        config["protocol"] = 15                              # 1.18.0's: it has changed, fault and stop only
+        (s.folder / "session.json").write_text(json.dumps(config))
+        with pytest.raises(ArgumentError) as caught:
+            call(s)
+        assert str(caught.value) == restart_message(f"past {what}", 17)
+    finally:
+        s.stop()
+
+
 @pytest.mark.parametrize("steps", ["combo touch 160 120 cstick 0 32767 keys A+ZR 3", "home 2; combo keys A 3"])
 def test_a_protocol_six_session_gets_the_restart_message_for_combo(env, steps):
     s = live.start("p6", env, home=True)

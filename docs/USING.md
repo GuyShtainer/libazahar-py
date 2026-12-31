@@ -916,7 +916,7 @@ Restoring a state in a different workdir: with cores up to lazpy.4, restore in t
 The new workdir has its own NAND. What the app wrote to NAND before the save is not there after a restore in another workdir.
 Mods (`load/mods`) are still read from the folder the state was made in.
 A state file holds the full path of the workdir it was made in. Keep that in mind before you share one.
-It can also hold stray bytes of the process that made it (parts the core never sets), so look at who gets it.
+A state made with a core before lazpy.14 can also hold stray bytes of the process that made it (parts those cores never set), so look at who gets it.
 
 Debug lists (section 12d) are never saved in a state. Python keeps its own copy of `emu.breakpoints` and `emu.watchpoints` and re-applies them after `load_state`, `load_raw_state` and `reset` (a watch range that no longer maps is dropped with a `LoadWarning`). A save fails with a `StateError` ("continue it first with run() or step()") while a debug stop is pending, and after a `step()` until the next `run()`, load or reset; the host holds the stop until then, even after the call that returned it. One residue: a state saved after any watchpoint was ever added (even one added and removed) differs from the same state with none ever set in exactly one byte of the decompressed core stream (offset 14822554 in the zstd stream after the 360-byte headers; docs/reviews/p13-c2b-report.md); it loads on a session with no lists and the guest RAM after load equals. Breakpoints alone leave no residue.
 
@@ -1615,8 +1615,10 @@ textures and the pixel pipeline are not in the cost: it was measured on one plai
 without a texture may be much too slow here**, and many textures may be too fast.
 
 Every count is the same on every computer. A state load changes none of a command list that raises its "finished"
-interrupt (libctru's lists do); after one that raises none, a load can change what the next list counts. The errors against a console are **not yet
-measured for this core's pixel count**; a few percent between two builds prove nothing. A program that hangs or races
+interrupt (libctru's lists do); after one that raises none, a load can change what the next list counts. Against
+a console: in 84 rows measured on real consoles, the measurements the costs were taken from, no row was more than
+15 % off (from -11.6 % to +13.3 %). That was a Mac core built shortly before the released lazpy.14; no other scene was
+compared with a console. A few percent between two builds prove nothing. A program that hangs or races
 only with `draw` may do the same on a console; try it without `draw` to tell. `draw` also slows the run on your
 computer: on an Apple-silicon Mac, a frame of our heavy test scenes (one draw of 20,000 triangles, or 100 draws of
 1,000 with a shader of 8 or 100 instructions) took 1.14 to 1.19 times as long with `draw` as without.
@@ -3196,7 +3198,7 @@ folder `python -m libazahar fetch` fills (section 1), and brings both option pro
 | `LAZ_PNG_LEVEL` | PNG compression, 0 to 9 (a bad value gives 1) | 1 | host |
 | `LAZ_LOG_LEVEL` | `host.log` threshold: `debug`, `info`, `warn`, `error` (or 0 to 3) | `info` | host |
 | `LAZ_LOG_RUNS` | `0`: no `batch frames=` line for a batch that ran all its frames, one sum line at close (section 7). `Emulator(log_runs=True or False)` wins over it. `LAZ_LOG_LEVEL=warn` hides the sum line too, and a worker that is killed or crashes writes none | unset: a line for every batch | host |
-| `LAZ_ANY_CORE` | `1` accepts any core version | unset: only the stock core (`2126.2`, or `219d743` as Azahar's Windows build names it) and our core (`2126.2-lazpy.1` to `2126.2-lazpy.9`; this release's is `lazpy.9`) | host |
+| `LAZ_ANY_CORE` | `1` accepts any core version | unset: only the stock core (`2126.2`, or `219d743` as Azahar's Windows build names it) and our core (`2126.2-lazpy.1` to `2126.2-lazpy.15`; this release's is `lazpy.15`) | host |
 | `MVK_CONFIG_LOG_LEVEL` | MoltenVK's log level | 1 | host |
 | `LAZ_STATE_ANY_APP` | `1` loads a state made with another build of the app | unset | host |
 
@@ -3454,7 +3456,7 @@ Errors by their opening text. Each line is the start of `str(error)`; every erro
 
 One line per name in `libazahar.__all__`. Units: seconds in Python, frames are guest VBlanks.
 
-- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls, sd_links, fixed_ids, args, model, speedup, log_runs)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `model` (`"old"`, `"new"` or None) and the property `model` choose and say the console; `libazahar.MODELS` and `libazahar.state_model(path)` (section 10d; from 1.14.0). `speedup` (True or False) is the New 3DS's fast mode (section 10d). `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame. `args` (a list of strings) is a libctru `.3dsx` app's `argv` behind its own name (section 10a; from 1.12.0). `speedup`, `strict` and `times` (`"sd"`): section 10d, fixed at boot. `log_runs=False` leaves out the line of each full batch in `host.log` (section 7); None (the default) leaves `LAZ_LOG_RUNS` as it is.
+- `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls, sd_links, fixed_ids, args, model, speedup, log_runs)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `model` (`"old"`, `"new"` or None) and the property `model` choose and say the console; `libazahar.MODELS` and `libazahar.state_model(path)` (section 10d; from 1.14.0). `speedup` (True or False) is the New 3DS's fast mode (section 10d). `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame. `args` (a list of strings) is a libctru `.3dsx` app's `argv` behind its own name (section 10a; from 1.12.0). `speedup`, `strict` and `times` (`"sd"`, `"calls"`, `"cpu"`, `"draw"`, or several of them): section 10d, fixed at boot. `log_runs=False` leaves out the line of each full batch in `host.log` (section 7); None (the default) leaves `LAZ_LOG_RUNS` as it is.
   - `app`, `workdir`: read-only `Path` properties. `timeout` (no-progress limit, default 30 s) and `boot_timeout` (default 300 s) may be set at any time.
   - `sd`: the emulated SD folder. `pid`: the worker's process id. `closed`: True after `close()`, a dead worker or a guest exit. `frame_total`: frames since boot. `memory`: guest memory (our core only). `symbols`: the ELF's symbols by name (read-only, empty without an ELF); `elf=` is a path, and an explicit one that cannot be read raises `ArgumentError` before the worker starts. `watch=` entries and `memory` addresses take a symbol name (section 12a).
   - `do(text, *, audio=False, exact_inputs=False, stop_on_fault=False)`: run the step language of `live do` and return a `RunResult` (section 2b; from 1.11.0).
@@ -3707,8 +3709,9 @@ share stays a part of the frame's time.
 
 - A state load or a reset keeps counting. Frames that `back()` or `live past` run again are not counted twice; frames
   you went back over stay counted. `start()` and `stop()` are part of the history, so going back replays them.
-- Switching it on or off drops the translated code once, which can move the guest's clock by some ticks. Off, it costs
-  nothing. Under the interpreter it is an error.
+- Switching it on or off drops the translated code once, which can move the guest's clock by some ticks. Off, no
+  code is counted; core lazpy.15 as a whole ran 1.6 to 1.7 % more instructions a frame than lazpy.14 in our test app
+  on a Mac, also when nothing is watched. Under the interpreter it is an error.
 
 ```
 python -m libazahar hot app.3dsx --elf app.elf [--skip 120] [--frames 600] [--script FILE] [--rows 20]

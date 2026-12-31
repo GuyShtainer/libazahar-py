@@ -1158,19 +1158,19 @@ class LiveSession:
     def past_last(self, target: Union[int, str], kind: str = "w", length: int = 4, *,
                   go: bool = False) -> Dict[str, Any]:
         """``emu.past.last()``: the reply's ``place`` has the fields of ``Place`` (``value`` as hex). ``go=True`` stays
-        there, as ``back`` does. Protocol 15."""
+        there, as ``back`` does. Protocol 17."""
         reply = self._past_reply("last", target=target, kind=kind, length=length, go=go)
         _raise_for_error(reply)
         return reply
 
     def past_cont(self) -> Dict[str, Any]:
-        """``emu.past.cont()``: back to the last hit of the session's breakpoints and watches. Protocol 15."""
+        """``emu.past.cont()``: back to the last hit of the session's breakpoints and watches. Protocol 17."""
         reply = self._past_reply("cont")
         _raise_for_error(reply)
         return reply
 
     def past_step(self, n: int = 1) -> Dict[str, Any]:
-        """``emu.past.step(n)``: back ``n`` instructions of the thread the guest stands in. Protocol 15."""
+        """``emu.past.step(n)``: back ``n`` instructions of the thread the guest stands in. Protocol 17."""
         reply = self._past_reply("step", n=n)
         _raise_for_error(reply)
         return reply
@@ -1182,7 +1182,9 @@ class LiveSession:
         return reply
 
     def _past_reply(self, what: str, **args: Any) -> Dict[str, Any]:
-        return self._new_op("past", {"what": what, **args}, "past", needed=15)
+        newer = what in ("last", "cont", "step")             # 1.18.0's sessions are protocol 15 and lack these
+        return self._new_op("past", {"what": what, **args}, f"past {what}" if newer else "past",
+                            needed=17 if newer else 15)
 
     def backtrace(self, tid: Optional[int] = None, *, limit: int = 64) -> Tuple[Frame, ...]:
         """The calls that led to where thread ``tid`` is now, innermost first (``Emulator.backtrace``). Protocol 9."""

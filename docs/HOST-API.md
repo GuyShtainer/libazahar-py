@@ -3,7 +3,7 @@
 For C users, and for anyone reading the Python layer's worker. The Python layer (`python/libazahar/`) calls this
 library through `ctypes`; `docs/USING.md` is the guide to the Python side. The promise: the host and the Python layer
 are one unit and ship together, so the layout and the Python-to-host calls are checked at load time and may change in a
-1.x release (each change bumps `AZH_ABI_VERSION`, now 13); the C promise is at source level: the names, argument orders
+1.x release (each change bumps `AZH_ABI_VERSION`, now 18); the C promise is at source level: the names, argument orders
 and meanings of the `azh_*` functions and `AZH_*` constants in `host/azhost.h` do not change in 1.x, and struct
 layouts may grow.
 
@@ -15,7 +15,7 @@ pass to `azh_open`), MoltenVK, and the headers `tools/fetch.sh` puts in `vendor/
 
 ## The ABI version and the layout
 
-`AZH_ABI_VERSION` is 13 (`host/azhost.h`). `azh_abi_layout_sized(out, size)` fills an `azh_layout` with the size of every
+`AZH_ABI_VERSION` is 18 (`host/azhost.h`). `azh_abi_layout_sized(out, size)` fills an `azh_layout` with the size of every
 struct, the map's size and offsets, and one `fields[]` row (name, offset, size) per struct member. `size` is the caller's
 own `sizeof(azh_layout)`: any other size is `AZH_E_ARG` with both sizes in the text, and nothing is written. A caller checks
 the rows against its own view at load time, as `python/libazahar/_abi.py` does, and refuses a host whose layout differs.
@@ -93,6 +93,25 @@ error.
 | `azh_draw_watch` | (ABI 13, core lazpy.7) starts or stops the list of each frame's draws, fills and copies | `host/azhost.h` |
 | `azh_draw_list` | (ABI 13, core lazpy.7) the rows of that list | `host/azhost.h` |
 | `azh_gpu_load` | (core lazpy.14) the command words and pixels of the last frame | `host/azhost.h` |
+| `azh_cover_watch` | (ABI 14, core lazpy.9) starts or stops noting which code runs in an address range | `host/azhost.h` |
+| `azh_cover_read` | (ABI 14, core lazpy.9) the marks of that range, one bit for each 4 bytes | `host/azhost.h` |
+| `azh_busy` | (ABI 14, core lazpy.9) the ticks in which each processor core had something to run | `host/azhost.h` |
+| `azh_app_events` | (ABI 15, core lazpy.10) what happened to the app: started, ended, jumped, suspended, resumed, crashed | `host/azhost.h` |
+| `azh_running` | (ABI 15, core lazpy.10) the program that runs now and its state | `host/azhost.h` |
+| `azh_home_resume` | (ABI 15, core lazpy.10) goes back to the program that HOME holds | `host/azhost.h` |
+| `azh_home_close` | (ABI 15, core lazpy.10) closes the program that HOME holds | `host/azhost.h` |
+| `azh_net_mode` | (ABI 15, core lazpy.10) the guest's network: on, off or loopback | `host/azhost.h` |
+| `azh_crash_quiet` | (ABI 15, not on Windows) sends the text of a crash of the host process to a file descriptor | `host/azhost.h` |
+| `azh_past_set` | (ABI 16, core lazpy.13, JIT only) counts breakpoint hits, watched accesses and run slices, and stops at the one asked for | `host/azhost.h` |
+| `azh_past_read` | (ABI 16, core lazpy.13) the status, the counted hits or the slices, as rows of 64-bit words | `host/azhost.h` |
+| `azh_keyboard_answer` | (ABI 18, core lazpy.15) puts a scripted answer for the software keyboard in line | `host/azhost.h` |
+| `azh_keyboard_clear` | (ABI 18, core lazpy.15) drops the waiting answers and the rows | `host/azhost.h` |
+| `azh_keyboard_rows` | (ABI 18, core lazpy.15) what the app asked and what it got, one row for each time | `host/azhost.h` |
+| `azh_keyboard_marks` | (ABI 18, core lazpy.15) reads or puts back the place in the line, for going back | `host/azhost.h` |
+| `azh_sd_fault` | (ABI 18, core lazpy.15) makes the SD card full, locked or absent, or one write fail half way | `host/azhost.h` |
+| `azh_sd_fault_state` | (ABI 18, core lazpy.15) the failure that is set now and what is left before it | `host/azhost.h` |
+| `azh_hot` | (ABI 18, core lazpy.15, JIT only) starts, stops, clears, holds or resumes counting time by block of code | `host/azhost.h` |
+| `azh_hot_read` | (ABI 18, core lazpy.15) the rows of that count | `host/azhost.h` |
 | `azh_abi_layout` | fills the head of the layout record (the sizes and offsets before `fields[]`), `n_fields` 0 | `host/azhost.h` |
 | `azh_abi_layout_sized` | (ABI 11) fills the whole layout record, rows included, when `size` is this host's `sizeof(azh_layout)` | `host/azhost.h` |
 | `azh_error` | the last error text | `host/azhost.h` |
