@@ -122,7 +122,7 @@ def _run_batch(lib: ctypes.CDLL, records: bytes, batch_bytes: bytes) -> _abi.Res
     buf = ctypes.create_string_buffer(bytes(records), max(len(records), 1))
     batch = _abi.Batch.from_buffer_copy(batch_bytes)
     result = _abi.Result()
-    _host.call(lib, "azh_run", ctypes.cast(buf, ctypes.c_void_p) if count else None, count, ctypes.byref(batch),
+    _host.call(lib, "azh_run", buf if count else None, count, ctypes.byref(batch),
                ctypes.byref(result))
     return result
 
@@ -262,14 +262,14 @@ def _op_raw_load(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
 def _op_read(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> bytes:
     addr, length = args
     buf = ctypes.create_string_buffer(length)
-    _host.call(lib, "azh_read", addr, length, ctypes.cast(buf, ctypes.c_void_p))
+    _host.call(lib, "azh_read", addr, length, buf)
     return buf.raw
 
 
 def _op_write(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
     addr, data = args
     buf = ctypes.create_string_buffer(bytes(data), max(len(data), 1))
-    _host.call(lib, "azh_write", addr, len(data), ctypes.cast(buf, ctypes.c_void_p))
+    _host.call(lib, "azh_write", addr, len(data), buf)
 
 
 def _op_threads(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> bytes:
@@ -278,7 +278,7 @@ def _op_threads(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> bytes:
     for _ in range(4):
         buf = (_abi.Thread * cap)()
         count = ctypes.c_int32(0)
-        _host.call(lib, "azh_threads", ctypes.cast(buf, ctypes.c_void_p), cap, ctypes.byref(count))
+        _host.call(lib, "azh_threads", buf, cap, ctypes.byref(count))
         if 0 <= count.value <= cap:
             return bytes(buf)[: count.value * ctypes.sizeof(_abi.Thread)]
         cap = count.value
@@ -293,7 +293,7 @@ def _op_probe(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> bytes:
     """The page bitmap of ``pages`` guest pages from ``addr`` (bit i of byte i // 8: page i is mapped)."""
     addr, pages = args
     buf = ctypes.create_string_buffer(max((pages + 7) // 8, 1))
-    _host.call(lib, "azh_mem_probe", addr, pages, ctypes.cast(buf, ctypes.c_void_p))
+    _host.call(lib, "azh_mem_probe", addr, pages, buf)
     return buf.raw[: (pages + 7) // 8]
 
 
