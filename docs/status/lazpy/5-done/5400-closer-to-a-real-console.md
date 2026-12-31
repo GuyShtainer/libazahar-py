@@ -23,6 +23,10 @@ so a test can pass here and fail there. This phase takes those away, and offers 
 - 2026-12-30 01:32 Rev 2 is the approved plan, `docs/plans/phase-54.md`; lanes 54-k (core) and 54-l (library, test app, guide) build it from release-1.16.0, sonnet.
 - 2026-12-30 01:50 core lane done (54-k, d26ed87f; `runs/p54/report-k.md`): refusals, SD card times and drawing times all pass on the dev core, each seen red first;
   drawing stays (clear, triangle, call and queued rows within 15 % of the console after the one fix round). Not run: the long-run equality on the frozen core.
+- 2026-12-31 16:19 DONE. 1.17.0 is public: https://github.com/GuyShtainer/libazahar-py/releases/tag/v1.17.0 (tag on f46ddc01, 18 files). Full suite: PC 2388 passed, none failed
+  (`runs/p54/rel/pc-suite-f46ddc01.txt`); GitHub's Linux and Windows runs green. After publishing: install from GitHub on the Mac and the PC passed, GitHub's live runs on
+  the published files passed (linux-released 52978590088, test-windows-live 52978522708), the published texts are on main (12b28957). The drawing times were left out of this
+  release, as the plan allows; they are not in 1.18.0 either.
 
 ## Pointers
 - Comparison: `runs/p53/measured/FINDINGS.md`; every row: `compare-new.txt` beside it

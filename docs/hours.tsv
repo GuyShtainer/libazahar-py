@@ -1207,3 +1207,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-31	release scripts of 1.18.0 in parallel parts	phase-56	a5e65f6d5d8714803	sonnet	build	process	14:47	15:04	0.28	transcript
 2026-12-31	the PC install repeated, storage map, the lazpy.11 state test	phase-56	main	opus	main	build	13:58	15:08	0.40	date
 2026-12-31	first legal audit of 1.18.0, the source	phase-56	ae12e89fb6342c946	opus	consult	process	16:09	16:16	0.12	transcript
+2026-12-31	1.17.0 published, checked and closed; 1.18.0's version and build started	phase-54	main	opus	main	build	16:05	16:21	0.27	date
