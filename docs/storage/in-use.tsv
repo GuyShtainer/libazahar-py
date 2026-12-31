@@ -77,7 +77,6 @@ runs/p51/rel	laz-5200: release 1.15.0, scripts and staged files	2026-12-29	the r
 runs/p53	laz-5300: facts for the practice console, scripts and logs	2026-12-29	the release after 1.15.0 is public
 runs/d-pytest	test or example output, made again by each run	2026-12-29	never (made again)
 .claude/worktrees/53-l1	laz-5300: building lane L1	2026-12-29	its branch is taken in
-.claude/worktrees/53-l2	laz-5300: building lane L2	2026-12-29	its branch is taken in
 .claude/worktrees/53-l4	laz-5300: building lane L4	2026-12-29	its branch is taken in
 .claude/worktrees/53-k1	laz-5300: core lane K1	2026-12-29	its patches are taken in
 .claude/worktrees/53-k2	laz-5300: core lane K2	2026-12-29	its patches are taken in
@@ -91,7 +90,6 @@ runs/p58/k	laz-5800: phase 58 lane K, run output	2026-12-31	phase 58 is closed
 runs/p58/devcore-58k	laz-5800: phase 58 lane K, its own core tree (2.0 GB)	2026-12-31	phase 58 is closed
 runs/p58/l	laz-5800: phase 58 lane L, run output and its two cores	2026-12-31	phase 58 is closed
 runs/p58/f	laz-5800: phase 58 fix round after the as-built review, run output and its two cores	2026-12-31	phase 58 is closed
-.claude/worktrees/57-u	laz-5700: saved states hold only set values (patch 0080)	2026-12-31	57-u is merged
 runs/p55/devcore-k	laz-5600: the core lane's dev core and build tree	2026-12-30	lazpy.12 is frozen
 runs/p55/56-l	laz-5600: lane L's outputs	2026-12-30	lazpy.12 is frozen
 runs/p55/states	laz-5600: lane L's saved states	2026-12-30	phase 56 is closed
@@ -110,7 +108,6 @@ runs/p57/57-k	laz-5700: lane K's logs and red proofs	2026-12-30	phase 57 is clos
 runs/p57/devcore-k	laz-5700: lane K's core build, needed for the freeze	2026-12-30	lazpy.13 is frozen
 runs/p57/57-l2	laz-5700: lane L2's logs and red proofs	2026-12-30	phase 57 is closed
 runs/p57/57-j	laz-5700: checks of the joined part 2	2026-12-30	phase 57 is closed
-.claude/worktrees/57-j	laz-5700: part 2 joined	2026-12-30	merged for 1.18.0 or later
 runs/p43	laz-4300: the audited pip package of 1.16.0	2026-12-30	the upload to PyPI is done
 runs/p54	laz-5400: scripts, logs, cores and states of phase 54	2026-12-30	1.17.0 is public
 .claude/worktrees/60-t	laz-6000: time per function, trial	2026-12-30	its verdict is recorded
@@ -121,8 +118,9 @@ runs/p58/devcore-58k	laz-5800: dev core of lane K	2026-12-31	lazpy.14 is release
 runs/p60/devcore-c	laz-6000: dev cores of lane C	2026-12-31	lazpy.15 is released
 runs/p57/devcore-u	laz-5700: dev core with patch 0080	2026-12-31	lazpy.13 is released
 runs/p60/h	laz-6000: dev cores, cost script and logs of patch 0078	2026-12-31	lazpy.15 is released
-.claude/worktrees/60-x	laz-6000: lazpy.15 on Windows and Linux	2026-12-31	60-x is joined into 60-c
 .claude/worktrees/rel56	laz-5600: release tree of 1.18.0	2026-12-31	1.18.0 is public
 runs/p56	laz-5600: release scripts, gates and logs of 1.18.0	2026-12-31	1.18.0 is public and checked
 runs/p61	laz-6100: briefs, plan, review and step 0 of the stick path and smoothness	2026-12-31	phase 61 is closed
 .claude/worktrees/61-k	laz-6100: the stick path	2027-01-01	61-k is merged
+runs/p60/kept-cores	laz-500: built cores kept from the cleared build trees (sha256 checked)	2027-01-01	never read by a test for a month
+runs/p60/kept-diffs	laz-500: the edits of the cleared source trees	2027-01-01	never
