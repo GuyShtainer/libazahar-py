@@ -1,15 +1,13 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2026-12-31 07:21 (main loop; NIGHT MODE since 2026-12-30 23:44: Guy sleeps, ask nothing). 1.17.0: the public branch is the clean one (Guy's word 06:51); the last checks run. The Mac and the PC may be used; on the PC other projects take D:/lazpy/p8/pc.lock too, our runs in its Linux stay under 3 GB one at a time.
+As of: 2026-12-31 08:16 (main loop). Guy left and had everything stopped (08:13); nothing of ours runs on the Mac or the PC. Start nothing before Guy says so. 1.17.0 is ready but not published.
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5400: release 1.17.0, HEAD f46ddc01 is pushed. chain.sh runs GitHub's tests and both installs, then publishes (audit.ok is written) | GitHub, Mac, PC, rel54 | main | runs/p54/rel/chain.run says final rc 0 |
 | laz-4300: the audit is clean, the upload is granted (TestPyPI, then PyPI), GitHub's two environments exist, main with pypi.yml is pushed. Waits for Guy's accounts; then the runs with ref v1.16.0 | GitHub | main | both uploads are checked |
-| laz-6000: lazpy.15 on Windows and Linux, cores and checks of 60-c (1b9dbaca); brief runs/p60/briefs/X.md | PC, branch 60-x | ae5ad09ea42ea0f86 | runs/p60/report-x64.md is written |
 
 ## Next steps, in order
 2. laz-5400, after the row above: after-public.sh, gh-install.sh, published.py, main, 54-int, and the leak fix (5ce47e82, already in 57-l1, 60-a and 60-c) into 57-j and 58-k.
