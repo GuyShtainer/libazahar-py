@@ -1248,3 +1248,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2027-01-01	revision of the plan of phase 61 by its review, two briefs	phase-61	a82f9a9db760d54df	opus	plan	process	00:02	00:13	0.19	task duration
 2027-01-01	plan put in, lane K and step 0 started, records	phase-61	main	opus	main	process	00:14	00:15	0.03	date
 2026-12-31	clean-up of old build trees and worktrees, two rounds	phase-60	a59978d0715c8a4cd	sonnet	measure	process	23:59	00:21	0.37	task duration
+2027-01-01	step 0 of phase 61: can the smoothness matcher be trusted	phase-61	a5fa243646af28baa	sonnet	measure	build	00:15	00:23	0.13	task duration
