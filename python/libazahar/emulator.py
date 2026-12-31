@@ -1812,8 +1812,10 @@ class Emulator:
         """**It judges the pictures the emulator made: how even the steps are. It does not say that a console draws them
         in time.** From now until ``stop()`` (or the end of the ``with`` block) every frame's top screen is looked at::
 
+            emu.set_input(circle=Circle(32767, 0))
+            emu.run(30)                     # up to speed first: a ramp at whole pixels has uneven holds
             with emu.smooth(box=(0, 40, 400, 160), small=(184, 100, 32, 40)) as s:
-                emu.do("path circle 0 0 32767 0 30; circle 32767 0 120")
+                emu.run(120)
             print(s.result.jump, s.result.mean)
             print(s.result.check(limit=1.0, holds=0))
 
