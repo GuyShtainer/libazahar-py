@@ -1,6 +1,6 @@
 """libazahar: a headless, scriptable Azahar (libretro core) for testing 3DS homebrew. See docs/USING.md."""
 from .emulator import Emulator
-from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostCrashed, HostError, HostTimeout, LibAzaharError,
+from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostCrashed, HostError, HostTimeout, KeyboardError, LibAzaharError,
                      NeedsLazpyCore, SessionEnded, SessionNotFound, StateError, LoadWarning, SlotTimeout)
 from ._controls import Battery, Cheat, Cheats, Gpu, Target, Texture, Voice, Voices
 from ._disasm import Instruction
@@ -25,7 +25,7 @@ from .wireless import Wireless, WirelessResult
 __version__ = "1.16.0"
 
 __all__ = ["Change", "PastFault", "Place", "Emulator", "Buttons", "Touch", "Circle", "CStick", "Motion", "RunResult", "StopInfo", "Registers", "MemoryFault", "Shot", "WatchRow", "Memory", "Domain", "SearchResults", "GuestMemoryError",
-           "SaveInfo", "MicInfo", "Stats", "ThreadInfo", "LibAzaharError", "ArgumentError", "BootError", "GuestError", "HostTimeout", "HostCrashed", "StateError",
+           "SaveInfo", "MicInfo", "Stats", "ThreadInfo", "LibAzaharError", "ArgumentError", "BootError", "GuestError", "KeyboardError", "HostTimeout", "HostCrashed", "StateError",
            "NeedsLazpyCore", "SessionEnded", "SessionNotFound", "HostError", "Pool", "LoadWarning", "SlotTimeout", "TitleInfo", "title_info", "NfcState", "check_tag", "make_test_tag", "Wireless", "WirelessResult", "Hook",
            "Recording", "Instruction", "Frame", "GdbServer", "Rewind",
            "Battery", "Voice", "Texture", "Target", "Voices", "Gpu", "Cheats", "Cheat",

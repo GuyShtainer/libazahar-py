@@ -202,6 +202,9 @@ class RunResult:
     batch ends with ``stopped_by`` ``"app_ended"`` or ``"app_crashed"`` at the frame of the end; ``crash`` then holds what
     is known of a crash.
 
+    ``stopped_by`` ``"keyboard"``: the app refused the answer a keyboard script gave it; ``message`` says why, and
+    ``run()`` raises it as KeyboardError with this result in ``error.result``.
+
     A run with callbacks can also end with ``stopped_by`` ``"callback"`` (a callback asked for it), ``"closed"`` (a
     callback closed the Emulator) or ``"interrupt"`` (a GDB client pressed Ctrl-C)."""
 

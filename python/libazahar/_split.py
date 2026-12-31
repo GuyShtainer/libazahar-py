@@ -19,7 +19,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterable, List, NamedTuple, Optional, Sequence, Tuple
 
 from ._client import Wait
-from .errors import ArgumentError, GuestError, HostError, NeedsLazpyCore, StateError, refused_frame
+from .errors import (ArgumentError, GuestError, HostError, KeyboardError, LibAzaharError, NeedsLazpyCore, StateError,
+                     refused_frame)
 from .inputs import Held, fold
 from .results import RunResult, WatchRow
 
@@ -464,7 +465,7 @@ def run(emu: "Emulator", frames: int, **run_args: Any) -> RunResult:
             _drop(audio_file)
     if result is not None and wants_audio:
         result = replace(result, audio=_samples(b"") if samples is None else samples, audio_rate=rate)
-    ended = result if result is not None else error.result if isinstance(error, GuestError) else None
+    ended = result if result is not None else error.result if isinstance(error, (GuestError, KeyboardError)) else None
     hook_error = _call_each(emu, emu._cutters, "run_ended", ended, samples, rate) if loop.started else None
     close_wanted, emu._close_wanted = emu._close_wanted, None
     try:
@@ -473,7 +474,11 @@ def run(emu: "Emulator", frames: int, **run_args: Any) -> RunResult:
                 _chain(error, hook_error)
             raise error
         assert result is not None
-        guest = emu._guest_error(result) if result.stopped_by == "guest_error" else None
+        guest: Optional[LibAzaharError] = None
+        if result.stopped_by == "guest_error":
+            guest = emu._guest_error(result)
+        elif result.stopped_by == "keyboard":
+            guest = emu._keyboard_error(result)
         if hook_error is not None:
             if guest is not None:
                 hook_error.__context__ = guest

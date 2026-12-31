@@ -14,7 +14,7 @@ from array import array
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 
-from . import _abi, _split
+from . import _abi, _hot, _split
 from ._client import Wait
 from ._journal import Journal, Point
 from .errors import (ArgumentError, HostCrashed, HostError, HostTimeout, LibAzaharError, NeedsLazpyCore,
@@ -39,7 +39,8 @@ _PLACES = ("stop", "step")                  # what stop() goes back to
 # the requests that are kept as they are; "run", "step", "set_input" and "save_state" have their own handling
 _KEPT = frozenset(("write", "set_reg", "break", "watch", "set_input", "camera", "nfc_place", "nfc_remove", "lid_set",
                    "battery_set", "power_press", "slider", "steps", "voice_mask", "tex_watch", "cheat_set",
-                   "calls_watch", "draw_watch", "net_mode", "home_resume", "home_close", "cover_watch"))
+                   "calls_watch", "draw_watch", "net_mode", "home_resume", "home_close", "cover_watch",
+                   "keyboard_answer", "keyboard_clear", "sd_fault", "hot"))
 CHECK_CAUSES = ("likely causes (USING 10a): the app reads the network, the microphone or files that changed, or the "
                 "emulator's state does not hold something the guest uses")
 
@@ -774,6 +775,7 @@ class Past:
     @staticmethod
     def _quiet(r: "Rewinder", on: bool) -> None:
         r._busy = r.recorder.quiet = on
+        _hot.hold(r._emu, on)               # frames that are run again are not counted twice
         if on:
             r._keep_files = True
         elif not r._emu._client.closed and not r._emu._client.reply_pending:

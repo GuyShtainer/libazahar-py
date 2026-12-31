@@ -20,15 +20,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
-from . import _abi, _inject, _past, _split
+from . import _abi, _hot, _inject, _past, _split
 from ._client import Wait
-from ._journal import Journal, Point, Poke, Ring, pieces
-from .errors import (ArgumentError, HostCrashed, HostError, HostTimeout, LibAzaharError, NeedsLazpyCore,
+from ._journal import Journal, Point, Poke, Ring, Run, pieces
+from .errors import (ArgumentError, HostCrashed, HostError, HostTimeout, KeyboardError, LibAzaharError, NeedsLazpyCore,
                      StateError)
 from .inputs import Item
 
 if TYPE_CHECKING:
     from .emulator import Emulator
+    from .results import RunResult
 
 # A part that leaves a frame open (a debug stop) is journalled and replayed like any other. True would make it a break:
 # only if a stop turns out to shift the guest against a replay without it (the plan's step 0).
@@ -46,10 +47,13 @@ _BLACK = (None, 0, 0)                           # (rgb, width, height) of a lens
 _BOOT_TEXT = "boot with rewind=Rewind() to go back"
 # the system controls, by the worker op that changes each one
 _CONTROLS = frozenset(("lid_set", "battery_set", "power_press", "slider", "steps", "voice_mask", "tex_watch",
-                       "cheat_set", "calls_watch", "draw_watch", "net_mode", "home_resume", "home_close"))
+                       "cheat_set", "calls_watch", "draw_watch", "net_mode", "home_resume", "home_close",
+                       "keyboard_answer", "keyboard_clear", "sd_fault", "hot"))
+# controls that a point keeps as a value of their own, read from the core when it is saved
+_OWN_VALUE = frozenset(("keyboard_answer", "keyboard_clear", "sd_fault"))
 # what a control without a getter is until it is set. The lid is in the states; battery and cheats are read
 _UNSET = {("slider",): (-1,), ("steps",): (-1, -1), ("voice_mask",): (0,), ("tex_watch",): (0,),
-          ("calls_watch",): ("", 0), ("draw_watch",): (0,)}
+          ("calls_watch",): ("", 0), ("draw_watch",): (0,), ("hot",): (0,)}
 
 
 @dataclass(frozen=True)
@@ -294,7 +298,7 @@ class Rewinder(_split.Cutter):
     # ---- the system controls ----
     def _note(self, op: str, args: tuple) -> None:
         """Keep what the host has after ``op``. The lid comes with a state and POWER and the two HOME calls are events: none is kept."""
-        if op in ("lid_set", "power_press", "home_resume", "home_close"):
+        if op in ("lid_set", "power_press", "home_resume", "home_close") or op in _OWN_VALUE:
             return
         key = (op, args[0]) if op == "cheat_set" else (op,)
         if op == "battery_set":
@@ -348,6 +352,9 @@ class Rewinder(_split.Cutter):
         if self.recorder is not None and _inject.card_is_read_only(emu._workdir):
             self._last = frame              # try again a whole gap later: a point that stays due cuts every run
             return                          # a point is loaded as soon as it is saved, and that load would fail
+        if emu._used_keyboard and emu._control("keyboard_rows")[2]:
+            self._last = frame              # a refused keyboard waits: no state can be saved, so no point here
+            return
         path = self._folder / f"point-{self._number}"
         self._number += 1
         began = time.monotonic()
@@ -377,6 +384,10 @@ class Rewinder(_split.Cutter):
             self._read_controls()
         point = Point(path, info.frame_total, size, _file_bytes(Path(f"{path}.sd")), dict(self._pictures),
                       Journal(info.frame_total), dict(self._values), emu._title_now)
+        if emu._used_keyboard:
+            point.keyboard = emu._control("keyboard_marks", None)
+        if emu._used_sd:
+            point.sd_fault = emu._control("sd_fault_state")
         self.ring.add_point(point)
         keep, room = self.options.keep, self.options.max_mb * MB
         if asked:                           # one more than the caps; the next point of a run drops down again
@@ -424,6 +435,11 @@ class Rewinder(_split.Cutter):
         for key, args in point.controls.items():    # the load sent the host's newest values again
             if self._values.get(key) != args:
                 self._poke(key[0], args)
+        emu = self._emu                             # before its first use the line was empty and the card healthy
+        if emu._used_keyboard:
+            self._poke("keyboard_marks", (point.keyboard or (0, 0, 0),))
+        if emu._used_sd:
+            self._poke("sd_fault", point.sd_fault or (0, 0, 0, 0))
 
     def _note_control(self, op: str, args: tuple) -> None:
         if op in _CONTROLS:
@@ -524,8 +540,9 @@ class Rewinder(_split.Cutter):
         emu._drop_domains()
         self._busy = self._keep_files = True
         try:
-            self._load(point)
-            self._replay_to(point, target)
+            with _hot.held(emu):
+                self._load(point)
+                self._replay_to(point, target)
         finally:
             self._busy = False
             if not client.closed and not client.reply_pending:
@@ -616,14 +633,29 @@ class Rewinder(_split.Cutter):
                 if isinstance(piece, Poke):
                     self._poke(piece.op, piece.args)
                     continue
-                result = _split.run_quietly(emu, piece.frames, inputs=piece.inputs, exact_inputs=piece.exact)
-                if result.frames != piece.frames or result.stopped_by not in ("frames", "app_ended", "app_crashed"):
-                    return f"{result.frames} of {piece.frames} frames ran, stopped by {result.stopped_by}"
+                ran, result = self._replay_run(piece)
+                if ran != piece.frames or result.stopped_by not in ("frames", "app_ended", "app_crashed", "keyboard"):
+                    return f"{ran} of {piece.frames} frames ran, stopped by {result.stopped_by}"
         except (HostTimeout, HostCrashed):
             raise
         except LibAzaharError as exc:
             return str(exc.args[0] if exc.args else exc)
         return None
+
+    def _replay_run(self, piece: Run) -> Tuple[int, "RunResult"]:
+        """One run of the journal, with the frames it ran. A refused keyboard answer ended a batch then, and ends one
+        again: the run goes on from there."""
+        done = 0
+        while True:
+            left = piece.frames - done
+            try:
+                result = _split.run_quietly(self._emu, left, inputs=_split.slice_inputs(piece.inputs, done, left),
+                                            exact_inputs=piece.exact)
+            except KeyboardError as exc:
+                result = exc.result
+            done += result.frames
+            if result.stopped_by != "keyboard" or done >= piece.frames or not result.frames:
+                return done, result
 
     def _poke(self, op: str, args: tuple) -> None:
         emu = self._emu

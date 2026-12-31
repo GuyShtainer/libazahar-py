@@ -125,6 +125,7 @@ def _run_part(copy: _Copy, length: int, wait: Wait) -> _Part:
     raw, sent = payload
     raw_result = _abi.Result.from_buffer_copy(raw)
     result = emu._result(raw_result, shot_frames, before)
+    emu._count_frames(result.frames)
     emu._held = held_after(records, result.frames + result.frame_open, held)
     copy.fed = max(copy.fed, done + result.frames + result.frame_open)
     if not frame_open:

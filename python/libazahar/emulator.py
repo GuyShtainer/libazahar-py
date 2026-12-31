@@ -16,16 +16,16 @@ from array import array
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import (_abi, _appfile, _args, _calls, _cfg, _cheats, _controls, _cover, _inject, _install, _links, _model, _net_router, _pace, _paths, _past,
-               _rewind, _slots, _split, _wav, elf as _elf, images)
+from . import (_abi, _appfile, _args, _calls, _cfg, _cheats, _controls, _cover, _hot, _inject, _keyboard, _install, _links, _model, _net_router, _pace, _paths, _past,
+               _rewind, _sdfault, _slots, _split, _wav, elf as _elf, images)
 from ._client import FREE_STATE_BUFFERS, Wait, WorkerClient, reap_process
 from ._live_sd import check_rel
 from ._live_steps import compile_steps
 from .debug import Breakpoints, Watchpoints
 from ._ncch import encrypted_error, is_refusal
 from ._picture_in import WHICH, camera_ids, load_picture
-from .errors import (ArgumentError, BootError, GuestError, HostError, LibAzaharError, NeedsLazpyCore, StateError,
-                     refused_frame)
+from .errors import (ArgumentError, BootError, GuestError, HostError, KeyboardError, LibAzaharError, NeedsLazpyCore,
+                     StateError, refused_frame)
 from .inputs import Buttons, Circle, CStick, Held, Motion, Item, Touch, _TouchUp, apply_item, check_buttons, fold, held_after
 from .memory import Memory
 from .nfc import STATE_NAMES, NfcState, check_tag
@@ -583,6 +583,10 @@ class Emulator:
     _fixed_ids = False
     _args_place: Optional[Tuple[int, bytes]] = None     # args=: (guest address, bytes), written at every boot and reset
 
+    # what this worker was told: a keyboard script, an SD fault, counting by function (:meth:`_forget_switches`)
+    _used_keyboard = _used_sd = _used_hot = _hot_on = _hot_held = False
+    _hot_frames = 0
+
     def __init__(self, app: Union[str, Path], workdir: Union[str, Path], *, sd_seed: Union[str, Path, None] = None,
                  state: Union[str, Path, None] = None, core: Union[str, Path, None] = None, options: Options = None,
                  timeout: float = 30.0, boot_timeout: float = 300.0, fresh_sd: bool = False,
@@ -646,6 +650,7 @@ class Emulator:
         if net not in tuple(NET_MODES):
             raise ArgumentError(f"net must be 'on', 'off' or 'loopback', not {net!r}")
         self._net = self._net_boot = net
+        self._forget_switches()
         if app_memory is not None:
             if isinstance(app_memory, bool) or app_memory not in APP_MEMORY:
                 raise ArgumentError(f"app_memory must be one of {', '.join(map(str, APP_MEMORY))} (MB) or None, "
@@ -1488,6 +1493,7 @@ class Emulator:
         """Send one batch and build its RunResult; nothing is raised or closed for how the guest ended it."""
         kind, payload = self._client.request("run", request, wait, frame_before=before)
         if kind == "exited":
+            self._count_frames(payload["frames"])
             self._held = held_after(records, payload["frames"], prev)
             result = RunResult(frames=payload["frames"], stopped_by="guest_exited", first_frame=before + 1,
                                last_frame=payload["frame_total"], frame_total=payload["frame_total"],
@@ -1502,6 +1508,7 @@ class Emulator:
             samples, rate = None, 0
         raw = _abi.Result.from_buffer_copy(payload)
         result = self._result(raw, shot_frames, before, watch_sizes, samples, rate)
+        self._count_frames(result.frames)
         self._held = held_after(records, result.frames + result.frame_open, prev)
         if raw.app_events > 0:
             result = replace(result, events=self._take_events())
@@ -1516,6 +1523,10 @@ class Emulator:
         self._client.annotate(error)            # it fills pc, the function's name comes after
         self._name_crash(error)
         return error
+
+    def _keyboard_error(self, result: RunResult) -> KeyboardError:
+        """The KeyboardError of a batch that ended with ``keyboard``; the core's text says why."""
+        return KeyboardError(result.message or "the app refused the keyboard answer", result)
 
     def _name_crash(self, error: GuestError) -> None:
         """Fill ``error.where`` with the function at its ``pc``, when both are there."""
@@ -1533,6 +1544,8 @@ class Emulator:
         if result.stopped_by == "guest_error":
             self._crashed = True
             raise self._guest_error(result)
+        if result.stopped_by == "keyboard":
+            raise self._keyboard_error(result)
         if result.stopped_by == "fault":
             _calls.write_text(self._workdir)
         if result.stopped_by == "guest_exited":      # one rule on both cores: after a guest exit the Emulator is closed
@@ -2079,6 +2092,7 @@ class Emulator:
         self._forget_guest()
         self._held, self._kept, self._voices = Held(), (), None
         self._net, self._slider = self._net_boot, None
+        self._forget_switches()             # the new worker has no script, no fault and no counts
         self._client = self._new_client()
         self._finalizer = None
         try:
@@ -2142,6 +2156,28 @@ class Emulator:
         :meth:`back` are refused. Not on Windows."""
         _inject.set_card(self._workdir, self._sd, _flag(on, "on"))
         _split.changed(self, "sd_read_only", (on,))
+
+    def sd_fault(self, kind: Optional[str], *, after: int = 0, code: Optional[int] = None) -> None:
+        """Make the SD card fail for the app: ``"full"`` (``after`` bytes still fit), ``"write"`` (``after`` bytes are
+        written, then every write fails), ``"locked"``, ``"out"``, or None for a healthy card again. ``code`` replaces
+        the result code the app gets; ours are a guess. Needs core lazpy.15. StateError in a Wireless link; allowed
+        inside a callback. docs/USING.md 14a."""
+        args = _sdfault.arguments(kind, after, code)
+        changed = self._part_of_controls()
+        self._control("sd_fault", *args)
+        self._used_sd = True
+        changed("sd_fault", args)
+
+    def _forget_switches(self) -> None:
+        """What a new worker does not have: a keyboard script, an SD fault, counts."""
+        self._used_keyboard = self._used_sd = self._used_hot = False
+        self._hot_on = self._hot_held = False
+        self._hot_frames = 0
+
+    def _count_frames(self, frames: int) -> None:
+        """Frames that ran while ``hot`` counted: what its ticks a frame divide by."""
+        if self._hot_on and not self._hot_held:
+            self._hot_frames += frames
 
     def _refuse_read_only(self, what: str) -> None:
         """The host replaces the card's files in a state load: with a read-only card it would fail half way and be dead."""
@@ -2332,6 +2368,18 @@ class Emulator:
         """Which functions of the app ran: ``start()``, ``functions()``, ``save(file, test)``, ``record(file, test)``.
         Needs ``elf=`` and core lazpy.9. StateError in a Wireless link; allowed inside a callback."""
         return _cover.Cover(self)
+
+    @property
+    def keyboard(self) -> _keyboard.Keyboard:
+        """Answers for the software keyboard, and what the app asked: ``answer()``, ``clear()``, ``asked``. Needs core
+        lazpy.15. StateError in a Wireless link; allowed inside a callback."""
+        return _keyboard.Keyboard(self)
+
+    @property
+    def hot(self) -> _hot.Hot:
+        """Where the time goes: ``start()``, ``stop()``, ``table()``, ``save()``. Needs ``elf=``, the CPU JIT and core
+        lazpy.15. StateError in a Wireless link; allowed inside a callback."""
+        return _hot.Hot(self)
 
     @property
     def cheats(self) -> _controls.Cheats:

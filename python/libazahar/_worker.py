@@ -568,6 +568,94 @@ def _op_net_mode(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
     _host.call(lib, "azh_net_mode", mode)
 
 
+# The keyboard line as this worker pushed it, place -> (text, button): the core only cuts its line, so a point further on
+# than the line now reaches is pushed again from here.
+_KEYBOARD_LINE: Dict[int, Tuple[bytes, int]] = {}
+
+
+def _keyboard_marks(lib: ctypes.CDLL) -> Tuple[int, int, int]:
+    """``(line first, used, line end)`` of the answer line."""
+    marks = (ctypes.c_uint64 * 3)()
+    _host.call(lib, "azh_keyboard_marks", marks, 0)
+    return int(marks[0]), int(marks[1]), int(marks[2])
+
+
+def _set_keyboard_marks(lib: ctypes.CDLL, marks: Tuple[int, int, int]) -> None:
+    _host.call(lib, "azh_keyboard_marks", (ctypes.c_uint64 * 3)(*marks), 1)
+
+
+def _op_keyboard_answer(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    text, button = args
+    _host.call(lib, "azh_keyboard_answer", text, button)
+    _KEYBOARD_LINE[_keyboard_marks(lib)[2] - 1] = (text, button)
+
+
+def _op_keyboard_clear(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    _host.call(lib, "azh_keyboard_clear")
+
+
+def _op_keyboard_marks(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, int, int]:
+    """The line's marks; with ``args[0]``, puts them there first."""
+    (target,) = args
+    if target is None:
+        return _keyboard_marks(lib)
+    at = _keyboard_marks(lib)[2]
+    while at < target[2]:
+        _set_keyboard_marks(lib, (at, at, at))              # nothing waits: room for a whole line of answers
+        for place in range(at, min(at + _abi.AZH_KEY_WAITING_MAX, target[2])):
+            _host.call(lib, "azh_keyboard_answer", *_KEYBOARD_LINE[place])
+            at = place + 1
+    _set_keyboard_marks(lib, target)
+    return target
+
+
+def _op_keyboard_rows(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[List[bytes], int, bool]:
+    """``(rows as they are, rows missed, whether a refused keyboard waits)``, oldest first."""
+    rows = (_abi.KeyboardRow * _abi.AZH_KEY_ROWS_MAX)()
+    info = _abi.KeyboardInfo()
+    count = _host.call(lib, "azh_keyboard_rows", rows, len(rows), ctypes.byref(info))
+    return [bytes(row) for row in rows[:count]], int(info.missed), bool(info.waiting)
+
+
+_SD_CODE = [0]                                               # the code of the fault in force: the core cannot be asked
+
+
+def _op_sd_fault(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    kind, after, code, failed = args
+    _host.call(lib, "azh_sd_fault", kind, after, code, failed)
+    _SD_CODE[0] = code
+
+
+def _op_sd_fault_state(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, int, int, int]:
+    """``(kind, bytes left, code, whether a write has failed)``: the arguments that would set it again."""
+    kind, left, failed = ctypes.c_int32(0), ctypes.c_uint64(0), ctypes.c_int32(0)
+    _host.call(lib, "azh_sd_fault_state", ctypes.byref(kind), ctypes.byref(left), ctypes.byref(failed))
+    return int(kind.value), int(left.value), _SD_CODE[0], int(failed.value)
+
+
+def _op_hot(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    (action,) = args
+    _host.call(lib, "azh_hot", action)
+
+
+def _op_hot_own(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    """Hold, resume or clear; an op of its own, so that no history records and replays it."""
+    (action,) = args
+    _host.call(lib, "azh_hot", action)
+
+
+def _op_hot_read(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[List[Tuple[int, int, int, int]], int, bool]:
+    """``(rows of (block, thread, core, ticks), all ticks handed over, whether counting is on)``."""
+    rows = (_abi.HotRow * 4096)()
+    info = _abi.HotInfo()
+    found: List[Tuple[int, int, int, int]] = []
+    while True:
+        count = _host.call(lib, "azh_hot_read", len(found), rows, len(rows), ctypes.byref(info))
+        found.extend((row.block, row.thread, row.core, row.ticks) for row in rows[:count])
+        if not count or len(found) >= info.rows:
+            return found, int(info.total), bool(info.on)
+
+
 def _op_close(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
     _host.call(lib, "azh_close")
 
@@ -621,7 +709,10 @@ _OPS = {"start": _op_start, "run": _op_run, "audio_start": _op_audio_start, "aud
         "calls_watch": _op_calls_watch, "draw_watch": _op_draw_watch, "draw_list": _op_draw_list,
         "cover_watch": _op_cover_watch, "cover_read": _op_cover_read, "busy": _op_busy,
         "app_events": _op_app_events, "running": _op_running, "home_resume": _op_home_resume,
-        "home_close": _op_home_close, "net_mode": _op_net_mode}
+        "home_close": _op_home_close, "net_mode": _op_net_mode,
+        "keyboard_answer": _op_keyboard_answer, "keyboard_clear": _op_keyboard_clear,
+        "keyboard_marks": _op_keyboard_marks, "keyboard_rows": _op_keyboard_rows, "sd_fault": _op_sd_fault,
+        "sd_fault_state": _op_sd_fault_state, "hot": _op_hot, "hot_own": _op_hot_own, "hot_read": _op_hot_read}
 
 
 def _flush_std() -> None:

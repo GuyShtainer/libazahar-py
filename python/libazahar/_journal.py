@@ -20,7 +20,7 @@ MAX_RUN = 100_000           # the longest replayed run
 ENTRY_BYTES = 300           # what one input entry counts
 POKE_BYTES = 170             # what one poke counts, plus the length of its data
 
-_DATA_ARG = {"write": 1, "camera": 1, "nfc_place": 0}       # where a poke's args hold its data
+_DATA_ARG = {"write": 1, "camera": 1, "nfc_place": 0, "keyboard_answer": 0}       # where a poke's args hold its data
 _EVENT_OPS = {1: "camera", 2: "nfc_place", 3: "nfc_remove"}         # AZH_EV_*
 _FRAME = operator.itemgetter(0)
 
@@ -196,6 +196,8 @@ class Point:
     title: Optional[int] = None             # the title id that ran when it was saved; None: the core does not say
     held: Optional[Held] = None             # Rewind(debug=True): the input held then
     lists: Tuple[tuple, dict] = ((), {})    # Rewind(debug=True): the breakpoints and watchpoints set then
+    keyboard: Optional[tuple] = None        # the keyboard line's marks then, once a script was used
+    sd_fault: Optional[tuple] = None        # the SD fault then, with the bytes left, once one was used
 
 
 def _reach(point: Point) -> int:
