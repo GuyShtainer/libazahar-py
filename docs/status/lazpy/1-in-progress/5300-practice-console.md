@@ -69,3 +69,4 @@ version, then its run on three. An emulator pass is never a hardware pass.
   guide: "Faults on purpose" needs a session started with `--keep`/`--stay` (`where` after a crash gave exit 14), a crash backtrace needs `--stay`, how to see no progress in a hang, `load-state` runs 1 frame and
   `resume` 10, `net NAME on` gives the network back, how control.txt gets on the card, the log path is the app's own. Code: `live status` has no field for the network mode; `live list` once showed frames 0 after 120.
 - 2026-12-31 08:18 Still open: only the exit gate, the console project's own run on 1.16.0. No result of it is recorded here.
+- 2026-12-31 16:52 the console project reports on 1.17.0 (its message, 16:48): three copies side by side for 600 s, 59.4 fps in the worst minute, 6.3 GB free, and its real crash test (load from 0x10 and svcBreak) passed. Whether its own end-to-end run on one console passed is asked; the gate stays open until that answer.
