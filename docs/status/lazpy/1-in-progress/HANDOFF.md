@@ -7,7 +7,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5400: release 1.17.0, HEAD 1eabeff2 is pushed. chain.sh runs GitHub's tests and both installs, waits for audit.ok (= pre.ok's content, written by main only if runs/p54/audit-2.md says shippable), then publishes | GitHub, Mac, PC, rel54 | main | runs/p54/rel/chain.run says final rc 0 |
+| laz-5400: release 1.17.0, HEAD 1eabeff2 is pushed. chain.sh runs GitHub's tests and both installs, then publishes (audit-2.md says shippable, audit.ok is written) | GitHub, Mac, PC, rel54 | main | runs/p54/rel/chain.run says final rc 0 |
 | laz-4300: the audit is clean, the upload is granted (TestPyPI, then PyPI), GitHub's two environments exist, main with pypi.yml is pushed. Waits for Guy's accounts; then the runs with ref v1.16.0 | GitHub | main | both uploads are checked |
 | laz-6000: lazpy.15 on Windows and Linux, cores and checks of 60-c (1b9dbaca); brief runs/p60/briefs/X.md | PC, branch 60-x | ae5ad09ea42ea0f86 | runs/p60/report-x64.md is written |
 
@@ -21,7 +21,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 8. laz-5800: done, 58-k (ebb62eaa) is merged into 60-c; every decision row passes (runs/p58/report-final.md). It ships with the release after 1.18.0.
 
 ## Waiting on Guy (only what blocks a step above)
-- laz-5400: the old commits stay readable on GitHub for whoever knows their ids; only GitHub Support can remove them, and only Guy can ask (steps to give him). Blocks nothing.
+- laz-5400: the old commits stay readable on GitHub, also through seven old Actions runs. Two steps in runs/p54/audit-2.md section 5: Guy's request to GitHub Support, and his word to delete those runs. Blocks nothing.
 - PyPI and TestPyPI: his two accounts with a pending publisher each (steps given in the chat 2026-12-30; plan docs/plans/phase-43.md section 4); holds back only pip install.
 
 ## Pointers
