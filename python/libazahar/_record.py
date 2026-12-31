@@ -82,13 +82,14 @@ def _on_path(name: str) -> Optional[str]:
     return None
 
 
-def check_resolution(options: Sequence[Tuple[str, str]]) -> None:
+def check_resolution(options: Sequence[Tuple[str, str]], who: str = "record") -> None:
     """``options``: the core's (key, value) pairs of this boot, in the order they were set (the last one wins).
-    ArgumentError for a resolution factor other than 1 without side-by-side stereo: no raw picture can be taken there."""
+    ArgumentError for a resolution factor other than 1 without side-by-side stereo: no raw picture can be taken there.
+    ``who`` names the refused call."""
     last = dict(options)
     factor = last.get("citra_resolution_factor", "1")
     if factor != "1" and last.get("citra_render_3d") != "side-by-side-full":
-        raise ArgumentError(f"record(): citra_resolution_factor={factor} cannot be filmed; use 1, or stereo=True")
+        raise ArgumentError(f"{who}(): citra_resolution_factor={factor} cannot be filmed; use 1, or stereo=True")
 
 
 class _Failed(Exception):
