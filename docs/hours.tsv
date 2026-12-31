@@ -1193,3 +1193,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-31	final lazpy.14 cores, three systems, decision rows, Windows B7	phase-58	ae5ad09ea42ea0f86	sonnet	build	build	03:59	06:35	2.60	notice, 9357 s
 2026-12-31	Windows B7 by place, drawing speed on the PC	phase-58	ae5ad09ea42ea0f86	sonnet	measure	build	06:36	06:47	0.18	date
 2026-12-31	the public release branch replaced by the clean one, builds started again	phase-54	main	opus	main	build	06:47	06:51	0.07	date
+2026-12-31	cost of lazpy.15 with nothing used counted, records	phase-60	main	opus	main	measure	06:53	06:54	0.02	date
