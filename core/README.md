@@ -83,6 +83,7 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0077-sd-card-failures.patch` | SD card failures on request (`lazpy_sd_fault` / `lazpy_sd_fault_left`): full, a write failing half way, locked, out; SD archives and their files only; the result codes are guesses |
 | `0078-lazpy-hot.patch` | time by function (`lazpy_hot` / `lazpy_hot_read`): every guest tick handed to the clock is booked to the block of code, thread and processor core that used it, by a probe in the translated code at each block's start (no call) that only reads the cycle counters; off, no block has a probe |
 | `0079-net-off-accept.patch` | with the network off, `accept` refuses as the other socket calls do |
+| `0080-lazpy-state-set.patch` | a saved state holds only values the core set: a fixed start value (what fresh zeroed memory gives) for every field that was saved unset, among them the shader constants and the graphics registers past the named struct, which a program could also read unset. No new saved field, format unchanged |
 
 The numbers 0024, 0033, 0036, 0052, 0062, 0063 and 0068 are unused, on purpose: no patch is missing.
 

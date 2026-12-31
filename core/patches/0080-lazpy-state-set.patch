@@ -1,0 +1,211 @@
+Modified by libazahar-py, 2026. GPLv2 or later, as Azahar (the dynarmic parts 0BSD, as dynarmic).
+
+A saved state holds only values the core set. Several fields were written into a state and never given a value, so a
+state held leftovers of the host process there. Each gets a fixed start value where its object is made, the value
+fresh zeroed memory gives: Mutex::priority, the infrared extra pad's hid_period, the news service's
+automatic_sync_flag, a sound source's backup_frame, the graphics processor's command list, its registers past the end
+of the named struct, the padding saved with proctex and fog, the geometry emitter's buffer, emit state and output mask, the primitive assembler's
+two vertices and the shader constants. No field of a saved state is new and the format is unchanged.
+
+Some of them could be read before they were set: a shader that reads a constant the program never wrote, a read of a
+graphics register past the named struct, and a wake-up of the sound processor with no sleep before it.
+
+--- a/src/audio_core/hle/source.h
++++ b/src/audio_core/hle/source.h
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: patch 0029 (voice table and mute).
++// Modified by libazahar-py (patch 0080), 2026: gives backup_frame a start value. Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
+@@ -76,7 +77,7 @@
+     const std::size_t source_id;
+     Memory::MemorySystem* memory_system{};
+     StereoFrame16 current_frame;
+-    StereoFrame16 backup_frame; // TODO(PabloMK7): Check if we actually need this
++    StereoFrame16 backup_frame{}; // TODO(PabloMK7): Check if we actually need this
+ 
+     using Format = SourceConfiguration::Configuration::Format;
+     using InterpolationMode = SourceConfiguration::Configuration::InterpolationMode;
+--- a/src/core/hle/kernel/mutex.h
++++ b/src/core/hle/kernel/mutex.h
+@@ -1,6 +1,7 @@
+ // Copyright 2014 Citra Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0080), 2026: gives Mutex::priority a start value. Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
+@@ -36,7 +37,7 @@
+ 
+     std::shared_ptr<ResourceLimit> resource_limit;
+     int lock_count;   ///< Number of times the mutex has been acquired
+-    u32 priority;     ///< The priority of the mutex, used for priority inheritance.
++    u32 priority{};   ///< The priority of the mutex, used for priority inheritance.
+     std::string name; ///< Name of mutex (optional)
+     std::shared_ptr<Thread> holding_thread; ///< Thread that has acquired the mutex
+ 
+--- a/src/core/hle/service/ir/extra_hid.h
++++ b/src/core/hle/service/ir/extra_hid.h
+@@ -1,6 +1,7 @@
+ // Copyright 2017-2024 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0080), 2026: gives hid_period a start value. Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
+@@ -70,7 +71,7 @@
+ 
+     Core::Timing& timing;
+     Core::Movie& movie;
+-    u8 hid_period;
++    u8 hid_period{};
+     Core::TimingEventType* hid_polling_callback_id;
+     std::array<u8, 0x40> calibration_data;
+     std::unique_ptr<Input::ButtonDevice> zl;
+--- a/src/core/hle/service/news/news.h
++++ b/src/core/hle/service/news/news.h
+@@ -1,6 +1,7 @@
+ // Copyright 2015-2024 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0080), 2026: gives automatic_sync_flag a start value. Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
+@@ -469,7 +470,7 @@
+ 
+     NewsDB db{};
+     std::array<u32, MAX_NOTIFICATIONS> notification_ids; // Notifications ordered by date time
+-    u8 automatic_sync_flag;
++    u8 automatic_sync_flag{};
+     std::unique_ptr<FileSys::ArchiveBackend> news_system_save_data_archive;
+ 
+     template <class Archive>
+--- a/src/video_core/pica/pica_core.h
++++ b/src/video_core/pica/pica_core.h
+@@ -1,6 +1,7 @@
+ // Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0080), 2026: gives the command list and the padding saved with proctex and fog start values. Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
+@@ -167,10 +168,10 @@
+     static_assert(sizeof(Regs) == Regs::NUM_REGS * sizeof(u32));
+ 
+     struct CommandList {
+-        PAddr addr;
+-        const u32* head;
+-        u32 current_index;
+-        u32 length;
++        PAddr addr{};
++        const u32* head{};
++        u32 current_index{};
++        u32 length{};
+ 
+         void Reset(PAddr addr, const u8* head, u32 size) {
+             this->addr = addr;
+@@ -269,6 +270,7 @@
+             BitField<4, 1, u8> lut_dirty;
+             BitField<5, 1, u8> diff_lut_dirty;
+         };
++        std::array<u8, 3> padding{}; ///< The whole struct is saved, padding included
+ 
+     private:
+         friend class boost::serialization::access;
+@@ -343,6 +345,7 @@
+ 
+         std::array<LutEntry, 128> lut;
+         bool lut_dirty = true;
++        std::array<u8, 3> padding{}; ///< The whole struct is saved, padding included
+ 
+     private:
+         friend class boost::serialization::access;
+--- a/src/video_core/pica/pica_core.cpp
++++ b/src/video_core/pica/pica_core.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py, 2026: patch 0042 (draws for the draw list). Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0080), 2026: clears the registers the union's struct does not cover. Licensed GPLv2 or later, as this file.
+ 
+ #include "citra_libretro/lazpy/hooks.h"
+ #include "common/arch.h"
+@@ -73,6 +74,7 @@
+     : memory{memory_}, debug_context{std::move(debug_context_)},
+       geometry_pipeline{regs.internal, gs_unit, gs_setup},
+       shader_engine{CreateEngine(Settings::values.use_shader_jit.GetValue())} {
++    regs.reg_array.fill(0); // `regs{}` covers only the struct, which is shorter than the array
+     InitializeRegs();
+     dirty_regs.SetAllDirty();
+ 
+--- a/src/video_core/pica/primitive_assembly.h
++++ b/src/video_core/pica/primitive_assembly.h
+@@ -1,6 +1,7 @@
+ // Copyright 2014-2024 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0080), 2026: gives the vertex buffer a start value. Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
+@@ -74,7 +75,7 @@
+ private:
+     PipelineRegs::TriangleTopology topology;
+     int buffer_index = 0;
+-    std::array<OutputVertex, 2> buffer;
++    std::array<OutputVertex, 2> buffer{};
+     bool strip_ready = false;
+     bool winding = false;
+ 
+--- a/src/video_core/pica/shader_unit.h
++++ b/src/video_core/pica/shader_unit.h
+@@ -1,6 +1,7 @@
+ // Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0080), 2026: gives the geometry emitter's saved fields start values. Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
+@@ -103,12 +104,12 @@
+             bool prim_emit : 1;
+             u8 vertex_id : 2;
+         };
+-        u8 raw;
++        u8 raw{}; // the upper 4 bits have no named field
+     } emit_state;
+     static_assert(sizeof(emit_state) == 1);
+ 
+-    u32 output_mask;
+-    std::array<AttributeBuffer, 3> buffer;
++    u32 output_mask{};
++    std::array<AttributeBuffer, 3> buffer{};
+     Handlers* handlers;
+ 
+ private:
+--- a/src/video_core/pica/shader_setup.h
++++ b/src/video_core/pica/shader_setup.h
+@@ -1,6 +1,7 @@
+ // Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0080), 2026: gives the shader constants a start value. Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
+@@ -155,7 +156,7 @@
+     }
+ 
+ public:
+-    Uniforms uniforms;
++    Uniforms uniforms{};
+     PackedAttribute uniform_queue;
+     u32 entry_point{};
+     const void* cached_shader{};

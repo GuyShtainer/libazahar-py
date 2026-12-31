@@ -339,8 +339,8 @@ def _stop_leaked_holders(root: Path) -> None:
     import time
     import liveproc
     from libazahar import live
-    for config in sorted(root.rglob("session.json")):
-        folder = config.parent
+    # os.walk skips a folder that goes away under it; rglob raised on it (Python 3.10 on Windows, live/s/sys)
+    for folder in sorted(Path(here) for here, _folders, files in os.walk(root) if "session.json" in files):
         pids = []
         try:
             pids.append(int(json.loads((folder / "holder.json").read_text(encoding="utf-8"))["pid"]))

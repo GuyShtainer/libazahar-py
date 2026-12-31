@@ -364,8 +364,8 @@ def _seconds(host_paths: Any, core: Path, folder: Path) -> float:
 
 def test_b7_off_means_off(host_paths, lazpy_core: Path, workdir: Path):
     """Against the core before patch 0074 (LAZ_OLD_CORE): run it alone, the times are host times. A state is compared
-    up to the end of the guest memory in it. What follows holds bytes the core never sets: leftovers of the host
-    process, so that lazpy.12 differs there from itself."""
+    up to the end of the guest memory in it: the old core predates patch 0080, so what follows holds bytes it never
+    set, leftovers of the host process. test_state_set_live.py compares whole states of one core."""
     old = os.environ.get("LAZ_OLD_CORE")
     if not old:
         pytest.skip("LAZ_OLD_CORE names no core to compare with")
