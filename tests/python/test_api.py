@@ -119,6 +119,7 @@ PUBLIC_NAMES = [
     "Battery", "Voice", "Texture", "Target", "Voices", "Gpu", "Cheats", "Cheat",
     "Picture", "Sheet", "DepthImage", "Stems", "StateLibrary",
     "MODELS", "state_model", "Cover", "KeyboardError", "stick_path",
+    "Smoothing", "SmoothResult", "SmoothRow", "SmoothCheck",
 ]
 
 

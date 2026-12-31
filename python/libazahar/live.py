@@ -1135,6 +1135,34 @@ class LiveSession:
         args.update((key, value) for key, value in (("screens", screens), ("every", every)) if value is not None)
         return self._new_op("record", args, "record", needed=9)
 
+    def smooth(self, box: Any, *, small: Any = None, max_shift: Optional[int] = None) -> Dict[str, Any]:
+        """Look at the motion over the calls that follow (``Emulator.smooth``: how even the steps of the emulator's
+        pictures are, not whether a console draws them in time), until ``smooth_stop()`` or the session's end.
+        Protocol 18."""
+        reply = self._smooth_reply(box, small, max_shift)
+        _raise_for_error(reply)
+        return reply
+
+    def smooth_stop(self, *, limit: Optional[float] = None, holds: Optional[int] = None,
+                    rows: bool = False) -> Dict[str, Any]:
+        """End the look; the reply has ``jump``, ``jump_frame``, ``mean``, ``holds``, ``untold``, ``row_count``, with
+        ``rows`` every row, and with ``limit`` the ``check`` (``answer``, ``reasons``); an answer other than pass is
+        ``ok`` False and ``exit_code`` 1, not an exception. Protocol 18."""
+        reply = self._smooth_stop_reply(limit, holds, rows)
+        _raise_for_error(reply)
+        return reply
+
+    def _smooth_reply(self, box: Any, small: Any, max_shift: Optional[int]) -> Dict[str, Any]:
+        args: Dict[str, Any] = {"box": list(box)}
+        if small is not None:
+            args["small"] = list(small)
+        if max_shift is not None:
+            args["max_shift"] = max_shift
+        return self._new_op("smooth", args, "smooth", needed=18)
+
+    def _smooth_stop_reply(self, limit: Optional[float], holds: Optional[int], rows: bool) -> Dict[str, Any]:
+        return self._new_op("smooth", {"stop": True, "limit": limit, "holds": holds, "rows": rows}, "smooth", needed=18)
+
     def back(self, frames: int) -> Dict[str, Any]:
         """Go back ``frames`` frames in this recipe segment (``Emulator.back``); the recipe forgets what came after.
         The reply has ``frame``, ``segment`` and ``stale``. The session needs ``rewind``. Protocol 9."""
@@ -1526,6 +1554,18 @@ def _keyboard_verb(session: LiveSession, args: argparse.Namespace) -> Dict[str, 
     return session._set_reply([f"answer:{_settings.answer_name(text)}={button}"])
 
 
+def _smooth_verb(session: LiveSession, args: argparse.Namespace) -> Dict[str, Any]:
+    if args.action == "stop":
+        if args.box is not None or args.small is not None or args.max_shift is not None:
+            raise ArgumentError("smooth stop takes no --box, --small and --max-shift")
+        return session._smooth_stop_reply(args.limit, args.holds, args.json)
+    if args.box is None:
+        raise ArgumentError("smooth takes --box X,Y,W,H to start, or stop")
+    if args.limit is not None or args.holds is not None or args.json:
+        raise ArgumentError("--limit, --holds and --json go with smooth stop")
+    return session._smooth_reply(args.box, args.small, args.max_shift)
+
+
 def _sd_fault_pair(args: argparse.Namespace) -> str:
     """The ``set`` pair of ``live sd-fault``."""
     if args.kind == "off":
@@ -1747,6 +1787,8 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
         if args.stop:
             return session._new_op("record", {"stop": True}, "record", needed=9)
         return session._record_reply(args.file, args.screens, args.every, not args.no_audio)
+    if verb == "smooth":
+        return _smooth_verb(session, args)
     if verb == "back":
         return session._back_reply(args.frames)
     if verb == "past":
@@ -1842,6 +1884,7 @@ def usage_error_reply(text: str, plain: bool) -> str:
 def add_parser(sub: Any) -> None:
     """Add the ``live`` subparser tree to ``sub`` (the subparsers action of ``_cli.build_parser``)."""
     from ._cli import _bounded, _positive_int, add_boot_flags
+    from ._smooth_cli import SENTENCE, _rectangle
     live = sub.add_parser("live", help="live sessions: an emulator that stays open between calls",
                           description="Live sessions (docs/USING.md section 2b). JSON by default; --plain prints lines.")
     verbs = live.add_subparsers(dest="verb", required=True, metavar="VERB")
@@ -1967,6 +2010,19 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--screens", metavar="S", help="which screens (as Emulator.record; default both)")
     p.add_argument("--every", type=int, metavar="N", help="keep every Nth frame")
     p.add_argument("--no-audio", action="store_true", help="no sound")
+    p = verb("smooth", f"{SENTENCE} Starts with --box, ends with stop, over the calls in between (protocol 18; USING 12z)")
+    p.add_argument("action", nargs="?", choices=("stop",), help="end the look and give the summary")
+    p.add_argument("--box", type=_rectangle, metavar="X,Y,W,H",
+                   help="start: the part of the top screen that scrolls (leave a still status bar out)")
+    p.add_argument("--small", type=_rectangle, metavar="X,Y,W,H",
+                   help="start: a small thing inside, such as the character: its own shift, left out of the box")
+    p.add_argument("--max-shift", type=int, metavar="N",
+                   help="start: how far a shift is searched (1..32, default 16; told up to one pixel less)")
+    p.add_argument("--limit", type=float, metavar="L",
+                   help="stop: judge: the largest jump allowed, pixels a frame; exit 0 on pass, 1 on fail or cannot tell")
+    p.add_argument("--holds", type=int, metavar="N",
+                   help="stop, with --limit: the longest and shortest hold of a stretch may differ by N frames")
+    p.add_argument("--json", action="store_true", help="stop: give every row too")
     p = verb("backtrace", "the calls that led to where a thread is now (also at a stop; protocol 9)")
     p.add_argument("--tid", type=int, metavar="T", help="the thread (default: the main thread; at a debug stop the stopped one)")
     p.add_argument("--limit", type=int, default=64, metavar="N", help="at most N calls (default 64)")

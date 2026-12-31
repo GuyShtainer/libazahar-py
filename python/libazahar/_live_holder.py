@@ -36,6 +36,7 @@ from ._live_proto import (CAMERA_DIR, LAST_FAILED_MARK, LAST_REFUSED, LIVE_PROTO
                           core_flags)
 from ._live_recipe import cut_entries, kept_values
 from ._live_steps import MAX_FRAMES, Compiled, _held_by, compile_steps
+from ._smooth import Result as SmoothResult
 from ._stick import short_steps
 from ._picture_in import camera_ids
 from ._rewind import Rewind
@@ -186,6 +187,9 @@ def _open_frame(result: Any) -> int:
 LENSES = {camera_ids(which)[0]: which for which in ("outer_right", "inner", "outer_left")}     # lens id -> its own name
 
 
+RECIPE_LINE = 511       # the bytes of a line a replay reads (azhost, and _cli.MAX_SCRIPT_LINE)
+
+
 class Recipe:
     """The input script of one segment (D11): header comments, ``# do`` comments and one record per change (7 fields, 9 when the C-stick is or was off centre, 15 from the first off-neutral motion on)."""
 
@@ -201,7 +205,13 @@ class Recipe:
         return self.header + [f"# {entry[1]}" for entry in self.entries if entry[0] == "c"]
 
     def comment(self, text: str) -> None:
-        """Add a ``# do`` comment; it reaches the file with the next ``flush`` (D7: a failed flush keeps the entries)."""
+        """Add a ``# do`` comment; it reaches the file with the next ``flush`` (D7: a failed flush keeps the entries).
+        A replay refuses a recipe line over 511 bytes, so a longer one is cut
+        between two characters and ends in ``...``."""
+        data = text.encode("utf-8")
+        most = RECIPE_LINE - len("# ")
+        if len(data) > most:
+            text = data[:most - len("...")].decode("utf-8", "ignore") + "..."
         self.entries.append(("c", text))
 
     def record(self, frame: int, held: Held, force: bool = False) -> None:
@@ -301,6 +311,7 @@ class Holder:
         self._table: Optional[Dict[str, Any]] = None       # the ELF's symbols, read at the first peek
         self.results: Any = None                            # the last ``search``'s SearchResults, kept for ``narrow``
         self.recording: Any = None                          # the film of ``record``, until it is stopped
+        self.smoothing: Any = None                          # the running look of ``smooth``, until it is stopped
         self.parts: Optional[_Parts] = None                 # only with --rewind
         # of each ``do`` that left a release to the next run: (its first frame, its last run frame, its last frame,
         # the trailing items, the held input after them), so that ``back`` can put the release back
@@ -842,7 +853,7 @@ class Holder:
         handlers.update(symbols=self._symbol_list, where=self._where, poke=self._poke, inject=self._inject,
                         reboot=self._reboot, events=self._events_op, resume=self._resume_app,
                         close_app=self._close_app, net=self._set_net_op, keyboard=self._keyboard_asked)
-        handlers.update(set=self._set, record=self._record, backtrace=self._backtrace, back=self._back, past=self._past,
+        handlers.update(set=self._set, record=self._record, smooth=self._smooth, backtrace=self._backtrace, back=self._back, past=self._past,
                         textures=self._textures, depth=self._depth, stems=self._stems,
                         calls=self._calls_op, draws=self._draws_op)
         if op not in handlers:
@@ -1514,6 +1525,37 @@ class Holder:
                 raise
             return {**self._error_reply(exc, 13), "op": "record", "session": self.name}
         return self._debug_reply("record", recording=True, path=str(self.recording.path))
+
+    def _smooth(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live smooth``: start a look at the motion, or with ``stop`` end it and give what it saw. It is held in
+        memory only, so a session that ends with it on leaves nothing behind."""
+        if not args.get("stop"):
+            if self.smoothing is not None:
+                raise ArgumentError("smooth is on already: end it with smooth stop first")
+            self.smoothing = self.emu.smooth(args.get("box"), args.get("small"), args.get("max_shift", 16))
+            return self._debug_reply("smooth", smoothing=True)
+        if self.smoothing is None:
+            raise ArgumentError("smooth is not on: start it with smooth --box X,Y,W,H")
+        limit, holds = args.get("limit"), args.get("holds")
+        if limit is None:
+            if holds is not None:
+                raise ArgumentError("--holds needs --limit")
+        else:
+            SmoothResult(()).check(limit, holds)            # bad numbers are refused and the look goes on
+        smoothing, self.smoothing = self.smoothing, None
+        smoothing.stop()
+        result = smoothing.result
+        body = result.to_dict()
+        rows = body.pop("rows")
+        reply = self._debug_reply("smooth", smoothing=False, row_count=len(rows), **body)
+        if args.get("rows"):
+            reply["rows"] = rows
+        if limit is not None:
+            check = result.check(limit, holds)
+            reply["check"] = {"answer": check.answer, "reasons": list(check.reasons)}
+            if check.answer != "pass":
+                reply.update(ok=False, exit_code=1)
+        return reply
 
     def _finish_recording(self) -> Dict[str, Any]:
         """Stop the film, if there is one, and name its files."""

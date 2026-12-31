@@ -27,7 +27,7 @@ Protocol 14: the ``speedup``, ``strict`` and ``times`` keys of session.json (``l
 Protocol 15: the ``past`` key of session.json (``live start --past``) and the ``past`` op.
 Protocol 17: the ``answer:TEXT``, ``keyboard`` and ``sd-fault`` keys of ``set``, the ``keyboard`` op, and ``last``,
 ``cont`` and ``step`` of the ``past`` op (16 is taken).
-Protocol 18: the ``path`` step.
+Protocol 18: the ``path`` step and the ``smooth`` op.
 """
 from __future__ import annotations
 

@@ -1,5 +1,5 @@
 """The command line: ``python -m libazahar`` with ``doctor``, ``run``, ``info``, ``make-test-tag``, ``fetch``,
-``live`` and ``states``
+``live``, ``states`` and ``smooth``
 (docs/USING.md sections 2a and 2b).
 
 Standard library only. Exit codes follow the table in USING section 3: 0 ok, 1 a failed check, 2 bad usage or
@@ -1015,7 +1015,7 @@ def build_parser() -> argparse.ArgumentParser:
                      help="copy SRC to SD path REL, replacing the seed's file (repeatable)")
     run.add_argument("--sd-link", action="append", default=[], metavar="SRC=REL",
                      help="clone or hard-link SRC to SD path REL (repeatable)")
-    from . import _compare_cli, _cover, _fetch, _hunt_cli, _hot_cli, _library_cli, _speed_cli, live
+    from . import _compare_cli, _cover, _fetch, _hunt_cli, _hot_cli, _library_cli, _smooth_cli, _speed_cli, live
     _fetch.add_parser(sub)
     live.add_parser(sub)
     _library_cli.add_parser(sub)
@@ -1024,6 +1024,7 @@ def build_parser() -> argparse.ArgumentParser:
     _speed_cli.add_parser(sub)
     _hot_cli.add_parser(sub)
     _cover.add_parser(sub)
+    _smooth_cli.add_parser(sub)
     sub.add_parser("guide", help="print the guide for agents (libazahar/data/AGENTS.md)")
     return parser
 
@@ -1095,6 +1096,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.command == "reached":
         from . import _cover
         return _cover.command_reached(args)
+    if args.command == "smooth":
+        from . import _smooth_cli
+        return _smooth_cli.command_smooth(args)
     if args.command == "speed":
         from . import _speed_cli
         return _speed_cli.command_speed(args)

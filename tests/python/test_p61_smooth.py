@@ -121,6 +121,41 @@ def test_a_load_a_gap_another_scene_and_a_long_shift_are_cuts():
     assert analyse(walk([3, 6])).check(limit=1.0).answer == "cannot tell"
 
 
+def test_a_cut_of_our_own_load_does_not_count_and_one_in_the_pictures_does():
+    """Nine rows, one of them a cut: over one in ten, unless a load made it."""
+    def film(load):
+        analysis = _smooth.Analysis(BOX)
+        for frame in range(1, 6):
+            analysis.feed(frame, picture(3 * frame))
+        if load:
+            analysis.changed()
+        for frame in range(6, 11):
+            analysis.feed(frame, picture(-200 + 3 * frame, y=60))       # another scene
+        return analysis.result
+
+    loaded, seen = film(True), film(False)
+    assert loaded.untold == seen.untold == {"cut": 1} and len(loaded.rows) == len(seen.rows) == 9
+    assert loaded.check(limit=0.5) == ("pass", ("held 1 to 1 frames",))
+    assert seen.check(limit=0.5).answer == "cannot tell" and "1 of 9 rows" in str(seen.check(limit=0.5))
+
+
+def test_a_cut_of_frames_that_ran_unseen_does_not_count():
+    """A rewind point or a save runs frames we do not see: our own doing too. With no told row left: cannot tell."""
+    analysis = _smooth.Analysis(BOX)
+    for frame in range(1, 6):
+        analysis.feed(frame, picture(3 * frame))
+    for frame in range(9, 14):                                  # three frames ran unseen
+        analysis.feed(frame, picture(-200 + 3 * frame, y=60))
+    result = analysis.result
+    assert result.untold == {"cut": 1} and len(result.rows) == 9
+    assert result.check(limit=0.5) == ("pass", ("held 1 to 1 frames",))
+
+    only_cuts = _smooth.Analysis(BOX)
+    for frame in range(1, 40, 2):
+        only_cuts.feed(frame, picture(3 * frame))
+    assert only_cuts.result.untold == {"cut": 19} and only_cuts.result.check(limit=9).answer == "cannot tell"
+
+
 def test_a_still_bar_in_the_box_is_no_jump():
     bar = bytes(x // 5 * 67 % 200 + 20 for x in range(W)) * 20
     shown = []
