@@ -7,7 +7,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-6000: fresh installs of b6f7d920, installs.sh (runs/p60/rel/installs.run; the PC part goes on without the Mac and takes about 32 min) | PC and Mac | main | install.ok has its mac and pc lines |
+| laz-6000: fresh install of b6f7d920 on the PC, second run, send-pc.sh (runs/p60/rel/send-pc-2.run; goes on without the Mac, about 35 min; the Mac's install passed) | PC and Mac | main | install.ok has its mac and pc lines |
 | laz-6000: final.sh waits for GitHub's test-windows and test-linux and for both installs, then publishes 1.19.0 (runs/p60/rel/final.run) | Mac, rel60 | main | 1.19.0 is public, or one check is red |
 
 ## Next steps, in order

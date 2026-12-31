@@ -1240,3 +1240,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-31	legal re-check of 97d71033	phase-60	aac3c42031df0dbba	opus	review	process	22:14	22:16	0.02	task duration
 2026-12-31	two more skips found by the PC trial, second repair, staged, pushed, checks started; lessons and handoff	phase-60	main	opus	main	build	22:17	22:23	0.10	date
 2026-12-31	legal re-check of b6f7d920	phase-60	aac3c42031df0dbba	opus	review	process	22:22	22:23	0.02	task duration
+2026-12-31	red PC install read, join script and alone list repaired and proven on the PC, second PC run started	phase-60	main	opus	main	build	22:58	23:02	0.15	date
