@@ -22,6 +22,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 
 ## Waiting on Guy (only what blocks a step above)
 - The Mac back on the Wi-Fi the consoles use, consoles awake (asked in the chat 2026-12-31 19:28). Holds back only step 4.
+- Progress page not republished since 2026-12-31 18:25: the publish at 19:29 was refused for want of his approval. docs/progress.html is current; the command for him to run is in the chat. Blocks nothing.
 - PyPI and TestPyPI: his two accounts with a pending publisher each (steps given in the chat 2026-12-30; plan docs/plans/phase-43.md section 4). Holds back only step 5.
 - Blocks nothing: the old commits of 1.17.0 can still be found on GitHub, also through seven old Actions runs. Two steps in runs/p54/audit-2.md section 5: his request to GitHub Support, and his word to delete those runs.
 
