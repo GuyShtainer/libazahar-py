@@ -51,7 +51,8 @@ def start(host_paths, work, scene):
     emu.run(60)
     if not lines(work):
         emu.close()
-        pytest.skip("this core writes no count line (no fault switches)")
+        pytest.skip("not run: the core has no fault switches, and only such a core writes the count line; "
+                    "set LAZ_CORE to a faults build")
     return emu
 
 

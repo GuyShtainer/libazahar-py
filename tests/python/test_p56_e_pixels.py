@@ -67,7 +67,8 @@ def _near(got, want, part=0.01):
 def need_lines(draws):
     """The count's line is in a core built with the fault switches only."""
     if not any(draws.values()):
-        pytest.skip("this core writes no count line (no fault switches)")
+        pytest.skip("not run: the core has no fault switches, and only such a core writes the count line; "
+                    "set LAZ_CORE to a faults build")
 
 
 def test_t2_the_count_of_every_scene(scenes):
