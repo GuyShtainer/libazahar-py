@@ -1180,3 +1180,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-31	unset state values found, clean-up fixed, two briefs, records	phase-57	main	opus	main	process	03:47	03:50	0.08	date
 2026-12-31	as-built review of the drawing patches	phase-58	aee5e04f3d4b0cf8e	opus	review	process	03:50	03:59	0.15	notice, 546 s
 2026-12-31	time by function, patch 0078, first form	phase-60	a010fb9892ba60ce3	sonnet	build	build	03:30	04:29	0.98	notice, 3520 s
+2026-12-31	a saved state holds only set values, patch 0080	phase-57	a62bdf9099dd3dc0c	sonnet	build	build	03:50	04:37	0.79	notice, 2826 s
