@@ -55,3 +55,4 @@ old lazpy_net_state
 0049 lazpy_net_mode
 0074 lazpy_past_set
 0074 lazpy_past_read
+0075 lazpy_gpu_load
