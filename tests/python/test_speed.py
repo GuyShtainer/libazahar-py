@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from libazahar import _speed, _speed_cli
+from libazahar import _draws, _scene, _speed, _speed_cli
 from libazahar.errors import ArgumentError
 
 OLD = {"draws": 100.0, "vertices": 1000.0, "drawn": 60.0, "to_place": 500, "to_text": 100, "seconds": 1.0,
@@ -74,3 +74,51 @@ def test_the_wait_before_a_play_is_not_noise_of_a_text(tmp_path: Path) -> None:
                                 text_frame=100 - wait, counts=None, ended=""))
     _, found, noise = _speed.measure(build, "place", wait=2)
     assert (found["to_text"], noise["to_text"], found["to_place"]) == (98, 0, 90)
+
+
+def _draw_row(*textures: tuple, kind: str = "draw") -> SimpleNamespace:
+    """A row with ``textures`` as (unit, address) or (unit, address, format)."""
+    return SimpleNamespace(kind=kind, textures=tuple(
+        _draws.DrawTexture(unit, address, 8, 8, rest[0] if rest else "RGBA8") for unit, address, *rest in textures))
+
+
+def test_texture_changes_of_a_frame() -> None:
+    rows = (_draw_row((0, 0x100)),                              # 1: the first texture of the frame
+            _draw_row((0, 0x100)),                              # 0: the same again
+            _draw_row((0, 0x200)),                              # 1: another
+            _draw_row((0, 0x100)),                              # 1: back to the first
+            _draw_row(),                                        # 0: the unit off
+            _draw_row((0, 0x100)),                              # 0: on again with what it had
+            _draw_row((0, 0x300), (1, 0x400)),                  # 2: two units at once
+            _draw_row(kind="fill"),                             # 0
+            _draw_row((0, 0x500), kind="copy"),                 # 0: only draws count
+            _draw_row((0, 0x300, "A8"), (1, 0x400)))            # 1: only the format differs
+    assert _draws.texture_changes(rows) == 6
+
+
+def _counted(*changes: object, dropped: int = 0) -> SimpleNamespace:
+    """A scene of one frame for each number of texture changes."""
+    counts = tuple(_scene.Count(3, 12, 0, 0, 3, dropped, value) for value in changes)
+    return SimpleNamespace(text_frame=None, counts=counts, busy=None, ended="", drawn_frames=len(counts),
+                           total=lambda name: sum(getattr(count, name) for count in counts))
+
+
+def test_texture_changes_in_the_line_and_the_verdict() -> None:
+    now = _speed.numbers(_counted(14, 15))
+    assert now["texture_changes"] == 14.5
+    assert "texture changes per frame 14.50" in _speed.line(now)
+    before = dict(now, texture_changes=10.0)
+    assert _speed.more(before, now, {}, {}) == ["texture_changes"]
+    old_file = {key: value for key, value in now.items() if key != "texture_changes"}
+    assert "texture changes per frame - -> 14.50" in _speed.line(now, old_file)
+    assert _speed.more(old_file, now, {}, {}) == []
+    assert _speed.numbers(_counted(14, None))["texture_changes"] is None      # not known is not 0
+
+
+def test_a_full_list_in_the_third_play_marks_the_scene(tmp_path: Path) -> None:
+    (tmp_path / "record.json").write_text('{"frame_total": 90}')
+    build = SimpleNamespace(state=lambda name: tmp_path / "state",
+                            play=lambda name, steps, frames, wait, until: _counted(14, dropped=int(wait == 13)))
+    _, found, _ = _speed.measure(build, "place")
+    assert found["cut"] == 1
+    assert "copies and texture changes are too low" in _speed.line(found)

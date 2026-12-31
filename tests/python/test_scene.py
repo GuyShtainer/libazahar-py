@@ -3,6 +3,7 @@
 Needs our core lazpy.7 (LAZ_CORE) and the test app in build/."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any, Dict
 
@@ -11,8 +12,6 @@ import pytest
 import testapp_log
 from conftest import _exports, _missing
 from libazahar import Emulator, _scene
-
-pytestmark = pytest.mark.slow
 
 FRAMES, LOOK = 60, 30
 STEPS = "wait 10; press A 12; wait 37"
@@ -53,6 +52,7 @@ def played(host_paths: Any, tmp_path_factory: pytest.TempPathFactory) -> Dict[st
     return seen
 
 
+@pytest.mark.slow
 def test_the_same_piece_twice_is_the_same_scene(played: Dict[str, Any]) -> None:
     first = played["first"]
     assert played["again"] == first
@@ -64,6 +64,7 @@ def test_the_same_piece_twice_is_the_same_scene(played: Dict[str, Any]) -> None:
     assert (first.ended, first.model) == ("", "new")
 
 
+@pytest.mark.slow
 def test_wait_and_until(played: Dict[str, Any]) -> None:
     late = played["late"]
     assert played["pressed_late"] - played["pressed"] == 5
@@ -71,3 +72,21 @@ def test_wait_and_until(played: Dict[str, Any]) -> None:
     assert len(late.counts) == FRAMES
     assert late.text_frame is not None and 10 <= late.text_frame <= 20      # 20 frames after the save, 5 waited
     assert played["first"].text_frame is None
+
+
+def _saved_scene() -> _scene.Scene:
+    return _scene.Scene("app", "s", "c", "macos", "new", 2, 0, (), (_scene.Count(19, 74, 4, 2, 25, 0, 14),) * 2,
+                        None, "")
+
+
+def test_a_saved_scene_keeps_its_texture_changes() -> None:
+    scene = _saved_scene()
+    assert _scene.Scene.from_json(scene.to_json()) == scene
+
+
+def test_scenes_of_other_versions_are_read() -> None:
+    data = json.loads(_saved_scene().to_json())
+    older = dict(data, counts=[row[:6] for row in data["counts"]])
+    assert [count.texture_changes for count in _scene.Scene.from_json(json.dumps(older)).counts] == [None, None]
+    later = dict(data, command_words=7, counts=[row + [99] for row in data["counts"]])
+    assert _scene.Scene.from_json(json.dumps(later)) == _saved_scene()

@@ -2677,6 +2677,7 @@ with Emulator("app.3dsx", "runs/draws") as emu:
 - `draws()` gives the last full frame. A frame that draws nothing (an app at 30 frames a second draws every second frame)
   gives an empty list: run one more frame. So does a `draws()` right after a state load.
 - A frame holds 2048 rows; `.dropped` counts the rows that did not fit.
+- `python -m libazahar speed` counts texture changes per frame from this list (section 22).
 - `watch(draws=True)` also switches the texture list on (section 12q); `watch(False)` stops both.
 - Inside a frame that a debug stop holds open, `draws()` raises `StateError`. Without `watch(draws=True)` it raises
   `StateError` too.
@@ -3052,7 +3053,7 @@ folder `python -m libazahar fetch` fills (section 1), and brings both option pro
 | `LAZ_VK_DEVICE` | which Vulkan device the host uses: its index in the loader's list, or a part of its name (see below) | unset: the first device | host |
 | `LAZ_MAX_INSTANCES` | the slot cap, 1 to 64 | 4 | Python |
 | `LAZ_SLOT_DIR` | the slot lock folder | macOS: `~/Library/Caches/libazahar-py/slots`; Windows: `%LOCALAPPDATA%\libazahar-py\slots` | Python |
-| `LAZ_SLOT_TIMEOUT` | seconds to wait for a slot | 3600 | Python |
+| `LAZ_SLOT_TIMEOUT` | seconds to wait for a slot; after 5 s, then every minute, a line on stderr says so and names the processes that last took the slots | 3600 | Python |
 | `LAZ_FFMPEG` | the ffmpeg that `record` starts for video files (section 12j; new in 1.7.0) | the first on `PATH` | Python |
 | `LAZ_PNG_LEVEL` | PNG compression, 0 to 9 (a bad value gives 1) | 1 | host |
 | `LAZ_LOG_LEVEL` | `host.log` threshold: `debug`, `info`, `warn`, `error` (or 0 to 3) | `info` | host |
@@ -3462,7 +3463,7 @@ python -m libazahar speed LIB.ini [STATE ...] [--app FILE] [--frames 600] [--ste
 ```
 
 For each state (made first when it is old) it loads the state and plays `--frames` frames, without input or with
-`--steps`, three times: at once, 7 and 13 frames later. It prints per scene: draws, vertices, fills and copies per frame,
+`--steps`, three times: at once, 7 and 13 frames later. It prints per scene: draws, vertices, fills, copies and texture changes per frame,
 the frames the app drew per 60, the frames to the place (the frame count of the state: loading time), the frames to the
 text of an `until` in `--steps`, the vertices of the worst 5 frames, the host seconds (the last two are never warned
 about) and, with core lazpy.9, the busy ticks per frame of each CPU core that did anything.
@@ -3471,6 +3472,12 @@ about) and, with core lazpy.9, the busy ticks per frame of each CPU core that di
 `--limit` percent and above the scene's noise (the spread of its three plays, printed for each scene; the waits themselves are not counted as noise of a text). Fewer frames drawn
 counts as more work, and so does a text that no longer comes. A file of another core, system, console, `speedup`, `strict` or `times`, or of other
 `--frames` or `--steps`, is refused: measure the old build again.
+
+**Texture changes.** A draw counts 1 for each texture unit that is on with another texture (address, size or format)
+than the last draw that had this unit on. Every frame starts with none, so its first texture counts; fills and copies do
+not count. Not seen: a texture that is replaced before any draw uses it, new contents at the same address, and a changed
+filter or wrap mode. A scene file (`Scene.to_json`) written by this version cannot be read by 1.18.0; this version
+reads older ones, where the figure is not known.
 
 The draw list holds 2048 rows of one frame. A scene with more says "draw list full": its counts are too low. With
 `--against`, such a scene (now or in the saved file) is not called fine: unless it already needs more, it is listed as

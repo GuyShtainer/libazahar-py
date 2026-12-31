@@ -3,6 +3,7 @@
 A slot is the exclusive ``flock`` on ``slot-<k>.lock`` for ``k`` below the cap. The lock belongs to the open file
 description, so the worker process that inherits the fd keeps the slot and the kernel frees it the moment that
 process dies, however it dies; a parent that was SIGKILLed leaks nothing. Nothing is ever written into a lock file.
+The process id of the last taker is noted in ``slot-<k>.holder`` beside it, only for the line a long wait prints.
 
 The cap is machine-wide only if every user reads the same ``LAZ_MAX_INSTANCES``: a process with cap 5 takes slots
 3 and 4 beside three cap-3 users. The folder, the cap and the timeout are read from the environment on every
@@ -16,6 +17,7 @@ included). There ``Slot.fd`` is that handle number, not a C fd.
 """
 from __future__ import annotations
 
+import contextlib
 import math
 import os
 import random
@@ -41,6 +43,8 @@ DEFAULT_CAP = 4                 # tools/speed_table.py cap_rule on a real 3D sce
 MAX_CAP = 64
 DEFAULT_TIMEOUT_S = 3600.0
 ROUND_SLEEP_S = 0.1
+NOTE_AFTER_S = 5.0              # a wait this long is told on stderr, then again every NOTE_EVERY_S
+NOTE_EVERY_S = 60.0
 GROUP_SLEEP_S = (0.2, 1.0)      # a group's random wait between rounds, so two groups do not keep colliding
 
 
@@ -212,6 +216,50 @@ def probe_free(path: Path) -> bool:
     return True
 
 
+def _holder_file(folder: Path, index: int) -> Path:
+    return folder / f"slot-{index}.holder"
+
+
+def _note_holder(folder: Path, index: int) -> None:
+    """Write this process's id beside the lock it just took. It only serves the waiting line, so a failure is ignored."""
+    with contextlib.suppress(OSError):
+        _holder_file(folder, index).write_text(f"{os.getpid()}\n", encoding="ascii")
+
+
+def _holders(folder: Path, slots: int) -> List[Optional[int]]:
+    """The process id noted beside each lock, None where there is no readable note."""
+    pids: List[Optional[int]] = []
+    for index in range(slots):
+        try:
+            pids.append(int(_holder_file(folder, index).read_text(encoding="ascii")))
+        except (OSError, ValueError):
+            pids.append(None)
+    return pids
+
+
+class _WaitNote:
+    """Says on stderr that an Emulator waits for a slot: after NOTE_AFTER_S, then every NOTE_EVERY_S."""
+
+    def __init__(self, folder: Path, slots: int, limit: float, wanted: int = 1) -> None:
+        self.folder, self.slots, self.limit, self.wanted = folder, slots, limit, wanted
+        self.next_s = NOTE_AFTER_S
+
+    def tell(self, waited: float) -> None:
+        if waited < self.next_s:
+            return
+        self.next_s = waited + NOTE_EVERY_S
+        pids = _holders(self.folder, self.slots)
+        me = os.getpid()
+        names = ", ".join("unknown" if pid is None else f"{pid} (this process)" if pid == me else str(pid) for pid in pids)
+        what = "a free copy" if self.wanted == 1 else f"{self.wanted} free copies"
+        line = (f"libazahar: waiting for {what}, {waited:.0f} s of at most {self.limit:.0f} s (LAZ_SLOT_TIMEOUT); "
+                f"at most {self.slots} at once (LAZ_MAX_INSTANCES), last taken by process {names}")
+        if all(pid == me for pid in pids):
+            line += ". This process holds them all: close an Emulator first, or use `with Emulator(...)`"
+        with contextlib.suppress(OSError, ValueError, AttributeError):      # no stderr, or a closed one
+            print(line, file=sys.stderr, flush=True)
+
+
 def acquire(timeout: Optional[float] = None) -> Slot:
     """Take a free slot, waiting up to ``timeout`` seconds (None: ``LAZ_SLOT_TIMEOUT``, default 3600).
 
@@ -224,13 +272,16 @@ def acquire(timeout: Optional[float] = None) -> Slot:
     warn_if_loaded()
     begin = time.monotonic()
     max_rounds = max(1, math.ceil(limit / ROUND_SLEEP_S) + 2)
+    note = _WaitNote(folder, slots, limit)
     for _ in range(max_rounds):
         found = _try_round(folder, slots)
         waited = time.monotonic() - begin
         if found is not None:
+            _note_holder(folder, found[0])
             return Slot(found[0], found[1], found[2], waited)
         if waited >= limit:
             break
+        note.tell(waited)
         time.sleep(min(ROUND_SLEEP_S, max(limit - waited, 0.0)))
     raise SlotTimeout(limit, slots, folder)
 
@@ -252,13 +303,17 @@ def acquire_many(n: int, timeout: Optional[float] = None) -> List[Slot]:
     warn_if_loaded()
     begin = time.monotonic()
     max_rounds = max(1, math.ceil(limit / GROUP_SLEEP_S[0]) + 2)
+    note = _WaitNote(folder, slots, limit, wanted=n)
     for _ in range(max_rounds):
         held = _group_round(folder, slots, n, begin)
         if held:
+            for slot in held:
+                _note_holder(folder, slot.index)
             return held
         waited = time.monotonic() - begin
         if waited >= limit:
             break
+        note.tell(waited)
         time.sleep(min(random.uniform(*GROUP_SLEEP_S), limit - waited))
     raise SlotTimeout(limit, slots, folder, wanted=n)
 
