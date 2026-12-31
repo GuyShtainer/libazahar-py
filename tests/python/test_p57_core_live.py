@@ -377,7 +377,10 @@ def _places(one: bytes, two: bytes, most: int) -> list:
 def test_b7_off_means_off(host_paths, lazpy_core: Path, workdir: Path):
     """Against the core before patch 0074 (LAZ_OLD_CORE): run it alone, the times are host times. A state is compared
     up to the end of the guest memory in it: the old core predates patch 0080, so what follows holds bytes it never
-    set, leftovers of the host process. test_state_set_live.py compares whole states of one core."""
+    set, leftovers of the host process. test_state_set_live.py compares whole states of one core.
+    Known on Windows with lazpy.12 as the old core, 3 of 10 runs: Mutex::priority of AM::SystemUpdaterMutex and
+    ExtraHID::hid_period, both kept in guest memory's part of the state, differ in old against old too and are 0 in
+    the new core (patch 0080). A difference at any other place, or a new value other than 0 there, is a fault."""
     old = os.environ.get("LAZ_OLD_CORE")
     if not old:
         pytest.skip("LAZ_OLD_CORE names no core to compare with")
