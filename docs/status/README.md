@@ -12,7 +12,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 
 ## Next
 - Measure the values still missing on the real consoles: the program is ready and Guy allowed installing it; it waits until the consoles are free and he accepts it at the console window (laz-5600).
-- The next phase is planned and under review: a stick path, a pad profile and a measure of smooth motion, asked for by one of our 3DS ports (laz-6100).
+- The next phase is planned and started; the stick path is being built and the smoothness idea measured first: a stick path, a pad profile and a measure of smooth motion, asked for by one of our 3DS ports (laz-6100).
 - pip install from PyPI: legally checked and allowed by Guy; needs his two accounts (laz-4300).
 
 ## Features
