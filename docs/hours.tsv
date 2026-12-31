@@ -1183,3 +1183,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-31	a saved state holds only set values, patch 0080	phase-57	a62bdf9099dd3dc0c	sonnet	build	build	03:50	04:37	0.79	notice, 2826 s
 2026-12-31	fixes after the review of the drawing patches	phase-58	ae5ad09ea42ea0f86	sonnet	build	build	03:59	04:51	0.87	notice, 3134 s
 2026-12-31	three reports read, two briefs, joins, records	phase-58	main	opus	main	process	04:30	04:52	0.37	date
+2026-12-31	time by function, patch 0078, cheaper form	phase-60	a010fb9892ba60ce3	sonnet	build	build	04:30	05:24	0.91	notice, 3261 s
+2026-12-31	cheaper form read, four branches joined, brief of lane B, records	phase-60	main	opus	main	process	05:24	05:26	0.03	date
