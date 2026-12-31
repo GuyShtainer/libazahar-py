@@ -7,7 +7,7 @@ Applies on top of the patches before it with fuzz 0.
 
 diff --git a/src/citra_libretro/lazpy/keyboard.cpp b/src/citra_libretro/lazpy/keyboard.cpp
 new file mode 100644
-index 0000000..307499b
+index 0000000..19abd45
 --- /dev/null
 +++ b/src/citra_libretro/lazpy/keyboard.cpp
 @@ -0,0 +1,353 @@
@@ -200,6 +200,11 @@ index 0000000..307499b
 +          const std::u16string& initial, bool opening, Answer& out) {
 +    if (used >= line.size()) {
 +        if (!opening && Armed()) { // the app said no and no answer is left
++            if (LAZPY_FAULT(kbd_press)) {
++                out = {};
++                waiting = false;
++                return Turn::Answer;
++            }
 +            waiting = refused = true;
 +            return Turn::Wait;
 +        }
@@ -254,11 +259,6 @@ index 0000000..307499b
 +
 +Turn Retry(const HLE::Applets::SoftwareKeyboardConfig& config, std::size_t memory_bytes,
 +           const std::u16string& initial, Answer& out) {
-+    if (LAZPY_FAULT(kbd_press)) {
-+        out = {};
-+        waiting = false;
-+        return Turn::Answer;
-+    }
 +    if (!Armed()) { // cleared: today's behaviour, today's answer included
 +        return Take(config, memory_bytes, initial, true, out);
 +    }

@@ -718,7 +718,7 @@ index 28d3119..3cda450 100644
  }
  
 diff --git a/src/core/hle/service/fs/file.cpp b/src/core/hle/service/fs/file.cpp
-index 055a810..676dc98 100644
+index 055a810..22f8f17 100644
 --- a/src/core/hle/service/fs/file.cpp
 +++ b/src/core/hle/service/fs/file.cpp
 @@ -1,6 +1,7 @@
@@ -789,23 +789,29 @@ index 055a810..676dc98 100644
          },
          true);
  }
-@@ -366,17 +376,22 @@ void File::Flush(Kernel::HLERequestContext& ctx) {
+@@ -363,20 +373,28 @@ void File::Flush(Kernel::HLERequestContext& ctx) {
+         return;
+     }
+ 
++    bool answered = false; // libazahar-py (patch 0077): only the planted fault goes on after an answer
      if (!backend->AllowsCachedReads() && !Settings::values.async_fs_operations) {
          IPC::RequestBuilder rb = rp.MakeBuilder(1, 0);
          backend->Flush();
 -        rb.Push(ResultSuccess);
 +        rb.Push(backend->TakeSdResult()); // libazahar-py (patch 0077)
 +        if (!LAZPY_FAULT(sd_flush)) {
-+            return; // libazahar-py (patch 0077): the answer is made; it was asked a second time without this
++            return; // libazahar-py (patch 0077): the answer is made; without this a second "good" is written over it
 +        }
++        answered = true;
      }
  
 +    auto said = std::make_shared<Result>(ResultSuccess); // libazahar-py (patch 0077)
      ctx.RunAsync(
 -        [this](Kernel::HLERequestContext& ctx) {
-+        [this, said](Kernel::HLERequestContext& ctx) {
++        [this, said, answered](Kernel::HLERequestContext& ctx) {
              backend->Flush();
-+            *said = backend->TakeSdResult();
++            const Result got = backend->TakeSdResult(); // libazahar-py (patch 0077)
++            *said = answered ? ResultSuccess : got;
              return 0;
          },
 -        [](Kernel::HLERequestContext& ctx) {
