@@ -1201,3 +1201,5 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-31	a missing entry in the Linux skip list, 1.17.0 staged and pushed again	phase-54	main	opus	main	build	08:05	08:11	0.10	date
 2026-12-31	legal re-check of the one-line change	phase-54	ad48c495abba3886f	opus	review	process	08:10	08:13	0.05	date
 2026-12-31	a safe stop, the lessons, handoff and progress page	phase-54	main	opus	main	process	08:13	08:18	0.08	date
+2026-12-31	1.17.0 resumed, briefs, records	phase-54	main	opus	main	process	13:40	13:58	0.30	date
+2026-12-31	1.17.0 joined into 1.18.0, tests on the Mac	phase-56	ad79212d644e4e884	sonnet	build	build	13:43	13:56	0.22	transcript
