@@ -47,7 +47,7 @@ SCREEN_W, SCREEN_H = 400, 240
 TOP_BYTES = SCREEN_W * SCREEN_H * 4
 
 # ---- the constants step 0 fixed (plan section 6); none of them is the caller's to change but MAX_SHIFT ----
-MAX_SHIFT = 16        # how far a shift is searched, pixels
+MAX_SHIFT = 16        # how far a shift is searched, pixels; one at the end of the search is a cut, so up to 15 is told
 MAX_MAX_SHIFT = 32    # the largest a caller may ask for
 FLAT_STD = 1.5        # a tile whose row or column means vary less than this (grey levels) has nothing to match
 CUT_LIMIT = 0.5       # best fit left over, as a share of the profile's variance, above which the tile is another scene
@@ -177,7 +177,8 @@ class Row(NamedTuple):
     own speed changed. ``why`` names the reason there is no number (flat, repeats, cut, layers), and then ``groups``
     holds, for layers, ((still tiles, (dx, dy)), (moving tiles, (dx, dy))). ``rested``: the picture before rested.
     ``whole``: ``held`` was seen from its start, so it counts and a speed can be told. ``stretch``: rows of one unbroken
-    motion have one number."""
+    motion have one number. ``own``: a cut our own ``load_state``, ``back`` or ``reset`` made: ``check`` does not count it
+    as a row without a number."""
 
     frame: int
     held: int
@@ -193,6 +194,7 @@ class Row(NamedTuple):
     rested: bool = False
     whole: bool = True
     stretch: int = 0
+    own: bool = False
 
 
 class Check(NamedTuple):
@@ -264,11 +266,12 @@ class Result(NamedTuple):
                 over.append(f"holds of {min(worst)} to {max(worst)} frames differ by more than {holds}")
         if over:
             return Check("fail", (*over, *note))
-        untold = sum(self.untold.values())
+        judged = [row for row in self.rows if not row.own]     # our own load is no failure to measure
+        untold = sum(row.why is not None for row in judged)
         if self.jump is None:
             return Check("cannot tell", ("nothing moved long enough to tell a jump", *note))
-        if untold * UNTOLD_SHARE > len(self.rows):
-            return Check("cannot tell", (f"{untold} of {len(self.rows)} rows have no number", *note))
+        if untold * UNTOLD_SHARE > len(judged):
+            return Check("cannot tell", (f"{untold} of {len(judged)} rows have no number", *note))
         return Check("pass", tuple(note))
 
     def to_dict(self) -> Dict[str, Any]:
@@ -322,7 +325,7 @@ class Analysis:
         if self._picture is None:
             self._restart(green)
         elif self._changed or frame != self._frame + 1:
-            row = self._cut_row(frame)
+            row = self._cut_row(frame, self._changed)
             self._restart(green)
         elif green == self._picture:
             self._held += 1
@@ -339,9 +342,9 @@ class Analysis:
         self._picture, self._profiles = green, [tile.profiles(green) for tile in self._tiles]
         self._speeds, self._held, self._whole, self._changed = None, 1, False, False
 
-    def _cut_row(self, frame: int) -> Row:
+    def _cut_row(self, frame: int, own: bool) -> Row:
         row = Row(frame, self._held, None, None, None, None, None, None, None, "cut", whole=False,
-                  stretch=self._stretch)
+                  stretch=self._stretch, own=own)
         self._stretch += 1
         return row
 
