@@ -328,7 +328,7 @@ def test_s1_the_four_kinds_at_every_call(runs: Path, fs: str) -> None:
             if kind == OUT:
                 if sys.platform == "linux":
                     assert len(_held(emu.sd / "sd60")) >= 3, _held(emu.sd / "sd60")   # the check sees open files
-                shut = card.press("DDOWN")["shut"]
+                shut = card.press("DOWN")["shut"]
                 if not all(rc for rc, _, _ in shut):
                     wrong.append((kind, "shut", shut))
                 if sys.platform == "linux":
@@ -351,10 +351,10 @@ def test_s2_half_a_write_is_really_half_and_s5_room_comes_back(runs: Path) -> No
         old = emu.sd / "sd60" / "old.bin"
 
         _card(emu, WRITE, after=1000)
-        said = card.press("DRIGHT")
+        said = card.press("RIGHT")
         assert said["raw_open"][0][0] == 0 and said["raw_write"][0][:2] == (CODE[WRITE], 0), said
         assert (emu.sd / "sd60" / "raw4k.bin").read_bytes() == b"n" * 1000
-        said = card.press("DLEFT")
+        said = card.press("LEFT")
         assert said.get("buf_write", [(1,)])[0][0] or said.get("buf_close", [(1,)])[0][0], said
 
         _card(emu, OK)
@@ -421,11 +421,25 @@ def test_s3_save_data_does_not_notice(runs: Path, card: int) -> None:
 
 
 # ---- nothing used, and old states ----
-def _everything(emu: Emulator) -> Dict[str, Any]:
+_END = b"libazahar B7: the end of guest memory"
+
+
+def _everything(emu: Emulator, state: Path) -> Dict[str, Any]:
+    """Cycles, the app's memory and a saved state. The state is compared as test_p57's B7 does: without the time of
+    saving, unpacked, and up to the end of guest memory (the mark at the end of DSP memory); what follows holds
+    leftovers of the host process, so that one core differs there from itself."""
+    zstd = pytest.importorskip("compression.zstd")
     end = emu.symbols["__end__"].addr
-    state = emu.save_raw_state()
-    return {"cycles": emu.cycles, "memory": hashlib.sha256(emu.memory.read(0x00100000, end - 0x00100000)).hexdigest(),
-            "state": hashlib.sha256(state).hexdigest(), "bytes": len(state)}
+    memory = hashlib.sha256(emu.memory.read(0x00100000, end - 0x00100000)).hexdigest()
+    dsp = next(d for d in emu.memory.domains() if d.name.startswith("dsp"))
+    emu.memory.write(dsp.base + dsp.size - len(_END), _END)
+    emu.save_state(state)
+    raw = state.read_bytes()
+    whole = raw[:32] + raw[40:256] + zstd.ZstdDecompressor().decompress(raw[256:])
+    mark = whole.rfind(_END)
+    assert mark >= 0 and len(whole) - mark < 4 << 20, (mark, len(whole))
+    kept = whole[:mark + len(_END)]
+    return {"cycles": emu.cycles, "memory": memory, "state": hashlib.sha256(kept).hexdigest(), "bytes": len(kept)}
 
 
 def test_c6_not_used_is_not_there(runs: Path) -> None:
@@ -436,10 +450,10 @@ def test_c6_not_used_is_not_there(runs: Path) -> None:
     for core in (base, base, CORE):
         with _boot("testapp", runs / "c6", {"draw": "3d"}, core=core, fixed_ids=True) as emu:
             assert emu.run(300).stopped_by == "frames"
-            said.append(_everything(emu))
+            said.append(_everything(emu, runs / "c6.state"))
             if len(said) == 3:                        # the check notices one changed word
                 emu.memory.write("g_cheat_word", struct.pack("<I", 0x12345678))
-                changed = _everything(emu)
+                changed = _everything(emu, runs / "c6.state")
     print("C6", said, changed)
     assert said[0] == said[1], "two runs of one core differ: the comparison says nothing"
     assert said[2] == said[0]

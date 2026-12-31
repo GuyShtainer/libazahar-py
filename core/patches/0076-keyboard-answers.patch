@@ -7,10 +7,10 @@ Applies on top of the patches before it with fuzz 0.
 
 diff --git a/src/citra_libretro/lazpy/keyboard.cpp b/src/citra_libretro/lazpy/keyboard.cpp
 new file mode 100644
-index 0000000..515060e
+index 0000000..307499b
 --- /dev/null
 +++ b/src/citra_libretro/lazpy/keyboard.cpp
-@@ -0,0 +1,350 @@
+@@ -0,0 +1,353 @@
 +// Copyright 2026 libazahar-py
 +// Licensed under GPLv2 or any later version
 +// Modified by libazahar-py, 2026: new file (patch 0076). Scripted answers for the software keyboard.
@@ -43,7 +43,7 @@ index 0000000..515060e
 +    std::uint32_t rule;
 +    std::uint32_t button; // 0 ok, 1 cancel, 2 middle
 +    std::uint32_t buttons;
-+    std::uint32_t submits; // bit i: the i-th button from the left hands over the text
++    std::uint32_t submits; // bit i: slot i (0 left, 1 middle, 2 right) hands over the text
 +    std::uint32_t max_length;
 +    std::uint32_t max_digits;
 +    std::uint32_t valid_input;
@@ -227,7 +227,10 @@ index 0000000..515060e
 +    if (LAZPY_FAULT(kbd_button) && count >= 2) {
 +        index = count - 1 - index;
 +    }
-+    const bool submits = count == 0 || ((row.submits >> index) & 1u) != 0;
++    // The app's marks go by slot, not by the order of the shown buttons: one button sits on the right, two on the
++    // left and right.
++    const std::uint32_t slot = count == 1 ? 2 : count == 2 ? index * 2 : index;
++    const bool submits = count == 0 || ((row.submits >> slot) & 1u) != 0;
 +    const std::u16string text =
 +        submits ? Common::UTF8ToUTF16(next.text) : std::u16string{};
 +    Put(row.text, submits ? next.text : std::string{});

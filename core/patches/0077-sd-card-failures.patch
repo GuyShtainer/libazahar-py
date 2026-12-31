@@ -817,7 +817,7 @@ index 055a810..676dc98 100644
          true);
  }
 diff --git a/src/core/hle/service/fs/fs_user.cpp b/src/core/hle/service/fs/fs_user.cpp
-index 0cab1ec..d2c5b6f 100644
+index 0cab1ec..64b3b8f 100644
 --- a/src/core/hle/service/fs/fs_user.cpp
 +++ b/src/core/hle/service/fs/fs_user.cpp
 @@ -1,12 +1,14 @@
@@ -853,3 +853,16 @@ index 0cab1ec..d2c5b6f 100644
      LOG_DEBUG(Service_FS, " (STUBBED)");
  }
  
+@@ -1141,6 +1143,12 @@ void FS_USER::GetArchiveResource(Kernel::HLERequestContext& ctx) {
+ 
+     LOG_DEBUG(Service_FS, "(STUBBED) called Media type=0x{:08X}", media_type);
+ 
++    // libazahar-py (patch 0077): this call takes a system media type, in which 2 is the SD card and 1 the TWL part of
++    // the console's own storage. The shared function tells the SD card by MediaType::SDMC.
++    if (const u32 system_type = static_cast<u32>(media_type); system_type == 1 || system_type == 2) {
++        media_type = system_type == 2 ? MediaType::SDMC : MediaType::NAND;
++    }
++
+     auto resource = archives.GetArchiveResource(media_type);
+     if (resource.Failed()) {
+         IPC::RequestBuilder rb = rp.MakeBuilder(1, 0);

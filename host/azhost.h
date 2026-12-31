@@ -539,7 +539,7 @@ typedef struct {
     uint64_t seq, frame;                /* frame UINT64_MAX: the batch that made the row has not ended a frame */
     uint32_t answer;                    /* its number in the line since the last clear, from 1; 0: today's answer */
     uint32_t flags, rule, button;       /* AZH_KEY_*; button 0 ok, 1 cancel, 2 middle */
-    uint32_t buttons, submits;          /* how many; bit i: the i-th from the left hands over the text */
+    uint32_t buttons, submits;          /* how many; bit i: slot i (0 left, 1 middle, 2 right) hands over the text */
     uint32_t max_length, max_digits, valid_input, filter_flags, password_mode, type, multiline, memory_chars;
     char hint[256], button_text[3][64], initial[512], text[AZH_KEY_TEXT_BYTES], app_said[1024];
 } azh_keyboard_row;
