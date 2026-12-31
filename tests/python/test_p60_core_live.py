@@ -443,7 +443,7 @@ def _everything(emu: Emulator, state: Path) -> Dict[str, Any]:
     """Cycles, the app's memory and a saved state. The state is compared as test_p57's B7 does: without the time of
     saving, unpacked, and up to the end of guest memory (the mark at the end of DSP memory); what follows holds
     leftovers of the host process, so that one core differs there from itself."""
-    zstd = pytest.importorskip("compression.zstd")
+    zstd = pytest.importorskip("compression.zstd", reason="unpacking a state needs Python 3.14's compression.zstd")
     end = emu.symbols["__end__"].addr
     memory = hashlib.sha256(emu.memory.read(0x00100000, end - 0x00100000)).hexdigest()
     dsp = next(d for d in emu.memory.domains() if d.name.startswith("dsp"))

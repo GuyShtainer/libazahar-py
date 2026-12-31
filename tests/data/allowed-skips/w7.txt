@@ -108,6 +108,7 @@ test_p58_k_budget.py::* => ^not run: the core has no fault switches, and only su
 test_p58_l_same.py::* => ^not run: LAZ_OLD_CORE is not set
 test_p57_core_live.py::test_b7_off_means_off => ^LAZ_OLD_CORE names no core to compare with$
 test_p60_core_live.py::test_c6_not_used_is_not_there => ^needs LAZ_P60_BASE, the core before these patches$
+test_p60_hot_live.py::test_c5_probes_move_nothing => ^unpacking a state needs Python 3\.14's compression\.zstd
 test_p60_hot_live.py::test_c6_hot_not_used_is_not_there => ^needs LAZ_P60_PREHOT, the core before patch 0078$
 # phase 60: macOS's own memory fill
 test_state_set_live.py::* => ^MallocScribble is macOS's$
