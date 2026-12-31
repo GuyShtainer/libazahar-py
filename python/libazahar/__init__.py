@@ -22,7 +22,7 @@ from .title import TitleInfo, title_info
 from .results import Change, PastFault, Place, MemoryFault, MicInfo, Registers, RunResult, SaveInfo, Shot, Stats, StopInfo, ThreadInfo, WatchRow
 from .wireless import Wireless, WirelessResult
 
-__version__ = "1.18.0"
+__version__ = "1.19.0"
 
 __all__ = ["Change", "PastFault", "Place", "Emulator", "Buttons", "Touch", "Circle", "CStick", "Motion", "RunResult", "StopInfo", "Registers", "MemoryFault", "Shot", "WatchRow", "Memory", "Domain", "SearchResults", "GuestMemoryError",
            "SaveInfo", "MicInfo", "Stats", "ThreadInfo", "LibAzaharError", "ArgumentError", "BootError", "GuestError", "KeyboardError", "HostTimeout", "HostCrashed", "StateError",

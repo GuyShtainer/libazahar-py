@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "libazahar-py"
-version = "1.18.0"
+version = "1.19.0"
 description = "Unofficial headless, scriptable host for Azahar's libretro core, for testing 3DS homebrew"
 readme = "README.md"
 requires-python = ">=3.10"
