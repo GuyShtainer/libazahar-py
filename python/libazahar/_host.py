@@ -62,6 +62,7 @@ _PROTOTYPES = {
     "azh_calls_watch": (_C.c_int, [_C.c_char_p, _C.c_int32]),
     "azh_draw_watch": (_C.c_int, [_C.c_int32]),
     "azh_draw_list": (_C.c_int, [_C.POINTER(_C.c_uint32), _C.c_uint32, _C.c_uint32, _C.POINTER(_C.c_uint32)]),
+    "azh_gpu_load": (_C.c_int, [_C.POINTER(_C.c_uint32), _C.c_uint32]),
     "azh_read_phys": (_C.c_int, [_C.c_uint32, _BYTES, _C.c_uint32]),
     "azh_slider": (_C.c_int, [_C.c_int32]),
     "azh_steps": (_C.c_int, [_C.c_int32, _C.c_int32]),

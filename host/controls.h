@@ -67,5 +67,6 @@ void azh__calls_close(void);    /* azh_close, before the core goes: the log off 
 void azh__calls_drop(void);     /* azh_close, after the core went: the ring unmapped */
 int azh__draws_core_watch(const char *who, int on);
 int azh__draws_core_list(const char *who, uint32_t *out, uint32_t row_words, uint32_t rows, uint32_t *dropped);
+int azh__draws_core_load(const char *who, uint32_t *out, uint32_t words);
 
 #endif

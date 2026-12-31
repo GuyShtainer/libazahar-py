@@ -484,6 +484,14 @@ def _op_draw_list(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[bytes, int]:
     return bytes(out)[: written * words * 4], int(dropped.value)
 
 
+def _op_gpu_load(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, ...]:
+    """The words of the last frame's load (``azh_gpu_load``, host/azhost.h)."""
+    words = 9
+    out = (ctypes.c_uint32 * words)()
+    written = _host.call(lib, "azh_gpu_load", out, words)
+    return tuple(out[:written])
+
+
 def _op_read_phys(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> bytes:
     addr, length = args
     out = (ctypes.c_uint8 * length)()
@@ -623,7 +631,7 @@ _OPS = {"start": _op_start, "run": _op_run, "audio_start": _op_audio_start, "aud
         "voice_table": _op_voice_table, "tex_watch": _op_tex_watch, "tex_list": _op_tex_list,
         "read_phys": _op_read_phys, "slider": _op_slider, "steps": _op_steps, "cycles": _op_cycles,
         "cheat_count": _op_cheat_count, "cheat_get": _op_cheat_get, "cheat_set": _op_cheat_set,
-        "calls_watch": _op_calls_watch, "draw_watch": _op_draw_watch, "draw_list": _op_draw_list,
+        "calls_watch": _op_calls_watch, "draw_watch": _op_draw_watch, "draw_list": _op_draw_list, "gpu_load": _op_gpu_load,
         "cover_watch": _op_cover_watch, "cover_read": _op_cover_read, "busy": _op_busy,
         "app_events": _op_app_events, "running": _op_running, "home_resume": _op_home_resume,
         "home_close": _op_home_close, "net_mode": _op_net_mode}

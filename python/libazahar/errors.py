@@ -301,7 +301,7 @@ GUEST_DEVICE_OPS = ("camera", "nfc_place", "nfc_remove", "nfc_read", "nfc_state"
 WIRELESS_OPS = ("net_enable", "net_run", "net_state")
 CONTROL_OPS = ("lid_set", "lid_get", "battery_set", "battery_get", "power_press", "voice_mask", "voice_table",
                "tex_watch", "tex_list", "read_phys", "slider", "steps", "cycles", "cheat_count", "cheat_get", "cheat_set",
-               "calls_watch", "draw_watch", "draw_list", "app_events", "running", "home_resume", "home_close", "net_mode")
+               "calls_watch", "draw_watch", "draw_list", "gpu_load", "app_events", "running", "home_resume", "home_close", "net_mode")
 _REFUSED_AT = re.compile(r"frame (\d+): ")
 
 
