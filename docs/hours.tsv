@@ -1230,3 +1230,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-31	state tests under the right core name, 1.18.0's last install read; lessons, handoff, progress	phase-60	main	opus	main	measure	20:12	20:13	0.05	date
 2026-12-31	1.18.0's published texts pushed, its branch deleted; 1.19.0 version commit, Mac build started	phase-60	main	opus	main	build	20:14	20:14	0.05	date
 2026-12-31	second console measuring program (measure2), three builds, trial runs on the emulator	phase-56	a67147c656771a666	sonnet	build	build	19:27	20:15	0.80	agent duration
+2026-12-31	consoles asked for, measuring app's manifest, lessons, handoff, progress	phase-56	main	opus	main	process	20:15	20:28	0.22	date

@@ -1,5 +1,5 @@
 ---
-asof: 2026-12-31 20:14
+asof: 2026-12-31 20:28
 ---
 # libazahar-py status: read this first
 
@@ -7,12 +7,12 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 
 ## Now
 - 1.18.0, with system call and processor times and the first part of backwards debugging, is public since 2026-12-31 for the Mac, Windows and Linux. The published files passed every check: installs from GitHub on the Mac and the PC, and GitHub's own two tests.
-- The version after that holds the rest of backwards debugging, the faster drawing times and the four features Guy chose. Its tests are done on Windows and Linux. 1.18.0 is joined into it, and on the Mac the main test set and the state tests of the joined code passed; the other live tests run with the release build. The release files of 1.19.0 are being built and tested on the Mac.
+- The version after that holds the rest of backwards debugging, the faster drawing times and the four features Guy chose. Its tests are done on Windows and Linux. 1.18.0 is joined into it, and on the Mac the main test set and the state tests of the joined code passed; the other live tests run with the release build. The Mac release core of 1.19.0 is built, and its full test set runs now.
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
 
 ## Next
 - Build and test the release files of 1.19.0; publishing it needs Guy's own yes (laz-6000).
-- Measure the values still missing on the real consoles: the program is built and being tried on the emulator; it needs the Mac on the consoles' Wi-Fi and Guy's yes to install it (laz-5600).
+- Measure the values still missing on the real consoles: the program is ready and Guy allowed installing it; it waits until the consoles are free and he accepts it at the console window (laz-5600).
 - Then plan the three things one of our 3DS ports asked for: a stick path, a pad profile and a measure of smooth motion (laz-6100).
 - pip install from PyPI: legally checked and allowed by Guy; needs his two accounts (laz-4300).
 
