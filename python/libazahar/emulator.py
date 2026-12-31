@@ -41,6 +41,7 @@ if TYPE_CHECKING:
     from ._hooks import Hook
     from ._lines import Lines
     from ._record import Recording
+    from ._smooth import Smoothing
     from ._unwind import Frame
 
 __all__ = ["Emulator"]
@@ -1805,6 +1806,24 @@ class Emulator:
         self._send_kept()
         from ._record import record
         return record(self, path, screens=screens, every=every, audio=audio, ffmpeg=ffmpeg, timeout=timeout)
+
+    def smooth(self, box: Tuple[int, int, int, int], small: Optional[Tuple[int, int, int, int]] = None,
+               max_shift: int = 16) -> "Smoothing":
+        """**It judges the pictures the emulator made: how even the steps are. It does not say that a console draws them
+        in time.** From now until ``stop()`` (or the end of the ``with`` block) every frame's top screen is looked at::
+
+            with emu.smooth(box=(0, 40, 400, 160), small=(184, 100, 32, 40)) as s:
+                emu.do("path circle 0 0 32767 0 30; circle 32767 0 120")
+            print(s.result.jump, s.result.mean)
+            print(s.result.check(limit=1.0, holds=0))
+
+        ``box`` and ``small`` are (x, y, width, height) on the top screen: ``box`` the part that scrolls, ``small`` a
+        thing inside it (the character) that gets a shift of its own and is left out of the box. A shift is searched up
+        to ``max_shift`` pixels (1..32) and told up to one pixel less than ``max_shift``; more is a ``cut``. Only frames
+        that ``run`` and ``run_until`` run are seen. USING section 12z says what the numbers mean. ArgumentError for a
+        bad rectangle or a picture factor ``record`` refuses, StateError inside a callback or in a Wireless link."""
+        from ._smooth import start
+        return start(self, box, small, max_shift)
 
     # ---- input now ----
     def set_input(self, buttons: Union[Buttons, int, None] = None, touch: Union[Touch, _TouchUp, None] = None,

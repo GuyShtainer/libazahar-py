@@ -8,6 +8,7 @@ from ._gdb import GdbServer
 from ._hooks import Hook
 from ._record import Recording
 from ._rewind import Rewind
+from ._smooth import Check as SmoothCheck, Result as SmoothResult, Row as SmoothRow, Smoothing
 from ._sheet import DepthImage, Picture, Sheet
 from ._stems import Stems
 from ._stick import stick_path
@@ -28,7 +29,7 @@ __version__ = "1.19.0"
 __all__ = ["Change", "PastFault", "Place", "Emulator", "Buttons", "Touch", "Circle", "CStick", "Motion", "stick_path", "RunResult", "StopInfo", "Registers", "MemoryFault", "Shot", "WatchRow", "Memory", "Domain", "SearchResults", "GuestMemoryError",
            "SaveInfo", "MicInfo", "Stats", "ThreadInfo", "LibAzaharError", "ArgumentError", "BootError", "GuestError", "KeyboardError", "HostTimeout", "HostCrashed", "StateError",
            "NeedsLazpyCore", "SessionEnded", "SessionNotFound", "HostError", "Pool", "LoadWarning", "SlotTimeout", "TitleInfo", "title_info", "NfcState", "check_tag", "make_test_tag", "Wireless", "WirelessResult", "Hook",
-           "Recording", "Instruction", "Frame", "GdbServer", "Rewind",
+           "Recording", "Smoothing", "SmoothResult", "SmoothRow", "SmoothCheck", "Instruction", "Frame", "GdbServer", "Rewind",
            "Battery", "Voice", "Texture", "Target", "Voices", "Gpu", "Cheats", "Cheat",
            "Picture", "Sheet", "DepthImage", "Stems", "StateLibrary", "Cover", "MODELS", "state_model", "__version__"]
 
