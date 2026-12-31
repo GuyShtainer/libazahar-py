@@ -666,8 +666,8 @@ with Emulator("app.3dsx", "work", log_runs=False) as emu:
   raised as `run()` raises them.
 - A frame is given as late as your system's sleep wakes. Measured for 1,000 waits of one frame on Windows 11, 99th
   percentile: **Python 3.10 (3.10.11): 15.8 ms late**, almost a whole frame, so frames come unevenly and
-  `waits_missed` can rise; Python 3.14 (3.14.10): 1.0 ms. Linux (Python 3.14.4 under WSL): 0.1 ms. Other versions were
-  not measured. The speed over many frames holds either way.
+  `waits_missed` can rise; Python 3.14 (3.14.10): 1.0 ms. Linux (Python 3.14.4 under WSL): 0.1 ms; macOS on Apple
+  silicon (Python 3.14.0): 8.2 ms. Other versions were not measured. The speed over many frames holds either way.
 - It only sleeps, it never spins. It plays no sound. It is refused where `run()` is: inside a callback, and in a
   `Wireless` link.
 

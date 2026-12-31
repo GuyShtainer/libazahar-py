@@ -15,7 +15,8 @@ pytestmark = pytest.mark.slow
 FIRST, LONG = 120, 1800
 FRAME_S = 4481136 / 268111856
 # how late a sleep woke at the 99th percentile (1,000 waits of one frame, plan step V1), plus a fixed margin
-SLEEP_P99_S = {"win32": 0.0159, "linux": 0.0002}
+# darwin: V1 on an Apple silicon Mac, 2026-12-31
+SLEEP_P99_S = {"win32": 0.0159, "linux": 0.0002, "darwin": 0.0083}
 MARGIN_S = 0.010
 
 
