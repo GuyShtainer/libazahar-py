@@ -51,6 +51,7 @@ MAX_SHIFT = 16        # how far a shift is searched, pixels; one at the end of t
 MAX_MAX_SHIFT = 32    # the largest a caller may ask for
 FLAT_STD = 1.5        # a tile whose row or column means vary less than this (grey levels) has nothing to match
 CUT_LIMIT = 0.5       # best fit left over, as a share of the profile's variance, above which the tile is another scene
+SMALL_CUT_LIMIT = 0.2  # ... and the small box's: it is one tile that nothing outvotes, so it says None sooner
 REPEAT_FACTOR = 1.5   # a second fit within best * factor + add of the best one is a repeating pattern ...
 REPEAT_ADD = 0.02
 REPEAT_AWAY = 2       # ... if it is further than this many pixels from the best one
@@ -63,6 +64,8 @@ TILES_X, TILES_Y = 4, 3
 MIN_TILE = 8          # a tile or a small box narrower than this has no room to be searched
 
 CUT_KINDS = ("load", "raw_load", "reset")      # the changes after which the picture is another past
+ADVICE = {"flat": "put the box on something with a pattern", "layers": "choose a smaller box, on one layer",
+          "repeats": "put the box on something that does not repeat"}   # what to do about rows without a number
 
 
 # ---- arguments ----
@@ -143,7 +146,8 @@ def _variance(profile: Sequence[float]) -> float:
     return sum((value - mean) ** 2 for value in profile) / len(profile)
 
 
-def _match_axis(previous: List[float], current: List[float], max_shift: int) -> Tuple[Optional[float], Optional[str]]:
+def _match_axis(previous: List[float], current: List[float], max_shift: int,
+                cut_limit: float = CUT_LIMIT) -> Tuple[Optional[float], Optional[str]]:
     """(shift in pixels, to a quarter, None) or (None, "flat" | "cut" | "repeats") for one tile and one axis."""
     size = len(current)
     variance = _variance(current)
@@ -157,7 +161,7 @@ def _match_axis(previous: List[float], current: List[float], max_shift: int) -> 
         offset = sum(diff) / len(diff)                  # an even change of light does no harm
         costs.append((sum(map(mul, diff, diff)) / len(diff) - offset * offset) / variance)
     best = min(range(len(costs)), key=lambda i: (costs[i], abs(i - reach)))
-    if costs[best] > CUT_LIMIT or best in (0, len(costs) - 1):     # at the end of the search: further than we looked
+    if costs[best] > cut_limit or best in (0, len(costs) - 1):     # at the end of the search: further than we looked
         return None, "cut"
     limit = max(costs[best], 0.0) * REPEAT_FACTOR + REPEAT_ADD
     for i, cost in enumerate(costs):
@@ -207,10 +211,13 @@ class Check(NamedTuple):
 
 class Result(NamedTuple):
     """The rows of one film and what they add up to. ``every``: frames per picture of a recording; None when unknown
-    (live films take one a frame and pass 1)."""
+    (live films take one a frame and pass 1). ``max_shift`` and ``half_tile`` (half the smallest tile's width and
+    height) bound the step this look could tell."""
 
     rows: Tuple[Row, ...]
     every: Optional[int] = 1
+    max_shift: int = MAX_SHIFT
+    half_tile: Tuple[int, int] = (MAX_MAX_SHIFT, MAX_MAX_SHIFT)
 
     @property
     def jump(self) -> Optional[float]:
@@ -240,7 +247,8 @@ class Result(NamedTuple):
 
     def check(self, limit: float, holds: Optional[int] = None) -> Check:
         """``limit``: the largest jump allowed, pixels a frame. ``holds``: how far the longest and shortest hold of one
-        stretch may differ; without it the holds are not judged, and the answer names them."""
+        stretch may differ; without it the holds are not judged, and the answer names them. Every answer names the
+        rests."""
         message = f"limit must be a number 0 or more, got {limit!r}"
         if isinstance(limit, bool) or not isinstance(limit, (int, float)) or not limit >= 0:
             raise ArgumentError(message)
@@ -264,15 +272,42 @@ class Result(NamedTuple):
             worst = max(stretches.values(), key=lambda held: max(held) - min(held), default=[0])
             if max(worst) - min(worst) > holds:
                 over.append(f"holds of {min(worst)} to {max(worst)} frames differ by more than {holds}")
+        rests = [row.frame for row in self.rows if row.rested]
+        if rests:
+            times = f"{len(rests)} times, first" if len(rests) > 1 else "1 time,"
+            note.append(f"rested {times} before frame {rests[0]}")
         if over:
             return Check("fail", (*over, *note))
         judged = [row for row in self.rows if not row.own]     # our own cut is no failure to measure
-        untold = sum(row.why is not None for row in judged)
-        if self.jump is None:
-            return Check("cannot tell", ("nothing moved long enough to tell a jump", *note))
-        if untold * UNTOLD_SHARE > len(judged):
-            return Check("cannot tell", (f"{untold} of {len(judged)} rows have no number", *note))
+        untold = Counter(row.why for row in judged if row.why is not None)
+        why_not = self._why_not(judged, untold)
+        if why_not is not None:
+            return Check("cannot tell", (why_not, *note))
+        if untold:
+            note.append("no number for: " + ", ".join(f"{why} {count}" for why, count in sorted(untold.items())))
         return Check("pass", tuple(note))
+
+    def _why_not(self, judged: List[Row], untold: Dict[str, int]) -> Optional[str]:
+        """Why these rows cannot pass, with what to do about it; None when they can."""
+        cuts = [row.frame for row in judged if row.why == "cut"]
+        if cuts:                        # any one of them may be the worst jerk of all
+            across, down = (min(self.max_shift, half) - 1 for half in self.half_tile)
+            step = f"{across} pixels" if across == down else f"{across} pixels sideways or {down} up and down"
+            if self.max_shift > min(self.half_tile):
+                advice = "use a larger box, or judge one scene at a time"
+            else:
+                advice = "raise max_shift" if self.max_shift < MAX_MAX_SHIFT else "judge one scene at a time"
+            more = f" ({len(cuts)} such rows)" if len(cuts) > 1 else ""
+            return f"frame {cuts[0]}: another scene, or a step of more than {step}{more}: {advice}"
+        count = sum(untold.values())
+        if count * UNTOLD_SHARE > len(judged):
+            why = max(sorted(untold), key=untold.__getitem__)
+            return f"{count} of {len(judged)} rows have no number, most are {why}: {ADVICE[why]}"
+        if self.rows and not judged:
+            return "no row to judge: only our own loads, resets and unseen frames"
+        if not any(row.dx or row.dy for row in self.rows):
+            return "nothing moved"
+        return "nothing moved long enough to tell a jump" if self.jump is None else None
 
     def to_dict(self) -> Dict[str, Any]:
         return {"rows": [row._asdict() for row in self.rows], "jump": self.jump, "jump_frame": self.jump_frame,
@@ -289,6 +324,7 @@ class Analysis:
             sx, sy, sw, sh = _rectangle(small, "small", MIN_TILE, MIN_TILE)
             hole = (sx, sy, sx + sw, sy + sh)
         self._max_shift = _max_shift(max_shift)
+        self._half_tile = (w // TILES_X // 2, h // TILES_Y // 2)
         self._tiles = [_Tile(x + w * i // TILES_X, y + h * j // TILES_Y,
                              x + w * (i + 1) // TILES_X, y + h * (j + 1) // TILES_Y, hole)
                        for j in range(TILES_Y) for i in range(TILES_X)]
@@ -305,7 +341,7 @@ class Analysis:
 
     @property
     def result(self) -> Result:
-        return Result(tuple(self._rows))
+        return Result(tuple(self._rows), max_shift=self._max_shift, half_tile=self._half_tile)
 
     def changed(self) -> None:
         """A load, back or reset happened: the next picture is from another past."""
@@ -395,8 +431,8 @@ class Analysis:
             small_dx = small_dy = 0.0               # not one pixel changed: it stayed, textured or not
         elif self._small is not None:
             old, new = self._small.profiles(previous), self._small.profiles(green)
-            small_dx = _match_axis(old[0], new[0], self._max_shift)[0]
-            small_dy = _match_axis(old[1], new[1], self._max_shift)[0]
+            small_dx = _match_axis(old[0], new[0], self._max_shift, SMALL_CUT_LIMIT)[0]
+            small_dy = _match_axis(old[1], new[1], self._max_shift, SMALL_CUT_LIMIT)[0]
         row = Row(frame, held, None, None, None, None, None, small_dx, small_dy, None)
         before, self._speeds = self._speeds, None
         if len(told) < MIN_TOLD:
@@ -514,9 +550,9 @@ def start(emu: "Emulator", box: object, small: object = None, max_shift: object 
 
 
 # ---- our own recordings ----
-def analyse_file(path: Path, box: object, small: object = None) -> Result:
+def analyse_file(path: Path, box: object, small: object = None, max_shift: object = MAX_SHIFT) -> Result:
     """The rows of an animated PNG that ``record`` wrote; of a film of both screens the upper one is used."""
-    analysis = Analysis(box, small)
+    analysis = Analysis(box, small, max_shift)
     with ApngReader(path) as film:
         if film.size == (320, SCREEN_H):
             raise ArgumentError(f"{path} holds the bottom screen only: smooth needs the top screen")

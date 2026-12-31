@@ -36,6 +36,8 @@ def add_parser(sub: Any) -> None:
                         help="the part of the top screen that scrolls (leave a still status bar out)")
     parser.add_argument("--small", type=_rectangle, metavar="X,Y,W,H",
                         help="a small thing inside, such as the character: its own shift, left out of the box")
+    parser.add_argument("--max-shift", type=int, default=_smooth.MAX_SHIFT, metavar="N",
+                        help=f"how far a step is searched, pixels, 1..{_smooth.MAX_MAX_SHIFT} (default %(default)s)")
     parser.add_argument("--limit", type=float, metavar="L",
                         help="judge: the largest jump allowed, pixels a frame; exit 1 on fail or cannot tell")
     parser.add_argument("--holds", type=int, metavar="N",
@@ -60,7 +62,7 @@ def _smooth_of(args: argparse.Namespace) -> int:
             raise ArgumentError("--holds needs --limit")
     else:
         _smooth.Result(()).check(args.limit, args.holds)        # bad numbers are refused before the file is read
-    result = _smooth.analyse_file(Path(args.file), args.box, args.small)
+    result = _smooth.analyse_file(Path(args.file), args.box, args.small, args.max_shift)
     unseen = None
     if result.every is None:
         unseen = "the file does not say how many frames one picture stands for: shorter holds may not be seen"
