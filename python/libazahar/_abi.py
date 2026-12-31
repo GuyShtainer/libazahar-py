@@ -80,6 +80,7 @@ AZH_BREAK_MAX = 64
 AZH_FAULT_LOAD = 1
 AZH_FAULT_STORE = 2
 AZH_ABI_VERSION = 18
+AZH_HOT_STOP, AZH_HOT_START, AZH_HOT_CLEAR, AZH_HOT_HOLD, AZH_HOT_RESUME = range(5)
 # ABI 18 (core lazpy.15): scripted keyboard answers and SD card failures, azhost.h's AZH_KEY_* and AZH_SD_* blocks
 AZH_STOP_KEYBOARD = 13
 AZH_KEY_OK, AZH_KEY_CANCEL, AZH_KEY_MIDDLE = 0, 1, 2
@@ -259,6 +260,20 @@ class KeyboardInfo(ctypes.Structure):
 
     _fields_ = [("total", ctypes.c_uint64), ("missed", ctypes.c_uint64), ("waiting", ctypes.c_uint32),
                 ("refused", ctypes.c_uint32)]
+
+
+class HotRow(ctypes.Structure):
+    """azh_hot_row (ABI 18): one block of one guest thread on one processor core."""
+
+    _fields_ = [("block", ctypes.c_uint32), ("thread", ctypes.c_uint32), ("core", ctypes.c_uint32),
+                ("zero", ctypes.c_uint32), ("ticks", ctypes.c_uint64)]
+
+
+class HotInfo(ctypes.Structure):
+    """azh_hot_info (ABI 18)."""
+
+    _fields_ = [("total", ctypes.c_uint64), ("rows", ctypes.c_uint64), ("on", ctypes.c_uint32),
+                ("held", ctypes.c_uint32)]
 
 
 _STRUCTS: Dict[str, type] = {"shot": ShotReq, "watch": Watch, "batch": Batch, "result": Result, "stats": Stats,

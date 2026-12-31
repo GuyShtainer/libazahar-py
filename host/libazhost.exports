@@ -74,3 +74,5 @@ _azh_keyboard_rows
 _azh_keyboard_marks
 _azh_sd_fault
 _azh_sd_fault_state
+_azh_hot
+_azh_hot_read

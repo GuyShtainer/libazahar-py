@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define AZH_ABI_VERSION 18                      /* 18: scripted keyboard answers and SD card failures (core lazpy.15): azh_keyboard_*, azh_sd_fault*, AZH_STOP_KEYBOARD; 16: counted debugger hits and numbered slices (core lazpy.13): azh_past_set, azh_past_read; 15: what the application does, HOME with the program held, the guest network, quiet crashes; 14: which code ran and the busy ticks (core lazpy.9): azh_cover_watch, azh_cover_read, azh_busy; a state of the other console is refused before anything changes; 13: the call log and the draw list (core lazpy.7): azh_calls_watch, azh_draw_watch, azh_draw_list; 12: the system controls (core lazpy.6): azh_lid_*, azh_battery_*, azh_power_press, azh_voice_*, azh_tex_*, azh_read_phys, azh_slider, azh_steps, azh_cycles, azh_cheat_*; 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
+#define AZH_ABI_VERSION 18                      /* 18: scripted keyboard answers and SD card failures (core lazpy.15): azh_keyboard_*, azh_sd_fault*, AZH_STOP_KEYBOARD, azh_hot*; 16: counted debugger hits and numbered slices (core lazpy.13): azh_past_set, azh_past_read; 15: what the application does, HOME with the program held, the guest network, quiet crashes; 14: which code ran and the busy ticks (core lazpy.9): azh_cover_watch, azh_cover_read, azh_busy; a state of the other console is refused before anything changes; 13: the call log and the draw list (core lazpy.7): azh_calls_watch, azh_draw_watch, azh_draw_list; 12: the system controls (core lazpy.6): azh_lid_*, azh_battery_*, azh_power_press, azh_voice_*, azh_tex_*, azh_read_phys, azh_slider, azh_steps, azh_cycles, azh_cheat_*; 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
                                                    4: azh_threads (core lazpy.2) */
 #define AZH_STATE_META_ABI 3                    /* the abi= of a state's meta file: states did not change in 4 or 5 */
 
@@ -561,6 +561,29 @@ int azh_keyboard_marks(uint64_t marks[3], int32_t set);
 enum { AZH_SD_OK = 0, AZH_SD_FULL = 1, AZH_SD_WRITE = 2, AZH_SD_LOCKED = 3, AZH_SD_OUT = 4 };
 int azh_sd_fault(int32_t kind, uint64_t after, uint32_t code, int32_t failed);
 int azh_sd_fault_state(int32_t *kind, uint64_t *left, int32_t *failed);
+
+/* ABI 18, core lazpy.15: time by function. While counting, every guest tick that the CPU hands to the clock is booked to
+ * the block of code, the guest thread and the processor core that used it, so the ticks of all rows add up to
+ * info->total. Counting drops the code translated so far and each block then carries a probe; off (the state after
+ * azh_boot), no block has one. The table is outside every state: a load or a reset keeps it and the counting goes on.
+ * azh_hot: STOP keeps the rows, CLEAR forgets them and the total, HOLD books nothing until RESUME (for running counted
+ * frames again); STOP and CLEAR leave a hold as it is. AZH_E_UNSUPPORTED from START with the interpreter. azh_hot_read
+ * copies rows `first` .. first + max - 1, in the order in which they were first seen, and returns how many; out may be
+ * NULL with max 0, info may be NULL. Call between frames. Times are the emulator's, not a console's. */
+enum { AZH_HOT_STOP = 0, AZH_HOT_START = 1, AZH_HOT_CLEAR = 2, AZH_HOT_HOLD = 3, AZH_HOT_RESUME = 4 };
+typedef struct {
+    uint32_t block, thread, core, zero;  /* the block's first address, the guest thread's id, the processor core */
+    uint64_t ticks;
+} azh_hot_row;
+typedef struct {
+    uint64_t total, rows;
+    uint32_t on, held;
+} azh_hot_info;
+AZH_SIZE_IS(azh_hot_row, 24);
+AZH_SIZE_IS(azh_hot_info, 24);
+
+int azh_hot(int32_t op);
+int azh_hot_read(uint64_t first, azh_hot_row *out, int32_t max, azh_hot_info *info);
 
 const char *azh_error(void);
 

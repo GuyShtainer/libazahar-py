@@ -134,6 +134,9 @@ int azh_core_open(const char *path)
         return azh_fail(AZH_E_CORE, "our core has only some of lazpy_sd_fault, lazpy_sd_fault_left: half-exported core %s",
                         path);
     }
+    if (azh__hot_bind(c->dl) < 0) {
+        return azh_fail(AZH_E_CORE, "our core has only one of lazpy_hot, lazpy_hot_read: half-exported core %s", path);
+    }
     return check_version();
 }
 
