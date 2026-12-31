@@ -7,7 +7,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-5600: background job by8f5a2l3, after-public.sh: GitHub's Windows live test and the Linux check of the published files | GitHub | main | runs/p56/rel/after.run has its last line |
+| laz-5600: GitHub's Windows live test of the published files, run 53010389398 (the Linux check, 53010424416, is green); a background wait of main reads it | GitHub | main | runs/p56/rel/after.run says live: RESULT PASS, or live.log shows a failure |
 | laz-5600: background job bb1tom84k, gh-install.sh: the install from GitHub; the PC part passed (gh-pc.run, PC-RC 0), the Mac part waits for the Mac lock until about 20:13 | Mac | main | runs/p56/rel/gh-install.run has its last line |
 | laz-6000: background job bkmuvq96b, runs/p60/j/go.sh: Mac checks of 60-c with 1.18.0 joined (16052776); has the Mac lock, the fast set runs | Mac | main | runs/p60/j/live-a.log and live-b.log have a last line |
 | laz-6000: draft of the 1.19.0 release notes and STATUS section, to runs/p60/rel/v1.19.0.md and status-section.md; reads 60-c only | Mac | a11e30bd51d2d7643 | both files exist |
