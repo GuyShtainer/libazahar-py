@@ -1229,3 +1229,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2026-12-31	cause of the skipped live tests, corrected script, 1.18.0's Windows result; records	phase-60	main	opus	main	measure	19:54	19:54	0.05	date
 2026-12-31	state tests under the right core name, 1.18.0's last install read; lessons, handoff, progress	phase-60	main	opus	main	measure	20:12	20:13	0.05	date
 2026-12-31	1.18.0's published texts pushed, its branch deleted; 1.19.0 version commit, Mac build started	phase-60	main	opus	main	build	20:14	20:14	0.05	date
+2026-12-31	second console measuring program (measure2), three builds, trial runs on the emulator	phase-56	a67147c656771a666	sonnet	build	build	19:27	20:15	0.80	agent duration
