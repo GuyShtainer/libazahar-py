@@ -124,3 +124,4 @@ runs/p61	laz-6100: briefs, plan, review and step 0 of the stick path and smoothn
 .claude/worktrees/61-k	laz-6100: the stick path	2027-01-01	61-k is merged
 runs/p60/kept-cores	laz-500: built cores kept from the cleared build trees (sha256 checked)	2027-01-01	never read by a test for a month
 runs/p60/kept-diffs	laz-500: the edits of the cleared source trees	2027-01-01	never
+.claude/worktrees/61-s	laz-6100: the smoothness matcher and the test app's scrolling picture	2027-01-01	61-s is merged
