@@ -370,7 +370,12 @@ def test_s2_half_a_write_is_really_half_and_s5_room_comes_back(runs: Path) -> No
         said = card.press("START")
         assert said["start_open"][0][0] == 0 and said["start_write"][0][:2] == (CODE[FULL], 0), said
         assert old.read_bytes() == b""
-        assert [said[name][0][2] for name in FREE] == [4096, 4096, 4096], said
+        # two of the calls count whole 16 KiB clusters (archive.cpp, GetArchiveResource): 4,096 free bytes are none
+        assert [said[name][0][2] for name in FREE] == [0, 0, 4096], said
+        _card(emu, FULL, after=40000)                 # room for two clusters; 8,192 of it are taken by the write
+        said = card.press("START")
+        assert said["start_write"][0][0] == 0, said
+        assert [said[name][0][2] for name in FREE] == [16384, 16384, 40000 - 8192], said
         _card(emu, OK)
 
 
