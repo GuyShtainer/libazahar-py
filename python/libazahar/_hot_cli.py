@@ -109,6 +109,7 @@ def _boot_kwargs(args: argparse.Namespace) -> Dict[str, Any]:
         kwargs["speedup"] = True
     if args.times is not None:
         kwargs["times"] = args.times
+    kwargs["after_end"] = "stay"            # an app that ends while counting leaves its counts to be read
     return kwargs
 
 
@@ -120,11 +121,14 @@ def _hot_of(args: argparse.Namespace, say: Callable[[str], None]) -> int:
             if args.skip:
                 emu.run(args.skip)
             emu.hot.start()
-            emu.run(args.frames, inputs=inputs)
+            result = emu.run(args.frames, inputs=inputs)
             emu.hot.stop()
             now = emu.hot.saved()
             table = _hot.table_text(emu.hot.spots()[:args.rows])
     found: List[str] = [table]
+    if result.stopped_by in ("app_ended", "app_crashed"):
+        how = "ended" if result.stopped_by == "app_ended" else "crashed"
+        found.append(f"the app {how} while the frames were counted: the table is of what ran before")
     worse = False
     if old is not None:
         _refuse_a_mix(old, now, args.against)

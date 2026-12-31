@@ -25,6 +25,7 @@ FORMAT = 1                                  # of the saved file
 OUTSIDE = "(outside)"                       # a block in no function of the ELF
 OVERFLOW = "(did not fit)"                  # more blocks than the core has columns for
 _OVERFLOW_BLOCK = 0xFFFFFFFF
+NOT_BOOKED = "(not booked)"                 # ticks of no function: the system calls' own time
 NOT_CONSOLE_TIME = "this is emulated time, not console time"
 
 PathLike = Union[str, "Path"]
@@ -32,7 +33,8 @@ PathLike = Union[str, "Path"]
 
 @dataclass(frozen=True)
 class Spot:
-    """One function on one core and thread: all its ticks, and the ticks of one frame and their share of it."""
+    """One function on one core and thread: all its ticks, and the ticks of one frame and their share of it.
+    The row ``(not booked)`` is of no function, core or thread: its ``core`` and ``thread`` are -1."""
 
     function: str
     core: int
@@ -42,9 +44,11 @@ class Spot:
     share: float
 
 
-def spots(rows: Sequence[Tuple[int, int, int, int]], frames: int, name_of: Any) -> List[Spot]:
+def spots(rows: Sequence[Tuple[int, int, int, int]], frames: int, name_of: Any,
+          total: int = 0) -> List[Spot]:
     """The core's ``(block, thread, core, ticks)`` rows as one :class:`Spot` per function, core and thread, most
-    ticks first. ``name_of`` gives the function of a block's address, or None."""
+    ticks first. ``name_of`` gives the function of a block's address, or None. When ``total``, all the ticks the
+    core counted, is more than the rows hold, a last Spot ``(not booked)`` has the rest."""
     sums: Dict[Tuple[str, int, int], int] = {}
     for block, thread, core, ticks in rows:
         name = OVERFLOW if block == _OVERFLOW_BLOCK else name_of(block) or OUTSIDE
@@ -53,7 +57,11 @@ def spots(rows: Sequence[Tuple[int, int, int, int]], frames: int, name_of: Any) 
     per = 1 / frames if frames else 0.0
     found = [Spot(name, core, thread, ticks, ticks * per, ticks * per / TICKS_PER_FRAME)
              for (name, core, thread), ticks in sums.items()]
-    return sorted(found, key=lambda spot: (-spot.ticks, spot.function, spot.core, spot.thread))
+    found.sort(key=lambda spot: (-spot.ticks, spot.function, spot.core, spot.thread))
+    rest = total - sum(sums.values())
+    if rest > 0:
+        found.append(Spot(NOT_BOOKED, -1, -1, rest, rest * per, rest * per / TICKS_PER_FRAME))
+    return found
 
 
 def table_text(found: Sequence[Spot]) -> str:
@@ -61,7 +69,8 @@ def table_text(found: Sequence[Spot]) -> str:
     width = max([16, *(len(spot.function) for spot in found)])
     lines = [f"{'function':<{width}}  ticks a frame   share   core  thread"]
     lines += [f"{spot.function:<{width}}  {round(spot.ticks_a_frame):>13,}  {spot.share * 100:>5.1f} %"
-              f"  {spot.core:>5}  {spot.thread:>6}" for spot in found]
+              f"  {'-' if spot.core < 0 else spot.core:>5}  {'-' if spot.thread < 0 else spot.thread:>6}"
+              for spot in found]
     lines.append(NOT_CONSOLE_TIME)
     return "\n".join(lines)
 
@@ -94,8 +103,8 @@ class Hot:
 
     def spots(self) -> List[Spot]:
         """Every function, core and thread that used a tick, most ticks first."""
-        rows = self._emu._control_alone("hot_read")[0]
-        return spots(rows, self._emu._hot_frames, self._name_of())
+        rows, total = self._emu._control_alone("hot_read")[:2]
+        return spots(rows, self._emu._hot_frames, self._name_of(), total)
 
     @property
     def frames(self) -> int:

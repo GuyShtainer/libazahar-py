@@ -1,5 +1,6 @@
 Time by function (lazpy_hot, lazpy_hot_read): every guest tick that translated code hands to the clock is booked
-to the block of code, the guest thread and the processor core that used it. While it is on, each translated block starts
+to the block of code, the guest thread and the processor core that used it, at the scale the clock takes it at. A
+system call's ticks are in the total and in no row. While it is on, each translated block starts
 with a probe in the emitted code, no call and no
 lookup, that only reads the cycle counters (x64 and arm64); on and off drop the code translated so far. Off, no
 block has a probe. Nothing is part of a save state. The interpreter is refused.
@@ -253,7 +254,7 @@ Applies on top of the patches before it with fuzz 0.
      }
 --- /dev/null
 +++ b/src/citra_libretro/lazpy/hot.cpp
-@@ -0,0 +1,284 @@
+@@ -0,0 +1,348 @@
 +// Copyright 2026 libazahar-py
 +// Licensed under GPLv2 or any later version
 +// Modified by libazahar-py, 2026: new file (patch 0078). Exports: lazpy_hot, lazpy_hot_read
@@ -264,7 +265,11 @@ Applies on top of the patches before it with fuzz 0.
 +// A probe at the start of each block, emitted in place (no call, no lookup), adds what the current call into
 +// translated code has used since the probe before to the counter of the block before, and makes this block's counter
 +// the current one. What is left when the ticks are handed over goes to the current counter. So the sum of all rows is
-+// the sum of all ticks handed over, to the tick. The probes only read the cycle counters: nothing they do moves the
++// the sum of all ticks handed over, to the tick. A clock that is not at 100 % takes fewer or more ticks off the slice
++// than the code used (Timing::Timer::AddTicks): the rows and the total are booked as the clock took them, the counters
++// being folded at the old scale each time the scale changes (Clock). The rows are then whole to a tick for each row.
++// The ticks a system call costs are handed to the clock without translated code (Outside): they are in the total and
++// in no row. The probes only read the cycle counters: nothing they do moves the
 +// clock, and nothing here is part of a save state. A load and a reset leave the counts and the switch as they are.
 +//
 +// There are 262,144 columns. An address beyond them shares the last one, whose row says block 0xFFFFFFFF; the sum
@@ -278,7 +283,9 @@ Applies on top of the patches before it with fuzz 0.
 +// every `row_size` bytes, thread by thread in the order in which each first ran and, in one thread, in the order in
 +// which the blocks were first translated (a counter that is zero has no row); returns how many it wrote, or -3 for a
 +// row size below 24 or no `rows` with a `max` above 0. `info`, when not null, gets the total and the number of rows.
++// The total is never below the sum of the rows by less than the rounding: what is above it is in no row.
 +
++#include <cmath>
 +#include <cstddef>
 +#include <cstdint>
 +#include <cstdlib>
@@ -334,6 +341,7 @@ Applies on top of the patches before it with fuzz 0.
 +    std::uint32_t thread;
 +    std::uint32_t core;
 +    std::uint64_t* counts; // Columns of them; never moved while they exist
++    double* given;         // what the counts of earlier clock scales came to; null while the scale never changed
 +};
 +
 +Emitted emitted[MaxCores];
@@ -344,6 +352,41 @@ Applies on top of the patches before it with fuzz 0.
 +std::vector<Row> rows; // made from the tables when they are read
 +bool stale = false;    // `rows` is behind the tables
 +std::uint64_t total = 0;
++double scale = 1.0; // the clock's scale for what the counters hold
++
++// What AddTicks takes off the slice for `ticks`.
++std::uint64_t Scaled(std::uint64_t ticks) {
++    if (scale == 1.0 || LAZPY_FAULT(hot_unscaled)) {
++        return ticks;
++    }
++    const auto scaled = static_cast<std::uint64_t>(static_cast<double>(ticks) * scale);
++    return scaled == 0 && ticks > 0 ? 1 : scaled;
++}
++
++// Every column that can hold a count, the shared last one too.
++template <typename Each>
++void EachColumn(Each each) {
++    for (std::size_t column = 0; column < blocks.size(); column++) {
++        each(column, blocks[column]);
++    }
++    each(static_cast<std::size_t>(Overflow), 0xFFFFFFFF);
++}
++
++// The counters at the old scale go to `given`, and the counters start again.
++void Fold(Table& table) {
++    if (table.given == nullptr) {
++        table.given = static_cast<double*>(std::calloc(Columns, sizeof(double)));
++        if (table.given == nullptr) {
++            return; // no memory: these counts will be read at the new scale
++        }
++    }
++    EachColumn([&](std::size_t column, std::uint32_t) {
++        if (table.counts[column] != 0) {
++            table.given[column] += static_cast<double>(table.counts[column]) * scale;
++            table.counts[column] = 0;
++        }
++    });
++}
 +
 +// Where the probes write when nothing is booked: the code emitted for them has no branch.
 +std::uint64_t* Scrap() {
@@ -376,7 +419,7 @@ Applies on top of the patches before it with fuzz 0.
 +        return Scrap(); // no memory: these ticks are in the total and in no row
 +    }
 +    table_of.emplace(key, tables.size());
-+    tables.push_back({thread, core, counts});
++    tables.push_back({thread, core, counts, nullptr});
 +    return counts;
 +}
 +
@@ -385,6 +428,7 @@ Applies on top of the patches before it with fuzz 0.
 +    ToScrap();
 +    for (Table& table : tables) {
 +        std::free(table.counts);
++        std::free(table.given);
 +    }
 +    tables.clear();
 +    table_of.clear();
@@ -400,14 +444,17 @@ Applies on top of the patches before it with fuzz 0.
 +void MakeRows() {
 +    rows.clear();
 +    for (const Table& table : tables) {
-+        for (std::size_t column = 0; column < blocks.size(); column++) {
-+            if (table.counts[column] != 0) {
-+                rows.push_back({blocks[column], table.thread, table.core, 0, table.counts[column]});
++        EachColumn([&](std::size_t column, std::uint32_t block) {
++            std::uint64_t ticks = table.counts[column];
++            if (table.given != nullptr || scale != 1.0) {
++                const double before = table.given != nullptr ? table.given[column] : 0.0;
++                const double now = LAZPY_FAULT(hot_unscaled) ? 1.0 : scale;
++                ticks = static_cast<std::uint64_t>(std::llround(before + static_cast<double>(ticks) * now));
 +            }
-+        }
-+        if (table.counts[Overflow] != 0) {
-+            rows.push_back({0xFFFFFFFF, table.thread, table.core, 0, table.counts[Overflow]});
-+        }
++            if (ticks != 0) {
++                rows.push_back({block, table.thread, table.core, 0, ticks});
++            }
++        });
 +    }
 +    stale = false;
 +}
@@ -459,11 +506,29 @@ Applies on top of the patches before it with fuzz 0.
 +        return;
 +    }
 +    Emitted& e = emitted[core];
-+    total += ticks;
++    total += Scaled(ticks);
 +    *e.cur += ticks - e.last;
 +    if (!LAZPY_FAULT(hot_seen)) {
 +        e.last = 0;
 +    }
++    stale = true;
++}
++
++void BookOutside(std::uint64_t ticks) {
++    total += Scaled(ticks);
++    stale = true;
++}
++
++void Clock(double to) {
++    if (to == scale) {
++        return;
++    }
++    if (!LAZPY_FAULT(hot_unscaled)) {
++        for (Table& table : tables) {
++            Fold(table);
++        }
++    }
++    scale = to;
 +    stale = true;
 +}
 +
@@ -540,7 +605,7 @@ Applies on top of the patches before it with fuzz 0.
 +}
 --- /dev/null
 +++ b/src/citra_libretro/lazpy/hot.h
-@@ -0,0 +1,33 @@
+@@ -0,0 +1,43 @@
 +// Copyright 2026 libazahar-py
 +// Licensed under GPLv2 or any later version
 +// Modified by libazahar-py, 2026: new file (patch 0078). Time by function; hot.cpp says how.
@@ -548,6 +613,8 @@ Applies on top of the patches before it with fuzz 0.
 +#pragma once
 +
 +#include <cstdint>
++
++#include "citra_libretro/lazpy/fault.h"
 +
 +namespace LazPy::Hot {
 +
@@ -558,6 +625,8 @@ Applies on top of the patches before it with fuzz 0.
 +std::uint32_t Column(std::uint32_t pc); // the counter of the block at `pc`, asked while it is translated
 +void BookSlice(std::uint32_t core, std::uint32_t thread, std::uint32_t pc);
 +void BookTicks(std::uint32_t core, std::uint64_t ticks);
++void BookOutside(std::uint64_t ticks);
++void Clock(double scale); // the clock takes `scale` ticks off a slice for each tick used
 +void Reloaded(); // a load or a reset: the counts go on
 +
 +// A thread starts to run on `core` at `pc`.
@@ -570,6 +639,12 @@ Applies on top of the patches before it with fuzz 0.
 +inline void Ticks(std::uint32_t core, std::uint64_t ticks) {
 +    if (counting && !held) {
 +        BookTicks(core, ticks);
++    }
++}
++// Ticks a system call costs: handed to the clock with no translated code behind them.
++inline void Outside(std::uint64_t ticks) {
++    if (counting && !held && !LAZPY_FAULT(hot_no_outside)) {
++        BookOutside(ticks);
 +    }
 +}
 +
@@ -659,3 +734,78 @@ Applies on top of the patches before it with fuzz 0.
      if (LazDbg::g.step_thread != nullptr && thread == LazDbg::g.step_thread) [[unlikely]] {
          // libazahar-py (patch 0020): lazpy_step single-steps this thread; the hook is skipped, timing runs as upstream.
          const auto thread_ref = Kernel::SharedFrom(thread);
+--- a/src/core/core_timing.cpp
++++ b/src/core/core_timing.cpp
+@@ -5,10 +5,12 @@
+ // Modified by libazahar-py, 2026: patch 0044 (busy ticks). Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py, 2026: patch 0045 (a scaled tick count is never none). Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0070), 2026: Timing::LatestEventTime. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: patch 0078 (time by function follows the clock's scale). Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <random>
+ #include <tuple>
++#include "citra_libretro/lazpy/hot.h"
+ #include "common/assert.h"
+ #include "common/logging/log.h"
+ #include "common/settings.h"
+@@ -51,6 +53,7 @@
+     for (auto& timer : timers) {
+         timer->cpu_clock_scale = 100.0 / cpu_clock_percentage;
+     }
++    LazPy::Hot::Clock(100.0 / cpu_clock_percentage); // libazahar-py (patch 0078)
+ }
+ 
+ TimingEventType* Timing::RegisterEvent(const std::string& name, TimedCallback callback) {
+--- a/src/core/hle/kernel/svc.cpp
++++ b/src/core/hle/kernel/svc.cpp
+@@ -9,11 +9,13 @@
+ // Modified by libazahar-py (patch 0060), 2026: what the clock call answers. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0066), 2026: the L2 cache answer at parameter 2. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0067), 2026: the ticks of four calls. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: patch 0078 (a system call's ticks are counted by hot). Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <array>
+ #include <chrono>
+ #include <fmt/format.h>
++#include "citra_libretro/lazpy/hot.h"
+ #include "common/archives.h"
+ #include "common/logging/log.h"
+ #include "common/microprofile.h"
+@@ -2528,7 +2530,9 @@
+     LOG_TRACE(Kernel_SVC, "calling {}", info->name);
+     if (info) {
+         if (info->func) {
+-            system.GetRunningCore().GetTimer().AddTicks(CallTicks(immediate, info->cycles));
++            const auto ticks = CallTicks(immediate, info->cycles);
++            system.GetRunningCore().GetTimer().AddTicks(ticks);
++            LazPy::Hot::Outside(ticks); // libazahar-py (patch 0078)
+             const auto before = LazPy::svc_before; // the call log; null while it is off
+             if (before) {
+                 before(immediate);
+--- a/src/core/hle/kernel/address_arbiter.cpp
++++ b/src/core/hle/kernel/address_arbiter.cpp
+@@ -3,12 +3,14 @@
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py (patch 0064), 2026: a timed wait that is woken succeeds. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0071), 2026: the same answer with citra_lazpy_draw_times. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py, 2026: patch 0078 (a system call's ticks are counted by hot). Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <boost/serialization/base_object.hpp>
+ #include <boost/serialization/shared_ptr.hpp>
+ #include <boost/serialization/string.hpp>
+ #include <boost/serialization/vector.hpp>
++#include "citra_libretro/lazpy/hot.h"
+ #include "citra_libretro/lazpy/hooks.h"
+ #include "common/archives.h"
+ #include "common/common_types.h"
+@@ -152,6 +154,7 @@
+         // TODO: Revisit this when scheduler is rewritten and adjust if there isn't a problem there.
+         if (num_threads == 0 && thread->current_priority >= 49) {
+             kernel.current_cpu->GetTimer().AddTicks(1614u);
++            LazPy::Hot::Outside(1614u); // libazahar-py (patch 0078)
+         }
+         break;
+     }
