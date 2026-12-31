@@ -129,6 +129,9 @@ def _speed_of(args: argparse.Namespace, say: Any) -> int:
                         cut.append(name)
                     if not found.get("draws") and not old.get("draws"):
                         flat.append(name)
+                    unjudged = _speed.not_judged(old, found)
+                    if unjudged:
+                        say(f"  not judged: {_speed.names_of(unjudged)} in {name}")
     finally:
         shutil.rmtree(work, ignore_errors=True)
     if saved is not None:

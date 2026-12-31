@@ -117,6 +117,14 @@ def more(old: Mapping[str, Any], new: Mapping[str, Any], old_noise: Mapping[str,
     return out
 
 
+def not_judged(old: Mapping[str, Any], new: Mapping[str, Any]) -> List[str]:
+    """The keys of the figures that :func:`more` leaves out although one side has them or says why not: one side only,
+    or marked as not exact. A text that no longer comes is judged."""
+    marked = {**(old.get("marks") or {}), **(new.get("marks") or {})}
+    return [key for key, _, direction in NUMBERS
+            if direction and key != "to_text" and (key in marked or (old.get(key) is None) != (new.get(key) is None))]
+
+
 def _value(value: Optional[float]) -> str:
     if value is None:
         return "-"
