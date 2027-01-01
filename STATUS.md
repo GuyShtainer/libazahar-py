@@ -16,7 +16,7 @@ In preparation (laz-6100; core lazpy.15 on all three systems, host ABI 18, live 
 - A stick path: `path circle`, `path cstick` and `path @FILE` move a stick one value a frame.
 - `smooth`: how even the steps of a scrolling picture are, live or from a recording. It does not say that a console draws them in time.
 - No new core: the core files are 1.19.0's.
-- TODO(result): the checks on the release files (Mac, Windows PC, GitHub's Windows and Linux runs), and a state saved by 1.19.0.
+- The release files passed their checks on a Mac, a Windows PC and GitHub's Windows and Linux machines. A state saved by 1.19.0 loads (Mac, Windows).
 - Not tried: a real 3DS.
 
 ## New in 1.19.0
