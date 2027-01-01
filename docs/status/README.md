@@ -1,5 +1,5 @@
 ---
-asof: 2027-01-01 08:04
+asof: 2027-01-01 08:37
 ---
 # libazahar-py status: read this first
 
