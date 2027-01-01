@@ -9,7 +9,7 @@ This file covers the core `azahar_lazpy_libretro.dylib` and the test app `testap
 - `0002-lazpy-options.patch` sha256 8af03320ad8d5ddc98a1d022281295ba015bf80e81ddce53a0f9b11e17588ca9
 - `0003-lazpy-run-returns-on-error.patch` sha256 368d51a5f60efd58d5ce53393c33f5d285bd16d495b5d23c5bbc0e228d75c0b2
 - `0004-lazpy-log-filter.patch` sha256 3d82964983bf4f2017f554c2e0510c75dc7fd29ddba2c6c3428c3acd7a079bcc
-- `0005-lazpy-version.patch` sha256 276545e41c4338231bae390cfc6d0ae5c850a9ee13231770d90eb00267d8bc9b
+- `0005-lazpy-version.patch` sha256 6cb69be4b9ec9240db759bc4eeefacd0c0b81baf899b0548d2c83558b2a6ad2d
 - `0006-lazpy-movie-play.patch` sha256 9f88010a9bb55bb517069691b5aa01862b374bbc8ee2e3f54f7f647427cae373
 - `0007-lazpy-no-default-clcert.patch` sha256 7eb5907673a8cfec279a77d6f1cc4a01425f93cea5accf7a0b09a95efd215110
 - `0008-lazpy-no-key-loading.patch` sha256 30cbf8fe8bbe2fd088aba3d66c324ca7a6166126f4e1e6d90f897c7c296687bf
@@ -29,7 +29,7 @@ This file covers the core `azahar_lazpy_libretro.dylib` and the test app `testap
 - `0022-lazpy-nfc.patch` sha256 7a6462196016d26b6f3d7d9f490be890ae120437a4ba21b491fc38f45fd8cd6a
 - `0023-lazpy-net.patch` sha256 7a9088fc6790170b0aca65904fc1902ad5683c6ba7297109eab0f19ebd964ff0
 - `0025-lazpy-state-paths.patch` sha256 3d8f80eae9d9030d9ec94b83236cdd20434731497e23a6d692b99bba8eab9319
-- `0026-lazpy-base.patch` sha256 1d859f293b1853097e746ea9f04c696c8fb2a9dd8c7329e9864caac84fce5a11
+- `0026-lazpy-base.patch` sha256 a1f2dfd0d7e9d883a731c1ff998b5e71807e987289ef4e74b7c4836a13ff19f2
 - `0027-lazpy-lid-battery.patch` sha256 caa081b2fc1236b2e998473233f5629e0e42606ea2574f6b7deb10876b24765e
 - `0028-lazpy-power.patch` sha256 58828c27f2f3e915ef5cec6b4c2697ab3fd0004ba79b1a31ab634c19c3e948d0
 - `0029-lazpy-voices.patch` sha256 b0d3e827b2762ff82163d2a621e3044b7952534876141887d9d6867460423c33
@@ -78,8 +78,11 @@ This file covers the core `azahar_lazpy_libretro.dylib` and the test app `testap
 - `0078-lazpy-hot.patch` sha256 a9324e7f8a5747d3ade48fef672883f3aa79fcc6362e1b8c753f21dd9bcc3660
 - `0079-net-off-accept.patch` sha256 6ff74509f0fcd950d68cef463e140bc454e0cc18154c3954c078d6e1b529fde9
 - `0080-lazpy-state-set.patch` sha256 bed1027e302c20fea252f57a535d8e8f0d931ff3c46b6bcaa80f126987a67f3a
+- `0081-lazpy-align.patch` sha256 10f56e83c3db73ba100caee0fd1943c9d48e21e1c0210690cccc25f652b41db6
+- `0082-lazpy-call-stops.patch` sha256 6e7346b99b3ec6907c0787ef07c2e003f9942671fd6da78db749127532dd28b2
+- `0083-lazpy-cover-ran.patch` sha256 c63097a03539b66a285a4c6f0d0cded16a4aad5f29cfcba2b47eb4eb95f6dc0b
 
-Each changed file carries a 'Modified by libazahar-py' notice (patch 0000; patches 0007, 0008, 0010, 0011, 0013, 0016, 0017, 0018, 0019, 0020, 0021, 0022, 0023, 0025, 0026, 0027, 0028, 0029, 0030, 0032, 0034, 0035, 0037, 0038, 0039, 0040, 0041, 0042, 0043, 0044, 0045, 0046, 0047, 0048, 0049, 0051, 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0064, 0065, 0066, 0067, 0069, 0070, 0071, 0072, 0073, 0074, 0075, 0076, 0077, 0078, 0079 and 0080 add their own for the files they change). Removed before the build: three header files (`src/core/hw/default_keys.h` and the two `src/core/hle/service/http/ctr-common-1-*.h` headers; console key and certificate data, not used by this build) and `externals/libressl/`, the bundled LibreSSL, not used: this build links OpenSSL 3.
+Each changed file carries a 'Modified by libazahar-py' notice (patch 0000; patches 0007, 0008, 0010, 0011, 0013, 0016, 0017, 0018, 0019, 0020, 0021, 0022, 0023, 0025, 0026, 0027, 0028, 0029, 0030, 0032, 0034, 0035, 0037, 0038, 0039, 0040, 0041, 0042, 0043, 0044, 0045, 0046, 0047, 0048, 0049, 0051, 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0064, 0065, 0066, 0067, 0069, 0070, 0071, 0072, 0073, 0074, 0075, 0076, 0077, 0078, 0079, 0080, 0081, 0082 and 0083 add their own for the files they change). Removed before the build: three header files (`src/core/hw/default_keys.h` and the two `src/core/hle/service/http/ctr-common-1-*.h` headers; console key and certificate data, not used by this build) and `externals/libressl/`, the bundled LibreSSL, not used: this build links OpenSSL 3.
 
 ## Azahar
 
@@ -370,9 +373,13 @@ Files:
 ### libazahar-py (our own new files, added by the patches in core/patches) (GPL-2.0-or-later)
 
 Files:
+- `src/citra_libretro/lazpy/align.cpp`
+- `src/citra_libretro/lazpy/align.h`
 - `src/citra_libretro/lazpy/app_events.cpp`
 - `src/citra_libretro/lazpy/busy.cpp`
 - `src/citra_libretro/lazpy/calls.cpp`
+- `src/citra_libretro/lazpy/callstop.cpp`
+- `src/citra_libretro/lazpy/callstop.h`
 - `src/citra_libretro/lazpy/cheats.cpp`
 - `src/citra_libretro/lazpy/cover.cpp`
 - `src/citra_libretro/lazpy/cover.h`
@@ -730,7 +737,7 @@ AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT
 OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-Changed by patch 0020 (7 files), patch 0043 (1 file), patch 0050 (1 file), patch 0074 (7 files), patch 0078 (6 files); each changed file carries a 'Modified by libazahar-py' line, and the changes are under this component's licence.
+Changed by patch 0020 (7 files), patch 0043 (1 file), patch 0050 (1 file), patch 0074 (7 files), patch 0078 (6 files), patch 0081 (7 files); each changed file carries a 'Modified by libazahar-py' line, and the changes are under this component's licence.
 
 ### enet
 
