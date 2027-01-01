@@ -150,3 +150,6 @@ runs/p67/K2	laz-6700: lane K2 report, core build tree and final cores	2027-01-01
 .claude/worktrees/rel64	laz-6200: the release checkout of 1.22.0	2027-01-01	1.22.0 is public and its records are merged
 runs/p67/F	laz-6700: report of the review's corrections	2027-01-01	phase 67 is released
 runs/p65	laz-6500: plan, briefs and reports of phase 65	2027-01-01	phase 65 is released
+.claude/worktrees/65-b	laz-6500: lane B of phase 65	2027-01-01	its branch is joined
+.claude/worktrees/65-a	laz-6500: lane A of phase 65	2027-01-01	its branch is joined
+.claude/worktrees/65-c	laz-6500: lane C of phase 65	2027-01-01	its branch is joined
