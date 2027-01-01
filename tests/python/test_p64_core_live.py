@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Phase 64, the core and host half: 64-bit atomics at an address that does not divide by 8 (patch 0081), the stop before
-a chosen system call (0082) and which ARM instructions ran (0083): rows C1 to C5 of the phase plan, through the host's
+a chosen system call (0082) and which ARM instructions ran (0083): rows C1 to C5 and C7 of the phase plan, through the host's
 own calls (the public methods come later). Our own test app only; no window, no sound, one copy at a time.
 
 Needs LAZ_CORE (the core under test) and build/testapp.3dsx with its ELF. LAZ_P64_RUN is the folder the runs are made
@@ -32,6 +32,7 @@ STOP_ON = {"citra_lazpy_align_stop": "on"}
 LDREXD = (0x0FF00FFF, 0x01B00F9F)       # mask and bits of the two ARM words
 STREXD = (0x0FF00FF0, 0x01A00F90)
 PTM_BATTERY = 0x00070000                # the command word of PTMU_GetBatteryLevel
+CMDBUF = 0x1FF82080                     # the main thread's command buffer (its first TLS block + 0x80)
 # align_cond by hand (testapp/source/align.c): push, mov, add, cmp, beq, addeq, ldrexdeq, ldrexdne, clrex, pop, bx.
 # The three with a condition of their own (not a branch) are left out of the table.
 COND_SURE = {0, 4, 8, 12, 16, 32, 36, 40}
@@ -279,3 +280,31 @@ def test_c4_c5_calls_stop_and_go_on_and_the_lines_are_right(runs: Path) -> None:
     assert order[at + 1][1] != order[at][1], order[at - 1:]      # going on does not stop at the same request again
     assert order[-1][2] == 1, order[at:]                         # made once
     assert breaks == 1 and marked == COND_SURE
+
+
+# ---- C7: a read watch on the command buffer together with a filter that reads the request's first word ----
+def test_c7_the_filter_look_fires_no_read_watch(runs: Path) -> None:
+    keys: Dict[str, object] = {"ask": SCENE}
+    with _boot("testapp", runs / "c7", keys) as emu:
+        _at_scene(emu, keys, runs / "c7")
+        emu.watchpoints.add(CMDBUF, 4, "r")
+        _stop_at(emu, _abi.AZH_CALLSTOP_PORT_WORD, PTM_BATTERY, "ptm:u")
+        stops: List[Tuple[str, int]] = []       # (stopped by, system call number or watched address)
+        last = 0
+        while last < SCENE + 10 and len(stops) < 20:
+            result = emu.run(5)
+            last = result.last_frame
+            if result.stopped_by == "frames":
+                continue
+            stops.append((result.stopped_by, result.stop.addr))
+            if stops == [("call", 0x32)]:
+                # this is the watched buffer, and the request is not made yet: its answer is read by the guest itself
+                assert struct.unpack("<I", emu.memory.read(CMDBUF, 4))[0] == PTM_BATTERY
+                emu.watchpoints.add(CMDBUF + 4, 4, "r")
+            elif result.stopped_by == "watchpoint" and result.stop.addr == CMDBUF + 4:
+                emu.watchpoints.remove(CMDBUF + 4)
+        said = _lines(emu, "ask f=")
+    print("C7", stops, last, said)
+    assert stops == [("call", 0x32), ("watchpoint", CMDBUF + 4)], stops
+    assert last >= SCENE + 10
+    assert len(said) == 1 and said[0].startswith(f"ask f={SCENE} core=0 rc=00000000 "), said

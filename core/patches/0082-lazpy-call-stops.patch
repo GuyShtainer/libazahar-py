@@ -4,7 +4,7 @@ The interpreter is refused. Nothing is part of a save state.
 Applies on top of the patches before it with fuzz 0.
 --- /dev/null
 +++ b/src/citra_libretro/lazpy/callstop.cpp
-@@ -0,0 +1,198 @@
+@@ -0,0 +1,204 @@
 +// Copyright 2026 libazahar-py
 +// Licensed under GPLv2 or any later version
 +// Modified by libazahar-py, 2026: new file (patch 0082). Export: lazpy_break_call.
@@ -124,7 +124,13 @@ Applies on top of the patches before it with fuzz 0.
 +    }
 +    uint32_t word = 0;
 +    if (swi == SendSyncRequest && thread != nullptr) {
-+        word = system.Memory().Read32(thread->GetCommandBufferAddress());
++        // through the page pointer: this look is not the guest's read, so no read watchpoint sees it
++        const VAddr at = thread->GetCommandBufferAddress();
++        if (system.Memory().IsValidVirtualAddress(*system.Kernel().GetCurrentProcess(), at)) {
++            if (const u8* from = system.Memory().GetPointer(at)) {
++                std::memcpy(&word, from, sizeof(word));
++            }
++        }
 +    }
 +    if (!Matches(system, swi, core.GetReg(0), word)) {
 +        return false;

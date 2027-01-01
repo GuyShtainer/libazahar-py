@@ -1848,9 +1848,7 @@ All of this needs core lazpy.4 (the stock core and older cores raise `NeedsLazpy
   first word. It matches every process and thread. The guest clock may move by a tick. With `Rewind(debug=True)` the
   recorded history ends at a call stop: `back` still reaches the frames before the stop, but the frames between a stop
   and the next kept point are refused ("a call stop"), and `past` does not look across a stop. In GDB it is a plain trap. The
-  list is put back after a state load, a reset or going back. Do not set a read watchpoint on a thread's request (its
-  command buffer) at the same time: with a port or a word filter set, the core's own look at it counts as a read, and
-  the run can stop there again and again. Remove one of the two.
+  list is put back after a state load, a reset or going back.
 - Continue is the next `run()` or `step()`: the core steps the stopped thread once past the breakpoint itself. A run that hit a breakpoint is repeatable, but never equal to the same run with no breakpoint.
 - Cost: a watch costs time in proportion to the guest's accesses to the watched pages; breakpoints that are not reached cost nothing you can measure (PC, lazpy.4 against lazpy.3 with none set: 1.007 times the median frame time; 16 listed breakpoints against none: 1.008 times; limits 1.02 and 1.05). Watches, re-measured by lane E on the test app (Mac, load 67 to 90, 3 interleaved runs of 600 frames per setting, ratios to no watches with the same `exact_watch` setting): 4 watches on the page the app writes every frame 1.05 (exact) and 1.33 (default); 4 watches on the app's stack page and two data pages 1.01 and 1.24; the runs swing by more than that between repeats (0.62 to 1.94 s for the same job), so read these as "not measurable" on this app. The worst case is a program that hammers a watched page: lane S2's spike app, 34.65 million accesses per 1000 frames to 4 watched pages, ran about 11 times slower (docs/reviews/p13-s2-report.md). Watches on cold pages cost nothing.
 - CLI: `run --break`, `--watchpoint`, `--home`, `--exact-watch` (section 2a). The live verbs are in section 2b.

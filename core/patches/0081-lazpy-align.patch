@@ -1,7 +1,8 @@
-64-bit atomics at an address that does not divide by 8 (lazpy_align): the console's ARM11 takes a data abort for
-ldrexd and strexd there. Every such load and store is counted, with the last address, kind and guest thread; with
-the boot option citra_lazpy_align_stop the run also ends before the access, as a fault. The exclusive write no
-longer crashes the host at such an address. Off and for an 8-aligned address nothing differs.
+64-bit atomics at an address that does not divide by 8 (lazpy_align), where an Old 3DS was reported to take a data
+abort for ldrexd and strexd (reported once, not measured by us). Every such load and store is counted, with the
+first address, kind and guest thread; with the boot option citra_lazpy_align_stop the run also ends before the
+access, as a fault. The exclusive write no longer crashes the host at such an address. Off and for an 8-aligned
+address nothing differs.
 Applies on top of the patches before it with fuzz 0.
 --- a/externals/dynarmic/src/dynarmic/backend/arm64/emit_arm64_a32.cpp
 +++ b/externals/dynarmic/src/dynarmic/backend/arm64/emit_arm64_a32.cpp
