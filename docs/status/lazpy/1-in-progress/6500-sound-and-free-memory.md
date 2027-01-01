@@ -25,3 +25,4 @@ none yet
 
 ## Lessons and notes
 Read this part only when you work on this item. Blockers, numbers and Guy's words go here verbatim.
+- 2027-01-01 19:33 The plan is written (opus, 18:39 to 18:48, runs/p65/phase-65.md, 167 lines): sound check (silence, clipping, gaps; jumps as a list without a verdict), memory_use() and watch_memory(), three lanes, eight tests, no protocol change. Its riskiest bet, a click told from a drum, fails on made-up sounds. Next: one opus review.

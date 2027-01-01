@@ -1321,3 +1321,6 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2027-01-01	lane REL: release kit and branch of 1.22.0	phase-64	ac44ca60f928a78f6	sonnet	build	process	18:18	18:37	0.33	agent duration 1187 s
 2027-01-01	as-built review of pictures, card work and the starved thread	phase-67	af1f94ef9b6bd7252	opus	review	process	18:31	18:37	0.10	agent duration 374 s
 2027-01-01	clean-up round 3	phase-67	a559da0641ee609c2	sonnet	build	process	18:33	18:37	0.07	agent duration 250 s
+2027-01-01	lane F: corrections of the as-built review	phase-67	ad54e05c72137f051	sonnet	build	process	18:37	19:07	0.49	agent duration 1766 s
+2027-01-01	plan of the sound check and free memory over time	phase-65	a71deec5678d13894	opus	plan	process	18:39	18:48	0.16	agent duration 591 s
+2027-01-01	Mac build and gates of 1.22.0, the reference log, records	phase-64	main	opus	main	process	19:31	19:33	0.10	main loop, date
