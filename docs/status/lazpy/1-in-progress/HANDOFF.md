@@ -1,19 +1,19 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 08:38 (main loop). 1.19.0 is public; main on GitHub is eccd3d9d. 1.20.0 (laz-6100) is being released again from its cleaned history. 1.21.0 (laz-6300 and the worn pad) is tested and follows it; the next core (laz-6200) is tested and follows that. Guy's night flag is from 01:50: night rules (ask nothing) until his good morning. About 02:25 he approved the next features in advance (laz-6300).
+As of: 2027-01-01 08:44 (main loop). 1.19.0 is public; main on GitHub is eccd3d9d. 1.20.0 (laz-6100) is being released again from its cleaned history. 1.21.0 (laz-6300 and the worn pad) is tested and follows it; the next core (laz-6200) is tested and follows that. Guy's night flag is from 01:50: night rules (ask nothing) until his good morning. About 02:25 he approved the next features in advance (laz-6300).
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder. A lane that starts, ends or merges changes this file in the same step.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-6100: GitHub's builds of 599c72cb (run ids in runs/p61/rel/ci.ids), then the staging, by after-push.sh (started 08:38) | .claude/worktrees/rel61, branch release-1.20.0-2 | main | runs/p61/rel/after-push.run ends with "all done" or a STOP line |
+| laz-6100: fresh installs on the Mac and the PC, and GitHub's tests, of 1.20.0 at 2edbfde0 | .claude/worktrees/rel61, branch release-1.20.0-2 | main | runs/p61/rel/install.ok and ci.ok hold 2edbfde0, or installs.run and ci-gate.run say why not |
+| laz-6100: second legal audit (opus, brief runs/p61/briefs/AUDIT-2.md) | reads .claude/worktrees/rel61 | a9ce15f9b8d45d392 | runs/p61/audit-2.md is written and it hands back |
 
 ## Next steps, in order
 1. laz-6100, release 1.20.0, all from runs/p61/rel (order: REPORT.md section 4). The branch is release-1.20.0-2; never publish an older commit (runs/p61/audit-1.md, B1).
-   - after-push.sh will stop at pre.sh, because the texts still hold TODO(result) lines. Put back in rel61 the three text commits 3843e4b5, 61d59e38 and 60bd6805 (`git cherry-pick`; they say what passed on the OLD files, so they must be true again before anything is public), then `pre.sh`, `push.sh p2`.
-   - Then side by side: `installs.sh` (Mac and PC), `ci-gate.sh`, and a new audit (agent release-legal-audit, opus; brief: the one of runs/p61/audit-1.md, with "what changed" added; it writes audit.ok).
-   - All passed: word-publish (his standing word, no question), `release-all.sh`, `after-public.sh`, `gh-install.sh`, `published.py '- <installs line>'`. `push.sh p3` also deletes the branch on GitHub: only with Guy's yes.
+   - When the audit says SHIPPABLE for 2edbfde0 and the same sums: write audit.ok (the line of pre.ok). The release texts already say that installs and GitHub's tests passed: true only when install.ok and ci.ok are there.
+   - All passed: (word-publish is written) `release-all.sh`, `after-public.sh`, `gh-install.sh`, `published.py '- <installs line>'`. `push.sh p3` also deletes the branch on GitHub: only with Guy's yes.
    - A gate that fails stops the release; its old results are in runs/p61/rel/ (the old state folder).
 2. laz-6300 with laz-6100 (the worn pad): release 1.21.0 from 54-int, after 1.20.0 is public. Every test is done. Draft notes: runs/p63/rel/v1.21.0.md (one TODO(result) line is open). 54-int and 61-w2 have the same history to tidy as an older commit did: run `runs/p61/rel/clean-run.sh <branch>` before the first push. Do not shift lines in runs/p63/phase-63.md, the briefs cite them.
 3. laz-6200: built, reviewed and tested (whole suite 0 failed), branch 64-w, tip e7ad1a11. **It does not go into 54-int before 1.21.0 is cut**: it brings ABI 19 and lazpy.16 into a tree that ships lazpy.15. The cores to ship: runs/p64/K2/cores (not runs/p64/K/cores). What its release must change: runs/p64/W/report-W.md, "Open".
