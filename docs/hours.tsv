@@ -1288,3 +1288,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2027-01-01	review of the plan of phase 64	phase-64	aab79c3bb1a2c77b6	opus	review	process	03:05	03:13	0.13	agent duration
 2027-01-01	as-built review of the pad	phase-61	a783708e61d37ffa6	opus	review	process	03:13	03:21	0.12	agent duration
 2027-01-01	fixes after the review of the pad	phase-61	a559b4609b071e85f	sonnet	build	build	03:21	03:29	0.13	agent report
+2027-01-01	plan of phase 64 revised, three briefs	phase-64	adb97563daaa107f8	opus	plan	process	03:21	03:32	0.18	agent duration

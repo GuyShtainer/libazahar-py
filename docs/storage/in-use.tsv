@@ -132,3 +132,7 @@ runs/p63/PX	laz-6300: lane PX's report and the guide text for lane W	2027-01-01	
 runs/p64	laz-6200: plan, review and lanes of phase 64	2027-01-01	phase 64 is released
 runs/p61/w2	laz-6100: lane W2's report and logs	2027-01-01	phase 61 is released
 runs/p61/review2	laz-6100: scratch of the as-built review of the pad	2027-01-01	phase 61 is released
+.claude/worktrees/64-k	laz-6200: lane K, the next core with its host and test app	2027-01-01	phase 64 is joined
+.claude/worktrees/64-l	laz-6200: lane L, three library files	2027-01-01	phase 64 is joined
+runs/p64/K	laz-6200: lane K's core trees, cores with sums, logs and report	2027-01-01	phase 64 is released; its build trees go at the lane's end
+runs/p64/L	laz-6200: lane L's report	2027-01-01	phase 64 is released
