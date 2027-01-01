@@ -1,0 +1,32 @@
+---
+id: laz-6700
+title: lazpy
+order: 6700
+kind: phase
+page: Catch the faults that real consoles showed and the emulator did not
+hours: phase-67
+---
+# What real consoles showed and the emulator did not
+
+## What it is
+One of our 3DS ports compared its runs on a real New and a real Old 3DS with the emulator. Open here: the cost of each
+small card read, the Old 3DS's real speed in a full scene, a warning for a thread that gets no time, and the number of
+pictures really shown. Asked for, not planned yet; it comes after phases 65 and 66 unless Guy puts it first.
+
+## Exit gate
+A plan with one opus review; then each part proven by a test app that shows the fault with the setting on and not
+without it. Numbers of a console come from a console.
+
+## Evidence
+none yet
+
+## Pointers
+- Plan section: none yet
+- Review: none yet
+- The list with its numbers: runs/p67/gaps.md (main folder, not in the repository)
+
+## Lessons and notes
+- 2027-01-01 10:44 Card: `times="sd"` charges 50 ms per open and 100 ns per byte read, nothing per read call (docs/USING.md, `sd`). Reported: about 29 ms per small read on an Old 3DS, 8 ms on a New one. Writes of 64 KB and 1 MB on an Old 3DS are 79 and 72 % too short.
+- 2027-01-01 10:44 Speed: a scene that ran at 17 pictures a second here ran at 7 to 10 on a real Old 3DS, as reported. Plain arithmetic agrees within 1 % (laz-5400). `citra_cpu_clock_percentage` below 100 was never tried by us.
+- 2027-01-01 10:44 `speed` prints frames drawn per 60: frames with draws, not new pictures on the screen.
+- 2027-01-01 10:44 Not known: whether the emulated HOME Menu can open the gift box of a newly installed title.

@@ -1,5 +1,5 @@
 ---
-asof: 2027-01-01 10:02
+asof: 2027-01-01 10:44
 ---
 # libazahar-py status: read this first
 
@@ -38,7 +38,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - in-progress: `docs/status/lazpy/1-in-progress/6200-aligned-atomics.md`
 - in-progress: `docs/status/lazpy/1-in-progress/6300-next-features.md`
 - waiting on Guy: `docs/status/lazpy/3-waiting-on-guy/4300-pip-install.md`
-- files: 1 in `3-waiting-on-guy/`, 1 in `4-not-started/`, 176 in `5-done/`, 0 in `6-parked/`
+- files: 1 in `3-waiting-on-guy/`, 2 in `4-not-started/`, 176 in `5-done/`, 0 in `6-parked/`
 <!-- generated:end -->
 
 ## How to change a status (one step)
