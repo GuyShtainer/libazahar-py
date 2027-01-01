@@ -1,5 +1,5 @@
 ---
-asof: 2027-01-01 02:46
+asof: 2027-01-01 02:58
 ---
 # libazahar-py status: read this first
 
@@ -12,9 +12,9 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 
 ## Next
 - Measure the values still missing on the real consoles: the program is ready and Guy allowed installing it; it waits until the consoles are free and he accepts it at the console window (laz-5600).
-- The next release, 1.20.0 (laz-6100), asked for by one of our 3DS ports: a stick that follows a path, and a number for how even a scrolling picture moves. The Mac tests and the fresh installs on the Mac and the PC passed; GitHub's Linux and Windows tests of the last commit and the legal check are running. It goes public when both pass.
-- The release after it (also laz-6100): a stick that behaves like a real, slightly worn pad, and playing back a stick recording from a console. The code is written and tested on its own; it is being connected to the emulator now.
-- The features after that, approved by Guy in advance on 2027-01-01 (laz-6300): read an app's variables by their C name, wait until a variable or the picture is as wanted, and a helper for pytest. Planned and reviewed; the first two parts are being built. Then, with a new core: stop at badly aligned 64-bit atomics, which stop a real console, and at a chosen system call (laz-6200).
+- The next release, 1.20.0 (laz-6100), asked for by one of our 3DS ports: a stick that follows a path, and a number for how even a scrolling picture moves. It is held. The history was tidied before the release. A cleaned history with the same code is ready; it has to be pushed under a new branch name, and the builds, installs, GitHub's tests and the legal check run again on it.
+- The release after it (also laz-6100): a stick that behaves like a real, slightly worn pad, and playing back a stick recording from a console. It is connected to the emulator; its last tests are running, then it gets one review.
+- The features after that, approved by Guy in advance on 2027-01-01 (laz-6300): reading an app's variables by their C name is built and agrees with the GDB debugger on all 1,227 values compared, not yet on a running emulator. Stored pictures with a helper for pytest are being built. Waiting until a variable or the picture is as wanted comes next. Then, with a new core whose plan is being written: stop at badly aligned 64-bit atomics, which stop a real console, and at a chosen system call (laz-6200).
 - pip install from PyPI: legally checked and allowed by Guy; needs his two accounts (laz-4300).
 
 ## Features
