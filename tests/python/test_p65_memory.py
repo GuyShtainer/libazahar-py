@@ -2,6 +2,7 @@
 """Free memory (``_memuse``) on made-up memory and made-up rows of looks: no emulator."""
 from __future__ import annotations
 
+import json
 import math
 import random
 import struct
@@ -9,8 +10,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from libazahar import _memuse, _split
-from libazahar.errors import GuestMemoryError, StateError
+from libazahar import _cli, _memuse, _split
+from libazahar.errors import GuestError, GuestMemoryError, StateError
 
 KB, MB = 1024, 1024 * 1024
 VARS, AV = 0x00110000, 0x00111000
@@ -186,6 +187,102 @@ def test_a_load_starts_a_new_series():
     assert any("new series" in line for line in _memuse.lines(result))
 
 
+def moved(by):
+    """The names of an ELF that is not the running build's: each address ``by`` bytes further."""
+    emu = Emu(made_up())
+    emu.symbols = {name: SimpleNamespace(addr=addr + by) for name, addr in ADDRESSES.items()}
+    return emu
+
+
+@pytest.mark.parametrize("by, first", ((0x01000000, "a thread of the app"), (0x200, "has not set up its memory")))
+def test_an_elf_of_another_build_is_named(by, first):
+    stays = "if this stays so, the ELF does not belong to this build"
+    with pytest.raises(StateError, match=f"{first}.*{stays}"):
+        _memuse.look(moved(by))
+    emu = moved(by)
+    with _memuse.watch(emu) as watch:
+        for _ in range(60):
+            emu.step()
+        text = "\n".join(_memuse.lines(watch.result))
+    assert "none of 61 looks could be read" in text and stays in text
+    assert "play longer" not in text
+
+
+def test_an_app_that_has_ended_is_said_to_have_ended():
+    emu = moved(0x01000000)
+    emu.running = SimpleNamespace(state="ended")
+    with pytest.raises(StateError, match="the app has ended"):
+        _memuse.look(emu)
+
+
+def watched(memory, looks=70, each=lambda look: None):
+    emu = Emu(memory)
+    with _memuse.watch(emu) as watch:
+        for look in range(looks):
+            each(look)
+            emu.step()
+        return watch.result
+
+
+def test_an_empty_linear_list_does_not_stop_a_pass():
+    memory = made_up()
+    memory.put(VARS + 48, 0, 0)
+    found = watched(memory)
+    assert (found.heap.trend, found.linear.trend) == ("steady", "full all the time")
+    assert found.check().answer == "pass"
+    text = "\n".join(_memuse.lines(found))
+    assert "linear memory: full all the time" in text and "play longer" not in text
+    # a pool that could not be read still stops the pass
+    unread = watched(memory, each=lambda look: memory.put(VARS + 40, look % 2))
+    assert unread.linear.trend == "cannot tell" and unread.check().answer == "cannot tell"
+
+
+def test_the_result_has_the_free_figures_of_the_last_good_look():
+    memory = made_up()
+    found = watched(memory, each=lambda look: memory.put(VARS + 40, 1 if look == 69 else 0))
+    free = 0x40 + 0x40 + 0x200 + TOP_SIZE
+    text = "\n".join(_memuse.lines(found))
+    for line in _memuse.lines(_memuse.look(Emu(made_up()))):
+        assert f"last look, {line}" in text
+    assert found.to_dict()["last"]["heap"]["free"] == HEAP_SIZE - TAKEN + free
+    assert found.to_dict()["last"]["linear"]["free"] == 0x1100
+
+
+class Crashing(Emu):
+    """A stand-in for ``command_run``: the heap rises for 100 looks, then the app crashes."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(made_up())
+        self.frame_total = 0
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *error):
+        return None
+
+    def watch_memory(self):
+        return _memuse.watch(self)
+
+    def crash(self, *args, **kwargs):
+        for look in range(100):
+            self.memory.put(VARS + 16, TAKEN + 4096 * look)
+            self.step()
+        raise GuestError("the app crashed")
+
+
+def test_a_failed_run_still_shows_the_memory(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(_cli, "Emulator", Crashing)
+    monkeypatch.setattr(_cli, "_run_with_settings", lambda emu, *args, **kwargs: emu.crash())
+    run = ["run", str(tmp_path / "app.3dsx"), "--frames", "6000", "--free-memory", "--workdir"]
+    assert _cli.main([*run, str(tmp_path / "text")]) == 11
+    printed = capsys.readouterr()
+    assert "GuestError" in printed.err and "heap: keeps rising" in printed.out
+    assert _cli.main([*run, str(tmp_path / "json"), "--json"]) == 11
+    body = json.loads(capsys.readouterr().out)
+    assert body["ok"] is False and body["free_memory"]["heap"]["trend"] == "keeps rising"
+
+
 # ---- the words ----
 NOISE = random.Random(65)
 BASE = 2 * MB
@@ -194,6 +291,12 @@ BASE = 2 * MB
 def rows(use, looks=120, noise=0):
     """One look a second: ``use(t)`` bytes above the base at second ``t``."""
     return [(60 * t, BASE + int(use(t)) + (NOISE.randrange(noise) if noise else 0)) for t in range(looks)]
+
+
+def spread(seed):
+    """No leak: each look is 0 to 64 KB above a fixed base."""
+    random_ = random.Random(seed)
+    return [(60 * t, BASE + random_.randrange(64 * KB)) for t in range(120)]
 
 
 def rounds(seconds, lost=64 * KB):
@@ -209,7 +312,8 @@ TABLE = {
     "4 KB a round of 7.3 s": (rows(lambda t: 4 * KB * int(t / 7.3) + (300 * KB if t % 7.3 < 1 else 0)),
                               "keeps rising", None),
     "one look far too low": (rows(lambda t: 4 * KB * t - (512 * KB if t == 110 else 0)), "keeps rising", None),
-    "64 KB a round of 25 s": (rows(rounds(25)), "keeps rising", None),
+    "64 KB a round of 25 s": (rows(rounds(25)), "cannot tell", None),           # under five rounds
+    "1 KB a second from second 50": (rows(lambda t: KB * max(t - 50, 0)), "cannot tell", None),
     "64 KB a round of 30 s, 360 s": (rows(rounds(30), looks=360), "keeps rising", None),
     "64 KB a round of 30 s": (rows(rounds(30)), "cannot tell", None),
     "64 KB a round of 15 s, 60 s": (rows(rounds(15), looks=61), "cannot tell", None),
@@ -223,6 +327,7 @@ TABLE = {
     "a cache that fills evenly": (rows(lambda t: 2 * KB * t), "keeps rising", None),
     "a cache that fills ever slower": (rows(lambda t: 400_000 * math.sqrt(t)), "keeps rising", None),
     "100 bytes a second": (rows(lambda t: 100 * t), "keeps rising", 5.8),
+    "up and down by 64 KB, no leak": (spread(56), "cannot tell", None),
     "29 looks": (rows(lambda t: 4 * KB * t, looks=29), "cannot tell", None),
     "under 3,600 frames": (rows(lambda t: 4 * KB * t, looks=60), "cannot tell", None),
 }

@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from . import _cli, _model, _paths, _speed
+from . import _cli, _memuse, _model, _paths, _speed
 from ._scene import Build
 from .errors import ArgumentError, LibAzaharError, StateError
 from .library import _SUMS, StateLibrary, _system
@@ -108,7 +108,7 @@ def _speed_of(args: argparse.Namespace, say: Any) -> int:
         raise StateError("; ".join(f"state {name} could not be made: {why}" for name, why in failed.items()))
     now["app_sha256"] = _SUMS.sha(lib.app)
     say(_speed.SENTENCE)
-    worse, cut, flat = [], [], []
+    worse, cut, flat, no_memory = [], [], [], []
     beside.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="work-", dir=beside))       # two runs on one library do not share it
     try:
@@ -122,6 +122,8 @@ def _speed_of(args: argparse.Namespace, say: Any) -> int:
                 if scene.ended:
                     raise StateError(f"scene {name}: the app stopped ({scene.ended})")
                 now["scenes"][name] = dict(found, noise=noise)
+                if memory and getattr(scene, "memory", None) is None:   # a stand-in scene of a test may have none
+                    no_memory.append(name)
                 old = None if saved is None else saved["scenes"].get(name)
                 say(f"{name}: {_speed.line(found, old)}")
                 say(f"  {_speed.limit_line(noise, args.limit)}")
@@ -141,6 +143,9 @@ def _speed_of(args: argparse.Namespace, say: Any) -> int:
                         say(f"  not judged: {_speed.names_of(unjudged)} in {name}")
     finally:
         shutil.rmtree(work, ignore_errors=True)
+    if no_memory:
+        say(f"no memory figures in {', '.join(no_memory)}: a name is missing from the ELF or the app's memory could "
+            f"not be read; {_memuse.WRONG_ELF}")
     if saved is not None:
         missing = [name for name in names if name not in saved["scenes"]]
         if missing:

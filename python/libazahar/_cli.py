@@ -575,13 +575,19 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         recording = emu.record(args.record) if args.record is not None else contextlib.nullcontext()
         starved = getattr(args, "starved", None)
         watching = contextlib.nullcontext() if starved is None else emu.watch_threads(starved)
-        memory, no_memory = _memory_watch(emu) if getattr(args, "free_memory", False) else (None, None)
-        with recording, watching as watched:    # the file is finished after the run, also after an error
-            if steps is None:
-                result = _run_with_settings(emu, events, args.frames, inputs=inputs, shots=args.shot, **run_kwargs)
-            else:
-                with _settings_applied(emu, events):
-                    result = emu.do(steps, exact_inputs=args.exact_inputs, stop_on_fault=args.stop_on_fault)
+        memory, args.memory_found = _memory_watch(emu) if getattr(args, "free_memory", False) else (None, None)
+        try:
+            with recording, watching as watched:    # the file is finished after the run, also after an error
+                if steps is None:
+                    result = _run_with_settings(emu, events, args.frames, inputs=inputs, shots=args.shot,
+                                                **run_kwargs)
+                else:
+                    with _settings_applied(emu, events):
+                        result = emu.do(steps, exact_inputs=args.exact_inputs, stop_on_fault=args.stop_on_fault)
+        finally:
+            if memory is not None:                  # also of a run that failed: a leak may be why
+                args.memory_found = memory.result
+                memory.stop()
         args.pictures_found = None if counted is None else _pictures_of(emu, counted)
         save_dir = getattr(emu, "save_dir", None)
         model = getattr(emu, "model", None)
@@ -590,10 +596,6 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         args.atomics_found = _bad_atomics_of(emu)
         args.card_found = _card_of(emu)
         args.starved_found = () if watched is None else watched.found
-        args.memory_found = no_memory
-        if memory is not None:
-            args.memory_found = memory.result
-            memory.stop()
         tag_file, tag_error = None, None
         if args.nfc_out is not None:
             try:
@@ -624,6 +626,10 @@ def _memory_lines(found: Any) -> List[str]:
     if found is None:
         return []
     return [found] if isinstance(found, str) else _memuse.lines(found)
+
+
+def _memory_json(found: Any) -> Dict[str, Any]:
+    return {"note": found} if isinstance(found, str) else found.to_dict()
 
 
 def _seconds(text: str) -> float:
@@ -735,12 +741,17 @@ def _report_failure(args: argparse.Namespace, exc: BaseException, workdir: Optio
         exc = ArgumentError(core_flags(str(exc)))
     code = exit_code_of(exc)
     shown = None if workdir is None else str(workdir.resolve())
+    memory = getattr(args, "memory_found", None)
     if args.json:
         body = {"ok": False, "exit_code": code, "workdir": shown, "error": _error_json(exc)}
         if getattr(args, "watch", None):
             body["watch"] = None
+        if memory is not None:
+            body["free_memory"] = _memory_json(memory)
         print(json.dumps(body))
     else:
+        for line in _memory_lines(memory):
+            print(line)
         print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
         if shown is not None:
             print(f"workdir: {shown}", file=sys.stderr)
@@ -804,7 +815,7 @@ def command_run(args: argparse.Namespace) -> int:
             body["starved"] = [found._asdict() for found in args.starved_found]
         memory = getattr(args, "memory_found", None)
         if memory is not None:
-            body["free_memory"] = {"note": memory} if isinstance(memory, str) else memory.to_dict()
+            body["free_memory"] = _memory_json(memory)
         if args.atomics_found is not None:
             body["atomics"] = args.atomics_found._asdict()
         if args.nfc_out is not None:
@@ -1078,7 +1089,7 @@ def build_parser() -> argparse.ArgumentParser:
                           "console (default 2; USING 12ze; core lazpy.17)")
     run.add_argument("--free-memory", action="store_true",
                      help="say at the end whether the app's heap or linear memory keeps rising over the run; needs the "
-                          "app's ELF (--elf). A text only: it never changes the exit code (USING)")
+                          "app's ELF (--elf). A text only: it never changes the exit code (USING 12zf)")
     run.add_argument("--motion", action="store_true",
                      help="let the guest read the script's accel and gyro fields (citra_enable_motion=enabled; USING 6b)")
     run.add_argument("--model", choices=("old", "new"), help="the console: an Old or a New 3DS (Emulator(model=))")

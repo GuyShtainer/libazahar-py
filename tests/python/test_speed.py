@@ -184,6 +184,27 @@ def test_against_names_a_figure_it_did_not_judge(monkeypatch: pytest.MonkeyPatch
     assert [line.strip() for line in lines if "not judged" in line] == ["not judged: pixels filled per frame in place"]
 
 
+def test_speed_says_when_an_elf_gave_no_memory_figure(monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+                                                    capsys: pytest.CaptureFixture) -> None:
+    lib = SimpleNamespace(model="new", speedup=False, app=tmp_path / "app.3dsx",
+                          status=lambda: [SimpleNamespace(name="place")])
+    monkeypatch.setattr(_speed_cli, "StateLibrary", lambda *args, **kwargs: lib)
+    monkeypatch.setattr(_speed_cli, "Build", lambda *args, **kwargs: contextlib.nullcontext())
+    monkeypatch.setattr(_speed_cli._SUMS, "sha", lambda path: "0" * 64)
+    monkeypatch.setattr(_speed_cli._paths, "core_path", lambda: tmp_path / "core")
+    monkeypatch.setattr(_speed, "make_states", lambda *args: {})
+    monkeypatch.setattr(_speed, "measure",
+                        lambda *args, **kwargs: (SimpleNamespace(ended="", memory=None), _speed.numbers(_loaded()), {}))
+    parser = argparse.ArgumentParser()
+    _speed_cli.add_parser(parser.add_subparsers())
+    said = []
+    for elf in (["--elf", str(tmp_path / "old.elf")], []):
+        assert _speed_cli.command_speed(parser.parse_args(["speed", str(tmp_path / "lib.ini"), *elf])) == 0
+        said.append([line for line in capsys.readouterr().out.splitlines() if "no memory figures" in line])
+    assert len(said[0]) == 1 and "in place" in said[0][0] and "does not belong to this build" in said[0][0]
+    assert said[1] == []
+
+
 def test_every_figure_on_both_sides_is_judged() -> None:
     exact = _speed.numbers(_loaded(), pixels=True)
     assert _speed.not_judged(exact, exact) == []
