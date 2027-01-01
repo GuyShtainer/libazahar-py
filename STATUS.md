@@ -28,6 +28,7 @@ Published in v1.21.0 (laz-6300; core lazpy.15 on all three systems, host ABI 18,
 - A pytest plugin: an emulator per test, stored pictures, and what a failed test leaves behind.
 - A worn pad: `emu.thumb`, `live thumb`, and `python -m libazahar stick` for a console's Circle Pad recording.
 - No new core: the core files are 1.19.0's.
+- 1.21.0 installs from GitHub on a Mac and a Windows PC up to the quickstart; GitHub's Linux test passed on the published files.
 - Not tried: a real 3DS with anything new in 1.21.0.
 
 ## New in 1.20.0
