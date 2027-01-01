@@ -26,3 +26,4 @@ The roadmap and the first phase's plan are reviewed and revised; the phase then 
 ## Lessons and notes
 - His approval covers planning and building these features. It does not cover deletes, legal decisions, accounts or steps on
   the consoles; publishing a release follows his standing word once every gate passes.
+- 2027-01-01 02:34 Plan written (opus, 02:25 to 02:33): phase 63 library only (variables by C name, `wait_until` for a variable or a stored picture, a pytest helper); 64 new core with laz-6200 first, then stop at a chosen service or system call; 65 sound check and free-memory watch; 66 several consoles from the command line. Riskiest: reading the debug information in plain Python; step 0 compares it with GDB. The review (opus) started 02:34.
