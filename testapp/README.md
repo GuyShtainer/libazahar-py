@@ -5,6 +5,7 @@ Stencil self-test: `stencil=N` in control.txt (N = 1..4) skips the normal loop. 
 Explorer keys (laz-4100; without them nothing changes):
 - `rooms=N` (1..8, with `draw=2d`): N rooms, each with its own background colour on both screens (red, green, blue, olive, purple, teal, light grey, grey); markers and counter as usual. A newly pressed A goes on to the next room, only from 400 frames after entering the room shown; each entry logs `room f=<frame> v=<room>`. In the last room A does nothing.
 - `load=N` (1..100000): every frame N thousand rounds of plain arithmetic (xorshift, the result kept so the compiler cannot drop it).
+- `flip=K` (1..1000000, with `draw=3d`): the top scene (triangle and counter) changes only every K frames and a counter on the bottom screen every 2K; all draw calls are still made every frame.
 - `fast=1`: `osSetSpeedupEnable(true)` at start.
 
 Console limits and times (phase 54; each measures once, at boot, and leaves 32-bit words in memory that the log line `words name=<name> addr=0x... n=<count>` points at; word 0 is 0x600D0054 when complete; the word lists are the enums of `source/limits.c` and `source/times.c`):

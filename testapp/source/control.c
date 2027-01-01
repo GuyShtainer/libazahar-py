@@ -263,6 +263,9 @@ static int apply_line(const char *line, uint32_t n, laz_control *ctl)
     if (key_is(line, klen, "load")) {
         return parse_number(val, vlen, 1, 100000u, &ctl->load);
     }
+    if (key_is(line, klen, "flip")) {
+        return parse_number(val, vlen, 1, 1000000u, &ctl->flip);
+    }
     if (key_is(line, klen, "fast")) {
         return parse_number(val, vlen, 1, 1, &ctl->fast);
     }
@@ -383,7 +386,7 @@ uint32_t control_hooks(const laz_control *ctl, char *buf, uint32_t cap)
                  {ctl->misses, "misses"}, {ctl->kbds, "kbds"},
                  {ctl->hot, "hot"}, {ctl->cmdwords, "cmdwords"},
                  {ctl->scroll, "scroll"}, {ctl->align_at, "align"},
-                 {ctl->ask, "ask"}};
+                 {ctl->ask, "ask"}, {ctl->flip, "flip"}};
     uint32_t len = 0;
     for (uint32_t i = 0; i < sizeof(hooks) / sizeof(hooks[0]); i++) {
         if (!hooks[i].on) {

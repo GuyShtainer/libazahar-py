@@ -14,7 +14,7 @@ void scene3d_begin(void);
 // citro3d's VBlank counter (our `v` in 3D mode).
 uint32_t scene3d_vblank(void);
 // Draw the triangle (and the quads of cube=1 and view=1), then the markers on both screens and the counter on the top one.
-void scene3d_draw(uint32_t frame);
+void scene3d_draw(uint32_t frame, uint32_t flip);
 void scene3d_end(void);
 void scene3d_exit(void);
 

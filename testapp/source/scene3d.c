@@ -112,11 +112,11 @@ void scene3d_end(void)
 }
 
 // The flat-coloured triangle: bind our own state each frame, because citro2d rebinds its own.
-static void draw_triangle(uint32_t frame)
+static void draw_triangle(uint32_t frame, uint32_t shown)
 {
     assert(g_vbo != NULL && g_uloc_projection >= 0);
     vertex *tri = g_vbo + (frame % LAZ_VBO_COUNT) * LAZ_TRI_VERTS;
-    const float angle = (float)(frame % 3600u) * 0.05f;
+    const float angle = (float)(shown % 3600u) * 0.05f;
     for (int i = 0; i < LAZ_TRI_VERTS; i++) {
         const float a = angle + (float)i * 2.0943951f;
         tri[i].x = 200.0f + 70.0f * cosf(a);
@@ -172,8 +172,10 @@ static void draw_counter_c2d(uint32_t value)
     }
 }
 
-void scene3d_draw(uint32_t frame)
+// flip=K (0 = off): the top scene stands K frames, the bottom screen's counter 2K; every draw call is still made.
+void scene3d_draw(uint32_t frame, uint32_t flip)
 {
+    const uint32_t shown = flip != 0 ? frame / flip : frame;
     assert(g_top != NULL && g_bottom != NULL);
     const u32 bg = rgb32(LAZ_BG_RGB);
     C2D_TargetClear(g_top, bg);
@@ -183,7 +185,7 @@ void scene3d_draw(uint32_t frame)
         C3D_FrameDrawOn(g_top_right);  // marks the target for this frame's transfer
     }
     C3D_FrameDrawOn(g_top);
-    draw_triangle(frame);
+    draw_triangle(frame, shown);
     if (g_cube_on) {
         cube_draw(&g_projection);
     }
@@ -194,9 +196,12 @@ void scene3d_draw(uint32_t frame)
     C2D_SceneBegin(g_top);
     uploads_draw(frame);  // nothing without uploads=N; under the markers and the counter
     draw_markers_c2d(1);
-    draw_counter_c2d(frame);
+    draw_counter_c2d(shown);
     C2D_SceneBegin(g_bottom);
     draw_markers_c2d(0);
+    if (flip != 0) {
+        draw_counter_c2d(frame / (2u * flip));
+    }
     C2D_Flush();
 }
 

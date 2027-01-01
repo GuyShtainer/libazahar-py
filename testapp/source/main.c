@@ -507,7 +507,7 @@ static void main_loop(void)
         hooks_fault(f);
         leave = run_events(f, v);
         if (mode3d) {
-            scene3d_draw(f);
+            scene3d_draw(f, g_ctl.flip);
             scene3d_end();
             if (g_ctl.mix == f) {
                 mix_frame();
