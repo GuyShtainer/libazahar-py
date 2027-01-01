@@ -1,22 +1,22 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 08:37 (main loop). 1.19.0 is public; main on GitHub is eccd3d9d. The history was tidied before the release. Phase 63 and the worn pad are merged here and tested. Guy sleeps since 01:50: night rules (ask nothing) until his good morning. About 02:25 he approved the next features in advance (laz-6300).
+As of: 2027-01-01 08:38 (main loop). 1.19.0 is public; main on GitHub is eccd3d9d. 1.20.0 (laz-6100) is being released again from its cleaned history. 1.21.0 (laz-6300 and the worn pad) is tested and follows it; the next core (laz-6200) is tested and follows that. Guy's night flag is from 01:50: night rules (ask nothing) until his good morning. About 02:25 he approved the next features in advance (laz-6300).
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder. A lane that starts, ends or merges changes this file in the same step.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-6100: release 1.20.0, GitHub's builds of 599c72cb (run ids in runs/p61/rel/ci.ids), then after-push.sh | .claude/worktrees/rel61, branch release-1.20.0-2 | main | runs/p61/rel/after-push.run says "all done" |
+| laz-6100: GitHub's builds of 599c72cb (run ids in runs/p61/rel/ci.ids), then the staging, by after-push.sh (started 08:38) | .claude/worktrees/rel61, branch release-1.20.0-2 | main | runs/p61/rel/after-push.run ends with "all done" or a STOP line |
 
 ## Next steps, in order
-1. laz-6200: built, reviewed and tested (0 failed); nothing to do until 1.21.0 is cut. **64-w does not go into 54-int before that**: it brings ABI 19 and lazpy.16 into a tree that ships lazpy.15. The cores to ship: runs/p64/K2/cores (not runs/p64/K/cores). What its release must change: runs/p64/W/report-W.md, "Open".
-2. laz-6300 with laz-6100 (the worn pad): release 1.21.0 from 54-int, after 1.20.0 is public. Every test is done. Draft notes: runs/p63/rel/v1.21.0.md (one TODO(result) line is open). Before any push: step 3, last line. Do not shift lines in runs/p63/phase-63.md, the briefs cite them.
-3. laz-6100, release 1.20.0, all from runs/p61/rel (order of steps: REPORT.md section 4):
-   - **The history was tidied before the release. The cure: runs/p61/rel/clean-copy-release-1.20.0, tip 60bd6805, same code and files, clean-scan 0.
-   - Done with Guy's permission: the cleaned history is pushed as release-1.20.0-2 (599c72cb), old state in runs/p61/rel/ (the old state folder).
-   - Running: `ci-start.sh`, `after-push.sh`. Then, the three text commits again (3843e4b5, 61d59e38, 60bd6805), `pre.sh`, `push.sh p2`, `installs.sh`, `ci-gate.sh`, a new audit, word-publish, `release-all.sh`, `after-public.sh`, `gh-install.sh`, `published.py '- <installs line>'`. `push.sh p3` also deletes the branch on GitHub: only with Guy's yes.
-   - 54-int and 61-w2 have the same history to tidy: `clean-run.sh <branch>` when their lanes have ended, before any push.
+1. laz-6100, release 1.20.0, all from runs/p61/rel (order: REPORT.md section 4). The branch is release-1.20.0-2; never publish an older commit (runs/p61/audit-1.md, B1).
+   - after-push.sh will stop at pre.sh, because the texts still hold TODO(result) lines. Put back in rel61 the three text commits 3843e4b5, 61d59e38 and 60bd6805 (`git cherry-pick`; they say what passed on the OLD files, so they must be true again before anything is public), then `pre.sh`, `push.sh p2`.
+   - Then side by side: `installs.sh` (Mac and PC), `ci-gate.sh`, and a new audit (agent release-legal-audit, opus; brief: the one of runs/p61/audit-1.md, with "what changed" added; it writes audit.ok).
+   - All passed: word-publish (his standing word, no question), `release-all.sh`, `after-public.sh`, `gh-install.sh`, `published.py '- <installs line>'`. `push.sh p3` also deletes the branch on GitHub: only with Guy's yes.
+   - A gate that fails stops the release; its old results are in runs/p61/rel/ (the old state folder).
+2. laz-6300 with laz-6100 (the worn pad): release 1.21.0 from 54-int, after 1.20.0 is public. Every test is done. Draft notes: runs/p63/rel/v1.21.0.md (one TODO(result) line is open). 54-int and 61-w2 have the same history to tidy as an older commit did: run `runs/p61/rel/clean-run.sh <branch>` before the first push. Do not shift lines in runs/p63/phase-63.md, the briefs cite them.
+3. laz-6200: built, reviewed and tested (whole suite 0 failed), branch 64-w, tip e7ad1a11. **It does not go into 54-int before 1.21.0 is cut**: it brings ABI 19 and lazpy.16 into a tree that ships lazpy.15. The cores to ship: runs/p64/K2/cores (not runs/p64/K/cores). What its release must change: runs/p64/W/report-W.md, "Open".
 4. laz-5600, consoles: Guy said yes at 20:16 to installing the measuring app on n2 (New) and o1 (Old). n2 can be had: write to the session using the consoles, it frees the lock; o1 works again (at the HOME Menu). Start only after that session writes that Guy is at the Mac and its own app on n2 is done: then ask for measure2, one question at a time, n2 first. The tool calls: n3ds_manifest_accept, then n3ds_title_install (the first install asks once more). Then, per console: live view first, install, run, copy 3ds/measure2/ to runs/p56/measured2/, tell that session and name the app in front. Read first: runs/p56/measured2/RULES.md (limits) and runs/p56/measure2/report.md (n2: -mvd then -nosvc; o1: plain then -nosvc, never -mvd).
 5. laz-4300, once Guy writes "accounts done": pypi.yml with ref v1.16.0 to TestPyPI, an install from there on the Mac and the PC, then PyPI (Guy presses Approve). Compare each upload with runs/p43/v1.16.0/src/dist.
 6. laz-500: the project was 26.88 GB at 00:20, the limit is 30. If more room is needed: the old release folders of runs/p51, p53, p54 (1.8 GB) must first be compared with the GitHub releases ("Round 2" of runs/p60/report-clean.md). The branch 58-v alone holds tests/host/pixels/v_*: keep it. Ended, merged and to be cleared through ClearCache: worktrees 61-k2, 63-w, and 64-k and 64-l (joined in 64-w); runs/p63/sim (252 MB).

@@ -1299,3 +1299,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2027-01-01	as-built review of the next core and its library parts	phase-64	a42752b33c77eb83c	opus	review	process	06:52	07:02	0.17	agent duration
 2027-01-01	the call-stop fault in the next core, three builds	phase-64	a425325afc3fc30c6	sonnet	build	build	07:03	07:46	0.72	agent duration
 2027-01-01	the whole suite on the next core	phase-64	main	opus	measure	process	07:47	08:04	0.29	runs/p64/joined.run
+2027-01-01	release 1.20.0 from the cleaned history: push, builds started, records	phase-61	main	opus	main	process	08:37	08:39	0.03	main loop, date
