@@ -29,6 +29,7 @@ Protocol 17: the ``answer:TEXT``, ``keyboard`` and ``sd-fault`` keys of ``set``,
 ``cont`` and ``step`` of the ``past`` op (16 is taken).
 Protocol 18: the ``path`` step and the ``smooth`` op.
 Protocol 19: the ``thumb`` op.
+Protocol 20: the ``var`` and ``wait_until`` ops.
 """
 from __future__ import annotations
 
