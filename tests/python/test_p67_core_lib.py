@@ -58,16 +58,56 @@ def test_told_again_only_after_it_has_run() -> None:
     assert _looks(*[first] * 5, *[second] * 5) == [(4, 0), (9, 150)]
 
 
-def test_the_holder_is_the_weakest_strong_enough_thread_that_wants_the_core() -> None:
+def test_the_holder_is_the_weakest_strong_enough_thread_that_gets_time() -> None:
     def thread(tid: int, priority: int, status: int = READY, core: int = 0, current: bool = False) -> Any:
         return SimpleNamespace(tid=tid, priority=priority, status=status, core=core, is_current=current)
 
     starved = thread(1, 48)
     woken, hog = thread(3, 26, RUNNING, current=True), thread(4, 47)
     others = [thread(5, 60), thread(6, 30, WAITING), thread(7, 40, core=1)]
-    assert _starved._holder([starved, woken, hog, *others], starved) is hog
-    assert _starved._holder([starved, woken, *others], starved) is woken
-    assert _starved._holder([starved, *others], starved) is None
+    assert _starved._holder([starved, woken, hog, *others], starved, {4}) is hog
+    assert _starved._holder([starved, woken, *others], starved, set()) is woken
+    assert _starved._holder([starved, *others], starved, set()) is None
+
+
+class _Threads:
+    """As much of an Emulator as the watch uses. A thread is ``tid: (priority, status, its tick moves)``."""
+
+    def __init__(self, made: dict) -> None:
+        self.frame_total, self._made = 0, made
+
+    def threads(self) -> List[Any]:
+        return [SimpleNamespace(tid=tid, pid=5, core=0, priority=priority, status=status, pc=0x100000 + tid,
+                                is_current=status == RUNNING)
+                for tid, (priority, status, _) in self._made.items()]
+
+    def _thread_runs(self) -> List[Tuple[int, int, int]]:
+        return [(tid, MAY, self.frame_total if moves else 7) for tid, (_, _, moves) in self._made.items()]
+
+    def _code_map(self) -> None:
+        return None
+
+
+def _watched(made: dict) -> dict:
+    """``{starved tid: the tid named as holder}`` after four looks."""
+    emu = _Threads(made)
+    watcher = _starved._Watcher(emu, 1.0)
+    for frame in (30, 60, 90, 120):
+        emu.frame_total = frame
+        watcher.at_cut(frame, False)
+    for found in watcher.found:
+        assert ("held by no thread seen" in _starved.warning(found)) == (found.running_tid is None)
+    return {found.tid: found.running_tid for found in watcher.found}
+
+
+@pytest.mark.parametrize("worker", (49, 48), ids=("weaker", "equal"))
+@pytest.mark.parametrize("loop", ((24, RUNNING, False), (24, READY, True)), ids=("running", "ran since the look"))
+def test_a_second_starved_thread_is_not_named_as_holder(worker: int, loop: tuple) -> None:
+    assert _watched({1: (48, READY, False), 2: (worker, READY, False), 3: loop}) == {1: 3, 2: 3}
+
+
+def test_with_no_thread_seen_to_run_nobody_is_named() -> None:
+    assert _watched({1: (48, READY, False), 2: (48, READY, False), 3: (24, WAITING, True)}) == {1: None, 2: None}
 
 
 def test_a_thread_that_is_gone_is_forgotten() -> None:

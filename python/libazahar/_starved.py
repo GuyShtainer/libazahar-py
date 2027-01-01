@@ -4,7 +4,7 @@ Every 30 frames it looks at the threads. The rule is :func:`judge`: a pure funct
 from __future__ import annotations
 
 import operator
-from typing import TYPE_CHECKING, Any, Dict, Iterable, List, NamedTuple, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Iterable, List, NamedTuple, Optional, Set, Tuple
 
 from . import _abi, _split
 from .errors import ArgumentError
@@ -26,7 +26,7 @@ _CODE_TOP = 0x08000000                          # a program's code lies below (a
 class Starved(NamedTuple):
     """One thread that was ready and got no time: for ``seconds`` of the emulated console, from frame ``first_frame``
     on, seen at ``pc`` in ``function``. ``running_tid`` is the thread that held its core, in
-    ``running_function`` (both None when no thread as strong wanted the core at that look)."""
+    ``running_function`` (both None when no thread as strong ran at the look or had run since the look before)."""
 
     tid: int
     core: int
@@ -103,12 +103,14 @@ def _name_of(code: Any, pc: int) -> str:
     return _function(code, pc) or f"0x{pc:08x}"
 
 
-def _holder(threads: Any, starved: Any) -> Any:
+def _holder(threads: Any, starved: Any, moved: Set[int]) -> Any:
     """The thread that keeps ``starved`` off its core, or None. A look is at the end of a frame, where a strong thread
     of the system has often just woken for a moment; so it is not the one running now, but the weakest of those on the
-    core that want it and are at least as strong."""
+    core that get time and are at least as strong: running, or ready with a tick in ``moved`` (it ran since the look
+    before). A thread that is only ready is starved itself and holds nothing."""
     wanting = [t for t in threads if t.core == starved.core and t.tid != starved.tid
-               and t.status in (_RUNNING, _READY) and t.priority <= starved.priority]
+               and (t.status == _RUNNING or t.status == _READY and t.tid in moved)
+               and t.priority <= starved.priority]
     return max(wanting, key=lambda t: (t.priority, t.is_current), default=None)
 
 
@@ -129,6 +131,7 @@ class _Watcher(_split.Cutter):
         self.found: List[Starved] = []
         self._emu, self._seconds = emu, seconds
         self._seen: Dict[int, Seen] = {}
+        self._ticks: Dict[int, int] = {}            # of every thread at the look before
         self._pid: Optional[int] = None
         self._start = emu.frame_total
 
@@ -140,6 +143,8 @@ class _Watcher(_split.Cutter):
             return
         threads = self._emu.threads()
         runs = {tid: (flags, tick) for tid, flags, tick in self._emu._thread_runs()}
+        moved = {tid for tid, (_, tick) in runs.items() if self._ticks.get(tid, tick) != tick}
+        self._ticks = {tid: tick for tid, (_, tick) in runs.items()}
         code = self._emu._code_map()
         if self._pid is None:
             self._pid = _app_pid(code, threads)
@@ -148,7 +153,7 @@ class _Watcher(_split.Cutter):
         by_tid = {t.tid: t for t in mine}
         for tid, waited, first in judge(self._seen, rows, self._seconds):
             thread = by_tid[tid]
-            running = _holder(threads, thread)
+            running = _holder(threads, thread, moved)
             self.found.append(Starved(
                 tid, thread.core, thread.priority, waited, first, thread.pc, _name_of(code, thread.pc),
                 None if running is None else running.tid,
@@ -157,6 +162,7 @@ class _Watcher(_split.Cutter):
     def changed(self, kind: str, args: tuple) -> None:
         if kind in ("load", "raw_load", "reset"):       # another past: the ticks of the looks before say nothing
             self._seen.clear()
+            self._ticks.clear()
             self._pid = None
             self._start = self._emu.frame_total
 
