@@ -1,0 +1,28 @@
+---
+id: laz-6300
+title: lazpy
+order: 6300
+kind: phase
+page: The next new features, chosen and planned on your word of New Year's night
+hours: phase-63
+---
+# The next features: choose, plan, build
+
+## What it is
+Guy on 2027-01-01, about 02:25: "preplan the next features you can add. i approve right away. good night!"
+One opus plan: a short roadmap of the features most worth adding, in order, and the full plan of the first phase. One opus
+review, the revision, then it is built without asking again. It comes after 1.20.0 and the pad release (laz-6100).
+
+## Exit gate
+The roadmap and the first phase's plan are reviewed and revised; the phase then sets its own gate for the build.
+
+## Evidence
+- 2027-01-01 02:25 Guy's word written down; planner brief `runs/p63/briefs/P.md` (writes `runs/p63/roadmap-7.md` and `runs/p63/phase-63.md`).
+
+## Pointers
+- Plan section: `runs/p63/phase-63.md` until the revision moves into docs/plans/
+- Review: none yet
+
+## Lessons and notes
+- His approval covers planning and building these features. It does not cover deletes, legal decisions, accounts or steps on
+  the consoles; publishing a release follows his standing word once every gate passes.
