@@ -1,7 +1,7 @@
 # Phase 63: variables by name, waiting for a condition, and pytest (laz-6300)
 Plan by the planner (opus), 2027-01-01, revised the same night after `review-63.md` (section 10). Library only: no new core, no host change, no new file on the release page
 for the test app. `P/` = `python/libazahar/`, `T/` = `tests/python/`. Marks: [M] measured or counted, [C] read in code, [I] inferred. Code places are of branch `61-w2` (live
-protocol 19) at `7fd51568`; lanes V and PX start from `54-int`.
+protocol 19) at `an earlier commit`; lanes V and PX start from `54-int`.
 ## 1. What a user gets
 ```python
 emu.vars["g_ctl.rooms"]                     # 3: a number, by its C name and field
