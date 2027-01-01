@@ -3665,7 +3665,7 @@ folder `python -m libazahar fetch` fills (section 1), and brings both option pro
 | `LAZ_PNG_LEVEL` | PNG compression, 0 to 9 (a bad value gives 1) | 1 | host |
 | `LAZ_LOG_LEVEL` | `host.log` threshold: `debug`, `info`, `warn`, `error` (or 0 to 3) | `info` | host |
 | `LAZ_LOG_RUNS` | `0`: no `batch frames=` line for a batch that ran all its frames, one sum line at close (section 7). `Emulator(log_runs=True or False)` wins over it. `LAZ_LOG_LEVEL=warn` hides the sum line too, and a worker that is killed or crashes writes none | unset: a line for every batch | host |
-| `LAZ_ANY_CORE` | `1` accepts any core version | unset: only the stock core (`2126.2`, or `219d743` as Azahar's Windows build names it) and our core (`2126.2-lazpy.1` to `2126.2-lazpy.15`; this release's is `lazpy.15`) | host |
+| `LAZ_ANY_CORE` | `1` accepts any core version | unset: only the stock core (`2126.2`, or `219d743` as Azahar's Windows build names it) and our core (`2126.2-lazpy.1` to `2126.2-lazpy.16`; this release's is `lazpy.16`) | host |
 | `MVK_CONFIG_LOG_LEVEL` | MoltenVK's log level | 1 | host |
 | `LAZ_STATE_ANY_APP` | `1` loads a state made with another build of the app | unset | host |
 
