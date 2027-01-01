@@ -1,19 +1,19 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 04:06 (main loop). 1.19.0 is public; main on GitHub is eccd3d9d. The history was tidied before the release. Guy sleeps since 01:50: night rules (ask nothing) until his good morning. About 02:25 he approved the next features in advance (laz-6300).
+As of: 2027-01-01 04:48 (main loop). 1.19.0 is public; main on GitHub is eccd3d9d. The history was tidied before the release. Guy sleeps since 01:50: night rules (ask nothing) until his good morning. About 02:25 he approved the next features in advance (laz-6300).
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder. A lane that starts, ends or merges changes this file in the same step.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-6100, second release: the 18 wireless and old-core tests the full run could not do (runs/p61/joined2.sh) | .claude/worktrees/61-k2, branch 61-w2, tip 4e9190be; log runs/p61/joined/slow2.log | main, job bhtb0hm5g | it prints JOINED2 rc |
-| laz-6200, lane K: core lazpy.16, host, test app; step 0 first (brief runs/p64/briefs/K.md) | .claude/worktrees/64-k, branch 64-k | a870d6beb8facf717 | runs/p64/K/report-K.md is written and it hands back |
+| laz-6300: fix round after the review, two fast tests more, then the whole suite once (brief runs/p63/briefs/F3.md) | .claude/worktrees/63-w, branch 63-w; logs runs/p63/joined/ | ac148c7bc55294c48 | the full run has ended and it hands back (section "Fix round" in runs/p63/W/report-W.md) |
+| laz-6200, lane K: core lazpy.16, host, test app; at its speed rounds since 04:30 (brief runs/p64/briefs/K.md) | .claude/worktrees/64-k, branch 64-k, work not committed yet | a870d6beb8facf717 | runs/p64/K/report-K.md is written and it hands back |
 
 ## Next steps, in order
-1. laz-6100, second release (the worn pad), branch 61-w2, tip 4e9190be, worktree 61-k2, 54-int joined at 4a1faaf0: everything passed but 18 tests that lacked files; when joined2.sh ends with rc 0, merge 61-w2 into 54-int. Otherwise read its log, cure, and run only what failed. Do not change files in 61-k2 while it runs. Nothing of it goes into 1.20.0.
-2. laz-6300, lane W (sonnet, brief runs/p63/briefs/W.md: waiting, live commands, guide, protocol 20; worktree 63-w, to be made from 54-int): starts when step 1 is merged, because it shares 9 files with 61-w2. The guide's text for it: runs/p63/V/report-V.md section 6 and runs/p63/PX/report-PX.md. Do not shift lines in runs/p63/phase-63.md, the briefs cite them.
-3. laz-6200 (docs/plans/phase-64.md, core lazpy.16): K runs; L is done (branch 64-l, tip c888df2d, report runs/p64/L/report-L.md with two notes for lane W). **Do not join K or L into 54-int before phase 63 is joined and its release cut**: they bring ABI 19 and the lazpy.16 pin into a tree that ships lazpy.15. Lane W (runs/p64/briefs/W.md, worktree 64-w) starts after phase 63, K and L are joined; name the core for it.
+1. laz-6300: when the fix round has handed back with a full run of 0 failures: merge 63-w into 54-int (the merged code must equal the tested tip: an empty `git diff --cached 63-w -- python tests tools docs/USING.md`). No blocker was found, so no re-check. A missing file is not a failure: put it there and run only those tests. Do not shift lines in runs/p63/phase-63.md, the briefs cite them.
+2. laz-6200 (docs/plans/phase-64.md, core lazpy.16): K runs; L is done (branch 64-l, tip c888df2d, report runs/p64/L/report-L.md with two notes for lane W). **Do not join K or L into 54-int before phase 63 is joined and its release cut**: they bring ABI 19 and the lazpy.16 pin into a tree that ships lazpy.15. Lane W (runs/p64/briefs/W.md, worktree 64-w) starts after phase 63, K and L are joined; name the core for it.
+3. laz-6100, the worn pad: merged into 54-int as 212136dd, whole suite passed. It ships together with phase 63 in the first release cut from 54-int, after 1.20.0 is public.
 4. laz-6100, release 1.20.0, all from runs/p61/rel (order of steps: REPORT.md section 4):
    - **The history was tidied before the release. The cure: runs/p61/rel/clean-copy-release-1.20.0, tip 60bd6805, same code and files, clean-scan 0.
    - The command refused by the automatic check at 02:55 did this: put the old state files of runs/p61/rel and runs/release/v1.20.0 into runs/p61/rel/ (the old state folder), BRANCH=release-1.20.0-2 in vars.sh, a clean-scan gate in push.sh, a new word-push, rel61 on the new branch at 599c72cb (Version 1.20.0), `push.sh p1`. Do all other work first, then repeat that one call once as the last of the turn; do not do it another way.
@@ -21,14 +21,14 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
    - 54-int and 61-w2 have the same history to tidy: `clean-run.sh <branch>` when their lanes have ended, before any push.
 5. laz-5600, consoles: Guy said yes at 20:16 to installing the measuring app on n2 (New) and o1 (Old). n2 can be had: write to the session using the consoles, it frees the lock; o1 works again (at the HOME Menu). Start only after that session writes that Guy is at the Mac and its own app on n2 is done: then ask for measure2, one question at a time, n2 first. The tool calls: n3ds_manifest_accept, then n3ds_title_install (the first install asks once more). Then, per console: live view first, install, run, copy 3ds/measure2/ to runs/p56/measured2/, tell that session and name the app in front. Read first: runs/p56/measured2/RULES.md (limits) and runs/p56/measure2/report.md (n2: -mvd then -nosvc; o1: plain then -nosvc, never -mvd).
 6. laz-4300, once Guy writes "accounts done": pypi.yml with ref v1.16.0 to TestPyPI, an install from there on the Mac and the PC, then PyPI (Guy presses Approve). Compare each upload with runs/p43/v1.16.0/src/dist.
-7. laz-500: the project was 26.88 GB at 00:20, the limit is 30. If more room is needed: the old release folders of runs/p51, p53, p54 (1.8 GB) must first be compared with the GitHub releases ("Round 2" of runs/p60/report-clean.md). The branch 58-v alone holds tests/host/pixels/v_*: keep it.
+7. laz-500: the project was 26.88 GB at 00:20, the limit is 30. If more room is needed: the old release folders of runs/p51, p53, p54 (1.8 GB) must first be compared with the GitHub releases ("Round 2" of runs/p60/report-clean.md). The branch 58-v alone holds tests/host/pixels/v_*: keep it. Ended and to be cleared through ClearCache: worktrees 61-k2 and (after its merge) 63-w, runs/p63/sim (252 MB).
 
 ## Waiting on Guy (only what blocks a step above)
 - (night) 1.20.0: push its cleaned history as the new branch release-1.20.0-2 on GitHub and go on with the release from there? Nothing is forced or deleted. Holds back step 4.
 - (night) The history was tidied before the release.
 - The measuring app measure2: his yes at the guard window for n2 and for o1. The guard is in unattended mode, which asks nothing, so that mode is off for the sitting. Give him checked steps (skill RealSteps). Holds back only step 5.
 - PyPI and TestPyPI: his two accounts with a pending publisher each (steps given in the chat 2026-12-30; plan docs/plans/phase-43.md section 4). Holds back only step 6.
-- Blocks nothing: progress page not republished since 2027-01-01 02:59 (the publish at 03:30 was not approved; docs/progress.html is current). Try once at the next /progress.
+- (night) Blocks nothing: progress page not republished since 2027-01-01 02:59. At 03:30 and 04:32 the publish was refused: each one needs its own approval, which only he can give. docs/progress.html is current. Do not try again before his good morning.
 - The history was tidied before the release.
 
 ## Pointers
