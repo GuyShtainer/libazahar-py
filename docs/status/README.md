@@ -1,5 +1,5 @@
 ---
-asof: 2027-01-01 02:25
+asof: 2027-01-01 02:46
 ---
 # libazahar-py status: read this first
 
@@ -12,9 +12,9 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 
 ## Next
 - Measure the values still missing on the real consoles: the program is ready and Guy allowed installing it; it waits until the consoles are free and he accepts it at the console window (laz-5600).
-- The next release, 1.20.0 (laz-6100), asked for by one of our 3DS ports: a stick that follows a path, and a number for how even a scrolling picture moves. It is built, reviewed and merged. All Mac tests passed and the release files are made; fresh installs on the Mac and the PC, GitHub's Linux and Windows tests and the legal check are what is left before it goes public.
+- The next release, 1.20.0 (laz-6100), asked for by one of our 3DS ports: a stick that follows a path, and a number for how even a scrolling picture moves. The Mac tests and the fresh installs on the Mac and the PC passed; GitHub's Linux and Windows tests of the last commit and the legal check are running. It goes public when both pass.
 - The release after it (also laz-6100): a stick that behaves like a real, slightly worn pad, and playing back a stick recording from a console. The code is written and tested on its own; it is being connected to the emulator now.
-- More new features: Guy approved them in advance on 2027-01-01; they are being chosen and planned now, then reviewed and built (laz-6300).
+- The features after that, approved by Guy in advance on 2027-01-01 (laz-6300): read an app's variables by their C name, wait until a variable or the picture is as wanted, and a helper for pytest. Planned and reviewed; the first two parts are being built. Then, with a new core: stop at badly aligned 64-bit atomics, which stop a real console, and at a chosen system call (laz-6200).
 - pip install from PyPI: legally checked and allowed by Guy; needs his two accounts (laz-4300).
 
 ## Features
