@@ -44,6 +44,7 @@ from .emulator import Emulator, sd_folder
 from .results import Place
 from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostError, HostTimeout, KeyboardError, LibAzaharError,
                      NeedsLazpyCore, SlotTimeout, StateError, newest_shots)
+from ._thumb import Thumb
 from .inputs import Buttons, Circle, CStick, Held, Motion, Touch, fold, _TouchUp
 from ._client import tail_lines
 from ._wav import write_wav
@@ -284,6 +285,8 @@ class Holder:
         self.fault_on = False
         self.core = ""
         self.held = Held()
+        self.thumbed = False                                # a thumb has been on: the recipe follows what was SENT
+        self.thumb_name: Optional[str] = None
         self.have_frame = False
         self.stale = False
         self.at_entry = True                                # no frame has run since the program started
@@ -513,11 +516,20 @@ class Holder:
                              f"words (1..{_abi.AZH_WATCH_MAX_WORDS}), and this entry is {entry['len']} bytes")
         return lines
 
+    def _record_sent(self) -> None:
+        """With a thumb the recipe holds what the emulator sent, not what was asked: take in its log."""
+        log = getattr(self.emu, "_sent_log", None)
+        if log and self.recipe is not None:
+            for frame, held in log:
+                self.recipe.record(frame - self.recipe.base, held)
+            log.clear()
+
     def _new_segment(self, base: int, state: Optional[str], first: bool = False, reset_sd: Optional[Path] = None,
                      upto: int = sys.maxsize, cold: bool = False) -> None:
         """Start the next recipe file. ``reset_sd`` is the SD snapshot a reset took (D4): the segment replays as a boot
         from that SD, so its ``# reset-sd:`` line makes ``live recipe`` pass it as ``--sd-seed``. The values and freezes
         in force at frame ``upto`` of the old segment are written into the new one."""
+        self._record_sent()
         if self.recipe is not None and not self._flush_recipe():
             self.recipe_incomplete.append(self.segment)      # the old file lacks entries for good: replies and the end record say which
         # the small controls and freezes stay over a load and a reset; the lid does not
@@ -569,7 +581,8 @@ class Holder:
                   "gyro_x gyro_y gyro_z]]"]
         self.recipe = Recipe(self.dir / f"recipe-{self.segment}.txt", header, base)
         if not first:
-            self.recipe.record(1, self.held, force=True)
+            sent = getattr(self.emu, "_sent", None)
+            self.recipe.record(1, self.held if sent is None else sent, force=True)
         for pair in [*kept, *self._kept_in_the_emulator()]:
             self.recipe.comment(f"set-at: 1 {pair}")
         if first:
@@ -855,14 +868,19 @@ class Holder:
                         close_app=self._close_app, net=self._set_net_op, keyboard=self._keyboard_asked)
         handlers.update(set=self._set, record=self._record, smooth=self._smooth, backtrace=self._backtrace, back=self._back, past=self._past,
                         textures=self._textures, depth=self._depth, stems=self._stems,
-                        calls=self._calls_op, draws=self._draws_op)
+                        calls=self._calls_op, draws=self._draws_op, thumb=self._thumb)
         if op not in handlers:
             raise ArgumentError(f"unknown op {op!r}")
         if self.dead is not None and op not in KEPT_OPS and not (op == "past" and self.session.get("past")
                                                                 and not self.emu.closed):
             return {"ok": False, "exit_code": 13, "op": op, "session": self.name, "error": {
                 "class": "StateError", "message": f"the program has ended ({self.dead}): use reboot, load-state or stop"}}
-        return handlers[op](args)
+        try:
+            return handlers[op](args)
+        finally:
+            if self.thumbed:                                # releases sent by set_input, and runs of other ops
+                self._record_sent()
+                self._flush_recipe()
 
     # ---- ops ----
     def _rename_pair(self, top: Path, bottom: Path, total: int, prefix: str, right: Optional[Path] = None) -> Dict[str, Any]:
@@ -1209,12 +1227,20 @@ class Holder:
             self.recipe.comment(f"rewind point drain frames {first}..{end} not exact")
         records, _ = fold(list(comp.items), max(comp.frames, 1), held_before, home=bool(self.session.get("home"))) if comp.items else (array("i"), None)
         step = _abi.AZH_INPUT_INTS
+        bent = getattr(self.emu, "thumb", None) is not None     # then the recipe is what was sent, not these
+        if bent:
+            lost, self.emu._unfolded = self.emu._unfolded, None
+            if lost is not None:                            # the batch raised: its first frames ran all the same
+                self.emu._log_sent(lost[0], lost[1], self.recipe.base + start_s + frames + opened - lost[1])
+            self._record_sent()
+            records = array("i")
         for index in range(0, len(records), step):
             frame = records[index]
             if frame <= frames + opened:
                 self.recipe.record(at(frame), Held(*records[index + 1:index + step]))
         if frames == comp.frames and comp.trailing:
-            self.recipe.record(at(frames + 1), comp.held_after)
+            if not bent:                                    # with a thumb the release is recorded when it is sent
+                self.recipe.record(at(frames + 1), comp.held_after)
             self.releases.append((start_s + 1, at(frames), last, comp.trailing, comp.held_after))
         self._flush_recipe()
 
@@ -1556,6 +1582,31 @@ class Holder:
             if check.answer != "pass":
                 reply.update(ok=False, exit_code=1)
         return reply
+
+    def _thumb(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live thumb``: put a :class:`Thumb` on (``thumb``: its fields) or take it off (``off``)."""
+        self._refuse_while_stopped()
+        self._flush_pending()
+        self._record_sent()
+        if args.get("off"):
+            if self.emu.thumb is not None:
+                self.emu.thumb = None                       # sends the asked state again
+                self.recipe.record(self._session_frame() + 1, self.emu._held)
+                self._flush_recipe()
+            self.thumb_name = None
+        else:
+            fields = dict(args.get("thumb") or {})
+            if fields.get("cstick") is not None:
+                fields["cstick"] = Thumb(**fields["cstick"])
+            if self.emu._sent_log is None:
+                self.emu._sent_log = []
+            self.emu.thumb = Thumb(**fields)
+            self.thumbed, self.thumb_name = True, args.get("name")
+        return self._debug_reply("thumb", thumb=self._thumb_status())
+
+    def _thumb_status(self) -> Optional[Dict[str, Any]]:
+        thumb = getattr(self.emu, "thumb", None)
+        return None if thumb is None else {"name": self.thumb_name, **dataclasses.asdict(thumb)}
 
     def _finish_recording(self) -> Dict[str, Any]:
         """Stop the film, if there is one, and name its files."""
@@ -2044,8 +2095,10 @@ class Holder:
         self.recipe.last = self.recipe._previous()
         self._guest_moved()
         self._show_pictures(self.recipe.comments())
-        self.held = self.recipe.last or Held()
+        self.held = self.emu._held if self.thumbed else self.recipe.last or Held()
         self.pending = []
+        if self.thumbed:
+            self.recipe.record(frame + 1, self.emu._core_held())
         releases, self.releases = [r for r in self.releases if r[0] <= frame and r[1] <= frame], []
         for first, run_end, last, trailing, held_after in releases:
             self.releases.append((first, run_end, min(last, frame), trailing, held_after))
@@ -2056,7 +2109,8 @@ class Holder:
                     for item in trailing:
                         self.emu.set_input(**_item_kwargs(item))
                 self.held = held_after
-                self.recipe.record(frame + 1, held_after)
+                if getattr(self.emu, "thumb", None) is None:
+                    self.recipe.record(frame + 1, held_after)
         self._flush_recipe()
         reply = self._debug_reply(op, frame=frame, segment=self.segment, frame_total=self.emu.frame_total,
                                   stale=True, shots=[])
@@ -2120,7 +2174,7 @@ class Holder:
                 reply["stop"] = self._named(dict(self.stopped))
                 self.held = self.emu._held
                 if self.emu._frame_is_open():
-                    self.recipe.record(frame + 1, self.held)
+                    self.recipe.record(frame + 1, self.held if not self.thumbed else self.emu._core_held())
                     self._flush_recipe()
         else:                                                           # the guest stands where it stood
             reply = self._debug_reply("past")
@@ -2144,7 +2198,7 @@ class Holder:
         assert self.recipe is not None
         entries = cut_entries(self.recipe.entries, frame)
         records = [entry[2] for entry in entries if entry[0] == "r"]
-        self.held = records[-1] if records else Held()
+        self.held = self.emu._held if self.thumbed else records[-1] if records else Held()
         self.pending = []
         self._guest_moved()
         self._show_pictures(self.recipe.header + [f"# {entry[1]}" for entry in entries if entry[0] == "c"])
@@ -2217,7 +2271,8 @@ class Holder:
                 "home": "hold" if self.session.get("home") == "hold" else bool(self.session.get("home")),
                 **self._apps_status(), "net": getattr(self.emu, "_net", "on"), "exact_watch": bool(self.session.get("exact_watch")),
                 "stopped": self.stopped, "camera": [LENSES[cam] for cam in sorted(self.pictures)], "nfc": self._nfc_status(),
-                **self._values_now()}
+                **self._values_now(),
+                **({} if self._thumb_status() is None else {"thumb": self._thumb_status()})}
 
     def _last(self, args: Dict[str, Any]) -> Dict[str, Any]:
         if self.last_json_failed:

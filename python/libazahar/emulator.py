@@ -584,6 +584,7 @@ class Emulator:
     _thumb: Optional[Thumb] = None      # ``thumb``; ``_held`` stays the WANTED state
     _sent: Optional[Held] = None        # what the core holds where a thumb bent it; None: it holds ``_held``
     _sent_log: Optional[List[Tuple[int, Held]]] = None      # (frame, state) of what a thumb made us send; the holder's
+    _unfolded: Optional[Tuple[Any, int]] = None             # (bent records, frame_total) of a batch not folded yet
     _links: Tuple[_links.Link, ...] = ()       # the files linked onto the SD card now
     _store: Optional[_links.Store] = None
     _overrides: Mapping[str, Path] = MappingProxyType({})     # sd_links= by case folded place
@@ -1299,6 +1300,7 @@ class Emulator:
             return None
         before = self.frame_total
         sent, _ = bend(self._thumb, records, prev, self._sent, before, frames, bool(exact_inputs))
+        self._unfolded = (sent, before)
         return sent, prev if self._sent is None else self._sent, before
 
     def _ran_input(self, records: Any, prev: Held, bent: Optional[Tuple[Any, Held, int]], frames: int) -> None:
@@ -1307,7 +1309,11 @@ class Emulator:
         if bent is None:
             return
         sent, core, before = bent
-        self._sent = held_after(sent, frames, core)
+        self._sent, self._unfolded = held_after(sent, frames, core), None
+        self._log_sent(sent, before, frames)
+
+    def _log_sent(self, sent: Any, before: int, frames: int) -> None:
+        """Add to ``_sent_log`` the records of a bent batch that started after frame ``before``, up to ``frames``."""
         if self._sent_log is not None:
             for at in range(0, len(sent), _abi.AZH_INPUT_INTS):
                 if sent[at] <= frames:
