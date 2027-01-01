@@ -139,6 +139,7 @@ int azh_core_open(const char *path)
     }
     azh__align_bind(c->dl);             /* ABI 19: each export may be missing */
     azh__callstop_bind(c->dl);
+    azh__cardwork_bind(c->dl);          /* ABI 20, lazpy.17: each export may be missing */
     return check_version();
 }
 

@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define AZH_ABI_VERSION 20                      /* 20: new pictures per screen counted in the host: azh_pictures, azh_pictures_read; 19: badly aligned 64-bit atomics, a stop at a chosen call, which instructions ran (core lazpy.16): azh_align, azh_break_call, AZH_STOP_CALL, azh_cover_ran_*; 18: scripted keyboard answers and SD card failures (core lazpy.15): azh_keyboard_*, azh_sd_fault*, AZH_STOP_KEYBOARD, azh_hot*; 17: drawing times with covered pixels (core lazpy.14); 16: counted debugger hits and numbered slices (core lazpy.13): azh_past_set, azh_past_read; 15: what the application does, HOME with the program held, the guest network, quiet crashes; 14: which code ran and the busy ticks (core lazpy.9): azh_cover_watch, azh_cover_read, azh_busy; a state of the other console is refused before anything changes; 13: the call log and the draw list (core lazpy.7): azh_calls_watch, azh_draw_watch, azh_draw_list; 12: the system controls (core lazpy.6): azh_lid_*, azh_battery_*, azh_power_press, azh_voice_*, azh_tex_*, azh_read_phys, azh_slider, azh_steps, azh_cycles, azh_cheat_*; 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
+#define AZH_ABI_VERSION 20                      /* 20: new pictures per screen counted in the host: azh_pictures, azh_pictures_read; card work (core lazpy.17): azh_card_work; 19: badly aligned 64-bit atomics, a stop at a chosen call, which instructions ran (core lazpy.16): azh_align, azh_break_call, AZH_STOP_CALL, azh_cover_ran_*; 18: scripted keyboard answers and SD card failures (core lazpy.15): azh_keyboard_*, azh_sd_fault*, AZH_STOP_KEYBOARD, azh_hot*; 17: drawing times with covered pixels (core lazpy.14); 16: counted debugger hits and numbered slices (core lazpy.13): azh_past_set, azh_past_read; 15: what the application does, HOME with the program held, the guest network, quiet crashes; 14: which code ran and the busy ticks (core lazpy.9): azh_cover_watch, azh_cover_read, azh_busy; a state of the other console is refused before anything changes; 13: the call log and the draw list (core lazpy.7): azh_calls_watch, azh_draw_watch, azh_draw_list; 12: the system controls (core lazpy.6): azh_lid_*, azh_battery_*, azh_power_press, azh_voice_*, azh_tex_*, azh_read_phys, azh_slider, azh_steps, azh_cycles, azh_cheat_*; 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
                                                    4: azh_threads (core lazpy.2) */
 #define AZH_STATE_META_ABI 3                    /* the abi= of a state's meta file: states did not change in 4 or 5 */
 
@@ -653,6 +653,14 @@ typedef struct {
 AZH_SIZE_IS(azh_pictures_info, 64);
 int azh_pictures(int32_t op);
 int azh_pictures_read(azh_pictures_info *out);
+
+/* ABI 20, core lazpy.17 (a core without the export: AZH_E_NEEDS_LAZPY_CORE). Booted, also inside an open frame.
+ * azh_card_work: what any program asked of the file service since the core was loaded, AZH_CARD_WORK numbers: five for
+ * the SD card's own archives, five for RomFS, five for the rest, each five: good opens, read requests, bytes read, write
+ * requests, bytes written. A load does not change them; only a difference means something.
+ * Worker operations: "card_work" () -> 15 ints. */
+#define AZH_CARD_WORK 15
+int azh_card_work(uint64_t out[AZH_CARD_WORK]);
 
 const char *azh_error(void);
 

@@ -24,6 +24,9 @@ Phase 56 (word lists: the enums of `source/pixels.c`, `cycles.c` and `handover.c
 - `cmdwords=1` (phase 58, `source/cmdwords.c`): at boot, a command list of 16 words that jumps after 6 words to a list of 12, so the GPU reads 18 words in 2 lists.
 - `handover=1`: at boot, the ticks of GetSystemTick, SleepThread(0), SignalEvent and WaitSynchronization, of 200 round trips with a thread on core 0 and on core 1 (limit 30), and of a sleep of 100 ms.
 
+Phase 67 (`source/cardwork.c`, `source/starve.c`):
+- `reads=N:SIZE` (N * SIZE at most 2 MB): at boot, one file of 2 MB is made; then, between the functions `reads_begin` and `reads_end`, one open, N reads of SIZE bytes at scattered places, one read of the same number of bytes and a close. The words of `g_reads`: opens, reads, bytes, the ticks of the N reads, the ticks of the one read.
+
 ## control.txt
 One `key=value` a line, at most 16 lines of at most 64 bytes. A bad line is skipped and logged as `control error line=N`.
 

@@ -65,6 +65,10 @@ class _Fake:
     busy = (0, 0, 0, 0)
     gpu = _Gpu()
 
+    @property
+    def card_work(self) -> Any:
+        raise NeedsLazpyCore("no card counts here")
+
     def __init__(self, app: Path) -> None:
         self.app, self.log = app, []                            # type: ignore[var-annotated]
 

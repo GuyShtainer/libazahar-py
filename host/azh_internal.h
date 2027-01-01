@@ -222,6 +222,8 @@ int azh__sd_bind(void *core_handle);
 int azh__hot_bind(void *core_handle);
 /* ABI 19 (align.c, callstop.c): one optional export each */
 void azh__align_bind(void *core_handle);
+/* ABI 20 (cardwork.c, core lazpy.17): optional exports */
+void azh__cardwork_bind(void *core_handle);
 void azh__callstop_bind(void *core_handle);
 int azh__kbd_waiting(void);             /* 1: the software keyboard waits for an answer */
 void azh__kbd_after_frame(int64_t frame);       /* stamps the rows made in it */

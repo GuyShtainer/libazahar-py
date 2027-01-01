@@ -562,6 +562,12 @@ def _op_busy(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, ...]:
     return tuple(int(value) for value in out)
 
 
+def _op_card_work(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, ...]:
+    out = (ctypes.c_uint64 * _abi.AZH_CARD_WORK)()
+    _host.call(lib, "azh_card_work", out)
+    return tuple(int(value) for value in out)
+
+
 def _op_cheat_count(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> int:
     return _host.call(lib, "azh_cheat_count")
 
@@ -769,6 +775,7 @@ _OPS = {"start": _op_start, "run": _op_run, "audio_start": _op_audio_start, "aud
         "cheat_count": _op_cheat_count, "cheat_get": _op_cheat_get, "cheat_set": _op_cheat_set,
         "calls_watch": _op_calls_watch, "draw_watch": _op_draw_watch, "draw_list": _op_draw_list, "gpu_load": _op_gpu_load,
         "cover_watch": _op_cover_watch, "cover_read": _op_cover_read, "busy": _op_busy,
+        "card_work": _op_card_work,
         "cover_ran_watch": _op_cover_ran_watch, "cover_ran_read": _op_cover_ran_read, "align": _op_align,
         "break_call": _op_break_call,
         "app_events": _op_app_events, "running": _op_running, "home_resume": _op_home_resume,

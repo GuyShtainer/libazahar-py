@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "align.h"
+#include "cardwork.h"
 #include "control.h"
 #include "cycles.h"
 #include "draw2d.h"
@@ -444,7 +445,7 @@ static void run_hooks(uint32_t f)
     }
 }
 
-// limits, core1, svcinfo, sdtime, wakes, gputime, pixels, cycles, handover, cmdwords: measured once, before the frame loop and before the scene is set up.
+// limits, core1, svcinfo, sdtime, wakes, gputime, pixels, cycles, handover, cmdwords, reads: measured once, before the frame loop and before the scene is set up.
 static void run_measurements(void)
 {
     if (g_ctl.limits) {
@@ -476,6 +477,9 @@ static void run_measurements(void)
     }
     if (g_ctl.handover) {
         handover_run();
+    }
+    if (g_ctl.reads) {
+        reads_run(g_ctl.reads, g_ctl.reads_size);
     }
 }
 

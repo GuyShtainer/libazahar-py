@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "align.h"
+#include "cardwork.h"
 #include "control.h"
 #include "origin.h"
 
@@ -128,6 +129,22 @@ static int parse_align(const char *val, uint32_t n, laz_control *ctl)
         }
     }
     return 0;  // an empty list, or more modes than fit
+}
+
+// reads=N:SIZE. Nothing is set unless both are good and N * SIZE fits the file.
+static int parse_reads(const char *val, uint32_t n, laz_control *ctl)
+{
+    const char *colon = memchr(val, ':', n);
+    uint32_t count = 0;
+    uint32_t size = 0;
+    if (colon == NULL || !parse_number(val, (uint32_t)(colon - val), 1, 100000u, &count) ||
+        !parse_number(colon + 1, n - (uint32_t)(colon - val) - 1u, 1, 0x10000u, &size) ||
+        (uint64_t)count * size > LAZ_READS_FILE_BYTES) {
+        return 0;
+    }
+    ctl->reads = count;
+    ctl->reads_size = size;
+    return 1;
 }
 
 static int key_is(const char *key, uint32_t klen, const char *name)
@@ -283,6 +300,9 @@ static int apply_line(const char *line, uint32_t n, laz_control *ctl)
     }
     if (key_is(line, klen, "hot")) {
         return parse_number(val, vlen, 1, 1, &ctl->hot);
+    }
+    if (key_is(line, klen, "reads")) {
+        return parse_reads(val, vlen, ctl);
     }
     if (key_is(line, klen, "align")) {
         return parse_align(val, vlen, ctl);

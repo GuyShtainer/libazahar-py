@@ -68,6 +68,8 @@ typedef struct {
     uint8_t align_modes[LAZ_ALIGN_MAX];  // align_mode values, in order
     uint32_t ask;          // ask=F, 0 = off: at frame F one svcGetProcessorID and one ptm:u battery request (align.c)
     uint32_t flip;         // flip=K, 0 = off: with draw=3d the top scene changes every K frames, the bottom every 2K
+    uint32_t reads;        // reads=N:SIZE, 0 = off: at boot, N reads of SIZE bytes of one SD card file (cardwork.c)
+    uint32_t reads_size;   // that SIZE, 0 when reads is 0
     uint32_t error_count;  // number of bad lines (recorded in error_line)
     uint32_t error_line[LAZ_CONTROL_MAX_LINES + 1];  // 1-based line numbers
 } laz_control;

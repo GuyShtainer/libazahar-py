@@ -22,7 +22,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
 
-from . import __version__, _abi, _calls, _cfg, _host, _keyboard, _paths, _settings, _slots, _split, elf as _elf
+from . import __version__, _abi, _calls, _card, _cfg, _host, _keyboard, _paths, _settings, _slots, _split, elf as _elf
 from . import _links, _live_sd
 from ._pace import NOT_CONSOLE_SPEED
 from ._atomics import BadAtomics, line_of
@@ -585,6 +585,7 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         regs = _debug_stop(result, emu)
         domains = _domain_rows(emu) if args.domains else None
         args.atomics_found = _bad_atomics_of(emu)
+        args.card_found = _card_of(emu)
         tag_file, tag_error = None, None
         if args.nfc_out is not None:
             try:
@@ -611,6 +612,16 @@ def _bad_atomics_of(emu: Emulator) -> Optional[BadAtomics]:
     except NeedsLazpyCore:
         return None
     return found if found.loads or found.stores else None
+
+
+def _card_of(emu: Emulator) -> Optional[_card.CardWork]:
+    """The card work of the run; None when the emulator closed or the core is older than lazpy.17."""
+    if emu.closed:
+        return None
+    try:
+        return getattr(emu, "card_work", None)       # a stand-in emulator of a test has none
+    except NeedsLazpyCore:
+        return None
 
 
 def _pictures_of(emu: Emulator, counted: Any) -> Optional[Dict[str, int]]:
@@ -665,6 +676,8 @@ def _print_result(result: RunResult, saved: Optional[Any], workdir: Path, args: 
         print(line_of(args.atomics_found, args.align_stop))
     for row in domains or ():
         print(f"domain {row['name']} base={row['base']:#010x} size={row['size']:#x}")
+    for line in _card.lines(getattr(args, "card_found", None)):
+        print(line)
     if saved is not None:
         print(f"saved k={saved.k} frame={saved.frame_total} path={saved.path}")
     if tag_file is not None:

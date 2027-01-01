@@ -1,0 +1,293 @@
+libazahar-py patch 0084: counts of card work (lazpy_card_work; citra_libretro/lazpy/card_work.cpp): good opens, read
+requests, bytes read, write requests and bytes written, each for the SD card's own archives, for RomFS and for the rest.
+Always on, in no state, no serialize function changes.
+Licensed GPLv2 or later.
+Applies on top of the patches before it with fuzz 0.
+
+--- /dev/null
++++ b/src/citra_libretro/lazpy/card_work.h
+@@ -0,0 +1,16 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0084). Counts of card work.
++
++#pragma once
++
++#include <cstdint>
++
++namespace LazPy::Card {
++
++/// `group` is the FileSys::CardGroup of the file's backend.
++void Open(int group);
++void Read(int group, uint64_t bytes);
++void Write(int group, uint64_t bytes);
++
++} // namespace LazPy::Card
+--- /dev/null
++++ b/src/citra_libretro/lazpy/card_work.cpp
+@@ -0,0 +1,60 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0084). Export: lazpy_card_work.
++//
++// What any program asked of the file service since the core was loaded: 15 numbers, five for the SD card's own archives,
++// five for RomFS (the program's own files, and also other titles' RomFS and system data), five for the rest. The five
++// are opens (good ones), read requests, bytes read, write requests and bytes written (bytes really moved). Always on, in
++// no state: a load does not change them, so only the difference of two readings means something. The counts are
++// atomic. Codes: 0 ok, -1 not running, -3 a null pointer.
++
++#include <array>
++#include <atomic>
++#include <cstddef>
++
++#include "citra_libretro/lazpy/card_work.h"
++#include "core/core.h"
++
++namespace LazPy::Card {
++namespace {
++
++enum Field { Opens, Reads, BytesRead, Writes, BytesWritten, Fields };
++constexpr std::size_t Groups = 3;
++std::array<std::atomic<uint64_t>, Groups * Fields> counts{}; // atomic: a request may end on another thread
++
++void Add(int group, Field field, uint64_t n) {
++    if (group >= 0 && static_cast<std::size_t>(group) < Groups) {
++        counts[static_cast<std::size_t>(group) * Fields + field].fetch_add(n, std::memory_order_relaxed);
++    }
++}
++
++} // namespace
++
++void Open(int group) {
++    Add(group, Opens, 1);
++}
++
++void Read(int group, uint64_t bytes) {
++    Add(group, Reads, 1);
++    Add(group, BytesRead, bytes);
++}
++
++void Write(int group, uint64_t bytes) {
++    Add(group, Writes, 1);
++    Add(group, BytesWritten, bytes);
++}
++
++} // namespace LazPy::Card
++
++extern "C" int lazpy_card_work(uint64_t* out) {
++    if (!Core::System::GetInstance().IsPoweredOn()) {
++        return -1;
++    }
++    if (out == nullptr) {
++        return -3;
++    }
++    for (std::size_t i = 0; i < LazPy::Card::counts.size(); i++) {
++        out[i] = LazPy::Card::counts[i].load(std::memory_order_relaxed);
++    }
++    return 0;
++}
+--- a/src/core/file_sys/delay_generator.h
++++ b/src/core/file_sys/delay_generator.h
+@@ -4,6 +4,7 @@
+ // Modified by libazahar-py (patch 0077), 2026: which generator is the SD card's. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0061), 2026: the cost of an open for its mode and of a write; the SD card times. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0065), 2026: the cost of a read that has happened. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0084), 2026: the group of a generator. Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
+@@ -22,6 +23,9 @@
+ 
+ namespace FileSys {
+ 
++// libazahar-py (patch 0084): the group a file's card work is counted in.
++enum class CardGroup : int { SdCard = 0, RomFs = 1, Rest = 2 };
++
+ class DelayGenerator {
+ public:
+     virtual ~DelayGenerator();
+@@ -45,6 +49,11 @@
+         return false;
+     }
+ 
++    // libazahar-py (patch 0084)
++    virtual CardGroup Kind() const {
++        return CardGroup::Rest;
++    }
++
+     // TODO (B3N30): Add getter for all other file/directory io operations
+ private:
+     template <class Archive>
+--- a/src/core/file_sys/archive_sdmc.cpp
++++ b/src/core/file_sys/archive_sdmc.cpp
+@@ -4,6 +4,7 @@
+ // Modified by libazahar-py (patch 0077), 2026: SD card failures on request. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0061), 2026: the card's times with citra_lazpy_sd_times. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0065), 2026: a card read costs the bytes it got. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0084), 2026: its files are counted as the SD card's. Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <memory>
+@@ -25,6 +26,11 @@
+ 
+ class SDMCDelayGenerator : public DelayGenerator {
+ public:
++    // libazahar-py (patch 0084)
++    CardGroup Kind() const override {
++        return CardGroup::SdCard;
++    }
++
+     // libazahar-py (patch 0077)
+     bool IsSdCard() const override {
+         return true;
+--- a/src/core/file_sys/archive_sdmcwriteonly.cpp
++++ b/src/core/file_sys/archive_sdmcwriteonly.cpp
+@@ -4,6 +4,7 @@
+ // Modified by libazahar-py (patch 0077), 2026: SD card failures on request. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0061), 2026: the card's times with citra_lazpy_sd_times. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0065), 2026: a card read costs the bytes it got. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0084), 2026: its files are counted as the SD card's. Licensed GPLv2 or later, as this file.
+ 
+ #include <memory>
+ #include "citra_libretro/lazpy/sd_fault.h"
+@@ -22,6 +23,11 @@
+ 
+ class SDMCWriteOnlyDelayGenerator : public DelayGenerator {
+ public:
++    // libazahar-py (patch 0084)
++    CardGroup Kind() const override {
++        return CardGroup::SdCard;
++    }
++
+     // libazahar-py (patch 0077)
+     bool IsSdCard() const override {
+         return true;
+--- a/src/core/file_sys/ivfc_archive.h
++++ b/src/core/file_sys/ivfc_archive.h
+@@ -1,6 +1,7 @@
+ // Copyright 2014-2024 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0084), 2026: its files are counted as RomFS. Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
+@@ -43,6 +44,11 @@
+ 
+ class RomFSDelayGenerator : public DelayGenerator {
+ public:
++    // libazahar-py (patch 0084)
++    CardGroup Kind() const override {
++        return CardGroup::RomFs;
++    }
++
+     u64 GetReadDelayNs(std::size_t length) override {
+         // The delay was measured on O3DS and O2DS with
+         // https://gist.github.com/B3n30/ac40eac20603f519ff106107f4ac9182
+--- a/src/core/file_sys/file_backend.h
++++ b/src/core/file_sys/file_backend.h
+@@ -4,6 +4,7 @@
+ // Modified by libazahar-py (patch 0077), 2026: what the last resize, flush or close answered. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0061), 2026: the cost of a write. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0065), 2026: the cost of a read that has happened. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0084), 2026: the group of a file's backend. Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
+@@ -57,6 +58,11 @@
+         return delay_generator->GetReadDelayNs(length);
+     }
+ 
++    // libazahar-py (patch 0084): also for a backend that never got a generator.
++    CardGroup GetCardGroup() const {
++        return delay_generator != nullptr ? delay_generator->Kind() : CardGroup::Rest;
++    }
++
+     // libazahar-py (patch 0065)
+     u64 GetReadDoneDelayNs(std::size_t asked, std::size_t got) {
+         GetReadDelayNs(asked); // makes the default generator where there is none
+--- a/src/core/hle/service/fs/archive.cpp
++++ b/src/core/hle/service/fs/archive.cpp
+@@ -3,6 +3,7 @@
+ // Refer to the license.txt file included.
+ // Modified by libazahar-py (patch 0077), 2026: a full SD card has the room that was given. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0061), 2026: an open's cost knows its mode. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0084), 2026: good opens are counted. Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <cstddef>
+@@ -10,6 +11,7 @@
+ #include <system_error>
+ #include <type_traits>
+ #include <utility>
++#include "citra_libretro/lazpy/card_work.h"
+ #include "citra_libretro/lazpy/sd_fault.h"
+ #include "common/assert.h"
+ #include "common/common_types.h"
+@@ -126,7 +128,10 @@
+         return std::make_pair(backend.Code(), open_timeout_ns);
+     }
+ 
+-    auto file = std::make_shared<File>(system.Kernel(), std::move(backend).Unwrap(), path);
++    // libazahar-py (patch 0084): the group is read before the backend is moved away.
++    auto opened = std::move(backend).Unwrap();
++    LazPy::Card::Open(static_cast<int>(opened->GetCardGroup()));
++    auto file = std::make_shared<File>(system.Kernel(), std::move(opened), path);
+     return std::make_pair(std::move(file), open_timeout_ns);
+ }
+ 
+--- a/src/core/hle/service/fs/file.cpp
++++ b/src/core/hle/service/fs/file.cpp
+@@ -4,9 +4,11 @@
+ // Modified by libazahar-py (patch 0077), 2026: resize, flush and close can fail on request. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0061), 2026: a write takes its time; a read of no time does not wait. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0065), 2026: no host time in a read; a card read costs what it read. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0084), 2026: reads and writes are counted. Licensed GPLv2 or later, as this file.
+ 
+ #include <algorithm>
+ #include <boost/serialization/unique_ptr.hpp>
++#include "citra_libretro/lazpy/card_work.h"
+ #include "citra_libretro/lazpy/fault.h"
+ #include "common/archives.h"
+ #include "common/logging/log.h"
+@@ -104,6 +106,9 @@
+             rb.Push<u32>(static_cast<u32>(read_size));
+         }
+         rb.PushMappedBuffer(buffer);
++        // libazahar-py (patch 0084)
++        LazPy::Card::Read(static_cast<int>(backend->GetCardGroup()),
++                          LAZPY_FAULT(card_asked) ? length : bytes_read);
+ 
+         // libazahar-py (patch 0065): the card's times are for the bytes really read, none for a refused read.
+         std::chrono::nanoseconds read_timeout_ns{backend->GetReadDoneDelayNs(length, bytes_read)};
+@@ -152,6 +157,11 @@
+                 // Never copy more than was requested, even if the backend reports more.
+                 async_data->read_size = std::min<std::size_t>(*read, async_data->length);
+             }
++            // libazahar-py (patch 0084)
++            if (!LAZPY_FAULT(card_nocached)) {
++                LazPy::Card::Read(static_cast<int>(backend->GetCardGroup()),
++                                  LAZPY_FAULT(card_asked) ? async_data->length : async_data->read_size);
++            }
+ 
+             const auto read_delay = static_cast<s64>(backend->GetReadDelayNs(async_data->length));
+             // libazahar-py (patch 0065): with deterministic async the host's own time never enters the wait.
+@@ -225,6 +235,8 @@
+             rb.Push<u32>(static_cast<u32>(*written));
+         }
+         rb.PushMappedBuffer(buffer);
++        // libazahar-py (patch 0084)
++        LazPy::Card::Write(static_cast<int>(backend->GetCardGroup()), written.Failed() ? 0 : *written);
+ 
+         // libazahar-py (patch 0061): the writing thread waits. A refused write costs nothing, and one with no time
+         // must not sleep: nothing would wake it.
+@@ -262,6 +274,9 @@
+             async_data->buffer->Read(data.data(), 0, data.size());
+             async_data->written = backend->Write(async_data->offset, data.size(), async_data->flush,
+                                                  async_data->update_timestamp, data.data());
++            // libazahar-py (patch 0084)
++            LazPy::Card::Write(static_cast<int>(backend->GetCardGroup()),
++                               async_data->written.Failed() ? 0 : *async_data->written);
+ 
+             // Update file size
+             async_data->file->size = backend->GetSize();

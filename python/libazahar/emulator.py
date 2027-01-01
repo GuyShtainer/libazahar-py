@@ -16,7 +16,7 @@ from array import array
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import (_abi, _appfile, _args, _calls, _cfg, _cheats, _controls, _cover, _hot, _inject, _keyboard, _install, _links, _model, _net_router, _pace, _paths, _past,
+from . import (_abi, _appfile, _args, _calls, _card, _cfg, _cheats, _controls, _cover, _hot, _inject, _keyboard, _install, _links, _model, _net_router, _pace, _paths, _past,
                _rewind, _sdfault, _shown, _slots, _split, _wav, elf as _elf, images)
 from ._client import FREE_STATE_BUFFERS, Wait, WorkerClient, reap_process
 from ._live_sd import check_rel
@@ -2505,6 +2505,14 @@ class Emulator:
         real 3DS. NeedsLazpyCore on an older core."""
         ticks = self._control("busy")
         return (ticks[0], ticks[1], ticks[2], ticks[3])
+
+    @property
+    def card_work(self) -> _card.CardWork:
+        """Opens, reads, writes and bytes that the file service was asked for since the boot, by group: ``sd``, ``romfs``
+        and ``rest``. The difference of two readings is ``later - earlier``. A load changes nothing, and frames that
+        ``back()`` runs again count again. Requests of other programs count too. They are counts, not times.
+        NeedsLazpyCore on a core before lazpy.17."""
+        return _card.of(self._control("card_work"))
 
     @property
     def voices(self) -> _controls.Voices:

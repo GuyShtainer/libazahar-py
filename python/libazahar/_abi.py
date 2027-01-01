@@ -291,6 +291,9 @@ class PicturesInfo(ctypes.Structure):
                 ("on", ctypes.c_int32), ("cuts", ctypes.c_int32)]
 
 
+AZH_CARD_WORK = 15                      # the numbers of azh_card_work
+
+
 class AlignInfo(ctypes.Structure):
     """azh_align_info (ABI 19): 64-bit atomics at an address that does not divide by 8, since the boot."""
 
