@@ -63,6 +63,9 @@ def load_list(name: str) -> List[Tuple[str, "re.Pattern[str]"]]:
         if " => " not in line:
             raise SystemExit(f"{path}:{number}: expected '<file>::<test> => <regex>'")
         where, regex = line.split(" => ", 1)
+        name = where.strip().partition("::")[2]
+        if "*" in name and name != "*":
+            raise SystemExit(f"{path}:{number}: a name is whole or a lone '*' (parameters are ignored): {name}")
         rules.append((where.strip(), re.compile(regex)))
     return rules
 

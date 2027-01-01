@@ -386,8 +386,9 @@ def test_t3_update_and_a_library(tmp_path: Path) -> None:
     assert not outcomes["test_write"], output
     assert "differ" in outcomes["test_still_differs"], output
     assert "model is 'old'" in outcomes["test_against_model"] and "'new'" in outcomes["test_against_model"], output
-    assert str(root / "other.3dsx") in outcomes["test_against_app"] and str(root / "app.3dsx") in \
-        outcomes["test_against_app"], output
+    # the message quotes both paths with repr, which doubles the backslashes of a Windows path
+    assert repr(str(root / "other.3dsx")) in outcomes["test_against_app"], output
+    assert repr(str(root / "app.3dsx")) in outcomes["test_against_app"], output
     assert "times is 'draw'" in outcomes["test_against_times"], output
     assert "no state 'missing'" in outcomes["test_unknown_state"], output
     assert _read(pictures / "new one.png") == _pictures._cut(top, 400, BOX)
