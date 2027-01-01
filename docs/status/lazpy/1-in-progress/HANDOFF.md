@@ -1,17 +1,17 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 03:44 (main loop). 1.19.0 is public; main on GitHub is eccd3d9d. The history was tidied before the release. Guy sleeps since 01:50: night rules (ask nothing) until his good morning. About 02:25 he approved the next features in advance (laz-6300).
+As of: 2027-01-01 04:06 (main loop). 1.19.0 is public; main on GitHub is eccd3d9d. The history was tidied before the release. Guy sleeps since 01:50: night rules (ask nothing) until his good morning. About 02:25 he approved the next features in advance (laz-6300).
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder. A lane that starts, ends or merges changes this file in the same step.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-6100, second release: the whole suite on the joined pad code (runs/p61/joined.sh; waits for the Mac lock K holds) | .claude/worktrees/61-k2, branch 61-w2, tip 4e9190be; logs runs/p61/joined/ | main, job bhs24y0qv | it prints JOINED BAD=0 or 1 |
+| laz-6100, second release: the 18 wireless and old-core tests the full run could not do (runs/p61/joined2.sh) | .claude/worktrees/61-k2, branch 61-w2, tip 4e9190be; log runs/p61/joined/slow2.log | main, job bhtb0hm5g | it prints JOINED2 rc |
 | laz-6200, lane K: core lazpy.16, host, test app; step 0 first (brief runs/p64/briefs/K.md) | .claude/worktrees/64-k, branch 64-k | a870d6beb8facf717 | runs/p64/K/report-K.md is written and it hands back |
 
 ## Next steps, in order
-1. laz-6100, second release (the worn pad), branch 61-w2, tip 4e9190be, worktree 61-k2, 54-int joined at 4a1faaf0: the re-check's cures are in. When joined.sh ends with BAD=0, merge 61-w2 into 54-int; with BAD=1 read runs/p61/joined/*.log, cure, and run again only what failed. Do not change files in 61-k2 while it runs. Nothing of it goes into 1.20.0.
+1. laz-6100, second release (the worn pad), branch 61-w2, tip 4e9190be, worktree 61-k2, 54-int joined at 4a1faaf0: everything passed but 18 tests that lacked files; when joined2.sh ends with rc 0, merge 61-w2 into 54-int. Otherwise read its log, cure, and run only what failed. Do not change files in 61-k2 while it runs. Nothing of it goes into 1.20.0.
 2. laz-6300, lane W (sonnet, brief runs/p63/briefs/W.md: waiting, live commands, guide, protocol 20; worktree 63-w, to be made from 54-int): starts when step 1 is merged, because it shares 9 files with 61-w2. The guide's text for it: runs/p63/V/report-V.md section 6 and runs/p63/PX/report-PX.md. Do not shift lines in runs/p63/phase-63.md, the briefs cite them.
 3. laz-6200 (docs/plans/phase-64.md, core lazpy.16): K runs; L is done (branch 64-l, tip c888df2d, report runs/p64/L/report-L.md with two notes for lane W). **Do not join K or L into 54-int before phase 63 is joined and its release cut**: they bring ABI 19 and the lazpy.16 pin into a tree that ships lazpy.15. Lane W (runs/p64/briefs/W.md, worktree 64-w) starts after phase 63, K and L are joined; name the core for it.
 4. laz-6100, release 1.20.0, all from runs/p61/rel (order of steps: REPORT.md section 4):
