@@ -3134,9 +3134,10 @@ fail or cannot tell; `stop --json` gives every row too. In Python: `session.smoo
 
 ## 12za. A real pad and a thumb
 
-A script asks for exact stick positions. A real Circle Pad does not give them: it rests a few units off the middle, it
-wobbles, and it does not get as far in every direction. An app that is fine with exact numbers can still drift or walk
-unevenly on a console. A `Thumb` bends what you ask for before the guest sees it:
+A script asks for exact stick positions. A real Circle Pad need not give them: it can rest a few units off the middle,
+wobble, and not get as far in every direction (our guess at what a worn pad does; we measured none). An app that is
+fine with exact numbers could then drift or walk unevenly on a console. A `Thumb` bends what you ask for before the
+guest sees it:
 
 ```python
 from libazahar import Circle, Emulator, Thumb
@@ -3162,10 +3163,11 @@ Take yours from your own console.
 
 **Exact inputs on or off.** Without exact inputs the emulator hands the app the mean of the last three reads of the
 Circle Pad, so a change arrives over part of a frame. With exact inputs the app reads one position for the whole frame,
-and the thumb takes that mean itself. Either way a position is averaged once. With exact inputs on, each
-mean starts from the position sent the frame before, jitter included, so a side can sit a little more than `jitter`
-from the rest position (seen: 2 with `jitter = 1`). To compare two builds of an app, keep
-exact inputs on.
+and the thumb takes that mean itself. Either way a position is averaged once: the thumb's mean starts from the
+position the frame before **wanted** (with `reach` and `rest`, without `jitter`), so a held position arrives whole in
+the second frame and a side sits at most `jitter` from it. A release that a live session or a script holds back for the
+next run is averaged like any other step; one that is sent at once (`set_input`, and before a save or `record`) arrives
+whole. To compare two builds of an app, keep exact inputs on.
 
 **Your own pad file.** One `[name]` per pad; every line may be left out:
 
@@ -3688,6 +3690,7 @@ Errors by their opening text. Each line is the start of `str(error)`; every erro
 
 One line per name in `libazahar.__all__`. Units: seconds in Python, frames are guest VBlanks.
 
+- `Thumb(rest=(0, 0), jitter=0, reach=None, seed=0, cstick=None)`: a pad that is not perfect, for the property `Emulator.thumb` and `session.thumb`; `Thumb.read(file, name)` reads your pad file; frozen (section 12za).
 - `stick_path(rows_or_file, start=1)`: a stick path as `(frame, Circle)` and `(frame, CStick)` pairs for `run(inputs=)` (section 2b, The stick path).
 - `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls, sd_links, fixed_ids, args, model, speedup, log_runs)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `model` (`"old"`, `"new"` or None) and the property `model` choose and say the console; `libazahar.MODELS` and `libazahar.state_model(path)` (section 10d; from 1.14.0). `speedup` (True or False) is the New 3DS's fast mode (section 10d). `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame. `args` (a list of strings) is a libctru `.3dsx` app's `argv` behind its own name (section 10a; from 1.12.0). `speedup`, `strict` and `times` (`"sd"`, `"calls"`, `"cpu"`, `"draw"`, or several of them): section 10d, fixed at boot. `log_runs=False` leaves out the line of each full batch in `host.log` (section 7); None (the default) leaves `LAZ_LOG_RUNS` as it is.
   - `app`, `workdir`: read-only `Path` properties. `timeout` (no-progress limit, default 30 s) and `boot_timeout` (default 300 s) may be set at any time.
