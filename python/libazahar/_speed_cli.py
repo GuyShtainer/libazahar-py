@@ -112,10 +112,13 @@ def _speed_of(args: argparse.Namespace, say: Any) -> int:
     beside.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="work-", dir=beside))       # two runs on one library do not share it
     try:
-        with Build(lib, work, elf=getattr(args, "elf", None)) as build:
+        elf = getattr(args, "elf", None)
+        memory = {} if elf is None else {"elf": elf}
+        with Build(lib, work, **memory) as build:
             for name in names:
                 scene, found, noise = _speed.measure(build, name, steps, frames, until=until, count=True,
-                                                     pixels=getattr(args, "pixels", False), memory=True)
+                                                     pixels=getattr(args, "pixels", False),
+                                                     **({"memory": True} if memory else {}))
                 if scene.ended:
                     raise StateError(f"scene {name}: the app stopped ({scene.ended})")
                 now["scenes"][name] = dict(found, noise=noise)
