@@ -14,6 +14,7 @@ __all__ = ["PacedLoop"]
 TICKS_PER_FRAME = 4481136           # the console's GPU: one VBlank
 TICKS_PER_SECOND = 268111856        # its clock
 LOST_AFTER_S = 0.1                  # further behind than this, the schedule starts again
+NOT_CONSOLE_SPEED = "Counted in the emulator, not speed on a real 3DS."   # said wherever a count or speed is printed
 
 
 class Schedule:

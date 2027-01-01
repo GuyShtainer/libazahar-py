@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional, Sequence,
 
 from . import _abi, _paths
 from ._client import Wait
-from ._pace import TICKS_PER_FRAME
+from ._pace import NOT_CONSOLE_SPEED, TICKS_PER_FRAME
 from .errors import ArgumentError
 
 if TYPE_CHECKING:
@@ -26,7 +26,7 @@ OUTSIDE = "(outside)"                       # a block in no function of the ELF
 OVERFLOW = "(did not fit)"                  # more blocks than the core has columns for
 _OVERFLOW_BLOCK = 0xFFFFFFFF
 NOT_BOOKED = "(not booked)"                 # ticks of no function: the system calls' own time
-NOT_CONSOLE_TIME = "this is emulated time, not console time"
+NOT_CONSOLE_TIME = NOT_CONSOLE_SPEED
 
 PathLike = Union[str, "Path"]
 

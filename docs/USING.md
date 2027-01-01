@@ -4047,7 +4047,7 @@ by their source history, should look the same (`docs/research/hunt-trial.md`).
 
 ## 22. The speed watch: `speed`
 
-**Work in the emulator, not speed on a real 3DS.**
+**Counted in the emulator, not speed on a real 3DS.**
 
 ```
 python -m libazahar speed LIB.ini [STATE ...] [--app FILE] [--frames 600] [--steps FILE]
@@ -4118,9 +4118,9 @@ later, the busy ticks lazpy.9.
 ### Which functions take the time: `hot`
 
 `hot` counts the emulated ticks each function of your app takes, per core and thread. It needs our core lazpy.15, `elf=`
-and the fast CPU mode (the JIT). **This is emulated time, not console time**: every instruction costs a fixed number of
-ticks and there are no caches, so it finds more work, not memory waits (`times="cpu"` adds some waits). A console
-decides.
+and the fast CPU mode (the JIT). **Counted in the emulator, not speed on a real 3DS.** Every instruction costs a fixed
+number of ticks and there are no caches, so it finds more work, not memory waits (`times="cpu"` adds some waits). A
+console decides.
 
 ```python
 with Emulator("app.3dsx", "runs/hot", elf="app.elf") as emu:
@@ -4136,7 +4136,7 @@ with Emulator("app.3dsx", "runs/hot", elf="app.elf") as emu:
 function            ticks a frame   share   core  thread
 mix_audio               1,204,000  26.9 %      1      42
 (outside)                 310,000   6.9 %      0       1
-this is emulated time, not console time
+Counted in the emulator, not speed on a real 3DS.
 ```
 
 `share` is the part of one frame of one core. `(outside)` is code the ELF does not name. The instructions around a
