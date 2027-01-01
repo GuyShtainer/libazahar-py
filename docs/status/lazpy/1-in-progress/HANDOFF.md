@@ -1,16 +1,16 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 06:52 (main loop). 1.19.0 is public; main on GitHub is eccd3d9d. The history was tidied before the release. Phase 63 and the worn pad are merged here and tested. Guy sleeps since 01:50: night rules (ask nothing) until his good morning. About 02:25 he approved the next features in advance (laz-6300).
+As of: 2027-01-01 07:03 (main loop). 1.19.0 is public; main on GitHub is eccd3d9d. The history was tidied before the release. Phase 63 and the worn pad are merged here and tested. Guy sleeps since 01:50: night rules (ask nothing) until his good morning. About 02:25 he approved the next features in advance (laz-6300).
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder. A lane that starts, ends or merges changes this file in the same step.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-6200: as-built review of the next core, its library parts and wiring together (opus, brief runs/p64/briefs/R4.md) | reads .claude/worktrees/64-w, branch 64-w, tip 0fca27de | a42752b33c77eb83c | runs/p64/review-built.md is written and it hands back |
+| laz-6200: one fix in the next core and its three builds again (sonnet, brief runs/p64/briefs/K2.md) | writes .claude/worktrees/64-w, branch 64-w, from 7bd686dc; does not commit | a425325afc3fc30c6 | runs/p64/K2/report-K2.md is written and it hands back |
 
 ## Next steps, in order
-1. laz-6200: when the review has handed back: its patch and fixes on 64-w (a cure in the core needs new builds on three systems: runs/p64/K/report-K.md), then the whole suite once under the Mac lock (model: runs/p63/joined.sh; put /opt/devkitpro/devkitARM/bin on PATH, name the cores: LAZ_CORE=runs/p64/K/cores/lazpy16.dylib, the lazpy.2 and lazpy.4 cores, LAZ_P64_OLD; copy build/testapp* first). A re-check only after a blocker. **64-w does not go into 54-int before 1.21.0 is cut**: it brings ABI 19 and lazpy.16 into a tree that ships lazpy.15. What its release must change: runs/p64/W/report-W.md, "Open".
+1. laz-6200: when the core fix has handed back: read its diff and commit it on 64-w, then the whole suite once under the Mac lock (model: runs/p63/joined.sh; put /opt/devkitpro/devkitARM/bin on PATH, name the cores: LAZ_CORE=runs/p64/K2/cores/lazpy16.dylib, the lazpy.2 and lazpy.4 cores, LAZ_P64_OLD; copy build/testapp* first). The review (runs/p64/review-built.md) found no blocker, so there is no re-check. **64-w does not go into 54-int before 1.21.0 is cut**: it brings ABI 19 and lazpy.16 into a tree that ships lazpy.15. What its release must change: runs/p64/W/report-W.md, "Open".
 2. laz-6300 with laz-6100 (the worn pad): release 1.21.0 from 54-int, after 1.20.0 is public. Every test is done. Draft notes: runs/p63/rel/v1.21.0.md (one TODO(result) line is open). Before any push: step 3, last line. Do not shift lines in runs/p63/phase-63.md, the briefs cite them.
 3. laz-6100, release 1.20.0, all from runs/p61/rel (order of steps: REPORT.md section 4):
    - **The history was tidied before the release. The cure: runs/p61/rel/clean-copy-release-1.20.0, tip 60bd6805, same code and files, clean-scan 0.
