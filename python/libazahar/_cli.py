@@ -1,5 +1,5 @@
 """The command line: ``python -m libazahar`` with ``doctor``, ``run``, ``info``, ``make-test-tag``, ``fetch``,
-``live``, ``states`` and ``smooth``
+``live``, ``states``, ``smooth`` and ``sound``
 (docs/USING.md sections 2a and 2b).
 
 Standard library only. Exit codes follow the table in USING section 3: 0 ok, 1 a failed check, 2 bad usage or
@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
 
 from . import __version__, _abi, _calls, _card, _cfg, _host, _keyboard, _paths, _settings, _slots, _split, _starved, elf as _elf
-from . import _links, _live_sd
+from . import _links, _live_sd, _memuse
 from ._pace import NOT_CONSOLE_SPEED
 from ._atomics import BadAtomics, line_of
 from ._live_proto import core_flags
@@ -575,6 +575,7 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         recording = emu.record(args.record) if args.record is not None else contextlib.nullcontext()
         starved = getattr(args, "starved", None)
         watching = contextlib.nullcontext() if starved is None else emu.watch_threads(starved)
+        memory, no_memory = _memory_watch(emu) if getattr(args, "free_memory", False) else (None, None)
         with recording, watching as watched:    # the file is finished after the run, also after an error
             if steps is None:
                 result = _run_with_settings(emu, events, args.frames, inputs=inputs, shots=args.shot, **run_kwargs)
@@ -589,6 +590,10 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         args.atomics_found = _bad_atomics_of(emu)
         args.card_found = _card_of(emu)
         args.starved_found = () if watched is None else watched.found
+        args.memory_found = no_memory
+        if memory is not None:
+            args.memory_found = memory.result
+            memory.stop()
         tag_file, tag_error = None, None
         if args.nfc_out is not None:
             try:
@@ -602,6 +607,23 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         print(f"sd-link: the source of {', '.join(changed)} changed during the run (the app writes to the linked file "
               "itself)", file=sys.stderr)
     return result, saved, domains, regs, tag_file, tag_error, save_dir, model
+
+
+def _memory_watch(emu: Emulator) -> Tuple[Optional["_memuse.MemoryWatch"], Optional[str]]:
+    """The watch of ``--free-memory``, or why there is none: the run goes on without it."""
+    if not emu.symbols:
+        return None, "give --elf for the free bytes"
+    try:
+        return emu.watch_memory(), None
+    except StateError as exc:                   # a name the reader needs is not in the ELF
+        return None, str(exc)
+
+
+def _memory_lines(found: Any) -> List[str]:
+    """The text of ``--free-memory``; ``found`` is the watch's result, or the sentence that says why there is none."""
+    if found is None:
+        return []
+    return [found] if isinstance(found, str) else _memuse.lines(found)
 
 
 def _seconds(text: str) -> float:
@@ -691,6 +713,8 @@ def _print_result(result: RunResult, saved: Optional[Any], workdir: Path, args: 
         print(f"domain {row['name']} base={row['base']:#010x} size={row['size']:#x}")
     for found in getattr(args, "starved_found", ()):
         print(_starved.warning(found))
+    for line in _memory_lines(getattr(args, "memory_found", None)):
+        print(line)
     card = _card.lines(getattr(args, "card_found", None))
     for line in card:
         print(line)
@@ -778,6 +802,9 @@ def command_run(args: argparse.Namespace) -> int:
             body["pictures"] = args.pictures_found
         if getattr(args, "starved", None) is not None:
             body["starved"] = [found._asdict() for found in args.starved_found]
+        memory = getattr(args, "memory_found", None)
+        if memory is not None:
+            body["free_memory"] = {"note": memory} if isinstance(memory, str) else memory.to_dict()
         if args.atomics_found is not None:
             body["atomics"] = args.atomics_found._asdict()
         if args.nfc_out is not None:
@@ -1025,7 +1052,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--json", action="store_true", help="print one JSON object instead of the summary")
     run.add_argument("--workdir", type=Path, metavar="DIR", help="the working folder (default: a new temporary one, kept)")
     run.add_argument("--sd-seed", type=Path, metavar="DIR", help="a folder copied onto the emulated SD card")
-    run.add_argument("--elf", type=Path, metavar="PATH", help="the app's ELF, for symbol names in --watch (default: APP when it is an .elf)")
+    run.add_argument("--elf", type=Path, metavar="PATH", help="the app's ELF, for symbol names in --watch and for --free-memory (default: APP when it is an .elf)")
     run.add_argument("--watch", action="append", default=[], metavar="TARGET:WORDS",
                      help="read WORDS u32 words at TARGET (0x hex or decimal address, or NAME[+OFFSET] from the ELF) after "
                           "every --watch-every frames; repeatable, at most 32; our core only")
@@ -1049,6 +1076,9 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--starved", type=_seconds, nargs="?", const=_starved.SECONDS, metavar="SECONDS",
                      help="warn about a thread of the app that is ready to run and gets no time for SECONDS of the "
                           "console (default 2; USING 12ze; core lazpy.17)")
+    run.add_argument("--free-memory", action="store_true",
+                     help="say at the end whether the app's heap or linear memory keeps rising over the run; needs the "
+                          "app's ELF (--elf). A text only: it never changes the exit code (USING)")
     run.add_argument("--motion", action="store_true",
                      help="let the guest read the script's accel and gyro fields (citra_enable_motion=enabled; USING 6b)")
     run.add_argument("--model", choices=("old", "new"), help="the console: an Old or a New 3DS (Emulator(model=))")
@@ -1100,7 +1130,7 @@ def build_parser() -> argparse.ArgumentParser:
                      help="copy SRC to SD path REL, replacing the seed's file (repeatable)")
     run.add_argument("--sd-link", action="append", default=[], metavar="SRC=REL",
                      help="clone or hard-link SRC to SD path REL (repeatable)")
-    from . import _compare_cli, _cover, _fetch, _hunt_cli, _hot_cli, _library_cli, _smooth_cli, _speed_cli, live
+    from . import _compare_cli, _cover, _fetch, _hunt_cli, _hot_cli, _library_cli, _smooth_cli, _sound_cli, _speed_cli, live
     _fetch.add_parser(sub)
     live.add_parser(sub)
     _library_cli.add_parser(sub)
@@ -1110,6 +1140,7 @@ def build_parser() -> argparse.ArgumentParser:
     _hot_cli.add_parser(sub)
     _cover.add_parser(sub)
     _smooth_cli.add_parser(sub)
+    _sound_cli.add_parser(sub)
     sub.add_parser("stick", add_help=False,         # its words go to _stickrec.main (see main)
                    help="turn a recording of a real stick into a path or inputs (USING 12za)")
     sub.add_parser("guide", help="print the guide for agents (libazahar/data/AGENTS.md)")
@@ -1189,6 +1220,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.command == "smooth":
         from . import _smooth_cli
         return _smooth_cli.command_smooth(args)
+    if args.command == "sound":
+        from . import _sound_cli
+        return _sound_cli.command_sound(args)
     if args.command == "speed":
         from . import _speed_cli
         return _speed_cli.command_speed(args)
