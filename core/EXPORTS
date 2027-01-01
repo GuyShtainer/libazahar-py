@@ -63,3 +63,6 @@ old lazpy_net_state
 0077 lazpy_sd_fault_left
 0078 lazpy_hot
 0078 lazpy_hot_read
+0081 lazpy_align
+0082 lazpy_break_call
+0083 lazpy_cover_ran

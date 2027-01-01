@@ -1,0 +1,102 @@
+Which ARM instructions ran (lazpy_cover_ran): a second table beside patch 0043's, with a bit for every instruction
+without a condition of its own, and for conditional branches, that was translated. Other conditional instructions and
+Thumb code are left out. The same rules as lazpy_cover_watch; the first table is as it was.
+Applies on top of the patches before it with fuzz 0.
+--- a/src/citra_libretro/lazpy/cover.cpp
++++ b/src/citra_libretro/lazpy/cover.cpp
+@@ -1,6 +1,7 @@
+ // Copyright 2026 libazahar-py
+ // Licensed under GPLv2 or any later version
+ // Modified by libazahar-py, 2026: new file (patch 0043). Exports: lazpy_cover_watch
++// Modified by libazahar-py, 2026: patch 0083 adds lazpy_cover_ran, the second table, with the same rules.
+ //
+ // Which code ran. While it is on, every block of code that is translated sets the bit of its first instruction: bit n
+ // stands for the 4 bytes at start + 4n. Switching on drops the code translated so far, so code that runs again is marked
+@@ -47,3 +48,21 @@
+         return -1;
+     }
+ }
++
++extern "C" int lazpy_cover_ran(void* bits, uint32_t start, uint32_t bytes) {
++    try {
++        if (bits == nullptr) {
++            LazPy::ran = {};
++            return 0;
++        }
++        if (bytes == 0 || start % 4 != 0 || bytes % 4 != 0 || bytes - 1 > UINT32_MAX - start) {
++            return -3;
++        }
++        LazPy::ran = {static_cast<uint8_t*>(bits), start, bytes, LAZPY_FAULT(ran_every)};
++        DropTranslatedCode();
++        return 0;
++    } catch (...) {
++        LazPy::ran = {};
++        return -1;
++    }
++}
+--- a/src/citra_libretro/lazpy/cover.h
++++ b/src/citra_libretro/lazpy/cover.h
+@@ -1,6 +1,7 @@
+ // Copyright 2026 libazahar-py
+ // Licensed under GPLv2 or any later version
+ // Modified by libazahar-py, 2026: new file (patch 0043). The marks of which code ran.
++// Modified by libazahar-py, 2026: patch 0083 adds the table of the ARM instructions that ran.
+ 
+ #pragma once
+ 
+@@ -26,4 +27,18 @@
+     }
+ }
+ 
++// patch 0083: a second table, for lines. Only an ARM instruction with a condition of its own can be skipped, so every
++// other one that is translated has run. A conditional branch counts too: reached means decided.
++inline Cover ran;
++
++/// Called by the translate hook with an ARM instruction that goes into the block.
++inline void RanMark(uint32_t pc, uint32_t word) {
++    const bool sure = (word >> 28) >= 0xEu || (word & 0x0E000000u) == 0x0A000000u || // B, BL
++                      (word & 0x0FFFFFD0u) == 0x012FFF10u;                          // BX, BLX
++    const uint32_t at = pc - ran.start;
++    if ((sure || ran.every) && at < ran.bytes) {
++        ran.bits[at / 32] |= static_cast<uint8_t>(1u << ((at / 4) % 8));
++    }
++}
++
+ } // namespace LazPy
+--- a/src/core/arm/dynarmic/arm_dynarmic.cpp
++++ b/src/core/arm/dynarmic/arm_dynarmic.cpp
+@@ -9,6 +9,7 @@
+ // Modified by libazahar-py, 2026: patch 0078: with time by function on, a probe at each block's start and every tick handed over is told.
+ // Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0081), 2026: the count of badly aligned 64-bit atomics and the stop at one. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0083), 2026: marks which ARM instructions ran. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0082), 2026: the stop before a chosen system call. Licensed GPLv2 or later, as this file.
+ 
+ #include <csignal>
+@@ -106,6 +107,7 @@
+                     const bool conditional = (*atomic64 >> 28) < 0xEu && !LAZPY_FAULT(align_cond);
+                     Dynarmic::A32::LazpyEmitAlign(ir, conditional);
+                 }
++                MarkRan(is_thumb, pc); // libazahar-py (patch 0083): the single step over a breakpoint
+                 return true;
+             }
+             // libazahar-py (patch 0074): counted, not stopped; the block goes on
+@@ -139,9 +141,18 @@
+         if (LazPy::Hot::counting && pc == Dynarmic::A32::LazpyBlockStart(ir)) {
+             Dynarmic::A32::LazpyEmitHot(ir, !LAZPY_FAULT(hot_front));
+         }
++        MarkRan(is_thumb, pc); // libazahar-py (patch 0083): only here and above does the instruction go into the block
+         return true;
+     }
+ 
++    void MarkRan(bool is_thumb, VAddr pc) { // libazahar-py (patch 0083)
++        if (LazPy::ran.bits != nullptr && !is_thumb) {
++            if (const auto word = memory.Read32OrNullopt(pc)) {
++                LazPy::RanMark(pc, *word);
++            }
++        }
++    }
++
+     std::optional<std::uint32_t> MemoryReadCode(VAddr vaddr) override {
+         return memory.Read32OrNullopt(vaddr);
+     }
