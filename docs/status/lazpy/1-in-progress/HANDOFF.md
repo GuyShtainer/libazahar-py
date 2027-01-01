@@ -1,13 +1,14 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 15:44 (main loop). 1.19.0 is public; main on GitHub is eccd3d9d. 1.20.0 (laz-6100) is public since 15:43. 1.21.0 (laz-6300 and the worn pad) is tested and follows it; the next core (laz-6200) is tested and follows that. Guy's night flag is from 01:50: night rules (ask nothing) until his good morning. About 02:25 he approved the next features in advance (laz-6300).
+As of: 2027-01-01 15:45 (main loop). 1.20.0 (laz-6100) is public since 15:43; main on GitHub is 2edbfde0. 1.21.0 (laz-6300 and the worn pad) is tested and follows it; the next core (laz-6200) is tested and follows that. Guy's night flag is from 01:50: night rules (ask nothing) until his good morning. About 02:25 he approved the next features in advance (laz-6300).
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder. A lane that starts, ends or merges changes this file in the same step.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-6100: checks of the public 1.20.0: GitHub tests (after-public.sh) and installs from GitHub on the Mac and the PC (gh-install.sh) | .claude/worktrees/rel61, branch release-1.20.0-2 | main | runs/p61/rel/after-public.run and gh-install.run end with rc 0 |
+| laz-6100: checks of the public 1.20.0: GitHub tests (after-public.sh); the installs from GitHub passed on both machines | .claude/worktrees/rel61, branch release-1.20.0-2 | main | runs/p61/rel/after-public.run ends with rc 0 |
+| laz-6300: the release kit of 1.21.0 and its branch with cleaned history, no push | runs/p63/rel, branch release-1.21.0, .claude/worktrees/rel63 | a4c434b1aad902de4 | runs/p63/rel/REPORT.md is written |
 | laz-6700: the plan for what real consoles showed | writes runs/p67/phase-67.md, changes nothing else | a92160165f6d58c74 | the plan is written; then one opus review |
 
 ## Next steps, in order
