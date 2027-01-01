@@ -1294,3 +1294,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2027-01-01	lane W: waiting, live commands, guide	phase-63	ac148c7bc55294c48	sonnet	build	build	04:08	04:30	0.36	agent duration
 2027-01-01	as-built review of variables, pictures and waiting	phase-63	a73a068562fac2625	opus	review	process	04:30	04:48	0.29	agent duration
 2027-01-01	lane W: the review's fixes and the full run	phase-63	ac148c7bc55294c48	sonnet	build	build	04:48	05:20	0.52	agent duration
+2027-01-01	lane K: core lazpy.16, host ABI 19, test app, three systems	phase-64	a870d6beb8facf717	sonnet	build	build	03:32	06:23	2.85	agent duration
