@@ -56,10 +56,11 @@ class MemoryFault:
 
 @dataclass(frozen=True)
 class StopInfo:
-    """Where a debug stop (breakpoint, watchpoint, thread switch, or the end of ``step()``) ended. ``reason`` is
-    ``"breakpoint"``, ``"watchpoint"``, ``"thread_switch"``, or ``"frames"`` when all the steps of a ``step()`` ran.
-    ``addr`` is the breakpoint address or the watched address that was touched; ``value`` and ``size`` are the value and
-    width of a watch access; ``pc`` is the program counter of the stopped thread; ``pc_exact`` is True when ``pc`` is the
+    """Where a debug stop (breakpoint, watchpoint, call stop, thread switch, or the end of ``step()``) ended. ``reason`` is
+    ``"breakpoint"``, ``"watchpoint"``, ``"call"``, ``"thread_switch"``, or ``"frames"`` when all the steps of a ``step()``
+    ran. ``addr`` is the breakpoint address or the watched address that was touched, for ``"call"`` the number of the
+    system call (the call is not made yet); ``value`` and ``size`` are the value and width of a watch access (``value``
+    of a ``"call"`` stop: the first word of the request); ``pc`` is the program counter of the stopped thread; ``pc_exact`` is True when ``pc`` is the
     accessing instruction itself (a watch stop on an ``Emulator(exact_watch=True)``; otherwise the stop lands after the
     access); ``tid`` is the stopped guest thread. There is no read/write kind field: the core does not export one."""
 
@@ -193,7 +194,7 @@ class RunResult:
     ``(n, 2)`` when numpy is present, else an ``array.array('h')`` of interleaved left, right values) and
     ``audio_rate`` the core's rate in Hz; otherwise ``None`` and 0. ``fault`` is a MemoryFault when a ``stop_on_fault``
     batch stopped on one (``stopped_by == "fault"``), else ``None``. ``stop`` is a StopInfo when the batch ended on a breakpoint, a watchpoint or a thread switch
-    (``stopped_by`` is then ``"breakpoint"``, ``"watchpoint"`` or ``"thread_switch"``), else ``None``; the guest is
+    (``stopped_by`` is then ``"breakpoint"``, ``"watchpoint"``, ``"call"`` or ``"thread_switch"``), else ``None``; the guest is
     stopped there until the next ``run()`` or ``step()``. ``frame_open`` is 1 when the batch ended inside frame
     ``frames + 1`` (a debug stop): that frame is not counted, but the guest already has its inputs, and the next ``run()``
     finishes it as its frame 1. It is 0 when the batch ended between two frames.

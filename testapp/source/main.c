@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "align.h"
 #include "control.h"
 #include "cycles.h"
 #include "draw2d.h"
@@ -372,6 +373,32 @@ static void hook_kbd(uint32_t f)
     put(buf, record_fmt_kbd(buf, sizeof(buf), f, (int)button, text));
 }
 
+// Opt-in hooks "align" and "ask": from frame F one mode a frame; "loop" stays on once it has had its frame.
+static void hook_align(uint32_t f)
+{
+    static int started, looping;
+    if (!started) {
+        started = 1;
+        if (g_ctl.align_at != 0) {
+            align_start();
+        }
+        if (g_ctl.ask != 0) {
+            ask_start();
+        }
+    }
+    if (g_ctl.align_at != 0 && f >= g_ctl.align_at && f - g_ctl.align_at < g_ctl.align_count) {
+        const align_mode mode = (align_mode)g_ctl.align_modes[f - g_ctl.align_at];
+        looping |= mode == ALIGN_LOOP;
+        align_run(mode);
+    }
+    if (looping) {
+        align_loop_frame();
+    }
+    if (g_ctl.ask == f) {
+        ask_frame(f);
+    }
+}
+
 // Opt-in hooks "cheatword" and "motion": their log lines after frame f's own line.
 static void run_hooks(uint32_t f)
 {
@@ -393,6 +420,9 @@ static void run_hooks(uint32_t f)
     }
     if (g_ctl.hot != 0) {
         hot_frame();
+    }
+    if ((g_ctl.align_at | g_ctl.ask) != 0) {
+        hook_align(f);
     }
     if (g_irrst_on) {
         hook_irrst(f);

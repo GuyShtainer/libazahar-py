@@ -168,6 +168,7 @@ def _argv(lines: List[str], segment: int, top: int, trimmed: Path) -> List[str]:
     argv += _pair_flags(lines, "model", "--model")                  # "# model: old"; no line is a New 3DS
     argv += ["--speedup"] * ("on" in _values(lines, "speedup"))     # each line only when the session had it on
     argv += ["--strict"] * ("on" in _values(lines, "strict"))
+    argv += ["--align-stop"] * ("on" in _values(lines, "align-stop"))
     argv += _pair_flags(lines, "times", "--times")
     for text in _values(lines, "mic"):                              # live start --mic: the session's copy of the WAV
         argv += ["--mic", text.rpartition(" sha256=")[0] or text]

@@ -137,6 +137,8 @@ int azh_core_open(const char *path)
     if (azh__hot_bind(c->dl) < 0) {
         return azh_fail(AZH_E_CORE, "our core has only one of lazpy_hot, lazpy_hot_read: half-exported core %s", path);
     }
+    azh__align_bind(c->dl);             /* ABI 19: each export may be missing */
+    azh__callstop_bind(c->dl);
     return check_version();
 }
 

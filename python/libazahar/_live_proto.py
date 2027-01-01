@@ -30,6 +30,8 @@ Protocol 17: the ``answer:TEXT``, ``keyboard`` and ``sd-fault`` keys of ``set``,
 Protocol 18: the ``path`` step and the ``smooth`` op.
 Protocol 19: the ``thumb`` op.
 Protocol 20: the ``var`` and ``wait_until`` ops.
+Protocol 21: the ``align_stop`` key of session.json (``live start --align-stop``), ``break`` with ``call`` and
+``list``, and ``call_stops`` and ``atomics`` in ``status`` and ``break`` replies.
 """
 from __future__ import annotations
 
@@ -44,7 +46,7 @@ from .errors import ArgumentError
 __all__ = ["LIVE_PROTOCOL", "SEARCH_SHOW", "session_protocol", "require", "restart_message", "CAMERA_DIR", "NFC_DIR",
            "copy_name", "folder_digest"]
 
-LIVE_PROTOCOL = 20
+LIVE_PROTOCOL = 21
 SEARCH_SHOW = 200            # the addresses a ``search`` reply lists; the holder keeps them all for ``narrow``
 CAMERA_DIR, NFC_DIR = "camera", "nfc"      # the session folder's copies of pictures and tag files; the recipe names them
 
@@ -58,6 +60,8 @@ def core_flags(text: str) -> str:
     for word, flag in (("citra_lazpy_strict", "--strict"), (times_key("sd"), "--times sd")):
         if word in text:
             return f"{flag} needs core lazpy.11 or newer"
+    if "citra_lazpy_align_stop" in text:
+        return "--align-stop needs core lazpy.16 or newer"
     for name in TIMES:
         if times_key(name) in text:
             return f"--times {name} needs core lazpy.{14 if name == 'draw' else 12} or newer"

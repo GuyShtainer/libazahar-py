@@ -13,6 +13,8 @@ from ._sheet import DepthImage, Picture, Sheet
 from ._stems import Stems
 from ._stick import stick_path
 from ._thumb import Thumb
+from ._atomics import BadAtomics
+from ._callstop import CallFilter
 from ._pictures import ScreenIs
 from ._vars import VarPlace
 from ._wait import Waited
@@ -35,7 +37,7 @@ __all__ = ["Change", "PastFault", "Place", "Emulator", "Buttons", "Touch", "Circ
            "NeedsLazpyCore", "SessionEnded", "SessionNotFound", "HostError", "Pool", "LoadWarning", "SlotTimeout", "TitleInfo", "title_info", "NfcState", "check_tag", "make_test_tag", "Wireless", "WirelessResult", "Hook",
            "Recording", "Smoothing", "SmoothResult", "SmoothRow", "SmoothCheck", "Instruction", "Frame", "GdbServer", "Rewind",
            "Battery", "Voice", "Texture", "Target", "Voices", "Gpu", "Cheats", "Cheat",
-           "Picture", "Sheet", "DepthImage", "Stems", "StateLibrary", "Cover", "ScreenIs", "VarPlace", "Waited", "MODELS", "state_model", "__version__"]
+           "Picture", "Sheet", "DepthImage", "Stems", "StateLibrary", "Cover", "ScreenIs", "VarPlace", "BadAtomics", "CallFilter", "Waited", "MODELS", "state_model", "__version__"]
 
 
 def __getattr__(name: str):

@@ -68,3 +68,6 @@ test_p60_core_live.py::test_c7_an_old_state_on_the_new_core => ^needs LAZ_P60_OL
 # phase 57: GitHub's machine has no devkitARM
 test_p57_gdb_live.py::* => ^no arm-none-eabi-gdb$
 test_p57_review_live.py::* => ^no arm-none-eabi-gdb$
+
+# phase 64: the core before lazpy.16 is kept by hand
+test_p64_live.py::test_w2_a_core_before_lazpy16_says_so_before_a_frame_runs => ^needs LAZ_P64_OLD, a lazpy\.15 core$

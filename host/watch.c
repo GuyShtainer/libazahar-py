@@ -193,6 +193,8 @@ int azh__dbg_stop_reason(uint32_t core_reason)
         return AZH_STOP_WATCHPOINT;
     case 10u:
         return AZH_STOP_THREAD_SWITCH;
+    case 14u:
+        return AZH_STOP_CALL;
     default:
         return -1;
     }
@@ -216,7 +218,7 @@ int azh__dbg_rec_decode(const uint32_t words[AZH_DBG_REC_WORDS], azh_dbg_rec *r,
     r->tid = words[7];
     r->frame_done = words[8];
     if (azh__dbg_stop_reason(r->reason) < 0) {
-        (void)snprintf(text, sizeof text, "the core's stop record has reason %u (not 8, 9 or 10)", (unsigned)r->reason);
+        (void)snprintf(text, sizeof text, "the core's stop record has reason %u (not 8, 9, 10 or 14)", (unsigned)r->reason);
         put_err(err, cap, text);
         return AZH_E_CORE;
     }

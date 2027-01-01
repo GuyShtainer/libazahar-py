@@ -17,7 +17,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple, Union
 
 from . import _paths, _slots
-from .errors import ArgumentError, HostError
+from ._lcov import Lcov, lcov, line_ranges
+from .errors import ArgumentError, HostError, NeedsLazpyCore
 
 if TYPE_CHECKING:
     from ._code import Function
@@ -238,10 +239,12 @@ class Cover:
         """Forget what ran so far and note what runs from here on. A state load or a reset keeps the notes."""
         self._code()                                        # no ELF: refused before the core is told
         self._emu._control_alone("cover_watch", CODE_START, _BYTES)
+        self._ran_watch(CODE_START, _BYTES)
 
     def stop(self) -> None:
         """Stop noting."""
         self._emu._control_alone("cover_watch", 0, 0)
+        self._ran_watch(0, 0)
 
     def _marks(self) -> Tuple[List["Function"], List[int]]:
         code = self._code()
@@ -253,6 +256,26 @@ class Cover:
         if code is None:
             raise ArgumentError("cover: no ELF given (Emulator(elf=...))")
         return code
+
+    def _ran_watch(self, start: int, size: int) -> None:
+        """The table of instructions that ran, for :meth:`lcov`; a core before lazpy.16 has none."""
+        with contextlib.suppress(NeedsLazpyCore):
+            self._emu._control_alone("cover_ran_watch", start, size)
+
+    def lcov(self, path: PathLike) -> Lcov:
+        """Write which source lines of the app ran since :meth:`start` to ``path`` as an lcov file, and return what
+        was written (USING 12w). ARM code only; a ``1`` says that the line ran, not how often. Needs core lazpy.16."""
+        code = self._code()
+        ran = set(marked(self._emu._control_alone("cover_ran_read", _BYTES // 32), CODE_START))
+        base, text = code.section(".text")
+
+        def word_at(addr: int) -> int:
+            return int.from_bytes(text[addr - base:addr - base + 4], "little")
+
+        found = lcov(line_ranges(self._emu._lines), ran.__contains__, word_at, code.kind_at,
+                     sum(function.thumb for function in code.functions))
+        _paths.write_whole(Path(path), found.text.encode("utf-8"))
+        return found
 
     def functions(self) -> List[str]:
         """The names of the functions that ran since :meth:`start`, one already running then included."""

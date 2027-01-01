@@ -12,11 +12,12 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from ._live_steps import compile_steps
+from ._pace import NOT_CONSOLE_SPEED
 from ._stick import expand_paths
 from ._scene import Build, Scene
 from .errors import ArgumentError
 
-SENTENCE = "Work in the emulator, not speed on a real 3DS."
+SENTENCE = NOT_CONSOLE_SPEED
 WAITS = (0, 7, 13)          # frames without input before each of the three plays
 GROUP = 5                   # frames of the "worst group" (the core's clock adds up in slices)
 LIMIT = 5.0                 # percent

@@ -77,3 +77,7 @@ _azh_sd_fault
 _azh_sd_fault_state
 _azh_hot
 _azh_hot_read
+_azh_align
+_azh_break_call
+_azh_cover_ran_watch
+_azh_cover_ran_read

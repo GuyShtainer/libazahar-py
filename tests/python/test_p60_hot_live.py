@@ -410,4 +410,4 @@ def test_the_command_reads_the_counts_of_an_app_that_ended(runs: Path) -> None:
          "--sd-seed", str(seed), "--skip", "30", "--frames", "200"],
         capture_output=True, text=True, timeout=600, env=dict(os.environ, LAZ_CORE=CORE))
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "the app ended while the frames were counted" in done.stdout and "this is emulated time" in done.stdout
+    assert "the app ended while the frames were counted" in done.stdout and "not speed on a real 3DS" in done.stdout

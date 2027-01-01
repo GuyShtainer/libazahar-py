@@ -22,6 +22,8 @@ from ._client import FREE_STATE_BUFFERS, Wait, WorkerClient, reap_process
 from ._live_sd import check_rel
 from ._live_steps import compile_steps
 from ._stick import expand_paths
+from ._atomics import BadAtomics, bad_atomics
+from ._callstop import CallStops
 from .debug import Breakpoints, Watchpoints
 from ._ncch import encrypted_error, is_refusal
 from ._picture_in import WHICH, camera_ids, load_picture
@@ -73,7 +75,8 @@ SPEEDUP_OPTION = ("citra_lazpy_speedup", "on")              # core lazpy.9, boot
 STRICT_OPTION = ("citra_lazpy_strict", "on")                # core lazpy.11, boot only
 TIMES_OPTIONS = {name: (_model.times_key(name), "on") for name in _model.TIMES}     # boot only
 CPSR_THUMB = 1 << 5
-DEBUG_STOPS = (_abi.AZH_STOP_BREAKPOINT, _abi.AZH_STOP_WATCHPOINT, _abi.AZH_STOP_THREAD_SWITCH)
+ALIGN_OPTION = ("citra_lazpy_align_stop", "on")             # core lazpy.16, boot only
+DEBUG_STOPS = (_abi.AZH_STOP_BREAKPOINT, _abi.AZH_STOP_WATCHPOINT, _abi.AZH_STOP_THREAD_SWITCH, _abi.AZH_STOP_CALL)
 EVENT_CAMERA, EVENT_NFC_PLACE, EVENT_NFC_REMOVE = 1, 2, 3       # AZH_EV_* of host/azhost.h
 Options = Union[Mapping[str, str], Sequence[Tuple[str, str]], None]
 Tag = Union[bytes, bytearray, memoryview, str, Path]
@@ -521,6 +524,9 @@ class Emulator:
     calls, ``"cpu"`` (core lazpy.12) the processor's waits for a result; several are joined by commas, as in
     ``"sd,cpu"``. All of these are fixed at the boot
     and no state records them.
+    ``align_stop=True`` (core lazpy.16, default False, not part of ``strict``) ends the app with a data abort at a 64-bit
+    atomic whose address does not divide by 8 (USING 10f); fixed at the boot too. :meth:`atomics` counts them either
+    way, and ``call_stops`` stops before a chosen system call (USING 12d).
     ``free_state_buffers=True`` (macOS) makes the worker give the memory of a saved or loaded state back to the system
     instead of keeping it; other systems accept it and do nothing. It is off by default because states then take longer:
     measured on one Mac, a worker with a loaded state holds 514 MB with it and 865 MB without (775 MB and about 1735 MB
@@ -548,6 +554,7 @@ class Emulator:
     _exact_watch = False
     _speedup = False
     _strict = False
+    _align_stop = False
     _times: Tuple[str, ...] = ()
     _calls_mode: Union[bool, str, None] = None      # calls=: switched on after every boot
     _camera_boot: Mapping[int, CameraPicture] = MappingProxyType({})      # lens id -> picture, sent after every boot
@@ -611,6 +618,7 @@ class Emulator:
                  installed: Iterable[Union[str, Path]] = (), calls: Union[bool, str, None] = None, sd_links: Iterable[Tuple[Union[str, Path], str]] = (),
                  fixed_ids: bool = False, args: Optional[Sequence[str]] = None, model: Optional[str] = None,
                  speedup: bool = False, strict: bool = False, times: Optional[str] = None,
+                 align_stop: bool = False,
                  free_state_buffers: bool = FREE_STATE_BUFFERS, after_end: str = "close",
                  net: str = "on", app_memory: Optional[int] = None, log_runs: Optional[bool] = None,
                  _group: Optional[_Group] = None) -> None:
@@ -678,6 +686,7 @@ class Emulator:
         self._exact_watch = _flag(exact_watch, "exact_watch")
         self._speedup = _flag(speedup, "speedup")
         self._strict = _flag(strict, "strict")
+        self._align_stop = _flag(align_stop, "align_stop")
         self._times = _model.times_of(times)
         self._free_state_buffers = _flag(free_state_buffers, "free_state_buffers")
         if log_runs is not None:
@@ -714,6 +723,7 @@ class Emulator:
         self._held = Held()
         self._is_lazpy = False
         self.breakpoints = Breakpoints(self._debug_request, self._address)
+        self.call_stops = CallStops(self._debug_request)
         self.watchpoints = Watchpoints(self._debug_request, self._address)
         self._title: Optional[TitleInfo] = None
         self._memory: Optional[Memory] = None
@@ -1092,7 +1102,8 @@ class Emulator:
         """The boot options only our core knows, for the flags that were asked for."""
         home = [HOLD_OPTION if self._hold else HOME_OPTION] if self._home else []
         return home + ([EXACT_WATCH_OPTION] if self._exact_watch else []) + ([SPEEDUP_OPTION] if self._speedup else []) \
-            + ([STRICT_OPTION] if self._strict else []) + [TIMES_OPTIONS[name] for name in self._times] \
+            + ([STRICT_OPTION] if self._strict else []) + ([ALIGN_OPTION] if self._align_stop else []) \
+            + [TIMES_OPTIONS[name] for name in self._times] \
             + ([STAY_OPTION] if self._stay else []) + ([(NET_OPTION, self._net)] if self._net != "on" else []) \
             + ([(MEMORY_OPTION, str(self._app_memory))] if self._app_memory else [])
 
@@ -1789,8 +1800,10 @@ class Emulator:
         """The crash report of a batch, or None."""
         if not raw.err_type:
             return None
-        return Crash(raw.err_type.decode("utf-8", "replace"), raw.err_pc, raw.err_lr,
-                     raw.err_tid if raw.err_tid >= 0 else None, self._place(raw.err_pc))
+        name, said = raw.err_type.decode("utf-8", "replace"), raw.message.decode("utf-8", "replace")
+        if len(raw.err_type) == _abi.Result.err_type.size - 1 and name in said:
+            name = said[said.index(name):].split("\n")[0]       # the field is full: the message has the whole text
+        return Crash(name, raw.err_pc, raw.err_lr, raw.err_tid if raw.err_tid >= 0 else None, self._place(raw.err_pc))
 
     def _place(self, pc: Optional[int]) -> Optional[str]:
         """The function at ``pc``, when both are there."""
@@ -2524,6 +2537,13 @@ class Emulator:
         Needs ``elf=`` and core lazpy.9. StateError in a Wireless link; allowed inside a callback."""
         return _cover.Cover(self)
 
+    def atomics(self) -> BadAtomics:
+        """The 64-bit atomics at an address that does not divide by 8, counted since the boot (core lazpy.16): how many
+        loads and stores, and the address, kind and thread of the first one. One Old 3DS was reported to stop at
+        one (not measured here); ``align_stop=True`` stops the app there. StateError in a Wireless link; allowed inside
+        a callback."""
+        return bad_atomics(self._control_alone("align"))
+
     @property
     def keyboard(self) -> _keyboard.Keyboard:
         """Answers for the software keyboard, and what the app asked: ``answer()``, ``clear()``, ``asked``. Needs core
@@ -2652,7 +2672,8 @@ class Emulator:
 
     def _reapply_debug(self) -> None:
         """A load or a reset cleared the core's lists: put Python's lists back (a no-op when both are empty)."""
-        for debug_list in (getattr(self, "breakpoints", None), getattr(self, "watchpoints", None)):
+        for debug_list in (getattr(self, "breakpoints", None), getattr(self, "watchpoints", None),
+                           getattr(self, "call_stops", None)):
             if debug_list is not None:      # test doubles built without __init__ have none
                 debug_list.reapply()
 
@@ -2756,7 +2777,7 @@ class Emulator:
     def step(self, n: int = 1) -> StopInfo:
         """Run ``n`` (1..10000) single instructions of the stopped thread, else core 0's current thread (core lazpy.4)
         and return where it ended. ``reason`` is ``"thread_switch"`` when the thread blocked, ``"breakpoint"`` when
-        another thread hit a breakpoint, else ``"frames"`` (all ``n`` steps ran). The guest then counts as stopped: a
+        another thread hit a breakpoint, ``"call"`` before a call of ``call_stops``, else ``"frames"`` (all ``n`` steps ran). The guest then counts as stopped: a
         state save is refused until the next ``run()``, load or reset. Raises ArgumentError for a bad ``n``."""
         self._live()
         _split.refuse_in_callback(self, "step")

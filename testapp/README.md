@@ -44,6 +44,8 @@ Keys that fail on purpose or add load (they need no other key; without them the 
 - `jump=F:TITLEID` (16 hex digits): at frame F the log gets `jump frame=F`, the app asks APT to start that SD title (`APT_PrepareToDoApplicationJump` and `APT_DoApplicationJump`, so no HOME Menu is needed) and the system replaces it.
 - `origin=F` (F at least 10): writes of known kinds on the frames F-8 to F-1 (second mapping, system call, STREX, file read, STM and three stores, a bad pointer stored and copied), a read through that pointer at F, a fatal error at F+1 (`origin.c`; the words are global symbols `origin_*`).
 - `rewrite=1`: every frame a function is written into the heap, made visible to the processor and called.
+- `align=F:MODE+MODE+...` (`source/align.c`): from frame F one mode a frame. `ld`, `st`: `ldrexd` or `strexd` at an address 4 past a multiple of 8. `add`, `atomic`: the compiler's 64-bit atomic add or load there. `loop`: from then on 20,000 good 64-bit atomic adds every frame. `plain`: `ldrd` and `strd` there. `cond`: a skipped `ldrexd` there, a branch not taken and a good one. `w`, `h`: word and halfword exclusives. The word list `align` holds the addresses, the status register of `st`'s `strexd`, the result of `add` and the number of modes run.
+- `ask=F`: at frame F the app asks once which processor core it is on (system call 0x11) and reads the battery level from `ptm:u`, then logs `ask f=N core=C rc=R level=L`.
 
 ## log.txt
 The first line is `start addr_global=0x... addr_heap=0x... size=32 mode=2d|3d break_at=N exit_at=N ready_at=N boot_frames=N hooks=a,b,...`: the addresses of the two copies of the frame record, its size, and the keys that are on beyond those four and `draw`.

@@ -510,6 +510,9 @@ class Rewinder(_split.Cutter):
     def _after_walk(self) -> None:
         self._copy_controls()
         self._seen = self._look()           # a load wrote the SD folder: not a change of the script's
+        stops = getattr(self._emu, "call_stops", None)      # test doubles built without __init__ have none
+        if stops is not None:               # the load emptied the core's list, and no point or history holds it
+            stops.reapply()
 
     # ---- going back ----
     def back(self, frames: int) -> int:

@@ -11,9 +11,9 @@
    exports) and lazpy.6 (system controls) and lazpy.7 (call log, draw list) and lazpy.8
    (lighter states), lazpy.9 (which code ran, busy ticks, fast mode),
    lazpy.10 (the practice console: crashes, HOME, network off, an Old 3DS), lazpy.11 (a console's limits, SD card times) and
-   lazpy.12 (call times, processor waits), lazpy.13 (going backwards), lazpy.14 (drawing times) and lazpy.15 (keyboard,
-   SD card failures, time by function); the text is for messages */
-#define AZH_LAZPY_SUFFIXES { "-lazpy.1", "-lazpy.2", "-lazpy.3", "-lazpy.4", "-lazpy.5", "-lazpy.6", "-lazpy.7", "-lazpy.8", "-lazpy.9", "-lazpy.10", "-lazpy.11", "-lazpy.12", "-lazpy.13", "-lazpy.14", "-lazpy.15" }
-#define AZH_LAZPY_SUFFIX_TEXT "-lazpy.1, -lazpy.2, -lazpy.3, -lazpy.4, -lazpy.5, -lazpy.6, -lazpy.7, -lazpy.8, -lazpy.9, -lazpy.10, -lazpy.11, -lazpy.12, -lazpy.13, -lazpy.14 or -lazpy.15"
+   lazpy.12 (call times, processor waits), lazpy.13 (going backwards), lazpy.14 (drawing times), lazpy.15 (keyboard,
+   SD card failures, time by function) and lazpy.16 (badly aligned atomics, call stops, which instructions ran); the text is for messages */
+#define AZH_LAZPY_SUFFIXES { "-lazpy.1", "-lazpy.2", "-lazpy.3", "-lazpy.4", "-lazpy.5", "-lazpy.6", "-lazpy.7", "-lazpy.8", "-lazpy.9", "-lazpy.10", "-lazpy.11", "-lazpy.12", "-lazpy.13", "-lazpy.14", "-lazpy.15", "-lazpy.16" }
+#define AZH_LAZPY_SUFFIX_TEXT "-lazpy.1, -lazpy.2, -lazpy.3, -lazpy.4, -lazpy.5, -lazpy.6, -lazpy.7, -lazpy.8, -lazpy.9, -lazpy.10, -lazpy.11, -lazpy.12, -lazpy.13, -lazpy.14, -lazpy.15 or -lazpy.16"
 
 #endif

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "align.h"
 #include "control.h"
 #include "origin.h"
 
@@ -88,6 +89,45 @@ static int parse_jump(const char *val, uint32_t n, laz_control *ctl)
     ctl->jump_at = frame;
     ctl->jump_title = title;
     return 1;
+}
+
+// align=F:MODE[+MODE...]. Nothing is set unless all of it is good.
+static int parse_align(const char *val, uint32_t n, laz_control *ctl)
+{
+    static const char *const names[ALIGN_MODES] = {"",     "ld",     "st",   "add", "plain",
+                                                   "cond", "atomic", "loop", "w",   "h"};
+    const char *colon = memchr(val, ':', n);
+    uint32_t frame = 0;
+    uint8_t modes[LAZ_ALIGN_MAX];
+    uint32_t count = 0;
+    if (colon == NULL || !parse_number(val, (uint32_t)(colon - val), 1, 1000000u, &frame)) {
+        return 0;
+    }
+    for (uint32_t at = (uint32_t)(colon - val) + 1u; at <= n && count < LAZ_ALIGN_MAX; count++) {
+        uint32_t end = at;
+        while (end < n && val[end] != '+') {
+            end++;
+        }
+        uint8_t mode = ALIGN_NONE;
+        for (uint8_t m = ALIGN_NONE + 1; m < ALIGN_MODES; m++) {
+            if (strlen(names[m]) == end - at && memcmp(val + at, names[m], end - at) == 0) {
+                mode = m;
+            }
+        }
+        if (mode == ALIGN_NONE) {
+            return 0;
+        }
+        modes[count] = mode;
+        at = end + 1u;
+        if (end == n) {
+            count++;
+            ctl->align_at = frame;
+            ctl->align_count = count;
+            memcpy(ctl->align_modes, modes, count);
+            return 1;
+        }
+    }
+    return 0;  // an empty list, or more modes than fit
 }
 
 static int key_is(const char *key, uint32_t klen, const char *name)
@@ -241,6 +281,12 @@ static int apply_line(const char *line, uint32_t n, laz_control *ctl)
     if (key_is(line, klen, "hot")) {
         return parse_number(val, vlen, 1, 1, &ctl->hot);
     }
+    if (key_is(line, klen, "align")) {
+        return parse_align(val, vlen, ctl);
+    }
+    if (key_is(line, klen, "ask")) {
+        return parse_number(val, vlen, 1, 1000000u, &ctl->ask);
+    }
     if (key_is(line, klen, "scroll")) {
         return parse_number(val, vlen, 1, 1000000u, &ctl->scroll);
     }
@@ -336,7 +382,8 @@ uint32_t control_hooks(const laz_control *ctl, char *buf, uint32_t cap)
                  {ctl->handover, "handover"}, {ctl->origin, "origin"}, {ctl->rewrite, "rewrite"},
                  {ctl->misses, "misses"}, {ctl->kbds, "kbds"},
                  {ctl->hot, "hot"}, {ctl->cmdwords, "cmdwords"},
-                 {ctl->scroll, "scroll"}};
+                 {ctl->scroll, "scroll"}, {ctl->align_at, "align"},
+                 {ctl->ask, "ask"}};
     uint32_t len = 0;
     for (uint32_t i = 0; i < sizeof(hooks) / sizeof(hooks[0]); i++) {
         if (!hooks[i].on) {

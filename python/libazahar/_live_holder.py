@@ -30,6 +30,8 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from . import _abi, _calls, _freeze, _keyboard, _sdfault, _settings, _slots, _split
+from ._atomics import line_of
+from ._callstop import parse_call
 from . import elf as _elf
 from ._links import left_out
 from ._live_sd import SdReport, check_rel, copy_out, guard, populate
@@ -425,7 +427,7 @@ class Holder:
             extra["stereo"] = True
         if cfg.get("model"):
             extra["model"] = cfg["model"]
-        for key in ("speedup", "strict", "times"):
+        for key in ("speedup", "strict", "times", "align_stop"):
             if cfg.get(key):
                 extra[key] = cfg[key]
         if cfg.get("mic"):
@@ -570,6 +572,7 @@ class Holder:
                   *(["# model: old"] if getattr(self.emu, "model", None) == "old" else []),
                   *(["# speedup: on"] if cfg.get("speedup") else []),
                   *(["# strict: on"] if cfg.get("strict") else []),
+                  *(["# align-stop: on"] if cfg.get("align_stop") else []),
                   *([f"# times: {cfg['times']}"] if cfg.get("times") else []),
                   *([f"# mic: {cfg['mic']} sha256={_file_sha256(cfg['mic'])}"] if cfg.get("mic") else []),
                   *([f"# username: {cfg['username']}"] if cfg.get("username") is not None else []),
@@ -1333,18 +1336,43 @@ class Holder:
         return self._debug_reply("step", n=count, stop=self.stopped)
 
     def _break(self, args: Dict[str, Any]) -> Dict[str, Any]:
-        """``live break``: add, del or clear (``Emulator.breakpoints``)."""
-        mode = args.get("op")
+        """``live break``: add, del, clear or list (``Emulator.breakpoints``, and ``call_stops`` with ``call``)."""
+        mode, call = args.get("op"), args.get("call")
         points = self.emu.breakpoints
-        if mode == "add":
+        if call is not None:
+            if mode not in ("add", "del"):
+                raise ArgumentError("break: call goes with add and del")
+            wanted = parse_call(str(call))
+            target = wanted.port or (wanted.number if wanted.kind == _abi.AZH_CALLSTOP_SVC else None)
+            word = wanted.number if wanted.kind in (_abi.AZH_CALLSTOP_WORD, _abi.AZH_CALLSTOP_PORT_WORD) else None
+            change = self.emu.call_stops.add if mode == "add" else self.emu.call_stops.remove
+            change(target, word)
+        elif mode == "add":
             points.add(self._target_addr(args.get("target"), "break"))
         elif mode == "del":
             points.remove(self._target_addr(args.get("target"), "break"))
         elif mode == "clear":
             points.clear()
-        else:
-            raise ArgumentError("break: op must be add, del or clear")
-        return self._debug_reply("break", mode=mode, breakpoints=sorted(points))
+            if len(getattr(self.emu, "call_stops", ())):
+                self.emu.call_stops.clear()
+        elif mode != "list":
+            raise ArgumentError("break: op must be add, del, clear or list")
+        return self._debug_reply("break", mode=mode, breakpoints=sorted(points), **self._stops_and_atomics())
+
+    def _stops_and_atomics(self) -> Dict[str, Any]:
+        """``call_stops`` (the filters) and ``atomics`` (the line about badly aligned 64-bit atomics), each only when
+        there is something to say."""
+        said: Dict[str, Any] = {}
+        calls = [str(found) for found in getattr(self.emu, "call_stops", ())]
+        if calls:
+            said["call_stops"] = calls
+        try:
+            line = line_of(self.emu.atomics(), bool(self.session.get("align_stop")))
+        except (AttributeError, NeedsLazpyCore, StateError, HostError, HostTimeout):
+            return said                             # a core before lazpy.16, or a session that cannot say now
+        if line:
+            said["atomics"] = line
+        return said
 
     def _watchpoint(self, args: Dict[str, Any]) -> Dict[str, Any]:
         """``live watch``: add, del or clear (``Emulator.watchpoints``); not ``_watch`` (the watchdog) or ``_watch_rows``."""
@@ -2355,6 +2383,7 @@ class Holder:
                 **self._apps_status(), "net": getattr(self.emu, "_net", "on"), "exact_watch": bool(self.session.get("exact_watch")),
                 "stopped": self.stopped, "camera": [LENSES[cam] for cam in sorted(self.pictures)], "nfc": self._nfc_status(),
                 **self._values_now(),
+                **self._stops_and_atomics(),
                 **({} if self._thumb_status() is None else {"thumb": self._thumb_status()})}
 
     def _last(self, args: Dict[str, Any]) -> Dict[str, Any]:

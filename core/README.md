@@ -7,7 +7,7 @@ into our own `azahar_lazpy_libretro.dylib`.
 ## Pin
 
 `core/PIN` (plain `KEY=value` lines, read with `sed`, never sourced): Azahar tag 2126.2, commit
-`219d743a1e698101fe1ab8bef43e6563126c3c27`, the unified source tarball URL, its size and sha256, and `LAZPY_REV=12`.
+`219d743a1e698101fe1ab8bef43e6563126c3c27`, the unified source tarball URL, its size and sha256, and `LAZPY_REV=16`.
 `core/PIN-nokeys` (the build's default) is the same pin with our stripped source asset as the tarball.
 The tarball is verified (size and sha256) before anything is unpacked; a present file that fails is refused and kept.
 
@@ -20,7 +20,7 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0002-lazpy-options.patch` | seven core options: deterministic async operations, async FS operations, instant debug log, init clock, init time, init ticks type, init ticks override (0 to 4294967295; defaults equal stock) |
 | `0003-lazpy-run-returns-on-error.patch` | `retro_run` returns after a fatal-error message instead of looping |
 | `0004-lazpy-log-filter.patch` | log level Info, with the emulated program's debug output (`Debug_Emulated`) at Debug |
-| `0005-lazpy-version.patch` | library version string gets the suffix `-lazpy.15` (`build-core.sh` checks it equals the pin's `LAZPY_REV`) |
+| `0005-lazpy-version.patch` | library version string gets the suffix `-lazpy.16` (`build-core.sh` checks it equals the pin's `LAZPY_REV`) |
 | `0006-lazpy-movie-play.patch` | `lazpy_movie_play(path)` plays a `.ctm` movie from the next boot |
 | `0007-lazpy-no-default-clcert.patch` | the HTTP service no longer falls back to a built-in ClCertA certificate and key; a missing console file is an error |
 | `0008-lazpy-no-key-loading.patch` | `GetKeysStream()` returns an empty stream: no AES, RSA or ECC keys are ever loaded (Azahar's `sysdata/keys.txt` is never read, and there is no built-in blob). |
@@ -89,6 +89,9 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0078-lazpy-hot.patch` | time by function (`lazpy_hot` / `lazpy_hot_read`): every guest tick handed to the clock is booked to the block of code, thread and processor core that used it, at the scale the clock takes it at (a system call's ticks are in the total and in no row), by a probe in the translated code at each block's start (no call) that only reads the cycle counters; off, no block has a probe |
 | `0079-net-off-accept.patch` | with the network off, `accept` refuses as the other socket calls do |
 | `0080-lazpy-state-set.patch` | a saved state holds only values the core set: a fixed start value (what fresh zeroed memory gives) for every field that was saved unset, among them the sound processor's status (copied to memory the guest reads), the shader constants and the graphics registers past the named struct, which a program could also read unset. No new saved field, format unchanged |
+| `0081-lazpy-align.patch` | 64-bit atomics (`ldrexd`, `strexd`) at an address that does not divide by 8, where an Old 3DS was reported to take a data abort (not measured here): counted with the first address, kind and thread (`lazpy_align`), and with the boot option `citra_lazpy_align_stop` the run ends before the access, registers as they were. The exclusive write no longer crashes the host there |
+| `0082-lazpy-call-stops.patch` | a stop before a chosen system call is made (`lazpy_break_call`): by call number, port, port and command word, or command word; at most 8 filters; JIT only |
+| `0083-lazpy-cover-ran.patch` | a second table beside 0043's, for lines (`lazpy_cover_ran`): a bit for every translated ARM instruction without a condition of its own, and for conditional branches; other conditional ones and Thumb are left out |
 
 The numbers 0024, 0033, 0036, 0052, 0062, 0063 and 0068 are unused, on purpose: no patch is missing.
 

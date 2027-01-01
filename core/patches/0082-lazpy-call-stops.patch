@@ -1,0 +1,285 @@
+A stop before a chosen system call is made (lazpy_break_call): by call number, by the port or service it goes to,
+by that and the command word, or by the command word alone. Up to 8 filters; with none the added work is one test.
+The interpreter is refused. Nothing is part of a save state.
+Applies on top of the patches before it with fuzz 0.
+--- /dev/null
++++ b/src/citra_libretro/lazpy/callstop.cpp
+@@ -0,0 +1,204 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0082). Export: lazpy_break_call.
++//
++// op 1 add, 2 del, 3 clear. kind 1: system call `number`; 2: any request to port `port`; 3: a request to `port` whose
++// first command word is `number`; 4: a request with that word, to any port. Returns the count after, -1 (list full),
++// -3 (bad argument), -4 (interpreter). At a stop: reason 14, addr = the system call, value = the first command word of a
++// request, pc = the svc instruction. The thread that stopped makes that call when the run goes on.
++
++#include <algorithm>
++#include <array>
++#include <cstring>
++#include <mutex>
++#include <string>
++
++#include "citra_libretro/lazpy/callstop.h"
++#include "citra_libretro/lazpy/fault.h"
++#include "citra_libretro/lazpy_debug.h"
++#include "common/settings.h"
++#include "core/arm/arm_interface.h"
++#include "core/core.h"
++#include "core/hle/kernel/client_port.h"
++#include "core/hle/kernel/client_session.h"
++#include "core/hle/kernel/kernel.h"
++#include "core/hle/kernel/process.h"
++#include "core/hle/kernel/session.h"
++#include "core/hle/kernel/thread.h"
++#include "core/memory.h"
++
++namespace LazPy {
++namespace {
++
++constexpr uint32_t ReasonCall = 14;
++constexpr uint32_t SendSyncRequest = 0x32;
++constexpr int MaxFilters = 8;
++
++struct Filter {
++    uint32_t kind = 0, number = 0;
++    std::array<char, 12> port{};
++    bool operator==(const Filter&) const = default;
++};
++std::array<Filter, MaxFilters> filters;
++
++// Calls to let through once: the thread that stopped makes the same call again. Gone when that thread calls anything.
++struct Pass {
++    uint32_t tid = 0, pc = 0;
++    bool used = false;
++};
++std::array<Pass, 16> passes;
++std::size_t next_pass = 0;
++
++bool TakePass(uint32_t tid, uint32_t pc) {
++    bool same = false;
++    for (Pass& pass : passes) {
++        if (pass.used && pass.tid == tid) {
++            same = same || pass.pc == pc;
++            pass.used = false;
++        }
++    }
++    return same;
++}
++
++/// The port of the session behind handle r0, without the "_Client" the kernel adds; empty for a portless session.
++std::string PortName(Core::System& system, uint32_t handle) {
++    auto session =
++        system.Kernel().GetCurrentProcess()->handle_table.Get<Kernel::ClientSession>(handle);
++    if (!session || !session->parent || !session->parent->port) {
++        return {};
++    }
++    std::string name = session->parent->port->GetName();
++    const std::size_t end = name.rfind("_Client");
++    if (end != std::string::npos && end + 7 == name.size()) {
++        name.resize(end);
++    }
++    return name;
++}
++
++bool Matches(Core::System& system, uint32_t swi, uint32_t handle, uint32_t word) {
++    std::string port;
++    bool named = false;
++    for (int i = 0; i < call_stops; ++i) {
++        const Filter& f = filters[i];
++        if (f.kind == 1) {
++            if (f.number == swi) {
++                return true;
++            }
++            continue;
++        }
++        if (swi != SendSyncRequest || (f.kind != 2 && f.number != word)) {
++            continue;
++        }
++        if (f.kind == 4) {
++            return true;
++        }
++        if (!named) {
++            port = PortName(system, handle);
++            named = true;
++        }
++        if (port == f.port.data()) {
++            return true;
++        }
++    }
++    return false;
++}
++
++} // namespace
++
++bool CallStop(uint32_t swi) {
++    Core::System& system = Core::System::GetInstance();
++    std::scoped_lock lock{system.Kernel().GetHLELock()};
++    Core::ARM_Interface& core = system.GetRunningCore();
++    const Kernel::Thread* thread = system.Kernel().GetCurrentThreadManager().GetCurrentThread();
++    const uint32_t tid = thread != nullptr ? thread->thread_id : 0;
++    const uint32_t pc = core.GetPC() - ((core.GetCPSR() & 0x20u) != 0 ? 2u : 4u);
++    if (TakePass(tid, pc)) {
++        return false;
++    }
++    uint32_t word = 0;
++    if (swi == SendSyncRequest && thread != nullptr) {
++        // through the page pointer: this look is not the guest's read, so no read watchpoint sees it
++        const VAddr at = thread->GetCommandBufferAddress();
++        if (system.Memory().IsValidVirtualAddress(*system.Kernel().GetCurrentProcess(), at)) {
++            if (const u8* from = system.Memory().GetPointer(at)) {
++                std::memcpy(&word, from, sizeof(word));
++            }
++        }
++    }
++    if (!Matches(system, swi, core.GetReg(0), word)) {
++        return false;
++    }
++    auto& dbg = Core::LazDbg::g;
++    if (!dbg.stopped) {
++        dbg.rec = {};
++        dbg.rec.reason = ReasonCall;
++        dbg.rec.addr = swi;
++        dbg.rec.value = word;
++        dbg.rec.pc = pc;
++        dbg.rec.pc_exact = 1;
++        dbg.rec.core = core.GetID();
++        dbg.rec.tid = tid;
++        dbg.have_record = true;
++        dbg.stopped = true;
++        dbg.stop_tid = tid;
++        dbg.stop_core = static_cast<int>(core.GetID());
++        // a breakpoint on the svc was already seen: the next run steps over it, so it does not stop there again
++        dbg.resume_from_bp = Core::LazDbg::IsBp(pc);
++        if (!LAZPY_FAULT(call_nopass)) {
++            passes[next_pass] = {tid, pc, true};
++            next_pass = (next_pass + 1) % passes.size();
++        }
++    } // else: another stop is unread; this call waits at its instruction and is looked at again
++    if (!LAZPY_FAULT(call_pc)) {
++        core.SetPC(pc);
++    }
++    core.PrepareReschedule();
++    return true;
++}
++
++void CallStopReload() {
++    call_stops = 0;
++    passes = {};
++    next_pass = 0;
++}
++
++} // namespace LazPy
++
++extern "C" int lazpy_break_call(int op, uint32_t kind, uint32_t number, const char* port) {
++    using namespace LazPy;
++    if (!Settings::values.use_cpu_jit.GetValue()) {
++        return -4;
++    }
++    if (op == 3) {
++        CallStopReload();
++        return 0;
++    }
++    if ((op != 1 && op != 2) || kind < 1 || kind > 4) {
++        return -3;
++    }
++    Filter filter;
++    filter.kind = kind;
++    filter.number = kind == 2 ? 0 : number;
++    if (kind == 2 || kind == 3) {
++        const std::size_t len = port != nullptr ? std::strlen(port) : 0;
++        if (len < 1 || len >= filter.port.size() ||
++            !std::all_of(port, port + len, [](char c) { return c >= 0x20 && c <= 0x7E; })) {
++            return -3;
++        }
++        std::memcpy(filter.port.data(), port, len);
++    }
++    const auto end = filters.begin() + call_stops;
++    const auto at = std::find(filters.begin(), end, filter);
++    if (op == 2) {
++        if (at != end) {
++            std::copy(at + 1, end, at);
++            --call_stops;
++        }
++    } else if (at == end) {
++        if (call_stops >= MaxFilters) {
++            return -1;
++        }
++        filters[call_stops++] = filter;
++    }
++    return call_stops;
++}
+--- /dev/null
++++ b/src/citra_libretro/lazpy/callstop.h
+@@ -0,0 +1,20 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0082). A stop before a chosen system call is made.
++
++#pragma once
++
++#include <cstdint>
++
++namespace LazPy {
++
++inline int call_stops = 0; // listed filters; 0: a system call costs one test of this
++
++/// A guest thread is about to make system call `swi`, its pc behind the instruction. True: the call is listed, the run
++/// stops, the pc is back at the instruction and the call is not to be made now.
++bool CallStop(uint32_t swi);
++
++/// A load or a reset: the list and the marks of calls let through end.
++void CallStopReload();
++
++} // namespace LazPy
+--- a/src/citra_libretro/lazpy_debug.cpp
++++ b/src/citra_libretro/lazpy_debug.cpp
+@@ -4,9 +4,11 @@
+ // lazpy_set_reg, lazpy_watch. Breakpoints work under the JIT only (the translate hook); registers, step and watches work in
+ // both modes.
+ // Modified by libazahar-py, 2026: patch 0074 adds lazpy_past_set and lazpy_past_read (counted hits and numbered slices).
++// Modified by libazahar-py (patch 0082), 2026: a load or a reset empties the call stops. Licensed GPLv2 or later, as this file.
+ 
+ #include <cstring>
+ 
++#include "citra_libretro/lazpy/callstop.h"
+ #include "citra_libretro/lazpy_debug.h"
+ #include "common/settings.h"
+ #include "core/arm/arm_interface.h"
+@@ -65,6 +67,7 @@
+ void OnReload() {
+     SetWatchPagesStripped(true); // the old list's pages are unregistered before the list is dropped (N5)
+     g = State{};
++    ::LazPy::CallStopReload(); // patch 0082
+     p = Past{}; // patch 0074: a load or a reset ends the counting
+     past_halted = {};
+     past_repeated = {};
+--- a/src/core/arm/dynarmic/arm_dynarmic.cpp
++++ b/src/core/arm/dynarmic/arm_dynarmic.cpp
+@@ -9,6 +9,7 @@
+ // Modified by libazahar-py, 2026: patch 0078: with time by function on, a probe at each block's start and every tick handed over is told.
+ // Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0081), 2026: the count of badly aligned 64-bit atomics and the stop at one. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0082), 2026: the stop before a chosen system call. Licensed GPLv2 or later, as this file.
+ 
+ #include <csignal>
+ #include <cstring>
+@@ -34,6 +35,7 @@
+ // libazahar-py (patch 0020): the breakpoint emitter lives in the dynarmic target (its IR headers are not on this
+ // target's include path); it is defined in a32_translate_impl.cpp.
+ #include "citra_libretro/lazpy/align.h"
++#include "citra_libretro/lazpy/callstop.h"
+ #include "citra_libretro/lazpy/cover.h"
+ #include "citra_libretro/lazpy/fault.h"
+ #include "citra_libretro/lazpy/hooks.h"
+@@ -201,6 +203,10 @@
+         // libazahar-py (patch 0020): HLE accesses inside the SVC are not the guest's own instruction
+         if (parent.GetID() < Core::LazDbg::MaxCores) {
+             Core::LazDbg::g.snap[parent.GetID()].valid = false;
++        }
++        // libazahar-py (patch 0082): a listed call stops the run and is not made now
++        if (LazPy::call_stops != 0 && LazPy::CallStop(swi)) [[unlikely]] {
++            return;
+         }
+         if (Core::LazDbg::p.on) [[unlikely]] { // patch 0074: the hits of a system call are marked as such
+             Core::LazDbg::PastSvc(true);
