@@ -54,6 +54,7 @@ guess. `live backtrace s [--tid T]` (default: main, or the stopped thread); **`t
 its model (exit 13). `compare --old`: an older build, not an Old 3DS.
 **As on a console** (`run`, `live start`): `--strict` (core lazpy.11), `--times sd,draw,calls,cpu` (draw: lazpy.14;
 calls, cpu: .12); Python `strict=True, times="sd"`. Remake states.
+Odd 64-bit atomics: `--align-stop`, `emu.atomics()` (10f).
 
 **Two side by side**
 Same `do` to both, compare PNGs:

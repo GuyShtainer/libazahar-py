@@ -246,9 +246,9 @@ keeps lines). For replaying a session's recorded inputs see section 10a (`recipe
 
 Verbs: `start NAME APP [--sd-seed DIR] [--sd-file SRC=REL]... [--sd-link SRC=REL]... [--link-min MB] [--state P]
 [--idle MIN] [--log REL] [--no-exact] [--fault die|off] [--max N] [--slot-wait S] [--boot-timeout S] [--no-wait]
-[--elf P] [--watch TARGET:BYTES]... [--motion] [--cheats FILE] [--keyboard-text TEXT] [--stereo] [--mic FILE] [--home] [--exact-watch] [--camera [WHICH=]FILE]... [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--rewind[=EVERY,KEEP,MB]] [--past] [--speedup] [--strict] [--times NAMES] [--fixed-ids] [--leave-links-out] [--keep] [--installed FILE]...`; `symbols NAME [PATTERN]`; `where NAME`; `poke NAME TARGET HEX|--u32 V`; `var NAME [PATH] [--set VALUE] [--names PATTERN]`; `wait-until NAME FRAMES --var "PATH OP VALUE"|--picture FILE [--screen top|bottom] [--box X,Y,W,H] [--max-delta D] [--max-pixels P] [--every N] [--wait S] [--timeout S]` (both: section 12zb); `inject NAME hang|abort|break|undo [--tid N]`; `reboot NAME [--shot]`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
+[--elf P] [--watch TARGET:BYTES]... [--motion] [--cheats FILE] [--keyboard-text TEXT] [--stereo] [--mic FILE] [--home] [--exact-watch] [--camera [WHICH=]FILE]... [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--rewind[=EVERY,KEEP,MB]] [--past] [--speedup] [--strict] [--align-stop] [--times NAMES] [--fixed-ids] [--leave-links-out] [--keep] [--installed FILE]...`; `symbols NAME [PATTERN]`; `where NAME`; `poke NAME TARGET HEX|--u32 V`; `var NAME [PATH] [--set VALUE] [--names PATTERN]`; `wait-until NAME FRAMES --var "PATH OP VALUE"|--picture FILE [--screen top|bottom] [--box X,Y,W,H] [--max-delta D] [--max-pixels P] [--every N] [--wait S] [--timeout S]` (both: section 12zb); `inject NAME hang|abort|break|undo [--tid N]`; `reboot NAME [--shot]`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
 [--timeout S]`; `shot NAME`; `peek NAME TARGET LEN`; `threads NAME`; `domains NAME`; `search NAME VALUE [--width W] [--domain D]... [--limit N]`
-and `search NAME --narrow OP [VALUE]`; `reset NAME [--shot]`; `regs NAME [--tid T]`; `step NAME [N]`; `break NAME add|del|clear [ADDR|SYM]`; `watch NAME add|del|clear [SYM|ADDR[:LEN][:r|w|rw]]`; `continue NAME [FRAMES]`; `camera NAME FILE|none [--which W]`; `nfc NAME place FILE`, `nfc NAME remove [--out F]`, `nfc NAME read --out F` and `nfc NAME state`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `set NAME KEY=VALUE...`; `record NAME [FILE] [--stop] [--screens S] [--every N] [--no-audio]`; `smooth NAME --box X,Y,W,H [--small X,Y,W,H] [--max-shift N]` and `smooth NAME stop [--limit L] [--holds N] [--json]` (protocol 18, section 12z); `backtrace NAME [--tid T] [--limit N]`; `back NAME FRAMES`; `past NAME changed ADDR [--length N] [--go]`, `past NAME fault` and `past NAME stop [N]` (protocol 15, section 12x); `textures NAME [FILE]`; `depth NAME [FILE]`; `calls NAME [--last N]`; `draws NAME`; `stems NAME DIR [--frames N]`; `status NAME`; `copy-sd NAME REL DEST`; `last
+and `search NAME --narrow OP [VALUE]`; `reset NAME [--shot]`; `regs NAME [--tid T]`; `step NAME [N]`; `break NAME add|del|clear|list [ADDR|SYM] [--call WHAT]`; `watch NAME add|del|clear [SYM|ADDR[:LEN][:r|w|rw]]`; `continue NAME [FRAMES]`; `camera NAME FILE|none [--which W]`; `nfc NAME place FILE`, `nfc NAME remove [--out F]`, `nfc NAME read --out F` and `nfc NAME state`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `set NAME KEY=VALUE...`; `record NAME [FILE] [--stop] [--screens S] [--every N] [--no-audio]`; `smooth NAME --box X,Y,W,H [--small X,Y,W,H] [--max-shift N]` and `smooth NAME stop [--limit L] [--holds N] [--json]` (protocol 18, section 12z); `backtrace NAME [--tid T] [--limit N]`; `back NAME FRAMES`; `past NAME changed ADDR [--length N] [--go]`, `past NAME fault` and `past NAME stop [N]` (protocol 15, section 12x); `textures NAME [FILE]`; `depth NAME [FILE]`; `calls NAME [--last N]`; `draws NAME`; `stems NAME DIR [--frames N]`; `status NAME`; `copy-sd NAME REL DEST`; `last
 NAME`; `stop NAME [--keep]`; `list [--all]`; `clean [--all] [--older-than H]`; and `recipe`, which section 10a
 describes. `NAME` is 1 to 32 characters of `A-Z a-z 0-9 _ -`.
 
@@ -346,7 +346,13 @@ most 36,000, run with the held input) that hits a breakpoint or watchpoint retur
 the stop it ends on. The session is then stopped: `status` shows `stopped` (the stop, else null), `do` is refused with
 exit 2 "the session is stopped at <reason> pc=0x...: continue or step first" and runs nothing, `regs` and `break` /
 `watch` still work, `continue` and `step` move on (and may stop again), and `load-state` and `reset` clear the stop.
-Nothing in the holder polls while stopped, so it costs no CPU. `regs` prints `pc`, `r`, `cpsr`, `fpscr`, `fpexc`, `vfp`, `tid`. A recipe
+Nothing in the holder polls while stopped, so it costs no CPU.
+**Call stops (live protocol 21, core lazpy.16):** `break NAME add --call WHAT` stops before a system call or a service
+request, `WHAT` being `0x24` (a system call), `fs:USER` (a port), `fs:USER/0x080201C2` or `/0x080201C2` (a first word);
+`del --call` removes one, `clear` all of them together with the breakpoints, `list` shows what is set. `stopped_by` is
+then `call` (`continue` goes on, `wait-until` ends there too). `status` and the `break` replies show `call_stops` and,
+when there is a bad 64-bit atomic (section 10f), `atomics`. A session older than protocol 21 refuses `--call`, `list`
+and `--align-stop`. `regs` prints `pc`, `r`, `cpsr`, `fpscr`, `fpexc`, `vfp`, `tid`. A recipe
 replays inputs only, so it does not reproduce a stop. A stop in frame 1 (`frames` 0) counts frame 1's inputs as held; after a stop in a later frame that frame's input may
 already be in the guest while the session does not list it: after `continue`, let go with `down KEYS; wait 1; up all`, and a 1-frame `combo` for touch and sticks. A protocol 5 session answers each of these with the restart text.
 
@@ -796,7 +802,7 @@ by sign and non-zero, never by value. On core lazpy.4 with `exact_inputs=True` t
 ## 7. Stops
 
 `RunResult.stopped_by` is one of: `frames` (the batch ran out), `sd_text` (the SD text rule matched), `debug_text`
-(our core only), `guest_break`, `guest_exited`, `guest_error`, `wall_limit`, `fault` (our lazpy.3 core, with `stop_on_fault=True`), `breakpoint`, `watchpoint` and `thread_switch` (our lazpy.4 core, section 12d; `result.stop` is a `StopInfo`). A guest crash is `guest_error`; a
+(our core only), `guest_break`, `guest_exited`, `guest_error`, `wall_limit`, `fault` (our lazpy.3 core, with `stop_on_fault=True`), `breakpoint`, `watchpoint` and `thread_switch` (our lazpy.4 core, section 12d; `result.stop` is a `StopInfo`), and `call` (a call stop of `emu.call_stops`, core lazpy.16, section 12d). A guest crash is `guest_error`; a
 `svcBreak` or `bkpt` is `guest_break` and the guest runs on after it.
 
 Three more are new in 1.7.0 (section 12h): `callback` (a callback called `stop_run()`), `closed` (a
@@ -1686,6 +1692,26 @@ with Emulator("build/app.3dsx", "work", home="hold", after_end="stay") as emu:
 `Rewind(debug=True)` (section 12x) sets `after_end="stay"` itself.
 
 
+## 10f. A 64-bit atomic at a bad address (core lazpy.16)
+
+A 64-bit atomic (`__atomic_load_n` of a `uint64_t` and its relatives: the instructions `ldrexd` and `strexd`) wants an
+address that divides by 8. One Old 3DS was reported to stop on one that does not; **we have not measured it
+ourselves.** The emulator runs it without complaint, so it can be counted, or made to stop the app.
+
+- `emu.atomics()` returns `BadAtomics(loads, stores, addr, kind, tid)`: how many `ldrexd` and how many `strexd` that
+  wrote were at a bad address since the boot, and of the first one the address, `kind` (`"load"` or `"store"`) and the
+  thread. `addr`, `kind` and `tid` are `None` when both counts are 0. It is always counted; there is nothing to switch
+  on. The 4- and 2-byte forms are not checked, and the count does not say where in the code it happened.
+- `Emulator(..., align_stop=True)` (`run --align-stop`, `live start --align-stop`, live protocol 21) ends the app with a
+  data abort at the instruction, so the crash names the place: `data abort: 64-bit load at 0x...: alignment fault`
+  (a `GuestError`, or `stopped_by` `app_crashed` with `after_end="stay"`). It is a boot option: off by default, **not
+  part of `strict`**, and a state does not record it. The app's own exception handler is not called. The interpreter
+  refuses it, and a core older than lazpy.16 raises `NeedsLazpyCore` before a frame runs. With the switch on, a
+  `strexd` without a reservation is stopped too, although the count alone would pass it over.
+- `run` prints one line when the count is not zero (`--json`: a key `atomics`), and a live session's `status` and
+  `break` replies have the same line under `atomics`.
+- `hunt`, the state library, `speed` and the pytest part do not get the switch.
+
 ## 11. Stock core and our core
 
 Stock: SD text stops, guest errors, savestates (the same log fields after a state restore, gated on the test app).
@@ -1813,6 +1839,14 @@ All of this needs core lazpy.4 (the stock core and older cores raise `NeedsLazpy
 - `emu.breakpoints`: `add(target)`, `remove(target)`, `clear()`, `len()`, iteration (sorted addresses). `target` is an int or an ELF symbol (`NAME` or `NAME+OFFSET`, from `elf=` or the app). At most 64. They need the JIT: under the interpreter (`citra_use_cpu_jit=disabled`) `add` raises `ArgumentError` naming it, while `step` and `regs` still work.
 - `emu.watchpoints`: `add(target, length=4, kind="w")` (`kind` `"r"`, `"w"` or `"rw"`; `length` 1..4096), `remove(target)`, `clear()`, iteration of `(addr, length, kind)`. At most 16, one per start address. Not `run(watch=...)`: that is the older memory sampling and keeps its name. A guest remap of a watched range drops the watch.
 - A hit ends `run()` or `step()`: `result.stopped_by` is `"breakpoint"`, `"watchpoint"` or `"thread_switch"` and `result.stop` is `StopInfo(reason, addr, value, size, pc, pc_exact, tid)`. There is no read/write field: the core does not export one. On a watch stop `value` is not reliable (the default route returns 0 on the test app). `pc` is the stopped thread's pc: the instruction after the access by default; with `Emulator(exact_watch=True)` (boot option `citra_lazpy_exact_watch=on`) `pc_exact` is True and `pc` is the accessing instruction. The exact route re-runs nothing: a load, store, push, pop or LDM/STM stops once, at the instruction, with the registers as they were before it (the core restores them), and `run()` carries on past it. Atomic accesses (LDREX, STREX, SWP) take the default route even with `exact_watch=True`: the stop is after the access and `pc_exact` is False. Measured on the Mac (arm64 core, the test app, load about 11, 3 runs of 600 frames each): with `exact_watch=True` and watches set, a run took 1.08x (four hot words) to 1.38x (a wider set) the time of the same run with none set. On the PC (x64 core, load 0, 3 runs of 600 frames each) the same runs took 1.82x (four hot words) and 2.10x (a wider set) with `exact_watch=True`, and 1.01x and 1.35x on the default route; a program that hammers its watched pages can pay much more, so measure your own. With a watch set the exact route pays a host call per memory instruction anywhere in guest code; with none set it is unchanged.
+- `emu.call_stops` (core lazpy.16) stops **before** a system call or a service request that you name:
+  `add(0x24)` (a system call number, 0..255), `add("fs:USER")` (a port name: every request to it),
+  `add("fs:USER", 0x080201C2)` (a port and the request's first word) or `add(word=0x080201C2)` (the word alone; use
+  this for an open file, whose session has no port name). Also `remove`, `clear`, `len` and iteration; at most 8. A
+  stop ends the run with `stopped_by` `"call"`; `stop.addr` is the system call number and `stop.value` the request's
+  first word. It matches every process and thread. The guest clock may move by a tick. With `Rewind(debug=True)` the
+  recorded history ends at a call stop: going back over one is refused ("a call stop"). In GDB it is a plain trap. The
+  list is put back after a state load or a reset.
 - Continue is the next `run()` or `step()`: the core steps the stopped thread once past the breakpoint itself. A run that hit a breakpoint is repeatable, but never equal to the same run with no breakpoint.
 - Cost: a watch costs time in proportion to the guest's accesses to the watched pages; breakpoints that are not reached cost nothing you can measure (PC, lazpy.4 against lazpy.3 with none set: 1.007 times the median frame time; 16 listed breakpoints against none: 1.008 times; limits 1.02 and 1.05). Watches, re-measured by lane E on the test app (Mac, load 67 to 90, 3 interleaved runs of 600 frames per setting, ratios to no watches with the same `exact_watch` setting): 4 watches on the page the app writes every frame 1.05 (exact) and 1.33 (default); 4 watches on the app's stack page and two data pages 1.01 and 1.24; the runs swing by more than that between repeats (0.62 to 1.94 s for the same job), so read these as "not measurable" on this app. The worst case is a program that hammers a watched page: lane S2's spike app, 34.65 million accesses per 1000 frames to 4 watched pages, ran about 11 times slower (docs/reviews/p13-s2-report.md). Watches on cold pages cost nothing.
 - CLI: `run --break`, `--watchpoint`, `--home`, `--exact-watch` (section 2a). The live verbs are in section 2b.
@@ -2727,7 +2761,9 @@ frame 598  thread 12  svc 0x24   WaitSynchronization1 waiting, 2 frames
 - A system call that returns no result (`SleepThread`, `GetSystemTick`) says `returned, no result`.
 - `calls.ring` and `calls.txt` are deleted at the next boot in that work folder.
 - `python -m libazahar run APP --calls` and the live verbs are in sections 2a and 2b.
-- **Not there:** the contents of buffers, a stop at a chosen call, and calls made before the log was on.
+- **Not there:** the contents of buffers, and calls made before the log was on.
+- **Stop at a call:** `emu.call_stops` (section 12d, core lazpy.16) takes a system call number (`add(0x24)`), a port
+  name (`add("fs:USER")`) or the first word of a request (`add(word=0x080201C2)`), as the log shows them.
 - **Tested** on the real core on a Mac and a Windows PC with the test app: the request and answer words, a refused call, a hang, a state
   load, a reset, `calls.txt` after a dead worker, `calls="services"`, `run --calls`, the live verbs, an unknown service
   command, two unknown system call numbers and a thread that sleeps once and then spins. **Not tested:** an app that
@@ -2834,6 +2870,13 @@ What it does not say:
 - A module loaded at run time is not in the `.elf`; its code shows only in `outside()`.
 - A change in data, timing or memory layout is not seen. Run the full suite before a release; that also marks the table
   again.
+
+**Source lines as an lcov file (core lazpy.16).** `emu.cover.lcov("ran.info")` writes which source lines of an app
+built with `-g` ran since `cover.start()` (call it before the run), in the format that `genhtml` and editor plugins
+read, and returns `Lcov(text, undecided, thumb)`. A `1` says that the line ran, **not how often**. A line gets no row
+when nobody can say: none of its instructions was seen and one of them is conditional, which the watch cannot note
+unless it is a branch (`undecided` counts these lines). Thumb functions are left out (`thumb` counts them). A core
+older than lazpy.16 raises `NeedsLazpyCore`; `start()` and the function notes above work there as before.
 
 ## 12x. What already happened (backwards debugging)
 
@@ -3864,7 +3907,7 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `smooth(box, small=None, max_shift=16)` returns a `Smoothing` (section 12z).
   - `close_lid()`, `open_lid()`, the property `lid`; `set_battery(level=None, *, charging=None, adapter=None)`, `battery`; `press_power()`; `set_slider(value)`, `slider`; `set_steps(total, *, per_hour=0)`; `cycles`; all need core lazpy.6 (section 12o; from 1.8.0).
   - `voices`, `gpu` (section 12p) and `cheats` (section 14a): core lazpy.6; from 1.8.0.
-  - `cover`: `start()`, `stop()`, `functions()`, `outside()`, `save(file, name)`, `record(file, name)`; core lazpy.9 (section 12w; from 1.15.0). `libazahar.Cover.full_run(file)` needs no emulator.
+  - `cover`: `start()`, `stop()`, `functions()`, `outside()`, `save(file, name)`, `record(file, name)`; core lazpy.9 (section 12w; from 1.15.0); `lcov(path)` needs core lazpy.16. `libazahar.Cover.full_run(file)` needs no emulator.
   - `keyboard`: `answer(text="", *, button="ok")`, `clear()`, `asked`, `missed`; `libazahar.KeyboardError` (beside `GuestError`; exit code 11) when an answer is refused (section 14a).
   - `sd_fault(kind, *, after=0, code=None)`: `"full"`, `"write"`, `"locked"`, `"out"` or None (section 12y).
   - `hot`: `start()`, `stop()`, `spots()`, `frames`, `table(rows)`, `saved()`, `save(path)` (section 22); these three need core lazpy.15.
@@ -3878,6 +3921,7 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `save_state(path, timeout=None, *, thumbnail=False, leave_links_out=False)` returns a `SaveInfo` (section 10; `sd_links=` and `leave_links_out` from 1.11.0); `load_state(path, timeout=None)`; `threads()` returns a tuple of `ThreadInfo` (our core only).
   - `set_mic(wav)`, `mic_info()`: swap the microphone feed (`None` is silence) and read its counters; both need `mic=` at boot to do anything (section 12c). `MicInfo`: `delivered`, `due`, `state`, `bytes`.
   - `regs(tid=None)` returns `Registers`; `set_reg(index, value, tid=None)`; `step(n=1)` returns `StopInfo`; `breakpoints` (`add`, `remove`, `clear`, `len`, iteration) and `watchpoints` (`add(target, length=4, kind="w")`, `remove`, `clear`, iteration); all need core lazpy.4 (section 12d). `home=True` accepts `Buttons.HOME`; `exact_watch=True` makes a watch stop report the accessing instruction.
+  - `call_stops` (`add`, `remove`, `clear`, `len`, iteration; section 12d), `atomics()` returns `BadAtomics` and `align_stop=True` (section 10f): core lazpy.16.
   - `disasm(target=None, count=10, *, thumb=None)` returns `Instruction`s, `backtrace(tid=None, *, limit=64)` returns `Frame`s (section 12k); `gdb_server(port=0)` returns a `GdbServer` (section 12l).
   - `reset()`: the core's own reset (section 10b); waits up to `boot_timeout`; frame counters keep counting; a shot before the next frame raises `HostError`; a failed reload raises `BootError` and ends the instance.
   - `running`, `suspended`, `resume_app()`, `close_app(frames=600)`, `set_net(mode)`; arguments `after_end=`, `home="hold"`, `net=`, `app_memory=` (section 10e).
