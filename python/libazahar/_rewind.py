@@ -407,7 +407,8 @@ class Rewinder(_split.Cutter):
         """Load the point just saved: the run after it then starts as every replay of it does. Without this the first
         run after a save can end with other sound memory, and a byte the app made from it, than its replay."""
         emu = self._emu
-        point.held, point.lists = emu._held, self._lists()
+        point.held, point.lists = emu._core_held(), self._lists()
+        point.wanted = None if emu._sent is None else emu._held
         self.recorder.quiet = True
         try:
             self._load(point)
@@ -544,13 +545,22 @@ class Rewinder(_split.Cutter):
                 f"{free // MB} MB free; nothing was changed"))
         emu._drop_domains()
         self._busy = self._keep_files = True
+        # the replay sends what was sent then and never bends it: the thumb is off and ``_held`` is the core's state
+        thumb, asked, sent, loaded = emu._thumb, emu._held, emu._sent, False
+        emu._held, emu._sent, emu._thumb = emu._core_held(), None, None
         try:
             with _hot.held(emu):
                 self._set_card(point)
                 self._load(point)
+                loaded = True
                 self._replay_to(point, target)
         finally:
             self._busy = False
+            emu._thumb = thumb
+            if not loaded:
+                emu._held, emu._sent = asked, sent
+            elif not client.closed and not client.reply_pending:
+                emu._take_input(point.journal.wanted_at(emu.frame_total) if emu.frame_total > point.frame else asked)
             if not client.closed and not client.reply_pending:
                 self._keep_files = False
         return emu.frame_total

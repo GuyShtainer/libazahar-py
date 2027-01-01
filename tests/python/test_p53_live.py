@@ -212,7 +212,7 @@ def test_clean_waits_for_a_file_in_use_and_reports_only_what_is_gone(box: Any, m
 
 
 def test_help_and_guide(box: Any, capsys: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    assert "live,states,reached,hunt,compare,speed,hot,guide}" in _cli.build_parser().format_usage().replace("\n", "").replace(" ", "")
+    assert "live,states,reached,hunt,compare,speed,hot,stick,guide}" in _cli.build_parser().format_usage().replace("\n", "").replace(" ", "")
     monkeypatch.setattr(_cli, "GUIDE", box.tmp / "AGENTS.md")
     assert _cli.main(["guide"]) == 2
     assert "the agent guide is not in this install" in capsys.readouterr().err

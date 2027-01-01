@@ -35,6 +35,7 @@ from ._live_sd import DEFAULT_LINK_MIN, check_rel, copy_out
 from ._live_spawn import route_name, spawn_holder
 from ._model import MODELS, TIMES_HELP, times_of
 from .emulator import APP_MEMORY, NET_MODES, REWIND_LINKS, sd_folder
+from ._thumb import Thumb
 from .errors import (ArgumentError, BootError, HostError, HostTimeout, KeyboardError, LibAzaharError, SessionEnded, SessionNotFound,
                      SlotTimeout)
 from ._live_steps import MAX_FRAMES, _split as _split_steps
@@ -1166,6 +1167,22 @@ class LiveSession:
     def _smooth_stop_reply(self, limit: Optional[float], holds: Optional[int], rows: bool) -> Dict[str, Any]:
         return self._new_op("smooth", {"stop": True, "limit": limit, "holds": holds, "rows": rows}, "smooth", needed=18)
 
+    def thumb(self, thumb: Optional[Thumb], *, name: Optional[str] = None) -> Dict[str, Any]:
+        """Put a :class:`~libazahar.Thumb` on the session (``Emulator.thumb``; ``name`` is what ``status`` calls it),
+        or None to take it off. The recipe then holds what was sent, and replays with no thumb. Protocol 19."""
+        reply = self._thumb_reply(thumb, name)
+        _raise_for_error(reply)
+        return reply
+
+    def _thumb_reply(self, thumb: Optional[Thumb], name: Optional[str]) -> Dict[str, Any]:
+        if thumb is None:
+            args: Dict[str, Any] = {"off": True}
+        elif isinstance(thumb, Thumb):
+            args = {"thumb": dataclasses.asdict(thumb), "name": name}
+        else:
+            raise ArgumentError(f"thumb must be a Thumb or None, got {thumb!r}")
+        return self._new_op("thumb", args, "thumb", needed=19)
+
     def back(self, frames: int) -> Dict[str, Any]:
         """Go back ``frames`` frames in this recipe segment (``Emulator.back``); the recipe forgets what came after.
         The reply has ``frame``, ``segment`` and ``stale``. The session needs ``rewind``. Protocol 9."""
@@ -1569,6 +1586,21 @@ def _smooth_verb(session: LiveSession, args: argparse.Namespace) -> Dict[str, An
     return session._smooth_reply(args.box, args.small, args.max_shift)
 
 
+def _thumb_verb(session: LiveSession, args: argparse.Namespace) -> Dict[str, Any]:
+    numbers = {key: getattr(args, key) for key in ("rest", "jitter", "reach", "seed") if getattr(args, key) is not None}
+    if args.action == "off":
+        if numbers or args.file is not None or args.pad is not None:
+            raise ArgumentError("thumb off takes no other option")
+        return session._thumb_reply(None, None)
+    if args.file is not None or args.pad is not None:
+        if args.file is None or args.pad is None or numbers:
+            raise ArgumentError("--file and --name go together, without --rest, --jitter, --reach and --seed")
+        return session._thumb_reply(Thumb.read(args.file, args.pad), args.pad)
+    if not numbers:
+        raise ArgumentError("thumb takes --file FILE --name NAME, or any of --rest X Y, --jitter, --reach and --seed, or off")
+    return session._thumb_reply(Thumb(**numbers), None)
+
+
 def _sd_fault_pair(args: argparse.Namespace) -> str:
     """The ``set`` pair of ``live sd-fault``."""
     if args.kind == "off":
@@ -1792,6 +1824,8 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
         return session._record_reply(args.file, args.screens, args.every, not args.no_audio)
     if verb == "smooth":
         return _smooth_verb(session, args)
+    if verb == "thumb":
+        return _thumb_verb(session, args)
     if verb == "back":
         return session._back_reply(args.frames)
     if verb == "past":
@@ -2026,6 +2060,14 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--holds", type=int, metavar="N",
                    help="stop, with --limit: the longest and shortest hold of a stretch may differ by N frames")
     p.add_argument("--json", action="store_true", help="stop: give every row too")
+    p = verb("thumb", "bend the stick positions you ask for as a real pad and thumb would, or off (protocol 19; USING 12za)")
+    p.add_argument("action", nargs="?", choices=("off",), help="take the thumb off")
+    p.add_argument("--file", type=Path, metavar="PADS.INI", help="your own pad file, with --name")
+    p.add_argument("--name", dest="pad", metavar="N", help="the [N] of the pad file")
+    p.add_argument("--rest", type=int, nargs=2, metavar=("X", "Y"), help="where the untouched pad sits, in console units")
+    p.add_argument("--jitter", type=int, metavar="J", help="the most a side moves by chance each frame")
+    p.add_argument("--reach", type=int, metavar="R", help="the radius the pad gets to")
+    p.add_argument("--seed", type=int, metavar="S", help="picks the chance (default 0)")
     p = verb("backtrace", "the calls that led to where a thread is now (also at a stop; protocol 9)")
     p.add_argument("--tid", type=int, metavar="T", help="the thread (default: the main thread; at a debug stop the stopped one)")
     p.add_argument("--limit", type=int, default=64, metavar="N", help="at most N calls (default 64)")

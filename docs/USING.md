@@ -3030,7 +3030,7 @@ with Emulator("app.3dsx", "runs/smooth") as emu:
 any time. It is refused, as `record` is, with a picture factor other than 1 and in a
 `Wireless` link. When `record` runs too, both use the same picture of each frame.
 
-**Choosing the box.** `(x, y, width, height)` on the top screen, at least 32 x 24. Take 280 x 140 or more, or the full
+**Choosing the box.** `(x, y, width, height)` on the top screen, at least 32 x 24. Take 280 by 140 or more, or the full
 width and at least 100 high. A smaller box says `cannot tell` more often: in made-up pictures 78 of 80 even walks passed
 with 400 x 160, 50 with 200 x 100 and 34 with 128 x 96. It can also miss a jerk: with 200 x 100, about 1 jerk in 70 of
 the near ground alone went unseen (13 of 900), and none of 700 in each larger box. Put it on what scrolls, and leave a
@@ -3131,6 +3131,83 @@ python -m libazahar live smooth s1 stop --limit 1 --holds 0
 `stop` gives the summary; `--limit` adds `check` (`answer` and `reasons`) and sets the exit code, 0 for pass and 1 for
 fail or cannot tell; `stop --json` gives every row too. In Python: `session.smooth(box, small=..., max_shift=...)` and
 `session.smooth_stop(limit=..., holds=..., rows=True)`. A session that ends with smooth on keeps nothing of it.
+
+## 12za. A real pad and a thumb
+
+A script asks for exact stick positions. A real Circle Pad need not give them: it can rest a few units off the middle,
+wobble, and not get as far in every direction (our guess at what a worn pad does; we measured none). An app that is
+fine with exact numbers could then drift or walk unevenly on a console. A `Thumb` bends what you ask for before the
+guest sees it:
+
+```python
+from libazahar import Circle, Emulator, Thumb
+
+with Emulator("app.3dsx", "runs/pad") as emu:
+    emu.thumb = Thumb(rest=(5, -3), jitter=1, reach=140, seed=7)
+    emu.run(60)                                  # nothing asked: the pad rests at (5, -3) and wobbles
+    emu.run(120, inputs=[(1, Circle(32767, 0))])
+    emu.thumb = None                             # exact again
+```
+
+These numbers are `made-up`, to show the form. **We ship no numbers that claim to be a real pad**: none were measured.
+Take yours from your own console.
+
+- `rest` (x, y), `jitter` (the most a side moves by chance, each frame) and `reach` (the radius the pad gets to) are in
+  the console's own units, as an app reads them: the Circle Pad goes to 154, the C-stick to 156.
+- The same `seed` gives the same jitter on the same frame number, also when a run is cut in pieces, and after `back` or
+  `load_state`.
+- What you ask for stays what you asked: `keys`, `do` and `set_input` speak of it. `recorded_inputs()`, a rewind and a
+  live recipe hold what was sent, so they play again with no thumb and no pad file.
+- `set_input` sends the bent position of the next frame's number at once.
+- When you go on from a breakpoint or a step inside a frame, a stick you do not move keeps what was sent for that frame.
+- A thumb and a `Wireless` link do not go together.
+
+**Exact inputs on or off.** Without exact inputs the emulator hands the app the mean of the last three reads of the
+Circle Pad, so a change arrives over part of a frame. With exact inputs the app reads one position for the whole frame,
+and the thumb takes that mean itself. Either way a position is averaged once: the thumb's mean starts from the
+position the frame before **wanted** (with `reach` and `rest`, without `jitter`), so a held position arrives whole in
+the second frame and a side sits at most `jitter` from it. A release that a live session or a script holds back for the
+next run is averaged like any other step; one that is sent at once (`set_input`, and before a save or `record`) arrives
+whole. To compare two builds of an app, keep exact inputs on.
+
+**Your own pad file.** One `[name]` per pad; every line may be left out:
+
+```ini
+[made-up]
+rest = 5 -3
+jitter = 1
+reach = 140
+seed = 7
+cstick = made-up-c      # the C-stick's own numbers; without this line it is left alone
+
+[made-up-c]
+rest = 2 0
+jitter = 1
+```
+
+```python
+emu.thumb = Thumb.read("pads.ini", "made-up")
+```
+
+**A live session** (protocol 19):
+
+```
+python -m libazahar live thumb s1 --file pads.ini --name made-up
+python -m libazahar live thumb s1 --rest 5 -3 --jitter 1 --reach 140 --seed 7
+python -m libazahar live thumb s1 off
+```
+
+`status` shows `thumb` while one is on. In Python: `session.thumb(Thumb(...))` and `session.thumb(None)`.
+
+**A recording of a real stick.** `stick` turns a console's input recording (`MCPT`, Circle Pad only) into a path file
+for `path @FILE` (section 2b), or with `--to inputs` into a script for `run --inputs` (section 4a):
+
+```
+python -m libazahar stick walk.mcpt --out walk.path
+```
+
+A recording has one entry per input scan of the app, so for an app that reads the pad every other frame add
+`--every 2`. Play it **with exact inputs and without a Thumb**: the values are what the app saw, faults included.
 
 ## 12. The Gen3D mapping
 
@@ -3614,6 +3691,7 @@ Errors by their opening text. Each line is the start of `str(error)`; every erro
 
 One line per name in `libazahar.__all__`. Units: seconds in Python, frames are guest VBlanks.
 
+- `Thumb(rest=(0, 0), jitter=0, reach=None, seed=0, cstick=None)`: a pad that is not perfect, for the property `Emulator.thumb` and `session.thumb`; `Thumb.read(file, name)` reads your pad file; frozen (section 12za).
 - `stick_path(rows_or_file, start=1)`: a stick path as `(frame, Circle)` and `(frame, CStick)` pairs for `run(inputs=)` (section 2b, The stick path).
 - `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls, sd_links, fixed_ids, args, model, speedup, log_runs)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `model` (`"old"`, `"new"` or None) and the property `model` choose and say the console; `libazahar.MODELS` and `libazahar.state_model(path)` (section 10d; from 1.14.0). `speedup` (True or False) is the New 3DS's fast mode (section 10d). `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame. `args` (a list of strings) is a libctru `.3dsx` app's `argv` behind its own name (section 10a; from 1.12.0). `speedup`, `strict` and `times` (`"sd"`, `"calls"`, `"cpu"`, `"draw"`, or several of them): section 10d, fixed at boot. `log_runs=False` leaves out the line of each full batch in `host.log` (section 7); None (the default) leaves `LAZ_LOG_RUNS` as it is.
   - `app`, `workdir`: read-only `Path` properties. `timeout` (no-progress limit, default 30 s) and `boot_timeout` (default 300 s) may be set at any time.

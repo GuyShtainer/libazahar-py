@@ -310,6 +310,9 @@ class Wireless:
             if emu._cutters:
                 raise emu._client.annotate(StateError(f"copy {index} has a hook, freeze, recording or rewind=: remove "
                                                       "it before joining"))
+            if emu._thumb is not None:
+                raise emu._client.annotate(StateError(f"copy {index} has a thumb: take it off (emu.thumb = None) "
+                                                      "before joining"))
         for index, emu in enumerate(emus):
             is_open, by_guest, *_ = self._ask(emu, "net_state")
             if is_open or by_guest:

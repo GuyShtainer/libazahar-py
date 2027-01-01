@@ -28,6 +28,7 @@ from ._picture_in import WHICH, camera_ids, load_picture
 from .errors import (ArgumentError, BootError, GuestError, HostError, KeyboardError, LibAzaharError, NeedsLazpyCore,
                      StateError, refused_frame)
 from .inputs import Buttons, Circle, CStick, Held, Motion, Item, Touch, _TouchUp, apply_item, check_buttons, fold, held_after
+from ._thumb import Thumb, bend
 from .memory import Memory
 from .nfc import STATE_NAMES, NfcState, check_tag
 from .results import (AppEvent, Crash, MemoryFault, MicInfo, Picture, Registers, Running, RunResult, SaveInfo, Shot, Stats,
@@ -567,6 +568,7 @@ class Emulator:
     _title_boot: Optional[int] = None       # the title id of the booted app, and of the one that runs now
     _title_now: Optional[int] = None
     _user_closed = False                    # close() was called: reboot() is over
+    _sent_frame = 0                         # the frame number ``_sent`` was made for
     _stop: Optional[StopInfo] = None        # the last debug stop; cleared by the next run, a load or a reset
     _open_frame = 0                         # 1 when that stop left a frame open (says nothing while _stop is None)
     _cutters: Tuple[_split.Cutter, ...] = ()        # the batch splitter's state: see _split.py
@@ -580,6 +582,10 @@ class Emulator:
     _rewind: Optional["_rewind.Rewinder"] = None     # set by rewind=
     _gdb_servers: Optional["weakref.WeakSet[GdbServer]"] = None     # filled by GdbServer
     _kept: Tuple[Item, ...] = ()        # do(exact_inputs=True): releases due at frame 1 of the next run
+    _thumb: Optional[Thumb] = None      # ``thumb``; ``_held`` stays the WANTED state
+    _sent: Optional[Held] = None        # what the core holds where a thumb bent it; None: it holds ``_held``
+    _sent_log: Optional[List[Tuple[int, Held]]] = None      # (frame, state) of what a thumb made us send; the holder's
+    _unfolded: Optional[Tuple[Any, int]] = None             # (bent records, frame_total) of a batch not folded yet
     _links: Tuple[_links.Link, ...] = ()       # the files linked onto the SD card now
     _store: Optional[_links.Store] = None
     _overrides: Mapping[str, Path] = MappingProxyType({})     # sd_links= by case folded place
@@ -1264,10 +1270,86 @@ class Emulator:
         if self._client.closed:
             raise self._client.annotate(HostError("the emulator is closed"))
 
+    # ---- the pad ----
+    @property
+    def thumb(self) -> Optional[Thumb]:
+        """A :class:`Thumb`, or None (the default). With one, the stick positions you ask for are sent to the guest as a
+        real pad and thumb would give them (USING section 12za); ``keys``, ``do`` and ``set_input`` still speak of what you
+        asked for, ``recorded_inputs()`` of what was sent. Taking it off sends the asked state again. ArgumentError for
+        another type, StateError in a Wireless link."""
+        return self._thumb
+
+    @thumb.setter
+    def thumb(self, value: Optional[Thumb]) -> None:
+        if value is not None and not isinstance(value, Thumb):
+            raise ArgumentError(f"thumb must be a Thumb or None, got {value!r}")
+        self._live()
+        if value is not None and self._in_group:
+            raise self._client.annotate(StateError("a thumb does not go with Wireless: a link sends the asked input; "
+                                                   "take the copy out of the link first (link.close())"))
+        self._thumb = value
+        if value is None and self._sent is not None:
+            self.set_input()
+
+    def _core_held(self) -> Held:
+        """The input state the core holds."""
+        return self._held if self._sent is None else self._sent
+
+    def _bend(self, records: Any, prev: Held, frames: int, exact_inputs: Any) -> Optional[Tuple[Any, Held, int]]:
+        """With a thumb: (the records to send for ``records``, the core's state before them, ``frame_total``)."""
+        if self._thumb is None:
+            return None
+        before = self.frame_total
+        sent, _ = bend(self._thumb, records, prev, self._sent, before, frames, bool(exact_inputs),
+                       self._sent is not None and self._sent_frame == before + 1)
+        self._unfolded = (sent, before)
+        return sent, prev if self._sent is None else self._sent, before
+
+    def _ran_input(self, records: Any, prev: Held, bent: Optional[Tuple[Any, Held, int]], frames: int) -> None:
+        """Fold both values over the ``frames`` frames of a batch that reached the guest."""
+        self._held = held_after(records, frames, prev)
+        if bent is None:
+            return
+        sent, core, before = bent
+        self._sent, self._unfolded, self._sent_frame = held_after(sent, frames, core), None, before + frames
+        self._log_sent(sent, before, frames)
+
+    def _log_sent(self, sent: Any, before: int, frames: int) -> None:
+        """Add to ``_sent_log`` the records of a bent batch that started after frame ``before``, up to ``frames``."""
+        if self._sent_log is not None:
+            for at in range(0, len(sent), _abi.AZH_INPUT_INTS):
+                if sent[at] <= frames:
+                    self._sent_log.append((before + sent[at], Held(*sent[at + 1:at + _abi.AZH_INPUT_INTS])))
+
+    def _send_record(self, held: Held) -> None:
+        kind, _ = self._client.request("set_input", (held.as_record(RECORD_FRAME_IGNORED),), Wait(total=self.timeout))
+        assert kind == "ok"
+
+    def _take_input(self, wanted: Optional[Held]) -> None:
+        """After a replay, which left the core's state in ``_held``: put back the ``wanted`` state of that frame (None:
+        the core's). Without a thumb the core is given the wanted state."""
+        core = self._held
+        wanted = core if wanted is None else wanted
+        self._sent_frame = self.frame_total + (1 if self._frame_is_open() else 0)
+        if self._thumb is not None:
+            self._held, self._sent = wanted, core
+            return
+        if wanted != core:
+            self._send_record(wanted)
+        self._held, self._sent = wanted, None
+
+    def _unbend(self) -> None:
+        """After a state load the core still holds what was last sent: give it the asked state, so that the first frame
+        after the load is not averaged with a position of another past."""
+        if self._sent is not None:
+            self._send_record(self._held)
+            self._sent = None
+
     def _set_group_member(self, on: bool) -> None:
         """``Wireless`` says that this copy joined (True) or left (False) its link."""
         if on:
             self._send_kept()           # a link runs its copies without run()
+            self._unbend()              # a link sends the asked input, so the core must hold it (a thumb is not bent there)
         self._in_group = on
 
     def _refuse_in_group(self) -> None:
@@ -1463,43 +1545,48 @@ class Emulator:
         audio_file = self._workdir / "audio.raw" if audio else None
         prev = self._held
         records, _ = fold(inputs, frames, prev, self._home)
+        bent = self._bend(records, prev, batch.frames, batch.exact_inputs)
         before = self.frame_total
         wait = Wait(heartbeat=self.timeout if timeout is None else _seconds(timeout, "timeout"), first_heartbeat=self.boot_timeout)
-        request: Tuple[Any, ...] = (records.tobytes(), bytes(batch))
+        request: Tuple[Any, ...] = ((records if bent is None else bent[0]).tobytes(), bytes(batch))
         if audio_file is not None or events:
             request += (str(audio_file) if audio_file is not None else None,)
         if events:
             request += (events,)
         stopped, self._stop = self._stop, None
         try:
-            return self._run_reply(request, wait, before, audio_file, records, prev, shot_frames, watch_sizes)
+            return self._run_reply(request, wait, before, audio_file, records, prev, shot_frames, watch_sizes, bent)
         except BaseException as exc:
             _drop(audio_file)       # a refused or lost batch must not leave its capture in the workdir
             if isinstance(exc, (StateError, ArgumentError, NeedsLazpyCore)):
-                self._after_refusal(str(exc), records, prev, stopped)
+                self._after_refusal(str(exc), records, prev, stopped, bent)
             raise
 
-    def _after_refusal(self, text: str, records: Any, prev: Held, stopped: Optional[StopInfo]) -> None:
+    def _after_refusal(self, text: str, records: Any, prev: Held, stopped: Optional[StopInfo],
+                       bent: Optional[Tuple[Any, Held, int]] = None) -> None:
         """The held state and the debug stop after a batch the host refused. An event refused at frame N: the frames before
         it ran and the guest has frame N's inputs. Any other refusal: nothing ran, so a stopped guest is still stopped."""
         frame = refused_frame(text)
         if frame is None:
             self._stop = stopped
         else:
-            self._held = held_after(records, frame, prev)
+            self._ran_input(records, prev, bent, frame)
 
     def _run_reply(self, request: Tuple[Any, ...], wait: Wait, before: int, audio_file: Optional[Path], records: Any,
-                   prev: Any, shot_frames: List[int], watch_sizes: List[int]) -> RunResult:
+                   prev: Any, shot_frames: List[int], watch_sizes: List[int],
+                   bent: Optional[Tuple[Any, Held, int]] = None) -> RunResult:
         """Send one batch and build its RunResult (the second half of :meth:`run`), then act on how it ended."""
-        return self._end_run(self._send_run(request, wait, before, audio_file, records, prev, shot_frames, watch_sizes))
+        return self._end_run(self._send_run(request, wait, before, audio_file, records, prev, shot_frames, watch_sizes,
+                                            bent))
 
     def _send_run(self, request: Tuple[Any, ...], wait: Wait, before: int, audio_file: Optional[Path], records: Any,
-                  prev: Any, shot_frames: List[int], watch_sizes: List[int]) -> RunResult:
+                  prev: Any, shot_frames: List[int], watch_sizes: List[int],
+                  bent: Optional[Tuple[Any, Held, int]] = None) -> RunResult:
         """Send one batch and build its RunResult; nothing is raised or closed for how the guest ended it."""
         kind, payload = self._client.request("run", request, wait, frame_before=before)
         if kind == "exited":
             self._count_frames(payload["frames"])
-            self._held = held_after(records, payload["frames"], prev)
+            self._ran_input(records, prev, bent, payload["frames"])
             result = RunResult(frames=payload["frames"], stopped_by="guest_exited", first_frame=before + 1,
                                last_frame=payload["frame_total"], frame_total=payload["frame_total"],
                                vblanks=payload["vblanks"], wall_s=0.0, message=payload["message"],
@@ -1514,7 +1601,7 @@ class Emulator:
         raw = _abi.Result.from_buffer_copy(payload)
         result = self._result(raw, shot_frames, before, watch_sizes, samples, rate)
         self._count_frames(result.frames)
-        self._held = held_after(records, result.frames + result.frame_open, prev)
+        self._ran_input(records, prev, bent, result.frames + result.frame_open)
         if raw.app_events > 0:
             result = replace(result, events=self._take_events())
         if result.stopped_by == "app_crashed":      # after_end="stay": reported, not raised; no inject undo after it
@@ -1833,16 +1920,21 @@ class Emulator:
                   motion: Optional[Motion] = None) -> None:
         """Change the held input now; an argument left as None keeps its part of the held state.
 
-        ``motion`` reaches the guest only when the Emulator was made with ``motion=True``."""
+        ``motion`` reaches the guest only when the Emulator was made with ``motion=True``. With a :attr:`thumb` the
+        guest gets the bent position of the next frame's number without a mean, so that the frame after does not jump
+        back; what is held stays what you asked for."""
         self._live()
         held = self._held_with_kept()
         for item in (buttons, touch, circle, cstick, motion):
             if item is not None:
                 held = apply_item(held, item, self._home)
-        kind, _ = self._client.request("set_input", (held.as_record(RECORD_FRAME_IGNORED),),
-                                       Wait(total=self.timeout))
-        assert kind == "ok"
-        self._held, self._kept = held, ()
+        sent = None
+        if self._thumb is not None:
+            _, sent = bend(self._thumb, array("i"), held, None, self.frame_total, 1, False)
+        self._send_record(held if sent is None else sent)
+        self._held, self._sent, self._kept = held, sent, ()
+        if sent is not None and self._sent_log is not None:
+            self._sent_log.append((self.frame_total + 1, sent))
         _split.changed(self, "input", (held,))
 
     def set_keys(self, raw: int) -> None:
@@ -2016,6 +2108,7 @@ class Emulator:
         else:
             self._load_left_out(target, saved, timeout)
         self._forget_guest()                # only now: a refused load leaves the stop
+        self._unbend()
         self._ask_title()
         _split.changed(self, "load", ())
         self._reapply_debug()
@@ -2066,6 +2159,7 @@ class Emulator:
         wait = Wait(total=float(timeout) if timeout is not None else self.timeout + STATE_EXTRA_S)
         self._client.request("raw_load", (bytes(data),), wait)
         self._forget_guest()                 # the saved layout can differ from the live one
+        self._unbend()
         self._ask_title()
         _split.changed(self, "raw_load", ())
         self._reapply_debug()
@@ -2085,6 +2179,7 @@ class Emulator:
         self._client.request("reset", (), Wait(total=self.boot_timeout))
         self._starts += 1
         self._forget_guest()
+        self._unbend()
         if self._net != self._net_boot:             # set_net stays, whatever the core's reload did with it
             self._control("net_mode", NET_MODES[self._net])
         self._ask_title()
@@ -2115,7 +2210,7 @@ class Emulator:
             self._finalizer.detach()
         _inject.restore_card(self._workdir, self._sd)
         self._forget_guest()
-        self._held, self._kept, self._voices = Held(), (), None
+        self._held, self._sent, self._kept, self._voices = Held(), None, (), None
         self._net, self._slider = self._net_boot, None
         self._forget_switches()             # the new worker has no script, no fault and no counts
         self._client = self._new_client()
@@ -2647,6 +2742,8 @@ class Emulator:
         data, _ = self._debug_request("step", (n,))
         raw = _abi.Result.from_buffer_copy(data)
         self._stop, self._open_frame = self._stop_info(raw), raw.frame_open
+        if raw.frame_open:
+            self._sent_frame = self.frame_total + 1     # the guest is in that frame with the input of the one before
         _split.changed(self, "step", (n,))
         return self._stop
 

@@ -530,7 +530,7 @@ class Reverse:
         # the query's own items, listed only around the run: a replay must count the same hits as this walk did
         extras = [item for item in map(walk.item, walk.matchers) if item is not None]
         keep.extend(Entry(kind, at, args_) for kind, args_ in extras)
-        keep.append(Entry("run", at, args, emu._held, 1 - opened, opened, _abi.STOP_NAMES[stop[0]], data=stop,
+        keep.append(Entry("run", at, args, None, 1 - opened, opened, _abi.STOP_NAMES[stop[0]], data=stop,
                           mark=("hit", matcher.cls, matcher.addr, matcher.length,
                                 found.number - (walk.piece_hits if entry.mark is None else 0))))
         keep.append(Entry("stop", emu.frame_total, data=stop))
@@ -723,7 +723,7 @@ class Reverse:
         args: Tuple[Any, ...] = (scratch._rows(entry, piece).tobytes(), entry.args[1])
         if len(entry.args) > 3:
             args += (None, scratch._events(entry, piece))
-        return Entry("run", entry.at + piece - 1, args, entry.held, 0, 1, "slice", mark=("slice", nth, ticks, pc))
+        return Entry("run", entry.at + piece - 1, args, None, 0, 1, "slice", mark=("slice", nth, ticks, pc))
 
     def _at(self, point: Any, ops: List[Entry], fresh: Optional[Tuple[Entry, int]] = None) -> Walk:
         walk = Walk(self.r, point)

@@ -909,7 +909,7 @@ def build_parser() -> argparse.ArgumentParser:
     """The argument parser of every command."""
     parser = argparse.ArgumentParser(prog="python -m libazahar", description="A headless, scriptable Azahar (docs/USING.md).")
     parser.add_argument("--version", action="version", version=f"libazahar {__version__}")
-    sub = parser.add_subparsers(dest="command", required=True, metavar="{doctor,run,info,make-test-tag,fetch,live,states,reached,hunt,compare,speed,hot,guide}")
+    sub = parser.add_subparsers(dest="command", required=True, metavar="{doctor,run,info,make-test-tag,fetch,live,states,reached,hunt,compare,speed,hot,stick,guide}")
     sub.add_parser("doctor", help="check the host, the core, the slots and a 60-frame boot of the test app",
                    description="Print the OS, Python, host and core, the slots in use and a 60-frame boot of the test app. "
                                "Exit 0 when every part works, else 1.")
@@ -1025,6 +1025,8 @@ def build_parser() -> argparse.ArgumentParser:
     _hot_cli.add_parser(sub)
     _cover.add_parser(sub)
     _smooth_cli.add_parser(sub)
+    sub.add_parser("stick", add_help=False,         # its words go to _stickrec.main (see main)
+                   help="turn a recording of a real stick into a path or inputs (USING 12za)")
     sub.add_parser("guide", help="print the guide for agents (libazahar/data/AGENTS.md)")
     return parser
 
@@ -1076,6 +1078,9 @@ def _home_words(words: List[str]) -> List[str]:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     """Run the command line; returns the exit code."""
     words = _home_words(list(sys.argv[1:] if argv is None else argv))
+    if words[:1] == ["stick"]:
+        from . import _stickrec
+        return _stickrec.main(words[1:])
     if words[:1] == ["live"]:
         args = _parse_live(words)
         if isinstance(args, int):

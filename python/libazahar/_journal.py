@@ -77,6 +77,7 @@ class Journal:
         self.bytes = 0
         self.inputs: List[Tuple[int, Held]] = []
         self.exact: List[Tuple[int, bool]] = []
+        self.wanted: List[Tuple[int, Optional[Held]]] = []     # the asked input while a thumb is set (``inputs`` is sent)
         self.pokes: List[Tuple[int, str, tuple]] = []
         self.ops: List[Any] = []                    # Rewind(debug=True): the ordered history (_past.Entry)
         self._pictures: Set[int] = set()        # ids of the pictures counted; the pokes keep the objects alive
@@ -90,6 +91,7 @@ class Journal:
             if frame <= part.frames:        # a frame left open is in the next part's held state
                 self._set_held(part.first + frame - 1, Held(*rest))
         _set_change(self.exact, part.first, part.exact_inputs)
+        self._add_wanted(part)
         # an event acts at the start of its frame, so also on the frame left open: it is a poke after the frame before
         for frame, kind, cam, width, height, data in part.events:
             if frame <= part.frames + part.frame_open:
@@ -97,6 +99,24 @@ class Journal:
                 args = {"camera": (cam, data, width, height), "nfc_place": (data,), "nfc_remove": ()}[op]
                 self.add_poke(part.first + frame - 2, op, args)
         self.end = part.first + part.frames - 1
+
+    def _add_wanted(self, part: "Part") -> None:
+        if part.wanted is None:
+            if self.wanted:                     # the thumb was taken off: from here the asked input is the sent one
+                self.bytes += ENTRY_BYTES * _set_change(self.wanted, part.first, None)
+            return
+        held, data = part.wanted
+        self.bytes += ENTRY_BYTES * _set_change(self.wanted, part.first, held)
+        records = array("i", data)
+        for start in range(0, len(records), _abi.AZH_INPUT_INTS):
+            frame, *rest = records[start:start + _abi.AZH_INPUT_INTS]
+            if frame <= part.frames:
+                self.bytes += ENTRY_BYTES * _set_change(self.wanted, part.first + frame - 1, Held(*rest))
+
+    def wanted_at(self, frame: int) -> Optional[Held]:
+        """The asked input of ``frame`` under a thumb; None when it is the sent one."""
+        index = bisect_right(self.wanted, frame, key=_FRAME)
+        return self.wanted[index - 1][1] if index else None
 
     def add_poke(self, frame: int, op: str, args: tuple) -> None:
         """A request made after ``frame``, with its args as the worker takes them."""
@@ -119,10 +139,11 @@ class Journal:
         """Forget all after ``frame``, also the pokes made once it had ended."""
         del self.inputs[bisect_right(self.inputs, frame, key=_FRAME):]
         del self.exact[bisect_right(self.exact, frame, key=_FRAME):]
+        del self.wanted[bisect_right(self.wanted, frame, key=_FRAME):]
         self.pokes = [poke for poke in self.pokes if poke[0] < frame]
         self.end = frame
         self.broken_at = None
-        self.bytes = ENTRY_BYTES * len(self.inputs)
+        self.bytes = ENTRY_BYTES * (len(self.inputs) + len(self.wanted))
         self._pictures = set()
         for _, op, args in self.pokes:
             self._count_poke(op, args)
@@ -194,7 +215,8 @@ class Point:
     journal: Journal
     controls: Dict[tuple, tuple] = field(default_factory=dict)
     title: Optional[int] = None             # the title id that ran when it was saved; None: the core does not say
-    held: Optional[Held] = None             # Rewind(debug=True): the input held then
+    held: Optional[Held] = None             # Rewind(debug=True): the input the core held then
+    wanted: Optional[Held] = None           # and the asked one, where a thumb bent it
     lists: Tuple[tuple, dict] = ((), {})    # Rewind(debug=True): the breakpoints and watchpoints set then
     keyboard: Optional[tuple] = None        # the keyboard line's marks then, once a script was used
     sd_fault: Optional[tuple] = None        # the SD fault then, with the bytes left, once one was used

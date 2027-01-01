@@ -116,3 +116,5 @@ test_state_set_live.py::* => ^MallocScribble is macOS's$
 test_p60_core_live.py::* => ^needs LAZ_CORE \(a lazpy core\)$
 test_p60_hot_live.py::* => ^needs LAZ_CORE \(a lazpy core\)$
 test_p60_public_live.py::* => ^needs LAZ_CORE \(a lazpy core\)$
+# phase 61: the runner has no devkitARM, so no probe app
+test_p61_live.py::test_a_thumb_bends_a_position_once_in_both_modes => ^needs_core: .*testapp-probe\.3dsx is missing .*LAZ_OPTIONAL_INPUTS names probe_app
