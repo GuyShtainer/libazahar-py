@@ -1,6 +1,6 @@
 # libazahar-py status
 
-As of 2027-01-01. v1.21.0 is the published release (laz-6300); v1.22.0 is in preparation, not published yet (laz-6200). The 1.6.0 items below are
+As of 2027-01-01. v1.22.0 is the published release (laz-6200). The 1.6.0 items below are
 the phase 15 and 16 work (laz-1500, laz-1600). The 1.5.0 items are
 the phase 10 to 13 work (laz-1000 to laz-1300); the 1.4.0 lines (phase 9, laz-901 to laz-912) stay below. The lines for
 v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the Python layer are as in v1.2.0; the items new in 1.3.0
@@ -23,12 +23,13 @@ In preparation (laz-6700, laz-6500; core lazpy.17 on all three systems, host ABI
 
 ## New in 1.22.0
 
-In preparation (laz-6200; core lazpy.16 on all three systems, host ABI 19, live protocol 21).
+Published in v1.22.0 (laz-6200; core lazpy.16 on all three systems, host ABI 19, live protocol 21).
 `docs/release-notes/v1.22.0.md` says for each part what ran, on which system, and what did not.
 - 64-bit atomics at an address that does not divide by 8: `emu.atomics()` counts them, `align_stop` ends the app there. One Old 3DS was reported to stop on one; we have not measured it.
 - `emu.call_stops` and `live break --call`: a stop before a system call or a service request that you name.
 - `emu.cover.lcov(path)`: which source lines ran, as an lcov file. ARM instructions only; it says ran, not how often.
 - `speed`, `compare` and `hot` say that their numbers are counted in the emulator; the guide says how to try an app with less processor.
+- Installed from GitHub after the release, with the public files: a fresh copy of v1.22.0 up to the quickstart passed on a Mac and on a Windows PC, and GitHub ran the released files on Windows and Linux.
 - Tried with the new core on a Mac, Windows and Linux (under WSL): the tests of the three parts on a real core. Not tried: a real 3DS.
 
 ## New in 1.21.0
