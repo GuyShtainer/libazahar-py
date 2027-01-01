@@ -5,7 +5,7 @@
     "macos-arm64": {
       "core": {
         "url": "https://github.com/GuyShtainer/libazahar-py/releases/download/v1.22.0/azahar_lazpy_libretro-2126.2-lazpy.16-macos-arm64.zip",
-        "sha256": "a4e5d8ae47417832b1ff2f1c2d4296b929dc404cb6a74152c61695ea71075bf6",
+        "sha256": "815ac5ec72057440c6c931b99a8928a210cc3e02abaec034ff829a75d9999e70",
         "names": [
           "azahar_lazpy_libretro.dylib",
           "LICENSE",
@@ -14,7 +14,7 @@
           "COPYING-azahar.txt",
           "build.inputs"
         ],
-        "size": 8897975
+        "size": 8898153
       },
       "host": {
         "url": "https://github.com/GuyShtainer/libazahar-py/releases/download/v1.22.0/libazahar-py-host-1.22.0-macos-arm64.zip",
