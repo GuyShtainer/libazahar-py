@@ -113,3 +113,6 @@ test_p60_hot_live.py::test_c5_probes_move_nothing => ^unpacking a state needs Py
 test_p60_hot_live.py::test_c6_hot_not_used_is_not_there => ^needs LAZ_P60_PREHOT, the core before patch 0078$
 # phase 60: macOS's own memory fill
 test_state_set_live.py::* => ^MallocScribble is macOS's$
+
+# phase 64: the core before lazpy.16 is kept by hand
+test_p64_live.py::test_w2_a_core_before_lazpy16_says_so_before_a_frame_runs => ^needs LAZ_P64_OLD, a lazpy\.15 core$
