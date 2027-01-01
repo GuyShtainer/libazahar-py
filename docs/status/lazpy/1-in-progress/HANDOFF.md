@@ -1,17 +1,17 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 04:31 (main loop). 1.19.0 is public; main on GitHub is eccd3d9d. The history was tidied before the release. Guy sleeps since 01:50: night rules (ask nothing) until his good morning. About 02:25 he approved the next features in advance (laz-6300).
+As of: 2027-01-01 04:48 (main loop). 1.19.0 is public; main on GitHub is eccd3d9d. The history was tidied before the release. Guy sleeps since 01:50: night rules (ask nothing) until his good morning. About 02:25 he approved the next features in advance (laz-6300).
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder. A lane that starts, ends or merges changes this file in the same step.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-6300: as-built review of phase 63 (brief runs/p63/briefs/R3.md) | reads .claude/worktrees/63-w, branch 63-w, tip b4ae392d; writes runs/p63/review-built.md | a73a068562fac2625 | the review is written and it hands back |
+| laz-6300: fix round after the review, two fast tests more, then the whole suite once (brief runs/p63/briefs/F3.md) | .claude/worktrees/63-w, branch 63-w; logs runs/p63/joined/ | ac148c7bc55294c48 | the full run has ended and it hands back (section "Fix round" in runs/p63/W/report-W.md) |
 | laz-6200, lane K: core lazpy.16, host, test app; at its speed rounds since 04:30 (brief runs/p64/briefs/K.md) | .claude/worktrees/64-k, branch 64-k, work not committed yet | a870d6beb8facf717 | runs/p64/K/report-K.md is written and it hands back |
 
 ## Next steps, in order
-1. laz-6300: when the review has handed back: read runs/p63/review-built.md, put its cures into 63-w (runs/p63/review-built/cures.patch if there is one; read it first), an opus re-check only if it found a blocker. Then join 54-int into 63-w and run the whole suite there once: copy runs/p61/joined.sh, change the worktree, the lane name, the output folder and the live test list, use `-rsfE`, and name LAZ_CORE_OLD (runs/p9/core-lazpy2/azahar_lazpy_libretro.dylib) beside LAZ_CORE_OLD4; copy build/testapp-uds.* from 54-int/build into 63-w/build (the .elf too). Passed: merge 63-w into 54-int. Do not shift lines in runs/p63/phase-63.md, the briefs cite them.
+1. laz-6300: when the fix round has handed back with a full run of 0 failures: merge 63-w into 54-int (the merged code must equal the tested tip: an empty `git diff --cached 63-w -- python tests tools docs/USING.md`). No blocker was found, so no re-check. A missing file is not a failure: put it there and run only those tests. Do not shift lines in runs/p63/phase-63.md, the briefs cite them.
 2. laz-6200 (docs/plans/phase-64.md, core lazpy.16): K runs; L is done (branch 64-l, tip c888df2d, report runs/p64/L/report-L.md with two notes for lane W). **Do not join K or L into 54-int before phase 63 is joined and its release cut**: they bring ABI 19 and the lazpy.16 pin into a tree that ships lazpy.15. Lane W (runs/p64/briefs/W.md, worktree 64-w) starts after phase 63, K and L are joined; name the core for it.
 3. laz-6100, the worn pad: merged into 54-int as 212136dd, whole suite passed. It ships together with phase 63 in the first release cut from 54-int, after 1.20.0 is public.
 4. laz-6100, release 1.20.0, all from runs/p61/rel (order of steps: REPORT.md section 4):
