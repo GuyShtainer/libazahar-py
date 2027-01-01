@@ -1,7 +1,7 @@
 """Phase 53, the memory and Old-model patches of core lazpy.10 (0050 to 0053, 0055): rows C1, C2 and C8 of
 docs/plans/phase-53.md section 9, and the guest memory after a state load (patch 0053).
 
-One boot a fixture, one small test a part. Needs a core with "lazpy" in its file name (LAZ_CORE) and build/testapp.3dsx.
+One boot a fixture, one small test a part. Needs our patched core (LAZ_CORE) and build/testapp.3dsx.
   LAZ_REF_CORE   the lazpy.9 core C2 compares pictures with (C2 is skipped without it)
   LAZ_P53_RUN    where the runs go (default: pytest's temporary folder)
 C1 needs macOS `footprint`; it sets MallocLargeCache=0, as the host does for free_state_buffers."""
@@ -17,6 +17,7 @@ from typing import Dict
 import pytest
 
 import testapp_log
+from core_kind import is_lazpy_core
 from libazahar import Emulator
 
 
@@ -27,7 +28,7 @@ LIMIT_MB = 1024
 BLOCK = 0x10000          # more than a host page on every system
 MARK = 0xA5A5A5A5
 
-pytestmark = [pytest.mark.slow, pytest.mark.skipif("lazpy" not in Path(CORE).name or not APP.is_file(),
+pytestmark = [pytest.mark.slow, pytest.mark.skipif(not is_lazpy_core(CORE) or not APP.is_file(),
                                                    reason="needs LAZ_CORE (a lazpy core) and build/testapp.3dsx")]
 
 

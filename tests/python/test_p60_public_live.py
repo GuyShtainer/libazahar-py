@@ -13,6 +13,7 @@ from typing import Any, List
 import pytest
 
 import testapp_log
+from core_kind import is_lazpy_core
 from libazahar import Emulator, KeyboardError
 from libazahar._rewind import Rewind
 from libazahar.errors import StateError
@@ -20,7 +21,7 @@ from test_live_recipe_live import replay
 from test_live_session_live import cli  # noqa: F401  (a fixture)
 from test_p60_core_live import BUILD, CORE, _boot, _lines, _scenes, runs  # noqa: F401  (runs is a fixture)
 
-pytestmark = [pytest.mark.slow, pytest.mark.skipif("lazpy" not in Path(CORE).name,
+pytestmark = [pytest.mark.slow, pytest.mark.skipif(not is_lazpy_core(CORE),
                                                    reason="needs LAZ_CORE (a lazpy core)")]
 
 
