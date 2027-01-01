@@ -1698,13 +1698,14 @@ A 64-bit atomic (`__atomic_load_n` of a `uint64_t` and its relatives: the instru
 address that divides by 8. One Old 3DS was reported to stop on one that does not; **we have not measured it
 ourselves.** The emulator runs it without complaint, so it can be counted, or made to stop the app.
 
-- `emu.atomics()` returns `BadAtomics(loads, stores, addr, kind, tid)`: how many `ldrexd` and how many `strexd` that
-  wrote were at a bad address since the boot, and of the first one the address, `kind` (`"load"` or `"store"`) and the
-  thread. `addr`, `kind` and `tid` are `None` when both counts are 0. It is always counted; there is nothing to switch
+- `emu.atomics()` returns `BadAtomics(loads, stores, addr, kind, tid)`: how many `ldrexd` and how many `strexd` with a
+  reservation were at a bad address since the boot, and of the first one the address, `kind` (`"load"` or `"store"`)
+  and the thread. Frames that going back (12n, 12x) runs again are counted again. `addr`, `kind` and `tid` are `None` when both counts are 0. It is always counted; there is nothing to switch
   on. The 4- and 2-byte forms are not checked, and the count does not say where in the code it happened.
 - `Emulator(..., align_stop=True)` (`run --align-stop`, `live start --align-stop`, live protocol 21) ends the app with a
-  data abort at the instruction, so the crash names the place: `data abort: 64-bit load at 0x...: alignment fault`
-  (a `GuestError`, or `stopped_by` `app_crashed` with `after_end="stay"`). It is a boot option: off by default, **not
+  data abort at the instruction, so the crash names the place: with `after_end="stay"` the run stops with `stopped_by`
+  `app_crashed` and `result.crash.exception` is `data abort: 64-bit load at 0x...: alignment fault (FSR 1)`; else a
+  `GuestError` says `Data Abort` and the pc, without the word alignment. It is a boot option: off by default, **not
   part of `strict`**, and a state does not record it. The app's own exception handler is not called. The interpreter
   refuses it, and a core older than lazpy.16 raises `NeedsLazpyCore` before a frame runs. With the switch on, a
   `strexd` without a reservation is stopped too, although the count alone would pass it over.
@@ -1845,8 +1846,11 @@ All of this needs core lazpy.4 (the stock core and older cores raise `NeedsLazpy
   this for an open file, whose session has no port name). Also `remove`, `clear`, `len` and iteration; at most 8. A
   stop ends the run with `stopped_by` `"call"`; `stop.addr` is the system call number and `stop.value` the request's
   first word. It matches every process and thread. The guest clock may move by a tick. With `Rewind(debug=True)` the
-  recorded history ends at a call stop: going back over one is refused ("a call stop"). In GDB it is a plain trap. The
-  list is put back after a state load or a reset.
+  recorded history ends at a call stop: `back` still reaches the frames before the stop, but the frames between a stop
+  and the next kept point are refused ("a call stop"), and `past` does not look across a stop. In GDB it is a plain trap. The
+  list is put back after a state load, a reset or going back. Do not set a read watchpoint on a thread's request (its
+  command buffer) at the same time: with a port or a word filter set, the core's own look at it counts as a read, and
+  the run can stop there again and again. Remove one of the two.
 - Continue is the next `run()` or `step()`: the core steps the stopped thread once past the breakpoint itself. A run that hit a breakpoint is repeatable, but never equal to the same run with no breakpoint.
 - Cost: a watch costs time in proportion to the guest's accesses to the watched pages; breakpoints that are not reached cost nothing you can measure (PC, lazpy.4 against lazpy.3 with none set: 1.007 times the median frame time; 16 listed breakpoints against none: 1.008 times; limits 1.02 and 1.05). Watches, re-measured by lane E on the test app (Mac, load 67 to 90, 3 interleaved runs of 600 frames per setting, ratios to no watches with the same `exact_watch` setting): 4 watches on the page the app writes every frame 1.05 (exact) and 1.33 (default); 4 watches on the app's stack page and two data pages 1.01 and 1.24; the runs swing by more than that between repeats (0.62 to 1.94 s for the same job), so read these as "not measurable" on this app. The worst case is a program that hammers a watched page: lane S2's spike app, 34.65 million accesses per 1000 frames to 4 watched pages, ran about 11 times slower (docs/reviews/p13-s2-report.md). Watches on cold pages cost nothing.
 - CLI: `run --break`, `--watchpoint`, `--home`, `--exact-watch` (section 2a). The live verbs are in section 2b.
@@ -2875,7 +2879,10 @@ What it does not say:
 built with `-g` ran since `cover.start()` (call it before the run), in the format that `genhtml` and editor plugins
 read, and returns `Lcov(text, undecided, thumb)`. A `1` says that the line ran, **not how often**. A line gets no row
 when nobody can say: none of its instructions was seen and one of them is conditional, which the watch cannot note
-unless it is a branch (`undecided` counts these lines). Thumb functions are left out (`thumb` counts them). A core
+unless it is a branch (`undecided` counts these lines). Thumb functions are left out (`thumb` counts them). The file
+names are the ones in the ELF: names relative to the folder the app was built in, so run `genhtml` there, and absolute
+ones of the libraries' own builders, which your disk does not have: keep only yours first
+(`lcov --extract ran.info 'source/*' -o mine.info`, with your folder's name). A core
 older than lazpy.16 raises `NeedsLazpyCore`; `start()` and the function notes above work there as before.
 
 ## 12x. What already happened (backwards debugging)

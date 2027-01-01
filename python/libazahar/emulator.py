@@ -1800,8 +1800,10 @@ class Emulator:
         """The crash report of a batch, or None."""
         if not raw.err_type:
             return None
-        return Crash(raw.err_type.decode("utf-8", "replace"), raw.err_pc, raw.err_lr,
-                     raw.err_tid if raw.err_tid >= 0 else None, self._place(raw.err_pc))
+        name, said = raw.err_type.decode("utf-8", "replace"), raw.message.decode("utf-8", "replace")
+        if len(raw.err_type) == _abi.Result.err_type.size - 1 and name in said:
+            name = said[said.index(name):].split("\n")[0]       # the field is full: the message has the whole text
+        return Crash(name, raw.err_pc, raw.err_lr, raw.err_tid if raw.err_tid >= 0 else None, self._place(raw.err_pc))
 
     def _place(self, pc: Optional[int]) -> Optional[str]:
         """The function at ``pc``, when both are there."""
@@ -2537,8 +2539,9 @@ class Emulator:
 
     def atomics(self) -> BadAtomics:
         """The 64-bit atomics at an address that does not divide by 8, counted since the boot (core lazpy.16): how many
-        loads and stores, and the address, kind and thread of the first one. A console with an Old 3DS was reported to
-        stop at one; ``align_stop=True`` stops the app there. StateError in a Wireless link; allowed inside a callback."""
+        loads and stores, and the address, kind and thread of the first one. One Old 3DS was reported to stop at
+        one (not measured here); ``align_stop=True`` stops the app there. StateError in a Wireless link; allowed inside
+        a callback."""
         return bad_atomics(self._control_alone("align"))
 
     @property

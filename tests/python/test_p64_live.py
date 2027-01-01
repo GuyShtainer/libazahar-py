@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Phase 64, the public half: ``align_stop``, ``call_stops`` and ``cover.lcov`` on a real core. Rows W1 (a live session:
-the option and the stops, after a load, and going back) and W2 (a core before lazpy.16 says so). Our own test app only;
-no window, no sound, one copy at a time.
+the option and the stops, after a load, and going back) and W2 (a core before lazpy.16 says so), and W3 (the stops are
+still set after going back over frames without one). Our own test app only; no window, no sound, one copy at a time.
 
 W1 needs LAZ_CORE (a lazpy.16 core) and build/testapp.3dsx with its ELF; LAZ_P64_STATES keeps the state made 5 frames
 before the scene (as in test_p64_core_live). W2 needs LAZ_P64_OLD, a lazpy.15 core."""
@@ -15,7 +15,7 @@ from typing import Any, Dict
 
 import pytest
 
-from libazahar import Emulator, NeedsLazpyCore, live
+from libazahar import Emulator, NeedsLazpyCore, Rewind, live
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -71,6 +71,7 @@ def test_w1_a_live_session_with_the_option_and_call_stops(runs: Path, capsys: An
         details = [row["detail"] for row in ended["events"] if row["kind"] == "crash"]
         assert len(details) == 1 and details[0].startswith("data abort: 64-bit load at 0x"), ended
         assert details[0].endswith(": alignment fault (FSR 1)"), ended
+        assert ended["crash"]["exception"] == details[0], ended["crash"]        # not cut in the middle of the address
         status = reply_of(capsys, "status", "w1")
         assert status["atomics"].startswith("64-bit atomics not divisible by 8: loads 1, stores 0; first a load at 0x")
         assert "align_stop" not in status["atomics"], status        # it is on: no advice to switch it on
@@ -93,6 +94,22 @@ def _lines_ran(runs: Path, state: Path, elf: Path) -> None:
     records = (runs / "ran.info").read_text(encoding="utf-8").split("end_of_record\n")
     ours = [record for record in records if record and record.split("\n")[1].endswith("/align.c")]
     assert len(ours) == 1 and f"DA:{line},1" in ours[0].split("\n"), ours
+
+
+def test_w3_call_stops_are_still_set_after_going_back(runs: Path) -> None:
+    wait = int(WAIT_SVC, 0)
+    with _boot("testapp", runs / "w3", exact_watch=True, rewind=Rewind(every=200, debug=True)) as emu:
+        emu.run(20)                             # no point is made after this one: a new point would send the list again
+        emu.call_stops.add(wait)
+        assert emu.back(3) == 17
+        first = emu.run(10)
+        assert (first.stopped_by, first.stop and first.stop.addr) == ("call", wait), first
+    with _boot("testapp", runs / "w3b", exact_watch=True, rewind=Rewind(every=200, debug=True)) as emu:
+        emu.run(20)
+        emu.call_stops.add(wait)
+        emu.past.last(emu.regs().r[13], "w")    # a question leaves the guest where it was
+        second = emu.run(10)
+        assert (second.stopped_by, second.stop and second.stop.addr) == ("call", wait), second
 
 
 def test_w2_a_core_before_lazpy16_says_so_before_a_frame_runs(runs: Path) -> None:
