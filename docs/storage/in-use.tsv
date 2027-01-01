@@ -151,3 +151,5 @@ runs/p64/K2	laz-6200: cores and logs of the fixed lazpy.16	2027-01-01	lazpy.16 i
 runs/p67/L	laz-6700: lane L report and its measuring scripts	2027-01-01	phase 67 is released
 .claude/worktrees/67-k	laz-6700: lane K, pictures counted in the host	2027-01-01	its branch is joined
 runs/p67/K	laz-6700: lane K report and its measuring scripts	2027-01-01	phase 67 is released
+runs/p67/K2	laz-6700: lane K2 report, core build tree and final cores	2027-01-01	phase 67 is released
+.claude/worktrees/67-k2	laz-6700: lane K2, core lazpy.17	2027-01-01	its branch is joined
