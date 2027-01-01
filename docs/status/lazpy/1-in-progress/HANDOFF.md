@@ -28,7 +28,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 - (night) The history was tidied before the release.
 - The measuring app measure2: his yes at the guard window for n2 and for o1. The guard is in unattended mode, which asks nothing, so that mode is off for the sitting. Give him checked steps (skill RealSteps). Holds back only step 5.
 - PyPI and TestPyPI: his two accounts with a pending publisher each (steps given in the chat 2026-12-30; plan docs/plans/phase-43.md section 4). Holds back only step 6.
-- Blocks nothing: progress page not republished since 2027-01-01 02:59 (the publish at 03:30 was not approved; docs/progress.html is current). Try once at the next /progress.
+- (night) Blocks nothing: progress page not republished since 2027-01-01 02:59. At 03:30 and 04:32 the publish was refused: each one needs its own approval, which only he can give. docs/progress.html is current. Do not try again before his good morning.
 - The history was tidied before the release.
 
 ## Pointers
