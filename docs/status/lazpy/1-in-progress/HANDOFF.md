@@ -1,17 +1,16 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 05:20 (main loop). 1.19.0 is public; main on GitHub is eccd3d9d. The history was tidied before the release. Guy sleeps since 01:50: night rules (ask nothing) until his good morning. About 02:25 he approved the next features in advance (laz-6300).
+As of: 2027-01-01 05:22 (main loop). 1.19.0 is public; main on GitHub is eccd3d9d. The history was tidied before the release. Guy sleeps since 01:50: night rules (ask nothing) until his good morning. About 02:25 he approved the next features in advance (laz-6300).
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder. A lane that starts, ends or merges changes this file in the same step.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-6300: the six GDB tests the full run skipped (arm-none-eabi-gdb on the path), phase 63 is merged | .claude/worktrees/63-w, log runs/p63/joined/gdb.log | main | 6 passed in the log |
 | laz-6200, lane K: core lazpy.16, host, test app; at its speed rounds since 04:30 (brief runs/p64/briefs/K.md) | .claude/worktrees/64-k, branch 64-k, work not committed yet | a870d6beb8facf717 | runs/p64/K/report-K.md is written and it hands back |
 
 ## Next steps, in order
-1. laz-6300: merged into 54-int as 5095bfd2 (full run on c27ed433: 0 failed). Next: its release together with the worn pad (step 3), after 1.20.0 is public; before it the push check against the private word list. Do not shift lines in runs/p63/phase-63.md, the briefs cite them.
+1. laz-6300: phase 63 is merged (5095bfd2) and every test of it is done. Next: release 1.21.0 together with the worn pad (step 3), after 1.20.0 is public. Draft notes: runs/p63/rel/v1.21.0.md (one TODO(result) line is open). Do not shift lines in runs/p63/phase-63.md, the briefs cite them.
 2. laz-6200 (docs/plans/phase-64.md, core lazpy.16): K runs; L is done (branch 64-l, tip c888df2d, report runs/p64/L/report-L.md with two notes for lane W). **Do not join K or L into 54-int before phase 63 is joined and its release cut**: they bring ABI 19 and the lazpy.16 pin into a tree that ships lazpy.15. Lane W (runs/p64/briefs/W.md, worktree 64-w) starts after phase 63, K and L are joined; name the core for it.
 3. laz-6100, the worn pad: merged into 54-int as 212136dd, whole suite passed. It ships together with phase 63 in the first release cut from 54-int, after 1.20.0 is public.
 4. laz-6100, release 1.20.0, all from runs/p61/rel (order of steps: REPORT.md section 4):
