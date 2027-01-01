@@ -119,7 +119,7 @@ class Recorder:
         if journal is None or (op != "run" and op != "step" and op != "save_state" and op not in _KEPT):
             return self.send(op, args, wait, frame_before=frame_before)
         emu = self._rewinder._emu
-        at, held = emu.frame_total, emu._held
+        at, held = emu.frame_total, emu._core_held()
         if op in _MOVES and self.counts():
             # A breakpoint that stops ends its block of translated code, a counted one does not, and the two differ in
             # guest time. So a run with breakpoints or watchpoints counts their hits from the start: its replay can
@@ -757,7 +757,7 @@ class Past:
                 raise emu._client.annotate(StateError(f"{exc}; {CHECK_CAUSES}; the guest now stands at frame "
                                                       f"{emu.frame_total}")) from exc
         emu._stop, emu._open_frame, emu._held, emu._crashed, emu._client._crash = saved
-        walk.send("set_input", (emu._held.as_record(_FRAME_IGNORED),))
+        walk.send("set_input", (emu._core_held().as_record(_FRAME_IGNORED),))     # a walk leaves ``_sent`` alone
         if here is not None:
             r._user_lists(walk.send, walk.point.lists)
         r._after_walk()
@@ -767,6 +767,8 @@ class Past:
         r, emu = self._r, self._r._emu
         point = r.ring.points[index]
         r._truncate(index, emu.frame_total, ops)
+        # the walk left the core's state in ``_held``; the asked one comes from the history
+        emu._take_input(point.journal.wanted_at(emu.frame_total) if emu.frame_total > point.frame else point.wanted)
         r._settle_at(emu.frame_total)
         if why:
             r._break(why)
