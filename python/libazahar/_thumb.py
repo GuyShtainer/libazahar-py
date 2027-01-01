@@ -201,7 +201,8 @@ def bend(thumb: Optional[Thumb], records: "array[int]", held: Held, sent: Option
     the *wanted* state before the batch. ``sent`` is the state the core holds from the frame before (None: nothing was
     bent yet, the core holds ``held`` and the first frame is not averaged). With exact inputs a frame's mean starts
     from the frame before's wanted position (reach and rest applied). ``first_sent``: ``sent`` was made for the batch's
-    first frame (a debug stop or a refusal left the guest in it), which is left alone if it still wants ``held``.
+    first frame (a debug stop, a step or a refusal left the guest in it): a stick that did not move keeps its sent
+    position there.
     ``frame_total`` counts the frames before the batch: frame n draws its jitter for number ``frame_total + n``. A
     record comes out only for a frame whose sent state differs from the one before. With ``thumb`` None, ``records``
     and ``sent`` come back as they are. A batch cut in parts gives the same records when each part gets its own slice,
@@ -218,12 +219,15 @@ def bend(thumb: Optional[Thumb], records: "array[int]", held: Held, sent: Option
         if at < len(records) and records[at] == frame:
             wanted = Held(*records[at + 1:at + step])
             at += step
-        if first_sent and frame == 1 and wanted == held:
-            continue
         circle = _circle(thumb, (wanted.circle_x, wanted.circle_y), last, frame_total + frame, exact_inputs)
         cstick = (wanted.cstick_x, wanted.cstick_y)
         if thumb.cstick is not None:
             cstick = _cstick(thumb.cstick, cstick, frame_total + frame)
+        if first_sent and frame == 1:
+            if (wanted.circle_x, wanted.circle_y) == (held.circle_x, held.circle_y):
+                circle = now.circle_x, now.circle_y
+            if (wanted.cstick_x, wanted.cstick_y) == (held.cstick_x, held.cstick_y):
+                cstick = now.cstick_x, now.cstick_y
         bent = replace(wanted, circle_x=circle[0], circle_y=circle[1], cstick_x=cstick[0], cstick_y=cstick[1])
         if bent == now:
             continue

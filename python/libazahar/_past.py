@@ -48,8 +48,8 @@ CHECK_CAUSES = ("likely causes (USING 10a): the app reads the network, the micro
 @dataclass
 class Entry:
     """One thing that happened: ``kind`` is a worker op, or "stop", "crash" or "fault"; ``at`` is ``frame_total``
-    when it happened. A run holds the held input before it, the whole frames it ran, ``open`` 1 when it ended inside
-    the next one, and how it ended. ``note`` is (cycles, busy or None) after a run."""
+    when it happened. ``held`` is the input asked for before it (None: not known). A run holds the whole frames it ran,
+    ``open`` 1 when it ended inside the next one, and how it ended. ``note`` is (cycles, busy or None) after a run."""
 
     kind: str
     at: int
@@ -119,7 +119,7 @@ class Recorder:
         if journal is None or (op != "run" and op != "step" and op != "save_state" and op not in _KEPT):
             return self.send(op, args, wait, frame_before=frame_before)
         emu = self._rewinder._emu
-        at, held = emu.frame_total, emu._core_held()
+        at, held = emu.frame_total, emu._held
         if op in _MOVES and self.counts():
             # A breakpoint that stops ends its block of translated code, a counted one does not, and the two differ in
             # guest time. So a run with breakpoints or watchpoints counts their hits from the start: its replay can
@@ -137,9 +137,9 @@ class Recorder:
             self._ran(journal, at, held, tuple(args), kind, payload)
         elif op == "step":
             raw = _raw_of(payload[0])
-            self._add(journal, Entry("step", at, tuple(args), note=payload[1], data=_stop_data(raw)))
+            self._add(journal, Entry("step", at, tuple(args), held, note=payload[1], data=_stop_data(raw)))
         else:
-            self._add(journal, Entry(op, at, tuple(args)), len(args[1]) if op == "write" else 0)
+            self._add(journal, Entry(op, at, tuple(args), held), len(args[1]) if op == "write" else 0)
         return reply
 
     def _ran(self, journal: Any, at: int, held: Held, args: tuple, kind: str, payload: Any) -> None:
@@ -768,6 +768,12 @@ class Past:
         point = r.ring.points[index]
         now = emu.frame_total + (1 if emu._frame_is_open() else 0)
         wanted = point.journal.wanted_at(now) if now > point.frame else point.wanted
+        old = point.journal.ops
+        if ops and len(ops) < len(old) and old[len(ops) - 1] is ops[-1]:
+            # what was asked at this place, and not what a later run asked in the same open frame
+            after = next((entry for entry in old[len(ops):] if entry.kind in (*_MOVES, "set_input")), None)
+            if after is not None and after.held is not None:
+                wanted = after.held
         r._truncate(index, emu.frame_total, ops)
         # the walk left the core's state in ``_held``; the asked one comes from the history
         emu._take_input(wanted)
@@ -967,7 +973,7 @@ class Past:
         off = (_abi.AZH_DBG_DEL, *watch.args[1:])
         keep.append(Entry("watch", at, watch.args))
         for data in watch.here:     # a replay stops at every write: a run and a stop for each; the input once
-            keep.append(Entry("run", at, args, emu._held, 0, 1, "watchpoint", data=data))
+            keep.append(Entry("run", at, args, None, 0, 1, "watchpoint", data=data))
             keep.append(Entry("stop", at, data=data))
             args = (b"", entry.args[1])
         walk.send("watch", off)
@@ -1103,8 +1109,10 @@ class Past:
         walk = Walk(r, point)
         failure: Optional[Diverged] = None
         done: Optional[List[Entry]] = None
+        before = (emu.frame_total, emu._held, emu._sent, emu._sent_frame)
         try:
             walk.enter()
+            before = (-1, None, None, None)
             try:
                 done = walk.play(ops, target)
             except Diverged as exc:
@@ -1116,6 +1124,9 @@ class Past:
                 try:
                     self._stand(index, done if done is not None else [],
                                 "a replay that went another way" if failure or done is None else None)
+                    if before[0] == emu.frame_total:    # the load was refused: the guest and its input are as they were
+                        emu._held, emu._sent, emu._sent_frame = before[1:]
+                        walk.send("set_input", (emu._core_held().as_record(_FRAME_IGNORED),))
                     _split.changed(emu, "load", ())
                 finally:
                     r._busy = False

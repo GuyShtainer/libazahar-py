@@ -3159,6 +3159,7 @@ Take yours from your own console.
 - What you ask for stays what you asked: `keys`, `do` and `set_input` speak of it. `recorded_inputs()`, a rewind and a
   live recipe hold what was sent, so they play again with no thumb and no pad file.
 - `set_input` sends the bent position of the next frame's number at once.
+- When you go on from a breakpoint or a step inside a frame, a stick you do not move keeps what was sent for that frame.
 - A thumb and a `Wireless` link do not go together.
 
 **Exact inputs on or off.** Without exact inputs the emulator hands the app the mean of the last three reads of the

@@ -2742,6 +2742,8 @@ class Emulator:
         data, _ = self._debug_request("step", (n,))
         raw = _abi.Result.from_buffer_copy(data)
         self._stop, self._open_frame = self._stop_info(raw), raw.frame_open
+        if raw.frame_open:
+            self._sent_frame = self.frame_total + 1     # the guest is in that frame with the input of the one before
         _split.changed(self, "step", (n,))
         return self._stop
 

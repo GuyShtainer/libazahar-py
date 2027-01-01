@@ -90,6 +90,7 @@ def test_only_the_frames_that_ran_are_folded(tmp_path, how):
     records, _ = fold(ITEMS, 60, Held())
     assert emu._held == held_after(records, ran, Held()) and emu._sent == expected[ran]
     assert sent_per_frame(emu._sent_log, last=ran) == {f: expected[f] for f in range(1, ran + 1)}
+    assert max(f for f, _ in emu._sent_log) <= ran                   # and nothing of a frame that did not run
     # going on: frame 30, where the stick moves, already has its input, so the whole is what one run would have sent
     run_items(emu, ran, 61 - ran)
     assert sent_per_frame(emu._sent_log) == expected
@@ -114,15 +115,23 @@ def test_back_gives_the_same_jitter_and_both_values(tmp_path):
     assert emu._sent == first[60] != first[59]
 
 
-def test_a_back_whose_load_is_refused_changes_nothing(tmp_path):
-    emu, client = thumbed(tmp_path, _rewind.Rewind(every=20))
+@pytest.mark.parametrize("debug, off", [(False, False), (True, False), (True, True)], ids=["plain", "debug", "off"])
+def test_a_back_whose_load_is_refused_changes_nothing(tmp_path, debug, off):
+    emu, client = (make_debug if debug else make)(tmp_path, _rewind.Rewind(every=20, debug=debug))
+    emu.thumb, client._crash = PAD, None
     emu.run(45, inputs=[(1, Circle(10000, 0))], exact_inputs=True)
     emu.run(5, inputs=[(1, Circle(-32767, 0)), (1, Buttons.A)], exact_inputs=True)
+    if off:
+        emu.thumb = None
+        emu.run(1)
     before = (emu.frame_total, emu._held, emu._sent)
     client.fail["load_state"] = [StateError("damaged")]
     with pytest.raises(StateError, match="the point was not loaded"):
         emu.back(25)
-    assert (emu.frame_total, emu._held, emu._sent) == before and emu._held != emu._sent and emu.thumb is PAD
+    assert (emu.frame_total, emu._held, emu._sent) == before and emu._held != emu._sent
+    assert emu.thumb is (None if off else PAD)
+    given = [args[0] for op, args in client.requests if op == "set_input"][-1:]
+    assert not debug or given[0][1:] == emu._core_held().as_record(0)[1:]              # and the core holds just that
 
 
 @pytest.mark.parametrize("thumb", [Thumb(rest=(5, -3)), None], ids=["thumb", "none"])
@@ -151,7 +160,7 @@ def test_going_back_into_an_open_frame_keeps_what_was_asked_there(tmp_path, monk
     monkeypatch.setattr(_past.Walk, "fingerprint", lambda walk: {})            # the stand-in has no guest memory
     monkeypatch.setattr(_past, "_below", lambda emu: {})
     monkeypatch.setattr(_past.Walk, "compare", lambda walk, end, settles=False: None)
-    now = (emu._held, emu._sent, emu._core_held())
+    now, emu._sent_log = (emu._held, emu._sent, emu._core_held()), []
     del client.requests[:]
     assert emu.past.fault() is None
     assert (emu._held, emu._sent, emu._core_held()) == now
@@ -159,6 +168,34 @@ def test_going_back_into_an_open_frame_keeps_what_was_asked_there(tmp_path, monk
     _past.Past(emu._rewind).stop(1)
     assert (emu.frame_total, emu._open_frame) == (2, 1) and (emu._held, emu._sent) == then
     assert emu.keys == Buttons.A and emu._held.circle_x == 32767
+    # going on with another button from there: the stick of the open frame stays as it was sent, and going back once
+    # more gives what was asked at the stop, not what was asked after it
+    emu.run(4, inputs=[(1, Buttons.B)], exact_inputs=True)
+    if thumb is not None:
+        assert [(f, circle_units(h.circle_x), h.buttons) for f, h in emu._sent_log] == [
+            (3, circle_units(then[1].circle_x), Buttons.B), (4, 154, Buttons.B)]
+    client.script = [dict(stop)]
+    emu.run(5)
+    emu.past.stop(1)
+    assert (emu._held, emu._sent) == then
+
+
+def test_a_frame_that_a_step_opened_keeps_its_input(tmp_path, monkeypatch):
+    emu, client = make_debug(tmp_path, _rewind.Rewind(every=100_000, debug=True))
+    emu.thumb, client._crash = Thumb(jitter=3, seed=7), None
+    emu.run(2)
+    plain = client.request
+
+    def request(op, args, *rest, **more):
+        if op != "step":
+            return plain(op, args, *rest, **more)
+        return "ok", (bytes(_abi.Result(stop_pc=0x200, stop_tid=1, frame_open=1)), args[0])      # inside frame 3
+
+    monkeypatch.setattr(client, "request", request)
+    emu.step(1)
+    sent, emu._sent_log = emu._sent, []
+    emu.run(3, exact_inputs=True)
+    assert sent != Held() and emu._sent_log[0][0] == 4                # frame 3 began with ``sent``: no new draw in it
 
 
 def test_a_load_gives_the_core_the_asked_state_and_starts_the_mean_anew(tmp_path):
