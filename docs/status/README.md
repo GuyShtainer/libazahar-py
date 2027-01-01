@@ -1,5 +1,5 @@
 ---
-asof: 2027-01-01 19:33
+asof: 2027-01-01 20:02
 ---
 # libazahar-py status: read this first
 
@@ -11,9 +11,9 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 
 ## Next
 - Measure the values still missing on the real consoles: the program is ready and Guy allowed installing it; it waits until the consoles are free and he accepts it at the console window (laz-5600).
-- The next release, 1.22.0, has a new core (laz-6200): it counts badly aligned 64-bit atomics, which a real console may refuse, or stops at them; stops at a chosen system call; writes which source lines ran; and needs less processor time for measuring. Guy allowed publishing it if every check passes. The Mac checks are done but for one recorded log, which was made again for the new test app; GitHub's builds and tests come next.
-- After that, 1.23.0: what real consoles showed and the emulator hid (laz-6700): new pictures per screen, a warning for a thread that gets no time, counts of card work. It is built, reviewed and corrected, and waits only for 1.22.0.
-- Then a check of an app's sound and its free memory over time (laz-6500): the plan is written and gets its review next.
+- The next release, 1.22.0, has a new core (laz-6200): it counts badly aligned 64-bit atomics, which a real console may refuse, or stops at them; stops at a chosen system call; writes which source lines ran; and needs less processor time for measuring. Guy allowed publishing it if every check passes. The Mac checks passed on the release's own core, and GitHub's builds are fetched. Left: GitHub's tests, the fresh installs on the Mac and the PC, and the legal check.
+- After that, 1.23.0: what real consoles showed and the emulator hid (laz-6700): new pictures per screen, a warning for a thread that gets no time, counts of card work. It is built, reviewed and corrected. It waits for 1.22.0, and for the cause of one red test about saved states on its trial core.
+- Then a check of an app's sound and its free memory over time (laz-6500): the plan is reviewed and corrected, the memory part is built and tested, and the sound part is being built.
 - pip install from PyPI: legally checked and allowed by Guy; needs his two accounts (laz-4300).
 
 ## Features
