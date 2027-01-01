@@ -1297,3 +1297,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2027-01-01	lane K: core lazpy.16, host ABI 19, test app, three systems	phase-64	a870d6beb8facf717	sonnet	build	build	03:32	06:23	2.85	agent duration
 2027-01-01	lane W: wiring, live commands and guide of the next core	phase-64	aab54dfc670938f92	sonnet	build	build	06:25	06:52	0.45	agent duration
 2027-01-01	as-built review of the next core and its library parts	phase-64	a42752b33c77eb83c	opus	review	process	06:52	07:02	0.17	agent duration
+2027-01-01	the call-stop fault in the next core, three builds	phase-64	a425325afc3fc30c6	sonnet	build	build	07:03	07:46	0.72	agent duration
