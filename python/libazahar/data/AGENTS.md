@@ -90,7 +90,7 @@ Older cores: flags exit 2, verbs 13.
 
 ## One run, no session
 `python -m libazahar run $A --frames 120 --shot 120 --json` — **`result.stopped_by` "frames"**, paths in `result.shots`.
-`run ... --stay`: `stop=` and the events, exits as below.
+`run ... --stay`: `stop=` and the events, exits as above.
 
 ## From Python
 ```python

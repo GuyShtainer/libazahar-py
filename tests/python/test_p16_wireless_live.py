@@ -183,6 +183,7 @@ def test_n1_n9_two_copies_hear_each_other_without_an_internet_socket(uds_app, bo
         result = link.run(450)
         assert (result.frames, result.stopped_by, result.stopped) == (450, "frames", None)
         host, join = (uds(emu) for emu in link.copies)
+        assert all(emu.memory_use().heap.used > 0 for emu in link.copies)       # USING 12zf: between the link's runs
     say("N1", "linked at", (host["f_linked"], join["f_linked"]), "first data", (host["f_first_data"], join["f_first_data"]),
         "heard", (host["peer"][1]["count"], join["peer"][0]["count"]))
     assert (host["stage"], join["stage"]) == (DATA, DATA), (host, join)

@@ -3558,25 +3558,33 @@ with Emulator("app.3dsx", "work", elf="app.elf") as emu:
 ```
 
 - `memory_use()` returns a `MemoryUse`: `heap`, `linear`, `vram`, each with `total`, `used`, `free`, `largest` (the
-  largest free piece) and `at_least` (a list too long to read whole). For linear memory and VRAM the last three
-  figures and `used` are None when the list of free pieces is empty: never used, or no byte free.
+  largest free piece) and `at_least` (a list too long to read whole). For linear memory and VRAM `used`, `free` and
+  `largest` are None when the list of free pieces is empty: never used, or no byte free.
 - `watch_memory(every=60)` returns a watch; `result` can be read while it is on, `stop()` or the end of the block
   ends it. A load or a reset begins a new series (`restarted` counts them). A look that cannot be trusted is left
-  out (`skipped`); over a quarter left out is "cannot tell".
+  out (`skipped`); over a quarter left out is "cannot tell". `not_started` counts the looks that found no heap yet,
+  and `last` holds the figures of the last good look.
 - The `trend` of `heap` and of `linear` is "steady", "rose, then flattened", "keeps rising" or "cannot tell" (VRAM has
-  no trend). With fewer than 30 looks or 3,600 frames (about a minute) it is "cannot tell". `per_minute` is bytes a
-  minute over the second half.
+  no trend). With fewer than 30 looks or 3,600 frames between the first and the last (about a minute; about 3,700
+  frames from a boot, which has no heap at first) it is "cannot tell". `per_minute` is bytes a minute over the second
+  half.
+- "keeps rising" means that the use rose in each of the five steps between the sixths of the run. A use that goes up
+  and down needs a much longer run: until then the answer is mostly "cannot tell".
+- `linear` is "full all the time" when every look was read and showed no free piece (never used, or no byte free).
+  It does not stop `check` from passing; a pool that could not be read does.
 - **steady = less than 16 KB more in this run, and no more than about 1 KB in each sixth of it.**
 - `check(limit=0)`: "fail" when one keeps rising by more than `limit` bytes a minute; "cannot tell" when one of the
   two cannot be told; else "pass".
 - An allocator of your own inside one big block: the whole block counts as used.
 - The place of a leak is not named. Next: a break at `malloc` with a list of the callers (section 12d).
-- Without the ELF, or with a C library made for small size, the call raises `StateError` and says why. It is also
-  refused inside a callback; `watch_memory` also in a `Wireless` link (`memory_use()` between runs works there).
+- Without the ELF, or with a C library made for small size, the call raises `StateError` and says why. So does the
+  ELF of another build: one more frame does not help then. And so does a look after the app has ended (`--stay`). The
+  call is also refused inside a callback; `watch_memory` also in a `Wireless` link (`memory_use()` between runs works there).
 
-From the shell, `run --free-memory` (give `--elf`) prints the figures and the trend after the run; `--json` has them
-under `free_memory`. **It does not change the exit code.** `speed --elf` adds the heap and linear memory used at the
-end of each piece to its figures (section 22).
+From the shell, `run --free-memory` (give `--elf`) prints after the run the trend and, on one line a pool, the free
+figures of the last good look; `--json` has both under `free_memory`. A run that fails shows them too. **It does not
+change the exit code.** `speed --elf` adds the heap and linear memory used at the end of each piece to its figures
+(section 22), and says so in one line when it could read none.
 
 ## 12zg. Sound: `run(audio=True)`, `sound()`, the `sound` command
 
@@ -3596,13 +3604,19 @@ print(s.check(silence=2.0, clipped=0, gaps=0))     # your limits
 python -m libazahar sound FILE.wav [--silence S] [--clipped N] [--gaps N] [--json]     # exit 1: fail or cannot tell
 ```
 
-- **Silent:** both channels within 8 of zero. **Clipped:** 3 or more samples in a row at 32767 or -32768 in one
+- **Reads:** a WAV file of 8 or 16 bits, mono or stereo, 8,000 to 192,000 Hz, at most 96 MB (about 12.8 minutes of
+  the emulator's sound). Anything else exits 2.
+- **Silent:** both channels within 8 of zero; in an 8-bit file within one of its steps (256). So a level that stands
+  still inside that limit counts as silent, and one beyond it does not. **Clipped:** 3 or more samples in a row at 32767 or -32768 in one
   channel; `clipped=N` counts places. **Gap:** 32 or more quiet pairs, at most 0.5 s, with sound before and after and
   a level over 300 in the 32 samples before.
 - Places are seconds and samples of sound. They have frames only when the run's samples fit all its frames (within two
   frames' worth): a run that begins before the sound library starts has none, and a WAV never has.
 - `libazahar.sound_of([r1, r2])` joins runs that follow each other. One minute of sound is 7.9 MB.
-- No samples at all is "cannot tell": the app's sound library never started (it needs `3ds/dspfirm.cdc` on the SD card).
+- No samples at all is "cannot tell": no sound came in this run. Has the sound library started? It needs
+  `3ds/dspfirm.cdc` on the SD card.
+- `--json` has `exit_code` and lists at most 1,000 places of each kind; `clipped_count` and `gaps_count` give them
+  all.
 - **A sound that is right can be full of gaps:** the test app's short notes with rests give 73 gaps in 19 seconds, so
   give `gaps=N` only for a sound that should not stop.
 - **Voice by voice:** `emu.voices.stems()` (section 12s) writes one WAV a voice; run `sound` on each. A voice that
@@ -3614,7 +3628,7 @@ python -m libazahar sound FILE.wav [--silence S] [--clipped N] [--gaps N] [--jso
 
 | on a console | here |
 |---|---|
-| the sound chip's program can come late and drop frames (`ndspGetDroppedFrames`) | its step is set by the emulated clock, never late (`S/audio_core/hle/hle.cpp:49,473`); the count is always 0 |
+| the sound chip's program can come late and drop frames (`ndspGetDroppedFrames`) | its step is set by the emulated clock, never late (Azahar's source, `src/audio_core/hle/hle.cpp:49,473`); the count is always 0 |
 | an app too slow to refill in time makes a gap | the same gap appears, a silent block of 160 samples added at its end, but the app's work can be cheaper here. **No gap here is no proof; a gap here is worth a look.** A slowed processor, `times=`, and sounds that stop on purpose make gaps too |
 | too loud is clipped softly by default (`NDSP_CLIP_SOFT`), with a limiter and a compressor | cut hard at 16 bits, none of the two. Too loud here is too loud there, but sounds different |
 | sample rates are changed by a better filter | by straight lines between samples |
