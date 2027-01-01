@@ -18,7 +18,8 @@ What the wiring calls
 ``lines(result, check=None) -> list[str]``
     The text of the ``sound`` command.
 
-Quiet means that both channels are within 8 of zero, for silence and for gaps alike.
+Quiet means that both channels are within 8 of zero (in an 8-bit file within one of its steps, 256), for silence and
+for gaps alike.
 """
 from __future__ import annotations
 
@@ -40,6 +41,7 @@ SENTENCE = "It judges the sound the emulator made. It does not say that a consol
 CLICKS = "It does not find clicks: in the samples, a drum or a note that starts hard looks the same as a click."
 
 QUIET = 8                  # both channels within this of zero: quiet
+QUIET_8BIT = 256           # the same for an 8-bit file: one of its steps
 TOP, BOTTOM = 32767, -32768
 CLIP_RUN = 3               # this many in a row at one limit, in one channel: clipped
 GAP_MIN = 32               # quiet pairs: the shortest gap
@@ -93,7 +95,8 @@ class SoundResult:
         clipped, gaps = _count(clipped, "clipped"), _count(gaps, "gaps")
         if not self.seconds:
             why = ("the file holds no sound" if self.from_file else
-                   "the app's sound library never started (it needs the file 3ds/dspfirm.cdc on the SD card)")
+                   "no sound came in this run; has the sound library started? "
+                   "(it needs the file 3ds/dspfirm.cdc on the SD card)")
             return Check("cannot tell", (why,))
         failed: List[str] = []
         notes: List[str] = []
@@ -166,7 +169,7 @@ def _peak(left: "array[int]", right: "array[int]", start: int, end: int) -> int:
 
 
 def _analyse(data: "array[int]", rate: int, frames: Optional[Tuple[int, int]], why: Optional[str],
-             from_file: bool) -> SoundResult:
+             from_file: bool, quiet_within: int = QUIET) -> SoundResult:
     """``data``: left, right, left, right. ``frames``: (first frame, count) when the places have frames."""
     left, right = data[0::2], data[1::2]
     total = len(right)
@@ -179,7 +182,8 @@ def _analyse(data: "array[int]", rate: int, frames: Optional[Tuple[int, int]], w
             frame = frames[0] + min(int(start * FRAME_RATE / rate), frames[1] - 1)
         return Place(start, start / rate, frame, end - start, level)
 
-    quiet = bytes(-QUIET <= a <= QUIET and -QUIET <= b <= QUIET for a, b in zip(left, right))
+    low, high = -quiet_within, quiet_within
+    quiet = bytes(low <= a <= high and low <= b <= high for a, b in zip(left, right))
     longest: Optional[Tuple[int, int]] = None
     gaps: List[Place] = []
     for match in re.finditer(rb"\x01+", quiet):
@@ -268,7 +272,8 @@ def sound_of_file(path: Union[str, Path]) -> SoundResult:
         raise ArgumentError(f"WAV {path}: cannot read it: {exc.strerror or exc}") from exc
     except ArgumentError as exc:
         raise ArgumentError(f"WAV {path}: {str(exc)[len('WAV: '):]}") from exc
-    return _analyse(_stereo(pcm, channels, bits), rate, None, NO_FRAMES_IN_WAV, True)
+    return _analyse(_stereo(pcm, channels, bits), rate, None, NO_FRAMES_IN_WAV, True,
+                    QUIET_8BIT if bits == 8 else QUIET)
 
 
 # ---- the text ----
@@ -276,7 +281,7 @@ def _places(name: str, found: Sequence[Place], share: Optional[float] = None) ->
     head = f"{name}: {len(found)}" + ("" if share is None or not found else f" ({share:.1%} of the time)")
     out = [head] + [f"  {_where(p)}, {p.length} samples, level {p.level}" for p in found[:SHOWN]]
     if len(found) > SHOWN:
-        out.append(f"  ... and {len(found) - SHOWN} more (--json lists all)")
+        out.append(f"  ... and {len(found) - SHOWN} more (--json lists up to 1,000)")
     return out
 
 

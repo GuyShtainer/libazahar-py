@@ -70,6 +70,7 @@ def test_numbers_and_answers():
     assert quiet.check().answer == "fail" and "the whole run was silent" in str(quiet.check())
     nothing = _sound.sound_of(_run(array("h"), 60))
     assert nothing.check().answer == "cannot tell" and "3ds/dspfirm.cdc" in str(nothing.check())
+    assert "no sound came in this run" in str(nothing.check())
 
     short = _sound.sound_of(_run(data, FRAMES + 5))      # too few samples for its frames
     assert short.why_no_frames == "the sound library was not on for the whole run"
@@ -123,3 +124,29 @@ def test_a_wav_gives_what_the_samples_give(tmp_path, capsys):
     bad.write_bytes(b"text")
     code, out = _command(capsys, bad)
     assert code not in (0, 1) and "not-a.wav" in out.err
+
+
+def _eight_bit(path, pcm):
+    path.write_bytes(b"RIFF" + struct.pack("<I", 36 + len(pcm)) + b"WAVEfmt "
+                     + struct.pack("<IHHIIHH", 16, 1, 1, 8000, 8000, 1, 8) + b"data" + struct.pack("<I", len(pcm)) + pcm)
+    return path
+
+
+@pytest.mark.parametrize("pcm", (bytes([127] * 4000), bytes([127, 128] * 2000), bytes([129, 127] * 2000)),
+                         ids=("one-step-low", "127-and-128", "one-step-both-ways"))
+def test_one_step_of_an_8_bit_file_is_quiet(tmp_path, pcm):
+    assert _sound.sound_of_file(_eight_bit(tmp_path / "eight.wav", pcm)).silent == 1.0
+
+
+def test_the_json_has_the_exit_code_and_at_most_1000_places(tmp_path, capsys):
+    unit = [1000] * 40 + [0] * 40 + [32767] * 3 + [1000] * 5
+    data = array("h", [value for value in unit * 1002 for _side in (0, 1)])
+    path = tmp_path / "many.wav"
+    path.write_bytes(_wav.wav_bytes(data, RATE))
+    for words, code in (((), 0), (("--gaps", "0"), 1)):
+        got, out = _command(capsys, path, "--json", *words)
+        body = json.loads(out.out)
+        assert (got, body["exit_code"]) == (code, code)
+        for name in ("gaps", "clipped"):
+            assert len(body[name]) == 1000 and body[f"{name}_count"] == 1002, name
+    assert "up to 1,000" in _command(capsys, path)[1].out
