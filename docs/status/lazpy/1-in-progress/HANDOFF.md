@@ -1,17 +1,17 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 19:34 (main loop). 1.21.0 is public and closed (main at a12ca598). Guy is awake and answering.
+As of: 2027-01-01 19:36 (main loop). 1.21.0 is public and closed (main at a12ca598). Guy is awake and answering.
 This file, in worktree .claude/worktrees/54-int (branch 63-int), is the current one; the copies elsewhere are older. Paths under runs/ are in the main folder. A lane that starts, ends or merges changes this file in the same step.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-6200: the Mac core of 1.22.0 is built again at af412d66 (since 19:33) | .claude/worktrees/rel64; runs/p64/rel/build-mac.run | main | it ends |
+| laz-6200: the full Mac gates on the core of af412d66, then after-push.sh (waits for GitHub's builds, stages, commits the pins) | .claude/worktrees/rel64; runs/p64/rel/gates-mac.run, after-push.run; GitHub runs in ci.ids | main | both end; after-push stops with rc 5 when only the result line is left |
 | laz-6500: the opus review of the plan (brief runs/p65/briefs/R.md) | read-only; writes runs/p65/review-plan.md | a2b380ec5dc03bd05 | it hands back |
 
 ## Next steps, in order
-1. laz-6200, release 1.22.0 (lazpy.16, ABI 19): branch release-1.22.0, tip af412d66, .claude/worktrees/rel64. Guy's yes to push and to publish when every check passes: runs/p64/rel/word-push, word-publish. Order of commands: runs/p64/rel/REPORT.md. Now: `bash build-mac.sh` at af412d66; the core's sha256 must again be 7de43f9466f1... (then the gates of 19:05 stand; else run gates-mac.sh again); end-to-end check 8 and tests/python/test_p11_golden.py green; `sh check.sh` (only the result line may be open); `bash push.sh p1`, `bash ci-start.sh`, `after-push.sh` in the background. Read pcgate.py (it passed on the Mac) and the core part of clone-pc.sh before the PC run.
+1. laz-6200, release 1.22.0 (lazpy.16, ABI 19): branch release-1.22.0 is pushed at af412d66 and GitHub's four runs started (19:36). Guy's yes to push and to publish when every check passes: runs/p64/rel/word-push, word-publish. Order of commands: runs/p64/rel/REPORT.md, now at step 5: when after-push.sh stops with rc 5, write the result line in docs/release-notes/v1.22.0.md line 88 from what ran, commit, `bash restage.sh`; then pc-fix, `bash push.sh p2`, `chain.sh`, the legal check (audit.ok), and the closing texts. Do not commit in rel64 while the gates run. Read the core part of clone-pc.sh before the PC run. A rebuilt core never has the same bytes, so new core means new gates.
 2. laz-6500: after the review of runs/p65/phase-65.md, the revision to docs/plans/phase-65.md, then it is built without asking (Guy's word in the item).
 3. laz-6700 (plan docs/plans/phase-67.md): reviewed and corrected at 6fd3407f. It joins 63-int only after 1.22.0 is cut: it carries ABI 20 for lazpy.17. Then release 1.23.0, with a new card to Guy for its push.
 4. laz-5600, consoles: Guy said yes on 2026-12-31 at 20:16 to installing the measuring app on n2 (New) and o1 (Old). Start only after the session using the consoles writes that one is free and that Guy is at the Mac; one question at a time, n2 first. Rules, calls and limits: runs/p56/measured2/RULES.md and item 5600.
