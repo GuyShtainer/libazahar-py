@@ -3162,7 +3162,9 @@ Take yours from your own console.
 
 **Exact inputs on or off.** Without exact inputs the emulator hands the app the mean of the last three reads of the
 Circle Pad, so a change arrives over part of a frame. With exact inputs the app reads one position for the whole frame,
-and the thumb takes that mean itself. Either way a position is averaged once. To compare two builds of an app, keep
+and the thumb takes that mean itself. Either way a position is averaged once. With exact inputs on, each
+mean starts from the position sent the frame before, jitter included, so a side can sit a little more than `jitter`
+from the rest position (seen: 2 with `jitter = 1`). To compare two builds of an app, keep
 exact inputs on.
 
 **Your own pad file.** One `[name]` per pad; every line may be left out:
