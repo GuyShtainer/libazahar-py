@@ -31,7 +31,7 @@ class PictureCount:
             return self._kept
         emu = self._emu
         if not emu.closed and emu._counting is not self:
-            raise emu._client.annotate(StateError("this count ended when the emulator was booted again"))
+            raise emu._client.annotate(StateError("this count ended: the emulator was booted again, or stop() failed"))
         return tuple(emu._control_alone("pictures_read"))
 
     @property
@@ -67,13 +67,16 @@ class PictureCount:
         return self._read()[8]
 
     def stop(self) -> None:
-        """Stop counting. A second call does nothing, as does one after the emulator closed or was booted again."""
+        """Stop counting. A second call does nothing, as does one after the emulator closed or was booted again. When the
+        host fails the count is over all the same: a new one can start."""
         emu = self._emu
         if self._kept is not None or emu._counting is not self or emu._client.closed or emu._client.reply_pending:
             return
-        emu._control_alone("pictures", _abi.AZH_PICTURES_STOP)
-        self._kept = tuple(emu._control_alone("pictures_read"))
-        emu._counting = None
+        try:
+            emu._control_alone("pictures", _abi.AZH_PICTURES_STOP)
+            self._kept = tuple(emu._control_alone("pictures_read"))
+        finally:
+            emu._counting = None
 
     def __enter__(self) -> "PictureCount":
         return self

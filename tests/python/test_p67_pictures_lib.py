@@ -11,7 +11,7 @@ from typing import Any, List
 import pytest
 
 from libazahar import _scene, _shown, _speed
-from libazahar.errors import ArgumentError, NeedsLazpyCore, StateError
+from libazahar.errors import ArgumentError, HostError, NeedsLazpyCore, StateError
 
 SCENE = _scene.Scene(app="a", app_sha256="s", core_sha256="c", system="x", model=None, frames=241, wait=0, looks=(),
                      counts=None, text_frame=None, ended="")
@@ -137,3 +137,24 @@ def test_a_count_of_an_earlier_boot_is_refused_and_zero_comparisons_read_as_zero
     emu._counting = None                                        # what a new boot does
     with pytest.raises(StateError, match="booted again"):
         counted.frames
+
+
+def test_a_count_that_stop_could_not_read_does_not_block_the_next() -> None:
+    broken = [True]
+
+    def alone(what: str, *args: Any) -> Any:
+        if what == "pictures_read" and broken:
+            broken.pop()
+            raise HostError("the picture size changed")
+        return (2, 1, 0, 1, 3, 2, 3, 1, 0)
+
+    emu = _emu(closed=False, _control_alone=alone)
+    emu._client.closed = emu._client.reply_pending = False
+    first = _shown.start(emu)
+    with pytest.raises(HostError):
+        first.stop()
+    with pytest.raises(StateError, match=r"stop\(\) failed"):
+        first.frames
+    second = _shown.start(emu)
+    second.stop()
+    assert second.frames == 2
